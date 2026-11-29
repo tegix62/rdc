@@ -16,7 +16,9 @@ export const defaultDocumentNode: DefaultDocumentNodeResolver = (S, {schemaType}
   if (!['caseStudy', 'blogPost', 'page'].includes(schemaType)) return S.document()
   return S.document().views([
     S.view.form().title('Edit'),
-    S.view.component(PagePreview).title('Page').id('page-preview'),
+    // 'Preview', not 'Page': it is the preview site, drafts included. The id
+    // stays page-preview so links and the "Preview beside" button keep working.
+    S.view.component(PagePreview).title('Preview').id('page-preview'),
   ])
 }
 

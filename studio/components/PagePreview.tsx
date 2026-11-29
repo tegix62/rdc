@@ -1,3 +1,4 @@
+import {useState} from 'react'
 import {Card, Flex, Stack, Text, Button} from '@sanity/ui'
 import type {UserViewComponent} from 'sanity/structure'
 
@@ -21,7 +22,7 @@ import type {UserViewComponent} from 'sanity/structure'
   SANITY_STUDIO_PREVIEW_URL at it; the Presentation tab's own note in
   sanity.config.ts says the same thing for the same reason.
 */
-const PREVIEW_URL =
+export const PREVIEW_URL =
   (import.meta as any).env?.SANITY_STUDIO_PREVIEW_URL ||
   'https://preview.rumeau-design-co.pages.dev'
 
@@ -52,6 +53,10 @@ export function pathFor(doc: any): {path: string; note?: string} | null {
 export const PagePreview: UserViewComponent = ({document}) => {
   const doc = (document as any)?.displayed
   const target = pathFor(doc)
+  // Bumped by Reload. It goes on the iframe's key and its URL, so the browser
+  // fetches the page again rather than showing the copy it already has -
+  // the preview rebuilds underneath this view and nothing else would tell it.
+  const [loads, setLoads] = useState(0)
 
   if (!target) {
     return (
@@ -59,8 +64,9 @@ export const PagePreview: UserViewComponent = ({document}) => {
         <Stack space={3}>
           <Text weight="semibold">No page to preview yet</Text>
           <Text size={1} muted>
-            This document has no slug, so it has no address on the site. Fill in the
-            slug on the Tile tab and this will point at it.
+            {doc?._type === 'blogPost'
+              ? 'This post has no slug yet, so it has no address on the site. On the Edit tab, press Generate next to Slug and this will show it.'
+              : 'This document has no slug, so it has no address on the site. Fill in the slug on the Tile tab and this will point at it.'}
           </Text>
         </Stack>
       </Card>
@@ -74,8 +80,16 @@ export const PagePreview: UserViewComponent = ({document}) => {
       <Card padding={2} borderBottom tone="transparent">
         <Flex align="center" gap={2}>
           <Text size={1} muted style={{flex: 1}}>
-            {target.note ?? 'Preview build - shows the last deploy, not unsaved edits.'}
+            {target.note ??
+              'Your draft as of the preview\'s last rebuild. Reload after it rebuilds.'}
           </Text>
+          <Button
+            text="Reload"
+            mode="ghost"
+            fontSize={1}
+            padding={2}
+            onClick={() => setLoads((n) => n + 1)}
+          />
           <Button
             as="a"
             href={url}
@@ -89,8 +103,9 @@ export const PagePreview: UserViewComponent = ({document}) => {
         </Flex>
       </Card>
       <iframe
+        key={loads}
         title="Page preview"
-        src={url}
+        src={loads ? `${url}?reload=${loads}` : url}
         style={{border: 0, width: '100%', height: '100%', flex: 1, background: '#fff'}}
       />
     </Flex>

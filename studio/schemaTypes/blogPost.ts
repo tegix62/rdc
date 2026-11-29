@@ -1,6 +1,7 @@
 import {defineField, defineType} from 'sanity'
 import {imageSpec} from './imageFields'
 import {SlashCommandsPlugin} from '../components/SlashCommandsPlugin'
+import {BlogPostPreviewBar} from '../components/BlogPostPreviewBar'
 
 const CATEGORIES = ['Brand Identity', 'Merch & Apparel', 'Typography', 'Illustration', 'Process']
 
@@ -8,6 +9,8 @@ export default defineType({
   name: 'blogPost',
   title: 'Blog Post',
   type: 'document',
+  // The Preview beside / Open in a tab bar above the post.
+  components: {input: BlogPostPreviewBar},
   fields: [
     defineField({
       name: 'title',

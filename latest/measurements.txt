@@ -1,0 +1,248 @@
+checking https://chrisrumeau.myportfolio.com
+  root HTTP 200
+
+loading https://chrisrumeau.myportfolio.com/copy-of-gallery
+  page HTTP 200
+{
+  "title": "Rumeau Design - Custom Logos and Symbols - Copy of GALLERY",
+  "imageCount": 18,
+  "container": {
+    "tag": "div",
+    "display": "block",
+    "gridTemplateColumns": "none",
+    "gap": "normal / normal",
+    "maxWidth": "none",
+    "width": 333
+  },
+  "pageWidth": 1440,
+  "pageHeight": 3387,
+  "background": "rgba(0, 0, 0, 0)",
+  "distinctLeftEdges": [
+    100,
+    340,
+    680,
+    1020
+  ],
+  "boxes": [
+    {
+      "w": 200,
+      "h": 97,
+      "ratio": 2.06,
+      "x": 90,
+      "y": 964,
+      "filter": null,
+      "objectFit": "fill",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 341,
+      "y": 965,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 679,
+      "y": 965,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 1016,
+      "y": 965,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 341,
+      "y": 1353,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 679,
+      "y": 1353,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 1016,
+      "y": 1353,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 341,
+      "y": 1742,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 679,
+      "y": 1742,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 679,
+      "y": 1742,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 1016,
+      "y": 1742,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 341,
+      "y": 2148,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 679,
+      "y": 2148,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 1016,
+      "y": 2148,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 341,
+      "y": 2469,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 679,
+      "y": 2469,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 1016,
+      "y": 2469,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    },
+    {
+      "w": 335,
+      "h": 262,
+      "ratio": 1.28,
+      "x": 341,
+      "y": 2789,
+      "filter": null,
+      "objectFit": "cover",
+      "border": null,
+      "radius": "0px"
+    }
+  ],
+  "widths": [
+    200,
+    335
+  ],
+  "ratios": [
+    1.28,
+    2.06
+  ],
+  "verticalGaps": [
+    126,
+    127,
+    144,
+    59,
+    58
+  ],
+  "filtersInUse": [],
+  "densityPercent": 31,
+  "colourCheck": {
+    "error": "SecurityError: Failed to execute 'getImageData' on 'CanvasRenderingContext2D': The canvas has been tainted by cross-orig"
+  }
+}
+
+wrote study/gallery-full.png, gallery-fold.png, gallery.json

@@ -12,7 +12,8 @@
   Consecutive items of the same kind stay together: a list interrupted by
   nothing stays one list, and two blocks in a row share one Sections call.
 */
-const PROSE = new Set(['block', 'image']);
+// An embed is a player in the reading column, so it travels with the prose.
+const PROSE = new Set(['block', 'image', 'embed']);
 
 export type BodyRun =
   | { kind: 'prose'; items: any[] }

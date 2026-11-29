@@ -1,6 +1,7 @@
 import { toHTML } from '@portabletext/to-html';
 import { imageUrl } from './image';
 import { linkMark } from './linkMark';
+import { embedHtml, parseEmbed } from './embed';
 
 export function renderPortableText(blocks: unknown): string {
   if (!blocks || !Array.isArray(blocks) || !blocks.length) return '';
@@ -20,6 +21,15 @@ export function renderPortableText(blocks: unknown): string {
           const src = imageUrl(value)?.width(1200).fit('max').url();
           if (!src) return '';
           return `<img src="${src}" alt="${value.alt ?? ''}" loading="lazy" />`;
+        },
+        /*
+          A player from an allowed host, in the reading column. A paste that
+          is not one renders nothing rather than anything from the paste -
+          see lib/embed.ts.
+        */
+        embed: ({ value }) => {
+          const e = parseEmbed(value?.code);
+          return e ? embedHtml(e) : '';
         },
       },
     },

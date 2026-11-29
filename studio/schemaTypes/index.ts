@@ -6,6 +6,7 @@ import letterCut from './letterCut'
 import page from './page'
 import caseStudy from './caseStudy'
 import blogPost from './blogPost'
+import embed from './embed'
 import siteSettings from './siteSettings'
 import contactForm from './contactForm'
 import {caseStudySectionTypes} from './caseStudySections'
@@ -16,6 +17,7 @@ export const schemaTypes = [
   page,
   caseStudy,
   blogPost,
+  embed,
   tag,
   roadStop,
   printRun,

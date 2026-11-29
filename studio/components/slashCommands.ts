@@ -12,6 +12,7 @@ import * as selectors from '@portabletext/editor/selectors'
     /image   Full Image - one picture, full width
     /split   Media + Text - a picture beside a paragraph
     /video   Video
+    /embed   Embed - a Bandcamp, Spotify, SoundCloud or Apple Music player
 
   Chris asked for posts that are "supremely easy to write in" with the page
   builder "from a slash command, so I can get a grid going whenever I want."
@@ -29,6 +30,7 @@ export const SLASH_COMMANDS: Record<string, string> = {
   image: 'fullImageSection',
   split: 'mediaTextSection',
   video: 'videoSection',
+  embed: 'embed',
 }
 
 /*

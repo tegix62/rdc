@@ -122,6 +122,9 @@ jobs:
       # A blog post body split into prose and page builder blocks, in order.
       - run: node scripts/test-body-runs.mjs
 
+      # Embeds: only a src from an allowed host reaches the page, escaped.
+      - run: node scripts/test-embed.mjs
+
       # Keeps the built-HTML gate below honest. It found two bugs in that gate
       # in its first minutes: a decode bug that failed every correct og:image,
       # and a check that flagged a pipe in og:title when the defect is restating

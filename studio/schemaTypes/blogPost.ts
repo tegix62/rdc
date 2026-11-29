@@ -81,7 +81,7 @@ export default defineType({
       only; no post had used it, so nothing needed migrating.
 
       Two ways in, both from the keyboard or one click:
-        - type /grid, /row, /image, /split or /video on an empty line, Enter
+        - type /grid, /row, /image, /split, /video or /embed on an empty line, Enter
         - the + at the end of the toolbar, which has a search box
       See studio/components/slashCommands.ts.
     */
@@ -91,7 +91,7 @@ export default defineType({
       type: 'array',
       description:
         'Write as normal - "# " makes a heading, "- " a list. On an empty line, ' +
-        'type /grid, /row, /image, /split or /video and press Enter to drop in a block.',
+        'type /grid, /row, /image, /split, /video or /embed and press Enter to drop in a block.',
       options: {insertMenu: {filter: true}},
       components: {portableText: {plugins: SlashCommandsPlugin}},
       of: [
@@ -102,6 +102,7 @@ export default defineType({
         {type: 'fullImageSection'},
         {type: 'mediaTextSection'},
         {type: 'videoSection'},
+        {type: 'embed'},
       ],
     }),
   ],

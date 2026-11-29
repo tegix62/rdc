@@ -1209,6 +1209,18 @@ a {
   margin-block: 0 calc(var(--prose-leading) * 1.45em);
 }
 
+/* An embedded player (lib/embed.ts): the reading column's width, no border,
+   spaced like a paragraph. Its height comes from the paste - 42px for
+   Bandcamp's small player - and is set inline on the iframe. */
+.blog-article .prose > .embed {
+  margin: 0 0 calc(var(--prose-leading) * 1.45em);
+}
+.blog-article .prose > .embed iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+
 /* The lede stays a step above the body, just a smaller step: 1.125 against
    1rem rather than 1.1875 against 1.0625. It should read as the opening
    paragraph, not as a pull quote. */

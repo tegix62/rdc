@@ -41,6 +41,8 @@ eq('a grid between paragraphs sits between them',
   shape([p('a'), grid('g'), p('b')]), ['prose:a', 'blocks:g', 'prose:b'])
 eq('an inline image is prose, not a block',
   shape([p('a'), img('i'), p('b')]), ['prose:a,i,b'])
+eq('an embed stays in the reading column with the words',
+  shape([p('a'), {_type: 'embed', _key: 'e'}, p('b')]), ['prose:a,e,b'])
 eq('two blocks in a row share one run',
   shape([p('a'), grid('g'), row('r'), p('b')]), ['prose:a', 'blocks:g,r', 'prose:b'])
 eq('a post may open on a block',

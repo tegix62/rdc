@@ -38,7 +38,7 @@ eq('a name with a full stop in it does not end the sentence early', firstLine('M
 eq('nothing gives nothing', firstLine(''), undefined)
 eq('preview editing markers do not split the line', firstLine('Private gym.​‌‍​‌ Second.'), 'Private gym.')
 
-eq('the block from a full project', clusterCard({title: 'Two Point Oh', subtitle: 'Six months of art direction.', client: 'Henry', summaryText: 'A tour. More.', resultStat: '3x sell-through'}), {kicker: 'Six months of art direction.', title: 'Two Point Oh', client: 'Henry', line: 'A tour.', result: '3x sell-through'})
+eq('the block from a full project', clusterCard({title: 'Two Point Oh', subtitle: 'Six months of art direction.', client: 'Henry', summaryText: 'A tour. More.', resultStat: '3x sell-through'}), {title: 'Two Point Oh', client: 'Henry', line: 'A tour.', result: '3x sell-through'})
 eq('no result, no result line', clusterCard({title: 'Hug a Mug', client: 'Anabel'}).result, undefined)
 eq('a display headline wins over the title', clusterCard({title: 'DumpStat', headline: 'DumpStat, a D&D Podcast'}).title, 'DumpStat, a D&D Podcast')
 eq('a result written on several lines reads as one', clusterCard({title: 'X', resultStat: 'Sold out\nin a week'}).result, 'Sold out in a week')

@@ -1,6 +1,6 @@
 import {defineConfig} from 'sanity'
 import {structureTool} from 'sanity/structure'
-import {presentationTool} from 'sanity/presentation'
+import {defineLocations, presentationTool} from 'sanity/presentation'
 import {visionTool} from '@sanity/vision'
 import {schemaTypes} from './schemaTypes'
 import structure, {defaultDocumentNode} from './structure'
@@ -51,6 +51,33 @@ export default defineConfig({
         'https://*.rumeau-design-co.pages.dev',
         'http://localhost:4321',
       ],
+      /*
+        Where each document lives on the preview, so a post or case study
+        shows an "open in preview" link at the top of its form and the
+        Presentation pane goes straight to it. The preview build reads
+        drafts (src/lib/sanity.ts), so this works for a post that has never
+        been published - but only after the preview has rebuilt, and only
+        once the post has a slug.
+      */
+      resolve: {
+        locations: {
+          blogPost: defineLocations({
+            select: {title: 'title', slug: 'slug.current'},
+            resolve: (doc) => ({
+              locations: doc?.slug ? [{title: doc.title || 'Untitled post', href: `/blog/${doc.slug}`}] : [],
+            }),
+          }),
+          caseStudy: defineLocations({
+            select: {title: 'title', slug: 'slug.current', pageType: 'pageType'},
+            resolve: (doc) => ({
+              locations:
+                doc?.slug && doc.pageType === 'Case Study'
+                  ? [{title: doc.title || 'Untitled', href: `/work/${doc.slug}`}]
+                  : [],
+            }),
+          }),
+        },
+      },
     }),
     visionTool(),
   ],

@@ -33,7 +33,7 @@ const { categoryName, meta } = Astro.props;
 const slug = Astro.params.category;
 
 const posts = await sanityClient.fetch(
-  `*[_type == "blogPost" && category == $category]
+  `*[_type == "blogPost" && defined(slug.current) && category == $category]
     | order(publishedAt desc){
       title, slug, thumbnailImage, mainImage, publishedAt, excerpt,
       "body": body[]{_type, children[]{text}}

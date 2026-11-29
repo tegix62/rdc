@@ -8,6 +8,26 @@ import {createClient} from '@sanity/client'
 // weight to every page. So this stays off unless a build explicitly asks.
 export const VISUAL_EDITING = import.meta.env.PUBLIC_SANITY_VISUAL_EDITING === 'true'
 
+/*
+  DRAFTS ON THE PREVIEW, NEVER ON THE REAL SITE.
+
+  The preview build reads with a token and the 'drafts' perspective, so an
+  unpublished post - and an unpublished edit to anything - shows up on
+  preview.rumeau-design-co.pages.dev before it goes live. Chris asked to see
+  what a post and its grid will look like while still writing it.
+
+  Gated on BOTH the preview flag and the token. Production sets neither
+  (deploy-production.yml), so it can only ever read what is published - the
+  same as before this existed. The preview is noindexed (robots.txt and a
+  meta tag), so drafts there are not public in any way that matters.
+
+  A document with both versions appears once, as its draft.
+*/
+const PREVIEW_TOKEN =
+  import.meta.env.PUBLIC_IS_PREVIEW === 'true'
+    ? (import.meta.env.SANITY_API_TOKEN ?? process.env.SANITY_API_TOKEN)
+    : undefined
+
 // Where the "edit this" links point. Must match the deployed Studio.
 export const STUDIO_URL =
   import.meta.env.PUBLIC_SANITY_STUDIO_URL || 'https://rumeau-design-co.sanity.studio'
@@ -117,6 +137,7 @@ export const sanityClient = createClient({
     API requests on a build that runs a few times a day.
   */
   useCdn: false,
+  ...(PREVIEW_TOKEN ? {token: PREVIEW_TOKEN, perspective: 'drafts' as const} : {}),
   stega: {
     enabled: VISUAL_EDITING,
     studioUrl: STUDIO_URL,

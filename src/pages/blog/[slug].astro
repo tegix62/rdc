@@ -17,7 +17,7 @@ import { readingTime } from '../../lib/readingTime';
 import { SEP } from '../../lib/plain';
 
 export async function getStaticPaths() {
-  const slugs = await sanityClient.fetch(`*[_type == "blogPost"].slug.current`);
+  const slugs = await sanityClient.fetch(`*[_type == "blogPost" && defined(slug.current)].slug.current`);
   return slugs.map((slug: string) => ({ params: { slug } }));
 }
 

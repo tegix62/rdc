@@ -14,6 +14,12 @@
   --color-ink: #1a1a1a;
   --color-black: #000000;
 
+  /* Type scale. Three sizes, not sixty-two. --t-sm covers labels, meta,
+     captions and UI chrome; --t-base covers everything that is read.
+     Headings are still on their own ladder - that pass comes next. */
+  --t-sm: 0.8125rem;
+  --t-base: 1rem;
+
   --font-heading: 'Inter Tight Variable', 'Inter Tight', sans-serif;
   --font-body: 'Gothic A1', sans-serif;
 
@@ -316,7 +322,7 @@ a {
   text-decoration: none;
   color: var(--color-navy);
   font-family: var(--font-heading);
-  font-size: 1rem;
+  font-size: var(--t-base);
   font-weight: 700;
 }
 
@@ -440,7 +446,7 @@ a {
   }
 
   .site-nav__links a {
-    font-size: 0.8125rem;
+    font-size: var(--t-sm);
   }
 
   .site-nav__contact {
@@ -457,7 +463,7 @@ a {
   }
 
   .site-nav__links a {
-    font-size: 0.75rem;
+    font-size: var(--t-sm);
   }
 }
 
@@ -565,7 +571,7 @@ a {
   margin-top: var(--space-5);
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-border);
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
   color: var(--color-gray);
 }
 
@@ -701,7 +707,7 @@ a {
 .site-index__heading {
   margin: 0 0 0.25rem;
   font-family: var(--font-heading);
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   font-weight: 700;
   line-height: 1.3;
   color: var(--color-navy);
@@ -711,7 +717,7 @@ a {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   line-height: 1.5;
 }
 
@@ -899,7 +905,7 @@ a {
 
 .post-card__meta {
   margin: 0.35rem 0 0;
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   line-height: 1.4;
   color: var(--color-gray);
 }
@@ -921,7 +927,7 @@ a {
 .post-card__excerpt {
   margin: 0;
   max-width: 60ch;
-  font-size: 0.9375rem;
+  font-size: var(--t-base);
   line-height: 1.5;
   color: var(--color-gray);
 }
@@ -954,7 +960,7 @@ a {
   }
 
   .post-card__title {
-    font-size: 1.125rem;
+    font-size: var(--t-base);
   }
 }
 
@@ -1046,7 +1052,7 @@ a {
 
 .card__meta {
   margin: 0.25rem 0 0;
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
   line-height: 1.35;
   color: var(--color-gray);
 }
@@ -1078,7 +1084,7 @@ a {
 }
 
 .blog-byline {
-  font-size: 0.9375rem;
+  font-size: var(--t-base);
   color: var(--color-gray);
   margin: var(--space-1) 0 0;
 }
@@ -1097,7 +1103,7 @@ a {
 
 .blog-audio__label {
   font-family: var(--font-heading);
-  font-size: 0.9375rem;
+  font-size: var(--t-base);
   font-weight: 600;
   color: var(--color-navy);
   margin: 0 0 0.5rem;
@@ -1149,7 +1155,7 @@ a {
 */
 .blog-article .prose {
   --prose-leading: 1.75;
-  font-size: 1rem;
+  font-size: var(--t-base);
   line-height: var(--prose-leading);
   font-variant-ligatures: common-ligatures contextual;
   font-variant-numeric: oldstyle-nums;
@@ -1195,7 +1201,7 @@ a {
    1rem rather than 1.1875 against 1.0625. It should read as the opening
    paragraph, not as a pull quote. */
 .blog-article .prose > p:first-child {
-  font-size: 1.125rem;
+  font-size: var(--t-base);
   line-height: 1.65;
   color: var(--color-navy-dark);
 }
@@ -1235,7 +1241,7 @@ a {
   }
 
   .blog-article .prose h3 {
-    font-size: 1.125rem;
+    font-size: var(--t-base);
   }
 
   .blog-article .blog-header h1 {
@@ -1315,7 +1321,7 @@ a {
 
   .blog-related .card__title {
     margin-top: 0.375rem;
-    font-size: 0.875rem;
+    font-size: var(--t-sm);
     line-height: 1.25;
   }
 
@@ -1325,11 +1331,11 @@ a {
   }
 
   .more-posts .card__title {
-    font-size: 0.9375rem;
+    font-size: var(--t-base);
   }
 
   .more-posts .card__meta {
-    font-size: 0.75rem;
+    font-size: var(--t-sm);
   }
 }
 
@@ -1372,7 +1378,7 @@ a {
   border: 1px solid var(--color-border);
   border-radius: 4px;
   font-family: var(--font-body);
-  font-size: 0.9375rem;
+  font-size: var(--t-base);
 }
 
 .email-capture__input:focus {
@@ -1385,7 +1391,7 @@ a {
 }
 
 .email-capture__status {
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
   margin: var(--space-1) 0 0;
 }
 
@@ -1521,7 +1527,7 @@ main {
 /* The other projects, as a line of names rather than a row of cards. */
 .page-ask__more {
   margin: var(--space-3) 0 0;
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
   line-height: 1.6;
   color: var(--color-gray);
 }
@@ -1560,14 +1566,14 @@ main {
 .about-collage__eyebrow {
   margin: 0 0 var(--space-2);
   font-family: var(--font-heading);
-  font-size: 0.9375rem;
+  font-size: var(--t-base);
   font-weight: 700;
   color: var(--color-navy);
 }
 
 .about-collage__more {
   margin: var(--space-2) 0 0;
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
 }
 
 .about-collage__more a {
@@ -1618,7 +1624,7 @@ main {
   color: var(--color-white);
   font-family: var(--font-heading);
   font-weight: 700;
-  font-size: 1rem;
+  font-size: var(--t-base);
   text-decoration: none;
   border: none;
   border-radius: 0.25rem;
@@ -1949,14 +1955,14 @@ main {
   gap: 0.25rem;
   padding: var(--space-2) 0;
   color: var(--color-navy);
-  font-size: 1.1rem;
+  font-size: var(--t-base);
 }
 
 /* A client's own sentence, in the stars' place - see proofStats[].quote. */
 .proof-card__quote {
   margin: 0;
   padding: var(--space-2) 0;
-  font-size: 0.9375rem;
+  font-size: var(--t-base);
   line-height: 1.45;
   font-style: italic;
   color: var(--color-navy);
@@ -1970,7 +1976,7 @@ main {
 .proof-card__org {
   margin: 0;
   color: var(--color-gray);
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
 }
 
 .proof-card--closer {
@@ -1998,7 +2004,7 @@ main {
 
 .checklist__item p {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
 }
 
 .checklist__check {
@@ -2046,7 +2052,7 @@ main {
   margin: 0 0 var(--space-3);
   max-width: 40ch;
   color: rgba(255, 255, 255, 0.85);
-  font-size: 1rem;
+  font-size: var(--t-base);
   line-height: 1.5;
 }
 
@@ -2122,7 +2128,7 @@ main {
   background: transparent;
   color: var(--color-navy);
   font-family: var(--font-heading);
-  font-size: 0.75rem;
+  font-size: var(--t-sm);
   font-weight: 700;
   letter-spacing: var(--label-track);
   text-transform: uppercase;
@@ -2178,7 +2184,7 @@ main {
   background: transparent;
   color: var(--color-navy);
   font-family: var(--font-heading);
-  font-size: 0.75rem;
+  font-size: var(--t-sm);
   font-weight: 700;
   letter-spacing: var(--label-track);
   text-transform: uppercase;
@@ -3279,18 +3285,18 @@ main {
 }
 
 .pf-end__count {
-  font-size: 0.9375rem;
+  font-size: var(--t-base);
   opacity: 0.75;
 }
 
 .pf-end__arrow {
   margin-left: auto;
-  font-size: 1.1rem;
+  font-size: var(--t-base);
 }
 
 .pf-end__label {
   font-weight: 600;
-  font-size: 0.9375rem;
+  font-size: var(--t-base);
   line-height: 1.15;
 }
 
@@ -3369,7 +3375,7 @@ main {
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow: hidden;
-    font-size: 0.9375rem;
+    font-size: var(--t-base);
     line-height: 1.35;
   }
 
@@ -3386,7 +3392,7 @@ main {
     align-self: stretch;
     margin: 0.35rem 0 0 calc(-1 * (3.75rem + 0.75rem));
     padding: 0.75rem 0.875rem;
-    font-size: 0.9375rem;
+    font-size: var(--t-base);
   }
 }
 
@@ -3464,7 +3470,7 @@ main {
 
 .pf-card__kicker {
   font-family: var(--font-body);
-  font-size: 0.75rem;
+  font-size: var(--t-sm);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-navy);
@@ -3484,13 +3490,13 @@ main {
 
 .pf-card__client {
   font-family: var(--font-body);
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
   color: color-mix(in srgb, var(--color-ink) 70%, transparent);
 }
 
 .pf-card__line {
   font-family: var(--font-body);
-  font-size: 1rem;
+  font-size: var(--t-base);
   line-height: 1.4;
   max-width: 34em;
   text-wrap: pretty;
@@ -3503,7 +3509,7 @@ main {
   border-top: 2px solid var(--color-navy);
   font-family: var(--font-heading);
   font-weight: 600;
-  font-size: 1.125rem;
+  font-size: var(--t-base);
   line-height: 1.25;
   color: var(--color-navy);
 }
@@ -3515,7 +3521,7 @@ main {
   color: #fff;
   font-family: var(--font-heading);
   font-weight: 600;
-  font-size: 0.9375rem;
+  font-size: var(--t-base);
   line-height: 1;
 }
 
@@ -3678,7 +3684,7 @@ main {
   color: var(--color-white);
   text-decoration: none;
   font-family: var(--font-heading);
-  font-size: 0.75rem;
+  font-size: var(--t-sm);
   line-height: 1.2;
   letter-spacing: var(--label-track);
   text-transform: uppercase;
@@ -3915,7 +3921,7 @@ main {
 .peek__label {
   margin: 0;
   font-family: var(--font-heading);
-  font-size: 1.125rem;
+  font-size: var(--t-base);
   font-weight: 700;
   line-height: 1.2;
   color: var(--color-navy);
@@ -3923,7 +3929,7 @@ main {
 
 .peek__more {
   font-family: var(--font-heading);
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-decoration: none;
@@ -4088,7 +4094,7 @@ main {
 .section-label {
   margin: 0 0 var(--space-2);
   font-family: var(--font-heading);
-  font-size: 1.125rem;
+  font-size: var(--t-base);
   font-weight: 700;
   line-height: 1.2;
   color: var(--color-gray);
@@ -4187,7 +4193,7 @@ main {
 .work-identity__kicker {
   margin: 0 0 var(--space-2);
   color: rgba(255, 255, 255, 0.62);
-  font-size: 0.9375rem;
+  font-size: var(--t-base);
   line-height: 1.4;
 }
 
@@ -4277,7 +4283,7 @@ main {
   max-width: 34rem;
   margin: var(--space-3) 0 0;
   color: rgba(255, 255, 255, 0.75);
-  font-size: 1rem;
+  font-size: var(--t-base);
   line-height: 1.55;
 }
 
@@ -4318,7 +4324,7 @@ main {
 
 .work-identity__credits p {
   margin: 0.15rem 0;
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   line-height: 1.45;
   color: rgba(255, 255, 255, 0.65);
 }
@@ -5780,7 +5786,7 @@ main {
 */
 .work-video-caption {
   margin: 0.5rem 0 0;
-  font-size: 0.75rem;
+  font-size: var(--t-sm);
   line-height: 1.45;
   color: var(--color-gray);
   max-width: 42ch;
@@ -5919,12 +5925,12 @@ main {
 
   .work-related .card__title {
     margin-top: 0.25rem;
-    font-size: 0.875rem;
+    font-size: var(--t-sm);
     line-height: 1.2;
   }
 
   .work-related .card__meta {
-    font-size: 0.75rem;
+    font-size: var(--t-sm);
   }
 }
 
@@ -6020,7 +6026,7 @@ main {
    words. Same reasoning as the kicker above. */
 .aesthetic-range__label {
   font-family: var(--font-heading);
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -6630,7 +6636,7 @@ body {
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.5);
   color: #fff;
-  font-size: 1.125rem;
+  font-size: var(--t-base);
   line-height: 1;
   cursor: pointer;
   display: flex;
@@ -6873,7 +6879,7 @@ body {
    the same thing. */
 .media-row__item figcaption {
   margin-top: 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--t-sm);
   line-height: 1.45;
   color: var(--color-gray);
 }
@@ -7064,7 +7070,7 @@ body {
   border: 1px solid var(--color-border);
   border-radius: 0.25rem;
   font-family: var(--font-body);
-  font-size: 1rem;
+  font-size: var(--t-base);
   color: var(--color-ink);
   background: var(--color-white);
 }
@@ -7278,7 +7284,7 @@ body {
     on .budget-slider above for why that took two wrong fixes to get right.
   */
   margin-top: var(--space-2);
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
 }
 
 .budget-slider__value {
@@ -7323,7 +7329,7 @@ body {
   border-radius: 0.25rem;
   background: var(--color-gray-light);
   color: var(--color-gray);
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
   margin-bottom: var(--space-3);
 }
 
@@ -7462,7 +7468,7 @@ body {
 
 .panorama__caption {
   margin: var(--space-1) 0 0;
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   color: var(--color-gray);
 }
 
@@ -7704,7 +7710,7 @@ body {
   padding: 0.75rem 0.375rem 0;
   box-sizing: border-box;
   font-family: var(--font-heading);
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
@@ -7754,7 +7760,7 @@ body {
 .pf-item__label-credits {
   display: block;
   text-overflow: ellipsis;
-  font-size: 0.75rem;
+  font-size: var(--t-sm);
   color: var(--color-gray);
 }
 
@@ -7855,7 +7861,7 @@ a.pf-item__credit-name:focus-visible {
   gap: 0.25rem 1rem;
   margin: 0.25rem 0 0;
   font-family: var(--font-heading);
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   color: var(--color-gray);
 }
 
@@ -7908,7 +7914,7 @@ html.realsize-open {
   flex: 1 1 auto;
   min-width: 0;
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
   font-weight: 700;
 }
 
@@ -7918,7 +7924,7 @@ html.realsize-open {
   border: 1px solid var(--color-navy);
   background: none;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   color: var(--color-navy);
   cursor: pointer;
 }
@@ -7945,7 +7951,7 @@ html.realsize-open {
 .realsize__note {
   max-width: 34rem;
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   text-align: center;
   color: var(--color-gray);
 }
@@ -8143,7 +8149,7 @@ html.realsize-open {
 .tc-head {
   margin: 3.5rem 0 1rem;
   text-align: center;
-  font-size: 0.8rem;
+  font-size: var(--t-sm);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -8197,7 +8203,7 @@ html.realsize-open {
 }
 .tc-view__cap {
   margin: 0.75rem 0 0;
-  font-size: 0.85rem;
+  font-size: var(--t-sm);
 }
 .tc-view__close {
   margin-top: 0.5rem;
@@ -8205,14 +8211,14 @@ html.realsize-open {
   background: none;
   padding: 0;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--t-sm);
   text-decoration: underline;
   cursor: pointer;
 }
 .tc-hint {
   margin: 1.25rem 0 0;
   text-align: center;
-  font-size: 0.8rem;
+  font-size: var(--t-sm);
   opacity: 0.6;
 }
 .tc-hint[hidden],
@@ -8232,7 +8238,7 @@ html.realsize-open {
   padding: 0.6rem 0;
   margin-bottom: 0.5rem;
   background: var(--color-bg, #fff);
-  font-size: 0.85rem;
+  font-size: var(--t-sm);
 }
 .tc-name {
   font-weight: 700;
@@ -8358,7 +8364,7 @@ html.realsize-open {
   color: var(--color-white, #fff);
   text-decoration: none;
   font-family: var(--font-heading);
-  font-size: 0.75rem;
+  font-size: var(--t-sm);
   line-height: 1.2;
   letter-spacing: var(--label-track, 0.06em);
   text-transform: uppercase;
@@ -8536,7 +8542,7 @@ a.pf-btn {
   margin: 0 0 var(--space-1);
   text-align: center;
   font-family: var(--font-heading);
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   color: color-mix(in srgb, var(--color-navy) 70%, transparent);
 }
 .uc-caption {
@@ -8560,7 +8566,7 @@ a.pf-btn {
   color: var(--color-navy);
 }
 .uc-label__detail {
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
   color: color-mix(in srgb, var(--color-ink) 70%, transparent);
 }
 .uc-card {
@@ -8580,7 +8586,7 @@ a.pf-btn {
   color: var(--color-white, #fff);
   text-decoration: none;
   font-family: var(--font-heading);
-  font-size: 0.75rem;
+  font-size: var(--t-sm);
   letter-spacing: var(--label-track);
   text-transform: uppercase;
 }
@@ -8600,7 +8606,7 @@ a.pf-btn {
   width: min(100%, 64rem);
   margin: 0 auto;
   border-collapse: collapse;
-  font-size: 0.9375rem;
+  font-size: var(--t-base);
 }
 .ix-table th {
   text-align: left;
@@ -8736,7 +8742,7 @@ a.pf-btn {
   display: block;
   padding: 0.6rem 0.25rem 0;
   font-family: var(--font-heading);
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
   line-height: 1.3;
   color: var(--color-ink);
 }
@@ -8939,7 +8945,7 @@ a.pf-btn {
   flex: 0 0 auto;
   margin: 0;
   padding: 0.45rem 0.25rem 0;
-  font-size: 0.75rem;
+  font-size: var(--t-sm);
   line-height: 1.5;
   color: var(--color-gray);
 }
@@ -9136,14 +9142,14 @@ a.tk__no::after {
 .tk__note {
   flex-basis: 100%;
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   color: var(--color-gray);
 }
 
 .wf-band__now {
   max-width: 46ch;
   margin: 0.4rem 0 0;
-  font-size: 0.9375rem;
+  font-size: var(--t-base);
   line-height: 1.45;
   color: var(--color-gray);
 }
@@ -9324,13 +9330,13 @@ a.tk__no::after {
 }
 .pk-head__note {
   margin: 0.75rem 0 0;
-  font-size: 1.0625rem;
+  font-size: var(--t-base);
   line-height: 1.5;
   white-space: pre-line;
 }
 .pk-head__how {
   margin: 0.75rem 0 0;
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
   color: var(--color-gray, #6b6b6b);
 }
 /* The +: beside the picture, never on the way to opening it. */
@@ -9495,14 +9501,14 @@ body.has-tray {
 .pk-tray__form label {
   display: grid;
   gap: 0.25rem;
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
 }
 .pk-tray__form input,
 .pk-tray__form textarea {
   padding: 0.5rem 0.6rem;
   border: 1px solid #bbb;
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--t-base);
 }
 .pk-tray__actions {
   display: flex;
@@ -9521,7 +9527,7 @@ body.has-tray {
 .pk-tray__said {
   margin: 0;
   padding: 0.4rem 0.2rem;
-  font-size: 0.9375rem;
+  font-size: var(--t-base);
   color: var(--color-navy);
 }
 .pk-tray__said[hidden] {
@@ -9564,7 +9570,7 @@ body.has-tray {
   border: 0;
   background: var(--color-navy);
   color: #fff;
-  font-size: 1.1rem;
+  font-size: var(--t-base);
   cursor: pointer;
   opacity: 0;
   transition: opacity 120ms ease;
@@ -9596,7 +9602,7 @@ body.has-tray {
 .ty-title {
   margin: 0;
   font-family: var(--font-heading);
-  font-size: 1.125rem;
+  font-size: var(--t-base);
   line-height: 1.2;
   color: var(--color-navy);
 }
@@ -9614,7 +9620,7 @@ body.has-tray {
 }
 .ty-line {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
   line-height: 1.45;
   color: color-mix(in srgb, var(--color-ink) 80%, transparent);
 }
@@ -9622,7 +9628,7 @@ body.has-tray {
   margin-top: auto;
   align-self: flex-start;
   font-family: var(--font-heading);
-  font-size: 0.75rem;
+  font-size: var(--t-sm);
   letter-spacing: var(--label-track);
   text-transform: uppercase;
   color: var(--color-navy);
@@ -9769,7 +9775,7 @@ body.has-tray {
 }
 .ty-view__detail,
 .ty-view__count {
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
   color: color-mix(in srgb, var(--color-ink) 70%, transparent);
 }
 .ty-view__links {
@@ -9778,7 +9784,7 @@ body.has-tray {
 }
 .ty-view__links a {
   font-family: var(--font-heading);
-  font-size: 0.75rem;
+  font-size: var(--t-sm);
   letter-spacing: var(--label-track);
   text-transform: uppercase;
   color: var(--color-navy);
@@ -9867,7 +9873,7 @@ body.has-tray {
 .hx-intro__go,
 .hx-door__go {
   font-family: var(--font-heading);
-  font-size: 0.75rem;
+  font-size: var(--t-sm);
   letter-spacing: var(--label-track);
   text-transform: uppercase;
   color: var(--color-navy);
@@ -9896,7 +9902,7 @@ a.wd-pic {
 .hx-label {
   margin: 0 0 var(--space-2);
   font-family: var(--font-heading);
-  font-size: 0.75rem;
+  font-size: var(--t-sm);
   font-weight: 600;
   letter-spacing: var(--label-track);
   text-transform: uppercase;
@@ -9938,7 +9944,7 @@ a.wd-pic {
   color: var(--color-navy);
 }
 .hx-row__what {
-  font-size: 1rem;
+  font-size: var(--t-base);
   line-height: 1.4;
 }
 .hx-row__who {
@@ -9947,7 +9953,7 @@ a.wd-pic {
   color: var(--color-navy);
 }
 .hx-row__how {
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
   color: color-mix(in srgb, var(--color-ink) 70%, transparent);
 }
 .hx-row__go {
@@ -10601,13 +10607,13 @@ a.wd-pic {
   gap: 0.45rem;
   align-items: baseline;
   margin: 0.55rem 0 0;
-  font-size: 0.875rem;
+  font-size: var(--t-sm);
   color: var(--color-ink);
 }
 .vt-ask__small {
   margin: 0.55rem 0 0;
   color: var(--color-gray);
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
 }
 .vt-note {
   position: fixed;
@@ -10876,14 +10882,14 @@ a.wd-pic {
 }
 .grid-band__tile figcaption {
   margin-top: 0.35rem;
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   color: var(--color-gray);
 }
 /* Words: a block of type in its tile, set against the pictures' edges. */
 .grid-band__words {
   align-self: start;
   padding: var(--space-2) var(--space-2) var(--space-2) 0;
-  font-size: 1.0625rem;
+  font-size: var(--t-base);
   line-height: 1.5;
 }
 .grid-band__words h3 {
@@ -10972,11 +10978,11 @@ a.wd-pic {
   padding: 0 0 0.5rem;
 }
 .pf-grid.is-tidy .pf-card__client {
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   line-height: 1rem;
 }
 .pf-grid.is-tidy .pf-card__line {
-  font-size: 1.0625rem;
+  font-size: var(--t-base);
   line-height: 1.5rem;
 }
 :is(.pf-grid.is-merch-view, .pf-grid.is-cluster).is-tidy.has-labels .pf-item.is-expanded .pf-item__label {
@@ -10994,7 +11000,7 @@ a.wd-pic {
   -webkit-line-clamp: 2;
   overflow: hidden;
   text-overflow: clip;
-  font-size: 0.8125rem;
+  font-size: var(--t-sm);
   line-height: 1rem;
   white-space: normal;
 }

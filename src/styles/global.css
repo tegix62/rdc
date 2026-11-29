@@ -6103,8 +6103,15 @@ main {
     same way. One value makes it a system; seven makes it a reflex.
 
     Deliberately kept only on CHROME - filter buttons, the view switch, footer
-    headings, category chips, an audio label. On CONTENT it has been removed
-    outright; see .peek__label below for why.
+    headings, category chips, an audio label, and the jump button on an
+    expanded portfolio tile. On CONTENT it has been removed outright; see
+    .peek__label below for why.
+
+    The jump button is the last tracked-caps element on the expanded tile and
+    it stays on purpose: Chris was asked directly after the eyebrow removal
+    and kept it. Tracked capitals on a BUTTON read as a control; the same
+    treatment on a sentence is what read as machine-made. Do not strip it in
+    a future pass for looking like the thing that was removed.
   */
   --label-track: 0.08em;
 }

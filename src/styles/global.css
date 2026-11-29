@@ -24,6 +24,15 @@
   --t-base: 1rem;
   --t-lg: 1.75rem;
 
+  /* One weight besides the inherited 400, three leadings, two trackings.
+     The same exceptions apply as to size: .statement__heading keeps its 0.78
+     leading and -0.04em, both deliberate at viewport scale, and the archive
+     plate keeps its 0.12em numbering. */
+  --lh-flush: 1;
+  --lh-tight: 1.2;
+  --lh-prose: 1.5;
+  --track-tight: -0.02em;
+
   --font-heading: 'Inter Tight Variable', 'Inter Tight', sans-serif;
   --font-body: 'Gothic A1', sans-serif;
 
@@ -131,7 +140,7 @@
 body {
   margin: 0;
   font-family: var(--font-body);
-  line-height: 1.5;
+  line-height: var(--lh-prose);
   color: var(--color-ink);
   background: var(--color-white);
 }
@@ -156,31 +165,31 @@ h1, h2, h3, h4, h5, h6,
 h1,
 .t-h1 {
   font-size: var(--t-lg);
-  line-height: 1.15;
+  line-height: var(--lh-tight);
 }
 
 h2,
 .t-h2 {
   font-size: var(--t-base);
-  line-height: 1.2;
+  line-height: var(--lh-tight);
 }
 
 h3,
 .t-h3 {
   font-size: var(--t-base);
-  line-height: 1.2;
+  line-height: var(--lh-tight);
 }
 
 h4,
 .t-h4 {
   font-size: var(--t-base);
-  line-height: 1.25;
+  line-height: var(--lh-tight);
 }
 
 h5, h6,
 .t-h5 {
   font-size: var(--t-base);
-  line-height: 1.3;
+  line-height: var(--lh-tight);
 }
 
 
@@ -713,7 +722,7 @@ a {
   font-family: var(--font-heading);
   font-size: var(--t-base);
   font-weight: 700;
-  line-height: 1.3;
+  line-height: var(--lh-tight);
   color: var(--color-navy);
 }
 
@@ -722,7 +731,7 @@ a {
   padding: 0;
   list-style: none;
   font-size: var(--t-base);
-  line-height: 1.5;
+  line-height: var(--lh-prose);
 }
 
 .site-index__list a {
@@ -902,15 +911,15 @@ a {
   font-family: var(--font-heading);
   font-size: var(--t-base);
   font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-tight);
   color: var(--color-navy);
 }
 
 .post-card__meta {
   margin: 0.35rem 0 0;
   font-size: var(--t-base);
-  line-height: 1.4;
+  line-height: var(--lh-prose);
   color: var(--color-gray);
 }
 
@@ -932,7 +941,7 @@ a {
   margin: 0;
   max-width: 60ch;
   font-size: var(--t-base);
-  line-height: 1.5;
+  line-height: var(--lh-prose);
   color: var(--color-gray);
 }
 
@@ -1049,15 +1058,15 @@ a {
   margin: var(--space-1) 0 0;
   font-family: var(--font-heading);
   font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-tight);
   color: var(--color-navy);
 }
 
 .card__meta {
   margin: 0.25rem 0 0;
   font-size: var(--t-base);
-  line-height: 1.35;
+  line-height: var(--lh-tight);
   color: var(--color-gray);
 }
 
@@ -1108,7 +1117,7 @@ a {
 .blog-audio__label {
   font-family: var(--font-heading);
   font-size: var(--t-base);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--color-navy);
   margin: 0 0 0.5rem;
 }
@@ -1206,7 +1215,7 @@ a {
    paragraph, not as a pull quote. */
 .blog-article .prose > p:first-child {
   font-size: var(--t-base);
-  line-height: 1.65;
+  line-height: var(--lh-prose);
   color: var(--color-navy-dark);
 }
 
@@ -1221,12 +1230,12 @@ a {
 */
 .blog-article .prose h2 {
   font-size: var(--t-base);
-  line-height: 1.25;
+  line-height: var(--lh-tight);
 }
 
 .blog-article .prose h3 {
   font-size: var(--t-base);
-  line-height: 1.3;
+  line-height: var(--lh-tight);
 }
 
 /*
@@ -1236,7 +1245,7 @@ a {
 */
 .blog-article .blog-header h1 {
   font-size: var(--t-lg);
-  line-height: 1.15;
+  line-height: var(--lh-tight);
 }
 
 @media (max-width: 40rem) {
@@ -1326,7 +1335,7 @@ a {
   .blog-related .card__title {
     margin-top: 0.375rem;
     font-size: var(--t-base);
-    line-height: 1.25;
+    line-height: var(--lh-tight);
   }
 
   .more-posts .grid {
@@ -1517,7 +1526,7 @@ main {
   font-family: var(--font-heading);
   font-size: var(--t-base);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: var(--lh-tight);
   color: var(--color-navy);
 }
 
@@ -1532,7 +1541,7 @@ main {
 .page-ask__more {
   margin: var(--space-3) 0 0;
   font-size: var(--t-base);
-  line-height: 1.6;
+  line-height: var(--lh-prose);
   color: var(--color-gray);
 }
 
@@ -1781,7 +1790,7 @@ main {
   margin: 0;
   font-size: min(21vh, 16.6vw);
   line-height: 0.78;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.04em;
   color: var(--color-white);
 }
@@ -1812,7 +1821,7 @@ main {
   margin: 1rem 0 0;
   font-size: var(--t-base);
   letter-spacing: clamp(1px, 0.3vw, 5px);
-  line-height: 1.3;
+  line-height: var(--lh-tight);
   color: rgba(255, 255, 255, 0.9);
 }
 
@@ -1967,7 +1976,7 @@ main {
   margin: 0;
   padding: var(--space-2) 0;
   font-size: var(--t-base);
-  line-height: 1.45;
+  line-height: var(--lh-prose);
   font-style: italic;
   color: var(--color-navy);
 }
@@ -2057,7 +2066,7 @@ main {
   max-width: 40ch;
   color: rgba(255, 255, 255, 0.85);
   font-size: var(--t-base);
-  line-height: 1.5;
+  line-height: var(--lh-prose);
 }
 
 /* Portfolio page: shuffle/resize CMS grid (Isotope), ported from the
@@ -2501,7 +2510,7 @@ main {
   .pf-btn {
     padding: 0.3125rem 0.5rem;
     font-size: 0.625rem;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--label-track);
   }
 }
 
@@ -2683,7 +2692,7 @@ main {
   font-family: var(--font-heading);
   font-size: 0.625rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
   /*
     Wraps rather than running off the screen. The inline max-width set when
@@ -2693,7 +2702,7 @@ main {
   */
   white-space: normal;
   overflow-wrap: anywhere;
-  line-height: 1.3;
+  line-height: var(--lh-tight);
   pointer-events: none;
   animation: pf-tag-in 140ms ease-out both;
 }
@@ -2704,7 +2713,7 @@ main {
        count is a lot of label to hang on a 96px column. */
     font-size: 0.5625rem;
     padding: 0.1875rem 0.375rem;
-    letter-spacing: 0.04em;
+    letter-spacing: var(--label-track);
   }
 }
 
@@ -3299,9 +3308,9 @@ main {
 }
 
 .pf-end__label {
-  font-weight: 600;
+  font-weight: 700;
   font-size: var(--t-base);
-  line-height: 1.15;
+  line-height: var(--lh-tight);
 }
 
 .pf-end__go:active {
@@ -3380,7 +3389,7 @@ main {
     -webkit-line-clamp: 2;
     overflow: hidden;
     font-size: var(--t-base);
-    line-height: 1.35;
+    line-height: var(--lh-tight);
   }
 
   /*
@@ -3478,8 +3487,8 @@ main {
   /* Sized to keep most names on one line beside the shirt: every line the
      block grows by is a row of pieces the band beside the shirt loses. */
   font-size: clamp(1.5rem, 2vw, 2.25rem);
-  line-height: 1;
-  letter-spacing: -0.02em;
+  line-height: var(--lh-flush);
+  letter-spacing: var(--track-tight);
   color: var(--color-navy);
   text-wrap: balance;
 }
@@ -3493,7 +3502,7 @@ main {
 .pf-card__line {
   font-family: var(--font-body);
   font-size: var(--t-base);
-  line-height: 1.4;
+  line-height: var(--lh-prose);
   max-width: 34em;
   text-wrap: pretty;
 }
@@ -3504,9 +3513,9 @@ main {
   padding-top: 0.5rem;
   border-top: 2px solid var(--color-navy);
   font-family: var(--font-heading);
-  font-weight: 600;
+  font-weight: 700;
   font-size: var(--t-base);
-  line-height: 1.25;
+  line-height: var(--lh-tight);
   color: var(--color-navy);
 }
 
@@ -3516,9 +3525,9 @@ main {
   background: var(--color-navy);
   color: #fff;
   font-family: var(--font-heading);
-  font-weight: 600;
+  font-weight: 700;
   font-size: var(--t-base);
-  line-height: 1;
+  line-height: var(--lh-flush);
 }
 
 .pf-card:hover .pf-card__go,
@@ -3681,7 +3690,7 @@ main {
   text-decoration: none;
   font-family: var(--font-heading);
   font-size: var(--t-base);
-  line-height: 1.2;
+  line-height: var(--lh-tight);
   letter-spacing: var(--label-track);
   text-transform: uppercase;
 }
@@ -3873,7 +3882,7 @@ main {
 */
 .pf-item__jump-count {
   opacity: 0.7;
-  font-weight: 500;
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -3919,7 +3928,7 @@ main {
   font-family: var(--font-heading);
   font-size: var(--t-base);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: var(--lh-tight);
   color: var(--color-navy);
 }
 
@@ -3927,7 +3936,7 @@ main {
   font-family: var(--font-heading);
   font-size: var(--t-base);
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--label-track);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -4092,7 +4101,7 @@ main {
   font-family: var(--font-heading);
   font-size: var(--t-base);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: var(--lh-tight);
   color: var(--color-gray);
 }
 
@@ -4175,8 +4184,8 @@ main {
   margin: 0;
   /* Display sizes need the tracking pulled in; the default spacing reads
      loose once the type is this large. */
-  letter-spacing: -0.02em;
-  line-height: 1.05;
+  letter-spacing: var(--track-tight);
+  line-height: var(--lh-flush);
   text-wrap: balance;
 }
 
@@ -4246,7 +4255,7 @@ main {
   */
   .work-identity__inner:has(.work-identity__mark) .work-identity__head h1 {
     font-size: var(--t-lg);
-    line-height: 1.15;
+    line-height: var(--lh-tight);
   }
 }
 
@@ -4257,7 +4266,7 @@ main {
   margin: var(--space-3) 0 0;
   color: rgba(255, 255, 255, 0.75);
   font-size: var(--t-base);
-  line-height: 1.55;
+  line-height: var(--lh-prose);
 }
 
 /*
@@ -4285,8 +4294,8 @@ main {
   margin: var(--space-3) 0 0;
   font-size: var(--t-base);
   font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-tight);
   color: #fff;
 }
 
@@ -4298,7 +4307,7 @@ main {
 .work-identity__credits p {
   margin: 0.15rem 0;
   font-size: var(--t-base);
-  line-height: 1.45;
+  line-height: var(--lh-prose);
   color: rgba(255, 255, 255, 0.65);
 }
 
@@ -4531,8 +4540,8 @@ main {
 .work-band__inner .work-section :is(h2, h3).t-h3,
 .work-band__inner .work-section > h2 {
   font-size: var(--t-base);
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-tight);
   margin-bottom: var(--space-2);
 }
 
@@ -5754,7 +5763,7 @@ main {
 .work-video-caption {
   margin: 0.5rem 0 0;
   font-size: var(--t-base);
-  line-height: 1.45;
+  line-height: var(--lh-prose);
   color: var(--color-gray);
   max-width: 42ch;
 }
@@ -5893,7 +5902,7 @@ main {
   .work-related .card__title {
     margin-top: 0.25rem;
     font-size: var(--t-base);
-    line-height: 1.2;
+    line-height: var(--lh-tight);
   }
 
   .work-related .card__meta {
@@ -6605,7 +6614,7 @@ body {
   background: rgba(0, 0, 0, 0.5);
   color: #fff;
   font-size: var(--t-base);
-  line-height: 1;
+  line-height: var(--lh-flush);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -6848,7 +6857,7 @@ body {
 .media-row__item figcaption {
   margin-top: 0.5rem;
   font-size: var(--t-base);
-  line-height: 1.45;
+  line-height: var(--lh-prose);
   color: var(--color-gray);
 }
 
@@ -7020,7 +7029,7 @@ body {
 .contact-form__field small {
   display: block;
   font-family: var(--font-body);
-  font-weight: 400;
+  
   color: var(--color-gray);
   margin-top: 0.15rem;
 }
@@ -7583,7 +7592,7 @@ body {
     color: #000;
     background: #fff;
     font-size: 11pt;
-    line-height: 1.6;
+    line-height: var(--lh-prose);
   }
 
   h1, h2, h3, h4, h5, h6,
@@ -7679,7 +7688,7 @@ body {
   box-sizing: border-box;
   font-family: var(--font-heading);
   font-size: var(--t-base);
-  line-height: 1.2;
+  line-height: var(--lh-tight);
   white-space: nowrap;
   overflow: hidden;
 }
@@ -7994,7 +8003,7 @@ html.realsize-open {
   transform: translateX(-50%);
   font-family: var(--font-heading);
   font-size: 0.6875rem;
-  line-height: 1;
+  line-height: var(--lh-flush);
   color: var(--color-navy);
 }
 
@@ -8119,7 +8128,7 @@ html.realsize-open {
   text-align: center;
   font-size: var(--t-base);
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
 }
 .tc-head[hidden],
@@ -8333,8 +8342,8 @@ html.realsize-open {
   text-decoration: none;
   font-family: var(--font-heading);
   font-size: var(--t-base);
-  line-height: 1.2;
-  letter-spacing: var(--label-track, 0.06em);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
 }
 .wd-jump:hover,
@@ -8350,7 +8359,7 @@ html.realsize-open {
 }
 .wd-jump__count {
   opacity: 0.7;
-  font-weight: 500;
+  font-weight: 700;
   white-space: nowrap;
 }
 /* A small tile at rest carries the bar as a corner mark, as on a phone. */
@@ -8405,7 +8414,7 @@ html.realsize-open {
 :root[data-plain] .wd-piece--study.is-small:not(.is-open) :is(.wd-jump__count, .wd-jump__one) {
   display: inline;
   opacity: 1;
-  font-weight: 600;
+  font-weight: 700;
 }
 :root[data-plain] .wd-piece--study.is-small:not(.is-open) :is(.wd-jump__arrow, .wd-jump__sep) {
   display: none;
@@ -8434,7 +8443,7 @@ html.realsize-open {
   background: #fff;
   color: var(--color-navy);
   font: 700 0.75rem / 1.2 var(--font-heading);
-  letter-spacing: var(--label-track, 0.06em);
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
   text-align: left;
   cursor: pointer;
@@ -8564,7 +8573,7 @@ a.pf-btn {
 }
 .uc-jump__count {
   opacity: 0.7;
-  font-weight: 500;
+  font-weight: 700;
 }
 
 /* ==========================================================================
@@ -8711,7 +8720,7 @@ a.pf-btn {
   padding: 0.6rem 0.25rem 0;
   font-family: var(--font-heading);
   font-size: var(--t-base);
-  line-height: 1.3;
+  line-height: var(--lh-tight);
   color: var(--color-ink);
 }
 /* Its project's block of type, inside the grown piece; the bar below is the way in. */
@@ -8785,14 +8794,14 @@ a.pf-btn {
   max-width: 100%;
   overflow-wrap: anywhere;
   font-size: clamp(1.35rem, min(25cqh, 19cqw), 5.5rem);
-  font-weight: 800;
-  line-height: 0.9;
-  letter-spacing: -0.03em;
+  font-weight: 700;
+  line-height: var(--lh-flush);
+  letter-spacing: var(--track-tight);
 }
 .wd-result__rest {
   max-width: 34ch;
   font-size: clamp(0.72rem, min(8.5cqh, 5.6cqw), 1.3rem);
-  line-height: 1.25;
+  line-height: var(--lh-tight);
   opacity: 0.92;
 }
 .wd-result__foot {
@@ -8804,14 +8813,14 @@ a.pf-btn {
 .wd-result__who {
   min-width: 0;
   font-size: clamp(0.62rem, min(5.5cqh, 3.8cqw), 0.875rem);
-  line-height: 1.3;
+  line-height: var(--lh-tight);
   opacity: 0.75;
 }
 /* The way into the project, as on the project bars. */
 .wd-result__go {
   margin-left: auto;
   font-size: clamp(0.9rem, min(10cqh, 7cqw), 1.6rem);
-  line-height: 1;
+  line-height: var(--lh-flush);
 }
 /* A small tile keeps the number, its sentence and the arrow; a tiny one, the number and the arrow. */
 .wd-piece--result.is-small .wd-result__who,
@@ -8914,7 +8923,7 @@ a.pf-btn {
   margin: 0;
   padding: 0.45rem 0.25rem 0;
   font-size: var(--t-base);
-  line-height: 1.5;
+  line-height: var(--lh-prose);
   color: var(--color-gray);
 }
 .wd-credits[hidden] {
@@ -9010,16 +9019,16 @@ a.pf-btn {
   margin: 0;
   font-family: var(--font-heading);
   font-size: var(--t-lg);
-  font-weight: 800;
-  line-height: 1.02;
-  letter-spacing: -0.03em;
+  font-weight: 700;
+  line-height: var(--lh-flush);
+  letter-spacing: var(--track-tight);
   color: var(--color-navy);
 }
 .wf-band__who {
   max-width: 46ch;
   margin: var(--space-2) 0 0;
   font-size: var(--t-base);
-  line-height: 1.45;
+  line-height: var(--lh-prose);
   color: var(--color-ink);
 }
 /*
@@ -9040,7 +9049,7 @@ a.pf-btn {
 .tk__head {
   margin: 0;
   font: 700 0.75rem/1.2 var(--font-heading);
-  letter-spacing: var(--label-track, 0.06em);
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
   color: var(--color-navy);
 }
@@ -9049,7 +9058,7 @@ a.pf-btn {
   color: #b00;
   text-transform: none;
   letter-spacing: 0;
-  font-weight: 500;
+  font-weight: 700;
 }
 .tk__row {
   list-style: none;
@@ -9074,7 +9083,7 @@ a.pf-btn {
 .tk__no {
   font: 700 0.75rem/1 var(--font-heading);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--label-track);
   color: var(--color-navy);
   text-decoration: none;
 }
@@ -9103,7 +9112,7 @@ a.tk__no::after {
   color: #b3261e;
   background: color-mix(in srgb, var(--color-white) 70%, transparent);
   font: 800 0.5rem/1.2 var(--font-heading);
-  letter-spacing: 0.08em;
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
   transform: rotate(-14deg);
 }
@@ -9118,7 +9127,7 @@ a.tk__no::after {
   max-width: 46ch;
   margin: 0.4rem 0 0;
   font-size: var(--t-base);
-  line-height: 1.45;
+  line-height: var(--lh-prose);
   color: var(--color-gray);
 }
 .wf-band__now em {
@@ -9264,7 +9273,7 @@ a.tk__no::after {
   font-family: var(--font-heading);
   font-size: var(--t-base);
   font-weight: 700;
-  line-height: 1.1;
+  line-height: var(--lh-tight);
   color: var(--color-navy);
 }
 @media (max-width: 40rem) {
@@ -9293,13 +9302,13 @@ a.tk__no::after {
   margin: 0;
   font-family: var(--font-heading);
   font-size: var(--t-base);
-  line-height: 1.05;
+  line-height: var(--lh-flush);
   color: var(--color-navy);
 }
 .pk-head__note {
   margin: 0.75rem 0 0;
   font-size: var(--t-base);
-  line-height: 1.5;
+  line-height: var(--lh-prose);
   white-space: pre-line;
 }
 .pk-head__how {
@@ -9325,7 +9334,7 @@ a.tk__no::after {
   background: #fff;
   color: var(--color-navy);
   font: 700 0.75rem/1 var(--font-heading);
-  letter-spacing: var(--label-track, 0.06em);
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
   cursor: pointer;
   box-shadow: 0 2px 8px -4px rgb(0 0 0 / 0.4);
@@ -9335,7 +9344,7 @@ a.tk__no::after {
 }
 .wd-add__mark {
   font-size: var(--t-base);
-  line-height: 1;
+  line-height: var(--lh-flush);
 }
 .wd-add__label {
   display: none;
@@ -9448,7 +9457,7 @@ body.has-tray {
   background: var(--color-navy);
   color: #fff;
   font: 700 0.75rem/1 var(--font-heading);
-  letter-spacing: var(--label-track, 0.06em);
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -9488,7 +9497,7 @@ body.has-tray {
   background: #fff;
   color: var(--color-navy);
   font: 700 0.75rem/1 var(--font-heading);
-  letter-spacing: var(--label-track, 0.06em);
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -9571,7 +9580,7 @@ body.has-tray {
   margin: 0;
   font-family: var(--font-heading);
   font-size: var(--t-base);
-  line-height: 1.2;
+  line-height: var(--lh-tight);
   color: var(--color-navy);
 }
 .ty-title a {
@@ -9581,7 +9590,7 @@ body.has-tray {
 .ty-line {
   margin: 0;
   font-size: var(--t-base);
-  line-height: 1.45;
+  line-height: var(--lh-prose);
   color: color-mix(in srgb, var(--color-ink) 80%, transparent);
 }
 .ty-go {
@@ -9766,7 +9775,7 @@ body.has-tray {
   background: var(--color-navy);
   color: #fff;
   font-size: var(--t-base);
-  line-height: 1;
+  line-height: var(--lh-flush);
   cursor: pointer;
 }
 .ty-view__step {
@@ -9826,7 +9835,7 @@ body.has-tray {
   max-width: 40rem;
   font-family: var(--font-heading);
   font-size: var(--t-base);
-  line-height: 1.3;
+  line-height: var(--lh-tight);
   color: var(--color-navy);
   text-wrap: balance;
 }
@@ -9863,7 +9872,7 @@ a.wd-pic {
   margin: 0 0 var(--space-2);
   font-family: var(--font-heading);
   font-size: var(--t-base);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: var(--label-track);
   text-transform: uppercase;
   color: color-mix(in srgb, var(--color-navy) 75%, transparent);
@@ -9898,18 +9907,18 @@ a.wd-pic {
   font-family: var(--font-heading);
   font-size: var(--t-base);
   font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.02em;
+  line-height: var(--lh-flush);
+  letter-spacing: var(--track-tight);
   font-variant-numeric: lining-nums tabular-nums;
   color: var(--color-navy);
 }
 .hx-row__what {
   font-size: var(--t-base);
-  line-height: 1.4;
+  line-height: var(--lh-prose);
 }
 .hx-row__who {
   font-family: var(--font-heading);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--color-navy);
 }
 .hx-row__how {
@@ -9958,7 +9967,7 @@ a.wd-pic {
   max-width: 28rem;
   font-family: var(--font-heading);
   font-size: var(--t-base);
-  line-height: 1.3;
+  line-height: var(--lh-tight);
   color: var(--color-ink);
 }
 
@@ -10179,7 +10188,7 @@ a.wd-pic {
   margin: 0;
   font-family: var(--font-heading);
   font-size: 6.2cqi;
-  line-height: 1.15;
+  line-height: var(--lh-tight);
   color: var(--color-navy);
   text-wrap: balance;
 }
@@ -10207,13 +10216,13 @@ a.wd-pic {
   margin: 0;
   font-family: var(--font-heading);
   font-size: 7cqi;
-  line-height: 1.05;
+  line-height: var(--lh-flush);
   color: var(--color-navy);
 }
 .mo-line {
   margin: 0;
   font-size: max(13px, 3.2cqi);
-  line-height: 1.45;
+  line-height: var(--lh-prose);
 }
 .mo-small {
   margin: 0;
@@ -10245,8 +10254,8 @@ a.wd-pic {
   font-family: var(--font-heading);
   font-size: 19cqi;
   font-weight: 700;
-  line-height: 0.9;
-  letter-spacing: -0.03em;
+  line-height: var(--lh-flush);
+  letter-spacing: var(--track-tight);
   font-variant-numeric: lining-nums tabular-nums;
   color: var(--color-navy);
 }
@@ -10255,7 +10264,7 @@ a.wd-pic {
 }
 .mo-what {
   font-size: max(14px, 4cqi);
-  line-height: 1.3;
+  line-height: var(--lh-tight);
 }
 .mo-button {
   align-self: flex-start;
@@ -10490,7 +10499,7 @@ a.wd-pic {
   background: var(--color-white, #fff);
   color: var(--color-navy);
   font: 700 0.75rem/1 var(--font-heading);
-  letter-spacing: var(--label-track, 0.06em);
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -10525,7 +10534,7 @@ a.wd-pic {
 .vt-ask__line {
   margin: 0 0 0.6rem;
   color: var(--color-ink);
-  font-weight: 600;
+  font-weight: 700;
 }
 .vt-ask__row {
   display: flex;
@@ -10547,7 +10556,7 @@ a.wd-pic {
   border: 1px solid var(--color-navy);
   border-bottom-width: 3px;
   font: 700 0.75rem/1 var(--font-heading);
-  letter-spacing: var(--label-track, 0.06em);
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -10720,17 +10729,17 @@ a.wd-pic {
   sizes leaves the lines loose and the letters spaced.
 */
 .vp :is(h1, h2, h3) {
-  font-weight: 800;
-  line-height: 1.02;
-  letter-spacing: -0.03em;
+  font-weight: 700;
+  line-height: var(--lh-flush);
+  letter-spacing: var(--track-tight);
 }
 .vp__title {
   max-width: 20ch;
   font-size: var(--t-lg);
 }
 .vp :is(h2, h3) {
-  line-height: 1.05;
-  letter-spacing: -0.025em;
+  line-height: var(--lh-flush);
+  letter-spacing: var(--track-tight);
 }
 
 /*
@@ -10791,7 +10800,7 @@ a.wd-pic {
   background: var(--color-white);
   color: var(--color-navy);
   font: 700 0.8125rem/1.2 var(--font-heading);
-  letter-spacing: var(--label-track, 0.06em);
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
 }
 .pj-tile a:focus-visible {
@@ -10850,14 +10859,14 @@ a.wd-pic {
   align-self: start;
   padding: var(--space-2) var(--space-2) var(--space-2) 0;
   font-size: var(--t-base);
-  line-height: 1.5;
+  line-height: var(--lh-prose);
 }
 .grid-band__words h3 {
   margin: 0 0 0.5rem;
   font-family: var(--font-heading);
   font-size: var(--t-base);
-  line-height: 1.05;
-  letter-spacing: -0.02em;
+  line-height: var(--lh-flush);
+  letter-spacing: var(--track-tight);
   color: var(--color-navy);
 }
 .grid-band__words p {

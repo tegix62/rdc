@@ -10,7 +10,6 @@
   Built only from fields that already exist, so it fills itself in for every
   project and nothing new has to be written in Studio for it to work:
 
-    kicker   `subtitle`, the small line above the heading on the project page
     title    `headline` if he set one for the page, else the title
     client   `client`
     line     the first sentence of the summary - the summaries run 257-508
@@ -28,7 +27,6 @@
 import {stripStega} from './stega';
 
 export interface ClusterCard {
-  kicker?: string;
   title: string;
   client?: string;
   line?: string;
@@ -60,7 +58,6 @@ export function clusterCard(item: Record<string, any>): ClusterCard | null {
   if (!title) return null;
   const opt = (s: unknown) => clean(s) || undefined;
   return {
-    kicker: opt(item.subtitle),
     title,
     client: opt(item.client),
     line: firstLine(item.summaryText),

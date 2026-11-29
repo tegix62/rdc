@@ -120,7 +120,6 @@ const H = {desktop: 300, phone: 200};
         <li class="ty-row" data-title={row.title} data-href={row.href ?? undefined}>
           <div class="ty-head">
             <h2 class="ty-title">{row.href ? <a href={row.href}>{row.title}</a> : row.title}</h2>
-            {row.card?.kicker && <p class="ty-kicker">{row.card.kicker}</p>}
             {row.card?.line && <p class="ty-line">{row.card.line}</p>}
             {row.href && (
               <a class="ty-go" href={row.href}>

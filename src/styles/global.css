@@ -3472,14 +3472,6 @@ main {
   padding: 0.5rem 1.25rem 0.75rem 0.5rem;
 }
 
-.pf-card__kicker {
-  font-family: var(--font-body);
-  font-size: var(--t-base);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-navy);
-}
-
 .pf-card__title {
   font-family: var(--font-heading);
   font-weight: 700;
@@ -4178,29 +4170,6 @@ main {
   align-items: start;
 }
 
-/*
-  A subtitle, set as a subtitle.
-
-  This was 0.8125rem, uppercase, 0.08em tracked - the eyebrow above the
-  project title, and the thing Chris picked out of the page unprompted as
-  looking machine-made. He was right, and the reason is worth writing down:
-  the line is CONTENT, not a label. It carries a real sentence an editor
-  wrote, and setting a sentence in tracked capitals at 13px says "this is a
-  category tag" about something that is not one - so the reader's eye files it
-  as chrome and skips it.
-
-  The uppercase and the tracking go. Slightly larger too, because at 0.8125rem
-  it was sized to be skimmed past rather than read. Hierarchy still holds
-  without any of that: it sits above a very large h1 and in a quieter colour,
-  which is all a subtitle has ever needed.
-*/
-.work-identity__kicker {
-  margin: 0 0 var(--space-2);
-  color: rgba(255, 255, 255, 0.62);
-  font-size: var(--t-base);
-  line-height: 1.4;
-}
-
 .work-identity__main h1 {
   color: var(--color-white);
   margin: 0;
@@ -4374,8 +4343,6 @@ main {
 
       padding   48 -> 32 each side
       row-gap   24 -> 16
-      kicker    16 -> 8 under it, since it belongs to the title beneath it
-                rather than floating between two blocks
 
     Which lands the band around 347px for the same content - a sixth
     shorter, with nothing made smaller. The type is untouched on purpose:
@@ -4384,10 +4351,6 @@ main {
   */
   .work-identity {
     padding: var(--space-4) 0;
-  }
-
-  .work-identity__kicker {
-    margin-bottom: var(--space-1);
   }
 
   .work-identity__inner {
@@ -4410,7 +4373,7 @@ main {
 
     Only __head and __mark are placed explicitly. Everything else
     auto-places from row 2 downwards, so the layout does not care which of
-    the optional fields - kicker, summary, stat, credits, principal type -
+    the optional fields - summary, stat, credits, principal type -
     a given case study actually has.
   */
   .work-identity__inner {
@@ -6027,7 +5990,8 @@ main {
 }
 
 /* Vintage / Minimalist / Collage are words, not tags - so they are set as
-   words. Same reasoning as the kicker above. */
+   words: a sentence in tracked capitals reads as a category label, and the
+   eye files it as chrome and skips it. */
 .aesthetic-range__label {
   font-family: var(--font-heading);
   font-size: var(--t-base);
@@ -6129,7 +6093,7 @@ main {
 
     Deliberately kept only on CHROME - filter buttons, the view switch, footer
     headings, category chips, an audio label. On CONTENT it has been removed
-    outright; see .work-identity__kicker and .peek__label below for why.
+    outright; see .peek__label below for why.
   */
   --label-track: 0.08em;
 }
@@ -9613,14 +9577,6 @@ body.has-tray {
 .ty-title a {
   color: inherit;
   text-decoration: none;
-}
-.ty-kicker {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-size: 0.7rem;
-  letter-spacing: var(--label-track);
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--color-navy) 70%, transparent);
 }
 .ty-line {
   margin: 0;

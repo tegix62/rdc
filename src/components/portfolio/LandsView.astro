@@ -623,7 +623,6 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
       ))}
       {cards.map(({href, card}) => (
         <a class="wd-card" href={href} data-card={href} hidden>
-          {card!.kicker && <span class="pf-card__kicker">{card!.kicker}</span>}
           <span class="pf-card__title">{card!.title}</span>
           {card!.client && <span class="pf-card__client">For {card!.client}</span>}
           {card!.line && <span class="pf-card__line">{card!.line}</span>}

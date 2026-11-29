@@ -7,8 +7,14 @@ on:
   # A Sanity webhook can fire this event type on every publish - see
   # docs/sanity-publish-webhook.md for the two things that need setting up
   # outside this repo (a token, and the webhook itself) before it's live.
+  #
+  # sanity-draft is the same idea for SAVES: a second webhook fires it when a
+  # draft changes, so an unpublished post rebuilds the preview by itself - see
+  # docs/sanity-draft-webhook.md. Only this workflow listens for it.
+  # deploy-production.yml accepts sanity-publish alone, so a draft save can
+  # never reach the live site.
   repository_dispatch:
-    types: [sanity-publish]
+    types: [sanity-publish, sanity-draft]
   push:
     branches: [main, 'claude/**']
     paths:
@@ -42,6 +48,16 @@ jobs:
       contents: read
       deployments: write
     steps:
+      # Studio saves a draft every second or so while someone types, and every
+      # save fires sanity-draft. This waits before doing anything, and the
+      # concurrency block above cancels a waiting run the moment a newer event
+      # arrives - so a typing session builds ONCE, after the writer pauses,
+      # rather than once per keystroke. A cancelled run here has cost a few
+      # seconds and touched nothing; the Deploy alarm treats 'cancelled' as
+      # not an alarm. Publishes and pushes skip the wait.
+      - name: Wait for the writer to pause (draft saves only)
+        if: github.event_name == 'repository_dispatch' && github.event.action == 'sanity-draft'
+        run: sleep 90
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:

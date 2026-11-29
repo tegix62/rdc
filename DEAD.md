@@ -69,9 +69,11 @@ challenged.
 
 ### Kept on purpose, though dispatch-only
 
-- `notify-failure.yml` — has no trigger block at all. Its header says it exists
-  because two deploys sat red for days telling nobody. Either it is wired up
-  somewhere the scan missed or **it has never worked**. Worth ten minutes.
+- `notify-failure.yml` — the Deploy alarm. It triggers on `workflow_run`, when
+  any deploy or the build check completes, and opens an issue on failure. An
+  earlier version of this file said it had no trigger and might never have
+  worked. That was wrong: the scan's pattern listed push, schedule,
+  pull_request and workflow_call, and not workflow_run.
 - `delete-branch.yml`, `inspect-pages-env.yml`, `check-email-dns.yml`,
   `verify-studio-deploy.yml`, `find-asset.yml`, `freeze-layouts.yml` — hand
   tools.
@@ -177,7 +179,7 @@ keep,oneshot=[],[]
 for f in glob.glob('.github/workflows/*.yml'):
     on=re.search(r'\non:(.*?)\njobs:',open(f).read(),re.S)
     blob=on.group(1) if on else ''
-    (keep if re.search(r'\bpush:|\bschedule:|\bpull_request:|\bworkflow_call:',blob)
+    (keep if re.search(r'\bpush:|\bschedule:|\bpull_request:|\bworkflow_call:|\bworkflow_run:|\brepository_dispatch:',blob)
           else oneshot).append(f)
 
 scripts=[os.path.basename(p) for p in glob.glob('scripts/*.mjs')]

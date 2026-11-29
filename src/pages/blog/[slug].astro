@@ -9,6 +9,7 @@ import { sanityClient } from '../../lib/sanity';
 import { getBlogPost, getOtherBlogPosts, getRelatedWork, getSiteSettings } from '../../lib/queries';
 import { socialCardUrl, fileUrl, archiveCard } from '../../lib/image';
 import { renderPortableText } from '../../lib/portableText';
+import { bodyRuns } from '../../lib/bodyRuns';
 import { blogPostNode } from '../../lib/structuredData';
 import { dateAttr, formatDate } from '../../lib/date';
 import { blogPostDescription } from '../../lib/meta';
@@ -37,12 +38,12 @@ const relatedWork = await getRelatedWork(post.category);
 const audioUrl = fileUrl(post.audioNarration);
 const time = readingTime(post.body);
 /*
-  PROCESS (trial): a post's Page Builder blocks under its words - the Grid
-  block above all. Chris: "sounds good to try it out but potentially roll
-  back." SHIPPED (Chris: "live", 1 November 2026); false (and the
-  blogPost.sections field) rolls it back.
+  The body in the order it was written: runs of prose as HTML, page builder
+  blocks through Sections, wherever they sit. Replaces the trial that put
+  blocks in a separate field under the last paragraph. See lib/bodyRuns.ts.
 */
-const BLOG_BLOCKS = true;
+const runs = bodyRuns(post.body);
+const where = `/blog/${post.slug?.current ?? post.title}`;
 ---
 
 <Layout
@@ -84,14 +85,14 @@ const BLOG_BLOCKS = true;
       <Img class="blog-hero-img" image={post.mainImage} alt={post.title} field="mainImage" width={1600} sizes="100vw" loading="eager" fetchpriority="high" />
     )}
 
-    {post.body?.length > 0 && (
-      <div class="prose" set:html={renderPortableText(post.body)} />
-    )}
-
-    {BLOG_BLOCKS && post.sections?.length > 0 && (
-      <div class="blog-blocks">
-        <Sections sections={post.sections} where={`/blog/${post.slug?.current ?? post.title}`} />
-      </div>
+    {runs.map((run) =>
+      run.kind === 'prose' ? (
+        <div class="prose" set:html={renderPortableText(run.items)} />
+      ) : (
+        <div class="blog-blocks">
+          <Sections sections={run.items} where={where} />
+        </div>
+      ),
     )}
   </article>
 

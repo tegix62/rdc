@@ -33,6 +33,11 @@ const stubSanity = {
     // component imports hooks. Nothing here renders, so identity is enough.
     b.onResolve({filter: /^react$/}, () => ({path: 'react', namespace: 'stub'}))
     b.onResolve({filter: /^react\//}, (a) => ({path: a.path, namespace: 'stub'}))
+    // The editor, for the same reason: blogPost's body hangs the slash
+    // commands on it (studio/components/slashCommands.ts). Bundled for real
+    // it calls React.createContext at import time, and the stub's Proxy has
+    // no own keys for esbuild's ESM interop to copy, so it dies on load.
+    b.onResolve({filter: /^@portabletext\//}, (a) => ({path: a.path, namespace: 'stub'}))
     b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({
       contents: `
         const identity = (x) => x

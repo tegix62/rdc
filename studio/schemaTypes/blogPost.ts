@@ -1,5 +1,6 @@
 import {defineField, defineType} from 'sanity'
 import {imageSpec} from './imageFields'
+import {SlashCommandsPlugin} from '../components/SlashCommandsPlugin'
 
 const CATEGORIES = ['Brand Identity', 'Merch & Apparel', 'Typography', 'Illustration', 'Process']
 
@@ -72,32 +73,34 @@ export default defineType({
         'Upload an MP3 or M4A of you reading this post. Shows a player at ' +
         'the top so visitors can listen instead of read.',
     }),
+    /*
+      One field for the whole post. The page builder blocks live INSIDE the
+      writing, so a grid goes wherever it is wanted rather than only after
+      the last paragraph. This replaces the earlier "sections" trial, which
+      kept the blocks in a second field under the words and on the preview
+      only; no post had used it, so nothing needed migrating.
+
+      Two ways in, both from the keyboard or one click:
+        - type /grid, /row, /image, /split or /video on an empty line, Enter
+        - the + at the end of the toolbar, which has a search box
+      See studio/components/slashCommands.ts.
+    */
     defineField({
       name: 'body',
       title: 'Post',
       type: 'array',
-      of: [{type: 'block'}, imageSpec()],
-    }),
-    /*
-      PROCESS (trial): the page builder under a post's words, so a Process
-      post can lay out sketches, rejects and finals - Chris: "maybe blog
-      posts just get CSS grids and page building features to make them more
-      dynamic ... sounds good to try it out but potentially roll back".
-      Shown on the preview only (BLOG_BLOCKS in src/pages/blog/[slug].astro);
-      removing this field and that switch rolls it back.
-    */
-    defineField({
-      name: 'sections',
-      title: 'Page Builder (trial, preview only) - after the words',
-      type: 'array',
-      description: 'Blocks under the post: Grid for pictures and words in sizes, Media Row, Full Image, Text. Shows on the preview only for now.',
-      options: {modal: {type: 'dialog', width: 'auto'}},
+      description:
+        'Write as normal - "# " makes a heading, "- " a list. On an empty line, ' +
+        'type /grid, /row, /image, /split or /video and press Enter to drop in a block.',
+      options: {insertMenu: {filter: true}},
+      components: {portableText: {plugins: SlashCommandsPlugin}},
       of: [
+        {type: 'block'},
+        imageSpec(),
         {type: 'gridSection'},
-        {type: 'fullImageSection'},
         {type: 'mediaRowSection'},
+        {type: 'fullImageSection'},
         {type: 'mediaTextSection'},
-        {type: 'textSection'},
         {type: 'videoSection'},
       ],
     }),

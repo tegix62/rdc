@@ -96,7 +96,15 @@ export function getBlogPosts() {
 
 export function getBlogPost(slug: string) {
   return sanityClient.fetch(
-    `*[_type == "blogPost" && slug.current == $slug][0]{..., ${SECTIONS}}`,
+    /* Blocks live inside the body now (studio/components/slashCommands.ts),
+       so their video files are followed there - prose blocks are left as-is. */
+    `*[_type == "blogPost" && slug.current == $slug][0]{
+      ...,
+      body[]{
+        ...,
+        _type != "block" => { ${VIDEO_FILES}, items[]{ ..., ${VIDEO_FILES} } }
+      }
+    }`,
     { slug },
   );
 }

@@ -1,0 +1,32 @@
+/*
+  A blog post body, split into what renders as prose and what renders as a
+  page builder block - in the order they were written.
+
+  The body is one Portable Text array holding both: paragraphs, headings,
+  lists and inline images, with Grid / Media Row / Full Image / Media + Text
+  / Video blocks dropped in among them (studio/components/slashCommands.ts).
+  Prose goes through renderPortableText as HTML; blocks go through the same
+  Sections component the case studies use. Neither can render the other, so
+  the page walks the runs and hands each to the right one.
+
+  Consecutive items of the same kind stay together: a list interrupted by
+  nothing stays one list, and two blocks in a row share one Sections call.
+*/
+const PROSE = new Set(['block', 'image']);
+
+export type BodyRun =
+  | { kind: 'prose'; items: any[] }
+  | { kind: 'blocks'; items: any[] };
+
+export function bodyRuns(body: unknown): BodyRun[] {
+  if (!Array.isArray(body)) return [];
+  const runs: BodyRun[] = [];
+  for (const item of body) {
+    if (!item || typeof item !== 'object' || typeof item._type !== 'string') continue;
+    const kind = PROSE.has(item._type) ? 'prose' : 'blocks';
+    const last = runs[runs.length - 1];
+    if (last && last.kind === kind) last.items.push(item);
+    else runs.push({ kind, items: [item] } as BodyRun);
+  }
+  return runs;
+}

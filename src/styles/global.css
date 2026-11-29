@@ -14,11 +14,15 @@
   --color-ink: #1a1a1a;
   --color-black: #000000;
 
-  /* Type scale. Three sizes, not sixty-two. --t-sm covers labels, meta,
-     captions and UI chrome; --t-base covers everything that is read.
-     Headings are still on their own ladder - that pass comes next. */
-  --t-sm: 0.8125rem;
+  /* Type scale: two sizes. --t-base is everything. --t-lg is rare - the
+     page's own headline and nothing else, so it still means something where
+     it appears. Deliberate exceptions, each for a reason that is not
+     hierarchy: @media print has its own pt ladder; .wd-* and .mo-* size type
+     to fit a tile; .pf-card__title is sized to keep a name on one line
+     beside the shirt; and the portfolio control bar keeps its sub-12px
+     breakpoint sizes, which exist so the row fits a phone. */
   --t-base: 1rem;
+  --t-lg: 1.75rem;
 
   --font-heading: 'Inter Tight Variable', 'Inter Tight', sans-serif;
   --font-body: 'Gothic A1', sans-serif;
@@ -151,31 +155,31 @@ h1, h2, h3, h4, h5, h6,
 
 h1,
 .t-h1 {
-  font-size: 3.5rem;
+  font-size: var(--t-lg);
   line-height: 1.15;
 }
 
 h2,
 .t-h2 {
-  font-size: 3rem;
+  font-size: var(--t-base);
   line-height: 1.2;
 }
 
 h3,
 .t-h3 {
-  font-size: 2.5rem;
+  font-size: var(--t-base);
   line-height: 1.2;
 }
 
 h4,
 .t-h4 {
-  font-size: 2rem;
+  font-size: var(--t-base);
   line-height: 1.25;
 }
 
 h5, h6,
 .t-h5 {
-  font-size: 1.5rem;
+  font-size: var(--t-base);
   line-height: 1.3;
 }
 
@@ -446,7 +450,7 @@ a {
   }
 
   .site-nav__links a {
-    font-size: var(--t-sm);
+    font-size: var(--t-base);
   }
 
   .site-nav__contact {
@@ -463,7 +467,7 @@ a {
   }
 
   .site-nav__links a {
-    font-size: var(--t-sm);
+    font-size: var(--t-base);
   }
 }
 
@@ -571,7 +575,7 @@ a {
   margin-top: var(--space-5);
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-border);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   color: var(--color-gray);
 }
 
@@ -707,7 +711,7 @@ a {
 .site-index__heading {
   margin: 0 0 0.25rem;
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   font-weight: 700;
   line-height: 1.3;
   color: var(--color-navy);
@@ -717,7 +721,7 @@ a {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1.5;
 }
 
@@ -896,7 +900,7 @@ a {
 .post-card__title {
   margin: 0;
   font-family: var(--font-heading);
-  font-size: 1.25rem;
+  font-size: var(--t-base);
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -905,7 +909,7 @@ a {
 
 .post-card__meta {
   margin: 0.35rem 0 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1.4;
   color: var(--color-gray);
 }
@@ -1052,7 +1056,7 @@ a {
 
 .card__meta {
   margin: 0.25rem 0 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1.35;
   color: var(--color-gray);
 }
@@ -1216,12 +1220,12 @@ a {
   display scale simply does not reach in here.
 */
 .blog-article .prose h2 {
-  font-size: 1.5rem;
+  font-size: var(--t-base);
   line-height: 1.25;
 }
 
 .blog-article .prose h3 {
-  font-size: 1.1875rem;
+  font-size: var(--t-base);
   line-height: 1.3;
 }
 
@@ -1231,13 +1235,13 @@ a {
   the h1 is immediately followed by the words it names.
 */
 .blog-article .blog-header h1 {
-  font-size: 2.5rem;
+  font-size: var(--t-lg);
   line-height: 1.15;
 }
 
 @media (max-width: 40rem) {
   .blog-article .prose h2 {
-    font-size: 1.375rem;
+    font-size: var(--t-base);
   }
 
   .blog-article .prose h3 {
@@ -1245,7 +1249,7 @@ a {
   }
 
   .blog-article .blog-header h1 {
-    font-size: 2rem;
+    font-size: var(--t-lg);
   }
 }
 
@@ -1297,7 +1301,7 @@ a {
 
 .blog-cta__text {
   font-family: var(--font-heading);
-  font-size: 1.25rem;
+  font-size: var(--t-base);
   font-weight: 700;
   color: var(--color-navy);
   margin: 0 0 var(--space-2);
@@ -1321,7 +1325,7 @@ a {
 
   .blog-related .card__title {
     margin-top: 0.375rem;
-    font-size: var(--t-sm);
+    font-size: var(--t-base);
     line-height: 1.25;
   }
 
@@ -1335,7 +1339,7 @@ a {
   }
 
   .more-posts .card__meta {
-    font-size: var(--t-sm);
+    font-size: var(--t-base);
   }
 }
 
@@ -1391,7 +1395,7 @@ a {
 }
 
 .email-capture__status {
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   margin: var(--space-1) 0 0;
 }
 
@@ -1511,7 +1515,7 @@ main {
 .page-ask__line {
   margin: 0 0 var(--space-3);
   font-family: var(--font-heading);
-  font-size: 1.5rem;
+  font-size: var(--t-base);
   font-weight: 700;
   line-height: 1.2;
   color: var(--color-navy);
@@ -1527,7 +1531,7 @@ main {
 /* The other projects, as a line of names rather than a row of cards. */
 .page-ask__more {
   margin: var(--space-3) 0 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1.6;
   color: var(--color-gray);
 }
@@ -1573,7 +1577,7 @@ main {
 
 .about-collage__more {
   margin: var(--space-2) 0 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
 }
 
 .about-collage__more a {
@@ -1806,7 +1810,7 @@ main {
 */
 .statement__sub {
   margin: 1rem 0 0;
-  font-size: clamp(0.9375rem, 0.6rem + 1.4vw, 2rem);
+  font-size: var(--t-base);
   letter-spacing: clamp(1px, 0.3vw, 5px);
   line-height: 1.3;
   color: rgba(255, 255, 255, 0.9);
@@ -1837,7 +1841,7 @@ main {
 }
 
 .bio-row__text {
-  font-size: 1.75rem;
+  font-size: var(--t-base);
 }
 
 /*
@@ -1947,7 +1951,7 @@ main {
 
 .proof-card__stat {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--t-base);
 }
 
 .proof-card__rating {
@@ -1976,7 +1980,7 @@ main {
 .proof-card__org {
   margin: 0;
   color: var(--color-gray);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
 }
 
 .proof-card--closer {
@@ -1986,7 +1990,7 @@ main {
 
 .closer__heading {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: var(--t-base);
 }
 
 .checklist {
@@ -2004,7 +2008,7 @@ main {
 
 .checklist__item p {
   margin: 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
 }
 
 .checklist__check {
@@ -2043,7 +2047,7 @@ main {
 
 .final-cta__card h3 {
   color: var(--color-white);
-  font-size: 1.5rem;
+  font-size: var(--t-base);
   margin-bottom: var(--space-2);
 }
 
@@ -2128,7 +2132,7 @@ main {
   background: transparent;
   color: var(--color-navy);
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   font-weight: 700;
   letter-spacing: var(--label-track);
   text-transform: uppercase;
@@ -2184,7 +2188,7 @@ main {
   background: transparent;
   color: var(--color-navy);
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   font-weight: 700;
   letter-spacing: var(--label-track);
   text-transform: uppercase;
@@ -3367,7 +3371,7 @@ main {
   }
 
   .pf-card__title {
-    font-size: 1.375rem;
+    font-size: var(--t-base);
   }
 
   .pf-card__line {
@@ -3470,7 +3474,7 @@ main {
 
 .pf-card__kicker {
   font-family: var(--font-body);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-navy);
@@ -3490,7 +3494,7 @@ main {
 
 .pf-card__client {
   font-family: var(--font-body);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   color: color-mix(in srgb, var(--color-ink) 70%, transparent);
 }
 
@@ -3684,7 +3688,7 @@ main {
   color: var(--color-white);
   text-decoration: none;
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1.2;
   letter-spacing: var(--label-track);
   text-transform: uppercase;
@@ -3929,7 +3933,7 @@ main {
 
 .peek__more {
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-decoration: none;
@@ -4272,7 +4276,7 @@ main {
     above) rather than the type.
   */
   .work-identity__inner:has(.work-identity__mark) .work-identity__head h1 {
-    font-size: 2rem;
+    font-size: var(--t-lg);
     line-height: 1.15;
   }
 }
@@ -4310,7 +4314,7 @@ main {
    left edge as everything else in the column. */
 .work-identity__stat {
   margin: var(--space-3) 0 0;
-  font-size: 1.25rem;
+  font-size: var(--t-base);
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: -0.01em;
@@ -4324,7 +4328,7 @@ main {
 
 .work-identity__credits p {
   margin: 0.15rem 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1.45;
   color: rgba(255, 255, 255, 0.65);
 }
@@ -4563,7 +4567,7 @@ main {
 */
 .work-band__inner .work-section :is(h2, h3).t-h3,
 .work-band__inner .work-section > h2 {
-  font-size: clamp(1.25rem, 1.5vw, 1.5rem);
+  font-size: var(--t-base);
   line-height: 1.25;
   letter-spacing: -0.01em;
   margin-bottom: var(--space-2);
@@ -5786,7 +5790,7 @@ main {
 */
 .work-video-caption {
   margin: 0.5rem 0 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1.45;
   color: var(--color-gray);
   max-width: 42ch;
@@ -5816,7 +5820,7 @@ main {
 
 .work-stat {
   margin-top: var(--space-2);
-  font-size: 1.25rem;
+  font-size: var(--t-base);
 }
 
 .work-stat strong {
@@ -5902,7 +5906,7 @@ main {
 .work-video-hero__overlay h2 {
   margin: 0;
   color: #fff;
-  font-size: clamp(1.25rem, 3vw, 2rem);
+  font-size: var(--t-base);
 }
 
 /*
@@ -5925,12 +5929,12 @@ main {
 
   .work-related .card__title {
     margin-top: 0.25rem;
-    font-size: var(--t-sm);
+    font-size: var(--t-base);
     line-height: 1.2;
   }
 
   .work-related .card__meta {
-    font-size: var(--t-sm);
+    font-size: var(--t-base);
   }
 }
 
@@ -5949,7 +5953,7 @@ main {
 }
 
 .aesthetic-range__heading {
-  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-size: var(--t-base);
   text-wrap: balance;
   margin-bottom: var(--space-2);
 }
@@ -6026,7 +6030,7 @@ main {
    words. Same reasoning as the kicker above. */
 .aesthetic-range__label {
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -6373,9 +6377,9 @@ body {
   Anything added here must stay at the end of the file.
 */
 @media (max-width: 40rem) {
-  h1 { font-size: 2.5rem; }
-  h2 { font-size: 2rem; }
-  h3 { font-size: 1.75rem; }
+  h1 { font-size: var(--t-lg); }
+  h2 { font-size: var(--t-base); }
+  h3 { font-size: var(--t-base); }
 
   /* padding-inline for the same reason as the base rule - see the comment
      there. The shorthand here is what actually did the damage, because this
@@ -6408,7 +6412,7 @@ body {
   }
 
   .bio-row__text {
-    font-size: 1.375rem;
+    font-size: var(--t-base);
   }
 
   .logo-strip__inner {
@@ -6879,7 +6883,7 @@ body {
    the same thing. */
 .media-row__item figcaption {
   margin-top: 0.5rem;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1.45;
   color: var(--color-gray);
 }
@@ -7013,7 +7017,7 @@ body {
   font-family: var(--font-heading);
   font-weight: 700;
   color: var(--color-navy);
-  font-size: 1.5rem;
+  font-size: var(--t-base);
   margin: 0 0 var(--space-1);
 }
 
@@ -7284,7 +7288,7 @@ body {
     on .budget-slider above for why that took two wrong fixes to get right.
   */
   margin-top: var(--space-2);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
 }
 
 .budget-slider__value {
@@ -7313,7 +7317,7 @@ body {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  font-size: 0.9rem;
+  font-size: var(--t-base);
   color: var(--color-gray);
   margin-bottom: var(--space-3);
   cursor: pointer;
@@ -7329,7 +7333,7 @@ body {
   border-radius: 0.25rem;
   background: var(--color-gray-light);
   color: var(--color-gray);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   margin-bottom: var(--space-3);
 }
 
@@ -7468,7 +7472,7 @@ body {
 
 .panorama__caption {
   margin: var(--space-1) 0 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   color: var(--color-gray);
 }
 
@@ -7710,7 +7714,7 @@ body {
   padding: 0.75rem 0.375rem 0;
   box-sizing: border-box;
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
@@ -7760,7 +7764,7 @@ body {
 .pf-item__label-credits {
   display: block;
   text-overflow: ellipsis;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   color: var(--color-gray);
 }
 
@@ -7861,7 +7865,7 @@ a.pf-item__credit-name:focus-visible {
   gap: 0.25rem 1rem;
   margin: 0.25rem 0 0;
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   color: var(--color-gray);
 }
 
@@ -7914,7 +7918,7 @@ html.realsize-open {
   flex: 1 1 auto;
   min-width: 0;
   margin: 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   font-weight: 700;
 }
 
@@ -7924,7 +7928,7 @@ html.realsize-open {
   border: 1px solid var(--color-navy);
   background: none;
   font: inherit;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   color: var(--color-navy);
   cursor: pointer;
 }
@@ -7951,7 +7955,7 @@ html.realsize-open {
 .realsize__note {
   max-width: 34rem;
   margin: 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   text-align: center;
   color: var(--color-gray);
 }
@@ -8149,7 +8153,7 @@ html.realsize-open {
 .tc-head {
   margin: 3.5rem 0 1rem;
   text-align: center;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -8203,7 +8207,7 @@ html.realsize-open {
 }
 .tc-view__cap {
   margin: 0.75rem 0 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
 }
 .tc-view__close {
   margin-top: 0.5rem;
@@ -8211,14 +8215,14 @@ html.realsize-open {
   background: none;
   padding: 0;
   font: inherit;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   text-decoration: underline;
   cursor: pointer;
 }
 .tc-hint {
   margin: 1.25rem 0 0;
   text-align: center;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   opacity: 0.6;
 }
 .tc-hint[hidden],
@@ -8238,7 +8242,7 @@ html.realsize-open {
   padding: 0.6rem 0;
   margin-bottom: 0.5rem;
   background: var(--color-bg, #fff);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
 }
 .tc-name {
   font-weight: 700;
@@ -8364,7 +8368,7 @@ html.realsize-open {
   color: var(--color-white, #fff);
   text-decoration: none;
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1.2;
   letter-spacing: var(--label-track, 0.06em);
   text-transform: uppercase;
@@ -8542,7 +8546,7 @@ a.pf-btn {
   margin: 0 0 var(--space-1);
   text-align: center;
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   color: color-mix(in srgb, var(--color-navy) 70%, transparent);
 }
 .uc-caption {
@@ -8566,7 +8570,7 @@ a.pf-btn {
   color: var(--color-navy);
 }
 .uc-label__detail {
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   color: color-mix(in srgb, var(--color-ink) 70%, transparent);
 }
 .uc-card {
@@ -8586,7 +8590,7 @@ a.pf-btn {
   color: var(--color-white, #fff);
   text-decoration: none;
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   letter-spacing: var(--label-track);
   text-transform: uppercase;
 }
@@ -8742,7 +8746,7 @@ a.pf-btn {
   display: block;
   padding: 0.6rem 0.25rem 0;
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1.3;
   color: var(--color-ink);
 }
@@ -8910,7 +8914,7 @@ a.pf-btn {
   border-style: solid;
   border-width: 0.6em 0 0.6em 1em;
   border-color: transparent transparent transparent #fff;
-  font-size: clamp(14px, 2vw, 22px);
+  font-size: var(--t-base);
 }
 .wd-go-play:hover,
 .wd-go-play:focus-visible {
@@ -8945,7 +8949,7 @@ a.pf-btn {
   flex: 0 0 auto;
   margin: 0;
   padding: 0.45rem 0.25rem 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1.5;
   color: var(--color-gray);
 }
@@ -9041,7 +9045,7 @@ a.pf-btn {
   max-width: 20ch;
   margin: 0;
   font-family: var(--font-heading);
-  font-size: clamp(1.75rem, 1rem + 3.2vw, 3.5rem);
+  font-size: var(--t-lg);
   font-weight: 800;
   line-height: 1.02;
   letter-spacing: -0.03em;
@@ -9050,7 +9054,7 @@ a.pf-btn {
 .wf-band__who {
   max-width: 46ch;
   margin: var(--space-2) 0 0;
-  font-size: clamp(1rem, 0.9rem + 0.4vw, 1.1875rem);
+  font-size: var(--t-base);
   line-height: 1.45;
   color: var(--color-ink);
 }
@@ -9142,7 +9146,7 @@ a.tk__no::after {
 .tk__note {
   flex-basis: 100%;
   margin: 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   color: var(--color-gray);
 }
 
@@ -9294,7 +9298,7 @@ a.tk__no::after {
   max-width: 24ch;
   margin: 0 0 var(--space-3);
   font-family: var(--font-heading);
-  font-size: clamp(1.25rem, 0.9rem + 1.4vw, 2rem);
+  font-size: var(--t-base);
   font-weight: 700;
   line-height: 1.1;
   color: var(--color-navy);
@@ -9324,7 +9328,7 @@ a.tk__no::after {
 .pk-head__title {
   margin: 0;
   font-family: var(--font-heading);
-  font-size: clamp(1.75rem, 1.2rem + 2vw, 2.75rem);
+  font-size: var(--t-base);
   line-height: 1.05;
   color: var(--color-navy);
 }
@@ -9336,7 +9340,7 @@ a.tk__no::after {
 }
 .pk-head__how {
   margin: 0.75rem 0 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   color: var(--color-gray, #6b6b6b);
 }
 /* The +: beside the picture, never on the way to opening it. */
@@ -9366,7 +9370,7 @@ a.tk__no::after {
   display: none;
 }
 .wd-add__mark {
-  font-size: 1.05rem;
+  font-size: var(--t-base);
   line-height: 1;
 }
 .wd-add__label {
@@ -9501,7 +9505,7 @@ body.has-tray {
 .pk-tray__form label {
   display: grid;
   gap: 0.25rem;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
 }
 .pk-tray__form input,
 .pk-tray__form textarea {
@@ -9620,7 +9624,7 @@ body.has-tray {
 }
 .ty-line {
   margin: 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1.45;
   color: color-mix(in srgb, var(--color-ink) 80%, transparent);
 }
@@ -9628,7 +9632,7 @@ body.has-tray {
   margin-top: auto;
   align-self: flex-start;
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   letter-spacing: var(--label-track);
   text-transform: uppercase;
   color: var(--color-navy);
@@ -9775,7 +9779,7 @@ body.has-tray {
 }
 .ty-view__detail,
 .ty-view__count {
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   color: color-mix(in srgb, var(--color-ink) 70%, transparent);
 }
 .ty-view__links {
@@ -9784,7 +9788,7 @@ body.has-tray {
 }
 .ty-view__links a {
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   letter-spacing: var(--label-track);
   text-transform: uppercase;
   color: var(--color-navy);
@@ -9805,7 +9809,7 @@ body.has-tray {
   border: 0;
   background: var(--color-navy);
   color: #fff;
-  font-size: 1.2rem;
+  font-size: var(--t-base);
   line-height: 1;
   cursor: pointer;
 }
@@ -9824,7 +9828,7 @@ body.has-tray {
 .ty-view__x {
   top: var(--space-2);
   right: var(--space-2);
-  font-size: 1.6rem;
+  font-size: var(--t-base);
 }
 @media (max-width: 47.99rem) {
   .ty-view__img {
@@ -9865,7 +9869,7 @@ body.has-tray {
   margin: 0;
   max-width: 40rem;
   font-family: var(--font-heading);
-  font-size: clamp(1.125rem, 1rem + 0.6vw, 1.5rem);
+  font-size: var(--t-base);
   line-height: 1.3;
   color: var(--color-navy);
   text-wrap: balance;
@@ -9873,7 +9877,7 @@ body.has-tray {
 .hx-intro__go,
 .hx-door__go {
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   letter-spacing: var(--label-track);
   text-transform: uppercase;
   color: var(--color-navy);
@@ -9902,7 +9906,7 @@ a.wd-pic {
 .hx-label {
   margin: 0 0 var(--space-2);
   font-family: var(--font-heading);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   font-weight: 600;
   letter-spacing: var(--label-track);
   text-transform: uppercase;
@@ -9936,7 +9940,7 @@ a.wd-pic {
 }
 .hx-row__number {
   font-family: var(--font-heading);
-  font-size: clamp(2rem, 1.5rem + 2vw, 3.25rem);
+  font-size: var(--t-base);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -9953,7 +9957,7 @@ a.wd-pic {
   color: var(--color-navy);
 }
 .hx-row__how {
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   color: color-mix(in srgb, var(--color-ink) 70%, transparent);
 }
 .hx-row__go {
@@ -9997,7 +10001,7 @@ a.wd-pic {
   margin: 0 0 var(--space-2);
   max-width: 28rem;
   font-family: var(--font-heading);
-  font-size: 1.25rem;
+  font-size: var(--t-base);
   line-height: 1.3;
   color: var(--color-ink);
 }
@@ -10607,13 +10611,13 @@ a.wd-pic {
   gap: 0.45rem;
   align-items: baseline;
   margin: 0.55rem 0 0;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   color: var(--color-ink);
 }
 .vt-ask__small {
   margin: 0.55rem 0 0;
   color: var(--color-gray);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
 }
 .vt-note {
   position: fixed;
@@ -10706,7 +10710,7 @@ a.wd-pic {
   border-style: solid;
   border-width: 0.45em 0 0.45em 0.75em;
   border-color: transparent transparent transparent #fff;
-  font-size: 14px;
+  font-size: var(--t-base);
 }
 .pf-item.is-expanded .pf-play {
   display: none;
@@ -10766,7 +10770,7 @@ a.wd-pic {
 }
 .vp__title {
   max-width: 20ch;
-  font-size: clamp(1.75rem, 1rem + 3.2vw, 3.5rem);
+  font-size: var(--t-lg);
 }
 .vp :is(h2, h3) {
   line-height: 1.05;
@@ -10882,7 +10886,7 @@ a.wd-pic {
 }
 .grid-band__tile figcaption {
   margin-top: 0.35rem;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   color: var(--color-gray);
 }
 /* Words: a block of type in its tile, set against the pictures' edges. */
@@ -10895,7 +10899,7 @@ a.wd-pic {
 .grid-band__words h3 {
   margin: 0 0 0.5rem;
   font-family: var(--font-heading);
-  font-size: clamp(1.375rem, 1rem + 1.2vw, 2rem);
+  font-size: var(--t-base);
   line-height: 1.05;
   letter-spacing: -0.02em;
   color: var(--color-navy);
@@ -10978,7 +10982,7 @@ a.wd-pic {
   padding: 0 0 0.5rem;
 }
 .pf-grid.is-tidy .pf-card__client {
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1rem;
 }
 .pf-grid.is-tidy .pf-card__line {
@@ -11000,7 +11004,7 @@ a.wd-pic {
   -webkit-line-clamp: 2;
   overflow: hidden;
   text-overflow: clip;
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1rem;
   white-space: normal;
 }

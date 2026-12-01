@@ -242,6 +242,19 @@ section.part{margin-top:64px;scroll-margin-top:16px}
 .studio.faded{opacity:1}
 .studio.faded .main,.studio.faded .side,.studio.faded .bar{filter:saturate(.6)}
 
+/* Touch pass: same look, bigger targets under a finger. Visual size stays compact on a mouse. */
+.chip[aria-pressed="true"],.seg button[aria-pressed="true"]{font-weight:600}
+@media (pointer:coarse){
+  .chip,.seg button,.search,.add{min-height:40px}
+  .tool,.side .item{min-height:40px;display:flex;align-items:center}
+  .tabs span{padding:11px 12px}
+  .chips{gap:6px}
+  .handle{font-size:12px;padding:4px 7px;top:2px;left:2px}
+  .chips[data-group="slot"]{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+  .chips[data-group="slot"]::-webkit-scrollbar{display:none}
+  .chips[data-group="slot"] .chip{flex:none;scroll-snap-align:start}
+}
+
 /* Density pass: smaller type, tighter rhythm, especially on phones. */
 body{font-size:13px;line-height:1.5}
 .wrap{padding-block:28px 56px}
@@ -296,6 +309,7 @@ section.part{margin-top:44px}
       <a href="#phone">6 · On your phone</a>
       <a href="#look">7 · How Studio looks</a>
       <a href="#blog">8 · Writing a post</a>
+      <a href="#feel">9 · Tapping and clicking</a>
     </nav>
   </header>
 
@@ -765,6 +779,39 @@ section.part{margin-top:44px}
       <li><strong>Previews are limited by the rebuild.</strong> Open preview shows the preview site, which only picks up a draft after it rebuilds, and the draft rebuild hook isn't set up yet. Setting it up is what would make previewing a post feel close to live. It's an open item, not part of this redesign.</li>
     </ul></div>
     <div class="tags"><span class="tag cheap">built into Sanity: Write/Details tabs, field order, defaults, insert menu</span><span class="tag work">custom: header-and-title writing layout, row miniatures in the text</span></div>
+  </section>
+
+  <!-- 9 FEEL -->
+  <section class="part" id="feel">
+    <div class="part-head">
+      <p class="eyebrow">9 · Tapping and clicking</p>
+      <h2>Compact for the eye, roomy for the finger</h2>
+      <p class="why">Measured on this page at iPhone size before this pass: every button, chip, tab and field was 26–32px tall, against the 44px a thumb needs, with 4px between chips. Fine with a mouse, a mis-tap waiting to happen on a phone. The look stays compact, but the area you can tap grows on touch screens only.</p>
+    </div>
+    <div class="pair even">
+      <div class="notes" style="margin-top:0">
+        <h3>Phone</h3>
+        <ul>
+          <li><strong>Targets reach 40–44px on touch</strong>, while a mouse keeps the compact sizes. Chips get 6px apart. This page now does it: open it on your phone.</li>
+          <li><strong>Long choice lists scroll sideways</strong> in one line (slot shapes) instead of wrapping into a wall of chips.</li>
+          <li><strong>Reordering never fights scrolling.</strong> Drag only by the numbered handle, or with a long press. The item sheet also has ← → Move buttons, which always work.</li>
+          <li><strong>Publish stays at the bottom of the screen</strong>, where Sanity already puts it on phones, within thumb reach. The top bar keeps only the title.</li>
+          <li><strong>Sheets, not dialogs.</strong> An item opens from the bottom over the page, swipe down to close, so you never lose your place in a long project.</li>
+          <li><strong>Selected reads in daylight.</strong> A selected chip gets the solid 1px edge <em>and</em> a heavier label weight, not edge colour alone.</li>
+        </ul>
+      </div>
+      <div class="notes" style="margin-top:0">
+        <h3>Desktop</h3>
+        <ul>
+          <li><strong>Item settings sit beside the row</strong> on a wide screen, not below it, so the row and its settings stay in view together.</li>
+          <li><strong>Keyboard:</strong> arrow keys move between items in a row, Alt + arrow moves the item, Enter opens it, Esc closes. Sanity's own publish shortcut (Ctrl+Alt+P) stays.</li>
+          <li><strong>Drop files straight onto a row</strong> or onto the Pieces gallery to start a new item or piece.</li>
+          <li><strong>Nothing depends on hover.</strong> Every action has a visible control, so desktop and phone behave the same.</li>
+          <li><strong>Instant feedback.</strong> Tapping a layout chip redraws the miniature right away. Sanity's own "Saved" marker confirms the draft, with nothing to wait for.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="tags"><span class="tag work">custom: touch sizing in the stylesheet, Move buttons, keyboard, side-by-side inspector</span><span class="tag cheap">built into Sanity: bottom Publish on phones, Saved marker, shortcut</span></div>
   </section>
 
   <footer class="foot">

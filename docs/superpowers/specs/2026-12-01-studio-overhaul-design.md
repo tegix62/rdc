@@ -103,6 +103,26 @@ That is accepted, knowing a Sanity upgrade may need it touched up.
 | Grid item form | Picture first; title and address (slug) fill in from the filename; Category, Parent brand ("Belongs to"), Asset type ("What it is") as chips where short. Everything else under one closed More. Grid Thumbnail survives under More. Duplicate slugs are flagged. |
 | Phone | Item settings open as a bottom sheet, not stacked dialogs. |
 
+## Phone and desktop feel
+
+Compact for the eye, roomy for the finger. Measured on the mockups at iPhone
+size, every control was 26 to 32px tall with 4px gaps, too small for a thumb.
+
+- On touch screens (`pointer: coarse`), tap targets reach 40 to 44px and
+  chips sit 6px apart. With a mouse, the compact sizes stay.
+- Long single-choice lists, like slot shapes, scroll sideways in one line on
+  phones.
+- Reordering never fights page scroll: drag by the numbered handle or with a
+  long press, plus Move left/right buttons in the item sheet.
+- Publish stays at the bottom on phones, where Sanity already puts it.
+- Row items open as a bottom sheet on phones. On wide screens the item
+  settings sit beside the row.
+- A selected chip shows the opaque 1px edge plus a heavier label weight.
+- Desktop keyboard in the row editor: arrows move between items, Alt+arrow
+  moves an item, Enter opens it, Esc closes.
+- Files can be dropped onto a row or onto the Pieces gallery.
+- Nothing depends on hover.
+
 ## Blog posts
 
 Writing a post should be easy. Today it is one long form, with the body (the

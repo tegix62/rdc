@@ -22,11 +22,11 @@
     "astro": "^6.4.8"
   },
   "devDependencies": {
-    "@sanity/visual-editing": "2.13.4",
+    "@sanity/visual-editing": "2.15.4",
     "aws4fetch": "^1.0.20",
-    "critters": "^0.0.23",
-    "esbuild": "^0.28.1",
-    "jsdom": "^30.0.1"
+    "critters": "^0.0.25",
+    "esbuild": "^0.28.2",
+    "jsdom": "^30.1.3"
   },
   "engines": {
     "node": ">=22.12"

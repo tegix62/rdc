@@ -73,8 +73,10 @@ slot shape, and a dialog per item full of settings.
 Chris's direction, applied to Studio wherever Sanity allows:
 
 - Square corners. 1px boxes. No squircles, no pills.
-- Selection is a heavier bottom edge (e.g. a 3px inset bottom line), not a
-  filled background.
+- Selection is one opaque 1px edge (or, where it reads better, a dark
+  inverted version), never a translucent border. A heavier bottom edge is
+  reserved for small, locked-in buttons like Publish, seen once or twice per
+  screen, and never on wide items such as list rows.
 - Compact: small type, tight spacing, little white space, especially on
   phones.
 - His navy (`#002885`) as the accent, his mark in the corner of the
@@ -83,7 +85,7 @@ Chris's direction, applied to Studio wherever Sanity allows:
 - Studio keeps its own interface typeface. The site's fonts are not touched.
 
 The theme, logo and title use Sanity's supported theming. Square corners
-and bottom-edge selection need a small custom stylesheet over Sanity UI.
+and the selection style need a small custom stylesheet over Sanity UI.
 That is accepted, knowing a Sanity upgrade may need it touched up.
 
 ## Decisions already made

@@ -229,6 +229,19 @@ section.part{margin-top:64px;scroll-margin-top:16px}
 .plist small{font-family:var(--f-mono);font-size:10px;color:var(--muted)}
 .plist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
+/* Selection pass: one opaque 1px edge for almost everything. The heavy bottom edge is kept for the one locked-in action per screen (Publish), never combined with a translucent border. */
+.chip[aria-pressed="true"]{box-shadow:none;border-color:var(--fg);color:var(--fg);background:var(--surface)}
+.chip{color:var(--muted)}
+.tool.on,.tool.prop.on{box-shadow:inset 0 0 0 1px var(--fg);color:var(--fg)}
+.side .item.on,.side .item.prop.on{box-shadow:inset 0 0 0 1px var(--fg)}
+.tabs span.on,.tabs.prop span.on{border-bottom-width:1px}
+.cell.sel{outline:1px solid var(--fg);box-shadow:none}
+.seg button[aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--fg);position:relative;z-index:1}
+.search:focus-visible{box-shadow:none}
+.tool.publish{color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg),inset 0 -3px 0 var(--fg)}
+.studio.faded{opacity:1}
+.studio.faded .main,.studio.faded .side,.studio.faded .bar{filter:saturate(.6)}
+
 /* Density pass: smaller type, tighter rhythm, especially on phones. */
 body{font-size:13px;line-height:1.5}
 .wrap{padding-block:28px 56px}
@@ -371,7 +384,7 @@ section.part{margin-top:44px}
       <div>
         <div class="col-label prop"><i class="dot prop"></i>Proposed</div>
         <div class="studio">
-          <div class="bar"><span class="logo">Hug a Mug</span><span class="tool" style="margin-left:auto">Open live page ↗</span><span class="tool prop on">Publish</span></div>
+          <div class="bar"><span class="logo">Hug a Mug</span><span class="tool" style="margin-left:auto">Open live page ↗</span><span class="tool publish">Publish</span></div>
           <div class="main">
             <div class="tabs prop"><span class="on">Page</span><span>Tile &amp; details</span></div>
             <div class="intro">
@@ -637,7 +650,7 @@ section.part{margin-top:44px}
       </figure>
       <figure>
         <div class="phone"><div class="scr">
-          <div class="bar"><span class="logo">Hug a Mug</span><span class="tool prop on" style="margin-left:auto">Publish</span></div>
+          <div class="bar"><span class="logo">Hug a Mug</span><span class="tool publish" style="margin-left:auto">Publish</span></div>
           <div class="main" style="padding:10px">
             <div class="tabs prop"><span class="on">Page</span><span>Tile &amp; details</span></div>
             <div class="strip"><div class="meta"><b>Media row</b></div><div class="mini" style="height:34px"><div class="ph b" style="flex:1"></div><div class="ph c" style="flex:1"></div><div class="ph d" style="flex:1"></div></div></div>
@@ -672,7 +685,7 @@ section.part{margin-top:44px}
         </div>
       </div>
       <div class="notes" style="margin-top:0"><ul>
-        <li><strong>Your edges, not Sanity's.</strong> Square corners and 1px boxes throughout, with no rounded pills. A selected button, tab or list item gets a heavier bottom edge instead of a filled background, so a compact screen doesn't fill up with coloured blocks. This page is now drawn that way.</li>
+        <li><strong>Your edges, not Sanity's.</strong> Square corners and 1px boxes throughout, with no rounded pills. Selection is one opaque 1px edge: a selected list item, tab, chip or row item gets a solid line around it, with no fill and no translucent border. The heavy bottom edge is saved for the one locked-in action on a screen (Publish), so it's seen once or twice per view, never across wide things like a list row. This page is now drawn that way.</li>
         <li><strong>Colour and mark</strong> are a small settings change in Studio. Square corners on every button and field is a custom stylesheet, cheap but outside Sanity's official settings, so a Sanity update can occasionally nudge it.</li>
         <li><strong>Plain, short labels everywhere.</strong> Field titles today carry explanations ("Main Project Image - page hero, and tile fallback"). The proposal moves the explanation into the small grey hint underneath, so the label is two or three words you can scan.</li>
         <li><strong>Fewer badges and buttons per document</strong>: keep "Open live page" and the password warning, drop the page-type badge once projects and pieces open in different places.</li>

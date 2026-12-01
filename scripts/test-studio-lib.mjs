@@ -134,5 +134,15 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   check('other commands insert a bare block', JSON.stringify(slashBlock('row')) === JSON.stringify({_type: 'mediaRowSection'}))
 }
 
+// --- back out of a row item --------------------------------------------------
+// Chris: opening an image or video in a row had "no easy quick click back out".
+// Each item gets a Back to row button, which reopens the row's own path.
+{
+  const {rowPathOf} = await loadStudioModule(root, 'studio/lib/rowOrder.ts')
+  const row = ['sections', {_key: 'r1'}]
+  check('an item path leads back to its row', JSON.stringify(rowPathOf([...row, 'items', {_key: 'i1'}])) === JSON.stringify(row))
+  check('anything else has no row', rowPathOf(['title']) === null && rowPathOf([]) === null)
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

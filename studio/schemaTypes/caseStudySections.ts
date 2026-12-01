@@ -6,6 +6,7 @@ import {NOTES_MAX} from '../../src/lib/rowText'
 import {SLOT_SHAPES} from '../lib/rowShapes'
 import {MediaRowInput} from '../components/rowEditor/MediaRowInput'
 import {RowPreview} from '../components/rowEditor/RowThumb'
+import {RowItemInput} from '../components/rowEditor/RowItemInput'
 
 /*
   Every image in every section block goes through here, so alt text stays up
@@ -375,6 +376,8 @@ export const mediaImage = defineType({
   name: 'mediaImage',
   title: 'Image',
   type: 'object',
+  // A Back to row bar at the top (components/rowEditor/RowItemInput.tsx).
+  components: {input: RowItemInput},
   fields: [
     image('image', 'Image'),
     captionField(),
@@ -389,6 +392,8 @@ export const mediaVideo = defineType({
   name: 'mediaVideo',
   title: 'Video',
   type: 'object',
+  // A Back to row bar at the top (components/rowEditor/RowItemInput.tsx).
+  components: {input: RowItemInput},
   fields: [
     /*
       The URL is first now. It used to sit under all seven behaviour fields,
@@ -424,6 +429,8 @@ export const mediaTextItem = defineType({
   name: 'mediaTextItem',
   title: 'Text',
   type: 'object',
+  // A Back to row bar at the top (components/rowEditor/RowItemInput.tsx).
+  components: {input: RowItemInput},
   fields: [
     defineField({
       name: 'body',

@@ -475,6 +475,12 @@ check('legacy fields show only when they hold something', legacyWrong.length ===
   check('its preview receives the items and settings', ['items', 'rowLayout', 'cellShape', 'panel'].every((k) => k in (row?.preview?.select ?? {})))
 }
 
+// Every kind of row item has the Back to row bar.
+check(
+  'row items carry a Back to row button',
+  ['mediaImage', 'mediaVideo', 'mediaTextItem'].every((n) => typeof byName.get(n)?.components?.input === 'function'),
+)
+
 // --- how much lighter did the form actually get? ---------------------------
 const visibleOnGrid = (byName.get('caseStudy')?.fields ?? []).filter(
   (f) => !(typeof f.hidden === 'function' && f.hidden({document: asGrid})),

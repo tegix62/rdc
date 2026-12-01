@@ -22,3 +22,15 @@ export function moveStep<T extends {_key: string}>(items: T[], key: string, delt
   if (to < 0 || to >= items.length) return items.slice()
   return moveByKey(items, key, to)
 }
+
+/*
+  The row an item belongs to: its path minus ['items', {_key}]. Opening that
+  path closes the item's editor and returns to the row (components/rowEditor/
+  RowItemInput.tsx, the Back to row button).
+*/
+export function rowPathOf(path: Array<string | number | {_key: string}>): Array<string | number | {_key: string}> | null {
+  const n = path.length
+  if (n < 2 || path[n - 2] !== 'items') return null
+  const last = path[n - 1]
+  return typeof last === 'object' && last && '_key' in last ? path.slice(0, -2) : null
+}

@@ -85,5 +85,17 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   check('retired and unlisted are in neither', ![...addable, ...rare].some((t) => ['fullImageSection', 'mysterySection'].includes(t.name)))
 }
 
+// --- formGroups ----------------------------------------------------------------
+// Final review: switching Page Type hides the tab Chris is on, and Sanity
+// then shows no tab and no fields. groupToReopen names the tab to fall back to.
+{
+  const {groupToReopen} = await loadStudioModule(root, 'studio/lib/formGroups.ts')
+  const g = (names, selected) => names.map((name) => ({name, selected: name === selected}))
+  check('nothing to do while a visible tab is selected', groupToReopen(g(['piece', 'all-fields'], 'piece')) === null)
+  check('a piece whose tab vanished reopens on Piece', groupToReopen(g(['piece', 'all-fields'], undefined)) === 'piece')
+  check('a project whose tab vanished reopens on Page', groupToReopen(g(['page', 'details', 'all-fields'], undefined)) === 'page')
+  check('no groups, nothing to do', groupToReopen([]) === null)
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

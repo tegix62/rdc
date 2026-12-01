@@ -1,5 +1,6 @@
 import {defineField, defineType} from 'sanity'
 import {BlockMenuInput} from '../components/BlockMenu'
+import {CaseStudyInput} from '../components/CaseStudyInput'
 import {orderRankField, orderRankOrdering} from '@sanity/orderable-document-list'
 import {imageSpec} from './imageFields'
 import {VideoUpload} from '../components/VideoUpload'
@@ -49,6 +50,8 @@ export default defineType({
   name: 'caseStudy',
   title: 'Case Study',
   type: 'document',
+  // Reopens Page or Piece if a Page Type change hides the current tab.
+  components: {input: CaseStudyInput},
   /*
     TWO JOBS, TWO FORMS (Studio stage 1).
 

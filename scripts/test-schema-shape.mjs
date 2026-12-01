@@ -296,6 +296,8 @@ check(
 )
 check('no caseStudy group is marked default', csGroups.every((g) => !g.default))
 
+check('caseStudy reopens a valid tab after Page Type changes', typeof csType?.components?.input === 'function')
+
 const groupHidden = (name, document) => {
   const g = csGroups.find((x) => x.name === name)
   return typeof g?.hidden === 'function' ? g.hidden({document}) : Boolean(g?.hidden)

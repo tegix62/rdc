@@ -96,7 +96,7 @@ That is accepted, knowing a Sanity upgrade may need it touched up.
 | Side list | Work: Projects, Pieces, Sketches. Writing: Pages, Blog. Then Site settings, opening straight to its single document. Counts beside lists. |
 | Project form | Two tabs: **Page** (default: intro card, then page builder) and **Tile & details** (tile picture, category, credits, search blurb, password, the rest). Legacy disappears once emptied. |
 | Page builder rows | Shown as miniatures of themselves, not "Media Row · 3 items". |
-| Add-block menu | Media row and grid block only. Older block types stay in the schema so existing content renders, but can't be added, then get converted to media rows (stage 4). |
+| Add-block menu | Media row and grid block up front; the four specialty blocks in a closed "Rarely used" group. Other older block types stay in the schema so existing content renders, but can't be added, then get converted to media rows (stage 4). |
 | Media row item editor | Image: picture, caption, then More (alt, serve as uploaded, print mode). Video: file or link, playback, poster, then More. Text: rich text plus notes. |
 | Grid item form | Picture first; title and address (slug) fill in from the filename; Category, Parent brand ("Belongs to"), Asset type ("What it is") as chips where short. Everything else under one closed More. Grid Thumbnail survives under More. Duplicate slugs are flagged. |
 | Phone | Item settings open as a bottom sheet, not stacked dialogs. |
@@ -209,6 +209,19 @@ change ships before Chris uses the new item in real content.
   run longer than the slot, the whole row grows taller instead of clipping.
   In by-shape rows, a text item takes the width of an average item in that
   row. Phones stack as rows already do. *(my call)*
+
+## Chris's answers after review
+
+- **Specialty blocks** (Achievements, Video Hero, Stat Callout, Aesthetic
+  Range): hidden from the main add menu but "micro-accessible just in
+  case". They sit in a small, closed "Rarely used" group at the end of the
+  insert menu (Sanity's `insertMenu` groups), not converted or removed in
+  stage 4.
+- **Getting to live:** stage 1 (clean-up and look) goes straight to the
+  live Studio. The trial Studio is for the big custom editors (stages 2, 3
+  and later 5). The `claude/**` deploy trigger is still fixed first, so a
+  working branch never redeploys the live Studio by accident. Stage 1
+  reaches live by merging to `main`.
 
 ## Left to the builder
 

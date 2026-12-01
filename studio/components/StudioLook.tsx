@@ -49,6 +49,11 @@ const HouseStyle = createGlobalStyle`
     a[data-ui="Card"] {
       min-height: 40px;
     }
+    /* The row editor's slot shapes: one line that scrolls, not a wall. */
+    .row-slot-chips {
+      flex-wrap: nowrap !important;
+      overflow-x: auto;
+    }
   }
 `
 

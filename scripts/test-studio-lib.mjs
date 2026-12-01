@@ -97,5 +97,21 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   check('no groups, nothing to do', groupToReopen([]) === null)
 }
 
+// --- rowOrder ------------------------------------------------------------------
+// Reordering a media row's items by key, never by an index from an old render.
+{
+  const {moveByKey, moveStep} = await loadStudioModule(root, 'studio/lib/rowOrder.ts')
+  const items = ['a', 'b', 'c', 'd'].map((k) => ({_key: k}))
+  const before = JSON.stringify(items)
+  const keys = (list) => list.map((i) => i._key).join('')
+  check('move by key to a position', keys(moveByKey(items, 'd', 1)) === 'adbc', keys(moveByKey(items, 'd', 1)))
+  check('targets are clamped', keys(moveByKey(items, 'a', 99)) === 'bcda' && keys(moveByKey(items, 'd', -5)) === 'dabc')
+  check('an unknown key changes nothing', keys(moveByKey(items, 'z', 0)) === 'abcd' && moveByKey(items, 'z', 0) !== items)
+  check('step right', keys(moveStep(items, 'b', 1)) === 'acbd')
+  check('step left', keys(moveStep(items, 'b', -1)) === 'bacd')
+  check('a step past either end changes nothing', keys(moveStep(items, 'a', -1)) === 'abcd' && keys(moveStep(items, 'd', 1)) === 'abcd')
+  check('inputs are not mutated', JSON.stringify(items) === before)
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

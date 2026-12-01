@@ -44,6 +44,11 @@ jobs:
           node scripts/test-schema-shape.mjs
 
       - run: npm install
+      # The row editor's miniature, rendered with real React (Studio stage 2).
+      # Needs Studio's packages, so it runs here rather than in build-check.
+      - name: Row miniature renders
+        working-directory: ${{ github.workspace }}
+        run: node scripts/test-row-miniature.mjs
       - run: npx sanity deploy --yes
         env:
           # NOT SANITY_API_TOKEN, which every other workflow here uses. That

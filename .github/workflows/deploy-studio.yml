@@ -55,6 +55,10 @@ jobs:
       # never leave a drag switched on (stage 2 review).
       - name: Row drag survives interrupted presses
         working-directory: ${{ github.workspace }}
+        # Blank pictures for the test browser, as every browser test here has
+        # (scripts/lib/test-images-off.mjs; test-workflows-no-pictures.mjs).
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
         run: |
           npm install --no-save playwright@1.56.0
           npx playwright install --with-deps chromium

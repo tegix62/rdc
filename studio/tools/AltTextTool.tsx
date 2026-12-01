@@ -42,7 +42,16 @@ type Asset = {
   usedBy: string[]
 }
 
-const QUERY = `*[_type == "sanity.imageAsset" && count(*[references(^._id)]) > 0]{
+/*
+  "Needs alt text" means an image in use whose asset has none. The tool's
+  list and the count in the top bar (components/NavToolMenu.tsx) both use
+  this definition, so the number on the button matches the list it opens.
+*/
+const IN_USE = 'count(*[references(^._id)]) > 0'
+export const needsAlt = (a: {altText?: string}) => !a.altText?.trim()
+export const MISSING_ALT_QUERY = `count(*[_type == "sanity.imageAsset" && ${IN_USE} && (!defined(altText) || altText == "")])`
+
+const QUERY = `*[_type == "sanity.imageAsset" && ${IN_USE}]{
   _id, url, originalFilename, altText, title,
   "uses": count(*[references(^._id)]),
   "usedBy": *[references(^._id)][0...6].title
@@ -196,7 +205,7 @@ export function AltTextTool() {
     screen like this must not do.
   */
   const shown = useMemo(
-    () => (assets ?? []).filter((a) => (onlyMissing ? !a.altText : true)),
+    () => (assets ?? []).filter((a) => (onlyMissing ? needsAlt(a) : true)),
     [assets, onlyMissing],
   )
 

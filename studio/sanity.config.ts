@@ -1,13 +1,12 @@
 import {defineConfig} from 'sanity'
 import {structureTool} from 'sanity/structure'
 import {defineLocations, presentationTool} from 'sanity/presentation'
-import {visionTool} from '@sanity/vision'
 import {schemaTypes} from './schemaTypes'
 import structure, {defaultDocumentNode} from './structure'
 import {openLiveAction, passwordBadge, pageTypeBadge} from './documentActions'
 import {altTextTool} from './tools/AltTextTool'
 import {bulkSketchTool} from './tools/BulkSketchTool'
-import {fontsTool} from './tools/FontsTool'
+import {NavToolMenu} from './components/NavToolMenu'
 
 // Which site the Presentation tab loads in its preview panel.
 //
@@ -35,6 +34,8 @@ export default defineConfig({
   plugins: [
     structureTool({structure, defaultDocumentNode}),
     presentationTool({
+      // "Click to edit" in the top bar (lib/navTools.ts renames it there too).
+      title: 'Click to edit',
       previewUrl: {
         initial: PREVIEW_URL,
       },
@@ -77,7 +78,6 @@ export default defineConfig({
         },
       },
     }),
-    visionTool(),
   ],
 
   schema: {
@@ -133,8 +133,11 @@ export default defineConfig({
   /*
     A tab of its own for alt text, because it is a backlog rather than an
     edit: 145 images in use with none described, and the media library edits
-    one asset at a time. Appended to the default tools - Structure, Vision
-    and Presentation all stay where they are.
+    one asset at a time. Appended to the default tools - Structure
+    and Presentation (shown as "Click to edit") stay where they are.
   */
-  tools: (prev) => [...prev, altTextTool, bulkSketchTool, fontsTool],
+  tools: (prev) => [...prev, altTextTool, bulkSketchTool],
+
+  // Order, names and the alt-text count: lib/navTools.ts.
+  studio: {components: {toolMenu: NavToolMenu}},
 })

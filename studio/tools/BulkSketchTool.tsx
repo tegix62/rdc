@@ -253,6 +253,6 @@ function BulkSketchTool() {
 
 export const bulkSketchTool = {
   name: 'bulk-sketches',
-  title: 'Bulk sketches',
+  title: 'Sketches',
   component: BulkSketchTool,
 }

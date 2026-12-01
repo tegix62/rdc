@@ -23,7 +23,8 @@ export const defaultDocumentNode: DefaultDocumentNodeResolver = (S) => S.documen
 /*
   A one-of-a-kind document (Site settings, the contact form), opened
   directly rather than as a list of one. Its id is looked up when it opens,
-  because these were created by hand and do not have fixed ids. A draft-only
+  because these were created by hand and do not have fixed ids. Copies held
+  in a Release (versions.*) are skipped. A draft-only
   document still opens (the drafts. prefix is dropped: Studio wants the
   published id and shows the draft over it); with none at all, the plain
   list appears so one can be created.
@@ -36,7 +37,7 @@ function singleton(S: StructureBuilder, context: ConfigContext, type: string, ti
     .child(async () => {
       const id = await context
         .getClient({apiVersion: '2024-01-01'})
-        .fetch<string | null>('*[_type == $type][0]._id', {type})
+        .fetch<string | null>('*[_type == $type && !(_id in path("versions.**"))][0]._id', {type})
       if (!id) return S.documentTypeList(type).title(title)
       return S.document()
         .schemaType(type)

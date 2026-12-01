@@ -34,3 +34,13 @@ export function rowPathOf(path: Array<string | number | {_key: string}>): Array<
   const last = path[n - 1]
   return typeof last === 'object' && last && '_key' in last ? path.slice(0, -2) : null
 }
+
+/*
+  What the row editor draws itself, so the form under it leaves them out:
+  the items (the drawing) and the three settings (the chips). Chris: the
+  drawing plus Sanity's own item grid "seem repetitive".
+*/
+export const ROW_FIELDS_DRAWN = new Set(['items', 'rowLayout', 'cellShape', 'panel'])
+
+/* The same limit as the items field's own validation (caseStudySections.ts). */
+export const MAX_ROW_ITEMS = 4

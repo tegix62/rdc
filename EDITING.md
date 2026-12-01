@@ -40,7 +40,10 @@ it will look on the page.
 - **Add** with + Image, + Video or + Text. Text has headings, bold, italic,
   lists and links, and can hold up to four small pictures - notes - under the
   words. A picture and a text item side by side is a 50/50 spread.
-- **Tap an item** to select it, tap again (or Edit) to open it.
+- **Tap an item** to select it, tap again (or Edit) to open it. **← Back to
+  row** at the top of an item takes you back. **Remove** takes the selected
+  item out (Sanity's undo brings it back).
+- In the page builder's list, each row shows as a small picture of itself.
 - **Reorder** by dragging the numbered handle, a long press on a phone, or
   the ← → buttons.
 - **Layout, Slot and Panel** are one-tap choices under the row; the drawing

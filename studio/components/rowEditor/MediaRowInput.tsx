@@ -1,7 +1,7 @@
 import {Button, Card, Flex, Stack} from '@sanity/ui'
 import {useCallback, useState} from 'react'
-import {insert, set, setIfMissing, useClient, useFormCallbacks, type ObjectInputProps} from 'sanity'
-import {moveByKey, moveStep} from '../../lib/rowOrder'
+import {insert, set, setIfMissing, unset, useClient, useFormCallbacks, type ObjectInputProps} from 'sanity'
+import {MAX_ROW_ITEMS, ROW_FIELDS_DRAWN, moveByKey, moveStep} from '../../lib/rowOrder'
 import {RowControls} from './RowControls'
 import {RowMiniature} from './RowMiniature'
 
@@ -14,12 +14,10 @@ import {RowMiniature} from './RowMiniature'
   Sanity's own editor (full screen on a phone), so every image, video and
   text field keeps working exactly as it does everywhere else.
 
-  The three settings' own fields are left out of the form below (the chips
-  replace them, writing the same values). Everything else - the heading, the
-  label, and Sanity's own item list with remove and duplicate - still renders
-  underneath as a fallback.
+  The items and the three settings are left out of the form below: the
+  drawing and the chips replace them, writing the same values. The heading
+  and the label still render underneath.
 */
-const REPLACED = new Set(['rowLayout', 'cellShape', 'panel'])
 const newKey = () => Math.random().toString(36).slice(2, 12)
 
 export function MediaRowInput(props: ObjectInputProps) {
@@ -42,7 +40,8 @@ export function MediaRowInput(props: ObjectInputProps) {
   const sel = items.find((i) => i._key === selected)
   const selIndex = items.findIndex((i) => i._key === selected)
 
-  const members = props.members.filter((m: any) => !(m.kind === 'field' && REPLACED.has(m.name)))
+  const members = props.members.filter((m: any) => !(m.kind === 'field' && ROW_FIELDS_DRAWN.has(m.name)))
+  const full = items.length >= MAX_ROW_ITEMS
 
   return (
     <Stack gap={3}>
@@ -64,16 +63,30 @@ export function MediaRowInput(props: ObjectInputProps) {
           <Flex gap={1} wrap="wrap" align="center">
             {!readOnly && (
               <>
-                <Button mode="ghost" fontSize={1} padding={2} text="+ Image" onClick={() => add('mediaImage')} />
-                <Button mode="ghost" fontSize={1} padding={2} text="+ Video" onClick={() => add('mediaVideo')} />
-                <Button mode="ghost" fontSize={1} padding={2} text="+ Text" onClick={() => add('mediaTextItem')} />
+                <Button mode="ghost" fontSize={1} padding={2} text="+ Image" disabled={full} onClick={() => add('mediaImage')} />
+                <Button mode="ghost" fontSize={1} padding={2} text="+ Video" disabled={full} onClick={() => add('mediaVideo')} />
+                <Button mode="ghost" fontSize={1} padding={2} text="+ Text" disabled={full} onClick={() => add('mediaTextItem')} />
               </>
+            )}
+            {full && !readOnly && (
+              <span style={{fontSize: 12, opacity: 0.7}}>Four is the most a row takes.</span>
             )}
             {sel && !readOnly && (
               <Flex gap={1} style={{marginLeft: 'auto'}}>
                 <Button mode="ghost" fontSize={1} padding={2} text="←" aria-label="Move left" disabled={selIndex <= 0} onClick={() => writeItems(moveStep(items, sel._key, -1))} />
                 <Button mode="ghost" fontSize={1} padding={2} text="→" aria-label="Move right" disabled={selIndex >= items.length - 1} onClick={() => writeItems(moveStep(items, sel._key, 1))} />
                 <Button mode="ghost" fontSize={1} padding={2} text="Edit" onClick={() => open(sel._key)} />
+                <Button
+                  mode="ghost"
+                  tone="critical"
+                  fontSize={1}
+                  padding={2}
+                  text="Remove"
+                  onClick={() => {
+                    onChange(unset(['items', {_key: sel._key}]))
+                    setSelected(null)
+                  }}
+                />
               </Flex>
             )}
           </Flex>

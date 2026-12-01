@@ -144,6 +144,10 @@ jobs:
       # the guard for the riskiest kind of edit only ran when someone
       # remembered to run it by hand.
       - run: node scripts/test-schema-shape.mjs
+      # Studio stage 1: which tools the top bar shows, which blocks can be
+      # added, and the deploy rule that keeps branches off the live Studio.
+      - run: node scripts/test-studio-lib.mjs
+      - run: node scripts/test-workflows.mjs
 
       # The homepage grid's row arithmetic. Its only symptom when wrong is a
       # homepage that looks slightly ragged, which nobody files a bug for - they

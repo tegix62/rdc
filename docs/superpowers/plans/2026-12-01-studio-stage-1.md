@@ -115,7 +115,7 @@ No automated test: Structure output can only be seen in a running Studio. It's v
   - Pages: `S.documentTypeListItem('page')`.
   - Blog: `S.documentTypeListItem('blogPost').title('Blog')`.
   - `S.divider()`
-  - Site settings: a list containing Settings, Contact form, Tags and Fonts (`S.component(FontsPane).title('Fonts')`).
+  - Site settings: a list containing Settings, Contact form and Fonts (no Tags: nothing uses them, so the `tag` type is filtered out of every list but stays in the schema) (`S.component(FontsPane).title('Fonts')`).
   - For Settings and Contact form, the child resolves the document id at open time with `context.getClient({apiVersion: '2024-01-01'}).fetch('*[_type == $t][0]._id', {t})`, strips a `drafts.` prefix, and returns `S.document().schemaType(t).documentId(id)`. If there's no id, it returns `S.documentTypeList(t)`.
   - Remove the trailing `S.documentTypeListItems()` spread.
 - [ ] **Step 2: Remove the Preview view.** `defaultDocumentNode` returns `S.document()` for every type. Delete the `PagePreview` component and its imports. `BlogPostPreviewBar` keeps one button, "Open preview ↗", opening `PREVIEW_URL + pathFor(doc).path` in a new tab, disabled (via `aria-disabled` if span-rendered) with the note "Add an address first" when there's no path.

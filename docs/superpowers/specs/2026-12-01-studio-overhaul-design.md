@@ -272,6 +272,24 @@ change ships before Chris uses the new item in real content.
   working branch never redeploys the live Studio by accident. Stage 1
   reaches live by merging to `main`.
 
+## Refinements (Chris, 1 December, token-light round)
+
+- **Tags:** no purpose found. The `tag` type is a name and an address, no
+  field in any schema references it, and the site never queries it. Stage 1
+  hides it from Studio's lists (schema and any documents untouched, so it's
+  reversible). Stage 4 removes the type once the dataset's tag count is
+  checked. *(my call, from Chris: "if you can't find a purpose, cool")*
+- **Contact Form:** stays. The site reads it for the contact page. It lives
+  under Site settings.
+- **Credits:** stay as a folded panel under Tile & details.
+- **Sketches:** unchanged for now. Where they end up (notes, grid block, or
+  their own page) is decided after stage 3.
+- **Videos in rows:** the poster defaults to the video's first frame, so a
+  row shows a picture straight away. The poster picker folds under More.
+  Lands with the stage 2 row editor.
+- **Site settings:** one area for everything global (Settings, Fonts,
+  Contact form). Existing field order stays.
+
 ## Left to the builder
 
 - How the row editor is built inside Sanity's custom input API, and how

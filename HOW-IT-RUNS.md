@@ -82,13 +82,19 @@ Cloudflare).
 - **Dependencies:** Dependabot opens one grouped pull request a month for the
   site, Studio and the Actions. It skips major versions on purpose; those are
   done one step at a time, with the build checks and a screenshot comparison
-  against the old build. Currently Astro 6 and Sanity Studio 4.
-- **Known open advisories:** `npm audit` still lists Astro advisories fixed only
-  in Astro 7 (none can be triggered by this site: it uses no view transitions,
-  hydrated components, MDX, server rendering or Astro image processing) and
-  advisories in Sanity's own command-line tools (fixed in Sanity 6; they run on
-  a developer machine or in CI, never for visitors). Both clear with the next
-  major upgrade of each.
+  against the old build. Currently Astro 7, Sanity Studio 6 and React 19, on
+  Node 22.23 or later (Astro 7's minimum; the workflows install the latest 22).
+- **Two settings the upgrades depend on.** `compressHTML: true` in
+  `astro.config.mjs`: Astro 7's default drops spaces where a template line
+  ends in a tag, so words run together. And since visual editing 6 the
+  editing overlay comes as two files, `sanity-visual-editing.js` and `.css`;
+  `scripts/build-overlay.mjs` makes or deletes both, and the production gate
+  fails if either ships.
+- **Known open advisories:** the site's `npm audit` is clean. Studio's lists
+  three (js-yaml, minimatch, smol-toml), all inside Sanity's own command-line
+  tool (`@sanity/cli`). That runs on a developer machine or in CI, never in
+  the Studio Chris uses or for visitors, and they clear when Sanity updates
+  it.
 - **Content backup:** a weekly export of the Sanity dataset runs in *Back up
   Sanity content* and is kept for 90 days as a workflow artifact. To restore, see
   `.github/workflows/backup-sanity.yml`.

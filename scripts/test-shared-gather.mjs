@@ -6,18 +6,18 @@
   can we do to match the presentation/efficacy", then "start with 1 on
   preview".
 
-  For the All grid at two desktop widths, the Type/Lettering view, and a
-  phone: the opened piece at its size, the project's block beside it (under
-  it on a phone), the whole set inside the window, nothing overlapping, the
-  rest in level rows, the tiles outside the set exactly as wide as before -
-  and closing puts the resting grid back.
+  For the All grid at two desktop widths and a phone (the Type/Lettering
+  view this also covered was removed, see DEAD.md): the opened piece at its
+  size, the project's block beside it (under it on a phone), the whole set
+  inside the window, nothing overlapping, the rest in level rows, the tiles
+  outside the set exactly as wide as before - and closing puts the resting
+  grid back.
 
   Usage: node scripts/test-shared-gather.mjs [base-url]
 */
 import {chromium} from 'playwright'
 
 const BASE = (process.argv[2] ?? 'https://preview.rumeau-design-co.pages.dev').replace(/\/$/, '')
-const TYPE = '.type-lettering'
 let failures = 0
 const check = (name, ok, detail = '') => {
   if (!ok) failures++
@@ -157,36 +157,6 @@ for (const [w, h] of [[1440, 900], [1920, 1080]]) {
   const back = await restingWidths(page, '')
   const off = Object.keys(before).filter((k) => k in back && Math.abs(back[k] - before[k]) > 1).length
   check(`${w}px: closing puts the resting grid back`, !after.cluster && off === 0, `cluster ${after.cluster}, ${off} tiles changed width`)
-  await page.close()
-}
-
-// ---------------------------------------------------------------- Type / Lettering
-{
-  const page = await open(1440, 900)
-  await page.click(`.pf-btn[data-filter="${TYPE}"]`)
-  await page.waitForTimeout(900)
-  const pick = await pickPiece(page, TYPE)
-  console.log(`\nType view: opening a piece of ${pick?.h} (${pick?.n} pieces)`)
-  if (pick) {
-    const restN = await page.evaluate((sel) => Array.from(document.querySelectorAll('#pf-grid .pf-item')).filter((el) => getComputedStyle(el).display !== 'none' && el.matches(sel)).length, TYPE)
-    const tile = page.locator('#pf-grid .pf-item').nth(pick.i)
-    await tile.scrollIntoViewIfNeeded()
-    await tile.locator('.pf-item__img').click()
-    await page.waitForTimeout(3500)
-    const r = await measure(page)
-    const outsideType = await page.evaluate((sel) => Array.from(document.querySelectorAll('#pf-grid .pf-item.is-sibling')).filter((el) => getComputedStyle(el).display !== 'none' && !el.matches(sel)).length, TYPE)
-    check('type: the opened piece is two tiles of four', Math.abs(r.openedShare - 0.5) < 0.02, `${(r.openedShare * 4).toFixed(2)} tiles`)
-    check('type: the project\'s block beside it', r.beside)
-    check('type: the whole project, pieces outside Type/Lettering included', outsideType > 0, `${outsideType} revealed`)
-    check('type: inside the window, nothing overlapping', r.outside === 0 && r.overlaps === 0, `${r.outside} outside, ${r.overlaps} overlaps`)
-    await page.locator('#pf-grid .pf-item.is-expanded .pf-item__img').click()
-    await page.waitForTimeout(1500)
-    const back = await page.evaluate((sel) => {
-      const shown = Array.from(document.querySelectorAll('#pf-grid .pf-item')).filter((el) => getComputedStyle(el).display !== 'none')
-      return {n: shown.length, other: shown.filter((el) => !el.matches(sel)).length}
-    }, TYPE)
-    check('type: closing hides the revealed pieces again', back.other === 0 && back.n === restN, `${back.n} shown, ${back.other} outside Type`)
-  } else check('type: a piece with a project block exists', false)
   await page.close()
 }
 

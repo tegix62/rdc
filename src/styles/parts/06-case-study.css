@@ -1908,8 +1908,8 @@
     opacity 0.35s ease;
 }
 
-.aesthetic-range__icon :global(img),
-.aesthetic-range__icon :global(video) {
+.aesthetic-range__icon img,
+.aesthetic-range__icon video {
   display: block;
   width: 100%;
   height: auto;

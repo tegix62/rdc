@@ -104,7 +104,9 @@ let sharedNested = null
 
   // A run of ordinary browsing.
   for (let k = 0; k < 6; k++) {
-    await page.locator('#pf-grid .pf-item:visible .pf-item__img:visible').nth(k * 2).click()
+    // Merch pieces only: a project's own tile links to its case study, and
+    // whether one lands at an even index depends on the build's random deal.
+    await page.locator('#pf-grid .pf-item.merch-apparel:visible .pf-item__img:visible').nth(k * 2).click()
     await page.waitForTimeout(500)
   }
   await page.click('.pf-btn[data-filter="*"]')

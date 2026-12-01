@@ -2,6 +2,13 @@ import { defineConfig } from 'astro/config';
 
 export default defineConfig({
   site: 'https://rumeaudesign.co',
+  /*
+    Astro 7's default ('jsx') drops whitespace that holds a line break next
+    to a tag, so a template line ending in </code> or </strong> runs into
+    the next word ("parallax-demo/and"). `true` is the lossless compression
+    Astro 6 used: it removes only whitespace the page cannot show.
+  */
+  compressHTML: true,
   prefetch: {
     defaultStrategy: 'hover',
     prefetchAll: true,

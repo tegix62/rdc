@@ -19,7 +19,7 @@
     "@portabletext/to-html": "^6.0.0",
     "@sanity/client": "^8.17.0",
     "@sanity/image-url": "^2.2.0",
-    "astro": "^6.4.8"
+    "astro": "^7.4.13"
   },
   "devDependencies": {
     "@sanity/visual-editing": "^6.2.1",
@@ -29,6 +29,6 @@
     "jsdom": "^31.0.1"
   },
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.23.4"
   }
 }

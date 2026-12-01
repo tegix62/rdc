@@ -39,6 +39,18 @@ const HouseStyle = createGlobalStyle`
     box-shadow: 0 0 0 1px var(--card-bg-color), 0 0 0 3px var(--card-focus-ring-color) !important;
   }
 
+  /* The Pieces gallery: three across on a phone; list rows tall enough to tap. */
+  @media (max-width: 600px) {
+    .pieces-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+  }
+  @media (pointer: coarse) {
+    .pieces-row {
+      min-height: 44px;
+    }
+  }
+
   /* Under a finger: room to tap, same look. */
   @media (pointer: coarse) {
     [data-ui="Button"],

@@ -51,6 +51,9 @@ jobs:
       - name: Row miniature renders
         working-directory: ${{ github.workspace }}
         run: node scripts/test-row-miniature.mjs
+      - name: Pieces gallery renders
+        working-directory: ${{ github.workspace }}
+        run: node scripts/test-pieces-view.mjs
       # Its touch handling in a real browser: an interrupted long press must
       # never leave a drag switched on (stage 2 review).
       - name: Row drag survives interrupted presses

@@ -1,0 +1,78 @@
+---
+/*
+  The portfolio's toolbar: the views and filters, then Shuffle and the
+  tile size for the grid and for the All view. The page's scripts find
+  these by their ids and data attributes.
+*/
+interface Props {
+  filters: { value: string; label: string; href?: string; pane?: string }[];
+}
+const { filters } = Astro.props as Props;
+---
+
+<div class="pf-controls" id="pf-controls">
+  <div class="pf-group pf-group--filters" role="group" aria-label="Filter by category">
+    {filters.map((f) =>
+      f.pane ? (
+        <button type="button" class="pf-btn" data-pane={f.pane}>
+          {f.label}
+        </button>
+      ) : f.href ? (
+        <a class="pf-btn" href={f.href}>
+          {f.label}
+        </a>
+      ) : (
+        <button type="button" class:list={['pf-btn', f.value === '*' && 'is-active']} data-filter={f.value}>
+          {f.label}
+        </button>
+      ),
+    )}
+  </div>
+
+  {/*
+    Named, not addressed as "the one without a modifier". The phone
+    toolbar gives this group a two-column grid, and written as a bare
+    .pf-group that rule also hit .pf-group--filters, which carries
+    .pf-group too - so the filters inherited "first column 1fr, second
+    column auto" and ALL came out twice the width of BRAND IDENTITY.
+    The same shape of mistake had already bitten the toolbar test,
+    whose selector counted the filters as a tools group. A modifier
+    costs one word and makes the rule say what it means.
+  */}
+  <div class="pf-group pf-group--arrange" role="group" aria-label="Arrange" data-for="grid">
+    {/*
+      Spans both phone columns. The Gather toggle it used to sit beside
+      is gone, and so is the build-time flag that rendered it, so this
+      is now simply true: there are three controls on a phone, and
+      without the span Shuffle ends up alone on a row.
+    */}
+    <button type="button" class="pf-btn pf-btn--span" id="pf-shuffle">Shuffle</button>
+    {/*
+      THE GATHER TOGGLE IS GONE. It existed to let Chris judge two
+      rival modes against each other, and the answer turned out to be
+      that they were never rivals - the thread explains the regrouping
+      and the regrouping follows it. There is one behaviour now, so
+      there is nothing to switch.
+    */}
+    {/* nowrap: these two are one control in two halves. */}
+    {/* The sizes and Vote as one cell: on a phone it is the right column, under the filters'. */}
+    <span class="pf-tools">
+      <span class="pf-zoom">
+        <button type="button" class="pf-btn" id="pf-minus" aria-label="Smaller tiles">&minus;</button>
+        <button type="button" class="pf-btn" id="pf-plus" aria-label="Larger tiles">+</button>
+      </span>
+    </span>
+  </div>
+
+  {/* All's own: a new world, and its tile size (LandsView's script). */}
+  <div class="pf-group pf-group--arrange" role="group" aria-label="Arrange" data-for="all">
+    <button type="button" class="pf-btn pf-btn--span" data-roll>Shuffle</button>
+    <span class="pf-tools">
+      <span class="pf-zoom">
+        <button type="button" class="pf-btn" data-zoom="-1" aria-label="Smaller tiles">&minus;</button>
+        <button type="button" class="pf-btn" data-zoom="1" aria-label="Larger tiles">+</button>
+      </span>
+    </span>
+  </div>
+
+</div>

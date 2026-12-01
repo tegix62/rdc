@@ -164,3 +164,15 @@ export function merchPlacement(item: {merchPlacement?: unknown; tileOpaque?: unk
   if (set === 'lead' || set === 'later') return set;
   return item?.tileOpaque === false ? 'lead' : 'later';
 }
+
+/*
+  Maps a grid item's category to a filter class. Typography and Illustration
+  deliberately share one "Type/Lettering" button, matching the live site.
+*/
+export const CATEGORY_FILTER: Record<string, string> = {
+  'Brand Identity': 'brand-identity',
+  'Merch & Apparel': 'merch-apparel',
+  Typography: 'type-lettering',
+  Illustration: 'type-lettering',
+  Photography: 'photography',
+};

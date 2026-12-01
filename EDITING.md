@@ -32,6 +32,23 @@ Builder. Everything else is under **Tile & details**. A piece opens on its
 six fields, with the rest folded under **More**. A blog post opens on
 **Write**.
 
+### Media rows
+
+Most of a project page is media rows. Open one and you see the row drawn as
+it will look on the page.
+
+- **Add** with + Image, + Video or + Text. Text has headings, bold, italic,
+  lists and links, and can hold up to four small pictures - notes - under the
+  words. A picture and a text item side by side is a 50/50 spread.
+- **Tap an item** to select it, tap again (or Edit) to open it.
+- **Reorder** by dragging the numbered handle, a long press on a phone, or
+  the ← → buttons.
+- **Layout, Slot and Panel** are one-tap choices under the row; the drawing
+  updates as you choose.
+- In a blog post, type `/split` on an empty line for a picture-and-words row.
+- **Add a block** from the picture menu; the four specialty blocks are under
+  Rarely used.
+
 ## The Webflow-ish way: Click to edit
 
 Studio has a **Click to edit** tab that loads the site in a panel next to the

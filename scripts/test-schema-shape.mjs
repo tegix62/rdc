@@ -328,8 +328,8 @@ check(
 )
 const INTRO = ['headline', 'subtitle', 'summary', 'client', 'clientLogo', 'resultStat']
 check(
-  'Page is title, the intro, the page builder, the closing image',
-  JSON.stringify(inGroup('page')) === JSON.stringify(['title', ...INTRO, 'sections', 'closingImage']),
+  'Page is the folded intro, the page builder, the closing image (title under Tile & details)',
+  JSON.stringify(inGroup('page')) === JSON.stringify([...INTRO, 'sections', 'closingImage']),
   inGroup('page').join(', '),
 )
 check(
@@ -430,6 +430,84 @@ check('legacy fields show only when they hold something', legacyWrong.length ===
     calls.some(([k, n]) => k === 'max' && n === 160) && calls.some(([k]) => k === 'warning'),
     JSON.stringify(calls),
   )
+}
+
+// --- stage 2: a media row can hold text ----------------------------------------
+{
+  const row = byName.get('mediaRowSection')
+  const items = (row?.fields ?? []).find((f) => f.name === 'items')
+  check(
+    'a media row holds images, videos and text',
+    JSON.stringify((items?.of ?? []).map((m) => m.type)) === JSON.stringify(['mediaImage', 'mediaVideo', 'mediaTextItem']),
+    (items?.of ?? []).map((m) => m.type).join(', '),
+  )
+  const t = byName.get('mediaTextItem')
+  const body = (t?.fields ?? []).find((f) => f.name === 'body')
+  const blk = body?.of?.find((m) => m.type === 'block')
+  check(
+    'text has headings, bold, italic, lists and links',
+    JSON.stringify((blk?.styles ?? []).map((x) => x.value)) === JSON.stringify(['normal', 'h3', 'h4']) &&
+      ['strong', 'em'].every((v) => (blk?.marks?.decorators ?? []).some((d) => d.value === v)) &&
+      (blk?.marks?.annotations ?? []).some((a) => a.name === 'link') &&
+      (blk?.lists ?? []).length === 2,
+  )
+  const notes = (t?.fields ?? []).find((f) => f.name === 'notes')
+  check('notes are pictures', notes?.type === 'array' && notes.of?.every((m) => m.type === 'image'))
+}
+
+// --- stage 2: the add menu shows thumbnails ------------------------------------
+{
+  const {existsSync} = await import('node:fs')
+  for (const typeName of ['caseStudy', 'page']) {
+    const field = (byName.get(typeName)?.fields ?? []).find((f) => f.name === 'sections')
+    const views = field?.options?.insertMenu?.views ?? []
+    check(`${typeName}.sections: add menu offers grid and list`, JSON.stringify(views.map((v) => v.name)) === JSON.stringify(['grid', 'list']))
+  }
+  const offered = ['mediaRowSection', 'textSection', 'gridSection', 'achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
+  const missing = offered.filter((n) => !existsSync(path.join(root, 'studio/static/blocks', `${n}.svg`)))
+  check('every offered block has its picture', missing.length === 0, missing.join(', ') || `${offered.length} pictures`)
+}
+
+// --- stage 2: rows in the page builder list show as pictures -------------------
+{
+  const row = byName.get('mediaRowSection')
+  check('a row in the list is drawn as itself', typeof row?.components?.preview === 'function')
+  check('its preview receives the items and settings', ['items', 'rowLayout', 'cellShape', 'panel'].every((k) => k in (row?.preview?.select ?? {})))
+}
+
+// The row's items list stays in the form but out of sight (it is what opens
+// an item's editor); its field component hides it.
+{
+  const items = (byName.get('mediaRowSection')?.fields ?? []).find((f) => f.name === 'items')
+  check('the items list is kept, hidden', typeof items?.components?.field === 'function')
+}
+// Every kind of row item has the Back to row bar.
+check(
+  'row items carry a Back to row button',
+  ['mediaImage', 'mediaVideo', 'mediaTextItem'].every((n) => typeof byName.get(n)?.components?.input === 'function'),
+)
+
+// --- intro stuff folded away (Chris: "get right to page builder", "to the text") --
+{
+  check('a project keeps its title under Tile & details', JSON.stringify(csFields.get('title')?.group) === JSON.stringify(['piece', 'details']))
+  const bp = byName.get('blogPost')
+  const bpf = (n) => (bp?.fields ?? []).find((f) => f.name === n)
+  check(
+    "a post's title and header image fold into one panel",
+    ['mainImage', 'title'].every((n) => bpf(n)?.fieldset === 'heading') &&
+      (bp?.fieldsets ?? []).some((f) => f.name === 'heading' && f.title === 'Title & header image' && f.options?.collapsed === true),
+  )
+  const pg = byName.get('page')
+  const PAGE_INTRO = ['title', 'slug', 'seoDescription', 'heading', 'heroImage', 'heroAlt']
+  check(
+    "a page's title and intro fold into one panel",
+    PAGE_INTRO.every((n) => (pg?.fields ?? []).find((f) => f.name === n)?.fieldset === 'intro') &&
+      (pg?.fieldsets ?? []).some((f) => f.name === 'intro' && f.title === 'Title & intro' && f.options?.collapsed === true),
+  )
+  for (const t of ['caseStudy', 'page']) {
+    const sec = (byName.get(t)?.fields ?? []).find((f) => f.name === 'sections')
+    check(`${t}: the page builder shows ten blocks before "Show all"`, sec?.options?.collapseItemsAfter === 10)
+  }
 }
 
 // --- how much lighter did the form actually get? ---------------------------

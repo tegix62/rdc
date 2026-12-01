@@ -638,3 +638,70 @@
   margin: 0 auto;
   padding-top: var(--space-5);
 }
+
+/*
+  TEXT IN A MEDIA ROW (Studio stage 2; sizing in src/lib/rowText.ts).
+
+  The words sit at the top of their slot and the notes - small pictures -
+  along the bottom, using the space a short paragraph leaves. In an
+  equal-slots row the cell keeps the slot's shape (aspect-ratio from the row),
+  but min-height stays auto, so words longer than the slot make the cell, and
+  with it the row, taller instead of being cut off.
+*/
+.media-row__item--text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: auto;
+}
+.media-row__text {
+  font-size: var(--t-base);
+  line-height: var(--lh-prose);
+  max-width: 42rem;
+}
+.media-row__text > * + * {
+  margin-top: var(--space-2);
+}
+.media-row__text h3,
+.media-row__text h4 {
+  font-family: var(--font-heading);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-tight);
+}
+.media-row__text ul,
+.media-row__text ol {
+  padding-left: 1.25rem;
+}
+.media-row__notes {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+  margin-top: auto;
+}
+.media-row__notes > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.media-row__notes img {
+  width: 100%;
+  height: auto;
+  max-height: 12rem;
+  object-fit: contain;
+}
+
+/*
+  Two floors from the stage 2 review. In a sized-by-shape row a self-hosted
+  clip takes its own width and the rest share what is left, which could be
+  nothing - so words keep a readable minimum there (equal-slot rows divide the
+  room evenly and need none). And on a phone a row of three or more is a
+  sideways strip whose items size to their content; words would run to their
+  full line length, wider than the screen, so a text cell gets a strip width.
+*/
+.media-row__items:not(.has-slots) > .media-row__item--text {
+  min-width: min(12rem, 100%);
+}
+@media (max-width: 40rem) {
+  .media-row__items.is-strip > .media-row__item--text {
+    width: min(80vw, 20rem);
+  }
+}

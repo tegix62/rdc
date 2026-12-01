@@ -3,17 +3,27 @@ name: Deploy Sanity Studio
 on:
   workflow_dispatch: {}
   push:
-    # main only. claude/** used to be here too, which sent unfinished branch
-    # work straight to the live Studio Chris edits in daily.
+    # main deploys the LIVE Studio. claude/** branches deploy the TRIAL Studio
+    # (rumeau-design-co-trial.sanity.studio), where Chris tries big changes
+    # with his own login before they replace the one he edits in daily.
+    # Branches used to deploy to the live host; see SANITY_STUDIO_HOST below.
     # scripts/test-workflows.mjs holds this.
-    branches: [main]
+    branches: [main, 'claude/**']
     paths:
       - 'studio/**'
       - '.github/workflows/deploy-studio.yml'
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    # 24.04, as the browser-test workflows are: Playwright's Chromium (the row
+    # drag test below) does not install on the newer ubuntu-latest image.
+    runs-on: ubuntu-24.04
+    # Which Studio this run deploys (read by studio/sanity.cli.ts). Same
+    # project and dataset either way: the trial shows real content, so it must
+    # never carry a migration.
+    env:
+      SANITY_STUDIO_HOST: ${{ github.ref_name == 'main' && 'rumeau-design-co' || 'rumeau-design-co-trial' }}
+      STUDIO_URL: https://${{ github.ref_name == 'main' && 'rumeau-design-co' || 'rumeau-design-co-trial' }}.sanity.studio
     defaults:
       run:
         working-directory: studio
@@ -36,6 +46,23 @@ jobs:
           node scripts/test-schema-shape.mjs
 
       - run: npm install
+      # The row editor's miniature, rendered with real React (Studio stage 2).
+      # Needs Studio's packages, so it runs here rather than in build-check.
+      - name: Row miniature renders
+        working-directory: ${{ github.workspace }}
+        run: node scripts/test-row-miniature.mjs
+      # Its touch handling in a real browser: an interrupted long press must
+      # never leave a drag switched on (stage 2 review).
+      - name: Row drag survives interrupted presses
+        working-directory: ${{ github.workspace }}
+        # Blank pictures for the test browser, as every browser test here has
+        # (scripts/lib/test-images-off.mjs; test-workflows-no-pictures.mjs).
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+        run: |
+          npm install --no-save playwright@1.56.0
+          npx playwright install --with-deps chromium
+          node scripts/test-row-drag.mjs
       - run: npx sanity deploy --yes
         env:
           # NOT SANITY_API_TOKEN, which every other workflow here uses. That
@@ -57,7 +84,7 @@ jobs:
       # token without the deployStudio grant), so verify the studio is
       # actually reachable before calling this step green.
       - run: |
-          code=$(curl -sSL -o /dev/null -w "%{http_code}" https://rumeau-design-co.sanity.studio)
+          code=$(curl -sSL -o /dev/null -w "%{http_code}" "$STUDIO_URL")
           echo "studio responded with HTTP $code"
           test "$code" = "200"
 

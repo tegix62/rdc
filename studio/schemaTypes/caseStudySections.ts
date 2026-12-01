@@ -2,6 +2,12 @@ import {defineField, defineType} from 'sanity'
 import {imageSpec} from './imageFields'
 import {VIDEO_FIELDSET, videoBehaviourFields, videoFieldsets} from './videoFields'
 import {captionField, captionPlain} from './captionField'
+import {NOTES_MAX} from '../../src/lib/rowText'
+import {SLOT_SHAPES} from '../lib/rowShapes'
+import {MediaRowInput} from '../components/rowEditor/MediaRowInput'
+import {RowPreview} from '../components/rowEditor/RowThumb'
+import {RowItemInput} from '../components/rowEditor/RowItemInput'
+import {HiddenItemsField} from '../components/rowEditor/HiddenItemsField'
 
 /*
   Every image in every section block goes through here, so alt text stays up
@@ -371,6 +377,8 @@ export const mediaImage = defineType({
   name: 'mediaImage',
   title: 'Image',
   type: 'object',
+  // A Back to row bar at the top (components/rowEditor/RowItemInput.tsx).
+  components: {input: RowItemInput},
   fields: [
     image('image', 'Image'),
     captionField(),
@@ -385,6 +393,8 @@ export const mediaVideo = defineType({
   name: 'mediaVideo',
   title: 'Video',
   type: 'object',
+  // A Back to row bar at the top (components/rowEditor/RowItemInput.tsx).
+  components: {input: RowItemInput},
   fields: [
     /*
       The URL is first now. It used to sit under all seven behaviour fields,
@@ -410,19 +420,98 @@ export const mediaVideo = defineType({
   },
 })
 
+/*
+  TEXT IN A MEDIA ROW (Studio stage 2). A 50/50 image-and-words spread is a
+  two-item row: a picture and one of these. Full editing (headings, bold,
+  italic, lists, links), and a few small pictures - notes - that sit in the
+  space under the words. How it is sized: src/lib/rowText.ts.
+*/
+export const mediaTextItem = defineType({
+  name: 'mediaTextItem',
+  title: 'Text',
+  type: 'object',
+  // A Back to row bar at the top (components/rowEditor/RowItemInput.tsx).
+  components: {input: RowItemInput},
+  fields: [
+    defineField({
+      name: 'body',
+      title: 'Text',
+      type: 'array',
+      of: [
+        {
+          type: 'block',
+          styles: [
+            {title: 'Normal', value: 'normal'},
+            {title: 'Heading', value: 'h3'},
+            {title: 'Small heading', value: 'h4'},
+          ],
+          lists: [
+            {title: 'Bullets', value: 'bullet'},
+            {title: 'Numbers', value: 'number'},
+          ],
+          marks: {
+            decorators: [
+              {title: 'Bold', value: 'strong'},
+              {title: 'Italic', value: 'em'},
+            ],
+            annotations: [
+              {
+                name: 'link',
+                type: 'object',
+                title: 'Link',
+                fields: [
+                  {
+                    name: 'href',
+                    type: 'url',
+                    title: 'URL',
+                    validation: (Rule: any) => Rule.uri({scheme: ['http', 'https', 'mailto'], allowRelative: true}).required(),
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    }),
+    defineField({
+      name: 'notes',
+      title: 'Notes under the text',
+      type: 'array',
+      description: 'Small pictures that sit in the space below the words.',
+      of: [imageSpec() as any], // imageSpec returns a loose record (the known tsc baseline)
+      options: {layout: 'grid'},
+      validation: (Rule) => Rule.max(NOTES_MAX),
+    }),
+  ],
+  preview: {
+    select: {body: 'body', notes: 'notes'},
+    prepare: ({body, notes}) => {
+      const first = (body ?? []).map((b: any) => (b.children ?? []).map((c: any) => c.text).join('')).find((t: string) => t.trim())
+      const n = notes?.length ?? 0
+      return {title: first || 'Text', subtitle: n ? `${n} note${n === 1 ? '' : 's'}` : undefined}
+    },
+  },
+})
+
 export const mediaRowSection = defineType({
   name: 'mediaRowSection',
   title: 'Media Row (images and/or videos across)',
   type: 'object',
+  // Edited as a row: miniature, chips, drag (components/rowEditor/). In the
+  // page builder's list, each row is drawn as a small picture of itself.
+  components: {input: MediaRowInput, preview: RowPreview as any},
   fields: [
     defineField({
       name: 'items',
       title: 'Items',
       type: 'array',
-      of: [{type: 'mediaImage'}, {type: 'mediaVideo'}],
+      of: [{type: 'mediaImage'}, {type: 'mediaVideo'}, {type: 'mediaTextItem'}],
       // Same reason as the Page Builder array in caseStudy.ts: a Video item is
       // a URL, a poster with its own alt text, and two collapsed panels. That
       // is not a popover's worth of form.
+      // Drawn by the row editor; kept here, hidden, because Sanity opens each
+      // item's editor from this list (components/rowEditor/HiddenItemsField.tsx).
+      components: {field: HiddenItemsField},
       options: {modal: {type: 'dialog', width: 'auto'}},
       description:
         'Two or three reads best. Four still works. On a phone they stack ' +
@@ -474,29 +563,8 @@ export const mediaRowSection = defineType({
       // Meaningless while widths come from the images themselves.
       hidden: ({parent}: any) => !parent?.rowLayout || parent.rowLayout === 'shape',
       options: {
-        list: [
-          {title: 'Automatic - the shape of the widest image in this row', value: 'auto'},
-          {title: 'Wide (2:1)', value: '2 / 1'},
-          {title: 'Landscape (3:2)', value: '3 / 2'},
-          /*
-            5:4 and 2:3 were added when the house shapes were settled: a pair
-            fills the measure from 1.16:1 up, so 5:4 is the most portrait
-            landscape that still fills one, and 4:5 is the same rectangle
-            turned for a row of three. 2:3 is there for a row of four, and
-            because it is what a 35mm frame and most poster stock already are.
-          */
-          {title: 'Portrait-ish landscape (5:4) - the house pair shape', value: '5 / 4'},
-          {title: 'Square (1:1)', value: '1 / 1'},
-          {title: 'Tall (4:5) - the house shape for a row of three', value: '4 / 5'},
-          {title: 'Taller (2:3)', value: '2 / 3'},
-          /*
-            Phone video, exactly. Added because it is the shape Chris shoots
-            most and the list could not say it: his Two Point Oh clips are
-            9:16, the tallest slot on offer was 2:3, and the gap between them
-            is the matting he was looking at.
-          */
-          {title: 'Phone video (9:16)', value: '9 / 16'},
-        ],
+        // The list lives in lib/rowShapes.ts so the row editor's chips use it too.
+        list: SLOT_SHAPES,
         layout: 'radio',
       },
       initialValue: 'auto',
@@ -548,13 +616,14 @@ export const mediaRowSection = defineType({
     page while being listed under a name that does not say so.
   */
   preview: {
-    select: {label: 'label', heading: 'heading', items: 'items'},
-    prepare: ({label, heading, items}) => {
+    select: {label: 'label', heading: 'heading', items: 'items', rowLayout: 'rowLayout', cellShape: 'cellShape', panel: 'panel'},
+    prepare: ({label, heading, items, rowLayout, cellShape, panel}) => {
       const n = items?.length ?? 0
       const videos = (items ?? []).filter((i: any) => i?._type === 'mediaVideo').length
       const count = `${n} item${n === 1 ? '' : 's'}`
       const clips = videos ? `${videos} video${videos === 1 ? '' : 's'}` : undefined
-      return describe('Media Row', label || heading, count, clips)
+      // items and settings ride along for RowPreview's picture of the row.
+      return {...describe('Media Row', label || heading, count, clips), items, rowLayout, cellShape, panel}
     },
   },
 })
@@ -748,6 +817,7 @@ export const caseStudySectionTypes = [
   // exist in the schema even though nothing places it directly on a page.
   mediaImage,
   mediaVideo,
+  mediaTextItem,
   mediaRowSection,
   mediaTextSection,
   gridPicture,

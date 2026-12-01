@@ -97,5 +97,63 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   check('no groups, nothing to do', groupToReopen([]) === null)
 }
 
+// --- rowOrder ------------------------------------------------------------------
+// Reordering a media row's items by key, never by an index from an old render.
+{
+  const {moveByKey, moveStep} = await loadStudioModule(root, 'studio/lib/rowOrder.ts')
+  const items = ['a', 'b', 'c', 'd'].map((k) => ({_key: k}))
+  const before = JSON.stringify(items)
+  const keys = (list) => list.map((i) => i._key).join('')
+  check('move by key to a position', keys(moveByKey(items, 'd', 1)) === 'adbc', keys(moveByKey(items, 'd', 1)))
+  check('targets are clamped', keys(moveByKey(items, 'a', 99)) === 'bcda' && keys(moveByKey(items, 'd', -5)) === 'dabc')
+  check('an unknown key changes nothing', keys(moveByKey(items, 'z', 0)) === 'abcd' && moveByKey(items, 'z', 0) !== items)
+  check('step right', keys(moveStep(items, 'b', 1)) === 'acbd')
+  check('step left', keys(moveStep(items, 'b', -1)) === 'bacd')
+  check('a step past either end changes nothing', keys(moveStep(items, 'a', -1)) === 'abcd' && keys(moveStep(items, 'd', 1)) === 'abcd')
+  check('inputs are not mutated', JSON.stringify(items) === before)
+}
+
+// --- stage 2: thumbnail add menu and /split -------------------------------------
+{
+  const {blockPreviewUrl, ADDABLE_BLOCKS, RARELY_USED_BLOCKS, RETIRED_BLOCKS} = await loadStudioModule(root, 'studio/lib/blockMenu.ts')
+  check(
+    'every offered block has a thumbnail',
+    [...ADDABLE_BLOCKS, ...RARELY_USED_BLOCKS].every((n) => blockPreviewUrl(n) === `/static/blocks/${n}.svg`),
+  )
+  check('retired blocks have none', RETIRED_BLOCKS.every((n) => blockPreviewUrl(n) === undefined))
+  const {SLASH_COMMANDS, slashBlock} = await loadStudioModule(root, 'studio/components/slashCommands.ts')
+  const split = slashBlock('split')
+  check('/split makes a media row', SLASH_COMMANDS.split === 'mediaRowSection' && split?._type === 'mediaRowSection')
+  check(
+    '/split starts as a picture and words',
+    JSON.stringify((split?.items ?? []).map((i) => i._type)) === JSON.stringify(['mediaImage', 'mediaTextItem']) &&
+      split.items.every((i) => typeof i._key === 'string' && i._key.length > 0) &&
+      split.rowLayout === 'fit',
+  )
+  check('/split keys are fresh each time', slashBlock('split').items[0]._key !== slashBlock('split').items[0]._key)
+  check('other commands insert a bare block', JSON.stringify(slashBlock('row')) === JSON.stringify({_type: 'mediaRowSection'}))
+}
+
+// --- back out of a row item --------------------------------------------------
+// Chris: opening an image or video in a row had "no easy quick click back out".
+// Each item gets a Back to row button, which reopens the row's own path.
+{
+  const {rowPathOf} = await loadStudioModule(root, 'studio/lib/rowOrder.ts')
+  const row = ['sections', {_key: 'r1'}]
+  check('an item path leads back to its row', JSON.stringify(rowPathOf([...row, 'items', {_key: 'i1'}])) === JSON.stringify(row))
+  check('anything else has no row', rowPathOf(['title']) === null && rowPathOf([]) === null)
+}
+
+// The row editor draws these itself, so the form below it must not repeat
+// them (Chris: the drawing and Sanity's own item grid "seem repetitive").
+{
+  const {ROW_SETTINGS_REPLACED, MAX_ROW_ITEMS} = await loadStudioModule(root, 'studio/lib/rowOrder.ts')
+  // The items field must stay in the form, only out of sight: Sanity draws an
+  // item's editor from that list, so leaving it out made items impossible to
+  // open (found by Chris on the trial Studio).
+  check('the chips replace layout, slot and panel - not the items', same([...ROW_SETTINGS_REPLACED].sort(), ['cellShape', 'panel', 'rowLayout']))
+  check('a row takes four items at most', MAX_ROW_ITEMS === 4)
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

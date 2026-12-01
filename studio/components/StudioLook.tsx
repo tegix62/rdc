@@ -33,6 +33,12 @@ const HouseStyle = createGlobalStyle`
     box-shadow: inset 0 -3px 0 var(--card-fg-color) !important;
   }
 
+  /* Keyboard focus wins over the two rules above, which would otherwise
+     replace Sanity's focus ring (also a box-shadow). */
+  [data-ui]:focus-visible {
+    box-shadow: 0 0 0 1px var(--card-bg-color), 0 0 0 3px var(--card-focus-ring-color) !important;
+  }
+
   /* Under a finger: room to tap, same look. */
   @media (pointer: coarse) {
     [data-ui="Button"],
@@ -42,6 +48,11 @@ const HouseStyle = createGlobalStyle`
     [data-ui="Select"] select,
     a[data-ui="Card"] {
       min-height: 40px;
+    }
+    /* The row editor's slot shapes: one line that scrolls, not a wall. */
+    .row-slot-chips {
+      flex-wrap: nowrap !important;
+      overflow-x: auto;
     }
   }
 `

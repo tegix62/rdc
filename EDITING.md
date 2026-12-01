@@ -27,10 +27,32 @@ live" below.
   the number of pictures still missing a description), **Sketches** (upload
   many at once).
 
-A project opens on **Page**: its title, a folded Intro, and the Page
-Builder. Everything else is under **Tile & details**. A piece opens on its
+A project opens on **Page**: a folded Intro, then the Page Builder. Its
+title and everything else are under **Tile & details**. A piece opens on its
 six fields, with the rest folded under **More**. A blog post opens on
-**Write**.
+**Write**, straight onto the text: the title and header image are folded at
+the top. Pages fold their title and intro the same way. The page builder
+shows ten blocks before "Show all".
+
+### Media rows
+
+Most of a project page is media rows. Open one and you see the row drawn as
+it will look on the page.
+
+- **Add** with + Image, + Video or + Text. Text has headings, bold, italic,
+  lists and links, and can hold up to four small pictures - notes - under the
+  words. A picture and a text item side by side is a 50/50 spread.
+- **Tap an item** to select it, tap again (or Edit) to open it. **← Back to
+  row** at the top of an item takes you back. **Remove** takes the selected
+  item out (Sanity's undo brings it back).
+- In the page builder's list, each row shows as a small picture of itself.
+- **Reorder** by dragging the numbered handle, a long press on a phone, or
+  the ← → buttons.
+- **Layout, Slot and Panel** are one-tap choices under the row; the drawing
+  updates as you choose.
+- In a blog post, type `/split` on an empty line for a picture-and-words row.
+- **Add a block** from the picture menu; the four specialty blocks are under
+  Rarely used.
 
 ## The Webflow-ish way: Click to edit
 

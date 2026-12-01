@@ -47,7 +47,7 @@ import {set, setIfMissing, useClient, useFormValue, type ObjectInputProps} from 
   `file-<hash>-<ext>`. Resolving it with a query would mean a round trip
   and a loading state for something that is pure string manipulation.
 */
-function fileRefToUrl(ref: string, projectId: string, dataset: string): string | null {
+export function fileRefToUrl(ref: string, projectId: string, dataset: string): string | null {
   const m = /^file-([a-f0-9]+)-(\w+)$/.exec(ref)
   if (!m) return null
   return `https://cdn.sanity.io/files/${projectId}/${dataset}/${m[1]}.${m[2]}`

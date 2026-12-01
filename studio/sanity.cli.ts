@@ -5,5 +5,7 @@ export default defineCliConfig({
     projectId: '8337vjtf',
     dataset: 'production',
   },
-  studioHost: 'rumeau-design-co',
+  // The live Studio, unless the deploy workflow names the trial one
+  // (.github/workflows/deploy-studio.yml).
+  studioHost: process.env.SANITY_STUDIO_HOST || 'rumeau-design-co',
 })

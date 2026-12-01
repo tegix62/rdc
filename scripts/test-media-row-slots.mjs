@@ -129,7 +129,12 @@ for (const path of PATHS) {
         by two pixels, so the whole class of bug was invisible at the one
         setting anybody was using.
       */
-      slots: Array.from(row.querySelectorAll('.media-row__item')).map((fig) => {
+      /*
+        Text items (Studio stage 2) are left out: their pictures are notes
+        under the words, not the slot's media, and the text cell's own
+        sizing is test-media-row-text.mjs's job.
+      */
+      slots: Array.from(row.querySelectorAll('.media-row__item:not(.media-row__item--text)')).map((fig) => {
         const media = fig.querySelector('img, video')
         if (!media) return null
         const cell = fig.getBoundingClientRect()
@@ -165,7 +170,7 @@ for (const path of PATHS) {
           short: slotH - box.height,
         }
       }).filter(Boolean),
-      items: Array.from(row.querySelectorAll('img')).map((img) => {
+      items: Array.from(row.querySelectorAll('.media-row__item:not(.media-row__item--text) img')).map((img) => {
         const box = img.getBoundingClientRect()
         const objectFit = getComputedStyle(img).objectFit
         const natural = img.naturalWidth / img.naturalHeight

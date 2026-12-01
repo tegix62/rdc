@@ -178,6 +178,16 @@ Chris picked 1.
    item inspector, bottom sheet on phones), plus the new **text** item type
    with notes. The site renders text items and notes inside rows
    (`src/components/Sections.astro`), in the existing row spacing system.
+   Also in stage 2, a quick win: the **add-block menu as a thumbnail grid**.
+   Sanity's insert menu supports `views: [{name: 'grid', previewImageUrl}]`,
+   where `previewImageUrl(schemaTypeName)` returns a picture per block type.
+   Media row, Text and Grid (and, behind Rarely used, the specialty blocks)
+   show as small labelled pictures instead of a text list, with a List view
+   kept as the other option. Chris recognises things by sight. The builder
+   makes the preview pictures (simple drawings of each layout, in the house
+   look) and decides how to serve them; the menu is `components/BlockMenu.tsx`
+   from stage 1, which already controls which blocks it offers. *(added at
+   Chris's request, 1 December)*
 3. **Pieces gallery.** A custom Structure pane for Pieces: gallery and
    list, category filters, search, "+ New piece".
 4. **Convert and prune.** Convert remaining old block types (full image,

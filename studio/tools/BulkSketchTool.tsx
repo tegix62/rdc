@@ -110,8 +110,8 @@ function BulkSketchTool() {
 
   return (
     <Box padding={4} style={{maxWidth: 820}}>
-      <Stack space={5}>
-        <Stack space={3}>
+      <Stack gap={5}>
+        <Stack gap={3}>
           <Text size={3} weight="semibold">
             Bulk sketches
           </Text>
@@ -121,7 +121,7 @@ function BulkSketchTool() {
           </Text>
         </Stack>
 
-        <Stack space={3}>
+        <Stack gap={3}>
           <Text size={1} weight="semibold">
             1. Sketches of
           </Text>
@@ -135,7 +135,7 @@ function BulkSketchTool() {
               <Button mode="bleed" text="Change" onClick={() => setParent(null)} disabled={busy} />
             </Flex>
           ) : (
-            <Stack space={2}>
+            <Stack gap={2}>
               <TextInput placeholder="Search projects and pieces" value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
               <Card border radius={2} style={{maxHeight: 260, overflow: 'auto'}}>
                 <Stack>
@@ -158,7 +158,7 @@ function BulkSketchTool() {
           )}
         </Stack>
 
-        <Stack space={2}>
+        <Stack gap={2}>
           <Text size={1} weight="semibold">
             2. Year (optional)
           </Text>
@@ -172,7 +172,7 @@ function BulkSketchTool() {
           )}
         </Stack>
 
-        <Stack space={3}>
+        <Stack gap={3}>
           <Text size={1} weight="semibold">
             3. The files
           </Text>
@@ -187,7 +187,7 @@ function BulkSketchTool() {
               if (!busy) addFiles(e.dataTransfer.files)
             }}
           >
-            <Stack space={3}>
+            <Stack gap={3}>
               <Text size={1} align="center">
                 Drop the scans here, or
               </Text>
@@ -204,13 +204,13 @@ function BulkSketchTool() {
                       e.currentTarget.value = ''
                     }}
                   />
-                  <Button as="span" mode="ghost" text="Choose files" disabled={busy} />
+                  <Button as="span" mode="ghost" text="Choose files" aria-disabled={busy} />
                 </label>
               </Flex>
             </Stack>
           </Card>
           {items.length > 0 && (
-            <Stack space={2}>
+            <Stack gap={2}>
               {items.map((it, k) => (
                 <Flex key={`${it.file.name}-${k}`} align="center" gap={3}>
                   <Box flex={1}>

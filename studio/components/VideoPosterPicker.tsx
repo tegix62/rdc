@@ -230,7 +230,7 @@ export function VideoPosterPicker(props: ObjectInputProps) {
   }, [])
 
   return (
-    <Stack space={3}>
+    <Stack gap={3}>
       {src && isEmbed && !readOnly && (
         <Card padding={3} radius={2} shadow={1} tone="caution">
           <Text size={1}>
@@ -243,7 +243,7 @@ export function VideoPosterPicker(props: ObjectInputProps) {
 
       {src && !isEmbed && !readOnly && (
         <Card padding={3} radius={2} shadow={1} tone="transparent">
-          <Stack space={3}>
+          <Stack gap={3}>
             <Flex align="center" justify="space-between" gap={2}>
               <Text size={1} weight="semibold">
                 Grab the poster from the video
@@ -258,7 +258,7 @@ export function VideoPosterPicker(props: ObjectInputProps) {
             </Flex>
 
             {open && (
-              <Stack space={3}>
+              <Stack gap={3}>
                 {/*
                   The URL, always. "Could not be loaded" is unactionable
                   without it - it could be a YouTube link in the wrong

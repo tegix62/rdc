@@ -110,8 +110,8 @@ function Row({asset, onSaved}: {asset: Asset; onSaved: (id: string, v: string) =
             style={{display: 'block', width: 72, height: 72, objectFit: 'cover', borderRadius: 3}}
           />
         </Box>
-        <Stack space={2} flex={1}>
-          <Inline space={2}>
+        <Stack gap={2} flex={1}>
+          <Inline gap={2}>
             <Text size={1} weight="semibold">
               {readableName(asset)}
             </Text>
@@ -220,8 +220,8 @@ export function AltTextTool() {
 
   return (
     <Box padding={4}>
-      <Stack space={4}>
-        <Stack space={3}>
+      <Stack gap={4}>
+        <Stack gap={3}>
           <Text size={3} weight="semibold">
             Alt text
           </Text>
@@ -230,7 +230,7 @@ export function AltTextTool() {
             reaches every page using that file. Anything typed directly on an image field still
             wins over this.
           </Text>
-          <Inline space={3}>
+          <Inline gap={3}>
             <Text size={1}>
               <strong>{described}</strong> of {total} images described
             </Text>
@@ -256,7 +256,7 @@ export function AltTextTool() {
             <Text size={1}>Every image in use has alt text.</Text>
           </Card>
         ) : (
-          <Stack space={2}>
+          <Stack gap={2}>
             {shown.map((a) => (
               <Row key={a._id} asset={a} onSaved={onSaved} />
             ))}

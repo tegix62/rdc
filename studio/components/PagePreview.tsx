@@ -61,7 +61,7 @@ export const PagePreview: UserViewComponent = ({document}) => {
   if (!target) {
     return (
       <Card padding={4} tone="caution" height="fill">
-        <Stack space={3}>
+        <Stack gap={3}>
           <Text weight="semibold">No page to preview yet</Text>
           <Text size={1} muted>
             {doc?._type === 'blogPost'

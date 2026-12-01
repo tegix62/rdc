@@ -60,8 +60,8 @@ function FontsTool() {
 
   return (
     <Box padding={4} style={{maxWidth: 720}}>
-      <Stack space={5}>
-        <Stack space={3}>
+      <Stack gap={5}>
+        <Stack gap={3}>
           <Text size={3} weight="semibold">
             Fonts
           </Text>
@@ -82,7 +82,7 @@ function FontsTool() {
             if (!busy) send(e.dataTransfer.files)
           }}
         >
-          <Stack space={3}>
+          <Stack gap={3}>
             <Text size={1} align="center">
               Drop font files here, or
             </Text>
@@ -99,7 +99,7 @@ function FontsTool() {
                     e.currentTarget.value = ''
                   }}
                 />
-                <Button as="span" mode="ghost" text={busy ? 'Sending...' : 'Choose files'} disabled={busy} />
+                <Button as="span" mode="ghost" text={busy ? 'Sending...' : 'Choose files'} aria-disabled={busy} />
               </label>
             </Flex>
             {note && (
@@ -110,7 +110,7 @@ function FontsTool() {
           </Stack>
         </Card>
 
-        <Stack space={2}>
+        <Stack gap={2}>
           <Text size={1} weight="semibold">
             On the site
           </Text>

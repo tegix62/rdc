@@ -43,7 +43,7 @@ export function BlogPostPreviewBar(props: ObjectInputProps) {
   }
 
   return (
-    <Stack space={5}>
+    <Stack gap={5}>
       <Card padding={2} radius={2} border tone={url ? 'primary' : 'caution'}>
         <Flex align="center" gap={2} wrap="wrap">
           <Text size={1} style={{flex: 1, minWidth: '12em'}}>

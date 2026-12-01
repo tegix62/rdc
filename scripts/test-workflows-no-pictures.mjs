@@ -33,8 +33,12 @@ const check = (name, ok, detail = '') => {
   because they exist, but they are switched off in GitHub (Actions ->
   disabled) and download pictures in full: do not switch them back on
   without Chris, and not before they stop downloading.
+
+  backup-sanity.yml runs weekly and is switched ON. It exports with --raw,
+  which in @sanity/export skips the asset download entirely (export.js:
+  assets are fetched only when !options.raw), so it moves documents only.
 */
-const SCHEDULED = new Set(['audit.yml', 'warm-loupe.yml'])
+const SCHEDULED = new Set(['audit.yml', 'warm-loupe.yml', 'backup-sanity.yml'])
 const REAL_ALLOWED = new Set(['screenshot-pages.yml'])
 
 const dir = '.github/workflows'

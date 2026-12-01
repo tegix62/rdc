@@ -103,6 +103,33 @@ That is accepted, knowing a Sanity upgrade may need it touched up.
 | Grid item form | Picture first; title and address (slug) fill in from the filename; Category, Parent brand ("Belongs to"), Asset type ("What it is") as chips where short. Everything else under one closed More. Grid Thumbnail survives under More. Duplicate slugs are flagged. |
 | Phone | Item settings open as a bottom sheet, not stacked dialogs. |
 
+## Blog posts
+
+Writing a post should be easy. Today it is one long form, with the body (the
+only place he writes) as the last field, under nine others.
+
+- Two tabs: **Write** (default) and **Details**.
+- Write is laid out like the post: header image drop zone, title in large
+  type, a one-line meta row (category, date, address), then the body. A
+  toolbar with H2, H3, bold, italic, link, list, quote, then + Row, + Image,
+  + Embed. Slash commands stay.
+- Rows inside the body use the stage 2 row editor and show as miniatures,
+  not grey "Media Row · 3 items" boxes.
+- Details: category as chips, excerpt with a character count, date filled
+  in on publish. Under one closed More: card image (falls back to header),
+  search description, address, author (pre-filled "Chris Rumeau"), audio
+  narration.
+- Insert menu narrows to row, image, embed, grid. Full image, Media + Text
+  and Video leave the menu, and existing posts still render.
+- Phone: writing fills the screen, Details a tab away.
+- The "Preview beside" bar goes with the Preview view. "Open preview" stays
+  as a link. Previews only reflect drafts after a rebuild, and the draft
+  webhook isn't set up. That is noted as the thing that would make preview
+  feel live, but it's out of scope here.
+
+Stage 1 covers the tabs, field order, defaults and insert menu. Stage 2
+covers the writing layout and row miniatures.
+
 ## Approaches
 
 1. **Rebuild in stages on the existing schema (chosen).** Keep the single

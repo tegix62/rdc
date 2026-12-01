@@ -295,6 +295,7 @@ section.part{margin-top:44px}
       <a href="#gridblock">5 · Grid block</a>
       <a href="#phone">6 · On your phone</a>
       <a href="#look">7 · How Studio looks</a>
+      <a href="#blog">8 · Writing a post</a>
     </nav>
   </header>
 
@@ -693,6 +694,77 @@ section.part{margin-top:44px}
       </ul></div>
     </div>
     <div class="tags"><span class="tag cheap">built into Sanity: theme, logo, title</span><span class="tag work">custom: square corners and bottom-edge selection</span></div>
+  </section>
+
+  <!-- 8 BLOG -->
+  <section class="part" id="blog">
+    <div class="part-head">
+      <p class="eyebrow">8 · Writing a blog post</p>
+      <h2>Open on the writing, not the paperwork</h2>
+      <p class="why">Today a post is one long form. You fill in title, slug, author, date, category, two images, an excerpt, a search description and an audio upload before you reach the place you write, the last field on the page. Blocks you drop into the writing show as grey boxes with a type name.</p>
+    </div>
+    <div class="pair">
+      <div>
+        <div class="col-label today"><i class="dot today"></i>Today</div>
+        <div class="studio faded">
+          <div class="bar"><span class="logo">New post</span><span class="tool on">Edit</span><span class="tool">Preview</span></div>
+          <div class="main">
+            <div class="fold"><span><b>Preview beside</b> · Open in a tab</span></div>
+            <div class="field"><label>Title</label><div class="input muted"></div></div>
+            <div class="field"><label>Slug</label><div class="input muted"></div></div>
+            <div class="field"><label>Author</label><div class="input muted"></div></div>
+            <div class="field"><label>Date published</label><div class="input muted"></div></div>
+            <div class="field"><label>Category</label><div class="input muted">Select…</div></div>
+            <div class="field"><label>Card image - the /blog index</label><div class="input muted">upload</div></div>
+            <div class="field"><label>Header image - top of the post itself</label><div class="input muted">upload</div></div>
+            <div class="scrollhint">Excerpt · Search description · Audio narration · then, at last, Post</div>
+            <div class="field"><label>Post</label>
+              <div class="rte"><div class="tb"><span>Normal ▾</span><span class="b">B</span><span class="i">I</span><span>Link</span><span>+</span></div>
+              <div class="body"><span>Paragraph…</span><div class="vrow" style="background:var(--sunk)">Media Row · 3 items</div><span>Paragraph…</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="col-label prop"><i class="dot prop"></i>Proposed</div>
+        <div class="studio">
+          <div class="bar"><span class="logo">Draft</span><span class="tool" style="margin-left:auto">Open preview ↗</span><span class="tool publish">Publish</span></div>
+          <div class="main">
+            <div class="tabs prop"><span class="on">Write</span><span>Details</span></div>
+            <div class="drop" style="min-height:54px">Header image · drop it here</div>
+            <div style="font-family:var(--f-head);font-size:20px;font-weight:600;letter-spacing:-0.02em;line-height:1.15">Why the skull tee gets a museum label</div>
+            <div style="font-size:11px;color:var(--muted);font-family:var(--f-mono)">Merch &amp; Apparel · today · /why-the-skull-tee</div>
+            <div class="rte" style="border:0">
+              <div class="tb" style="background:transparent;border:1px solid var(--line)"><span>H2</span><span>H3</span><span class="b">B</span><span class="i">I</span><span>Link</span><span>List</span><span>Quote</span><span style="margin-left:auto">+ Row</span><span>+ Image</span><span>+ Embed</span></div>
+              <div class="body" style="padding:10px 0;font-size:13px;line-height:1.6;gap:10px">
+                <span>A podcast asked for a shirt. I gave it the treatment a museum gives a painting: <a>title, medium, year</a>.</span>
+                <div class="strip" style="margin:0"><div class="meta"><b>Media row</b><span>equal · 4:5 · tap to edit</span></div><div class="mini" style="height:58px"><div class="ph e" style="flex:1" data-l="front"></div><div class="ph e" style="flex:1" data-l="back"></div><div style="flex:1;border:1px solid var(--line);padding:5px;font-size:10px;color:var(--muted)">Label copy…</div></div></div>
+                <strong style="font-family:var(--f-head);font-size:14px">The label</strong>
+                <span style="color:var(--muted)">Type / on an empty line for a row, image, split or embed…</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="studio" style="margin-top:10px">
+          <div class="main">
+            <div class="tabs prop"><span>Write</span><span class="on">Details</span></div>
+            <div class="field"><label>Category</label><div class="chips"><span class="chip" style="cursor:default">Brand Identity</span><span class="chip" aria-pressed="true" style="cursor:default">Merch &amp; Apparel</span><span class="chip" style="cursor:default">Typography</span><span class="chip" style="cursor:default">Illustration</span><span class="chip" style="cursor:default">Process</span></div></div>
+            <div class="field"><label>Excerpt</label><div class="input muted">Shown under the title on /blog · 0/160</div></div>
+            <div class="field"><label>Date</label><div class="input">Today, set when you publish</div></div>
+            <div class="fold"><span><b>More</b> · card image (uses header if empty), search description, address, author, audio narration</span><span>▸</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes"><ul>
+      <li><strong>Write opens first, laid out like the post.</strong> Header image on top, the title in large type, then the writing. The editor shows headings, images and rows roughly as the post will, so you rarely need to leave it to check.</li>
+      <li><strong>Rows inside a post use the same row editor</strong> as projects, shown as miniatures in the writing, not grey boxes. Typing / on an empty line still drops one in. <code>/split</code> becomes an image-and-text row.</li>
+      <li><strong>Details is short.</strong> Category as one-tap choices, the excerpt with a character count, and the date filled in when you publish. Address, author (pre-filled with your name), card image, search description and audio narration fold under More, since each has a sensible default.</li>
+      <li><strong>The insert menu narrows</strong> to row, image, embed and grid. The older Full image, Media + Text and Video blocks leave the menu, and existing posts that use them still show.</li>
+      <li><strong>On a phone</strong> the writing fills the screen and Details is a tab away. The toolbar sticks above the keyboard.</li>
+      <li><strong>Previews are limited by the rebuild.</strong> Open preview shows the preview site, which only picks up a draft after it rebuilds, and the draft rebuild hook isn't set up yet. Setting it up is what would make previewing a post feel close to live. It's an open item, not part of this redesign.</li>
+    </ul></div>
+    <div class="tags"><span class="tag cheap">built into Sanity: Write/Details tabs, field order, defaults, insert menu</span><span class="tag work">custom: header-and-title writing layout, row miniatures in the text</span></div>
   </section>
 
   <footer class="foot">

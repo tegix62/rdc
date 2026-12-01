@@ -76,6 +76,7 @@ const state = (page, key) =>
       shown: members.length,
       lit: members.filter((el) => el.classList.contains('is-sibling')).length,
       dimmed: grid.classList.contains('has-focus'),
+      openedH: Math.round(o?.height ?? 0),
       farthest: Math.round(Math.max(...members.filter((el) => el !== opened).map((el) => gap(el.getBoundingClientRect())))),
       overlaps,
     }
@@ -99,7 +100,10 @@ async function tryView(name, w, h, filter) {
     const tag = `${name}, ${root.title.slice(0, 40) || s.key}`
     check(`${tag}: opens`, st.openedIsMember)
     check(`${tag}: its shots are lit with it`, st.dimmed && st.lit === st.shown, `${st.lit} of ${st.shown}`)
-    check(`${tag}: and sit next to it`, st.farthest <= 48, `${st.farthest}px away at most`)
+    // Next to it: a small set hugs the piece; a big one (a collage's close-ups)
+    // runs on in rows beside and below it, so the bound is one opened-piece
+    // height - the set stays one block - never less than 48px.
+    check(`${tag}: and sit next to it`, st.farthest <= Math.max(48, st.openedH), `${st.farthest}px away at most (opened piece ${st.openedH}px tall)`)
     check(`${tag}: nothing overlaps`, st.overlaps === 0, `${st.overlaps}`)
     await page.locator('#pf-grid .pf-item.is-expanded .pf-item__img').click()
     await page.waitForTimeout(1200)

@@ -66,6 +66,8 @@ const browser = await chromium.launch()
     const before = {
       currentSrc: img.currentSrc,
       hasUpgrade: !!img.dataset.upgradeSrcset,
+      // The widest file this picture offers: its own upload caps it.
+      widest: Math.max(0, ...(img.dataset.upgradeSrcset ?? '').split(',').map((c) => parseInt(c.trim().split(' ').pop(), 10) || 0)),
       sizes: img.getAttribute('sizes'),
       aspect: img.getBoundingClientRect().width / Math.max(img.getBoundingClientRect().height, 1),
     }
@@ -122,8 +124,8 @@ const browser = await chromium.launch()
   check('a bigger file is now in use', wAfter > wBefore, `${wBefore} -> ${wAfter}`)
   check(
     'the file now covers the expanded tile',
-    wAfter >= result.after.cssW * 2,
-    `needs ${result.after.cssW * 2}px, has ${wAfter}px`,
+    wAfter >= result.after.cssW * 2 || wAfter >= result.before.widest,
+    `needs ${result.after.cssW * 2}px, has ${wAfter}px (the picture's widest file is ${result.before.widest}px)`,
   )
   check('sizes was updated alongside srcset', result.after.sizes !== result.before.sizes)
   /*

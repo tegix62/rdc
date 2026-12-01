@@ -111,6 +111,15 @@ const add = (it: any, depth: number, parentTitle: string | null) => {
   if (depth < 2) for (const k of kids.get(idOf(it)) ?? []) add(k, depth + 1, clean(it.title));
 };
 for (const it of order) add(it, 0, null);
+// Two pieces can share a slug in Sanity; their addresses on this page must not.
+{
+  const seen = new Map<string, number>();
+  for (const s of stops) {
+    const n = (seen.get(s.key) ?? 0) + 1;
+    seen.set(s.key, n);
+    if (n > 1) s.key = `${s.key}-${n}`;
+  }
+}
 ---
 
 <Layout title="Up close - Rumeau Design Co" description="The portfolio, one piece at a time." noindex>
@@ -122,7 +131,7 @@ for (const it of order) add(it, 0, null);
         <a class="pf-btn" href="/portfolio?view=all">All</a>
         <a class="pf-btn" href="/portfolio">Brand Identity</a>
         <a class="pf-btn" href="/portfolio?view=merch">Merch &amp; Apparel</a>
-        <a class="pf-btn" href="/portfolio?view=type">Type/Lettering</a>
+        <a class="pf-btn" href="/portfolio?view=type">Projects</a>
       </div>
     </div>
 

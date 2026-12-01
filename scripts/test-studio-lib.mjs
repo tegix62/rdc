@@ -155,5 +155,29 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   check('a row takes four items at most', MAX_ROW_ITEMS === 4)
 }
 
+// --- stage 3: pieces ---------------------------------------------------------
+{
+  const P = await loadStudioModule(root, 'studio/lib/pieces.ts')
+  const merged = P.mergeDrafts([{_id: 'b', title: 'Bee'}, {_id: 'a', title: 'Old'}, {_id: 'drafts.a', title: 'New'}])
+  check('a draft wins over its published copy', merged.length === 2 && merged.find((p) => p._id === 'a')?.title === 'New')
+  check('pieces sort by title', same(merged.map((p) => p.title), ['Bee', 'New']))
+  const pieces = [
+    {_id: '1', title: 'Café sign', category: 'Brand Identity', assetType: 'Identity / Brand Sheet', brand: 'Hug a Mug'},
+    {_id: '2', title: 'Skull tee', category: 'Merch & Apparel', assetType: 'Apparel', brand: 'Dumpstat'},
+    {_id: '3', title: 'Hoodie', category: 'Merch & Apparel', assetType: 'Apparel', brand: 'Dumpstat'},
+  ]
+  const ids = (list) => list.map((p) => p._id).join('')
+  check('empty search shows everything', ids(P.matchPieces(pieces, {query: ''})) === '123')
+  check('search matches a brand', ids(P.matchPieces(pieces, {query: 'dumpstat'})) === '23')
+  check('search matches an asset type', ids(P.matchPieces(pieces, {query: 'brand sheet'})) === '1')
+  check('search ignores accents', ids(P.matchPieces(pieces, {query: 'cafe'})) === '1')
+  check('category and search combine', ids(P.matchPieces(pieces, {category: 'Merch & Apparel', query: 'hood'})) === '3')
+  const d = P.duplicateSlugs([{_id: 'a', slug: 'x'}, {_id: 'b', slug: 'x'}, {_id: 'c', slug: 'y'}, {_id: 'd'}, {_id: 'e'}])
+  check('duplicate addresses are found', d.has('x') && !d.has('y') && d.size === 1)
+  check('a title from a filename', P.titleFromFilename('Dark_Dominion-hoodie BACK (2).webp') === 'Dark Dominion hoodie back', P.titleFromFilename('Dark_Dominion-hoodie BACK (2).webp'))
+  check('an address from a title', P.slugify('Hug a Mug — Cup!') === 'hug-a-mug-cup' && P.slugify('Dark Dominion hoodie back') === 'dark-dominion-hoodie-back')
+  check('category chips', same(P.CATEGORY_CHIPS, ['Brand Identity', 'Merch & Apparel', 'Typography', 'Illustration', 'Photography']))
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

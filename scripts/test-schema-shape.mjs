@@ -387,6 +387,49 @@ check('legacy fields show only when they hold something', legacyWrong.length ===
   }
 }
 
+// --- stage 1 blog post ---------------------------------------------------------
+// A post opens on Write (header image, title, the post itself); the rest is
+// under Details, most of it folded into More.
+{
+  const bp = byName.get('blogPost')
+  const bpFields = bp?.fields ?? []
+  const bpField = (n) => bpFields.find((f) => f.name === n)
+  const ofGroup = (g) => bpFields.filter((f) => (Array.isArray(f.group) ? f.group : [f.group]).includes(g)).map((f) => f.name)
+  check(
+    'blogPost groups are Write (default) and Details',
+    JSON.stringify((bp?.groups ?? []).map((g) => [g.name, g.title, Boolean(g.default)])) ===
+      JSON.stringify([['write', 'Write', true], ['details', 'Details', false]]),
+  )
+  check('Write holds header image, title, post', JSON.stringify(ofGroup('write')) === JSON.stringify(['mainImage', 'title', 'body']), ofGroup('write').join(', '))
+  const MORE = ['thumbnailImage', 'metaDescription', 'slug', 'author', 'audioNarration']
+  check(
+    'Details holds category, excerpt, date, then More',
+    JSON.stringify(ofGroup('details')) === JSON.stringify(['category', 'excerpt', 'publishedAt', ...MORE]),
+    ofGroup('details').join(', '),
+  )
+  check(
+    'More is one collapsed panel',
+    MORE.every((n) => bpField(n)?.fieldset === 'more') &&
+      (bp?.fieldsets ?? []).some((f) => f.name === 'more' && f.title === 'More' && f.options?.collapsed === true),
+  )
+  check('author starts as Chris Rumeau', bpField('author')?.initialValue === 'Chris Rumeau')
+  const date = bpField('publishedAt')?.initialValue
+  check(
+    'date starts as today',
+    typeof date === 'function' && /^\d{4}-\d{2}-\d{2}T/.test(date()) && Math.abs(Date.parse(date()) - Date.now()) < 60000,
+  )
+  // The excerpt warns past 160 characters. Probed with a stand-in Rule that
+  // records what the validation asks for.
+  const calls = []
+  const R = new Proxy({}, {get: (_t, k) => (...a) => (calls.push([k, ...a]), R)})
+  bpField('excerpt')?.validation?.(R)
+  check(
+    'excerpt warns past 160 characters',
+    calls.some(([k, n]) => k === 'max' && n === 160) && calls.some(([k]) => k === 'warning'),
+    JSON.stringify(calls),
+  )
+}
+
 // --- how much lighter did the form actually get? ---------------------------
 const visibleOnGrid = (byName.get('caseStudy')?.fields ?? []).filter(
   (f) => !(typeof f.hidden === 'function' && f.hidden({document: asGrid})),

@@ -50,6 +50,14 @@ it went with its code. `studio/migration/data/caseStudyLayouts.json` stays:
 - The portfolio's rolled-back gather animations (wall, paste-up, glide).
 - The homepage's shelved "Currently" line and commission tickets, and their
   Studio fields.
+- Two preview trials: the project mosaic on case studies and the collage
+  fallback on About (now only the collage picked in Studio shows).
+
+**Shipped from the preview** (Chris, 1 December 2026): the tidy opened piece
+in Brand Identity, and the All view's tools - the layout searched and
+frozen at build, size by proof, Studio's size and pin, `?for=` audiences,
+`?add=`. Their preview flags are gone; live and preview now lay out the
+same.
 
 **Stylesheet.** `global.css` 11,051 → 8,821 lines: every rule whose classes
 no remaining code can produce.
@@ -76,12 +84,8 @@ no remaining code can produce.
 
 ## Left on purpose
 
-- **Preview trials inside live pages.** The portfolio's tidy view, search
-  and "one mosaic per audience" in the All view, the project mosaic on case
-  studies, the collage fallback on About. Kept by Chris's call. "More like
-  this" (`LIKE_ON` in `LandsView.astro`) is off even on the preview, but is
-  woven through the search trial's rendering, so it goes when that trial
-  is decided.
+- **"More like this"** (`LIKE_ON` in `LandsView.astro`): shelved, off
+  everywhere, but woven through the All view's layout code.
 - **Section types with no content yet**: `statCalloutSection`,
   `achievementsSection`, `aestheticRangeSection`. Waiting on content, see
   `CASE-STUDIES.md`.

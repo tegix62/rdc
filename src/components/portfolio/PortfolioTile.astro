@@ -191,9 +191,8 @@ const play = !isCaseStudy(item) ? playOf(item) : null;
         */}
         {(pieces ?? 0) > 1 && (
           <span class="pf-item__jump-count">
-            <span class="pf-item__jump-count-sep">{DOT}</span>
-            {pieces}
-            <span class="pf-item__jump-count-word">pieces</span>
+            {/* Explicit spaces: "/ 10 pieces", as the page rendered it. */}
+            <span class="pf-item__jump-count-sep">{DOT}</span>{' '}{pieces}{' '}<span class="pf-item__jump-count-word">pieces</span>
           </span>
         )}
         <span class="pf-item__jump-arrow" aria-hidden="true">&rarr;</span>

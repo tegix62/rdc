@@ -22,3 +22,12 @@ export function splitBlockTypes<T extends {name: string}>(of: T[]): {addable: T[
     rare: of.filter((t) => RARELY_USED_BLOCKS.includes(t.name)),
   }
 }
+
+/*
+  A picture of each offered block for the add menu's grid view (Studio stage
+  2): simple line drawings in studio/static/blocks/, which Studio serves at
+  /static/. Retired blocks are never offered, so they have none.
+*/
+export function blockPreviewUrl(name: string): string | undefined {
+  return ADDABLE_BLOCKS.includes(name) || RARELY_USED_BLOCKS.includes(name) ? `/static/blocks/${name}.svg` : undefined
+}

@@ -1,5 +1,6 @@
 import {defineField, defineType} from 'sanity'
 import {BlockMenuInput} from '../components/BlockMenu'
+import {blockPreviewUrl} from '../lib/blockMenu'
 import {CaseStudyInput} from '../components/CaseStudyInput'
 import {orderRankField, orderRankOrdering} from '@sanity/orderable-document-list'
 import {imageSpec} from './imageFields'
@@ -734,7 +735,8 @@ export default defineType({
         `width: 'auto'` rather than a number: the tall blocks want the room, and
         Text - a heading and a paragraph - does not.
       */
-      options: {modal: {type: 'dialog', width: 'auto'}},
+      // Add menu as pictures of each block, with a list view too (stage 2).
+      options: {modal: {type: 'dialog', width: 'auto'}, insertMenu: {views: [{name: 'grid', previewImageUrl: blockPreviewUrl}, {name: 'list'}]}},
       // Add menu: Media row, Text, Grid, plus a small Rarely used button (lib/blockMenu.ts).
       components: {input: BlockMenuInput},
       of: [

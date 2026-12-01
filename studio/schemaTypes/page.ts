@@ -1,5 +1,6 @@
 import {defineField, defineType} from 'sanity'
 import {BlockMenuInput} from '../components/BlockMenu'
+import {blockPreviewUrl} from '../lib/blockMenu'
 import {imageSpec} from './imageFields'
 
 export default defineType({
@@ -106,6 +107,8 @@ export default defineType({
       */
       // Add menu: Media row, Text, Grid, plus a small Rarely used button (lib/blockMenu.ts).
       components: {input: BlockMenuInput},
+      // Add menu as pictures of each block, with a list view too (stage 2).
+      options: {insertMenu: {views: [{name: 'grid', previewImageUrl: blockPreviewUrl}, {name: 'list'}]}},
       of: [
         {type: 'videoHeroSection'},
         {type: 'fullImageSection'},

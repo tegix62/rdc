@@ -113,5 +113,26 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   check('inputs are not mutated', JSON.stringify(items) === before)
 }
 
+// --- stage 2: thumbnail add menu and /split -------------------------------------
+{
+  const {blockPreviewUrl, ADDABLE_BLOCKS, RARELY_USED_BLOCKS, RETIRED_BLOCKS} = await loadStudioModule(root, 'studio/lib/blockMenu.ts')
+  check(
+    'every offered block has a thumbnail',
+    [...ADDABLE_BLOCKS, ...RARELY_USED_BLOCKS].every((n) => blockPreviewUrl(n) === `/static/blocks/${n}.svg`),
+  )
+  check('retired blocks have none', RETIRED_BLOCKS.every((n) => blockPreviewUrl(n) === undefined))
+  const {SLASH_COMMANDS, slashBlock} = await loadStudioModule(root, 'studio/components/slashCommands.ts')
+  const split = slashBlock('split')
+  check('/split makes a media row', SLASH_COMMANDS.split === 'mediaRowSection' && split?._type === 'mediaRowSection')
+  check(
+    '/split starts as a picture and words',
+    JSON.stringify((split?.items ?? []).map((i) => i._type)) === JSON.stringify(['mediaImage', 'mediaTextItem']) &&
+      split.items.every((i) => typeof i._key === 'string' && i._key.length > 0) &&
+      split.rowLayout === 'fit',
+  )
+  check('/split keys are fresh each time', slashBlock('split').items[0]._key !== slashBlock('split').items[0]._key)
+  check('other commands insert a bare block', JSON.stringify(slashBlock('row')) === JSON.stringify({_type: 'mediaRowSection'}))
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

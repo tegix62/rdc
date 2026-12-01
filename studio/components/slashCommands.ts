@@ -28,9 +28,33 @@ export const SLASH_COMMANDS: Record<string, string> = {
   grid: 'gridSection',
   row: 'mediaRowSection',
   image: 'fullImageSection',
-  split: 'mediaTextSection',
+  // An image and words, side by side: a media row with a text item (stage 2).
+  split: 'mediaRowSection',
   video: 'videoSection',
   embed: 'embed',
+}
+
+const key = () => Math.random().toString(36).slice(2, 12)
+
+/*
+  What each command inserts. Most are a bare block of their type; /split is a
+  media row already holding an image and a text item, in equal slots, so the
+  50/50 spread is one command away.
+*/
+export function slashBlock(name: string): Record<string, any> | undefined {
+  const type = SLASH_COMMANDS[name]
+  if (!type) return undefined
+  if (name === 'split') {
+    return {
+      _type: type,
+      rowLayout: 'fit',
+      items: [
+        {_type: 'mediaImage', _key: key()},
+        {_type: 'mediaTextItem', _key: key()},
+      ],
+    }
+  }
+  return {_type: type}
 }
 
 /*
@@ -51,16 +75,16 @@ export const createSlashCommandBehavior = () => defineBehavior({
       .trim()
       .toLowerCase()
     const match = /^\/([a-z]+)$/.exec(text)
-    const type = match ? SLASH_COMMANDS[match[1]] : undefined
-    if (!type) return false
-    return {path: focus.path, type}
+    const block = match ? slashBlock(match[1]) : undefined
+    if (!block) return false
+    return {path: focus.path, block}
   },
   actions: [
-    (_, {path, type}) => [
+    (_, {path, block}) => [
       // Order matters: each insert lands after the SELECTION, not after the
       // last insert. Selecting the new block first is what puts the
       // paragraph below it rather than between it and the command line.
-      raise({type: 'insert.block', block: {_type: type}, placement: 'after', select: 'end'}),
+      raise({type: 'insert.block', block, placement: 'after', select: 'end'}),
       raise({
         type: 'insert.block',
         block: {_type: 'block', style: 'normal', markDefs: [], children: [{_type: 'span', text: '', marks: []}]},

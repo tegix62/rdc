@@ -1,8 +1,8 @@
-import {Button, Flex} from '@sanity/ui'
+import {Button, Flex, Text} from '@sanity/ui'
 import {Menu, MenuButton, MenuItem} from '@sanity/ui/menu'
 import {useId} from 'react'
 import {ArrayOfObjectsFunctions, type ArrayOfObjectsInputProps, type ArrayInputFunctionsProps} from 'sanity'
-import {splitBlockTypes} from '../lib/blockMenu'
+import {blockPreviewUrl, splitBlockTypes} from '../lib/blockMenu'
 
 /*
   THE PAGE BUILDER'S ADD BUTTON, NARROWED (Studio stage 1, lib/blockMenu.ts).
@@ -30,11 +30,12 @@ function Functions(props: ArrayInputFunctionsProps<any, any>) {
           menu={
             <Menu>
               {rare.map((type) => (
-                <MenuItem
-                  key={type.name}
-                  text={type.title ?? type.name}
-                  onClick={() => onItemAppend(onValueCreate(type as any))}
-                />
+                <MenuItem key={type.name} onClick={() => onItemAppend(onValueCreate(type as any))}>
+                  <Flex gap={3} align="center">
+                    {blockPreviewUrl(type.name) && <img src={blockPreviewUrl(type.name)} alt="" width={64} height={40} />}
+                    <Text size={1}>{type.title ?? type.name}</Text>
+                  </Flex>
+                </MenuItem>
               ))}
             </Menu>
           }

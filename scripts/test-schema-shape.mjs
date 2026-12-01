@@ -455,6 +455,19 @@ check('legacy fields show only when they hold something', legacyWrong.length ===
   check('notes are pictures', notes?.type === 'array' && notes.of?.every((m) => m.type === 'image'))
 }
 
+// --- stage 2: the add menu shows thumbnails ------------------------------------
+{
+  const {existsSync} = await import('node:fs')
+  for (const typeName of ['caseStudy', 'page']) {
+    const field = (byName.get(typeName)?.fields ?? []).find((f) => f.name === 'sections')
+    const views = field?.options?.insertMenu?.views ?? []
+    check(`${typeName}.sections: add menu offers grid and list`, JSON.stringify(views.map((v) => v.name)) === JSON.stringify(['grid', 'list']))
+  }
+  const offered = ['mediaRowSection', 'textSection', 'gridSection', 'achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
+  const missing = offered.filter((n) => !existsSync(path.join(root, 'studio/static/blocks', `${n}.svg`)))
+  check('every offered block has its picture', missing.length === 0, missing.join(', ') || `${offered.length} pictures`)
+}
+
 // --- how much lighter did the form actually get? ---------------------------
 const visibleOnGrid = (byName.get('caseStudy')?.fields ?? []).filter(
   (f) => !(typeof f.hidden === 'function' && f.hidden({document: asGrid})),

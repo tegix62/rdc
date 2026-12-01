@@ -37,6 +37,7 @@ on:
       - Deploy to production
       - Deploy Sanity Studio
       - Build check
+      - Back up Sanity content
     types: [completed]
 
 # Only what filing and closing an issue needs.

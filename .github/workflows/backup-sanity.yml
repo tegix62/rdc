@@ -1,0 +1,53 @@
+name: Back up Sanity content
+# A weekly copy of every document in the Sanity dataset (drafts included),
+# kept for 90 days as a workflow artifact. Git protects the code; the posts,
+# case studies and settings live only in Sanity, so this is their second copy.
+#
+# --raw: documents only, picture references left as they are. The pictures
+# stay in Sanity and, copied, in the rdc-images bucket on Cloudflare R2.
+#
+# To restore into the same project:
+#   download the artifact, unzip it, then in studio/:
+#   npx sanity dataset import ../sanity-backup.tar.gz production --replace
+# (--replace overwrites documents with the same id; read the CLI's prompt
+# first. Try it on a scratch dataset if there is any doubt.)
+#
+# Runs Sundays, or by hand from the Actions tab. If it fails, the Deploy alarm
+# opens an issue.
+on:
+  schedule:
+    - cron: '17 5 * * 0'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+        working-directory: studio
+      - name: Export the dataset
+        working-directory: studio
+        env:
+          SANITY_AUTH_TOKEN: ${{ secrets.SANITY_API_TOKEN }}
+        run: npx sanity dataset export production ../sanity-backup.tar.gz --raw --overwrite
+      - name: Check it holds something
+        run: |
+          n=$(tar -xzOf sanity-backup.tar.gz --wildcards '*data.ndjson' | wc -l)
+          echo "documents in the export: $n"
+          # The site has well over 100 documents; a near-empty file means the
+          # export quietly failed.
+          [ "$n" -gt 100 ]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sanity-backup-${{ github.run_id }}
+          path: sanity-backup.tar.gz
+          retention-days: 90
+          if-no-files-found: error

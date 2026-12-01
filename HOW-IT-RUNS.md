@@ -1,0 +1,106 @@
+# How this site runs
+
+One page for the day something goes wrong, or the site changes hands. Every
+fact here was read from the repository's own files; where a detail lives
+outside it (a dashboard, a secret's value), this says so.
+
+## The pieces
+
+| Piece | What it does | Where it lives |
+|---|---|---|
+| **The site** | A static site made by Astro. It is built, not served live. | This repo (`src/`) |
+| **Content** | Case studies, posts, pages, site settings, pictures | Sanity, project `8337vjtf`, dataset `production` |
+| **The editor** | Sanity Studio, the screen Chris writes in | This repo (`studio/`), hosted at `rumeau-design-co.sanity.studio` |
+| **Hosting** | Cloudflare Pages, project `rumeau-design-co`; the real domain is `rumeaudesign.co` | Cloudflare dashboard |
+| **Pictures** | Copied from Sanity into a Cloudflare R2 bucket, `rdc-images`, served from `img.rumeaudesign.co` | Cloudflare dashboard, R2 |
+| **Licensed fonts** | Font files that cannot be public; read from the same R2 bucket at build time and served from the site itself | R2 bucket `rdc-images` (see `scripts/fetch-fonts.mjs`) |
+| **Forms** | The contact form posts to a Cloudflare Function, stores the enquiry in a D1 database, and emails Chris through Resend. Turnstile blocks bots. | `functions/api/`, `db/schema.sql`, `docs/contact-form-setup.md` |
+| **Automation** | GitHub Actions builds, tests and deploys | `.github/workflows/` |
+
+## How a change goes live
+
+- **You publish in Studio.** Sanity sends a webhook to GitHub (`sanity-publish`).
+  That runs *Deploy to production*, which builds the site, checks the build
+  against `scripts/check-production-build.mjs`, and uploads it to Cloudflare.
+  About three to four minutes. Setup: `docs/sanity-publish-webhook.md`.
+- **Code lands on `main`.** The preview site rebuilds (*Deploy to Cloudflare
+  Pages*). It does **not** go to the real domain. Production only deploys from a
+  Sanity publish, or by hand (Actions, *Deploy to production*, *Run workflow*,
+  tick *publish*).
+- **Studio changes** (anything under `studio/`) redeploy the Studio on their
+  own (*Deploy Sanity Studio*).
+- **Preview vs live.** The preview build sets `PUBLIC_IS_PREVIEW`, shows
+  drafts, and tells search engines to stay away. Production never sets it, and
+  the production gate fails a build that does.
+- **Drafts on the preview** rebuild by themselves once the draft webhook exists
+  (`docs/sanity-draft-webhook.md`; it is a manual setup step).
+
+## Secrets and settings
+
+Values are never in the repo. Names, and where each is set:
+
+**GitHub, Settings > Secrets and variables > Actions**
+
+| Name | Used for |
+|---|---|
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Uploading the site to Cloudflare Pages |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT` | Reading and writing the `rdc-images` bucket at build |
+| `SANITY_API_TOKEN` | Reading content, including drafts for the preview build |
+| `SANITY_DEPLOY_TOKEN` | Deploying Studio (needs the deployStudio permission) |
+| `SANITY_STUDIO_UPLOAD_TOKEN` | Studio's video upload |
+| Variables: `TURNSTILE_SITE_KEY`, `PREVIEW_SITE_URL`, `SANITY_STUDIO_UPLOAD_URL` | Non-secret settings |
+
+**Cloudflare Pages, Settings > Environment variables**
+`TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`, `CONTACT_NOTIFY_EMAIL`,
+`CONTACT_FROM_EMAIL`, `UPLOAD_TOKEN`, `VIDEO_PUBLIC_URL`, plus the `DB` (D1) and
+`VIDEO_BUCKET` (R2) bindings. Details: `docs/contact-form-setup.md`.
+
+**Sanity, manage.sanity.io:** the publish webhook, and the API tokens above.
+
+If you lose access to any of these, the accounts to recover are GitHub,
+Cloudflare, Sanity, Resend (form email) and the domain's DNS (it is in
+Cloudflare).
+
+## When something breaks
+
+- **A deploy failed.** *Deploy alarm* opens a GitHub issue when a deploy or the
+  build check goes red. Open the run in the Actions tab; the failing step is
+  named.
+- **The live site shows old content.** A publish did not trigger a deploy. Run
+  *Deploy to production* by hand, with *publish* ticked.
+- **The live site is broken after a deploy.** Find the last good commit, then
+  run *Deploy to production* on that commit with *publish* ticked. That
+  redeploys the old build. DNS is not involved.
+- **Studio is broken after a deploy.** Revert the commit that touched
+  `studio/`; the Studio redeploys by itself.
+- **The contact form fails.** Check Cloudflare Pages > Functions logs, then the
+  Turnstile and Resend settings (`docs/contact-form-setup.md`).
+- **Going back to Webflow.** DNS: put the old records back (`docs/launch.md`).
+
+## Looking after it
+
+- **Dependencies:** Dependabot opens one grouped pull request a month for the
+  site, Studio and the Actions. It skips major versions on purpose; those are
+  done one step at a time, with the build checks and a screenshot comparison
+  against the old build. Currently Astro 6 and Sanity Studio 4.
+- **Known open advisories:** `npm audit` still lists Astro advisories fixed only
+  in Astro 7 (none can be triggered by this site: it uses no view transitions,
+  hydrated components, MDX, server rendering or Astro image processing) and
+  advisories in Sanity's own command-line tools (fixed in Sanity 6; they run on
+  a developer machine or in CI, never for visitors). Both clear with the next
+  major upgrade of each.
+- **Content backup:** a weekly export of the Sanity dataset runs in *Back up
+  Sanity content* and is kept for 90 days as a workflow artifact. To restore, see
+  `.github/workflows/backup-sanity.yml`.
+- **Tests:** the build check runs on every push; `DEAD.md` lists what has been
+  cut from the repo and why.
+
+## Known test failures
+
+Two checks in `scripts/test-merch-view.mjs` fail: the rows beside an opened shirt
+should reach 75 to 101 percent of its height, and on a phone the merch should
+out-size the wordmarks. A set of 25 or more pieces lays out in whole rows and
+cannot always meet either at every width, so this is a design decision (relax
+the targets, or change the layout), not a regression. The portfolio's grid also
+deals its tiles in a new random order on every build, so layout measurements
+vary slightly between runs.

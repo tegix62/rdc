@@ -3,7 +3,10 @@ name: Deploy Sanity Studio
 on:
   workflow_dispatch: {}
   push:
-    branches: [main, 'claude/**']
+    # main only. claude/** used to be here too, which sent unfinished branch
+    # work straight to the live Studio Chris edits in daily.
+    # scripts/test-workflows.mjs holds this.
+    branches: [main]
     paths:
       - 'studio/**'
       - '.github/workflows/deploy-studio.yml'

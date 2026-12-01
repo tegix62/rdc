@@ -34,6 +34,18 @@ six fields, with the rest folded under **More**. A blog post opens on
 the top. Pages fold their title and intro the same way. The page builder
 shows ten blocks before "Show all".
 
+### Pieces
+
+**Pieces** opens as a wall of thumbnails. Filter by category with the chips,
+search by title, brand or asset type, or switch to **List** to scan names.
+Tap a piece to open it beside the gallery. A piece that shares its address
+with another is flagged under its thumbnail.
+
+To add pieces, press **+ New piece** and choose pictures, or drop pictures
+onto the gallery. Each becomes a draft piece with its title and address
+taken from the filename; the first one opens so you can set its category and
+what it belongs to, then publish.
+
 ### Media rows
 
 Most of a project page is media rows. Open one and you see the row drawn as

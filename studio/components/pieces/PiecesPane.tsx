@@ -1,0 +1,137 @@
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import {useClient} from 'sanity'
+import {useRouter} from 'sanity/router'
+import {usePaneRouter} from 'sanity/structure'
+import {duplicateSlugs, matchPieces, mergeDrafts, slugify, titleFromFilename, type Piece} from '../../lib/pieces'
+import {PiecesView} from './PiecesView'
+
+/*
+  THE PIECES PANE (Studio stage 3): data and actions around PiecesView.
+
+  Reads pieces with drafts included (an unpublished piece shows, as its
+  draft), and reads again when any piece changes. Tapping a tile opens that
+  piece beside the gallery, through Structure's own ChildLink.
+
+  "+ New piece", or dropping pictures on the pane, makes a DRAFT piece per
+  picture: the picture as Main image, a title and address from the filename,
+  filed as a piece. Nothing is published; the first new one opens so Chris
+  can pick its category and brand.
+*/
+const FILTER = '_type == "caseStudy" && pageType != "Case Study" && !(category == "Sketch")'
+const QUERY = `*[${FILTER}]{_id, title, "slug": slug.current, category, assetType, "brand": parentBrand->title, "image": coalesce(mainImage, thumbnail)}`
+const VIEW_KEY = 'rdc.pieces.view'
+
+const readView = (): 'gallery' | 'list' => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'gallery'
+  } catch {
+    return 'gallery'
+  }
+}
+const uuid = () =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)
+
+export function PiecesPane() {
+  const base = useClient({apiVersion: '2024-01-01'})
+  const client = useMemo(() => base.withConfig({perspective: 'drafts'}), [base])
+  const {projectId, dataset} = base.config()
+  const {ChildLink} = usePaneRouter()
+  const {navigateIntent} = useRouter()
+  const [rows, setRows] = useState<Piece[]>([])
+  const [view, setView] = useState<'gallery' | 'list'>(readView)
+  const [category, setCategory] = useState<string | undefined>()
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState('')
+  const picker = useRef<HTMLInputElement>(null)
+
+  const load = useCallback(() => client.fetch<Piece[]>(QUERY).then((r) => setRows(mergeDrafts(r))).catch(() => {}), [client])
+  useEffect(() => {
+    load()
+    let timer: number | undefined
+    const sub = base.listen(`*[${FILTER}]`, {}, {visibility: 'query', includeResult: false}).subscribe(() => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(load, 500)
+    })
+    return () => {
+      window.clearTimeout(timer)
+      sub.unsubscribe()
+    }
+  }, [base, load])
+
+  const shown = useMemo(() => matchPieces(rows, {category, query}), [rows, category, query])
+  const dupes = useMemo(() => duplicateSlugs(rows), [rows])
+
+  const chooseView = (v: 'gallery' | 'list') => {
+    setView(v)
+    try {
+      localStorage.setItem(VIEW_KEY, v)
+    } catch {
+      // Private window: the choice lasts this visit.
+    }
+  }
+
+  const addFiles = async (files: File[]) => {
+    let first: string | null = null
+    for (let k = 0; k < files.length; k++) {
+      const file = files[k]
+      setStatus(`Adding ${k + 1} of ${files.length}…`)
+      try {
+        const asset = await base.assets.upload('image', file, {filename: file.name})
+        const title = titleFromFilename(file.name) || 'Untitled piece'
+        const id = uuid()
+        await base.create({
+          _id: `drafts.${id}`,
+          _type: 'caseStudy',
+          pageType: 'Grid Item',
+          title,
+          slug: {_type: 'slug', current: slugify(title)},
+          mainImage: {_type: 'image', asset: {_type: 'reference', _ref: asset._id}},
+        })
+        first = first ?? id
+      } catch (e) {
+        setStatus(`Could not add ${file.name}: ${e instanceof Error ? e.message : String(e)}`)
+        return
+      }
+    }
+    setStatus(files.length > 1 ? `Added ${files.length} pieces as drafts.` : '')
+    load()
+    if (first) navigateIntent('edit', {id: first, type: 'caseStudy'})
+  }
+
+  return (
+    <>
+      <input
+        ref={picker}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = [...(e.currentTarget.files ?? [])]
+          e.currentTarget.value = ''
+          if (files.length) addFiles(files)
+        }}
+      />
+      <PiecesView
+        pieces={shown}
+        view={view}
+        category={category}
+        query={query}
+        dupes={dupes}
+        projectId={projectId ?? ''}
+        dataset={dataset ?? ''}
+        status={status}
+        renderLink={(piece, children) => (
+          <ChildLink childId={piece._id} childParameters={{type: 'caseStudy'}}>
+            {children}
+          </ChildLink>
+        )}
+        onView={chooseView}
+        onCategory={setCategory}
+        onQuery={setQuery}
+        onNew={() => picker.current?.click()}
+        onFiles={addFiles}
+      />
+    </>
+  )
+}

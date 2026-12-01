@@ -15,7 +15,9 @@ on:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    # 24.04, as the browser-test workflows are: Playwright's Chromium (the row
+    # drag test below) does not install on the newer ubuntu-latest image.
+    runs-on: ubuntu-24.04
     # Which Studio this run deploys (read by studio/sanity.cli.ts). Same
     # project and dataset either way: the trial shows real content, so it must
     # never carry a migration.

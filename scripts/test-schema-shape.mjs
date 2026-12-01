@@ -432,6 +432,29 @@ check('legacy fields show only when they hold something', legacyWrong.length ===
   )
 }
 
+// --- stage 2: a media row can hold text ----------------------------------------
+{
+  const row = byName.get('mediaRowSection')
+  const items = (row?.fields ?? []).find((f) => f.name === 'items')
+  check(
+    'a media row holds images, videos and text',
+    JSON.stringify((items?.of ?? []).map((m) => m.type)) === JSON.stringify(['mediaImage', 'mediaVideo', 'mediaTextItem']),
+    (items?.of ?? []).map((m) => m.type).join(', '),
+  )
+  const t = byName.get('mediaTextItem')
+  const body = (t?.fields ?? []).find((f) => f.name === 'body')
+  const blk = body?.of?.find((m) => m.type === 'block')
+  check(
+    'text has headings, bold, italic, lists and links',
+    JSON.stringify((blk?.styles ?? []).map((x) => x.value)) === JSON.stringify(['normal', 'h3', 'h4']) &&
+      ['strong', 'em'].every((v) => (blk?.marks?.decorators ?? []).some((d) => d.value === v)) &&
+      (blk?.marks?.annotations ?? []).some((a) => a.name === 'link') &&
+      (blk?.lists ?? []).length === 2,
+  )
+  const notes = (t?.fields ?? []).find((f) => f.name === 'notes')
+  check('notes are pictures', notes?.type === 'array' && notes.of?.every((m) => m.type === 'image'))
+}
+
 // --- how much lighter did the form actually get? ---------------------------
 const visibleOnGrid = (byName.get('caseStudy')?.fields ?? []).filter(
   (f) => !(typeof f.hidden === 'function' && f.hidden({document: asGrid})),

@@ -17,6 +17,8 @@ on:
   push:
     paths:
       - 'scripts/test-media-row-slots.mjs'
+      - 'scripts/test-media-row-text.mjs'
+      - 'scripts/fixtures/media-row-baseline.json'
       - '.github/workflows/test-media-row-slots.yml'
       - 'src/components/Sections.astro'
       - 'src/styles/**'
@@ -50,6 +52,9 @@ jobs:
       - run: |
           set -o pipefail
           node scripts/test-media-row-slots.mjs "${{ inputs.base_url || 'https://preview.rumeau-design-co.pages.dev' }}" | tee /tmp/slots.txt
+      # Text items in rows (Studio stage 2): one slot each, notes under the
+      # words, long words grow the row, image-only rows unchanged.
+      - run: node scripts/test-media-row-text.mjs "${{ inputs.base_url || 'https://preview.rumeau-design-co.pages.dev' }}"
       - name: Publish to the run summary
         if: always()
         run: |

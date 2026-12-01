@@ -1,0 +1,113 @@
+/*
+  A text item in a media row (Studio stage 2), measured in a real browser on
+  the style guide's fixtures.
+
+    1. In an equal-slots row, a text item takes exactly one slot.
+    2. Its notes (small pictures) sit under the words.
+    3. Words longer than the slot make the row taller; nothing is clipped.
+    4. In a sized-by-shape row, text takes the average shape of the others.
+    5. Rows of images only render exactly as they did before text existed
+       (compared with scripts/fixtures/media-row-baseline.json).
+
+  Usage:
+    node scripts/test-media-row-text.mjs [baseUrl]            check
+    node scripts/test-media-row-text.mjs [baseUrl] --record   save the baseline
+*/
+import {chromium} from 'playwright'
+import {readFileSync, writeFileSync, mkdirSync} from 'node:fs'
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+const args = process.argv.slice(2)
+const RECORD = args.includes('--record')
+const BASE = args.find((a) => !a.startsWith('--')) ?? 'https://preview.rumeau-design-co.pages.dev'
+const BASELINE = path.join(root, 'scripts/fixtures/media-row-baseline.json')
+const IMAGE_ROWS = [
+  'Layout: sized by shape (the default) - widths follow each image',
+  'Three across, two of them animated',
+]
+
+let failures = 0
+const check = (name, ok, detail = '') => {
+  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
+  else {
+    failures += 1
+    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
+  }
+}
+
+const browser = await chromium.launch()
+const page = await browser.newPage({viewport: {width: 1512, height: 900}})
+// Pictures are irrelevant to layout here (every box is sized from the asset
+// id's dimensions), and blocking them keeps the run offline-safe.
+await page.route(/\.(png|jpe?g|gif|webp|avif|svg)(\?|$)/i, (r) => r.abort())
+await page.goto(`${BASE}/style-guide`, {waitUntil: 'domcontentloaded'})
+
+const rowHtml = (heading) =>
+  page.evaluate((h) => {
+    const row = [...document.querySelectorAll('.media-row')].find((r) => r.querySelector('.media-row__heading')?.textContent?.trim() === h)
+    return row ? row.outerHTML : null
+  }, heading)
+
+if (RECORD) {
+  const out = {}
+  for (const h of IMAGE_ROWS) out[h] = await rowHtml(h)
+  mkdirSync(path.dirname(BASELINE), {recursive: true})
+  writeFileSync(BASELINE, JSON.stringify(out, null, 2) + '\n')
+  console.log(`recorded ${Object.keys(out).length} rows to ${path.relative(root, BASELINE)}`)
+  await browser.close()
+  process.exit(0)
+}
+
+const measure = (heading) =>
+  page.evaluate((h) => {
+    const row = [...document.querySelectorAll('.media-row')].find((r) => r.querySelector('.media-row__heading')?.textContent?.trim() === h)
+    if (!row) return null
+    const items = [...row.querySelectorAll('.media-row__item')]
+    const text = row.querySelector('.media-row__item--text')
+    const words = text?.querySelector('.media-row__text')
+    const notes = text?.querySelector('.media-row__notes')
+    const box = (el) => el?.getBoundingClientRect()
+    return {
+      widths: items.map((el) => Math.round(box(el).width)),
+      textWidth: text ? Math.round(box(text).width) : null,
+      notesImgs: notes ? notes.querySelectorAll('img').length : 0,
+      notesAfterWords: Boolean(words && notes && words.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING),
+      clipped: text ? text.scrollHeight > text.clientHeight + 1 : null,
+      rowHeight: Math.round(box(row.querySelector('.media-row__items')).height),
+      textGrow: text ? Number(getComputedStyle(text).flexGrow) : null,
+    }
+  }, heading)
+
+const short = await measure('Text: an image and words, equal slots')
+check('the short text row exists', Boolean(short))
+if (short) {
+  check('text takes one slot', Math.abs(short.widths[0] - short.textWidth) <= 1, short.widths.join(' / '))
+  check('two notes under the words', short.notesImgs === 2 && short.notesAfterWords, `${short.notesImgs} notes`)
+  check('short text is not clipped', short.clipped === false)
+}
+const long = await measure('Text: long words grow the row')
+check('the long text row exists', Boolean(long))
+if (long && short) {
+  check('long text is not clipped', long.clipped === false)
+  check('long text makes the row taller', long.rowHeight > short.rowHeight, `${long.rowHeight} > ${short.rowHeight}`)
+}
+const shaped = await measure('Text: sized by shape')
+check('the shape row exists', Boolean(shaped))
+if (shaped) check('text takes the average shape (0.8 and 1.0 -> 0.9)', Math.abs(shaped.textGrow - 0.9) < 0.001, String(shaped.textGrow))
+
+let baseline = {}
+try {
+  baseline = JSON.parse(readFileSync(BASELINE, 'utf8'))
+} catch {
+  check('baseline exists (run with --record before changing rows)', false)
+}
+for (const h of IMAGE_ROWS) {
+  if (!(h in baseline)) continue
+  check(`unchanged: ${h}`, (await rowHtml(h)) === baseline[h])
+}
+
+await browser.close()
+console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
+process.exit(failures ? 1 : 0)

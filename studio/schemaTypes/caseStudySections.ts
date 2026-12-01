@@ -2,6 +2,7 @@ import {defineField, defineType} from 'sanity'
 import {imageSpec} from './imageFields'
 import {VIDEO_FIELDSET, videoBehaviourFields, videoFieldsets} from './videoFields'
 import {captionField, captionPlain} from './captionField'
+import {NOTES_MAX} from '../../src/lib/rowText'
 
 /*
   Every image in every section block goes through here, so alt text stays up
@@ -410,6 +411,77 @@ export const mediaVideo = defineType({
   },
 })
 
+/*
+  TEXT IN A MEDIA ROW (Studio stage 2). A 50/50 image-and-words spread is a
+  two-item row: a picture and one of these. Full editing (headings, bold,
+  italic, lists, links), and a few small pictures - notes - that sit in the
+  space under the words. How it is sized: src/lib/rowText.ts.
+*/
+export const mediaTextItem = defineType({
+  name: 'mediaTextItem',
+  title: 'Text',
+  type: 'object',
+  fields: [
+    defineField({
+      name: 'body',
+      title: 'Text',
+      type: 'array',
+      of: [
+        {
+          type: 'block',
+          styles: [
+            {title: 'Normal', value: 'normal'},
+            {title: 'Heading', value: 'h3'},
+            {title: 'Small heading', value: 'h4'},
+          ],
+          lists: [
+            {title: 'Bullets', value: 'bullet'},
+            {title: 'Numbers', value: 'number'},
+          ],
+          marks: {
+            decorators: [
+              {title: 'Bold', value: 'strong'},
+              {title: 'Italic', value: 'em'},
+            ],
+            annotations: [
+              {
+                name: 'link',
+                type: 'object',
+                title: 'Link',
+                fields: [
+                  {
+                    name: 'href',
+                    type: 'url',
+                    title: 'URL',
+                    validation: (Rule: any) => Rule.uri({scheme: ['http', 'https', 'mailto'], allowRelative: true}).required(),
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    }),
+    defineField({
+      name: 'notes',
+      title: 'Notes under the text',
+      type: 'array',
+      description: 'Small pictures that sit in the space below the words.',
+      of: [imageSpec() as any], // imageSpec returns a loose record (the known tsc baseline)
+      options: {layout: 'grid'},
+      validation: (Rule) => Rule.max(NOTES_MAX),
+    }),
+  ],
+  preview: {
+    select: {body: 'body', notes: 'notes'},
+    prepare: ({body, notes}) => {
+      const first = (body ?? []).map((b: any) => (b.children ?? []).map((c: any) => c.text).join('')).find((t: string) => t.trim())
+      const n = notes?.length ?? 0
+      return {title: first || 'Text', subtitle: n ? `${n} note${n === 1 ? '' : 's'}` : undefined}
+    },
+  },
+})
+
 export const mediaRowSection = defineType({
   name: 'mediaRowSection',
   title: 'Media Row (images and/or videos across)',
@@ -419,7 +491,7 @@ export const mediaRowSection = defineType({
       name: 'items',
       title: 'Items',
       type: 'array',
-      of: [{type: 'mediaImage'}, {type: 'mediaVideo'}],
+      of: [{type: 'mediaImage'}, {type: 'mediaVideo'}, {type: 'mediaTextItem'}],
       // Same reason as the Page Builder array in caseStudy.ts: a Video item is
       // a URL, a poster with its own alt text, and two collapsed panels. That
       // is not a popover's worth of form.
@@ -748,6 +820,7 @@ export const caseStudySectionTypes = [
   // exist in the schema even though nothing places it directly on a page.
   mediaImage,
   mediaVideo,
+  mediaTextItem,
   mediaRowSection,
   mediaTextSection,
   gridPicture,

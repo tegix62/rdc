@@ -6,6 +6,7 @@
 */
 import Img from './Img.astro';
 import { renderPortableText } from '../lib/portableText';
+import { TEXT_ITEM, hasText, textItemAspect } from '../lib/rowText';
 import { captionHtml, captionText } from '../lib/caption';
 import Video from './Video.astro';
 import { imageDimensions, hotspotPosition, hasAsset } from '../lib/image';
@@ -250,6 +251,8 @@ function plateStyle(image: any): string {
   surprising guess for anything else.
 */
 function mediaAspect(item: any): number {
+  // A text item borrows its shape from the row (withTextAspects, below).
+  if (item?._type === TEXT_ITEM) return item.__aspect ?? 1;
   if (item?._type === 'mediaVideo') {
     const d = imageDimensions(item.videoPoster);
     return d && d.height > 0 ? d.width / d.height : 16 / 9;
@@ -324,6 +327,21 @@ function mediaItemStyle(item: any): string | undefined {
   the reasoning that a clip needs room for its controls - true, and stacking
   gives it the whole column rather than 216px of a shelf.
 */
+/*
+  TEXT ITEMS TAKE THE ROW'S AVERAGE SHAPE (src/lib/rowText.ts), so a picture
+  and words split a row evenly and words take one slot in an equal-slots row.
+  Worked out once per row, before anything reads an aspect: every other
+  helper here asks mediaAspect, which then simply reads it back.
+*/
+function withTextAspects(items: any[]): any[] {
+  const others = items
+    .filter((i) => i?._type !== TEXT_ITEM)
+    .map(knownAspect)
+    .filter((r): r is number => r !== null);
+  const aspect = textItemAspect(others);
+  return items.map((i) => (i?._type === TEXT_ITEM ? { ...i, __aspect: aspect } : i));
+}
+
 function isStripRow(items: any[]): boolean {
   return items.length > 2;
 }
@@ -766,11 +784,12 @@ const GRID_TILE_SIZES: Record<string, string> = {
       unreadable.
     */
     case 'mediaRowSection': {
-      const items = (section.items ?? []).filter(
+      const items = withTextAspects((section.items ?? []).filter(
         (i: any) =>
           (i._type === 'mediaVideo' && (i.url || i.videoFile || i.videoWebm || i.videoSrc)) ||
-          (i._type === 'mediaImage' && i.image),
-      );
+          (i._type === 'mediaImage' && i.image) ||
+          hasText(i),
+      ));
       if (items.length === 0) return null;
       /*
         Equal slots fill the measure by construction - flex: 1 1 0 divides the
@@ -928,10 +947,30 @@ const GRID_TILE_SIZES: Record<string, string> = {
           >
             {items.map((item: any, i: number) => (
               <figure
-                class:list={['media-row__item', isSelfHostedVideo(item) && 'media-row__item--video']}
+                class:list={[
+                  'media-row__item',
+                  isSelfHostedVideo(item) && 'media-row__item--video',
+                  item._type === TEXT_ITEM && 'media-row__item--text',
+                ]}
                 style={mediaItemStyle(item)}
               >
-                {item._type === 'mediaVideo' ? (
+                {item._type === TEXT_ITEM ? (
+                  <>
+                    {item.body?.length > 0 && <div class="media-row__text" set:html={renderPortableText(item.body)} />}
+                    {(item.notes ?? []).filter(hasAsset).length > 0 && (
+                      <div class="media-row__notes">
+                        {(item.notes ?? []).filter(hasAsset).map((note: any, n: number) => (
+                          <Img
+                            image={note}
+                            field={`mediaRowSection → items[${i}].notes[${n}]`}
+                            width={600}
+                            sizes="(max-width: 40rem) 25vw, 12vw"
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : item._type === 'mediaVideo' ? (
                   <div class="work-video-frame">
                     <Video
                       url={item.url}

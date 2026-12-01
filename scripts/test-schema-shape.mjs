@@ -328,8 +328,8 @@ check(
 )
 const INTRO = ['headline', 'subtitle', 'summary', 'client', 'clientLogo', 'resultStat']
 check(
-  'Page is title, the intro, the page builder, the closing image',
-  JSON.stringify(inGroup('page')) === JSON.stringify(['title', ...INTRO, 'sections', 'closingImage']),
+  'Page is the folded intro, the page builder, the closing image (title under Tile & details)',
+  JSON.stringify(inGroup('page')) === JSON.stringify([...INTRO, 'sections', 'closingImage']),
   inGroup('page').join(', '),
 )
 check(
@@ -486,6 +486,29 @@ check(
   'row items carry a Back to row button',
   ['mediaImage', 'mediaVideo', 'mediaTextItem'].every((n) => typeof byName.get(n)?.components?.input === 'function'),
 )
+
+// --- intro stuff folded away (Chris: "get right to page builder", "to the text") --
+{
+  check('a project keeps its title under Tile & details', JSON.stringify(csFields.get('title')?.group) === JSON.stringify(['piece', 'details']))
+  const bp = byName.get('blogPost')
+  const bpf = (n) => (bp?.fields ?? []).find((f) => f.name === n)
+  check(
+    "a post's title and header image fold into one panel",
+    ['mainImage', 'title'].every((n) => bpf(n)?.fieldset === 'heading') &&
+      (bp?.fieldsets ?? []).some((f) => f.name === 'heading' && f.title === 'Title & header image' && f.options?.collapsed === true),
+  )
+  const pg = byName.get('page')
+  const PAGE_INTRO = ['title', 'slug', 'seoDescription', 'heading', 'heroImage', 'heroAlt']
+  check(
+    "a page's title and intro fold into one panel",
+    PAGE_INTRO.every((n) => (pg?.fields ?? []).find((f) => f.name === n)?.fieldset === 'intro') &&
+      (pg?.fieldsets ?? []).some((f) => f.name === 'intro' && f.title === 'Title & intro' && f.options?.collapsed === true),
+  )
+  for (const t of ['caseStudy', 'page']) {
+    const sec = (byName.get(t)?.fields ?? []).find((f) => f.name === 'sections')
+    check(`${t}: the page builder shows ten blocks before "Show all"`, sec?.options?.collapseItemsAfter === 10)
+  }
+}
 
 // --- how much lighter did the form actually get? ---------------------------
 const visibleOnGrid = (byName.get('caseStudy')?.fields ?? []).filter(

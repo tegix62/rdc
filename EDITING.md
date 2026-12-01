@@ -27,10 +27,12 @@ live" below.
   the number of pictures still missing a description), **Sketches** (upload
   many at once).
 
-A project opens on **Page**: its title, a folded Intro, and the Page
-Builder. Everything else is under **Tile & details**. A piece opens on its
+A project opens on **Page**: a folded Intro, then the Page Builder. Its
+title and everything else are under **Tile & details**. A piece opens on its
 six fields, with the rest folded under **More**. A blog post opens on
-**Write**.
+**Write**, straight onto the text: the title and header image are folded at
+the top. Pages fold their title and intro the same way. The page builder
+shows ten blocks before "Show all".
 
 ### Media rows
 

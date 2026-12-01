@@ -23,6 +23,12 @@ export default defineType({
     {name: 'details', title: 'Details'},
   ],
   fieldsets: [
+    /*
+      Folded so Write opens on the post itself (Chris: "For blog, I want to
+      get to the text as fast as possible"). Open it once to set the title and
+      header image when the post is new.
+    */
+    {name: 'heading', title: 'Title & header image', options: {collapsible: true, collapsed: true}},
     {
       name: 'more',
       title: 'More',
@@ -40,12 +46,14 @@ export default defineType({
       name: 'mainImage',
       title: 'Header image',
       group: 'write',
+      fieldset: 'heading',
       description: 'Top of the post. Also the social share card, and the /blog card unless a card image is set under Details.',
     }),
     defineField({
       name: 'title',
       type: 'string',
       group: 'write',
+      fieldset: 'heading',
       validation: (Rule) => Rule.required(),
     }),
     /*

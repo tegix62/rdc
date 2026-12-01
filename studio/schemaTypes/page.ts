@@ -7,26 +7,35 @@ export default defineType({
   name: 'page',
   title: 'Page',
   type: 'document',
+  /*
+    The title and intro, folded (Chris: titular stuff under a big toggle, so a
+    page opens on what is edited most). Filled in once when a page is made.
+  */
+  fieldsets: [{name: 'intro', title: 'Title & intro', options: {collapsible: true, collapsed: true}}],
   fields: [
     defineField({
       name: 'title',
+      fieldset: 'intro',
       type: 'string',
       validation: (Rule) => Rule.required(),
     }),
     defineField({
       name: 'slug',
+      fieldset: 'intro',
       type: 'slug',
       options: {source: 'title'},
       validation: (Rule) => Rule.required(),
     }),
     defineField({
       name: 'seoDescription',
+      fieldset: 'intro',
       title: 'SEO Description',
       type: 'text',
       rows: 3,
     }),
     defineField({
       name: 'heading',
+      fieldset: 'intro',
       title: 'On-page Heading',
       type: 'string',
       description:
@@ -36,6 +45,7 @@ export default defineType({
     }),
     imageSpec({
       name: 'heroImage',
+      fieldset: 'intro',
       title: 'Hero image - top of this page',
     }),
     /*
@@ -46,6 +56,7 @@ export default defineType({
     */
     defineField({
       name: 'heroAlt',
+      fieldset: 'intro',
       title: 'Hero image alt text (overrides the image\'s own Alt text)',
       type: 'string',
     }),
@@ -108,7 +119,7 @@ export default defineType({
       // Add menu: Media row, Text, Grid, plus a small Rarely used button (lib/blockMenu.ts).
       components: {input: BlockMenuInput},
       // Add menu as pictures of each block, with a list view too (stage 2).
-      options: {insertMenu: {views: [{name: 'grid', previewImageUrl: blockPreviewUrl}, {name: 'list'}]}},
+      options: {collapseItemsAfter: 10, insertMenu: {views: [{name: 'grid', previewImageUrl: blockPreviewUrl}, {name: 'list'}]}},
       of: [
         {type: 'videoHeroSection'},
         {type: 'fullImageSection'},

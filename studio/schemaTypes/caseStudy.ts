@@ -56,8 +56,10 @@ export default defineType({
   /*
     TWO JOBS, TWO FORMS (Studio stage 1).
 
-    A project opens on Page: its title, a folded Intro, and the Page Builder,
-    which is what Chris opens a project for. Everything else - tile picture,
+    A project opens on Page: a folded Intro, then the Page Builder - Chris:
+    "I usually just want to get right to page builder and media row as fast
+    as possible". Its title, set once, is under Tile & details with the rest:
+    tile picture,
     category, video, credits, search text, password - is under Tile & details.
     A piece (anything that is not a Case Study) opens on Piece: the six fields
     Chris actually fills in, then one folded More.
@@ -155,7 +157,7 @@ export default defineType({
     defineField({
       name: 'title',
       type: 'string',
-      group: ['page', 'piece'],
+      group: ['piece', 'details'],
       validation: (Rule) => Rule.required(),
     }),
     defineField({
@@ -736,7 +738,7 @@ export default defineType({
         Text - a heading and a paragraph - does not.
       */
       // Add menu as pictures of each block, with a list view too (stage 2).
-      options: {modal: {type: 'dialog', width: 'auto'}, insertMenu: {views: [{name: 'grid', previewImageUrl: blockPreviewUrl}, {name: 'list'}]}},
+      options: {collapseItemsAfter: 10, modal: {type: 'dialog', width: 'auto'}, insertMenu: {views: [{name: 'grid', previewImageUrl: blockPreviewUrl}, {name: 'list'}]}},
       // Add menu: Media row, Text, Grid, plus a small Rarely used button (lib/blockMenu.ts).
       components: {input: BlockMenuInput},
       of: [

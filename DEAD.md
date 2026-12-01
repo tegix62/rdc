@@ -80,6 +80,29 @@ no remaining code can produce.
 - None of the removed Studio types or fields held anything in the dataset,
   so Studio shows no unknown-field warnings.
 
+### Studio stage 1 (1 December 2026)
+
+Chris's call, from the Studio overhaul design
+(`docs/superpowers/specs/2026-12-01-studio-overhaul-design.md`). No field
+and no document was removed, only things in the way:
+
+- **Vision** (`@sanity/vision`): a developer's query console. Chris never
+  opened it.
+- **The Preview view beside forms** (`PagePreview`): Click to edit shows the
+  same preview site, clickable. `pathFor` and `PREVIEW_URL` stay for the
+  blog's Open preview button and the Open the live page action. The blog's
+  "Preview beside" button went with it.
+- **Fonts as a top-bar tool:** now inside Site settings (`FontsPane`).
+- **The page-type badge:** projects and pieces now open in different lists
+  and on different tabs, so it said nothing new.
+- **Tags in the side list:** nothing reads them. The `tag` type stays in the
+  schema, so stored tags are untouched. Stage 4 removes it after counting.
+- **Studio deploys from `claude/**` branches:** unfinished work went to the
+  live Studio. Only `main` deploys it now (`scripts/test-workflows.mjs`).
+- **Retired page-builder blocks in the add menu** (full image, media + text,
+  video, two-up, three-up, image + text): still rendered and editable where
+  used, no longer offered. Stage 4 converts them to media rows.
+
 ---
 
 ## Left on purpose

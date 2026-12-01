@@ -53,8 +53,25 @@ function cachesNpm(text) {
   return {cache, ci: firstInstall?.[1] === 'npm ci', install: firstInstall?.[1]}
 }
 
-const studio = pushBranches(wf('deploy-studio.yml'))
-check('deploy-studio push branches are exactly [main]', studio === '[main]', `found ${studio}`)
+/*
+  Since the trial Studio (Studio stage 2 prep): claude/** branches deploy
+  again, but to rumeau-design-co-trial.sanity.studio, never the live host.
+  The host comes from SANITY_STUDIO_HOST, which sanity.cli.ts reads, and is
+  the live one only for main.
+*/
+const studioWf = wf('deploy-studio.yml')
+const studio = pushBranches(studioWf)
+check("deploy-studio runs on main and claude/**", studio === "[main, 'claude/**']", `found ${studio}`)
+check(
+  'only main deploys to the live host',
+  /SANITY_STUDIO_HOST: \$\{\{ github\.ref_name == 'main' && 'rumeau-design-co' \|\| 'rumeau-design-co-trial' \}\}/.test(studioWf),
+)
+check(
+  'the post-deploy checks look at the host just deployed',
+  /STUDIO_URL: https:\/\/\$\{\{ github\.ref_name == 'main' && 'rumeau-design-co' \|\| 'rumeau-design-co-trial' \}\}\.sanity\.studio/.test(studioWf) && !/curl[^\n]*rumeau-design-co\.sanity\.studio/.test(studioWf),
+)
+const cli = readFileSync(path.join(root, 'studio/sanity.cli.ts'), 'utf8')
+check('sanity.cli.ts takes its host from SANITY_STUDIO_HOST', /studioHost: process\.env\.SANITY_STUDIO_HOST \|\| 'rumeau-design-co'/.test(cli))
 
 for (const name of ['deploy-production.yml', 'deploy-pages.yml']) {
   const r = cachesNpm(wf(name))

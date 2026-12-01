@@ -3,10 +3,12 @@ name: Deploy Sanity Studio
 on:
   workflow_dispatch: {}
   push:
-    # main only. claude/** used to be here too, which sent unfinished branch
-    # work straight to the live Studio Chris edits in daily.
+    # main deploys the LIVE Studio. claude/** branches deploy the TRIAL Studio
+    # (rumeau-design-co-trial.sanity.studio), where Chris tries big changes
+    # with his own login before they replace the one he edits in daily.
+    # Branches used to deploy to the live host; see SANITY_STUDIO_HOST below.
     # scripts/test-workflows.mjs holds this.
-    branches: [main]
+    branches: [main, 'claude/**']
     paths:
       - 'studio/**'
       - '.github/workflows/deploy-studio.yml'
@@ -14,6 +16,12 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # Which Studio this run deploys (read by studio/sanity.cli.ts). Same
+    # project and dataset either way: the trial shows real content, so it must
+    # never carry a migration.
+    env:
+      SANITY_STUDIO_HOST: ${{ github.ref_name == 'main' && 'rumeau-design-co' || 'rumeau-design-co-trial' }}
+      STUDIO_URL: https://${{ github.ref_name == 'main' && 'rumeau-design-co' || 'rumeau-design-co-trial' }}.sanity.studio
     defaults:
       run:
         working-directory: studio
@@ -57,7 +65,7 @@ jobs:
       # token without the deployStudio grant), so verify the studio is
       # actually reachable before calling this step green.
       - run: |
-          code=$(curl -sSL -o /dev/null -w "%{http_code}" https://rumeau-design-co.sanity.studio)
+          code=$(curl -sSL -o /dev/null -w "%{http_code}" "$STUDIO_URL")
           echo "studio responded with HTTP $code"
           test "$code" = "200"
 

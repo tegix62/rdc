@@ -197,7 +197,11 @@ const asStudy = {pageType: 'Case Study'}
 const badPredicate = PAGE_ONLY.filter((n) => {
   const f = csFields.get(n)
   if (!f || typeof f.hidden !== 'function') return false
-  return !(f.hidden({document: asGrid}) === true && f.hidden({document: asStudy}) === false)
+  // Legacy fields also hide while empty (stage 1), so give them a value.
+  const value = ['body', 'servicesRendered', 'merchGrid', 'flyerGrid', 'processGrid'].includes(n)
+    ? [{_key: 'a'}]
+    : n === 'filmEmbed' ? 'https://youtu.be/x' : undefined
+  return !(f.hidden({document: asGrid, value}) === true && f.hidden({document: asStudy, value}) === false)
 })
 check(
   'those predicates hide on Grid Item and show on Case Study',
@@ -265,6 +269,168 @@ check(
 )
 const oldCredits = ['credits', 'principalType', 'principalTypeUrl'].filter((n) => csFields.has(n))
 check('the three old credits fields are gone', oldCredits.length === 0, oldCredits.join(', ') || 'none')
+
+// --- stage 1 form layout -----------------------------------------------------
+/*
+  Studio stage 1 (docs/superpowers/specs/2026-12-01-studio-overhaul-design.md).
+  A project opens on Page (title, intro, page builder); a piece opens on its
+  own short form; everything else is under Tile & details.
+
+  Sanity opens a group marked `default` even when that group is hidden, which
+  would open a piece on an empty Page tab. So no group is marked default: with
+  none, Sanity opens the first group that is not hidden, and the order below
+  makes that Page for a project and Piece for anything else. Declaring
+  `all-fields` ourselves keeps the All fields tab, last.
+
+  "Anything else" includes a document with no pageType: the site treats that
+  as a tile (it only builds pages where pageType == "Case Study"), and so do
+  the field predicates above.
+*/
+const csType = byName.get('caseStudy')
+const csGroups = csType?.groups ?? []
+check(
+  'caseStudy groups are page, piece, details, all-fields',
+  JSON.stringify(csGroups.map((g) => [g.name, g.title])) ===
+    JSON.stringify([['page', 'Page'], ['piece', 'Piece'], ['details', 'Tile & details'], ['all-fields', 'All fields']]),
+  csGroups.map((g) => g.name).join(', '),
+)
+check('no caseStudy group is marked default', csGroups.every((g) => !g.default))
+
+check('caseStudy reopens a valid tab after Page Type changes', typeof csType?.components?.input === 'function')
+
+const groupHidden = (name, document) => {
+  const g = csGroups.find((x) => x.name === name)
+  return typeof g?.hidden === 'function' ? g.hidden({document}) : Boolean(g?.hidden)
+}
+const asNone = {}
+check(
+  'page and details show on a Case Study only',
+  ['page', 'details'].every(
+    (n) => groupHidden(n, asStudy) === false && groupHidden(n, asGrid) === true && groupHidden(n, asNone) === true,
+  ),
+)
+check(
+  'piece shows on everything but a Case Study',
+  groupHidden('piece', asStudy) === true && groupHidden('piece', asGrid) === false && groupHidden('piece', asNone) === false,
+)
+check(
+  'all-fields is never hidden',
+  [asStudy, asGrid, asNone].every((d) => groupHidden('all-fields', d) === false),
+)
+
+const inGroup = (g) =>
+  (csType?.fields ?? []).filter((f) => (Array.isArray(f.group) ? f.group : [f.group]).includes(g)).map((f) => f.name)
+const piece = inGroup('piece')
+check(
+  'a piece starts with its six fields',
+  JSON.stringify(piece.slice(0, 6)) === JSON.stringify(['title', 'slug', 'mainImage', 'category', 'parentBrand', 'assetType']),
+  piece.slice(0, 6).join(', '),
+)
+const INTRO = ['headline', 'subtitle', 'summary', 'client', 'clientLogo', 'resultStat']
+check(
+  'Page is title, the intro, the page builder, the closing image',
+  JSON.stringify(inGroup('page')) === JSON.stringify(['title', ...INTRO, 'sections', 'closingImage']),
+  inGroup('page').join(', '),
+)
+check(
+  'the intro fields share one collapsed Intro panel',
+  INTRO.every((n) => csFields.get(n)?.fieldset === 'intro') &&
+    (csType?.fieldsets ?? []).some((f) => f.name === 'intro' && f.title === 'Intro' && f.options?.collapsed === true),
+)
+check('the page builder is still called Page Builder', /Page Builder/.test(csFields.get('sections')?.title ?? ''))
+check(
+  'the old tabs are gone',
+  !csGroups.some((g) => ['tile', 'credits', 'seo', 'legacy'].includes(g.name)),
+)
+
+// Legacy fields show only while they hold something, so nothing stored
+// becomes uneditable before stage 4 moves it.
+const LEGACY = ['body', 'servicesRendered', 'merchGrid', 'flyerGrid', 'processGrid', 'filmEmbed']
+const filled = (n) => (n === 'filmEmbed' ? 'https://youtu.be/x' : [{_key: 'a'}])
+const legacyWrong = LEGACY.filter((n) => {
+  const f = csFields.get(n)
+  if (typeof f?.hidden !== 'function') return true
+  const h = (document, value) => f.hidden({document, value})
+  const groups = Array.isArray(f.group) ? f.group : [f.group]
+  return !(
+    h(asStudy, undefined) === true &&
+    h(asStudy, n === 'filmEmbed' ? '' : []) === true &&
+    h(asStudy, filled(n)) === false &&
+    h(asGrid, filled(n)) === true &&
+    groups.length === 1 && groups[0] === 'details'
+  )
+})
+check('legacy fields show only when they hold something', legacyWrong.length === 0, legacyWrong.join(', ') || LEGACY.join(', '))
+
+// --- stage 1 block menus ------------------------------------------------------
+/*
+  Every block a page builder holds must be classified on purpose: addable,
+  behind "Rarely used", or retired (still rendered, never added). And no
+  retired type may leave `of`, or the projects that use it stop rendering.
+  The lists live in studio/lib/blockMenu.ts; they are restated here so a
+  change to them is a change to this test too.
+*/
+{
+  const ADDABLE = ['mediaRowSection', 'textSection', 'gridSection']
+  const RARE = ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
+  const RETIRED = ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']
+  const RETIRED_BEFORE = {
+    caseStudy: ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection'],
+    page: ['fullImageSection', 'twoUpSection', 'threeUpSection', 'imageTextSection', 'videoSection', 'mediaTextSection'],
+  }
+  for (const typeName of ['caseStudy', 'page']) {
+    const field = (byName.get(typeName)?.fields ?? []).find((f) => f.name === 'sections')
+    const members = (field?.of ?? []).map((m) => m.type)
+    const unclassified = members.filter((m) => [ADDABLE, RARE, RETIRED].filter((l) => l.includes(m)).length !== 1)
+    check(`${typeName}.sections: every block is classified once`, unclassified.length === 0, unclassified.join(', ') || members.length + ' blocks')
+    const lost = RETIRED_BEFORE[typeName].filter((m) => !members.includes(m))
+    check(`${typeName}.sections: retired blocks still render`, lost.length === 0, lost.join(', ') || 'all kept')
+    check(`${typeName}.sections: uses the block menu input`, typeof field?.components?.input === 'function')
+  }
+}
+
+// --- stage 1 blog post ---------------------------------------------------------
+// A post opens on Write (header image, title, the post itself); the rest is
+// under Details, most of it folded into More.
+{
+  const bp = byName.get('blogPost')
+  const bpFields = bp?.fields ?? []
+  const bpField = (n) => bpFields.find((f) => f.name === n)
+  const ofGroup = (g) => bpFields.filter((f) => (Array.isArray(f.group) ? f.group : [f.group]).includes(g)).map((f) => f.name)
+  check(
+    'blogPost groups are Write (default) and Details',
+    JSON.stringify((bp?.groups ?? []).map((g) => [g.name, g.title, Boolean(g.default)])) ===
+      JSON.stringify([['write', 'Write', true], ['details', 'Details', false]]),
+  )
+  check('Write holds header image, title, post', JSON.stringify(ofGroup('write')) === JSON.stringify(['mainImage', 'title', 'body']), ofGroup('write').join(', '))
+  const MORE = ['thumbnailImage', 'metaDescription', 'slug', 'author', 'audioNarration']
+  check(
+    'Details holds category, excerpt, date, then More',
+    JSON.stringify(ofGroup('details')) === JSON.stringify(['category', 'excerpt', 'publishedAt', ...MORE]),
+    ofGroup('details').join(', '),
+  )
+  check(
+    'More is one collapsed panel',
+    MORE.every((n) => bpField(n)?.fieldset === 'more') &&
+      (bp?.fieldsets ?? []).some((f) => f.name === 'more' && f.title === 'More' && f.options?.collapsed === true),
+  )
+  check('author starts as Chris Rumeau', bpField('author')?.initialValue === 'Chris Rumeau')
+  const date = bpField('publishedAt')?.initialValue
+  check(
+    'date starts as today',
+    typeof date === 'function' && /^\d{4}-\d{2}-\d{2}T/.test(date()) && Math.abs(Date.parse(date()) - Date.now()) < 60000,
+  )
+  // The excerpt warns past 160 characters. Probed with a stand-in Rule that
+  // records what the validation asks for.
+  const calls = []
+  const R = new Proxy({}, {get: (_t, k) => (...a) => (calls.push([k, ...a]), R)})
+  bpField('excerpt')?.validation?.(R)
+  check(
+    'excerpt warns past 160 characters',
+    calls.some(([k, n]) => k === 'max' && n === 160) && calls.some(([k]) => k === 'warning'),
+    JSON.stringify(calls),
+  )
+}
 
 // --- how much lighter did the form actually get? ---------------------------
 const visibleOnGrid = (byName.get('caseStudy')?.fields ?? []).filter(

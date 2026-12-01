@@ -57,19 +57,3 @@ export const passwordBadge: DocumentBadgeComponent = (props) => {
     title: 'Visitors must enter a password to read this page.',
   }
 }
-
-/*
-  Which of the two jobs a caseStudy document is doing.
-
-  One document type serves both a project page and a portfolio tile, and the
-  difference decides which two thirds of the form apply. It is a dropdown on
-  the Tile tab; this puts the answer where you can see it without opening
-  anything.
-*/
-export const pageTypeBadge: DocumentBadgeComponent = (props) => {
-  const doc: any = props.draft ?? props.published
-  if (doc?._type !== 'caseStudy') return null
-  return doc?.pageType === 'Case Study'
-    ? {label: 'Project page', color: 'primary', title: 'Has a page at /work/…'}
-    : {label: 'Grid item', title: 'A tile on the Portfolio, with no page of its own.'}
-}

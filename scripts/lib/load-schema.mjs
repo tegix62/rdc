@@ -77,3 +77,23 @@ export async function loadSchemaTypes(root) {
   const {schemaTypes} = await import(outfile)
   return schemaTypes
 }
+
+/**
+ * Any file under studio/, bundled with the same stubs, returned as its
+ * exports. For the pure helpers in studio/lib/ (scripts/test-studio-lib.mjs).
+ * @returns {Promise<Record<string, any>>}
+ */
+export async function loadStudioModule(root, relPath) {
+  const outdir = await mkdtemp(path.join(tmpdir(), 'studio-module-'))
+  const outfile = path.join(outdir, 'module.mjs')
+  await build({
+    entryPoints: [path.join(root, relPath)],
+    outfile,
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    plugins: [stubSanity],
+    logLevel: 'warning',
+  })
+  return import(outfile)
+}

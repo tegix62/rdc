@@ -1,4 +1,6 @@
 import {defineField, defineType} from 'sanity'
+import {BlockMenuInput} from '../components/BlockMenu'
+import {CaseStudyInput} from '../components/CaseStudyInput'
 import {orderRankField, orderRankOrdering} from '@sanity/orderable-document-list'
 import {imageSpec} from './imageFields'
 import {VideoUpload} from '../components/VideoUpload'
@@ -35,22 +37,41 @@ const ASSET_TYPES = [
 */
 const onlyOnCaseStudies = ({document}: any) => document?.pageType !== 'Case Study'
 const onlyOnGridItems = ({document}: any) => document?.pageType === 'Case Study'
+/*
+  Legacy fields (Studio stage 1): shown on a project only while they still
+  hold something, so stored content stays editable until stage 4 moves it,
+  and an empty one adds nothing to the form.
+*/
+const isEmpty = (v: unknown) =>
+  v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)
+const onlyWhileFilled = ({document, value}: any) => document?.pageType !== 'Case Study' || isEmpty(value)
 
 export default defineType({
   name: 'caseStudy',
   title: 'Case Study',
   type: 'document',
+  // Reopens Page or Piece if a Page Type change hides the current tab.
+  components: {input: CaseStudyInput},
   /*
-    Tabs, because 31 fields in one scroll is a scroll, not a form. "Tile" holds
-    what every document needs and opens first; the other three only apply to a
-    project page and go quiet on a Grid Item along with their fields.
+    TWO JOBS, TWO FORMS (Studio stage 1).
+
+    A project opens on Page: its title, a folded Intro, and the Page Builder,
+    which is what Chris opens a project for. Everything else - tile picture,
+    category, video, credits, search text, password - is under Tile & details.
+    A piece (anything that is not a Case Study) opens on Piece: the six fields
+    Chris actually fills in, then one folded More.
+
+    No group is marked `default`, on purpose. Sanity opens a default group
+    even when it is hidden, which would open every piece on an empty Page tab.
+    With none marked, it opens the first group that is not hidden. Declaring
+    'all-fields' here keeps the All fields tab, and puts it last.
+    scripts/test-schema-shape.mjs holds all of this.
   */
   groups: [
-    {name: 'tile', title: 'Tile', default: true},
-    {name: 'page', title: 'Project page'},
-    {name: 'credits', title: 'Credits'},
-    {name: 'seo', title: 'Search'},
-    {name: 'legacy', title: 'Legacy'},
+    {name: 'page', title: 'Page', hidden: ({document}: any) => document?.pageType !== 'Case Study'},
+    {name: 'piece', title: 'Piece', hidden: ({document}: any) => document?.pageType === 'Case Study'},
+    {name: 'details', title: 'Tile & details', hidden: ({document}: any) => document?.pageType !== 'Case Study'},
+    {name: 'all-fields', title: 'All fields'},
   ],
   /*
     WHAT FOLDS AWAY ON THE PROJECT PAGE TAB.
@@ -99,11 +120,18 @@ export default defineType({
     },
     {
       name: 'tileOptions',
-      title: 'How this tile sits in the grid',
+      title: 'More',
       options: {collapsible: true, collapsed: true},
       description:
-        'Rarely needed. Measured across the 68 grid items: Hero Tile 0, Tile ' +
-        'Layout 2, Archive Mark 10 - everything else is inferred or falls back.',
+        'Rarely needed: a separate tile picture, the full scan, medium, year and ' +
+        'size for the label, how the tile sits in the grid, the homepage pin, ' +
+        'the archive mark, and the page type.',
+    },
+    {
+      name: 'intro',
+      title: 'Intro',
+      options: {collapsible: true, collapsed: true},
+      description: 'The words at the top of the project page: headline, kicker, summary, client.',
     },
     {
       name: 'access',
@@ -123,44 +151,16 @@ export default defineType({
   orderings: [orderRankOrdering],
   fields: [
     orderRankField({type: 'caseStudy'}),
-    // --- Tile: what every document is, in the order a tile is built -------
-    /*
-      ORDERED BY WHAT A TILE ACTUALLY USES, measured across the 68 published
-      grid items (scripts/audit-grid-item-fields.mjs):
-
-        68  title, slug, pageType      67  thumbnail        63  category
-        46  parentBrand                35  assetType        10  archiveMark
-         7  mainImage (never as the tile image)              2  tileTreatment
-         0  heroTile
-
-      This tab was written when every document was a project, so its order
-      was a project's priorities. 67 of the 72 published documents are
-      tiles, and this is the order one of them is actually filled in.
-
-      Page Type leads because it decides which other tabs apply at all.
-    */
-    defineField({
-      name: 'pageType',
-      title: 'Page Type',
-      type: 'string',
-      group: 'tile',
-      description:
-        'Case Study = a full project page at /work/… Grid Item = a tile only, ' +
-        'which links to its parent brand. This choice decides which tabs above ' +
-        'apply: a Grid Item has no page, so the page-only fields are hidden.',
-      options: {list: ['Case Study', 'Grid Item']},
-      initialValue: 'Case Study',
-    }),
     defineField({
       name: 'title',
       type: 'string',
-      group: 'tile',
+      group: ['page', 'piece'],
       validation: (Rule) => Rule.required(),
     }),
     defineField({
       name: 'slug',
       type: 'slug',
-      group: 'tile',
+      group: ['piece', 'details'],
       options: {source: 'title'},
       // Not asked of a sketch: there are many, and none has an address yet.
       validation: (Rule) =>
@@ -169,54 +169,20 @@ export default defineType({
         ),
     }),
     imageSpec({
-      name: 'thumbnail',
-      title: 'Grid Thumbnail - the tile image',
-      group: 'tile',
-      tile: true,
-      description:
-        'The image this piece shows as a tile on the Portfolio and homepage ' +
-        'grids. If you leave it empty the grid falls back to Main Project Image.',
-    }),
-    imageSpec({
       name: 'mainImage',
-      title: 'Main Project Image - page hero, and tile fallback',
-      group: 'tile',
+      title: 'Main image',
+      group: ['piece', 'details'],
       tile: true,
       description:
-        'The big image at the top of the project page. Also stands in as the ' +
-        'grid tile when Grid Thumbnail is empty.',
-    }),
-    /*
-      THE ORIGINAL, FOR THE MAGNIFIER.
-
-      The collages are 9" and 13" squares scanned at 600 DPI - around 7,800px
-      across - and the site only holds 2,000px web copies, at which their
-      text and print texture are unreadable. The loupe on a collage page
-      opens over the web copy and fetches only the patch of THIS image under
-      the glass, via the CDN's rect crop, so the full file is never sent to
-      a visitor.
-
-      Its own field rather than a bigger Main Image: the tiles and the hero
-      would happily downscale a 60-megapixel upload, but every one of those
-      requests would then be resized from it, and a slow first fetch on the
-      grid is the wrong place to find that out. Read by nothing else.
-    */
-    imageSpec({
-      name: 'fullScan',
-      title: 'Full-resolution scan - for the magnifier (optional)',
-      group: 'tile',
-      options: {hotspot: false},
-      description:
-        'The original scan at full size, for collages. Never shown whole: the ' +
-        'magnifier fetches only the patch under the glass. Export as JPEG, ' +
-        'quality about 90, sRGB, at the full pixel size. Leave empty on ' +
-        'everything else.',
+        'The big image at the top of a project page, and the tile picture ' +
+        'unless a separate one is set under More.',
     }),
     defineField({
       name: 'category',
-      title: 'Category - drives the Portfolio filters',
+      title: 'Category',
+      description: 'Decides which Portfolio filter it appears under.',
       type: 'string',
-      group: 'tile',
+      group: ['piece', 'details'],
       /*
         SKETCH is a category, not a field. Chris: "I'm gonna upload the
         sketches ... we probably don't want these to show up on the
@@ -227,14 +193,18 @@ export default defineType({
         Kettle collage) - and the site leaves every Sketch out until it has
         a place for them (NOT_SKETCH in src/lib/queries.ts). No new fields.
       */
-      options: {list: [...CATEGORIES, {title: 'Sketch - kept off the site for now', value: 'Sketch'}]},
+      options: {
+        list: [...CATEGORIES, {title: 'Sketch - kept off the site for now', value: 'Sketch'}],
+        layout: 'radio',
+        direction: 'horizontal',
+      },
     }),
     defineField({
       name: 'parentBrand',
-      title: 'Parent Brand - the project this belongs to',
+      title: 'Belongs to',
       type: 'reference',
       to: [{type: 'caseStudy'}],
-      group: 'tile',
+      group: 'piece',
       // The inverse condition: a Case Study IS the parent, so it has none.
       hidden: onlyOnGridItems,
       /*
@@ -263,14 +233,52 @@ export default defineType({
     */
     defineField({
       name: 'assetType',
-      title: 'Asset Type - what kind of artefact',
+      title: 'What it is',
       type: 'string',
-      group: 'tile',
+      group: ['piece', 'details'],
       description:
         'What this piece physically is. Also the fallback for Tile Layout ' +
         'below when that is left empty: Identity / Brand Sheet and Vinyl / ' +
         'Record are treated as logomarks, everything else fills its tile.',
-      options: {list: ASSET_TYPES},
+      options: {list: ASSET_TYPES, layout: 'radio', direction: 'horizontal'},
+    }),
+    imageSpec({
+      name: 'thumbnail',
+      title: 'Tile picture (optional)',
+      group: ['piece', 'details'],
+      fieldset: 'tileOptions',
+      tile: true,
+      description:
+        'Only when the tile should show a different picture from the main image. ' +
+        'The image this piece shows as a tile on the Portfolio and homepage ' +
+        'grids. If you leave it empty the grid falls back to Main Project Image.',
+    }),
+    /*
+      THE ORIGINAL, FOR THE MAGNIFIER.
+
+      The collages are 9" and 13" squares scanned at 600 DPI - around 7,800px
+      across - and the site only holds 2,000px web copies, at which their
+      text and print texture are unreadable. The loupe on a collage page
+      opens over the web copy and fetches only the patch of THIS image under
+      the glass, via the CDN's rect crop, so the full file is never sent to
+      a visitor.
+
+      Its own field rather than a bigger Main Image: the tiles and the hero
+      would happily downscale a 60-megapixel upload, but every one of those
+      requests would then be resized from it, and a slow first fetch on the
+      grid is the wrong place to find that out. Read by nothing else.
+    */
+    imageSpec({
+      name: 'fullScan',
+      title: 'Full-resolution scan - for the magnifier (optional)',
+      group: ['piece', 'details'],
+      fieldset: 'tileOptions',
+      options: {hotspot: false},
+      description:
+        'The original scan at full size, for collages. Never shown whole: the ' +
+        'magnifier fetches only the patch under the glass. Export as JPEG, ' +
+        'quality about 90, sRGB, at the full pixel size. Leave empty on ' +
+        'everything else.',
     }),
     /*
       THE PIECE'S LABEL, as a museum would write it. Chris's idea of
@@ -281,19 +289,23 @@ export default defineType({
     */
     defineField({
       name: 'medium',
-      title: 'Medium - for its label (optional)',
+      title: 'Medium',
       type: 'string',
-      group: 'tile',
+      group: ['piece', 'details'],
+      fieldset: 'tileOptions',
       description:
+        'For the piece\'s label. Optional. ' +
         'What it is made of, the way a museum label says it: "Screenprint on ' +
         'cotton", "Ink on bristol", "Paper collage on board". Left empty the ' +
         'label uses the Asset Type, or the category.',
     }),
     defineField({
       name: 'year',
-      title: 'Year made - for its label (optional)',
+      title: 'Year made',
+      description: 'For the piece\'s label. Optional.',
       type: 'number',
-      group: 'tile',
+      group: ['piece', 'details'],
+      fieldset: 'tileOptions',
       validation: (Rule) => Rule.integer().min(1990).max(2100),
     }),
     /*
@@ -304,9 +316,10 @@ export default defineType({
     */
     defineField({
       name: 'realWidth',
-      title: 'Real width in inches (optional)',
+      title: 'Real width (inches)',
       type: 'number',
-      group: 'tile',
+      group: ['piece', 'details'],
+      fieldset: 'tileOptions',
       hidden: ({document}: any) => !document?.fullScan?.asset,
       description:
         'Only if the scan above was not made at 600 DPI. Left empty, the real ' +
@@ -329,7 +342,7 @@ export default defineType({
       name: 'tileSize',
       title: 'Size in the mosaic',
       type: 'string',
-      group: 'tile',
+      group: ['piece', 'details'],
       fieldset: 'tileOptions',
       options: {list: [
         {title: 'Auto', value: 'auto'},
@@ -343,7 +356,7 @@ export default defineType({
       name: 'homePin',
       title: 'Pin to the front of the homepage',
       type: 'boolean',
-      group: 'tile',
+      group: ['piece', 'details'],
       fieldset: 'tileOptions',
       description: 'Large, and its project shown first on the homepage, ahead of everything else. Use for one or two pieces at most.',
     }),
@@ -351,7 +364,7 @@ export default defineType({
       name: 'heroTile',
       title: 'Hero Tile - spans two columns',
       type: 'boolean',
-      group: 'tile',
+      group: ['piece', 'details'],
       fieldset: 'tileOptions',
       description:
         'Spans two columns AND crops to landscape, so it reads as a spread ' +
@@ -367,7 +380,7 @@ export default defineType({
       name: 'tileTreatment',
       title: 'Tile Layout - override how it sits in the grid',
       type: 'string',
-      group: 'tile',
+      group: ['piece', 'details'],
       fieldset: 'tileOptions',
       options: {
         list: [
@@ -396,7 +409,7 @@ export default defineType({
       name: 'merchPlacement',
       title: 'Merch View - front or back',
       type: 'string',
-      group: 'tile',
+      group: ['piece', 'details'],
       fieldset: 'tileOptions',
       hidden: ({document}) => document?.category !== 'Merch & Apparel',
       options: {
@@ -414,7 +427,7 @@ export default defineType({
     imageSpec({
       name: 'archiveMark',
       title: 'Archive Mark - hand-drawn B&W alternate',
-      group: 'tile',
+      group: ['piece', 'details'],
       fieldset: 'tileOptions',
       description:
         'A hand-thresholded black-and-white version of this tile, shown instead ' +
@@ -424,65 +437,144 @@ export default defineType({
         'without one falls back to the automatic threshold, so the archive gets ' +
         'better as you make more.',
     }),
+    defineField({
+      name: 'pageType',
+      title: 'Page Type',
+      type: 'string',
+      group: ['piece', 'details'],
+      fieldset: 'tileOptions',
+      description:
+        'Case Study = a full project page at /work/… Grid Item = a tile only, ' +
+        'which links to its parent brand. This choice decides which tabs above ' +
+        'apply: a Grid Item has no page, so the page-only fields are hidden.',
+      options: {list: ['Case Study', 'Grid Item']},
+      initialValue: 'Case Study',
+    }),
+    defineField({
+      name: 'heroVideo',
+      title: 'YouTube or Vimeo link',
+      type: 'url',
+      /*
+        Two uses, one field (Chris: a field should serve more than one
+        function): a project page's hero video, and - on a grid item - the
+        piece itself, a video among the work. On the Tile tab for a grid
+        item, the Project page tab for a case study.
+      */
+      group: ['piece', 'details'],
+      fieldset: 'hero',
+      description:
+        'A YouTube or Vimeo link. On a project page it plays as the page hero ' +
+        'INSTEAD of Main Project Image. On a grid item, the piece is this video. ' +
+        'For a video further down a project page, use the Page Builder.',
+    }),
     /*
-      Chris ticked this on Chateau Seven, saw nothing widen, and reasonably
-      concluded it was broken. It was not: at the time the Portfolio grid
-      rendered only "Grid Item" documents, so a Case Study could not be widened
-      there because it was not there at all.
+      THE SELF-HOSTED HERO, which the template has been reading for months
+      from fields that existed in no schema.
 
-      That turned out to be the real fault, and the grid now includes case
-      studies. The flag works on both types everywhere it is read, so there is
-      nothing left to warn about - only the crop to explain, which is the part
-      that still catches people out.
-    */
-    // --- Project page: nothing below here exists on a Grid Item -------------
-    /*
-      The two video fields were the most confusable pair in this schema: both
-      took a YouTube or Vimeo link and were called "Hero Video" and "Film
-      Embed", which says nothing about the difference. They are now named for
-      WHERE they appear, which is the only thing that actually distinguishes
-      them.
+      work/[slug].astro reads heroVideoFile, heroVideoWebm and
+      heroVideoPlayback, and none of the three was declared anywhere - so a
+      hero video set as an uploaded file would render on the page with no
+      field in Studio to edit it through. Undeclared is also unsettable, so
+      in practice the branch was simply dead.
+
+      heroVideoSrc is new, and it is the one that matters. `heroVideo` above
+      is a url, and Video.astro only treats a source as self-hosted when it
+      arrives as an uploaded file or through the videoSrc prop - so pasting an
+      R2 link into heroVideo produced no video at all: not an embed, because
+      it is not YouTube or Vimeo, and not a file, because a url is not one.
+      The hero was the only place on the site with no R2 path.
+
+      Same order as a section's video block: the R2 field first as the one to
+      reach for, the slow Sanity uploads folded behind it.
     */
     defineField({
-      name: 'sections',
-      title: 'Page Builder - the body of the project page',
-      type: 'array',
+      name: 'heroVideoSrc',
+      title: 'Or a self-hosted video (R2)',
+      type: 'url',
+      group: ['piece', 'details'],
+      fieldset: 'hero',
+      components: {input: VideoUpload},
+      description:
+        'Drop a video or paste a URL. Uploads go straight to R2 - no Sanity ' +
+        'upload stalls. Use this for a short silent loop; use the YouTube or ' +
+        'Vimeo field above for anything long or with sound.',
+    }),
+    defineField({
+      name: 'heroVideoPlayback',
+      title: 'Hero playback',
+      type: 'string',
+      group: 'details',
+      fieldset: 'hero',
+      hidden: onlyOnCaseStudies,
+      options: {
+        list: [
+          {title: 'Autoplay, silent, looping (default)', value: 'autoplay'},
+          {title: 'Click to play (centered button)', value: 'click'},
+          {title: 'Poster with corner play button', value: 'poster'},
+        ],
+        layout: 'radio',
+      },
+      initialValue: 'autoplay',
+      description:
+        'The template already defaults a hero to autoplay, which is what a ' +
+        'short silent loop wants. Autoplay only works on a self-hosted file.',
+    }),
+    /*
+      HOW THE HERO IS SHOWN - the one image on the page that had no say.
+
+      Every picture inside the Page Builder can be told what to do with its
+      shape: a Full Image has "Plate fit", a Media Row has slots. The hero,
+      which is the biggest image on a case study, had nothing. Its CSS was
+      fixed at `max-height: 80vh; object-fit: cover`, so it was ALWAYS
+      cropped - which is why DumpStat opens on a fragment of the tee cut off
+      at both edges instead of the tee.
+
+      Cropping is right for a hero built from a wide detail, and wrong for one
+      that is a whole piece of work. That is a judgement about the picture, so
+      it belongs to whoever chose the picture.
+
+      The same two words a Full Image uses, deliberately: one vocabulary for
+      one question wherever it comes up.
+    */
+    defineField({
+      name: 'heroFit',
+      title: 'Hero image fit',
+      type: 'string',
+      group: 'details',
+      fieldset: 'hero',
+      hidden: onlyOnCaseStudies,
+      options: {
+        list: [
+          {title: 'Crop to a band across the top (default)', value: 'band'},
+          {title: 'Show the whole image', value: 'whole'},
+        ],
+        layout: 'radio',
+      },
+      initialValue: 'band',
+      description:
+        'A band is right when the hero is a wide detail - a crop is what ' +
+        'makes it a band. Choose "whole" when the hero IS the work and losing ' +
+        'its edges loses the point. A tall image shown whole still stops at ' +
+        '80% of the screen and centres, so it cannot run off the bottom.',
+    }),
+    defineField({
+      name: 'headline',
+      title: 'Display Headline - overrides Title in the big heading',
+      type: 'string',
       group: 'page',
+      fieldset: 'intro',
       hidden: onlyOnCaseStudies,
       description:
-        'The layout blocks that make up this page. Full Image for a hero shot, ' +
-        'Media Row for two to four images/videos across, Media + Text for ' +
-        'media beside copy, Text for a heading and paragraph, and the specialty ' +
-        'blocks for stats, achievements, and video heroes.',
-      /*
-        A block opens in a dialog rather than the default popover.
-
-        These are not small members. Media + Text carries an image with its own
-        alt text and compression panel, a video panel, a position, a heading and
-        a paragraph; Achievements carries two images and a rich-text list. A
-        popover is a bubble sized to the field it is anchored to, so editing one
-        of these meant scrolling a long form inside a small floating box that
-        closes on an outside click. A dialog gets the width, and it stays put.
-
-        `width: 'auto'` rather than a number: the tall blocks want the room, and
-        Text - a heading and a paragraph - does not.
-      */
-      options: {modal: {type: 'dialog', width: 'auto'}},
-      of: [
-        {type: 'fullImageSection'},
-        {type: 'mediaRowSection'},
-        {type: 'mediaTextSection'},
-        {type: 'videoSection'},
-        {type: 'textSection'},
-        {type: 'statCalloutSection'},
-        {type: 'achievementsSection'},
-        {type: 'videoHeroSection'},
-        {type: 'aestheticRangeSection'},
-        {type: 'gridSection'},
-        {type: 'twoUpSection', title: 'Two Images (use Media Row)'},
-        {type: 'threeUpSection', title: 'Three Images (use Media Row)'},
-        {type: 'imageTextSection', title: 'Image + Text (use Media + Text)'},
-      ],
+        'Only if the project needs a different heading on its page than the ' +
+        'name it goes by everywhere else. Left empty, Title is used.',
+    }),
+    defineField({
+      name: 'subtitle',
+      title: 'Kicker - small line ABOVE the heading',
+      type: 'string',
+      group: 'page',
+      fieldset: 'intro',
+      hidden: onlyOnCaseStudies,
     }),
     defineField({
       name: 'summary',
@@ -538,6 +630,7 @@ export default defineType({
         },
       ],
       group: 'page',
+      fieldset: 'intro',
       hidden: onlyOnCaseStudies,
       description:
         'What a visitor reads at the top of the page. Two or three sentences, ' +
@@ -574,20 +667,18 @@ export default defineType({
         }).warning(),
     }),
     defineField({
-      name: 'headline',
-      title: 'Display Headline - overrides Title in the big heading',
+      name: 'client',
+      title: 'Client Name',
       type: 'string',
       group: 'page',
+      fieldset: 'intro',
       hidden: onlyOnCaseStudies,
-      description:
-        'Only if the project needs a different heading on its page than the ' +
-        'name it goes by everywhere else. Left empty, Title is used.',
     }),
-    defineField({
-      name: 'subtitle',
-      title: 'Kicker - small line ABOVE the heading',
-      type: 'string',
+    imageSpec({
+      name: 'clientLogo',
+      title: "Client's Logo - shown beside the project intro",
       group: 'page',
+      fieldset: 'intro',
       hidden: onlyOnCaseStudies,
     }),
     defineField({
@@ -595,130 +686,72 @@ export default defineType({
       title: 'Result Stat - the one number a client scans for',
       type: 'string',
       group: 'page',
+      fieldset: 'intro',
       hidden: onlyOnCaseStudies,
       description:
         'One headline number for this project, e.g. "3x merch sell-through in ' +
         'the first week". Shown on its own line under the summary.',
     }),
+    /*
+      Chris ticked this on Chateau Seven, saw nothing widen, and reasonably
+      concluded it was broken. It was not: at the time the Portfolio grid
+      rendered only "Grid Item" documents, so a Case Study could not be widened
+      there because it was not there at all.
+
+      That turned out to be the real fault, and the grid now includes case
+      studies. The flag works on both types everywhere it is read, so there is
+      nothing left to warn about - only the crop to explain, which is the part
+      that still catches people out.
+    */
+    // --- Project page: nothing below here exists on a Grid Item -------------
+    /*
+      The two video fields were the most confusable pair in this schema: both
+      took a YouTube or Vimeo link and were called "Hero Video" and "Film
+      Embed", which says nothing about the difference. They are now named for
+      WHERE they appear, which is the only thing that actually distinguishes
+      them.
+    */
     defineField({
-      name: 'client',
-      title: 'Client Name',
-      type: 'string',
+      name: 'sections',
+      title: 'Page Builder',
+      type: 'array',
       group: 'page',
       hidden: onlyOnCaseStudies,
-    }),
-    imageSpec({
-      name: 'clientLogo',
-      title: "Client's Logo - shown beside the project intro",
-      group: 'page',
-      hidden: onlyOnCaseStudies,
-    }),
-    defineField({
-      name: 'heroVideo',
-      title: 'YouTube or Vimeo link',
-      type: 'url',
+      description:
+        'The body of the project page, top to bottom. Add a Media row for ' +
+        'pictures and video, Text for words, Grid for a spread. Achievements, ' +
+        'stats and video heroes are under Rarely used.',
       /*
-        Two uses, one field (Chris: a field should serve more than one
-        function): a project page's hero video, and - on a grid item - the
-        piece itself, a video among the work. On the Tile tab for a grid
-        item, the Project page tab for a case study.
+        A block opens in a dialog rather than the default popover.
+
+        These are not small members. Media + Text carries an image with its own
+        alt text and compression panel, a video panel, a position, a heading and
+        a paragraph; Achievements carries two images and a rich-text list. A
+        popover is a bubble sized to the field it is anchored to, so editing one
+        of these meant scrolling a long form inside a small floating box that
+        closes on an outside click. A dialog gets the width, and it stays put.
+
+        `width: 'auto'` rather than a number: the tall blocks want the room, and
+        Text - a heading and a paragraph - does not.
       */
-      group: ['page', 'tile'],
-      fieldset: 'hero',
-      description:
-        'A YouTube or Vimeo link. On a project page it plays as the page hero ' +
-        'INSTEAD of Main Project Image. On a grid item, the piece is this video. ' +
-        'For a video further down a project page, use the Page Builder.',
-    }),
-    /*
-      THE SELF-HOSTED HERO, which the template has been reading for months
-      from fields that existed in no schema.
-
-      work/[slug].astro reads heroVideoFile, heroVideoWebm and
-      heroVideoPlayback, and none of the three was declared anywhere - so a
-      hero video set as an uploaded file would render on the page with no
-      field in Studio to edit it through. Undeclared is also unsettable, so
-      in practice the branch was simply dead.
-
-      heroVideoSrc is new, and it is the one that matters. `heroVideo` above
-      is a url, and Video.astro only treats a source as self-hosted when it
-      arrives as an uploaded file or through the videoSrc prop - so pasting an
-      R2 link into heroVideo produced no video at all: not an embed, because
-      it is not YouTube or Vimeo, and not a file, because a url is not one.
-      The hero was the only place on the site with no R2 path.
-
-      Same order as a section's video block: the R2 field first as the one to
-      reach for, the slow Sanity uploads folded behind it.
-    */
-    defineField({
-      name: 'heroVideoSrc',
-      title: 'Or a self-hosted video (R2)',
-      type: 'url',
-      group: ['page', 'tile'],
-      fieldset: 'hero',
-      components: {input: VideoUpload},
-      description:
-        'Drop a video or paste a URL. Uploads go straight to R2 - no Sanity ' +
-        'upload stalls. Use this for a short silent loop; use the YouTube or ' +
-        'Vimeo field above for anything long or with sound.',
-    }),
-    defineField({
-      name: 'heroVideoPlayback',
-      title: 'Hero playback',
-      type: 'string',
-      group: 'page',
-      fieldset: 'hero',
-      hidden: onlyOnCaseStudies,
-      options: {
-        list: [
-          {title: 'Autoplay, silent, looping (default)', value: 'autoplay'},
-          {title: 'Click to play (centered button)', value: 'click'},
-          {title: 'Poster with corner play button', value: 'poster'},
-        ],
-        layout: 'radio',
-      },
-      initialValue: 'autoplay',
-      description:
-        'The template already defaults a hero to autoplay, which is what a ' +
-        'short silent loop wants. Autoplay only works on a self-hosted file.',
-    }),
-    /*
-      HOW THE HERO IS SHOWN - the one image on the page that had no say.
-
-      Every picture inside the Page Builder can be told what to do with its
-      shape: a Full Image has "Plate fit", a Media Row has slots. The hero,
-      which is the biggest image on a case study, had nothing. Its CSS was
-      fixed at `max-height: 80vh; object-fit: cover`, so it was ALWAYS
-      cropped - which is why DumpStat opens on a fragment of the tee cut off
-      at both edges instead of the tee.
-
-      Cropping is right for a hero built from a wide detail, and wrong for one
-      that is a whole piece of work. That is a judgement about the picture, so
-      it belongs to whoever chose the picture.
-
-      The same two words a Full Image uses, deliberately: one vocabulary for
-      one question wherever it comes up.
-    */
-    defineField({
-      name: 'heroFit',
-      title: 'Hero image fit',
-      type: 'string',
-      group: 'page',
-      fieldset: 'hero',
-      hidden: onlyOnCaseStudies,
-      options: {
-        list: [
-          {title: 'Crop to a band across the top (default)', value: 'band'},
-          {title: 'Show the whole image', value: 'whole'},
-        ],
-        layout: 'radio',
-      },
-      initialValue: 'band',
-      description:
-        'A band is right when the hero is a wide detail - a crop is what ' +
-        'makes it a band. Choose "whole" when the hero IS the work and losing ' +
-        'its edges loses the point. A tall image shown whole still stops at ' +
-        '80% of the screen and centres, so it cannot run off the bottom.',
+      options: {modal: {type: 'dialog', width: 'auto'}},
+      // Add menu: Media row, Text, Grid, plus a small Rarely used button (lib/blockMenu.ts).
+      components: {input: BlockMenuInput},
+      of: [
+        {type: 'fullImageSection'},
+        {type: 'mediaRowSection'},
+        {type: 'mediaTextSection'},
+        {type: 'videoSection'},
+        {type: 'textSection'},
+        {type: 'statCalloutSection'},
+        {type: 'achievementsSection'},
+        {type: 'videoHeroSection'},
+        {type: 'aestheticRangeSection'},
+        {type: 'gridSection'},
+        {type: 'twoUpSection', title: 'Two Images (use Media Row)'},
+        {type: 'threeUpSection', title: 'Three Images (use Media Row)'},
+        {type: 'imageTextSection', title: 'Image + Text (use Media + Text)'},
+      ],
     }),
     /*
       THE LAST THING ON THE PAGE, before the ask.
@@ -744,7 +777,7 @@ export default defineType({
       name: 'heroVideoFile',
       title: 'Or upload the hero via Sanity (MP4) - slow for large files',
       type: 'file',
-      group: 'page',
+      group: 'details',
       fieldset: 'heroUploads',
       hidden: onlyOnCaseStudies,
       options: {accept: '.mp4,.mov,.m4v,video/mp4,video/quicktime'},
@@ -754,7 +787,7 @@ export default defineType({
       name: 'heroVideoWebm',
       title: 'Or upload the hero via Sanity (WebM)',
       type: 'file',
-      group: 'page',
+      group: 'details',
       fieldset: 'heroUploads',
       hidden: onlyOnCaseStudies,
       options: {accept: '.webm,video/webm'},
@@ -764,7 +797,7 @@ export default defineType({
       name: 'accessPassword',
       title: 'Password Protection',
       type: 'string',
-      group: 'page',
+      group: 'details',
       fieldset: 'access',
       hidden: onlyOnCaseStudies,
       description:
@@ -778,7 +811,7 @@ export default defineType({
       name: 'oneLineSummary',
       title: 'Search blurb (one line)',
       type: 'string',
-      group: 'seo',
+      group: 'details',
       components: {input: SearchLengthInput},
       hidden: onlyOnCaseStudies,
       /*
@@ -820,7 +853,7 @@ export default defineType({
       title: 'Search description (optional) - shown in Google, not on the page',
       type: 'text',
       rows: 2,
-      group: 'seo',
+      group: 'details',
       components: {input: SearchLengthInput},
       hidden: onlyOnCaseStudies,
       description:
@@ -863,7 +896,7 @@ export default defineType({
       name: 'creditsText',
       title: 'Credits',
       type: 'array',
-      group: 'credits',
+      group: 'details',
       hidden: onlyOnCaseStudies,
       description:
         'The panel beside the title, one credit per line. Bold the role, then ' +
@@ -897,6 +930,17 @@ export default defineType({
         },
       ],
     }),
+    defineField({
+      name: 'accentColor',
+      title: 'Accent Colour - background of the page-builder band',
+      type: 'string',
+      group: 'details',
+      hidden: onlyOnCaseStudies,
+      description:
+        "Background colour for this project's section band (hex, e.g. " +
+        '#2f5233). Leave blank for white. Text colour is worked out from it ' +
+        'automatically, so a dark band gets light type without you setting it.',
+    }),
 
     // --- Legacy ------------------------------------------------------------
     /*
@@ -912,64 +956,53 @@ export default defineType({
       name: 'body',
       title: 'Project Details (legacy - prefer Page Builder)',
       type: 'array',
-      group: 'legacy',
-      hidden: onlyOnCaseStudies,
+      group: 'details',
+      hidden: onlyWhileFilled,
       of: [{type: 'block'}, imageSpec()],
     }),
     defineField({
       name: 'servicesRendered',
       title: 'Services Rendered (legacy)',
       type: 'array',
-      group: 'legacy',
-      hidden: onlyOnCaseStudies,
+      group: 'details',
+      hidden: onlyWhileFilled,
       of: [{type: 'block'}],
     }),
     defineField({
       name: 'merchGrid',
       title: 'Merch Grid (legacy)',
       type: 'array',
-      group: 'legacy',
-      hidden: onlyOnCaseStudies,
+      group: 'details',
+      hidden: onlyWhileFilled,
       of: [imageSpec()],
     }),
     defineField({
       name: 'flyerGrid',
       title: 'Flyer Grid (legacy)',
       type: 'array',
-      group: 'legacy',
-      hidden: onlyOnCaseStudies,
+      group: 'details',
+      hidden: onlyWhileFilled,
       of: [imageSpec()],
     }),
     defineField({
       name: 'processGrid',
       title: 'Process Grid (legacy)',
       type: 'array',
-      group: 'legacy',
-      hidden: onlyOnCaseStudies,
+      group: 'details',
+      hidden: onlyWhileFilled,
       of: [imageSpec()],
     }),
     defineField({
       name: 'filmEmbed',
       title: 'Video further down the page (below the intro)',
       type: 'url',
-      group: 'legacy',
-      hidden: onlyOnCaseStudies,
+      group: 'details',
+      hidden: onlyWhileFilled,
       description:
         'A YouTube or Vimeo link, embedded below the project intro. Distinct ' +
         'from the top-of-page video on the Project page tab, which replaces the ' +
         'hero image. For anything new, a Video block in the Page Builder gives ' +
         'you the same thing with control over where it sits.',
-    }),
-    defineField({
-      name: 'accentColor',
-      title: 'Accent Colour - background of the page-builder band',
-      type: 'string',
-      group: 'legacy',
-      hidden: onlyOnCaseStudies,
-      description:
-        "Background colour for this project's section band (hex, e.g. " +
-        '#2f5233). Leave blank for white. Text colour is worked out from it ' +
-        'automatically, so a dark band gets light type without you setting it.',
     }),
   ],
   /*

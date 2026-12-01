@@ -132,8 +132,8 @@ function FontsTool() {
   )
 }
 
-export const fontsTool = {
-  name: 'fonts',
-  title: 'Fonts',
-  component: FontsTool,
-}
+/*
+  Shown inside Site settings (structure.ts), not as a top-bar tool: choosing
+  the site's fonts is a deep setting, set rarely. Moved in Studio stage 1.
+*/
+export const FontsPane = FontsTool

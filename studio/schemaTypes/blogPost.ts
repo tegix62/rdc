@@ -9,72 +9,44 @@ export default defineType({
   name: 'blogPost',
   title: 'Blog Post',
   type: 'document',
-  // The Preview beside / Open in a tab bar above the post.
+  // The "Open preview" button above the post.
   components: {input: BlogPostPreviewBar},
+  /*
+    WRITE FIRST (Studio stage 1). A post opens on Write: the header image, the
+    title, and the post itself - laid out in the order the post reads. The
+    rest is under Details: category, excerpt and date, then one folded More
+    for the things with a sensible default. scripts/test-schema-shape.mjs
+    holds this.
+  */
+  groups: [
+    {name: 'write', title: 'Write', default: true},
+    {name: 'details', title: 'Details'},
+  ],
+  fieldsets: [
+    {
+      name: 'more',
+      title: 'More',
+      options: {collapsible: true, collapsed: true},
+      description: 'Card image, search description, address, author and audio narration. Each has a sensible default.',
+    },
+  ],
   fields: [
+    /*
+      Two images, and the difference is which page they appear on - which is
+      what they are called. This one heads the post itself; the card image
+      under Details > More is for the /blog index.
+    */
+    imageSpec({
+      name: 'mainImage',
+      title: 'Header image',
+      group: 'write',
+      description: 'Top of the post. Also the social share card, and the /blog card unless a card image is set under Details.',
+    }),
     defineField({
       name: 'title',
       type: 'string',
+      group: 'write',
       validation: (Rule) => Rule.required(),
-    }),
-    defineField({
-      name: 'slug',
-      type: 'slug',
-      options: {source: 'title'},
-      validation: (Rule) => Rule.required(),
-    }),
-    defineField({name: 'author', type: 'string'}),
-    defineField({name: 'publishedAt', title: 'Date published', type: 'datetime'}),
-    defineField({
-      name: 'category',
-      title: 'Category',
-      type: 'string',
-      description:
-        'Matches the project categories. Posts with a category show related ' +
-        'work from that category at the bottom.',
-      options: {list: CATEGORIES},
-    }),
-    /*
-      Two images, and the difference is which page they appear on - which is now
-      what they are called. "Main Image" and "Thumbnail Image" were near enough
-      identical to be a coin toss.
-    */
-    imageSpec({
-      name: 'thumbnailImage',
-      title: 'Card image - the /blog index',
-      description: 'Shown on the blog index. Falls back to the header image below.',
-    }),
-    imageSpec({
-      name: 'mainImage',
-      title: 'Header image - top of the post itself',
-      description: 'Also used for the social share card when this post is linked.',
-    }),
-    /*
-      Both of these are "a short description of the post", which is why they
-      needed telling apart by where they surface rather than by wording.
-    */
-    defineField({
-      name: 'excerpt',
-      title: 'Excerpt - shown under the title on /blog',
-      type: 'text',
-      rows: 3,
-    }),
-    defineField({
-      name: 'metaDescription',
-      title: 'Search & social description - not shown on the site',
-      type: 'string',
-      description:
-        'What Google and a shared link display. Falls back to the excerpt ' +
-        'above when empty, so only fill this in when the two should differ.',
-    }),
-    defineField({
-      name: 'audioNarration',
-      title: 'Audio narration - your voice reading the post',
-      type: 'file',
-      options: {accept: 'audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg'},
-      description:
-        'Upload an MP3 or M4A of you reading this post. Shows a player at ' +
-        'the top so visitors can listen instead of read.',
     }),
     /*
       One field for the whole post. The page builder blocks live INSIDE the
@@ -90,12 +62,20 @@ export default defineType({
     */
     defineField({
       name: 'body',
+      group: 'write',
       title: 'Post',
       type: 'array',
       description:
         'Write as normal - "# " makes a heading, "- " a list. On an empty line, ' +
         'type /grid, /row, /image, /split, /video or /embed and press Enter to drop in a block.',
-      options: {insertMenu: {filter: true}},
+      // "Rows & images" first. Sanity always adds an All tab too, so the older
+      // blocks stay reachable there until stage 4 converts them.
+      options: {
+        insertMenu: {
+          filter: true,
+          groups: [{name: 'main', title: 'Rows & images', of: ['mediaRowSection', 'image', 'embed', 'gridSection']}],
+        },
+      },
       components: {portableText: {plugins: SlashCommandsPlugin}},
       of: [
         {type: 'block'},
@@ -107,6 +87,76 @@ export default defineType({
         {type: 'videoSection'},
         {type: 'embed'},
       ],
+    }),
+    defineField({
+      name: 'category',
+      title: 'Category',
+      type: 'string',
+      group: 'details',
+      description:
+        'Matches the project categories. Posts with a category show related ' +
+        'work from that category at the bottom.',
+      options: {list: CATEGORIES, layout: 'radio', direction: 'horizontal'},
+    }),
+    defineField({
+      name: 'excerpt',
+      title: 'Excerpt',
+      type: 'text',
+      rows: 3,
+      group: 'details',
+      description: 'Shown under the title on /blog. Keep it to a line or two.',
+      validation: (Rule) => Rule.max(160).warning('Long for a card - aim for 160 characters or fewer.'),
+    }),
+    defineField({
+      name: 'publishedAt',
+      title: 'Date published',
+      type: 'datetime',
+      group: 'details',
+      description: 'Set to today when the post is created. Change it if you publish later.',
+      initialValue: () => new Date().toISOString(),
+    }),
+    imageSpec({
+      name: 'thumbnailImage',
+      title: 'Card image',
+      group: 'details',
+      fieldset: 'more',
+      description: 'Shown on the /blog index. Falls back to the header image.',
+    }),
+    /*
+      Both this and the excerpt are "a short description of the post", told
+      apart by where they surface rather than by wording.
+    */
+    defineField({
+      name: 'metaDescription',
+      title: 'Search description',
+      type: 'string',
+      group: 'details',
+      fieldset: 'more',
+      description:
+        'What Google and a shared link display - not shown on the site. Falls ' +
+        'back to the excerpt, so only fill this in when the two should differ.',
+    }),
+    defineField({
+      name: 'slug',
+      title: 'Address',
+      type: 'slug',
+      group: 'details',
+      fieldset: 'more',
+      description: 'The post lives at /blog/<this>. Press Generate to make it from the title.',
+      options: {source: 'title'},
+      validation: (Rule) => Rule.required(),
+    }),
+    defineField({name: 'author', type: 'string', group: 'details', fieldset: 'more', initialValue: 'Chris Rumeau'}),
+    defineField({
+      name: 'audioNarration',
+      title: 'Audio narration',
+      type: 'file',
+      group: 'details',
+      fieldset: 'more',
+      options: {accept: 'audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg'},
+      description:
+        'Your voice reading the post: an MP3 or M4A. Shows a player at the ' +
+        'top so visitors can listen instead of read.',
     }),
   ],
   /*

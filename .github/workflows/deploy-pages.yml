@@ -62,7 +62,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+          cache: npm
+      - run: npm ci
       - run: npm run build
         env:
           # This deployment is a preview/staging site, kept separate from the

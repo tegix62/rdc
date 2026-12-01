@@ -1,0 +1,101 @@
+/*
+  The decisions inside Studio that are plain data in, data out, kept in
+  studio/lib/ so they can be checked here without running Studio:
+
+    navTools     which tools the top bar shows, in what order, under what name
+    blockMenu    which page-builder blocks can be added, and which sit behind
+                 the small "Rarely used" button
+
+  Loaded through the same esbuild stubs as the schema (scripts/lib/load-schema.mjs).
+
+  Usage: node scripts/test-studio-lib.mjs
+*/
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {loadStudioModule} from './lib/load-schema.mjs'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+let failures = 0
+const check = (name, ok, detail = '') => {
+  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
+  else {
+    failures += 1
+    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
+  }
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+// --- navTools ----------------------------------------------------------------
+{
+  const {arrangeTools, TOOL_ORDER} = await loadStudioModule(root, 'studio/lib/navTools.ts')
+  const input = [
+    {name: 'vision', title: 'Vision'},
+    {name: 'bulk-sketches', title: 'Bulk Sketch'},
+    {name: 'alt-text', title: 'Alt text'},
+    {name: 'presentation', title: 'Presentation'},
+    {name: 'fonts', title: 'Fonts'},
+    {name: 'mystery', title: 'Mystery'},
+    {name: 'structure', title: 'Structure'},
+  ]
+  const before = JSON.stringify(input)
+  const out = arrangeTools(input, 145)
+  const names = out.map((t) => t.name)
+
+  check('TOOL_ORDER is the agreed four', same(TOOL_ORDER, ['structure', 'presentation', 'alt-text', 'bulk-sketches']))
+  check('vision and fonts are dropped', !names.includes('vision') && !names.includes('fonts'), names.join(', '))
+  check(
+    'known tools in TOOL_ORDER, unknown ones after',
+    same(names, ['structure', 'presentation', 'alt-text', 'bulk-sketches', 'mystery']),
+    names.join(', '),
+  )
+  const title = (n, list = out) => list.find((t) => t.name === n)?.title
+  check('presentation is called Click to edit', title('presentation') === 'Click to edit')
+  check('bulk sketch is called Sketches', title('bulk-sketches') === 'Sketches')
+  check('alt text shows its count', title('alt-text') === 'Alt text · 145', title('alt-text'))
+  check('no count at zero', title('alt-text', arrangeTools(input, 0)) === 'Alt text')
+  check('no count while unknown', title('alt-text', arrangeTools(input, null)) === 'Alt text')
+  check('input is not mutated', JSON.stringify(input) === before)
+}
+
+// --- blockMenu ---------------------------------------------------------------
+{
+  const {splitBlockTypes, ADDABLE_BLOCKS, RARELY_USED_BLOCKS, RETIRED_BLOCKS} = await loadStudioModule(
+    root,
+    'studio/lib/blockMenu.ts',
+  )
+  check('addable blocks', same(ADDABLE_BLOCKS, ['mediaRowSection', 'textSection', 'gridSection']))
+  check(
+    'rarely used blocks',
+    same(RARELY_USED_BLOCKS, ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']),
+  )
+  check(
+    'retired blocks',
+    same(RETIRED_BLOCKS, ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']),
+  )
+  const all = [...ADDABLE_BLOCKS, ...RARELY_USED_BLOCKS, ...RETIRED_BLOCKS]
+  check('the three lists do not overlap', new Set(all).size === all.length)
+
+  const of = ['videoHeroSection', 'fullImageSection', 'gridSection', 'mediaRowSection', 'mysterySection', 'statCalloutSection', 'textSection'].map(
+    (name) => ({name}),
+  )
+  const {addable, rare} = splitBlockTypes(of)
+  check('addable keeps input order', same(addable.map((t) => t.name), ['gridSection', 'mediaRowSection', 'textSection']))
+  check('rare keeps input order', same(rare.map((t) => t.name), ['videoHeroSection', 'statCalloutSection']))
+  check('retired and unlisted are in neither', ![...addable, ...rare].some((t) => ['fullImageSection', 'mysterySection'].includes(t.name)))
+}
+
+// --- formGroups ----------------------------------------------------------------
+// Final review: switching Page Type hides the tab Chris is on, and Sanity
+// then shows no tab and no fields. groupToReopen names the tab to fall back to.
+{
+  const {groupToReopen} = await loadStudioModule(root, 'studio/lib/formGroups.ts')
+  const g = (names, selected) => names.map((name) => ({name, selected: name === selected}))
+  check('nothing to do while a visible tab is selected', groupToReopen(g(['piece', 'all-fields'], 'piece')) === null)
+  check('a piece whose tab vanished reopens on Piece', groupToReopen(g(['piece', 'all-fields'], undefined)) === 'piece')
+  check('a project whose tab vanished reopens on Page', groupToReopen(g(['page', 'details', 'all-fields'], undefined)) === 'page')
+  check('no groups, nothing to do', groupToReopen([]) === null)
+}
+
+console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
+process.exit(failures ? 1 : 0)

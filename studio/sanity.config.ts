@@ -3,7 +3,7 @@ import {structureTool} from 'sanity/structure'
 import {defineLocations, presentationTool} from 'sanity/presentation'
 import {schemaTypes} from './schemaTypes'
 import structure, {defaultDocumentNode} from './structure'
-import {openLiveAction, passwordBadge, pageTypeBadge} from './documentActions'
+import {openLiveAction, passwordBadge} from './documentActions'
 import {altTextTool} from './tools/AltTextTool'
 import {bulkSketchTool} from './tools/BulkSketchTool'
 import {NavToolMenu} from './components/NavToolMenu'
@@ -127,7 +127,7 @@ export default defineConfig({
   */
   document: {
     actions: (prev) => [...prev, openLiveAction],
-    badges: (prev) => [...prev, pageTypeBadge, passwordBadge],
+    badges: (prev) => [...prev, passwordBadge],
   },
 
   /*

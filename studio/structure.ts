@@ -1,31 +1,55 @@
-import type {DefaultDocumentNodeResolver, StructureResolver} from 'sanity/structure'
+import type {DefaultDocumentNodeResolver, StructureBuilder, StructureResolver} from 'sanity/structure'
+import type {ConfigContext} from 'sanity'
 import {orderableDocumentListDeskItem} from '@sanity/orderable-document-list'
-import {PagePreview} from './components/PagePreview'
+import {FontsPane} from './tools/FontsTool'
 
 /*
-  THE PAGE BESIDE THE FORM.
+  THE SIDE LIST, grouped by what Chris comes in to do (Studio stage 1, see
+  docs/superpowers/specs/2026-12-01-studio-overhaul-design.md):
 
-  Every document that has an address on the site gets a second view next to
-  its form, showing that page. See components/PagePreview.tsx for what it
-  previews and why it is the preview build rather than the live domain.
+    Work       Projects, Pieces, Sketches   - most visits
+    Writing    Pages, Blog                  - now and then
+    Site settings: the settings themselves, the contact form, fonts
 
-  Only for types that have a page: a siteSettings document is not a URL, and
-  a tab offering to preview one is a tab that can only disappoint.
+  Tags are not listed. Nothing on the site reads them and no field points at
+  them; the type stays in the schema, so nothing stored is lost.
+
+  Every document opens on its form alone. The Preview view that used to sit
+  beside it went in stage 1: "Click to edit" in the top bar shows the same
+  preview site.
 */
-export const defaultDocumentNode: DefaultDocumentNodeResolver = (S, {schemaType}) => {
-  if (!['caseStudy', 'blogPost', 'page'].includes(schemaType)) return S.document()
-  return S.document().views([
-    S.view.form().title('Edit'),
-    // 'Preview', not 'Page': it is the preview site, drafts included. The id
-    // stays page-preview so links and the "Preview beside" button keep working.
-    S.view.component(PagePreview).title('Preview').id('page-preview'),
-  ])
+export const defaultDocumentNode: DefaultDocumentNodeResolver = (S) => S.document()
+
+/*
+  A one-of-a-kind document (Site settings, the contact form), opened
+  directly rather than as a list of one. Its id is looked up when it opens,
+  because these were created by hand and do not have fixed ids. A draft-only
+  document still opens (the drafts. prefix is dropped: Studio wants the
+  published id and shows the draft over it); with none at all, the plain
+  list appears so one can be created.
+*/
+function singleton(S: StructureBuilder, context: ConfigContext, type: string, title: string) {
+  return S.listItem()
+    .id(type)
+    .title(title)
+    .schemaType(type)
+    .child(async () => {
+      const id = await context
+        .getClient({apiVersion: '2024-01-01'})
+        .fetch<string | null>('*[_type == $type][0]._id', {type})
+      if (!id) return S.documentTypeList(type).title(title)
+      return S.document()
+        .schemaType(type)
+        .documentId(id.replace(/^drafts\./, ''))
+        .title(title)
+    })
 }
 
 const structure: StructureResolver = (S, context) =>
   S.list()
     .title('Content')
     .items([
+      S.divider().title('Work'),
       /*
         Drag to order: the order here is the order the site shows the case
         studies in (the hidden orderRank field - see caseStudy.ts). Chris:
@@ -40,12 +64,14 @@ const structure: StructureResolver = (S, context) =>
         S,
         context,
       }),
+      // "Pieces": the single works that fill the portfolio grid (Grid Items).
       S.listItem()
-        .title('Grid Items')
+        .id('pieces')
+        .title('Pieces')
         .schemaType('caseStudy')
         .child(
           S.documentList()
-            .title('Grid Items')
+            .title('Pieces')
             .schemaType('caseStudy')
             .filter('_type == "caseStudy" && pageType != "Case Study" && !(category == "Sketch")')
             .defaultOrdering([{field: 'title', direction: 'asc'}])
@@ -55,9 +81,10 @@ const structure: StructureResolver = (S, context) =>
         The sketches, on their own: kept off the site for now (see the
         Category field in caseStudy.ts). New ones are filed as sketches
         already - drop the picture in, give it a title, and pick what it is
-        a sketch of under Parent Brand.
+        a sketch of under Belongs to.
       */
       S.listItem()
+        .id('sketches')
         .title('Sketches')
         .schemaType('caseStudy')
         .child(
@@ -68,10 +95,25 @@ const structure: StructureResolver = (S, context) =>
             .defaultOrdering([{field: 'title', direction: 'asc'}])
             .initialValueTemplates([S.initialValueTemplateItem('caseStudy-sketch')]),
         ),
+
+      S.divider().title('Writing'),
+      S.documentTypeListItem('page').title('Pages'),
+      S.documentTypeListItem('blogPost').title('Blog'),
+
       S.divider(),
-      ...S.documentTypeListItems().filter(
-        (item) => item.getId() !== 'caseStudy',
-      ),
+      S.listItem()
+        .id('site-settings')
+        .title('Site settings')
+        .schemaType('siteSettings')
+        .child(
+          S.list()
+            .title('Site settings')
+            .items([
+              singleton(S, context, 'siteSettings', 'Settings'),
+              singleton(S, context, 'contactForm', 'Contact form'),
+              S.listItem().id('fonts').title('Fonts').child(S.component(FontsPane).id('fonts-pane').title('Fonts')),
+            ]),
+        ),
     ])
 
 export default structure

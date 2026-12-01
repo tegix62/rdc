@@ -1,0 +1,39 @@
+# Dependency updates, monthly and grouped, so there is one pull request per
+# area per month rather than one per package. Major versions are ignored on
+# purpose: a major upgrade is a decision, done one step at a time with the
+# build checks and a screenshot comparison, not something that arrives on its
+# own. Minor and patch updates (fixes, security patches) come through.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      site:
+        patterns: ['*']
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: npm
+    directory: /studio
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      studio:
+        patterns: ['*']
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  # The actions the workflows use (checkout, setup-node, ...).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

@@ -688,3 +688,20 @@
   max-height: 12rem;
   object-fit: contain;
 }
+
+/*
+  Two floors from the stage 2 review. In a sized-by-shape row a self-hosted
+  clip takes its own width and the rest share what is left, which could be
+  nothing - so words keep a readable minimum there (equal-slot rows divide the
+  room evenly and need none). And on a phone a row of three or more is a
+  sideways strip whose items size to their content; words would run to their
+  full line length, wider than the screen, so a text cell gets a strip width.
+*/
+.media-row__items:not(.has-slots) > .media-row__item--text {
+  min-width: min(12rem, 100%);
+}
+@media (max-width: 40rem) {
+  .media-row__items.is-strip > .media-row__item--text {
+    width: min(80vw, 20rem);
+  }
+}

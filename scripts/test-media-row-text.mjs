@@ -97,6 +97,37 @@ const shaped = await measure('Text: sized by shape')
 check('the shape row exists', Boolean(shaped))
 if (shaped) check('text takes the average shape (0.8 and 1.0 -> 0.9)', Math.abs(shaped.textGrow - 0.9) < 0.001, String(shaped.textGrow))
 
+// Final review: text beside a self-hosted clip in a shape row was squeezed to
+// nothing (the clip takes its own width; text had no floor). The floor:
+if (shaped) {
+  const minW = await page.evaluate(() => {
+    const row = [...document.querySelectorAll('.media-row')].find((r) => r.querySelector('.media-row__heading')?.textContent?.trim() === 'Text: sized by shape')
+    const t = row?.querySelector('.media-row__item--text')
+    if (!t) return 0
+    // Squeeze it the way a wide clip beside it would: no share of the row.
+    t.style.flex = '0 1 0px'
+    const w = t.getBoundingClientRect().width
+    t.style.flex = ''
+    return Math.round(w)
+  })
+  check('text never shrinks below a readable width', minW >= 160, `${minW}px`)
+}
+
+// Final review: on a phone a row of three is a sideways strip, and a text
+// cell there took its full line length - wider than the screen.
+{
+  const phone = await browser.newPage({viewport: {width: 390, height: 844}})
+  await phone.route(/\.(png|jpe?g|gif|webp|avif|svg)(\?|$)/i, (r) => r.abort())
+  await phone.goto(`${BASE}/style-guide`, {waitUntil: 'domcontentloaded'})
+  const w = await phone.evaluate(() => {
+    const row = [...document.querySelectorAll('.media-row')].find((r) => r.querySelector('.media-row__heading')?.textContent?.trim() === 'Text: sized by shape')
+    const t = row?.querySelector('.media-row__item--text')
+    return t ? Math.round(t.getBoundingClientRect().width) : null
+  })
+  check('on a phone, text in a strip fits the screen', w !== null && w <= 340, `${w}px of 390`)
+  await phone.close()
+}
+
 let baseline = {}
 try {
   baseline = JSON.parse(readFileSync(BASELINE, 'utf8'))

@@ -49,6 +49,14 @@ jobs:
       - name: Row miniature renders
         working-directory: ${{ github.workspace }}
         run: node scripts/test-row-miniature.mjs
+      # Its touch handling in a real browser: an interrupted long press must
+      # never leave a drag switched on (stage 2 review).
+      - name: Row drag survives interrupted presses
+        working-directory: ${{ github.workspace }}
+        run: |
+          npm install --no-save playwright@1.56.0
+          npx playwright install --with-deps chromium
+          node scripts/test-row-drag.mjs
       - run: npx sanity deploy --yes
         env:
           # NOT SANITY_API_TOKEN, which every other workflow here uses. That

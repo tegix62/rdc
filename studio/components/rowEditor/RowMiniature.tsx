@@ -49,7 +49,18 @@ export function RowMiniature(p: Props) {
 
   const cells = useRef<Record<string, HTMLDivElement | null>>({})
   const [drag, setDrag] = useState<{key: string; to: number} | null>(null)
-  const longPress = useRef<number | null>(null)
+  /*
+    A long press arms a drag only if the finger stays put. Scrolling the page
+    (pointercancel), sliding more than a few pixels, or leaving the item all
+    cancel it - otherwise the drag would switch on later, unseen, and the next
+    tap would reorder the row. The armed drag captures the pointer so lifting
+    the finger anywhere ends it.
+  */
+  const longPress = useRef<{timer: number; x: number; y: number} | null>(null)
+  const cancelPress = () => {
+    if (longPress.current) window.clearTimeout(longPress.current.timer)
+    longPress.current = null
+  }
 
   const targetIndex = (x: number) => {
     let to = 0
@@ -134,9 +145,31 @@ export function RowMiniature(p: Props) {
             onClick={() => (isSel ? p.onOpen(item._key) : p.onSelect(item._key))}
             onPointerDown={(e) => {
               if (e.pointerType !== 'touch') return
-              longPress.current = window.setTimeout(() => setDrag({key: item._key, to: i}), 400)
+              cancelPress()
+              const target = e.currentTarget as Element
+              const pointerId = e.pointerId
+              longPress.current = {
+                x: e.clientX,
+                y: e.clientY,
+                timer: window.setTimeout(() => {
+                  longPress.current = null
+                  try {
+                    target.setPointerCapture?.(pointerId)
+                  } catch {
+                    // The pointer is already gone; the drag ends on the next up.
+                  }
+                  setDrag({key: item._key, to: i})
+                }, 400),
+              }
             }}
-            onPointerUp={() => longPress.current && window.clearTimeout(longPress.current)}
+            onPointerMove={(e) => {
+              const p0 = longPress.current
+              if (p0 && Math.hypot(e.clientX - p0.x, e.clientY - p0.y) > 8) cancelPress()
+            }}
+            onPointerUp={cancelPress}
+            onPointerCancel={cancelPress}
+            onPointerLeave={cancelPress}
+            onContextMenu={(e) => e.preventDefault()}
             style={{
               position: 'relative',
               flex: equal ? '1 1 0' : `${ar} 1 0`,
@@ -148,6 +181,8 @@ export function RowMiniature(p: Props) {
               boxShadow: dropBefore ? '-5px 0 0 -3px var(--card-fg-color)' : undefined,
               opacity: drag?.key === item._key ? 0.5 : 1,
               background: 'var(--card-muted-bg-color, rgba(127,127,127,.12))',
+              WebkitTouchCallout: 'none',
+              userSelect: 'none',
               overflow: 'hidden',
             }}
           >

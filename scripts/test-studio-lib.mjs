@@ -147,8 +147,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 // The row editor draws these itself, so the form below it must not repeat
 // them (Chris: the drawing and Sanity's own item grid "seem repetitive").
 {
-  const {ROW_FIELDS_DRAWN, MAX_ROW_ITEMS} = await loadStudioModule(root, 'studio/lib/rowOrder.ts')
-  check('the editor replaces items, layout, slot and panel', same([...ROW_FIELDS_DRAWN].sort(), ['cellShape', 'items', 'panel', 'rowLayout']))
+  const {ROW_SETTINGS_REPLACED, MAX_ROW_ITEMS} = await loadStudioModule(root, 'studio/lib/rowOrder.ts')
+  // The items field must stay in the form, only out of sight: Sanity draws an
+  // item's editor from that list, so leaving it out made items impossible to
+  // open (found by Chris on the trial Studio).
+  check('the chips replace layout, slot and panel - not the items', same([...ROW_SETTINGS_REPLACED].sort(), ['cellShape', 'panel', 'rowLayout']))
   check('a row takes four items at most', MAX_ROW_ITEMS === 4)
 }
 

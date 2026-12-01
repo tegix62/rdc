@@ -7,6 +7,7 @@ import {SLOT_SHAPES} from '../lib/rowShapes'
 import {MediaRowInput} from '../components/rowEditor/MediaRowInput'
 import {RowPreview} from '../components/rowEditor/RowThumb'
 import {RowItemInput} from '../components/rowEditor/RowItemInput'
+import {HiddenItemsField} from '../components/rowEditor/HiddenItemsField'
 
 /*
   Every image in every section block goes through here, so alt text stays up
@@ -508,8 +509,10 @@ export const mediaRowSection = defineType({
       // Same reason as the Page Builder array in caseStudy.ts: a Video item is
       // a URL, a poster with its own alt text, and two collapsed panels. That
       // is not a popover's worth of form.
-      // Thumbnails rather than a list of names, under the row editor.
-      options: {modal: {type: 'dialog', width: 'auto'}, layout: 'grid'},
+      // Drawn by the row editor; kept here, hidden, because Sanity opens each
+      // item's editor from this list (components/rowEditor/HiddenItemsField.tsx).
+      components: {field: HiddenItemsField},
+      options: {modal: {type: 'dialog', width: 'auto'}},
       description:
         'Two or three reads best. Four still works. On a phone they stack ' +
         'vertically whatever you choose, because three things side by side on ' +

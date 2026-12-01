@@ -475,6 +475,12 @@ check('legacy fields show only when they hold something', legacyWrong.length ===
   check('its preview receives the items and settings', ['items', 'rowLayout', 'cellShape', 'panel'].every((k) => k in (row?.preview?.select ?? {})))
 }
 
+// The row's items list stays in the form but out of sight (it is what opens
+// an item's editor); its field component hides it.
+{
+  const items = (byName.get('mediaRowSection')?.fields ?? []).find((f) => f.name === 'items')
+  check('the items list is kept, hidden', typeof items?.components?.field === 'function')
+}
 // Every kind of row item has the Back to row bar.
 check(
   'row items carry a Back to row button',

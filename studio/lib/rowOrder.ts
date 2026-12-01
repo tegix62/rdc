@@ -36,11 +36,12 @@ export function rowPathOf(path: Array<string | number | {_key: string}>): Array<
 }
 
 /*
-  What the row editor draws itself, so the form under it leaves them out:
-  the items (the drawing) and the three settings (the chips). Chris: the
-  drawing plus Sanity's own item grid "seem repetitive".
+  The settings the row editor's chips replace, so the form under it leaves
+  them out. NOT the items: Sanity draws an item's editor from the items list,
+  so that field stays in the form and is only hidden (HiddenItemsField).
+  Leaving it out made items impossible to open - Chris found it on the trial.
 */
-export const ROW_FIELDS_DRAWN = new Set(['items', 'rowLayout', 'cellShape', 'panel'])
+export const ROW_SETTINGS_REPLACED = new Set(['rowLayout', 'cellShape', 'panel'])
 
 /* The same limit as the items field's own validation (caseStudySections.ts). */
 export const MAX_ROW_ITEMS = 4

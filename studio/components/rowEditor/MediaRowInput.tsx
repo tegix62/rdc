@@ -1,7 +1,7 @@
 import {Button, Card, Flex, Stack} from '@sanity/ui'
 import {useCallback, useState} from 'react'
 import {insert, set, setIfMissing, unset, useClient, useFormCallbacks, type ObjectInputProps} from 'sanity'
-import {MAX_ROW_ITEMS, ROW_FIELDS_DRAWN, moveByKey, moveStep} from '../../lib/rowOrder'
+import {MAX_ROW_ITEMS, ROW_SETTINGS_REPLACED, moveByKey, moveStep} from '../../lib/rowOrder'
 import {RowControls} from './RowControls'
 import {RowMiniature} from './RowMiniature'
 
@@ -14,9 +14,10 @@ import {RowMiniature} from './RowMiniature'
   Sanity's own editor (full screen on a phone), so every image, video and
   text field keeps working exactly as it does everywhere else.
 
-  The items and the three settings are left out of the form below: the
-  drawing and the chips replace them, writing the same values. The heading
-  and the label still render underneath.
+  The three settings are left out of the form below (the chips write the same
+  values). The items list stays in it but out of sight (HiddenItemsField):
+  the drawing replaces it on screen, while Sanity still uses it to open each
+  item's editor. The heading and the label render underneath.
 */
 const newKey = () => Math.random().toString(36).slice(2, 12)
 
@@ -24,11 +25,23 @@ export function MediaRowInput(props: ObjectInputProps) {
   const {onChange, path, readOnly} = props
   const value = (props.value ?? {}) as any
   const items: any[] = value.items ?? []
-  const {onPathOpen} = useFormCallbacks()
+  const {onPathOpen, onPathFocus} = useFormCallbacks()
   const {projectId, dataset} = useClient({apiVersion: '2024-01-01'}).config()
   const [selected, setSelected] = useState<string | null>(null)
 
-  const open = useCallback((key: string) => onPathOpen([...path, 'items', {_key: key}]), [onPathOpen, path])
+  /*
+    Focus, then open. The items list is hidden (HiddenItemsField) and only
+    draws the items in view, but it always draws the focused one - so focusing
+    the item first is what guarantees its editor appears.
+  */
+  const open = useCallback(
+    (key: string) => {
+      const itemPath = [...path, 'items', {_key: key}]
+      onPathFocus(itemPath)
+      onPathOpen(itemPath)
+    },
+    [onPathOpen, onPathFocus, path],
+  )
   // Reorders are computed by key from the value as it is now, then written whole.
   const writeItems = (next: any[]) => onChange(set(next, ['items']))
   const add = (type: 'mediaImage' | 'mediaVideo' | 'mediaTextItem') => {
@@ -40,7 +53,7 @@ export function MediaRowInput(props: ObjectInputProps) {
   const sel = items.find((i) => i._key === selected)
   const selIndex = items.findIndex((i) => i._key === selected)
 
-  const members = props.members.filter((m: any) => !(m.kind === 'field' && ROW_FIELDS_DRAWN.has(m.name)))
+  const members = props.members.filter((m: any) => !(m.kind === 'field' && ROW_SETTINGS_REPLACED.has(m.name)))
   const full = items.length >= MAX_ROW_ITEMS
 
   return (

@@ -1,4 +1,5 @@
 import {defineField, defineType} from 'sanity'
+import {BlockMenuInput} from '../components/BlockMenu'
 import {imageSpec} from './imageFields'
 
 export default defineType({
@@ -103,6 +104,8 @@ export default defineType({
         the item types INSIDE a media row and must not appear as things you
         can drop straight onto a page.
       */
+      // Add menu: Media row, Text, Grid, plus a small Rarely used button (lib/blockMenu.ts).
+      components: {input: BlockMenuInput},
       of: [
         {type: 'videoHeroSection'},
         {type: 'fullImageSection'},

@@ -58,5 +58,32 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   check('input is not mutated', JSON.stringify(input) === before)
 }
 
+// --- blockMenu ---------------------------------------------------------------
+{
+  const {splitBlockTypes, ADDABLE_BLOCKS, RARELY_USED_BLOCKS, RETIRED_BLOCKS} = await loadStudioModule(
+    root,
+    'studio/lib/blockMenu.ts',
+  )
+  check('addable blocks', same(ADDABLE_BLOCKS, ['mediaRowSection', 'textSection', 'gridSection']))
+  check(
+    'rarely used blocks',
+    same(RARELY_USED_BLOCKS, ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']),
+  )
+  check(
+    'retired blocks',
+    same(RETIRED_BLOCKS, ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']),
+  )
+  const all = [...ADDABLE_BLOCKS, ...RARELY_USED_BLOCKS, ...RETIRED_BLOCKS]
+  check('the three lists do not overlap', new Set(all).size === all.length)
+
+  const of = ['videoHeroSection', 'fullImageSection', 'gridSection', 'mediaRowSection', 'mysterySection', 'statCalloutSection', 'textSection'].map(
+    (name) => ({name}),
+  )
+  const {addable, rare} = splitBlockTypes(of)
+  check('addable keeps input order', same(addable.map((t) => t.name), ['gridSection', 'mediaRowSection', 'textSection']))
+  check('rare keeps input order', same(rare.map((t) => t.name), ['videoHeroSection', 'statCalloutSection']))
+  check('retired and unlisted are in neither', ![...addable, ...rare].some((t) => ['fullImageSection', 'mysterySection'].includes(t.name)))
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

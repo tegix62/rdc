@@ -95,7 +95,14 @@ export default defineType({
       description:
         'Write as normal - "# " makes a heading, "- " a list. On an empty line, ' +
         'type /grid, /row, /image, /split, /video or /embed and press Enter to drop in a block.',
-      options: {insertMenu: {filter: true}},
+      // "Rows & images" first. Sanity always adds an All tab too, so the older
+      // blocks stay reachable there until stage 4 converts them.
+      options: {
+        insertMenu: {
+          filter: true,
+          groups: [{name: 'main', title: 'Rows & images', of: ['mediaRowSection', 'image', 'embed', 'gridSection']}],
+        },
+      },
       components: {portableText: {plugins: SlashCommandsPlugin}},
       of: [
         {type: 'block'},

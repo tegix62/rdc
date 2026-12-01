@@ -1,4 +1,5 @@
 import {defineField, defineType} from 'sanity'
+import {BlockMenuInput} from '../components/BlockMenu'
 import {orderRankField, orderRankOrdering} from '@sanity/orderable-document-list'
 import {imageSpec} from './imageFields'
 import {VideoUpload} from '../components/VideoUpload'
@@ -714,10 +715,9 @@ export default defineType({
       group: 'page',
       hidden: onlyOnCaseStudies,
       description:
-        'The layout blocks that make up this page. Full Image for a hero shot, ' +
-        'Media Row for two to four images/videos across, Media + Text for ' +
-        'media beside copy, Text for a heading and paragraph, and the specialty ' +
-        'blocks for stats, achievements, and video heroes.',
+        'The body of the project page, top to bottom. Add a Media row for ' +
+        'pictures and video, Text for words, Grid for a spread. Achievements, ' +
+        'stats and video heroes are under Rarely used.',
       /*
         A block opens in a dialog rather than the default popover.
 
@@ -732,6 +732,8 @@ export default defineType({
         Text - a heading and a paragraph - does not.
       */
       options: {modal: {type: 'dialog', width: 'auto'}},
+      // Add menu: Media row, Text, Grid, plus a small Rarely used button (lib/blockMenu.ts).
+      components: {input: BlockMenuInput},
       of: [
         {type: 'fullImageSection'},
         {type: 'mediaRowSection'},

@@ -360,6 +360,33 @@ const legacyWrong = LEGACY.filter((n) => {
 })
 check('legacy fields show only when they hold something', legacyWrong.length === 0, legacyWrong.join(', ') || LEGACY.join(', '))
 
+// --- stage 1 block menus ------------------------------------------------------
+/*
+  Every block a page builder holds must be classified on purpose: addable,
+  behind "Rarely used", or retired (still rendered, never added). And no
+  retired type may leave `of`, or the projects that use it stop rendering.
+  The lists live in studio/lib/blockMenu.ts; they are restated here so a
+  change to them is a change to this test too.
+*/
+{
+  const ADDABLE = ['mediaRowSection', 'textSection', 'gridSection']
+  const RARE = ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
+  const RETIRED = ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']
+  const RETIRED_BEFORE = {
+    caseStudy: ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection'],
+    page: ['fullImageSection', 'twoUpSection', 'threeUpSection', 'imageTextSection', 'videoSection', 'mediaTextSection'],
+  }
+  for (const typeName of ['caseStudy', 'page']) {
+    const field = (byName.get(typeName)?.fields ?? []).find((f) => f.name === 'sections')
+    const members = (field?.of ?? []).map((m) => m.type)
+    const unclassified = members.filter((m) => [ADDABLE, RARE, RETIRED].filter((l) => l.includes(m)).length !== 1)
+    check(`${typeName}.sections: every block is classified once`, unclassified.length === 0, unclassified.join(', ') || members.length + ' blocks')
+    const lost = RETIRED_BEFORE[typeName].filter((m) => !members.includes(m))
+    check(`${typeName}.sections: retired blocks still render`, lost.length === 0, lost.join(', ') || 'all kept')
+    check(`${typeName}.sections: uses the block menu input`, typeof field?.components?.input === 'function')
+  }
+}
+
 // --- how much lighter did the form actually get? ---------------------------
 const visibleOnGrid = (byName.get('caseStudy')?.fields ?? []).filter(
   (f) => !(typeof f.hidden === 'function' && f.hidden({document: asGrid})),

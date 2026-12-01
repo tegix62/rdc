@@ -31,6 +31,12 @@ import { VISUAL_EDITING } from '../lib/sanity';
     */
     <script is:inline>
       if (window.parent !== window) {
+        // The overlay's own styles (since @sanity/visual-editing 6). Every
+        // rule is scoped to its u- classes, so the site's look is untouched.
+        const l = document.createElement('link');
+        l.rel = 'stylesheet';
+        l.href = '/sanity-visual-editing.css';
+        document.head.appendChild(l);
         const s = document.createElement('script');
         s.type = 'module';
         s.src = '/sanity-visual-editing.js';

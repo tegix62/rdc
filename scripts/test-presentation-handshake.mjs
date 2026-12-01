@@ -208,27 +208,42 @@ console.log(`    overlay state on connect: ${JSON.stringify(before)}`)
 //
 // Exactly what the Edit toggle does; see sanity's PreviewFrame:
 //   const toggleOverlay = useCallback(() => visualEditingComlink?.post('presentation/toggle-overlay'), ...)
+// What the page itself reports after each toggle: it posts
+// visual-editing/toggle {enabled} whenever the overlay turns on or off, and
+// that report is what Studio's Edit button shows. Since @sanity/visual-editing
+// 6 the overlay builds its boxes only once it has something to draw, so the
+// element count no longer tracks on and off; the report does.
+const lastEnabled = () =>
+  page.evaluate(() => {
+    const hits = (window.__log ?? []).filter((l) => l.includes('page -> visual-editing/toggle'))
+    const last = hits[hits.length - 1]
+    return last ? JSON.parse(last.slice(last.indexOf('{'))).enabled : null
+  })
+await page.waitForTimeout(1500)
+const enabledBefore = await lastEnabled()
 await page.evaluate(() => window.__comlink?.post('presentation/toggle-overlay'))
 await page.waitForTimeout(1500)
+const enabledAfterOne = await lastEnabled()
 const off = await overlayState()
 console.log(`    after one toggle:         ${JSON.stringify(off)}`)
 
 await page.evaluate(() => window.__comlink?.post('presentation/toggle-overlay'))
 await page.waitForTimeout(1500)
+const enabledAfterTwo = await lastEnabled()
 const backOn = await overlayState()
 console.log(`    after toggling back:      ${JSON.stringify(backOn)}`)
 console.log()
 
 check('the site has an overlay host element', !!before?.hostExists)
 check(
-  'toggling turns the overlay off',
-  !!off && !!before && off.childCount < before.childCount,
-  `element count went ${before?.childCount} -> ${off?.childCount}`,
+  'the Edit toggle flips the overlay',
+  typeof enabledBefore === 'boolean' && enabledAfterOne === !enabledBefore,
+  `page reported enabled=${enabledBefore}, then ${enabledAfterOne} after one toggle`,
 )
 check(
-  'toggling again turns it back on',
-  !!backOn && !!off && backOn.childCount > off.childCount,
-  `element count went ${off?.childCount} -> ${backOn?.childCount}`,
+  'toggling again flips it back',
+  typeof enabledAfterOne === 'boolean' && enabledAfterTwo === !enabledAfterOne,
+  `page reported enabled=${enabledAfterOne}, then ${enabledAfterTwo} after the second toggle`,
 )
 
 // ---------------------------------------------------------------------------

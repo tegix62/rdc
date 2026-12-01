@@ -142,7 +142,9 @@ function routeOf(file) {
 // document-level click handling; on a live site it is both dead weight and a
 // way for ordinary clicks to stop working.
 // ---------------------------------------------------------------------------
-const overlayFiles = allFiles.filter((f) => path.basename(f) === 'sanity-visual-editing.js')
+// Since @sanity/visual-editing 6 its styles come as a second file,
+// sanity-visual-editing.css, which must not ship either.
+const overlayFiles = allFiles.filter((f) => /^sanity-visual-editing\.(js|css)$/.test(path.basename(f)))
 for (const f of overlayFiles) {
   fail('overlay-file', `shipped ${path.relative(DIST, f)}`)
 }

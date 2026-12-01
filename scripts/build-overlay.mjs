@@ -23,15 +23,19 @@ import {fileURLToPath} from 'node:url'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const outfile = path.join(root, 'public', 'sanity-visual-editing.js')
+// Since @sanity/visual-editing 6 the overlay imports @sanity/ui's stylesheet,
+// so esbuild writes it beside the script. VisualEditing.astro loads both.
+const cssfile = path.join(root, 'public', 'sanity-visual-editing.css')
 
 const enabled = process.env.PUBLIC_SANITY_VISUAL_EDITING === 'true'
 
 if (!enabled) {
   // Remove a file left behind by a previous preview build so it can't be
   // served - or deployed - by a production build.
-  if (existsSync(outfile)) {
-    await rm(outfile)
-    console.log('[overlay] visual editing off - removed stale public/sanity-visual-editing.js')
+  const stale = [outfile, cssfile].filter((f) => existsSync(f))
+  if (stale.length) {
+    for (const f of stale) await rm(f)
+    console.log('[overlay] visual editing off - removed stale ' + stale.map((f) => 'public/' + path.basename(f)).join(', '))
   } else {
     console.log('[overlay] visual editing off - nothing to build')
   }

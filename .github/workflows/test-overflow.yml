@@ -8,7 +8,7 @@ on:
     paths:
       - 'scripts/test-overflow.mjs'
       - '.github/workflows/test-overflow.yml'
-      - 'src/styles/global.css'
+      - 'src/styles/**'
 
 jobs:
   overflow:

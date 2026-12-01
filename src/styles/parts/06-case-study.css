@@ -1,0 +1,1970 @@
+/* Case study pages and their sections (work/[slug].astro, Sections.astro). Imported in order by ../global.css. */
+
+/* Utility: break an element out of .wrap entirely, true edge-to-edge of
+   the viewport regardless of screen width (not just .wrap's own padding). */
+.full-bleed {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+}
+
+/*
+  Matched to .peek__label, since both name a grid of work and there is no
+  reason for the homepage's version and the case study's to disagree.
+
+  opacity: 0.5 is gone with the rest. Opacity standing in for a colour is its
+  own small tell - it says nobody chose the grey, they just turned the black
+  down - and it also compounds against whatever sits behind it.
+*/
+.section-label {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  color: var(--color-gray);
+}
+
+/* Work / case study page */
+/*
+  No top margin. This is the first element on every case study page, directly
+  under the nav, and it is full-bleed - so 24px of margin above it rendered as a
+  white stripe between the nav's navy border and the hero image, on all 13
+  project pages.
+
+  It reads as a rendering fault rather than as spacing, because a full-bleed
+  image that stops short of the thing above it looks broken in a way an inset one
+  does not. The homepage never had it: its hero is `.statement`, which carries no
+  margin, which is why the two pages disagreed.
+*/
+.work-hero {
+  margin-top: 0;
+  background: var(--color-ink);
+}
+
+.work-hero img {
+  display: block;
+  width: 100%;
+  max-width: 1600px;
+  max-height: 80vh;
+  margin-inline: auto;
+  object-fit: cover;
+}
+
+/*
+  SHOW THE WHOLE IMAGE - the hero's one setting, from heroFit in Studio.
+
+  The default above is a band: a definite width, a height ceiling, and
+  object-fit: cover, so the picture is cropped to fill. That is right when the
+  hero is a wide detail and it is the only thing the hero could ever do, which
+  is the problem - DumpStat opens on a fragment of a tee cut off at both edges
+  because nothing could say otherwise.
+
+  Freeing the width is what uncrops it. With width:auto the image renders at
+  its own shape and whichever constraint binds first does the sizing: a wide
+  hero spans to 1600px, a tall one stops at the 80vh ceiling. Nothing is
+  squashed, because the ceiling is applied to the WIDTH as (ceiling x ratio) -
+  see heroRatio in work/[slug].astro.
+
+  object-fit goes back to `contain` rather than being removed: at width:auto
+  the box already IS the picture's shape, so contain is a no-op that cannot
+  crop even if some other rule sets a height later.
+*/
+.work-hero[data-hero-fit='whole'] img {
+  width: auto;
+  max-width: min(100%, calc(80vh * var(--ar, 3)));
+  object-fit: contain;
+}
+
+/* Navy identity band: project title, one-line description, and credits.
+   Sits full-bleed directly under the hero image with no white gap. */
+.work-identity {
+  background: var(--color-navy);
+  padding: var(--space-5) 0;
+}
+
+/* Two adjacent columns rather than two `space-between` rows. The rows put
+   the heading, mark, summary and credits in four separate corners of a
+   72rem container, so short content left a large void down the middle and
+   the summary sat a long way under its own heading. Pairing the text into
+   one column and the mark/credits into another keeps each block readable
+   at its own measure and closes the gap between them. */
+.work-identity__inner {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: 0 var(--space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.work-identity__main h1 {
+  color: var(--color-white);
+  margin: 0;
+  /* Display sizes need the tracking pulled in; the default spacing reads
+     loose once the type is this large. */
+  letter-spacing: var(--track-tight);
+  line-height: var(--lh-flush);
+  text-wrap: balance;
+}
+
+.work-identity__aside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-4);
+  text-align: right;
+}
+
+.work-identity__mark {
+  flex-shrink: 0;
+}
+
+/*
+  --mark-scale carries the area correction - see markStyle in
+  work/[slug].astro for the arithmetic and the measurements behind it. Absent
+  (a tall or square mark, or one whose reference has no dimensions) it is 1
+  and the cap is what it always was.
+*/
+.work-identity__mark img {
+  max-height: calc(7rem * var(--mark-scale, 1));
+  width: auto;
+  filter: brightness(200%) grayscale(100%);
+  mix-blend-mode: screen;
+}
+
+@media (max-width: 40rem) {
+  .work-identity__mark img {
+    /* The same area correction, against the phone's smaller cap - which is
+       why it travels as a scale rather than as a length. */
+    max-height: calc(4.5rem * var(--mark-scale, 1));
+    /* Sharing a row with the title now, so a wide mark must not squeeze it
+       into a column of one word per line. */
+    max-width: 30vw;
+  }
+
+  /*
+    The title shrinks when it is sharing its row with a mark - and ONLY
+    then, via :has(). A mark-less title keeps the full 3.5rem: this is a
+    layout accommodation, not a new rule for mobile titles in general.
+
+    MEASURED, not guessed. Putting the mark beside the title took the
+    title's column from 334px down to 226px (the mark plus the column gap),
+    and at 3.5rem in the real Inter Tight bold, two of the six live case
+    studies wrapped to a second line where they used to be one - "Chateau
+    Seven" and "Two Point Oh" - which is what looked broken and left a tall
+    empty-feeling gap before the summary. The other four already wrapped at
+    the OLD full-width column, so they are not a regression here.
+
+    2rem was chosen by sweeping real render output in that 226px column
+    with the actual Inter Tight Variable font file, not the system font a
+    quick check would substitute: "Chateau Seven" is the tightest of the
+    six and first goes single-line at 2.0625rem. 2rem clears that with a
+    margin, rather than sitting on the exact pixel where it started
+    passing - which would be one font hinting difference from breaking
+    again. Titles longer than these six may still wrap at 2rem, same as
+    they always could at 3.5rem; nothing here promises every title fits
+    one line, only that the SAME titles that fit before still do.
+
+    Trade-off worth knowing: 2rem sits below h3 (2.5rem), so a page's own
+    title is now smaller than a section heading further down the same
+    page, on this one path. Revisit if that reads as backwards in practice
+    - the alternative is loosening the mark (a lower max-width/max-height
+    above) rather than the type.
+  */
+  .work-identity__inner:has(.work-identity__mark) .work-identity__head h1 {
+    font-size: var(--t-lg);
+    line-height: var(--lh-tight);
+  }
+}
+
+.work-identity__summary {
+  /* Sized by reading measure - roughly 70 characters - rather than by what
+     is left over in the column. */
+  max-width: 34rem;
+  margin: var(--space-3) 0 0;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: var(--t-base);
+  line-height: var(--lh-prose);
+}
+
+/*
+  The summary is a container now, not a paragraph.
+
+  It became rich text so it could hold a link, and rich text arrives as one
+  or more <p> elements. Those inherit the colour and size set above; what
+  they bring with them is the browser's default paragraph margin, which
+  would space the block out twice - once by the margin above and once
+  inside. So the gap between paragraphs is stated here, and the last one
+  does not add to whatever follows the summary.
+*/
+.work-identity__summary p {
+  margin: 0 0 var(--space-2);
+}
+
+.work-identity__summary p:last-child {
+  margin-bottom: 0;
+}
+
+/* The one number a prospective client scans for, so it reads at heading
+   weight rather than as another line of the summary. Sits on the same
+   left edge as everything else in the column. */
+.work-identity__stat {
+  margin: var(--space-3) 0 0;
+  font-size: var(--t-base);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-tight);
+  color: var(--color-white);
+}
+
+.work-identity__credits {
+  flex-shrink: 0;
+}
+
+.work-identity__credits p {
+  margin: 0.15rem 0;
+  font-size: var(--t-base);
+  line-height: var(--lh-prose);
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.work-identity__credits strong {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/*
+  Links in the navy band, which were INVISIBLE.
+
+  The global rule is `a { color: var(--color-navy) }`, this band's background is
+  navy, and an <a> matches that rule rather than the light colour set on the <p>
+  around it. So any credit with a URL rendered as navy on navy: present in the
+  markup, selectable, completely unreadable. On screen it looked like the name
+  had simply not been entered - "Audio Engineer —" followed by nothing - which
+  is how Chris found it.
+
+  Precisely the failure the accent band already guards against (see .work-band a
+  above), and the same one readableOn() exists for. Principal Type had been
+  patched on its own; the credits beside it had not, which is what a per-element
+  fix buys you. So this is scoped to the whole band: any link added in here
+  later is legible by default.
+
+  The underline is load-bearing, not decoration - once a link is the same colour
+  as the text around it, nothing else says it is a link.
+*/
+.work-identity a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (max-width: 40rem) {
+  /*
+    TIGHTENING THE BAND, measured rather than eyeballed.
+
+    At 390 it stood 411px tall, and the content in it came to about 220:
+    96px of that was the band's own padding and 96 more was the four 24px
+    gaps between blocks, so nearly half the band was space. On a desktop
+    that space is proportionate to a 1448px measure; on a phone the same
+    numbers against a 358px column read as a page that has not started yet.
+
+      padding   48 -> 32 each side
+      row-gap   24 -> 16
+
+    Which lands the band around 347px for the same content - a sixth
+    shorter, with nothing made smaller. The type is untouched on purpose:
+    what read as loose here was the space, and shrinking the words to fix
+    space is how a phone layout ends up unreadable as well as tight.
+  */
+  .work-identity {
+    padding: var(--space-4) 0;
+  }
+
+  .work-identity__inner {
+    padding: 0 var(--space-2);
+  }
+
+  /*
+    On phones the client's mark moves UP beside the title.
+
+    It lives in __aside with the credits because on desktop that is exactly
+    what it is - a right-hand column. Stacking that column on a phone put
+    the mark below the summary paragraph, a long way from the name it
+    belongs to, which is what this fixes.
+
+    display:contents dissolves both wrappers into the single grid, so the
+    title and the mark can share a row while each stays in the markup where
+    it makes sense. No duplicated element, and nothing reordered for a
+    screen reader - the reading order is still title, summary, mark,
+    credits.
+
+    Only __head and __mark are placed explicitly. Everything else
+    auto-places from row 2 downwards, so the layout does not care which of
+    the optional fields - summary, stat, credits, principal type -
+    a given case study actually has.
+  */
+  .work-identity__inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    column-gap: var(--space-3);
+    row-gap: var(--space-2);
+  }
+
+  .work-identity__main,
+  .work-identity__aside {
+    display: contents;
+  }
+
+  .work-identity__head {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .work-identity__mark {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    /* Centred on the title block rather than top-aligned: a title that
+       wraps to two lines would otherwise leave the mark hanging off the
+       first one. */
+    align-self: center;
+  }
+
+  .work-identity__summary,
+  .work-identity__stat,
+  .work-identity__credits {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+
+  /*
+    The grid's row-gap owns the vertical rhythm now. These margins were
+    internal to __main while it was a single grid item; as siblings they
+    add to the gap instead, spacing the column out twice.
+  */
+  .work-identity__summary,
+  .work-identity__stat {
+    margin-top: 0;
+  }
+
+  .work-identity__summary {
+    max-width: none;
+  }
+
+  .site-footer {
+    padding-top: var(--space-4);
+  }
+
+  /*
+    Stays a ROW on a phone. It was stacked into a column here, which was right
+    while this row held the wordmark and a sentence of copy - a paragraph
+    beside a 100px logo on a 358px line is two cramped columns. It now holds
+    the wordmark and the social links, which is the one pair that wants to be
+    side by side: the mark on the left, where to follow it on the right,
+    filling a line that was otherwise half empty. The blurb moved to its own
+    row, so nothing here needs the stack any more.
+  */
+  .site-footer__top {
+    padding-bottom: var(--space-4);
+  }
+
+  .site-footer__bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
+}
+
+/* The accent-color band wrapping a case study's flexible content blocks. */
+.work-band {
+  background: var(--work-accent, transparent);
+  padding: var(--space-5) 0;
+  /*
+    Set alongside --work-accent in work/[slug].astro, chosen by luminance from
+    the accent itself. Falls back to the inherited ink when a project has no
+    accent, which is also when the band has no background to contrast with.
+  */
+  color: var(--work-accent-fg, inherit);
+}
+
+/*
+  Everything inside follows the band rather than the site default. Headings and
+  prose set their own colour, so without this the band's text colour applied to
+  loose text and nothing else - which on a dark accent is the worst outcome:
+  some of the copy legible and some of it not.
+*/
+.work-band :is(h1, h2, h3, h4, h5, h6, p, li, blockquote, figcaption, .prose, .prose *) {
+  color: inherit;
+}
+
+/* Links keep their underline to stay distinguishable once they are the same
+   colour as the surrounding text. */
+.work-band a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/*
+  ONE GAP, HORIZONTAL AND VERTICAL.
+
+  The space between two images in a row was 24px and the space between two
+  rows was 96px - 48px of flex gap here plus another 48px of padding on the
+  rule below, stacking without either knowing about the other. Four to one.
+
+  That ratio is what made the band read as a stack of separate rows rather
+  than one field of work. On the reference Chris brought (Pentagram's National
+  case study) the vertical and horizontal gutters are the same, which is
+  exactly what makes a page of loose images read as a grid.
+
+  Equal now, from the same variable the rows use, so the two cannot drift
+  apart again. The row gap stays --space-3 rather than moving to a new name,
+  because --row-cap's arithmetic counts gaps in --space-3 and a second name
+  would be one more thing to keep in step.
+
+  What this genuinely gives up: 96px said "a new thought starts here", and a
+  Media Row is an authored group. At 24px the band is continuous and the
+  grouping is carried by the images alone. That is the trade the reference
+  makes too.
+*/
+.work-band__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: 0 var(--space-3);
+}
+
+/*
+  A section heading inside the band is an ANNOTATION on the work, not a
+  headline competing with it.
+
+  Every one of these carries .t-h3 - 2.5rem, the site's third display size,
+  chosen when these blocks were the page's own content. In the band they sit
+  directly above the work, and at 2.5rem the heading is the loudest thing in
+  the entry: the eye lands on the words before the picture they are
+  describing, which inverts what a case study is for.
+
+  The reference sets its entry heads a couple of steps under the plate and
+  lets space do the separating - which is also what .section-label already
+  does elsewhere on this site. This is the same move without going all the way
+  to a 0.75rem micro-label: still unmistakably a heading, no longer the
+  subject. Tighter tracking because display letterspacing is drawn for 2.5rem
+  and reads loose at half that.
+
+  Scoped to .work-band__inner so the same blocks used on an ordinary page,
+  where they ARE the content, keep the display size.
+*/
+.work-band__inner .work-section :is(h2, h3).t-h3,
+.work-band__inner .work-section > h2 {
+  font-size: var(--t-base);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-tight);
+  margin-bottom: var(--space-2);
+}
+
+/*
+  Case study sections, separated by air alone.
+
+  There was a hairline here, on the reasoning that the catalog reference
+  builds its entries out of rules. It does - but its rules are drawing a
+  GRID, boxing a plate against its citation and its neighbours, and this band
+  is a single column of full-width blocks where the same line has nothing to
+  bound. It ended up reading as a horizontal scratch across the accent every
+  few screens rather than as structure.
+
+  The air stays and does the whole job - but it is now the flex gap ALONE.
+  This padding used to sit on top of it, so the interval was 96px while the
+  gap between two images in the same row was 24px, and nothing in either rule
+  mentioned the other. Removed rather than reduced: two independent sources
+  for one measurement is how they got four to one apart in the first place.
+*/
+
+@media (max-width: 40rem) {
+  .work-band__inner {
+    padding: 0 var(--space-2);
+    /* Same rule as the desktop: one gap, matching the one between images in
+       a row, so the band reads as a field at every width. */
+    gap: var(--space-3);
+  }
+}
+
+.work-section img {
+  width: 100%;
+  display: block;
+}
+
+/*
+  The full-image section, which until now was full in name only.
+
+  It renders at width={2000} with sizes="100vw", but it had NO css at all, so
+  it inherited width:100% inside .work-band__inner - max-width 72rem, minus
+  padding. It has been capping at roughly 1104px, which also made the sizes
+  attribute a lie: browsers were picking a 2000px candidate for a slot barely
+  half that wide. Making it genuinely full-bleed fixes the layout and the
+  wasted bytes in the same move.
+
+  Bounded on BOTH axes - full-bleed width, --plate-fit height - and width:auto
+  is what lets the shorter constraint win. A wide plate spans the viewport; a
+  tall one stops at 85vh and centres, rather than running off the bottom of
+  the screen.
+
+  Nothing is cropped. object-fit:cover would keep every plate edge-to-edge at
+  the cost of cutting into the work, and on a page whose subject IS the work
+  that is the wrong trade - the reference reproduces its plates whole for the
+  same reason. The consequence to know: on a very wide display a landscape
+  plate stops short of the edges once its height caps. That is the principle
+  doing its job, not a bug.
+*/
+.work-section--full {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+}
+
+/*
+  The default: fill the bleed. A tall plate stays commanding and is scrolled.
+*/
+.work-section--full img {
+  width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+/*
+  Capped only when the plate can afford it - set by Sections.astro from the
+  image's real shape, or overridden per section in Studio.
+
+  width:auto is what makes the cap keep the aspect ratio: it lets whichever
+  constraint binds first do the sizing, so a wide plate spans the viewport
+  and stops at 85vh rather than being squashed or cropped to get there.
+*/
+.work-section--full[data-plate-fit] img {
+  width: auto;
+  max-width: 100vw;
+  max-height: var(--plate-fit);
+}
+
+/*
+  STILL NOT giving these images width:auto.
+
+  A previous version did, on the theory that the plate rule should apply
+  everywhere. Measured against the real DumpStat page it was clearly wrong:
+  width:auto stops an image at its intrinsic size, so every source narrower
+  than its column shrank away from the column edges and left the accent band
+  showing around it. The page went from a set of images to a set of stamps
+  floating in red. They keep width:100% and fill their column.
+
+  BUT THE OTHER HALF OF THAT REASONING EXPIRED. It said these images "sit in
+  columns that are already a fraction of the page, so they were never the
+  thing at risk of filling a screen". That was true while the band was 72rem
+  and an Image + Text column was about 540px. Breaking those sections out to
+  --wide-room made the column roughly 700px, and a portrait image at 700px
+  wide is over 900px tall - taller than a laptop viewport. Chris hit exactly
+  that on a Surface Pro, whose 3:2 screen is short for its width.
+
+  So there IS a cap now, and it is expressed as a max-WIDTH rather than a
+  max-height. Height is what needs bounding, but capping height directly
+  against a definite width squashes the picture, and freeing the width with
+  width:auto brings the stamps back. Since width = height x ratio, capping
+  the width at (cap x ratio) caps the height at the cap exactly - with the
+  ratio preserved, and with width:100% still filling any column narrower than
+  that. --ar comes from Sections.astro.
+
+  margin-inline:auto centres the image in its track once the cap bites,
+  rather than leaving it hard against one edge of a column it no longer
+  fills.
+*/
+/*
+  Not on a phone. There the section is one column at the full width of the
+  band, the image is not sharing a row with anything, and the height is
+  scrolled past rather than competing for the screen. Capping there only
+  inset the image from edges it was correctly filling - measured, a very tall
+  image went from 358px wide to 319px for no gain. 40.0625rem is 641px, the
+  first width the phone rules stop applying at.
+*/
+@media (min-width: 40.0625rem) {
+  .work-section--image-text > img {
+    max-width: calc(var(--image-text-fit) * var(--ar, 3));
+    margin-inline: auto;
+  }
+
+  /*
+    Standing alone, it takes the STANDALONE PLATE's ceiling.
+
+    --image-text-fit is held below --plate-fit for one stated reason: the
+    picture shares its row with a paragraph, and 76vh of picture beside a
+    paragraph is a section you cannot take in. With no paragraph that reason
+    is gone, and holding the lower ceiling would make a picture placed on its
+    own smaller than the identical picture placed full-bleed - a difference
+    with nothing behind it.
+
+    The video frame gets the same treatment: it is the same object in the
+    same slot, and only the source differs.
+  */
+  .work-section--image-text.is-alone > img,
+  .work-section--image-text.is-alone > .work-video-frame {
+    max-width: calc(var(--plate-fit) * var(--ar, 3));
+    margin-inline: auto;
+  }
+}
+
+/*
+  A row of plates shares ONE HEIGHT, and each plate is as wide as its own
+  proportions make it.
+
+  These were 1fr grid columns with `width: 100%` images, which fixes the wrong
+  dimension: every plate got the same WIDTH, so its height fell out of its own
+  aspect ratio. Three flyers of three shapes therefore ended at three
+  different heights, ragged along the top and the bottom, which reads as
+  broken alignment rather than as varied artwork - and the more the ratios
+  differ, the more it looks like a mistake. A gallery wall, a contact sheet
+  and a type specimen all do the opposite: common height, widths that vary
+  honestly. A wide flyer IS wider.
+
+  THE MECHANISM. Each plate is a flex item with `flex-basis: 0` and a
+  `flex-grow` equal to its own aspect ratio, set inline by Sections.astro from
+  the pixel dimensions Sanity encodes in the asset reference (so it costs no
+  request and causes no layout shift). Flex distributes ALL the free space -
+  basis is zero, so the whole row is free space - in proportion to the grow
+  factors. Plate i therefore gets width k x ratio(i), and its natural height
+  is width / ratio = k: the same k for every plate in the row, exactly, at
+  every viewport width, with no cropping and no distortion. Gaps come off the
+  top and only change k.
+
+  Note this is emergent, not enforced: nothing here says `height`. The row is
+  level because the arithmetic makes it level, which is why it survives
+  resizing, wrapping text, and images that load late.
+*/
+.work-section--two-up,
+.work-section--three-up,
+.work-section--achievements__images,
+.media-row__items {
+  display: flex;
+  align-items: flex-start;
+  /*
+    Inert while every item grows - there is no free space to distribute - and
+    load-bearing the moment one does not. See the self-hosted video rule
+    below, where the items are content-sized and would otherwise pack left.
+  */
+  justify-content: center;
+  gap: var(--space-3);
+  /*
+    The one thing the flex algorithm will not do for itself: bound k.
+
+    k is (row width - gaps) / (sum of ratios), which runs away when the ratios
+    are small - two 1:2 portraits sum to 1.0, so a 1000px row would set them
+    1000px TALL, taller than the screen and against the same rule the
+    full-bleed plate follows. Capping the row's width at (sum x max height +
+    gaps) caps k at the max height exactly, because k is linear in the width.
+    --row-ar and --row-n are written inline per section.
+
+    A row of ordinarily-wide plates never reaches this width, so the cap is
+    inert wherever it isn't needed.
+  */
+  --row-cap: calc(
+    var(--row-ar, 3) * var(--row-max) + (var(--row-n, 3) - 1) * var(--space-3)
+  );
+  /*
+    How much room the row is ALLOWED, before the cap has its say. The band's
+    imagery measure where there is one (--wide-room, set on
+    .work-band__inner), the container's own width anywhere else - these blocks
+    also render on ordinary pages, which have no band to break out of.
+  */
+  --row-room: var(--wide-room, 100%);
+  /*
+    A definite width, not `width: 100%` plus `max-width`. Two reasons.
+
+    .work-band__inner is itself a column flex container, and a flex item with
+    auto cross-axis margins does not stretch - it shrink-to-fits. Measured,
+    that took the row to 856px of a 1104px band and sized it from the images'
+    intrinsic pixels rather than the ratios. A definite width restores the
+    stretch.
+
+    And resolving the min() into a variable is what lets the margins centre a
+    row that has BROKEN OUT of the band. Auto margins cannot go negative, so
+    they can centre a row inside its container but never one wider than it.
+    Halving the difference by hand does both: it is zero when --row-room wins
+    (the row fills its room) and positive when the cap wins (centred inside
+    it), and it goes negative exactly when the room is wider than the band.
+  */
+  --row-w: min(var(--row-room), var(--row-cap));
+  width: var(--row-w);
+  margin-left: calc(50% - var(--row-w) / 2);
+  margin-right: calc(50% - var(--row-w) / 2);
+}
+
+/*
+  Pictures are not prose, and should not be stuck to the prose measure.
+
+  .work-band__inner is 72rem because that is a comfortable line length, and
+  everything inside inherited it for no better reason than being in there - so
+  three flyers sat in 1104px of a 1512px screen with a quarter of the window
+  empty on either side. Full-bleed plates already break out; the other picture
+  blocks are the same kind of object and get the same permission, stopping
+  short of the edge so the two treatments stay distinguishable.
+
+  So the band carries THREE measures, and which one a block takes says what
+  kind of block it is:
+
+    72rem              text, and anything that is mostly text
+    --wide-room        pictures: plate rows, image + text, achievements
+    100vw              a single full-bleed plate
+
+  100rem is the far end, so a very wide display gets bigger imagery rather
+  than endlessly wider imagery.
+
+  Only from 64rem up. Below that these blocks stack, and 100vw arithmetic on a
+  phone is how a page gets a horizontal scrollbar.
+
+  Declared on the band rather than per block so there is one number to change,
+  and so a block only has to opt in by using it.
+
+  .page-sections IS THE SAME KIND OF CONTAINER. It holds the same Page Builder
+  blocks on the Video and Collage pages, and it did not declare this - so a
+  Media Row there fell back to 100% of the 72rem text column. Measured on the
+  preview before this changed: a row on a case study was 1376px wide at a
+  1440px window (32px from each edge), and on /video 1104px (168px from each
+  edge); at 1920px, 1600px against 1104px. The same blocks, built by the same
+  code, two different widths, because one container declared the picture
+  measure and the other did not.
+
+  The breakout arithmetic needs the container centred on the window, which
+  .page-sections is: it sits in .wrap, which is centred with symmetric padding.
+  It does not need the band's accent colour or anything else, so the two share
+  one declaration and cannot drift apart.
+*/
+@media (min-width: 64rem) {
+  .work-band__inner,
+  .page-sections {
+    --wide-room: min(100vw - 2 * var(--space-4), 100rem);
+  }
+}
+
+/*
+  Opting in. Centring a block WIDER than its container needs the difference
+  halved by hand, because auto margins cannot go negative - the same
+  arithmetic the rows do with --row-w, without the height cap, since these
+  blocks are not solving for a common height.
+*/
+.work-band__inner > .work-section--image-text {
+  width: var(--wide-room, 100%);
+  margin-left: calc(50% - var(--wide-room, 100%) / 2);
+  margin-right: calc(50% - var(--wide-room, 100%) / 2);
+}
+
+/*
+  Image + Text breaks out for the sake of the image half; the text half must
+  not come with it. At the widest room its 1fr column is nearly 800px, which
+  is a 150-character line - so the column keeps the measure the block was
+  getting for free when the whole thing was 72rem wide.
+*/
+.work-section--image-text .work-section__text {
+  max-width: 42rem;
+}
+
+/*
+  Two plates get a taller ceiling than three, having half the row each rather
+  than a third of it.
+
+  Set high on purpose. This is a SAFETY VALVE, not a size: a ceiling that
+  binds in ordinary cases just makes every row smaller than the band it sits
+  in, for nothing. Measured against the 1104px band at 900px tall, three 4:5
+  flyers want a 452px common height and the first draft of these numbers
+  capped them to 384 - a row 944px wide inside a 1104px band, which is the
+  cap solving a problem the row did not have.
+
+  THIS IS THE WIDTH KNOB, and there is no other one. In a level row, width
+  and height are the same number: the row is (sum of ratios) x k wide and k
+  tall, so more width is more height, exactly proportionally. Giving the rows
+  more ROOM (above) does nothing on its own if the ceiling stops them at the
+  old size - so these went up with it. Raised again and the rows grow taller
+  as they widen; lowered and they shrink both ways. Nothing here can widen a
+  row without also making it taller, which is not a limitation of the code
+  but of what a level row is.
+
+  Held below --plate-fit deliberately. A full-bleed plate is the largest
+  thing on the page and a row of three supporting pieces should not rival it.
+*/
+.work-section--two-up {
+  --row-max: min(68vh, 44rem);
+}
+
+.work-section--three-up {
+  --row-max: min(62vh, 40rem);
+}
+
+.work-section__plate,
+.media-row__item {
+  flex-basis: 0;
+  /* --ar is written inline per plate: its aspect ratio. Read here rather than
+     set as flex-grow directly, so a media query can take it back - see the
+     note in Sections.astro. */
+  flex-grow: var(--ar, 1);
+  min-width: 0;
+}
+
+/*
+  A PANEL BEHIND A ROW - how odd-shaped work reaches an edge.
+
+  A lone portrait piece cannot fill the measure at any size; neither can
+  three phone-shaped clips. Measured: 4:5 alone reaches 38%, 9:16 three
+  across reaches 68%. Cropping them is wrong, because the shape is the work.
+  So the picture stops short, and a page of blocks that stop short at
+  different places is the thing that stops adding up.
+
+  The panel moves the job. It takes the measure itself and the pictures sit
+  inside it at their own shape - so the EDGE is reached by the panel, and the
+  space around the work reads as presented rather than as a shortfall. It is
+  the device on the Pentagram case study Chris sent: three portrait phone
+  screenshots on a light ground, spanning the column.
+
+  --row-room is redefined to the panel's own content box, which is what makes
+  everything inside keep working untouched. An aspect-driven row still solves
+  for one height and centres itself; an equal-slots row still divides the
+  room. The room is simply the panel now. Nothing else had to learn about
+  this.
+
+  The width/margin pair is the same breakout arithmetic the rows do, for the
+  same reason: auto margins cannot go negative, so centring something wider
+  than its container means halving the difference by hand.
+*/
+.media-row__panel {
+  width: var(--wide-room, 100%);
+  margin-left: calc(50% - var(--wide-room, 100%) / 2);
+  margin-right: calc(50% - var(--wide-room, 100%) / 2);
+  padding: var(--space-4);
+  /* The row inside fills the panel's content box rather than the band's. */
+  --row-room: 100%;
+}
+
+/*
+  Two grounds, and they are deliberately not "a colour".
+
+  A case study band already carries the project's accent, so a panel that
+  took another hue would be a second colour decision competing with it. These
+  are a pale neutral and a near-black - the two that read as STOCK, a sheet
+  the work is presented on, at any accent behind them.
+*/
+.media-row__panel[data-panel='light'] {
+  background: var(--color-gray-light);
+}
+
+.media-row__panel[data-panel='dark'] {
+  background: var(--color-ink);
+}
+
+/*
+  A caption on a dark panel has to come with it, or it is grey on near-black.
+*/
+.media-row__panel[data-panel='dark'] .media-row__item figcaption {
+  color: color-mix(in srgb, var(--color-white) 70%, var(--color-ink));
+}
+
+/*
+  ON A PANEL, THE PANEL IS THE MATTE.
+
+  .work-video-frame stands a black ground behind a clip, which is right
+  everywhere else: against a project's accent colour, black framing reads as
+  a screen. Inside a panel it is a second ground fighting the first - Chris's
+  three Two Point Oh clips came out as black boxes sitting on a light grey
+  sheet, with the portrait video letterboxed inside the black.
+
+  Two grounds is one too many, and the panel is the one that was chosen. So
+  the frame stops painting and the panel shows through: a clip narrower than
+  its slot is matted by the sheet it is presented on, which is the entire
+  idea of putting it on a sheet.
+
+  Scoped to the panel deliberately. A video row with no panel keeps the black
+  frame it has always had.
+*/
+.media-row__panel .work-video-frame {
+  background: transparent;
+}
+
+@media (max-width: 40rem) {
+  /*
+    Less inset on a phone, where the panel's padding is a larger share of a
+    much narrower screen - 32px each side of a 390px screen is a sixth of it.
+  */
+  .media-row__panel {
+    padding: var(--space-3);
+  }
+}
+
+/*
+  EQUAL SLOTS - the other way a row can divide its width.
+
+  The default above gives each item a width from its own shape, so a wide
+  photo beside a tall one splits the row 69/31, and a row of tall items pulls
+  in narrower than a row of wide ones. It never crops, which is right for work
+  whose edges matter.
+
+  This is the opposite discipline, and it is why a page of loosely shaped
+  images can read as a grid: every slot the same width, every row the same
+  width, whatever is in them.
+
+  --cell-ar is the slot's shape, and it arrives already decided - see
+  cellAspect() in Sections.astro. By default it is the WIDEST item's ratio,
+  so no picture ends up shorter than the row it is in; a named shape (4:5 for
+  phone-shaped video, say) overrides that when one is wanted. What matters
+  here is only that every slot gets the same one.
+
+  A fixed slot forces a choice, and data-fit carries it:
+
+    fill   the item covers the slot and is cropped - right for photography
+    fit    the item sits inside at its own shape, with the band showing
+           through either side. That space is the design rather than a gap -
+           the same idea as videoPosterBackground padding a small logomark
+           inside a block so it reads as presented rather than as a crop.
+
+  NOT IN A STRIP, AND THAT IS THE ONLY EXCEPTION. A strip sizes every item
+  from a shared shelf height and lets the row overflow, so imposing a slot
+  there would fight its own sizing.
+
+  BUT A STRIP IS ONLY A STRIP ON A PHONE. The class is in the markup at
+  every width; the rules that make it scroll sideways all live inside
+  `@media (max-width: 40rem)`. So `:not(.is-strip)` alone took equal slots
+  away from three- and four-item rows on the DESKTOP too, where they are
+  ordinary rows and the class means nothing - measured, a four-up at 1512
+  went from four equal slots to 342, 330, 352, 352. The block below hands
+  them back above the breakpoint, which is the one place the exclusion was
+  never meant to reach. Caught by test-media-row-slots, which is what it is
+  for.
+
+  This used to be `@media (min-width: 40.0625rem)`, which said something
+  different and wrong: that equal slots are a desktop idea. A pair stays a
+  pair on a phone - it is the one row that neither stacks nor becomes a
+  strip - so a pair with Equal slots set was silently falling back to
+  aspect-driven widths at 390px. Measured on Two Point Oh: two photographs
+  set to fill came out 178 and 156 wide, side by side, unequal, on a page
+  whose whole point is that they are not. Chris photographed it.
+*/
+.media-row__items.has-slots:not(.is-strip) {
+  /* --row-cap exists to stop an aspect-driven row running away vertically.
+     Here the height comes from the slot shape, so there is nothing to cap
+     and the row simply takes the room it is given. */
+  --row-w: var(--row-room);
+}
+
+/* Names the parent so it outranks both .media-row__item's aspect-driven
+   grow and .media-row__item--video's flex: 0 1 auto. */
+.media-row__items.has-slots:not(.is-strip) > .media-row__item {
+  flex: 1 1 0;
+  aspect-ratio: var(--cell-ar, 3 / 2);
+}
+
+.media-row__items.has-slots:not(.is-strip) > .media-row__item > img,
+.media-row__items.has-slots:not(.is-strip) > .media-row__item .work-video-frame,
+.media-row__items.has-slots:not(.is-strip) > .media-row__item .video,
+.media-row__items.has-slots:not(.is-strip) > .media-row__item .video__el {
+  width: 100%;
+  height: 100%;
+}
+
+/*
+  Above the phone breakpoint a strip is not a strip, so the exclusion above
+  has nothing to exclude and the row is an ordinary equal-slots row. Same
+  declarations, and they are repeated rather than shared because the only
+  way to share them would be to write the exclusion into a media query the
+  strip's own sizing does not live in.
+*/
+@media (min-width: 40.0625rem) {
+  .media-row__items.has-slots.is-strip {
+    --row-w: var(--row-room);
+  }
+
+  .media-row__items.has-slots.is-strip > .media-row__item {
+    flex: 1 1 0;
+    aspect-ratio: var(--cell-ar, 3 / 2);
+  }
+
+  .media-row__items.has-slots.is-strip > .media-row__item > img,
+  .media-row__items.has-slots.is-strip > .media-row__item .work-video-frame,
+  .media-row__items.has-slots.is-strip > .media-row__item .video,
+  .media-row__items.has-slots.is-strip > .media-row__item .video__el {
+    width: 100%;
+    height: 100%;
+  }
+
+  .media-row__items.has-slots.is-strip > .media-row__item .video__el {
+    max-height: none;
+    max-width: none;
+  }
+
+  .media-row__items.has-slots.is-strip[data-fit='fill'] > .media-row__item > img,
+  .media-row__items.has-slots.is-strip[data-fit='fill'] > .media-row__item .video__el {
+    object-fit: cover;
+  }
+
+  .media-row__items.has-slots.is-strip[data-fit='fit'] > .media-row__item > img,
+  .media-row__items.has-slots.is-strip[data-fit='fit'] > .media-row__item .video__el {
+    object-fit: contain;
+  }
+}
+
+/*
+  IN A SLOT, THE SLOT IS THE AUTHORITY.
+
+    --video-fit caps a clip's height at 65vh so a video never takes the whole
+    screen, and that is right everywhere a video sizes itself. It is wrong
+    inside an equal slot, where the height is already decided by a shape
+    somebody authored - and max-height beats height, so the rule above was
+    quietly losing to it.
+
+  Measured at 1512x900: three clips in 9:16 slots got 467x830 cells and sat
+  467x585 inside them, 245px short, with the gap reading as a mistake.
+
+  How close this came to shipping unnoticed: the tallest shape the Studio
+  field offers is 4:5, and three across at 4:5 gives a 583px cell against a
+  585px cap. It fits by TWO PIXELS. Two clips across at 4:5 - the pair
+  Chris is most likely to make next - wants 890px and would have been
+  capped at 585.
+
+  Width goes with it. Its cap is expressed as --video-fit x 16/9, which is
+  the same number wearing a different hat.
+*/
+.media-row__items.has-slots:not(.is-strip) > .media-row__item .video__el {
+  max-height: none;
+  max-width: none;
+}
+
+.media-row__items.has-slots:not(.is-strip)[data-fit='fill'] > .media-row__item > img,
+.media-row__items.has-slots:not(.is-strip)[data-fit='fill'] > .media-row__item .video__el {
+  object-fit: cover;
+}
+
+.media-row__items.has-slots:not(.is-strip)[data-fit='fit'] > .media-row__item > img,
+.media-row__items.has-slots:not(.is-strip)[data-fit='fit'] > .media-row__item .video__el {
+  object-fit: contain;
+}
+
+/* Content-sized, taking no share of the row. Was an inline `flex: 0 1 auto`,
+   which no stylesheet could adjust; a class can be. */
+.media-row__item--video {
+  flex: 0 1 auto;
+}
+
+.work-section__plate img,
+.media-row__item img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/*
+  A self-hosted video sizes ITSELF, so it takes no share of the row: it sits
+  at its own width with exactly the gap beside it, and the row simply does not
+  use width it has no way to fill. Such rows stay level because every clip is
+  capped by the same --video-fit, not because anything here aligned them.
+
+  See .media-row__item--video above for the declaration, and
+  isSelfHostedVideo() in Sections.astro for the whole reasoning - including
+  why it must still SHRINK. This kept a :has() copy as a second path; the
+  class made that redundant, and a rule that only duplicates another is a rule
+  that will one day disagree with it.
+*/
+
+/*
+  A caption hangs BELOW the shared height rather than joining it.
+
+  Only Media Row has captions, and a figure's height is its media plus its
+  caption - so two captions of different lengths would put the pictures above
+  them at different heights again, which is the exact bug this is fixing, one
+  level up. flex-start keeps every figure hung from the same top edge, and
+  since the media is level the captions all start on the same line and simply
+  run to different depths.
+*/
+.media-row__item {
+  align-self: flex-start;
+}
+
+@media (max-width: 40rem) {
+  /*
+    One per row on a phone, so there is no shared height to solve for. Back to
+    full width and natural height - a common height across stacked plates
+    would only make the narrow ones small for no gain.
+
+    display:block rather than a flex column on purpose: in a column, basis and
+    grow act on the HEIGHT, and grow is set inline, where this stylesheet
+    could not override it.
+  */
+  /*
+    A ROW STAYS A ROW ON A PHONE.
+
+    These used to go to one plate per row, on the ordinary reasoning that
+    phones stack. It is the wrong reasoning for this particular block, because
+    a two-up or three-up is not an accident of available width - it is an
+    authored grouping. Three flyers together say "these are a set"; the same
+    three at full width, a screen apart, say nothing except that there are
+    three of them, and turn one glance into three scrolls. On a case study
+    with several of these that is most of the page's length, spent unsaying
+    what the layout was for.
+
+    They shrink instead. The justified-row arithmetic doesn't care how wide
+    the row is - it solves for a common height at any width - so the plates
+    just get smaller and stay level. Small is the correct trade here: a
+    grouping you can take in beats a plate you can measure. The Portfolio grid
+    and More Work already carry three columns on a phone for the same reason.
+
+    Only the width/centring calculation is undone, since there is no breakout
+    to centre at this size.
+  */
+  .is-strip {
+    /*
+      A STRIP THAT SCROLLS SIDEWAYS - for rows of three or more only.
+
+      Fitting the whole row into 390px kept the grouping and cost the work:
+      three flyers came out 117px wide, which is a thumbnail, not a poster.
+      Sizing by HEIGHT instead and letting the row overflow keeps both - the
+      plates are legible AND still a set, and the cut-off edge of the next one
+      is what says there is more, which a fitted row cannot say.
+
+      The row breaks out to the full viewport so it can run edge to edge:
+      inside the band's padding, a strip would start and end 16px in, which
+      reads as a boxed carousel rather than a shelf continuing past the page.
+      The padding moves onto the strip itself so the first plate still lines
+      up with the text above it, and scroll-padding keeps that alignment when
+      snapping.
+
+      `auto`, not `scroll`: a row whose plates happen to fit stays an ordinary
+      row with no scrollbar and nothing to swipe.
+
+      Snap is `proximity`, not `mandatory` - mandatory fights a flick that was
+      meant to go two plates along.
+    */
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    margin-right: calc(50% - 50vw);
+    padding-inline: var(--space-2);
+    gap: var(--space-2);
+    overflow-x: auto;
+    /*
+      START AT THE START.
+
+      The desktop rule centres the row, which is right when a row of
+      content-sized items has slack to spare and catastrophic once the same
+      row overflows: a centred flex line hangs off BOTH edges, and the
+      overflow at the start is not reachable by scrolling - scrollLeft is
+      already at its minimum of 0. Measured before this line existed, the
+      first poster began 176px to the LEFT of the strip and no gesture could
+      bring it back.
+
+      flex-start puts the beginning of the row at the beginning of the strip,
+      which is where a shelf starts and what the reader expects to be looking
+      at when the page arrives.
+    */
+    justify-content: flex-start;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--space-2);
+  }
+
+  /*
+    A PAIR STACKS. Chris's rule, and it retires two others.
+
+    A phone already scrolls one way. A pair side by side gives each picture
+    half of 358px and asks the reader to judge two things at about 175px
+    each; a pair in a sideways strip gives them 300px but puts the second
+    one behind a crosswise gesture, for a comparison the page could simply
+    have shown. Stacked, each picture gets the full column - 358px, twice
+    the area - and the second is where a phone reader already expects the
+    next thing to be.
+
+    So a strip is now THREE OR MORE, and a pair is a stack, whatever is in
+    it. A pair holding a self-hosted video used to go to the strip because
+    a clip needs room for its controls; the full column is more room than
+    the shelf ever gave it.
+
+    What this gives up, honestly: two things on one screen. That was the
+    argument for the fitted pair and it was a real one - but it was being
+    made at 175px a picture, which is a size you cannot judge a photograph
+    at. Both readings survive on the desktop, where the pair is 712px each.
+
+    display:block rather than a flex column, for the reason the plate rows
+    already use it: in a column, flex-basis and flex-grow act on the HEIGHT,
+    and grow is written inline per item where this stylesheet cannot reach
+    it. Which also means no `gap`, so the space goes on as a margin.
+  */
+  .media-row__items.is-pair,
+  .work-section--two-up,
+  .work-section--achievements__images {
+    display: block;
+    width: auto;
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .media-row__items.is-pair > .media-row__item + .media-row__item,
+  .work-section--two-up > .work-section__plate + .work-section__plate,
+  .work-section--achievements__images > .work-section__plate + .work-section__plate {
+    margin-top: var(--space-3);
+  }
+
+  /*
+    The slot shape comes off with the row.
+
+    Equal slots give every item one shape so a ROW reads as a grid. Stacked,
+    there is no row to be equal across - and keeping the shape would crop or
+    letterbox a full-width picture to settle an argument that is no longer
+    being had. Natural height instead, which is what a stacked picture on a
+    phone has always been.
+  */
+  .media-row__items.is-pair > .media-row__item,
+  .media-row__items.is-pair.has-slots > .media-row__item {
+    width: 100%;
+    aspect-ratio: auto;
+  }
+
+  .media-row__items.is-pair > .media-row__item > img,
+  .media-row__items.is-pair.has-slots > .media-row__item > img,
+  .work-section--two-up > .work-section__plate img,
+  .work-section--achievements__images > .work-section__plate img {
+    width: 100%;
+    height: auto;
+    max-width: none;
+    max-height: none;
+  }
+
+  /*
+    A stacked clip keeps its own ceiling.
+
+    An equal-slots row takes --video-fit off, because in a slot the slot is
+    the authority. Stacked there is no slot, so the ceiling that stops a
+    video from being the whole screen comes back - and it is stated here
+    rather than left to .video--self, whose cap is written `:not([autoplay])`
+    and so misses exactly the looping clips this is most likely to hold.
+
+    width:auto is what makes a height cap do anything to a <video>: at
+    width:100% the box spans the column and object-fit letterboxes the
+    picture inside it, so the cap shrinks the picture and leaves the box.
+  */
+  .media-row__items.is-pair > .media-row__item .video__el,
+  .media-row__items.is-pair.has-slots > .media-row__item .video__el {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: var(--video-fit);
+    margin-inline: auto;
+  }
+
+  /*
+    A STRIP'S GAP IS A STRIP'S GAP.
+
+    24px between two pictures is a quiet 1.6% of a 1448px measure and 6.7%
+    of a 358px one - the same number doing a completely different job. Rows
+    that still sit side by side here (three or more, now always strips) keep
+    16px, which has to read as a break between swipeable items; anything
+    else fitted gets 8px.
+  */
+  .media-row__items:not(.is-strip):not(.is-pair) {
+    gap: var(--space-1);
+  }
+
+  /*
+    Sized by height, so every plate in the strip is the same height and as
+    wide as its own proportions make it - the same rule the desktop row
+    follows, solved from the other side. flex-grow goes to 0 because there is
+    no share to take; this is the override that the inline flex-grow used to
+    make impossible.
+
+    19rem rather than a vh figure at the small end: a poster should not get
+    shorter because someone is on a phone with a short screen and the browser
+    chrome is showing.
+  */
+  /*
+    THE SHELF HEIGHT, and it is the only size knob a strip has.
+
+    Every item on a shelf is sized from this and capped at 88vw, so raising
+    it makes the whole shelf bigger and nothing on it uneven. Raised twice
+    now, both times for the same reason: the number was set when a row still
+    had to FIT the screen, and a shelf does not.
+
+      19rem   fitted row, plates at thumbnail size
+      24rem   once the strip existed and nothing had to fit
+      30rem   a phone-shaped clip read as shrunken at 24
+      34rem   the vh term turned out to be the one that binds
+      36rem   now, with 84svh doing the actual work
+
+    A phone-shaped clip is what forced the last two. It is the one shape a
+    height cap bites hardest on, because for a 9:16 video height IS the long
+    side: every other shape spends the ceiling on its short dimension and has
+    width left over.
+
+    AND THE VH TERM IS THE ONE THAT BINDS, which is only obvious from a
+    photograph of a real phone. Measured off Chris's screenshot, scaling from
+    the panel's known 358px: at min(62vh, 30rem) his clip came out 224x398,
+    not the 270x480 the rem cap predicts - because Safari resolved vh against
+    about 642px, the space between its toolbars, not the 844 a desktop
+    browser would report. So 30rem never applied at all, and every number
+    reasoned from it was describing a phone nobody has.
+
+    svh, not vh, for the same reason from the other side: svh is defined as
+    the SMALL viewport, the one with the toolbars showing, so the shelf stays
+    put instead of growing as they slide away mid-scroll. The vh line above
+    it is the fallback for anything too old to know the unit, where the
+    behaviour is what it already was.
+
+    76svh measured 281x491 on Chris's phone - 72% of the screen - and he
+    asked for a little more again, so 84. That is about 303px wide, and it
+    is close to the practical ceiling for a clip ON A PANEL: the sheet's
+    content box is 310px at this width, so anything taller stops making the
+    clip bigger and only eats the edge of the next one.
+
+    WHAT GETS SPENT TO BUY IT. The strip advertises itself with the cut edge
+    of the next item, and that edge is 13px now and will be about 7. The
+    scroll indicator under the row (StripRule) is what carries the job from
+    here, which is why it exists and why it renders for every row of three
+    or more.
+
+    It matches --plate-fit (76vh) and now passes it; on a phone the
+    full-bleed plate is full-WIDTH, so the two are not competing for the
+    same impression the way they do on a desktop.
+  */
+  .is-strip > .work-section__plate,
+  .is-strip > .media-row__item {
+    --strip-h: min(84vh, 36rem);
+    --strip-h: min(84svh, 36rem);
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+  }
+
+  /*
+    Sized by height - and by width where height alone would run away.
+
+    --strip-h is the shelf height and gives every plate in a row the same
+    one - see the note on it above for what it is and why it has moved
+    twice. Whatever it is set to, the next plate's edge still shows, which
+    is what says the row continues.
+
+    THE WIDTH TERM. Height alone is the wrong handle for a wide plate: a 16:9
+    image on the same shelf would be 683px on a 390px screen, so it could
+    never be seen whole - which is the plate rule this site is built on,
+    broken by its own layout. Capping the height at 88vw / ratio caps the
+    WIDTH at 88vw exactly, because width is height x ratio. Expressed on
+    height rather than as max-width because the height here is set, not auto:
+    a max-width against a fixed height squashes the picture instead of
+    scaling it.
+
+    --ar is already on the plate for the desktop row, so the ratio costs
+    nothing to reach. The consequence to know: in a row mixing a panorama
+    with a portrait, the panorama is now shorter than its neighbours rather
+    than wider than the screen. That is the better of the two.
+  */
+  .is-strip > .work-section__plate img,
+  .is-strip > .media-row__item img {
+    width: auto;
+    height: min(var(--strip-h), calc(88vw / var(--ar, 1)));
+    max-width: none;
+  }
+
+  /*
+    Videos ride in the strip like everything else.
+
+    They used to stack instead, and the reason was sound at the time: a
+    self-hosted video is content-sized rather than given a slot, so three of
+    them squeezed into a 358px row came out about 110px wide, and unlike an
+    image a video carries native controls. A play button, a scrubber and a
+    volume control inside 110px is not a small video, it is an unusable one.
+
+    The strip removes the squeeze entirely - nothing has to fit, so nothing
+    shrinks - which retires the objection rather than answering it. Stacking
+    was also the expensive option: three portrait clips at full width are
+    three near-full screens of scrolling for one idea.
+
+    --video-fit is the cap the clip already sizes itself against, so
+    overriding it needs one declaration and no fight with .video--self's own
+    rule. Room for real controls is part of what the shelf height has to
+    buy: a video is a control as well as a picture, and at the current shelf
+    height a 9:16 clip is around 274px wide, which is room for a play
+    button, a scrubber and a volume control at once.
+
+    AND IT IS THE SHELF'S HEIGHT, not a number of its own. It used to be
+    min(64vh, 30rem) against the pictures' min(50vh, 24rem), which put a
+    portrait clip at 480px beside a 384px poster - two items on one shelf
+    standing at different heights, and the row as tall as the taller one.
+    What that looks like is the clip sitting in a pool of empty space, which
+    is what Chris photographed and described as the video not being that
+    big. Same ceiling for both and the shelf is a shelf.
+  */
+  .is-strip > .media-row__item--video {
+    --video-fit: var(--strip-h);
+  }
+
+  /*
+    And a width ceiling, which a plate does not need but a video does.
+
+    --video-fit caps the HEIGHT, and height alone is the wrong handle for a
+    landscape clip: measured, three 16:9 videos at the then-24rem ceiling
+    came out 683px wide on a 390px screen - 1.75 screens each, so you could
+    never see one whole player, let alone judge it against its neighbours.
+    Raising the shelf only makes that worse, which is why the width ceiling
+    is not optional. A portrait clip has the opposite problem and needs the
+    height cap, so both apply and whichever binds first wins.
+
+    The video keeps width:auto and height:auto, so the two ceilings bound a
+    replaced element without distorting it - the ratio is preserved and the
+    frame's fit-content hugs whatever comes out. A 9:16 clip lands at 216x384,
+    a 16:9 at 304x171.
+
+    Specificity is deliberate: .video--self's own rule is (0,3,0) and sits
+    LATER in this file, so a matching-specificity selector here would lose.
+    Going one class deeper wins regardless of order.
+  */
+  .is-strip > .media-row__item--video .video--self .video__el {
+    /*
+      88vw, the same width ceiling the pictures take, for the same reason
+      the height ceiling is shared: a landscape clip and a landscape poster
+      on one shelf should come out the same size, and two different numbers
+      here are two different sizes.
+
+      AND THE HEIGHT CEILING SPELLED OUT, because .video--self's own cap is
+      written `:not([autoplay])` - right for the full-bleed looping heroes
+      it was written for, and wrong here, where it left a looping clip on a
+      shelf with no height ceiling at all. Measured on Two Point Oh: two
+      clips in the same row, one capped at 384px and one at `none`, and
+      nothing in the CSS said why. A 9:16 loop under that no-ceiling rule
+      stands 672px tall beside a 384px poster.
+
+      width:auto is what makes a height cap do anything to a <video>: with
+      width:100% the box spans its container and object-fit letterboxes the
+      picture inside it, so max-height shrinks the picture and leaves the
+      box. See the long note on .video--self .video__el:not([autoplay]).
+    */
+    width: auto;
+    max-width: 88vw;
+    height: auto;
+    max-height: var(--strip-h);
+    margin-inline: auto;
+  }
+
+  /*
+    ON A SHELF, SHORT THINGS STAND IN THE MIDDLE.
+
+    Every item here is capped by height AND by 88vw, so a wide item hits
+    the width ceiling first and comes out shorter than its neighbours - a
+    16:9 clip beside a square poster is 193px against 343px, and that is
+    the deliberate trade that keeps a panorama from being wider than the
+    screen. What was not deliberate is where the difference went: items
+    hang from a common top edge, so all 150px of it pooled underneath the
+    shorter one, which reads as a picture that failed to load rather than
+    a picture of a different shape. Chris photographed that pool.
+
+    Centred, the same difference becomes even space above and below, which
+    reads as a shelf. Only in a strip: a fitted row solves for one height,
+    so its items are already level and the top edge is what the captions
+    hang from.
+  */
+  .is-strip > .media-row__item {
+    align-self: center;
+  }
+
+  /*
+    A PANEL IS A SHEET THE WORK SITS ON, INCLUDING WHILE IT MOVES.
+
+    A strip breaks out to 100vw so it can run edge to edge. Inside a panel
+    that arithmetic is measured from the PANEL, so the row started left of
+    the sheet and ran 1280px across a 358px one: measured on Two Point Oh at
+    390, three of the four clips sat entirely outside the panel they were
+    put on, and the sheet was a grey rectangle with one clip on it and
+    nothing beside it.
+
+    So a panelled strip does not break out. It scrolls inside the panel's
+    own content box, the sheet stays under the work the whole way across,
+    and the panel keeps doing the one thing it exists to do.
+  */
+  .media-row__panel .is-strip {
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+    padding-inline: 0;
+    scroll-padding-inline: 0;
+  }
+
+  /*
+    AND THE SHEET GIVES UP ITS SIDE MARGIN, so the shelf has room to show
+    there is more.
+
+    A strip says it scrolls with the cut edge of the next item. On a panel
+    that edge was being paid for twice: 24px of sheet either side, out of a
+    358px block, leaving the next clip a 7px sliver once the clips were as
+    big as Chris wanted them. Which is a row that scrolls and does not look
+    like it does - his words, and the same complaint as the missing
+    indicator, arriving by a different route.
+
+    Horizontal padding only. The sheet keeps its top and bottom, so it still
+    reads as something the work is presented ON rather than a background
+    that happens to be there - and the clips now start where the text above
+    them starts, which is what the unpanelled strips already do.
+
+    Measured at 390: the room goes 310 -> 358, and a 303px clip leaves 39px
+    of the next one showing instead of 7.
+  */
+  .media-row__panel:has(.is-strip) {
+    padding-inline: 0;
+  }
+
+  /*
+    The scroll indicator. See StripRule.astro for why it exists and
+    Sections.astro for what drives it.
+
+    Square, hairline track, solid thumb, no radius - the archive switch's
+    construction, which is the only other bar-with-a-block on this site.
+    currentColor because a case study band takes the project's accent and a
+    fixed grey would vanish on a dark one.
+
+    It sits OUTSIDE the scroller, so it is the band's content width and lines
+    up with the text above rather than with the full-bleed strip below.
+  */
+  .strip-rule {
+    position: relative;
+    height: 2px;
+    margin-top: var(--space-2);
+    background: color-mix(in srgb, currentColor 18%, transparent);
+    /* Hidden until the script finds something to scroll - a row whose plates
+       fit gets no indicator rather than a full-width one that cannot move. */
+    opacity: 0;
+    transition: opacity 140ms ease;
+  }
+
+  .strip-rule.is-active {
+    opacity: 1;
+  }
+
+  /* Same courtesy the archive switch's thumb gets a few hundred lines up. */
+  @media (prefers-reduced-motion: reduce) {
+    .strip-rule {
+      transition: none;
+    }
+  }
+
+  /*
+    Length is the share of the row on screen; position is how far through it
+    you are. `left` rather than a transform because the travel is exactly
+    (track - thumb), which calc can say directly and a percentage transform
+    cannot without inverting through the thumb's own width.
+  */
+  .strip-rule__thumb {
+    position: absolute;
+    inset-block: 0;
+    left: calc(var(--strip-p, 0) * (100% - var(--strip-f, 1) * 100%));
+    width: calc(var(--strip-f, 1) * 100%);
+    background: currentColor;
+  }
+}
+
+/* Outside the phone query: nothing to indicate when the row is not a strip. */
+.strip-rule {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  .strip-rule {
+    display: block;
+  }
+}
+
+/*
+  The scrollbar is noise on a shelf of pictures - the cut edge of the next
+  plate already says it moves - but only where there is a finger to move it
+  with. On a narrow desktop window that bar is the only thing announcing the
+  strip scrolls at all, and hiding it there would leave the rest of the row
+  looking unreachable. So it goes only for coarse pointers.
+
+  Its own block, deliberately. Folding it into the query above put the plate
+  sizing and the video stacking behind `pointer: coarse` too, and a narrow
+  desktop window silently lost both - measured, plates came back 112px wide
+  with --strip-h unset. A rule that narrows a query has to be the only thing
+  in it.
+*/
+@media (max-width: 40rem) and (pointer: coarse) {
+  .is-strip {
+    scrollbar-width: none;
+  }
+
+  .is-strip::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.work-section--image-text {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+/* Media + Text puts a video iframe in the media half. An iframe's intrinsic
+   width can push a 1fr track wider than its share, which is how this site
+   scrolled sideways on phones once already. */
+.work-section--image-text > * {
+  min-width: 0;
+}
+
+/*
+  No copy, so no second column - see hasCopy() in Sections.astro.
+
+  One column at the block's full measure, which puts the picture on the same
+  centre as every other single plate on the page instead of on the centre of
+  a half it was only occupying by accident. is-reversed is inert here: there
+  is nothing to be on the other side of.
+*/
+.work-section--image-text.is-alone {
+  grid-template-columns: 1fr;
+}
+
+.work-section--image-text.is-reversed {
+  direction: rtl;
+}
+
+.work-section--image-text.is-reversed > * {
+  direction: ltr;
+}
+
+@media (max-width: 40rem) {
+  .work-section--image-text {
+    grid-template-columns: 1fr;
+  }
+
+  .work-section--image-text.is-reversed {
+    direction: ltr;
+  }
+}
+
+/* h2, not h3: the heading itself moved up a level to fix a document-outline
+   skip (see Sections.astro) - this selector just has to keep matching it. The
+   visual size didn't move; that's the t-h3 class on the element now. */
+.work-section__text h2 {
+  margin-bottom: var(--space-2);
+}
+
+.work-video-frame {
+  position: relative;
+  width: 100%;
+  background: var(--color-black);
+}
+
+.work-video-frame:has(.video--embed) {
+  aspect-ratio: 16 / 9;
+  max-height: var(--video-fit);
+  max-width: min(100%, calc(var(--video-fit) * 16 / 9));
+  margin-inline: auto;
+}
+
+/*
+  A self-hosted video sizes itself now (see .video--self .video__el), so the
+  frame must hug it rather than standing a full-width black band behind a
+  narrower picture - which is exactly what the black side bars were. An embed
+  is the opposite case and keeps the block above: an iframe cannot be measured,
+  so its frame has to impose the 16:9 box and the black is the letterbox.
+*/
+.work-video-frame:has(.video--self) {
+  width: fit-content;
+  margin-inline: auto;
+}
+
+.work-video-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+/*
+  Captions sit close to their plate and stay quiet - the reference sets them
+  small and tight, so the caption reads as an annotation ON the image rather
+  than as a line of body copy that happens to follow it. 0.75rem is the
+  caption size used everywhere here - .media-row__item figcaption is the same
+  rule for the same reason - so the two cannot disagree.
+*/
+.work-video-caption {
+  margin: 0.5rem 0 0;
+  font-size: var(--t-base);
+  line-height: var(--lh-prose);
+  color: var(--color-gray);
+  max-width: 42ch;
+}
+
+.work-section--stat-callout {
+  text-align: center;
+  max-width: 32rem;
+  margin: 0 auto;
+}
+
+.work-stat-checklist {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-2) 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.work-stat-checklist li::before {
+  content: '✓ ';
+  color: var(--color-navy);
+  font-weight: 700;
+}
+
+.work-stat {
+  margin-top: var(--space-2);
+  font-size: var(--t-base);
+}
+
+.work-stat strong {
+  color: var(--color-navy);
+}
+
+.work-section--text {
+  max-width: 42rem;
+  margin: 0 auto;
+}
+
+/* h2, not h3 - same fix, same reasoning as .work-section__text h2 above. */
+.work-section--text h2 {
+  margin-bottom: var(--space-2);
+}
+
+/*
+  Two images side by side, which is a plate row - so it shares the two-up
+  rule above rather than keeping the equal-width columns that were wrong
+  there and in Media Row. Only the height ceiling is its own.
+*/
+.work-section--achievements__images {
+  --row-max: min(68vh, 44rem);
+}
+
+.work-section--achievements ul {
+  margin-top: var(--space-3);
+  padding-left: 1.25rem;
+}
+
+/* Achievements renders its items as rich text outside .prose, so it missed the
+   measure cap and the audit measured its list at 138 characters a line - the
+   longest remaining anywhere, and on a real case study rather than a demo. */
+.work-section--achievements :is(li, p) {
+  max-width: 62ch;
+}
+
+/*
+  A 16:9 block at full width is 1080px tall on a 1920px screen - taller than
+  the viewport it sits in. The ratio is kept (so nothing crops and the page
+  reserves the right box before the video loads) and the whole block is capped
+  by HEIGHT instead, with max-width doing the arithmetic that keeps 16:9 at
+  that height. Centred, because a capped block in a full-width slot would
+  otherwise sit left.
+*/
+.work-section--video-hero {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: var(--video-fit);
+  max-width: min(100%, calc(var(--video-fit) * 16 / 9));
+  margin-inline: auto;
+  background: var(--color-black);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.work-video-hero__bg {
+  position: absolute;
+  inset: 0;
+}
+
+.work-video-hero__bg iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+/* Sits along the bottom rather than centred, and ignores the pointer, so the
+   embedded player's controls stay reachable underneath it. */
+.work-video-hero__overlay {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0 0;
+  pointer-events: none;
+  padding: var(--space-4) var(--space-3) var(--space-3);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.65), transparent);
+}
+
+.work-video-hero__overlay h2 {
+  margin: 0;
+  color: var(--color-white);
+  font-size: var(--t-base);
+}
+
+/*
+  4rem above and below was 128px of nothing wrapped around a grid of small
+  cards - set when this was a looser page. 2rem still reads as a separate
+  section, which is all the padding was ever doing.
+*/
+.work-related {
+  padding: var(--space-4) 0;
+}
+
+@media (max-width: 40rem) {
+  /* The shared .grid utility's 15rem column minimum only leaves room for a
+     single column at phone widths, so "More Work" rendered as one huge
+     card per row instead of a grid. Force three smaller columns here. */
+  .work-related .grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-1);
+  }
+
+  .work-related .card__title {
+    margin-top: 0.25rem;
+    font-size: var(--t-base);
+    line-height: var(--lh-tight);
+  }
+
+  .work-related .card__meta {
+    font-size: var(--t-base);
+  }
+}
+
+/*
+  Aesthetic Range - the icon tray recovered from the abandoned "Home 2" draft
+  (Section-Trends: a heading beside Vintage / Minimalist / Collage).
+
+  The hover does three things at once, deliberately, so it reads as one gesture
+  rather than three effects: the icon lifts and grows slightly, its label
+  tightens toward it, and a rule draws itself under the tile from left to right.
+  Everything is transform and opacity only - no width, height, or margin
+  animation - so it runs on the compositor and cannot reflow the row.
+*/
+.aesthetic-range {
+  margin-top: var(--space-5);
+}
+
+.aesthetic-range__heading {
+  font-size: var(--t-base);
+  text-wrap: balance;
+  margin-bottom: var(--space-2);
+}
+
+.aesthetic-range__intro {
+  max-width: 44ch;
+  color: var(--color-gray);
+  margin-bottom: var(--space-4);
+}
+
+.aesthetic-range__tray {
+  display: grid;
+  /* Follows the real item count rather than assuming three, so 2 or 5 tiles
+     stay evenly distributed instead of leaving a gap where a third would be. */
+  grid-template-columns: repeat(var(--tray-count, 3), minmax(0, 1fr));
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (max-width: 40rem) {
+  .aesthetic-range__tray {
+    /* Wraps to whatever fits instead of squeezing five tiles onto a phone. */
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  }
+}
+
+.aesthetic-range__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2) var(--space-2);
+  text-decoration: none;
+  color: inherit;
+  position: relative;
+  isolation: isolate;
+}
+
+/* The rule that draws in on hover. A scaled pseudo-element rather than a
+   border-width change, which would shift the tile's height. */
+.aesthetic-range__tile::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--color-navy);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.aesthetic-range__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 0.35s ease;
+}
+
+.aesthetic-range__icon :global(img),
+.aesthetic-range__icon :global(video) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Vintage / Minimalist / Collage are words, not tags - so they are set as
+   words: a sentence in tracked capitals reads as a category label, and the
+   eye files it as chrome and skips it. */
+.aesthetic-range__label {
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Standing in for artwork that doesn't exist yet - a square of the border
+   colour, so an unfilled tile still occupies its place in the rhythm. */
+.aesthetic-range__placeholder {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--color-gray-light);
+  border: 1px dashed var(--color-border);
+}
+
+.aesthetic-range__item:hover .aesthetic-range__icon,
+.aesthetic-range__tile:focus-visible .aesthetic-range__icon {
+  transform: translateY(-0.375rem) scale(1.06);
+}
+
+.aesthetic-range__item:hover .aesthetic-range__label,
+.aesthetic-range__tile:focus-visible .aesthetic-range__label {
+  transform: translateY(-0.125rem);
+}
+
+.aesthetic-range__item:hover .aesthetic-range__tile::after,
+.aesthetic-range__tile:focus-visible::after {
+  transform: scaleX(1);
+}
+
+.aesthetic-range__tile:focus-visible {
+  outline: 2px solid var(--color-navy);
+  outline-offset: 2px;
+}
+
+/* Movement is decoration here, and some people get motion sickness from it.
+   The rule still draws so hover feedback survives - it just doesn't travel. */
+@media (prefers-reduced-motion: reduce) {
+  .aesthetic-range__icon,
+  .aesthetic-range__label,
+  .aesthetic-range__tile::after {
+    transition-duration: 0.01ms;
+  }
+
+  .aesthetic-range__item:hover .aesthetic-range__icon,
+  .aesthetic-range__item:hover .aesthetic-range__label {
+    transform: none;
+  }
+}

@@ -1,0 +1,640 @@
+/* Credits, video, captions and media rows. Imported in order by ../global.css. */
+
+/*
+  Archive chrome.
+
+  Print mode is not only a colour treatment - Chris's reference for it is a
+  black-and-white grid with "no borders, very minimal invisible buttons", where
+  the white space does the work. So the selected-tile hairline goes, and the
+  jump button stops being a filled navy slab and becomes a quiet underline.
+
+  The frame keeps its padding, so nothing moves when the treatment changes.
+*/
+
+/*
+  The credit line, which is a quieter thing than the role credits above it -
+  but it IS a credit, which is what the note on it in [slug].astro says, so
+  the separation wants to be a paragraph break rather than a section break.
+
+  The value is NEGATIVE because this margin lands on top of the container's
+  own gap rather than replacing it: the aside is a flex column with a 2rem
+  gap, so a +1rem margin here put the two blocks 48px apart and they read as
+  unrelated. Measured after: 16px on desktop, 8px on the phone grid, both
+  from this one rule - no media query, because subtracting from whichever
+  gap is in force lands right at both sizes.
+*/
+.work-identity__type {
+  margin-top: calc(var(--space-2) - var(--space-4));
+}
+
+/*
+  The same paragraph break, inside the one rich Credits field.
+
+  When the credits became a single block of text (see lib/credits.ts), the
+  separate Principal Type container went with them, and with it the gap
+  above. An empty line in the field is how a group is started now, so an
+  empty paragraph is drawn as exactly that gap: --space-2, which is what the
+  rule above lands on between the two old containers. Zero margin of its own,
+  so it adds the gap and nothing else, and it holds height rather than
+  relying on margins that would collapse through an empty element.
+*/
+.work-identity__credits .credits__gap {
+  margin: 0;
+  height: var(--space-2);
+}
+
+/* The link treatment that used to live here now covers the whole navy band -
+   see `.work-identity a`. Scoping it to this one element is what left every
+   credit link navy-on-navy and invisible. */
+
+/* No ink-mode override for the corner button: it is painted in --color-white
+   and --color-navy, and both are remapped to the stock and its ink above, so
+   it converts with everything else. The handle needed its own rule only
+   because it used --color-ink directly. */
+
+/*
+  Mobile overrides, deliberately last.
+
+  This block used to sit near the top of the file, above the components it
+  targets. At equal specificity the later rule wins, so every override in
+  here for .top-cta, .bio-row, .logo-strip__inner, .proof-band__inner,
+  .proof-row, .final-cta, .final-cta__portrait, .wrap and main was dead -
+  the desktop rules at lines 570-760 simply won on phones too.
+
+  The visible symptom was the homepage scrolling sideways on a phone:
+  .final-cta__portrait kept its desktop `left: 3rem`, pushing it 24px past
+  the viewport at 390px. The rest of the homepage was silently unstyled for
+  mobile in the same way.
+
+  Anything added here must stay at the end of the file.
+*/
+@media (max-width: 40rem) {
+  h1 { font-size: var(--t-lg); }
+  h2 { font-size: var(--t-base); }
+  h3 { font-size: var(--t-base); }
+
+  /* padding-inline for the same reason as the base rule - see the comment
+     there. The shorthand here is what actually did the damage, because this
+     block sits at the end of the file and so outranked every element that had
+     set its own vertical padding earlier. */
+  .wrap {
+    padding-inline: var(--space-2);
+  }
+
+  /* Same horizontal padding as .wrap above, same reasoning as the nav
+     comment near .site-nav__inner's base rule - vertical padding restated
+     rather than using padding-left/right, so it stays deterministic instead
+     of depending on what the 62rem rule happened to set. */
+  .site-nav__inner {
+    padding: 0.75rem var(--space-2);
+  }
+
+  /* Dead for the same reason as the base rule - see the note there. Zero, not
+     32px, because 32px is what un-shadowing it would newly introduce. */
+  main {
+    padding-block: 0;
+  }
+}
+
+/* Case study hero when it's a video rather than an image. Same full-bleed
+   footprint as the image hero, with a fixed ratio so the page doesn't reflow
+   while the embed loads. */
+.work-hero--video {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: 80vh;
+  background: var(--color-ink);
+}
+
+.work-hero--video iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+/* /style-guide writes its own copy rather than using .prose, so it was the one
+   page still running 141 characters a line. */
+.style-guide-note {
+  max-width: 62ch;
+}
+
+/*
+  Video: the shared component's two shapes.
+
+  --video: fills whatever frame it is dropped into, because the surrounding
+  block (work-video-frame, work-video-hero__bg, a Media Row slot) already owns
+  the aspect ratio and sizing. This layer only handles what is inside.
+*/
+.video {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.video--self {
+  height: auto;
+}
+
+.video__el,
+.video iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: cover;
+}
+
+.video--self .video__el {
+  height: auto;
+  object-fit: contain;
+}
+
+/*
+  width:auto is the whole fix, and it is not interchangeable with a height cap.
+
+  A <video> is a replaced element, so `width: 100%` (inherited from .video__el
+  above) makes the BOX span the container and `object-fit: contain` then
+  letterboxes the picture inside it. Capping max-height alone therefore shrinks
+  the picture while leaving a full-width box behind - and since the frame's
+  background is black, the letterboxing is invisible and the block still eats
+  the viewport. Four height-only caps shipped before this and none of them
+  looked like they did anything, for exactly that reason.
+
+  With width:auto the element takes its own intrinsic size instead, so
+  max-height genuinely shrinks the BOX and max-width:100% keeps it inside a
+  narrow column. margin-inline centres what is now a shrunk block.
+
+  Scoped off [autoplay]: those are the full-bleed looping heroes, which are
+  meant to fill their frame and crop.
+*/
+.video--self .video__el:not([autoplay]) {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: var(--video-fit);
+  margin-inline: auto;
+}
+
+/*
+  The embed facade. A button, so it is keyboard reachable and announced as a
+  control - the iframe it replaces is created on click, which is what keeps
+  roughly 640 KB of player JavaScript off a page nobody watched a video on.
+*/
+.video__facade {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--color-ink);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.video__facade :is(img, video) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Dimmed a little so the play button reads against a bright frame. */
+  opacity: 0.85;
+  transition: opacity 140ms ease;
+}
+
+.video__facade:hover :is(img, video),
+.video__facade:focus-visible :is(img, video) {
+  opacity: 1;
+}
+
+.video__facade-blank {
+  display: block;
+  width: 100%;
+  /* No poster and no thumbnail to fall back on - Vimeo has no public one - so
+     the facade keeps a 16:9 block rather than collapsing to nothing. */
+  aspect-ratio: 16 / 9;
+  background: var(--color-ink);
+}
+
+/* Play triangle, drawn rather than an asset: one less request, and it inherits
+   the palette in print mode for free. */
+.video__play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  border: 2px solid var(--color-white);
+  pointer-events: none;
+}
+
+.video__play::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 54%;
+  transform: translate(-50%, -50%);
+  border-style: solid;
+  border-width: 0.6rem 0 0.6rem 1rem;
+  border-color: transparent transparent transparent var(--color-white);
+}
+
+.video__facade:hover .video__play {
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.video--poster-play {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.video--poster-play[data-playing] .video__el {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/*
+  Continuity for the padded poster once the video starts.
+
+  Only when BOTH data-poster-bg and data-playing are present - never for
+  data-poster-bg alone, which would paint this full-width flex container
+  black/white behind the padded button rather than around just the image.
+  It's safe on [data-playing] specifically because the click handler in
+  Video.astro resizes THIS element's width/height inline, to the wrap's own
+  measured box, before setting data-playing - so by the time this rule can
+  match, the container already IS that box, with nothing left over to paint.
+
+  object-fit:contain above means a video whose aspect differs from that box
+  leaves visible bars. Without this the bars would be whatever sits behind
+  the frame (page background, or another rule's black); with it they are the
+  same colour the poster was presented in, so nothing changes underneath the
+  visitor at the moment of the click besides the poster itself.
+*/
+[data-poster-play][data-poster-bg][data-playing] {
+  background: var(--poster-bg);
+}
+
+.video__back {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  color: var(--color-white);
+  font-size: var(--t-base);
+  line-height: var(--lh-flush);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.video--poster-play:hover .video__back:not([hidden]) {
+  opacity: 0.7;
+}
+
+.video__back:hover,
+.video__back:focus-visible {
+  opacity: 1 !important;
+  background: rgba(0, 0, 0, 0.75);
+}
+
+@media (pointer: coarse) {
+  .video__back:not([hidden]) {
+    opacity: 0.6;
+  }
+}
+
+.video__poster-wrap {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.video__poster-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.video__poster-wrap img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: var(--video-fit);
+  pointer-events: none;
+}
+
+/*
+  Poster background: presents a tightly-trimmed logomark inside a solid
+  padded block instead of letting it sit bare on the page - set per video in
+  Studio (videoPosterBackground), 'poster' playback only.
+
+  The colour is set on [data-poster-play] itself, not a level down, so ONE
+  declaration can drive both places it is needed: the wrap (below) reads it
+  for the still image, and the [data-playing] rule further down reads the
+  same variable for the video's letterboxing, with nothing to keep in sync
+  between the two.
+
+  Padding lives on .video__poster-wrap alone. The wrap is width:fit-content,
+  so padding grows its own box rather than the box of something bigger - the
+  clickable button becomes exactly image-plus-padding, never wider than that.
+*/
+[data-poster-bg='black'] { --poster-bg: #000; }
+[data-poster-bg='white'] { --poster-bg: #fff; }
+
+/*
+  The padding SCALES rather than sitting at one fixed step.
+
+  A flat 2rem is two different designs depending on where it lands: generous
+  around a mark on a 390px phone, and a thin rim around the same mark inside
+  a full-width block on a 1500px display - which is what made the desktop
+  presentation look tighter than the phone one. Tying it to the viewport
+  keeps the ratio of mark to negative space closer to constant, which is the
+  thing that actually reads as cohesive.
+
+  clamp floor is the previous 2rem, so phones are unchanged - the complaint
+  was about desktop, and horizontal space is the scarce thing on a phone
+  (border-box means this padding eats into the mark's own width, not out
+  past it). The 4.5rem ceiling stops very wide displays turning the block
+  into a mostly-empty field.
+
+  One knob, deliberately: change this single value to retune every padded
+  poster on the site.
+*/
+[data-poster-bg] {
+  --poster-pad: clamp(2rem, 5vw, 4.5rem);
+}
+
+[data-poster-bg] .video__poster-wrap {
+  padding: var(--poster-pad);
+  background: var(--poster-bg);
+}
+
+.video__play--corner {
+  position: absolute;
+  bottom: 0.75rem;
+  right: 0.75rem;
+  top: auto;
+  left: auto;
+  transform: none;
+  z-index: 2;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 40, 133, 0.6);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.7;
+  transition: opacity 0.15s, background 0.15s;
+}
+
+.video__play--corner:hover,
+.video__play--corner:focus-visible {
+  opacity: 1;
+  background: rgba(0, 40, 133, 0.85);
+}
+
+.video__play-tri {
+  display: block;
+  width: 0;
+  height: 0;
+  margin-left: 2px;
+  border-style: solid;
+  border-width: 0.4rem 0 0.4rem 0.65rem;
+  border-color: transparent transparent transparent var(--color-white);
+}
+
+@media (pointer: coarse) {
+  .video__play--corner {
+    opacity: 0.85;
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+/*
+  The single control an autoplaying loop gets.
+
+  A moving image nobody can stop is a real accessibility failure, so this is a
+  proper labelled button rather than decoration - but it stays out of the way:
+  low opacity until the video is hovered or the button itself is focused.
+*/
+.video__pause {
+  position: absolute;
+  right: var(--space-1);
+  bottom: var(--space-1);
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 32px;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--color-white);
+  font-family: var(--font-heading);
+  font-size: 0.6875rem;
+  letter-spacing: var(--label-track);
+  text-transform: uppercase;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 140ms ease;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.video--self:hover .video__pause,
+.video__pause:focus-visible {
+  opacity: 1;
+}
+
+/* Touch has no hover, so leave it visible but quiet rather than unreachable. */
+@media (pointer: coarse) {
+  .video__pause {
+    opacity: 0.75;
+  }
+}
+
+.video__pause-icon {
+  display: block;
+  width: 8px;
+  height: 10px;
+  border-left: 3px solid currentColor;
+  border-right: 3px solid currentColor;
+}
+
+/* Paused: the icon becomes a play triangle so the button says what it will do
+   rather than what it did. */
+.video__pause[aria-pressed='true'] .video__pause-icon {
+  width: 0;
+  height: 0;
+  border-left: 8px solid currentColor;
+  border-right: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+}
+
+/*
+  Media Row.
+
+  --media-count comes from the block, so two items get halves and three get
+  thirds without a class per count. Items are aligned to the top rather than
+  stretched: a row can mix a 16:9 video with a tall mockup, and forcing those
+  to equal heights would crop or letterbox one of them.
+*/
+.media-row__heading {
+  margin: 0 0 var(--space-3);
+}
+
+/*
+  Layout lives with the other plate rows, up by .work-section--three-up - a
+  Media Row IS one, and having two mechanisms for the same job is how they
+  drift.
+
+  What was here: `repeat(var(--media-count), minmax(0, 1fr))`, equal-width
+  columns. Three flyers of three shapes therefore ended at three different
+  heights, which is what Chris saw on Two Point Oh after the two-up and
+  three-up blocks were fixed and this one was not.
+
+  --media-count is still set, and is still what tells the row how much height
+  it may take (see --row-max in Sections.astro); it no longer counts columns,
+  because the ratios do that now.
+*/
+.media-row__item {
+  margin: 0;
+}
+
+/* Same treatment as .work-video-caption - a caption is a caption wherever it
+   lands, and these two drifting apart is how a page ends up with two sizes of
+   the same thing. */
+.media-row__item figcaption {
+  margin-top: 0.5rem;
+  font-size: var(--t-base);
+  line-height: var(--lh-prose);
+  color: var(--color-gray);
+}
+
+/*
+  A link in a caption - a photographer's name, mostly.
+
+  It keeps the caption's colour and is told apart by the underline alone,
+  which is the quietest thing that still reads as a link. A caption is an
+  annotation ON a picture; a coloured link in it would be the loudest thing
+  in the block, louder than the work it credits. The colour is inherited
+  rather than set, so the same rule is right on a dark panel without a
+  second one, and it darkens on hover to the ink colour so there is an
+  answer to the pointer.
+
+  Underline offset and thickness are set because the default sits against
+  the descenders at 12px and reads as a strikethrough-adjacent smear.
+*/
+.work-video-caption a,
+.media-row__item figcaption a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+.work-video-caption a:hover,
+.media-row__item figcaption a:hover {
+  color: var(--color-ink);
+}
+.media-row__panel[data-panel='dark'] .media-row__item figcaption a:hover {
+  color: var(--color-white);
+}
+
+/* One line per paragraph; see lib/caption.ts. */
+.caption__line {
+  display: block;
+}
+
+/* Three things side by side on a 390px screen is unreadable, whatever the
+   block says - and the stacking that does that now lives with the other plate
+   rows, since it is the same rule for all of them. Nothing here. */
+
+/*
+  Tap targets.
+
+  The page audit measured every interactive control at 390px. These were all
+  under the 44x44 floor: the portfolio filter row at 24px tall and the footer
+  links at 21px. On a phone that is the difference between a control and a coin
+  toss. The Archive button inherits the .pf-btn rule below along with every
+  other control in that row.
+
+  Last block in the file so it lands after every component rule it adjusts,
+  including the mobile block above it - source order is what decides these,
+  and putting them earlier is how the homepage mobile styles ended up as dead
+  code the first time.
+*/
+@media (pointer: coarse), (max-width: 40rem) {
+
+  .pf-btn {
+    min-height: 44px;
+    /* Height alone wasn't enough: the shuffle row's - and + buttons measured
+       29px wide, so they cleared the floor in one dimension only. */
+    min-width: 44px;
+    padding-block: 0.625rem;
+  }
+
+  /* Footer links measured 21px tall. Padding rather than a min-height keeps
+     them inline without forcing the columns apart. */
+  .site-footer__social-link,
+  .site-footer__bottom a,
+  /*
+    The site index arrived at 15px - denser than the links this rule was
+    written for, because it is set smaller. Same treatment rather than a
+    second answer: a floor that applies to some links in a footer and not
+    others is not a floor. It does make the index tall on a phone, which is
+    what an index of everything costs; it sits at the very bottom, after the
+    page it indexes.
+  */
+  .site-index__list a {
+    display: inline-block;
+    /* 0.6875rem measured 43px - one pixel short. */
+    padding-block: 0.75rem;
+  }
+}
+
+/*
+  --- /contact -----------------------------------------------------------
+
+  The native contact form that replaced Tally. See src/pages/contact.astro,
+  src/lib/contactForm.ts (step logic + slider), functions/api/contact.ts
+  (the backend).
+*/
+
+.contact {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding-top: var(--space-5);
+}

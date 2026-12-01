@@ -1,0 +1,1647 @@
+/* The portfolio grid: tiles, opening, gathering, the merch view (portfolio.astro, PortfolioTile.astro). Imported in order by ../global.css. */
+
+/* Portfolio page: shuffle/resize CMS grid (Isotope), ported from the
+   Webflow site's custom code. --pf-col-w is set by client-side JS; the
+   fallback below only applies before that script runs. */
+.pf-section {
+  /* True viewport-edge-to-edge, not just out to .wrap's own padding - .wrap
+     caps at --content-width and centers, so cancelling only its padding
+     left the grid boxed into a 72rem column with visible side margins on
+     anything wider than that (same fix as the homepage hero full-bleed). */
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+  padding: var(--space-4) var(--space-1) var(--space-6);
+}
+
+@media (max-width: 40rem) {
+  .pf-section {
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+  }
+}
+
+/*
+  Groups, not buttons, are what this row lays out. The gap between them is
+  wider than the gap inside them, which is what makes the grouping readable
+  without the hairline dividers that used to do the job - badly, since on a
+  narrow screen they ended up starting and ending lines.
+*/
+/* The sizes and Vote, together: one item in a wide toolbar's row, one cell on a phone's grid. */
+.pf-tools {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: stretch;
+}
+/* Less air between the nav and the toolbar - Chris: "eliminate some of the spacing". The homepage's field is a .pf-section too, and keeps its own. */
+.pf-section:has(> .pf-controls) {
+  padding-top: var(--space-2);
+}
+
+.pf-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 var(--space-2) var(--space-3);
+}
+
+@media (max-width: 40rem) {
+  .pf-controls {
+    margin-left: var(--space-1);
+    margin-right: var(--space-1);
+  }
+}
+
+/*
+  Navy, like everything else.
+
+  These were drawn in near-black while the nav, the headings, the links and
+  every button on the site are navy - so the one row of controls on the busiest
+  page was the only element not in the palette. Matching `.button--outline`
+  keeps the outlined-navy-fills-on-active behaviour consistent wherever it
+  appears.
+
+  Navy also converts correctly in archive view: `--color-navy` is remapped to
+  the stock's ink, so the controls follow the treatment instead of staying blue
+  on paper.
+*/
+.pf-btn {
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--color-navy);
+  background: transparent;
+  color: var(--color-navy);
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  font-weight: 700;
+  letter-spacing: var(--label-track);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.pf-btn:hover {
+  background: color-mix(in srgb, var(--color-navy) 10%, transparent);
+}
+
+.pf-btn.is-active {
+  background: var(--color-navy);
+  color: var(--color-white);
+}
+
+.pf-btn.is-active:hover {
+  background: var(--color-navy-dark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-btn { transition: none; }
+}
+
+/*
+  A group wraps as a unit, so the row breaks between ideas rather than in the
+  middle of one.
+*/
+.pf-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The two halves of one control. nowrap so `+` can never orphan onto its own
+   line, which is exactly what it did on a phone. */
+.pf-zoom {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+}
+
+/*
+  On a phone the filters are a two-column block, not a row.
+
+  Three attempts got here. Wrapping them freely put TYPE/LETTERING alone on its
+  own line - four unequal buttons cannot fill two ragged lines evenly at any
+  width. Scrolling them sideways fixed that and introduced a worse one: at rest
+  the last button is cut mid-word, and Chris read that as "the categories clip",
+  which is the correct reading. A cut-off word is a bug that happens to also be
+  an affordance, and nobody gives it the benefit of the doubt.
+
+  A grid answers both. Two equal columns means every label is fully visible on
+  one line at 390px, no gesture is required to find the fourth filter, and the
+  buttons get half the row each instead of hugging their text - a much better
+  target than the 44px floor they were scraping.
+
+  It costs a third line of controls above the grid, which the scroller was
+  bought to avoid. That was the wrong thing to optimise: ~50px of scroll is
+  cheap, and a control you cannot read is not.
+
+  35rem rather than the 40rem the rest of the mobile block uses, because that is
+  where the row actually stops fitting. Measured: the four buttons need 531px at
+  the full type size and the container offers 544px at 35rem, so anything wider
+  is a comfortable single row and columns that wide would just look like a
+  stretched chip.
+*/
+@media (max-width: 35rem) {
+  .pf-group--filters {
+    /* Its own line, so the arrange and view groups stay together below it
+       rather than being pulled up into a gap beside the last filter. */
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /*
+    Photography has no tagged items today so there are four filters, which fill
+    the grid exactly. Tag one and there are five, and the fifth would sit alone
+    in the left column looking dropped. Spanning it is the difference between a
+    stray button and a deliberate last row - and it costs one rule now rather
+    than a bug report later.
+  */
+  .pf-group--filters .pf-btn:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/*
+  ONE RHYTHM FOR THE WHOLE TOOLBAR ON A PHONE.
+
+  Chris: "on mobile lets tidy up the orphaned archive button, get this
+  snappier. I like the four buttons above."
+
+  The filters were already a 2x2 block and read well. Everything below them
+  was a flex row that wrapped where it ran out of room, so Shuffle, Gather
+  and the zoom pair took one line and the Archive switch dropped onto a
+  line of its own - a small control alone at the left margin under four
+  full-width ones. Orphaned is the right word for it.
+
+  So the controls become one two-column grid and every control takes a cell
+  in it. The arrange and view wrappers are display:contents, which keeps
+  them as grouping elements for assistive tech while letting their children
+  participate in the outer grid - the alternative was moving the Archive
+  switch into the arrange group in the markup, which would have lost its
+  pushed-right position on a wide screen for the sake of a phone.
+
+  Four cells, two rows, the same rhythm as the filters:
+
+      [ SHUFFLE ] [ GATHER ]        (production: SHUFFLE spans both)
+      [  -  +   ] [ ARCHIVE ]
+
+  And tighter. The toolbar was taking around 600px of an 844px screen
+  before a single piece of work appeared, which is most of a phone spent on
+  chrome. The padding comes down and min-height holds the 44px tap target
+  that the earlier mobile pass established, so this is less space without
+  being a smaller target.
+*/
+@media (max-width: 35rem) {
+  .pf-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-1);
+  }
+
+  .pf-group--filters {
+    grid-column: 1 / -1;
+    gap: var(--space-1);
+  }
+
+  /* Their children become cells of the grid above; the groups stay in the
+     accessibility tree with their labels. */
+  .pf-group {
+    display: contents;
+  }
+
+  /* The two halves of the zoom control share one cell rather than hugging
+     their text, so the row stays even. */
+  .pf-zoom {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-1);
+  }
+
+  .pf-btn--span {
+    grid-column: 1 / -1;
+  }
+
+  /*
+    THE TOOLS SHARE ONE ROW INSTEAD OF TWO.
+
+    Shuffle was spanning both columns, which put the zoom pair and Archive
+    on a line of their own - four rows of chrome in total. Shuffle, minus,
+    plus and Archive all fit across a 390px screen at their natural widths,
+    so they get a four-column row of their own and the toolbar loses a line.
+
+    The zoom buttons are deliberately narrower than the other two: they are
+    a glyph each, and giving them equal thirds was spending the row's width
+    on whitespace that Archive's label needed.
+  */
+  /*
+    The arrange group is ONE cell of the outer two-column grid, holding
+    Shuffle and the zoom pair; Archive is the other cell. So the tools are
+    a single row beside each other rather than three stacked ones.
+
+    The first attempt gave .pf-group three columns for Shuffle, minus and
+    plus - but minus and plus live inside .pf-zoom, so it had two children
+    for three columns and Archive was pushed to a line of its own. The
+    markup was not the shape the rule assumed.
+
+    The second attempt wrote this as a bare `.pf-group`, which also
+    matches .pf-group--filters. The filters took "first column 1fr, second
+    column auto" and ALL came out roughly two and a half times the width
+    of BRAND IDENTITY. Chris: "the category buttons are off center in
+    their division." Addressed by modifier now.
+  */
+  .pf-group--arrange {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-1);
+    align-items: stretch;
+  }
+
+  /*
+    Said here rather than left to the block above, which declares the same
+    thing at the same breakpoint and then loses to `.pf-group { display:
+    contents }` further down on source order alone. Two rules of equal
+    specificity disagreeing about one element, with the more explicit one
+    losing, is how the bug above survived a reading of the file.
+  */
+  .pf-group--filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .pf-btn--span {
+    grid-column: auto;
+  }
+
+  /*
+    The tools take the whole row now that Archive is shelved.
+
+    They used to be one cell of the outer two-column grid with the Archive
+    switch as the other. With the switch gone that rule left Shuffle and
+    the zoom pair squeezed into the left half and the right half empty -
+    which is the orphaned-control problem this block was written to fix,
+    arriving from the opposite direction.
+
+    Spanning keeps the internal `1fr auto`: Shuffle takes the room, the
+    zoom pair stays the width of two glyphs.
+  */
+  .pf-group--arrange {
+    grid-column: 1 / -1;
+  }
+
+  /*
+    Shuffle under the filters' left column, the sizes and Vote (.pf-tools)
+    under their right - Chris: "even it out so that shuffle ... lines up with
+    the other buttons". Two equal columns at the outer grid's gap, so both
+    edges meet the filters' above; inside the right one the glyph pair takes
+    what Vote's word leaves.
+  */
+  .pf-group--arrange {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pf-tools {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+  .pf-tools:has(.pf-btn--vote) {
+    grid-template-columns: 1fr auto;
+  }
+
+  /*
+    2.5rem, not 2.75. The 44px floor was set for the tap targets on this
+    toolbar and it still holds for the filters, which are the controls
+    people actually hunt for. These four are secondary and 40px is still
+    comfortably above the 24px minimum - the trade is ten pixels of row
+    against a toolbar that was eating the fold.
+  */
+  .pf-btn {
+    min-height: 2.5rem;
+    padding: 0.375rem 0.375rem;
+    font-size: 0.6875rem;
+  }
+
+  .pf-group--filters .pf-btn {
+    min-height: 2.75rem;
+  }
+
+  .pf-controls {
+    margin-bottom: var(--space-2);
+  }
+}
+
+@media (max-width: 30rem) {
+  .pf-btn {
+    padding: 0.3125rem 0.5rem;
+    font-size: 0.625rem;
+    letter-spacing: var(--label-track);
+  }
+}
+
+.pf-grid {
+  position: relative;
+  overflow: hidden;
+}
+
+/*
+  THE PRE-JAVASCRIPT COLUMN WIDTH.
+
+  The column count is decided in portfolio.astro and written as an inline
+  --pf-col-w, so these only apply in the window before that runs - and the
+  inline value wins the moment it does. What they are for is the height of
+  the grid during that window: the tiles are hidden while Isotope works,
+  but their boxes still stack the page, and a 6-column fallback on a screen
+  that is about to be 7 (or 4) sets the wrong height and moves everything
+  below it.
+
+  The numbers match defaultCols(): 4 below 768, 6 to 1279, 7 from 1280.
+*/
+@media (max-width: 47.9375rem) {
+  .pf-grid {
+    --pf-col-w: 25%;
+  }
+}
+
+@media (min-width: 80rem) {
+  .pf-grid {
+    --pf-col-w: 14.2857%;
+  }
+}
+
+/*
+  While Isotope is working out where the tiles go. See the comment on the grid
+  in portfolio.astro: the floated markup layout and the masonry layout look
+  nothing alike, and painting the first before replacing it with the second is
+  what produced this page's 0.4722 layout shift.
+
+  visibility rather than display: the tiles keep their boxes, so the grid still
+  has roughly the right height and the page below it does not jump either. It
+  also lets the images load during this window instead of waiting for it.
+*/
+.pf-grid.is-laying-out .pf-item {
+  visibility: hidden;
+}
+
+.pf-sizer,
+.pf-item {
+  box-sizing: border-box;
+  width: var(--pf-col-w, 16.666%);
+  padding: 0.25rem;
+  float: left;
+}
+
+@media (max-width: 30rem) {
+  .pf-sizer,
+  .pf-item {
+    padding: 0.15rem;
+  }
+}
+
+.pf-item {
+  cursor: pointer;
+}
+
+/*
+  THE CONSTELLATION: everything from one project lit, the rest dropped back.
+
+  While a tile is open, its project's other pieces keep full strength and
+  the rest of the grid falls to a fifth. The page reorganises into "this
+  project" against "everything else" for as long as it is open, which turns
+  a wall of eighty-two tiles into a map of what belongs to what - and leaves
+  the case study's navy bar as the only saturated thing on screen.
+
+  Opacity alone, deliberately. Archive mode's threshold would be more on
+  brand, but it swaps image sources through InkMode and is far too heavy to
+  fire on every tap. This is one property, GPU-composited, and cannot
+  half-apply.
+
+  Applied to .pf-item rather than the image, so a case study's bar dims with
+  its tile - a bright blue bar on a faded tile would advertise the one thing
+  the dimming is saying to ignore.
+
+  The transition lives on the base rule rather than inside .has-focus, or
+  tiles would snap back instantly on collapse and only fade on the way in.
+*/
+.pf-grid .pf-item {
+  /*
+    120ms, down from 160. Chris on the hover preview: "the animations are
+    sick. Let's speed up that fade just a little bit."
+
+    The dim is the slowest part of the whole interaction now - the lines
+    finish their stitch in about 215ms, so a 160ms fade meant the ground was
+    still settling while the thread had already arrived. At 120 they land
+    together.
+  */
+  transition: opacity 120ms ease;
+}
+
+.pf-grid.has-focus .pf-item:not(.is-sibling) {
+  opacity: 0.2;
+}
+
+/*
+  Lines from the clicked piece to its siblings, drawn BEHIND the grid.
+
+  Clicking a tile is a request to see that piece, so anything the click adds
+  has to stay out of its way. Over the grid, these lines would cross the
+  very thing they point at. As the first child of .pf-grid they paint before
+  every tile, so they pass behind the artwork and show only in the gutters -
+  and through the dimmed field, which is what makes the dimming read as
+  "something runs underneath this" rather than merely "this is less
+  important".
+
+  No z-index. The tiles are absolutely positioned with z-index auto, so DOM
+  order alone puts them above; giving this a z-index would start a contest
+  that the expanded tile would have to join.
+*/
+/*
+  The thread fades as the pieces travel. It has said what it had to say by
+  then, and leaving it up while the tiles move would draw a diagram of an
+  arrangement that no longer exists.
+*/
+
+/*
+  A tile in the right half of the grid hangs its label from its RIGHT edge,
+  so a long name grows inwards rather than off the screen. Chosen from the
+  tile's position rather than clamped in pixels, because a pixel clamp
+  measured before a gather is wrong immediately after one.
+*/
+
+/*
+  NO OPACITY OVERRIDE ON THE PREVIEW. Tried at 0.5, rejected.
+
+  The argument for a quieter preview was that it answers a question nobody
+  has asked out loud yet, so it should register without demanding to be
+  read. Chris tried it twice and said both times that the lines were hard
+  to see, so the reasoning was fine and the premise was wrong: a 1px
+  hairline across eighty tiles is already quiet, and discounting it further
+  just makes it invisible.
+
+  The preview is distinguished by how FAST it draws instead - which is a
+  difference you can perceive without squinting. The class is still applied,
+  because the hover path uses it to find and remove its own layer.
+*/
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-grid .pf-item {
+    transition: none;
+  }
+}
+
+.pf-item.is-expanded {
+  width: calc(var(--pf-col-w, 16.666%) * 2);
+}
+
+/*
+  Hero tile: two columns wide, permanently.
+
+  Selecting one deliberately does NOT grow it. It is already at the expanded
+  width, so this rule mostly just pins that - but stating it explicitly means a
+  future change to the expanded width cannot start making hero tiles jump. The
+  tile already has the presence; growing on click would be movement for its own
+  sake, which is what made the old grid feel unruly.
+
+  The landscape crop lives in portfolio.astro, not here: it is done at the image
+  level so the CDN delivers an actually-landscape file rather than a portrait
+  one squashed by CSS.
+*/
+.pf-item--hero,
+.pf-item--hero.is-expanded {
+  width: calc(var(--pf-col-w, 16.666%) * 2);
+}
+
+/*
+  The landscape shape, held in CSS rather than left to the CDN.
+
+  The crop is normally baked into the file at build time - but an image marked
+  "serve exactly as uploaded" cannot be cropped at all, because cropping needs a
+  transform and pass-through sends none. Those images arrived at their own
+  aspect and a hero tile silently stopped being landscape. With "serve exactly
+  as uploaded" now the default for new images, that would have become the usual
+  case rather than the exception.
+
+  So the tile enforces its own shape. `cover` centre-crops in the browser, which
+  ignores the hotspot - the trade for a grid that holds together whatever the
+  compression setting says. Turn pass-through off on an image whose framing
+  matters and the CDN does it properly, hotspot and all.
+*/
+.pf-item--hero .pf-item__img {
+  aspect-ratio: 12 / 5;
+  object-fit: cover;
+}
+
+.pf-item--focus .pf-item__frame {
+  outline: 2px solid var(--color-navy);
+  outline-offset: -2px;
+}
+
+.pf-item__img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/*
+  "Jump to project" button, revealed under a tile only while it is expanded.
+
+  It sits inside .pf-item, which is what makes it exactly as wide as the image
+  above it: the image is width:100% of the same padding box, so both share one
+  edge without hardcoding a width anywhere.
+
+  Hidden with display:none rather than opacity/height so it contributes no
+  height when collapsed - Isotope measures real offsetHeight to place tiles,
+  and a zero-opacity button would still push every tile below it down.
+*/
+/*
+  Selected tiles get a single hairline around the image and its jump button.
+  The frame exists so that is one border rather than two - the button is a
+  sibling of the image, so bordering each would stack two outlines with the
+  gap between them showing through.
+
+  The border is drawn with an inset box-shadow rather than `border`, because a
+  real border adds a pixel to the box on every side and Isotope positions tiles
+  from measured height - a 2px growth on select would nudge every tile below it.
+  A shadow paints inside the existing box and changes no geometry at all.
+*/
+
+/*
+  AIR IN THE NORMAL GRID, BUT ONLY WHERE CHRIS ASKED FOR IT.
+
+  The rule above gives every mark room in ink mode and the note with it
+  explains why the normal grid was left dense: the treatment is INFERRED from
+  Asset Type on 14 tiles, so insetting marks there is a redesign of the grid
+  rather than a setting on a tile.
+
+  That reasoning turns on the inference, not on the inset. A treatment Chris
+  SET BY HAND is a different thing - three documents have one today - and
+  honouring those is the difference between a grid that quietly drifts sparse
+  and a wordmark he deliberately gave room to. So .pf-item--air is emitted
+  only for an explicit choice, and the inferred ones keep ink mode to
+  themselves.
+
+  No background declared. The page is #ffffff and so is this padding, so a
+  mark simply floats on the page; painting white on white would only be a
+  thing to forget about when the grid's background changes.
+
+  The ink rule above still wins inside [data-ink] on specificity (0,4,0 against
+  0,2,0), so an explicit mark keeps the archive's 14% there rather than
+  getting two different insets in the two views.
+
+  Percentages resolve against the tile's WIDTH, including the vertical ones, so
+  the inset stays square as the column count changes with the +/- control -
+  the same reason the ink rule uses them.
+*/
+.pf-item--air .pf-item__img {
+  padding: var(--pf-air-inset, 10%);
+}
+
+/*
+  No padding by default. The grid's spacing is exactly what it always was -
+  tight, dense, images nearly touching, which is the look it is for.
+
+  The inset that keeps a selected tile's hairline off the image lives on
+  .is-expanded below instead. That was originally applied to every tile to
+  avoid a reflow on selection, but it widened the gap between every image on
+  the page to buy breathing room around one - and the reflow it was avoiding
+  is already handled: the click handler in portfolio.astro re-runs Isotope's
+  layout across two frames precisely because revealing the jump button changes
+  the tile's height. One more source of height change costs nothing.
+*/
+.pf-item.is-expanded .pf-item__frame {
+  padding: var(--pf-frame-inset, 4px);
+  box-shadow: inset 0 0 0 1px var(--color-navy);
+}
+
+/*
+  THE TWO VIEWS, WHICH CHANGE THE TILE RATHER THAN ONLY THE COUNT.
+
+  Both set the picture square, on the image itself rather than the frame:
+  the project bar sits BELOW the image inside the frame, and squaring the
+  frame would squash the picture to make room for it. Square pictures with
+  the bar underneath keep every row level, which is the point.
+
+  Hero tiles stop spanning two columns in either view, because a spread among
+  uniform squares is the one tile that is not uniform. An expanded tile still
+  doubles - that is the click, not the resting shape.
+
+  MERCH & APPAREL. Chris: "on the t-shirt view [I want it] to have uniform
+  height and width". A tee cut out on transparency is CONTAINED in its
+  square, so no sleeve or hem is ever cropped off - the garment is the work.
+  Anything opaque (a photo, a scene, a detail) is cropped to FILL, the way a
+  photograph sits in a contact sheet. A logomark keeps its air, as it does
+  everywhere: it is drawn to sit in space, not to be trimmed.
+*/
+.pf-grid.is-type-view .pf-item--hero:not(.is-expanded) {
+  width: var(--pf-col-w);
+}
+
+/*
+  THE SHARED GATHER'S GRID (preview trial). While a piece is open outside the
+  merch view, the grid runs on columns half as wide (see THE SHARED GATHER in
+  portfolio.astro), so every resting tile spans twice as many of them and
+  looks exactly as it did. The open piece, its block, shots and rows then
+  use the merch view's rules below, which name .is-cluster beside it.
+*/
+.pf-grid.is-cluster .pf-item {
+  width: calc(var(--pf-col-w) * 2);
+}
+
+.pf-grid.is-cluster .pf-item--hero {
+  width: calc(var(--pf-col-w) * 4);
+}
+
+.pf-grid.is-cluster.is-type-view .pf-item--hero:not(.is-expanded) {
+  width: calc(var(--pf-col-w) * 2);
+}
+
+/* A capped picture keeps its shape: the All grid's pictures have no fit of their own. */
+.pf-grid.is-cluster .pf-item.is-expanded .pf-item__img {
+  object-fit: contain;
+}
+
+.pf-grid.is-cluster .pf-item.is-near:not(.is-expanded) .pf-item__img {
+  object-fit: cover;
+}
+
+/*
+  The merch view runs on a grid twice as fine as it looks (see VIEWS in
+  portfolio.astro), so its sizes are counted in half-tiles: an ordinary
+  tile spans two columns, an opened one four, and the rest of a project
+  gathered around a shirt spans one. --pf-col-w is that underlying column.
+
+  Hero included in the first rule - in this view a hero is an ordinary
+  square like everything else.
+*/
+.pf-grid.is-merch-view .pf-sizer {
+  width: var(--pf-col-w);
+}
+
+.pf-grid.is-merch-view .pf-item,
+.pf-grid.is-merch-view .pf-item--hero {
+  width: calc(var(--pf-col-w) * 2);
+}
+
+/*
+  AIR BETWEEN THE ROWS. Chris, on his phone: "a slight bit more distance
+  vertically between the rows to typographically/design-wise mind the
+  distance between shirts? looks slightly cramped right now". The gap across
+  stays tight; the gap down opens to about 20px on a desktop and 14px on a
+  phone, so the shirts read as rows of a sheet rather than one block. The
+  open shirt, its block, the end button and the small pieces of a gather
+  keep their own spacing - the rows there are measured to fit.
+*/
+.pf-grid.is-merch-view .pf-item:not(.is-expanded):not(.is-minor):not(.is-card):not(.pf-end) {
+  padding-bottom: 1rem;
+}
+
+@media (max-width: 30rem) {
+  .pf-grid.is-merch-view .pf-item:not(.is-expanded):not(.is-minor):not(.is-card):not(.pf-end) {
+    padding-bottom: 0.75rem;
+  }
+}
+
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-expanded,
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item--hero.is-expanded {
+  /* --pf-open-span: set by the gather - four of ten here, six of fourteen in
+     the All grid's shared gather (eight for a wide piece), the whole width
+     on a phone. */
+  width: calc(var(--pf-col-w) * var(--pf-open-span, 4));
+}
+
+/* --minor-span: the phone's last row widening to stay whole - see portfolio.astro. */
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-minor:not(.is-expanded) {
+  width: calc(var(--pf-col-w) * var(--minor-span, 1));
+}
+
+/*
+  No hand-set air on the small pieces of a gather: at a quarter or a tenth of
+  the grid the 10% inset Chris gave a wordmark for the full-size grid shrank
+  it to a sliver. Everywhere else it keeps its air; ink mode keeps its own.
+*/
+:root:not([data-ink]) :is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-minor .pf-item__img {
+  padding: 0;
+}
+
+/*
+  THE REST IN JUSTIFIED ROWS: each piece's width is set by the page script so
+  every piece in a row is the same height; the picture keeps its own shape
+  (--ar, not the square cap) and is never cropped. See THE REST IN JUSTIFIED
+  ROWS in portfolio.astro.
+*/
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-minor.is-justified:not(.is-expanded) .pf-item__img {
+  /* The row box's shape (--jar): the picture's own, or capped for a wordmark. */
+  aspect-ratio: var(--jar, var(--ar, auto));
+  object-fit: contain;
+}
+
+/* ...and one row tall, so it ends flat above the button. Whole, contained. */
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-minor.is-row-end:not(.is-expanded) .pf-item__img {
+  aspect-ratio: var(--minor-span, 1) / 1;
+  object-fit: contain;
+}
+
+/*
+  THE OPENED SHIRT NEVER OUTGROWS THE WINDOW.
+
+  Its height is the set's height - everything else packs into the band
+  beside it - so a shirt taller than the window is a set that cannot be seen
+  whole however it is scrolled. On ordinary laptop shapes it fits with room
+  to spare (802px in a 950px window at 1920); a wide, short window does not
+  (four tenths of 3440px is 1376px). There the picture stops at the window's
+  height less its 40px project bar and some air, and a cut-out tee is
+  contained, so it simply draws a little smaller inside the same tile.
+*/
+@media (min-width: 48rem) {
+  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-expanded .pf-item__img {
+    /* Less the project's block above it, when the gather has one. */
+    max-height: calc(100svh - 6rem - var(--pf-card-h, 0px) - var(--pf-label-h, 0px));
+  }
+
+  /*
+    And a shot of the shirt's own is never taller than half the shirt's
+    height, so two stack beside it. On a wide, short window a two-column
+    shot is a 512px square against a 944px shirt (2560x1000): two did not
+    fit and the second ran 188px out of the window. At ordinary laptop
+    sizes this is larger than the shot already is and changes nothing; a
+    photograph capped by it fills a slightly wider box, a cut-out draws a
+    little smaller.
+  */
+  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-near:not(.is-expanded) .pf-item__img {
+    max-height: calc((100svh - 6rem) / 2 - 0.5rem);
+  }
+}
+
+/*
+  THE PROJECT'S BLOCK.
+
+  Chris: "the cluster with type, the main clickable block above it, and
+  maybe a result block". The case study's own tile, set in type and sitting
+  on top of the opened shirt at the shirt's width - see THE PROJECT'S BLOCK
+  in portfolio.astro and lib/clusterCard.ts for the words.
+
+  Hidden everywhere else: in the All grid and at rest the case study is its
+  picture, as it always was.
+
+  The block is ONE link, so the whole of it is the target - the most
+  clickable thing in the set, which is what Chris asked of it. The navy bar
+  at its foot is the same navy as every project bar on the grid, so it reads
+  as the same promise ("this goes to the project") at a larger size.
+
+  The result sits below a rule, apart from the description: it is a claim,
+  not a description, and the gap is what lets it be scanned on its own.
+*/
+.pf-card {
+  display: none;
+}
+
+/* Four underlying columns, or three when the shirt opens in the middle. */
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card {
+  width: calc(var(--pf-col-w) * var(--card-span, 4));
+}
+
+/*
+  A CUT-OUT IS NEVER CROPPED IN THE MERCH VIEW. Chris's screenshot: the
+  Desperate Foes wordmark, parented to the hoodie as one of its shots, came
+  out as "ERATE" - square-cropped like a photograph. Anything drawn on
+  transparency (data-cutout, from the picture's own metadata) is contained
+  in its square instead, the way the cut-out tees already are.
+*/
+
+/*
+  ITS OWN PICTURE, TUCKED BESIDE THE TYPE. Chris: the logomark should "just
+  really be the grid item of the case study. Not duplicate of it or
+  anything, just tuck it next to the text". So the case study's tile keeps
+  its picture - the one he chose for it - small, in a fixed column so the
+  type always starts in the same place, whole rather than cropped, and
+  without the project bar or plate number it wears in the grid: the block
+  already says where it goes.
+*/
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.25rem;
+}
+
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card .pf-item__frame {
+  flex: 0 0 6.5rem;
+  cursor: pointer;
+}
+
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card .pf-item__img {
+  aspect-ratio: var(--ar, auto);
+  height: auto;
+  max-height: 6.5rem;
+  object-fit: contain;
+  object-position: left top;
+}
+
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card .pf-item__jump {
+  display: none;
+}
+
+/*
+  THE SET ENDS ON A BUTTON (phone). A full-width navy bar under the last
+  row - which is widened to stay whole - so the set closes on "where this
+  goes" instead of a gap. See THE SET ENDS ON A BUTTON in
+  portfolio.astro.
+*/
+.pf-grid .pf-item.pf-end {
+  width: calc(var(--pf-col-w) * var(--end-span, 4));
+  cursor: auto;
+}
+
+.pf-end__go {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 4.5rem;
+  padding: 0.75rem 0.875rem;
+  box-sizing: border-box;
+  background: var(--color-navy);
+  color: var(--color-white);
+  font-family: var(--font-heading);
+  text-decoration: none;
+}
+
+.pf-end__count {
+  font-size: var(--t-base);
+  opacity: 0.75;
+}
+
+.pf-end__arrow {
+  margin-left: auto;
+  font-size: var(--t-base);
+}
+
+.pf-end__label {
+  font-weight: 700;
+  font-size: var(--t-base);
+  line-height: var(--lh-tight);
+}
+
+.pf-end__go:active {
+  background: var(--color-navy-dark);
+}
+
+/*
+  ON A PHONE THE BLOCK IS THE SHIRT'S CAPTION. Chris: "try the text and
+  auxiliary stuff below the main image on mobile ... fit in the viewport in a
+  way that teases the rest of the stuff to be viewed."
+
+  The budget, on a 390x664 phone with Safari's bars: the shirt capped at a
+  little over half the screen, the caption under it kept to its title, client,
+  two lines of summary and the button, and what is left - roughly the top
+  third of the first row of shots - shows below as the tease that there is
+  more. The shirt's own project bar goes, because the caption under it says
+  the same thing with the button in it.
+*/
+@media (max-width: 48rem) {
+  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-expanded .pf-item__img {
+    max-height: 52svh;
+  }
+
+  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster):has(.pf-item.is-card) .pf-item.is-expanded .pf-item__jump {
+    display: none;
+  }
+
+  /*
+    ONE WAY INTO THE PROJECT, on a phone. Chris, on Chateau Seven gathered
+    on a phone: "there are redundant buttons in this situation" - the
+    block's See the project, and the full-width button the set ends on (THE
+    SET ENDS ON A BUTTON, portfolio.astro), one under the other. The set's
+    own button stays: it closes the set and counts its pieces. On a wide
+    screen, where the block sits beside the piece, both stay - "having those
+    two buttons makes it a little bit more visible".
+  */
+  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster):has(.pf-end) .pf-item.is-card .pf-card__go {
+    display: none;
+  }
+
+  /*
+    And opened on the project's own tile, the block is a copy of that tile
+    (OPENING THE PROJECT'S OWN TILE) - on a phone, under the piece, its
+    picture was the same picture again, small. Only its words stay.
+  */
+  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card[data-block-copy] .pf-item__frame {
+    display: none;
+  }
+
+  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card {
+    gap: 0.75rem;
+    padding: 0.625rem 0.25rem 0.5rem;
+  }
+
+  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card .pf-item__frame {
+    flex-basis: 3.75rem;
+  }
+
+  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card .pf-item__img {
+    max-height: 3.75rem;
+  }
+
+  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card .pf-card {
+    gap: 0.3rem;
+    padding: 0;
+  }
+
+  .pf-card__title {
+    font-size: var(--t-base);
+  }
+
+  .pf-card__line {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: var(--t-base);
+    line-height: var(--lh-tight);
+  }
+
+  /*
+    Full width of the block, under its picture too - Chris: "extend it
+    width wise to match the grid". The negative margin is the picture's
+    column and the gap beside it, so the bar runs edge to edge with the
+    shirt above it.
+  */
+  .pf-card__go {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    align-self: stretch;
+    margin: 0.35rem 0 0 calc(-1 * (3.75rem + 0.75rem));
+    padding: 0.75rem 0.875rem;
+    font-size: var(--t-base);
+  }
+}
+
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card .pf-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.25rem 0 0.5rem;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+/*
+  The block's two groups - the name, and the line with the way in. Stacked,
+  each is a column of its own with the block's spacing, so the block reads
+  exactly as one column did.
+*/
+.pf-card__head,
+.pf-card__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: inherit;
+  align-self: stretch;
+  min-width: 0;
+}
+
+/*
+  A WIDE BLOCK SETS THEM SIDE BY SIDE. In the All view the block takes the
+  whole side beside the opened piece - 1,090px at 1920 - and its words, one
+  column held to a reading measure, used the left half of it; Chris's
+  DumpStat screenshot. Past about 900px of block the name goes left and the
+  line, the result and the way in go right, so the block uses its width and
+  is shorter, which is height the rows of the project get back.
+*/
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card {
+  container-type: inline-size;
+}
+
+/*
+  The same :is() prefix as the rule it overrides, or it loses: :is() counts
+  as its most specific argument, so the stacked rule above outranked a
+  plain `.pf-item.is-card .pf-card` and the block stayed one column.
+*/
+@container (min-width: 56rem) {
+  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card .pf-card {
+    flex-direction: row;
+    align-items: flex-start;
+    column-gap: 2.5rem;
+  }
+
+  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card .pf-card__head,
+  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card .pf-card__body {
+    flex: 1 1 0;
+    align-self: auto;
+  }
+}
+
+/*
+  Beside the shirt, the text needs air from the garment rather than a hairline
+  of tile padding - and it starts level with the shirt's top edge.
+*/
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card--beside {
+  padding: 0.5rem 0.5rem 0.75rem 1.25rem;
+}
+
+/* Left of the shirt: the air goes on the shirt's side instead. */
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-card--before {
+  padding: 0.5rem 1.25rem 0.75rem 0.5rem;
+}
+
+.pf-card__title {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  /* Was clamp(1.5rem, 2vw, 2.25rem), sized so a long client name stayed on
+     one line beside the shirt - every line the block grows by is a row of
+     pieces the band loses. At --t-base it is shorter still, so the original
+     reason is better served, and the card stops being the one place on the
+     site with a third size. Weight, navy and the heading face carry it. */
+  font-size: var(--t-base);
+  line-height: var(--lh-flush);
+  letter-spacing: var(--track-tight);
+  color: var(--color-navy);
+  text-wrap: balance;
+}
+
+.pf-card__client {
+  font-family: var(--font-body);
+  font-size: var(--t-base);
+  color: var(--color-gray);
+}
+
+.pf-card__line {
+  font-family: var(--font-body);
+  font-size: var(--t-base);
+  line-height: var(--lh-prose);
+  max-width: 34em;
+  text-wrap: pretty;
+}
+
+.pf-card__result {
+  align-self: stretch;
+  margin-top: 0.25rem;
+  padding-top: 0.5rem;
+  border-top: 2px solid var(--color-navy);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: var(--t-base);
+  line-height: var(--lh-tight);
+  color: var(--color-navy);
+}
+
+.pf-card__go {
+  margin-top: 0.35rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--color-navy);
+  color: var(--color-white);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: var(--t-base);
+  line-height: var(--lh-flush);
+}
+
+.pf-card:hover .pf-card__go,
+.pf-card:focus-visible .pf-card__go {
+  background: var(--color-navy-dark);
+}
+
+.pf-card:focus-visible {
+  outline: 2px solid var(--color-navy);
+  outline-offset: 4px;
+}
+
+/*
+  THE REST OF THE PROJECT IS SHOWN WHOLE, NOT CROPPED.
+
+  Chris: the closeups and anything linked directly to the shirt keep the
+  square fill, "but anything after it (all the tertiary stuff) let's have
+  like the original ALL selection where it's not cropping."
+
+  Square crops make the pieces closest to the shirt read as one set of
+  views of one object - which they are. The rest of a case study is a mix
+  of logos, sketches, posters and photographs that share nothing but the
+  project, and cropping them to squares at half a tile would trim a wordmark
+  to its middle letters. So they go back to their own shapes, exactly as
+  the All grid draws them, and the size difference does the ranking.
+*/
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-minor:not(.is-expanded) .pf-item__img {
+  /*
+    The picture's own shape, from its width and height attributes (copied
+    into --ar by the page script), NOT `auto`. `aspect-ratio: auto` throws
+    away the shape the attributes give the browser before the file arrives,
+    so a lazy picture revealed by a gather had no height until it loaded:
+    masonry placed its neighbours against a zero-height box, the picture
+    then grew into them - Chris: "there's overlapping imagery".
+  */
+  aspect-ratio: var(--ar-sq, var(--ar, auto));
+  height: auto;
+  object-fit: contain;
+}
+
+/*
+  ROOM FOR THE WHOLE PROJECT BESIDE THE SHIRT. Measured at 1536x730 with
+  DumpStat's hoodie open on the left: the band beside it full to within a
+  few pixels and three pieces pushed below the window. Three things were
+  spending room they did not need:
+
+    - a half-size piece taller than it is wide - a poster, a sketch - ran
+      to 210px in a 152px column. It is now held to a square (--ar-sq) and
+      contained in it: whole, a little smaller.
+    - a cut-out among the shirt's own shots - the Desperate Foes wordmark
+      on the hoodie - filled a 304px square to show a wordmark half that
+      tall. A cut-out shot keeps its own shape; a photograph still fills.
+    - the project's block, below.
+*/
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-near[data-cutout]:not(.is-expanded) .pf-item__img {
+  aspect-ratio: var(--ar, 1 / 1);
+  object-fit: contain;
+}
+
+/*
+  No project bar on the half-size tiles. The case study's own tile wears its
+  bar at rest everywhere else, and squeezed onto half a tile it broke the
+  project's name mid-word ("DUMPSTA / T, A D&...") in Chris's screenshot. The
+  opened shirt right beside it already carries the same bar to the same
+  page, so the small one was saying it twice, badly.
+*/
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-minor:not(.is-expanded) .pf-item__jump {
+  display: none;
+}
+
+.pf-grid.is-merch-view .pf-item__img,
+.pf-grid.is-type-view .pf-item__img {
+  aspect-ratio: 1 / 1;
+  height: auto;
+  object-fit: cover;
+}
+
+.pf-grid.is-merch-view .pf-item[data-merch='lead'] .pf-item__img,
+.pf-grid.is-merch-view .pf-item--mark .pf-item__img,
+.pf-grid.is-merch-view .pf-item[data-cutout] .pf-item__img {
+  object-fit: contain;
+}
+
+/*
+  TYPE / LETTERING. Chris: margins "really, really, really thin" and "some
+  cropping going on". So 1px of padding a side - a 2px seam between pieces,
+  enough to say where one ends and the next begins and no more - and every
+  piece cropped to fill its square, the logomark air included: here the crop
+  IS the presentation, a close look at the letterforms rather than the whole
+  mark sitting politely in space.
+
+  The full piece comes back on click. An expanded tile shows its whole image
+  contained in the larger square, so cropping in the grid never hides
+  anything a visitor cannot get to in one tap.
+*/
+.pf-grid.is-type-view .pf-sizer,
+.pf-grid.is-type-view .pf-item {
+  padding: 1px;
+}
+
+.pf-grid.is-type-view .pf-item__img {
+  padding: 0;
+}
+
+.pf-grid.is-type-view .pf-item.is-expanded .pf-item__img {
+  object-fit: contain;
+}
+
+.pf-item__jump {
+  display: none;
+}
+
+/*
+  Squared up with the image above it.
+
+  Full-bleed to the tile's edges it looked like a caption bar bolted to the
+  bottom of the image - the navy ran edge to edge and touched the hairline, so
+  there was nothing to distinguish "control" from "label". Insetting it fixed
+  that and then overshot: a 6px margin inside a frame already padded by 4px put
+  the button 10px from the hairline against the image's 4px, so its edges sat
+  visibly short of the artwork's on both sides.
+
+  So it takes no side or bottom margin of its own and lets the frame's padding
+  do the insetting, exactly as the image does. Both are children of the same
+  padded box and now line up on all three edges. Only the top keeps a gap,
+  because that one is separation from the image rather than inset from the
+  frame - without it the navy touches the artwork.
+*/
+/*
+  Shown on expand, and permanently on a case study.
+
+  WHY A CASE STUDY WEARS IT AT REST
+
+  The five case studies are the curated work and about 6% of eighty-two
+  tiles, and at rest they looked identical to every offshoot - the only sign
+  one was a project at all appeared AFTER a click. So a visitor scanning the
+  grid had no way to know the written-up work was in there, and reaching it
+  took two clicks: expand, then this bar.
+
+  Wearing the bar fixes all three at once with furniture that already
+  existed. It marks the tile while scanning, says what it is, and makes it
+  one click. Seventy-seven tiles are untouched, so the grid still reads as
+  everything-at-once rather than as a page with a featured strip bolted on.
+
+  Deliberately the same rule rather than a second style: a case study that
+  is ALSO expanded must not get two different-looking bars, and the way to
+  guarantee that is for there to be one declaration.
+*/
+.pf-item.is-expanded .pf-item__jump,
+.pf-item--study .pf-item__jump {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  margin: var(--pf-jump-gap, 0.625rem) 0 0;
+  padding: 0.5rem 0.625rem;
+  box-sizing: border-box;
+  background: var(--color-navy);
+  color: var(--color-white);
+  text-decoration: none;
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--label-track);
+  text-transform: uppercase;
+}
+
+.pf-item.is-expanded .pf-item__jump:hover,
+.pf-item.is-expanded .pf-item__jump:focus-visible,
+.pf-item--study .pf-item__jump:hover,
+.pf-item--study .pf-item__jump:focus-visible {
+  background: var(--color-navy-dark);
+}
+
+/*
+  Wraps to two lines before it truncates.
+
+  It used to be a single nowrap line, which on a phone ran out of characters
+  almost immediately - "Adelante Barbell Club" became "Adelan..." in a tile only
+  one column wide. The reason for nowrap was that a taller button changes the
+  tile's height and Isotope would measure the old one, but the expand handler
+  already re-lays out across two animation frames precisely so it measures after
+  the reveal. So the constraint that justified truncating is gone.
+
+  Two lines, then ellipsis - a cap rather than no limit, so a long name still
+  cannot push a tile to twice its neighbours' height.
+*/
+.pf-item__jump-label {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  /*
+    break-word, not anywhere.
+
+    `anywhere` breaks between any two characters the moment a line runs
+    short, which on a narrow tile turned "ADELANTE" into "ADELAN / TE..." and
+    "DUMPSTAT" into "DUMPS / TAT". It was chosen so one very long word could
+    not overflow, and break-word does that too - it only splits a word that
+    cannot fit on a line by itself, so ordinary titles keep their words
+    whole and break between them.
+  */
+  overflow-wrap: break-word;
+}
+
+/*
+  ON A PHONE THE BAR BECOMES A CORNER MARK.
+
+  Measured at 390px, where the grid is four columns: the label box is 50px
+  and the longest title needs 302px on one line. Six times over - no
+  wrapping rule rescues that, the text has to go. And the bar stood 45px
+  tall against a 102px image, taking 44% of the picture, which is a navy
+  block with a tile attached rather than a marked tile.
+
+  So below 40rem it stops being a bar and becomes a mark in the corner of
+  the image: absolutely positioned, so it costs no layout height at all, and
+  arrow-only, so nothing has to fit. It still says "there is somewhere to go
+  here" and it is still the link, which is the whole job.
+
+  Only while collapsed. An expanded tile is twice as wide and was opened
+  deliberately, so it gets the full bar and the project's name - which is
+  also where the title has room to wrap properly now.
+*/
+@media (max-width: 40rem) {
+  /*
+    THE EXPANDED BAR STACKS, SO THE TITLE GETS THE WHOLE WIDTH.
+
+    On one row the count never yields: it is nowrap, so flex gives it its
+    natural width and the title shrinks into whatever is left. At 390px an
+    expanded tile is two columns - about 164px of content - and the count
+    takes 75 of them, leaving the title roughly 89px across two clamped
+    lines. "Hug a Mug Coffeehouse & Ceramics Studio" needs 302px, so it
+    came out "HUG A MUG...". The project the bar is pointing at was the
+    one thing it failed to say.
+
+    Wrapping puts the title on its own full-width line and drops the count
+    and the arrow to a second row, where space-between parks them at
+    either end. 164px over two lines is 328px of room, which the longest
+    title fits with some to spare. Costs one line of height on a tile the
+    visitor has deliberately opened.
+  */
+  .pf-item.is-expanded .pf-item__jump {
+    flex-wrap: wrap;
+  }
+
+  .pf-item.is-expanded .pf-item__jump-label {
+    flex: 1 1 100%;
+    /*
+      AND NO LINE CAP HERE.
+
+      Stacking gave the title 158px of width, and two lines of that is
+      316px against the 302px the longest title needs - which looked like
+      enough and was not. Text does not pack to the millimetre: greedy
+      wrapping puts "HUG A MUG" on the first line and "COFFEEHOUSE &" on
+      the second, so it wants a third, and the clamp ate it. Measured,
+      not predicted - the first fix stacked correctly and still reported
+      the title cut off.
+
+      Rather than raise the cap to three and hope no project is ever
+      named anything longer, the cap goes. It was there to stop a long
+      name doubling a tile's height against its neighbours in the
+      masonry, and on a tile the visitor has deliberately expanded that
+      is not a concern worth a truncated project name. The collapsed
+      tiles, which are the ones that have to keep a rhythm, still have
+      it.
+    */
+    display: block;
+    -webkit-line-clamp: none;
+    overflow: visible;
+  }
+
+  /*
+    The separator separates the count from a title beside it. On its own
+    line there is nothing to its left, so it reads as a stray dot.
+  */
+  .pf-item.is-expanded .pf-item__jump-count-sep {
+    display: none;
+  }
+
+  .pf-item--study:not(.is-expanded) .pf-item__frame {
+    position: relative;
+  }
+
+  .pf-item--study:not(.is-expanded) .pf-item__jump {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    margin: 0;
+    /*
+      Sized as a tap target, not as text. At the bar's old padding the chip
+      came out 24px square, which is small for a thumb - Apple asks for 44
+      and this is a secondary affordance, since tapping the picture still
+      expands the tile, but 24 is mean. This brings it to roughly 34px while
+      keeping it a chip rather than a strip.
+    */
+    padding: 0.625rem;
+  }
+
+  /*
+    THE CHIP KEEPS THE NUMBER AND NOTHING ELSE.
+
+    This rule hid the label and, for a while, that was the whole of the
+    bar's text. Then the piece count was added as a second span and this
+    rule was not widened to match, so the chip went back to carrying
+    words. Measured at 390px, where the tile is 96px: the marks came out
+    106-111px wide. Wider than the tile they mark - and since they are
+    absolutely positioned at right:0 with width:auto and the count is
+    nowrap, the excess grew leftwards, 12-17px of navy over the
+    neighbouring picture. Five of them at similar heights read as one
+    band laid across the row rather than as five marked tiles.
+
+    So: the separator and the word go with the label, and the bare number
+    stays. "9" plus the arrow is around 45px in that 96px column - a
+    chip, as intended - and it still says there is more here than the one
+    picture. The full "Adelante Barbell Club - 9 pieces" is a tap away,
+    on the expanded bar, which is where there is room for it.
+  */
+  .pf-item--study:not(.is-expanded) .pf-item__jump-label,
+  .pf-item--study:not(.is-expanded) .pf-item__jump-count-sep,
+  .pf-item--study:not(.is-expanded) .pf-item__jump-count-word {
+    display: none;
+  }
+
+  /*
+    A belt to the braces above: whatever ends up inside the chip, it may
+    not reach past the tile it marks. An overflowing chip is the failure
+    this whole block exists to prevent, and a max-width makes that true by
+    construction rather than by remembering to update a list of spans.
+  */
+  .pf-item--study:not(.is-expanded) .pf-item__jump {
+    max-width: 100%;
+    /*
+      max-width alone would not bite: the count is nowrap, so a flex item
+      that cannot fit simply overflows the box instead of narrowing it.
+      Clipping is what makes the cap real. It cannot fire on today's
+      content - it is here so the next thing added to this bar fails
+      small and locally rather than across five tiles.
+    */
+    overflow: hidden;
+  }
+}
+
+/*
+  The count, subordinate to the name on the same button.
+
+  Lighter than the title so the bar still reads title-first, and sharing
+  the button rather than floating beside it - which is the whole point.
+  Chris: a second label repeating the project name "would distract from
+  taking the action to click on that arrow". The count belongs with the
+  action because it is a reason to take it, not a separate fact.
+*/
+.pf-item__jump-count {
+  opacity: 0.7;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pf-item__jump-arrow {
+  flex: none;
+}
+
+/*
+  Homepage work grid - a miniature of the Portfolio grid.
+
+  CSS grid, not Isotope. Masonry here would mean two CDN scripts and a layout
+  pass after paint on the page whose whole job is to be immediate; the Portfolio
+  page needed a dedicated fix to get its layout shift from 0.4722 down to
+  0.0006, and none of that machinery earns its place above the fold.
+
+  Uniform boxes are what let a plain grid read as deliberate rather than ragged:
+  every tile is square, hero tiles are 3:2 across two columns. `dense` so a hero
+  tile that cannot fit at the end of a row doesn't leave a hole behind it.
+*/
+.peek {
+  margin: var(--space-5) 0;
+}
+
+.peek__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+/*
+  This is an h2, and it was dressed as a 12px chrome label.
+
+  "Selected work" is the only thing naming the most important block on the
+  homepage. Uppercase at 0.75rem with 0.12em of tracking made the page's
+  second-level heading smaller and quieter than the body copy beneath it -
+  the outline said heading, the type said footnote. Set as a small heading
+  instead: still modest, no longer disguised.
+*/
+.peek__label {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  color: var(--color-navy);
+}
+
+.peek__more {
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  font-weight: 700;
+  letter-spacing: var(--label-track);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.peek__more:hover { text-decoration: underline; }
+
+.peek__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: dense;
+  gap: 0.5rem;
+}
+
+/*
+  Overrides the Portfolio grid's float/percentage sizing, which these tiles
+  inherit along with everything else useful about `.pf-item`. Grid places them;
+  the float rules would fight it.
+
+  These have the same specificity as the `.pf-item` rules they override, so
+  SOURCE ORDER is what decides them - which is why this whole block sits after
+  the Portfolio grid rather than up with the other homepage styles. It was up
+  there first, and every tile rendered at 16.666% of its grid cell: about 40px,
+  laid out correctly and almost invisible.
+*/
+.peek__item {
+  width: auto;
+  float: none;
+  padding: 0;
+  cursor: default;
+}
+
+/*
+  Uniform squares are what make this read as deliberate rather than ragged, and
+  they cannot depend on the CDN cropping - see the Portfolio hero above. Held
+  here so the grid survives any image being served exactly as uploaded.
+*/
+.peek__item .pf-item__img {
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.peek__item.pf-item--hero { grid-column: span 2; }
+
+.peek__item.pf-item--hero .pf-item__img {
+  aspect-ratio: 3 / 2;
+}
+
+/*
+  A mark fits inside its square instead of being cropped to it.
+
+  The square crop is right for a photograph and wrong for a wordmark: the
+  Adelante tile - the first piece of work on the homepage - showed "ELA /
+  ELL", two fragments of a word nobody could read. A tile that is a mark by
+  treatment, or whose picture is at least twice as wide as it is tall, is
+  drawn whole with a little air on white, the way ink mode insets a mark on
+  the Portfolio grid. WorkGrid.astro decides which tiles; this is the look.
+*/
+.peek__item--inset .pf-item__img {
+  object-fit: contain;
+  padding: 8%;
+  background: var(--color-white);
+}
+
+.peek__link {
+  display: block;
+  position: relative;
+  text-decoration: none;
+  color: inherit;
+}
+
+/*
+  The project name, revealed on hover and always present for a screen reader.
+  Chris's point about logomarks is that they carry themselves, so the caption
+  stays out of the way until someone is actually pointing at a tile - but a grid
+  of unlabelled images with no accessible name is not navigable without it.
+*/
+/*
+  Flush to the bottom of its tile, and one line only.
+
+  The Portfolio jump button wants to float - it is a control, and an inset is
+  what makes a rectangle read as pressable. This is not that. It is a label on
+  an image, and Chris's read is that the same treatment applied here went too
+  far: a floating caption in a small tile competes with the artwork instead of
+  naming it.
+
+  One line for the same reason. Two lines of navy across a tile this size covers
+  too much of the work, so a long name truncates rather than growing the band -
+  and unlike the Portfolio button there is no layout to re-measure, because it
+  is positioned over the image rather than in flow.
+*/
+.peek__caption {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 0.5rem 0.625rem;
+  background: var(--color-navy);
+  color: var(--color-white);
+  font-family: var(--font-heading);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: var(--label-track);
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.peek__link:hover .peek__caption,
+.peek__link:focus-visible .peek__caption {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peek__caption { transition: none; }
+}
+
+/* Touch has no hover, so the caption would never appear. Always on below the
+   breakpoint rather than a state nobody can reach. */
+@media (hover: none) {
+  .peek__caption { opacity: 1; }
+}
+
+@media (max-width: 40rem) {
+  .peek__grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.swatch__color {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.25rem;
+  border: 1px solid var(--color-border);
+  flex-shrink: 0;
+}

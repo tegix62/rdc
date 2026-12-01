@@ -1,0 +1,291 @@
+/* The style guide and the Panorama prototype. Imported in order by ../global.css. */
+
+/*
+  PANORAMA - artwork sliced into layers that drift past each other.
+
+  Prototype; see Panorama.astro. Placed by hand on /style-guide for now.
+
+  THE STILL COMPOSITION IS THE BASE STATE, and everything that moves is added
+  on top of it. Two large groups of visitors never see the motion - browsers
+  without scroll-driven animation, and anyone who has asked for reduced motion
+  - so the layout below is written to look finished before a single transform
+  applies. A parallax built the other way round, with the still state as the
+  degraded one, looks broken for those people.
+
+  WHY THE LAYERS ARE OVERSIZED
+
+  A layer that exactly fills the window cannot move: drift it up and its own
+  bottom edge appears. So each layer overscans by its own depth on both sides
+  and starts centred, which is also why the still state is the midpoint of the
+  travel rather than one end of it.
+
+  The overscan and the travel have to be the same distance measured against
+  the same thing, or a deep layer tears its edge into view. cqh is what makes
+  that exact - 1cqh is 1% of the window's height, so `depth * 1cqh` means the
+  same number of pixels in both places. Percentages could not do it: a
+  percentage translate resolves against the ELEMENT's height, which is the
+  window's height plus the overscan, so it would always overshoot by exactly
+  the amount it was supposed to stay within.
+*/
+.panorama {
+  margin: var(--space-5) 0;
+}
+
+.panorama__window {
+  position: relative;
+  /* Reserves the height before any layer loads. Late-loading images shifting
+     the page is how this site once measured a CLS of 1.001. */
+  aspect-ratio: var(--panorama-ratio, 16 / 9);
+  /*
+    clip, NOT hidden, and the difference is the whole effect.
+
+    `overflow: hidden` makes an element a scroll container. view() measures its
+    subject against the nearest scrollport, so with `hidden` here every layer
+    was being measured against THIS box - which never scrolls. Measured: the
+    timeline sat at 49.997% at every scroll position on the page, and since
+    50% is the midpoint between +travel and -travel, every layer computed a
+    transform of exactly 0. The animation was running perfectly and going
+    nowhere, which is the hardest kind of nothing to see.
+
+    `overflow: clip` clips without creating a scrollport, so the layers are
+    measured against the page. The named timeline below is the second half of
+    the fix.
+  */
+  overflow: clip;
+  background: var(--color-navy);
+  container-type: size;
+}
+
+.panorama__layer {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  /*
+    Overscan 1.15x the travel, not 1x. At exactly 1x the layer arrives flush
+    with the window edge at the extremes of its range - correct to the pixel
+    and with nothing left over, so any sub-pixel rounding on a fractional
+    device ratio shows a one-pixel sliver of whatever is behind it. The 15%
+    costs nothing and means the edge is never the thing being tested.
+  */
+  top: calc(var(--depth, 0) * -1.15cqh);
+  height: calc(100% + var(--depth, 0) * 2.3cqh);
+  object-fit: cover;
+  --panorama-travel: calc(var(--depth, 0) * var(--panorama-depth-scale, 1) * 1cqh);
+}
+
+.panorama__caption {
+  margin: var(--space-1) 0 0;
+  font-size: var(--t-base);
+  color: var(--color-gray);
+}
+
+/*
+  A TALLER WINDOW ON A PHONE, and no reduction in depth. Both of those are
+  reversals of the first version, and the measurement says why.
+
+  Travel is depth as a percentage of the WINDOW's height, and a 16:9 window on
+  a 358px-wide screen is 201px tall. So the same depth that moves a layer 273px
+  on a desktop moved it 89px on a phone before anything else happened - and the
+  first version then halved it to 44px, on the reasoning that parallax is worst
+  on phones. That reasoning was about motion sickness and it was already
+  handled, properly, by prefers-reduced-motion. What it actually did was take
+  an effect that was six times weaker by geometry and halve it again, which is
+  why Chris could not see it.
+
+  A 16:9 panorama on a phone is a thin strip anyway - not much of a view.
+  Portrait gives the artwork presence AND gives the parallax room to work:
+
+    desktop 1440, 16:9            window 1104x621   depth-22 travel 273px
+    phone 390, 16:9, half depth   window  358x201                    44px
+    phone 390, 4:5, full depth    window  358x448                   197px
+*/
+@media (max-width: 40rem) {
+  .panorama__window {
+    aspect-ratio: var(--panorama-ratio-mobile, 4 / 5);
+  }
+}
+
+/*
+  A readout on the prototype page saying which of the two things you are
+  looking at. "I saw no movement" has two completely different causes - the
+  browser has no scroll-driven animation and you are seeing the still
+  composition, or it has it and the effect is too weak - and they need
+  opposite fixes. Guessing from a description cost a round trip once already.
+
+  Pure CSS: the @supports block below hides one line and shows the other, so
+  it reports the rendering engine's real answer rather than a User-Agent
+  string's opinion of it. Prototype scaffolding; it goes when the Studio block
+  arrives.
+*/
+.panorama-support__yes {
+  display: none;
+}
+
+/*
+  The same idea for motion, on the same page and for the same reason.
+
+  "The autoplay video isn't autoplaying" has two causes that look identical -
+  reduced motion is on and the site is correctly declining, or autoplay was
+  blocked and something is actually wrong - and telling them apart from a
+  description cost a round trip. This reports the browser's own answer, so the
+  page says which of the two you are looking at before you ask.
+
+  Prototype scaffolding on /style-guide, like the panorama readout above.
+*/
+.reduce-motion__on {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reduce-motion__off {
+    display: none;
+  }
+
+  .reduce-motion__on {
+    display: inline;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .panorama-support__no {
+    display: none;
+  }
+
+  .panorama-support__yes {
+    display: inline;
+  }
+
+  /*
+    The FIGURE's travel through the viewport is what drives the layers, named
+    so it is said out loud rather than inferred.
+
+    A bare `view()` on each layer resolves against whatever the layer's nearest
+    scrollport happens to be, which is a property of an ancestor nobody is
+    looking at when they change it - and that is exactly how this broke the
+    first time (see the note on overflow above). Naming the timeline on the
+    element whose visibility is actually meant to drive the effect means a
+    change to the window's clipping cannot quietly redirect it again.
+  */
+  .panorama {
+    view-timeline-name: --panorama-view;
+  }
+
+  .panorama__layer {
+    animation: panorama-drift linear both;
+    animation-timeline: --panorama-view;
+    /* The whole time the section is on screen, entering to leaving - not just
+       the entry window the reveal above uses. */
+    animation-range: cover 0% cover 100%;
+    will-change: transform;
+  }
+
+  @keyframes panorama-drift {
+    from {
+      transform: translate3d(0, var(--panorama-travel), 0);
+    }
+    to {
+      transform: translate3d(0, calc(var(--panorama-travel) * -1), 0);
+    }
+  }
+}
+
+/*
+  Asked for less movement, so there is none - the composition holds at the
+  midpoint of its travel, which is what the layout is built around anyway.
+  Parallax is among the most reliable triggers for motion sickness, so this is
+  not a nicety.
+*/
+@media (prefers-reduced-motion: reduce) {
+  .panorama__layer {
+    animation: none;
+    transform: none;
+  }
+}
+
+@media print {
+  nav,
+  footer,
+  .site-nav,
+  .site-footer,
+  .email-capture,
+  .blog-cta,
+  .pw-gate,
+  .work-related,
+  .more-posts,
+  .blog-related,
+  video,
+  iframe {
+    display: none !important;
+  }
+
+  body {
+    color: #000;
+    background: #fff;
+    font-size: 11pt;
+    line-height: var(--lh-prose);
+  }
+
+  h1, h2, h3, h4, h5, h6,
+  .t-h1, .t-h2, .t-h3, .t-h4, .t-h5 {
+    color: #000;
+    break-after: avoid;
+  }
+
+  h1 { font-size: 22pt; }
+  h2 { font-size: 16pt; }
+  h3 { font-size: 13pt; }
+
+  img {
+    max-width: 100% !important;
+    break-inside: avoid;
+  }
+
+  .full-bleed {
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .work-band {
+    background: transparent !important;
+    color: #000 !important;
+  }
+
+  .work-band,
+  .work-band__inner {
+    --work-accent-fg: #000;
+  }
+
+  a {
+    color: #000;
+    text-decoration: underline;
+  }
+
+  .prose a::after {
+    content: " (" attr(href) ")";
+    font-size: 0.8em;
+    word-break: break-all;
+  }
+
+  .prose a[href^="/"]::after {
+    content: " (rumeaudesign.co" attr(href) ")";
+  }
+
+  .prose a[href^="#"]::after {
+    content: none;
+  }
+
+  @page {
+    margin: 2cm 1.8cm;
+  }
+
+  p, li, blockquote {
+    orphans: 3;
+    widows: 3;
+  }
+
+  pre, blockquote, figure, img {
+    break-inside: avoid;
+  }
+}

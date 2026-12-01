@@ -1,0 +1,171 @@
+/* The About page. Imported in order by ../global.css. */
+
+/* About page: portrait alongside the bio copy. */
+/*
+  padding-top because <main> has none (see the long note on `main` above -
+  the site-wide fix is a trap), and the portrait and heading were sitting
+  8px under the nav's rule. Scoped to this page and /contact, which had the
+  same 8px.
+*/
+.about-layout {
+  display: grid;
+  grid-template-columns: 20rem 1fr;
+  gap: var(--space-5);
+  align-items: start;
+  padding-top: var(--space-5);
+}
+
+/*
+  A page's last word: the ask, after the work. About ends on it, and so does
+  every case study, before More Work - see about.astro and work/[slug].astro.
+*/
+.page-ask {
+  padding: var(--space-5) 0 var(--space-6);
+  text-align: center;
+}
+
+.page-ask__line {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  color: var(--color-navy);
+}
+
+.page-ask__buttons {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The other projects, as a line of names rather than a row of cards. */
+.page-ask__more {
+  margin: var(--space-3) 0 0;
+  font-size: var(--t-base);
+  line-height: var(--lh-prose);
+  color: var(--color-gray);
+}
+
+.page-ask__more a {
+  color: var(--color-navy);
+  text-decoration: none;
+}
+
+.page-ask__more a:hover {
+  text-decoration: underline;
+}
+
+/*
+  A case study's closing plate: one picture, whole, as the last thing
+  before the ask. Never taller than --plate-fit, by capping the WIDTH at
+  (ceiling x ratio) so the shape stays intact - see work/[slug].astro.
+*/
+.work-closing {
+  width: min(100%, calc(var(--plate-fit) * var(--ar, 1.5)));
+  margin: var(--space-5) auto 0;
+}
+
+.work-closing img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* About's one collage, under the bio - see about.astro. */
+.about-collage {
+  padding: var(--space-5) 0 0;
+  text-align: center;
+}
+
+.about-collage__eyebrow {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  font-weight: 700;
+  color: var(--color-navy);
+}
+
+.about-collage__more {
+  margin: var(--space-2) 0 0;
+  font-size: var(--t-base);
+}
+
+.about-collage__more a {
+  color: var(--color-navy);
+  text-decoration: none;
+}
+
+.about-collage__more a:hover {
+  text-decoration: underline;
+}
+
+.about-layout__portrait {
+  width: 100%;
+  border-radius: 0.25rem;
+}
+
+@media (max-width: 40rem) {
+  .about-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .about-layout__portrait {
+    max-width: 20rem;
+  }
+}
+
+/* Shared spacing for the Sections block system when used on plain pages
+   (Video, Collage) rather than the Work page's accent-color band. */
+.page-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-top: var(--space-4);
+}
+
+@media (max-width: 40rem) {
+  .page-sections {
+    gap: var(--space-4);
+  }
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0.75rem 1.5rem;
+  background: var(--color-navy);
+  color: var(--color-white);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: var(--t-base);
+  text-decoration: none;
+  border: none;
+  border-radius: 0.25rem;
+}
+
+.button:hover {
+  background: var(--color-navy-dark);
+}
+
+.button--outline {
+  background: transparent;
+  color: var(--color-navy);
+  border: 1px solid var(--color-navy);
+}
+
+.button--outline:hover {
+  background: var(--color-navy);
+  color: var(--color-white);
+}
+
+/* A client's own sentence, in the stars' place - see proofStats[].quote. */
+
+.checklist {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}

@@ -1,0 +1,437 @@
+/* The quiet portfolio and the All view (LandsView.astro). Imported in order by ../global.css. */
+
+/*
+  THE GATHER AS A PASTE-UP (experiment, preview only - .is-paste on the
+  grid, from PASTE_UP in portfolio.astro; see pasteUp() there).
+
+  Each gathered picture arrives with a small turn and a slight press, like
+  a cut piece going down under a hand, and settles flat. --paste-r and
+  --paste-d (the turn and the stagger) are set per piece by the script.
+*/
+
+/*
+  THE QUIET PORTFOLIO (preview only - .is-quiet on the grid, from QUIET in
+  portfolio.astro). Chris: fading in and out "might be excessive even ...
+  even though it's kind of nice", and the rest of the site has no motion
+  language for it to belong to. So inside the grid nothing eases: the
+  dimming, the bars, the pictures sharpening - each state simply is, the
+  way a printed page is.
+*/
+.pf-grid.is-quiet,
+.pf-grid.is-quiet *,
+.pf-grid.is-quiet *::before,
+.pf-grid.is-quiet *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+/*
+  TYPE CLUSTER (preview) - the Type/Lettering tab as one noise cluster. Built
+  by src/lib/typeCluster.ts after the page loads, so its rules live here
+  rather than scoped in portfolio.astro, where the critical-CSS step would
+  drop them. Hairline gaps, no frames: the lettering on the page's white.
+*/
+.tc {
+  padding: 0.5rem 0 3rem;
+}
+.tc[hidden] {
+  display: none;
+}
+.tc-field {
+  position: relative;
+  margin: 0 auto;
+}
+.tc-piece {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.tc-piece img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tc-piece.is-mark img {
+  object-fit: contain;
+}
+.tc-piece:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.tc-piece.is-dim img {
+  opacity: 0.22;
+}
+/* The second half: illustration, full width. */
+.tc-head {
+  margin: 3.5rem 0 1rem;
+  text-align: center;
+  font-size: var(--t-base);
+  font-weight: 700;
+  letter-spacing: var(--label-track);
+  text-transform: uppercase;
+}
+.tc-head[hidden],
+.tc-rows[hidden] {
+  display: none;
+}
+.tc-rows {
+  position: relative;
+}
+.tc-pic {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.tc-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tc-pic.is-mark img {
+  object-fit: contain;
+}
+.tc-pic:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+/* One illustration, large. */
+.tc-view {
+  max-width: min(94vw, 70rem);
+  max-height: 94svh;
+  padding: 1rem;
+  border: 0;
+  background: #fff;
+  text-align: center;
+}
+.tc-view::backdrop {
+  background: rgba(255, 255, 255, 0.92);
+}
+.tc-view img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(94svh - 6rem);
+  margin: 0 auto;
+  object-fit: contain;
+}
+.tc-view__cap {
+  margin: 0.75rem 0 0;
+  font-size: var(--t-base);
+}
+.tc-view__close {
+  margin-top: 0.5rem;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--t-base);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.tc-hint {
+  margin: 1.25rem 0 0;
+  text-align: center;
+  font-size: var(--t-base);
+  opacity: 0.6;
+}
+.tc-hint[hidden],
+.tc-bar[hidden] {
+  display: none;
+}
+/* Above the clusters while a project is gathered: the way back, always in view. */
+.tc-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.35rem 1.25rem;
+  padding: 0.6rem 0;
+  margin-bottom: 0.5rem;
+  background: var(--color-bg, #fff);
+  font-size: var(--t-base);
+}
+.tc-name {
+  font-weight: 700;
+}
+.tc-back {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   WORLD - LANDS, THE ALL VIEW (/portfolio?view=all). See src/components/portfolio/LandsView.astro.
+   Here rather than in the page because the critical-CSS step prunes a
+   page's inline styles to what the HTML holds at build time, and most of
+   these are for classes the script adds.
+   ========================================================================== */
+
+/* .wd also wears .pf-section, so its edges and toolbar match the portfolio's. */
+.wd-world {
+  position: relative;
+  margin: 0 auto;
+}
+/*
+  Room held for the pieces until the script lays them out and sets the
+  height (its style attribute): with none, what comes after - the homepage's
+  foot - painted right under the band, then jumped ~2000px down when the
+  pieces landed, a layout shift of 0.31 on a desktop screen (Google calls
+  over 0.25 poor). Held, it starts below the fold and moves only out of sight.
+*/
+.wd-world:not([style]) {
+  min-height: 120vh;
+}
+.wd-piece {
+  position: absolute;
+  z-index: 1;
+  transition: opacity 120ms ease;
+}
+.wd-piece[hidden] {
+  display: none;
+}
+/* The rest drops back while a piece is open, as on the main grid. */
+.wd-world.has-focus .wd-piece:not(.is-sibling) {
+  opacity: 0.2;
+}
+.wd-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+.wd-pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  overflow: hidden;
+  /* So the artwork's box can be sized to fit inside it, whatever its shape. */
+  container-type: size;
+}
+.wd-pic:focus-visible {
+  outline: 2px solid var(--color-navy);
+  outline-offset: 2px;
+}
+/*
+  The picture's box, as large as fits the tile, whole, never cut: --a is
+  its shape. (Built for a trim to the artwork, since removed; with no trim
+  the picture simply fills it.)
+*/
+.wd-crop {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: var(--a);
+  width: min(100cqw, 100cqh * var(--a));
+}
+.wd-crop img {
+  position: absolute;
+  left: var(--il);
+  top: var(--it);
+  width: var(--iw);
+  height: var(--ih);
+  max-width: none;
+  /* The same as fill for a trimmed picture, whose box is its own shape; a
+     picture cropped in Studio (never trimmed) is shown whole inside it. */
+  object-fit: contain;
+}
+/* The main grid's opened tile: a navy hairline round picture and bar. */
+.wd-piece.is-open .wd-frame {
+  padding: 4px;
+  box-shadow: inset 0 0 0 1px var(--color-navy);
+  background: #fff;
+}
+/* The project bar: shown on the opened piece, and on a case study at rest. */
+.wd-jump {
+  display: none;
+}
+/* TRY A NEW PIECE (preview, ?add=<project>): the pretend new piece, outlined. */
+.wd-piece--try .wd-frame {
+  outline: 3px solid #e4002b;
+  outline-offset: -3px;
+}
+.wd-piece.is-open .wd-jump,
+.wd-piece--study .wd-jump {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  background: var(--color-navy);
+  color: var(--color-white);
+  text-decoration: none;
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--label-track);
+  text-transform: uppercase;
+}
+.wd-jump:hover,
+.wd-jump:focus-visible {
+  background: var(--color-navy-dark, #061a5a);
+}
+.wd-jump__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wd-jump__count {
+  opacity: 0.7;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* A small tile at rest carries the bar as a corner mark, as on a phone. */
+.wd-piece--study.is-small:not(.is-open) .wd-jump {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 0.45rem 0.55rem;
+}
+.wd-piece--study.is-small:not(.is-open) .wd-jump__label,
+.wd-piece--study.is-small:not(.is-open) .wd-jump__count {
+  display: none;
+}
+/* The project's block of type, beside the opened piece. */
+.wd-card {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  box-sizing: border-box;
+  padding: 0.5rem 0.5rem 0.75rem 1rem;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.wd-card[hidden] {
+  display: none;
+}
+.wd-card:hover .pf-card__go,
+.wd-card:focus-visible .pf-card__go {
+  background: var(--color-navy-dark, #061a5a);
+}
+
+/* Not the merch block's phone layout, which pulls the button under a picture column it does not have here. */
+.wd-card .pf-card__go {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-self: flex-start;
+  margin: 0.35rem 0 0;
+}
+/*
+  The corner chip says what is behind it, not an arrow (Chris: "weren't
+  arrows something we were getting rid of or replacing?"): the piece count,
+  as the bar on a bigger tile reads it - "5 pieces" - or "Project" for a
+  project of one. Preview first, with the rest of the plain pass.
+*/
+.wd-jump__one {
+  display: none;
+}
+:root[data-plain] .wd-piece--study.is-small:not(.is-open) :is(.wd-jump__count, .wd-jump__one) {
+  display: inline;
+  opacity: 1;
+  font-weight: 700;
+}
+:root[data-plain] .wd-piece--study.is-small:not(.is-open) :is(.wd-jump__arrow, .wd-jump__sep) {
+  display: none;
+}
+:root[data-plain] .wd-piece--study.is-small:not(.is-open) .wd-jump {
+  padding: 0.35rem 0.5rem;
+  font-size: 0.6875rem;
+}
+/*
+  On the homepage's field no chip on a small tile at all: the count covered
+  the small marks (Chris, on his phone: "mobile is still struggling here"),
+  and tapping a piece opens it with its project's bar anyway.
+*/
+:root[data-plain] .wf-field .wd-piece--study.is-small:not(.is-open) .wd-jump {
+  display: none;
+}
+/*
+  MORE LIKE THIS (preview): the button on an opened piece, drawn as the
+  project's bar but open, and the bar over the world while it is on.
+*/
+.wd-like {
+  flex: 0 0 auto;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  border: 2px solid var(--color-navy);
+  background: #fff;
+  color: var(--color-navy);
+  font: 700 0.75rem / 1.2 var(--font-heading);
+  letter-spacing: var(--label-track);
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+}
+.wd-like:hover,
+.wd-like:focus-visible {
+  background: color-mix(in srgb, var(--color-navy) 6%, #fff);
+}
+.wd-likebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 2px solid var(--color-navy);
+  border-bottom-width: 5px;
+  background: #fff;
+}
+.wd-likebar[hidden] {
+  display: none;
+}
+.wd-likebar__say {
+  margin: 0;
+  font: 800 1rem / 1.2 var(--font-heading);
+  color: var(--color-navy);
+}
+.wd-likebar__back {
+  padding: 0.4rem 0.7rem;
+  border: 0;
+  background: var(--color-navy);
+  color: var(--color-white);
+  font: 700 0.8125rem / 1 var(--font-heading);
+  cursor: pointer;
+}
+/* A tile too small for a corner mark to leave room to tap the picture: none. */
+.wd-piece--study.is-tiny:not(.is-open) .wd-jump {
+  display: none;
+}
+/* The world page's other categories are links to the portfolio's views, drawn as its buttons. */
+a.pf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-sizing: border-box;
+}

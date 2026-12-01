@@ -1,0 +1,585 @@
+/* The header, navigation, page deck and page frame (Layout.astro, PageDeck.astro). Imported in order by ../global.css. */
+
+/*
+  The horizontal gutter, and ONLY the horizontal gutter.
+
+  padding-inline, not `padding: 0 var(--space-3)`. The shorthand also writes
+  top and bottom, which quietly zeroed the vertical padding of anything that
+  set its own - and because the phone override of this rule lives at the very
+  end of the file, it beat every `.wrap` element's spacing at equal
+  specificity. On a phone the whole footer collapsed: the tray's 2rem below the
+  Get in Touch button, the index's 1.5rem above the first heading, and the
+  copyright line's 2rem all became 0, leaving the button sitting directly on
+  the hairline above the site index.
+
+  It was known, and worked around one element at a time rather than fixed:
+  .site-nav__inner restates its vertical padding inside the phone query with a
+  comment explaining it has to. With padding-inline the rule cannot reach
+  vertical padding at all, so nothing downstream has to defend against it.
+*/
+.wrap {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding-inline: var(--space-3);
+}
+
+/*
+  Skip link. Off-canvas rather than display:none or visibility:hidden - both of
+  those take it out of the focus order entirely, which is the one thing it has
+  to stay in. It flies down into the top-left corner when focused.
+
+  Not clip-path/1px-square: this one has to be VISIBLE once focused, so it moves
+  rather than being clipped.
+*/
+.skip-link {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  padding: 0.625rem 1.25rem;
+  background: var(--color-navy);
+  color: var(--color-white);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  text-decoration: none;
+  /* Translated out of view instead of moved with `top`, so nothing in the page
+     reflows and no scrollbar appears from an element sitting above the fold. */
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+/* The skip target. Focusing a <main> to move the reading position is correct,
+   but browsers draw a ring around the entire page for it, which reads as a
+   rendering fault. The link's own focus ring is what confirms the interaction. */
+#main-content:focus {
+  outline: none;
+}
+
+/*
+  Present to a screen reader, absent to the eye. The standard clip rectangle
+  rather than display:none or visibility:hidden, both of which remove the
+  element from the accessibility tree along with the layout - which would defeat
+  the entire point.
+
+  Used for the Portfolio page's <h1>. That page is the main surface of the site
+  and had no heading at all: nothing named it, so a screen reader announced a
+  bare list of controls, and search engines had no title for the page beyond
+  <title>. The design has no room for a visible one - the control row sits
+  directly under the nav by intention - so the heading is stated for the
+  machines and the page looks exactly as it did.
+*/
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Site nav - full-bleed white bar, thin navy bottom border, collapsing to a
+   hamburger below 991px (the real site's Relume navbar breakpoint). */
+.site-nav {
+  position: relative;
+  background: var(--color-white);
+  border-bottom: 2px solid var(--color-navy);
+}
+
+/*
+  max-width + margin auto + the SAME padding as .wrap, not a flat 5% - the bar
+  itself stays full-bleed (that's .site-nav above), but its content now sits in
+  the identical column .wrap uses for every other page element. Before this,
+  the wordmark's left edge was 5% of the viewport width while the page content
+  below it sat at a FIXED --space-3 in from a max-width column centered in
+  the remaining space - two different formulas that only ever coincided at one
+  specific viewport width and visibly drifted apart everywhere else, which is
+  what "align the nav wordmark to the content grid" was asking to fix.
+*/
+.site-nav__inner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 4.5rem;
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: 0 var(--space-3);
+}
+
+.site-nav__links a {
+  text-decoration: none;
+  color: var(--color-navy);
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  font-weight: 700;
+}
+
+.site-nav__brand {
+  display: flex;
+  align-items: center;
+  margin-right: auto;
+}
+
+.site-nav__brand img {
+  height: 3rem;
+  width: auto;
+}
+
+.site-nav__contact {
+  padding: 0.5rem 1.25rem;
+  border: 2px solid var(--color-navy);
+  border-bottom-width: 6px;
+  text-align: center;
+}
+
+.site-nav__toggle {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  /* 44x44 is the tap floor; the bars stay 2rem wide, the extra is padding.
+     The audit measured this at 32x32 - the smallest control on the site, and
+     the one every mobile visitor has to hit first. */
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0 0.375rem;
+  border: none;
+  background: none;
+  cursor: pointer;
+  /* Safari won't reliably stretch flex children to fill a <button>'s
+     cross axis, and keeps some native chrome unless appearance is reset -
+     without this the three bars render at zero width: present in the DOM,
+     clickable, just invisible. */
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.site-nav__toggle span {
+  display: block;
+  width: 100%;
+  height: 2px;
+  flex-shrink: 0;
+  background: var(--color-navy);
+}
+
+.site-nav__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+@media (max-width: 62rem) {
+  .site-nav__inner {
+    min-height: 4rem;
+    /* Horizontal padding stays var(--space-3), matching .wrap - only the
+       vertical padding changes here for the shorter collapsed bar. */
+    padding: 0.75rem var(--space-3);
+  }
+
+  /* The links are visible now, so there is nothing for it to toggle. */
+  .site-nav__toggle {
+    display: none;
+  }
+
+  /*
+    THE PAGES STAY VISIBLE ON A PHONE.
+
+    Chris: "part of the reason for mobile's lack of efficacy is it has a
+    hamburger menu. And if you could see the spread of Portfolio, About,
+    Video... that would help both desktop and mobile."
+
+    That is the right diagnosis of why swiping did not land. A swipe moves
+    you along a sequence, and the sequence was hidden behind a button - so
+    the gesture had no model to confirm. Three words across the top give it
+    one, and the marker under the current word says where in it you are.
+
+    The hamburger goes with them. A toggle for a menu that is already open
+    is a control with nothing to do.
+  */
+  /*
+    ONE ROW, LOGO INCLUDED.
+
+    Chris: "I liked the idea of seeing each menu that you can swipe
+    between, but I think the logo mark of my site needs to go alongside
+    them somehow... all of that takes up half the page on a page load."
+
+    The links had width:100%, which forced them onto their own line under
+    the wordmark - so the header alone was two rows and about 190px before
+    a single control appeared. The brand keeps its margin-right:auto so
+    the pages still sit to the right of it; it just no longer gets a line
+    to itself.
+
+    The wordmark comes down to 1.5rem to pay for that. It is a logotype
+    rather than a mark, so it is wide, and at 3rem it was buying presence
+    on the one screen where presence is measured in pixels that could have
+    been work.
+  */
+  .site-nav__links {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0;
+  }
+
+  .site-nav__brand img {
+    height: 1.5rem;
+  }
+
+  .site-nav__inner {
+    gap: var(--space-2);
+    padding: 0.5rem var(--space-2);
+    min-height: 0;
+  }
+
+  .site-nav__links a {
+    font-size: var(--t-base);
+  }
+
+  .site-nav__contact {
+    padding: 0.3125rem 0.625rem;
+    border-width: 1px;
+    border-bottom-width: 3px;
+  }
+}
+
+/* Narrower still: the four page names and a wordmark is a lot for 360px. */
+@media (max-width: 24rem) {
+  .site-nav__links {
+    gap: 0.5rem;
+  }
+
+  .site-nav__links a {
+    font-size: var(--t-base);
+  }
+}
+
+/*
+  THE CURRENT PAGE, AND THE ANIMATION THAT MOVES IT.
+
+  A real element rather than a ::after, because it carries a
+  view-transition-name and pseudo-elements cannot hold one. With the deck's
+  @view-transition opt-in, the browser matches this element by name across
+  the outgoing and incoming documents and animates between its two
+  positions - so the underline SLIDES from Portfolio to About instead of
+  disappearing and reappearing. That is the "animation showing which page
+  you're on" doing double duty: it marks the position and it shows the
+  move.
+
+  Without view transition support it is an underline on the current link,
+  which is what was missing in the first place.
+*/
+.site-nav__links a {
+  position: relative;
+}
+
+.site-nav__here {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.3125rem;
+  height: 3px;
+  background: var(--color-navy);
+  view-transition-name: nav-here;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-nav__here {
+    view-transition-name: none;
+  }
+}
+
+/*
+  The reading bar - how far through a post you are, along the bottom of the
+  window. See ReadingBar.astro for what it measures and why that is the
+  <article> rather than the document.
+
+  Square, hairline track, solid fill, no radius: the archive switch and the
+  plate strip's scroll line are the other two bars-with-a-fill on this site,
+  and this is built the same way rather than inventing a third look.
+
+  3px, not 1px. The strip's line sits inside the page with a caption beside
+  it; this one lies along the edge of the window over whatever happens to be
+  behind it, and a hairline there reads as a rendering artefact rather than a
+  deliberate mark.
+
+  env(safe-area-inset-bottom) keeps it clear of the home indicator on a phone.
+  It does still sit behind Safari's bottom toolbar while that is expanded -
+  the toolbar is browser UI over the page, and nothing in the page can move
+  it. It reappears as the toolbar collapses on scroll, which is when the bar
+  has something to say.
+*/
+.read-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 40;
+  height: 3px;
+  background: color-mix(in srgb, var(--color-navy) 12%, transparent);
+  /* Hidden until the script finds an article long enough to scroll. A bar for
+     a post that fits on one screen is either always empty or always full. */
+  opacity: 0;
+  transition: opacity 160ms ease;
+  pointer-events: none;
+}
+
+.read-bar.is-reading {
+  opacity: 1;
+}
+
+/*
+  scaleX rather than width: it runs on the compositor, so a fill updated every
+  frame while scrolling costs no layout. transform-origin because the default
+  would grow it from the middle outwards.
+*/
+.read-bar__fill {
+  display: block;
+  height: 100%;
+  background: var(--color-navy);
+  transform: scaleX(var(--read, 0));
+  transform-origin: left center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .read-bar {
+    transition: none;
+  }
+}
+
+.site-footer {
+  /*
+    Tightened. This was 4rem of margin above and 3rem of padding inside it -
+    7rem of nothing between the page and its footer, set when the footer was
+    four short items and needed the separation to read as a footer at all. It
+    now carries the site's whole index, which is unmistakably a footer without
+    the runway.
+  */
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--t-base);
+  color: var(--color-gray);
+}
+
+/*
+  Brand and blurb only now - the links and the button moved to the tray below.
+  A smaller gap under it because the tray is the same thought continued, not a
+  new section.
+*/
+.site-footer__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-bottom: var(--space-3);
+}
+
+.site-footer__brand img {
+  height: 48px;
+  width: auto;
+}
+
+/* Optional line of copy from siteSettings.footerText. Its own row now that the
+   right of the identity line belongs to the social links, so it no longer
+   needs flex sizing - just a measure, so it stays a short statement rather
+   than growing into a paragraph. */
+.site-footer__blurb {
+  max-width: 28ch;
+  margin: 0;
+  padding-bottom: var(--space-3);
+  color: var(--color-gray);
+}
+
+/*
+  The tray: everywhere to go next, on one line across the footer.
+
+  Was two stacked columns - "Follow" over a link, "Contact" over a button -
+  which on a phone became a vertical list eight lines tall. The two things a
+  visitor is most likely to want were the two spread thinnest. See the note in
+  SiteFooter.astro for why the headings went with it.
+
+  space-between rather than a gap, so the row genuinely spans the footer
+  instead of huddling at the left of it. wrap so a growing list of
+  destinations - TikTok, Pinterest, Are.na, Substack - takes a second line
+  rather than squeezing the button.
+*/
+.site-footer__tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  /* One control now that the social links sit beside the wordmark, so it goes
+     to the right - under the follow link directly above it, rather than
+     stranded at the left of an otherwise empty row. */
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+  padding-bottom: var(--space-4);
+}
+
+.site-footer__social {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-footer__social-link {
+  color: var(--color-gray);
+  text-decoration: none;
+}
+
+.site-footer__social-link:hover,
+.site-footer__social-link:focus-visible {
+  color: var(--color-navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/*
+  The one marked "main" in Studio. Chris's words: Instagram is his main content
+  machine by FAR, and a row giving eight destinations equal weight says the
+  opposite of that.
+
+  Colour and weight rather than a box, so it reads as the loudest LINK rather
+  than as a second button competing with the one at the other end of the row.
+*/
+.site-footer__social-link[data-primary] {
+  color: var(--color-navy);
+  font-weight: 700;
+}
+
+.site-footer__muted {
+  margin: 0;
+  color: var(--color-gray);
+}
+
+/*
+  The site index: every section, every project, every blog category, small.
+
+  Set in the register the label pass left behind - no uppercase, no tracking,
+  a real colour rather than an opacity. Group headings are one step up from
+  their links and nothing more; the hairline above each group does the
+  separating, which is the printed catalogue's device and the one that
+  survived when the case study rules came out.
+
+  auto-fit rather than a fixed column count: the number of groups depends on
+  how many categories have work in them, so a hardcoded count would leave a
+  gap the day a category empties. Groups flow and wrap on their own.
+*/
+.site-index {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  /*
+    A row gap wider than the column gap, because the rows are separated by a
+    hairline as well and two devices doing the same job at once reads as a
+    gap someone forgot to close.
+  */
+  gap: var(--space-3) var(--space-3);
+  padding: var(--space-4) 0 var(--space-3);
+}
+
+.site-index__group {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-1);
+  /* A long project title should wrap rather than force its column wider and
+     squeeze every other group. */
+  min-width: 0;
+}
+
+.site-index__heading {
+  margin: 0 0 0.25rem;
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  color: var(--color-navy);
+}
+
+.site-index__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-base);
+  line-height: var(--lh-prose);
+}
+
+.site-index__list a {
+  color: var(--color-gray);
+  text-decoration: none;
+}
+
+.site-index__list a:hover,
+.site-index__list a:focus-visible {
+  color: var(--color-navy);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (max-width: 40rem) {
+  /*
+    Two columns on a phone rather than one. These are short lines, and a single
+    column would make the index taller than most of the pages it indexes.
+  */
+  /*
+    The tray on a phone: destinations wrap across the top, the button takes the
+    full width beneath them. A contact button is the one thing in the footer
+    somebody arrives at with intent, and at 200px wide in the middle of a
+    column it read as an afterthought.
+
+    inline-flex needs the centring said explicitly - width alone leaves the
+    label pinned to the left of a full-width button.
+  */
+  .site-footer__tray {
+    gap: var(--space-2);
+  }
+
+  .site-footer__cta {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .site-index {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+    padding: var(--space-3) 0 var(--space-2);
+  }
+}
+
+.site-footer__bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.site-footer__bottom p {
+  margin: 0;
+}
+
+.site-footer__bottom a {
+  color: var(--color-gray);
+}
+
+.site-footer__bottom a:hover {
+  color: var(--color-navy);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-3);
+}

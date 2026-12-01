@@ -1,0 +1,240 @@
+/* The homepage (home/WorkFirst.astro). Imported in order by ../global.css. */
+
+/* ==========================================================================
+   THE WORK FIRST - the preview homepage. See src/components/home/WorkFirst.astro.
+   A slim band, the field (the All view), a short foot.
+   ========================================================================== */
+.wf-band {
+  padding: var(--space-5) 0 var(--space-3);
+}
+/*
+  Your face by the headline (preview): a column to the right of the band on
+  a wide screen, the headline where it was; on a phone, floated right with
+  the headline wrapping round it.
+*/
+.wf-band--face {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-4);
+}
+.wf-band--face > :not(.wf-band__face) {
+  grid-column: 1;
+}
+.wf-band__face {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+  width: clamp(10rem, 17vw, 15rem);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+/*
+  On a phone the face takes all the room the headline leaves (Chris: "any
+  chance we can get it larger while keeping the type nice"). The headline's
+  longest line ("Merch Design for") is about 7.8 of its own ems, so the face
+  is the screen less the gutters, the gap and 8.1 headline-ems: the headline
+  keeps its four lines and the face grows to meet them - about 141px on a
+  430px phone, against 104px floated. The headline sits centred beside it;
+  the words and buttons run full width below.
+*/
+@media (max-width: 40rem) {
+  .wf-band--face {
+    column-gap: var(--space-2);
+  }
+  .wf-band--face > :not(.wf-band__face, .wf-band__line) {
+    grid-column: 1 / -1;
+  }
+  .wf-band--face .wf-band__line {
+    align-self: center;
+  }
+  .wf-band__face {
+    grid-row: 1;
+    width: clamp(6.5rem, calc(100vw - 2 * var(--space-2) - var(--space-2) - 8.1 * (1rem + 3.2vw)), 10rem);
+  }
+}
+.wf-band__line {
+  max-width: 20ch;
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--t-lg);
+  font-weight: 700;
+  line-height: var(--lh-flush);
+  letter-spacing: var(--track-tight);
+  color: var(--color-navy);
+}
+.wf-band__who {
+  max-width: 46ch;
+  margin: var(--space-2) 0 0;
+  font-size: var(--t-base);
+  line-height: var(--lh-prose);
+  color: var(--color-ink);
+}
+/* With the tickets and Currently line above them (preview), the buttons sit a step closer. */
+.wf-band__go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+@media (max-width: 40rem) {
+  .wf-band {
+    padding: var(--space-3) 0 var(--space-2);
+  }
+}
+.wf-field {
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-4);
+}
+/*
+  The end of the field fades to white, with the way on sitting in the fade:
+  Chris, "signal more that there is more to be seen by clicking off of the
+  home page ... a white gradient on the bottom so that it looks like it
+  fades out. Put a button instead of just the clickable text". Laid over
+  the field's last stretch; the fade lets clicks through to the pieces
+  under it, and goes while a piece is open so a grown one is never washed.
+*/
+.wf-field .wd {
+  position: relative;
+}
+/*
+  The fade is the field's own last stretch, ending in solid white at its
+  very bottom edge - first laid as a band pulled up over the field, which on
+  a phone came out shorter than the stretch it covered and let the last row
+  peek out under the button. Clicks pass through to the pieces under it.
+*/
+.wf-field .wd::after {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* Long and gradual: Chris, "make it taller ... so that there's more of a fade out". */
+  height: 40rem;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.35) 35%, rgba(255, 255, 255, 0.75) 65%, var(--color-white) 90%);
+  pointer-events: none;
+}
+.wf-field .wd:has(.wd-world.has-focus)::after {
+  display: none;
+}
+/* The way on, in the fade's white. */
+.wf-field__more {
+  position: relative;
+  z-index: 5;
+  margin: -5rem 0 0;
+  padding: 0 var(--space-3);
+  text-align: center;
+  /* Only the button takes a tap; beside it, the pieces under the fade do. */
+  pointer-events: none;
+}
+.wf-field__more .button {
+  pointer-events: auto;
+}
+@media (max-width: 40rem) {
+  .wf-field .wd::after {
+    height: 28rem;
+  }
+  .wf-field__more {
+    margin-top: -4rem;
+  }
+}
+/*
+  The blue logo sheet, full width behind the foot, as the original homepage
+  had it behind its cards (.proof-band): tiled, under a white wash, fading
+  in from the white the field of work ends in.
+*/
+.wf-foot {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  align-items: end;
+  padding: var(--space-6) 0 4.5rem;
+}
+.wf-foot::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  background-color: var(--color-white);
+  /*
+    Faded in at the top and out at the foot, so the sheet has no edge of its
+    own: Chris, of the first version, "looks clunky" - a navy rule over it,
+    a hard bottom edge above the site's footer, and the portrait's white
+    showing as a box on it.
+  */
+  background-image: linear-gradient(to bottom, var(--color-white), transparent 32%, transparent 68%, var(--color-white)),
+    linear-gradient(rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.82)), var(--wf-sheet, none);
+  background-size: auto, auto, 420px;
+  background-repeat: no-repeat, no-repeat, repeat;
+}
+/*
+  Chris, of the portrait multiplied into the sheet and faded at the foot:
+  "the pattern is on my self-portrait, whereas my self-portrait should
+  probably be in the front and that pattern behind it. Also, there's a
+  cutoff at the bottom of my portrait that the page is not working with ...
+  I'm floating in the middle of nowhere ... play with relative positioning
+  to put the button and the call out into my portrait in a good spot."
+
+  So the portrait is solid and in front, as the cut-out it is - no frame,
+  no fill (Chris: "remove the bordering and the white background ... it
+  should be able to stand its own if it's in front"). The words are a card
+  in the testimonial cards' make, and they give the photo's flat cut
+  somewhere to land: on a wide screen the card sits beside it with its
+  heavy foot on the same line as the cut, one floor for both; on a phone
+  it lies over the portrait's foot and covers the cut.
+*/
+.wf-foot__portrait {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.wf-foot__words {
+  position: relative;
+  z-index: 1;
+  justify-self: start;
+  max-width: 30rem;
+  margin: 0 0 0 -5rem;
+  padding: var(--space-3) var(--space-3) var(--space-3);
+  background: var(--color-white);
+  border: 2px solid var(--color-navy);
+  border-bottom-width: 8px;
+}
+.wf-foot__line {
+  max-width: 24ch;
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  color: var(--color-navy);
+}
+@media (max-width: 40rem) {
+  .wf-foot {
+    grid-template-columns: 1fr;
+    padding: var(--space-5) 0 var(--space-6);
+  }
+  .wf-foot__portrait {
+    max-width: 17rem;
+  }
+  /* Over the portrait's foot, set in from its left edge. */
+  .wf-foot__words {
+    margin: -4.5rem 0 0 var(--space-4);
+  }
+}
+/* Grown, it says what it does. */
+/* The field's tiles are links, styled as the world's buttons. */
+a.wd-pic {
+  text-decoration: none;
+}
+
+/* The portfolio's views on one page (portfolio.astro, THE VIEWS, IN PLACE):
+   the views not shown, and their arrange controls. */
+.pf-pane.is-away,
+.pf-group.is-away {
+  display: none !important;
+}

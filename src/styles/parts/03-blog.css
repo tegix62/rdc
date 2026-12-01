@@ -1,0 +1,707 @@
+/* The blog: post cards, the index, archive cards, email capture, post bodies. Imported in order by ../global.css. */
+
+/*
+  A list of posts: the blog index, a category page, and the "More posts" row
+  under an article. See PostCard.astro for why a post is no longer a
+  photograph with a title under it.
+
+  This replaces .grid--prose, which widened the card columns to 22rem so an
+  excerpt would measure 50-55 characters instead of 31-37. That was the right
+  fix for the grid it was in, and the grid is what is gone: one column of
+  full-measure cards gives the excerpt a proper line without having to
+  negotiate for it.
+
+  52rem is the measure a blog post itself is set to, so the index and the
+  writing agree about how long a line should be.
+*/
+.post-list {
+  display: grid;
+  /*
+    Wider than it looks like it needs to be, because the rules between cards
+    are gone and air is now the only thing separating one post from the next.
+    It has to beat the largest gap INSIDE a card - the 16px between a heading
+    and its excerpt on a phone - by enough that the grouping is unambiguous,
+    or two posts read as one long one.
+  */
+  gap: var(--space-5);
+  max-width: 52rem;
+}
+
+/*
+  Thumbnail beside the writing, not above it.
+
+  clamp() rather than a breakpoint: 88px on the narrowest phone, growing with
+  the viewport to 176px at about 800px and stopping there. A thumbnail that
+  jumps size at a breakpoint draws attention to itself, which is the opposite
+  of what this change is for.
+
+  NO RULE BETWEEN CARDS. There was a hairline above each one, borrowed from
+  the footer's index groups, and it did the separating so the gap did not have
+  to. Without it the gap is the only thing holding the list apart, which is
+  why .post-list above is spaced as generously as it is - the two were changed
+  together and one is wrong without the other.
+*/
+.post-card {
+  display: grid;
+  grid-template-columns: clamp(5.5rem, 22vw, 11rem) 1fr;
+  /*
+    The thumbnail SPANS both rows, so the excerpt follows straight under the
+    meta line in the same column.
+
+    The obvious version - leaving the thumbnail in row one and putting a `.`
+    under it - looked correct in the areas grammar and was wrong on the page:
+    row one is then as tall as the 176px thumbnail, so the excerpt was pushed
+    below it with 130px of nothing between the date and the sentence it
+    belongs to. Spanning costs nothing and puts the writing back together.
+
+    On a phone the excerpt takes its own full-width row instead - see the
+    mobile block below.
+  */
+  grid-template-areas:
+    'thumb head'
+    'thumb excerpt';
+  /*
+    auto then 1fr, or the spanning thumbnail inflates the row it shares with
+    the heading. A grid row grows to fit anything spanning it, and the extra
+    height gets shared between the rows it spans - which put 40px between the
+    date and the excerpt, in a card whose whole argument is that those two
+    belong together. Pinning row one to its content sends every spare pixel to
+    row two, below the writing, where empty space is just empty space.
+  */
+  grid-template-rows: auto 1fr;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  align-items: start;
+  text-decoration: none;
+  color: inherit;
+}
+
+.post-card__thumb { grid-area: thumb; }
+.post-card__head { grid-area: head; }
+.post-card__excerpt { grid-area: excerpt; }
+
+/*
+  A post with no image gives the whole card to the text rather than leaving a
+  thumbnail-shaped hole at the start of it. Set from the component rather than
+  with :has(), so it is deterministic - and written as a doubled class so it
+  outranks the phone rule below whatever the source order.
+*/
+.post-card.post-card--textonly {
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    'head'
+    'excerpt';
+}
+
+.post-card__thumb {
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  background: var(--color-gray-light);
+}
+
+/*
+  The headline, and now actually a headline: 1.25rem against the 1rem it
+  inherited as a .card__title. It is the thing the card exists to show.
+*/
+.post-card__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-tight);
+  color: var(--color-navy);
+}
+
+.post-card__meta {
+  margin: 0.35rem 0 0;
+  font-size: var(--t-base);
+  line-height: var(--lh-prose);
+  color: var(--color-gray);
+}
+
+/* A date, a reading time and a category each wrap as a unit - see the note in
+   PostCard.astro. The separators stay outside these, so the line still breaks
+   where it should. */
+.post-card__meta time,
+.post-card__meta span {
+  white-space: nowrap;
+}
+
+/*
+  60ch, because the card is wider than a line of prose wants to be. At the
+  list's full 52rem the excerpt measured about 84 characters a line - past the
+  45-75 that reads comfortably, and the same mistake in the other direction
+  from the 33 the phone layout was making.
+*/
+.post-card__excerpt {
+  margin: 0;
+  max-width: 60ch;
+  font-size: var(--t-base);
+  line-height: var(--lh-prose);
+  color: var(--color-gray);
+}
+
+/* The whole card is the link, so the affordance goes on the one part of it a
+   reader is looking at. */
+.post-card:hover .post-card__title,
+.post-card:focus-visible .post-card__title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 40rem) {
+  /*
+    The excerpt takes its own full-width row. Beside an 88px thumbnail it had
+    246px to work with, which measured 33 characters a line; across the card
+    it gets the full 358px and lands around 48, which is inside the readable
+    range. The thumbnail and the headline still share the top row - that is
+    the whole point of the layout - the excerpt just stops trying to fit in
+    the gap they leave.
+  */
+  .post-card {
+    grid-template-areas:
+      'thumb head'
+      'excerpt excerpt';
+    /* Nothing spans here, so both rows go back to their own content - the
+       1fr above exists only to absorb a tall thumbnail. */
+    grid-template-rows: auto auto;
+    row-gap: var(--space-2);
+  }
+
+  .post-card__title {
+    font-size: var(--t-base);
+  }
+}
+
+.card {
+  text-decoration: none;
+  color: inherit;
+}
+
+.card img {
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  background: var(--color-gray-light);
+}
+
+/*
+  Archive cards: the related-work grids at the foot of a case study and a blog
+  post, drawn as a sheet of marks rather than a strip of photographs.
+
+  data-mark comes from archiveCard() by way of Img.astro, and only those grids
+  pass it - every other .card on the site is untouched.
+
+  SQUARE, AND NEVER CROPPED. 4:5 is a portrait crop, chosen when these boxes
+  held photographs and were filling them. A mark is not a photograph: cover-
+  cropping one cuts the work off at its own frame, which is the single thing
+  an archive view must not do - measured, Chateau Seven's pegasus lost its
+  hindquarters to the right edge. Once nothing is cropped, 4:5 is just air:
+  a wide mark painted 238x134 inside a 283x354 box, leaving 220px of nothing
+  between it and its own caption. A square is the neutral box for a set of
+  shapes that vary, which is what a sheet of marks is.
+
+  One ratio for every card either way, so the titles keep a common baseline
+  across the row.
+*/
+.card img[data-mark] {
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  background: transparent;
+  /*
+    5%, not 8%. The padding is there so a mark does not touch the edges of its
+    box; at 8% it was also shrinking the mark inside a box that already has air
+    of its own, because a wide mark contained in a square leaves the top and
+    bottom empty anyway. Measured at 390px: 10px of padding a side on a 125px
+    box, on a mark already only 49px tall in it.
+  */
+  padding: 5%;
+}
+
+/*
+  No drawn mark, so the tile that IS there gets the ink pass - see
+  archiveCard() for why that is the common case rather than a shortfall.
+
+  Same treatment print mode gives every image, sharing its two numbers with
+  it, and honouring the same per-image soft/hard/skip set in Studio.
+  It cannot reuse print mode's rule directly: that one is scoped to the whole
+  document being in print mode, and no page here is.
+*/
+.card img[data-mark='inked'] {
+  filter: grayscale(1) brightness(var(--ink-bright)) contrast(var(--ink-contrast));
+  mix-blend-mode: multiply;
+}
+
+/* Has to outrank the rule above, which is why it repeats both selectors. */
+.card img[data-mark='inked'][data-ink-mode='skip'] {
+  filter: none;
+  mix-blend-mode: normal;
+}
+
+/*
+  Card type, with the gaps stated rather than inherited.
+
+  These are <p> elements and were carrying the browser's default paragraph
+  margin, so the space between a title and its caption was 14px of nothing
+  anybody chose - and the same margin under the caption padded out every card,
+  which on a grid inflates the whole row. Set explicitly and small: a caption
+  belongs to the title above it, and looked at 14px away it belongs to nothing.
+
+  A touch of negative tracking, because Inter Tight at bold sets loose at these
+  sizes next to the display type it sits under - the same reason .t-h1 and the
+  band headings carry it.
+*/
+.card__title {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-tight);
+  color: var(--color-navy);
+}
+
+.card__meta {
+  margin: 0.25rem 0 0;
+  font-size: var(--t-base);
+  line-height: var(--lh-tight);
+  color: var(--color-gray);
+}
+
+/*
+  .card__category is gone with the blog card that used it - the only one on
+  the site. It was a grey rounded pill of uppercase tracked micro-caps, which
+  is both the last survivor of the tracked-capitals pass and about as generic
+  as a component gets. The category now sits in the card's meta line as plain
+  text beside the date, which is where a reader looks for it anyway.
+*/
+
+.blog-intro {
+  max-width: 62ch;
+  color: var(--color-gray);
+  margin-bottom: var(--space-4);
+}
+
+.blog-article {
+  max-width: 52rem;
+}
+
+.blog-header {
+  margin-bottom: var(--space-4);
+}
+
+.blog-category {
+  color: var(--color-navy);
+}
+
+.blog-byline {
+  font-size: var(--t-base);
+  color: var(--color-gray);
+  margin: var(--space-1) 0 0;
+}
+
+.blog-hero-img {
+  margin-bottom: var(--space-4);
+  border-radius: 4px;
+}
+
+.blog-audio {
+  background: var(--color-gray-light);
+  border-radius: 6px;
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.blog-audio__label {
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  font-weight: 700;
+  color: var(--color-navy);
+  margin: 0 0 0.5rem;
+}
+
+.blog-audio audio {
+  width: 100%;
+  height: 2.5rem;
+}
+
+/*
+  LEADING FOLLOWS THE MEASURE, because the two are one decision.
+
+  Leading exists to help the eye find the start of the next line, so how much
+  is right depends on how far that sweep travels. This was a flat 1.75 while
+  the measure was anything but flat - 71 characters a line at 1440px, and 41
+  on a 390px phone. 1.75 is right for 71. On a 41-character line the eye
+  barely has to travel, so the same leading just spaces the column out and
+  makes a post longer to scroll for no reading benefit.
+
+  Declared as a variable because the paragraph spacing below is derived from
+  it - see the note there. Changing one without the other is what produced the
+  problem being fixed.
+*/
+/*
+  DISPLAY TYPE AND READING TYPE ARE NOT THE SAME SCALE.
+
+  The site has one heading scale - 56 / 48 / 40 / 32 / 24 - and it is a
+  display scale, which is right for what it was built for: the homepage
+  statement, a case study title, a band heading you are meant to see from
+  across the room. It was also being used inside articles, where its job is
+  completely different, and at those sizes it stopped being a subhead:
+
+    h1  56px  =  3.3x the body copy
+    h2  48px  =  2.8x        editorial subheads run about 1.3-1.6x
+    h3  40px  =  2.4x
+
+  A 48px subhead over 17px text does not organise the text, it interrupts it -
+  it reads as a new page beginning rather than a section continuing, which is
+  most of why the writing felt oversized even though the body copy was 17px.
+
+  Checked before assuming the face was at fault: Gothic A1's x-height is
+  0.53em against Arial's 0.54, so it sets no larger than a normal sans and the
+  nominal sizes are the honest ones.
+
+  So reading contexts get their own scale, and the display scale is untouched -
+  the hero, the case study titles and the band headings are all deliberately
+  large and stay exactly as they are.
+*/
+.blog-article .prose {
+  --prose-leading: 1.75;
+  font-size: var(--t-base);
+  line-height: var(--prose-leading);
+  font-variant-ligatures: common-ligatures contextual;
+  font-variant-numeric: oldstyle-nums;
+  font-kerning: normal;
+}
+
+@media (max-width: 40rem) {
+  .blog-article .prose {
+    --prose-leading: 1.6;
+  }
+}
+
+/*
+  A PARAGRAPH BREAK HAS TO BE BIGGER THAN A LINE BREAK.
+
+  Things read as a group when the space between groups exceeds the space
+  within them. This had it backwards. `margin: var(--space-2) 0` looks like
+  32px of separation and is not: adjacent margins COLLAPSE, so only one of the
+  two applied and the real gap was 16px - against 29.75px of leading, a ratio
+  of 0.54. The space between two paragraphs was barely half the space between
+  two lines of the same paragraph, so paragraphs dissolved into one column of
+  text and every break the writing intended was invisible.
+
+  Stated as a multiple of the leading rather than a fixed pixel value, because
+  that ratio is the thing being set - 1.45 here, comfortably clear of 1 and
+  short of the gulf you get past about 2. It resolves against each breakpoint's
+  own leading: 43px on a desktop, 39px on a phone.
+
+  em, not rem: em is relative to this element's font-size, so the arithmetic is
+  (leading x 1.45) x font-size, which is exactly "1.45 line-heights".
+
+  SPACE AFTER ONLY, never before. With margins on both sides and collapsing in
+  play, the gap between a heading and the paragraph it introduces would be
+  whichever of the two happened to be larger - and it would grow with this
+  change, pushing a heading away from the text it belongs to. Zero on top
+  means a heading's own bottom margin decides that distance, deliberately.
+*/
+.blog-article .prose > :is(p, ul, ol) {
+  margin-block: 0 calc(var(--prose-leading) * 1.45em);
+}
+
+/* An embedded player (lib/embed.ts): the reading column's width, no border,
+   spaced like a paragraph. Its height comes from the paste - 42px for
+   Bandcamp's small player - and is set inline on the iframe. */
+.blog-article .prose > .embed {
+  margin: 0 0 calc(var(--prose-leading) * 1.45em);
+}
+.blog-article .prose > .embed iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+
+/* The lede stays a step above the body, just a smaller step: 1.125 against
+   1rem rather than 1.1875 against 1.0625. It should read as the opening
+   paragraph, not as a pull quote. */
+.blog-article .prose > p:first-child {
+  font-size: var(--t-base);
+  line-height: var(--lh-prose);
+  color: var(--color-navy-dark);
+}
+
+/*
+  The reading scale. 1.5rem and 1.1875rem against a 1rem body - 1.5x and
+  1.19x, inside the editorial range - so a subhead marks a section without
+  announcing a new page.
+
+  These need no !important and no fight: `.blog-article .prose h2` outranks
+  the bare `h2` element selector, including the one in the phone query, so the
+  display scale simply does not reach in here.
+*/
+.blog-article .prose h2 {
+  font-size: var(--t-base);
+  line-height: var(--lh-tight);
+}
+
+.blog-article .prose h3 {
+  font-size: var(--t-base);
+  line-height: var(--lh-tight);
+}
+
+/*
+  The post's own title is the one display moment an article gets, so it stays
+  bigger than anything in the body - but 56px over 16px copy was a poster, and
+  the h1 is immediately followed by the words it names.
+*/
+.blog-article .blog-header h1 {
+  font-size: var(--t-lg);
+  line-height: var(--lh-tight);
+}
+
+@media (max-width: 40rem) {
+  .blog-article .prose h2 {
+    font-size: var(--t-base);
+  }
+
+  .blog-article .prose h3 {
+    font-size: var(--t-base);
+  }
+
+  .blog-article .blog-header h1 {
+    font-size: var(--t-lg);
+  }
+}
+
+/*
+  A section break has to open a bigger interval than a paragraph break, and
+  once paragraphs sit 43px apart, 48px above a heading is not a break at all -
+  it is the same gap with bigger type in it. 64px against 43px reads as a new
+  section; 48px against 43px read as an accident.
+
+  In the spacing scale rather than the leading variable, because em on a
+  heading resolves against the HEADING's font-size - 4em of a 48px h2 is 192px,
+  not the ~70px intended. The paragraph rule can use em precisely because
+  those elements are all set at the body size.
+
+  The bottom margin stays small on purpose. A heading belongs to the text
+  underneath it, so it should sit closer to that than paragraphs sit to each
+  other: 8px below against 64px above is what makes it read as opening a
+  section rather than closing the one before.
+*/
+.blog-article .prose :is(h2, h3) {
+  margin-top: var(--space-6);
+  margin-bottom: var(--space-1);
+}
+
+/* Same rhythm as a paragraph, from the same variable - a pull quote sitting
+   32px from its neighbours while the paragraphs around it sit 43px apart
+   would read as more tightly bound to them than they are to each other. */
+.blog-article .prose blockquote {
+  border-left: 3px solid var(--color-navy);
+  margin-block: 0 calc(var(--prose-leading) * 1.45em);
+  padding: var(--space-1) var(--space-3);
+  font-style: italic;
+  color: var(--color-navy-dark);
+}
+
+.blog-article .prose img {
+  border-radius: 4px;
+  margin: var(--space-4) 0;
+}
+
+.blog-cta {
+  max-width: 52rem;
+  text-align: center;
+  padding: var(--space-5) var(--space-3);
+  margin: var(--space-5) 0;
+  background: var(--color-gray-light);
+  border-radius: 6px;
+}
+
+.blog-cta__text {
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  font-weight: 700;
+  color: var(--color-navy);
+  margin: 0 0 var(--space-2);
+}
+
+.blog-related {
+  margin-top: var(--space-4);
+}
+
+.more-posts {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 40rem) {
+  .blog-related .grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-1);
+  }
+
+  .blog-related .card__title {
+    margin-top: 0.375rem;
+    font-size: var(--t-base);
+    line-height: var(--lh-tight);
+  }
+
+  .more-posts .grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-2);
+  }
+
+  .more-posts .card__title {
+    font-size: var(--t-base);
+  }
+
+  .more-posts .card__meta {
+    font-size: var(--t-base);
+  }
+}
+
+.blog-back {
+  display: inline-block;
+  margin-top: var(--space-3);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  color: var(--color-navy);
+  text-decoration: none;
+}
+
+.blog-back:hover {
+  text-decoration: underline;
+}
+
+.email-capture {
+  background: var(--color-gray-light);
+  border-radius: 6px;
+  padding: var(--space-3) var(--space-3);
+  margin: var(--space-4) 0;
+  max-width: 32rem;
+}
+
+.email-capture__heading {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  color: var(--color-navy);
+  margin: 0 0 var(--space-1);
+}
+
+.email-capture__row {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.email-capture__input {
+  flex: 1;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font-family: var(--font-body);
+  font-size: var(--t-base);
+}
+
+.email-capture__input:focus {
+  outline: 2px solid var(--color-navy);
+  outline-offset: 1px;
+}
+
+.email-capture__button {
+  white-space: nowrap;
+}
+
+.email-capture__status {
+  font-size: var(--t-base);
+  margin: var(--space-1) 0 0;
+}
+
+.email-capture__status--ok {
+  color: #1a7a3a;
+}
+
+.email-capture__status--error {
+  color: #b91c1c;
+}
+
+@media (max-width: 30rem) {
+  .email-capture__row {
+    flex-direction: column;
+  }
+}
+
+/*
+  DEAD RULE, kept only to be labelled as one.
+
+  Every page's <main> is rendered as `<main class="wrap">` by Layout.astro, and
+  `.wrap` sets `padding: 0 var(--space-3)`. A class beats an element selector, so
+  this never applies to anything - vertical padding on main is 0 site-wide, not
+  3rem.
+
+  Worth a note rather than a silent deletion, because it reads exactly like the
+  cause of a white gap under the nav, and I wasted a change on that theory: I
+  scoped it away for full-bleed pages with :has() and nothing moved, because
+  there was no padding to remove. A rule that looks live and is not is worse than
+  no rule.
+*/
+/*
+  <main> is `class="wrap"`, and .wrap is a CLASS while this is an element
+  selector - so .wrap won here on specificity, not source order, and its
+  `padding: 0 var(--space-3)` shorthand zeroed the vertical padding below.
+  This rule has therefore never once applied on any page of this site.
+
+  It stopped being dead the moment .wrap became padding-inline, and 48px of
+  white appeared between the header and the homepage hero - a gap that had
+  been fixed before and looked like it had regressed. It had not; it had never
+  existed, and un-shadowing this rule created it.
+
+  Stated as zero rather than deleted, because a bare `main` selector that
+  looks like it sets the page's vertical rhythm is exactly the trap that was
+  set here the first time. The rhythm belongs to the blocks inside main -
+  every page on this site has always laid itself out that way, because it has
+  never had a choice.
+*/
+main {
+  padding-block: 0;
+}
+
+.prose :is(h2, h3, h4) {
+  margin-top: var(--space-4);
+}
+
+.prose p {
+  margin: var(--space-2) 0;
+  text-wrap: pretty;
+  hyphens: auto;
+  hanging-punctuation: first last;
+}
+
+/*
+  Cap the reading measure.
+
+  .prose had no max-width, so text ran the full 72rem content column: the
+  audit measured 141 characters a line on /video and 94 on /about, against a
+  target of 45-75. Past roughly 75 the eye loses its place on the return
+  sweep, which is most of why a page of otherwise fine copy reads as heavy.
+
+  The cap goes on the text elements rather than the container, so images,
+  galleries and embeds inside .prose keep the full width they were laid out
+  for.
+
+  62ch and not 68ch, because ch is the width of the "0" glyph and in Gothic A1
+  that is wider than the average lowercase letter: a first pass at 68ch
+  measured 78 characters a line, still over target. 62ch measures about 71.
+*/
+.prose :is(p, li, blockquote, h2, h3, h4) {
+  max-width: 62ch;
+}
+
+.prose :is(li, blockquote) {
+  text-wrap: pretty;
+  hyphens: auto;
+}
+
+.prose ul {
+  padding-left: 1.25rem;
+}

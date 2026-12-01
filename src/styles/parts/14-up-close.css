@@ -1,0 +1,400 @@
+/* Up close (portfolio/up-close.astro). Imported in order by ../global.css. */
+
+/* ==========================================================================
+   UP CLOSE (/portfolio/up-close). See src/pages/portfolio/up-close.astro.
+   ========================================================================== */
+.uc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.uc-stop {
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-2) var(--space-5);
+  scroll-margin-top: var(--space-3);
+}
+/* Deeper: smaller, and closer under the piece it belongs to. */
+.uc-stop--d1,
+.uc-stop--d2 {
+  max-width: min(36rem, 72vw);
+  padding-top: 0;
+}
+.uc-stop--d2 {
+  max-width: min(28rem, 60vw);
+}
+.uc-from {
+  margin: 0 0 var(--space-1);
+  text-align: center;
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  color: color-mix(in srgb, var(--color-navy) 70%, transparent);
+}
+.uc-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin: var(--space-2) auto 0;
+  max-width: 40rem;
+  text-align: center;
+}
+.uc-label {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.uc-label__title {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  color: var(--color-navy);
+}
+.uc-label__detail {
+  font-size: var(--t-base);
+  color: var(--color-gray);
+}
+.uc-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.uc-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--color-navy);
+  color: var(--color-white);
+  text-decoration: none;
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  letter-spacing: var(--label-track);
+  text-transform: uppercase;
+}
+.uc-jump:hover,
+.uc-jump:focus-visible {
+  background: var(--color-navy-dark, #061a5a);
+}
+.uc-jump__count {
+  opacity: 0.7;
+  font-weight: 700;
+}
+/*
+  A mark set as one by hand gets the main grid's air round it (.pf-item--air,
+  --pf-air-inset). Chris: "the adelante mark is set as a logomark, so it
+  should have extra padding". On the picture area, so the bar is untouched.
+*/
+.wd-piece--air .wd-pic {
+  padding: var(--pf-air-inset, 10%);
+  box-sizing: border-box;
+}
+/*
+  ...but a padding in % is a share of the WIDTH, top and bottom too, so on a
+  wide wordmark it ate the height: a 5:1 tile kept a fifth of itself.
+  Chris: "Telemetry and Golden Coast ... are basically invisible with how
+  small they are." On the preview the air is a share of the tile's shorter
+  side instead (cqmin of .wd-pic, the picture's box), taken off the
+  artwork's box rather than padded round it.
+*/
+.wd-world.is-grow .wd-piece--air .wd-pic {
+  padding: 0;
+}
+.wd-world.is-grow .wd-piece--air .wd-crop {
+  --air: 9cqmin;
+  width: min(100cqw - 2 * var(--air), (100cqh - 2 * var(--air)) * var(--a));
+}
+/*
+  Lands opens in place: the project's block of type floats at the foot of
+  the screen rather than taking room in the world. Chris: "throw
+  transparency on everything else and have that little cluster work itself
+  out".
+*/
+.wd-card.wd-card--float {
+  position: fixed;
+  z-index: 5;
+  left: 1rem;
+  bottom: 1rem;
+  width: min(24rem, calc(100vw - 2rem));
+  height: auto;
+  max-height: 45svh;
+  overflow: auto;
+  padding: 1rem 1.1rem 1.1rem;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--color-navy), 0 12px 32px -12px rgb(0 0 0 / 0.35);
+}
+/*
+  ...or, on the preview, the opened piece GROWS where it is (LandsView,
+  growOpen) and carries its words and bar inside: Chris, "instead of having
+  something shrink when clicked, it actually expands".
+*/
+.wd-caption {
+  display: none;
+}
+.wd-world.is-grow .wd-piece.is-open {
+  z-index: 3;
+}
+.wd-world.is-grow .wd-piece.is-open .wd-frame {
+  padding: 8px;
+  box-shadow:
+    inset 0 0 0 1px var(--color-navy),
+    0 18px 40px -18px rgb(0 0 0 / 0.4);
+}
+.wd-world.is-grow .wd-piece.is-moving {
+  z-index: 2;
+  transition:
+    opacity 120ms ease,
+    left 280ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    top 280ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    width 280ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    height 280ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.wd-world.is-grow .wd-piece.is-open.is-moving {
+  z-index: 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wd-world.is-grow .wd-piece.is-moving {
+    transition: opacity 120ms ease;
+  }
+}
+.wd-world.is-grow .wd-piece.is-open:not(.has-card) .wd-caption {
+  display: block;
+  padding: 0.6rem 0.25rem 0;
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  line-height: var(--lh-tight);
+  color: var(--color-ink);
+}
+/* Its project's block of type, inside the grown piece; the bar below is the way in. */
+.wd-piece .wd-card {
+  position: static;
+  flex: 0 0 auto;
+  width: auto;
+  padding: 0.7rem 0.25rem 0.1rem;
+  gap: 0.3rem;
+}
+.wd-piece .wd-card .pf-card__go {
+  display: none;
+}
+.wd-world.is-grow .wd-piece.is-open .wd-card,
+.wd-world.is-grow .wd-piece.is-open .wd-caption {
+  animation: wd-words 200ms 180ms ease both;
+}
+@keyframes wd-words {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wd-world.is-grow .wd-piece.is-open .wd-card,
+  .wd-world.is-grow .wd-piece.is-open .wd-caption {
+    animation: none;
+  }
+}
+@media (max-width: 47.99rem) {
+  .wd-card.wd-card--float {
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    width: auto;
+  }
+}
+
+/*
+  A result as a tile of its own (LandsView, RESULTS AS TILES): the number
+  large, the rest of the sentence under it, who said it last. Sized by its
+  tile, so it reads at any of the view's sizes: the frame is the container
+  the units measure (a button, .wd-pic, cannot be measured from inside -
+  the units fell back to the screen, and a 31px padding pushed the number
+  off a phone's edge).
+*/
+.wd-piece--result .wd-frame {
+  container-type: size;
+}
+.wd-result {
+  display: flex;
+  flex-direction: column;
+  /* The number and its sentence at the top, who said it at the foot - nothing floating in the middle. */
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 0.5em;
+  padding: 7cqmin 8cqmin;
+  box-sizing: border-box;
+  background: var(--color-navy);
+  color: var(--color-white);
+  text-align: left;
+  font-family: var(--font-heading);
+}
+.wd-result__top {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  min-width: 0;
+}
+/* The number is the tile: about a quarter of its height, never wider than it. */
+.wd-result__stat {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.35rem, min(25cqh, 19cqw), 5.5rem);
+  font-weight: 700;
+  line-height: var(--lh-flush);
+  letter-spacing: var(--track-tight);
+}
+.wd-result__rest {
+  max-width: 34ch;
+  font-size: clamp(0.72rem, min(8.5cqh, 5.6cqw), 1.3rem);
+  line-height: var(--lh-tight);
+  opacity: 0.92;
+}
+.wd-result__foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75em;
+}
+.wd-result__who {
+  min-width: 0;
+  font-size: clamp(0.62rem, min(5.5cqh, 3.8cqw), 0.875rem);
+  line-height: var(--lh-tight);
+  opacity: 0.75;
+}
+/* A small tile keeps the number, its sentence and the arrow; a tiny one, the number and the arrow. */
+.wd-piece--result.is-small .wd-result__who,
+.wd-piece--result.is-tiny .wd-result__rest {
+  display: none;
+}
+.wd-result:hover,
+.wd-result:focus-visible {
+  background: var(--color-navy-dark, #061a5a);
+}
+
+/* The video work among the rest (LandsView, THE VIDEO WORK, WITH THE REST): a play mark on its still. */
+.wd-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(28px, 22cqmin, 64px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgb(0 40 133 / 0.88);
+  box-shadow: 0 4px 14px -6px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+.wd-play::after {
+  content: '';
+  position: absolute;
+  left: 54%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-style: solid;
+  border-width: 0.45em 0 0.45em 0.75em;
+  border-color: transparent transparent transparent #fff;
+  font-size: clamp(10px, 7cqmin, 22px);
+}
+/* Opened, it plays in its picture's place. */
+.wd-piece.has-player .wd-pic {
+  display: none;
+}
+/* Opened, a large play button on the picture's middle: one more click to play (LandsView, play()). */
+.wd-piece.is-open .wd-play {
+  display: none;
+}
+.wd-go-play {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  width: clamp(56px, 9vw, 88px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 2px solid var(--color-white);
+  border-bottom-width: 6px;
+  background: var(--color-navy);
+  cursor: pointer;
+}
+.wd-go-play::after {
+  content: '';
+  position: absolute;
+  left: 54%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-style: solid;
+  border-width: 0.6em 0 0.6em 1em;
+  border-color: transparent transparent transparent #fff;
+  font-size: var(--t-base);
+}
+.wd-go-play:hover,
+.wd-go-play:focus-visible {
+  background: var(--color-navy-dark);
+}
+.wd-player {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #000;
+}
+.wd-crop--still {
+  background: #111;
+}
+.wd-player video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.wd-player iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* The project's people in its grown piece (LandsView, THE NAMES, WITH THEIR PROJECT). */
+.wd-credits {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0.45rem 0.25rem 0;
+  font-size: var(--t-base);
+  line-height: var(--lh-prose);
+  color: var(--color-gray);
+}
+.wd-credits[hidden] {
+  display: none;
+}
+
+/* A phone's opened piece carries the rest of its project (LandsView, "ITS SET, WITH IT"). */
+.wd-kin {
+  flex: 0 0 auto;
+  padding: 0.7rem 0.25rem 0;
+}
+
+.wd-kin__row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.wd-kin__pick {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  padding: 3px;
+  border: 1px solid #d6d6d6;
+  background: #fff;
+  cursor: pointer;
+}
+.wd-kin__pick img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.wd-kin__pick:focus-visible,
+.wd-kin__pick:active {
+  border-color: var(--color-navy);
+}

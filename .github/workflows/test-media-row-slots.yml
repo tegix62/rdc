@@ -19,7 +19,7 @@ on:
       - 'scripts/test-media-row-slots.mjs'
       - '.github/workflows/test-media-row-slots.yml'
       - 'src/components/Sections.astro'
-      - 'src/styles/global.css'
+      - 'src/styles/**'
 
 jobs:
   slots:

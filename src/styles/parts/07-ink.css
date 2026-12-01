@@ -1,0 +1,106 @@
+/* The one-ink treatment on archive cards. Imported in order by ../global.css. */
+
+/* ============================================================
+   INK MODE - one ink on coloured stock, after 80s zine printing
+   ============================================================ */
+
+/*
+  The archive toggle is a `pf-btn` now, styled with the rest of the Portfolio
+  controls, so it needs no rules of its own. What used to live here - a fixed
+  corner bar, a collapse handle, a row of stock swatches - went with it when the
+  control moved onto the Portfolio page. The ink treatment itself is untouched;
+  only its chrome is gone.
+*/
+
+/*
+  Tokens are remapped rather than every rule being rewritten, so the whole site
+  follows without a parallel stylesheet to keep in sync. The brand navy becomes
+  ink; every white surface becomes the paper stock.
+*/
+/*
+  The ink pass, as shared NUMBERS.
+
+  Two things apply it - the dormant print mode, and the archive cards in the
+  related-work grids - and they must not drift, because they are meant to be
+  the same treatment. So the two knobs live here and each consumer writes the
+  filter itself.
+
+  IT CANNOT BE SHARED AS ONE --ink-filter PROPERTY, which is what this was
+  first written as. A var() inside a custom property is substituted where that
+  property is DECLARED, not where it is used: --ink-filter would resolve
+  against :root's 260% and inherit down already baked, so an image asking for
+  `soft` would keep the default. Measured - every soft image came back at
+  contrast 260%. The var()s have to sit in the `filter` declaration itself,
+  where they resolve against the element being filtered.
+
+  Inert on their own: these are just numbers until something filters.
+*/
+:root {
+  --ink-contrast: 260%;
+  --ink-bright: 108%;
+
+  /*
+    ONE tracking value for every small uppercase label on the site.
+
+    There were seven: 0.04, 0.05, 0.05, 0.08, 0.08, 0.10 and 0.12em, each
+    picked in isolation for a control that looked much like the last one. That
+    spread is the giveaway - not the device itself, which every editorial and
+    Swiss-influenced site uses, but the fact that nobody chose it twice the
+    same way. One value makes it a system; seven makes it a reflex.
+
+    Deliberately kept only on CHROME - filter buttons, the view switch, footer
+    headings, category chips, an audio label, and the jump button on an
+    expanded portfolio tile. On CONTENT it has been removed outright; see
+    .peek__label below for why.
+
+    The jump button is the last tracked-caps element on the expanded tile and
+    it stays on purpose: Chris was asked directly after the eyebrow removal
+    and kept it. Tracked capitals on a BUTTON read as a control; the same
+    treatment on a sentence is what read as machine-made. Do not strip it in
+    a future pass for looking like the thing that was removed.
+  */
+  --label-track: 0.08em;
+}
+
+/* Photographic and low-contrast work loses everything to a hard cut, so these
+   opt down. Set per image in Studio; Img.astro emits the attribute. */
+[data-ink-mode='soft'],
+img[data-ink-mode='soft'] {
+  --ink-contrast: 125%;
+  --ink-bright: 102%;
+}
+
+[data-ink-mode='hard'],
+img[data-ink-mode='hard'] {
+  --ink-contrast: 900%;
+  --ink-bright: 112%;
+}
+
+/*
+  Grain. A single fixed overlay of tiled SVG turbulence rather than a filter on
+  each image: one cheap layer instead of per-element work, and it reads like
+  press texture sitting on top of the whole sheet.
+
+  Sizing took four passes: 0.9 (a pixel a feature - sensor noise), 0.055 (18px -
+  gigantic), 0.3 (still too large), now 0.6, which puts features near 1.5-2px.
+
+  The posterisation was doing as much damage as the frequency. A discrete
+  feFuncA snaps the noise to hard-edged patches, and hard edges read bigger than
+  the same feature soft - so the grain looked coarser than its numbers. It is
+  gone; plain fractal noise at this scale is closer to paper tooth anyway.
+
+  AND IT SCROLLS WITH THE PAGE. This was the real problem. `position: fixed`
+  pinned the texture to the viewport, so content slid underneath it and the
+  whole thing read as a filter laid over a screen rather than a surface the page
+  is printed on. Paper does not stay still while the ink moves. Absolute
+  positioning against the body means the grain travels with the content, which
+  is most of what makes it read as stock at all.
+
+  Two knobs, both here rather than buried in the data URI:
+    --ink-grain-scale    stretches the tile. Above 1 makes grain larger still.
+    --ink-grain-opacity  how heavy the texture sits.
+*/
+body {
+  /* Containing block for the grain layer below. */
+  position: relative;
+}

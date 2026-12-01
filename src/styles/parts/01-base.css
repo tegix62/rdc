@@ -1,0 +1,219 @@
+/* Design tokens, the reset and site-wide type. Imported in order by ../global.css. */
+
+/*
+  Design tokens pulled from the live rumeaudesign.co Webflow site — the
+  colors and fonts actually applied on headings, buttons, nav, and links,
+  not the unused Relume/Spark/Waves library swatches also sitting in the
+  Webflow project.
+*/
+:root {
+  --color-navy: #002885;
+  --color-navy-dark: #001c5e;
+  --color-white: #ffffff;
+  --color-gray-light: #f4f4f4;
+  --color-gray: #666666;
+  --color-border: #e5e5e5;
+  --color-ink: #1a1a1a;
+  --color-black: #000000;
+
+  /* Type scale: two sizes. --t-base is everything. --t-lg is rare - the
+     page's own headline and nothing else, so it still means something where
+     it appears. Deliberate exceptions, each for a reason that is not
+     hierarchy: @media print has its own pt ladder; .wd-* and .mo-* size type
+     to fit a tile; and the portfolio control bar keeps its sub-12px
+     breakpoint sizes, which exist so the row fits a phone. */
+  --t-base: 1rem;
+  --t-lg: 1.75rem;
+
+  /* One weight besides the inherited 400, three leadings, two trackings.
+     The same exceptions apply as to size: .statement__heading keeps its 0.78
+     leading and -0.04em, both deliberate at viewport scale, and the archive
+     plate keeps its 0.12em numbering. */
+  --lh-flush: 1;
+  --lh-tight: 1.2;
+  --lh-prose: 1.5;
+  --track-tight: -0.02em;
+
+  --font-heading: 'Inter Tight Variable', 'Inter Tight', sans-serif;
+  --font-body: 'Gothic A1', sans-serif;
+
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2rem;
+  --space-5: 3rem;
+  --space-6: 4rem;
+
+  --content-width: 72rem;
+
+  /*
+    The tallest a video block may be. Every video container caps against this,
+    so "videos are too big on a laptop" is one number here rather than a
+    literal repeated in four rules that then drift apart.
+
+    65vh, not 100vh: a video that exactly fills the viewport reads as a
+    takeover and leaves no hint that the page continues below it.
+  */
+  --video-fit: 65vh;
+
+  /*
+    The plate rule: no single image may be taller than this, so a plate is
+    always seen WHOLE rather than scrolled through.
+
+    This is the principle behind the catalog reference. Its plates read as
+    composed objects because each one is a complete thing you take in at
+    once - not because of any particular size. An image taller than the
+    viewport stops being a plate and becomes a wall you walk along, and
+    every decision inside it (the crop, the margin, where the mark sits) is
+    lost, because they are only legible in relation to the whole.
+
+    Not 100vh: a plate that exactly fills the screen gives no signal that the
+    page continues, and the caption that explains it would sit off screen. The
+    remaining margin is what keeps the plate and its annotation in the same
+    glance, which is the other half of what the reference does.
+
+    76vh rather than the 85vh this started at. 85 satisfied the letter of the
+    rule - nothing was taller than the screen - and missed its point, because
+    a plate can only be seen whole if it fits WITH the things that frame it.
+    At 85vh a full-bleed plate filled the window edge to edge with no sign of
+    the section above or below it, so it read as a wall you had scrolled into
+    rather than an entry you had arrived at, which is exactly the "too big for
+    the viewport" it was meant to prevent. 76vh leaves roughly a section's
+    worth of air, so the end of what came before and the start of what comes
+    next stay in frame and the plate is bounded by the page.
+
+    This only ever binds on TALL plates. A 16:9 plate at full bleed is about
+    56vh on a laptop and never comes near either number - so what changed is
+    the portrait plates, which were the ones filling the screen.
+  */
+  --plate-fit: 76vh;
+
+  /*
+    The same idea for the image in an Image + Text section, and lower, because
+    that image shares its row with a column of text: 76vh of picture beside a
+    paragraph is a section you cannot take in either.
+
+    WHY THIS IS NOT 68vh / 38rem, WHICH WAS THE FIRST ANSWER
+
+    That number was set to stop a portrait image running past the screen, and
+    it did - but it was low enough to bind on shapes that were never the
+    problem. Measured across eight ratios and ten viewports with the real
+    sheet, it shrank 24 cases below the width their own column would have
+    given them. The clearest was a SQUARE image on a 1440x870 laptop: capped
+    to 592px when the column allowed 672, so a picture that fit on screen with
+    200px to spare was inset by 80px for nothing.
+
+    A cap is a safety valve, not a size. It should catch the shapes that
+    genuinely overflow and be invisible everywhere else. At 80vh / 46rem a
+    square is limited by its column again - the natural maximum - while 4:5
+    and 3:4 still cap, which is the case that needed catching: uncapped, a 3:4
+    renders 103% of screen height on that same laptop, and 4:5 renders 97%.
+
+    Landscape was never affected either way. 16:9 and 3:2 are column-limited
+    at every width measured, at roughly 43-55% of screen height, so neither
+    number ever touched them.
+
+    The rem half is the one that binds on a large monitor, where 80vh is more
+    picture than a paragraph can sit beside; the vh half binds on a laptop.
+  */
+  --image-text-fit: min(80vh, 46rem);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+/*
+  The `hidden` attribute only hides things via the browser's default stylesheet,
+  and ANY author `display` rule beats it - author styles win over UA styles
+  regardless of specificity. A `display: flex` on an element being hidden with
+  `el.hidden = true` quietly made the assignment do nothing, and the control
+  driving it looked dead while firing correctly every time.
+
+  A one-line reset, because the next component to use `hidden` alongside a
+  display rule would hit exactly the same thing and it is invisible in the
+  markup - the attribute is right there, it just isn't winning.
+*/
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  line-height: var(--lh-prose);
+  color: var(--color-ink);
+  background: var(--color-white);
+}
+
+/*
+  Type-specimen classes: the same rules as the heading tags, without being one.
+
+  /style-guide demonstrates every heading size, and it did that with real <h1>
+  through <h5> tags - so that page shipped TWO <h1> elements (its own title and
+  the 3.5rem specimen) and a document outline that claimed a type sample was a
+  section of the page. A specimen has to look like a heading, not be one.
+*/
+h1, h2, h3, h4, h5, h6,
+.t-h1, .t-h2, .t-h3, .t-h4, .t-h5 {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  color: var(--color-navy);
+  margin: 0;
+  text-wrap: balance;
+}
+
+h1,
+.t-h1 {
+  font-size: var(--t-lg);
+  line-height: var(--lh-tight);
+}
+
+h2,
+.t-h2 {
+  font-size: var(--t-base);
+  line-height: var(--lh-tight);
+}
+
+h3,
+.t-h3 {
+  font-size: var(--t-base);
+  line-height: var(--lh-tight);
+}
+
+h4,
+.t-h4 {
+  font-size: var(--t-base);
+  line-height: var(--lh-tight);
+}
+
+h5, h6,
+.t-h5 {
+  font-size: var(--t-base);
+  line-height: var(--lh-tight);
+}
+
+/*
+  video is here with img on purpose.
+
+  Img.astro renders an animated source as a looping <video>, carrying the
+  asset's intrinsic width and height so it reserves the right box. Without a
+  max-width those attributes win: a 1080x1080 animation rendered at 1080px
+  wide, and the page audit measured /work/adelante-barbell-club at 1614px in a
+  1440px viewport and 768px in a 390px one - which then dragged the unrelated
+  card grid below it out to the same width.
+
+  It was latent for as long as animated GIFs were being served as <img> and
+  quietly inherited this rule. Fixing the animation probe this morning started
+  rendering them as <video>, and the gap became a horizontal scrollbar.
+*/
+img,
+video {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+a {
+  color: var(--color-navy);
+}

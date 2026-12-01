@@ -1,0 +1,213 @@
+/* The collage page. Imported in order by ../global.css. */
+
+/*
+  THE COLLAGE'S LABEL AND ACTUAL SIZE (preview trial - collage.astro).
+
+  Under the name and year: what the piece is and how big, small and grey,
+  the second line of a museum label; and the button that shows it at its
+  real size.
+*/
+.series__label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin: 0.25rem 0 0;
+  font-family: var(--font-heading);
+  font-size: var(--t-base);
+  color: var(--color-gray);
+}
+
+.series__real {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-navy);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.realsize {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--ink-paper, #fff);
+  color: var(--color-navy);
+}
+
+.realsize[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.realsize::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+html.realsize-open {
+  overflow: hidden;
+}
+
+.realsize__bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-gray-light);
+  font-family: var(--font-heading);
+}
+
+.realsize__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--t-base);
+  font-weight: 700;
+}
+
+.realsize__btn {
+  flex: 0 0 auto;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--color-navy);
+  background: none;
+  font: inherit;
+  font-size: var(--t-base);
+  color: var(--color-navy);
+  cursor: pointer;
+}
+
+.realsize__close {
+  background: var(--color-navy);
+  color: var(--color-white);
+}
+
+.realsize__calibrate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--color-gray-light);
+  font-family: var(--font-heading);
+}
+
+.realsize__calibrate[hidden] {
+  display: none;
+}
+
+.realsize__note {
+  max-width: 34rem;
+  margin: 0;
+  font-size: var(--t-base);
+  text-align: center;
+  color: var(--color-gray);
+}
+
+/* A bank card, 3.370 x 2.125 in, with its rounded corners. */
+.realsize__card {
+  border: 1.5px dashed var(--color-navy);
+  border-radius: 0.125in;
+}
+
+.realsize__slider {
+  width: min(24rem, 100%);
+}
+
+.realsize__scroll {
+  flex: 1 1 auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  cursor: grab;
+}
+
+.realsize__scroll.is-dragging {
+  cursor: grabbing;
+}
+
+/* The piece and its ruler, with a margin of wall around them. */
+.realsize__sheet {
+  position: relative;
+  box-sizing: content-box;
+  padding: 0 3rem 3rem;
+  margin: 0 auto;
+}
+
+/*
+  The ruler: a tick at every quarter inch, longer at the half, longest at
+  the inch - three repeating stripes sized to the screen's inch (--in).
+*/
+.realsize__ruler {
+  /*
+    Pinned to the top of the view as it scrolls, so the inches are in
+    sight wherever on the piece you are - it opens on the middle, where a
+    ruler above the picture was already out of view.
+  */
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 0 0.75rem;
+  padding-top: 1rem;
+  background-color: var(--ink-paper, #fff);
+  background-origin: content-box;
+  box-sizing: content-box;
+  height: 1.25rem;
+  border-bottom: 1px solid var(--color-navy);
+  background-image:
+    repeating-linear-gradient(to right, var(--color-navy) 0 1px, transparent 1px var(--in)),
+    repeating-linear-gradient(to right, var(--color-navy) 0 1px, transparent 1px calc(var(--in) / 2)),
+    repeating-linear-gradient(to right, var(--color-navy) 0 1px, transparent 1px calc(var(--in) / 4));
+  background-size:
+    100% 0.75rem,
+    100% 0.45rem,
+    100% 0.25rem;
+  background-position:
+    0 100%,
+    0 100%,
+    0 100%;
+  background-repeat: no-repeat;
+}
+
+.realsize__num {
+  position: absolute;
+  top: 0.25rem;
+  transform: translateX(-50%);
+  font-family: var(--font-heading);
+  font-size: 0.6875rem;
+  line-height: var(--lh-flush);
+  color: var(--color-navy);
+}
+
+.realsize__paper {
+  position: relative;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 12px 32px -12px rgb(0 0 0 / 0.25);
+}
+
+.realsize__soft,
+.realsize__sharp {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.realsize__soft {
+  filter: blur(0.5px);
+}
+
+.realsize__sharp {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.realsize__sharp:not([src]) {
+  display: none;
+}

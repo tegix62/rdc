@@ -9,7 +9,7 @@
 
   Browsers do this for neither, so the build does it: the first letter of
   each h1 and h2 is wrapped in a span whose class carries the nudge
-  (global.css, OPTICAL MARGINS). Tested by scripts/test-optical-margins.mjs.
+  (src/styles/parts/20-optical-margins.css). Tested by scripts/test-optical-margins.mjs.
 */
 
 // Which first characters move, and which class says how far.

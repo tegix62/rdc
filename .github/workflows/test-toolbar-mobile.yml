@@ -12,7 +12,7 @@ on:
   push:
     paths:
       - 'scripts/test-toolbar-mobile.mjs'
-      - 'src/styles/global.css'
+      - 'src/styles/**'
       - '.github/workflows/test-toolbar-mobile.yml'
 
 jobs:

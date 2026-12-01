@@ -1,0 +1,22 @@
+/* The Video page. Imported in order by ../global.css. */
+
+/*
+  VIDEO PAGE TYPE - its headings set as the homepage's (.wf-band__line):
+  tight leading, tracked in, the heavier weight. Chris: "clean up my
+  kerning/line height on my video page to match the homepage". The site's
+  default headings run at 1.15-1.2 leading with no tracking, which at these
+  sizes leaves the lines loose and the letters spaced.
+*/
+.vp :is(h1, h2, h3) {
+  font-weight: 700;
+  line-height: var(--lh-flush);
+  letter-spacing: var(--track-tight);
+}
+.vp__title {
+  max-width: 20ch;
+  font-size: var(--t-lg);
+}
+.vp :is(h2, h3) {
+  line-height: var(--lh-flush);
+  letter-spacing: var(--track-tight);
+}

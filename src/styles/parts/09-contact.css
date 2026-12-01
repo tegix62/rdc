@@ -1,0 +1,412 @@
+/* The contact page and form. Imported in order by ../global.css. */
+
+.contact__heading {
+  margin-bottom: var(--space-2);
+}
+
+.contact__intro {
+  color: var(--color-gray);
+  margin-bottom: var(--space-5);
+}
+
+/*
+  The honeypot. Off-screen with a transform, not display:none or
+  visibility:hidden - the same reasoning as the skip-link technique used
+  elsewhere on this site, in reverse: some spam bots specifically SKIP fields
+  hidden with display:none, having learned that trick, so this stays a real,
+  positioned, zero-size box instead. aria-hidden on the wrapper keeps it out
+  of a screen reader's view; tabindex="-1" on the input keeps it out of the
+  Tab order.
+*/
+.contact-form__honeypot {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.contact-form__step-heading {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  color: var(--color-navy);
+  font-size: var(--t-base);
+  margin: 0 0 var(--space-1);
+}
+
+/*
+  Focusable without an outline of its own - see the JS in contactForm.ts,
+  which moves focus here on every step change so the change is actually
+  announced to a screen reader and a keyboard user is not left stranded on a
+  Back/Next button that no longer makes sense in the new step's context.
+  outline:none only because the browser's default outline on a heading with
+  tabindex looks like a bug, not a feature - focus is still communicated by
+  the screen reader announcement, which is the thing that actually matters
+  here.
+*/
+.contact-form__step-heading:focus {
+  outline: none;
+}
+
+.contact-form__step-copy {
+  color: var(--color-gray);
+  margin: 0 0 var(--space-3);
+}
+
+.contact-form__field {
+  display: block;
+  margin-bottom: var(--space-3);
+}
+
+.contact-form__field > span {
+  display: block;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  color: var(--color-navy);
+  margin-bottom: var(--space-1);
+}
+
+.contact-form__field small {
+  display: block;
+  font-family: var(--font-body);
+  
+  color: var(--color-gray);
+  margin-top: 0.15rem;
+}
+
+.contact-form__required {
+  color: var(--color-navy);
+}
+
+.contact-form__field input[type='text'],
+.contact-form__field input[type='email'],
+.contact-form__field input[type='tel'],
+.contact-form__field textarea {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.25rem;
+  font-family: var(--font-body);
+  font-size: var(--t-base);
+  color: var(--color-ink);
+  background: var(--color-white);
+}
+
+.contact-form__field textarea {
+  resize: vertical;
+  min-height: 5rem;
+}
+
+.contact-form__field input:focus,
+.contact-form__field textarea:focus {
+  outline: 2px solid var(--color-navy);
+  outline-offset: 1px;
+}
+
+/* The 0-10 seriousness scale: real radio inputs, styled as a row of buttons.
+   Each <label> wraps its own <input>, so the whole tile is clickable and the
+   input keeps its native keyboard behaviour (arrow keys move between options
+   in the group) rather than a custom implementation having to rebuild it. */
+.contact-form__scale {
+  /*
+    A grid, not a wrapping flex row.
+
+    flex-wrap fitted ten tiles on the first line and dropped "10" onto a line
+    of its own. A 0-10 scale reads as one continuous run, and an orphaned
+    endpoint stops looking like the end of that run - it looks like a separate
+    control that happens to sit underneath.
+
+    Six columns on narrow screens splits 11 tiles as 6 + 5, which is balanced
+    rather than orphaned; one row of 11 as soon as there is width for it. Both
+    are explicit column counts rather than auto-fit, because auto-fit packs as
+    many as fit and reintroduces exactly the ragged last row this replaces.
+  */
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+
+/* 36rem, not the sitewide 60rem: this is about the form column's width, and
+   11 tiles plus their gaps need roughly 34rem before they stop being cramped.
+   At this width each tile lands around 45px, which clears the 44px tap
+   target that the fixed 2.5rem height would otherwise be the floor for. */
+@media (min-width: 36rem) {
+  .contact-form__scale {
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+  }
+}
+
+.contact-form__scale-option {
+  position: relative;
+}
+
+.contact-form__scale-option input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.contact-form__scale-option span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Fills its grid column instead of a fixed 2.5rem, so the row divides
+     evenly at any width. Height stays fixed to keep the tiles a consistent
+     size rather than growing tall on a wide screen. */
+  width: 100%;
+  height: 2.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.25rem;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  color: var(--color-navy);
+}
+
+.contact-form__scale-option input:checked + span {
+  background: var(--color-navy);
+  color: var(--color-white);
+  border-color: var(--color-navy);
+}
+
+.contact-form__scale-option input:focus-visible + span {
+  outline: 2px solid var(--color-navy);
+  outline-offset: 2px;
+}
+
+/*
+  The budget slider. Two native <input type="range"> elements, stacked
+  directly on top of each other with the track and the highlighted band
+  painted underneath as plain, non-interactive divs - each range keeps its own
+  keyboard support and screen-reader announcement, which a single custom-built
+  slider has to reimplement by hand and easily gets wrong (see
+  contactForm.ts's initBudgetSlider for the capping logic that keeps the two
+  from crossing).
+*/
+/*
+  Two THIRD attempts at this bug lived here before this structure. Both
+  patched the symptom without fixing the actual problem: .budget-slider held
+  the track/thumbs (position:absolute, needing a fixed-height box to anchor
+  to) AND the label row (a real in-flow block needing its own space) as
+  competing tenants of the same box. Fix #1 (a margin-top on the label row)
+  computed the right value but did nothing, because that margin collapsed
+  straight through .budget-slider's top edge - a lone in-flow child's margin
+  does that when the parent has no border/padding to stop it. Fix #2
+  (display:flow-root on .budget-slider) stopped the collapse, which pushed
+  the numbers below the track - and directly into the "Not sure yet"
+  checkbox underneath, because .budget-slider still declared a fixed
+  height: 2.5rem sized for the handles ALONE, so the box never grew to
+  actually contain the label row now inside it.
+
+  The structural fix: give the track/thumbs their OWN wrapper
+  (.budget-slider__handles, directly below) sized 2.5rem for them, and let
+  .budget-slider itself be a plain block with two ordinary in-flow siblings -
+  that wrapper, then the label row - stacking exactly the way any other pair
+  of stacked elements does. No collapsing edge case, no fixed height fighting
+  real content, nothing to patch around.
+*/
+.budget-slider {
+  margin-bottom: var(--space-2);
+}
+
+.budget-slider__handles {
+  position: relative;
+  height: 2.5rem;
+}
+
+.budget-slider__track {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 4px;
+  transform: translateY(-50%);
+  background: var(--color-border);
+  border-radius: 2px;
+}
+
+.budget-slider__range {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--color-navy);
+  border-radius: 2px;
+}
+
+/*
+  Both inputs occupy the FULL width and sit on top of each other; each one's
+  own thumb is the only interactive part, because the track underneath
+  (`background: transparent` on the input's own track, painted separately
+  above) has pointer-events disabled so a click between the two thumbs falls
+  through to whichever thumb is nearest rather than being swallowed by
+  whichever <input> happens to be on top in DOM order.
+*/
+.budget-slider__input {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  margin: 0;
+  transform: translateY(-50%);
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+
+.budget-slider__input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  pointer-events: auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--color-navy);
+  border: 2px solid var(--color-white);
+  box-shadow: 0 0 0 1px var(--color-navy);
+  cursor: grab;
+}
+
+.budget-slider__input::-moz-range-thumb {
+  pointer-events: auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--color-navy);
+  border: 2px solid var(--color-white);
+  box-shadow: 0 0 0 1px var(--color-navy);
+  cursor: grab;
+}
+
+.budget-slider__input::-webkit-slider-runnable-track,
+.budget-slider__input::-moz-range-track {
+  background: transparent;
+}
+
+.budget-slider__input:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--color-navy);
+  outline-offset: 2px;
+}
+
+.budget-slider__labels {
+  display: flex;
+  justify-content: space-between;
+  /*
+    A plain, ordinary margin-top: .budget-slider__handles above is a real
+    in-flow sibling now, sized for the track/thumbs on its own, so this only
+    has to add the visual gap after it - not fight a fixed height or a
+    collapsed margin the way the two earlier attempts had to. See the comment
+    on .budget-slider above for why that took two wrong fixes to get right.
+  */
+  margin-top: var(--space-2);
+  font-size: var(--t-base);
+}
+
+.budget-slider__value {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  color: var(--color-navy);
+}
+
+.budget-slider__bound {
+  display: none;
+}
+
+/*
+  "Not sure yet" dims the slider rather than disabling it. A disabled
+  <input> is dropped from FormData entirely, which would make the server
+  unable to tell "chose not sure" apart from "this field never arrived,
+  possibly a bug" - see contactValidation.ts. So the inputs stay enabled and
+  submit their last position regardless; this is purely visual, saying "this
+  number is not the point right now" without hiding it outright.
+*/
+.budget-slider--disabled {
+  opacity: 0.35;
+}
+
+.contact-form__checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--t-base);
+  color: var(--color-gray);
+  margin-bottom: var(--space-3);
+  cursor: pointer;
+}
+
+.contact-form__checkbox input {
+  margin: 0;
+}
+
+.contact-form__missing-turnstile {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 0.25rem;
+  background: var(--color-gray-light);
+  color: var(--color-gray);
+  font-size: var(--t-base);
+  margin-bottom: var(--space-3);
+}
+
+.contact-form__nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: var(--space-4);
+}
+
+.contact-form__nav .contact-form__next,
+.contact-form__nav .contact-form__submit {
+  margin-left: auto;
+}
+
+.contact-form__error {
+  margin-top: var(--space-3);
+  padding: var(--space-2);
+  border: 1px solid var(--color-navy);
+  border-radius: 0.25rem;
+  color: var(--color-navy);
+  background: var(--color-gray-light);
+}
+
+.contact-form__done {
+  max-width: 34rem;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.contact-form__done h2 {
+  color: var(--color-navy);
+}
+
+.contact-form__signature {
+  color: var(--color-gray);
+  margin-top: var(--space-3);
+}
+
+@supports (animation-timeline: view()) {
+  .card,
+  .blog-related,
+  .more-posts,
+  .blog-cta,
+  .email-capture,
+  .blog-article .prose {
+    animation: reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 30%;
+  }
+
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(1.5rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

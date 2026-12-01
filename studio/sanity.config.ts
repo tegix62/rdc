@@ -7,6 +7,9 @@ import {openLiveAction, passwordBadge} from './documentActions'
 import {altTextTool} from './tools/AltTextTool'
 import {bulkSketchTool} from './tools/BulkSketchTool'
 import {NavToolMenu} from './components/NavToolMenu'
+import {StudioLook} from './components/StudioLook'
+import {StudioLogo} from './components/StudioLogo'
+import {theme} from './theme'
 
 // Which site the Presentation tab loads in its preview panel.
 //
@@ -27,6 +30,9 @@ const PREVIEW_URL =
 export default defineConfig({
   name: 'default',
   title: 'Rumeau Design Co',
+  // Navy accent, square corners, 1px selection (theme.ts, components/StudioLook.tsx).
+  theme,
+  icon: StudioLogo,
 
   projectId: '8337vjtf',
   dataset: 'production',
@@ -139,5 +145,5 @@ export default defineConfig({
   tools: (prev) => [...prev, altTextTool, bulkSketchTool],
 
   // Order, names and the alt-text count: lib/navTools.ts.
-  studio: {components: {toolMenu: NavToolMenu}},
+  studio: {components: {toolMenu: NavToolMenu, layout: StudioLook}},
 })

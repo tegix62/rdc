@@ -1,6 +1,6 @@
 /*
   The portfolio's views in a browser, with blank pictures - All (Lands,
-  /portfolio?view=all), Type/Lettering (?view=type) and Up close, and the
+  /portfolio?view=all), Projects (?view=type) and Up close, and the
   switching between them on the one page. For the lands, the page's one mode now (also sorted by colour), at a desktop and a phone:
   every piece shown, none overlapping; a piece opened opens as on the main
   grid - the navy hairline frame, its project bar, its set lit round it and
@@ -310,9 +310,8 @@ for (const [name, w, h] of [
 
 
 /*
-  Up close and Index (preview): every piece has its place, the pieces
-  parented to one sit just under it, a row of the Index opens its piece in
-  Up close; the toolbars offer Type/Lettering, a row per project.
+  Up close: every piece has its place, the pieces parented to one sit just
+  under it; the toolbars offer Projects.
 */
 for (const [name, w, h] of [
   ['desktop', 1440, 900],
@@ -338,273 +337,14 @@ for (const [name, w, h] of [
   check(`${name}, up close: the pieces parented to one sit under it`, uc.deep > 0 && uc.orphan === 0, `${uc.deep} deeper`)
   check(`${name}, up close: nothing wider than the screen`, uc.wide === 0 && !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)), `${uc.wide}`)
   check(`${name}, up close: no script errors`, errors.length === 0, errors.join(' | '))
-  // Index and the front page are preview-only; on the live site they are
-  // not there, and are skipped rather than failed.
-  const indexHere = (await page.goto(`${BASE}/next/index/home`, {waitUntil: 'domcontentloaded', timeout: 60_000}))?.ok()
-  if (indexHere) {
-  await page.waitForTimeout(800)
-  const first = await page.evaluate(() => ({rows: document.querySelectorAll('.ix-row').length, href: document.querySelector('.ix-title')?.getAttribute('href')}))
-  check(`${name}, index: a row for every piece`, first.rows === uc.stops, `${first.rows} rows, ${uc.stops} pieces`)
-  await page.click('.ix-title')
-  await page.waitForTimeout(1200)
-  const landed = await page.evaluate(() => {
-    const el = document.getElementById(location.hash.slice(1))
-    return el ? Math.round(el.getBoundingClientRect().top) : null
-  })
-  check(`${name}, index: a row opens its piece in Up close`, /\/portfolio\/up-close\/?#/.test(page.url()) && landed !== null && landed < 200, `${page.url()} at ${landed}px`)
-  } else console.log(`skip  ${name}, index: not on this site (preview only)`)
-  for (const path of ['/portfolio?view=all', '/portfolio', '/portfolio/up-close', ...(indexHere ? ['/next/index/home'] : [])]) {
+  for (const path of ['/portfolio?view=all', '/portfolio', '/portfolio/up-close']) {
     await page.goto(`${BASE}${path}`, {waitUntil: 'domcontentloaded', timeout: 60_000})
     const bar = await page.evaluate(() => Array.from(document.querySelectorAll('.pf-group--filters .pf-btn')).map((b) => [b.textContent.trim(), b.getAttribute('href'), b.dataset.pane]))
-    check(`${name}, ${path}: Type/Lettering in the toolbar, to the rows`, bar.some(([t, h, pane]) => ['Type/Lettering', 'Projects'].includes(t) && (h === '/portfolio?view=type' || pane === 'type')) && !bar.some(([t]) => t === 'Up close'), bar.map(([t]) => t).join(' | '))
+    check(`${name}, ${path}: Projects in the toolbar`, bar.some(([t, h, pane]) => t === 'Projects' && (h === '/portfolio?view=type' || pane === 'type')) && !bar.some(([t]) => t === 'Up close'), bar.map(([t]) => t).join(' | '))
   }
 
-  // Type/Lettering: a row per project, each named, its pieces at one
-  // height, sideways inside the row and never the page; a piece opens in
-  // Up close. Where Projects has taken the view's place, its own checks are below.
-  await page.goto(`${BASE}/portfolio?view=type`, {waitUntil: 'domcontentloaded', timeout: 60_000})
-  await page.waitForTimeout(1200)
-  if (await page.locator('.ty-row').count()) {
-  const ty = await page.evaluate(() => {
-    const rows = Array.from(document.querySelectorAll('.ty-row'))
-    const uneven = rows.filter((r) => {
-      const hs = Array.from(r.querySelectorAll('.ty-piece')).map((p) => Math.round(p.getBoundingClientRect().height))
-      return !hs.length || Math.max(...hs) - Math.min(...hs) > 1
-    }).length
-    return {
-      rows: rows.length,
-      named: rows.filter((r) => r.querySelector('.ty-title')?.textContent.trim()).length,
-      blurbs: rows.filter((r) => r.querySelector('.ty-line')).length,
-      projects: rows.filter((r) => r.querySelector('.ty-go')).length,
-      uneven,
-      pieces: document.querySelectorAll('.ty-piece').length,
-      pageWide: document.documentElement.scrollWidth > innerWidth,
-      active: document.querySelector('.pf-btn.is-active')?.textContent.trim(),
-    }
-  })
-  check(`${name}, type rows: a named row per project, with its blurb`, ty.projects >= 4 && ty.named === ty.rows && ty.blurbs >= ty.projects - 1, `${ty.rows} rows (${ty.projects} projects), ${ty.named} named, ${ty.blurbs} with a blurb`)
-  check(`${name}, type rows: one height per row, nothing wider than the screen`, ty.uneven === 0 && !ty.pageWide && ty.pieces > 30, `${ty.pieces} pieces, ${ty.uneven} uneven rows`)
-  check(`${name}, type rows: Type/Lettering lit`, ty.active === 'Type/Lettering', ty.active)
-  // The rows start at the toolbar's left edge.
-  const edges = await page.evaluate(() => ({
-    bar: Math.round(document.querySelector('.pf-controls .pf-btn').getBoundingClientRect().left),
-    row: Math.round(document.querySelector('.ty-head').getBoundingClientRect().left),
-  }))
-  check(`${name}, type rows: lined up with the toolbar`, Math.abs(edges.bar - edges.row) <= 1, `toolbar ${edges.bar}px, rows ${edges.row}px`)
-  // A piece opens here, over the rows, and every way of closing it leaves
-  // the page where it was.
-  const here = page.url()
-  const viewer = () => page.evaluate(() => {
-    const d = document.querySelector('.ty-view')
-    const i = d.querySelector('.ty-view__img').getBoundingClientRect()
-    return {open: d.open, title: d.querySelector('.ty-view__title').textContent.trim(), count: d.querySelector('.ty-view__count').textContent, img: Math.round(i.width) > 100 && i.left >= 0 && i.right <= innerWidth + 1 && i.bottom <= innerHeight + 1}
-  })
-  await page.locator('.ty-piece a').nth(1).click()
-  await page.waitForTimeout(800)
-  let v = await viewer()
-  check(`${name}, type rows: a piece opens here, large and named`, v.open && v.title && v.img && page.url() === here, `${JSON.stringify(v)} ${page.url()}`)
-  await page.keyboard.press('ArrowRight')
-  await page.waitForTimeout(400)
-  const stepped = await viewer()
-  check(`${name}, type rows: the arrow keys step along the row`, stepped.open && stepped.count !== v.count, `${v.count} then ${stepped.count}`)
-  await page.keyboard.press('Escape')
-  await page.waitForTimeout(500)
-  v = await viewer()
-  check(`${name}, type rows: Escape closes it, still on the rows`, !v.open && page.url() === here, page.url())
-  await page.locator('.ty-piece a').first().click()
-  await page.waitForTimeout(600)
-  await page.click('.ty-view__x')
-  await page.waitForTimeout(500)
-  check(`${name}, type rows: so does the cross`, !(await viewer()).open && page.url() === here, page.url())
-  await page.locator('.ty-piece a').first().click()
-  await page.waitForTimeout(600)
-  await page.goBack()
-  await page.waitForTimeout(800)
-  check(`${name}, type rows: so does the browser's back, staying on the page`, !(await viewer()).open && page.url() === here, page.url())
-  await page.locator('.ty-piece a').first().click()
-  await page.waitForTimeout(600)
-  await page.click('.ty-view__closer')
-  await page.waitForTimeout(1200)
-  const tyLanded = await page.evaluate(() => {
-    const el = document.getElementById(decodeURIComponent(location.hash.slice(1)))
-    return el ? Math.round(el.getBoundingClientRect().top) : null
-  })
-  check(`${name}, type rows: Look closer goes on to Up close`, /\/portfolio\/up-close\/?#/.test(page.url()) && tyLanded !== null && tyLanded < 200, `${page.url()} at ${tyLanded}px`)
-  await page.goBack()
-  await page.waitForTimeout(1200)
-  check(`${name}, type rows: and back again returns to the rows`, page.url().includes('view=type'), page.url())
-  } else console.log(`skip  ${name}, type rows: Projects in their place here`)
   check(`${name}, the views: no script errors`, errors.length === 0, errors.join(' | '))
   await page.close()
-}
-
-/*
-  The front page, next (preview, /next/front/home): the field of work first, every tile a door
-  into the portfolio; the results as numbered rows; one cut-out at the end.
-*/
-for (const [name, w, h] of [
-  ['desktop', 1440, 900],
-  ['phone', 390, 844],
-]) {
-  const page = await browser.newPage({viewport: {width: w, height: h}})
-  const errors = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  if (!(await page.goto(`${BASE}/next/front/home`, {waitUntil: 'domcontentloaded', timeout: 60_000}))?.ok()) {
-    console.log(`skip  ${name}, homepage: not on this site (preview only)`)
-    await page.close()
-    continue
-  }
-  await page.waitForTimeout(1200)
-  const hx = await page.evaluate(() => {
-    const tiles = Array.from(document.querySelectorAll('.hx-world .wd-piece')).filter((t) => !t.hidden)
-    const boxes = tiles.map((t) => t.getBoundingClientRect())
-    let overlap = 0
-    for (let a = 0; a < boxes.length; a++)
-      for (let z = a + 1; z < boxes.length; z++) {
-        const A = boxes[a], Z = boxes[z]
-        if (A.left < Z.right - 1 && Z.left < A.right - 1 && A.top < Z.bottom - 1 && Z.top < A.bottom - 1) overlap++
-      }
-    const field = document.querySelector('.hx-world').getBoundingClientRect()
-    return {
-      tiles: tiles.length,
-      all: document.querySelectorAll('.hx-world .wd-piece').length,
-      overlap,
-      doors: tiles.filter((t) => /\/portfolio\?view=all&open=/.test(t.querySelector('a.wd-pic')?.getAttribute('href') ?? '')).length,
-      fieldTop: Math.round(field.top),
-      rows: document.querySelectorAll('.hx-row').length,
-      numbered: Array.from(document.querySelectorAll('.hx-row__number')).filter((n) => /\d/.test(n.textContent)).length,
-      finale: Array.from(document.querySelectorAll('.hx-finale__piece')).filter((f) => !f.hidden).length,
-      wide: document.documentElement.scrollWidth > innerWidth,
-    }
-  })
-  check(`${name}, homepage: the field of work, every piece shown, none overlapping`, hx.tiles > 10 && hx.tiles === hx.all && hx.overlap === 0, `${hx.tiles}/${hx.all}, ${hx.overlap} overlap(s)`)
-  check(`${name}, homepage: the work starts in the first screen`, hx.fieldTop < h * 0.5, `${hx.fieldTop}px down`)
-  check(`${name}, homepage: every piece a door into the portfolio, opened at it`, hx.doors === hx.tiles, `${hx.doors} of ${hx.tiles}`)
-  check(`${name}, homepage: the results as numbered rows`, hx.rows > 0 && hx.numbered === hx.rows, `${hx.numbered} of ${hx.rows}`)
-  check(`${name}, homepage: one cut-out at the end`, hx.finale === 1, `${hx.finale}`)
-  check(`${name}, homepage: nothing wider than the screen`, !hx.wide, '')
-  await page.locator('.hx-world a.wd-pic').first().click()
-  // The address gains its trailing slash on the way (a redirect), so wait
-  // for the page that stays, then for it to open.
-  await page.waitForURL(/\/portfolio\/?\?/, {timeout: 15_000})
-  await page.waitForLoadState('load')
-  await page.waitForFunction(() => document.querySelector('.wd-piece.is-open'), null, {timeout: 10_000}).catch(() => {})
-  const opened = await page.evaluate(() => ({
-    url: location.href,
-    open: !!document.querySelector('.wd-piece.is-open'),
-    focus: document.querySelector('.wd-world')?.classList.contains('has-focus'),
-    pieces: document.querySelectorAll('.wd-piece').length,
-  }))
-  check(`${name}, homepage: a piece opens the portfolio at it`, /\/portfolio\/?\?.*view=all.*open=|\/portfolio\/?\?.*open=.*view=all/.test(opened.url) && opened.open, JSON.stringify(opened))
-  check(`${name}, homepage: no script errors`, errors.length === 0, errors.join(' | '))
-  await page.close()
-}
-
-/*
-  Moments (preview, /next/moments/home): the homepage mock as bands of one
-  CSS grid - no tile over another, words as tiles on the grid, nothing
-  wider than the screen, and a click freezing its moment.
-*/
-for (const [name, w, h] of [
-  ['desktop', 1440, 900],
-  ['phone', 390, 844],
-]) {
-  const page = await browser.newPage({viewport: {width: w, height: h}})
-  const errors = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  if (!(await page.goto(`${BASE}/next/moments/home`, {waitUntil: 'domcontentloaded', timeout: 60_000}))?.ok()) {
-    console.log(`skip  ${name}, moments: not on this site (preview only)`)
-    await page.close()
-    continue
-  }
-  await page.waitForTimeout(800)
-  const mo = await page.evaluate(() => {
-    const bands = Array.from(document.querySelectorAll('.mo-band'))
-    let overlap = 0
-    let tiles = 0
-    for (const b of bands) {
-      const rs = Array.from(b.querySelectorAll('.mo-tile')).map((t) => t.getBoundingClientRect())
-      tiles += rs.length
-      for (let a = 0; a < rs.length; a++)
-        for (let z = a + 1; z < rs.length; z++) {
-          const A = rs[a], Z = rs[z]
-          if (Math.min(A.right, Z.right) - Math.max(A.left, Z.left) > 1 && Math.min(A.bottom, Z.bottom) - Math.max(A.top, Z.top) > 1) overlap++
-        }
-    }
-    return {
-      bands: bands.length,
-      tiles,
-      overlap,
-      words: document.querySelectorAll('.mo-words').length,
-      clustered: document.querySelectorAll('.mo-cluster .mo-pic--sketch').length,
-      clusterWide: Math.max(0, ...Array.from(document.querySelectorAll('.mo-cluster')).map((c) => c.getBoundingClientRect().width / innerWidth)),
-      sketches: document.querySelectorAll('.mo-pic--sketch').length,
-      wide: document.documentElement.scrollWidth > innerWidth,
-    }
-  })
-  check(`${name}, moments: bands of the grid, no tile over another`, mo.bands >= 1 && mo.tiles > 50 && mo.overlap === 0, `${mo.bands} moments, ${mo.tiles} tiles, ${mo.overlap} overlap(s)`)
-  check(`${name}, moments: words as tiles, among the sketches`, mo.words >= 1 && mo.sketches > 50, `${mo.words} word tiles, ${mo.sketches} sketches`)
-  // Chris: "you don't need to spread such small sketches across the width of the screen, I'd be okay with a cluster".
-  check(`${name}, moments: the sketches gathered in clusters, not across the screen`, mo.clustered === mo.sketches && (name === 'phone' || mo.clusterWide < 0.66), `${mo.clustered} of ${mo.sketches} clustered, widest ${(mo.clusterWide * 100).toFixed(0)}% of the screen`)
-  check(`${name}, moments: nothing wider than the screen`, !mo.wide, '')
-  const sketch = page.locator('.mo-band[data-band="chateau"] .mo-pic--sketch').first()
-  const small = await sketch.evaluate((el) => el.getBoundingClientRect().width)
-  await sketch.click()
-  await page.waitForTimeout(300)
-  const frozen = await page.evaluate(() => {
-    const b = document.querySelector('.mo-band[data-band="chateau"]')
-    const open = b.querySelector('.mo-tile.is-open')
-    return {focus: b.classList.contains('has-focus'), lit: b.querySelectorAll('.is-lit').length, card: !!b.querySelector('.mo-words.is-lit'), w: open ? open.getBoundingClientRect().width : 0}
-  })
-  check(`${name}, moments: a sketch opens a size up, its set and its card lit`, frozen.focus && frozen.lit > 10 && frozen.card && frozen.w > small * 1.5, `${JSON.stringify(frozen)} (was ${Math.round(small)}px)`)
-  // Chris: "those blocks should be clickable, expandable parts just as much as anything else".
-  const card = page.locator('.mo-band[data-band="chateau"] .mo-words').first()
-  const shut = await card.evaluate((el) => el.getBoundingClientRect().height)
-  await card.click({position: {x: 10, y: 10}})
-  await page.waitForTimeout(300)
-  const opened = await card.evaluate((el) => ({open: el.classList.contains('is-open'), h: el.getBoundingClientRect().height, more: getComputedStyle(el.querySelector('.mo-more')).display !== 'none'}))
-  check(`${name}, moments: a block of words opens too, larger, with more in it`, opened.open && opened.more && opened.h > shut, `${JSON.stringify(opened)} (was ${Math.round(shut)}px)`)
-  const overlapOpen = await page.evaluate(() => {
-    const rs = Array.from(document.querySelectorAll('.mo-band[data-band="chateau"] .mo-tile')).map((t) => t.getBoundingClientRect())
-    let n = 0
-    for (let a = 0; a < rs.length; a++)
-      for (let z = a + 1; z < rs.length; z++) {
-        const A = rs[a], Z = rs[z]
-        if (Math.min(A.right, Z.right) - Math.max(A.left, Z.left) > 1 && Math.min(A.bottom, Z.bottom) - Math.max(A.top, Z.top) > 1) n++
-      }
-    return n
-  })
-  check(`${name}, moments: open, still no tile over another`, overlapOpen === 0, `${overlapOpen}`)
-  await page.keyboard.press('Escape')
-  await page.waitForTimeout(200)
-  check(`${name}, moments: Escape lets it go`, !(await page.evaluate(() => !!document.querySelector('.mo-band.has-focus'))), '')
-  check(`${name}, moments: no script errors`, errors.length === 0, errors.join(' | '))
-  await page.close()
-}
-
-/*
-  Tonight's preview pages (/next/ideas/all lists them): each loads, throws
-  nothing, and fits a phone's width.
-*/
-for (const [name, w, h] of [
-  ['desktop', 1440, 900],
-  ['phone', 390, 844],
-]) {
-  for (const path of ['/next/ideas/all', '/next/friend/specimen', '/next/free/one', '/next/register/runs', '/next/issue/latest', '/next/copier/mode', '/next/letters/name', '/next/mosaic/read']) {
-    const page = await browser.newPage({viewport: {width: w, height: h}})
-    const errors = []
-    page.on('pageerror', (e) => errors.push(e.message))
-    const res = await page.goto(`${BASE}${path}`, {waitUntil: 'domcontentloaded', timeout: 60_000}).catch(() => null)
-    if (!res?.ok()) {
-      console.log(`skip  ${name}, ${path}: not on this site (preview only)`)
-      await page.close()
-      continue
-    }
-    await page.waitForTimeout(500)
-    const got = await page.evaluate(() => ({h1: document.querySelector('h1')?.textContent?.trim() ?? '', wide: document.documentElement.scrollWidth > innerWidth + 1}))
-    check(`${name}, ${path}: loads, no script errors, fits the screen`, got.h1 && !got.wide && errors.length === 0, `${got.h1}${got.wide ? ' WIDER THAN THE SCREEN' : ''}${errors.length ? ` | ${errors.join(' | ')}` : ''}`)
-    await page.close()
-  }
 }
 
 /*
@@ -672,33 +412,6 @@ for (const [name, w, h] of [
   const apparel = await share('&for=apparel')
   if (!plain || !apparel) console.log('skip  audience: not on this site (preview only)')
   else check('audience: ?for=apparel gives the merch more of the first screen, and keeps it in the address', apparel.share > plain.share && apparel.for === 'apparel', JSON.stringify({plain, apparel}))
-}
-
-/*
-  Start with your name (preview): typing sets the name a letter at a time -
-  a cut letter or, until there is one, a stand-in - word by word, and the
-  address keeps the name so it can be sent on.
-*/
-{
-  const page = await browser.newPage({viewport: {width: 390, height: 844}})
-  const errors = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  const res = await page.goto(`${BASE}/next/letters/name`, {waitUntil: 'domcontentloaded', timeout: 60_000}).catch(() => null)
-  if (!res?.ok()) console.log('skip  letters: not on this site (preview only)')
-  else {
-    await page.fill('#ln-input', 'Two Point Oh')
-    await page.waitForTimeout(300)
-    const got = await page.evaluate(() => ({
-      words: document.querySelectorAll('#ln-set .ln-word').length,
-      glyphs: document.querySelectorAll('#ln-set .ln-word > *').length,
-      name: new URL(location.href).searchParams.get('name'),
-      wide: document.documentElement.scrollWidth > innerWidth + 1,
-    }))
-    check('letters: a typed name is set word by word, a letter per character, kept in the address', got.words === 3 && got.glyphs === 10 && got.name === 'Two Point Oh' && !got.wide && errors.length === 0, JSON.stringify({...got, errors}))
-    await page.click('#ln-again')
-    check('letters: another hand, no script errors', errors.length === 0, errors.join(' | '))
-  }
-  await page.close()
 }
 
 /*
@@ -783,52 +496,6 @@ for (const [name, w, h] of [
     check('copier: pressed again, back to the original, nothing drawn', !off.copied && off.paper === 'none', JSON.stringify(off))
   }
   check('copier: no script errors', errors.length === 0, errors.join(' | '))
-  await page.close()
-}
-
-/*
-  The road (preview, /next/road/map): a path drawn through every stop that
-  never runs over a stop's words or pictures, and a walker that goes down
-  it as the page scrolls, reaching the stops it passes.
-*/
-for (const [name, w, h] of [
-  ['desktop', 1440, 900],
-  ['phone', 390, 844],
-]) {
-  const page = await browser.newPage({viewport: {width: w, height: h}})
-  const errors = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  if (!(await page.goto(`${BASE}/next/road/map`, {waitUntil: 'domcontentloaded', timeout: 60_000}))?.ok()) {
-    console.log(`skip  ${name}, road: not on this site (preview only)`)
-    await page.close()
-    continue
-  }
-  await page.waitForTimeout(800)
-  const road = await page.evaluate(() => {
-    const path = document.querySelector('.rd-done')
-    const box = document.querySelector('[data-road]').getBoundingClientRect()
-    const cards = Array.from(document.querySelectorAll('.rd-card')).map((c) => {
-      const r = c.getBoundingClientRect()
-      return {l: r.left - box.left, r: r.right - box.left, t: r.top - box.top, b: r.bottom - box.top}
-    })
-    const total = path.getTotalLength()
-    let over = 0
-    for (let l = 0; l <= total; l += 3) {
-      const p = path.getPointAtLength(l)
-      if (cards.some((c) => p.x > c.l + 1 && p.x < c.r - 1 && p.y > c.t + 1 && p.y < c.b - 1)) over++
-    }
-    return {stops: cards.length, total: Math.round(total), over, wide: document.documentElement.scrollWidth > innerWidth}
-  })
-  check(`${name}, road: a path through every stop`, road.stops >= 2 && road.total > 500, `${road.stops} stops, ${road.total}px of road`)
-  check(`${name}, road: the path never runs over a stop's words or pictures`, road.over === 0, `${road.over} point(s) over a card`)
-  check(`${name}, road: nothing wider than the screen`, !road.wide, '')
-  const where = () => page.evaluate(() => ({t: getComputedStyle(document.querySelector('.rd-walker')).transform, reached: document.querySelectorAll('.rd-stop.is-reached').length}))
-  const before = await where()
-  await page.evaluate(() => scrollTo(0, document.querySelector('.rd-stop:nth-child(2)').getBoundingClientRect().bottom + scrollY))
-  await page.waitForTimeout(300)
-  const after = await where()
-  check(`${name}, road: scrolling walks the dot along and reaches the stops it passes`, after.t !== before.t && after.reached >= 2 && after.reached > before.reached, `${before.reached} -> ${after.reached} reached`)
-  check(`${name}, road: no script errors`, errors.length === 0, errors.join(' | '))
   await page.close()
 }
 
@@ -1163,32 +830,6 @@ for (const [name, w, h] of [
       }
     }
   }
-  // Type/Lettering, by its rule: a project's videos end its row, and play from the viewer's button.
-  await page.goto(`${BASE}/portfolio?view=type`, {waitUntil: 'domcontentloaded', timeout: 60_000})
-  await page.waitForTimeout(1500)
-  const tv = page.locator('.ty-piece a[data-video]')
-  if (!(await tv.count())) console.log('(no videos in the Type/Lettering rows here - skipped)')
-  else {
-    const last = await page.evaluate(() =>
-      Array.from(document.querySelectorAll('.ty-row')).every((r) => {
-        const a = Array.from(r.querySelectorAll('.ty-piece a'))
-        const first = a.findIndex((x) => x.dataset.video)
-        return first < 0 || a.slice(first).every((x) => x.dataset.video)
-      }),
-    )
-    check(`type: ${await tv.count()} videos, each at the end of its project's row`, last)
-    await tv.first().scrollIntoViewIfNeeded()
-    await tv.first().click()
-    await page.waitForTimeout(600)
-    const w = await page.evaluate(() => ({open: document.querySelector('.ty-view')?.open, button: !!document.querySelector('.ty-view .wd-go-play'), player: !!document.querySelector('.ty-view__player')}))
-    check('type: opened, the video waits on its still with a play button', w.open && w.button && !w.player, JSON.stringify(w))
-    await page.locator('.ty-view .wd-go-play').click()
-    await page.waitForTimeout(600)
-    check('type: the button plays it', (await page.locator('.ty-view__player iframe, .ty-view__player video').count()) === 1)
-    await page.keyboard.press('Escape')
-    await page.waitForTimeout(600)
-    check('type: closed, it stops', !(await page.evaluate(() => document.querySelector('.ty-view')?.open)) && (await page.locator('.ty-view__player').count()) === 0)
-  }
   check('grid: no script errors', errors.length === 0, errors.join(' | '))
   await page.close()
 }
@@ -1224,27 +865,6 @@ for (const [screen, viewport] of [['desktop', {width: 1366, height: 900}], ['pho
     check(`${screen}, projects: ${screen === 'phone' ? 'one' : 'two'} across`, screen === 'phone' ? pj.perRow === 1 : pj.perRow > 1, `${pj.perRow} per row`)
   }
   check(`${screen}, projects: no script errors`, errors.length === 0, errors.join(' | '))
-  await page.close()
-}
-
-/*
-  /hello - the original homepage kept as a landing page (ClassicHome.astro):
-  out of search, with its hero, its testimonial cards and its closing call.
-*/
-{
-  const page = await browser.newPage({viewport: {width: 1280, height: 900}})
-  const errors = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  const res = await page.goto(`${BASE}/hello`, {waitUntil: 'domcontentloaded', timeout: 60_000})
-  await page.waitForTimeout(800)
-  const hello = await page.evaluate(() => ({
-    robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') ?? '',
-    hero: !!document.querySelector('.statement'),
-    cards: document.querySelectorAll('.proof-card').length,
-    lets: Array.from(document.querySelectorAll('main a.button')).filter((a) => /work/i.test(a.textContent)).length,
-  }))
-  check('/hello: the original homepage, out of search, with its hero, cards and call', res?.status() === 200 && /noindex/.test(hello.robots) && hello.hero && hello.cards > 0 && hello.lets > 0, JSON.stringify({status: res?.status(), ...hello}))
-  check('/hello: no script errors', errors.length === 0, errors.join(' | '))
   await page.close()
 }
 

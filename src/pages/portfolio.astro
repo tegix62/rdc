@@ -2,8 +2,6 @@
 import Layout from '../layouts/Layout.astro';
 import { pageDescription } from '../lib/meta';
 import Img from '../components/Img.astro';
-// InkMode is shelved, not deleted - see the note where its control used to
-// sit in the toolbar. Restoring the import and that markup brings it back.
 import Sections from '../components/Sections.astro';
 import { getPage, getAllGridItems, getVideoGridItems } from '../lib/queries';
 import { playOf } from '../lib/video';
@@ -17,7 +15,6 @@ import { clusterCard } from '../lib/clusterCard';
 import { museumLabel, CREDITS_SHOWN } from '../lib/museumLabel';
 import LandsView from '../components/portfolio/LandsView.astro';
 import {DOT} from '../lib/plain';
-import TypeView from '../components/portfolio/TypeView.astro';
 import ProjectsView from '../components/portfolio/ProjectsView.astro';
 
 const page = await getPage('portfolio');
@@ -133,12 +130,6 @@ for (const item of items) {
   that. Buttons are hidden when empty and the gap is logged instead, so it stays
   visible as a content task rather than disappearing silently.
 */
-/*
-  PROJECTS - the fourth view as the plain agency index (ProjectsView.astro),
-  in place of the Type/Lettering rows. Tried on the preview, then live
-  (Chris: "Let's go live with this."). False puts the rows back.
-*/
-const PROJECTS = true;
 const filters: { value: string; label: string; href?: string; pane?: string }[] = [
   { value: '*', label: 'All' },
   ...ALL_FILTERS.filter((f) => (counts.get(f.value.replace('.', '')) ?? 0) > 0),
@@ -151,7 +142,7 @@ const filters: { value: string; label: string; href?: string; pane?: string }[] 
 
   ONE PAGE, EVERY VIEW. Chris: "I don't think the views need to be
   separate pages". All (Lands, components/portfolio/LandsView.astro) and
-  Type/Lettering (TypeView.astro) are panes of this page beside the grid,
+  Projects (ProjectsView.astro) are panes of this page beside the grid,
   which is Brand Identity and Merch; the toolbar shows one and hides the
   rest, in place - no page to load. ?view=all and ?view=type name them;
   /portfolio on its own is still Brand Identity, so every link to it, and
@@ -164,7 +155,7 @@ const filters: { value: string; label: string; href?: string; pane?: string }[] 
     { value: 'world', label: 'All', pane: 'all' },
     { value: '*', label: 'Brand Identity' },
     ...filters.slice(1).filter((f) => f.value !== '.brand-identity' && f.value !== '.type-lettering'),
-    { value: 'type', label: PROJECTS ? 'Projects' : 'Type/Lettering', pane: 'type' },
+    { value: 'type', label: 'Projects', pane: 'type' },
   );
 }
 
@@ -210,20 +201,9 @@ const emptyFilters = ALL_FILTERS.filter(
     MUSEUM_LABELS  an opened piece is captioned the way a museum captions a
                    painting - its title, then what it is and when. See
                    lib/museumLabel.ts.
-    WALL           an opened piece lifts off the grid on a soft shadow, as
-                   if taken down off the studio wall to look at.
-    PASTE_UP       the gathered pieces arrive like cut paper being pasted
-                   down - a small turn and a press - and then sit flat in
-                   the same clean grid. See pasteUp() in the script.
 */
 // SHIPPED with the views (Chris: "push those live", all of it).
 const MUSEUM_LABELS = true;
-/*
-  VOTES - "Vote" on any piece, for anyone (signed with a name if they like), from a Vote toggle beside
-  Shuffle and the sizes. Preview first. See src/lib/votes.ts and
-  functions/api/votes.ts.
-*/
-const VOTES = import.meta.env.PUBLIC_IS_PREVIEW === 'true';
 /*
   THE TIDY (preview) - Chris, on an opened piece in the Brand Identity view:
   "is there a way we could tidy up the view ... with everything we've
@@ -232,27 +212,6 @@ const VOTES = import.meta.env.PUBLIC_IS_PREVIEW === 'true';
   body size, and gaps in whole 8px steps. See THE TIDY in global.css.
 */
 const TIDY = import.meta.env.PUBLIC_IS_PREVIEW === 'true';
-/*
-  ROLLED BACK, both. Chris, on seeing them: "the animations are interesting,
-  but they look a little cheesy currently ... roll back the animations for
-  now" - the motion idea wants rethinking (why animate at all, and what
-  would) before another try. The code stays, switched off, so a different
-  take can start from it.
-*/
-const WALL = false;
-const PASTE_UP = false;
-/*
-  GLIDE - the calm, explanatory gather (Chris: "try 1"). No wobble, no
-  flourish: the project's pieces travel from where they were scattered to
-  where they gather, so the move says why it happened - these were all over
-  the grid, and they belong together. Motion that explains a change, which
-  is the one reason the paste-up never had. See glide() in the script.
-*/
-/*
-  ROLLED BACK too. Chris, after the recording: "let's ditch the animations
-  for this. I don't think it's working out." Off, code kept.
-*/
-const GLIDE = false;
 /*
   THE TYPE TAB AS A NOISE CLUSTER. Chris: "Let's try Typography as the
   noise cluster." See src/lib/typeCluster.ts. Live from October 2026
@@ -345,7 +304,6 @@ if (emptyFilters.length > 0) {
             <button type="button" class="pf-btn" id="pf-minus" aria-label="Smaller tiles">&minus;</button>
             <button type="button" class="pf-btn" id="pf-plus" aria-label="Larger tiles">+</button>
           </span>
-          {VOTES && <button type="button" class="pf-btn pf-btn--vote" data-vote aria-pressed="false">Vote</button>}
         </span>
       </div>
 
@@ -357,50 +315,9 @@ if (emptyFilters.length > 0) {
             <button type="button" class="pf-btn" data-zoom="-1" aria-label="Smaller tiles">&minus;</button>
             <button type="button" class="pf-btn" data-zoom="1" aria-label="Larger tiles">+</button>
           </span>
-          {VOTES && <button type="button" class="pf-btn pf-btn--vote" data-vote aria-pressed="false">Vote</button>}
         </span>
       </div>
 
-      {/*
-        Archive: the black-and-white view of this grid, in place.
-
-        Last in the row and pushed to the far right on a wide screen - away
-        from the filters, because it is not one.
-
-        THIS IS THE ORIGINAL IDEA, RESTORED. For a while the switch navigated
-        to /catalog instead - the same work arranged as a museum catalog -
-        because two half-formed ideas had ended up stacked on each other and
-        neither could be judged while they were tied together. Separating them
-        was right; the catalog was the one that turned out not to be worth
-        keeping, and it is gone.
-
-        What comes back is the treatment that has something behind it: the
-        authored archiveMark alternates. Where a mark has been DRAWN in
-        black-and-white, archive view shows that file rather than a computed
-        approximation of it - see archiveCard() in lib/image.ts and the
-        data-archive-src swap in InkMode. Everything without one falls back to
-        the CSS threshold, so the view improves as more marks get drawn and
-        never breaks while they have not been. A catalog could not do that:
-        its citations were the same text in a different arrangement.
-
-        No destination props, so it toggles this page rather than leaving it -
-        which is what it was always meant to do. The inkmodechange listener
-        further down re-lays the grid out as ruled rows when it turns on.
-
-        SHELVED. Chris: "Archive's obsolete let's shelve it."
-
-        He had called it obsolete twice before deciding, and the toolbar is
-        where that cost the most - on a phone it was a quarter of the
-        controls standing between a visitor and the work, for a mode nobody
-        asked for. So the control comes out of the toolbar.
-
-        Shelved rather than deleted, deliberately. InkMode.astro, the
-        archiveMark alternates, the .view-switch styles and the
-        inkmodechange listener further down are all untouched and still
-        correct; bringing it back is restoring the import and the four
-        lines that used to sit here. What has been removed is the claim on
-        the toolbar, not the work that went into the view.
-      */}
     </div>
 
     {/*
@@ -421,7 +338,7 @@ if (emptyFilters.length > 0) {
         - a timeout removes it regardless, so if Isotope fails to load the
           tiles come back in float order instead of staying invisible.
     */}
-    <div class:list={['pf-grid', 'pf-pane', MUSEUM_LABELS && 'has-labels', WALL && 'is-wall', PASTE_UP && 'is-paste', GLIDE && 'is-glide', TIDY && 'is-tidy']} id="pf-grid" data-type-cluster={TYPE_CLUSTER ? '' : undefined}>
+    <div class:list={['pf-grid', 'pf-pane', MUSEUM_LABELS && 'has-labels', TIDY && 'is-tidy']} id="pf-grid" data-type-cluster={TYPE_CLUSTER ? '' : undefined}>
       {items.map((item: any, i: number) => {
         // tileImage, not `thumbnail || mainImage`: an empty Grid Thumbnail is
         // truthy and used to swallow the real picture. See lib/image.ts.
@@ -488,19 +405,6 @@ if (emptyFilters.length > 0) {
               can carry ONE border around both. Bordering each separately would
               read as two stacked outlines with a gap between them.
             */}
-            {/*
-              Plate number. Only visible in archive mode, where it turns a
-              gallery into a catalogue - the convention every plate book and
-              type specimen uses. Not a title: Chris's whole point about
-              logomarks is that they carry themselves without one, and an index
-              number indexes rather than describes.
-
-              Source order, not display order, so a given piece keeps its number
-              when the grid is shuffled or filtered.
-            */}
-            <span class="pf-item__plate" aria-hidden="true">
-              {String(i + 1).padStart(2, '0')}
-            </span>
             <div class="pf-item__frame">
               {/*
                 Passing height alongside width is what makes Img crop rather
@@ -516,7 +420,6 @@ if (emptyFilters.length > 0) {
                   class="pf-item__img"
                   image={img}
                   field={img === item.thumbnail ? 'thumbnail (Tile Image)' : 'mainImage (Main Project Image)'}
-                  archive={item.archiveMark}
                   alt={item.title}
                   width={item.heroTile ? 1600 : 800}
                   height={item.heroTile ? heroHeight(1600, HERO_RATIO_PORTFOLIO) : undefined}
@@ -661,7 +564,7 @@ if (emptyFilters.length > 0) {
     {items.length === 0 && <p>No items found.</p>}
 
     <LandsView />
-    {PROJECTS ? <ProjectsView /> : <TypeView />}
+    <ProjectsView />
 
     {/*
       Which view is shown, decided as the page is parsed - before anything
@@ -858,7 +761,7 @@ if (emptyFilters.length > 0) {
     // (front/back order, gathering the whole case study).
     const inMerch = () => view === MERCH_FILTER;
     // Does a gather here use the merch gather's layout? See THE SHARED GATHER.
-    const clustered = () => inMerch() || (CLUSTER_ALL && !document.documentElement.hasAttribute('data-ink'));
+    const clustered = () => inMerch() || CLUSTER_ALL;
     const defaultCols = () => {
       const v = view ? VIEWS[view] : null;
       if (v) return window.innerWidth < 768 ? v.mobileCols : v.cols;
@@ -3442,16 +3345,6 @@ if (emptyFilters.length > 0) {
       iso.arrange();
     };
 
-    // Where every tile was on the screen when a gather began - see glide().
-    let glideStart: Map<HTMLElement, DOMRect> | null = null;
-    const snapshotTiles = () => {
-      const m = new Map<HTMLElement, DOMRect>();
-      for (const el of grid.querySelectorAll<HTMLElement>('.pf-item')) {
-        if (el.style.display !== 'none') m.set(el, el.getBoundingClientRect());
-      }
-      return m;
-    };
-
     const gather = (item: HTMLElement, family: HTMLElement[], anchorAt?: number) => {
       /*
         Moving from one gathered project straight to another puts the deal
@@ -4165,123 +4058,11 @@ if (emptyFilters.length > 0) {
       };
       requestAnimationFrame(hold);
 
-      pasteUp(item, family);
-
       // arrange(), not layout() - layout() repositions a stale filteredItems
       // array and the reorder never reaches the screen. See the Shuffle
       // handler for the full account.
       reloadItems();
       iso.arrange();
-
-      /*
-        The glide starts from the screen the visitor last saw. The set is
-        about to be scrolled into place, so that first correction is made
-        here, before anything paints, and the pieces then travel from where
-        they were on the screen to where they land on it. Without it they
-        would jump by the scroll on the first frame and glide from there.
-      */
-      if (glideStart) {
-        const first = driftNow();
-        if (own && Math.abs(first) > 1) window.scrollBy({top: first, behavior: 'instant' as ScrollBehavior});
-        glide([item, ...family], glideStart);
-        glideStart = null;
-      }
-    };
-
-    /*
-      THE CALM GATHER (an experiment, preview only - GLIDE in the
-      frontmatter, which puts .is-glide on the grid).
-
-      The gather used to be a cut: Isotope moves nothing over time here, so
-      the pieces were simply somewhere else on the next frame and the
-      reason they had come together had to be inferred afterwards. This
-      plays the move. Each piece of the project travels from where it sat
-      to where it lands, all together, unhurried, and stops - no turn, no
-      bounce, no stagger. Motion that explains a change.
-
-      FLIP: the boxes are measured before the click changes anything
-      (glideStart, from the click handler) and again after the layout, and
-      each piece's CONTENTS are offset back to where they were and released.
-      The contents, not the tile: the tile's box is what the layout and the
-      scroll correction measure, and it must be where it really is from the
-      first frame.
-
-      A piece that was off screen, or hidden by a filter, does not fly in
-      across the page - it rises a short way from the side it was on and
-      fades in. Nothing moves for anyone who has asked for less motion.
-    */
-    const glide = (els: HTMLElement[], start: Map<HTMLElement, DOMRect>) => {
-      if (!grid.classList.contains('is-glide')) return;
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const vh = window.innerHeight;
-      for (const el of new Set(els)) {
-        if (!el.isConnected || el.style.display === 'none') continue;
-        const b = el.getBoundingClientRect();
-        if (!b.width) continue;
-        const a = start.get(el);
-        const seen = !!a && a.width > 0 && a.bottom > 0 && a.top < vh;
-        let dx = 0;
-        let dy = 0;
-        if (seen) {
-          dx = a!.left + a!.width / 2 - (b.left + b.width / 2);
-          dy = a!.top + a!.height / 2 - (b.top + b.height / 2);
-        } else {
-          const side = a && a.width > 0 ? Math.sign(a.top - b.top) || 1 : 1;
-          dy = side * Math.min(vh * 0.2, 140);
-        }
-        const dist = Math.hypot(dx, dy);
-        if (seen && dist < 2) continue;
-        // Longer moves take a little longer, so nothing races.
-        const duration = Math.round(Math.min(640, 400 + dist * 0.2));
-        const from: Keyframe = {transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`};
-        const to: Keyframe = {transform: 'translate(0, 0)'};
-        if (!seen) {
-          from.opacity = 0;
-          to.opacity = 1;
-        }
-        for (const c of Array.from(el.children) as HTMLElement[]) {
-          c.animate([from, to], {duration, easing: 'cubic-bezier(0.3, 0, 0.15, 1)'});
-        }
-      }
-    };
-
-    /*
-      THE GATHER AS A PASTE-UP (an experiment, preview only - PASTE_UP in
-      the frontmatter, which puts .is-paste on the grid).
-
-      Chris's collages are cut paper pasted down, and a gather is the same
-      act on his own work: pieces pulled off the wall and laid down
-      together. So as the set lands, each picture arrives with a small turn
-      and a slight press, the way a cut piece goes down under a hand, and
-      then sits flat - the end state is the same clean grid. Sober at rest,
-      a little irreverent in motion.
-
-      On the picture's frame, not the tile: the tile's own transform is
-      where the layout puts it, and turning that would move the piece. The
-      block of type is not paper, so it stays still. Alternate directions
-      so no two neighbours turn the same way; staggered in the set's order,
-      capped so a twenty-piece set is not still settling a second later.
-      Nothing at all for anyone who has asked for less motion.
-    */
-    const pasteUp = (item: HTMLElement, family: HTMLElement[]) => {
-      if (!grid.classList.contains('is-paste')) return;
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const pieces = [item, ...family.filter((el) => el !== item)];
-      let k = 0;
-      for (const el of pieces) {
-        if (el.querySelector('.pf-card') && el !== item) continue;
-        const frame = el.querySelector<HTMLElement>('.pf-item__frame');
-        if (!frame) continue;
-        const turn = (k % 2 ? 1 : -1) * (0.8 + Math.random() * 1.4);
-        frame.style.setProperty('--paste-r', `${turn.toFixed(2)}deg`);
-        frame.style.setProperty('--paste-d', `${Math.min(k, 10) * 30}ms`);
-        frame.classList.remove('is-pasting');
-        // Restart the animation if the same piece is gathered twice running.
-        void frame.offsetWidth;
-        frame.classList.add('is-pasting');
-        frame.addEventListener('animationend', () => frame.classList.remove('is-pasting'), {once: true});
-        k++;
-      }
     };
 
     /*
@@ -5056,8 +4837,6 @@ if (emptyFilters.length > 0) {
       const anchorTop = item.getBoundingClientRect().top;
       dropPreview(explained);
       const wasExpanded = item.classList.contains('is-expanded');
-      // The screen as the visitor sees it, before anything opens or moves.
-      glideStart = grid.classList.contains('is-glide') && !wasExpanded ? snapshotTiles() : null;
       grid.querySelectorAll<HTMLElement>('.pf-item.is-expanded').forEach((el) => {
         el.classList.remove('is-expanded');
         // Clear the hint with the state it belongs to, or the tile keeps
@@ -5175,9 +4954,6 @@ if (emptyFilters.length > 0) {
                 drawLinks(focusItem, focusFamily, 'preview');
                 nameSet(focusItem, focusFamily);
                 window.setTimeout(() => {
-                  // The thread held the opened layout on screen for a beat,
-                  // so that is what the glide starts from.
-                  if (glideStart) glideStart = snapshotTiles();
                   go();
                 }, EXPLAIN_HOLD);
               }
@@ -5259,32 +5035,6 @@ if (emptyFilters.length > 0) {
         else items[cursor].click();
       }
     });
-
-    document.addEventListener('inkmodechange', (e: any) => {
-      /*
-        The categorical change: masonry becomes fitRows.
-
-        Masonry is a feed - ragged columns, items packing into whatever gap is
-        nearest, no shared horizontal line. An archive is the opposite: ruled
-        rows, every plate on a common baseline, the way a specimen sheet or a
-        catalogue is set. Combined with the square cells the CSS gives archive
-        tiles, that turns the same content into a plate book rather than a
-        recoloured feed.
-
-        Isotope has fitRows built in, so this is a mode switch rather than a
-        second layout engine.
-      */
-      const on = Boolean(e?.detail?.on);
-      iso.arrange({layoutMode: on ? 'fitRows' : 'masonry'});
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          iso.layout();
-          // A third frame: layout() moves tiles, and lines measured before
-          // that settles point at where things USED to be.
-          requestAnimationFrame(() => drawLinks());
-        }),
-      );
-    });
   });
 </script>
 
@@ -5343,12 +5093,6 @@ if (emptyFilters.length > 0) {
       {capture: true},
     ),
   );
-</script>
-
-<script>
-  // Votes (src/lib/votes.ts): does nothing where there is no Vote toggle.
-  import {startVotes} from '../lib/votes';
-  startVotes();
 </script>
 
 <script>

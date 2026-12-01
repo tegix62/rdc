@@ -76,9 +76,9 @@ jobs:
           # crawled and compete with rumeaudesign.co for the same copy.
           # Must be false/removed for a build that serves the real domain.
           PUBLIC_IS_PREVIEW: 'true'
-          # Reads the picks boards made in Studio (src/lib/picks.ts): they live at
-          # private ids ("picks.<code>") the public dataset does not serve.
-          # Build-time only; never shipped to a page.
+          # Lets the preview read drafts (src/lib/sanity.ts), so an unpublished
+          # post can be seen before it goes live. Build-time only; never
+          # shipped to a page.
           SANITY_API_TOKEN: ${{ secrets.SANITY_API_TOKEN }}
           # scripts/fetch-fonts.mjs reads licensed fonts out of the R2 bucket
           # (outside v2/, where the pictures are) and serves them from the

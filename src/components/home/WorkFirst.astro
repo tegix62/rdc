@@ -98,21 +98,6 @@ for (const list of sets.values()) {
 const sheet = await backgroundUrl(settings?.proofBandBackground, 840);
 const tagline = clean(settings?.tagline) || 'Brand identity & merch design for heritage apparel brands.';
 /*
-  CURRENTLY - one line on what Chris is working on and when he is next
-  free (Site Settings > Homepage > "Currently" line). Chris liked "what's
-  Chris up to" - an open question since the first site brief. Preview only
-  until he says; there, an empty field says where to write it.
-*/
-/*
-  SHELVED, both, 31 October 2026 - Chris: "good try but shelve it. I do like a
-  'what i'm up to' style thing but keep a pin in it"; and of the tickets, "not
-  needed right now ... currently takes too much attention away from
-  everything else on the page even with not enough context to what it's
-  implying." Off on the preview too; the Studio fields stay. See IDEAS.md.
-*/
-const CURRENTLY = false;
-const nowLine = clean(settings?.nowLine);
-/*
   YOUR FACE BY THE HEADLINE (Site Settings > Homepage); empty, the
   municipal selfie - Chris: "use the municipal selfie not that other one"
   (chrisrumeau-municipalselfie-blue, the 1900px upload). Chris: "float my ... selfie somewhere next to where the
@@ -125,22 +110,6 @@ const nowLine = clean(settings?.nowLine);
 const FACE = true;
 const MUNICIPAL_SELFIE = {_type: 'image', asset: {_type: 'reference', _ref: 'image-c74769e63b77e501e3b7bd233664d25e36508d80-1900x1900-webp'}};
 const face = FACE ? (hasAsset(settings?.headFace) ? settings.headFace : MUNICIPAL_SELFIE) : null;
-/*
-  COMMISSION SLOTS as a ticket drop (Site Settings > Booking): a numbered
-  ticket per slot, the taken ones stamped. Preview only, beside Currently;
-  left out until a season and a count are set, except on the preview where
-  a DRAFT row shows what it would look like.
-*/
-const slotsTotal = Number(settings?.slotsTotal) || 0;
-const slots = {
-  season: clean(settings?.slotsSeason),
-  total: slotsTotal || 5,
-  taken: Math.min(Number(settings?.slotsTaken) || 0, slotsTotal || 5),
-  note: clean(settings?.slotsNote),
-  draft: !slotsTotal || !clean(settings?.slotsSeason),
-};
-if (slots.draft) slots.taken = 2;
-const left = slots.total - slots.taken;
 // His own closing words from Site Settings, or none - no sentence written for him.
 const finalLine = clean(settings?.finalCtaLine) || clean(settings?.finalCtaHeading).replace(/:\s*$/, '');
 ---
@@ -149,29 +118,6 @@ const finalLine = clean(settings?.finalCtaLine) || clean(settings?.finalCtaHeadi
   {face && <Img class="wf-band__face" image={face} field="headFace (Your face by the headline)" alt="Chris Rumeau" width={640} sizes="(max-width: 40rem) 10rem, 16rem" loading="eager" />}
   <h1 class="wf-band__line">{tagline}</h1>
   <p class="wf-band__who">{bioText}</p>
-  {CURRENTLY && (
-    <div class="tk" aria-label={`Commission slots${slots.season ? `, ${slots.season}` : ''}: ${left} of ${slots.total} open`}>
-      <p class="tk__head">
-        {slots.season || 'Next season'}: {left ? `${left} of ${slots.total} open` : 'all taken'}
-        {slots.draft && <em> DRAFT - Site Settings &gt; Booking</em>}
-      </p>
-      <ol class="tk__row">
-        {Array.from({length: slots.total}, (_, i) =>
-          i < slots.taken ? (
-            <li class="tk__ticket is-taken"><span class="tk__no">{String(i + 1).padStart(2, '0')}</span><span class="tk__stamp">Taken</span></li>
-          ) : (
-            <li class="tk__ticket"><a class="tk__no" href={contactUrl} aria-label={`Claim slot ${i + 1}`}>{String(i + 1).padStart(2, '0')}</a></li>
-          ),
-        )}
-      </ol>
-      {(slots.note || !left) && <p class="tk__note">{slots.note || 'The next season opens soon.'}</p>}
-    </div>
-  )}
-  {CURRENTLY && (
-    <p class="wf-band__now">
-      Currently: {nowLine || <em>write this line in Studio, Site Settings &gt; Homepage &gt; "Currently" line</em>}
-    </p>
-  )}
   <div class="wf-band__go">
     <a class="button" href={contactUrl}>Let's Work</a>
     <a class="button button--outline" href="/portfolio?view=all">Portfolio</a>

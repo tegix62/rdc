@@ -164,12 +164,12 @@ const FILTERS: Filter[] = [
   html.is-copied main :is(img, video) {
     filter: url(#cp-big);
   }
-  html.is-copied main :is(h1, h2, h3, h4):not(:is(button, .button, .pf-btn, .wd-result, .wd-card, .wf-foot__words, .proof-card, .final-cta__card, .pf-card__result, .hx-rows, .more-posts, .wd-go-play, .wd-add, .vt-dig, .wd-jump, .wd-play, .pf-play, .video__play, input, textarea, select) *),
-  html.is-copied main :is(button, .button, .pf-btn, .wd-result, .wd-card, .wf-foot__words, .proof-card, .final-cta__card, .pf-card__result, .hx-rows, .more-posts, .wd-go-play, .wd-add, .vt-dig, .wd-jump, .wd-play, .pf-play, .video__play, input, textarea, select):not(:is(p, li, dt, dd, figcaption, td, small, blockquote, label, h1, h2, h3, h4):not(:has(button, .button)) *):not(:is(.wd-result, .wd-card, .wf-foot__words, .proof-card, .final-cta__card, .pf-card__result, .hx-rows, .more-posts) *):not(:has(img, video)),
+  html.is-copied main :is(h1, h2, h3, h4):not(:is(button, .button, .pf-btn, .wd-result, .wd-card, .wf-foot__words, .pf-card__result, .more-posts, .wd-go-play, .wd-jump, .wd-play, .pf-play, .video__play, input, textarea, select) *),
+  html.is-copied main :is(button, .button, .pf-btn, .wd-result, .wd-card, .wf-foot__words, .pf-card__result, .more-posts, .wd-go-play, .wd-jump, .wd-play, .pf-play, .video__play, input, textarea, select):not(:is(p, li, dt, dd, figcaption, td, small, blockquote, label, h1, h2, h3, h4):not(:has(button, .button)) *):not(:is(.wd-result, .wd-card, .wf-foot__words, .pf-card__result, .more-posts) *):not(:has(img, video)),
   html.is-copied .copier-big {
     filter: url(#cp-big);
   }
-  html.is-copied main :is(p, li, dt, dd, figcaption, td, small, blockquote, label):not(:is(button, .button, .pf-btn, .wd-result, .wd-card, .wf-foot__words, .proof-card, .final-cta__card, .pf-card__result, .hx-rows, .more-posts, .wd-go-play, .wd-add, .vt-dig, .wd-jump, .wd-play, .pf-play, .video__play, input, textarea, select) *):not(:has(button, .button, img, video)),
+  html.is-copied main :is(p, li, dt, dd, figcaption, td, small, blockquote, label):not(:is(button, .button, .pf-btn, .wd-result, .wd-card, .wf-foot__words, .pf-card__result, .more-posts, .wd-go-play, .wd-jump, .wd-play, .pf-play, .video__play, input, textarea, select) *):not(:has(button, .button, img, video)),
   html.is-copied :is(.site-nav, .site-footer),
   html.is-copied .copier-small {
     filter: url(#cp-small);
@@ -182,12 +182,12 @@ const FILTERS: Filter[] = [
     html.is-copied main :is(img, video) {
       filter: url(#cp-pic-s);
     }
-    html.is-copied main :is(h1, h2, h3, h4):not(:is(button, .button, .pf-btn, .wd-result, .wd-card, .wf-foot__words, .proof-card, .final-cta__card, .pf-card__result, .hx-rows, .more-posts, .wd-go-play, .wd-add, .vt-dig, .wd-jump, .wd-play, .pf-play, .video__play, input, textarea, select) *),
-    html.is-copied main :is(button, .button, .pf-btn, .wd-result, .wd-card, .wf-foot__words, .proof-card, .final-cta__card, .pf-card__result, .hx-rows, .more-posts, .wd-go-play, .wd-add, .vt-dig, .wd-jump, .wd-play, .pf-play, .video__play, input, textarea, select):not(:is(p, li, dt, dd, figcaption, td, small, blockquote, label, h1, h2, h3, h4):not(:has(button, .button)) *):not(:is(.wd-result, .wd-card, .wf-foot__words, .proof-card, .final-cta__card, .pf-card__result, .hx-rows, .more-posts) *):not(:has(img, video)),
+    html.is-copied main :is(h1, h2, h3, h4):not(:is(button, .button, .pf-btn, .wd-result, .wd-card, .wf-foot__words, .pf-card__result, .more-posts, .wd-go-play, .wd-jump, .wd-play, .pf-play, .video__play, input, textarea, select) *),
+    html.is-copied main :is(button, .button, .pf-btn, .wd-result, .wd-card, .wf-foot__words, .pf-card__result, .more-posts, .wd-go-play, .wd-jump, .wd-play, .pf-play, .video__play, input, textarea, select):not(:is(p, li, dt, dd, figcaption, td, small, blockquote, label, h1, h2, h3, h4):not(:has(button, .button)) *):not(:is(.wd-result, .wd-card, .wf-foot__words, .pf-card__result, .more-posts) *):not(:has(img, video)),
     html.is-copied .copier-big {
       filter: url(#cp-big-s);
     }
-    html.is-copied main :is(p, li, dt, dd, figcaption, td, small, blockquote, label):not(:is(button, .button, .pf-btn, .wd-result, .wd-card, .wf-foot__words, .proof-card, .final-cta__card, .pf-card__result, .hx-rows, .more-posts, .wd-go-play, .wd-add, .vt-dig, .wd-jump, .wd-play, .pf-play, .video__play, input, textarea, select) *):not(:has(button, .button, img, video)),
+    html.is-copied main :is(p, li, dt, dd, figcaption, td, small, blockquote, label):not(:is(button, .button, .pf-btn, .wd-result, .wd-card, .wf-foot__words, .pf-card__result, .more-posts, .wd-go-play, .wd-jump, .wd-play, .pf-play, .video__play, input, textarea, select) *):not(:has(button, .button, img, video)),
     html.is-copied :is(.site-nav, .site-footer),
     html.is-copied .copier-small {
       filter: url(#cp-small-s);

@@ -69,7 +69,7 @@ filled (`+22% Increase in Yearly Revenue`), a headline that works. Eleven
 grid items behind it.
 
 Outstanding: the two Instagram video URLs Webflow's API wouldn't give up
-(`PUNCH-LIST.md` § Missing video sources). Send the links, they drop into a
+(they were never in the Webflow export). Send the links, they drop into a
 Media Row. Nothing else.
 
 ### DumpStat — structurally finished, copy half-written.

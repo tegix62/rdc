@@ -51,3 +51,8 @@
 /next/type/home/    /portfolio?view=type  301
 /next/close/home    /portfolio/up-close   301
 /next/close/home/   /portfolio/up-close   301
+
+# The classic homepage that was kept at /hello after the work-first one went
+# live. Removed; links that were handed out land on the homepage.
+/hello              /                     301
+/hello/             /                     301

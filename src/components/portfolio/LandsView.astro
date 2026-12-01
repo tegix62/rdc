@@ -60,15 +60,9 @@ import {generateWorld as layWorld, keepLayout, landsGrid, landsInput, searchWorl
 import shapes from '../../data/shapes.json';
 import layouts from '../../data/layouts.json';
 
-
-/*
-  On a picks board (src/pages/picks/[code]): ONLY the board's pieces, if it
-  names any, and PICKS - a + on each piece and a tray to send them in.
-  See studio/tools/PicksTool.tsx.
-*/
 interface Props {
+  /** Only these pieces (ids), when given. */
   only?: string[];
-  picks?: {code: string; kind: 'pitch' | 'picks' | 'vote'};
   /** The homepage's field (src/pages/index.astro): no seed in the address. */
   home?: boolean;
   /** The homepage's apparel clusters, first and in this order (piece id -> place). */
@@ -76,7 +70,7 @@ interface Props {
   /** A case study's own mosaic (preview): only that project's pieces, its videos, no address seed. */
   project?: string;
 }
-const {only, picks, home, lead, project} = Astro.props as Props;
+const {only, home, lead, project} = Astro.props as Props;
 const clean = (s: unknown) => stripStegaKey(s).replace(/\s+/g, ' ').trim();
 const idOf = (it: any) => cleanKey(it._id).replace(/^drafts\./, '');
 const all: any[] = (await getAllGridItems()).filter((it: any) => tileImage(it) && imageDimensions(tileImage(it)) && (!only || only.includes(idOf(it))) && (!project || tileHref(it) === project));
@@ -232,14 +226,13 @@ const grow = true;
   the sentence, who said it, and the project - the same cards the homepage
   shows, no new field) become tiles of their own. Each lands with its
   project, lights with it, and opens its project's own piece when picked.
-  Not on a picks board, which shows only what Chris chose.
 
   WITH_REST: the result tiles, the project's credits in its grown piece and
   the video work among the pieces - tried on the preview, then live (Chris:
   "Let's go live with all of that"). False takes all three off again.
 */
 const WITH_REST = true;
-const settings: any = WITH_REST && !picks ? await getSiteSettings() : null;
+const settings: any = WITH_REST ? await getSiteSettings() : null;
 const norm = (h: unknown) => String(stripStegaKey(h) ?? '').replace(/\/+$/, '');
 const studyAt = new Map<string, number>();
 all.forEach((it, i) => {
@@ -304,7 +297,7 @@ const credits = WITH_REST
   privacy-enhanced player - no cookies until it is played.
 */
 // A grid item with a picture AND a video: its picture is the still, and it plays when opened.
-const playing = all.map((it) => (WITH_REST && !picks && cleanKey(it.pageType) === 'Grid Item' ? playOf(it) : null));
+const playing = all.map((it) => (WITH_REST && cleanKey(it.pageType) === 'Grid Item' ? playOf(it) : null));
 const titleOf = async (id: string) => {
   try {
     const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, {signal: AbortSignal.timeout(5000)});
@@ -338,7 +331,7 @@ playing.forEach((v, i) => {
   Chris has made them all grid items since ("I added these all as grid
   items, so you can take out the ones you added").
 */
-const bare: any[] = WITH_REST && !picks && (!only || home) ? ((await getVideoGridItems()) as any[]).filter((it) => !project || tileHref(it) === project) : [];
+const bare: any[] = WITH_REST && (!only || home) ? ((await getVideoGridItems()) as any[]).filter((it) => !project || tileHref(it) === project) : [];
 const videos = (
   await Promise.all([
     ...bare.map(async (it) => {
@@ -386,7 +379,7 @@ videos.forEach((v) =>
   Used at the default zoom with the first seed; a shuffle or a zoom lays
   out on the page as before.
 */
-const SEARCH = import.meta.env.PUBLIC_IS_PREVIEW === 'true' && !picks;
+const SEARCH = import.meta.env.PUBLIC_IS_PREVIEW === 'true';
 /*
   THE PHONE AS LIVE. Chris, on the phone All view: "I feel like this doesn't
   look as good as the mosaics that are on live." Side by side (November
@@ -482,7 +475,7 @@ if (SEARCH)
   fits only the new ones in (lib/world.ts, keepLayout); a page kept by its
   seed alone lays out as before.
 */
-const PAGE = home ? 'home' : project ? project : picks ? 'picks' : 'all';
+const PAGE = home ? 'home' : project ? project : 'all';
 type Kept = number | {seed: number; at?: Record<string, number[]>};
 const frozen = ((layouts as unknown as Record<string, Record<string, Kept>>)[PAGE] ?? {}) as Record<string, Kept>;
 const pre: Record<number, {placed: number[][]; rows: number; seed: number}> = {};
@@ -519,7 +512,7 @@ if (SEARCH) {
     pre[cols] = {placed: best.out.placed.map((q) => [q.i, q.c, q.r, q.cw, q.ch]), rows: Math.max(0, ...best.out.placed.map((q) => q.r + q.ch)), seed: best.seed};
   }
 }
-const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, name})), grow, picks: picks ?? null, home: !!home || !!project, pre, search: SEARCH};
+const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, name})), grow, home: !!home || !!project, pre, search: SEARCH};
 ---
 
 <div class="wd pf-pane" data-pane="all">
@@ -554,12 +547,6 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
                 {playing[i] && <span class="wd-play" aria-hidden="true"></span>}
               </button>
               <span class="wd-caption">{clean(it.title)}</span>
-              {picks && (
-                <button type="button" class="wd-add" aria-pressed="false" aria-label={`Add ${clean(it.title)} to your picks`}>
-                  <span class="wd-add__mark" aria-hidden="true">+</span>
-                  <span class="wd-add__label">Add to picks</span>
-                </button>
-              )}
               {href && (
                 <a class="wd-jump" href={href} aria-label={[barOf(it), (count[href] ?? 0) > 1 ? `${count[href]} pieces` : null].filter(Boolean).join(' - ')}>
                   <span class="wd-jump__label">{barOf(it)}</span>
@@ -634,34 +621,6 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
       ))}
     </div>
   <script type="application/json" id="wd-data" set:html={JSON.stringify(data)} />
-  {picks && (
-    <div class="pk-tray" data-kind={picks.kind} hidden>
-      <div class="pk-tray__bar">
-        <p class="pk-tray__count" aria-live="polite">
-          <span data-count>0</span> <span data-noun>{picks.kind === 'vote' ? 'favourites' : 'picks'}</span>
-        </p>
-        <ul class="pk-tray__thumbs" aria-label="Your picks"></ul>
-        <button type="button" class="pk-tray__send" data-send>{picks.kind === 'vote' ? 'Send my vote' : 'Send to Chris'}</button>
-      </div>
-      {picks.kind !== 'vote' && (
-        <form class="pk-tray__form" hidden>
-          <label>
-            <span>Your name</span>
-            <input name="name" autocomplete="name" maxlength="120" />
-          </label>
-          <label>
-            <span>Anything to add? (optional)</span>
-            <textarea name="note" rows="2" maxlength="2000"></textarea>
-          </label>
-          <div class="pk-tray__actions">
-            <button type="submit" class="pk-tray__send">Send</button>
-            <button type="button" class="pk-tray__back" data-back>Back</button>
-          </div>
-        </form>
-      )}
-      <p class="pk-tray__said" data-said hidden></p>
-    </div>
-  )}
 </div>
 
 <script>
@@ -669,7 +628,7 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
   import {seedOf} from '../../lib/cluster';
 
   type P = WorldPiece & {id: string; slug: string | null; title: string; cat: string; photo: boolean; type?: string; hue?: number; sat?: number};
-  const data: {pieces: P[]; names: Record<string, string>; filters: {value: string; name: string}[]; grow: boolean; picks: {code: string; kind: 'pitch' | 'picks' | 'vote'} | null; home: boolean; pre?: Record<number, {placed: number[][]; rows: number; seed?: number}>; search?: boolean} = JSON.parse(
+  const data: {pieces: P[]; names: Record<string, string>; filters: {value: string; name: string}[]; grow: boolean; home: boolean; pre?: Record<number, {placed: number[][]; rows: number; seed?: number}>; search?: boolean} = JSON.parse(
     document.getElementById('wd-data')!.textContent!,
   );
   const world = document.querySelector<HTMLElement>('.wd-world')!;
@@ -1339,148 +1298,6 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
   // A result tile opens its project's own piece (data-opens), not itself.
   tiles.forEach((t) => t.querySelector('.wd-pic')!.addEventListener('click', () => open(Number(t.dataset.opens ?? t.dataset.i))));
 
-  /*
-    PICKS, on a board (src/pages/picks/[code]): a + on each piece puts it in
-    the tray, which rises from the foot of the screen once something is in
-    it; the tray's thumbnails take a piece out again, and Send posts them
-    (with a name and a line, unless it is a vote) to functions/api/picks.ts.
-    Opening and growing a piece work as anywhere else - the + is beside the
-    picture, not on it. Chosen pieces are kept for the visit (session
-    storage), and a sent board remembers it was sent (local storage), so a
-    vote is not sent twice by accident.
-  */
-  const tray = document.querySelector<HTMLElement>('.pk-tray');
-  if (data.picks && tray) {
-    const P = data.picks;
-    const KEEP = `picks:${P.code}`;
-    const SENT = `picks-sent:${P.code}`;
-    const store = (s: Storage | undefined, k: string, v?: string) => {
-      try {
-        if (v === undefined) return s?.getItem(k) ?? null;
-        s?.setItem(k, v);
-      } catch {}
-      return null;
-    };
-    const ids = data.pieces.map((p) => p.id);
-    let chosen = new Set<string>(
-      (() => {
-        try {
-          return (JSON.parse(store(sessionStorage, KEEP) ?? '[]') as string[]).filter((id) => ids.includes(id));
-        } catch {
-          return [];
-        }
-      })(),
-    );
-    const form = tray.querySelector<HTMLFormElement>('.pk-tray__form');
-    const said = tray.querySelector<HTMLElement>('[data-said]')!;
-    const bar = tray.querySelector<HTMLElement>('.pk-tray__bar')!;
-    const thumbs = tray.querySelector<HTMLElement>('.pk-tray__thumbs')!;
-    let done = store(localStorage, SENT) === '1';
-
-    const render = () => {
-      tiles.forEach((t) => {
-        const on = chosen.has(data.pieces[Number(t.dataset.i)].id);
-        t.classList.toggle('is-picked', on);
-        const b = t.querySelector('.wd-add');
-        if (b) {
-          b.setAttribute('aria-pressed', String(on));
-          b.querySelector('.wd-add__mark')!.textContent = on ? '\u2212' : '+';
-          b.querySelector('.wd-add__label')!.textContent = on ? 'In your picks' : 'Add to picks';
-        }
-      });
-      tray.querySelector('[data-count]')!.textContent = String(chosen.size);
-      thumbs.replaceChildren(
-        ...[...chosen].map((id) => {
-          const i = ids.indexOf(id);
-          const li = document.createElement('li');
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'pk-tray__thumb';
-          b.setAttribute('aria-label', `Take ${data.pieces[i].title} out`);
-          const img = tiles[i].querySelector('img');
-          if (img?.currentSrc) {
-            const pic = document.createElement('img');
-            pic.src = img.currentSrc;
-            pic.alt = '';
-            b.append(pic);
-          } else b.textContent = data.pieces[i].title;
-          b.addEventListener('click', () => pick(id, false));
-          li.append(b);
-          return li;
-        }),
-      );
-      tray.hidden = !done && chosen.size === 0;
-      document.body.classList.toggle('has-tray', !tray.hidden);
-      store(sessionStorage, KEEP, JSON.stringify([...chosen]));
-    };
-    const pick = (id: string, on: boolean) => {
-      if (done) return;
-      on ? chosen.add(id) : chosen.delete(id);
-      if (!chosen.size && form) showForm(false);
-      render();
-    };
-    const showForm = (on: boolean) => {
-      if (!form) return;
-      form.hidden = !on;
-      bar.querySelector<HTMLButtonElement>('[data-send]')!.hidden = on;
-      if (on) form.querySelector<HTMLInputElement>('input')?.focus();
-    };
-    const finish = (text: string) => {
-      done = true;
-      store(localStorage, SENT, '1');
-      chosen = new Set();
-      said.textContent = text;
-      said.hidden = false;
-      bar.hidden = true;
-      if (form) form.hidden = true;
-      document.querySelectorAll<HTMLElement>('.wd-add').forEach((b) => (b.hidden = true));
-      render();
-    };
-    const send = async (name = '', note = '') => {
-      said.hidden = true;
-      const sendBtns = tray.querySelectorAll<HTMLButtonElement>('.pk-tray__send');
-      sendBtns.forEach((b) => (b.disabled = true));
-      try {
-        const res = await fetch('/api/picks', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({board: P.code, pieces: [...chosen], name, note}),
-        });
-        const body = (await res.json().catch(() => ({}))) as {ok?: boolean; message?: string};
-        if (res.ok && body.ok) finish(P.kind === 'vote' ? 'Vote counted. Thanks.' : 'Sent to Chris. Thanks.');
-        else {
-          said.textContent = body.message ?? 'That did not go through. Please try again.';
-          said.hidden = false;
-        }
-      } catch {
-        said.textContent = 'That did not go through. Please try again.';
-        said.hidden = false;
-      }
-      sendBtns.forEach((b) => (b.disabled = false));
-    };
-
-    tiles.forEach((t) =>
-      t.querySelector('.wd-add')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const id = data.pieces[Number(t.dataset.i)].id;
-        pick(id, !chosen.has(id));
-      }),
-    );
-    bar.querySelector('[data-send]')!.addEventListener('click', () => (P.kind === 'vote' ? send() : showForm(true)));
-    form?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const f = new FormData(form);
-      send(String(f.get('name') ?? ''), String(f.get('note') ?? ''));
-    });
-    form?.querySelector('[data-back]')?.addEventListener('click', () => showForm(false));
-    if (done) {
-      said.textContent = P.kind === 'vote' ? 'Vote counted. Thanks.' : 'Sent to Chris. Thanks.';
-      said.hidden = false;
-      bar.hidden = true;
-      document.querySelectorAll<HTMLElement>('.wd-add').forEach((b) => (b.hidden = true));
-    }
-    render();
-  }
   // Grown, a click on the ground between the pieces puts it back too.
   world.addEventListener('click', (e) => {
     if (!data.grow || focus === null) return;

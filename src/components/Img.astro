@@ -41,20 +41,6 @@ interface Props {
   /** Defaults to full-viewport-width, which is right for most blocks here. */
   sizes?: string;
   /*
-    An authored black-and-white alternate, shown instead of this image when the
-    site is in print mode.
-
-    Emitted as data attributes rather than a second <img>, because a hidden
-    image still gets fetched in most browsers - which would mean every visitor
-    downloading two versions of a portfolio they may never switch. InkMode swaps
-    the src when print mode turns on, so the alternate costs nothing until asked
-    for.
-
-    When absent, print mode's CSS threshold applies as before. So this improves
-    as more marks get drawn and never breaks while they haven't been.
-  */
-  archive?: any;
-  /*
     A SECOND, LARGER srcset that the page can switch to later.
 
     Some images are displayed small and then made bigger by an interaction -
@@ -67,9 +53,8 @@ interface Props {
     Declaring the BIG size up front would fix the sharpness and cost every
     visitor the larger file whether or not they ever interact - measured at
     +9.5 MB across the Portfolio's 87 images, to sharpen the one tile someone
-    might click. So the larger set ships as data attributes instead, exactly
-    like `archive` above and for the same reason: a URL in an attribute is not
-    fetched until something assigns it.
+    might click. So the larger set ships as data attributes instead: a URL in
+    an attribute is not fetched until something assigns it.
 
     Emitted as a pair, srcset AND sizes, because assigning one without the
     other re-runs the browser's choice against the OLD promise and can select
@@ -113,7 +98,6 @@ const {
   image,
   alt: altProp,
   altFallback,
-  archive,
   width,
   height,
   sizes = '100vw',
@@ -202,21 +186,6 @@ if (!imageOk) {
   );
 }
 
-// Built with the same width and crop as the main image so swapping one for the
-// other cannot shift the layout. Same shell risk as the main image, and the
-// documented fallback when `archive` is absent - CSS threshold applies as
-// before - is exactly right for a shell too, so it's treated the same way.
-const archiveHasAsset = archive && hasAsset(archive);
-if (archive && !archiveHasAsset) {
-  console.warn(
-    // Names archiveMark, not `where`: `where` describes the main image, and this
-    // warning is about a different field on the same document.
-    `[Img] "${alt || 'untitled'}" → archiveMark ("Archive Mark" in Studio) has ` +
-      `no file attached - falling back to the CSS threshold instead of the ` +
-      `authored mark. Upload a file or clear the field.`,
-  );
-}
-const archiveSrc = imageUrl(archive)?.width(cappedWidth(archive, width)) ?? null;
 
 const cropped = typeof height === 'number';
 const aspect = cropped ? {width, height: height!} : undefined;
@@ -392,7 +361,6 @@ if (manualPassThrough && image?.crop) {
 {!imageOk ? null : (
 <img
   src={src}
-  data-archive-src={archiveSrc ? archiveSrc.url() : undefined}
   data-ink-mode={image?.inkMode && image.inkMode !== 'auto' ? image.inkMode : undefined}
   data-mark={markMode}
   srcset={srcset}

@@ -27,14 +27,6 @@ export function collageName(title: unknown): CollageName {
   return {name, year};
 }
 
-/** The URL slug a collage's own page uses: collage-magnesium-mildness-2025 -> magnesium-mildness. */
-export function collagePath(slug: string): string {
-  return slug
-    .replace(/^collage-/, '')
-    .replace(/-collage$/, '')
-    .replace(/-\d{4}$/, '');
-}
-
 /*
   The collages themselves, not everything that says "collage".
 

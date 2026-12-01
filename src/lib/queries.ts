@@ -35,12 +35,6 @@ export function getPage(slug: string) {
   );
 }
 
-export function getCaseStudies() {
-  return sanityClient.fetch(
-    `*[_type == "caseStudy" && pageType == "Case Study"] | order(title asc)`,
-  );
-}
-
 export function getCaseStudy(slug: string) {
   return sanityClient.fetch(
     `*[_type == "caseStudy" && pageType == "Case Study" && slug.current == $slug][0]{
@@ -288,20 +282,6 @@ const TILE = `
   how GROQ compares a missing value.
 */
 export const NOT_SKETCH = '!(category == "Sketch")';
-
-/*
-  The sketches themselves, for the places that ask for them by name (the
-  moments prototype, /next/moments): each one's picture and what it is a
-  sketch of. Not for any grid that shows the work - see NOT_SKETCH.
-*/
-export function getSketches() {
-  return sanityClient.fetch(
-    `*[_type == "caseStudy" && category == "Sketch" && defined(thumbnail.asset)]{
-       _id, title, thumbnail, year, "parent": parentBrand._ref,
-       "project": coalesce(parentBrand->parentBrand._ref, parentBrand._ref)
-     } | order(title asc)`,
-  );
-}
 
 /*
   The grid items that are only a video - no picture of their own, which

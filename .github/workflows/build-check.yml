@@ -148,6 +148,7 @@ jobs:
       # added, and the deploy rule that keeps branches off the live Studio.
       - run: node scripts/test-studio-lib.mjs
       - run: node scripts/test-workflows.mjs
+      - run: node scripts/test-row-text.mjs
 
       # The homepage grid's row arithmetic. Its only symptom when wrong is a
       # homepage that looks slightly ragged, which nobody files a bug for - they

@@ -5,6 +5,7 @@ import {captionField, captionPlain} from './captionField'
 import {NOTES_MAX} from '../../src/lib/rowText'
 import {SLOT_SHAPES} from '../lib/rowShapes'
 import {MediaRowInput} from '../components/rowEditor/MediaRowInput'
+import {RowPreview} from '../components/rowEditor/RowThumb'
 
 /*
   Every image in every section block goes through here, so alt text stays up
@@ -488,8 +489,9 @@ export const mediaRowSection = defineType({
   name: 'mediaRowSection',
   title: 'Media Row (images and/or videos across)',
   type: 'object',
-  // Edited as a row: miniature, chips, drag (components/rowEditor/).
-  components: {input: MediaRowInput},
+  // Edited as a row: miniature, chips, drag (components/rowEditor/). In the
+  // page builder's list, each row is drawn as a small picture of itself.
+  components: {input: MediaRowInput, preview: RowPreview as any},
   fields: [
     defineField({
       name: 'items',
@@ -604,13 +606,14 @@ export const mediaRowSection = defineType({
     page while being listed under a name that does not say so.
   */
   preview: {
-    select: {label: 'label', heading: 'heading', items: 'items'},
-    prepare: ({label, heading, items}) => {
+    select: {label: 'label', heading: 'heading', items: 'items', rowLayout: 'rowLayout', cellShape: 'cellShape', panel: 'panel'},
+    prepare: ({label, heading, items, rowLayout, cellShape, panel}) => {
       const n = items?.length ?? 0
       const videos = (items ?? []).filter((i: any) => i?._type === 'mediaVideo').length
       const count = `${n} item${n === 1 ? '' : 's'}`
       const clips = videos ? `${videos} video${videos === 1 ? '' : 's'}` : undefined
-      return describe('Media Row', label || heading, count, clips)
+      // items and settings ride along for RowPreview's picture of the row.
+      return {...describe('Media Row', label || heading, count, clips), items, rowLayout, cellShape, panel}
     },
   },
 })

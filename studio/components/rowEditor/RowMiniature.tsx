@@ -218,7 +218,7 @@ export function RowMiniature(p: Props) {
   )
 }
 
-function Cell({item, projectId, dataset, fit}: {item: Item; projectId: string; dataset: string; fit: 'cover' | 'contain'}) {
+export function Cell({item, projectId, dataset, fit}: {item: Item; projectId: string; dataset: string; fit: 'cover' | 'contain'}) {
   const media: React.CSSProperties = {width: '100%', height: '100%', objectFit: fit, display: 'block'}
   if (item._type === TEXT_ITEM) {
     const notes = (item.notes ?? []).map((n: any) => imageUrl(n, projectId, dataset, 120)).filter(Boolean) as string[]

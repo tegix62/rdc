@@ -468,6 +468,13 @@ check('legacy fields show only when they hold something', legacyWrong.length ===
   check('every offered block has its picture', missing.length === 0, missing.join(', ') || `${offered.length} pictures`)
 }
 
+// --- stage 2: rows in the page builder list show as pictures -------------------
+{
+  const row = byName.get('mediaRowSection')
+  check('a row in the list is drawn as itself', typeof row?.components?.preview === 'function')
+  check('its preview receives the items and settings', ['items', 'rowLayout', 'cellShape', 'panel'].every((k) => k in (row?.preview?.select ?? {})))
+}
+
 // --- how much lighter did the form actually get? ---------------------------
 const visibleOnGrid = (byName.get('caseStudy')?.fields ?? []).filter(
   (f) => !(typeof f.hidden === 'function' && f.hidden({document: asGrid})),

@@ -33,7 +33,9 @@ writeFileSync(
   entry,
   `import {renderToStaticMarkup} from 'react-dom/server'
    import {createElement} from 'react'
+   import {RowThumb} from ${JSON.stringify(path.join(root, 'studio/components/rowEditor/RowThumb.tsx'))}
    import {RowMiniature} from ${JSON.stringify(path.join(root, 'studio/components/rowEditor/RowMiniature.tsx'))}
+   export const thumb = (props) => renderToStaticMarkup(createElement(RowThumb, {projectId: 'p', dataset: 'd', ...props}))
    export const render = (props) => renderToStaticMarkup(createElement(RowMiniature, {projectId: 'p', dataset: 'd', selected: null, onSelect() {}, onOpen() {}, onMove() {}, onStep() {}, ...props}))`,
 )
 const outfile = path.join(outdir, 'mini.mjs')
@@ -66,7 +68,7 @@ await build({
   ],
   logLevel: 'warning',
 })
-const {render} = await import(`${outfile}?t=${Date.now()}`)
+const {render, thumb} = await import(`${outfile}?t=${Date.now()}`)
 
 const img = (k, w, h) => ({_type: 'mediaImage', _key: k, image: {asset: {_ref: `image-abc-${w}x${h}-jpg`}}})
 const text = {_type: 'mediaTextItem', _key: 't', body: [{_type: 'block', children: [{_type: 'span', text: 'The brief'}]}]}
@@ -90,6 +92,17 @@ check('a YouTube link shows its still', yt.includes('i.ytimg.com/vi/abcdefgh'))
 
 check('every item has a numbered drag handle', (eq.match(/Drag to move item/g) ?? []).length === 3)
 check('an empty row says how to start', render({items: []}).includes('An empty row'))
+
+// The page builder's list (stage 2): each row shown as a small picture of
+// itself, 44px tall, so the page's order reads at a glance. Not interactive.
+{
+  const t = thumb({items: [img('a', 800, 1000), img('b', 1000, 1000), text]})
+  check('thumb: items at their shape, 44px tall', /width:35\.2px/.test(t) && /width:44px/.test(t) && /width:39\.6px/.test(t), (t.match(/width:[\d.]+px/g) ?? []).join(' '))
+  check('thumb: no drag handles, nothing to tab to', !t.includes('Drag to move') && !t.includes('tabindex'))
+  const te = thumb({items: [img('a', 800, 1000), img('b', 1000, 1000)], rowLayout: 'fit', cellShape: '1 / 1'})
+  check('thumb: equal slots share the slot shape', (te.match(/width:44px/g) ?? []).length === 2)
+  check('thumb: an empty row says so', thumb({items: []}).includes('Empty row'))
+}
 
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

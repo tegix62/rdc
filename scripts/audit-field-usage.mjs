@@ -10,7 +10,7 @@
   draft can hold a retired block too.
 
   Re-run 2 December 2026 after the six stage 4 drafts were published (twice:
-  the first publishes had not gone through).
+  the first publishes had not gone through), then a third time for the pages.
 
   Usage (needs a read token; run by .github/workflows/field-usage.yml):
     SANITY_API_TOKEN=... node scripts/audit-field-usage.mjs > field-usage.md

@@ -60,6 +60,20 @@ const where = await client.fetch(
 out.push('', `## Documents still using a retired block (${where.length})`, '', '| document | address | type | retired blocks |', '|---|---|---|---|')
 for (const d of where) out.push(`| ${d.title ?? '(untitled)'}${d._id.startsWith('drafts.') ? ' (draft)' : ''} | ${d.slug ?? ''} | ${d._type} | ${(d.blocks ?? []).join(', ')} |`)
 
+/*
+  Which projects hold legacy content, and whether it shows: the project page
+  draws body, services and the three picture grids only when a project has
+  NO page-builder blocks (src/pages/work/[slug].astro). Text only.
+*/
+const legacy = await client.fetch(
+  `*[_type == "caseStudy" && (count(body) > 0 || count(servicesRendered) > 0 || count(merchGrid) > 0 || count(flyerGrid) > 0 || count(processGrid) > 0 || defined(filmEmbed) || defined(accentColor))]{_id, title, "slug": slug.current, pageType, "builderBlocks": count(sections), "body": count(body), "services": count(servicesRendered), "merch": count(merchGrid), "flyer": count(flyerGrid), "process": count(processGrid), "film": defined(filmEmbed), "accent": accentColor} | order(title)`,
+)
+out.push('', `## Projects holding legacy content (${legacy.length})`, '', '| project | address | type | page-builder blocks | body | services | merch | flyer | process | film | accent | legacy text and grids shown on the site? |', '|---|---|---|---|---|---|---|---|---|---|---|---|')
+for (const d of legacy) {
+  const shown = d.pageType === 'Case Study' && !d.builderBlocks ? 'yes' : 'no (hidden)'
+  out.push(`| ${d.title ?? ''}${d._id.startsWith('drafts.') ? ' (draft)' : ''} | ${d.slug ?? ''} | ${d.pageType ?? ''} | ${d.builderBlocks ?? 0} | ${d.body ?? 0} | ${d.services ?? 0} | ${d.merch ?? 0} | ${d.flyer ?? 0} | ${d.process ?? 0} | ${d.film ? 'yes' : ''} | ${d.accent ?? ''} | ${shown} |`)
+}
+
 out.push('', `## Fields that hold something (${filled.length})`, '', '| field | documents |', '|---|---|')
 for (const [label, v] of filled) out.push(`| ${label} | ${v} |`)
 out.push('', `## Fields empty in every document (${empty.length})`, '', ...empty.map((l) => `- ${l}`))

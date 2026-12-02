@@ -72,7 +72,24 @@ export const ordered = (pieces: Piece[]): Item[] => {
 
 type Laid = {from: number; to: number; h: number; b: number[]};
 
+/*
+  Remembered by input: one gather lays out several times (the open, the
+  two-frame relayout, pictures arriving), each asking the same question, and
+  the answer for a big project is tens of milliseconds. Pure, so safe.
+*/
+const memo = new Map<string, StyleOutput>();
+
 export function rowsStyle(input: StyleInput): StyleOutput {
+  const key = JSON.stringify(input);
+  const had = memo.get(key);
+  if (had) return had;
+  const out = solveRows(input);
+  if (memo.size > 50) memo.clear();
+  memo.set(key, out);
+  return out;
+}
+
+function solveRows(input: StyleInput): StyleOutput {
   const {space, pad, colW} = input;
   const W = space.w;
   const H = Math.min(space.foot, input.viewportFoot) - space.y;
@@ -90,7 +107,8 @@ export function rowsStyle(input: StyleInput): StyleOutput {
     const range = (t: number[], from: number, to: number) => t[to] - t[from];
     const cuts: [number, number][] = [];
     // The lead's rows may be given extra height (natural heights alone can leave merch a few px short of the rest).
-    const judge = () => { for (const boost of [1, 1.1, 1.25, 1.4]) judgeWith(boost) };
+    const hasLead = items.some((it) => it.z === 'lead');
+    const judge = () => { for (const boost of hasLead ? [1, 1.1, 1.25, 1.4] : [1]) judgeWith(boost) };
     const judgeWith = (boost: number) => {
       const f = cuts.map(([from, to]) => ((W - 2 * pad * (to - from)) / range(sumA, from, to) + 2 * pad) * (range(leads, from, to) > 0 ? boost : 1));
       const k = H / f.reduce((s, x) => s + x, 0);
@@ -160,27 +178,15 @@ export function rowsStyle(input: StyleInput): StyleOutput {
     return out;
   };
 
-  // Held back from the end of the order, the opened piece's own shots last, until the rest fits. The fewest
-  // to hold is found by halving (fewer pieces fit more easily): a solve is the costly part, and a short side
-  // beside a big project took a third of a second holding one more at a time.
+  // Held back from the end of the order, the opened piece's own shots last, one at a time until the rest
+  // fits. One at a time, not by halving: fewer pieces don't always fit more easily (a lone piece must fill
+  // the side's height and comes out too wide), and halving once returned an empty side (final review).
   const dropOrder = [...all.filter((it) => it.ring !== 1).reverse(), ...all.filter((it) => it.ring === 1).reverse()];
-  const attempt = (held: number) => {
+  for (let held = 0; held < all.length; held++) {
     const out = new Set(dropOrder.slice(0, held).map((it) => it.id));
     const shown = all.filter((it) => !out.has(it.id));
     const rows = solve(shown);
-    return rows ? {placements: place(shown, rows), hidden: all.filter((it) => out.has(it.id)).map((it) => it.id)} : null;
-  };
-  const none = attempt(0);
-  if (none) return none;
-  let lo = 0;
-  let hi = all.length - 1;
-  let found = attempt(hi);
-  if (!found) return {placements: [], hidden: all.map((it) => it.id)};
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    const r = attempt(mid);
-    if (r) [hi, found] = [mid, r];
-    else lo = mid;
+    if (rows) return {placements: place(shown, rows), hidden: all.filter((it) => out.has(it.id)).map((it) => it.id)};
   }
-  return found;
+  return {placements: [], hidden: all.map((it) => it.id)};
 }

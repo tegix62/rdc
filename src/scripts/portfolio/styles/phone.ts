@@ -44,10 +44,18 @@ export function phoneStyle(input: StyleInput): StyleOutput {
   }));
   const out: Placement[] = [];
   let y = space.y;
-  const put = (row: Item[], h: number) => {
+  // How far a box may bend: a photo is cropped by about a fifth at most, a mark or a mockup takes air.
+  const bendOf = (it: Item): [number, number] => (it.fit === 'cover' ? [0.8, 1.25] : [0.6, 2.5]);
+  const put = (row: Item[], wanted: number) => {
     const sum = row.reduce((s, it) => s + it.a, 0);
-    // Stretched together to the width: at a capped height the boxes widen a little (crop or air).
-    const k = (W - 2 * pad * row.length) / ((h - 2 * pad) * sum);
+    // Stretched together to the width. If the wanted height would bend a box past its limit, the height
+    // gives instead (final review: a lone shot was stretched 75% off its shape), so the row stays flush.
+    const lo = Math.max(...row.map((it) => bendOf(it)[0]));
+    const hi = Math.min(...row.map((it) => bendOf(it)[1]));
+    const inner = W - 2 * pad * row.length;
+    const kWanted = inner / ((wanted - 2 * pad) * sum);
+    const k = Math.min(hi, Math.max(lo, kWanted));
+    const h = inner / (k * sum) + 2 * pad;
     let x = space.x;
     for (const it of row) {
       const w = (h - 2 * pad) * it.a * k + 2 * pad;
@@ -71,6 +79,8 @@ export function phoneStyle(input: StyleInput): StyleOutput {
   if (marks.length < 3 && lead.length + work.length) [work, marks] = [[...work, ...marks], []];
   if (lead.length === 1 && work.length) [lead, work] = [[], [...lead, ...work]];
   if (work.length === 1 && lead.length) [lead, work] = [[...lead, ...work], []];
+  // A lone piece left beside the marks sits with them, whole (a row of its own would be a full-width strip).
+  if (lead.length + work.length === 1 && marks.length) [lead, work, marks] = [[], [], [...lead, ...work, ...marks].map((it) => ({...it, fit: 'contain' as const}))];
 
   const flushH = (row: Item[]) => (W - 2 * pad * row.length) / row.reduce((s, it) => s + it.a, 0) + 2 * pad;
   // The rows of one zone nearest its target: split as evenly as the count allows, never one alone.

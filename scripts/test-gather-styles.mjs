@@ -152,6 +152,30 @@ check('phone: a single piece takes the full width', onePhone.out.placements[0] &
 const fewMarks = layPhone([pc(1, 'merch', 2, {zone: 'lead'}), pc(1.1, 'merch', 2, {zone: 'lead'}), pc(0.9, 'other', 2, {zone: 'work'}), pc(2, 'mark', 2, {zone: 'marks'}), pc(1.2, 'other', 2, {zone: 'work'})])
 check('phone: fewer than three marks join the work rows', fewMarks.rows.some((row) => row.items.some((pl) => byId(fewMarks.input).get(pl.id).kind === 'mark') && row.items.some((pl) => byId(fewMarks.input).get(pl.id).kind === 'other')))
 check('phone: the same input gives the same output', JSON.stringify(phoneStyle(dsPhone.input)) === JSON.stringify(dsPhone.out))
+// Phone crops stay within the crop rule (photos about a fifth, marks never): a lone piece beside the marks
+// was stretched to the full width at a mark row's height, 75% off its shape (final review).
+const coverOk = (r) => r.out.placements.every((pl) => pl.fit !== 'cover' || bend(r.input, pl) <= 0.26)
+const worstBend = (r) => Math.max(0, ...r.out.placements.filter((pl) => pl.fit === 'cover').map((pl) => bend(r.input, pl))).toFixed(2)
+const loneShot = layPhone([pc(0.8, 'merch', 1, {zone: 'lead'}), pc(2, 'mark', 2, {zone: 'marks'}), pc(1.8, 'mark', 2, {zone: 'marks'}), pc(2.2, 'mark', 2, {zone: 'marks'})])
+check('phone: a lone own shot beside marks is not stretched', coverOk(loneShot), worstBend(loneShot))
+const twoShots = layPhone([pc(0.7, 'merch', 1, {zone: 'lead'}), pc(1.0, 'merch', 1, {zone: 'lead'}), pc(0.9, 'other', 2, {zone: 'work'}), pc(1.1, 'other', 2, {zone: 'work'})])
+check('phone: ordinary rows keep crops within about a fifth', coverOk(twoShots) && coverOk(dsPhone) && coverOk(adPhone), [twoShots, dsPhone, adPhone].map(worstBend).join(' '))
+
+
+// A tall, narrow side beside a big project still shows most of it (halving the hold count once returned nothing).
+const narrow = lay(dsAsp.map((a, i) => pc(a, i < 8 ? 'merch' : i < 18 ? 'mark' : 'other')), {space: {x: 0, y: 200, w: 380, foot: 900}})
+check('narrow side: most of a big project shown', narrow.out.placements.length >= 20, `${narrow.out.placements.length} of 28 shown`)
+// The reviewer's case: 28 pieces, 3 own shots, a 380x700 side.
+const rev = lay(Array.from({length: 28}, (_, i) => pc([0.7, 1, 1.4, 1.33, 0.8][i % 5], i % 7 === 0 ? 'merch' : 'other', i < 3 ? 1 : 2)), {space: {x: 0, y: 0, w: 380, foot: 700}, colW: 95, viewportFoot: 2000})
+check('narrow side, own shots: most shown', rev.out.placements.length >= 20, `${rev.out.placements.length} of 28 shown`)
+// Fast enough to run in a layout pass: the biggest project, a short side and a narrow one.
+{
+  const t0 = performance.now()
+  for (const foot of [330, 500, 890]) lay(dsAsp.map((a, i) => pc(a, i < 8 ? 'merch' : i < 18 ? 'mark' : 'other')), {space: {x: 0, y: 200, w: 806, foot}})
+  lay(dsAsp.map((a, i) => pc(a, i < 8 ? 'merch' : i < 18 ? 'mark' : 'other')), {space: {x: 0, y: 200, w: 380, foot: 900}})
+  const ms = (performance.now() - t0) / 4
+  check('desktop style under 150ms for 28 pieces (Node)', ms < 150, `${ms.toFixed(0)}ms each`)
+}
 
 // Same input, same answer - what makes two loads agree.
 const again = rowsStyle(hug.input)

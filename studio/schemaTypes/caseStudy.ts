@@ -995,7 +995,14 @@ export default defineType({
     studio/migration/unset-dead-fields.mjs so Studio does not report them as
     unknown fields on 74 documents.
   */
+  // The site's tile picture (src/lib/image.ts tileImage): tile picture if it
+  // has an asset, else the main image - so a piece filed either way shows.
   preview: {
-    select: {title: 'title', subtitle: 'pageType', media: 'thumbnail'},
+    select: {title: 'title', subtitle: 'pageType', thumbnail: 'thumbnail', mainImage: 'mainImage'},
+    prepare: ({title, subtitle, thumbnail, mainImage}: any) => ({
+      title,
+      subtitle,
+      media: thumbnail?.asset ? thumbnail : mainImage?.asset ? mainImage : undefined,
+    }),
   },
 })

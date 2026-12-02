@@ -100,3 +100,12 @@ export function sortPieces(pieces: Piece[], sort: string): Piece[] {
   const cmp = sort === 'edited' ? byDesc('_updatedAt') : sort === 'newest' ? byDesc('_createdAt') : byTitle
   return pieces.slice().sort(cmp)
 }
+
+/*
+  What the Pieces pane reads. Its picture is the one the site's tile shows
+  (src/lib/image.ts tileImage): the tile picture when it has an asset, else
+  the main image. A coalesce picked an EMPTY main image over a real tile
+  picture, so pieces filed with the old Grid image showed blank (Chris).
+*/
+export const PIECES_FILTER = '_type == "caseStudy" && pageType != "Case Study" && !(category == "Sketch")'
+export const PIECES_QUERY = `*[${PIECES_FILTER}]{_id, title, "slug": slug.current, category, assetType, "brand": parentBrand->title, "image": select(defined(thumbnail.asset) => thumbnail, defined(mainImage.asset) => mainImage), _updatedAt, _createdAt}`

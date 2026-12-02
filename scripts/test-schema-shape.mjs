@@ -518,6 +518,17 @@ check(
   check('a poster wins', mv?.preview?.prepare?.({url: 'https://youtu.be/x', videoPoster: poster})?.media === poster)
 }
 
+// A project or piece previews with the site's tile picture too.
+{
+  const pv = csType?.preview
+  const pic = (doc) => pv?.prepare?.(doc)?.media
+  const t = {asset: {_ref: 'image-t-1x1-jpg'}}
+  const m = {asset: {_ref: 'image-m-1x1-jpg'}}
+  check('preview: tile picture first', pic({thumbnail: t, mainImage: m}) === t)
+  check('preview: main image when the tile picture is empty', pic({thumbnail: {}, mainImage: m}) === m && pic({mainImage: m}) === m)
+  check('preview: tile picture when the main image is empty', pic({thumbnail: t, mainImage: {_type: 'image'}}) === t)
+}
+
 // --- how much lighter did the form actually get? ---------------------------
 const visibleOnGrid = (byName.get('caseStudy')?.fields ?? []).filter(
   (f) => !(typeof f.hidden === 'function' && f.hidden({document: asGrid})),

@@ -2,7 +2,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {useClient} from 'sanity'
 import {useRouter} from 'sanity/router'
 import {usePaneRouter} from 'sanity/structure'
-import {addSummary, duplicateSlugs, matchPieces, mergeDrafts, slugify, sortPieces, titleFromFilename, type Piece} from '../../lib/pieces'
+import {PIECES_FILTER as FILTER, PIECES_QUERY as QUERY, addSummary, duplicateSlugs, matchPieces, mergeDrafts, slugify, sortPieces, titleFromFilename, type Piece} from '../../lib/pieces'
 import {PiecesView} from './PiecesView'
 
 /*
@@ -17,8 +17,6 @@ import {PiecesView} from './PiecesView'
   filed as a piece. Nothing is published; the first new one opens so Chris
   can pick its category and brand.
 */
-const FILTER = '_type == "caseStudy" && pageType != "Case Study" && !(category == "Sketch")'
-const QUERY = `*[${FILTER}]{_id, title, "slug": slug.current, category, assetType, "brand": parentBrand->title, "image": coalesce(mainImage, thumbnail), _updatedAt, _createdAt}`
 const VIEW_KEY = 'rdc.pieces.view'
 const SORT_KEY = 'rdc.pieces.sort'
 

@@ -1,0 +1,37 @@
+name: Stage 4 drafts (retired blocks to media rows)
+
+# Previews the stage 4 conversions; writes them as DRAFTS only when the
+# commit message contains [stage4-write]. Drafts change nothing on the live
+# site until Chris publishes each in Studio. Text only, no pictures fetched.
+
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'scripts/stage4-drafts.mjs'
+      - 'scripts/lib/stage4-convert.mjs'
+      - '.github/workflows/stage4-drafts.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  drafts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/test-stage4-convert.mjs
+      - name: Convert
+        run: node scripts/stage4-drafts.mjs | tee stage4.txt
+        env:
+          SANITY_API_TOKEN: ${{ secrets.SANITY_API_TOKEN }}
+          STAGE4_WRITE: ${{ contains(github.event.head_commit.message, '[stage4-write]') && '1' || '0' }}
+      - name: Publish to the run summary
+        if: always()
+        run: { echo '```'; cat stage4.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

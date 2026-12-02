@@ -38,6 +38,8 @@ shows ten blocks before "Show all".
 
 **Pieces** opens as a wall of thumbnails. Filter by category with the chips,
 search by title, brand or asset type, or switch to **List** to scan names.
+**Sort** by A–Z (the default), Recently edited or Newest; Studio remembers
+your choice.
 Tap a piece to open it beside the gallery. A piece that shares its address
 with another is flagged under its thumbnail.
 

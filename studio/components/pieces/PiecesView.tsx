@@ -1,6 +1,6 @@
 import {Button, Flex, Stack, Text, TextInput} from '@sanity/ui'
 import type {ReactNode} from 'react'
-import {CATEGORY_CHIPS, type Piece} from '../../lib/pieces'
+import {CATEGORY_CHIPS, SORTS, type Piece} from '../../lib/pieces'
 import {imageUrl} from '../rowEditor/media'
 
 /*
@@ -15,6 +15,7 @@ type Props = {
   view: 'gallery' | 'list'
   category?: string
   query: string
+  sort?: string
   dupes: Set<string>
   projectId: string
   dataset: string
@@ -23,6 +24,7 @@ type Props = {
   onView: (view: 'gallery' | 'list') => void
   onCategory: (category: string | undefined) => void
   onQuery: (query: string) => void
+  onSort?: (sort: string) => void
   onNew: () => void
   onFiles: (files: File[]) => void
 }
@@ -92,6 +94,19 @@ export function PiecesView(p: Props) {
         <Flex gap={1} wrap="wrap">
           {chip('All', undefined)}
           {CATEGORY_CHIPS.map((c) => chip(c, c))}
+        </Flex>
+        <Flex gap={1} wrap="wrap" align="center">
+          <Text size={1} muted>
+            Sort
+          </Text>
+          {SORTS.map((o) => {
+            const on = (p.sort ?? 'az') === o.value
+            return (
+              <Button key={o.value} mode="ghost" fontSize={1} padding={2} aria-pressed={on} style={on ? {fontWeight: 600} : undefined} onClick={() => p.onSort?.(o.value)}>
+                {o.label}
+              </Button>
+            )
+          })}
         </Flex>
         {p.status && (
           <Text size={1} muted>

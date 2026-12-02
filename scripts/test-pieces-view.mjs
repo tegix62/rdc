@@ -72,5 +72,12 @@ const l = render({pieces, view: 'list'})
 check('list rows show category and asset type', l.includes('Merch &amp; Apparel · Apparel'))
 check('nothing found says so', render({pieces: []}).includes('No pieces match'))
 
+// The sort control.
+{
+  const h = render({pieces, sort: 'edited'})
+  check('the sort choices are shown', ['A–Z', 'Recently edited', 'Newest'].every((x) => h.includes(`>${x}<`)))
+  check('the chosen sort is pressed', pressedFor(h, 'Recently edited') === 'true' && pressedFor(h, 'A–Z') === 'false')
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

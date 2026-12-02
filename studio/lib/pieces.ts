@@ -10,6 +10,8 @@ export type Piece = {
   assetType?: string
   brand?: string
   image?: any
+  _updatedAt?: string
+  _createdAt?: string
 }
 
 /* The portfolio's filters, in its order (caseStudy.ts CATEGORIES). */
@@ -79,4 +81,22 @@ export function slugify(text: string): string {
 export function addSummary({added, total, failed, error}: {added: number; total: number; failed?: string; error?: string}): string {
   if (failed) return `Added ${added} of ${total}. Could not add ${failed}${error ? ` (${error})` : ''}; the rest were not sent.`
   return total > 1 ? `Added ${added} pieces as drafts.` : ''
+}
+
+/* How the gallery can be ordered (Chris: "A-Z, default, most recently edited"). */
+export const SORTS = [
+  {value: 'az', label: 'A–Z'},
+  {value: 'edited', label: 'Recently edited'},
+  {value: 'newest', label: 'Newest'},
+] as const
+export type SortValue = (typeof SORTS)[number]['value']
+
+const byTitle = (a: Piece, b: Piece) => (a.title ?? '').localeCompare(b.title ?? '', undefined, {sensitivity: 'base'})
+const byDesc = (key: '_updatedAt' | '_createdAt') => (a: Piece, b: Piece) =>
+  (b[key] ?? '').localeCompare(a[key] ?? '') || byTitle(a, b)
+
+/* A new, sorted list; anything unrecognised sorts A-Z. */
+export function sortPieces(pieces: Piece[], sort: string): Piece[] {
+  const cmp = sort === 'edited' ? byDesc('_updatedAt') : sort === 'newest' ? byDesc('_createdAt') : byTitle
+  return pieces.slice().sort(cmp)
 }

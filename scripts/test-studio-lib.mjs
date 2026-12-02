@@ -190,5 +190,23 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   )
 }
 
+// Sorting the gallery (Chris: "A-Z, default, most recently edited").
+{
+  const {sortPieces, SORTS} = await loadStudioModule(root, 'studio/lib/pieces.ts')
+  const ps = [
+    {_id: 'a', title: 'Bravo', _updatedAt: '2026-11-01T00:00:00Z', _createdAt: '2026-01-03T00:00:00Z'},
+    {_id: 'b', title: 'alpha', _updatedAt: '2026-12-01T00:00:00Z', _createdAt: '2026-01-01T00:00:00Z'},
+    {_id: 'c', title: 'Charlie', _updatedAt: '2026-10-01T00:00:00Z', _createdAt: '2026-01-02T00:00:00Z'},
+  ]
+  const before = JSON.stringify(ps)
+  const ids = (list) => list.map((p) => p._id).join('')
+  check('sorts offered: A-Z, recently edited, newest', same(SORTS.map((x) => x.value), ['az', 'edited', 'newest']) && SORTS[0].label === 'A–Z')
+  check('A-Z ignores capitals', ids(sortPieces(ps, 'az')) === 'bac')
+  check('recently edited first', ids(sortPieces(ps, 'edited')) === 'bac')
+  check('newest added first', ids(sortPieces(ps, 'newest')) === 'acb')
+  check('an unknown sort falls back to A-Z', ids(sortPieces(ps, 'zzz')) === 'bac')
+  check('sorting does not change the list it was given', JSON.stringify(ps) === before)
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

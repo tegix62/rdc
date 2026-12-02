@@ -2,7 +2,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {useClient} from 'sanity'
 import {useRouter} from 'sanity/router'
 import {usePaneRouter} from 'sanity/structure'
-import {addSummary, duplicateSlugs, matchPieces, mergeDrafts, slugify, titleFromFilename, type Piece} from '../../lib/pieces'
+import {addSummary, duplicateSlugs, matchPieces, mergeDrafts, slugify, sortPieces, titleFromFilename, type Piece} from '../../lib/pieces'
 import {PiecesView} from './PiecesView'
 
 /*
@@ -18,14 +18,22 @@ import {PiecesView} from './PiecesView'
   can pick its category and brand.
 */
 const FILTER = '_type == "caseStudy" && pageType != "Case Study" && !(category == "Sketch")'
-const QUERY = `*[${FILTER}]{_id, title, "slug": slug.current, category, assetType, "brand": parentBrand->title, "image": coalesce(mainImage, thumbnail)}`
+const QUERY = `*[${FILTER}]{_id, title, "slug": slug.current, category, assetType, "brand": parentBrand->title, "image": coalesce(mainImage, thumbnail), _updatedAt, _createdAt}`
 const VIEW_KEY = 'rdc.pieces.view'
+const SORT_KEY = 'rdc.pieces.sort'
 
 const readView = (): 'gallery' | 'list' => {
   try {
     return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'gallery'
   } catch {
     return 'gallery'
+  }
+}
+const readSort = () => {
+  try {
+    return localStorage.getItem(SORT_KEY) || 'az'
+  } catch {
+    return 'az'
   }
 }
 const uuid = () =>
@@ -41,6 +49,7 @@ export function PiecesPane() {
   const [view, setView] = useState<'gallery' | 'list'>(readView)
   const [category, setCategory] = useState<string | undefined>()
   const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<string>(readSort)
   const [status, setStatus] = useState('')
   const picker = useRef<HTMLInputElement>(null)
 
@@ -74,7 +83,7 @@ export function PiecesPane() {
     }
   }, [base, load])
 
-  const shown = useMemo(() => matchPieces(rows, {category, query}), [rows, category, query])
+  const shown = useMemo(() => sortPieces(matchPieces(rows, {category, query}), sort), [rows, category, query, sort])
   const dupes = useMemo(() => duplicateSlugs(rows), [rows])
 
   const chooseView = (v: 'gallery' | 'list') => {
@@ -87,6 +96,15 @@ export function PiecesPane() {
   }
 
   const busy = useRef(false)
+  const chooseSort = (v: string) => {
+    setSort(v)
+    try {
+      localStorage.setItem(SORT_KEY, v)
+    } catch {
+      // Private window: the choice lasts this visit.
+    }
+  }
+
   const addFiles = async (files: File[]) => {
     if (busy.current) return
     busy.current = true
@@ -141,6 +159,7 @@ export function PiecesPane() {
         view={view}
         category={category}
         query={query}
+        sort={sort}
         dupes={dupes}
         projectId={projectId ?? ''}
         dataset={dataset ?? ''}
@@ -153,6 +172,7 @@ export function PiecesPane() {
         onView={chooseView}
         onCategory={setCategory}
         onQuery={setQuery}
+        onSort={chooseSort}
         onNew={() => picker.current?.click()}
         onFiles={addFiles}
       />

@@ -115,7 +115,8 @@ const readLayout = () => {
   const o = box(opened)
   const c = card ? box(card) : null
   const beside = c && Math.abs(c.y - o.y) < 3
-  const viewportFoot = o.y + innerHeight - 160
+  // The set stays in the window - but never shorter than the opened piece, which may itself run past it.
+  const viewportFoot = Math.max(o.y + innerHeight - 160, o.y + o.h)
   const space = beside
     ? {x: c.x < o.x ? 0 : o.x + o.w, y: c.y + c.h, w: c.x < o.x ? o.x : g.width - (o.x + o.w), foot: o.y + o.h}
     : {x: 0, y: (c ?? o).y + (c ?? o).h, w: g.width, foot: viewportFoot}

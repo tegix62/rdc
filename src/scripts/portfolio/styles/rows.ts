@@ -81,24 +81,33 @@ export function rowsStyle(input: StyleInput): StyleOutput {
   const solve = (items: Item[]): Laid[] | null => {
     const n = items.length;
     let best: {cost: number; rows: Laid[]} | null = null;
+    // Running totals, so a row's sums cost nothing however long it is (thousands of rows are judged per gather).
+    const pre = (f: (it: Item) => number) => items.reduce((acc, it, i) => (acc.push(acc[i] + f(it)), acc), [0]);
+    const sumA = pre((it) => it.a);
+    const sumLo = pre((it) => it.lo);
+    const sumHi = pre((it) => it.hi);
+    const leads = pre((it) => (it.z === 'lead' ? 1 : 0));
+    const range = (t: number[], from: number, to: number) => t[to] - t[from];
     const cuts: [number, number][] = [];
     // The lead's rows may be given extra height (natural heights alone can leave merch a few px short of the rest).
     const judge = () => { for (const boost of [1, 1.1, 1.25, 1.4]) judgeWith(boost) };
     const judgeWith = (boost: number) => {
-      const f = cuts.map(([from, to]) => ((W - 2 * pad * (to - from)) / items.slice(from, to).reduce((s, it) => s + it.a, 0) + 2 * pad) * (items.slice(from, to).some((it) => it.z === 'lead') ? boost : 1));
+      const f = cuts.map(([from, to]) => ((W - 2 * pad * (to - from)) / range(sumA, from, to) + 2 * pad) * (range(leads, from, to) > 0 ? boost : 1));
       const k = H / f.reduce((s, x) => s + x, 0);
       let cost = 0;
       const rows: Laid[] = [];
       for (let r = 0; r < cuts.length; r++) {
         const [from, to] = cuts[r];
-        const row = items.slice(from, to);
         const h = f[r] * k;
-        if (h < Math.max(...row.map((it) => FLOOR[it.kind] * colW)) - 0.5) return;
+        let floor = 0;
+        for (let i = from; i < to; i++) floor = Math.max(floor, FLOOR[items[i].kind] * colW);
+        if (h < floor - 0.5) return;
         const inner = h - 2 * pad;
-        const target = (W - 2 * pad * row.length) / inner;
-        const sum = row.reduce((s, it) => s + it.a, 0);
-        const lo = row.reduce((s, it) => s + it.lo, 0);
-        const hi = row.reduce((s, it) => s + it.hi, 0);
+        const target = (W - 2 * pad * (to - from)) / inner;
+        const sum = range(sumA, from, to);
+        const lo = range(sumLo, from, to);
+        const hi = range(sumHi, from, to);
+        const row = items.slice(from, to);
         // As far as the row's boxes can bend toward the side's width. Past what they can give, a row
         // that is too wide would run off the side (not a way at all); one too narrow ends short, and pays.
         const want = Math.min(hi, Math.max(lo, target));
@@ -112,8 +121,8 @@ export function rowsStyle(input: StyleInput): StyleOutput {
         rows.push({from, to, h, b});
       }
       // The opened piece's own shots and merch are never shorter than the rest.
-      const leadH = rows.filter((r) => items.slice(r.from, r.to).some((it) => it.z === 'lead')).map((r) => r.h);
-      const restH = rows.filter((r) => items.slice(r.from, r.to).every((it) => it.z !== 'lead')).map((r) => r.h);
+      const leadH = rows.filter((r) => range(leads, r.from, r.to) > 0).map((r) => r.h);
+      const restH = rows.filter((r) => range(leads, r.from, r.to) === 0).map((r) => r.h);
       if (leadH.length && restH.length && Math.min(...leadH) < Math.max(...restH) - 1) return;
       const mean = H / rows.length;
       cost += 0.4 * rows.reduce((s, r) => s + Math.log(r.h / mean) ** 2, 0);
@@ -151,13 +160,27 @@ export function rowsStyle(input: StyleInput): StyleOutput {
     return out;
   };
 
-  // Held back from the end of the order, the opened piece's own shots last, until the rest fits.
+  // Held back from the end of the order, the opened piece's own shots last, until the rest fits. The fewest
+  // to hold is found by halving (fewer pieces fit more easily): a solve is the costly part, and a short side
+  // beside a big project took a third of a second holding one more at a time.
   const dropOrder = [...all.filter((it) => it.ring !== 1).reverse(), ...all.filter((it) => it.ring === 1).reverse()];
-  for (let held = 0; held < all.length; held++) {
+  const attempt = (held: number) => {
     const out = new Set(dropOrder.slice(0, held).map((it) => it.id));
     const shown = all.filter((it) => !out.has(it.id));
     const rows = solve(shown);
-    if (rows) return {placements: place(shown, rows), hidden: all.filter((it) => out.has(it.id)).map((it) => it.id)};
+    return rows ? {placements: place(shown, rows), hidden: all.filter((it) => out.has(it.id)).map((it) => it.id)} : null;
+  };
+  const none = attempt(0);
+  if (none) return none;
+  let lo = 0;
+  let hi = all.length - 1;
+  let found = attempt(hi);
+  if (!found) return {placements: [], hidden: all.map((it) => it.id)};
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    const r = attempt(mid);
+    if (r) [hi, found] = [mid, r];
+    else lo = mid;
   }
-  return {placements: [], hidden: all.map((it) => it.id)};
+  return found;
 }

@@ -282,3 +282,49 @@ The phone keeps the shots hugging the piece and today's planner; this task adds 
 - [ ] **Step 2: Write the docs.**
 - [ ] **Step 3: Commit** `docs: the gather's rings, styles and audit gate`, push to `main` and the session branch.
 - [ ] **Step 4: Send Chris the screenshots and the audit's before/after summary.** "Live" is his call.
+
+---
+
+## Revision 2 (2026-12-02, after the mockups)
+
+The spec's section 2 changed after Chris reviewed every option on the live page (see the spec). Tasks 1-4 stand (done). Task 5's rows style is replaced; Tasks 6-8 are re-cut as R1-R6 below. Verification: the site now builds in this container (Sanity is reachable), so each task runs its browser checks against a local `astro preview` of the build, then against the preview site once pushed.
+
+**Interfaces added to `styles/types.ts`:**
+- `Piece` gains optional `clear?: boolean`, `zone?: 'lead' | 'work' | 'marks'`, `group?: string`.
+- `Placement` gains optional `fit?: 'cover' | 'contain'` (absent means today's behaviour: the box is the picture's own shape).
+
+### R1: Desktop rows, option A (replaces `rowsStyle`)
+
+**Files:** `src/scripts/portfolio/styles/rows.ts` (rewritten), `scripts/test-gather-styles.mjs`.
+- Boxes bend per the spec's table; every row flush to `space.w`; rows sum to the side's height (`min(space.foot, viewportFoot) - space.y`); up to six rows; least distortion (crop weight 2, air 1) plus row-height evenness.
+- Kind order: pieces sorted lead, work, marks (zone from the piece, else derived: ring 1 or merch is lead, mark is marks, else work); a row may not mix marks with others; lead rows never shorter than work rows (hard); marks in group order.
+- Nothing fits at the floor: hold from the end of the order (ring 1 last), as before.
+- Tests (replacing the old style's): Chateau-like 2 pieces fill (`emptyShare < 0.05`); Hug a Mug 11 fill (`worstFill > 0.95`); a mark is never `cover`; no `cover` box more than 25% off its picture's shape; Two Point Oh real input all shown, `emptyShare < 0.05`; marks contiguous rows in group order; ring 1 rows not shorter; deterministic; review-focus cases (one piece, NaN aspect, shallow side) kept.
+
+### R2: Phone zones
+
+**Files:** create `src/scripts/portfolio/styles/phone.ts` exporting `phoneStyle: Style`; tests in `scripts/test-gather-styles.mjs`.
+- Input: `space.w` the grid's width, `space.y` under the block, `space.foot` unused (phone has no foot); `viewportFoot - space.y` is the budget (the caller passes `space.y + 0.55 * innerHeight`).
+- Algorithm exactly as the spec's phone list (targets 110/80/54, shrink together by 0.92 until within budget, max per row 4/5/6, cap 1.1x target, never one alone, merges, single piece full width).
+- Tests: DumpStat-like 26 pieces within budget, lead rows taller than work rows taller than marks rows, every row flush (`worstFill > 0.99`); Adelante-like 8 pieces; one piece full width; marks grouped.
+
+### R3: Seat the styles in the grid
+
+**Files:** `src/scripts/portfolio/rows.ts` (`planJustified`, a `styleInput` builder), `src/pages/portfolio.astro` (`clearFamily`), `src/styles/parts/05-portfolio-grid.css`, `scripts/test-shared-gather.mjs`.
+- All view, desktop (`styleInput` non-null): candidates `styleFor('all')` vs today's (planBand / simulateRows via `toOutput`), scored, hard failures out, old wins ties. Phone (grid width < 768): `phoneStyle` vs today's simulateRows, same contest.
+- Seating a placement with `fit`: tile `width`, the picture's box via inline `aspect-ratio` on `.pf-item__img` and `object-fit`; cleared in `clearFamily` with the other inline styles. Phone: columns after the set start at the set's end (the end button below the last row).
+- Held pieces: `is-held` + `inert`, count in `.pf-card__more` (desktop) or `.pf-end__count` (phone); cleared on close.
+- Browser checks (local preview, then preview site): nothing above/beneath the opened piece (desktop); every row flush within 2px; held count matches; closing restores everything (Review Focus 5); phone set within 0.6 x window height below the block.
+
+### R4: The text under each piece
+
+**Files:** `src/components/portfolio/PortfolioTile.astro`, a helper in `src/lib/tiles.ts` (`pieceLabel(title, projectTitle): {name: string; project: string | null}`), `scripts/test-merch-placement.mjs`-style unit test `scripts/test-piece-label.mjs`.
+- "DumpStat - Reaper Tee" with project "DumpStat, a D&D Podcast" gives `{name: 'Reaper Tee', project: 'DumpStat, a D&D Podcast'}`; a title equal to the project gives `{name: project, project: null}`; an empty title gives today's text.
+
+### R5: Sub-brand field
+
+**Files:** `studio/schemaTypes/caseStudy.ts` (optional string `subBrand`, "Sub-brand", in the Piece group, with a one-line description), the portfolio query (fetch it), `PortfolioTile.astro` (`data-group`), `styleInput` (group from `data-group`, else the title guess). Studio deploys through its own workflow; nothing in Studio changes for documents that leave it empty.
+
+### R6: Tidy-ups (was Task 8)
+
+As Task 8 above.

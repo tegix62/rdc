@@ -7,6 +7,14 @@ name: Field usage (counts only)
 
 on:
   workflow_dispatch: {}
+  # Also when the count itself changes on a working branch (a hand-run
+  # workflow can only be started from main once it is there). Counts only.
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'scripts/audit-field-usage.mjs'
+      - 'scripts/lib/field-usage.mjs'
+      - '.github/workflows/field-usage.yml'
 
 permissions:
   contents: read

@@ -2,6 +2,7 @@ import type {DefaultDocumentNodeResolver, StructureBuilder, StructureResolver} f
 import type {ConfigContext} from 'sanity'
 import {orderableDocumentListDeskItem} from '@sanity/orderable-document-list'
 import {FontsPane} from './tools/FontsTool'
+import {PiecesPane} from './components/pieces/PiecesPane'
 
 /*
   THE SIDE LIST, grouped by what Chris comes in to do (Studio stage 1, see
@@ -65,18 +66,27 @@ const structure: StructureResolver = (S, context) =>
         S,
         context,
       }),
-      // "Pieces": the single works that fill the portfolio grid (Grid Items).
+      /*
+        "Pieces": the single works that fill the portfolio grid (Grid Items),
+        as a wall of thumbnails with filters, search and a List view
+        (components/pieces/, Studio stage 3). A tile opens its piece beside.
+      */
       S.listItem()
         .id('pieces')
         .title('Pieces')
         .schemaType('caseStudy')
         .child(
-          S.documentList()
+          S.component(PiecesPane)
+            .id('pieces-gallery')
             .title('Pieces')
-            .schemaType('caseStudy')
-            .filter('_type == "caseStudy" && pageType != "Case Study" && !(category == "Sketch")')
-            .defaultOrdering([{field: 'title', direction: 'asc'}])
-            .initialValueTemplates([S.initialValueTemplateItem('caseStudy-grid-item')]),
+            /*
+              Claims opening a piece (a new one from the gallery, or "Grid
+              Item" from Create) so it opens beside the gallery. Without this
+              the Projects list claimed every caseStudy, and a new piece
+              opened under Projects (stage 3 review).
+            */
+            .canHandleIntent((intent: string, params: any) => (intent === 'edit' || intent === 'create') && params?.type === 'caseStudy' && params?.template !== 'caseStudy-project')
+            .child((id: string) => S.document().documentId(id).schemaType('caseStudy')),
         ),
       /*
         The sketches, on their own: kept off the site for now (see the

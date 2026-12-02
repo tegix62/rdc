@@ -67,128 +67,10 @@ const describe = (
   return {title: name || kind, subtitle: subtitle || undefined}
 }
 
-export const fullImageSection = defineType({
-  name: 'fullImageSection',
-  title: 'Full Image',
-  type: 'object',
-  fields: [
-    image('image', 'Image'),
-    defineField({
-      name: 'plateFit',
-      title: 'Size',
-      type: 'string',
-      options: {
-        list: [
-          {title: 'Fit the whole image on screen', value: 'fit'},
-          {title: 'Fill the width, even if it runs taller than the screen', value: 'fill'},
-        ],
-        layout: 'radio',
-      },
-      initialValue: 'fit',
-      description:
-        'Fit keeps the image under 85% of the screen height, so it is taken ' +
-        'in at once - a wide image still spans the full width, a tall one ' +
-        'sits narrower. Fill is the opt-out for a plate worth scrolling ' +
-        'through, like a large detailed drawing; be aware a square image at ' +
-        'full width runs about three screens tall on a desktop.',
-    }),
-    labelField(),
-  ],
-  preview: {
-    select: {label: 'label', alt: 'image.alt', assetAlt: 'image.asset.altText', media: 'image'},
-    prepare: ({label, alt, assetAlt, media}) => ({
-      ...describe('Full Image', label || alt || assetAlt),
-      media,
-    }),
-  },
-})
 
-export const twoUpSection = defineType({
-  name: 'twoUpSection',
-  title: 'Two Images',
-  type: 'object',
-  fields: [image('imageLeft', 'Left Image'), image('imageRight', 'Right Image'), labelField()],
-  preview: {
-    select: {label: 'label', alt: 'imageLeft.alt', assetAlt: 'imageLeft.asset.altText', media: 'imageLeft'},
-    prepare: ({label, alt, assetAlt, media}) => ({
-      ...describe('Two Images', label || alt || assetAlt),
-      media,
-    }),
-  },
-})
 
-export const threeUpSection = defineType({
-  name: 'threeUpSection',
-  title: 'Three Images',
-  type: 'object',
-  fields: [
-    image('imageOne', 'Image One'),
-    image('imageTwo', 'Image Two'),
-    image('imageThree', 'Image Three'),
-    labelField(),
-  ],
-  preview: {
-    select: {label: 'label', alt: 'imageOne.alt', assetAlt: 'imageOne.asset.altText', media: 'imageOne'},
-    prepare: ({label, alt, assetAlt, media}) => ({
-      ...describe('Three Images', label || alt || assetAlt),
-      media,
-    }),
-  },
-})
 
-export const imageTextSection = defineType({
-  name: 'imageTextSection',
-  title: 'Image + Text',
-  type: 'object',
-  fields: [
-    image('image', 'Image'),
-    defineField({
-      name: 'imagePosition',
-      title: 'Image Position',
-      type: 'string',
-      options: {list: ['Left', 'Right']},
-      initialValue: 'Left',
-    }),
-    defineField({name: 'heading', type: 'string'}),
-    defineField({name: 'text', type: 'text', rows: 4}),
-    labelField(),
-  ],
-  preview: {
-    select: {
-      label: 'label',
-      heading: 'heading',
-      alt: 'image.alt',
-      assetAlt: 'image.asset.altText',
-      media: 'image',
-    },
-    prepare: ({label, heading, alt, assetAlt, media}) => ({
-      ...describe('Image + Text', label || heading || alt || assetAlt),
-      media,
-    }),
-  },
-})
 
-export const videoSection = defineType({
-  name: 'videoSection',
-  title: 'Video Embed',
-  type: 'object',
-  fields: [
-    defineField({
-      name: 'url',
-      title: 'Video URL (YouTube or Vimeo)',
-      type: 'url',
-      description: 'YouTube or Vimeo URL.',
-    }),
-    captionField(),
-    ...videoBehaviourFields('primary'),
-    labelField(),
-  ],
-  fieldsets: videoFieldsets('primary'),
-  preview: {
-    select: {label: 'label', caption: 'caption', url: 'url'},
-    prepare: ({label, caption, url}) => describe('Video Embed', label || captionPlain(caption), url),
-  },
-})
 
 export const statCalloutSection = defineType({
   name: 'statCalloutSection',
@@ -636,70 +518,6 @@ export const mediaRowSection = defineType({
   instead of the image. That pattern is already on this site, so it is one less
   thing to learn.
 */
-export const mediaTextSection = defineType({
-  name: 'mediaTextSection',
-  title: 'Media + Text',
-  type: 'object',
-  fields: [
-    image('image', 'Image'),
-    defineField({
-      name: 'mediaPosition',
-      title: 'Media Position',
-      type: 'string',
-      options: {list: ['Left', 'Right'], layout: 'radio'},
-      initialValue: 'Left',
-    }),
-    defineField({name: 'heading', type: 'string'}),
-    defineField({name: 'text', type: 'text', rows: 4}),
-    /*
-      Everything video, last and folded away - including this URL, which is why
-      it carries the fieldset the shared fields carry. The block's ordinary use
-      is an image beside a paragraph; the video is the exception, and it was
-      sitting between the image and the copy that goes with it.
-    */
-    defineField({
-      name: 'videoUrl',
-      title: 'Video URL (optional)',
-      type: 'url',
-      description:
-        'A YouTube or Vimeo link. When set, this plays INSTEAD of the image ' +
-        'above - the image is not shown. Leave empty for an image.',
-    }),
-    ...videoBehaviourFields('optional'),
-    labelField(),
-  ],
-  fieldsets: videoFieldsets('optional'),
-  /*
-    Says "Video" for a video from ANY source, not just a pasted link.
-
-    It used to key on `videoUrl` alone, so a block playing an uploaded file -
-    the R2 field, or either Sanity upload - looked identical in the list to a
-    block that was only an image. That is half of how a video on this page
-    became impossible to find: the form hid it, and the list did not mention
-    it either.
-  */
-  preview: {
-    select: {
-      label: 'label',
-      heading: 'heading',
-      alt: 'image.alt',
-      assetAlt: 'image.asset.altText',
-      media: 'image',
-      url: 'videoUrl',
-      src: 'videoSrc',
-      file: 'videoFile.asset._ref',
-      webm: 'videoWebm.asset._ref',
-    },
-    prepare: ({label, heading, alt, assetAlt, media, url, src, file, webm}) => ({
-      ...describe(
-        'Media + Text',
-        label || heading || alt || assetAlt,
-        url || src || file || webm ? 'video plays instead of the image' : undefined,
-      ),
-      media,
-    }),
-  },
-})
 
 /*
   GRID - pictures and blocks of words on one grid, each in a size picked
@@ -803,11 +621,6 @@ export const gridSection = defineType({
 })
 
 export const caseStudySectionTypes = [
-  fullImageSection,
-  twoUpSection,
-  threeUpSection,
-  imageTextSection,
-  videoSection,
   statCalloutSection,
   textSection,
   achievementsSection,
@@ -819,7 +632,6 @@ export const caseStudySectionTypes = [
   mediaVideo,
   mediaTextItem,
   mediaRowSection,
-  mediaTextSection,
   gridPicture,
   gridWords,
   gridSection,

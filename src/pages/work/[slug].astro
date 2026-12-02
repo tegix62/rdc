@@ -68,7 +68,6 @@ const closing = hasAsset(caseStudy.closingImage)
 const closingDims = closing ? imageDimensions(closing.image) : null;
 const closingStyle =
   closingDims && closingDims.height > 0 ? `--ar:${(closingDims.width / closingDims.height).toFixed(4)}` : undefined;
-const galleries = ['merchGrid', 'flyerGrid', 'processGrid'] as const;
 
 /*
   The sections band is painted with the project's own accent colour, so its
@@ -398,22 +397,12 @@ const markStyle =
     </div>
   ) : (
     <article class="prose">
-      {caseStudy.body?.length > 0 && <div set:html={renderPortableText(caseStudy.body)} />}
-      {caseStudy.servicesRendered?.length > 0 && (
-        <>
-          <h2>Services</h2>
-          <div set:html={renderPortableText(caseStudy.servicesRendered)} />
-        </>
-      )}
-      {galleries.map((field) =>
-        caseStudy[field]?.length > 0 ? (
-          <div class="grid">
-            {caseStudy[field].map((img: any) => (
-              <Img image={img} field={field} width={800} sizes="(max-width: 40rem) 100vw, 33vw" />
-            ))}
-          </div>
-        ) : null,
-      )}
+      {/*
+        The Webflow-import text, services list and picture grids are no
+        longer drawn (the legacy fields in caseStudy.ts): Studio hides
+        them for good since stage 4, so nothing shown here could be seen or
+        cleared there. scripts/test-legacy-not-rendered.mjs holds this.
+      */}
       {gridItems.length > 0 && (
         <div class="grid">
           {gridItems.map(

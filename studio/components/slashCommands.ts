@@ -27,10 +27,10 @@ import * as selectors from '@portabletext/editor/selectors'
 export const SLASH_COMMANDS: Record<string, string> = {
   grid: 'gridSection',
   row: 'mediaRowSection',
-  image: 'fullImageSection',
+  image: 'mediaRowSection',
   // An image and words, side by side: a media row with a text item (stage 2).
   split: 'mediaRowSection',
-  video: 'videoSection',
+  video: 'mediaRowSection',
   embed: 'embed',
 }
 
@@ -44,6 +44,9 @@ const key = () => Math.random().toString(36).slice(2, 12)
 export function slashBlock(name: string): Record<string, any> | undefined {
   const type = SLASH_COMMANDS[name]
   if (!type) return undefined
+  // A row of one picture or one video (stage 4 retired the old single blocks).
+  if (name === 'image') return {_type: type, items: [{_type: 'mediaImage', _key: key()}]}
+  if (name === 'video') return {_type: type, items: [{_type: 'mediaVideo', _key: key()}]}
   if (name === 'split') {
     return {
       _type: type,

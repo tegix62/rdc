@@ -227,7 +227,8 @@ check(
   schema would disagree - which is the state a Studio marks invalid. So the
   two lists are held together here.
 */
-const CAPTION_TYPES = ['mediaImage', 'mediaVideo', 'videoSection']
+// videoSection went in stage 4 (converted to media rows).
+const CAPTION_TYPES = ['mediaImage', 'mediaVideo']
 for (const name of CAPTION_TYPES) {
   const cap = (byName.get(name)?.fields ?? []).find((f) => f.name === 'caption')
   const block = cap?.of?.find((m) => m.type === 'block')
@@ -343,24 +344,19 @@ check(
   !csGroups.some((g) => ['tile', 'credits', 'seo', 'legacy'].includes(g.name)),
 )
 
-// Legacy fields show only while they hold something, so nothing stored
-// becomes uneditable before stage 4 moves it.
-const LEGACY = ['body', 'servicesRendered', 'merchGrid', 'flyerGrid', 'processGrid', 'filmEmbed']
-const filled = (n) => (n === 'filmEmbed' ? 'https://youtu.be/x' : [{_key: 'a'}])
-const legacyWrong = LEGACY.filter((n) => {
-  const f = csFields.get(n)
-  if (typeof f?.hidden !== 'function') return true
-  const h = (document, value) => f.hidden({document, value})
-  const groups = Array.isArray(f.group) ? f.group : [f.group]
-  return !(
-    h(asStudy, undefined) === true &&
-    h(asStudy, n === 'filmEmbed' ? '' : []) === true &&
-    h(asStudy, filled(n)) === false &&
-    h(asGrid, filled(n)) === true &&
-    groups.length === 1 && groups[0] === 'details'
-  )
-})
-check('legacy fields show only when they hold something', legacyWrong.length === 0, legacyWrong.join(', ') || LEGACY.join(', '))
+// Legacy fields (stage 4): Webflow-import text and grids that the site shows
+// on no project. Hidden in Studio for good; their stored data is left alone
+// (clearing it would rewrite ~70 documents for no visible change).
+const LEGACY = ['body', 'servicesRendered', 'merchGrid', 'flyerGrid', 'processGrid']
+check('legacy fields are hidden for good', LEGACY.every((n) => csFields.get(n)?.hidden === true), LEGACY.filter((n) => csFields.get(n)?.hidden !== true).join(', ') || LEGACY.join(', '))
+// Removed in stage 4: empty in every document, and Tags had no documents.
+check('the two slow Sanity hero uploads are gone', ['heroVideoFile', 'heroVideoWebm'].every((n) => !csFields.has(n)))
+// Restored after the stage 4 review: empty, but features Chris asked for -
+// the self-hosted (R2) video link for a hero or a video piece, and the
+// manual fix for a mis-sorted merch tile.
+check('the self-hosted video link and merch placement stay', csFields.has('heroVideoSrc') && csFields.has('merchPlacement'))
+check('the Tag type is gone', !byName.has('tag'))
+check('no empty fieldset is left behind', !(csType?.fieldsets ?? []).some((f) => f.name === 'heroUploads'))
 
 // --- stage 1 block menus ------------------------------------------------------
 /*
@@ -373,18 +369,17 @@ check('legacy fields show only when they hold something', legacyWrong.length ===
 {
   const ADDABLE = ['mediaRowSection', 'textSection', 'gridSection']
   const RARE = ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
-  const RETIRED = ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']
-  const RETIRED_BEFORE = {
-    caseStudy: ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection'],
-    page: ['fullImageSection', 'twoUpSection', 'threeUpSection', 'imageTextSection', 'videoSection', 'mediaTextSection'],
-  }
+  // Stage 4 converted every use and removed the retired block types.
+  const RETIRED = []
+  const GONE = ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']
+  check('the retired block types are gone from the schema', GONE.every((t) => !byName.has(t)), GONE.filter((t) => byName.has(t)).join(', ') || 'all six')
+  const blogBody = (byName.get('blogPost')?.fields ?? []).find((f) => f.name === 'body')
+  check('and from blog posts', !(blogBody?.of ?? []).some((m) => GONE.includes(m.type)))
   for (const typeName of ['caseStudy', 'page']) {
     const field = (byName.get(typeName)?.fields ?? []).find((f) => f.name === 'sections')
     const members = (field?.of ?? []).map((m) => m.type)
     const unclassified = members.filter((m) => [ADDABLE, RARE, RETIRED].filter((l) => l.includes(m)).length !== 1)
     check(`${typeName}.sections: every block is classified once`, unclassified.length === 0, unclassified.join(', ') || members.length + ' blocks')
-    const lost = RETIRED_BEFORE[typeName].filter((m) => !members.includes(m))
-    check(`${typeName}.sections: retired blocks still render`, lost.length === 0, lost.join(', ') || 'all kept')
     check(`${typeName}.sections: uses the block menu input`, typeof field?.components?.input === 'function')
   }
 }

@@ -117,11 +117,6 @@ export default defineType({
         'still is used).',
     },
     {
-      name: 'heroUploads',
-      title: 'Upload the hero through Sanity instead (slow)',
-      options: {collapsible: true, collapsed: true},
-    },
-    {
       name: 'tileOptions',
       title: 'More',
       options: {collapsible: true, collapsed: true},
@@ -742,19 +737,13 @@ export default defineType({
       // Add menu: Media row, Text, Grid, plus a small Rarely used button (lib/blockMenu.ts).
       components: {input: BlockMenuInput},
       of: [
-        {type: 'fullImageSection'},
         {type: 'mediaRowSection'},
-        {type: 'mediaTextSection'},
-        {type: 'videoSection'},
         {type: 'textSection'},
         {type: 'statCalloutSection'},
         {type: 'achievementsSection'},
         {type: 'videoHeroSection'},
         {type: 'aestheticRangeSection'},
         {type: 'gridSection'},
-        {type: 'twoUpSection', title: 'Two Images (use Media Row)'},
-        {type: 'threeUpSection', title: 'Three Images (use Media Row)'},
-        {type: 'imageTextSection', title: 'Image + Text (use Media + Text)'},
       ],
     }),
     /*
@@ -776,26 +765,6 @@ export default defineType({
       description:
         'The strongest single picture of the project, shown large and whole ' +
         'at the very end. Leave empty to close on Main Project Image.',
-    }),
-    defineField({
-      name: 'heroVideoFile',
-      title: 'Or upload the hero via Sanity (MP4) - slow for large files',
-      type: 'file',
-      group: 'details',
-      fieldset: 'heroUploads',
-      hidden: onlyOnCaseStudies,
-      options: {accept: '.mp4,.mov,.m4v,video/mp4,video/quicktime'},
-      description: 'Prefer the R2 field above; this uploads through Sanity and can stall.',
-    }),
-    defineField({
-      name: 'heroVideoWebm',
-      title: 'Or upload the hero via Sanity (WebM)',
-      type: 'file',
-      group: 'details',
-      fieldset: 'heroUploads',
-      hidden: onlyOnCaseStudies,
-      options: {accept: '.webm,video/webm'},
-      description: 'Same clip as WebM - usually smaller than MP4.',
     }),
     defineField({
       name: 'accessPassword',
@@ -961,7 +930,9 @@ export default defineType({
       title: 'Project Details (legacy - prefer Page Builder)',
       type: 'array',
       group: 'details',
-      hidden: onlyWhileFilled,
+      // Hidden for good (stage 4): Webflow-import leftovers the site shows
+      // nowhere. Stored data left alone; see scripts/lib/stage4-convert.mjs.
+      hidden: true,
       of: [{type: 'block'}, imageSpec()],
     }),
     defineField({
@@ -969,7 +940,9 @@ export default defineType({
       title: 'Services Rendered (legacy)',
       type: 'array',
       group: 'details',
-      hidden: onlyWhileFilled,
+      // Hidden for good (stage 4): Webflow-import leftovers the site shows
+      // nowhere. Stored data left alone; see scripts/lib/stage4-convert.mjs.
+      hidden: true,
       of: [{type: 'block'}],
     }),
     defineField({
@@ -977,7 +950,9 @@ export default defineType({
       title: 'Merch Grid (legacy)',
       type: 'array',
       group: 'details',
-      hidden: onlyWhileFilled,
+      // Hidden for good (stage 4): Webflow-import leftovers the site shows
+      // nowhere. Stored data left alone; see scripts/lib/stage4-convert.mjs.
+      hidden: true,
       of: [imageSpec()],
     }),
     defineField({
@@ -985,7 +960,9 @@ export default defineType({
       title: 'Flyer Grid (legacy)',
       type: 'array',
       group: 'details',
-      hidden: onlyWhileFilled,
+      // Hidden for good (stage 4): Webflow-import leftovers the site shows
+      // nowhere. Stored data left alone; see scripts/lib/stage4-convert.mjs.
+      hidden: true,
       of: [imageSpec()],
     }),
     defineField({
@@ -993,7 +970,9 @@ export default defineType({
       title: 'Process Grid (legacy)',
       type: 'array',
       group: 'details',
-      hidden: onlyWhileFilled,
+      // Hidden for good (stage 4): Webflow-import leftovers the site shows
+      // nowhere. Stored data left alone; see scripts/lib/stage4-convert.mjs.
+      hidden: true,
       of: [imageSpec()],
     }),
     defineField({

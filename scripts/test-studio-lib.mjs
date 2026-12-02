@@ -69,10 +69,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     'rarely used blocks',
     same(RARELY_USED_BLOCKS, ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']),
   )
-  check(
-    'retired blocks',
-    same(RETIRED_BLOCKS, ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']),
-  )
+  check('no retired blocks remain (stage 4 converted and removed them)', same(RETIRED_BLOCKS, []))
   const all = [...ADDABLE_BLOCKS, ...RARELY_USED_BLOCKS, ...RETIRED_BLOCKS]
   check('the three lists do not overlap', new Set(all).size === all.length)
 
@@ -132,6 +129,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   )
   check('/split keys are fresh each time', slashBlock('split').items[0]._key !== slashBlock('split').items[0]._key)
   check('other commands insert a bare block', JSON.stringify(slashBlock('row')) === JSON.stringify({_type: 'mediaRowSection'}))
+  // Stage 4: /image and /video used to insert retired blocks; now a row of one.
+  const one = (name) => slashBlock(name)
+  check('/image makes a row of one picture', one('image')?._type === 'mediaRowSection' && one('image').items?.length === 1 && one('image').items[0]._type === 'mediaImage' && Boolean(one('image').items[0]._key))
+  check('/video makes a row of one video', one('video')?._type === 'mediaRowSection' && one('video').items?.[0]?._type === 'mediaVideo')
+  check('no command inserts a retired block', Object.values(SLASH_COMMANDS).every((t) => !['fullImageSection', 'videoSection', 'mediaTextSection'].includes(t)))
 }
 
 // --- back out of a row item --------------------------------------------------
@@ -153,6 +155,75 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   // open (found by Chris on the trial Studio).
   check('the chips replace layout, slot and panel - not the items', same([...ROW_SETTINGS_REPLACED].sort(), ['cellShape', 'panel', 'rowLayout']))
   check('a row takes four items at most', MAX_ROW_ITEMS === 4)
+}
+
+// --- stage 3: pieces ---------------------------------------------------------
+{
+  const P = await loadStudioModule(root, 'studio/lib/pieces.ts')
+  const merged = P.mergeDrafts([{_id: 'b', title: 'Bee'}, {_id: 'a', title: 'Old'}, {_id: 'drafts.a', title: 'New'}])
+  check('a draft wins over its published copy', merged.length === 2 && merged.find((p) => p._id === 'a')?.title === 'New')
+  check('pieces sort by title', same(merged.map((p) => p.title), ['Bee', 'New']))
+  const pieces = [
+    {_id: '1', title: 'Café sign', category: 'Brand Identity', assetType: 'Identity / Brand Sheet', brand: 'Hug a Mug'},
+    {_id: '2', title: 'Skull tee', category: 'Merch & Apparel', assetType: 'Apparel', brand: 'Dumpstat'},
+    {_id: '3', title: 'Hoodie', category: 'Merch & Apparel', assetType: 'Apparel', brand: 'Dumpstat'},
+  ]
+  const ids = (list) => list.map((p) => p._id).join('')
+  check('empty search shows everything', ids(P.matchPieces(pieces, {query: ''})) === '123')
+  check('search matches a brand', ids(P.matchPieces(pieces, {query: 'dumpstat'})) === '23')
+  check('search matches an asset type', ids(P.matchPieces(pieces, {query: 'brand sheet'})) === '1')
+  check('search ignores accents', ids(P.matchPieces(pieces, {query: 'cafe'})) === '1')
+  check('category and search combine', ids(P.matchPieces(pieces, {category: 'Merch & Apparel', query: 'hood'})) === '3')
+  const d = P.duplicateSlugs([{_id: 'a', slug: 'x'}, {_id: 'b', slug: 'x'}, {_id: 'c', slug: 'y'}, {_id: 'd'}, {_id: 'e'}])
+  check('duplicate addresses are found', d.has('x') && !d.has('y') && d.size === 1)
+  check('a title from a filename', P.titleFromFilename('Dark_Dominion-hoodie BACK (2).webp') === 'Dark Dominion hoodie back', P.titleFromFilename('Dark_Dominion-hoodie BACK (2).webp'))
+  check('an address from a title', P.slugify('Hug a Mug — Cup!') === 'hug-a-mug-cup' && P.slugify('Dark Dominion hoodie back') === 'dark-dominion-hoodie-back')
+  check('category chips', same(P.CATEGORY_CHIPS, ['Brand Identity', 'Merch & Apparel', 'Typography', 'Illustration', 'Photography']))
+}
+
+// Stage 3 review: a partly failed upload says what happened.
+{
+  const {addSummary} = await loadStudioModule(root, 'studio/lib/pieces.ts')
+  check('all added', addSummary({added: 3, total: 3}) === 'Added 3 pieces as drafts.')
+  check('one added says nothing', addSummary({added: 1, total: 1}) === '')
+  check(
+    'a failure part-way says how many and which',
+    addSummary({added: 1, total: 3, failed: 'b.jpg', error: 'Network'}) === 'Added 1 of 3. Could not add b.jpg (Network); the rest were not sent.',
+  )
+}
+
+// Sorting the gallery (Chris: "A-Z, default, most recently edited").
+{
+  const {sortPieces, SORTS} = await loadStudioModule(root, 'studio/lib/pieces.ts')
+  const ps = [
+    {_id: 'a', title: 'Bravo', _updatedAt: '2026-11-01T00:00:00Z', _createdAt: '2026-01-03T00:00:00Z'},
+    {_id: 'b', title: 'alpha', _updatedAt: '2026-12-01T00:00:00Z', _createdAt: '2026-01-01T00:00:00Z'},
+    {_id: 'c', title: 'Charlie', _updatedAt: '2026-10-01T00:00:00Z', _createdAt: '2026-01-02T00:00:00Z'},
+  ]
+  const before = JSON.stringify(ps)
+  const ids = (list) => list.map((p) => p._id).join('')
+  check('sorts offered: A-Z, recently edited, newest', same(SORTS.map((x) => x.value), ['az', 'edited', 'newest']) && SORTS[0].label === 'A–Z')
+  check('A-Z ignores capitals', ids(sortPieces(ps, 'az')) === 'bac')
+  check('recently edited first', ids(sortPieces(ps, 'edited')) === 'bac')
+  check('newest added first', ids(sortPieces(ps, 'newest')) === 'acb')
+  check('an unknown sort falls back to A-Z', ids(sortPieces(ps, 'zzz')) === 'bac')
+  check('sorting does not change the list it was given', JSON.stringify(ps) === before)
+}
+
+// Publish reads at a glance (Chris: "its all some shade of grey so i can't
+// really tell when i can and cant do smth"): solid navy when there is
+// something to publish, pale and outlined when there is not.
+{
+  const {readFileSync} = await import('node:fs')
+  const look = readFileSync(path.join(root, 'studio/components/StudioLook.tsx'), 'utf8')
+  check(
+    'Publish is solid navy when it can be pressed',
+    /\[data-testid="action-publish"\]:not\(\[data-ui="MenuItem"\]\):not\(\[data-disabled="true"\]\):not\(:disabled\)\s*\{[^}]*background:\s*#002885/.test(look),
+  )
+  check(
+    'and pale with an outline when it cannot',
+    /\[data-testid="action-publish"\]:not\(\[data-ui="MenuItem"\]\)\[data-disabled="true"\][^{]*\{[^}]*opacity:\s*0?\.\d+/.test(look),
+  )
 }
 
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')

@@ -122,13 +122,7 @@ export default defineType({
       options: {collapseItemsAfter: 10, insertMenu: {views: [{name: 'grid', previewImageUrl: blockPreviewUrl}, {name: 'list'}]}},
       of: [
         {type: 'videoHeroSection'},
-        {type: 'fullImageSection'},
-        {type: 'twoUpSection'},
-        {type: 'threeUpSection'},
-        {type: 'imageTextSection'},
-        {type: 'videoSection'},
         {type: 'mediaRowSection'},
-        {type: 'mediaTextSection'},
         {type: 'textSection'},
         {type: 'statCalloutSection'},
         {type: 'achievementsSection'},

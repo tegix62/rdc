@@ -14,7 +14,9 @@
 */
 export const ADDABLE_BLOCKS = ['mediaRowSection', 'textSection', 'gridSection']
 export const RARELY_USED_BLOCKS = ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
-export const RETIRED_BLOCKS = ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']
+// Empty since stage 4: every retired block was converted to a media row and
+// its type removed (DEAD.md). Kept so the classification test stays meaningful.
+export const RETIRED_BLOCKS: string[] = []
 
 export function splitBlockTypes<T extends {name: string}>(of: T[]): {addable: T[]; rare: T[]} {
   return {

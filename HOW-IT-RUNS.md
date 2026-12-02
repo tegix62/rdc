@@ -17,6 +17,36 @@ outside it (a dashboard, a secret's value), this says so.
 | **Forms** | The contact form posts to a Cloudflare Function, stores the enquiry in a D1 database, and emails Chris through Resend. Turnstile blocks bots. | `functions/api/`, `db/schema.sql`, `docs/contact-form-setup.md` |
 | **Automation** | GitHub Actions builds, tests and deploys | `.github/workflows/` |
 
+## The portfolio gather
+
+What happens on `/portfolio` when a piece is opened: its project's other
+pieces gather around it. Design: `docs/superpowers/specs/2026-12-02-gather-styles-design.md`.
+
+| Part | Job | Where |
+|---|---|---|
+| **Who** | Which pieces are in the set; the opened piece's own shots marked as ring 1 (`data-ring`) | `gather()` in `src/pages/portfolio.astro` |
+| **Styles** | Pure functions from plain numbers to placements, one per view: desktop rows that reach every edge, the phone's zones | `src/scripts/portfolio/styles/` |
+| **Scorecard** | One judge for any layout; a style is laid only when it beats today's planners | `src/scripts/portfolio/score.ts` |
+| **Grid** | Seats the winner in Isotope's masonry | `src/scripts/portfolio/rows.ts` |
+
+Boxes may bend to fill: photos crop up to about a fifth, logos and
+transparent mockups sit whole with air around them, never cropped. The
+"Sub-brand" field on a piece in Studio keeps an offshoot brand's marks
+together; a piece's own Credits, when it has them, replace its project's
+under it.
+
+**The gate.** `scripts/audit-gather.mjs` opens up to six pieces of every
+project at three sizes and fails a push that makes any opening worse than
+`scripts/audit-gather-baseline.json` (workflow `audit-gather.yml`). Record a
+new baseline on purpose, in its own commit, when an improvement lands:
+`node scripts/audit-gather.mjs <site> --record`, with the test-images guard
+in `NODE_OPTIONS` as in the workflow.
+
+**Testing it locally.** The site builds in a container that can reach
+Sanity (`npm run build`, then `npx astro preview`). The build's pictures go
+through `/img/`, a Cloudflare route the local server lacks; tests answer
+pictures with blanks anyway.
+
 ## How a change goes live
 
 - **You publish in Studio.** Sanity sends a webhook to GitHub (`sanity-publish`).

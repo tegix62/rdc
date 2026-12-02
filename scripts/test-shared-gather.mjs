@@ -139,6 +139,45 @@ const sideCheck = (page) =>
     return {outside, ragged, rows: rows.length, held, count, phone, clusterH: Math.round(setBottom - top), win: innerHeight}
   })
 
+/*
+  THE CAPTION AND THE BLOCK'S PICTURE (tidy-ups, December 2026). The audit
+  found the last line of credits sitting on the opened piece's bottom
+  border, a long name cut off on a phone ("ITC Be..."), and the block's
+  picture starting 8, 12 or 18px in, depending on its shape, against the
+  rows' one edge.
+*/
+const tidyCheck = (page) =>
+  page.evaluate(() => {
+    const grid = document.querySelector('#pf-grid')
+    const opened = grid.querySelector('.pf-item.is-expanded')
+    const credits = opened?.querySelector('.pf-item__label-credits')
+    const frame = opened?.querySelector('.pf-item__frame') ?? opened
+    const out = {hasCredits: !!credits}
+    if (credits) {
+      const names = [...credits.querySelectorAll('.pf-item__credit')]
+      const bottom = Math.max(...names.map((n) => n.getBoundingClientRect().bottom).filter((b) => b <= credits.getBoundingClientRect().bottom + 1))
+      out.clearance = Math.round(frame.getBoundingClientRect().bottom - bottom)
+      // Every name wholly inside the box (scrollHeight misreads a line-clamped box by a couple of px).
+      const cb = credits.getBoundingClientRect()
+      out.cut = names.some((n) => { const q = n.getBoundingClientRect(); return q.right > cb.right + 1 || q.bottom > cb.bottom + 1 })
+    }
+    // Where the block's picture visibly starts (object-fit: contain, positioned by object-position).
+    const thumb = grid.querySelector('.pf-item.is-card .pf-item__img')
+    const firstRow = [...grid.querySelectorAll('.pf-item.is-sibling')].filter((el) => !el.matches('.is-card, .is-expanded, .pf-end, .is-held')).map((el) => el.querySelector('.pf-item__img')?.getBoundingClientRect()).filter(Boolean).sort((a, b) => a.top - b.top || a.left - b.left)[0]
+    if (thumb && firstRow) {
+      // The picture is drawn inside the element's content box: its padding first.
+      const cs = getComputedStyle(thumb)
+      const b = thumb.getBoundingClientRect()
+      const r = {left: b.left + parseFloat(cs.paddingLeft), width: b.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), height: b.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)}
+      const ar = thumb.naturalWidth && thumb.naturalHeight ? thumb.naturalWidth / thumb.naturalHeight : Number(thumb.getAttribute('width')) / Number(thumb.getAttribute('height'))
+      const cw = Math.min(r.width, r.height * ar)
+      const px = parseFloat(cs.objectPosition.split(' ')[0]) / 100
+      out.thumbLeft = Math.round(r.left + (r.width - cw) * (Number.isFinite(px) ? px : 0.5))
+      out.rowLeft = Math.round(firstRow.left)
+    }
+    return out
+  })
+
 // Widths of resting tiles outside the set, by slug, to compare across the open.
 const restingWidths = (page, h) =>
   page.evaluate((h) => {
@@ -178,6 +217,12 @@ for (const [w, h] of [[1440, 900], [1920, 1080]]) {
   check(`${w}px: the whole set inside the window`, r.outside === 0, `${r.setN} pieces, ${r.outside} outside`)
   check(`${w}px: nothing overlapping`, r.overlaps === 0, `${r.overlaps}`)
   check(`${w}px: the rest in level rows`, r.uneven === 0, `${r.rows} rows, ${r.uneven} uneven`)
+  const td = await tidyCheck(page)
+  if (td.hasCredits) {
+    check(`${w}px: room under the last line of credits`, td.clearance >= 8, `${td.clearance}px`)
+    check(`${w}px: no credit cut off`, !td.cut)
+  }
+  if (td.thumbLeft !== undefined) check(`${w}px: the block's picture on the rows' left edge`, Math.abs(td.thumbLeft - td.rowLeft) <= 1, `picture at ${td.thumbLeft}, rows at ${td.rowLeft}`)
   const sd = await sideCheck(page)
   check(`${w}px: nothing above or beneath the opened piece`, sd.outside === 0, `${sd.outside} outside the side`)
   check(`${w}px: every row reaches both edges of the side`, sd.ragged === 0, `${sd.ragged} of ${sd.rows} rows short`)
@@ -212,6 +257,11 @@ for (const [w, h] of [[1440, 900], [1920, 1080]]) {
     check('phone: the piece itself fits the screen', r.shirtFits)
     check('phone: the set ends on the project button', r.end)
     check('phone: nothing overlapping, rows level', r.overlaps === 0 && r.uneven === 0, `${r.overlaps} overlaps, ${r.uneven} uneven`)
+    const tp = await tidyCheck(page)
+    if (tp.hasCredits) {
+      check('phone: room under the last line of credits', tp.clearance >= 8, `${tp.clearance}px`)
+      check('phone: no credit cut off', !tp.cut)
+    }
     const sp = await sideCheck(page)
     check('phone: every row reaches both screen edges', sp.ragged === 0, `${sp.ragged} of ${sp.rows} rows short`)
     check('phone: the set is a small cluster under the block', sp.clusterH <= sp.win * 0.6, `${sp.clusterH}px for a ${sp.win}px screen`)

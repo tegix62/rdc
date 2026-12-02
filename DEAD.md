@@ -38,6 +38,14 @@ it went with its code. `studio/migration/data/caseStudyLayouts.json` stays:
   `db/picks.sql`, the Picks tool, the picks tray in the Lands view, the Vote
   button on the portfolio.
 
+**The gather's pocket rule** (tried 2 December 2026, not built): letting
+the next grid tiles rise into the unused part of the side beside an opened
+piece. A spike on the live page worked mechanically (Chateau Seven's hole
+filled, the page 231px shorter, the opened piece did not move), but it put
+other projects' tiles beside the piece, against Chris's "just populating the
+side fully". The side is filled by bending the pieces' own boxes instead
+(see HOW-IT-RUNS, The portfolio gather).
+
 **Shelved switch-back options:**
 
 - The Archive view: `InkMode.astro`, the `[data-ink]` styles, the

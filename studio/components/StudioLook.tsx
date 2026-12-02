@@ -74,6 +74,34 @@ const HouseStyle = createGlobalStyle`
     }
   }
 
+  /*
+    Phones: less margin inside margin (Chris: "opening menu into menu into
+    menu, and you start to get more and more margin"). A dialog fills the
+    screen with no outer frame, its content keeps a slim gutter, and the row
+    editor drops its own box and puts each control's label above its choices.
+  */
+  @media (max-width: 600px) {
+    [data-ui="Dialog"] {
+      padding: 0 !important;
+    }
+    [data-ui="DialogContent"] > * {
+      padding-left: 10px !important;
+      padding-right: 10px !important;
+    }
+    [data-ui="DialogHeader"] {
+      padding-left: 10px !important;
+      padding-right: 6px !important;
+    }
+    .row-editor-card {
+      padding: 0 !important;
+      border: 0 !important;
+      box-shadow: none !important;
+    }
+    .row-ctrl-label {
+      width: 100% !important;
+    }
+  }
+
   /* Under a finger: room to tap, same look. */
   @media (pointer: coarse) {
     [data-ui="Button"],

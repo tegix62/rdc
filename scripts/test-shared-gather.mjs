@@ -227,6 +227,15 @@ for (const [w, h] of [[1440, 900], [1920, 1080]]) {
   check(`${w}px: nothing above or beneath the opened piece`, sd.outside === 0, `${sd.outside} outside the side`)
   check(`${w}px: every row reaches both edges of the side`, sd.ragged === 0, `${sd.ragged} of ${sd.rows} rows short`)
   check(`${w}px: held pieces counted on the block`, sd.held === 0 ? sd.count === '' : sd.count === `+${sd.held}`, `${sd.held} held, button says "${sd.count}"`)
+  // A later layout pass (here a resize) must not leave pieces hidden, or a count, from an earlier one.
+  if (w === 1920) {
+    await page.setViewportSize({width: 1440, height: 900})
+    await page.waitForTimeout(2500)
+    const after2 = await sideCheck(page)
+    check('1920 -> 1440: no stale held pieces or count after a relayout', after2.held === 0 ? after2.count === '' : after2.count === `+${after2.held}`, `${after2.held} held, button "${after2.count}"`)
+    await page.setViewportSize({width: 1920, height: 1080})
+    await page.waitForTimeout(2500)
+  }
   const during = await restingWidths(page, pick.h)
   const changed = Object.keys(during).filter((k) => k in before && Math.abs(during[k] - before[k]) > 1).length
   check(`${w}px: tiles outside the set keep their width`, changed === 0, `${changed} changed`)

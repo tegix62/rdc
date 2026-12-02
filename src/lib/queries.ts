@@ -250,8 +250,9 @@ const TILE = `
   tileTreatment, assetType, merchPlacement, medium, year,
   // A grid item that is a video (the Video panel on its Tile tab): it plays in the All view.
   heroVideo, heroVideoSrc,
-  // The piece's own credits first (a piece may have its own since December 2026), else its project's.
-  "projectCredits": coalesce(creditsText, select(${VIA_PIECE} => parentBrand->parentBrand->creditsText, parentBrand->creditsText)),
+  // The piece's own credits first (a piece may have its own since December 2026), if they say anything -
+  // a field touched and left empty mustn't hide the project's - else its project's.
+  "projectCredits": coalesce(select(length(pt::text(creditsText)) > 0 => creditsText), select(${VIA_PIECE} => parentBrand->parentBrand->creditsText, parentBrand->creditsText)),
   subBrand,
   headline, subtitle, client, resultStat, "summaryText": pt::text(summary),
   "tileOpaque": select(

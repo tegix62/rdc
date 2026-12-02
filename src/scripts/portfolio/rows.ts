@@ -552,6 +552,8 @@ export function createRows(iso: any, getView: () => string | null) {
     const top = Math.max(...tops);
     if (top - Math.min(...tops) > 8) return null;
     const foot = opened.y + opened.h;
+    // A side shorter than a column has no room for a legible row (planBand's own test).
+    if (foot - top < colW) return null;
     // The window's limit, never above the piece's own foot.
     const viewportFoot = Math.max(opened.y + window.innerHeight - 160, foot);
     return {phone: false, a, b, input: {space: {x: a * colW, y: top, w: (b - a + 1) * colW, foot}, colW, pad, viewportFoot, ceiling: 0.5 * opened.h, pieces, seed: ''} as StyleInput};
@@ -590,12 +592,21 @@ export function createRows(iso: any, getView: () => string | null) {
     const colW: number = m.columnWidth;
     const n: number = m.cols;
     const pad = parseFloat(getComputedStyle(els[0]).paddingLeft) || 0;
+    // A pass starts clean: marks a style left on an earlier pass of this gather (held, cropped, the count)
+    // would otherwise outlive it - an invisible hole in a row after a resize (final review).
+    for (const el of els) {
+      el.classList.remove('is-held', 'is-cropped');
+      el.inert = false;
+    }
+    document.querySelectorAll('#pf-grid .pf-card__more').forEach((el) => (el.textContent = ''));
     const tidy = !getView() && !!document.getElementById('pf-grid')?.classList.contains('is-tidy');
     const si = tidy ? styleInput(els, m, pad) : null;
     // Phone: the zones (Chris chose them over these rows); held to the scorecard's hard rules all the same.
     if (si?.phone) {
       const zones = phoneStyle(si.input);
-      if (!hardFailures(measure(si.input, zones)).length) return seat(m, els, si, zones);
+      // The phone's budget is a target, not a wall: a big project on a small phone runs a little past it,
+      // still as zones, rather than falling back to the long rows Chris turned down.
+      if (!hardFailures(measure(si.input, zones)).filter((f) => f !== 'pastWindow').length) return seat(m, els, si, zones);
     }
     // The tidy's planner, where it can fill the band (FILL THE BAND, KIND BY KIND) - laid below if it beats this one.
     const band = tidy ? planBand(els, m, pad) : null;
@@ -674,7 +685,8 @@ export function createRows(iso: any, getView: () => string | null) {
       const scoreOf = (o: StyleOutput) => { const mm = measure(si.input, o); return {total: total(mm), hard: hardFailures(mm).length} };
       const a = scoreOf(mine);
       const b = scoreOf({placements: today, hidden: []});
-      if (!a.hard && (b.hard || a.total < b.total - 1e-6)) return seat(m, els, si, mine);
+      // Never a gather of nothing but the block and "+N": then today's planners lay it.
+      if (mine.placements.length && !a.hard && (b.hard || a.total < b.total - 1e-6)) return seat(m, els, si, mine);
     }
     if (bandWins) return band!.apply();
     for (const row of plan.rows) {

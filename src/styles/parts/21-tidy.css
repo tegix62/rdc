@@ -71,17 +71,21 @@
 */
 .pf-grid.is-tidy .pf-item__credit {
   display: inline-block;
-  /* Top, not the baseline: on the baseline each pair added a descender's space under the last line. */
-  vertical-align: top;
-  max-width: 100%;
   margin-right: 1.25em;
   white-space: nowrap;
 }
 /*
-  A name longer than the line wraps inside itself rather than running off
-  the edge - the audit's phone cut "FairytaleJF Regular (modified), ITC Be".
+  Outside the Merch view (whose caption stays as it was this round): top,
+  not the baseline - on the baseline each pair added a descender's space
+  under the last line; and a name longer than the line wraps inside itself
+  rather than running off the edge (the audit's phone cut "FairytaleJF
+  Regular (modified), ITC Be").
 */
-.pf-grid.is-tidy .pf-item__credit-name {
+.pf-grid.is-cluster.is-tidy .pf-item__credit {
+  vertical-align: top;
+  max-width: 100%;
+}
+.pf-grid.is-cluster.is-tidy .pf-item__credit-name {
   white-space: normal;
 }
 .pf-grid.is-tidy .pf-item__credit + .pf-item__credit::before {
@@ -96,23 +100,40 @@
   a third left 28-44px of white under most captions, and Chris wants the
   gather compact.
 */
-:is(.pf-grid.is-merch-view, .pf-grid.is-cluster).is-tidy.has-labels .pf-item.is-expanded .pf-item__label {
+/* The Merch view keeps its caption as it was (its gather is unchanged this round). */
+.pf-grid.is-merch-view.is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
+  --pf-label-h: 4rem;
+}
+.pf-grid.is-merch-view.is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
+  --pf-label-h: 3rem;
+}
+/* The other views: */
+.pf-grid.is-cluster.is-tidy.has-labels .pf-item.is-expanded .pf-item__label {
   padding-bottom: 0.5rem;
 }
-:is(.pf-grid.is-merch-view, .pf-grid.is-cluster).is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
+.pf-grid.is-cluster.is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
   --pf-label-h: 4.5rem;
 }
-:is(.pf-grid.is-merch-view, .pf-grid.is-cluster).is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
+.pf-grid.is-cluster.is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
   --pf-label-h: 3.25rem;
 }
 @media (max-width: 47.99rem) {
   .pf-grid.is-tidy .pf-item__label-credits {
+    -webkit-line-clamp: 3;
+  }
+  .pf-grid.is-merch-view.is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
+    --pf-label-h: 5rem;
+  }
+  .pf-grid.is-merch-view.is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
+    --pf-label-h: 4rem;
+  }
+  .pf-grid.is-cluster.is-tidy .pf-item__label-credits {
     -webkit-line-clamp: 4;
   }
-  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster).is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
+  .pf-grid.is-cluster.is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
     --pf-label-h: 6.5rem;
   }
-  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster).is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
+  .pf-grid.is-cluster.is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
     --pf-label-h: 5.25rem;
   }
 }
@@ -123,10 +144,10 @@
   18px against the rows' 12 in the audit. Held to the box's left edge, inset
   by a tile's padding, as every picture in the rows is.
 */
-:is(.pf-grid.is-merch-view, .pf-grid.is-cluster).is-tidy .pf-item.is-card .pf-item__img {
+.pf-grid.is-cluster.is-tidy .pf-item.is-card .pf-item__img {
   object-position: left center;
 }
-:is(.pf-grid.is-merch-view, .pf-grid.is-cluster).is-tidy .pf-item.is-card--beside .pf-item__img {
+.pf-grid.is-cluster.is-tidy .pf-item.is-card--beside .pf-item__img {
   box-sizing: border-box;
   padding-left: 0.25rem;
 }

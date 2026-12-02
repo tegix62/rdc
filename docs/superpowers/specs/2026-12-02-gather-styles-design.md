@@ -137,11 +137,12 @@ stays as it is.
   - `ring`: 1 for the opened piece's own shots, 2 for the rest of the
     project.
 - `seed`: the project's slug, so a noise-based style is repeatable.
-- `limit`: how many pieces may be shown; the rest are counted, not placed
-  (section 2).
+- Per piece also `clear` (a transparent mockup), `zone` (lead, work or marks)
+  and `group` (its sub-brand), for the styles that use them.
 
-**What a style returns:** `placements` (`{id, x, y, w, h}` for every piece
-shown) and `hidden` (the ids not shown).
+**What a style returns:** `placements` (`{id, x, y, w, h, fit}` for every
+piece shown; `fit` is `cover` for a cropped box, `contain` for one with air)
+and `hidden` (the ids not shown).
 
 A style is a pure function: the same input gives the same output, so it can
 be tested in plain Node.
@@ -152,37 +153,79 @@ masonry patch) without changing its behaviour; how much of that logic moves
 into `styles/merch.ts` now versus later is the builder's call, as long as the
 merch tests pass unchanged.
 
-### 2. The All view's rows style
+### 2. The All view's style (revised after the mockups)
 
-Starts from today's `planBand` (every way of breaking each kind into rows,
-legible floor, kind order merch > other > wordmarks), with these rules:
+Chris saw every option on the live page with real pictures (the review page
+"Gather gap fixes"): today, stretch with crop, stretch with hairline boxes,
+no crop, an equal-box grid, and zones. His calls:
 
-- **Only the side.** Every piece sits inside `space`: below the block, above
-  the opened piece's foot, beside the piece. Nothing above, nothing beneath.
-- **Grow to fill.** A small project's pieces grow until the side is full, past
-  today's size cap, as far as their shapes allow without leaving the side.
-  Some white can remain where shapes can't meet the edges (two pieces in one
-  flush row may end short of the foot); the layout leaving the least is
-  chosen. A piece may not grow taller than the opened piece's own shots
-  would be in Merch terms; the builder sets the exact ceiling against the
-  scorecard.
-- **Ring order.** Ring 1 (the piece's own shots) comes first and is never
-  smaller than ring 2's tallest row.
-- **No poor last row.** Within a kind, ring 2 pieces may be reordered by shape
-  so every row lands near flush. A last row must reach at least 60% of the
-  width; a layout that can't is scored down hard, not forbidden.
-- **When the side can't hold the project legibly** (a short, wide opened piece
-  beside a big project, say 28 pieces in a 111px side): show as many as fit at
-  the legible floor, in ring and kind order, and put the count of the rest on
-  the block's button: "See the project +12". The project page has them all.
-  This is Claude's proposal; Chris hasn't seen it yet, so the first preview
-  must show him a case.
-- **Phone.** The piece spans the screen, so the side is the strip under the
-  block. Rows no shorter than 64px (wordmarks included), fewer pieces to a
-  row instead; the set stays inside the window, with the same "+N" rule.
+- **Desktop: option A, no boxes.** Rows that reach every edge of the side.
+- **Phone: zones**, compact enough that the set reads as a small cluster.
+- **Cropping:** real-life photography may be cropped ("12%, more if you have
+  to"; Studio's focus point steers it). **Logo marks are never cropped.** He
+  recalls one more exception but not which; ask before cropping a new kind.
 
-Exact weights and thresholds are the builder's to tune against the scorecard,
-within these rules.
+Why rows can't simply fill: with a fixed opened piece, a fixed side and
+pieces that keep their exact shape, the shapes rarely add up, and the
+leftover shows as white. So some boxes bend:
+
+| Piece | Box may bend | How it shows |
+|---|---|---|
+| Logo or wordmark (`mark`) | narrower to much wider than the mark | whole, with air around it (contain) |
+| Transparent mockup (merch, `data-merch="lead"`) | 0.7x to 1.6x its shape | whole, with air around it (contain) |
+| Any other picture (photography, illustration, sheets) | 0.8x to 1.25x its shape | cropped up to about 20% (cover), following the focus point |
+
+**Desktop (option A).** The side as rows, every row flush to both edges and
+the rows together exactly the side's height, boxes bending within the table
+above, distortion kept least (a crop costs more than air). Every way of
+breaking the pieces into up to six rows is tried; heights follow each row's
+natural height, scaled to fill.
+
+- **Kind order holds** (Claude's call, from Chris's earlier notes - he can
+  turn it down): the opened piece's own shots and merch come first and their
+  rows are never shorter than the rest's; logos and wordmarks sit together
+  in their own rows, in sub-brand order, not scattered between photos.
+- **Only the side**, never above or beneath the opened piece; the window rule
+  as in the scorecard (never cut above the piece's own foot).
+- **When nothing fits legibly** (a very short side and a big project), the
+  rest is held behind "See the project +N", as before.
+
+**Phone (zones).** The piece runs full width with the block under it; under
+that, three zones stacked:
+
+1. **Lead:** the opened piece's own shots, then merch, then photography.
+2. **Work:** illustrations, type and brand sheets, social cards, packaging.
+3. **Marks:** logos and wordmarks, whole in boxes shaped like the mark, each
+   sub-brand's marks side by side.
+
+- **A small cluster, not the whole portfolio.** Chris: so much was presented
+  that "you forget that there are other things you can click on". The pieces
+  under the block share a budget of about 55% of the screen's height. Each
+  zone aims for a row height (lead about 110px, work 80px, marks 54px); if
+  the set is over budget all three shrink together, so the order holds.
+- Rows flush to both edges, never one piece alone in a row, at most 4 lead,
+  5 work or 6 marks to a row, no row taller than about 10% over its target.
+- Fewer than three marks join the work rows; a zone of one piece joins its
+  neighbour; a single remaining piece takes the full width at its shape.
+- The rest of the grid moves down to start right after the set's button.
+
+**Zone of a piece:** lead if it is one of the opened piece's own shots, merch
+(`Merch & Apparel`) or `Photography`; marks if flagged as a mark in Studio
+(tile treatment "Logomark") or at least twice as wide as tall (`data-wide`);
+otherwise work. Chris will flag DumpStat's remaining marks.
+
+**Sub-brands.** A new optional "Sub-brand" text field on a piece in Studio
+(for DumpStat: Dark Dominion, Rime, Doomwoken, Horizon Kingdoms, Desperate
+Foes). Marks with the same sub-brand sit together. Without one, the first
+word of the piece's own title, after the project's name is trimmed off, is
+the guess.
+
+### 2b. The text under each piece
+
+Each gathered piece is labelled by its own title, with the project's name
+trimmed off when the title repeats it ("DumpStat - Reaper Tee" becomes
+"Reaper Tee"), and the project as a small second line. A piece with no title
+of its own keeps today's text. Desktop and phone alike.
 
 ### 3. The shelf
 
@@ -272,10 +315,12 @@ inputs to whole pixels and fixed tie-breaking are wanted too.
 2. Stability (section 5), so later comparisons are trustworthy.
 3. The split: the rings from `gather()`, the view-to-style map, the Merch
    style as a move (identical results).
-4. The All view's rows style, competing with today's planners.
-5. Tidy-ups.
-6. Real-image check on the preview, including a "+N" case; Chris reviews;
-   "live" is his call.
+4. The All view's styles (section 2): desktop rows (option A) and phone zones,
+   each competing with today's planners; boxes that crop or take air.
+5. The text under each piece (2b) and the Studio "Sub-brand" field.
+6. Tidy-ups.
+7. Real-image check, including a "+N" case; Chris reviews; "live" is his
+   call. Done 2026-12-02 for the look itself, as mockups on the live page.
 
 ## Left to the builder
 

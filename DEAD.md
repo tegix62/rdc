@@ -103,6 +103,30 @@ and no document was removed, only things in the way:
   video, two-up, three-up, image + text): still rendered and editable where
   used, no longer offered. Stage 4 converts them to media rows.
 
+### Studio stage 4 (2 December 2026)
+
+Measured first, with a count that downloads no pictures
+(`scripts/audit-field-usage.mjs`, `.github/workflows/field-usage.yml`).
+
+- **Tags** (`tag` type): zero documents, nothing pointing at one, no purpose
+  ever documented. Removed.
+- **Empty everywhere, removed from Studio:** the three alternative hero-video
+  uploads (`heroVideoSrc`, `heroVideoFile`, `heroVideoWebm`) and merch
+  front/back (`merchPlacement`). The site's code still reads them harmlessly.
+- **Legacy fields hidden for good:** `body`, `servicesRendered`, `merchGrid`,
+  `flyerGrid`, `processGrid`. Webflow-import leftovers: four projects hold
+  content in them, and the site shows it on none (it draws them only for a
+  project with no page-builder blocks). Their data is left in place, since
+  clearing it would rewrite ~70 documents for no visible change; the backup
+  holds it either way.
+- **Retired blocks converted, as drafts:** six documents (Adelante Barbell
+  Club, Hug a Mug, Chateau Seven, and the Collage, MS Paint and Video pages)
+  had their full image, two-up, three-up, image + text and video blocks
+  rewritten as media rows, as drafts for Chris to compare on the preview site
+  and publish (`scripts/stage4-drafts.mjs`).
+- **Kept:** film embed (live on Two Point Oh) and accent colour (Adelante,
+  DumpStat).
+
 ---
 
 ## Left on purpose

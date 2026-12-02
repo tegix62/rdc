@@ -343,24 +343,15 @@ check(
   !csGroups.some((g) => ['tile', 'credits', 'seo', 'legacy'].includes(g.name)),
 )
 
-// Legacy fields show only while they hold something, so nothing stored
-// becomes uneditable before stage 4 moves it.
-const LEGACY = ['body', 'servicesRendered', 'merchGrid', 'flyerGrid', 'processGrid', 'filmEmbed']
-const filled = (n) => (n === 'filmEmbed' ? 'https://youtu.be/x' : [{_key: 'a'}])
-const legacyWrong = LEGACY.filter((n) => {
-  const f = csFields.get(n)
-  if (typeof f?.hidden !== 'function') return true
-  const h = (document, value) => f.hidden({document, value})
-  const groups = Array.isArray(f.group) ? f.group : [f.group]
-  return !(
-    h(asStudy, undefined) === true &&
-    h(asStudy, n === 'filmEmbed' ? '' : []) === true &&
-    h(asStudy, filled(n)) === false &&
-    h(asGrid, filled(n)) === true &&
-    groups.length === 1 && groups[0] === 'details'
-  )
-})
-check('legacy fields show only when they hold something', legacyWrong.length === 0, legacyWrong.join(', ') || LEGACY.join(', '))
+// Legacy fields (stage 4): Webflow-import text and grids that the site shows
+// on no project. Hidden in Studio for good; their stored data is left alone
+// (clearing it would rewrite ~70 documents for no visible change).
+const LEGACY = ['body', 'servicesRendered', 'merchGrid', 'flyerGrid', 'processGrid']
+check('legacy fields are hidden for good', LEGACY.every((n) => csFields.get(n)?.hidden === true), LEGACY.filter((n) => csFields.get(n)?.hidden !== true).join(', ') || LEGACY.join(', '))
+// Removed in stage 4: empty in every document, and Tags had no documents.
+check('the empty hero uploads and merch placement are gone', ['heroVideoFile', 'heroVideoWebm', 'heroVideoSrc', 'merchPlacement'].every((n) => !csFields.has(n)))
+check('the Tag type is gone', !byName.has('tag'))
+check('no empty fieldset is left behind', !(csType?.fieldsets ?? []).some((f) => f.name === 'heroUploads'))
 
 // --- stage 1 block menus ------------------------------------------------------
 /*

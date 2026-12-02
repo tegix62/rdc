@@ -218,11 +218,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const look = readFileSync(path.join(root, 'studio/components/StudioLook.tsx'), 'utf8')
   check(
     'Publish is solid navy when it can be pressed',
-    /\[data-testid="action-publish"\]:not\(\[data-disabled="true"\]\):not\(:disabled\)\s*\{[^}]*background:\s*#002885/.test(look),
+    /\[data-testid="action-publish"\]:not\(\[data-ui="MenuItem"\]\):not\(\[data-disabled="true"\]\):not\(:disabled\)\s*\{[^}]*background:\s*#002885/.test(look),
   )
   check(
     'and pale with an outline when it cannot',
-    /\[data-testid="action-publish"\]\[data-disabled="true"\][^{]*\{[^}]*opacity:\s*0?\.\d+/.test(look),
+    /\[data-testid="action-publish"\]:not\(\[data-ui="MenuItem"\]\)\[data-disabled="true"\][^{]*\{[^}]*opacity:\s*0?\.\d+/.test(look),
   )
 }
 

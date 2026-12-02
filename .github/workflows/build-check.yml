@@ -151,6 +151,7 @@ jobs:
       - run: node scripts/test-row-text.mjs
       - run: node scripts/test-field-usage.mjs
       - run: node scripts/test-stage4-convert.mjs
+      - run: node scripts/test-legacy-not-rendered.mjs
 
       # The homepage grid's row arithmetic. Its only symptom when wrong is a
       # homepage that looks slightly ragged, which nobody files a bug for - they

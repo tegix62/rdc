@@ -110,15 +110,20 @@ Measured first, with a count that downloads no pictures
 
 - **Tags** (`tag` type): zero documents, nothing pointing at one, no purpose
   ever documented. Removed.
-- **Empty everywhere, removed from Studio:** the three alternative hero-video
-  uploads (`heroVideoSrc`, `heroVideoFile`, `heroVideoWebm`) and merch
-  front/back (`merchPlacement`). The site's code still reads them harmlessly.
+- **Empty everywhere, removed from Studio:** the two slow Sanity uploads for
+  a hero video (`heroVideoFile`, `heroVideoWebm`). The site's code still
+  reads them harmlessly. `heroVideoSrc` (the self-hosted R2 video link, for a
+  hero or a piece that is a video) and `merchPlacement` (the manual fix for a
+  mis-sorted merch tile) were removed too, then restored after the review:
+  empty, but features Chris asked for.
 - **Legacy fields hidden for good:** `body`, `servicesRendered`, `merchGrid`,
   `flyerGrid`, `processGrid`. Webflow-import leftovers: four projects hold
   content in them, and the site shows it on none (it draws them only for a
   project with no page-builder blocks). Their data is left in place, since
   clearing it would rewrite ~70 documents for no visible change; the backup
-  holds it either way.
+  holds it either way. The project page no longer draws them either (it did
+  for a project with no page-builder blocks), so nothing reaches the site
+  that Studio cannot show (`scripts/test-legacy-not-rendered.mjs`).
 - **Retired blocks converted, as drafts:** six documents (Adelante Barbell
   Club, Hug a Mug, Chateau Seven, and the Collage, MS Paint and Video pages)
   had their full image, two-up, three-up, image + text and video blocks

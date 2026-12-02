@@ -393,6 +393,35 @@ export default defineType({
         'fill. Left empty it is inferred, so work already tagged with an Asset ' +
         'Type needs no re-entry.',
     }),
+    /*
+      Where the piece sits in the Merch & Apparel view: the simple mockups
+      first, other angles and scenes after. Inferred from the picture - a
+      garment cut out on transparency leads - so this is only for the
+      exceptions, the way Tile Layout above is. The one known exception on
+      the day this was added: Two Point Oh's Luna Tee, a flat tee on a solid
+      grey ground. See merchPlacement() in src/lib/tiles.ts.
+
+      Hidden unless the piece is Merch & Apparel, where it means nothing.
+    */
+    defineField({
+      name: 'merchPlacement',
+      title: 'Merch View - front or back',
+      type: 'string',
+      group: ['piece', 'details'],
+      fieldset: 'tileOptions',
+      hidden: ({document}) => document?.category !== 'Merch & Apparel',
+      options: {
+        list: [
+          {title: 'Front - a single mockup, shown first', value: 'lead'},
+          {title: 'Back - other angles, scenes and details', value: 'later'},
+        ],
+        layout: 'radio',
+      },
+      description:
+        'Only needed when it is sorted wrong. Left empty, a garment on a ' +
+        'transparent background goes to the front and anything with a ' +
+        'background - a photo, a scene, a detail shot - goes to the back.',
+    }),
     imageSpec({
       name: 'archiveMark',
       title: 'Archive Mark - hand-drawn B&W alternate',
@@ -435,6 +464,38 @@ export default defineType({
         'A YouTube or Vimeo link. On a project page it plays as the page hero ' +
         'INSTEAD of Main Project Image. On a grid item, the piece is this video. ' +
         'For a video further down a project page, use the Page Builder.',
+    }),
+    /*
+      THE SELF-HOSTED HERO, which the template has been reading for months
+      from fields that existed in no schema.
+
+      work/[slug].astro reads heroVideoFile, heroVideoWebm and
+      heroVideoPlayback, and none of the three was declared anywhere - so a
+      hero video set as an uploaded file would render on the page with no
+      field in Studio to edit it through. Undeclared is also unsettable, so
+      in practice the branch was simply dead.
+
+      heroVideoSrc is new, and it is the one that matters. `heroVideo` above
+      is a url, and Video.astro only treats a source as self-hosted when it
+      arrives as an uploaded file or through the videoSrc prop - so pasting an
+      R2 link into heroVideo produced no video at all: not an embed, because
+      it is not YouTube or Vimeo, and not a file, because a url is not one.
+      The hero was the only place on the site with no R2 path.
+
+      Same order as a section's video block: the R2 field first as the one to
+      reach for, the slow Sanity uploads folded behind it.
+    */
+    defineField({
+      name: 'heroVideoSrc',
+      title: 'Or a self-hosted video (R2)',
+      type: 'url',
+      group: ['piece', 'details'],
+      fieldset: 'hero',
+      components: {input: VideoUpload},
+      description:
+        'Drop a video or paste a URL. Uploads go straight to R2 - no Sanity ' +
+        'upload stalls. Use this for a short silent loop; use the YouTube or ' +
+        'Vimeo field above for anything long or with sound.',
     }),
     defineField({
       name: 'heroVideoPlayback',

@@ -350,7 +350,11 @@ check(
 const LEGACY = ['body', 'servicesRendered', 'merchGrid', 'flyerGrid', 'processGrid']
 check('legacy fields are hidden for good', LEGACY.every((n) => csFields.get(n)?.hidden === true), LEGACY.filter((n) => csFields.get(n)?.hidden !== true).join(', ') || LEGACY.join(', '))
 // Removed in stage 4: empty in every document, and Tags had no documents.
-check('the empty hero uploads and merch placement are gone', ['heroVideoFile', 'heroVideoWebm', 'heroVideoSrc', 'merchPlacement'].every((n) => !csFields.has(n)))
+check('the two slow Sanity hero uploads are gone', ['heroVideoFile', 'heroVideoWebm'].every((n) => !csFields.has(n)))
+// Restored after the stage 4 review: empty, but features Chris asked for -
+// the self-hosted (R2) video link for a hero or a video piece, and the
+// manual fix for a mis-sorted merch tile.
+check('the self-hosted video link and merch placement stay', csFields.has('heroVideoSrc') && csFields.has('merchPlacement'))
 check('the Tag type is gone', !byName.has('tag'))
 check('no empty fieldset is left behind', !(csType?.fieldsets ?? []).some((f) => f.name === 'heroUploads'))
 

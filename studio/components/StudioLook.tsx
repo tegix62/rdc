@@ -34,15 +34,15 @@ const HouseStyle = createGlobalStyle`
     solid navy, white words, and the one heavy edge in the Studio. Nothing to
     publish (or publishing blocked): pale and outlined, no heavy edge.
   */
-  [data-testid="action-publish"]:not([data-disabled="true"]):not(:disabled) {
+  [data-testid="action-publish"]:not([data-ui="MenuItem"]):not([data-disabled="true"]):not(:disabled) {
     background: #002885 !important;
     box-shadow: inset 0 -3px 0 #001c5e !important;
   }
-  [data-testid="action-publish"]:not([data-disabled="true"]):not(:disabled) * {
+  [data-testid="action-publish"]:not([data-ui="MenuItem"]):not([data-disabled="true"]):not(:disabled) * {
     color: #ffffff !important;
   }
-  [data-testid="action-publish"][data-disabled="true"],
-  [data-testid="action-publish"]:disabled {
+  [data-testid="action-publish"]:not([data-ui="MenuItem"])[data-disabled="true"],
+  [data-testid="action-publish"]:not([data-ui="MenuItem"]):disabled {
     background: transparent !important;
     box-shadow: inset 0 0 0 1px var(--card-border-color) !important;
     opacity: 0.55;

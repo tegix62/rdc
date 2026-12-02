@@ -66,7 +66,7 @@ export function convertDocument(doc) {
   draft._id = `drafts.${doc._id.replace(/^drafts\./, '')}`
   for (const field of ['sections', 'body']) {
     if (!Array.isArray(doc[field])) continue
-    if (field === 'body' && doc._type === 'caseStudy') continue // the legacy body, cleared below
+    if (field === 'body' && doc._type === 'caseStudy') continue // a project's body is the legacy field, left alone
     let touched = 0
     const next = doc[field]
       .map((b) => {

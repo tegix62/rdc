@@ -1460,10 +1460,12 @@ if (emptyFilters.length > 0) {
         el.classList.remove('is-row-end');
       });
       for (const el of rows.justify) {
-        el.classList.remove('is-justified');
+        el.classList.remove('is-justified', 'is-cropped', 'is-held');
+        el.inert = false;
         el.style.removeProperty('width');
         el.style.removeProperty('--jar');
       }
+      grid.querySelectorAll<HTMLElement>('.pf-card__more').forEach((el) => (el.textContent = ''));
       rows.justify = [];
       // Pieces the merch view revealed for a gather go back to hidden at the
       // next arrange() - restoreOrder's on close, the next gather's on a new
@@ -1800,8 +1802,9 @@ if (emptyFilters.length > 0) {
         */
         // Not for a shirt's own set (no project): there are no rows to join,
         // and the shot belongs right beside its shirt - tested 143-228px away.
-        const foldNear =
-          !view && !window.matchMedia('(max-width: 48rem)').matches && !isShirtSet(projectOf(item));
+        // Phones fold them in too since the zones (December 2026): the shots
+        // lead the phone's rows instead of hugging the shirt (styles/phone.ts).
+        const foldNear = !view && !isShirtSet(projectOf(item));
         const near = foldNear ? [] : nearAll;
         /*
           THE PROJECT'S BLOCK, ABOVE THE SHIRT.

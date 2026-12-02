@@ -61,7 +61,16 @@ const {total, hardFailures} = await import(
 
 const browser = await chromium.launch()
 
+// One retry: a page that fails to load once (a server mid-deploy) shouldn't sink a run of a hundred openings.
 async function freshPage(w, h, view) {
+  try {
+    return await openPage(w, h, view)
+  } catch {
+    return await openPage(w, h, view)
+  }
+}
+
+async function openPage(w, h, view) {
   const ctx = await browser.newContext({viewport: {width: w, height: h}})
   // Playwright wraps an init script in a function, so the bundle's var has to be put on window by hand.
   await ctx.addInitScript(`${scoreSource}\nwindow.__gatherScore = __gatherScore;`)

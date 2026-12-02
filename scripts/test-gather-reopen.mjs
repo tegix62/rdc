@@ -112,7 +112,15 @@ for (const shuffle of [false, true]) {
         const b = new Set(sigB.split(';'))
         return `fresh only: ${[...a].filter((x) => !b.has(x)).slice(0, 3).join(' ')} | reopened only: ${[...b].filter((x) => !a.has(x)).slice(0, 3).join(' ')}`
       }
-      check(`${label} reopens the same`, sigA === sigB && sigA.length > 0, sigA === sigB ? '' : diff())
+      // Within a pixel: an opened piece loads a sharper picture whose box can round a fraction of a
+      // pixel differently, and that fraction can surface as 1px further down its column. The bug this
+      // guards against moved whole sets sideways or by 12px.
+      const near = (x, y) => {
+        const pa = x.split(';').map((r) => r.split(','))
+        const pb = new Map(y.split(';').map((r) => { const f = r.split(','); return [f[0], f.slice(1).map(Number)] }))
+        return pa.length === pb.size && pa.every(([id, ...v]) => pb.has(id) && v.every((n, i) => Math.abs(Number(n) - pb.get(id)[i]) <= 1))
+      }
+      check(`${label} reopens the same`, sigA.length > 0 && near(sigA, sigB), near(sigA, sigB) ? '' : diff())
     } catch (e) {
       check(`${label} could be opened`, false, String(e.message ?? e).split('\n')[0].slice(0, 100))
     }

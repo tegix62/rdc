@@ -8,6 +8,10 @@
   state.minCols  rows never go in a stretch narrower than this many columns
 */
 import {MERCH_FILTER} from './constants';
+import {hardFailures, measure, total} from './score';
+import {styleFor} from './styles/index';
+import {phoneStyle} from './styles/phone';
+import type {Piece, StyleInput, StyleOutput} from './styles/types';
 
 export function createRows(iso: any, getView: () => string | null) {
   const state = {justify: [] as HTMLElement[], minCols: 2};
@@ -464,6 +468,21 @@ export function createRows(iso: any, getView: () => string | null) {
     return {
       bottom: top + total,
       foot,
+      // As data, so it can be scored beside a style (THE ALL VIEW'S STYLES, below).
+      placements: () => {
+        const out: {el: HTMLElement; x: number; y: number; w: number; h: number}[] = [];
+        let y = top;
+        for (const row of rows) {
+          let x = a * colW;
+          for (const it of row.items) {
+            const w = (row.h - 2 * pad) * it.a + 2 * pad;
+            out.push({el: it.el, x, y, w, h: row.h});
+            x += w;
+          }
+          y += row.h;
+        }
+        return out;
+      },
       apply: () => {
         const out = new Map<HTMLElement, {x: number; y: number}>();
         let y = top;
@@ -484,6 +503,86 @@ export function createRows(iso: any, getView: () => string | null) {
     };
   };
 
+  /*
+    THE ALL VIEW'S STYLES (docs/superpowers/specs/2026-12-02-gather-styles-design.md).
+    Desktop: the side beside the opened piece filled edge to edge, boxes
+    bending a little (styles/rows.ts) - laid only when the scorecard says it
+    beats today's planners, so it can never make a gather worse. Phone: the
+    zones (styles/phone.ts), which Chris chose over today's phone rows.
+
+    styleInput reads the gather into plain numbers; null where the side is
+    not one clean rectangle (the same test planBand makes), and then today's
+    planners carry on alone.
+  */
+  const pieceOf = (el: HTMLElement): Piece => {
+    const img = el.querySelector('.pf-item__img');
+    const kind = (['merch', 'mark', 'other'] as const)[rowKind(el)];
+    return {
+      id: el.dataset.piece ?? '',
+      aspect: Number(img?.getAttribute('width')) / Number(img?.getAttribute('height')),
+      kind,
+      ring: el.dataset.ring === '1' ? 1 : 2,
+      clear: kind === 'merch' && el.dataset.merch === 'lead',
+      group: el.dataset.group || titleGroup(el),
+    };
+  };
+  // A sub-brand's guess when Studio has none: the first word of the piece's own title, the project's name trimmed off.
+  const titleGroup = (el: HTMLElement) => {
+    const project = (el.querySelector('.pf-item__jump-label')?.textContent ?? '').replace(/[\u200b-\u200f\u2060-\u2064\ufeff]/g, '').trim();
+    let t = (el.querySelector('.pf-item__img')?.getAttribute('alt') ?? '').trim();
+    for (const w of [project, project.split(/[ ,]+/)[0]]) if (w && t.toLowerCase().startsWith(w.toLowerCase())) t = t.slice(w.length);
+    return t.replace(/^[\s\-\u2013\u2014:|]+/, '').split(/\s+/)[0]?.toLowerCase() || undefined;
+  };
+  const styleInput = (els: HTMLElement[], m: any, pad: number) => {
+    const opened = m.__pfOpened as {col: number; span: number; y: number; h: number} | undefined;
+    const colW: number = m.columnWidth;
+    const n: number = m.cols;
+    if (!opened || els.some((el) => !el.dataset.piece)) return null;
+    const pieces = els.map(pieceOf);
+    if (opened.span >= n) {
+      // Phone: the full width under the block, about 55% of the screen for the set.
+      const y = Math.max(...m.colYs);
+      return {phone: true, a: 0, b: n - 1, input: {space: {x: 0, y, w: n * colW, foot: y + 0.55 * window.innerHeight}, colW, pad, viewportFoot: y + 0.55 * window.innerHeight, ceiling: 0, pieces, seed: ''} as StyleInput};
+    }
+    const left = [0, opened.col - 1];
+    const right = [opened.col + opened.span, n - 1];
+    const [a, b] = right[1] - right[0] >= left[1] - left[0] ? right : left;
+    if (b - a + 1 < 2) return null;
+    const tops = m.colYs.slice(a, b + 1);
+    const top = Math.max(...tops);
+    if (top - Math.min(...tops) > 8) return null;
+    const foot = opened.y + opened.h;
+    // The window's limit, never above the piece's own foot.
+    const viewportFoot = Math.max(opened.y + window.innerHeight - 160, foot);
+    return {phone: false, a, b, input: {space: {x: a * colW, y: top, w: (b - a + 1) * colW, foot}, colW, pad, viewportFoot, ceiling: 0.5 * opened.h, pieces, seed: ''} as StyleInput};
+  };
+  const seat = (m: any, els: HTMLElement[], si: NonNullable<ReturnType<typeof styleInput>>, o: StyleOutput) => {
+    const out = new Map<HTMLElement, {x: number; y: number}>();
+    const byId = new Map(els.map((el) => [el.dataset.piece ?? '', el]));
+    const pad = si.input.pad;
+    for (const p of o.placements) {
+      const el = byId.get(p.id);
+      if (!el) continue;
+      el.style.width = `${p.w}px`;
+      // The box's own shape; a crop (cover) or air around the picture (contain).
+      el.style.setProperty('--jar', String(Math.max(1, p.w - 2 * pad) / Math.max(1, p.h - 2 * pad)));
+      if (p.fit === 'cover') el.classList.add('is-cropped');
+      out.set(el, {x: p.x, y: p.y});
+    }
+    for (const id of o.hidden) {
+      const el = byId.get(id);
+      if (!el) continue;
+      el.classList.add('is-held');
+      el.inert = true;
+      out.set(el, {x: si.input.space.x, y: si.input.space.y});
+    }
+    const more = document.querySelector('#pf-grid .pf-item.is-card .pf-card__more');
+    if (more) more.textContent = o.hidden.length ? `+${o.hidden.length}` : '';
+    const end = Math.max(si.input.space.y, ...o.placements.map((p) => p.y + p.h));
+    for (let c = si.a; c <= si.b; c++) m.colYs[c] = end;
+    return out;
+  };
+
   const planJustified = (m: any) => {
     const out = new Map<HTMLElement, {x: number; y: number}>();
     const els = state.justify.filter((el) => el.isConnected);
@@ -491,8 +590,15 @@ export function createRows(iso: any, getView: () => string | null) {
     const colW: number = m.columnWidth;
     const n: number = m.cols;
     const pad = parseFloat(getComputedStyle(els[0]).paddingLeft) || 0;
+    const tidy = !getView() && !!document.getElementById('pf-grid')?.classList.contains('is-tidy');
+    const si = tidy ? styleInput(els, m, pad) : null;
+    // Phone: the zones (Chris chose them over these rows); held to the scorecard's hard rules all the same.
+    if (si?.phone) {
+      const zones = phoneStyle(si.input);
+      if (!hardFailures(measure(si.input, zones)).length) return seat(m, els, si, zones);
+    }
     // The tidy's planner, where it can fill the band (FILL THE BAND, KIND BY KIND) - laid below if it beats this one.
-    const band = !getView() && document.getElementById('pf-grid')?.classList.contains('is-tidy') ? planBand(els, m, pad) : null;
+    const band = tidy ? planBand(els, m, pad) : null;
     const opened = m.__pfOpened as {span: number; y: number; h: number} | undefined;
     let plan = simulateRows(els, m.colYs, colW, n, pad, colW);
     if (opened && opened.span < n) {
@@ -553,10 +659,24 @@ export function createRows(iso: any, getView: () => string | null) {
       foot - running past it counted three times over - so the tidy can
       only ever fill the band better than before, never worse.
     */
-    if (band) {
+    const bandWins = !!band && (() => {
       const miss = (bottom: number) => (bottom <= band.foot ? band.foot - bottom : 3 * (bottom - band.foot));
-      if (miss(band.bottom) <= miss(plan.bottom)) return band.apply();
+      return miss(band.bottom) <= miss(plan.bottom);
+    })();
+    // Desktop: the All view's style against what today's planners would lay - laid only if it scores better.
+    const style = si && !si.phone ? styleFor('all') : null;
+    if (si && style) {
+      const today = (bandWins ? band!.placements() : plan.rows.flatMap((row) => {
+        let x = row.x;
+        return row.items.map((r) => { const w = (row.h - 2 * pad) * r.a + 2 * pad; const p = {el: r.el, x, y: row.top, w, h: row.h}; x += w; return p });
+      })).map((p) => ({id: p.el.dataset.piece ?? '', x: p.x, y: p.y, w: p.w, h: p.h}));
+      const mine = style(si.input);
+      const scoreOf = (o: StyleOutput) => { const mm = measure(si.input, o); return {total: total(mm), hard: hardFailures(mm).length} };
+      const a = scoreOf(mine);
+      const b = scoreOf({placements: today, hidden: []});
+      if (!a.hard && (b.hard || a.total < b.total - 1e-6)) return seat(m, els, si, mine);
     }
+    if (bandWins) return band!.apply();
     for (const row of plan.rows) {
       let x = row.x;
       for (const r of row.items) {

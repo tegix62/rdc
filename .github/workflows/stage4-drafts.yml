@@ -34,4 +34,9 @@ jobs:
           STAGE4_WRITE: ${{ contains(github.event.head_commit.message, '[stage4-write]') && '1' || '0' }}
       - name: Publish to the run summary
         if: always()
-        run: { echo '```'; cat stage4.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          {
+            echo '```'
+            cat stage4.txt 2>/dev/null
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

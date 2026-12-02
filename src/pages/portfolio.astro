@@ -571,16 +571,28 @@ if (emptyFilters.length > 0) {
     /*
       Shelves belong to one gather and must not outlive it.
 
-      Unlike __pfCol, which only ever sits on the expanded tile, a shelf
-      flag is also set on the first tile AFTER the set - an ordinary tile
-      that is not expanded and would therefore be missed by the two
-      places that clear __pfCol. A stale flag means a column-levelling
-      seam across a grid that has no set in it, which would look like a
-      layout bug with no cause anywhere near it.
+      A shelf flag is also set on the first tile AFTER the set - an
+      ordinary tile that is not expanded. A stale flag means a
+      column-levelling seam across a grid that has no set in it, which
+      would look like a layout bug with no cause anywhere near it.
+
+      AND THE COLUMN HINTS. __pfCol once sat only on the expanded tile, and
+      the two places that collapse it cleared it there. The shared gather
+      also pins the project's block and the phone's end button to columns,
+      and nothing cleared those: after a close the block kept its column,
+      masonry seated it there in the resting grid, and every tile after it
+      moved one slot. Measured December 2026: a piece opened after another
+      had been opened and closed came out differently 10 times in 10 - the
+      whole set on the other side (where it opens follows where the tile
+      sits), or 12px lower. Cleared here with the rest of the gather's
+      marks - except on the tile that is open: gather() calls this after
+      the click has recorded that tile's column, and the old gather (Ink
+      mode) still seats the tile by it. Collapsing clears that one.
     */
     const clearShelves = () => {
       for (const el of grid.querySelectorAll<HTMLElement>('.pf-item')) {
         delete (el as any).__pfClear;
+        if (!el.classList.contains('is-expanded')) delete (el as any).__pfCol;
         // The merch gather's roles belong to the same gather as its shelf.
         delete (el as any).__pfRole;
         delete (el as any).__pfKind;

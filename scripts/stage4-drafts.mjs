@@ -8,6 +8,8 @@
   drafts: the live site changes only when Chris publishes each in Studio,
   after comparing it on the preview site.
 
+  First written 2 December 2026 (six documents), after a preview run.
+
   Usage (run by .github/workflows/stage4-drafts.yml):
     SANITY_API_TOKEN=... node scripts/stage4-drafts.mjs          preview only
     SANITY_API_TOKEN=... STAGE4_WRITE=1 node scripts/stage4-drafts.mjs

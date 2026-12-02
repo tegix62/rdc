@@ -1471,6 +1471,7 @@ if (emptyFilters.length > 0) {
       revealed.clear();
       grid.querySelectorAll('.pf-item.is-minor').forEach((el) => el.classList.remove('is-minor'));
       grid.querySelectorAll('.pf-item.is-near').forEach((el) => el.classList.remove('is-near'));
+      grid.querySelectorAll<HTMLElement>('.pf-item[data-ring]').forEach((el) => delete el.dataset.ring);
       grid.querySelectorAll<HTMLElement>('.pf-item.is-card').forEach((el) => {
         el.classList.remove('is-card', 'is-card--beside', 'is-card--before');
         el.style.removeProperty('--card-span');
@@ -1930,6 +1931,13 @@ if (emptyFilters.length > 0) {
         }
         packed = [...near, ...rest];
         roles = {near, rest};
+        /*
+          THE RINGS, marked for every view's style (src/scripts/portfolio/
+          styles/): 1 for the opened piece's own shots, 2 for the rest of
+          its project. In the All view the shots are folded into the rows
+          above, so the mark is the only thing that still says which they are.
+        */
+        for (const el of packed) el.dataset.ring = nearAll.includes(el) ? '1' : '2';
         /*
           THE SET ENDS ON A BUTTON, on a phone. Chris, on the More Kilos tee:
           "the bottom has very few assets, I guess, so it looks a little

@@ -13,12 +13,13 @@
   unchanged. Its refinement is its own round, like Brand Identity's and
   Projects'.
 */
+import {rowsStyle} from './rows';
 import type {Style} from './types';
 
 export type ViewName = 'all' | 'merch';
 
 const STYLES: Record<ViewName, Style | null> = {
-  all: null,
+  all: rowsStyle,
   merch: null,
 };
 

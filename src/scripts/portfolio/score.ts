@@ -53,7 +53,8 @@ const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.l
 export function measure(input: StyleInput, output: StyleOutput): Measures {
   const {space, colW, viewportFoot} = input;
   const ps = output.placements;
-  const sideH = Math.max(0, space.foot - space.y);
+  // The side ends where the set may end: the piece's foot, or the window's limit if that comes first.
+  const sideH = Math.max(0, Math.min(space.foot, viewportFoot) - space.y);
   const sideArea = space.w * sideH;
   const inside = (p: Placement) =>
     p.x >= space.x - 2 && p.x + p.w <= space.x + space.w + 2 && p.y >= space.y - 2 && p.y + p.h <= space.foot + 2;

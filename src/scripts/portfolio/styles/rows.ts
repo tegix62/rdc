@@ -1,182 +1,163 @@
 /*
-  THE ALL VIEW'S STYLE: THE SIDE, FILLED BY RING.
+  THE ALL VIEW'S DESKTOP STYLE: THE SIDE, FILLED EDGE TO EDGE.
 
-  Chris, with the Merch view's principle in hand - size and distance follow
-  a piece's relationship to the opened one - chose rows for the All view,
-  and set its edges: "No above or beneath. Just populating the side
-  fully." So every piece of the project goes in the side beside the opened
-  piece, between the project's block and the piece's foot, and nowhere
-  else.
+  Chris set the edges ("No above or beneath. Just populating the side
+  fully") and then chose this layout from mockups of every option on the
+  live page with real pictures: rows that reach every edge, no boxes drawn.
 
-  The rows are today's (planBand in ../rows.ts): each kind - merch,
-  wordmarks, the rest - breaks into one to five rows, every piece its own
-  shape, each row as tall as it can be while running flush across the side.
-  What changes:
+  WHY BOXES BEND. With the opened piece fixed, its side fixed and every
+  piece keeping its exact shape, the shapes almost never add up to the side,
+  and the leftover shows as white - the gaps Chris kept pointing at. So a
+  piece's box may differ a little from its picture:
 
-  - GROW TO FILL. A small project's pieces grow until the side is full,
-    up to a ceiling the caller sets (half the opened piece: a shirt's own
-    shot is half a shirt in the Merch view). The old size cap left Chateau
-    Seven's two pieces in the top third of the side.
-  - RING ORDER. The opened piece's own shots come first in their kind, and
-    their row is never shorter than the rest's (the scorecard counts it).
-  - NO LONE LAST ROW. A kind's other pieces may be reordered by shape, so
-    the rows land near flush; a last row under 60% of the width costs
-    extra. Hug a Mug's last row was two pieces in 27% of the width.
-  - "+N". When the side can't hold the whole project at a legible size - a
-    short, wide piece beside DumpStat's 28 - pieces are held back from the
-    end of the order (the opened piece's own shots last), and the caller
-    counts them on the block's button. The project page has them all.
+    a logo or wordmark   whole, with air around it - never cropped (Chris)
+    a transparent mockup whole, with air around it
+    anything else        cropped up to about a fifth (Chris: real-life
+                         photography may crop, "12%, more if you have to";
+                         Studio's focus point steers it)
 
-  Pure: plain numbers in, placements out, the same every time. The
-  candidates are judged by the scorecard (../score.ts), the same judge that
-  then compares this style with today's planners.
+  Every way of breaking the pieces into up to six rows is tried. Each row
+  is stretched to the side's width, the rows' heights follow their natural
+  heights scaled so together they are exactly the side's height, and each
+  box bends as little as it can within its limits to make that work. The
+  way that bends least - a crop costs more than air - and keeps the rows
+  most even wins.
+
+  KIND ORDER HOLDS. The opened piece's own shots and merch come first and
+  their rows are never shorter than the rest's; logos and wordmarks sit in
+  rows of their own, each sub-brand's together, not scattered between
+  photographs (Chris, on DumpStat's offshoot brands).
+
+  Pure: plain numbers in, placements out, the same every time.
 */
-import {FLOOR, measure, total} from '../score';
+import {FLOOR} from '../score';
 import type {Piece, Placement, StyleInput, StyleOutput} from './types';
 
-const ROW_BOX_MAX = 1.5;
-const MAX_ROWS = 5;
-const SHORT_LAST_ROW = 0.6;
+const MAX_ROWS = 6;
+const ZONES = ['lead', 'work', 'marks'] as const;
+type Zone = (typeof ZONES)[number];
 
-type Item = Piece & {a: number};
-type Row = {items: Item[]; h: number};
+type Item = Piece & {a: number; lo: number; hi: number; fit: 'cover' | 'contain'; weight: number; z: Zone};
 
-const aspectOf = (p: Piece) => Math.min(ROW_BOX_MAX, Number.isFinite(p.aspect) && p.aspect > 0 ? p.aspect : 1);
+const aspectOf = (p: Piece) => (Number.isFinite(p.aspect) && p.aspect > 0 ? p.aspect : 1);
 
-/** Runs of one kind, in order; a single piece joins its neighbour's run (as planBand does). */
-const runsOf = (items: Item[]): Item[][] => {
-  const runs: Item[][] = [];
-  for (const it of items) {
-    const last = runs[runs.length - 1];
-    if (last && last[0].kind === it.kind) last.push(it);
-    else runs.push([it]);
-  }
-  for (let i = 0; i < runs.length; i++)
-    if (runs.length > 1 && runs[i].length < 2) {
-      const into = i < runs.length - 1 ? i + 1 : i - 1;
-      if (into > i) runs[into].unshift(...runs[i]);
-      else runs[into].push(...runs[i]);
-      runs.splice(i, 1);
-      i--;
-    }
-  return runs;
+export const zoneOf = (p: Piece): Zone => p.zone ?? (p.kind === 'mark' ? 'marks' : p.ring === 1 || p.kind === 'merch' ? 'lead' : 'work');
+
+/** How far a piece's box may bend, and what the bending looks like. */
+const limits = (p: Piece): Pick<Item, 'lo' | 'hi' | 'fit' | 'weight'> => {
+  const a = aspectOf(p);
+  if (p.kind === 'mark') return {lo: Math.min(a, 1) * 0.6, hi: Math.max(a * 2.2, 2.5), fit: 'contain', weight: 1};
+  if (p.clear) return {lo: a * 0.7, hi: a * 1.6, fit: 'contain', weight: 1};
+  return {lo: a * 0.8, hi: a * 1.25, fit: 'cover', weight: 2};
 };
 
-/** Each run's own shots first, then the rest in the given order of shapes. */
-const ordered = (run: Item[], order: 'given' | 'asc' | 'desc'): Item[] => {
-  const own = run.filter((it) => it.ring === 1);
-  const rest = run.filter((it) => it.ring !== 1);
-  if (order !== 'given') rest.sort((x, y) => (order === 'asc' ? x.a - y.a : y.a - x.a) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
-  return [...own, ...rest];
+/** Lead, then work, then marks; the opened piece's own shots first; marks by sub-brand, the gather's order otherwise. */
+export const ordered = (pieces: Piece[]): Item[] => {
+  const items: Item[] = pieces.map((p) => ({...p, a: aspectOf(p), ...limits(p), z: zoneOf(p)}));
+  // Fewer than three marks don't make rows of their own: a lone wordmark's row would tower. They sit with the work, still uncropped.
+  if (items.filter((it) => it.z === 'marks').length < 3 && items.some((it) => it.z !== 'marks'))
+    for (const it of items) if (it.z === 'marks') it.z = 'work';
+  const rank = (it: Item) => ZONES.indexOf(it.z);
+  return items
+    .map((it, i) => ({it, i}))
+    .sort(
+      (x, y) =>
+        rank(x.it) - rank(y.it) ||
+        (x.it.z === 'lead' ? x.it.ring - y.it.ring : 0) ||
+        (x.it.z === 'marks' ? (x.it.group ?? '￿').localeCompare(y.it.group ?? '￿') : 0) ||
+        x.i - y.i,
+    )
+    .map(({it}) => it);
 };
+
+type Laid = {from: number; to: number; h: number; b: number[]};
 
 export function rowsStyle(input: StyleInput): StyleOutput {
-  const {space, colW, pad, ceiling} = input;
+  const {space, pad, colW} = input;
   const W = space.w;
   const H = Math.min(space.foot, input.viewportFoot) - space.y;
-  const all: Item[] = input.pieces.map((p) => ({...p, a: aspectOf(p)}));
-  const floorOf = (it: Item) => FLOOR[it.kind] * colW;
-  const flushH = (items: Item[]) => (W - 2 * pad * items.length) / items.reduce((s, it) => s + it.a, 0) + 2 * pad;
+  const all = ordered(input.pieces);
 
-  // Every way of breaking a run into one to five rows, each row flush or at the ceiling, none under the floor.
-  const ways = (run: Item[]): Row[][] => {
-    const out: Row[][] = [];
-    const rows: Row[] = [];
+  const solve = (items: Item[]): Laid[] | null => {
+    const n = items.length;
+    let best: {cost: number; rows: Laid[]} | null = null;
+    const cuts: [number, number][] = [];
+    // The lead's rows may be given extra height (natural heights alone can leave merch a few px short of the rest).
+    const judge = () => { for (const boost of [1, 1.1, 1.25, 1.4]) judgeWith(boost) };
+    const judgeWith = (boost: number) => {
+      const f = cuts.map(([from, to]) => ((W - 2 * pad * (to - from)) / items.slice(from, to).reduce((s, it) => s + it.a, 0) + 2 * pad) * (items.slice(from, to).some((it) => it.z === 'lead') ? boost : 1));
+      const k = H / f.reduce((s, x) => s + x, 0);
+      let cost = 0;
+      const rows: Laid[] = [];
+      for (let r = 0; r < cuts.length; r++) {
+        const [from, to] = cuts[r];
+        const row = items.slice(from, to);
+        const h = f[r] * k;
+        if (h < Math.max(...row.map((it) => FLOOR[it.kind] * colW)) - 0.5) return;
+        const inner = h - 2 * pad;
+        const target = (W - 2 * pad * row.length) / inner;
+        const sum = row.reduce((s, it) => s + it.a, 0);
+        const lo = row.reduce((s, it) => s + it.lo, 0);
+        const hi = row.reduce((s, it) => s + it.hi, 0);
+        // As far as the row's boxes can bend toward the side's width. Past what they can give, a row
+        // that is too wide would run off the side (not a way at all); one too narrow ends short, and pays.
+        const want = Math.min(hi, Math.max(lo, target));
+        const gap = (target - want) * inner;
+        if (gap < -1) return;
+        cost += (30 * Math.max(0, gap)) / W;
+        const grow = want >= sum;
+        const lam = grow ? (hi > sum ? (want - sum) / (hi - sum) : 0) : sum > lo ? (sum - want) / (sum - lo) : 0;
+        const b = row.map((it) => (grow ? it.a + lam * (it.hi - it.a) : it.a - lam * (it.a - it.lo)));
+        b.forEach((x, i) => (cost += row[i].weight * Math.abs(Math.log(x / row[i].a))));
+        rows.push({from, to, h, b});
+      }
+      // The opened piece's own shots and merch are never shorter than the rest.
+      const leadH = rows.filter((r) => items.slice(r.from, r.to).some((it) => it.z === 'lead')).map((r) => r.h);
+      const restH = rows.filter((r) => items.slice(r.from, r.to).every((it) => it.z !== 'lead')).map((r) => r.h);
+      if (leadH.length && restH.length && Math.min(...leadH) < Math.max(...restH) - 1) return;
+      const mean = H / rows.length;
+      cost += 0.4 * rows.reduce((s, r) => s + Math.log(r.h / mean) ** 2, 0);
+      if (!best || cost < best.cost - 1e-9) best = {cost, rows};
+    };
     const cut = (from: number) => {
-      if (from === run.length) return void out.push(rows.slice());
-      if (rows.length === MAX_ROWS) return;
-      for (let j = from + 1; j <= run.length; j++) {
-        const items = run.slice(from, j);
-        const h = Math.min(ceiling, flushH(items));
-        if (h < Math.max(...items.map(floorOf)) - 0.5) continue;
-        rows.push({items, h});
-        cut(j);
-        rows.pop();
+      if (from === n) return judge();
+      if (cuts.length === MAX_ROWS) return;
+      for (let to = from + 1; to <= n; to++) {
+        // Marks keep to rows of their own.
+        const row = items.slice(from, to);
+        if (row.some((it) => it.z === 'marks') && row.some((it) => it.z !== 'marks')) break;
+        cuts.push([from, to]);
+        cut(to);
+        cuts.pop();
       }
     };
     cut(0);
-    return out;
+    return best ? (best as {rows: Laid[]}).rows : null;
   };
 
-  const place = (rows: Row[]): Placement[] => {
+  const place = (items: Item[], rows: Laid[]): Placement[] => {
     const out: Placement[] = [];
     let y = space.y;
     for (const row of rows) {
       let x = space.x;
-      for (const it of row.items) {
-        const w = (row.h - 2 * pad) * it.a + 2 * pad;
-        out.push({id: it.id, x, y, w, h: row.h});
+      row.b.forEach((b, i) => {
+        const it = items[row.from + i];
+        const w = (row.h - 2 * pad) * b + 2 * pad;
+        out.push({id: it.id, x, y, w, h: row.h, fit: it.fit});
         x += w;
-      }
+      });
       y += row.h;
     }
     return out;
   };
 
-  /*
-    The runs together: every combination whose rows fit the side's height,
-    the totals kept to the nearest 3px with the fullest rows for each (a
-    DumpStat-sized project has thousands of ways per kind). Then each
-    survivor is scored whole.
-
-    SHRINK TOGETHER TO FIT. Rows that could only be flush or at the
-    ceiling stepped: Two Point Oh's merch and wordmark took 410px of a
-    524px side and five of its eight pieces were held back. So the rows are
-    planned up to three sides tall and then scaled down together until they
-    end at the foot - every row a little narrower than flush, none under
-    its legible floor - the way today's planner shrinks a big project to
-    fit.
-  */
-  const solve = (shown: Item[], order: 'given' | 'asc' | 'desc'): {rows: Row[]; score: number} | null => {
-    const runs = runsOf(shown).map((run) => ordered(run, order));
-    let sums = new Map<number, {rows: Row[]; total: number; beside: number}>([[0, {rows: [], total: 0, beside: 0}]]);
-    for (const run of runs) {
-      const next = new Map<number, {rows: Row[]; total: number; beside: number}>();
-      for (const way of ways(run)) {
-        const wayH = way.reduce((s, r) => s + r.h, 0);
-        const wayBeside = way.reduce((s, r) => s + r.h * (W - place([r]).reduce((t, p) => t + p.w, 0)), 0);
-        for (const sum of sums.values()) {
-          const t = sum.total + wayH;
-          if (t > 3 * H) continue;
-          const key = Math.round(t / 3);
-          const beside = sum.beside + wayBeside;
-          const had = next.get(key);
-          if (!had || beside < had.beside) next.set(key, {rows: [...sum.rows, ...way], total: t, beside});
-        }
-      }
-      sums = next;
-    }
-    let best: {rows: Row[]; score: number} | null = null;
-    for (const sum of [...sums.values()].sort((x, y) => y.total - x.total)) {
-      if (!sum.rows.length) continue;
-      const f = Math.min(1, H / sum.total);
-      const rows = sum.rows.map((r) => ({...r, h: r.h * f}));
-      if (rows.some((r) => r.h < Math.max(...r.items.map(floorOf)) - 0.5)) continue;
-      // The opened piece's own shots are never smaller than the rest: a rule here, not a trade.
-      const ownH = rows.filter((r) => r.items.some((it) => it.ring === 1)).map((r) => r.h);
-      const restH = rows.filter((r) => r.items.every((it) => it.ring !== 1)).map((r) => r.h);
-      if (ownH.length && restH.length && Math.min(...ownH) < Math.max(...restH) - 1) continue;
-      const placements = place(rows);
-      const last = rows[rows.length - 1];
-      const lastFill = placements.filter((p) => last.items.some((it) => it.id === p.id)).reduce((s, p) => s + p.w, 0) / W;
-      const score = total(measure(input, {placements, hidden: []})) + (lastFill < SHORT_LAST_ROW ? 0.5 : 0);
-      if (!best || score < best.score - 1e-9) best = {rows, score};
-    }
-    return best;
-  };
-
-  // Held back from the end of the order, the opened piece's own shots last.
+  // Held back from the end of the order, the opened piece's own shots last, until the rest fits.
   const dropOrder = [...all.filter((it) => it.ring !== 1).reverse(), ...all.filter((it) => it.ring === 1).reverse()];
-  for (let held = 0; held <= all.length; held++) {
+  for (let held = 0; held < all.length; held++) {
     const out = new Set(dropOrder.slice(0, held).map((it) => it.id));
     const shown = all.filter((it) => !out.has(it.id));
-    if (!shown.length) break;
-    let best: {rows: Row[]; score: number} | null = null;
-    for (const order of ['given', 'asc', 'desc'] as const) {
-      const found = solve(shown, order);
-      if (found && (!best || found.score < best.score - 1e-9)) best = found;
-    }
-    if (best) return {placements: place(best.rows), hidden: all.filter((it) => out.has(it.id)).map((it) => it.id)};
+    const rows = solve(shown);
+    if (rows) return {placements: place(shown, rows), hidden: all.filter((it) => out.has(it.id)).map((it) => it.id)};
   }
   return {placements: [], hidden: all.map((it) => it.id)};
 }

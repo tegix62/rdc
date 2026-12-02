@@ -68,6 +68,10 @@ check('order: a ring 1 row shorter than a ring 2 row is broken order', order.m.o
 const kinds = run([piece('m', 'merch'), piece('o', 'other')], [{id: 'm', x: 0, y: 100, w: 100, h: 100}, {id: 'o', x: 0, y: 208, w: 150, h: 150}])
 check('order: merch smaller than other is broken order', kinds.m.orderBroken >= 1, String(kinds.m.orderBroken))
 
+// The side ends where the set may end: at the window's limit when that comes before the piece's foot.
+const cut = measure({...base, viewportFoot: 300, pieces: [piece('a'), piece('b')]}, {placements: [{id: 'a', x: 0, y: 100, w: 400, h: 200}, {id: 'b', x: 400, y: 100, w: 400, h: 200}], hidden: []})
+check('window: the side is measured only down to the window limit', cut.emptyShare === 0, String(cut.emptyShare))
+
 const held = run([piece('a'), piece('b')], [{id: 'a', x: 0, y: 100, w: 400, h: 400}], ['b'])
 check('hidden: held pieces are counted', held.m.hidden === 1)
 

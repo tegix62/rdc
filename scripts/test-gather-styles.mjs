@@ -37,13 +37,19 @@ check('the Merch view keeps its own placement this round (no style yet)', styleF
 check('the All view gathers by the rows style', styleFor('all') === rowsStyle)
 
 /*
-  THE ALL VIEW'S ROWS STYLE. A side 806 wide from y 200 to the opened
-  piece's foot at 690 - the 1440px band beside a tall piece - with 100px
-  columns, 4px tile padding, and a ceiling of 400 (half the piece).
+  THE ALL VIEW'S DESKTOP STYLE (option A, Chris's pick from the mockups). A
+  side 806 wide from y 200 to the opened piece's foot at 690 - the 1440px
+  band beside a tall piece - with 100px columns and 4px tile padding. Rows
+  reach every edge because boxes may bend: photos crop a little, marks and
+  transparent mockups take air, marks are never cropped.
 */
 const side = {space: {x: 0, y: 200, w: 806, foot: 690}, colW: 100, pad: 4, viewportFoot: 900, ceiling: 400, seed: 'test'}
 let n = 0
-const pc = (aspect, kind = 'other', ring = 2) => ({id: `p${n++}`, aspect, kind, ring})
+const pc = (aspect, kind = 'other', ring = 2, extra = {}) => ({id: `p${n++}`, aspect, kind, ring, ...extra})
+const byId = (input) => new Map(input.pieces.map((p) => [p.id, p]))
+// How far a box is off its picture's own shape (0 = exact), as the share cropped or added.
+const bend = (input, pl) => { const p = byId(input).get(pl.id); const a = Number.isFinite(p.aspect) && p.aspect > 0 ? p.aspect : 1; const b = (pl.w - 2 * input.pad) / (pl.h - 2 * input.pad); return 1 - Math.min(a, b) / Math.max(a, b) }
+const rowsOfOut = (out) => { const rows = []; for (const pl of [...out.placements].sort((a, b) => a.y - b.y || a.x - b.x)) { const r = rows.find((x) => Math.abs(x.y - pl.y) < 1); if (r) r.items.push(pl); else rows.push({y: pl.y, items: [pl]}) } return rows }
 const lay = (pieces, over = {}) => {
   const input = {...side, ...over, pieces}
   const out = rowsStyle(input)
@@ -54,19 +60,32 @@ const lay = (pieces, over = {}) => {
 const chateau = lay([pc(0.65), pc(1.4)])
 check('Chateau Seven: both pieces shown', chateau.out.hidden.length === 0 && chateau.out.placements.length === 2)
 check('Chateau Seven: everything inside the side', chateau.m.outsideSide === 0 && chateau.hard.length === 0, chateau.hard.join(','))
-check('Chateau Seven: the pieces grow to fill the side', chateau.m.emptyShare < 0.25, chateau.m.emptyShare.toFixed(3))
+check('Chateau Seven: the side filled', chateau.m.emptyShare < 0.05, chateau.m.emptyShare.toFixed(3))
 
 // Hug a Mug: eleven pieces, merch then wordmarks then the rest.
 const hugAsp = [1, 1.1, 0.9, 1.2, 1.3, 1.5, 1.4, 0.8, 1.2, 1, 0.9]
 const hug = lay(hugAsp.map((a, i) => pc(a, i < 4 ? 'merch' : i < 7 ? 'mark' : 'other')))
-check('Hug a Mug: no lone short row (every row at least 60% of the width)', hug.m.worstFill >= 0.6, hug.m.worstFill.toFixed(3))
+check('Hug a Mug: every row reaches both edges', hug.m.worstFill > 0.95, hug.m.worstFill.toFixed(3))
 check('Hug a Mug: everything inside the side', hug.hard.length === 0, hug.hard.join(','))
+check('Hug a Mug: the side filled', hug.m.emptyShare < 0.05, hug.m.emptyShare.toFixed(3))
+const hugMap = byId(hug.input)
+check('marks are never cropped', hug.out.placements.every((pl) => hugMap.get(pl.id).kind !== 'mark' || pl.fit === 'contain'))
+check('no crop past a quarter of a picture', hug.out.placements.every((pl) => pl.fit !== 'cover' || bend(hug.input, pl) <= 0.25), hug.out.placements.filter((pl) => pl.fit === 'cover').map((pl) => bend(hug.input, pl).toFixed(2)).join(' '))
+check('marks sit in rows of their own', rowsOfOut(hug.out).every((r) => { const k = r.items.map((pl) => hugMap.get(pl.id).kind === 'mark'); return k.every(Boolean) || !k.some(Boolean) }))
+const hugRows = rowsOfOut(hug.out).map((r) => ({h: r.items[0].h, merch: r.items.some((pl) => hugMap.get(pl.id).kind === 'merch')}))
+check('merch rows are the tallest', Math.min(...hugRows.filter((r) => r.merch).map((r) => r.h)) >= Math.max(...hugRows.filter((r) => !r.merch).map((r) => r.h)) - 1, JSON.stringify(hugRows.map((r) => Math.round(r.h))))
+
+// Sub-brands: marks with the same group sit side by side, in group order.
+const grouped = lay([pc(1, 'merch'), pc(1.1, 'merch'), pc(0.9, 'other'), pc(1.2, 'other'), pc(2, 'mark', 2, {group: 'rime'}), pc(1.8, 'mark', 2, {group: 'doomwoken'}), pc(2.2, 'mark', 2, {group: 'rime'}), pc(1.6, 'mark', 2, {group: 'doomwoken'})])
+const gMap = byId(grouped.input)
+const markOrder = rowsOfOut(grouped.out).flatMap((r) => r.items).filter((pl) => gMap.get(pl.id).kind === 'mark').map((pl) => gMap.get(pl.id).group)
+check('marks grouped by sub-brand', markOrder.join(',') === 'doomwoken,doomwoken,rime,rime', markOrder.join(','))
 
 // Review Focus 1: one piece besides the opened one.
 const one = lay([pc(0.8)])
 const p1 = one.out.placements[0]
 check('one piece: top-left of the side', p1 && p1.x === 0 && p1.y === 200, JSON.stringify(p1))
-check('one piece: grown to the ceiling', p1 && Math.abs(p1.h - 400) < 0.5, p1 && String(p1.h))
+check('one piece: inside the side', one.hard.length === 0, one.hard.join(','))
 
 // Review Focus 2: a picture with no width or height.
 const shapeless = lay([pc(NaN), pc(1.2)])
@@ -100,7 +119,7 @@ const tpo = lay(
 )
 check('Two Point Oh: all eight shown', tpo.out.hidden.length === 0, `${tpo.out.hidden.length} held`)
 check('Two Point Oh: inside the side and the window', tpo.hard.length === 0, tpo.hard.join(','))
-check('Two Point Oh: the side mostly filled', tpo.m.emptyShare < 0.3, tpo.m.emptyShare.toFixed(3))
+check('Two Point Oh: the side filled', tpo.m.emptyShare < 0.05, tpo.m.emptyShare.toFixed(3))
 
 // Same input, same answer - what makes two loads agree.
 const again = rowsStyle(hug.input)

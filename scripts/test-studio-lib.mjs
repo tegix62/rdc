@@ -234,6 +234,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const {PIECES_QUERY} = await loadStudioModule(root, 'studio/lib/pieces.ts')
   check('gallery picture: tile picture first, only if it has an asset', /select\(\s*defined\(thumbnail\.asset\)\s*=>\s*thumbnail\s*,\s*defined\(mainImage\.asset\)\s*=>\s*mainImage\s*\)/.test(PIECES_QUERY), PIECES_QUERY)
   check('no plain coalesce of the two', !/coalesce\(mainImage, thumbnail\)/.test(PIECES_QUERY))
+  check('the query also reads the piece\'s video', /"videoUrl":\s*heroVideo/.test(PIECES_QUERY) && /"videoSrc":\s*heroVideoSrc/.test(PIECES_QUERY))
 }
 
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')

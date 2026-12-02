@@ -79,5 +79,13 @@ check('nothing found says so', render({pieces: []}).includes('No pieces match'))
   check('the chosen sort is pressed', pressedFor(h, 'Recently edited') === 'true' && pressedFor(h, 'A–Z') === 'false')
 }
 
+// A piece that IS a video, with no picture: the YouTube still, as the site uses.
+{
+  const v = render({pieces: [{_id: 'v', title: 'Clip', videoUrl: 'https://youtu.be/SB6vDhZRaxo'}]})
+  check('a YouTube piece shows its still', v.includes('i.ytimg.com/vi/SB6vDhZRaxo/') && !v.includes('No picture'))
+  const f = render({pieces: [{_id: 'f', title: 'File', videoSrc: 'https://video.rumeaudesign.co/v/a.mp4'}]})
+  check('a self-hosted video piece shows its first frame', /<video[^>]+a\.mp4#t=0\.1/.test(f))
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

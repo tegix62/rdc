@@ -10,6 +10,9 @@ export type Piece = {
   assetType?: string
   brand?: string
   image?: any
+  /* A piece that is a video: its YouTube/Vimeo link, or self-hosted file. */
+  videoUrl?: string
+  videoSrc?: string
   _updatedAt?: string
   _createdAt?: string
 }
@@ -106,6 +109,7 @@ export function sortPieces(pieces: Piece[], sort: string): Piece[] {
   (src/lib/image.ts tileImage): the tile picture when it has an asset, else
   the main image. A coalesce picked an EMPTY main image over a real tile
   picture, so pieces filed with the old Grid image showed blank (Chris).
+  With no picture at all, a piece that is a video shows its video's still.
 */
 export const PIECES_FILTER = '_type == "caseStudy" && pageType != "Case Study" && !(category == "Sketch")'
-export const PIECES_QUERY = `*[${PIECES_FILTER}]{_id, title, "slug": slug.current, category, assetType, "brand": parentBrand->title, "image": select(defined(thumbnail.asset) => thumbnail, defined(mainImage.asset) => mainImage), _updatedAt, _createdAt}`
+export const PIECES_QUERY = `*[${PIECES_FILTER}]{_id, title, "slug": slug.current, category, assetType, "brand": parentBrand->title, "image": select(defined(thumbnail.asset) => thumbnail, defined(mainImage.asset) => mainImage), "videoUrl": heroVideo, "videoSrc": heroVideoSrc, _updatedAt, _createdAt}`

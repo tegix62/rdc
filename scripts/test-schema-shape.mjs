@@ -527,6 +527,7 @@ check(
   check('preview: tile picture first', pic({thumbnail: t, mainImage: m}) === t)
   check('preview: main image when the tile picture is empty', pic({thumbnail: {}, mainImage: m}) === m && pic({mainImage: m}) === m)
   check('preview: tile picture when the main image is empty', pic({thumbnail: t, mainImage: {_type: 'image'}}) === t)
+  check('preview: a video piece with no picture shows its still', typeof pic({heroVideo: 'https://youtu.be/SB6vDhZRaxo'}) === 'function')
 }
 
 // --- how much lighter did the form actually get? ---------------------------

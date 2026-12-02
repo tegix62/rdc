@@ -26,12 +26,12 @@ await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'styles.mjs')
 await build({
   stdin: {
-    contents: `export {styleFor} from './src/scripts/portfolio/styles/index.ts'; export {rowsStyle} from './src/scripts/portfolio/styles/rows.ts'; export * from './src/scripts/portfolio/score.ts';`,
+    contents: `export {styleFor} from './src/scripts/portfolio/styles/index.ts'; export {rowsStyle} from './src/scripts/portfolio/styles/rows.ts'; export {phoneStyle} from './src/scripts/portfolio/styles/phone.ts'; export * from './src/scripts/portfolio/score.ts';`,
     resolveDir: root, loader: 'ts',
   },
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
-const {styleFor, rowsStyle, measure, hardFailures} = await import(outfile)
+const {styleFor, rowsStyle, phoneStyle, measure, hardFailures} = await import(outfile)
 
 check('the Merch view keeps its own placement this round (no style yet)', styleFor('merch') === null)
 check('the All view gathers by the rows style', styleFor('all') === rowsStyle)
@@ -120,6 +120,38 @@ const tpo = lay(
 check('Two Point Oh: all eight shown', tpo.out.hidden.length === 0, `${tpo.out.hidden.length} held`)
 check('Two Point Oh: inside the side and the window', tpo.hard.length === 0, tpo.hard.join(','))
 check('Two Point Oh: the side filled', tpo.m.emptyShare < 0.05, tpo.m.emptyShare.toFixed(3))
+
+/*
+  THE PHONE'S ZONES. The piece runs full width with its block under it; the
+  pieces under that share about 55% of an 844px screen, so the gathered set
+  reads as a small cluster and the rest of the gallery stays in reach (Chris:
+  too much presented and "you forget that there are other things you can
+  click on"). Lead rows tallest, then work, then marks; every row flush.
+*/
+const phoneSide = (budget = 464) => ({space: {x: 0, y: 1000, w: 390, foot: 1000 + budget}, colW: 97.5, pad: 4, viewportFoot: 1000 + budget, ceiling: 0, seed: 'phone'})
+const layPhone = (pieces) => {
+  const input = {...phoneSide(), pieces}
+  const out = phoneStyle(input)
+  return {input, out, m: measure(input, out), rows: rowsOfOut(out)}
+}
+const zoneRows = (r, z) => r.rows.filter((row) => row.items.every((pl) => byId(r.input).get(pl.id).zone === z)).map((row) => row.items[0].h)
+const dsPhone = layPhone(dsAsp.map((a, i) => pc(a, i < 8 ? 'merch' : i < 18 ? 'mark' : 'other', 2, {zone: i < 8 ? 'lead' : i < 18 ? 'marks' : 'work', group: i >= 8 && i < 18 ? ['rime', 'doomwoken', 'horizon'][i % 3] : undefined})))
+check('phone: every piece shown', dsPhone.out.hidden.length === 0 && dsPhone.out.placements.length === 28)
+check('phone: the set within about half a screen', dsPhone.m.pastWindow === 0, `ends ${Math.round(Math.max(...dsPhone.out.placements.map((p) => p.y + p.h)) - 1000)}px under the block`)
+check('phone: every row reaches both edges', dsPhone.rows.every((row) => Math.abs(row.items.reduce((s, pl) => s + pl.w, 0) - 390) < 1), dsPhone.rows.map((row) => Math.round(row.items.reduce((s, pl) => s + pl.w, 0))).join(' '))
+check('phone: lead rows taller than work rows, work taller than marks', Math.min(...zoneRows(dsPhone, 'lead')) >= Math.max(...zoneRows(dsPhone, 'work')) - 1 && Math.min(...zoneRows(dsPhone, 'work')) >= Math.max(...zoneRows(dsPhone, 'marks')) - 1, ['lead', 'work', 'marks'].map((z) => zoneRows(dsPhone, z).map(Math.round).join('+')).join(' | '))
+check('phone: never one piece alone in a row', dsPhone.rows.every((row) => row.items.length >= 2))
+check('phone: at most 4 lead, 5 work, 6 marks to a row', ['lead', 'work', 'marks'].every((z, i) => dsPhone.rows.filter((row) => byId(dsPhone.input).get(row.items[0].id).zone === z).every((row) => row.items.length <= [4, 5, 6][i])))
+const dsMarks = dsPhone.rows.flatMap((row) => row.items).filter((pl) => byId(dsPhone.input).get(pl.id).zone === 'marks').map((pl) => byId(dsPhone.input).get(pl.id).group)
+check('phone: marks grouped by sub-brand', dsMarks.join(',') === [...dsMarks].sort().join(','), dsMarks.join(','))
+check('phone: marks never cropped', dsPhone.out.placements.every((pl) => byId(dsPhone.input).get(pl.id).kind !== 'mark' || pl.fit === 'contain'))
+const adPhone = layPhone([[1.5, 'lead'], [1.3, 'lead'], [1.4, 'lead'], [0.9, 'lead'], [1.4, 'lead'], [1.2, 'work'], [1, 'work'], [0.85, 'work']].map(([a, z]) => pc(a, z === 'lead' ? 'merch' : 'other', 2, {zone: z})))
+check('phone, Adelante: rows flush and within the budget', adPhone.rows.every((row) => Math.abs(row.items.reduce((s, pl) => s + pl.w, 0) - 390) < 1) && adPhone.m.pastWindow === 0)
+const onePhone = layPhone([pc(1.2, 'other', 2, {zone: 'work'})])
+check('phone: a single piece takes the full width', onePhone.out.placements[0] && Math.abs(onePhone.out.placements[0].w - 390) < 1, JSON.stringify(onePhone.out.placements[0]))
+const fewMarks = layPhone([pc(1, 'merch', 2, {zone: 'lead'}), pc(1.1, 'merch', 2, {zone: 'lead'}), pc(0.9, 'other', 2, {zone: 'work'}), pc(2, 'mark', 2, {zone: 'marks'}), pc(1.2, 'other', 2, {zone: 'work'})])
+check('phone: fewer than three marks join the work rows', fewMarks.rows.some((row) => row.items.some((pl) => byId(fewMarks.input).get(pl.id).kind === 'mark') && row.items.some((pl) => byId(fewMarks.input).get(pl.id).kind === 'other')))
+check('phone: the same input gives the same output', JSON.stringify(phoneStyle(dsPhone.input)) === JSON.stringify(dsPhone.out))
 
 // Same input, same answer - what makes two loads agree.
 const again = rowsStyle(hug.input)

@@ -66,6 +66,14 @@ const HouseStyle = createGlobalStyle`
     }
   }
 
+  /* The page builder on a touch screen: Sanity's grid, as one column, so it
+     reads top to bottom (components/BlockMenu.tsx explains why). */
+  @media (pointer: coarse) {
+    .page-builder-input [data-ui="Grid"] {
+      grid-template-columns: minmax(0, 1fr) !important;
+    }
+  }
+
   /* Under a finger: room to tap, same look. */
   @media (pointer: coarse) {
     [data-ui="Button"],

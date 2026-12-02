@@ -46,5 +46,13 @@ const fetchesAssets = checks.filter((c) => /->\s*url|asset->|->\s*\{|\burl\b\s*[
 check('no query fetches an asset', fetchesAssets.length === 0, fetchesAssets.map((c) => c.label).join(', '))
 check('every query is a count', checks.every((c) => /^count\(|^\{.*count\(/.test(c.query.trim())), checks.filter((c) => !/count\(/.test(c.query)).map((c) => c.label).join(', '))
 
+// A list field counts only when it holds an entry: an empty list read as
+// "filled" on 70 pieces in the first count.
+{
+  const q = (l) => checks.find((c) => c.label === l)?.query ?? ''
+  check('list fields count entries', /count\(body\) > 0/.test(q('caseStudy.body')) && /count\(merchGrid\) > 0/.test(q('caseStudy.merchGrid')), q('caseStudy.body'))
+  check('text fields count non-blank values', /filmEmbed != ""/.test(q('caseStudy.filmEmbed')))
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : `\nAll checks passed. ${checks.length} counts.`)
 process.exit(failures ? 1 : 0)

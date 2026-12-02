@@ -14,8 +14,10 @@ const BUILDERS = [
   ['blogPost', 'body'],
 ]
 
-// "Holds something": defined, and not an empty string or empty array.
-const filled = (f) => `defined(${f}) && ${f} != "" && !(${f} == [])`
+// "Holds something". A list only when it has an entry (GROQ's == on two
+// lists is not a test for emptiness - the first count read empty lists as
+// filled); anything else when defined and not blank.
+const filled = (f, type) => (type === 'array' ? `count(${f}) > 0` : `defined(${f}) && ${f} != ""`)
 
 /** @returns {{label: string, query: string}[]} */
 export function buildChecks(types) {
@@ -23,7 +25,7 @@ export function buildChecks(types) {
   for (const t of types.filter((x) => x.type === 'document')) {
     for (const f of t.fields ?? []) {
       if (!f?.name) continue
-      checks.push({label: `${t.name}.${f.name}`, query: `count(*[_type == "${t.name}" && ${filled(f.name)}])`})
+      checks.push({label: `${t.name}.${f.name}`, query: `count(*[_type == "${t.name}" && ${filled(f.name, f.type)}])`})
     }
     checks.push({label: `${t.name} (documents)`, query: `count(*[_type == "${t.name}"])`})
   }

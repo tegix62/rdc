@@ -505,6 +505,19 @@ check(
   }
 }
 
+// A video item's own preview carries a picture (Chris: YouTube videos showed
+// "a blank thumbnail, just blue text"): poster, else a provider still, else
+// its first frame.
+{
+  const mv = byName.get('mediaVideo')
+  const sel = mv?.preview?.select ?? {}
+  check('a video preview selects its link, file and poster', ['url', 'videoSrc', 'videoPoster'].every((k) => k in sel))
+  const yt = mv?.preview?.prepare?.({url: 'https://youtu.be/SB6vDhZRaxo'})
+  check('a YouTube video preview has a picture', typeof yt?.media === 'function' || (yt?.media && typeof yt.media === 'object'))
+  const poster = {asset: {_ref: 'image-abc-10x10-jpg'}}
+  check('a poster wins', mv?.preview?.prepare?.({url: 'https://youtu.be/x', videoPoster: poster})?.media === poster)
+}
+
 // --- how much lighter did the form actually get? ---------------------------
 const visibleOnGrid = (byName.get('caseStudy')?.fields ?? []).filter(
   (f) => !(typeof f.hidden === 'function' && f.hidden({document: asGrid})),

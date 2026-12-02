@@ -1,4 +1,4 @@
-# Gather styles: the tidy rows, done properly
+# Gather styles: one principle, a style per view
 
 December 2026. Design for dialling in the portfolio "gather" (what happens on
 /portfolio when a piece is opened), and for laying it out so other gather
@@ -42,25 +42,52 @@ becomes `scripts/audit-gather.mjs` (below).
 Fine already: block and rows share an edge, nothing overlaps, no sideways
 scroll, big projects mostly fill to the foot.
 
+## The principle (from the Merch view)
+
+Chris: the Merch gather "works great in its category (just needs
+refinement)". What it does right is place each piece by its **relationship**
+to the opened piece, not by filling a space:
+
+- size follows closeness: the shirt biggest, its own shots next (half size),
+  the rest of the project smaller ("three different sizes of tile");
+- distance follows closeness: the shots hug the shirt, the rest grows outward;
+- a target, not a feed: each piece is placed by what it is;
+- the rest of the grid keeps its size; the piece snaps left, middle or right
+  by where it was clicked.
+
+So the reusable base is the **rings** around the opened piece: the opened
+piece, its own shots, then the rest of its project by kind. Every view gets
+its own style for showing "closer means bigger and nearer". Chris: "merch
+should have its own special rule - really each view should", and build
+things "so we can more deeply customize it into some unique views".
+
 ## Goals
 
-- Fix items 1–8 above (except Adelante's lorem ipsum, which is Chris's to fix
-  in Studio).
+- A base where each view has its own gather style, all fed the same rings.
+- The All view's style rebuilt: the project fills the side of the opened
+  piece, sized by ring.
 - The same layout for the same piece at the same window size, whether on a
   fresh load or reopened after other pieces were opened and closed.
-- A clear split so a second style is one new file, not surgery.
+- Fix audit items 2, 3, 5–8 in the All view; item 1 is fixed by growing to
+  fill (below); item 4 by section 5.
 - A repeatable audit that proves "never worse".
 
 ## Non-goals
 
+- New rules for Merch, Brand Identity or Projects. Each is a later round, one
+  view at a time. This round Merch keeps its current behaviour, moved behind
+  the split unchanged.
+- Building the noisy cluster style. The split only has to leave room for it.
 - The page builder (another chat owns that).
-- Building the cluster style now. The split only has to leave room for it.
 - A style registry, settings, or switches in Studio.
 
 ## Anti-goals (a failure even if it works)
 
-- **The opened piece changing size.** Chris: keeping it fixed is the
-  priority. Everything else bends around it.
+- **The opened piece changing size.** Chris chose this as the priority.
+- **Set pieces above or beneath the opened piece.** Chris: "No above or
+  beneath. Just populating the side fully." In the All view the project's
+  pieces go only in the side beside the piece, between the block and the
+  piece's foot.
 - The visitor's place on the page moving when a piece opens (the scroll
   anchor `scripts/test-gather.mjs` guards).
 - Any audited case getting measurably worse.
@@ -68,109 +95,100 @@ scroll, big projects mostly fill to the foot.
 
 ## Approaches considered
 
-1. **Tune the current planners.** Smallest change, but it cannot fix item 1:
-   three pieces cannot fill the band at any row size.
-2. **A new planner as the first "style", plus a pocket rule. (Chosen.)**
-   Chris saw hand-drawn comparisons of 1 and 2 in three scenarios (Chateau
-   Seven, Hug a Mug, a wide DumpStat piece) and picked 2. It is the only one
-   that closes the small-project hole, and it gives the base for future
-   styles.
-3. **Replace everything with one new planner.** Cleaner on paper; breaks
-   "never worse" and risks the cases that work today.
+1. **Tune the current planners.** Smallest change; cannot fill a small
+   project's side, and keeps the planners tangled in the grid library.
+2. **A new planner as the first style, behind a clean split. (Chosen.)**
+   Chris saw hand-drawn comparisons of 1 and 2 in three scenarios and picked
+   2, and wants the split as a base for unique views.
+3. **Replace everything with one new planner.** Breaks "never worse" and
+   risks the cases that work today.
 
-A spike on the live page (one flag flipped in the browser) confirmed the
-pocket rule: grid tiles rose into Chateau Seven's hole, the page got 231px
-shorter, the opened piece did not move on screen, and nothing changed for
-projects that already fill their space.
+Considered and dropped: a **pocket rule** that let the next grid tiles rise
+into the unused part of the side. A spike on the live page showed it works
+mechanically (Chateau Seven's hole filled, the page 231px shorter, the opened
+piece did not move), but it puts other projects' tiles beside the piece,
+which conflicts with "just populating the side fully". The shelf after the set
+stays as it is.
 
 ## The design
 
 ### 1. The split
 
-Four parts with one job each:
-
 | Part | Job | Where |
 |---|---|---|
-| **Who** | Which pieces are in the set, which is open, the block, each piece's kind and shape | `gather()` in `src/pages/portfolio.astro`, as today |
-| **Style** | Given shapes and a space, say where each piece goes. No DOM, no measuring, no grid internals | new: `src/scripts/portfolio/style-rows.ts` |
+| **Who** | The rings: which pieces are in the set, which is open, its own shots, the rest by kind; each piece's shape | `gather()` in `src/pages/portfolio.astro`, as today |
+| **Style** | Given the rings and the space, where each piece goes. No DOM, no measuring, no grid internals. One per view | new: `src/scripts/portfolio/styles/` (`rows.ts` for the All view, `merch.ts` for the Merch view) |
 | **Scorecard** | One function that judges any layout | new: `src/scripts/portfolio/score.ts` |
-| **Grid** | Seats the style's answer in Isotope's masonry, levels or doesn't, fills pockets | `src/scripts/portfolio/rows.ts` (the masonry patch) |
+| **Grid** | Seats the style's answer in Isotope's masonry | `src/scripts/portfolio/rows.ts` (the masonry patch), trimmed |
 
 **What a style receives** (plain numbers only):
 
-- `space`: the rectangle beside the opened piece. Left x, top y, width, and
-  the piece's foot y. On a phone, where the piece spans the grid, the space is
-  the full width under the piece with no foot.
-- `gridWidth`, `colW` (one underlying column) and `pad`, so rows that pass the
-  foot can widen to the full grid.
-- `pieces`, in order: `{id, aspect, kind}`. `aspect` comes from the
-  `width`/`height` attributes on the picture, as `aspectOf()` does today,
-  capped at 1.5 (`ROW_BOX_MAX`). `kind` is merch, wordmark or other
-  (`rowKind()`).
-- `viewportFoot`: the lowest y the set may reach and still sit in the window
-  (today `opened.y + innerHeight - 160`). The existing rule that the whole set
-  fits the window stays.
-- Each piece also carries `near: true` when it is one of the opened piece's
-  own shots. Those keep their place at the front of their kind, as
-  `gather()` orders them today ("so they sit nearest the shirt").
-- `seed`: the project's slug. Unused by the rows style; there so a noise-based
-  style is repeatable.
+- `space`: the side beside the opened piece. Left x, top y (under the block),
+  width, and the piece's foot y. On a phone, where the piece spans the grid,
+  the space is the full width under the block, with `viewportFoot` as its
+  limit.
+- `colW` (one underlying column), `pad`, and `viewportFoot` (the lowest y the
+  set may reach and still sit in the window; today
+  `opened.y + innerHeight - 160`).
+- `pieces`, in order, each `{id, aspect, kind, ring}`:
+  - `aspect` from the picture's `width`/`height` attributes, as `aspectOf()`
+    does today, capped at 1.5 (`ROW_BOX_MAX`);
+  - `kind`: merch, wordmark or other (`rowKind()`);
+  - `ring`: 1 for the opened piece's own shots, 2 for the rest of the
+    project.
+- `seed`: the project's slug, so a noise-based style is repeatable.
+- `limit`: how many pieces may be shown; the rest are counted, not placed
+  (section 2).
 
-**What a style returns:**
+**What a style returns:** `placements` (`{id, x, y, w, h}` for every piece
+shown) and `hidden` (the ids not shown).
 
-- `placements`: `{id, x, y, w, h}` for every piece.
-- `columnEnds`: for each underlying column the style touched, the y where its
-  pieces actually end. This is what makes the pocket rule work (section 3).
+A style is a pure function: the same input gives the same output, so it can
+be tested in plain Node.
 
-A style must be a pure function: the same input gives the same output. It is
-then testable in plain Node without a browser.
+**How a view picks its style:** a plain map from view to style in one place.
+The Merch style wraps today's merch placement (the near/minor rules in the
+masonry patch) without changing its behaviour; how much of that logic moves
+into `styles/merch.ts` now versus later is the builder's call, as long as the
+merch tests pass unchanged.
 
-### 2. The tidy rows style (the first style)
+### 2. The All view's rows style
 
 Starts from today's `planBand` (every way of breaking each kind into rows,
-legible floor, size cap, kind order merch > other > wordmarks), with these
-changes:
+legible floor, kind order merch > other > wordmarks), with these rules:
 
-- **No poor last row.** Within a kind (after any `near` pieces, which stay
-  first), pieces may be reordered by shape so
-  every row lands near flush. A last row must reach at least 60% of the width;
-  a layout that can't is scored down hard, not forbidden (so tiny projects
-  still lay out). Reordering stays within a kind; kinds keep their order.
-- **End short rather than stretch.** When the pieces can't fill to the foot
-  at a size under the cap, the rows end where they end. The pocket rule fills
-  the rest. No row grows past the cap to close a gap.
-- **Rows past the foot widen.** If rows have to continue below the opened
-  piece's foot (a short, wide piece), those rows run the full grid width
-  instead of staying in the band. That removes the pocket under the piece.
-  They still may not pass `viewportFoot`; if they would, rows shrink toward
-  the legible floor first.
-- **Phone floor.** On a phone, no row under 64px tall (wordmarks included);
-  fewer pieces to a row instead.
+- **Only the side.** Every piece sits inside `space`: below the block, above
+  the opened piece's foot, beside the piece. Nothing above, nothing beneath.
+- **Grow to fill.** A small project's pieces grow until the side is full, past
+  today's size cap, as far as their shapes allow without leaving the side.
+  Some white can remain where shapes can't meet the edges (two pieces in one
+  flush row may end short of the foot); the layout leaving the least is
+  chosen. A piece may not grow taller than the opened piece's own shots
+  would be in Merch terms; the builder sets the exact ceiling against the
+  scorecard.
+- **Ring order.** Ring 1 (the piece's own shots) comes first and is never
+  smaller than ring 2's tallest row.
+- **No poor last row.** Within a kind, ring 2 pieces may be reordered by shape
+  so every row lands near flush. A last row must reach at least 60% of the
+  width; a layout that can't is scored down hard, not forbidden.
+- **When the side can't hold the project legibly** (a short, wide opened piece
+  beside a big project, say 28 pieces in a 111px side): show as many as fit at
+  the legible floor, in ring and kind order, and put the count of the rest on
+  the block's button: "See the project +12". The project page has them all.
+  This is Claude's proposal; Chris hasn't seen it yet, so the first preview
+  must show him a case.
+- **Phone.** The piece spans the screen, so the side is the strip under the
+  block. Rows no shorter than 64px (wordmarks included), fewer pieces to a
+  row instead; the set stays inside the window, with the same "+N" rule.
 
 Exact weights and thresholds are the builder's to tune against the scorecard,
 within these rules.
 
-### 3. The pocket rule
+### 3. The shelf
 
-Today `gather()` flags the first tile after the set with `__pfClear`, and the
-masonry patch levels every column to the tallest before placing it (the
-"shelf"). That shelf is what leaves holes.
-
-Change:
-
-- Keep the shelf **above** the set (the head of the run). It is what makes
-  the set read as one block.
-- Drop the shelf **after** the set. Instead the grid sets each column's
-  height from the style's `columnEnds` (and the opened piece's foot for its
-  own columns), then lets masonry's normal shortest-column rule place the
-  following tiles. They rise into the pockets beside short rows and under a
-  short set.
-- One constant, `POCKET_FILL`, in `rows.ts`. `false` restores the shelf.
-- Applies in every view that uses the shared gather. On a phone there is no
-  pocket (the piece spans the grid), so nothing changes there.
-- The grid already fades other projects' tiles while a piece is open, which
-  keeps risen tiles from reading as part of the set. This must be checked
-  once with real images (screenshot-pages workflow, `real_images: true`).
+Unchanged. The tile at the head of the set and the first tile after it both
+level the columns, so the set has its own shelf and nothing from the rest of
+the grid comes into the side.
 
 ### 4. The scorecard
 
@@ -179,41 +197,35 @@ One function, used in two places:
 - **In the browser:** the new style's layout and today's (`planBand` /
   `simulateRows`) are both scored, and the better one is laid, as
   `planJustified` does now. The new style only wins when it scores better.
-- **In the audit:** the same measures recorded per opening.
+- **In the audit:** the same measures per opening, from the page as laid.
 
 Measures (lower is better unless noted):
 
-- empty space in the band: the gap under the rows plus room beside short rows,
-  as a share of the band. **Space the pocket rule will fill counts as
-  filled**, when `POCKET_FILL` is on and the space is at least one resting
-  tile wide (two underlying columns) and as tall as the shortest resting
-  tile that follows. Without that, the old planners (which grow rows toward
-  the foot) would always beat a layout that ends short, and the end-short
-  rule could never ship. In the audit the same measure is taken from the
-  page after the following tiles are seated, so the audit sees what the
-  visitor sees;
+- empty space in the side: the gap under the rows plus room beside short rows,
+  as a share of the side;
 - worst row fill (higher is better);
-- distance past the foot, counted three times;
 - rows below the legible floor;
-- kind order broken (merch smaller than other, other smaller than wordmarks).
+- ring or kind order broken (ring 1 smaller than ring 2; merch smaller than
+  other; other smaller than wordmarks);
+- pieces hidden behind "+N" (fewer is better).
 
-How these combine into one number is the builder's call; it must be written
-down next to the function. The set staying inside the window and nothing
-overlapping are hard rules, not weighted measures.
+Hard rules, not weights: nothing above or beneath the opened piece in the All
+view, the set inside the window, nothing overlapping. How the measures combine
+into one number is the builder's call, written down next to the function.
 
 ### 5. Same layout every time
 
 The grid's order is fixed at build time (`orderTiles` in
-`src/lib/gridOrder.ts`) and only changes on the Shuffle button; fresh loads
-already give the same layout. The difference appears when a piece is opened
-after another was opened and closed. The style is pure, so the cause is in its
-inputs: something the close doesn't put back (DOM order, column heights,
-inline widths, a flag left on a tile). The builder finds which input differs
-between "fresh" and "reopened", and makes closing restore it. Done when, for
-every audited piece, a fresh open and an open after closing two other pieces
-give the same set layout (positions relative to the grid, with the Shuffle
-button untouched). Rounding inputs to whole pixels and fixed tie-breaking are
-cheap insurance and also wanted.
+`src/lib/gridOrder.ts`) and only changes on the Shuffle button. Fresh loads
+already give the same layout (18 pieces, three fresh loads each at 1440, all
+identical). The difference appears when a piece is opened after another was
+opened and closed. The style is pure, so the cause is in its inputs:
+something closing doesn't put back (DOM order, column heights, inline widths,
+a flag left on a tile). The builder finds which input differs between "fresh"
+and "reopened", and makes closing restore it. Done when, for every audited
+piece, a fresh open and an open after closing two other pieces give the same
+set layout (positions relative to the grid, Shuffle untouched). Rounding
+inputs to whole pixels and fixed tie-breaking are wanted too.
 
 ### 6. Tidy-ups from the audit
 
@@ -226,21 +238,20 @@ cheap insurance and also wanted.
 
 - `scripts/audit-gather.mjs`: opens up to six pieces per project at 1440x900,
   1920x1080 and 390x844, in the All and Merch & Apparel views; records the
-  scorecard per opening; checks stability as in section 5 (fresh, and after
-  closing two other pieces); optional screenshots.
-- `scripts/audit-gather-baseline.json`: today's numbers, recorded once before
-  any layout change.
-- A workflow (`.github/workflows/audit-gather.yml`) runs it against the
-  preview on pushes that touch the gather files, with blank pictures like
-  the other tests, and fails if any opening scores worse than its baseline
-  (with a small allowance for rounding). The baseline is updated on purpose,
-  in its own commit, when an improvement lands.
-- The baseline stores the raw measures, not the combined score. The gate
-  recomputes both sides with the current weights, so tuning the weights
-  never silently moves the baseline. "Worse" means a worse combined score,
-  or breaking a hard rule (outside the window, overlap, unstable).
-- Pieces are matched across runs by `data-piece`, not their position in the
-  list: opening a piece reorders the page, so positions shift within a run.
+  scorecard per opening; checks stability as in section 5; optional
+  screenshots.
+- `scripts/audit-gather-baseline.json`: today's raw measures, recorded once
+  before any layout change.
+- `.github/workflows/audit-gather.yml` runs it against the preview on pushes
+  that touch the gather files, with blank pictures like the other tests. It
+  recomputes both sides with the current weights and fails if any opening
+  scores worse than its baseline (small allowance for rounding) or breaks a
+  hard rule. The baseline is updated on purpose, in its own commit, when an
+  improvement lands.
+- The Merch view must come out identical to its baseline this round (its
+  style is a move, not a change).
+- Pieces are matched by `data-piece`, not their position in the list:
+  opening a piece reorders the page.
 
 ## Constraints
 
@@ -259,15 +270,18 @@ cheap insurance and also wanted.
 
 1. Audit script and baseline (no layout change).
 2. Stability (section 5), so later comparisons are trustworthy.
-3. The split and the rows style, competing with today's planners.
-4. The pocket rule, behind `POCKET_FILL`.
+3. The split: the rings from `gather()`, the view-to-style map, the Merch
+   style as a move (identical results).
+4. The All view's rows style, competing with today's planners.
 5. Tidy-ups.
-6. Real-image check on the preview; Chris reviews; "live" is his call.
+6. Real-image check on the preview, including a "+N" case; Chris reviews;
+   "live" is his call.
 
 ## Left to the builder
 
 - Weights and thresholds in the style and the scorecard, within the rules
-  above.
-- How the style is unit-tested in Node (the repo has esbuild available).
+  above, including the grow-to-fill ceiling.
+- How styles are unit-tested in Node (the repo has esbuild available).
+- How much merch logic moves into `styles/merch.ts` this round.
 - How `rows.ts` is trimmed once the old planners only serve as the baseline
   competitor.

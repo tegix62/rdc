@@ -75,6 +75,7 @@ const play = !isCaseStudy(item) ? playOf(item) : null;
   ]}
   data-category={cat}
   data-kind={cleanKey(item.category) || undefined}
+  data-group={cleanKey(item.subBrand)?.toLowerCase() || undefined}
   data-merch={merch}
   data-piece={pieceId}
   data-piece-parent={pieceParent}
@@ -215,7 +216,7 @@ const play = !isCaseStudy(item) ? playOf(item) : null;
         {card.line && <span class="pf-card__line">{card.line}</span>}
         {card.result && <span class="pf-card__result">{card.result}</span>}
         <span class="pf-card__go">
-          See the project <span aria-hidden="true">&rarr;</span>
+          See the project <span class="pf-card__more"></span> <span aria-hidden="true">&rarr;</span>
         </span>
       </span>
     </a>

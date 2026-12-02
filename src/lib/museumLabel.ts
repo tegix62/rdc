@@ -31,8 +31,9 @@ export interface MuseumLabel {
   would be looking for is like names involved", and the project's Credits
   panel already says who did what, linked the way he links them - one rich
   text field, a bold role then a name (see lib/credits.ts, which reads it
-  back into role, name and link). The label shows the project's credits,
-  since that is where they are written; a piece has none of its own.
+  back into role, name and link). A piece's own credits when it has them
+  (Studio offers the panel on pieces since December 2026), else its
+  project's.
 */
 export const CREDITS_SHOWN = 4;
 

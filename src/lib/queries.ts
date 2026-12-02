@@ -233,9 +233,10 @@ const IN_PROJECT = (id: string) => `(parentBrand._ref == ${id} || parentBrand->p
   "expected '}' following object body", on the homepage, which shares this
   projection.
 
-  projectCredits is the Credits panel of the project a piece belongs to (or
-  the case study's own), for the museum label's line of names - see
-  lib/museumLabel.ts.
+  projectCredits is the piece's own Credits panel when it has one, else the
+  project's it belongs to (or the case study's own), for the museum label's
+  line of names - see lib/museumLabel.ts. subBrand groups an offshoot
+  brand's pieces when a project gathers (styles in src/scripts/portfolio/).
 
   headline, subtitle, client, resultStat and the summary as plain text are
   the words on a project's block beside its merch cluster - see
@@ -249,7 +250,9 @@ const TILE = `
   tileTreatment, assetType, merchPlacement, medium, year,
   // A grid item that is a video (the Video panel on its Tile tab): it plays in the All view.
   heroVideo, heroVideoSrc,
-  "projectCredits": coalesce(select(${VIA_PIECE} => parentBrand->parentBrand->creditsText, parentBrand->creditsText), creditsText),
+  // The piece's own credits first (a piece may have its own since December 2026), else its project's.
+  "projectCredits": coalesce(creditsText, select(${VIA_PIECE} => parentBrand->parentBrand->creditsText, parentBrand->creditsText)),
+  subBrand,
   headline, subtitle, client, resultStat, "summaryText": pt::text(summary),
   "tileOpaque": select(
     defined(thumbnail.asset) => thumbnail.asset->metadata.isOpaque,

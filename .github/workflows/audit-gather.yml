@@ -1,0 +1,71 @@
+name: Audit gather
+
+# The "never worse" gate for the portfolio gather: opens up to six pieces of
+# every project at three sizes, in the All and Merch views, and fails if any
+# opening scores worse than scripts/audit-gather-baseline.json. See
+# scripts/audit-gather.mjs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Site to audit'
+        default: 'https://preview.rumeau-design-co.pages.dev'
+      record:
+        description: 'Write a new baseline instead of gating (uploaded as an artifact; commit it by hand)'
+        type: boolean
+        default: false
+  push:
+    paths:
+      - 'src/scripts/portfolio/**'
+      - 'src/pages/portfolio.astro'
+      - 'src/components/portfolio/PortfolioTile.astro'
+      - 'src/styles/parts/05-portfolio-grid.css'
+      - 'src/styles/parts/11-portfolio-labels.css'
+      - 'src/styles/parts/21-tidy.css'
+      - 'scripts/audit-gather.mjs'
+      - 'scripts/audit-gather-baseline.json'
+      - '.github/workflows/audit-gather.yml'
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      # From here on, test browsers never download the site's pictures:
+      # each is answered with a blank of the same shape (scripts/lib/
+      # test-images-off.mjs). Set after checkout, which runs before the file exists.
+      - run: echo "NODE_OPTIONS=--import=$GITHUB_WORKSPACE/scripts/lib/test-images-off.mjs" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # esbuild bundles the scorecard for the page; playwright drives it.
+      - run: npm install --no-save esbuild playwright@1.56.0
+      - run: npx playwright install --with-deps chromium
+      # First: the test browser answers picture requests itself (no Sanity
+      # bandwidth). If that ever breaks, stop before touching the site.
+      - run: node scripts/test-test-images-off.mjs
+      # A push to src/ starts a preview deploy at the same moment, so without
+      # this the audit measures the PREVIOUS build.
+      - run: sleep 150
+      - name: Audit
+        run: |
+          set -o pipefail
+          node scripts/audit-gather.mjs "${{ inputs.base_url || 'https://preview.rumeau-design-co.pages.dev' }}" ${{ inputs.record && '--record' || '--gate' }} | tee /tmp/audit.txt
+      - name: Upload the baseline
+        if: ${{ inputs.record }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-gather-baseline
+          path: scripts/audit-gather-baseline.json
+      - name: Publish to the run summary
+        if: always()
+        run: |
+          {
+            echo '## Gather audit'
+            echo ''
+            echo '```'
+            tail -n 120 /tmp/audit.txt 2>/dev/null || echo '(the audit did not run)'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

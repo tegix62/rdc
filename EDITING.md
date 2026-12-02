@@ -64,7 +64,8 @@ it will look on the page.
   the ← → buttons.
 - **Layout, Slot and Panel** are one-tap choices under the row; the drawing
   updates as you choose.
-- In a blog post, type `/split` on an empty line for a picture-and-words row.
+- In a blog post, type `/split` on an empty line for a picture-and-words row,
+  `/image` or `/video` for a row of one, `/row` for an empty row.
 - **Add a block** from the picture menu; the four specialty blocks are under
   Rarely used.
 

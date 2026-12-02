@@ -227,7 +227,8 @@ check(
   schema would disagree - which is the state a Studio marks invalid. So the
   two lists are held together here.
 */
-const CAPTION_TYPES = ['mediaImage', 'mediaVideo', 'videoSection']
+// videoSection went in stage 4 (converted to media rows).
+const CAPTION_TYPES = ['mediaImage', 'mediaVideo']
 for (const name of CAPTION_TYPES) {
   const cap = (byName.get(name)?.fields ?? []).find((f) => f.name === 'caption')
   const block = cap?.of?.find((m) => m.type === 'block')
@@ -364,18 +365,17 @@ check('no empty fieldset is left behind', !(csType?.fieldsets ?? []).some((f) =>
 {
   const ADDABLE = ['mediaRowSection', 'textSection', 'gridSection']
   const RARE = ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
-  const RETIRED = ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']
-  const RETIRED_BEFORE = {
-    caseStudy: ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection'],
-    page: ['fullImageSection', 'twoUpSection', 'threeUpSection', 'imageTextSection', 'videoSection', 'mediaTextSection'],
-  }
+  // Stage 4 converted every use and removed the retired block types.
+  const RETIRED = []
+  const GONE = ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']
+  check('the retired block types are gone from the schema', GONE.every((t) => !byName.has(t)), GONE.filter((t) => byName.has(t)).join(', ') || 'all six')
+  const blogBody = (byName.get('blogPost')?.fields ?? []).find((f) => f.name === 'body')
+  check('and from blog posts', !(blogBody?.of ?? []).some((m) => GONE.includes(m.type)))
   for (const typeName of ['caseStudy', 'page']) {
     const field = (byName.get(typeName)?.fields ?? []).find((f) => f.name === 'sections')
     const members = (field?.of ?? []).map((m) => m.type)
     const unclassified = members.filter((m) => [ADDABLE, RARE, RETIRED].filter((l) => l.includes(m)).length !== 1)
     check(`${typeName}.sections: every block is classified once`, unclassified.length === 0, unclassified.join(', ') || members.length + ' blocks')
-    const lost = RETIRED_BEFORE[typeName].filter((m) => !members.includes(m))
-    check(`${typeName}.sections: retired blocks still render`, lost.length === 0, lost.join(', ') || 'all kept')
     check(`${typeName}.sections: uses the block menu input`, typeof field?.components?.input === 'function')
   }
 }

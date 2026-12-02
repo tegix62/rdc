@@ -69,10 +69,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     'rarely used blocks',
     same(RARELY_USED_BLOCKS, ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']),
   )
-  check(
-    'retired blocks',
-    same(RETIRED_BLOCKS, ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']),
-  )
+  check('no retired blocks remain (stage 4 converted and removed them)', same(RETIRED_BLOCKS, []))
   const all = [...ADDABLE_BLOCKS, ...RARELY_USED_BLOCKS, ...RETIRED_BLOCKS]
   check('the three lists do not overlap', new Set(all).size === all.length)
 
@@ -132,6 +129,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   )
   check('/split keys are fresh each time', slashBlock('split').items[0]._key !== slashBlock('split').items[0]._key)
   check('other commands insert a bare block', JSON.stringify(slashBlock('row')) === JSON.stringify({_type: 'mediaRowSection'}))
+  // Stage 4: /image and /video used to insert retired blocks; now a row of one.
+  const one = (name) => slashBlock(name)
+  check('/image makes a row of one picture', one('image')?._type === 'mediaRowSection' && one('image').items?.length === 1 && one('image').items[0]._type === 'mediaImage' && Boolean(one('image').items[0]._key))
+  check('/video makes a row of one video', one('video')?._type === 'mediaRowSection' && one('video').items?.[0]?._type === 'mediaVideo')
+  check('no command inserts a retired block', Object.values(SLASH_COMMANDS).every((t) => !['fullImageSection', 'videoSection', 'mediaTextSection'].includes(t)))
 }
 
 // --- back out of a row item --------------------------------------------------

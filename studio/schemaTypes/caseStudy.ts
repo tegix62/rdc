@@ -676,19 +676,13 @@ export default defineType({
       // Add menu: Media row, Text, Grid, plus a small Rarely used button (lib/blockMenu.ts).
       components: {input: BlockMenuInput},
       of: [
-        {type: 'fullImageSection'},
         {type: 'mediaRowSection'},
-        {type: 'mediaTextSection'},
-        {type: 'videoSection'},
         {type: 'textSection'},
         {type: 'statCalloutSection'},
         {type: 'achievementsSection'},
         {type: 'videoHeroSection'},
         {type: 'aestheticRangeSection'},
         {type: 'gridSection'},
-        {type: 'twoUpSection', title: 'Two Images (use Media Row)'},
-        {type: 'threeUpSection', title: 'Three Images (use Media Row)'},
-        {type: 'imageTextSection', title: 'Image + Text (use Media + Text)'},
       ],
     }),
     /*

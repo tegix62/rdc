@@ -126,6 +126,11 @@ Measured first, with a count that downloads no pictures
   and publish (`scripts/stage4-drafts.mjs`).
 - **Kept:** film embed (live on Two Point Oh) and accent colour (Adelante,
   DumpStat).
+- **The six retired block types, removed** once Chris had published the six
+  conversions and the count read zero (drafts included): full image, two-up,
+  three-up, image + text, video, and media + text. Gone from the schema, from
+  the project, page and blog insert menus, from `Sections.astro`, and from the
+  style guide's examples. `/image` and `/video` now insert a media row of one.
 
 ---
 

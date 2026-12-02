@@ -2,6 +2,7 @@ import {defineField, defineType} from 'sanity'
 import {BlockMenuInput} from '../components/BlockMenu'
 import {blockPreviewUrl} from '../lib/blockMenu'
 import {CaseStudyInput} from '../components/CaseStudyInput'
+import {videoPreviewMedia} from '../components/rowEditor/VideoStillMedia'
 import {orderRankField, orderRankOrdering} from '@sanity/orderable-document-list'
 import {imageSpec} from './imageFields'
 import {VideoUpload} from '../components/VideoUpload'
@@ -995,7 +996,15 @@ export default defineType({
     studio/migration/unset-dead-fields.mjs so Studio does not report them as
     unknown fields on 74 documents.
   */
+  // The site's tile picture (src/lib/image.ts tileImage): tile picture if it
+  // has an asset, else the main image - so a piece filed either way shows.
   preview: {
-    select: {title: 'title', subtitle: 'pageType', media: 'thumbnail'},
+    select: {title: 'title', subtitle: 'pageType', thumbnail: 'thumbnail', mainImage: 'mainImage', heroVideo: 'heroVideo', heroVideoSrc: 'heroVideoSrc'},
+    prepare: ({title, subtitle, thumbnail, mainImage, heroVideo, heroVideoSrc}: any) => ({
+      title,
+      subtitle,
+      // ...and for a video piece with neither, its video's still or first frame.
+      media: thumbnail?.asset ? thumbnail : mainImage?.asset ? mainImage : videoPreviewMedia(heroVideo, heroVideoSrc),
+    }),
   },
 })

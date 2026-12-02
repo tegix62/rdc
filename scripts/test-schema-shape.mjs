@@ -505,6 +505,31 @@ check(
   }
 }
 
+// A video item's own preview carries a picture (Chris: YouTube videos showed
+// "a blank thumbnail, just blue text"): poster, else a provider still, else
+// its first frame.
+{
+  const mv = byName.get('mediaVideo')
+  const sel = mv?.preview?.select ?? {}
+  check('a video preview selects its link, file and poster', ['url', 'videoSrc', 'videoPoster'].every((k) => k in sel))
+  const yt = mv?.preview?.prepare?.({url: 'https://youtu.be/SB6vDhZRaxo'})
+  check('a YouTube video preview has a picture', typeof yt?.media === 'function' || (yt?.media && typeof yt.media === 'object'))
+  const poster = {asset: {_ref: 'image-abc-10x10-jpg'}}
+  check('a poster wins', mv?.preview?.prepare?.({url: 'https://youtu.be/x', videoPoster: poster})?.media === poster)
+}
+
+// A project or piece previews with the site's tile picture too.
+{
+  const pv = csType?.preview
+  const pic = (doc) => pv?.prepare?.(doc)?.media
+  const t = {asset: {_ref: 'image-t-1x1-jpg'}}
+  const m = {asset: {_ref: 'image-m-1x1-jpg'}}
+  check('preview: tile picture first', pic({thumbnail: t, mainImage: m}) === t)
+  check('preview: main image when the tile picture is empty', pic({thumbnail: {}, mainImage: m}) === m && pic({mainImage: m}) === m)
+  check('preview: tile picture when the main image is empty', pic({thumbnail: t, mainImage: {_type: 'image'}}) === t)
+  check('preview: a video piece with no picture shows its still', typeof pic({heroVideo: 'https://youtu.be/SB6vDhZRaxo'}) === 'function')
+}
+
 // --- how much lighter did the form actually get? ---------------------------
 const visibleOnGrid = (byName.get('caseStudy')?.fields ?? []).filter(
   (f) => !(typeof f.hidden === 'function' && f.hidden({document: asGrid})),

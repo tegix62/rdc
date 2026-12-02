@@ -7,6 +7,7 @@ import {SLOT_SHAPES} from '../lib/rowShapes'
 import {MediaRowInput} from '../components/rowEditor/MediaRowInput'
 import {RowPreview} from '../components/rowEditor/RowThumb'
 import {RowItemInput} from '../components/rowEditor/RowItemInput'
+import {videoPreviewMedia} from '../components/rowEditor/VideoStillMedia'
 import {HiddenItemsField} from '../components/rowEditor/HiddenItemsField'
 
 /*
@@ -296,9 +297,14 @@ export const mediaVideo = defineType({
     captionField(),
   ],
   fieldsets: videoFieldsets('primary'),
+  // With a picture: poster, else a YouTube/Vimeo still, else the first frame.
   preview: {
-    select: {title: 'caption', subtitle: 'url'},
-    prepare: ({title, subtitle}) => ({title: captionPlain(title) || 'Video', subtitle}),
+    select: {title: 'caption', url: 'url', videoSrc: 'videoSrc', videoPoster: 'videoPoster'},
+    prepare: ({title, url, videoSrc, videoPoster}: any) => ({
+      title: captionPlain(title) || 'Video',
+      subtitle: url || videoSrc,
+      media: videoPoster?.asset ? videoPoster : videoPreviewMedia(url, videoSrc),
+    }),
   },
 })
 

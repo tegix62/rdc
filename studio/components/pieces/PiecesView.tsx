@@ -1,7 +1,7 @@
 import {Button, Flex, Stack, Text, TextInput} from '@sanity/ui'
 import type {ReactNode} from 'react'
 import {CATEGORY_CHIPS, SORTS, type Piece} from '../../lib/pieces'
-import {imageUrl} from '../rowEditor/media'
+import {imageUrl, providerStill} from '../rowEditor/media'
 
 /*
   THE PIECES GALLERY, drawn from props (Studio stage 3). Chris recognises a
@@ -32,8 +32,17 @@ type Props = {
 const DUPE = 'Same address as another piece'
 
 function Thumb({piece, size, projectId, dataset}: {piece: Piece; size: number | string; projectId: string; dataset: string}) {
-  const url = imageUrl(piece.image, projectId, dataset, 320)
+  // The site's tile picture; for a video piece with none, its video's still
+  // (YouTube/Vimeo) or first frame - as the site's grid does.
+  const url = imageUrl(piece.image, projectId, dataset, 320) ?? providerStill(piece.videoUrl)
   const box = {width: size, aspectRatio: '1', display: 'grid', placeItems: 'center', background: 'var(--card-muted-bg-color, rgba(127,127,127,.12))', overflow: 'hidden'} as const
+  if (!url && piece.videoSrc) {
+    return (
+      <span style={box}>
+        <video src={`${piece.videoSrc}#t=0.1`} muted playsInline preload="metadata" style={{width: '100%', height: '100%', objectFit: 'contain', display: 'block'}} />
+      </span>
+    )
+  }
   return url ? (
     <span style={box}>
       <img src={url} alt="" loading="lazy" style={{width: '100%', height: '100%', objectFit: 'contain', display: 'block'}} />

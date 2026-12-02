@@ -58,7 +58,7 @@ export function MediaRowInput(props: ObjectInputProps) {
 
   return (
     <Stack gap={3}>
-      <Card padding={2} border>
+      <Card padding={2} border className="row-editor-card">
         <Stack gap={3}>
           <RowMiniature
             items={items}

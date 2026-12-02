@@ -104,5 +104,30 @@ check('an empty row says how to start', render({items: []}).includes('An empty r
   check('thumb: an empty row says so', thumb({items: []}).includes('Empty row'))
 }
 
+// Video stills from every common YouTube and Vimeo address (Chris: "the
+// YouTube ones don't" show a thumbnail).
+{
+  const id = 'dQw4w9WgXcQ'
+  const forms = [
+    `https://www.youtube.com/watch?v=${id}`,
+    `https://www.youtube.com/watch?si=abc123&v=${id}&t=10s`,
+    `https://youtube.com/watch?app=desktop&v=${id}`,
+    `https://m.youtube.com/watch?v=${id}`,
+    `https://music.youtube.com/watch?v=${id}`,
+    `https://youtu.be/${id}?si=xyz`,
+    `https://www.youtube.com/shorts/${id}`,
+    `https://www.youtube.com/live/${id}?feature=share`,
+    `https://www.youtube.com/embed/${id}`,
+    `https://www.youtube-nocookie.com/embed/${id}`,
+    `youtube.com/watch?v=${id}`,
+  ]
+  const missed = forms.filter((u) => !render({items: [{_type: 'mediaVideo', _key: 'y', url: u}]}).includes(`i.ytimg.com/vi/${id}/`))
+  check('every YouTube address gets its still', missed.length === 0, missed.join(' | '))
+  const vimeo = render({items: [{_type: 'mediaVideo', _key: 'v', url: 'https://vimeo.com/76979871'}]})
+  check('a Vimeo address gets a still', vimeo.includes('vumbnail.com/76979871'))
+  const vimeoPlayer = render({items: [{_type: 'mediaVideo', _key: 'v', url: 'https://player.vimeo.com/video/76979871?h=abc'}]})
+  check('a Vimeo player address too', vimeoPlayer.includes('vumbnail.com/76979871'))
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

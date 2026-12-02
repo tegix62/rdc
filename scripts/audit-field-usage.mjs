@@ -77,6 +77,16 @@ for (const d of legacy) {
   out.push(`| ${d.title ?? ''}${d._id.startsWith('drafts.') ? ' (draft)' : ''} | ${d.slug ?? ''} | ${d.pageType ?? ''} | ${d.builderBlocks ?? 0} | ${d.body ?? 0} | ${d.services ?? 0} | ${d.merch ?? 0} | ${d.flyer ?? 0} | ${d.process ?? 0} | ${d.film ? 'yes' : ''} | ${d.accent ?? ''} | ${shown} |`)
 }
 
+/*
+  Every video in a media row, to see why some show no thumbnail in Studio:
+  its link, whether it is a self-hosted file, whether it has a poster. Text only.
+*/
+const vids = await client.fetch(
+  `*[_type in ["caseStudy", "page", "blogPost"] && !(_id in path("drafts.**"))]{title, "v": coalesce(sections, body)[_type == "mediaRowSection"].items[_type == "mediaVideo"]{url, videoSrc, "file": defined(videoFile), "poster": defined(videoPoster.asset), "caption": pt::text(caption)}}[count(v) > 0]`,
+)
+out.push('', '## Videos in media rows', '', '| document | caption | link | self-hosted | file | poster |', '|---|---|---|---|---|---|')
+for (const d of vids) for (const v of d.v ?? []) out.push(`| ${d.title ?? ''} | ${(v.caption ?? '').slice(0, 40)} | ${v.url ?? ''} | ${v.videoSrc ?? ''} | ${v.file ? 'yes' : ''} | ${v.poster ? 'yes' : ''} |`)
+
 out.push('', `## Fields that hold something (${filled.length})`, '', '| field | documents |', '|---|---|')
 for (const [label, v] of filled) out.push(`| ${label} | ${v} |`)
 out.push('', `## Fields empty in every document (${empty.length})`, '', ...empty.map((l) => `- ${l}`))

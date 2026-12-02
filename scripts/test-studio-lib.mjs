@@ -226,5 +226,16 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   )
 }
 
+// The gallery shows the same picture the site's tile does (src/lib/image.ts
+// tileImage): the tile picture if it has an asset, else the main image. An
+// empty main image no longer hides a real tile picture (Chris: pieces that
+// used the old Grid image showed blank).
+{
+  const {PIECES_QUERY} = await loadStudioModule(root, 'studio/lib/pieces.ts')
+  check('gallery picture: tile picture first, only if it has an asset', /select\(\s*defined\(thumbnail\.asset\)\s*=>\s*thumbnail\s*,\s*defined\(mainImage\.asset\)\s*=>\s*mainImage\s*\)/.test(PIECES_QUERY), PIECES_QUERY)
+  check('no plain coalesce of the two', !/coalesce\(mainImage, thumbnail\)/.test(PIECES_QUERY))
+  check('the query also reads the piece\'s video', /"videoUrl":\s*heroVideo/.test(PIECES_QUERY) && /"videoSrc":\s*heroVideoSrc/.test(PIECES_QUERY))
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

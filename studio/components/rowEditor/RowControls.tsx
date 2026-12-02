@@ -37,7 +37,7 @@ function ShapeIcon({value}: {value: string}) {
 function Row({label, children, className}: {label: string; children: React.ReactNode; className?: string}) {
   return (
     <Flex gap={2} align="center" wrap="wrap">
-      <div style={{width: 56, flex: 'none'}}>
+      <div className="row-ctrl-label" style={{width: 56, flex: 'none'}}>
         <Text size={1} muted>
           {label}
         </Text>

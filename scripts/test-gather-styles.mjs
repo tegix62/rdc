@@ -91,6 +91,17 @@ check('ring 1 is never shorter than ring 2', ring.m.orderBroken === 0, String(ri
 const ringFirst = ring.out.placements.find((p) => p.id === ring.input.pieces[0].id)
 check('ring 1 comes first', ringFirst && ringFirst.y === 200 && ringFirst.x === 0, JSON.stringify(ringFirst))
 
+// Two Point Oh, read off the live page at 1440: a merch piece, a wordmark and six others in an
+// 814x524 side. Rows that could only be flush or at the ceiling gave the first two 410px and held
+// five of the eight back; the rows have to shrink together to fit.
+const tpo = lay(
+  [[0.97, 'merch'], [0.78, 'mark'], [0.71, 'other'], [0.8, 'other'], [1.78, 'other'], [1.78, 'other'], [0.8, 'other'], [1, 'other']].map(([a, k]) => pc(a, k)),
+  {space: {x: 610, y: 1306, w: 814, foot: 1910}, colW: 101.7, viewportFoot: 1830, ceiling: 410},
+)
+check('Two Point Oh: all eight shown', tpo.out.hidden.length === 0, `${tpo.out.hidden.length} held`)
+check('Two Point Oh: inside the side and the window', tpo.hard.length === 0, tpo.hard.join(','))
+check('Two Point Oh: the side mostly filled', tpo.m.emptyShare < 0.3, tpo.m.emptyShare.toFixed(3))
+
 // Same input, same answer - what makes two loads agree.
 const again = rowsStyle(hug.input)
 check('the same input gives the same output', JSON.stringify(again) === JSON.stringify(hug.out))

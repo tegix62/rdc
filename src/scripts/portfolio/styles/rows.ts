@@ -118,6 +118,14 @@ export function rowsStyle(input: StyleInput): StyleOutput {
     the totals kept to the nearest 3px with the fullest rows for each (a
     DumpStat-sized project has thousands of ways per kind). Then each
     survivor is scored whole.
+
+    SHRINK TOGETHER TO FIT. Rows that could only be flush or at the
+    ceiling stepped: Two Point Oh's merch and wordmark took 410px of a
+    524px side and five of its eight pieces were held back. So the rows are
+    planned up to three sides tall and then scaled down together until they
+    end at the foot - every row a little narrower than flush, none under
+    its legible floor - the way today's planner shrinks a big project to
+    fit.
   */
   const solve = (shown: Item[], order: 'given' | 'asc' | 'desc'): {rows: Row[]; score: number} | null => {
     const runs = runsOf(shown).map((run) => ordered(run, order));
@@ -129,7 +137,7 @@ export function rowsStyle(input: StyleInput): StyleOutput {
         const wayBeside = way.reduce((s, r) => s + r.h * (W - place([r]).reduce((t, p) => t + p.w, 0)), 0);
         for (const sum of sums.values()) {
           const t = sum.total + wayH;
-          if (t > H + 0.5) continue;
+          if (t > 3 * H) continue;
           const key = Math.round(t / 3);
           const beside = sum.beside + wayBeside;
           const had = next.get(key);
@@ -141,11 +149,18 @@ export function rowsStyle(input: StyleInput): StyleOutput {
     let best: {rows: Row[]; score: number} | null = null;
     for (const sum of [...sums.values()].sort((x, y) => y.total - x.total)) {
       if (!sum.rows.length) continue;
-      const placements = place(sum.rows);
-      const last = sum.rows[sum.rows.length - 1];
+      const f = Math.min(1, H / sum.total);
+      const rows = sum.rows.map((r) => ({...r, h: r.h * f}));
+      if (rows.some((r) => r.h < Math.max(...r.items.map(floorOf)) - 0.5)) continue;
+      // The opened piece's own shots are never smaller than the rest: a rule here, not a trade.
+      const ownH = rows.filter((r) => r.items.some((it) => it.ring === 1)).map((r) => r.h);
+      const restH = rows.filter((r) => r.items.every((it) => it.ring !== 1)).map((r) => r.h);
+      if (ownH.length && restH.length && Math.min(...ownH) < Math.max(...restH) - 1) continue;
+      const placements = place(rows);
+      const last = rows[rows.length - 1];
       const lastFill = placements.filter((p) => last.items.some((it) => it.id === p.id)).reduce((s, p) => s + p.w, 0) / W;
       const score = total(measure(input, {placements, hidden: []})) + (lastFill < SHORT_LAST_ROW ? 0.5 : 0);
-      if (!best || score < best.score - 1e-9) best = {rows: sum.rows, score};
+      if (!best || score < best.score - 1e-9) best = {rows, score};
     }
     return best;
   };

@@ -79,6 +79,13 @@ const structure: StructureResolver = (S, context) =>
           S.component(PiecesPane)
             .id('pieces-gallery')
             .title('Pieces')
+            /*
+              Claims opening a piece (a new one from the gallery, or "Grid
+              Item" from Create) so it opens beside the gallery. Without this
+              the Projects list claimed every caseStudy, and a new piece
+              opened under Projects (stage 3 review).
+            */
+            .canHandleIntent((intent: string, params: any) => (intent === 'edit' || intent === 'create') && params?.type === 'caseStudy' && params?.template !== 'caseStudy-project')
             .child((id: string) => S.document().documentId(id).schemaType('caseStudy')),
         ),
       /*

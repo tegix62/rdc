@@ -2,7 +2,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {useClient} from 'sanity'
 import {useRouter} from 'sanity/router'
 import {usePaneRouter} from 'sanity/structure'
-import {duplicateSlugs, matchPieces, mergeDrafts, slugify, titleFromFilename, type Piece} from '../../lib/pieces'
+import {addSummary, duplicateSlugs, matchPieces, mergeDrafts, slugify, titleFromFilename, type Piece} from '../../lib/pieces'
 import {PiecesView} from './PiecesView'
 
 /*
@@ -44,7 +44,23 @@ export function PiecesPane() {
   const [status, setStatus] = useState('')
   const picker = useRef<HTMLInputElement>(null)
 
-  const load = useCallback(() => client.fetch<Piece[]>(QUERY).then((r) => setRows(mergeDrafts(r))).catch(() => {}), [client])
+  /*
+    A failed read says so, rather than showing an empty gallery that invites
+    adding pieces that already exist (stage 3 review). Only the latest read
+    lands, so a slow older one cannot overwrite a newer result.
+  */
+  const latest = useRef(0)
+  const load = useCallback(() => {
+    const n = ++latest.current
+    return client
+      .fetch<Piece[]>(QUERY)
+      .then((r) => {
+        if (n !== latest.current) return
+        setRows(mergeDrafts(r))
+        setStatus((s) => (s.startsWith('Could not load') ? '' : s))
+      })
+      .catch((e) => n === latest.current && setStatus(`Could not load pieces: ${e instanceof Error ? e.message : String(e)}. Reload to try again.`))
+  }, [client])
   useEffect(() => {
     load()
     let timer: number | undefined
@@ -70,8 +86,13 @@ export function PiecesPane() {
     }
   }
 
+  const busy = useRef(false)
   const addFiles = async (files: File[]) => {
+    if (busy.current) return
+    busy.current = true
     let first: string | null = null
+    let added = 0
+    let failed: {name: string; error: string} | null = null
     for (let k = 0; k < files.length; k++) {
       const file = files[k]
       setStatus(`Adding ${k + 1} of ${files.length}…`)
@@ -88,13 +109,16 @@ export function PiecesPane() {
           mainImage: {_type: 'image', asset: {_type: 'reference', _ref: asset._id}},
         })
         first = first ?? id
+        added++
       } catch (e) {
-        setStatus(`Could not add ${file.name}: ${e instanceof Error ? e.message : String(e)}`)
-        return
+        failed = {name: file.name, error: e instanceof Error ? e.message : String(e)}
+        break
       }
     }
-    setStatus(files.length > 1 ? `Added ${files.length} pieces as drafts.` : '')
+    busy.current = false
+    setStatus(addSummary({added, total: files.length, failed: failed?.name, error: failed?.error}))
     load()
+    // Open the first new piece even if a later one failed.
     if (first) navigateIntent('edit', {id: first, type: 'caseStudy'})
   }
 

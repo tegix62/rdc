@@ -179,5 +179,16 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   check('category chips', same(P.CATEGORY_CHIPS, ['Brand Identity', 'Merch & Apparel', 'Typography', 'Illustration', 'Photography']))
 }
 
+// Stage 3 review: a partly failed upload says what happened.
+{
+  const {addSummary} = await loadStudioModule(root, 'studio/lib/pieces.ts')
+  check('all added', addSummary({added: 3, total: 3}) === 'Added 3 pieces as drafts.')
+  check('one added says nothing', addSummary({added: 1, total: 1}) === '')
+  check(
+    'a failure part-way says how many and which',
+    addSummary({added: 1, total: 3, failed: 'b.jpg', error: 'Network'}) === 'Added 1 of 3. Could not add b.jpg (Network); the rest were not sent.',
+  )
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

@@ -54,6 +54,9 @@ jobs:
       - name: Pieces gallery renders
         working-directory: ${{ github.workspace }}
         run: node scripts/test-pieces-view.mjs
+      - name: Corner mark survives the sign-in screen
+        working-directory: ${{ github.workspace }}
+        run: node scripts/test-studio-logo.mjs
       # Its touch handling in a real browser: an interrupted long press must
       # never leave a drag switched on (stage 2 review).
       - name: Row drag survives interrupted presses

@@ -71,3 +71,12 @@ export function slugify(text: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 96)
 }
+
+/*
+  What to say after adding pieces from pictures (stage 3 review: a failure
+  part-way used to name only the failed file, and drop the rest silently).
+*/
+export function addSummary({added, total, failed, error}: {added: number; total: number; failed?: string; error?: string}): string {
+  if (failed) return `Added ${added} of ${total}. Could not add ${failed}${error ? ` (${error})` : ''}; the rest were not sent.`
+  return total > 1 ? `Added ${added} pieces as drafts.` : ''
+}

@@ -208,5 +208,21 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   check('sorting does not change the list it was given', JSON.stringify(ps) === before)
 }
 
+// Publish reads at a glance (Chris: "its all some shade of grey so i can't
+// really tell when i can and cant do smth"): solid navy when there is
+// something to publish, pale and outlined when there is not.
+{
+  const {readFileSync} = await import('node:fs')
+  const look = readFileSync(path.join(root, 'studio/components/StudioLook.tsx'), 'utf8')
+  check(
+    'Publish is solid navy when it can be pressed',
+    /\[data-testid="action-publish"\]:not\(\[data-disabled="true"\]\):not\(:disabled\)\s*\{[^}]*background:\s*#002885/.test(look),
+  )
+  check(
+    'and pale with an outline when it cannot',
+    /\[data-testid="action-publish"\]\[data-disabled="true"\][^{]*\{[^}]*opacity:\s*0?\.\d+/.test(look),
+  )
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

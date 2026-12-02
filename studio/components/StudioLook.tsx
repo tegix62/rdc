@@ -28,9 +28,24 @@ const HouseStyle = createGlobalStyle`
     box-shadow: inset 0 0 0 1px var(--card-fg-color) !important;
   }
 
-  /* The one heavy edge: Publish. */
-  [data-testid="action-publish"] {
-    box-shadow: inset 0 -3px 0 var(--card-fg-color) !important;
+  /*
+    Publish, readable at a glance (Chris: "its all some shade of grey so i
+    can't really tell when i can and cant do smth"). Something to publish:
+    solid navy, white words, and the one heavy edge in the Studio. Nothing to
+    publish (or publishing blocked): pale and outlined, no heavy edge.
+  */
+  [data-testid="action-publish"]:not([data-disabled="true"]):not(:disabled) {
+    background: #002885 !important;
+    box-shadow: inset 0 -3px 0 #001c5e !important;
+  }
+  [data-testid="action-publish"]:not([data-disabled="true"]):not(:disabled) * {
+    color: #ffffff !important;
+  }
+  [data-testid="action-publish"][data-disabled="true"],
+  [data-testid="action-publish"]:disabled {
+    background: transparent !important;
+    box-shadow: inset 0 0 0 1px var(--card-border-color) !important;
+    opacity: 0.55;
   }
 
   /* Keyboard focus wins over the two rules above, which would otherwise

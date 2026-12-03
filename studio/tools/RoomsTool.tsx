@@ -399,7 +399,6 @@ function RoomEditor({id, onFail, onChanged}: {id: number; onFail: (e: unknown) =
           <Field label="Scope: revisions included" multiline value={room.scope_revisions ?? ''} onSave={(v) => patch({scope_revisions: v || null})} />
           <Field label="Scope: process vs. final (contract wording)" multiline value={room.scope_process_line ?? ''} onSave={(v) => patch({scope_process_line: v || null})} />
           <Stack gap={3}>
-            <Field label="Are.na channel URL" value={room.arena_channel ?? ''} onSave={(v) => patch({arena_channel: v || null})} placeholder="https://www.are.na/you/channel" />
             <Field label="Google review link" value={room.review_url ?? ''} onSave={(v) => patch({review_url: v || null})} />
             <Flex gap={2} align="center" as="label">
               <Checkbox checked={!!room.ask_visible} onChange={(e) => patch({ask_visible: e.currentTarget.checked ? 1 : 0})} />
@@ -411,14 +410,17 @@ function RoomEditor({id, onFail, onChanged}: {id: number; onFail: (e: unknown) =
         {room.status === 'pitch' && <Box marginTop={3}><PitchPicker value={room.pitch_refs_json} onSave={(ids) => patch({pitch_refs_json: JSON.stringify(ids)})} /></Box>}
       </Section>
 
-      {/* moodboard */}
+      {/* moodboard: the Are.na link, its pieces and anchors, all here. Clients see it in the first phase. */}
       <Section title={`Moodboard${board.length ? ` · ${board.filter((b) => !(b as any).retired).length} pieces` : ''}`}
         right={<Button fontSize={1} padding={2} mode="ghost" text="Refresh from Are.na" disabled={!room.arena_channel} onClick={() => run('Reading Are.na', async () => {
           const r = await api<{result: string}>(`/rooms/${id}/arena/refresh`, {method: 'POST', json: {}})
           if (r.result === 'failed') throw new Error('Are.na didn’t answer properly; the last good copy stays up.')
         })} />}>
+        <Box marginBottom={3}>
+          <Field label="Are.na channel URL (shows in the first phase)" value={room.arena_channel ?? ''} onSave={(v) => patch({arena_channel: v || null})} placeholder="https://www.are.na/you/channel" />
+        </Box>
         {board.length === 0 ? (
-          <Text size={1} muted>{room.arena_channel ? 'Not read yet. Refresh, or it reads itself when a client opens the room.' : 'Add an Are.na channel in the details below.'}</Text>
+          <Text size={1} muted>{room.arena_channel ? 'Not read yet. Refresh, or it reads itself when a client opens the room.' : 'Paste the channel link above.'}</Text>
         ) : (
           <Stack gap={2}>
             <Text size={1} muted>Anchors (up to 3) show first and large. Click numbers to set them.</Text>

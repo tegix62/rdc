@@ -164,7 +164,7 @@ export async function start(progress: (t: string) => void) {
   progress('Making Halfmoon Coffee…')
   const hm = await admin('/rooms', {method: 'POST', json: {company: 'Halfmoon Coffee', slug: 'halfmoon-coffee', templateName: 'Brand identity', status: 'active'}})
   await admin(`/rooms/${hm.id}`, {method: 'PATCH', json: {
-    intro: 'Round one of sketches is up: eighteen directions off the moodboard, leaning on the roaster tins you picked (moodboard 3, 7 and 12). Text me the numbers that catch your eye, or note them below.',
+    intro: 'Round one of sketches is up: eighteen directions off the moodboard, leaning on the roaster tins you picked (M3, M7 and M12). Text me the numbers that catch your eye, or note them below.',
     scope_deliverables: 'Primary mark, secondary lockup, badge; positive and negative; two-colour and one-colour; AI, SVG, PDF, PNG, JPG.',
     scope_revisions: 'Two rounds of refinement on one chosen direction.',
     scope_process_line: 'Sketches, rounds and moodboards are internal process work and remain the designer’s property. Final deliverables are the files handed off at the end.',
@@ -184,7 +184,7 @@ export async function start(progress: (t: string) => void) {
   await admin(`/rooms/${hm.id}/arena/refresh`, {method: 'POST', json: {}})
   full = await admin(`/rooms/${hm.id}`)
   await admin(`/rooms/${hm.id}/arena/anchors`, {method: 'POST', json: {blockIds: full.board.filter((b: any) => [3, 7, 12].includes(b.number)).map((b: any) => b.block_id)}})
-  const n1 = await admin(`/rooms/${hm.id}/notes`, {method: 'POST', json: {kind: 'decision', source: 'call', body: 'Lead with the roaster-tin era (moodboard 3, 7, 12). No mascot.', phaseId: p1.id}})
+  const n1 = await admin(`/rooms/${hm.id}/notes`, {method: 'POST', json: {kind: 'decision', source: 'call', body: 'Lead with the roaster-tin era (M3, M7, M12). No mascot.', phaseId: p1.id}})
   await asClient('halfmoon-coffee', 'Jordan', 'confirm', {noteId: n1.id})
   const n2 = await admin(`/rooms/${hm.id}/notes`, {method: 'POST', json: {kind: 'decision', source: 'text', body: 'Wordmark in a condensed sans.', phaseId: p1.id}})
   await asClient('halfmoon-coffee', 'Sam', 'confirm', {noteId: n2.id})

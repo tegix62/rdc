@@ -115,8 +115,8 @@
 
 .room-scope { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--room-gap); }
 .room-scope p { margin: 4px 0 0; font-size: 14px; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.room-mood { grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); }
-.room-mood .room-tile { border-color: var(--color-border); }
+.room-sub { margin: 4px 0 10px; }
+.room-thumbs + .room-sub { margin-top: 22px; }
 .room-thanks { color: var(--color-navy); font: 500 14px var(--font-heading); margin: 12px 0 0; }
 .room-end { padding-bottom: 48px; }
 

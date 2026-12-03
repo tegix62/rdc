@@ -5,8 +5,8 @@
   Layout from Chris's sketch (3 Dec 2026): a bare three-column top, phases
   down the left, the words and a 2-up grid of numbered thumbnails in the
   middle, the video and the tapped sketch large on the right. Below it,
-  quiet rows in the same grid: final files, decisions (one line each,
-  plain notes folded away), scope in three short cells, moodboard, the ask.
+  only final files and the ask. Things to confirm, notes and scope open in
+  one panel. The Are.na board lives in the first phase, not its own section.
   opts.sheet draws every phase in that grid for printing / saving as PDF.
 
   Plain DOM, no framework: one render() from state, event delegation, every
@@ -114,7 +114,7 @@ export function startRoom(root: HTMLElement, opts: {base?: string; sheet?: boole
         const picked = !opts.mood && picks.has(i.number);
         const on = !opts.mood && opts.stage === i.number;
         const label = `${opts.mood ? 'Moodboard' : 'Sketch'} ${i.number}`;
-        return `<button class="room-tile${picked ? ' picked' : ''}${on ? ' on' : ''}" data-${opts.mood ? 'mood' : 'show'}="${i.number}" aria-label="${label}${picked ? ', picked' : ''}"${on ? ' aria-current="true"' : ''}><img src="${esc(i.src)}" alt="" loading="lazy" decoding="async"><span class="room-num">${i.number}</span>${picked ? '<span class="room-tag">Picked</span>' : ''}</button>`;
+        return `<button class="room-tile${picked ? ' picked' : ''}${on ? ' on' : ''}" data-${opts.mood ? 'mood' : 'show'}="${i.number}" aria-label="${label}${picked ? ', picked' : ''}"${on ? ' aria-current="true"' : ''}><img src="${esc(i.src)}" alt="" loading="lazy" decoding="async"><span class="room-num">${opts.mood ? 'M' : ''}${i.number}</span>${picked ? '<span class="room-tag">Picked</span>' : ''}</button>`;
       })
       .join('')}</div>`;
   }
@@ -239,13 +239,23 @@ export function startRoom(root: HTMLElement, opts: {base?: string; sheet?: boole
       hasScope ? `<button class="room-link room-link--dim" data-panel="scope">What’s included</button>` : '',
     ].filter(Boolean);
     const side = links.length ? `<div class="room-side">${links.join('')}</div>` : '';
+    // The Are.na board is the first phase's content (every template opens with Moodboard & discovery), not a section of its own.
+    const board = d.board;
+    const onBoard = !!v && v === phases[0];
+    const blocks = onBoard && board ? [...board.blocks.filter((b) => b.anchor), ...board.blocks.filter((b) => !b.anchor)] : [];
     let mid = head + (pending.length && d.canWrite ? `<button class="room-nudge" data-panel="ok">${pending.length === 1 ? '1 thing needs' : `${pending.length} things need`} your OK →</button>` : '');
     if (v) mid += wordsFor(v);
-    if (imgs.length) mid += tiles(imgs, {cls: `room-thumbs${imgs.length > 6 ? ' many' : ''}`, stage: big?.number});
+    if (blocks.length) mid += `${imgs.length ? '<p class="room-label room-sub">Moodboard</p>' : ''}${tiles(blocks, {mood: true, cls: 'room-thumbs many'})}`;
+    else if (onBoard && board?.embed && board.channelUrl) mid += `<p class="room-line"><a href="${esc(board.channelUrl)}" target="_blank" rel="noopener">Open the moodboard on Are.na</a></p>`;
+    if (imgs.length) mid += `${blocks.length ? '<p class="room-label room-sub">Sketches</p>' : ''}${tiles(imgs, {cls: `room-thumbs${imgs.length > 6 ? ' many' : ''}`, stage: big?.number})}`;
     if (!v) mid += '<p class="room-dim">Nothing to look at yet. Chris will text you when the first round is up.</p>';
-    else if (!imgs.length && !loom && !v.items.some((i) => i.kind === 'text' || i.kind === 'portfolio')) mid += '<p class="room-dim">Nothing here yet.</p>';
+    else if (!imgs.length && !blocks.length && !loom && !v.items.some((i) => i.kind === 'text' || i.kind === 'portfolio')) mid += '<p class="room-dim">Nothing here yet.</p>';
 
     let right = loom;
+    if (!big && blocks.length) {
+      const anchors = blocks.filter((b) => b.anchor).slice(0, 3);
+      right += (anchors.length ? anchors : blocks.slice(0, 1)).map((b) => `<figure class="room-big"><button data-mood="${b.number}" aria-label="Moodboard ${b.number}, larger"><img src="${esc(b.src)}" alt=""></button><figcaption><span class="room-num-lg">M${b.number}</span><span class="room-dim">${esc(b.title || 'From Are.na')}</span></figcaption></figure>`).join('');
+    }
     if (big) {
       const picked = picks.has(big.number);
       right += `<figure class="room-big"><button data-item="${big.number}" aria-label="Sketch ${big.number}, larger"><img src="${esc(big.src)}" alt=""></button><figcaption><span class="room-num-lg">${big.number}</span>${
@@ -257,14 +267,6 @@ export function startRoom(root: HTMLElement, opts: {base?: string; sheet?: boole
     let h = `<div class="room-wrap"><section class="room-top"><div class="room-left">${phases.length || d.upcomingPhases?.length ? phaseNav(phases, closed) : ''}${side}</div><div class="room-mid">${mid}</div><div class="room-stage">${right}</div></section>`;
 
     if (d.files?.length) h += row('Final files', filesList(d.files));
-
-    const board = d.board;
-    if (board && board.blocks.length) {
-      const ordered = [...board.blocks.filter((b) => b.anchor), ...board.blocks.filter((b) => !b.anchor)];
-      h += row('Moodboard', tiles(ordered, {mood: true, cls: 'room-mood'}));
-    } else if (board?.embed && board.channelUrl) {
-      h += row('Moodboard', `<p class="room-line"><a href="${esc(board.channelUrl)}" target="_blank" rel="noopener">Open on Are.na</a></p>`);
-    }
 
     if (d.ask) {
       let b = `<ul class="room-list"><li><a href="${esc(d.ask.reviewUrl)}" target="_blank" rel="noopener">Leave a Google review</a></li><li><button class="room-link" data-open="referral">Refer someone</button></li><li><button class="room-link" data-open="feedback">Anything to tell me?</button></li></ul>`;
@@ -325,7 +327,7 @@ export function startRoom(root: HTMLElement, opts: {base?: string; sheet?: boole
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', `${kind === 'item' ? 'Sketch' : 'Moodboard'} ${n}`);
-    el.innerHTML = `<header><b>${n}</b><span>${kind === 'item' ? 'Sketch' : 'Moodboard'} · ${at + 1} of ${list.length}</span>${
+    el.innerHTML = `<header><b>${kind === 'mood' ? 'M' : ''}${n}</b><span>${kind === 'item' ? 'Sketch' : 'Moodboard'} · ${at + 1} of ${list.length}</span>${
       kind === 'item' && data.canWrite ? `<button class="ghost" data-lpick aria-pressed="${picked}">${picked ? 'Picked' : 'Pick'}</button>` : ''
     }<button class="ghost x" data-lclose>Close</button></header><div class="stage"><img src="${esc(cur.src)}" alt="${kind === 'item' ? 'Sketch' : 'Moodboard'} ${n}"></div><footer><button class="ghost" data-lnav="-1" ${at <= 0 ? 'disabled' : ''}>← Prev</button><span>${kind === 'item' ? 'Internal deliverable · not a final deliverable' : 'From Are.na'}</span><button class="ghost" data-lnav="1" ${at >= list.length - 1 ? 'disabled' : ''}>Next →</button></footer>`;
     document.body.append(el);

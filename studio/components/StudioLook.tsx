@@ -1,5 +1,18 @@
+import {useMemo} from 'react'
 import type {LayoutProps} from 'sanity'
+import {ThemeProvider, useRootTheme} from '@sanity/ui'
 import {createGlobalStyle} from 'styled-components'
+
+/*
+  TIGHTER SPACING (Chris: "the designs use a lot of margins/padding where
+  they don't need to"). Sanity UI takes every padding and gap from one scale
+  in its theme; buildLegacyTheme can't set it, so it is swapped here for the
+  whole Studio. Sanity's own: [0, 4, 8, 12, 20, 32, 52, 84, 136, 220]. The
+  small steps barely move (a tap target stays a tap target; under a finger
+  the min-heights below still apply); the big ones, between fields and
+  around panes, lose about a third.
+*/
+const TIGHT_SPACE = [0, 4, 6, 9, 14, 22, 36, 60, 96, 160]
 
 /*
   THE HOUSE LOOK, over Sanity UI (Studio stage 1).
@@ -121,10 +134,15 @@ const HouseStyle = createGlobalStyle`
 `
 
 export function StudioLook(props: LayoutProps) {
+  const root = useRootTheme()
+  const theme = useMemo(() => {
+    const t: any = root.theme
+    return {...t, space: TIGHT_SPACE, ...(t.v2 ? {v2: {...t.v2, space: TIGHT_SPACE}} : {})}
+  }, [root.theme])
   return (
-    <>
+    <ThemeProvider theme={theme} scheme={root.scheme} tone={root.tone}>
       <HouseStyle />
       {props.renderDefault(props)}
-    </>
+    </ThemeProvider>
   )
 }

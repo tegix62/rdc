@@ -1,0 +1,120 @@
+/*
+  functions/for/[[path]].ts as real Request -> Response round trips: the
+  client side of a room. D1 is real SQL (fake-d1), R2 is in memory, Resend
+  and Are.na are a scripted global fetch.
+  Usage: node scripts/test-rooms-client.mjs
+*/
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {mkdir} from 'node:fs/promises'
+import {build} from 'esbuild'
+import {fakeD1, memBucket, checker} from './lib/fake-d1.mjs'
+import * as S from '../src/lib/rooms/store.ts'
+const {check, done} = checker()
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+const outdir = path.join(root, 'node_modules', '.cache', 'rooms-client-test')
+await mkdir(outdir, {recursive: true})
+const outfile = path.join(outdir, 'for.mjs')
+await build({entryPoints: [path.join(root, 'functions/for/[[path]].ts')], outfile, bundle: true, format: 'esm', platform: 'neutral', logLevel: 'error'})
+const {onRequest} = await import(outfile)
+
+const db = fakeD1()
+const bucket = memBucket()
+const now = new Date().toISOString()
+const emails = []
+globalThis.fetch = async (url, init) => {
+  const u = String(url)
+  if (u.includes('api.resend.com')) { emails.push(JSON.parse(init.body)); return new Response('{}') }
+  return new Response('nope', {status: 503})
+}
+const env = {DB: db, ROOMS_BUCKET: bucket, RESEND_API_KEY: 'k', CONTACT_NOTIFY_EMAIL: 'chris@x', ARENA_TOKEN: 't'}
+async function call(p, {cookie, method = 'GET', body} = {}) {
+  const pending = []
+  const headers = {}
+  if (cookie) headers.cookie = cookie
+  if (body) headers['content-type'] = 'application/json'
+  const res = await onRequest({request: new Request(`https://rumeaudesign.co${p}`, {method, headers, body: body ? JSON.stringify(body) : undefined}), env, waitUntil: (x) => pending.push(x)})
+  await Promise.all(pending)
+  return res
+}
+
+const A = await S.createRoom(db, {slug: 'halfmoon-coffee', company: 'Halfmoon Coffee', templateName: 'Brand identity', status: 'active'}, now)
+const B = await S.createRoom(db, {slug: 'other-co', company: 'Other', templateName: 'Brand identity', status: 'active'}, now)
+const phases = await S.listPhases(db, A.id)
+await bucket.put('rooms/1/o/s1.png', 'ORIGINAL-SKETCH')
+await bucket.put('rooms/1/c/s1.jpg', 'CLIENT-SKETCH')
+await bucket.put('rooms/1/o/f1.svg', 'FINAL-SVG')
+await bucket.put('rooms/2/c/b1.jpg', 'B-CLIENT')
+const sketch = await S.addItem(db, A.id, {phaseId: phases[0].id, kind: 'sketch', originalKey: 'rooms/1/o/s1.png', clientKey: 'rooms/1/c/s1.jpg', caption: 'Seal'}, now)
+await S.addItem(db, A.id, {phaseId: phases[0].id, kind: 'loom', url: 'https://www.loom.com/share/abc'}, now)
+const file = await S.addItem(db, A.id, {phaseId: phases[6].id, kind: 'file', originalKey: 'rooms/1/o/f1.svg', caption: 'Primary mark.svg'}, now)
+await S.addItem(db, B.id, {phaseId: (await S.listPhases(db, B.id))[0].id, kind: 'sketch', originalKey: 'x', clientKey: 'rooms/2/c/b1.jpg'}, now)
+const {token} = await S.addPerson(db, A.id, {name: 'Jordan', email: 'jordan@example.com'}, now)
+const decision = await S.addNote(db, A.id, {kind: 'decision', source: 'call', body: 'Direction B'}, now)
+
+const enter = await call(`/for/halfmoon-coffee?k=${token}`)
+check('?k= -> 302 without the token', enter.status === 302 && enter.headers.get('location') === '/for/halfmoon-coffee')
+const cookie = enter.headers.get('set-cookie').split(';')[0]
+check('cookie set for this room only', enter.headers.get('set-cookie').includes('Path=/for/halfmoon-coffee'))
+emails.length = 0
+const page = await call('/for/halfmoon-coffee', {cookie})
+check('placeholder page 200', page.status === 200 && (await page.text()).includes('stage 2'))
+check('placeholder noindex + no-store', page.headers.get('x-robots-tag') === 'noindex' && page.headers.get('cache-control').includes('no-store'))
+check('first open emails "opened the room" and the phase', emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan opened the room') && emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan opened Moodboard & discovery'))
+emails.length = 0
+await call('/for/halfmoon-coffee', {cookie})
+check('second open sends nothing', emails.length === 0)
+
+const viewRes = await call('/for/halfmoon-coffee/room.json', {cookie})
+const raw = await viewRes.text()
+const view = JSON.parse(raw)
+check('room.json: current phase items numbered', view.currentPhase.name === 'Moodboard & discovery' && view.currentPhase.items.map((i) => i.number).join() === '1,2')
+check('room.json: sketch src points at files/1', view.currentPhase.items[0].src === '/for/halfmoon-coffee/files/1')
+check('room.json: no R2 keys, no emails, no tokens', !/_key|rooms\/1\/|example\.com/.test(raw) && !raw.includes(token))
+check('room.json: canWrite and notes', view.canWrite === true && view.notes.some((n) => n.body === 'Direction B'))
+check('room.json: no-store', viewRes.headers.get('cache-control').includes('no-store'))
+
+const f1 = await call('/for/halfmoon-coffee/files/1', {cookie})
+check('sketch streams the client version, never the original', (await f1.text()) === 'CLIENT-SKETCH')
+const f3 = await call(`/for/halfmoon-coffee/files/${file.number}`, {cookie})
+check('file item streams the original', (await f3.text()) === 'FINAL-SVG')
+check("room B's item via room A -> 404 (A has no #4)", (await call('/for/halfmoon-coffee/files/4', {cookie})).status === 404)
+check('R2 key as path -> 404', (await call('/for/halfmoon-coffee/files/rooms/1/o/s1.png', {cookie})).status === 404)
+check('files without cookie -> 404', (await call('/for/halfmoon-coffee/files/1')).status === 404)
+check('room A cookie on room B files -> 404', (await call('/for/other-co/files/1', {cookie: cookie.replace('room_halfmoon-coffee', 'room_other-co')})).status === 404)
+await S.deleteItem(db, sketch.id)
+check('deleted item -> 404', (await call('/for/halfmoon-coffee/files/1', {cookie})).status === 404)
+
+const zip = await call('/for/halfmoon-coffee/files.zip', {cookie})
+const zb = new Uint8Array(await zip.arrayBuffer())
+const dv = new DataView(zb.buffer)
+const nameLen = dv.getUint16(26, true)
+const name = new TextDecoder().decode(zb.slice(30, 30 + nameLen))
+const size = dv.getUint32(18, true)
+const data = new TextDecoder().decode(zb.slice(30 + nameLen, 30 + nameLen + size))
+const eocd = zb.length - 22
+check('files.zip: one stored entry with the final file bytes', dv.getUint32(0, true) === 0x04034b50 && name === 'Primary mark.svg' && data === 'FINAL-SVG' && dv.getUint16(eocd + 10, true) === 1)
+check('files.zip: attachment header', zip.headers.get('content-disposition') === 'attachment; filename="halfmoon-coffee-files.zip"')
+
+emails.length = 0
+const note = await call('/for/halfmoon-coffee/notes', {cookie, method: 'POST', body: {body: 'Love #3 and #14', itemNumbers: [3, 14]}})
+check('POST note -> 200 and emails', note.status === 200 && emails[0]?.subject === 'Halfmoon Coffee: new note from Jordan')
+check('note over 4000 chars -> 400', (await call('/for/halfmoon-coffee/notes', {cookie, method: 'POST', body: {body: 'x'.repeat(4001)}})).status === 400)
+emails.length = 0
+const conf = await call('/for/halfmoon-coffee/confirm', {cookie, method: 'POST', body: {noteId: decision.id}})
+check('POST confirm -> 200 and emails', conf.status === 200 && emails[0]?.subject === 'Halfmoon Coffee: Jordan confirmed a decision')
+check('confirm again -> 409', (await call('/for/halfmoon-coffee/confirm', {cookie, method: 'POST', body: {noteId: decision.id}})).status === 409)
+check('POST picks on a live item', (await call('/for/halfmoon-coffee/picks', {cookie, method: 'POST', body: {number: 2}})).status === 200)
+
+await S.setRoomStatus(db, A.id, 'closed', now)
+const closed = await (await call('/for/halfmoon-coffee/room.json', {cookie})).json()
+check('closed: no board, no loom items, canWrite false', !closed.board && closed.canWrite === false && !JSON.stringify(closed).includes('loom.com'))
+check('closed: files listed', closed.files?.length === 1)
+check('closed: POST notes -> 403', (await call('/for/halfmoon-coffee/notes', {cookie, method: 'POST', body: {body: 'x'}})).status === 403)
+check('closed: POST referral -> 200', (await call('/for/halfmoon-coffee/referral', {cookie, method: 'POST', body: {name: 'Sam', contact: 'sam@x.co'}})).status === 200)
+await S.setRoomStatus(db, A.id, 'off', now)
+const off = await call('/for/halfmoon-coffee', {cookie})
+check('off -> 410 "This room is closed."', off.status === 410 && (await off.text()) === 'This room is closed.')
+const denied = await call('/for/nope-co')
+check('unknown -> 404 "This link isn\'t valid."', denied.status === 404 && (await denied.text()) === "This link isn't valid.")
+done()

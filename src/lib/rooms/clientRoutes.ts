@@ -1,0 +1,177 @@
+/*
+  THE CLIENT SIDE OF /for/<slug>.
+
+  Every route starts with resolveVisitor (access.ts); nothing is served to
+  anyone who isn't an invited, unrevoked person of this room. Files are
+  looked up by the room's own item number and streamed from the private
+  bucket - no path ever takes an R2 key - and only a final deliverable
+  ('file') streams its original; everything else streams the watermarked
+  client version.
+
+  Stage 1 serves a plain placeholder page; stage 2 replaces it with the
+  designed room, rendered from /room.json.
+*/
+import {resolveVisitor, effectiveStatus} from './access.ts';
+import {listBoard, syncArena, type BucketLike} from './arena.ts';
+import {notifyChris, type NotifyEnv, type RoomEvent} from './notify.ts';
+import * as S from './store.ts';
+import {roomView} from './view.ts';
+import {zipStored} from './zip.ts';
+
+export interface ClientDeps {
+  db: S.D1Like;
+  bucket: BucketLike;
+  fetch: typeof fetch;
+  env: NotifyEnv & {ARENA_TOKEN?: string};
+  now: string;
+  waitUntil: (p: Promise<unknown>) => void;
+}
+
+const MAX_TEXT = 4000;
+const PRIVATE = {'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex'};
+const text = (status: number, body: string) => new Response(body, {status, headers: {...PRIVATE, 'Content-Type': 'text/plain; charset=utf-8'}});
+const json = (status: number, body: unknown) => Response.json(body, {status, headers: PRIVATE});
+const DENIED = () => text(404, "This link isn't valid.");
+const OFF = () => text(410, 'This room is closed.');
+const PLACEHOLDER =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Room</title></head><body><p>Room page coming in stage 2.</p></body></html>';
+
+async function loadData(db: S.D1Like, room: S.Room, personId: number) {
+  const [phases, items, notes, board, picks, people] = await Promise.all([
+    S.listPhases(db, room.id),
+    S.listItems(db, room.id),
+    S.listNotes(db, room.id),
+    listBoard(db, room.id),
+    S.listPicks(db, personId),
+    S.listPeople(db, room.id),
+  ]);
+  return {room, phases, items, notes, board, picks, people: people.map((p) => ({id: p.id, name: p.name}))};
+}
+
+async function streamObject(bucket: BucketLike, key: string | null, filename?: string) {
+  if (!key) return DENIED();
+  const obj = await bucket.get(key);
+  if (!obj) return DENIED();
+  const headers: Record<string, string> = {...PRIVATE, 'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream'};
+  if (filename) headers['Content-Disposition'] = `attachment; filename="${filename.replace(/["\\\r\n]/g, '')}"`;
+  return new Response(obj.body, {headers});
+}
+
+async function readJson(request: Request): Promise<any> {
+  try {
+    return await request.json();
+  } catch {
+    return null;
+  }
+}
+
+const longText = (v: unknown) => typeof v !== 'string' || !v.trim() || v.length > MAX_TEXT;
+
+export async function handleClient(request: Request, deps: ClientDeps): Promise<Response> {
+  const {db, bucket, now} = deps;
+  const url = new URL(request.url);
+  const parts = url.pathname.replace(/^\/for\/?/, '').split('/').filter(Boolean);
+  const [slug, route, arg, ...rest] = parts;
+  if (!slug || rest.length || !S.isValidSlug(slug)) return DENIED();
+
+  const visit = await resolveVisitor(request, db, slug, now);
+  if (visit.kind === 'denied') return DENIED();
+  if (visit.kind === 'off') return OFF();
+  if (visit.kind === 'enter') {
+    if (route) return DENIED();
+    return new Response(null, {status: 302, headers: {Location: visit.redirect, 'Set-Cookie': visit.setCookie, ...PRIVATE}});
+  }
+  const {room, person} = visit;
+  const status = effectiveStatus(room, now);
+  const notify = (ev: Omit<RoomEvent, 'company' | 'slug' | 'person'>) =>
+    deps.waitUntil(notifyChris(deps, {company: room.company, slug, person: person.name, ...ev}));
+
+  if (request.method === 'GET') {
+    if (!route) {
+      const phases = await S.listPhases(db, room.id);
+      const current = phases.find((p) => p.status === 'current');
+      if (await S.recordRoomOpen(db, person.id, now)) notify({type: 'room-opened'});
+      if (current && status === 'active' && (await S.recordPhaseOpen(db, person.id, current.id, now))) notify({type: 'phase-opened', phase: current.name});
+      if (status === 'active' && room.arena_channel && deps.env.ARENA_TOKEN) {
+        deps.waitUntil(syncArena({db, bucket, fetch: deps.fetch, token: deps.env.ARENA_TOKEN, now}, room).catch(() => 'failed'));
+      }
+      return new Response(PLACEHOLDER, {headers: {...PRIVATE, 'Content-Type': 'text/html; charset=utf-8'}});
+    }
+    if (route === 'room.json' && !arg) return json(200, roomView(await loadData(db, room, person.id), status));
+    if (route === 'files.zip' && !arg) {
+      const files = (await S.listItems(db, room.id)).filter((i) => i.kind === 'file');
+      const entries = [];
+      const used = new Set<string>();
+      for (const f of files) {
+        const obj = await bucket.get(f.original_key);
+        if (!obj) continue;
+        const ext = (f.original_key.match(/\.[a-z0-9]+$/i) || [''])[0];
+        let name = (f.caption || `file-${f.number}`).replace(/[\/\\:*?"<>|]/g, '-');
+        if (ext && !name.toLowerCase().endsWith(ext.toLowerCase())) name += ext;
+        while (used.has(name)) name = `${f.number}-${name}`;
+        used.add(name);
+        entries.push({name, bytes: new Uint8Array(await new Response(obj.body).arrayBuffer())});
+      }
+      return new Response(zipStored(entries), {
+        headers: {...PRIVATE, 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${slug}-files.zip"`},
+      });
+    }
+    if ((route === 'files' || route === 'arena') && arg && /^[1-9]\d{0,5}$/.test(arg)) {
+      const n = Number(arg);
+      if (route === 'arena') {
+        if (status !== 'active') return DENIED();
+        const b = await db
+          .prepare('SELECT image_key FROM room_arena_blocks WHERE room_id = ? AND number = ? AND retired = 0')
+          .bind(room.id, n)
+          .first<string>('image_key');
+        return streamObject(bucket, b);
+      }
+      const item = await S.getItemByNumber(db, room.id, n);
+      if (!item || item.kind === 'loom' || item.kind === 'portfolio' || item.kind === 'text') return DENIED();
+      if (item.kind === 'file') return streamObject(bucket, item.original_key, item.caption || undefined);
+      return streamObject(bucket, item.client_key);
+    }
+    return DENIED();
+  }
+
+  if (request.method !== 'POST' || arg) return DENIED();
+  const allowed = status === 'active' || ((route === 'referral' || route === 'feedback') && status === 'closed');
+  if (!['notes', 'picks', 'confirm', 'referral', 'feedback'].includes(route ?? '')) return DENIED();
+  if (!allowed) return json(403, {error: 'This room is read-only.'});
+  const body = await readJson(request);
+  if (!body || typeof body !== 'object') return json(400, {error: 'Expected JSON.'});
+
+  if (route === 'notes') {
+    if (longText(body.body)) return json(400, {error: `A note is 1-${MAX_TEXT} characters.`});
+    const nums = Array.isArray(body.itemNumbers) ? body.itemNumbers.filter((n: unknown) => Number.isInteger(n)).slice(0, 50) : [];
+    const current = (await S.listPhases(db, room.id)).find((p) => p.status === 'current');
+    const note = await S.addNote(db, room.id, {kind: 'note', source: 'page', body: body.body, authorPersonId: person.id, itemNumbers: nums, phaseId: current?.id}, now);
+    notify({type: 'note', body: note.body, itemNumbers: note.itemNumbers});
+    return json(200, {id: note.id});
+  }
+  if (route === 'picks') {
+    const item = Number.isInteger(body.number) ? await S.getItemByNumber(db, room.id, body.number) : null;
+    if (!item) return json(404, {error: 'No such item.'});
+    return json(200, {picked: await S.togglePick(db, person.id, item.id, now)});
+  }
+  if (route === 'confirm') {
+    if (!Number.isInteger(body.noteId)) return json(400, {error: 'noteId required.'});
+    const r = await S.confirmNote(db, body.noteId, person.id, now);
+    if (r === 'not-confirmable') return json(404, {error: 'Nothing to confirm.'});
+    if (r !== 'ok') return json(409, {error: r === 'already' ? 'Already confirmed.' : 'This decision has a newer version.'});
+    const n = (await S.listNotes(db, room.id)).find((x) => x.id === body.noteId);
+    notify({type: 'confirmed', body: n?.body});
+    return json(200, {ok: true});
+  }
+  if (route === 'referral') {
+    if (longText(body.name) || longText(body.contact)) return json(400, {error: 'Name and how to reach them, please.'});
+    await S.addReferral(db, room.id, person.id, {name: body.name, contact: body.contact}, now);
+    notify({type: 'referral', body: `${body.name.trim()} - ${body.contact.trim()}`});
+    return json(200, {ok: true});
+  }
+  // feedback
+  if (longText(body.body)) return json(400, {error: `1-${MAX_TEXT} characters.`});
+  await S.addFeedback(db, room.id, person.id, body.body, now);
+  notify({type: 'feedback', body: body.body.trim()});
+  return json(200, {ok: true});
+}

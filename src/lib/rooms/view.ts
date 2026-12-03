@@ -1,0 +1,80 @@
+/*
+  WHAT A CLIENT'S BROWSER IS ALLOWED TO KNOW ABOUT A ROOM.
+
+  The JSON stage 2's page renders from. Built from whitelisted fields only:
+  no R2 keys, no tokens, no one's email address. What appears depends on the
+  room's status (spec: "After the job"): a closed room keeps the files, the
+  watermarked phases and a read-only ledger, and loses Looms, the moodboard
+  and on-page input.
+*/
+import type {BoardBlock} from './arena.ts';
+import type {Item, Note, Phase, Room, RoomStatus} from './store.ts';
+
+export interface RoomData {
+  room: Room;
+  phases: Phase[];
+  items: Item[];
+  notes: Note[];
+  board: BoardBlock[];
+  picks: number[];
+  people: {id: number; name: string}[];
+}
+
+export function roomView(data: RoomData, status: RoomStatus) {
+  const {room} = data;
+  const base = `/for/${room.slug}`;
+  const pitch = {status, company: room.company, intro: room.intro ?? null, pitchRefs: JSON.parse(room.pitch_refs_json || '[]')};
+  if (status === 'pitch' || status === 'off') return pitch;
+
+  const closed = status === 'closed';
+  const nameOf = (id: number | null) => (id == null ? 'Chris' : data.people.find((p) => p.id === id)?.name ?? 'Client');
+  const itemOut = (i: Item) => ({
+    number: i.number,
+    kind: i.kind,
+    caption: i.caption ?? null,
+    src: i.kind === 'loom' || i.kind === 'portfolio' ? i.url : i.kind === 'text' ? null : `${base}/files/${i.number}`,
+  });
+  const shown = data.items.filter((i) => !(closed && i.kind === 'loom'));
+  const phaseOut = (p: Phase) => ({
+    name: p.name,
+    status: p.status,
+    startedAt: p.started_at ?? null,
+    items: shown.filter((i) => i.phase_id === p.id && i.kind !== 'file').map(itemOut),
+  });
+  const current = data.phases.find((p) => p.status === 'current') ?? null;
+  const earlier = data.phases.filter((p) => p.status === 'done').reverse();
+
+  return {
+    ...pitch,
+    currentPhase: current ? phaseOut(current) : null,
+    earlierPhases: earlier.map(phaseOut),
+    upcomingPhases: data.phases.filter((p) => p.status === 'upcoming').map((p) => p.name),
+    files: data.items.filter((i) => i.kind === 'file').map(itemOut),
+    scope: {deliverables: room.scope_deliverables ?? null, revisions: room.scope_revisions ?? null, processLine: room.scope_process_line ?? null},
+    notes: data.notes.map((n) => ({
+      id: n.id,
+      kind: n.kind,
+      status: n.status,
+      body: n.body,
+      author: nameOf(n.author_person_id),
+      source: n.source,
+      itemNumbers: n.itemNumbers,
+      scopeNote: n.scope_note ?? null,
+      confirmedBy: n.confirmed_by_person_id ? nameOf(n.confirmed_by_person_id) : null,
+      confirmedAt: n.confirmed_at ?? null,
+      supersedes: n.supersedes_id ?? null,
+      supersededBy: n.supersededBy,
+      createdAt: n.created_at,
+    })),
+    board: closed
+      ? undefined
+      : {
+          blocks: data.board.map((b) => ({number: b.number, title: b.title, anchor: !!b.anchor, src: `${base}/arena/${b.number}`})),
+          channelUrl: room.arena_channel ?? null,
+          embed: !!room.arena_public,
+        },
+    picks: data.picks,
+    ask: room.ask_visible && room.review_url ? {reviewUrl: room.review_url} : null,
+    canWrite: !closed,
+  };
+}

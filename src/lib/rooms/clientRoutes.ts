@@ -18,11 +18,26 @@ import * as S from './store.ts';
 import {roomView} from './view.ts';
 import {zipStored} from './zip.ts';
 
+/*
+  WHAT A CLIENT MAY SEE, IN ONE PLACE: items in a phase that has started
+  (current or done), never in a pitch room, and no Looms once closed. Used
+  by room.json, files/<n>, files.zip, picks and note item numbers alike, so
+  work Chris pre-uploads into an upcoming phase - a handoff pack before the
+  final invoice, say - stays his until he moves the phase on.
+*/
+export function visibleItems(items: S.Item[], phases: S.Phase[], status: S.RoomStatus): S.Item[] {
+  if (status === 'pitch' || status === 'off') return [];
+  const started = new Set(phases.filter((p) => p.status === 'current' || p.status === 'done').map((p) => p.id));
+  return items.filter((i) => started.has(i.phase_id) && !(status === 'closed' && i.kind === 'loom'));
+}
+
+const DEFAULT_MAX_ZIP = 100 * 1024 * 1024;
+
 export interface ClientDeps {
   db: S.D1Like;
   bucket: BucketLike;
   fetch: typeof fetch;
-  env: NotifyEnv & {ARENA_TOKEN?: string};
+  env: NotifyEnv & {ARENA_TOKEN?: string; ROOMS_MAX_ZIP_BYTES?: string};
   now: string;
   waitUntil: (p: Promise<unknown>) => void;
 }
@@ -36,7 +51,11 @@ const OFF = () => text(410, 'This room is closed.');
 const PLACEHOLDER =
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Room</title></head><body><p>Room page coming in stage 2.</p></body></html>';
 
-async function loadData(db: S.D1Like, room: S.Room, personId: number) {
+async function visibleFor(db: S.D1Like, room: S.Room, status: S.RoomStatus) {
+  return visibleItems(await S.listItems(db, room.id), await S.listPhases(db, room.id), status);
+}
+
+async function loadData(db: S.D1Like, room: S.Room, personId: number, status: S.RoomStatus) {
   const [phases, items, notes, board, picks, people] = await Promise.all([
     S.listPhases(db, room.id),
     S.listItems(db, room.id),
@@ -45,14 +64,23 @@ async function loadData(db: S.D1Like, room: S.Room, personId: number) {
     S.listPicks(db, personId),
     S.listPeople(db, room.id),
   ]);
-  return {room, phases, items, notes, board, picks, people: people.map((p) => ({id: p.id, name: p.name}))};
+  const shown = visibleItems(items, phases, status);
+  const shownNums = new Set(shown.map((i) => i.number));
+  return {room, phases, items: shown, notes, board, picks: picks.filter((n) => shownNums.has(n)), people: people.map((p) => ({id: p.id, name: p.name}))};
 }
 
 async function streamObject(bucket: BucketLike, key: string | null, filename?: string) {
   if (!key) return DENIED();
   const obj = await bucket.get(key);
   if (!obj) return DENIED();
-  const headers: Record<string, string> = {...PRIVATE, 'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream'};
+  // Uploaded bytes are served from the site's own origin: never let a
+  // browser sniff or run them (an SVG or HTML "sketch" could carry script).
+  const headers: Record<string, string> = {
+    ...PRIVATE,
+    'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'",
+  };
   if (filename) headers['Content-Disposition'] = `attachment; filename="${filename.replace(/["\\\r\n]/g, '')}"`;
   return new Response(obj.body, {headers});
 }
@@ -97,14 +125,21 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
       }
       return new Response(PLACEHOLDER, {headers: {...PRIVATE, 'Content-Type': 'text/html; charset=utf-8'}});
     }
-    if (route === 'room.json' && !arg) return json(200, roomView(await loadData(db, room, person.id), status));
+    if (route === 'room.json' && !arg) return json(200, roomView(await loadData(db, room, person.id, status), status));
     if (route === 'files.zip' && !arg) {
-      const files = (await S.listItems(db, room.id)).filter((i) => i.kind === 'file');
+      if (status === 'pitch') return DENIED();
+      const files = (await visibleFor(db, room, status)).filter((i) => i.kind === 'file');
+      const max = Number(deps.env.ROOMS_MAX_ZIP_BYTES) || DEFAULT_MAX_ZIP;
       const entries = [];
       const used = new Set<string>();
+      let total = 0;
       for (const f of files) {
         const obj = await bucket.get(f.original_key);
         if (!obj) continue;
+        // Built in memory (Workers have ~128 MB). Finals are normally small
+        // logo packs; anything bigger is downloaded file by file instead.
+        total += Number((obj as any).size) || 0;
+        if (total > max) return text(413, 'These files are too large to zip together - please download them one at a time.');
         const ext = (f.original_key.match(/\.[a-z0-9]+$/i) || [''])[0];
         let name = (f.caption || `file-${f.number}`).replace(/[\/\\:*?"<>|]/g, '-');
         if (ext && !name.toLowerCase().endsWith(ext.toLowerCase())) name += ext;
@@ -126,7 +161,7 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
           .first<string>('image_key');
         return streamObject(bucket, b);
       }
-      const item = await S.getItemByNumber(db, room.id, n);
+      const item = (await visibleFor(db, room, status)).find((i) => i.number === n);
       if (!item || item.kind === 'loom' || item.kind === 'portfolio' || item.kind === 'text') return DENIED();
       if (item.kind === 'file') return streamObject(bucket, item.original_key, item.caption || undefined);
       return streamObject(bucket, item.client_key);
@@ -143,14 +178,15 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
 
   if (route === 'notes') {
     if (longText(body.body)) return json(400, {error: `A note is 1-${MAX_TEXT} characters.`});
-    const nums = Array.isArray(body.itemNumbers) ? body.itemNumbers.filter((n: unknown) => Number.isInteger(n)).slice(0, 50) : [];
+    const visibleNums = new Set((await visibleFor(db, room, status)).map((i) => i.number));
+    const nums = Array.isArray(body.itemNumbers) ? body.itemNumbers.filter((n: unknown) => visibleNums.has(n as number)).slice(0, 50) : [];
     const current = (await S.listPhases(db, room.id)).find((p) => p.status === 'current');
     const note = await S.addNote(db, room.id, {kind: 'note', source: 'page', body: body.body, authorPersonId: person.id, itemNumbers: nums, phaseId: current?.id}, now);
     notify({type: 'note', body: note.body, itemNumbers: note.itemNumbers});
     return json(200, {id: note.id});
   }
   if (route === 'picks') {
-    const item = Number.isInteger(body.number) ? await S.getItemByNumber(db, room.id, body.number) : null;
+    const item = Number.isInteger(body.number) ? (await visibleFor(db, room, status)).find((i) => i.number === body.number) : null;
     if (!item) return json(404, {error: 'No such item.'});
     return json(200, {picked: await S.togglePick(db, person.id, item.id, now)});
   }

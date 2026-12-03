@@ -27,7 +27,7 @@ globalThis.fetch = async (url, init) => {
   if (u.includes('api.resend.com')) { emails.push(JSON.parse(init.body)); return new Response('{}') }
   return new Response('nope', {status: 503})
 }
-const env = {DB: db, ROOMS_BUCKET: bucket, RESEND_API_KEY: 'k', CONTACT_NOTIFY_EMAIL: 'chris@x', ARENA_TOKEN: 't'}
+const env = {ROOMS_MAX_ZIP_BYTES: '1000000', DB: db, ROOMS_BUCKET: bucket, RESEND_API_KEY: 'k', CONTACT_NOTIFY_EMAIL: 'chris@x', ARENA_TOKEN: 't'}
 async function call(p, {cookie, method = 'GET', body} = {}) {
   const pending = []
   const headers = {}
@@ -49,6 +49,8 @@ const sketch = await S.addItem(db, A.id, {phaseId: phases[0].id, kind: 'sketch',
 await S.addItem(db, A.id, {phaseId: phases[0].id, kind: 'loom', url: 'https://www.loom.com/share/abc'}, now)
 const file = await S.addItem(db, A.id, {phaseId: phases[6].id, kind: 'file', originalKey: 'rooms/1/o/f1.svg', caption: 'Primary mark.svg'}, now)
 await S.addItem(db, B.id, {phaseId: (await S.listPhases(db, B.id))[0].id, kind: 'sketch', originalKey: 'x', clientKey: 'rooms/2/c/b1.jpg'}, now)
+await bucket.put('rooms/1/c/next.jpg', 'NEXT-ROUND')
+const upcoming = await S.addItem(db, A.id, {phaseId: phases[1].id, kind: 'sketch', originalKey: 'rooms/1/o/s1.png', clientKey: 'rooms/1/c/next.jpg'}, now)
 const {token} = await S.addPerson(db, A.id, {name: 'Jordan', email: 'jordan@example.com'}, now)
 const decision = await S.addNote(db, A.id, {kind: 'decision', source: 'call', body: 'Direction B'}, now)
 
@@ -74,7 +76,15 @@ check('room.json: no R2 keys, no emails, no tokens', !/_key|rooms\/1\/|example\.
 check('room.json: canWrite and notes', view.canWrite === true && view.notes.some((n) => n.body === 'Direction B'))
 check('room.json: no-store', viewRes.headers.get('cache-control').includes('no-store'))
 
+check('item in an upcoming phase -> 404', (await call(`/for/halfmoon-coffee/files/${upcoming.number}`, {cookie})).status === 404)
+check('upcoming items not in room.json', !raw.includes(`/files/${upcoming.number}"`))
+check('final file in the upcoming Handoff phase not listed', view.files.length === 0)
+check('final file in the upcoming Handoff phase -> 404', (await call(`/for/halfmoon-coffee/files/${file.number}`, {cookie})).status === 404)
+const emptyZip = new Uint8Array(await (await call('/for/halfmoon-coffee/files.zip', {cookie})).arrayBuffer())
+check('files.zip empty before handoff', new DataView(emptyZip.buffer).getUint16(emptyZip.length - 22 + 10, true) === 0)
+await S.setCurrentPhase(db, A.id, phases[6].id, now)
 const f1 = await call('/for/halfmoon-coffee/files/1', {cookie})
+check('streamed files carry nosniff and a sandbox CSP', f1.headers.get('x-content-type-options') === 'nosniff' && (f1.headers.get('content-security-policy') || '').includes('sandbox'))
 check('sketch streams the client version, never the original', (await f1.text()) === 'CLIENT-SKETCH')
 const f3 = await call(`/for/halfmoon-coffee/files/${file.number}`, {cookie})
 check('file item streams the original', (await f3.text()) === 'FINAL-SVG')
@@ -96,6 +106,10 @@ const eocd = zb.length - 22
 check('files.zip: one stored entry with the final file bytes', dv.getUint32(0, true) === 0x04034b50 && name === 'Primary mark.svg' && data === 'FINAL-SVG' && dv.getUint16(eocd + 10, true) === 1)
 check('files.zip: attachment header', zip.headers.get('content-disposition') === 'attachment; filename="halfmoon-coffee-files.zip"')
 
+env.ROOMS_MAX_ZIP_BYTES = '4'
+const big = await call('/for/halfmoon-coffee/files.zip', {cookie})
+check('files.zip over the size cap -> 413 with advice', big.status === 413 && (await big.text()).includes('one at a time'))
+env.ROOMS_MAX_ZIP_BYTES = '1000000'
 emails.length = 0
 const note = await call('/for/halfmoon-coffee/notes', {cookie, method: 'POST', body: {body: 'Love #3 and #14', itemNumbers: [3, 14]}})
 check('POST note -> 200 and emails', note.status === 200 && emails[0]?.subject === 'Halfmoon Coffee: new note from Jordan')
@@ -104,7 +118,8 @@ emails.length = 0
 const conf = await call('/for/halfmoon-coffee/confirm', {cookie, method: 'POST', body: {noteId: decision.id}})
 check('POST confirm -> 200 and emails', conf.status === 200 && emails[0]?.subject === 'Halfmoon Coffee: Jordan confirmed a decision')
 check('confirm again -> 409', (await call('/for/halfmoon-coffee/confirm', {cookie, method: 'POST', body: {noteId: decision.id}})).status === 409)
-check('POST picks on a live item', (await call('/for/halfmoon-coffee/picks', {cookie, method: 'POST', body: {number: 2}})).status === 200)
+check('POST picks on a visible item', (await call('/for/halfmoon-coffee/picks', {cookie, method: 'POST', body: {number: 2}})).status === 200)
+check('POST picks on an upcoming item -> 404', (await call('/for/halfmoon-coffee/picks', {cookie, method: 'POST', body: {number: upcoming.number}})).status === 404)
 
 await S.setRoomStatus(db, A.id, 'closed', now)
 const closed = await (await call('/for/halfmoon-coffee/room.json', {cookie})).json()
@@ -115,6 +130,13 @@ check('closed: POST referral -> 200', (await call('/for/halfmoon-coffee/referral
 await S.setRoomStatus(db, A.id, 'off', now)
 const off = await call('/for/halfmoon-coffee', {cookie})
 check('off -> 410 "This room is closed."', off.status === 410 && (await off.text()) === 'This room is closed.')
+const P = await S.createRoom(db, {slug: 'pitch-co', company: 'Pitch', templateName: 'Brand identity', status: 'pitch'}, now)
+const pph = await S.listPhases(db, P.id)
+await S.addItem(db, P.id, {phaseId: pph[0].id, kind: 'file', originalKey: 'rooms/1/o/f1.svg'}, now)
+const {token: pt} = await S.addPerson(db, P.id, {name: 'Pat'}, now)
+const pc = `room_pitch-co=${pt}`
+check('pitch room: files/<n> -> 404', (await call('/for/pitch-co/files/1', {cookie: pc})).status === 404)
+check('pitch room: files.zip -> 404', (await call('/for/pitch-co/files.zip', {cookie: pc})).status === 404)
 const denied = await call('/for/nope-co')
 check('unknown -> 404 "This link isn\'t valid."', denied.status === 404 && (await denied.text()) === "This link isn't valid.")
 done()

@@ -82,6 +82,7 @@ export function memBucket() {
       const o = store.get(key)
       if (!o) return null
       return {
+        size: o.bytes.length,
         body: new Blob([o.bytes]).stream(),
         httpMetadata: {contentType: o.contentType},
         arrayBuffer: async () => o.bytes.buffer.slice(o.bytes.byteOffset, o.bytes.byteOffset + o.bytes.byteLength),

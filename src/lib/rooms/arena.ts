@@ -65,7 +65,8 @@ export async function syncArena(
     for (let page = 1; page <= 50; page++) {
       const r = await deps.fetch(`${API}/channels/${slug}/contents?per=${PER}&page=${page}`, {headers});
       if (!r.ok) return 'failed';
-      const batch = ((await r.json()) as any).contents || [];
+      const batch = ((await r.json()) as any).contents;
+      if (!Array.isArray(batch)) return 'failed';
       contents.push(...batch);
       if (batch.length < PER) break;
     }
@@ -79,6 +80,10 @@ export async function syncArena(
   const known = new Map(
     (await db.prepare('SELECT block_id, retired FROM room_arena_blocks WHERE room_id = ?').bind(room.id).all<any>()).results.map((r) => [r.block_id, r]),
   );
+  // A board that had blocks and now reads as empty is far more likely an API
+  // change, lost access or a bad response than Chris emptying the channel.
+  // Keep the last good copy rather than retire everything (and lose anchors).
+  if (!images.length && [...known.values()].some((r: any) => !r.retired)) return 'failed';
   const present = new Set(images.map((b) => String(b.id)));
 
   for (const b of images) {

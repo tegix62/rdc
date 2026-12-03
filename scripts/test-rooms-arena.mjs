@@ -46,6 +46,11 @@ channel.contents.push(block(50, '2026-01-06'))
 await syncArena(deps(), await room())
 board = await listBoard(db, room0.id)
 check('removed block retired, its number not reused', board.map((b) => b.number).join() === '1,3,4,5')
+const saved = channel.contents
+channel.contents = []
+check('200 with no images after a good sync -> failed', (await syncArena(deps(), await room())) === 'failed')
+check('board and anchors kept', (await listBoard(db, room0.id)).length === 4)
+channel.contents = saved
 apiDown = 500
 check('API 500 -> failed', (await syncArena(deps(), await room())) === 'failed')
 check('board survives the outage', (await listBoard(db, room0.id)).length === 4)

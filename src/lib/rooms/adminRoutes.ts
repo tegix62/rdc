@@ -56,6 +56,13 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
   const h = cors(request);
   const json = (status: number, body: unknown) => Response.json(body, {status, headers: {...h, 'Cache-Control': 'no-store'}});
   if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: h});
+  // Cross-site request forgery: Access attaches Chris's identity to ANY
+  // request carrying its cookie (SameSite=None, so Studio can call this), so
+  // a page he visits could fire writes here. Browsers always send Origin on
+  // cross-origin writes; only Studio's is accepted.
+  if (request.method !== 'GET' && !ORIGINS.includes(request.headers.get('origin') || '')) {
+    return json(403, {error: 'Writes are accepted only from Studio.'});
+  }
 
   const who = await verifyAccess(request, {fetch: deps.fetch, teamDomain: deps.env.ACCESS_TEAM_DOMAIN, aud: deps.env.ACCESS_AUD, now: Date.parse(deps.now)});
   if (!who) return json(401, {error: 'Sign in through Cloudflare Access.'});
@@ -166,7 +173,8 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       if (sub === 'feedback' && m === 'GET') return json(200, await S.listFeedback(db, room.id));
     }
     if (p[0] === 'people' && p[2] === 'revoke' && m === 'POST') {
-      await S.revokePerson(db, id(p[1]));
+      const r = await S.revokePerson(db, id(p[1]));
+      if (!r.meta?.changes) return json(404, {error: 'No such person.'});
       return json(200, {ok: true});
     }
     if (p[0] === 'phases' && p.length === 2 && m === 'PATCH') {

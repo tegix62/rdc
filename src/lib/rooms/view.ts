@@ -34,7 +34,7 @@ export function roomView(data: RoomData, status: RoomStatus) {
     caption: i.caption ?? null,
     src: i.kind === 'loom' || i.kind === 'portfolio' ? i.url : i.kind === 'text' ? null : `${base}/files/${i.number}`,
   });
-  const shown = data.items.filter((i) => !(closed && i.kind === 'loom'));
+  const shown = data.items; // already filtered by visibleItems (clientRoutes.ts)
   const phaseOut = (p: Phase) => ({
     name: p.name,
     status: p.status,

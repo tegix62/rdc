@@ -13,6 +13,7 @@ interface Env {
   CONTACT_NOTIFY_EMAIL?: string;
   CONTACT_FROM_EMAIL?: string;
   ARENA_TOKEN?: string;
+  ROOMS_MAX_ZIP_BYTES?: string;
 }
 
 export const onRequest = ({request, env, waitUntil}: {request: Request; env: Env; waitUntil: (p: Promise<unknown>) => void}) =>

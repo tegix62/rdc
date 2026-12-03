@@ -41,7 +41,8 @@ const env = {DB: db, ROOMS_BUCKET: bucket, ACCESS_TEAM_DOMAIN: 'team.cloudflarea
 async function call(p, {token, method = 'GET', body, form, origin} = {}) {
   const headers = {}
   if (token) headers['Cf-Access-Jwt-Assertion'] = token
-  if (origin) headers.origin = origin
+  const o = origin === undefined && method !== 'GET' && method !== 'OPTIONS' ? 'https://rumeau-design-co.sanity.studio' : origin
+  if (o) headers.origin = o
   if (body) headers['content-type'] = 'application/json'
   return onRequest({request: new Request(`https://rumeaudesign.co/api/rooms-admin${p}`, {method, headers, body: form ?? (body ? JSON.stringify(body) : undefined)}), env, waitUntil: () => {}})
 }
@@ -91,5 +92,11 @@ check('PATCH unknown field -> 400', (await call(`/rooms/${room.id}`, {token: T, 
 check('revoke person', (await call(`/people/${pr.person.id}/revoke`, {token: T, method: 'POST'})).status === 200 && (await S.listPeople(db, room.id))[0].revoked === 1)
 check('templates list', (await (await call('/templates', {token: T})).json()).some((t) => t.name === 'Video'))
 check('settings disclaimer', (await (await call('/settings/disclaimer', {token: T})).json()).value.startsWith('Internal deliverable.'))
+const r2 = await S.createRoom(db, {slug: 'csrf-co', company: 'C', templateName: 'Brand identity', status: 'active'}, new Date().toISOString())
+const {person: victim} = await S.addPerson(db, r2.id, {name: 'V'}, new Date().toISOString())
+check('POST with no Origin -> 403', (await call(`/people/${victim.id}/revoke`, {token: T, method: 'POST', origin: null})).status === 403)
+check('POST from a foreign Origin -> 403', (await call(`/people/${victim.id}/revoke`, {token: T, method: 'POST', origin: 'https://evil.example'})).status === 403)
+check('refused POSTs changed nothing', (await S.listPeople(db, r2.id))[0].revoked === 0)
+check('revoke of a missing person -> 404', (await call('/people/99999/revoke', {token: T, method: 'POST'})).status === 404)
 check('unknown route -> 404', (await call('/nope', {token: T})).status === 404)
 done()

@@ -1,13 +1,13 @@
 /*
   THE TOP BAR, decided as data so scripts/test-studio-lib.mjs can check it.
 
-  Four tools, in the order Chris reaches for them, under names that say what
+  Five tools (Rooms joined with client rooms stage 2), in the order Chris reaches for them, under names that say what
   they do. Vision (a developer's query console) and Fonts (a deep setting,
   now inside Site settings) are dropped even if something registers them.
   Rendered by components/NavToolMenu.tsx.
 */
 
-export const TOOL_ORDER = ['structure', 'presentation', 'alt-text', 'bulk-sketches']
+export const TOOL_ORDER = ['structure', 'rooms', 'presentation', 'alt-text', 'bulk-sketches']
 
 const DROPPED = new Set(['vision', 'fonts'])
 

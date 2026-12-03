@@ -6,6 +6,7 @@ import structure, {defaultDocumentNode} from './structure'
 import {openLiveAction, passwordBadge} from './documentActions'
 import {altTextTool} from './tools/AltTextTool'
 import {bulkSketchTool} from './tools/BulkSketchTool'
+import {roomsTool} from './tools/RoomsTool'
 import {NavToolMenu} from './components/NavToolMenu'
 import {StudioLook} from './components/StudioLook'
 import {StudioLogo} from './components/StudioLogo'
@@ -142,7 +143,7 @@ export default defineConfig({
     one asset at a time. Appended to the default tools - Structure
     and Presentation (shown as "Click to edit") stay where they are.
   */
-  tools: (prev) => [...prev, altTextTool, bulkSketchTool],
+  tools: (prev) => [...prev, roomsTool, altTextTool, bulkSketchTool],
 
   // Order, names and the alt-text count: lib/navTools.ts.
   studio: {components: {toolMenu: NavToolMenu, layout: StudioLook}},

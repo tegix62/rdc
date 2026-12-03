@@ -81,11 +81,11 @@
   rather than running off the edge (the audit's phone cut "FairytaleJF
   Regular (modified), ITC Be").
 */
-.pf-grid.is-cluster.is-tidy .pf-item__credit {
+.pf-grid.is-cluster:not(.is-merch-view).is-tidy .pf-item__credit {
   vertical-align: top;
   max-width: 100%;
 }
-.pf-grid.is-cluster.is-tidy .pf-item__credit-name {
+.pf-grid.is-cluster:not(.is-merch-view).is-tidy .pf-item__credit-name {
   white-space: normal;
 }
 .pf-grid.is-tidy .pf-item__credit + .pf-item__credit::before {
@@ -108,13 +108,13 @@
   --pf-label-h: 3rem;
 }
 /* The other views: */
-.pf-grid.is-cluster.is-tidy.has-labels .pf-item.is-expanded .pf-item__label {
+.pf-grid.is-cluster:not(.is-merch-view).is-tidy.has-labels .pf-item.is-expanded .pf-item__label {
   padding-bottom: 0.5rem;
 }
-.pf-grid.is-cluster.is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
+.pf-grid.is-cluster:not(.is-merch-view).is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
   --pf-label-h: 4.5rem;
 }
-.pf-grid.is-cluster.is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
+.pf-grid.is-cluster:not(.is-merch-view).is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
   --pf-label-h: 3.25rem;
 }
 @media (max-width: 47.99rem) {
@@ -127,13 +127,13 @@
   .pf-grid.is-merch-view.is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
     --pf-label-h: 4rem;
   }
-  .pf-grid.is-cluster.is-tidy .pf-item__label-credits {
+  .pf-grid.is-cluster:not(.is-merch-view).is-tidy .pf-item__label-credits {
     -webkit-line-clamp: 4;
   }
-  .pf-grid.is-cluster.is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
+  .pf-grid.is-cluster:not(.is-merch-view).is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
     --pf-label-h: 6.5rem;
   }
-  .pf-grid.is-cluster.is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
+  .pf-grid.is-cluster:not(.is-merch-view).is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
     --pf-label-h: 5.25rem;
   }
 }
@@ -144,10 +144,10 @@
   18px against the rows' 12 in the audit. Held to the box's left edge, inset
   by a tile's padding, as every picture in the rows is.
 */
-.pf-grid.is-cluster.is-tidy .pf-item.is-card .pf-item__img {
+.pf-grid.is-cluster:not(.is-merch-view).is-tidy .pf-item.is-card .pf-item__img {
   object-position: left center;
 }
-.pf-grid.is-cluster.is-tidy .pf-item.is-card--beside .pf-item__img {
+.pf-grid.is-cluster:not(.is-merch-view).is-tidy .pf-item.is-card--beside .pf-item__img {
   box-sizing: border-box;
   padding-left: 0.25rem;
 }

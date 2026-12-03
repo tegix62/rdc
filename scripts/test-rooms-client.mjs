@@ -27,7 +27,7 @@ globalThis.fetch = async (url, init) => {
   if (u.includes('api.resend.com')) { emails.push(JSON.parse(init.body)); return new Response('{}') }
   return new Response('nope', {status: 503})
 }
-const env = {ROOMS_MAX_ZIP_BYTES: '1000000', DB: db, ROOMS_BUCKET: bucket, RESEND_API_KEY: 'k', CONTACT_NOTIFY_EMAIL: 'chris@x', ARENA_TOKEN: 't'}
+const env = {ROOMS_MAX_ZIP_BYTES: '1000000', DB: db, ROOMS_BUCKET: bucket, RESEND_API_KEY: 'k', CONTACT_NOTIFY_EMAIL: 'chris@x', ARENA_TOKEN: 't', ASSETS: {fetch: async (r) => (new URL(r.url).pathname === '/room-shell/' ? new Response('<html>ROOM-SHELL</html>') : new Response('nope', {status: 404}))}}
 async function call(p, {cookie, method = 'GET', body} = {}) {
   const pending = []
   const headers = {}
@@ -60,8 +60,8 @@ const cookie = enter.headers.get('set-cookie').split(';')[0]
 check('cookie set for this room only', enter.headers.get('set-cookie').includes('Path=/for/halfmoon-coffee'))
 emails.length = 0
 const page = await call('/for/halfmoon-coffee', {cookie})
-check('placeholder page 200', page.status === 200 && (await page.text()).includes('stage 2'))
-check('placeholder noindex + no-store', page.headers.get('x-robots-tag') === 'noindex' && page.headers.get('cache-control').includes('no-store'))
+check('room page is the built shell', page.status === 200 && (await page.text()).includes('ROOM-SHELL'))
+check('room page noindex + no-store', page.headers.get('x-robots-tag') === 'noindex' && page.headers.get('cache-control').includes('no-store'))
 check('first open emails "opened the room" and the phase', emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan opened the room') && emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan opened Moodboard & discovery'))
 emails.length = 0
 await call('/for/halfmoon-coffee', {cookie})
@@ -70,6 +70,7 @@ check('second open sends nothing', emails.length === 0)
 const viewRes = await call('/for/halfmoon-coffee/room.json', {cookie})
 const raw = await viewRes.text()
 const view = JSON.parse(raw)
+check('room.json names who is looking', view.you === 'Jordan')
 check('room.json: current phase items numbered', view.currentPhase.name === 'Moodboard & discovery' && view.currentPhase.items.map((i) => i.number).join() === '1,2')
 check('room.json: sketch src points at files/1', view.currentPhase.items[0].src === '/for/halfmoon-coffee/files/1')
 check('room.json: no R2 keys, no emails, no tokens', !/_key|rooms\/1\/|example\.com/.test(raw) && !raw.includes(token))

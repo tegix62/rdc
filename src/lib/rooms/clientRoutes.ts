@@ -8,8 +8,8 @@
   ('file') streams its original; everything else streams the watermarked
   client version.
 
-  Stage 1 serves a plain placeholder page; stage 2 replaces it with the
-  designed room, rendered from /room.json.
+  The page itself is the site's built, empty room shell (room-shell.astro),
+  which draws the room from /room.json in the browser.
 */
 import {resolveVisitor, effectiveStatus} from './access.ts';
 import {listBoard, syncArena, type BucketLike} from './arena.ts';
@@ -40,6 +40,8 @@ export interface ClientDeps {
   env: NotifyEnv & {ARENA_TOKEN?: string; ROOMS_MAX_ZIP_BYTES?: string};
   now: string;
   waitUntil: (p: Promise<unknown>) => void;
+  /** The built, empty room page (src/pages/room-shell.astro); falls back to a bare page. */
+  shell?: () => Promise<string | null>;
 }
 
 const MAX_TEXT = 4000;
@@ -49,7 +51,7 @@ const json = (status: number, body: unknown) => Response.json(body, {status, hea
 const DENIED = () => text(404, "This link isn't valid.");
 const OFF = () => text(410, 'This room is closed.');
 const PLACEHOLDER =
-  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Room</title></head><body><p>Room page coming in stage 2.</p></body></html>';
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Room</title></head><body><p>The room page is missing from this deploy.</p></body></html>';
 
 async function visibleFor(db: S.D1Like, room: S.Room, status: S.RoomStatus) {
   return visibleItems(await S.listItems(db, room.id), await S.listPhases(db, room.id), status);
@@ -123,9 +125,10 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
       if (status === 'active' && room.arena_channel && deps.env.ARENA_TOKEN) {
         deps.waitUntil(syncArena({db, bucket, fetch: deps.fetch, token: deps.env.ARENA_TOKEN, now}, room).catch(() => 'failed'));
       }
-      return new Response(PLACEHOLDER, {headers: {...PRIVATE, 'Content-Type': 'text/html; charset=utf-8'}});
+      const html = (await deps.shell?.().catch(() => null)) || PLACEHOLDER;
+      return new Response(html, {headers: {...PRIVATE, 'Content-Type': 'text/html; charset=utf-8'}});
     }
-    if (route === 'room.json' && !arg) return json(200, roomView(await loadData(db, room, person.id, status), status));
+    if (route === 'room.json' && !arg) return json(200, {...roomView(await loadData(db, room, person.id, status), status), you: person.name});
     if (route === 'files.zip' && !arg) {
       if (status === 'pitch') return DENIED();
       const files = (await visibleFor(db, room, status)).filter((i) => i.kind === 'file');

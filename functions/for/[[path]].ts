@@ -7,6 +7,7 @@
 import {handleClient} from '../../src/lib/rooms/clientRoutes.ts';
 
 interface Env {
+  ASSETS: {fetch: (r: Request | string) => Promise<Response>};
   DB: any;
   ROOMS_BUCKET: any;
   RESEND_API_KEY?: string;
@@ -24,4 +25,9 @@ export const onRequest = ({request, env, waitUntil}: {request: Request; env: Env
     env,
     now: new Date().toISOString(),
     waitUntil,
+    // The empty room page from the static build (src/pages/room-shell.astro).
+    shell: async () => {
+      const r = await env.ASSETS.fetch(new Request(new URL('/room-shell/', request.url)));
+      return r.ok ? r.text() : null;
+    },
   });

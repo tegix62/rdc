@@ -1,6 +1,6 @@
 # Client rooms (`/for/<company>`) — design
 
-Status: draft for Chris's approval. 3 December 2026.
+Status: draft for Chris's approval; watermark to be supplied by Chris later. 3 December 2026.
 
 ## Intent
 
@@ -38,6 +38,8 @@ call, from mockups he reviews.
    disclaimed versions shown to the client automatically.
 4. A notes ledger across the whole job, with decisions the client can confirm.
 5. Loom updates by pasting a link.
+5a. Scope of work kept accountable without gamifying revisions.
+5b. Email to Chris when clients act in the room or first view it.
 6. Are.na moodboard shown in the room, with stable numbering and pinned anchors.
 7. Handoff of final files from the same room.
 8. Asking for a review and referrals at the project's high point.
@@ -161,7 +163,11 @@ Top to bottom:
    who confirmed and when. Clients can add a note, attach it to item numbers,
    and confirm a decision Chris has written up.
 4. **Moodboard** from Are.na: anchors (1–3 pinned pieces) first, then the rest,
-   with stable numbers. Fallback to the Are.na embed if the API fails.
+   with stable numbers. Channels are usually **private** and stay private: the
+   Function reads them with Chris's Are.na token (a server secret) and serves
+   the images through the room, never hotlinked. Rainy-day fallback: the last
+   successful read is kept (board data in D1, images in private R2) and shown
+   if the API fails. The Are.na embed is offered only for public channels.
 5. **Earlier phases**, collapsed, in reverse order.
 6. At handoff: the **files** section (formats, lockups, colour and
    positive/negative variants), downloadable individually or as one zip.
@@ -172,6 +178,32 @@ Top to bottom:
 Pitch rooms show only (1) and a selection of existing portfolio projects
 referenced from Sanity, rendered with the site's existing case-study blocks.
 Turning a pitch room into a job room keeps its link and adds phases.
+
+### Scope
+
+From Chris: keep the scope of work accountable without gamifying revisions.
+
+- Each room has a **scope block** at the top of the ledger, written by Chris
+  from the contract: the final deliverables, and the revision rounds included
+  in his own words (it varies per project, so free text, not a counter).
+- The scope block states the line between **internal process deliverables**
+  (sketches, rounds, moodboards: for review, property of the designer) and
+  **final deliverables** (what the client receives at handoff), in the same
+  wording as Chris's contract.
+- Chris can mark any note **outside scope**. It becomes a change request with
+  his note on time/cost, which the client confirms like any decision.
+- Round counts are visible to Chris in the Rooms tool, not on the client page.
+
+### Email
+
+Sent through Resend, already used by `functions/api/contact.ts`.
+
+- **To Chris**: when a client adds a note, confirms a decision or change
+  request, sends a referral or private feedback, and when each person first
+  opens the room and first opens each new phase *(Claude's call: per phase,
+  not every visit, to avoid noise)*.
+- **To clients**: none automatically. Chris tells them by text as now
+  *(Claude's call; easy to add later)*.
 
 ### Numbering
 
@@ -232,6 +264,8 @@ tool UI are built. A stand-in watermark is used until Chris supplies his.
   client never receives an original.
 - Are.na API caching (cache channel reads at the edge for a few minutes to save
   Functions/API calls).
-- Zip generation for handoff (pre-built at upload vs. streamed on request).
+- Zip generation for handoff. Files are typically small (logo packs:
+  PNG/JPEG/SVG/PDF/AI), so uploads through a Function and an on-request zip
+  are fine.
 - Rendering pitch rooms' portfolio references at request time (case-study
   blocks currently render only at build).

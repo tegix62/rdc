@@ -14,6 +14,7 @@ on:
       - 'scripts/test-gather.mjs'
       - 'src/pages/portfolio.astro'
       - '.github/workflows/test-gather.yml'
+      - 'scripts/test-gather-reopen.mjs'
 
 jobs:
   gather:
@@ -39,6 +40,11 @@ jobs:
       - run: |
           set -o pipefail
           node scripts/test-gather.mjs "${{ inputs.base_url || 'https://preview.rumeau-design-co.pages.dev' }}" | tee /tmp/gather.txt
+      # A piece opened after others were opened and closed comes out exactly as
+      # on a fresh page (scripts/test-gather-reopen.mjs).
+      - run: |
+          set -o pipefail
+          node scripts/test-gather-reopen.mjs "${{ inputs.base_url || 'https://preview.rumeau-design-co.pages.dev' }}" | tee -a /tmp/gather.txt
       - name: Publish to the run summary
         if: always()
         run: |

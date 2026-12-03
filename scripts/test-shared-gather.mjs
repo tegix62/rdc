@@ -57,7 +57,8 @@ const measure = (page) =>
     const g = grid.getBoundingClientRect()
     const opened = grid.querySelector('.pf-item.is-expanded')
     const card = grid.querySelector('.pf-item.is-card')
-    const shown = Array.from(grid.querySelectorAll('.pf-item')).filter((el) => getComputedStyle(el).display !== 'none')
+    // Held pieces are hidden, waiting behind the block's "+N": not laid out, so not measured.
+    const shown = Array.from(grid.querySelectorAll('.pf-item')).filter((el) => getComputedStyle(el).display !== 'none' && !el.classList.contains('is-held'))
     const set = shown.filter((el) => el.classList.contains('is-sibling'))
     const boxes = shown.map((el) => el.getBoundingClientRect())
     let overlaps = 0
@@ -109,6 +110,74 @@ const measure = (page) =>
     }
   })
 
+/*
+  THE SIDE, FILLED (gather styles, December 2026). Desktop: every piece of
+  the set in the side beside the opened piece - nothing above it, nothing
+  beneath (Chris) - and each row reaching both edges of the side. Phone: the
+  rows reach both screen edges and the set stays a small cluster under the
+  block. Held pieces are counted on the block's button.
+*/
+const sideCheck = (page) =>
+  page.evaluate(() => {
+    const grid = document.querySelector('#pf-grid')
+    const g = grid.getBoundingClientRect()
+    const box = (el) => { const b = el.getBoundingClientRect(); return {l: b.left - g.left, t: b.top - g.top, r: b.right - g.left, b: b.bottom - g.top} }
+    const o = box(grid.querySelector('.pf-item.is-expanded'))
+    const cardEl = grid.querySelector('.pf-item.is-card')
+    const c = cardEl ? box(cardEl) : null
+    const set = [...grid.querySelectorAll('.pf-item.is-sibling')].filter((el) => !el.matches('.is-card, .is-expanded, .pf-end, .is-held') && getComputedStyle(el).display !== 'none')
+    const rows = []
+    for (const el of set) { const b = box(el); const r = rows.find((x) => Math.abs(x.t - b.t) < 2); if (r) { r.l = Math.min(r.l, b.l); r.r = Math.max(r.r, b.r) } else rows.push({t: b.t, l: b.l, r: b.r}) }
+    const phone = o.r - o.l > g.width - 4
+    const side = phone ? {l: 0, r: g.width} : c && c.l < o.l ? {l: 0, r: o.l} : {l: o.r, r: g.width}
+    const top = c ? c.b : o.b
+    const outside = set.filter((el) => { const b = box(el); return b.t < top - 2 || (!phone && (b.b > o.b + 2 || b.l < side.l - 2 || b.r > side.r + 2)) }).length
+    const ragged = rows.filter((r) => Math.abs(r.l - side.l) > 2 || Math.abs(r.r - side.r) > 2).length
+    const held = grid.querySelectorAll('.pf-item.is-held').length
+    const count = (cardEl?.querySelector('.pf-card__more')?.textContent || '').trim()
+    const setBottom = set.length ? Math.max(...set.map((el) => box(el).b)) : top
+    return {outside, ragged, rows: rows.length, held, count, phone, clusterH: Math.round(setBottom - top), win: innerHeight}
+  })
+
+/*
+  THE CAPTION AND THE BLOCK'S PICTURE (tidy-ups, December 2026). The audit
+  found the last line of credits sitting on the opened piece's bottom
+  border, a long name cut off on a phone ("ITC Be..."), and the block's
+  picture starting 8, 12 or 18px in, depending on its shape, against the
+  rows' one edge.
+*/
+const tidyCheck = (page) =>
+  page.evaluate(() => {
+    const grid = document.querySelector('#pf-grid')
+    const opened = grid.querySelector('.pf-item.is-expanded')
+    const credits = opened?.querySelector('.pf-item__label-credits')
+    const frame = opened?.querySelector('.pf-item__frame') ?? opened
+    const out = {hasCredits: !!credits}
+    if (credits) {
+      const names = [...credits.querySelectorAll('.pf-item__credit')]
+      const bottom = Math.max(...names.map((n) => n.getBoundingClientRect().bottom).filter((b) => b <= credits.getBoundingClientRect().bottom + 1))
+      out.clearance = Math.round(frame.getBoundingClientRect().bottom - bottom)
+      // Every name wholly inside the box (scrollHeight misreads a line-clamped box by a couple of px).
+      const cb = credits.getBoundingClientRect()
+      out.cut = names.some((n) => { const q = n.getBoundingClientRect(); return q.right > cb.right + 1 || q.bottom > cb.bottom + 1 })
+    }
+    // Where the block's picture visibly starts (object-fit: contain, positioned by object-position).
+    const thumb = grid.querySelector('.pf-item.is-card .pf-item__img')
+    const firstRow = [...grid.querySelectorAll('.pf-item.is-sibling')].filter((el) => !el.matches('.is-card, .is-expanded, .pf-end, .is-held')).map((el) => el.querySelector('.pf-item__img')?.getBoundingClientRect()).filter(Boolean).sort((a, b) => a.top - b.top || a.left - b.left)[0]
+    if (thumb && firstRow) {
+      // The picture is drawn inside the element's content box: its padding first.
+      const cs = getComputedStyle(thumb)
+      const b = thumb.getBoundingClientRect()
+      const r = {left: b.left + parseFloat(cs.paddingLeft), width: b.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), height: b.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)}
+      const ar = thumb.naturalWidth && thumb.naturalHeight ? thumb.naturalWidth / thumb.naturalHeight : Number(thumb.getAttribute('width')) / Number(thumb.getAttribute('height'))
+      const cw = Math.min(r.width, r.height * ar)
+      const px = parseFloat(cs.objectPosition.split(' ')[0]) / 100
+      out.thumbLeft = Math.round(r.left + (r.width - cw) * (Number.isFinite(px) ? px : 0.5))
+      out.rowLeft = Math.round(firstRow.left)
+    }
+    return out
+  })
+
 // Widths of resting tiles outside the set, by slug, to compare across the open.
 const restingWidths = (page, h) =>
   page.evaluate((h) => {
@@ -148,6 +217,25 @@ for (const [w, h] of [[1440, 900], [1920, 1080]]) {
   check(`${w}px: the whole set inside the window`, r.outside === 0, `${r.setN} pieces, ${r.outside} outside`)
   check(`${w}px: nothing overlapping`, r.overlaps === 0, `${r.overlaps}`)
   check(`${w}px: the rest in level rows`, r.uneven === 0, `${r.rows} rows, ${r.uneven} uneven`)
+  const td = await tidyCheck(page)
+  if (td.hasCredits) {
+    check(`${w}px: room under the last line of credits`, td.clearance >= 8, `${td.clearance}px`)
+    check(`${w}px: no credit cut off`, !td.cut)
+  }
+  if (td.thumbLeft !== undefined) check(`${w}px: the block's picture on the rows' left edge`, Math.abs(td.thumbLeft - td.rowLeft) <= 1, `picture at ${td.thumbLeft}, rows at ${td.rowLeft}`)
+  const sd = await sideCheck(page)
+  check(`${w}px: nothing above or beneath the opened piece`, sd.outside === 0, `${sd.outside} outside the side`)
+  check(`${w}px: every row reaches both edges of the side`, sd.ragged === 0, `${sd.ragged} of ${sd.rows} rows short`)
+  check(`${w}px: held pieces counted on the block`, sd.held === 0 ? sd.count === '' : sd.count === `+${sd.held}`, `${sd.held} held, button says "${sd.count}"`)
+  // A later layout pass (here a resize) must not leave pieces hidden, or a count, from an earlier one.
+  if (w === 1920) {
+    await page.setViewportSize({width: 1440, height: 900})
+    await page.waitForTimeout(2500)
+    const after2 = await sideCheck(page)
+    check('1920 -> 1440: no stale held pieces or count after a relayout', after2.held === 0 ? after2.count === '' : after2.count === `+${after2.held}`, `${after2.held} held, button "${after2.count}"`)
+    await page.setViewportSize({width: 1920, height: 1080})
+    await page.waitForTimeout(2500)
+  }
   const during = await restingWidths(page, pick.h)
   const changed = Object.keys(during).filter((k) => k in before && Math.abs(during[k] - before[k]) > 1).length
   check(`${w}px: tiles outside the set keep their width`, changed === 0, `${changed} changed`)
@@ -157,6 +245,8 @@ for (const [w, h] of [[1440, 900], [1920, 1080]]) {
   const back = await restingWidths(page, '')
   const off = Object.keys(before).filter((k) => k in back && Math.abs(back[k] - before[k]) > 1).length
   check(`${w}px: closing puts the resting grid back`, !after.cluster && off === 0, `cluster ${after.cluster}, ${off} tiles changed width`)
+  const leftover = await page.evaluate(() => ({held: document.querySelectorAll('#pf-grid .is-held, #pf-grid [inert]').length, more: document.querySelector('.pf-card__more')?.textContent?.trim() || ''}))
+  check(`${w}px: closing brings held pieces back`, leftover.held === 0 && leftover.more === '', `${leftover.held} still held, button "${leftover.more}"`)
   await page.close()
 }
 
@@ -176,6 +266,14 @@ for (const [w, h] of [[1440, 900], [1920, 1080]]) {
     check('phone: the piece itself fits the screen', r.shirtFits)
     check('phone: the set ends on the project button', r.end)
     check('phone: nothing overlapping, rows level', r.overlaps === 0 && r.uneven === 0, `${r.overlaps} overlaps, ${r.uneven} uneven`)
+    const tp = await tidyCheck(page)
+    if (tp.hasCredits) {
+      check('phone: room under the last line of credits', tp.clearance >= 8, `${tp.clearance}px`)
+      check('phone: no credit cut off', !tp.cut)
+    }
+    const sp = await sideCheck(page)
+    check('phone: every row reaches both screen edges', sp.ragged === 0, `${sp.ragged} of ${sp.rows} rows short`)
+    check('phone: the set is a small cluster under the block', sp.clusterH <= sp.win * 0.6, `${sp.clusterH}px for a ${sp.win}px screen`)
   } else check('phone: a piece with a project block exists', false)
   await page.close()
 }

@@ -734,6 +734,24 @@
   object-fit: contain;
 }
 
+/*
+  A BOX THAT BENDS (gather styles, December 2026). To fill the side edge to
+  edge a piece's box may differ a little from its picture: a photograph is
+  cropped to it, a logo or a transparent mockup sits whole inside it with air
+  around (the rule above). Pieces that can't fit legibly are held back and
+  counted on the block's button ("+N"); the project page has them all.
+*/
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-minor.is-justified.is-cropped:not(.is-expanded) .pf-item__img {
+  object-fit: cover;
+}
+.pf-grid .pf-item.is-held {
+  visibility: hidden;
+  pointer-events: none;
+}
+.pf-card__more:empty {
+  display: none;
+}
+
 /* ...and one row tall, so it ends flat above the button. Whole, contained. */
 :is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-minor.is-row-end:not(.is-expanded) .pf-item__img {
   aspect-ratio: var(--minor-span, 1) / 1;

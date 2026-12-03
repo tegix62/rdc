@@ -74,27 +74,82 @@
   margin-right: 1.25em;
   white-space: nowrap;
 }
+/*
+  Outside the Merch view (whose caption stays as it was this round): top,
+  not the baseline - on the baseline each pair added a descender's space
+  under the last line; and a name longer than the line wraps inside itself
+  rather than running off the edge (the audit's phone cut "FairytaleJF
+  Regular (modified), ITC Be").
+*/
+.pf-grid.is-cluster:not(.is-merch-view).is-tidy .pf-item__credit {
+  vertical-align: top;
+  max-width: 100%;
+}
+.pf-grid.is-cluster:not(.is-merch-view).is-tidy .pf-item__credit-name {
+  white-space: normal;
+}
 .pf-grid.is-tidy .pf-item__credit + .pf-item__credit::before {
   content: none;
 }
-/* Room for the second line of names, in the picture's window cap. */
-:is(.pf-grid.is-merch-view, .pf-grid.is-cluster).is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
+/*
+  Room for the lines of names, in the picture's window cap - and one 8px
+  step under the last of them. The label was exactly as tall as its lines,
+  so the last sat on the opened piece's bottom border (the December 2026
+  audit). Two lines on a desktop, four on a phone, where each person
+  usually takes a line of their own. Two on a desktop, not three: room for
+  a third left 28-44px of white under most captions, and Chris wants the
+  gather compact.
+*/
+/* The Merch view keeps its caption as it was (its gather is unchanged this round). */
+.pf-grid.is-merch-view.is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
   --pf-label-h: 4rem;
 }
-:is(.pf-grid.is-merch-view, .pf-grid.is-cluster).is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
+.pf-grid.is-merch-view.is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
   --pf-label-h: 3rem;
 }
-/* A phone is narrow enough that each person takes a line: three, and the room for them. */
+/* The other views: */
+.pf-grid.is-cluster:not(.is-merch-view).is-tidy.has-labels .pf-item.is-expanded .pf-item__label {
+  padding-bottom: 0.5rem;
+}
+.pf-grid.is-cluster:not(.is-merch-view).is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
+  --pf-label-h: 4.5rem;
+}
+.pf-grid.is-cluster:not(.is-merch-view).is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
+  --pf-label-h: 3.25rem;
+}
 @media (max-width: 47.99rem) {
   .pf-grid.is-tidy .pf-item__label-credits {
     -webkit-line-clamp: 3;
   }
-  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster).is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
+  .pf-grid.is-merch-view.is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
     --pf-label-h: 5rem;
   }
-  :is(.pf-grid.is-merch-view, .pf-grid.is-cluster).is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
+  .pf-grid.is-merch-view.is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
     --pf-label-h: 4rem;
   }
+  .pf-grid.is-cluster:not(.is-merch-view).is-tidy .pf-item__label-credits {
+    -webkit-line-clamp: 4;
+  }
+  .pf-grid.is-cluster:not(.is-merch-view).is-tidy.has-labels .pf-item:has(.pf-item__label--credits) {
+    --pf-label-h: 6.5rem;
+  }
+  .pf-grid.is-cluster:not(.is-merch-view).is-tidy.has-labels:has(.pf-item.is-card--beside) .pf-item--study.is-expanded:has(.pf-item__label--credits) {
+    --pf-label-h: 5.25rem;
+  }
+}
+
+/*
+  THE BLOCK'S PICTURE ON THE ROWS' EDGE. It sits whole in its box, and a box
+  centres it, so a narrow logo started further in than a wide one - 8, 12 or
+  18px against the rows' 12 in the audit. Held to the box's left edge, inset
+  by a tile's padding, as every picture in the rows is.
+*/
+.pf-grid.is-cluster:not(.is-merch-view).is-tidy .pf-item.is-card .pf-item__img {
+  object-position: left center;
+}
+.pf-grid.is-cluster:not(.is-merch-view).is-tidy .pf-item.is-card--beside .pf-item__img {
+  box-sizing: border-box;
+  padding-left: 0.25rem;
 }
 
 /*

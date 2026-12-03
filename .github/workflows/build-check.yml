@@ -171,6 +171,14 @@ jobs:
       # for a feeling.
       - run: node scripts/test-grid-order.mjs
 
+      # The gather's scorecard: the one judge of every gather layout, in the
+      # browser and in the audit gate. Misjudging lets a worse layout win quietly.
+      - run: node scripts/test-gather-score.mjs
+
+      # The gather's styles, one per view: pure functions, tested on sides
+      # shaped like the audit's cases.
+      - run: node scripts/test-gather-styles.mjs
+
       # The budget slider's clamp/snap/format arithmetic - the one function
       # standing between a dragged handle and a number written to the database,
       # and it runs on both the client and functions/api/contact.ts. Wrong here

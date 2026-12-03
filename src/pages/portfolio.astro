@@ -62,7 +62,17 @@ const allItems = await Promise.all([...pictured, ...videoOnly].map(withStill));
   outnumbers the rest badly enough that contact is arithmetic, and that is
   worth knowing from the build output rather than from squinting at the page.
 */
-const ordered = orderTiles(allItems as any[]);
+/*
+  GRID_SEED pins the deal for a build (unset, as on every deploy, it stays
+  random). Two builds deal differently, so a before/after audit of the
+  gather (scripts/audit-gather.mjs) compares like with like only when both
+  builds share a seed.
+*/
+const gridSeed = Number(process.env.GRID_SEED);
+const seededRand = Number.isFinite(gridSeed) && process.env.GRID_SEED
+  ? (() => { let t = gridSeed >>> 0; return () => { t = (t + 0x6d2b79f5) >>> 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296 } })()
+  : Math.random;
+const ordered = orderTiles(allItems as any[], seededRand);
 const items = ordered.items;
 
 /*
@@ -571,16 +581,28 @@ if (emptyFilters.length > 0) {
     /*
       Shelves belong to one gather and must not outlive it.
 
-      Unlike __pfCol, which only ever sits on the expanded tile, a shelf
-      flag is also set on the first tile AFTER the set - an ordinary tile
-      that is not expanded and would therefore be missed by the two
-      places that clear __pfCol. A stale flag means a column-levelling
-      seam across a grid that has no set in it, which would look like a
-      layout bug with no cause anywhere near it.
+      A shelf flag is also set on the first tile AFTER the set - an
+      ordinary tile that is not expanded. A stale flag means a
+      column-levelling seam across a grid that has no set in it, which
+      would look like a layout bug with no cause anywhere near it.
+
+      AND THE COLUMN HINTS. __pfCol once sat only on the expanded tile, and
+      the two places that collapse it cleared it there. The shared gather
+      also pins the project's block and the phone's end button to columns,
+      and nothing cleared those: after a close the block kept its column,
+      masonry seated it there in the resting grid, and every tile after it
+      moved one slot. Measured December 2026: a piece opened after another
+      had been opened and closed came out differently 10 times in 10 - the
+      whole set on the other side (where it opens follows where the tile
+      sits), or 12px lower. Cleared here with the rest of the gather's
+      marks - except on the tile that is open: gather() calls this after
+      the click has recorded that tile's column, and the old gather (Ink
+      mode) still seats the tile by it. Collapsing clears that one.
     */
     const clearShelves = () => {
       for (const el of grid.querySelectorAll<HTMLElement>('.pf-item')) {
         delete (el as any).__pfClear;
+        if (!el.classList.contains('is-expanded')) delete (el as any).__pfCol;
         // The merch gather's roles belong to the same gather as its shelf.
         delete (el as any).__pfRole;
         delete (el as any).__pfKind;
@@ -1448,10 +1470,12 @@ if (emptyFilters.length > 0) {
         el.classList.remove('is-row-end');
       });
       for (const el of rows.justify) {
-        el.classList.remove('is-justified');
+        el.classList.remove('is-justified', 'is-cropped', 'is-held');
+        el.inert = false;
         el.style.removeProperty('width');
         el.style.removeProperty('--jar');
       }
+      grid.querySelectorAll<HTMLElement>('.pf-card__more').forEach((el) => (el.textContent = ''));
       rows.justify = [];
       // Pieces the merch view revealed for a gather go back to hidden at the
       // next arrange() - restoreOrder's on close, the next gather's on a new
@@ -1459,6 +1483,7 @@ if (emptyFilters.length > 0) {
       revealed.clear();
       grid.querySelectorAll('.pf-item.is-minor').forEach((el) => el.classList.remove('is-minor'));
       grid.querySelectorAll('.pf-item.is-near').forEach((el) => el.classList.remove('is-near'));
+      grid.querySelectorAll<HTMLElement>('.pf-item[data-ring]').forEach((el) => delete el.dataset.ring);
       grid.querySelectorAll<HTMLElement>('.pf-item.is-card').forEach((el) => {
         el.classList.remove('is-card', 'is-card--beside', 'is-card--before');
         el.style.removeProperty('--card-span');
@@ -1787,8 +1812,9 @@ if (emptyFilters.length > 0) {
         */
         // Not for a shirt's own set (no project): there are no rows to join,
         // and the shot belongs right beside its shirt - tested 143-228px away.
-        const foldNear =
-          !view && !window.matchMedia('(max-width: 48rem)').matches && !isShirtSet(projectOf(item));
+        // Phones fold them in too since the zones (December 2026): the shots
+        // lead the phone's rows instead of hugging the shirt (styles/phone.ts).
+        const foldNear = !view && !isShirtSet(projectOf(item));
         const near = foldNear ? [] : nearAll;
         /*
           THE PROJECT'S BLOCK, ABOVE THE SHIRT.
@@ -1918,6 +1944,13 @@ if (emptyFilters.length > 0) {
         }
         packed = [...near, ...rest];
         roles = {near, rest};
+        /*
+          THE RINGS, marked for every view's style (src/scripts/portfolio/
+          styles/): 1 for the opened piece's own shots, 2 for the rest of
+          its project. In the All view the shots are folded into the rows
+          above, so the mark is the only thing that still says which they are.
+        */
+        for (const el of packed) el.dataset.ring = nearAll.includes(el) ? '1' : '2';
         /*
           THE SET ENDS ON A BUTTON, on a phone. Chris, on the More Kilos tee:
           "the bottom has very few assets, I guess, so it looks a little

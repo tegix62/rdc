@@ -223,6 +223,23 @@ export default defineType({
         'right beside it. Optional: standalone assets simply show the picture ' +
         'with no link.',
     }),
+    /*
+      SUB-BRAND (gather styles, December 2026). Chris: DumpStat has "so many
+      offshoot graphics and brands under the brand of DumpStat", and their
+      marks shouldn't be "randomly spread out". Pieces with the same
+      sub-brand sit together when their project gathers. Without one the site
+      guesses from the first word of the piece's own title.
+    */
+    defineField({
+      name: 'subBrand',
+      title: 'Sub-brand',
+      type: 'string',
+      group: 'piece',
+      hidden: onlyOnGridItems,
+      description:
+        'Optional. An offshoot brand inside the project, like Dark Dominion or Rime under DumpStat. ' +
+        "Its pieces sit together when the project's pieces gather around an opened one.",
+    }),
 
     /*
       In the Tile tab, and NOT hidden on a Grid Item, despite being the project
@@ -870,13 +887,20 @@ export default defineType({
       name: 'creditsText',
       title: 'Credits',
       type: 'array',
-      group: 'details',
-      hidden: onlyOnCaseStudies,
+      /*
+        On a piece too (December 2026): a piece's caption showed its
+        project's credits, every DumpStat piece the same names - Chris:
+        "pulling from the main project ... rather than getting a little bit
+        more specific about what the thing is". Empty on a piece, the
+        project's credits still show.
+      */
+      group: ['details', 'piece'],
       description:
         'The panel beside the title, one credit per line. Bold the role, then ' +
         'select a name and press the link button to link their work. Leave an ' +
         'empty line to start a new group - the way Principal Type sits apart ' +
-        'from the collaborators.',
+        "from the collaborators. On a piece: its own credits, shown under it when it's opened; " +
+        "leave empty to show the project's.",
       of: [
         {
           type: 'block',

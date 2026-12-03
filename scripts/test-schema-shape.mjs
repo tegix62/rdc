@@ -163,7 +163,8 @@ check(
 const PAGE_ONLY = [
   'heroVideoFile', 'heroVideoWebm', 'heroVideoPlayback',
   'headline', 'subtitle', 'oneLineSummary', 'summary', 'resultStat',
-  'client', 'clientLogo', 'sections', 'creditsText',
+  // creditsText left this list in December 2026: a piece may carry its own credits (see caseStudy.ts).
+  'client', 'clientLogo', 'sections',
   'body', 'servicesRendered', 'merchGrid', 'flyerGrid', 'processGrid',
   'filmEmbed', 'accentColor',
 ]
@@ -323,9 +324,9 @@ const inGroup = (g) =>
   (csType?.fields ?? []).filter((f) => (Array.isArray(f.group) ? f.group : [f.group]).includes(g)).map((f) => f.name)
 const piece = inGroup('piece')
 check(
-  'a piece starts with its six fields',
-  JSON.stringify(piece.slice(0, 6)) === JSON.stringify(['title', 'slug', 'mainImage', 'category', 'parentBrand', 'assetType']),
-  piece.slice(0, 6).join(', '),
+  'a piece starts with its seven fields (Sub-brand after Belongs to)',
+  JSON.stringify(piece.slice(0, 7)) === JSON.stringify(['title', 'slug', 'mainImage', 'category', 'parentBrand', 'subBrand', 'assetType']),
+  piece.slice(0, 7).join(', '),
 )
 const INTRO = ['headline', 'subtitle', 'summary', 'client', 'clientLogo', 'resultStat']
 check(

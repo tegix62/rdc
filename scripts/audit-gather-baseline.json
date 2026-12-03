@@ -1,0 +1,1112 @@
+{
+ "all|1440x900|caseStudy-6998b9ed51d8dcf45a8a9811": {
+  "emptyShare": 0.03868720839893512,
+  "worstFill": 0.8748055539551766,
+  "belowFloor": 0,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|c58e0da8-d16b-4700-9a2c-022e855f3b62": {
+  "emptyShare": 0.07568336844364984,
+  "worstFill": 0.7173282633327572,
+  "belowFloor": 0,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-66da6f6e68ca8fa749438d09": {
+  "emptyShare": 0.06234121662518576,
+  "worstFill": 0.7882791197818657,
+  "belowFloor": 0,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-6998b9ed51d8dcf45a8a981d": {
+  "emptyShare": 0.07580760932119687,
+  "worstFill": 0.717231844540881,
+  "belowFloor": 0,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-66da6fc13525014ab3e413b7": {
+  "emptyShare": 0.04931918398776976,
+  "worstFill": 0.9998847727141787,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 8,
+  "overlaps": 0
+ },
+ "all|1440x900|126bf53b-4d6c-468e-8c61-e0a4ade8a64b": {
+  "emptyShare": 0.03755737469168486,
+  "worstFill": 0.9141288067898152,
+  "belowFloor": 1,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 9,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-69a1ff01572fa03a0c9c192d": {
+  "emptyShare": 0.21670364958049917,
+  "worstFill": 0.27347275834917706,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-69a1ff01572fa03a0c9c1927": {
+  "emptyShare": 0.21670364958049917,
+  "worstFill": 0.27347275834917706,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-69a20e50607aa987a1a9936f": {
+  "emptyShare": 0.03441747353698313,
+  "worstFill": 0.9105644216550479,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 3,
+  "overlaps": 0
+ },
+ "all|1440x900|820c06ce-fc5f-47d8-8293-9b01816f25fd": {
+  "emptyShare": 0.07196077443434716,
+  "worstFill": 0.6878876918054195,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 4,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-69a20e54716ad5ba584126f7": {
+  "emptyShare": 0.1144361837903461,
+  "worstFill": 0.5704703141401469,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-69a1ff01572fa03a0c9c1925": {
+  "emptyShare": 0.00720726445935534,
+  "worstFill": 0.9786858174277046,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 3,
+  "overlaps": 0
+ },
+ "all|1440x900|51b5316b-253a-464c-bd11-994097ad99b8": {
+  "emptyShare": 0.19438721922929836,
+  "worstFill": 0.1699758055224855,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 1,
+  "overlaps": 0
+ },
+ "all|1440x900|3cf3a9a0-278e-43ba-8ae4-9e6fabe4df3d": {
+  "emptyShare": 0.18969304704184764,
+  "worstFill": 0.16487104146261836,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 1,
+  "overlaps": 0
+ },
+ "all|1440x900|2bd92420-c37c-4293-b2a8-7d51c6dfabec": {
+  "emptyShare": 0.06371316636141992,
+  "worstFill": 0.8442100412196932,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-6a698073898434eda8da680f": {
+  "emptyShare": 0.19281268085844536,
+  "worstFill": 0.17272168670071816,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 1,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-6a625f5d43e206467fab25c9": {
+  "emptyShare": 0.12496954595731902,
+  "worstFill": 0.9998271823034679,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-6a6980b2bf0b7a9ac7b1052b": {
+  "emptyShare": 0.056029109800619065,
+  "worstFill": 0.9907626125866605,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-69a1ff1145898e3d2f87ed0e": {
+  "emptyShare": 0.40098890227676337,
+  "worstFill": 0.4333341868742478,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-69a20e4f12b0e9facfc57ca3": {
+  "emptyShare": 0.296125649008737,
+  "worstFill": 0.9998463842697493,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-69a20e4d12b0e9facfc57c16": {
+  "emptyShare": 0.09786057060988883,
+  "worstFill": 0.5565170639289281,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-69a1ff1145898e3d2f87ed12": {
+  "emptyShare": 0.3279882151255785,
+  "worstFill": 0.5024966071748649,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-6998b9ed51d8dcf45a8a980d": {
+  "emptyShare": 0.2779248495360865,
+  "worstFill": 0.9999615909047262,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|caseStudy-69a1ff1145898e3d2f87ed0a": {
+  "emptyShare": 0.27800478417236535,
+  "worstFill": 0.9998271823034679,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|c0a75978-f8b3-462d-9b46-83cfb0824d1b": {
+  "emptyShare": 0.8619118654620094,
+  "worstFill": 0.349292312419581,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1440x900|d401d304-428e-46bd-bc62-ccf21050dbba": {
+  "emptyShare": 0.8827536451433095,
+  "worstFill": 0.21318022965551672,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1440x900|caseStudy-6998b9ed51d8dcf45a8a9811": {
+  "emptyShare": 0.35279141034472733,
+  "worstFill": 0.999798836911598,
+  "belowFloor": 2,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1440x900|c58e0da8-d16b-4700-9a2c-022e855f3b62": {
+  "emptyShare": 0.1738357032851685,
+  "worstFill": 0.8304257186745666,
+  "belowFloor": 3,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 4,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1440x900|caseStudy-69a1ff23ae1a77d56827a816": {
+  "emptyShare": 0.3817471724113522,
+  "worstFill": 0.47362741870587804,
+  "belowFloor": 2,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 9,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1440x900|caseStudy-6998b9ed51d8dcf45a8a981d": {
+  "emptyShare": 0.3507596530537563,
+  "worstFill": 0.999798836911598,
+  "belowFloor": 2,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1440x900|caseStudy-6998b9ed51d8dcf45a8a9815": {
+  "emptyShare": 0.3507596530537563,
+  "worstFill": 0.999798836911598,
+  "belowFloor": 2,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1440x900|126bf53b-4d6c-468e-8c61-e0a4ade8a64b": {
+  "emptyShare": 0.3607281662798022,
+  "worstFill": 0.9998719777607081,
+  "belowFloor": 2,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1440x900|caseStudy-6998b9ed51d8dcf45a8a9813": {
+  "emptyShare": 0.3003029857419422,
+  "worstFill": 0.8615449325189276,
+  "belowFloor": 1,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1440x900|caseStudy-6998b9ed51d8dcf45a8a981b": {
+  "emptyShare": 0.3003029857419422,
+  "worstFill": 0.8615449325189276,
+  "belowFloor": 1,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1440x900|caseStudy-6998b9ed51d8dcf45a8a980d": {
+  "emptyShare": 0.06712704036604646,
+  "worstFill": 0.4999725696730305,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 2,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1440x900|caseStudy-69a1ff1145898e3d2f87ed0e": {
+  "emptyShare": 0.18154806015614489,
+  "worstFill": 0.9999085622325445,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1440x900|caseStudy-6a625f5d43e206467fab25c9": {
+  "emptyShare": 0.3134936690888304,
+  "worstFill": 0.6119280149237353,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-6998b9ed51d8dcf45a8a9811": {
+  "emptyShare": 0.009408979491734226,
+  "worstFill": 0.9999281939338235,
+  "belowFloor": 0,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|c58e0da8-d16b-4700-9a2c-022e855f3b62": {
+  "emptyShare": 0.03982455962664686,
+  "worstFill": 0.8702464384191176,
+  "belowFloor": 0,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-66da6f6e68ca8fa749438d09": {
+  "emptyShare": 0.01940921757400295,
+  "worstFill": 0.9417221966911765,
+  "belowFloor": 0,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-6998b9ed51d8dcf45a8a981d": {
+  "emptyShare": 0.03982455962664686,
+  "worstFill": 0.8702464384191176,
+  "belowFloor": 0,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-66da6fc13525014ab3e413b7": {
+  "emptyShare": 0.006331623261828529,
+  "worstFill": 0.9999281939338235,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 8,
+  "overlaps": 0
+ },
+ "all|1920x1080|126bf53b-4d6c-468e-8c61-e0a4ade8a64b": {
+  "emptyShare": 0.1845641216276733,
+  "worstFill": 0.6357709099264706,
+  "belowFloor": 1,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 9,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-69a1ff01572fa03a0c9c192d": {
+  "emptyShare": 0.22621400265986533,
+  "worstFill": 0.31456801470588236,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-69a1ff01572fa03a0c9c1927": {
+  "emptyShare": 0.22621400265986533,
+  "worstFill": 0.31456801470588236,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-69a20e50607aa987a1a9936f": {
+  "emptyShare": 0.071913668908256,
+  "worstFill": 0.7964010799632353,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 3,
+  "overlaps": 0
+ },
+ "all|1920x1080|820c06ce-fc5f-47d8-8293-9b01816f25fd": {
+  "emptyShare": 0.06790003960162812,
+  "worstFill": 0.7156336167279411,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 4,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-69a20e54716ad5ba584126f7": {
+  "emptyShare": 0.08550685935940741,
+  "worstFill": 0.5578086703431373,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-69a1ff01572fa03a0c9c1925": {
+  "emptyShare": 0.04878363159031094,
+  "worstFill": 0.8351619944852942,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 3,
+  "overlaps": 0
+ },
+ "all|1920x1080|51b5316b-253a-464c-bd11-994097ad99b8": {
+  "emptyShare": 0.2755739578336269,
+  "worstFill": 0.174560546875,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 1,
+  "overlaps": 0
+ },
+ "all|1920x1080|3cf3a9a0-278e-43ba-8ae4-9e6fabe4df3d": {
+  "emptyShare": 0.2878598463245264,
+  "worstFill": 0.174560546875,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 1,
+  "overlaps": 0
+ },
+ "all|1920x1080|2bd92420-c37c-4293-b2a8-7d51c6dfabec": {
+  "emptyShare": 0.03660974866084091,
+  "worstFill": 0.9999617034313726,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-6a698073898434eda8da680f": {
+  "emptyShare": 0.2863373211933883,
+  "worstFill": 0.9999712775735294,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-6a625f5d43e206467fab25c9": {
+  "emptyShare": 0.18973259612237836,
+  "worstFill": 0.9999712775735294,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-6a6980b2bf0b7a9ac7b1052b": {
+  "emptyShare": 0.1287386469456218,
+  "worstFill": 0.9908519071691176,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-69a1ff1145898e3d2f87ed0e": {
+  "emptyShare": 0.10019429153750303,
+  "worstFill": 0.5100145526960784,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-69a20e4f12b0e9facfc57ca3": {
+  "emptyShare": 0.21117145932409817,
+  "worstFill": 0.17049632352941177,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-69a20e4d12b0e9facfc57c16": {
+  "emptyShare": 0.07357892946382308,
+  "worstFill": 0.7282858455882353,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 3,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-69a1ff1145898e3d2f87ed12": {
+  "emptyShare": 0.10009922624921444,
+  "worstFill": 0.5133272058823529,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-6998b9ed51d8dcf45a8a980d": {
+  "emptyShare": 0.20567611940416886,
+  "worstFill": 0.16495289522058823,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|caseStudy-69a1ff1145898e3d2f87ed0a": {
+  "emptyShare": 0.20565470566648522,
+  "worstFill": 0.16493853400735295,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|c0a75978-f8b3-462d-9b46-83cfb0824d1b": {
+  "emptyShare": 0.8544154479060753,
+  "worstFill": 0.34948012408088236,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|1920x1080|d401d304-428e-46bd-bc62-ccf21050dbba": {
+  "emptyShare": 0.8882366881170207,
+  "worstFill": 0.21233053768382354,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1920x1080|caseStudy-6998b9ed51d8dcf45a8a9811": {
+  "emptyShare": 0.09646023562408569,
+  "worstFill": 0.7890691249281944,
+  "belowFloor": 1,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1920x1080|c58e0da8-d16b-4700-9a2c-022e855f3b62": {
+  "emptyShare": 0.06724969577200504,
+  "worstFill": 0.8331281798785491,
+  "belowFloor": 3,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1920x1080|caseStudy-69a1ff23ae1a77d56827a816": {
+  "emptyShare": 0.20305348689175787,
+  "worstFill": 0.511790452742443,
+  "belowFloor": 2,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1920x1080|caseStudy-6998b9ed51d8dcf45a8a981d": {
+  "emptyShare": 0.09452163441014834,
+  "worstFill": 0.7890691249281944,
+  "belowFloor": 1,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1920x1080|caseStudy-6998b9ed51d8dcf45a8a9815": {
+  "emptyShare": 0.09452163441014834,
+  "worstFill": 0.7890691249281944,
+  "belowFloor": 1,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1920x1080|126bf53b-4d6c-468e-8c61-e0a4ade8a64b": {
+  "emptyShare": 0.10407394974902152,
+  "worstFill": 0.7891122965394611,
+  "belowFloor": 1,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1920x1080|caseStudy-6998b9ed51d8dcf45a8a9813": {
+  "emptyShare": 0.3345760582265031,
+  "worstFill": 0.8611893754958011,
+  "belowFloor": 1,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1920x1080|caseStudy-6998b9ed51d8dcf45a8a981b": {
+  "emptyShare": 0.3345760582265031,
+  "worstFill": 0.8611893754958011,
+  "belowFloor": 1,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1920x1080|caseStudy-6998b9ed51d8dcf45a8a980d": {
+  "emptyShare": 0.12263249660948107,
+  "worstFill": 0.4999794846545216,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 2,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1920x1080|caseStudy-69a1ff1145898e3d2f87ed0e": {
+  "emptyShare": 0.21780885694395397,
+  "worstFill": 0.9999179363733348,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|1920x1080|caseStudy-6a625f5d43e206467fab25c9": {
+  "emptyShare": 0.04327249193131915,
+  "worstFill": 0.9999726439611544,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-6998b9ed51d8dcf45a8a9811": {
+  "emptyShare": 0.25958728326614905,
+  "worstFill": 0.9997136780104712,
+  "belowFloor": 1,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 19,
+  "pastWindow": 19,
+  "overlaps": 0
+ },
+ "all|390x844|c58e0da8-d16b-4700-9a2c-022e855f3b62": {
+  "emptyShare": 0.08674701790535014,
+  "worstFill": 0.9997136780104712,
+  "belowFloor": 1,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 9,
+  "pastWindow": 9,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-66da6f6e68ca8fa749438d09": {
+  "emptyShare": 0.14780415320271598,
+  "worstFill": 0.9998363874345549,
+  "belowFloor": 1,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 9,
+  "pastWindow": 9,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-6998b9ed51d8dcf45a8a981d": {
+  "emptyShare": 0.08674701790535014,
+  "worstFill": 0.9997136780104712,
+  "belowFloor": 1,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 9,
+  "pastWindow": 9,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-66da6fc13525014ab3e413b7": {
+  "emptyShare": 1,
+  "worstFill": 0.9997136780104712,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 26,
+  "pastWindow": 26,
+  "overlaps": 0
+ },
+ "all|390x844|126bf53b-4d6c-468e-8c61-e0a4ade8a64b": {
+  "emptyShare": 1,
+  "worstFill": 0.9997136780104712,
+  "belowFloor": 1,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 26,
+  "pastWindow": 26,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-69a1ff01572fa03a0c9c192d": {
+  "emptyShare": 0.23093606386250667,
+  "worstFill": 0.8745500654450262,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 7,
+  "pastWindow": 7,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-69a1ff01572fa03a0c9c1927": {
+  "emptyShare": 0.23093606386250667,
+  "worstFill": 0.8745500654450262,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 7,
+  "pastWindow": 7,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-69a20e50607aa987a1a9936f": {
+  "emptyShare": 1,
+  "worstFill": 0.8745500654450262,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 11,
+  "pastWindow": 11,
+  "overlaps": 0
+ },
+ "all|390x844|820c06ce-fc5f-47d8-8293-9b01816f25fd": {
+  "emptyShare": 1,
+  "worstFill": 0.8415412303664922,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 11,
+  "pastWindow": 11,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-69a20e54716ad5ba584126f7": {
+  "emptyShare": 0.3911250604171744,
+  "worstFill": 0.8745500654450262,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-69a1ff01572fa03a0c9c1925": {
+  "emptyShare": 1,
+  "worstFill": 0.8745500654450262,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 11,
+  "pastWindow": 11,
+  "overlaps": 0
+ },
+ "all|390x844|51b5316b-253a-464c-bd11-994097ad99b8": {
+  "emptyShare": 0,
+  "worstFill": 0.9998363874345549,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 8,
+  "pastWindow": 8,
+  "overlaps": 0
+ },
+ "all|390x844|3cf3a9a0-278e-43ba-8ae4-9e6fabe4df3d": {
+  "emptyShare": 0,
+  "worstFill": 0.9997954842931938,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 8,
+  "pastWindow": 8,
+  "overlaps": 0
+ },
+ "all|390x844|2bd92420-c37c-4293-b2a8-7d51c6dfabec": {
+  "emptyShare": 0.8114397898798407,
+  "worstFill": 0.9998363874345549,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 1,
+  "pastWindow": 1,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-6a698073898434eda8da680f": {
+  "emptyShare": 0,
+  "worstFill": 0.9998772905759162,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 8,
+  "pastWindow": 8,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-6a625f5d43e206467fab25c9": {
+  "emptyShare": 0.3721620287958115,
+  "worstFill": 0.9998363874345549,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 2,
+  "pastWindow": 2,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-6a6980b2bf0b7a9ac7b1052b": {
+  "emptyShare": 0.4782872889728261,
+  "worstFill": 0.9998363874345549,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 2,
+  "pastWindow": 2,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-69a1ff1145898e3d2f87ed0e": {
+  "emptyShare": 0.5140448816467169,
+  "worstFill": 0.8635471204188482,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 4,
+  "pastWindow": 4,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-69a20e4f12b0e9facfc57ca3": {
+  "emptyShare": 1,
+  "worstFill": 0.9999181937172775,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 8,
+  "pastWindow": 8,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-69a20e4d12b0e9facfc57c16": {
+  "emptyShare": 0.4071932143643974,
+  "worstFill": 0.9999181937172775,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 4,
+  "pastWindow": 4,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-69a1ff1145898e3d2f87ed12": {
+  "emptyShare": 0.47301602625989575,
+  "worstFill": 0.9999181937172775,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 4,
+  "pastWindow": 4,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-6998b9ed51d8dcf45a8a980d": {
+  "emptyShare": 1,
+  "worstFill": 0.9999181937172775,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 8,
+  "pastWindow": 8,
+  "overlaps": 0
+ },
+ "all|390x844|caseStudy-69a1ff1145898e3d2f87ed0a": {
+  "emptyShare": 1,
+  "worstFill": 0.9998772905759162,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 8,
+  "pastWindow": 8,
+  "overlaps": 0
+ },
+ "all|390x844|c0a75978-f8b3-462d-9b46-83cfb0824d1b": {
+  "emptyShare": 1,
+  "worstFill": 0.1302765052356021,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 1,
+  "pastWindow": 1,
+  "overlaps": 0
+ },
+ "all|390x844|d401d304-428e-46bd-bc62-ccf21050dbba": {
+  "emptyShare": 0.9693487391092473,
+  "worstFill": 0.08307428010471204,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 0,
+  "pastWindow": 0,
+  "overlaps": 0
+ },
+ "merch|390x844|caseStudy-6998b9ed51d8dcf45a8a9811": {
+  "emptyShare": 1,
+  "worstFill": 0.9999181937172775,
+  "belowFloor": 1,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 26,
+  "pastWindow": 26,
+  "overlaps": 0
+ },
+ "merch|390x844|c58e0da8-d16b-4700-9a2c-022e855f3b62": {
+  "emptyShare": 1,
+  "worstFill": 0.9998772905759162,
+  "belowFloor": 1,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 26,
+  "pastWindow": 26,
+  "overlaps": 0
+ },
+ "merch|390x844|caseStudy-69a1ff23ae1a77d56827a816": {
+  "emptyShare": 0.59890625,
+  "worstFill": 0.5,
+  "belowFloor": 1,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 25,
+  "pastWindow": 25,
+  "overlaps": 0
+ },
+ "merch|390x844|caseStudy-6998b9ed51d8dcf45a8a981d": {
+  "emptyShare": 1,
+  "worstFill": 0.9998772905759162,
+  "belowFloor": 1,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 26,
+  "pastWindow": 26,
+  "overlaps": 0
+ },
+ "merch|390x844|caseStudy-6998b9ed51d8dcf45a8a9815": {
+  "emptyShare": 1,
+  "worstFill": 0.9998772905759162,
+  "belowFloor": 1,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 26,
+  "pastWindow": 26,
+  "overlaps": 0
+ },
+ "merch|390x844|126bf53b-4d6c-468e-8c61-e0a4ade8a64b": {
+  "emptyShare": 1,
+  "worstFill": 0.9998772905759162,
+  "belowFloor": 1,
+  "orderBroken": 1,
+  "hidden": 0,
+  "outsideSide": 26,
+  "pastWindow": 26,
+  "overlaps": 0
+ },
+ "merch|390x844|caseStudy-6998b9ed51d8dcf45a8a9813": {
+  "emptyShare": 1,
+  "worstFill": 0.9999590968586387,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 11,
+  "pastWindow": 11,
+  "overlaps": 0
+ },
+ "merch|390x844|caseStudy-6998b9ed51d8dcf45a8a981b": {
+  "emptyShare": 1,
+  "worstFill": 0.9999590968586387,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 11,
+  "pastWindow": 11,
+  "overlaps": 0
+ },
+ "merch|390x844|caseStudy-6998b9ed51d8dcf45a8a980d": {
+  "emptyShare": 1,
+  "worstFill": 0.9999590968586387,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 8,
+  "pastWindow": 8,
+  "overlaps": 0
+ },
+ "merch|390x844|caseStudy-69a1ff1145898e3d2f87ed0e": {
+  "emptyShare": 1,
+  "worstFill": 0.9999590968586387,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 8,
+  "pastWindow": 8,
+  "overlaps": 0
+ },
+ "merch|390x844|caseStudy-6a625f5d43e206467fab25c9": {
+  "emptyShare": 1,
+  "worstFill": 0.9999181937172775,
+  "belowFloor": 0,
+  "orderBroken": 0,
+  "hidden": 0,
+  "outsideSide": 8,
+  "pastWindow": 8,
+  "overlaps": 0
+ }
+}

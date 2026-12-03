@@ -1,6 +1,6 @@
 # Client rooms (`/for/<company>`) — design
 
-Status: draft for Chris's approval; watermark to be supplied by Chris later. 3 December 2026.
+Status: approved by Chris; watermark to be supplied by Chris later. 3 December 2026.
 
 ## Intent
 
@@ -105,8 +105,11 @@ Chris picked B.
   need a different timeline.
 - Clients *may* pick, comment and confirm on the page; Chris also logs what
   arrives by text/email himself. Both end up in the same ledger.
-- Moodboards stay on Are.na. The room reads the channel via Are.na's API, and
-  falls back to an **Are.na embed** if the API fails.
+- Moodboards stay on Are.na. The room reads the channel via Are.na's API, with
+  a rainy-day fallback (Chris asked for the embed; private channels can't
+  embed, so the fallback is the last good copy, plus the embed for public
+  channels — see The client's view).
+- Final files are typically small. Email Chris on client activity and views.
 - Automatic watermarking and downsizing: yes.
 - No review gating.
 - Process material goes private after the job; client keeps watermarked low-res
@@ -119,7 +122,7 @@ Chris picked B.
 - **Template**: name; ordered list of phase names. Seeded: *Brand identity*
   (Moodboard & discovery → Rough sketches → Directions → Preliminary →
   Refinement → Vector → Handoff) and *Video* (phases to be named by Chris).
-- **Room**: company name, slug, status (pitch / active / closed), template it
+- **Room**: company name, slug, status (pitch / active / closed / off), template it
   started from, intro note, Are.na channel URL, review link, created/closed
   dates.
 - **Person**: name, email, the room they belong to, their personal link token,
@@ -234,8 +237,9 @@ Room statuses: **pitch → active → closed → off** *(Claude's call)*.
   moodboard and on-page input are gone. Process originals stay in R2 for Chris
   only, as always.
 - **Off**: the link shows "this room is closed" and nothing else. Expiry
-  leads here. Chris can later pull process material into
-a public case study by uploading it to Sanity himself (no automatic copy).
+  leads here.
+
+Chris can later pull process material into a public case study by uploading it to Sanity himself (no automatic copy).
 
 ### The Rooms tool in Studio
 

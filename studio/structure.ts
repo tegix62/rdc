@@ -3,14 +3,21 @@ import type {ConfigContext} from 'sanity'
 import {orderableDocumentListDeskItem} from '@sanity/orderable-document-list'
 import {FontsPane} from './tools/FontsTool'
 import {PiecesPane} from './components/pieces/PiecesPane'
+import {map} from 'rxjs'
 
 /*
   THE SIDE LIST, grouped by what Chris comes in to do (Studio stage 1, see
   docs/superpowers/specs/2026-12-01-studio-overhaul-design.md):
 
-    Work       Projects, Pieces, Sketches   - most visits
-    Writing    Pages, Blog                  - now and then
-    Site settings: the settings themselves, the contact form, fonts
+    Work       each project by name, Pieces, Sketches   - most visits
+    Writing    each page by name, Blog                  - now and then
+    Site       Settings, Contact form, Fonts
+
+  Flat on purpose (Chris: "everything is one or two columns deeper than it
+  needs to be"). Projects and pages are few, so they sit in this list
+  themselves and open straight to their form: two columns, not three. The
+  list follows the dataset live. Reordering projects keeps its own list
+  ("Reorder projects"); new projects and pages come from this list's menu.
 
   Tags are not listed. Nothing on the site reads them and no field points at
   them; the type stays in the schema, so nothing stored is lost.
@@ -47,84 +54,97 @@ function singleton(S: StructureBuilder, context: ConfigContext, type: string, ti
     })
 }
 
+type Row = {_id: string; title?: string}
+
+/* Published and draft copies are one row; a draft-only document still shows. */
+function dedupe(rows: Row[]): Row[] {
+  const seen = new Map<string, Row>()
+  for (const r of rows) {
+    const id = r._id.replace(/^drafts\./, '')
+    if (!seen.has(id) || !r._id.startsWith('drafts.')) seen.set(id, {...r, _id: id})
+  }
+  return [...seen.values()]
+}
+
+const ROOT_QUERY = `{
+  "projects": *[_type == "caseStudy" && pageType == "Case Study" && !(_id in path("versions.**"))] | order(orderRank asc) {_id, title},
+  "pages": *[_type == "page" && !(_id in path("versions.**"))] | order(title asc) {_id, title}
+}`
+
+function docItem(S: StructureBuilder, type: string, row: Row) {
+  return S.listItem()
+    .id(`${type}-${row._id}`.replace(/[^a-zA-Z0-9_-]/g, '_'))
+    .title(row.title || 'Untitled')
+    .schemaType(type)
+    .child(S.document().schemaType(type).documentId(row._id))
+}
+
 const structure: StructureResolver = (S, context) =>
-  S.list()
-    .title('Content')
-    .items([
-      S.divider().title('Work'),
-      /*
-        Drag to order: the order here is the order the site shows the case
-        studies in (the hidden orderRank field - see caseStudy.ts). Chris:
-        "make the case studies draggable so that I could order them
-        according to the way that I want them to be seen".
-      */
-      orderableDocumentListDeskItem({
-        type: 'caseStudy',
-        title: 'Projects',
-        id: 'projects-ordered',
-        filter: 'pageType == "Case Study"',
-        S,
-        context,
-      }),
-      /*
-        "Pieces": the single works that fill the portfolio grid (Grid Items),
-        as a wall of thumbnails with filters, search and a List view
-        (components/pieces/, Studio stage 3). A tile opens its piece beside.
-      */
-      S.listItem()
-        .id('pieces')
-        .title('Pieces')
-        .schemaType('caseStudy')
-        .child(
-          S.component(PiecesPane)
-            .id('pieces-gallery')
+  context.documentStore.listenQuery(ROOT_QUERY, {}, {apiVersion: '2024-01-01'}).pipe(
+    map((res: {projects?: Row[]; pages?: Row[]}) =>
+      S.list()
+        .title('Content')
+        .menuItems([
+          S.menuItem().title('New project').intent({type: 'create', params: {type: 'caseStudy', template: 'caseStudy-project'}}),
+          S.menuItem().title('New page').intent({type: 'create', params: {type: 'page'}}),
+        ])
+        .items([
+          S.divider().title('Work'),
+          ...dedupe(res?.projects || []).map((r) => docItem(S, 'caseStudy', r)),
+          /*
+            Drag to order: the order here is the order the site shows the
+            case studies in (the hidden orderRank field - see caseStudy.ts).
+            The rows above follow the same order.
+          */
+          orderableDocumentListDeskItem({
+            type: 'caseStudy',
+            title: 'Reorder projects',
+            id: 'projects-ordered',
+            filter: 'pageType == "Case Study"',
+            S,
+            context,
+          }),
+          /*
+            "Pieces": the single works that fill the portfolio grid (Grid
+            Items), as a wall of thumbnails with filters, search and a List
+            view (components/pieces/, Studio stage 3).
+          */
+          S.listItem()
+            .id('pieces')
             .title('Pieces')
-            /*
-              Claims opening a piece (a new one from the gallery, or "Grid
-              Item" from Create) so it opens beside the gallery. Without this
-              the Projects list claimed every caseStudy, and a new piece
-              opened under Projects (stage 3 review).
-            */
-            .canHandleIntent((intent: string, params: any) => (intent === 'edit' || intent === 'create') && params?.type === 'caseStudy' && params?.template !== 'caseStudy-project')
-            .child((id: string) => S.document().documentId(id).schemaType('caseStudy')),
-        ),
-      /*
-        The sketches, on their own: kept off the site for now (see the
-        Category field in caseStudy.ts). New ones are filed as sketches
-        already - drop the picture in, give it a title, and pick what it is
-        a sketch of under Belongs to.
-      */
-      S.listItem()
-        .id('sketches')
-        .title('Sketches')
-        .schemaType('caseStudy')
-        .child(
-          S.documentList()
+            .schemaType('caseStudy')
+            .child(
+              S.component(PiecesPane)
+                .id('pieces-gallery')
+                .title('Pieces')
+                /* Claims opening a piece so it opens beside the gallery (stage 3 review). */
+                .canHandleIntent((intent: string, params: any) => (intent === 'edit' || intent === 'create') && params?.type === 'caseStudy' && params?.template !== 'caseStudy-project')
+                .child((id: string) => S.document().documentId(id).schemaType('caseStudy')),
+            ),
+          /* The sketches, kept off the site for now (Category field in caseStudy.ts). */
+          S.listItem()
+            .id('sketches')
             .title('Sketches')
             .schemaType('caseStudy')
-            .filter('_type == "caseStudy" && category == "Sketch"')
-            .defaultOrdering([{field: 'title', direction: 'asc'}])
-            .initialValueTemplates([S.initialValueTemplateItem('caseStudy-sketch')]),
-        ),
+            .child(
+              S.documentList()
+                .title('Sketches')
+                .schemaType('caseStudy')
+                .filter('_type == "caseStudy" && category == "Sketch"')
+                .defaultOrdering([{field: 'title', direction: 'asc'}])
+                .initialValueTemplates([S.initialValueTemplateItem('caseStudy-sketch')]),
+            ),
 
-      S.divider().title('Writing'),
-      S.documentTypeListItem('page').title('Pages'),
-      S.documentTypeListItem('blogPost').title('Blog'),
+          S.divider().title('Writing'),
+          ...dedupe(res?.pages || []).map((r) => docItem(S, 'page', r)),
+          S.documentTypeListItem('blogPost').title('Blog'),
 
-      S.divider(),
-      S.listItem()
-        .id('site-settings')
-        .title('Site settings')
-        .schemaType('siteSettings')
-        .child(
-          S.list()
-            .title('Site settings')
-            .items([
-              singleton(S, context, 'siteSettings', 'Settings'),
-              singleton(S, context, 'contactForm', 'Contact form'),
-              S.listItem().id('fonts').title('Fonts').child(S.component(FontsPane).id('fonts-pane').title('Fonts')),
-            ]),
-        ),
-    ])
+          S.divider().title('Site'),
+          singleton(S, context, 'siteSettings', 'Settings'),
+          singleton(S, context, 'contactForm', 'Contact form'),
+          S.listItem().id('fonts').title('Fonts').child(S.component(FontsPane).id('fonts-pane').title('Fonts')),
+        ]),
+    ),
+  )
 
 export default structure

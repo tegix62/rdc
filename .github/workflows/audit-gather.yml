@@ -15,17 +15,23 @@ on:
         description: 'Write a new baseline instead of gating (uploaded as an artifact; commit it by hand)'
         type: boolean
         default: false
-  push:
-    paths:
-      - 'src/scripts/portfolio/**'
-      - 'src/pages/portfolio.astro'
-      - 'src/components/portfolio/PortfolioTile.astro'
-      - 'src/styles/parts/05-portfolio-grid.css'
-      - 'src/styles/parts/11-portfolio-labels.css'
-      - 'src/styles/parts/21-tidy.css'
-      - 'scripts/audit-gather.mjs'
-      - 'scripts/audit-gather-baseline.json'
-      - '.github/workflows/audit-gather.yml'
+  # NOT ON PUSH, for now. The grid's deal is random on every build
+  # (orderTiles with Math.random), so a preview audited against a baseline
+  # recorded from another build compares different grids and fails on noise.
+  # A fair gate builds main and the branch with the same GRID_SEED and
+  # compares the two (done by hand, December 2026: All view 0.70 -> 0.10 at
+  # 1440, Merch identical); until the workflow does that, run it by hand.
+  # push:
+  #   paths:
+  #    - 'src/scripts/portfolio/**'
+  #    - 'src/pages/portfolio.astro'
+  #    - 'src/components/portfolio/PortfolioTile.astro'
+  #    - 'src/styles/parts/05-portfolio-grid.css'
+  #    - 'src/styles/parts/11-portfolio-labels.css'
+  #    - 'src/styles/parts/21-tidy.css'
+  #    - 'scripts/audit-gather.mjs'
+  #    - 'scripts/audit-gather-baseline.json'
+  #    - '.github/workflows/audit-gather.yml'
 
 jobs:
   audit:

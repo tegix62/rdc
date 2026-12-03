@@ -36,11 +36,15 @@ together; a piece's own Credits, when it has them, replace its project's
 under it.
 
 **The gate.** `scripts/audit-gather.mjs` opens up to six pieces of every
-project at three sizes and fails a push that makes any opening worse than
-`scripts/audit-gather-baseline.json` (workflow `audit-gather.yml`). Record a
-new baseline on purpose, in its own commit, when an improvement lands:
-`node scripts/audit-gather.mjs <site> --record`, with the test-images guard
-in `NODE_OPTIONS` as in the workflow.
+project at three sizes and records the scorecard for each opening. The
+grid's deal is random on every build, so compare two builds only when both
+were built with the same `GRID_SEED` (an environment variable read by
+`portfolio.astro`; unset on deploys, so the site stays random): build `main`
+and the change with `GRID_SEED=7`, serve both, run the audit on each with
+`--record` and `AUDIT_BASELINE=<file>`, then compare. The workflow
+`audit-gather.yml` is manual-only until it does this itself. Run with the
+test-images guard in `NODE_OPTIONS`, as the workflows do. The scorecard's
+side measure suits desktop; the phone's zones need a measure of their own.
 
 **Testing it locally.** The site builds in a container that can reach
 Sanity (`npm run build`, then `npx astro preview`). The build's pictures go

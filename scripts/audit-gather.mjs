@@ -43,7 +43,8 @@ const SHOTS = opt('--shots')
 const SIZES = (opt('--sizes') ?? '1440x900,1920x1080,390x844').split(',').map((s) => s.split('x').map(Number))
 const VIEWS = (opt('--views') ?? 'all,merch').split(',')
 const FILTER = {all: null, merch: '.merch-apparel'}
-const BASELINE = path.join(root, 'scripts', 'audit-gather-baseline.json')
+// AUDIT_BASELINE: another baseline file, to record or gate two builds side by side.
+const BASELINE = process.env.AUDIT_BASELINE ?? path.join(root, 'scripts', 'audit-gather-baseline.json')
 const PER_PROJECT = 6
 
 // The scorecard, bundled for the page, so the audit judges with the browser's own function.

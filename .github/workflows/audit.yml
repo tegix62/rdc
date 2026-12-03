@@ -38,7 +38,7 @@ jobs:
     # than sitting mute for most of a day.
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Full history: the deploy-wait below asks whether the live commit is
           # an ancestor of this one and what changed between them, and a
@@ -48,7 +48,7 @@ jobs:
       # each is answered with a blank of the same shape (scripts/lib/
       # test-images-off.mjs). Set after checkout, which runs before the file exists.
       - run: echo "NODE_OPTIONS=--import=$GITHUB_WORKSPACE/scripts/lib/test-images-off.mjs" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - run: npm install
@@ -230,7 +230,7 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: audit

@@ -71,6 +71,25 @@
 .room-link[aria-pressed="true"] { text-decoration: none; }
 .room-dim { color: var(--color-gray); font-size: 13px; }
 
+/* Left column: phases, then small links to the panel. */
+.room-left { display: grid; gap: 22px; align-content: start; min-width: 0; }
+.room-nav { min-width: 0; }
+.room-side { display: grid; gap: 8px; justify-items: start; }
+.room-nudge { display: block; margin: -4px 0 18px; padding: 0; background: none; border: 0; font: 600 14px var(--font-heading); color: var(--color-navy); text-align: left; }
+.room-nudge:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The panel: one overlay for things to confirm, notes, and what's included. */
+.room-scrim { position: fixed; inset: 0; z-index: 2400; background: rgba(26, 26, 26, .25); }
+.room-panel { position: fixed; z-index: 2401; top: 0; right: 0; bottom: 0; width: min(26rem, 100%); overflow-y: auto; background: #fff; border-left: 1px solid var(--color-ink); padding: 16px 18px 24px; }
+.room-panel header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+.room-panel h2 { margin: 0; font: 500 13px/1.25 var(--font-heading); letter-spacing: .04em; text-transform: uppercase; color: var(--color-gray); }
+.room-panel .room-decs li { flex-direction: column; gap: 4px; }
+.room-panel .room-scope { grid-template-columns: 1fr; gap: 14px; }
+.room-panel .room-scope p { -webkit-line-clamp: unset; display: block; }
+@media (max-width: 760px) {
+  .room-panel { top: auto; left: 0; width: 100%; max-height: 80vh; border-left: 0; border-top: 1px solid var(--color-ink); padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+}
+
 /* Rows below the top */
 .room-row { padding-top: 36px; }
 .room-label { margin: 0; font: 500 13px/1.25 var(--font-heading); letter-spacing: .04em; text-transform: uppercase; color: var(--color-gray); }
@@ -107,6 +126,8 @@
   .room-top { padding-top: 20px; gap: 18px; }
   .room-nav ol { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
   .room-nav button { padding: 0; white-space: nowrap; }
+  .room-left { gap: 10px; }
+  .room-side { display: flex; flex-wrap: wrap; gap: 6px 16px; }
   .room-nav .current button::after { content: none; }
   /* Phone: name and note, then the video, then thumbnails (tap opens the full view). */
   .room-mid { display: contents; }

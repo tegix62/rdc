@@ -47,7 +47,7 @@ export function startRoom(root: HTMLElement, opts: {base?: string; sheet?: boole
   let data: RoomV | null = null;
   let viewing = ''; // phase name being looked at
   let stage: number | null = null; // the sketch on the big frame
-  let notesOpen = false;
+  let panel: null | 'ok' | 'notes' | 'scope' = null; // the one overlay: things to confirm, notes, what's included
   let picks = new Set<number>();
   let referral: 'closed' | 'open' | 'sent' = 'closed';
   let feedback: 'closed' | 'open' | 'sent' = 'closed';
@@ -230,7 +230,16 @@ export function startRoom(root: HTMLElement, opts: {base?: string; sheet?: boole
     const big = v ? stageFor(v) : null;
     const loom = v ? loomBlock(v) : '';
 
-    let mid = head;
+    const notes = d.notes || [];
+    const pending = notes.filter((n) => n.kind !== 'note' && !n.supersededBy && n.status !== 'confirmed');
+    const sc = d.scope;
+    const hasScope = !!(sc && (sc.deliverables || sc.revisions || sc.processLine));
+    const links = [
+      notes.length || d.canWrite ? `<button class="room-link room-link--dim" data-panel="notes">Notes${notes.length ? ` (${notes.length})` : ''}</button>` : '',
+      hasScope ? `<button class="room-link room-link--dim" data-panel="scope">What’s included</button>` : '',
+    ].filter(Boolean);
+    const side = links.length ? `<div class="room-side">${links.join('')}</div>` : '';
+    let mid = head + (pending.length && d.canWrite ? `<button class="room-nudge" data-panel="ok">${pending.length === 1 ? '1 thing needs' : `${pending.length} things need`} your OK →</button>` : '');
     if (v) mid += wordsFor(v);
     if (imgs.length) mid += tiles(imgs, {cls: `room-thumbs${imgs.length > 6 ? ' many' : ''}`, stage: big?.number});
     if (!v) mid += '<p class="room-dim">Nothing to look at yet. Chris will text you when the first round is up.</p>';
@@ -244,26 +253,10 @@ export function startRoom(root: HTMLElement, opts: {base?: string; sheet?: boole
       }</figcaption></figure><p class="room-disc">Internal deliverable · not final</p>`;
     }
 
-    let h = `<div class="room-wrap"><section class="room-top">${phases.length || d.upcomingPhases?.length ? phaseNav(phases, closed) : '<div class="room-nav"></div>'}<div class="room-mid">${mid}</div><div class="room-stage">${right}</div></section>`;
+
+    let h = `<div class="room-wrap"><section class="room-top"><div class="room-left">${phases.length || d.upcomingPhases?.length ? phaseNav(phases, closed) : ''}${side}</div><div class="room-mid">${mid}</div><div class="room-stage">${right}</div></section>`;
 
     if (d.files?.length) h += row('Final files', filesList(d.files));
-
-    const notes = d.notes || [];
-    const decisions = notes.filter((n) => n.kind !== 'note' && !n.supersededBy);
-    const plain = notes.filter((n) => n.kind === 'note');
-    if (decisions.length || plain.length || d.canWrite) {
-      let b = decisions.length ? `<ul class="room-decs">${decisions.map(decisionRow).join('')}</ul>` : '';
-      if (plain.length)
-        b += `<button class="room-link room-link--dim" data-notes aria-expanded="${notesOpen}">${notesOpen ? 'Hide notes' : `Notes (${plain.length})`}</button>${notesOpen ? `<ul class="room-decs room-notes">${plain.map(noteRow).join('')}</ul>` : ''}`;
-      if (d.canWrite) b += `<form class="room-compose" data-form="note"><input name="body" maxlength="4000" placeholder="Add a note. Type #4 to point at sketch 4." aria-label="Add a note"><button class="room-link" type="submit">Add</button></form>`;
-      h += row('Decisions', b);
-    }
-
-    const sc = d.scope;
-    if (sc && (sc.deliverables || sc.revisions || sc.processLine)) {
-      const cell = (k: string, t: string | null) => (t ? `<div><span class="room-dim">${k}</span><p>${esc(t)}</p></div>` : '');
-      h += row('Scope', `<div class="room-scope">${cell('You get', sc.deliverables)}${cell('Rounds', sc.revisions)}${cell('Sketches vs. finals', sc.processLine)}</div>`);
-    }
 
     const board = d.board;
     if (board && board.blocks.length) {
@@ -283,7 +276,30 @@ export function startRoom(root: HTMLElement, opts: {base?: string; sheet?: boole
         b += `<form class="room-form" data-form="feedback"><textarea name="body" maxlength="4000" placeholder="Only Chris sees this." required></textarea><button class="room-link" type="submit">Send</button></form>`;
       h += row('Thank you', b);
     }
-    root.innerHTML = h + '<div class="room-end"></div></div>';
+    root.innerHTML = h + '<div class="room-end"></div></div>' + (panel ? panelHtml(panel, pending, notes) : '');
+    if (panel) (root.querySelector('.room-panel [data-panel-close]') as HTMLElement)?.focus();
+  }
+
+  /* One overlay at a time, so the page itself stays bare. */
+  function panelHtml(which: 'ok' | 'notes' | 'scope', pending: NoteV[], notes: NoteV[]) {
+    const d = data!;
+    let title = '';
+    let b = '';
+    if (which === 'ok') {
+      title = 'Needs your OK';
+      b = pending.length ? `<ul class="room-decs">${pending.map(decisionRow).join('')}</ul><p class="room-dim">Confirming saves your name and the date.</p>` : '<p class="room-dim">All caught up.</p>';
+    } else if (which === 'notes') {
+      title = 'Notes';
+      const live = notes.filter((n) => !n.supersededBy);
+      b = live.length ? `<ul class="room-decs">${live.map((n) => (n.kind === 'note' ? noteRow(n) : decisionRow(n))).join('')}</ul>` : '<p class="room-dim">No notes yet.</p>';
+      if (d.canWrite) b += `<form class="room-compose" data-form="note"><input name="body" maxlength="4000" placeholder="Add a note. #4 points at sketch 4." aria-label="Add a note"><button class="room-link" type="submit">Add</button></form>`;
+    } else {
+      title = 'What’s included';
+      const sc = d.scope!;
+      const cell = (k: string, t: string | null) => (t ? `<div><span class="room-dim">${k}</span><p>${esc(t)}</p></div>` : '');
+      b = `<div class="room-scope">${cell('You get', sc.deliverables)}${cell('Rounds', sc.revisions)}${cell('Sketches vs. finals', sc.processLine)}</div>`;
+    }
+    return `<div class="room-scrim" data-panel-close></div><aside class="room-panel" role="dialog" aria-modal="true" aria-label="${title}"><header><h2>${title}</h2><button class="room-link room-link--dim" data-panel-close>Close</button></header>${b}</aside>`;
   }
 
   /* Lightbox: the phase's sketches or the moodboard, with arrow keys and Pick. */
@@ -346,6 +362,10 @@ export function startRoom(root: HTMLElement, opts: {base?: string; sheet?: boole
   }
 
   root.addEventListener('click', async (e) => {
+    if ((e.target as HTMLElement).classList.contains('room-scrim')) {
+      panel = null;
+      return render();
+    }
     const t = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
     if (!t) return;
     const ds = t.dataset;
@@ -362,8 +382,11 @@ export function startRoom(root: HTMLElement, opts: {base?: string; sheet?: boole
     } else if (ds.item) lightbox('item', Number(ds.item));
     else if (ds.pick) togglePick(Number(ds.pick));
     else if (ds.mood) lightbox('mood', Number(ds.mood));
-    else if (ds.notes !== undefined) {
-      notesOpen = !notesOpen;
+    else if (ds.panel) {
+      panel = ds.panel as typeof panel;
+      render();
+    } else if (ds.panelClose !== undefined) {
+      panel = null;
       render();
     } else if (ds.print !== undefined) window.print();
     else if (ds.jump) {
@@ -372,6 +395,7 @@ export function startRoom(root: HTMLElement, opts: {base?: string; sheet?: boole
       if (!p) return toast(`${n} isn’t up yet`);
       viewing = p.name;
       stage = n;
+      panel = null;
       render();
       root.querySelector('.room-top')?.scrollIntoView({block: 'start', behavior: 'smooth'});
     } else if (ds.confirm) {
@@ -396,6 +420,13 @@ export function startRoom(root: HTMLElement, opts: {base?: string; sheet?: boole
       render();
     } else if (ds.open === 'feedback') {
       feedback = feedback === 'sent' ? 'sent' : 'open';
+      render();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && panel && !document.querySelector('.room-lb')) {
+      panel = null;
       render();
     }
   });

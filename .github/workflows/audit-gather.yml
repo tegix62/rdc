@@ -38,12 +38,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # From here on, test browsers never download the site's pictures:
       # each is answered with a blank of the same shape (scripts/lib/
       # test-images-off.mjs). Set after checkout, which runs before the file exists.
       - run: echo "NODE_OPTIONS=--import=$GITHUB_WORKSPACE/scripts/lib/test-images-off.mjs" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       # esbuild bundles the scorecard for the page; playwright drives it.
@@ -61,7 +61,7 @@ jobs:
           node scripts/audit-gather.mjs "${{ inputs.base_url || 'https://preview.rumeau-design-co.pages.dev' }}" ${{ inputs.record && '--record' || '--gate' }} | tee /tmp/audit.txt
       - name: Upload the baseline
         if: ${{ inputs.record }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: audit-gather-baseline
           path: scripts/audit-gather-baseline.json

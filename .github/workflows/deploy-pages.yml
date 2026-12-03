@@ -58,8 +58,8 @@ jobs:
       - name: Wait for the writer to pause (draft saves only)
         if: github.event_name == 'repository_dispatch' && github.event.action == 'sanity-draft'
         run: sleep 90
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm

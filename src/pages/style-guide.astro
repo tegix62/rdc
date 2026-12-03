@@ -325,24 +325,6 @@ const blockFixtures = [
   },
   /* Labelled from outside, because the block being demonstrated is the one
      with no heading of its own to label it with. */
-  {
-    _type: 'textSection',
-    _key: 'mt-alone-label',
-    heading: 'Media + Text with nothing written in it - one column, centred on the measure',
-  },
-  {
-    _type: 'mediaTextSection',
-    _key: 'mt-alone',
-    image: {...ref(POSTER_750), alt: 'Poster, 3:4'},
-  },
-  {
-    _type: 'mediaTextSection',
-    _key: 'mt-video',
-    videoUrl: VIMEO,
-    mediaPosition: 'Left',
-    heading: 'Media + Text, with a video',
-    text: 'The video replaces the image when a URL is set, the same rule a case study hero uses.',
-  },
   ...(uploaded?.mp4
     ? [
         {
@@ -378,14 +360,6 @@ const blockFixtures = [
         },
       ]
     : []),
-  {
-    _type: 'mediaTextSection',
-    _key: 'mt-image',
-    image: {...ref(STATIC_IMAGE), alt: 'Brand sheet detail'},
-    mediaPosition: 'Right',
-    heading: 'Media + Text, image on the right',
-    text: 'Same block with no video URL, and the media half flipped to the right.',
-  },
 ];
 ---
 

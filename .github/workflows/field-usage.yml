@@ -1,0 +1,45 @@
+name: Field usage (counts only)
+
+# Which fields and blocks hold anything, for Studio stage 4: numbers only, no
+# pictures downloaded (scripts/audit-field-usage.mjs). Run by hand from the
+# Actions tab; never scheduled. It replaces audit.yml for this question, which
+# stays switched off because it downloads pictures.
+
+on:
+  workflow_dispatch: {}
+  # Also when the count itself changes on a working branch (a hand-run
+  # workflow can only be started from main once it is there). Counts only.
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'scripts/audit-field-usage.mjs'
+      - 'scripts/lib/field-usage.mjs'
+      - '.github/workflows/field-usage.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  count:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/test-field-usage.mjs
+      - name: Count
+        run: node scripts/audit-field-usage.mjs | tee field-usage.md
+        env:
+          SANITY_API_TOKEN: ${{ secrets.SANITY_API_TOKEN }}
+      - name: Publish to the run summary
+        if: always()
+        run: cat field-usage.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: field-usage
+          path: field-usage.md

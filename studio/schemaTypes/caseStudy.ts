@@ -2,6 +2,7 @@ import {defineField, defineType} from 'sanity'
 import {BlockMenuInput} from '../components/BlockMenu'
 import {blockPreviewUrl} from '../lib/blockMenu'
 import {CaseStudyInput} from '../components/CaseStudyInput'
+import {videoPreviewMedia} from '../components/rowEditor/VideoStillMedia'
 import {orderRankField, orderRankOrdering} from '@sanity/orderable-document-list'
 import {imageSpec} from './imageFields'
 import {VideoUpload} from '../components/VideoUpload'
@@ -115,11 +116,6 @@ export default defineType({
         'where it is when opened in the All view, with its project lit round ' +
         'it. A grid thumbnail is optional for a YouTube video (YouTube\'s own ' +
         'still is used).',
-    },
-    {
-      name: 'heroUploads',
-      title: 'Upload the hero through Sanity instead (slow)',
-      options: {collapsible: true, collapsed: true},
     },
     {
       name: 'tileOptions',
@@ -759,19 +755,13 @@ export default defineType({
       // Add menu: Media row, Text, Grid, plus a small Rarely used button (lib/blockMenu.ts).
       components: {input: BlockMenuInput},
       of: [
-        {type: 'fullImageSection'},
         {type: 'mediaRowSection'},
-        {type: 'mediaTextSection'},
-        {type: 'videoSection'},
         {type: 'textSection'},
         {type: 'statCalloutSection'},
         {type: 'achievementsSection'},
         {type: 'videoHeroSection'},
         {type: 'aestheticRangeSection'},
         {type: 'gridSection'},
-        {type: 'twoUpSection', title: 'Two Images (use Media Row)'},
-        {type: 'threeUpSection', title: 'Three Images (use Media Row)'},
-        {type: 'imageTextSection', title: 'Image + Text (use Media + Text)'},
       ],
     }),
     /*
@@ -793,26 +783,6 @@ export default defineType({
       description:
         'The strongest single picture of the project, shown large and whole ' +
         'at the very end. Leave empty to close on Main Project Image.',
-    }),
-    defineField({
-      name: 'heroVideoFile',
-      title: 'Or upload the hero via Sanity (MP4) - slow for large files',
-      type: 'file',
-      group: 'details',
-      fieldset: 'heroUploads',
-      hidden: onlyOnCaseStudies,
-      options: {accept: '.mp4,.mov,.m4v,video/mp4,video/quicktime'},
-      description: 'Prefer the R2 field above; this uploads through Sanity and can stall.',
-    }),
-    defineField({
-      name: 'heroVideoWebm',
-      title: 'Or upload the hero via Sanity (WebM)',
-      type: 'file',
-      group: 'details',
-      fieldset: 'heroUploads',
-      hidden: onlyOnCaseStudies,
-      options: {accept: '.webm,video/webm'},
-      description: 'Same clip as WebM - usually smaller than MP4.',
     }),
     defineField({
       name: 'accessPassword',
@@ -985,7 +955,9 @@ export default defineType({
       title: 'Project Details (legacy - prefer Page Builder)',
       type: 'array',
       group: 'details',
-      hidden: onlyWhileFilled,
+      // Hidden for good (stage 4): Webflow-import leftovers the site shows
+      // nowhere. Stored data left alone; see scripts/lib/stage4-convert.mjs.
+      hidden: true,
       of: [{type: 'block'}, imageSpec()],
     }),
     defineField({
@@ -993,7 +965,9 @@ export default defineType({
       title: 'Services Rendered (legacy)',
       type: 'array',
       group: 'details',
-      hidden: onlyWhileFilled,
+      // Hidden for good (stage 4): Webflow-import leftovers the site shows
+      // nowhere. Stored data left alone; see scripts/lib/stage4-convert.mjs.
+      hidden: true,
       of: [{type: 'block'}],
     }),
     defineField({
@@ -1001,7 +975,9 @@ export default defineType({
       title: 'Merch Grid (legacy)',
       type: 'array',
       group: 'details',
-      hidden: onlyWhileFilled,
+      // Hidden for good (stage 4): Webflow-import leftovers the site shows
+      // nowhere. Stored data left alone; see scripts/lib/stage4-convert.mjs.
+      hidden: true,
       of: [imageSpec()],
     }),
     defineField({
@@ -1009,7 +985,9 @@ export default defineType({
       title: 'Flyer Grid (legacy)',
       type: 'array',
       group: 'details',
-      hidden: onlyWhileFilled,
+      // Hidden for good (stage 4): Webflow-import leftovers the site shows
+      // nowhere. Stored data left alone; see scripts/lib/stage4-convert.mjs.
+      hidden: true,
       of: [imageSpec()],
     }),
     defineField({
@@ -1017,7 +995,9 @@ export default defineType({
       title: 'Process Grid (legacy)',
       type: 'array',
       group: 'details',
-      hidden: onlyWhileFilled,
+      // Hidden for good (stage 4): Webflow-import leftovers the site shows
+      // nowhere. Stored data left alone; see scripts/lib/stage4-convert.mjs.
+      hidden: true,
       of: [imageSpec()],
     }),
     defineField({
@@ -1040,7 +1020,15 @@ export default defineType({
     studio/migration/unset-dead-fields.mjs so Studio does not report them as
     unknown fields on 74 documents.
   */
+  // The site's tile picture (src/lib/image.ts tileImage): tile picture if it
+  // has an asset, else the main image - so a piece filed either way shows.
   preview: {
-    select: {title: 'title', subtitle: 'pageType', media: 'thumbnail'},
+    select: {title: 'title', subtitle: 'pageType', thumbnail: 'thumbnail', mainImage: 'mainImage', heroVideo: 'heroVideo', heroVideoSrc: 'heroVideoSrc'},
+    prepare: ({title, subtitle, thumbnail, mainImage, heroVideo, heroVideoSrc}: any) => ({
+      title,
+      subtitle,
+      // ...and for a video piece with neither, its video's still or first frame.
+      media: thumbnail?.asset ? thumbnail : mainImage?.asset ? mainImage : videoPreviewMedia(heroVideo, heroVideoSrc),
+    }),
   },
 })

@@ -40,7 +40,38 @@ export function videoStill(item: any, projectId: string, dataset: string): Video
   if (poster) return {kind: 'image', url: poster}
   const file = item?.videoSrc || (item?.videoFile?.asset?._ref && fileRefToUrl(item.videoFile.asset._ref, projectId, dataset))
   if (file) return {kind: 'frame', url: `${file}#t=0.1`}
-  const yt = /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{6,})/.exec(item?.url ?? '')
-  if (yt) return {kind: 'image', url: `https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg`}
+  const still = providerStill(item?.url)
+  if (still) return {kind: 'image', url: still}
   return {kind: 'none', label: item?.url ? 'Video link' : 'Video'}
+}
+
+/*
+  A still for a YouTube or Vimeo address, from the address alone. YouTube in
+  every common form - watch?v= with the id anywhere among the parameters,
+  youtu.be, shorts, live, embed, the nocookie domain, m. and music. - since
+  the first version caught only the simplest and most videos showed none
+  (Chris). Vimeo through vumbnail.com, which serves a Vimeo still by id with
+  no account; it is only ever loaded inside Studio.
+*/
+export function providerStill(raw: unknown): string | null {
+  if (typeof raw !== 'string' || !raw.trim()) return null
+  let url: URL
+  try {
+    url = new URL(/^https?:\/\//i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`)
+  } catch {
+    return null
+  }
+  const host = url.hostname.replace(/^(www|m|music)\./, '')
+  const ID = /^[\w-]{6,}$/
+  let yt: string | null = null
+  if (host === 'youtu.be') yt = url.pathname.split('/')[1] ?? null
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    yt = url.searchParams.get('v') ?? url.pathname.match(/^\/(?:shorts|live|embed|v)\/([\w-]+)/)?.[1] ?? null
+  }
+  if (yt && ID.test(yt)) return `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`
+  if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+    const vm = url.pathname.match(/(\d{6,})/)?.[1]
+    if (vm) return `https://vumbnail.com/${vm}.jpg`
+  }
+  return null
 }

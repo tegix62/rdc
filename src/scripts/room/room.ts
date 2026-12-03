@@ -2,9 +2,12 @@
   DRAWS A CLIENT ROOM from /for/<slug>/room.json (src/lib/rooms/view.ts says
   exactly what that holds; nothing private is in it).
 
-  Order, from the spec ("The client's view"): company and Chris's note, the
-  phase being looked at (current first), scope, the notes ledger, the
-  moodboard, earlier phases, final files, the review/referral ask.
+  Layout from Chris's sketch (3 Dec 2026): a bare three-column top, phases
+  down the left, the words and a 2-up grid of numbered thumbnails in the
+  middle, the video and the tapped sketch large on the right. Below it,
+  quiet rows in the same grid: final files, decisions (one line each,
+  plain notes folded away), scope in three short cells, moodboard, the ask.
+  opts.sheet draws every phase in that grid for printing / saving as PDF.
 
   Plain DOM, no framework: one render() from state, event delegation, every
   string from the server escaped. First pass: Chris will overhaul it.
@@ -25,9 +28,6 @@ type RoomV = {
   picks?: number[]; ask?: {reviewUrl: string} | null; canWrite?: boolean;
 };
 
-const DISCLAIMER = 'Internal deliverable. Property of Rumeau Design Co. For internal process review only; not a final deliverable.';
-const KIND_LABEL = {note: 'Note', decision: 'Decision', change_request: 'Change request'} as const;
-const SOURCE_LABEL: Record<string, string> = {page: 'on page', text: 'from text', email: 'from email', call: 'from call'};
 
 const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]!);
@@ -40,13 +40,14 @@ function loomEmbed(url: string | null): string | null {
   return m ? `https://www.loom.com/embed/${m[1]}` : null;
 }
 
-export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
+export function startRoom(root: HTMLElement, opts: {base?: string; sheet?: boolean} = {}) {
   // The room's own address; the demo (demo/rooms) passes it, the site reads it from the URL.
   const base = (opts.base ?? location.pathname).replace(/\/+$/, '');
   const sanity = {project: root.dataset.sanityProject!, dataset: root.dataset.sanityDataset!};
   let data: RoomV | null = null;
   let viewing = ''; // phase name being looked at
-  const open = new Set<string>(); // earlier phases expanded
+  let stage: number | null = null; // the sketch on the big frame
+  let notesOpen = false;
   let picks = new Set<number>();
   let referral: 'closed' | 'open' | 'sent' = 'closed';
   let feedback: 'closed' | 'open' | 'sent' = 'closed';
@@ -106,52 +107,96 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     return [...(data.earlierPhases || []).slice().reverse(), ...(data.currentPhase ? [data.currentPhase] : [])];
   }
 
-  function tiles(items: {number: number; src: string}[], opts: {mood?: boolean; anchors?: boolean} = {}) {
-    return `<div class="room-tiles${opts.anchors ? ' room-anchors' : ''}">${items
+  /* Numbered square thumbnails. In a phase they set the stage; on the moodboard they open the lightbox. */
+  function tiles(items: {number: number; src: string}[], opts: {mood?: boolean; cls?: string; stage?: number | null} = {}) {
+    return `<div class="room-tiles ${opts.cls || ''}">${items
       .map((i) => {
         const picked = !opts.mood && picks.has(i.number);
+        const on = !opts.mood && opts.stage === i.number;
         const label = `${opts.mood ? 'Moodboard' : 'Sketch'} ${i.number}`;
-        return `<button class="room-tile${picked ? ' picked' : ''}" data-${opts.mood ? 'mood' : 'item'}="${i.number}" aria-label="${label}${picked ? ', picked' : ''}"><img src="${esc(i.src)}" alt="" loading="lazy" decoding="async"><span class="room-num">${i.number}</span>${picked ? '<span class="room-tag">Picked</span>' : ''}</button>`;
+        return `<button class="room-tile${picked ? ' picked' : ''}${on ? ' on' : ''}" data-${opts.mood ? 'mood' : 'show'}="${i.number}" aria-label="${label}${picked ? ', picked' : ''}"${on ? ' aria-current="true"' : ''}><img src="${esc(i.src)}" alt="" loading="lazy" decoding="async"><span class="room-num">${i.number}</span>${picked ? '<span class="room-tag">Picked</span>' : ''}</button>`;
       })
       .join('')}</div>`;
   }
 
-  function phaseBody(p: PhaseV) {
+  /* What is on the stage for a phase: the tapped thumbnail, else its first image. */
+  function stageFor(p: PhaseV): (Item & {src: string}) | null {
     const imgs = p.items.filter(isImage) as (Item & {src: string})[];
+    return imgs.find((i) => i.number === stage) || imgs[0] || null;
+  }
+
+  function loomBlock(p: PhaseV) {
+    return p.items
+      .filter((i) => i.kind === 'loom')
+      .map((l) => {
+        const e = loomEmbed(l.src);
+        return e
+          ? `<div class="room-loom"><iframe src="${esc(e)}" title="Loom video: ${esc(l.caption || p.name)}" allow="fullscreen" allowfullscreen loading="lazy"></iframe></div>`
+          : `<p class="room-line"><a href="${esc(l.src)}" target="_blank" rel="noopener">Watch the video${l.caption ? ': ' + esc(l.caption) : ''}</a></p>`;
+      })
+      .join('');
+  }
+
+  function wordsFor(p: PhaseV) {
     let h = '';
-    for (const l of p.items.filter((i) => i.kind === 'loom')) {
-      const e = loomEmbed(l.src);
-      h += e
-        ? `<div class="room-loom"><iframe src="${esc(e)}" title="Loom video: ${esc(l.caption || p.name)}" allow="fullscreen" allowfullscreen loading="lazy"></iframe></div>`
-        : `<p><a href="${esc(l.src)}" target="_blank" rel="noopener">Watch the video${l.caption ? ': ' + esc(l.caption) : ''}</a></p>`;
-    }
-    h += imgs.length ? tiles(imgs) : p.items.some((i) => i.kind === 'loom' || i.kind === 'text' || i.kind === 'portfolio') ? '' : '<div class="room-empty">Nothing here yet.</div>';
-    if (imgs.length) h += `<p class="room-disc">${DISCLAIMER} Tap a sketch to see it larger${data?.canWrite ? ' and pick it' : ''}.</p>`;
-    for (const t of p.items.filter((i) => i.kind === 'text')) h += `<div class="room-textitem"><b>${t.number}</b>${esc(t.caption)}</div>`;
-    for (const t of p.items.filter((i) => i.kind === 'portfolio'))
-      h += `<p class="room-textitem"><b>${t.number}</b><a href="${esc(t.src)}" target="_blank" rel="noopener">${esc(t.caption || t.src)}</a></p>`;
+    for (const t of p.items.filter((i) => i.kind === 'text')) h += `<p class="room-words">${esc(t.caption)}</p>`;
+    for (const t of p.items.filter((i) => i.kind === 'portfolio')) h += `<p class="room-line"><a href="${esc(t.src)}" target="_blank" rel="noopener">${esc(t.caption || t.src)}</a></p>`;
     return h;
   }
 
+  /* One short line per decision. Plain notes fold away; the ledger detail lives in Studio. */
+  function decisionRow(n: NoteV) {
+    const nums = n.itemNumbers.map((x) => `<button class="room-ref" data-jump="${x}">${x}</button>`).join('');
+    let state = '';
+    if (n.status === 'confirmed') state = `<span class="room-ok">${esc(n.confirmedBy)} · ${day(n.confirmedAt)}</span>`;
+    else if (data?.canWrite)
+      state =
+        armed === n.id
+          ? `<span class="room-arm"><button class="room-link" data-confirm-yes="${n.id}">Yes, lock it in</button><button class="room-link room-link--dim" data-confirm-no>Cancel</button></span>`
+          : `<button class="room-link" data-confirm="${n.id}">Confirm</button>`;
+    else state = '<span class="room-dim">Not confirmed</span>';
+    return `<li class="room-dec${n.kind === 'change_request' ? ' cr' : ''}"><span class="room-dec-body">${nums}${esc(n.body)}</span>${state}</li>`;
+  }
+
   function noteRow(n: NoteV) {
-    const nums = n.itemNumbers.map((x) => `<button data-jump="${x}">#${x}</button>`).join(' ');
-    let state: string;
-    if (n.status === 'confirmed') state = `<span class="room-state ok">Confirmed by ${esc(n.confirmedBy)} · ${day(n.confirmedAt)}</span>`;
-    else if (n.kind !== 'note' && !n.supersededBy)
-      state = data?.canWrite
-        ? armed === n.id
-          ? `<span class="room-state"><button class="room-btn room-btn--sm" data-confirm-yes="${n.id}">Yes, lock it in</button> <button class="room-btn room-btn--sm room-btn--outline" data-confirm-no>Cancel</button><span class="room-meta">Saved with your name and today’s date.</span></span>`
-          : `<span class="room-state"><button class="room-btn room-btn--sm" data-confirm="${n.id}">Confirm</button></span>`
-        : '<span class="room-state">Not confirmed</span>';
-    else state = `<span class="room-state">${n.status === 'addressed' ? 'Addressed' : n.supersededBy ? '' : 'Open'}</span>`;
-    const meta = [n.author, SOURCE_LABEL[n.source] || n.source, day(n.createdAt)].join(' · ') + (n.supersededBy ? ' · replaced by a newer version' : '') + (n.supersedes ? ' · new version' : '') + (n.scopeNote ? ` · ${n.scopeNote}` : '');
-    return `<div class="room-note${n.supersededBy ? ' old' : ''}"><span class="room-kind">${KIND_LABEL[n.kind] || n.kind}</span><div><p>${esc(n.body)}</p><span class="room-meta">${esc(meta)}${nums ? ' · ' + nums : ''}</span></div>${state}</div>`;
+    const nums = n.itemNumbers.map((x) => `<button class="room-ref" data-jump="${x}">${x}</button>`).join('');
+    return `<li><span class="room-dec-body">${nums}${esc(n.body)}</span><span class="room-dim">${esc(n.author)} · ${day(n.createdAt)}</span></li>`;
   }
 
   function filesList(files: Item[]) {
-    return `<div class="room-files">${files
-      .map((f) => `<a href="${esc(f.src)}" download><span>${esc(f.caption || `File ${f.number}`)}</span><span>Download</span></a>`)
-      .join('')}${files.length > 1 ? `<a href="${base}/files.zip" download><span><strong>Download everything (.zip)</strong></span><span>${files.length} files</span></a>` : ''}</div><p class="room-disc">Full-resolution originals. These are yours.</p>`;
+    return `<ul class="room-list">${files
+      .map((f) => `<li><a href="${esc(f.src)}" download>${esc(f.caption || `File ${f.number}`)}</a></li>`)
+      .join('')}${files.length > 1 ? `<li><a href="${base}/files.zip" download><strong>Everything (.zip)</strong></a></li>` : ''}</ul>`;
+  }
+
+  /* A row below the top: a label in the phase column, the content across the rest. */
+  const row = (label: string, body: string, cls = '') => `<section class="room-row ${cls}"><h2 class="room-label">${label}</h2><div class="room-body">${body}</div></section>`;
+
+  function phaseNav(phases: PhaseV[], closed: boolean) {
+    const d = data!;
+    const items = [
+      ...phases.map((p, i) => {
+        const st = p.status === 'current' && !closed ? 'current' : 'done';
+        return `<li class="${st}${p.name === viewing ? ' viewing' : ''}"><button data-phase="${esc(p.name)}" aria-current="${p.name === viewing}"><span class="n">${String(i + 1).padStart(2, '0')}</span>${esc(p.name)}</button></li>`;
+      }),
+      ...(d.upcomingPhases || []).map((n, i) => `<li class="upcoming"><button disabled><span class="n">${String(phases.length + i + 1).padStart(2, '0')}</span>${esc(n)}</button></li>`),
+    ];
+    return `<nav class="room-nav" aria-label="Phases"><ol>${items.join('')}</ol></nav>`;
+  }
+
+  /* Portfolio sheet: every phase laid out in the same grid, one per printed page. */
+  function renderSheet() {
+    const d = data!;
+    let h = `<div class="room-wrap room-sheet"><section class="room-top"><div class="room-nav"><span class="room-label">${esc(d.company)}</span></div><div class="room-mid"><h1>${esc(d.company)}</h1>${d.intro ? `<p class="room-intro">${esc(d.intro)}</p>` : ''}</div><div class="room-stage"><button class="room-link no-print" data-print>Save as PDF</button></div></section>`;
+    allPhases().forEach((p, i) => {
+      const imgs = p.items.filter(isImage) as (Item & {src: string})[];
+      if (!imgs.length && !p.items.some((x) => x.kind === 'text')) return;
+      h += `<section class="room-top room-page"><div class="room-nav"><span class="room-label"><span class="n">${String(i + 1).padStart(2, '0')}</span>${esc(p.name)}</span></div><div class="room-mid">${wordsFor(p)}</div><div class="room-stage"><div class="room-sheet-grid">${imgs
+        .map((m) => `<figure><img src="${esc(m.src)}" alt="${esc(p.name)} ${m.number}"><figcaption>${m.number}</figcaption></figure>`)
+        .join('')}</div></div></section>`;
+    });
+    if (d.files?.length) h += row('Final files', filesList(d.files), 'room-page');
+    root.innerHTML = h + '</div>';
   }
 
   function render() {
@@ -161,91 +206,84 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
       root.innerHTML = '<div class="room-deadend">This room is closed.</div>';
       return;
     }
+    if (opts.sheet && d.status !== 'pitch') return renderSheet();
     const closed = d.status === 'closed';
     const pitch = d.status === 'pitch';
     const phases = allPhases();
-    const intro = d.intro || (pitch ? '' : closed ? 'That’s a wrap. Your final files are below, and the rounds we went through stay here for reference.' : '');
-
-    const phaseList = pitch
-      ? ''
-      : `<ul class="room-phases" aria-label="Phases">${[
-          ...phases.map((p) => {
-            const st = p.status === 'current' ? 'current' : 'done';
-            return `<li class="${st}${p.name === viewing ? ' viewing' : ''}"><button data-phase="${esc(p.name)}" aria-current="${p.name === viewing}"><span>${esc(p.name)}</span><span>${st === 'current' && !closed ? 'Now' : 'Done'}</span></button></li>`;
-          }),
-          ...(d.upcomingPhases || []).map((n) => `<li class="upcoming"><button disabled><span>${esc(n)}</span><span></span></button></li>`),
-        ].join('')}</ul>`;
-
-    let h = `<section class="room-band"><div class="room-wrap"><div><h1>${esc(d.company)}</h1>${intro ? `<p>${esc(intro)}</p>` : ''}<div class="room-who">From Chris${d.you ? ` · for ${esc(d.you)}` : ''}</div></div>${phaseList}</div></section>`;
+    const intro = d.intro || (pitch ? '' : closed ? 'That’s a wrap. Your final files are below.' : '');
+    const head = `<h1>${esc(d.company)}</h1>${intro ? `<p class="room-intro">${esc(intro)}</p>` : ''}`;
 
     if (pitch) {
-      h += `<section class="room-sec"><div class="room-wrap"><p class="room-label">Selected for you</p>`;
-      if (!d.pitchRefs?.length) h += '<div class="room-empty">More soon.</div>';
-      else if (!pitchCards) h += '<div class="room-empty">Loading…</div>';
+      let cards = '';
+      if (!d.pitchRefs?.length) cards = '<p class="room-dim">More soon.</p>';
+      else if (!pitchCards) cards = '<p class="room-dim">Loading…</p>';
       else
-        h += `<div class="room-pitch">${pitchCards
+        cards = `<div class="room-pitch">${pitchCards
           .map((c) => `<a class="room-card" href="/work/${esc(c.slug)}"><div class="ph">${c.img ? `<img src="${esc(c.img)}?w=720&auto=format" alt="" loading="lazy">` : ''}</div><b>${esc(c.title)}</b>${c.year ? `<small>${esc(c.year)}</small>` : ''}</a>`)
           .join('')}</div>`;
-      h += `</div></section><div class="room-ask room-wrap room-end"><a class="room-btn" href="/contact">Let’s work</a></div>`;
-      root.innerHTML = h;
+      root.innerHTML = `<div class="room-wrap"><section class="room-top"><div class="room-nav"><span class="room-label">For ${esc(d.you || d.company)}</span></div><div class="room-mid">${head}<p class="room-line"><a class="room-btn" href="/contact">Let’s work</a></p></div><div class="room-stage">${cards}</div></section></div>`;
       return;
     }
 
     const v = phases.find((p) => p.name === viewing);
-    if (v) {
-      const isCur = v.status === 'current';
-      const count = v.items.filter(isImage).length;
-      h += `<section class="room-sec"><div class="room-wrap"><p class="room-label"><span>${esc(v.name)}${isCur && !closed ? ' — current' : ''}</span><em>${count} item${count === 1 ? '' : 's'}${isCur ? '' : ' · earlier phase'}</em></p>${phaseBody(v)}</div></section>`;
-    } else {
-      h += `<section class="room-sec"><div class="room-wrap"><div class="room-empty">Nothing to look at yet. Chris will text you when the first round is up.</div></div></section>`;
+    const imgs = v ? (v.items.filter(isImage) as (Item & {src: string})[]) : [];
+    const big = v ? stageFor(v) : null;
+    const loom = v ? loomBlock(v) : '';
+
+    let mid = head;
+    if (v) mid += wordsFor(v);
+    if (imgs.length) mid += tiles(imgs, {cls: `room-thumbs${imgs.length > 6 ? ' many' : ''}`, stage: big?.number});
+    if (!v) mid += '<p class="room-dim">Nothing to look at yet. Chris will text you when the first round is up.</p>';
+    else if (!imgs.length && !loom && !v.items.some((i) => i.kind === 'text' || i.kind === 'portfolio')) mid += '<p class="room-dim">Nothing here yet.</p>';
+
+    let right = loom;
+    if (big) {
+      const picked = picks.has(big.number);
+      right += `<figure class="room-big"><button data-item="${big.number}" aria-label="Sketch ${big.number}, larger"><img src="${esc(big.src)}" alt=""></button><figcaption><span class="room-num-lg">${big.number}</span>${
+        d.canWrite ? `<button class="room-link" data-pick="${big.number}" aria-pressed="${picked}">${picked ? 'Picked ✓' : 'Pick this one'}</button>` : ''
+      }</figcaption></figure><p class="room-disc">Internal deliverable · not final</p>`;
     }
 
-    if (d.files?.length) h += `<section class="room-sec"><div class="room-wrap"><p class="room-label">Final files</p>${filesList(d.files)}</div></section>`;
+    let h = `<div class="room-wrap"><section class="room-top">${phases.length || d.upcomingPhases?.length ? phaseNav(phases, closed) : '<div class="room-nav"></div>'}<div class="room-mid">${mid}</div><div class="room-stage">${right}</div></section>`;
+
+    if (d.files?.length) h += row('Final files', filesList(d.files));
+
+    const notes = d.notes || [];
+    const decisions = notes.filter((n) => n.kind !== 'note' && !n.supersededBy);
+    const plain = notes.filter((n) => n.kind === 'note');
+    if (decisions.length || plain.length || d.canWrite) {
+      let b = decisions.length ? `<ul class="room-decs">${decisions.map(decisionRow).join('')}</ul>` : '';
+      if (plain.length)
+        b += `<button class="room-link room-link--dim" data-notes aria-expanded="${notesOpen}">${notesOpen ? 'Hide notes' : `Notes (${plain.length})`}</button>${notesOpen ? `<ul class="room-decs room-notes">${plain.map(noteRow).join('')}</ul>` : ''}`;
+      if (d.canWrite) b += `<form class="room-compose" data-form="note"><input name="body" maxlength="4000" placeholder="Add a note. Type #4 to point at sketch 4." aria-label="Add a note"><button class="room-link" type="submit">Add</button></form>`;
+      h += row('Decisions', b);
+    }
 
     const sc = d.scope;
     if (sc && (sc.deliverables || sc.revisions || sc.processLine)) {
-      h += `<section class="room-sec"><div class="room-wrap"><p class="room-label">Scope</p><dl class="room-scope">${sc.deliverables ? `<dt>Final deliverables</dt><dd>${esc(sc.deliverables)}</dd>` : ''}${sc.revisions ? `<dt>Revisions included</dt><dd>${esc(sc.revisions)}</dd>` : ''}${sc.processLine ? `<dt>Process vs. final</dt><dd>${esc(sc.processLine)}</dd>` : ''}</dl></div></section>`;
+      const cell = (k: string, t: string | null) => (t ? `<div><span class="room-dim">${k}</span><p>${esc(t)}</p></div>` : '');
+      h += row('Scope', `<div class="room-scope">${cell('You get', sc.deliverables)}${cell('Rounds', sc.revisions)}${cell('Sketches vs. finals', sc.processLine)}</div>`);
     }
-
-    const notes = d.notes || [];
-    const confirmed = notes.filter((n) => n.status === 'confirmed' && !n.supersededBy).length;
-    h += `<section class="room-sec"><div class="room-wrap"><p class="room-label"><span>Notes</span><em>${confirmed} confirmed decision${confirmed === 1 ? '' : 's'}</em></p><div class="room-ledger">${notes.map(noteRow).join('') || '<div class="room-empty" style="border-top:0">No notes yet.</div>'}</div>${
-      d.canWrite
-        ? `<form class="room-compose" data-form="note"><label for="room-note-in" class="sr-only" hidden>Add a note</label><textarea id="room-note-in" name="body" maxlength="4000" placeholder="Add a note. Mention sketches like #4 and they link up."></textarea><button class="room-btn room-btn--outline" type="submit">Add</button></form>`
-        : ''
-    }</div></section>`;
 
     const board = d.board;
     if (board && board.blocks.length) {
-      const anchors = board.blocks.filter((b) => b.anchor);
-      const rest = board.blocks.filter((b) => !b.anchor);
-      h += `<section class="room-sec"><div class="room-wrap"><p class="room-label"><span>Moodboard</span><em>from Are.na · numbered separately</em></p>${anchors.length ? tiles(anchors, {mood: true, anchors: true}) : ''}${tiles(rest, {mood: true})}</div></section>`;
+      const ordered = [...board.blocks.filter((b) => b.anchor), ...board.blocks.filter((b) => !b.anchor)];
+      h += row('Moodboard', tiles(ordered, {mood: true, cls: 'room-mood'}));
     } else if (board?.embed && board.channelUrl) {
-      h += `<section class="room-sec"><div class="room-wrap"><p class="room-label">Moodboard</p><p><a href="${esc(board.channelUrl)}" target="_blank" rel="noopener">Open the moodboard on Are.na</a></p></div></section>`;
-    }
-
-    const earlier = phases.filter((p) => p.name !== viewing).reverse();
-    if (earlier.length) {
-      h += `<section class="room-sec"><div class="room-wrap"><p class="room-label">${closed ? 'The rounds' : 'Other phases'}</p><div class="room-earlier">${earlier
-        .map((p) => {
-          const isOpen = open.has(p.name);
-          const n = p.items.filter(isImage).length;
-          return `<button data-toggle="${esc(p.name)}" aria-expanded="${isOpen}"><span>${esc(p.name)}</span><span>${n} item${n === 1 ? '' : 's'} ${isOpen ? '−' : '+'}</span></button>${isOpen ? phaseBody(p) : ''}`;
-        })
-        .join('')}</div></div></section>`;
+      h += row('Moodboard', `<p class="room-line"><a href="${esc(board.channelUrl)}" target="_blank" rel="noopener">Open on Are.na</a></p>`);
     }
 
     if (d.ask) {
-      h += `<div class="room-ask room-wrap"><a class="room-btn" href="${esc(d.ask.reviewUrl)}" target="_blank" rel="noopener">Leave a Google review</a><button class="room-btn room-btn--outline" data-open="referral">Refer someone</button><button class="room-btn room-btn--outline" data-open="feedback">Anything to tell me?</button></div>`;
-      if (referral === 'sent') h += '<p class="room-thanks">Thank you. Chris will reach out to them personally.</p>';
+      let b = `<ul class="room-list"><li><a href="${esc(d.ask.reviewUrl)}" target="_blank" rel="noopener">Leave a Google review</a></li><li><button class="room-link" data-open="referral">Refer someone</button></li><li><button class="room-link" data-open="feedback">Anything to tell me?</button></li></ul>`;
+      if (referral === 'sent') b += '<p class="room-thanks">Thank you. Chris will reach out to them personally.</p>';
       else if (referral === 'open')
-        h += `<form class="room-form room-wrap" data-form="referral"><input name="name" maxlength="200" placeholder="Their name" required><input name="contact" maxlength="300" placeholder="How to reach them (email, phone, Instagram)" required><button class="room-btn" type="submit">Send referral</button></form>`;
-      if (feedback === 'sent') h += '<p class="room-thanks">Thanks. Only Chris sees this.</p>';
+        b += `<form class="room-form" data-form="referral"><input name="name" maxlength="200" placeholder="Their name" required><input name="contact" maxlength="300" placeholder="How to reach them" required><button class="room-link" type="submit">Send referral</button></form>`;
+      if (feedback === 'sent') b += '<p class="room-thanks">Thanks. Only Chris sees this.</p>';
       else if (feedback === 'open')
-        h += `<form class="room-form room-wrap" data-form="feedback"><textarea name="body" maxlength="4000" placeholder="Anything you’d tell me privately. Only Chris sees this." required></textarea><button class="room-btn" type="submit">Send</button></form>`;
+        b += `<form class="room-form" data-form="feedback"><textarea name="body" maxlength="4000" placeholder="Only Chris sees this." required></textarea><button class="room-link" type="submit">Send</button></form>`;
+      h += row('Thank you', b);
     }
-    h += '<div class="room-end"></div>';
-    root.innerHTML = h;
+    root.innerHTML = h + '<div class="room-end"></div></div>';
   }
 
   /* Lightbox: the phase's sketches or the moodboard, with arrow keys and Pick. */
@@ -313,24 +351,29 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     const ds = t.dataset;
     if (ds.phase) {
       viewing = ds.phase;
-      open.clear();
+      stage = null;
       render();
-      root.querySelector('.room-sec')?.scrollIntoView({block: 'start', behavior: 'smooth'});
+      root.querySelector('.room-top')?.scrollIntoView({block: 'start', behavior: 'smooth'});
+    } else if (ds.show) {
+      // On a phone there is no side stage: a thumbnail opens the full view.
+      if (matchMedia('(max-width: 760px)').matches) return lightbox('item', Number(ds.show));
+      stage = Number(ds.show);
+      render();
     } else if (ds.item) lightbox('item', Number(ds.item));
+    else if (ds.pick) togglePick(Number(ds.pick));
     else if (ds.mood) lightbox('mood', Number(ds.mood));
-    else if (ds.toggle) {
-      open.has(ds.toggle) ? open.delete(ds.toggle) : open.add(ds.toggle);
+    else if (ds.notes !== undefined) {
+      notesOpen = !notesOpen;
       render();
-    } else if (ds.jump) {
+    } else if (ds.print !== undefined) window.print();
+    else if (ds.jump) {
       const n = Number(ds.jump);
       const p = allPhases().find((x) => x.items.some((i) => i.number === n));
-      if (!p) return toast(`#${n} isn’t visible yet`);
-      if (p.name !== viewing) open.add(p.name);
+      if (!p) return toast(`${n} isn’t up yet`);
+      viewing = p.name;
+      stage = n;
       render();
-      const el = root.querySelector(`[data-item="${n}"]`);
-      el?.scrollIntoView({block: 'center', behavior: 'smooth'});
-      el?.classList.add('flash');
-      setTimeout(() => el?.classList.remove('flash'), 1400);
+      root.querySelector('.room-top')?.scrollIntoView({block: 'start', behavior: 'smooth'});
     } else if (ds.confirm) {
       armed = Number(ds.confirm);
       render();
@@ -367,7 +410,7 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
       if (form.dataset.form === 'note') {
         const body = (f.body || '').trim();
         if (!body) return;
-        const itemNumbers = [...new Set([...body.matchAll(/#(\d+)/g)].map((m) => Number(m[1])))];
+        const itemNumbers = [...new Set([...body.matchAll(/#(\d+)/g)].map((m) => Number(m[1])))].filter((n) => allPhases().some((p) => p.items.some((i) => i.number === n)));
         await post('notes', {body, itemNumbers});
         toast('Added. Chris gets an email.');
         await load();

@@ -39,6 +39,9 @@ on:
       # test-schema-shape.mjs at all.
       - 'studio/**'
       - 'functions/**'
+      # db/rooms.sql is run as real SQL by the rooms tests, so a schema change
+      # alone must re-run them.
+      - 'db/**'
       # Copied VERBATIM into dist/ by Astro's build - _headers, favicon.svg,
       # the vendor scripts. A change here reaches production exactly as
       # written, with no build step to catch a mistake in it, which is the

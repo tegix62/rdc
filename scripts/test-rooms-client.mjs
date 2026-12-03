@@ -140,4 +140,11 @@ check('pitch room: files/<n> -> 404', (await call('/for/pitch-co/files/1', {cook
 check('pitch room: files.zip -> 404', (await call('/for/pitch-co/files.zip', {cookie: pc})).status === 404)
 const denied = await call('/for/nope-co')
 check('unknown -> 404 "This link isn\'t valid."', denied.status === 404 && (await denied.text()) === "This link isn't valid.")
+
+// Download names with dashes and accents: the header stays ASCII, the real name rides in filename*.
+const {disposition} = await import('../src/lib/rooms/clientRoutes.ts')
+const d = disposition('Primary mark — positive "café".svg')
+check('download name: header is plain ASCII', /^[\x20-\x7e]+$/.test(d), d)
+check('download name: real name in filename*', d.includes("filename*=UTF-8''Primary%20mark%20%E2%80%94%20positive%20caf%C3%A9.svg"), d)
+check('download name: valid as a header value', (() => { try { new Headers({'Content-Disposition': d}); return true } catch { return false } })())
 done()

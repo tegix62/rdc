@@ -90,6 +90,77 @@ function Field({label, value, onSave, multiline, placeholder}: {label: string; v
   )
 }
 
+
+/* ---------- in-page questions (no browser pop-ups: they are blocked in some places and off-style everywhere) ---------- */
+
+type AskReq =
+  | {kind: 'ask'; title: string; initial: string; long: boolean; resolve: (v: string | null) => void}
+  | {kind: 'sure'; title: string; ok: string; resolve: (v: boolean) => void}
+  | {kind: 'file'; title: string; url: string; type: string; name: string}
+let pushAsk: ((r: AskReq | null) => void) | null = null
+const ask = (title: string, initial = '', long = false) =>
+  new Promise<string | null>((resolve) => (pushAsk ? pushAsk({kind: 'ask', title, initial, long, resolve}) : resolve(null)))
+const sure = (title: string, ok = 'Yes') => new Promise<boolean>((resolve) => (pushAsk ? pushAsk({kind: 'sure', title, ok, resolve}) : resolve(false)))
+const showFile = (title: string, url: string, type: string, name: string) => pushAsk?.({kind: 'file', title, url, type, name})
+
+function AskHost() {
+  const [req, setReq] = useState<AskReq | null>(null)
+  const [value, setValue] = useState('')
+  useEffect(() => {
+    pushAsk = (r) => {
+      setReq(r)
+      if (r?.kind === 'ask') setValue(r.initial)
+    }
+    return () => void (pushAsk = null)
+  }, [])
+  if (!req) return null
+  const close = (v: string | null | boolean) => {
+    if (req.kind === 'ask') req.resolve(typeof v === 'string' ? v : null)
+    if (req.kind === 'sure') req.resolve(v === true)
+    setReq(null)
+  }
+  return (
+    <div style={{position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,.35)', display: 'grid', placeItems: 'center', padding: 16}}
+      onClick={(e) => e.target === e.currentTarget && close(null)} onKeyDown={(e) => e.key === 'Escape' && close(null)}>
+      <Card padding={3} border shadow={2} style={{width: req.kind === 'file' ? 'min(900px, 100%)' : 'min(460px, 100%)'}}>
+        <Stack gap={3}>
+          <Text size={1} weight="medium">{req.title}</Text>
+          {req.kind === 'ask' && (
+            <form onSubmit={(e) => { e.preventDefault(); close(value) }}>
+              <Stack gap={3}>
+                {req.long ? <TextArea rows={4} autoFocus value={value} onChange={(e) => setValue(e.currentTarget.value)} /> : <TextInput autoFocus value={value} onChange={(e) => setValue(e.currentTarget.value)} />}
+                <Flex gap={2} justify="flex-end">
+                  <Button mode="bleed" text="Cancel" onClick={() => close(null)} />
+                  <Button type="submit" tone="primary" text="OK" />
+                </Flex>
+              </Stack>
+            </form>
+          )}
+          {req.kind === 'sure' && (
+            <Flex gap={2} justify="flex-end">
+              <Button mode="bleed" text="Cancel" onClick={() => close(false)} autoFocus />
+              <Button tone="critical" text={req.ok} onClick={() => close(true)} />
+            </Flex>
+          )}
+          {req.kind === 'file' && (
+            <>
+              {req.type.startsWith('image/') ? (
+                <img src={req.url} alt={req.title} style={{maxWidth: '100%', maxHeight: '70vh', objectFit: 'contain', background: '#f4f4f4'}} />
+              ) : (
+                <Text size={1} muted>{req.name} ({req.type || 'file'})</Text>
+              )}
+              <Flex gap={2} justify="flex-end">
+                <Button as="a" href={req.url} download={req.name} mode="ghost" text="Download" />
+                <Button text="Close" onClick={() => close(null)} />
+              </Flex>
+            </>
+          )}
+        </Stack>
+      </Card>
+    </div>
+  )
+}
+
 /* ---------- the tool ---------- */
 
 function RoomsTool() {
@@ -134,6 +205,7 @@ function RoomsTool() {
 
   return (
     <Flex style={{height: '100%', minHeight: 0}}>
+      <AskHost />
       <Card borderRight style={{width: 220, flex: 'none', overflow: 'auto'}}>
         <Flex align="center" justify="space-between" paddingX={3} paddingY={2}>
           <Label size={1} muted>Rooms</Label>
@@ -269,9 +341,9 @@ function RoomEditor({id, onFail, onChanged}: {id: number; onFail: (e: unknown) =
         <Box flex={1} />
         {busy && <Text size={1} muted>{busy}…</Text>}
         {room.status === 'pitch' && <Button fontSize={1} padding={2} tone="primary" text="Start the job" onClick={() => setStatus('active')} />}
-        {room.status === 'active' && <Button fontSize={1} padding={2} mode="ghost" text="Close room" onClick={() => confirm('Close the room? Clients keep final files, the rounds as a memento and a read-only ledger. Looms, moodboard and input go.') && setStatus('closed')} />}
+        {room.status === 'active' && <Button fontSize={1} padding={2} mode="ghost" text="Close room" onClick={async () => (await sure('Close the room? Clients keep final files, the rounds as a memento and a read-only ledger. Looms, moodboard and input go.', 'Close room')) && setStatus('closed')} />}
         {room.status === 'closed' && <Button fontSize={1} padding={2} mode="ghost" text="Reopen" onClick={() => setStatus('active')} />}
-        {room.status !== 'off' && <Button fontSize={1} padding={2} mode="ghost" text="Turn off" onClick={() => confirm('Turn the room off? Every link shows only “This room is closed.”') && setStatus('off')} />}
+        {room.status !== 'off' && <Button fontSize={1} padding={2} mode="ghost" text="Turn off" onClick={async () => (await sure('Turn the room off? Every link shows only “This room is closed.”', 'Turn off')) && setStatus('off')} />}
         {room.status === 'off' && <Button fontSize={1} padding={2} mode="ghost" text="Turn back on (closed)" onClick={() => setStatus('closed')} />}
       </Flex>
 
@@ -300,7 +372,7 @@ function RoomEditor({id, onFail, onChanged}: {id: number; onFail: (e: unknown) =
               <Text size={1} muted>{p.email || ''}</Text>
               <Text size={1} muted>{p.revoked ? 'revoked' : p.first_opened_at ? `opened ${day(p.first_opened_at)}` : 'hasn’t opened yet'}</Text>
               <Box flex={1} />
-              {!p.revoked && <Button fontSize={1} padding={1} mode="bleed" text="Revoke" onClick={() => confirm(`Revoke ${p.name}'s link? It stops working at once.`) && run('Revoking', () => api(`/people/${p.id}/revoke`, {method: 'POST', json: {}}))} />}
+              {!p.revoked && <Button fontSize={1} padding={1} mode="bleed" text="Revoke" onClick={async () => (await sure(`Revoke ${p.name}'s link? It stops working at once.`, 'Revoke')) && run('Revoking', () => api(`/people/${p.id}/revoke`, {method: 'POST', json: {}}))} />}
             </Flex>
           ))}
         </Stack>
@@ -411,13 +483,13 @@ function PhasesPane({phases, selected, onSelect, run, roomId, roomStatus}: {phas
         {sel && sel.id === cur?.id && <Text size={0} muted>Clients see this phase now.</Text>}
         {roomStatus === 'pitch' && <Text size={0} muted>Pitch room: phases stay hidden until you start the job.</Text>}
         {sel && (
-          <Button fontSize={1} padding={2} mode="bleed" text="Rename phase" onClick={() => {
-            const name = prompt('Phase name', sel.name)?.trim()
+          <Button fontSize={1} padding={2} mode="bleed" text="Rename phase" onClick={async () => {
+            const name = (await ask('Phase name', sel.name))?.trim()
             if (name && name !== sel.name) run('Renaming', () => api(`/phases/${sel.id}`, {method: 'PATCH', json: {name}}))
           }} />
         )}
-        <Button fontSize={1} padding={2} mode="bleed" text="Add phase at the end" onClick={() => {
-          const name = prompt('New phase name')?.trim()
+        <Button fontSize={1} padding={2} mode="bleed" text="Add phase at the end" onClick={async () => {
+          const name = (await ask('New phase name'))?.trim()
           if (name) run('Adding', () => api(`/rooms/${roomId}/phases`, {method: 'POST', json: {name}}))
         }} />
       </Stack>
@@ -455,9 +527,9 @@ function ItemsPane({roomId, phase, items, run, onFail}: {roomId: number; phase: 
   }
   const sorted = (fl: FileList | null) => [...(fl ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}))
 
-  const addLink = (kind: 'loom' | 'portfolio' | 'text') => {
-    const ask = kind === 'loom' ? 'Paste the Loom share link' : kind === 'portfolio' ? 'Link (e.g. a project on the site)' : 'Text to show (numbered like an item)'
-    const v = prompt(ask)?.trim()
+  const addLink = async (kind: 'loom' | 'portfolio' | 'text') => {
+    const question = kind === 'loom' ? 'Paste the Loom share link' : kind === 'portfolio' ? 'Link (e.g. a project on the site)' : 'Text to show (numbered like an item)'
+    const v = (await ask(question))?.trim()
     if (!v) return
     const form = new FormData()
     form.set('phaseId', String(phase.id))
@@ -504,12 +576,13 @@ function ItemsPane({roomId, phase, items, run, onFail}: {roomId: number; phase: 
                 try {
                   const r = await fetch(`${API}/items/${i.id}/original`, {credentials: 'include'})
                   if (!r.ok) throw new Error('Couldn’t fetch the original.')
-                  window.open(URL.createObjectURL(await r.blob()), '_blank')
+                  const blob = await r.blob()
+                  showFile(`Original of ${i.number}`, URL.createObjectURL(blob), blob.type, i.caption || `item-${i.number}`)
                 } catch (e) { onFail(e) }
               }} />
             )}
             <Button fontSize={1} padding={1} mode="bleed" tone="critical" text="Remove"
-              onClick={() => confirm(`Remove ${i.number}? Its number is retired, never reused.`) && run('Removing', () => api(`/items/${i.id}`, {method: 'DELETE'}))} />
+              onClick={async () => (await sure(`Remove ${i.number}? Its number is retired, never reused.`, 'Remove')) && run('Removing', () => api(`/items/${i.id}`, {method: 'DELETE'}))} />
           </Flex>
         ))}
       </Stack>
@@ -563,14 +636,14 @@ function NotesPane({roomId, phaseId, notes, personName, run}: {roomId: number; p
                     onClick={() => run('Saving', () => api(`/notes/${n.id}/status`, {method: 'POST', json: {status: n.status === 'addressed' ? 'open' : 'addressed'}}))} />
                 )}
                 {n.status !== 'confirmed' && n.kind !== 'change_request' && (
-                  <Button fontSize={1} padding={1} mode="ghost" text="Outside scope…" onClick={() => {
-                    const s = prompt('Your note on time/cost (the client sees it and can confirm)', 'Outside scope: ')?.trim()
+                  <Button fontSize={1} padding={1} mode="ghost" text="Outside scope…" onClick={async () => {
+                    const s = (await ask('Your note on time/cost (the client sees it and can confirm)', 'Outside scope: '))?.trim()
                     if (s) run('Saving', () => api(`/notes/${n.id}/scope`, {method: 'POST', json: {scopeNote: s}}))
                   }} />
                 )}
                 {n.kind !== 'note' && (
-                  <Button fontSize={1} padding={1} mode="ghost" text="New version…" onClick={() => {
-                    const b = prompt('The new wording (the old one stays visible, struck through)', n.body)?.trim()
+                  <Button fontSize={1} padding={1} mode="ghost" text="New version…" onClick={async () => {
+                    const b = (await ask('The new wording (the old one stays visible, struck through)', n.body, true))?.trim()
                     if (b && b !== n.body) run('Saving', () => api(`/notes/${n.id}/supersede`, {method: 'POST', json: {body: b, scopeNote: n.scope_note ?? undefined}}))
                   }} />
                 )}
@@ -649,8 +722,8 @@ function SettingsPanel({onFail}: {onFail: (e: unknown) => void}) {
             <Field key={t.name} label={t.name} multiline value={phasesOf(t).join('\n')}
               onSave={(v) => api('/templates', {method: 'POST', json: {name: t.name, phases: v.split('\n').map((x) => x.trim()).filter(Boolean)}}).then((ts) => { setTemplates(ts); setSaved(`${t.name} saved. New rooms use it; existing rooms keep their phases.`) }).catch(onFail)} />
           ))}
-          <Flex><Button fontSize={1} padding={2} mode="ghost" text="New template" onClick={() => {
-            const name = prompt('Template name (e.g. Merch drop)')?.trim()
+          <Flex><Button fontSize={1} padding={2} mode="ghost" text="New template" onClick={async () => {
+            const name = (await ask('Template name (e.g. Merch drop)'))?.trim()
             if (name) api('/templates', {method: 'POST', json: {name, phases: ['Moodboard & discovery', 'Handoff']}}).then(setTemplates).catch(onFail)
           }} /></Flex>
         </Stack>

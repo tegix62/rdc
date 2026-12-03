@@ -71,6 +71,18 @@ async function loadData(db: S.D1Like, room: S.Room, personId: number, status: S.
   return {room, phases, items: shown, notes, board, picks: picks.filter((n) => shownNums.has(n)), people: people.map((p) => ({id: p.id, name: p.name}))};
 }
 
+/*
+  A download's name. Header values must be plain ASCII (Workers refuse
+  anything else), but Chris's file names have dashes and accents
+  ("Primary mark — positive.svg"): an ASCII stand-in for old browsers, the
+  real name in filename* (RFC 6266) for everyone else.
+*/
+export function disposition(name: string): string {
+  const clean = name.replace(/[\r\n"\\]/g, '');
+  const ascii = clean.normalize('NFKD').replace(/[^\x20-\x7e]/g, '').replace(/\s+/g, ' ').trim() || 'file';
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(clean)}`;
+}
+
 async function streamObject(bucket: BucketLike, key: string | null, filename?: string) {
   if (!key) return DENIED();
   const obj = await bucket.get(key);
@@ -83,7 +95,7 @@ async function streamObject(bucket: BucketLike, key: string | null, filename?: s
     'X-Content-Type-Options': 'nosniff',
     'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'",
   };
-  if (filename) headers['Content-Disposition'] = `attachment; filename="${filename.replace(/["\\\r\n]/g, '')}"`;
+  if (filename) headers['Content-Disposition'] = disposition(filename);
   return new Response(obj.body, {headers});
 }
 

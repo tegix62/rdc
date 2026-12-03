@@ -40,8 +40,9 @@ function loomEmbed(url: string | null): string | null {
   return m ? `https://www.loom.com/embed/${m[1]}` : null;
 }
 
-export function startRoom(root: HTMLElement) {
-  const base = location.pathname.replace(/\/+$/, '');
+export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
+  // The room's own address; the demo (demo/rooms) passes it, the site reads it from the URL.
+  const base = (opts.base ?? location.pathname).replace(/\/+$/, '');
   const sanity = {project: root.dataset.sanityProject!, dataset: root.dataset.sanityDataset!};
   let data: RoomV | null = null;
   let viewing = ''; // phase name being looked at
@@ -49,6 +50,7 @@ export function startRoom(root: HTMLElement) {
   let picks = new Set<number>();
   let referral: 'closed' | 'open' | 'sent' = 'closed';
   let feedback: 'closed' | 'open' | 'sent' = 'closed';
+  let armed: number | null = null; // a decision whose Confirm was tapped once (the second tap locks it)
   let pitchCards: {title: string; slug: string; img: string | null; year?: string}[] | null = null;
 
   const toastEl = document.createElement('div');
@@ -136,7 +138,11 @@ export function startRoom(root: HTMLElement) {
     let state: string;
     if (n.status === 'confirmed') state = `<span class="room-state ok">Confirmed by ${esc(n.confirmedBy)} · ${day(n.confirmedAt)}</span>`;
     else if (n.kind !== 'note' && !n.supersededBy)
-      state = data?.canWrite ? `<span class="room-state"><button class="room-btn room-btn--sm" data-confirm="${n.id}">Confirm</button></span>` : '<span class="room-state">Not confirmed</span>';
+      state = data?.canWrite
+        ? armed === n.id
+          ? `<span class="room-state"><button class="room-btn room-btn--sm" data-confirm-yes="${n.id}">Yes, lock it in</button> <button class="room-btn room-btn--sm room-btn--outline" data-confirm-no>Cancel</button><span class="room-meta">Saved with your name and today’s date.</span></span>`
+          : `<span class="room-state"><button class="room-btn room-btn--sm" data-confirm="${n.id}">Confirm</button></span>`
+        : '<span class="room-state">Not confirmed</span>';
     else state = `<span class="room-state">${n.status === 'addressed' ? 'Addressed' : n.supersededBy ? '' : 'Open'}</span>`;
     const meta = [n.author, SOURCE_LABEL[n.source] || n.source, day(n.createdAt)].join(' · ') + (n.supersededBy ? ' · replaced by a newer version' : '') + (n.supersedes ? ' · new version' : '') + (n.scopeNote ? ` · ${n.scopeNote}` : '');
     return `<div class="room-note${n.supersededBy ? ' old' : ''}"><span class="room-kind">${KIND_LABEL[n.kind] || n.kind}</span><div><p>${esc(n.body)}</p><span class="room-meta">${esc(meta)}${nums ? ' · ' + nums : ''}</span></div>${state}</div>`;
@@ -326,10 +332,16 @@ export function startRoom(root: HTMLElement) {
       el?.classList.add('flash');
       setTimeout(() => el?.classList.remove('flash'), 1400);
     } else if (ds.confirm) {
-      if (!confirm('Confirm this? It gets locked in, with your name and today’s date.')) return;
+      armed = Number(ds.confirm);
+      render();
+    } else if (ds.confirmNo !== undefined) {
+      armed = null;
+      render();
+    } else if (ds.confirmYes) {
       t.disabled = true;
       try {
-        await post('confirm', {noteId: Number(ds.confirm)});
+        await post('confirm', {noteId: Number(ds.confirmYes)});
+        armed = null;
         toast('Confirmed. Chris gets an email.');
         await load();
       } catch (err: any) {

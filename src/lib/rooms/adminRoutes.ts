@@ -148,6 +148,8 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         // Validate before storing anything, so a refused upload leaves no orphan files.
         if ((kind === 'sketch' || kind === 'image') && !(original instanceof File && client instanceof File)) return json(400, {error: `${kind} needs an original and a client version`});
         if (kind === 'file' && !(original instanceof File)) return json(400, {error: 'file needs an original'});
+        // A final file without a caption is named after itself: the caption is its download name.
+        if (kind === 'file' && original instanceof File && !input.caption) input.caption = original.name.slice(0, 200);
         if (original instanceof File) input.originalKey = await putFile(bucket, room.id, 'o', original);
         if (client instanceof File) input.clientKey = await putFile(bucket, room.id, 'c', client);
         return json(200, stripKeys(await S.addItem(db, room.id, input, now)));

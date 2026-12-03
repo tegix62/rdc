@@ -19,3 +19,4 @@ public/sanity-visual-editing.css
 # Never committed: this repository is public, and a webfont licence does not
 # allow the files to be handed out.
 public/fonts/licensed/
+dist-demo/

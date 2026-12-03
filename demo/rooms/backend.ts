@@ -83,7 +83,9 @@ function requestLike(url: string, init: RequestInit = {}, extra: Record<string, 
   for (const [k, v] of Object.entries(extra)) headers.set(k, v)
   return {
     url: real.url, method: real.method, headers,
-    json: () => real.json(), formData: () => real.formData(), text: () => real.text(), arrayBuffer: () => real.arrayBuffer(),
+    json: () => real.json(), text: () => real.text(), arrayBuffer: () => real.arrayBuffer(),
+    // Hand an upload over as it is: Safari's own re-parse of multipart drops files whose names have dashes or accents.
+    formData: () => (init.body instanceof FormData ? Promise.resolve(init.body) : real.formData()),
   } as unknown as Request
 }
 

@@ -1,0 +1,138 @@
+# Rebuild Stages: Chris's Own Site (Plan)
+
+> **For Chris:** you write every file in the new repo. Claude teaches the
+> concept before each stage and reviews what you wrote after. Steps use
+> checkboxes. There is no agentic execution of this plan, and no Claude in the
+> new repo (no `CLAUDE.md`, no `.claude/`, no co-author lines).
+
+**Goal:** a new repo, written by Chris, that matches the live site (the 25-page
+build at rumeaudesign.co) in look and behavior, small enough to hold in his head.
+
+**Architecture:** Astro static site, content read from the existing Sanity
+project (a copy of the dataset), portfolio layout done by small pure functions
+tested on their own, deployed to a Cloudflare Pages project of his own, then
+the domain repointed.
+
+**Tech Stack:** Node 22, Astro, Sanity client (read-only), plain CSS, plain
+JavaScript or TypeScript (his choice), Node's built-in test runner.
+
+**Spec:** `docs/superpowers/specs/2026-12-04-rebuild-owned-site-design.md`
+
+## Global Constraints
+
+- Node `>=22.23.4` (what the old repo's Astro 7 requires; check `node -v`).
+- Sanity project `8337vjtf`; experiments run on a copy dataset named `rebuild`, never `production`.
+- Style: hard square edges, 1px boxes, no pills, compact spacing, few columns.
+- Old URL prefixes keep working: `/case-studies/*` to `/work/*`, `/post/*` to `/blog/*` (carry the old `public/_redirects`).
+- Logos are never cropped; photos may crop up to about a fifth (the gather's crop rule).
+- Contact is a link to the Tally form, nothing else.
+- Out of scope: parallax/`Panorama` (a dead idea), collage, video and merch pages, up-close, style guide, RSS, loupe, service worker, 40 workflows.
+
+## Review Focus
+
+Failure modes the live site handles and a rebuild tends to forget. Each is pinned in the task that owns it.
+
+1. A piece with a missing or zero aspect ratio must not produce NaN sizes (Stage 3).
+2. A project with 0 or 1 pieces must still lay out, with no hole or crash (Stage 3).
+3. Unpublished Sanity drafts must never render (Stage 2).
+4. Old URLs (`/case-studies/...`, `/post/...`) must still land on the right page (Stage 2).
+5. Phone width (390) must have no sideways scroll, and reduced-motion users get no animation (Stages 1 and 4).
+
+## Suggested layout of the new repo (yours to change)
+
+```
+src/pages/        one file per route
+src/components/   header, footer, tile, toolbar
+src/layouts/      one Layout.astro
+src/lib/          sanity.ts (client, queries), pure layout functions
+src/styles/       a few CSS files, not twenty-one
+tests/            node:test files for the pure functions
+reference/        screenshots of the live site (Stage 1)
+```
+
+---
+
+## Stage 0: Setup (3 to 6 hours)
+
+**Lesson first:** terminal basics, what git commits are, what Astro does (files in, static pages out).
+
+- [ ] Create a private GitHub repo in your own account. Set `git config user.name` / `user.email` to yours.
+- [ ] Scaffold with `npm create astro@latest` using the empty template. Commit it as your first commit.
+- [ ] `npm run dev`; change the text on the index page; see it change.
+- [ ] Create a Cloudflare Pages project from the repo (build `npm run build`, output `dist`). It gets its own `*.pages.dev` URL. Do not touch the existing `rumeau-design-co` project or the domain.
+- **Check:** the preview URL shows your page. `git log` shows only your name and no trailers.
+
+## Stage 1: Static shell and the visual contract (20 to 40 hours)
+
+**Lesson first:** HTML structure, CSS (you know it from Webflow; this is the same thing written by hand), Astro components and layouts.
+
+- [ ] Reference first: write a small Playwright script (about 30 lines) that photographs each live page at 1440, 768 and 390 into `reference/`. Review it with Claude.
+- [ ] `src/layouts/Layout.astro`: head tags, header with nav, footer with the Tally link.
+- [ ] `src/styles/global.css`: fonts (Inter Tight and Gothic A1, Latin `.woff2` only), colors, spacing taken from the live CSS by inspecting, not copying files.
+- [ ] Pages: `/about`, `/privacy-policy`, `/404`.
+- **Check:** your screenshots of those pages at three widths sit next to `reference/` and you can name each difference. No sideways scroll at 390.
+- **Cut check:** what on these pages would nobody miss?
+
+## Stage 2: Content from Sanity (20 to 40 hours)
+
+**Lesson first:** what a CMS is, GROQ queries, Portable Text.
+
+- [ ] Copy `production` to a dataset named `rebuild` (Sanity CLI; Claude walks through the one-time login).
+- [ ] `src/lib/sanity.ts`: a read-only client, published content only (no drafts perspective, no token on the site).
+- [ ] Routes `/blog`, `/blog/[slug]`, `/work/[slug]`; render Portable Text yourself.
+- [ ] Redirects for the old URL prefixes.
+- **Check:** the set of slugs equals the live site's (compare a list); a draft created in Studio does not appear after a build; `/post/<slug>` and `/case-studies/<slug>` redirect.
+- **Cut check:** which fields of the old schema does the site never read?
+
+## Stage 3: The layout functions, on a test page (30 to 60 hours)
+
+**Lesson first:** pure functions, `node:test`, arrays and sorting. Then the rules below in plain words, which you restate before coding.
+
+Each task: write the rule in your own words in a comment, write the test, watch it fail, write the function, watch it pass, commit.
+
+**3a. Rows that fill a side.** `fillRows(pieces, space) -> placements`
+- Input: pieces with `{id, aspect, kind}` (`kind` is `'photo'`, `'mark'` or `'clear'`) and `space = {x, y, w, h}`. Output: one `{id, x, y, w, h, fit}` per piece, `fit` being `'cover'` or `'contain'`.
+- Rule: try every split into at most six rows, stretch each row to `space.w`, make the rows' heights total `space.h`, let each box bend within limits (marks contain, never cropped; photos cover, up to about a fifth), keep the split that bends least.
+- Tests (names): `every piece is placed once`, `placements stay inside the space`, `rows are as wide as the space`, `marks are never cropped`, `no placements overlap`.
+- Review Focus tests: `a missing or zero aspect does not produce NaN`; `one piece fills the space`; `zero pieces returns an empty list`.
+- **Check:** all pass; a test page draws coloured rectangles for 3, 12 and 40 fake pieces.
+
+**3b. Phone zones.** `phoneZones(pieces, width) -> placements`: a lead, then work, then marks together, about half a screen tall. Tests: `lead is tallest`, `marks sit together`, `no horizontal overflow at 390`.
+
+**3c. Rings.** `ringsOf(opened, project) -> {lead, ring1, rest}`: the opened piece, its own shots, the rest of the project. Tests: `the opened piece is always lead`; `ring 1 holds only the opened piece's own shots`.
+
+**3d. The Lands view, simplified.** Before coding, Chris decides in words: which of the old behaviors (noise-sized pieces, grouped projects, loose pieces filling holes, an opened set rebuilt around the piece) he wants to keep. Start with the least that looks like the live All view; add only what you can see missing in the screenshots.
+
+## Stage 4: The portfolio page (30 to 60 hours with Stage 3d)
+
+**Lesson first:** the DOM, events, state in plain JavaScript, absolute positioning and CSS transitions.
+
+- [ ] `/portfolio`: tiles from Sanity, laid by your functions; filters; open a piece and the gather rebuilds around it.
+- [ ] My call to check: absolute positioning with a CSS transition replaces Isotope. Isotope is only needed if your own version cannot animate filters acceptably.
+- [ ] `prefers-reduced-motion`: no animation.
+- **Check:** opening the same piece twice gives the same layout (the old repo had a bug there); 390 width has no sideways scroll; filters show the right counts.
+
+## Stage 5: Media and finish (18 to 35 hours)
+
+- [ ] Images: Sanity image URLs with width parameters; alt text from the fields; decide whether R2 is still needed.
+- [ ] Video embeds; meta tags, sitemap, robots.
+- [ ] One build check script (page count, no `PUBLIC_IS_PREVIEW`-style leftovers, no drafts).
+- **Check:** page count and routes match the live site; Lighthouse is not worse than the live site on the homepage.
+
+## Stage 6: Cutover (4 to 8 hours)
+
+- [ ] Side-by-side check of every page at three widths against `reference/`.
+- [ ] In Cloudflare, repoint `rumeaudesign.co` to the new Pages project; leave the old project untouched.
+- **Check:** the live domain serves the new build; rollback is repointing it back.
+
+## Stage 7 (optional): Studio schema in your own words
+
+Rewrite the Studio schema and screens. Until then the existing Studio is not Chris's code.
+
+---
+
+## Self-review (done)
+
+- Spec coverage: scope, no-Claude rule, visual contract, algorithms, parallax out, Tally, cutover, time, cut checks: each has a place above.
+- Type consistency: `pieces`, `space`, `placements`, `fit` mean the same in 3a to 3c.
+- Proportion: stages carry specs and checks, not code.

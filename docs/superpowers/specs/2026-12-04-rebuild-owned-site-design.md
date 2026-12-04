@@ -80,8 +80,8 @@ case for a rebuild is ownership and understanding, not performance.
    site passes a side-by-side check against the live one; keep the old project
    for rollback.
 
-Deferred, maybe never: Lands view, Merch view, gather scoring, custom Studio
-tools, the 40 workflows, the service worker.
+Full scope (Chris, 2026-12-04): everything a visitor can reach stays. Out: parallax, the
+internal style guide, the contact Function, and the test/workflow machinery.
 
 ## Decisions added 2026-12-04 (after the first draft)
 

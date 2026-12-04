@@ -26,7 +26,7 @@ JavaScript or TypeScript (his choice), Node's built-in test runner.
 - Old URL prefixes keep working: `/case-studies/*` to `/work/*`, `/post/*` to `/blog/*` (carry the old `public/_redirects`).
 - Logos are never cropped; photos may crop up to about a fifth (the gather's crop rule).
 - Contact is a link to the Tally form, nothing else.
-- Out of scope: parallax/`Panorama` (a dead idea), collage, video and merch pages, up-close, style guide, RSS, loupe, service worker, 40 workflows.
+- Full scope (Chris, 2026-12-04): every page and behavior a visitor can reach today stays, including collage, video, merchfolio, up-close, the loupe, RSS, the Lands and Merch views. Out: only what no visitor reaches: parallax/`Panorama` (a dead idea), the internal style guide, the contact Function (Tally replaced it), and the test/audit/workflow machinery. Reduce the code, not the site.
 
 ## Review Focus
 
@@ -49,6 +49,14 @@ missed, and cut what the live site doesn't need. Skip the old code's history
 `src/layouts/Layout.astro`, `src/scripts/portfolio/styles/rows.ts`. Honest
 description of the result: rebuilt by hand from a reference, not written with
 no reference.
+
+## Pace check (replaces the hour estimates as the source of truth)
+
+Chris aims for about a month at an hour a night or less. Measured 2026-12-04:
+the old site is 11,478 lines of real code plus 4,694 of CSS (the rest of its
+29,000 lines in `src/` are comments and blanks); Studio adds 5,046. After
+Stage 0 and the first traced file, Chris records hours and lines for a week,
+and the schedule is recomputed from his real pace, not from guesses.
 
 ## Suggested layout of the new repo (yours to change)
 
@@ -124,7 +132,7 @@ Each task: write the rule in your own words in a comment, write the test, watch 
 
 **3c. Rings.** `ringsOf(opened, project) -> {lead, ring1, rest}`: the opened piece, its own shots, the rest of the project. Tests: `the opened piece is always lead`; `ring 1 holds only the opened piece's own shots`.
 
-**3d. The Lands view, simplified.** Before coding, Chris decides in words: which of the old behaviors (noise-sized pieces, grouped projects, loose pieces filling holes, an opened set rebuilt around the piece) he wants to keep. Start with the least that looks like the live All view; add only what you can see missing in the screenshots.
+**3d. The Lands view and the Merch view.** Before coding, write in plain words what each does on the live site (noise-sized pieces, grouped projects, loose pieces filling holes, an opened set rebuilt around the piece; the shirt biggest with its shots around it). Port all of it, as the simplest code that matches the screenshots. The old `world.ts` is 1,359 lines of code for this; the aim is far fewer.
 
 ## Stage 4: The portfolio page (30 to 60 hours with Stage 3d)
 
@@ -135,8 +143,9 @@ Each task: write the rule in your own words in a comment, write the test, watch 
 - [ ] `prefers-reduced-motion`: no animation.
 - **Check:** opening the same piece twice gives the same layout (the old repo had a bug there); 390 width has no sideways scroll; filters show the right counts.
 
-## Stage 5: Media and finish (18 to 35 hours)
+## Stage 5: Remaining pages, media and finish
 
+- [ ] Pages: `/merchfolio` (reuses the portfolio tile), `/collage`, `/video`, `/portfolio/up-close`, the loupe, RSS, the service worker.
 - [ ] Images: Sanity image URLs with width parameters; alt text from the fields; decide whether R2 is still needed.
 - [ ] Video embeds; meta tags, sitemap, robots.
 - [ ] One build check script (page count, no `PUBLIC_IS_PREVIEW`-style leftovers, no drafts).

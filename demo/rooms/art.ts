@@ -62,3 +62,21 @@ export async function moodBlob(seed: number, w = 700, h = 700): Promise<Blob> {
 export async function textFile(name: string, body: string, type = 'image/svg+xml'): Promise<File> {
   return new File([body], name, {type})
 }
+
+/* A plain labelled placeholder, for the fully filled sample room. */
+export async function blankFile(n: number, label: string, size = 600): Promise<File> {
+  const c = document.createElement('canvas')
+  c.width = c.height = size
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = n % 2 ? '#eeeeea' : '#e4e4df'
+  ctx.fillRect(0, 0, size, size)
+  ctx.strokeStyle = '#c9c9c2'
+  ctx.lineWidth = 2
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(size, size); ctx.moveTo(size, 0); ctx.lineTo(0, size); ctx.stroke()
+  ctx.fillStyle = '#8a8a84'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = `600 ${size * 0.05}px Arial, sans-serif`
+  ctx.fillText(label.toUpperCase(), size / 2, size / 2)
+  return new File([await toBlob(c)], `placeholder-${String(n).padStart(2, '0')}.png`, {type: 'image/png'})
+}

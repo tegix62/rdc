@@ -19,11 +19,12 @@ const studioEl = document.getElementById('studio')!
 const toastEl = document.getElementById('demo-toast')!
 
 let view: 'client' | 'sheet' | 'studio' = 'client'
-let slug = 'halfmoon-coffee'
-let person = 'Jordan'
+let slug = 'sample-co'
+let person = 'Casey'
 let studioKey = 0
 
 const ROOMS = [
+  {slug: 'sample-co', label: 'Sample · every phase filled'},
   {slug: 'halfmoon-coffee', label: 'Halfmoon Coffee · active'},
   {slug: 'northline-supply', label: 'Northline Supply · pitch'},
   {slug: 'gristmill-bakery', label: 'Gristmill Bakery · closed'},
@@ -47,6 +48,12 @@ function srcFor(src: string): Promise<string> | null {
   return blobs.get(src)!
 }
 function fixImages(root: ParentNode) {
+  root.querySelectorAll<HTMLIFrameElement>('.room-loom iframe').forEach((f) => {
+    const ph = document.createElement('div')
+    ph.className = 'demo-loom'
+    ph.textContent = `${f.title.replace('Loom video: ', '')} · the Loom video plays here`
+    f.replaceWith(ph)
+  })
   root.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
     const raw = img.getAttribute('src') || ''
     const p = srcFor(raw)

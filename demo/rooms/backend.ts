@@ -18,7 +18,7 @@ import {handleAdmin} from '../../src/lib/rooms/adminRoutes'
 import {makeClientVersion} from '../../studio/lib/roomsWatermark'
 import ROOMS_SQL from '../../db/rooms.sql'
 import {d1, memBucket} from './d1'
-import {moodBlob, sketchFile, textFile} from './art'
+import {blankFile, moodBlob, sketchFile, textFile} from './art'
 
 declare const __SQL_WASM_B64__: string
 
@@ -159,6 +159,52 @@ export async function start(progress: (t: string) => void) {
     waitUntil: (p: Promise<unknown>) => void p.catch(() => {}),
   }
   window.fetch = demoFetch as typeof fetch
+
+  // 0. Sample Co: every phase done and filled with placeholders, to click through everything.
+  progress('Making the sample room…')
+  const sc = await admin('/rooms', {method: 'POST', json: {company: 'Sample Co', slug: 'sample-co', templateName: 'Brand identity', status: 'active'}})
+  await admin(`/rooms/${sc.id}`, {method: 'PATCH', json: {
+    intro: 'Placeholder note from Chris. Every phase in this room has something in it, so you can click through all of it.',
+    scope_deliverables: 'Placeholder: primary mark, secondary lockup, badge; AI, SVG, PDF, PNG.',
+    scope_revisions: 'Placeholder: two rounds of refinement.',
+    scope_process_line: 'Placeholder: sketches and rounds stay the designer’s; finals are handed off.',
+    arena_channel: 'https://www.are.na/rumeau/sample-moodboard',
+    review_url: 'https://www.google.com/search?q=rumeau+design+co',
+    ask_visible: 1,
+  }})
+  tokens['sample-co'] = {}
+  for (const name of ['Casey', 'Morgan']) tokens['sample-co'][name] = tokenOf((await admin(`/rooms/${sc.id}/people`, {method: 'POST', json: {name}})).link)
+  const sp = (await admin(`/rooms/${sc.id}`)).phases as {id: number; name: string}[]
+  const plan = [
+    {imgs: 2, loom: false, text: 'Placeholder: words from the discovery call.'},
+    {imgs: 8, loom: true, text: 'Placeholder: what this round of rough sketches explores.'},
+    {imgs: 3, loom: true, text: 'Placeholder: three directions picked from the sketches.'},
+    {imgs: 4, loom: false, text: 'Placeholder: the chosen direction, first pass.'},
+    {imgs: 2, loom: true, text: 'Placeholder: refinement notes.'},
+    {imgs: 2, loom: false, text: 'Placeholder: vector build.'},
+    {imgs: 0, loom: true, text: 'Placeholder: handoff walkthrough. Final files are below.'},
+  ]
+  let k = 0
+  for (const [i, ph] of sp.entries()) {
+    const pl = plan[i] || {imgs: 2, loom: false, text: 'Placeholder text.'}
+    if (i > 0) await admin(`/rooms/${sc.id}/phases/${ph.id}/current`, {method: 'POST', json: {}})
+    if (pl.loom) await upload(sc.id, ph.id, 'loom', undefined, {url: 'https://www.loom.com/share/0123456789abcdef0123456789abcdef', caption: `${ph.name} walkthrough`})
+    await upload(sc.id, ph.id, 'text', undefined, {caption: pl.text})
+    for (let j = 0; j < pl.imgs; j++) { k++; progress(`Placeholder ${k}…`); await upload(sc.id, ph.id, 'sketch', await blankFile(k, `${ph.name} ${j + 1}`)) }
+  }
+  const lastPh = sp[sp.length - 1]
+  for (const f of ['Sample Co primary mark.svg', 'Sample Co lockup.svg', 'Sample Co badge.svg'])
+    await upload(sc.id, lastPh.id, 'file', await textFile(f, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#eee"/><text x="100" y="105" font-family="Arial" font-size="14" text-anchor="middle">${f}</text></svg>`))
+  await admin(`/rooms/${sc.id}/arena/refresh`, {method: 'POST', json: {}})
+  const sfull = await admin(`/rooms/${sc.id}`)
+  await admin(`/rooms/${sc.id}/arena/anchors`, {method: 'POST', json: {blockIds: sfull.board.filter((b: any) => [2, 5, 9].includes(b.number)).map((b: any) => b.block_id)}})
+  const sd1 = await admin(`/rooms/${sc.id}/notes`, {method: 'POST', json: {kind: 'decision', source: 'call', body: 'Placeholder decision, already confirmed.', phaseId: sp[0].id}})
+  await asClient('sample-co', 'Casey', 'confirm', {noteId: sd1.id})
+  await admin(`/rooms/${sc.id}/notes`, {method: 'POST', json: {kind: 'decision', source: 'text', body: 'Placeholder decision waiting for a yes (try Confirm).', phaseId: sp[2].id}})
+  const scr = await admin(`/rooms/${sc.id}/notes`, {method: 'POST', json: {kind: 'note', source: 'email', body: 'Placeholder change request: an extra deliverable.', phaseId: sp[3].id}})
+  await demoFetch(`${ADMIN}/notes/${scr.id}/scope`, {method: 'POST', body: JSON.stringify({scopeNote: 'Outside scope: placeholder, +$300'}), headers: {'Content-Type': 'application/json'}})
+  await asClient('sample-co', 'Morgan', 'notes', {body: 'Placeholder client note pointing at #4 and #12 (tap the numbers).', itemNumbers: [4, 12]})
+  for (const n of [4, 12]) await asClient('sample-co', 'Casey', 'picks', {number: n})
 
   // 1. Halfmoon Coffee: a live job in round two.
   progress('Making Halfmoon Coffee…')

@@ -86,6 +86,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .demo-site a { color: var(--color-navy); text-decoration: none; }
 .demo-site .demo-contact { border: 1px solid var(--color-navy); border-bottom-width: 3px; padding: 7px 12px; }
 .demo-foot { max-width: var(--content-width); margin: 24px auto 0; padding: 14px max(16px, env(safe-area-inset-left)) 32px; border-top: 1px solid var(--color-border); font: 12px var(--font-body); color: var(--color-gray); }
+.demo-loom { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: #ccc; font: 500 13px var(--font-heading); }
 #demo-toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 3000; background: var(--color-navy); color: #fff; font: 500 13px var(--font-heading); padding: 10px 14px; max-width: calc(100vw - 32px); }
 @media (max-width: 640px) { .demo-site nav a:not(.demo-contact) { display: none; } #bar .hint { display: none; } }
 ${css}

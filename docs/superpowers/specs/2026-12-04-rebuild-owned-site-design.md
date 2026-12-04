@@ -124,8 +124,11 @@ tools, the 40 workflows, the service worker.
 
 ## Open questions
 
-- Which pages are in scope for the first cutover? The live build has 25,
-  including `/parallax-demo`, which `SITE-BRIEF.md` does not list.
+- Which pages are in scope for the first cutover? The plan's Global
+  Constraints list what is out (collage, video, merch, up-close, style guide,
+  RSS, loupe). Chris to confirm. Parallax is out: `/parallax-demo` is only a
+  folder of four placeholder SVGs for a `Panorama` demo on the internal
+  `/style-guide`, not a page (corrected 2026-12-04).
 
 ## Left to the builder (Chris)
 

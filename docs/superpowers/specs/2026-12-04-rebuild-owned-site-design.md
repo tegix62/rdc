@@ -73,19 +73,29 @@ case for a rebuild is ownership and understanding, not performance.
    Learn: CSS Grid, JavaScript, state. Isotope only if CSS Grid falls short.
 4. **Media.** Images through Sanity or R2, video embeds, the loupe if wanted.
 5. **Finish.** Meta tags, sitemap, RSS, Latin `.woff2` fonts only, one build check.
-6. **Form (only if needed).** The live `/contact` redirects to Tally, so this
-   stage may not exist. To confirm before stage 6.
-7. **Cutover.** Point the domain at the new build; keep the old for rollback.
+6. **Contact.** A link to the Tally form, as the live site does. No stage of
+   its own: no function, database or email service to rebuild.
+7. **Cutover.** The domain is live on the current Cloudflare Pages project, so
+   this is a repoint, not a migration from Webflow. Do it only when the new
+   site passes a side-by-side check against the live one; keep the old project
+   for rollback.
 
 Deferred, maybe never: Lands view, Merch view, gather scoring, custom Studio
 tools, the 40 workflows, the service worker.
 
+## Answered by Chris (2026-12-04)
+
+- The domain is already off Webflow and serves from Cloudflare Pages
+  (`SITE-BRIEF.md` is stale on this). Stage 7 is a repoint.
+- Contact is just Tally. `functions/`, `db/` and the Resend setup are not part
+  of the rebuild.
+- The visual source is the live website itself. My call: at stage 1, Chris
+  saves screenshots of each page at three widths as the reference to match.
+
 ## Open questions
 
-- Is the domain already cut over from Webflow? (`SITE-BRIEF.md` says no;
-  `HOW-IT-RUNS.md` reads as if yes.) Decides how risky stage 7 is.
-- Does the Tally redirect mean `functions/` and the form database are unused?
-- Which Webflow designs are the visual source: export, screenshots, or the site?
+- Which pages are in scope for the first cutover? The live build has 25,
+  including `/parallax-demo`, which `SITE-BRIEF.md` does not list.
 
 ## Left to the builder (Chris)
 

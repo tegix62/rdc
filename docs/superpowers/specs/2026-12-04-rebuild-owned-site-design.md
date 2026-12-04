@@ -83,6 +83,36 @@ case for a rebuild is ownership and understanding, not performance.
 Deferred, maybe never: Lands view, Merch view, gather scoring, custom Studio
 tools, the 40 workflows, the service worker.
 
+## Decisions added 2026-12-04 (after the first draft)
+
+- **No Claude in the new repo.** No `CLAUDE.md`, no `.claude/`, no co-author
+  lines, no commits from Claude. Review happens by pasting files or diffs into
+  chat, or by attaching the repo read-only (Chris's choice, per review).
+- **Scope: port the portfolio's behaviors, rethink the code.** The gather's
+  core rule is small (try every split into up to six rows, scale to the side,
+  bend boxes within limits, keep the one that bends least: about 190 lines in
+  the old `styles/rows.ts`). `world.ts` (1,961 lines, the Lands view) is layered
+  fixes from many rounds of feedback and is the likely over-engineering.
+  Method: write each rule in plain words first (the old header comments are
+  the spec), then code the simplest version that obeys them. Pure functions
+  (numbers in, placements out), built first on a test page with fake rectangles.
+- **Visual contract.** Stage 1 produces reference screenshots of every page at
+  three widths (portfolio built with a fixed `GRID_SEED`). Static pages should
+  match closely; the portfolio matches in behavior, not pixel for pixel.
+- **Measured, not guessed (2026-12-04):** the old CSS is 293 KB and only 18% of
+  it applied across 25 pages at two widths (a lower bound: no hover or opened
+  states). Fonts ship twice (`.woff` and `.woff2`, about 6.5 MB). Hand-written
+  CSS should come out much smaller.
+- **Time (an estimate, not a promise):** roughly 100 to 190 hours for a smaller
+  first version, plus the algorithms. About 12 hours a week gives weeks 1 to 4
+  for stages 0 to 2 and weeks 5 to 12 for the rest; 25 or more a week gives
+  about six weeks. Chris to say how many hours a week he has.
+- **A cut check at the start of each stage:** what does the live site do here
+  that nobody would miss?
+- **Studio:** the current Studio keeps running as is; rewriting its schema is
+  an optional last stage. Until then, the Studio (about 7,500 lines) is not
+  Chris's own code.
+
 ## Answered by Chris (2026-12-04)
 
 - The domain is already off Webflow and serves from Cloudflare Pages

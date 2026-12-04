@@ -58,6 +58,23 @@ the old site is 11,478 lines of real code plus 4,694 of CSS (the rest of its
 Stage 0 and the first traced file, Chris records hours and lines for a week,
 and the schedule is recomputed from his real pace, not from guesses.
 
+## Two phases (Chris, 2026-12-04)
+
+The pages, templates and blocks are light: what Webflow had. The weight is in
+the portfolio behaviors added after Webflow. So:
+
+- **Phase 1, Webflow parity (target: a week or two of nightly hours).**
+  Stages 0, 1, 2, 2.5, and Phase 1 of Stage 5. Every page and both CMS
+  templates, the seven case-study blocks, and a portfolio using Isotope's
+  standard masonry and filters as its docs show. Deploys to Chris's preview
+  URL only; the live site is untouched. The end of week one is the pace check.
+- **Phase 2, the portfolio behaviors.** Stages 3, 4, the rest of Stage 5, then
+  cutover (Stage 6). The gather, phone zones, Lands and Merch views, up-close,
+  the loupe. About 3,700 of the old site's 11,478 code lines live here.
+
+The primer (Stage 0.5) is just in time: a lesson when a step needs it, not a
+stage to finish first.
+
 ## Suggested layout of the new repo (yours to change)
 
 ```
@@ -72,7 +89,7 @@ reference/        screenshots of the live site (Stage 1)
 
 ---
 
-## Stage 0: Setup (3 to 6 hours)
+## Stage 0: Setup (Phase 1)
 
 **Lesson first:** terminal basics, what git commits are, what Astro does (files in, static pages out).
 
@@ -82,7 +99,7 @@ reference/        screenshots of the live site (Stage 1)
 - [ ] Create a Cloudflare Pages project from the repo (build `npm run build`, output `dist`). It gets its own `*.pages.dev` URL. Do not touch the existing `rumeau-design-co` project or the domain.
 - **Check:** the preview URL shows your page. `git log` shows only your name and no trailers.
 
-## Stage 0.5: JavaScript primer (15 to 25 hours, added 2026-12-04)
+## Stage 0.5: JavaScript primer (just in time, as steps need it)
 
 **Lesson first:** none; this stage is the lessons. Variables, functions,
 arrays and objects, loops, `if`, array methods (`map`, `filter`, `sort`), then
@@ -93,7 +110,7 @@ folder, not in the repo. Claude sets them and reviews your answers.
   `{id, aspect}` objects and returns them sorted by aspect, and a page where
   clicking a box toggles a class.
 
-## Stage 1: Static shell and the visual contract (20 to 40 hours)
+## Stage 1: Static shell and the visual contract (Phase 1)
 
 **Lesson first:** HTML structure, CSS (you know it from Webflow; this is the same thing written by hand), Astro components and layouts.
 
@@ -104,18 +121,25 @@ folder, not in the repo. Claude sets them and reviews your answers.
 - **Check:** your screenshots of those pages at three widths sit next to `reference/` and you can name each difference. No sideways scroll at 390.
 - **Cut check:** what on these pages would nobody miss?
 
-## Stage 2: Content from Sanity (20 to 40 hours)
+## Stage 2: Content from Sanity (Phase 1)
 
 **Lesson first:** what a CMS is, GROQ queries, Portable Text.
 
 - [ ] Copy `production` to a dataset named `rebuild` (Sanity CLI; Claude walks through the one-time login).
 - [ ] `src/lib/sanity.ts`: a read-only client, published content only (no drafts perspective, no token on the site).
-- [ ] Routes `/blog`, `/blog/[slug]`, `/work/[slug]`; render Portable Text yourself.
+- [ ] Routes `/blog`, `/blog/[slug]`, `/work/[slug]`; render Portable Text yourself. One template per route serves every post and case study.
+- [ ] The seven case-study blocks, one renderer each (old: `src/components/Sections.astro`): stat callout, text, achievements, video hero, media row (the heaviest: layouts and cell shapes), aesthetic range, grid. Check: all 6 case studies render with every block they use.
 - [ ] Redirects for the old URL prefixes.
 - **Check:** the set of slugs equals the live site's (compare a list); a draft created in Studio does not appear after a build; `/post/<slug>` and `/case-studies/<slug>` redirect.
 - **Cut check:** which fields of the old schema does the site never read?
 
-## Stage 3: The layout functions, on a test page (30 to 60 hours)
+## Stage 2.5: Portfolio with Isotope, as documented (Phase 1)
+
+- [ ] `/portfolio`: tiles from Sanity in Isotope's masonry layout with filter buttons, following Isotope's own docs (the old repo vendors 3.0.6 in `public/vendor/`). Opening a piece links to its page; no gather yet.
+- [ ] `/` homepage with its work section.
+- **Check:** every tile on the live portfolio is present; each filter shows the same tiles as live.
+
+## Stage 3: The layout functions, on a test page (Phase 2)
 
 **Lesson first:** pure functions, `node:test`, arrays and sorting. Then the rules below in plain words, which you restate before coding.
 
@@ -134,7 +158,7 @@ Each task: write the rule in your own words in a comment, write the test, watch 
 
 **3d. The Lands view and the Merch view.** Before coding, write in plain words what each does on the live site (noise-sized pieces, grouped projects, loose pieces filling holes, an opened set rebuilt around the piece; the shirt biggest with its shots around it). Port all of it, as the simplest code that matches the screenshots. The old `world.ts` is 1,359 lines of code for this; the aim is far fewer.
 
-## Stage 4: The portfolio page (30 to 60 hours with Stage 3d)
+## Stage 4: The portfolio behaviors (Phase 2)
 
 **Lesson first:** the DOM, events, state in plain JavaScript, absolute positioning and CSS transitions.
 
@@ -145,13 +169,14 @@ Each task: write the rule in your own words in a comment, write the test, watch 
 
 ## Stage 5: Remaining pages, media and finish
 
-- [ ] Pages: `/merchfolio` (reuses the portfolio tile), `/collage`, `/video`, `/portfolio/up-close`, the loupe, RSS, the service worker.
+- [ ] Phase 1: `/merchfolio` (reuses the portfolio tile), `/collage`, `/video`, RSS, sitemap, robots.
+- [ ] Phase 2: `/portfolio/up-close`, the loupe, the service worker.
 - [ ] Images: Sanity image URLs with width parameters; alt text from the fields; decide whether R2 is still needed.
 - [ ] Video embeds; meta tags, sitemap, robots.
 - [ ] One build check script (page count, no `PUBLIC_IS_PREVIEW`-style leftovers, no drafts).
 - **Check:** page count and routes match the live site; Lighthouse is not worse than the live site on the homepage.
 
-## Stage 6: Cutover (4 to 8 hours)
+## Stage 6: Cutover (end of Phase 2)
 
 - [ ] Side-by-side check of every page at three widths against `reference/`.
 - [ ] In Cloudflare, repoint `rumeaudesign.co` to the new Pages project; leave the old project untouched.

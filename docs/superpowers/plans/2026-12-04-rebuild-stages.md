@@ -38,6 +38,18 @@ Failure modes the live site handles and a rebuild tends to forget. Each is pinne
 4. Old URLs (`/case-studies/...`, `/post/...`) must still land on the right page (Stage 2).
 5. Phone width (390) must have no sideways scroll, and reduced-motion users get no animation (Stages 1 and 4).
 
+## How tracing works (Chris will trace the old code, 2026-12-04)
+
+Chris is a lapsed beginner and will use the old repo as a reference. To make
+tracing teach, per file: (1) read one small file, never a 2,500-line one;
+(2) write what each part does in your own words as comments; (3) close the
+original and retype from your comments and memory; (4) compare, note what you
+missed, and cut what the live site doesn't need. Skip the old code's history
+(quoted feedback, fixes for fixes). Good first files: `src/lib/sanity.ts`,
+`src/layouts/Layout.astro`, `src/scripts/portfolio/styles/rows.ts`. Honest
+description of the result: rebuilt by hand from a reference, not written with
+no reference.
+
 ## Suggested layout of the new repo (yours to change)
 
 ```
@@ -61,6 +73,17 @@ reference/        screenshots of the live site (Stage 1)
 - [ ] `npm run dev`; change the text on the index page; see it change.
 - [ ] Create a Cloudflare Pages project from the repo (build `npm run build`, output `dist`). It gets its own `*.pages.dev` URL. Do not touch the existing `rumeau-design-co` project or the domain.
 - **Check:** the preview URL shows your page. `git log` shows only your name and no trailers.
+
+## Stage 0.5: JavaScript primer (15 to 25 hours, added 2026-12-04)
+
+**Lesson first:** none; this stage is the lessons. Variables, functions,
+arrays and objects, loops, `if`, array methods (`map`, `filter`, `sort`), then
+the DOM (select, change, listen for a click). Small exercises in a scratch
+folder, not in the repo. Claude sets them and reviews your answers.
+
+- **Check:** you can write, without looking, a function that takes a list of
+  `{id, aspect}` objects and returns them sorted by aspect, and a page where
+  clicking a box toggles a class.
 
 ## Stage 1: Static shell and the visual contract (20 to 40 hours)
 

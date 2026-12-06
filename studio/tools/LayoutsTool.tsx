@@ -13,15 +13,18 @@
   Runs as the person signed in to Studio - no token.
 */
 import {useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState} from 'react'
+import type {PointerEvent as RPointerEvent} from 'react'
 import type {CSSProperties} from 'react'
 import {useClient} from 'sanity'
-import {dealWall, initialState, reduce, withView} from '../lib/layoutsModel'
+import {currentLayout, dealWall, initialState, reduce, withView} from '../lib/layoutsModel'
 import type {ViewKey} from '../lib/layoutsModel'
 import {LATTICES} from '../../src/lib/layout/lattices'
 import {calibrate, fitBaselines, placeBaselineGuides} from '../../src/lib/layout/baseline'
 import {INK, GREY, renderLayout, typeStyles} from '../../src/lib/layout/render'
 import type {TypeStyles} from '../../src/lib/layout/render'
 import {parseLayout, serializeLayout} from '../../src/lib/layout/spec'
+import {moveBox, resizeBox} from '../../src/lib/layout/edit'
+import type {Edge} from '../../src/lib/layout/edit'
 import type {Kind, Layout, Measure, TextAmount} from '../../src/lib/layout/types'
 
 const PAPER = '#ffffff'
@@ -106,7 +109,11 @@ function LayoutsTool() {
   const pane = useRef<HTMLDivElement>(null)
 
   const lattice = LATTICES[s.lattice]
-  const current = s.wall[s.selected]
+  const current = currentLayout(s)
+  const [sel, setSel] = useState<number | null>(null)
+  const drag = useRef<{mode: 'move' | Edge; x: number; y: number; base: Layout; index: number} | null>(null)
+  const offsetRef = useRef<number | null>(null)
+  const editable = !s.view.mirror && !s.view.flip
   const source = ownType[s.selected] ? 'own' : 'site'
   const types = typeStyles(source)
 
@@ -132,16 +139,22 @@ function LayoutsTool() {
     const el = pane.current
     if (!el || !html) return
     let live = true
-    document.fonts.ready.then(() => {
-      if (!live || !pane.current) return
-      const offset = calibrate(pane.current, lattice.unitPx)
+    const fit = (offset: number) => {
+      if (!pane.current) return
       fitBaselines(pane.current, lattice.unitPx, offset, 1)
       placeBaselineGuides(pane.current, lattice.unitPx, offset)
+    }
+    /* once measured, fit at once so type does not jump while a box is dragged */
+    if (offsetRef.current !== null) fit(offsetRef.current)
+    document.fonts.ready.then(() => {
+      if (!live || !pane.current) return
+      offsetRef.current = calibrate(pane.current, lattice.unitPx)
+      fit(offsetRef.current)
     })
     return () => { live = false }
   }, [html, lattice.unitPx, s.view.values])
 
-  useEffect(() => { setNote('') }, [s.selected])
+  useEffect(() => { setNote(''); setSel(null) }, [s.selected, s.wall])
 
   /* Kept layouts come back when the tool opens; one that no longer parses is skipped. */
   useEffect(() => {
@@ -160,6 +173,28 @@ function LayoutsTool() {
       .catch(() => undefined)
     return () => { live = false }
   }, [client])
+
+  const begin = (e: RPointerEvent, index: number, mode: 'move' | Edge) => {
+    if (!current) return
+    e.preventDefault()
+    e.stopPropagation()
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    setSel(index)
+    drag.current = {mode, x: e.clientX, y: e.clientY, base: current, index}
+  }
+  const dragTo = (e: RPointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    const u = lattice.unitPx
+    const dx = (e.clientX - d.x) / u
+    const dy = (e.clientY - d.y) / u
+    const next =
+      d.mode === 'move' ? moveBox(d.base, lattice, d.index, dx, dy, {free: s.free})
+      : d.mode === 'left' || d.mode === 'right' ? resizeBox(d.base, lattice, d.index, d.mode, dx, {free: s.free})
+      : resizeBox(d.base, lattice, d.index, d.mode, dy, {free: s.free})
+    dispatch({type: 'setEdit', index: s.selected, layout: next})
+  }
+  const endDrag = () => { drag.current = null }
 
   const keep = async () => {
     if (!current || saving) return
@@ -216,7 +251,7 @@ function LayoutsTool() {
       <div style={{display: 'flex', alignItems: 'flex-start'}}>
         <div style={{width: THUMB_W * 3, columnCount: 3, columnGap: 0, flex: 'none', marginRight: 16}}>
           {s.wall.map((l, i) => (
-            <Thumb key={`${l.seed}-${i}`} layout={l} selected={i === s.selected} onClick={() => dispatch({type: 'select', index: i})} />
+            <Thumb key={`${l.seed}-${i}`} layout={s.edits[i] ?? l} selected={i === s.selected} onClick={() => dispatch({type: 'select', index: i})} />
           ))}
           {s.wall.length === 0 && <div style={{border: `1px solid ${GREY}`, padding: 8, color: INK}}>Count the pieces, then Deal.</div>}
         </div>
@@ -231,6 +266,8 @@ function LayoutsTool() {
                 <span style={{...label, marginLeft: 16, width: 32}}>Type</span>
                 <button style={btn(source === 'site')} onClick={() => setOwnType({...ownType, [s.selected]: false})}>Site</button>
                 <button style={btn(source === 'own')} onClick={() => setOwnType({...ownType, [s.selected]: true})}>Own</button>
+                <button style={{...btn(s.free), marginLeft: 16}} onClick={() => dispatch({type: 'toggleFree'})}>Free</button>
+                <button style={btn(false, !s.edits[s.selected])} onClick={() => s.edits[s.selected] && dispatch({type: 'resetEdit', index: s.selected})}>Reset</button>
                 <button style={{...btn(true, saving), marginLeft: 16}} onClick={keep}>Keep</button>
                 {note && <span style={{marginLeft: 8}}>{note}</span>}
               </div>
@@ -239,12 +276,38 @@ function LayoutsTool() {
                   Not placed: {Object.entries(current.unplaced).map(([k, n]) => `${n} ${k}`).join(', ')}
                 </div>
               )}
-              <div
-                ref={pane}
-                style={{position: 'relative', border: `1px solid ${GREY}`, fontFamily: body.family, fontSize: body.sizePx,
-                  lineHeight: `${body.leadingUnits * lattice.unitPx}px`, fontWeight: body.weight, width: lattice.widthUnits * lattice.unitPx}}
-                dangerouslySetInnerHTML={{__html: html ?? ''}}
-              />
+              {!editable && <div style={{marginBottom: 8}}>Editing is off while Mirror or Flip is on.</div>}
+              <div data-pane style={{position: 'relative', width: lattice.widthUnits * lattice.unitPx}}>
+                <div
+                  ref={pane}
+                  style={{position: 'relative', border: `1px solid ${GREY}`, fontFamily: body.family, fontSize: body.sizePx,
+                    lineHeight: `${body.leadingUnits * lattice.unitPx}px`, fontWeight: body.weight, width: lattice.widthUnits * lattice.unitPx}}
+                  dangerouslySetInnerHTML={{__html: html ?? ''}}
+                />
+                {editable && (
+                  <div style={{position: 'absolute', left: 1, top: 1, width: lattice.widthUnits * lattice.unitPx, height: current.heightUnits * lattice.unitPx}}>
+                    {current.boxes.map((b, i) => {
+                      const u = lattice.unitPx
+                      const on = sel === i
+                      const foot = b.h + (b.caption ? b.caption.rows : 0)
+                      const hz = (edge: Edge, st: CSSProperties) => (
+                        <div data-handle={edge} onPointerDown={(e) => begin(e, i, edge)} onPointerMove={dragTo} onPointerUp={endDrag}
+                          style={{position: 'absolute', cursor: edge === 'left' || edge === 'right' ? 'ew-resize' : 'ns-resize', touchAction: 'none', ...st}} />
+                      )
+                      return (
+                        <div key={i} data-hit={i} onPointerDown={(e) => begin(e, i, 'move')} onPointerMove={dragTo} onPointerUp={endDrag}
+                          style={{position: 'absolute', left: b.x * u, top: b.y * u, width: b.w * u, height: foot * u, boxSizing: 'border-box',
+                            cursor: 'move', touchAction: 'none', zIndex: on ? 2 : 1, outline: on ? `1px solid ${INK}` : 'none', outlineOffset: -1}}>
+                          {on && hz('left', {left: -3, top: 0, width: 6, height: b.h * u})}
+                          {on && hz('right', {right: -3, top: 0, width: 6, height: b.h * u})}
+                          {on && hz('top', {top: -3, left: 0, height: 6, width: '100%'})}
+                          {on && hz('bottom', {top: b.h * u - 3, left: 0, height: 6, width: '100%'})}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
             </>
           ) : null}
         </div>

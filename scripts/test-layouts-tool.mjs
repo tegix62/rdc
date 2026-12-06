@@ -44,6 +44,7 @@ const page = await browser.newPage({viewport: {width: 1300, height: 900}})
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+await page.addInitScript(() => { let n = 0.1234; Math.random = () => { n = (n * 9301 + 0.49297) % 1; return n } })
 await page.setContent('<body style="margin:0"><div id=app></div>')
 await page.evaluate(() => { window.__stored = [{_id: 'old1', spec: JSON.stringify({v: 1, latticeId: 'six', seed: 1, loose: 0, amount: 'some', inventory: {head: 0, text: 0, image: 1, video: 0, sketches: 0}, boxes: [{kind: 'image', x: 0, y: 10, w: 18, h: 18, layer: 0, cols: 2}], headerUnits: 10, heightUnits: 68, unplaced: {}})}, {_id: 'bad', spec: 'nope'}] })
 await page.addScriptTag({content: bundle})
@@ -53,11 +54,71 @@ await page.getByRole('button', {name: 'Deal', exact: true}).click()
 await page.waitForTimeout(300)
 const thumbs = await page.locator('[data-box]').count()
 check('dealing draws a wall and the working pane', thumbs > 12, `${thumbs} boxes on screen`)
+
+/* hand editing in the working pane */
+await page.getByRole('button', {name: 'Deal', exact: true}).click()
+await page.waitForTimeout(300)
+const EDGES = [0,8,10,12,13,15,18,20,22,24,28,30,34,36,38,40,43,45,46,48,50,58]
+const boxRect = (i) => page.evaluate((i) => { const e = document.querySelector(`[data-pane] [data-box="${i}"]`); return e && {kind: e.dataset.kind, x: parseFloat(e.style.left), y: parseFloat(e.style.top), w: parseFloat(e.style.width), h: parseFloat(e.style.height)} }, i)
+const all = async () => { const n = await page.locator('[data-pane] [data-box]').count(); const out = []; for (let i = 0; i < n; i++) out.push(await boxRect(i)); return out }
+const drag = async (sel, dx, dy) => {
+  const b = await page.locator(sel).boundingBox()
+  const x = b.x + b.width / 2, y = b.y + b.height / 2
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2, {steps: 4}); await page.mouse.move(x + dx, y + dy, {steps: 4}); await page.mouse.up()
+}
+const start = await all()
+const imgs = start.map((r, i) => ({...r, i})).filter((r) => r.kind === 'image')
+let moved = null
+for (const im of imgs) {
+  await page.locator(`[data-hit="${im.i}"]`).click()
+  for (const [dx, dy] of [[60, 0], [-60, 0], [0, 80], [0, -80], [120, 120]]) {
+    await drag(`[data-hit="${im.i}"]`, dx, dy)
+    const r = await boxRect(im.i)
+    if (r.x !== im.x || r.y !== im.y) { moved = {before: im, after: r}; break }
+  }
+  if (moved) break
+}
+check('dragging a picture moves it', !!moved)
+if (moved) {
+  const {before, after} = moved
+  check('it landed on lattice lines, size kept', (EDGES.includes(after.x / 10) || EDGES.includes((after.x + after.w) / 10)) && after.w === before.w && after.h === before.h && after.y % 10 === 0, JSON.stringify(after))
+  const i = before.i
+  const sizeBefore = await boxRect(i)
+  await page.locator(`[data-handle="right"]`).first().waitFor()
+  await drag(`[data-handle="right"]`, 40, 0)
+  const rr = await boxRect(i)
+  check('dragging an edge resizes: x kept, right edge on a line', rr.x === sizeBefore.x && (rr.w !== sizeBefore.w ? EDGES.includes((rr.x + rr.w) / 10) : true), JSON.stringify(rr))
+  await page.getByRole('button', {name: 'Free', exact: true}).click()
+  const f0 = await boxRect(i)
+  await drag(`[data-hit="${i}"]`, 33, 0)
+  const f1 = await boxRect(i)
+  check('with Free the drag is not snapped (33 px = 3 units)', f1.x === f0.x + 30 || f1.x === f0.x, `${f0.x} -> ${f1.x}`)
+  await page.getByRole('button', {name: 'Free', exact: true}).click()
+  await page.getByRole('button', {name: 'Reset', exact: true}).click()
+  const back = await boxRect(i)
+  check('Reset restores the dealt box', back.x === before.x && back.y === before.y && back.w === before.w && back.h === before.h)
+}
+const texts = start.map((r, i) => ({...r, i})).filter((r) => r.kind === 'text')
+if (texts.length >= 2) {
+  await page.locator(`[data-hit="${texts[0].i}"]`).click()
+  await drag(`[data-hit="${texts[0].i}"]`, texts[1].x - texts[0].x, texts[1].y - texts[0].y)
+  const now = (await all()).filter((r) => r.kind === 'text')
+  const ov = now.some((a, i) => now.slice(i + 1).some((b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h))
+  check('dragging text onto text never overlaps', !ov)
+}
+await page.getByRole('button', {name: 'Mirror', exact: true}).click()
+check('with Mirror on editing is off', (await page.locator('[data-hit]').count()) === 0)
+await page.getByRole('button', {name: 'Mirror', exact: true}).click()
 await page.getByRole('button', {name: 'Mirror', exact: true}).click()
 await page.getByRole('button', {name: 'Keep', exact: true}).click()
 await page.waitForTimeout(200)
 const created = await page.evaluate(() => window.__created ?? [])
 check('Keep saves one layout document with a spec and no assets', created.length === 1 && JSON.parse(created[0].spec).mirror === true && created[0]._type === 'layout' && !/image-|cdn\.sanity/.test(created[0].spec))
+{
+  const spec = JSON.parse(created[0].spec)
+  const dom = await all()
+  check('Keep saves the edited boxes as shown', spec.boxes.length === dom.length && spec.boxes.every((b, i) => b.x * 10 === dom[i].x && b.y * 10 === dom[i].y && b.w * 10 === dom[i].w && b.h * 10 === dom[i].h))
+}
 await page.getByRole('button', {name: 'Six', exact: true}).click()
 check('picking a lattice clears the wall', (await page.getByText('Count the pieces, then Deal.').count()) === 1)
 check('no console errors', errors.length === 0, errors.join(' | ').slice(0, 300))

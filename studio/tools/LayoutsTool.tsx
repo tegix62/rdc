@@ -16,7 +16,7 @@ import {useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState} from 
 import type {PointerEvent as RPointerEvent} from 'react'
 import type {CSSProperties} from 'react'
 import {useClient} from 'sanity'
-import {currentLayout, dealWall, initialState, reduce, rerollLayout, removeBox, addPiece, withView, latticeOf, layoutLattice} from '../lib/layoutsModel'
+import {currentLayout, dealWall, initialState, reduce, rerollLayout, removeBox, addPiece, withView, latticeOf, layoutLattice, keptLayout, dealFrame} from '../lib/layoutsModel'
 import type {ViewKey} from '../lib/layoutsModel'
 import {LATTICES, buildLattice, cleanLatticeSpec} from '../../src/lib/layout/lattices'
 import {calibrate, fitBaselines, placeBaselineGuides} from '../../src/lib/layout/baseline'
@@ -127,7 +127,6 @@ function LayoutsTool() {
   const [ref, setRef] = useState<string | null>(null) // a picture from this computer, shown in this tab only; never saved or sent
   const [refOn, setRefOn] = useState(false)
 
-  const lattice = latticeOf(s, s.lattice)
   const [latOpen, setLatOpen] = useState(false)
   const [defaultId, setDefaultId] = useState<string | null>(loadDefault)
   const opened = useRef(false)
@@ -136,6 +135,9 @@ function LayoutsTool() {
     try { localStorage.setItem(DEFAULT_KEY, s.lattice) } catch { /* it lasts this visit */ }
   }
   const current = currentLayout(s)
+  const lattice = current ? layoutLattice(current) : latticeOf(s, s.lattice) // the frame being worked on has its own lattice
+  const mainLattice = latticeOf(s, s.lattice)
+  const frames = s.frames[s.selected] ?? []
   const [sel, setSel] = useState<number | null>(null)
   const drag = useRef<{mode: 'move' | Edge | Corner; x: number; y: number; base: Layout; index: number; wall: number; moved: boolean} | null>(null)
   const offsetRef = useRef<{key: string; offset: number} | null>(null)
@@ -162,6 +164,18 @@ function LayoutsTool() {
     if (!f) return
     setRef(URL.createObjectURL(f))
     setRefOn(true)
+  }
+
+  const addFrame = (id: string) => {
+    const lat = [...(['mobile', 'six', 'rail'] as const).map((k) => LATTICES[k]), ...Object.values(s.custom)].find((l) => l.id === id)
+    if (!lat) return
+    const m = measureFromDom(lat.unitPx, typeStyles('site'))
+    try {
+      const f = dealFrame(s, lat, m, Math.floor(Math.random() * 1e9))
+      if (f) { dispatch({type: 'addFrame', layout: f}); setSel(null) }
+    } finally {
+      ;(m as Measure & {dispose?: () => void}).dispose?.()
+    }
   }
 
   const reroll = () => {
@@ -306,13 +320,13 @@ function LayoutsTool() {
     if (!current || saving) return
     setSaving(true)
     try {
-      const spec = serializeLayout(withView(current, s.view))
+      const spec = serializeLayout(withView(keptLayout(s) ?? current, s.view))
       const id = openedFrom !== undefined ? s.keptIds[openedFrom] : ''
       if (openedFrom !== undefined && id && !asNew) {
         await client.patch(id).set({spec, latticeId: current.latticeId}).commit()
         dispatch({type: 'replaceKept', index: openedFrom})
       } else {
-        const doc = await client.create({_type: 'layout', title: `${lattice.name} ${current.seed}`, latticeId: current.latticeId, spec})
+        const doc = await client.create({_type: 'layout', title: `${mainLattice.name} ${(keptLayout(s) ?? current).seed}`, latticeId: (keptLayout(s) ?? current).latticeId, spec})
         dispatch({type: 'keep', id: doc._id})
       }
       setNote('Kept.')
@@ -395,10 +409,27 @@ function LayoutsTool() {
                 {ref && <button style={btn()} onClick={() => { setRef(null); setRefOn(false) }}>Clear</button>}
                 <input ref={fileInput} type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { pickRef(e.target.files?.[0]); e.target.value = '' }} />
                 <button style={{...btn(s.free), marginLeft: 16}} onClick={() => dispatch({type: 'toggleFree'})}>Free</button>
-                <button disabled={!s.edits[s.selected]} style={btn(false, !s.edits[s.selected])} onClick={() => dispatch({type: 'resetEdit', index: s.selected})}>Reset</button>
+                <button disabled={s.frame > 0 || !s.edits[s.selected]} style={btn(false, s.frame > 0 || !s.edits[s.selected])} onClick={() => dispatch({type: 'resetEdit', index: s.selected})}>Reset</button>
                 <button style={{...btn(true, saving), marginLeft: 16}} onClick={() => keep()}>Keep</button>
                 {openedFrom !== undefined && s.keptIds[openedFrom] && <button style={btn(false, saving)} onClick={() => keep(true)}>Keep as new</button>}
                 {note && <span style={{marginLeft: 8}}>{note}</span>}
+              </div>
+              <div data-frames style={{...row, flexWrap: 'wrap', rowGap: 6, maxWidth: 640}}>
+                <span style={{...label, width: 48}}>Frames</span>
+                {[mainLattice, ...frames.map((f) => layoutLattice(f))].map((l, i) => (
+                  <button key={i} data-frame={i} style={btn(s.frame === i)} onClick={() => { dispatch({type: 'setFrame', frame: i}); setSel(null) }}>{l.name} {l.widthUnits * l.unitPx}</button>
+                ))}
+                <select
+                  value=""
+                  onChange={(e) => e.target.value && addFrame(e.target.value)}
+                  style={{border: `1px solid ${INK}`, borderRadius: 0, background: PAPER, color: INK, font: '12px/18px sans-serif', padding: '2px 4px', marginLeft: 8}}
+                >
+                  <option value="">Add frame</option>
+                  {[...(['mobile', 'six', 'rail'] as const).map((k) => LATTICES[k]), ...Object.values(s.custom)].map((l) => (
+                    <option key={l.id} value={l.id}>{l.name} {l.widthUnits * l.unitPx}</option>
+                  ))}
+                </select>
+                {s.frame > 0 && <button style={{...btn(), marginLeft: 8}} onClick={() => { dispatch({type: 'removeFrame'}); setSel(null) }}>Remove frame</button>}
               </div>
               {typeOpen && (
                 <div data-type-editor style={{border: `1px solid ${INK}`, padding: 6, marginBottom: 8, maxWidth: 640}}>

@@ -50,6 +50,14 @@ export function parseLayout(s: string): Layout {
   }
   if (!['little', 'some', 'lots'].includes(o.amount)) throw new Error('layout has no text amount')
   for (const k of NUMS) if (typeof o[k] !== 'number' || !Number.isFinite(o[k])) throw new Error(`layout is missing ${k}`)
+  if (o.frames !== undefined) {
+    if (!Array.isArray(o.frames) || o.frames.length > 12) throw new Error('layout has bad frames')
+    o.frames = o.frames.map((f: unknown) => {
+      const one = parseLayout(JSON.stringify(f))
+      if (one.frames) throw new Error('a frame cannot hold frames')
+      return one
+    })
+  }
   if (!o.inventory || typeof o.inventory !== 'object') throw new Error('layout is missing its inventory')
   if (!o.unplaced || typeof o.unplaced !== 'object') throw new Error('layout is missing unplaced')
   for (const k of ['mirror', 'flip']) if (o[k] !== undefined && typeof o[k] !== 'boolean') throw new Error(`layout has a bad ${k}`)

@@ -25,7 +25,7 @@ export interface Box {
   off?: boolean                                            // deliberately off the lattice (Loose >= 0.6)
 }
 export interface Layout {
-  v: 1; latticeId: string; latticeDef?: LatticeSpec; seed: number; loose: number; amount: TextAmount
+  v: 1; latticeId: string; latticeDef?: LatticeSpec; frames?: Layout[]; seed: number; loose: number; amount: TextAmount
   inventory: Inventory; boxes: Box[]; headerUnits: number; heightUnits: number
   unplaced: Partial<Record<Kind, number>>
   mirror?: boolean; flip?: boolean                         // how a kept layout is viewed; the boxes stay as dealt

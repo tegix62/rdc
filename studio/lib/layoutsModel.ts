@@ -24,6 +24,8 @@ export interface State {
   wall: Layout[]
   selected: number
   view: Record<ViewKey, boolean>
+  frames: Record<number, Layout[]> // narrower frames of a wall layout, each on its own lattice; the layout itself is frame 0
+  frame: number // the frame being worked on: 0 is the layout, 1.. its frames
   edits: Record<number, Layout> // hand edits, by wall index; the wall keeps what was dealt
   free: boolean // snapping off for the whole layout
   kept: Layout[]
@@ -43,6 +45,9 @@ export type Action =
   | {type: 'setEdit'; index: number; layout: Layout}
   | {type: 'resetEdit'; index: number}
   | {type: 'toggleFree'}
+  | {type: 'addFrame'; layout: Layout}
+  | {type: 'setFrame'; frame: number}
+  | {type: 'removeFrame'}
   | {type: 'toggleLock'; box: number}
   | {type: 'keep'; id?: string}
   | {type: 'unkeep'; index: number}
@@ -67,6 +72,8 @@ export const initialState = (): State => ({
   wall: [],
   selected: 0,
   view: {baseline: false, columns: true, values: false, mirror: false, flip: false},
+  frames: {},
+  frame: 0,
   edits: {},
   free: false,
   kept: [],
@@ -74,8 +81,25 @@ export const initialState = (): State => ({
   openedFrom: {},
 })
 
-/** What the working pane shows and Keep saves: the hand edit if there is one, else what was dealt. */
-export const currentLayout = (s: State): Layout | undefined => s.edits[s.selected] ?? s.wall[s.selected]
+/** The wall layout itself (frame 0): the hand edit if there is one, else what was dealt. */
+export const mainLayout = (s: State): Layout | undefined => s.edits[s.selected] ?? s.wall[s.selected]
+/** What the working pane shows: the layout, or the frame being worked on. */
+export const currentLayout = (s: State): Layout | undefined =>
+  s.frame > 0 ? s.frames[s.selected]?.[s.frame - 1] ?? mainLayout(s) : mainLayout(s)
+/** What Keep saves: the layout with all its frames. */
+export function keptLayout(s: State): Layout | undefined {
+  const m = mainLayout(s)
+  if (!m) return undefined
+  const f = s.frames[s.selected]
+  return f && f.length ? {...JSON.parse(JSON.stringify(m)), frames: JSON.parse(JSON.stringify(f))} : m
+}
+/** The state with the layout being worked on replaced. */
+function put(s: State, layout: Layout): State {
+  if (s.frame > 0 && s.frames[s.selected]?.[s.frame - 1]) {
+    return {...s, frames: {...s.frames, [s.selected]: s.frames[s.selected].map((x, i) => (i === s.frame - 1 ? layout : x))}}
+  }
+  return {...s, edits: {...s.edits, [s.selected]: layout}}
+}
 
 export function reduce(s: State, a: Action): State {
   switch (a.type) {
@@ -85,12 +109,12 @@ export function reduce(s: State, a: Action): State {
       /* a lattice that was deleted or changed under the wall clears it, as picking a lattice does */
       const gone = !LATTICES[s.lattice] && !custom[s.lattice]
       const changed = !!custom[s.lattice] && JSON.stringify(custom[s.lattice].def) !== JSON.stringify(s.custom[s.lattice]?.def)
-      return gone ? {...s, custom, lattice: 'mobile', wall: [], edits: {}, openedFrom: {}, selected: 0}
-        : changed && s.wall.length ? {...s, custom, wall: [], edits: {}, openedFrom: {}, selected: 0} : {...s, custom}
+      return gone ? {...s, custom, lattice: 'mobile', wall: [], edits: {}, frames: {}, frame: 0, openedFrom: {}, selected: 0}
+        : changed && s.wall.length ? {...s, custom, wall: [], edits: {}, frames: {}, frame: 0, openedFrom: {}, selected: 0} : {...s, custom}
     }
     case 'setLattice':
       if (!latticeOf(s, a.id)) return s
-      return {...s, lattice: a.id, wall: [], edits: {}, openedFrom: {}, selected: 0}
+      return {...s, lattice: a.id, wall: [], edits: {}, frames: {}, frame: 0, openedFrom: {}, selected: 0}
     case 'step': {
       const by = a.kind === 'sketches' ? 4 : 1
       return {...s, inventory: normalizeInventory({...s.inventory, [a.kind]: s.inventory[a.kind] + a.delta * by})}
@@ -100,29 +124,41 @@ export function reduce(s: State, a: Action): State {
     case 'setAmount':
       return {...s, amount: a.amount}
     case 'deal':
-      return {...s, wall: a.wall, edits: {}, openedFrom: {}, selected: 0}
+      return {...s, wall: a.wall, edits: {}, frames: {}, frame: 0, openedFrom: {}, selected: 0}
     case 'select':
-      return a.index >= 0 && a.index < s.wall.length ? {...s, selected: a.index} : s
+      return a.index >= 0 && a.index < s.wall.length ? {...s, selected: a.index, frame: 0} : s
     case 'toggle':
       return {...s, view: {...s.view, [a.key]: !s.view[a.key]}}
     case 'setEdit':
-      return {...s, edits: {...s.edits, [a.index]: a.layout}}
+      return a.index === s.selected ? put(s, a.layout) : {...s, edits: {...s.edits, [a.index]: a.layout}}
     case 'resetEdit': {
       const {[a.index]: _gone, ...rest} = s.edits
       return {...s, edits: rest}
     }
     case 'toggleFree':
       return {...s, free: !s.free}
+    case 'addFrame': {
+      if (!mainLayout(s) || (s.frames[s.selected]?.length ?? 0) >= 12) return s
+      const list = [...(s.frames[s.selected] ?? []), a.layout]
+      return {...s, frames: {...s.frames, [s.selected]: list}, frame: list.length}
+    }
+    case 'setFrame':
+      return a.frame >= 0 && a.frame <= (s.frames[s.selected]?.length ?? 0) ? {...s, frame: a.frame} : s
+    case 'removeFrame': {
+      if (s.frame < 1) return s
+      const list = (s.frames[s.selected] ?? []).filter((_, i) => i !== s.frame - 1)
+      return {...s, frames: {...s.frames, [s.selected]: list}, frame: 0}
+    }
     case 'toggleLock': {
       const l = currentLayout(s)
       if (!l || a.box < 0 || a.box >= l.boxes.length) return s
       const out: Layout = JSON.parse(JSON.stringify(l))
       if (out.boxes[a.box].locked) delete out.boxes[a.box].locked
       else out.boxes[a.box].locked = true
-      return {...s, edits: {...s.edits, [s.selected]: out}}
+      return put(s, out)
     }
     case 'keep': {
-      const l = currentLayout(s)
+      const l = keptLayout(s)
       return l ? {...s, kept: [...s.kept, withView(l, s.view)], keptIds: [...s.keptIds, a.id ?? '']} : s
     }
     case 'loadKept':
@@ -139,17 +175,23 @@ export function reduce(s: State, a: Action): State {
       const layout: Layout = JSON.parse(JSON.stringify(k))
       delete layout.mirror
       delete layout.flip
-      const custom = k.latticeDef && !s.custom[k.latticeId] ? {...s.custom, [k.latticeId]: buildLattice(k.latticeDef)} : s.custom
+      const frames = layout.frames ?? []
+      delete layout.frames
+      for (const f of frames) { delete f.mirror; delete f.flip }
+      let custom = k.latticeDef && !s.custom[k.latticeId] ? {...s.custom, [k.latticeId]: buildLattice(k.latticeDef)} : s.custom
+      for (const f of frames) if (f.latticeDef && !custom[f.latticeId]) custom = {...custom, [f.latticeId]: buildLattice(f.latticeDef)}
       const wall = s.lattice === k.latticeId ? s.wall : []
       const at = wall.length
       return {
-        ...s, custom, lattice: k.latticeId, wall: [...wall, layout], selected: at, edits: s.lattice === k.latticeId ? s.edits : {},
+        ...s, custom, lattice: k.latticeId, wall: [...wall, layout], selected: at, frame: 0,
+        frames: {...(s.lattice === k.latticeId ? s.frames : {}), ...(frames.length ? {[at]: frames} : {})},
+        edits: s.lattice === k.latticeId ? s.edits : {},
         openedFrom: {...(s.lattice === k.latticeId ? s.openedFrom : {}), [at]: a.index},
         view: {...s.view, mirror: !!k.mirror, flip: !!k.flip},
       }
     }
     case 'replaceKept': {
-      const l = currentLayout(s)
+      const l = keptLayout(s)
       if (!l || a.index < 0 || a.index >= s.kept.length) return s
       return {...s, kept: s.kept.map((x, i) => (i === a.index ? withView(l, s.view) : x))}
     }
@@ -198,4 +240,11 @@ export function addPiece(l: Layout, kind: Exclude<Kind, 'sketches'>, measure: Me
   })
   if (out.headerUnits > l.headerUnits) return undefined
   return out
+}
+
+/** The layout's pieces dealt again on another lattice, from the rules: a frame to recompose by hand. */
+export function dealFrame(s: State, lattice: Lattice, measure: Measure, seed: number): Layout | undefined {
+  const m = mainLayout(s)
+  if (!m) return undefined
+  return deal({lattice, inventory: m.inventory, seed, loose: m.loose, amount: m.amount, measure})
 }

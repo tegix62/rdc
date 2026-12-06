@@ -614,5 +614,32 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('Mobile picture blocks sit on the row grid (never off)', offImg === 0, `${offImg}`)
 }
 
+/* Frames */
+{
+  const phone = L.buildLattice(L.cleanLatticeSpec({id: 'phone1', name: 'Phone', unitPx: 10, widthUnits: 26, headerUnits: 10, layers: [{count: 2, colUnits: 12, gapUnits: 2}]}))
+  const s0 = {...L.initialState(), inventory: {head: 1, text: 2, image: 4, video: 0, sketches: 0}}
+  let st = L.reduce(s0, {type: 'deal', wall: L.dealWall(s0, measure, 77, 2)})
+  const f = L.dealFrame(st, phone, measure, 5)
+  check('a frame is the same pieces dealt on the narrower lattice', f.latticeId === 'phone1' && ['head', 'text', 'image'].every((k) => f.boxes.filter((b) => b.kind === k).length === L.mainLayout(st).boxes.filter((b) => b.kind === k).length) && f.boxes.every((b) => b.x + b.w <= 26))
+  st = L.reduce(st, {type: 'addFrame', layout: f})
+  check('adding a frame selects it and the pane shows it', st.frame === 1 && L.currentLayout(st) === f && st.frames[0].length === 1)
+  const edited = {...f, heightUnits: f.heightUnits + 5}
+  st = L.reduce(st, {type: 'setEdit', index: 0, layout: edited})
+  check('editing while a frame is open edits that frame, not the layout', L.currentLayout(st) === edited && st.edits[0] === undefined && st.frames[0][0] === edited)
+  const locked = L.reduce(st, {type: 'toggleLock', box: 1})
+  check('locking while a frame is open locks in the frame', locked.frames[0][0].boxes[1].locked === true && !L.mainLayout(locked).boxes[1].locked)
+  check('Keep saves the layout with its frames', (() => { const k = L.reduce(st, {type: 'keep', id: 'x'}).kept[0]; return k.frames.length === 1 && k.frames[0].heightUnits === edited.heightUnits && !k.frames[0].frames })())
+  check('a layout with frames survives save and load, frames and their lattices included', (() => { const k = L.reduce(st, {type: 'keep'}).kept[0]; const back = L.parseLayout(L.serializeLayout(k)); return back.frames.length === 1 && back.frames[0].latticeDef.name === 'Phone' })())
+  check('a frame that holds frames is refused', (() => { const k = L.reduce(st, {type: 'keep'}).kept[0]; k.frames[0].frames = [k.frames[0]]; try { L.parseLayout(JSON.stringify(k)); return false } catch { return true } })())
+  check('setFrame 0 returns to the layout; out of range does nothing', L.currentLayout(L.reduce(st, {type: 'setFrame', frame: 0})) === L.mainLayout(st) && L.reduce(st, {type: 'setFrame', frame: 3}).frame === 1)
+  check('selecting another layout returns to its frame 0', L.reduce(st, {type: 'select', index: 1}).frame === 0)
+  check('removeFrame drops it and returns to the layout', (() => { const r = L.reduce(st, {type: 'removeFrame'}); return r.frame === 0 && r.frames[0].length === 0 })())
+  check('dealing again forgets frames', Object.keys(L.reduce(st, {type: 'deal', wall: st.wall}).frames).length === 0)
+  const reopened = L.reduce({...L.initialState(), kept: [L.reduce(st, {type: 'keep'}).kept[0]], keptIds: ['k']}, {type: 'openKept', index: 0})
+  check('reopening a kept layout brings its frames back and registers their lattices', reopened.frames[0].length === 1 && !!reopened.custom.phone1 && reopened.wall[0].frames === undefined)
+  const rr = L.rerollLayout(st, measure, 3)
+  check('reroll in a frame stays on the frame lattice', rr.latticeId === 'phone1' && rr.boxes.every((b) => b.x + b.w <= 26))
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

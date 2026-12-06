@@ -449,3 +449,14 @@ is dropped).
 
 Default lattice (built): the Default button marks the current lattice, kept in
 this browser; the tool opens on it once the saved lattices have loaded.
+
+## Frames (built 6 December 2026)
+
+A layout can have frames: the same pieces dealt again, from the rules, on
+another lattice (usually a narrower one Chris built in the lattice editor).
+The Frames row shows the layout and its frames as tabs; Add frame picks the
+lattice; each frame is recomposed with the same tools (move, resize, lock,
+reroll, add, remove). Keep saves the layout with its frames (each carries a copy
+of its lattice); reopening brings them back. Up to 12 frames. Not yet: a width
+scrub that moves through the frames, and carrying edits from the wide layout
+into a frame by rule.

@@ -262,6 +262,14 @@ no library): https://claude.ai/artifact/5asbSABMSbgtvME6TJKZxe . The
 prototype's one flaw, snapping a single corner to a single target, is replaced
 by the per-edge rule above.
 
+## Hand editing, slice one (decided 6 December 2026)
+
+Chris decided: boxes snap by default; no per-box lock levels for now, one
+Free toggle for the whole layout; editing happens in the working pane; the
+middle of a box moves it and an edge resizes it; text never overlaps text and
+pictures may overlap and are marked OFF. Plan:
+`docs/superpowers/plans/2026-12-06-layout-hand-editing.md`.
+
 ## Decided by Chris
 
 - Compose inside Studio, as a full-screen tool, as long as private things stay

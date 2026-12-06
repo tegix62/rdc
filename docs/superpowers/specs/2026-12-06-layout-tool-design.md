@@ -423,3 +423,14 @@ under 1px box outlines, never saved or sent), and reopening a kept layout:
 clicking it in the Kept strip adds it to the wall as an editable layout, its
 mirror and flip become the view, Keep then saves over the same document and
 "Keep as new" (shown only for a reopened layout) makes a copy.
+
+## Lattice editor (built 6 December 2026)
+
+Lattices tool button opens an editor: name, unit, width, header strip and a table
+of layers (equal columns, or tracks typed as a list with the layer's gap). Every
+layer must fill the width exactly. A saved lattice is a `latticeDef` document
+(geometry only) and joins the lattice buttons; custom lattices have no repeating
+squares (they deal like Six and Rail). A layout dealt on one carries a copy
+(`latticeDef`) so it stays reproducible after the lattice is edited. Editing or
+deleting a lattice under the wall clears the wall. Not yet: a default lattice,
+and reconciling an opened layout whose embedded copy differs from the current one.

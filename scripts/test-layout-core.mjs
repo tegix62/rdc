@@ -550,5 +550,44 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('own styles reach the rendered page', /Test Sans/.test(html))
 }
 
+/* Lattices Chris builds */
+{
+  const spec = {id: 'mine1', name: 'Five and three', unitPx: 10, widthUnits: 58, headerUnits: 10, layers: [{count: 5, colUnits: 10, gapUnits: 2}, {count: 3, colUnits: 18, gapUnits: 2}, {count: 4, colUnits: 0, gapUnits: 2, tracks: [8, 20, 12, 12]}]}
+  const bad = (f) => { try { f(); return false } catch (e) { return String(e.message) } }
+  check('a good spec is accepted and built', !bad(() => L.cleanLatticeSpec(spec)) && L.buildLattice(L.cleanLatticeSpec(spec)).starts.includes(40) )
+  check('a layer that does not fill the width is refused, saying how wide it is', /58/.test(bad(() => L.cleanLatticeSpec({...spec, layers: [{count: 5, colUnits: 9, gapUnits: 2}]})) || ''))
+  check('tracks that do not fill the width are refused', !!bad(() => L.cleanLatticeSpec({...spec, layers: [{count: 2, colUnits: 1, gapUnits: 2, tracks: [20, 20]}]})))
+  check('no name, no layers, a wild unit are refused', !!bad(() => L.cleanLatticeSpec({...spec, name: ' '})) && !!bad(() => L.cleanLatticeSpec({...spec, layers: []})) && !!bad(() => L.cleanLatticeSpec({...spec, unitPx: 400})) && !!bad(() => L.cleanLatticeSpec(null)))
+  check('typed numbers as strings are accepted, odd ids are not', !bad(() => L.cleanLatticeSpec({...spec, unitPx: '10'})) && !!bad(() => L.cleanLatticeSpec({...spec, id: 'a b<'})))
+  const lat = L.buildLattice(L.cleanLatticeSpec(spec))
+  check('every column edge of every layer is a guide', [0, 12, 24, 36, 48].every((x) => lat.starts.includes(x)) && lat.starts.includes(20) && lat.starts.includes(40))
+  let ok = true, fits = true, clean = true
+  for (let sd = 1; sd <= 25; sd++) {
+    const lay = L.deal({lattice: lat, inventory: {head: 1, text: 2, image: 4, video: 1, sketches: 0}, seed: sd, loose: 0, amount: 'some', measure})
+    if (!lay.latticeDef || lay.latticeId !== 'mine1') ok = false
+    for (const b of lay.boxes) if (b.kind !== 'head' && (!lat.starts.includes(b.x) || !lat.ends.includes(b.x + b.w) || b.x + b.w > 58)) fits = false
+    for (const a of lay.boxes) for (const b of lay.boxes) if (a !== b && (a.kind === 'text' || a.kind === 'head') && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) clean = false
+  }
+  check('a layout dealt on it carries a copy of the lattice', ok)
+  check('every dealt box sits on its guides', fits)
+  check('no text overlaps on it', clean)
+  const lay = L.deal({lattice: lat, inventory: {head: 1, text: 1, image: 2, video: 0, sketches: 0}, seed: 3, loose: 0, amount: 'some', measure})
+  const back = L.parseLayout(L.serializeLayout(lay))
+  check('such a layout survives save and load', back.latticeDef.name === 'Five and three' && back.boxes.length === lay.boxes.length)
+  check('a layout naming an unknown lattice without a copy is refused', !!bad(() => L.parseLayout(JSON.stringify({...lay, latticeDef: undefined}))) && !!bad(() => L.parseLayout(JSON.stringify({...lay, latticeId: 'other'}))))
+  check('built-in layouts need no copy', !bad(() => L.parseLayout(L.serializeLayout(L.dealWall(L.initialState(), measure, 1, 1)[0]))))
+  let st = L.reduce(L.initialState(), {type: 'setCustom', lattices: [lat]})
+  check('setCustom registers it and setLattice can pick it', L.latticeOf(st, 'mine1') === lat && L.reduce(st, {type: 'setLattice', id: 'mine1'}).lattice === 'mine1' && L.reduce(st, {type: 'setLattice', id: 'nope'}).lattice === 'mobile')
+  st = L.reduce(st, {type: 'setLattice', id: 'mine1'})
+  st = L.reduce(st, {type: 'deal', wall: L.dealWall(st, measure, 40, 3)})
+  check('deleting the lattice under the wall resets to Mobile with an empty wall', (() => { const r = L.reduce(st, {type: 'setCustom', lattices: []}); return r.lattice === 'mobile' && r.wall.length === 0 })())
+  const edited = L.buildLattice(L.cleanLatticeSpec({...spec, name: 'Renamed', layers: [{count: 2, colUnits: 28, gapUnits: 2}]}))
+  check('changing the lattice under the wall clears the wall', L.reduce(st, {type: 'setCustom', lattices: [edited]}).wall.length === 0 && L.reduce(st, {type: 'setCustom', lattices: [lat]}).wall.length === 3)
+  const fresh = L.reduce({...L.initialState(), kept: [lay], keptIds: ['k']}, {type: 'openKept', index: 0})
+  check('opening a kept layout on a lattice not loaded registers its copy', fresh.lattice === 'mine1' && !!fresh.custom.mine1 && fresh.wall.length === 1)
+  const rr = L.rerollLayout(fresh, measure, 7)
+  check('reroll and add work on a custom lattice', rr.latticeId === 'mine1' && L.addPiece(rr, 'image', measure, 'some', 2).boxes.length === rr.boxes.length + 1)
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

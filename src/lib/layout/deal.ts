@@ -224,7 +224,7 @@ export function deal(input: {
   }
 
   return {
-    v: 1, latticeId: lattice.id, seed: input.seed, loose, amount, inventory,
+    v: 1, latticeId: lattice.id, ...(lattice.def ? {latticeDef: lattice.def} : {}), seed: input.seed, loose, amount, inventory,
     boxes, headerUnits, heightUnits: bottom, unplaced,
   }
 }

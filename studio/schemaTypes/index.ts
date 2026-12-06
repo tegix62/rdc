@@ -3,6 +3,7 @@ import caseStudy from './caseStudy'
 import blogPost from './blogPost'
 import embed from './embed'
 import layout from './layout'
+import latticeDef from './latticeDef'
 import siteSettings from './siteSettings'
 import contactForm from './contactForm'
 import {caseStudySectionTypes} from './caseStudySections'
@@ -15,5 +16,6 @@ export const schemaTypes = [
   blogPost,
   embed,
   layout,
+  latticeDef,
   ...caseStudySectionTypes,
 ]

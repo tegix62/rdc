@@ -24,7 +24,7 @@ const stub = {
   setup(b) {
     b.onResolve({filter: /^sanity$/}, () => ({path: 'sanity', namespace: 'stub'}))
     b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({
-      contents: 'const c = ({create: async (d) => { (window.__created ||= []).push(d); return {...d, _id: "doc" + window.__created.length} }, patch: (id) => ({set: (v) => ({commit: async () => { (window.__patched ||= []).push({id, ...v}) }})}), delete: async () => {}, fetch: async () => (window.__stored ?? [])}); export const useClient = () => c',
+      contents: 'const c = ({create: async (d) => { (window.__created ||= []).push(d); return {...d, _id: "doc" + window.__created.length} }, patch: (id) => ({set: (v) => ({commit: async () => { (window.__patched ||= []).push({id, ...v}) }})}), delete: async () => {}, fetch: async (q) => (q.includes("latticeDef") ? (window.__storedLat ?? []) : (window.__stored ?? []))}); export const useClient = () => c',
       loader: 'js',
     }))
   },
@@ -261,6 +261,32 @@ check('Keep saves one layout document with a spec and no assets', created.length
 }
 await page.getByRole('button', {name: 'Six', exact: true}).click()
 check('picking a lattice clears the wall', (await page.getByText('Count the pieces, then Deal.').count()) === 1)
+{
+  const ed = page.locator('[data-lattice-editor] input')
+  await page.getByRole('button', {name: 'Lattices', exact: true}).click()
+  await page.getByRole('button', {name: 'New from this', exact: true}).click()
+  await ed.nth(2).fill('60'); await ed.nth(2).press('Enter')
+  await page.getByRole('button', {name: 'Save lattice', exact: true}).click()
+  await page.waitForTimeout(100)
+  check('a layer that does not fill the width is refused, with a sentence', /not 60/.test(await page.locator('[data-lattice-error]').textContent()))
+  await ed.nth(2).fill('58'); await ed.nth(2).press('Enter')
+  await ed.nth(0).fill('Mine'); await ed.nth(0).press('Enter')
+  await ed.nth(7).fill('4 12 8 8 8 8'); await ed.nth(7).press('Enter') // layer 1 as tracks
+  await page.getByRole('button', {name: 'Save lattice', exact: true}).click()
+  await page.waitForTimeout(150)
+  const saved = await page.evaluate(() => (window.__created ?? []).filter((d) => d._type === 'latticeDef'))
+  check('a good lattice is saved as geometry only', saved.length === 1 && saved[0].name === 'Mine' && saved[0]._id === JSON.parse(saved[0].spec).id && !/image-|cdn\.sanity|blob:/.test(saved[0].spec), JSON.stringify(saved[0] ?? {}).slice(0, 200))
+  check('it joins the lattice buttons', (await page.locator('[data-lattice]').count()) === 4)
+  await page.locator(`[data-lattice="${saved[0]._id}"]`).click()
+  await page.getByRole('button', {name: 'Deal', exact: true}).click()
+  await page.waitForTimeout(300)
+  const rs = await all()
+  const starts = [0, 12, 24, 36, 48]
+  const tr = JSON.parse(saved[0].spec).layers[0].tracks
+  const guides = new Set(tr.map((_, i) => (tr.slice(0, i).reduce((x, t) => x + t + 2, 0)) * 10))
+  check('dealing on it puts boxes on its own guides', rs.length > 3 && rs.filter((r) => r.kind !== 'head').every((r) => guides.has(r.x)), JSON.stringify(rs.map((r) => r.x)))
+  void starts
+}
 check('no console errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 
 await browser.close()

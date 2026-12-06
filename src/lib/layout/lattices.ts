@@ -1,4 +1,4 @@
-import type {ColumnLayer, Lattice} from './types'
+import type {ColumnLayer, Lattice, LatticeSpec} from './types'
 
 /** n equal columns across widthUnits with whole-unit gaps; throws if it does not divide. */
 export function columnLayer(count: number, widthUnits = 58, gapUnits = 2): ColumnLayer {
@@ -54,7 +54,7 @@ const sixLayers = [columnLayer(6)]
 const railWidths = [4, 12, 8, 8, 8, 8]
 const rail = trackLayer(railWidths, 2)
 
-export const LATTICES: Record<Lattice['id'], Lattice> = {
+export const LATTICES: Record<string, Lattice> = {
   mobile: {
     id: 'mobile', name: 'Mobile', unitPx: 10, widthUnits: 58, headerUnits: 10, squareUnits: 58,
     layers: mobileLayers, ...fromLayers(mobileLayers),
@@ -82,4 +82,56 @@ export function guideLines(l: Lattice): Guide[] {
 /** A right edge ends at x, so its line is drawn one pixel left of it. */
 export function guidePx(g: Guide, unitPx: number): number {
   return g.mark === 'end' ? g.pos * unitPx - 1 : g.pos * unitPx
+}
+
+const whole = (v: unknown, lo: number, hi: number, what: string): number => {
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < lo || n > hi) throw new Error(`${what} must be a whole number from ${lo} to ${hi}`)
+  return n
+}
+
+/** A lattice spec checked and made whole; throws a plain sentence saying what is wrong. Every layer must fill the width exactly. */
+export function cleanLatticeSpec(raw: unknown): LatticeSpec {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>
+  const name = typeof o.name === 'string' ? o.name.replace(/[<>"]/g, '').trim().slice(0, 40) : ''
+  if (!name) throw new Error('The lattice needs a name')
+  const id = typeof o.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(o.id) ? o.id : ''
+  if (!id) throw new Error('The lattice has no id')
+  const unitPx = whole(o.unitPx, 4, 20, 'Unit')
+  const widthUnits = whole(o.widthUnits, 12, 120, 'Width')
+  const headerUnits = whole(o.headerUnits, 0, 60, 'Header')
+  if (!Array.isArray(o.layers) || o.layers.length < 1 || o.layers.length > 8) throw new Error('A lattice has 1 to 8 layers')
+  const layers: ColumnLayer[] = o.layers.map((l: any, i: number) => {
+    const at = `Layer ${i + 1}`
+    const gapUnits = whole(l?.gapUnits, 0, 10, `${at} gap`)
+    if (Array.isArray(l?.tracks) && l.tracks.length > 0) {
+      if (l.tracks.length > 16) throw new Error(`${at} has more than 16 tracks`)
+      const tracks = l.tracks.map((t: unknown) => whole(t, 1, widthUnits, `${at} track`))
+      const sum = tracks.reduce((a: number, b: number) => a + b, 0) + (tracks.length - 1) * gapUnits
+      if (sum !== widthUnits) throw new Error(`${at} is ${sum} units wide, not ${widthUnits}`)
+      const usual = [...tracks].sort((a, b) => tracks.filter((t: number) => t === b).length - tracks.filter((t: number) => t === a).length)[0]
+      return {count: tracks.length, colUnits: usual, gapUnits, tracks}
+    }
+    const count = whole(l?.count, 1, 24, `${at} columns`)
+    const colUnits = whole(l?.colUnits, 1, widthUnits, `${at} column`)
+    const sum = count * colUnits + (count - 1) * gapUnits
+    if (sum !== widthUnits) throw new Error(`${at} is ${sum} units wide, not ${widthUnits}`)
+    return {count, colUnits, gapUnits}
+  })
+  return {id, name, unitPx, widthUnits, headerUnits, layers}
+}
+
+/** The working lattice for a spec: every column start and end of every layer, no repeating squares. */
+export function buildLattice(spec: LatticeSpec): Lattice {
+  const starts: number[] = []
+  const ends: number[] = []
+  for (const l of spec.layers) {
+    const e = layerEdges(l)
+    starts.push(...e.starts)
+    ends.push(...e.ends)
+  }
+  return {
+    id: spec.id, name: spec.name, unitPx: spec.unitPx, widthUnits: spec.widthUnits, headerUnits: spec.headerUnits,
+    squareUnits: null, layers: spec.layers, starts: uniqSorted(starts), ends: uniqSorted(ends), def: spec,
+  }
 }

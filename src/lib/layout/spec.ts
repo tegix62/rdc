@@ -1,3 +1,4 @@
+import {cleanLatticeSpec} from './lattices'
 import type {Layout} from './types'
 
 /*
@@ -41,7 +42,12 @@ export function parseLayout(s: string): Layout {
   let o: any
   try { o = JSON.parse(s) } catch { throw new Error('layout is not valid JSON') }
   if (!o || o.v !== 1) throw new Error('unknown layout version')
-  if (!['mobile', 'six', 'rail'].includes(o.latticeId)) throw new Error('layout has no lattice')
+  if (typeof o.latticeId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(o.latticeId)) throw new Error('layout has no lattice')
+  if (!['mobile', 'six', 'rail'].includes(o.latticeId)) {
+    if (!o.latticeDef) throw new Error('layout has a lattice it does not carry')
+    o.latticeDef = cleanLatticeSpec(o.latticeDef) // throws if it is not a whole lattice
+    if (o.latticeDef.id !== o.latticeId) throw new Error('layout lattice does not match its copy')
+  }
   if (!['little', 'some', 'lots'].includes(o.amount)) throw new Error('layout has no text amount')
   for (const k of NUMS) if (typeof o[k] !== 'number' || !Number.isFinite(o[k])) throw new Error(`layout is missing ${k}`)
   if (!o.inventory || typeof o.inventory !== 'object') throw new Error('layout is missing its inventory')

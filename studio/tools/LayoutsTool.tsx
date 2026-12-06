@@ -16,18 +16,19 @@ import {useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState} from 
 import type {PointerEvent as RPointerEvent} from 'react'
 import type {CSSProperties} from 'react'
 import {useClient} from 'sanity'
-import {currentLayout, dealWall, initialState, reduce, rerollLayout, removeBox, addPiece, withView} from '../lib/layoutsModel'
+import {currentLayout, dealWall, initialState, reduce, rerollLayout, removeBox, addPiece, withView, latticeOf, layoutLattice} from '../lib/layoutsModel'
 import type {ViewKey} from '../lib/layoutsModel'
-import {LATTICES} from '../../src/lib/layout/lattices'
+import {LATTICES, buildLattice, cleanLatticeSpec} from '../../src/lib/layout/lattices'
 import {calibrate, fitBaselines, placeBaselineGuides} from '../../src/lib/layout/baseline'
+import {LatticeEditor} from './LatticeEditor'
+import {Cell, PAPER, btn, label, row} from './ui'
 import {INK, GREY, OWN_PLACEHOLDER, TYPE_ROLES, cleanOwnStyles, cleanTypeStyle, placeholderText, renderLayout, typeStyles} from '../../src/lib/layout/render'
 import type {TypeStyle, TypeStyles} from '../../src/lib/layout/render'
 import {parseLayout, serializeLayout} from '../../src/lib/layout/spec'
 import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
 import type {Corner, Edge} from '../../src/lib/layout/edit'
-import type {Kind, Layout, Measure, TextAmount} from '../../src/lib/layout/types'
+import type {Kind, LatticeSpec, Layout, Measure, TextAmount} from '../../src/lib/layout/types'
 
-const PAPER = '#ffffff'
 const WALL_COUNT = 12
 const THUMB_W = 172
 
@@ -51,12 +52,6 @@ const VIEWS: {key: ViewKey; label: string}[] = [
   {key: 'flip', label: 'Flip'},
 ]
 
-const btn = (on = false, off = false): CSSProperties => ({
-  border: `1px solid ${off ? GREY : INK}`, background: on ? INK : PAPER, color: on ? PAPER : off ? GREY : INK,
-  padding: '2px 8px', font: '12px/18px sans-serif', cursor: off ? 'default' : 'pointer', borderRadius: 0, marginRight: -1,
-})
-const row: CSSProperties = {display: 'flex', alignItems: 'center', marginBottom: 8}
-const label: CSSProperties = {font: '12px/18px sans-serif', color: INK, width: 72}
 
 
 /* A Measure that asks the browser: the placeholder text, set in the site's styles, in a hidden element. */
@@ -91,19 +86,8 @@ const loadOwn = (): TypeStyles => {
   try { return cleanOwnStyles(JSON.parse(localStorage.getItem(OWN_KEY) ?? 'null')) } catch { return cleanOwnStyles(null) }
 }
 
-/* One number or word in the style table: typed freely, made safe when you leave it. */
-function Cell({value, width, onCommit}: {value: string; width: number; onCommit: (v: string) => void}) {
-  const [v, setV] = useState(value)
-  useEffect(() => setV(value), [value])
-  const done = () => { if (v !== value) onCommit(v); else setV(value) }
-  return (
-    <input value={v} onChange={(e) => setV(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-      style={{width, border: `1px solid ${INK}`, borderRadius: 0, padding: '1px 4px', font: '12px/16px sans-serif', color: INK, background: PAPER, boxSizing: 'border-box'}} />
-  )
-}
-
 function Thumb({layout, selected, onClick}: {layout: Layout; selected: boolean; onClick: () => void}) {
-  const lat = LATTICES[layout.latticeId]
+  const lat = layoutLattice(layout)
   const k = THUMB_W / ((lat.widthUnits + 2) * lat.unitPx)
   const html = useMemo(() => renderLayout(layout, lat, {types: typeStyles('site'), vals: true}), [layout, lat])
   const m = lat.unitPx * k // the page margin, one unit
@@ -141,7 +125,8 @@ function LayoutsTool() {
   const [ref, setRef] = useState<string | null>(null) // a picture from this computer, shown in this tab only; never saved or sent
   const [refOn, setRefOn] = useState(false)
 
-  const lattice = LATTICES[s.lattice]
+  const lattice = latticeOf(s, s.lattice)
+  const [latOpen, setLatOpen] = useState(false)
   const current = currentLayout(s)
   const [sel, setSel] = useState<number | null>(null)
   const drag = useRef<{mode: 'move' | Edge | Corner; x: number; y: number; base: Layout; index: number; wall: number; moved: boolean} | null>(null)
@@ -226,6 +211,35 @@ function LayoutsTool() {
   }, [html, lattice.unitPx, s.view.values, source, ownKey])
 
   useEffect(() => { setNote(''); setSel(null) }, [s.selected, s.wall])
+
+  /* Lattices Chris built come back when the tool opens; one that no longer checks is skipped. */
+  useEffect(() => {
+    let live = true
+    client
+      .fetch<{_id: string; spec?: string}[]>('*[_type == "latticeDef" && !(_id in path("drafts.**"))] | order(_createdAt asc){_id, spec}')
+      .then((rows) => {
+        if (!live) return
+        const out = []
+        for (const r of rows ?? []) {
+          try { out.push(buildLattice(cleanLatticeSpec({...JSON.parse(r.spec ?? ''), id: r._id}))) } catch { /* skip */ }
+        }
+        dispatch({type: 'setCustom', lattices: out})
+      })
+      .catch(() => undefined)
+    return () => { live = false }
+  }, [client])
+
+  const saveLattice = async (spec: LatticeSpec, existing: boolean) => {
+    const doc = {name: spec.name, spec: JSON.stringify(spec)}
+    if (existing) await client.patch(spec.id).set(doc).commit()
+    else await client.create({_id: spec.id, _type: 'latticeDef', ...doc})
+    const list = Object.values(s.custom).filter((l) => l.id !== spec.id)
+    dispatch({type: 'setCustom', lattices: [...list, buildLattice(spec)]})
+  }
+  const deleteLattice = async (id: string) => {
+    await client.delete(id)
+    dispatch({type: 'setCustom', lattices: Object.values(s.custom).filter((l) => l.id !== id)})
+  }
 
   /* Kept layouts come back when the tool opens; one that no longer parses is skipped. */
   useEffect(() => {
@@ -321,9 +335,10 @@ function LayoutsTool() {
       </div>
       <div style={row}>
         <span style={label}>Lattice</span>
-        {(['mobile', 'six', 'rail'] as const).map((id) => (
-          <button key={id} style={btn(s.lattice === id)} onClick={() => dispatch({type: 'setLattice', id})}>{LATTICES[id].name}</button>
+        {[...(['mobile', 'six', 'rail'] as const).map((id) => LATTICES[id]), ...Object.values(s.custom)].map((l) => (
+          <button key={l.id} data-lattice={l.id} style={btn(s.lattice === l.id)} onClick={() => dispatch({type: 'setLattice', id: l.id})}>{l.name}</button>
         ))}
+        <button style={{...btn(latOpen), marginLeft: 8}} onClick={() => setLatOpen(!latOpen)}>Lattices</button>
         <span style={{...label, marginLeft: 24, width: 80}}>Text amount</span>
         {AMOUNTS.map((a) => (
           <button key={a.id} style={btn(s.amount === a.id)} onClick={() => dispatch({type: 'setAmount', amount: a.id})}>{a.label}</button>
@@ -333,6 +348,8 @@ function LayoutsTool() {
         <span style={{width: 28, marginLeft: 6}}>{Math.round(s.loose * 100)}</span>
         <button style={{...btn(true), marginLeft: 24}} onClick={deal}>Deal</button>
       </div>
+
+      {latOpen && <LatticeEditor base={lattice} saved={Object.values(s.custom)} onSave={saveLattice} onDelete={deleteLattice} />}
 
       <div style={{display: 'flex', alignItems: 'flex-start'}}>
         <div style={{width: THUMB_W * 3, columnCount: 3, columnGap: 0, flex: 'none', marginRight: 16}}>

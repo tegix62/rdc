@@ -4,14 +4,20 @@
   the browser) and hands it to `deal`; everything else is a pure reducer.
 */
 import {deal} from '../../src/lib/layout/deal'
-import {LATTICES} from '../../src/lib/layout/lattices'
+import {LATTICES, buildLattice} from '../../src/lib/layout/lattices'
 import {normalizeInventory} from '../../src/lib/layout/rng'
 import type {Inventory, Kind, Lattice, Layout, Measure, TextAmount} from '../../src/lib/layout/types'
+
+/** The lattice a layout was dealt on: Chris's own travel inside the layout, the built-in ones by id. */
+export const layoutLattice = (l: Layout): Lattice => (l.latticeDef ? buildLattice(l.latticeDef) : LATTICES[l.latticeId])
+/** The lattice a state points at: his own saved ones first, then the built-in ones. */
+export const latticeOf = (s: {custom: Record<string, Lattice>}, id: string): Lattice => s.custom[id] ?? LATTICES[id]
 
 export type ViewKey = 'baseline' | 'columns' | 'values' | 'mirror' | 'flip'
 
 export interface State {
-  lattice: Lattice['id']
+  lattice: string
+  custom: Record<string, Lattice> // lattices Chris built, by id
   inventory: Inventory
   loose: number
   amount: TextAmount
@@ -26,7 +32,8 @@ export interface State {
 }
 
 export type Action =
-  | {type: 'setLattice'; id: Lattice['id']}
+  | {type: 'setLattice'; id: string}
+  | {type: 'setCustom'; lattices: Lattice[]}
   | {type: 'step'; kind: Kind; delta: number}
   | {type: 'setLoose'; value: number}
   | {type: 'setAmount'; amount: TextAmount}
@@ -53,6 +60,7 @@ export function withView(l: Layout, view: {mirror: boolean; flip: boolean}): Lay
 
 export const initialState = (): State => ({
   lattice: 'mobile',
+  custom: {},
   inventory: {head: 1, text: 2, image: 4, video: 0, sketches: 0},
   loose: 0,
   amount: 'some',
@@ -71,7 +79,17 @@ export const currentLayout = (s: State): Layout | undefined => s.edits[s.selecte
 
 export function reduce(s: State, a: Action): State {
   switch (a.type) {
+    case 'setCustom': {
+      const custom: Record<string, Lattice> = {}
+      for (const l of a.lattices) custom[l.id] = l
+      /* a lattice that was deleted or changed under the wall clears it, as picking a lattice does */
+      const gone = !LATTICES[s.lattice] && !custom[s.lattice]
+      const changed = !!custom[s.lattice] && JSON.stringify(custom[s.lattice].def) !== JSON.stringify(s.custom[s.lattice]?.def)
+      return gone ? {...s, custom, lattice: 'mobile', wall: [], edits: {}, openedFrom: {}, selected: 0}
+        : changed && s.wall.length ? {...s, custom, wall: [], edits: {}, openedFrom: {}, selected: 0} : {...s, custom}
+    }
     case 'setLattice':
+      if (!latticeOf(s, a.id)) return s
       return {...s, lattice: a.id, wall: [], edits: {}, openedFrom: {}, selected: 0}
     case 'step': {
       const by = a.kind === 'sketches' ? 4 : 1
@@ -121,10 +139,11 @@ export function reduce(s: State, a: Action): State {
       const layout: Layout = JSON.parse(JSON.stringify(k))
       delete layout.mirror
       delete layout.flip
+      const custom = k.latticeDef && !s.custom[k.latticeId] ? {...s.custom, [k.latticeId]: buildLattice(k.latticeDef)} : s.custom
       const wall = s.lattice === k.latticeId ? s.wall : []
       const at = wall.length
       return {
-        ...s, lattice: k.latticeId, wall: [...wall, layout], selected: at, edits: s.lattice === k.latticeId ? s.edits : {},
+        ...s, custom, lattice: k.latticeId, wall: [...wall, layout], selected: at, edits: s.lattice === k.latticeId ? s.edits : {},
         openedFrom: {...(s.lattice === k.latticeId ? s.openedFrom : {}), [at]: a.index},
         view: {...s.view, mirror: !!k.mirror, flip: !!k.flip},
       }
@@ -141,7 +160,7 @@ export function reduce(s: State, a: Action): State {
 export function dealWall(s: State, measure: Measure, baseSeed: number, count: number): Layout[] {
   const out: Layout[] = []
   for (let i = 0; i < count; i++) {
-    out.push(deal({lattice: LATTICES[s.lattice], inventory: s.inventory, seed: baseSeed + i, loose: s.loose, amount: s.amount, measure}))
+    out.push(deal({lattice: latticeOf(s, s.lattice), inventory: s.inventory, seed: baseSeed + i, loose: s.loose, amount: s.amount, measure}))
   }
   return out
 }
@@ -152,7 +171,7 @@ export function rerollLayout(s: State, measure: Measure, seed: number): Layout |
   if (!cur) return undefined
   const fixed = cur.boxes.filter((b) => b.locked)
   const out = deal({
-    lattice: LATTICES[cur.latticeId], inventory: cur.inventory, seed, loose: cur.loose, amount: cur.amount, measure,
+    lattice: layoutLattice(cur), inventory: cur.inventory, seed, loose: cur.loose, amount: cur.amount, measure,
     fixed, headerFloor: cur.headerUnits,
   })
   return out
@@ -174,7 +193,7 @@ export function removeBox(l: Layout, i: number): Layout {
 */
 export function addPiece(l: Layout, kind: Exclude<Kind, 'sketches'>, measure: Measure, amount: TextAmount, seed: number): Layout | undefined {
   const out = deal({
-    lattice: LATTICES[l.latticeId], inventory: {...l.inventory, [kind]: l.inventory[kind] + 1}, seed, loose: l.loose, amount,
+    lattice: layoutLattice(l), inventory: {...l.inventory, [kind]: l.inventory[kind] + 1}, seed, loose: l.loose, amount,
     measure, fixed: l.boxes, headerFloor: l.headerUnits,
   })
   if (out.headerUnits > l.headerUnits) return undefined

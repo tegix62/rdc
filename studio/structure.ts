@@ -143,6 +143,7 @@ const structure: StructureResolver = (S, context) =>
           singleton(S, context, 'siteSettings', 'Settings'),
           singleton(S, context, 'contactForm', 'Contact form'),
           S.documentTypeListItem('layout').title('Kept layouts'),
+          S.documentTypeListItem('latticeDef').title('Lattices'),
           S.listItem().id('fonts').title('Fonts').child(S.component(FontsPane).id('fonts-pane').title('Fonts')),
         ]),
     ),

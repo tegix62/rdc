@@ -2,8 +2,14 @@ export type Kind = 'head' | 'text' | 'image' | 'video' | 'sketches'
 export interface Inventory { head: number; text: number; image: number; video: number; sketches: number } // sketches = number of tiles
 export type TextAmount = 'little' | 'some' | 'lots'
 export interface ColumnLayer { count: number; colUnits: number; gapUnits: number; tracks?: number[] } // tracks: unequal widths (Rail); colUnits is then the usual track
+/** A lattice Chris builds: layers of columns across the width, no squares. Saved as data; `buildLattice` makes the working lattice. */
+export interface LatticeSpec {
+  id: string; name: string; unitPx: number; widthUnits: number; headerUnits: number
+  layers: ColumnLayer[]
+}
 export interface Lattice {
-  id: 'mobile' | 'six' | 'rail'; name: string; unitPx: number
+  id: string; name: string; unitPx: number
+  def?: LatticeSpec             // set on lattices Chris built; a layout carries a copy so it stays reproducible
   widthUnits: number            // 58
   headerUnits: number           // header strip above the body
   squareUnits: number | null    // body repeats in squares of this height (+ gapUnits) when set
@@ -19,7 +25,7 @@ export interface Box {
   off?: boolean                                            // deliberately off the lattice (Loose >= 0.6)
 }
 export interface Layout {
-  v: 1; latticeId: Lattice['id']; seed: number; loose: number; amount: TextAmount
+  v: 1; latticeId: string; latticeDef?: LatticeSpec; seed: number; loose: number; amount: TextAmount
   inventory: Inventory; boxes: Box[]; headerUnits: number; heightUnits: number
   unplaced: Partial<Record<Kind, number>>
   mirror?: boolean; flip?: boolean                         // how a kept layout is viewed; the boxes stay as dealt

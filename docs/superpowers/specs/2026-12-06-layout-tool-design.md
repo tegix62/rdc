@@ -212,6 +212,12 @@ stays. The trials are throwaway and nothing in them is kept unless Chris asks:
 https://claude.ai/artifact/75WZntF9v5U4uVNiW74oNu (room trial) and
 https://claude.ai/artifact/7XpNVPAowZpLQcfBXzHLEA (text trial).
 
+Plan 1 build (exploration core), interim verdict, 6 December 2026: Chris opened
+the Layouts tool in the trial Studio and said "I think this is good so far." He
+reported one fault, captions overlapping their pictures in the preview, since
+fixed. This is not yet the full acceptance (finding a layout he would use on all
+three lattices); it stays open until he says so.
+
 What the trials taught, now requirements for the real dealer:
 
 - **Shared edges.** Boxes start and end on a few shared lines per deal, not on

@@ -180,6 +180,27 @@ for (const u of [10, 16]) {
   await ctx.close()
 }
 
+/* a real dealt layout, rendered, fits to the grid too */
+{
+  const u = 10
+  const {ctx, page} = await open(u)
+  await page.evaluate(() => document.fonts.load('16px Late'))
+  await page.evaluate(() => {
+    const lat = window.LB.LATTICES.mobile
+    const layout = window.LB.deal({lattice: lat, inventory: {head: 2, text: 5, image: 3, video: 1, sketches: 4}, seed: 8, loose: 0.3, amount: 'some',
+      measure: {textRows: () => 10, headRows: () => 4, captionRows: () => 2}})
+    const root = document.getElementById('root')
+    root.innerHTML = window.LB.renderLayout(layout, lat, {types: window.LB.typeStyles('site'), baseline: true})
+    root.style.height = layout.heightUnits * 10 + 'px'
+  })
+  const offset = await page.evaluate(([u]) => window.LB.calibrate(document.getElementById('root'), u), [u])
+  await page.evaluate(([u, o]) => window.LB.fitBaselines(document.getElementById('root'), u, o, 1), [u, offset])
+  const {probes} = await measure(page, u, offset, 1)
+  const worst = Math.max(...probes.map((p) => p.dev))
+  check('every fitted element of a rendered layout is within 0.5 px of the grid', probes.length >= 8 && worst <= 0.5, `${probes.length} elements, worst ${worst.toFixed(3)}`)
+  await ctx.close()
+}
+
 /* the type switch moves type, never boxes */
 {
   const {ctx, page} = await open(10)

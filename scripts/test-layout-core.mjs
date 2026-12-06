@@ -209,6 +209,14 @@ for (const opts of [{}, {guides: true, baseline: true, vals: true}, {mirror: tru
   check('mirror and flip survive saving', rt.mirror === true && rt.flip === true)
   check('parseLayout refuses non-boolean flags', (() => { try { L.parseLayout(JSON.stringify({...flags, mirror: 'yes'})); return false } catch { return true } })())
 }
+{
+  const d = doc(htmlOf({}))
+  const bad = [...d.querySelectorAll('[data-kind="text"] [data-fit]')].filter((e) => {
+    const b = rl.boxes[Number(e.closest('[data-box]').dataset.box)]
+    return px(e, 'height') !== Math.floor(b.h / sty.body.leadingUnits) * sty.body.leadingUnits * 10
+  })
+  check('text is cut at a whole line, so no line is cut in half', d.querySelectorAll('[data-kind="text"] [data-fit]').length > 0 && bad.length === 0, `${bad.length} wrong`)
+}
 check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) => (i === 1 ? {...b, off: true} : b))})).querySelectorAll('[data-off]').length === 1)
 
 /* Task 6: save format and the privacy guard */

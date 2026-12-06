@@ -113,7 +113,11 @@ function content(b: Box, headIndex: number, u: number, o: RenderOptions): string
       return o.vals ? bars(b.h, u, w) : `<div data-fit style="position:absolute;left:0;top:0;width:100%;overflow:hidden;height:100%;${css(t, u)}">Placeholder headline</div>`
     }
     case 'text':
-      return o.vals ? bars(b.h, u, w) : `<div data-fit style="${fill};overflow:hidden;${css(o.types.body, u)}">${para}</div>`
+      {
+        /* whole lines only: the text fills the box down to its last whole line, never a half line */
+        const lines = Math.max(1, Math.floor(b.h / o.types.body.leadingUnits))
+        return o.vals ? bars(b.h, u, w) : `<div data-fit style="position:absolute;left:0;top:0;width:100%;height:${lines * o.types.body.leadingUnits * u}px;overflow:hidden;${css(o.types.body, u)}">${para}</div>`
+      }
     case 'image':
       return `<div style="${fill};background:${GREY}"></div>`
     case 'video':

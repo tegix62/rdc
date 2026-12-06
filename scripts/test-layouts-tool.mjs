@@ -68,6 +68,10 @@ const drag = async (sel, dx, dy) => {
 }
 const start = await all()
 {
+  const tall = start.filter((r) => r.kind === 'text' && r.h > 300)
+  check('text blocks stay web-sized at the default amount (at most 30 units tall)', start.some((r) => r.kind === 'text') && tall.length === 0, `${tall.length} taller than 300px: ${tall.map((r) => r.h).join(',')}`)
+}
+{
   const first = start.findIndex((r) => r.kind === 'image')
   await page.locator(`[data-hit="${first}"]`).click()
   check('a click is not an edit: Reset stays disabled', await page.getByRole('button', {name: 'Reset', exact: true}).isDisabled())

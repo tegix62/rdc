@@ -72,9 +72,12 @@ function measureFromDom(unitPx: number, types: TypeStyles): Measure {
     return host.getBoundingClientRect().height / unitPx
   }
   const m: Measure = {
+    /* The amount is a number of lines, whatever the width: Little 3-5, Some 6-12, Lots 14-26. A block is as long as a web page's paragraph, not as long as the column is narrow. */
     textRows(w, cols, amount, seed) {
-      const base = {little: 300, some: 900, lots: 2400}[amount]
-      const chars = Math.round(base * (0.7 + 0.6 * ((seed % 100) / 100)))
+      const [lo, hi] = {little: [3, 5], some: [6, 12], lots: [14, 26]}[amount]
+      const lines = Math.round(lo + (hi - lo) * ((seed % 1000) / 999))
+      const charsPerLine = Math.max(8, Math.floor((w * unitPx) / (types.body.sizePx * 0.5)))
+      const chars = lines * charsPerLine
       return rows(w, types.body, LOREM.repeat(Math.ceil(chars / LOREM.length)).slice(0, chars))
     },
     headRows: (w, size) => rows(w, size >= 3 ? types.display : types.headline, 'Placeholder headline'),

@@ -125,6 +125,15 @@ reformatting existing pages. All stay possible later (see "Later").
   Both sit on the same baseline unit. Switching changes the type only; boxes,
   tracks and snapping stay put. Own styles are Chris's to define; the tool
   ships none beyond plainly placeholder ones.
+- **Inventory** (how a session starts): the tool opens by asking what the layout
+  is for and what goes in it. Chris clicks in pieces, in bulk: sketches, text,
+  header, video, image, and so on, each with a count (and, for text, an amount).
+  That list is the set of pieces the dealer deals; nothing outside it appears.
+  Where the layout is attached to real content (a post, a room), the inventory
+  is filled from it (a blog post's word count, a room's actual blocks) and
+  Chris only adjusts. With no content yet, he sets the amounts by hand. Pieces
+  are boxes of a kind (header, text, image, video, sketches) with plainly
+  placeholder content until real content arrives.
 - **Guides**: shown in the tool, never rendered on the site. A "as visitor sees"
   view hides them. Mirror and flip-upside-down are non-destructive view toggles
   for judging harmony.

@@ -138,6 +138,15 @@ function LayoutsTool() {
   const lattice = current ? layoutLattice(current) : latticeOf(s, s.lattice) // the frame being worked on has its own lattice
   const mainLattice = latticeOf(s, s.lattice)
   const frames = s.frames[s.selected] ?? []
+  const widths = [mainLattice, ...frames.map((f) => layoutLattice(f))].map((l) => l.widthUnits * l.unitPx)
+  const [scrub, setScrub] = useState<number | null>(null) // a viewport width, px, to see which frame applies
+  /* the frame that applies at a viewport width: the widest one that fits, else the narrowest */
+  const frameAt = (px: number) => {
+    let best = -1
+    widths.forEach((w, i) => { if (w <= px && (best < 0 || w > widths[best])) best = i })
+    if (best >= 0) return best
+    return widths.indexOf(Math.min(...widths))
+  }
   const [sel, setSel] = useState<number | null>(null)
   const drag = useRef<{mode: 'move' | Edge | Corner; x: number; y: number; base: Layout; index: number; wall: number; moved: boolean} | null>(null)
   const offsetRef = useRef<{key: string; offset: number} | null>(null)
@@ -232,7 +241,7 @@ function LayoutsTool() {
     return () => { live = false }
   }, [html, lattice.unitPx, s.view.values, source, ownKey])
 
-  useEffect(() => { setNote(''); setSel(null) }, [s.selected, s.wall])
+  useEffect(() => { setNote(''); setSel(null); setScrub(null) }, [s.selected, s.wall])
 
   /* Lattices Chris built come back when the tool opens; one that no longer checks is skipped. */
   useEffect(() => {
@@ -417,8 +426,15 @@ function LayoutsTool() {
               <div data-frames style={{...row, flexWrap: 'wrap', rowGap: 6, maxWidth: 640}}>
                 <span style={{...label, width: 48}}>Frames</span>
                 {[mainLattice, ...frames.map((f) => layoutLattice(f))].map((l, i) => (
-                  <button key={i} data-frame={i} style={btn(s.frame === i)} onClick={() => { dispatch({type: 'setFrame', frame: i}); setSel(null) }}>{l.name} {l.widthUnits * l.unitPx}</button>
+                  <button key={i} data-frame={i} style={btn(s.frame === i)} onClick={() => { dispatch({type: 'setFrame', frame: i}); setScrub(null); setSel(null) }}>{l.name} {l.widthUnits * l.unitPx}</button>
                 ))}
+                {frames.length > 0 && (
+                  <span data-scrub style={{display: 'inline-flex', alignItems: 'center', marginLeft: 8}}>
+                    <input type="range" min={100} max={widths[0]} step={10} value={scrub ?? widths[s.frame]}
+                      onChange={(e) => { const px = Number(e.target.value); setScrub(px); const f = frameAt(px); if (f !== s.frame) { dispatch({type: 'setFrame', frame: f}); setSel(null) } }} />
+                    <span style={{marginLeft: 6, minWidth: 40}}>{scrub ?? widths[s.frame]}</span>
+                  </span>
+                )}
                 <select
                   value=""
                   onChange={(e) => e.target.value && addFrame(e.target.value)}

@@ -460,3 +460,7 @@ reroll, add, remove). Keep saves the layout with its frames (each carries a copy
 of its lattice); reopening brings them back. Up to 12 frames. Not yet: a width
 scrub that moves through the frames, and carrying edits from the wide layout
 into a frame by rule.
+
+Width scrub (built): with frames, a slider from 100 px to the layout's width
+picks the frame that applies at that viewport width (the widest frame that
+fits, else the narrowest) and opens it for editing.

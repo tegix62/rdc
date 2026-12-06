@@ -464,3 +464,15 @@ into a frame by rule.
 Width scrub (built): with frames, a slider from 100 px to the layout's width
 picks the frame that applies at that viewport width (the widest frame that
 fits, else the narrowest) and opens it for editing.
+
+## Rooms, first bridge (6 December 2026)
+
+The rooms branch is not merged and its page is a first pass Chris will
+overhaul, so the tool does not reach into it yet. What works now: a **Room**
+lattice (the room page's columns, 16 + 16 + 22 units, with six equal columns as
+the finer layer), a **Room set** button (header 1, text 3, image 6, video 1:
+company, phases, words and notes, thumbnails and stage, the video), and a **CSS**
+panel that gives the layout and its frames as CSS grid (one column and row per
+unit, frames as max-width media queries) to paste into `room.css`. Still to do
+once rooms merges: a room carries its layout in its private data and the room
+page renders from it with the shared module.

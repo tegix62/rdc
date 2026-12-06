@@ -23,7 +23,7 @@ await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'core.mjs')
 await build({
   stdin: {
-    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts';`,
+    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './src/lib/layout/exportCss.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts';`,
     resolveDir: root, loader: 'ts',
   },
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
@@ -649,6 +649,29 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
     for (const b of lay.boxes) if (b.kind === 'image' || b.kind === 'video') { n++; if (b.kind === 'image' && b.h / b.w > 1.6) tall++; if (b.h > 60) huge++ }
   }
   check('at loose 0 no picture is taller than 3:2 portrait or over 60 units, whatever the counts', tall === 0 && huge === 0 && n > 1000, `${tall} tall, ${huge} huge of ${n}`)
+}
+
+/* Rooms: the Room lattice and CSS export */
+{
+  const room = L.LATTICES.room
+  check('the Room lattice is the room page columns on 58 units: 16, 16 and 22', room.layers[0].tracks.join() === '16,16,22' && [0, 18, 36].every((x) => room.starts.includes(x)) && room.ends.includes(58))
+  let ok = true
+  for (let sd = 1; sd <= 30; sd++) {
+    const lay = L.deal({lattice: room, inventory: {head: 1, text: 3, image: 6, video: 1, sketches: 0}, seed: sd, loose: 0, amount: 'some', measure})
+    if (lay.boxes.length !== 11 || lay.boxes.some((b) => b.x + b.w > 58)) ok = false
+    if (!L.parseLayout(L.serializeLayout(lay))) ok = false
+  }
+  check('a Room layout deals the room pieces, fits, and survives save and load', ok)
+  const lay = L.deal({lattice: room, inventory: {head: 1, text: 2, image: 3, video: 1, sketches: 0}, seed: 4, loose: 0, amount: 'some', measure})
+  const css = L.layoutToCss(lay, (l) => L.LATTICES[l.latticeId])
+  check('the CSS grid has one column per unit and a rule per box', /repeat\(58, minmax\(0, 1fr\)\)/.test(css) && (css.match(/grid-column:/g) || []).length === lay.boxes.length)
+  const b0 = lay.boxes[1]
+  check('a box is placed by whole units, one-based', css.includes(`.lay-b2 { grid-column: ${b0.x + 1} / ${b0.x + b0.w + 1}; grid-row: ${b0.y + 1} / ${b0.y + b0.h + 1}; }`))
+  const narrow = L.buildLattice(L.cleanLatticeSpec({id: 'ph', name: 'Phone', unitPx: 10, widthUnits: 26, headerUnits: 10, layers: [{count: 2, colUnits: 12, gapUnits: 2}]}))
+  const fr = L.deal({lattice: narrow, inventory: lay.inventory, seed: 2, loose: 0, amount: 'some', measure})
+  const css2 = L.layoutToCss({...lay, frames: [fr]}, (l) => (l.latticeDef ? L.buildLattice(l.latticeDef) : L.LATTICES[l.latticeId]))
+  check('a frame becomes a max-width media query below the wider width, with its own grid', /@media \(max-width: 579px\)/.test(css2) && /repeat\(26, minmax\(0, 1fr\)\)/.test(css2))
+  check('no transparency in the export', !/rgba|opacity|transparent/.test(css2))
 }
 
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }

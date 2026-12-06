@@ -17,7 +17,7 @@ export default defineType({
       name: 'latticeId',
       title: 'Lattice',
       type: 'string',
-      options: {list: [{title: 'Mobile', value: 'mobile'}, {title: 'Six', value: 'six'}, {title: 'Rail', value: 'rail'}]},
+      options: {list: [{title: 'Mobile', value: 'mobile'}, {title: 'Six', value: 'six'}, {title: 'Rail', value: 'rail'}, {title: 'Room', value: 'room'}]},
       readOnly: true,
     }),
     defineField({

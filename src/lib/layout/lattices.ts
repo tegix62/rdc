@@ -53,6 +53,11 @@ const mobileLayers = [2, 3, 4, 5, 6].map((n) => columnLayer(n))
 const sixLayers = [columnLayer(6)]
 const railWidths = [4, 12, 8, 8, 8, 8]
 const rail = trackLayer(railWidths, 2)
+/* The client room's columns: a 10rem rail, then 5fr and 7fr of what is left, on 58 units (16 + 16 + 22 with 2-unit gaps),
+   with six equal columns as the finer layer for the words and thumbnails. */
+const roomTracks = [16, 16, 22]
+const roomLayers: ColumnLayer[] = [{count: 3, colUnits: 16, gapUnits: 2, tracks: roomTracks}, columnLayer(6)]
+const roomEdges = roomLayers.map(layerEdges)
 
 export const LATTICES: Record<string, Lattice> = {
   mobile: {
@@ -68,7 +73,14 @@ export const LATTICES: Record<string, Lattice> = {
     layers: [{count: railWidths.length, colUnits: 8, gapUnits: 2, tracks: railWidths}],
     starts: rail.starts, ends: rail.ends,
   },
+  room: {
+    id: 'room', name: 'Room', unitPx: 10, widthUnits: 58, headerUnits: 10, squareUnits: null,
+    layers: roomLayers, starts: uniqSorted(roomEdges.flatMap((e) => e.starts)), ends: uniqSorted(roomEdges.flatMap((e) => e.ends)),
+  },
 }
+
+/** The lattices that ship with the tool; the rest are Chris's own. */
+export const BUILT_IN = ['mobile', 'six', 'rail', 'room'] as const
 
 export type Guide = {pos: number; mark: 'start' | 'end' | 'both'}
 

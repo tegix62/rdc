@@ -276,7 +276,7 @@ check('picking a lattice clears the wall', (await page.getByText('Count the piec
   await page.waitForTimeout(150)
   const saved = await page.evaluate(() => (window.__created ?? []).filter((d) => d._type === 'latticeDef'))
   check('a good lattice is saved as geometry only', saved.length === 1 && saved[0].name === 'Mine' && saved[0]._id === JSON.parse(saved[0].spec).id && !/image-|cdn\.sanity|blob:/.test(saved[0].spec), JSON.stringify(saved[0] ?? {}).slice(0, 200))
-  check('it joins the lattice buttons', (await page.locator('[data-lattice]').count()) === 4)
+  check('it joins the lattice buttons', (await page.locator('[data-lattice]').count()) === 5)
   await page.locator(`[data-lattice="${saved[0]._id}"]`).click()
   await page.getByRole('button', {name: 'Deal', exact: true}).click()
   await page.waitForTimeout(300)
@@ -332,6 +332,17 @@ check('picking a lattice clears the wall', (await page.getByText('Count the piec
   check('Keep saves the layout with its frame', JSON.parse(kept.spec).frames.length === 1 && JSON.parse(kept.spec).frames[0].latticeDef.name === 'Phone')
   await page.getByRole('button', {name: 'Remove frame', exact: true}).click()
   check('Remove frame returns to the layout', (await page.locator('[data-frame]').count()) === 1)
+}
+{
+  await page.getByRole('button', {name: 'Room set', exact: true}).click()
+  await page.getByRole('button', {name: 'Deal', exact: true}).click()
+  await page.waitForTimeout(300)
+  const n = await page.evaluate(() => document.querySelectorAll('[data-pane] [data-box]').length)
+  check('Room set deals the room pieces on the Room lattice', n === 11 && (await page.evaluate(() => getComputedStyle(document.querySelector('[data-lattice="room"]')).backgroundColor)) === 'rgb(26, 26, 26)', `${n} boxes`)
+  await page.getByRole('button', {name: 'CSS', exact: true}).click()
+  const css = await page.locator('[data-export] textarea').inputValue()
+  check('the CSS panel shows the layout as a grid', /repeat\(58, minmax\(0, 1fr\)\)/.test(css) && (css.match(/grid-column:/g) || []).length === 11, css.split('\n')[0])
+  await page.getByRole('button', {name: 'CSS', exact: true}).click()
 }
 {
   await page.locator('[data-lattice="six"]').click()

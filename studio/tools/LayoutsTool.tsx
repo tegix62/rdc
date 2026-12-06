@@ -18,13 +18,14 @@ import type {CSSProperties} from 'react'
 import {useClient} from 'sanity'
 import {currentLayout, dealWall, initialState, reduce, rerollLayout, removeBox, addPiece, withView, latticeOf, layoutLattice, keptLayout, dealFrame} from '../lib/layoutsModel'
 import type {ViewKey} from '../lib/layoutsModel'
-import {LATTICES, buildLattice, cleanLatticeSpec} from '../../src/lib/layout/lattices'
+import {BUILT_IN, LATTICES, buildLattice, cleanLatticeSpec} from '../../src/lib/layout/lattices'
 import {calibrate, fitBaselines, placeBaselineGuides} from '../../src/lib/layout/baseline'
 import {LatticeEditor} from './LatticeEditor'
 import {Cell, PAPER, btn, label, row} from './ui'
 import {INK, GREY, OWN_PLACEHOLDER, TYPE_ROLES, cleanOwnStyles, cleanTypeStyle, placeholderText, renderLayout, typeStyles} from '../../src/lib/layout/render'
 import type {TypeStyle, TypeStyles} from '../../src/lib/layout/render'
 import {parseLayout, serializeLayout} from '../../src/lib/layout/spec'
+import {layoutToCss} from '../../src/lib/layout/exportCss'
 import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
 import type {Corner, Edge} from '../../src/lib/layout/edit'
 import type {Kind, LatticeSpec, Layout, Measure, TextAmount} from '../../src/lib/layout/types'
@@ -111,6 +112,7 @@ function LayoutsTool() {
   const [ownType, setOwnType] = useState<Record<number, boolean>>({})
   const [ownStyles, setOwnStyles] = useState<TypeStyles>(loadOwn)
   const [typeOpen, setTypeOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   const setStyle = (role: keyof TypeStyles, field: keyof TypeStyle, raw: string | boolean) => {
     const next = {...ownStyles, [role]: cleanTypeStyle({...ownStyles[role], [field]: raw}, OWN_PLACEHOLDER[role])}
     setOwnStyles(next)
@@ -176,7 +178,7 @@ function LayoutsTool() {
   }
 
   const addFrame = (id: string) => {
-    const lat = [...(['mobile', 'six', 'rail'] as const).map((k) => LATTICES[k]), ...Object.values(s.custom)].find((l) => l.id === id)
+    const lat = [...BUILT_IN.map((k) => LATTICES[k]), ...Object.values(s.custom)].find((l) => l.id === id)
     if (!lat) return
     const m = measureFromDom(lat.unitPx, typeStyles('site'))
     try {
@@ -360,6 +362,7 @@ function LayoutsTool() {
     <div style={{padding: 16, color: INK, font: '12px/18px sans-serif', maxWidth: 1200}}>
       <div style={row}>
         <span style={label}>Pieces</span>
+        <button style={{...btn(), marginRight: 14}} onClick={() => { dispatch({type: 'setInventory', inventory: {head: 1, text: 3, image: 6, video: 1, sketches: 0}}); dispatch({type: 'setLattice', id: 'room'}) }}>Room set</button>
         {KINDS.map(({kind, label: l}) => (
           <span key={kind} style={{display: 'inline-flex', alignItems: 'center', marginRight: 14}}>
             <span style={{marginRight: 4}}>{l}</span>
@@ -371,7 +374,7 @@ function LayoutsTool() {
       </div>
       <div style={row}>
         <span style={label}>Lattice</span>
-        {[...(['mobile', 'six', 'rail'] as const).map((id) => LATTICES[id]), ...Object.values(s.custom)].map((l) => (
+        {[...BUILT_IN.map((id) => LATTICES[id]), ...Object.values(s.custom)].map((l) => (
           <button key={l.id} data-lattice={l.id} style={btn(s.lattice === l.id)} onClick={() => dispatch({type: 'setLattice', id: l.id})}>{l.name}</button>
         ))}
         <button style={{...btn(defaultId === s.lattice), marginLeft: 8}} onClick={makeDefault}>Default</button>
@@ -414,7 +417,8 @@ function LayoutsTool() {
                   <button key={k} data-add={k} style={btn()} onClick={() => add(k)}>{k === 'head' ? 'Header' : k[0].toUpperCase() + k.slice(1)}</button>
                 ))}
                 <button disabled={sel === null} style={{...btn(false, sel === null), marginLeft: 8}} onClick={remove}>Remove</button>
-                <button style={{...btn(refOn), marginLeft: 16}} onClick={() => (ref ? setRefOn(!refOn) : fileInput.current?.click())}>Reference</button>
+                <button style={{...btn(exportOpen), marginLeft: 16}} onClick={() => setExportOpen(!exportOpen)}>CSS</button>
+                <button style={{...btn(refOn), marginLeft: 8}} onClick={() => (ref ? setRefOn(!refOn) : fileInput.current?.click())}>Reference</button>
                 {ref && <button style={btn()} onClick={() => { setRef(null); setRefOn(false) }}>Clear</button>}
                 <input ref={fileInput} type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { pickRef(e.target.files?.[0]); e.target.value = '' }} />
                 <button style={{...btn(s.free), marginLeft: 16}} onClick={() => dispatch({type: 'toggleFree'})}>Free</button>
@@ -441,12 +445,19 @@ function LayoutsTool() {
                   style={{border: `1px solid ${INK}`, borderRadius: 0, background: PAPER, color: INK, font: '12px/18px sans-serif', padding: '2px 4px', marginLeft: 8}}
                 >
                   <option value="">Add frame</option>
-                  {[...(['mobile', 'six', 'rail'] as const).map((k) => LATTICES[k]), ...Object.values(s.custom)].map((l) => (
+                  {[...BUILT_IN.map((k) => LATTICES[k]), ...Object.values(s.custom)].map((l) => (
                     <option key={l.id} value={l.id}>{l.name} {l.widthUnits * l.unitPx}</option>
                   ))}
                 </select>
                 {s.frame > 0 && <button style={{...btn(), marginLeft: 8}} onClick={() => { dispatch({type: 'removeFrame'}); setSel(null) }}>Remove frame</button>}
               </div>
+              {exportOpen && (
+                <div data-export style={{border: `1px solid ${INK}`, padding: 6, marginBottom: 8, maxWidth: 640}}>
+                  <div style={{marginBottom: 4}}>The layout and its frames as CSS grid: one column and one row per unit. Paste it into a stylesheet.</div>
+                  <textarea readOnly value={layoutToCss(keptLayout(s) ?? current, layoutLattice)} rows={10} onFocus={(e) => e.target.select()}
+                    style={{width: '100%', boxSizing: 'border-box', border: `1px solid ${INK}`, borderRadius: 0, font: '11px/15px monospace', color: INK, background: PAPER}} />
+                </div>
+              )}
               {typeOpen && (
                 <div data-type-editor style={{border: `1px solid ${INK}`, padding: 6, marginBottom: 8, maxWidth: 640}}>
                   <div style={{display: 'flex', alignItems: 'center', marginBottom: 4}}>

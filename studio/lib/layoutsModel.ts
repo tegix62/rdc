@@ -44,6 +44,7 @@ export type Action =
   | {type: 'toggle'; key: ViewKey}
   | {type: 'setEdit'; index: number; layout: Layout}
   | {type: 'resetEdit'; index: number}
+  | {type: 'setInventory'; inventory: Inventory}
   | {type: 'toggleFree'}
   | {type: 'addFrame'; layout: Layout}
   | {type: 'setFrame'; frame: number}
@@ -119,6 +120,8 @@ export function reduce(s: State, a: Action): State {
       const by = a.kind === 'sketches' ? 4 : 1
       return {...s, inventory: normalizeInventory({...s.inventory, [a.kind]: s.inventory[a.kind] + a.delta * by})}
     }
+    case 'setInventory':
+      return {...s, inventory: normalizeInventory(a.inventory)}
     case 'setLoose':
       return {...s, loose: Math.min(1, Math.max(0, a.value))}
     case 'setAmount':

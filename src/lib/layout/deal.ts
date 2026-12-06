@@ -17,9 +17,9 @@ const MAX_ROWS = 120
 const MAX_PICTURE_UNITS = 46
 const PICTURES: Kind[] = ['image', 'video']
 
-/* [h / w, weight]: 4:5 and 5:4 carry 64 of 100, the rest are the breaks from the rule */
+/* [h / w, weight]: 4:5 and 5:4 carry 68 of 100, the rest are the breaks from the rule */
 const ASPECTS: [number, number][] = [
-  [5 / 4, 32], [4 / 5, 32], [1, 8], [2 / 3, 6], [3 / 2, 5], [3 / 4, 4], [4 / 3, 4], [9 / 16, 5], [16 / 9, 4],
+  [5 / 4, 34], [4 / 5, 34], [1, 8], [2 / 3, 6], [3 / 2, 3], [3 / 4, 4], [4 / 3, 3], [9 / 16, 5], [16 / 9, 3],
 ]
 
 const clampRows = (n: number): number => (Number.isFinite(n) ? Math.min(MAX_ROWS, Math.max(2, Math.ceil(n))) : 2)
@@ -179,7 +179,14 @@ export function deal(input: {
           } else {
             h = Math.max(1, Math.round(w * ratio))
             /* on Mobile a picture is a block of modules: as many rows as come nearest the shape, never more than one square holds */
-            if (squares) rows = Math.min(l.count, Math.max(1, Math.round((w * ratio + l.gapUnits) / (l.colUnits + l.gapUnits))))
+            if (squares) {
+              rows = 1
+              let off = Infinity
+              for (let r = 1; r <= l.count; r++) {
+                const d = Math.abs((r * l.colUnits + (r - 1) * l.gapUnits) / w - ratio)
+                if (d < off) { off = d; rows = r }
+              }
+            }
           }
           const need = skyMax(x, w) + GAP
           let y = need
@@ -199,10 +206,16 @@ export function deal(input: {
     const inRange = cands.filter((c) => c.w >= lo && c.w <= hi)
     /* a picture is at most about a screen tall: a 58-wide portrait is not a picture, it is a wall */
     const sane = (list: Cand[]) => {
-      const fit = list.filter((c) => !PICTURES.includes(kind) || c.h <= MAX_PICTURE_UNITS)
+      /* ... and never taller than 3:2, whatever the rows round to */
+      const fit = list.filter((c) => !PICTURES.includes(kind) || (c.h <= MAX_PICTURE_UNITS && (kind !== 'image' || c.h / c.w <= 1.5)))
       return fit.length ? fit : list
     }
-    const pool = sane(inRange.length ? inRange : cands)
+    /* a picture takes the shape it rolled when some spot in its size range can make it; the nearer, the better */
+    const near = (list: Cand[], tol: number) => (kind === 'image' ? list.filter((c) => Math.abs(c.h / c.w - ratio) <= tol) : [])
+    const base = sane(inRange.length ? inRange : cands)
+    const tight = near(base, 0.12)
+    const loosely = near(base, 0.3)
+    const pool = tight.length ? tight : loosely.length ? loosely : base
     let best = pool[0]
     let bestScore = Infinity
     for (const c of pool) {

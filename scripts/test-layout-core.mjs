@@ -132,15 +132,16 @@ check('loose 1 does break the lattice sometimes', offSeen > 0, `${offSeen} layou
   check('headers carry their size in rows (first big, the rest smaller)', h.length === 3 && h.every((b) => Number.isInteger(b.rows) && b.rows >= 2) && h[0].rows >= 5 && h[1].rows <= 3, h.map((b) => b.rows).join())
 }
 {
-  let n = 0, multi = 0, narrow = 0
+  let n = 0, multi = 0, narrow = 0, wideImg = 0
   for (let sd = 1; sd <= 60; sd++) {
     const lay = dealOf('mobile', sd, 0, {text: 6, image: 6})
     for (const b of lay.boxes) {
       if (b.kind === 'text') { n++; if (!Number.isInteger(b.tcols) || b.tcols < 1) narrow++; if (b.tcols > 1) multi++ }
-      if (b.kind === 'image' && b.w > 36) narrow += 1000
+      if (b.kind === 'image' && b.w >= 38) wideImg++
     }
   }
-  check('text boxes carry their column count, many run in several columns, pictures stay at most 36 wide', n > 100 && narrow === 0 && multi > n * 0.6, `${n} text, ${multi} multi, ${narrow} bad`)
+  check('text boxes carry their column count, many run in several columns', n > 100 && narrow === 0 && multi > n * 0.6, `${n} text, ${multi} multi, ${narrow} bad`)
+  check('some pictures run wide, as they did before the ranges were capped', wideImg > 15, `${wideImg}`)
   const t = dealOf('mobile', 7, 0, {text: 1}).boxes[0]
   const inner = (t.w - (t.tcols - 1) * 2) / t.tcols
   check('the columns inside a text box are as wide as the lattice columns it spans', Number.isInteger(inner) && inner >= 13, `${t.w} wide, ${t.tcols} columns -> ${inner}`)

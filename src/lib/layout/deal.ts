@@ -122,9 +122,9 @@ export function deal(input: {
     const hasCaption = PICTURES.includes(kind) && rng() < 0.6
     const rangeRoll = rng()
     const ranges: [number, number][] =
-      kind === 'text' ? [[MIN_TEXT_UNITS, 28]] :
-      kind === 'video' ? [[18, 30], [30, 46]] :
-      [[8, 18], [18, 28], [28, 36]]
+      kind === 'text' ? [[MIN_TEXT_UNITS, 30], [28, 40]] :
+      kind === 'video' ? [[28, 58], [38, 58]] :
+      [[8, 18], [18, 30], [28, 40], [38, 58]]
     const [lo, hi] = ranges[Math.floor(rangeRoll * ranges.length)]
     /* rows include one unit of air between the picture and its caption */
     const capCache = new Map<number, number>()
@@ -198,8 +198,8 @@ export function deal(input: {
     let best = pool[0]
     let bestScore = Infinity
     for (const c of pool) {
-      const shape = kind === 'image' ? Math.abs(c.h / c.w - ratio) * 14 : 0
-      const score = c.y - (used.has(c.y) ? 8 : 0) + shape + rng() * (5 + loose * 14)
+      const shape = kind === 'image' ? Math.abs(c.h / c.w - ratio) * 4 : 0
+      const score = c.y - (used.has(c.y) ? 8 : 0) + shape + rng() * (3 + loose * 14)
       if (score < bestScore) { best = c; bestScore = score }
     }
 

@@ -434,3 +434,15 @@ squares (they deal like Six and Rail). A layout dealt on one carries a copy
 (`latticeDef`) so it stays reproducible after the lattice is edited. Editing or
 deleting a lattice under the wall clears the wall. Not yet: a default lattice,
 and reconciling an opened layout whose embedded copy differs from the current one.
+
+## Picture shapes (6 December 2026)
+
+Pictures no longer assume a square. Each image takes a shape by chance: 4:5 and
+5:4 carry 64 in 100 (the site's rule), the rest are breaks from it (1:1, 3:2,
+2:3, 4:3, 3:4, 16:9, 9:16). On Six, Rail and custom lattices the height follows
+the shape exactly. On Mobile a picture is a block of modules: as many rows as
+come nearest the shape, within one square, so shapes there are approximate.
+The dealer also prefers candidates whose snapped shape is closest to the one
+rolled. Ruling: a non-square picture on Mobile is on the lattice if both its
+edges sit on the layer's rows (the earlier "Mobile pictures are squares" rule
+is dropped).

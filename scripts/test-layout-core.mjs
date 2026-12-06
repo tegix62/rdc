@@ -96,7 +96,7 @@ for (let s = 1; s <= 200; s++) {
   }
 }
 check('Mobile edges sit on lattice starts and ends', offLattice === 0, `${offLattice} violations`)
-check('Mobile pictures are squares at loose 0', nonSquare === 0, `${nonSquare}`)
+check('Mobile pictures are blocks of modules and vary in shape at loose 0', nonSquare > 30, `${nonSquare} non-square`)
 check('boxes are whole units and inside the page', outPage === 0, `${outPage}`)
 check('Mobile text uses 2 to 4 columns and is at least 13 units wide', textLayer === 0, `${textLayer}`)
 
@@ -119,7 +119,7 @@ for (const id of ids) for (let s = 1; s <= 200; s++) {
   if (lay.boxes.some((b) => b.off)) offSeen++
   for (const b of lay.boxes) {
     if (b.kind === 'head') continue
-    const left = !l.starts.includes(b.x) || !l.ends.includes(b.x + b.w) || (id === 'mobile' && b.kind === 'image' && b.w !== b.h)
+    const left = !l.starts.includes(b.x) || !l.ends.includes(b.x + b.w)
     if (left && !b.off) offLeft++
   }
 }
@@ -587,6 +587,30 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('opening a kept layout on a lattice not loaded registers its copy', fresh.lattice === 'mine1' && !!fresh.custom.mine1 && fresh.wall.length === 1)
   const rr = L.rerollLayout(fresh, measure, 7)
   check('reroll and add work on a custom lattice', rr.latticeId === 'mine1' && L.addPiece(rr, 'image', measure, 'some', 2).boxes.length === rr.boxes.length + 1)
+}
+
+/* Picture shapes */
+{
+  const bands = {rule: 0, other: 0, n: 0}
+  const shapes = new Set()
+  for (const id of ['six', 'rail']) for (let sd = 1; sd <= 120; sd++) {
+    const lay = dealOf(id, sd, 0, {head: 1, text: 0, image: 6, video: 0, sketches: 0})
+    for (const b of lay.boxes) if (b.kind === 'image') {
+      const r = b.h / b.w
+      bands.n++
+      if (Math.abs(r - 1.25) < 0.08 || Math.abs(r - 0.8) < 0.08) bands.rule++; else bands.other++
+      shapes.add(Math.round(r * 10))
+    }
+  }
+  check('on Six and Rail most pictures are 4:5 or 5:4', bands.rule / bands.n > 0.55 && bands.rule / bands.n < 0.8, `${(bands.rule / bands.n).toFixed(2)}`)
+  check('and a good share break the rule, in several shapes', bands.other / bands.n > 0.2 && shapes.size >= 6, `${(bands.other / bands.n).toFixed(2)} other, ${shapes.size} shapes`)
+  const mob = new Set()
+  let portrait = 0, landscape = 0
+  for (let sd = 1; sd <= 120; sd++) for (const b of dealOf('mobile', sd, 0, {head: 1, text: 0, image: 6, video: 0, sketches: 0}).boxes) if (b.kind === 'image') { mob.add(Math.round((b.h / b.w) * 10)); if (b.h > b.w) portrait++; if (b.h < b.w) landscape++ }
+  check('on Mobile pictures are portrait, landscape and square blocks', portrait > 20 && landscape > 20 && mob.size >= 3, `${portrait} portrait ${landscape} landscape ${mob.size} shapes`)
+  let offImg = 0
+  for (let sd = 1; sd <= 120; sd++) { const lay = dealOf('mobile', sd, 0, {head: 1, text: 0, image: 6, video: 0, sketches: 0}); lay.boxes.forEach((b, i) => { if (L.isOff(lay, L.LATTICES.mobile, i)) offImg++ }) }
+  check('Mobile picture blocks sit on the row grid (never off)', offImg === 0, `${offImg}`)
 }
 
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }

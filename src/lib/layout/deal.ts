@@ -16,6 +16,11 @@ const MIN_TEXT_UNITS = 13 // 120 px at 10 px per unit
 const MAX_ROWS = 120
 const PICTURES: Kind[] = ['image', 'video']
 
+/* [h / w, weight]: 4:5 and 5:4 carry 64 of 100, the rest are the breaks from the rule */
+const ASPECTS: [number, number][] = [
+  [5 / 4, 32], [4 / 5, 32], [1, 8], [2 / 3, 6], [3 / 2, 5], [3 / 4, 4], [4 / 3, 4], [9 / 16, 5], [16 / 9, 4],
+]
+
 const clampRows = (n: number): number => (Number.isFinite(n) ? Math.min(MAX_ROWS, Math.max(2, Math.ceil(n))) : 2)
 
 interface Cand {
@@ -110,8 +115,10 @@ export function deal(input: {
 
   for (const kind of pieces) {
     const pieceSeed = Math.floor(rng() * 2147483647)
-    const wide = rng() < loose * 0.8
-    const tall = rng() < 0.5
+    /* a picture's shape: mostly the site's 4:5 and 5:4, now and then something else (h / w) */
+    let roll = rng() * 100
+    let ratio = 1
+    for (const [r, wt] of ASPECTS) { ratio = r; if ((roll -= wt) < 0) break }
     const hasCaption = PICTURES.includes(kind) && rng() < 0.6
     const rangeRoll = rng()
     const ranges: [number, number][] =
@@ -165,8 +172,9 @@ export function deal(input: {
             h = Math.max(1, Math.round((w * 9) / 16))
             if (squares) rows = Math.max(1, Math.round((k * 9) / 16))
           } else {
-            h = !squares && wide ? (tall ? Math.round((w * 4) / 3) : Math.round((w * 3) / 4)) : w
-            if (squares) rows = k
+            h = Math.max(1, Math.round(w * ratio))
+            /* on Mobile a picture is a block of modules: as many rows as come nearest the shape, never more than one square holds */
+            if (squares) rows = Math.min(l.count, Math.max(1, Math.round((w * ratio + l.gapUnits) / (l.colUnits + l.gapUnits))))
           }
           const need = skyMax(x, w) + GAP
           let y = need
@@ -190,7 +198,8 @@ export function deal(input: {
     let best = pool[0]
     let bestScore = Infinity
     for (const c of pool) {
-      const score = c.y - (used.has(c.y) ? 8 : 0) + rng() * (3 + loose * 14)
+      const shape = kind === 'image' ? Math.abs(c.h / c.w - ratio) * 14 : 0
+      const score = c.y - (used.has(c.y) ? 8 : 0) + shape + rng() * (5 + loose * 14)
       if (score < bestScore) { best = c; bestScore = score }
     }
 

@@ -65,7 +65,6 @@ function isOffBox(layout: Layout, lat: Lattice, boxes: Box[], i: number): boolea
   if (b.kind === 'head') return false
   if (!lat.starts.includes(b.x) || !lat.ends.includes(b.x + b.w)) return true
   if (lat.squareUnits !== null) {
-    if (b.kind === 'image' && b.w !== b.h) return true
     const r = rows(lat, b.layer, layout.headerUnits, b.y + b.h + 1)
     if (r && (!r.starts.includes(b.y) || !r.ends.includes(b.y + b.h))) return true
   }

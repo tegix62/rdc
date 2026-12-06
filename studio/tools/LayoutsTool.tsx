@@ -20,8 +20,8 @@ import {currentLayout, dealWall, initialState, reduce, rerollLayout, removeBox, 
 import type {ViewKey} from '../lib/layoutsModel'
 import {LATTICES} from '../../src/lib/layout/lattices'
 import {calibrate, fitBaselines, placeBaselineGuides} from '../../src/lib/layout/baseline'
-import {INK, GREY, placeholderText, renderLayout, typeStyles} from '../../src/lib/layout/render'
-import type {TypeStyles} from '../../src/lib/layout/render'
+import {INK, GREY, OWN_PLACEHOLDER, TYPE_ROLES, cleanOwnStyles, cleanTypeStyle, placeholderText, renderLayout, typeStyles} from '../../src/lib/layout/render'
+import type {TypeStyle, TypeStyles} from '../../src/lib/layout/render'
 import {parseLayout, serializeLayout} from '../../src/lib/layout/spec'
 import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
 import type {Corner, Edge} from '../../src/lib/layout/edit'
@@ -86,6 +86,22 @@ function measureFromDom(unitPx: number, types: TypeStyles): Measure {
   return m
 }
 
+const OWN_KEY = 'rdc.layouts.ownType'
+const loadOwn = (): TypeStyles => {
+  try { return cleanOwnStyles(JSON.parse(localStorage.getItem(OWN_KEY) ?? 'null')) } catch { return cleanOwnStyles(null) }
+}
+
+/* One number or word in the style table: typed freely, made safe when you leave it. */
+function Cell({value, width, onCommit}: {value: string; width: number; onCommit: (v: string) => void}) {
+  const [v, setV] = useState(value)
+  useEffect(() => setV(value), [value])
+  const done = () => { if (v !== value) onCommit(v); else setV(value) }
+  return (
+    <input value={v} onChange={(e) => setV(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+      style={{width, border: `1px solid ${INK}`, borderRadius: 0, padding: '1px 4px', font: '12px/16px sans-serif', color: INK, background: PAPER, boxSizing: 'border-box'}} />
+  )
+}
+
 function Thumb({layout, selected, onClick}: {layout: Layout; selected: boolean; onClick: () => void}) {
   const lat = LATTICES[layout.latticeId]
   const k = THUMB_W / ((lat.widthUnits + 2) * lat.unitPx)
@@ -107,6 +123,17 @@ function LayoutsTool() {
   const client = useClient({apiVersion: '2024-01-01'})
   const [s, dispatch] = useReducer(reduce, undefined, initialState)
   const [ownType, setOwnType] = useState<Record<number, boolean>>({})
+  const [ownStyles, setOwnStyles] = useState<TypeStyles>(loadOwn)
+  const [typeOpen, setTypeOpen] = useState(false)
+  const setStyle = (role: keyof TypeStyles, field: keyof TypeStyle, raw: string | boolean) => {
+    const next = {...ownStyles, [role]: cleanTypeStyle({...ownStyles[role], [field]: raw}, OWN_PLACEHOLDER[role])}
+    setOwnStyles(next)
+    try { localStorage.setItem(OWN_KEY, JSON.stringify(next)) } catch { /* private mode: it lasts this visit */ }
+  }
+  const resetStyles = () => {
+    setOwnStyles(cleanOwnStyles(null))
+    try { localStorage.removeItem(OWN_KEY) } catch { /* nothing to remove */ }
+  }
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
   const pane = useRef<HTMLDivElement>(null)
@@ -122,7 +149,8 @@ function LayoutsTool() {
   const sx = s.view.mirror ? -1 : 1 // a mirrored view reads the pointer backwards
   const sy = s.view.flip ? -1 : 1
   const source = ownType[s.selected] ? 'own' : 'site'
-  const types = typeStyles(source)
+  const types = typeStyles(source, ownStyles)
+  const ownKey = JSON.stringify(ownStyles)
 
   const deal = () => {
     const m = measureFromDom(lattice.unitPx, typeStyles('site'))
@@ -186,7 +214,7 @@ function LayoutsTool() {
       placeBaselineGuides(pane.current, lattice.unitPx, offset)
     }
     /* once measured, fit at once so type does not jump while a box is dragged */
-    const key = `${lattice.id}:${source}`
+    const key = `${lattice.id}:${source}:${source === 'own' ? ownKey : ''}`
     if (offsetRef.current && offsetRef.current.key === key) fit(offsetRef.current.offset)
     document.fonts.ready.then(() => {
       if (!live || !pane.current) return
@@ -195,7 +223,7 @@ function LayoutsTool() {
       fit(offset)
     })
     return () => { live = false }
-  }, [html, lattice.unitPx, s.view.values, source])
+  }, [html, lattice.unitPx, s.view.values, source, ownKey])
 
   useEffect(() => { setNote(''); setSel(null) }, [s.selected, s.wall])
 
@@ -324,6 +352,7 @@ function LayoutsTool() {
                 <span style={{...label, marginLeft: 16, width: 32}}>Type</span>
                 <button style={btn(source === 'site')} onClick={() => setOwnType({...ownType, [s.selected]: false})}>Site</button>
                 <button style={btn(source === 'own')} onClick={() => setOwnType({...ownType, [s.selected]: true})}>Own</button>
+                <button style={btn(typeOpen)} onClick={() => setTypeOpen(!typeOpen)}>Edit</button>
                 <button disabled={sel === null} style={{...btn(sel !== null && !!current.boxes[sel]?.locked, sel === null), marginLeft: 16}} onClick={() => sel !== null && dispatch({type: 'toggleLock', box: sel})}>Lock</button>
                 <button style={btn()} onClick={reroll}>Reroll</button>
                 <span style={{...label, marginLeft: 16, width: 24}}>Add</span>
@@ -340,6 +369,26 @@ function LayoutsTool() {
                 {openedFrom !== undefined && s.keptIds[openedFrom] && <button style={btn(false, saving)} onClick={() => keep(true)}>Keep as new</button>}
                 {note && <span style={{marginLeft: 8}}>{note}</span>}
               </div>
+              {typeOpen && (
+                <div data-type-editor style={{border: `1px solid ${INK}`, padding: 6, marginBottom: 8, maxWidth: 640}}>
+                  <div style={{display: 'flex', alignItems: 'center', marginBottom: 4}}>
+                    <span style={{width: 72}} />
+                    <span style={{width: 220}}>Family</span><span style={{width: 52}}>Size</span><span style={{width: 52}}>Leading</span><span style={{width: 52}}>Weight</span><span style={{width: 40}}>Caps</span><span style={{width: 52}}>Tracking</span>
+                  </div>
+                  {TYPE_ROLES.map((role) => (
+                    <div key={role} style={{display: 'flex', alignItems: 'center', marginBottom: 4}}>
+                      <span style={{width: 72}}>{role[0].toUpperCase() + role.slice(1)}</span>
+                      <span style={{width: 220}}><Cell value={ownStyles[role].family} width={212} onCommit={(v) => setStyle(role, 'family', v)} /></span>
+                      <span style={{width: 52}}><Cell value={String(ownStyles[role].sizePx)} width={44} onCommit={(v) => setStyle(role, 'sizePx', v)} /></span>
+                      <span style={{width: 52}}><Cell value={String(ownStyles[role].leadingUnits)} width={44} onCommit={(v) => setStyle(role, 'leadingUnits', v)} /></span>
+                      <span style={{width: 52}}><Cell value={String(ownStyles[role].weight)} width={44} onCommit={(v) => setStyle(role, 'weight', v)} /></span>
+                      <span style={{width: 40}}><button style={btn(ownStyles[role].caps)} onClick={() => setStyle(role, 'caps', !ownStyles[role].caps)}>Aa</button></span>
+                      <span style={{width: 52}}><Cell value={String(ownStyles[role].trackingEm)} width={44} onCommit={(v) => setStyle(role, 'trackingEm', v)} /></span>
+                    </div>
+                  ))}
+                  <button style={btn()} onClick={resetStyles}>Reset styles</button>
+                </div>
+              )}
               {current.unplaced && Object.keys(current.unplaced).length > 0 && (
                 <div style={{border: `1px solid ${INK}`, padding: '2px 6px', marginBottom: 8}}>
                   Not placed: {Object.entries(current.unplaced).map(([k, n]) => `${n} ${k}`).join(', ')}

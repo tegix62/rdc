@@ -537,5 +537,18 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('opening a kept layout from another lattice switches to it and starts a fresh wall', other.lattice === 'mobile' && other.wall.length === 1 && other.selected === 0)
 }
 
+/* Own type styles */
+{
+  const base = L.OWN_PLACEHOLDER.body
+  const c = L.cleanTypeStyle({family: "Foo\";}<script>", sizePx: 9999, leadingUnits: 2.6, weight: 5, caps: 'yes', trackingEm: -5}, base)
+  check('a style is clamped and its family cannot end the attribute or the rule', c.sizePx === 200 && c.leadingUnits === 3 && c.weight === 100 && c.caps === base.caps && c.trackingEm === -0.2 && !/[;{}<>"]/.test(c.family) && c.family.startsWith('Foo'))
+  check('a blank or missing field falls back to the base', L.cleanTypeStyle({family: '  ', sizePx: ''}, base).family === base.family && L.cleanTypeStyle(null, base).sizePx === base.sizePx && L.cleanTypeStyle({sizePx: 'abc'}, base).sizePx === base.sizePx)
+  const all = L.cleanOwnStyles({body: {sizePx: 11, family: 'Test Sans'}})
+  check('a partial saved list is made whole', all.body.sizePx === 11 && all.body.family === 'Test Sans' && all.display.sizePx === L.OWN_PLACEHOLDER.display.sizePx && all.caption.leadingUnits === 1)
+  check('junk saved values give the placeholder list', JSON.stringify(L.cleanOwnStyles('x')) === JSON.stringify(L.OWN_PLACEHOLDER) && JSON.stringify(L.cleanOwnStyles(null)) === JSON.stringify(L.OWN_PLACEHOLDER))
+  const html = L.renderLayout(L.dealWall(L.initialState(), measure, 5, 1)[0], L.LATTICES.mobile, {types: L.typeStyles('own', all)})
+  check('own styles reach the rendered page', /Test Sans/.test(html))
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

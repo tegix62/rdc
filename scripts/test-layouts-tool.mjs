@@ -46,6 +46,7 @@ page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
 await page.addInitScript(() => { let n = 0.1234; Math.random = () => { n = (n * 9301 + 0.49297) % 1; return n } })
 await page.setContent('<body style="margin:0"><div id=app></div>')
+await page.evaluate(() => { const m = new Map(); const fake = {getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k)}; try { Object.defineProperty(window, 'localStorage', {get: () => fake, configurable: true}) } catch { Object.defineProperty(Window.prototype, 'localStorage', {get: () => fake, configurable: true}) } }) // a page set from a string has no storage of its own
 await page.evaluate(() => { window.__stored = [{_id: 'old1', spec: JSON.stringify({v: 1, latticeId: 'six', seed: 1, loose: 0, amount: 'some', inventory: {head: 0, text: 0, image: 1, video: 0, sketches: 0}, boxes: [{kind: 'image', x: 0, y: 10, w: 18, h: 18, layer: 0, cols: 2}], headerUnits: 10, heightUnits: 68, unplaced: {}})}, {_id: 'bad', spec: 'nope'}] })
 await page.addScriptTag({content: bundle})
 await page.waitForTimeout(200)
@@ -125,7 +126,7 @@ if (moved) {
     await drag(`[data-handle="br"]`, 50, 50)
     const after = await boxRect(im.i)
     if (after.w !== before.w) {
-      ok = after.x === before.x && after.y === before.y && Math.abs(after.w / after.h - before.w / before.h) < 0.6 && EDGES.includes((after.x + after.w) / 10)
+      ok = after.x === before.x && after.y === before.y && (Math.abs(after.w / after.h - before.w / before.h) < 0.6 || after.h < (after.w * before.h) / before.w) /* or a neighbour stopped it short */ && EDGES.includes((after.x + after.w) / 10)
       check('the corner handle scales a picture from the opposite corner, keeping its shape', ok, `${before.w}x${before.h} -> ${after.w}x${after.h}`)
       await page.getByRole('button', {name: 'Reset', exact: true}).click()
       break
@@ -189,6 +190,26 @@ await page.getByRole('button', {name: 'Mirror', exact: true}).click()
   await page.getByRole('button', {name: 'Reference', exact: true}).click()
   await page.getByRole('button', {name: 'Clear', exact: true}).click()
   check('Clear removes it', (await page.locator('[data-reference]').count()) === 0 && (await page.getByRole('button', {name: 'Clear', exact: true}).count()) === 0)
+}
+{
+  await page.getByRole('button', {name: 'Own', exact: true}).click()
+  await page.getByRole('button', {name: 'Edit', exact: true}).click()
+  const rowsN = await page.locator('[data-type-editor] input').count()
+  check('the style editor lists five roles of family, size, leading, weight and tracking', rowsN === 25, `${rowsN}`)
+  const famInput = page.locator('[data-type-editor] input').nth(15) // body family
+  await famInput.fill("Test Face\";}")
+  await famInput.press('Enter')
+  const sizeInput = page.locator('[data-type-editor] input').nth(16)
+  await sizeInput.fill('9999')
+  await sizeInput.press('Enter')
+  await page.waitForTimeout(200)
+  const st = await page.evaluate(() => JSON.parse(localStorage.getItem('rdc.layouts.ownType')))
+  check('typed styles are made safe and clamped, and saved in this browser', st.body.sizePx === 200 && !/[;{}"]/.test(st.body.family) && st.body.family.startsWith('Test Face'), JSON.stringify(st.body))
+  check('the working pane sets its text in the new family', await page.evaluate(() => /Test Face/.test(document.querySelector('[data-pane] div[style*="font-family"]')?.getAttribute('style') ?? '')))
+  await page.getByRole('button', {name: 'Reset styles', exact: true}).click()
+  check('Reset styles forgets them', await page.evaluate(() => localStorage.getItem('rdc.layouts.ownType') === null))
+  await page.getByRole('button', {name: 'Edit', exact: true}).click()
+  await page.getByRole('button', {name: 'Site', exact: true}).click()
 }
 {
   const cur = await all()

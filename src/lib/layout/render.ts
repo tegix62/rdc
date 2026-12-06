@@ -32,13 +32,44 @@ const SITE: TypeStyles = {
   caption: {family: "'Gothic A1',sans-serif", sizePx: 8, leadingUnits: 1, weight: 400, caps: false, trackingEm: 0},
 }
 
-/* Plainly placeholder: Chris defines his own list in plan 2. */
-const OWN_PLACEHOLDER: TypeStyles = {
+/* Plainly placeholder until Chris sets his own list in the tool. */
+export const OWN_PLACEHOLDER: TypeStyles = {
   display: {family: "'Courier New',monospace", sizePx: 48, leadingUnits: 5, weight: 700, caps: true, trackingEm: 0},
   headline: {family: "'Courier New',monospace", sizePx: 24, leadingUnits: 3, weight: 700, caps: true, trackingEm: 0},
   deck: {family: "'Courier New',monospace", sizePx: 16, leadingUnits: 2, weight: 400, caps: false, trackingEm: 0},
   body: {family: "'Courier New',monospace", sizePx: 12, leadingUnits: 2, weight: 400, caps: false, trackingEm: 0},
   caption: {family: "'Courier New',monospace", sizePx: 10, leadingUnits: 1, weight: 400, caps: false, trackingEm: 0},
+}
+
+export const TYPE_ROLES = ['display', 'headline', 'deck', 'body', 'caption'] as const
+
+const num = (v: unknown, lo: number, hi: number, fallback: number, whole = false): number => {
+  const n = typeof v === 'number' ? v : Number(v)
+  if (!Number.isFinite(n) || (typeof v === 'string' && v.trim() === '')) return fallback
+  const c = Math.min(hi, Math.max(lo, n))
+  return whole ? Math.round(c) : c
+}
+
+/** One style made safe to put in a style attribute: numbers clamped, the family stripped of anything that could end the attribute or the rule. */
+export function cleanTypeStyle(raw: Partial<Record<keyof TypeStyle, unknown>> | null | undefined, base: TypeStyle): TypeStyle {
+  const r = raw ?? {}
+  const family = typeof r.family === 'string' ? r.family.replace(/[;{}<>"\\]/g, '').trim().slice(0, 120) : ''
+  return {
+    family: family || base.family,
+    sizePx: num(r.sizePx, 4, 200, base.sizePx),
+    leadingUnits: num(r.leadingUnits, 1, 60, base.leadingUnits, true),
+    weight: num(r.weight, 100, 900, base.weight, true),
+    caps: typeof r.caps === 'boolean' ? r.caps : base.caps,
+    trackingEm: num(r.trackingEm, -0.2, 1, base.trackingEm),
+  }
+}
+
+/** A saved or typed list of styles, any part of it, made whole and safe. */
+export function cleanOwnStyles(raw: unknown): TypeStyles {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>
+  const out = {} as TypeStyles
+  for (const k of TYPE_ROLES) out[k] = cleanTypeStyle(o[k], OWN_PLACEHOLDER[k])
+  return out
 }
 
 export function typeStyles(source: 'site' | 'own', own?: TypeStyles): TypeStyles {

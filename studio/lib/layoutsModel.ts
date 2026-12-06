@@ -1,0 +1,80 @@
+/*
+  The Layouts tool's state, with no React in it so scripts/test-layout-core.mjs
+  can check it. The tool deals the wall (chance, with real text measured in
+  the browser) and hands it to `deal`; everything else is a pure reducer.
+*/
+import {deal} from '../../src/lib/layout/deal'
+import {LATTICES} from '../../src/lib/layout/lattices'
+import {normalizeInventory} from '../../src/lib/layout/rng'
+import type {Inventory, Kind, Lattice, Layout, Measure, TextAmount} from '../../src/lib/layout/types'
+
+export type ViewKey = 'baseline' | 'columns' | 'values' | 'mirror' | 'flip'
+
+export interface State {
+  lattice: Lattice['id']
+  inventory: Inventory
+  loose: number
+  amount: TextAmount
+  wall: Layout[]
+  selected: number
+  view: Record<ViewKey, boolean>
+  kept: Layout[]
+}
+
+export type Action =
+  | {type: 'setLattice'; id: Lattice['id']}
+  | {type: 'step'; kind: Kind; delta: number}
+  | {type: 'setLoose'; value: number}
+  | {type: 'setAmount'; amount: TextAmount}
+  | {type: 'deal'; wall: Layout[]}
+  | {type: 'select'; index: number}
+  | {type: 'toggle'; key: ViewKey}
+  | {type: 'keep'}
+  | {type: 'unkeep'; index: number}
+
+export const initialState = (): State => ({
+  lattice: 'mobile',
+  inventory: {head: 1, text: 2, image: 4, video: 0, sketches: 0},
+  loose: 0,
+  amount: 'some',
+  wall: [],
+  selected: 0,
+  view: {baseline: false, columns: true, values: false, mirror: false, flip: false},
+  kept: [],
+})
+
+export function reduce(s: State, a: Action): State {
+  switch (a.type) {
+    case 'setLattice':
+      return {...s, lattice: a.id, wall: [], selected: 0}
+    case 'step': {
+      const by = a.kind === 'sketches' ? 4 : 1
+      return {...s, inventory: normalizeInventory({...s.inventory, [a.kind]: s.inventory[a.kind] + a.delta * by})}
+    }
+    case 'setLoose':
+      return {...s, loose: Math.min(1, Math.max(0, a.value))}
+    case 'setAmount':
+      return {...s, amount: a.amount}
+    case 'deal':
+      return {...s, wall: a.wall, selected: 0}
+    case 'select':
+      return a.index >= 0 && a.index < s.wall.length ? {...s, selected: a.index} : s
+    case 'toggle':
+      return {...s, view: {...s.view, [a.key]: !s.view[a.key]}}
+    case 'keep': {
+      const l = s.wall[s.selected]
+      return l ? {...s, kept: [...s.kept, JSON.parse(JSON.stringify(l)) as Layout]} : s
+    }
+    case 'unkeep':
+      return {...s, kept: s.kept.filter((_, i) => i !== a.index)}
+  }
+}
+
+/** A wall of layouts dealt from consecutive seeds; the same counts, lattice and dials throughout. */
+export function dealWall(s: State, measure: Measure, baseSeed: number, count: number): Layout[] {
+  const out: Layout[] = []
+  for (let i = 0; i < count; i++) {
+    out.push(deal({lattice: LATTICES[s.lattice], inventory: s.inventory, seed: baseSeed + i, loose: s.loose, amount: s.amount, measure}))
+  }
+  return out
+}

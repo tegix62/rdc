@@ -23,7 +23,7 @@ await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'core.mjs')
 await build({
   stdin: {
-    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts';`,
+    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './studio/lib/layoutsModel.ts';`,
     resolveDir: root, loader: 'ts',
   },
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
@@ -212,6 +212,32 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   }
   check('assertNoAssetRefs passes for dealt layouts', !thrown(() => { for (const id of ids) for (let s = 1; s <= 50; s++) L.assertNoAssetRefs(dealOf(id, s, 0.6)) }))
   check('serializeLayout refuses an asset ref', thrown(() => L.serializeLayout(dirty('image-abc123-800x600-jpg'))))
+}
+
+/* Task 7: the Layouts tool's state */
+{
+  const s0 = L.initialState()
+  const step = (s, kind, delta) => L.reduce(s, {type: 'step', kind, delta})
+  check('stepping Header below 0 stays 0', step(step(s0, 'head', -1), 'head', -1).inventory.head === 0 && step(s0, 'head', -5).inventory.head === 0)
+  check('Sketches step by 4', step(L.reduce(s0, {type: 'step', kind: 'sketches', delta: 0}), 'sketches', 1).inventory.sketches === 4 &&
+    step(step(s0, 'sketches', 1), 'sketches', 1).inventory.sketches === 8 && step(step(s0, 'sketches', 1), 'sketches', -1).inventory.sketches === 0)
+  check('other kinds step by 1', step(s0, 'image', 1).inventory.image === s0.inventory.image + 1)
+  check('counts stop at 60', step({...s0, inventory: {...s0.inventory, image: 60}}, 'image', 1).inventory.image === 60)
+  const wall = L.dealWall({...s0, inventory: {head: 1, text: 2, image: 3, video: 0, sketches: 0}}, measure, 100, 6)
+  const s1 = L.reduce(s0, {type: 'deal', wall})
+  check('deal carries the new wall and selects the first', s1.wall.length === 6 && s1.selected === 0)
+  check('setLattice clears the wall', L.reduce(s1, {type: 'setLattice', id: 'six'}).wall.length === 0 && L.reduce(s1, {type: 'setLattice', id: 'six'}).lattice === 'six')
+  const s2 = L.reduce(s1, {type: 'select', index: 2})
+  const s3 = L.reduce(s2, {type: 'keep'})
+  const t3 = L.reduce(s3, {type: 'toggle', key: 'mirror'})
+  check('toggle mirror leaves wall, selected and kept alone', t3.view.mirror === true && t3.wall === s3.wall && t3.selected === s3.selected && t3.kept === s3.kept)
+  check('toggle flips the view key back', L.reduce(t3, {type: 'toggle', key: 'mirror'}).view.mirror === false)
+  check('keep appends a copy of the selected layout', s3.kept.length === 1 && same(s3.kept[0], s3.wall[2]) && s3.kept[0] !== s3.wall[2])
+  check('unkeep removes it', L.reduce(s3, {type: 'unkeep', index: 0}).kept.length === 0)
+  check('keep with an empty wall does nothing', L.reduce(s0, {type: 'keep'}).kept.length === 0)
+  const z = L.dealWall({...s0, inventory: {head: 0, text: 0, image: 0, video: 0, sketches: 0}}, measure, 5, 8)
+  check('the all-zero inventory deals a wall of empty layouts', z.length === 8 && z.every((l) => l.boxes.length === 0))
+  check('dealWall is deterministic and the layouts differ in seed', same(L.dealWall(s0, measure, 9, 4), L.dealWall(s0, measure, 9, 4)) && new Set(L.dealWall(s0, measure, 9, 4).map((l) => l.seed)).size === 4)
 }
 
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }

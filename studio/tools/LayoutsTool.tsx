@@ -1,0 +1,239 @@
+/*
+  Layouts: count the pieces, pick a lattice, deal a wall, keep what you like.
+
+  An exploration instrument. The wall is seeded chance over the lattice and
+  the counts; nothing here scores or ranks a layout. Placeholder content only
+  (plan 1): a kept layout is saved as a `layout` document holding its box
+  list, and the save refuses anything that looks like an asset reference,
+  because this dataset is public.
+
+  Plain elements, not @sanity/ui: square edges, 1px rules, solid ink and
+  flat grey, no transparency.
+
+  Runs as the person signed in to Studio - no token.
+*/
+import {useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState} from 'react'
+import type {CSSProperties} from 'react'
+import {useClient} from 'sanity'
+import {dealWall, initialState, reduce} from '../lib/layoutsModel'
+import type {ViewKey} from '../lib/layoutsModel'
+import {LATTICES} from '../../src/lib/layout/lattices'
+import {calibrate, fitBaselines} from '../../src/lib/layout/baseline'
+import {INK, GREY, renderLayout, typeStyles} from '../../src/lib/layout/render'
+import type {TypeStyles} from '../../src/lib/layout/render'
+import {serializeLayout} from '../../src/lib/layout/spec'
+import type {Kind, Layout, Measure, TextAmount} from '../../src/lib/layout/types'
+
+const PAPER = '#ffffff'
+const WALL_COUNT = 12
+const THUMB_W = 172
+
+const KINDS: {kind: Kind; label: string}[] = [
+  {kind: 'head', label: 'Header'},
+  {kind: 'text', label: 'Text'},
+  {kind: 'image', label: 'Image'},
+  {kind: 'video', label: 'Video'},
+  {kind: 'sketches', label: 'Sketches'},
+]
+const AMOUNTS: {id: TextAmount; label: string}[] = [
+  {id: 'little', label: 'Little'},
+  {id: 'some', label: 'Some'},
+  {id: 'lots', label: 'Lots'},
+]
+const VIEWS: {key: ViewKey; label: string}[] = [
+  {key: 'baseline', label: 'Baseline'},
+  {key: 'columns', label: 'Columns'},
+  {key: 'values', label: 'Values'},
+  {key: 'mirror', label: 'Mirror'},
+  {key: 'flip', label: 'Flip'},
+]
+
+const btn = (on = false, off = false): CSSProperties => ({
+  border: `1px solid ${INK}`, background: on ? INK : PAPER, color: on ? PAPER : INK,
+  padding: '2px 8px', font: '12px/18px sans-serif', cursor: off ? 'default' : 'pointer', borderRadius: 0,
+  marginRight: -1, ...(off ? {borderColor: GREY, color: GREY} : {}),
+})
+const row: CSSProperties = {display: 'flex', alignItems: 'center', marginBottom: 8}
+const label: CSSProperties = {font: '12px/18px sans-serif', color: INK, width: 72}
+
+const LOREM = 'Placeholder text sets the measure and the colour of the page. It stands where real copy will go. '
+
+/* A Measure that asks the browser: the placeholder text, set in the site's styles, in a hidden element. */
+function measureFromDom(unitPx: number, types: TypeStyles): Measure {
+  const host = document.createElement('div')
+  host.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden'
+  document.body.appendChild(host)
+  const rows = (w: number, t: typeof types.body, text: string, cols = 1) => {
+    host.style.width = `${w * unitPx}px`
+    host.style.cssText += `;font-family:${t.family};font-size:${t.sizePx}px;line-height:${t.leadingUnits * unitPx}px;font-weight:${t.weight};column-count:${cols};column-gap:${2 * unitPx}px`
+    host.textContent = text
+    return host.getBoundingClientRect().height / unitPx
+  }
+  const m: Measure = {
+    textRows(w, cols, amount, seed) {
+      const base = {little: 300, some: 900, lots: 2400}[amount]
+      const chars = Math.round(base * (0.7 + 0.6 * ((seed % 100) / 100)))
+      return rows(w, types.body, LOREM.repeat(Math.ceil(chars / LOREM.length)).slice(0, chars))
+    },
+    headRows: (w, size) => rows(w, size >= 3 ? types.display : types.headline, 'Placeholder headline'),
+    captionRows: (w) => rows(w, types.caption, 'Placeholder caption'),
+  }
+  ;(m as Measure & {dispose?: () => void}).dispose = () => host.remove()
+  return m
+}
+
+function Thumb({layout, selected, onClick}: {layout: Layout; selected: boolean; onClick: () => void}) {
+  const lat = LATTICES[layout.latticeId]
+  const k = THUMB_W / (lat.widthUnits * lat.unitPx)
+  const html = useMemo(() => renderLayout(layout, lat, {types: typeStyles('site'), vals: true}), [layout, lat])
+  const h = layout.heightUnits * lat.unitPx * k
+  return (
+    <div
+      onClick={onClick}
+      style={{breakInside: 'avoid', width: THUMB_W, height: h, overflow: 'hidden', cursor: 'pointer', boxSizing: 'border-box',
+        border: `1px solid ${selected ? INK : GREY}`, outline: selected ? `1px solid ${INK}` : 'none', outlineOffset: -2, background: PAPER}}
+    >
+      <div style={{transform: `scale(${k})`, transformOrigin: '0 0', width: lat.widthUnits * lat.unitPx}} dangerouslySetInnerHTML={{__html: html}} />
+    </div>
+  )
+}
+
+function LayoutsTool() {
+  const client = useClient({apiVersion: '2024-01-01'})
+  const [s, dispatch] = useReducer(reduce, undefined, initialState)
+  const [ownType, setOwnType] = useState<Record<number, boolean>>({})
+  const [note, setNote] = useState('')
+  const pane = useRef<HTMLDivElement>(null)
+
+  const lattice = LATTICES[s.lattice]
+  const current = s.wall[s.selected]
+  const source = ownType[s.selected] ? 'own' : 'site'
+  const types = typeStyles(source)
+
+  const deal = () => {
+    const m = measureFromDom(lattice.unitPx, typeStyles('site'))
+    const wall = dealWall(s, m, Math.floor(Math.random() * 1e9), WALL_COUNT)
+    ;(m as Measure & {dispose?: () => void}).dispose?.()
+    setOwnType({})
+    dispatch({type: 'deal', wall})
+  }
+
+  const html = useMemo(
+    () => current && renderLayout(current, lattice, {types, vals: s.view.values, guides: s.view.columns, baseline: s.view.baseline, mirror: s.view.mirror, flip: s.view.flip}),
+    [current, lattice, types, s.view],
+  )
+
+  /* After the fonts are in, put every first baseline on the grid. */
+  useLayoutEffect(() => {
+    const el = pane.current
+    if (!el || !html || s.view.values) return
+    let live = true
+    document.fonts.ready.then(() => {
+      if (!live || !pane.current) return
+      const offset = calibrate(pane.current, lattice.unitPx)
+      fitBaselines(pane.current, lattice.unitPx, offset, 1)
+    })
+    return () => { live = false }
+  }, [html, lattice.unitPx, s.view.values])
+
+  useEffect(() => { setNote('') }, [s.selected])
+
+  const keep = async () => {
+    if (!current) return
+    dispatch({type: 'keep'})
+    try {
+      await client.create({_type: 'layout', title: `${lattice.name} ${current.seed}`, latticeId: current.latticeId, spec: serializeLayout(current)})
+      setNote('Kept.')
+    } catch (e) {
+      setNote(`Not saved: ${(e as Error).message}`)
+    }
+  }
+
+  const body = types.body
+  return (
+    <div style={{padding: 16, color: INK, font: '12px/18px sans-serif', maxWidth: 1200}}>
+      <div style={row}>
+        <span style={label}>Pieces</span>
+        {KINDS.map(({kind, label: l}) => (
+          <span key={kind} style={{display: 'inline-flex', alignItems: 'center', marginRight: 14}}>
+            <span style={{marginRight: 4}}>{l}</span>
+            <button style={btn(false, s.inventory[kind] === 0)} onClick={() => dispatch({type: 'step', kind, delta: -1})}>-</button>
+            <span style={{border: `1px solid ${INK}`, padding: '2px 6px', minWidth: 22, textAlign: 'center', marginRight: -1}}>{s.inventory[kind]}</span>
+            <button style={btn()} onClick={() => dispatch({type: 'step', kind, delta: 1})}>+</button>
+          </span>
+        ))}
+      </div>
+      <div style={row}>
+        <span style={label}>Lattice</span>
+        {(['mobile', 'six', 'rail'] as const).map((id) => (
+          <button key={id} style={btn(s.lattice === id)} onClick={() => dispatch({type: 'setLattice', id})}>{LATTICES[id].name}</button>
+        ))}
+        <span style={{...label, marginLeft: 24, width: 80}}>Text amount</span>
+        {AMOUNTS.map((a) => (
+          <button key={a.id} style={btn(s.amount === a.id)} onClick={() => dispatch({type: 'setAmount', amount: a.id})}>{a.label}</button>
+        ))}
+        <span style={{...label, marginLeft: 24, width: 44}}>Loose</span>
+        <input type="range" min={0} max={100} value={Math.round(s.loose * 100)} onChange={(e) => dispatch({type: 'setLoose', value: Number(e.target.value) / 100})} />
+        <span style={{width: 28, marginLeft: 6}}>{Math.round(s.loose * 100)}</span>
+        <button style={{...btn(true), marginLeft: 24}} onClick={deal}>Deal</button>
+      </div>
+
+      <div style={{display: 'flex', alignItems: 'flex-start'}}>
+        <div style={{width: THUMB_W * 3, columnCount: 3, columnGap: 0, flex: 'none', marginRight: 16}}>
+          {s.wall.map((l, i) => (
+            <Thumb key={`${l.seed}-${i}`} layout={l} selected={i === s.selected} onClick={() => dispatch({type: 'select', index: i})} />
+          ))}
+          {s.wall.length === 0 && <div style={{border: `1px solid ${GREY}`, padding: 8, color: INK}}>Count the pieces, then Deal.</div>}
+        </div>
+
+        <div style={{flex: 'none'}}>
+          {current ? (
+            <>
+              <div style={row}>
+                {VIEWS.map((v) => (
+                  <button key={v.key} style={btn(s.view[v.key])} onClick={() => dispatch({type: 'toggle', key: v.key})}>{v.label}</button>
+                ))}
+                <span style={{...label, marginLeft: 16, width: 32}}>Type</span>
+                <button style={btn(source === 'site')} onClick={() => setOwnType({...ownType, [s.selected]: false})}>Site</button>
+                <button style={btn(source === 'own')} onClick={() => setOwnType({...ownType, [s.selected]: true})}>Own</button>
+                <button style={{...btn(true), marginLeft: 16}} onClick={keep}>Keep</button>
+                {note && <span style={{marginLeft: 8}}>{note}</span>}
+              </div>
+              {current.unplaced && Object.keys(current.unplaced).length > 0 && (
+                <div style={{border: `1px solid ${INK}`, padding: '2px 6px', marginBottom: 8}}>
+                  Not placed: {Object.entries(current.unplaced).map(([k, n]) => `${n} ${k}`).join(', ')}
+                </div>
+              )}
+              <div
+                ref={pane}
+                style={{position: 'relative', border: `1px solid ${GREY}`, fontFamily: body.family, fontSize: body.sizePx,
+                  lineHeight: `${body.leadingUnits * lattice.unitPx}px`, fontWeight: body.weight, width: lattice.widthUnits * lattice.unitPx}}
+                dangerouslySetInnerHTML={{__html: html ?? ''}}
+              />
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      {s.kept.length > 0 && (
+        <div style={{marginTop: 16}}>
+          <div style={{marginBottom: 4}}>Kept</div>
+          <div style={{display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap'}}>
+            {s.kept.map((l, i) => (
+              <div key={i} style={{position: 'relative'}}>
+                <Thumb layout={l} selected={false} onClick={() => undefined} />
+                <button style={{...btn(), position: 'absolute', right: 0, top: 0}} onClick={() => dispatch({type: 'unkeep', index: i})}>x</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export const layoutsTool = {
+  name: 'layouts',
+  title: 'Layouts',
+  component: LayoutsTool,
+}

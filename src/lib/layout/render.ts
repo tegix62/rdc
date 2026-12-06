@@ -32,13 +32,13 @@ const SITE: TypeStyles = {
   caption: {family: "'Gothic A1',sans-serif", sizePx: 8, leadingUnits: 1, weight: 400, caps: false, trackingEm: 0},
 }
 
-/* Plainly placeholder until Chris sets his own list in the tool. */
+/* Starting point for Chris's own list: Gothic A1 throughout, sized a little larger than the site; he edits it in the tool. */
 export const OWN_PLACEHOLDER: TypeStyles = {
-  display: {family: "'Courier New',monospace", sizePx: 48, leadingUnits: 5, weight: 700, caps: true, trackingEm: 0},
-  headline: {family: "'Courier New',monospace", sizePx: 24, leadingUnits: 3, weight: 700, caps: true, trackingEm: 0},
-  deck: {family: "'Courier New',monospace", sizePx: 16, leadingUnits: 2, weight: 400, caps: false, trackingEm: 0},
-  body: {family: "'Courier New',monospace", sizePx: 12, leadingUnits: 2, weight: 400, caps: false, trackingEm: 0},
-  caption: {family: "'Courier New',monospace", sizePx: 10, leadingUnits: 1, weight: 400, caps: false, trackingEm: 0},
+  display: {family: "'Gothic A1',sans-serif", sizePx: 48, leadingUnits: 5, weight: 700, caps: true, trackingEm: 0},
+  headline: {family: "'Gothic A1',sans-serif", sizePx: 24, leadingUnits: 3, weight: 700, caps: true, trackingEm: 0},
+  deck: {family: "'Gothic A1',sans-serif", sizePx: 16, leadingUnits: 2, weight: 400, caps: false, trackingEm: 0},
+  body: {family: "'Gothic A1',sans-serif", sizePx: 12, leadingUnits: 2, weight: 400, caps: false, trackingEm: 0},
+  caption: {family: "'Gothic A1',sans-serif", sizePx: 10, leadingUnits: 1, weight: 400, caps: false, trackingEm: 0},
 }
 
 export const TYPE_ROLES = ['display', 'headline', 'deck', 'body', 'caption'] as const

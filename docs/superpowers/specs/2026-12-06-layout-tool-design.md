@@ -446,3 +446,6 @@ The dealer also prefers candidates whose snapped shape is closest to the one
 rolled. Ruling: a non-square picture on Mobile is on the lattice if both its
 edges sit on the layer's rows (the earlier "Mobile pictures are squares" rule
 is dropped).
+
+Default lattice (built): the Default button marks the current lattice, kept in
+this browser; the tool opens on it once the saved lattices have loaded.

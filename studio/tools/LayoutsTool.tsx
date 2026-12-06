@@ -82,6 +82,8 @@ function measureFromDom(unitPx: number, types: TypeStyles): Measure {
 }
 
 const OWN_KEY = 'rdc.layouts.ownType'
+const DEFAULT_KEY = 'rdc.layouts.defaultLattice'
+const loadDefault = (): string | null => { try { return localStorage.getItem(DEFAULT_KEY) } catch { return null } }
 const loadOwn = (): TypeStyles => {
   try { return cleanOwnStyles(JSON.parse(localStorage.getItem(OWN_KEY) ?? 'null')) } catch { return cleanOwnStyles(null) }
 }
@@ -127,6 +129,12 @@ function LayoutsTool() {
 
   const lattice = latticeOf(s, s.lattice)
   const [latOpen, setLatOpen] = useState(false)
+  const [defaultId, setDefaultId] = useState<string | null>(loadDefault)
+  const opened = useRef(false)
+  const makeDefault = () => {
+    setDefaultId(s.lattice)
+    try { localStorage.setItem(DEFAULT_KEY, s.lattice) } catch { /* it lasts this visit */ }
+  }
   const current = currentLayout(s)
   const [sel, setSel] = useState<number | null>(null)
   const drag = useRef<{mode: 'move' | Edge | Corner; x: number; y: number; base: Layout; index: number; wall: number; moved: boolean} | null>(null)
@@ -224,6 +232,11 @@ function LayoutsTool() {
           try { out.push(buildLattice(cleanLatticeSpec({...JSON.parse(r.spec ?? ''), id: r._id}))) } catch { /* skip */ }
         }
         dispatch({type: 'setCustom', lattices: out})
+        if (!opened.current) {
+          opened.current = true
+          const d = loadDefault()
+          if (d && (LATTICES[d] || out.some((l) => l.id === d))) dispatch({type: 'setLattice', id: d})
+        }
       })
       .catch(() => undefined)
     return () => { live = false }
@@ -338,7 +351,8 @@ function LayoutsTool() {
         {[...(['mobile', 'six', 'rail'] as const).map((id) => LATTICES[id]), ...Object.values(s.custom)].map((l) => (
           <button key={l.id} data-lattice={l.id} style={btn(s.lattice === l.id)} onClick={() => dispatch({type: 'setLattice', id: l.id})}>{l.name}</button>
         ))}
-        <button style={{...btn(latOpen), marginLeft: 8}} onClick={() => setLatOpen(!latOpen)}>Lattices</button>
+        <button style={{...btn(defaultId === s.lattice), marginLeft: 8}} onClick={makeDefault}>Default</button>
+        <button style={btn(latOpen)} onClick={() => setLatOpen(!latOpen)}>Lattices</button>
         <span style={{...label, marginLeft: 24, width: 80}}>Text amount</span>
         {AMOUNTS.map((a) => (
           <button key={a.id} style={btn(s.amount === a.id)} onClick={() => dispatch({type: 'setAmount', amount: a.id})}>{a.label}</button>

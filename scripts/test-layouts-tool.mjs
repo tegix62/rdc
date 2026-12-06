@@ -287,6 +287,17 @@ check('picking a lattice clears the wall', (await page.getByText('Count the piec
   check('dealing on it puts boxes on its own guides', rs.length > 3 && rs.filter((r) => r.kind !== 'head').every((r) => guides.has(r.x)), JSON.stringify(rs.map((r) => r.x)))
   void starts
 }
+{
+  await page.locator('[data-lattice="six"]').click()
+  await page.getByRole('button', {name: 'Default', exact: true}).click()
+  check('Default remembers the lattice in this browser', (await page.evaluate(() => localStorage.getItem('rdc.layouts.defaultLattice'))) === 'six')
+  await page.evaluate(() => { document.body.innerHTML = '<div id=app></div>' })
+  await page.addScriptTag({content: bundle})
+  await page.waitForTimeout(300)
+  const on = await page.evaluate(() => getComputedStyle(document.querySelector('[data-lattice="six"]')).backgroundColor)
+  const off = await page.evaluate(() => getComputedStyle(document.querySelector('[data-lattice="mobile"]')).backgroundColor)
+  check('the tool opens on the default lattice', on !== off && on === 'rgb(26, 26, 26)', `${on} / ${off}`)
+}
 check('no console errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 
 await browser.close()

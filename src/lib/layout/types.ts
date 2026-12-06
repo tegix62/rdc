@@ -1,7 +1,7 @@
 export type Kind = 'head' | 'text' | 'image' | 'video' | 'sketches'
 export interface Inventory { head: number; text: number; image: number; video: number; sketches: number } // sketches = number of tiles
 export type TextAmount = 'little' | 'some' | 'lots'
-export interface ColumnLayer { count: number; colUnits: number; gapUnits: number }
+export interface ColumnLayer { count: number; colUnits: number; gapUnits: number; tracks?: number[] } // tracks: unequal widths (Rail); colUnits is then the usual track
 export interface Lattice {
   id: 'mobile' | 'six' | 'rail'; name: string; unitPx: number
   widthUnits: number            // 58

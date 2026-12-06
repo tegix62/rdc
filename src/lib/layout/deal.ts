@@ -38,8 +38,10 @@ export function deal(input: {
   const boxes: Box[] = []
   let hy = 0
   for (let i = 0; i < inventory.head; i++) {
-    const h = Math.min(60, Math.max(1, Math.ceil(Number(measure.headRows(W, i === 0 ? 3 : 2)) || 1)))
-    boxes.push({kind: 'head', x: 0, y: hy, w: W, h, layer: 0, cols: lattice.layers[0].count})
+    /* the first header is big, the rest smaller; the size is a chance pick, in rows of leading */
+    const size = i === 0 ? [5, 6, 8][Math.floor(rng() * 3)] : [2, 3][Math.floor(rng() * 2)]
+    const h = Math.min(60, Math.max(1, Math.ceil(Number(measure.headRows(W, size)) || 1)))
+    boxes.push({kind: 'head', x: 0, y: hy, w: W, h, layer: 0, cols: lattice.layers[0].count, rows: size})
     hy += h + GAP
   }
   const headerUnits = Math.max(lattice.headerUnits, hy)

@@ -1,4 +1,5 @@
 import {guideLines, guidePx} from './lattices'
+import {mulberry32} from './rng'
 import type {Box, Lattice, Layout} from './types'
 
 /*
@@ -18,13 +19,17 @@ const PAPER = '#ffffff'
 export interface TypeStyle {family: string; sizePx: number; leadingUnits: number; weight: number; caps: boolean; trackingEm: number}
 export type TypeStyles = Record<'display' | 'headline' | 'deck' | 'body' | 'caption', TypeStyle>
 
-/* Site styles read from src/styles/parts/01-base.css (heading: Inter Tight, body: Gothic A1) and set on the 10 px unit. */
+/*
+  Site styles: the site's families (src/styles/parts/01-base.css: heading Inter Tight, body Gothic A1) at the
+  proportion the Mobile trial used: body 9 px on a 10 px unit, one line per unit. A header takes its size from
+  its box (0.78 of its leading), so display and headline sizes here are only the fallback.
+*/
 const SITE: TypeStyles = {
   display: {family: "'Inter Tight Variable','Inter Tight',sans-serif", sizePx: 56, leadingUnits: 6, weight: 700, caps: false, trackingEm: -0.02},
   headline: {family: "'Inter Tight Variable','Inter Tight',sans-serif", sizePx: 28, leadingUnits: 3, weight: 700, caps: false, trackingEm: -0.02},
-  deck: {family: "'Gothic A1',sans-serif", sizePx: 18, leadingUnits: 3, weight: 400, caps: false, trackingEm: 0},
-  body: {family: "'Gothic A1',sans-serif", sizePx: 14, leadingUnits: 2, weight: 400, caps: false, trackingEm: 0},
-  caption: {family: "'Gothic A1',sans-serif", sizePx: 10, leadingUnits: 1, weight: 400, caps: false, trackingEm: 0},
+  deck: {family: "'Gothic A1',sans-serif", sizePx: 11, leadingUnits: 2, weight: 400, caps: false, trackingEm: 0},
+  body: {family: "'Gothic A1',sans-serif", sizePx: 9, leadingUnits: 1, weight: 400, caps: false, trackingEm: 0},
+  caption: {family: "'Gothic A1',sans-serif", sizePx: 8, leadingUnits: 1, weight: 400, caps: false, trackingEm: 0},
 }
 
 /* Plainly placeholder: Chris defines his own list in plan 2. */
@@ -40,9 +45,24 @@ export function typeStyles(source: 'site' | 'own', own?: TypeStyles): TypeStyles
   return source === 'own' ? own ?? OWN_PLACEHOLDER : SITE
 }
 
-const LOREM =
-  'Placeholder text sets the measure and the colour of the page. It stands where real copy will go, and it runs long enough to fill whatever column it is given. '
-const para = LOREM.repeat(12)
+const WORDS = ('lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum').split(' ')
+
+/** Seeded placeholder words, at least `chars` long: plainly stand-in, and different in every box. */
+export function placeholderText(seed: number, chars: number): string {
+  const rng = mulberry32(seed)
+  const out: string[] = []
+  let len = 0
+  let sentence = 0
+  while (len < chars) {
+    let w = WORDS[Math.floor(rng() * WORDS.length)]
+    if (sentence === 0) w = w[0].toUpperCase() + w.slice(1)
+    sentence++
+    if (sentence > 6 + Math.floor(rng() * 8)) { w += '.'; sentence = 0 }
+    out.push(w)
+    len += w.length + 1
+  }
+  return out.join(' ')
+}
 
 const css = (t: TypeStyle, unitPx: number) =>
   `font-family:${t.family};font-size:${t.sizePx}px;line-height:${t.leadingUnits * unitPx}px;font-weight:${t.weight};` +
@@ -87,7 +107,7 @@ export function renderLayout(layout: Layout, lattice: Lattice, opts: RenderOptio
     const attrs = `data-box="${i}" data-kind="${b.kind}"${b.off ? ' data-off' : ''}`
     out.push(`<div ${attrs} style="position:absolute;${pos}">`)
     out.push(`<div style="position:absolute;left:0;top:0;width:100%;height:100%;transform:scale(var(--sx),var(--sy))">`)
-    out.push(content(b, headIndex, u, opts))
+    out.push(content(b, headIndex, u, opts, layout.seed, i))
     if (b.kind === 'head') headIndex++
     if (b.caption) out.push(caption(b, u, opts))
     if (b.off) {
@@ -104,19 +124,23 @@ function bars(rows: number, unitPx: number, w: number): string {
   return `<div data-bar style="position:absolute;left:0;top:0;width:${w}px;height:${rows * unitPx}px;background:repeating-linear-gradient(${INK} 0,${INK} ${Math.round(unitPx * 0.4)}px,${PAPER} ${Math.round(unitPx * 0.4)}px,${PAPER} ${unitPx}px)"></div>`
 }
 
-function content(b: Box, headIndex: number, u: number, o: RenderOptions): string {
+const HEADS = ['Placeholder headline', 'Another headline', 'A third line']
+
+function content(b: Box, headIndex: number, u: number, o: RenderOptions, seed: number, index: number): string {
   const w = b.w * u
   const fill = 'position:absolute;left:0;top:0;width:100%;height:100%;box-sizing:border-box'
   switch (b.kind) {
     case 'head': {
       const t = headIndex === 0 ? o.types.display : o.types.headline
-      return o.vals ? bars(b.h, u, w) : `<div data-fit style="position:absolute;left:0;top:0;width:100%;overflow:hidden;height:100%;${css(t, u)}">Placeholder headline</div>`
+      const lead = b.rows ?? t.leadingUnits
+      const sized = {...t, sizePx: Math.round(lead * u * 0.78), leadingUnits: lead}
+      return o.vals ? bars(b.h, u, w) : `<div data-fit style="position:absolute;left:0;top:0;width:100%;overflow:hidden;height:100%;${css(sized, u)}">${HEADS[headIndex % HEADS.length]}</div>`
     }
     case 'text':
       {
         /* whole lines only: the text fills the box down to its last whole line, never a half line */
         const lines = Math.max(1, Math.floor(b.h / o.types.body.leadingUnits))
-        return o.vals ? bars(b.h, u, w) : `<div data-fit style="position:absolute;left:0;top:0;width:100%;height:${lines * o.types.body.leadingUnits * u}px;overflow:hidden;${css(o.types.body, u)}">${para}</div>`
+        return o.vals ? bars(b.h, u, w) : `<div data-fit style="position:absolute;left:0;top:0;width:100%;height:${lines * o.types.body.leadingUnits * u}px;overflow:hidden;${css(o.types.body, u)}">${placeholderText(seed * 131 + index, 6000)}</div>`
       }
     case 'image':
       return `<div style="${fill};background:${GREY}"></div>`

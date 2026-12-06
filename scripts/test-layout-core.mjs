@@ -127,6 +127,10 @@ check('no off-lattice boxes below loose 0.6', offLow === 0, `${offLow}`)
 check('every box that leaves the lattice is marked off', offLeft === 0, `${offLeft}`)
 check('loose 1 does break the lattice sometimes', offSeen > 0, `${offSeen} layouts`)
 
+{
+  const h = dealOf('mobile', 4, 0, {head: 3}).boxes.filter((b) => b.kind === 'head')
+  check('headers carry their size in rows (first big, the rest smaller)', h.length === 3 && h.every((b) => Number.isInteger(b.rows) && b.rows >= 2) && h[0].rows >= 5 && h[1].rows <= 3, h.map((b) => b.rows).join())
+}
 check('deal is deterministic', same(dealOf('mobile', 5, 0.3), dealOf('mobile', 5, 0.3)))
 check('another seed deals another layout', !same(dealOf('mobile', 5, 0.3).boxes, dealOf('mobile', 6, 0.3).boxes))
 
@@ -216,6 +220,14 @@ for (const opts of [{}, {guides: true, baseline: true, vals: true}, {mirror: tru
     return px(e, 'height') !== Math.floor(b.h / sty.body.leadingUnits) * sty.body.leadingUnits * 10
   })
   check('text is cut at a whole line, so no line is cut in half', d.querySelectorAll('[data-kind="text"] [data-fit]').length > 0 && bad.length === 0, `${bad.length} wrong`)
+}
+{
+  const hs = {...rl, boxes: [{kind: 'head', x: 0, y: 0, w: 58, h: 12, layer: 0, cols: 2, rows: 6}]}
+  const hd = doc(htmlOf({}, hs)).querySelector('[data-kind="head"] [data-fit]')
+  check('a header is set at the size its box carries (0.78 of the leading)', !!hd && hd.style.cssText.includes('font-size: 47px') && hd.style.cssText.includes('line-height: 60px'), hd && hd.style.cssText.slice(0, 160))
+  const a = L.placeholderText(5, 400), b2 = L.placeholderText(5, 400), c = L.placeholderText(6, 400)
+  check('placeholder text is seeded: same seed same words, another seed other words', a === b2 && a !== c && a.length >= 400 && !/Placeholder/.test(a))
+  check('text boxes get different words', (() => { const t = [...doc(htmlOf()).querySelectorAll('[data-kind="text"] [data-fit]')].map((e) => e.textContent.slice(0, 40)); return t.length < 2 || new Set(t).size === t.length })())
 }
 check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) => (i === 1 ? {...b, off: true} : b))})).querySelectorAll('[data-off]').length === 1)
 

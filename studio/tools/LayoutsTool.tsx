@@ -20,7 +20,7 @@ import {currentLayout, dealWall, initialState, reduce, withView} from '../lib/la
 import type {ViewKey} from '../lib/layoutsModel'
 import {LATTICES} from '../../src/lib/layout/lattices'
 import {calibrate, fitBaselines, placeBaselineGuides} from '../../src/lib/layout/baseline'
-import {INK, GREY, renderLayout, typeStyles} from '../../src/lib/layout/render'
+import {INK, GREY, placeholderText, renderLayout, typeStyles} from '../../src/lib/layout/render'
 import type {TypeStyles} from '../../src/lib/layout/render'
 import {parseLayout, serializeLayout} from '../../src/lib/layout/spec'
 import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
@@ -58,7 +58,6 @@ const btn = (on = false, off = false): CSSProperties => ({
 const row: CSSProperties = {display: 'flex', alignItems: 'center', marginBottom: 8}
 const label: CSSProperties = {font: '12px/18px sans-serif', color: INK, width: 72}
 
-const LOREM = 'Placeholder text sets the measure and the colour of the page. It stands where real copy will go. '
 
 /* A Measure that asks the browser: the placeholder text, set in the site's styles, in a hidden element. */
 function measureFromDom(unitPx: number, types: TypeStyles): Measure {
@@ -72,15 +71,15 @@ function measureFromDom(unitPx: number, types: TypeStyles): Measure {
     return host.getBoundingClientRect().height / unitPx
   }
   const m: Measure = {
-    /* The amount is a number of lines, whatever the width: Little 3-5, Some 6-12, Lots 14-26. A block is as long as a web page's paragraph, not as long as the column is narrow. */
+    /* The amount is a number of lines, whatever the width: Little 5-10, Some 10-22, Lots 24-46 (one line per unit). A block is as long as a web page's paragraph, not as long as the column is narrow. */
     textRows(w, cols, amount, seed) {
-      const [lo, hi] = {little: [3, 5], some: [6, 12], lots: [14, 26]}[amount]
+      const [lo, hi] = {little: [5, 10], some: [10, 22], lots: [24, 46]}[amount]
       const lines = Math.round(lo + (hi - lo) * ((seed % 1000) / 999))
       const charsPerLine = Math.max(8, Math.floor((w * unitPx) / (types.body.sizePx * 0.5)))
       const chars = lines * charsPerLine
-      return rows(w, types.body, LOREM.repeat(Math.ceil(chars / LOREM.length)).slice(0, chars))
+      return rows(w, types.body, placeholderText(seed, chars))
     },
-    headRows: (w, size) => rows(w, size >= 3 ? types.display : types.headline, 'Placeholder headline'),
+    headRows: (w, size) => rows(w, {...types.display, sizePx: Math.round(size * unitPx * 0.78), leadingUnits: size}, 'Placeholder headline'),
     captionRows: (w) => rows(w, types.caption, 'Placeholder caption'),
   }
   ;(m as Measure & {dispose?: () => void}).dispose = () => host.remove()

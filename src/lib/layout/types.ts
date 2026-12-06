@@ -11,7 +11,7 @@ export interface Lattice {
   starts: number[]; ends: number[]  // every column start and end, in units, ascending, deduped
 }
 export interface Box {
-  kind: Kind; x: number; y: number; w: number; h: number   // units, relative to the body origin (header strip is y < headerUnits)
+  kind: Kind; x: number; y: number; w: number; h: number   // units, page-absolute (header strip is y < headerUnits)
   layer: number; cols: number                              // layer index used, columns spanned
   rows?: number; caption?: { rows: number }; tiles?: number
   off?: boolean                                            // deliberately off the lattice (Loose >= 0.6)

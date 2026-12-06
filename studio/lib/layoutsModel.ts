@@ -34,6 +34,14 @@ export type Action =
   | {type: 'unkeep'; index: number}
   | {type: 'loadKept'; layouts: Layout[]; ids: string[]}
 
+/** The layout as it is being viewed: Mirror and Flip ride along when on, the boxes stay as dealt. */
+export function withView(l: Layout, view: {mirror: boolean; flip: boolean}): Layout {
+  const out: Layout = JSON.parse(JSON.stringify(l))
+  if (view.mirror) out.mirror = true
+  if (view.flip) out.flip = true
+  return out
+}
+
 export const initialState = (): State => ({
   lattice: 'mobile',
   inventory: {head: 1, text: 2, image: 4, video: 0, sketches: 0},
@@ -66,7 +74,7 @@ export function reduce(s: State, a: Action): State {
       return {...s, view: {...s.view, [a.key]: !s.view[a.key]}}
     case 'keep': {
       const l = s.wall[s.selected]
-      return l ? {...s, kept: [...s.kept, JSON.parse(JSON.stringify(l)) as Layout], keptIds: [...s.keptIds, a.id ?? '']} : s
+      return l ? {...s, kept: [...s.kept, withView(l, s.view)], keptIds: [...s.keptIds, a.id ?? '']} : s
     }
     case 'loadKept':
       return {...s, kept: a.layouts, keptIds: a.ids}

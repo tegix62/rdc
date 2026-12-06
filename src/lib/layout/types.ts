@@ -20,6 +20,7 @@ export interface Layout {
   v: 1; latticeId: Lattice['id']; seed: number; loose: number; amount: TextAmount
   inventory: Inventory; boxes: Box[]; headerUnits: number; heightUnits: number
   unplaced: Partial<Record<Kind, number>>
+  mirror?: boolean; flip?: boolean                         // how a kept layout is viewed; the boxes stay as dealt
 }
 export interface Measure {   // injected so the dealer is testable in Node; the Studio implements it with real text
   textRows(widthUnits: number, cols: number, amount: TextAmount, seed: number): number

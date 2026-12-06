@@ -56,9 +56,11 @@ export function renderLayout(layout: Layout, lattice: Lattice, opts: RenderOptio
   const u = lattice.unitPx
   const W = lattice.widthUnits * u
   const H = layout.heightUnits * u
-  const sx = opts.mirror ? -1 : 1
-  const sy = opts.flip ? -1 : 1
-  const view = [opts.mirror ? 'mirror' : '', opts.flip ? 'flip' : ''].filter(Boolean).join(' ')
+  const mirror = opts.mirror ?? layout.mirror ?? false
+  const flip = opts.flip ?? layout.flip ?? false
+  const sx = mirror ? -1 : 1
+  const sy = flip ? -1 : 1
+  const view = [mirror ? 'mirror' : '', flip ? 'flip' : ''].filter(Boolean).join(' ')
   const out: string[] = []
   out.push(
     `<div data-view="${view}" style="position:relative;width:${W}px;height:${H}px;background:${PAPER};` +

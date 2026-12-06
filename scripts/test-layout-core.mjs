@@ -202,6 +202,13 @@ for (const opts of [{}, {guides: true, baseline: true, vals: true}, {mirror: tru
   const cap = [...el.querySelectorAll('[data-fit]')].find((e) => /caption/i.test(e.textContent))
   check('a caption starts a full unit below its picture and stays inside its rows', px(cap, 'top') >= withCap.boxes[1].h * 10 + 10 && px(cap, 'top') + px(cap, 'height') <= (withCap.boxes[1].h + 3) * 10)
 }
+{
+  const flags = {...rl, mirror: true, flip: true}
+  check('a layout carrying mirror and flip renders as the view options do', htmlOf({}, flags) === htmlOf({mirror: true, flip: true}) && JSON.stringify(rl).includes('mirror') === false)
+  const rt = L.parseLayout(L.serializeLayout(flags))
+  check('mirror and flip survive saving', rt.mirror === true && rt.flip === true)
+  check('parseLayout refuses non-boolean flags', (() => { try { L.parseLayout(JSON.stringify({...flags, mirror: 'yes'})); return false } catch { return true } })())
+}
 check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) => (i === 1 ? {...b, off: true} : b))})).querySelectorAll('[data-off]').length === 1)
 
 /* Task 6: save format and the privacy guard */
@@ -246,6 +253,11 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('keep records the saved document id', same(sk.keptIds, ['doc1', 'doc2']) && L.reduce(sk, {type: 'unkeep', index: 0}).keptIds.join() === 'doc2')
   const lk = L.reduce(s0, {type: 'loadKept', layouts: [wall[0], wall[1]], ids: ['a', 'b']})
   check('loadKept fills the kept strip with ids, replacing what was there', lk.kept.length === 2 && same(lk.keptIds, ['a', 'b']) && L.reduce(lk, {type: 'loadKept', layouts: [wall[2]], ids: ['c']}).kept.length === 1)
+  const mir = L.reduce(L.reduce(s1, {type: 'toggle', key: 'mirror'}), {type: 'keep'})
+  check('keeping a mirrored view keeps it mirrored; the wall layout stays as dealt', mir.kept[0].mirror === true && !mir.kept[0].flip && mir.wall[0].mirror === undefined)
+  const both = L.reduce(L.reduce(L.reduce(s1, {type: 'toggle', key: 'mirror'}), {type: 'toggle', key: 'flip'}), {type: 'keep'})
+  check('mirror and flip both ride along', both.kept[0].mirror === true && both.kept[0].flip === true)
+  check('withView adds only the flags that are on', same(L.withView(wall[0], {mirror: false, flip: false}), wall[0]) && L.withView(wall[0], {mirror: false, flip: true}).flip === true)
   check('unkeep removes it', L.reduce(s3, {type: 'unkeep', index: 0}).kept.length === 0)
   check('keep with an empty wall does nothing', L.reduce(s0, {type: 'keep'}).kept.length === 0)
   const z = L.dealWall({...s0, inventory: {head: 0, text: 0, image: 0, video: 0, sketches: 0}}, measure, 5, 8)

@@ -15,7 +15,7 @@
 import {useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState} from 'react'
 import type {CSSProperties} from 'react'
 import {useClient} from 'sanity'
-import {dealWall, initialState, reduce} from '../lib/layoutsModel'
+import {dealWall, initialState, reduce, withView} from '../lib/layoutsModel'
 import type {ViewKey} from '../lib/layoutsModel'
 import {LATTICES} from '../../src/lib/layout/lattices'
 import {calibrate, fitBaselines, placeBaselineGuides} from '../../src/lib/layout/baseline'
@@ -165,7 +165,7 @@ function LayoutsTool() {
     if (!current || saving) return
     setSaving(true)
     try {
-      const doc = await client.create({_type: 'layout', title: `${lattice.name} ${current.seed}`, latticeId: current.latticeId, spec: serializeLayout(current)})
+      const doc = await client.create({_type: 'layout', title: `${lattice.name} ${current.seed}`, latticeId: current.latticeId, spec: serializeLayout(withView(current, s.view))})
       dispatch({type: 'keep', id: doc._id})
       setNote('Kept.')
     } catch (e) {

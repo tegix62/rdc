@@ -46,6 +46,7 @@ export function parseLayout(s: string): Layout {
   for (const k of NUMS) if (typeof o[k] !== 'number' || !Number.isFinite(o[k])) throw new Error(`layout is missing ${k}`)
   if (!o.inventory || typeof o.inventory !== 'object') throw new Error('layout is missing its inventory')
   if (!o.unplaced || typeof o.unplaced !== 'object') throw new Error('layout is missing unplaced')
+  for (const k of ['mirror', 'flip']) if (o[k] !== undefined && typeof o[k] !== 'boolean') throw new Error(`layout has a bad ${k}`)
   if (!Array.isArray(o.boxes)) throw new Error('layout is missing its boxes')
   for (const b of o.boxes) {
     if (!b || !KINDS.includes(b.kind)) throw new Error('a box has an unknown kind')

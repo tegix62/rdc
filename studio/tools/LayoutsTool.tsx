@@ -91,7 +91,7 @@ function Thumb({layout, selected, onClick}: {layout: Layout; selected: boolean; 
     <div
       onClick={onClick}
       style={{breakInside: 'avoid', width: THUMB_W, height: h, overflow: 'hidden', cursor: 'pointer', boxSizing: 'border-box',
-        border: `1px solid ${selected ? INK : GREY}`, outline: selected ? `1px solid ${INK}` : 'none', outlineOffset: -2, background: PAPER}}
+        border: `1px solid ${selected ? INK : GREY}`, background: PAPER}}
     >
       <div style={{transform: `scale(${k})`, transformOrigin: '0 0', width: lat.widthUnits * lat.unitPx}} dangerouslySetInnerHTML={{__html: html}} />
     </div>
@@ -103,6 +103,7 @@ function LayoutsTool() {
   const [s, dispatch] = useReducer(reduce, undefined, initialState)
   const [ownType, setOwnType] = useState<Record<number, boolean>>({})
   const [note, setNote] = useState('')
+  const [saving, setSaving] = useState(false)
   const pane = useRef<HTMLDivElement>(null)
 
   const lattice = LATTICES[s.lattice]
@@ -112,8 +113,12 @@ function LayoutsTool() {
 
   const deal = () => {
     const m = measureFromDom(lattice.unitPx, typeStyles('site'))
-    const wall = dealWall(s, m, Math.floor(Math.random() * 1e9), WALL_COUNT)
-    ;(m as Measure & {dispose?: () => void}).dispose?.()
+    let wall: Layout[]
+    try {
+      wall = dealWall(s, m, Math.floor(Math.random() * 1e9), WALL_COUNT)
+    } finally {
+      ;(m as Measure & {dispose?: () => void}).dispose?.()
+    }
     setOwnType({})
     dispatch({type: 'deal', wall})
   }
@@ -139,13 +144,25 @@ function LayoutsTool() {
   useEffect(() => { setNote('') }, [s.selected])
 
   const keep = async () => {
-    if (!current) return
-    dispatch({type: 'keep'})
+    if (!current || saving) return
+    setSaving(true)
     try {
-      await client.create({_type: 'layout', title: `${lattice.name} ${current.seed}`, latticeId: current.latticeId, spec: serializeLayout(current)})
+      const doc = await client.create({_type: 'layout', title: `${lattice.name} ${current.seed}`, latticeId: current.latticeId, spec: serializeLayout(current)})
+      dispatch({type: 'keep', id: doc._id})
       setNote('Kept.')
     } catch (e) {
       setNote(`Not saved: ${(e as Error).message}`)
+    }
+    setSaving(false)
+  }
+
+  const unkeep = async (i: number) => {
+    const id = s.keptIds[i]
+    try {
+      if (id) await client.delete(id)
+      dispatch({type: 'unkeep', index: i})
+    } catch (e) {
+      setNote(`Not removed: ${(e as Error).message}`)
     }
   }
 
@@ -196,7 +213,7 @@ function LayoutsTool() {
                 <span style={{...label, marginLeft: 16, width: 32}}>Type</span>
                 <button style={btn(source === 'site')} onClick={() => setOwnType({...ownType, [s.selected]: false})}>Site</button>
                 <button style={btn(source === 'own')} onClick={() => setOwnType({...ownType, [s.selected]: true})}>Own</button>
-                <button style={{...btn(true), marginLeft: 16}} onClick={keep}>Keep</button>
+                <button style={{...btn(true, saving), marginLeft: 16}} onClick={keep}>Keep</button>
                 {note && <span style={{marginLeft: 8}}>{note}</span>}
               </div>
               {current.unplaced && Object.keys(current.unplaced).length > 0 && (
@@ -222,7 +239,7 @@ function LayoutsTool() {
             {s.kept.map((l, i) => (
               <div key={i} style={{position: 'relative'}}>
                 <Thumb layout={l} selected={false} onClick={() => undefined} />
-                <button style={{...btn(), position: 'absolute', right: 0, top: 0}} onClick={() => dispatch({type: 'unkeep', index: i})}>x</button>
+                <button style={{...btn(), position: 'absolute', right: 0, top: 0}} onClick={() => unkeep(i)}>x</button>
               </div>
             ))}
           </div>

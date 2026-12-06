@@ -24,7 +24,7 @@ const stub = {
   setup(b) {
     b.onResolve({filter: /^sanity$/}, () => ({path: 'sanity', namespace: 'stub'}))
     b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({
-      contents: 'export const useClient = () => ({create: async (d) => { (window.__created ||= []).push(d); return d }})',
+      contents: 'export const useClient = () => ({create: async (d) => { (window.__created ||= []).push(d); return {...d, _id: "doc" + window.__created.length} }, delete: async () => {}})',
       loader: 'js',
     }))
   },

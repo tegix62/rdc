@@ -34,6 +34,7 @@ export function serializeLayout(l: Layout): string {
 }
 
 const NUMS = ['seed', 'loose', 'headerUnits', 'heightUnits'] as const
+const KINDS = ['head', 'text', 'image', 'video', 'sketches']
 const BOX_NUMS = ['x', 'y', 'w', 'h', 'layer', 'cols'] as const
 
 export function parseLayout(s: string): Layout {
@@ -47,8 +48,12 @@ export function parseLayout(s: string): Layout {
   if (!o.unplaced || typeof o.unplaced !== 'object') throw new Error('layout is missing unplaced')
   if (!Array.isArray(o.boxes)) throw new Error('layout is missing its boxes')
   for (const b of o.boxes) {
-    if (!b || typeof b.kind !== 'string') throw new Error('a box has no kind')
+    if (!b || !KINDS.includes(b.kind)) throw new Error('a box has an unknown kind')
     for (const k of BOX_NUMS) if (typeof b[k] !== 'number' || !Number.isFinite(b[k])) throw new Error(`a box is missing ${k}`)
+    const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+    if (b.caption !== undefined && !(b.caption && num(b.caption.rows))) throw new Error('a box has a bad caption')
+    if (b.tiles !== undefined && !num(b.tiles)) throw new Error('a box has bad tiles')
+    if (b.rows !== undefined && !num(b.rows)) throw new Error('a box has bad rows')
   }
   assertNoAssetRefs(o)
   return o as Layout

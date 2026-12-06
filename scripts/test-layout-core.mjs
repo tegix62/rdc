@@ -211,6 +211,8 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
     check(`assertNoAssetRefs throws for ${v}`, thrown(() => L.assertNoAssetRefs(dirty(v))))
   }
   check('assertNoAssetRefs passes for dealt layouts', !thrown(() => { for (const id of ids) for (let s = 1; s <= 50; s++) L.assertNoAssetRefs(dealOf(id, s, 0.6)) }))
+  check('parseLayout refuses an unknown box kind', thrown(() => L.parseLayout(JSON.stringify({...lay, boxes: [{...lay.boxes[0], kind: '<img onerror=x>'}]}))))
+  check('parseLayout refuses a non-numeric caption or tiles', thrown(() => L.parseLayout(JSON.stringify({...lay, boxes: [{...lay.boxes[0], caption: {rows: '<b>'}}]}))) && thrown(() => L.parseLayout(JSON.stringify({...lay, boxes: [{...lay.boxes[0], tiles: 'x'}]}))))
   check('serializeLayout refuses an asset ref', thrown(() => L.serializeLayout(dirty('image-abc123-800x600-jpg'))))
 }
 
@@ -233,6 +235,8 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('toggle mirror leaves wall, selected and kept alone', t3.view.mirror === true && t3.wall === s3.wall && t3.selected === s3.selected && t3.kept === s3.kept)
   check('toggle flips the view key back', L.reduce(t3, {type: 'toggle', key: 'mirror'}).view.mirror === false)
   check('keep appends a copy of the selected layout', s3.kept.length === 1 && same(s3.kept[0], s3.wall[2]) && s3.kept[0] !== s3.wall[2])
+  const sk = L.reduce(L.reduce(s1, {type: 'keep', id: 'doc1'}), {type: 'keep', id: 'doc2'})
+  check('keep records the saved document id', same(sk.keptIds, ['doc1', 'doc2']) && L.reduce(sk, {type: 'unkeep', index: 0}).keptIds.join() === 'doc2')
   check('unkeep removes it', L.reduce(s3, {type: 'unkeep', index: 0}).kept.length === 0)
   check('keep with an empty wall does nothing', L.reduce(s0, {type: 'keep'}).kept.length === 0)
   const z = L.dealWall({...s0, inventory: {head: 0, text: 0, image: 0, video: 0, sketches: 0}}, measure, 5, 8)

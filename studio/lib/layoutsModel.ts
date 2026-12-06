@@ -19,6 +19,7 @@ export interface State {
   selected: number
   view: Record<ViewKey, boolean>
   kept: Layout[]
+  keptIds: string[] // the saved document behind each kept layout ('' if none)
 }
 
 export type Action =
@@ -29,7 +30,7 @@ export type Action =
   | {type: 'deal'; wall: Layout[]}
   | {type: 'select'; index: number}
   | {type: 'toggle'; key: ViewKey}
-  | {type: 'keep'}
+  | {type: 'keep'; id?: string}
   | {type: 'unkeep'; index: number}
 
 export const initialState = (): State => ({
@@ -41,6 +42,7 @@ export const initialState = (): State => ({
   selected: 0,
   view: {baseline: false, columns: true, values: false, mirror: false, flip: false},
   kept: [],
+  keptIds: [],
 })
 
 export function reduce(s: State, a: Action): State {
@@ -63,10 +65,10 @@ export function reduce(s: State, a: Action): State {
       return {...s, view: {...s.view, [a.key]: !s.view[a.key]}}
     case 'keep': {
       const l = s.wall[s.selected]
-      return l ? {...s, kept: [...s.kept, JSON.parse(JSON.stringify(l)) as Layout]} : s
+      return l ? {...s, kept: [...s.kept, JSON.parse(JSON.stringify(l)) as Layout], keptIds: [...s.keptIds, a.id ?? '']} : s
     }
     case 'unkeep':
-      return {...s, kept: s.kept.filter((_, i) => i !== a.index)}
+      return {...s, kept: s.kept.filter((_, i) => i !== a.index), keptIds: s.keptIds.filter((_, i) => i !== a.index)}
   }
 }
 

@@ -676,3 +676,15 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
 
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')
+
+/* Blog posts: the Post lattice */
+{
+  const post = L.LATTICES.post
+  check('the Post lattice is the 52rem article on 52 units with 1, 2 and 3 columns', post.widthUnits === 52 && [0, 27, 18, 36].every((x) => post.starts.includes(x)) && post.ends.includes(52))
+  let ok = true
+  for (let sd = 1; sd <= 30; sd++) {
+    const lay = L.deal({lattice: post, inventory: {head: 1, text: 4, image: 5, video: 0, sketches: 0}, seed: sd, loose: 0, amount: 'some', measure})
+    if (lay.boxes.some((b) => b.x < 0 || b.x + b.w > 52)) ok = false
+  }
+  check('a Post layout deals text and pictures inside the article width', ok)
+}

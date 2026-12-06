@@ -89,7 +89,7 @@ export function deal(input: {
     const pieceSeed = Math.floor(rng() * 2147483647)
     const wide = rng() < loose * 0.8
     const tall = rng() < 0.5
-    const hasCaption = PICTURES.includes(kind) && rng() < 0.35
+    const hasCaption = PICTURES.includes(kind) && rng() < 0.6
     const rangeRoll = rng()
     const ranges: [number, number][] =
       kind === 'text' ? [[MIN_TEXT_UNITS, 28]] :

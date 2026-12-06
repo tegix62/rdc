@@ -71,9 +71,9 @@ function measureFromDom(unitPx: number, types: TypeStyles): Measure {
     return host.getBoundingClientRect().height / unitPx
   }
   const m: Measure = {
-    /* The amount is a number of lines, whatever the width: Little 5-10, Some 10-22, Lots 24-46 (one line per unit). A block is as long as a web page's paragraph, not as long as the column is narrow. */
+    /* The amount is a number of lines, whatever the width: Little 3-9, Some 6-19, Lots 8-25 lines per column, as in the trial. A block is as long as a web page's paragraph, not as long as the column is narrow. */
     textRows(w, cols, amount, seed) {
-      const [lo, hi] = {little: [5, 10], some: [10, 22], lots: [24, 46]}[amount]
+      const [lo, hi] = {little: [3, 9], some: [6, 19], lots: [8, 25]}[amount]
       const lines = Math.round(lo + (hi - lo) * ((seed % 1000) / 999))
       const colW = (w - (cols - 1) * 2) * unitPx / cols
       const chars = lines * cols * Math.max(8, Math.floor(colW / (types.body.sizePx * 0.5)))
@@ -88,16 +88,17 @@ function measureFromDom(unitPx: number, types: TypeStyles): Measure {
 
 function Thumb({layout, selected, onClick}: {layout: Layout; selected: boolean; onClick: () => void}) {
   const lat = LATTICES[layout.latticeId]
-  const k = THUMB_W / (lat.widthUnits * lat.unitPx)
+  const k = THUMB_W / ((lat.widthUnits + 2) * lat.unitPx)
   const html = useMemo(() => renderLayout(layout, lat, {types: typeStyles('site'), vals: true}), [layout, lat])
-  const h = layout.heightUnits * lat.unitPx * k
+  const m = lat.unitPx * k // the page margin, one unit
+  const h = layout.heightUnits * lat.unitPx * k + 2 * m
   return (
     <div
       onClick={onClick}
       style={{breakInside: 'avoid', width: THUMB_W, height: h, overflow: 'hidden', cursor: 'pointer', boxSizing: 'border-box',
         border: `1px solid ${selected ? INK : GREY}`, background: PAPER}}
     >
-      <div style={{transform: `scale(${k})`, transformOrigin: '0 0', width: lat.widthUnits * lat.unitPx}} dangerouslySetInnerHTML={{__html: html}} />
+      <div style={{transform: `scale(${k})`, transformOrigin: '0 0', width: lat.widthUnits * lat.unitPx, margin: m / k}} dangerouslySetInnerHTML={{__html: html}} />
     </div>
   )
 }
@@ -288,15 +289,15 @@ function LayoutsTool() {
                   Not placed: {Object.entries(current.unplaced).map(([k, n]) => `${n} ${k}`).join(', ')}
                 </div>
               )}
-              <div data-pane style={{position: 'relative', width: lattice.widthUnits * lattice.unitPx}}>
+              <div data-pane style={{position: 'relative', width: (lattice.widthUnits + 2) * lattice.unitPx}}>
                 <div
                   ref={pane}
-                  style={{position: 'relative', border: `1px solid ${GREY}`, fontFamily: body.family, fontSize: body.sizePx,
+                  style={{position: 'relative', border: `1px solid ${GREY}`, padding: lattice.unitPx, fontFamily: body.family, fontSize: body.sizePx,
                     lineHeight: `${body.leadingUnits * lattice.unitPx}px`, fontWeight: body.weight, width: lattice.widthUnits * lattice.unitPx}}
                   dangerouslySetInnerHTML={{__html: html ?? ''}}
                 />
                 {(
-                  <div style={{position: 'absolute', left: 1, top: 1, width: lattice.widthUnits * lattice.unitPx, height: current.heightUnits * lattice.unitPx, transform: `scale(${sx},${sy})`}}>
+                  <div style={{position: 'absolute', left: 1 + lattice.unitPx, top: 1 + lattice.unitPx, width: lattice.widthUnits * lattice.unitPx, height: current.heightUnits * lattice.unitPx, transform: `scale(${sx},${sy})`}}>
                     {current.boxes.map((b, i) => {
                       const u = lattice.unitPx
                       const on = sel === i

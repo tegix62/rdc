@@ -118,7 +118,13 @@ reformatting existing pages. All stay possible later (see "Later").
   and the page gets longer); *cap* (a fixed capacity with "+N", paging or scroll)
   is the alternative.
 - **Text**: each box holds its own text and may split into 2 or 3 columns inside
-  itself. Type uses the site's existing styles.
+  itself. A single switch, set per layout, chooses the type source: *Site*
+  (the site's existing styles, the default) or *Own* (a short list of type
+  styles Chris defines in the tool: size, leading in baseline units, weight,
+  case, tracking, for example display, headline, deck, body, caption, folio).
+  Both sit on the same baseline unit. Switching changes the type only; boxes,
+  tracks and snapping stay put. Own styles are Chris's to define; the tool
+  ships none beyond plainly placeholder ones.
 - **Guides**: shown in the tool, never rendered on the site. A "as visitor sees"
   view hides them. Mirror and flip-upside-down are non-destructive view toggles
   for judging harmony.

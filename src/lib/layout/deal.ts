@@ -1,5 +1,5 @@
 import {mulberry32, normalizeInventory} from './rng'
-import {trackLayer} from './lattices'
+import {layerEdges} from './lattices'
 import type {Box, ColumnLayer, Inventory, Kind, Lattice, Layout, Measure, TextAmount} from './types'
 
 /*
@@ -15,19 +15,6 @@ const GAP = 2
 const MIN_TEXT_UNITS = 13 // 120 px at 10 px per unit
 const MAX_ROWS = 120
 const PICTURES: Kind[] = ['image', 'video']
-
-interface Edges { starts: number[]; ends: number[] }
-
-function layerEdges(l: ColumnLayer): Edges {
-  if (l.tracks) return trackLayer(l.tracks, l.gapUnits)
-  const starts: number[] = []
-  const ends: number[] = []
-  for (let i = 0; i < l.count; i++) {
-    starts.push(i * (l.colUnits + l.gapUnits))
-    ends.push(i * (l.colUnits + l.gapUnits) + l.colUnits)
-  }
-  return {starts, ends}
-}
 
 const clampRows = (n: number): number => (Number.isFinite(n) ? Math.min(MAX_ROWS, Math.max(2, Math.ceil(n))) : 2)
 

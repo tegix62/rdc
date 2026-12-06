@@ -22,6 +22,18 @@ export function trackLayer(widths: number[], gapUnits: number): {starts: number[
   return {starts, ends}
 }
 
+/** Start and end of every column of one layer. */
+export function layerEdges(l: ColumnLayer): {starts: number[]; ends: number[]} {
+  if (l.tracks) return trackLayer(l.tracks, l.gapUnits)
+  const starts: number[] = []
+  const ends: number[] = []
+  for (let i = 0; i < l.count; i++) {
+    starts.push(i * (l.colUnits + l.gapUnits))
+    ends.push(i * (l.colUnits + l.gapUnits) + l.colUnits)
+  }
+  return {starts, ends}
+}
+
 const uniqSorted = (a: number[]) => [...new Set(a)].sort((x, y) => x - y)
 
 function fromLayers(layers: ColumnLayer[]) {

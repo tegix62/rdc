@@ -23,7 +23,7 @@ await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'core.mjs')
 await build({
   stdin: {
-    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './studio/lib/layoutsModel.ts';`,
+    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts';`,
     resolveDir: root, loader: 'ts',
   },
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
@@ -263,6 +263,77 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   const z = L.dealWall({...s0, inventory: {head: 0, text: 0, image: 0, video: 0, sketches: 0}}, measure, 5, 8)
   check('the all-zero inventory deals a wall of empty layouts', z.length === 8 && z.every((l) => l.boxes.length === 0))
   check('dealWall is deterministic and the layouts differ in seed', same(L.dealWall(s0, measure, 9, 4), L.dealWall(s0, measure, 9, 4)) && new Set(L.dealWall(s0, measure, 9, 4).map((l) => l.seed)).size === 4)
+}
+
+/* Plan 2, Task 1: hand-edit rules */
+{
+  const six = L.LATTICES.six, mob = L.LATTICES.mobile
+  const empty = (lat, boxes) => ({...L.deal({lattice: lat, inventory: {}, seed: 1, loose: 0, amount: 'some', measure}), boxes})
+  const img = (x, y, w, h, extra = {}) => ({kind: 'image', x, y, w, h, layer: 0, cols: 1, ...extra})
+  const txt = (x, y, w, h) => ({kind: 'text', x, y, w, h, layer: 0, cols: 2})
+  const ovl = (a, b) => hit(foot(a), foot(b))
+  const mv = (lay, lat, i, dx, dy, free = false) => L.moveBox(lay, lat, i, dx, dy, {free})
+  const rs = (lay, lat, i, edge, d, free = false) => L.resizeBox(lay, lat, i, edge, d, {free})
+
+  const m0 = empty(mob, [img(0, 10, 18, 18, {layer: 1, cols: 1})])
+  const m1 = mv(m0, mob, 0, 2.4, 11).boxes[0]
+  check('move snaps: x on a lattice line, y on a row line, size kept', (mob.starts.includes(m1.x) || mob.ends.includes(m1.x + m1.w)) && m1.y === 30 && m1.w === 18 && m1.h === 18, `${m1.x},${m1.y}`)
+  const s0 = empty(six, [img(20, 12, 18, 18), img(0, 40, 8, 8)])
+  const r = rs(s0, six, 0, 'right', 6).boxes[0]
+  check('resize right snaps only the right edge', r.x === 20 && r.w === 28, `${r.x},${r.w}`)
+  const rl2 = rs(s0, six, 0, 'left', -7).boxes[0]
+  check('resize left snaps only the left edge and keeps the right edge', rl2.x === 10 && rl2.x + rl2.w === 38, `${rl2.x},${rl2.w}`)
+  const rt = rs(s0, six, 0, 'top', 4).boxes[0], rb = rs(s0, six, 0, 'bottom', 5).boxes[0]
+  check('resize top keeps the bottom; bottom keeps the top (whole units on Six)', rt.y === 16 && rt.y + rt.h === 30 && rb.y === 12 && rb.h === 23, `${rt.y},${rt.h} ${rb.y},${rb.h}`)
+
+  const t0 = empty(six, [txt(0, 12, 28, 10)])
+  const tr = rs(t0, six, 0, 'right', -20).boxes[0]
+  check('text never gets narrower than 13 units', tr.w >= 13, `${tr.w}`)
+  const t1 = empty(six, [txt(0, 12, 18, 10), txt(30, 12, 18, 10)])
+  const tm = mv(t1, six, 1, -25, 0).boxes
+  check('text stops at the edge: no overlap and it moved toward the other', !ovl(tm[0], tm[1]) && tm[1].x < 30 && tm[1].x >= 18, `${tm[1].x}`)
+  const h1 = {...empty(six, []), boxes: [{kind: 'head', x: 0, y: 0, w: 58, h: 4, layer: 0, cols: 1}, img(0, 12, 18, 18)]}
+  const hd = mv(h1, six, 0, 0, 20).boxes[0]
+  const up = mv(h1, six, 1, 0, -100).boxes[1]
+  check('a header stays in the strip and a body box stays out of it', hd.y + hd.h <= h1.headerUnits && up.y >= h1.headerUnits, `${hd.y},${up.y}`)
+
+  const p1 = empty(six, [img(0, 12, 18, 18), img(30, 12, 18, 18)])
+  const po = mv(p1, six, 1, -25, 0)
+  check('a picture may overlap a picture and is marked off', ovl(po.boxes[0], po.boxes[1]) && po.boxes[1].off === true)
+  const pb = mv(po, six, 1, 30 - po.boxes[1].x, 0)
+  check('dragging it back clears off', !ovl(pb.boxes[0], pb.boxes[1]) && pb.boxes[1].off === undefined, JSON.stringify(pb.boxes[1]))
+  const pt = empty(six, [txt(0, 12, 18, 10), img(30, 12, 18, 18)])
+  const pm = mv(pt, six, 1, -25, 0).boxes
+  check('a picture cannot be dragged onto text', !ovl(pm[0], pm[1]))
+
+  const f1 = mv(p1, six, 1, 2.4, 0, true).boxes[1], f2 = mv(p1, six, 1, 2.4, 0, false).boxes[1]
+  check('free lands on whole units and marks an off-lattice box off', f1.x === 32 && f1.off === true, `${f1.x} ${f1.off}`)
+  check('snapped lands on the line and has no off', f2.x === 30 && f2.off === undefined)
+  const back = mv({...p1, boxes: [p1.boxes[0], f1]}, six, 1, -2, 0, false).boxes[1]
+  check('re-snapping a free box clears off', back.x === 30 && back.off === undefined, `${back.x} ${back.off}`)
+
+  let allOn = true
+  for (const id of ids) for (let sd = 1; sd <= 40; sd++) { const lay = dealOf(id, sd, 0); lay.boxes.forEach((b, i) => { if (L.isOff(lay, L.LATTICES[id], i)) allOn = false }) }
+  check('isOff is false for every box of a freshly dealt loose-0 layout', allOn)
+  const nsq = empty(mob, [img(0, 10, 18, 8, {layer: 1})])
+  check('isOff: a Mobile image that is not square', L.isOff(nsq, mob, 0))
+  check('isOff: an edge off the lattice lines', L.isOff(empty(six, [img(3, 12, 18, 18)]), six, 0))
+  check('isOff: a picture over another picture\'s caption rows', L.isOff(empty(six, [img(0, 12, 18, 18, {caption: {rows: 3}}), img(0, 31, 18, 18)]), six, 1))
+
+  const before = JSON.stringify(p1)
+  mv(p1, six, 1, -25, 3); rs(p1, six, 1, 'right', 4)
+  check('editing does not mutate the layout it was given', JSON.stringify(p1) === before)
+  let bad = 0
+  for (const d of [NaN, Infinity, -Infinity, -1e9, 1e9]) for (const lay of [p1, m0, t1]) {
+    const lat = lay === m0 ? mob : six
+    for (const out of [mv(lay, lat, 0, d, d), mv(lay, lat, 0, d, 0, true), rs(lay, lat, 0, 'right', d), rs(lay, lat, 0, 'bottom', d, true)]) {
+      if (/NaN|null/.test(JSON.stringify(out)) || out.boxes.some((b) => b.x < 0 || b.x + b.w > 58 || b.y < 0)) bad++
+    }
+  }
+  check('NaN, Infinity and huge deltas give no NaN and stay in the page', bad === 0, `${bad}`)
+  check('NaN delta returns the layout unchanged', same(mv(p1, six, 1, NaN, 0), p1))
+  const down = mv(p1, six, 0, 0, 200)
+  check('the page grows when a box is dragged down, never below header + 58', down.heightUnits >= down.boxes[0].y + down.boxes[0].h && mv(p1, six, 0, 0, 0).heightUnits >= p1.headerUnits + 58)
 }
 
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }

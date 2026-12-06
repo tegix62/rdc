@@ -30,7 +30,7 @@ course excerpt (Graphic Design Theory, pp. 60-61 of that reader). Quotes are fro
 - "The grid looks complicated to anyone not knowing the key. For the initiate it is easy to use and
   (almost) inexhaustible as a programme." And the aim: "the maximum of constants with the greatest
   possible variability."
-- ms-studio.net (Michael Schmitz?, 2018) says only: 58 modules, "a combination of five smaller grids",
+- ms-studio.net (a 2018 note, author not named on the page) says only: 58 modules, "a combination of five smaller grids",
   with a Figma re-creation. "58 modules" there is a loose reading of the 58 units. The "five smaller
   grids" count is that author's; Gerstner's text names six column counts (1 to 6), of which the
   1-column layer adds no inner lines.

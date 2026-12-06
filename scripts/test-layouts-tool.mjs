@@ -24,7 +24,7 @@ const stub = {
   setup(b) {
     b.onResolve({filter: /^sanity$/}, () => ({path: 'sanity', namespace: 'stub'}))
     b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({
-      contents: 'const c = ({create: async (d) => { (window.__created ||= []).push(d); return {...d, _id: "doc" + window.__created.length} }, delete: async () => {}, fetch: async () => (window.__stored ?? [])}); export const useClient = () => c',
+      contents: 'const c = ({create: async (d) => { (window.__created ||= []).push(d); return {...d, _id: "doc" + window.__created.length} }, patch: (id) => ({set: (v) => ({commit: async () => { (window.__patched ||= []).push({id, ...v}) }})}), delete: async () => {}, fetch: async () => (window.__stored ?? [])}); export const useClient = () => c',
       loader: 'js',
     }))
   },
@@ -212,11 +212,31 @@ await page.getByRole('button', {name: 'Mirror', exact: true}).click()
 await page.getByRole('button', {name: 'Keep', exact: true}).click()
 await page.waitForTimeout(200)
 const created = await page.evaluate(() => window.__created ?? [])
+let spec0
 check('Keep saves one layout document with a spec and no assets', created.length === 1 && !/blob:/.test(created[0].spec) && JSON.parse(created[0].spec).mirror === true && created[0]._type === 'layout' && !/image-|cdn\.sanity/.test(created[0].spec))
 {
-  const spec = JSON.parse(created[0].spec)
+  spec0 = JSON.parse(created[0].spec)
+  const spec = spec0
   const dom = await all()
   check('Keep saves the edited boxes as shown', spec.boxes.length === dom.length && spec.boxes.every((b, i) => b.x * 10 === dom[i].x && b.y * 10 === dom[i].y && b.w * 10 === dom[i].w && b.h * 10 === dom[i].h))
+}
+{
+  const wallBefore = await page.locator('[data-pane] [data-box]').count()
+  await page.locator('[data-kept] > div').last().click()
+  await page.waitForTimeout(200)
+  check('a kept layout reopens in the working pane with its mirror as the view', /mirror/.test(await page.locator('[data-pane] [data-view]').getAttribute('data-view')) && (await page.locator('[data-pane] [data-box]').count()) === spec0.boxes.length, `${wallBefore}`)
+  check('Keep as new appears only for a reopened layout', (await page.getByRole('button', {name: 'Keep as new', exact: true}).count()) === 1)
+  const i = best(await all(), (r) => r.kind === 'image')[0].i
+  await page.locator(`[data-hit="${i}"]`).click()
+  await page.getByRole('button', {name: 'Remove', exact: true}).click()
+  await page.getByRole('button', {name: 'Keep', exact: true}).click()
+  await page.waitForTimeout(200)
+  const patched = await page.evaluate(() => window.__patched ?? [])
+  const made = await page.evaluate(() => (window.__created ?? []).length)
+  check('Keep on a reopened layout saves over the same document', patched.length === 1 && patched[0].id === 'doc1' && made === 1 && JSON.parse(patched[0].spec).boxes.length === spec0.boxes.length - 1 && JSON.parse(patched[0].spec).mirror === true)
+  await page.getByRole('button', {name: 'Keep as new', exact: true}).click()
+  await page.waitForTimeout(200)
+  check('Keep as new makes a second document', (await page.evaluate(() => (window.__created ?? []).length)) === 2)
 }
 await page.getByRole('button', {name: 'Six', exact: true}).click()
 check('picking a lattice clears the wall', (await page.getByText('Count the pieces, then Deal.').count()) === 1)

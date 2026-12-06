@@ -414,3 +414,12 @@ it is; the rest of the inventory is dealt around them, counts stay exact, and
 the result is a hand edit, so Reset returns to what was dealt. Locks ride in
 the saved spec as `locked` on a box. With nothing locked, Reroll is a fresh
 deal of the same inventory in place.
+
+## Slice two so far (6 December 2026)
+
+Built after slice one: lock and reroll, add and remove boxes (a new piece is
+dealt around everything held), a reference picture (local to the tab, shown
+under 1px box outlines, never saved or sent), and reopening a kept layout:
+clicking it in the Kept strip adds it to the wall as an editable layout, its
+mirror and flip become the view, Keep then saves over the same document and
+"Keep as new" (shown only for a reopened layout) makes a copy.

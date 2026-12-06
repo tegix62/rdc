@@ -22,6 +22,7 @@ export interface State {
   free: boolean // snapping off for the whole layout
   kept: Layout[]
   keptIds: string[] // the saved document behind each kept layout ('' if none)
+  openedFrom: Record<number, number> // wall index -> kept index, for a kept layout reopened to edit
 }
 
 export type Action =
@@ -38,6 +39,8 @@ export type Action =
   | {type: 'toggleLock'; box: number}
   | {type: 'keep'; id?: string}
   | {type: 'unkeep'; index: number}
+  | {type: 'openKept'; index: number}
+  | {type: 'replaceKept'; index: number}
   | {type: 'loadKept'; layouts: Layout[]; ids: string[]}
 
 /** The layout as it is being viewed: Mirror and Flip ride along when on, the boxes stay as dealt. */
@@ -60,6 +63,7 @@ export const initialState = (): State => ({
   free: false,
   kept: [],
   keptIds: [],
+  openedFrom: {},
 })
 
 /** What the working pane shows and Keep saves: the hand edit if there is one, else what was dealt. */
@@ -68,7 +72,7 @@ export const currentLayout = (s: State): Layout | undefined => s.edits[s.selecte
 export function reduce(s: State, a: Action): State {
   switch (a.type) {
     case 'setLattice':
-      return {...s, lattice: a.id, wall: [], edits: {}, selected: 0}
+      return {...s, lattice: a.id, wall: [], edits: {}, openedFrom: {}, selected: 0}
     case 'step': {
       const by = a.kind === 'sketches' ? 4 : 1
       return {...s, inventory: normalizeInventory({...s.inventory, [a.kind]: s.inventory[a.kind] + a.delta * by})}
@@ -78,7 +82,7 @@ export function reduce(s: State, a: Action): State {
     case 'setAmount':
       return {...s, amount: a.amount}
     case 'deal':
-      return {...s, wall: a.wall, edits: {}, selected: 0}
+      return {...s, wall: a.wall, edits: {}, openedFrom: {}, selected: 0}
     case 'select':
       return a.index >= 0 && a.index < s.wall.length ? {...s, selected: a.index} : s
     case 'toggle':
@@ -105,8 +109,31 @@ export function reduce(s: State, a: Action): State {
     }
     case 'loadKept':
       return {...s, kept: a.layouts, keptIds: a.ids}
-    case 'unkeep':
-      return {...s, kept: s.kept.filter((_, i) => i !== a.index), keptIds: s.keptIds.filter((_, i) => i !== a.index)}
+    case 'unkeep': {
+      const openedFrom: Record<number, number> = {}
+      for (const [w, k] of Object.entries(s.openedFrom)) if (k !== a.index) openedFrom[Number(w)] = k > a.index ? k - 1 : k
+      return {...s, openedFrom, kept: s.kept.filter((_, i) => i !== a.index), keptIds: s.keptIds.filter((_, i) => i !== a.index)}
+    }
+    case 'openKept': {
+      const k = s.kept[a.index]
+      if (!k) return s
+      /* the lattice follows the kept layout; its mirror and flip become the view, so Keep puts them back */
+      const layout: Layout = JSON.parse(JSON.stringify(k))
+      delete layout.mirror
+      delete layout.flip
+      const wall = s.lattice === k.latticeId ? s.wall : []
+      const at = wall.length
+      return {
+        ...s, lattice: k.latticeId, wall: [...wall, layout], selected: at, edits: s.lattice === k.latticeId ? s.edits : {},
+        openedFrom: {...(s.lattice === k.latticeId ? s.openedFrom : {}), [at]: a.index},
+        view: {...s.view, mirror: !!k.mirror, flip: !!k.flip},
+      }
+    }
+    case 'replaceKept': {
+      const l = currentLayout(s)
+      if (!l || a.index < 0 || a.index >= s.kept.length) return s
+      return {...s, kept: s.kept.map((x, i) => (i === a.index ? withView(l, s.view) : x))}
+    }
   }
 }
 

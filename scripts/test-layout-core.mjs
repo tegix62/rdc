@@ -518,5 +518,24 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('a header that would grow the strip is refused', crowded === undefined || crowded.headerUnits <= base.headerUnits)
 }
 
+/* Reopening a kept layout */
+{
+  const s0 = L.initialState()
+  const wall = L.dealWall(s0, measure, 900, 3)
+  const m = {...wall[0], mirror: true}
+  let st = {...L.reduce(s0, {type: 'deal', wall}), kept: [m, wall[1]], keptIds: ['a', 'b']}
+  st = L.reduce(st, {type: 'openKept', index: 0})
+  check('openKept adds the kept layout to the wall and selects it', st.wall.length === 4 && st.selected === 3 && st.openedFrom[3] === 0)
+  check('its mirror becomes the view and leaves the layout, so Keep puts it back', st.view.mirror === true && st.wall[3].mirror === undefined && L.withView(L.currentLayout(st), st.view).mirror === true)
+  check('the kept original is untouched', st.kept[0] === m)
+  const ed = L.reduce(st, {type: 'setEdit', index: 3, layout: {...st.wall[3], heightUnits: 99}})
+  const rep = L.reduce(ed, {type: 'replaceKept', index: 0})
+  check('replaceKept overwrites that kept layout with the edited one, same slot and id', rep.kept[0].heightUnits === 99 && rep.kept.length === 2 && rep.keptIds[0] === 'a' && rep.kept[1] === wall[1])
+  check('removing an earlier kept layout re-points the opened one', L.reduce(rep, {type: 'unkeep', index: 0}).openedFrom[3] === undefined && L.reduce(rep, {type: 'unkeep', index: 1}).openedFrom[3] === 0)
+  check('dealing again forgets what was opened', Object.keys(L.reduce(st, {type: 'deal', wall}).openedFrom).length === 0)
+  const other = L.reduce({...st, lattice: 'six'}, {type: 'openKept', index: 0})
+  check('opening a kept layout from another lattice switches to it and starts a fresh wall', other.lattice === 'mobile' && other.wall.length === 1 && other.selected === 0)
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

@@ -246,12 +246,20 @@ function LayoutsTool() {
   }
   const endDrag = (e?: RPointerEvent) => { e?.stopPropagation(); drag.current = null }
 
-  const keep = async () => {
+  const openedFrom = s.openedFrom[s.selected]
+  const keep = async (asNew = false) => {
     if (!current || saving) return
     setSaving(true)
     try {
-      const doc = await client.create({_type: 'layout', title: `${lattice.name} ${current.seed}`, latticeId: current.latticeId, spec: serializeLayout(withView(current, s.view))})
-      dispatch({type: 'keep', id: doc._id})
+      const spec = serializeLayout(withView(current, s.view))
+      const id = openedFrom !== undefined ? s.keptIds[openedFrom] : ''
+      if (openedFrom !== undefined && id && !asNew) {
+        await client.patch(id).set({spec, latticeId: current.latticeId}).commit()
+        dispatch({type: 'replaceKept', index: openedFrom})
+      } else {
+        const doc = await client.create({_type: 'layout', title: `${lattice.name} ${current.seed}`, latticeId: current.latticeId, spec})
+        dispatch({type: 'keep', id: doc._id})
+      }
       setNote('Kept.')
     } catch (e) {
       setNote(`Not saved: ${(e as Error).message}`)
@@ -328,7 +336,8 @@ function LayoutsTool() {
                 <input ref={fileInput} type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { pickRef(e.target.files?.[0]); e.target.value = '' }} />
                 <button style={{...btn(s.free), marginLeft: 16}} onClick={() => dispatch({type: 'toggleFree'})}>Free</button>
                 <button disabled={!s.edits[s.selected]} style={btn(false, !s.edits[s.selected])} onClick={() => dispatch({type: 'resetEdit', index: s.selected})}>Reset</button>
-                <button style={{...btn(true, saving), marginLeft: 16}} onClick={keep}>Keep</button>
+                <button style={{...btn(true, saving), marginLeft: 16}} onClick={() => keep()}>Keep</button>
+                {openedFrom !== undefined && s.keptIds[openedFrom] && <button style={btn(false, saving)} onClick={() => keep(true)}>Keep as new</button>}
                 {note && <span style={{marginLeft: 8}}>{note}</span>}
               </div>
               {current.unplaced && Object.keys(current.unplaced).length > 0 && (
@@ -389,8 +398,8 @@ function LayoutsTool() {
           <div style={{marginBottom: 4}}>Kept</div>
           <div style={{display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap'}}>
             {s.kept.map((l, i) => (
-              <div key={i} style={{position: 'relative'}}>
-                <Thumb layout={l} selected={false} onClick={() => undefined} />
+              <div key={i} data-kept={i} style={{position: 'relative'}}>
+                <Thumb layout={l} selected={Object.values(s.openedFrom).includes(i) && s.openedFrom[s.selected] === i} onClick={() => dispatch({type: 'openKept', index: i})} />
                 <button style={{...btn(), position: 'absolute', right: 0, top: 0}} onClick={() => unkeep(i)}>x</button>
               </div>
             ))}

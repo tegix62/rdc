@@ -18,7 +18,7 @@ import {useClient} from 'sanity'
 import {dealWall, initialState, reduce} from '../lib/layoutsModel'
 import type {ViewKey} from '../lib/layoutsModel'
 import {LATTICES} from '../../src/lib/layout/lattices'
-import {calibrate, fitBaselines} from '../../src/lib/layout/baseline'
+import {calibrate, fitBaselines, placeBaselineGuides} from '../../src/lib/layout/baseline'
 import {INK, GREY, renderLayout, typeStyles} from '../../src/lib/layout/render'
 import type {TypeStyles} from '../../src/lib/layout/render'
 import {parseLayout, serializeLayout} from '../../src/lib/layout/spec'
@@ -130,12 +130,13 @@ function LayoutsTool() {
   /* After the fonts are in, put every first baseline on the grid. */
   useLayoutEffect(() => {
     const el = pane.current
-    if (!el || !html || s.view.values) return
+    if (!el || !html) return
     let live = true
     document.fonts.ready.then(() => {
       if (!live || !pane.current) return
       const offset = calibrate(pane.current, lattice.unitPx)
       fitBaselines(pane.current, lattice.unitPx, offset, 1)
+      placeBaselineGuides(pane.current, lattice.unitPx, offset)
     })
     return () => { live = false }
   }, [html, lattice.unitPx, s.view.values])

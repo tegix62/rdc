@@ -37,6 +37,7 @@ body{margin:0;background:#fff;color:#000}
 #root{position:relative;width:${58 * u}px;height:${70 * u}px;font:${1.4 * u}px/${2 * u}px Late,Caladea,serif}
 .f{position:absolute;margin:0}
 </style><div id=root>
+<div data-baseline style="position:absolute;left:0;top:0;width:${58 * u}px;height:${70 * u}px;background:repeating-linear-gradient(#b8b8b8 0,#b8b8b8 1px,#fff 1px,#fff ${u}px)"></div>
 <div class=f data-fit data-case=body style="left:0;top:${2 * u}px;width:${20 * u}px">HHH body text sits here and runs onto a second line of text.</div>
 <div class=f data-fit data-case=head1 style="left:0;top:${8 * u}px;width:${50 * u}px;font-size:${5 * u}px;line-height:${6 * u}px">HHH</div>
 <div class=f data-fit data-case=head2 style="left:0;top:${16 * u}px;width:${50 * u}px;font-size:${3 * u}px;line-height:${4 * u}px">HHH</div>
@@ -148,6 +149,34 @@ for (const u of [10, 16]) {
   const {probes} = await measure(page, u, offset, 0.5)
   const worst = Math.max(...probes.map((p) => p.dev))
   check('fitting under scale 0.5 stays within 0.5 px', worst <= 0.5, `worst ${worst.toFixed(3)}`)
+  await ctx.close()
+}
+
+/* the baseline guide lines sit where the text's baselines are */
+for (const u of [10, 16]) {
+  const {ctx, page} = await open(u)
+  await page.evaluate(() => document.fonts.load('16px Late'))
+  const offset = await page.evaluate(([u]) => window.LB.calibrate(document.getElementById('root'), u), [u])
+  await page.evaluate(([u, o]) => { const r = document.getElementById('root'); window.LB.fitBaselines(r, u, o, 1); window.LB.placeBaselineGuides(r, u, o) }, [u, offset])
+  const shot = await page.screenshot({fullPage: true})
+  const res = await page.evaluate(async ([b64, u]) => {
+    const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob())
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0)
+    const dsf = img.width / document.documentElement.scrollWidth
+    const rr = document.getElementById('root').getBoundingClientRect()
+    const x = Math.round((rr.left + window.scrollX + 56 * u) * dsf)
+    const col = g.getImageData(x, 0, 1, img.height).data
+    const bottoms = []
+    for (let y = 1; y < img.height; y++) {
+      const grey = col[y * 4] < 230 && col[y * 4] > 150, prev = col[(y - 1) * 4] < 230 && col[(y - 1) * 4] > 150
+      if (!grey && prev) bottoms.push(y / dsf - (rr.top + window.scrollY))
+    }
+    return bottoms
+  }, [shot.toString('base64'), u])
+  const body = (await measure(page, u, offset, 1)).scans.find((s) => s.name === 'body').bottom
+  const dev = Math.min(...res.map((b) => { const d = (((b - body) % u) + u) % u; return Math.min(d, u - d) }))
+  check(`unit ${u}: baseline guide lines meet the text baselines`, res.length > 3 && dev <= 0.6, `${res.length} lines, worst ${dev.toFixed(2)}`)
   await ctx.close()
 }
 

@@ -65,3 +65,13 @@ export function fitBaselines(root: HTMLElement, unitPx: number, offset: number, 
     el.style.top = `${base + shift}px`
   }
 }
+
+/*
+  The baseline guide lines (render's [data-baseline] layer) are drawn from
+  the top of each unit, but text sits on the baseline `offset` px down its
+  line. Move the lines so each one's bottom edge is a baseline.
+*/
+export function placeBaselineGuides(root: HTMLElement, unitPx: number, offset: number): void {
+  const y = mod(offset - 1, unitPx)
+  for (const el of Array.from(root.querySelectorAll<HTMLElement>('[data-baseline]'))) el.style.backgroundPosition = `0 ${y}px`
+}

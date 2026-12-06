@@ -55,6 +55,7 @@ export function parseLayout(s: string): Layout {
     if (b.caption !== undefined && !(b.caption && num(b.caption.rows))) throw new Error('a box has a bad caption')
     if (b.tiles !== undefined && !num(b.tiles)) throw new Error('a box has bad tiles')
     if (b.rows !== undefined && !num(b.rows)) throw new Error('a box has bad rows')
+    if (b.tcols !== undefined && !num(b.tcols)) throw new Error('a box has a bad column count')
   }
   assertNoAssetRefs(o)
   return o as Layout

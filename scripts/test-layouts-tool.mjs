@@ -143,6 +143,7 @@ if (texts.length >= 2) {
 await page.getByRole('button', {name: 'Mirror', exact: true}).click()
 check('with Mirror on editing is off', (await page.locator('[data-hit]').count()) === 0)
 await page.getByRole('button', {name: 'Mirror', exact: true}).click()
+if (process.argv[2]) { await page.getByRole('button', {name: 'Deal', exact: true}).click(); await page.waitForTimeout(400); await page.screenshot({path: process.argv[2], fullPage: true}) }
 await page.getByRole('button', {name: 'Mirror', exact: true}).click()
 await page.getByRole('button', {name: 'Keep', exact: true}).click()
 await page.waitForTimeout(200)
@@ -156,8 +157,7 @@ check('Keep saves one layout document with a spec and no assets', created.length
 await page.getByRole('button', {name: 'Six', exact: true}).click()
 check('picking a lattice clears the wall', (await page.getByText('Count the pieces, then Deal.').count()) === 1)
 check('no console errors', errors.length === 0, errors.join(' | ').slice(0, 300))
-const shotPath = process.argv[2]
-if (shotPath) { await page.getByRole('button', {name: 'Deal', exact: true}).click(); await page.waitForTimeout(300); await page.screenshot({path: shotPath, fullPage: true}) }
+
 await browser.close()
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

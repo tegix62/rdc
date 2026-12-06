@@ -140,7 +140,7 @@ function content(b: Box, headIndex: number, u: number, o: RenderOptions, seed: n
       {
         /* whole lines only: the text fills the box down to its last whole line, never a half line */
         const lines = Math.max(1, Math.floor(b.h / o.types.body.leadingUnits))
-        return o.vals ? bars(b.h, u, w) : `<div data-fit style="position:absolute;left:0;top:0;width:100%;height:${lines * o.types.body.leadingUnits * u}px;overflow:hidden;${css(o.types.body, u)}">${placeholderText(seed * 131 + index, 6000)}</div>`
+        return o.vals ? bars(b.h, u, w) : `<div data-fit style="position:absolute;left:0;top:0;width:100%;height:${lines * o.types.body.leadingUnits * u}px;overflow:hidden;column-count:${b.tcols ?? 1};column-gap:${2 * u}px;column-fill:auto;${css(o.types.body, u)}">${placeholderText(seed * 131 + index, 12000)}</div>`
       }
     case 'image':
       return `<div style="${fill};background:${GREY}"></div>`

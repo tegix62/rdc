@@ -19,7 +19,7 @@ const PICTURES: Kind[] = ['image', 'video']
 const clampRows = (n: number): number => (Number.isFinite(n) ? Math.min(MAX_ROWS, Math.max(2, Math.ceil(n))) : 2)
 
 interface Cand {
-  li: number; k: number; x: number; w: number; y: number; h: number; rows?: number
+  li: number; k: number; x: number; w: number; y: number; h: number; rows?: number; tcols?: number
 }
 
 export function deal(input: {
@@ -92,9 +92,9 @@ export function deal(input: {
     const hasCaption = PICTURES.includes(kind) && rng() < 0.35
     const rangeRoll = rng()
     const ranges: [number, number][] =
-      kind === 'text' ? [[MIN_TEXT_UNITS, 30], [28, 40]] :
-      kind === 'video' ? [[28, 58], [38, 58]] :
-      [[8, 18], [18, 30], [28, 40], [38, 58]]
+      kind === 'text' ? [[MIN_TEXT_UNITS, 28]] :
+      kind === 'video' ? [[18, 30], [30, 46]] :
+      [[8, 18], [18, 28], [28, 36]]
     const [lo, hi] = ranges[Math.floor(rangeRoll * ranges.length)]
     /* rows include one unit of air between the picture and its caption */
     const capCache = new Map<number, number>()
@@ -122,12 +122,16 @@ export function deal(input: {
           }
           let h: number
           let rows: number | undefined
+          let tcols: number | undefined
           if (kind === 'sketches') {
             rows = Math.ceil(inventory.sketches / k)
             h = rows * 8 + (rows - 1) * GAP
           } else if (kind === 'text') {
-            const key = `${w}:${k}`
-            if (!txtCache.has(key)) txtCache.set(key, clampRows(measure.textRows(w, k, amount, pieceSeed)))
+            /* the type runs in the lattice columns the box spans, when each is wide enough to read */
+            const colW = l.tracks ? 0 : l.colUnits
+            tcols = colW >= MIN_TEXT_UNITS ? k : 1
+            const key = `${w}:${tcols}`
+            if (!txtCache.has(key)) txtCache.set(key, clampRows(measure.textRows(w, tcols, amount, pieceSeed)))
             const lines = txtCache.get(key)!
             h = lines
             if (squares) {
@@ -148,7 +152,7 @@ export function deal(input: {
             y = s.y
             h = s.h
           }
-          cands.push({li, k, x, w, y, h, rows})
+          cands.push({li, k, x, w, y, h, rows, tcols})
         }
       }
     }
@@ -157,7 +161,9 @@ export function deal(input: {
       continue
     }
     const inRange = cands.filter((c) => c.w >= lo && c.w <= hi)
-    const pool = inRange.length ? inRange : cands
+    /* text prefers to run in two or more columns, as in the trial, when the lattice offers it */
+    const multi = kind === 'text' ? inRange.filter((c) => (c.tcols ?? 1) > 1) : []
+    const pool = multi.length ? multi : inRange.length ? inRange : cands
     let best = pool[0]
     let bestScore = Infinity
     for (const c of pool) {
@@ -167,6 +173,7 @@ export function deal(input: {
 
     const box: Box = {kind, x: best.x, y: best.y, w: best.w, h: best.h, layer: best.li, cols: best.k}
     if (best.rows !== undefined && kind !== 'image') box.rows = best.rows
+    if (best.tcols !== undefined) box.tcols = best.tcols
     if (kind === 'sketches') box.tiles = inventory.sketches
     if (hasCaption) box.caption = {rows: capRows(best.w)}
 

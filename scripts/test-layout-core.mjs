@@ -131,6 +131,20 @@ check('loose 1 does break the lattice sometimes', offSeen > 0, `${offSeen} layou
   const h = dealOf('mobile', 4, 0, {head: 3}).boxes.filter((b) => b.kind === 'head')
   check('headers carry their size in rows (first big, the rest smaller)', h.length === 3 && h.every((b) => Number.isInteger(b.rows) && b.rows >= 2) && h[0].rows >= 5 && h[1].rows <= 3, h.map((b) => b.rows).join())
 }
+{
+  let n = 0, multi = 0, narrow = 0
+  for (let sd = 1; sd <= 60; sd++) {
+    const lay = dealOf('mobile', sd, 0, {text: 6, image: 6})
+    for (const b of lay.boxes) {
+      if (b.kind === 'text') { n++; if (!Number.isInteger(b.tcols) || b.tcols < 1) narrow++; if (b.tcols > 1) multi++ }
+      if (b.kind === 'image' && b.w > 36) narrow += 1000
+    }
+  }
+  check('text boxes carry their column count, many run in several columns, pictures stay at most 36 wide', n > 100 && narrow === 0 && multi > n * 0.6, `${n} text, ${multi} multi, ${narrow} bad`)
+  const t = dealOf('mobile', 7, 0, {text: 1}).boxes[0]
+  const inner = (t.w - (t.tcols - 1) * 2) / t.tcols
+  check('the columns inside a text box are as wide as the lattice columns it spans', Number.isInteger(inner) && inner >= 13, `${t.w} wide, ${t.tcols} columns -> ${inner}`)
+}
 check('deal is deterministic', same(dealOf('mobile', 5, 0.3), dealOf('mobile', 5, 0.3)))
 check('another seed deals another layout', !same(dealOf('mobile', 5, 0.3).boxes, dealOf('mobile', 6, 0.3).boxes))
 
@@ -229,6 +243,11 @@ for (const opts of [{}, {guides: true, baseline: true, vals: true}, {mirror: tru
   check('placeholder text is seeded: same seed same words, another seed other words', a === b2 && a !== c && a.length >= 400 && !/Placeholder/.test(a))
   check('text boxes get different words', (() => { const t = [...doc(htmlOf()).querySelectorAll('[data-kind="text"] [data-fit]')].map((e) => e.textContent.slice(0, 40)); return t.length < 2 || new Set(t).size === t.length })())
 }
+{
+  const two = {...rl, boxes: [{kind: 'text', x: 0, y: 10, w: 28, h: 20, layer: 3, cols: 2, tcols: 2}]}
+  const e = doc(htmlOf({}, two)).querySelector('[data-kind="text"] [data-fit]')
+  check('a text box with 2 columns renders in 2 columns, gap 2 units, filled column by column', /column-count:\s*2/.test(e.style.cssText) && /column-gap:\s*20px/.test(e.style.cssText) && /column-fill:\s*auto/.test(e.style.cssText), e.style.cssText.slice(0, 200))
+}
 check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) => (i === 1 ? {...b, off: true} : b))})).querySelectorAll('[data-off]').length === 1)
 
 /* Task 6: save format and the privacy guard */
@@ -246,6 +265,7 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   }
   check('assertNoAssetRefs passes for dealt layouts', !thrown(() => { for (const id of ids) for (let s = 1; s <= 50; s++) L.assertNoAssetRefs(dealOf(id, s, 0.6)) }))
   check('parseLayout refuses an unknown box kind', thrown(() => L.parseLayout(JSON.stringify({...lay, boxes: [{...lay.boxes[0], kind: '<img onerror=x>'}]}))))
+  check('parseLayout refuses a bad column count', thrown(() => L.parseLayout(JSON.stringify({...lay, boxes: [{...lay.boxes[0], tcols: 'two'}]}))))
   check('parseLayout refuses a non-numeric caption or tiles', thrown(() => L.parseLayout(JSON.stringify({...lay, boxes: [{...lay.boxes[0], caption: {rows: '<b>'}}]}))) && thrown(() => L.parseLayout(JSON.stringify({...lay, boxes: [{...lay.boxes[0], tiles: 'x'}]}))))
   check('serializeLayout refuses an asset ref', thrown(() => L.serializeLayout(dirty('image-abc123-800x600-jpg'))))
 }

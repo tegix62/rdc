@@ -75,9 +75,9 @@ function measureFromDom(unitPx: number, types: TypeStyles): Measure {
     textRows(w, cols, amount, seed) {
       const [lo, hi] = {little: [5, 10], some: [10, 22], lots: [24, 46]}[amount]
       const lines = Math.round(lo + (hi - lo) * ((seed % 1000) / 999))
-      const charsPerLine = Math.max(8, Math.floor((w * unitPx) / (types.body.sizePx * 0.5)))
-      const chars = lines * charsPerLine
-      return rows(w, types.body, placeholderText(seed, chars))
+      const colW = (w - (cols - 1) * 2) * unitPx / cols
+      const chars = lines * cols * Math.max(8, Math.floor(colW / (types.body.sizePx * 0.5)))
+      return rows(w, types.body, placeholderText(seed, chars), cols)
     },
     headRows: (w, size) => rows(w, {...types.display, sizePx: Math.round(size * unitPx * 0.78), leadingUnits: size}, 'Placeholder headline'),
     captionRows: (w) => rows(w, types.caption, 'Placeholder caption'),

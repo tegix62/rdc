@@ -14,6 +14,7 @@ export interface Box {
   kind: Kind; x: number; y: number; w: number; h: number   // units, page-absolute (header strip is y < headerUnits)
   layer: number; cols: number                              // layer index used, columns spanned
   rows?: number; caption?: { rows: number }; tiles?: number
+  tcols?: number                                           // text: columns of type inside the box (the lattice columns it spans, when they are wide enough)
   off?: boolean                                            // deliberately off the lattice (Loose >= 0.6)
 }
 export interface Layout {

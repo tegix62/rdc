@@ -24,6 +24,10 @@ interface Cand {
 
 export function deal(input: {
   lattice: Lattice; inventory: Inventory; seed: number; loose: number; amount: TextAmount; measure: Measure
+  /** Boxes held where they are (locked); the rest of the inventory is dealt around them. */
+  fixed?: Box[]
+  /** The header strip never shrinks below this, so held boxes stay clear of it. */
+  headerFloor?: number
 }): Layout {
   const {lattice, measure, amount} = input
   const loose = Math.min(1, Math.max(0, Number.isFinite(input.loose) ? input.loose : 0))
@@ -34,25 +38,35 @@ export function deal(input: {
   const squares = lattice.squareUnits !== null
   const period = (lattice.squareUnits ?? 0) + GAP
 
+  /* held boxes count against the inventory; the rest is dealt around them */
+  const held = (input.fixed ?? []).map((b) => ({...b}))
+  const rem: Inventory = {...inventory}
+  for (const f of held) {
+    if (f.kind === 'sketches') rem.sketches = 0
+    else rem[f.kind] = Math.max(0, rem[f.kind] - 1)
+  }
+  const heldHeads = held.filter((b) => b.kind === 'head')
+  const heldBody = held.filter((b) => b.kind !== 'head')
+
   /* headers first, stacked in the strip above the body */
-  const boxes: Box[] = []
-  let hy = 0
-  for (let i = 0; i < inventory.head; i++) {
+  const boxes: Box[] = [...heldHeads]
+  let hy = heldHeads.reduce((m, b) => Math.max(m, b.y + b.h + GAP), 0)
+  for (let i = 0; i < rem.head; i++) {
     /* the first header is big, the rest smaller; the size is a chance pick, in rows of leading */
     const size = i === 0 ? [5, 6, 8][Math.floor(rng() * 3)] : [2, 3][Math.floor(rng() * 2)]
     const h = Math.min(60, Math.max(1, Math.ceil(Number(measure.headRows(W, size)) || 1)))
     boxes.push({kind: 'head', x: 0, y: hy, w: W, h, layer: 0, cols: lattice.layers[0].count, rows: size})
     hy += h + GAP
   }
-  const headerUnits = Math.max(lattice.headerUnits, hy)
+  const headerUnits = Math.max(lattice.headerUnits, hy, input.headerFloor ?? 0)
   const Y0 = headerUnits
 
   /* the pieces, shuffled by seed */
   const pieces: Kind[] = []
-  for (let i = 0; i < inventory.image; i++) pieces.push('image')
-  for (let i = 0; i < inventory.text; i++) pieces.push('text')
-  for (let i = 0; i < inventory.video; i++) pieces.push('video')
-  if (inventory.sketches > 0) pieces.push('sketches')
+  for (let i = 0; i < rem.image; i++) pieces.push('image')
+  for (let i = 0; i < rem.text; i++) pieces.push('text')
+  for (let i = 0; i < rem.video; i++) pieces.push('video')
+  if (rem.sketches > 0) pieces.push('sketches')
   for (let i = pieces.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1))
     ;[pieces[i], pieces[j]] = [pieces[j], pieces[i]]
@@ -76,6 +90,15 @@ export function deal(input: {
       if (within && (g % l.count) + k > l.count) continue
       return {y: pos(l, g), h: pos(l, g + k - 1) + l.colUnits - pos(l, g)}
     }
+  }
+
+  const foot0 = (b: Box) => ({x: b.x, y: b.y, w: b.w, h: b.h + (b.caption ? b.caption.rows : 0)})
+  for (const b of heldBody) {
+    boxes.push(b)
+    used.add(b.y)
+    const f = foot0(b)
+    for (let u = Math.max(0, f.x); u < Math.min(W, f.x + f.w); u++) sky[u] = Math.max(sky[u], f.y + f.h)
+    bottom = Math.max(bottom, f.y + f.h)
   }
 
   const textual = (b: Box) => b.kind === 'text' || b.kind === 'head' || b.kind === 'sketches'

@@ -15,6 +15,7 @@ export interface Box {
   layer: number; cols: number                              // layer index used, columns spanned
   rows?: number; caption?: { rows: number }; tiles?: number
   tcols?: number                                           // text: columns of type inside the box (the lattice columns it spans, when they are wide enough)
+  locked?: boolean                                         // held in place while the rest is rerolled
   off?: boolean                                            // deliberately off the lattice (Loose >= 0.6)
 }
 export interface Layout {

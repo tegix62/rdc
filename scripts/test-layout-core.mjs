@@ -466,5 +466,36 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('huge drags are quick and keep the page sane', Date.now() - t1 < 1500 && huge.heightUnits < 2000 && hugeR.heightUnits < 2000, `${Date.now() - t1}ms`)
 }
 
+/* Lock and reroll */
+{
+  const s0 = {...L.initialState(), inventory: {head: 1, text: 2, image: 4, video: 1, sketches: 0}}
+  const wall = L.dealWall(s0, measure, 700, 3)
+  let st = L.reduce(s0, {type: 'deal', wall})
+  const cur0 = L.currentLayout(st)
+  const pick = [cur0.boxes.findIndex((b) => b.kind === 'image'), cur0.boxes.findIndex((b) => b.kind === 'text'), 0]
+  for (const i of pick) st = L.reduce(st, {type: 'toggleLock', box: i})
+  const locked = L.currentLayout(st)
+  check('toggleLock marks the box on an edit and leaves the dealt wall alone', pick.every((i) => locked.boxes[i].locked === true) && !st.wall[0].boxes.some((b) => b.locked))
+  check('toggleLock again releases it', L.currentLayout(L.reduce(st, {type: 'toggleLock', box: pick[0]})).boxes[pick[0]].locked === undefined)
+  let ok = true, exact = true, clean = true, moved = false
+  for (let sd = 1; sd <= 30; sd++) {
+    const r = L.rerollLayout(st, measure, 9000 + sd)
+    const held = locked.boxes.filter((b) => b.locked)
+    for (const h of held) if (!r.boxes.some((b) => b.kind === h.kind && b.x === h.x && b.y === h.y && b.w === h.w && b.h === h.h && b.locked)) ok = false
+    const count = (k) => r.boxes.filter((b) => b.kind === k).length
+    for (const k of ['head', 'text', 'image', 'video']) if (count(k) !== s0.inventory[k]) exact = false
+    for (const a of r.boxes) for (const b of r.boxes) if (a !== b && (a.kind === 'text' || a.kind === 'head') && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) clean = false
+    if (r.boxes.some((b, i) => !b.locked && (b.x !== locked.boxes[i]?.x || b.y !== locked.boxes[i]?.y))) moved = true
+  }
+  check('a reroll holds every locked box exactly where it was', ok)
+  check('a reroll keeps the counts exact', exact)
+  check('nothing dealt around locked boxes overlaps text or a header', clean)
+  check('the unlocked boxes do change', moved)
+  const a = L.rerollLayout(st, measure, 5), b = L.rerollLayout(st, measure, 5)
+  check('a reroll is seeded: the same seed gives the same layout', same(a, b))
+  const none = L.rerollLayout(L.reduce(st, {type: 'toggleLock', box: pick[0]}), measure, 5)
+  check('with nothing locked a reroll still deals the whole inventory', none.boxes.length === L.currentLayout(st).boxes.length)
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

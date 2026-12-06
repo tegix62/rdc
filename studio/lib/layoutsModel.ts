@@ -35,6 +35,7 @@ export type Action =
   | {type: 'setEdit'; index: number; layout: Layout}
   | {type: 'resetEdit'; index: number}
   | {type: 'toggleFree'}
+  | {type: 'toggleLock'; box: number}
   | {type: 'keep'; id?: string}
   | {type: 'unkeep'; index: number}
   | {type: 'loadKept'; layouts: Layout[]; ids: string[]}
@@ -90,6 +91,14 @@ export function reduce(s: State, a: Action): State {
     }
     case 'toggleFree':
       return {...s, free: !s.free}
+    case 'toggleLock': {
+      const l = currentLayout(s)
+      if (!l || a.box < 0 || a.box >= l.boxes.length) return s
+      const out: Layout = JSON.parse(JSON.stringify(l))
+      if (out.boxes[a.box].locked) delete out.boxes[a.box].locked
+      else out.boxes[a.box].locked = true
+      return {...s, edits: {...s.edits, [s.selected]: out}}
+    }
     case 'keep': {
       const l = currentLayout(s)
       return l ? {...s, kept: [...s.kept, withView(l, s.view)], keptIds: [...s.keptIds, a.id ?? '']} : s
@@ -107,5 +116,17 @@ export function dealWall(s: State, measure: Measure, baseSeed: number, count: nu
   for (let i = 0; i < count; i++) {
     out.push(deal({lattice: LATTICES[s.lattice], inventory: s.inventory, seed: baseSeed + i, loose: s.loose, amount: s.amount, measure}))
   }
+  return out
+}
+
+/** The selected layout dealt again from a new seed, with every locked box held exactly where it is. */
+export function rerollLayout(s: State, measure: Measure, seed: number): Layout | undefined {
+  const cur = currentLayout(s)
+  if (!cur) return undefined
+  const fixed = cur.boxes.filter((b) => b.locked)
+  const out = deal({
+    lattice: LATTICES[cur.latticeId], inventory: cur.inventory, seed, loose: cur.loose, amount: cur.amount, measure,
+    fixed, headerFloor: cur.headerUnits,
+  })
   return out
 }

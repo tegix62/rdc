@@ -145,6 +145,26 @@ if (texts.length >= 2) {
 await page.getByRole('button', {name: 'Mirror', exact: true}).click()
 {
   const cur = await all()
+  const i = best(cur, (r) => r.kind === 'image')[0].i
+  const was = await boxRect(i)
+  await page.locator(`[data-hit="${i}"]`).click()
+  await page.getByRole('button', {name: 'Lock', exact: true}).click()
+  check('Lock marks the box', (await page.locator('[data-locked]').count()) === 1)
+  let held = true, changed = false
+  for (let n = 0; n < 4; n++) {
+    await page.getByRole('button', {name: 'Reroll', exact: true}).click()
+    await page.waitForTimeout(150)
+    const rs = await all()
+    if (!rs.some((r) => r.kind === was.kind && r.x === was.x && r.y === was.y && r.w === was.w && r.h === was.h)) held = false
+    if (rs.length !== cur.length || rs.some((r, k) => r.x !== cur[k].x || r.y !== cur[k].y)) changed = true
+    check(`reroll ${n + 1} keeps the locked box and the counts`, (await page.locator('[data-locked]').count()) === 1 && rs.length === cur.length)
+  }
+  check('Reroll holds the locked box in place', held)
+  check('Reroll changes the rest', changed)
+  await page.getByRole('button', {name: 'Reset', exact: true}).click()
+}
+{
+  const cur = await all()
   let verdict = null
   for (const c of best(cur, (r) => r.kind === 'image')) { // a picture with room to move, on one side or the other
     const i = c.i

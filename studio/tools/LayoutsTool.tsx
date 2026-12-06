@@ -16,7 +16,7 @@ import {useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState} from 
 import type {PointerEvent as RPointerEvent} from 'react'
 import type {CSSProperties} from 'react'
 import {useClient} from 'sanity'
-import {currentLayout, dealWall, initialState, reduce, withView} from '../lib/layoutsModel'
+import {currentLayout, dealWall, initialState, reduce, rerollLayout, withView} from '../lib/layoutsModel'
 import type {ViewKey} from '../lib/layoutsModel'
 import {LATTICES} from '../../src/lib/layout/lattices'
 import {calibrate, fitBaselines, placeBaselineGuides} from '../../src/lib/layout/baseline'
@@ -131,6 +131,16 @@ function LayoutsTool() {
     }
     setOwnType({})
     dispatch({type: 'deal', wall})
+  }
+
+  const reroll = () => {
+    const m = measureFromDom(lattice.unitPx, typeStyles('site'))
+    try {
+      const next = rerollLayout(s, m, Math.floor(Math.random() * 1e9))
+      if (next) { dispatch({type: 'setEdit', index: s.selected, layout: next}); setSel(null) }
+    } finally {
+      ;(m as Measure & {dispose?: () => void}).dispose?.()
+    }
   }
 
   const html = useMemo(
@@ -279,6 +289,8 @@ function LayoutsTool() {
                 <span style={{...label, marginLeft: 16, width: 32}}>Type</span>
                 <button style={btn(source === 'site')} onClick={() => setOwnType({...ownType, [s.selected]: false})}>Site</button>
                 <button style={btn(source === 'own')} onClick={() => setOwnType({...ownType, [s.selected]: true})}>Own</button>
+                <button disabled={sel === null} style={{...btn(sel !== null && !!current.boxes[sel]?.locked, sel === null), marginLeft: 16}} onClick={() => sel !== null && dispatch({type: 'toggleLock', box: sel})}>Lock</button>
+                <button style={btn()} onClick={reroll}>Reroll</button>
                 <button style={{...btn(s.free), marginLeft: 16}} onClick={() => dispatch({type: 'toggleFree'})}>Free</button>
                 <button disabled={!s.edits[s.selected]} style={btn(false, !s.edits[s.selected])} onClick={() => dispatch({type: 'resetEdit', index: s.selected})}>Reset</button>
                 <button style={{...btn(true, saving), marginLeft: 16}} onClick={keep}>Keep</button>
@@ -310,6 +322,7 @@ function LayoutsTool() {
                         <div key={i} data-hit={i} onPointerDown={(e) => begin(e, i, 'move')} onPointerMove={dragTo} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={() => endDrag()}
                           style={{position: 'absolute', left: b.x * u, top: b.y * u, width: b.w * u, height: foot * u, boxSizing: 'border-box',
                             cursor: 'move', touchAction: 'none', zIndex: on ? 2 : 1, outline: on ? `1px solid ${INK}` : 'none', outlineOffset: -1}}>
+                          {b.locked && <div data-locked style={{position: 'absolute', left: 0, top: 0, width: 7, height: 7, background: INK, zIndex: 3, pointerEvents: 'none'}} />}
                           {on && hz('left', {left: -3, top: 0, width: 6, height: b.h * u})}
                           {on && hz('right', {right: -3, top: 0, width: 6, height: b.h * u})}
                           {on && hz('top', {top: -3, left: 0, height: 6, width: '100%'})}

@@ -405,3 +405,12 @@ pages.
   stand-in sizes only.
 - Mobile's "gutter is 2 units" at the site's baseline would be wide (32 px at a
   16 px line); the builder picks the unit per frame and checks readable measures.
+
+## Lock and reroll (built 6 December 2026)
+
+Lock toggles the selected box (a solid ink square marks it). Reroll deals the
+selected layout again from a new seed with every locked box held exactly where
+it is; the rest of the inventory is dealt around them, counts stay exact, and
+the result is a hand edit, so Reset returns to what was dealt. Locks ride in
+the saved spec as `locked` on a box. With nothing locked, Reroll is a fresh
+deal of the same inventory in place.

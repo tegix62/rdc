@@ -14,6 +14,7 @@ import type {Box, ColumnLayer, Inventory, Kind, Lattice, Layout, Measure, TextAm
 const GAP = 2
 const MIN_TEXT_UNITS = 13 // 120 px at 10 px per unit
 const MAX_ROWS = 120
+const MAX_PICTURE_UNITS = 46
 const PICTURES: Kind[] = ['image', 'video']
 
 /* [h / w, weight]: 4:5 and 5:4 carry 64 of 100, the rest are the breaks from the rule */
@@ -125,7 +126,11 @@ export function deal(input: {
       kind === 'text' ? [[MIN_TEXT_UNITS, 30], [28, 40]] :
       kind === 'video' ? [[28, 58], [38, 58]] :
       [[8, 18], [18, 30], [28, 40], [38, 58]]
-    const [lo, hi] = ranges[Math.floor(rangeRoll * ranges.length)]
+    /* small and middling sizes are the usual; the very large ones are the exception */
+    const weights = kind === 'text' ? [0.6, 0.4] : kind === 'video' ? [0.65, 0.35] : [0.38, 0.32, 0.2, 0.1]
+    let pick = 0
+    for (let acc = weights[0]; pick < weights.length - 1 && rangeRoll >= acc; acc += weights[++pick]);
+    const [lo, hi] = ranges[pick]
     /* rows include one unit of air between the picture and its caption */
     const capCache = new Map<number, number>()
     const capRows = (w: number) => {
@@ -192,14 +197,22 @@ export function deal(input: {
       continue
     }
     const inRange = cands.filter((c) => c.w >= lo && c.w <= hi)
-    /* text prefers to run in two or more columns, as in the trial, when the lattice offers it */
-    const multi = kind === 'text' ? inRange.filter((c) => (c.tcols ?? 1) > 1) : []
-    const pool = multi.length ? multi : inRange.length ? inRange : cands
+    /* a picture is at most about a screen tall: a 58-wide portrait is not a picture, it is a wall */
+    const sane = (list: Cand[]) => {
+      const fit = list.filter((c) => !PICTURES.includes(kind) || c.h <= MAX_PICTURE_UNITS)
+      return fit.length ? fit : list
+    }
+    const pool = sane(inRange.length ? inRange : cands)
     let best = pool[0]
     let bestScore = Infinity
     for (const c of pool) {
+      /* air stranded under a box, averaged across its width, counts against the spot */
+      let stranded = 0
+      for (let u = c.x; u < c.x + c.w; u++) stranded += Math.max(0, c.y - (sky[u] + GAP))
+      stranded /= c.w
       const shape = kind === 'image' ? Math.abs(c.h / c.w - ratio) * 4 : 0
-      const score = c.y - (used.has(c.y) ? 8 : 0) + shape + rng() * (3 + loose * 14)
+      const columns = kind === 'text' && (c.tcols ?? 1) > 1 ? 4 : 0 // text likes to run in columns, softly
+      const score = c.y - (used.has(c.y) ? 8 : 0) + shape + stranded * 1.0 - columns + rng() * (3 + loose * 14)
       if (score < bestScore) { best = c; bestScore = score }
     }
 

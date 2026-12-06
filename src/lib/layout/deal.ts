@@ -120,6 +120,7 @@ export function deal(input: {
     let roll = rng() * 100
     let ratio = 1
     for (const [r, wt] of ASPECTS) { ratio = r; if ((roll -= wt) < 0) break }
+    ratio = Math.min(ratio, 1.5) // 9:16 is 2:3 at most
     const hasCaption = PICTURES.includes(kind) && rng() < 0.6
     const rangeRoll = rng()
     const ranges: [number, number][] =
@@ -205,10 +206,15 @@ export function deal(input: {
     }
     const inRange = cands.filter((c) => c.w >= lo && c.w <= hi)
     /* a picture is at most about a screen tall: a 58-wide portrait is not a picture, it is a wall */
+    const okSize = (c: Cand) => !PICTURES.includes(kind) || (c.h <= MAX_PICTURE_UNITS && (kind !== 'image' || c.h / c.w <= 1.5))
     const sane = (list: Cand[]) => {
-      /* ... and never taller than 3:2, whatever the rows round to */
-      const fit = list.filter((c) => !PICTURES.includes(kind) || (c.h <= MAX_PICTURE_UNITS && (kind !== 'image' || c.h / c.w <= 1.5)))
-      return fit.length ? fit : list
+      const fit = list.filter(okSize)
+      if (fit.length) return fit
+      /* nothing in this size range is sane at this shape: take it from any range, else the shortest there is */
+      const any = cands.filter(okSize)
+      if (any.length) return any
+      const low = Math.min(...cands.map((c) => c.h / c.w))
+      return cands.filter((c) => c.h / c.w <= low + 0.15)
     }
     /* a picture takes the shape it rolled when some spot in its size range can make it; the nearer, the better */
     const near = (list: Cand[], tol: number) => (kind === 'image' ? list.filter((c) => Math.abs(c.h / c.w - ratio) <= tol) : [])

@@ -641,5 +641,15 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('reroll in a frame stays on the frame lattice', rr.latticeId === 'phone1' && rr.boxes.every((b) => b.x + b.w <= 26))
 }
 
+/* Sane sizes */
+{
+  let tall = 0, huge = 0, n = 0
+  for (const id of ['mobile', 'six', 'rail']) for (const amount of ['little', 'some', 'lots']) for (const inventory of [{head: 1, text: 2, image: 4, video: 0, sketches: 0}, {head: 2, text: 4, image: 8, video: 2, sketches: 4}, {head: 0, text: 0, image: 12, video: 0, sketches: 0}]) for (let sd = 1; sd <= 40; sd++) {
+    const lay = dealOf(id, sd, 0, inventory, measure, amount)
+    for (const b of lay.boxes) if (b.kind === 'image' || b.kind === 'video') { n++; if (b.kind === 'image' && b.h / b.w > 1.6) tall++; if (b.h > 60) huge++ }
+  }
+  check('at loose 0 no picture is taller than 3:2 portrait or over 60 units, whatever the counts', tall === 0 && huge === 0 && n > 1000, `${tall} tall, ${huge} huge of ${n}`)
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

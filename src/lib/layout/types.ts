@@ -1,0 +1,37 @@
+export type Kind = 'head' | 'text' | 'image' | 'video' | 'sketches'
+export interface Inventory { head: number; text: number; image: number; video: number; sketches: number } // sketches = number of tiles
+export type TextAmount = 'little' | 'some' | 'lots'
+export interface ColumnLayer { count: number; colUnits: number; gapUnits: number; tracks?: number[] } // tracks: unequal widths (Rail); colUnits is then the usual track
+/** A lattice Chris builds: layers of columns across the width, no squares. Saved as data; `buildLattice` makes the working lattice. */
+export interface LatticeSpec {
+  id: string; name: string; unitPx: number; widthUnits: number; headerUnits: number
+  layers: ColumnLayer[]
+}
+export interface Lattice {
+  id: string; name: string; unitPx: number
+  def?: LatticeSpec             // set on lattices Chris built; a layout carries a copy so it stays reproducible
+  widthUnits: number            // 58
+  headerUnits: number           // header strip above the body
+  squareUnits: number | null    // body repeats in squares of this height (+ gapUnits) when set
+  layers: ColumnLayer[]         // for rail: one layer per track via trackLayer
+  starts: number[]; ends: number[]  // every column start and end, in units, ascending, deduped
+}
+export interface Box {
+  kind: Kind; x: number; y: number; w: number; h: number   // units, page-absolute (header strip is y < headerUnits)
+  layer: number; cols: number                              // layer index used, columns spanned
+  rows?: number; caption?: { rows: number }; tiles?: number
+  tcols?: number                                           // text: columns of type inside the box (the lattice columns it spans, when they are wide enough)
+  locked?: boolean                                         // held in place while the rest is rerolled
+  off?: boolean                                            // deliberately off the lattice (Loose >= 0.6)
+}
+export interface Layout {
+  v: 1; latticeId: string; latticeDef?: LatticeSpec; frames?: Layout[]; seed: number; loose: number; amount: TextAmount
+  inventory: Inventory; boxes: Box[]; headerUnits: number; heightUnits: number
+  unplaced: Partial<Record<Kind, number>>
+  mirror?: boolean; flip?: boolean                         // how a kept layout is viewed; the boxes stay as dealt
+}
+export interface Measure {   // injected so the dealer is testable in Node; the Studio implements it with real text
+  textRows(widthUnits: number, cols: number, amount: TextAmount, seed: number): number
+  headRows(widthUnits: number, sizeRows: number): number
+  captionRows(widthUnits: number): number
+}

@@ -1,0 +1,76 @@
+import {BUILT_IN, cleanLatticeSpec} from './lattices'
+import type {Layout} from './types'
+
+/*
+  The save format. A kept layout is the full box list, never "seed N": text
+  metrics differ between machines, so a seed alone does not reproduce a
+  layout. It holds boxes and counts only, with placeholder content and no
+  asset reference of any kind: this goes in the public Sanity dataset, and
+  private client material must never reach it.
+*/
+
+const ASSET_PATTERNS = [
+  /^(image|file)-[A-Za-z0-9]/i, // Sanity asset ids
+  /cdn\.sanity\.io/i,
+  /(^|\/)(rooms?|clients?|uploads?|private)\/[^\s]+/i, // storage keys
+  /\.(jpe?g|png|webp|gif|avif|svg|mp4|mov|webm|pdf)(\?|$)/i,
+]
+
+function walk(v: unknown, found: (s: string) => void) {
+  if (typeof v === 'string') found(v)
+  else if (Array.isArray(v)) v.forEach((x) => walk(x, found))
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { found(k); walk(x, found) }
+}
+
+/** Throws if any string in the layout looks like an asset id, a CDN link or a storage key. */
+export function assertNoAssetRefs(l: Layout): void {
+  walk(l, (s) => {
+    if (ASSET_PATTERNS.some((re) => re.test(s))) throw new Error(`layout holds something that looks like an asset reference: ${s.slice(0, 40)}`)
+  })
+}
+
+export function serializeLayout(l: Layout): string {
+  assertNoAssetRefs(l)
+  return JSON.stringify(l)
+}
+
+const NUMS = ['seed', 'loose', 'headerUnits', 'heightUnits'] as const
+const KINDS = ['head', 'text', 'image', 'video', 'sketches']
+const BOX_NUMS = ['x', 'y', 'w', 'h', 'layer', 'cols'] as const
+
+export function parseLayout(s: string): Layout {
+  let o: any
+  try { o = JSON.parse(s) } catch { throw new Error('layout is not valid JSON') }
+  if (!o || o.v !== 1) throw new Error('unknown layout version')
+  if (typeof o.latticeId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(o.latticeId)) throw new Error('layout has no lattice')
+  if (!(BUILT_IN as readonly string[]).includes(o.latticeId)) {
+    if (!o.latticeDef) throw new Error('layout has a lattice it does not carry')
+    o.latticeDef = cleanLatticeSpec(o.latticeDef) // throws if it is not a whole lattice
+    if (o.latticeDef.id !== o.latticeId) throw new Error('layout lattice does not match its copy')
+  }
+  if (!['little', 'some', 'lots'].includes(o.amount)) throw new Error('layout has no text amount')
+  for (const k of NUMS) if (typeof o[k] !== 'number' || !Number.isFinite(o[k])) throw new Error(`layout is missing ${k}`)
+  if (o.frames !== undefined) {
+    if (!Array.isArray(o.frames) || o.frames.length > 12) throw new Error('layout has bad frames')
+    o.frames = o.frames.map((f: unknown) => {
+      const one = parseLayout(JSON.stringify(f))
+      if (one.frames) throw new Error('a frame cannot hold frames')
+      return one
+    })
+  }
+  if (!o.inventory || typeof o.inventory !== 'object') throw new Error('layout is missing its inventory')
+  if (!o.unplaced || typeof o.unplaced !== 'object') throw new Error('layout is missing unplaced')
+  for (const k of ['mirror', 'flip']) if (o[k] !== undefined && typeof o[k] !== 'boolean') throw new Error(`layout has a bad ${k}`)
+  if (!Array.isArray(o.boxes)) throw new Error('layout is missing its boxes')
+  for (const b of o.boxes) {
+    if (!b || !KINDS.includes(b.kind)) throw new Error('a box has an unknown kind')
+    for (const k of BOX_NUMS) if (typeof b[k] !== 'number' || !Number.isFinite(b[k])) throw new Error(`a box is missing ${k}`)
+    const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+    if (b.caption !== undefined && !(b.caption && num(b.caption.rows))) throw new Error('a box has a bad caption')
+    if (b.tiles !== undefined && !num(b.tiles)) throw new Error('a box has bad tiles')
+    if (b.rows !== undefined && !num(b.rows)) throw new Error('a box has bad rows')
+    if (b.tcols !== undefined && !num(b.tcols)) throw new Error('a box has a bad column count')
+  }
+  assertNoAssetRefs(o)
+  return o as Layout
+}

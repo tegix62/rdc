@@ -680,7 +680,7 @@ console.log('\nall passed')
 /* Blog posts: the Post lattice */
 {
   const post = L.LATTICES.post
-  check('the Post lattice is the 52rem article on 52 units with 1, 2 and 3 columns', post.widthUnits === 52 && [0, 26, 18, 36].every((x) => post.starts.includes(x)) && post.ends.includes(52))
+  check('the Post lattice is the 52rem article on 52 units with 1, 2 and 3 columns', post.widthUnits === 52 && [0, 27, 18, 36].every((x) => post.starts.includes(x)) && post.ends.includes(52))
   let ok = true
   for (let sd = 1; sd <= 30; sd++) {
     const lay = L.deal({lattice: post, inventory: {head: 1, text: 4, image: 5, video: 0, sketches: 0}, seed: sd, loose: 0, amount: 'some', measure})

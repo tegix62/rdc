@@ -276,7 +276,7 @@ check('picking a lattice clears the wall', (await page.getByText('Count the piec
   await page.waitForTimeout(150)
   const saved = await page.evaluate(() => (window.__created ?? []).filter((d) => d._type === 'latticeDef'))
   check('a good lattice is saved as geometry only', saved.length === 1 && saved[0].name === 'Mine' && saved[0]._id === JSON.parse(saved[0].spec).id && !/image-|cdn\.sanity|blob:/.test(saved[0].spec), JSON.stringify(saved[0] ?? {}).slice(0, 200))
-  check('it joins the lattice buttons', (await page.locator('[data-lattice]').count()) === 5)
+  check('it joins the lattice buttons', (await page.locator('[data-lattice]').count()) === 6)
   await page.locator(`[data-lattice="${saved[0]._id}"]`).click()
   await page.getByRole('button', {name: 'Deal', exact: true}).click()
   await page.waitForTimeout(300)

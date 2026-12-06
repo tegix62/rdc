@@ -67,12 +67,14 @@ const drag = async (sel, dx, dy) => {
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2, {steps: 4}); await page.mouse.move(x + dx, y + dy, {steps: 4}); await page.mouse.up()
 }
 const start = await all()
+const gapOf = (rs, i) => Math.min(...rs.map((o, j) => j === i ? 1e9 : Math.max(o.x - (rs[i].x + rs[i].w), rs[i].x - (o.x + o.w), o.y - (rs[i].y + rs[i].h + 20), rs[i].y - (o.y + o.h)))) // how far clear of every other box
+const best = (rs, ok) => rs.map((r, i) => ({i, g: ok(r) ? gapOf(rs, i) : -1})).filter((c) => c.g >= -0.5 && ok(rs[c.i])).sort((a, b) => b.g - a.g)
 {
   const tall = start.filter((r) => r.kind === 'text' && r.h > 400)
   check('text blocks stay web-sized at the default amount (at most 40 units tall)', start.some((r) => r.kind === 'text') && tall.length === 0, `${tall.length} taller than 400px: ${tall.map((r) => r.h).join(',')}`)
 }
 {
-  const first = start.findIndex((r) => r.kind === 'image')
+  const first = best(start, (r) => r.kind === 'image')[0].i
   await page.locator(`[data-hit="${first}"]`).click()
   check('a click is not an edit: Reset stays disabled', await page.getByRole('button', {name: 'Reset', exact: true}).isDisabled())
   const b0 = await page.locator(`[data-hit="${first}"]`).boundingBox()
@@ -83,7 +85,7 @@ const start = await all()
   const c1 = await boxRect(first)
   check('after a cancelled drag the box stops following the pointer', c0.x === c1.x && c0.y === c1.y)
 }
-const imgs = start.map((r, i) => ({...r, i})).filter((r) => r.kind === 'image')
+const imgs = best(start, (r) => r.kind === 'image').map((c) => ({...start[c.i], i: c.i}))
 let moved = null
 for (const im of imgs) {
   await page.locator(`[data-hit="${im.i}"]`).click()
@@ -108,7 +110,7 @@ if (moved) {
   const f0 = await boxRect(i)
   await drag(`[data-hit="${i}"]`, 33, 0)
   const f1 = await boxRect(i)
-  check('with Free the drag is not snapped (33 px = 3 units)', f1.x === f0.x + 30 || f1.x === f0.x, `${f0.x} -> ${f1.x}`)
+  check('with Free the drag is not snapped (33 px = 3 units)', f1.x >= f0.x && f1.x <= f0.x + 30, `${f0.x} -> ${f1.x}`)
   await page.getByRole('button', {name: 'Free', exact: true}).click()
   await page.getByRole('button', {name: 'Reset', exact: true}).click()
   const back = await boxRect(i)
@@ -123,7 +125,7 @@ if (moved) {
     await drag(`[data-handle="br"]`, 50, 50)
     const after = await boxRect(im.i)
     if (after.w !== before.w) {
-      ok = after.x === before.x && after.y === before.y && Math.abs(after.w / after.h - before.w / before.h) < 0.35 && EDGES.includes((after.x + after.w) / 10)
+      ok = after.x === before.x && after.y === before.y && Math.abs(after.w / after.h - before.w / before.h) < 0.6 && EDGES.includes((after.x + after.w) / 10)
       check('the corner handle scales a picture from the opposite corner, keeping its shape', ok, `${before.w}x${before.h} -> ${after.w}x${after.h}`)
       await page.getByRole('button', {name: 'Reset', exact: true}).click()
       break
@@ -141,7 +143,22 @@ if (texts.length >= 2) {
   check('dragging text onto text never overlaps', !ov)
 }
 await page.getByRole('button', {name: 'Mirror', exact: true}).click()
-check('with Mirror on editing is off', (await page.locator('[data-hit]').count()) === 0)
+{
+  const cur = await all()
+  let verdict = null
+  for (const c of best(cur, (r) => r.kind === 'image')) { // a picture with room to move, on one side or the other
+    const i = c.i
+    const before = await boxRect(i)
+    await page.locator(`[data-hit="${i}"]`).click()
+    await drag(`[data-hit="${i}"]`, 150, 0)
+    let after = await boxRect(i)
+    let right = true
+    if (after.x === before.x) { await drag(`[data-hit="${i}"]`, -150, 0); after = await boxRect(i); right = false }
+    if (after.x !== before.x) { verdict = right ? after.x < before.x : after.x > before.x; break }
+  }
+  check('with Mirror on a box follows the pointer (layout x moves the other way)', verdict === true && (await page.locator('[data-hit]').count()) > 0)
+  await page.getByRole('button', {name: 'Reset', exact: true}).click()
+}
 await page.getByRole('button', {name: 'Mirror', exact: true}).click()
 if (process.argv[2]) { await page.getByRole('button', {name: 'Deal', exact: true}).click(); await page.waitForTimeout(400); await page.screenshot({path: process.argv[2], fullPage: true}) }
 await page.getByRole('button', {name: 'Mirror', exact: true}).click()

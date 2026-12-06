@@ -115,7 +115,8 @@ function LayoutsTool() {
   const [sel, setSel] = useState<number | null>(null)
   const drag = useRef<{mode: 'move' | Edge | Corner; x: number; y: number; base: Layout; index: number; wall: number; moved: boolean} | null>(null)
   const offsetRef = useRef<{key: string; offset: number} | null>(null)
-  const editable = !s.view.mirror && !s.view.flip
+  const sx = s.view.mirror ? -1 : 1 // a mirrored view reads the pointer backwards
+  const sy = s.view.flip ? -1 : 1
   const source = ownType[s.selected] ? 'own' : 'site'
   const types = typeStyles(source)
 
@@ -195,8 +196,8 @@ function LayoutsTool() {
     if (!d.moved && px < 3) return // a click is not a drag
     d.moved = true
     const u = lattice.unitPx
-    const dx = (e.clientX - d.x) / u
-    const dy = (e.clientY - d.y) / u
+    const dx = (sx * (e.clientX - d.x)) / u
+    const dy = (sy * (e.clientY - d.y)) / u
     const opts = {free: s.free}
     const next =
       d.mode === 'move' ? moveBox(d.base, lattice, d.index, dx, dy, opts)
@@ -287,7 +288,6 @@ function LayoutsTool() {
                   Not placed: {Object.entries(current.unplaced).map(([k, n]) => `${n} ${k}`).join(', ')}
                 </div>
               )}
-              {!editable && <div style={{marginBottom: 8}}>Editing is off while Mirror or Flip is on.</div>}
               <div data-pane style={{position: 'relative', width: lattice.widthUnits * lattice.unitPx}}>
                 <div
                   ref={pane}
@@ -295,8 +295,8 @@ function LayoutsTool() {
                     lineHeight: `${body.leadingUnits * lattice.unitPx}px`, fontWeight: body.weight, width: lattice.widthUnits * lattice.unitPx}}
                   dangerouslySetInnerHTML={{__html: html ?? ''}}
                 />
-                {editable && (
-                  <div style={{position: 'absolute', left: 1, top: 1, width: lattice.widthUnits * lattice.unitPx, height: current.heightUnits * lattice.unitPx}}>
+                {(
+                  <div style={{position: 'absolute', left: 1, top: 1, width: lattice.widthUnits * lattice.unitPx, height: current.heightUnits * lattice.unitPx, transform: `scale(${sx},${sy})`}}>
                     {current.boxes.map((b, i) => {
                       const u = lattice.unitPx
                       const on = sel === i

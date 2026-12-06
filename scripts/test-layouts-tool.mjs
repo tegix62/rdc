@@ -178,6 +178,19 @@ await page.getByRole('button', {name: 'Mirror', exact: true}).click()
   await page.getByRole('button', {name: 'Reset', exact: true}).click()
 }
 {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+  await page.setInputFiles('input[type=file]', {name: 'ref.png', mimeType: 'image/png', buffer: png})
+  await page.waitForTimeout(150)
+  check('a reference picture shows behind the boxes, from this computer', (await page.locator('[data-reference] img').count()) === 1 && /^blob:/.test(await page.locator('[data-reference] img').getAttribute('src')))
+  const ol = await page.evaluate(() => [...document.querySelectorAll('[data-hit]')].every((e) => getComputedStyle(e).outlineStyle === 'solid'))
+  check('with a reference, every box is drawn as a 1px outline', ol)
+  await page.getByRole('button', {name: 'Reference', exact: true}).click()
+  check('Reference toggles the picture off', (await page.locator('[data-reference]').count()) === 0)
+  await page.getByRole('button', {name: 'Reference', exact: true}).click()
+  await page.getByRole('button', {name: 'Clear', exact: true}).click()
+  check('Clear removes it', (await page.locator('[data-reference]').count()) === 0 && (await page.getByRole('button', {name: 'Clear', exact: true}).count()) === 0)
+}
+{
   const cur = await all()
   let verdict = null
   for (const c of best(cur, (r) => r.kind === 'image')) { // a picture with room to move, on one side or the other
@@ -199,7 +212,7 @@ await page.getByRole('button', {name: 'Mirror', exact: true}).click()
 await page.getByRole('button', {name: 'Keep', exact: true}).click()
 await page.waitForTimeout(200)
 const created = await page.evaluate(() => window.__created ?? [])
-check('Keep saves one layout document with a spec and no assets', created.length === 1 && JSON.parse(created[0].spec).mirror === true && created[0]._type === 'layout' && !/image-|cdn\.sanity/.test(created[0].spec))
+check('Keep saves one layout document with a spec and no assets', created.length === 1 && !/blob:/.test(created[0].spec) && JSON.parse(created[0].spec).mirror === true && created[0]._type === 'layout' && !/image-|cdn\.sanity/.test(created[0].spec))
 {
   const spec = JSON.parse(created[0].spec)
   const dom = await all()

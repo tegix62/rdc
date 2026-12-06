@@ -110,6 +110,9 @@ function LayoutsTool() {
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
   const pane = useRef<HTMLDivElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [ref, setRef] = useState<string | null>(null) // a picture from this computer, shown in this tab only; never saved or sent
+  const [refOn, setRefOn] = useState(false)
 
   const lattice = LATTICES[s.lattice]
   const current = currentLayout(s)
@@ -131,6 +134,13 @@ function LayoutsTool() {
     }
     setOwnType({})
     dispatch({type: 'deal', wall})
+  }
+
+  useEffect(() => () => { if (ref) URL.revokeObjectURL(ref) }, [ref])
+  const pickRef = (f: File | undefined) => {
+    if (!f) return
+    setRef(URL.createObjectURL(f))
+    setRefOn(true)
   }
 
   const reroll = () => {
@@ -313,6 +323,9 @@ function LayoutsTool() {
                   <button key={k} data-add={k} style={btn()} onClick={() => add(k)}>{k === 'head' ? 'Header' : k[0].toUpperCase() + k.slice(1)}</button>
                 ))}
                 <button disabled={sel === null} style={{...btn(false, sel === null), marginLeft: 8}} onClick={remove}>Remove</button>
+                <button style={{...btn(refOn), marginLeft: 16}} onClick={() => (ref ? setRefOn(!refOn) : fileInput.current?.click())}>Reference</button>
+                {ref && <button style={btn()} onClick={() => { setRef(null); setRefOn(false) }}>Clear</button>}
+                <input ref={fileInput} type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { pickRef(e.target.files?.[0]); e.target.value = '' }} />
                 <button style={{...btn(s.free), marginLeft: 16}} onClick={() => dispatch({type: 'toggleFree'})}>Free</button>
                 <button disabled={!s.edits[s.selected]} style={btn(false, !s.edits[s.selected])} onClick={() => dispatch({type: 'resetEdit', index: s.selected})}>Reset</button>
                 <button style={{...btn(true, saving), marginLeft: 16}} onClick={keep}>Keep</button>
@@ -330,6 +343,11 @@ function LayoutsTool() {
                     lineHeight: `${body.leadingUnits * lattice.unitPx}px`, fontWeight: body.weight, width: lattice.widthUnits * lattice.unitPx}}
                   dangerouslySetInnerHTML={{__html: html ?? ''}}
                 />
+                {ref && refOn && (
+                  <div data-reference style={{position: 'absolute', left: 1 + lattice.unitPx, top: 1 + lattice.unitPx, width: lattice.widthUnits * lattice.unitPx, height: current.heightUnits * lattice.unitPx, overflow: 'hidden', background: PAPER}}>
+                    <img src={ref} alt="" style={{display: 'block', width: '100%'}} />
+                  </div>
+                )}
                 {(
                   <div style={{position: 'absolute', left: 1 + lattice.unitPx, top: 1 + lattice.unitPx, width: lattice.widthUnits * lattice.unitPx, height: current.heightUnits * lattice.unitPx, transform: `scale(${sx},${sy})`}}>
                     {current.boxes.map((b, i) => {
@@ -343,7 +361,7 @@ function LayoutsTool() {
                       return (
                         <div key={i} data-hit={i} onPointerDown={(e) => begin(e, i, 'move')} onPointerMove={dragTo} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={() => endDrag()}
                           style={{position: 'absolute', left: b.x * u, top: b.y * u, width: b.w * u, height: foot * u, boxSizing: 'border-box',
-                            cursor: 'move', touchAction: 'none', zIndex: on ? 2 : 1, outline: on ? `1px solid ${INK}` : 'none', outlineOffset: -1}}>
+                            cursor: 'move', touchAction: 'none', zIndex: on ? 2 : 1, outline: on || (ref && refOn) ? `1px solid ${INK}` : 'none', outlineOffset: -1}}>
                           {b.locked && <div data-locked style={{position: 'absolute', left: 0, top: 0, width: 7, height: 7, background: INK, zIndex: 3, pointerEvents: 'none'}} />}
                           {on && hz('left', {left: -3, top: 0, width: 6, height: b.h * u})}
                           {on && hz('right', {right: -3, top: 0, width: 6, height: b.h * u})}

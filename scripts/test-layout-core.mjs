@@ -23,7 +23,7 @@ await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'core.mjs')
 await build({
   stdin: {
-    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './src/lib/layout/exportCss.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts';`,
+    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './src/lib/layout/exportCss.ts'; export * from './src/lib/layout/toPost.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts';`,
     resolveDir: root, loader: 'ts',
   },
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
@@ -687,4 +687,13 @@ console.log('\nall passed')
     if (lay.boxes.some((b) => b.x < 0 || b.x + b.w > 52)) ok = false
   }
   check('a Post layout deals text and pictures inside the article width', ok)
+}
+
+/* Blog posts: a layout as a post body */
+{
+  const lay = L.deal({lattice: L.LATTICES.post, inventory: {head: 1, text: 4, image: 5, video: 0, sketches: 0}, seed: 3, loose: 0, amount: 'some', measure})
+  const body = L.layoutToPostBody(lay)
+  const keys = new Set(body.map((b) => b._key))
+  check('a layout becomes one post block per piece, with unique keys', body.length === lay.boxes.filter((b) => ['head', 'text', 'image', 'video'].includes(b.kind)).length && keys.size === body.length)
+  check('the post body holds placeholders only', !/image-|cdn\.sanity|blob:|asset/.test(JSON.stringify(body)))
 }

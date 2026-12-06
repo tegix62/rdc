@@ -26,6 +26,7 @@ import {INK, GREY, OWN_PLACEHOLDER, TYPE_ROLES, cleanOwnStyles, cleanTypeStyle, 
 import type {TypeStyle, TypeStyles} from '../../src/lib/layout/render'
 import {parseLayout, serializeLayout} from '../../src/lib/layout/spec'
 import {layoutToCss} from '../../src/lib/layout/exportCss'
+import {layoutToPostBody} from '../../src/lib/layout/toPost'
 import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
 import type {Corner, Edge} from '../../src/lib/layout/edit'
 import type {Kind, LatticeSpec, Layout, Measure, TextAmount} from '../../src/lib/layout/types'
@@ -419,6 +420,12 @@ function LayoutsTool() {
                 ))}
                 <button disabled={sel === null} style={{...btn(false, sel === null), marginLeft: 8}} onClick={remove}>Remove</button>
                 <button style={{...btn(exportOpen), marginLeft: 16}} onClick={() => setExportOpen(!exportOpen)}>CSS</button>
+                <button style={{...btn(), marginLeft: 8}} onClick={async () => {
+                  const lay = keptLayout(s) ?? current
+                  const id = `drafts.layout-post-${Date.now().toString(36)}`
+                  await client.create({_id: id, _type: 'blogPost', title: 'Untitled post', body: layoutToPostBody(lay)})
+                  setNote('Draft post made: find "Untitled post" under Blog Posts.')
+                }}>Make post draft</button>
                 <button style={{...btn(refOn), marginLeft: 8}} onClick={() => (ref ? setRefOn(!refOn) : fileInput.current?.click())}>Reference</button>
                 {ref && <button style={btn()} onClick={() => { setRef(null); setRefOn(false) }}>Clear</button>}
                 <input ref={fileInput} type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { pickRef(e.target.files?.[0]); e.target.value = '' }} />

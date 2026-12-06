@@ -49,9 +49,8 @@ const VIEWS: {key: ViewKey; label: string}[] = [
 ]
 
 const btn = (on = false, off = false): CSSProperties => ({
-  border: `1px solid ${INK}`, background: on ? INK : PAPER, color: on ? PAPER : INK,
-  padding: '2px 8px', font: '12px/18px sans-serif', cursor: off ? 'default' : 'pointer', borderRadius: 0,
-  marginRight: -1, ...(off ? {borderColor: GREY, color: GREY} : {}),
+  border: `1px solid ${off ? GREY : INK}`, background: on ? INK : PAPER, color: on ? PAPER : off ? GREY : INK,
+  padding: '2px 8px', font: '12px/18px sans-serif', cursor: off ? 'default' : 'pointer', borderRadius: 0, marginRight: -1,
 })
 const row: CSSProperties = {display: 'flex', alignItems: 'center', marginBottom: 8}
 const label: CSSProperties = {font: '12px/18px sans-serif', color: INK, width: 72}

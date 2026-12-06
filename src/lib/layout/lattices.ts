@@ -59,6 +59,9 @@ const roomTracks = [16, 16, 22]
 const roomLayers: ColumnLayer[] = [{count: 3, colUnits: 16, gapUnits: 2, tracks: roomTracks}, columnLayer(6)]
 const roomEdges = roomLayers.map(layerEdges)
 
+/* A blog post: the 52rem article column (52 units), one, two or three columns across it. */
+const postLayers = [1, 2, 3].map((n) => columnLayer(n, 52))
+
 export const LATTICES: Record<string, Lattice> = {
   mobile: {
     id: 'mobile', name: 'Mobile', unitPx: 10, widthUnits: 58, headerUnits: 10, squareUnits: 58,
@@ -77,10 +80,14 @@ export const LATTICES: Record<string, Lattice> = {
     id: 'room', name: 'Room', unitPx: 10, widthUnits: 58, headerUnits: 10, squareUnits: null,
     layers: roomLayers, starts: uniqSorted(roomEdges.flatMap((e) => e.starts)), ends: uniqSorted(roomEdges.flatMap((e) => e.ends)),
   },
+  post: {
+    id: 'post', name: 'Post', unitPx: 10, widthUnits: 52, headerUnits: 6, squareUnits: null,
+    layers: postLayers, ...fromLayers(postLayers),
+  },
 }
 
 /** The lattices that ship with the tool; the rest are Chris's own. */
-export const BUILT_IN = ['mobile', 'six', 'rail', 'room'] as const
+export const BUILT_IN = ['mobile', 'six', 'rail', 'room', 'post'] as const
 
 export type Guide = {pos: number; mark: 'start' | 'end' | 'both'}
 

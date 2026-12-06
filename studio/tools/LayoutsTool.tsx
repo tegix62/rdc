@@ -363,6 +363,7 @@ function LayoutsTool() {
       <div style={row}>
         <span style={label}>Pieces</span>
         <button style={{...btn(), marginRight: 14}} onClick={() => { dispatch({type: 'setInventory', inventory: {head: 1, text: 3, image: 6, video: 1, sketches: 0}}); dispatch({type: 'setLattice', id: 'room'}) }}>Room set</button>
+        <button style={{...btn(), marginRight: 14}} onClick={() => { dispatch({type: 'setInventory', inventory: {head: 1, text: 4, image: 5, video: 0, sketches: 0}}); dispatch({type: 'setLattice', id: 'post'}) }}>Post set</button>
         {KINDS.map(({kind, label: l}) => (
           <span key={kind} style={{display: 'inline-flex', alignItems: 'center', marginRight: 14}}>
             <span style={{marginRight: 4}}>{l}</span>

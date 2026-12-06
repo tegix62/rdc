@@ -221,6 +221,9 @@ by the per-edge rule above.
   content sweep, tiny-book view). Chance dealt from his own lattice and pieces is
   acceptable as long as he does all the choosing and editing.
 - A one-day trial gates the full build.
+- One page versus several pages as a structure to try (a contents page and a page
+  per phase) is not in the first version (Chris, 6 Dec: "nah"). It stays possible
+  later. Until then a layout is one page.
 - The first version is the cut below.
 
 ## First version
@@ -239,9 +242,10 @@ In:
 - A layout saved to a room; the room page renders from it with the shared
   module. A room with no layout is unchanged.
 - The find loop: deal, contact sheet, lock and reroll, basic dials, saved
-  variants, reference underlay with tracing, content sweep, tiny-book view.
+  variants, reference underlay with tracing, content sweep.
 
-Later: nearby variations and the whole-layout operators beyond mirror and flip
+Later: one page versus several pages and the tiny-book sequence view; forms of the
+phase outline beyond column and strip; nearby variations and the whole-layout operators beyond mirror and flip
 (the builder may pull them into the first version if cheap); ratio sets;
 circles, diagonals and triangular lattices; rotation and tilt (cheap, so Chris
 may ask to pull it in); plain

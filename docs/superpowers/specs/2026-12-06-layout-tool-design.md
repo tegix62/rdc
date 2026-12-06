@@ -2,6 +2,7 @@
 
 Status: revised after the Stage 0 trials, for Chris's approval. 6 December 2026.
 See also `2026-12-06-gerstner-twen-grid-notes.md` (research on the lattices).
+Reference images Chris supplied: `layout-references/` (with a README saying what each is).
 
 ## Intent
 

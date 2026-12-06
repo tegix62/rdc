@@ -275,6 +275,18 @@ pages.
   tool setting).
 - Testing: the snap function and the renderer are pure, so they can be unit
   tested in Node as the gather styles are (`scripts/test-*.mjs`).
+- **Baseline snapping must be proven by measurement, not asserted.** Chris has had
+  several earlier attempts (other chats) that claimed a baseline grid and never
+  snapped anything. Required: every text style has a line height of whole baseline
+  units; every vertical distance between boxes is whole units; each text style's
+  baseline offset inside its line box is calibrated at runtime (after the fonts
+  load) and compensated; block tops and heights land on the unit. The test
+  measures the real baselines in a browser, by an inline zero-height probe, and
+  also checks glyph pixels independently (bottom edge of capitals in different
+  text styles and sizes), and fails if any non-overlapped line is more than
+  0.5 px off a grid line. The trial page was checked this way: 552 of 552
+  baselines on one line by probe, and 75 of 75 non-overlapped lines within 0.6 px
+  by pixels. Before the fix, 100 of 552 shared a line, with 11 px the worst.
 
 ## Calls I made (mark any you want changed)
 

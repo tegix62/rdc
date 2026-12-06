@@ -21,7 +21,7 @@ import {LATTICES} from '../../src/lib/layout/lattices'
 import {calibrate, fitBaselines} from '../../src/lib/layout/baseline'
 import {INK, GREY, renderLayout, typeStyles} from '../../src/lib/layout/render'
 import type {TypeStyles} from '../../src/lib/layout/render'
-import {serializeLayout} from '../../src/lib/layout/spec'
+import {parseLayout, serializeLayout} from '../../src/lib/layout/spec'
 import type {Kind, Layout, Measure, TextAmount} from '../../src/lib/layout/types'
 
 const PAPER = '#ffffff'
@@ -141,6 +141,24 @@ function LayoutsTool() {
   }, [html, lattice.unitPx, s.view.values])
 
   useEffect(() => { setNote('') }, [s.selected])
+
+  /* Kept layouts come back when the tool opens; one that no longer parses is skipped. */
+  useEffect(() => {
+    let live = true
+    client
+      .fetch<{_id: string; spec?: string}[]>('*[_type == "layout" && !(_id in path("drafts.**"))] | order(_createdAt asc){_id, spec}')
+      .then((rows) => {
+        if (!live) return
+        const layouts: Layout[] = []
+        const ids: string[] = []
+        for (const r of rows ?? []) {
+          try { layouts.push(parseLayout(r.spec ?? '')); ids.push(r._id) } catch { /* skip */ }
+        }
+        dispatch({type: 'loadKept', layouts, ids})
+      })
+      .catch(() => undefined)
+    return () => { live = false }
+  }, [client])
 
   const keep = async () => {
     if (!current || saving) return

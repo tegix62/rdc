@@ -32,6 +32,7 @@ export type Action =
   | {type: 'toggle'; key: ViewKey}
   | {type: 'keep'; id?: string}
   | {type: 'unkeep'; index: number}
+  | {type: 'loadKept'; layouts: Layout[]; ids: string[]}
 
 export const initialState = (): State => ({
   lattice: 'mobile',
@@ -67,6 +68,8 @@ export function reduce(s: State, a: Action): State {
       const l = s.wall[s.selected]
       return l ? {...s, kept: [...s.kept, JSON.parse(JSON.stringify(l)) as Layout], keptIds: [...s.keptIds, a.id ?? '']} : s
     }
+    case 'loadKept':
+      return {...s, kept: a.layouts, keptIds: a.ids}
     case 'unkeep':
       return {...s, kept: s.kept.filter((_, i) => i !== a.index), keptIds: s.keptIds.filter((_, i) => i !== a.index)}
   }

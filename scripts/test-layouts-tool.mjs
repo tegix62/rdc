@@ -24,7 +24,7 @@ const stub = {
   setup(b) {
     b.onResolve({filter: /^sanity$/}, () => ({path: 'sanity', namespace: 'stub'}))
     b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({
-      contents: 'export const useClient = () => ({create: async (d) => { (window.__created ||= []).push(d); return {...d, _id: "doc" + window.__created.length} }, delete: async () => {}})',
+      contents: 'const c = ({create: async (d) => { (window.__created ||= []).push(d); return {...d, _id: "doc" + window.__created.length} }, delete: async () => {}, fetch: async () => (window.__stored ?? [])}); export const useClient = () => c',
       loader: 'js',
     }))
   },
@@ -45,7 +45,10 @@ const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
 await page.setContent('<body style="margin:0"><div id=app></div>')
+await page.evaluate(() => { window.__stored = [{_id: 'old1', spec: JSON.stringify({v: 1, latticeId: 'six', seed: 1, loose: 0, amount: 'some', inventory: {head: 0, text: 0, image: 1, video: 0, sketches: 0}, boxes: [{kind: 'image', x: 0, y: 10, w: 18, h: 18, layer: 0, cols: 2}], headerUnits: 10, heightUnits: 68, unplaced: {}})}, {_id: 'bad', spec: 'nope'}] })
 await page.addScriptTag({content: bundle})
+await page.waitForTimeout(200)
+check('saved layouts load into the Kept strip, a bad one skipped', (await page.locator('[data-box]').count()) === 1)
 await page.getByRole('button', {name: 'Deal', exact: true}).click()
 await page.waitForTimeout(300)
 const thumbs = await page.locator('[data-box]').count()

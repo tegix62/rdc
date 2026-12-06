@@ -67,6 +67,18 @@ const drag = async (sel, dx, dy) => {
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2, {steps: 4}); await page.mouse.move(x + dx, y + dy, {steps: 4}); await page.mouse.up()
 }
 const start = await all()
+{
+  const first = start.findIndex((r) => r.kind === 'image')
+  await page.locator(`[data-hit="${first}"]`).click()
+  check('a click is not an edit: Reset stays disabled', await page.getByRole('button', {name: 'Reset', exact: true}).isDisabled())
+  const b0 = await page.locator(`[data-hit="${first}"]`).boundingBox()
+  await page.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2); await page.mouse.down()
+  await page.locator(`[data-hit="${first}"]`).dispatchEvent('pointercancel')
+  const c0 = await boxRect(first)
+  await page.mouse.move(b0.x + b0.width / 2 + 90, b0.y + b0.height / 2 + 90, {steps: 5}); await page.mouse.up()
+  const c1 = await boxRect(first)
+  check('after a cancelled drag the box stops following the pointer', c0.x === c1.x && c0.y === c1.y)
+}
 const imgs = start.map((r, i) => ({...r, i})).filter((r) => r.kind === 'image')
 let moved = null
 for (const im of imgs) {
@@ -97,6 +109,24 @@ if (moved) {
   await page.getByRole('button', {name: 'Reset', exact: true}).click()
   const back = await boxRect(i)
   check('Reset restores the dealt box', back.x === before.x && back.y === before.y && back.w === before.w && back.h === before.h)
+}
+{
+  const corner = imgs.find((im) => true)
+  let ok = false
+  for (const im of imgs) {
+    await page.locator(`[data-hit="${im.i}"]`).click()
+    const before = await boxRect(im.i)
+    await drag(`[data-handle="br"]`, 50, 50)
+    const after = await boxRect(im.i)
+    if (after.w !== before.w) {
+      ok = after.x === before.x && after.y === before.y && Math.abs(after.w / after.h - before.w / before.h) < 0.35 && EDGES.includes((after.x + after.w) / 10)
+      check('the corner handle scales a picture from the opposite corner, keeping its shape', ok, `${before.w}x${before.h} -> ${after.w}x${after.h}`)
+      await page.getByRole('button', {name: 'Reset', exact: true}).click()
+      break
+    }
+  }
+  void corner
+  if (!ok && !(await page.locator('[data-handle="br"]').count())) check('the corner handle is there', false)
 }
 const texts = start.map((r, i) => ({...r, i})).filter((r) => r.kind === 'text')
 if (texts.length >= 2) {

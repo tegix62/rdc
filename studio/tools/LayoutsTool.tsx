@@ -23,8 +23,8 @@ import {calibrate, fitBaselines, placeBaselineGuides} from '../../src/lib/layout
 import {INK, GREY, renderLayout, typeStyles} from '../../src/lib/layout/render'
 import type {TypeStyles} from '../../src/lib/layout/render'
 import {parseLayout, serializeLayout} from '../../src/lib/layout/spec'
-import {moveBox, resizeBox} from '../../src/lib/layout/edit'
-import type {Edge} from '../../src/lib/layout/edit'
+import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
+import type {Corner, Edge} from '../../src/lib/layout/edit'
 import type {Kind, Layout, Measure, TextAmount} from '../../src/lib/layout/types'
 
 const PAPER = '#ffffff'
@@ -111,8 +111,8 @@ function LayoutsTool() {
   const lattice = LATTICES[s.lattice]
   const current = currentLayout(s)
   const [sel, setSel] = useState<number | null>(null)
-  const drag = useRef<{mode: 'move' | Edge; x: number; y: number; base: Layout; index: number} | null>(null)
-  const offsetRef = useRef<number | null>(null)
+  const drag = useRef<{mode: 'move' | Edge | Corner; x: number; y: number; base: Layout; index: number; wall: number; moved: boolean} | null>(null)
+  const offsetRef = useRef<{key: string; offset: number} | null>(null)
   const editable = !s.view.mirror && !s.view.flip
   const source = ownType[s.selected] ? 'own' : 'site'
   const types = typeStyles(source)
@@ -145,14 +145,16 @@ function LayoutsTool() {
       placeBaselineGuides(pane.current, lattice.unitPx, offset)
     }
     /* once measured, fit at once so type does not jump while a box is dragged */
-    if (offsetRef.current !== null) fit(offsetRef.current)
+    const key = `${lattice.id}:${source}`
+    if (offsetRef.current && offsetRef.current.key === key) fit(offsetRef.current.offset)
     document.fonts.ready.then(() => {
       if (!live || !pane.current) return
-      offsetRef.current = calibrate(pane.current, lattice.unitPx)
-      fit(offsetRef.current)
+      const offset = calibrate(pane.current, lattice.unitPx)
+      offsetRef.current = {key, offset}
+      fit(offset)
     })
     return () => { live = false }
-  }, [html, lattice.unitPx, s.view.values])
+  }, [html, lattice.unitPx, s.view.values, source])
 
   useEffect(() => { setNote(''); setSel(null) }, [s.selected, s.wall])
 
@@ -174,27 +176,34 @@ function LayoutsTool() {
     return () => { live = false }
   }, [client])
 
-  const begin = (e: RPointerEvent, index: number, mode: 'move' | Edge) => {
+  const begin = (e: RPointerEvent, index: number, mode: 'move' | Edge | Corner) => {
     if (!current) return
     e.preventDefault()
     e.stopPropagation()
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     setSel(index)
-    drag.current = {mode, x: e.clientX, y: e.clientY, base: current, index}
+    drag.current = {mode, x: e.clientX, y: e.clientY, base: current, index, wall: s.selected, moved: false}
   }
   const dragTo = (e: RPointerEvent) => {
     const d = drag.current
     if (!d) return
+    e.stopPropagation()
+    if (e.buttons === 0) { drag.current = null; return } // the button went up somewhere we did not hear it
+    const px = Math.hypot(e.clientX - d.x, e.clientY - d.y)
+    if (!d.moved && px < 3) return // a click is not a drag
+    d.moved = true
     const u = lattice.unitPx
     const dx = (e.clientX - d.x) / u
     const dy = (e.clientY - d.y) / u
+    const opts = {free: s.free}
     const next =
-      d.mode === 'move' ? moveBox(d.base, lattice, d.index, dx, dy, {free: s.free})
-      : d.mode === 'left' || d.mode === 'right' ? resizeBox(d.base, lattice, d.index, d.mode, dx, {free: s.free})
-      : resizeBox(d.base, lattice, d.index, d.mode, dy, {free: s.free})
-    dispatch({type: 'setEdit', index: s.selected, layout: next})
+      d.mode === 'move' ? moveBox(d.base, lattice, d.index, dx, dy, opts)
+      : d.mode === 'left' || d.mode === 'right' ? resizeBox(d.base, lattice, d.index, d.mode, dx, opts)
+      : d.mode === 'top' || d.mode === 'bottom' ? resizeBox(d.base, lattice, d.index, d.mode, dy, opts)
+      : resizeCorner(d.base, lattice, d.index, d.mode, dx, dy, opts)
+    if (next !== d.base) dispatch({type: 'setEdit', index: d.wall, layout: next})
   }
-  const endDrag = () => { drag.current = null }
+  const endDrag = (e?: RPointerEvent) => { e?.stopPropagation(); drag.current = null }
 
   const keep = async () => {
     if (!current || saving) return
@@ -267,7 +276,7 @@ function LayoutsTool() {
                 <button style={btn(source === 'site')} onClick={() => setOwnType({...ownType, [s.selected]: false})}>Site</button>
                 <button style={btn(source === 'own')} onClick={() => setOwnType({...ownType, [s.selected]: true})}>Own</button>
                 <button style={{...btn(s.free), marginLeft: 16}} onClick={() => dispatch({type: 'toggleFree'})}>Free</button>
-                <button style={btn(false, !s.edits[s.selected])} onClick={() => s.edits[s.selected] && dispatch({type: 'resetEdit', index: s.selected})}>Reset</button>
+                <button disabled={!s.edits[s.selected]} style={btn(false, !s.edits[s.selected])} onClick={() => dispatch({type: 'resetEdit', index: s.selected})}>Reset</button>
                 <button style={{...btn(true, saving), marginLeft: 16}} onClick={keep}>Keep</button>
                 {note && <span style={{marginLeft: 8}}>{note}</span>}
               </div>
@@ -291,17 +300,23 @@ function LayoutsTool() {
                       const on = sel === i
                       const foot = b.h + (b.caption ? b.caption.rows : 0)
                       const hz = (edge: Edge, st: CSSProperties) => (
-                        <div data-handle={edge} onPointerDown={(e) => begin(e, i, edge)} onPointerMove={dragTo} onPointerUp={endDrag}
+                        <div data-handle={edge} onPointerDown={(e) => begin(e, i, edge)} onPointerMove={dragTo} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={() => endDrag()}
                           style={{position: 'absolute', cursor: edge === 'left' || edge === 'right' ? 'ew-resize' : 'ns-resize', touchAction: 'none', ...st}} />
                       )
                       return (
-                        <div key={i} data-hit={i} onPointerDown={(e) => begin(e, i, 'move')} onPointerMove={dragTo} onPointerUp={endDrag}
+                        <div key={i} data-hit={i} onPointerDown={(e) => begin(e, i, 'move')} onPointerMove={dragTo} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={() => endDrag()}
                           style={{position: 'absolute', left: b.x * u, top: b.y * u, width: b.w * u, height: foot * u, boxSizing: 'border-box',
                             cursor: 'move', touchAction: 'none', zIndex: on ? 2 : 1, outline: on ? `1px solid ${INK}` : 'none', outlineOffset: -1}}>
                           {on && hz('left', {left: -3, top: 0, width: 6, height: b.h * u})}
                           {on && hz('right', {right: -3, top: 0, width: 6, height: b.h * u})}
                           {on && hz('top', {top: -3, left: 0, height: 6, width: '100%'})}
                           {on && hz('bottom', {top: b.h * u - 3, left: 0, height: 6, width: '100%'})}
+                          {on && (['tl', 'tr', 'bl', 'br'] as const).map((c) => (
+                            <div key={c} data-handle={c} onPointerDown={(e) => begin(e, i, c)} onPointerMove={dragTo} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={() => endDrag()}
+                              style={{position: 'absolute', width: 9, height: 9, boxSizing: 'border-box', border: `1px solid ${INK}`, background: PAPER, touchAction: 'none', zIndex: 3,
+                                cursor: c === 'tl' || c === 'br' ? 'nwse-resize' : 'nesw-resize',
+                                ...(c[0] === 't' ? {top: -5} : {top: b.h * u - 4}), ...(c[1] === 'l' ? {left: -5} : {left: b.w * u - 4})}} />
+                          ))}
                         </div>
                       )
                     })}

@@ -17,6 +17,8 @@ export interface EditOpts { free: boolean }
 const GAP = 2
 const MIN_TEXT_UNITS = 13
 const STEPS = 24
+const LIMIT = 300 // units; a drag never needs to go further than this
+const clamp = (d: number) => Math.max(-LIMIT, Math.min(LIMIT, d))
 const isPicture = (b: Box) => b.kind === 'image' || b.kind === 'video'
 
 const foot = (b: Box) => ({x: b.x, y: b.y, w: b.w, h: b.h + (b.caption ? b.caption.rows : 0)})
@@ -76,11 +78,20 @@ export function isOff(layout: Layout, lattice: Lattice, index: number): boolean 
 
 function finish(layout: Layout, lat: Lattice, boxes: Box[], i: number): Layout {
   const b = {...boxes[i]}
-  for (let li = 0; li < lat.layers.length; li++) {
+  /* keep the box's own layer while both edges still sit on it; look elsewhere only when they do not */
+  const fits = (li: number) => {
     const e = layerEdges(lat.layers[li])
     const a = e.starts.indexOf(b.x)
     const z = e.ends.indexOf(b.x + b.w)
-    if (a >= 0 && z >= a) { b.layer = li; b.cols = z - a + 1; break }
+    return a >= 0 && z >= a ? z - a + 1 : 0
+  }
+  const own = lat.layers[b.layer] ? fits(b.layer) : 0
+  if (own) b.cols = own
+  else {
+    for (let li = 0; li < lat.layers.length; li++) {
+      const c = fits(li)
+      if (c) { b.layer = li; b.cols = c; break }
+    }
   }
   const next = boxes.slice()
   next[i] = b
@@ -104,16 +115,31 @@ function attempt(layout: Layout, lat: Lattice, i: number, d: number, make: (t: n
   return layout
 }
 
+/** Left edges where the box, at its own width, has both edges on lines: its own layer first, then any lines, then one edge only. */
+function xCandidates(lat: Lattice, b: Box): number[] {
+  const inPage = (v: number) => v >= 0 && v + b.w <= 58
+  const l = lat.layers[b.layer]
+  if (l) {
+    const e = layerEdges(l)
+    const own = e.starts.filter((s) => e.ends.includes(s + b.w) && inPage(s))
+    if (own.length) return own
+  }
+  const both = lat.starts.filter((s) => lat.ends.includes(s + b.w) && inPage(s))
+  if (both.length) return both
+  return [...lat.starts, ...lat.ends.map((e) => e - b.w)].filter(inPage)
+}
+
 export function moveBox(layout: Layout, lattice: Lattice, index: number, dxUnits: number, dyUnits: number, opts: EditOpts): Layout {
   const b = layout.boxes[index]
   if (!b || !Number.isFinite(dxUnits) || !Number.isFinite(dyUnits)) return layout
+  const dx = clamp(dxUnits), dy = clamp(dyUnits)
   return attempt(layout, lattice, index, 1, (t) => {
-    const rx = b.x + dxUnits * t, ry = b.y + dyUnits * t
+    const rx = b.x + dx * t, ry = b.y + dy * t
     let x: number | null
     let y: number | null
     if (opts.free) { x = Math.round(rx); y = Math.round(ry) } else {
-      x = nearest(rx, [...lattice.starts, ...lattice.ends.map((e) => e - b.w)].filter((v) => v >= 0 && v + b.w <= 58))
-      const r = rows(lattice, b.layer, layout.headerUnits, Math.max(ry, 0) + 200)
+      x = nearest(rx, xCandidates(lattice, b))
+      const r = b.kind === 'head' ? null : rows(lattice, b.layer, layout.headerUnits, Math.max(ry, 0) + 120)
       y = r ? nearest(ry, r.starts) : Math.round(ry)
     }
     return x === null || y === null ? null : {...b, x, y}
@@ -122,10 +148,12 @@ export function moveBox(layout: Layout, lattice: Lattice, index: number, dxUnits
 
 export function resizeBox(layout: Layout, lattice: Lattice, index: number, edge: Edge, dUnits: number, opts: EditOpts): Layout {
   const b = layout.boxes[index]
-  if (!b || !Number.isFinite(dUnits)) return layout
-  return attempt(layout, lattice, index, dUnits, (t) => {
-    const d = dUnits * t
-    const r = rows(lattice, b.layer, layout.headerUnits, b.y + b.h + Math.abs(d) + 200)
+  /* a sketches block is a grid of tiles: its size is its tile count, so it moves but does not resize */
+  if (!b || b.kind === 'sketches' || !Number.isFinite(dUnits)) return layout
+  const dClamped = clamp(dUnits)
+  return attempt(layout, lattice, index, dClamped, (t) => {
+    const d = dClamped * t
+    const r = b.kind === 'head' ? null : rows(lattice, b.layer, layout.headerUnits, b.y + b.h + Math.abs(d) + 1)
     if (edge === 'left') {
       const v = opts.free ? Math.round(b.x + d) : nearest(b.x + d, lattice.starts)
       return v === null ? null : {...b, x: v, w: b.x + b.w - v}
@@ -141,4 +169,34 @@ export function resizeBox(layout: Layout, lattice: Lattice, index: number, edge:
     const v = opts.free ? Math.round(b.y + b.h + d) : r ? nearest(b.y + b.h + d, r.ends) : Math.round(b.y + b.h + d)
     return v === null ? null : {...b, h: v - b.y}
   })
+}
+
+export type Corner = 'tl' | 'tr' | 'bl' | 'br'
+
+/**
+ * Diagonal scaling. A picture scales from the opposite corner and keeps its
+ * shape (the larger of the two drags decides the size); anything else moves
+ * its two edges independently.
+ */
+export function resizeCorner(layout: Layout, lattice: Lattice, index: number, corner: Corner, dxUnits: number, dyUnits: number, opts: EditOpts): Layout {
+  const b = layout.boxes[index]
+  if (!b || b.kind === 'sketches' || !Number.isFinite(dxUnits) || !Number.isFinite(dyUnits)) return layout
+  const right = corner === 'tr' || corner === 'br'
+  const bottom = corner === 'bl' || corner === 'br'
+  const hEdge: Edge = right ? 'right' : 'left'
+  const vEdge: Edge = bottom ? 'bottom' : 'top'
+  if (!isPicture(b)) {
+    return resizeBox(resizeBox(layout, lattice, index, hEdge, dxUnits, opts), lattice, index, vEdge, dyUnits, opts)
+  }
+  const ratio = b.h / b.w
+  const growW = right ? dxUnits : -dxUnits
+  const growH = (bottom ? dyUnits : -dyUnits) / ratio
+  const grow = Math.abs(growW) >= Math.abs(growH) ? growW : growH
+  const stepped = resizeBox(layout, lattice, index, hEdge, right ? grow : -grow, opts)
+  const nb = stepped.boxes[index]
+  if (nb === b || nb.w === b.w) return nb.x !== b.x || nb.w !== b.w ? stepped : layout
+  const wantH = Math.max(1, Math.round(nb.w * ratio))
+  const wantEdge = bottom ? b.y + wantH : b.y + b.h - wantH
+  const out = resizeBox(stepped, lattice, index, vEdge, bottom ? wantEdge - (b.y + b.h) : wantEdge - b.y, opts)
+  return out.boxes[index].h === nb.h && out.boxes[index].y === nb.y ? stepped : out
 }

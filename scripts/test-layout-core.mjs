@@ -358,5 +358,73 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('off flags survive saving', L.parseLayout(L.serializeLayout(withOff)).boxes[1].off === true)
 }
 
+/* diagonal scaling */
+{
+  const six = L.LATTICES.six, mob = L.LATTICES.mobile
+  const empty = (lat, boxes) => ({...L.deal({lattice: lat, inventory: {}, seed: 1, loose: 0, amount: 'some', measure}), boxes})
+  const img = (x, y, w, h, extra = {}) => ({kind: 'image', x, y, w, h, layer: 0, cols: 1, ...extra})
+  const rc = (lay, lat, i, c, dx, dy, free = false) => L.resizeCorner(lay, lat, i, c, dx, dy, {free})
+  const ovl = (a, b) => hit(foot(a), foot(b))
+  const s0 = empty(six, [img(20, 12, 18, 18)])
+  const br = rc(s0, six, 0, 'br', 8, 8).boxes[0]
+  check('a picture scales from the opposite corner and keeps its shape', br.x === 20 && br.y === 12 && br.w === br.h && six.ends.includes(br.x + br.w) && br.w > 18, JSON.stringify(br))
+  const low = empty(six, [img(20, 40, 18, 18)])
+  const tl = rc(low, six, 0, 'tl', -8, -8).boxes[0]
+  check('top-left scaling keeps the bottom-right corner fixed', tl.x + tl.w === 38 && tl.y + tl.h === 58 && tl.w === tl.h && tl.w > 18, JSON.stringify(tl))
+  const shrink = rc(s0, six, 0, 'br', -5, -5).boxes[0]
+  check('it can shrink', shrink.w < 18 && shrink.w === shrink.h, JSON.stringify(shrink))
+  const wide = empty(six, [img(20, 12, 28, 14)])
+  const wr = rc(wide, six, 0, 'br', 0, 0, true).boxes[0]
+  const ws = rc(wide, six, 0, 'br', 10, 0, true).boxes[0]
+  check('a 2:1 picture keeps 2:1', wr.w === 28 && ws.w === 38 && ws.h === 19, `${ws.w}x${ws.h}`)
+  const m0 = empty(mob, [img(0, 10, 18, 18, {layer: 1})])
+  const mr = rc(m0, mob, 0, 'br', 25, 25).boxes[0]
+  check('on Mobile a scaled picture stays square and on the rows', mr.w === mr.h && mr.off === undefined && mr.w > 18, JSON.stringify(mr))
+  const t0 = empty(six, [{kind: 'text', x: 0, y: 12, w: 28, h: 10, layer: 0, cols: 2}])
+  const tr = rc(t0, six, 0, 'br', -20, 6).boxes[0]
+  check('text corners move the two edges independently, text stays 13 wide', tr.w >= 13 && tr.h !== 10, JSON.stringify(tr))
+  const blk = empty(six, [img(0, 12, 18, 18), {kind: 'text', x: 30, y: 12, w: 18, h: 18, layer: 0, cols: 2}])
+  const bb = rc(blk, six, 0, 'br', 40, 40).boxes
+  check('a corner drag stops at text', !ovl(bb[0], bb[1]))
+  check('non-finite corner drags change nothing', same(rc(s0, six, 0, 'br', NaN, 3), s0) && same(rc(s0, six, 0, 'br', 3, Infinity), s0))
+  const before = JSON.stringify(s0)
+  rc(s0, six, 0, 'tr', 5, -5)
+  check('corner scaling does not mutate its input', JSON.stringify(s0) === before)
+}
+
+/* review fixes: hand-edit rules on Mobile */
+{
+  const mob = L.LATTICES.mobile
+  let moved = 0, changedByJitter = 0, offAfterSnap = 0, edgeOff = 0
+  for (let sd = 1; sd <= 40; sd++) {
+    const lay = dealOf('mobile', sd, 0)
+    lay.boxes.forEach((b, i) => {
+      if (b.kind === 'head') return
+      const j = L.moveBox(lay, mob, i, 0.1, 0.1, {free: false}).boxes[i]
+      if (JSON.stringify(j) !== JSON.stringify(b)) changedByJitter++
+      for (const [dx, dy] of [[3, 0], [-7, 0], [0, 12]]) {
+        const out = L.moveBox(lay, mob, i, dx, dy, {free: false}).boxes[i]
+        if (out.x !== b.x || out.y !== b.y) {
+          moved++
+          if (!mob.starts.includes(out.x) || !mob.ends.includes(out.x + out.w)) edgeOff++
+          if (out.off && !lay.boxes.some((o, k) => k !== i && (o.kind === 'image' || o.kind === 'video') && out.kind !== 'text' && hit(foot(out), foot(o)))) offAfterSnap++
+        }
+      }
+    })
+  }
+  check('a jitter move of 0.1 unit changes nothing on Mobile (layer, cols, off kept)', changedByJitter === 0, `${changedByJitter}`)
+  check('snapped Mobile moves keep both edges on lattice lines', moved > 20 && edgeOff === 0, `${moved} moves, ${edgeOff} off the lines`)
+  check('a snapped Mobile move is not marked off unless it overlaps a picture', offAfterSnap === 0, `${offAfterSnap}`)
+  const sk = dealOf('mobile', 3, 0, {sketches: 8})
+  check('a sketches box cannot be resized', same(L.resizeBox(sk, mob, 0, 'right', -10, {free: false}), sk))
+  const hd = dealOf('mobile', 3, 0, {head: 1})
+  const hh = L.resizeBox(hd, mob, 0, 'bottom', -1, {free: false}).boxes[0]
+  check('a Mobile header can change height', hh.h === hd.boxes[0].h - 1, `${hd.boxes[0].h} -> ${hh.h}`)
+  const t1 = Date.now()
+  const huge = L.moveBox(dealOf('six', 2, 0), L.LATTICES.six, 1, 1e9, 1e9, {free: false})
+  const hugeR = L.resizeBox(dealOf('mobile', 2, 0), mob, 1, 'bottom', 1e9, {free: false})
+  check('huge drags are quick and keep the page sane', Date.now() - t1 < 1500 && huge.heightUnits < 2000 && hugeR.heightUnits < 2000, `${Date.now() - t1}ms`)
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

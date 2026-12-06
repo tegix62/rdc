@@ -35,6 +35,20 @@ course excerpt (Graphic Design Theory, pp. 60-61 of that reader). Quotes are fro
   grids" count is that author's; Gerstner's text names six column counts (1 to 6), of which the
   1-column layer adds no inner lines.
 
+### The vertical side (quote pasted by Chris, source not given)
+
+"The smallest unit in Gerstner's grid, or matrix as he called it, is 10pt, the baseline to baseline
+measurement of the text. The main area for text and images is a square, with an area above for
+titles and running heads. The cleverness lies in the subdivision of the square into 58 equal units
+in both directions. If all intercolumn spaces are two units, then a two-, three-, four-, five-, or
+six-column structure is possible without any leftover units."
+
+So the text and picture area is a **58 x 58 unit square** (580 pt), the same divisions run down as
+across, and titles and running heads live in a separate area above it. A field is therefore square,
+and a picture spanning equal numbers of columns and rows is a square. Chris also attached a Figma
+mockup (the one ms-studio links to): four square blocks with cross-shaped channel grids and a finer
+strip at the right, with five squares of different sizes shown fitting its fields.
+
 ### What the squares in the diagram are
 
 All the column edges of the layers 2 to 6 drawn together. Edge positions (in units from the left):
@@ -67,5 +81,5 @@ search summaries and AGI's page (not primary sources):
 - The dealer should have each box pick a layer and a span of that layer's columns, instead of
   picking any two lines from the union. That is how the grid keeps one measure per box and still
   gives 22 edges of variety.
-- The baseline unit is the line (10 pt in the original); gutters are two lines. Our trial uses
+- The text area is a 58 x 58 square; titles and running heads sit above it. The baseline unit is the line (10 pt in the original); gutters are two lines. Our trial uses
   16 px lines, so a 2-unit gutter is 32 px at that scale, not 12.

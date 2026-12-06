@@ -16,7 +16,7 @@ import {useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState} from 
 import type {PointerEvent as RPointerEvent} from 'react'
 import type {CSSProperties} from 'react'
 import {useClient} from 'sanity'
-import {currentLayout, dealWall, initialState, reduce, rerollLayout, withView} from '../lib/layoutsModel'
+import {currentLayout, dealWall, initialState, reduce, rerollLayout, removeBox, addPiece, withView} from '../lib/layoutsModel'
 import type {ViewKey} from '../lib/layoutsModel'
 import {LATTICES} from '../../src/lib/layout/lattices'
 import {calibrate, fitBaselines, placeBaselineGuides} from '../../src/lib/layout/baseline'
@@ -141,6 +141,23 @@ function LayoutsTool() {
     } finally {
       ;(m as Measure & {dispose?: () => void}).dispose?.()
     }
+  }
+
+  const add = (kind: 'head' | 'text' | 'image' | 'video') => {
+    if (!current) return
+    const m = measureFromDom(lattice.unitPx, typeStyles('site'))
+    try {
+      const next = addPiece(current, kind, m, s.amount, Math.floor(Math.random() * 1e9))
+      if (next) { dispatch({type: 'setEdit', index: s.selected, layout: next}); setSel(null); setNote('') }
+      else setNote('No room in the header strip.')
+    } finally {
+      ;(m as Measure & {dispose?: () => void}).dispose?.()
+    }
+  }
+  const remove = () => {
+    if (!current || sel === null) return
+    dispatch({type: 'setEdit', index: s.selected, layout: removeBox(current, sel)})
+    setSel(null)
   }
 
   const html = useMemo(
@@ -282,7 +299,7 @@ function LayoutsTool() {
         <div style={{flex: 'none'}}>
           {current ? (
             <>
-              <div style={row}>
+              <div style={{...row, flexWrap: 'wrap', rowGap: 6, maxWidth: 640}}>
                 {VIEWS.map((v) => (
                   <button key={v.key} style={btn(s.view[v.key])} onClick={() => dispatch({type: 'toggle', key: v.key})}>{v.label}</button>
                 ))}
@@ -291,6 +308,11 @@ function LayoutsTool() {
                 <button style={btn(source === 'own')} onClick={() => setOwnType({...ownType, [s.selected]: true})}>Own</button>
                 <button disabled={sel === null} style={{...btn(sel !== null && !!current.boxes[sel]?.locked, sel === null), marginLeft: 16}} onClick={() => sel !== null && dispatch({type: 'toggleLock', box: sel})}>Lock</button>
                 <button style={btn()} onClick={reroll}>Reroll</button>
+                <span style={{...label, marginLeft: 16, width: 24}}>Add</span>
+                {(['head', 'text', 'image', 'video'] as const).map((k) => (
+                  <button key={k} data-add={k} style={btn()} onClick={() => add(k)}>{k === 'head' ? 'Header' : k[0].toUpperCase() + k.slice(1)}</button>
+                ))}
+                <button disabled={sel === null} style={{...btn(false, sel === null), marginLeft: 8}} onClick={remove}>Remove</button>
                 <button style={{...btn(s.free), marginLeft: 16}} onClick={() => dispatch({type: 'toggleFree'})}>Free</button>
                 <button disabled={!s.edits[s.selected]} style={btn(false, !s.edits[s.selected])} onClick={() => dispatch({type: 'resetEdit', index: s.selected})}>Reset</button>
                 <button style={{...btn(true, saving), marginLeft: 16}} onClick={keep}>Keep</button>

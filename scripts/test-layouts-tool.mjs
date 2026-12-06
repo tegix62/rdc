@@ -165,6 +165,20 @@ await page.getByRole('button', {name: 'Mirror', exact: true}).click()
 }
 {
   const cur = await all()
+  await page.getByRole('button', {name: 'Image', exact: true}).last().click()
+  await page.waitForTimeout(150)
+  const more = await all()
+  check('Add Image adds one picture and keeps the others where they were', more.length === cur.length + 1 && cur.every((r) => more.some((o) => o.kind === r.kind && o.x === r.x && o.y === r.y && o.w === r.w && o.h === r.h)))
+  const i = best(more, (r) => r.kind === 'image')[0].i
+  await page.locator(`[data-hit="${i}"]`).click()
+  await page.getByRole('button', {name: 'Remove', exact: true}).click()
+  await page.waitForTimeout(100)
+  check('Remove takes the selected box away', (await all()).length === cur.length)
+  check('Remove is greyed out with nothing selected', await page.getByRole('button', {name: 'Remove', exact: true}).isDisabled())
+  await page.getByRole('button', {name: 'Reset', exact: true}).click()
+}
+{
+  const cur = await all()
   let verdict = null
   for (const c of best(cur, (r) => r.kind === 'image')) { // a picture with room to move, on one side or the other
     const i = c.i

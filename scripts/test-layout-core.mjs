@@ -497,5 +497,26 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('with nothing locked a reroll still deals the whole inventory', none.boxes.length === L.currentLayout(st).boxes.length)
 }
 
+/* Add and remove boxes */
+{
+  const s0 = {...L.initialState(), inventory: {head: 1, text: 2, image: 4, video: 1, sketches: 0}}
+  const base = L.dealWall(s0, measure, 800, 1)[0]
+  const gone = L.removeBox(base, base.boxes.findIndex((b) => b.kind === 'image'))
+  check('removeBox drops one box and the inventory count with it', gone.boxes.length === base.boxes.length - 1 && gone.inventory.image === base.inventory.image - 1 && base.boxes.length === L.removeBox(base, 99).boxes.length)
+  let keeps = true, grew = true, clean = true
+  for (const kind of ['image', 'text', 'video']) for (let sd = 1; sd <= 20; sd++) {
+    const r = L.addPiece(base, kind, measure, 'some', 3000 + sd)
+    if (!r) { grew = false; continue }
+    for (const b of base.boxes) if (!r.boxes.some((o) => o.kind === b.kind && o.x === b.x && o.y === b.y && o.w === b.w && o.h === b.h)) keeps = false
+    if (r.boxes.length !== base.boxes.length + 1 || r.inventory[kind] !== base.inventory[kind] + 1) grew = false
+    for (const a of r.boxes) for (const b of r.boxes) if (a !== b && (a.kind === 'text' || a.kind === 'head') && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) clean = false
+  }
+  check('addPiece leaves every existing box exactly where it was', keeps)
+  check('addPiece adds one box and counts it', grew)
+  check('an added piece never overlaps text or a header', clean)
+  const crowded = L.addPiece({...base, headerUnits: base.headerUnits}, 'head', measure, 'some', 1)
+  check('a header that would grow the strip is refused', crowded === undefined || crowded.headerUnits <= base.headerUnits)
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

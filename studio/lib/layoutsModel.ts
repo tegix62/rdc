@@ -130,3 +130,26 @@ export function rerollLayout(s: State, measure: Measure, seed: number): Layout |
   })
   return out
 }
+
+/** The layout without box `i`; the inventory it records goes down with it. */
+export function removeBox(l: Layout, i: number): Layout {
+  if (i < 0 || i >= l.boxes.length) return l
+  const out: Layout = JSON.parse(JSON.stringify(l))
+  const [gone] = out.boxes.splice(i, 1)
+  if (gone.kind === 'sketches') out.inventory.sketches = 0
+  else out.inventory[gone.kind] = Math.max(0, out.inventory[gone.kind] - 1)
+  return out
+}
+
+/**
+  One more piece, dealt around everything already there (every box is held).
+  A header that would push the body down does not fit the strip: undefined.
+*/
+export function addPiece(l: Layout, kind: Exclude<Kind, 'sketches'>, measure: Measure, amount: TextAmount, seed: number): Layout | undefined {
+  const out = deal({
+    lattice: LATTICES[l.latticeId], inventory: {...l.inventory, [kind]: l.inventory[kind] + 1}, seed, loose: l.loose, amount,
+    measure, fixed: l.boxes, headerFloor: l.headerUnits,
+  })
+  if (out.headerUnits > l.headerUnits) return undefined
+  return out
+}

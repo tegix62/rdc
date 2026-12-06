@@ -1,0 +1,37 @@
+name: Test layout
+
+# The Layouts tool's core (lattices, dealer, renderer, baseline fitting, save
+# format, state). See scripts/test-layout-*.mjs and the plan in
+# docs/superpowers/plans/2026-12-06-layout-exploration-core.md.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/lib/layout/**'
+      - 'studio/tools/LayoutsTool.tsx'
+      - 'studio/lib/layoutsModel.ts'
+      - 'studio/schemaTypes/layout.ts'
+      - 'scripts/test-layout-*.mjs'
+      - 'scripts/test-layouts-tool.mjs'
+      - '.github/workflows/test-layout.yml'
+
+jobs:
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node scripts/test-layout-core.mjs
+      - run: node scripts/test-layout-schema.mjs
+      # The browser tests need Chromium and the font files the fixture reads.
+      - run: npm install --no-save playwright@1.56.0
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y fonts-unifont fonts-dejavu-core fonts-crosextra-caladea
+      - run: node scripts/test-layout-browser.mjs
+      - run: cd studio && npm ci
+      - run: node scripts/test-layouts-tool.mjs

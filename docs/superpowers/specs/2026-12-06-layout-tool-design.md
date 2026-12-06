@@ -35,7 +35,9 @@ placeholder.
    exactly as it does today.
 3. What the canvas shows is what the site renders (one shared renderer).
 4. Layouts survive real content: some regions grow, set per region.
-5. The phone starts from plain rules and Chris recomposes it wherever he cares.
+5. Narrower widths start from plain rules and Chris recomposes any breakpoint
+   wherever he cares. Breakpoints are his to set (a laptop or Surface Pro width
+   differs from a desktop's and from a phone's, and he sees that in the browser).
 6. Help him find a layout he cannot yet draw: a loop of deal, react, pin what
    works, deal again, on the room's real content (see "Exploration").
 7. First proof: Chris finds and settles the client-room layout with it.
@@ -95,8 +97,12 @@ reformatting existing pages. All stay possible later (see "Later").
   *baseline* of rows at the text's leading. Layers rank from coarse structure to
   fine units (as in the InDesign spread Chris showed), can be turned on and off,
   and are saved by name and reused. A lattice belongs to a frame ratio.
-- **Frame**: a ratio plus a lattice. The phone is simply another frame with its
-  own lattice.
+- **Frame**: a width range plus a lattice. A layout has as many frames as
+  Chris sets breakpoints (wide desktop, laptop or tablet, phone, or others), each
+  with its own lattice. Within its range a frame is fluid: tracks are fractions
+  and stretch, while gutters and baseline rows hold their size.
+- **Width scrub**: the canvas can be dragged to any width, so he sees where a
+  frame strains and can add a breakpoint exactly there.
 - **Box**: a rectangle holding text or an image (or the room's Loom frame). Its
   content is bound by *role* (for example "sketch thumbnails", "words",
   "large view"), never by asset, so a layout contains no private references.
@@ -116,10 +122,12 @@ reformatting existing pages. All stay possible later (see "Later").
 - **Guides**: shown in the tool, never rendered on the site. A "as visitor sees"
   view hides them. Mirror and flip-upside-down are non-destructive view toggles
   for judging harmony.
-- **Phone**: the phone frame starts from rules and Chris can recompose it.
-  Default rules (deliberately plain placeholders): boxes stack full width in
-  reading order (top to bottom, then left to right by their desktop position);
-  flow regions drop to 3 columns, as the room page already does at 760px.
+- **Narrower frames**: a frame he has not composed derives from the nearest wider
+  one and he can recompose it at any time. Default rules (deliberately plain
+  placeholders): the wider frame scales fluidly down to a minimum width; below
+  it, boxes stack full width in reading order (top to bottom, then left to right
+  by position) and flow regions drop columns (the room page already drops its
+  thumbnails to 3 columns at 760px).
 
 ## Exploration (the find loop)
 
@@ -147,7 +155,7 @@ reproduces its layout.
 - **Whole-layout operators**: swap big and small, shift the lattice one unit, let
   exactly one box break the grid, plus mirror and flip.
 - **Content sweep**: a slider takes the room from 2 sketches to 40, with the
-  phone frame beside it.
+  narrower frames beside it.
 - **Visible breaks**: edges that are off the lattice are marked, so a break is
   deliberate. This is a fact shown, not a score.
 - **Tiny-book view**: the contact-sheet component also shows one layout's
@@ -201,7 +209,8 @@ by the per-edge rule above.
 - Each box holds its own text. Threaded text is wanted later and shaped text
   would be welcome, but rectangles first.
 - Flow regions: chosen per region, mostly grow.
-- Phone: rules first, then he overrides.
+- Responsive: web has many breakpoints, not two. He sets any number. Narrower
+  frames start from rules and he recomposes any of them.
 - Bleed: a box can bleed past the content width to the screen edge. It is a
   per-box toggle, off by default (the frame holds the box). Chris does not use
   bleed today, so it is deliberately a quiet, rarely used control.
@@ -218,8 +227,9 @@ by the per-edge rule above.
 
 In:
 
-- A Studio tool, "Layouts": a canvas, desktop frame first, with a phone frame
-  that starts from the rules and can be recomposed.
+- A Studio tool, "Layouts": a canvas, the widest frame first, with a width scrub
+  and narrower frames at breakpoints Chris adds. Each starts from the rules and
+  can be recomposed.
 - Lattice editing: track layers (unequal sizes, gutters) and a baseline layer;
   save, name, reuse.
 - Text and image boxes bound to the room's roles, with per-edge snapping,
@@ -242,7 +252,7 @@ pages.
 ## Data and privacy
 
 - Spec shape (illustrative; the builder settles details): `{v, lattices[],
-  frames{desktop, phone}}`, where a frame holds a lattice reference, boxes (role,
+  frames[]}`, where each frame holds its width range, a lattice reference, boxes (role,
   kind, edges as track/unit positions or frame fractions, lock level, stack
   order, own columns) and flow-region settings.
 - Binding is by role, so a spec holds no asset ids and is not itself private.
@@ -260,7 +270,7 @@ pages.
   frames; how text boxes round to whole baseline rows.
 - Canvas internals: SVG or DOM, hit-testing, handles, undo.
 - How a bleeding box is drawn and clipped (to the viewport edge, with no
-  sideways scroll), and how it behaves on the phone frame.
+  sideways scroll), and how it behaves in the narrower frames.
 - Where the "default lattice" setting lives (a flag on the saved lattice, or a
   tool setting).
 - Testing: the snap function and the renderer are pure, so they can be unit
@@ -268,10 +278,12 @@ pages.
 
 ## Calls I made (mark any you want changed)
 
-- Two frames only (desktop and phone), switching at the room page's existing
-  760px breakpoint.
+- Breakpoint numbers: none fixed. The tool offers common widths (including a
+  Surface Pro-class laptop) to start from; Chris sets the real ones. The room
+  page's existing 760px phone breakpoint is the one that exists today.
 - Embedded lattice copies inside a room's saved spec.
-- Default phone rules as above (stack, flow to 3 columns).
+- Default narrower-frame rules as above (fluid scale, then stack and fewer
+  flow columns).
 - The baseline unit comes from the room's body leading (15px at 1.5 today); the
   builder reads it from the site's tokens.
 - Lock levels, the 14px snap radius and Alt-to-bypass are the prototype's values.

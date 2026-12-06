@@ -145,6 +145,11 @@ by the per-edge rule above.
   would be welcome, but rectangles first.
 - Flow regions: chosen per region, mostly grow.
 - Phone: rules first, then he overrides.
+- Bleed: a box can bleed past the content width to the screen edge. It is a
+  per-box toggle, off by default (the frame holds the box). Chris does not use
+  bleed today, so it is deliberately a quiet, rarely used control.
+- A default lattice exists, and Chris can change which saved lattice is the
+  default whenever he wants. New layouts open with it.
 - The first version is the cut below.
 
 ## First version
@@ -187,8 +192,10 @@ pages.
 - Track units: whole units, fractions, or rem, and how they scale between
   frames; how text boxes round to whole baseline rows.
 - Canvas internals: SVG or DOM, hit-testing, handles, undo.
-- Whether boxes may extend past the frame to the viewport edge (see "Open for
-  Chris").
+- How a bleeding box is drawn and clipped (to the viewport edge, with no
+  sideways scroll), and how it behaves on the phone frame.
+- Where the "default lattice" setting lives (a flag on the saved lattice, or a
+  tool setting).
 - Testing: the snap function and the renderer are pure, so they can be unit
   tested in Node as the gather styles are (`scripts/test-*.mjs`).
 
@@ -201,10 +208,7 @@ pages.
 - The baseline unit comes from the room's body leading (15px at 1.5 today); the
   builder reads it from the site's tokens.
 - Lock levels, the 14px snap radius and Alt-to-bypass are the prototype's values.
-
-## Open for Chris
-
-- Should a box be able to bleed past the content width to the screen edge, or
-  does the frame always hold it?
-- The first lattice for the room: do you want one saved as a starting point, or
-  the tool to open with no lattice at all? (Default: no lattice.)
+- Until Chris sets one, the default lattice is a plain placeholder: 12 equal
+  tracks across the site's content width (`--content-width`, 72rem), with a
+  baseline at the body leading. It is labelled as a placeholder in the tool and
+  is not a design suggestion.

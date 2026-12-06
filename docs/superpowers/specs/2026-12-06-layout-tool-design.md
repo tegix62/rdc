@@ -1,6 +1,7 @@
 # Layout tool: compose form and layout, build the site from it
 
-Status: draft for Chris's approval. 6 December 2026.
+Status: revised after the Stage 0 trials, for Chris's approval. 6 December 2026.
+See also `2026-12-06-gerstner-twen-grid-notes.md` (research on the lattices).
 
 ## Intent
 
@@ -41,8 +42,13 @@ placeholder.
 6. Help him find a layout he cannot yet draw: a loop of deal, react, pin what
    works, deal again, on the room's real content (see "Exploration").
 7. First proof: Chris finds and settles the client-room layout with it.
-8. Before the full build, a one-day throwaway trial decides go or no-go
-   (see "Stage 0").
+8. Before the full build, a throwaway trial decides go or no-go (see
+   "Stage 0"). It has run, and passed (below).
+9. **Success marker (Chris):** given only text, or text and images, the dealer
+   produces convincing layouts inspired by real reference pages (Twen/Hopkins
+   grid diagrams, newspaper grids, an InDesign spread, the NYT front): not copies,
+   but showing a keen understanding of the typographic grid. If that holds, the
+   other elements will too.
 
 ## Non-goals (first version)
 
@@ -64,7 +70,9 @@ reformatting existing pages. All stay possible later (see "Later").
 - Chris needing to edit code or describe positions in words to get a layout.
 - A look that departs from Chris's interface taste: hard edges, 1px rules and
   boxes, opaque 1px selection or inverted fill, compact, no rounded pills,
-  nothing "with gaps".
+  nothing "with gaps", and **no transparency anywhere** (solid ink and flat grey
+  only, in the tool and in the stand-ins).
+- Text laid over other text, or text narrower than about 120 px, in a default deal.
 
 ## Constraints (from the repo)
 
@@ -96,7 +104,13 @@ reformatting existing pages. All stay possible later (see "Later").
   width and are tracks you snap to the edges of but never place inside; or a
   *baseline* of rows at the text's leading. Layers rank from coarse structure to
   fine units (as in the InDesign spread Chris showed), can be turned on and off,
-  and are saved by name and reused. A lattice belongs to a frame ratio.
+  and are saved by name and reused. A lattice belongs to a frame ratio. Chris
+  picks the lattice with a button; the dealer deals inside it. A layer can be a
+  *column count*: Gerstner's "mobile grid" for Capital layers 2 to 6 column
+  structures on one square of 58 units, with 2-unit gaps, so every count divides
+  with no remainder, and the same divisions run down the page (so a field is a
+  square and a picture spanning equal columns and rows is a square). See the
+  research notes. The first lattices are listed under "First version".
 - **Frame**: a width range plus a lattice. A layout has as many frames as
   Chris sets breakpoints (wide desktop, laptop or tablet, phone, or others), each
   with its own lattice. Within its range a frame is fluid: tracks are fractions
@@ -112,7 +126,10 @@ reformatting existing pages. All stay possible later (see "Later").
   edges landing together. Every box has a lock level, set per box:
   *Locked* (edges always jump to guides), *Snap* (a magnet within 14 screen px,
   Alt held to bypass), *Free* (no help). Text boxes also snap top and height to
-  whole baseline rows and width to tracks.
+  whole baseline rows and width to tracks. A guide drawn on screen sits on the
+  inside of the box edge it marks (a left edge's line starts at x, a right edge's
+  line ends at x), so an edge on a guide looks like it. Where one layer's column
+  ends where another's starts, one line is drawn.
 - **Flow region**: a box holding a variable number of items (the sketch
   thumbnails). Behaviour is set per region, default *grow* (the lattice repeats
   and the page gets longer); *cap* (a fixed capacity with "+N", paging or scroll)
@@ -181,12 +198,39 @@ reproduces its layout.
 
 ## Stage 0: the trial (gate before the full build)
 
-A throwaway page, not Studio: the dealer and contact sheet on the room's real
-blocks and real counts, using the prototype's snapping. Chris uses it for a day.
-Go if a wall of about 30 gives him a couple of "wait, that" reactions. No-go if
-it does not: stop, having spent a day. The hit rate depends on the lattice and
-dials and cannot be predicted, so this is measured, not assumed. Nothing from the
-trial is kept unless Chris says so, and keeping it is a new request.
+A throwaway page, not Studio: the dealer and contact sheet, using the
+prototype's snapping. Go if a wall of about 30 gives Chris a couple of "wait,
+that" reactions. No-go if it does not.
+
+Result. The first trial (the room's blocks on 12 equal columns) was not enough:
+too chaotic, edge-hugging, no video guarantee. After reworking the dealer (shared
+edges, an inner margin, one *Loose* dial) and then testing the success marker on
+text and images alone, on lattices read from his references, Chris called the
+layouts excellent and said Six and Rail read as real editorial layouts. Dealing
+stays. The trials are throwaway and nothing in them is kept unless Chris asks:
+https://claude.ai/artifact/75WZntF9v5U4uVNiW74oNu (room trial) and
+https://claude.ai/artifact/7XpNVPAowZpLQcfBXzHLEA (text trial).
+
+What the trials taught, now requirements for the real dealer:
+
+- **Shared edges.** Boxes start and end on a few shared lines per deal, not on
+  every possible line.
+- **No text on text, no narrow text.** Overlap is a deliberate break, offered
+  only at high *Loose*, never for text, and each off-lattice box is marked "off".
+  A text block is never narrower than about 120 px.
+- **Tops on shared rows.** Boxes start on row lines of the lattice, and prefer a
+  top another box already uses. Open weakness: five or six distinct tops across
+  nine boxes is still loose; the real dealer should *fill fields* the way a
+  Capital page does, not stack boxes by column height.
+- **One dial.** *Loose* replaces overlap, off-grid, hero and tidy.
+- **Exact inventory.** Counts are exact; the page grows to hold them; a piece that
+  does not fit is reported, never silently dropped. Video appears only when
+  counted.
+- **Text amount** (Little, Some, Lots) sets block length when there is no real
+  content to size from.
+- **Baseline.** Lines of a lattice share one unit; measured 0 px deviation on all
+  lattices in the trial.
+- **Pixel-exact guides** as described under Snapping.
 
 ## Approaches
 
@@ -235,7 +279,13 @@ by the per-edge rule above.
   nearby variations, dials, saved variants, reference underlay, operators,
   content sweep, tiny-book view). Chance dealt from his own lattice and pieces is
   acceptable as long as he does all the choosing and editing.
-- A one-day trial gates the full build.
+- A trial gates the full build. It has passed (Stage 0).
+- The lattice is chosen with a button, per layout.
+- A type-source switch, per layout: the site's styles or Chris's own short list.
+- A session opens with an inventory (pieces and counts). Exact counts first, not
+  ranges: variation comes from where things land.
+- No transparency anywhere.
+- Of the trial lattices he likes Six and Rail most.
 - One page versus several pages as a structure to try (a contents page and a page
   per phase) is not in the first version (Chris, 6 Dec: "nah"). It stays possible
   later. Until then a layout is one page.
@@ -249,7 +299,14 @@ In:
   and narrower frames at breakpoints Chris adds. Each starts from the rules and
   can be recomposed.
 - Lattice editing: track layers (unequal sizes, gutters) and a baseline layer;
-  save, name, reuse.
+  save, name, reuse. A lattice picker (buttons). Ships with: **Mobile**
+  (Gerstner's 58 by 58 unit square, layers of 2 to 6 columns, header strip above;
+  see the research notes), **Six** (six equal columns, baseline only) and **Rail**
+  (a thin column then wider ones, 1-3-2-2-2-2 of twelve; my reading of the
+  Beaver County caption).
+- The inventory step at the start (see Concepts), with real content filling it
+  where a layout is attached to content.
+- The type-source switch (Site or Own).
 - Text and image boxes bound to the room's roles, with per-edge snapping,
   locked/snap/free, overlap, stacking order, and a box's own internal columns.
 - Flow regions with grow or cap, set per region.
@@ -259,7 +316,11 @@ In:
 - The find loop: deal, contact sheet, lock and reroll, basic dials, saved
   variants, reference underlay with tracing, content sweep.
 
-Later: one page versus several pages and the tiny-book sequence view; forms of the
+Later: the **Twen** lattice (needs a primary source; the readymag page returned
+403 to scripts, so Chris is bringing it) and a properly measured **Channels**
+lattice (the trial's was read by eye off the Hopkins diagram; the **Clusters**
+lattice from the InDesign spread likewise); a *fill the fields* dealer; one page
+versus several pages and the tiny-book sequence view; forms of the
 phase outline beyond column and strip; nearby variations and the whole-layout operators beyond mirror and flip
 (the builder may pull them into the first version if cheap); ratio sets;
 circles, diagonals and triangular lattices; rotation and tilt (cheap, so Chris
@@ -316,9 +377,16 @@ pages.
 - Default narrower-frame rules as above (fluid scale, then stack and fewer
   flow columns).
 - The baseline unit comes from the room's body leading (15px at 1.5 today); the
-  builder reads it from the site's tokens.
+  builder reads it from the site's tokens. Mobile is the exception: its unit is
+  one line, so it takes the unit from the lattice (10 px in the trial, a 580 px
+  square).
 - Lock levels, the 14px snap radius and Alt-to-bypass are the prototype's values.
 - Until Chris sets one, the default lattice is a plain placeholder: 12 equal
   tracks across the site's content width (`--content-width`, 72rem), with a
   baseline at the body leading. It is labelled as a placeholder in the tool and
-  is not a design suggestion.
+  is not a design suggestion. (The trial opened on Mobile; Chris has not named a
+  default.)
+- Text in the trial was 9 px on a 10 px line in Mobile and 12 on 16 elsewhere:
+  stand-in sizes only.
+- Mobile's "gutter is 2 units" at the site's baseline would be wide (32 px at a
+  16 px line); the builder picks the unit per frame and checks readable measures.

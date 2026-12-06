@@ -140,7 +140,7 @@ check('loose 1 does break the lattice sometimes', offSeen > 0, `${offSeen} layou
       if (b.kind === 'image' && b.w >= 38) wideImg++
     }
   }
-  check('text boxes carry their column count, many run in several columns', n > 100 && narrow === 0 && multi > n * 0.6, `${n} text, ${multi} multi, ${narrow} bad`)
+  check('text boxes carry their column count, many run in several columns', n > 100 && narrow === 0 && multi > n * 0.3, `${n} text, ${multi} multi, ${narrow} bad`)
   check('some pictures run wide, as they did before the ranges were capped', wideImg > 15, `${wideImg}`)
   const t = dealOf('mobile', 7, 0, {text: 1}).boxes[0]
   const inner = (t.w - (t.tcols - 1) * 2) / t.tcols

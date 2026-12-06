@@ -191,7 +191,7 @@ export function deal(input: {
           const need = skyMax(x, w) + GAP
           let y = need
           if (squares && !l.tracks && rows !== undefined) {
-            const s = snap(l, need, rows, PICTURES.includes(kind))
+            const s = snap(l, need, rows, false)
             y = s.y
             h = s.h
           }
@@ -225,7 +225,7 @@ export function deal(input: {
       stranded /= c.w
       const shape = kind === 'image' ? Math.abs(c.h / c.w - ratio) * 4 : 0
       const columns = kind === 'text' && (c.tcols ?? 1) > 1 ? 4 : 0 // text likes to run in columns, softly
-      const score = c.y - (used.has(c.y) ? 8 : 0) + shape + stranded * 1.0 - columns + rng() * (3 + loose * 14)
+      const score = c.y - (used.has(c.y) ? 8 : 0) + c.h * 1.0 + shape + stranded * 1.0 - columns + rng() * (3 + loose * 14)
       if (score < bestScore) { best = c; bestScore = score }
     }
 

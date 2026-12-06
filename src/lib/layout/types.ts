@@ -1,0 +1,28 @@
+export type Kind = 'head' | 'text' | 'image' | 'video' | 'sketches'
+export interface Inventory { head: number; text: number; image: number; video: number; sketches: number } // sketches = number of tiles
+export type TextAmount = 'little' | 'some' | 'lots'
+export interface ColumnLayer { count: number; colUnits: number; gapUnits: number }
+export interface Lattice {
+  id: 'mobile' | 'six' | 'rail'; name: string; unitPx: number
+  widthUnits: number            // 58
+  headerUnits: number           // header strip above the body
+  squareUnits: number | null    // body repeats in squares of this height (+ gapUnits) when set
+  layers: ColumnLayer[]         // for rail: one layer per track via trackLayer
+  starts: number[]; ends: number[]  // every column start and end, in units, ascending, deduped
+}
+export interface Box {
+  kind: Kind; x: number; y: number; w: number; h: number   // units, relative to the body origin (header strip is y < headerUnits)
+  layer: number; cols: number                              // layer index used, columns spanned
+  rows?: number; caption?: { rows: number }; tiles?: number
+  off?: boolean                                            // deliberately off the lattice (Loose >= 0.6)
+}
+export interface Layout {
+  v: 1; latticeId: Lattice['id']; seed: number; loose: number; amount: TextAmount
+  inventory: Inventory; boxes: Box[]; headerUnits: number; heightUnits: number
+  unplaced: Partial<Record<Kind, number>>
+}
+export interface Measure {   // injected so the dealer is testable in Node; the Studio implements it with real text
+  textRows(widthUnits: number, cols: number, amount: TextAmount, seed: number): number
+  headRows(widthUnits: number, sizeRows: number): number
+  captionRows(widthUnits: number): number
+}

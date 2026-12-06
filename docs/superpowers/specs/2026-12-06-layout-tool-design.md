@@ -12,6 +12,12 @@ something each round. Webflow was considered and rejected as a model: it is
 boxes, classes and properties, which does not help him find form or
 composition.
 
+The sharper need, found late in the design conversation: Chris cannot yet
+sketch the room layout himself, and neither can a chat imagine it for him. The
+problem is *finding* a layout, not producing a known one. So the tool is an
+exploration instrument first and a grid editor second. As he put it, if it is
+only a grid editor he would probably not use it.
+
 It complements the site as it is. It is the tool he reaches for when he wants
 to break rules or try something, not the default way pages get made. If it
 works he will rely on it heavily.
@@ -30,7 +36,11 @@ placeholder.
 3. What the canvas shows is what the site renders (one shared renderer).
 4. Layouts survive real content: some regions grow, set per region.
 5. The phone starts from plain rules and Chris recomposes it wherever he cares.
-6. First proof: Chris designs the client-room layout himself.
+6. Help him find a layout he cannot yet draw: a loop of deal, react, pin what
+   works, deal again, on the room's real content (see "Exploration").
+7. First proof: Chris finds and settles the client-room layout with it.
+8. Before the full build, a one-day throwaway trial decides go or no-go
+   (see "Stage 0").
 
 ## Non-goals (first version)
 
@@ -46,6 +56,9 @@ reformatting existing pages. All stay possible later (see "Later").
 - Private client material in the public Sanity dataset or a public bucket.
 - A canvas that drifts from the site (preview is not the page).
 - Guides, lattices or any tool chrome reaching a visitor.
+- A tool that is only a grid editor.
+- The tool scoring, ranking or choosing layouts. It deals and shows facts; Chris
+  does all the judging.
 - Chris needing to edit code or describe positions in words to get a layout.
 - A look that departs from Chris's interface taste: hard edges, 1px rules and
   boxes, opaque 1px selection or inverted fill, compact, no rounded pills,
@@ -108,6 +121,50 @@ reformatting existing pages. All stay possible later (see "Later").
   reading order (top to bottom, then left to right by their desktop position);
   flow regions drop to 3 columns, as the room page already does at 760px.
 
+## Exploration (the find loop)
+
+Chris reacts well to real mockups with real content and has trouble generating
+from a blank page. Everything here serves that. Nothing in it is AI: the deal is
+seeded randomness over Chris's own lattice, pieces and dials, so a seed
+reproduces its layout.
+
+- **Deal**: arrange the room's real blocks on the lattice at random within his
+  dials. It extends what the site already does (the gather and `freeze-layouts`
+  deal layouts from a seed, and Chris freezes the ones he keeps).
+- **Contact sheet**: deal 24 to 48 layouts at once as small thumbnails with real
+  content in them; open one to work on it.
+- **Lock and reroll**: pin the boxes he likes and deal the rest again.
+- **Nearby variations**: from a layout he likes, its neighbours (one box nudged,
+  two swapped, a span changed), with an undo trail to walk back.
+- **Dials on the deal**: how much overlap, how often edges leave the lattice,
+  one dominant box or even sizes, symmetric or not. They bias the deal and never
+  choose.
+- **Saved variants**: several layouts per room, flipped between and compared
+  side by side.
+- **Reference underlay**: an image under the canvas (a newspaper front, the Twen
+  diagram, an InDesign spread). He places boxes against it with snapping and can
+  trace its guides into a lattice he saves.
+- **Whole-layout operators**: swap big and small, shift the lattice one unit, let
+  exactly one box break the grid, plus mirror and flip.
+- **Content sweep**: a slider takes the room from 2 sketches to 40, with the
+  phone frame beside it.
+- **Visible breaks**: edges that are off the lattice are marked, so a break is
+  deliberate. This is a fact shown, not a score.
+- **Tiny-book view**: the contact-sheet component also shows one layout's
+  sequence small (for a room, each phase as a page in a row), so the whole
+  rhythm stays in view. Inspired by Andrea Trabuco Campos's tiny hand-made books.
+- **Ratio sets** (later): pick a ratio and box shapes snap to proportions derived
+  from it.
+
+## Stage 0: the trial (gate before the full build)
+
+A throwaway page, not Studio: the dealer and contact sheet on the room's real
+blocks and real counts, using the prototype's snapping. Chris uses it for a day.
+Go if a wall of about 30 gives him a couple of "wait, that" reactions. No-go if
+it does not: stop, having spent a day. The hit rate depends on the lattice and
+dials and cannot be predicted, so this is measured, not assumed. Nothing from the
+trial is kept unless Chris says so, and keeping it is a new request.
+
 ## Approaches
 
 - **A. Layout as data with one shared renderer. (Chosen.)** A layout is a small
@@ -150,6 +207,11 @@ by the per-edge rule above.
   bleed today, so it is deliberately a quiet, rarely used control.
 - A default lattice exists, and Chris can change which saved lattice is the
   default whenever he wants. New layouts open with it.
+- The find loop and its aids are wanted (deal, contact sheet, lock and reroll,
+  nearby variations, dials, saved variants, reference underlay, operators,
+  content sweep, tiny-book view). Chance dealt from his own lattice and pieces is
+  acceptable as long as he does all the choosing and editing.
+- A one-day trial gates the full build.
 - The first version is the cut below.
 
 ## First version
@@ -166,8 +228,13 @@ In:
 - Mirror, flip and an "as visitor sees" view.
 - A layout saved to a room; the room page renders from it with the shared
   module. A room with no layout is unchanged.
+- The find loop: deal, contact sheet, lock and reroll, basic dials, saved
+  variants, reference underlay with tracing, content sweep, tiny-book view.
 
-Later: circles, diagonals and triangular lattices; rotation and tilt; plain
+Later: nearby variations and the whole-layout operators beyond mirror and flip
+(the builder may pull them into the first version if cheap); ratio sets;
+circles, diagonals and triangular lattices; rotation and tilt (cheap, so Chris
+may ask to pull it in); plain
 shapes; uploaded cutouts; threaded text and text into shapes; non-rectangular
 images; case studies, the page builder and the gather; reformatting existing
 pages.

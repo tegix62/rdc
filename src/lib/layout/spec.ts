@@ -1,0 +1,55 @@
+import type {Layout} from './types'
+
+/*
+  The save format. A kept layout is the full box list, never "seed N": text
+  metrics differ between machines, so a seed alone does not reproduce a
+  layout. It holds boxes and counts only, with placeholder content and no
+  asset reference of any kind: this goes in the public Sanity dataset, and
+  private client material must never reach it.
+*/
+
+const ASSET_PATTERNS = [
+  /^(image|file)-[A-Za-z0-9]/i, // Sanity asset ids
+  /cdn\.sanity\.io/i,
+  /(^|\/)(rooms?|clients?|uploads?|private)\/[^\s]+/i, // storage keys
+  /\.(jpe?g|png|webp|gif|avif|svg|mp4|mov|webm|pdf)(\?|$)/i,
+]
+
+function walk(v: unknown, found: (s: string) => void) {
+  if (typeof v === 'string') found(v)
+  else if (Array.isArray(v)) v.forEach((x) => walk(x, found))
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { found(k); walk(x, found) }
+}
+
+/** Throws if any string in the layout looks like an asset id, a CDN link or a storage key. */
+export function assertNoAssetRefs(l: Layout): void {
+  walk(l, (s) => {
+    if (ASSET_PATTERNS.some((re) => re.test(s))) throw new Error(`layout holds something that looks like an asset reference: ${s.slice(0, 40)}`)
+  })
+}
+
+export function serializeLayout(l: Layout): string {
+  assertNoAssetRefs(l)
+  return JSON.stringify(l)
+}
+
+const NUMS = ['seed', 'loose', 'headerUnits', 'heightUnits'] as const
+const BOX_NUMS = ['x', 'y', 'w', 'h', 'layer', 'cols'] as const
+
+export function parseLayout(s: string): Layout {
+  let o: any
+  try { o = JSON.parse(s) } catch { throw new Error('layout is not valid JSON') }
+  if (!o || o.v !== 1) throw new Error('unknown layout version')
+  if (!['mobile', 'six', 'rail'].includes(o.latticeId)) throw new Error('layout has no lattice')
+  if (!['little', 'some', 'lots'].includes(o.amount)) throw new Error('layout has no text amount')
+  for (const k of NUMS) if (typeof o[k] !== 'number' || !Number.isFinite(o[k])) throw new Error(`layout is missing ${k}`)
+  if (!o.inventory || typeof o.inventory !== 'object') throw new Error('layout is missing its inventory')
+  if (!o.unplaced || typeof o.unplaced !== 'object') throw new Error('layout is missing unplaced')
+  if (!Array.isArray(o.boxes)) throw new Error('layout is missing its boxes')
+  for (const b of o.boxes) {
+    if (!b || typeof b.kind !== 'string') throw new Error('a box has no kind')
+    for (const k of BOX_NUMS) if (typeof b[k] !== 'number' || !Number.isFinite(b[k])) throw new Error(`a box is missing ${k}`)
+  }
+  assertNoAssetRefs(o)
+  return o as Layout
+}

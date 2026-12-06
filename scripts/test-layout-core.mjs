@@ -23,7 +23,7 @@ await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'core.mjs')
 await build({
   stdin: {
-    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts';`,
+    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts';`,
     resolveDir: root, loader: 'ts',
   },
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
@@ -196,6 +196,23 @@ for (const opts of [{}, {guides: true, baseline: true, vals: true}, {mirror: tru
   check('vals replaces text with flat bars', vals.querySelectorAll('[data-box] [data-fit]').length === 0 && vals.querySelectorAll('[data-bar]').length > 0)
 }
 check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) => (i === 1 ? {...b, off: true} : b))})).querySelectorAll('[data-off]').length === 1)
+
+/* Task 6: save format and the privacy guard */
+{
+  const lay = dealOf('mobile', 31, 0.3)
+  const round = L.parseLayout(L.serializeLayout(lay))
+  check('a saved layout round-trips unchanged (the full box list, not the seed)', same(round, lay))
+  const thrown = (f) => { try { f(); return false } catch { return true } }
+  check('parseLayout refuses another version', thrown(() => L.parseLayout('{"v":2}')))
+  check('parseLayout refuses missing fields', thrown(() => L.parseLayout(JSON.stringify({v: 1, latticeId: 'mobile'}))))
+  check('parseLayout refuses text that is not JSON', thrown(() => L.parseLayout('not json')))
+  const dirty = (v) => ({...lay, boxes: [{...lay.boxes[0], caption: {rows: 2, text: v}}]})
+  for (const v of ['image-abc123-800x600-jpg', 'file-9f8e7d6c5b4a-pdf', 'rooms/acme/hero-1.jpg', 'https://cdn.sanity.io/images/x/y/abc-10x10.png']) {
+    check(`assertNoAssetRefs throws for ${v}`, thrown(() => L.assertNoAssetRefs(dirty(v))))
+  }
+  check('assertNoAssetRefs passes for dealt layouts', !thrown(() => { for (const id of ids) for (let s = 1; s <= 50; s++) L.assertNoAssetRefs(dealOf(id, s, 0.6)) }))
+  check('serializeLayout refuses an asset ref', thrown(() => L.serializeLayout(dirty('image-abc123-800x600-jpg'))))
+}
 
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

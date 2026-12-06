@@ -107,9 +107,10 @@ export function deal(input: {
       kind === 'video' ? [[28, 58], [38, 58]] :
       [[8, 18], [18, 30], [28, 40], [38, 58]]
     const [lo, hi] = ranges[Math.floor(rangeRoll * ranges.length)]
+    /* rows include one unit of air between the picture and its caption */
     const capCache = new Map<number, number>()
     const capRows = (w: number) => {
-      if (!capCache.has(w)) capCache.set(w, Math.max(1, Math.ceil(Number(measure.captionRows(w)) || 1)))
+      if (!capCache.has(w)) capCache.set(w, 1 + Math.max(1, Math.ceil(Number(measure.captionRows(w)) || 1)))
       return capCache.get(w)!
     }
     const txtCache = new Map<string, number>()

@@ -195,6 +195,13 @@ for (const opts of [{}, {guides: true, baseline: true, vals: true}, {mirror: tru
   const vals = doc(htmlOf({vals: true}))
   check('vals replaces text with flat bars', vals.querySelectorAll('[data-box] [data-fit]').length === 0 && vals.querySelectorAll('[data-bar]').length > 0)
 }
+{
+  const withCap = {...rl, boxes: rl.boxes.map((b, i) => (i === 1 ? {...b, caption: {rows: 3}} : b))}
+  const d = doc(htmlOf({}, withCap))
+  const el = d.querySelector('[data-box="1"]')
+  const cap = [...el.querySelectorAll('[data-fit]')].find((e) => /caption/i.test(e.textContent))
+  check('a caption starts a full unit below its picture and stays inside its rows', px(cap, 'top') >= withCap.boxes[1].h * 10 + 10 && px(cap, 'top') + px(cap, 'height') <= (withCap.boxes[1].h + 3) * 10)
+}
 check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) => (i === 1 ? {...b, off: true} : b))})).querySelectorAll('[data-off]').length === 1)
 
 /* Task 6: save format and the privacy guard */

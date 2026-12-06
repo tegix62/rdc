@@ -24,7 +24,7 @@ const SITE: TypeStyles = {
   headline: {family: "'Inter Tight Variable','Inter Tight',sans-serif", sizePx: 28, leadingUnits: 3, weight: 700, caps: false, trackingEm: -0.02},
   deck: {family: "'Gothic A1',sans-serif", sizePx: 18, leadingUnits: 3, weight: 400, caps: false, trackingEm: 0},
   body: {family: "'Gothic A1',sans-serif", sizePx: 14, leadingUnits: 2, weight: 400, caps: false, trackingEm: 0},
-  caption: {family: "'Gothic A1',sans-serif", sizePx: 11, leadingUnits: 1, weight: 400, caps: false, trackingEm: 0},
+  caption: {family: "'Gothic A1',sans-serif", sizePx: 10, leadingUnits: 1, weight: 400, caps: false, trackingEm: 0},
 }
 
 /* Plainly placeholder: Chris defines his own list in plan 2. */
@@ -132,7 +132,8 @@ function content(b: Box, headIndex: number, u: number, o: RenderOptions): string
 
 function caption(b: Box, u: number, o: RenderOptions): string {
   const rows = b.caption!.rows
-  const pos = `left:0;top:${b.h * u}px;width:${b.w * u}px;height:${rows * u}px`
+  /* one unit of air under the picture, then the caption in the rest of its rows */
+  const pos = `left:0;top:${(b.h + 1) * u}px;width:${b.w * u}px;height:${Math.max(1, rows - 1) * u}px`
   if (o.vals) return `<div data-bar style="position:absolute;${pos};background:repeating-linear-gradient(${INK} 0,${INK} ${Math.round(u * 0.3)}px,${PAPER} ${Math.round(u * 0.3)}px,${PAPER} ${u}px)"></div>`
   return `<div data-fit style="position:absolute;${pos};overflow:hidden;${css(o.types.caption, u)}">Placeholder caption</div>`
 }

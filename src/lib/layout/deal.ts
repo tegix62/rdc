@@ -1,0 +1,210 @@
+import {mulberry32, normalizeInventory} from './rng'
+import {trackLayer} from './lattices'
+import type {Box, ColumnLayer, Inventory, Kind, Lattice, Layout, Measure, TextAmount} from './types'
+
+/*
+  The dealer: seeded chance over a lattice and a count of pieces. It never
+  scores or ranks a layout; the only preferences are the geometric rules
+  (shared axes, tops on shared row lines) the trials taught.
+
+  Coordinates are whole lattice units and page-absolute: the header strip is
+  y in [0, headerUnits), the body starts at headerUnits.
+*/
+
+const GAP = 2
+const MIN_TEXT_UNITS = 13 // 120 px at 10 px per unit
+const MAX_ROWS = 120
+const PICTURES: Kind[] = ['image', 'video']
+
+interface Edges { starts: number[]; ends: number[] }
+
+function layerEdges(l: ColumnLayer): Edges {
+  if (l.tracks) return trackLayer(l.tracks, l.gapUnits)
+  const starts: number[] = []
+  const ends: number[] = []
+  for (let i = 0; i < l.count; i++) {
+    starts.push(i * (l.colUnits + l.gapUnits))
+    ends.push(i * (l.colUnits + l.gapUnits) + l.colUnits)
+  }
+  return {starts, ends}
+}
+
+const clampRows = (n: number): number => (Number.isFinite(n) ? Math.min(MAX_ROWS, Math.max(2, Math.ceil(n))) : 2)
+
+interface Cand {
+  li: number; k: number; x: number; w: number; y: number; h: number; rows?: number
+}
+
+export function deal(input: {
+  lattice: Lattice; inventory: Inventory; seed: number; loose: number; amount: TextAmount; measure: Measure
+}): Layout {
+  const {lattice, measure, amount} = input
+  const loose = Math.min(1, Math.max(0, Number.isFinite(input.loose) ? input.loose : 0))
+  const inventory = normalizeInventory(input.inventory)
+  const rng = mulberry32(input.seed)
+  const W = lattice.widthUnits
+  const edges = lattice.layers.map(layerEdges)
+  const squares = lattice.squareUnits !== null
+  const period = (lattice.squareUnits ?? 0) + GAP
+
+  /* headers first, stacked in the strip above the body */
+  const boxes: Box[] = []
+  let hy = 0
+  for (let i = 0; i < inventory.head; i++) {
+    const h = Math.min(60, Math.max(1, Math.ceil(Number(measure.headRows(W, i === 0 ? 3 : 2)) || 1)))
+    boxes.push({kind: 'head', x: 0, y: hy, w: W, h, layer: 0, cols: lattice.layers[0].count})
+    hy += h + GAP
+  }
+  const headerUnits = Math.max(lattice.headerUnits, hy)
+  const Y0 = headerUnits
+
+  /* the pieces, shuffled by seed */
+  const pieces: Kind[] = []
+  for (let i = 0; i < inventory.image; i++) pieces.push('image')
+  for (let i = 0; i < inventory.text; i++) pieces.push('text')
+  for (let i = 0; i < inventory.video; i++) pieces.push('video')
+  if (inventory.sketches > 0) pieces.push('sketches')
+  for (let i = pieces.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    ;[pieces[i], pieces[j]] = [pieces[j], pieces[i]]
+  }
+
+  const sky = new Array<number>(W).fill(Y0 - GAP)
+  const used = new Set<number>()
+  const unplaced: Partial<Record<Kind, number>> = {}
+  let bottom = Y0 + (squares ? lattice.squareUnits! : 58)
+
+  const skyMax = (x: number, w: number) => {
+    let m = -Infinity
+    for (let u = x; u < x + w; u++) m = Math.max(m, sky[u])
+    return m
+  }
+  const pos = (l: ColumnLayer, g: number) => Y0 + Math.floor(g / l.count) * period + (g % l.count) * (l.colUnits + l.gapUnits)
+  /* first row line at or below `from` where k rows fit (inside one square if `within`) */
+  const snap = (l: ColumnLayer, from: number, k: number, within: boolean) => {
+    for (let g = Math.max(0, Math.floor((from - Y0) / period) * l.count); ; g++) {
+      if (pos(l, g) < from) continue
+      if (within && (g % l.count) + k > l.count) continue
+      return {y: pos(l, g), h: pos(l, g + k - 1) + l.colUnits - pos(l, g)}
+    }
+  }
+
+  const textual = (b: Box) => b.kind === 'text' || b.kind === 'head' || b.kind === 'sketches'
+  const foot = (b: {x: number; y: number; w: number; h: number; caption?: {rows: number}}) => ({
+    x: b.x, y: b.y, w: b.w, h: b.h + (b.caption ? b.caption.rows : 0),
+  })
+  const clearOfText = (r: {x: number; y: number; w: number; h: number}) =>
+    !boxes.some((o) => textual(o) && r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h)
+
+  for (const kind of pieces) {
+    const pieceSeed = Math.floor(rng() * 2147483647)
+    const wide = rng() < loose * 0.8
+    const tall = rng() < 0.5
+    const hasCaption = PICTURES.includes(kind) && rng() < 0.35
+    const rangeRoll = rng()
+    const ranges: [number, number][] =
+      kind === 'text' ? [[MIN_TEXT_UNITS, 30], [28, 40]] :
+      kind === 'video' ? [[28, 58], [38, 58]] :
+      [[8, 18], [18, 30], [28, 40], [38, 58]]
+    const [lo, hi] = ranges[Math.floor(rangeRoll * ranges.length)]
+    const capCache = new Map<number, number>()
+    const capRows = (w: number) => {
+      if (!capCache.has(w)) capCache.set(w, Math.max(1, Math.ceil(Number(measure.captionRows(w)) || 1)))
+      return capCache.get(w)!
+    }
+    const txtCache = new Map<string, number>()
+
+    const cands: Cand[] = []
+    for (let li = 0; li < lattice.layers.length; li++) {
+      const l = lattice.layers[li]
+      if (kind === 'text' && squares && l.count > 4) continue
+      if (kind === 'sketches' && !l.tracks && l.colUnits !== 8) continue
+      const e = edges[li]
+      for (let i = 0; i < l.count; i++) {
+        for (let k = 1; i + k <= l.count; k++) {
+          const x = e.starts[i]
+          const w = e.ends[i + k - 1] - x
+          if (kind === 'text' && w < MIN_TEXT_UNITS) continue
+          if (kind === 'sketches') {
+            let ok = k <= inventory.sketches
+            for (let t = i; t < i + k; t++) if (e.ends[t] - e.starts[t] !== 8) ok = false
+            if (!ok) continue
+          }
+          let h: number
+          let rows: number | undefined
+          if (kind === 'sketches') {
+            rows = Math.ceil(inventory.sketches / k)
+            h = rows * 8 + (rows - 1) * GAP
+          } else if (kind === 'text') {
+            const key = `${w}:${k}`
+            if (!txtCache.has(key)) txtCache.set(key, clampRows(measure.textRows(w, k, amount, pieceSeed)))
+            const lines = txtCache.get(key)!
+            h = lines
+            if (squares) {
+              rows = 1
+              while (rows * l.colUnits + (rows - 1) * l.gapUnits < lines) rows++
+            }
+          } else if (kind === 'video') {
+            h = Math.max(1, Math.round((w * 9) / 16))
+            if (squares) rows = Math.max(1, Math.round((k * 9) / 16))
+          } else {
+            h = !squares && wide ? (tall ? Math.round((w * 4) / 3) : Math.round((w * 3) / 4)) : w
+            if (squares) rows = k
+          }
+          const need = skyMax(x, w) + GAP
+          let y = need
+          if (squares && !l.tracks && rows !== undefined) {
+            const s = snap(l, need, rows, PICTURES.includes(kind))
+            y = s.y
+            h = s.h
+          }
+          cands.push({li, k, x, w, y, h, rows})
+        }
+      }
+    }
+    if (cands.length === 0) {
+      unplaced[kind] = (unplaced[kind] ?? 0) + (kind === 'sketches' ? inventory.sketches : 1)
+      continue
+    }
+    const inRange = cands.filter((c) => c.w >= lo && c.w <= hi)
+    const pool = inRange.length ? inRange : cands
+    let best = pool[0]
+    let bestScore = Infinity
+    for (const c of pool) {
+      const score = c.y - (used.has(c.y) ? 8 : 0) + rng() * (3 + loose * 14)
+      if (score < bestScore) { best = c; bestScore = score }
+    }
+
+    const box: Box = {kind, x: best.x, y: best.y, w: best.w, h: best.h, layer: best.li, cols: best.k}
+    if (best.rows !== undefined && kind !== 'image') box.rows = best.rows
+    if (kind === 'sketches') box.tiles = inventory.sketches
+    if (hasCaption) box.caption = {rows: capRows(best.w)}
+
+    /* Loose: break the lattice, pictures only, and always say so */
+    if (loose >= 0.6 && PICTURES.includes(kind) && rng() < (loose - 0.5) * 1.2) {
+      const which = Math.floor(rng() * 3)
+      const mag = 1 + Math.floor(rng() * 3)
+      const dir = rng() < 0.5 ? -1 : 1
+      const trial = {...box}
+      if (which === 0) trial.x = Math.min(W - box.w, Math.max(0, box.x + dir * mag))
+      else if (which === 1) trial.h = dir < 0 ? Math.round((box.w * 3) / 4) : Math.round((box.w * 4) / 3)
+      else trial.y = Math.max(Y0, box.y - mag * 2)
+      const changed = trial.x !== box.x || trial.h !== box.h || trial.y !== box.y
+      if (changed && clearOfText(foot(trial))) {
+        box.x = trial.x; box.h = trial.h; box.y = trial.y
+        box.off = true
+      }
+    }
+
+    boxes.push(box)
+    used.add(best.y)
+    const f = foot(box)
+    for (let u = f.x; u < f.x + f.w; u++) sky[u] = Math.max(sky[u], f.y + f.h)
+    bottom = Math.max(bottom, f.y + f.h)
+  }
+
+  return {
+    v: 1, latticeId: lattice.id, seed: input.seed, loose, amount, inventory,
+    boxes, headerUnits, heightUnits: bottom, unplaced,
+  }
+}

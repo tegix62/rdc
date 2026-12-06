@@ -22,7 +22,7 @@ await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'core.mjs')
 await build({
   stdin: {
-    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts';`,
+    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts';`,
     resolveDir: root, loader: 'ts',
   },
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
@@ -55,6 +55,98 @@ check('units 10 and 48 are both start and end', g.filter((x) => x.mark === 'both
 check('guideLines ascending, one per position', g.every((x, i) => i === 0 || x.pos > g[i - 1].pos))
 check('guidePx: end at 8 is 79, start at 10 is 100',
   L.guidePx({pos: 8, mark: 'end'}, 10) === 79 && L.guidePx({pos: 10, mark: 'start'}, 10) === 100 && L.guidePx({pos: 10, mark: 'both'}, 10) === 100)
+
+/* Task 3: the dealer */
+const measure = {
+  textRows: (w, cols, amount) => ({little: 6, some: 14, lots: 30})[amount],
+  headRows: () => 4,
+  captionRows: () => 2,
+}
+const ids = ['mobile', 'six', 'rail']
+const LOOSE = [0, 0.3, 0.6, 1]
+const inv = {head: 1, text: 6, image: 3, video: 1, sketches: 12}
+const dealOf = (id, seed, loose = 0, inventory = inv, m = measure, amount = 'some') =>
+  L.deal({lattice: L.LATTICES[id], inventory, seed, loose, amount, measure: m})
+const foot = (b) => ({x: b.x, y: b.y, w: b.w, h: b.h + (b.caption ? b.caption.rows : 0)})
+const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+const anyOverlap = (boxes) => boxes.some((a, i) => boxes.slice(i + 1).some((b) => hit(foot(a), foot(b))))
+const count = (lay, kind) => lay.boxes.filter((b) => b.kind === kind).length
+
+let bad = 0
+for (const id of ids) for (let s = 1; s <= 200; s++) {
+  const lay = dealOf(id, s, LOOSE[s % 4])
+  const ok = Object.keys(lay.unplaced).length === 0 && count(lay, 'head') === 1 && count(lay, 'text') === 6 &&
+    count(lay, 'image') === 3 && count(lay, 'video') === 1 && count(lay, 'sketches') === 1 &&
+    lay.boxes.find((b) => b.kind === 'sketches').tiles === 12
+  if (!ok) bad++
+}
+check('every piece is placed, 200 seeds x 3 lattices', bad === 0, `${bad} bad`)
+
+const inPage = (lay) => lay.boxes.every((b) => b.x >= 0 && b.x + b.w <= 58 && b.y >= 0 && Number.isInteger(b.y) && Number.isInteger(b.h) && Number.isInteger(b.w))
+let offLattice = 0, nonSquare = 0, outPage = 0, textLayer = 0
+for (let s = 1; s <= 200; s++) {
+  const lay = dealOf('mobile', s, 0)
+  if (!inPage(lay)) outPage++
+  for (const b of lay.boxes) {
+    if (b.kind === 'head') continue
+    if (!L.LATTICES.mobile.starts.includes(b.x) || !L.LATTICES.mobile.ends.includes(b.x + b.w)) offLattice++
+    if (b.kind === 'image' && b.w !== b.h) nonSquare++
+    if (b.kind === 'text' && (L.LATTICES.mobile.layers[b.layer].count > 4 || b.w < 13)) textLayer++
+  }
+}
+check('Mobile edges sit on lattice starts and ends', offLattice === 0, `${offLattice} violations`)
+check('Mobile pictures are squares at loose 0', nonSquare === 0, `${nonSquare}`)
+check('boxes are whole units and inside the page', outPage === 0, `${outPage}`)
+check('Mobile text uses 2 to 4 columns and is at least 13 units wide', textLayer === 0, `${textLayer}`)
+
+let overlaps = 0, textOnText = 0
+for (const id of ids) for (let s = 1; s <= 200; s++) {
+  if (anyOverlap(dealOf(id, s, 0.3).boxes)) overlaps++
+  for (const lo of LOOSE) {
+    const t = dealOf(id, s, lo).boxes.filter((b) => b.kind === 'text' || b.kind === 'head')
+    if (anyOverlap(t)) textOnText++
+  }
+}
+check('no overlaps at loose 0.3', overlaps === 0, `${overlaps}`)
+check('text never overlaps text at any loose', textOnText === 0, `${textOnText}`)
+
+let offLow = 0, offLeft = 0, offSeen = 0
+for (const id of ids) for (let s = 1; s <= 200; s++) {
+  for (const lo of [0, 0.3]) if (dealOf(id, s, lo).boxes.some((b) => b.off)) offLow++
+  const lay = dealOf(id, s, 1)
+  const l = L.LATTICES[id]
+  if (lay.boxes.some((b) => b.off)) offSeen++
+  for (const b of lay.boxes) {
+    if (b.kind === 'head') continue
+    const left = !l.starts.includes(b.x) || !l.ends.includes(b.x + b.w) || (id === 'mobile' && b.kind === 'image' && b.w !== b.h)
+    if (left && !b.off) offLeft++
+  }
+}
+check('no off-lattice boxes below loose 0.6', offLow === 0, `${offLow}`)
+check('every box that leaves the lattice is marked off', offLeft === 0, `${offLeft}`)
+check('loose 1 does break the lattice sometimes', offSeen > 0, `${offSeen} layouts`)
+
+check('deal is deterministic', same(dealOf('mobile', 5, 0.3), dealOf('mobile', 5, 0.3)))
+check('another seed deals another layout', !same(dealOf('mobile', 5, 0.3).boxes, dealOf('mobile', 6, 0.3).boxes))
+
+for (const id of ids) {
+  const e = dealOf(id, 1, 0.3, {})
+  const json = JSON.stringify(e)
+  check(`${id}: empty inventory is an empty screen, no NaN`, e.boxes.length === 0 && e.heightUnits >= e.headerUnits + 58 && !json.includes('null'))
+  const h = dealOf(id, 1, 0.3, {head: 1})
+  check(`${id}: header only gives one header box`, h.boxes.length === 1 && h.boxes[0].kind === 'head')
+}
+const t0 = Date.now()
+const big = dealOf('mobile', 3, 0.3, {image: 60, text: 40})
+check('large inventory terminates, places all, page grows', Date.now() - t0 < 2000 && Object.keys(big.unplaced).length === 0 &&
+  big.boxes.length === 100 && big.heightUnits > 58 * 3, `${Date.now() - t0}ms, height ${big.heightUnits}`)
+for (const [name, rows] of [['zero rows', () => 0], ['absurd rows', () => 1e9], ['NaN rows', () => NaN]]) {
+  for (const id of ids) {
+    const lay = dealOf(id, 2, 0, {text: 3}, {...measure, textRows: rows})
+    check(`${id}: text with ${name} keeps 2..${120} rows and stays in the page`,
+      lay.boxes.every((b) => b.h >= 2 && b.h < 2000) && inPage(lay) && Object.keys(lay.unplaced).length === 0)
+  }
+}
 
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

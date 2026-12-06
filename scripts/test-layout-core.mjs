@@ -8,6 +8,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {JSDOM} from 'jsdom'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 let failures = 0
@@ -22,7 +23,7 @@ await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'core.mjs')
 await build({
   stdin: {
-    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts';`,
+    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts';`,
     resolveDir: root, loader: 'ts',
   },
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
@@ -147,6 +148,54 @@ for (const [name, rows] of [['zero rows', () => 0], ['absurd rows', () => 1e9], 
       lay.boxes.every((b) => b.h >= 2 && b.h < 2000) && inPage(lay) && Object.keys(lay.unplaced).length === 0)
   }
 }
+
+/* Task 5: the shared renderer and the type switch */
+const sty = L.typeStyles('site')
+check('site body leading is a whole number of units', Number.isInteger(sty.body.leadingUnits) && sty.body.leadingUnits >= 1)
+check('every site style leads in whole units', Object.values(sty).every((t) => Number.isInteger(t.leadingUnits)))
+check("typeStyles('own') without a list gives plain placeholders", Object.keys(L.typeStyles('own')).join() === 'display,headline,deck,body,caption')
+const ownSet = {...sty, body: {...sty.body, family: 'Own Face', sizePx: 13}}
+check("typeStyles('own', list) returns the list", L.typeStyles('own', ownSet).body.family === 'Own Face')
+
+const rl = dealOf('mobile', 11, 0)
+const mob = L.LATTICES.mobile
+const htmlOf = (o = {}, lay = rl, lat = mob) => L.renderLayout(lay, lat, {types: sty, ...o})
+const doc = (h) => new JSDOM(`<body>${h}</body>`).window.document
+const px = (el, k) => parseFloat(el.style[k])
+{
+  const d = doc(htmlOf({guides: false}))
+  const els = [...d.querySelectorAll('[data-box]')]
+  check('one element per box', els.length === rl.boxes.length, `${els.length}/${rl.boxes.length}`)
+  check('boxes sit at unit values times unitPx', els.every((el, i) => {
+    const b = rl.boxes[Number(el.dataset.box)]
+    return px(el, 'left') === b.x * 10 && px(el, 'top') === b.y * 10 && px(el, 'width') === b.w * 10 && px(el, 'height') === b.h * 10
+  }))
+  check('guides false emits no guide elements', d.querySelectorAll('[data-guide]').length === 0)
+}
+{
+  const d = doc(htmlOf({guides: true}))
+  const g = [...d.querySelectorAll('[data-guide]')]
+  check('one guide line per distinct position', g.length === L.guideLines(mob).length, `${g.length}`)
+  check('a start-and-end position renders one line at 100px', g.filter((e) => px(e, 'left') === 100).length === 1)
+  check('a right edge is drawn at 79px for unit 8', g.some((e) => px(e, 'left') === 79 && e.dataset.guide === 'end'))
+}
+for (const opts of [{}, {guides: true, baseline: true, vals: true}, {mirror: true, flip: true}]) {
+  const h = htmlOf(opts)
+  check(`no transparency in the markup (${Object.keys(opts).join('+') || 'default'})`, !/opacity|rgba|alpha|transparent|hsla/i.test(h))
+}
+{
+  const before = JSON.stringify(rl)
+  const plain = htmlOf({guides: true})
+  const flipped = htmlOf({guides: true, mirror: true, flip: true})
+  const strip = (h) => h.replace(/^<div[^>]*data-view[^>]*>/, '')
+  check('mirror and flip change only the wrapper', plain !== flipped && strip(plain) === strip(flipped) && /scale/.test(flipped.match(/^<div[^>]*>/)[0]))
+  check('rendering never changes the stored layout', JSON.stringify(rl) === before)
+}
+{
+  const vals = doc(htmlOf({vals: true}))
+  check('vals replaces text with flat bars', vals.querySelectorAll('[data-box] [data-fit]').length === 0 && vals.querySelectorAll('[data-bar]').length > 0)
+}
+check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) => (i === 1 ? {...b, off: true} : b))})).querySelectorAll('[data-off]').length === 1)
 
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

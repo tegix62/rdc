@@ -23,7 +23,7 @@ await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'layout.js')
 await build({
   stdin: {
-    contents: `import * as B from './src/lib/layout/baseline.ts'; window.LB = {...B};`,
+    contents: `import * as B from './src/lib/layout/baseline.ts'; import * as R from './src/lib/layout/render.ts'; import * as D from './src/lib/layout/deal.ts'; import * as T from './src/lib/layout/lattices.ts'; window.LB = {...B, ...R, ...D, ...T};`,
     resolveDir: root, loader: 'ts',
   },
   outfile, bundle: true, format: 'iife', platform: 'browser', logLevel: 'error',
@@ -148,6 +148,26 @@ for (const u of [10, 16]) {
   const {probes} = await measure(page, u, offset, 0.5)
   const worst = Math.max(...probes.map((p) => p.dev))
   check('fitting under scale 0.5 stays within 0.5 px', worst <= 0.5, `worst ${worst.toFixed(3)}`)
+  await ctx.close()
+}
+
+/* the type switch moves type, never boxes */
+{
+  const {ctx, page} = await open(10)
+  const rects = await page.evaluate(() => {
+    const lat = window.LB.LATTICES.mobile
+    const layout = window.LB.deal({lattice: lat, inventory: {head: 2, text: 4, image: 4, video: 1, sketches: 6}, seed: 21, loose: 0.3, amount: 'some',
+      measure: {textRows: () => 10, headRows: () => 4, captionRows: () => 2}})
+    const host = document.createElement('div'); document.body.appendChild(host)
+    const grab = (types) => {
+      host.innerHTML = window.LB.renderLayout(layout, lat, {types, guides: true})
+      return [...host.querySelectorAll('[data-box]')].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].join() })
+    }
+    const site = grab(window.LB.typeStyles('site'))
+    const own = grab(window.LB.typeStyles('own'))
+    return {site, own, n: site.length}
+  })
+  check('switching site to own keeps every box rect identical', rects.n > 10 && rects.site.join('|') === rects.own.join('|'), `${rects.n} boxes`)
   await ctx.close()
 }
 

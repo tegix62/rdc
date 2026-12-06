@@ -18,6 +18,8 @@ export interface State {
   wall: Layout[]
   selected: number
   view: Record<ViewKey, boolean>
+  edits: Record<number, Layout> // hand edits, by wall index; the wall keeps what was dealt
+  free: boolean // snapping off for the whole layout
   kept: Layout[]
   keptIds: string[] // the saved document behind each kept layout ('' if none)
 }
@@ -30,6 +32,9 @@ export type Action =
   | {type: 'deal'; wall: Layout[]}
   | {type: 'select'; index: number}
   | {type: 'toggle'; key: ViewKey}
+  | {type: 'setEdit'; index: number; layout: Layout}
+  | {type: 'resetEdit'; index: number}
+  | {type: 'toggleFree'}
   | {type: 'keep'; id?: string}
   | {type: 'unkeep'; index: number}
   | {type: 'loadKept'; layouts: Layout[]; ids: string[]}
@@ -50,14 +55,19 @@ export const initialState = (): State => ({
   wall: [],
   selected: 0,
   view: {baseline: false, columns: true, values: false, mirror: false, flip: false},
+  edits: {},
+  free: false,
   kept: [],
   keptIds: [],
 })
 
+/** What the working pane shows and Keep saves: the hand edit if there is one, else what was dealt. */
+export const currentLayout = (s: State): Layout | undefined => s.edits[s.selected] ?? s.wall[s.selected]
+
 export function reduce(s: State, a: Action): State {
   switch (a.type) {
     case 'setLattice':
-      return {...s, lattice: a.id, wall: [], selected: 0}
+      return {...s, lattice: a.id, wall: [], edits: {}, selected: 0}
     case 'step': {
       const by = a.kind === 'sketches' ? 4 : 1
       return {...s, inventory: normalizeInventory({...s.inventory, [a.kind]: s.inventory[a.kind] + a.delta * by})}
@@ -67,13 +77,21 @@ export function reduce(s: State, a: Action): State {
     case 'setAmount':
       return {...s, amount: a.amount}
     case 'deal':
-      return {...s, wall: a.wall, selected: 0}
+      return {...s, wall: a.wall, edits: {}, selected: 0}
     case 'select':
       return a.index >= 0 && a.index < s.wall.length ? {...s, selected: a.index} : s
     case 'toggle':
       return {...s, view: {...s.view, [a.key]: !s.view[a.key]}}
+    case 'setEdit':
+      return {...s, edits: {...s.edits, [a.index]: a.layout}}
+    case 'resetEdit': {
+      const {[a.index]: _gone, ...rest} = s.edits
+      return {...s, edits: rest}
+    }
+    case 'toggleFree':
+      return {...s, free: !s.free}
     case 'keep': {
-      const l = s.wall[s.selected]
+      const l = currentLayout(s)
       return l ? {...s, kept: [...s.kept, withView(l, s.view)], keptIds: [...s.keptIds, a.id ?? '']} : s
     }
     case 'loadKept':

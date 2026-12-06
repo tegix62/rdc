@@ -336,5 +336,27 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('the page grows when a box is dragged down, never below header + 58', down.heightUnits >= down.boxes[0].y + down.boxes[0].h && mv(p1, six, 0, 0, 0).heightUnits >= p1.headerUnits + 58)
 }
 
+/* Plan 2, Task 2: edits in the tool state */
+{
+  const s0 = L.initialState()
+  const wall = L.dealWall({...s0, inventory: {head: 1, text: 2, image: 3, video: 0, sketches: 0}}, measure, 300, 4)
+  const s1 = L.reduce(s0, {type: 'deal', wall})
+  const edited = {...wall[0], boxes: wall[0].boxes.map((b, i) => (i === 1 ? {...b, x: b.x + 1} : b))}
+  const s2 = L.reduce(s1, {type: 'setEdit', index: 0, layout: edited})
+  check('setEdit: currentLayout is the edit and the wall entry is unchanged', L.currentLayout(s2) === edited && s2.wall[0] === wall[0])
+  check('resetEdit restores the wall layout', L.currentLayout(L.reduce(s2, {type: 'resetEdit', index: 0})) === wall[0])
+  check('an edit only shows for its own index', L.currentLayout(L.reduce(s2, {type: 'select', index: 1})) === wall[1])
+  check('deal and setLattice clear edits', Object.keys(L.reduce(s2, {type: 'deal', wall}).edits).length === 0 && Object.keys(L.reduce(s2, {type: 'setLattice', id: 'six'}).edits).length === 0)
+  const k = L.reduce(s2, {type: 'keep'})
+  check('keep saves the edited layout, as a copy', same(k.kept[0], edited) && k.kept[0] !== edited)
+  const t = L.reduce(s2, {type: 'toggleFree'})
+  check('toggleFree flips free and touches nothing else', t.free === true && t.wall === s2.wall && t.edits === s2.edits && t.kept === s2.kept && L.reduce(t, {type: 'toggleFree'}).free === false)
+  check('toggling a view key leaves edits alone', L.reduce(s2, {type: 'toggle', key: 'mirror'}).edits === s2.edits)
+  const rt = L.parseLayout(L.serializeLayout(k.kept[0]))
+  check('a kept edited layout round-trips, off flags included', same(rt, k.kept[0]))
+  const withOff = {...edited, boxes: edited.boxes.map((b, i) => (i === 1 ? {...b, off: true} : b))}
+  check('off flags survive saving', L.parseLayout(L.serializeLayout(withOff)).boxes[1].off === true)
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

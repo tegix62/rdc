@@ -23,7 +23,7 @@ await mkdir(outdir, {recursive: true})
 
 /* The page's own placement, in Node, for comparison */
 await build({
-  stdin: {contents: `export * from '${root}/src/lib/layout/lattices.ts'; export * from '${root}/src/lib/layout/deal.ts'; export * from '${root}/src/lib/layout/postFlow.ts'; export * from '${root}/src/lib/layout/spec.ts';`, resolveDir: root, loader: 'ts'},
+  stdin: {contents: `export * from '${root}/src/lib/layout/lattices.ts'; export * from '${root}/src/lib/layout/deal.ts'; export * from '${root}/src/lib/layout/postFlow.ts'; export * from '${root}/src/lib/layout/spec.ts'; export * from '${root}/src/lib/layout/edit.ts'; export * from '${root}/studio/lib/layoutsModel.ts'; export * from '${root}/studio/lib/postLayoutOps.ts';`, resolveDir: root, loader: 'ts'},
   outfile: path.join(outdir, 'core.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
 const L = await import(path.join(outdir, 'core.mjs'))
@@ -124,8 +124,89 @@ check('an edited draft shows up', (await cellInfo()).some((x) => x.text.includes
 const placements = await page.evaluate(() => window.__placements)
 check('placement runs at most once per frame while the draft changes', placements <= 2, `${placements} runs for 5 renders in one frame`)
 
-/* the read-only stage writes nothing */
-check('no patch is executed', !(await page.evaluate(() => (window.__patches ?? []).length)))
+/* the pane at the page's own width from here on, so a unit is a whole number of pixels' worth */
+await page.evaluate(() => { document.getElementById('app').style.width = '1100px' })
+await frame(); await frame()
+const patches = () => page.evaluate(() => (window.__patches ?? []).length)
+const resetTo = async (sp) => { await page.evaluate(() => { window.__patches = [] }); await render({_id: 'drafts.post1', body, layoutSpec: sp}); await frame(); await frame() }
+const saved = () => page.evaluate(() => JSON.parse(window.__patches[0][0].set.layoutSpec))
+const centre = async (sel) => { const b = await page.locator(sel).boundingBox(); return {x: b.x + b.width / 2, y: b.y + b.height / 2} }
+const unitPx = (await page.locator('[data-grid]').boundingBox()).width / 52
+const lat = L.layoutLattice(layout)
+const drag = async (from, dx, dy) => {
+  await page.mouse.move(from.x, from.y); await page.mouse.down()
+  for (let i = 1; i <= 8; i++) await page.mouse.move(from.x + (dx * i) / 8, from.y + (dy * i) / 8)
+  const during = { patches: await patches(), wire: await page.locator('[data-wire]').count() }
+  await page.mouse.up(); await frame(); await frame()
+  return during
+}
+const cellOf = (l, kind) => L.postCells(l, body).cells.find((c) => (kind === 'text') === (c.piece.items[0]?._type === 'block'))
+const sameBoxes = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+/* click selects, writes nothing */
+await resetTo(spec)
+const pic = cellOf(layout, 'picture')
+await page.mouse.click(...Object.values(await centre(`[data-cell][data-index="${pic.index}"]`)))
+check('a click selects the box', (await page.locator(`[data-cell][data-index="${pic.index}"][data-selected]`).count()) === 1)
+check('a click writes nothing', (await patches()) === 0)
+await page.keyboard.press('Escape')
+check('Escape clears the selection', (await page.locator('[data-selected]').count()) === 0)
+
+/* resize by an edge: one patch, on drop */
+await resetTo(spec)
+const text = cellOf(layout, 'text')
+const base = L.bakeView(layout)
+let pick = null
+for (const edge of ['left', 'right', 'top', 'bottom'])
+  for (const d of [-12, -8, -4, -2, 2, 4, 8, 12]) if (!pick && !sameBoxes(L.resizeBox(base, lat, text.index, edge, d, {free: false}), base)) pick = {edge, d}
+check('the fixture has an edge drag that changes the layout', pick !== null, JSON.stringify(pick))
+const px = Math.round(pick.d * unitPx)
+const horizontal = pick.edge === 'left' || pick.edge === 'right'
+await page.mouse.click(...Object.values(await centre(`[data-cell][data-index="${text.index}"]`)))
+const handle = await centre(`[data-cell][data-index="${text.index}"] [data-handle="${pick.edge}"]`)
+const mid = await drag(handle, horizontal ? px : 0, horizontal ? 0 : px)
+check('nothing is written while dragging', mid.patches === 0)
+check('while dragging, the boxes are shown as drawn', mid.wire > 0, `${mid.wire} wireframe boxes`)
+check('one patch on drop', (await patches()) === 1)
+const wantW = L.resizeBox(base, lat, text.index, pick.edge, px / unitPx, {free: false})
+const gotW = await saved()
+check('the saved layout is the layout edit.ts gives for that drag', sameBoxes(gotW.boxes, JSON.parse(JSON.stringify(wantW.boxes))))
+check('only that box changed', gotW.boxes.every((b, i) => i === text.index ? !sameBoxes(b, base.boxes[i]) : sameBoxes(b, base.boxes[i])))
+check('the patch goes to the post by its published id', await page.evaluate(() => window.__opFor.every(([id, type]) => id === 'post1' && type === 'blogPost')))
+check('the wireframe is gone after the drop', (await page.locator('[data-wire]').count()) === 0)
+
+/* a layout viewed mirrored is baked before the first edit */
+const flagged = {...layout, mirror: true}
+await resetTo(L.serializeLayout(flagged))
+const mt = cellOf(flagged, 'text')
+const baseM = L.bakeView(flagged)
+let mv = null
+for (const [dx, dy] of [[0, 120], [0, -120], [60, 0], [-60, 0], [0, 240]]) if (!sameBoxes(L.moveBox(baseM, lat, mt.index, dx / unitPx, dy / unitPx, {free: false}), baseM)) { mv = [dx, dy]; break }
+check('the fixture has a move that changes the mirrored layout', mv !== null)
+await drag(await centre(`[data-cell][data-index="${mt.index}"]`), mv[0], mv[1])
+const gotM = await saved()
+check('a mirrored layout is saved without the flag', gotM.mirror === undefined && (await patches()) === 1)
+check('and with its boxes as seen, edited as the tool edits them', sameBoxes(gotM.boxes, JSON.parse(JSON.stringify(L.moveBox(baseM, lat, mt.index, mv[0] / unitPx, mv[1] / unitPx, {free: false}).boxes))))
+
+/* Free lets a drop land off the lattice lines */
+await resetTo(spec)
+await page.getByRole('button', {name: 'Free', exact: true}).click()
+await drag(await centre(`[data-cell][data-index="${pic.index}"]`), 23, 17)
+const wantF = L.moveBox(base, lat, pic.index, 23 / unitPx, 17 / unitPx, {free: true})
+check('with Free on, the move is the unsnapped one', (await patches()) === 1 && sameBoxes((await saved()).boxes, JSON.parse(JSON.stringify(wantF.boxes))))
+await page.getByRole('button', {name: 'Free', exact: true}).click()
+
+/* text never overlaps text: a push into the other text box stops at the edge */
+await resetTo(spec)
+const bigDx = Math.round(60 * unitPx)
+const wantO = L.moveBox(base, lat, text.index, bigDx / unitPx, 0, {free: false})
+await drag(await centre(`[data-cell][data-index="${text.index}"]`), bigDx, 0)
+check('a big push goes as far as edit.ts lets it', sameBoxes(wantO, base) ? (await patches()) === 0 : (await patches()) === 1 && sameBoxes((await saved()).boxes, JSON.parse(JSON.stringify(wantO.boxes))))
+
+/* a draft with no real movement still writes nothing */
+await resetTo(spec)
+await drag(await centre(`[data-cell][data-index="${pic.index}"]`), 2, 1)
+check('under 3px is a click, not a drag', (await patches()) === 0)
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 
 await browser.close()

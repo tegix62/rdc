@@ -11,7 +11,7 @@ import {LATTICES} from './lattices'
   below the grid as usual.
 */
 export interface Piece {kind: 'prose' | 'blocks'; items: any[]}
-export interface Cell {piece: Piece; style: string}
+export interface Cell {piece: Piece; style: string; index: number} // index: which of the layout's boxes this cell is
 
 const PICTURE = new Set(['image', 'embed'])
 
@@ -39,14 +39,14 @@ export function parsePostLayout(spec: unknown): Layout | null {
 }
 
 /** The boxes a post fills (text, pictures, video), as seen (mirror and flip applied), in reading order. */
-export function placedBoxes(layout: Layout): {boxes: Box[]; units: number} {
+export function placedBoxes(layout: Layout): {boxes: Box[]; units: number; indexes: number[]} {
   const units = LATTICES[layout.latticeId]?.widthUnits ?? layout.latticeDef?.widthUnits ?? 52
-  const boxes = layout.boxes.filter((b) => b.kind === 'text' || b.kind === 'image' || b.kind === 'video').map((b) => ({
+  const entries = layout.boxes.flatMap((b, i) => (b.kind === 'text' || b.kind === 'image' || b.kind === 'video' ? [{i, b: {
     ...b,
     x: layout.mirror ? units - b.x - b.w : b.x,
     y: layout.flip ? layout.heightUnits - b.y - b.h : b.y,
-  })).sort((a, b) => a.y - b.y || a.x - b.x)
-  return {boxes, units}
+  }}] : [])).sort((a, c) => a.b.y - c.b.y || a.b.x - c.b.x)
+  return {boxes: entries.map((e) => e.b), units, indexes: entries.map((e) => e.i)}
 }
 
 /*
@@ -141,7 +141,7 @@ function sortedPieces(body: unknown): {texts: Piece[]; media: Piece[]; order: Ma
 
 /** Cells (a piece and the grid placement for its box), the pieces left over, and the grid's width in units. */
 export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: Piece[]; units: number; rows: string} {
-  const {boxes, units} = placedBoxes(layout)
+  const {boxes, units, indexes} = placedBoxes(layout)
   const {texts, media, order} = sortedPieces(body)
   const top = boxes.length ? Math.min(...boxes.map((b) => b.y)) : 0
   const textBoxes = boxes.filter((b) => b.kind === 'text')
@@ -165,6 +165,7 @@ export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: 
   const cells: Cell[] = boxes.flatMap((b, i) => at.has(b) ? [{
     piece: at.get(b)!,
     style: `grid-column:${b.x + 1}/span ${b.w};grid-row:${fitted[i].y + 1}/span ${fitted[i].h}`,
+    index: indexes[i],
   }] : [])
   return {cells, rest: [...left].sort((a, b) => order.get(a)! - order.get(b)!), units}
 }

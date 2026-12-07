@@ -844,5 +844,26 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('a layout with neither flag is returned equal', same(L.bakeView(base), base))
 }
 
+/* Layout view: each cell says which of the layout's boxes it is, so an edit in the view reaches the right box */
+{
+  const lay = L.deal({
+    lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
+    measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2},
+  })
+  const mk = (k, t) => ({_type: 'block', _key: k, style: 'normal', markDefs: [], children: [{_type: 'span', _key: k + 's', text: t, marks: []}]})
+  const body = [mk('a', 'one one one'), {_type: 'image', _key: 'i1'}, mk('b', 'two two two'), {_type: 'image', _key: 'i2'}]
+  const flagged = {...lay, mirror: true}
+  for (const [name, l] of [['plain', lay], ['mirrored', flagged]]) {
+    const {cells} = L.postCells(l, body)
+    const units = L.LATTICES.post.widthUnits
+    const ok = cells.every((c) => {
+      const b = l.boxes[c.index]
+      const x = l.mirror ? units - b.x - b.w : b.x
+      return b && c.style.startsWith(`grid-column:${x + 1}/span ${b.w};`)
+    })
+    check(`every cell names its box (${name})`, cells.length > 0 && ok)
+  }
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

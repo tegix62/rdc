@@ -1,11 +1,17 @@
 import {useEffect, useMemo, useRef, useState} from 'react'
 import type {CSSProperties} from 'react'
-import {useClient} from 'sanity'
+import {useClient, useDocumentOperation} from 'sanity'
 import type {UserViewComponent} from 'sanity/structure'
-import {LAYOUT_PX, LAYOUT_TEXT_PX, parsePostLayout, pictureFit, postCells} from '../../src/lib/layout/postFlow'
+import {LAYOUT_PX, LAYOUT_TEXT_PX, parsePostLayout, pictureFit, placedBoxes, postCells} from '../../src/lib/layout/postFlow'
 import type {Cell, Piece} from '../../src/lib/layout/postFlow'
+import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
+import type {Corner, Edge} from '../../src/lib/layout/edit'
+import {serializeLayout} from '../../src/lib/layout/spec'
+import type {Layout} from '../../src/lib/layout/types'
 import {GREY, INK} from '../../src/lib/layout/render'
-import {label} from '../tools/ui'
+import {layoutLattice} from '../lib/layoutsModel'
+import {bakeView} from '../lib/postLayoutOps'
+import {PAPER, btn, label} from '../tools/ui'
 
 /*
   THE LAYOUT VIEW (stage 1, read-only). A blog post's real words and pictures
@@ -13,7 +19,14 @@ import {label} from '../tools/ui'
   with the page's own grid at the pane's width. The text is the page's text
   size scaled by pane width / LAYOUT_PX, so the rows the estimate gives are the
   rows the view shows. It follows the draft being edited, one placement per
-  animation frame at most, so typing is not slowed. See
+  animation frame at most, so typing is not slowed.
+
+  Stage 2: a box is selected by a click, moved by dragging its middle and
+  resized by an edge or corner, with the Layouts tool's snapping (edit.ts) and
+  its Free toggle. While a drag is going the boxes are drawn as the layout drew
+  them (a wireframe), because a drag is in the layout's units and the page's
+  fitted heights are not one to one with them; on drop the edit is written once,
+  to the post's draft only, and the view returns to the post. See
   docs/superpowers/specs/2026-12-07-post-layout-view-design.md.
 */
 
@@ -32,6 +45,20 @@ const css = (s: string): CSSProperties =>
     const [k, v] = d.split(':')
     return [k.trim().replace(/-([a-z])/g, (_, c) => c.toUpperCase()), v.trim()]
   }))
+
+type Mode = 'move' | Edge | Corner
+interface Drag {mode: Mode; x: number; y: number; base: Layout; index: number; moved: boolean; next: Layout}
+
+const EDGES: {mode: Edge | Corner; style: CSSProperties; cursor: string}[] = [
+  {mode: 'left', style: {left: -3, top: 10, bottom: 10, width: 6}, cursor: 'ew-resize'},
+  {mode: 'right', style: {right: -3, top: 10, bottom: 10, width: 6}, cursor: 'ew-resize'},
+  {mode: 'top', style: {top: -3, left: 10, right: 10, height: 6}, cursor: 'ns-resize'},
+  {mode: 'bottom', style: {bottom: -3, left: 10, right: 10, height: 6}, cursor: 'ns-resize'},
+  {mode: 'tl', style: {left: -4, top: -4, width: 10, height: 10}, cursor: 'nwse-resize'},
+  {mode: 'tr', style: {right: -4, top: -4, width: 10, height: 10}, cursor: 'nesw-resize'},
+  {mode: 'bl', style: {left: -4, bottom: -4, width: 10, height: 10}, cursor: 'nesw-resize'},
+  {mode: 'br', style: {right: -4, bottom: -4, width: 10, height: 10}, cursor: 'nwse-resize'},
+]
 
 const boxLabel: CSSProperties = {border: `1px solid ${INK}`, font: '12px/18px sans-serif', color: INK, padding: '2px 6px', boxSizing: 'border-box', height: '100%'}
 
@@ -62,6 +89,26 @@ function Content({piece, opening, src}: {piece: Piece; opening: boolean; src: (i
   if (first?._type === 'image') return <Picture item={first} src={src(first)} />
   if (piece.items.every((i) => i?._type === 'block')) return <Words items={piece.items} opening={opening} />
   return <div style={boxLabel}>{first?._type ?? 'block'}</div>
+}
+
+/* The boxes as the layout drew them, while a drag is going: exact, so what is dragged is what is saved. */
+function Wireframe({layout, selected, w}: {layout: Layout; selected: number | null; w: number}) {
+  const {boxes, units, indexes} = placedBoxes(layout)
+  const unit = w / units
+  const top = boxes.length ? Math.min(...boxes.map((b) => b.y)) : 0
+  const bottom = boxes.length ? Math.max(...boxes.map((b) => b.y + b.h)) : 0
+  return (
+    <div style={{position: 'relative', height: (bottom - top) * unit}}>
+      {boxes.map((b, i) => (
+        <div
+          key={indexes[i]} data-wire
+          style={{position: 'absolute', left: b.x * unit, top: (b.y - top) * unit, width: b.w * unit, height: b.h * unit, boxSizing: 'border-box', border: `1px solid ${indexes[i] === selected ? INK : GREY}`, background: PAPER, font: '12px/18px sans-serif', color: indexes[i] === selected ? INK : GREY, padding: '2px 6px'}}
+        >
+          {b.kind}
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export const PostLayoutView: UserViewComponent = (props) => {
@@ -113,6 +160,59 @@ export const PostLayoutView: UserViewComponent = (props) => {
     return () => cancelAnimationFrame(id)
   }, [layout, body, alpha])
 
+  /* Editing */
+  const publishedId = String(props.documentId ?? '').replace(/^drafts\./, '')
+  const {patch} = useDocumentOperation(publishedId, 'blogPost')
+  const [selected, setSelected] = useState<number | null>(null)
+  const [free, setFree] = useState(false)
+  const [live, setLive] = useState<Layout | null>(null) // the layout while a drag is going
+  const drag = useRef<Drag | null>(null)
+  useEffect(() => {
+    if (selected === null) return
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelected(null) }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [selected])
+  const save = (next: Layout) => {
+    if (patch.disabled) return
+    patch.execute([{set: {layoutSpec: serializeLayout(next)}}])
+  }
+  const begin = (e: React.PointerEvent, index: number, mode: Mode) => {
+    if (!layout) return
+    e.preventDefault()
+    e.stopPropagation()
+    const base = bakeView(layout)
+    setSelected(index)
+    const d: Drag = {mode, x: e.clientX, y: e.clientY, base, index, moved: false, next: base}
+    drag.current = d
+    const unit = w / (model?.units ?? 52)
+    const lattice = layoutLattice(base)
+    const move = (ev: PointerEvent) => {
+      if (ev.buttons === 0) { finish(false); return }
+      if (!d.moved && Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 3) return // a click is not a drag
+      d.moved = true
+      const dx = (ev.clientX - d.x) / unit
+      const dy = (ev.clientY - d.y) / unit
+      const opts = {free}
+      d.next =
+        d.mode === 'move' ? moveBox(d.base, lattice, d.index, dx, dy, opts)
+        : d.mode === 'left' || d.mode === 'right' ? resizeBox(d.base, lattice, d.index, d.mode, dx, opts)
+        : d.mode === 'top' || d.mode === 'bottom' ? resizeBox(d.base, lattice, d.index, d.mode, dy, opts)
+        : resizeCorner(d.base, lattice, d.index, d.mode, dx, dy, opts)
+      setLive(d.next)
+    }
+    const up = () => finish(true)
+    const finish = (commit: boolean) => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      drag.current = null
+      setLive(null)
+      if (commit && d.moved && JSON.stringify(d.next) !== JSON.stringify(d.base)) save(d.next) // a drag that ends where it began writes nothing
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+
   const src = (i: any) => imageSrc(i, projectId, dataset)
   const firstText = model?.cells.find((c) => c.piece.items.some((i: any) => i?._type === 'block'))
   return (
@@ -122,7 +222,12 @@ export const PostLayoutView: UserViewComponent = (props) => {
       ) : !layout ? (
         <div style={{...label, width: 'auto'}}>This post's layout could not be read.</div>
       ) : (
+      <>
+      <div style={{display: 'flex', alignItems: 'center', marginBottom: 8}}>
+        <button style={btn(free)} onClick={() => setFree(!free)}>Free</button>
+      </div>
       <div style={{containerType: 'inline-size', ['--s' as any]: w / LAYOUT_PX}}>
+        {live ? <Wireframe layout={live} selected={selected} w={w} /> : (
         <div
           data-grid
           style={{
@@ -131,11 +236,19 @@ export const PostLayoutView: UserViewComponent = (props) => {
           }}
         >
           {model?.cells.map((c: Cell, i: number) => (
-            <div key={i} data-cell data-style={c.style} style={{...css(c.style), position: 'relative', minWidth: 0}}>
+            <div
+              key={i} data-cell data-index={c.index} data-style={c.style} data-selected={selected === c.index ? '' : undefined}
+              onPointerDown={(e) => begin(e, c.index, 'move')}
+              style={{...css(c.style), position: 'relative', minWidth: 0, cursor: 'move', userSelect: 'none', outline: selected === c.index ? `1px solid ${INK}` : undefined, outlineOffset: -1}}
+            >
               <Content piece={c.piece} opening={c === firstText} src={src} />
+              {selected === c.index && EDGES.map((h) => (
+                <div key={h.mode} data-handle={h.mode} onPointerDown={(e) => begin(e, c.index, h.mode)} style={{position: 'absolute', cursor: h.cursor, zIndex: 2, background: PAPER, border: h.mode.length === 2 ? `1px solid ${INK}` : undefined, boxSizing: 'border-box', ...h.style}} />
+              ))}
             </div>
           ))}
         </div>
+        )}
         {model && model.rest.length > 0 && (
           <div data-rest style={{marginTop: 24, borderTop: `1px solid ${INK}`, paddingTop: 12, fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`}}>
             {model.rest.map((p, i) => (
@@ -144,6 +257,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
           </div>
         )}
       </div>
+      </>
       )}
     </div>
   )

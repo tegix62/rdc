@@ -74,7 +74,7 @@ window.__render = (props) => root.render(createElement(PostLayoutView, props))`,
 const bundle = await readFile(outfile, 'utf8')
 
 const browser = await chromium.launch()
-const page = await browser.newPage({viewport: {width: 1300, height: 900}})
+const page = await browser.newPage({viewport: {width: 1300, height: 2600}})
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
@@ -136,7 +136,7 @@ const lat = L.layoutLattice(layout)
 const drag = async (from, dx, dy) => {
   await page.mouse.move(from.x, from.y); await page.mouse.down()
   for (let i = 1; i <= 8; i++) await page.mouse.move(from.x + (dx * i) / 8, from.y + (dy * i) / 8)
-  const during = { patches: await patches(), wire: await page.locator('[data-wire]').count() }
+  const during = { patches: await patches(), wire: await page.locator('[data-wire]').count(), ghost: await page.locator('[data-ghost]').count(), drop: await page.locator('[data-drop]').count() }
   await page.mouse.up(); await frame(); await frame()
   return during
 }
@@ -227,6 +227,66 @@ await resetTo(spec)
 await page.mouse.click(...Object.values(await centre(`[data-cell][data-index="${pic.index}"]`)))
 await page.keyboard.press('Delete'); await frame()
 check('the Delete key does the same', (await patches()) === 1 && (await saved()).boxes.length === layout.boxes.length - 1)
+
+/* moving content: pins */
+const pointOn = async (sel) => centre(sel)
+const toContent = async () => { await page.getByRole('button', {name: 'Content', exact: true}).click(); await frame() }
+const toBoxes = async () => { await page.getByRole('button', {name: 'Boxes', exact: true}).click(); await frame() }
+const cellForKey = (l, key) => L.postCells(l, body).cells.find((c) => c.piece.items.some((i) => i._key === key))
+const withIds = L.ensureIds(L.bakeView(layout))
+const specIds = L.serializeLayout(withIds)
+const cellSel = (c) => `[data-cell][data-index="${c.index}"]`
+const restPoint = async () => { const b = await page.locator('[data-rest]').boundingBox(); return {x: b.x + 20, y: b.y + 20} }
+const dragTo = async (from, to) => drag(from, to.x - from.x, to.y - from.y)
+
+await resetTo(spec)
+await page.keyboard.press('Escape')
+await toContent()
+const c1 = cellForKey(layout, 'i1'), c2 = cellForKey(layout, 'i2')
+const mid1 = await dragTo(await pointOn(cellSel(c1)), await pointOn(cellSel(c2)))
+check('dragging content shows a ghost and the box it would go to, and writes nothing yet', mid1.patches === 0 && mid1.ghost === 1 && mid1.drop === 1, JSON.stringify(mid1))
+check('a picture dropped on another picture box swaps them: one patch', (await patches()) === 1)
+const sw = await saved()
+const idA = sw.boxes[c1.index].id, idB = sw.boxes[c2.index].id
+check('boxes get ids, and both pictures are pinned where they now sit', !!idA && !!idB && idA !== idB && sw.pins.i1 === idB && sw.pins.i2 === idA)
+check('the pinned layout reads back and holds no asset reference', (() => { try { L.parseLayout(JSON.stringify(sw)) } catch { return false } return !/image-|cdn\.sanity|\.jpg/.test(JSON.stringify(sw)) })())
+check('the page puts them there (pinTakes for both)', L.pinTakes(sw, body, 'i1') && L.pinTakes(sw, body, 'i2'))
+
+/* a paragraph to the other text box */
+await resetTo(specIds)
+const t1c = L.postCells(withIds, body).cells.filter((c) => c.piece.items[0]?._type === 'block')
+const t2id = withIds.boxes[t1c[1].index].id
+const keys = body.filter((b) => b._type === 'block').map((b) => b._key)
+const takes = (k) => L.pinTakes(L.pinItem(withIds, L.dragUnit(body, k), t2id), body, L.dragUnit(body, k))
+const ok = keys.find((k) => takes(k) && !t1c[1].piece.items.some((i) => i._key === k) ) // a paragraph that is not already first in the second box
+const bad = keys.find((k) => !takes(k))
+check('the fixture has a drop that takes and one that does not', !!ok && !!bad, `${ok} / ${bad}`)
+const paraPoint = async (k) => pointOn(`[data-cell] p[data-key="${k}"]`)
+await dragTo(await paraPoint(ok), await pointOn(cellSel(t1c[1])))
+check('a paragraph dropped on the other text box pins its unit there: one patch', (await patches()) === 1 && (await saved()).pins[L.dragUnit(body, ok)] === t2id)
+await resetTo(specIds)
+await dragTo(await paraPoint(bad), await pointOn(cellSel(t1c[1])))
+check('a drop the page could not honour saves nothing', (await patches()) === 0)
+
+/* back out: dropping a pinned item on the list below unpins it */
+const pinnedSpec = L.serializeLayout(L.pinItem(withIds, 'i1', withIds.boxes[c1.index].id))
+await resetTo(pinnedSpec)
+check('a pinned item shows a mark', (await page.locator(`${cellSel(c1)} [data-pinned]`).count()) === 1)
+check('and an unpinned one does not', (await page.locator(`${cellSel(c2)} [data-pinned]`).count()) === 0)
+await dragTo(await pointOn(cellSel(c1)), await restPoint())
+check('dropping a pinned item on the list below removes its pin: one patch', (await patches()) === 1 && (await saved()).pins === undefined)
+await resetTo(spec)
+await dragTo(await pointOn(cellSel(c1)), await restPoint())
+check('dropping an item that was never pinned there saves nothing', (await patches()) === 0)
+
+/* the two modes keep to their own work */
+await resetTo(pinnedSpec)
+await toBoxes()
+const tb = cellForKey(withIds, 'p1')
+let moved = null
+for (const [dx, dy] of [[0, 120], [0, -120], [60, 0], [-60, 0], [0, 240]]) if (!moved && !sameBoxes(L.moveBox(withIds, lat, tb.index, dx / unitPx, dy / unitPx, {free: false}), withIds)) moved = [dx, dy]
+await drag(await centre(cellSel(tb)), moved[0], moved[1])
+check('in Boxes mode a drag keeps the pins as they were', (await patches()) === 1 && JSON.stringify((await saved()).pins) === JSON.stringify({i1: withIds.boxes[c1.index].id}))
 
 /* a draft with no real movement still writes nothing */
 await resetTo(spec)

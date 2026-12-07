@@ -2,7 +2,7 @@ import {useEffect, useMemo, useRef, useState} from 'react'
 import type {CSSProperties} from 'react'
 import {useClient, useDocumentOperation} from 'sanity'
 import type {UserViewComponent} from 'sanity/structure'
-import {LAYOUT_PX, LAYOUT_TEXT_PX, parsePostLayout, pictureFit, placedBoxes, postCells} from '../../src/lib/layout/postFlow'
+import {LAYOUT_PX, LAYOUT_TEXT_PX, parsePostLayout, pictureFit, pinTakes, placedBoxes, postCells} from '../../src/lib/layout/postFlow'
 import type {Cell, Piece} from '../../src/lib/layout/postFlow'
 import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
 import type {Corner, Edge} from '../../src/lib/layout/edit'
@@ -11,7 +11,7 @@ import type {Layout} from '../../src/lib/layout/types'
 import {GREY, INK, typeStyles} from '../../src/lib/layout/render'
 import {layoutLattice} from '../lib/layoutsModel'
 import {measureFromDom} from '../lib/measureDom'
-import {addBoxAt, bakeView, deleteBox} from '../lib/postLayoutOps'
+import {addBoxAt, bakeView, deleteBox, dragUnit, ensureIds, pinItem, unpinItem} from '../lib/postLayoutOps'
 import {PAPER, btn, label} from '../tools/ui'
 
 /*
@@ -27,7 +27,14 @@ import {PAPER, btn, label} from '../tools/ui'
   its Free toggle. While a drag is going the boxes are drawn as the layout drew
   them (a wireframe), because a drag is in the layout's units and the page's
   fitted heights are not one to one with them; on drop the edit is written once,
-  to the post's draft only, and the view returns to the post. See
+  to the post's draft only, and the view returns to the post.
+
+  Stage 3: in Content mode a drag moves what is in a box instead of the box.
+  Dropped on another box of its kind the item is pinned there (a picture dropped
+  on a picture swaps the two, both pinned); dropped on the list below it is let
+  go. A text drag moves a unit (dragUnit): a paragraph, a heading with its
+  paragraph, or a whole list. A drop is saved only if the page would honour it
+  (pinTakes), so what is arranged here is what the page shows. See
   docs/superpowers/specs/2026-12-07-post-layout-view-design.md.
 */
 
@@ -71,7 +78,7 @@ function Words({items, opening}: {items: any[]; opening: boolean}) {
         const style: CSSProperties = heading
           ? {margin: i > 0 ? 'calc(64px * var(--s)) 0 calc(8px * var(--s))' : '0 0 calc(8px * var(--s))', fontSize: 'inherit', lineHeight: 1.2, fontWeight: 700}
           : {margin: '0 0 2.5375em', lineHeight: opening && i === 0 ? 1.5 : 1.75, paddingLeft: b.listItem ? '1.25em' : 0}
-        return <p key={b._key ?? i} style={style}>{b.listItem ? '– ' : ''}{plain(b)}</p>
+        return <p key={b._key ?? i} data-key={b._key} style={style}>{b.listItem ? '– ' : ''}{plain(b)}</p>
       })}
     </>
   )
@@ -166,6 +173,8 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const {patch} = useDocumentOperation(publishedId, 'blogPost')
   const [selected, setSelected] = useState<number | null>(null)
   const [free, setFree] = useState(false)
+  const [mode, setMode] = useState<'boxes' | 'content'>('boxes')
+  const [ghost, setGhost] = useState<{x: number; y: number; label: string; over: number | 'rest' | null} | null>(null)
   const [live, setLive] = useState<Layout | null>(null) // the layout while a drag is going
   const drag = useRef<Drag | null>(null)
   const removeRef = useRef<() => void>(() => undefined) // the Delete key calls whatever remove is now
@@ -198,6 +207,59 @@ export const PostLayoutView: UserViewComponent = (props) => {
     setSelected(null)
   }
   removeRef.current = remove
+  const beginContent = (e: React.PointerEvent, c: Cell) => {
+    if (!layout) return
+    e.preventDefault()
+    const first = c.piece.items[0]
+    const isText = first?._type === 'block'
+    const items: any[] = Array.isArray(body) ? body : []
+    const under = ((e.target as HTMLElement).closest('[data-key]') as HTMLElement | null)?.dataset.key
+    const key = isText ? dragUnit(items, under ?? first._key) : first?._key
+    if (typeof key !== 'string') return
+    const start = {x: e.clientX, y: e.clientY}
+    let moved = false
+    const find = (x: number, y: number): {cell: Cell | null; rest: boolean} => {
+      const stack = document.elementsFromPoint(x, y)
+      const el = stack.map((n) => n.closest('[data-cell]')).find(Boolean) as HTMLElement | undefined
+      const idx = el ? Number(el.dataset.index) : -1
+      return {cell: model?.cells.find((k) => k.index === idx) ?? null, rest: stack.some((n) => n.closest('[data-rest]'))}
+    }
+    const label = isText ? 'text' : String(first?._type ?? 'block')
+    const move = (ev: PointerEvent) => {
+      if (ev.buttons === 0) { stop(); return }
+      if (!moved && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 3) return
+      moved = true
+      const hit = find(ev.clientX, ev.clientY)
+      setGhost({x: ev.clientX, y: ev.clientY, label, over: hit.rest ? 'rest' : hit.cell && hit.cell !== c ? hit.cell.index : null})
+    }
+    const up = (ev: PointerEvent) => {
+      const hit = find(ev.clientX, ev.clientY)
+      stop()
+      if (!moved) return
+      if (hit.rest) {
+        if (layout.pins && key in layout.pins) save(unpinItem(bakeView(layout), key))
+        return
+      }
+      const target = hit.cell
+      if (!target || target === c) return
+      const targetIsText = target.piece.items[0]?._type === 'block'
+      if (targetIsText !== isText) return // text goes to text boxes, everything else to the others
+      const base = ensureIds(bakeView(layout))
+      const idOf = (i: number) => base.boxes[i].id as string
+      let next = pinItem(base, key, idOf(target.index))
+      const swapKey = !isText ? target.piece.items[0]?._key : undefined
+      if (typeof swapKey === 'string' && swapKey !== key) next = pinItem(next, swapKey, idOf(c.index))
+      if (!pinTakes(next, body, key) || (typeof swapKey === 'string' && swapKey !== key && !pinTakes(next, body, swapKey))) return // the page would not show it there
+      save(next)
+    }
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      setGhost(null)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
   const begin = (e: React.PointerEvent, index: number, mode: Mode) => {
     if (!layout) return
     e.preventDefault()
@@ -234,6 +296,11 @@ export const PostLayoutView: UserViewComponent = (props) => {
     window.addEventListener('pointerup', up)
   }
 
+  /* The item that opens a cell is pinned to that cell's box, and the page honours it */
+  const isPinned = (c: Cell) => {
+    const key = c.piece.items[0]?._key
+    return !!layout?.pins && typeof key === 'string' && layout.pins[key] !== undefined && layout.pins[key] === layout.boxes[c.index]?.id
+  }
   const src = (i: any) => imageSrc(i, projectId, dataset)
   const firstText = model?.cells.find((c) => c.piece.items.some((i: any) => i?._type === 'block'))
   return (
@@ -245,10 +312,16 @@ export const PostLayoutView: UserViewComponent = (props) => {
       ) : (
       <>
       <div style={{display: 'flex', alignItems: 'center', marginBottom: 8}}>
-        <button style={btn(false)} onClick={() => add('text')}>+ Text</button>
-        <button style={btn(false)} onClick={() => add('image')}>+ Picture</button>
-        <button disabled={selected === null} style={btn(false, selected === null)} onClick={remove}>Delete</button>
-        <button style={{...btn(free), marginLeft: 16}} onClick={() => setFree(!free)}>Free</button>
+        <button style={btn(mode === 'boxes')} onClick={() => setMode('boxes')}>Boxes</button>
+        <button style={btn(mode === 'content')} onClick={() => { setMode('content'); setSelected(null) }}>Content</button>
+        {mode === 'boxes' && (
+          <>
+            <button style={{...btn(false), marginLeft: 16}} onClick={() => add('text')}>+ Text</button>
+            <button style={btn(false)} onClick={() => add('image')}>+ Picture</button>
+            <button disabled={selected === null} style={btn(false, selected === null)} onClick={remove}>Delete</button>
+            <button style={{...btn(free), marginLeft: 16}} onClick={() => setFree(!free)}>Free</button>
+          </>
+        )}
       </div>
       <div style={{containerType: 'inline-size', ['--s' as any]: w / LAYOUT_PX}}>
         {live ? <Wireframe layout={live} selected={selected} w={w} /> : (
@@ -262,11 +335,13 @@ export const PostLayoutView: UserViewComponent = (props) => {
           {model?.cells.map((c: Cell, i: number) => (
             <div
               key={i} data-cell data-index={c.index} data-style={c.style} data-selected={selected === c.index ? '' : undefined}
-              onPointerDown={(e) => begin(e, c.index, 'move')}
-              style={{...css(c.style), position: 'relative', minWidth: 0, cursor: 'move', userSelect: 'none', outline: selected === c.index ? `1px solid ${INK}` : undefined, outlineOffset: -1}}
+              onPointerDown={(e) => (mode === 'content' ? beginContent(e, c) : begin(e, c.index, 'move'))}
+              style={{...css(c.style), position: 'relative', minWidth: 0, cursor: mode === 'content' ? 'grab' : 'move', userSelect: 'none', outline: selected === c.index || (ghost && ghost.over === c.index) ? `1px solid ${INK}` : undefined, outlineOffset: -1}}
+              {...(ghost && ghost.over === c.index ? {'data-drop': ''} : {})}
             >
               <Content piece={c.piece} opening={c === firstText} src={src} />
-              {selected === c.index && EDGES.map((h) => (
+              {isPinned(c) && <div data-pinned style={{position: 'absolute', left: 0, top: 0, width: 8, height: 8, background: INK, zIndex: 2}} />}
+              {mode === 'boxes' && selected === c.index && EDGES.map((h) => (
                 <div key={h.mode} data-handle={h.mode} onPointerDown={(e) => begin(e, c.index, h.mode)} style={{position: 'absolute', cursor: h.cursor, zIndex: 2, background: PAPER, border: h.mode.length === 2 ? `1px solid ${INK}` : undefined, boxSizing: 'border-box', ...h.style}} />
               ))}
             </div>
@@ -274,13 +349,14 @@ export const PostLayoutView: UserViewComponent = (props) => {
         </div>
         )}
         {model && model.rest.length > 0 && (
-          <div data-rest style={{marginTop: 24, borderTop: `1px solid ${INK}`, paddingTop: 12, fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`}}>
+          <div data-rest {...(ghost?.over === 'rest' ? {'data-drop': ''} : {})} style={{marginTop: 24, borderTop: `1px solid ${INK}`, outline: ghost?.over === 'rest' ? `1px solid ${INK}` : undefined, paddingTop: 12, fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`}}>
             {model.rest.map((p, i) => (
               <div key={i} data-piece><Content piece={p} opening={false} src={src} /></div>
             ))}
           </div>
         )}
       </div>
+      {ghost && <div data-ghost style={{position: 'fixed', left: ghost.x + 8, top: ghost.y + 8, border: `1px solid ${INK}`, background: PAPER, font: '12px/18px sans-serif', color: INK, padding: '0 6px', pointerEvents: 'none', zIndex: 10}}>{ghost.label}</div>}
       </>
       )}
     </div>

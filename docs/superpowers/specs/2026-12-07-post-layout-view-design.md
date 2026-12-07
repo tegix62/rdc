@@ -1,6 +1,6 @@
 # Post layout view: design
 
-**Status:** approach A chosen by Chris (2026-12-07, "Both" / "yes"). Awaiting his approval of this document.
+**Status:** approach A chosen by Chris (2026-12-07, "Both" / "yes"); edits change the post's copy only ("We'll do 1"). Awaiting his approval of this document.
 
 ## Intent
 
@@ -75,6 +75,10 @@ Today a post on a layout is made in one direction: build a layout in Layouts, pu
 - `postCells` honours pins: pinned pictures take their boxes first, the rest fill the remaining picture boxes in order; a pinned paragraph starts its box, and text is shared by area between pins.
 - A pinned item shows a small mark in the view; dragging it back out of all boxes (onto the list below) removes the pin.
 
+### Whose layout an edit changes
+
+Chris, 2026-12-07 ("We'll do 1"): edits in the Layout view change **only the post's own copy** of the layout (`layoutSpec` on the post's draft). The kept layout in Layouts is never touched from a post. Running Use on post on a post whose layout has been edited in the view, or carries pins, asks before replacing it; replacing drops the pins.
+
 ### Stages
 
 1. The live, read-only Layout view.
@@ -86,7 +90,7 @@ Each stage is usable on its own and is checked with Chris before the next. Each 
 ## Testing
 
 - Pins in `postCells`: pictures to pinned boxes and swaps, a paragraph starting its pinned box, writing order kept, stale pins ignored, no assets in the layout. In `scripts/test-layout-core.mjs`.
-- The view: renders the post's content in the boxes the page uses (compare `postCells` output), writes `layoutSpec` on the draft only, never on the published post. In a browser test like `scripts/test-layouts-tool.mjs`.
+- The view: renders the post's content in the boxes the page uses (compare `postCells` output), writes `layoutSpec` on the draft only, never on the published post or the kept layout; Use on post asks before replacing an edited or pinned layout. In a browser test like `scripts/test-layouts-tool.mjs`.
 
 ## Left to the builder
 

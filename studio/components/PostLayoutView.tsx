@@ -8,9 +8,10 @@ import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
 import type {Corner, Edge} from '../../src/lib/layout/edit'
 import {serializeLayout} from '../../src/lib/layout/spec'
 import type {Layout} from '../../src/lib/layout/types'
-import {GREY, INK} from '../../src/lib/layout/render'
+import {GREY, INK, typeStyles} from '../../src/lib/layout/render'
 import {layoutLattice} from '../lib/layoutsModel'
-import {bakeView} from '../lib/postLayoutOps'
+import {measureFromDom} from '../lib/measureDom'
+import {addBoxAt, bakeView, deleteBox} from '../lib/postLayoutOps'
 import {PAPER, btn, label} from '../tools/ui'
 
 /*
@@ -167,9 +168,13 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const [free, setFree] = useState(false)
   const [live, setLive] = useState<Layout | null>(null) // the layout while a drag is going
   const drag = useRef<Drag | null>(null)
+  const removeRef = useRef<() => void>(() => undefined) // the Delete key calls whatever remove is now
   useEffect(() => {
     if (selected === null) return
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelected(null) }
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelected(null)
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && !(e.target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) || (e.target as HTMLElement)?.isContentEditable)) removeRef.current()
+    }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [selected])
@@ -177,6 +182,22 @@ export const PostLayoutView: UserViewComponent = (props) => {
     if (patch.disabled) return
     patch.execute([{set: {layoutSpec: serializeLayout(next)}}])
   }
+  const add = (kind: 'text' | 'image') => {
+    if (!layout) return
+    const m = measureFromDom(layoutLattice(layout).unitPx, typeStyles('site'))
+    try {
+      const next = addBoxAt(layout, kind, m, Math.floor(Math.random() * 1e9))
+      if (next) { save(next); setSelected(null) }
+    } finally {
+      ;(m as typeof m & {dispose?: () => void}).dispose?.()
+    }
+  }
+  const remove = () => {
+    if (!layout || selected === null) return
+    save(deleteBox(layout, selected))
+    setSelected(null)
+  }
+  removeRef.current = remove
   const begin = (e: React.PointerEvent, index: number, mode: Mode) => {
     if (!layout) return
     e.preventDefault()
@@ -224,7 +245,10 @@ export const PostLayoutView: UserViewComponent = (props) => {
       ) : (
       <>
       <div style={{display: 'flex', alignItems: 'center', marginBottom: 8}}>
-        <button style={btn(free)} onClick={() => setFree(!free)}>Free</button>
+        <button style={btn(false)} onClick={() => add('text')}>+ Text</button>
+        <button style={btn(false)} onClick={() => add('image')}>+ Picture</button>
+        <button disabled={selected === null} style={btn(false, selected === null)} onClick={remove}>Delete</button>
+        <button style={{...btn(free), marginLeft: 16}} onClick={() => setFree(!free)}>Free</button>
       </div>
       <div style={{containerType: 'inline-size', ['--s' as any]: w / LAYOUT_PX}}>
         {live ? <Wireframe layout={live} selected={selected} w={w} /> : (

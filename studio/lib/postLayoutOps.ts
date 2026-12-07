@@ -5,7 +5,8 @@
   docs/superpowers/specs/2026-12-07-post-layout-view-design.md.
 */
 import {LATTICES} from '../../src/lib/layout/lattices'
-import type {Layout} from '../../src/lib/layout/types'
+import type {Layout, Measure} from '../../src/lib/layout/types'
+import {addPiece, removeBox} from './layoutsModel'
 
 /**
  * A layout from the Layouts tool may be viewed mirrored or flipped (the boxes stay as dealt).
@@ -25,4 +26,16 @@ export function bakeView(layout: Layout): Layout {
   delete out.mirror
   delete out.flip
   return out
+}
+
+/** The layout with one box more, in free space; undefined when there is no room. The view is baked first. */
+export function addBoxAt(layout: Layout, kind: 'text' | 'image', measure: Measure, seed: number): Layout | undefined {
+  const base = bakeView(layout)
+  return addPiece(base, kind, measure, base.amount, seed)
+}
+
+/** The layout without that box (an index into its boxes, as a cell's `index` gives it). The view is baked first. */
+export function deleteBox(layout: Layout, index: number): Layout {
+  if (index < 0 || index >= layout.boxes.length) return layout
+  return removeBox(bakeView(layout), index)
 }

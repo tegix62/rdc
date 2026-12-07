@@ -865,5 +865,30 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   }
 }
 
+/* Layout view: adding and deleting boxes */
+{
+  const base = L.deal({
+    lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
+    measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2},
+  })
+  const measure = {textRows: () => 14, headRows: () => 4, captionRows: () => 2}
+  const snap = JSON.stringify(base)
+  const textIdx = base.boxes.findIndex((b) => b.kind === 'text')
+  const gone = L.deleteBox(base, textIdx)
+  check('deleteBox removes that box and no other', gone.boxes.length === base.boxes.length - 1 && same(gone.boxes, base.boxes.filter((_, i) => i !== textIdx)))
+  check('deleteBox lowers that kind\'s count', gone.inventory.text === base.inventory.text - 1 && gone.inventory.image === base.inventory.image)
+  check('deleteBox leaves its argument alone', JSON.stringify(base) === snap)
+  check('deleteBox of a box that is not there changes nothing', same(L.deleteBox(base, 99), base) && same(L.deleteBox(base, -1), base))
+  check('deleteBox on a mirrored layout bakes the view first', L.deleteBox({...base, mirror: true}, textIdx).mirror === undefined)
+  for (const kind of ['text', 'image']) {
+    const more = L.addBoxAt(base, kind, measure, 1234)
+    check(`addBoxAt adds one ${kind} box`, !!more && more.boxes.length === base.boxes.length + 1 && more.inventory[kind] === base.inventory[kind] + 1)
+    check(`addBoxAt (${kind}) keeps the boxes that were there`, !!more && base.boxes.every((b) => more.boxes.some((m) => same(m, b))))
+    check(`addBoxAt (${kind}) leaves its argument alone`, JSON.stringify(base) === snap)
+  }
+  const mm = L.addBoxAt({...base, mirror: true}, 'image', measure, 99)
+  check('addBoxAt on a mirrored layout bakes the view first', !!mm && mm.mirror === undefined)
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

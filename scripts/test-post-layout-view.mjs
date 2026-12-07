@@ -203,6 +203,31 @@ const wantO = L.moveBox(base, lat, text.index, bigDx / unitPx, 0, {free: false})
 await drag(await centre(`[data-cell][data-index="${text.index}"]`), bigDx, 0)
 check('a big push goes as far as edit.ts lets it', sameBoxes(wantO, base) ? (await patches()) === 0 : (await patches()) === 1 && sameBoxes((await saved()).boxes, JSON.parse(JSON.stringify(wantO.boxes))))
 
+/* add and delete */
+await resetTo(spec)
+await page.keyboard.press('Escape') // the last drag left its box selected
+const count = (l, k) => l.boxes.filter((b) => b.kind === k).length
+check('Delete is disabled with nothing selected', await page.getByRole('button', {name: 'Delete', exact: true}).isDisabled())
+await page.getByRole('button', {name: '+ Picture', exact: true}).click(); await frame()
+check('+ Picture writes one patch', (await patches()) === 1)
+const added = await saved()
+check('with one more picture box and the others as they were', count(added, 'image') === count(layout, 'image') + 1 && layout.boxes.every((b) => added.boxes.some((a) => sameBoxes(a, JSON.parse(JSON.stringify(b))))))
+check('and the count of pictures in the layout rises with it', added.inventory.image === layout.inventory.image + 1)
+await resetTo(spec)
+await page.getByRole('button', {name: '+ Text', exact: true}).click(); await frame()
+check('+ Text adds a text box', (await patches()) === 1 && count(await saved(), 'text') === count(layout, 'text') + 1)
+await resetTo(spec)
+await page.mouse.click(...Object.values(await centre(`[data-cell][data-index="${pic.index}"]`)))
+check('Delete is enabled with a box selected', await page.getByRole('button', {name: 'Delete', exact: true}).isEnabled())
+await page.getByRole('button', {name: 'Delete', exact: true}).click(); await frame()
+const dropped = await saved()
+check('Delete writes one patch with one box fewer', (await patches()) === 1 && dropped.boxes.length === layout.boxes.length - 1 && count(dropped, 'image') === count(layout, 'image') - 1)
+check('and the selection is cleared', (await page.locator('[data-selected]').count()) === 0)
+await resetTo(spec)
+await page.mouse.click(...Object.values(await centre(`[data-cell][data-index="${pic.index}"]`)))
+await page.keyboard.press('Delete'); await frame()
+check('the Delete key does the same', (await patches()) === 1 && (await saved()).boxes.length === layout.boxes.length - 1)
+
 /* a draft with no real movement still writes nothing */
 await resetTo(spec)
 await drag(await centre(`[data-cell][data-index="${pic.index}"]`), 2, 1)

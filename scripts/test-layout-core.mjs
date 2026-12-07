@@ -811,3 +811,14 @@ console.log('\nall passed')
   const list = /const NON_TEXT_FIELDS = new Set\(\[([\s\S]*?)\]\)/.exec(src)?.[1] ?? ''
   check('layoutSpec is never marked by the preview build (it is parsed as JSON)', /'layoutSpec'/.test(list))
 }
+
+/* Desktop scale (Chris, 2026-12-07: 18px): the estimate and the page's CSS must agree on the frame width and the text size */
+{
+  const {readFile} = await import('node:fs/promises')
+  const css = await readFile(path.join(root, 'src/styles/parts/03-blog.css'), 'utf8')
+  const m = /\.layout-post__grid \{[\s\S]*?font-size: clamp\(var\(--t-base\), 100cqw \* (\d+) \/ (\d+), ([\d.]+)rem\)/.exec(css)
+  check('the layout text size in CSS is the size the estimate uses', !!m && +m[1] === L.LAYOUT_TEXT_PX && +m[3] * 16 === L.LAYOUT_TEXT_PX)
+  check('the layout width in CSS is the width the estimate uses', !!m && +m[2] === L.LAYOUT_PX)
+  check('the layout text is 18px', L.LAYOUT_TEXT_PX === 18)
+  check('a post on a layout spans the content frame', /\.blog-article--layout \{\s*max-width: none;/.test(css))
+}

@@ -509,3 +509,7 @@ Chris: he can never predict how much text a box will hold, so a post must not ke
 ### Tight gaps (2026-12-07)
 
 Chris found the page's vertical gaps too large. On the page, each vertical gap the layout drew between a box and the one above it is scaled by `GAP_SCALE` (0.5, in `postFlow.ts`); the space above a box with nothing above it is scaled too. Sideways gaps are the layout's columns and are not scaled. Set it to 1 for the layout exactly as drawn. A constant, not a Studio setting, on purpose: fewer choices.
+
+### Desktop scale (2026-12-07)
+
+A post on a layout was held to the 52rem (832px) column of a plain post, with 16px text: narrower than the site's frame on every screen, and small for reading on a desktop. Chris chose 18px. A post on a layout now spans the content frame (1104px at full width, `LAYOUT_PX`), its text is 18px there and follows the grid's width on smaller laptops down to 16px, and the box-height estimate is made at that frame and size. Phones are unchanged (16px, one column). Plain posts are unchanged.

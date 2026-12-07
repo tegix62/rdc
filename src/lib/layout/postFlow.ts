@@ -181,22 +181,33 @@ export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: 
   the site's reading type. The grid's rows still grow if the text turns out
   taller, so a low estimate costs a little blank elsewhere, never overflow.
 */
-const ARTICLE_PX = 832 // 52rem, the article column
+/*
+  Desktop scale (Chris, 2026-12-07: "go with 18"). A post on a layout spans the
+  site's content frame, not the 52rem column a plain post reads in, and its
+  text is set at 18px there. The text size follows the grid's width (CSS in
+  03-blog.css: 18px at LAYOUT_PX, never under 16px), so this estimate, made
+  at LAYOUT_PX, holds on any screen wide enough to show the full frame. On
+  narrower screens the text stops shrinking at 16px and the rows grow.
+*/
+export const LAYOUT_PX = 1104 // 72rem content frame less 1.5rem padding each side
+export const LAYOUT_TEXT_PX = 18
+const FONT = LAYOUT_TEXT_PX
 const CHAR = 0.47 // average character width, in ems, spaces included
-const LINE = 28 // reading line height at 1rem body and 1.75 leading
-const LEDE_LINE = 24 // the post's opening paragraph is set tighter
-const PARAGRAPH = 41 // space after a paragraph
-const HEADING_LINE = 19.2 // a heading is one body size, set tight
+const LINE = 1.75 * FONT // reading leading
+const LEDE_LINE = 1.5 * FONT // the post's opening paragraph is set tighter
+const PARAGRAPH = 1.75 * 1.45 * FONT // space after a paragraph: 1.45 line heights
+const HEADING_LINE = 1.2 * FONT // a heading is one body size, set tight
 const HEADING_AFTER = 8
 const HEADING_BEFORE = 64 // space above a heading, which replaces the paragraph's own space above it
+const MEASURE = 62 * 0.555 * FONT // .prose caps text at 62ch; a Gothic A1 ch measures 0.555em
 
 /** `opening`: this box holds the post's opening paragraph, which the page styles as a lede. */
 export function textRows(piece: Piece, widthUnits: number, units: number, opening = false): number {
-  const unit = ARTICLE_PX / units
-  const width = Math.max(1, widthUnits * unit)
+  const unit = LAYOUT_PX / units
+  const width = Math.max(1, Math.min(widthUnits * unit, MEASURE))
   let px = 0
   piece.items.forEach((b, i) => {
-    const lines = Math.max(1, Math.ceil((visibleLength(b) * CHAR * 16) / width))
+    const lines = Math.max(1, Math.ceil((visibleLength(b) * CHAR * FONT) / width))
     if (HEADING.test(b.style ?? '')) px += (i > 0 ? HEADING_BEFORE - PARAGRAPH : 0) + lines * HEADING_LINE + HEADING_AFTER
     else px += lines * (opening && i === 0 ? LEDE_LINE : LINE) + (b.listItem ? 8 : PARAGRAPH)
   })

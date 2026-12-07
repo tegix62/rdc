@@ -716,6 +716,9 @@ main {
 }
 
 .layout-post__grid {
+  /* 18px when the grid is the full 1104px frame (LAYOUT_PX in postFlow.ts),
+     shrinking with it on smaller laptops, never under 16px. */
+  font-size: clamp(var(--t-base), 100cqw * 18 / 1104, 1.125rem);
   display: grid;
   grid-template-columns: repeat(var(--units), 1fr);
   grid-auto-rows: minmax(calc(100cqw / var(--units)), auto);
@@ -723,6 +726,19 @@ main {
 
 .layout-post__cell > .prose > :first-child {
   margin-top: 0;
+}
+
+/* A post on a layout spans the site's content frame (Chris, 2026-12-07): the
+   layout's columns need the room. The words inside keep their own measure. */
+.blog-article--layout {
+  max-width: none;
+}
+
+/* The layout's text follows the grid's size (above), headings and the lede included. */
+.blog-article .layout-post .prose,
+.blog-article .layout-post .prose :is(h2, h3),
+.blog-article .layout-post .prose > p:first-child {
+  font-size: inherit;
 }
 
 /* Every box has its own .prose, so every box's first paragraph would pass for
@@ -762,6 +778,7 @@ main {
 @media (max-width: 40rem) {
   .layout-post__grid {
     display: block;
+    font-size: var(--t-base);
   }
 
   .layout-post__cell--picture img {

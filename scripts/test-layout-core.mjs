@@ -726,3 +726,25 @@ console.log('\nall passed')
   check('pieces past the last box flow below', extra.rest.length === 1 && extra.rest[0].items[0]._key === 'more')
   check('a broken layout field is an ordinary post', L.parsePostLayout('nope') === null && L.parsePostLayout(undefined) === null && L.parsePostLayout(L.serializeLayout(lay)) !== null)
 }
+
+/* Blog posts: putting a kept layout on a post made by the first Make post draft (no Next box lines, a Heading block first) */
+{
+  const lay = L.deal({lattice: L.LATTICES.post, inventory: {head: 1, text: 4, image: 5, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some', measure})
+  const boxes = L.placedBoxes(lay).boxes
+  const blk = (k, style = 'normal') => ({_type: 'block', _key: k, style, markDefs: [], children: [{_type: 'span', _key: k + 's', text: k, marks: []}]})
+  // The old draft: a heading first, then one block per box in reading order, no Next box lines.
+  const old = [blk('head', 'h2'), ...boxes.map((b, i) => (b.kind === 'text' ? blk('t' + i) : {_type: 'image', _key: 'i' + i}))]
+  const fit = L.fitBodyToLayout(old, lay)
+  const cells = L.postCells(lay, fit.body).cells
+  check('an old draft is fitted: every box gets the block that was made for it', cells.length === boxes.length && boxes.every((b, i) => (b.kind === 'text') === (cells[i].piece.items.some((x) => x._key === 't' + i))) && fit.unsure === 0, JSON.stringify(fit.body.map((x) => x._key || x._type)))
+  check('the heading block is kept, at the start of the first text box', cells.find((c) => c.piece.items.some((x) => x._key === 'head'))?.piece.items[0]._key === 'head' && cells.find((c) => c.piece.items[0]._key === 'head').piece.items[1]._key.startsWith('t'))
+  check('nothing written is lost or changed', JSON.stringify(fit.body.filter((x) => x._type !== 'boxBreak').map((x) => x._key).sort()) === JSON.stringify(old.map((x) => x._key).sort()))
+  // Extra paragraphs in a run of text: it cannot know where one box ends, so it leaves that run alone and says so.
+  const runAt = boxes.findIndex((b, i) => b.kind === 'text' && boxes[i + 1]?.kind === 'text')
+  const extra = old.flatMap((x) => (x._key === 't' + runAt ? [x, blk('more')] : [x]))
+  const fx = L.fitBodyToLayout(extra, lay)
+  check('a run with extra paragraphs is left as written and counted as unsure', runAt >= 0 && fx.unsure === 1, `unsure ${fx.unsure}`)
+  // A body that already has Next box lines is left exactly as it is.
+  const made = L.layoutToPostBody(lay)
+  check('a body that already has Next box lines is left alone', JSON.stringify(L.fitBodyToLayout(made, lay).body) === JSON.stringify(made))
+}

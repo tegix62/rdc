@@ -489,3 +489,7 @@ Chris: Make post draft "made a post, I wrote where the text was in the text edit
 - Rows are at least one unit tall and grow when the words need more, so long text pushes the boxes below it down rather than overflowing.
 
 Open: whether logo marks in a post should be contained with air instead of cropped (the crop rule says marks are never cropped; the page cannot tell a mark from a photo).
+
+### Use on post (2026-12-07)
+
+Chris made a post with the first Make post draft, which saved no layout, and wanted the kept layout back on it. **Use on post** (next to Make post draft) lists blog posts once each; picking one writes the open layout (as seen) to that post's draft, or to a new draft made from the published post. The published post is never written. The body is fitted without changing a word (`fitBodyToLayout`): a Heading block at the very start joins the first text box, and a run of k text boxes meeting exactly k text blocks gets Next box lines between them. A run with more or fewer blocks is left as written, and the note says how many places need a `/next`.

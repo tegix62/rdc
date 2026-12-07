@@ -159,8 +159,9 @@ export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: 
     texts.slice(0, textBoxes.length).forEach((piece, i) => at.set(textBoxes[i], piece))
     texts.slice(textBoxes.length).forEach((piece) => left.add(piece))
   }
+  const firstDrawn = boxes.find((b) => at.has(b))
   // Every box takes part in the fitting, an empty one at no height, so what sat below it closes up to where it was.
-  const fitted = fitHeights(boxes, (b) => (!at.has(b) ? 0 : b.kind === 'text' ? textRows(at.get(b)!, b.w, units) : b.h), top)
+  const fitted = fitHeights(boxes, (b) => (!at.has(b) ? 0 : b.kind === 'text' ? textRows(at.get(b)!, b.w, units, b === firstDrawn) : b.h), top)
   const cells: Cell[] = boxes.flatMap((b, i) => at.has(b) ? [{
     piece: at.get(b)!,
     style: `grid-column:${b.x + 1}/span ${b.w};grid-row:${fitted[i].y + 1}/span ${fitted[i].h}`,
@@ -183,17 +184,24 @@ export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: 
 const ARTICLE_PX = 832 // 52rem, the article column
 const CHAR = 0.47 // average character width, in ems, spaces included
 const LINE = 28 // reading line height at 1rem body and 1.75 leading
+const LEDE_LINE = 24 // the post's opening paragraph is set tighter
 const PARAGRAPH = 41 // space after a paragraph
+const HEADING_LINE = 19.2 // a heading is one body size, set tight
+const HEADING_AFTER = 8
+const HEADING_BEFORE = 64 // space above a heading, which replaces the paragraph's own space above it
 
-export function textRows(piece: Piece, widthUnits: number, units: number): number {
+/** `opening`: this box holds the post's opening paragraph, which the page styles as a lede. */
+export function textRows(piece: Piece, widthUnits: number, units: number, opening = false): number {
   const unit = ARTICLE_PX / units
   const width = Math.max(1, widthUnits * unit)
   let px = 0
-  for (const b of piece.items) {
-    const chars = visibleLength(b)
-    const lines = Math.max(1, Math.ceil((chars * CHAR * 16) / width))
-    px += lines * LINE + (b.listItem ? 8 : PARAGRAPH)
-  }
+  piece.items.forEach((b, i) => {
+    const lines = Math.max(1, Math.ceil((visibleLength(b) * CHAR * 16) / width))
+    if (HEADING.test(b.style ?? '')) px += (i > 0 ? HEADING_BEFORE - PARAGRAPH : 0) + lines * HEADING_LINE + HEADING_AFTER
+    else px += lines * (opening && i === 0 ? LEDE_LINE : LINE) + (b.listItem ? 8 : PARAGRAPH)
+  })
+  const last = piece.items[piece.items.length - 1]
+  if (last && HEADING.test(last.style ?? '')) px += PARAGRAPH - HEADING_AFTER // so the shared subtraction below leaves it right
   px -= PARAGRAPH // nothing follows the last block
   return Math.max(2, Math.ceil(px / unit) + 1)
 }

@@ -23,7 +23,7 @@ await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'core.mjs')
 await build({
   stdin: {
-    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './src/lib/layout/exportCss.ts'; export * from './src/lib/layout/toPost.ts'; export * from './src/lib/layout/postFlow.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts';`,
+    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './src/lib/layout/exportCss.ts'; export * from './src/lib/layout/toPost.ts'; export * from './src/lib/layout/postFlow.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts'; export * from './studio/lib/postLayoutOps.ts';`,
     resolveDir: root, loader: 'ts',
   },
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
@@ -674,8 +674,6 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('no transparency in the export', !/rgba|opacity|transparent/.test(css2))
 }
 
-if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
-console.log('\nall passed')
 
 /* Blog posts: the Post lattice */
 {
@@ -822,3 +820,29 @@ console.log('\nall passed')
   check('the layout text is 18px', L.LAYOUT_TEXT_PX === 18)
   check('a post on a layout spans the content frame', /\.blog-article--layout \{\s*max-width: none;/.test(css))
 }
+
+/* Layout view: mirror and flip are baked into the boxes before the first edit (the view edits boxes as seen) */
+{
+  const base = L.deal({
+    lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
+    measure: {textRows: (w, c, a) => ({little: 6, some: 14, lots: 30})[a], headRows: () => 4, captionRows: () => 2},
+  })
+  const units = L.LATTICES.post.widthUnits
+  const mirrored = {...base, mirror: true}
+  const before = JSON.stringify(mirrored)
+  const baked = L.bakeView(mirrored)
+  check('bakeView clears mirror', baked.mirror === undefined && baked.flip === undefined)
+  check('bakeView moves every box as seen (mirror)', baked.boxes.every((b, i) => b.x === units - base.boxes[i].x - base.boxes[i].w && b.y === base.boxes[i].y))
+  check('the page places a baked layout where it placed the flagged one (mirror)', same(L.placedBoxes(baked).boxes, L.placedBoxes(mirrored).boxes))
+  check('bakeView leaves its argument alone', JSON.stringify(mirrored) === before)
+  const flipped = {...base, flip: true}
+  const bf = L.bakeView(flipped)
+  check('bakeView moves every box as seen (flip)', bf.flip === undefined && bf.boxes.every((b, i) => b.y === base.heightUnits - base.boxes[i].y - base.boxes[i].h && b.x === base.boxes[i].x))
+  check('the page places a baked layout where it placed the flagged one (flip)', same(L.placedBoxes(bf).boxes, L.placedBoxes(flipped).boxes))
+  const both = L.bakeView({...base, mirror: true, flip: true})
+  check('mirror and flip together bake too', same(L.placedBoxes(both).boxes, L.placedBoxes({...base, mirror: true, flip: true}).boxes) && both.mirror === undefined && both.flip === undefined)
+  check('a layout with neither flag is returned equal', same(L.bakeView(base), base))
+}
+
+if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
+console.log('\nall passed')

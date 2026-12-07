@@ -365,6 +365,7 @@ check('picking a lattice clears the wall', (await page.getByText('Count the piec
   await page.waitForTimeout(300)
   await page.evaluate(() => {
     const blk = (k, style = 'normal') => ({_type: 'block', _key: k, style, markDefs: [], children: [{_type: 'span', _key: k + 's', text: k, marks: []}]})
+    window.confirm = (m) => { (window.__confirms ||= []).push(m); return window.__answer === true }
     window.__posts = [{_id: 'drafts.p1', title: 'Test blog'}, {_id: 'p1', title: 'Test blog'}, {_id: 'p2', title: 'Other post'}]
     window.__postDocs = {
       'drafts.p1': {_id: 'drafts.p1', _type: 'blogPost', title: 'Test blog', excerpt: 'kept', body: [blk('head', 'h2'), blk('a'), blk('b')]},
@@ -388,6 +389,24 @@ check('picking a lattice clears the wall', (await page.getByText('Count the piec
   check('it writes the draft of the post it was given, keeping every other field', rep.length === 2 && a._id === 'drafts.p1' && a.excerpt === 'kept' && a.title === 'Test blog' && JSON.parse(a.layoutSpec).latticeId === 'post' && keys(a) === 'a,b,head' && a.body.length === 3, JSON.stringify(rep.map((d) => d._id)))
   check('a post with no draft gets one made from the published post; the published post is never written', b._id === 'drafts.p2' && b.slug?.current === 'other' && rep.every((d) => d._id.startsWith('drafts.')))
   check('the layout it writes is boxes only', !/image-|cdn\.sanity|blob:|asset/.test(a.layoutSpec))
+  check('a post with no layout (or none yet arranged) is not asked about', !(await page.evaluate(() => window.__confirms ?? [])).length)
+  // A post whose layout has been arranged (a box moved) is asked about first.
+  await page.evaluate((spec) => {
+    const moved = JSON.parse(spec); moved.boxes[0].x += 1
+    window.__posts.push({_id: 'p3', title: 'Arranged post'})
+    window.__postDocs.p3 = {_id: 'p3', _type: 'blogPost', title: 'Arranged post', layoutSpec: JSON.stringify(moved), body: []}
+  }, a.layoutSpec)
+  const pickArranged = async () => { await page.getByRole('button', {name: 'Use on post', exact: true}).click(); await page.waitForTimeout(150); await page.locator('[data-use-post] button', {hasText: 'Arranged post'}).click(); await page.waitForTimeout(150) }
+  await page.evaluate(() => { window.__answer = false })
+  await pickArranged()
+  check('an arranged layout prompts once and declining writes nothing', (await page.evaluate(() => (window.__confirms ?? []).length)) === 1 && (await page.evaluate(() => (window.__replaced ?? []).length)) === 2)
+  await page.getByRole('button', {name: 'Use on post', exact: true}).click().catch(() => {})
+  await page.evaluate(() => { window.__answer = true })
+  if (!(await page.locator('[data-use-post]').count())) await page.getByRole('button', {name: 'Use on post', exact: true}).click()
+  await page.waitForTimeout(150)
+  await page.locator('[data-use-post] button', {hasText: 'Arranged post'}).click()
+  await page.waitForTimeout(150)
+  check('accepting replaces it with the layout being used', (await page.evaluate(() => (window.__confirms ?? []).length)) === 2 && (await page.evaluate(() => window.__replaced.length)) === 3 && (await page.evaluate(() => window.__replaced[2]._id)) === 'drafts.p3')
 }
 {
   await page.locator('[data-lattice="six"]').click()

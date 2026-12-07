@@ -5,6 +5,7 @@
   docs/superpowers/specs/2026-12-07-post-layout-view-design.md.
 */
 import {LATTICES} from '../../src/lib/layout/lattices'
+import {parseLayout} from '../../src/lib/layout/spec'
 import type {Layout, Measure} from '../../src/lib/layout/types'
 import {addPiece, removeBox} from './layoutsModel'
 
@@ -74,4 +75,18 @@ export function dragUnit(body: any[], key: string): string {
   while (i > 0 && body[i].listItem && body[i - 1]?._type === 'block' && body[i - 1].listItem) i--
   while (i > 0 && body[i - 1]?._type === 'block' && /^h[1-6]$/.test(body[i - 1].style ?? '')) i--
   return body[i]._key ?? key
+}
+
+/**
+ * Use on post puts a kept layout on a post. Should it ask first? Yes when the post already has a
+ * layout that was arranged in the Layout view: it holds pins, or its boxes are not the ones about to
+ * be put there (kind and place, ids ignored). A post with none, or one this cannot read, is not asked about.
+ */
+export function needsConfirm(existingSpec: string | undefined, next: Layout): boolean {
+  if (!existingSpec) return false
+  let had: Layout
+  try { had = parseLayout(existingSpec) } catch { return false }
+  if (had.pins && Object.keys(had.pins).length) return true
+  const shape = (l: Layout) => JSON.stringify(l.boxes.map((b) => [b.kind, b.x, b.y, b.w, b.h]))
+  return shape(had) !== shape(next)
 }

@@ -513,3 +513,7 @@ Chris found the page's vertical gaps too large. On the page, each vertical gap t
 ### Desktop scale (2026-12-07)
 
 A post on a layout was held to the 52rem (832px) column of a plain post, with 16px text: narrower than the site's frame on every screen, and small for reading on a desktop. Chris chose 18px. A post on a layout now spans the content frame (1104px at full width, `LAYOUT_PX`), its text is 18px there and follows the grid's width on smaller laptops down to 16px, and the box-height estimate is made at that frame and size. Phones are unchanged (16px, one column). Plain posts are unchanged.
+
+### Layout view (2026-12-07)
+
+A blog post has a second view in the Studio, **Layout**, that shows the post's real words and pictures on its layout and lets boxes be moved, resized, added and deleted, and content be dragged between boxes (pins). Every edit changes only the post's own copy of the layout, on its draft. Design and as-built notes: `2026-12-07-post-layout-view-design.md`.

@@ -1,6 +1,6 @@
 # Post layout view: design
 
-**Status:** approach A chosen by Chris (2026-12-07, "Both" / "yes"); edits change the post's copy only ("We'll do 1"). Awaiting his approval of this document.
+**Status:** built (2026-12-07, plan `docs/superpowers/plans/2026-12-07-post-layout-view.md`), all three stages, on branch `claude/kind-sagan-v7eu9n`. Approach A chosen by Chris ("Both" / "yes"); edits change the post's copy only ("We'll do 1"). He approved building straight through ("keep goin") instead of checking after each stage; his own check of the Layout tab on the trial Studio is still to come.
 
 ## Intent
 
@@ -98,3 +98,12 @@ Each stage is usable on its own and is checked with Chris before the next. Each 
 - Where the pinned mark sits and what it looks like (1px, square, no transparency).
 - How live updates are throttled so typing stays fast.
 - Image sizes for thumbnails.
+
+## As built (differences and builder's calls)
+
+- The view is `studio/components/PostLayoutView.tsx`; pure helpers are in `studio/lib/postLayoutOps.ts`; `postCells` returns each cell's `index` (the box in the layout) and honours `pins`; `pinTakes` tells whether a pin took.
+- While a box is dragged the view shows the boxes as the layout drew them (a wireframe), and returns to the post on drop. One write per drop; a drag that ends where it began writes nothing.
+- A **Boxes | Content** toggle keeps box dragging and content dragging apart. Free, + Text, + Picture and Delete belong to Boxes.
+- Drop targets are the boxes the page draws. A box with nothing in it is not drawn, so content cannot be pinned into an empty box from the view, and a picture dropped on a picture always swaps. Drawing empty boxes would break the match with the page; a later change can add it if it is missed.
+- A drop is saved only if the page would honour it (`pinTakes`): a pin out of writing order, at a place a box may not begin (after a heading, inside a list), or against a Next box line is refused.
+- Use on post asks (`window.confirm`) before replacing a layout whose boxes differ from the one being put there, or that holds pins.

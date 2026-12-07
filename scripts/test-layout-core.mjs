@@ -996,5 +996,23 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('pinTakes of an item with no pin is false', L.pinTakes(lay, body, 'p5') === false)
 }
 
+/* Use on post asks before it replaces a layout that has been arranged */
+{
+  const lay = L.deal({
+    lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
+    measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2},
+  })
+  const spec = (l) => L.serializeLayout(l)
+  check('no layout on the post: no need to ask', L.needsConfirm(undefined, lay) === false && L.needsConfirm('', lay) === false)
+  check('a layout that cannot be read: no need to ask', L.needsConfirm('not json', lay) === false)
+  check('the same boxes: no need to ask', L.needsConfirm(spec(lay), lay) === false)
+  check('the same boxes with ids given: no need to ask', L.needsConfirm(spec(L.ensureIds(lay)), lay) === false)
+  const ided = L.ensureIds(lay)
+  check('a pin: ask', L.needsConfirm(spec(L.pinItem(ided, 'p1', ided.boxes[0].id)), lay) === true)
+  check('a box moved: ask', L.needsConfirm(spec({...lay, boxes: lay.boxes.map((b, i) => (i === 0 ? {...b, x: b.x + 1} : b))}), lay) === true)
+  check('a box added: ask', L.needsConfirm(spec({...lay, boxes: [...lay.boxes, {...lay.boxes[0], y: lay.boxes[0].y + 50}]}), lay) === true)
+  check('a box deleted: ask', L.needsConfirm(spec({...lay, boxes: lay.boxes.slice(1)}), lay) === true)
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

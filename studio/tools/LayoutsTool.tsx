@@ -23,6 +23,7 @@ import {calibrate, fitBaselines, placeBaselineGuides} from '../../src/lib/layout
 import {LatticeEditor} from './LatticeEditor'
 import {Cell, PAPER, btn, label, row} from './ui'
 import {measureFromDom} from '../lib/measureDom'
+import {needsConfirm} from '../lib/postLayoutOps'
 import {INK, GREY, OWN_PLACEHOLDER, TYPE_ROLES, cleanOwnStyles, cleanTypeStyle, renderLayout, typeStyles} from '../../src/lib/layout/render'
 import type {TypeStyle, TypeStyles} from '../../src/lib/layout/render'
 import {parseLayout, serializeLayout} from '../../src/lib/layout/spec'
@@ -454,6 +455,8 @@ function LayoutsTool() {
                       const src = docs.find((d) => d._id.startsWith('drafts.')) ?? docs[0]
                       if (!src) return setNote('That post is gone.')
                       const lay = withView(keptLayout(s) ?? current, s.view)
+                      // A layout arranged on the post itself (boxes moved, content pinned) is replaced only if he says so; pins go with it.
+                      if (needsConfirm(src.layoutSpec, lay) && !window.confirm('This post\'s layout has been arranged. Replace it? Pins are dropped.')) { setPosts(null); return setNote('Left as it was.') }
                       const {_rev, _updatedAt, _createdAt, ...rest} = src
                       await client.createOrReplace({...rest, _id: `drafts.${p.id}`, layoutSpec: serializeLayout(lay)})
                       setPosts(null)

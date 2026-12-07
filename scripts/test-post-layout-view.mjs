@@ -57,7 +57,7 @@ const stub = {
       contents: `export const usePaneRouter = () => ({params: window.__params ?? {id: 'post1', view: 'layout'}, setParams: (p) => { window.__params = p }})`,
       loader: 'js',
     }) : ({
-      contents: `const client = {config: () => ({projectId: 'p', dataset: 'd'}), fetch: async () => (window.__alpha ?? [])}
+      contents: `const client = {config: () => ({projectId: 'p', dataset: 'd'}), fetch: async (q) => (/_type == "layout"/.test(q) ? (window.__kept ?? []) : (window.__alpha ?? []))}
 export const useClient = () => client
 export const useDocumentOperation = (id, type) => { (window.__opFor ||= []).push([id, type]); return {patch: {disabled: false, execute: (ops) => { (window.__patches ||= []).push(ops) }}} }`,
       loader: 'js',
@@ -69,6 +69,7 @@ await build({
   stdin: {
     contents: `import {createRoot} from 'react-dom/client'; import {createElement} from 'react'; import {PostLayoutView} from '${root}/studio/components/PostLayoutView.tsx'
 const root = createRoot(document.getElementById('app'))
+window.__unmount = () => root.render(null)
 window.__render = (props) => root.render(createElement(PostLayoutView, props))`,
     resolveDir: root, loader: 'tsx',
   },
@@ -92,7 +93,7 @@ const cellInfo = () => page.evaluate(() => [...document.querySelectorAll('[data-
 /* no layout: one line, no grid */
 await render({_id: 'drafts.post1', body})
 await frame()
-check('a post with no layout says to put one on it', /Put a layout on this post/.test(await page.locator('#app').innerText()))
+check('a post with no layout says there are no kept layouts yet', /No kept layouts yet/.test(await page.locator('#app').innerText()))
 check('and draws no cells', (await page.locator('[data-cell]').count()) === 0)
 
 /* a layout */
@@ -344,6 +345,42 @@ check('Content mode: a grip on each box', (await page.locator('[data-grip]').cou
 check('the grip takes the finger', (await ta('[data-grip]')) === 'none')
 check('the rest of the box leaves it free', (await ta(`[data-cell][data-index="${text.index}"]`)) !== 'none')
 await toBoxes()
+
+/* a layout can be put on the post from inside the view, and a step can be taken back */
+const keptSpec = L.serializeLayout(L.deleteBox(layout, 0))
+await page.evaluate((k) => { window.__kept = [{_id: 'k1', title: 'Kept one', spec: k}, {_id: 'k2', title: 'No spec'}] }, keptSpec)
+const remount = async (d) => { await page.evaluate(() => { window.__patches = [] }); await page.evaluate(() => window.__unmount()); await render(d); await frame(); await frame(); await frame() }
+await remount({_id: 'drafts.post1', body, layoutSpec: spec})
+const picker = page.locator('select[data-picker]')
+check('a picker lists the kept layouts that have a spec', (await picker.count()) === 1 && (await picker.locator('option[value="k1"]').count()) === 1 && (await picker.locator('option[value="k2"]').count()) === 0)
+check('Undo starts off', await page.getByRole('button', {name: 'Undo', exact: true}).isDisabled())
+page.once('dialog', (d) => d.dismiss())
+await picker.selectOption('k1'); await frame(); await frame()
+check('an arranged layout is not replaced when the confirm is refused', (await patches()) === 0)
+page.once('dialog', (d) => d.accept())
+await picker.selectOption('k1'); await frame(); await frame()
+check('accepted: one patch, the kept layout', (await patches()) === 1 && (await saved()).boxes.length === layout.boxes.length - 1)
+check('Undo is on after a change', await page.getByRole('button', {name: 'Undo', exact: true}).isEnabled())
+await page.evaluate(() => { window.__patches = [] })
+await page.getByRole('button', {name: 'Undo', exact: true}).click(); await frame()
+check('Undo writes the layout it was before', (await patches()) === 1 && (await saved()).boxes.length === layout.boxes.length)
+check('and Undo is off again', await page.getByRole('button', {name: 'Undo', exact: true}).isDisabled())
+await remount({_id: 'drafts.post1', body})
+check('a post with no layout still offers the picker', (await page.locator('select[data-picker]').count()) === 1)
+await page.locator('select[data-picker]').selectOption('k1'); await frame(); await frame()
+check('and takes one with no confirm', (await patches()) === 1)
+await render({_id: 'drafts.post1', body, layoutSpec: keptSpec}); await frame(); await frame() // as the Studio would, once the patch lands
+await page.evaluate(() => { window.__patches = [] })
+await page.getByRole('button', {name: 'Undo', exact: true}).click(); await frame()
+check('Undo on a post that had none takes the layout off', (await page.evaluate(() => window.__patches.length === 1 && window.__patches[0][0].unset?.[0] === 'layoutSpec')))
+await remount({_id: 'drafts.post1', body, layoutSpec: spec})
+await toBoxes()
+await page.mouse.click(...Object.values(await centre(`[data-cell][data-index="${pic.index}"]`)))
+await page.keyboard.press('Delete'); await frame()
+await page.evaluate(() => { window.__patches = [] })
+await page.getByRole('button', {name: 'Undo', exact: true}).click(); await frame()
+check('Undo after a box delete writes the layout as it was', (await patches()) === 1 && (await page.evaluate(() => window.__patches[0][0].set.layoutSpec)) === spec)
+await renderWith(body, spec)
 
 /* back to the Form without the tabs (a phone may not show them) */
 await page.evaluate(() => { window.__params = undefined })

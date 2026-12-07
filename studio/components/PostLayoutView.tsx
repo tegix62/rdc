@@ -12,7 +12,7 @@ import type {Layout} from '../../src/lib/layout/types'
 import {GREY, INK, typeStyles} from '../../src/lib/layout/render'
 import {layoutLattice} from '../lib/layoutsModel'
 import {measureFromDom} from '../lib/measureDom'
-import {addBoxAt, bakeView, deleteBox, dragUnit, ensureIds, pinItem, pinsKeepTaking, unpinItem} from '../lib/postLayoutOps'
+import {addBoxAt, bakeView, deleteBox, dragUnit, ensureIds, needsConfirm, pinItem, pinsKeepTaking, unpinItem} from '../lib/postLayoutOps'
 import {PAPER, btn, label} from '../tools/ui'
 
 /*
@@ -201,10 +201,46 @@ export const PostLayoutView: UserViewComponent = (props) => {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [selected])
+  /* Steps taken, newest last: the post's layoutSpec as it was before each one */
+  const history = useRef<unknown[]>([])
+  const [depth, setDepth] = useState(0)
+  useEffect(() => { history.current = []; setDepth(0) }, [publishedId])
   const save = (next: Layout) => {
     if (patch.disabled) return
+    history.current.push(layoutSpec)
+    setDepth(history.current.length)
     patch.execute([{set: {layoutSpec: serializeLayout(next)}}])
   }
+  const undo = () => {
+    if (patch.disabled || !history.current.length) return
+    const before = history.current.pop()
+    setDepth(history.current.length)
+    setSelected(null)
+    patch.execute([before === undefined ? {unset: ['layoutSpec']} : {set: {layoutSpec: before}}])
+  }
+  /* The layouts kept in the Layouts tool, to put on this post */
+  const [kept, setKept] = useState<{_id: string; title?: string; spec?: string}[]>([])
+  useEffect(() => {
+    let live = true
+    Promise.resolve(client.fetch<{_id: string; title?: string; spec?: string}[]>('*[_type == "layout" && !(_id in path("drafts.**"))] | order(_createdAt asc){_id, title, spec}'))
+      .then((rows) => { if (live) setKept((rows ?? []).filter((r) => typeof r.spec === 'string')) })
+      .catch(() => undefined)
+    return () => { live = false }
+  }, [client])
+  const choose = (id: string) => {
+    const row = kept.find((k) => k._id === id)
+    const lay = row ? parsePostLayout(row.spec) : null
+    if (!lay) return
+    if (needsConfirm(typeof layoutSpec === 'string' ? layoutSpec : undefined, lay) && !window.confirm('This post\'s layout has been arranged. Replace it? Pins are dropped.')) return
+    setSelected(null)
+    save(lay)
+  }
+  const picker = kept.length > 0 && (
+    <select data-picker value="" onChange={(e) => choose(e.target.value)} style={{...btn(false), marginLeft: 16, appearance: 'auto'}}>
+      <option value="">Layout…</option>
+      {kept.map((k) => <option key={k._id} value={k._id}>{k.title || k._id}</option>)}
+    </select>
+  )
   const add = (kind: 'text' | 'image') => {
     if (!layout) return
     const m = measureFromDom(layoutLattice(layout).unitPx, typeStyles('site'))
@@ -326,13 +362,17 @@ export const PostLayoutView: UserViewComponent = (props) => {
   return (
     <div ref={pane} style={{padding: '16px 0', boxSizing: 'border-box', width: '100%'}}>
       {!layoutSpec ? (
-        <div style={{...label, width: 'auto'}}>Put a layout on this post from Layouts (Use on post).</div>
+        <div style={{display: 'flex', alignItems: 'center'}}>
+          <button style={{...btn(false), marginRight: 16}} onClick={toForm}>Form</button>
+          {picker || <div style={{...label, width: 'auto'}}>No kept layouts yet. Make one in Layouts.</div>}
+        </div>
       ) : !layout ? (
         <div style={{...label, width: 'auto'}}>This post's layout could not be read.</div>
       ) : (
       <>
       <div style={{display: 'flex', alignItems: 'center', marginBottom: 8, position: 'sticky', top: 0, zIndex: 5, background: PAPER, padding: '4px 0'}}>
         <button style={{...btn(false), marginRight: 16}} onClick={toForm}>Form</button>
+        <button disabled={depth === 0} style={{...btn(false, depth === 0), marginRight: 16}} onClick={undo}>Undo</button>
         <button style={btn(mode === 'boxes')} onClick={() => setMode('boxes')}>Boxes</button>
         <button style={btn(mode === 'content')} onClick={() => { setMode('content'); setSelected(null) }}>Content</button>
         {mode === 'content' && (
@@ -344,6 +384,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
             <button style={btn(false)} onClick={() => add('image')}>+ Picture</button>
             <button disabled={selected === null} style={btn(false, selected === null)} onClick={remove}>Delete</button>
             <button style={{...btn(free), marginLeft: 16}} onClick={() => setFree(!free)}>Free</button>
+            {picker}
           </>
         )}
       </div>

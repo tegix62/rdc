@@ -39,3 +39,39 @@ export function deleteBox(layout: Layout, index: number): Layout {
   if (index < 0 || index >= layout.boxes.length) return layout
   return removeBox(bakeView(layout), index)
 }
+
+/** Every box gets a short id (b1, b2, ...) if it has none; ids it has are kept. A pin names its box by this id. */
+export function ensureIds(layout: Layout): Layout {
+  if (layout.boxes.every((b) => b.id)) return layout
+  const used = new Set(layout.boxes.flatMap((b) => (b.id ? [b.id] : [])))
+  let n = 0
+  const next = () => { let id: string; do id = `b${++n}`; while (used.has(id)); used.add(id); return id }
+  return {...layout, boxes: layout.boxes.map((b) => (b.id ? b : {...b, id: next()}))}
+}
+
+/** Keep this body item in that box (replacing any earlier pin of the item). The caller makes sure the box has an id (ensureIds). */
+export function pinItem(layout: Layout, key: string, boxId: string): Layout {
+  return {...layout, pins: {...layout.pins, [key]: boxId}}
+}
+
+/** Let this body item flow again; the last pin gone leaves no pins field. */
+export function unpinItem(layout: Layout, key: string): Layout {
+  if (!layout.pins || !(key in layout.pins)) return layout
+  const {[key]: _gone, ...rest} = layout.pins
+  const out: Layout = {...layout, pins: rest}
+  if (!Object.keys(rest).length) delete out.pins
+  return out
+}
+
+/**
+ * What drags as one piece. A paragraph alone; a heading with the paragraph after it (a box never ends
+ * on a heading); a whole list (a box never ends inside one). Returns the _key of the unit's first block,
+ * which is the one to pin. A picture, or a key not in the body, is its own unit.
+ */
+export function dragUnit(body: any[], key: string): string {
+  let i = body.findIndex((b) => b?._key === key)
+  if (i < 0 || body[i]?._type !== 'block') return key
+  while (i > 0 && body[i].listItem && body[i - 1]?._type === 'block' && body[i - 1].listItem) i--
+  while (i > 0 && body[i - 1]?._type === 'block' && /^h[1-6]$/.test(body[i - 1].style ?? '')) i--
+  return body[i]._key ?? key
+}

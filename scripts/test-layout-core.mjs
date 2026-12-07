@@ -890,5 +890,47 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('addBoxAt on a mirrored layout bakes the view first', !!mm && mm.mirror === undefined)
 }
 
+/* Layout view: box ids and pins in the saved format */
+{
+  const base = L.deal({
+    lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
+    measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2},
+  })
+  const throws = (l) => { try { L.parseLayout(JSON.stringify(l)); return false } catch { return true } }
+  const withIds = L.ensureIds(base)
+  const ids = withIds.boxes.map((b) => b.id)
+  check('ensureIds gives every box its own id', ids.every((x) => typeof x === 'string') && new Set(ids).size === ids.length)
+  check('ensureIds leaves its argument alone', base.boxes.every((b) => b.id === undefined))
+  const half = {...base, boxes: base.boxes.map((b, i) => (i === 0 ? {...b, id: 'keep'} : b))}
+  const again = L.ensureIds(half)
+  check('ensureIds keeps an id a box already has and still makes the rest distinct', again.boxes[0].id === 'keep' && new Set(again.boxes.map((b) => b.id)).size === again.boxes.length)
+  check('ensureIds on a layout that has them all is the same layout', same(L.ensureIds(withIds), withIds))
+  const pinned = L.pinItem(withIds, 'p3', ids[2])
+  const round = L.parseLayout(L.serializeLayout(pinned))
+  check('a layout with ids and pins is saved and read back whole', same(round.pins, {p3: ids[2]}) && same(round.boxes.map((b) => b.id), ids))
+  check('pinItem replaces an earlier pin of the same item', same(L.pinItem(pinned, 'p3', ids[3]).pins, {p3: ids[3]}))
+  check('pinItem leaves its argument alone', withIds.pins === undefined)
+  check('unpinItem removes that pin only', same(L.unpinItem(L.pinItem(pinned, 'p4', ids[1]), 'p3').pins, {p4: ids[1]}))
+  check('unpinItem of the last pin leaves no pins field', L.unpinItem(pinned, 'p3').pins === undefined)
+  check('a layout read back with no pins has none', L.parseLayout(L.serializeLayout(base)).pins === undefined)
+  check('pins that are not an object are refused', throws({...withIds, pins: ['p3']}) && throws({...withIds, pins: 'p3'}))
+  check('a pin to something that is not a string id is refused', throws({...withIds, pins: {p3: 4}}) && throws({...withIds, pins: {p3: 'has space'}}))
+  check('a box id that fails the pattern is refused', throws({...withIds, boxes: withIds.boxes.map((b, i) => (i === 0 ? {...b, id: 'No Good!'} : b))}))
+  check('two boxes with one id are refused', throws({...withIds, boxes: withIds.boxes.map((b) => ({...b, id: 'same'}))}))
+  check('a pin that looks like an asset is refused (key)', throws({...withIds, pins: {'image-abc123-100x100-jpg': ids[0]}}))
+  check('a box id that looks like an asset is refused', throws({...withIds, boxes: withIds.boxes.map((b, i) => (i === 0 ? {...b, id: 'image-abc123'} : b))}))
+  check('too many pins are refused', throws({...withIds, pins: Object.fromEntries(Array.from({length: 201}, (_, i) => ['k' + i, ids[0]]))}))
+
+  const blk = (key, style = 'normal', extra = {}) => ({_type: 'block', _key: key, style, markDefs: [], children: [{_type: 'span', _key: key + 's', text: key, marks: []}], ...extra})
+  const li = (key) => blk(key, 'normal', {listItem: 'bullet', level: 1})
+  const body = [blk('a'), blk('h', 'h2'), blk('b'), {_type: 'image', _key: 'i1'}, li('l1'), li('l2'), li('l3'), blk('c')]
+  check('dragUnit: a paragraph is its own unit', L.dragUnit(body, 'a') === 'a' && L.dragUnit(body, 'c') === 'c')
+  check('dragUnit: a heading and the paragraph after it are one unit, the heading\'s', L.dragUnit(body, 'h') === 'h' && L.dragUnit(body, 'b') === 'h')
+  check('dragUnit: a list is one unit, its first item', L.dragUnit(body, 'l1') === 'l1' && L.dragUnit(body, 'l2') === 'l1' && L.dragUnit(body, 'l3') === 'l1')
+  check('dragUnit: a picture is its own unit', L.dragUnit(body, 'i1') === 'i1')
+  check('dragUnit: an unknown key is returned as it came', L.dragUnit(body, 'nope') === 'nope')
+  check('dragUnit: a paragraph after a list is not part of it', L.dragUnit(body, 'c') === 'c')
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

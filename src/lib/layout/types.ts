@@ -23,12 +23,14 @@ export interface Box {
   tcols?: number                                           // text: columns of type inside the box (the lattice columns it spans, when they are wide enough)
   locked?: boolean                                         // held in place while the rest is rerolled
   off?: boolean                                            // deliberately off the lattice (Loose >= 0.6)
+  id?: string                                              // a short name, given when something in a post is pinned to this box (a post's own layout)
 }
 export interface Layout {
   v: 1; latticeId: string; latticeDef?: LatticeSpec; frames?: Layout[]; seed: number; loose: number; amount: TextAmount
   inventory: Inventory; boxes: Box[]; headerUnits: number; heightUnits: number
   unplaced: Partial<Record<Kind, number>>
   mirror?: boolean; flip?: boolean                         // how a kept layout is viewed; the boxes stay as dealt
+  pins?: Record<string, string>                            // a post's own layout: body item _key -> box id; content kept in a box while the rest flows. Keys and ids only, never an asset.
 }
 export interface Measure {   // injected so the dealer is testable in Node; the Studio implements it with real text
   textRows(widthUnits: number, cols: number, amount: TextAmount, seed: number): number

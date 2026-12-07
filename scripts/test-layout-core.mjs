@@ -751,6 +751,20 @@ console.log('\nall passed')
   check('too little text: the spare text box stays empty and the picture still lands in its picture box', short.cells.some((x) => x.piece.items[0]._key === 'pic' && x.style.startsWith('grid-column:1/span 52;grid-row:21')) && short.rest.length === 0, JSON.stringify(short.cells.map((x) => [x.piece.items[0]._key, x.style])))
 }
 
+/* Blog posts: the unused tail of a text box shrinks, a picture's rows and the gaps keep the layout's shape */
+{
+  const box = (kind, x, y, w, h) => ({id: `${kind}${x}${y}`, kind, x, y, w, h})
+  const lay = {latticeId: 'post', heightUnits: 60, mirror: false, flip: false, boxes: [box('image', 0, 0, 20, 10), box('text', 22, 4, 30, 40)]}
+  const rows = L.gridRows(L.placedBoxes(lay).boxes, 0).split(' minmax').length
+  const r = L.postCells(lay, [{_type: 'image', _key: 'i'}, {_type: 'block', _key: 'b', style: 'normal', children: [{_type: 'span', text: 'x'}]}]).rows
+  const list = r.replace(/minmax\(calc\(100cqw \/ var\(--units\)\), auto\)/g, 'K').replace(/minmax\(0, auto\)/g, 'S').split(' ').join('')
+  check('rows: kept down to the last picture, then only-text rows shrink', list === 'K'.repeat(10) + 'S'.repeat(34), list)
+  const gap = {...lay, boxes: [box('image', 0, 0, 20, 10), box('text', 22, 20, 30, 10)]}
+  const g = L.gridRows(L.placedBoxes(gap).boxes, 0).replace(/minmax\(calc\(100cqw \/ var\(--units\)\), auto\)/g, 'K').replace(/minmax\(0, auto\)/g, 'S').split(' ').join('')
+  check('rows: the gap between a picture and later text keeps its height', g === 'K'.repeat(20) + 'S'.repeat(10), g)
+  check('rows: no text boxes below pictures means no shrinking', L.gridRows([box('image', 0, 0, 20, 10)], 0).split('S').length === 1 && !/minmax\(0/.test(L.gridRows([box('image', 0, 0, 20, 10)], 0)))
+}
+
 /* Blog posts: putting a kept layout on a post made by the first Make post draft (no Next box lines, a Heading block first) */
 {
   const lay = L.deal({lattice: L.LATTICES.post, inventory: {head: 1, text: 4, image: 5, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some', measure})

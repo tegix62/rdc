@@ -102,7 +102,7 @@ export function shareText(pieces: Piece[], areas: number[]): Piece[] | null {
 }
 
 /** Cells (a piece and the grid placement for its box), the pieces left over, and the grid's width in units. */
-export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: Piece[]; units: number} {
+export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: Piece[]; units: number; rows: string} {
   const {boxes, units} = placedBoxes(layout)
   const pieces = postPieces(body)
   const top = boxes.length ? Math.min(...boxes.map((b) => b.y)) : 0
@@ -127,5 +127,23 @@ export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: 
     }
     i = j
   }
-  return {cells, rest: pieces.slice(p), units}
+  return {cells, rest: pieces.slice(p), units, rows: gridRows(boxes, top)}
+}
+
+/*
+  The grid's rows. Every row is at least a unit tall, so a layout keeps its
+  shape. Below the last picture, though, a row that only text covers may shrink
+  to the words in it: a text box sized for a lot of text, holding a little,
+  would otherwise leave a tall blank at the bottom of the post.
+*/
+export function gridRows(boxes: Box[], top: number): string {
+  const keep = 'minmax(calc(100cqw / var(--units)), auto)'
+  const end = Math.max(0, ...boxes.map((b) => b.y + b.h)) - top
+  const lastPicture = Math.max(0, ...boxes.filter((b) => b.kind !== 'text').map((b) => b.y + b.h - top))
+  const rows: string[] = []
+  for (let r = 0; r < end; r++) {
+    const textOnly = r >= lastPicture && boxes.some((b) => b.y - top <= r && r < b.y - top + b.h)
+    rows.push(textOnly ? 'minmax(0, auto)' : keep)
+  }
+  return rows.join(' ')
 }

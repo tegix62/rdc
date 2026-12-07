@@ -128,6 +128,19 @@ if (shaped) {
   await phone.close()
 }
 
+/*
+  The baseline guards the row's structure and styling, not where pictures are
+  served from or what the preview's trials do to a heading's letters. Both
+  drifted on purpose (pictures moved to their own address; the optical-margin
+  trial wraps a heading's first letter in a span), so they are taken out of
+  both sides before comparing.
+*/
+const plain = (html) =>
+  html == null ? html : html
+    .replace(/\s(?:src|srcset|sizes)="[^"]*"/g, '')
+    .replace(/<span class="om[^"]*">([^<]*)<\/span>/g, '$1')
+const same = (a, b) => plain(a) === plain(b)
+
 let baseline = {}
 try {
   baseline = JSON.parse(readFileSync(BASELINE, 'utf8'))
@@ -136,7 +149,7 @@ try {
 }
 for (const h of IMAGE_ROWS) {
   if (!(h in baseline)) continue
-  check(`unchanged: ${h}`, (await rowHtml(h)) === baseline[h])
+  check(`unchanged: ${h}`, same(await rowHtml(h), baseline[h]))
 }
 
 await browser.close()

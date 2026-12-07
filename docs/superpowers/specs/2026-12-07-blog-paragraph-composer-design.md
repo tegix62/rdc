@@ -1,0 +1,68 @@
+# Blog paragraph composer: design
+
+**Status:** approved approach (2026-12-07). Short design, small project.
+
+## Intent
+
+Chris wants blog posts set with the care that InDesign's paragraph composer gives, without a gimmick, without hurting SEO, and without changing how he writes in Studio. It is automatic: no button, no per-post setting. It ships as a **preview-only trial** and goes live only if Chris compares real posts side by side and finds it better than what the browser does now.
+
+## Goals
+
+- Ragged right, with a better rag: line breaks chosen for the whole paragraph at once, not line by line.
+- Hyphenation by rule, used only where it improves the rag.
+- The page's HTML, copy, find-in-page, screen readers and search engines all see the same text as today.
+- With the script off, failed or not yet run, the post looks exactly as it does now.
+
+## Non-goals
+
+- Justification. Ragged right is the default; a "Justified" paragraph style in the editor can come later if Chris asks for it.
+- Letter-spacing or glyph scaling ranges.
+- Headings (they already use `text-wrap: balance`, and the optical margin trial), captions, lists and blockquotes. Paragraphs only, for now.
+- Anything outside blog posts.
+
+## Anti-goals (a failure even if it works)
+
+- Text that visibly jumps after it is on screen.
+- Lines that overflow their box or wrap differently from what was composed.
+- Any change to the stored post or to Studio.
+
+## Approaches considered
+
+1. **Compose in the browser** (picked). After fonts load, measure each paragraph with the real font at its real width, choose breaks for the whole paragraph, lock them in, and redo the work when the width changes. Correct at any width and zoom.
+2. **Compose at build time** for the desktop measure. No script, no settling, but only right at exactly one width and with exactly the right font; zoom, a font fallback or a slightly different width breaks it. Rejected as unreliable.
+3. **CSS only**, which is today: `text-wrap: pretty`, `hyphens: auto`. Browsers differ in how much of a paragraph they consider, and none take rules. This is the baseline the trial is judged against.
+
+## The design
+
+- **Where:** `.blog-article .prose p`, including paragraphs inside a post's layout cells. All widths, phones included.
+- **When:** after `document.fonts.ready`; again, debounced, when a paragraph's width changes (a `ResizeObserver` on the prose containers).
+- **Measuring:** a canvas context set to the paragraph's computed font (family, size, weight, style) and letter-spacing. To allow for what canvas does not see (ligatures, oldstyle figures), lines are composed to a target a little under the measured width.
+- **Composer:** Knuth–Plass over the paragraph's words and hyphenation points, for ragged right.
+  - A line's cost is the square of its shortfall from the measure; no line may exceed the measure.
+  - The last line costs nothing for its shortfall, but a last line of a single short word is penalised.
+  - Hyphens cost extra; two hyphenated lines in a row cost more; a third is not allowed.
+- **Hyphenation rules** (Liang patterns, US English, from the `hyphen` package, ISC):
+  - only words of 6 or more letters;
+  - at least 3 letters before the hyphen and 3 after it;
+  - no hyphen in a capitalised word;
+  - no hyphen on the last line;
+  - at most 2 hyphenated lines in a row.
+- **Locking the breaks without changing the structure:**
+  - inside a line, spaces become no-break spaces;
+  - at a chosen hyphen, a soft hyphen goes in;
+  - spaces at chosen breaks stay ordinary;
+  - the paragraph gets `hyphens: manual`.
+  - Text nodes are edited in place, so links and emphasis are untouched. The original text is kept, to restore it before recomposing.
+- **Guard:** after setting a paragraph, check that its line count matches the plan and that nothing overflows. If either fails, restore that paragraph to its original text.
+- **Trial switch:** the script is included only when `PUBLIC_IS_PREVIEW` is `"true"`, the same way the optical margin trial is gated. The live site does not load it.
+- **Settling:** the work is done before a paragraph fades in where possible. Posts already reveal `.prose` on scroll, which hides most of it. Anything already on screen is set once, after fonts load.
+
+## Left to the builder
+
+- Exact penalty values and the safety margin under the measured width. Tune them on real posts and show Chris before and after.
+- Whether a paragraph that is not visible yet is composed lazily or all at once.
+- How the before/after comparison is shown to Chris, for example a screenshot pair of the same paragraphs.
+
+## Costs
+
+About 22 KB of compressed patterns plus a few KB of script, on the preview site only during the trial. The work reruns on resize.

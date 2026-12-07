@@ -1,0 +1,26 @@
+---
+/*
+  PARAGRAPH COMPOSER - A PREVIEW-ONLY TRIAL.
+
+  Sets blog post paragraphs ragged right with breaks chosen for the whole
+  paragraph and hyphenation by rule, the way InDesign's paragraph composer
+  does (src/lib/compose/; design in
+  docs/superpowers/specs/2026-12-07-blog-paragraph-composer-design.md).
+  The HTML is untouched: before this runs, or if it cannot set a paragraph
+  cleanly, the browser sets it exactly as it always has.
+
+  Rendered only on the preview build (PUBLIC_IS_PREVIEW), until Chris
+  compares real posts and decides. To remove it: delete this file and its
+  one line in src/pages/blog/[slug].astro, then src/lib/compose/ and the
+  `hyphen` dependency.
+*/
+---
+
+<script>
+  import { startComposer } from '../lib/compose/run';
+  import { hyphenateSync } from 'hyphen/en-us';
+
+  // After the fonts are in, so every width is measured in the real face.
+  const start = () => startComposer('.blog-article .prose p', hyphenateSync);
+  (document.fonts?.ready ?? Promise.resolve()).then(start, start);
+</script>

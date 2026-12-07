@@ -24,6 +24,8 @@ export function bodyRuns(body: unknown): BodyRun[] {
   const runs: BodyRun[] = [];
   for (const item of body) {
     if (!item || typeof item !== 'object' || typeof item._type !== 'string') continue;
+    // A layout's "Next box" line means nothing in one column.
+    if (item._type === 'boxBreak') continue;
     const kind = PROSE.has(item._type) ? 'prose' : 'blocks';
     const last = runs[runs.length - 1];
     if (last && last.kind === kind) last.items.push(item);

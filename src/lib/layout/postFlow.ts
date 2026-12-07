@@ -1,0 +1,233 @@
+import type {Box, Layout} from './types'
+import {parseLayout} from './spec'
+import {LATTICES} from './lattices'
+
+/*
+  A post written on a layout. The body is still an ordinary list of blocks.
+  Pictures and embeds go to the layout's picture boxes, text goes to its text
+  boxes (see postCells for how), both in reading order (top to bottom, then
+  left to right); head boxes are skipped because the post's own title is the
+  head, and sketches have no place in a post. Whatever does not fit flows
+  below the grid as usual.
+*/
+export interface Piece {kind: 'prose' | 'blocks'; items: any[]}
+export interface Cell {piece: Piece; style: string}
+
+const PICTURE = new Set(['image', 'embed'])
+
+export function postPieces(body: unknown): Piece[] {
+  if (!Array.isArray(body)) return []
+  const out: Piece[] = []
+  let text: Piece | null = null
+  for (const item of body) {
+    if (!item || typeof item !== 'object' || typeof item._type !== 'string') continue
+    if (item._type === 'boxBreak') { text = null; continue }
+    if (item._type === 'block') {
+      if (!text) { text = {kind: 'prose', items: []}; out.push(text) }
+      text.items.push(item)
+    } else {
+      text = null
+      out.push({kind: PICTURE.has(item._type) ? 'prose' : 'blocks', items: [item]})
+    }
+  }
+  return out
+}
+
+export function parsePostLayout(spec: unknown): Layout | null {
+  if (typeof spec !== 'string' || !spec) return null
+  try { return parseLayout(spec) } catch { return null }
+}
+
+/** The boxes a post fills (text, pictures, video), as seen (mirror and flip applied), in reading order. */
+export function placedBoxes(layout: Layout): {boxes: Box[]; units: number} {
+  const units = LATTICES[layout.latticeId]?.widthUnits ?? layout.latticeDef?.widthUnits ?? 52
+  const boxes = layout.boxes.filter((b) => b.kind === 'text' || b.kind === 'image' || b.kind === 'video').map((b) => ({
+    ...b,
+    x: layout.mirror ? units - b.x - b.w : b.x,
+    y: layout.flip ? layout.heightUnits - b.y - b.h : b.y,
+  })).sort((a, b) => a.y - b.y || a.x - b.x)
+  return {boxes, units}
+}
+
+/*
+  A run of text boxes next to each other in reading order shares the text
+  between them, the way threaded frames do in InDesign but a paragraph at a
+  time: each box gets a share of the words close to its share of the run's
+  area. A box never ends on a heading or in the middle of a list, and a Next
+  box line still decides where a box ends. Boxes grow to fit, so a share a
+  little too big makes a box a little taller, never cuts text off.
+*/
+const isText = (p: Piece) => p.items.every((i) => i?._type === 'block')
+/* Characters a reader sees. The preview build hides click-to-edit data in zero-width characters inside every span; they take no room. */
+export const visibleLength = (b: any): number =>
+  (Array.isArray(b?.children) ? b.children : []).reduce((n: number, c: any) => n + (typeof c?.text === 'string' ? c.text.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').length : 0), 0)
+const weight = (b: any) => 40 + visibleLength(b)
+const HEADING = /^h[1-6]$/
+
+/** The text pieces of a run, cut into exactly one piece per area, or null if they cannot be. */
+export function shareText(pieces: Piece[], areas: number[]): Piece[] | null {
+  const blocks = pieces.flatMap((p) => p.items)
+  const forced = new Set<number>()
+  let at = 0
+  for (const p of pieces) { if (at) forced.add(at); at += p.items.length }
+  const n = blocks.length
+  const k = areas.length
+  if (n < k) return null
+  // May a box end just before block i?
+  const cut = (i: number) => i === 0 || i === n || forced.has(i) ||
+    (!HEADING.test(blocks[i - 1].style ?? '') && !(blocks[i - 1].listItem && blocks[i].listItem))
+  const w = blocks.map(weight)
+  const total = w.reduce((a, b) => a + b, 0)
+  const area = areas.reduce((a, b) => a + b, 0)
+  const sum = [0]
+  w.forEach((x, i) => sum.push(sum[i] + x))
+  // best[j][i]: the least cost of putting the first i blocks into the first j boxes.
+  const best = Array.from({length: k + 1}, () => new Array(n + 1).fill(Infinity))
+  const from = Array.from({length: k + 1}, () => new Array(n + 1).fill(-1))
+  best[0][0] = 0
+  for (let j = 1; j <= k; j++) {
+    const target = (total * areas[j - 1]) / area
+    for (let i = j; i <= n; i++) {
+      if (!cut(i)) continue
+      for (let a = i - 1; a >= j - 1; a--) {
+        if (a < i - 1 && forced.has(a + 1)) break // a Next box line inside this box: no earlier start can work
+        if (!cut(a) || best[j - 1][a] === Infinity) continue
+        const c = best[j - 1][a] + (sum[i] - sum[a] - target) ** 2
+        if (c < best[j][i]) { best[j][i] = c; from[j][i] = a }
+      }
+    }
+  }
+  if (best[k][n] === Infinity) return null
+  const out: Piece[] = []
+  for (let j = k, i = n; j > 0; i = from[j][i], j--) out.unshift({kind: 'prose', items: blocks.slice(from[j][i], i)})
+  return out
+}
+
+/*
+  Which piece goes in which box is decided by kind, not by position: pictures
+  (and embeds, and any other block) go to the layout's picture boxes in reading
+  order, and all the text goes to its text boxes, shared out by area. So a post
+  can be put on any layout, whatever order it was written in or whatever layout
+  it was first made for. What does not fit flows below the grid: pictures past
+  the last picture box, and text pieces (Next box lines) past the last text box.
+  A picture box with no picture, or a text box with no text, stays empty.
+*/
+/*
+  The body sorted by kind: text blocks in groups that only a Next box line
+  separates (a picture between two paragraphs does not split them), and
+  everything else as pieces of their own. `order` is where each came from in
+  the body, to put leftovers back in writing order.
+*/
+function sortedPieces(body: unknown): {texts: Piece[]; media: Piece[]; order: Map<Piece, number>} {
+  const texts: Piece[] = []
+  const media: Piece[] = []
+  const order = new Map<Piece, number>()
+  if (!Array.isArray(body)) return {texts, media, order}
+  let text: Piece | null = null
+  for (const item of body) {
+    if (!item || typeof item !== 'object' || typeof item._type !== 'string') continue
+    if (item._type === 'boxBreak') { text = null; continue }
+    if (item._type === 'block') {
+      if (!text) { text = {kind: 'prose', items: []}; texts.push(text); order.set(text, order.size) }
+      text.items.push(item)
+    } else {
+      const piece: Piece = {kind: PICTURE.has(item._type) ? 'prose' : 'blocks', items: [item]}
+      media.push(piece)
+      order.set(piece, order.size)
+    }
+  }
+  return {texts, media, order}
+}
+
+/** Cells (a piece and the grid placement for its box), the pieces left over, and the grid's width in units. */
+export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: Piece[]; units: number; rows: string} {
+  const {boxes, units} = placedBoxes(layout)
+  const {texts, media, order} = sortedPieces(body)
+  const top = boxes.length ? Math.min(...boxes.map((b) => b.y)) : 0
+  const textBoxes = boxes.filter((b) => b.kind === 'text')
+  const mediaBoxes = boxes.filter((b) => b.kind !== 'text')
+  const at = new Map<Box, Piece>()
+  const left = new Set<Piece>(media.slice(mediaBoxes.length))
+  mediaBoxes.forEach((b, i) => { if (media[i]) at.set(b, media[i]) })
+  const blocks = texts.reduce((n, t) => n + t.items.length, 0)
+  const k = Math.min(textBoxes.length, blocks)
+  const use = textBoxes.slice(0, k)
+  const shared = k && texts.length <= k ? shareText(texts, use.map((b) => b.w * b.h)) : null
+  if (shared) shared.forEach((piece, i) => at.set(use[i], piece))
+  else {
+    // More pieces than boxes (Next box lines): one piece to a box, the rest below.
+    texts.slice(0, textBoxes.length).forEach((piece, i) => at.set(textBoxes[i], piece))
+    texts.slice(textBoxes.length).forEach((piece) => left.add(piece))
+  }
+  const firstDrawn = boxes.find((b) => at.has(b))
+  // Every box takes part in the fitting, an empty one at no height, so what sat below it closes up to where it was.
+  const fitted = fitHeights(boxes, (b) => (!at.has(b) ? 0 : b.kind === 'text' ? textRows(at.get(b)!, b.w, units, b === firstDrawn) : b.h), top)
+  const cells: Cell[] = boxes.flatMap((b, i) => at.has(b) ? [{
+    piece: at.get(b)!,
+    style: `grid-column:${b.x + 1}/span ${b.w};grid-row:${fitted[i].y + 1}/span ${fitted[i].h}`,
+  }] : [])
+  return {cells, rest: [...left].sort((a, b) => order.get(a)! - order.get(b)!), units}
+}
+
+/*
+  The layout adapts to the words. A text box is as tall as its text needs, not
+  as tall as it was drawn: less text and the box is shorter, more and it is
+  taller. Boxes are then closed up or pushed down to follow, keeping a share of each gap
+  the layout had between a box and the one above it (GAP_SCALE). Pictures keep their size.
+  A box with nothing in it is not drawn; it counts as no height, so what sat below it closes up to where it was.
+
+  The height is an estimate (the real text is measured by the browser, not
+  here), made from the characters in each block at the article's width and
+  the site's reading type. The grid's rows still grow if the text turns out
+  taller, so a low estimate costs a little blank elsewhere, never overflow.
+*/
+const ARTICLE_PX = 832 // 52rem, the article column
+const CHAR = 0.47 // average character width, in ems, spaces included
+const LINE = 28 // reading line height at 1rem body and 1.75 leading
+const LEDE_LINE = 24 // the post's opening paragraph is set tighter
+const PARAGRAPH = 41 // space after a paragraph
+const HEADING_LINE = 19.2 // a heading is one body size, set tight
+const HEADING_AFTER = 8
+const HEADING_BEFORE = 64 // space above a heading, which replaces the paragraph's own space above it
+
+/** `opening`: this box holds the post's opening paragraph, which the page styles as a lede. */
+export function textRows(piece: Piece, widthUnits: number, units: number, opening = false): number {
+  const unit = ARTICLE_PX / units
+  const width = Math.max(1, widthUnits * unit)
+  let px = 0
+  piece.items.forEach((b, i) => {
+    const lines = Math.max(1, Math.ceil((visibleLength(b) * CHAR * 16) / width))
+    if (HEADING.test(b.style ?? '')) px += (i > 0 ? HEADING_BEFORE - PARAGRAPH : 0) + lines * HEADING_LINE + HEADING_AFTER
+    else px += lines * (opening && i === 0 ? LEDE_LINE : LINE) + (b.listItem ? 8 : PARAGRAPH)
+  })
+  const last = piece.items[piece.items.length - 1]
+  if (last && HEADING.test(last.style ?? '')) px += PARAGRAPH - HEADING_AFTER // so the shared subtraction below leaves it right
+  px -= PARAGRAPH // nothing follows the last block
+  return Math.max(2, Math.ceil(px / unit) + 1)
+}
+
+/** Each box's row and height after fitting: `height(b)` is its wanted height; boxes keep GAP_SCALE of the gap they had to the box above. */
+/*
+  How much of each vertical gap the layout drew is kept on the page. Gaps drawn
+  for a tool canvas read as large on a long page; half keeps the composition
+  and loses the dead bands. 1 gives the layout exactly as drawn. Sideways gaps
+  are the layout's columns and are never scaled.
+*/
+export const GAP_SCALE = 0.5
+
+export function fitHeights(boxes: Box[], height: (b: Box) => number, top: number): {y: number; h: number}[] {
+  const out = boxes.map((b) => ({y: b.y - top, h: height(b)}))
+  boxes.forEach((b, i) => {
+    let y = Math.round((b.y - top) * GAP_SCALE)
+    let found = false
+    for (let j = 0; j < i; j++) {
+      const a = boxes[j]
+      if (a.y + a.h > b.y || a.x + a.w <= b.x || b.x + b.w <= a.x) continue // not above, or not in the same columns
+      const wanted = out[j].y + out[j].h + Math.round((b.y - (a.y + a.h)) * GAP_SCALE)
+      y = found ? Math.max(y, wanted) : wanted
+      found = true
+    }
+    out[i].y = y
+  })
+  return out
+}

@@ -23,7 +23,7 @@ await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'core.mjs')
 await build({
   stdin: {
-    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './src/lib/layout/exportCss.ts'; export * from './src/lib/layout/toPost.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts';`,
+    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './src/lib/layout/exportCss.ts'; export * from './src/lib/layout/toPost.ts'; export * from './src/lib/layout/postFlow.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts';`,
     resolveDir: root, loader: 'ts',
   },
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
@@ -694,6 +694,112 @@ console.log('\nall passed')
   const lay = L.deal({lattice: L.LATTICES.post, inventory: {head: 1, text: 4, image: 5, video: 0, sketches: 0}, seed: 3, loose: 0, amount: 'some', measure})
   const body = L.layoutToPostBody(lay)
   const keys = new Set(body.map((b) => b._key))
-  check('a layout becomes one post block per piece, with unique keys', body.length === lay.boxes.filter((b) => ['head', 'text', 'image', 'video'].includes(b.kind)).length && keys.size === body.length)
+  check('a layout becomes one post block per piece (head skipped), with unique keys', body.filter((b) => b._type !== 'boxBreak').length === lay.boxes.filter((b) => ['text', 'image', 'video'].includes(b.kind)).length && keys.size === body.length)
   check('the post body holds placeholders only', !/image-|cdn\.sanity|blob:|asset/.test(JSON.stringify(body)))
+}
+
+/* Blog posts: a post placed on its layout */
+{
+  const lay = L.deal({lattice: L.LATTICES.post, inventory: {head: 1, text: 4, image: 5, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some', measure})
+  const blk = (t, style = 'normal') => ({_type: 'block', _key: t, style, children: [{_type: 'span', text: t}]})
+  const img = (k) => ({_type: 'image', _key: k})
+  const pieces = L.postPieces([blk('a'), blk('b', 'h2'), blk('c'), img('i1'), img('i2'), blk('d'), {_type: 'gridSection', _key: 'g'}])
+  check('a run of text is one piece, each picture is one, a block is one', pieces.length === 5 && pieces[0].items.length === 3 && pieces[3].items[0]._key === 'd' && pieces[4].kind === 'blocks')
+  const split = L.postPieces([blk('a'), {_type: 'boxBreak', _key: 'x'}, blk('b')])
+  check('a Next box line splits two runs of text', split.length === 2 && split[1].items[0]._key === 'b')
+  const body = L.layoutToPostBody(lay)
+  const {cells, rest, units} = L.postCells(lay, body)
+  const boxes = lay.boxes.filter((b) => b.kind !== 'head')
+  check('a draft made from a layout fills every box, in reading order, with nothing left over', units === 52 && cells.length === boxes.length && rest.length === 0)
+  const sorted = [...boxes].sort((a, b) => a.y - b.y || a.x - b.x)
+  const kindsMatch = sorted.every((b, i) => (b.kind === 'text') === (cells[i].piece.items[0]._type === 'block'))
+  check('text lands in text boxes and pictures in picture boxes', kindsMatch, JSON.stringify(sorted.map((b) => b.kind)))
+  check('placement is a grid area per box', /^grid-column:\d+\/span \d+;grid-row:1\/span \d+$/.test(cells[0].style), cells[0].style)
+  const mlay = {...lay, mirror: true, flip: true}
+  const mir = L.postCells(mlay, L.layoutToPostBody(mlay))
+  const mboxes = L.placedBoxes(mlay).boxes
+  check('a mirrored and flipped layout places boxes as seen, text still in text boxes', mir.cells.length === cells.length && mir.cells.some((c, i) => c.style !== cells[i].style) && mboxes.every((b, i) => (b.kind === 'text') === (mir.cells[i].piece.items[0]._type === 'block')))
+  const sk = L.deal({lattice: L.LATTICES.six, inventory: {head: 1, text: 2, image: 3, video: 1, sketches: 1}, seed: 2, loose: 0, amount: 'some', measure})
+  const skc = L.postCells(sk, L.layoutToPostBody(sk))
+  check('sketches and heads take no box in a post', skc.rest.length === 0 && skc.cells.length === sk.boxes.filter((b) => ['text', 'image', 'video'].includes(b.kind)).length)
+  const extra = L.postCells(lay, [...body, {_type: 'boxBreak', _key: 'br'}, blk('more')])
+  check('extra text is shared into the text boxes, not left below', extra.rest.length === 0 && extra.cells.flatMap((c) => c.piece.items.map((i) => i._key)).includes('more'))
+  check('a broken layout field is an ordinary post', L.parsePostLayout('nope') === null && L.parsePostLayout(undefined) === null && L.parsePostLayout(L.serializeLayout(lay)) !== null)
+}
+
+/* Blog posts: text shared across a run of text boxes by area, with no Next box lines */
+{
+  const T = (w, h, x = 0, y = 0) => ({id: `t${x}-${y}`, kind: 'text', x, y, w, h})
+  const lay = {latticeId: 'post', heightUnits: 40, mirror: false, flip: false, boxes: [T(52, 10, 0, 0), T(52, 30, 0, 10)]}
+  const para = (k, n, style = 'normal', extra = {}) => ({_type: 'block', _key: k, style, ...extra, children: [{_type: 'span', text: 'x'.repeat(n)}]})
+  const body = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((k) => para(k, 300))
+  const c = L.postCells(lay, body)
+  const sizes = c.cells.map((x) => x.piece.items.length)
+  check('one run of text is shared across a run of text boxes, by area', c.cells.length === 2 && sizes[0] === 2 && sizes[1] === 6 && c.rest.length === 0, JSON.stringify(sizes))
+  check('reading order is kept', c.cells.flatMap((x) => x.piece.items.map((i) => i._key)).join('') === 'abcdefgh')
+  const hd = [para('a', 300), para('b', 300), para('H', 20, 'h2'), ...['c', 'd', 'e', 'f', 'g'].map((k) => para(k, 300))]
+  const hc = L.postCells(lay, hd).cells
+  check('a box never ends on a heading', hc.every((x) => x.piece.items.at(-1).style === 'normal'), JSON.stringify(hc.map((x) => x.piece.items.map((i) => i._key).join(''))))
+  const li = [para('a', 300), ...['1', '2', '3', '4', '5', '6', '7'].map((k) => para(k, 300, 'normal', {listItem: 'bullet'}))]
+  const lc = L.postCells(lay, li).cells
+  check('a list is never split across boxes', lc.length === 2 && lc[0].piece.items.map((i) => i._key).join('') === 'a', JSON.stringify(lc.map((x) => x.piece.items.map((i) => i._key).join(''))))
+  const forced = [para('a', 300), {_type: 'boxBreak', _key: 'x'}, ...['b', 'c', 'd', 'e', 'f', 'g', 'h'].map((k) => para(k, 300))]
+  const fc = L.postCells(lay, forced).cells
+  check('a Next box line still decides where a box ends', fc[0].piece.items.map((i) => i._key).join('') === 'a' && fc[1].piece.items.length === 7)
+  const three = {...lay, boxes: [T(52, 10, 0, 0), T(26, 10, 0, 10), T(26, 10, 26, 10), {id: 'i', kind: 'image', x: 0, y: 20, w: 52, h: 20}]}
+  const short = L.postCells(three, [para('a', 300), para('b', 300), {_type: 'image', _key: 'pic'}])
+  check('too little text: the spare text box stays empty and the picture still lands in its picture box', short.cells.some((x) => x.piece.items[0]._key === 'pic' && /^grid-column:1\/span 52;grid-row:\d+\/span 20$/.test(x.style)) && short.rest.length === 0, JSON.stringify(short.cells.map((x) => [x.piece.items[0]._key, x.style])))
+}
+
+/* Blog posts: the layout adapts to the amount of text - boxes are as tall as their text, the rest closes up or moves down, gaps stay */
+{
+  const box = (kind, x, y, w, h) => ({id: `${kind}${x}-${y}`, kind, x, y, w, h})
+  const para = (n) => ({_type: 'block', _key: 'p' + n, style: 'normal', children: [{_type: 'span', text: 'word '.repeat(n)}]})
+  const img = (k) => ({_type: 'image', _key: k})
+  const rowOf = (c) => { const m = /grid-row:(\d+)\/span (\d+)/.exec(c.style); return {y: +m[1] - 1, h: +m[2]} }
+  // A tall text box above a picture, then another picture: the designed gap between them is 4 units.
+  const lay = {latticeId: 'post', heightUnits: 80, mirror: false, flip: false, boxes: [box('text', 0, 0, 30, 40), box('image', 0, 44, 30, 20), box('image', 34, 0, 18, 30)]}
+  const little = L.postCells(lay, [para(8), img('a'), img('b')]).cells
+  const [t, p2, p1] = little.map(rowOf) // reading order: the text, the picture beside it, the picture below it
+  check('less text: the text box is shorter than drawn and the picture below closes up, keeping GAP_SCALE of its 4-unit gap', t.h < 40 && p1.y === t.y + t.h + 4 * L.GAP_SCALE && p1.h === 20, JSON.stringify(little.map(rowOf)))
+  check('a picture keeps its size and a box with nothing above it keeps its place', p2.y === 0 && p2.h === 30)
+  const marked = (n) => ({_type: 'block', _key: 'm', style: 'normal', children: [{_type: 'span', text: 'word '.repeat(n) + '\u200B\u200C\u200D\uFEFF'.repeat(300)}]})
+  check('click-to-edit markers in the preview build are not counted as text', L.textRows({kind: 'prose', items: [marked(8)]}, 30, 52) === L.textRows({kind: 'prose', items: [para(8)]}, 30, 52))
+  const lots = L.postCells(lay, [para(1500), img('a'), img('b')]).cells.map(rowOf)
+  check('more text: the box is taller than drawn and the picture below moves down, keeping its scaled gap', lots[0].h > 40 && lots[2].y === lots[0].h + 4 * L.GAP_SCALE, JSON.stringify(lots))
+  const empty = L.postCells(lay, [img('a'), img('b')]).cells.map(rowOf)
+  check('a text box with no text is not drawn and leaves no hole: the picture below moves up, keeping its 4-unit gap from where the box was', empty.length === 2 && empty[1].y === 4 * L.GAP_SCALE, JSON.stringify(empty))
+  const beside = {...lay, boxes: [box('text', 0, 0, 30, 40), box('image', 34, 0, 18, 30), box('image', 34, 34, 18, 20)]}
+  const bc = L.postCells(beside, [para(8), img('a'), img('b')]).cells.map(rowOf)
+  check('boxes in other columns are not moved by a shorter text box', bc[1].y === 0 && bc[2].y === 30 + 4 * L.GAP_SCALE, JSON.stringify(bc))
+}
+
+/* Blog posts: pieces go to boxes by kind, so a post can be put on any layout */
+{
+  const box = (kind, x, y, w, h) => ({id: `${kind}${x}-${y}`, kind, x, y, w, h})
+  // Chris's layout: text, picture, picture, picture, tall text, picture (reading order), and a post written for another layout.
+  const lay = {latticeId: 'post', heightUnits: 94, mirror: false, flip: false, boxes: [box('text', 0, 0, 28, 38), box('image', 30, 0, 28, 21), box('image', 30, 25, 8, 11), box('image', 0, 40, 18, 14), box('text', 20, 41, 28, 52), box('image', 0, 58, 18, 18)]}
+  const blk = (k, style = 'normal') => ({_type: 'block', _key: k, style, markDefs: [], children: [{_type: 'span', _key: k + 's', text: 'word '.repeat(40), marks: []}]})
+  const img = (k) => ({_type: 'image', _key: k})
+  const body = [blk('p1'), img('i1'), img('i2'), blk('h', 'h2'), blk('p2'), blk('p3'), img('i3'), img('i4'), blk('p4')]
+  const {cells, rest} = L.postCells(lay, body)
+  const kindAt = (c) => (c.piece.items[0]._type === 'block' ? 'text' : 'image')
+  const placed = L.placedBoxes(lay).boxes
+  check('every piece lands in a box of its own kind, whatever order the post was written in', cells.length === 6 && cells.every((c, i) => kindAt(c) === placed[i].kind) && rest.length === 0, JSON.stringify(cells.map(kindAt)))
+  check('pictures take the picture boxes in order', cells.filter((c) => kindAt(c) === 'image').map((c) => c.piece.items[0]._key).join() === 'i1,i2,i3,i4')
+  check('all the text is shared across the text boxes in order, none lost', cells.filter((c) => kindAt(c) === 'text').flatMap((c) => c.piece.items.map((x) => x._key)).join() === 'p1,h,p2,p3,p4')
+  const moreMedia = L.postCells(lay, [...body, img('i5')])
+  check('a picture past the last picture box flows below', moreMedia.rest.length === 1 && moreMedia.rest[0].items[0]._key === 'i5' && moreMedia.cells.length === 6)
+  const fewer = L.postCells(lay, [blk('only'), img('i1')])
+  check('missing pictures leave their boxes empty and nothing breaks', fewer.cells.length === 2 && fewer.rest.length === 0)
+  const made = L.layoutToPostBody(lay)
+  check('a draft made from a layout still fills every box', L.postCells(lay, made).cells.length === 6)
+}
+
+/* The preview build marks fetched strings for click-to-edit; a post's layout is parsed JSON, so it must be on the never-mark list */
+{
+  const {readFile} = await import('node:fs/promises')
+  const src = await readFile(path.join(root, 'src/lib/sanity.ts'), 'utf8')
+  const list = /const NON_TEXT_FIELDS = new Set\(\[([\s\S]*?)\]\)/.exec(src)?.[1] ?? ''
+  check('layoutSpec is never marked by the preview build (it is parsed as JSON)', /'layoutSpec'/.test(list))
 }

@@ -476,3 +476,36 @@ panel that gives the layout and its frames as CSS grid (one column and row per
 unit, frames as max-width media queries) to paste into `room.css`. Still to do
 once rooms merges: a room carries its layout in its private data and the room
 page renders from it with the shared module.
+
+## Blog posts on a layout (2026-12-07)
+
+Chris: Make post draft "made a post, I wrote where the text was in the text editor, and it just did the default layout of all text and imagery rather than the chosen layout." The first version only stacked placeholder blocks; the page never read the layout.
+
+- **Make post draft** now also stores the layout (as seen, mirror and flip applied) in the post's `layoutSpec` field (Details > More). Boxes only, no images.
+- **The page** (`components/LayoutPost.astro`): when `layoutSpec` parses, the body is cut into pieces (`lib/layout/postFlow.ts`): each picture or embed is a piece, each run of text between pictures is one, up to a **Next box** line. Pieces take the layout's text, picture and video boxes in reading order (top to bottom, then left to right) and sit on a CSS grid of one column per unit across the article. Heads and sketches take no box (the post's title is the head). Pieces past the last box flow below as an ordinary post. A missing or broken `layoutSpec` is an ordinary post.
+- **Next box** (`boxBreak`, `/next`, + menu): the line between two text boxes. The draft puts one between neighbouring text boxes. In a post without a layout it renders nothing.
+- **Pictures** fill their box, cropped from the Studio hotspot (photos may be cropped, per the gather crop rule). Width and height come from the asset so space is held before load.
+- **Phone**: one column in the same order, pictures at their own shape.
+- Rows are at least one unit tall and grow when the words need more, so long text pushes the boxes below it down rather than overflowing.
+
+Open: whether logo marks in a post should be contained with air instead of cropped (the crop rule says marks are never cropped; the page cannot tell a mark from a photo).
+
+### Use on post (2026-12-07)
+
+Chris made a post with the first Make post draft, which saved no layout, and wanted the kept layout back on it. **Use on post** (next to Make post draft) lists blog posts once each; picking one writes the open layout (as seen) to that post's draft, or to a new draft made from the published post. The published post is never written. The body is fitted without changing a word (`fitBodyToLayout`): a Heading block at the very start joins the first text box, and a run of k text boxes meeting exactly k text blocks gets Next box lines between them. A run with more or fewer blocks is left as written, and the note says how many places need a `/next`.
+
+### Text shared across boxes (2026-12-07)
+
+Chris asked for text to flow across boxes the way threaded frames do in InDesign, so he never has to decide where a box ends. On the page, a run of text boxes next to each other in reading order now shares the text between them, a paragraph at a time: each box gets a share of the words close to its share of the run's area (`shareText` in `postFlow.ts`). A box never ends on a heading or in the middle of a list; a Next box line still decides where a box ends, so `/next` is now an override, not a requirement. Boxes grow to fit, so nothing is cut off. With too little text the spare text boxes stay empty and pictures still land in picture boxes. Splitting inside a paragraph (true threading) was left out: it needs fixed box heights and measuring in the browser.
+
+### Placement by kind (2026-12-07)
+
+Chris's post had been made for one layout and then put on another; text landed in a picture box. Content is now placed by kind, not by position: pictures, embeds and other blocks fill the layout's picture boxes in reading order, all the text is shared across its text boxes by area (only a Next box line separates text; a picture between two paragraphs no longer does). A post can go on any layout, whatever order it was written in. Leftover pictures flow below the grid; a box with nothing for it stays empty. This replaced `fitBodyToLayout`: Use on post now only sets the post's layout and leaves the body untouched.
+
+### The layout adapts to the words (2026-12-07)
+
+Chris: he can never predict how much text a box will hold, so a post must not keep the layout's blank space when it has less, and must give way when it has more. A text box on the page is now as tall as its text needs (`textRows`, an estimate from characters, the article's width and the reading type, with one row spare); boxes below it close up or move down, keeping the gap the layout had between each box and the one above it in the same columns (`fitHeights`). Pictures keep their size. A box with nothing in it is not drawn and counts as no height. The estimate runs on the server; the grid's rows still grow if the text turns out taller, so a low estimate costs a little blank, never overflow. Measured on a fixture, boxes come out 40 to 60px taller than their text. Replaces the earlier tail-only shrinking.
+
+### Tight gaps (2026-12-07)
+
+Chris found the page's vertical gaps too large. On the page, each vertical gap the layout drew between a box and the one above it is scaled by `GAP_SCALE` (0.5, in `postFlow.ts`); the space above a box with nothing above it is scaled too. Sideways gaps are the layout's columns and are not scaled. Set it to 1 for the layout exactly as drawn. A constant, not a Studio setting, on purpose: fewer choices.

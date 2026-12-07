@@ -399,7 +399,7 @@ check('no empty fieldset is left behind', !(csType?.fieldsets ?? []).some((f) =>
       JSON.stringify([['write', 'Write', true], ['details', 'Details', false]]),
   )
   check('Write holds header image, title, post', JSON.stringify(ofGroup('write')) === JSON.stringify(['mainImage', 'title', 'body']), ofGroup('write').join(', '))
-  const MORE = ['thumbnailImage', 'metaDescription', 'slug', 'author', 'audioNarration']
+  const MORE = ['thumbnailImage', 'metaDescription', 'slug', 'layoutSpec', 'author', 'audioNarration']
   check(
     'Details holds category, excerpt, date, then More',
     JSON.stringify(ofGroup('details')) === JSON.stringify(['category', 'excerpt', 'publishedAt', ...MORE]),

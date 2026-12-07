@@ -104,6 +104,12 @@ const NON_TEXT_FIELDS = new Set([
     "Invalid Date" where a blog post's date should be.
   */
   'publishedAt',
+  /*
+    A post's layout is a JSON string the page parses. On the preview build
+    stega tagged it with invisible characters, JSON.parse failed, and the post
+    quietly fell back to the plain layout - so Use on post appeared to do nothing.
+  */
+  'layoutSpec',
 ])
 
 // Hex colours, and anything that is plainly a URL or path rather than prose.

@@ -114,6 +114,7 @@ function LayoutsTool() {
   const [ownStyles, setOwnStyles] = useState<TypeStyles>(loadOwn)
   const [typeOpen, setTypeOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
+  const [posts, setPosts] = useState<{id: string; title: string}[] | null>(null) // Use on post: the list, while open
   const setStyle = (role: keyof TypeStyles, field: keyof TypeStyle, raw: string | boolean) => {
     const next = {...ownStyles, [role]: cleanTypeStyle({...ownStyles[role], [field]: raw}, OWN_PLACEHOLDER[role])}
     setOwnStyles(next)
@@ -421,11 +422,22 @@ function LayoutsTool() {
                 <button disabled={sel === null} style={{...btn(false, sel === null), marginLeft: 8}} onClick={remove}>Remove</button>
                 <button style={{...btn(exportOpen), marginLeft: 16}} onClick={() => setExportOpen(!exportOpen)}>CSS</button>
                 <button style={{...btn(), marginLeft: 8}} onClick={async () => {
-                  const lay = keptLayout(s) ?? current
+                  const lay = withView(keptLayout(s) ?? current, s.view)
                   const id = `drafts.layout-post-${Date.now().toString(36)}`
-                  await client.create({_id: id, _type: 'blogPost', title: 'Untitled post', body: layoutToPostBody(lay)})
+                  await client.create({_id: id, _type: 'blogPost', title: 'Untitled post', body: layoutToPostBody(lay), layoutSpec: serializeLayout(lay)})
                   setNote('Draft post made: find "Untitled post" under Blog Posts.')
                 }}>Make post draft</button>
+                <button style={{...btn(posts !== null), marginLeft: 8}} onClick={async () => {
+                  if (posts) return setPosts(null)
+                  const all: {_id: string; title?: string}[] = await client.fetch(`*[_type == "blogPost"] | order(_updatedAt desc){_id, title}`)
+                  const seen = new Set<string>()
+                  setPosts(all.flatMap((d) => {
+                    const id = d._id.replace(/^drafts\./, '')
+                    if (seen.has(id)) return []
+                    seen.add(id)
+                    return [{id, title: d.title || 'Untitled post'}]
+                  }))
+                }}>Use on post</button>
                 <button style={{...btn(refOn), marginLeft: 8}} onClick={() => (ref ? setRefOn(!refOn) : fileInput.current?.click())}>Reference</button>
                 {ref && <button style={btn()} onClick={() => { setRef(null); setRefOn(false) }}>Clear</button>}
                 <input ref={fileInput} type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { pickRef(e.target.files?.[0]); e.target.value = '' }} />
@@ -459,6 +471,23 @@ function LayoutsTool() {
                 </select>
                 {s.frame > 0 && <button style={{...btn(), marginLeft: 8}} onClick={() => { dispatch({type: 'removeFrame'}); setSel(null) }}>Remove frame</button>}
               </div>
+              {posts && (
+                <div data-use-post style={{border: `1px solid ${INK}`, padding: 6, marginBottom: 8, maxWidth: 640, display: 'flex', flexWrap: 'wrap', gap: 4}}>
+                  {posts.map((p) => (
+                    <button key={p.id} style={btn()} onClick={async () => {
+                      // The post's draft if it has one, else a draft made from the published post; the published post is never written.
+                      const docs: any[] = await client.fetch(`*[_type == "blogPost" && _id in $ids]`, {ids: [`drafts.${p.id}`, p.id]})
+                      const src = docs.find((d) => d._id.startsWith('drafts.')) ?? docs[0]
+                      if (!src) return setNote('That post is gone.')
+                      const lay = withView(keptLayout(s) ?? current, s.view)
+                      const {_rev, _updatedAt, _createdAt, ...rest} = src
+                      await client.createOrReplace({...rest, _id: `drafts.${p.id}`, layoutSpec: serializeLayout(lay)})
+                      setPosts(null)
+                      setNote(`Layout set on "${p.title}" (draft).`) // text the fit leaves alone is shared across its boxes on the page
+                    }}>{p.title}</button>
+                  ))}
+                </div>
+              )}
               {exportOpen && (
                 <div data-export style={{border: `1px solid ${INK}`, padding: 6, marginBottom: 8, maxWidth: 640}}>
                   <div style={{marginBottom: 4}}>The layout and its frames as CSS grid: one column and one row per unit. Paste it into a stylesheet.</div>

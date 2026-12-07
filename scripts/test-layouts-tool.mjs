@@ -24,7 +24,7 @@ const stub = {
   setup(b) {
     b.onResolve({filter: /^sanity$/}, () => ({path: 'sanity', namespace: 'stub'}))
     b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({
-      contents: 'const c = ({create: async (d) => { (window.__created ||= []).push(d); return {...d, _id: "doc" + window.__created.length} }, patch: (id) => ({set: (v) => ({commit: async () => { (window.__patched ||= []).push({id, ...v}) }})}), delete: async () => {}, fetch: async (q) => (q.includes("latticeDef") ? (window.__storedLat ?? []) : (window.__stored ?? []))}); export const useClient = () => c',
+      contents: 'const c = ({create: async (d) => { (window.__created ||= []).push(d); return {...d, _id: "doc" + window.__created.length} }, patch: (id) => ({set: (v) => ({commit: async () => { (window.__patched ||= []).push({id, ...v}) }})}), delete: async () => {}, createOrReplace: async (d) => { (window.__replaced ||= []).push(d); return d }, fetch: async (q, params) => (q.includes("latticeDef") ? (window.__storedLat ?? []) : q.includes("blogPost") && q.includes("$ids") ? Object.values(window.__postDocs ?? {}).filter((d) => params.ids.includes(d._id)) : q.includes("blogPost") ? (window.__posts ?? []) : (window.__stored ?? []))}); export const useClient = () => c',
       loader: 'js',
     }))
   },
@@ -343,6 +343,51 @@ check('picking a lattice clears the wall', (await page.getByText('Count the piec
   const css = await page.locator('[data-export] textarea').inputValue()
   check('the CSS panel shows the layout as a grid', /repeat\(58, minmax\(0, 1fr\)\)/.test(css) && (css.match(/grid-column:/g) || []).length === 11, css.split('\n')[0])
   await page.getByRole('button', {name: 'CSS', exact: true}).click()
+}
+{
+  await page.getByRole('button', {name: 'Post set', exact: true}).click()
+  await page.getByRole('button', {name: 'Deal', exact: true}).click()
+  await page.waitForTimeout(300)
+  const before = await page.evaluate(() => (window.__created ?? []).length)
+  await page.getByRole('button', {name: 'Make post draft', exact: true}).click()
+  await page.waitForTimeout(150)
+  const post = await page.evaluate(() => (window.__created ?? []).slice(-1)[0])
+  const grew = (await page.evaluate(() => (window.__created ?? []).length)) === before + 1
+  const spec = post && JSON.parse(post.layoutSpec ?? 'null')
+  const filled = spec ? spec.boxes.filter((b) => ['text', 'image', 'video'].includes(b.kind)).length : -1
+  check('Make post draft makes a draft post carrying its layout', grew && post._type === 'blogPost' && post._id.startsWith('drafts.') && spec?.latticeId === 'post', post && post._id)
+  check('its body has one block per box, and only placeholders', post.body.filter((b) => b._type !== 'boxBreak').length === filled && !/image-|cdn\.sanity|blob:|asset/.test(JSON.stringify(post.body) + post.layoutSpec))
+}
+{
+  // Use on a post: the layout goes onto an existing post's draft, its body left as written, never onto the published post.
+  await page.getByRole('button', {name: 'Post set', exact: true}).click()
+  await page.getByRole('button', {name: 'Deal', exact: true}).click()
+  await page.waitForTimeout(300)
+  await page.evaluate(() => {
+    const blk = (k, style = 'normal') => ({_type: 'block', _key: k, style, markDefs: [], children: [{_type: 'span', _key: k + 's', text: k, marks: []}]})
+    window.__posts = [{_id: 'drafts.p1', title: 'Test blog'}, {_id: 'p1', title: 'Test blog'}, {_id: 'p2', title: 'Other post'}]
+    window.__postDocs = {
+      'drafts.p1': {_id: 'drafts.p1', _type: 'blogPost', title: 'Test blog', excerpt: 'kept', body: [blk('head', 'h2'), blk('a'), blk('b')]},
+      p1: {_id: 'p1', _type: 'blogPost', title: 'Test blog', body: []},
+      p2: {_id: 'p2', _type: 'blogPost', title: 'Other post', slug: {current: 'other'}, body: [blk('x')]},
+    }
+  })
+  await page.getByRole('button', {name: 'Use on post', exact: true}).click()
+  await page.waitForTimeout(150)
+  const titles = await page.locator('[data-use-post] button').allTextContents()
+  check('Use on post lists each post once', JSON.stringify(titles) === JSON.stringify(['Test blog', 'Other post']), JSON.stringify(titles))
+  await page.locator('[data-use-post] button', {hasText: 'Test blog'}).click()
+  await page.waitForTimeout(150)
+  await page.getByRole('button', {name: 'Use on post', exact: true}).click()
+  await page.waitForTimeout(150)
+  await page.locator('[data-use-post] button', {hasText: 'Other post'}).click()
+  await page.waitForTimeout(150)
+  const rep = await page.evaluate(() => window.__replaced ?? [])
+  const [a, b] = rep
+  const keys = (d) => d.body.filter((x) => x._type !== 'boxBreak').map((x) => x._key).sort().join()
+  check('it writes the draft of the post it was given, keeping every other field', rep.length === 2 && a._id === 'drafts.p1' && a.excerpt === 'kept' && a.title === 'Test blog' && JSON.parse(a.layoutSpec).latticeId === 'post' && keys(a) === 'a,b,head' && a.body.length === 3, JSON.stringify(rep.map((d) => d._id)))
+  check('a post with no draft gets one made from the published post; the published post is never written', b._id === 'drafts.p2' && b.slug?.current === 'other' && rep.every((d) => d._id.startsWith('drafts.')))
+  check('the layout it writes is boxes only', !/image-|cdn\.sanity|blob:|asset/.test(a.layoutSpec))
 }
 {
   await page.locator('[data-lattice="six"]').click()

@@ -484,9 +484,7 @@ function LayoutsTool() {
                       const {_rev, _updatedAt, _createdAt, ...rest} = src
                       await client.createOrReplace({...rest, _id: `drafts.${p.id}`, body: fit.body, layoutSpec: serializeLayout(lay)})
                       setPosts(null)
-                      setNote(fit.unsure
-                        ? `Layout set on "${p.title}" (draft). ${fit.unsure} place${fit.unsure > 1 ? 's' : ''} need a /next where one text box should end.`
-                        : `Layout set on "${p.title}" (draft).`)
+                      setNote(`Layout set on "${p.title}" (draft).`) // text the fit leaves alone is shared across its boxes on the page
                     }}>{p.title}</button>
                   ))}
                 </div>

@@ -493,3 +493,7 @@ Open: whether logo marks in a post should be contained with air instead of cropp
 ### Use on post (2026-12-07)
 
 Chris made a post with the first Make post draft, which saved no layout, and wanted the kept layout back on it. **Use on post** (next to Make post draft) lists blog posts once each; picking one writes the open layout (as seen) to that post's draft, or to a new draft made from the published post. The published post is never written. The body is fitted without changing a word (`fitBodyToLayout`): a Heading block at the very start joins the first text box, and a run of k text boxes meeting exactly k text blocks gets Next box lines between them. A run with more or fewer blocks is left as written, and the note says how many places need a `/next`.
+
+### Text shared across boxes (2026-12-07)
+
+Chris asked for text to flow across boxes the way threaded frames do in InDesign, so he never has to decide where a box ends. On the page, a run of text boxes next to each other in reading order now shares the text between them, a paragraph at a time: each box gets a share of the words close to its share of the run's area (`shareText` in `postFlow.ts`). A box never ends on a heading or in the middle of a list; a Next box line still decides where a box ends, so `/next` is now an override, not a requirement. Boxes grow to fit, so nothing is cut off. With too little text the spare text boxes stay empty and pictures still land in picture boxes. Splitting inside a paragraph (true threading) was left out: it needs fixed box heights and measuring in the browser.

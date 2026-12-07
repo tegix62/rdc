@@ -727,6 +727,30 @@ console.log('\nall passed')
   check('a broken layout field is an ordinary post', L.parsePostLayout('nope') === null && L.parsePostLayout(undefined) === null && L.parsePostLayout(L.serializeLayout(lay)) !== null)
 }
 
+/* Blog posts: text shared across a run of text boxes by area, with no Next box lines */
+{
+  const T = (w, h, x = 0, y = 0) => ({id: `t${x}-${y}`, kind: 'text', x, y, w, h})
+  const lay = {latticeId: 'post', heightUnits: 40, mirror: false, flip: false, boxes: [T(52, 10, 0, 0), T(52, 30, 0, 10)]}
+  const para = (k, n, style = 'normal', extra = {}) => ({_type: 'block', _key: k, style, ...extra, children: [{_type: 'span', text: 'x'.repeat(n)}]})
+  const body = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((k) => para(k, 300))
+  const c = L.postCells(lay, body)
+  const sizes = c.cells.map((x) => x.piece.items.length)
+  check('one run of text is shared across a run of text boxes, by area', c.cells.length === 2 && sizes[0] === 2 && sizes[1] === 6 && c.rest.length === 0, JSON.stringify(sizes))
+  check('reading order is kept', c.cells.flatMap((x) => x.piece.items.map((i) => i._key)).join('') === 'abcdefgh')
+  const hd = [para('a', 300), para('b', 300), para('H', 20, 'h2'), ...['c', 'd', 'e', 'f', 'g'].map((k) => para(k, 300))]
+  const hc = L.postCells(lay, hd).cells
+  check('a box never ends on a heading', hc.every((x) => x.piece.items.at(-1).style === 'normal'), JSON.stringify(hc.map((x) => x.piece.items.map((i) => i._key).join(''))))
+  const li = [para('a', 300), ...['1', '2', '3', '4', '5', '6', '7'].map((k) => para(k, 300, 'normal', {listItem: 'bullet'}))]
+  const lc = L.postCells(lay, li).cells
+  check('a list is never split across boxes', lc.length === 2 && lc[0].piece.items.map((i) => i._key).join('') === 'a', JSON.stringify(lc.map((x) => x.piece.items.map((i) => i._key).join(''))))
+  const forced = [para('a', 300), {_type: 'boxBreak', _key: 'x'}, ...['b', 'c', 'd', 'e', 'f', 'g', 'h'].map((k) => para(k, 300))]
+  const fc = L.postCells(lay, forced).cells
+  check('a Next box line still decides where a box ends', fc[0].piece.items.map((i) => i._key).join('') === 'a' && fc[1].piece.items.length === 7)
+  const three = {...lay, boxes: [T(52, 10, 0, 0), T(26, 10, 0, 10), T(26, 10, 26, 10), {id: 'i', kind: 'image', x: 0, y: 20, w: 52, h: 20}]}
+  const short = L.postCells(three, [para('a', 300), para('b', 300), {_type: 'image', _key: 'pic'}])
+  check('too little text: the spare text box stays empty and the picture still lands in its picture box', short.cells.some((x) => x.piece.items[0]._key === 'pic' && x.style.startsWith('grid-column:1/span 52;grid-row:21')) && short.rest.length === 0, JSON.stringify(short.cells.map((x) => [x.piece.items[0]._key, x.style])))
+}
+
 /* Blog posts: putting a kept layout on a post made by the first Make post draft (no Next box lines, a Heading block first) */
 {
   const lay = L.deal({lattice: L.LATTICES.post, inventory: {head: 1, text: 4, image: 5, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some', measure})

@@ -50,14 +50,82 @@ export function placedBoxes(layout: Layout): {boxes: Box[]; units: number} {
   return {boxes, units}
 }
 
+/*
+  A run of text boxes next to each other in reading order shares the text
+  between them, the way threaded frames do in InDesign but a paragraph at a
+  time: each box gets a share of the words close to its share of the run's
+  area. A box never ends on a heading or in the middle of a list, and a Next
+  box line still decides where a box ends. Boxes grow to fit, so a share a
+  little too big makes a box a little taller, never cuts text off.
+*/
+const isText = (p: Piece) => p.items.every((i) => i?._type === 'block')
+const weight = (b: any) => 40 + (Array.isArray(b.children) ? b.children : []).reduce((n: number, c: any) => n + (typeof c?.text === 'string' ? c.text.length : 0), 0)
+const HEADING = /^h[1-6]$/
+
+/** The text pieces of a run, cut into exactly one piece per area, or null if they cannot be. */
+export function shareText(pieces: Piece[], areas: number[]): Piece[] | null {
+  const blocks = pieces.flatMap((p) => p.items)
+  const forced = new Set<number>()
+  let at = 0
+  for (const p of pieces) { if (at) forced.add(at); at += p.items.length }
+  const n = blocks.length
+  const k = areas.length
+  if (n < k) return null
+  // May a box end just before block i?
+  const cut = (i: number) => i === 0 || i === n || forced.has(i) ||
+    (!HEADING.test(blocks[i - 1].style ?? '') && !(blocks[i - 1].listItem && blocks[i].listItem))
+  const w = blocks.map(weight)
+  const total = w.reduce((a, b) => a + b, 0)
+  const area = areas.reduce((a, b) => a + b, 0)
+  const sum = [0]
+  w.forEach((x, i) => sum.push(sum[i] + x))
+  // best[j][i]: the least cost of putting the first i blocks into the first j boxes.
+  const best = Array.from({length: k + 1}, () => new Array(n + 1).fill(Infinity))
+  const from = Array.from({length: k + 1}, () => new Array(n + 1).fill(-1))
+  best[0][0] = 0
+  for (let j = 1; j <= k; j++) {
+    const target = (total * areas[j - 1]) / area
+    for (let i = j; i <= n; i++) {
+      if (!cut(i)) continue
+      for (let a = i - 1; a >= j - 1; a--) {
+        if (a < i - 1 && forced.has(a + 1)) break // a Next box line inside this box: no earlier start can work
+        if (!cut(a) || best[j - 1][a] === Infinity) continue
+        const c = best[j - 1][a] + (sum[i] - sum[a] - target) ** 2
+        if (c < best[j][i]) { best[j][i] = c; from[j][i] = a }
+      }
+    }
+  }
+  if (best[k][n] === Infinity) return null
+  const out: Piece[] = []
+  for (let j = k, i = n; j > 0; i = from[j][i], j--) out.unshift({kind: 'prose', items: blocks.slice(from[j][i], i)})
+  return out
+}
+
 /** Cells (a piece and the grid placement for its box), the pieces left over, and the grid's width in units. */
 export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: Piece[]; units: number} {
   const {boxes, units} = placedBoxes(layout)
   const pieces = postPieces(body)
   const top = boxes.length ? Math.min(...boxes.map((b) => b.y)) : 0
-  const cells = boxes.slice(0, pieces.length).map((b, i) => ({
-    piece: pieces[i],
-    style: `grid-column:${b.x + 1}/span ${b.w};grid-row:${b.y - top + 1}/span ${b.h}`,
-  }))
-  return {cells, rest: pieces.slice(boxes.length), units}
+  const cells: Cell[] = []
+  const place = (b: Box, piece: Piece) => cells.push({piece, style: `grid-column:${b.x + 1}/span ${b.w};grid-row:${b.y - top + 1}/span ${b.h}`})
+  let p = 0
+  for (let i = 0; i < boxes.length && p < pieces.length; ) {
+    let j = i
+    while (j < boxes.length && boxes[j].kind === 'text') j++
+    let q = p
+    while (q < pieces.length && isText(pieces[q])) q++
+    if (j === i || q === p) { place(boxes[i++], pieces[p++]); continue } // not text meeting text: one piece, one box, as written
+    const run = boxes.slice(i, j)
+    const texts = pieces.slice(p, q)
+    if (texts.length >= run.length) {
+      run.forEach((b, x) => place(b, texts[x]))
+      p += run.length
+    } else {
+      // Too few pieces: share them out; with too little text, the spare boxes stay empty.
+      ;(shareText(texts, run.map((b) => b.w * b.h)) ?? texts).forEach((piece, x) => place(run[x], piece))
+      p = q
+    }
+    i = j
+  }
+  return {cells, rest: pieces.slice(p), units}
 }

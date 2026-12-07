@@ -288,6 +288,33 @@ for (const [dx, dy] of [[0, 120], [0, -120], [60, 0], [-60, 0], [0, 240]]) if (!
 await drag(await centre(cellSel(tb)), moved[0], moved[1])
 check('in Boxes mode a drag keeps the pins as they were', (await patches()) === 1 && JSON.stringify((await saved()).pins) === JSON.stringify({i1: withIds.boxes[c1.index].id}))
 
+/* review fixes: letting go with nothing below the grid, and boxes with nothing in them */
+const bodyOne = body.filter((x) => x._key !== 'i2' && x._key !== 'i3')
+const renderWith = async (b, sp) => { await page.evaluate(() => { window.__patches = [] }); await render({_id: 'drafts.post1', body: b, layoutSpec: sp}); await frame(); await frame() }
+const bodyTwo = body.filter((x) => x._key !== 'i3')
+const withBoxId = L.pinItem(withIds, 'i1', withIds.boxes[cellForKey(withIds, 'i1').index].id)
+await renderWith(bodyTwo, L.serializeLayout(withBoxId))
+await page.keyboard.press('Escape')
+await toContent()
+check('with nothing flowing below the grid there is no list below', (await page.locator('[data-rest]').count()) === 0)
+const iCell = L.postCells(withBoxId, bodyTwo).cells.find((c) => c.piece.items.some((i) => i._key === 'i1'))
+await dragTo(await pointOn(cellSel(iCell)), await pointOn('[data-unpin]'))
+check('a pinned item can still be let go: dropped on Unpin, one patch, no pins left', (await patches()) === 1 && (await saved()).pins === undefined)
+await renderWith(bodyTwo, spec)
+await dragTo(await pointOn(cellSel(iCell)), await pointOn('[data-unpin]'))
+check('dropping an item that was never pinned on Unpin saves nothing', (await patches()) === 0)
+
+await renderWith(bodyOne, spec)
+await toBoxes()
+const emptyCount = layout.boxes.length - L.postCells(layout, bodyOne).cells.length
+check('a box with nothing in it is listed, so it can be seen', emptyCount > 0 && (await page.locator('[data-empty]').count()) === emptyCount, `${await page.locator('[data-empty]').count()} vs ${emptyCount}`)
+await page.locator('[data-empty]').first().click()
+check('and it can be selected', (await page.locator('[data-empty][data-selected]').count()) === 1)
+await page.keyboard.press('Delete'); await frame()
+const afterEmpty = await saved()
+check('and deleted: one patch, one box fewer', (await patches()) === 1 && afterEmpty.boxes.length === layout.boxes.length - 1)
+await renderWith(body, spec)
+
 /* a draft with no real movement still writes nothing */
 await resetTo(spec)
 await drag(await centre(`[data-cell][data-index="${pic.index}"]`), 2, 1)

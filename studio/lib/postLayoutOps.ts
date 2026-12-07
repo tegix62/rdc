@@ -5,6 +5,7 @@
   docs/superpowers/specs/2026-12-07-post-layout-view-design.md.
 */
 import {LATTICES} from '../../src/lib/layout/lattices'
+import {pinTakes} from '../../src/lib/layout/postFlow'
 import {parseLayout} from '../../src/lib/layout/spec'
 import type {Layout, Measure} from '../../src/lib/layout/types'
 import {addPiece, removeBox} from './layoutsModel'
@@ -32,7 +33,12 @@ export function bakeView(layout: Layout): Layout {
 /** The layout with one box more, in free space; undefined when there is no room. The view is baked first. */
 export function addBoxAt(layout: Layout, kind: 'text' | 'image', measure: Measure, seed: number): Layout | undefined {
   const base = bakeView(layout)
-  return addPiece(base, kind, measure, base.amount, seed)
+  const out = addPiece(base, kind, measure, base.amount, seed)
+  if (!out) return out
+  /* the dealer builds a new layout from the boxes alone: what the post kept on it is carried over */
+  if (base.pins) out.pins = base.pins
+  if (base.frames) out.frames = base.frames
+  return out
 }
 
 /** The layout without that box (an index into its boxes, as a cell's `index` gives it). The view is baked first. */
@@ -89,4 +95,13 @@ export function needsConfirm(existingSpec: string | undefined, next: Layout): bo
   if (had.pins && Object.keys(had.pins).length) return true
   const shape = (l: Layout) => JSON.stringify(l.boxes.map((b) => [b.kind, b.x, b.y, b.w, b.h]))
   return shape(had) !== shape(next)
+}
+
+/**
+ * A drop is fine only if every pin that was taking before still takes after it. Pins are anchors in the
+ * writing, so a new one can switch an older one off (the later-written of two in the wrong order is the one
+ * dropped); saving that would quietly undo what was arranged.
+ */
+export function pinsKeepTaking(before: Layout, after: Layout, body: unknown): boolean {
+  return Object.keys(before.pins ?? {}).every((key) => !pinTakes(before, body, key) || pinTakes(after, body, key))
 }

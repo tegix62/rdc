@@ -1014,5 +1014,43 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('a box deleted: ask', L.needsConfirm(spec({...lay, boxes: lay.boxes.slice(1)}), lay) === true)
 }
 
+/* Review fixes: pins survive, a drop keeps the pins that took, edits stay inside the lattice */
+{
+  const template = L.deal({
+    lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
+    measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2},
+  })
+  const bx = (kind, id, x, y, w, h) => ({kind, id, x, y, w, h, layer: 0, cols: 1})
+  const three = {...template, boxes: [bx('text', 't1', 0, 6, 34, 14), bx('text', 't2', 0, 22, 34, 14), bx('text', 't3', 0, 38, 34, 14)], heightUnits: 60}
+  const blk = (key) => ({_type: 'block', _key: key, style: 'normal', markDefs: [], children: [{_type: 'span', _key: key + 's', text: `Words of ${key} that run on for a while so each block weighs about the same as the rest.`, marks: []}]})
+  const body = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'].map(blk)
+  const have = {...three, pins: {p6: 't2'}}
+  check('the fixture: p6 pinned to the second of three boxes takes', L.pinTakes(have, body, 'p6') === true)
+  const clash = L.pinItem(have, 'p3', 't3')
+  check('an earlier paragraph dropped in a later box than a pin switches that pin off', L.pinTakes(clash, body, 'p6') === false)
+  check('pinsKeepTaking refuses that drop', L.pinsKeepTaking(have, clash, body) === false)
+  const fine = L.pinItem(have, 'p7', 't3')
+  check('pinsKeepTaking allows a drop that leaves every pin taking', L.pinTakes(fine, body, 'p7') === true && L.pinsKeepTaking(have, fine, body) === true)
+  check('a pin that did not take before is not held against a drop', L.pinsKeepTaking({...three, pins: {p4: 't1'}}, L.pinItem({...three, pins: {p4: 't1'}}, 'p7', 't3'), body) === true)
+
+  const measure = {textRows: () => 14, headRows: () => 4, captionRows: () => 2}
+  const pinned = {...L.ensureIds(template), pins: {p1: 'b1'}, frames: []}
+  const more = L.addBoxAt(pinned, 'text', measure, 7)
+  check('adding a box keeps the pins', !!more && JSON.stringify(more.pins) === JSON.stringify({p1: 'b1'}))
+  check('adding a box keeps the frames', !!more && Array.isArray(more.frames))
+  const plain = L.addBoxAt(L.ensureIds(template), 'image', measure, 7)
+  check('and adds no pins field to a layout that had none', !!plain && plain.pins === undefined)
+
+  const post = template
+  const lat = L.layoutLattice(post)
+  const ti = post.boxes.findIndex((b) => b.kind === 'text')
+  const grown = L.resizeBox(post, lat, ti, 'right', 40, {free: true})
+  const moved = L.moveBox(post, lat, ti, 40, 0, {free: true})
+  check('Free resize stays inside the Post lattice\'s 52 units', grown.boxes.every((b) => b.x + b.w <= lat.widthUnits), `${grown.boxes[ti].x + grown.boxes[ti].w}`)
+  check('Free move stays inside the Post lattice\'s 52 units', moved.boxes.every((b) => b.x + b.w <= lat.widthUnits), `${moved.boxes[ti].x + moved.boxes[ti].w}`)
+  const mob = L.LATTICES.mobile
+  check('Mobile still has its 58', mob.widthUnits === 58)
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

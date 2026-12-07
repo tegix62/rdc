@@ -11,7 +11,7 @@ import type {Layout} from '../../src/lib/layout/types'
 import {GREY, INK, typeStyles} from '../../src/lib/layout/render'
 import {layoutLattice} from '../lib/layoutsModel'
 import {measureFromDom} from '../lib/measureDom'
-import {addBoxAt, bakeView, deleteBox, dragUnit, ensureIds, pinItem, unpinItem} from '../lib/postLayoutOps'
+import {addBoxAt, bakeView, deleteBox, dragUnit, ensureIds, pinItem, pinsKeepTaking, unpinItem} from '../lib/postLayoutOps'
 import {PAPER, btn, label} from '../tools/ui'
 
 /*
@@ -174,7 +174,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const [selected, setSelected] = useState<number | null>(null)
   const [free, setFree] = useState(false)
   const [mode, setMode] = useState<'boxes' | 'content'>('boxes')
-  const [ghost, setGhost] = useState<{x: number; y: number; label: string; over: number | 'rest' | null} | null>(null)
+  const [ghost, setGhost] = useState<{x: number; y: number; label: string; over: number | 'rest' | 'unpin' | null} | null>(null)
   const [live, setLive] = useState<Layout | null>(null) // the layout while a drag is going
   const drag = useRef<Drag | null>(null)
   const removeRef = useRef<() => void>(() => undefined) // the Delete key calls whatever remove is now
@@ -218,11 +218,11 @@ export const PostLayoutView: UserViewComponent = (props) => {
     if (typeof key !== 'string') return
     const start = {x: e.clientX, y: e.clientY}
     let moved = false
-    const find = (x: number, y: number): {cell: Cell | null; rest: boolean} => {
+    const find = (x: number, y: number): {cell: Cell | null; rest: boolean; unpin: boolean} => {
       const stack = document.elementsFromPoint(x, y)
       const el = stack.map((n) => n.closest('[data-cell]')).find(Boolean) as HTMLElement | undefined
       const idx = el ? Number(el.dataset.index) : -1
-      return {cell: model?.cells.find((k) => k.index === idx) ?? null, rest: stack.some((n) => n.closest('[data-rest]'))}
+      return {cell: model?.cells.find((k) => k.index === idx) ?? null, rest: stack.some((n) => n.closest('[data-rest]')), unpin: stack.some((n) => n.closest('[data-unpin]'))}
     }
     const label = isText ? 'text' : String(first?._type ?? 'block')
     const move = (ev: PointerEvent) => {
@@ -230,13 +230,13 @@ export const PostLayoutView: UserViewComponent = (props) => {
       if (!moved && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 3) return
       moved = true
       const hit = find(ev.clientX, ev.clientY)
-      setGhost({x: ev.clientX, y: ev.clientY, label, over: hit.rest ? 'rest' : hit.cell && hit.cell !== c ? hit.cell.index : null})
+      setGhost({x: ev.clientX, y: ev.clientY, label, over: hit.unpin ? 'unpin' : hit.rest ? 'rest' : hit.cell && hit.cell !== c ? hit.cell.index : null})
     }
     const up = (ev: PointerEvent) => {
       const hit = find(ev.clientX, ev.clientY)
       stop()
       if (!moved) return
-      if (hit.rest) {
+      if (hit.rest || hit.unpin) {
         if (layout.pins && key in layout.pins) save(unpinItem(bakeView(layout), key))
         return
       }
@@ -250,6 +250,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
       const swapKey = !isText ? target.piece.items[0]?._key : undefined
       if (typeof swapKey === 'string' && swapKey !== key) next = pinItem(next, swapKey, idOf(c.index))
       if (!pinTakes(next, body, key) || (typeof swapKey === 'string' && swapKey !== key && !pinTakes(next, body, swapKey))) return // the page would not show it there
+      if (!pinsKeepTaking(layout, next, body)) return // it would quietly switch an earlier pin off
       save(next)
     }
     const stop = () => {
@@ -311,9 +312,12 @@ export const PostLayoutView: UserViewComponent = (props) => {
         <div style={{...label, width: 'auto'}}>This post's layout could not be read.</div>
       ) : (
       <>
-      <div style={{display: 'flex', alignItems: 'center', marginBottom: 8}}>
+      <div style={{display: 'flex', alignItems: 'center', marginBottom: 8, position: 'sticky', top: 0, zIndex: 5, background: PAPER, padding: '4px 0'}}>
         <button style={btn(mode === 'boxes')} onClick={() => setMode('boxes')}>Boxes</button>
         <button style={btn(mode === 'content')} onClick={() => { setMode('content'); setSelected(null) }}>Content</button>
+        {mode === 'content' && (
+          <div data-unpin {...(ghost?.over === 'unpin' ? {'data-drop': ''} : {})} style={{marginLeft: 16, border: `1px solid ${INK}`, padding: '2px 14px', font: '12px/18px sans-serif', color: INK, background: PAPER, outline: ghost?.over === 'unpin' ? `1px solid ${INK}` : undefined}}>Unpin</div>
+        )}
         {mode === 'boxes' && (
           <>
             <button style={{...btn(false), marginLeft: 16}} onClick={() => add('text')}>+ Text</button>
@@ -348,6 +352,23 @@ export const PostLayoutView: UserViewComponent = (props) => {
           ))}
         </div>
         )}
+        {mode === 'boxes' && model && !live && layout && (() => {
+          const drawn = new Set(model.cells.map((c) => c.index))
+          const empty = layout.boxes.flatMap((b, i) => (drawn.has(i) ? [] : [{b, i}]))
+          return empty.length > 0 && (
+            <div style={{display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 12}}>
+              {empty.map(({b, i}) => (
+                <div
+                  key={i} data-empty data-index={i} data-selected={selected === i ? '' : undefined}
+                  onPointerDown={(e) => { e.stopPropagation(); setSelected(i) }}
+                  style={{border: `1px solid ${selected === i ? INK : GREY}`, outline: selected === i ? `1px solid ${INK}` : undefined, outlineOffset: -2, font: '12px/18px sans-serif', color: selected === i ? INK : GREY, padding: '2px 8px', cursor: 'pointer', background: PAPER}}
+                >
+                  empty {b.kind === 'image' ? 'picture' : b.kind}
+                </div>
+              ))}
+            </div>
+          )
+        })()}
         {model && model.rest.length > 0 && (
           <div data-rest {...(ghost?.over === 'rest' ? {'data-drop': ''} : {})} style={{marginTop: 24, borderTop: `1px solid ${INK}`, outline: ghost?.over === 'rest' ? `1px solid ${INK}` : undefined, paddingTop: 12, fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`}}>
             {model.rest.map((p, i) => (

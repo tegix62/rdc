@@ -95,17 +95,18 @@ function Words({items, opening}: {items: any[]; opening: boolean}) {
   )
 }
 
-function Picture({item, src}: {item: any; src: string | null}) {
+function Picture({item, src, inline = false}: {item: any; src: string | null; inline?: boolean}) {
   const whole = pictureFit(item) === 'whole'
-  const wrap: CSSProperties = {position: 'relative', height: '100%', background: src ? undefined : GREY, border: whole ? `1px solid ${GREY}` : undefined, boxSizing: 'border-box'}
+  const dims = typeof item?.asset?._ref === 'string' ? /-(\d+)x(\d+)-[a-z0-9]+$/.exec(item.asset._ref) : null
+  const wrap: CSSProperties = {position: 'relative', ...(inline ? {aspectRatio: dims ? `${dims[1]} / ${dims[2]}` : '4 / 3'} : {height: '100%'}), background: src ? undefined : GREY, border: whole ? `1px solid ${GREY}` : undefined, boxSizing: 'border-box'}
   const fill: CSSProperties = {position: 'absolute', inset: whole ? 'calc(16px * var(--s))' : 0, width: '100%', height: '100%', objectFit: whole ? 'contain' : 'cover', display: 'block'}
   if (whole) { fill.width = 'calc(100% - 2 * 16px * var(--s))'; fill.height = 'calc(100% - 2 * 16px * var(--s))' }
   return <div style={wrap}>{src && <img src={src} alt="" style={fill} />}</div>
 }
 
-function Content({piece, opening, src}: {piece: Piece; opening: boolean; src: (i: any) => string | null}) {
+function Content({piece, opening, src, inline = false}: {piece: Piece; opening: boolean; src: (i: any) => string | null; inline?: boolean}) {
   const first = piece.items[0]
-  if (first?._type === 'image') return <Picture item={first} src={src(first)} />
+  if (first?._type === 'image') return <Picture item={first} src={src(first)} inline={inline} />
   if (piece.items.every((i) => i?._type === 'block')) return <Words items={piece.items} opening={opening} />
   return <div style={boxLabel}>{first?._type ?? 'block'}</div>
 }
@@ -443,7 +444,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
         {model && model.rest.length > 0 && (
           <div data-rest {...(ghost?.over === 'rest' ? {'data-drop': ''} : {})} style={{marginTop: 24, borderTop: `1px solid ${INK}`, outline: ghost?.over === 'rest' ? `1px solid ${INK}` : undefined, paddingTop: 12, fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`}}>
             {model.rest.map((p, i) => (
-              <div key={i} data-piece><Content piece={p} opening={false} src={src} /></div>
+              <div key={i} data-piece><Content piece={p} opening={false} src={src} inline /></div>
             ))}
           </div>
         )}

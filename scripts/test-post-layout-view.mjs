@@ -105,6 +105,8 @@ check('each cell sits where the page puts it', info.every((c, i) => c.style === 
 check('text boxes show the real words, once', info.filter((c) => c.text.includes(SENTENCE)).length === 1)
 const restCount = await page.locator('[data-rest] [data-piece]').count()
 check('pieces past the last box are listed below, as on the page', restCount === expected.rest.length, `${restCount} vs ${expected.rest.length}`)
+const restPics = await page.evaluate(() => [...document.querySelectorAll('[data-rest] [data-piece]')].filter((p) => p.querySelector('img, [data-picture]')).map((p) => { const r = p.getBoundingClientRect(); return r.height / r.width }))
+check('a picture in the list below keeps its own proportions (800x600)', restPics.length > 0 && restPics.every((q) => Math.abs(q - 0.75) < 0.02), JSON.stringify(restPics))
 
 /* scaling */
 const sizeAt = async (w) => {

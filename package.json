@@ -19,7 +19,8 @@
     "@portabletext/to-html": "^6.0.0",
     "@sanity/client": "^8.17.0",
     "@sanity/image-url": "^2.2.0",
-    "astro": "^7.4.13"
+    "astro": "^7.4.13",
+    "hyphen": "^1.14.1"
   },
   "devDependencies": {
     "@sanity/visual-editing": "^6.2.1",

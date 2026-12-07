@@ -119,5 +119,19 @@ function greedy(words, measure, space) {
   check('a word wider than the measure gives null', C.chooseBreaks(plain([200]), {measure: 100, space: 2}) === null)
 }
 
+/* Task 2: hyphenation rules */
+if (C.hyphenPoints) {
+  const {createRequire} = await import('node:module')
+  const {hyphenateSync} = createRequire(import.meta.url)('hyphen/en-us')
+  const pts = (w) => C.hyphenPoints(w, hyphenateSync)
+  const t = pts('typography')
+  check('typography: points, each with 3 letters either side', t.length > 0 && t.every((i) => i >= 3 && 'typography'.length - i >= 3), JSON.stringify(t))
+  check('a word under 6 letters is never hyphenated', pts('about').length === 0 && pts('basic').length === 0)
+  check('a capitalised word is never hyphenated', pts('Typography').length === 0)
+  check('punctuation around a word is skipped, positions stay in the original string', JSON.stringify(pts('(typography),')) === JSON.stringify(t.map((i) => i + 1)), JSON.stringify(pts('(typography),')))
+  check('a word that already holds a hyphen is left alone', pts('well-known').length === 0 && pts('hyphen\u00ADated').length === 0)
+  check('SHY and NBSP are the soft hyphen and no-break space', C.SHY === '\u00AD' && C.NBSP === '\u00A0')
+} else check('hyphenRules.ts exists', false)
+
 console.log(failures ? `\n${failures} check(s) failed.` : '\nAll compose checks pass.')
 process.exit(failures ? 1 : 0)

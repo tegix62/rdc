@@ -1,6 +1,6 @@
 # Blog paragraph composer: design
 
-**Status:** approved approach (2026-12-07). Short design, small project.
+**Status:** approved by Chris (2026-12-07): "let's give it a shot". Short design, small project.
 
 ## Intent
 
@@ -25,6 +25,11 @@ Chris wants blog posts set with the care that InDesign's paragraph composer give
 - Text that visibly jumps after it is on screen.
 - Lines that overflow their box or wrap differently from what was composed.
 - Any change to the stored post or to Studio.
+- Chris: "the failure is if this is bulky extra code that fucks everything up and I'm somehow getting in the way of simple type presentation." So:
+  - one self-contained script and one include line, removable by deleting both;
+  - the composer itself stays small, about 250 lines and under 5 KB compressed, excluding the hyphenation patterns;
+  - no CSS changes to how prose is styled; the only style it sets is `hyphens: manual` on paragraphs it has composed;
+  - anything it cannot do cleanly leaves the browser's own setting in place.
 
 ## Approaches considered
 

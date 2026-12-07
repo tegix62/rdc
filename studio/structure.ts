@@ -30,7 +30,7 @@ import {map} from 'rxjs'
 */
 export const defaultDocumentNode: DefaultDocumentNodeResolver = (S, {schemaType}) =>
   schemaType === 'blogPost'
-    ? S.document().views([S.view.form(), S.view.component(PostLayoutView).title('Layout')])
+    ? S.document().views([S.view.form(), S.view.component(PostLayoutView).id('layout').title('Layout')])
     : S.document()
 
 /*

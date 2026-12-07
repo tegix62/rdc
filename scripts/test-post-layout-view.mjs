@@ -52,7 +52,11 @@ const stub = {
   name: 'sanity-stub',
   setup(b) {
     b.onResolve({filter: /^sanity$/}, () => ({path: 'sanity', namespace: 'stub'}))
-    b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({
+    b.onResolve({filter: /^sanity\/structure$/}, () => ({path: 'structure', namespace: 'stub'}))
+    b.onLoad({filter: /.*/, namespace: 'stub'}, (a) => a.path === 'structure' ? ({
+      contents: `export const usePaneRouter = () => ({params: window.__params ?? {id: 'post1', view: 'layout'}, setParams: (p) => { window.__params = p }})`,
+      loader: 'js',
+    }) : ({
       contents: `const client = {config: () => ({projectId: 'p', dataset: 'd'}), fetch: async () => (window.__alpha ?? [])}
 export const useClient = () => client
 export const useDocumentOperation = (id, type) => { (window.__opFor ||= []).push([id, type]); return {patch: {disabled: false, execute: (ops) => { (window.__patches ||= []).push(ops) }}} }`,
@@ -314,6 +318,11 @@ await page.keyboard.press('Delete'); await frame()
 const afterEmpty = await saved()
 check('and deleted: one patch, one box fewer', (await patches()) === 1 && afterEmpty.boxes.length === layout.boxes.length - 1)
 await renderWith(body, spec)
+
+/* back to the Form without the tabs (a phone may not show them) */
+await page.evaluate(() => { window.__params = undefined })
+await page.getByRole('button', {name: 'Form', exact: true}).click()
+check('Form takes the post back to its form: the view is dropped from the pane\'s params', await page.evaluate(() => window.__params && window.__params.id === 'post1' && window.__params.view === undefined))
 
 /* a draft with no real movement still writes nothing */
 await resetTo(spec)

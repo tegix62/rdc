@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react'
 import type {CSSProperties} from 'react'
 import {useClient, useDocumentOperation} from 'sanity'
+import {usePaneRouter} from 'sanity/structure'
 import type {UserViewComponent} from 'sanity/structure'
 import {LAYOUT_PX, LAYOUT_TEXT_PX, parsePostLayout, pictureFit, pinTakes, placedBoxes, postCells} from '../../src/lib/layout/postFlow'
 import type {Cell, Piece} from '../../src/lib/layout/postFlow'
@@ -169,6 +170,8 @@ export const PostLayoutView: UserViewComponent = (props) => {
   }, [layout, body, alpha])
 
   /* Editing */
+  const {params, setParams} = usePaneRouter()
+  const toForm = () => { const {view: _view, ...rest} = (params ?? {}) as Record<string, string | undefined>; setParams(rest) } // a phone may not show the tabs
   const publishedId = String(props.documentId ?? '').replace(/^drafts\./, '')
   const {patch} = useDocumentOperation(publishedId, 'blogPost')
   const [selected, setSelected] = useState<number | null>(null)
@@ -313,6 +316,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
       ) : (
       <>
       <div style={{display: 'flex', alignItems: 'center', marginBottom: 8, position: 'sticky', top: 0, zIndex: 5, background: PAPER, padding: '4px 0'}}>
+        <button style={{...btn(false), marginRight: 16}} onClick={toForm}>Form</button>
         <button style={btn(mode === 'boxes')} onClick={() => setMode('boxes')}>Boxes</button>
         <button style={btn(mode === 'content')} onClick={() => { setMode('content'); setSelected(null) }}>Content</button>
         {mode === 'content' && (

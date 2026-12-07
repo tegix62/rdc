@@ -171,8 +171,8 @@ export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: 
 /*
   The layout adapts to the words. A text box is as tall as its text needs, not
   as tall as it was drawn: less text and the box is shorter, more and it is
-  taller. Boxes are then closed up or pushed down to follow, keeping every gap
-  the layout had between a box and the one above it. Pictures keep their size.
+  taller. Boxes are then closed up or pushed down to follow, keeping a share of each gap
+  the layout had between a box and the one above it (GAP_SCALE). Pictures keep their size.
   A box with nothing in it is not drawn; it counts as no height, so what sat below it closes up to where it was.
 
   The height is an estimate (the real text is measured by the browser, not
@@ -198,16 +198,24 @@ export function textRows(piece: Piece, widthUnits: number, units: number): numbe
   return Math.max(2, Math.ceil(px / unit) + 1)
 }
 
-/** Each box's row and height after fitting: `height(b)` is its wanted height; boxes keep the gap they had to the box above. */
+/** Each box's row and height after fitting: `height(b)` is its wanted height; boxes keep GAP_SCALE of the gap they had to the box above. */
+/*
+  How much of each vertical gap the layout drew is kept on the page. Gaps drawn
+  for a tool canvas read as large on a long page; half keeps the composition
+  and loses the dead bands. 1 gives the layout exactly as drawn. Sideways gaps
+  are the layout's columns and are never scaled.
+*/
+export const GAP_SCALE = 0.5
+
 export function fitHeights(boxes: Box[], height: (b: Box) => number, top: number): {y: number; h: number}[] {
   const out = boxes.map((b) => ({y: b.y - top, h: height(b)}))
   boxes.forEach((b, i) => {
-    let y = b.y - top
+    let y = Math.round((b.y - top) * GAP_SCALE)
     let found = false
     for (let j = 0; j < i; j++) {
       const a = boxes[j]
       if (a.y + a.h > b.y || a.x + a.w <= b.x || b.x + b.w <= a.x) continue // not above, or not in the same columns
-      const wanted = out[j].y + out[j].h + (b.y - (a.y + a.h))
+      const wanted = out[j].y + out[j].h + Math.round((b.y - (a.y + a.h)) * GAP_SCALE)
       y = found ? Math.max(y, wanted) : wanted
       found = true
     }

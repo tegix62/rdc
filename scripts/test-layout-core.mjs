@@ -761,17 +761,17 @@ console.log('\nall passed')
   const lay = {latticeId: 'post', heightUnits: 80, mirror: false, flip: false, boxes: [box('text', 0, 0, 30, 40), box('image', 0, 44, 30, 20), box('image', 34, 0, 18, 30)]}
   const little = L.postCells(lay, [para(8), img('a'), img('b')]).cells
   const [t, p2, p1] = little.map(rowOf) // reading order: the text, the picture beside it, the picture below it
-  check('less text: the text box is shorter than drawn and the picture below closes up, keeping its 4-unit gap', t.h < 40 && p1.y === t.y + t.h + 4 && p1.h === 20, JSON.stringify(little.map(rowOf)))
+  check('less text: the text box is shorter than drawn and the picture below closes up, keeping GAP_SCALE of its 4-unit gap', t.h < 40 && p1.y === t.y + t.h + 4 * L.GAP_SCALE && p1.h === 20, JSON.stringify(little.map(rowOf)))
   check('a picture keeps its size and a box with nothing above it keeps its place', p2.y === 0 && p2.h === 30)
   const marked = (n) => ({_type: 'block', _key: 'm', style: 'normal', children: [{_type: 'span', text: 'word '.repeat(n) + '\u200B\u200C\u200D\uFEFF'.repeat(300)}]})
   check('click-to-edit markers in the preview build are not counted as text', L.textRows({kind: 'prose', items: [marked(8)]}, 30, 52) === L.textRows({kind: 'prose', items: [para(8)]}, 30, 52))
   const lots = L.postCells(lay, [para(1500), img('a'), img('b')]).cells.map(rowOf)
-  check('more text: the box is taller than drawn and the picture below moves down, keeping its gap', lots[0].h > 40 && lots[2].y === lots[0].h + 4, JSON.stringify(lots))
+  check('more text: the box is taller than drawn and the picture below moves down, keeping its scaled gap', lots[0].h > 40 && lots[2].y === lots[0].h + 4 * L.GAP_SCALE, JSON.stringify(lots))
   const empty = L.postCells(lay, [img('a'), img('b')]).cells.map(rowOf)
-  check('a text box with no text is not drawn and leaves no hole: the picture below moves up, keeping its 4-unit gap from where the box was', empty.length === 2 && empty[1].y === 4, JSON.stringify(empty))
+  check('a text box with no text is not drawn and leaves no hole: the picture below moves up, keeping its 4-unit gap from where the box was', empty.length === 2 && empty[1].y === 4 * L.GAP_SCALE, JSON.stringify(empty))
   const beside = {...lay, boxes: [box('text', 0, 0, 30, 40), box('image', 34, 0, 18, 30), box('image', 34, 34, 18, 20)]}
   const bc = L.postCells(beside, [para(8), img('a'), img('b')]).cells.map(rowOf)
-  check('boxes in other columns are not moved by a shorter text box', bc[1].y === 0 && bc[2].y === 34, JSON.stringify(bc))
+  check('boxes in other columns are not moved by a shorter text box', bc[1].y === 0 && bc[2].y === 30 + 4 * L.GAP_SCALE, JSON.stringify(bc))
 }
 
 /* Blog posts: pieces go to boxes by kind, so a post can be put on any layout */

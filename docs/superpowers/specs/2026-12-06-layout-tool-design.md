@@ -505,3 +505,7 @@ Chris's post had been made for one layout and then put on another; text landed i
 ### The layout adapts to the words (2026-12-07)
 
 Chris: he can never predict how much text a box will hold, so a post must not keep the layout's blank space when it has less, and must give way when it has more. A text box on the page is now as tall as its text needs (`textRows`, an estimate from characters, the article's width and the reading type, with one row spare); boxes below it close up or move down, keeping the gap the layout had between each box and the one above it in the same columns (`fitHeights`). Pictures keep their size. A box with nothing in it is not drawn and counts as no height. The estimate runs on the server; the grid's rows still grow if the text turns out taller, so a low estimate costs a little blank, never overflow. Measured on a fixture, boxes come out 40 to 60px taller than their text. Replaces the earlier tail-only shrinking.
+
+### Tight gaps (2026-12-07)
+
+Chris found the page's vertical gaps too large. On the page, each vertical gap the layout drew between a box and the one above it is scaled by `GAP_SCALE` (0.5, in `postFlow.ts`); the space above a box with nothing above it is scaled too. Sideways gaps are the layout's columns and are not scaled. Set it to 1 for the layout exactly as drawn. A constant, not a Studio setting, on purpose: fewer choices.

@@ -772,3 +772,11 @@ console.log('\nall passed')
   const made = L.layoutToPostBody(lay)
   check('a body that already has Next box lines is left alone', JSON.stringify(L.fitBodyToLayout(made, lay).body) === JSON.stringify(made))
 }
+
+/* The preview build marks fetched strings for click-to-edit; a post's layout is parsed JSON, so it must be on the never-mark list */
+{
+  const {readFile} = await import('node:fs/promises')
+  const src = await readFile(path.join(root, 'src/lib/sanity.ts'), 'utf8')
+  const list = /const NON_TEXT_FIELDS = new Set\(\[([\s\S]*?)\]\)/.exec(src)?.[1] ?? ''
+  check('layoutSpec is never marked by the preview build (it is parsed as JSON)', /'layoutSpec'/.test(list))
+}

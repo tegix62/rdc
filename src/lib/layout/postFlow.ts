@@ -58,7 +58,10 @@ export function placedBoxes(layout: Layout): {boxes: Box[]; units: number} {
   little too big makes a box a little taller, never cuts text off.
 */
 const isText = (p: Piece) => p.items.every((i) => i?._type === 'block')
-const weight = (b: any) => 40 + (Array.isArray(b.children) ? b.children : []).reduce((n: number, c: any) => n + (typeof c?.text === 'string' ? c.text.length : 0), 0)
+/* Characters a reader sees. The preview build hides click-to-edit data in zero-width characters inside every span; they take no room. */
+export const visibleLength = (b: any): number =>
+  (Array.isArray(b?.children) ? b.children : []).reduce((n: number, c: any) => n + (typeof c?.text === 'string' ? c.text.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').length : 0), 0)
+const weight = (b: any) => 40 + visibleLength(b)
 const HEADING = /^h[1-6]$/
 
 /** The text pieces of a run, cut into exactly one piece per area, or null if they cannot be. */
@@ -187,7 +190,7 @@ export function textRows(piece: Piece, widthUnits: number, units: number): numbe
   const width = Math.max(1, widthUnits * unit)
   let px = 0
   for (const b of piece.items) {
-    const chars = (Array.isArray(b.children) ? b.children : []).reduce((n: number, c: any) => n + (typeof c?.text === 'string' ? c.text.length : 0), 0)
+    const chars = visibleLength(b)
     const lines = Math.max(1, Math.ceil((chars * CHAR * 16) / width))
     px += lines * LINE + (b.listItem ? 8 : PARAGRAPH)
   }

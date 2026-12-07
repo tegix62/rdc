@@ -98,7 +98,7 @@ check('and draws no cells', (await page.locator('[data-cell]').count()) === 0)
 
 /* a layout */
 await render({_id: 'drafts.post1', body, layoutSpec: spec})
-await frame()
+await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 5000}).catch(() => undefined) // placement waits for a frame; React may take more than one to commit
 let info = await cellInfo()
 check('the view has the page\'s cells', info.length === expected.cells.length && info.length > 0, `${info.length} vs ${expected.cells.length}`)
 check('each cell sits where the page puts it', info.every((c, i) => c.style === expected.cells[i].style))
@@ -381,6 +381,20 @@ await page.evaluate(() => { window.__patches = [] })
 await page.getByRole('button', {name: 'Undo', exact: true}).click(); await frame()
 check('Undo after a box delete writes the layout as it was', (await patches()) === 1 && (await page.evaluate(() => window.__patches[0][0].set.layoutSpec)) === spec)
 await renderWith(body, spec)
+
+/* a phone-width pane: the controls wrap, and the layout opens zoomed, panned sideways */
+await page.evaluate(() => { document.getElementById('app').style.width = '390px' })
+await remount({_id: 'drafts.post1', body, layoutSpec: spec})
+await frame(); await frame()
+const gridW = async () => (await page.locator('[data-grid]').boundingBox()).width
+const rowFits = await page.evaluate(() => { const r = document.querySelector('[data-controls]'); return [...r.children].every((c) => c.getBoundingClientRect().right <= r.getBoundingClientRect().right + 1) })
+check('on a phone every control is on screen (the row wraps)', rowFits)
+check('a phone-width pane opens zoomed', Math.round(await gridW()) === 780, `${await gridW()}`)
+await page.getByRole('button', {name: 'Zoom', exact: true}).click(); await frame(); await frame()
+check('Zoom off fits the pane', Math.round(await gridW()) === 390, `${await gridW()}`)
+await page.evaluate(() => { document.getElementById('app').style.width = '1100px' })
+await remount({_id: 'drafts.post1', body, layoutSpec: spec})
+check('a wide pane opens unzoomed', Math.round(await gridW()) === 1100, `${await gridW()}`)
 
 /* back to the Form without the tabs (a phone may not show them) */
 await page.evaluate(() => { window.__params = undefined })

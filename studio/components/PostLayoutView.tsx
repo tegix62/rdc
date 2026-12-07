@@ -151,6 +151,11 @@ export const PostLayoutView: UserViewComponent = (props) => {
     return () => ro.disconnect()
   }, [])
 
+  /* A phone pane is too narrow to read or hold a box in: there the layout opens at twice the pane's width and pans sideways */
+  const [zoomSet, setZoom] = useState<boolean | null>(null) // null: by pane width
+  const zoom = zoomSet ?? w < 600
+  const dw = zoom ? Math.min(LAYOUT_PX, 2 * w) : w // the width the layout is drawn at
+
   /* Which pictures have transparency, so the view crops and shows whole as the page does (pictureFit) */
   const refs = useMemo(
     () => (Array.isArray(body) ? [...new Set(body.flatMap((i: any) => (i?._type === 'image' && typeof i.asset?._ref === 'string' ? [i.asset._ref as string] : [])))].sort() : []),
@@ -321,7 +326,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
     setSelected(index)
     const d: Drag = {mode, x: e.clientX, y: e.clientY, base, index, moved: false, next: base}
     drag.current = d
-    const unit = w / (model?.units ?? 52)
+    const unit = dw / (model?.units ?? 52)
     const lattice = layoutLattice(base)
     const move = (ev: PointerEvent) => {
       if (ev.buttons === 0) { finish(false); return }
@@ -360,7 +365,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const src = (i: any) => imageSrc(i, projectId, dataset)
   const firstText = model?.cells.find((c) => c.piece.items.some((i: any) => i?._type === 'block'))
   return (
-    <div ref={pane} style={{padding: '16px 0', boxSizing: 'border-box', width: '100%'}}>
+    <div ref={pane} style={{padding: '16px 0 96px', boxSizing: 'border-box', width: '100%'}}>
       {!layoutSpec ? (
         <div style={{display: 'flex', alignItems: 'center'}}>
           <button style={{...btn(false), marginRight: 16}} onClick={toForm}>Form</button>
@@ -370,8 +375,9 @@ export const PostLayoutView: UserViewComponent = (props) => {
         <div style={{...label, width: 'auto'}}>This post's layout could not be read.</div>
       ) : (
       <>
-      <div style={{display: 'flex', alignItems: 'center', marginBottom: 8, position: 'sticky', top: 0, zIndex: 5, background: PAPER, padding: '4px 0'}}>
+      <div data-controls style={{display: 'flex', flexWrap: 'wrap', rowGap: 4, alignItems: 'center', marginBottom: 8, position: 'sticky', top: 0, zIndex: 5, background: PAPER, padding: '4px 0'}}>
         <button style={{...btn(false), marginRight: 16}} onClick={toForm}>Form</button>
+        <button style={{...btn(zoom), marginRight: 16}} onClick={() => setZoom(!zoom)}>Zoom</button>
         <button disabled={depth === 0} style={{...btn(false, depth === 0), marginRight: 16}} onClick={undo}>Undo</button>
         <button style={btn(mode === 'boxes')} onClick={() => setMode('boxes')}>Boxes</button>
         <button style={btn(mode === 'content')} onClick={() => { setMode('content'); setSelected(null) }}>Content</button>
@@ -388,8 +394,9 @@ export const PostLayoutView: UserViewComponent = (props) => {
           </>
         )}
       </div>
-      <div style={{containerType: 'inline-size', ['--s' as any]: w / LAYOUT_PX}}>
-        {live ? <Wireframe layout={live} selected={selected} w={w} /> : (
+      <div style={{overflowX: zoom ? 'auto' : 'visible'}}>
+      <div style={{containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX}}>
+        {live ? <Wireframe layout={live} selected={selected} w={dw} /> : (
         <div
           data-grid
           style={{
@@ -406,8 +413,8 @@ export const PostLayoutView: UserViewComponent = (props) => {
             >
               <Content piece={c.piece} opening={c === firstText} src={src} />
               {isPinned(c) && <div data-pinned style={{position: 'absolute', left: 0, top: 0, width: 8, height: 8, background: INK, zIndex: 2}} />}
-              {mode === 'content' && (
-                <div data-grip onPointerDown={(e) => { e.stopPropagation(); beginContent(e, c) }} style={{position: 'absolute', right: 0, top: 0, width: fingers ? 36 : 24, height: fingers ? 36 : 24, boxSizing: 'border-box', border: `1px solid ${INK}`, background: PAPER, color: INK, font: '14px/22px sans-serif', textAlign: 'center', touchAction: 'none', cursor: 'grab', zIndex: 3}}>≡</div>
+              {mode === 'content' && ( // top-left, on screen however far a zoomed layout is panned; black when pinned, over the pin mark
+                <div data-grip onPointerDown={(e) => { e.stopPropagation(); beginContent(e, c) }} style={{position: 'absolute', left: 0, top: 0, width: fingers ? 36 : 24, height: fingers ? 36 : 24, boxSizing: 'border-box', border: `1px solid ${INK}`, background: isPinned(c) ? INK : PAPER, color: isPinned(c) ? PAPER : INK, font: '14px/22px sans-serif', textAlign: 'center', touchAction: 'none', cursor: 'grab', zIndex: 3}}>≡</div>
               )}
               {mode === 'boxes' && selected === c.index && EDGES.map((h) => (
                 <div key={h.mode} data-handle={h.mode} onPointerDown={(e) => begin(e, c.index, h.mode)} style={{position: 'absolute', cursor: h.cursor, touchAction: 'none', zIndex: 2, background: PAPER, border: h.mode.length === 2 ? `1px solid ${INK}` : undefined, boxSizing: 'border-box', ...(fingers ? fat(h.style) : h.style)}} />
@@ -440,6 +447,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
             ))}
           </div>
         )}
+      </div>
       </div>
       {ghost && <div data-ghost style={{position: 'fixed', left: ghost.x + 8, top: ghost.y + 8, border: `1px solid ${INK}`, background: PAPER, font: '12px/18px sans-serif', color: INK, padding: '0 6px', pointerEvents: 'none', zIndex: 10}}>{ghost.label}</div>}
       </>

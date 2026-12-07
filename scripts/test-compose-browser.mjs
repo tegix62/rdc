@@ -41,7 +41,7 @@ await page.setContent(`<!doctype html><html lang="en"><head><style>
   @font-face{font-family:'Gothic A1';src:url(data:font/woff2;base64,${font}) format('woff2')}
   body{margin:2rem;font-family:'Gothic A1',sans-serif}
   .prose p{max-width:62ch;font-size:17px;line-height:1.75;margin:0 0 1rem}
-  </style></head><body><div class="prose"><p id="a">${TEXT}</p><p id="url" style="max-width:300px">See https://example.com/a/very/long/path/that/keeps/going/and/going/without/any/place/to/break/it/at/all/really for details.</p></div></body></html>`)
+  </style></head><body><div class="prose"><p id="a">${TEXT}</p><p id="fallback" style="font-family:'Gothic A1 Not Loaded',sans-serif">${TEXT}</p><p id="url" style="max-width:300px">See https://example.com/a/very/long/path/that/keeps/going/and/going/without/any/place/to/break/it/at/all/really for details.</p></div></body></html>`)
 await page.evaluate(() => document.fonts.ready)
 await page.addScriptTag({content: bundle})
 
@@ -85,6 +85,29 @@ check('recomposing at a new width starts from the original', flat(narrow.text) =
 const urlBefore = await measure('url')
 const urlOk = await page.evaluate(() => window.compose(document.getElementById('url')))
 check('a too-wide word leaves the paragraph alone', urlOk === false && (await measure('url')).html === urlBefore.html)
+
+/* The point of it all: the composed rag is no worse than the browser's own, even when the web font has not loaded. */
+const rag = (id) => page.evaluate((id) => {
+  const p = document.getElementById(id)
+  const r = document.createRange()
+  r.selectNodeContents(p)
+  const rects = [...r.getClientRects()].filter((x) => x.width > 0.5).sort((a, b) => a.top - b.top)
+  const lines = []
+  for (const x of rects) {
+    const l = lines.at(-1)
+    if (!l || x.top >= l.bottom - 1) lines.push({bottom: x.bottom, right: x.right})
+    else { l.bottom = Math.max(l.bottom, x.bottom); l.right = Math.max(l.right, x.right) }
+  }
+  const edge = p.getBoundingClientRect().left + p.clientWidth
+  return lines.slice(0, -1).reduce((s, l) => s + (edge - l.right) ** 2, 0)
+}, id)
+for (const id of ['a', 'fallback']) {
+  await page.evaluate((id) => window.restore(document.getElementById(id)), id)
+  const browserRag = await rag(id)
+  const set = await page.evaluate((id) => window.compose(document.getElementById(id)), id)
+  const mine = await rag(id)
+  check(`the rag is no worse than the browser's (${id === 'a' ? 'web font' : 'font not loaded'})`, set && mine <= browserRag, `${Math.round(mine)} vs browser ${Math.round(browserRag)}`)
+}
 
 await browser.close()
 console.log(failures ? `\n${failures} check(s) failed.` : '\nAll compose browser checks pass.')

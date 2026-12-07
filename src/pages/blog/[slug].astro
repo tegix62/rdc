@@ -6,6 +6,7 @@ import ReadingBar from '../../components/ReadingBar.astro';
 import PostCard from '../../components/PostCard.astro';
 import Sections from '../../components/Sections.astro';
 import LayoutPost from '../../components/LayoutPost.astro';
+import ParagraphComposer from '../../components/ParagraphComposer.astro';
 import { parsePostLayout } from '../../lib/layout/postFlow';
 import { sanityClient } from '../../lib/sanity';
 import { getBlogPost, getOtherBlogPosts, getRelatedWork, getSiteSettings } from '../../lib/queries';
@@ -48,6 +49,8 @@ const runs = bodyRuns(post.body);
 const where = `/blog/${post.slug?.current ?? post.title}`;
 // Set by "Make post draft" in the Layouts tool; a missing or broken one is an ordinary post.
 const postLayout = parsePostLayout(post.layoutSpec);
+// The paragraph composer is a trial: preview build only (components/ParagraphComposer.astro).
+const IS_PREVIEW = import.meta.env.PUBLIC_IS_PREVIEW === 'true';
 ---
 
 <Layout
@@ -100,6 +103,7 @@ const postLayout = parsePostLayout(post.layoutSpec);
         </div>
       ),
     )}
+    {IS_PREVIEW && <ParagraphComposer />}
   </article>
 
   {relatedWork.length > 0 && (

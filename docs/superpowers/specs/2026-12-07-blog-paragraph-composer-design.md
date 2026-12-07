@@ -71,3 +71,9 @@ Chris wants blog posts set with the care that InDesign's paragraph composer give
 ## Costs
 
 About 22 KB of compressed patterns plus a few KB of script, on the preview site only during the trial. The work reruns on resize.
+
+## Changed during the build (2026-12-07)
+
+- **Measuring is done on the page, not with a canvas.** On a page where the web font had not loaded, the canvas and the page picked different fallback fonts (a line measured 383px on the canvas and drew at 503px). Each word is now measured where it stands with a Range over the live text, which also captures kerning, ligatures and italics exactly.
+- **The safety margin is 1px, not 1.5%.** With measurements taken as drawn, the 1.5% margin only stopped the composer from using the full width the browser itself uses, which made its rag worse than the browser's. The guard still restores any paragraph that does not set as planned.
+- **Result on the test paragraph:** the composed rag scores about a third better than the browser's with Gothic A1 (14327 against 21113, sum of squared shortfalls) and about an eighth better with the font missing. The visible difference is subtle: it evens out the deepest notch in the rag and avoids stranding a short word at a line end.

@@ -1,0 +1,29 @@
+name: Test paragraph composer
+
+# The blog paragraph composer (a preview-only trial): line breaking and
+# hyphenation rules in Node, setting a paragraph in Chromium. See
+# src/lib/compose/ and docs/superpowers/specs/2026-12-07-blog-paragraph-composer-design.md.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/lib/compose/**'
+      - 'src/components/ParagraphComposer.astro'
+      - 'scripts/test-compose*.mjs'
+      - '.github/workflows/test-compose.yml'
+
+jobs:
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node scripts/test-compose.mjs
+      - run: npm install --no-save playwright@1.56.0
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/test-compose-browser.mjs

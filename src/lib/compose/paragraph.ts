@@ -1,8 +1,9 @@
 /*
   Sets one paragraph's line breaks in place, on the page.
 
-  Each word is measured with its own font (a link or an italic is measured as
-  drawn), the breaks are chosen for the whole paragraph (breaks.ts), and they
+  Each word is measured where it stands, as the page draws it (a Range over
+  the live text), so the real font, kerning, ligatures, italics and any
+  fallback font are all in the measurement. The breaks are chosen for the whole paragraph (breaks.ts), and they
   are locked without touching the paragraph's structure: inside a line, spaces
   become no-break spaces; at a chosen hyphen, a soft hyphen goes in; spaces
   at the chosen breaks stay ordinary. Only the text of text nodes changes, so
@@ -19,8 +20,7 @@ import {chooseBreaks, type Word} from './breaks'
 import {hyphenPoints, NBSP, SHY} from './hyphenRules'
 
 const originals = new WeakMap<Text, string>()
-const SAFETY = 0.985 // compose a little under the width: canvas does not see ligatures or oldstyle figures
-let ctx: CanvasRenderingContext2D | null = null
+const SAFETY = 1 // px: words are measured as drawn, so only rounding is left; the guard catches the rest
 
 function textNodes(p: HTMLElement): Text[] {
   const out: Text[] = []
@@ -29,17 +29,15 @@ function textNodes(p: HTMLElement): Text[] {
   return out
 }
 
-function fontOf(el: Element): {font: string; spacing: string} {
-  const cs = getComputedStyle(el)
-  return {font: `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, spacing: cs.letterSpacing}
-}
-
-function widthOf(text: string, f: {font: string; spacing: string}): number {
-  ctx ??= document.createElement('canvas').getContext('2d')
-  if (!ctx) throw new Error('no canvas')
-  ctx.font = f.font
-  if ('letterSpacing' in ctx) (ctx as any).letterSpacing = f.spacing === 'normal' ? '0px' : f.spacing
-  return ctx.measureText(text).width
+/* Width of one glyph in the paragraph's font, drawn off to the side and removed. */
+function glyphWidth(p: HTMLElement, text: string): number {
+  const s = document.createElement('span')
+  s.textContent = text
+  s.style.cssText = 'position:absolute;visibility:hidden;white-space:pre'
+  p.appendChild(s)
+  const w = s.getBoundingClientRect().width
+  s.remove()
+  return w
 }
 
 export function restoreParagraph(p: HTMLElement): void {
@@ -72,20 +70,24 @@ export function composeParagraph(p: HTMLElement, patterns: (w: string) => string
     const nodes = textNodes(p)
     for (const t of nodes) if (!originals.has(t)) originals.set(t, t.data)
     const full = nodes.map((t) => t.data).join('')
-    // Which node, and which font, each character belongs to.
+    // Which node each character belongs to, and where it sits in that node.
     const owner: number[] = []
-    nodes.forEach((t, i) => { for (let k = 0; k < t.data.length; k++) owner.push(i) })
-    const fonts = nodes.map((t) => fontOf(t.parentElement ?? p))
+    const offset: number[] = []
+    nodes.forEach((t, i) => { for (let k = 0; k < t.data.length; k++) { owner.push(i); offset.push(k) } })
+    const range = document.createRange()
     const measureRange = (s: number, e: number) => {
       let w = 0
       for (let a = s; a < e; ) {
         let b = a
         while (b < e && owner[b] === owner[a]) b++
-        w += widthOf(full.slice(a, b), fonts[owner[a]])
+        range.setStart(nodes[owner[a]], offset[a])
+        range.setEnd(nodes[owner[a]], offset[b - 1] + 1)
+        for (const r of range.getClientRects()) w += r.width // a word the browser hyphenated across two lines has two rects
         a = b
       }
       return w
     }
+    const hyphen = glyphWidth(p, '-')
 
     const spans = [...full.matchAll(/[^ \t\n\r]+/g)].map((m) => ({s: m.index!, e: m.index! + m[0].length}))
     if (spans.length < 2) return false
@@ -93,13 +95,16 @@ export function composeParagraph(p: HTMLElement, patterns: (w: string) => string
       width: measureRange(s, e),
       hyphens: hyphenPoints(full.slice(s, e), patterns).map((at) => ({
         at,
-        width: measureRange(s, s + at) + widthOf('-', fonts[owner[s + at]]),
+        width: measureRange(s, s + at) + hyphen,
         restWidth: measureRange(s + at, e),
       })),
     }))
     const cs = getComputedStyle(p)
-    const measure = (p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * SAFETY
-    const breaks = chooseBreaks(words, {measure, space: widthOf(' ', fontOf(p))})
+    const measure = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - SAFETY
+    // A space as drawn: the commonest gap between two words on the same line.
+    const gaps = spans.slice(1).map(({s}, i) => measureRange(spans[i].e, spans[i].e + 1)).filter((w) => w > 0).sort((x, y) => x - y)
+    const space = gaps.length ? gaps[gaps.length >> 1] : glyphWidth(p, '\u00A0')
+    const breaks = chooseBreaks(words, {measure, space})
     if (!breaks) return false
 
     // What each character becomes: kept, a no-break space, dropped (extra spaces in a run), or a soft hyphen before it.

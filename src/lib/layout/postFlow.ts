@@ -104,6 +104,51 @@ export function shareText(pieces: Piece[], areas: number[]): Piece[] | null {
 }
 
 /*
+  Pinned text. A pin keeps a paragraph (or a heading with its paragraph, or a
+  list) at the start of one box; the text between pins is shared among the boxes
+  between them exactly as before. Pins are anchors in the writing, so their boxes
+  must run in writing order: a pin that would break that is dropped, and so is one
+  at a place a box may not begin (just after a heading, or inside a list). If the
+  text between two pins cannot be cut into the boxes between them (a Next box line
+  in the way, too few paragraphs), pins are not honoured at all and the text is
+  shared as if there were none. Returns null for "share it without pins".
+*/
+function sharePinned(texts: Piece[], boxes: Box[], pins: Record<string, string>): Piece[] | null {
+  const blocks: any[] = []
+  const group: number[] = []
+  texts.forEach((t, g) => t.items.forEach((b) => { blocks.push(b); group.push(g) }))
+  const mayBegin = (j: number) => j === 0 || group[j] !== group[j - 1] ||
+    (!HEADING.test(blocks[j - 1].style ?? '') && !(blocks[j - 1].listItem && blocks[j].listItem))
+  const anchors: {j: number; box: number}[] = []
+  blocks.forEach((b, j) => {
+    const id = typeof b?._key === 'string' ? pins[b._key] : undefined
+    const box = id === undefined ? -1 : boxes.findIndex((x) => x.id === id)
+    if (box < 0 || !mayBegin(j)) return
+    const last = anchors[anchors.length - 1]
+    if (last && box <= last.box) return // out of writing order: the later-written pin is the one dropped
+    anchors.push({j, box})
+  })
+  if (!anchors.length) return null
+  const cuts = [{j: 0, box: 0}, ...anchors, {j: blocks.length, box: boxes.length}]
+  const out: Piece[] = []
+  for (let s = 0; s + 1 < cuts.length; s++) {
+    const from = cuts[s], to = cuts[s + 1]
+    const segment = blocks.slice(from.j, to.j)
+    const areas = boxes.slice(from.box, to.box).map((b) => b.w * b.h)
+    if (!areas.length) { if (segment.length) return null; continue }
+    const pieces: Piece[] = []
+    segment.forEach((b, i) => {
+      if (i === 0 || group[from.j + i] !== group[from.j + i - 1]) pieces.push({kind: 'prose', items: []})
+      pieces[pieces.length - 1].items.push(b)
+    })
+    const shared = shareText(pieces, areas)
+    if (!shared) return null
+    out.push(...shared)
+  }
+  return out.length === boxes.length ? out : null
+}
+
+/*
   Which piece goes in which box is decided by kind, not by position: pictures
   (and embeds, and any other block) go to the layout's picture boxes in reading
   order, and all the text goes to its text boxes, shared out by area. So a post
@@ -147,12 +192,23 @@ export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: 
   const textBoxes = boxes.filter((b) => b.kind === 'text')
   const mediaBoxes = boxes.filter((b) => b.kind !== 'text')
   const at = new Map<Box, Piece>()
-  const left = new Set<Piece>(media.slice(mediaBoxes.length))
-  mediaBoxes.forEach((b, i) => { if (media[i]) at.set(b, media[i]) })
+  /* Pictures (and other blocks) pinned to a box of theirs take it first; the rest fill the boxes left, in order. */
+  const pins = layout.pins ?? {}
+  const pinned = new Map<Box, Piece>()
+  for (const m of media) {
+    const key = m.items[0]?._key
+    const box = typeof key === 'string' && pins[key] !== undefined ? mediaBoxes.find((b) => b.id === pins[key]) : undefined
+    if (box && !pinned.has(box)) pinned.set(box, m)
+  }
+  const unpinned = media.filter((m) => ![...pinned.values()].includes(m))
+  const emptyBoxes = mediaBoxes.filter((b) => !pinned.has(b))
+  const left = new Set<Piece>(unpinned.slice(emptyBoxes.length))
+  pinned.forEach((m, b) => at.set(b, m))
+  emptyBoxes.forEach((b, i) => { if (unpinned[i]) at.set(b, unpinned[i]) })
   const blocks = texts.reduce((n, t) => n + t.items.length, 0)
   const k = Math.min(textBoxes.length, blocks)
   const use = textBoxes.slice(0, k)
-  const shared = k && texts.length <= k ? shareText(texts, use.map((b) => b.w * b.h)) : null
+  const shared = k && texts.length <= k ? (sharePinned(texts, use, pins) ?? shareText(texts, use.map((b) => b.w * b.h))) : null
   if (shared) shared.forEach((piece, i) => at.set(use[i], piece))
   else {
     // More pieces than boxes (Next box lines): one piece to a box, the rest below.
@@ -255,4 +311,17 @@ export function pictureFit(item: any): 'crop' | 'whole' {
   if (item?.boxFit === 'whole') return 'whole'
   if (item?.boxFit === 'crop') return 'crop'
   return item?.hasAlpha === true ? 'whole' : 'crop'
+}
+
+/**
+ * Did the pin on this body item take: is the item in the box it is pinned to (for text, at the start of it)?
+ * The Layout view asks this before it saves a drop, so a drop the page could not honour is refused.
+ */
+export function pinTakes(layout: Layout, body: unknown, key: string): boolean {
+  const id = layout.pins?.[key]
+  if (id === undefined) return false
+  const {cells} = postCells(layout, body)
+  const cell = cells.find((c) => c.piece.items.some((i: any) => i?._key === key))
+  if (!cell || layout.boxes[cell.index]?.id !== id) return false
+  return cell.piece.items[0]?._type !== 'block' || cell.piece.items[0]._key === key
 }

@@ -932,5 +932,69 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('dragUnit: a paragraph after a list is not part of it', L.dragUnit(body, 'c') === 'c')
 }
 
+/* Posts on a layout: pinned content (the Layout view's content moves) */
+{
+  const template = L.deal({
+    lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
+    measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2},
+  })
+  const bx = (kind, id, x, y, w, h) => ({kind, id, x, y, w, h, layer: 0, cols: 1})
+  const lay = {...template, boxes: [bx('image', 'm1', 0, 6, 16, 12), bx('image', 'm2', 0, 20, 16, 12), bx('image', 'm3', 0, 34, 16, 12), bx('text', 't1', 18, 6, 34, 14), bx('text', 't2', 18, 22, 34, 14)], heightUnits: 60}
+  const blk = (key, style = 'normal', extra = {}) => ({_type: 'block', _key: key, style, markDefs: [], children: [{_type: 'span', _key: key + 's', text: `Words of ${key} that run on for a while so each block weighs about the same as the rest.`, marks: []}], ...extra})
+  const img = (key) => ({_type: 'image', _key: key})
+  const body = [blk('p1'), blk('p2'), img('i1'), blk('p3'), img('i2'), blk('p4'), blk('p5'), img('i3'), blk('p6')]
+  const pin = (l, pins) => ({...l, pins})
+  /* where each body item landed: key -> box id, and for text which blocks each box holds */
+  const where = (l, b) => {
+    const {cells, rest} = L.postCells(l, b)
+    const at = {}, held = {}
+    for (const c of cells) {
+      held[l.boxes[c.index].id] = c.piece.items.map((i) => i._key)
+      for (const i of c.piece.items) at[i._key] = l.boxes[c.index].id
+    }
+    return {at, held, rest: rest.flatMap((p) => p.items.map((i) => i._key))}
+  }
+  const free = where(lay, body)
+  check('with no pins, pictures fill the picture boxes in order', free.at.i1 === 'm1' && free.at.i2 === 'm2' && free.at.i3 === 'm3')
+  check('with no pins, text is shared between the two boxes in writing order', free.held.t1[0] === 'p1' && free.held.t2.length > 0 && free.held.t1.concat(free.held.t2).join() === 'p1,p2,p3,p4,p5,p6')
+
+  const a = where(pin(lay, {i3: 'm1'}), body)
+  check('a pinned picture takes its box', a.at.i3 === 'm1')
+  check('the other pictures fill the boxes left, in order', a.at.i1 === 'm2' && a.at.i2 === 'm3')
+  const b = where(pin(lay, {i1: 'm2', i2: 'm1'}), body)
+  check('a swap: both pictures sit where they were pinned', b.at.i1 === 'm2' && b.at.i2 === 'm1' && b.at.i3 === 'm3')
+
+  const c = where(pin(lay, {p5: 't2'}), body)
+  check('a pinned paragraph begins its box', c.held.t2[0] === 'p5' && c.held.t1.join() === 'p1,p2,p3,p4')
+  check('which is not where it fell without the pin', free.held.t2[0] !== 'p5')
+  check('pinTakes says so', L.pinTakes(pin(lay, {p5: 't2'}), body, 'p5') === true)
+
+  const d = where(pin(lay, {p4: 't1'}), body)
+  check('a pin that would leave earlier writing without a box is ignored', same(d, free))
+  check('and pinTakes says it did not take', L.pinTakes(pin(lay, {p4: 't1'}), body, 'p4') === false)
+
+  const e = pin(lay, {p5: 't1', p2: 't2'})
+  const ew = where(e, body)
+  check('pins out of writing order: the earlier-written one takes', ew.held.t2[0] === 'p2' && ew.held.t1.join() === 'p1')
+  check('and the later-written one does not', L.pinTakes(e, body, 'p2') === true && L.pinTakes(e, body, 'p5') === false)
+
+  check('a pin to a box that is not there changes nothing', same(where(pin(lay, {p4: 'zz', i1: 'nope'}), body), free))
+  check('a pin of an item that is not in the post changes nothing', same(where(pin(lay, {gone: 't2', gone2: 'm3'}), body), free))
+  check('a pin to a box of the other kind changes nothing', same(where(pin(lay, {i1: 't1', p4: 'm2'}), body), free))
+  check('a pinned item removed from the post leaves the placement as if never pinned', same(where(pin(lay, {p4: 't2'}), body.filter((x) => x._key !== 'p4')), where(lay, body.filter((x) => x._key !== 'p4'))))
+
+  const headed = [blk('p1'), blk('p2'), blk('h', 'h2'), blk('p3'), blk('p4'), blk('p5')]
+  const hw = where(pin(lay, {h: 't2'}), headed)
+  check('a pinned heading brings the paragraph after it', hw.held.t2.slice(0, 2).join() === 'h,p3' && hw.held.t1.join() === 'p1,p2')
+  check('pinning the paragraph after a heading would strand the heading, so it does not take', L.pinTakes(pin(lay, {p3: 't2'}), headed, 'p3') === false && same(where(pin(lay, {p3: 't2'}), headed), where(lay, headed)))
+  const listed = [blk('p1'), blk('l1', 'normal', {listItem: 'bullet'}), blk('l2', 'normal', {listItem: 'bullet'}), blk('l3', 'normal', {listItem: 'bullet'}), blk('p2'), blk('p3')]
+  check('a pin inside a list would split it, so it does not take', L.pinTakes(pin(lay, {l2: 't2'}), listed, 'l2') === false)
+
+  const broken = [blk('p1'), blk('p2'), {_type: 'boxBreak', _key: 'nb'}, blk('p3'), blk('p4'), blk('p5'), blk('p6')]
+  check('a Next box line still ends a box next to a pin', where(pin(lay, {p3: 't2'}), broken).held.t2[0] === 'p3' && L.pinTakes(pin(lay, {p3: 't2'}), broken, 'p3') === true)
+  check('a pin that would fight a Next box line is ignored', same(where(pin(lay, {p5: 't2'}), broken), where(lay, broken)) && L.pinTakes(pin(lay, {p5: 't2'}), broken, 'p5') === false)
+  check('pinTakes of an item with no pin is false', L.pinTakes(lay, body, 'p5') === false)
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

@@ -319,6 +319,32 @@ const afterEmpty = await saved()
 check('and deleted: one patch, one box fewer', (await patches()) === 1 && afterEmpty.boxes.length === layout.boxes.length - 1)
 await renderWith(body, spec)
 
+/* touch: a finger on a selected box or a grip drags; anywhere else the page scrolls */
+const ta = (sel) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).touchAction)
+const touchDrag = (sel, dx, dy) => page.evaluate(([s, dx, dy]) => {
+  const el = document.querySelector(s); const r = el.getBoundingClientRect()
+  const x = r.x + r.width / 2, y = r.y + r.height / 2
+  const mk = (type, X, Y, buttons) => new PointerEvent(type, {bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 7, isPrimary: true, clientX: X, clientY: Y, buttons})
+  el.dispatchEvent(mk('pointerdown', x, y, 1))
+  for (let i = 1; i <= 8; i++) window.dispatchEvent(mk('pointermove', x + (dx * i) / 8, y + (dy * i) / 8, 1))
+  window.dispatchEvent(mk('pointerup', x + dx, y + dy, 0))
+}, [sel, dx, dy])
+await resetTo(spec)
+await toBoxes()
+await page.keyboard.press('Escape')
+check('an unselected box leaves the finger free to scroll', (await ta(`[data-cell][data-index="${text.index}"]`)) !== 'none')
+await page.mouse.click(...Object.values(await centre(`[data-cell][data-index="${text.index}"]`)))
+check('a selected box takes the finger', (await ta(`[data-cell][data-index="${text.index}"]`)) === 'none')
+check('and so do its handles', (await ta(`[data-cell][data-index="${text.index}"] [data-handle="${pick.edge}"]`)) === 'none')
+await touchDrag(`[data-cell][data-index="${text.index}"] [data-handle="${pick.edge}"]`, horizontal ? px : 0, horizontal ? 0 : px)
+await frame(); await frame()
+check('a finger on a handle resizes: one patch', (await patches()) === 1)
+await toContent()
+check('Content mode: a grip on each box', (await page.locator('[data-grip]').count()) === L.postCells(layout, body).cells.length)
+check('the grip takes the finger', (await ta('[data-grip]')) === 'none')
+check('the rest of the box leaves it free', (await ta(`[data-cell][data-index="${text.index}"]`)) !== 'none')
+await toBoxes()
+
 /* back to the Form without the tabs (a phone may not show them) */
 await page.evaluate(() => { window.__params = undefined })
 await page.getByRole('button', {name: 'Form', exact: true}).click()

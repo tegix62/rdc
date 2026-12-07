@@ -69,6 +69,16 @@ const EDGES: {mode: Edge | Corner; style: CSSProperties; cursor: string}[] = [
   {mode: 'br', style: {right: -4, bottom: -4, width: 10, height: 10}, cursor: 'nwse-resize'},
 ]
 
+/* A finger needs more to hold than a pointer does */
+const coarse = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
+const fat = (style: CSSProperties): CSSProperties => {
+  const out: Record<string, any> = {...style}
+  for (const k of ['left', 'right', 'top', 'bottom'] as const) if (typeof out[k] === 'number' && out[k] < 0) out[k] = out[k] - 8
+  if (typeof out.width === 'number') out.width += 16
+  if (typeof out.height === 'number') out.height += 16
+  return out
+}
+
 const boxLabel: CSSProperties = {border: `1px solid ${INK}`, font: '12px/18px sans-serif', color: INK, padding: '2px 6px', boxSizing: 'border-box', height: '100%'}
 
 function Words({items, opening}: {items: any[]; opening: boolean}) {
@@ -174,6 +184,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const toForm = () => { const {view: _view, ...rest} = (params ?? {}) as Record<string, string | undefined>; setParams(rest) } // a phone may not show the tabs
   const publishedId = String(props.documentId ?? '').replace(/^drafts\./, '')
   const {patch} = useDocumentOperation(publishedId, 'blogPost')
+  const fingers = useMemo(coarse, [])
   const [selected, setSelected] = useState<number | null>(null)
   const [free, setFree] = useState(false)
   const [mode, setMode] = useState<'boxes' | 'content'>('boxes')
@@ -259,10 +270,12 @@ export const PostLayoutView: UserViewComponent = (props) => {
     const stop = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', stop)
       setGhost(null)
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', stop) // the browser took the finger to scroll
   }
   const begin = (e: React.PointerEvent, index: number, mode: Mode) => {
     if (!layout) return
@@ -289,15 +302,18 @@ export const PostLayoutView: UserViewComponent = (props) => {
       setLive(d.next)
     }
     const up = () => finish(true)
+    const cancel = () => finish(false)
     const finish = (commit: boolean) => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
       drag.current = null
       setLive(null)
       if (commit && d.moved && JSON.stringify(d.next) !== JSON.stringify(d.base)) save(d.next) // a drag that ends where it began writes nothing
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
   }
 
   /* The item that opens a cell is pinned to that cell's box, and the page honours it */
@@ -343,14 +359,17 @@ export const PostLayoutView: UserViewComponent = (props) => {
           {model?.cells.map((c: Cell, i: number) => (
             <div
               key={i} data-cell data-index={c.index} data-style={c.style} data-selected={selected === c.index ? '' : undefined}
-              onPointerDown={(e) => (mode === 'content' ? beginContent(e, c) : begin(e, c.index, 'move'))}
-              style={{...css(c.style), position: 'relative', minWidth: 0, cursor: mode === 'content' ? 'grab' : 'move', userSelect: 'none', outline: selected === c.index || (ghost && ghost.over === c.index) ? `1px solid ${INK}` : undefined, outlineOffset: -1}}
+              onPointerDown={(e) => (mode === 'content' ? (e.pointerType !== 'touch' ? beginContent(e, c) : undefined) : begin(e, c.index, 'move'))}
+              style={{...css(c.style), position: 'relative', minWidth: 0, cursor: mode === 'content' ? 'grab' : 'move', userSelect: 'none', touchAction: mode === 'boxes' && selected === c.index ? 'none' : undefined, outline: selected === c.index || (ghost && ghost.over === c.index) ? `1px solid ${INK}` : undefined, outlineOffset: -1}}
               {...(ghost && ghost.over === c.index ? {'data-drop': ''} : {})}
             >
               <Content piece={c.piece} opening={c === firstText} src={src} />
               {isPinned(c) && <div data-pinned style={{position: 'absolute', left: 0, top: 0, width: 8, height: 8, background: INK, zIndex: 2}} />}
+              {mode === 'content' && (
+                <div data-grip onPointerDown={(e) => { e.stopPropagation(); beginContent(e, c) }} style={{position: 'absolute', right: 0, top: 0, width: fingers ? 36 : 24, height: fingers ? 36 : 24, boxSizing: 'border-box', border: `1px solid ${INK}`, background: PAPER, color: INK, font: '14px/22px sans-serif', textAlign: 'center', touchAction: 'none', cursor: 'grab', zIndex: 3}}>≡</div>
+              )}
               {mode === 'boxes' && selected === c.index && EDGES.map((h) => (
-                <div key={h.mode} data-handle={h.mode} onPointerDown={(e) => begin(e, c.index, h.mode)} style={{position: 'absolute', cursor: h.cursor, zIndex: 2, background: PAPER, border: h.mode.length === 2 ? `1px solid ${INK}` : undefined, boxSizing: 'border-box', ...h.style}} />
+                <div key={h.mode} data-handle={h.mode} onPointerDown={(e) => begin(e, c.index, h.mode)} style={{position: 'absolute', cursor: h.cursor, touchAction: 'none', zIndex: 2, background: PAPER, border: h.mode.length === 2 ? `1px solid ${INK}` : undefined, boxSizing: 'border-box', ...(fingers ? fat(h.style) : h.style)}} />
               ))}
             </div>
           ))}

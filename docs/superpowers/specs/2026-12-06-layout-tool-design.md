@@ -497,3 +497,7 @@ Chris made a post with the first Make post draft, which saved no layout, and wan
 ### Text shared across boxes (2026-12-07)
 
 Chris asked for text to flow across boxes the way threaded frames do in InDesign, so he never has to decide where a box ends. On the page, a run of text boxes next to each other in reading order now shares the text between them, a paragraph at a time: each box gets a share of the words close to its share of the run's area (`shareText` in `postFlow.ts`). A box never ends on a heading or in the middle of a list; a Next box line still decides where a box ends, so `/next` is now an override, not a requirement. Boxes grow to fit, so nothing is cut off. With too little text the spare text boxes stay empty and pictures still land in picture boxes. Splitting inside a paragraph (true threading) was left out: it needs fixed box heights and measuring in the browser.
+
+### Placement by kind (2026-12-07)
+
+Chris's post had been made for one layout and then put on another; text landed in a picture box. Content is now placed by kind, not by position: pictures, embeds and other blocks fill the layout's picture boxes in reading order, all the text is shared across its text boxes by area (only a Next box line separates text; a picture between two paragraphs no longer does). A post can go on any layout, whatever order it was written in. Leftover pictures flow below the grid; a box with nothing for it stays empty. This replaced `fitBodyToLayout`: Use on post now only sets the post's layout and leaves the body untouched.

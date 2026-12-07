@@ -3,13 +3,12 @@ import {parseLayout} from './spec'
 import {LATTICES} from './lattices'
 
 /*
-  A post written on a layout. The body is still an ordinary list of blocks;
-  here it is cut into pieces the way the layout was dealt: every picture or
-  embed is a piece, and a run of paragraphs, headings and lists between them
-  is one text piece, up to a "Next box" line (boxBreak). Pieces take the
-  layout's boxes in reading order (top to
-  bottom, then left to right); head boxes are skipped because the post's own
-  title is the head, and sketches have no place in a post. Pieces past the last box flow below the grid as usual.
+  A post written on a layout. The body is still an ordinary list of blocks.
+  Pictures and embeds go to the layout's picture boxes, text goes to its text
+  boxes (see postCells for how), both in reading order (top to bottom, then
+  left to right); head boxes are skipped because the post's own title is the
+  head, and sketches have no place in a post. Whatever does not fit flows
+  below the grid as usual.
 */
 export interface Piece {kind: 'prose' | 'blocks'; items: any[]}
 export interface Cell {piece: Piece; style: string}
@@ -101,33 +100,67 @@ export function shareText(pieces: Piece[], areas: number[]): Piece[] | null {
   return out
 }
 
+/*
+  Which piece goes in which box is decided by kind, not by position: pictures
+  (and embeds, and any other block) go to the layout's picture boxes in reading
+  order, and all the text goes to its text boxes, shared out by area. So a post
+  can be put on any layout, whatever order it was written in or whatever layout
+  it was first made for. What does not fit flows below the grid: pictures past
+  the last picture box, and text pieces (Next box lines) past the last text box.
+  A picture box with no picture, or a text box with no text, stays empty.
+*/
+/*
+  The body sorted by kind: text blocks in groups that only a Next box line
+  separates (a picture between two paragraphs does not split them), and
+  everything else as pieces of their own. `order` is where each came from in
+  the body, to put leftovers back in writing order.
+*/
+function sortedPieces(body: unknown): {texts: Piece[]; media: Piece[]; order: Map<Piece, number>} {
+  const texts: Piece[] = []
+  const media: Piece[] = []
+  const order = new Map<Piece, number>()
+  if (!Array.isArray(body)) return {texts, media, order}
+  let text: Piece | null = null
+  for (const item of body) {
+    if (!item || typeof item !== 'object' || typeof item._type !== 'string') continue
+    if (item._type === 'boxBreak') { text = null; continue }
+    if (item._type === 'block') {
+      if (!text) { text = {kind: 'prose', items: []}; texts.push(text); order.set(text, order.size) }
+      text.items.push(item)
+    } else {
+      const piece: Piece = {kind: PICTURE.has(item._type) ? 'prose' : 'blocks', items: [item]}
+      media.push(piece)
+      order.set(piece, order.size)
+    }
+  }
+  return {texts, media, order}
+}
+
 /** Cells (a piece and the grid placement for its box), the pieces left over, and the grid's width in units. */
 export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: Piece[]; units: number; rows: string} {
   const {boxes, units} = placedBoxes(layout)
-  const pieces = postPieces(body)
+  const {texts, media, order} = sortedPieces(body)
   const top = boxes.length ? Math.min(...boxes.map((b) => b.y)) : 0
-  const cells: Cell[] = []
-  const place = (b: Box, piece: Piece) => cells.push({piece, style: `grid-column:${b.x + 1}/span ${b.w};grid-row:${b.y - top + 1}/span ${b.h}`})
-  let p = 0
-  for (let i = 0; i < boxes.length && p < pieces.length; ) {
-    let j = i
-    while (j < boxes.length && boxes[j].kind === 'text') j++
-    let q = p
-    while (q < pieces.length && isText(pieces[q])) q++
-    if (j === i || q === p) { place(boxes[i++], pieces[p++]); continue } // not text meeting text: one piece, one box, as written
-    const run = boxes.slice(i, j)
-    const texts = pieces.slice(p, q)
-    if (texts.length >= run.length) {
-      run.forEach((b, x) => place(b, texts[x]))
-      p += run.length
-    } else {
-      // Too few pieces: share them out; with too little text, the spare boxes stay empty.
-      ;(shareText(texts, run.map((b) => b.w * b.h)) ?? texts).forEach((piece, x) => place(run[x], piece))
-      p = q
-    }
-    i = j
+  const textBoxes = boxes.filter((b) => b.kind === 'text')
+  const mediaBoxes = boxes.filter((b) => b.kind !== 'text')
+  const at = new Map<Box, Piece>()
+  const left = new Set<Piece>(media.slice(mediaBoxes.length))
+  mediaBoxes.forEach((b, i) => { if (media[i]) at.set(b, media[i]) })
+  const blocks = texts.reduce((n, t) => n + t.items.length, 0)
+  const k = Math.min(textBoxes.length, blocks)
+  const use = textBoxes.slice(0, k)
+  const shared = k && texts.length <= k ? shareText(texts, use.map((b) => b.w * b.h)) : null
+  if (shared) shared.forEach((piece, i) => at.set(use[i], piece))
+  else {
+    // More pieces than boxes (Next box lines): one piece to a box, the rest below.
+    texts.slice(0, textBoxes.length).forEach((piece, i) => at.set(textBoxes[i], piece))
+    texts.slice(textBoxes.length).forEach((piece) => left.add(piece))
   }
-  return {cells, rest: pieces.slice(p), units, rows: gridRows(boxes, top)}
+  const cells: Cell[] = boxes.filter((b) => at.has(b)).map((b) => ({
+    piece: at.get(b)!,
+    style: `grid-column:${b.x + 1}/span ${b.w};grid-row:${b.y - top + 1}/span ${b.h}`,
+  }))
+  return {cells, rest: [...left].sort((a, b) => order.get(a)! - order.get(b)!), units, rows: gridRows(boxes, top)}
 }
 
 /*

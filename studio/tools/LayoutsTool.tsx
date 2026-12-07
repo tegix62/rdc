@@ -26,7 +26,7 @@ import {INK, GREY, OWN_PLACEHOLDER, TYPE_ROLES, cleanOwnStyles, cleanTypeStyle, 
 import type {TypeStyle, TypeStyles} from '../../src/lib/layout/render'
 import {parseLayout, serializeLayout} from '../../src/lib/layout/spec'
 import {layoutToCss} from '../../src/lib/layout/exportCss'
-import {layoutToPostBody, fitBodyToLayout} from '../../src/lib/layout/toPost'
+import {layoutToPostBody} from '../../src/lib/layout/toPost'
 import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
 import type {Corner, Edge} from '../../src/lib/layout/edit'
 import type {Kind, LatticeSpec, Layout, Measure, TextAmount} from '../../src/lib/layout/types'
@@ -480,9 +480,8 @@ function LayoutsTool() {
                       const src = docs.find((d) => d._id.startsWith('drafts.')) ?? docs[0]
                       if (!src) return setNote('That post is gone.')
                       const lay = withView(keptLayout(s) ?? current, s.view)
-                      const fit = fitBodyToLayout(src.body ?? [], lay)
                       const {_rev, _updatedAt, _createdAt, ...rest} = src
-                      await client.createOrReplace({...rest, _id: `drafts.${p.id}`, body: fit.body, layoutSpec: serializeLayout(lay)})
+                      await client.createOrReplace({...rest, _id: `drafts.${p.id}`, layoutSpec: serializeLayout(lay)})
                       setPosts(null)
                       setNote(`Layout set on "${p.title}" (draft).`) // text the fit leaves alone is shared across its boxes on the page
                     }}>{p.title}</button>

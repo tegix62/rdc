@@ -359,7 +359,7 @@ check('picking a lattice clears the wall', (await page.getByText('Count the piec
   check('its body has one block per box, and only placeholders', post.body.filter((b) => b._type !== 'boxBreak').length === filled && !/image-|cdn\.sanity|blob:|asset/.test(JSON.stringify(post.body) + post.layoutSpec))
 }
 {
-  // Use on a post: the layout goes onto an existing post's draft, its body fitted, never onto the published post.
+  // Use on a post: the layout goes onto an existing post's draft, its body left as written, never onto the published post.
   await page.getByRole('button', {name: 'Post set', exact: true}).click()
   await page.getByRole('button', {name: 'Deal', exact: true}).click()
   await page.waitForTimeout(300)
@@ -385,7 +385,7 @@ check('picking a lattice clears the wall', (await page.getByText('Count the piec
   const rep = await page.evaluate(() => window.__replaced ?? [])
   const [a, b] = rep
   const keys = (d) => d.body.filter((x) => x._type !== 'boxBreak').map((x) => x._key).sort().join()
-  check('it writes the draft of the post it was given, keeping every other field', rep.length === 2 && a._id === 'drafts.p1' && a.excerpt === 'kept' && a.title === 'Test blog' && JSON.parse(a.layoutSpec).latticeId === 'post' && keys(a) === 'a,b,head', JSON.stringify(rep.map((d) => d._id)))
+  check('it writes the draft of the post it was given, keeping every other field', rep.length === 2 && a._id === 'drafts.p1' && a.excerpt === 'kept' && a.title === 'Test blog' && JSON.parse(a.layoutSpec).latticeId === 'post' && keys(a) === 'a,b,head' && a.body.length === 3, JSON.stringify(rep.map((d) => d._id)))
   check('a post with no draft gets one made from the published post; the published post is never written', b._id === 'drafts.p2' && b.slug?.current === 'other' && rep.every((d) => d._id.startsWith('drafts.')))
   check('the layout it writes is boxes only', !/image-|cdn\.sanity|blob:|asset/.test(a.layoutSpec))
 }

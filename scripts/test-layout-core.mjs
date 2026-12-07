@@ -723,7 +723,7 @@ console.log('\nall passed')
   const skc = L.postCells(sk, L.layoutToPostBody(sk))
   check('sketches and heads take no box in a post', skc.rest.length === 0 && skc.cells.length === sk.boxes.filter((b) => ['text', 'image', 'video'].includes(b.kind)).length)
   const extra = L.postCells(lay, [...body, {_type: 'boxBreak', _key: 'br'}, blk('more')])
-  check('pieces past the last box flow below', extra.rest.length === 1 && extra.rest[0].items[0]._key === 'more')
+  check('extra text is shared into the text boxes, not left below', extra.rest.length === 0 && extra.cells.flatMap((c) => c.piece.items.map((i) => i._key)).includes('more'))
   check('a broken layout field is an ordinary post', L.parsePostLayout('nope') === null && L.parsePostLayout(undefined) === null && L.parsePostLayout(L.serializeLayout(lay)) !== null)
 }
 
@@ -765,26 +765,26 @@ console.log('\nall passed')
   check('rows: no text boxes below pictures means no shrinking', L.gridRows([box('image', 0, 0, 20, 10)], 0).split('S').length === 1 && !/minmax\(0/.test(L.gridRows([box('image', 0, 0, 20, 10)], 0)))
 }
 
-/* Blog posts: putting a kept layout on a post made by the first Make post draft (no Next box lines, a Heading block first) */
+/* Blog posts: pieces go to boxes by kind, so a post can be put on any layout */
 {
-  const lay = L.deal({lattice: L.LATTICES.post, inventory: {head: 1, text: 4, image: 5, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some', measure})
-  const boxes = L.placedBoxes(lay).boxes
-  const blk = (k, style = 'normal') => ({_type: 'block', _key: k, style, markDefs: [], children: [{_type: 'span', _key: k + 's', text: k, marks: []}]})
-  // The old draft: a heading first, then one block per box in reading order, no Next box lines.
-  const old = [blk('head', 'h2'), ...boxes.map((b, i) => (b.kind === 'text' ? blk('t' + i) : {_type: 'image', _key: 'i' + i}))]
-  const fit = L.fitBodyToLayout(old, lay)
-  const cells = L.postCells(lay, fit.body).cells
-  check('an old draft is fitted: every box gets the block that was made for it', cells.length === boxes.length && boxes.every((b, i) => (b.kind === 'text') === (cells[i].piece.items.some((x) => x._key === 't' + i))) && fit.unsure === 0, JSON.stringify(fit.body.map((x) => x._key || x._type)))
-  check('the heading block is kept, at the start of the first text box', cells.find((c) => c.piece.items.some((x) => x._key === 'head'))?.piece.items[0]._key === 'head' && cells.find((c) => c.piece.items[0]._key === 'head').piece.items[1]._key.startsWith('t'))
-  check('nothing written is lost or changed', JSON.stringify(fit.body.filter((x) => x._type !== 'boxBreak').map((x) => x._key).sort()) === JSON.stringify(old.map((x) => x._key).sort()))
-  // Extra paragraphs in a run of text: it cannot know where one box ends, so it leaves that run alone and says so.
-  const runAt = boxes.findIndex((b, i) => b.kind === 'text' && boxes[i + 1]?.kind === 'text')
-  const extra = old.flatMap((x) => (x._key === 't' + runAt ? [x, blk('more')] : [x]))
-  const fx = L.fitBodyToLayout(extra, lay)
-  check('a run with extra paragraphs is left as written and counted as unsure', runAt >= 0 && fx.unsure === 1, `unsure ${fx.unsure}`)
-  // A body that already has Next box lines is left exactly as it is.
+  const box = (kind, x, y, w, h) => ({id: `${kind}${x}-${y}`, kind, x, y, w, h})
+  // Chris's layout: text, picture, picture, picture, tall text, picture (reading order), and a post written for another layout.
+  const lay = {latticeId: 'post', heightUnits: 94, mirror: false, flip: false, boxes: [box('text', 0, 0, 28, 38), box('image', 30, 0, 28, 21), box('image', 30, 25, 8, 11), box('image', 0, 40, 18, 14), box('text', 20, 41, 28, 52), box('image', 0, 58, 18, 18)]}
+  const blk = (k, style = 'normal') => ({_type: 'block', _key: k, style, markDefs: [], children: [{_type: 'span', _key: k + 's', text: 'word '.repeat(40), marks: []}]})
+  const img = (k) => ({_type: 'image', _key: k})
+  const body = [blk('p1'), img('i1'), img('i2'), blk('h', 'h2'), blk('p2'), blk('p3'), img('i3'), img('i4'), blk('p4')]
+  const {cells, rest} = L.postCells(lay, body)
+  const kindAt = (c) => (c.piece.items[0]._type === 'block' ? 'text' : 'image')
+  const placed = L.placedBoxes(lay).boxes
+  check('every piece lands in a box of its own kind, whatever order the post was written in', cells.length === 6 && cells.every((c, i) => kindAt(c) === placed[i].kind) && rest.length === 0, JSON.stringify(cells.map(kindAt)))
+  check('pictures take the picture boxes in order', cells.filter((c) => kindAt(c) === 'image').map((c) => c.piece.items[0]._key).join() === 'i1,i2,i3,i4')
+  check('all the text is shared across the text boxes in order, none lost', cells.filter((c) => kindAt(c) === 'text').flatMap((c) => c.piece.items.map((x) => x._key)).join() === 'p1,h,p2,p3,p4')
+  const moreMedia = L.postCells(lay, [...body, img('i5')])
+  check('a picture past the last picture box flows below', moreMedia.rest.length === 1 && moreMedia.rest[0].items[0]._key === 'i5' && moreMedia.cells.length === 6)
+  const fewer = L.postCells(lay, [blk('only'), img('i1')])
+  check('missing pictures leave their boxes empty and nothing breaks', fewer.cells.length === 2 && fewer.rest.length === 0)
   const made = L.layoutToPostBody(lay)
-  check('a body that already has Next box lines is left alone', JSON.stringify(L.fitBodyToLayout(made, lay).body) === JSON.stringify(made))
+  check('a draft made from a layout still fills every box', L.postCells(lay, made).cells.length === 6)
 }
 
 /* The preview build marks fetched strings for click-to-edit; a post's layout is parsed JSON, so it must be on the never-mark list */

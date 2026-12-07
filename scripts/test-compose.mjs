@@ -144,6 +144,9 @@ function greedy(words, measure, space) {
   const costly = [{width: 30, hyphens: []}, {width: 40, hyphens: [{at: 20, width: 20, restWidth: 20, free: true, cost: 1e9}]}, {width: 30, hyphens: []}]
   check('a free break with a cost is avoided when there is another way', C.chooseBreaks(costly, {measure: 75, space: 3}).every((x) => x.hyphen === null))
 
+  const pl = C.planBreaks(plain([30, 30, 30, 30]), {measure: 70, space: 2})
+  check('planBreaks returns the cost, lower for a smoother rag', pl && pl.cost >= 0 && C.planBreaks(plain([34, 34, 34, 34]), {measure: 70, space: 2}).cost < C.planBreaks(plain([20, 49, 20, 49]), {measure: 70, space: 2}).cost)
+
   check('a word wider than the measure gives null', C.chooseBreaks(plain([200]), {measure: 100, space: 2}) === null)
 }
 
@@ -158,6 +161,7 @@ if (C.hyphenPoints) {
   check('a capitalised word is never hyphenated', pts('Typography').length === 0)
   check('punctuation around a word is skipped, positions stay in the original string', JSON.stringify(pts('(typography),')) === JSON.stringify(t.map((i) => i + 1)), JSON.stringify(pts('(typography),')))
   check('a word that already holds a hyphen is left alone', pts('well-known').length === 0 && pts('hyphen\u00ADated').length === 0)
+  check('narrow-column rules allow shorter words and a shorter first part', pts('mostly').length === 0 && C.hyphenPoints('mostly', hyphenateSync, {minWord: 5, before: 2, after: 3}).every((i) => i >= 2 && 6 - i >= 3) && C.hyphenPoints('basic', hyphenateSync, {minWord: 5, before: 2, after: 3}).every((i) => i >= 2 && 5 - i >= 3))
   check('SHY and NBSP are the soft hyphen and no-break space', C.SHY === '\u00AD' && C.NBSP === '\u00A0')
 } else check('hyphenRules.ts exists', false)
 

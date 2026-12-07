@@ -24,13 +24,14 @@ export interface Word { width: number; hyphens: {at: number; width: number; rest
 export interface BreakOptions { measure: number; space: number; hyphenCost?: number; doubleHyphenCost?: number; shortLastCost?: number }
 export interface Break { word: number; hyphen: number | null }
 
-export function chooseBreaks(words: Word[], o: BreakOptions): Break[] | null {
+/** The cheapest breaks and what they cost (lower is a smoother rag), or null if the words cannot be set. */
+export function planBreaks(words: Word[], o: BreakOptions): {breaks: Break[]; cost: number} | null {
   const m = o.measure
   const hyphenCost = o.hyphenCost ?? m * m * 0.02
   const doubleCost = o.doubleHyphenCost ?? m * m * 0.1
   const shortLastCost = o.shortLastCost ?? m * m * 0.25
   const n = words.length
-  if (!n) return []
+  if (!n) return {breaks: [], cost: 0}
 
   // Every place a line may end, in reading order: a word's hyphens, then its end. The last word only ends.
   const nodes: Break[] = []
@@ -98,5 +99,9 @@ export function chooseBreaks(words: Word[], o: BreakOptions): Break[] | null {
     out.push(nodes[k])
     ;[k, cc] = from[k][cc]
   }
-  return out.reverse()
+  return {breaks: out.reverse(), cost: best[lastNode][c]}
+}
+
+export function chooseBreaks(words: Word[], o: BreakOptions): Break[] | null {
+  return planBreaks(words, o)?.breaks ?? null
 }

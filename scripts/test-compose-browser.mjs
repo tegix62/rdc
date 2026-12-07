@@ -23,7 +23,7 @@ const check = (name, ok, detail = '') => {
 const bundle = (await build({
   stdin: {
     contents: `import {composeParagraph, restoreParagraph} from './src/lib/compose/paragraph.ts'; import {startComposer} from './src/lib/compose/run.ts'; import {hyphenateSync} from 'hyphen/en-us';
-      window.compose = (p) => composeParagraph(p, hyphenateSync); window.restore = restoreParagraph; window.start = (sel) => startComposer(sel, hyphenateSync);`,
+      window.compose = (p) => composeParagraph(p, hyphenateSync); window.composeTight = (p) => composeParagraph(p, hyphenateSync, true); window.restore = restoreParagraph; window.start = (sel) => startComposer(sel, hyphenateSync);`,
     resolveDir: root, loader: 'ts',
   },
   bundle: true, format: 'iife', write: false, logLevel: 'error',
@@ -156,6 +156,38 @@ for (const id of ['compound', 'stega']) {
   }
   check(`${id}: every paragraph it sets breaks exactly where planned`, broken === 0, `${broken} of ${setCount} set paragraphs broke elsewhere${widths.length ? ' at ' + widths.join(',') : ''}`)
   check(`${id}: it still sets most widths rather than giving up`, setCount >= 49, `${setCount} of 81 widths set`)
+}
+/* Narrow column (tight): hyphens in shorter words and paragraph-wide spacing, the same on every line; never worse than the plain setting. */
+{
+  let sumT = 0, sumP = 0, bad = 0, set = 0, worse = 0, overflow = 0, lost = 0, tuned = 0, better = 0
+  for (let w = 240; w <= 360; w += 6) {
+    for (const id of ['a', 'compound', 'stega']) {
+      await page.evaluate(([id, w]) => { const p = document.getElementById(id); window.restore(p); p.style.maxWidth = w + 'px' }, [id, w])
+      const txt = (await measure(id)).text
+      const okPlain = await page.evaluate((id) => window.compose(document.getElementById(id)), id)
+      const plain = okPlain ? await rag(id) : null
+      await page.evaluate((id) => window.restore(document.getElementById(id)), id)
+      const ok = await page.evaluate((id) => window.composeTight(document.getElementById(id)), id)
+      if (!ok) continue
+      set++
+      const m = await measure(id)
+      const mine = await rag(id)
+      if (m.maxRight > m.right + 0.5) overflow++
+      if (flat(m.text) !== flat(txt)) lost++
+      const st = await page.evaluate((id) => { const p = document.getElementById(id); return p.style.letterSpacing + '|' + p.style.wordSpacing }, id)
+      if (st !== '|') tuned++
+      if (plain !== null && mine > plain * 1.0001) { worse++; if (mine > plain * 1.15) bad++ }
+      if (plain !== null) { sumT += mine; sumP += plain }
+      if (plain !== null && mine < plain * 0.999) better++
+    }
+  }
+  check('tight: sets most narrow paragraphs', set >= 30, `${set} set`)
+  check('tight: nothing overflows and no text is lost', overflow === 0 && lost === 0, `${overflow} overflow, ${lost} changed`)
+  // A hyphen is paid for with some rag on purpose, so a few paragraphs may be slightly worse; the total must be better.
+  check('tight: the rag is better overall and never much worse', sumT < sumP && bad === 0, `total ${Math.round(sumT)} vs plain ${Math.round(sumP)}; ${better} better, ${worse} worse, ${bad} over 15% worse of ${set}`)
+  check('tight: it uses the spacing change at least sometimes', tuned > 0, `${tuned} of ${set}`)
+  await page.evaluate(() => { const p = document.getElementById('a'); window.restore(p) })
+  check('restore clears letter and word spacing', await page.evaluate(() => { const p = document.getElementById('a'); return p.style.letterSpacing === '' && p.style.wordSpacing === '' && !p.getAttribute('style')?.includes('spacing') }))
 }
 const brBefore = await page.evaluate(() => document.getElementById('br').innerHTML)
 let brSet = 0

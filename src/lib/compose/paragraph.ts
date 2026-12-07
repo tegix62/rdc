@@ -21,7 +21,7 @@
   the count must match, and nothing may overflow. If not, or if anything throws, the paragraph is put back exactly
   as it was and left to the browser.
 */
-import {chooseBreaks, type Word} from './breaks'
+import {planBreaks, type Break, type Word} from './breaks'
 import {hyphenPoints, NBSP, SHY} from './hyphenRules'
 
 const originals = new WeakMap<Text, string>()
@@ -69,6 +69,8 @@ export function restoreParagraph(p: HTMLElement): void {
     if (o !== undefined && t.data !== o) t.data = o
   }
   p.style.hyphens = ''
+  p.style.letterSpacing = ''
+  p.style.wordSpacing = ''
   if (!p.getAttribute('style')) p.removeAttribute('style')
 }
 
@@ -87,7 +89,19 @@ function drawnLines(p: HTMLElement): {count: number; right: number} {
   return {count, right}
 }
 
-export function composeParagraph(p: HTMLElement, patterns: (w: string) => string): boolean {
+/*
+  On a narrow column (tight) there are few words to a line, so a short word
+  leaves a visible gap. Three things give the breaker more to work with:
+  hyphens in shorter words, a cheaper hyphen, and a small paragraph-wide
+  change to letter-spacing and word spacing (the same on every line, so it
+  reads as even). Each combination is planned and the smoothest rag wins;
+  the plain setting is kept unless another is clearly better.
+*/
+const LETTER = [0, -0.01, 0.01] // em
+const WORD = [0, -0.04, 0.04, -0.08, 0.08] // share of a space
+const CLEARLY_BETTER = 0.97
+
+export function composeParagraph(p: HTMLElement, patterns: (w: string) => string, tight = false): boolean {
   try {
     restoreParagraph(p)
     if (p.querySelector('br, img, picture, svg, video, iframe, input, button')) return false
@@ -111,23 +125,36 @@ export function composeParagraph(p: HTMLElement, patterns: (w: string) => string
       }
       return w
     }
-    const hyphen = glyphWidth(p, '-')
-
     const cs = getComputedStyle(p)
     const measure = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - SAFETY
     const spans = [...full.matchAll(/[^ \t\n\r]+/g)].map((m) => ({s: m.index!, e: m.index! + m[0].length}))
     if (spans.length < 2) return false
-    const words: Word[] = spans.map(({s, e}) => {
-      const text = full.slice(s, e)
-      const soft = hyphenPoints(text, patterns).map((at) => ({at, width: measureRange(s, s + at) + hyphen, restWidth: measureRange(s + at, e)}))
-      const free = freePoints(text).map(({at, cost}) => ({at, width: measureRange(s, s + at), restWidth: measureRange(s + at, e), free: true, cost: cost * measure * measure}))
-      return {width: measureRange(s, e), hyphens: [...soft, ...free].sort((a, b) => a.at - b.at)}
-    })
-    // A space as drawn: the commonest gap between two words on the same line.
-    const gaps = spans.slice(1).map(({s}, i) => measureRange(spans[i].e, spans[i].e + 1)).filter((w) => w > 0).sort((x, y) => x - y)
-    const space = gaps.length ? gaps[gaps.length >> 1] : glyphWidth(p, '\u00A0')
-    const breaks = chooseBreaks(words, {measure, space})
-    if (!breaks) return false
+    const rules = tight ? {minWord: 5, before: 2, after: 3} : undefined
+    const measureAll = () => {
+      const hyphen = glyphWidth(p, '-')
+      const words: Word[] = spans.map(({s, e}) => {
+        const text = full.slice(s, e)
+        const soft = hyphenPoints(text, patterns, rules).map((at) => ({at, width: measureRange(s, s + at) + hyphen, restWidth: measureRange(s + at, e)}))
+        const free = freePoints(text).map(({at, cost}) => ({at, width: measureRange(s, s + at), restWidth: measureRange(s + at, e), free: true, cost: cost * measure * measure}))
+        return {width: measureRange(s, e), hyphens: [...soft, ...free].sort((a, b) => a.at - b.at)}
+      })
+      // A space as drawn: the commonest gap between two words on the same line.
+      const gaps = spans.slice(1).map((_, i) => measureRange(spans[i].e, spans[i].e + 1)).filter((w) => w > 0).sort((x, y) => x - y)
+      return {words, space: gaps.length ? gaps[gaps.length >> 1] : glyphWidth(p, '\u00A0')}
+    }
+    let chosen: {cost: number; breaks: Break[]; words: Word[]; letter: number; word: number} | null = null
+    for (const letter of tight ? LETTER : [0]) {
+      p.style.letterSpacing = letter ? `${letter}em` : ''
+      const {words, space} = measureAll()
+      for (const k of tight ? WORD : [0]) {
+        const plan = planBreaks(words, {measure, space: space + k * space, hyphenCost: tight ? measure * measure * 0.01 : undefined})
+        if (plan && (!chosen || plan.cost < chosen.cost * CLEARLY_BETTER)) chosen = {...plan, words, letter, word: k * space}
+      }
+    }
+    if (!chosen) { restoreParagraph(p); return false }
+    const {words, breaks} = chosen
+    p.style.letterSpacing = chosen.letter ? `${chosen.letter}em` : ''
+    p.style.wordSpacing = chosen.word ? `${chosen.word.toFixed(3)}px` : ''
 
     // What each character becomes: kept, a no-break space, dropped (extra spaces in a run), or a soft hyphen before it.
     const out = full.split('')

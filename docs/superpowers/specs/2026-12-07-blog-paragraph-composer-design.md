@@ -83,3 +83,13 @@ About 22 KB of compressed patterns plus a few KB of script, on the preview site 
   - Paragraphs holding a line break (Shift+Enter) or an image are left alone.
   - While the width changes, paragraphs go back to the browser's setting at once and are set again 150ms after it settles, so nothing spills past the column.
   - The page logic lives in `src/lib/compose/run.ts` so it can be tested. The component is now a few lines.
+
+## Narrow columns (2026-12-07)
+
+On a phone the column holds 6 or 7 words, so one short word leaves a visible gap at the right (30 to 50px on Chris's phone). At 40rem or narrower, `composeParagraph` is run with `tight`:
+
+- hyphens in words of 5 letters (2 before the hyphen, 3 after) and a cheaper hyphen (0.01 of measure squared, not 0.02);
+- a small change to letter-spacing (-0.01, 0, +0.01em) and to word spacing (-8%, -4%, 0, +4%, +8% of a space), chosen per paragraph and the same on every line, so it reads as even. Each combination is planned (`planBreaks` gives the cost) and the smoothest rag wins; the plain setting stays unless another is at least 3% better;
+- no per-line word spacing: it would mean wrapping each line in its own element, which goes against the no-bulk rule. At this size ±3% of a space moves a line by under a pixel, so it would also have done almost nothing.
+
+Test result (240 to 360px wide, three paragraphs): total rag 335166 against 585703 for the plain setting, 55 of 60 better, 2 slightly worse (the price of a hyphen), none over 15% worse. Desktop is unchanged.

@@ -10,16 +10,17 @@
 export const SHY = '­'
 export const NBSP = ' '
 
-export function hyphenPoints(word: string, patterns: (w: string) => string): number[] {
+/* The defaults are the rules above; a narrow column may ask for shorter words and a shorter first part. */
+export function hyphenPoints(word: string, patterns: (w: string) => string, rules = {minWord: 6, before: 3, after: 3}): number[] {
   const m = /^([^\p{L}]*)(\p{L}+)([^\p{L}]*)$/u.exec(word)
   if (!m) return [] // holds a hyphen, a soft hyphen, a digit inside, or no letters
   const [, lead, core] = m
-  if (core.length < 6 || /^\p{Lu}/u.test(core)) return []
+  if (core.length < rules.minWord || /^\p{Lu}/u.test(core)) return []
   const out: number[] = []
   let at = 0
   for (const part of patterns(core).split(SHY).slice(0, -1)) {
     at += part.length
-    if (at >= 3 && core.length - at >= 3) out.push(lead.length + at)
+    if (at >= rules.before && core.length - at >= rules.after) out.push(lead.length + at)
   }
   return out
 }

@@ -747,6 +747,18 @@ main {
   object-fit: cover;
 }
 
+/* A logo or mark is never cropped: shown whole, with air, in a hairline box. */
+.layout-post__cell--whole {
+  border: 1px solid var(--color-border);
+}
+
+.layout-post__cell--whole img {
+  inset: var(--space-2);
+  width: calc(100% - 2 * var(--space-2));
+  height: calc(100% - 2 * var(--space-2));
+  object-fit: contain;
+}
+
 @media (max-width: 40rem) {
   .layout-post__grid {
     display: block;
@@ -755,6 +767,12 @@ main {
   .layout-post__cell--picture img {
     position: static;
     height: auto;
+  }
+
+  .layout-post__cell--whole img {
+    width: auto;
+    max-width: 100%;
+    margin: var(--space-2) auto;
   }
 
   .layout-post__cell + .layout-post__cell {

@@ -231,3 +231,16 @@ export function fitHeights(boxes: Box[], height: (b: Box) => number, top: number
   })
   return out
 }
+
+/*
+  How a picture sits in its box. Photos are cropped to fill it, from the
+  hotspot. Logos and marks are never cropped (Chris, 2026-12-02): they are
+  shown whole, with air, inside a hairline box. A picture with transparency
+  (a logo file, a cut-out mockup) is taken to be one of those; the choice in
+  Studio ("In a layout box": Crop or Whole) overrides that either way.
+*/
+export function pictureFit(item: any): 'crop' | 'whole' {
+  if (item?.boxFit === 'whole') return 'whole'
+  if (item?.boxFit === 'crop') return 'crop'
+  return item?.hasAlpha === true ? 'whole' : 'crop'
+}

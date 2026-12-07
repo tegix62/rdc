@@ -796,6 +796,14 @@ console.log('\nall passed')
   check('a draft made from a layout still fills every box', L.postCells(lay, made).cells.length === 6)
 }
 
+/* Pictures in boxes: photos are cropped to fill, logos and marks are shown whole (Chris, 2026-12-02: marks are never cropped) */
+{
+  check('a photo is cropped to fill its box', L.pictureFit({_type: 'image'}) === 'crop')
+  check('a picture with transparency (a logo, a cut-out mockup) is shown whole', L.pictureFit({_type: 'image', hasAlpha: true}) === 'whole')
+  check('Whole chosen in Studio is shown whole', L.pictureFit({_type: 'image', boxFit: 'whole'}) === 'whole')
+  check('Crop chosen in Studio wins over transparency', L.pictureFit({_type: 'image', hasAlpha: true, boxFit: 'crop'}) === 'crop')
+}
+
 /* The preview build marks fetched strings for click-to-edit; a post's layout is parsed JSON, so it must be on the never-mark list */
 {
   const {readFile} = await import('node:fs/promises')

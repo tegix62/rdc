@@ -96,6 +96,7 @@ export function getBlogPost(slug: string) {
       ...,
       body[]{
         ...,
+        _type == "image" => { "hasAlpha": asset->metadata.hasAlpha },
         _type != "block" => { ${VIDEO_FILES}, items[]{ ..., ${VIDEO_FILES} } }
       }
     }`,

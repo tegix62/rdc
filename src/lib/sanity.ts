@@ -110,6 +110,8 @@ const NON_TEXT_FIELDS = new Set([
     quietly fell back to the plain layout - so Use on post appeared to do nothing.
   */
   'layoutSpec',
+  // Compared against 'crop' and 'whole' (pictureFit in lib/layout/postFlow.ts).
+  'boxFit',
 ])
 
 // Hex colours, and anything that is plainly a URL or path rather than prose.

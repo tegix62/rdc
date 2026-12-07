@@ -87,7 +87,7 @@ export default defineType({
       components: {portableText: {plugins: SlashCommandsPlugin}},
       of: [
         {type: 'block'},
-        imageSpec(),
+        imageSpec({blog: true}),
         {type: 'gridSection'},
         {type: 'mediaRowSection'},
         {type: 'embed'},

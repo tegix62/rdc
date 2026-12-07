@@ -732,7 +732,15 @@ main {
   color: inherit;
 }
 
+/* A picture fills its box and is cropped to it. It is laid over the cell, out of
+   the flow, so its own proportions never decide how tall the rows are. */
+.layout-post__cell--picture {
+  position: relative;
+}
+
 .layout-post__cell--picture img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -745,6 +753,7 @@ main {
   }
 
   .layout-post__cell--picture img {
+    position: static;
     height: auto;
   }
 

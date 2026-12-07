@@ -748,21 +748,28 @@ console.log('\nall passed')
   check('a Next box line still decides where a box ends', fc[0].piece.items.map((i) => i._key).join('') === 'a' && fc[1].piece.items.length === 7)
   const three = {...lay, boxes: [T(52, 10, 0, 0), T(26, 10, 0, 10), T(26, 10, 26, 10), {id: 'i', kind: 'image', x: 0, y: 20, w: 52, h: 20}]}
   const short = L.postCells(three, [para('a', 300), para('b', 300), {_type: 'image', _key: 'pic'}])
-  check('too little text: the spare text box stays empty and the picture still lands in its picture box', short.cells.some((x) => x.piece.items[0]._key === 'pic' && x.style.startsWith('grid-column:1/span 52;grid-row:21')) && short.rest.length === 0, JSON.stringify(short.cells.map((x) => [x.piece.items[0]._key, x.style])))
+  check('too little text: the spare text box stays empty and the picture still lands in its picture box', short.cells.some((x) => x.piece.items[0]._key === 'pic' && /^grid-column:1\/span 52;grid-row:\d+\/span 20$/.test(x.style)) && short.rest.length === 0, JSON.stringify(short.cells.map((x) => [x.piece.items[0]._key, x.style])))
 }
 
-/* Blog posts: the unused tail of a text box shrinks, a picture's rows and the gaps keep the layout's shape */
+/* Blog posts: the layout adapts to the amount of text - boxes are as tall as their text, the rest closes up or moves down, gaps stay */
 {
-  const box = (kind, x, y, w, h) => ({id: `${kind}${x}${y}`, kind, x, y, w, h})
-  const lay = {latticeId: 'post', heightUnits: 60, mirror: false, flip: false, boxes: [box('image', 0, 0, 20, 10), box('text', 22, 4, 30, 40)]}
-  const rows = L.gridRows(L.placedBoxes(lay).boxes, 0).split(' minmax').length
-  const r = L.postCells(lay, [{_type: 'image', _key: 'i'}, {_type: 'block', _key: 'b', style: 'normal', children: [{_type: 'span', text: 'x'}]}]).rows
-  const list = r.replace(/minmax\(calc\(100cqw \/ var\(--units\)\), auto\)/g, 'K').replace(/minmax\(0, auto\)/g, 'S').split(' ').join('')
-  check('rows: kept down to the last picture, then only-text rows shrink', list === 'K'.repeat(10) + 'S'.repeat(34), list)
-  const gap = {...lay, boxes: [box('image', 0, 0, 20, 10), box('text', 22, 20, 30, 10)]}
-  const g = L.gridRows(L.placedBoxes(gap).boxes, 0).replace(/minmax\(calc\(100cqw \/ var\(--units\)\), auto\)/g, 'K').replace(/minmax\(0, auto\)/g, 'S').split(' ').join('')
-  check('rows: the gap between a picture and later text keeps its height', g === 'K'.repeat(20) + 'S'.repeat(10), g)
-  check('rows: no text boxes below pictures means no shrinking', L.gridRows([box('image', 0, 0, 20, 10)], 0).split('S').length === 1 && !/minmax\(0/.test(L.gridRows([box('image', 0, 0, 20, 10)], 0)))
+  const box = (kind, x, y, w, h) => ({id: `${kind}${x}-${y}`, kind, x, y, w, h})
+  const para = (n) => ({_type: 'block', _key: 'p' + n, style: 'normal', children: [{_type: 'span', text: 'word '.repeat(n)}]})
+  const img = (k) => ({_type: 'image', _key: k})
+  const rowOf = (c) => { const m = /grid-row:(\d+)\/span (\d+)/.exec(c.style); return {y: +m[1] - 1, h: +m[2]} }
+  // A tall text box above a picture, then another picture: the designed gap between them is 4 units.
+  const lay = {latticeId: 'post', heightUnits: 80, mirror: false, flip: false, boxes: [box('text', 0, 0, 30, 40), box('image', 0, 44, 30, 20), box('image', 34, 0, 18, 30)]}
+  const little = L.postCells(lay, [para(8), img('a'), img('b')]).cells
+  const [t, p2, p1] = little.map(rowOf) // reading order: the text, the picture beside it, the picture below it
+  check('less text: the text box is shorter than drawn and the picture below closes up, keeping its 4-unit gap', t.h < 40 && p1.y === t.y + t.h + 4 && p1.h === 20, JSON.stringify(little.map(rowOf)))
+  check('a picture keeps its size and a box with nothing above it keeps its place', p2.y === 0 && p2.h === 30)
+  const lots = L.postCells(lay, [para(1500), img('a'), img('b')]).cells.map(rowOf)
+  check('more text: the box is taller than drawn and the picture below moves down, keeping its gap', lots[0].h > 40 && lots[2].y === lots[0].h + 4, JSON.stringify(lots))
+  const empty = L.postCells(lay, [img('a'), img('b')]).cells.map(rowOf)
+  check('a text box with no text is not drawn and leaves no hole: the picture below moves up, keeping its 4-unit gap from where the box was', empty.length === 2 && empty[1].y === 4, JSON.stringify(empty))
+  const beside = {...lay, boxes: [box('text', 0, 0, 30, 40), box('image', 34, 0, 18, 30), box('image', 34, 34, 18, 20)]}
+  const bc = L.postCells(beside, [para(8), img('a'), img('b')]).cells.map(rowOf)
+  check('boxes in other columns are not moved by a shorter text box', bc[1].y === 0 && bc[2].y === 34, JSON.stringify(bc))
 }
 
 /* Blog posts: pieces go to boxes by kind, so a post can be put on any layout */

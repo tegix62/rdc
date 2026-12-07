@@ -156,27 +156,59 @@ export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: 
     texts.slice(0, textBoxes.length).forEach((piece, i) => at.set(textBoxes[i], piece))
     texts.slice(textBoxes.length).forEach((piece) => left.add(piece))
   }
-  const cells: Cell[] = boxes.filter((b) => at.has(b)).map((b) => ({
+  // Every box takes part in the fitting, an empty one at no height, so what sat below it closes up to where it was.
+  const fitted = fitHeights(boxes, (b) => (!at.has(b) ? 0 : b.kind === 'text' ? textRows(at.get(b)!, b.w, units) : b.h), top)
+  const cells: Cell[] = boxes.flatMap((b, i) => at.has(b) ? [{
     piece: at.get(b)!,
-    style: `grid-column:${b.x + 1}/span ${b.w};grid-row:${b.y - top + 1}/span ${b.h}`,
-  }))
-  return {cells, rest: [...left].sort((a, b) => order.get(a)! - order.get(b)!), units, rows: gridRows(boxes, top)}
+    style: `grid-column:${b.x + 1}/span ${b.w};grid-row:${fitted[i].y + 1}/span ${fitted[i].h}`,
+  }] : [])
+  return {cells, rest: [...left].sort((a, b) => order.get(a)! - order.get(b)!), units}
 }
 
 /*
-  The grid's rows. Every row is at least a unit tall, so a layout keeps its
-  shape. Below the last picture, though, a row that only text covers may shrink
-  to the words in it: a text box sized for a lot of text, holding a little,
-  would otherwise leave a tall blank at the bottom of the post.
+  The layout adapts to the words. A text box is as tall as its text needs, not
+  as tall as it was drawn: less text and the box is shorter, more and it is
+  taller. Boxes are then closed up or pushed down to follow, keeping every gap
+  the layout had between a box and the one above it. Pictures keep their size.
+  A box with nothing in it is not drawn; it counts as no height, so what sat below it closes up to where it was.
+
+  The height is an estimate (the real text is measured by the browser, not
+  here), made from the characters in each block at the article's width and
+  the site's reading type. The grid's rows still grow if the text turns out
+  taller, so a low estimate costs a little blank elsewhere, never overflow.
 */
-export function gridRows(boxes: Box[], top: number): string {
-  const keep = 'minmax(calc(100cqw / var(--units)), auto)'
-  const end = Math.max(0, ...boxes.map((b) => b.y + b.h)) - top
-  const lastPicture = Math.max(0, ...boxes.filter((b) => b.kind !== 'text').map((b) => b.y + b.h - top))
-  const rows: string[] = []
-  for (let r = 0; r < end; r++) {
-    const textOnly = r >= lastPicture && boxes.some((b) => b.y - top <= r && r < b.y - top + b.h)
-    rows.push(textOnly ? 'minmax(0, auto)' : keep)
+const ARTICLE_PX = 832 // 52rem, the article column
+const CHAR = 0.47 // average character width, in ems, spaces included
+const LINE = 28 // reading line height at 1rem body and 1.75 leading
+const PARAGRAPH = 41 // space after a paragraph
+
+export function textRows(piece: Piece, widthUnits: number, units: number): number {
+  const unit = ARTICLE_PX / units
+  const width = Math.max(1, widthUnits * unit)
+  let px = 0
+  for (const b of piece.items) {
+    const chars = (Array.isArray(b.children) ? b.children : []).reduce((n: number, c: any) => n + (typeof c?.text === 'string' ? c.text.length : 0), 0)
+    const lines = Math.max(1, Math.ceil((chars * CHAR * 16) / width))
+    px += lines * LINE + (b.listItem ? 8 : PARAGRAPH)
   }
-  return rows.join(' ')
+  px -= PARAGRAPH // nothing follows the last block
+  return Math.max(2, Math.ceil(px / unit) + 1)
+}
+
+/** Each box's row and height after fitting: `height(b)` is its wanted height; boxes keep the gap they had to the box above. */
+export function fitHeights(boxes: Box[], height: (b: Box) => number, top: number): {y: number; h: number}[] {
+  const out = boxes.map((b) => ({y: b.y - top, h: height(b)}))
+  boxes.forEach((b, i) => {
+    let y = b.y - top
+    let found = false
+    for (let j = 0; j < i; j++) {
+      const a = boxes[j]
+      if (a.y + a.h > b.y || a.x + a.w <= b.x || b.x + b.w <= a.x) continue // not above, or not in the same columns
+      const wanted = out[j].y + out[j].h + (b.y - (a.y + a.h))
+      y = found ? Math.max(y, wanted) : wanted
+      found = true
+    }
+    out[i].y = y
+  })
+  return out
 }

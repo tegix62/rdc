@@ -11,9 +11,13 @@ on:
       - 'src/lib/layout/**'
       - 'studio/tools/LayoutsTool.tsx'
       - 'studio/lib/layoutsModel.ts'
+      - 'studio/lib/postLayoutOps.ts'
+      - 'studio/components/PostLayoutView.tsx'
+      - 'studio/structure.ts'
       - 'studio/schemaTypes/layout.ts'
       - 'scripts/test-layout-*.mjs'
       - 'scripts/test-layouts-tool.mjs'
+      - 'scripts/test-post-layout-view.mjs'
       - '.github/workflows/test-layout.yml'
 
 jobs:
@@ -39,3 +43,4 @@ jobs:
       - run: node scripts/test-layout-browser.mjs
       - run: cd studio && npm ci
       - run: node scripts/test-layouts-tool.mjs
+      - run: node scripts/test-post-layout-view.mjs

@@ -116,6 +116,34 @@ function greedy(words, measure, space) {
   }
   check('never three hyphenated lines in a row, never a split last word', triple === 0 && used > 0, `${used} hyphens used`)
 
+  // A word the browser can split on its own (after a hyphen, at a dash, at a zero-width space) carries those places as
+  // free breaks: no hyphen is added, the glyph is already there. A line must never end with room for the word's first
+  // piece, or the browser would pull it up; and the breaker may end a line at a free break itself.
+  const r4 = rng(5)
+  let pulled = 0
+  let nulls = 0
+  let usedFree = 0
+  for (let n = 0; n < 40; n++) {
+    const words = Array.from({length: 30}, () => {
+      const width = 8 + Math.floor(r4() * 40)
+      const at = Math.max(3, Math.floor(width * 0.3))
+      return r4() < 0.4 ? {width, hyphens: [{at, width: at, restWidth: width - at, free: true}]} : {width, hyphens: []}
+    })
+    const b = C.chooseBreaks(words, {measure: 100, space: 3})
+    if (!b) { nulls++; continue }
+    const ls = lines(words, b, 3)
+    b.forEach((x, i) => {
+      if (x.hyphen !== null) { usedFree++; return }
+      const next = words[x.word + 1]
+      const free = next?.hyphens.find((h) => h.free)
+      if (free && ls[i].width + 3 + free.width <= 100) pulled++
+    })
+  }
+  check('never leaves room at a line end for the piece the browser could pull up', pulled === 0 && nulls === 0, `${pulled} lines would be pulled, ${nulls} paragraphs unset`)
+  check('ends lines at the browser\'s own break points when that is best', usedFree > 0, `${usedFree} free breaks`)
+  const costly = [{width: 30, hyphens: []}, {width: 40, hyphens: [{at: 20, width: 20, restWidth: 20, free: true, cost: 1e9}]}, {width: 30, hyphens: []}]
+  check('a free break with a cost is avoided when there is another way', C.chooseBreaks(costly, {measure: 75, space: 3}).every((x) => x.hyphen === null))
+
   check('a word wider than the measure gives null', C.chooseBreaks(plain([200]), {measure: 100, space: 2}) === null)
 }
 

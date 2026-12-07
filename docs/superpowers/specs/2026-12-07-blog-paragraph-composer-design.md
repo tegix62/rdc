@@ -77,3 +77,9 @@ About 22 KB of compressed patterns plus a few KB of script, on the preview site 
 - **Measuring is done on the page, not with a canvas.** On a page where the web font had not loaded, the canvas and the page picked different fallback fonts (a line measured 383px on the canvas and drew at 503px). Each word is now measured where it stands with a Range over the live text, which also captures kerning, ligatures and italics exactly.
 - **The safety margin is 1px, not 1.5%.** With measurements taken as drawn, the 1.5% margin only stopped the composer from using the full width the browser itself uses, which made its rag worse than the browser's. The guard still restores any paragraph that does not set as planned.
 - **Result on the test paragraph:** the composed rag scores about a third better than the browser's with Gothic A1 (14327 against 21113, sum of squared shortfalls) and about an eighth better with the font missing. The visible difference is subtle: it evens out the deepest notch in the rag and avoids stranding a short word at a line end.
+- **After the review (2026-12-07):**
+  - The browser's own break points inside words (after a hyphen or en dash, around an em dash, at the zero-width spaces in the preview's click-to-edit markers) are free breaks for the breaker. A line never ends with room for the next word's first piece, so the browser cannot pull it up. Breaks at markers cost the most, because a line starting there usually starts with punctuation.
+  - The guard checks that every planned line starts a new drawn line, not only that the count matches.
+  - Paragraphs holding a line break (Shift+Enter) or an image are left alone.
+  - While the width changes, paragraphs go back to the browser's setting at once and are set again 150ms after it settles, so nothing spills past the column.
+  - The page logic lives in `src/lib/compose/run.ts` so it can be tested. The component is now a few lines.

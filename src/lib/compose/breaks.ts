@@ -9,9 +9,18 @@
   shortfall is free, but a last line of one short word is penalised. No line
   may be wider than the measure.
 
+  The browser can still break inside some words on its own: after a hyphen,
+  at a dash, at a zero-width space (the preview build's click-to-edit markers
+  are full of them). A line never ends with room for such a word's first
+  piece, or the browser
+  would pull it up and the lines would no longer be the ones planned. Those
+  places are also free breaks the breaker may use itself: no hyphen is
+  added (the glyph is already there), they cost only what the caller says,
+  and they do not count as hyphenated lines.
+
   Widths are whatever unit the caller measured in (pixels on the page).
 */
-export interface Word { width: number; hyphens: {at: number; width: number; restWidth: number}[] }
+export interface Word { width: number; hyphens: {at: number; width: number; restWidth: number; free?: boolean; cost?: number}[] }
 export interface BreakOptions { measure: number; space: number; hyphenCost?: number; doubleHyphenCost?: number; shortLastCost?: number }
 export interface Break { word: number; hyphen: number | null }
 
@@ -52,6 +61,11 @@ export function chooseBreaks(words: Word[], o: BreakOptions): Break[] | null {
         continue
       }
       const last = b === nodes.length - 1
+      const pull = end.hyphen === null ? words[end.word + 1]?.hyphens.find((h) => h.free)?.width : undefined
+      if (!last && pull !== undefined && width + o.space + pull <= m) {
+        full = add(words[end.word].width)
+        continue
+      }
       for (let c = 0; c < 3; c++) {
         const base = start(a, c)
         if (base === INF) continue
@@ -62,7 +76,9 @@ export function chooseBreaks(words: Word[], o: BreakOptions): Break[] | null {
           cost = alone && width < m * 0.15 ? shortLastCost : 0
         } else {
           cost = (m - width) ** 2
-          if (end.hyphen !== null) {
+          const h = end.hyphen === null ? null : words[end.word].hyphens[end.hyphen]
+          if (h?.free) cost += h.cost ?? 0
+          else if (h) {
             if (c === 2) continue
             next = c + 1
             cost += hyphenCost + (c > 0 ? doubleCost : 0)

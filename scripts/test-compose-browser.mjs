@@ -11,6 +11,7 @@ import {fileURLToPath} from 'node:url'
 import {readFile} from 'node:fs/promises'
 import {build} from 'esbuild'
 import {chromium} from 'playwright'
+import {vercelStegaEncode} from '@vercel/stega'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 let failures = 0
@@ -21,8 +22,8 @@ const check = (name, ok, detail = '') => {
 
 const bundle = (await build({
   stdin: {
-    contents: `import {composeParagraph, restoreParagraph} from './src/lib/compose/paragraph.ts'; import {hyphenateSync} from 'hyphen/en-us';
-      window.compose = (p) => composeParagraph(p, hyphenateSync); window.restore = restoreParagraph;`,
+    contents: `import {composeParagraph, restoreParagraph} from './src/lib/compose/paragraph.ts'; import {startComposer} from './src/lib/compose/run.ts'; import {hyphenateSync} from 'hyphen/en-us';
+      window.compose = (p) => composeParagraph(p, hyphenateSync); window.restore = restoreParagraph; window.start = (sel) => startComposer(sel, hyphenateSync);`,
     resolveDir: root, loader: 'ts',
   },
   bundle: true, format: 'iife', write: false, logLevel: 'error',
@@ -35,13 +36,23 @@ const TEXT = `The press ran late that night and the ink smeared across the first
   `and the italic loses its rhythm entirely. But the misregistration gives every copy a different temperament, and collectors noticed ` +
   `before the designers did. Within a month the remaining sheets were worth more than the clean ones.`
 
+/* What the preview build does to every span: invisible click-to-edit markers, zero-width spaces among them. */
+const stega = (t) => t + vercelStegaEncode({origin: 'sanity.io', href: '/studio/intent/edit/id=x'})
+const COMPOUND = `The well-known printer kept a half-finished run on the press—a habit nobody questioned—and the so-called ` +
+  `dirty edition became a long-running joke among the type-setters, who swore the smudge was a hand-made touch rather than a ` +
+  `twelve-hour accident. Later, re-prints tried to fake the look with over-inked plates and never got close to the real thing.`
+const STEGA = `The press ran late that night and the ink smeared across the <a href="/work/smear">${stega('first forty sheets')}</a>, which is how ` +
+  `the series got its name. ${stega('Nobody planned the smudged edition')}; it came from a <em>${stega('roller')}</em>, never cleaned properly, ` +
+  `and from a printer who refused to stop the run once the paper was loaded. Collectors noticed before the ${stega('designers')}, and the ` +
+  `remaining sheets were soon worth more than the <a href="/work/clean">${stega('clean ones')}</a>.`
+
 const browser = await chromium.launch()
 const page = await browser.newPage({viewport: {width: 1100, height: 900}})
 await page.setContent(`<!doctype html><html lang="en"><head><style>
   @font-face{font-family:'Gothic A1';src:url(data:font/woff2;base64,${font}) format('woff2')}
   body{margin:2rem;font-family:'Gothic A1',sans-serif}
   .prose p{max-width:62ch;font-size:17px;line-height:1.75;margin:0 0 1rem}
-  </style></head><body><div class="prose"><p id="a">${TEXT}</p><p id="fallback" style="font-family:'Gothic A1 Not Loaded',sans-serif">${TEXT}</p><p id="url" style="max-width:300px">See https://example.com/a/very/long/path/that/keeps/going/and/going/without/any/place/to/break/it/at/all/really for details.</p></div></body></html>`)
+  </style></head><body><div class="prose"><p id="a">${TEXT}</p><p id="fallback" style="font-family:'Gothic A1 Not Loaded',sans-serif">${TEXT}</p><p id="compound">${COMPOUND}</p><p id="stega">${STEGA}</p><p id="br">The press ran late that night and the ink smeared across the first forty sheets<br>which is how the series got its name. Nobody planned the smudged edition; it came from a roller that was never cleaned properly<br>and from a printer who refused to stop the run once the paper was loaded.</p><div id="live" style="width:620px"><p id="r1">${TEXT}</p></div><p id="url" style="max-width:300px">See https://example.com/a/very/long/path/that/keeps/going/and/going/without/any/place/to/break/it/at/all/really for details.</p></div></body></html>`)
 await page.evaluate(() => document.fonts.ready)
 await page.addScriptTag({content: bundle})
 
@@ -108,6 +119,62 @@ for (const id of ['a', 'fallback']) {
   const mine = await rag(id)
   check(`the rag is no worse than the browser's (${id === 'a' ? 'web font' : 'font not loaded'})`, set && mine <= browserRag, `${Math.round(mine)} vs browser ${Math.round(browserRag)}`)
 }
+
+/* Every planned break is where the browser ends a line: the character after each ordinary space or soft hyphen starts a new line. */
+const honoured = (id) => page.evaluate((id) => {
+  const p = document.getElementById(id)
+  const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT)
+  const chars = []
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) for (let k = 0; k < n.data.length; k++) chars.push([n, k])
+  const top = ([n, k]) => { const r = document.createRange(); r.setStart(n, k); r.setEnd(n, k + 1); const rs = [...r.getClientRects()].filter((x) => x.width > 0 || x.height > 0); return rs.length ? rs[rs.length - 1].top : null } // last rect: after a break there is also an empty one at the end of the line before
+  let bad = 0
+  let planned = 0
+  for (let i = 0; i < chars.length - 1; i++) {
+    const c = chars[i][0].data[chars[i][1]]
+    if (c !== ' ' && c !== '\u00AD') continue
+    planned++
+    // find the next visible character and the previous visible one
+    let j = i + 1
+    while (j < chars.length && top(chars[j]) === null) j++
+    let h = i - 1
+    while (h >= 0 && top(chars[h]) === null) h--
+    if (j < chars.length && h >= 0 && !(top(chars[j]) > top(chars[h]) + 1)) bad++
+  }
+  return {bad, planned}
+}, id)
+for (const id of ['compound', 'stega']) {
+  let setCount = 0
+  let broken = 0
+  const widths = []
+  for (let w = 300; w <= 620; w += 4) {
+    await page.evaluate(([id, w]) => { const p = document.getElementById(id); window.restore(p); p.style.maxWidth = w + 'px' }, [id, w])
+    if (await page.evaluate((id) => window.compose(document.getElementById(id)), id)) {
+      setCount++
+      const h = await honoured(id)
+      if (h.bad) { broken++; widths.push(w) }
+    }
+  }
+  check(`${id}: every paragraph it sets breaks exactly where planned`, broken === 0, `${broken} of ${setCount} set paragraphs broke elsewhere${widths.length ? ' at ' + widths.join(',') : ''}`)
+  check(`${id}: it still sets most widths rather than giving up`, setCount >= 49, `${setCount} of 81 widths set`)
+}
+const brBefore = await page.evaluate(() => document.getElementById('br').innerHTML)
+let brSet = 0
+for (let w = 300; w <= 620; w += 2) {
+  if (await page.evaluate((w) => { const p = document.getElementById('br'); p.style.maxWidth = w + 'px'; const r = window.compose(p); window.restore(p); return r }, w)) brSet++
+}
+check('a paragraph with a line break in it is left alone, at every width', brSet === 0 && (await page.evaluate(() => document.getElementById('br').innerHTML)) === brBefore, `${brSet} widths set`)
+
+/* The page runner: while the width changes, a paragraph is never left locked to the old lines. */
+await page.evaluate(() => window.start('#live p'))
+await page.waitForTimeout(100)
+const lockedBefore = await page.evaluate(() => document.getElementById('r1').style.hyphens)
+await page.evaluate(() => { document.getElementById('live').style.width = '340px' })
+await page.waitForTimeout(40) // inside the debounce
+const mid = await page.evaluate(() => { const p = document.getElementById('r1'); const r = document.createRange(); r.selectNodeContents(p); const right = Math.max(...[...r.getClientRects()].map((x) => x.right)); return {over: right > p.getBoundingClientRect().left + p.clientWidth + 0.5, locked: p.style.hyphens} })
+check('the runner sets paragraphs on start', lockedBefore === 'manual')
+check('while the width changes nothing overflows', !mid.over, JSON.stringify(mid))
+await page.waitForTimeout(400)
+check('after the width settles it sets again', await page.evaluate(() => document.getElementById('r1').style.hyphens) === 'manual')
 
 await browser.close()
 console.log(failures ? `\n${failures} check(s) failed.` : '\nAll compose browser checks pass.')

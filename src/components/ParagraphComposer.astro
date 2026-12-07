@@ -17,34 +17,10 @@
 ---
 
 <script>
-  import { composeParagraph } from '../lib/compose/paragraph';
+  import { startComposer } from '../lib/compose/run';
   import { hyphenateSync } from 'hyphen/en-us';
 
-  const widths = new WeakMap<Element, number>();
-  const set = (ps: HTMLElement[]) =>
-    ps.forEach((p) => {
-      widths.set(p, p.clientWidth);
-      composeParagraph(p, hyphenateSync);
-    });
-
-  function start() {
-    const ps = [...document.querySelectorAll<HTMLElement>('.blog-article .prose p')];
-    set(ps);
-    // Set again only when a paragraph's width changes (a resize, a phone turned round), not when its height does.
-    const waiting = new Set<HTMLElement>();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const ro = new ResizeObserver((entries) => {
-      for (const e of entries) if ((e.target as HTMLElement).clientWidth !== widths.get(e.target)) waiting.add(e.target as HTMLElement);
-      if (!waiting.size) return;
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        set([...waiting]);
-        waiting.clear();
-      }, 150);
-    });
-    ps.forEach((p) => ro.observe(p));
-  }
-
   // After the fonts are in, so every width is measured in the real face.
+  const start = () => startComposer('.blog-article .prose p', hyphenateSync);
   (document.fonts?.ready ?? Promise.resolve()).then(start, start);
 </script>

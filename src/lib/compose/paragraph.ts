@@ -12,8 +12,13 @@
   The original text of every node is kept and always composed from, so
   setting a paragraph again at a new width never builds on the last setting.
 
-  The guard: after setting, the lines drawn must match the plan and none may
-  overflow. If not, or if anything throws, the paragraph is put back exactly
+  The browser can still break inside some words on its own (after a hyphen,
+  at a dash, at the zero-width spaces of the preview's click-to-edit
+  markers). Those places go to the breaker as free breaks, so it plans
+  around them. A paragraph holding a line break or an image is left alone.
+
+  The guard: after setting, every planned line must start a new drawn line,
+  the count must match, and nothing may overflow. If not, or if anything throws, the paragraph is put back exactly
   as it was and left to the browser.
 */
 import {chooseBreaks, type Word} from './breaks'
@@ -38,6 +43,24 @@ function glyphWidth(p: HTMLElement, text: string): number {
   const w = s.getBoundingClientRect().width
   s.remove()
   return w
+}
+
+/*
+  Where the browser may break inside a word by itself, and what ending a line
+  there costs (as a share of measure squared): after a hyphen or en dash,
+  before and after an em dash, after a zero-width space. A line starting
+  just after a click-to-edit marker would usually start with punctuation,
+  so those cost the most.
+*/
+function freePoints(text: string): {at: number; cost: number}[] {
+  const out = new Map<number, number>()
+  for (let i = 1; i < text.length - 1; i++) {
+    const c = text[i]
+    if ((c === '-' || c === '\u2013') && /\p{L}/u.test(text[i - 1])) out.set(i + 1, 0.02)
+    else if (c === '\u2014') { out.set(i, 0.02); out.set(i + 1, 0.02) }
+    else if (c === '\u200B' && !out.has(i)) out.set(i + 1, 1) // one per run of markers is enough
+  }
+  return [...out].map(([at, cost]) => ({at, cost}))
 }
 
 export function restoreParagraph(p: HTMLElement): void {
@@ -67,6 +90,7 @@ function drawnLines(p: HTMLElement): {count: number; right: number} {
 export function composeParagraph(p: HTMLElement, patterns: (w: string) => string): boolean {
   try {
     restoreParagraph(p)
+    if (p.querySelector('br, img, picture, svg, video, iframe, input, button')) return false
     const nodes = textNodes(p)
     for (const t of nodes) if (!originals.has(t)) originals.set(t, t.data)
     const full = nodes.map((t) => t.data).join('')
@@ -89,18 +113,16 @@ export function composeParagraph(p: HTMLElement, patterns: (w: string) => string
     }
     const hyphen = glyphWidth(p, '-')
 
-    const spans = [...full.matchAll(/[^ \t\n\r]+/g)].map((m) => ({s: m.index!, e: m.index! + m[0].length}))
-    if (spans.length < 2) return false
-    const words: Word[] = spans.map(({s, e}) => ({
-      width: measureRange(s, e),
-      hyphens: hyphenPoints(full.slice(s, e), patterns).map((at) => ({
-        at,
-        width: measureRange(s, s + at) + hyphen,
-        restWidth: measureRange(s + at, e),
-      })),
-    }))
     const cs = getComputedStyle(p)
     const measure = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - SAFETY
+    const spans = [...full.matchAll(/[^ \t\n\r]+/g)].map((m) => ({s: m.index!, e: m.index! + m[0].length}))
+    if (spans.length < 2) return false
+    const words: Word[] = spans.map(({s, e}) => {
+      const text = full.slice(s, e)
+      const soft = hyphenPoints(text, patterns).map((at) => ({at, width: measureRange(s, s + at) + hyphen, restWidth: measureRange(s + at, e)}))
+      const free = freePoints(text).map(({at, cost}) => ({at, width: measureRange(s, s + at), restWidth: measureRange(s + at, e), free: true, cost: cost * measure * measure}))
+      return {width: measureRange(s, e), hyphens: [...soft, ...free].sort((a, b) => a.at - b.at)}
+    })
     // A space as drawn: the commonest gap between two words on the same line.
     const gaps = spans.slice(1).map(({s}, i) => measureRange(spans[i].e, spans[i].e + 1)).filter((w) => w > 0).sort((x, y) => x - y)
     const space = gaps.length ? gaps[gaps.length >> 1] : glyphWidth(p, '\u00A0')
@@ -114,18 +136,37 @@ export function composeParagraph(p: HTMLElement, patterns: (w: string) => string
       if (endsLine.has(i)) continue
       for (let k = spans[i].e; k < spans[i + 1].s; k++) out[k] = k === spans[i].e ? NBSP : ''
     }
-    for (const b of breaks) if (b.hyphen !== null) {
+    for (const b of breaks) if (b.hyphen !== null && !words[b.word].hyphens[b.hyphen].free) {
       const k = spans[b.word].s + words[b.word].hyphens[b.hyphen].at
       out[k] = SHY + out[k]
     }
     const next = nodes.map(() => '')
-    out.forEach((c, k) => { next[owner[k]] += c })
+    const landed: number[] = [] // where each original character sits in its node's new text
+    out.forEach((c, k) => {
+      landed[k] = next[owner[k]].length + (c.startsWith(SHY) ? 1 : 0)
+      next[owner[k]] += c
+    })
     nodes.forEach((t, i) => { if (t.data !== next[i]) t.data = next[i] })
     p.style.hyphens = 'manual'
 
+    // Where each planned line starts, and how far down the page that character was drawn.
+    const starts = [spans[0].s, ...breaks.map((b) => (b.hyphen === null ? spans[b.word + 1].s : spans[b.word].s + words[b.word].hyphens[b.hyphen].at))]
+    const topOf = (k: number) => {
+      for (; k < full.length; k++) {
+        if (!out[k]) continue
+        range.setStart(nodes[owner[k]], landed[k])
+        range.setEnd(nodes[owner[k]], landed[k] + 1)
+        // The last rect: right after a break the browser also reports an empty one at the end of the line before.
+        const rs = range.getClientRects()
+        if (rs.length) return rs[rs.length - 1].top
+      }
+      return Infinity
+    }
+    const tops = starts.map(topOf)
+    const inOrder = tops.every((t, i) => i === 0 || t > tops[i - 1] + 1)
     const drawn = drawnLines(p)
     const contentRight = p.getBoundingClientRect().left + p.clientWidth - parseFloat(cs.paddingRight)
-    if (drawn.count !== breaks.length + 1 || drawn.right > contentRight + 0.5) {
+    if (!inOrder || drawn.count !== breaks.length + 1 || drawn.right > contentRight + 0.5) {
       restoreParagraph(p)
       return false
     }

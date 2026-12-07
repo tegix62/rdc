@@ -421,9 +421,9 @@ function LayoutsTool() {
                 <button disabled={sel === null} style={{...btn(false, sel === null), marginLeft: 8}} onClick={remove}>Remove</button>
                 <button style={{...btn(exportOpen), marginLeft: 16}} onClick={() => setExportOpen(!exportOpen)}>CSS</button>
                 <button style={{...btn(), marginLeft: 8}} onClick={async () => {
-                  const lay = keptLayout(s) ?? current
+                  const lay = withView(keptLayout(s) ?? current, s.view)
                   const id = `drafts.layout-post-${Date.now().toString(36)}`
-                  await client.create({_id: id, _type: 'blogPost', title: 'Untitled post', body: layoutToPostBody(lay)})
+                  await client.create({_id: id, _type: 'blogPost', title: 'Untitled post', body: layoutToPostBody(lay), layoutSpec: serializeLayout(lay)})
                   setNote('Draft post made: find "Untitled post" under Blog Posts.')
                 }}>Make post draft</button>
                 <button style={{...btn(refOn), marginLeft: 8}} onClick={() => (ref ? setRefOn(!refOn) : fileInput.current?.click())}>Reference</button>

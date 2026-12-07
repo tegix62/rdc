@@ -705,3 +705,43 @@ main {
 .prose ul {
   padding-left: 1.25rem;
 }
+
+/*
+  A post written on a layout (components/LayoutPost.astro). One grid column
+  per layout unit across the article; rows are a unit tall at least and grow
+  when the words need more. Pictures fill their box. A phone gets one column.
+*/
+.layout-post {
+  container-type: inline-size;
+}
+
+.layout-post__grid {
+  display: grid;
+  grid-template-columns: repeat(var(--units), 1fr);
+  grid-auto-rows: minmax(calc(100cqw / var(--units)), auto);
+}
+
+.layout-post__cell > .prose > :first-child {
+  margin-top: 0;
+}
+
+.layout-post__cell--picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 40rem) {
+  .layout-post__grid {
+    display: block;
+  }
+
+  .layout-post__cell--picture img {
+    height: auto;
+  }
+
+  .layout-post__cell + .layout-post__cell {
+    margin-top: var(--space-3);
+  }
+}

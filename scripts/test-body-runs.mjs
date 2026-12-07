@@ -55,5 +55,9 @@ eq('written order is kept across several blocks',
   shape([p('a'), grid('g1'), p('b'), grid('g2'), p('c')]),
   ['prose:a', 'blocks:g1', 'prose:b', 'blocks:g2', 'prose:c'])
 
+eq('a layout\'s Next box line is dropped in one column',
+  shape([p('a'), {_type: 'boxBreak', _key: 'x'}, p('b')]),
+  ['prose:a,b'])
+
 console.log(failures ? `\n${failures} check(s) failed.` : '\nAll body run checks pass.')
 process.exit(failures ? 1 : 0)

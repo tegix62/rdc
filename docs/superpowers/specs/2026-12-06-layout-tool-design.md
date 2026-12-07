@@ -476,3 +476,16 @@ panel that gives the layout and its frames as CSS grid (one column and row per
 unit, frames as max-width media queries) to paste into `room.css`. Still to do
 once rooms merges: a room carries its layout in its private data and the room
 page renders from it with the shared module.
+
+## Blog posts on a layout (2026-12-07)
+
+Chris: Make post draft "made a post, I wrote where the text was in the text editor, and it just did the default layout of all text and imagery rather than the chosen layout." The first version only stacked placeholder blocks; the page never read the layout.
+
+- **Make post draft** now also stores the layout (as seen, mirror and flip applied) in the post's `layoutSpec` field (Details > More). Boxes only, no images.
+- **The page** (`components/LayoutPost.astro`): when `layoutSpec` parses, the body is cut into pieces (`lib/layout/postFlow.ts`): each picture or embed is a piece, each run of text between pictures is one, up to a **Next box** line. Pieces take the layout's text, picture and video boxes in reading order (top to bottom, then left to right) and sit on a CSS grid of one column per unit across the article. Heads and sketches take no box (the post's title is the head). Pieces past the last box flow below as an ordinary post. A missing or broken `layoutSpec` is an ordinary post.
+- **Next box** (`boxBreak`, `/next`, + menu): the line between two text boxes. The draft puts one between neighbouring text boxes. In a post without a layout it renders nothing.
+- **Pictures** fill their box, cropped from the Studio hotspot (photos may be cropped, per the gather crop rule). Width and height come from the asset so space is held before load.
+- **Phone**: one column in the same order, pictures at their own shape.
+- Rows are at least one unit tall and grow when the words need more, so long text pushes the boxes below it down rather than overflowing.
+
+Open: whether logo marks in a post should be contained with air instead of cropped (the crop rule says marks are never cropped; the page cannot tell a mark from a photo).

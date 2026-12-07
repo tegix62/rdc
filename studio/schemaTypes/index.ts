@@ -2,6 +2,7 @@ import page from './page'
 import caseStudy from './caseStudy'
 import blogPost from './blogPost'
 import embed from './embed'
+import boxBreak from './boxBreak'
 import layout from './layout'
 import latticeDef from './latticeDef'
 import siteSettings from './siteSettings'
@@ -15,6 +16,7 @@ export const schemaTypes = [
   caseStudy,
   blogPost,
   embed,
+  boxBreak,
   layout,
   latticeDef,
   ...caseStudySectionTypes,

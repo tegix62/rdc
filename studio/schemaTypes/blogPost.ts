@@ -81,7 +81,7 @@ export default defineType({
       options: {
         insertMenu: {
           filter: true,
-          groups: [{name: 'main', title: 'Rows & images', of: ['mediaRowSection', 'image', 'embed', 'gridSection']}],
+          groups: [{name: 'main', title: 'Rows & images', of: ['mediaRowSection', 'image', 'embed', 'gridSection', 'boxBreak']}],
         },
       },
       components: {portableText: {plugins: SlashCommandsPlugin}},
@@ -91,6 +91,7 @@ export default defineType({
         {type: 'gridSection'},
         {type: 'mediaRowSection'},
         {type: 'embed'},
+        {type: 'boxBreak'},
       ],
     }),
     defineField({
@@ -150,6 +151,17 @@ export default defineType({
       description: 'The post lives at /blog/<this>. Press Generate to make it from the title.',
       options: {source: 'title'},
       validation: (Rule) => Rule.required(),
+    }),
+    defineField({
+      name: 'layoutSpec',
+      title: 'Layout',
+      type: 'text',
+      rows: 2,
+      group: 'details',
+      fieldset: 'more',
+      description:
+        'Set by "Make post draft" in the Layouts tool: places the post\'s text and pictures on that layout, ' +
+        'in order. Clear it to go back to one plain column. Boxes only, no images.',
     }),
     defineField({name: 'author', type: 'string', group: 'details', fieldset: 'more', initialValue: 'Chris Rumeau'}),
     defineField({

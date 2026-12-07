@@ -345,6 +345,20 @@ check('picking a lattice clears the wall', (await page.getByText('Count the piec
   await page.getByRole('button', {name: 'CSS', exact: true}).click()
 }
 {
+  await page.getByRole('button', {name: 'Post set', exact: true}).click()
+  await page.getByRole('button', {name: 'Deal', exact: true}).click()
+  await page.waitForTimeout(300)
+  const before = await page.evaluate(() => (window.__created ?? []).length)
+  await page.getByRole('button', {name: 'Make post draft', exact: true}).click()
+  await page.waitForTimeout(150)
+  const post = await page.evaluate(() => (window.__created ?? []).slice(-1)[0])
+  const grew = (await page.evaluate(() => (window.__created ?? []).length)) === before + 1
+  const spec = post && JSON.parse(post.layoutSpec ?? 'null')
+  const filled = spec ? spec.boxes.filter((b) => ['text', 'image', 'video'].includes(b.kind)).length : -1
+  check('Make post draft makes a draft post carrying its layout', grew && post._type === 'blogPost' && post._id.startsWith('drafts.') && spec?.latticeId === 'post', post && post._id)
+  check('its body has one block per box, and only placeholders', post.body.filter((b) => b._type !== 'boxBreak').length === filled && !/image-|cdn\.sanity|blob:|asset/.test(JSON.stringify(post.body) + post.layoutSpec))
+}
+{
   await page.locator('[data-lattice="six"]').click()
   await page.getByRole('button', {name: 'Default', exact: true}).click()
   check('Default remembers the lattice in this browser', (await page.evaluate(() => localStorage.getItem('rdc.layouts.defaultLattice'))) === 'six')

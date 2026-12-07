@@ -1,0 +1,54 @@
+---
+/*
+  A blog post written on a layout from the Layouts tool. The body is cut into
+  pieces (each picture, and each run of text between pictures) and each piece
+  takes the next box of the layout - see lib/layout/postFlow.ts. Pieces past
+  the last box flow below as an ordinary post. On a phone the grid falls back
+  to one column in the same order.
+*/
+import Sections from './Sections.astro';
+import { renderPortableText } from '../lib/portableText';
+import { bodyRuns } from '../lib/bodyRuns';
+import type { Layout } from '../lib/layout/types';
+import { postCells } from '../lib/layout/postFlow';
+import { imageUrl, hotspotPosition, imageDimensions } from '../lib/image';
+
+interface Props { layout: Layout; body: unknown; where: string }
+const { layout, body, where } = Astro.props;
+const { cells, rest, units } = postCells(layout, body);
+const after = bodyRuns(rest.flatMap((p) => p.items));
+/*
+  A picture fills its box, cropped from the hotspot set in Studio
+  (photos may be cropped; see the gather crop rule). An image with no file
+  leaves the box empty rather than drawing a broken picture.
+*/
+const picture = (item: any) => {
+  const src = imageUrl(item)?.width(1600).fit('max').url();
+  const d = imageDimensions(item);
+  return src ? { src, alt: item.alt ?? '', position: hotspotPosition(item) ?? '50% 50%', width: d?.width, height: d?.height } : null;
+};
+---
+
+<div class="layout-post">
+  <div class="layout-post__grid" style={`--units:${units}`}>
+    {cells.map((c) => (
+      <div class:list={['layout-post__cell', c.piece.items.some((i) => i._type === 'image') && 'layout-post__cell--picture']} style={c.style}>
+        {c.piece.items[0]?._type === 'image'
+          ? (() => { const p = picture(c.piece.items[0]); return p && <img src={p.src} alt={p.alt} width={p.width} height={p.height} loading="lazy" style={`object-position:${p.position}`} />; })()
+          : c.piece.kind === 'prose'
+            ? <div class="prose" set:html={renderPortableText(c.piece.items)} />
+            : <Sections sections={c.piece.items} where={where} />}
+      </div>
+    ))}
+  </div>
+</div>
+
+{after.map((run) =>
+  run.kind === 'prose' ? (
+    <div class="prose" set:html={renderPortableText(run.items)} />
+  ) : (
+    <div class="blog-blocks">
+      <Sections sections={run.items} where={where} />
+    </div>
+  ),
+)}

@@ -13,6 +13,7 @@ import * as selectors from '@portabletext/editor/selectors'
     /split   Media + Text - a picture beside a paragraph
     /video   Video
     /embed   Embed - a Bandcamp, Spotify, SoundCloud or Apple Music player
+    /next    Next box - in a post on a layout, the words below go in the next box
 
   Chris asked for posts that are "supremely easy to write in" with the page
   builder "from a slash command, so I can get a grid going whenever I want."
@@ -32,6 +33,7 @@ export const SLASH_COMMANDS: Record<string, string> = {
   split: 'mediaRowSection',
   video: 'mediaRowSection',
   embed: 'embed',
+  next: 'boxBreak',
 }
 
 const key = () => Math.random().toString(36).slice(2, 12)

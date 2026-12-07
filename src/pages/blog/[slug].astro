@@ -5,6 +5,8 @@ import EmailCapture from '../../components/EmailCapture.astro';
 import ReadingBar from '../../components/ReadingBar.astro';
 import PostCard from '../../components/PostCard.astro';
 import Sections from '../../components/Sections.astro';
+import LayoutPost from '../../components/LayoutPost.astro';
+import { parsePostLayout } from '../../lib/layout/postFlow';
 import { sanityClient } from '../../lib/sanity';
 import { getBlogPost, getOtherBlogPosts, getRelatedWork, getSiteSettings } from '../../lib/queries';
 import { socialCardUrl, fileUrl, archiveCard } from '../../lib/image';
@@ -44,6 +46,8 @@ const time = readingTime(post.body);
 */
 const runs = bodyRuns(post.body);
 const where = `/blog/${post.slug?.current ?? post.title}`;
+// Set by "Make post draft" in the Layouts tool; a missing or broken one is an ordinary post.
+const postLayout = parsePostLayout(post.layoutSpec);
 ---
 
 <Layout
@@ -85,7 +89,9 @@ const where = `/blog/${post.slug?.current ?? post.title}`;
       <Img class="blog-hero-img" image={post.mainImage} alt={post.title} field="mainImage" width={1600} sizes="100vw" loading="eager" fetchpriority="high" />
     )}
 
-    {runs.map((run) =>
+    {postLayout ? (
+      <LayoutPost layout={postLayout} body={post.body} where={where} />
+    ) : runs.map((run) =>
       run.kind === 'prose' ? (
         <div class="prose" set:html={renderPortableText(run.items)} />
       ) : (

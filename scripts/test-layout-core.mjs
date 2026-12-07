@@ -23,7 +23,7 @@ await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'core.mjs')
 await build({
   stdin: {
-    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './src/lib/layout/exportCss.ts'; export * from './src/lib/layout/toPost.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts';`,
+    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './src/lib/layout/exportCss.ts'; export * from './src/lib/layout/toPost.ts'; export * from './src/lib/layout/postFlow.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts';`,
     resolveDir: root, loader: 'ts',
   },
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
@@ -694,6 +694,35 @@ console.log('\nall passed')
   const lay = L.deal({lattice: L.LATTICES.post, inventory: {head: 1, text: 4, image: 5, video: 0, sketches: 0}, seed: 3, loose: 0, amount: 'some', measure})
   const body = L.layoutToPostBody(lay)
   const keys = new Set(body.map((b) => b._key))
-  check('a layout becomes one post block per piece, with unique keys', body.length === lay.boxes.filter((b) => ['head', 'text', 'image', 'video'].includes(b.kind)).length && keys.size === body.length)
+  check('a layout becomes one post block per piece (head skipped), with unique keys', body.filter((b) => b._type !== 'boxBreak').length === lay.boxes.filter((b) => ['text', 'image', 'video'].includes(b.kind)).length && keys.size === body.length)
   check('the post body holds placeholders only', !/image-|cdn\.sanity|blob:|asset/.test(JSON.stringify(body)))
+}
+
+/* Blog posts: a post placed on its layout */
+{
+  const lay = L.deal({lattice: L.LATTICES.post, inventory: {head: 1, text: 4, image: 5, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some', measure})
+  const blk = (t, style = 'normal') => ({_type: 'block', _key: t, style, children: [{_type: 'span', text: t}]})
+  const img = (k) => ({_type: 'image', _key: k})
+  const pieces = L.postPieces([blk('a'), blk('b', 'h2'), blk('c'), img('i1'), img('i2'), blk('d'), {_type: 'gridSection', _key: 'g'}])
+  check('a run of text is one piece, each picture is one, a block is one', pieces.length === 5 && pieces[0].items.length === 3 && pieces[3].items[0]._key === 'd' && pieces[4].kind === 'blocks')
+  const split = L.postPieces([blk('a'), {_type: 'boxBreak', _key: 'x'}, blk('b')])
+  check('a Next box line splits two runs of text', split.length === 2 && split[1].items[0]._key === 'b')
+  const body = L.layoutToPostBody(lay)
+  const {cells, rest, units} = L.postCells(lay, body)
+  const boxes = lay.boxes.filter((b) => b.kind !== 'head')
+  check('a draft made from a layout fills every box, in reading order, with nothing left over', units === 52 && cells.length === boxes.length && rest.length === 0)
+  const sorted = [...boxes].sort((a, b) => a.y - b.y || a.x - b.x)
+  const kindsMatch = sorted.every((b, i) => (b.kind === 'text') === (cells[i].piece.items[0]._type === 'block'))
+  check('text lands in text boxes and pictures in picture boxes', kindsMatch, JSON.stringify(sorted.map((b) => b.kind)))
+  check('placement is a grid area per box', /^grid-column:\d+\/span \d+;grid-row:1\/span \d+$/.test(cells[0].style), cells[0].style)
+  const mlay = {...lay, mirror: true, flip: true}
+  const mir = L.postCells(mlay, L.layoutToPostBody(mlay))
+  const mboxes = L.placedBoxes(mlay).boxes
+  check('a mirrored and flipped layout places boxes as seen, text still in text boxes', mir.cells.length === cells.length && mir.cells.some((c, i) => c.style !== cells[i].style) && mboxes.every((b, i) => (b.kind === 'text') === (mir.cells[i].piece.items[0]._type === 'block')))
+  const sk = L.deal({lattice: L.LATTICES.six, inventory: {head: 1, text: 2, image: 3, video: 1, sketches: 1}, seed: 2, loose: 0, amount: 'some', measure})
+  const skc = L.postCells(sk, L.layoutToPostBody(sk))
+  check('sketches and heads take no box in a post', skc.rest.length === 0 && skc.cells.length === sk.boxes.filter((b) => ['text', 'image', 'video'].includes(b.kind)).length)
+  const extra = L.postCells(lay, [...body, {_type: 'boxBreak', _key: 'br'}, blk('more')])
+  check('pieces past the last box flow below', extra.rest.length === 1 && extra.rest[0].items[0]._key === 'more')
+  check('a broken layout field is an ordinary post', L.parsePostLayout('nope') === null && L.parsePostLayout(undefined) === null && L.parsePostLayout(L.serializeLayout(lay)) !== null)
 }

@@ -139,6 +139,21 @@ const finite = (boxes) => boxes.every((b) => [b.x, b.y, b.w, b.h].every(Number.i
   check('narrow: the opened piece takes the width, the rest under it', a && Math.abs(a.w - 520) < 1 && r.boxes.filter((b) => !b.anchor).every((b) => b.y >= a.h - 0.5))
 }
 
+// Every row beside the opened piece reaches the side's edge exactly - a few px short read as a gap.
+{
+  let worst = 0
+  let seed = 3
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  for (let trial = 0; trial < 40; trial++) {
+    n = 0
+    const pieces = Array.from({length: 6 + Math.floor(rnd() * 14)}, (_, i) => pc(0.6 + rnd() * 1.2, i % 5 === 0 ? 'merch' : i % 7 === 0 ? 'mark' : 'other'))
+    const r = gatherLayout(pieces, {width: 1100, phone: false, pad: 4, anchor: 'p0', viewportH: 900})
+    const a = r.boxes.find((b) => b.anchor)
+    for (const row of rows(r.boxes.filter((b) => !b.anchor && b.y < a.h - 1))) worst = Math.max(worst, 1100 - Math.max(...row.items.map((b) => b.x + b.w)))
+  }
+  check('rows beside the opened piece end exactly at the edge (40 random sets)', worst < 0.5, `worst ${worst.toFixed(2)}px short`)
+}
+
 const again = gatherLayout(set(), {width: 1200, phone: false, pad: 4, anchor: 'p0'})
 check('the same input gives the same layout', JSON.stringify(again) === JSON.stringify(gatherLayout(set(), {width: 1200, phone: false, pad: 4, anchor: 'p0'})))
 

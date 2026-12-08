@@ -48,8 +48,7 @@ const rowsOf = (tiles) => {
   }
   return out
 }
-// Within 4px: where a row's boxes reach their bend limit (a photo cropped a fifth) it may end a few px short.
-const flush = (rows, x0, x1) => rows.every((r) => Math.abs(Math.min(...r.items.map((t) => t.x)) - x0) < 2 && Math.abs(Math.max(...r.items.map((t) => t.x + t.w)) - x1) < 4)
+const flush = (rows, x0, x1) => rows.every((r) => Math.abs(Math.min(...r.items.map((t) => t.x)) - x0) < 2 && Math.abs(Math.max(...r.items.map((t) => t.x + t.w)) - x1) < 1.5)
 
 const browser = await chromium.launch()
 async function open(w, h) {
@@ -75,7 +74,14 @@ async function open(w, h) {
   check('desktop: nothing overlaps', r.overlaps === 0, String(r.overlaps))
   check('desktop: the caption names the opened piece', r.title.length > 0, r.title)
 
-  const target = r.tiles.find((t) => !t.open)
+  // Pictures: the opened one sharp, the rest at tile size until opened.
+  const files = await page.evaluate(() => [...document.querySelectorAll('[data-gather] .gather-block__tile')].map((t) => ({open: t.classList.contains('is-open'), srcset: t.querySelector('img')?.getAttribute('srcset') ?? '', up: t.querySelector('img')?.dataset.upgradeSrcset ?? ''})))
+  const widest = (srcset) => Math.max(0, ...[...srcset.matchAll(/ (\d+)w/g)].map((m) => Number(m[1])))
+  const small = files.filter((f) => !f.open)
+  check('pictures: the rest come at tile size (600px or less)', small.every((f) => widest(f.srcset) <= 600), small.map((f) => widest(f.srcset)).join(' '))
+
+  // A piece in the right half opens on the right.
+  const target = [...r.tiles].filter((t) => !t.open).sort((p, q) => q.x + q.w - (p.x + p.w))[0]
   await page.locator(`[data-gather] .gather-block__tile[data-piece="${target.id}"]`).click()
   await page.waitForTimeout(700)
   const r2 = await read(page)
@@ -84,6 +90,9 @@ async function open(w, h) {
   check('click: only one piece is open', r2.tiles.filter((t) => t.open).length === 1)
   check('click: the caption follows', r2.title !== r.title, `${r.title} -> ${r2.title}`)
   check('click: nothing overlaps', r2.overlaps === 0)
+  check('click: a piece in the right half opens on the right', a2 && Math.abs(a2.x + a2.w - r2.width) < 1.5, a2 && `${Math.round(a2.x)}+${Math.round(a2.w)} of ${Math.round(r2.width)}`)
+  const sharp = await page.evaluate((id) => document.querySelector(`[data-gather] .gather-block__tile[data-piece="${id}"] img`)?.dataset.upgraded ?? '', target.id)
+  check('click: the opened picture sharpens', sharp === '1' || sharp === 'none', sharp)
 
   await page.locator(`[data-gather] .gather-block__tile[data-piece="${target.id}"]`).click()
   await page.waitForTimeout(700)
@@ -96,6 +105,8 @@ async function open(w, h) {
   await page.waitForTimeout(700)
   const r4 = await read(page)
   check('Escape: back to the piece it opens with', r4.tiles.find((t) => t.open)?.id === r.tiles[0].id)
+  const a4 = r4.tiles.find((t) => t.open)
+  check('Escape: on the side it opens on', a4 && a4.x < 1)
 
   const other = r.tiles[2].id
   await page.locator(`[data-gather] .gather-block__tile[data-piece="${other}"]`).focus()

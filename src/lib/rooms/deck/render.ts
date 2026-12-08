@@ -1,0 +1,431 @@
+/*
+  DRAWING THE DECK (spec 2026-12-08, sections 3-4): pages and phone blocks
+  from the dealer, to HTML strings with room.css's classes. No DOM: the
+  client page sets innerHTML, the Rooms tool preview does the same in its
+  iframe.
+
+  Every word a client reads is Chris's own text or a label (ctx.labels);
+  nothing in here writes English of its own. Every string is escaped.
+  Hairline rules are off for good: nothing here draws one.
+*/
+import {DEFAULT_DECK, fillLabel, type DeckSettings, type LabelKey} from '../deckData.ts';
+import {LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
+import {cluster} from './cluster.ts';
+import {compose, tilesFor, wordParts} from './compose.ts';
+import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
+import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
+
+export type Ctx = {
+  labels: Record<LabelKey, string>;
+  room: DeckRoom;
+  updates: DeckUpdate[]; // published, oldest first
+  picks: Set<number>;
+  answers: Map<number, 'yes' | 'no' | null>; // this viewer's answers since load; wins over the stored one
+  canWrite: boolean;
+  base: string; // the room's address, e.g. /for/halfmoon
+  forms?: {referral: 'closed' | 'open' | 'sent'; feedback: 'closed' | 'open' | 'sent'};
+  pitchCards?: {title: string; href: string; src: string | null; ratio: number}[];
+};
+
+// ---- small helpers --------------------------------------------------------------
+
+export const esc = (s: unknown) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]!);
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+const U = (n: number) => `calc(var(--u)*${r3(n)})`;
+const box = (x: number, y: number, w: number, h?: number) => `left:${U(x)};top:${U(y)};width:${U(w)};${h != null ? `height:${U(h)};` : ''}`;
+const nn = (n: number) => String(n).padStart(2, '0');
+const L = (ctx: Ctx, key: LabelKey, vars: Record<string, number> = {}) => esc(fillLabel(ctx.labels[key], vars));
+const paras = (ps: string[]) => ps.map((p) => `<p>${esc(p)}</p>`).join('');
+const day = (iso: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return isNaN(+d) ? '' : d.toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'});
+};
+const typeCls = (s: DeckSettings) => (s.type === 'two' ? ' two' : s.type === 'one' ? ' one' : '');
+const phaseIndex = (ctx: Ctx, name: string) => ctx.room.phases.findIndex((p) => p.name === name);
+
+/** A Loom share link becomes its embed; anything else is linked, not framed. */
+export function loomEmbed(url: string | null): string | null {
+  const m = url?.match(/^https:\/\/(?:www\.)?loom\.com\/(?:share|embed)\/([a-f0-9]{16,})/i);
+  return m ? `https://www.loom.com/embed/${m[1]}` : null;
+}
+
+const answerOf = (ctx: Ctx, q: Question) => (ctx.answers.has(q.id) ? ctx.answers.get(q.id)! : q.answer);
+const lockedQ = (ctx: Ctx, q: Question) => q.locked || !ctx.canWrite || ctx.room.status === 'closed';
+
+/** Unanswered, unlocked questions across the room: the strip's "N questions for you". */
+export function waitingCount(updates: DeckUpdate[], answers: Map<number, 'yes' | 'no' | null>): number {
+  return updates.reduce((a, u) => a + u.questions.filter((q) => !q.locked && (answers.has(q.id) ? answers.get(q.id) : q.answer) == null).length, 0);
+}
+function waitingHtml(ctx: Ctx, tag: 'button' | 'span' = 'button', extra = '') {
+  const n = waitingCount(ctx.updates, ctx.answers);
+  if (!n) return `<span class="dim${extra}">${L(ctx, 'nothingNeeded')}</span>`;
+  const t = n === 1 ? L(ctx, 'waitingOne') : L(ctx, 'waitingMany', {n});
+  return tag === 'button' ? `<button class="wait${extra}" data-wait>${t}</button>` : `<span class="wait${extra}">${t}</span>`;
+}
+
+// ---- pieces shared by the desktop and the phone (flowing HTML) -----------------------
+
+function videoHtml(u: DeckUpdate, ctx: Ctx) {
+  const e = loomEmbed(u.loom!.src);
+  const title = `${fillLabel(ctx.labels.video, {})}: ${u.loom!.caption ?? ''}`.replace(/: $/, '');
+  return e
+    ? `<iframe src="${esc(e)}" title="${esc(title)}" allow="fullscreen" allowfullscreen loading="lazy"></iframe>`
+    : `<a class="vlink" href="${esc(u.loom!.src)}" target="_blank" rel="noopener">${L(ctx, 'video')}</a>`;
+}
+const videoCaption = (u: DeckUpdate, ctx: Ctx) => `${u.loom!.caption ? `${esc(u.loom!.caption.replace(/\.$/, ''))}. ` : ''}${L(ctx, 'startHere')}`;
+
+function answerUi(q: Question, ctx: Ctx) {
+  const a = answerOf(ctx, q);
+  const locked = lockedQ(ctx, q);
+  if (a) return `<p class="said">${L(ctx, a === 'yes' ? 'youSaidYes' : 'youSaidNo')}${locked ? '' : ` <button class="lnk" data-change="${q.id}">${L(ctx, 'change')}</button>`}</p>`;
+  if (locked) return '<p class="said"></p>';
+  return `<p class="yn"><button class="ok" data-answer="${q.id}" data-v="yes">${L(ctx, 'yes')}</button><button class="ok no" data-answer="${q.id}" data-v="no">${L(ctx, 'no')}</button></p>`;
+}
+const questionsHtml = (u: DeckUpdate, ctx: Ctx, hc: string) =>
+  `<h3 class="${hc}">${L(ctx, u.questions.length === 1 ? 'questionsOne' : 'questionsMany')}</h3>${u.questions.map((q) => `<div class="q" id="q${q.id}"><p class="qb">${esc(q.body)}</p>${answerUi(q, ctx)}</div>`).join('')}`;
+const askedHtml = (u: DeckUpdate, ctx: Ctx, hc: string) =>
+  `<h3 class="${hc}">${L(ctx, 'youAsked')}</h3>${u.asked.map((a) => `<div class="q"><p class="qb">${esc(a.body)}</p>${a.scopeNote ? `<p>${esc(a.scopeNote)}</p>` : ''}</div>`).join('')}`;
+const agreedHtml = (u: DeckUpdate, ctx: Ctx, hc: string) =>
+  `<h3 class="${hc}">${L(ctx, 'agreed')}</h3>${u.agreed
+    .map((a) => `<div class="q"><p>${esc(a.body)}</p><p class="dim">${esc([a.confirmedBy, day(a.confirmedAt)].filter(Boolean).join(' · '))}</p></div>`)
+    .join('')}`;
+function progressRows(u: DeckUpdate, ctx: Ctx) {
+  const at = phaseIndex(ctx, u.phase);
+  return ctx.room.phases
+    .map((p, k) => `<div class="prow${k === at ? ' cur' : k > at ? ' up' : ''}"><span>${nn(k + 1)}</span><span>${esc(p.name)}</span><span>${k < at ? L(ctx, 'done') : k === at ? L(ctx, 'now') : ''}</span></div>`)
+    .join('');
+}
+function filesHtml(ctx: Ctx, hc: string) {
+  const fs = ctx.room.files;
+  return `<h3 class="${hc}">${L(ctx, 'files')}</h3><ul class="links">${fs.map((f) => `<li><a href="${esc(f.src)}" download>${esc(f.caption || String(f.number))}</a></li>`).join('')}${
+    fs.length > 1 ? `<li><a href="${esc(ctx.base)}/files.zip" download><b>${L(ctx, 'downloadAll')}</b></a></li>` : ''
+  }</ul>`;
+}
+function askHtml(ctx: Ctx) {
+  const f = ctx.forms ?? {referral: 'closed', feedback: 'closed'};
+  let h = `<ul class="links"><li><a href="${esc(ctx.room.ask!.reviewUrl)}" target="_blank" rel="noopener">${L(ctx, 'review')}</a></li><li><button class="lnk" data-open="referral">${L(ctx, 'refer')}</button></li><li><button class="lnk" data-open="feedback">${L(ctx, 'tellMe')}</button></li></ul>`;
+  if (f.referral === 'sent') h += `<p class="dim">${L(ctx, 'thanksReferral')}</p>`;
+  else if (f.referral === 'open')
+    h += `<form class="rform" data-form="referral"><input name="name" maxlength="200" required aria-label="${L(ctx, 'refer')}"><input name="contact" maxlength="300" required aria-label="${L(ctx, 'refer')}"><button class="ok" type="submit">${L(ctx, 'send')}</button></form>`;
+  if (f.feedback === 'sent') h += `<p class="dim">${L(ctx, 'thanksFeedback')}</p>`;
+  else if (f.feedback === 'open')
+    h += `<form class="rform" data-form="feedback"><textarea name="body" maxlength="4000" required aria-label="${L(ctx, 'tellMe')}"></textarea><button class="ok" type="submit">${L(ctx, 'send')}</button></form>`;
+  return h;
+}
+function scopeHtml(ctx: Ctx, hc: string) {
+  const s = ctx.room.scope;
+  if (!s || !(s.deliverables || s.revisions || s.processLine)) return '';
+  const cell = (k: LabelKey, t: string | null) => (t ? `<div><p class="dim">${L(ctx, k)}</p><p>${esc(t)}</p></div>` : '');
+  return `<section class="scope"><h3 class="${hc}">${L(ctx, 'whatsIncluded')}</h3>${cell('youGet', s.deliverables)}${cell('rounds', s.revisions)}${cell('sketchesVsFinals', s.processLine)}</section>`;
+}
+
+/** A sketch, board block or project in its 1px box: always contained, never cropped. */
+function tileHtml(t: Tile, ctx: Ctx, cls: string, style: string) {
+  const word = L(ctx, t.source === 'board' ? 'moodboard' : 'sketch');
+  const picked = t.source === 'item' && ctx.picks.has(t.number);
+  const inner = `${t.src ? `<img src="${esc(t.src)}" alt="${t.source === 'project' ? esc(t.label) : `${word} ${esc(t.label)}`}" loading="lazy" decoding="async">` : `<i class="stand" style="aspect-ratio:${r3(t.ratio)}"></i>`}<b>${esc(t.label)}</b>`;
+  if (t.source === 'project') return `<a class="${cls}" href="${esc(t.href)}" style="${style}">${inner}</a>`;
+  return `<button class="${cls}${picked ? ' pick' : ''}" data-tile="${esc(t.key)}" style="${style}" aria-label="${word} ${esc(t.label)}${picked ? `, ${L(ctx, 'picked')}` : ''}">${inner}</button>`;
+}
+
+/** What fills a media row: this viewer's picks first, then the set in order. */
+function mediaTiles(tiles: Tile[], n: number, ctx: Ctx): Tile[] {
+  const out = tiles.filter((t) => t.source === 'item' && ctx.picks.has(t.number));
+  for (const t of tiles) {
+    if (out.length >= n) break;
+    if (!out.includes(t)) out.push(t);
+  }
+  return out.slice(0, n);
+}
+
+// ---- the desktop deck ------------------------------------------------------------------
+
+function strip(p: Page, ctx: Ctx, u: DeckUpdate | null, ofPages: [number, number]) {
+  const lat = (u?.settings ?? DEFAULT_DECK).lattice;
+  const c = LATTICES[lat].cols;
+  const x = (ci: number) => M + c[ci].s;
+  const at = (ci: number) => `style="left:${U(x(ci))}"`;
+  let h = `<div class="strip"><span class="s" style="left:${U(M)}">${esc(ctx.room.company)}</span>`;
+  if (!u) return h + `<a class="s" href="/contact" ${at(c.length - 1)}>${L(ctx, 'letsWork')}</a></div>`;
+  const here = phaseIndex(ctx, u.phase);
+  const phases = ctx.room.phases
+    .map((ph, k) => {
+      const has = [...ctx.updates].reverse().find((x) => x.phase === ph.name);
+      const label = k === here ? `${nn(k + 1)} ${ph.name}` : nn(k + 1);
+      return has ? `<button data-go="${has.number}"${k === here ? ' class="now"' : ''}>${esc(label)}</button>` : `<span class="dim">${esc(label)}</span>`;
+    })
+    .join(' ');
+  const mine = tilesFor(u, ctx.room).filter((t) => t.source === 'item' && ctx.picks.has(t.number)).length;
+  h += `<span class="s" ${at(lat === 'rail' ? 2 : 1)}>${phases}</span>`;
+  h += `<span class="s" ${at(c.length - 3)}>${L(ctx, 'youPicked', {n: mine})}</span>`;
+  h += `<button class="s" data-sheet ${at(c.length - 2)}>${L(ctx, 'update', {n: u.number})} · ${L(ctx, 'pageOf', {i: ofPages[0], n: ofPages[1]})}</button>`;
+  h += `<span class="s" ${at(c.length - 1)}>${waitingHtml(ctx)}</span>`;
+  return h + '</div>';
+}
+
+function coverHtml(p: Page, ctx: Ctx, u: DeckUpdate | null) {
+  const cv = p.cover!;
+  const title = u ? (cv.title === 'company' ? ctx.room.company : u.phase) : ctx.room.company;
+  const words = u ? (cv.words ? u.words : []) : ctx.room.intro ? [ctx.room.intro] : [];
+  const W = cv.W;
+  const sub = u ? (cv.title === 'company' ? `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}` : `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}`) : '';
+  let h = `<div class="cv-t${cv.top ? '' : ' bot'}" style="${box(cv.T.x, cv.T.y, cv.T.w, cv.T.h)}"><h2 class="${cv.small ? 'h' : 'd'}">${esc(title)}</h2></div>`;
+  if (words.length && (cv.words || !u)) h += `<div class="t" data-piece="cover-words" style="${box(bodyX(W), W.y, bodyW(W), W.h)}column-count:${bodyW(W) >= 38 ? 2 : 1}">${paras(words)}</div>`;
+  h += `<div class="cv-m" style="${box(cv.M.x, cv.M.y, cv.M.w)}">${u ? `<p class="s">${sub}</p><p class="s">${esc(u.dateLabel ?? '')}</p>` : `<a class="ok" href="/contact">${L(ctx, 'letsWork')}</a>`}</div>`;
+  return h;
+}
+
+function setHtml(l: Placed, p: Page, ctx: Ctx) {
+  const {R, fit: f} = l;
+  const ts = p.tiles.slice(l.from!, l.from! + f.take!);
+  if (!ts.length) return '';
+  const ox = bodyX(R) - R.x;
+  let h = '';
+  if (R.rail)
+    h += `<div class="s rail" style="${box(0, 0, 4)}"><span>${L(ctx, ts[0].source === 'board' ? 'moodboard' : 'sketch')}</span><span>${esc(ts[0].label)}–${esc(ts[ts.length - 1].label)}</span><span class="dim">/ ${p.tiles.length}</span></div>`;
+  if (f.mode === 'cluster') {
+    for (const q of cluster(ts, bodyW(R), R.h, 0.8)) h += tileHtml(ts[q.i], ctx, 'pc', box(ox + q.x, q.y, q.w, q.h));
+    return h;
+  }
+  const slots: number[] = [];
+  for (const col of f.cols!) {
+    const n = Math.floor((col.w + 1) / (f.tw! + 1));
+    for (let j = 0; j < n; j++) slots.push(M + col.s + j * (f.tw! + 1) - R.x);
+  }
+  ts.forEach((t, k) => {
+    h += tileHtml(t, ctx, 'cell', box(slots[k % f.per!], Math.floor(k / f.per!) * (f.th! + f.gap!), f.tw!, f.th!));
+  });
+  return h;
+}
+
+function pieceHtml(l: Placed, p: Page, ctx: Ctx, u: DeckUpdate) {
+  const {R, fit: f, kind} = l;
+  const hang = R.rail ? ` style="margin-left:${U(6)}"` : '';
+  let inner = '';
+  switch (kind) {
+    case 'words': {
+      const ps = wordParts(u).slice(l.para![0], l.para![1]);
+      inner = `<h2 class="h">${esc(u.phase)}</h2><div class="t"${R.rail ? ` style="margin-left:${U(6)};column-count:${f.ncol}"` : ` style="column-count:${f.ncol}"`}>${paras(ps)}</div>`;
+      break;
+    }
+    case 'video':
+      inner = `<div class="vid" style="width:${U(f.w!)};height:${U((f.w! * 9) / 16)}">${videoHtml(u, ctx)}</div><p class="s cap">${videoCaption(u, ctx)}</p>`;
+      break;
+    case 'quote':
+      inner = `<blockquote class="h">“${esc(u.quote!.body)}”</blockquote><p class="s by">${esc(u.quote!.author)}</p>`;
+      break;
+    case 'decisions':
+      inner = `<div class="t dec"${hang}>${u.questions.length ? questionsHtml(u, ctx, 'h') : ''}${u.asked.length ? askedHtml(u, ctx, 'h') : ''}${u.agreed.length ? agreedHtml(u, ctx, 'h') : ''}</div>`;
+      break;
+    case 'progress':
+      inner = `<h2 class="h">${L(ctx, 'whereWeAre')}</h2><div class="t"${hang}>${progressRows(u, ctx)}</div>`;
+      break;
+    case 'next':
+      inner = `<div class="panel${f.ink ? ' ink' : ''}"><h2 class="${f.big ? 'd' : 'h'}">${L(ctx, 'next')}</h2><p class="t">${esc(u.next)}</p></div>`;
+      break;
+    case 'set':
+      inner = setHtml(l, p, ctx);
+      break;
+    case 'files':
+      inner = `<div class="t"${hang}>${filesHtml(ctx, 'h')}</div>`;
+      break;
+    case 'ask':
+      inner = `<div class="t"${hang}>${askHtml(ctx)}</div>`;
+      break;
+  }
+  return `<div class="pz pz-${kind}" data-piece="${kind}" style="${box(R.x, R.y, R.w, R.h)}">${inner}</div>`;
+}
+
+function mediaHtml(p: Page, ctx: Ctx, u: DeckUpdate) {
+  const lat = u.settings.lattice;
+  const gs = LATTICES[lat].groups;
+  const ng = gs.length;
+  const {n, bleed} = p.media!;
+  const ts = mediaTiles(p.tiles, n, ctx);
+  let g = 0;
+  let h = '';
+  for (let i = 0; i < n; i++) {
+    const take = Math.round((ng - g) / (n - i));
+    const R = rect(lat, g, g + take - 1, 0, 2);
+    g += take;
+    const t = ts[i];
+    if (!t) continue;
+    let {x, w, y, h: hh} = R;
+    if (bleed) {
+      y = 3.5;
+      hh = 31.5;
+      const x0 = i === 0 ? 0 : R.x - 1;
+      const x1 = i === n - 1 ? 62 : R.x + R.w + 1;
+      x = x0;
+      w = x1 - x0;
+    }
+    const cap = i === 0 && u.quote ? ` · ${esc(u.quote.author)}: “${esc(u.quote.body)}”` : '';
+    h += tileHtml({...t, label: t.label}, ctx, `slotm${bleed ? ' bleed' : ''}" data-piece="media`, box(x, y, w, hh)).replace(`<b>${esc(t.label)}</b>`, `<b>${esc(t.label)}${cap}</b>`);
+  }
+  return h;
+}
+
+export function renderPages(pages: Page[], ctx: Ctx, opts: {inert?: boolean} = {}): string {
+  return pages
+    .map((p) => {
+      const u = ctx.updates.find((x) => x.number === p.update) ?? null;
+      const mine = pages.filter((x) => x.update === p.update);
+      const s = u?.settings ?? DEFAULT_DECK;
+      const cls = p.type === 'cover' ? ` loud${p.cover!.ink ? ' ink' : ''}` : '';
+      const body = p.type === 'cover' ? coverHtml(p, ctx, u) : p.type === 'media' ? mediaHtml(p, ctx, u!) : p.lay.map((l) => pieceHtml(l, p, ctx, u!)).join('');
+      return `<section class="fr${cls}${typeCls(s)}" data-key="${esc(p.key)}" data-update="${p.update}"${opts.inert ? ' inert' : ''}>${strip(p, ctx, u, [mine.indexOf(p) + 1, mine.length])}${body}</section>`;
+    })
+    .join('');
+}
+
+// ---- the phone ---------------------------------------------------------------------------
+
+function phoneSet(u: DeckUpdate, tiles: Tile[], variant: number, ctx: Ctx) {
+  const head = `<p class="pl">${esc(tiles[0].label)}–${esc(tiles[tiles.length - 1].label)}<br><span class="dim">${L(ctx, 'tapToEnlarge')}</span></p>`;
+  if (variant === 1) {
+    const W = 28;
+    return `<div class="c6">${head}${chunk15(tiles)
+      .map((ch) => {
+        const ps = cluster(ch, W, Math.ceil(ch.length / 3) * 7, 0.6);
+        const y0 = Math.min(...ps.map((q) => q.y));
+        const hh = Math.max(...ps.map((q) => q.y + q.h)) - y0;
+        return `<div class="pclu" style="height:${U(hh)}">${ps.map((q) => tileHtml(ch[q.i], ctx, 'pc', `left:${r3((q.x / W) * 100)}%;top:${U(q.y - y0)};width:${r3((q.w / W) * 100)}%;height:${U(q.h)}`)).join('')}</div>`;
+      })
+      .join('')}</div>`;
+  }
+  return `<div class="c6">${head}<div class="pset" style="grid-template-columns:repeat(${phoneSetColumns(tiles.length)},minmax(0,1fr))">${tiles.map((t) => tileHtml(t, ctx, 'cell', '')).join('')}</div></div>`;
+}
+
+function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
+  const tiles = tilesFor(u, ctx.room);
+  const blocks = phoneOrder(u, ctx.room, u.settings, u.layout, {last});
+  const asPhase = !!blocks[0] && (blocks[0].variant & 2) === 2;
+  let h = `<section class="prep" id="u${u.number}">`;
+  for (const b of blocks) {
+    switch (b.kind) {
+      case 'cover': {
+        const title = asPhase ? u.phase : ctx.room.company;
+        const sub = asPhase ? `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}` : `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}`;
+        h += `<div class="c6 pcover${b.variant & 1 ? ' ink' : ''}"><div><p class="pl">${sub}</p><p class="pl">${esc(u.dateLabel ?? '')}</p></div><h2 class="pd">${esc(title)}</h2><div>${paras(u.words)}</div></div>`;
+        break;
+      }
+      case 'video':
+        h += b.variant
+          ? `<div class="c4"><div class="pvid">${videoHtml(u, ctx)}</div></div><div class="c2"><p class="pl">${videoCaption(u, ctx)}</p></div>`
+          : `<div class="c6"><div class="pvid">${videoHtml(u, ctx)}</div><p class="pl cap">${videoCaption(u, ctx)}</p></div>`;
+        break;
+      case 'set':
+        h += phoneSet(u, tiles, b.variant, ctx);
+        break;
+      case 'quote':
+        h += `<div class="c6"><p class="ph2">“${esc(u.quote!.body)}”</p><p class="pl">${esc(u.quote!.author)}</p></div>`;
+        break;
+      case 'media':
+        h += mediaTiles(tiles, Math.abs(u.settings.media), ctx)
+          .map((t) => tileHtml(t, ctx, `pmed ${b.variant ? 'c3' : 'c6'}`, ''))
+          .join('');
+        break;
+      case 'questions':
+        h += `<div class="c6 pdecs">${questionsHtml(u, ctx, 'ph2')}</div>`;
+        break;
+      case 'asked':
+        h += `<div class="c6 pdecs">${askedHtml(u, ctx, 'ph2')}</div>`;
+        break;
+      case 'agreed':
+        h += `<div class="c6 pdecs">${agreedHtml(u, ctx, 'ph2')}</div>`;
+        break;
+      case 'files':
+        h += `<div class="c6">${filesHtml(ctx, 'ph2')}</div>`;
+        break;
+      case 'ask':
+        h += `<div class="c6">${askHtml(ctx)}</div>`;
+        break;
+      case 'progress':
+        h += `<div class="c6"><h3 class="ph2">${L(ctx, 'whereWeAre')}</h3><p class="pl">${L(ctx, 'stepOf', {n: phaseIndex(ctx, u.phase) + 1, total: ctx.room.phases.length})}</p>${progressRows(u, ctx)}</div>`;
+        break;
+      case 'next':
+        h += `<div class="c6"><div class="pnext${b.variant ? ' ink' : ''}"><h3 class="ph2">${L(ctx, 'next')}</h3><p>${esc(u.next)}</p></div></div>`;
+        break;
+      case 'end':
+        h += `<p class="pend">${L(ctx, 'endOf', {n: u.number})}</p>`;
+        break;
+    }
+  }
+  return h + '</section>';
+}
+
+export function renderPhone(ctx: Ctx): string {
+  const newest = ctx.updates[ctx.updates.length - 1];
+  const s = newest?.settings ?? DEFAULT_DECK;
+  const step = newest ? `${L(ctx, 'stepOf', {n: phaseIndex(ctx, newest.phase) + 1, total: ctx.room.phases.length})}: ${esc(newest.phase)}` : '';
+  const bar = `<div class="pbar"><span>${esc(ctx.room.company)}<br><span class="dim">${step}</span></span><span class="pbar-r">${waitingCount(ctx.updates, ctx.answers) ? waitingHtml(ctx) + '<br>' : ''}<button class="menu" data-menu>${L(ctx, 'menu')}</button></span></div>`;
+  const ups = [...ctx.updates].reverse().map((u, i) => phoneUpdate(u, ctx, i === 0));
+  return `<div class="ph${typeCls(s)}">${bar}${ups.join('')}</div>`;
+}
+
+// ---- overlays ----------------------------------------------------------------------------
+
+export function renderViewer(tiles: Tile[], at: number, ctx: Ctx, phone: boolean): string {
+  const t = tiles[at];
+  if (!t) return '';
+  const word = L(ctx, t.source === 'board' ? 'moodboard' : 'sketch');
+  const picked = t.source === 'item' && ctx.picks.has(t.number);
+  const canPick = t.source === 'item' && ctx.canWrite && ctx.room.status !== 'closed';
+  return `<div class="room-viewer${phone ? ' on-phone' : ''}" role="dialog" aria-modal="true" aria-label="${word} ${esc(t.label)}"><div class="vbar"><b class="vn">${esc(t.label)}</b><span class="dim">${word} ${esc(t.label)} · ${at + 1} / ${tiles.length}${picked ? ` · ${L(ctx, 'youPickedThis')}` : ''}</span><button class="btn" data-close>${L(ctx, 'close')}</button></div><div class="vstage">${
+    t.src ? `<img src="${esc(t.src)}" alt="${word} ${esc(t.label)}" decoding="async">` : `<i class="stand" style="aspect-ratio:${r3(t.ratio)}"></i>`
+  }</div><div class="vacts"><button class="btn" data-step="-1" aria-label="${L(ctx, 'previous')}"${at <= 0 ? ' disabled' : ''}>←</button>${
+    canPick ? `<button class="btn${picked ? ' on' : ''}" data-pick="${t.number}" aria-pressed="${picked}">${L(ctx, picked ? 'picked' : 'pick')}</button>` : ''
+  }<button class="btn" data-step="1" aria-label="${L(ctx, 'nextOne')}"${at >= tiles.length - 1 ? ' disabled' : ''}>→</button></div>${t.source === 'item' ? `<p class="dim vnote">${L(ctx, 'notFinal')}</p>` : ''}</div>`;
+}
+
+export function renderSheet(pages: Page[], ctx: Ctx): string {
+  const groups = ctx.updates
+    .map((u) => {
+      const mine = pages.filter((p) => p.update === u.number);
+      return `<h2 class="sh">${L(ctx, 'update', {n: u.number})} <span class="dim">${esc(u.phase)}${u.dateLabel ? ` · ${esc(u.dateLabel)}` : ''}</span></h2><div class="grid">${mine
+        .map((p, i) => `<div class="it" role="button" tabindex="0" data-goto="${esc(p.key)}" aria-label="${L(ctx, 'update', {n: u.number})} · ${L(ctx, 'pageOf', {i: i + 1, n: mine.length})}">${renderPages([p], ctx, {inert: true})}</div>`)
+        .join('')}</div>`;
+    })
+    .join('');
+  return `<div class="room-sheet" role="dialog" aria-modal="true" aria-label="${L(ctx, 'allPages')}"><div class="vbar"><b>${esc(ctx.room.company)}</b><span class="dim">${L(ctx, 'allPages')}</span><button class="btn" data-close>${L(ctx, 'close')}</button></div>${groups}${scopeHtml(ctx, 'sh')}</div>`;
+}
+
+export function renderMenu(ctx: Ctx): string {
+  const rows = ctx.room.phases
+    .map((p, k) => {
+      const u = [...ctx.updates].reverse().find((x) => x.phase === p.name);
+      return u
+        ? `<button class="rp" data-go="${u.number}"><span>${nn(k + 1)}</span><span>${esc(p.name)}</span><span>${L(ctx, 'update', {n: u.number})}${u.dateLabel ? ` · ${esc(u.dateLabel)}` : ''}</span></button>`
+        : `<div class="rp up"><span>${nn(k + 1)}</span><span>${esc(p.name)}</span><span></span></div>`;
+    })
+    .join('');
+  const wait = waitingCount(ctx.updates, ctx.answers) ? `<button class="rp" data-wait><span></span>${waitingHtml(ctx, 'span')}<span></span></button>` : '';
+  return `<div class="room-menu" role="dialog" aria-modal="true" aria-label="${L(ctx, 'menu')}"><div class="in"><button class="btn x" data-close>${L(ctx, 'close')}</button><h2 class="ph2">${esc(ctx.room.company)}</h2>${rows}${wait}${scopeHtml(ctx, 'ph2')}</div></div>`;
+}
+
+/* Pitch: one cover (the company and Chris's intro) and the referenced portfolio projects as a set, each tapping through to its page. */
+export function renderPitch(ctx: Ctx, phone: boolean): string {
+  const cards = ctx.pitchCards ?? [];
+  const tiles: Tile[] = cards.map((c, i) => ({key: `p:${i}`, label: c.title, number: i + 1, src: c.src, ratio: c.ratio || 1, source: 'project', href: c.href}));
+  if (phone) {
+    const set = tiles.length ? `<div class="c6"><div class="pset" style="grid-template-columns:repeat(2,minmax(0,1fr))">${tiles.map((t) => tileHtml(t, ctx, 'cell', '')).join('')}</div></div>` : '';
+    return `<div class="ph"><div class="pbar"><span>${esc(ctx.room.company)}</span><span class="pbar-r"><a class="menu" href="/contact">${L(ctx, 'letsWork')}</a></span></div><section class="prep"><div class="c6 pcover"><h2 class="pd">${esc(ctx.room.company)}</h2><div>${ctx.room.intro ? paras([ctx.room.intro]) : ''}</div><a class="ok" href="/contact">${L(ctx, 'letsWork')}</a></div>${set}</section></div>`;
+  }
+  const u = {
+    number: 1, phase: '', dateLabel: null, words: [], next: null, loom: null, quote: null, setSource: 'items' as const,
+    settings: {...DEFAULT_DECK, media: 0 as const, inside: 'grid' as const}, layout: null,
+    items: cards.map((c, i) => ({number: i + 1, kind: 'image', caption: null, src: c.src, width: Math.round((c.ratio || 1) * 1000), height: 1000})),
+    questions: [], agreed: [], asked: [],
+  };
+  const room = {...ctx.room, phases: [], files: [], ask: null};
+  const pages = compose(u, room, u.settings, null).map((p) => ({...p, tiles}));
+  return pages
+    .map((p) => {
+      const cls = p.type === 'cover' ? ` loud${p.cover!.ink ? ' ink' : ''}` : '';
+      const body = p.type === 'cover' ? coverHtml({...p, cover: {...p.cover!, title: 'company', words: false}}, ctx, null) : p.lay.map((l) => `<div class="pz pz-set" data-piece="set" style="${box(l.R.x, l.R.y, l.R.w, l.R.h)}">${setHtml(l, p, ctx)}</div>`).join('');
+      return `<section class="fr${cls}" data-key="${esc(p.key)}" data-update="0">${strip(p, ctx, null, [1, 1])}${body}</section>`;
+    })
+    .join('');
+}

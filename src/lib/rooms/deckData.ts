@@ -43,6 +43,29 @@ export const DEFAULT_LABELS = Object.freeze({
   youPickedThis: 'you picked this',
   menu: 'Menu',
   close: 'Close',
+  // Words the deck draws that the spec's table left out (plan stage 2, Task 2):
+  // with these, no English is written into the drawing code.
+  sketch: 'Sketch',
+  moodboard: 'Moodboard',
+  video: 'Video',
+  pageOf: 'page {i} of {n}',
+  files: 'Your files',
+  downloadAll: 'Everything (.zip)',
+  review: 'Leave a Google review',
+  refer: 'Refer someone',
+  tellMe: 'Anything to tell me?',
+  send: 'Send',
+  thanksReferral: 'Thank you. Chris will reach out to them personally.',
+  thanksFeedback: 'Thanks. Only Chris sees this.',
+  whatsIncluded: 'What’s included',
+  youGet: 'You get',
+  rounds: 'Rounds',
+  sketchesVsFinals: 'Sketches vs. finals',
+  previous: 'Previous',
+  nextOne: 'Next',
+  letsWork: 'Let’s work',
+  allPages: 'Every page',
+  notFinal: 'Not final',
 });
 
 export type LabelKey = keyof typeof DEFAULT_LABELS;

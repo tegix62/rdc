@@ -1,7 +1,6 @@
-import {useEffect, useMemo, useRef, useState} from 'react'
+import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import type {CSSProperties} from 'react'
 import {useClient, useDocumentOperation} from 'sanity'
-import {usePaneRouter} from 'sanity/structure'
 import type {UserViewComponent} from 'sanity/structure'
 import {LAYOUT_PX, LAYOUT_TEXT_PX, parsePostLayout, pictureFit, pinTakes, placedBoxes, postCells} from '../../src/lib/layout/postFlow'
 import type {Cell, Piece} from '../../src/lib/layout/postFlow'
@@ -152,10 +151,18 @@ export const PostLayoutView: UserViewComponent = (props) => {
     return () => ro.disconnect()
   }, [])
 
-  /* A phone pane is too narrow to read or hold a box in: there the layout opens at twice the pane's width and pans sideways */
+  /*
+    The width the layout is drawn at. Text is scaled with it, so the layout keeps its shape at any width and its
+    height is a fixed ratio of its width. Unzoomed, it is drawn small enough for all of it to fit the window's height
+    (never wider than the pane). Zoomed, it is the pane's width, or on a phone twice that, panned sideways. Phones
+    open zoomed, since a whole layout on a phone is too small to read or hold.
+  */
   const [zoomSet, setZoom] = useState<boolean | null>(null) // null: by pane width
   const zoom = zoomSet ?? w < 600
-  const dw = zoom ? Math.min(LAYOUT_PX, 2 * w) : w // the width the layout is drawn at
+  const [ratio, setRatio] = useState(0) // grid height / drawn width, measured
+  const [avail, setAvail] = useState(0) // the window's height below the controls
+  const fitW = ratio > 0 && avail > 0 ? Math.max(240, Math.min(w, avail / ratio)) : w
+  const dw = zoom ? (w < 600 ? Math.min(LAYOUT_PX, 2 * w) : w) : fitW
 
   /* Which pictures have transparency, so the view crops and shows whole as the page does (pictureFit) */
   const refs = useMemo(
@@ -185,9 +192,24 @@ export const PostLayoutView: UserViewComponent = (props) => {
     return () => cancelAnimationFrame(id)
   }, [layout, body, alpha])
 
+  /* Fit: measure the grid's shape and the room the window leaves for it */
+  const [tick, setTick] = useState(0)
+  useEffect(() => { const on = () => setTick((t) => t + 1); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on) }, [])
+  useLayoutEffect(() => {
+    const grid = pane.current?.querySelector('[data-grid]') as HTMLElement | null
+    if (!grid) return
+    const r = grid.getBoundingClientRect()
+    if (r.width > 0) { const q = r.height / r.width; if (Math.abs(q - ratio) > 0.01 * Math.max(q, 0.01)) setRatio(q) }
+    let sp: HTMLElement | null = grid.parentElement
+    while (sp && !(/(auto|scroll)/.test(getComputedStyle(sp).overflowY) && sp.scrollHeight > sp.clientHeight)) sp = sp.parentElement
+    const room = sp
+      ? sp.clientHeight - (r.top - sp.getBoundingClientRect().top + sp.scrollTop)
+      : window.innerHeight - (r.top + window.scrollY)
+    const a = Math.max(0, room - 16)
+    if (Math.abs(a - avail) > 2) setAvail(a)
+  })
+
   /* Editing */
-  const {params, setParams} = usePaneRouter()
-  const toForm = () => { const {view: _view, ...rest} = (params ?? {}) as Record<string, string | undefined>; setParams(rest) } // a phone may not show the tabs
   const publishedId = String(props.documentId ?? '').replace(/^drafts\./, '')
   const {patch} = useDocumentOperation(publishedId, 'blogPost')
   const fingers = useMemo(coarse, [])
@@ -369,7 +391,6 @@ export const PostLayoutView: UserViewComponent = (props) => {
     <div ref={pane} style={{padding: '16px 0 96px', boxSizing: 'border-box', width: '100%'}}>
       {!layoutSpec ? (
         <div style={{display: 'flex', alignItems: 'center'}}>
-          <button style={{...btn(false), marginRight: 16}} onClick={toForm}>Form</button>
           {picker || <div style={{...label, width: 'auto'}}>No kept layouts yet. Make one in Layouts.</div>}
         </div>
       ) : !layout ? (
@@ -377,7 +398,6 @@ export const PostLayoutView: UserViewComponent = (props) => {
       ) : (
       <>
       <div data-controls style={{display: 'flex', flexWrap: 'wrap', rowGap: 4, alignItems: 'center', marginBottom: 8, position: 'sticky', top: 0, zIndex: 5, background: PAPER, padding: '4px 0'}}>
-        <button style={{...btn(false), marginRight: 16}} onClick={toForm}>Form</button>
         <button style={{...btn(zoom), marginRight: 16}} onClick={() => setZoom(!zoom)}>Zoom</button>
         <button disabled={depth === 0} style={{...btn(false, depth === 0), marginRight: 16}} onClick={undo}>Undo</button>
         <button style={btn(mode === 'boxes')} onClick={() => setMode('boxes')}>Boxes</button>
@@ -409,7 +429,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
             <div
               key={i} data-cell data-index={c.index} data-style={c.style} data-selected={selected === c.index ? '' : undefined}
               onPointerDown={(e) => (mode === 'content' ? (e.pointerType !== 'touch' ? beginContent(e, c) : undefined) : begin(e, c.index, 'move'))}
-              style={{...css(c.style), position: 'relative', minWidth: 0, cursor: mode === 'content' ? 'grab' : 'move', userSelect: 'none', touchAction: mode === 'boxes' && selected === c.index ? 'none' : undefined, outline: selected === c.index || (ghost && ghost.over === c.index) ? `1px solid ${INK}` : undefined, outlineOffset: -1}}
+              style={{...css(c.style), position: 'relative', minWidth: 0, cursor: mode === 'content' ? 'grab' : 'move', userSelect: 'none', touchAction: mode === 'boxes' && selected === c.index ? 'none' : undefined, outline: selected === c.index || (ghost && ghost.over === c.index) ? `1px solid ${INK}` : mode === 'boxes' ? `1px solid ${GREY}` : undefined, outlineOffset: -1}}
               {...(ghost && ghost.over === c.index ? {'data-drop': ''} : {})}
             >
               <Content piece={c.piece} opening={c === firstText} src={src} />

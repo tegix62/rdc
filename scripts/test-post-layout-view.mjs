@@ -398,10 +398,30 @@ await page.evaluate(() => { document.getElementById('app').style.width = '1100px
 await remount({_id: 'drafts.post1', body, layoutSpec: spec})
 check('a wide pane opens unzoomed', Math.round(await gridW()) === 1100, `${await gridW()}`)
 
-/* back to the Form without the tabs (a phone may not show them) */
-await page.evaluate(() => { window.__params = undefined })
-await page.getByRole('button', {name: 'Form', exact: true}).click()
-check('Form takes the post back to its form: the view is dropped from the pane\'s params', await page.evaluate(() => window.__params && window.__params.id === 'post1' && window.__params.view === undefined))
+/* the Studio's own Editor and Layout tabs switch views, phones included: no Form button */
+check('no Form button', (await page.getByRole('button', {name: 'Form', exact: true}).count()) === 0)
+
+/* fit: on a wide pane the whole layout fits the window's height; Zoom shows it at the pane's width */
+await page.setViewportSize({width: 1300, height: 700})
+await remount({_id: 'drafts.post1', body, layoutSpec: spec})
+await frame(); await frame()
+const fitBox = await page.locator('[data-grid]').boundingBox()
+check('the whole layout fits the window', fitBox.y + fitBox.height <= 700 + 1 && fitBox.width < 1100, JSON.stringify(fitBox))
+await page.getByRole('button', {name: 'Zoom', exact: true}).click(); await frame(); await frame()
+check('Zoom shows it at the pane\'s width', Math.round((await page.locator('[data-grid]').boundingBox()).width) === 1100)
+await page.getByRole('button', {name: 'Zoom', exact: true}).click(); await frame(); await frame()
+await toBoxes()
+const fitBox2 = await page.locator('[data-grid]').boundingBox()
+const tc = cellOf(layout, 'text')
+const fitUnit = fitBox2.width / 52
+await page.mouse.click(...Object.values(await centre(`[data-cell][data-index="${tc.index}"]`)))
+await page.evaluate(() => { window.__patches = [] })
+const h2 = await centre(`[data-cell][data-index="${tc.index}"] [data-handle="${pick.edge}"]`)
+await drag(h2, horizontal ? pick.d * fitUnit : 0, horizontal ? 0 : pick.d * fitUnit)
+check('a drag at the fitted size moves by the fitted unit', (await patches()) === 1 && sameBoxes((await saved()).boxes, L.resizeBox(L.bakeView(layout), lat, tc.index, pick.edge, pick.d, {free: false}).boxes))
+check('in Boxes mode every box is outlined', (await page.locator('[data-cell]').evaluateAll((els) => els.every((e) => getComputedStyle(e).outlineStyle === 'solid'))))
+await page.setViewportSize({width: 1300, height: 2600})
+
 
 /* a draft with no real movement still writes nothing */
 await resetTo(spec)

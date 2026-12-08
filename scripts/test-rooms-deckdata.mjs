@@ -40,6 +40,8 @@ check('layout round-trips', L && L.pages['2:0'] === 9 && L.locks[0] === '2:0' &&
 check('absent layout reads as null', parseLayout(null) === null && parseLayout('{}') === null)
 check('invalid layout reads as null', parseLayout('{"seed":-1}') === null)
 check('lock not in pages rejected', throwsSync(() => validateLayout('{"seed":5,"pages":{},"locks":["2:0"],"phoneSeed":3}')))
+check('update-wide draws may be pinned (2:mode, 2:nx)', !throwsSync(() => validateLayout('{"seed":5,"pages":{"2:mode":1,"2:nx":2},"locks":[],"phoneSeed":3}')))
+check('a lock must name a page, not a draw', throwsSync(() => validateLayout('{"seed":5,"pages":{"2:mode":1},"locks":["2:mode"],"phoneSeed":3}')))
 check('bad page key rejected', throwsSync(() => validateLayout('{"seed":5,"pages":{"x":1},"locks":[],"phoneSeed":3}')))
 check('seed 2^32 rejected', throwsSync(() => validateLayout(`{"seed":${2 ** 32},"pages":{},"locks":[],"phoneSeed":3}`)))
 check('fractional seed rejected', throwsSync(() => validateLayout('{"seed":1.5,"pages":{},"locks":[],"phoneSeed":3}')))

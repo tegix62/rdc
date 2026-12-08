@@ -11,38 +11,11 @@ import {composeRoom, tilesFor} from '../../lib/rooms/deck/compose.ts';
 import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, renderPitch, waitingCount, type Ctx} from '../../lib/rooms/deck/render.ts';
 import type {DeckRoom, DeckUpdate, Page, Tile} from '../../lib/rooms/deck/types.ts';
 import {DEFAULT_LABELS} from '../../lib/rooms/deckData.ts';
+import {toDeckRoom, type View} from '../../lib/rooms/deck/fromView.ts';
 
 export {waitingCount};
 
-type View = {
-  status: 'pitch' | 'active' | 'closed' | 'off';
-  company: string;
-  intro: string | null;
-  pitchRefs: string[];
-  phases?: {name: string; status: 'done' | 'current' | 'upcoming'}[];
-  files?: {number: number; caption: string | null; src: string | null}[];
-  scope?: DeckRoom['scope'];
-  board?: {blocks: DeckRoom['board']; channelUrl: string | null; embed: boolean};
-  ask?: {reviewUrl: string} | null;
-  labels?: Ctx['labels'];
-  updates?: DeckUpdate[];
-  picks?: number[];
-  canWrite?: boolean;
-};
-
-/** room.json, as the deck's room. */
-export function toDeckRoom(v: View): DeckRoom {
-  return {
-    company: v.company,
-    status: v.status === 'closed' ? 'closed' : v.status === 'pitch' ? 'pitch' : 'active',
-    phases: v.phases ?? [],
-    board: v.board?.blocks ?? [],
-    files: (v.files ?? []).filter((f) => f.src).map((f) => ({number: f.number, caption: f.caption, src: f.src!})),
-    ask: v.ask ?? null,
-    intro: v.intro ?? null,
-    scope: v.scope ?? null,
-  };
-}
+export {toDeckRoom};
 
 /** A new answers map with one answer set (null = taken back). */
 export function nextAnswers(m: Map<number, 'yes' | 'no' | null>, noteId: number, v: 'yes' | 'no' | null): Map<number, 'yes' | 'no' | null> {

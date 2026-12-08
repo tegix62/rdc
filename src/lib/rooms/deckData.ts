@@ -167,6 +167,8 @@ export type Layout = {seed: number; pages: Record<string, number>; locks: string
 
 const isSeed = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 2 ** 32;
 const PAGE_KEY = /^\d+:\d+$/;
+/** A page, or one of the update-wide draws Deal keeps while a page is locked (deck/steer.ts). */
+const PIN_KEY = /^\d+:(\d+|mode|nx)$/;
 
 function checkLayout(o: unknown): Layout {
   if (!isPlainObject(o)) throw new Error('Layout must be a JSON object.');
@@ -176,12 +178,12 @@ function checkLayout(o: unknown): Layout {
   if (!isPlainObject(pages)) throw new Error('Layout pages must be an object.');
   const outPages: Record<string, number> = {};
   for (const [k, v] of Object.entries(pages)) {
-    if (!PAGE_KEY.test(k)) throw new Error(`Layout page key ${k} must look like 2:0.`);
+    if (!PIN_KEY.test(k)) throw new Error(`Layout page key ${k} must look like 2:0.`);
     if (!isSeed(v)) throw new Error(`Layout page ${k} has a bad seed.`);
     outPages[k] = v;
   }
   if (!Array.isArray(locks)) throw new Error('Layout locks must be a list.');
-  for (const k of locks) if (typeof k !== 'string' || !(k in outPages)) throw new Error(`Locked page ${String(k)} has no seed.`);
+  for (const k of locks) if (typeof k !== 'string' || !PAGE_KEY.test(k) || !(k in outPages)) throw new Error(`Locked page ${String(k)} has no seed.`);
   return {seed, pages: outPages, locks: [...locks], phoneSeed};
 }
 

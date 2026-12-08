@@ -249,7 +249,10 @@ export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: 
 export const LAYOUT_PX = 1104 // 72rem content frame less 1.5rem padding each side
 export const LAYOUT_TEXT_PX = 18
 const FONT = LAYOUT_TEXT_PX
-const CHAR = 0.47 // average character width, in ems, spaces included
+/* Average character width in Gothic A1, in ems, spaces included: 0.447 measured over the published posts' paragraphs
+   (2026-12-08). 0.455, with word-by-word wrapping and hyphenation (wrappedLines), gave the browser's own line count
+   for 63 of 64 of those paragraphs, one line over for the last, and never under: under is what overflows a box. */
+const CHAR = 0.455
 const LINE = 1.75 * FONT // reading leading
 const LEDE_LINE = 1.5 * FONT // the post's opening paragraph is set tighter
 const PARAGRAPH = 1.75 * 1.45 * FONT // space after a paragraph: 1.45 line heights
@@ -266,8 +269,11 @@ const visibleText = (b: any): string =>
 /**
  * Lines a text takes at `cap` characters to the line, wrapped word by word as a browser does. Dividing the length by
  * the line counts too few: the end of each line is lost when the next word does not fit, and long words lose most.
+ * With `hyphenate` (the page's paragraphs: hyphens auto), a word of five letters or more that does not fit is split
+ * when at least two of its letters and the hyphen fit, keeping two for the next line; one character of the room is
+ * given up, since a word breaks only between syllables.
  */
-export function wrappedLines(text: string, cap: number): number {
+export function wrappedLines(text: string, cap: number, hyphenate = false): number {
   const c = Math.max(1, Math.floor(cap))
   let lines = 1
   let cur = 0
@@ -280,7 +286,11 @@ export function wrappedLines(text: string, cap: number): number {
       continue
     }
     const need = cur ? cur + 1 + w.length : w.length
-    if (need > c && cur > 0) { lines++; cur = w.length } else cur = need
+    if (need <= c || cur === 0) { cur = need; continue }
+    const room = c - cur - 1 - 1 - 1 // the space, the hyphen, and a character for where the syllable falls
+    if (hyphenate && w.length >= 5 && room >= 2) { lines++; cur = w.length - Math.min(room, w.length - 2); continue }
+    lines++
+    cur = w.length
   }
   return lines
 }
@@ -290,7 +300,7 @@ export function textRows(piece: Piece, widthUnits: number, units: number, openin
   const width = Math.max(1, Math.min(widthUnits * unit, MEASURE))
   let px = 0
   piece.items.forEach((b, i) => {
-    const lines = wrappedLines(visibleText(b), width / (CHAR * FONT))
+    const lines = wrappedLines(visibleText(b), width / (CHAR * FONT), !HEADING.test(b.style ?? '')) // headings are not hyphenated
     if (HEADING.test(b.style ?? '')) px += (i > 0 ? HEADING_BEFORE - PARAGRAPH : 0) + lines * HEADING_LINE + HEADING_AFTER
     else px += lines * (opening && i === 0 ? LEDE_LINE : LINE) + (b.listItem ? 8 : PARAGRAPH)
   })

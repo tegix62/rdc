@@ -764,12 +764,17 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   const marked = (n) => ({_type: 'block', _key: 'm', style: 'normal', children: [{_type: 'span', text: 'word '.repeat(n) + '\u200B\u200C\u200D\uFEFF'.repeat(300)}]})
   check('click-to-edit markers in the preview build are not counted as text', L.textRows({kind: 'prose', items: [marked(8)]}, 30, 52) === L.textRows({kind: 'prose', items: [para(8)]}, 30, 52))
   /* lines are counted by wrapping word by word: long words waste the end of a line */
-  const textOf = (t) => ({_type: 'block', _key: 'w', style: 'normal', children: [{_type: 'span', text: t}]})
+  const textOf = (t) => ({_type: 'block', _key: 'w', style: 'h3', children: [{_type: 'span', text: t}]}) // a heading: wrapped without hyphenation
   check('wrappedLines: words that fit share a line, one that does not starts the next', L.wrappedLines('aa bb cc', 5) === 2 && L.wrappedLines('aa bb', 5) === 1 && L.wrappedLines('', 5) === 1)
   check('wrappedLines: a word longer than the line takes lines of its own', L.wrappedLines('a ' + 'x'.repeat(12), 5) === 4)
+  check('wrappedLines: with hyphenation a long word is split at the end of a line, as the page does (hyphens: auto)', L.wrappedLines('aa dignissimos bb', 12, true) === 2 && L.wrappedLines('aa dignissimos bb', 12, false) === 3)
+  check('wrappedLines: short words are never split', L.wrappedLines('aaa bbbb', 6, true) === 2)
+  /* measured on the preview site: this paragraph sets in 8 lines in a 28-of-58 box (533px, Gothic A1 18px, hyphens auto) */
+  const lorem = "lorem ipsum dolor sit amet consectetur adipiscing elit in dolor laborum eiusmod enim ex voluptate et blanditiis distinctio praesentium placeat dignissimos cillum voluptas velit amet quibusdam sit blanditiis dolores consequat eum voluptas cupiditate sint aute repellendus mollitia dignissimos maxime lorem exercitation eum do deserunt dolore quis quos rerum fuga omnis temporibus non et quo facere incididunt provident in quo odio libero quis id dolore atque et reprehenderit possimus illum est"
+  check('a paragraph the page sets in 8 lines is estimated at 8 (8 x 31.5px = 14 rows + 1)', L.textRows({kind: 'prose', items: [{_type: 'block', _key: 'l', style: 'normal', children: [{_type: 'span', text: lorem}]}]}, 28, 58) === 15, String(L.textRows({kind: 'prose', items: [{_type: 'block', _key: 'l', style: 'normal', children: [{_type: 'span', text: lorem}]}]}, 28, 58)))
   const longWords = 'reprehenderit dignissimos consectetur '.repeat(14).trim()
   const shortWords = ('ab cd ef gh ij kl mn '.repeat(40)).slice(0, longWords.length).trim()
-  check('long words make more lines than short words of the same length', L.textRows({kind: 'prose', items: [textOf(longWords)]}, 28, 58) > L.textRows({kind: 'prose', items: [textOf(shortWords)]}, 28, 58))
+  check('long words make more lines than short words of the same length', L.wrappedLines(longWords, 30) > L.wrappedLines(shortWords, 30))
   const lots = L.postCells(lay, [para(1500), img('a'), img('b')]).cells.map(rowOf)
   check('more text: the box is taller than drawn and the picture below moves down, keeping its scaled gap', lots[0].h > 40 && lots[2].y === lots[0].h + 4 * L.GAP_SCALE, JSON.stringify(lots))
   const empty = L.postCells(lay, [img('a'), img('b')]).cells.map(rowOf)

@@ -89,8 +89,8 @@ function Words({items, opening}: {items: any[]; opening: boolean}) {
       {items.map((b, i) => {
         const heading = HEADING.test(b.style ?? '')
         const style: CSSProperties = heading
-          ? {margin: `${i > 0 ? 'calc(64px * var(--s))' : '0'} 0 ${i === items.length - 1 ? '0' : 'calc(8px * var(--s))'}`, fontSize: 'inherit', lineHeight: 1.2, fontWeight: 700, fontFamily: HEADING_FACE}
-          : {margin: i === items.length - 1 ? 0 : '0 0 2.5375em', lineHeight: opening && i === 0 ? 1.5 : 1.75, paddingLeft: b.listItem ? '1.25em' : 0}
+          ? {margin: `${i > 0 ? 'calc(64px * var(--s))' : '0'} 0 ${i === items.length - 1 ? '0' : 'calc(8px * var(--s))'}`, fontSize: 'inherit', lineHeight: 1.2, fontWeight: 700, fontFamily: HEADING_FACE, textWrap: 'balance'} as CSSProperties
+          : {margin: i === items.length - 1 ? 0 : '0 0 2.5375em', lineHeight: opening && i === 0 ? 1.5 : 1.75, paddingLeft: b.listItem ? '1.25em' : 0, hyphens: 'auto', textWrap: 'pretty'} as CSSProperties // as the page's .prose p
         return <p key={b._key ?? i} data-key={b._key} style={style}>{b.listItem ? '– ' : ''}{plain(b)}</p>
       })}
     </>
@@ -422,7 +422,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
       <div style={{containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX}}>
         {live ? <Wireframe layout={live} selected={selected} w={dw} /> : (
         <div
-          data-grid
+          data-grid lang="en"
           style={{
             display: 'grid', gridTemplateColumns: `repeat(${model?.units ?? 52}, 1fr)`, gridAutoRows: `minmax(calc(100cqw / ${model?.units ?? 52}), auto)`,
             fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`, color: INK, columnGap: 0, fontFamily: BODY_FACE, fontVariantLigatures: 'common-ligatures contextual', fontVariantNumeric: 'oldstyle-nums', fontKerning: 'normal',

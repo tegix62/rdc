@@ -220,6 +220,7 @@ jobs:
       - run: node scripts/test-rooms-notes.mjs
       - run: node scripts/test-rooms-updates.mjs
       - run: node scripts/test-rooms-view.mjs
+      - run: node scripts/test-rooms-deck-compose.mjs
       - run: node scripts/test-rooms-access.mjs
       - run: node scripts/test-rooms-arena.mjs
       - run: node scripts/test-rooms-notify.mjs

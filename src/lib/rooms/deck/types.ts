@@ -77,7 +77,7 @@ export type Fit = {
 
 export type DecisionGroup = 'questions' | 'asked' | 'agreed';
 /** block: a note's id; groups: with a block list, which decisions groups a piece holds (para then counts within that group). */
-export type Placed = {kind: PieceKind; R: Region; fit: Fit; from?: number; para?: [number, number]; block?: string; groups?: DecisionGroup[]};
+export type Placed = {kind: PieceKind; R: Region; fit: Fit; from?: number; para?: [number, number]; block?: string; groups?: DecisionGroup[]; /** a hand page's box whose content goes on onto the pages after it */ continues?: boolean};
 
 export type Cover = {
   top: boolean; // title along the top rows (else the bottom)
@@ -100,6 +100,8 @@ export type Page = {
   tiles: Tile[];
   cover?: Cover;
   media?: {n: number; bleed: boolean};
+  /** the key of the hand page (layout.hand) this is, if it is one */
+  hand?: string;
 };
 
 export type BlockKind = 'cover' | 'words' | 'note' | 'video' | 'set' | 'quote' | 'media' | 'questions' | 'asked' | 'agreed' | 'progress' | 'next' | 'files' | 'ask' | 'end';

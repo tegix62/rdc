@@ -1,0 +1,46 @@
+/*
+  src/lib/rooms/deck/blocks.ts and suggestions.ts - the block model: default
+  orders, what is accepted on write, what is read back, wording per block type.
+  Usage: node scripts/test-rooms-blocks.mjs
+*/
+import {checker} from './lib/fake-d1.mjs'
+import {DEFAULT_LABELS} from '../src/lib/rooms/deckData.ts'
+import {WORDING, defaultOrder, validateBlocks, parseBlocks, labelsFor} from '../src/lib/rooms/deck/blocks.ts'
+import {SUGGESTIONS, suggestionsFor} from '../src/lib/rooms/deck/suggestions.ts'
+const {check, done} = checker()
+const throwsSync = (fn) => { try { fn(); return false } catch { return true } }
+
+const act = defaultOrder('active'), clo = defaultOrder('closed')
+check('active order', act.map((b) => b.type).join() === 'cover,video,words,set,media,quote,questions,asked,agreed,files,ask,progress,next')
+check('active ids b1..b13', act.map((b) => b.id).join() === Array.from({length: 13}, (_, i) => `b${i + 1}`).join())
+check('closed order puts files second and ask last', clo.map((b) => b.type).join() === 'cover,files,video,words,set,media,quote,questions,asked,agreed,progress,next,ask')
+check('pitch gets the active order', defaultOrder('pitch').map((b) => b.type).join() === act.map((b) => b.type).join())
+check('default orders validate', !throwsSync(() => validateBlocks(JSON.stringify(act))) && !throwsSync(() => validateBlocks(JSON.stringify(clo))))
+
+const rt = [{id: 'x1', type: 'note', heading: 'A note', text: 'Words.'}, {id: 'x2', type: 'questions', own: true, words: {yes: 'Yes, go ahead'}}]
+check('round trip', JSON.stringify(JSON.parse(validateBlocks(JSON.stringify(rt)))) === JSON.stringify(rt))
+check('refuses unknown type', throwsSync(() => validateBlocks('[{"id":"a","type":"bogus"}]')))
+check('refuses duplicate id', throwsSync(() => validateBlocks('[{"id":"a","type":"words"},{"id":"a","type":"next"}]')))
+check('refuses over 60 blocks', throwsSync(() => validateBlocks(JSON.stringify(Array.from({length: 61}, (_, i) => ({id: `i${i}`, type: 'words'}))))))
+check('refuses a note over 2000 characters', throwsSync(() => validateBlocks(JSON.stringify([{id: 'a', type: 'note', heading: 'h', text: 'x'.repeat(2001)}]))))
+check('refuses wording that block type cannot reword', throwsSync(() => validateBlocks('[{"id":"a","type":"next","words":{"yes":"Sure"}}]')))
+check('refuses wording over the limit', throwsSync(() => validateBlocks(JSON.stringify([{id: 'a', type: 'next', words: {next: 'x'.repeat(201)}}]))))
+check('refuses non-array', throwsSync(() => validateBlocks('{}')))
+
+check('parse empty, bad and [] are null', parseBlocks('') === null && parseBlocks(null) === null && parseBlocks('{') === null && parseBlocks('[]') === null)
+check('parse drops bad entries', parseBlocks('[{"id":"a","type":"words"},{"id":"b","type":"bogus"},5]').length === 1)
+
+check('every WORDING key is a label', Object.values(WORDING).flat().every((k) => k in DEFAULT_LABELS))
+const lab = labelsFor(DEFAULT_LABELS, rt, 'questions')
+check('questions wording lands on its own key', lab.yes === 'Yes, go ahead')
+check('and only on that key', lab.agreed === DEFAULT_LABELS.agreed && lab.done === DEFAULT_LABELS.done && lab.no === DEFAULT_LABELS.no)
+check('another type is untouched', labelsFor(DEFAULT_LABELS, rt, 'agreed').yes === 'Yes')
+const two = [{id: 'a', type: 'next', words: {next: 'First'}}, {id: 'b', type: 'next', words: {next: 'Second'}}]
+check('index picks the second block of a type', labelsFor(DEFAULT_LABELS, two, 'next', 1).next === 'Second' && labelsFor(DEFAULT_LABELS, two, 'next').next === 'First')
+check('empty wording is ignored', labelsFor(DEFAULT_LABELS, [{id: 'a', type: 'next', words: {next: '  '}}], 'next').next === DEFAULT_LABELS.next)
+check('no list leaves the labels as they were', labelsFor(DEFAULT_LABELS, null, 'questions').yes === 'Yes')
+
+check('every reworded key has a seeded suggestion', Object.values(WORDING).flat().every((k) => SUGGESTIONS[k]?.[0] === DEFAULT_LABELS[k]))
+check('saved suggestions follow the seeded, no duplicates', suggestionsFor('yes', {yes: ['Yep', 'Yes']}).join() === 'Yes,Yep')
+check('no saved suggestions gives the seeded', suggestionsFor('yes', null).join() === 'Yes')
+done()

@@ -1,0 +1,145 @@
+/*
+  ROOM DECKS: BLOCKS (spec 2026-12-08 blocks, section 1). A block is one thing
+  the client sees in an update, with its own wording. A running order is a list
+  of blocks; the dealer reads it instead of a fixed order. Content (Chris's
+  words, questions, sketches) stays where the deck spec put it: blocks say
+  where and how it appears, and in which words.
+
+  Pure: no database, no DOM. On write anything malformed is refused with a
+  reason; on read it is dropped, so a bad value never blanks a client's room.
+*/
+import {LABEL_MAX, type LabelKey} from '../deckData.ts';
+
+export type BlockType = 'cover' | 'words' | 'note' | 'video' | 'set' | 'quote' | 'media' | 'questions' | 'asked' | 'agreed' | 'progress' | 'next' | 'files' | 'ask' | 'newpage';
+
+export type BlockSpec = {
+  id: string;
+  type: BlockType;
+  /** alone on its page */
+  own?: boolean;
+  /** wording for this block's own fields */
+  words?: Partial<Record<LabelKey, string>>;
+  /** a note's heading and text */
+  heading?: string;
+  text?: string;
+};
+
+/** The label keys a block of each type can reword. */
+export const WORDING: Record<BlockType, LabelKey[]> = {
+  cover: [],
+  words: [],
+  note: [],
+  video: ['startHere'],
+  set: ['tapToEnlarge'],
+  quote: [],
+  media: [],
+  questions: ['questionsOne', 'questionsMany', 'yes', 'no', 'youSaidYes', 'youSaidNo', 'change'],
+  asked: ['youAsked'],
+  agreed: ['agreed'],
+  progress: ['whereWeAre', 'stepOf', 'done', 'now'],
+  next: ['next'],
+  files: ['files', 'downloadAll'],
+  ask: ['review', 'refer'],
+  newpage: [],
+};
+
+const TYPES = Object.keys(WORDING) as BlockType[];
+export const MAX_BLOCKS = 60;
+export const NOTE_MAX = 2000;
+
+const ACTIVE: BlockType[] = ['cover', 'video', 'words', 'set', 'media', 'quote', 'questions', 'asked', 'agreed', 'files', 'ask', 'progress', 'next'];
+const CLOSED: BlockType[] = ['cover', 'files', 'video', 'words', 'set', 'media', 'quote', 'questions', 'asked', 'agreed', 'progress', 'next', 'ask'];
+
+/** The order a room starts with: what the dealer did before blocks existed, for each room status. */
+export function defaultOrder(status: 'pitch' | 'active' | 'closed'): BlockSpec[] {
+  return (status === 'closed' ? CLOSED : ACTIVE).map((type, i) => ({id: `b${i + 1}`, type}));
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const tryParse = (json: string | null | undefined): unknown => {
+  if (json == null || json === '') return null;
+  try {
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+};
+const wordingOf = (type: BlockType, v: unknown): Partial<Record<LabelKey, string>> | null => {
+  if (!isObj(v)) return null;
+  const out: Partial<Record<LabelKey, string>> = {};
+  for (const [k, t] of Object.entries(v)) {
+    if (!WORDING[type].includes(k as LabelKey) || typeof t !== 'string' || !t.trim() || t.length > LABEL_MAX) return null;
+    out[k as LabelKey] = t.trim();
+  }
+  return out;
+};
+
+/** For writes: returns normalised JSON, or throws with the reason. */
+export function validateBlocks(json: string): string {
+  const a = tryParse(json);
+  if (!Array.isArray(a)) throw new Error('Blocks must be a list.');
+  if (a.length > MAX_BLOCKS) throw new Error(`A running order holds at most ${MAX_BLOCKS} blocks.`);
+  const ids = new Set<string>();
+  const out: BlockSpec[] = [];
+  for (const raw of a) {
+    if (!isObj(raw)) throw new Error('Each block must be an object.');
+    const {id, type} = raw;
+    if (typeof id !== 'string' || !id || id.length > 24) throw new Error('Each block needs an id.');
+    if (ids.has(id)) throw new Error(`Block id ${id} is used twice.`);
+    ids.add(id);
+    if (typeof type !== 'string' || !TYPES.includes(type as BlockType)) throw new Error(`Unknown block type: ${String(type)}`);
+    const b: BlockSpec = {id, type: type as BlockType};
+    if (raw.own === true) b.own = true;
+    if (raw.words !== undefined) {
+      for (const [k, t] of Object.entries(isObj(raw.words) ? raw.words : {})) {
+        if (!WORDING[b.type].includes(k as LabelKey)) throw new Error(`A ${b.type} block cannot reword ${k}.`);
+        if (typeof t !== 'string' || !t.trim()) throw new Error(`Wording ${k} is empty.`);
+        if (t.length > LABEL_MAX) throw new Error(`Wording ${k} is over ${LABEL_MAX} characters.`);
+      }
+      const w = wordingOf(b.type, raw.words);
+      if (w && Object.keys(w).length) b.words = w;
+    }
+    if (b.type === 'note') {
+      for (const f of ['heading', 'text'] as const) {
+        const v = raw[f];
+        if (v === undefined) continue;
+        if (typeof v !== 'string') throw new Error(`A note's ${f} must be text.`);
+        if (v.length > NOTE_MAX) throw new Error(`A note's ${f} is over ${NOTE_MAX} characters.`);
+        b[f] = v;
+      }
+    }
+    out.push(b);
+  }
+  return JSON.stringify(out);
+}
+
+/** For reads: null for empty or malformed or []; bad entries are dropped. */
+export function parseBlocks(json: string | null | undefined): BlockSpec[] | null {
+  const a = tryParse(json);
+  if (!Array.isArray(a)) return null;
+  const out: BlockSpec[] = [];
+  const ids = new Set<string>();
+  for (const raw of a) {
+    if (!isObj(raw) || typeof raw.id !== 'string' || !raw.id || ids.has(raw.id) || typeof raw.type !== 'string' || !TYPES.includes(raw.type as BlockType)) continue;
+    ids.add(raw.id);
+    const b: BlockSpec = {id: raw.id, type: raw.type as BlockType};
+    if (raw.own === true) b.own = true;
+    const w = raw.words === undefined ? null : wordingOf(b.type, raw.words);
+    if (w && Object.keys(w).length) b.words = w;
+    if (b.type === 'note') {
+      if (typeof raw.heading === 'string') b.heading = raw.heading.slice(0, NOTE_MAX);
+      if (typeof raw.text === 'string') b.text = raw.text.slice(0, NOTE_MAX);
+    }
+    out.push(b);
+  }
+  return out.length ? out : null;
+}
+
+/** `base` with the wording of the index-th block of that type laid over it. */
+export function labelsFor(base: Record<LabelKey, string>, blocks: BlockSpec[] | null | undefined, type: BlockType, index = 0): Record<LabelKey, string> {
+  const b = blocks?.filter((x) => x.type === type)[index];
+  if (!b?.words) return base;
+  const out = {...base};
+  for (const [k, t] of Object.entries(b.words)) if (typeof t === 'string' && t.trim()) out[k as LabelKey] = t.trim();
+  return out;
+}

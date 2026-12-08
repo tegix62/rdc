@@ -220,6 +220,7 @@ jobs:
       - run: node scripts/test-rooms-schema.mjs
       - run: node scripts/test-rooms-deckdata.mjs
       - run: node scripts/test-rooms-deck-hand.mjs
+      - run: node scripts/test-rooms-deck-hand-edit.mjs
       - run: node scripts/test-rooms-blocks.mjs
       - run: node scripts/test-rooms-deck-blocks.mjs
       - run: node scripts/test-rooms-blocks-data.mjs

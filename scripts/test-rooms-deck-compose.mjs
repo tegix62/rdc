@@ -8,6 +8,8 @@ import {DEFAULT_DECK} from '../src/lib/rooms/deckData.ts'
 import {compose, composeRoom, tilesFor, wordParts} from '../src/lib/rooms/deck/compose.ts'
 import {phoneOrder, phoneSetColumns, chunk15} from '../src/lib/rooms/deck/phone.ts'
 import {cluster} from '../src/lib/rooms/deck/cluster.ts'
+import {deckLattice} from '../src/lib/rooms/deck/grid.ts'
+import {LATTICES as SHARED, trackLayer} from '../src/lib/layout/lattices.ts'
 const {check, done} = checker()
 
 const PH = ['Moodboard & discovery', 'Rough sketches', 'Choosing a direction', 'First designs', 'Refining', 'Final artwork', 'Delivery']
@@ -129,6 +131,16 @@ check('chunks of 15', chunk15(Array(100).fill(0)).map((c) => c.length).join() ==
   check('8 questions: the pieces cover every item once, in order', cov[0][0] === 0 && cov.at(-1)[1] === 9 && cov.every((r, i) => i === 0 || r[0] === cov[i - 1][1]))
   const one = compose(upd({questions: qs.slice(0, 1)}), R0, DEFAULT_DECK, null).flatMap((p) => p.lay).filter((l) => l.kind === 'decisions')
   check('one question: one decisions piece', one.length === 1)
+}
+
+/* Shared lattices (plan 2026-12-08 shared layout foundation, Task 2) */
+{
+  const throws = (fn, re) => { try { fn(); return false } catch (e) { return re.test(e.message) } }
+  const railLike = (widths) => ({...SHARED.rail, id: 'test', name: 'Test', layers: [{count: widths.length, colUnits: 8, gapUnits: 2, tracks: widths}], ...trackLayer(widths, 2)})
+  check('Six from the shared lattice', JSON.stringify(deckLattice(SHARED.six)) === JSON.stringify({cols: [0, 10, 20, 30, 40, 50].map((s) => ({s, w: 8})), groups: [[0], [1], [2], [3], [4], [5]]}))
+  check('Rail from the shared lattice', JSON.stringify(deckLattice(SHARED.rail)) === JSON.stringify({cols: [[0, 4], [6, 12], [20, 8], [30, 8], [40, 8], [50, 8]].map(([s, w]) => ({s, w})), groups: [[0, 1], [2], [3], [4], [5]]}))
+  check('a lattice of several layers is refused plainly', throws(() => deckLattice(SHARED.mobile), /not a room lattice yet/))
+  check('a narrow track that is not first is not a hanging margin', JSON.stringify(deckLattice(railLike([8, 8, 4, 12, 8, 8])).groups) === JSON.stringify([[0], [1], [2], [3], [4], [5]]))
 }
 
 done()

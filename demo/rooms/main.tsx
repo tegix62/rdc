@@ -18,7 +18,7 @@ const clientEl = document.getElementById('client')!
 const studioEl = document.getElementById('studio')!
 const toastEl = document.getElementById('demo-toast')!
 
-let view: 'client' | 'sheet' | 'studio' = 'client'
+let view: 'client' | 'studio' = 'client'
 let slug = 'sample-co'
 let person = 'Casey'
 let studioKey = 0
@@ -93,7 +93,7 @@ function seg(name: string, opts: {value: string; label: string}[], current: stri
 
 function paintBar() {
   const people = Object.keys(tokens[slug] || {})
-  bar.innerHTML = `<b>Rooms demo</b>${seg('view', [{value: 'client', label: 'What the client sees'}, {value: 'sheet', label: 'Portfolio sheet'}, {value: 'studio', label: 'Your Studio: Rooms'}], view)}${
+  bar.innerHTML = `<b>Rooms demo</b>${seg('view', [{value: 'client', label: 'What the client sees'}, {value: 'studio', label: 'Your Studio: Rooms'}], view)}${
     view !== 'studio'
       ? seg('room', ROOMS.map((r) => ({value: r.slug, label: r.label})), slug) + (view === 'client' && people.length > 1 ? seg('person', people.map((p) => ({value: p, label: `as ${p}`})), person) : '')
       : ''
@@ -108,7 +108,7 @@ function paint() {
     setViewer({slug, person})
     clientEl.innerHTML = `<header class="demo-site"><span class="wm">Rumeau<br>Design Co</span><nav><a href="/portfolio">Portfolio</a><a href="/about">About</a><a href="/contact" class="demo-contact">Contact</a></nav></header><div class="room" id="room"></div><footer class="demo-foot">Private room · not listed or indexed · /for/${slug}</footer>`
     // On the site, opening /for/<slug> is what records the visit (and emails Chris on a first view); the demo does the same.
-    demoFetch(`${SITE}/for/${slug}`).finally(() => startRoom(document.getElementById('room')!, {base: `/for/${slug}`, sheet: view === 'sheet'}))
+    demoFetch(`${SITE}/for/${slug}`).finally(() => startRoom(document.getElementById('room')!, {base: `/for/${slug}`}))
   } else {
     studioKey++
     studio.render(<Studio key={studioKey} />)

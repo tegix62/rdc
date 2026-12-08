@@ -94,6 +94,8 @@ export function roomView(data: RoomData, status: RoomStatus) {
     currentPhase: current ? phaseOut(current) : null,
     earlierPhases: earlier.map(phaseOut),
     upcomingPhases: data.phases.filter((p) => p.status === 'upcoming').map((p) => p.name),
+    // Every phase in job order, for the deck's strip, progress and menu.
+    phases: data.phases.map((p) => ({name: p.name, status: p.status})),
     files: data.items.filter((i) => i.kind === 'file').map(itemOut),
     scope: {deliverables: room.scope_deliverables ?? null, revisions: room.scope_revisions ?? null, processLine: room.scope_process_line ?? null},
     notes: data.notes.map((n) => ({

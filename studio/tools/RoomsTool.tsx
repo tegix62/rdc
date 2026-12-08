@@ -509,7 +509,7 @@ function ItemsPane({roomId, phase, items, run, onFail}: {roomId: number; phase: 
 
   if (!phase) return <Card borderRight padding={3}><Text size={1} muted>No phases.</Text></Card>
 
-  const upload = async (files: File[], kind: 'sketch' | 'file') => {
+  const upload = async (files: File[], kind: 'sketch' | 'file', opts: {updateId?: number} = {}) => {
     if (!files.length) return
     await run('Uploading', async () => {
       // One at a time, in the order given: numbers follow the order of upload.
@@ -520,8 +520,13 @@ function ItemsPane({roomId, phase, items, run, onFail}: {roomId: number; phase: 
         form.set('phaseId', String(phase.id))
         form.set('kind', kind)
         form.set('original', f)
-        if (kind === 'sketch') form.set('client', await makeClientVersion(f, {disclaimer}))
-        else form.set('caption', f.name)
+        if (opts.updateId != null) form.set('updateId', String(opts.updateId))
+        if (kind === 'sketch') {
+          const c = await makeClientVersion(f, {disclaimer})
+          form.set('client', c.file)
+          form.set('width', String(c.width))
+          form.set('height', String(c.height))
+        } else form.set('caption', f.name)
         await api(`/rooms/${roomId}/items`, {method: 'POST', body: form})
       }
     })

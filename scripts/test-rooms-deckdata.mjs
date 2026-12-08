@@ -32,6 +32,7 @@ check('invalid deck value ignored on read', parseDeck('{"media":7}').media === 2
 check('bleed (-3) accepted', parseDeck('{"media":-3}').media === -3)
 check('validateDeck rejects media 7', throwsSync(() => validateDeck('{"media":7}', {partial: true})))
 check('validateDeck rejects unknown key', throwsSync(() => validateDeck('{"colour":"red"}', {partial: true})))
+check('validateDeck accepts inside: gather', validateDeck('{"inside":"gather"}', {partial: true}) === '{"inside":"gather"}')
 check('validateDeck partial accepts one key', validateDeck('{"media":1}', {partial: true}) === '{"media":1}')
 check('validateDeck full needs all keys', throwsSync(() => validateDeck('{"media":1}', {partial: false})))
 check('validateDeck full accepts all keys', !throwsSync(() => validateDeck('{"lattice":"rail","type":"one","inside":"grid","media":4}', {partial: false})))

@@ -142,6 +142,9 @@ html.room-locked { overflow: hidden; }
 .ph :is(.pset .cell, .pmed) { position: relative; aspect-ratio: 4 / 3; }
 .ph .pclu { position: relative; margin-top: calc(var(--u) * 1.5); }
 .ph .pclu .pc { position: absolute; }
+.ph .pset.gather { display: block; }
+.ph .pset.gather .grow { display: flex; gap: calc(var(--u) * .5); margin-bottom: calc(var(--u) * .5); }
+.ph .pset.gather .pc { position: relative; min-width: 0; }
 .ph :is(.cell, .pc, .pmed) b { padding: calc(var(--u) * .25) calc(var(--u) * .35); }
 .ph .pnext { background: var(--color-navy); color: #fff; padding: calc(var(--u) * 1.5); display: flex; flex-direction: column; justify-content: space-between; gap: calc(var(--u) * 2); min-height: calc(var(--u) * 14); }
 .ph .pnext.ink { background: var(--color-ink); }

@@ -56,7 +56,8 @@ export type Fit = {
   // a sketch set
   take?: number;
   cap?: number;
-  mode?: 'grid' | 'cluster';
+  mode?: 'grid' | 'cluster' | 'gather';
+  spots?: {i: number; x: number; y: number; w: number; h: number}[]; // gather: where each sketch goes, from the body's top left
   k?: number;
   tw?: number;
   th?: number;

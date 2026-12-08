@@ -89,4 +89,13 @@ check('type one: class on frames and phone', /class="fr[^"]* one"/.test(renderPa
   check('strip, six: phases that fit all show', /01.*02.*07/.test(text(sixStrip)))
 }
 
+/* Gather sets on the phone (plan 2026-12-08 gather sets, Task 2) */
+{
+  const g = {...update2(), items: sketches(20), settings: {...update2().settings, inside: 'gather'}}
+  const ph = renderPhone(deckCtx({updates: [g]}))
+  check('phone gather: a gathered set', ph.includes('class="pset gather"'))
+  const rows = (ph.match(/class="grow"/g) || []).length
+  check('phone gather: the 20 sketches in rows', rows >= 3 && rows <= 10 && (ph.match(/class="pc[ "][^"]*"[^>]*style="flex:/g) || []).length === 20, `rows ${rows}`)
+}
+
 done()

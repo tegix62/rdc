@@ -30,7 +30,7 @@ export function phoneOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings
   if (u.loom) out.push({kind: 'video', variant: r() < 0.5 ? 1 : 0});
   if (tiles.length) {
     const mode = settings.inside !== 'dealt' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
-    out.push({kind: 'set', variant: mode === 'cluster' ? 1 : 0});
+    out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : 0});
   }
   if (u.quote) out.push({kind: 'quote', variant: 0});
   const k = Math.abs(settings.media);

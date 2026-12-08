@@ -9,6 +9,7 @@
 */
 import type {DeckSettings, Layout} from '../deckData.ts';
 import {LATTICES, rect, bodyW, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
+import {gatherFit} from './gatherSet.ts';
 import type {Cover, DeckRoom, DeckUpdate, Fit, Page, PieceKind, Placed, Region, Tile} from './types.ts';
 
 const IMAGE_KINDS = new Set(['sketch', 'image']);
@@ -129,8 +130,12 @@ function need(e: Entry, R: Region, c: Ctx): Fit | null {
 }
 
 /* A sketch set in a region: lattice cells (one, two or three a column, 4:3), or a cluster. */
-function setFit(R: Region, left: number, mode: 'grid' | 'cluster', lattice: LatticeName): Fit | null {
+function setFit(R: Region, left: number, mode: 'grid' | 'cluster' | 'gather', lattice: LatticeName, rest: Tile[] = [], strict = true): Fit | null {
   if (R.w < 8) return null;
+  if (mode === 'gather') {
+    const g = gatherFit(rest.slice(0, left), bodyW(R), R.h, 0.8, strict);
+    return g ? {cap: g.take, take: g.take, mode, spots: g.spots} : null;
+  }
   const {cols: c, groups: gs} = LATTICES[lattice];
   const cols: {s: number; w: number}[] = [];
   for (let g = R.g0; g <= R.g1; g++) for (const ci of gs[g]) if (!(R.rail && ci === 0)) cols.push(c[ci]);
@@ -256,7 +261,7 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
   if (closed && last && room.ask) add('ask');
 
   const entries = kinds.filter(Boolean) as Entry[];
-  const mode: 'grid' | 'cluster' =
+  const mode: 'grid' | 'cluster' | 'gather' =
     settings.inside !== 'dealt' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(rng(seedFor(layout, n, `${n}:mode`)), ['grid', 'grid', 'cluster'] as const);
   const pending = entries.filter((e) => e.kind !== 'set');
   let left = tiles.length;
@@ -285,7 +290,7 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
             const R = regions[pm[i]];
             const it = items[i];
             if (it === 'set') {
-              const f = setFit(R, left, mode, lat);
+              const f = setFit(R, left, mode, lat, tiles.slice(from));
               if (!f) ok = false;
               else lay.push({kind: 'set', R, fit: f, from});
             } else {
@@ -308,7 +313,7 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
       const R = rect(lat, 0, ng - 1, 0, 2);
       const head = pending[0];
       if (left > 0 && (!head || head.ord > setOrd)) {
-        placed = [{kind: 'set', R, fit: setFit(R, left, mode, lat) || setFit(R, left, 'cluster', lat) || {cap: left, take: left, mode: 'cluster'}, from}];
+        placed = [{kind: 'set', R, fit: setFit(R, left, mode, lat, tiles.slice(from)) || (mode === 'gather' ? setFit(R, left, mode, lat, tiles.slice(from), false) : null) || setFit(R, left, 'cluster', lat) || {cap: left, take: left, mode: 'cluster'}, from}];
       } else {
         const f = need(head, R, c) || {h: R.h, w: R.w};
         placed = [{kind: head.kind, R, fit: f, ...(head.para ? {para: head.para} : {})}];

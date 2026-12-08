@@ -11,6 +11,7 @@
 import {DEFAULT_DECK, fillLabel, type DeckSettings, type LabelKey} from '../deckData.ts';
 import {CHAR_EM, LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
 import {cluster} from './cluster.ts';
+import {gatherRows} from '../../gatherRows.ts';
 import {compose, decisionItems, tilesFor, wordParts} from './compose.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
 import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
@@ -192,6 +193,10 @@ function setHtml(l: Placed, p: Page, ctx: Ctx) {
   let h = '';
   if (R.rail)
     h += `<div class="s rail" style="${box(0, 0, 4)}"><span>${L(ctx, ts[0].source === 'board' ? 'moodboard' : 'sketch')}</span><span>${esc(ts[0].label)}–${esc(ts[ts.length - 1].label)}</span><span class="dim">/ ${p.tiles.length}</span></div>`;
+  if (f.mode === 'gather') {
+    for (const q of f.spots!) h += tileHtml(ts[q.i], ctx, 'pc', box(ox + q.x, q.y, q.w, q.h));
+    return h;
+  }
   if (f.mode === 'cluster') {
     for (const q of cluster(ts, bodyW(R), R.h, 0.8)) h += tileHtml(ts[q.i], ctx, 'pc', box(ox + q.x, q.y, q.w, q.h));
     return h;
@@ -308,6 +313,13 @@ function phoneSet(u: DeckUpdate, tiles: Tile[], variant: number, ctx: Ctx) {
         return `<div class="pclu" style="height:${U(hh)}">${ps.map((q) => tileHtml(ch[q.i], ctx, 'pc', `left:${r3((q.x / W) * 100)}%;top:${U(q.y - y0)};width:${r3((q.w / W) * 100)}%;height:${U(q.h)}`)).join('')}</div>`;
       })
       .join('')}</div>`;
+  }
+  if (variant === 2) {
+    const boxes = gatherRows(tiles.map((t, i) => ({id: String(i), aspect: t.ratio})), 0, 0, 28, 9, 0);
+    const rows = Object.values(Object.groupBy(boxes, (b) => r3(b.y)));
+    return `<div class="c6">${head}<div class="pset gather">${rows
+      .map((row) => `<div class="grow">${row!.map((b) => { const t = tiles[Number(b.id)]; return tileHtml(t, ctx, 'pc', `flex:${r3(t.ratio)};aspect-ratio:${r3(t.ratio)}`); }).join('')}</div>`)
+      .join('')}</div></div>`;
   }
   return `<div class="c6">${head}<div class="pset" style="grid-template-columns:repeat(${phoneSetColumns(tiles.length)},minmax(0,1fr))">${tiles.map((t) => tileHtml(t, ctx, 'cell', '')).join('')}</div></div>`;
 }

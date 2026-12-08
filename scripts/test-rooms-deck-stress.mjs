@@ -16,7 +16,7 @@ import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
 import {DEFAULT_DECK, DEFAULT_LABELS} from '../src/lib/rooms/deckData.ts'
 import {composeRoom} from '../src/lib/rooms/deck/compose.ts'
-import {renderPages} from '../src/lib/rooms/deck/render.ts'
+import {renderPages, renderPhone} from '../src/lib/rooms/deck/render.ts'
 import {deckRoom, sketches, update} from './lib/deck-fixtures.mjs'
 
 const pw = createRequire(import.meta.url)('playwright')
@@ -74,9 +74,19 @@ for (const lattice of ['six', 'rail']) {
   }
 }
 
+// gathered sets (plan 2026-12-08 gather sets): ordinary, many, and extreme shapes
+const odd = (n) => sketches(n).map((t, i) => (i % 7 === 3 ? {...t, width: 1000, height: 100} : i % 7 === 5 ? {...t, width: 100, height: 1000} : t))
+for (const lattice of ['six', 'rail']) {
+  for (let seed = 1; seed <= 4; seed++) {
+    const settings = {...DEFAULT_DECK, lattice, inside: 'gather'}
+    const layout = {seed, pages: {}, locks: [], phoneSeed: seed}
+    for (const n of [12, 40, 100]) cases.push({name: `${lattice} seed ${seed}: gather ${n}`, gather: true, room: room(), updates: [upd(3, {settings, layout, items: odd(n), questions: QS.slice(0, 2).map((b, i) => q(i + 1, b))})]})
+  }
+}
+
 const pages = cases.map((c) => {
   const ctx = {labels: {...DEFAULT_LABELS}, room: c.room, updates: c.updates, picks: new Set(), answers: new Map(), canWrite: true, base: '/for/x', forms: {referral: 'closed', feedback: 'closed'}}
-  return `<section data-case="${c.name}"><div class="room-deck">${renderPages(composeRoom(c.room, c.updates), ctx)}</div></section>`
+  return `<section data-case="${c.name}"${c.gather ? ` data-gather="${c.updates[0].items.length}"` : ''}><div class="room-deck">${renderPages(composeRoom(c.room, c.updates), ctx)}</div></section>`
 }).join('')
 
 const css = readFileSync(path.join(root, 'src/styles/room.css'), 'utf8')
@@ -102,7 +112,7 @@ check(tag('the site fonts loaded'), fontsOk)
 
 const res = await page.evaluate(() => {
   const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1
-  const out = {clip: [], strip: [], cover: [], lost: []}
+  const out = {clip: [], strip: [], cover: [], lost: [], set: [], shown: []}
   for (const sec of document.querySelectorAll('section[data-case]')) {
     const name = sec.dataset.case
     for (const pz of sec.querySelectorAll('.pz')) {
@@ -133,13 +143,35 @@ const res = await page.evaluate(() => {
       if (r.bottom <= box.bottom + 1) seen.add(b.closest('.q').id)
     }
     if (seen.size < ids.size) out.lost.push(`${name}: ${ids.size - seen.size} questions have no visible Yes`)
+    for (const pz of sec.querySelectorAll('.pz-set')) {
+      const box = pz.getBoundingClientRect()
+      const ts = [...pz.querySelectorAll('.pc')].map((e) => e.getBoundingClientRect())
+      for (const t of ts) if (t.left < box.left - 1 || t.right > box.right + 1 || t.top < box.top - 1 || t.bottom > box.bottom + 1) out.set.push(`${name}: a sketch outside its set`)
+      for (let i = 0; i < ts.length; i++) for (let j = i + 1; j < ts.length; j++) if (hit(ts[i], ts[j])) out.set.push(`${name}: sketches ${i} and ${j} overlap`)
+    }
+    if (sec.dataset.gather) out.shown.push([name, sec.querySelectorAll('.pz-set .pc').length, Number(sec.dataset.gather)])
   }
   return out
 })
+check(tag('gathered sketches stay inside their set and never overlap'), res.set.length === 0, res.set.slice(0, 6).join(' | '))
+check(tag('a gathered set shows every sketch once'), res.shown.every(([, got, want]) => got === want), res.shown.filter(([, g, w]) => g !== w).slice(0, 4).map((x) => x.join(' ')).join(' | '))
 check(tag('no piece clips its text (questions, asked, agreed)'), res.clip.length === 0, res.clip.slice(0, 6).join(' | '))
 check(tag('every question shows its Yes / No'), res.lost.length === 0, res.lost.slice(0, 4).join(' | '))
 check(tag('strip items never run into each other'), res.strip.length === 0, res.strip.slice(0, 6).join(' | '))
 check(tag('the cover update line keeps to its column'), res.cover.length === 0, res.cover.slice(0, 6).join(' | '))
+
+// the phone: gathered rows never push the page sideways
+const phones = cases.filter((c) => c.gather).map((c) => {
+  const ctx = {labels: {...DEFAULT_LABELS}, room: c.room, updates: c.updates, picks: new Set(), answers: new Map(), canWrite: true, base: '/for/x', forms: {referral: 'closed', feedback: 'closed'}}
+  return `<section data-case="${c.name}" class="ph-case">${renderPhone(ctx)}</section>`
+}).join('')
+const pfile = path.join(dir, 'deck-stress-phone.html')
+writeFileSync(pfile, html.replace('body{margin:0;width:1272px}', 'body{margin:0}').replace(/<body>[\s\S]*<\/body>/, () => `<body><div class="room">${phones}</div></body>`))
+const phone = await browser.newPage({viewport: {width: 390, height: 844}})
+await phone.goto('file://' + pfile)
+await phone.evaluate(() => document.fonts.ready)
+const wide = await phone.evaluate(() => ({doc: document.documentElement.scrollWidth, win: innerWidth, rows: [...document.querySelectorAll('.pset.gather .grow')].filter((r) => r.scrollWidth > r.clientWidth + 1).length, n: document.querySelectorAll('.pset.gather').length}))
+check(tag('phone: gathered rows never scroll sideways'), wide.n > 0 && wide.doc <= wide.win && wide.rows === 0, JSON.stringify(wide))
 
 await browser.close()
 done()

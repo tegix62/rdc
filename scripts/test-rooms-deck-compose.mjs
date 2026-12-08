@@ -9,6 +9,7 @@ import {compose, composeRoom, tilesFor, wordParts} from '../src/lib/rooms/deck/c
 import {phoneOrder, phoneSetColumns, chunk15} from '../src/lib/rooms/deck/phone.ts'
 import {cluster} from '../src/lib/rooms/deck/cluster.ts'
 import {deckLattice} from '../src/lib/rooms/deck/grid.ts'
+import {gatherFit} from '../src/lib/rooms/deck/gatherSet.ts'
 import {LATTICES as SHARED, trackLayer} from '../src/lib/layout/lattices.ts'
 const {check, done} = checker()
 
@@ -141,6 +142,36 @@ check('chunks of 15', chunk15(Array(100).fill(0)).map((c) => c.length).join() ==
   check('Rail from the shared lattice', JSON.stringify(deckLattice(SHARED.rail)) === JSON.stringify({cols: [[0, 4], [6, 12], [20, 8], [30, 8], [40, 8], [50, 8]].map(([s, w]) => ({s, w})), groups: [[0, 1], [2], [3], [4], [5]]}))
   check('a lattice of several layers is refused plainly', throws(() => deckLattice(SHARED.mobile), /not a room lattice yet/))
   check('a narrow track that is not first is not a hanging margin', JSON.stringify(deckLattice(railLike([8, 8, 4, 12, 8, 8])).groups) === JSON.stringify([[0], [1], [2], [3], [4], [5]]))
+}
+
+/* Gather sets (plan 2026-12-08 gather sets, Task 2) */
+{
+  const shapes = sk(20).map((t) => ({ratio: t.width / t.height}))
+  const f = gatherFit(shapes, 38, 18, 0.8)
+  const inside = (q, w, h) => q.x >= -1e-6 && q.y >= -1e-6 && q.x + q.w <= w + 1e-6 && q.y + q.h <= h + 1e-6
+  const hit = (a, b) => a.x < b.x + b.w - 1e-6 && b.x < a.x + a.w - 1e-6 && a.y < b.y + b.h - 1e-6 && b.y < a.y + a.h - 1e-6
+  check('gatherFit takes at least one sketch', !!f && f.take >= 1 && f.spots.length === f.take)
+  check('gatherFit keeps every sketch inside its region', f.spots.every((q) => inside(q, 38, 18)))
+  check('gatherFit never overlaps two sketches', f.spots.every((a, i) => f.spots.slice(i + 1).every((b) => !hit(a, b))))
+  check('gatherFit never crops: each spot keeps its sketch shape', f.spots.every((q) => Math.abs(q.w / q.h / shapes[q.i].ratio - 1) < 0.01))
+  const rows = Object.values(Object.groupBy(f.spots, (q) => q.y.toFixed(3)))
+  check('gatherFit rows reach both edges', rows.every((r) => Math.min(...r.map((q) => q.x)) < 0.5 && Math.max(...r.map((q) => q.x + q.w)) > 37.5))
+  const tall = gatherFit([{ratio: 0.1}], 18, 8, 0.8)
+  check('a lone 1:10 sketch fits 18 x 8, centred', !!tall && tall.take === 1 && inside(tall.spots[0], 18, 8))
+  check('a lone 10:1 strip is refused where it would be under 4 units tall', gatherFit([{ratio: 10}], 18, 8, 0.8) === null)
+  const wide = gatherFit([{ratio: 10}], 18, 8, 0.8, false)
+  check('...but taken when the set is alone on a page', !!wide && wide.take === 1 && inside(wide.spots[0], 18, 8))
+  check('a region too short for any row is refused', gatherFit([{ratio: 0.1}], 18, 0.5, 0.8) === null)
+  const settings = {...DEFAULT_DECK, inside: 'gather'}
+  const pages = compose({...upd({items: sk(40)}), settings}, R0, settings, {seed: 3, pages: {}, locks: [], phoneSeed: 1})
+  const sets = pages.flatMap((p) => p.lay).filter((l) => l.kind === 'set')
+  check('gather: every set piece is gathered', sets.length > 0 && sets.every((l) => l.fit.mode === 'gather'), sets.map((l) => l.fit.mode).join())
+  const covered = sets.flatMap((l) => Array.from({length: l.fit.take}, (_, i) => l.from + i))
+  const odd = sk(100).map((t, i) => (i % 7 === 3 ? {...t, width: 1000, height: 100} : i % 7 === 5 ? {...t, width: 100, height: 1000} : t))
+  const oddSets = compose({...upd({items: odd}), settings}, R0, settings, {seed: 3, pages: {}, locks: [], phoneSeed: 1}).flatMap((p) => p.lay).filter((l) => l.kind === 'set')
+  const rowHs = oddSets.flatMap((l) => l.fit.spots.map((q) => q.h + 0.8))
+  check('gather: every row stays legible (at least 4 units tall)', rowHs.every((h) => h >= 4 - 1e-6), Math.min(...rowHs).toFixed(2))
+  check('gather: sketches 0-39 shown once each, in order', covered.join() === Array.from({length: 40}, (_, i) => i).join(), covered.join())
 }
 
 done()

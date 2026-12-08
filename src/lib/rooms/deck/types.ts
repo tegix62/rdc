@@ -4,6 +4,7 @@
   import this module, so what Chris previews is what the client sees.
 */
 import type {DeckSettings, Layout} from '../deckData.ts';
+export type {HandBox, HandPage} from '../deckData.ts';
 import type {BlockSpec} from './blocks.ts';
 
 export type Tile = {

@@ -346,6 +346,8 @@ Three stages, each usable on its own and each ending green in CI:
    Three-engine Playwright checks (no overlap between pieces, no sketch
    cropped, phone has no sideways scroll, strip stays put). Mockup round with
    Chris for the Files and review-ask pieces before they are built.
+   *Mockup sent 8 Dec (private canvas, three desktop and three phone arrangements);
+   until Chris picks one, the plain heading-and-links pieces ship.*
 3. **The composer.** The Rooms tool's New update flow and live preview,
    labels editor.
 

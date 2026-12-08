@@ -198,6 +198,11 @@ export async function start(progress: (t: string) => void) {
   await admin(`/rooms/${sc.id}/arena/refresh`, {method: 'POST', json: {}})
   const sfull = await admin(`/rooms/${sc.id}`)
   await admin(`/rooms/${sc.id}/arena/anchors`, {method: 'POST', json: {blockIds: sfull.board.filter((b: any) => [2, 5, 9].includes(b.number)).map((b: any) => b.block_id)}})
+  // Room decks: one published update, the rough sketches, so the deck has something to draw.
+  const su = await admin(`/rooms/${sc.id}/updates`, {method: 'POST', json: {phaseId: sp[1].id, dateLabel: 'Placeholder date'}})
+  for (const it of sfull.items.filter((i: any) => i.phase_id === sp[1].id && i.kind === 'sketch')) await admin(`/items/${it.id}/update`, {method: 'POST', json: {updateId: su.id}})
+  await admin(`/updates/${su.id}`, {method: 'PATCH', json: {words: 'Placeholder: what this round of rough sketches explores.', next: 'Placeholder: what happens next.'}})
+  await admin(`/updates/${su.id}/publish`, {method: 'POST', json: {}})
   const sd1 = await admin(`/rooms/${sc.id}/notes`, {method: 'POST', json: {kind: 'decision', source: 'call', body: 'Placeholder decision, already confirmed.', phaseId: sp[0].id}})
   await asClient('sample-co', 'Casey', 'confirm', {noteId: sd1.id})
   await admin(`/rooms/${sc.id}/notes`, {method: 'POST', json: {kind: 'decision', source: 'text', body: 'Placeholder decision waiting for a yes (try Confirm).', phaseId: sp[2].id}})
@@ -282,6 +287,14 @@ export async function start(progress: (t: string) => void) {
   await upload(gm.id, last.id, 'file', await textFile('Gristmill badge — one colour.svg', svg('EST. 1998', '#7a2e1f')))
   for (const ph of gp.slice(1)) await admin(`/rooms/${gm.id}/phases/${ph.id}/current`, {method: 'POST', json: {}})
   await admin(`/rooms/${gm.id}/notes`, {method: 'POST', json: {kind: 'decision', source: 'email', body: 'Final: badge in oxblood, mark in black.'}})
+  // Room decks: two published updates (sketches, then the handoff) for the closed room to keep.
+  const gu = await post(`/rooms/${gm.id}/updates`, {phaseId: gp[1].id, dateLabel: 'Oct 2'})
+  for (const it of (await admin(`/rooms/${gm.id}`)).items.filter((i: any) => i.kind === 'sketch')) await post(`/items/${it.id}/update`, {updateId: gu.id})
+  await admin(`/updates/${gu.id}`, {method: 'PATCH', json: {words: 'Four rough sketches to start.', next: 'You pick one. I refine it.'}})
+  await post(`/updates/${gu.id}/publish`, {})
+  const gd = await post(`/rooms/${gm.id}/updates`, {phaseId: last.id, dateLabel: 'Nov 20'})
+  await admin(`/updates/${gd.id}`, {method: 'PATCH', json: {words: 'That’s a wrap. Your final files are here.'}})
+  await post(`/updates/${gd.id}/publish`, {})
   await admin(`/rooms/${gm.id}/status`, {method: 'POST', json: {status: 'closed'}})
 
   seeding = false

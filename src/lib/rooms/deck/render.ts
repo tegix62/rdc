@@ -12,7 +12,8 @@ import {DEFAULT_DECK, fillLabel, type DeckSettings, type LabelKey} from '../deck
 import {CHAR_EM, LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
 import {cluster} from './cluster.ts';
 import {phoneRows} from './gatherSet.ts';
-import {compose, decisionItems, tilesFor, wordParts} from './compose.ts';
+import {compose, decisionItems, noteParts, tilesFor, wordParts} from './compose.ts';
+import {labelsFor, type BlockType} from './blocks.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
 import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
 
@@ -37,6 +38,8 @@ const U = (n: number) => `calc(var(--u)*${r3(n)})`;
 const box = (x: number, y: number, w: number, h?: number) => `left:${U(x)};top:${U(y)};width:${U(w)};${h != null ? `height:${U(h)};` : ''}`;
 const nn = (n: number) => String(n).padStart(2, '0');
 const L = (ctx: Ctx, key: LabelKey, vars: Record<string, number> = {}) => esc(fillLabel(ctx.labels[key], vars));
+/** The labels one block's own wording lays over the room's (blocks spec, section 2); the chrome keeps ctx.labels. */
+const lx = (ctx: Ctx, u: DeckUpdate, t: BlockType): Ctx => (u.blocks ? {...ctx, labels: labelsFor(ctx.labels, u.blocks, t)} : ctx);
 const paras = (ps: string[]) => ps.map((p) => `<p>${esc(p)}</p>`).join('');
 const day = (iso: string | null) => {
   if (!iso) return '';
@@ -222,8 +225,14 @@ function pieceHtml(l: Placed, p: Page, ctx: Ctx, u: DeckUpdate) {
       inner = `<h2 class="h">${esc(u.phase)}</h2><div class="t"${R.rail ? ` style="margin-left:${U(6)};column-count:${f.ncol}"` : ` style="column-count:${f.ncol}"`}>${paras(ps)}</div>`;
       break;
     }
+    case 'note': {
+      const b = u.blocks?.find((x) => x.id === l.block);
+      const ps = b ? noteParts(b).slice(l.para![0], l.para![1]) : [];
+      inner = `${b?.heading ? `<h2 class="h">${esc(b.heading)}</h2>` : ''}<div class="t"${R.rail ? ` style="margin-left:${U(6)};column-count:${f.ncol}"` : ` style="column-count:${f.ncol}"`}>${paras(ps)}</div>`;
+      break;
+    }
     case 'video':
-      inner = `<div class="vid" style="width:${U(f.w!)};height:${U((f.w! * 9) / 16)}">${videoHtml(u, ctx)}</div><p class="s cap">${videoCaption(u, ctx)}</p>`;
+      inner = `<div class="vid" style="width:${U(f.w!)};height:${U((f.w! * 9) / 16)}">${videoHtml(u, ctx)}</div><p class="s cap">${videoCaption(u, lx(ctx, u, 'video'))}</p>`;
       break;
     case 'quote':
       inner = `<blockquote class="h">“${esc(u.quote!.body)}”</blockquote><p class="s by">${esc(u.quote!.author)}</p>`;
@@ -231,27 +240,27 @@ function pieceHtml(l: Placed, p: Page, ctx: Ctx, u: DeckUpdate) {
     case 'decisions':
     {
       // this piece's range of the decisions list; the question heading keeps the count of all questions
-      const its = decisionItems(u).slice(l.para![0], l.para![1]);
+      const its = decisionItems(u, l.groups).slice(l.para![0], l.para![1]);
       const of = (g: string) => new Set(its.filter((it) => it.group === g).map((it) => it.i));
       const qs = of('questions'), as = of('asked'), ag = of('agreed');
       const part = {...u, asked: u.asked.filter((_, i) => as.has(i)), agreed: u.agreed.filter((_, i) => ag.has(i))};
-      inner = `<div class="t dec"${hang}>${qs.size ? questionsHtml(u, ctx, 'h', u.questions.filter((_, i) => qs.has(i))) : ''}${as.size ? askedHtml(part, ctx, 'h') : ''}${ag.size ? agreedHtml(part, ctx, 'h') : ''}</div>`;
+      inner = `<div class="t dec"${hang}>${qs.size ? questionsHtml(u, lx(ctx, u, 'questions'), 'h', u.questions.filter((_, i) => qs.has(i))) : ''}${as.size ? askedHtml(part, lx(ctx, u, 'asked'), 'h') : ''}${ag.size ? agreedHtml(part, lx(ctx, u, 'agreed'), 'h') : ''}</div>`;
     }
       break;
     case 'progress':
-      inner = `<h2 class="h">${L(ctx, 'whereWeAre')}</h2><div class="t"${hang}>${progressRows(u, ctx)}</div>`;
+      inner = `<h2 class="h">${L(lx(ctx, u, 'progress'), 'whereWeAre')}</h2><div class="t"${hang}>${progressRows(u, lx(ctx, u, 'progress'))}</div>`;
       break;
     case 'next':
-      inner = `<div class="panel${f.ink ? ' ink' : ''}"><h2 class="${f.big ? 'd' : 'h'}">${L(ctx, 'next')}</h2><p class="t">${esc(u.next)}</p></div>`;
+      inner = `<div class="panel${f.ink ? ' ink' : ''}"><h2 class="${f.big ? 'd' : 'h'}">${L(lx(ctx, u, 'next'), 'next')}</h2><p class="t">${esc(u.next)}</p></div>`;
       break;
     case 'set':
       inner = setHtml(l, p, ctx);
       break;
     case 'files':
-      inner = `<div class="t"${hang}>${filesHtml(ctx, 'h')}</div>`;
+      inner = `<div class="t"${hang}>${filesHtml(lx(ctx, u, 'files'), 'h')}</div>`;
       break;
     case 'ask':
-      inner = `<div class="t"${hang}>${askHtml(ctx)}</div>`;
+      inner = `<div class="t"${hang}>${askHtml(lx(ctx, u, 'ask'))}</div>`;
       break;
   }
   return `<div class="pz pz-${kind}" data-piece="${kind}" style="${box(R.x, R.y, R.w, R.h)}">${inner}</div>`;
@@ -334,16 +343,21 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
       case 'cover': {
         const title = asPhase ? u.phase : ctx.room.company;
         const sub = asPhase ? `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}` : `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}`;
-        h += `<div class="c6 pcover${b.variant & 1 ? ' ink' : ''}"><div><p class="pl">${sub}</p><p class="pl">${esc(u.dateLabel ?? '')}</p></div><h2 class="pd">${esc(title)}</h2><div>${paras(u.words)}</div></div>`;
+        h += `<div class="c6 pcover${b.variant & 1 ? ' ink' : ''}"><div><p class="pl">${sub}</p><p class="pl">${esc(u.dateLabel ?? '')}</p></div><h2 class="pd">${esc(title)}</h2><div>${u.blocks && !u.blocks.some((x) => x.type === 'words') ? '' : paras(u.words)}</div></div>`;
+        break;
+      }
+      case 'note': {
+        const nb = u.blocks?.find((x) => x.id === b.ref);
+        if (nb) h += `<div class="c6">${nb.heading ? `<h3 class="ph2">${esc(nb.heading)}</h3>` : ''}${paras(noteParts(nb))}</div>`;
         break;
       }
       case 'video':
         h += b.variant
-          ? `<div class="c4"><div class="pvid">${videoHtml(u, ctx)}</div></div><div class="c2"><p class="pl">${videoCaption(u, ctx)}</p></div>`
-          : `<div class="c6"><div class="pvid">${videoHtml(u, ctx)}</div><p class="pl cap">${videoCaption(u, ctx)}</p></div>`;
+          ? `<div class="c4"><div class="pvid">${videoHtml(u, ctx)}</div></div><div class="c2"><p class="pl">${videoCaption(u, lx(ctx, u, 'video'))}</p></div>`
+          : `<div class="c6"><div class="pvid">${videoHtml(u, ctx)}</div><p class="pl cap">${videoCaption(u, lx(ctx, u, 'video'))}</p></div>`;
         break;
       case 'set':
-        h += phoneSet(u, tiles, b.variant, ctx);
+        h += phoneSet(u, tiles, b.variant, lx(ctx, u, 'set'));
         break;
       case 'quote':
         h += `<div class="c6"><p class="ph2">“${esc(u.quote!.body)}”</p><p class="pl">${esc(u.quote!.author)}</p></div>`;
@@ -354,25 +368,28 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
           .join('');
         break;
       case 'questions':
-        h += `<div class="c6 pdecs">${questionsHtml(u, ctx, 'ph2')}</div>`;
+        h += `<div class="c6 pdecs">${questionsHtml(u, lx(ctx, u, 'questions'), 'ph2')}</div>`;
         break;
       case 'asked':
-        h += `<div class="c6 pdecs">${askedHtml(u, ctx, 'ph2')}</div>`;
+        h += `<div class="c6 pdecs">${askedHtml(u, lx(ctx, u, 'asked'), 'ph2')}</div>`;
         break;
       case 'agreed':
-        h += `<div class="c6 pdecs">${agreedHtml(u, ctx, 'ph2')}</div>`;
+        h += `<div class="c6 pdecs">${agreedHtml(u, lx(ctx, u, 'agreed'), 'ph2')}</div>`;
         break;
       case 'files':
-        h += `<div class="c6">${filesHtml(ctx, 'ph2')}</div>`;
+        h += `<div class="c6">${filesHtml(lx(ctx, u, 'files'), 'ph2')}</div>`;
         break;
       case 'ask':
-        h += `<div class="c6">${askHtml(ctx)}</div>`;
+        h += `<div class="c6">${askHtml(lx(ctx, u, 'ask'))}</div>`;
         break;
       case 'progress':
-        h += `<div class="c6"><h3 class="ph2">${L(ctx, 'whereWeAre')}</h3><p class="pl">${L(ctx, 'stepOf', {n: phaseIndex(ctx, u.phase) + 1, total: ctx.room.phases.length})}</p>${progressRows(u, ctx)}</div>`;
+        {
+          const pc = lx(ctx, u, 'progress');
+          h += `<div class="c6"><h3 class="ph2">${L(pc, 'whereWeAre')}</h3><p class="pl">${L(pc, 'stepOf', {n: phaseIndex(ctx, u.phase) + 1, total: ctx.room.phases.length})}</p>${progressRows(u, pc)}</div>`;
+        }
         break;
       case 'next':
-        h += `<div class="c6"><div class="pnext${b.variant ? ' ink' : ''}"><h3 class="ph2">${L(ctx, 'next')}</h3><p>${esc(u.next)}</p></div></div>`;
+        h += `<div class="c6"><div class="pnext${b.variant ? ' ink' : ''}"><h3 class="ph2">${L(lx(ctx, u, 'next'), 'next')}</h3><p>${esc(u.next)}</p></div></div>`;
         break;
       case 'end':
         h += `<p class="pend">${L(ctx, 'endOf', {n: u.number})}</p>`;

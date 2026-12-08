@@ -180,7 +180,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         if (m === 'GET') return json(200, await S.listUpdates(db, room.id, {publishedOnly: false}));
         if (m === 'POST') {
           const b = await body();
-          return json(200, await S.createUpdate(db, room.id, {phaseId: b.phaseId, dateLabel: b.dateLabel}, now));
+          return json(200, await S.createUpdate(db, room.id, {phaseId: b.phaseId, dateLabel: b.dateLabel, ...(b.blocks !== undefined ? {blocks: b.blocks} : {})}, now));
         }
       }
       if (sub === 'preview' && m === 'GET') {
@@ -213,6 +213,10 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
     }
     if (p[0] === 'phases' && p.length === 2 && m === 'PATCH') {
       await S.renamePhase(db, id(p[1]), (await body()).name);
+      return json(200, {ok: true});
+    }
+    if (p[0] === 'phases' && p.length === 2 && m === 'DELETE') {
+      await S.removePhase(db, id(p[1]));
       return json(200, {ok: true});
     }
     if (p[0] === 'items' && p.length >= 2) {
@@ -276,6 +280,27 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         const b = await body();
         await S.saveTemplate(db, b.name, b.phases);
         return json(200, await S.listTemplates(db));
+      }
+    }
+    if (p[0] === 'templates' && p.length === 3) {
+      const name = decodeURIComponent(p[1]);
+      if (p[2] === 'order' && m === 'PUT') {
+        await S.putTemplateOrder(db, name, String((await body()).order_json ?? ''));
+        return json(200, {ok: true});
+      }
+      if (p[2] === 'setups') {
+        if (m === 'GET') return json(200, await S.getTemplateSetups(db, name));
+        if (m === 'PUT') {
+          await S.putTemplateSetups(db, name, (await body()).setups);
+          return json(200, await S.getTemplateSetups(db, name));
+        }
+      }
+      if (p[2] === 'suggestions') {
+        if (m === 'GET') return json(200, await S.getTemplateSuggestions(db, name));
+        if (m === 'PUT') {
+          await S.putTemplateSuggestions(db, name, (await body()).suggestions);
+          return json(200, await S.getTemplateSuggestions(db, name));
+        }
       }
     }
     if (p[0] === 'settings' && p.length === 2) {

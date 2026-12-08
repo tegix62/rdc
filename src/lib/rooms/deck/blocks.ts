@@ -143,3 +143,24 @@ export function labelsFor(base: Record<LabelKey, string>, blocks: BlockSpec[] | 
   for (const [k, t] of Object.entries(b.words)) if (typeof t === 'string' && t.trim()) out[k as LabelKey] = t.trim();
   return out;
 }
+
+export type Setup = {id: string; name: string; blocks: BlockSpec[]};
+
+/** For writes: a template's setups, each a name and a valid block list. Returns normalised JSON, or throws. */
+export function validateSetups(input: unknown): string {
+  if (!Array.isArray(input)) throw new Error('Setups must be a list.');
+  if (input.length > 20) throw new Error('A template holds at most 20 setups.');
+  const ids = new Set<string>();
+  const out: Setup[] = [];
+  for (const raw of input) {
+    if (!isObj(raw)) throw new Error('Each setup must be an object.');
+    const {id, name} = raw;
+    if (typeof id !== 'string' || !id || id.length > 24) throw new Error('Each setup needs an id.');
+    if (ids.has(id)) throw new Error(`Setup id ${id} is used twice.`);
+    ids.add(id);
+    if (typeof name !== 'string' || !name.trim()) throw new Error('Each setup needs a name.');
+    if (name.trim().length > 60) throw new Error('A setup name is at most 60 characters.');
+    out.push({id, name: name.trim(), blocks: JSON.parse(validateBlocks(JSON.stringify(raw.blocks)))});
+  }
+  return JSON.stringify(out);
+}

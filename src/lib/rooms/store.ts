@@ -10,7 +10,8 @@
 */
 import {hashToken, newToken} from './tokens.ts';
 import {validateDeck, validateLabels, validateLayout} from './deckData.ts';
-import {defaultOrder, parseBlocks, validateBlocks, validateSetups, type BlockSpec, type Setup} from './deck/blocks.ts';
+import {defaultOrder, parseBlocks, cleanHand, validateBlocks, validateSetups, type BlockSpec, type Setup} from './deck/blocks.ts';
+import {layoutOf} from './deck/steer.ts';
 import {validateSuggestions} from './deck/suggestions.ts';
 
 export type RoomStatus = 'pitch' | 'active' | 'closed' | 'off';
@@ -460,7 +461,7 @@ async function updateInRoom(db: D1Like, updateId: number, roomId: number): Promi
   if (!u) fail('update is not in this room');
 }
 
-export async function createUpdate(db: D1Like, roomId: number, input: {phaseId: number; dateLabel?: string; blocks?: unknown}, now: string): Promise<Update> {
+export async function createUpdate(db: D1Like, roomId: number, input: {phaseId: number; dateLabel?: string; blocks?: unknown; hand?: unknown}, now: string): Promise<Update> {
   // the update's running order: a setup's if given, else the room's own, else the default for the room's status
   let blocksJson: string;
   if (input.blocks !== undefined) {
@@ -475,6 +476,14 @@ export async function createUpdate(db: D1Like, roomId: number, input: {phaseId: 
     const status = room?.status === 'closed' ? 'closed' : room?.status === 'pitch' ? 'pitch' : 'active';
     blocksJson = JSON.stringify(own ?? defaultOrder(status));
   }
+  let hand: ReturnType<typeof cleanHand>;
+  if (input.hand !== undefined) {
+    try {
+      hand = cleanHand(input.hand, JSON.parse(blocksJson!));
+    } catch (e: any) {
+      fail(String(e?.message || e));
+    }
+  }
   const phase = await db.prepare('SELECT id FROM room_phases WHERE id = ? AND room_id = ?').bind(input.phaseId, roomId).first();
   if (!phase) fail('phase is not in this room');
   const [ins] = await db.batch([
@@ -486,7 +495,12 @@ export async function createUpdate(db: D1Like, roomId: number, input: {phaseId: 
       .bind(roomId, input.phaseId, roomId, input.dateLabel?.trim() || null, now, blocksJson!),
     db.prepare('UPDATE rooms SET next_update_number = next_update_number + 1 WHERE id = ?').bind(roomId),
   ]);
-  return ins.results![0] as Update;
+  const made = ins.results![0] as Update;
+  if (!hand) return made;
+  // the layout starts as the one the client already sees for an update with none, plus the hand pages
+  const layout = {...layoutOf({number: made.number, layout: null}), hand};
+  await db.prepare('UPDATE room_updates SET layout_json = ? WHERE id = ?').bind(JSON.stringify(layout), made.id).run();
+  return {...made, layout_json: JSON.stringify(layout)};
 }
 
 export const getUpdate = (db: D1Like, updateId: number) => db.prepare('SELECT * FROM room_updates WHERE id = ?').bind(updateId).first<Update>();

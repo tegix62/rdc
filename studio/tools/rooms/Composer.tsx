@@ -36,7 +36,7 @@ type Item = {id: number; phase_id: number; kind: string; number: number; caption
 type NoteRow = {id: number; kind: string; body: string; phase_id: number | null; update_id: number | null; is_question?: number; status: string; supersededBy: number | null}
 type Full = {room: Record<string, any>; phases: {id: number; name: string; status: string}[]; items: Item[]; notes: NoteRow[]}
 type UpdateRow = Record<string, any> & {id: number; number: number; phase_id: number; status: 'draft' | 'published'}
-type Setup = {id: string; name: string; blocks: BlockSpec[]}
+type Setup = {id: string; name: string; blocks: BlockSpec[]; hand?: Layout['hand']}
 
 /** What Chris can change in an update. */
 type Fields = {blocks: BlockSpec[]; words: string; next: string; dateLabel: string; layout: Layout | null; setSource: 'items' | 'board'}
@@ -271,9 +271,13 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
   }
 
   const startFrom = async (id: string) => {
-    const list = id === 'room' ? parseBlocks(full.room.order_json) ?? defaultOrder(full.room.status === 'closed' ? 'closed' : 'active') : setups.find((s) => s.id === id)?.blocks
-    if (!list || !(await sure('Replace this update’s running order? Your wording on its blocks goes with it. Content (words, sketches, questions) stays.', 'Replace'))) return
-    await commit({blocks: list.map((b) => ({...b}))})
+    const setup = id === 'room' ? undefined : setups.find((s) => s.id === id)
+    const list = id === 'room' ? parseBlocks(full.room.order_json) ?? defaultOrder(full.room.status === 'closed' ? 'closed' : 'active') : setup?.blocks
+    if (!list || !(await sure('Replace this update’s running order? Your wording on its blocks, and the pages you made by hand, go with it. Content (words, sketches, questions) stays.', 'Replace'))) return
+    // hand pages name blocks by id, so the old ones cannot follow a new order; the setup's come in their place
+    const {hand: _old, ...rest} = layoutOf({number: upd.number, layout: d.layout})
+    setEditKey(null)
+    await commit({blocks: list.map((b) => ({...b})), layout: setup?.hand ? {...rest, hand: setup.hand} : d.layout?.hand ? rest : d.layout})
   }
   const saveAsSetup = async () => {
     if (!tpl) return
@@ -281,7 +285,7 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
     if (!name) return
     try {
       const id = `s${Date.now().toString(36)}`
-      setSetups(await api(`/templates/${encodeURIComponent(tpl)}/setups`, {method: 'PUT', json: {setups: [...setups, {id, name, blocks}]}}))
+      setSetups(await api(`/templates/${encodeURIComponent(tpl)}/setups`, {method: 'PUT', json: {setups: [...setups, {id, name, blocks, ...(d.layout?.hand ? {hand: d.layout.hand} : {})}]}}))
     } catch (e) { onFail(e) }
   }
   const makeRoomOrder = async () => {

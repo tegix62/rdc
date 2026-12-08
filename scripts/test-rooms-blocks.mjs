@@ -5,7 +5,7 @@
 */
 import {checker} from './lib/fake-d1.mjs'
 import {DEFAULT_LABELS} from '../src/lib/rooms/deckData.ts'
-import {WORDING, defaultOrder, validateBlocks, parseBlocks, labelsFor, validateSetups, wordsOnCover} from '../src/lib/rooms/deck/blocks.ts'
+import {WORDING, defaultOrder, validateBlocks, parseBlocks, labelsFor, validateSetups, wordsOnCover, cleanHand} from '../src/lib/rooms/deck/blocks.ts'
 import {SUGGESTIONS, suggestionsFor} from '../src/lib/rooms/deck/suggestions.ts'
 const {check, done} = checker()
 const throwsSync = (fn) => { try { fn(); return false } catch { return true } }
@@ -54,4 +54,19 @@ check('a setup keeps a note’s place but not its words', setup[0].blocks[1].typ
 check('default orders keep the words on the cover', wordsOnCover(act) && wordsOnCover(clo) && wordsOnCover(null))
 check('words after a set do not ride the cover', !wordsOnCover([{id: 'a', type: 'cover'}, {id: 'b', type: 'set'}, {id: 'c', type: 'words'}]))
 check('own-page words do not ride the cover', !wordsOnCover([{id: 'a', type: 'cover'}, {id: 'b', type: 'words', own: true}]))
+
+// setups keep hand pages as positions only (3b)
+{
+  const bl = [{id: 'a', type: 'cover'}, {id: 'w', type: 'words'}, {id: 's', type: 'set'}, {id: 'n', type: 'note', heading: 'Hi', text: 'Client words.'}]
+  const hand = {h1: {after: 'w', free: true, boxes: [{block: 'w', part: [0, 3], x: 0, y: 0, w: 18, h: 8}, {block: 's', part: [2, 9], x: 20, y: 0, w: 28, h: 8}, {block: 'n', x: 0, y: 10, w: 18, h: 8}, {block: 'gone', x: 0, y: 20, w: 18, h: 8}]}, h2: {after: 'missing', boxes: [{block: 'w', x: 0, y: 0, w: 18, h: 8}]}}
+  const out = JSON.parse(validateSetups([{id: 's1', name: 'Mine', blocks: bl, hand}]))[0]
+  check('a setup round-trips a hand page', out.hand?.h1?.after === 'w' && out.hand.h1.free === true)
+  check('with positions only: no part ranges, no boxes of a missing block', out.hand.h1.boxes.length === 3 && out.hand.h1.boxes.every((b) => !('part' in b)), JSON.stringify(out.hand))
+  check('a page that follows a block the setup lacks is dropped', !('h2' in out.hand))
+  check('a setup with no hand pages has no hand key', !('hand' in JSON.parse(validateSetups([{id: 's2', name: 'Plain', blocks: bl, hand: {h2: hand.h2}}]))[0]))
+  let bad = false
+  try { validateSetups([{id: 's3', name: 'Bad', blocks: bl, hand: {h1: {after: null, boxes: [{block: 'w', x: 0, y: 0, w: 99, h: 8}]}}}]) } catch { bad = true }
+  check('a hand page outside the field is refused', bad)
+  check('cleanHand is the same rule', JSON.stringify(cleanHand(hand, bl)) === JSON.stringify(out.hand))
+}
 done()

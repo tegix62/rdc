@@ -8,7 +8,7 @@
   Pure: no database, no DOM. On write anything malformed is refused with a
   reason; on read it is dropped, so a bad value never blanks a client's room.
 */
-import {LABEL_MAX, type LabelKey} from '../deckData.ts';
+import {LABEL_MAX, checkHand, type HandPage, type LabelKey} from '../deckData.ts';
 
 export type BlockType = 'cover' | 'words' | 'note' | 'video' | 'set' | 'quote' | 'media' | 'questions' | 'asked' | 'agreed' | 'progress' | 'next' | 'files' | 'ask' | 'newpage';
 
@@ -148,7 +148,24 @@ export function labelsFor(base: Record<LabelKey, string>, blocks: BlockSpec[] | 
   return out;
 }
 
-export type Setup = {id: string; name: string; blocks: BlockSpec[]};
+export type Setup = {id: string; name: string; blocks: BlockSpec[]; hand?: Record<string, HandPage>};
+
+/**
+  Hand pages as a setup or a new update keeps them: positions only. A part of a
+  block (which paragraphs, which sketches) belongs to the update it was made in,
+  so it is dropped; boxes of a block the list lacks, and pages that follow one
+  it lacks, are dropped. Throws on a hand that is not valid. Returns undefined when nothing is left.
+*/
+export function cleanHand(input: unknown, blocks: BlockSpec[]): Record<string, HandPage> | undefined {
+  const ids = new Set(blocks.map((b) => b.id));
+  const out: Record<string, HandPage> = {};
+  for (const [k, page] of Object.entries(checkHand(input))) {
+    if (page.after !== null && !ids.has(page.after)) continue;
+    const boxes = page.boxes.filter((b) => ids.has(b.block)).map(({part: _p, ...b}) => b);
+    if (boxes.length) out[k] = {after: page.after, boxes, ...(page.free ? {free: true} : {})};
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 
 /** For writes: a template's setups, each a name and a valid block list. Returns normalised JSON, or throws. */
 export function validateSetups(input: unknown): string {
@@ -164,7 +181,9 @@ export function validateSetups(input: unknown): string {
     ids.add(id);
     if (typeof name !== 'string' || !name.trim()) throw new Error('Each setup needs a name.');
     if (name.trim().length > 60) throw new Error('A setup name is at most 60 characters.');
-    out.push({id, name: name.trim(), blocks: stripNotes(JSON.parse(validateBlocks(JSON.stringify(raw.blocks))))});
+    const list = stripNotes(JSON.parse(validateBlocks(JSON.stringify(raw.blocks))));
+    const hand = raw.hand === undefined ? undefined : cleanHand(raw.hand, list);
+    out.push({id, name: name.trim(), blocks: list, ...(hand ? {hand} : {})});
   }
   return JSON.stringify(out);
 }

@@ -176,7 +176,7 @@ const PIN_KEY = /^\d+:(\d+|mode|nx)$/;
 
 const HAND_KEY = /^h[0-9a-z]{1,8}$/;
 const half = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Number.isInteger(v * 2);
-function checkHand(v: unknown): Record<string, HandPage> {
+export function checkHand(v: unknown): Record<string, HandPage> {
   if (!isPlainObject(v)) throw new Error('Layout hand must be an object.');
   const keys = Object.keys(v);
   if (keys.length > 12) throw new Error('A layout holds at most 12 hand pages.');

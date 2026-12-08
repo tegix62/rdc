@@ -17,7 +17,7 @@ import type {Env} from './Composer'
 
 type Room = Record<string, any> & {id: number; status: string}
 type Phase = {id: number; name: string; status: string}
-type Setup = {id: string; name: string; blocks: BlockSpec[]}
+type Setup = {id: string; name: string; blocks: BlockSpec[]; hand?: Record<string, unknown>}
 
 const BLOCK_KEYS = new Set(Object.values(WORDING).flat())
 /** The words the deck draws around the blocks: everything no block type rewords. */

@@ -484,7 +484,7 @@ type UpdateRow = {id: number; number: number; phase_id: number; status: 'draft' 
 function UpdatesSection({roomId, phaseId, onOpen, onFail}: {roomId: number; phaseId: number | null; onOpen: (id: number) => void; onFail: (e: unknown) => void}) {
   const [list, setList] = useState<UpdateRow[] | null>(null)
   const [phases, setPhases] = useState<Phase[]>([])
-  const [setups, setSetups] = useState<{id: string; name: string; blocks: unknown[]}[]>([])
+  const [setups, setSetups] = useState<{id: string; name: string; blocks: unknown[]; hand?: unknown}[]>([])
   const [from, setFrom] = useState('room')
   useEffect(() => {
     api<UpdateRow[]>(`/rooms/${roomId}/updates`).then(setList).catch(onFail)
@@ -507,8 +507,8 @@ function UpdatesSection({roomId, phaseId, onOpen, onFail}: {roomId: number; phas
         )}
         <Button fontSize={1} padding={2} mode="ghost" text="New update" disabled={phaseId == null} onClick={async () => {
           try {
-            const blocks = from === 'room' ? undefined : setups.find((s) => s.id === from)?.blocks
-            const u = await api<UpdateRow>(`/rooms/${roomId}/updates`, {method: 'POST', json: {phaseId, ...(blocks ? {blocks} : {})}})
+            const setup = from === 'room' ? undefined : setups.find((s) => s.id === from)
+            const u = await api<UpdateRow>(`/rooms/${roomId}/updates`, {method: 'POST', json: {phaseId, ...(setup ? {blocks: setup.blocks, ...(setup.hand ? {hand: setup.hand} : {})} : {})}})
             onOpen(u.id)
           } catch (e) { onFail(e) }
         }} />

@@ -80,4 +80,17 @@ check('the current phase cannot be removed', await throws(() => S.removePhase(db
 const used = await S.addPhase(db, r.id, 'Holds an item')
 await S.addItem(db, r.id, {phaseId: used.id, kind: 'file', originalKey: 'o', clientKey: 'c', caption: 'f'}, now)
 check('a phase that holds items cannot be removed', await throws(() => S.removePhase(db, used.id)))
+
+// an update started from a setup with hand pages (3b)
+{
+  const SB = [{id: 'a', type: 'cover'}, {id: 'w', type: 'words'}, {id: 'n', type: 'next'}]
+  const HAND = {h1: {after: 'w', boxes: [{block: 'n', x: 0, y: 0, w: 18, h: 8}]}}
+  const u4 = await S.createUpdate(db, r.id, {phaseId: ph[1].id, blocks: SB, hand: HAND}, now)
+  const l4 = JSON.parse(u4.layout_json)
+  check('the new update has the hand page in its layout', JSON.stringify(l4.hand) === JSON.stringify(HAND), u4.layout_json)
+  check('and the layout is a whole one', Number.isInteger(l4.seed) && Number.isInteger(l4.phoneSeed) && Array.isArray(l4.locks))
+  const u5 = await S.createUpdate(db, r.id, {phaseId: ph[1].id, blocks: SB}, now)
+  check('an update with no hand has no layout', !u5.layout_json || u5.layout_json === '{}')
+  check('a bad hand is refused', await throws(() => S.createUpdate(db, r.id, {phaseId: ph[1].id, blocks: SB, hand: {zz: 1}}, now)))
+}
 done()

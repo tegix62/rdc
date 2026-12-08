@@ -180,7 +180,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         if (m === 'GET') return json(200, await S.listUpdates(db, room.id, {publishedOnly: false}));
         if (m === 'POST') {
           const b = await body();
-          return json(200, await S.createUpdate(db, room.id, {phaseId: b.phaseId, dateLabel: b.dateLabel, ...(b.blocks !== undefined ? {blocks: b.blocks} : {})}, now));
+          return json(200, await S.createUpdate(db, room.id, {phaseId: b.phaseId, dateLabel: b.dateLabel, ...(b.blocks !== undefined ? {blocks: b.blocks} : {}), ...(b.hand !== undefined ? {hand: b.hand} : {})}, now));
         }
       }
       if (sub === 'preview' && m === 'GET') {

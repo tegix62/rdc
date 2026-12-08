@@ -26,6 +26,7 @@ export function phoneOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings
   const closed = room.status === 'closed';
   const tiles = tilesFor(u, room);
   out.push({kind: 'cover', variant: (r() < 0.45 ? 1 : 0) | (r() < 0.5 ? 2 : 0)});
+  if (u.blocks && u.blocks.length) return listed(u, room, settings, opts.last ?? true, r, tiles.length, out);
   if (closed && last && room.files.length) out.push({kind: 'files', variant: 0});
   if (u.loom) out.push({kind: 'video', variant: r() < 0.5 ? 1 : 0});
   if (tiles.length) {
@@ -44,6 +45,62 @@ export function phoneOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings
   const nx = u.next ? [{kind: 'next' as const, variant: r() < 0.4 ? 1 : 0}] : [];
   out.push(...(r() < 0.5 ? [...prog, ...nx] : [...nx, ...prog]));
   if (closed && last && room.ask) out.push({kind: 'ask', variant: 0});
+  out.push({kind: 'end', variant: 0});
+  return out;
+}
+
+/**
+  With a block list (blocks spec, section 3) the phone scroll follows the list. The dealt choices (cover look, video
+  beside its caption, how the set is drawn, the media row, the next panel) are drawn in the order the old fixed
+  sequence drew them, so a list that is the default one keeps every variant. Opening words ride on the cover as before;
+  with no words block they are left off (render). New page and own page mean nothing on one scroll.
+*/
+function listed(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, last: boolean, r: () => number, ntiles: number, out: Block[]): Block[] {
+  for (const b of u.blocks!) {
+    switch (b.type) {
+      case 'note':
+        if (b.heading || b.text) out.push({kind: 'note', variant: 0, ref: b.id});
+        break;
+      case 'video':
+        if (u.loom) out.push({kind: 'video', variant: r() < 0.5 ? 1 : 0});
+        break;
+      case 'set':
+        if (ntiles) {
+          const mode = settings.inside !== 'dealt' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
+          out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : 0});
+        }
+        break;
+      case 'quote':
+        if (u.quote) out.push({kind: 'quote', variant: 0});
+        break;
+      case 'media': {
+        const k = Math.abs(settings.media);
+        if (k && ntiles && u.blocks!.some((x) => x.type === 'set')) out.push({kind: 'media', variant: k > 1 && k % 2 === 0 && r() < 0.5 ? 1 : 0});
+        break;
+      }
+      case 'questions':
+        if (u.questions.length) out.push({kind: 'questions', variant: 0});
+        break;
+      case 'asked':
+        if (u.asked.length) out.push({kind: 'asked', variant: 0});
+        break;
+      case 'agreed':
+        if (u.agreed.length) out.push({kind: 'agreed', variant: 0});
+        break;
+      case 'files':
+        if (last && room.files.length) out.push({kind: 'files', variant: 0});
+        break;
+      case 'ask':
+        if (last && room.ask) out.push({kind: 'ask', variant: 0});
+        break;
+      case 'progress':
+        if (room.phases.length) out.push({kind: 'progress', variant: 0});
+        break;
+      case 'next':
+        if (u.next) out.push({kind: 'next', variant: r() < 0.4 ? 1 : 0});
+        break;
+    }
+  }
   out.push({kind: 'end', variant: 0});
   return out;
 }

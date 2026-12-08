@@ -4,6 +4,7 @@
   import this module, so what Chris previews is what the client sees.
 */
 import type {DeckSettings, Layout} from '../deckData.ts';
+import type {BlockSpec} from './blocks.ts';
 
 export type Tile = {
   key: string; // "<update>:<label>"
@@ -33,6 +34,8 @@ export type DeckUpdate = {
   questions: Question[];
   agreed: {id: number; body: string; confirmedBy: string | null; confirmedAt: string | null}[];
   asked: {id: number; body: string; scopeNote: string | null}[];
+  /** The running order this update is dealt in; null deals as before blocks existed. */
+  blocks?: BlockSpec[] | null;
 };
 
 export type DeckRoom = {
@@ -48,7 +51,7 @@ export type DeckRoom = {
 
 export type Region = {x: number; y: number; w: number; h: number; g0: number; g1: number; r0: number; r1: number; rail: boolean};
 
-export type PieceKind = 'words' | 'video' | 'set' | 'quote' | 'decisions' | 'progress' | 'next' | 'files' | 'ask';
+export type PieceKind = 'words' | 'note' | 'video' | 'set' | 'quote' | 'decisions' | 'progress' | 'next' | 'files' | 'ask';
 
 export type Fit = {
   h?: number;
@@ -71,7 +74,9 @@ export type Fit = {
   ncol?: number;
 };
 
-export type Placed = {kind: PieceKind; R: Region; fit: Fit; from?: number; para?: [number, number]};
+export type DecisionGroup = 'questions' | 'asked' | 'agreed';
+/** block: a note's id; groups: with a block list, which decisions groups a piece holds (para then counts within that group). */
+export type Placed = {kind: PieceKind; R: Region; fit: Fit; from?: number; para?: [number, number]; block?: string; groups?: DecisionGroup[]};
 
 export type Cover = {
   top: boolean; // title along the top rows (else the bottom)
@@ -96,6 +101,6 @@ export type Page = {
   media?: {n: number; bleed: boolean};
 };
 
-export type BlockKind = 'cover' | 'video' | 'set' | 'quote' | 'media' | 'questions' | 'asked' | 'agreed' | 'progress' | 'next' | 'files' | 'ask' | 'end';
+export type BlockKind = 'cover' | 'note' | 'video' | 'set' | 'quote' | 'media' | 'questions' | 'asked' | 'agreed' | 'progress' | 'next' | 'files' | 'ask' | 'end';
 /** variant: cover bit 1 = ink, bit 2 = phase as title; video 1 = beside its caption; set 1 = cluster; media 1 = side by side; next 1 = ink. */
-export type Block = {kind: BlockKind; variant: number};
+export type Block = {kind: BlockKind; variant: number; ref?: string};

@@ -1,6 +1,6 @@
 # Room decks: blocks, running order and hand-made pages — design
 
-Status: draft for Chris's review. 8 December 2026.
+Status: draft for Chris's review; his answers on the shared foundation folded in. 8 December 2026.
 
 Revises `docs/superpowers/specs/2026-12-08-room-decks-design.md` ("the deck
 spec"). It replaces that spec's **§1 rewriting model**, the **piece order in
@@ -76,6 +76,43 @@ is "madlibs" and risky. What he asked for, in his words:
    never full control of a page.
 
 ## The design
+
+### 0. One foundation for both engines
+
+*Decided by Chris (8 Dec):* the Layouts tool (posts, the site) and the room
+deck are **sibling functions of the site** and share one foundation, because it
+has future promise (more grid systems in both, room pages becoming case
+studies, post layouts as room setups, one print / PDF path).
+
+- **Shared:** lattices (built-in and Chris's own, from `src/lib/layout/`), the
+  box format and hand-editing rules (`edit.ts`), type and baseline rules.
+- **Not shared:** the two dealers. The Layouts tool's dealer (abstract boxes on
+  a growing page) and the deck's (real content into fixed 62 × 35 pages, sets
+  spilling across pages) stay separate, each with **its own random number
+  generator**: published updates are stored as seeds, so a changed generator
+  would silently re-deal every client's room.
+- **Controls stay as they are.** Chris likes each tool's buttons as set up for
+  its own use. Each tool keeps its own controls; only what is underneath is
+  shared. Where the same word means different things (Lock in the Layouts tool
+  holds a box; Lock in a room holds a page's seed) the reconciling is a naming
+  question for Chris, raised with the mockups, not a change to either.
+- **Gate: nothing changes by accident.** Before the move, record what both
+  engines draw today (every page of the demo rooms and stress rooms, a spread of
+  seeds on each lattice, the Layouts tool's dealt layouts). After the move they
+  must come out identical. Six and Rail already have the same numbers in both
+  (Rail: 4, 12, 8, 8, 8, 8).
+- **Deliberate changes are opt-in, judged by Chris.** Rooms do not follow the
+  whole-baseline rule posts follow; bringing them onto it changes their spacing.
+  It is its own step, shown to Chris as before / after pages; published rooms
+  move only if he chooses. Any step that makes layouts worse is reverted or its
+  rule adjusted, judged by Chris by eye (nothing scores layouts).
+- **Gerstner.** The lattice called "Mobile" in the Layouts tool is renamed
+  **Gerstner** (after Karl Gerstner) wherever Chris sees it; its stored id stays
+  `mobile` so kept layouts still load. Rooms can use it once the deck's dealer
+  learns lattices beyond its three-row field. Its 58-unit squares do not fit the
+  deck's 28-unit-high field as they are; how it maps onto a room page is
+  settled with Chris in a trial when that step comes.
+
 
 ### 1. Blocks
 
@@ -227,6 +264,11 @@ still whitelists fields.
 
 Stage 3's done parts stay (preview route, Deal / Reshape / Lock helpers, image
 sizes). The rest becomes:
+
+- **3·0. Shared foundation.** Record both engines' output, move the deck onto
+  the shared lattices and box format, prove identical output, rename Mobile to
+  Gerstner. Then, separately and opt-in, the baseline step with before / after
+  pages for Chris.
 
 - **3a. Blocks and running order.** Block model, suggestions, chrome words,
   room and update running order, new page / own page, the dealer following the

@@ -122,13 +122,15 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
     }
     const over = [...grid.querySelectorAll('.layout-post__cell')].filter((c) => c.querySelector('.prose') && c.querySelector('.prose').offsetHeight > c.clientHeight).length // layout heights: the first-line nudge (top) moves nothing
     const cellTops = [...grid.querySelectorAll('.layout-post__cell')].map((c) => c.getBoundingClientRect().top - gr.top)
-    return {b, unit: gr.width / 58, lines, over, cellTops, display: getComputedStyle(grid).display}
+    const pr = grid.querySelector('.prose'); const cs = getComputedStyle(pr)
+    const diag = {top: cs.top, bb: cs.getPropertyValue('--bb'), baseBody: getComputedStyle(grid).getPropertyValue('--base-body'), lh: cs.lineHeight, fs: cs.fontSize, round: CSS.supports('top', 'round(nearest, 10px, 3px)'), roundEm: CSS.supports('top', 'round(nearest, calc(1em + 3px), 4px)')}
+    return {b, unit: gr.width / 58, lines, over, cellTops, display: getComputedStyle(grid).display, diag}
   })
   const bpx = res.unit / 2
   const off = (y) => { const r = ((y % bpx) + bpx) % bpx; return Math.min(r, bpx - r) }
   const worst = Math.max(...res.lines.flatMap((l) => [off(l.first), off(l.last)]))
   check(`${name}: the baseline is half a lattice unit (${bpx.toFixed(2)}px)`, res.b === null || Math.abs(res.b - bpx) < 0.01)
-  check(`${name}: every line of every text box sits on the baseline (probes within ${tol.toFixed(2)}px)`, res.lines.length >= 8 && worst <= tol, `${res.lines.length} probes, worst ${worst.toFixed(2)}px`)
+  check(`${name}: every line of every text box sits on the baseline (probes within ${tol.toFixed(2)}px)`, res.lines.length >= 8 && worst <= tol, `${res.lines.length} probes, worst ${worst.toFixed(2)}px${worst > tol ? ' | ' + JSON.stringify(res.diag) + ' | in b: ' + res.lines.map((l) => `${l.tag} ${(l.first / bpx).toFixed(2)}/${(l.last / bpx).toFixed(2)}`).join(' ') : ''}`)
   check(`${name}: headings too`, res.lines.filter((l) => l.tag === 'H2').every((l) => off(l.first) <= tol))
   check(`${name}: every box starts on a lattice row`, res.cellTops.every((t) => off(t) <= 0.5 && Math.abs(t / res.unit - Math.round(t / res.unit)) < 0.02))
   check(`${name}: no text box overflows (no row is stretched off the rhythm)`, res.over === 0, `${res.over} over`)

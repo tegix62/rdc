@@ -48,7 +48,11 @@ jobs:
       # The baseline in Firefox and in WebKit, Safari's engine: the same probes, pixels and overlay
       - run: npx playwright install --with-deps firefox webkit
       - run: BROWSER=firefox node scripts/test-post-baseline.mjs
-      - run: BROWSER=webkit node scripts/test-post-baseline.mjs
-      - run: cd studio && npm ci
-      - run: node scripts/test-layouts-tool.mjs
-      - run: node scripts/test-post-layout-view.mjs
+      - if: ${{ !cancelled() }}
+        run: BROWSER=webkit node scripts/test-post-baseline.mjs
+      - if: ${{ !cancelled() }}
+        run: cd studio && npm ci
+      - if: ${{ !cancelled() }}
+        run: node scripts/test-layouts-tool.mjs
+      - if: ${{ !cancelled() }}
+        run: node scripts/test-post-layout-view.mjs

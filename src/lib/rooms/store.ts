@@ -9,6 +9,7 @@
   Spec: docs/superpowers/specs/2026-12-03-client-rooms-design.md
 */
 import {hashToken, newToken} from './tokens.ts';
+import {validateDeck, validateLabels, validateLayout} from './deckData.ts';
 
 export type RoomStatus = 'pitch' | 'active' | 'closed' | 'off';
 export type ItemKind = 'sketch' | 'image' | 'loom' | 'file' | 'portfolio' | 'text';
@@ -81,6 +82,7 @@ export const listRooms = async (db: D1Like) =>
 const EDITABLE = [
   'company', 'intro', 'arena_channel', 'review_url', 'ask_visible', 'scope_deliverables',
   'scope_revisions', 'scope_process_line', 'pitch_refs_json', 'expires_at',
+  'labels_json', 'deck_json',
 ] as const;
 export type RoomEditable = {[K in (typeof EDITABLE)[number]]: any};
 
@@ -89,6 +91,8 @@ export async function updateRoom(db: D1Like, id: number, patch: Partial<RoomEdit
   for (const k of keys) if (!(EDITABLE as readonly string[]).includes(k)) fail(`not editable: ${k}`);
   if (!keys.length) return;
   if ('pitch_refs_json' in patch) JSON.parse(String(patch.pitch_refs_json));
+  if ('labels_json' in patch) patch = {...patch, labels_json: validateLabels(String(patch.labels_json))};
+  if ('deck_json' in patch) patch = {...patch, deck_json: validateDeck(String(patch.deck_json), {partial: false})};
   await db
     .prepare(`UPDATE rooms SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`)
     .bind(...keys.map((k) => (patch as any)[k]), id)
@@ -178,7 +182,7 @@ export async function setCurrentPhase(db: D1Like, roomId: number, phaseId: numbe
 export async function addItem(
   db: D1Like,
   roomId: number,
-  input: {phaseId: number; kind: ItemKind; originalKey?: string; clientKey?: string; url?: string; caption?: string},
+  input: {phaseId: number; kind: ItemKind; originalKey?: string; clientKey?: string; url?: string; caption?: string; updateId?: number; width?: number; height?: number},
   now: string,
 ): Promise<Item> {
   const {kind} = input;
@@ -188,15 +192,20 @@ export async function addItem(
   if ((kind === 'loom' || kind === 'portfolio') && !input.url) fail(`${kind} needs a url`);
   const phase = await db.prepare('SELECT id FROM room_phases WHERE id = ? AND room_id = ?').bind(input.phaseId, roomId).first();
   if (!phase) fail('phase is not in this room');
+  for (const k of ['width', 'height'] as const) {
+    const v = input[k];
+    if (v != null && !(Number.isInteger(v) && v > 0 && v <= 20000)) fail(`${k} must be a whole number of pixels, 1 to 20000`);
+  }
+  if (input.updateId != null) await updateInRoom(db, input.updateId, roomId);
   // One transaction: take the room's next number and move the counter on.
   // The counter only rises, so a deleted item's number is never handed out again.
   const [ins] = await db.batch([
     db
       .prepare(
-        `INSERT INTO room_items (room_id, phase_id, kind, number, original_key, client_key, url, caption, created_at)
-         VALUES (?, ?, ?, (SELECT next_number FROM rooms WHERE id = ?), ?, ?, ?, ?, ?) RETURNING *`,
+        `INSERT INTO room_items (room_id, phase_id, kind, number, original_key, client_key, url, caption, created_at, update_id, width, height)
+         VALUES (?, ?, ?, (SELECT next_number FROM rooms WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
       )
-      .bind(roomId, input.phaseId, kind, roomId, input.originalKey ?? null, input.clientKey ?? null, input.url ?? null, input.caption ?? null, now),
+      .bind(roomId, input.phaseId, kind, roomId, input.originalKey ?? null, input.clientKey ?? null, input.url ?? null, input.caption ?? null, now, input.updateId ?? null, input.width ?? null, input.height ?? null),
     db.prepare('UPDATE rooms SET next_number = next_number + 1 WHERE id = ?').bind(roomId),
   ]);
   return ins.results![0] as Item;
@@ -217,16 +226,18 @@ export const getItemByNumber = (db: D1Like, roomId: number, number: number) =>
 export async function addNote(
   db: D1Like,
   roomId: number,
-  input: {kind: NoteKind; source: NoteSource; body: string; phaseId?: number; authorPersonId?: number; itemNumbers?: number[]},
+  input: {kind: NoteKind; source: NoteSource; body: string; phaseId?: number; authorPersonId?: number; itemNumbers?: number[]; updateId?: number; isQuestion?: boolean},
   now: string,
 ): Promise<Note> {
   if (!NOTE_KINDS.includes(input.kind)) fail(`invalid note kind: ${input.kind}`);
   if (!NOTE_SOURCES.includes(input.source)) fail(`invalid source: ${input.source}`);
   if (!input.body?.trim()) fail('body is required');
   if (input.authorPersonId != null && (input.kind !== 'note' || input.source !== 'page')) fail('clients can only add notes on the page');
+  if (input.isQuestion && (input.kind !== 'decision' || input.authorPersonId != null)) fail('only a decision Chris writes can be a question');
+  if (input.updateId != null) await updateInRoom(db, input.updateId, roomId);
   const note = await db
-    .prepare('INSERT INTO room_notes (room_id, phase_id, kind, source, author_person_id, body, created_at) VALUES (?,?,?,?,?,?,?) RETURNING *')
-    .bind(roomId, input.phaseId ?? null, input.kind, input.source, input.authorPersonId ?? null, input.body.trim(), now)
+    .prepare('INSERT INTO room_notes (room_id, phase_id, kind, source, author_person_id, body, created_at, update_id, is_question) VALUES (?,?,?,?,?,?,?,?,?) RETURNING *')
+    .bind(roomId, input.phaseId ?? null, input.kind, input.source, input.authorPersonId ?? null, input.body.trim(), now, input.updateId ?? null, input.isQuestion ? 1 : 0)
     .first<Note>();
   const nums = [...new Set((input.itemNumbers ?? []).filter((n) => Number.isInteger(n) && n > 0))];
   if (nums.length) await db.batch(nums.map((n) => db.prepare('INSERT INTO room_note_items (note_id, item_number) VALUES (?,?)').bind(note!.id, n)));
@@ -262,7 +273,7 @@ const getNote = (db: D1Like, id: number) => db.prepare('SELECT * FROM room_notes
 export async function supersedeNote(db: D1Like, noteId: number, input: {body: string; scopeNote?: string}, now: string): Promise<Note> {
   const old = await getNote(db, noteId);
   if (!old) fail('no such note');
-  const next = await addNote(db, old.room_id, {kind: old.kind, source: old.source === 'page' ? 'call' : old.source, body: input.body, phaseId: old.phase_id ?? undefined}, now);
+  const next = await addNote(db, old.room_id, {kind: old.kind, source: old.source === 'page' ? 'call' : old.source, body: input.body, phaseId: old.phase_id ?? undefined, updateId: old.update_id ?? undefined, isQuestion: !!old.is_question}, now);
   await db.prepare('UPDATE room_notes SET supersedes_id = ?, scope_note = ? WHERE id = ?').bind(noteId, input.scopeNote ?? old.scope_note ?? null, next.id).run();
   return {...next, supersedes_id: noteId};
 }
@@ -358,3 +369,123 @@ export async function saveTemplate(db: D1Like, name: string, phases: string[]): 
 export const getSetting = (db: D1Like, key: string) => db.prepare('SELECT value FROM room_settings WHERE key = ?').bind(key).first<string>('value');
 export const putSetting = (db: D1Like, key: string, value: string) =>
   db.prepare('INSERT INTO room_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, value).run();
+
+// ---- Updates (room decks) --------------------------------------------------
+// One per check-in. Numbers only go up, like item numbers. A draft is Chris's
+// alone; publishing shows it. Spec: docs/superpowers/specs/2026-12-08-room-decks-design.md
+
+export type Update = Record<string, any> & {id: number; room_id: number; phase_id: number; number: number; status: 'draft' | 'published'};
+
+async function updateInRoom(db: D1Like, updateId: number, roomId: number): Promise<void> {
+  const u = await db.prepare('SELECT id FROM room_updates WHERE id = ? AND room_id = ?').bind(updateId, roomId).first();
+  if (!u) fail('update is not in this room');
+}
+
+export async function createUpdate(db: D1Like, roomId: number, input: {phaseId: number; dateLabel?: string}, now: string): Promise<Update> {
+  const phase = await db.prepare('SELECT id FROM room_phases WHERE id = ? AND room_id = ?').bind(input.phaseId, roomId).first();
+  if (!phase) fail('phase is not in this room');
+  const [ins] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO room_updates (room_id, phase_id, number, date_label, created_at)
+         VALUES (?, ?, (SELECT next_update_number FROM rooms WHERE id = ?), ?, ?) RETURNING *`,
+      )
+      .bind(roomId, input.phaseId, roomId, input.dateLabel?.trim() || null, now),
+    db.prepare('UPDATE rooms SET next_update_number = next_update_number + 1 WHERE id = ?').bind(roomId),
+  ]);
+  return ins.results![0] as Update;
+}
+
+export const getUpdate = (db: D1Like, updateId: number) => db.prepare('SELECT * FROM room_updates WHERE id = ?').bind(updateId).first<Update>();
+
+export const listUpdates = async (db: D1Like, roomId: number, opts: {publishedOnly: boolean}) =>
+  (await db
+    .prepare(`SELECT * FROM room_updates WHERE room_id = ? ${opts.publishedOnly ? "AND status = 'published'" : ''} ORDER BY number`)
+    .bind(roomId)
+    .all<Update>()).results;
+
+export const UPDATE_EDITABLE = ['phase_id', 'date_label', 'words', 'next', 'loom_item_id', 'quote_note_id', 'set_source', 'settings_json', 'layout_json'] as const;
+
+export async function editUpdate(db: D1Like, updateId: number, patch: Partial<Record<(typeof UPDATE_EDITABLE)[number], any>>): Promise<void> {
+  const u = await getUpdate(db, updateId);
+  if (!u) fail('no such update');
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (!(UPDATE_EDITABLE as readonly string[]).includes(k)) fail(`not editable: ${k}`);
+    out[k] = v;
+  }
+  const inRoom = async (table: string, id: unknown, extra = '') => {
+    const row = await db.prepare(`SELECT id FROM ${table} WHERE id = ? AND room_id = ? ${extra}`).bind(id, u!.room_id).first();
+    if (!row) fail(`${table.replace('room_', '').replace(/s$/, '')} is not in this room`);
+  };
+  if (out.phase_id != null) await inRoom('room_phases', out.phase_id);
+  if (out.phase_id === null) fail('an update needs a phase');
+  if (out.loom_item_id != null) await inRoom('room_items', out.loom_item_id, "AND kind = 'loom' AND deleted = 0");
+  if (out.quote_note_id != null) await inRoom('room_notes', out.quote_note_id);
+  if ('set_source' in out && !['items', 'board'].includes(out.set_source as string)) fail('set_source is items or board');
+  if ('settings_json' in out) out.settings_json = validateDeck(String(out.settings_json), {partial: true});
+  if ('layout_json' in out) out.layout_json = out.layout_json === '{}' ? '{}' : validateLayout(String(out.layout_json));
+  for (const k of ['date_label', 'words', 'next'] as const) if (k in out) out[k] = out[k] == null ? null : String(out[k]).trim() || null;
+  const keys = Object.keys(out);
+  if (!keys.length) return;
+  await db
+    .prepare(`UPDATE room_updates SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`)
+    .bind(...keys.map((k) => out[k]), updateId)
+    .run();
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** '2026-12-04T15:00:00Z' -> 'Dec 4' (UTC date). */
+export const shortDate = (iso: string) => {
+  const d = new Date(iso);
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+};
+
+export async function publishUpdate(db: D1Like, updateId: number, now: string): Promise<void> {
+  const u = await getUpdate(db, updateId);
+  if (!u) fail('no such update');
+  await db
+    .prepare(`UPDATE room_updates SET status = 'published', published_at = COALESCE(published_at, ?), date_label = COALESCE(date_label, ?) WHERE id = ?`)
+    .bind(now, shortDate(now), updateId)
+    .run();
+}
+
+async function setOwner(db: D1Like, table: 'room_items' | 'room_notes', id: number, updateId: number | null): Promise<void> {
+  const row = await db.prepare(`SELECT room_id FROM ${table} WHERE id = ?`).bind(id).first();
+  if (!row) fail('not found');
+  if (updateId != null) await updateInRoom(db, updateId, row.room_id);
+  await db.prepare(`UPDATE ${table} SET update_id = ? WHERE id = ?`).bind(updateId, id).run();
+}
+export const setItemUpdate = (db: D1Like, itemId: number, updateId: number | null) => setOwner(db, 'room_items', itemId, updateId);
+export const setNoteUpdate = (db: D1Like, noteId: number, updateId: number | null) => setOwner(db, 'room_notes', noteId, updateId);
+
+/**
+ * A client answers a question Yes / No, or clears it (null) to change their mind.
+ * Any un-revoked person of the note's room may answer; once Chris marks the
+ * note addressed or confirmed it is locked.
+ */
+export async function answerQuestion(
+  db: D1Like,
+  noteId: number,
+  personId: number,
+  answer: 'yes' | 'no' | null,
+  now: string,
+): Promise<'ok' | 'not-a-question' | 'locked' | 'superseded'> {
+  if (answer !== null && answer !== 'yes' && answer !== 'no') fail('answer is yes, no or null');
+  const n = await db
+    .prepare(
+      `SELECT n.*, (SELECT id FROM room_notes s WHERE s.supersedes_id = n.id LIMIT 1) AS superseded_by
+       FROM room_notes n JOIN room_people p ON p.room_id = n.room_id AND p.id = ? AND p.revoked = 0
+       WHERE n.id = ?`,
+    )
+    .bind(personId, noteId)
+    .first();
+  if (!n || !n.is_question || n.kind !== 'decision') return 'not-a-question';
+  if (n.superseded_by) return 'superseded';
+  if (n.status !== 'open') return 'locked';
+  await db
+    .prepare(`UPDATE room_notes SET answer = ?, answered_by_person_id = ?, answered_at = ? WHERE id = ? AND status = 'open'`)
+    .bind(answer, answer === null ? null : personId, answer === null ? null : now, noteId)
+    .run();
+  return 'ok';
+}

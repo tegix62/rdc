@@ -179,7 +179,7 @@ export function deal(input: {
             if (squares) rows = Math.max(1, Math.round((k * 9) / 16))
           } else {
             h = Math.max(1, Math.round(w * ratio))
-            /* on Mobile a picture is a block of modules: as many rows as come nearest the shape, never more than one square holds */
+            /* on Gerstner a picture is a block of modules: as many rows as come nearest the shape, never more than one square holds */
             if (squares) {
               rows = 1
               let off = Infinity

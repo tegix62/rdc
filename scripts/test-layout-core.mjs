@@ -46,7 +46,7 @@ for (const [n, c] of [[2, 28], [3, 18], [4, 13], [5, 10], [6, 8]]) {
 check('columnLayer(7) throws', (() => { try { L.columnLayer(7); return false } catch { return true } })())
 const M = L.LATTICES.mobile
 const edges = [...new Set([...M.starts, ...M.ends])].sort((a, b) => a - b)
-check('Mobile has the 22 Gerstner edges', same(edges, [0,8,10,12,13,15,18,20,22,24,28,30,34,36,38,40,43,45,46,48,50,58]), edges.join(','))
+check('Gerstner has its 22 edges', same(edges, [0,8,10,12,13,15,18,20,22,24,28,30,34,36,38,40,43,45,46,48,50,58]), edges.join(','))
 check('Six is 6 columns of 8', L.LATTICES.six.layers.length === 1 && L.LATTICES.six.layers[0].count === 6 && L.LATTICES.six.layers[0].colUnits === 8)
 const rail = L.trackLayer([4, 12, 8, 8, 8, 8], 2)
 check('Rail tracks sum to 58', rail.ends[rail.ends.length - 1] === 58 && rail.starts[0] === 0 && rail.starts[1] === 6)
@@ -1078,6 +1078,8 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   const mob = L.LATTICES.mobile
   check('Mobile still has its 58', mob.widthUnits === 58)
 }
+
+check('the squares lattice is called Gerstner', L.LATTICES.mobile.name === 'Gerstner' && L.LATTICES.mobile.id === 'mobile')
 
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

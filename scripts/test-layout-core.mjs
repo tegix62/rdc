@@ -771,7 +771,7 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('wrappedLines: short words are never split', L.wrappedLines('aaa bbbb', 6, true) === 2)
   /* measured on the preview site: this paragraph sets in 8 lines in a 28-of-58 box (533px, Gothic A1 18px, hyphens auto) */
   const lorem = "lorem ipsum dolor sit amet consectetur adipiscing elit in dolor laborum eiusmod enim ex voluptate et blanditiis distinctio praesentium placeat dignissimos cillum voluptas velit amet quibusdam sit blanditiis dolores consequat eum voluptas cupiditate sint aute repellendus mollitia dignissimos maxime lorem exercitation eum do deserunt dolore quis quos rerum fuga omnis temporibus non et quo facere incididunt provident in quo odio libero quis id dolore atque et reprehenderit possimus illum est"
-  check('a paragraph the page sets in 8 lines is estimated at 8 (8 x 31.5px = 14 rows + 1)', L.textRows({kind: 'prose', items: [{_type: 'block', _key: 'l', style: 'normal', children: [{_type: 'span', text: lorem}]}]}, 28, 58) === 15, String(L.textRows({kind: 'prose', items: [{_type: 'block', _key: 'l', style: 'normal', children: [{_type: 'span', text: lorem}]}]}, 28, 58)))
+  check('a paragraph the page sets in 8 lines is estimated at 8 (8 lines + a line of slack, x 3 baselines = 13.5 units: 14 rows)', L.textRows({kind: 'prose', items: [{_type: 'block', _key: 'l', style: 'normal', children: [{_type: 'span', text: lorem}]}]}, 28, 58) === 14, String(L.textRows({kind: 'prose', items: [{_type: 'block', _key: 'l', style: 'normal', children: [{_type: 'span', text: lorem}]}]}, 28, 58)))
   const longWords = 'reprehenderit dignissimos consectetur '.repeat(14).trim()
   const shortWords = ('ab cd ef gh ij kl mn '.repeat(40)).slice(0, longWords.length).trim()
   check('long words make more lines than short words of the same length', L.wrappedLines(longWords, 30) > L.wrappedLines(shortWords, 30))
@@ -826,11 +826,25 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
 {
   const {readFile} = await import('node:fs/promises')
   const css = await readFile(path.join(root, 'src/styles/parts/03-blog.css'), 'utf8')
-  const m = /\.layout-post__grid \{[\s\S]*?font-size: clamp\(var\(--t-base\), 100cqw \* (\d+) \/ (\d+), ([\d.]+)rem\)/.exec(css)
-  check('the layout text size in CSS is the size the estimate uses', !!m && +m[1] === L.LAYOUT_TEXT_PX && +m[3] * 16 === L.LAYOUT_TEXT_PX)
+  const m = /\.layout-post__grid \{[\s\S]*?font-size: calc\(100cqw \* (\d+) \/ (\d+)\)/.exec(css)
+  check('the layout text size in CSS is the size the estimate uses (it scales with the grid, as the baseline does)', !!m && +m[1] === L.LAYOUT_TEXT_PX)
   check('the layout width in CSS is the width the estimate uses', !!m && +m[2] === L.LAYOUT_PX)
   check('the layout text is 18px', L.LAYOUT_TEXT_PX === 18)
   check('a post on a layout spans the content frame', /\.blog-article--layout \{\s*max-width: none;/.test(css))
+}
+
+/* The baseline (Chris, 2026-12-08: "make this real"): half a lattice unit; a line is 3 baselines, a paragraph's space 4,
+   a heading 6 above and none below. The estimate counts the same: 58 units across 1104px, a baseline is 1104/116 px. */
+{
+  const blk = (k, style = 'normal', extra = {}) => ({_type: 'block', _key: k, style, ...extra, children: [{_type: 'span', text: 'word word'}]})
+  const rows = (items) => L.textRows({kind: 'prose', items}, 28, 58)
+  check('three one-line paragraphs: 3 lines x 3 + 2 spaces x 4 = 17 baselines, + a line of slack = 20 = 10 rows', rows([blk('a'), blk('b'), blk('c')]) === 10, String(rows([blk('a'), blk('b'), blk('c')])))
+  check('paragraph, heading, paragraph: 3 + 6 + 3 + 0 + 3 = 15 baselines, + 3 = 9 rows', rows([blk('a'), blk('h', 'h2'), blk('c')]) === 9, String(rows([blk('a'), blk('h', 'h2'), blk('c')])))
+  check('two list items then a paragraph: 3 + 0 + 3 + 4 + 3 = 13 baselines, + 3 = 8 rows', rows([blk('a', 'normal', {listItem: 'bullet'}), blk('b', 'normal', {listItem: 'bullet'}), blk('c')]) === 8, String(rows([blk('a', 'normal', {listItem: 'bullet'}), blk('b', 'normal', {listItem: 'bullet'}), blk('c')])))
+  check('the opening paragraph sits on the same baseline as the rest', L.textRows({kind: 'prose', items: [blk('a')]}, 28, 58, true) === rows([blk('a')]))
+  const {readFile} = await import('node:fs/promises')
+  const css = await readFile(path.join(root, 'src/styles/parts/03-blog.css'), 'utf8')
+  check('the page\'s baseline is half a lattice unit', /--b: calc\(100cqw \/ var\(--units\) \/ 2\)/.test(css))
 }
 
 /* Layout view: mirror and flip are baked into the boxes before the first edit (the view edits boxes as seen) */

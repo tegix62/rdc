@@ -709,29 +709,73 @@ main {
 /*
   A post written on a layout (components/LayoutPost.astro). One grid column
   per layout unit across the article; rows are a unit tall at least and grow
-  when the words need more. Pictures fill their box. A phone gets one column.
+  when the words need more. Pictures fill their box. Narrower than 55rem the
+  pieces are stacked, as on a phone.
+
+  THE BASELINE (Chris, 2026-12-08: "make this real according to the thing we
+  set up, not just thin air"). The baseline is half a lattice unit, --b, so
+  every box edge, which is on whole units, is on the baseline too. Every
+  vertical measure of the text is whole baselines: a line is 3, the space after
+  a paragraph or list 4, a heading 6 above and none below. Text, leading and
+  baseline all scale with the grid, so the rhythm holds at every width. The
+  first line is moved (top, which moves nothing else) by under half a baseline
+  so the baselines land on the grid's lines, not between them: a line's baseline
+  is half its leading plus a fraction of the size below its top: about 0.30em
+  in Gothic A1 and 0.36em in Inter Tight, but browsers round the font's ascent
+  and descent to whole pixels, so the exact place is measured at run time
+  (lib/layout/postBaseline.ts sets --base-body and --base-head); the fractions
+  are the fallback. Proven by scripts/test-post-baseline.mjs,
+  which measures every line's baseline with a probe and the pixels of capitals.
+  textRows (postFlow.ts) counts in the same baselines.
 */
 .layout-post {
   container-type: inline-size;
 }
 
 .layout-post__grid {
-  /* 18px when the grid is the full 1104px frame (LAYOUT_PX in postFlow.ts),
-     shrinking with it on smaller laptops, never under 16px. */
-  font-size: clamp(var(--t-base), 100cqw * 18 / 1104, 1.125rem);
+  --b: calc(100cqw / var(--units) / 2);
+  /* 18px when the grid is the full 1104px frame (LAYOUT_PX in postFlow.ts), scaling with it */
+  font-size: calc(100cqw * 18 / 1104);
   display: grid;
   grid-template-columns: repeat(var(--units), 1fr);
-  grid-auto-rows: minmax(calc(100cqw / var(--units)), auto);
+  grid-auto-rows: minmax(calc(2 * var(--b)), auto);
 }
 
-.layout-post__cell > .prose > :first-child {
+.blog-article .layout-post__grid .prose {
+  position: relative;
+  /* --base-body: where a body line's baseline is, measured by lib/layout/postBaseline.ts; the fallback is Gothic A1's large-size fraction */
+  --bb: var(--base-body, calc(1.5 * var(--b) + 0.3em));
+  top: calc(round(nearest, var(--bb), var(--b)) - var(--bb));
+  line-height: calc(3 * var(--b));
+}
+
+.blog-article .layout-post__grid .prose > :is(p, ul, ol, blockquote) {
+  margin-block: 0 calc(4 * var(--b));
+}
+
+.blog-article .layout-post__grid .prose li {
+  margin: 0;
+}
+
+.blog-article .layout-post__grid .prose :is(h2, h3, h4) {
+  position: relative;
+  top: calc(var(--bb) - var(--base-head, calc(1.5 * var(--b) + 0.36em))); /* Inter Tight's baseline sits lower in its line than Gothic A1's */
+  margin-block: calc(6 * var(--b)) 0;
+  line-height: calc(3 * var(--b));
+}
+
+.blog-article .layout-post__grid .prose > p:first-child {
+  line-height: calc(3 * var(--b));
+}
+
+.blog-article .layout-post__grid .prose > :first-child {
   margin-top: 0;
 }
 
 /* Nor any space after the last: a text box ends where its words end, so its
    height is what textRows estimates (postFlow.ts) and the layout's gaps do the
-   spacing. Otherwise the last paragraph's margin overflowed the box by about a row. */
-.layout-post__cell > .prose > :last-child {
+   spacing. */
+.blog-article .layout-post__grid .prose > :last-child {
   margin-bottom: 0;
 }
 
@@ -782,10 +826,30 @@ main {
   object-fit: contain;
 }
 
-@media (max-width: 40rem) {
+@container (width < 55rem) {
   .layout-post__grid {
     display: block;
     font-size: var(--t-base);
+  }
+
+  /* stacked, the text is the blog's plain reading text again, off the grid */
+  .blog-article .layout-post__grid .prose {
+    top: 0;
+    line-height: var(--prose-leading);
+  }
+
+  .blog-article .layout-post__grid .prose > :is(p, ul, ol, blockquote) {
+    margin-block: 0 calc(var(--prose-leading) * 1.45em);
+  }
+
+  .blog-article .layout-post__grid .prose :is(h2, h3, h4) {
+    top: 0;
+    margin-block: var(--space-6) var(--space-1);
+    line-height: var(--lh-tight);
+  }
+
+  .blog-article .layout-post__grid .prose > p:first-child {
+    line-height: var(--lh-prose);
   }
 
   .layout-post__cell--picture img {

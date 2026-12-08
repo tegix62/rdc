@@ -107,6 +107,18 @@ check('the words are set in the site\'s reading face', await page.evaluate(() =>
 check('headings in the site\'s heading face', await page.evaluate(() => [...document.querySelectorAll('[data-cell] p[data-key]')].filter((p) => getComputedStyle(p).fontWeight === '700').every((p) => /Inter Tight/.test(getComputedStyle(p).fontFamily))))
 check('paragraphs hyphenate and wrap as the page does (lang en, hyphens auto, text-wrap pretty)', await page.evaluate(() => [...document.querySelectorAll('[data-cell] p[data-key]')].filter((p) => getComputedStyle(p).fontWeight !== '700').every((p) => { const s = getComputedStyle(p); return s.hyphens === 'auto' && s.textWrap === 'pretty' && p.closest('[lang="en"]') })))
 check('a box\'s last paragraph has no space after it, as on the page', await page.evaluate(() => [...document.querySelectorAll('[data-cell]')].filter((c) => c.querySelector('p[data-key]')).every((c) => { const ps = c.querySelectorAll('p[data-key]'); return getComputedStyle(ps[ps.length - 1]).marginBottom === '0px' })))
+await page.evaluate(() => document.fonts.ready); await frame(); await frame()
+const viewBase = await page.evaluate(() => {
+  const g = document.querySelector('[data-grid]'); const gr = g.getBoundingClientRect(); const b = gr.width / Number(getComputedStyle(g).gridTemplateColumns.split(' ').length) / 2
+  const out = []
+  for (const el of g.querySelectorAll('[data-cell] p[data-key]')) {
+    const pr = document.createElement('i'); pr.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'
+    el.prepend(pr); const y = pr.getBoundingClientRect().bottom - gr.top; pr.remove()
+    const r = ((y % b) + b) % b; out.push(Math.min(r, b - r))
+  }
+  return {b, n: out.length, worst: Math.max(...out)}
+})
+check('the view\'s text sits on the baseline (half a lattice unit), as on the page: every paragraph and heading within 0.5px', viewBase.n > 3 && viewBase.worst <= 0.5, JSON.stringify(viewBase))
 const restCount = await page.locator('[data-rest] [data-piece]').count()
 check('pieces past the last box are listed below, as on the page', restCount === expected.rest.length, `${restCount} vs ${expected.rest.length}`)
 const restPics = await page.evaluate(() => [...document.querySelectorAll('[data-rest] [data-piece]')].filter((p) => p.querySelector('img, [data-picture]')).map((p) => { const r = p.getBoundingClientRect(); return r.height / r.width }))

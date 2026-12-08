@@ -253,12 +253,10 @@ const FONT = LAYOUT_TEXT_PX
    (2026-12-08). 0.455, with word-by-word wrapping and hyphenation (wrappedLines), gave the browser's own line count
    for 63 of 64 of those paragraphs, one line over for the last, and never under: under is what overflows a box. */
 const CHAR = 0.455
-const LINE = 1.75 * FONT // reading leading
-const LEDE_LINE = 1.5 * FONT // the post's opening paragraph is set tighter
-const PARAGRAPH = 1.75 * 1.45 * FONT // space after a paragraph: 1.45 line heights
-const HEADING_LINE = 1.2 * FONT // a heading is one body size, set tight
-const HEADING_AFTER = 8
-const HEADING_BEFORE = 64 // space above a heading, which replaces the paragraph's own space above it
+/* Vertical measures, in baselines (half a lattice unit; 03-blog.css, THE BASELINE). The opening paragraph is on the same leading. */
+const LINE = 3
+const PARAGRAPH = 4 // space after a paragraph or a list
+const HEADING_BEFORE = 6 // space above a heading, in place of the space after the block before it; none below
 const MEASURE = 62 * 0.555 * FONT // .prose caps text at 62ch; a Gothic A1 ch measures 0.555em
 
 /** `opening`: this box holds the post's opening paragraph, which the page styles as a lede. */
@@ -295,19 +293,29 @@ export function wrappedLines(text: string, cap: number, hyphenate = false): numb
   return lines
 }
 
-export function textRows(piece: Piece, widthUnits: number, units: number, opening = false): number {
+export function textRows(piece: Piece, widthUnits: number, units: number, _opening = false): number {
   const unit = LAYOUT_PX / units
+  const B = unit / 2 // the baseline: half a lattice unit (03-blog.css, THE BASELINE)
   const width = Math.max(1, Math.min(widthUnits * unit, MEASURE))
+  const items = piece.items
   let px = 0
-  piece.items.forEach((b, i) => {
-    const lines = wrappedLines(visibleText(b), width / (CHAR * FONT), !HEADING.test(b.style ?? '')) // headings are not hyphenated
-    if (HEADING.test(b.style ?? '')) px += (i > 0 ? HEADING_BEFORE - PARAGRAPH : 0) + lines * HEADING_LINE + HEADING_AFTER
-    else px += lines * (opening && i === 0 ? LEDE_LINE : LINE) + (b.listItem ? 8 : PARAGRAPH)
+  let trailing = 0 // the space after the last block, which nothing follows
+  items.forEach((b, i) => {
+    const heading = HEADING.test(b.style ?? '')
+    const lines = wrappedLines(visibleText(b), width / (CHAR * FONT), !heading) // headings are not hyphenated
+    if (heading) {
+      px += (i > 0 ? HEADING_BEFORE * B - trailing : 0) + lines * LINE * B // its space above takes the place of the space after the block before it
+      trailing = 0
+    } else {
+      const inList = !!b.listItem && !!items[i + 1]?.listItem // list items sit line on line; the list ends with a paragraph's space
+      trailing = inList ? 0 : PARAGRAPH * B
+      px += lines * LINE * B + trailing
+    }
   })
-  const last = piece.items[piece.items.length - 1]
-  if (last && HEADING.test(last.style ?? '')) px += PARAGRAPH - HEADING_AFTER // so the shared subtraction below leaves it right
-  px -= PARAGRAPH // nothing follows the last block
-  return Math.max(2, Math.ceil(px / unit) + 1)
+  px -= trailing
+  /* A line of slack: if the count is a line short the words still fit. Words that overflow stretch the grid's rows
+     by a fraction of a baseline and every box below leaves the rhythm, so a short count costs far more than air. */
+  return Math.max(2, Math.ceil((px + LINE * B) / unit))
 }
 
 /** Each box's row and height after fitting: `height(b)` is its wanted height; boxes keep GAP_SCALE of the gap they had to the box above. */

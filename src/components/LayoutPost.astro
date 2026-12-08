@@ -52,3 +52,9 @@ const picture = (item: any) => {
     </div>
   ),
 )}
+
+<script>
+  // Measure where the fonts' baselines fall in their lines, so the text lands on the layout's baseline (see 03-blog.css)
+  import {fitPostPage} from '../lib/layout/postBaseline';
+  fitPostPage();
+</script>

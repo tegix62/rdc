@@ -2,6 +2,7 @@ import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import type {CSSProperties} from 'react'
 import {useClient, useDocumentOperation} from 'sanity'
 import type {UserViewComponent} from 'sanity/structure'
+import {fitPostBaselines} from '../../src/lib/layout/postBaseline'
 import {LAYOUT_PX, LAYOUT_TEXT_PX, parsePostLayout, pictureFit, pinTakes, placedBoxes, postCells} from '../../src/lib/layout/postFlow'
 import type {Cell, Piece} from '../../src/lib/layout/postFlow'
 import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
@@ -83,17 +84,27 @@ const fat = (style: CSSProperties): CSSProperties => {
 
 const boxLabel: CSSProperties = {border: `1px solid ${INK}`, font: '12px/18px sans-serif', color: INK, padding: '2px 6px', boxSizing: 'border-box', height: '100%'}
 
-function Words({items, opening}: {items: any[]; opening: boolean}) {
+/*
+  The page's baseline (03-blog.css, THE BASELINE), with the same numbers: --b is half a lattice unit; a line is 3
+  baselines, a paragraph's space 4, a heading 6 above and none below; the first line is moved to land on a baseline,
+  using where the fonts' baselines fall in their lines as measured at run time (--base-body, --base-head; see
+  lib/layout/postBaseline.ts), or the large-size fractions until then.
+*/
+const PROSE: CSSProperties = {position: 'relative', lineHeight: 'calc(3 * var(--b))', top: 'calc(round(nearest, var(--bb), var(--b)) - var(--bb))', ['--bb' as any]: 'var(--base-body, calc(1.5 * var(--b) + 0.3em))'}
+const HEAD_LINE: CSSProperties = {fontSize: 'inherit', lineHeight: 'calc(3 * var(--b))', fontWeight: 700, fontFamily: HEADING_FACE}
+
+function Words({items}: {items: any[]; opening: boolean}) {
   return (
-    <>
+    <div data-prose style={PROSE}>
       {items.map((b, i) => {
         const heading = HEADING.test(b.style ?? '')
+        const last = i === items.length - 1
         const style: CSSProperties = heading
-          ? {margin: `${i > 0 ? 'calc(64px * var(--s))' : '0'} 0 ${i === items.length - 1 ? '0' : 'calc(8px * var(--s))'}`, fontSize: 'inherit', lineHeight: 1.2, fontWeight: 700, fontFamily: HEADING_FACE, textWrap: 'balance'} as CSSProperties
-          : {margin: i === items.length - 1 ? 0 : '0 0 2.5375em', lineHeight: opening && i === 0 ? 1.5 : 1.75, paddingLeft: b.listItem ? '1.25em' : 0, hyphens: 'auto', textWrap: 'pretty'} as CSSProperties // as the page's .prose p
+          ? {...HEAD_LINE, margin: `${i > 0 ? 'calc(6 * var(--b))' : '0'} 0 0`, position: 'relative', top: 'calc(var(--bb) - var(--base-head, calc(1.5 * var(--b) + 0.36em)))', textWrap: 'balance'} as CSSProperties
+          : {margin: last || (b.listItem && items[i + 1]?.listItem) ? 0 : '0 0 calc(4 * var(--b))', paddingLeft: b.listItem ? '1.25em' : 0, hyphens: 'auto', textWrap: 'pretty'} as CSSProperties // as the page's .prose p
         return <p key={b._key ?? i} data-key={b._key} style={style}>{b.listItem ? '– ' : ''}{plain(b)}</p>
       })}
-    </>
+    </div>
   )
 }
 
@@ -222,6 +233,21 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const [ghost, setGhost] = useState<{x: number; y: number; label: string; over: number | 'rest' | 'unpin' | null} | null>(null)
   const [live, setLive] = useState<Layout | null>(null) // the layout while a drag is going
   const drag = useRef<Drag | null>(null)
+  /* Where the fonts' baselines fall in their lines, measured as the page measures it, at the size drawn */
+  const type = useRef<HTMLDivElement>(null)
+  const [fontsIn, setFontsIn] = useState(0)
+  useEffect(() => { let live = true; document.fonts?.ready.then(() => { if (live) setFontsIn((n) => n + 1) }); return () => { live = false } }, [])
+  useLayoutEffect(() => {
+    const wrap = type.current
+    const host = wrap?.querySelector<HTMLElement>('[data-prose]')
+    if (!wrap || !host) return
+    fitPostBaselines(wrap, host, (kind) => {
+      const e = document.createElement('p')
+      if (kind === 'head') Object.assign(e.style, {fontFamily: HEADING_FACE, fontWeight: '700', lineHeight: 'calc(3 * var(--b))'})
+      return e
+    })
+  }, [model, dw, live, fontsIn])
+
   const removeRef = useRef<() => void>(() => undefined) // the Delete key calls whatever remove is now
   useEffect(() => {
     if (selected === null) return
@@ -419,7 +445,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
         )}
       </div>
       <div style={{overflowX: zoom ? 'auto' : 'visible'}}>
-      <div style={{containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX}}>
+      <div ref={type} style={{containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${dw / (model?.units ?? 52) / 2}px`}}>
         {live ? <Wireframe layout={live} selected={selected} w={dw} /> : (
         <div
           data-grid lang="en"

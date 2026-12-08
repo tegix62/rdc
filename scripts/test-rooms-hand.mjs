@@ -1,0 +1,177 @@
+/*
+  Hand-made pages in the composer (blocks spec section 4), on the clickable demo:
+  Take over a dealt page, drag and resize its boxes (snapping, Free, text never
+  over text), Push off and Pull on, "continues", the page following its block
+  in the running order, Give back, and the published page on the client.
+
+  Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-hand.mjs
+*/
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {createRequire} from 'node:module'
+import {checker} from './lib/fake-d1.mjs'
+import {defaultOrder} from '../src/lib/rooms/deck/blocks.ts'
+const {chromium} = createRequire(import.meta.url)('playwright')
+const {check, done} = checker()
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+const browser = await chromium.launch()
+const page = await browser.newPage({viewport: {width: 1500, height: 1000}})
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
+const A = 'https://rumeaudesign.co/api/rooms-admin'
+const call = (p, method = 'GET', json) =>
+  page.evaluate(async ([u, m, j]) => { const r = await fetch(u, {method: m, ...(j ? {body: JSON.stringify(j), headers: {'Content-Type': 'application/json'}} : {})}); return r.json() }, [A + p, method, json])
+let rooms = []
+for (let i = 0; i < 240; i++) {
+  try { rooms = await call('/rooms'); if (rooms.some((r) => r.slug === 'gristmill-bakery')) break } catch {}
+  await page.waitForTimeout(500)
+}
+const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
+const full = await call(`/rooms/${hm.id}`)
+const p2 = full.phases.find((p) => p.name === 'Rough sketches')
+const ORDER = defaultOrder(full.room.status === 'closed' ? 'closed' : 'active')
+const id = (t) => ORDER.find((b) => b.type === t).id
+
+const para = (i) => `Paragraph ${i}. ` + 'This is a longer sentence that takes up some room on the page so the text needs real space. '.repeat(3)
+const draft = await call(`/rooms/${hm.id}/updates`, 'POST', {phaseId: p2.id, dateLabel: 'Dec 21'})
+const sketches = full.items.filter((i) => i.kind === 'sketch' && i.phase_id === p2.id).slice(0, 8)
+for (const it of sketches) await call(`/items/${it.id}/update`, 'POST', {updateId: draft.id})
+await call(`/updates/${draft.id}`, 'PATCH', {words: Array.from({length: 3}, (_, i) => para(i + 1)).join('\n\n'), next: 'Tell me your three by Friday.'})
+await call(`/rooms/${hm.id}/notes`, 'POST', {kind: 'decision', source: 'call', body: 'Keep the half-moon inside the name?', phaseId: p2.id, updateId: draft.id, isQuestion: true})
+const saved = async () => {
+  const u = (await call(`/rooms/${hm.id}/updates`)).find((x) => x.id === draft.id)
+  return u.layout_json && u.layout_json !== '{}' ? JSON.parse(u.layout_json) : {}
+}
+const open = async () => {
+  await page.click('#bar [data-view="studio"]')
+  await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
+  await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
+  await page.waitForSelector('[data-composer]')
+  await page.frameLocator('iframe[data-preview]').locator('.fr').first().waitFor()
+}
+await open()
+const prev = page.frameLocator('iframe[data-preview]')
+const nPages = () => prev.locator('section.fr').count()
+const settle = () => page.waitForTimeout(700)
+const unit = async () => (await prev.locator('section.fr').first().boundingBox()).width / 62
+// drag the middle of a hand box by (dx, dy) units
+const dragBox = async (i, dx, dy) => {
+  await prev.locator(`[data-hbox="${i}"]`).scrollIntoViewIfNeeded()
+  const b = await prev.locator(`[data-hbox="${i}"]`).boundingBox()
+  const u = await unit()
+  const x = b.x + b.width / 2, y = b.y + b.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + (dx * u) / 2, y + (dy * u) / 2, {steps: 3})
+  await page.mouse.move(x + dx * u, y + dy * u, {steps: 3})
+  await page.mouse.up()
+  await settle()
+}
+const dragEdge = async (i, edge, dy) => {
+  await prev.locator(`[data-hbox="${i}"] [data-h="${edge}"]`).scrollIntoViewIfNeeded()
+  const h = await prev.locator(`[data-hbox="${i}"] [data-h="${edge}"]`).boundingBox()
+  const u = await unit()
+  const x = h.x + h.width / 2, y = h.y + h.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x, y + dy * u, {steps: 6})
+  await page.mouse.up()
+  await settle()
+}
+const six = {xs: [0, 10, 20, 30, 40, 50], xe: [8, 18, 28, 38, 48, 58], ys: [0, 10, 20], ye: [8, 18, 28]}
+
+// Take over a dealt page: its pieces become boxes where they sit
+const n0 = await nPages()
+await page.getByRole('button', {name: 'Take over', exact: true}).first().click()
+await settle()
+let L = await saved()
+const hk = Object.keys(L.hand ?? {})[0]
+check('Take over saves a hand page with boxes', !!hk && L.hand[hk].boxes.length >= 1, JSON.stringify(L.hand))
+const h0 = L.hand[hk]
+check('and the page is drawn with the same number of pages', (await nPages()) === n0, `${await nPages()} vs ${n0}`)
+check('its boxes are all in the field', h0.boxes.every((b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= 58 && b.y + b.h <= 28))
+check('the boxes show on the preview', (await prev.locator('[data-hbox]').count()) === h0.boxes.length)
+
+// Give back: the page deals as before
+await page.getByRole('button', {name: 'Give back'}).first().click()
+await settle()
+L = await saved()
+check('Give back removes the hand page', !L.hand, JSON.stringify(L.hand))
+check('and the page deals as before', (await nPages()) === n0)
+
+// a made page: words (long) and the next panel, side by side; then a tall one for continues
+const mk = async (hand) => {
+  await call(`/updates/${draft.id}`, 'PATCH', {layout_json: JSON.stringify({seed: 5, pages: {}, locks: [], phoneSeed: 5, hand})})
+  await page.click('#bar [data-view="studio"]')
+  await open()
+}
+await mk({hq1: {after: null, boxes: [{block: id('words'), part: [0, 3], x: 0, y: 0, w: 18, h: 28}, {block: id('next'), x: 20, y: 0, w: 18, h: 8}]}})
+await page.getByRole('button', {name: 'Edit', exact: true}).first().click()
+check('the page being made lists what is on it', (await page.locator('[data-hand-editor] [data-hand-row]').count()) === 2)
+
+// a drag snaps to the lattice, size kept
+await dragBox(1, 1.3, 11.4)
+L = await saved()
+let b1 = L.hand.hq1.boxes[1]
+check('a drag moves the saved box onto a column and a module row, size kept',
+  (six.xs.includes(b1.x) || six.xe.includes(b1.x + b1.w)) && (six.ys.includes(b1.y) || six.ye.includes(b1.y + b1.h)) && b1.w === 18 && b1.h === 8 && b1.y > 0, JSON.stringify(b1))
+
+// Free: by the raw amount
+await page.getByLabel('Free').check()
+await settle()
+const before = (await saved()).hand.hq1.boxes[1]
+await dragBox(1, 0, 3)
+b1 = (await saved()).hand.hq1.boxes[1]
+check('Free is saved', (await saved()).hand.hq1.free === true)
+check('and a drag moves by the raw amount, on a half unit', Math.abs(b1.y - before.y - 3) <= 0.5 && b1.y * 2 === Math.round(b1.y * 2) && b1.x === before.x, `${JSON.stringify(before)} -> ${JSON.stringify(b1)}`)
+await page.getByLabel('Free').uncheck()
+await settle()
+
+// text over text: nothing changes
+const b0 = (await saved()).hand.hq1.boxes[0]
+await dragBox(1, -20, -(b1.y))
+check('text dragged over text stays where it was', JSON.stringify((await saved()).hand.hq1.boxes[1]) === JSON.stringify(b1), JSON.stringify((await saved()).hand.hq1.boxes))
+
+// push a block off and pull it back
+await page.getByRole('button', {name: /Push off Next|Push off What happens next/}).click()
+await settle()
+check('Push off leaves the other box in place', (await saved()).hand.hq1.boxes.length === 1 && JSON.stringify((await saved()).hand.hq1.boxes[0]) === JSON.stringify(b0))
+await page.getByRole('button', {name: 'Pull on'}).click()
+await page.getByRole('menuitem', {name: /What happens next|^Next/}).first().click()
+await settle()
+check('Pull on puts it back on free space', (await saved()).hand.hq1.boxes.length === 2 && (await saved()).hand.hq1.boxes[1].block === id('next'))
+
+// shorten the words box below its text: it continues
+const pagesBefore = await nPages()
+await dragEdge(0, 'bottom', -22)
+const wb = (await saved()).hand.hq1.boxes[0]
+check('the box is shorter', wb.h < 28, JSON.stringify(wb))
+check('it says it continues, and the preview has another page', (await prev.getByText('continues').count()) >= 1 && (await nPages()) > pagesBefore, `${await nPages()} vs ${pagesBefore}`)
+
+// the page follows its block in the running order
+await mk({hq1: {after: id('words'), boxes: [{block: id('next'), x: 0, y: 0, w: 18, h: 8}]}})
+const keyOrder = async () => prev.locator('section.fr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key') + (e.querySelector('img') ? '*' : '')))
+const k1 = await keyOrder()
+await page.locator('[data-block][data-type="set"] [data-drag]').dragTo(page.locator('[data-block][data-type="words"]'))
+await settle()
+const k2 = await keyOrder()
+const at = (ks) => ks.findIndex((k) => k.includes(':hq1'))
+check('the hand page is drawn right after the cover (the words ride it)', at(k1) === 1, k1.join(','))
+check('moving its block moves the page with it', at(k2) > at(k1), `${k1} / ${k2}`)
+
+// the client: publish, then the desktop deck draws the hand page and the phone does not
+await mk({hq1: {after: null, boxes: [{block: id('next'), x: 0, y: 0, w: 18, h: 8}]}})
+await call(`/updates/${draft.id}/publish`, 'POST', {})
+await page.click('#bar [data-view="client"]')
+await page.click('#bar [data-room="halfmoon-coffee"]')
+await page.waitForSelector('#room .fr', {timeout: 20000})
+check('the client’s desktop page draws the hand page', (await page.locator(`#room section.fr[data-key$=":hq1"]`).count()) === 1)
+await page.setViewportSize({width: 390, height: 844})
+await page.click('#bar [data-view="client"]')
+await page.waitForSelector('#room .ph', {timeout: 20000})
+check('and the phone does not', (await page.locator('#room .ph [data-key$=":hq1"]:visible').count()) === 0)
+
+check('no page errors', errors.length === 0, errors.join(' | '))
+await browser.close()
+done()

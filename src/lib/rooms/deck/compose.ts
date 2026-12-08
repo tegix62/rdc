@@ -527,6 +527,14 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
       biOf.set(mp, setBi);
     }
   }
+  // the whole set went to hand pages: the media row, which follows the set, still deals (from every sketch)
+  if (hand && blocks && takenTiles.length && !dealtTiles.length && settings.media && blocks.some((b) => b.type === 'media') && !out.some((p) => p.type === 'media')) {
+    const mp: Page = {type: 'media', update: n, key: `${n}:m`, seed: 0, lay: [], tiles, media: {n: Math.min(Math.abs(settings.media), 4), bleed: settings.media < 0}};
+    let at = out.length;
+    for (let i = 1; i < out.length; i++) if ((biOf.get(out[i]) ?? -1) > setBi) { at = i; break; }
+    out.splice(at, 0, mp);
+    biOf.set(mp, setBi);
+  }
   if (hand) {
     for (const use of hand.uses) {
       const A = use.page.after == null ? -1 : (blocks ?? []).findIndex((b) => b.id === use.page.after);

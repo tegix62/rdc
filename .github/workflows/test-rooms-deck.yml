@@ -22,6 +22,7 @@ on:
       - 'scripts/test-rooms-demo.mjs'
       - 'scripts/test-rooms-composer.mjs'
       - 'scripts/test-rooms-words.mjs'
+      - 'scripts/test-rooms-hand.mjs'
       - '.github/workflows/test-rooms-deck.yml'
 
 jobs:
@@ -44,6 +45,7 @@ jobs:
       - run: node scripts/test-rooms-demo.mjs
       - run: node scripts/test-rooms-composer.mjs
       - run: node scripts/test-rooms-words.mjs
+      - run: node scripts/test-rooms-hand.mjs
       - run: mkdir -p shots && SHOTS=shots BROWSER=chromium node scripts/test-rooms-deck-browser.mjs
       - if: ${{ !cancelled() }}
         run: SHOTS=shots BROWSER=firefox node scripts/test-rooms-deck-browser.mjs

@@ -5,6 +5,7 @@
   Rooms tool saves the result as the update's layout_json.
 */
 import type {Layout} from '../deckData.ts';
+import type {HandPage} from './types.ts';
 import {seedFor} from './grid.ts';
 import type {DeckUpdate} from './types.ts';
 
@@ -28,7 +29,7 @@ export function deal(l: Layout, rand: Rand): Layout {
   if (seed === l.seed) seed = (seed + 1) >>> 0;
   let phoneSeed = rand() >>> 0 || 1;
   if (phoneSeed === l.phoneSeed) phoneSeed = (phoneSeed + 1) >>> 0 || 1;
-  return {seed, pages, locks: [...l.locks], phoneSeed};
+  return {seed, pages, locks: [...l.locks], phoneSeed, ...(l.hand ? {hand: l.hand} : {})};
 }
 
 export function reshape(l: Layout, key: string, rand: Rand): Layout {
@@ -42,4 +43,26 @@ export function reshape(l: Layout, key: string, rand: Rand): Layout {
 export function toggleLock(l: Layout, key: string, currentSeed: number): Layout {
   if (l.locks.includes(key)) return {...l, pages: {...l.pages}, locks: l.locks.filter((k) => k !== key)};
   return {...l, pages: {...l.pages, [key]: currentSeed}, locks: [...l.locks, key]};
+}
+
+// ---- hand-made pages (blocks spec section 4) ----------------------------------------------
+
+/** A key for a new hand page: "h" and base 36, unused in this layout. */
+export function newHandKey(l: Layout, rand: Rand): string {
+  for (let i = 0; i < 100; i++) {
+    const k = `h${(rand() >>> 0).toString(36).slice(0, 7)}`;
+    if (!l.hand || !(k in l.hand)) return k;
+  }
+  throw new Error('No free hand page key.');
+}
+
+/** Take a page over: Deal, Reshape and Lock leave it alone from here. */
+export const takeOverPage = (l: Layout, key: string, page: HandPage): Layout => ({...l, hand: {...(l.hand ?? {}), [key]: page}});
+export const setHandPage = takeOverPage;
+
+/** Give a page back: the dealer draws what it dealt before. */
+export function giveBackPage(l: Layout, key: string): Layout {
+  const {hand, ...rest} = l;
+  const left = Object.fromEntries(Object.entries(hand ?? {}).filter(([k]) => k !== key));
+  return Object.keys(left).length ? {...rest, hand: left} : rest;
 }

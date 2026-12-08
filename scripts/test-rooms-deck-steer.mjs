@@ -78,4 +78,18 @@ check('show as client with 3 picks', previewCtx(view, {picks: 3}).picks.size ===
 check('labels typed in the Words panel show at once', draw(previewCtx(view, {labels: {next: 'Soon'}})).includes('Soon'))
 check('an emptied label falls back to the default', draw(previewCtx({...view, labels: {...DEFAULT_LABELS}}, {labels: {next: ''}})).includes('What happens next'))
 
+// hand pages (3b): Deal leaves them alone; take over and give back
+{
+  const {takeOverPage, giveBackPage, setHandPage, newHandKey, deal, layoutOf} = await import('../src/lib/rooms/deck/steer.ts')
+  const hp = {after: null, boxes: [{block: 'b3', x: 0, y: 0, w: 18, h: 8}]}
+  const base = layoutOf({number: 2, layout: null})
+  const withHand = takeOverPage(base, 'hk1', hp)
+  check('take over stores the hand page under its key', JSON.stringify(withHand.hand) === JSON.stringify({hk1: hp}))
+  check('Deal keeps hand pages', JSON.stringify(deal(withHand, () => 12345).hand) === JSON.stringify({hk1: hp}))
+  check('give back removes it, and the hand map when empty', giveBackPage(withHand, 'hk1').hand === undefined && JSON.stringify(giveBackPage(withHand, 'hk1')) === JSON.stringify(base))
+  check('a hand page can be replaced', setHandPage(withHand, 'hk1', {...hp, free: true}).hand.hk1.free === true)
+  const k = newHandKey(withHand, () => 987654321)
+  check('a new key is unused and valid', /^h[0-9a-z]{1,8}$/.test(k) && !(k in withHand.hand))
+}
+
 done()

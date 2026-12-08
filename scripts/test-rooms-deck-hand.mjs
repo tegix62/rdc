@@ -107,6 +107,18 @@ check('Deal leaves the hand page as it was', JSON.stringify(d1.find((p) => p.han
 // the phone ignores hand pages
 check('the phone lists the block where the order puts it', JSON.stringify(phoneOrder(withB(FULL, ORDER), room(), DEFAULT_DECK, lay(2, hand1))) === JSON.stringify(phoneOrder(withB(FULL, ORDER), room(), DEFAULT_DECK, lay(2))))
 
+// a hand page that holds the whole set leaves the media row where the order puts it
+{
+  const u = withB(FULL, ORDER)
+  const dealt = compose(u, room(), DEFAULT_DECK, lay(2))
+  const sid = ORDER.find((b) => b.type === 'set').id
+  const taken = compose(u, room(), DEFAULT_DECK, lay(2, {hs: {after: null, boxes: [{block: sid, part: [0, 36], x: 0, y: 0, w: 58, h: 28}]}}))
+  check('the dealt update has a media row', dealt.some((p) => p.type === 'media'))
+  const ix = (ps, f) => ps.findIndex(f)
+  check('and it sits before what the order puts after the set', ix(taken, (p) => p.type === 'media') < ix(taken, (p) => p.lay.some((l) => l.kind === 'quote')), taken.map((p) => p.key).join(','))
+  check('taking the whole set to a hand page keeps the media row', taken.some((p) => p.type === 'media' && p.tiles.length === dealt.find((q) => q.type === 'media').tiles.length), taken.map((p) => p.key).join(','))
+}
+
 // the client's renderer draws it, as it draws any page
 const view = {status: 'active', company: 'Halfmoon Coffee', intro: null, pitchRefs: [], phases: room().phases, updates: [U]}
 const html = renderPages(p3, previewCtx(view, {}), {})

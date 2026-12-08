@@ -7,7 +7,10 @@
 import {useEffect, useRef, useState} from 'react'
 import {fitRoomBaselines} from '../../../src/lib/rooms/deck/baseline'
 import {renderPages, renderPhone, type Ctx} from '../../../src/lib/rooms/deck/render'
-import type {Page} from '../../../src/lib/rooms/deck/types'
+import type {Page, HandPage} from '../../../src/lib/rooms/deck/types'
+import type {BlockSpec} from '../../../src/lib/rooms/deck/blocks'
+import {moveHandBox, resizeHandBox, resizeHandCorner, overlaps} from '../../../src/lib/rooms/deck/hand'
+import type {LatticeName} from '../../../src/lib/rooms/deck/grid'
 import roomCss from '../../../src/styles/room.css?raw'
 
 const TOKENS = `:root{--color-navy:#002885;--color-navy-dark:#001c5e;--color-white:#fff;--color-gray-light:#f4f4f4;--color-gray:#666;--color-border:#e5e5e5;--color-ink:#1a1a1a;
@@ -18,11 +21,28 @@ html,body{margin:0;background:#fff}
 .lines .fr{background-image:repeating-linear-gradient(to bottom,rgba(0,102,255,.28) 0 1px,transparent 1px calc(100cqw / 62 / 2))}
 .lines .ph{background-image:repeating-linear-gradient(to bottom,rgba(0,102,255,.28) 0 1px,transparent 1px calc(100cqw / 32 / 2))}`
 
+const OVERLAY = `.hand-ov{position:absolute;z-index:5}
+.hand-ov .hb{position:absolute;box-sizing:border-box;outline:1px dashed #0066ff;background:rgba(0,102,255,.06);cursor:move;touch-action:none}
+.hand-ov .hb.ov{outline:2px solid #e0457b}
+.hand-ov .hb .nm{position:absolute;left:0;top:0;font:600 11px system-ui,sans-serif;background:#0066ff;color:#fff;padding:1px 4px;pointer-events:none}
+.hand-ov .hb.ov .nm{background:#e0457b}
+.hand-ov .hb .hd{position:absolute;background:#0066ff;touch-action:none}
+.hand-ov .hd[data-h=left],.hand-ov .hd[data-h=right]{top:8px;bottom:8px;width:6px;cursor:ew-resize}
+.hand-ov .hd[data-h=top],.hand-ov .hd[data-h=bottom]{left:8px;right:8px;height:6px;cursor:ns-resize}
+.hand-ov .hd[data-h=left]{left:-3px}.hand-ov .hd[data-h=right]{right:-3px}.hand-ov .hd[data-h=top]{top:-3px}.hand-ov .hd[data-h=bottom]{bottom:-3px}
+.hand-ov .hd[data-h=tl],.hand-ov .hd[data-h=tr],.hand-ov .hd[data-h=bl],.hand-ov .hd[data-h=br]{width:10px;height:10px}
+.hand-ov .hd[data-h=tl]{left:-5px;top:-5px;cursor:nwse-resize}.hand-ov .hd[data-h=tr]{right:-5px;top:-5px;cursor:nesw-resize}
+.hand-ov .hd[data-h=bl]{left:-5px;bottom:-5px;cursor:nesw-resize}.hand-ov .hd[data-h=br]{right:-5px;bottom:-5px;cursor:nwse-resize}`
+
 const DOC = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Gothic+A1:wght@400;500;700&display=swap">
-<style>${TOKENS}\n${roomCss}</style></head><body><div class="room" id="r"></div></body></html>`
+<style>${TOKENS}\n${roomCss}\n${OVERLAY}</style></head><body><div class="room" id="r"></div></body></html>`
+
+/** A hand page being edited: its boxes get handles on the preview. */
+export type HandEdit = {key: string; hand: HandPage; blocks: BlockSpec[]; lattice: LatticeName; name: (blockId: string) => string; onChange: (h: HandPage) => void}
 
 type Props = {
+  edit?: HandEdit | null
   ctx: Ctx
   pages: Page[]
   phone: boolean
@@ -32,7 +52,9 @@ type Props = {
   roomSlug: string
 }
 
-export function Preview({ctx, pages, phone, lines, blob, roomSlug}: Props) {
+export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit}: Props) {
+  const editRef = useRef<HandEdit | null | undefined>(edit)
+  editRef.current = edit
   const frame = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
 
@@ -48,6 +70,7 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug}: Props) {
       f.style.height = `${Math.ceil(doc.documentElement.scrollHeight)}px`
     }
     fit()
+    if (!phone && edit) drawHandles(doc, pages.find((p) => p.key === edit.key), editRef)
     ;(doc as any).fonts?.ready.then(fit)
     // the room's pictures live behind the admin login: fetch them as the Studio and hand the page a local copy
     const prefix = `/for/${roomSlug}`
@@ -57,7 +80,7 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug}: Props) {
       img.removeAttribute('src')
       blob(src.slice(prefix.length)).then((u) => (img.src = u), () => {})
     }
-  }, [ctx, pages, phone, lines, ready, blob, roomSlug])
+  }, [ctx, pages, phone, lines, ready, blob, roomSlug, edit])
 
   // the room's width decides its type size: fit again whenever it changes
   useEffect(() => {
@@ -85,4 +108,55 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug}: Props) {
       style={{border: 0, width: phone ? 390 : '100%', maxWidth: '100%', height: 600, display: 'block', margin: '0 auto', background: '#fff'}}
     />
   )
+}
+
+/** Handles over the hand page: the middle moves a box, an edge or corner resizes it. Units are the frame's (62 across). */
+function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandEdit | null | undefined}) {
+  const e = ref.current
+  const sec = page && doc.querySelector<HTMLElement>(`section.fr[data-key="${CSS.escape(page.key)}"]`)
+  if (!e || !page || !sec) return
+  // pages are inert, so the handles sit beside them in the deck, laid over the page by its measured place
+  const deck = sec.parentElement!
+  deck.style.position = 'relative'
+  const ov = doc.createElement('div')
+  ov.className = 'hand-ov'
+  ov.setAttribute('data-hand-ov', '')
+  ov.style.cssText = `left:${sec.offsetLeft}px;top:${sec.offsetTop}px;width:${sec.offsetWidth}px;height:${sec.offsetHeight}px`
+  const unit = () => sec.clientWidth / 62
+  const marked = new Set(overlaps(e.hand, e.blocks))
+  e.hand.boxes.forEach((b, i) => {
+    const el = doc.createElement('div')
+    const piece = page.lay.find((l) => l.R.x - 2 === b.x && l.R.y - 5 === b.y)
+    el.className = `hb${marked.has(i) ? ' ov' : ''}`
+    el.setAttribute('data-hbox', String(i))
+    el.style.cssText = `left:${((b.x + 2) / 62) * 100}%;top:${((b.y + 5) / 35) * 100}%;width:${(b.w / 62) * 100}%;height:${(b.h / 35) * 100}%`
+    const spec = e.blocks.find((x) => x.id === b.block)
+    el.innerHTML = `<span class="nm">${(e.name(b.block) || '').replace(/</g, '&lt;')}${piece?.continues ? ' · continues' : ''}</span>` +
+      ['left', 'right', 'top', 'bottom', 'tl', 'tr', 'bl', 'br'].map((h) => `<i class="hd" data-h="${h}"></i>`).join('')
+    el.dataset.type = spec?.type ?? ''
+    el.addEventListener('pointerdown', (ev) => {
+      if (ev.button) return
+      ev.preventDefault()
+      const grip = (ev.target as HTMLElement).dataset.h ?? ''
+      const x0 = ev.clientX, y0 = ev.clientY
+      el.setPointerCapture(ev.pointerId)
+      const move = (m: PointerEvent) => { if (!grip) el.style.transform = `translate(${m.clientX - x0}px,${m.clientY - y0}px)` }
+      const up = (u: PointerEvent) => {
+        el.removeEventListener('pointermove', move)
+        el.removeEventListener('pointerup', up)
+        el.style.transform = ''
+        const k = unit()
+        const dx = (u.clientX - x0) / k, dy = (u.clientY - y0) / k
+        const cur = ref.current!
+        const h = !grip ? moveHandBox(cur.hand, cur.blocks, i, dx, dy, cur.lattice)
+          : grip.length === 2 ? resizeHandCorner(cur.hand, cur.blocks, i, grip as 'tl', dx, dy, cur.lattice)
+          : resizeHandBox(cur.hand, cur.blocks, i, grip as 'left', grip === 'left' || grip === 'right' ? dx : dy, cur.lattice)
+        if (h !== cur.hand) cur.onChange(h)
+      }
+      el.addEventListener('pointermove', move)
+      el.addEventListener('pointerup', up)
+    })
+    ov.appendChild(el)
+  })
+  deck.appendChild(ov)
 }

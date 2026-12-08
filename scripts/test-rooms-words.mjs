@@ -27,7 +27,7 @@ for (let i = 0; i < 240; i++) {
 }
 const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
 
-const showWords = async () => { const b = page.getByRole('button', {name: 'Show words and order'}); if (await b.count()) await b.click() }
+const showWords = async () => { const b = page.getByRole('button', {name: /(Show|Hide) words and order/}); await b.waitFor(); if ((await b.innerText()).startsWith('Show')) await b.click() }
 await page.click('#bar [data-view="studio"]')
 await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
 await showWords()

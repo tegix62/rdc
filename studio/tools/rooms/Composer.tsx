@@ -13,11 +13,13 @@ import {Box, Button, Card, Checkbox, Flex, Label, Select, Stack, Text, TextInput
 import {defaultOrder, parseBlocks, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx, type View} from '../../../src/lib/rooms/deck/fromView'
-import {deal, layoutOf, reshape, toggleLock} from '../../../src/lib/rooms/deck/steer'
+import {afterFor, takeOver} from '../../../src/lib/rooms/deck/hand'
+import {deal, giveBackPage, layoutOf, newHandKey, reshape, setHandPage, takeOverPage, toggleLock} from '../../../src/lib/rooms/deck/steer'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import type {Layout} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
-import {Preview} from './Preview'
+import {Preview, type HandEdit} from './Preview'
+import {HandEditor, blockLabel} from './HandEditor'
 import {BlockWording, NoteFields, Typed} from './BlockWording'
 import {BLOCK_NAME, holds, isEmpty, newBlock, summary} from './blocksUi'
 
@@ -79,6 +81,7 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
   const [picks, setPicks] = useState(0)
   const [busy, setBusy] = useState('')
   const [dirty, setDirty] = useState(false)
+  const [editKey, setEditKey] = useState<string | null>(null)
 
   const roomUrl = `/rooms/${roomId}`
   const fields = (u: UpdateRow, room: Record<string, any>): Fields => {
@@ -306,6 +309,22 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
 
   const layout = layoutOf({number: upd.number, layout: d.layout})
   const steer = (l: Layout) => commit({layout: l})
+  const lattice = me.settings.lattice
+  const editHand = editKey ? layout.hand?.[editKey] : undefined
+  const edit: HandEdit | null = editKey && editHand ? {
+    key: `${upd.number}:${editKey}`, hand: editHand, blocks, lattice,
+    name: (id) => { const b = blocks.find((x) => x.id === id); return b ? blockLabel(b) : '' },
+    onChange: (h) => steer(setHandPage(layout, editKey, h)),
+  } : null
+  const takeOverThis = (p: (typeof pages)[number]) => {
+    const key = newHandKey(layout, rand)
+    steer(takeOverPage(layout, key, takeOver(p, blocks, afterFor(pages, p, blocks), lattice)))
+    setEditKey(key)
+  }
+  const giveBack = (key: string) => {
+    steer(giveBackPage(layout, key))
+    if (editKey === key) setEditKey(null)
+  }
 
   return (
     <Flex data-composer style={{minHeight: '100%'}} align="stretch">
@@ -370,13 +389,28 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
             {pages.map((p, i) => (
               <Flex key={p.key} gap={1} align="center" style={{background: '#fff', padding: '2px 6px'}} data-page-controls={p.key}>
                 <Text size={0} muted>Page {i + 1}</Text>
-                <Button fontSize={0} padding={1} mode="bleed" text="Reshape" disabled={layout.locks.includes(p.key)} onClick={() => steer(reshape(layout, p.key, rand))} />
-                <Button fontSize={0} padding={1} mode="bleed" text={layout.locks.includes(p.key) ? 'Locked' : 'Lock'} aria-pressed={layout.locks.includes(p.key)} onClick={() => steer(toggleLock(layout, p.key, p.seed))} />
+                {p.hand ? (
+                  <>
+                    <Button fontSize={0} padding={1} mode="bleed" text={editKey === p.hand ? 'Editing' : 'Edit'} aria-pressed={editKey === p.hand} onClick={() => setEditKey(editKey === p.hand ? null : p.hand!)} />
+                    <Button fontSize={0} padding={1} mode="bleed" text="Give back" onClick={() => giveBack(p.hand!)} />
+                  </>
+                ) : (
+                  <>
+                    <Button fontSize={0} padding={1} mode="bleed" text="Reshape" disabled={layout.locks.includes(p.key)} onClick={() => steer(reshape(layout, p.key, rand))} />
+                    <Button fontSize={0} padding={1} mode="bleed" text={layout.locks.includes(p.key) ? 'Locked' : 'Lock'} aria-pressed={layout.locks.includes(p.key)} onClick={() => steer(toggleLock(layout, p.key, p.seed))} />
+                    {p.type === 'page' && <Button fontSize={0} padding={1} mode="bleed" text="Take over" onClick={() => takeOverThis(p)} />}
+                  </>
+                )}
               </Flex>
             ))}
           </Flex>
         )}
-        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} />
+        {!phone && edit && editKey && (
+          <Box padding={2}>
+            <HandEditor hand={edit.hand} blocks={blocks} ask={ask} onChange={edit.onChange} onGiveBack={() => giveBack(editKey)} />
+          </Box>
+        )}
+        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} />
       </Box>
     </Flex>
   )

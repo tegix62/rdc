@@ -214,6 +214,7 @@ jobs:
       # client can never fetch a sketch's original, and that the admin side
       # refuses anything without a valid Cloudflare Access JWT.
       - run: node scripts/test-rooms-schema.mjs
+      - run: node scripts/test-rooms-deckdata.mjs
       - run: node scripts/test-rooms-store.mjs
       - run: node scripts/test-rooms-items.mjs
       - run: node scripts/test-rooms-notes.mjs

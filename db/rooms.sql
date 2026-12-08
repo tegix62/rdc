@@ -15,10 +15,13 @@
 CREATE TABLE IF NOT EXISTS room_templates (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE,
-  phases_json TEXT NOT NULL
+  phases_json TEXT NOT NULL,
+  -- Label overrides for rooms made from this template (key -> text); see
+  -- src/lib/rooms/deckData.ts for the keys and their plain defaults.
+  labels_json TEXT NOT NULL DEFAULT '{}'
 );
 INSERT OR IGNORE INTO room_templates (name, phases_json) VALUES
-  ('Brand identity', '["Moodboard & discovery","Rough sketches","Directions","Preliminary","Refinement","Vector","Handoff"]'),
+  ('Brand identity', '["Moodboard & discovery","Rough sketches","Choosing a direction","First designs","Refining","Final artwork","Delivery"]'),
   -- Placeholder until Chris names the video phases.
   ('Video', '["Moodboard & discovery","Handoff"]');
 
@@ -43,7 +46,13 @@ CREATE TABLE IF NOT EXISTS rooms (
   next_number INTEGER NOT NULL DEFAULT 1,
   expires_at TEXT,
   created_at TEXT NOT NULL,
-  closed_at TEXT
+  closed_at TEXT,
+  -- Room decks: label overrides (key -> text) and room-wide deck settings
+  -- (lattice, type, inside, media). Both validated by deckData.ts on write.
+  labels_json TEXT NOT NULL DEFAULT '{}',
+  deck_json TEXT NOT NULL DEFAULT '{}',
+  -- Update numbers, like item numbers, only ever go up.
+  next_update_number INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS room_people (
@@ -80,6 +89,33 @@ CREATE TABLE IF NOT EXISTS room_items (
   caption TEXT,
   deleted INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
+  -- Room decks: the update that shows this item, and the client version's
+  -- pixel size (the layout needs real proportions; sketches are never cropped).
+  update_id INTEGER REFERENCES room_updates(id),
+  width INTEGER,
+  height INTEGER,
+  UNIQUE (room_id, number)
+);
+
+-- ROOM DECKS: one update per check-in. Drafts are Chris's alone; a client sees
+-- an update once it is published. layout_json keeps the seeds and locks Chris
+-- settled on, so the client sees exactly what he published.
+CREATE TABLE IF NOT EXISTS room_updates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id INTEGER NOT NULL REFERENCES rooms(id),
+  phase_id INTEGER NOT NULL REFERENCES room_phases(id),
+  number INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published')),
+  published_at TEXT,
+  date_label TEXT,
+  words TEXT,
+  next TEXT,
+  loom_item_id INTEGER REFERENCES room_items(id),
+  quote_note_id INTEGER REFERENCES room_notes(id),
+  set_source TEXT NOT NULL DEFAULT 'items' CHECK (set_source IN ('items','board')),
+  settings_json TEXT NOT NULL DEFAULT '{}',
+  layout_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
   UNIQUE (room_id, number)
 );
 
@@ -97,7 +133,15 @@ CREATE TABLE IF NOT EXISTS room_notes (
   supersedes_id INTEGER REFERENCES room_notes(id),
   confirmed_by_person_id INTEGER REFERENCES room_people(id),
   confirmed_at TEXT,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  -- Room decks: the update that shows this note; a decision Chris asks as a
+  -- question is answered Yes / No by a client, who can change it until Chris
+  -- marks it addressed or confirmed.
+  update_id INTEGER REFERENCES room_updates(id),
+  is_question INTEGER NOT NULL DEFAULT 0 CHECK (is_question IN (0, 1)),
+  answer TEXT CHECK (answer IN ('yes','no')),
+  answered_by_person_id INTEGER REFERENCES room_people(id),
+  answered_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS room_note_items (

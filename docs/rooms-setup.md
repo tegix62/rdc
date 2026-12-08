@@ -28,7 +28,20 @@ repo folder:
 npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms.sql
 ```
 
-Safe to run again later; it only adds what's missing.
+Safe to run again later; it only adds missing tables. It does **not** add new
+columns to tables that already exist, so:
+
+**If you ran `db/rooms.sql` before 8 December 2026** (before room decks), run
+the upgrade once as well:
+
+```
+npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms-2026-12-08-decks.sql
+```
+
+It adds updates, Yes / No answers, per-room labels and deck settings, and
+renames the Brand identity phases to the plain names unless you had already
+changed them. Running it a second time stops at the first column that already
+exists; nothing is harmed.
 
 ## 3. Your Are.na token (for private moodboards)
 

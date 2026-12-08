@@ -726,7 +726,7 @@ function SettingsPanel({onFail}: {onFail: (e: unknown) => void}) {
           ))}
           <Flex><Button fontSize={1} padding={2} mode="ghost" text="New template" onClick={async () => {
             const name = (await ask('Template name (e.g. Merch drop)'))?.trim()
-            if (name) api('/templates', {method: 'POST', json: {name, phases: ['Moodboard & discovery', 'Handoff']}}).then(setTemplates).catch(onFail)
+            if (name) api('/templates', {method: 'POST', json: {name, phases: ['Moodboard & discovery', 'Delivery']}}).then(setTemplates).catch(onFail)
           }} /></Flex>
         </Stack>
         {saved && <Text size={1} muted>{saved}</Text>}

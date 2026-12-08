@@ -3,6 +3,7 @@
   ones the rest of the rooms code leans on rather than re-checking.
   Usage: node scripts/test-rooms-schema.mjs
 */
+import {readFileSync} from 'node:fs'
 import {fakeD1, ROOMS_SQL, checker} from './lib/fake-d1.mjs'
 const {check, throws, done} = checker()
 const db = fakeD1()
@@ -22,4 +23,41 @@ const t = await db.prepare(`SELECT phases_json FROM room_templates WHERE name='B
 check('Brand identity template seeded with 7 phases', JSON.parse(t.phases_json).length === 7)
 const d = await db.prepare(`SELECT value FROM room_settings WHERE key='disclaimer'`).first('value')
 check('disclaimer seeded verbatim', d === 'Internal deliverable. Property of Rumeau Design Co. For internal process review only; not a final deliverable.')
+// ---- Room decks (2026-12-08): updates, answers, labels, deck settings ----
+const colNames = async (db, table) => (await db.prepare(`SELECT name FROM pragma_table_info('${table}') ORDER BY name`).all()).results.map((r) => r.name)
+const has = async (table, names) => { const c = await colNames(db, table); return names.every((n) => c.includes(n)) }
+check('room_updates has its columns', await has('room_updates', ['id', 'room_id', 'phase_id', 'number', 'status', 'published_at', 'date_label', 'words', 'next', 'loom_item_id', 'quote_note_id', 'set_source', 'settings_json', 'layout_json', 'created_at']))
+const ph = await db.prepare(`INSERT INTO room_phases (room_id, name, position, status) VALUES (1,'P',0,'current') RETURNING id`).first()
+const upd = (status, src, n) => db.prepare(`INSERT INTO room_updates (room_id, phase_id, number, status, set_source, created_at) VALUES (1,?,?,?,?,?)`).bind(ph.id, n, status, src, now).run()
+check("update status 'live' rejected", await throws(() => upd('live', 'items', 1)))
+check("update set_source 'x' rejected", await throws(() => upd('draft', 'x', 1)))
+await upd('draft', 'items', 1)
+check('duplicate update number in a room rejected', await throws(() => upd('draft', 'items', 1)))
+const u = await db.prepare(`SELECT * FROM room_updates WHERE number = 1`).first()
+check('update defaults: draft, items, {} settings and layout', u.status === 'draft' && u.set_source === 'items' && u.settings_json === '{}' && u.layout_json === '{}')
+check('rooms has labels_json, deck_json, next_update_number', await has('rooms', ['labels_json', 'deck_json', 'next_update_number']))
+const r1 = await db.prepare(`SELECT labels_json, deck_json, next_update_number FROM rooms WHERE id = 1`).first()
+check('room defaults {} {} 1', r1.labels_json === '{}' && r1.deck_json === '{}' && r1.next_update_number === 1)
+check('room_items has update_id, width, height', await has('room_items', ['update_id', 'width', 'height']))
+check('room_notes has update_id, is_question, answer, answered_by_person_id, answered_at', await has('room_notes', ['update_id', 'is_question', 'answer', 'answered_by_person_id', 'answered_at']))
+check('room_templates has labels_json', await has('room_templates', ['labels_json']))
+const note = (answer) => db.prepare(`INSERT INTO room_notes (room_id, kind, source, body, answer, created_at) VALUES (1,'decision','call','Q?',?,?)`).bind(answer, now).run()
+check("answer 'maybe' rejected", await throws(() => note('maybe')))
+await note('yes')
+check('is_question defaults to 0', (await db.prepare(`SELECT is_question FROM room_notes WHERE answer = 'yes'`).first('is_question')) === 0)
+const phases = JSON.parse((await db.prepare(`SELECT phases_json FROM room_templates WHERE name='Brand identity'`).first('phases_json')))
+check('Brand identity uses the plain phase names', phases.join('|') === 'Moodboard & discovery|Rough sketches|Choosing a direction|First designs|Refining|Final artwork|Delivery')
+
+const OLD = readFileSync(new URL('./fixtures/rooms-2026-12-03.sql', import.meta.url), 'utf8')
+const UP = readFileSync(new URL('../db/rooms-2026-12-08-decks.sql', import.meta.url), 'utf8')
+const fresh = fakeD1()
+const old = fakeD1(OLD + '\n' + UP)
+const tables = (await fresh.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).all()).results.map((r) => r.name)
+let same = true
+for (const t of tables) if ((await colNames(fresh, t)).join() !== (await colNames(old, t)).join()) { same = false; console.log('  differs:', t) }
+check('upgrade matches fresh', same && tables.includes('room_updates'))
+const oldPh = JSON.parse(await old.prepare(`SELECT phases_json FROM room_templates WHERE name='Brand identity'`).first('phases_json'))
+check('upgrade renames the untouched default phases', oldPh[2] === 'Choosing a direction')
+const custom = fakeD1(OLD + `\nUPDATE room_templates SET phases_json = '["Mine"]' WHERE name = 'Brand identity';\n` + UP)
+check('upgrade keeps phases Chris already changed', (await custom.prepare(`SELECT phases_json FROM room_templates WHERE name='Brand identity'`).first('phases_json')) === '["Mine"]')
 done()

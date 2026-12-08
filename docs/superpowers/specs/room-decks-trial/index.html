@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room deck trial</title>
+<meta name="claude:search" content="A throwaway trial of a client room set as a few dense presentation pages: each report packs its words, video, sketch set, decisions and next step into frames built on a modular typographic grid. Flip sideways or scroll down, see every frame on a contact sheet, redeal, reshape or lock frames, and try media rows of one to four pieces. Black, white and navy, hard edges, placeholder sketches.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;700&family=Inter+Tight:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a studio's report to a client: direct, full pages, few of them.
+   IDEA: a modular grid (the lattice's columns x three module rows) that every box covers whole, dealt by chance and rules.
+   PICTURE: the page itself: words, video, sketches, decisions packed onto the modules; navy panels as the loud parts.
+   COLOUR and TYPE: the site's own: white, ink, navy; Inter Tight and Gothic A1.
+   LAYOUT: a frame is 62 x 35 units: 2-unit margins, a label strip, a 58 x 28 field of modules (8-unit rows, 2-unit gutters). */
+:root { --navy:#002885; --ink:#1a1a1a; --gray:#666; --stand:#c9c9c9; --bg:#fff; --page:#e6e6e6;
+  --head:'Inter Tight',system-ui,sans-serif; --body:'Gothic A1',system-ui,sans-serif; color-scheme:light; }
+* { box-sizing:border-box; min-width:0; }
+html,body { margin:0; background:var(--page); color:var(--ink); font:400 14px/1.4 var(--body); overflow-x:clip; }
+button { font:inherit; color:inherit; cursor:pointer; border-radius:0; }
+button:focus-visible { outline:2px solid var(--navy); outline-offset:1px; }
+.bar { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:end; padding:8px 12px; background:var(--bg); border-bottom:1px solid var(--ink); position:sticky; top:0; z-index:20; }
+.bar h1 { margin:0; font:700 15px/1.2 var(--head); }
+.bar .sub { font-size:12px; color:var(--gray); }
+.ctl { display:grid; gap:2px; font:500 11px/1.2 var(--head); color:var(--gray); }
+.ctl input[type=range] { width:140px; accent-color:var(--navy); margin:6px 0 0; }
+.ctl output { color:var(--ink); font-weight:600; }
+.row { display:flex; }
+.btn { border:1px solid var(--ink); background:var(--bg); padding:7px 10px; font:600 13px/1.1 var(--head); min-height:34px; }
+.row .btn + .btn { margin-left:-1px; }
+.btn.on { background:var(--ink); color:#fff; }
+.btn.go { background:var(--navy); border-color:var(--navy); color:#fff; }
+.wrap { padding:12px; max-width:1400px; margin:0 auto; }
+.reel { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; gap:12px; }
+.reel > .slot { flex:0 0 100%; scroll-snap-align:center; display:flex; justify-content:center; }
+.reel .fr { width:min(100%, calc((100vh - 200px) * 62 / 35)); }
+.down { display:grid; gap:12px; justify-items:center; }
+.down .fr { width:min(100%, 1240px); }
+.down .tools { display:flex; gap:8px; width:min(100%,1240px); justify-content:flex-end; margin:-6px 0 4px; }
+.under { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center; padding:10px 0; }
+.under .pos { font:600 13px/1 var(--head); min-width:70px; text-align:center; }
+.sheet h2 { margin:14px 0 6px; font:600 13px/1.2 var(--head); }
+.sheet h2 span { color:var(--gray); font-weight:500; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:8px; }
+.grid .it { display:block; cursor:pointer; }
+.grid .it .fr * { pointer-events:none; }
+.grid .it:focus-visible { outline:2px solid var(--navy); outline-offset:1px; }
+.grid .it .cap { font:500 11px/1.3 var(--head); color:var(--gray); padding-top:3px; display:flex; justify-content:space-between; gap:6px; }
+.grid .it.lk .cap b { color:var(--ink); }
+.note { font-size:12px; color:var(--gray); padding:6px 0 0; }
+/* THE FRAME: everything in --u, a 62nd of its width, so a slide and its thumbnail are the same drawing */
+.fr { position:relative; aspect-ratio:62/35; container-type:inline-size; background:var(--bg); color:var(--ink); overflow:hidden; border:1px solid var(--ink); }
+.fr { --u:calc(100cqw / 62); --S:calc(var(--u) * .75); --L:calc(var(--u) * 2); --D:calc(var(--u) * 6.5); }
+.fr.two { --D:var(--L); }
+.fr.loud { background:var(--navy); color:#fff; } .fr.loud.ink { background:var(--ink); }
+.fr > * { position:absolute; margin:0; }
+.fr .s { font:500 var(--S)/var(--u) var(--head); white-space:nowrap; }
+.fr .t { font:400 var(--S)/var(--u) var(--body); column-gap:calc(var(--u) * 2); hyphens:auto; text-wrap:pretty; }
+.fr .t p { margin:0 0 var(--u); } .fr .t p:last-child { margin:0; }
+.fr .h { font:700 var(--L)/calc(var(--u) * 2.5) var(--head); letter-spacing:-.02em; text-wrap:balance; }
+.fr .d { font:700 var(--D)/calc(var(--D) * .92) var(--head); letter-spacing:-.035em; text-wrap:balance; }
+.fr.two .d { line-height:calc(var(--u) * 2.5); letter-spacing:-.02em; }
+.fr .rule { height:1px; background:currentColor; }
+.fr .panel { background:var(--navy); } .fr .panel.ink { background:var(--ink); }
+.fr .strip { display:contents; }
+.fr .strip > * { position:absolute; top:var(--u); }
+.fr .strip button { border:0; background:none; padding:0; font:500 var(--S)/var(--u) var(--head); color:inherit; cursor:pointer; }
+.fr .strip .now { border-bottom:1px solid currentColor; }
+.fr .dim { color:var(--gray); } .fr.loud .dim { color:#9fb0d9; }
+.fr .cell { border:1px solid var(--ink); background:var(--bg); padding:0; display:grid; place-items:center; cursor:zoom-in; }
+.fr .cell i { display:block; background:var(--stand); }
+.fr .pc { background:var(--stand); border:1px solid var(--ink); padding:0; cursor:zoom-in; }
+.fr :is(.cell, .pc) b { position:absolute; left:0; top:0; background:var(--bg); color:var(--ink); border-right:1px solid var(--ink); border-bottom:1px solid var(--ink); font:600 var(--S)/1 var(--head); padding:calc(var(--u)*.15) calc(var(--u)*.25); }
+.fr :is(.cell, .pc).pick b { background:var(--navy); color:#fff; }
+.fr :is(.cell, .pc):focus-visible { outline:2px solid var(--navy); outline-offset:1px; z-index:2; }
+.fr .vid { background:var(--stand); border:1px solid var(--ink); display:grid; place-items:center; }
+.fr .vid i { font:600 var(--S)/1 var(--head); font-style:normal; border:1px solid var(--ink); background:var(--bg); padding:calc(var(--u)*.4) calc(var(--u)*.6); }
+.fr .st { font:600 var(--S)/var(--u) var(--head); display:block; } .fr .st.wait { color:var(--navy); }
+.fr .ok { border:1px solid var(--navy); border-bottom:calc(var(--u)*.2) solid #001c5e; background:var(--navy); color:#fff; font:600 var(--S)/1 var(--head); padding:calc(var(--u)*.3) calc(var(--u)*.7); margin:calc(var(--u)*.3) 0 0; cursor:pointer; }
+.fr .ok.armed { background:#fff; color:var(--navy); }
+.fr .ph { display:grid; grid-template-columns:calc(var(--u)*2.5) 1fr auto; column-gap:var(--u); border-top:1px solid currentColor; padding-top:calc(var(--u)*.2); }
+.fr .ph.up { color:var(--gray); border-color:var(--stand); } .fr .ph.cur { color:var(--navy); }
+.fr .slotm { background:var(--bg); border:1px solid var(--ink); display:grid; place-items:center; padding:0; cursor:zoom-in; }
+.fr .slotm.bleed { background:var(--stand); border:0; }
+.fr .slotm i { display:block; background:var(--stand); } .fr .slotm.bleed i { background:#b3b3b3; }
+.fr .slotm b { position:absolute; left:0; bottom:0; background:var(--bg); color:var(--ink); border-top:1px solid var(--ink); border-right:1px solid var(--ink); font:600 var(--S)/1.3 var(--head); padding:calc(var(--u)*.3) calc(var(--u)*.4); text-align:left; }
+.fr .ln { inset:0; pointer-events:none; z-index:5; }
+.fr .ln i { position:absolute; border:1px solid #e8431f; }
+.stage { position:fixed; inset:0; z-index:40; background:var(--page); display:grid; place-items:center; padding:12px; }
+.stage .box { width:min(100%, calc((100vh - 90px) * 62 / 35)); }
+.stage .big { position:absolute; background:var(--stand); border:1px solid var(--ink); }
+/* THE PHONE: its own grid (the Mobile lattice read at phone size: a 28-unit field in 2 or 3 columns, 2-unit gutters, 2-unit margins),
+   type sized for the hand, one scroll per room, a sticky strip on top */
+.dev { width:390px; height:780px; margin:0 auto; border:1px solid var(--ink); background:var(--bg); position:relative; overflow:hidden; container-type:inline-size; } /* the units measure the phone, not the window */
+.dev.native { width:100%; height:calc(100dvh - 0px); border:0; }
+.ph-scroll { position:absolute; inset:0; overflow-y:auto; container-type:inline-size; overscroll-behavior:contain; }
+.ph { --u:calc(100cqw / 32); --S:calc(var(--u) * 1.15); --L:calc(var(--u) * 2); --D:calc(var(--u) * 4); color:var(--ink); font:400 var(--S)/calc(var(--u)*1.5) var(--body); }
+.ph.two { --D:var(--L); }
+.pbar { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--ink); display:grid; grid-template-columns:1fr auto; gap:calc(var(--u)*.5) var(--u); padding:var(--u) calc(var(--u)*2); font:500 var(--S)/calc(var(--u)*1.5) var(--head); }
+.pbar .ph-now { color:var(--gray); }
+.pbar button { border:0; background:none; padding:0; font:inherit; text-align:right; }
+.pbar .wait { color:var(--navy); }
+.pbar .menu { border:1px solid var(--ink); padding:calc(var(--u)*.3) calc(var(--u)*.8); min-height:36px; }
+.prep { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); column-gap:calc(var(--u)*2); row-gap:calc(var(--u)*2); padding:calc(var(--u)*2); }
+.prep > * { min-width:0; }
+.c6 { grid-column:span 6; } .c3 { grid-column:span 3; } .c2 { grid-column:span 2; } .c4 { grid-column:span 4; }
+.ph .pcover { margin:calc(var(--u)*-2) calc(var(--u)*-2) 0; padding:calc(var(--u)*2); min-height:calc(var(--u)*34); display:flex; flex-direction:column; justify-content:space-between; gap:calc(var(--u)*2); background:var(--navy); color:#fff; }
+.ph .pcover.ink { background:var(--ink); }
+.ph .pd { font:700 var(--D)/calc(var(--D)*.95) var(--head); letter-spacing:-.03em; text-wrap:balance; margin:0; }
+.ph .ph2 { font:700 var(--L)/calc(var(--u)*2.5) var(--head); letter-spacing:-.02em; text-wrap:balance; margin:0 0 var(--u); }
+.ph .pl { font:500 var(--S)/calc(var(--u)*1.5) var(--head); margin:0; }
+.ph p { margin:0 0 calc(var(--u)*1.5); hyphens:auto; text-wrap:pretty; } .ph p:last-child { margin-bottom:0; }
+.ph .pvid { aspect-ratio:16/9; background:var(--stand); border:1px solid var(--ink); display:grid; place-items:center; font:600 var(--S)/1 var(--head); }
+.ph .pset { display:grid; gap:var(--u); }
+.ph .pset .cell, .ph .pset .pc, .ph .pmed { position:relative; border:1px solid var(--ink); background:var(--bg); padding:0; display:grid; place-items:center; cursor:zoom-in; aspect-ratio:4/3; }
+.ph .pset .cell i, .ph .pmed i { display:block; background:var(--stand); }
+.ph .pset b, .ph .pmed b, .ph .pclu b { position:absolute; left:0; top:0; background:var(--bg); border-right:1px solid var(--ink); border-bottom:1px solid var(--ink); font:600 var(--S)/1 var(--head); padding:calc(var(--u)*.25) calc(var(--u)*.35); }
+.ph .pick b { background:var(--navy); color:#fff; }
+.ph .pclu { position:relative; }
+.ph .pclu .pc { position:absolute; aspect-ratio:auto; background:var(--stand); }
+.ph .pnext { background:var(--navy); color:#fff; padding:calc(var(--u)*1.5); display:flex; flex-direction:column; justify-content:space-between; gap:calc(var(--u)*2); min-height:calc(var(--u)*14); }
+.ph .pnext.ink { background:var(--ink); }
+.ph .prow { display:grid; grid-template-columns:calc(var(--u)*2.5) 1fr auto; column-gap:var(--u); border-top:1px solid currentColor; padding:calc(var(--u)*.25) 0; }
+.ph .prow.up { color:var(--gray); border-color:var(--stand); } .ph .prow.cur { color:var(--navy); }
+.ph .pdec { border-top:1px solid var(--ink); padding-top:calc(var(--u)*.5); margin-top:var(--u); }
+.ph .pdec .st { display:block; font:600 var(--S)/calc(var(--u)*1.5) var(--head); } .ph .pdec .st.wait { color:var(--navy); }
+.ph .ok { border:1px solid var(--navy); border-bottom:4px solid #001c5e; background:var(--navy); color:#fff; font:600 var(--S)/1 var(--head); padding:10px 16px; margin-top:var(--u); min-height:44px; }
+.ph .ok.armed { background:#fff; color:var(--navy); }
+.ph .pend { grid-column:span 6; border-top:1px solid var(--ink); padding-top:var(--u); color:var(--gray); font:500 var(--S)/calc(var(--u)*1.5) var(--head); }
+.ph-over { position:absolute; inset:0; z-index:10; background:var(--bg); overflow-y:auto; container-type:inline-size; }
+.ph-over .in { padding:calc(var(--u)*2); display:grid; gap:calc(var(--u)*1.5); }
+.ph-over .x { justify-self:end; border:1px solid var(--ink); background:var(--bg); min-height:40px; padding:0 14px; font:600 15px/1 var(--head); }
+.ph-over .rp { border:0; border-top:1px solid var(--ink); background:none; text-align:left; padding:calc(var(--u)*.8) 0; display:grid; grid-template-columns:calc(var(--u)*3) 1fr auto; gap:var(--u); font:500 var(--S)/calc(var(--u)*1.5) var(--head); }
+.ph-over .rp.up { color:var(--gray); }
+.ph-over .bigsk { display:grid; place-items:center; border:1px solid var(--ink); aspect-ratio:1; }
+.ph-over .bigsk i { display:block; background:var(--stand); }
+.ph-over .acts { display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:var(--u); }
+.ph-over .acts button { min-height:48px; border:1px solid var(--ink); background:var(--bg); font:600 15px/1 var(--head); }
+.ph-over .acts .on { background:var(--navy); border-color:var(--navy); color:#fff; }
+.native-top { display:none; }
+.ok.no { background:var(--bg); color:var(--navy); border-bottom-color:var(--navy); }
+.fr .ok + .ok, .ph .ok + .ok { margin-left:calc(var(--u)*.5); }
+.ph .pq { font:600 var(--S)/calc(var(--u)*1.5) var(--head); margin-bottom:calc(var(--u)*.5); }
+.ph .ok { min-width:calc(var(--u)*7); }
+.lnk { border:0; background:none; padding:0; font:inherit; color:var(--navy); text-decoration:underline; text-underline-offset:.15em; cursor:pointer; }
+/* RULES OFF: no hairlines across the page; space does the separating. Boxes round sketches and the current-phase underline stay. */
+.norules .fr .rule { visibility:hidden; }
+.norules .fr .ph { border-top:0; padding-top:calc(var(--u)*.2); }
+.norules .pbar { border-bottom:0; padding-bottom:calc(var(--u)*1.5); }
+.norules .ph .prow { border-top:0; padding:calc(var(--u)*.15) 0; }
+.norules .ph .pdec { border-top:0; padding-top:0; margin-top:calc(var(--u)*2); }
+.norules .ph .pend { border-top:0; padding-top:calc(var(--u)*2); }
+.norules .ph-over .rp { border-top:0; padding:calc(var(--u)*.5) 0; }
+@media (max-width:700px) { .dev { width:100%; } .wrap:has(.dev) { padding-left:0; padding-right:0; }  .bar { position:static; } .reel .fr { width:100%; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div><h1>Room deck trial</h1><div class="sub">Throwaway. Sample room from the rooms demo; grey stands in for sketches.</div></div>
+  <div class="ctl">Device<div class="row" id="dv"></div></div>
+  <div class="ctl">View<div class="row" id="vw"></div></div>
+  <div class="ctl">Flow<div class="row" id="fl"></div></div>
+  <div class="ctl">Lattice<div class="row" id="lt"></div></div>
+  <div class="ctl">Type<div class="row" id="ty"></div></div>
+  <div class="ctl">Inside a set<div class="row" id="ins"></div></div>
+  <div class="ctl">Media row<div class="row" id="mr"></div></div>
+  <label class="ctl">Sketches this report <output id="oN"></output><input type="range" id="N" min="3" max="100" value="36"></label>
+  <div class="ctl">&nbsp;<div class="row"><button class="btn" id="lines">Lines</button><button class="btn" id="rules">Rules</button></div></div>
+  <div class="ctl">&nbsp;<button class="btn go" id="deal">Deal</button></div>
+</div>
+<div class="wrap" id="out"></div>
+<script>
+{
+/* ---------- the room: sample content from the rooms demo's Halfmoon Coffee ---------- */
+const ROOM = {
+  company: 'Halfmoon Coffee',
+  phases: ['Moodboard & discovery', 'Rough sketches', 'Choosing a direction', 'First designs', 'Refining', 'Final artwork', 'Delivery'], // every name here and every label is the designer's to rewrite per project
+  reports: [
+    { n: 1, phase: 0, date: 'Nov 18',
+      words: ['On our call you said: honest, warm, like an old 1950s coffee counter. Not cute.', 'These are pictures I collected to match that. Tap the ones that feel like you.'],
+      tiles: Array.from({length: 12}, (_, i) => ({id: 'M' + (i + 1)})), tileWord: 'Pictures', board: true,
+      decisions: [{body: 'Go with the old coffee-tin look (M3, M7, M12). No mascot.', state: 'Agreed Nov 20'}],
+      next: 'First sketches arrive Dec 4.' },
+    { n: 2, phase: 1, date: 'Dec 4',
+      words: ['Here are my first sketches. They build on the coffee tins you liked (M3, M7, M12).', 'Tap the ones you like and press Pick, or just text me the numbers. Nothing is final yet.'],
+      loom: 'A 6-minute video of me walking you through them', tiles: [], tileWord: 'Sketches',
+      quote: {body: 'Really into #9 and #14. Could #20 work as a cup sleeve?', who: 'Jordan'},
+      decisions: [{body: 'The name will be hand-drawn. A simpler font is used only when it is very small.', state: 'Agreed Dec 1'},
+                  {body: 'Should the half-moon be its own separate badge, apart from the name?', state: 'wait'}],
+      scope: {body: 'Can we add a holiday version for the cups?', note: 'My answer: yes, as an extra. It costs $450 and adds 4 days.'},
+      next: 'Pick up to 3 sketches you like by Friday. The week after, I will develop 3 of them further.' },
+  ],
+};
+const RATIOS = [1, 4 / 3, 3 / 4, 3 / 2, 1, 4 / 5, 1, 5 / 4];
+const ratio = (id) => RATIOS[[...String(id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7) % RATIOS.length];
+const setCount = (n) => { ROOM.reports[1].tiles = Array.from({length: n}, (_, i) => ({id: String(i + 1)})) };
+
+/* ---------- the modular grid: lattice columns (src/lib/layout/lattices.ts) x three module rows ---------- */
+const LAT = {
+  six: {cols: [0, 10, 20, 30, 40, 50].map((s) => ({s, w: 8})), groups: [[0], [1], [2], [3], [4], [5]]},
+  /* Rail's narrow first track never stands alone: it is the hanging margin of whatever starts in the second */
+  rail: {cols: [[0, 4], [6, 12], [20, 8], [30, 8], [40, 8], [50, 8]].map(([s, w]) => ({s, w})), groups: [[0, 1], [2], [3], [4], [5]]},
+};
+const M = 2, ROWS = [5, 15, 25], RH = 8; // margin; module row tops and height: the field runs 5 to 33
+const lat = () => LAT[S.lat];
+function rect(g0, g1, r0, r1) {
+  const c = lat().cols, gs = lat().groups, a = gs[g0][0], b = gs[g1][gs[g1].length - 1];
+  return {x: M + c[a].s, w: c[b].s + c[b].w - c[a].s, y: ROWS[r0], h: ROWS[r1] + RH - ROWS[r0], g0, g1, r0, r1, rail: S.lat === 'rail' && g0 === 0};
+}
+
+/* ---------- state ---------- */
+let S = {device: innerWidth < 700 ? 'phone' : 'desk', view: 'present', flow: 'side', lat: 'six', type: 'display', inside: 'mixed', media: 2, lines: false, rules: false, seed: 11, at: 0, n: 36};
+try { Object.assign(S, JSON.parse(localStorage.getItem('deck-trial-3') || '{}')) } catch (e) {}
+if (innerWidth < 700) S.device = 'phone';
+const save = () => { try { const {at, ...k} = S; localStorage.setItem('deck-trial-3', JSON.stringify(k)) } catch (e) {} };
+const seeds = new Map(), locks = new Set(); // page key (report:index) -> its seed; locked keys keep theirs through a Deal
+const answers = new Map(), confirmed = new Set(), picked = new Set(['2:9', '2:14', '1:M3', '1:M7', '1:M12']);
+let armed = null, stage = null, frames = [];
+
+const rng = (seed) => { let a = seed >>> 0 || 1; return () => { a ^= a << 13; a ^= a >>> 17; a ^= a << 5; return (a >>> 0) / 4294967296 } };
+const pick = (r, xs) => xs[Math.floor(r() * xs.length)];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+const nn = (n) => String(n).padStart(2, '0');
+const box = (x, y, w, h) => `left:calc(var(--u)*${x});top:calc(var(--u)*${y});width:calc(var(--u)*${w});${h != null ? `height:calc(var(--u)*${h});` : ''}`;
+const seedOf = (key) => { if (!seeds.has(key)) seeds.set(key, Math.floor(rng(S.seed * 104729 + [...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1e9, 7))() * 1e9)); return seeds.get(key) };
+
+/* ---------- how much text needs (Gothic A1 at --S: about 0.455em a character) ---------- */
+const cpl = (w) => Math.max(1, Math.floor(w / (0.455 * 0.75)));
+const linesOf = (txt, w) => Math.ceil(txt.length / cpl(w));
+const headH = (txt, w) => 2.5 * Math.ceil(txt.length / Math.max(1, Math.floor(w / (0.52 * 2)))) + .5;
+const parasH = (ps, w) => ps.reduce((a, p) => a + linesOf(p, w), 0) + (ps.length - 1);
+
+/* ---------- what each piece needs of a region, in units; null when it does not fit or would leave it sparse ---------- */
+function need(p, R) {
+  const rep = p.rep, bw = R.rail ? R.w - 6 : R.w;
+  if (p.kind === 'words') { if (R.w < 18) return null; const ncol = bw >= 38 ? 2 : 1; const h = headH(ROOM.phases[rep.phase], R.w) + Math.ceil(parasH(rep.words, (bw - 2 * (ncol - 1)) / ncol) / ncol) + 1; return h <= R.h && h >= R.h * .3 ? {h} : null }
+  if (p.kind === 'video') { if (R.w < 18 || R.h < 8) return null; const w = Math.min(R.w, (R.h - 2) * 16 / 9); return w >= R.w * .55 ? {w} : null }
+  if (p.kind === 'decisions') { if (R.w < 18) return null; let h = 3; for (const d of rep.decisions) h += 1 + linesOf(d.body, bw) + (d.state === 'wait' && !confirmed.has(d.body) ? 2 : 0) + 1; if (rep.scope) h += 2 + linesOf(rep.scope.body, bw) + linesOf(rep.scope.note, bw); return h <= R.h && h >= R.h * .35 ? {h} : null }
+  if (p.kind === 'progress') { if (R.w < 18 || R.h < 18) return null; return {h: 17} }
+  if (p.kind === 'next') { if (R.w < 18) return null; return {h: R.h} }
+  if (p.kind === 'quote') { if (R.w < 18) return null; const h = Math.ceil(rep.quote.body.length / Math.floor(R.w / 1.05)) * 2.5 + 2; return h <= R.h && h >= R.h * .3 ? {h} : null }
+  return null;
+}
+/* a sketch set in a region: cells on the lattice columns (one, two or three a column), or a cluster */
+function setFit(R, left, mode) {
+  if (R.w < 8) return null;
+  const c = lat().cols, gs = lat().groups, cols = [];
+  for (let g = R.g0; g <= R.g1; g++) for (const ci of gs[g]) if (!(R.rail && ci === 0)) cols.push(c[ci]);
+  if (mode === 'cluster') { const cap = Math.max(4, Math.floor(R.w * R.h / 40)); const take = Math.min(left, cap); return take < left || take / cap >= .45 || left <= 4 ? {cap, take, mode} : null }
+  const size = (k) => { const tw = (8 - (k - 1)) / k, th = tw * 3 / 4, gap = k === 1 ? 2 : 1;
+    const per = cols.reduce((a, col) => a + Math.floor((col.w + 1) / (tw + 1)), 0), rows = Math.floor((R.h + gap) / (th + gap)), cap = per * rows;
+    return {k, tw, th, gap, cols, per, rows, cap, take: Math.min(left, cap), mode} };
+  let best = [1, 2, 3].map(size).find((o) => o.cap >= left && o.cap > 0); // the biggest cells that hold what is left
+  if (!best) best = size(2); // else it spills on, at the middle size
+  if (!best.cap) return null;
+  if (best.take < left) return best; // spills on: fills its region
+  return best.take / best.cap >= .55 || left <= 4 ? best : null; // ends here, but never as a sparse region
+}
+
+/* ---------- a guillotine split of the field into k regions, on module lines ---------- */
+function split(r, g0, g1, r0, r1, k) {
+  if (k === 1) return [[g0, g1, r0, r1]];
+  const opts = [];
+  for (let g = g0; g < g1; g++) opts.push(['g', g]);
+  for (let w = r0; w < r1; w++) opts.push(['r', w]);
+  if (!opts.length) return null;
+  const [d, at] = pick(r, opts);
+  const A = d === 'g' ? [g0, at, r0, r1] : [g0, g1, r0, at], B = d === 'g' ? [at + 1, g1, r0, r1] : [g0, g1, at + 1, r1];
+  const area = (q) => (q[1] - q[0] + 1) * (q[3] - q[2] + 1);
+  const k1 = Math.max(1, Math.min(k - 1, Math.round(k * area(A) / (area(A) + area(B)))));
+  if (area(A) < k1 || area(B) < k - k1) return null;
+  const a = split(r, ...A, k1), b = split(r, ...B, k - k1);
+  return a && b ? a.concat(b) : null;
+}
+const perms = (xs) => xs.length <= 1 ? [xs] : xs.flatMap((x, i) => perms(xs.filter((_, j) => j !== i)).map((p) => [x, ...p]));
+
+/* ---------- a report: a cover, then pages packed full, with a media row of the picks after the set ---------- */
+function compose(rep) {
+  const out = [{type: 'cover', rep, key: `${rep.n}:0`}];
+  const mode = S.inside !== 'mixed' ? S.inside : rep.board ? 'cluster' : pick(rng(seedOf(`${rep.n}:mode`)), ['grid', 'grid', 'cluster']);
+  const order = [rep.loom && 'video', 'words', 'set', rep.quote && 'quote', 'decisions', 'progress', 'next'].filter(Boolean);
+  const setAt = order.indexOf('set');
+  let left = rep.tiles.length, from = 0, guard = 0;
+  const pending = order.filter((k) => k !== 'set');
+  while ((pending.length || left > 0) && guard++ < 30) {
+    const key = `${rep.n}:${out.length}`, r = rng(seedOf(key)), ng = lat().groups.length;
+    let placed = null;
+    for (let j = Math.min(4, pending.length); j >= 0 && !placed; j--) {
+      const chosen = pending.slice(0, j), withSet = left > 0, k = j + (withSet ? 1 : 0);
+      if (!k) break;
+      const after = chosen.some((c) => order.indexOf(c) > setAt);
+      for (let tries = 0; tries < 160 && !placed; tries++) {
+        const parts = split(r, 0, ng - 1, 0, 2, k); if (!parts) continue;
+        const regions = parts.map((q) => rect(...q)), items = withSet ? [...chosen, 'set'] : chosen;
+        for (const pm of perms(regions.map((_, i) => i)).sort(() => r() - .5).slice(0, 24)) {
+          let ok = true; const lay = [];
+          for (let i = 0; i < items.length && ok; i++) {
+            const R = regions[pm[i]], kind = items[i];
+            const f = kind === 'set' ? setFit(R, left, mode) : need({kind, rep}, R);
+            if (!f) ok = false; else lay.push({p: {kind, rep}, R, f, from});
+          }
+          /* a piece that comes after the set may share its page only where the set ends */
+          if (ok && withSet && after && lay.find((l) => l.p.kind === 'set').f.take < left) ok = false;
+          if (ok) { placed = lay; break }
+        }
+      }
+    }
+    if (!placed) { // alone on a page, whatever it takes
+      const R = rect(0, ng - 1, 0, 2);
+      placed = left > 0 ? [{p: {kind: 'set', rep}, R, f: setFit(R, left, mode) || setFit(R, left, 'cluster') || {cap: left, take: left, mode: 'cluster'}, from}] : [{p: {kind: pending[0], rep}, R, f: {h: R.h, w: R.w}}];
+    }
+    for (const l of placed) { if (l.p.kind === 'set') { from += l.f.take; left -= l.f.take } else pending.splice(pending.indexOf(l.p.kind), 1) }
+    out.push({type: 'page', rep, key, lay: placed});
+    if (left <= 0 && S.media && placed.some((l) => l.p.kind === 'set')) out.push({type: 'media', rep, key: `${rep.n}:m`});
+  }
+  return out;
+}
+function deal() { frames = ROOM.reports.flatMap(compose) }
+
+/* ---------- drawing ---------- */
+const yn = (q) => `<span class="yn"><button class="ok" data-ans="Yes" data-q="${esc(q)}">Yes</button> <button class="ok no" data-ans="No" data-q="${esc(q)}">No</button></span>`;
+const waiting = () => ROOM.reports.flatMap((r) => r.decisions).filter((d) => d.state === 'wait' && !confirmed.has(d.body)).length;
+function strip(fr, i) {
+  const rep = fr.rep, c = lat().cols, reps = frames.filter((x) => x.rep === rep), first = frames.indexOf(reps[0]), wait = waiting();
+  const phases = ROOM.phases.map((p, k) => {
+    const has = ROOM.reports.find((x) => x.phase === k), label = k === rep.phase ? `${nn(k + 1)} ${p}` : nn(k + 1);
+    return has ? `<button data-go="${ROOM.reports.indexOf(has)}" class="${k === rep.phase ? 'now' : ''}">${esc(label)}</button>` : `<span class="dim">${esc(label)}</span>`;
+  }).join('&ensp;');
+  const x = (ci) => M + c[ci].s, npk = [...picked].filter((k) => k.startsWith(rep.n + ':')).length;
+  return `<div class="strip"><span class="s" style="left:calc(var(--u)*${M})">${esc(ROOM.company)}</span>
+    <span class="s" style="left:calc(var(--u)*${x(S.lat === 'rail' ? 2 : 1)})">${phases}</span>
+    <span class="s" style="left:calc(var(--u)*${x(c.length - 3)})">You picked ${npk}</span>
+    <button class="s" data-sheet style="left:calc(var(--u)*${x(c.length - 2)})">Update ${rep.n} · page ${i - first + 1} of ${reps.length}</button>
+    ${wait ? `<button class="s" data-wait style="left:calc(var(--u)*${x(c.length - 1)})">${wait === 1 ? '1 question' : wait + ' questions'} for you</button>` : `<span class="s dim" style="left:calc(var(--u)*${x(c.length - 1)})">Nothing needed from you</span>`}
+  </div><div class="rule" style="${box(M, 2.5, 58)}"></div>`;
+}
+function cell(rep, t, x, y, w, h) {
+  const a = ratio(t.id), fit = a > w / h ? {w: w * .86, h: w * .86 / a} : {w: h * .86 * a, h: h * .86};
+  return `<button class="cell${picked.has(`${rep.n}:${t.id}`) ? ' pick' : ''}" data-tile="${rep.n}:${esc(t.id)}" style="${box(x, y, w, h)}" aria-label="Sketch ${esc(t.id)}"><i style="width:calc(var(--u)*${fit.w});height:calc(var(--u)*${fit.h})"></i><b>${esc(t.id)}</b></button>`;
+}
+/* the cluster: centred rows on a lens, widest through the middle, each row one height, pieces at their own proportions */
+function cluster(ts, W, H, g) {
+  let best = null;
+  for (let R = 1; R <= 10; R++) {
+    const lens = (k) => 1 - .28 * Math.pow((k - (R - 1) / 2) / Math.max(1, R / 2), 2);
+    let lo = .5, hi = H;
+    for (let it = 0; it < 28; it++) {
+      const h = (lo + hi) / 2, rows = [[]]; let ws = 0, ok = true;
+      for (const t of ts) { const w = h * ratio(t.id); if (rows.at(-1).length && ws + g + w > W * lens(rows.length - 1)) { if (rows.length === R) { ok = false; break } rows.push([]); ws = 0 } rows.at(-1).push(t); ws += (rows.at(-1).length > 1 ? g : 0) + w }
+      if (ok && rows.length * h + (rows.length - 1) * g <= H) { lo = h; if (!best || h > best.h) best = {h, rows} } else hi = h;
+    }
+  }
+  const {h, rows} = best, out = [], total = rows.length * h + (rows.length - 1) * g;
+  rows.forEach((row, k) => { const rw = row.reduce((a, t) => a + h * ratio(t.id), 0) + (row.length - 1) * g; let x = (W - rw) / 2; for (const t of row) { out.push({t, x, y: (H - total) / 2 + k * (h + g), w: h * ratio(t.id), h}); x += h * ratio(t.id) + g } });
+  return out;
+}
+function drawPiece(l) {
+  const {p, R, f} = l, rep = p.rep, bx = R.rail ? M + 6 : R.x, bw = R.rail ? R.w - 6 : R.w;
+  if (p.kind === 'words') {
+    const ncol = bw >= 38 ? 2 : 1;
+    return `<div class="h" style="${box(R.x, R.y, R.w)}">${esc(ROOM.phases[rep.phase])}</div><div class="t" style="${box(bx, R.y + headH(ROOM.phases[rep.phase], R.w), bw)}column-count:${ncol}">${rep.words.map((w) => `<p>${esc(w)}</p>`).join('')}</div>`;
+  }
+  if (p.kind === 'video') { const vh = f.w * 9 / 16; return `<div class="vid" style="${box(R.x, R.y, f.w, vh)}"><i>Video</i></div><div class="s" style="${box(R.x, R.y + vh + .8, f.w)}">${esc(rep.loom)}. Start here.</div>` }
+  if (p.kind === 'quote') return `<div class="h" style="${box(R.x, R.y, R.w)}">“${esc(rep.quote.body)}”</div><div class="s" style="${box(R.x, R.y + R.h - 1, R.w)}">${esc(rep.quote.who)}</div>`;
+  if (p.kind === 'decisions') {
+    let y = R.y + 3, o = `<div class="h" style="${box(R.x, R.y, R.w)}">Decisions</div>`;
+    for (const d of [...rep.decisions].sort((a, b) => (b.state === 'wait') - (a.state === 'wait'))) { // the open question first
+      const ok = d.state !== 'wait' || confirmed.has(d.body), h = 1 + linesOf(d.body, bw) + (ok ? 0 : 2);
+      o += `<div class="t" style="${box(bx, y, bw)}"><span class="st${ok ? '' : ' wait'}">${d.state === 'wait' ? 'Question for you' : esc(d.state)}</span>${esc(d.body)}${d.state !== 'wait' ? '' : ok ? `<br>You said ${answers.get(d.body).toLowerCase()}. <button class="lnk" data-undo="${esc(d.body)}">Change</button>` : `<br>${yn(d.body)}`}</div>`;
+      y += h + 1;
+    }
+    if (rep.scope) o += `<div class="rule" style="${box(bx, y, bw)}"></div><div class="t" style="${box(bx, y + .5, bw)}"><span class="st">You asked</span>${esc(rep.scope.body)}<br>${esc(rep.scope.note)}</div>`;
+    return o;
+  }
+  if (p.kind === 'progress') {
+    let o = `<div class="h" style="${box(R.x, R.y, R.w)}">Where we are</div>`;
+    ROOM.phases.forEach((ph, k) => { o += `<div class="ph t ${k === rep.phase ? 'cur' : k > rep.phase ? 'up' : ''}" style="${box(bx, R.y + 3 + k * 2, bw, 2)}"><span>${nn(k + 1)}</span><span>${esc(ph)}</span><span>${esc(k < rep.phase ? 'Done' : k === rep.phase ? 'Now' : '')}</span></div>` });
+    return o;
+  }
+  if (p.kind === 'next') {
+    const ink = rng(seedOf(`${rep.n}:nx`))() < .4, big = R.h >= 18 && R.w >= 28 && S.type !== 'two';
+    return `<div class="panel${ink ? ' ink' : ''}" style="${box(R.x, R.y, R.w, R.h)}"></div><div class="${big ? 'd' : 'h'}" style="${box(R.x + 1, R.y + 1, R.w - 2)}color:#fff">What happens next</div><div class="t" style="${box(R.x + 1, R.y + R.h - 1 - linesOf(rep.next, R.w - 2), R.w - 2)}color:#fff">${esc(rep.next)}</div>`;
+  }
+  if (p.kind === 'set') {
+    const ts = rep.tiles.slice(l.from, l.from + f.take);
+    let o = R.rail ? `<div class="s" style="${box(R.x, R.y, 4)}white-space:normal">${esc(rep.tileWord)}<br>${esc(ts[0].id)}–${esc(ts.at(-1).id)}<br><span class="dim">of ${rep.tiles.length}</span></div>` : '';
+    if (f.mode === 'cluster') { for (const q of cluster(ts, bw, R.h, .8)) o += `<button class="pc${picked.has(`${rep.n}:${q.t.id}`) ? ' pick' : ''}" data-tile="${rep.n}:${esc(q.t.id)}" style="${box(bx + q.x, R.y + q.y, q.w, q.h)}" aria-label="Sketch ${esc(q.t.id)}"><b>${esc(q.t.id)}</b></button>`; return o }
+    const slots = []; for (const col of f.cols) { const n = Math.floor((col.w + 1) / (f.tw + 1)); for (let j = 0; j < n; j++) slots.push(M + col.s + j * (f.tw + 1)) }
+    ts.forEach((t, k) => { o += cell(rep, t, slots[k % f.per], R.y + Math.floor(k / f.per) * (f.th + f.gap), f.tw, f.th) });
+    return o;
+  }
+  return '';
+}
+const DRAW = {
+  cover(fr) {
+    const rep = fr.rep, r = rng(seedOf(fr.key)), ng = lat().groups.length, top = r() < .5, two = S.type === 'two';
+    const title = pick(r, [ROOM.company, ROOM.phases[rep.phase]]), lines = two ? 1 : title.length > 15 ? 2 : 1;
+    const T = top ? rect(0, ng - 1, 0, lines - 1) : rect(0, ng - 1, 3 - lines, 2);
+    const rest = top ? [lines, 2] : [0, 2 - lines], at = 1 + Math.floor(r() * (ng - 2));
+    const A = rect(0, at - 1, ...rest), B = rect(at, ng - 1, ...rest), [W, Mt] = A.w >= B.w ? [A, B] : [B, A];
+    const sub = title === ROOM.company ? `Update ${rep.n}: ${ROOM.phases[rep.phase]}` : `${ROOM.company}, update ${rep.n}`;
+    const ty = top ? T.y : T.y + T.h - lines * (two ? 2.5 : 6);
+    return {cls: 'loud' + (r() < .45 ? ' ink' : ''), html: `<div class="d" style="${box(T.x, ty, T.w)}">${esc(title)}</div>
+      <div class="t" style="${box(W.x + (W.rail ? 6 : 0), W.y, W.w - (W.rail ? 6 : 0))}column-count:${W.w >= 38 ? 2 : 1}">${rep.words.map((w) => `<p>${esc(w)}</p>`).join('')}</div>
+      <div class="s" style="${box(Mt.x, Mt.y, Mt.w)}">${esc(sub)}</div><div class="s" style="${box(Mt.x, Mt.y + 1.5, Mt.w)}">${esc(rep.date)}</div>`};
+  },
+  page(fr) { return {html: fr.lay.map(drawPiece).join('')} },
+  media(fr) {
+    /* 1 to 4 pieces filling the field, or the whole frame under the strip edge to edge (Bleed); widths follow the lattice */
+    const rep = fr.rep, gs = lat().groups, n = Math.min(Math.abs(S.media), 4), bleed = S.media < 0, ng = gs.length;
+    const ids = [...picked].filter((k) => k.startsWith(rep.n + ':')).map((k) => k.split(':')[1]);
+    for (const t of rep.tiles) { if (ids.length >= n) break; if (!ids.includes(t.id)) ids.push(t.id) }
+    const bounds = []; let g = 0;
+    for (let i = 0; i < n; i++) { const take = Math.round((ng - g) / (n - i)); bounds.push([g, g + take - 1]); g += take }
+    let o = '';
+    bounds.forEach(([a, b], i) => {
+      const R = rect(a, b, 0, 2), id = ids[i]; if (!id) return;
+      let {x, w, y, h} = R;
+      if (bleed) { y = 3.5; h = 31.5; const x0 = i === 0 ? 0 : R.x - 1, x1 = i === n - 1 ? 62 : R.x + R.w + 1; x = x0 + (i ? .05 : 0); w = x1 - x0 - (i ? .05 : 0) - (i < n - 1 ? .05 : 0) }
+      const ar = ratio(id), fit = ar > w / h ? {w: w * .8, h: w * .8 / ar} : {w: h * .8 * ar, h: h * .8};
+      o += `<button class="slotm${bleed ? ' bleed' : ''}" data-tile="${rep.n}:${esc(id)}" style="${box(x, y, w, h)}" aria-label="Sketch ${esc(id)}"><i style="width:calc(var(--u)*${fit.w});height:calc(var(--u)*${fit.h})"></i><b>${esc(id)}${i === 0 && rep.quote ? ` · ${esc(rep.quote.who)}: “${esc(rep.quote.body)}”` : ''}</b></button>`;
+    });
+    return {html: o};
+  },
+};
+function frameHtml(i) {
+  const fr = frames[i], {cls = '', html} = DRAW[fr.type](fr);
+  const ln = S.lines ? `<div class="ln">${lat().groups.flatMap((_, g) => [0, 1, 2].map((r) => { const R = rect(g, g, r, r); return `<i style="${box(R.x, R.y, R.w, R.h)}"></i>` })).join('')}</div>` : '';
+  return `<div class="fr ${cls} ${S.type === 'two' ? 'two' : ''}" data-i="${i}">${strip(fr, i)}${html}${ln}</div>`;
+}
+
+/* ---------- the phone: one scroll, the report's pieces on a 2- or 3-column grid, dealt per report ---------- */
+let phOver = null; // 'menu' or {rep, k}
+function phSet(rep, r) {
+  const n = rep.tiles.length, mode = S.inside !== 'mixed' ? S.inside : rep.board ? 'cluster' : pick(r, ['grid', 'grid', 'cluster']);
+  const head = `<p class="pl">${esc(rep.tileWord)} 1–${n}<br><span style="color:var(--gray)">Tap one to see it bigger.</span></p>`;
+  if (mode === 'cluster') {
+    const W = 28, chunks = []; for (let i = 0; i < n; i += 15) chunks.push(rep.tiles.slice(i, i + 15)); // big sets become a run of clusters, one per screenful
+    return `<div class="c6">${head}${chunks.map((ch) => { const ps = cluster(ch, W, Math.ceil(ch.length / 3) * 7, .6), hh = Math.max(...ps.map((q) => q.y + q.h)), y0 = Math.min(...ps.map((q) => q.y));
+    return `<div class="pclu" style="height:calc(var(--u)*${hh - y0});margin-top:calc(var(--u)*1.5)">${ps.map((q) => `<button class="pc${picked.has(`${rep.n}:${q.t.id}`) ? ' pick' : ''}" data-tile="${rep.n}:${esc(q.t.id)}" style="left:${q.x / W * 100}%;top:calc(var(--u)*${q.y - y0});width:${q.w / W * 100}%;height:calc(var(--u)*${q.h})"><b>${esc(q.t.id)}</b></button>`).join('')}</div>` }).join('')}</div>`;
+  }
+  const per = n <= 6 ? 2 : n <= 30 ? 3 : 4; // 2-up for a handful, 4-up (each column halved) for big sets
+  return `<div class="c6">${head}<div class="pset" style="grid-template-columns:repeat(${per},minmax(0,1fr));margin-top:var(--u)">${rep.tiles.map((t) => { const a = ratio(t.id), f = a > 4 / 3 ? {w: 86, h: 86 * (3 / 4) / a * (4 / 3)} : {w: 86 * a * 3 / 4, h: 86}; return `<button class="cell${picked.has(`${rep.n}:${t.id}`) ? ' pick' : ''}" data-tile="${rep.n}:${esc(t.id)}" aria-label="Sketch ${esc(t.id)}"><i style="width:${f.w}%;height:${f.h}%"></i><b>${esc(t.id)}</b></button>` }).join('')}</div></div>`;
+}
+function phReport(rep) {
+  const r = rng(seedOf(`p${rep.n}`)), two = S.type === 'two';
+  const title = pick(r, [ROOM.company, ROOM.phases[rep.phase]]), sub = title === ROOM.company ? `Update ${rep.n}: ${ROOM.phases[rep.phase]}` : `${ROOM.company}, update ${rep.n}`;
+  let o = `<section class="prep" id="ph-r${rep.n}"><div class="c6 pcover${r() < .45 ? ' ink' : ''}"><div><p class="pl">${esc(sub)}</p><p class="pl">${esc(rep.date)}</p></div><h2 class="pd">${esc(title)}</h2><div>${rep.words.map((w) => `<p>${esc(w)}</p>`).join('')}</div></div>`;
+  if (rep.loom) o += r() < .5 ? `<div class="c6"><div class="pvid">Video</div><p class="pl" style="margin-top:var(--u)">${esc(rep.loom)}</p><p class="pl" style="margin-top:var(--u)">Start here.</p></div>`
+    : `<div class="c4"><div class="pvid">Video</div></div><div class="c2"><p class="pl">${esc(rep.loom)}. Start here.</p></div>`;
+  o += phSet(rep, r);
+  const k = Math.abs(S.media);
+  if (k) {
+    const ids = [...picked].filter((x) => x.startsWith(rep.n + ':')).map((x) => x.split(':')[1]);
+    for (const t of rep.tiles) { if (ids.length >= k) break; if (!ids.includes(t.id)) ids.push(t.id) }
+    const side = k > 1 && k % 2 === 0 && r() < .5; // pairs side by side, or one under another
+    o += rep.quote ? `<div class="c6"><p class="ph2">“${esc(rep.quote.body)}”</p><p class="pl">${esc(rep.quote.who)}</p></div>` : '';
+    o += ids.slice(0, k).map((id) => { const a = ratio(id), f = a > 4 / 3 ? {w: 88, h: 88 * 3 / 4 / a * 4 / 3} : {w: 88 * a * 3 / 4, h: 88}; return `<button class="pmed ${side ? 'c3' : 'c6'}${picked.has(`${rep.n}:${id}`) ? ' pick' : ''}" data-tile="${rep.n}:${esc(id)}"><i style="width:${f.w}%;height:${f.h}%"></i><b>${esc(id)}</b></button>` }).join('');
+  } else if (rep.quote) o += `<div class="c6"><p class="ph2">“${esc(rep.quote.body)}”</p><p class="pl">${esc(rep.quote.who)}</p></div>`;
+  const open = rep.decisions.filter((d) => d.state === 'wait'), done = rep.decisions.filter((d) => d.state !== 'wait');
+  if (open.length) o += `<div class="c6"><h3 class="ph2">${open.length === 1 ? 'A question for you' : 'Questions for you'}</h3>${open.map((d) => `<div class="pdec"><p class="pq">${esc(d.body)}</p>${confirmed.has(d.body) ? `<p>You said <b>${answers.get(d.body).toLowerCase()}</b>. <button class="lnk" data-undo="${esc(d.body)}">Change</button></p>` : yn(d.body)}</div>`).join('')}</div>`;
+  if (rep.scope) o += `<div class="c6"><h3 class="ph2">You asked</h3><p class="pq">${esc(rep.scope.body)}</p><p>${esc(rep.scope.note)}</p></div>`;
+  if (done.length) o += `<div class="c6"><h3 class="ph2">Already agreed</h3>${done.map((d) => `<div class="pdec"><p>${esc(d.body)}<br><span style="color:var(--gray)">${esc(d.state)}</span></p></div>`).join('')}</div>`;
+  const nx = `<div class="pnext${r() < .4 ? ' ink' : ''}"><h3 class="ph2" style="margin:0">What happens next</h3><p>${esc(rep.next)}</p></div>`;
+  const prog = `<div><h3 class="ph2">Where we are</h3><p class="pl" style="margin-bottom:var(--u)">Step ${rep.phase + 1} of ${ROOM.phases.length}</p>${ROOM.phases.map((p, k) => `<div class="prow ${k === rep.phase ? 'cur' : k > rep.phase ? 'up' : ''}"><span>${k + 1}</span><span>${esc(p)}</span><span>${k < rep.phase ? 'Done' : k === rep.phase ? 'Now' : ''}</span></div>`).join('')}</div>`;
+  o += r() < .5 ? `<div class="c6">${prog}</div><div class="c6">${nx}</div>` : `<div class="c6">${nx}</div><div class="c6">${prog}</div>`;
+  return o + `<div class="pend">End of update ${rep.n}</div></section>`;
+}
+function phoneHtml() {
+  const cur = ROOM.reports.at(-1), wait = waiting();
+  let over = '';
+  if (phOver === 'menu') over = `<div class="ph-over ph"><div class="in"><button class="x" data-phx>Close</button><h2 class="ph2">${esc(ROOM.company)}</h2>${ROOM.phases.map((p, k) => { const rp = ROOM.reports.find((x) => x.phase === k); return rp ? `<button class="rp" data-phgo="${rp.n}"><span>${nn(k + 1)}</span><span>${esc(p)}</span><span>Update ${rp.n} · ${esc(rp.date)}</span></button>` : `<div class="rp up"><span>${nn(k + 1)}</span><span>${esc(p)}</span><span></span></div>` }).join('')}${wait ? `<button class="rp" data-phwait><span></span><span style="color:var(--navy)">${wait === 1 ? '1 question' : wait + ' questions'} for you</span><span></span></button>` : ''}</div></div>`;
+  else if (phOver) { const t = phOver.rep.tiles[phOver.k], a = ratio(t.id), key = `${phOver.rep.n}:${t.id}`, pk = picked.has(key), f = a > 1 ? {w: 90, h: 90 / a} : {w: 90 * a, h: 90};
+    over = `<div class="ph-over ph"><div class="in"><button class="x" data-phx>Close</button><h2 class="pd">${esc(t.id)}</h2><div class="bigsk"><i style="width:${f.w}%;height:${f.h}%"></i></div><p class="pl">${esc(phOver.rep.tileWord.replace(/s$/, ''))} ${esc(t.id)} · ${phOver.k + 1} of ${phOver.rep.tiles.length}${pk ? ' · you picked this' : ''}</p><div class="acts"><button data-phk="-1" aria-label="Previous sketch">←</button><button class="${pk ? 'on' : ''}" data-pick="${esc(key)}">${pk ? 'Picked' : 'Pick'}</button><button data-phk="1" aria-label="Next sketch">→</button></div></div></div>` }
+  return `<div class="dev${innerWidth < 700 ? ' native' : ''}"><div class="ph-scroll ph ${S.type === 'two' ? 'two' : ''}" id="phs"><div class="pbar"><span>${esc(ROOM.company)}<br><span class="ph-now">Step ${cur.phase + 1} of ${ROOM.phases.length}: ${esc(ROOM.phases[cur.phase])}</span></span><span style="text-align:right">${wait ? `<button class="wait" data-phwait>${wait === 1 ? '1 question' : wait + ' questions'} for you</button><br>` : ''}<button class="menu" data-phmenu>Menu</button></span></div>
+    ${ROOM.reports.slice().reverse().map(phReport).join('')}</div>${over}</div>`;
+}
+
+/* ---------- views ---------- */
+const out = document.getElementById('out');
+const kinds = (f) => f.type === 'page' ? f.lay.map((l) => l.p.kind).join(' + ') : f.type === 'media' ? `media row of ${Math.abs(S.media)}` : f.type;
+function render() {
+  const sets = [['vw', 'view', [['present', 'Present'], ['sheet', 'Contact sheet']]], ['fl', 'flow', [['side', 'Sideways'], ['down', 'Down']]], ['lt', 'lat', [['six', 'Six'], ['rail', 'Rail']]],
+    ['ty', 'type', [['two', 'Two sizes'], ['display', 'Display']]], ['ins', 'inside', [['mixed', 'Dealt'], ['grid', 'Grid'], ['cluster', 'Cluster']]], ['mr', 'media', [[0, 'Off'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [-3, 'Bleed']]]];
+  for (const [id, key, opts] of sets) document.getElementById(id).innerHTML = opts.map(([v, l]) => `<button class="btn${String(S[key]) === String(v) ? ' on' : ''}" data-set="${key}" data-v="${v}">${l}</button>`).join('');
+  document.getElementById('lines').classList.toggle('on', S.lines);
+  document.getElementById('rules').classList.toggle('on', S.rules); document.body.classList.toggle('norules', !S.rules);
+  document.getElementById('N').value = S.n; document.getElementById('oN').textContent = S.n;
+  document.getElementById('dv').innerHTML = [['desk', 'Desktop'], ['phone', 'Phone']].map(([v, l]) => `<button class="btn${S.device === v ? ' on' : ''}" data-set="device" data-v="${v}">${l}</button>`).join('');
+  for (const id of ['vw', 'fl', 'lt']) document.getElementById(id).parentElement.style.display = S.device === 'phone' ? 'none' : '';
+  if (S.device === 'phone') { const y = document.getElementById('phs')?.scrollTop || 0; out.innerHTML = phoneHtml() + `<div class="note" style="text-align:center">Phone: newest report first, one scroll. The strip stays on top; Menu lists every report and phase. Deal re-deals what sits beside what.</div>`; const sc = document.getElementById('phs'); if (sc) sc.scrollTop = y; save(); return }
+  S.at = Math.max(0, Math.min(S.at, frames.length - 1));
+  const tools = (i) => `<button class="btn" data-reshape="${i}">Reshape</button><button class="btn${locks.has(frames[i].key) ? ' on' : ''}" data-lock="${i}">${locks.has(frames[i].key) ? 'Locked' : 'Lock'}</button>`;
+  if (S.view === 'present' && S.flow === 'side') {
+    out.innerHTML = `<div class="reel" id="reel">${frames.map((_, i) => `<div class="slot">${frameHtml(i)}</div>`).join('')}</div>
+      <div class="under"><button class="btn" data-step="-1" aria-label="Previous page">←</button><span class="pos" id="pos"></span><button class="btn" data-step="1" aria-label="Next page">→</button><span id="tl"></span></div>
+      <div class="note">The strip on each page: a phase opens its report, the page count opens the contact sheet, “questions for you” opens the decisions. Tap a sketch to see it large. Arrow keys flip.</div>`;
+    const reel = document.getElementById('reel');
+    reel.scrollLeft = reel.children[S.at].offsetLeft - reel.offsetLeft;
+    reel.addEventListener('scroll', () => { const i = Math.round(reel.scrollLeft / (reel.children[0].offsetWidth + 12)); if (i !== S.at && frames[i]) { S.at = i; under() } }, {passive: true});
+    under();
+  } else if (S.view === 'present') {
+    out.innerHTML = `<div class="down">${frames.map((_, i) => `<div class="tools">${tools(i)}</div>${frameHtml(i)}`).join('')}</div>`;
+  } else {
+    out.innerHTML = `<div class="sheet">${ROOM.reports.map((rep) => `<h2>Report ${nn(rep.n)} <span>${esc(ROOM.phases[rep.phase])} · ${esc(rep.date)} · ${frames.filter((f) => f.rep === rep).length} pages</span></h2><div class="grid">${frames.map((f, i) => f.rep !== rep ? '' : `<div role="button" tabindex="0" data-open="${i}" class="it${locks.has(f.key) ? ' lk' : ''}" aria-label="Open page ${i + 1}">${frameHtml(i)}<span class="cap"><span>${i - frames.indexOf(frames.find((x) => x.rep === rep)) + 1} · ${esc(kinds(f))}</span>${locks.has(f.key) ? '<b>Locked</b>' : ''}</span></div>`).join('')}</div>`).join('')}</div>`;
+  }
+  if (stage) {
+    const t = stage.rep.tiles[stage.k], a = ratio(t.id), H = 27, W = 40, fit = a > W / H ? {w: W, h: W / a} : {w: H * a, h: H}, key = `${stage.rep.n}:${t.id}`, pk = picked.has(key);
+    out.insertAdjacentHTML('beforeend', `<div class="stage" role="dialog" aria-label="Sketch ${esc(t.id)}"><div class="box"><div class="fr">
+      <div class="s" style="${box(M, 1, 30)}">${esc(ROOM.company)} · ${esc(stage.rep.tileWord)}</div><div class="rule" style="${box(M, 2.5, 58)}"></div>
+      <div class="d" style="${box(M, 5, 14)}">${esc(t.id)}</div><div class="s" style="${box(M, 32, 14)}">${stage.k + 1} of ${stage.rep.tiles.length}${pk ? ' · picked' : ''}</div>
+      <div class="big" style="${box(M + 18 + (W - fit.w) / 2, 5 + (H - fit.h) / 2, fit.w, fit.h)}"></div></div>
+      <div class="under"><button class="btn" data-sk="-1" aria-label="Previous sketch">←</button><button class="btn${pk ? ' on' : ''}" data-pick="${esc(key)}">${pk ? 'Picked' : 'Pick'}</button><button class="btn" data-sk="1" aria-label="Next sketch">→</button><button class="btn" data-close>Close</button></div></div></div>`);
+  }
+  save();
+}
+function under() { const pos = document.getElementById('pos'); if (!pos) return; pos.textContent = `${S.at + 1} / ${frames.length}`; const k = frames[S.at].key; document.getElementById('tl').innerHTML = `<button class="btn" data-reshape="${S.at}">Reshape this page</button> <button class="btn${locks.has(k) ? ' on' : ''}" data-lock="${S.at}">${locks.has(k) ? 'Locked' : 'Lock this page'}</button>` }
+function go(i) {
+  S.at = Math.max(0, Math.min(frames.length - 1, i));
+  if (S.view !== 'present') { S.view = 'present'; render() }
+  if (S.flow === 'down') { out.querySelectorAll('.down > .fr')[S.at]?.scrollIntoView({block: 'start'}); return }
+  document.getElementById('reel').children[S.at].scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest', inline: 'center'});
+  under();
+}
+document.addEventListener('click', (e) => {
+  const tl = e.target.closest('[data-tile]');
+  if (tl && S.device === 'phone') { const [n, id] = tl.dataset.tile.split(':'); const rp = ROOM.reports.find((x) => String(x.n) === n); phOver = {rep: rp, k: rp.tiles.findIndex((x) => x.id === id)}; render(); return }
+  const pb = e.target.closest('[data-phmenu],[data-phx],[data-phgo],[data-phwait],[data-phk]');
+  if (pb) {
+    if (pb.hasAttribute('data-phmenu')) phOver = 'menu';
+    else if (pb.hasAttribute('data-phx')) phOver = null;
+    else if (pb.dataset.phk) { phOver.k = (phOver.k + Number(pb.dataset.phk) + phOver.rep.tiles.length) % phOver.rep.tiles.length }
+    else { const id = pb.dataset.phgo ? `ph-r${pb.dataset.phgo}` : null; phOver = null; render(); const sc = document.getElementById('phs'); const el = id ? document.getElementById(id) : [...sc.querySelectorAll('.ok')][0]?.closest('.c6'); if (el) sc.scrollTop = el.offsetTop - sc.querySelector('.pbar').offsetHeight; return }
+    render(); return
+  }
+  if (tl && S.view === 'present') { const [n, id] = tl.dataset.tile.split(':'); const rp = ROOM.reports.find((x) => String(x.n) === n); stage = {rep: rp, k: rp.tiles.findIndex((x) => x.id === id)}; render(); return }
+  const it = e.target.closest('[data-open]');
+  if (it) { go(Number(it.dataset.open)); return }
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.sk) { stage.k = (stage.k + Number(t.dataset.sk) + stage.rep.tiles.length) % stage.rep.tiles.length; render(); return }
+  if (t.dataset.pick) { const k = t.dataset.pick; picked.has(k) ? picked.delete(k) : picked.add(k); deal(); render(); return }
+  if (t.hasAttribute('data-close')) { stage = null; render(); return }
+  if (t.dataset.set) { S[t.dataset.set] = isNaN(Number(t.dataset.v)) ? t.dataset.v : Number(t.dataset.v); deal(); render(); return }
+  if (t.id === 'rules') { S.rules = !S.rules; render(); return }
+  if (t.id === 'lines') { S.lines = !S.lines; render(); return }
+  if (t.id === 'deal') { const keep = [...seeds].filter(([k]) => locks.has(k)); seeds.clear(); for (const [k, v] of keep) seeds.set(k, v); S.seed = Math.floor(Math.random() * 1e6); deal(); render(); return }
+  if (t.dataset.step) { go(S.at + Number(t.dataset.step)); return }
+  if (t.dataset.reshape) { const k = frames[Number(t.dataset.reshape)].key; seeds.set(k, Math.floor(Math.random() * 1e9)); deal(); render(); return }
+  if (t.dataset.lock) { const k = frames[Number(t.dataset.lock)].key; locks.has(k) ? locks.delete(k) : locks.add(k); render(); return }
+  if (t.dataset.go) { go(frames.findIndex((f) => f.rep === ROOM.reports[Number(t.dataset.go)])); return }
+  if (t.hasAttribute('data-sheet')) { S.view = 'sheet'; render(); return }
+  if (t.hasAttribute('data-wait')) { go(frames.findLastIndex((f) => f.type === 'page' && f.lay.some((l) => l.p.kind === 'decisions'))); return }
+  if (t.dataset.ans) { confirmed.add(t.dataset.q); answers.set(t.dataset.q, t.dataset.ans); deal(); render(); return }
+  if (t.dataset.undo) { confirmed.delete(t.dataset.undo); answers.delete(t.dataset.undo); deal(); render(); return }
+  if (t.dataset.ok) { const b = t.dataset.ok; if (armed === b) { confirmed.add(b); armed = null } else armed = b; render(); return }
+});
+document.getElementById('N').addEventListener('input', (e) => { S.n = Number(e.target.value); setCount(S.n); deal(); render() });
+document.addEventListener('keydown', (e) => {
+  if (S.device === 'phone') { if (e.key === 'Escape' && phOver) { phOver = null; render() } if (phOver && phOver.rep && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { phOver.k = (phOver.k + (e.key === 'ArrowRight' ? 1 : -1) + phOver.rep.tiles.length) % phOver.rep.tiles.length; render() } return }
+  if (stage) { if (e.key === 'Escape') { stage = null; render() } if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); stage.k = (stage.k + (e.key === 'ArrowRight' ? 1 : -1) + stage.rep.tiles.length) % stage.rep.tiles.length; render() } return }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset?.open) { e.preventDefault(); e.target.click(); return }
+  if (S.view !== 'present' || S.flow !== 'side') return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); go(S.at + 1) }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); go(S.at - 1) }
+});
+setCount(S.n); deal(); render();
+}
+</script>
+</body>
+</html>

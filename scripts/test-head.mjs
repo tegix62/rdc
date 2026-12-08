@@ -379,7 +379,10 @@ check('no page loads a picture straight from Sanity', direct.length === 0, repor
 
   So: it must parse, and it must contain the nodes it is supposed to.
 */
-const noJsonLd = docs.filter((d) => !d.jsonLd?.trim())
+// Private pages (Layout privatePage) carry no structured data on purpose:
+// nothing about a client room is for crawlers.
+const PRIVATE = new Set(['/room-shell'])
+const noJsonLd = docs.filter((d) => !d.jsonLd?.trim() && !PRIVATE.has(d.route))
 check('every page emits a JSON-LD block', noJsonLd.length === 0, report(noJsonLd))
 
 const parsed = new Map()

@@ -300,7 +300,10 @@ check('no canonical has a stray trailing slash', trailing.length === 0, report(t
   /portfolio had no <h1> at all - the main surface of the site, opening onto a
   row of unlabelled controls with nothing naming the page.
 */
-const noH1 = docs.filter((d) => d.h1s === 0)
+// /room-shell is an empty shell: the client script draws the room, and its
+// heading, after room.json loads. Nothing is there to name at build time.
+const DRAWN_LATER = new Set(['/room-shell'])
+const noH1 = docs.filter((d) => d.h1s === 0 && !DRAWN_LATER.has(d.route))
 check('every page has an <h1>', noH1.length === 0, report(noH1))
 
 const manyH1 = docs.filter((d) => d.h1s > 1)
@@ -324,7 +327,7 @@ check('every page has the skip target', noSkipTarget.length === 0, report(noSkip
   nothing on the site looks any different.
 */
 const IS_PREVIEW = process.env.PUBLIC_IS_PREVIEW === 'true'
-const INTERNAL = new Set(['/style-guide'])
+const INTERNAL = new Set(['/style-guide', '/room-shell'])
 // Up close: the same work as /portfolio, one piece at a time, so
 // deliberately noindex - /portfolio is the page that should rank (as
 // /catalog was; scripts/check-production-build.mjs, NOINDEX_ALLOWED).

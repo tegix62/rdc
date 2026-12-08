@@ -119,6 +119,19 @@ check('the phone lists the block where the order puts it', JSON.stringify(phoneO
   check('taking the whole set to a hand page keeps the media row', taken.some((p) => p.type === 'media' && p.tiles.length === dealt.find((q) => q.type === 'media').tiles.length), taken.map((p) => p.key).join(','))
 }
 
+// a block that cannot split, in a box too small for it: the box grows if there is room, else it goes to the next page whole
+{
+  const u = withB(FULL, ORDER)
+  const nid = ORDER.find((b) => b.type === 'next').id
+  const wid = ORDER.find((b) => b.type === 'words').id
+  const small = compose(u, room(), DEFAULT_DECK, lay(2, {hn: {after: null, boxes: [{block: nid, x: 0, y: 0, w: 18, h: 8}]}}))
+  const np = small.find((p) => p.hand === 'hn')?.lay.find((l) => l.kind === 'next')
+  check('a next panel too small for its words grows downward when nothing is there', !!np && np.R.h > 8 && np.R.y + np.R.h <= 33, JSON.stringify(np?.R))
+  const boxed = compose(u, room(), DEFAULT_DECK, lay(2, {hn: {after: null, boxes: [{block: nid, x: 0, y: 0, w: 18, h: 8}, {block: wid, part: [0, 1], x: 0, y: 8, w: 18, h: 20}]}}))
+  const hp = boxed.find((p) => p.hand === 'hn')
+  check('with something below it, it goes whole to a page after', !hp.lay.some((l) => l.kind === 'next') && boxed.some((p) => p.key === '2:hnc1' && p.lay.some((l) => l.kind === 'next')), boxed.map((p) => p.key + ':' + p.lay.map((l) => l.kind)).join(' | '))
+}
+
 // the client's renderer draws it, as it draws any page
 const view = {status: 'active', company: 'Halfmoon Coffee', intro: null, pitchRefs: [], phases: room().phases, updates: [U]}
 const html = renderPages(p3, previewCtx(view, {}), {})

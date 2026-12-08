@@ -4,17 +4,18 @@
   over text), Push off and Pull on, "continues", the page following its block
   in the running order, Give back, and the published page on the client.
 
-  Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-hand.mjs
+  Usage: node scripts/build-rooms-demo.mjs && BROWSER=chromium|firefox|webkit node scripts/test-rooms-hand.mjs
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
 import {defaultOrder} from '../src/lib/rooms/deck/blocks.ts'
-const {chromium} = createRequire(import.meta.url)('playwright')
+const pw = createRequire(import.meta.url)('playwright')
+const engine = process.env.BROWSER || 'chromium'
 const {check, done} = checker()
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const browser = await chromium.launch()
+const browser = await pw[engine].launch()
 const page = await browser.newPage({viewport: {width: 1500, height: 1000}})
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))

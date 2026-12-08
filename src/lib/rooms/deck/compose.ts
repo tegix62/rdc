@@ -606,6 +606,22 @@ function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeNam
     } else {
       const kind = b.type as PieceKind;
       let fit: Fit;
+      // these cannot split: a box too small for one grows if the room below is free, else the piece goes whole to a page after
+      const needH = kind === 'next' ? 1 + headH(HEAD_ALLOW, R.w - 2) + 1 + linesOf(u.next!, R.w - 2) + 1
+        : kind === 'quote' ? Math.ceil(u.quote!.body.length / Math.max(1, Math.floor(R.w / 1.12))) * 2.5 + 2.5
+        : kind === 'progress' ? 3 + 2 * c.room.phases.length
+        : kind === 'files' ? 3 + c.room.files.reduce((a, f) => a + linesOf(f.caption || 'File 00', bodyW(R)), 0) + (c.room.files.length > 1 ? 1 : 0)
+        : kind === 'ask' ? 13 : 0;
+      if (needH > R.h) {
+        const grown = {x: box.x, y: box.y, w: box.w, h: halfUp(needH)};
+        const clear = grown.y + grown.h <= FIELD.h && !use.boxes.some((o) => o.box !== box && grown.x < o.box.x + o.box.w && o.box.x < grown.x + grown.w && grown.y < o.box.y + o.box.h && o.box.y < grown.y + grown.h);
+        if (clear) R.h = grown.h;
+        else {
+          const alone = kind === 'next' ? {h: full.h, big: false, ink: rng(seedFor(u.layout, n, `${n}:nx`))() < 0.4} : {h: Math.min(full.h, needH)};
+          spill.push([{kind, R: kind === 'next' ? full : {...full, h: alone.h}, fit: alone}]);
+          continue;
+        }
+      }
       if (kind === 'video') {
         const w = Math.min(R.w, ((R.h - 3) * 16) / 9);
         fit = {w, h: (w * 9) / 16 + 3};

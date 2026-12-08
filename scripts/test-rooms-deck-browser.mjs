@@ -120,6 +120,52 @@ async function open(viewport, slug) {
   await page.close()
 }
 
+// ---- desktop: a hand-made page among the dealt ones --------------------------------------------
+{
+  const {page, errors} = await open({width: 1280, height: 900}, 'halfmoon-coffee')
+  const A = 'https://rumeaudesign.co/api/rooms-admin'
+  const made = await page.evaluate(async (A) => {
+    const rooms = await (await fetch(`${A}/rooms`)).json()
+    const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
+    const ups = await (await fetch(`${A}/rooms/${hm.id}/updates`)).json()
+    const u = ups.find((x) => x.number === 2)
+    const blocks = JSON.parse(u.blocks_json || 'null')
+    return {id: u.id, blocks}
+  }, A)
+  const ids = made.blocks ? Object.fromEntries(made.blocks.map((b) => [b.type, b.id])) : null
+  if (ids) {
+    const hand = {hq1: {after: null, boxes: [{block: ids.words, x: 0, y: 0, w: 18, h: 28}, {block: ids.set, x: 20, y: 0, w: 38, h: 18}, {block: ids.next, x: 20, y: 20, w: 18, h: 8}]}}
+    await page.evaluate(async ([A, id, hand]) => { await fetch(`${A}/updates/${id}`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({layout_json: JSON.stringify({seed: 7, pages: {}, locks: [], phoneSeed: 7, hand})})}) }, [A, made.id, hand])
+    await page.click('#bar [data-room="gristmill-bakery"]')
+    await page.click('#bar [data-room="halfmoon-coffee"]')
+    await page.waitForSelector('#room .fr[data-key="2:hq1"]', {timeout: 20000}).catch(() => {})
+    await page.waitForTimeout(300)
+    const sel = '#room .fr[data-key^="2:hq1"]'
+    check(tag('hand page: it is drawn'), (await page.$$(sel)).length >= 1)
+    const bad = await page.$$eval(sel, (frs) => {
+      const out = []
+      for (const fr of frs) {
+        const els = [...fr.children].filter((e) => e.matches('[data-piece]'))
+        const rs = els.map((e) => e.getBoundingClientRect())
+        for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+          const a = rs[i], b = rs[j]
+          if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) out.push(`${fr.dataset.key}: ${els[i].dataset.piece} x ${els[j].dataset.piece}`)
+        }
+      }
+      return out
+    })
+    check(tag('hand page: pieces never overlap'), bad.length === 0, bad.join(' | '))
+    const spill = await page.$$eval(`${sel} [data-piece]:not([data-piece="set"]):not([data-piece="media"])`, (els) => els.filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map((e) => `${e.closest('.fr').dataset.key} ${e.dataset.piece}`))
+    check(tag('hand page: no text spills out of its piece'), spill.length === 0, spill.join(' | '))
+    check(tag('hand page: everything stays inside its page'), await page.$$eval(sel, (frs) => frs.every((fr) => { const F = fr.getBoundingClientRect(); return [...fr.querySelectorAll('[data-piece], .cell, .pc')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= F.left - 1 && r.right <= F.right + 1 && r.top >= F.top - 1 && r.bottom <= F.bottom + 1 }) })))
+    check(tag('hand page: it keeps 62:35'), await page.$$eval(sel, (frs) => frs.every((fr) => { const r = fr.getBoundingClientRect(); return Math.abs(r.width / r.height - 62 / 35) < 0.02 })))
+  } else {
+    check(tag('hand page: the demo update has a running order'), false)
+  }
+  check(tag('no page errors (hand page)'), errors.length === 0, errors.join(' | '))
+  await page.close()
+}
+
 // ---- desktop: the closed room and the pitch ---------------------------------------------------
 {
   const {page, errors} = await open({width: 1280, height: 900}, 'gristmill-bakery')

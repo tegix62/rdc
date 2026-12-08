@@ -27,7 +27,7 @@ export function subjectFor(e: RoomEvent): string {
     confirmed: `${e.person} confirmed a decision`,
     referral: `referral from ${e.person}`,
     feedback: `private feedback from ${e.person}`,
-    answered: `${e.person} answered ${e.answer === 'yes' ? 'yes' : 'no'}`,
+    answered: e.answer ? `${e.person} answered ${e.answer === 'yes' ? 'yes' : 'no'}` : `${e.person} took back their answer`,
   }[e.type];
   return `${e.company}: ${what}`;
 }

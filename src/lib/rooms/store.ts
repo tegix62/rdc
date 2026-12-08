@@ -258,7 +258,8 @@ export async function confirmNote(
     )
     .bind(personId, noteId)
     .first();
-  if (!n || n.author_person_id != null || !['decision', 'change_request'].includes(n.kind)) return 'not-confirmable';
+  // A question is answered Yes / No (answerQuestion), never confirmed by a client: confirming would lock it unanswered.
+  if (!n || n.author_person_id != null || !['decision', 'change_request'].includes(n.kind) || n.is_question) return 'not-confirmable';
   if (n.superseded_by) return 'superseded';
   if (n.status === 'confirmed') return 'already';
   await db

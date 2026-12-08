@@ -69,6 +69,7 @@ const row = async (id) => (await S.listNotes(db, r.id)).find((n) => n.id === id)
 check('setNoteUpdate attaches', (await row(plain.id)).update_id === u2.id)
 check('quote_note_id must be this room', await throws(async () => S.editUpdate(db, u2.id, {quote_note_id: (await S.addNote(db, other.id, {kind: 'note', source: 'text', body: 'x'}, now)).id})))
 
+check('confirmNote refuses a question', (await S.confirmNote(db, q.id, jordan.id, now)) === 'not-confirmable')
 check('answer yes', (await S.answerQuestion(db, q.id, jordan.id, 'yes', now)) === 'ok')
 const a1 = await row(q.id)
 check('answer stored with who and when', a1.answer === 'yes' && a1.answered_by_person_id === jordan.id && a1.answered_at === now)

@@ -133,11 +133,17 @@ const answer = (noteId, a) => call('/for/halfmoon-coffee/answer', {cookie, metho
 emails.length = 0
 check('answer yes -> 200 and emails Chris', (await answer(question.id, 'yes')).status === 200 && emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan answered yes'))
 emails.length = 0
-check('answer clear -> 200, no email', (await answer(question.id, null)).status === 200 && emails.length === 0)
+check('answer clear -> 200 and tells Chris', (await answer(question.id, null)).status === 200 && emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan took back their answer'))
 check('answer "maybe" -> 400', (await answer(question.id, 'maybe')).status === 400)
 check('answer with no noteId -> 400', (await call('/for/halfmoon-coffee/answer', {cookie, method: 'POST', body: {answer: 'yes'}})).status === 400)
 check("answer another room's question -> 404", (await answer(bq.id, 'yes')).status === 404)
 check('answer a question on a draft update -> 404', (await answer(draftQ.id, 'yes')).status === 404)
+const draftDecision = await S.addNote(db, A.id, {kind: 'decision', source: 'call', body: 'Draft statement', updateId: draftUpd.id}, now)
+const confirm = (noteId) => call('/for/halfmoon-coffee/confirm', {cookie, method: 'POST', body: {noteId}})
+check('confirm a decision on a draft update -> 404', (await confirm(draftDecision.id)).status === 404)
+check('draft decision stays unconfirmed', (await S.listNotes(db, A.id)).find((n) => n.id === draftDecision.id).status === 'open')
+check('confirm a question -> 404 (questions are answered, not confirmed)', (await confirm(question.id)).status === 404)
+check('question stays open after a confirm attempt', (await S.listNotes(db, A.id)).find((n) => n.id === question.id).status === 'open')
 const rj = await (await call('/for/halfmoon-coffee/room.json', {cookie})).json()
 check('room.json carries updates and labels', rj.updates.length === 1 && rj.updates[0].questions[0].id === question.id && rj.labels.yes === 'Yes' && rj.deck.lattice === 'six')
 await S.setNoteStatus(db, question.id, 'addressed')

@@ -29,5 +29,6 @@ check('network error -> no throw', !threw)
 calls.length = 0
 await notifyChris({fetch, env: {CONTACT_NOTIFY_EMAIL: 'c@x'}}, {...base, type: 'note', body: 'x'})
 check('missing RESEND_API_KEY -> no fetch', calls.length === 0)
+check('cleared answer subject', subjectFor({type: 'answered', company: 'Halfmoon Coffee', slug: 'x', person: 'Jordan'}) === 'Halfmoon Coffee: Jordan took back their answer')
 check('answered subject', subjectFor({type: 'answered', company: 'Halfmoon Coffee', slug: 'x', person: 'Jordan', answer: 'no'}) === 'Halfmoon Coffee: Jordan answered no')
 done()

@@ -37,6 +37,13 @@ export function visibleItems(items: S.Item[], phases: S.Phase[], status: S.RoomS
 
 const publishedIds = (updates: S.Update[]) => new Set(updates.map((u) => u.id));
 
+/** A note on a draft update is Chris's alone: a client can neither see nor act on it. */
+async function noteOnDraft(db: S.D1Like, roomId: number, noteId: number): Promise<boolean> {
+  const n = await db.prepare('SELECT update_id FROM room_notes WHERE id = ? AND room_id = ?').bind(noteId, roomId).first<{update_id: number | null}>();
+  if (!n || n.update_id == null) return false;
+  return (await S.getUpdate(db, n.update_id))?.status !== 'published';
+}
+
 const DEFAULT_MAX_ZIP = 100 * 1024 * 1024;
 
 export interface ClientDeps {
@@ -229,6 +236,7 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
   }
   if (route === 'confirm') {
     if (!Number.isInteger(body.noteId)) return json(400, {error: 'noteId required.'});
+    if (await noteOnDraft(db, room.id, body.noteId)) return json(404, {error: 'Nothing to confirm.'});
     const r = await S.confirmNote(db, body.noteId, person.id, now);
     if (r === 'not-confirmable') return json(404, {error: 'Nothing to confirm.'});
     if (r !== 'ok') return json(409, {error: r === 'already' ? 'Already confirmed.' : 'This decision has a newer version.'});
@@ -239,13 +247,13 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
   if (route === 'answer') {
     if (!Number.isInteger(body.noteId)) return json(400, {error: 'noteId required.'});
     if (body.answer !== 'yes' && body.answer !== 'no' && body.answer !== null) return json(400, {error: 'answer is yes, no or null.'});
-    // A question on a draft update is Chris's alone until he publishes it.
+    if (await noteOnDraft(db, room.id, body.noteId)) return json(404, {error: 'Nothing to answer.'});
     const n = (await S.listNotes(db, room.id)).find((x) => x.id === body.noteId);
-    if (n?.update_id != null && (await S.getUpdate(db, n.update_id))?.status !== 'published') return json(404, {error: 'Nothing to answer.'});
     const r = await S.answerQuestion(db, body.noteId, person.id, body.answer, now);
     if (r === 'not-a-question') return json(404, {error: 'Nothing to answer.'});
     if (r !== 'ok') return json(409, {error: r === 'locked' ? 'This question is settled.' : 'This question has a newer version.'});
-    if (body.answer) notify({type: 'answered', body: n?.body, answer: body.answer});
+    // Every answer and every change reaches Chris, a taken-back answer included (spec section 2).
+    notify({type: 'answered', body: n?.body, answer: body.answer ?? undefined});
     return json(200, {ok: true});
   }
   if (route === 'referral') {

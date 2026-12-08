@@ -58,6 +58,8 @@ export type GatherOptions = {
 export type GatherLayout = {height: number; boxes: GatherBox[]};
 
 const ANCHOR_SHARE = 0.45;
+/** The most of the width the opened piece takes when a small set can't otherwise fill its side. */
+const ANCHOR_SHARE_MAX = 0.6;
 const ANCHOR_MAX_OF_WINDOW = 0.85;
 const PHONE_ANCHOR_MAX_OF_WINDOW = 0.7;
 const COLUMNS = 14;
@@ -110,6 +112,87 @@ const fromPlacements = (ps: Placement[]): GatherBox[] => ps.map((p) => ({id: p.i
 
 const heightOf = (boxes: GatherBox[]) => (boxes.length ? Math.max(...boxes.map((b) => b.y + b.h)) : 0);
 
+/** How far a photo may be cropped to close a gap; past this the row keeps its gap rather than lose the picture. */
+const FILL_MAX_CROP = 0.3;
+/** How much air a whole-picture box (a mark, a clear mockup) may take: up to this many times its own width. */
+const FILL_MAX_AIR = 2.5;
+
+/**
+ * Rows beside the opened piece that stop short of the side's edges are
+ * widened to reach them: the style's bend limits can leave a row a few px
+ * (sometimes much more) short, which reads as a gap. Height stays, so
+ * nothing below moves. Marks and clear mockups take the extra width first
+ * (as air), photos crop a little more, never past FILL_MAX_CROP.
+ * A row is left alone where something else sits in the gap (a column).
+ */
+function fillRows(boxes: GatherBox[], aspects: Map<string, number>, pad: number, x0: number, x1: number): GatherBox[] {
+  const rows: GatherBox[][] = [];
+  for (const b of [...boxes].sort((p, q) => p.y - q.y || p.x - q.x)) {
+    const r = rows.find((row) => Math.abs(row[0].y - b.y) < 0.5 && Math.abs(row[0].h - b.h) < 0.5);
+    if (r) r.push(b);
+    else rows.push([b]);
+  }
+  const out = new Map<string, GatherBox>();
+  for (const row of rows) {
+    const start = row[0].x;
+    const end = row[row.length - 1].x + row[row.length - 1].w;
+    const contiguous = row.every((b, i) => i === 0 || Math.abs(b.x - (row[i - 1].x + row[i - 1].w)) < 1);
+    const free = (from: number, to: number) =>
+      !boxes.some((o) => !row.includes(o) && o.x < to - 0.5 && o.x + o.w > from + 0.5 && o.y < row[0].y + row[0].h - 0.5 && o.y + o.h > row[0].y + 0.5);
+    const growLeft = start > x0 + 0.5 && free(x0, start);
+    const growRight = end < x1 - 0.5 && free(end, x1);
+    if (!contiguous || (!growLeft && !growRight)) {
+      for (const b of row) out.set(b.id, b);
+      continue;
+    }
+    // Each box's widest: a photo until it would crop FILL_MAX_CROP, a whole picture until FILL_MAX_AIR of air.
+    const inner = row[0].h - 2 * pad;
+    const widths = row.map((b) => b.w);
+    const most = row.map((b) => {
+      const a = aspects.get(b.id) ?? 1;
+      const natural = inner * a + 2 * pad;
+      return Math.max(b.w, b.fit === 'contain' ? natural * FILL_MAX_AIR : inner * (a / (1 - FILL_MAX_CROP)) + 2 * pad);
+    });
+    let need = (growRight ? x1 : end) - (growLeft ? x0 : start) - (end - start);
+    // Whole pictures first, then photos; each group shares the need by width.
+    for (const group of [row.map((b) => b.fit === 'contain'), row.map((b) => b.fit !== 'contain')]) {
+      for (let pass = 0; pass < row.length && need > 0.01; pass++) {
+        const open = row.map((_, i) => group[i] && most[i] - widths[i] > 0.01);
+        const total = widths.reduce((s, w, i) => s + (open[i] ? w : 0), 0);
+        if (!total) break;
+        let given = 0;
+        widths.forEach((w, i) => {
+          if (!open[i]) return;
+          const add = Math.min(need * (w / total), most[i] - w);
+          widths[i] += add;
+          given += add;
+        });
+        need -= given;
+      }
+    }
+    const grown = widths.reduce((s, w) => s + w, 0);
+    // What can't be closed stays as a gap at the side's far edge.
+    let x = growLeft ? (growRight ? x0 : end - grown) : start;
+    row.forEach((b, i) => {
+      out.set(b.id, {...b, x, w: widths[i]});
+      x += widths[i];
+    });
+  }
+  return boxes.map((b) => out.get(b.id) ?? b);
+}
+
+/** Width the side's rows leave empty, summed over its rows. */
+function sideGap(boxes: GatherBox[], sideW: number): number {
+  const rows = new Map<string, number>();
+  for (const b of boxes) {
+    const key = `${Math.round(b.y)}:${Math.round(b.h)}`;
+    rows.set(key, (rows.get(key) ?? 0) + b.w);
+  }
+  let gap = 0;
+  for (const used of rows.values()) gap += Math.max(0, sideW - used);
+  return gap;
+}
+
 export function gatherLayout(pieces: GatherPiece[], options: GatherOptions): GatherLayout {
   const W = options.width;
   const pad = options.pad ?? 0;
@@ -143,24 +226,36 @@ export function gatherLayout(pieces: GatherPiece[], options: GatherOptions): Gat
     return {height: heightOf(boxes), boxes};
   }
 
-  // Wide: the opened piece on its side, the rest gathered beside it.
-  let aw = W * ANCHOR_SHARE;
-  let ah = (aw - 2 * pad) / a + 2 * pad;
-  const maxH = viewportH * ANCHOR_MAX_OF_WINDOW;
-  if (ah > maxH) {
-    ah = maxH;
-    aw = Math.min(aw, (ah - 2 * pad) * a + 2 * pad);
-  }
+  // Wide: the opened piece on its side, the rest gathered beside it. A set
+  // too small to fill the side (a wide opened piece is short, so its side is
+  // a long strip) would leave rows ending in gaps; then the opened piece takes
+  // a little more of the width, up to ANCHOR_SHARE_MAX, until they close.
   const right = options.side === 'right';
-  const anchor: GatherBox = {id: open.id, x: right ? W - aw : 0, y: 0, w: aw, h: ah, fit: 'contain', anchor: true};
-  const sideX = right ? 0 : aw;
-  const sideW = W - aw;
-  const side = others.length
-    ? rowsStyle({space: {x: sideX, y: 0, w: sideW, foot: ah}, colW, pad, viewportFoot: ah, ceiling: ah / 2, pieces: others.map((p) => toPiece(p, open)), seed: ''})
-    : {placements: [], hidden: []};
-  // Pieces the side can't hold legibly carry on in rows under both, in the side's order.
-  const held = others.filter((p) => side.hidden.includes(p.id));
-  const below = restRows(held, 0, ah, W, Math.min(220, Math.max(110, W / 6)), pad);
-  const boxes = [anchor, ...fromPlacements(side.placements), ...below];
+  const aspects = new Map(others.map((p) => [p.id, aspectOf(p)]));
+  const maxH = viewportH * ANCHOR_MAX_OF_WINDOW;
+  let best: {boxes: GatherBox[]; gap: number} | null = null;
+  for (let share = ANCHOR_SHARE; share <= ANCHOR_SHARE_MAX + 1e-9; share += 0.05) {
+    let aw = W * share;
+    let ah = (aw - 2 * pad) / a + 2 * pad;
+    if (ah > maxH) {
+      ah = maxH;
+      aw = Math.min(aw, (ah - 2 * pad) * a + 2 * pad);
+    }
+    const anchor: GatherBox = {id: open.id, x: right ? W - aw : 0, y: 0, w: aw, h: ah, fit: 'contain', anchor: true};
+    const sideX = right ? 0 : aw;
+    const sideW = W - aw;
+    const side = others.length
+      ? rowsStyle({space: {x: sideX, y: 0, w: sideW, foot: ah}, colW, pad, viewportFoot: ah, ceiling: ah / 2, pieces: others.map((p) => toPiece(p, open)), seed: ''})
+      : {placements: [], hidden: []};
+    const beside = fillRows(fromPlacements(side.placements), aspects, pad, sideX, sideX + sideW);
+    // Pieces the side can't hold legibly carry on in rows under both, in the side's order.
+    const held = others.filter((p) => side.hidden.includes(p.id));
+    const below = restRows(held, 0, ah, W, Math.min(220, Math.max(110, W / 6)), pad);
+    const gap = sideGap(beside, sideW);
+    if (!best || gap < best.gap - 0.5) best = {boxes: [anchor, ...beside, ...below], gap};
+    // Held pieces mean the side is already full; a taller opened piece only when it closes a gap.
+    if (gap < 0.5 || held.length || aw < W * share - 0.5) break;
+  }
+  const boxes = best!.boxes;
   return {height: heightOf(boxes), boxes};
 }

@@ -37,6 +37,8 @@ const shown = pieces.map((p: any) => {
 });
 const anchor = section.openFirst !== false && shown.length ? shown[0].p._id : '';
 const side = stripStegaKey(section.side) === 'right' ? 'right' : 'left';
+// The opened piece: across a phone, up to 60% of the block on a wide screen.
+const OPEN_SIZES = '(max-width: 48rem) 100vw, 60vw';
 const first = shown.find((s: any) => s.p._id === anchor);
 ---
 {shown.length > 0 && (
@@ -56,11 +58,14 @@ const first = shown.find((s: any) => s.p._id === anchor);
           data-title={s.title}
           data-href={s.p.href || undefined}
           data-project={stripStegaKey(s.p.project) || undefined}
-          aria-label={`Open ${s.title}`}
+          aria-label={s.title}
           aria-pressed={s.p._id === anchor ? 'true' : 'false'}
           style={hotspotPosition(picture(s.p)) ? `--at:${hotspotPosition(picture(s.p))}` : undefined}
         >
-          <Img image={picture(s.p)} field={`gatherSection → pieces[${i}]`} alt={s.title} width={1400} sizes="(max-width: 48rem) 100vw, 45vw" />
+          {/* The piece it opens with comes sharp; the rest come at tile size and sharpen when opened (or hovered, just before). */}
+          {s.p._id === anchor
+            ? <Img image={picture(s.p)} field={`gatherSection → pieces[${i}]`} alt="" width={1400} sizes={OPEN_SIZES} />
+            : <Img image={picture(s.p)} field={`gatherSection → pieces[${i}]`} alt="" width={600} sizes="(max-width: 48rem) 50vw, 22vw" upgradeWidth={1400} upgradeSizes={OPEN_SIZES} />}
         </button>
       ))}
     </div>

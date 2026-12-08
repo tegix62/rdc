@@ -123,7 +123,7 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
     const over = [...grid.querySelectorAll('.layout-post__cell')].filter((c) => c.querySelector('.prose') && c.querySelector('.prose').offsetHeight > c.clientHeight).length // layout heights: the first-line nudge (top) moves nothing
     const cellTops = [...grid.querySelectorAll('.layout-post__cell')].map((c) => c.getBoundingClientRect().top - gr.top)
     const pr = grid.querySelector('.prose'); const cs = getComputedStyle(pr)
-    const diag = {top: cs.top, bb: cs.getPropertyValue('--bb'), baseBody: getComputedStyle(grid).getPropertyValue('--base-body'), lh: cs.lineHeight, fs: cs.fontSize, round: CSS.supports('top', 'round(nearest, 10px, 3px)'), roundEm: CSS.supports('top', 'round(nearest, calc(1em + 3px), 4px)'), hyphens: cs.hyphens || cs.webkitHyphens, cells: [...grid.querySelectorAll('.layout-post__cell')].map((c) => `${c.style.gridRow || getComputedStyle(c).gridRow}:${(c.getBoundingClientRect().height / (gr.width / 58)).toFixed(2)}`)}
+    const diag = {top: cs.top, bb: cs.getPropertyValue('--bb'), baseBody: getComputedStyle(grid).getPropertyValue('--base-body'), lh: cs.lineHeight, fs: cs.fontSize, round: CSS.supports('top', 'round(nearest, 10px, 3px)'), roundEm: CSS.supports('top', 'round(nearest, calc(1em + 3px), 4px)'), hyphens: getComputedStyle(grid.querySelector('.prose p')).hyphens || getComputedStyle(grid.querySelector('.prose p')).webkitHyphens, cells: [...grid.querySelectorAll('.layout-post__cell')].map((c) => `${c.style.gridRow || getComputedStyle(c).gridRow}:${(c.getBoundingClientRect().height / (gr.width / 58)).toFixed(2)}`)}
     return {b, unit: gr.width / 58, lines, over, cellTops, display: getComputedStyle(grid).display, diag}
   })
   const bpx = res.b ?? res.unit / 2 // a third of a whole pixel count (03-blog.css): lines are whole pixels in every engine
@@ -132,6 +132,7 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
   check(`${name}: the baseline is half a lattice unit, to a sixth of a pixel, and a line is whole pixels (${bpx.toFixed(3)}px)`, res.b !== null && Math.abs(res.b - res.unit / 2) <= 1 / 6 + 1e-3 && Math.abs(res.b * 3 - Math.round(res.b * 3)) < 1e-3, `b ${res.b}`)
   check(`${name}: every line of every text box sits on the baseline (probes within ${tol.toFixed(2)}px)`, res.lines.length >= 8 && worst <= tol, `${res.lines.length} probes, worst ${worst.toFixed(2)}px${worst > tol ? ' | ' + JSON.stringify(res.diag) + ' | in b: ' + res.lines.map((l) => `${l.tag} ${(l.first / bpx).toFixed(2)}/${(l.last / bpx).toFixed(2)}`).join(' ') : ''}`)
   check(`${name}: headings too`, res.lines.filter((l) => l.tag === 'H2').every((l) => off(l.first) <= tol))
+  if (process.env.SHOWLINES) console.log(res.lines.map((l) => `${l.tag} ${Math.round((l.last - l.first) / (3 * bpx)) + 1}`).join(" "), JSON.stringify(res.diag.cells))
   check(`${name}: every box starts on a lattice row`, res.cellTops.every((t) => off(t) <= 0.5 && Math.abs(t / (2 * bpx) - Math.round(t / (2 * bpx))) < 0.02), `tops in units: ${res.cellTops.map((t) => (t / (2 * bpx)).toFixed(3)).join(' ')} | lines: ${res.lines.map((l) => `${l.tag} ${Math.round((l.last - l.first) / (3 * bpx)) + 1}`).join(' ')} | ${JSON.stringify(res.diag)}`)
   check(`${name}: no text box overflows (no row is stretched off the rhythm)`, res.over === 0, `${res.over} over`)
 
@@ -149,12 +150,12 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
       const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode()
       const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0)
       const d = g.getImageData(0, 0, im.width, im.height).data
-      let low = -1
-      for (let y = 0; y < im.height; y++) for (let x = 0; x < im.width; x++) if (d[(y * im.width + x) * 4] < 110) low = y
-      return low
-    }, shot.toString('base64'))
+      let low = -1; const art = []
+      for (let y = 0; y < im.height; y++) { let row = ''; for (let x = 0; x < im.width; x++) { const v = d[(y * im.width + x) * 4]; if (v < 110) low = y; row += v < 110 ? '#' : v < 200 ? '+' : '.' } art.push(row) }
+      return {low, art: art.join('/')}
+    }, shot.toString('base64')).then((r) => { h.art = r.art; return r.low })
     worstInk = Math.max(worstInk, Math.abs(Math.floor(h.y) + ink + 1 - h.base))
-    inks.push(`ink ${Math.floor(h.y) + ink + 1} probe ${h.base.toFixed(2)} clip ${Math.floor(h.y)}+${Math.ceil(h.h) + 2} "${h.ch}"`)
+    inks.push(`ink ${Math.floor(h.y) + ink + 1} probe ${h.base.toFixed(2)} clip ${Math.floor(h.y)}+${Math.ceil(h.h) + 2} "${h.ch}"${Math.abs(Math.floor(h.y) + ink + 1 - h.base) > 1 ? " " + h.art : ""}`)
   }
   if (worstInk > 1 && process.env.SHOTS) await tab.screenshot({path: `${process.env.SHOTS}/${engine}-${w}-${script}.png`, fullPage: true})
   check(`${name}: the pixels agree: each capital H stands on its probe's baseline (within 1px)`, hs.length === 4 && worstInk <= 1, `worst ${worstInk.toFixed(2)}px${worstInk > 1 ? ' | ' + inks.join('; ') : ''}`)

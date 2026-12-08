@@ -46,7 +46,7 @@ jobs:
       - run: node scripts/test-layout-browser.mjs
       - run: node scripts/test-post-baseline.mjs
       # The baseline in Firefox and in WebKit, Safari's engine: the same probes, pixels and overlay
-      - run: npx playwright install --with-deps firefox webkit
+      - run: npx playwright install --with-deps firefox webkit && sudo apt-get install -y hyphen-en-us
       - run: BROWSER=firefox node scripts/test-post-baseline.mjs
       - if: ${{ !cancelled() }}
         run: mkdir -p shots && SHOTS=shots BROWSER=webkit node scripts/test-post-baseline.mjs

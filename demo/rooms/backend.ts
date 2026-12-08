@@ -206,11 +206,11 @@ export async function start(progress: (t: string) => void) {
   await asClient('sample-co', 'Morgan', 'notes', {body: 'Placeholder client note pointing at #4 and #12 (tap the numbers).', itemNumbers: [4, 12]})
   for (const n of [4, 12]) await asClient('sample-co', 'Casey', 'picks', {number: n})
 
-  // 1. Halfmoon Coffee: a live job in round two.
+  // 1. Halfmoon Coffee: a live job in round two, told as two updates in plain words (room decks).
   progress('Making Halfmoon Coffee…')
   const hm = await admin('/rooms', {method: 'POST', json: {company: 'Halfmoon Coffee', slug: 'halfmoon-coffee', templateName: 'Brand identity', status: 'active'}})
   await admin(`/rooms/${hm.id}`, {method: 'PATCH', json: {
-    intro: 'Round one of sketches is up: eighteen directions off the moodboard, leaning on the roaster tins you picked (M3, M7 and M12). Text me the numbers that catch your eye, or note them below.',
+    intro: 'Here are my first sketches. Tap the ones you like and press Pick, or just text me the numbers.',
     scope_deliverables: 'Primary mark, secondary lockup, badge; positive and negative; two-colour and one-colour; AI, SVG, PDF, PNG, JPG.',
     scope_revisions: 'Two rounds of refinement on one chosen direction.',
     scope_process_line: 'Sketches, rounds and moodboards are internal process work and remain the designer’s property. Final deliverables are the files handed off at the end.',
@@ -221,23 +221,43 @@ export async function start(progress: (t: string) => void) {
   for (const name of ['Jordan', 'Sam']) tokens['halfmoon-coffee'][name] = tokenOf((await admin(`/rooms/${hm.id}/people`, {method: 'POST', json: {name}})).link)
   let full = await admin(`/rooms/${hm.id}`)
   const [p1, p2] = full.phases
-  for (let i = 1; i <= 4; i++) { progress(`Watermarking sketch ${i}…`); await upload(hm.id, p1.id, 'sketch', await sketchFile(i + 40)) }
-  await upload(hm.id, p1.id, 'text', undefined, {caption: 'Words you used on the call: honest, warm, 1950s counter, not twee.'})
-  await admin(`/rooms/${hm.id}/phases/${p2.id}/current`, {method: 'POST', json: {}})
-  await upload(hm.id, p2.id, 'loom', undefined, {url: 'https://www.loom.com/share/0123456789abcdef0123456789abcdef', caption: 'Round one walkthrough'})
-  for (let i = 1; i <= 18; i++) { progress(`Watermarking sketch ${i + 4}…`); await upload(hm.id, p2.id, 'sketch', await sketchFile(i)) }
+  const note = (json: unknown) => admin(`/rooms/${hm.id}/notes`, {method: 'POST', json})
+  const post = (path: string, json: unknown) => admin(path, {method: 'POST', json})
+
+  // Update 1: the moodboard. Its set is the Are.na board.
   progress('Reading the sample Are.na board…')
   await admin(`/rooms/${hm.id}/arena/refresh`, {method: 'POST', json: {}})
   full = await admin(`/rooms/${hm.id}`)
   await admin(`/rooms/${hm.id}/arena/anchors`, {method: 'POST', json: {blockIds: full.board.filter((b: any) => [3, 7, 12].includes(b.number)).map((b: any) => b.block_id)}})
-  const n1 = await admin(`/rooms/${hm.id}/notes`, {method: 'POST', json: {kind: 'decision', source: 'call', body: 'Lead with the roaster-tin era (M3, M7, M12). No mascot.', phaseId: p1.id}})
-  await asClient('halfmoon-coffee', 'Jordan', 'confirm', {noteId: n1.id})
-  const n2 = await admin(`/rooms/${hm.id}/notes`, {method: 'POST', json: {kind: 'decision', source: 'text', body: 'Wordmark in a condensed sans.', phaseId: p1.id}})
-  await asClient('halfmoon-coffee', 'Sam', 'confirm', {noteId: n2.id})
-  await demoFetch(`${ADMIN}/notes/${n2.id}/supersede`, {method: 'POST', body: JSON.stringify({body: 'Wordmark hand-lettered, slab-adjacent; condensed sans only for small sizes.'}), headers: {'Content-Type': 'application/json'}})
-  await asClient('halfmoon-coffee', 'Jordan', 'notes', {body: 'Really into #9 and #14. Could #20 work as a cup sleeve?', itemNumbers: [9, 14, 20]})
-  const cr = await admin(`/rooms/${hm.id}/notes`, {method: 'POST', json: {kind: 'note', source: 'text', body: 'Can we add a seasonal sub-mark for holiday cups?', phaseId: p2.id}})
-  await demoFetch(`${ADMIN}/notes/${cr.id}/scope`, {method: 'POST', body: JSON.stringify({scopeNote: 'Outside scope: new deliverable, +$450, +4 days'}), headers: {'Content-Type': 'application/json'}})
+  const u1 = await post(`/rooms/${hm.id}/updates`, {phaseId: p1.id, dateLabel: 'Nov 18'})
+  await admin(`/updates/${u1.id}`, {method: 'PATCH', json: {
+    set_source: 'board',
+    words: 'On our call you said: honest, warm, like an old 1950s coffee counter. Not cute.\n\nThese are pictures I collected to match that. Tap the ones that feel like you.',
+    next: 'First sketches arrive Dec 4.',
+  }})
+  const firstDecision = await note({kind: 'decision', source: 'call', body: 'Go with the old coffee-tin look (M3, M7, M12). No mascot.', phaseId: p1.id, updateId: u1.id})
+  await post(`/updates/${u1.id}/publish`, {})
+  await asClient('halfmoon-coffee', 'Jordan', 'confirm', {noteId: firstDecision.id})
+
+  // Update 2: the first sketches.
+  await post(`/rooms/${hm.id}/phases/${p2.id}/current`, {})
+  const u2 = await post(`/rooms/${hm.id}/updates`, {phaseId: p2.id, dateLabel: 'Dec 4'})
+  for (let i = 1; i <= 20; i++) { progress(`Watermarking sketch ${i}…`); await upload(hm.id, p2.id, 'sketch', await sketchFile(i), {updateId: String(u2.id)}) }
+  const loom = await upload(hm.id, p2.id, 'loom', undefined, {url: 'https://www.loom.com/share/0123456789abcdef0123456789abcdef', caption: 'A 6-minute video of me walking you through them', updateId: String(u2.id)})
+  const agreed = await note({kind: 'decision', source: 'text', body: 'The name will be hand-drawn. A simpler font is used only when it is very small.', phaseId: p2.id, updateId: u2.id})
+  await note({kind: 'decision', source: 'call', body: 'Should the half-moon be its own separate badge, apart from the name?', phaseId: p2.id, updateId: u2.id, isQuestion: true})
+  const cr = await note({kind: 'note', source: 'text', body: 'Can we add a holiday version for the cups?', phaseId: p2.id})
+  await post(`/notes/${cr.id}/scope`, {scopeNote: 'My answer: yes, as an extra. It costs $450 and adds 4 days.'})
+  await post(`/notes/${cr.id}/update`, {updateId: u2.id})
+  await admin(`/updates/${u2.id}`, {method: 'PATCH', json: {
+    words: 'Here are my first sketches. They build on the coffee tins you liked (M3, M7, M12).\n\nTap the ones you like and press Pick, or just text me the numbers. Nothing is final yet.',
+    next: 'Pick up to 3 sketches you like by Friday. The week after, I will develop 3 of them further.',
+    loom_item_id: loom.id,
+  }})
+  await post(`/updates/${u2.id}/publish`, {})
+  await asClient('halfmoon-coffee', 'Sam', 'confirm', {noteId: agreed.id})
+  const quote = await asClient('halfmoon-coffee', 'Jordan', 'notes', {body: 'Really into #9 and #14. Could #20 work as a cup sleeve?', itemNumbers: [9, 14, 20]})
+  await admin(`/updates/${u2.id}`, {method: 'PATCH', json: {quote_note_id: quote.id}})
   for (const n of [9, 14]) await asClient('halfmoon-coffee', 'Jordan', 'picks', {number: n})
   await asClient('halfmoon-coffee', 'Sam', 'picks', {number: 14})
 

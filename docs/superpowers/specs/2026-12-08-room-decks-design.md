@@ -350,6 +350,8 @@ Three stages, each usable on its own and each ending green in CI:
    until Chris picks one, the plain heading-and-links pieces ship.*
 3. **The composer.** The Rooms tool's New update flow and live preview,
    labels editor.
+   *Mockup sent 8 Dec (private canvas: form beside, stacked, or tabbed, plus the
+   Words panel); stage 3 builds the arrangement Chris picks.*
 
 ## Decided by Chris (8 Dec)
 

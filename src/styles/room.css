@@ -37,7 +37,7 @@ html.room-locked { overflow: hidden; }
 .fr .t p { margin: 0 0 var(--u); }
 .fr .t p:last-child { margin: 0; }
 .fr .h { font: 700 var(--L) / calc(var(--u) * 2.5) var(--font-heading); letter-spacing: -.02em; text-wrap: balance; margin: 0 0 calc(var(--u) * .5); overflow-wrap: anywhere; }
-.fr .d { font: 700 var(--D) / calc(var(--D) * .92) var(--font-heading); letter-spacing: -.035em; text-wrap: balance; overflow-wrap: anywhere; }
+.fr .d { font: 700 var(--D) / calc(var(--D) * .92) var(--font-heading); line-height: round(nearest, calc(var(--D) * .92), calc(var(--u) / 2)); letter-spacing: -.035em; text-wrap: balance; overflow-wrap: anywhere; }
 .fr.two .d, .fr.one .d { line-height: calc(var(--u) * 2.5); letter-spacing: -.02em; }
 .fr.one .h { line-height: calc(var(--u) * 1.5); letter-spacing: 0; }
 .fr .dim { color: var(--color-gray); }
@@ -78,7 +78,7 @@ html.room-locked { overflow: hidden; }
 .fr .vid { position: relative; border: 1px solid var(--color-ink); background: var(--stand); }
 .fr .vid iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .fr .vid .vlink { position: absolute; inset: 0; display: grid; place-items: center; font: 600 var(--S) / 1 var(--font-heading); color: var(--color-ink); }
-.fr .cap { margin-top: calc(var(--u) * .8); white-space: normal; }
+.fr .cap { margin-top: var(--u); white-space: normal; }
 .fr .pz-quote .by { position: absolute; left: 0; bottom: 0; }
 .fr .links { list-style: none; padding: 0; margin: 0; }
 .fr .links a { color: var(--color-navy); }
@@ -130,7 +130,7 @@ html.room-locked { overflow: hidden; }
 .ph .pcover.ink { background: var(--color-ink); }
 .ph .pcover .dim { color: var(--dim-on-navy); }
 .ph .pcover .ok { align-self: flex-start; background: #fff; color: var(--color-navy); border-color: #fff; text-decoration: none; }
-.ph .pd { font: 700 var(--D) / calc(var(--D) * .95) var(--font-heading); letter-spacing: -.03em; text-wrap: balance; margin: 0; }
+.ph .pd { font: 700 var(--D) / calc(var(--D) * .95) var(--font-heading); line-height: round(nearest, calc(var(--D) * .95), calc(var(--u) / 2)); letter-spacing: -.03em; text-wrap: balance; margin: 0; }
 .ph .ph2 { font: 700 var(--L) / calc(var(--u) * 2.5) var(--font-heading); letter-spacing: -.02em; text-wrap: balance; margin: 0 0 var(--u); }
 .ph.one .pd, .ph.one .ph2 { line-height: calc(var(--u) * 1.5); letter-spacing: 0; }
 .ph .pl { font: 500 var(--S) / calc(var(--u) * 1.5) var(--font-heading); margin: 0; }

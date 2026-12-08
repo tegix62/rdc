@@ -17,6 +17,7 @@ on:
       - 'demo/rooms/**'
       - 'scripts/build-rooms-demo.mjs'
       - 'scripts/test-rooms-deck-browser.mjs'
+      - 'scripts/test-rooms-baseline.mjs'
       - 'scripts/test-rooms-demo.mjs'
       - '.github/workflows/test-rooms-deck.yml'
 
@@ -43,6 +44,13 @@ jobs:
         run: SHOTS=shots BROWSER=firefox node scripts/test-rooms-deck-browser.mjs
       - if: ${{ !cancelled() }}
         run: SHOTS=shots BROWSER=webkit node scripts/test-rooms-deck-browser.mjs
+      # Every line of room text on the half-unit baseline (blocks spec §0).
+      - if: ${{ !cancelled() }}
+        run: BROWSER=chromium node scripts/test-rooms-baseline.mjs
+      - if: ${{ !cancelled() }}
+        run: BROWSER=firefox node scripts/test-rooms-baseline.mjs
+      - if: ${{ !cancelled() }}
+        run: BROWSER=webkit node scripts/test-rooms-baseline.mjs
       # Heavy but ordinary data on both lattices, with the site's fonts.
       - if: ${{ !cancelled() }}
         run: BROWSER=chromium node scripts/test-rooms-deck-stress.mjs

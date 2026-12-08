@@ -8,6 +8,7 @@
   Plain DOM, one render() from state, event delegation.
 */
 import {composeRoom, tilesFor} from '../../lib/rooms/deck/compose.ts';
+import {watchRoomBaselines, fitRoomBaselines} from '../../lib/rooms/deck/baseline.ts';
 import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, renderPitch, waitingCount, type Ctx} from '../../lib/rooms/deck/render.ts';
 import type {DeckRoom, DeckUpdate, Page, Tile} from '../../lib/rooms/deck/types.ts';
 import {DEFAULT_LABELS} from '../../lib/rooms/deckData.ts';
@@ -41,6 +42,8 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   let pitchCards: Ctx['pitchCards'] | null = null;
   let landed = false;
   const busy = new Set<number>();
+
+  watchRoomBaselines(root);
 
   const toastEl = document.createElement('div');
   toastEl.className = 'room-toast';
@@ -123,6 +126,7 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     else if (overlay === 'sheet') h += renderSheet(pages, c);
     else if (overlay === 'menu') h += renderMenu(c);
     root.innerHTML = h;
+    fitRoomBaselines(root);
     document.documentElement.classList.toggle('room-locked', !!(viewer || overlay));
     if (viewer || overlay) (root.querySelector('.room-viewer [data-close], .room-sheet [data-close], .room-menu [data-close]') as HTMLElement | null)?.focus();
   }

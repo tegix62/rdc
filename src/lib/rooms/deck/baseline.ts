@@ -1,0 +1,47 @@
+/*
+  Whole baselines in rooms (browser only; blocks spec §0). The baseline is half
+  a lattice unit below the top of a frame (.fr, 62 units wide) or a phone page
+  (.ph, 32). Room line heights are already whole baselines; what the CSS cannot
+  know is where inside a line a font's baseline falls, since browsers round a
+  font's ascent and descent to whole pixels. So each block of text has its
+  first baseline measured with a zero-height probe (as posts do,
+  lib/layout/postBaseline.ts) and is moved onto the nearest baseline with
+  `translate`, which moves nothing else. Sketch tiles, the video, buttons and
+  the video link keep their places.
+*/
+
+const SKIP = '.cell, .pc, .slotm, .pmed, .vid, .pvid, button, a.vlink';
+
+const ownText = (el: Element): Text | undefined =>
+  [...el.childNodes].find((n): n is Text => n.nodeType === 3 && !!n.textContent?.trim());
+
+/** Every line of room text under `root` onto the baseline of its frame. Safe to run again: it clears its own moves first. */
+export function fitRoomBaselines(root: HTMLElement): void {
+  for (const fr of root.querySelectorAll<HTMLElement>('.fr, .ph')) {
+    const els = [...fr.querySelectorAll<HTMLElement>('*')].filter((el) => ownText(el) && !el.closest(SKIP));
+    for (const el of els) el.style.translate = '';
+    const box = fr.getBoundingClientRect();
+    const b = box.width / (fr.classList.contains('fr') ? 62 : 32) / 2;
+    if (!(b > 0)) continue;
+    const moves = els.map((el) => {
+      if (/^inline/.test(getComputedStyle(el).display) || !el.getClientRects().length) return 0;
+      const p = document.createElement('i');
+      p.style.cssText = 'display:inline-block;width:0;height:0;margin:0;padding:0;border:0;vertical-align:baseline';
+      el.insertBefore(p, ownText(el)!);
+      const y = p.getBoundingClientRect().bottom - box.top;
+      p.remove();
+      return Math.round(y / b) * b - y;
+    });
+    els.forEach((el, i) => { if (Math.abs(moves[i]) > 0.05) el.style.translate = `0 ${moves[i].toFixed(2)}px`; });
+  }
+}
+
+/** Fit now, again once the fonts are in, and whenever the room's width changes. */
+export function watchRoomBaselines(root: HTMLElement): void {
+  fitRoomBaselines(root);
+  document.fonts?.ready.then(() => fitRoomBaselines(root));
+  if (typeof ResizeObserver !== 'undefined') {
+    let w = -1;
+    new ResizeObserver(() => { if (root.clientWidth !== w) { w = root.clientWidth; fitRoomBaselines(root); } }).observe(root);
+  }
+}

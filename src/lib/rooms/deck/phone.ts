@@ -1,0 +1,49 @@
+/*
+  THE PHONE ORDER (spec 2026-12-08, section 4): one scroll, newest update
+  first; each update a fixed sequence with a few dealt choices. The phone
+  seed is the update's own (layout.phoneSeed), so Chris's redeal reaches
+  phones too. Never reads picks or answers.
+*/
+import type {DeckSettings, Layout} from '../deckData.ts';
+import {rng, pick, seedFor} from './grid.ts';
+import {tilesFor} from './compose.ts';
+import type {Block, DeckRoom, DeckUpdate} from './types.ts';
+
+/** 2 across up to 6 sketches, 3 up to 30, 4 beyond. */
+export const phoneSetColumns = (n: number): 2 | 3 | 4 => (n <= 6 ? 2 : n <= 30 ? 3 : 4);
+
+/** Big sets become a run of clusters of about 15, one per screenful. */
+export function chunk15<T>(xs: T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < xs.length; i += 15) out.push(xs.slice(i, i + 15));
+  return out;
+}
+
+export function phoneOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout: Layout | null, opts: {last?: boolean} = {}): Block[] {
+  const last = opts.last ?? true;
+  const r = rng(layout ? layout.phoneSeed || 1 : seedFor(null, u.number, `p${u.number}`));
+  const out: Block[] = [];
+  const closed = room.status === 'closed';
+  const tiles = tilesFor(u, room);
+  out.push({kind: 'cover', variant: (r() < 0.45 ? 1 : 0) | (r() < 0.5 ? 2 : 0)});
+  if (closed && last && room.files.length) out.push({kind: 'files', variant: 0});
+  if (u.loom) out.push({kind: 'video', variant: r() < 0.5 ? 1 : 0});
+  if (tiles.length) {
+    const mode = settings.inside !== 'dealt' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
+    out.push({kind: 'set', variant: mode === 'cluster' ? 1 : 0});
+  }
+  if (u.quote) out.push({kind: 'quote', variant: 0});
+  const k = Math.abs(settings.media);
+  if (k && tiles.length) out.push({kind: 'media', variant: k > 1 && k % 2 === 0 && r() < 0.5 ? 1 : 0});
+  if (u.questions.length) out.push({kind: 'questions', variant: 0});
+  if (u.asked.length) out.push({kind: 'asked', variant: 0});
+  if (u.agreed.length) out.push({kind: 'agreed', variant: 0});
+  if (!closed && last && room.files.length) out.push({kind: 'files', variant: 0});
+  if (!closed && last && room.ask) out.push({kind: 'ask', variant: 0});
+  const prog = room.phases.length ? [{kind: 'progress' as const, variant: 0}] : [];
+  const nx = u.next ? [{kind: 'next' as const, variant: r() < 0.4 ? 1 : 0}] : [];
+  out.push(...(r() < 0.5 ? [...prog, ...nx] : [...nx, ...prog]));
+  if (closed && last && room.ask) out.push({kind: 'ask', variant: 0});
+  out.push({kind: 'end', variant: 0});
+  return out;
+}

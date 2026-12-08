@@ -62,7 +62,7 @@ const IS_PREVIEW = import.meta.env.PUBLIC_IS_PREVIEW === 'true';
 >
   <ReadingBar />
 
-  <article class="blog-article">
+  <article class:list={['blog-article', postLayout && 'blog-article--layout']}>
     <header class="blog-header">
       {/* The category in the byline, after the title - not an eyebrow above it. */}
       <h1>{post.title}</h1>

@@ -1,0 +1,100 @@
+/*
+  ROOM DECKS: the shapes the dealer and the drawing share (spec 2026-12-08,
+  section 3). No DOM here: the client page and the Rooms tool preview both
+  import this module, so what Chris previews is what the client sees.
+*/
+import type {DeckSettings, Layout} from '../deckData.ts';
+
+export type Tile = {
+  key: string; // "<update>:<label>"
+  label: string; // "9" for an item, "M3" for a board block
+  number: number;
+  src: string | null;
+  ratio: number; // width / height; 1 when unknown
+  source: 'item' | 'board' | 'project';
+  href?: string;
+};
+
+export type Question = {id: number; body: string; answer: 'yes' | 'no' | null; answeredBy: string | null; answeredAt: string | null; locked: boolean};
+
+/** One entry of roomView().updates. */
+export type DeckUpdate = {
+  number: number;
+  phase: string;
+  dateLabel: string | null;
+  words: string[];
+  next: string | null;
+  loom: {src: string; caption: string | null} | null;
+  quote: {body: string; author: string} | null;
+  setSource: 'items' | 'board';
+  settings: DeckSettings;
+  layout: Layout | null;
+  items: {number: number; kind: string; caption: string | null; src: string | null; width: number | null; height: number | null}[];
+  questions: Question[];
+  agreed: {id: number; body: string; confirmedBy: string | null; confirmedAt: string | null}[];
+  asked: {id: number; body: string; scopeNote: string | null}[];
+};
+
+export type DeckRoom = {
+  company: string;
+  status: 'pitch' | 'active' | 'closed';
+  phases: {name: string; status: 'done' | 'current' | 'upcoming'}[];
+  board: {number: number; title: string | null; anchor: boolean; src: string}[];
+  files: {number: number; caption: string | null; src: string}[];
+  ask: {reviewUrl: string} | null;
+  intro: string | null;
+  scope: {deliverables: string | null; revisions: string | null; processLine: string | null} | null;
+};
+
+export type Region = {x: number; y: number; w: number; h: number; g0: number; g1: number; r0: number; r1: number; rail: boolean};
+
+export type PieceKind = 'words' | 'video' | 'set' | 'quote' | 'decisions' | 'progress' | 'next' | 'files' | 'ask';
+
+export type Fit = {
+  h?: number;
+  w?: number;
+  // a sketch set
+  take?: number;
+  cap?: number;
+  mode?: 'grid' | 'cluster';
+  k?: number;
+  tw?: number;
+  th?: number;
+  gap?: number;
+  per?: number;
+  cols?: {s: number; w: number}[];
+  // the next panel
+  ink?: boolean;
+  big?: boolean;
+  // words
+  ncol?: number;
+};
+
+export type Placed = {kind: PieceKind; R: Region; fit: Fit; from?: number; para?: [number, number]};
+
+export type Cover = {
+  top: boolean; // title along the top rows (else the bottom)
+  title: 'company' | 'phase';
+  ink: boolean; // ink instead of navy
+  lines: number; // title lines
+  small: boolean; // title at heading size (long title, or the two / one size type)
+  words: boolean; // Chris's words ride on the cover
+  T: Region; // the title's rows
+  W: Region; // the words
+  M: Region; // update name and date
+};
+
+export type Page = {
+  type: 'cover' | 'page' | 'media';
+  update: number;
+  key: string;
+  seed: number;
+  lay: Placed[];
+  tiles: Tile[];
+  cover?: Cover;
+  media?: {n: number; bleed: boolean};
+};
+
+export type BlockKind = 'cover' | 'video' | 'set' | 'quote' | 'media' | 'questions' | 'asked' | 'agreed' | 'progress' | 'next' | 'files' | 'ask' | 'end';
+/** variant: cover bit 1 = ink, bit 2 = phase as title; video 1 = beside its caption; set 1 = cluster; media 1 = side by side; next 1 = ink. */
+export type Block = {kind: BlockKind; variant: number};

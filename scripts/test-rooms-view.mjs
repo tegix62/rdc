@@ -1,0 +1,67 @@
+/*
+  room.json for room decks: published updates only (their items, questions,
+  agreed decisions, change requests, quote and video), merged labels, deck
+  settings - and nothing private.
+  Usage: node scripts/test-rooms-view.mjs
+*/
+import {fakeD1, checker} from './lib/fake-d1.mjs'
+import * as S from '../src/lib/rooms/store.ts'
+import {loadData} from '../src/lib/rooms/clientRoutes.ts'
+import {roomView} from '../src/lib/rooms/view.ts'
+const {check, done} = checker()
+const db = fakeD1()
+const now = '2026-12-03T10:00:00Z'
+
+const r = await S.createRoom(db, {slug: 'halfmoon-coffee', company: 'Halfmoon Coffee', templateName: 'Brand identity', status: 'active'}, now)
+await db.prepare(`UPDATE room_templates SET labels_json = '{"next":"Coming up","menu":"Contents"}' WHERE name = 'Brand identity'`).run()
+await S.updateRoom(db, r.id, {labels_json: '{"next":"Up next"}', deck_json: '{"lattice":"six","type":"display","inside":"dealt","media":2}'})
+const ph = await S.listPhases(db, r.id)
+await S.setCurrentPhase(db, r.id, ph[1].id, now)
+const {person: jordan} = await S.addPerson(db, r.id, {name: 'Jordan', email: 'jordan@example.com'}, now)
+
+const u1 = await S.createUpdate(db, r.id, {phaseId: ph[1].id}, now)
+const draft = await S.createUpdate(db, r.id, {phaseId: ph[1].id}, now)
+const sk = await S.addItem(db, r.id, {phaseId: ph[1].id, kind: 'sketch', originalKey: 'rooms/1/o/a.png', clientKey: 'rooms/1/c/a.png', updateId: u1.id, width: 1600, height: 1200}, now)
+await S.addItem(db, r.id, {phaseId: ph[1].id, kind: 'sketch', originalKey: 'o2', clientKey: 'c2', updateId: draft.id, caption: 'SECRET DRAFT SKETCH', width: 10, height: 10}, now)
+const loom = await S.addItem(db, r.id, {phaseId: ph[1].id, kind: 'loom', url: 'https://loom.com/share/x', caption: 'A 6-minute video of me walking you through them'}, now)
+const quote = await S.addNote(db, r.id, {kind: 'note', source: 'page', body: 'Really into #9 and #14.', authorPersonId: jordan.id}, now)
+const q = await S.addNote(db, r.id, {kind: 'decision', source: 'call', body: 'Should the half-moon be its own separate badge, apart from the name?', isQuestion: true, updateId: u1.id}, now)
+const agreed = await S.addNote(db, r.id, {kind: 'decision', source: 'call', body: 'The name will be hand-drawn.', updateId: u1.id}, now)
+await S.confirmNote(db, agreed.id, jordan.id, '2026-12-01T12:00:00Z')
+await S.addNote(db, r.id, {kind: 'decision', source: 'call', body: 'Unconfirmed statement', updateId: u1.id}, now)
+const asked = await S.addNote(db, r.id, {kind: 'change_request', source: 'text', body: 'Can we add a holiday version for the cups?', updateId: u1.id}, now)
+await S.markOutsideScope(db, asked.id, 'My answer: yes, as an extra. It costs $450 and adds 4 days.')
+await S.addNote(db, r.id, {kind: 'decision', source: 'call', body: 'DRAFT QUESTION', isQuestion: true, updateId: draft.id}, now)
+await S.editUpdate(db, u1.id, {words: 'Here are my first sketches.\n\nTap the ones you like.', next: 'Pick up to 3.', loom_item_id: loom.id, quote_note_id: quote.id, settings_json: '{"media":4,"lattice":"rail"}'})
+await S.publishUpdate(db, u1.id, '2026-12-04T15:00:00Z')
+await S.answerQuestion(db, q.id, jordan.id, 'yes', '2026-12-05T09:00:00Z')
+
+const data = await loadData(db, await S.getRoom(db, r.id), jordan.id, 'active')
+const v = roomView(data, 'active')
+const s = JSON.stringify(v)
+check('drafts hidden', v.updates.map((u) => u.number).join() === '1')
+check('draft items hidden everywhere', !s.includes('SECRET DRAFT SKETCH'))
+check('draft notes hidden everywhere', !s.includes('DRAFT QUESTION'))
+check('labels merged: room over template over default', v.labels.next === 'Up next' && v.labels.menu === 'Contents' && v.labels.yes === 'Yes')
+check('room deck settings', v.deck.lattice === 'six' && v.deck.media === 2)
+const u = v.updates[0]
+check('deck per update', u.settings.media === 4 && u.settings.lattice === 'rail' && u.settings.type === 'display')
+check('update basics', u.phase === 'Rough sketches' && u.dateLabel === 'Dec 4' && u.next === 'Pick up to 3.' && u.setSource === 'items' && u.layout === null)
+check('words split into paragraphs', u.words.length === 2 && u.words[1] === 'Tap the ones you like.')
+check('video', u.loom && u.loom.src === 'https://loom.com/share/x' && u.loom.caption.startsWith('A 6-minute'))
+check('quote with author', u.quote && u.quote.body === 'Really into #9 and #14.' && u.quote.author === 'Jordan')
+check('items carry proportions, no loom among them', u.items.length === 1 && u.items[0].number === sk.number && u.items[0].width === 1600 && u.items[0].height === 1200)
+const qo = u.questions[0]
+check('question shape', u.questions.length === 1 && qo.body.startsWith('Should') && qo.answer === 'yes' && qo.answeredBy === 'Jordan' && qo.answeredAt === '2026-12-05T09:00:00Z' && qo.locked === false)
+check('agreed: only confirmed statements', u.agreed.length === 1 && u.agreed[0].body === 'The name will be hand-drawn.' && u.agreed[0].confirmedAt === '2026-12-01T12:00:00Z')
+check('asked with my answer', u.asked.length === 1 && u.asked[0].scopeNote.startsWith('My answer'))
+check('no R2 keys or emails', !/original_key|client_key|rooms\/1\/|@example\.com/.test(s))
+const closed = roomView(await loadData(db, await S.getRoom(db, r.id), jordan.id, 'closed'), 'closed')
+check('closed locks questions and drops the video', closed.updates[0].questions.every((x) => x.locked) && closed.updates[0].loom === null)
+check('pitch view has no updates', !('updates' in roomView(data, 'pitch')))
+await S.setNoteStatus(db, q.id, 'addressed')
+const v2 = roomView(await loadData(db, await S.getRoom(db, r.id), jordan.id, 'active'), 'active')
+check('addressed question shows locked', v2.updates[0].questions[0].locked === true)
+check('phases in job order with status', v.phases.length === 7 && v.phases[0].status === 'done' && v.phases[1].status === 'current' && v.phases[1].name === ph[1].name && v.phases.slice(2).every((x) => x.status === 'upcoming'))
+check('closed: no board to make a set from', closed.board === undefined && closed.phases.length === 7)
+done()

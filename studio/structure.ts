@@ -3,6 +3,7 @@ import type {ConfigContext} from 'sanity'
 import {orderableDocumentListDeskItem} from '@sanity/orderable-document-list'
 import {FontsPane} from './tools/FontsTool'
 import {PiecesPane} from './components/pieces/PiecesPane'
+import {PostLayoutView} from './components/PostLayoutView'
 import {map} from 'rxjs'
 
 /*
@@ -22,11 +23,15 @@ import {map} from 'rxjs'
   Tags are not listed. Nothing on the site reads them and no field points at
   them; the type stays in the schema, so nothing stored is lost.
 
-  Every document opens on its form alone. The Preview view that used to sit
-  beside it went in stage 1: "Click to edit" in the top bar shows the same
-  preview site.
+  Every document opens on its form. The Preview view that used to sit beside
+  it went in stage 1: "Click to edit" in the top bar shows the same preview
+  site. A blog post has one second view, Layout (the post placed on its layout,
+  components/PostLayoutView.tsx); it is a tab he opens, never the default.
 */
-export const defaultDocumentNode: DefaultDocumentNodeResolver = (S) => S.document()
+export const defaultDocumentNode: DefaultDocumentNodeResolver = (S, {schemaType}) =>
+  schemaType === 'blogPost'
+    ? S.document().views([S.view.form(), S.view.component(PostLayoutView).id('layout').title('Layout')])
+    : S.document()
 
 /*
   A one-of-a-kind document (Site settings, the contact form), opened

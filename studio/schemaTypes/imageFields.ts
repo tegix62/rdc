@@ -177,6 +177,26 @@ const inkModeField = defineField({
   initialValue: 'auto',
 })
 
+/*
+  How a blog picture sits in a box when the post is on a layout. Left unset,
+  the page decides: a picture with transparency (a logo file, a cut-out) is
+  shown whole, anything else is cropped to fill. Chris: logo marks are never
+  cropped. Only on the blog body's pictures, the one place there are boxes.
+*/
+const boxFitField = defineField({
+  name: 'boxFit',
+  title: 'In a layout box',
+  type: 'string',
+  options: {
+    list: [
+      {title: 'Crop', value: 'crop'},
+      {title: 'Whole', value: 'whole'},
+    ],
+    layout: 'radio',
+    direction: 'horizontal',
+  },
+})
+
 /** Alt text, plus compression behind a collapsed panel. The default. */
 export const imageFields = [altField, noRecompressField]
 
@@ -196,6 +216,9 @@ export const imageFields = [altField, noRecompressField]
 */
 export const tileImageFields = [altField, noRecompressField, inkModeField]
 
+/** A blog body picture: the default, plus how it sits in a layout box. */
+export const blogImageFields = [altField, noRecompressField, boxFitField]
+
 /*
   Builds an image field with the above already wired in, so a new image field
   cannot silently miss the fieldset (which would make Sanity reject the
@@ -211,6 +234,7 @@ export const tileImageFields = [altField, noRecompressField, inkModeField]
 */
 export function imageSpec({
   tile = false,
+  blog = false,
   options,
   ...rest
 }: Record<string, any> = {}): Record<string, any> {
@@ -220,7 +244,7 @@ export function imageSpec({
     // Hotspot on by default: it is what makes a crop keep a mark or a face in
     // frame instead of cutting through the middle of it.
     options: {hotspot: true, ...options},
-    fields: tile ? tileImageFields : imageFields,
+    fields: tile ? tileImageFields : blog ? blogImageFields : imageFields,
     fieldsets: [deliveryFieldset(tile)],
   }
 }

@@ -11,7 +11,7 @@ import {LATTICES} from './lattices'
   below the grid as usual.
 */
 export interface Piece {kind: 'prose' | 'blocks'; items: any[]}
-export interface Cell {piece: Piece; style: string}
+export interface Cell {piece: Piece; style: string; index: number} // index: which of the layout's boxes this cell is
 
 const PICTURE = new Set(['image', 'embed'])
 
@@ -39,14 +39,14 @@ export function parsePostLayout(spec: unknown): Layout | null {
 }
 
 /** The boxes a post fills (text, pictures, video), as seen (mirror and flip applied), in reading order. */
-export function placedBoxes(layout: Layout): {boxes: Box[]; units: number} {
+export function placedBoxes(layout: Layout): {boxes: Box[]; units: number; indexes: number[]} {
   const units = LATTICES[layout.latticeId]?.widthUnits ?? layout.latticeDef?.widthUnits ?? 52
-  const boxes = layout.boxes.filter((b) => b.kind === 'text' || b.kind === 'image' || b.kind === 'video').map((b) => ({
+  const entries = layout.boxes.flatMap((b, i) => (b.kind === 'text' || b.kind === 'image' || b.kind === 'video' ? [{i, b: {
     ...b,
     x: layout.mirror ? units - b.x - b.w : b.x,
     y: layout.flip ? layout.heightUnits - b.y - b.h : b.y,
-  })).sort((a, b) => a.y - b.y || a.x - b.x)
-  return {boxes, units}
+  }}] : [])).sort((a, c) => a.b.y - c.b.y || a.b.x - c.b.x)
+  return {boxes: entries.map((e) => e.b), units, indexes: entries.map((e) => e.i)}
 }
 
 /*
@@ -104,6 +104,51 @@ export function shareText(pieces: Piece[], areas: number[]): Piece[] | null {
 }
 
 /*
+  Pinned text. A pin keeps a paragraph (or a heading with its paragraph, or a
+  list) at the start of one box; the text between pins is shared among the boxes
+  between them exactly as before. Pins are anchors in the writing, so their boxes
+  must run in writing order: a pin that would break that is dropped, and so is one
+  at a place a box may not begin (just after a heading, or inside a list). If the
+  text between two pins cannot be cut into the boxes between them (a Next box line
+  in the way, too few paragraphs), pins are not honoured at all and the text is
+  shared as if there were none. Returns null for "share it without pins".
+*/
+function sharePinned(texts: Piece[], boxes: Box[], pins: Record<string, string>): Piece[] | null {
+  const blocks: any[] = []
+  const group: number[] = []
+  texts.forEach((t, g) => t.items.forEach((b) => { blocks.push(b); group.push(g) }))
+  const mayBegin = (j: number) => j === 0 || group[j] !== group[j - 1] ||
+    (!HEADING.test(blocks[j - 1].style ?? '') && !(blocks[j - 1].listItem && blocks[j].listItem))
+  const anchors: {j: number; box: number}[] = []
+  blocks.forEach((b, j) => {
+    const id = typeof b?._key === 'string' ? pins[b._key] : undefined
+    const box = id === undefined ? -1 : boxes.findIndex((x) => x.id === id)
+    if (box < 0 || !mayBegin(j)) return
+    const last = anchors[anchors.length - 1]
+    if (last && box <= last.box) return // out of writing order: the later-written pin is the one dropped
+    anchors.push({j, box})
+  })
+  if (!anchors.length) return null
+  const cuts = [{j: 0, box: 0}, ...anchors, {j: blocks.length, box: boxes.length}]
+  const out: Piece[] = []
+  for (let s = 0; s + 1 < cuts.length; s++) {
+    const from = cuts[s], to = cuts[s + 1]
+    const segment = blocks.slice(from.j, to.j)
+    const areas = boxes.slice(from.box, to.box).map((b) => b.w * b.h)
+    if (!areas.length) { if (segment.length) return null; continue }
+    const pieces: Piece[] = []
+    segment.forEach((b, i) => {
+      if (i === 0 || group[from.j + i] !== group[from.j + i - 1]) pieces.push({kind: 'prose', items: []})
+      pieces[pieces.length - 1].items.push(b)
+    })
+    const shared = shareText(pieces, areas)
+    if (!shared) return null
+    out.push(...shared)
+  }
+  return out.length === boxes.length ? out : null
+}
+
+/*
   Which piece goes in which box is decided by kind, not by position: pictures
   (and embeds, and any other block) go to the layout's picture boxes in reading
   order, and all the text goes to its text boxes, shared out by area. So a post
@@ -141,18 +186,29 @@ function sortedPieces(body: unknown): {texts: Piece[]; media: Piece[]; order: Ma
 
 /** Cells (a piece and the grid placement for its box), the pieces left over, and the grid's width in units. */
 export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: Piece[]; units: number; rows: string} {
-  const {boxes, units} = placedBoxes(layout)
+  const {boxes, units, indexes} = placedBoxes(layout)
   const {texts, media, order} = sortedPieces(body)
   const top = boxes.length ? Math.min(...boxes.map((b) => b.y)) : 0
   const textBoxes = boxes.filter((b) => b.kind === 'text')
   const mediaBoxes = boxes.filter((b) => b.kind !== 'text')
   const at = new Map<Box, Piece>()
-  const left = new Set<Piece>(media.slice(mediaBoxes.length))
-  mediaBoxes.forEach((b, i) => { if (media[i]) at.set(b, media[i]) })
+  /* Pictures (and other blocks) pinned to a box of theirs take it first; the rest fill the boxes left, in order. */
+  const pins = layout.pins ?? {}
+  const pinned = new Map<Box, Piece>()
+  for (const m of media) {
+    const key = m.items[0]?._key
+    const box = typeof key === 'string' && pins[key] !== undefined ? mediaBoxes.find((b) => b.id === pins[key]) : undefined
+    if (box && !pinned.has(box)) pinned.set(box, m)
+  }
+  const unpinned = media.filter((m) => ![...pinned.values()].includes(m))
+  const emptyBoxes = mediaBoxes.filter((b) => !pinned.has(b))
+  const left = new Set<Piece>(unpinned.slice(emptyBoxes.length))
+  pinned.forEach((m, b) => at.set(b, m))
+  emptyBoxes.forEach((b, i) => { if (unpinned[i]) at.set(b, unpinned[i]) })
   const blocks = texts.reduce((n, t) => n + t.items.length, 0)
   const k = Math.min(textBoxes.length, blocks)
   const use = textBoxes.slice(0, k)
-  const shared = k && texts.length <= k ? shareText(texts, use.map((b) => b.w * b.h)) : null
+  const shared = k && texts.length <= k ? (sharePinned(texts, use, pins) ?? shareText(texts, use.map((b) => b.w * b.h))) : null
   if (shared) shared.forEach((piece, i) => at.set(use[i], piece))
   else {
     // More pieces than boxes (Next box lines): one piece to a box, the rest below.
@@ -165,6 +221,7 @@ export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: 
   const cells: Cell[] = boxes.flatMap((b, i) => at.has(b) ? [{
     piece: at.get(b)!,
     style: `grid-column:${b.x + 1}/span ${b.w};grid-row:${fitted[i].y + 1}/span ${fitted[i].h}`,
+    index: indexes[i],
   }] : [])
   return {cells, rest: [...left].sort((a, b) => order.get(a)! - order.get(b)!), units}
 }
@@ -181,29 +238,84 @@ export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: 
   the site's reading type. The grid's rows still grow if the text turns out
   taller, so a low estimate costs a little blank elsewhere, never overflow.
 */
-const ARTICLE_PX = 832 // 52rem, the article column
-const CHAR = 0.47 // average character width, in ems, spaces included
-const LINE = 28 // reading line height at 1rem body and 1.75 leading
-const LEDE_LINE = 24 // the post's opening paragraph is set tighter
-const PARAGRAPH = 41 // space after a paragraph
-const HEADING_LINE = 19.2 // a heading is one body size, set tight
-const HEADING_AFTER = 8
-const HEADING_BEFORE = 64 // space above a heading, which replaces the paragraph's own space above it
+/*
+  Desktop scale (Chris, 2026-12-07: "go with 18"). A post on a layout spans the
+  site's content frame, not the 52rem column a plain post reads in, and its
+  text is set at 18px there. The text size follows the grid's width (CSS in
+  03-blog.css: 18px at LAYOUT_PX, never under 16px), so this estimate, made
+  at LAYOUT_PX, holds on any screen wide enough to show the full frame. On
+  narrower screens the text stops shrinking at 16px and the rows grow.
+*/
+export const LAYOUT_PX = 1104 // 72rem content frame less 1.5rem padding each side
+export const LAYOUT_TEXT_PX = 18
+const FONT = LAYOUT_TEXT_PX
+/* Average character width in Gothic A1, in ems, spaces included: 0.447 measured over the published posts' paragraphs
+   (2026-12-08). 0.455, with word-by-word wrapping and hyphenation (wrappedLines), gave the browser's own line count
+   for 63 of 64 of those paragraphs, one line over for the last, and never under: under is what overflows a box. */
+const CHAR = 0.455
+/* Vertical measures, in baselines (half a lattice unit; 03-blog.css, THE BASELINE). The opening paragraph is on the same leading. */
+const LINE = 3
+const PARAGRAPH = 4 // space after a paragraph or a list
+const HEADING_BEFORE = 6 // space above a heading, in place of the space after the block before it; none below
+const MEASURE = 62 * 0.555 * FONT // .prose caps text at 62ch; a Gothic A1 ch measures 0.555em
 
 /** `opening`: this box holds the post's opening paragraph, which the page styles as a lede. */
-export function textRows(piece: Piece, widthUnits: number, units: number, opening = false): number {
-  const unit = ARTICLE_PX / units
-  const width = Math.max(1, widthUnits * unit)
+/** The block's words as the page shows them, without the preview's invisible click-to-edit markers. */
+const visibleText = (b: any): string =>
+  (Array.isArray(b?.children) ? b.children : []).map((c: any) => (typeof c?.text === 'string' ? c.text : '')).join('').replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')
+
+/**
+ * Lines a text takes at `cap` characters to the line, wrapped word by word as a browser does. Dividing the length by
+ * the line counts too few: the end of each line is lost when the next word does not fit, and long words lose most.
+ * With `hyphenate` (the page's paragraphs: hyphens auto), a word of five letters or more that does not fit is split
+ * when at least two of its letters and the hyphen fit, keeping two for the next line; one character of the room is
+ * given up, since a word breaks only between syllables.
+ */
+export function wrappedLines(text: string, cap: number, hyphenate = false): number {
+  const c = Math.max(1, Math.floor(cap))
+  let lines = 1
+  let cur = 0
+  for (const w of text.split(/\s+/)) {
+    if (!w) continue
+    if (w.length > c) { // a word longer than the line takes lines of its own
+      if (cur > 0) lines++
+      lines += Math.ceil(w.length / c) - 1
+      cur = w.length % c || c
+      continue
+    }
+    const need = cur ? cur + 1 + w.length : w.length
+    if (need <= c || cur === 0) { cur = need; continue }
+    const room = c - cur - 1 - 1 - 1 // the space, the hyphen, and a character for where the syllable falls
+    if (hyphenate && w.length >= 5 && room >= 2) { lines++; cur = w.length - Math.min(room, w.length - 2); continue }
+    lines++
+    cur = w.length
+  }
+  return lines
+}
+
+export function textRows(piece: Piece, widthUnits: number, units: number, _opening = false): number {
+  const unit = LAYOUT_PX / units
+  const B = unit / 2 // the baseline: half a lattice unit (03-blog.css, THE BASELINE)
+  const width = Math.max(1, Math.min(widthUnits * unit, MEASURE))
+  const items = piece.items
   let px = 0
-  piece.items.forEach((b, i) => {
-    const lines = Math.max(1, Math.ceil((visibleLength(b) * CHAR * 16) / width))
-    if (HEADING.test(b.style ?? '')) px += (i > 0 ? HEADING_BEFORE - PARAGRAPH : 0) + lines * HEADING_LINE + HEADING_AFTER
-    else px += lines * (opening && i === 0 ? LEDE_LINE : LINE) + (b.listItem ? 8 : PARAGRAPH)
+  let trailing = 0 // the space after the last block, which nothing follows
+  items.forEach((b, i) => {
+    const heading = HEADING.test(b.style ?? '')
+    const lines = wrappedLines(visibleText(b), width / (CHAR * FONT), !heading) // headings are not hyphenated
+    if (heading) {
+      px += (i > 0 ? HEADING_BEFORE * B - trailing : 0) + lines * LINE * B // its space above takes the place of the space after the block before it
+      trailing = 0
+    } else {
+      const inList = !!b.listItem && !!items[i + 1]?.listItem // list items sit line on line; the list ends with a paragraph's space
+      trailing = inList ? 0 : PARAGRAPH * B
+      px += lines * LINE * B + trailing
+    }
   })
-  const last = piece.items[piece.items.length - 1]
-  if (last && HEADING.test(last.style ?? '')) px += PARAGRAPH - HEADING_AFTER // so the shared subtraction below leaves it right
-  px -= PARAGRAPH // nothing follows the last block
-  return Math.max(2, Math.ceil(px / unit) + 1)
+  px -= trailing
+  /* A line of slack: if the count is a line short the words still fit. Words that overflow stretch the grid's rows
+     by a fraction of a baseline and every box below leaves the rhythm, so a short count costs far more than air. */
+  return Math.max(2, Math.ceil((px + LINE * B) / unit))
 }
 
 /** Each box's row and height after fitting: `height(b)` is its wanted height; boxes keep GAP_SCALE of the gap they had to the box above. */
@@ -230,4 +342,30 @@ export function fitHeights(boxes: Box[], height: (b: Box) => number, top: number
     out[i].y = y
   })
   return out
+}
+
+/*
+  How a picture sits in its box. Photos are cropped to fill it, from the
+  hotspot. Logos and marks are never cropped (Chris, 2026-12-02): they are
+  shown whole, with air, inside a hairline box. A picture with transparency
+  (a logo file, a cut-out mockup) is taken to be one of those; the choice in
+  Studio ("In a layout box": Crop or Whole) overrides that either way.
+*/
+export function pictureFit(item: any): 'crop' | 'whole' {
+  if (item?.boxFit === 'whole') return 'whole'
+  if (item?.boxFit === 'crop') return 'crop'
+  return item?.hasAlpha === true ? 'whole' : 'crop'
+}
+
+/**
+ * Did the pin on this body item take: is the item in the box it is pinned to (for text, at the start of it)?
+ * The Layout view asks this before it saves a drop, so a drop the page could not honour is refused.
+ */
+export function pinTakes(layout: Layout, body: unknown, key: string): boolean {
+  const id = layout.pins?.[key]
+  if (id === undefined) return false
+  const {cells} = postCells(layout, body)
+  const cell = cells.find((c) => c.piece.items.some((i: any) => i?._key === key))
+  if (!cell || layout.boxes[cell.index]?.id !== id) return false
+  return cell.piece.items[0]?._type !== 'block' || cell.piece.items[0]._key === key
 }

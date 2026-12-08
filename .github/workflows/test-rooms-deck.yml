@@ -1,0 +1,58 @@
+name: Test rooms deck
+
+# The client room drawn as the deck (desktop) and the scroll (phone), on the
+# clickable rooms demo, in Chromium, Firefox and WebKit: pieces never overlap,
+# text never spills, sketches are never cropped, the phone never scrolls
+# sideways, and Yes / No, Pick, the viewer, sheet and menu work.
+# See scripts/test-rooms-deck-browser.mjs and
+# docs/superpowers/plans/2026-12-08-room-decks-stage-2.md.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/lib/rooms/**'
+      - 'src/scripts/room/**'
+      - 'src/styles/room.css'
+      - 'demo/rooms/**'
+      - 'scripts/build-rooms-demo.mjs'
+      - 'scripts/test-rooms-deck-browser.mjs'
+      - 'scripts/test-rooms-demo.mjs'
+      - '.github/workflows/test-rooms-deck.yml'
+
+jobs:
+  deck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # Test browsers never download the site's pictures (scripts/lib/test-images-off.mjs).
+      - run: echo "NODE_OPTIONS=--import=$GITHUB_WORKSPACE/scripts/lib/test-images-off.mjs" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      # The demo bundles the Studio's Rooms tool too.
+      - run: cd studio && npm ci
+      - run: node scripts/build-rooms-demo.mjs
+      - run: npm install --no-save playwright@1.56.0
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: node scripts/test-rooms-demo.mjs
+      - run: mkdir -p shots && SHOTS=shots BROWSER=chromium node scripts/test-rooms-deck-browser.mjs
+      - if: ${{ !cancelled() }}
+        run: SHOTS=shots BROWSER=firefox node scripts/test-rooms-deck-browser.mjs
+      - if: ${{ !cancelled() }}
+        run: SHOTS=shots BROWSER=webkit node scripts/test-rooms-deck-browser.mjs
+      # Heavy but ordinary data on both lattices, with the site's fonts.
+      - if: ${{ !cancelled() }}
+        run: BROWSER=chromium node scripts/test-rooms-deck-stress.mjs
+      - if: ${{ !cancelled() }}
+        run: BROWSER=firefox node scripts/test-rooms-deck-stress.mjs
+      - if: ${{ !cancelled() }}
+        run: BROWSER=webkit node scripts/test-rooms-deck-stress.mjs
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rooms-deck-shots
+          path: shots
+          if-no-files-found: ignore

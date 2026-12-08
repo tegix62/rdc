@@ -1,0 +1,134 @@
+/*
+  src/lib/rooms/deck/ - the dealer: desktop pages, the phone order and the
+  cluster packer. Pure and seeded: what Chris previews is what the client sees.
+  Usage: node scripts/test-rooms-deck-compose.mjs
+*/
+import {checker} from './lib/fake-d1.mjs'
+import {DEFAULT_DECK} from '../src/lib/rooms/deckData.ts'
+import {compose, composeRoom, tilesFor, wordParts} from '../src/lib/rooms/deck/compose.ts'
+import {phoneOrder, phoneSetColumns, chunk15} from '../src/lib/rooms/deck/phone.ts'
+import {cluster} from '../src/lib/rooms/deck/cluster.ts'
+const {check, done} = checker()
+
+const PH = ['Moodboard & discovery', 'Rough sketches', 'Choosing a direction', 'First designs', 'Refining', 'Final artwork', 'Delivery']
+const room = (o = {}) => ({
+  company: 'Halfmoon Coffee', status: 'active', intro: null, scope: null, files: [], ask: null,
+  phases: PH.map((name, i) => ({name, status: i < 1 ? 'done' : i === 1 ? 'current' : 'upcoming'})),
+  board: Array.from({length: 12}, (_, i) => ({number: i + 1, title: null, anchor: [3, 7, 12].includes(i + 1), src: `/a/${i + 1}`})),
+  ...o,
+})
+const R0 = room()
+const sk = (n) => Array.from({length: n}, (_, i) => ({number: i + 1, kind: 'sketch', caption: null, src: `/f/${i + 1}`, width: [400, 300, 600, 500][i % 4], height: 400}))
+const upd = (o = {}) => ({
+  number: 2, phase: 'Rough sketches', dateLabel: 'Dec 4', words: [], next: null, loom: null, quote: null, setSource: 'items',
+  settings: {...DEFAULT_DECK}, layout: null, items: [], questions: [], agreed: [], asked: [], ...o,
+})
+const FULL = upd({
+  words: ['Here are my first sketches. They build on the coffee tins you liked (M3, M7, M12).', 'Tap the ones you like and press Pick, or just text me the numbers. Nothing is final yet.'],
+  loom: {src: 'https://www.loom.com/share/0123456789abcdef0123', caption: 'A 6-minute video of me walking you through them'},
+  quote: {body: 'Really into #9 and #14. Could #20 work as a cup sleeve?', author: 'Jordan'},
+  questions: [{id: 5, body: 'Should the half-moon be its own separate badge, apart from the name?', answer: null, answeredBy: null, answeredAt: null, locked: false}],
+  agreed: [{id: 4, body: 'The name will be hand-drawn. A simpler font is used only when it is very small.', confirmedBy: 'Jordan', confirmedAt: '2026-12-01'}],
+  asked: [{id: 6, body: 'Can we add a holiday version for the cups?', scopeNote: 'My answer: yes, as an extra. It costs $450 and adds 4 days.'}],
+  next: 'Pick up to 3 sketches you like by Friday. The week after, I will develop 3 of them further.',
+  items: sk(36),
+})
+const S = {...DEFAULT_DECK}
+const L = (seed, pages = {}) => ({seed, pages, locks: [], phoneSeed: seed})
+const kinds = (pages) => pages.map((p) => (p.type === 'page' ? p.lay.map((l) => l.kind).join('+') : p.type)).join('|')
+
+// --- determinism and seeds ---------------------------------------------------
+check('same input, same pages', JSON.stringify(compose(FULL, R0, S, null)) === JSON.stringify(compose(FULL, R0, S, null)))
+const p1 = compose(FULL, R0, S, null)
+const key = p1.find((p) => p.type === 'page').key
+check('a stored page seed is used', compose(FULL, R0, S, L(1, {[key]: 42})).find((p) => p.key === key)?.seed === 42)
+check('a different room seed deals differently', JSON.stringify(compose(FULL, R0, S, L(1))) !== JSON.stringify(compose(FULL, R0, S, L(2))))
+const answered = {...FULL, questions: FULL.questions.map((q) => ({...q, answer: 'yes', answeredBy: 'Jordan', answeredAt: 'x'}))}
+check('answers never move a page', JSON.stringify(compose(FULL, R0, S, null)) === JSON.stringify(compose(answered, R0, S, null)))
+
+// --- geometry, many deals ----------------------------------------------------
+const deals = []
+for (const n of [3, 20, 36, 100]) for (const lattice of ['six', 'rail']) for (const inside of ['dealt', 'grid', 'cluster']) for (let s = 1; s <= 12; s++) {
+  const u = {...FULL, items: sk(n)}
+  deals.push({u, pages: compose(u, R0, {...S, lattice, inside}, L(s))})
+}
+const allPages = deals.flatMap((d) => d.pages.filter((p) => p.type === 'page'))
+const overlap = (a, b) => a.x < b.x + b.w - 1e-6 && b.x < a.x + a.w - 1e-6 && a.y < b.y + b.h - 1e-6 && b.y < a.y + a.h - 1e-6
+check('no two pieces overlap', allPages.every((p) => p.lay.every((a, i) => p.lay.every((b, j) => i >= j || !overlap(a.R, b.R)))))
+check('every piece inside the field', allPages.every((p) => p.lay.every(({R}) => R.x >= 2 && R.x + R.w <= 60 + 1e-6 && R.y >= 5 && R.y + R.h <= 33 + 1e-6)))
+const dealt = (pages) => pages.flatMap((p) => (p.type === 'page' ? p.lay.filter((l) => l.kind === 'set').flatMap((l) => p.tiles.slice(l.from, l.from + l.fit.take).map((t) => t.label)) : []))
+check('each sketch dealt exactly once, in order', deals.every(({u, pages}) => dealt(pages).join() === u.items.map((i) => String(i.number)).join()))
+const ends = deals.flatMap(({u, pages}) => pages.flatMap((p) => (p.type === 'page' ? p.lay.filter((l) => l.kind === 'set' && l.from + l.fit.take === u.items.length) : [])))
+check('where a set ends it is not sparse (grid 55%, cluster 45%, or 4 or fewer)', ends.every((l) => l.fit.take <= 4 || l.fit.take / l.fit.cap >= (l.fit.mode === 'grid' ? 0.55 : 0.45)), ends.filter((l) => !(l.fit.take <= 4 || l.fit.take / l.fit.cap >= (l.fit.mode === 'grid' ? 0.55 : 0.45))).map((l) => `${l.fit.mode} ${l.fit.take}/${l.fit.cap}`).slice(0, 5).join(', '))
+const AFTER = new Set(['quote', 'decisions', 'progress', 'next'])
+check('nothing after the set shares a page it spills from', deals.every(({u, pages}) => pages.every((p) => {
+  if (p.type !== 'page') return true
+  const s = p.lay.find((l) => l.kind === 'set')
+  return !s || s.from + s.fit.take === u.items.length || !p.lay.some((l) => AFTER.has(l.kind))
+})))
+check('a text piece fits its region', allPages.every((p) => p.lay.every((l) => l.fit.h == null || l.fit.h <= l.R.h + 1e-6)))
+check('media page follows the set when the media row is on', deals.every(({pages}) => pages.filter((p) => p.type === 'media').length === 1))
+check('no media page when the row is off', !compose(FULL, R0, {...S, media: 0}, null).some((p) => p.type === 'media'))
+check('cover first, keys unique', deals.every(({pages}) => pages[0].type === 'cover' && new Set(pages.map((p) => p.key)).size === pages.length))
+
+// --- input classes -------------------------------------------------------------
+check('missing width/height -> ratio 1', tilesFor(upd({items: [{number: 1, kind: 'sketch', caption: null, src: '/f/1', width: null, height: null}]}), R0)[0].ratio === 1)
+check('text and loom items are not tiles', tilesFor(upd({items: [...sk(2), {number: 9, kind: 'text', caption: 'x', src: null, width: null, height: null}]}), R0).length === 2)
+const long = upd({words: Array.from({length: 6}, (_, i) => `Paragraph ${i + 1}. ` + 'A plain sentence about the work that runs on. '.repeat(22))})
+const lp = compose(long, R0, S, null)
+const parts = wordParts(long)
+const wordsPieces = lp.flatMap((p) => (p.type === 'page' ? p.lay.filter((l) => l.kind === 'words') : []))
+check('long words split across pages, each part fits', wordsPieces.length >= 2 && wordsPieces.every((l) => l.fit.h <= l.R.h))
+check('long words: every part shown once, in order', wordsPieces.map((l) => `${l.para[0]}-${l.para[1]}`).join() === wordsPieces.map((l, i, a) => `${i ? a[i - 1].para[1] : 0}-${l.para[1]}`).join() && wordsPieces.at(-1).para[1] === parts.length)
+const huge = upd({words: ['word '.repeat(3000)]})
+check('one enormous paragraph is split, never overflows', compose(huge, R0, S, null).every((p) => p.type !== 'page' || p.lay.every((l) => l.fit.h == null || l.fit.h <= l.R.h)))
+const shortWords = compose(upd({words: ['Short and sweet.']}), R0, S, null)
+check('short words ride on the cover, no duplicate words piece', shortWords[0].cover.words && !kinds(shortWords).includes('words'))
+check('bare update deals: cover + progress only', kinds(compose(upd({}), R0, S, null)) === 'cover|progress', kinds(compose(upd({}), R0, S, null)))
+check('no phases: no progress piece', kinds(compose(upd({next: 'Soon.'}), room({phases: []}), S, null)) === 'cover|next')
+check('board set: labels M<n>, anchors first', tilesFor(upd({setSource: 'board'}), R0).map((t) => t.label).slice(0, 3).join() === 'M3,M7,M12')
+check('board set: not pickable source', tilesFor(upd({setSource: 'board'}), R0).every((t) => t.source === 'board'))
+check('board set with no board: no set', !kinds(compose(upd({setSource: 'board'}), room({board: []}), S, null)).includes('set'))
+const closedRoom = room({status: 'closed', files: [{number: 40, caption: 'Logo pack', src: '/f/40'}, {number: 41, caption: 'Guide', src: '/f/41'}], ask: {reviewUrl: 'https://g.page/r'}})
+const cp = compose(upd({items: sk(6), next: 'Thanks.'}), closedRoom, S, null)
+const flat = cp.filter((p) => p.type === 'page').flatMap((p) => p.lay.map((l) => l.kind))
+check('closed room: files first, ask last', flat[0] === 'files' && flat.at(-1) === 'ask', flat.join())
+check('files and ask only on the newest update', !kinds(compose(upd({}), closedRoom, S, null, {last: false})).match(/files|ask/))
+const twoUps = composeRoom(closedRoom, [upd({number: 1}), upd({number: 2})])
+check('composeRoom: oldest first, files on the last update', twoUps[0].update === 1 && twoUps.filter((p) => p.type === 'page' && p.lay.some((l) => l.kind === 'files')).every((p) => p.update === 2))
+const longName = compose(upd({}), room({company: 'Halfmoon Coffee Roasters and Neighbourhood Bakery Cooperative'}), S, L(3))
+check('a long company name still fits the cover', longName[0].cover.lines * (longName[0].cover.small ? 2.5 : 6) <= longName[0].cover.T.h + 1e-6)
+
+// --- cluster ----------------------------------------------------------------------
+const ct = Array.from({length: 15}, (_, i) => ({ratio: [1, 4 / 3, 3 / 4, 1.5][i % 4]}))
+const cl = cluster(ct, 28, 35, 0.6)
+check('cluster places every tile', cl.length === 15 && new Set(cl.map((q) => q.i)).size === 15)
+check('cluster stays inside the box', cl.every((q) => q.x >= -1e-6 && q.y >= -1e-6 && q.x + q.w <= 28 + 1e-6 && q.y + q.h <= 35 + 1e-6))
+check('cluster keeps proportions', cl.every((q) => Math.abs(q.w / q.h - ct[q.i].ratio) < 1e-6))
+check('cluster never overlaps', cl.every((a, i) => cl.every((b, j) => i >= j || !overlap(a, b))))
+check('cluster of nothing is empty', cluster([], 10, 10, 0.5).length === 0)
+
+// --- phone ------------------------------------------------------------------------
+check('phone columns 2/3/4 at 6/30/31', [6, 30, 31].map(phoneSetColumns).join() === '2,3,4')
+check('phone order starts cover, video, set', phoneOrder(FULL, R0, S, null).map((b) => b.kind).slice(0, 3).join() === 'cover,video,set')
+check('phone order ends with end', phoneOrder(FULL, R0, S, null).at(-1).kind === 'end')
+check('phone: progress and next both present', ['progress', 'next'].every((k) => phoneOrder(FULL, R0, S, null).some((b) => b.kind === k)))
+check('phone: same seed, same order', JSON.stringify(phoneOrder(FULL, R0, S, L(4))) === JSON.stringify(phoneOrder(FULL, R0, S, L(4))))
+check('phone: answers never move it', JSON.stringify(phoneOrder(FULL, R0, S, null)) === JSON.stringify(phoneOrder(answered, R0, S, null)))
+check('phone: bare update is cover, progress, end', phoneOrder(upd({}), R0, S, null).map((b) => b.kind).join() === 'cover,progress,end')
+check('phone: closed room puts files after the cover', phoneOrder(upd({}), closedRoom, S, null).map((b) => b.kind).slice(0, 2).join() === 'cover,files')
+check('chunks of 15', chunk15(Array(100).fill(0)).map((c) => c.length).join() === '15,15,15,15,15,15,10')
+// final review: questions past one field split across pages instead of clipping
+{
+  const qs = Array.from({length: 8}, (_, i) => ({id: i + 1, body: 'Do you want the cups to use the same colours as the sign out front, or something new?', answer: null, answeredBy: null, answeredAt: null, locked: false}))
+  const ps = compose(upd({questions: qs, asked: [{id: 20, body: 'Can we add a holiday version?', scopeNote: 'Yes, as an extra.'}]}), R0, DEFAULT_DECK, null)
+  const decs = ps.flatMap((p) => p.lay).filter((l) => l.kind === 'decisions')
+  check('8 questions: decisions split over pages', decs.length >= 2)
+  check('8 questions: every decisions piece fits its region', decs.every((l) => l.para && l.fit.h <= l.R.h))
+  const cov = decs.map((l) => l.para).sort((a, b) => a[0] - b[0])
+  check('8 questions: the pieces cover every item once, in order', cov[0][0] === 0 && cov.at(-1)[1] === 9 && cov.every((r, i) => i === 0 || r[0] === cov[i - 1][1]))
+  const one = compose(upd({questions: qs.slice(0, 1)}), R0, DEFAULT_DECK, null).flatMap((p) => p.lay).filter((l) => l.kind === 'decisions')
+  check('one question: one decisions piece', one.length === 1)
+}
+
+done()

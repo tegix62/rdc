@@ -37,6 +37,9 @@ export function serializeLayout(l: Layout): string {
 const NUMS = ['seed', 'loose', 'headerUnits', 'heightUnits'] as const
 const KINDS = ['head', 'text', 'image', 'video', 'sketches']
 const BOX_NUMS = ['x', 'y', 'w', 'h', 'layer', 'cols'] as const
+const BOX_ID = /^[a-z0-9]{1,12}$/
+const PIN_KEY = /^[A-Za-z0-9_-]{1,64}$/
+const MAX_PINS = 200
 
 export function parseLayout(s: string): Layout {
   let o: any
@@ -70,6 +73,19 @@ export function parseLayout(s: string): Layout {
     if (b.tiles !== undefined && !num(b.tiles)) throw new Error('a box has bad tiles')
     if (b.rows !== undefined && !num(b.rows)) throw new Error('a box has bad rows')
     if (b.tcols !== undefined && !num(b.tcols)) throw new Error('a box has a bad column count')
+  }
+  const seen = new Set<string>()
+  for (const b of o.boxes) {
+    if (b.id === undefined) continue
+    if (typeof b.id !== 'string' || !BOX_ID.test(b.id)) throw new Error('a box has a bad id')
+    if (seen.has(b.id)) throw new Error('two boxes have the same id')
+    seen.add(b.id)
+  }
+  if (o.pins !== undefined) {
+    if (!o.pins || typeof o.pins !== 'object' || Array.isArray(o.pins)) throw new Error('layout has bad pins')
+    const entries = Object.entries(o.pins)
+    if (entries.length > MAX_PINS) throw new Error('layout has too many pins')
+    for (const [k, v] of entries) if (!PIN_KEY.test(k) || typeof v !== 'string' || !BOX_ID.test(v)) throw new Error('layout has a bad pin')
   }
   assertNoAssetRefs(o)
   return o as Layout

@@ -50,10 +50,10 @@ const nearest = (v: number, c: number[]): number | null => {
   return best
 }
 
-function valid(layout: Layout, boxes: Box[], i: number): boolean {
+function valid(layout: Layout, lat: Lattice, boxes: Box[], i: number): boolean {
   const b = boxes[i]
   if (![b.x, b.y, b.w, b.h].every(Number.isFinite)) return false
-  if (b.x < 0 || b.x + b.w > 58 || b.y < 0 || b.w < 1 || b.h < 1) return false
+  if (b.x < 0 || b.x + b.w > lat.widthUnits || b.y < 0 || b.w < 1 || b.h < 1) return false
   if (b.kind === 'head' ? b.y + b.h > layout.headerUnits : b.y < layout.headerUnits) return false
   if (b.kind === 'text' && b.w < MIN_TEXT_UNITS) return false
   const textual = (k: Box) => k.kind === 'text' || k.kind === 'head' || k.kind === 'sketches'
@@ -109,14 +109,14 @@ function attempt(layout: Layout, lat: Lattice, i: number, d: number, make: (t: n
     if (!cand) continue
     const boxes = layout.boxes.slice()
     boxes[i] = cand
-    if (valid(layout, boxes, i)) return finish(layout, lat, boxes, i)
+    if (valid(layout, lat, boxes, i)) return finish(layout, lat, boxes, i)
   }
   return layout
 }
 
 /** Left edges where the box, at its own width, has both edges on lines: its own layer first, then any lines, then one edge only. */
 function xCandidates(lat: Lattice, b: Box): number[] {
-  const inPage = (v: number) => v >= 0 && v + b.w <= 58
+  const inPage = (v: number) => v >= 0 && v + b.w <= lat.widthUnits
   const l = lat.layers[b.layer]
   if (l) {
     const e = layerEdges(l)

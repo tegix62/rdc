@@ -1,0 +1,57 @@
+/*
+  CHRIS'S IDENTITY ON THE ADMIN ENDPOINTS, FROM CLOUDFLARE ACCESS.
+
+  Not a shared secret: the video upload's UPLOAD_TOKEN is bundled into the
+  public Studio JavaScript, so anyone can read it. Here Cloudflare Access
+  sits in front of /api/rooms-admin/* and only lets Chris's login through;
+  it attaches a signed JWT (Cf-Access-Jwt-Assertion) which this verifies
+  against the team's public keys, so a request that somehow skipped Access
+  still gets nothing.
+*/
+type Jwk = JsonWebKey & {kid?: string};
+let certs: {keys: Jwk[]; at: number; domain: string} | null = null;
+const CERT_TTL = 60 * 60 * 1000;
+
+const b64uBytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+const b64uJson = (s: string) => JSON.parse(new TextDecoder().decode(b64uBytes(s)));
+
+async function keysFor(domain: string, f: typeof fetch, nowMs: number, force: boolean): Promise<Jwk[]> {
+  if (!force && certs && certs.domain === domain && nowMs - certs.at < CERT_TTL) return certs.keys;
+  const r = await f(`https://${domain}/cdn-cgi/access/certs`);
+  if (!r.ok) return certs?.keys ?? [];
+  const body: any = await r.json();
+  certs = {keys: body.keys || [], at: nowMs, domain};
+  return certs.keys;
+}
+
+export async function verifyAccess(
+  request: Request,
+  deps: {fetch: typeof fetch; teamDomain?: string; aud?: string; now: number},
+): Promise<{email: string} | null> {
+  const token = request.headers.get('Cf-Access-Jwt-Assertion');
+  if (!token || !deps.teamDomain || !deps.aud) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const header = b64uJson(parts[0]);
+    const claims = b64uJson(parts[1]);
+    if (header.alg !== 'RS256') return null;
+    let keys = await keysFor(deps.teamDomain, deps.fetch, deps.now, false);
+    let jwk = keys.find((k) => k.kid === header.kid);
+    if (!jwk) {
+      keys = await keysFor(deps.teamDomain, deps.fetch, deps.now, true); // keys rotate
+      jwk = keys.find((k) => k.kid === header.kid);
+    }
+    if (!jwk) return null;
+    const key = await crypto.subtle.importKey('jwk', {kty: jwk.kty, n: jwk.n, e: jwk.e}, {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'}, false, ['verify']);
+    const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64uBytes(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
+    if (!ok) return null;
+    const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    if (!aud.includes(deps.aud)) return null;
+    if (typeof claims.exp !== 'number' || claims.exp * 1000 <= deps.now) return null;
+    if (typeof claims.email !== 'string') return null;
+    return {email: claims.email};
+  } catch {
+    return null;
+  }
+}

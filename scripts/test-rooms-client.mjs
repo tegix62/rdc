@@ -1,0 +1,178 @@
+/*
+  functions/for/[[path]].ts as real Request -> Response round trips: the
+  client side of a room. D1 is real SQL (fake-d1), R2 is in memory, Resend
+  and Are.na are a scripted global fetch.
+  Usage: node scripts/test-rooms-client.mjs
+*/
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {mkdir} from 'node:fs/promises'
+import {build} from 'esbuild'
+import {fakeD1, memBucket, checker} from './lib/fake-d1.mjs'
+import * as S from '../src/lib/rooms/store.ts'
+const {check, done} = checker()
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+const outdir = path.join(root, 'node_modules', '.cache', 'rooms-client-test')
+await mkdir(outdir, {recursive: true})
+const outfile = path.join(outdir, 'for.mjs')
+await build({entryPoints: [path.join(root, 'functions/for/[[path]].ts')], outfile, bundle: true, format: 'esm', platform: 'neutral', logLevel: 'error'})
+const {onRequest} = await import(outfile)
+
+const db = fakeD1()
+const bucket = memBucket()
+const now = new Date().toISOString()
+const emails = []
+globalThis.fetch = async (url, init) => {
+  const u = String(url)
+  if (u.includes('api.resend.com')) { emails.push(JSON.parse(init.body)); return new Response('{}') }
+  return new Response('nope', {status: 503})
+}
+const env = {ROOMS_MAX_ZIP_BYTES: '1000000', DB: db, ROOMS_BUCKET: bucket, RESEND_API_KEY: 'k', CONTACT_NOTIFY_EMAIL: 'chris@x', ARENA_TOKEN: 't', ASSETS: {fetch: async (r) => (new URL(r.url).pathname === '/room-shell/' ? new Response('<html>ROOM-SHELL</html>') : new Response('nope', {status: 404}))}}
+async function call(p, {cookie, method = 'GET', body} = {}) {
+  const pending = []
+  const headers = {}
+  if (cookie) headers.cookie = cookie
+  if (body) headers['content-type'] = 'application/json'
+  const res = await onRequest({request: new Request(`https://rumeaudesign.co${p}`, {method, headers, body: body ? JSON.stringify(body) : undefined}), env, waitUntil: (x) => pending.push(x)})
+  await Promise.all(pending)
+  return res
+}
+
+const A = await S.createRoom(db, {slug: 'halfmoon-coffee', company: 'Halfmoon Coffee', templateName: 'Brand identity', status: 'active'}, now)
+const B = await S.createRoom(db, {slug: 'other-co', company: 'Other', templateName: 'Brand identity', status: 'active'}, now)
+const phases = await S.listPhases(db, A.id)
+await bucket.put('rooms/1/o/s1.png', 'ORIGINAL-SKETCH')
+await bucket.put('rooms/1/c/s1.jpg', 'CLIENT-SKETCH')
+await bucket.put('rooms/1/o/f1.svg', 'FINAL-SVG')
+await bucket.put('rooms/2/c/b1.jpg', 'B-CLIENT')
+const sketch = await S.addItem(db, A.id, {phaseId: phases[0].id, kind: 'sketch', originalKey: 'rooms/1/o/s1.png', clientKey: 'rooms/1/c/s1.jpg', caption: 'Seal'}, now)
+await S.addItem(db, A.id, {phaseId: phases[0].id, kind: 'loom', url: 'https://www.loom.com/share/abc'}, now)
+const file = await S.addItem(db, A.id, {phaseId: phases[6].id, kind: 'file', originalKey: 'rooms/1/o/f1.svg', caption: 'Primary mark.svg'}, now)
+await S.addItem(db, B.id, {phaseId: (await S.listPhases(db, B.id))[0].id, kind: 'sketch', originalKey: 'x', clientKey: 'rooms/2/c/b1.jpg'}, now)
+await bucket.put('rooms/1/c/next.jpg', 'NEXT-ROUND')
+const upcoming = await S.addItem(db, A.id, {phaseId: phases[1].id, kind: 'sketch', originalKey: 'rooms/1/o/s1.png', clientKey: 'rooms/1/c/next.jpg'}, now)
+const {token} = await S.addPerson(db, A.id, {name: 'Jordan', email: 'jordan@example.com'}, now)
+const decision = await S.addNote(db, A.id, {kind: 'decision', source: 'call', body: 'Direction B'}, now)
+
+const enter = await call(`/for/halfmoon-coffee?k=${token}`)
+check('?k= -> 302 without the token', enter.status === 302 && enter.headers.get('location') === '/for/halfmoon-coffee')
+const cookie = enter.headers.get('set-cookie').split(';')[0]
+check('cookie set for this room only', enter.headers.get('set-cookie').includes('Path=/for/halfmoon-coffee'))
+emails.length = 0
+const page = await call('/for/halfmoon-coffee', {cookie})
+check('room page is the built shell', page.status === 200 && (await page.text()).includes('ROOM-SHELL'))
+check('room page noindex + no-store', page.headers.get('x-robots-tag') === 'noindex' && page.headers.get('cache-control').includes('no-store'))
+check('first open emails "opened the room" and the phase', emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan opened the room') && emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan opened Moodboard & discovery'))
+emails.length = 0
+await call('/for/halfmoon-coffee', {cookie})
+check('second open sends nothing', emails.length === 0)
+
+const viewRes = await call('/for/halfmoon-coffee/room.json', {cookie})
+const raw = await viewRes.text()
+const view = JSON.parse(raw)
+check('room.json names who is looking', view.you === 'Jordan')
+check('room.json: current phase items numbered', view.currentPhase.name === 'Moodboard & discovery' && view.currentPhase.items.map((i) => i.number).join() === '1,2')
+check('room.json: sketch src points at files/1', view.currentPhase.items[0].src === '/for/halfmoon-coffee/files/1')
+check('room.json: no R2 keys, no emails, no tokens', !/_key|rooms\/1\/|example\.com/.test(raw) && !raw.includes(token))
+check('room.json: canWrite and notes', view.canWrite === true && view.notes.some((n) => n.body === 'Direction B'))
+check('room.json: no-store', viewRes.headers.get('cache-control').includes('no-store'))
+
+check('item in an upcoming phase -> 404', (await call(`/for/halfmoon-coffee/files/${upcoming.number}`, {cookie})).status === 404)
+check('upcoming items not in room.json', !raw.includes(`/files/${upcoming.number}"`))
+check('final file in the upcoming Handoff phase not listed', view.files.length === 0)
+check('final file in the upcoming Handoff phase -> 404', (await call(`/for/halfmoon-coffee/files/${file.number}`, {cookie})).status === 404)
+const emptyZip = new Uint8Array(await (await call('/for/halfmoon-coffee/files.zip', {cookie})).arrayBuffer())
+check('files.zip empty before handoff', new DataView(emptyZip.buffer).getUint16(emptyZip.length - 22 + 10, true) === 0)
+await S.setCurrentPhase(db, A.id, phases[6].id, now)
+const f1 = await call('/for/halfmoon-coffee/files/1', {cookie})
+check('streamed files carry nosniff and a sandbox CSP', f1.headers.get('x-content-type-options') === 'nosniff' && (f1.headers.get('content-security-policy') || '').includes('sandbox'))
+check('sketch streams the client version, never the original', (await f1.text()) === 'CLIENT-SKETCH')
+const f3 = await call(`/for/halfmoon-coffee/files/${file.number}`, {cookie})
+check('file item streams the original', (await f3.text()) === 'FINAL-SVG')
+check("room B's item via room A -> 404 (A has no #4)", (await call('/for/halfmoon-coffee/files/4', {cookie})).status === 404)
+check('R2 key as path -> 404', (await call('/for/halfmoon-coffee/files/rooms/1/o/s1.png', {cookie})).status === 404)
+check('files without cookie -> 404', (await call('/for/halfmoon-coffee/files/1')).status === 404)
+check('room A cookie on room B files -> 404', (await call('/for/other-co/files/1', {cookie: cookie.replace('room_halfmoon-coffee', 'room_other-co')})).status === 404)
+await S.deleteItem(db, sketch.id)
+check('deleted item -> 404', (await call('/for/halfmoon-coffee/files/1', {cookie})).status === 404)
+
+const zip = await call('/for/halfmoon-coffee/files.zip', {cookie})
+const zb = new Uint8Array(await zip.arrayBuffer())
+const dv = new DataView(zb.buffer)
+const nameLen = dv.getUint16(26, true)
+const name = new TextDecoder().decode(zb.slice(30, 30 + nameLen))
+const size = dv.getUint32(18, true)
+const data = new TextDecoder().decode(zb.slice(30 + nameLen, 30 + nameLen + size))
+const eocd = zb.length - 22
+check('files.zip: one stored entry with the final file bytes', dv.getUint32(0, true) === 0x04034b50 && name === 'Primary mark.svg' && data === 'FINAL-SVG' && dv.getUint16(eocd + 10, true) === 1)
+check('files.zip: attachment header', zip.headers.get('content-disposition') === 'attachment; filename="halfmoon-coffee-files.zip"')
+
+env.ROOMS_MAX_ZIP_BYTES = '4'
+const big = await call('/for/halfmoon-coffee/files.zip', {cookie})
+check('files.zip over the size cap -> 413 with advice', big.status === 413 && (await big.text()).includes('one at a time'))
+env.ROOMS_MAX_ZIP_BYTES = '1000000'
+emails.length = 0
+const note = await call('/for/halfmoon-coffee/notes', {cookie, method: 'POST', body: {body: 'Love #3 and #14', itemNumbers: [3, 14]}})
+check('POST note -> 200 and emails', note.status === 200 && emails[0]?.subject === 'Halfmoon Coffee: new note from Jordan')
+check('note over 4000 chars -> 400', (await call('/for/halfmoon-coffee/notes', {cookie, method: 'POST', body: {body: 'x'.repeat(4001)}})).status === 400)
+emails.length = 0
+const conf = await call('/for/halfmoon-coffee/confirm', {cookie, method: 'POST', body: {noteId: decision.id}})
+check('POST confirm -> 200 and emails', conf.status === 200 && emails[0]?.subject === 'Halfmoon Coffee: Jordan confirmed a decision')
+check('confirm again -> 409', (await call('/for/halfmoon-coffee/confirm', {cookie, method: 'POST', body: {noteId: decision.id}})).status === 409)
+check('POST picks on a visible item', (await call('/for/halfmoon-coffee/picks', {cookie, method: 'POST', body: {number: 2}})).status === 200)
+check('POST picks on an upcoming item -> 404', (await call('/for/halfmoon-coffee/picks', {cookie, method: 'POST', body: {number: upcoming.number}})).status === 404)
+
+// ---- Room decks: Yes / No answers, updates in room.json ----
+const upd = await S.createUpdate(db, A.id, {phaseId: phases[0].id}, now)
+const draftUpd = await S.createUpdate(db, A.id, {phaseId: phases[0].id}, now)
+const question = await S.addNote(db, A.id, {kind: 'decision', source: 'call', body: 'Should the half-moon be its own separate badge, apart from the name?', isQuestion: true, updateId: upd.id}, now)
+const draftQ = await S.addNote(db, A.id, {kind: 'decision', source: 'call', body: 'Draft question?', isQuestion: true, updateId: draftUpd.id}, now)
+await S.publishUpdate(db, upd.id, now)
+const bq = await S.addNote(db, B.id, {kind: 'decision', source: 'call', body: 'B question?', isQuestion: true}, now)
+const answer = (noteId, a) => call('/for/halfmoon-coffee/answer', {cookie, method: 'POST', body: {noteId, answer: a}})
+emails.length = 0
+check('answer yes -> 200 and emails Chris', (await answer(question.id, 'yes')).status === 200 && emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan answered yes'))
+emails.length = 0
+check('answer clear -> 200 and tells Chris', (await answer(question.id, null)).status === 200 && emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan took back their answer'))
+check('answer "maybe" -> 400', (await answer(question.id, 'maybe')).status === 400)
+check('answer with no noteId -> 400', (await call('/for/halfmoon-coffee/answer', {cookie, method: 'POST', body: {answer: 'yes'}})).status === 400)
+check("answer another room's question -> 404", (await answer(bq.id, 'yes')).status === 404)
+check('answer a question on a draft update -> 404', (await answer(draftQ.id, 'yes')).status === 404)
+const draftDecision = await S.addNote(db, A.id, {kind: 'decision', source: 'call', body: 'Draft statement', updateId: draftUpd.id}, now)
+const confirm = (noteId) => call('/for/halfmoon-coffee/confirm', {cookie, method: 'POST', body: {noteId}})
+check('confirm a decision on a draft update -> 404', (await confirm(draftDecision.id)).status === 404)
+check('draft decision stays unconfirmed', (await S.listNotes(db, A.id)).find((n) => n.id === draftDecision.id).status === 'open')
+check('confirm a question -> 404 (questions are answered, not confirmed)', (await confirm(question.id)).status === 404)
+check('question stays open after a confirm attempt', (await S.listNotes(db, A.id)).find((n) => n.id === question.id).status === 'open')
+const rj = await (await call('/for/halfmoon-coffee/room.json', {cookie})).json()
+check('room.json carries updates and labels', rj.updates.length === 1 && rj.updates[0].questions[0].id === question.id && rj.labels.yes === 'Yes' && rj.deck.lattice === 'six')
+await S.setNoteStatus(db, question.id, 'addressed')
+check('answer locked -> 409', (await answer(question.id, 'no')).status === 409)
+
+await S.setRoomStatus(db, A.id, 'closed', now)
+check('closed: answer -> 403', (await answer(question.id, 'yes')).status === 403)
+const closed = await (await call('/for/halfmoon-coffee/room.json', {cookie})).json()
+check('closed: no board, no loom items, canWrite false', !closed.board && closed.canWrite === false && !JSON.stringify(closed).includes('loom.com'))
+check('closed: files listed', closed.files?.length === 1)
+check('closed: POST notes -> 403', (await call('/for/halfmoon-coffee/notes', {cookie, method: 'POST', body: {body: 'x'}})).status === 403)
+check('closed: POST referral -> 200', (await call('/for/halfmoon-coffee/referral', {cookie, method: 'POST', body: {name: 'Sam', contact: 'sam@x.co'}})).status === 200)
+await S.setRoomStatus(db, A.id, 'off', now)
+const off = await call('/for/halfmoon-coffee', {cookie})
+check('off -> 410 "This room is closed."', off.status === 410 && (await off.text()) === 'This room is closed.')
+const P = await S.createRoom(db, {slug: 'pitch-co', company: 'Pitch', templateName: 'Brand identity', status: 'pitch'}, now)
+const pph = await S.listPhases(db, P.id)
+await S.addItem(db, P.id, {phaseId: pph[0].id, kind: 'file', originalKey: 'rooms/1/o/f1.svg'}, now)
+const {token: pt} = await S.addPerson(db, P.id, {name: 'Pat'}, now)
+const pc = `room_pitch-co=${pt}`
+check('pitch room: files/<n> -> 404', (await call('/for/pitch-co/files/1', {cookie: pc})).status === 404)
+check('pitch room: files.zip -> 404', (await call('/for/pitch-co/files.zip', {cookie: pc})).status === 404)
+const denied = await call('/for/nope-co')
+check('unknown -> 404 "This link isn\'t valid."', denied.status === 404 && (await denied.text()) === "This link isn't valid.")
+
+// Download names with dashes and accents: the header stays ASCII, the real name rides in filename*.
+const {disposition} = await import('../src/lib/rooms/clientRoutes.ts')
+const d = disposition('Primary mark — positive "café".svg')
+check('download name: header is plain ASCII', /^[\x20-\x7e]+$/.test(d), d)
+check('download name: real name in filename*', d.includes("filename*=UTF-8''Primary%20mark%20%E2%80%94%20positive%20caf%C3%A9.svg"), d)
+check('download name: valid as a header value', (() => { try { new Headers({'Content-Disposition': d}); return true } catch { return false } })())
+done()

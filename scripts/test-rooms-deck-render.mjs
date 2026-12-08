@@ -1,0 +1,92 @@
+/*
+  src/lib/rooms/deck/render.ts - the deck drawn to HTML strings, for the
+  client page and the Rooms tool preview alike. Every word from the labels,
+  every string escaped, nothing a closed room or a locked question should not
+  offer.
+  Usage: node scripts/test-rooms-deck-render.mjs
+*/
+import {checker} from './lib/fake-d1.mjs'
+import {DEFAULT_LABELS} from '../src/lib/rooms/deckData.ts'
+import {composeRoom, tilesFor} from '../src/lib/rooms/deck/compose.ts'
+import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, renderPitch, loomEmbed, waitingCount} from '../src/lib/rooms/deck/render.ts'
+import {deckCtx, deckRoom, update, update2, sketches, QID} from './lib/deck-fixtures.mjs'
+const {check, done} = checker()
+
+const text = (h) => h.replace(/<[^>]*>/g, ' ').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+const ctx = deckCtx()
+const pages = composeRoom(ctx.room, ctx.updates)
+const desk = renderPages(pages, ctx)
+const phone = renderPhone(ctx)
+const withQ = (q) => deckCtx({updates: [deckCtx().updates[0], {...update2(), questions: [{...update2().questions[0], ...q}]}]})
+
+check('every page drawn with its key', (desk.match(/data-key="\d+:[0-9m]+"/g) || []).length === pages.length)
+check('pieces carry their kind', /data-piece="set"/.test(desk) && /data-piece="decisions"/.test(desk) && /data-piece="progress"/.test(desk))
+const all = Object.fromEntries(Object.keys(DEFAULT_LABELS).map((k) => [k, `«${k}»`]))
+const swapped = renderPages(pages, {...ctx, labels: all}) + renderPhone({...ctx, labels: all}) + renderViewer(tilesFor(ctx.updates[1], ctx.room), 0, {...ctx, labels: all}, false) + renderSheet(pages, {...ctx, labels: all}) + renderMenu({...ctx, labels: all})
+const defaults = ['A question for you', 'Yes', 'What happens next', 'Where we are', 'Tap one to see it bigger', 'You picked', 'Already agreed', 'You asked', 'Update 2', 'Menu', 'Close', 'Step 2', 'Start here', 'Sketch', 'page 1 of', 'What’s included']
+check('no default English when every label is overridden', !defaults.some((s) => text(swapped).includes(s)), defaults.filter((s) => text(swapped).includes(s)).join(', '))
+check('viewer Pick button uses its label', text(renderViewer(tilesFor(ctx.updates[1], ctx.room), 0, {...ctx, labels: all}, false)).includes('«pick»'))
+check('overridden labels are what shows', text(swapped).includes('«questionsOne»') && text(swapped).includes('«youPicked»'))
+
+const hostile = deckCtx({room: deckRoom({company: '<b>&Co "x"'}), updates: [{...update2(), questions: [{...update2().questions[0], body: 'Is "<script>alert(1)</script>" ok?'}], quote: {body: '"><img src=x onerror=1>', author: 'J'}}]})
+const hh = renderPages(composeRoom(hostile.room, hostile.updates), hostile) + renderPhone(hostile) + renderMenu(hostile)
+check('markup in data is escaped', !hh.includes('<b>&Co') && !hh.includes('<script>') && !hh.includes('<img src=x'))
+check('quotes escaped inside attributes', !/="[^"]*<[^"]*"/.test(hh.replace(/="[^"]*"/g, (m) => (m.includes('<') ? m : '=""'))))
+
+check('unanswered question: Yes and No', phone.includes(`data-answer="${QID}" data-v="yes"`) && phone.includes(`data-answer="${QID}" data-v="no"`))
+check('the desktop draws the same buttons', desk.includes(`data-answer="${QID}" data-v="yes"`))
+const yes = renderPhone(withQ({answer: 'yes', answeredBy: 'Jordan'}))
+check('answered: You said yes. + Change', text(yes).includes('You said yes.') && yes.includes(`data-change="${QID}"`) && !yes.includes(`data-answer="${QID}"`))
+check('the viewer’s own answer wins over the stored one', text(renderPhone({...ctx, answers: new Map([[QID, 'no']])})).includes('You said no.'))
+check('a cleared answer brings the buttons back', renderPhone({...withQ({answer: 'yes'}), answers: new Map([[QID, null]])}).includes(`data-answer="${QID}"`))
+const lock = renderPhone(withQ({answer: 'no', locked: true}))
+check('locked: the answer, no buttons', text(lock).includes('You said no.') && !/data-(answer|change)=/.test(lock))
+const closedCtx = deckCtx({room: deckRoom({status: 'closed', files: [{number: 40, caption: 'Logo pack', src: '/for/halfmoon/files/40'}, {number: 41, caption: 'Guide', src: '/for/halfmoon/files/41'}], ask: {reviewUrl: 'https://g.page/r/x'}}), canWrite: false})
+const closedHtml = renderPages(composeRoom(closedCtx.room, closedCtx.updates), closedCtx) + renderPhone(closedCtx) + renderViewer(tilesFor(closedCtx.updates[1], closedCtx.room), 0, closedCtx, false)
+check('closed: no Pick, no Yes/No', !/data-(pick|answer|change)=/.test(closedHtml))
+check('closed: files listed with everything (.zip)', closedHtml.includes('href="/for/halfmoon/files/40"') && closedHtml.includes('href="/for/halfmoon/files.zip"') && text(closedHtml).includes('Everything (.zip)'))
+check('closed: the review ask is offered', closedHtml.includes('href="https://g.page/r/x"') && closedHtml.includes('data-open="referral"'))
+check('a sent referral says thanks', text(renderPhone({...closedCtx, forms: {referral: 'sent', feedback: 'closed'}})).includes('Thank you. Chris will reach out'))
+check('an open referral shows its form', renderPhone({...closedCtx, forms: {referral: 'open', feedback: 'closed'}}).includes('data-form="referral"'))
+
+const u2pages = pages.filter((p) => p.update === 2)
+check('strip: You picked counts this update only', text(renderPages(u2pages, ctx)).includes('You picked 2') && text(renderPages(pages.filter((p) => p.update === 1), ctx)).includes('You picked 0'))
+check('strip: update and page count', text(desk).includes(`Update 2 · page 1 of ${u2pages.length}`))
+check('strip: phases with an update go there', desk.includes('data-go="1"') && desk.includes('data-go="2"'))
+check('waiting count, room-wide', text(phone).includes('1 question for you') && waitingCount(ctx.updates, new Map()) === 1 && waitingCount(ctx.updates, new Map([[QID, 'yes']])) === 0)
+check('nothing needed once answered', text(renderPages(pages, {...ctx, answers: new Map([[QID, 'yes']])})).includes('Nothing needed from you'))
+check('phone: newest first, End of update', phone.indexOf('id="u2"') < phone.indexOf('id="u1"') && text(phone).includes('End of update 2') && text(phone).includes('End of update 1'))
+check('phone: Step 2 of 7 in the strip', text(phone).includes('Step 2 of 7: Rough sketches'))
+check('phone: 20 sketches -> 3 across (grid deal)', renderPhone(deckCtx({updates: [{...update2(), settings: {...update2().settings, inside: 'grid'}}]})).includes('repeat(3,'))
+check('phone: 100 sketches in cluster -> 7 clusters', (renderPhone(deckCtx({updates: [{...update2(), items: sketches(100), settings: {...update2().settings, inside: 'cluster'}}]})).match(/class="pclu"/g) || []).length === 7)
+check('picked sketches marked', /class="cell pick"[^>]*data-tile="2:9"|data-tile="2:9"[^>]*class="[^"]*pick/.test(desk + phone) || /pick[^>]*data-tile="2:9"/.test(desk + phone))
+const imgs = (desk + phone).match(/<img [^>]*>/g) || []
+check('images lazy, with alt text', imgs.length > 20 && imgs.every((i) => /loading="lazy"/.test(i) && /alt="[^"]+"/.test(i)))
+check('no rgba, no transparent, no opacity', !/rgba\(|transparent|opacity\s*:/.test(desk + phone))
+check('no rule elements', !/class="rule"|class="[^"]* rule[ "]/.test(desk + phone))
+check('video: a Loom embed with a title', /<iframe [^>]*src="https:\/\/www\.loom\.com\/embed\/0123456789abcdef0123"[^>]*title="Video: A 6-minute video/.test(desk))
+check('loomEmbed', loomEmbed('https://www.loom.com/share/0123456789abcdef0123') === 'https://www.loom.com/embed/0123456789abcdef0123' && loomEmbed('https://evil.test/x') === null && loomEmbed(null) === null)
+check('a non-Loom video is linked, not framed', (() => { const c = deckCtx({updates: [{...update2(), loom: {src: 'https://vimeo.com/1', caption: null}}]}); const h = renderPages(composeRoom(c.room, c.updates), c); return h.includes('href="https://vimeo.com/1"') && !h.includes('<iframe') })())
+check('board tiles: no Pick in the viewer', !renderViewer(tilesFor(ctx.updates[0], ctx.room), 0, ctx, false).includes('data-pick'))
+const v = renderViewer(tilesFor(ctx.updates[1], ctx.room), 8, ctx, false)
+check('viewer: a dialog, picked state, step buttons', /role="dialog"/.test(v) && /aria-modal="true"/.test(v) && v.includes('data-pick="9"') && v.includes('aria-pressed="true"') && v.includes('data-step="-1"') && v.includes('data-step="1"') && text(v).includes('you picked this'))
+check('sheet: every page as a thumbnail, inert', (renderSheet(pages, ctx).match(/data-goto="/g) || []).length === pages.length && renderSheet(pages, ctx).includes(' inert'))
+check('sheet and menu: What’s included', text(renderSheet(pages, ctx)).includes('A logo, a wordmark') && text(renderMenu(ctx)).includes('Two rounds.'))
+check('menu: all 7 phases, updated ones go there', (renderMenu(ctx).match(/class="rp/g) || []).length >= 7 && renderMenu(ctx).includes('data-go="2"'))
+const pitchCtx = deckCtx({room: deckRoom({status: 'pitch', phases: [], intro: 'A few things I have made.'}), updates: [], pitchCards: [{title: 'Two Point Oh', href: '/work/two-point-oh', src: 'https://cdn.sanity.io/x.jpg', ratio: 1.5}, {title: 'Dumpstat', href: '/work/dumpstat', src: null, ratio: 1}]})
+check('pitch: projects link to /work/', /href="\/work\/two-point-oh"/.test(renderPitch(pitchCtx, false)) && /href="\/work\/dumpstat"/.test(renderPitch(pitchCtx, true)))
+check('pitch: the intro and Let’s work', text(renderPitch(pitchCtx, false)).includes('A few things I have made.') && renderPitch(pitchCtx, false).includes('href="/contact"'))
+const oneCtx = deckCtx({updates: deckCtx().updates.map((u) => ({...u, settings: {...u.settings, type: 'one'}}))})
+check('type one: class on frames and phone', /class="fr[^"]* one"/.test(renderPages(composeRoom(oneCtx.room, oneCtx.updates), oneCtx)) && renderPhone(oneCtx).includes('class="ph one"'))
+// final review: strip items keep to their columns
+{
+  const railCtx = deckCtx({updates: deckCtx().updates.map((u) => ({...u, phase: 'Choosing a direction', settings: {...u.settings, lattice: 'rail'}}))})
+  const railStrip = renderPages(composeRoom(railCtx.room, railCtx.updates), railCtx).match(/<div class="strip">.*?<\/div>/)[0]
+  check('strip: every item has a max width', (railStrip.match(/max-width:/g) || []).length === (railStrip.match(/class="s"/g) || []).length)
+  const ph = text(railStrip.match(/<span class="s"[^>]*>(?:(?!<\/span><span class="s").)*<\/span>/g)[1])
+  check('strip, rail: phases too wide for their room show only the current one', ph.trim() === '03 Choosing a direction', ph)
+  const sixStrip = desk.match(/<div class="strip">.*?<\/div>/)[0]
+  check('strip, six: phases that fit all show', /01.*02.*07/.test(text(sixStrip)))
+}
+
+done()

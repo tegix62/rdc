@@ -1,0 +1,171 @@
+/*
+  The client room in a real browser, on the clickable demo (Halfmoon Coffee
+  through the real routes, in sql.js): pieces never overlap, text never
+  spills, sketches are never cropped, the phone never scrolls sideways, the
+  strip stays put, and Yes / No, Pick, the viewer, the contact sheet and the
+  menu work. Run in Chromium, Firefox and WebKit (.github/workflows/test-rooms-deck.yml).
+
+  Usage: node scripts/build-rooms-demo.mjs && BROWSER=webkit node scripts/test-rooms-deck-browser.mjs
+  SHOTS=<dir> also saves screenshots.
+*/
+import path from 'node:path'
+import {mkdirSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {createRequire} from 'node:module'
+import {checker} from './lib/fake-d1.mjs'
+const pw = createRequire(import.meta.url)('playwright')
+const {check, done} = checker()
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+const engine = process.env.BROWSER || 'chromium'
+const shots = process.env.SHOTS
+if (shots) mkdirSync(shots, {recursive: true})
+const browser = await pw[engine].launch()
+const tag = (s) => `${s} [${engine}]`
+const url = 'file://' + path.join(root, 'dist-demo/rooms-demo.html')
+
+async function open(viewport, slug) {
+  const page = await browser.newPage({viewport})
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(url)
+  // wait for the demo to seed every room, then open the one asked for
+  for (let i = 0; i < 240; i++) {
+    const ok = await page.evaluate(async () => {
+      try { return (await (await fetch('https://rumeaudesign.co/api/rooms-admin/rooms')).json()).some((r) => r.slug === 'gristmill-bakery' && r.status === 'closed') } catch { return false }
+    }).catch(() => false)
+    if (ok) break
+    await page.waitForTimeout(500)
+  }
+  await page.click(`#bar [data-room="${slug}"]`)
+  await page.waitForSelector('#room .fr, #room .ph', {timeout: 20000})
+  await page.waitForTimeout(300)
+  return {page, errors}
+}
+
+// ---- desktop: Halfmoon -----------------------------------------------------------------------
+{
+  const {page, errors} = await open({width: 1280, height: 900}, 'halfmoon-coffee')
+  check(tag('desktop draws the deck, not the phone'), (await page.$$('#room .fr')).length >= 4 && !(await page.$('#room .ph')))
+  const bad = await page.$$eval('#room .room-deck .fr', (frs) => {
+    const out = []
+    frs.forEach((fr, f) => {
+      const els = [...fr.children].filter((e) => e.matches('[data-piece], .cv-t, .cv-m'))
+      const rs = els.map((e) => e.getBoundingClientRect())
+      for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+        const a = rs[i], b = rs[j]
+        if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) out.push(`${fr.dataset.key}: ${els[i].dataset.piece || els[i].className} x ${els[j].dataset.piece || els[j].className}`)
+      }
+    })
+    return out
+  })
+  check(tag('desktop: pieces never overlap on any page'), bad.length === 0, bad.slice(0, 4).join(' | '))
+  const spill = await page.$$eval('#room .room-deck [data-piece]:not([data-piece="set"]):not([data-piece="media"]), #room .room-deck .cv-t', (els) =>
+    els.filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map((e) => `${e.closest('.fr').dataset.key} ${e.dataset.piece || e.className} ${e.scrollHeight}>${e.clientHeight}`))
+  check(tag('desktop: no text spills out of its piece'), spill.length === 0, spill.slice(0, 4).join(' | '))
+  const inFrame = await page.$$eval('#room .room-deck .fr', (frs) => frs.every((fr) => { const F = fr.getBoundingClientRect(); return [...fr.querySelectorAll('[data-piece], .cell, .pc')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= F.left - 1 && r.right <= F.right + 1 && r.top >= F.top - 1 && r.bottom <= F.bottom + 1 }) }))
+  check(tag('desktop: everything stays inside its page'), inFrame)
+  check(tag('no sketch is cropped'), await page.$$eval('#room .cell img, #room .pc img, #room .slotm img', (is) => is.length > 0 && is.every((i) => getComputedStyle(i).objectFit === 'contain')))
+  check(tag('pages keep 62:35'), await page.$$eval('#room .room-deck .fr', (frs) => frs.every((fr) => { const r = fr.getBoundingClientRect(); return Math.abs(r.width / r.height - 62 / 35) < 0.02 })))
+  check(tag('every page has its strip'), await page.$$eval('#room .room-deck .fr', (frs) => frs.every((fr) => fr.querySelector('.strip')?.textContent.includes('Halfmoon Coffee'))))
+  check(tag('lands on the newest update'), await page.evaluate(() => { const r = document.querySelector('#room .fr[data-update="2"]').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 }))
+  if (shots) await page.screenshot({path: `${shots}/desktop-${engine}.png`, fullPage: true})
+
+  // the viewer
+  const firstTile = await page.$('#room .fr[data-update="2"] [data-tile]')
+  const key = await firstTile.getAttribute('data-tile')
+  await firstTile.click()
+  check(tag('viewer opens, focus on Close'), !!(await page.$('.room-viewer')) && (await page.evaluate(() => document.activeElement?.hasAttribute('data-close'))))
+  check(tag('viewer image contained'), await page.$eval('.room-viewer .vstage img, .room-viewer .vstage .stand', (i) => i.tagName !== 'IMG' || getComputedStyle(i).objectFit === 'contain'))
+  const n0 = await page.$eval('.room-viewer .vn', (e) => e.textContent)
+  await page.keyboard.press('ArrowRight')
+  const n1 = await page.$eval('.room-viewer .vn', (e) => e.textContent)
+  check(tag('arrow keys flip'), n0 !== n1)
+  await page.keyboard.press('Escape')
+  check(tag('Escape closes, focus back on a sketch'), !(await page.$('.room-viewer')) && (await page.evaluate(() => !!document.activeElement?.dataset?.tile)))
+
+  // Pick
+  const picked = async () => Number((await page.$eval('#room .fr[data-update="2"] .strip', (s) => s.textContent)).match(/You picked (\d+)/)[1])
+  const before = await picked()
+  const unpicked = await page.$('#room .fr[data-update="2"] [data-tile]:not(.pick)')
+  await unpicked.click()
+  await page.click('.room-viewer [data-pick]')
+  await page.waitForSelector('.room-viewer [data-pick][aria-pressed="true"]', {timeout: 5000}).catch(() => {})
+  check(tag('Pick marks it picked'), !!(await page.$('.room-viewer [data-pick][aria-pressed="true"]')))
+  await page.keyboard.press('Escape')
+  check(tag('You picked goes up'), (await picked()) === before + 1, `${before} -> ${await picked()}`)
+
+  // Yes / No
+  await page.click('#room .room-deck [data-answer][data-v="yes"]')
+  await page.waitForFunction(() => document.querySelector('#room .room-deck')?.textContent.includes('You said yes.'), null, {timeout: 5000}).catch(() => {})
+  check(tag('Yes -> You said yes.'), (await page.textContent('#room .room-deck')).includes('You said yes.'))
+  check(tag('nothing needed now'), (await page.textContent('#room .room-deck')).includes('Nothing needed from you'))
+  await page.click('#bar [data-room="halfmoon-coffee"]')
+  await page.waitForSelector('#room .fr', {timeout: 20000})
+  await page.waitForTimeout(300)
+  check(tag('the answer survives a reload'), (await page.textContent('#room .room-deck')).includes('You said yes.'))
+  await page.click('#room .room-deck [data-change]')
+  await page.waitForSelector('#room .room-deck [data-answer]', {timeout: 5000}).catch(() => {})
+  check(tag('Change brings Yes / No back'), !!(await page.$('#room .room-deck [data-answer][data-v="yes"]')))
+
+  // the contact sheet
+  await page.click('#room .fr[data-update="2"] [data-sheet]')
+  const nThumbs = (await page.$$('.room-sheet .it')).length
+  check(tag('contact sheet: every page'), nThumbs === (await page.$$('#room .room-deck > .fr')).length && nThumbs > 0)
+  await page.click('.room-sheet .it >> nth=0')
+  check(tag('a thumbnail closes the sheet'), !(await page.$('.room-sheet')))
+
+  const translucent = await page.$$eval('#room *', (els) => els.filter((e) => { const s = getComputedStyle(e); return /rgba\([^)]*,\s*0?\.\d+\)/.test(s.backgroundColor + s.color + s.borderTopColor) || Number(s.opacity) < 1 }).map((e) => e.className).slice(0, 4))
+  check(tag('no transparency anywhere'), translucent.length === 0, translucent.join(', '))
+  check(tag('no page errors (desktop)'), errors.length === 0, errors.join(' | '))
+  await page.close()
+}
+
+// ---- desktop: the closed room and the pitch ---------------------------------------------------
+{
+  const {page, errors} = await open({width: 1280, height: 900}, 'gristmill-bakery')
+  const html = await page.innerHTML('#room')
+  check(tag('closed: files, no Pick, no Yes/No'), html.includes('files.zip') && !/data-(pick|answer|change)=/.test(html))
+  await page.click('#room [data-tile]')
+  check(tag('closed: the viewer offers no Pick'), !!(await page.$('.room-viewer')) && !(await page.$('.room-viewer [data-pick]')))
+  await page.keyboard.press('Escape')
+  const spill = await page.$$eval('#room .room-deck [data-piece]:not([data-piece="set"]):not([data-piece="media"])', (els) => els.filter((e) => e.scrollHeight > e.clientHeight + 1).length)
+  check(tag('closed: no text spills'), spill === 0)
+  check(tag('no page errors (closed)'), errors.length === 0, errors.join(' | '))
+  await page.close()
+}
+{
+  const {page, errors} = await open({width: 1280, height: 900}, 'northline-supply')
+  await page.waitForSelector('#room a[href^="/work/"]', {timeout: 10000}).catch(() => {})
+  check(tag('pitch: projects link to their pages'), (await page.$$('#room a[href^="/work/"]')).length === 3)
+  check(tag('no page errors (pitch)'), errors.length === 0, errors.join(' | '))
+  await page.close()
+}
+
+// ---- phone: Halfmoon ---------------------------------------------------------------------------
+{
+  const {page, errors} = await open({width: 390, height: 844}, 'halfmoon-coffee')
+  check(tag('phone draws the scroll, not the deck'), !!(await page.$('#room .ph')) && !(await page.$('#room .fr')))
+  check(tag('phone: no sideways scroll'), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  check(tag('phone: newest update first'), await page.evaluate(() => { const a = document.querySelector('#u2'), b = document.querySelector('#u1'); return !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) }))
+  check(tag('phone: sketches contained'), await page.$$eval('#room .ph .cell img, #room .ph .pc img, #room .ph .pmed img', (is) => is.length > 0 && is.every((i) => getComputedStyle(i).objectFit === 'contain')))
+  if (shots) await page.screenshot({path: `${shots}/phone-${engine}.png`, fullPage: true})
+  await page.evaluate(() => scrollTo(0, 2400))
+  await page.waitForTimeout(150)
+  check(tag('phone: the strip stays at the top'), await page.evaluate(() => { const r = document.querySelector('#room .pbar').getBoundingClientRect(); return r.top >= -1 && r.top < 120 && r.bottom > 0 }))
+  await page.click('#room [data-menu]')
+  check(tag('phone: Menu lists all 7 phases'), (await page.$$('.room-menu .rp')).length >= 7)
+  await page.click('.room-menu [data-close]')
+  check(tag('phone: Close closes the menu'), !(await page.$('.room-menu')))
+  await page.click('#room .ph [data-tile]')
+  check(tag('phone: a sketch opens full screen'), await page.evaluate(() => { const r = document.querySelector('.room-viewer')?.getBoundingClientRect(); return !!r && r.width >= innerWidth - 1 && r.height >= innerHeight - 1 }))
+  await page.click('.room-viewer [data-close]')
+  await page.click('#room .ph [data-answer][data-v="no"]')
+  await page.waitForFunction(() => document.querySelector('#room .ph')?.textContent.includes('You said no.'), null, {timeout: 5000}).catch(() => {})
+  check(tag('phone: No -> You said no.'), (await page.textContent('#room .ph')).includes('You said no.'))
+  check(tag('phone: still no sideways scroll'), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  check(tag('no page errors (phone)'), errors.length === 0, errors.join(' | '))
+  await page.close()
+}
+
+await browser.close()
+done()

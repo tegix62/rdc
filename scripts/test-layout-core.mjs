@@ -23,7 +23,7 @@ await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'core.mjs')
 await build({
   stdin: {
-    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './src/lib/layout/exportCss.ts'; export * from './src/lib/layout/toPost.ts'; export * from './src/lib/layout/postFlow.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts';`,
+    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './src/lib/layout/exportCss.ts'; export * from './src/lib/layout/toPost.ts'; export * from './src/lib/layout/postFlow.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts'; export * from './studio/lib/postLayoutOps.ts';`,
     resolveDir: root, loader: 'ts',
   },
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
@@ -674,8 +674,6 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('no transparency in the export', !/rgba|opacity|transparent/.test(css2))
 }
 
-if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
-console.log('\nall passed')
 
 /* Blog posts: the Post lattice */
 {
@@ -765,6 +763,18 @@ console.log('\nall passed')
   check('a picture keeps its size and a box with nothing above it keeps its place', p2.y === 0 && p2.h === 30)
   const marked = (n) => ({_type: 'block', _key: 'm', style: 'normal', children: [{_type: 'span', text: 'word '.repeat(n) + '\u200B\u200C\u200D\uFEFF'.repeat(300)}]})
   check('click-to-edit markers in the preview build are not counted as text', L.textRows({kind: 'prose', items: [marked(8)]}, 30, 52) === L.textRows({kind: 'prose', items: [para(8)]}, 30, 52))
+  /* lines are counted by wrapping word by word: long words waste the end of a line */
+  const textOf = (t) => ({_type: 'block', _key: 'w', style: 'h3', children: [{_type: 'span', text: t}]}) // a heading: wrapped without hyphenation
+  check('wrappedLines: words that fit share a line, one that does not starts the next', L.wrappedLines('aa bb cc', 5) === 2 && L.wrappedLines('aa bb', 5) === 1 && L.wrappedLines('', 5) === 1)
+  check('wrappedLines: a word longer than the line takes lines of its own', L.wrappedLines('a ' + 'x'.repeat(12), 5) === 4)
+  check('wrappedLines: with hyphenation a long word is split at the end of a line, as the page does (hyphens: auto)', L.wrappedLines('aa dignissimos bb', 12, true) === 2 && L.wrappedLines('aa dignissimos bb', 12, false) === 3)
+  check('wrappedLines: short words are never split', L.wrappedLines('aaa bbbb', 6, true) === 2)
+  /* measured on the preview site: this paragraph sets in 8 lines in a 28-of-58 box (533px, Gothic A1 18px, hyphens auto) */
+  const lorem = "lorem ipsum dolor sit amet consectetur adipiscing elit in dolor laborum eiusmod enim ex voluptate et blanditiis distinctio praesentium placeat dignissimos cillum voluptas velit amet quibusdam sit blanditiis dolores consequat eum voluptas cupiditate sint aute repellendus mollitia dignissimos maxime lorem exercitation eum do deserunt dolore quis quos rerum fuga omnis temporibus non et quo facere incididunt provident in quo odio libero quis id dolore atque et reprehenderit possimus illum est"
+  check('a paragraph the page sets in 8 lines is estimated at 8 (8 lines + a line of slack, x 3 baselines = 13.5 units: 14 rows)', L.textRows({kind: 'prose', items: [{_type: 'block', _key: 'l', style: 'normal', children: [{_type: 'span', text: lorem}]}]}, 28, 58) === 14, String(L.textRows({kind: 'prose', items: [{_type: 'block', _key: 'l', style: 'normal', children: [{_type: 'span', text: lorem}]}]}, 28, 58)))
+  const longWords = 'reprehenderit dignissimos consectetur '.repeat(14).trim()
+  const shortWords = ('ab cd ef gh ij kl mn '.repeat(40)).slice(0, longWords.length).trim()
+  check('long words make more lines than short words of the same length', L.wrappedLines(longWords, 30) > L.wrappedLines(shortWords, 30))
   const lots = L.postCells(lay, [para(1500), img('a'), img('b')]).cells.map(rowOf)
   check('more text: the box is taller than drawn and the picture below moves down, keeping its scaled gap', lots[0].h > 40 && lots[2].y === lots[0].h + 4 * L.GAP_SCALE, JSON.stringify(lots))
   const empty = L.postCells(lay, [img('a'), img('b')]).cells.map(rowOf)
@@ -796,6 +806,14 @@ console.log('\nall passed')
   check('a draft made from a layout still fills every box', L.postCells(lay, made).cells.length === 6)
 }
 
+/* Pictures in boxes: photos are cropped to fill, logos and marks are shown whole (Chris, 2026-12-02: marks are never cropped) */
+{
+  check('a photo is cropped to fill its box', L.pictureFit({_type: 'image'}) === 'crop')
+  check('a picture with transparency (a logo, a cut-out mockup) is shown whole', L.pictureFit({_type: 'image', hasAlpha: true}) === 'whole')
+  check('Whole chosen in Studio is shown whole', L.pictureFit({_type: 'image', boxFit: 'whole'}) === 'whole')
+  check('Crop chosen in Studio wins over transparency', L.pictureFit({_type: 'image', hasAlpha: true, boxFit: 'crop'}) === 'crop')
+}
+
 /* The preview build marks fetched strings for click-to-edit; a post's layout is parsed JSON, so it must be on the never-mark list */
 {
   const {readFile} = await import('node:fs/promises')
@@ -803,3 +821,263 @@ console.log('\nall passed')
   const list = /const NON_TEXT_FIELDS = new Set\(\[([\s\S]*?)\]\)/.exec(src)?.[1] ?? ''
   check('layoutSpec is never marked by the preview build (it is parsed as JSON)', /'layoutSpec'/.test(list))
 }
+
+/* Desktop scale (Chris, 2026-12-07: 18px): the estimate and the page's CSS must agree on the frame width and the text size */
+{
+  const {readFile} = await import('node:fs/promises')
+  const css = await readFile(path.join(root, 'src/styles/parts/03-blog.css'), 'utf8')
+  const m = /\.layout-post__grid \{[\s\S]*?font-size: calc\(100cqw \* (\d+) \/ (\d+)\)/.exec(css)
+  check('the layout text size in CSS is the size the estimate uses (it scales with the grid, as the baseline does)', !!m && +m[1] === L.LAYOUT_TEXT_PX)
+  check('the layout width in CSS is the width the estimate uses', !!m && +m[2] === L.LAYOUT_PX)
+  check('the layout text is 18px', L.LAYOUT_TEXT_PX === 18)
+  check('a post on a layout spans the content frame', /\.blog-article--layout \{\s*max-width: none;/.test(css))
+}
+
+/* The baseline (Chris, 2026-12-08: "make this real"): half a lattice unit; a line is 3 baselines, a paragraph's space 4,
+   a heading 6 above and none below. The estimate counts the same: 58 units across 1104px, a baseline is 1104/116 px. */
+{
+  const blk = (k, style = 'normal', extra = {}) => ({_type: 'block', _key: k, style, ...extra, children: [{_type: 'span', text: 'word word'}]})
+  const rows = (items) => L.textRows({kind: 'prose', items}, 28, 58)
+  check('three one-line paragraphs: 3 lines x 3 + 2 spaces x 4 = 17 baselines, + a line of slack = 20 = 10 rows', rows([blk('a'), blk('b'), blk('c')]) === 10, String(rows([blk('a'), blk('b'), blk('c')])))
+  check('paragraph, heading, paragraph: 3 + 6 + 3 + 0 + 3 = 15 baselines, + 3 = 9 rows', rows([blk('a'), blk('h', 'h2'), blk('c')]) === 9, String(rows([blk('a'), blk('h', 'h2'), blk('c')])))
+  check('two list items then a paragraph: 3 + 0 + 3 + 4 + 3 = 13 baselines, + 3 = 8 rows', rows([blk('a', 'normal', {listItem: 'bullet'}), blk('b', 'normal', {listItem: 'bullet'}), blk('c')]) === 8, String(rows([blk('a', 'normal', {listItem: 'bullet'}), blk('b', 'normal', {listItem: 'bullet'}), blk('c')])))
+  check('the opening paragraph sits on the same baseline as the rest', L.textRows({kind: 'prose', items: [blk('a')]}, 28, 58, true) === rows([blk('a')]))
+  const {readFile} = await import('node:fs/promises')
+  const css = await readFile(path.join(root, 'src/styles/parts/03-blog.css'), 'utf8')
+  check('the page\'s baseline is half a lattice unit', /--b: calc\(100cqw \/ var\(--units\) \/ 2\)/.test(css))
+  check('a line of it is a whole number of pixels (WebKit cuts line heights to whole pixels)', /--b: calc\(round\(nearest, 100cqw \* 3 \/ var\(--units\) \/ 2, 1px\) \/ 3\)/.test(css))
+}
+
+/* Layout view: mirror and flip are baked into the boxes before the first edit (the view edits boxes as seen) */
+{
+  const base = L.deal({
+    lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
+    measure: {textRows: (w, c, a) => ({little: 6, some: 14, lots: 30})[a], headRows: () => 4, captionRows: () => 2},
+  })
+  const units = L.LATTICES.post.widthUnits
+  const mirrored = {...base, mirror: true}
+  const before = JSON.stringify(mirrored)
+  const baked = L.bakeView(mirrored)
+  check('bakeView clears mirror', baked.mirror === undefined && baked.flip === undefined)
+  check('bakeView moves every box as seen (mirror)', baked.boxes.every((b, i) => b.x === units - base.boxes[i].x - base.boxes[i].w && b.y === base.boxes[i].y))
+  check('the page places a baked layout where it placed the flagged one (mirror)', same(L.placedBoxes(baked).boxes, L.placedBoxes(mirrored).boxes))
+  check('bakeView leaves its argument alone', JSON.stringify(mirrored) === before)
+  const flipped = {...base, flip: true}
+  const bf = L.bakeView(flipped)
+  check('bakeView moves every box as seen (flip)', bf.flip === undefined && bf.boxes.every((b, i) => b.y === base.heightUnits - base.boxes[i].y - base.boxes[i].h && b.x === base.boxes[i].x))
+  check('the page places a baked layout where it placed the flagged one (flip)', same(L.placedBoxes(bf).boxes, L.placedBoxes(flipped).boxes))
+  const both = L.bakeView({...base, mirror: true, flip: true})
+  check('mirror and flip together bake too', same(L.placedBoxes(both).boxes, L.placedBoxes({...base, mirror: true, flip: true}).boxes) && both.mirror === undefined && both.flip === undefined)
+  check('a layout with neither flag is returned equal', same(L.bakeView(base), base))
+}
+
+/* Layout view: each cell says which of the layout's boxes it is, so an edit in the view reaches the right box */
+{
+  const lay = L.deal({
+    lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
+    measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2},
+  })
+  const mk = (k, t) => ({_type: 'block', _key: k, style: 'normal', markDefs: [], children: [{_type: 'span', _key: k + 's', text: t, marks: []}]})
+  const body = [mk('a', 'one one one'), {_type: 'image', _key: 'i1'}, mk('b', 'two two two'), {_type: 'image', _key: 'i2'}]
+  const flagged = {...lay, mirror: true}
+  for (const [name, l] of [['plain', lay], ['mirrored', flagged]]) {
+    const {cells} = L.postCells(l, body)
+    const units = L.LATTICES.post.widthUnits
+    const ok = cells.every((c) => {
+      const b = l.boxes[c.index]
+      const x = l.mirror ? units - b.x - b.w : b.x
+      return b && c.style.startsWith(`grid-column:${x + 1}/span ${b.w};`)
+    })
+    check(`every cell names its box (${name})`, cells.length > 0 && ok)
+  }
+}
+
+/* Layout view: adding and deleting boxes */
+{
+  const base = L.deal({
+    lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
+    measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2},
+  })
+  const measure = {textRows: () => 14, headRows: () => 4, captionRows: () => 2}
+  const snap = JSON.stringify(base)
+  const textIdx = base.boxes.findIndex((b) => b.kind === 'text')
+  const gone = L.deleteBox(base, textIdx)
+  check('deleteBox removes that box and no other', gone.boxes.length === base.boxes.length - 1 && same(gone.boxes, base.boxes.filter((_, i) => i !== textIdx)))
+  check('deleteBox lowers that kind\'s count', gone.inventory.text === base.inventory.text - 1 && gone.inventory.image === base.inventory.image)
+  check('deleteBox leaves its argument alone', JSON.stringify(base) === snap)
+  check('deleteBox of a box that is not there changes nothing', same(L.deleteBox(base, 99), base) && same(L.deleteBox(base, -1), base))
+  check('deleteBox on a mirrored layout bakes the view first', L.deleteBox({...base, mirror: true}, textIdx).mirror === undefined)
+  for (const kind of ['text', 'image']) {
+    const more = L.addBoxAt(base, kind, measure, 1234)
+    check(`addBoxAt adds one ${kind} box`, !!more && more.boxes.length === base.boxes.length + 1 && more.inventory[kind] === base.inventory[kind] + 1)
+    check(`addBoxAt (${kind}) keeps the boxes that were there`, !!more && base.boxes.every((b) => more.boxes.some((m) => same(m, b))))
+    check(`addBoxAt (${kind}) leaves its argument alone`, JSON.stringify(base) === snap)
+  }
+  const mm = L.addBoxAt({...base, mirror: true}, 'image', measure, 99)
+  check('addBoxAt on a mirrored layout bakes the view first', !!mm && mm.mirror === undefined)
+}
+
+/* Layout view: box ids and pins in the saved format */
+{
+  const base = L.deal({
+    lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
+    measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2},
+  })
+  const throws = (l) => { try { L.parseLayout(JSON.stringify(l)); return false } catch { return true } }
+  const withIds = L.ensureIds(base)
+  const ids = withIds.boxes.map((b) => b.id)
+  check('ensureIds gives every box its own id', ids.every((x) => typeof x === 'string') && new Set(ids).size === ids.length)
+  check('ensureIds leaves its argument alone', base.boxes.every((b) => b.id === undefined))
+  const half = {...base, boxes: base.boxes.map((b, i) => (i === 0 ? {...b, id: 'keep'} : b))}
+  const again = L.ensureIds(half)
+  check('ensureIds keeps an id a box already has and still makes the rest distinct', again.boxes[0].id === 'keep' && new Set(again.boxes.map((b) => b.id)).size === again.boxes.length)
+  check('ensureIds on a layout that has them all is the same layout', same(L.ensureIds(withIds), withIds))
+  const pinned = L.pinItem(withIds, 'p3', ids[2])
+  const round = L.parseLayout(L.serializeLayout(pinned))
+  check('a layout with ids and pins is saved and read back whole', same(round.pins, {p3: ids[2]}) && same(round.boxes.map((b) => b.id), ids))
+  check('pinItem replaces an earlier pin of the same item', same(L.pinItem(pinned, 'p3', ids[3]).pins, {p3: ids[3]}))
+  check('pinItem leaves its argument alone', withIds.pins === undefined)
+  check('unpinItem removes that pin only', same(L.unpinItem(L.pinItem(pinned, 'p4', ids[1]), 'p3').pins, {p4: ids[1]}))
+  check('unpinItem of the last pin leaves no pins field', L.unpinItem(pinned, 'p3').pins === undefined)
+  check('a layout read back with no pins has none', L.parseLayout(L.serializeLayout(base)).pins === undefined)
+  check('pins that are not an object are refused', throws({...withIds, pins: ['p3']}) && throws({...withIds, pins: 'p3'}))
+  check('a pin to something that is not a string id is refused', throws({...withIds, pins: {p3: 4}}) && throws({...withIds, pins: {p3: 'has space'}}))
+  check('a box id that fails the pattern is refused', throws({...withIds, boxes: withIds.boxes.map((b, i) => (i === 0 ? {...b, id: 'No Good!'} : b))}))
+  check('two boxes with one id are refused', throws({...withIds, boxes: withIds.boxes.map((b) => ({...b, id: 'same'}))}))
+  check('a pin that looks like an asset is refused (key)', throws({...withIds, pins: {'image-abc123-100x100-jpg': ids[0]}}))
+  check('a box id that looks like an asset is refused', throws({...withIds, boxes: withIds.boxes.map((b, i) => (i === 0 ? {...b, id: 'image-abc123'} : b))}))
+  check('too many pins are refused', throws({...withIds, pins: Object.fromEntries(Array.from({length: 201}, (_, i) => ['k' + i, ids[0]]))}))
+
+  const blk = (key, style = 'normal', extra = {}) => ({_type: 'block', _key: key, style, markDefs: [], children: [{_type: 'span', _key: key + 's', text: key, marks: []}], ...extra})
+  const li = (key) => blk(key, 'normal', {listItem: 'bullet', level: 1})
+  const body = [blk('a'), blk('h', 'h2'), blk('b'), {_type: 'image', _key: 'i1'}, li('l1'), li('l2'), li('l3'), blk('c')]
+  check('dragUnit: a paragraph is its own unit', L.dragUnit(body, 'a') === 'a' && L.dragUnit(body, 'c') === 'c')
+  check('dragUnit: a heading and the paragraph after it are one unit, the heading\'s', L.dragUnit(body, 'h') === 'h' && L.dragUnit(body, 'b') === 'h')
+  check('dragUnit: a list is one unit, its first item', L.dragUnit(body, 'l1') === 'l1' && L.dragUnit(body, 'l2') === 'l1' && L.dragUnit(body, 'l3') === 'l1')
+  check('dragUnit: a picture is its own unit', L.dragUnit(body, 'i1') === 'i1')
+  check('dragUnit: an unknown key is returned as it came', L.dragUnit(body, 'nope') === 'nope')
+  check('dragUnit: a paragraph after a list is not part of it', L.dragUnit(body, 'c') === 'c')
+}
+
+/* Posts on a layout: pinned content (the Layout view's content moves) */
+{
+  const template = L.deal({
+    lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
+    measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2},
+  })
+  const bx = (kind, id, x, y, w, h) => ({kind, id, x, y, w, h, layer: 0, cols: 1})
+  const lay = {...template, boxes: [bx('image', 'm1', 0, 6, 16, 12), bx('image', 'm2', 0, 20, 16, 12), bx('image', 'm3', 0, 34, 16, 12), bx('text', 't1', 18, 6, 34, 14), bx('text', 't2', 18, 22, 34, 14)], heightUnits: 60}
+  const blk = (key, style = 'normal', extra = {}) => ({_type: 'block', _key: key, style, markDefs: [], children: [{_type: 'span', _key: key + 's', text: `Words of ${key} that run on for a while so each block weighs about the same as the rest.`, marks: []}], ...extra})
+  const img = (key) => ({_type: 'image', _key: key})
+  const body = [blk('p1'), blk('p2'), img('i1'), blk('p3'), img('i2'), blk('p4'), blk('p5'), img('i3'), blk('p6')]
+  const pin = (l, pins) => ({...l, pins})
+  /* where each body item landed: key -> box id, and for text which blocks each box holds */
+  const where = (l, b) => {
+    const {cells, rest} = L.postCells(l, b)
+    const at = {}, held = {}
+    for (const c of cells) {
+      held[l.boxes[c.index].id] = c.piece.items.map((i) => i._key)
+      for (const i of c.piece.items) at[i._key] = l.boxes[c.index].id
+    }
+    return {at, held, rest: rest.flatMap((p) => p.items.map((i) => i._key))}
+  }
+  const free = where(lay, body)
+  check('with no pins, pictures fill the picture boxes in order', free.at.i1 === 'm1' && free.at.i2 === 'm2' && free.at.i3 === 'm3')
+  check('with no pins, text is shared between the two boxes in writing order', free.held.t1[0] === 'p1' && free.held.t2.length > 0 && free.held.t1.concat(free.held.t2).join() === 'p1,p2,p3,p4,p5,p6')
+
+  const a = where(pin(lay, {i3: 'm1'}), body)
+  check('a pinned picture takes its box', a.at.i3 === 'm1')
+  check('the other pictures fill the boxes left, in order', a.at.i1 === 'm2' && a.at.i2 === 'm3')
+  const b = where(pin(lay, {i1: 'm2', i2: 'm1'}), body)
+  check('a swap: both pictures sit where they were pinned', b.at.i1 === 'm2' && b.at.i2 === 'm1' && b.at.i3 === 'm3')
+
+  const c = where(pin(lay, {p5: 't2'}), body)
+  check('a pinned paragraph begins its box', c.held.t2[0] === 'p5' && c.held.t1.join() === 'p1,p2,p3,p4')
+  check('which is not where it fell without the pin', free.held.t2[0] !== 'p5')
+  check('pinTakes says so', L.pinTakes(pin(lay, {p5: 't2'}), body, 'p5') === true)
+
+  const d = where(pin(lay, {p4: 't1'}), body)
+  check('a pin that would leave earlier writing without a box is ignored', same(d, free))
+  check('and pinTakes says it did not take', L.pinTakes(pin(lay, {p4: 't1'}), body, 'p4') === false)
+
+  const e = pin(lay, {p5: 't1', p2: 't2'})
+  const ew = where(e, body)
+  check('pins out of writing order: the earlier-written one takes', ew.held.t2[0] === 'p2' && ew.held.t1.join() === 'p1')
+  check('and the later-written one does not', L.pinTakes(e, body, 'p2') === true && L.pinTakes(e, body, 'p5') === false)
+
+  check('a pin to a box that is not there changes nothing', same(where(pin(lay, {p4: 'zz', i1: 'nope'}), body), free))
+  check('a pin of an item that is not in the post changes nothing', same(where(pin(lay, {gone: 't2', gone2: 'm3'}), body), free))
+  check('a pin to a box of the other kind changes nothing', same(where(pin(lay, {i1: 't1', p4: 'm2'}), body), free))
+  check('a pinned item removed from the post leaves the placement as if never pinned', same(where(pin(lay, {p4: 't2'}), body.filter((x) => x._key !== 'p4')), where(lay, body.filter((x) => x._key !== 'p4'))))
+
+  const headed = [blk('p1'), blk('p2'), blk('h', 'h2'), blk('p3'), blk('p4'), blk('p5')]
+  const hw = where(pin(lay, {h: 't2'}), headed)
+  check('a pinned heading brings the paragraph after it', hw.held.t2.slice(0, 2).join() === 'h,p3' && hw.held.t1.join() === 'p1,p2')
+  check('pinning the paragraph after a heading would strand the heading, so it does not take', L.pinTakes(pin(lay, {p3: 't2'}), headed, 'p3') === false && same(where(pin(lay, {p3: 't2'}), headed), where(lay, headed)))
+  const listed = [blk('p1'), blk('l1', 'normal', {listItem: 'bullet'}), blk('l2', 'normal', {listItem: 'bullet'}), blk('l3', 'normal', {listItem: 'bullet'}), blk('p2'), blk('p3')]
+  check('a pin inside a list would split it, so it does not take', L.pinTakes(pin(lay, {l2: 't2'}), listed, 'l2') === false)
+
+  const broken = [blk('p1'), blk('p2'), {_type: 'boxBreak', _key: 'nb'}, blk('p3'), blk('p4'), blk('p5'), blk('p6')]
+  check('a Next box line still ends a box next to a pin', where(pin(lay, {p3: 't2'}), broken).held.t2[0] === 'p3' && L.pinTakes(pin(lay, {p3: 't2'}), broken, 'p3') === true)
+  check('a pin that would fight a Next box line is ignored', same(where(pin(lay, {p5: 't2'}), broken), where(lay, broken)) && L.pinTakes(pin(lay, {p5: 't2'}), broken, 'p5') === false)
+  check('pinTakes of an item with no pin is false', L.pinTakes(lay, body, 'p5') === false)
+}
+
+/* Use on post asks before it replaces a layout that has been arranged */
+{
+  const lay = L.deal({
+    lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
+    measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2},
+  })
+  const spec = (l) => L.serializeLayout(l)
+  check('no layout on the post: no need to ask', L.needsConfirm(undefined, lay) === false && L.needsConfirm('', lay) === false)
+  check('a layout that cannot be read: no need to ask', L.needsConfirm('not json', lay) === false)
+  check('the same boxes: no need to ask', L.needsConfirm(spec(lay), lay) === false)
+  check('the same boxes with ids given: no need to ask', L.needsConfirm(spec(L.ensureIds(lay)), lay) === false)
+  const ided = L.ensureIds(lay)
+  check('a pin: ask', L.needsConfirm(spec(L.pinItem(ided, 'p1', ided.boxes[0].id)), lay) === true)
+  check('a box moved: ask', L.needsConfirm(spec({...lay, boxes: lay.boxes.map((b, i) => (i === 0 ? {...b, x: b.x + 1} : b))}), lay) === true)
+  check('a box added: ask', L.needsConfirm(spec({...lay, boxes: [...lay.boxes, {...lay.boxes[0], y: lay.boxes[0].y + 50}]}), lay) === true)
+  check('a box deleted: ask', L.needsConfirm(spec({...lay, boxes: lay.boxes.slice(1)}), lay) === true)
+}
+
+/* Review fixes: pins survive, a drop keeps the pins that took, edits stay inside the lattice */
+{
+  const template = L.deal({
+    lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
+    measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2},
+  })
+  const bx = (kind, id, x, y, w, h) => ({kind, id, x, y, w, h, layer: 0, cols: 1})
+  const three = {...template, boxes: [bx('text', 't1', 0, 6, 34, 14), bx('text', 't2', 0, 22, 34, 14), bx('text', 't3', 0, 38, 34, 14)], heightUnits: 60}
+  const blk = (key) => ({_type: 'block', _key: key, style: 'normal', markDefs: [], children: [{_type: 'span', _key: key + 's', text: `Words of ${key} that run on for a while so each block weighs about the same as the rest.`, marks: []}]})
+  const body = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'].map(blk)
+  const have = {...three, pins: {p6: 't2'}}
+  check('the fixture: p6 pinned to the second of three boxes takes', L.pinTakes(have, body, 'p6') === true)
+  const clash = L.pinItem(have, 'p3', 't3')
+  check('an earlier paragraph dropped in a later box than a pin switches that pin off', L.pinTakes(clash, body, 'p6') === false)
+  check('pinsKeepTaking refuses that drop', L.pinsKeepTaking(have, clash, body) === false)
+  const fine = L.pinItem(have, 'p7', 't3')
+  check('pinsKeepTaking allows a drop that leaves every pin taking', L.pinTakes(fine, body, 'p7') === true && L.pinsKeepTaking(have, fine, body) === true)
+  check('a pin that did not take before is not held against a drop', L.pinsKeepTaking({...three, pins: {p4: 't1'}}, L.pinItem({...three, pins: {p4: 't1'}}, 'p7', 't3'), body) === true)
+
+  const measure = {textRows: () => 14, headRows: () => 4, captionRows: () => 2}
+  const pinned = {...L.ensureIds(template), pins: {p1: 'b1'}, frames: []}
+  const more = L.addBoxAt(pinned, 'text', measure, 7)
+  check('adding a box keeps the pins', !!more && JSON.stringify(more.pins) === JSON.stringify({p1: 'b1'}))
+  check('adding a box keeps the frames', !!more && Array.isArray(more.frames))
+  const plain = L.addBoxAt(L.ensureIds(template), 'image', measure, 7)
+  check('and adds no pins field to a layout that had none', !!plain && plain.pins === undefined)
+
+  const post = template
+  const lat = L.layoutLattice(post)
+  const ti = post.boxes.findIndex((b) => b.kind === 'text')
+  const grown = L.resizeBox(post, lat, ti, 'right', 40, {free: true})
+  const moved = L.moveBox(post, lat, ti, 40, 0, {free: true})
+  check('Free resize stays inside the Post lattice\'s 52 units', grown.boxes.every((b) => b.x + b.w <= lat.widthUnits), `${grown.boxes[ti].x + grown.boxes[ti].w}`)
+  check('Free move stays inside the Post lattice\'s 52 units', moved.boxes.every((b) => b.x + b.w <= lat.widthUnits), `${moved.boxes[ti].x + moved.boxes[ti].w}`)
+  const mob = L.LATTICES.mobile
+  check('Mobile still has its 58', mob.widthUnits === 58)
+}
+
+if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
+console.log('\nall passed')

@@ -1,5 +1,6 @@
 import {Button, Flex, Stack, Text} from '@sanity/ui'
 import type {ObjectInputProps} from 'sanity'
+import {usePaneRouter} from 'sanity/structure'
 import {PREVIEW_URL, pathFor} from './PagePreview'
 
 /*
@@ -10,6 +11,8 @@ import {PREVIEW_URL, pathFor} from './PagePreview'
   view next to the form; that view went in Studio stage 1 (DEAD.md). Opening
   the preview site in a tab is what stays.
 
+  Beside it, Open layout: the post on its layout (components/PostLayoutView.tsx).
+
   The preview site reads drafts, so an unpublished post shows - as of the
   preview's last rebuild.
 */
@@ -17,10 +20,13 @@ export function BlogPostPreviewBar(props: ObjectInputProps) {
   const value = props.value as {slug?: {current?: string}} | undefined
   const target = pathFor({_type: 'blogPost', slug: value?.slug})
   const url = target ? `${PREVIEW_URL}${target.path}` : null
+  /* The Layout view is a tab beside the form; a phone may not show tabs, so it opens from here too. */
+  const {params, setParams} = usePaneRouter()
 
   return (
     <Stack gap={4}>
       <Flex align="center" justify="flex-end" gap={2} wrap="wrap">
+        <Button text="Open layout" mode="ghost" fontSize={1} padding={2} onClick={() => setParams({...(params ?? {}), view: 'layout'})} />
         {!url && (
           <Text size={1} muted>
             Add an address under Details first

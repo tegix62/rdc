@@ -39,6 +39,9 @@ on:
       # test-schema-shape.mjs at all.
       - 'studio/**'
       - 'functions/**'
+      # db/rooms.sql is run as real SQL by the rooms tests, so a schema change
+      # alone must re-run them.
+      - 'db/**'
       # Copied VERBATIM into dist/ by Astro's build - _headers, favicon.svg,
       # the vendor scripts. A change here reaches production exactly as
       # written, with no build step to catch a mistake in it, which is the
@@ -205,6 +208,30 @@ jobs:
       # reaches the database, values are bound rather than interpolated into
       # the SQL, and a Resend outage does not undo an already-committed row.
       - run: node scripts/test-contact-function.mjs
+
+      # Client rooms (/for/<company>), stage 1: the D1 tables run as real SQL
+      # (node:sqlite standing in for D1), the store's rules (numbers never
+      # reused, one current phase, confirmed notes locked), personal-link
+      # access (revoked or other-room links refused at once), the Are.na
+      # board's stable numbers and rainy-day copy, email to Chris, and both
+      # Functions as Request -> Response round trips - including that a
+      # client can never fetch a sketch's original, and that the admin side
+      # refuses anything without a valid Cloudflare Access JWT.
+      - run: node scripts/test-rooms-schema.mjs
+      - run: node scripts/test-rooms-deckdata.mjs
+      - run: node scripts/test-rooms-store.mjs
+      - run: node scripts/test-rooms-items.mjs
+      - run: node scripts/test-rooms-notes.mjs
+      - run: node scripts/test-rooms-updates.mjs
+      - run: node scripts/test-rooms-view.mjs
+      - run: node scripts/test-rooms-deck-compose.mjs
+      - run: node scripts/test-rooms-deck-render.mjs
+      - run: node scripts/test-rooms-controller.mjs
+      - run: node scripts/test-rooms-access.mjs
+      - run: node scripts/test-rooms-arena.mjs
+      - run: node scripts/test-rooms-notify.mjs
+      - run: node scripts/test-rooms-client.mjs
+      - run: node scripts/test-rooms-admin.mjs
 
       # The allow-list behind /api/form-progress (drop-off tracking) - the
       # ONLY defence that endpoint has, since a vanity step counter does not

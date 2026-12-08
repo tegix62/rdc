@@ -1,4 +1,9 @@
 import {defineConfig} from 'sanity'
+/* The site's two faces, so the Layout view and the Layouts tool set text as the page does (src/layouts/Layout.astro) */
+import '@fontsource-variable/inter-tight'
+import '@fontsource/gothic-a1/400.css'
+import '@fontsource/gothic-a1/500.css'
+import '@fontsource/gothic-a1/700.css'
 import {structureTool} from 'sanity/structure'
 import {defineLocations, presentationTool} from 'sanity/presentation'
 import {schemaTypes} from './schemaTypes'
@@ -7,6 +12,7 @@ import {openLiveAction, passwordBadge} from './documentActions'
 import {altTextTool} from './tools/AltTextTool'
 import {bulkSketchTool} from './tools/BulkSketchTool'
 import {layoutsTool} from './tools/LayoutsTool'
+import {roomsTool} from './tools/RoomsTool'
 import {NavToolMenu} from './components/NavToolMenu'
 import {StudioLook} from './components/StudioLook'
 import {StudioLogo} from './components/StudioLogo'
@@ -143,7 +149,7 @@ export default defineConfig({
     one asset at a time. Appended to the default tools - Structure
     and Presentation (shown as "Click to edit") stay where they are.
   */
-  tools: (prev) => [...prev, altTextTool, bulkSketchTool, layoutsTool],
+  tools: (prev) => [...prev, roomsTool, altTextTool, bulkSketchTool, layoutsTool],
 
   // Order, names and the alt-text count: lib/navTools.ts.
   studio: {components: {toolMenu: NavToolMenu, layout: StudioLook}},

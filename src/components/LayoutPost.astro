@@ -10,7 +10,7 @@ import Sections from './Sections.astro';
 import { renderPortableText } from '../lib/portableText';
 import { bodyRuns } from '../lib/bodyRuns';
 import type { Layout } from '../lib/layout/types';
-import { postCells } from '../lib/layout/postFlow';
+import { postCells, pictureFit } from '../lib/layout/postFlow';
 import { imageUrl, hotspotPosition, imageDimensions } from '../lib/image';
 
 interface Props { layout: Layout; body: unknown; where: string }
@@ -18,8 +18,8 @@ const { layout, body, where } = Astro.props;
 const { cells, rest, units } = postCells(layout, body);
 const after = bodyRuns(rest.flatMap((p) => p.items));
 /*
-  A picture fills its box, cropped from the hotspot set in Studio
-  (photos may be cropped; see the gather crop rule). An image with no file
+  A photo fills its box, cropped from the hotspot set in Studio; a logo or
+  mark is shown whole inside a hairline box (pictureFit in postFlow.ts). An image with no file
   leaves the box empty rather than drawing a broken picture.
 */
 const picture = (item: any) => {
@@ -32,7 +32,7 @@ const picture = (item: any) => {
 <div class="layout-post">
   <div class="layout-post__grid" style={`--units:${units}`}>
     {cells.map((c) => (
-      <div class:list={['layout-post__cell', c.piece.items.some((i) => i._type === 'image') && 'layout-post__cell--picture']} style={c.style}>
+      <div class:list={['layout-post__cell', c.piece.items.some((i) => i._type === 'image') && 'layout-post__cell--picture', c.piece.items[0]?._type === 'image' && pictureFit(c.piece.items[0]) === 'whole' && 'layout-post__cell--whole']} style={c.style}>
         {c.piece.items[0]?._type === 'image'
           ? (() => { const p = picture(c.piece.items[0]); return p && <img src={p.src} alt={p.alt} width={p.width} height={p.height} loading="lazy" style={`object-position:${p.position}`} />; })()
           : c.piece.kind === 'prose'
@@ -52,3 +52,9 @@ const picture = (item: any) => {
     </div>
   ),
 )}
+
+<script>
+  // Measure where the fonts' baselines fall in their lines, so the text lands on the layout's baseline (see 03-blog.css)
+  import {fitPostPage} from '../lib/layout/postBaseline';
+  fitPostPage();
+</script>

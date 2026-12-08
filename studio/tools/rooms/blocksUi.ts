@@ -1,0 +1,95 @@
+/*
+  What the composer says about each kind of block: its name, what it holds right
+  now (so an empty block can say "empty, not shown") and a one-line summary.
+  Pure: no React, no network.
+*/
+import type {BlockSpec, BlockType} from '../../../src/lib/rooms/deck/blocks'
+import type {DeckRoom, DeckUpdate} from '../../../src/lib/rooms/deck/types'
+
+export const BLOCK_NAME: Record<BlockType, string> = {
+  cover: 'Cover',
+  words: 'Your words',
+  note: 'A note',
+  video: 'Video',
+  set: 'Sketches',
+  quote: 'Client quote',
+  media: 'A picture on its own page',
+  questions: 'Questions',
+  asked: 'What they asked',
+  agreed: 'Already agreed',
+  progress: 'Where we are',
+  next: 'What happens next',
+  files: 'Final files',
+  ask: 'Review and referral',
+  newpage: 'New page',
+}
+
+/** What the "Add block" menu offers: everything but the cover, which every update has once, first. */
+export const ADDABLE: BlockType[] = ['words', 'note', 'video', 'set', 'quote', 'media', 'questions', 'asked', 'agreed', 'progress', 'next', 'files', 'ask', 'newpage']
+
+/** Blocks that arrange the page rather than show anything: never "empty". */
+const STRUCTURE: BlockType[] = ['cover', 'newpage', 'progress']
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
+/** How much the block shows now: a count, or 0 when it would be left out of the room. */
+export function holds(b: BlockSpec, u: DeckUpdate, room: DeckRoom): number {
+  switch (b.type) {
+    case 'words': return u.words.length
+    case 'note': return (b.heading?.trim() ? 1 : 0) + (b.text?.trim() ? 1 : 0)
+    case 'next': return u.next?.trim() ? 1 : 0
+    case 'video': return u.loom ? 1 : 0
+    case 'set': return u.setSource === 'board' ? room.board.length : u.items.filter((i) => i.kind === 'sketch' || i.kind === 'image').length
+    case 'media': return u.items.length
+    case 'quote': return u.quote ? 1 : 0
+    case 'questions': return u.questions.length
+    case 'asked': return u.asked.length
+    case 'agreed': return u.agreed.length
+    case 'files': return room.files.length
+    case 'ask': return room.ask ? 1 : 0
+    default: return STRUCTURE.includes(b.type) ? 1 : 0
+  }
+}
+
+export const isEmpty = (b: BlockSpec, u: DeckUpdate, room: DeckRoom) => !STRUCTURE.includes(b.type) && holds(b, u, room) === 0
+
+export function summary(b: BlockSpec, u: DeckUpdate, room: DeckRoom): string {
+  switch (b.type) {
+    case 'words': return u.words[0]?.slice(0, 60) ?? ''
+    case 'note': return b.heading?.trim() || b.text?.trim().slice(0, 60) || ''
+    case 'next': return u.next?.slice(0, 60) ?? ''
+    case 'video': return u.loom?.caption ?? (u.loom ? 'a video' : '')
+    case 'set': return u.setSource === 'board' ? plural(room.board.length, 'moodboard piece') : plural(holds(b, u, room), 'sketch', 'sketches')
+    case 'media': return plural(u.items.length, 'picture')
+    case 'quote': return u.quote?.body.slice(0, 60) ?? ''
+    case 'questions': return plural(u.questions.length, 'question')
+    case 'asked': return plural(u.asked.length, 'request')
+    case 'agreed': return plural(u.agreed.length, 'decision')
+    case 'files': return plural(room.files.length, 'file')
+    default: return ''
+  }
+}
+
+/** The label key's name in the form, in the words Chris uses for the thing. */
+export const FIELD_NAME: Record<string, string> = {
+  yes: 'Yes button',
+  no: 'No button',
+  questionsOne: 'Heading, one question',
+  questionsMany: 'Heading, several questions',
+  youSaidYes: 'After they say yes',
+  youSaidNo: 'After they say no',
+  change: 'Change link',
+  startHere: 'Prompt above the video',
+  tapToEnlarge: 'Prompt under the sketches',
+  youAsked: 'Heading for what they asked',
+  agreed: 'Heading for what is agreed',
+  whereWeAre: 'Heading for progress',
+  stepOf: 'The step line',
+  done: 'Tag for a finished step',
+  now: 'Tag for the current step',
+  next: 'Heading for what happens next',
+  files: 'Heading for the files',
+  downloadAll: 'Download-everything button',
+  review: 'Review button',
+  refer: 'Referral button',
+}

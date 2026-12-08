@@ -18,6 +18,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {Badge, Box, Button, Card, Checkbox, Flex, Grid, Label, Select, Stack, Text, TextArea, TextInput} from '@sanity/ui'
 import {useClient} from 'sanity'
 import {DEFAULT_DISCLAIMER, makeClientVersion} from '../lib/roomsWatermark'
+import {Composer, type Env} from './rooms/Composer'
 
 const SITE = 'https://rumeaudesign.co'
 const API = `${SITE}/api/rooms-admin`
@@ -302,6 +303,7 @@ function RoomEditor({id, onFail, onChanged}: {id: number; onFail: (e: unknown) =
   const [phaseId, setPhaseId] = useState<number | null>(null)
   const [newLink, setNewLink] = useState<{name: string; link: string} | null>(null)
   const [busy, setBusy] = useState('')
+  const [composing, setComposing] = useState<number | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -322,6 +324,7 @@ function RoomEditor({id, onFail, onChanged}: {id: number; onFail: (e: unknown) =
   }, [load, onChanged, onFail])
 
   if (!data) return <Box padding={4}><Text size={1} muted>Loading…</Text></Box>
+  if (composing != null) return <Composer env={composerEnv(id, onFail)} roomId={id} updateId={composing} onBack={() => { setComposing(null); load() }} />
   const {room, people, phases, items, notes, board} = data
   const patch = (fields: Record<string, unknown>) => run('Saving', () => api(`/rooms/${id}`, {method: 'PATCH', json: fields}), 'company' in fields)
   const setStatus = (s: string) => run('Saving', () => api(`/rooms/${id}/status`, {method: 'POST', json: {status: s}}), true)
@@ -390,6 +393,8 @@ function RoomEditor({id, onFail, onChanged}: {id: number; onFail: (e: unknown) =
         </Card>
       ) : null}
 
+      {room.status !== 'pitch' && phases.length > 0 && <UpdatesSection roomId={id} phaseId={phaseId} onOpen={setComposing} onFail={onFail} />}
+
       {/* details */}
       <Section title="Room details">
         <Grid gap={3} style={{gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))'}}>
@@ -441,6 +446,64 @@ function RoomEditor({id, onFail, onChanged}: {id: number; onFail: (e: unknown) =
 
       <ReferralsAndFeedback roomId={id} onFail={onFail} />
     </Stack>
+  )
+}
+
+/** What the composer needs from this tool: its calls, its in-page questions, and a way to show a room's pictures. */
+const blobs = new Map<string, Promise<string>>()
+const composerEnv = (roomId: number, onFail: (e: unknown) => void): Env => ({
+  api,
+  sure,
+  ask: (title, initial) => ask(title, initial),
+  onFail,
+  blob: (path) => {
+    const key = `${roomId}${path}`
+    if (!blobs.has(key)) {
+      blobs.set(key, fetch(`${API}/rooms/${roomId}${path}`, {credentials: 'include'}).then(async (r) => {
+        if (!r.ok) throw new Error('No such file.')
+        return URL.createObjectURL(await r.blob())
+      }))
+      blobs.get(key)!.catch(() => blobs.delete(key))
+    }
+    return blobs.get(key)!
+  },
+})
+
+/* ---------- updates: what the client sees, round by round ---------- */
+
+type UpdateRow = {id: number; number: number; phase_id: number; status: 'draft' | 'published'; date_label: string | null; published_at: string | null}
+
+function UpdatesSection({roomId, phaseId, onOpen, onFail}: {roomId: number; phaseId: number | null; onOpen: (id: number) => void; onFail: (e: unknown) => void}) {
+  const [list, setList] = useState<UpdateRow[] | null>(null)
+  const [phases, setPhases] = useState<Phase[]>([])
+  useEffect(() => {
+    api<UpdateRow[]>(`/rooms/${roomId}/updates`).then(setList).catch(onFail)
+    api<Full>(`/rooms/${roomId}`).then((d) => setPhases(d.phases)).catch(onFail)
+  }, [roomId, onFail])
+  const phaseName = (id: number) => phases.find((p) => p.id === id)?.name ?? ''
+  return (
+    <Section title="Updates" right={
+      <Button fontSize={1} padding={2} mode="ghost" text="New update" disabled={phaseId == null} onClick={async () => {
+        try {
+          const u = await api<UpdateRow>(`/rooms/${roomId}/updates`, {method: 'POST', json: {phaseId}})
+          onOpen(u.id)
+        } catch (e) { onFail(e) }
+      }} />
+    }>
+      {list === null ? <Text size={1} muted>Loading…</Text> : list.length === 0 ? <Text size={1} muted>No updates yet. A new one starts as a draft in the selected phase; clients see it when you publish.</Text> : (
+        <Stack gap={2}>
+          {list.map((u) => (
+            <Flex key={u.id} align="center" gap={3}>
+              <Text size={1} weight="semibold" style={{width: 80}}>Update {u.number}</Text>
+              <Text size={1} muted style={{width: 160}}>{phaseName(u.phase_id)}</Text>
+              <Text size={1} muted>{u.status === 'draft' ? 'draft' : `published ${u.date_label ?? day(u.published_at)}`}</Text>
+              <Box flex={1} />
+              <Button fontSize={1} padding={1} mode="ghost" text="Open" aria-label={`Open update ${u.number}`} onClick={() => onOpen(u.id)} />
+            </Flex>
+          ))}
+        </Stack>
+      )}
+    </Section>
   )
 }
 

@@ -29,6 +29,9 @@ const stubs = {
     b.onResolve({filter: /^(react|react-dom|react\/jsx-runtime|react-dom\/client|@sanity\/ui|@sanity\/ui\/theme|styled-components)$/}, (a) =>
       a.pluginData?.studio ? undefined : b.resolve(a.path, {resolveDir: studioMods, kind: a.kind, pluginData: {studio: true}}),
     )
+    // `import css from './x.css?raw'`, as the Studio's bundler reads it
+    b.onResolve({filter: /\.css\?raw$/}, (a) => ({path: path.resolve(a.resolveDir, a.path.replace(/\?raw$/, '')), namespace: 'css-raw'}))
+    b.onLoad({filter: /.*/, namespace: 'css-raw'}, (a) => ({contents: `export default ${JSON.stringify(readFileSync(a.path, 'utf8'))}`, loader: 'js'}))
     // sql.js only reaches for Node's modules when it runs under Node.
     b.onResolve({filter: /^(fs|path|crypto|stream)$/}, (a) => ({path: a.path, namespace: 'empty'}))
     b.onLoad({filter: /.*/, namespace: 'empty'}, () => ({contents: 'module.exports = {}'}))

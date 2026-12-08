@@ -1,0 +1,154 @@
+/*
+  The composer (blocks spec §3, mockups A and B), on the clickable demo: the
+  running order as a list, one live preview drawn by the client's own code,
+  wording with suggestions, own pages, a note block, and words kept when Chris
+  leaves mid-typing.
+
+  Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-composer.mjs
+  (local check, like test-rooms-demo.mjs: build-check has no browser; test-rooms-deck.yml runs it.)
+*/
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {createRequire} from 'node:module'
+import {checker} from './lib/fake-d1.mjs'
+const {chromium} = createRequire(import.meta.url)('playwright')
+const {check, done} = checker()
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+const browser = await chromium.launch()
+const page = await browser.newPage({viewport: {width: 1500, height: 1000}})
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
+const A = 'https://rumeaudesign.co/api/rooms-admin'
+const call = (p, method = 'GET', json) =>
+  page.evaluate(async ([u, m, j]) => { const r = await fetch(u, {method: m, ...(j ? {body: JSON.stringify(j), headers: {'Content-Type': 'application/json'}} : {})}); return r.json() }, [A + p, method, json])
+let rooms = []
+for (let i = 0; i < 240; i++) {
+  try { rooms = await call('/rooms'); if (rooms.some((r) => r.slug === 'gristmill-bakery')) break } catch {}
+  await page.waitForTimeout(500)
+}
+const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
+const full = await call(`/rooms/${hm.id}`)
+const p2 = full.phases.find((p) => p.name === 'Rough sketches')
+
+// A draft with something in it: eight sketches, words, one question.
+const draft = await call(`/rooms/${hm.id}/updates`, 'POST', {phaseId: p2.id, dateLabel: 'Dec 20'})
+const sketches = full.items.filter((i) => i.kind === 'sketch' && i.phase_id === p2.id).slice(0, 8)
+for (const it of sketches) await call(`/items/${it.id}/update`, 'POST', {updateId: draft.id})
+await call(`/updates/${draft.id}`, 'PATCH', {words: 'Round two: three of your picks, developed.', next: 'Tell me your three by Friday.'})
+await call(`/rooms/${hm.id}/notes`, 'POST', {kind: 'decision', source: 'call', body: 'Keep the half-moon inside the name?', phaseId: p2.id, updateId: draft.id, isQuestion: true})
+await call('/templates/Brand%20identity/suggestions', 'PUT', {suggestions: {yes: ['Sounds right']}})
+
+await page.click('#bar [data-view="studio"]')
+await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
+await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
+await page.waitForSelector('[data-composer]')
+
+const rows = page.locator('[data-composer] [data-block]')
+check('the list shows the update’s blocks', (await rows.count()) === 13 && (await rows.first().getAttribute('data-type')) === 'cover', String(await rows.count()))
+const prev = page.frameLocator('iframe[data-preview]')
+await prev.locator('.fr').first().waitFor()
+const pagesOf = () => prev.locator('.fr').count()
+const textOf = async () => (await prev.locator('.room').first().innerText()).replace(/\s+/g, ' ')
+const n0 = await pagesOf()
+check('the preview draws the update’s pages', n0 >= 3, String(n0))
+check('the draft’s words are in the preview', (await textOf()).includes('three of your picks'))
+
+// empty block
+const tagFor = (type) => page.locator(`[data-composer] [data-block][data-type="${type}"]`).getByText('empty, not shown')
+check('a block with nothing to show says so', (await tagFor('video').count()) === 1 && (await tagFor('questions').count()) === 0)
+
+// drag the last block up: the preview changes
+const before = await textOf()
+await page.locator('[data-block][data-type="next"] [data-drag]').dragTo(page.locator('[data-block][data-type="set"]'))
+await page.waitForTimeout(500)
+const order = await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-type')))
+check('dragging moves the block', order.indexOf('next') < order.indexOf('set'), order.join(','))
+check('and the preview follows', (await textOf()) !== before)
+
+// add a note
+await page.getByRole('button', {name: 'Add block'}).click()
+await page.getByRole('menuitem', {name: 'A note'}).click()
+const note = page.locator('[data-block][data-type="note"]')
+await note.getByLabel('Heading').fill('About the colours')
+await note.getByLabel('Text').fill('These are first thoughts, not a palette.')
+await note.getByLabel('Text').blur()
+await page.waitForTimeout(500)
+check('a note shows in the preview', (await textOf()).includes('About the colours') && (await textOf()).includes('first thoughts'))
+
+// reword Yes through a suggestion
+await page.locator('[data-block][data-type="questions"] [data-open]').click()
+const yes = page.locator('[data-wording="yes"]')
+await yes.getByRole('button', {name: 'Suggestions'}).click()
+await page.getByRole('menuitem', {name: 'Sounds right'}).click()
+await page.waitForTimeout(300)
+check('the Yes button in the preview takes the suggestion', (await prev.locator('button[data-answer][data-v="yes"]').first().innerText()).trim() === 'Sounds right')
+
+// own page
+const pagesBefore = await pagesOf()
+await page.locator('[data-block][data-type="questions"]').getByRole('switch', {name: 'Own page'}).click()
+await page.waitForTimeout(500)
+check('turning on Own page adds a page', (await pagesOf()) > pagesBefore, `${pagesBefore} -> ${await pagesOf()}`)
+
+// removing a block that holds content warns first
+await page.locator('[data-block][data-type="words"] [data-open]').click()
+await page.locator('[data-block][data-type="words"]').getByRole('button', {name: 'Remove'}).click()
+check('removing a block with content says what will not show', await page.getByText(/will not be shown/i).first().isVisible())
+await page.getByRole('button', {name: 'Cancel'}).click()
+
+// phone
+await page.getByRole('button', {name: 'Phone'}).click()
+await prev.locator('.ph').first().waitFor()
+check('the phone preview is the phone column', (await prev.locator('.ph').count()) === 1)
+await page.getByRole('button', {name: 'Desktop'}).click()
+await prev.locator('.fr').first().waitFor()
+
+// words kept when leaving mid-typing
+const words = page.locator('[data-block][data-type="words"]').getByLabel('Your words')
+await words.fill('Typed and walked away.')
+await page.getByRole('button', {name: 'Back to room'}).click()
+await page.waitForTimeout(500)
+check('the words were kept after leaving mid-typing', (await call(`/updates/${draft.id}`, 'PATCH', {})).words === 'Typed and walked away.')
+await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
+await page.waitForSelector('[data-composer]')
+await page.locator('[data-block][data-type="words"] [data-open]').click()
+check('and show again on reopening', (await page.locator('[data-block][data-type="words"]').getByLabel('Your words').inputValue()) === 'Typed and walked away.')
+
+const saved = await call(`/updates/${draft.id}`, 'PATCH', {})
+const kept = JSON.parse(saved.blocks_json)
+check('the order, the note, the wording and Own page were saved', kept.findIndex((b) => b.type === 'next') < kept.findIndex((b) => b.type === 'set') &&
+  kept.some((b) => b.type === 'note' && b.heading === 'About the colours') && kept.some((b) => b.type === 'questions' && b.words?.yes === 'Sounds right' && b.own === true), saved.blocks_json)
+
+// steering, setups, the room's order
+await page.getByRole('button', {name: 'Deal', exact: true}).click()
+await page.waitForTimeout(500)
+check('Deal saves a layout', JSON.parse((await call(`/updates/${draft.id}`, 'PATCH', {})).layout_json || '{}').seed > 0)
+await page.getByRole('button', {name: 'Reshape'}).nth(1).click()
+await page.getByRole('button', {name: 'Lock', exact: true}).first().click()
+await page.waitForTimeout(500)
+check('Lock keeps a page', JSON.parse((await call(`/updates/${draft.id}`, 'PATCH', {})).layout_json).locks.length === 1)
+await page.getByRole('button', {name: 'Save as setup'}).click()
+await page.locator('form').getByRole('textbox').fill('With a note')
+await page.getByRole('button', {name: 'OK'}).click()
+await page.waitForTimeout(500)
+check('Save as setup keeps the order in the template', (await call('/templates/Brand%20identity/setups')).some((x) => x.name === 'With a note' && x.blocks.some((b) => b.type === 'note')))
+await page.getByRole('button', {name: 'Make this the room’s order'}).click()
+await page.getByRole('button', {name: 'Make it the room’s order'}).click()
+await page.waitForTimeout(500)
+check('Make this the room’s order', JSON.parse((await call(`/rooms/${hm.id}`)).room.order_json).some((b) => b.type === 'note'))
+
+// a published update waits for "Publish changes"
+await page.getByRole('button', {name: 'Publish', exact: true}).click()
+await page.getByRole('button', {name: 'Publish', exact: true}).first().click()
+await page.waitForTimeout(500)
+check('Publish publishes', (await call(`/updates/${draft.id}`, 'PATCH', {})).status === 'published')
+await words.fill('Changed after publishing.')
+await words.blur()
+await page.waitForTimeout(500)
+check('a published update does not change until Publish changes', (await call(`/updates/${draft.id}`, 'PATCH', {})).words === 'Typed and walked away.' && (await textOf()).includes('Changed after publishing.'))
+await page.getByRole('button', {name: 'Publish changes'}).click()
+await page.waitForTimeout(500)
+check('Publish changes applies them', (await call(`/updates/${draft.id}`, 'PATCH', {})).words === 'Changed after publishing.')
+check('no page errors', errors.length === 0, errors.join(' | '))
+await browser.close()
+done()

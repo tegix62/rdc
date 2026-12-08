@@ -1,0 +1,96 @@
+/*
+  The running order as a list (mockup A): a handle to drag by, the block's name
+  and what it holds, an "Own page" switch, and "empty, not shown" when it has
+  nothing to show. A row opens in place to its content and wording (mockup B).
+  The cover stays first.
+*/
+import {useState, type ReactNode} from 'react'
+import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import type {BlockSpec, BlockType} from '../../../src/lib/rooms/deck/blocks'
+import {PopMenu} from './PopMenu'
+import {ADDABLE, BLOCK_NAME} from './blocksUi'
+
+type Props = {
+  blocks: BlockSpec[]
+  /** the one block open to its content, if any */
+  open: string | null
+  onOpen: (id: string | null) => void
+  /** per block: how it reads in the list, and whether it would be left out */
+  info: (b: BlockSpec) => {summary: string; empty: boolean}
+  onChange: (next: BlockSpec[]) => void
+  onAdd: (type: BlockType) => void
+  onRemove: (b: BlockSpec) => void
+  body: (b: BlockSpec) => ReactNode
+}
+
+export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove, body}: Props) {
+  const [dragging, setDragging] = useState<string | null>(null)
+
+  const move = (id: string, to: number) => {
+    const from = blocks.findIndex((b) => b.id === id)
+    if (from < 1 || to < 0) return
+    const next = [...blocks]
+    const [b] = next.splice(from, 1)
+    next.splice(Math.max(1, to), 0, b)
+    if (next.some((x, i) => x !== blocks[i])) onChange(next)
+  }
+  const drop = (overId: string) => {
+    if (!dragging || dragging === overId) return
+    // moving up lands before the row it is dropped on, moving down lands after it: both are "to that row's place"
+    move(dragging, blocks.findIndex((b) => b.id === overId))
+  }
+
+  return (
+    <Stack gap={1}>
+      {blocks.map((b, i) => {
+        const {summary, empty} = info(b)
+        const isOpen = open === b.id
+        const cover = b.type === 'cover'
+        return (
+          <Card key={b.id} border data-block data-block-id={b.id} data-type={b.type} tone={dragging === b.id ? 'primary' : 'default'}
+            onDragOver={(e) => { if (dragging) e.preventDefault() }} onDrop={(e) => { e.preventDefault(); drop(b.id); setDragging(null) }}>
+            <Flex align="center" gap={2} padding={2}>
+              {cover ? (
+                <Box style={{width: 18}} />
+              ) : (
+                <span data-drag draggable aria-label="Drag to move" title="Drag to move" style={{cursor: 'grab', width: 18, textAlign: 'center', color: '#888', userSelect: 'none'}}
+                  onDragStart={(e) => { setDragging(b.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.id) }} onDragEnd={() => setDragging(null)}>⠿</span>
+              )}
+              <Box flex={1} style={{minWidth: 0}}>
+                <Flex gap={2} align="baseline" wrap="wrap">
+                  <Text size={1} weight="medium">{BLOCK_NAME[b.type]}</Text>
+                  {summary && <Text size={1} muted textOverflow="ellipsis">{summary}</Text>}
+                  {empty && <Text size={0} style={{color: '#a15c00'}}>empty, not shown</Text>}
+                </Flex>
+              </Box>
+              {!cover && b.type !== 'newpage' && (
+                <label style={{display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer'}}>
+                  <input type="checkbox" role="switch" aria-label="Own page" checked={!!b.own} onChange={(e) => onChange(blocks.map((x) => (x.id === b.id ? {...x, own: e.currentTarget.checked || undefined} : x)))} />
+                  <Text size={0} muted>Own page</Text>
+                </label>
+              )}
+              {!cover && (
+                <>
+                  <Button fontSize={1} padding={1} mode="bleed" text="↑" aria-label="Move up" disabled={i < 2} onClick={() => move(b.id, i - 1)} />
+                  <Button fontSize={1} padding={1} mode="bleed" text="↓" aria-label="Move down" disabled={i === blocks.length - 1} onClick={() => move(b.id, i + 1)} />
+                </>
+              )}
+              <Button data-open fontSize={1} padding={1} mode="bleed" text={isOpen ? 'Close' : 'Open'} aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : b.id)} />
+            </Flex>
+            {isOpen && (
+              <Box padding={3} style={{borderTop: '1px solid var(--card-border-color)'}}>
+                <Stack gap={3}>
+                  {body(b)}
+                  {!cover && <Flex><Button fontSize={1} padding={2} mode="ghost" tone="critical" text="Remove" onClick={() => onRemove(b)} /></Flex>}
+                </Stack>
+              </Box>
+            )}
+          </Card>
+        )
+      })}
+      <Flex>
+        <PopMenu text="Add block" items={ADDABLE.map((t) => ({text: BLOCK_NAME[t], onClick: () => onAdd(t)}))} />
+      </Flex>
+    </Stack>
+  )
+}

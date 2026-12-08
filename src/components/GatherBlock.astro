@@ -1,0 +1,81 @@
+---
+/*
+  THE GATHER BLOCK (page builder, studio gatherSection). The portfolio's
+  gather on any page: Chris's pieces rest as a filled grid, or open with the
+  first one large and the rest gathered beside it; clicking any piece makes
+  it the centre. The page ships each piece's shape and kind; the layout is
+  src/lib/gather.ts, run by src/scripts/gather-block.ts. Without the script
+  the pieces sit as a plain wrapping grid, every picture reachable.
+*/
+import Img from './Img.astro';
+import { imageDimensions, hotspotPosition, hasAsset } from '../lib/image';
+import { stripStegaKey } from '../lib/stega';
+import { merchPlacement } from '../lib/tiles';
+
+interface Props {
+  section: any;
+  where: string;
+}
+const { section, where } = Astro.props;
+
+const picture = (p: any) => (hasAsset(p?.thumbnail) ? p.thumbnail : p?.mainImage);
+const pieces = (section.pieces ?? []).filter((p: any) => p && hasAsset(picture(p)));
+const kindOf = (p: any, aspect: number) =>
+  stripStegaKey(p.category) === 'Merch & Apparel' ? 'merch' : stripStegaKey(p.tileTreatment) === 'mark' || aspect >= 2 ? 'mark' : 'other';
+const groupOf = (p: any) => stripStegaKey(p.subBrand)?.toLowerCase() || undefined;
+const shown = pieces.map((p: any) => {
+  const dims = imageDimensions(picture(p));
+  const aspect = dims ? dims.width / dims.height : 1;
+  const kind = kindOf(p, aspect);
+  return {
+    p,
+    aspect,
+    kind,
+    clear: kind === 'merch' && merchPlacement(p) === 'lead',
+    title: stripStegaKey(p.title) || 'Piece',
+  };
+});
+const anchor = section.openFirst !== false && shown.length ? shown[0].p._id : '';
+const side = stripStegaKey(section.side) === 'right' ? 'right' : 'left';
+// The opened piece: across a phone, up to 60% of the block on a wide screen.
+const OPEN_SIZES = '(max-width: 48rem) 100vw, 60vw';
+const first = shown.find((s: any) => s.p._id === anchor);
+---
+{shown.length > 0 && (
+  <section class="work-section gather-block" data-gather data-anchor={anchor} data-side={side} aria-label={section.heading || 'Gathered pieces'}>
+    {section.heading && <h2 class="t-h3 gather-block__heading">{section.heading}</h2>}
+    <div class="gather-block__stage">
+      {shown.map((s: any, i: number) => (
+        <button
+          type="button"
+          class:list={['gather-block__tile', s.p._id === anchor && 'is-open']}
+          data-piece={s.p._id}
+          data-aspect={s.aspect.toFixed(4)}
+          data-kind={s.kind}
+          data-clear={s.clear ? '' : undefined}
+          data-group={groupOf(s.p)}
+          data-parent={s.p.parent || undefined}
+          data-title={s.title}
+          data-href={s.p.href || undefined}
+          data-project={stripStegaKey(s.p.project) || undefined}
+          aria-label={s.title}
+          aria-pressed={s.p._id === anchor ? 'true' : 'false'}
+          style={hotspotPosition(picture(s.p)) ? `--at:${hotspotPosition(picture(s.p))}` : undefined}
+        >
+          {/* The piece it opens with comes sharp; the rest come at tile size and sharpen when opened (or hovered, just before). */}
+          {s.p._id === anchor
+            ? <Img image={picture(s.p)} field={`gatherSection → pieces[${i}]`} alt="" width={1400} sizes={OPEN_SIZES} />
+            : <Img image={picture(s.p)} field={`gatherSection → pieces[${i}]`} alt="" width={600} sizes="(max-width: 48rem) 50vw, 22vw" upgradeWidth={1400} upgradeSizes={OPEN_SIZES} />}
+        </button>
+      ))}
+    </div>
+    <p class="gather-block__caption" aria-live="polite">
+      <span class="gather-block__title">{first?.title}</span>
+      <a class="gather-block__go" href={first?.p.href} hidden={!first?.p.href}>See the project <span aria-hidden="true">&rarr;</span></a>
+    </p>
+  </section>
+)}
+
+<script>
+  import '../scripts/gather-block';
+</script>

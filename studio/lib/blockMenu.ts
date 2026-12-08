@@ -12,7 +12,7 @@
   scripts/test-schema-shape.mjs (which also holds that no block in a page
   builder is left unclassified).
 */
-export const ADDABLE_BLOCKS = ['mediaRowSection', 'textSection', 'gridSection']
+export const ADDABLE_BLOCKS = ['mediaRowSection', 'textSection', 'gridSection', 'gatherSection']
 export const RARELY_USED_BLOCKS = ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
 // Empty since stage 4: every retired block was converted to a media row and
 // its type removed (DEAD.md). Kept so the classification test stays meaningful.

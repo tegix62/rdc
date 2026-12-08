@@ -368,7 +368,7 @@ check('no empty fieldset is left behind', !(csType?.fieldsets ?? []).some((f) =>
   change to them is a change to this test too.
 */
 {
-  const ADDABLE = ['mediaRowSection', 'textSection', 'gridSection']
+  const ADDABLE = ['mediaRowSection', 'textSection', 'gridSection', 'gatherSection']
   const RARE = ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
   // Stage 4 converted every use and removed the retired block types.
   const RETIRED = []

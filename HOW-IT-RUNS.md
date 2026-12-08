@@ -46,10 +46,27 @@ and the change with `GRID_SEED=7`, serve both, run the audit on each with
 test-images guard in `NODE_OPTIONS`, as the workflows do. The scorecard's
 side measure suits desktop; the phone's zones need a measure of their own.
 
+**The Gather block.** The page builder's "Gather" block puts the same
+gather on any page: Chris picks pieces, optionally opens with the first, and
+visitors click to re-gather. Its layout is `src/lib/gather.ts`
+(`gatherLayout(pieces, {width, phone, pad, viewportH, anchor, side})`), pure
+and page-independent, so the layout editor can fill a box with it the same
+way. Rows beside the opened piece always reach the edge: a short row is
+widened (marks take air, photos crop up to 30%), and a set too small to
+fill the side lets the opened piece grow from 45% to at most 60% of the
+width. A clicked piece opens on the side it was clicked on; the Studio side
+is where it opens and returns. Tiles load at 600px and the opened piece
+swaps to its 1400px file once decoded. Block: `src/components/GatherBlock.astro`, script
+`src/scripts/gather-block.ts`, styles `src/styles/parts/22-gather-block.css`;
+tested by `scripts/test-gather-block.mjs` and, on the style guide's fixture,
+`scripts/test-gather-block-page.mjs`.
+
 **Testing it locally.** The site builds in a container that can reach
 Sanity (`npm run build`, then `npx astro preview`). The build's pictures go
 through `/img/`, a Cloudflare route the local server lacks; tests answer
-pictures with blanks anyway.
+pictures with blanks anyway. For screenshots with real pictures, route
+`/img/` to the live site and block the service worker
+(`serviceWorkers: 'block'`), or it fetches past the route.
 
 ## How a change goes live
 

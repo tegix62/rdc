@@ -14,10 +14,33 @@ import { tileImage } from './image';
 */
 const VIDEO_FILES = `videoFile{asset->{url}}, videoWebm{asset->{url}}`;
 
+/*
+  A piece in a Gather block (studio gatherSection): its picture, what kind of
+  piece it is (merch, a mark, anything else), the piece it hangs off (so the
+  opened piece's own shots lead), its sub-brand, and the project page it
+  belongs to, for the link under the opened piece.
+*/
+export const GATHER_PIECE = `
+  _id, title, thumbnail, mainImage, category, tileTreatment, merchPlacement, subBrand,
+  "parent": parentBrand._ref,
+  "tileOpaque": coalesce(thumbnail.asset->metadata.isOpaque, mainImage.asset->metadata.isOpaque),
+  "href": coalesce(
+    select(pageType == "Case Study" => "/work/" + slug.current),
+    select(parentBrand->pageType == "Case Study" => "/work/" + parentBrand->slug.current),
+    select(parentBrand->parentBrand->pageType == "Case Study" => "/work/" + parentBrand->parentBrand->slug.current)
+  ),
+  "project": coalesce(
+    select(pageType == "Case Study" => title),
+    select(parentBrand->pageType == "Case Study" => parentBrand->title),
+    parentBrand->parentBrand->title
+  )
+`;
+
 const SECTIONS = `sections[]{
   ...,
   ${VIDEO_FILES},
-  items[]{ ..., ${VIDEO_FILES} }
+  items[]{ ..., ${VIDEO_FILES} },
+  pieces[]->{ ${GATHER_PIECE} }
 }`;
 
 export function getPage(slug: string) {

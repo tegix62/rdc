@@ -182,6 +182,10 @@ jobs:
       # shaped like the audit's cases.
       - run: node scripts/test-gather-styles.mjs
 
+      # The Gather block's layout (src/lib/gather.ts): at rest, opened on either
+      # side, on a phone, small sets - shared with the layout editor.
+      - run: node scripts/test-gather-block.mjs
+
       # The budget slider's clamp/snap/format arithmetic - the one function
       # standing between a dragged handle and a number written to the database,
       # and it runs on both the client and functions/api/contact.ts. Wrong here

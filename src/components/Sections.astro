@@ -5,6 +5,7 @@
   and there's only one place to change when a block type is added.
 */
 import Img from './Img.astro';
+import GatherBlock from './GatherBlock.astro';
 import { renderPortableText } from '../lib/portableText';
 import { TEXT_ITEM, hasText, textItemAspect } from '../lib/rowText';
 import { captionHtml, captionText } from '../lib/caption';
@@ -936,6 +937,9 @@ const GRID_TILE_SIZES: Record<string, string> = {
         </div>
       );
     }
+    case 'gatherSection':
+      // GATHER - pieces that open and gather (src/components/GatherBlock.astro).
+      return <GatherBlock section={section} where={pageLabel ?? ""} />;
     default:
       return null;
   }

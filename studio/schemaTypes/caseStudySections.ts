@@ -626,6 +626,60 @@ export const gridSection = defineType({
   },
 })
 
+/*
+  GATHER (December 2026). The portfolio's gather on any page. Chris wanted
+  it "clickable, but also able to be set": the pieces chosen here rest as a
+  filled grid, or open with the first one already large and the rest
+  gathered beside it, and a visitor clicking any piece makes that one the
+  centre. The layout is src/lib/gather.ts - the same one the layout editor
+  can use for a box.
+*/
+export const gatherSection = defineType({
+  name: 'gatherSection',
+  title: 'Gather (pieces that open and gather)',
+  type: 'object',
+  fields: [
+    defineField({name: 'heading', title: 'Heading (optional)', type: 'string'}),
+    defineField({
+      name: 'pieces',
+      title: 'Pieces',
+      type: 'array',
+      description:
+        'In order. Any pieces or projects from the portfolio. Clicking one on the page opens it large and gathers the rest beside it.',
+      of: [
+        {
+          type: 'reference',
+          to: [{type: 'caseStudy'}],
+          options: {filter: 'category != "Sketch"', disableNew: true},
+        },
+      ],
+      validation: (Rule) => Rule.min(2).max(40).unique(),
+    }),
+    defineField({
+      name: 'openFirst',
+      title: 'Open with the first piece',
+      type: 'boolean',
+      initialValue: true,
+      description: 'On: the page opens with the first piece large and the rest gathered beside it. Off: the pieces rest as a grid until someone clicks one.',
+    }),
+    defineField({
+      name: 'side',
+      title: 'The opened piece sits on the',
+      type: 'string',
+      options: {list: [{title: 'Left', value: 'left'}, {title: 'Right', value: 'right'}], layout: 'radio', direction: 'horizontal'},
+      initialValue: 'left',
+    }),
+  ],
+  preview: {
+    select: {heading: 'heading', pieces: 'pieces', openFirst: 'openFirst', first: 'pieces.0.thumbnail', firstMain: 'pieces.0.mainImage', firstTitle: 'pieces.0.title'},
+    prepare: ({heading, pieces, openFirst, first, firstMain, firstTitle}) => ({
+      title: heading || 'Gather',
+      subtitle: `${pieces?.length ?? 0} pieces - ${openFirst === false ? 'rests as a grid' : `opens with ${firstTitle ?? 'the first'}`}`,
+      media: first ?? firstMain,
+    }),
+  },
+})
+
 export const caseStudySectionTypes = [
   statCalloutSection,
   textSection,
@@ -641,4 +695,5 @@ export const caseStudySectionTypes = [
   gridPicture,
   gridWords,
   gridSection,
+  gatherSection,
 ]

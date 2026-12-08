@@ -10,7 +10,7 @@
 import type {DeckSettings, Layout} from '../deckData.ts';
 import {LATTICES, rect, bodyW, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
 import {gatherFit} from './gatherSet.ts';
-import type {BlockSpec} from './blocks.ts';
+import {wordsOnCover, type BlockSpec} from './blocks.ts';
 import type {Cover, DecisionGroup, DeckRoom, DeckUpdate, Fit, Page, PieceKind, Placed, Region, Tile} from './types.ts';
 
 const IMAGE_KINDS = new Set(['sketch', 'image']);
@@ -237,12 +237,12 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
   const parts = wordParts(u);
   const blocks = u.blocks && u.blocks.length ? u.blocks : null;
   const notes = new Map<string, string[]>();
-  for (const b of blocks ?? []) if (b.type === 'note' && (b.heading || b.text)) notes.set(b.id, noteParts(b));
+  for (const b of blocks ?? []) if (b.type === 'note' && b.text?.trim()) notes.set(b.id, noteParts(b));
   const c: Ctx = {u, room, parts, settings, last, notes};
   const coverKey = `${n}:0`;
   const coverSeed = seedFor(layout, n, coverKey);
-  // with a block list and no words block, Chris's words do not ride on the cover either
-  const cover = coverOf(blocks && !blocks.some((b) => b.type === 'words') ? {...u, words: []} : u, room, settings, coverSeed);
+  // with a block list, the words ride the cover only when the list puts them first (wordsOnCover)
+  const cover = coverOf(blocks && !wordsOnCover(blocks) ? {...u, words: []} : u, room, settings, coverSeed);
   const out: Page[] = [{type: 'cover', update: n, key: coverKey, seed: coverSeed, lay: [], tiles, cover}];
 
   // The order pieces are dealt in (spec 3; plan 2026-12-08 stage 2, Task 1), or the block list's (blocks spec, section 3).

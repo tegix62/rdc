@@ -40,7 +40,15 @@ type Setup = {id: string; name: string; blocks: BlockSpec[]}
 type Fields = {blocks: BlockSpec[]; words: string; next: string; dateLabel: string; layout: Layout | null; setSource: 'items' | 'board'}
 
 /** Changes to a published update, kept while Chris looks at another page of the tool. */
-const waiting = new Map<number, Partial<Fields>>()
+const KEY = (id: number) => `rooms.waiting.${id}`
+const waiting = {
+  get: (id: number): Partial<Fields> | undefined => {
+    try { const v = localStorage.getItem(KEY(id)); return v ? JSON.parse(v) : undefined } catch { return undefined }
+  },
+  has: (id: number) => waiting.get(id) !== undefined,
+  set: (id: number, v: Partial<Fields>) => { try { localStorage.setItem(KEY(id), JSON.stringify(v)) } catch { /* no storage: held for this visit only */ } },
+  delete: (id: number) => { try { localStorage.removeItem(KEY(id)) } catch { /* nothing held */ } },
+}
 
 const toRow = (p: Partial<Fields>): Record<string, unknown> => {
   const o: Record<string, unknown> = {}
@@ -134,12 +142,13 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
 
   /** A change to something outside the update's own fields (which sketches, which questions): it applies at once. */
   const direct = useCallback(async (fn: () => Promise<unknown>) => {
+    if (upd?.status === 'published' && !(await sure('This update is already in the client’s room. This change shows to them at once. Go ahead?', 'Change it now'))) return
     setBusy('Saving')
     try {
       await fn()
       await Promise.all([loadFull(), loadView(), api<UpdateRow[]>(`${roomUrl}/updates`).then((l) => setUpd(l.find((x) => x.id === updateId) ?? null))])
     } catch (e) { onFail(e) } finally { setBusy('') }
-  }, [api, loadFull, loadView, onFail, roomUrl, updateId])
+  }, [api, loadFull, loadView, onFail, roomUrl, sure, upd, updateId])
 
   const deckDraft = useMemo(() => {
     if (!d || !upd) return null

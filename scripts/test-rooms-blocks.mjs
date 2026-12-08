@@ -5,7 +5,7 @@
 */
 import {checker} from './lib/fake-d1.mjs'
 import {DEFAULT_LABELS} from '../src/lib/rooms/deckData.ts'
-import {WORDING, defaultOrder, validateBlocks, parseBlocks, labelsFor} from '../src/lib/rooms/deck/blocks.ts'
+import {WORDING, defaultOrder, validateBlocks, parseBlocks, labelsFor, validateSetups, wordsOnCover} from '../src/lib/rooms/deck/blocks.ts'
 import {SUGGESTIONS, suggestionsFor} from '../src/lib/rooms/deck/suggestions.ts'
 const {check, done} = checker()
 const throwsSync = (fn) => { try { fn(); return false } catch { return true } }
@@ -43,4 +43,15 @@ check('no list leaves the labels as they were', labelsFor(DEFAULT_LABELS, null, 
 check('every reworded key has a seeded suggestion', Object.values(WORDING).flat().every((k) => SUGGESTIONS[k]?.[0] === DEFAULT_LABELS[k]))
 check('saved suggestions follow the seeded, no duplicates', suggestionsFor('yes', {yes: ['Yep', 'Yes']}).join() === 'Yes,Yep')
 check('no saved suggestions gives the seeded', suggestionsFor('yes', null).join() === 'Yes')
+
+// Final review 2: one block of each kind that shows content; setups hold no client material
+check('a second questions block is refused', throwsSync(() => validateBlocks(JSON.stringify([{id: 'a', type: 'questions'}, {id: 'b', type: 'questions'}]))))
+check('two notes and two new pages are fine', !throwsSync(() => validateBlocks(JSON.stringify([{id: 'a', type: 'note'}, {id: 'b', type: 'note'}, {id: 'c', type: 'newpage'}, {id: 'd', type: 'newpage'}]))))
+check('reading drops a repeated kind', parseBlocks(JSON.stringify([{id: 'a', type: 'set'}, {id: 'b', type: 'set'}, {id: 'c', type: 'next'}])).map((b) => b.id).join() === 'a,c')
+const setup = JSON.parse(validateSetups([{id: 's1', name: 'Quick', blocks: [{id: 'a', type: 'cover'}, {id: 'n', type: 'note', heading: 'Jordan, about Halfmoon', text: 'Client words.'}]}]))
+check('a setup keeps a note’s place but not its words', setup[0].blocks[1].type === 'note' && setup[0].blocks[1].heading === undefined && setup[0].blocks[1].text === undefined, JSON.stringify(setup))
+// words ride the cover only when nothing but a video (or the closed room's files) comes first
+check('default orders keep the words on the cover', wordsOnCover(act) && wordsOnCover(clo) && wordsOnCover(null))
+check('words after a set do not ride the cover', !wordsOnCover([{id: 'a', type: 'cover'}, {id: 'b', type: 'set'}, {id: 'c', type: 'words'}]))
+check('own-page words do not ride the cover', !wordsOnCover([{id: 'a', type: 'cover'}, {id: 'b', type: 'words', own: true}]))
 done()

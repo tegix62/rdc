@@ -36,7 +36,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export function holds(b: BlockSpec, u: DeckUpdate, room: DeckRoom): number {
   switch (b.type) {
     case 'words': return u.words.length
-    case 'note': return (b.heading?.trim() ? 1 : 0) + (b.text?.trim() ? 1 : 0)
+    case 'note': return b.text?.trim() ? 1 : 0
     case 'next': return u.next?.trim() ? 1 : 0
     case 'video': return u.loom ? 1 : 0
     case 'set': return u.setSource === 'board' ? room.board.length : u.items.filter((i) => i.kind === 'sketch' || i.kind === 'image').length

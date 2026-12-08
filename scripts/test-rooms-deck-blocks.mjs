@@ -126,4 +126,16 @@ check('media block listed, media row dealt', compose(withB(FULL, defaultOrder('a
 // 10. no words block: the words do not ride on the cover either
 const noWords = compose(withB(upd({words: ['Short note.']}), [{id: 'a', type: 'cover'}]), room(), DEFAULT_DECK, L(2))
 check('cover carries no words when there is no words block', noWords[0].cover.words === false)
+
+// 11. final review: where the words sit in the order matters, and a heading-only note shows the same everywhere
+const SHORT = upd({words: ['Here are my first sketches.'], items: sk(6), next: 'Pick three.'})
+const moved = [{id: 'a', type: 'cover'}, {id: 'b', type: 'set'}, {id: 'c', type: 'next'}, {id: 'd', type: 'newpage'}, {id: 'e', type: 'words'}]
+for (const seed of [1, 2, 3]) {
+  const pg = compose(withB(SHORT, moved), room(), DEFAULT_DECK, L(seed))
+  check(`words listed last are dealt last, not on the cover (seed ${seed})`, pg[0].cover.words === false && flat(pg).map((l) => l.kind).at(-1) === 'words', flat(pg).map((l) => l.kind).join())
+}
+const phoneKinds = phoneOrder(withB(SHORT, moved), room(), DEFAULT_DECK, L(2)).map((b) => b.kind)
+check('the phone lists the words where the order puts them', phoneKinds.indexOf('words') > phoneKinds.indexOf('next'), phoneKinds.join())
+const headOnly = withB(upd({}), [{id: 'a', type: 'cover'}, {id: 'b', type: 'note', heading: 'Thank you!'}])
+check('a note with a heading and no text is left out on desktop and phone alike', !flat(compose(headOnly, room(), DEFAULT_DECK, L(2))).some((l) => l.kind === 'note') && !phoneOrder(headOnly, room(), DEFAULT_DECK, L(2)).some((b) => b.kind === 'note'))
 done()

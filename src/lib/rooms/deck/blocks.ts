@@ -44,6 +44,8 @@ export const WORDING: Record<BlockType, LabelKey[]> = {
 };
 
 const TYPES = Object.keys(WORDING) as BlockType[];
+/** Notes and new pages may repeat; every other kind shows one thing, so it appears once (a second would draw the same content twice). */
+export const REPEATABLE: BlockType[] = ['note', 'newpage'];
 export const MAX_BLOCKS = 60;
 export const NOTE_MAX = 2000;
 
@@ -88,6 +90,7 @@ export function validateBlocks(json: string): string {
     if (ids.has(id)) throw new Error(`Block id ${id} is used twice.`);
     ids.add(id);
     if (typeof type !== 'string' || !TYPES.includes(type as BlockType)) throw new Error(`Unknown block type: ${String(type)}`);
+    if (!REPEATABLE.includes(type as BlockType) && out.some((x) => x.type === type)) throw new Error(`A running order has one ${type} block.`);
     const b: BlockSpec = {id, type: type as BlockType};
     if (raw.own === true) b.own = true;
     if (raw.words !== undefined) {
@@ -121,6 +124,7 @@ export function parseBlocks(json: string | null | undefined): BlockSpec[] | null
   const ids = new Set<string>();
   for (const raw of a) {
     if (!isObj(raw) || typeof raw.id !== 'string' || !raw.id || ids.has(raw.id) || typeof raw.type !== 'string' || !TYPES.includes(raw.type as BlockType)) continue;
+    if (!REPEATABLE.includes(raw.type as BlockType) && out.some((x) => x.type === raw.type)) continue;
     ids.add(raw.id);
     const b: BlockSpec = {id: raw.id, type: raw.type as BlockType};
     if (raw.own === true) b.own = true;
@@ -160,7 +164,29 @@ export function validateSetups(input: unknown): string {
     ids.add(id);
     if (typeof name !== 'string' || !name.trim()) throw new Error('Each setup needs a name.');
     if (name.trim().length > 60) throw new Error('A setup name is at most 60 characters.');
-    out.push({id, name: name.trim(), blocks: JSON.parse(validateBlocks(JSON.stringify(raw.blocks)))});
+    out.push({id, name: name.trim(), blocks: stripNotes(JSON.parse(validateBlocks(JSON.stringify(raw.blocks))))});
   }
   return JSON.stringify(out);
+}
+
+/** A setup is shared by every room made from the template, so it keeps where a note sits but not what it says. */
+export function stripNotes(blocks: BlockSpec[]): BlockSpec[] {
+  return blocks.map((b) => {
+    if (b.type !== 'note') return b;
+    const {heading: _h, text: _t, ...rest} = b;
+    return rest;
+  });
+}
+
+/**
+  Whether Chris's words ride on the cover: with no list always, with one only when nothing but a video (or a closed
+  room's files) is listed before the words block and it is not on its own page.
+*/
+export function wordsOnCover(blocks: BlockSpec[] | null | undefined): boolean {
+  if (!blocks || !blocks.length) return true;
+  for (const b of blocks) {
+    if (b.type === 'cover' || b.type === 'video' || b.type === 'files') continue;
+    return b.type === 'words' && !b.own;
+  }
+  return false;
 }

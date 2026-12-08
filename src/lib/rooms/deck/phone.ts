@@ -7,6 +7,7 @@
 import type {DeckSettings, Layout} from '../deckData.ts';
 import {rng, pick, seedFor} from './grid.ts';
 import {tilesFor} from './compose.ts';
+import {wordsOnCover} from './blocks.ts';
 import type {Block, DeckRoom, DeckUpdate} from './types.ts';
 
 /** 2 across up to 6 sketches, 3 up to 30, 4 beyond. */
@@ -58,8 +59,11 @@ export function phoneOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings
 function listed(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, last: boolean, r: () => number, ntiles: number, out: Block[]): Block[] {
   for (const b of u.blocks!) {
     switch (b.type) {
+      case 'words':
+        if (!wordsOnCover(u.blocks) && u.words.length) out.push({kind: 'words', variant: 0});
+        break;
       case 'note':
-        if (b.heading || b.text) out.push({kind: 'note', variant: 0, ref: b.id});
+        if (b.text?.trim()) out.push({kind: 'note', variant: 0, ref: b.id});
         break;
       case 'video':
         if (u.loom) out.push({kind: 'video', variant: r() < 0.5 ? 1 : 0});

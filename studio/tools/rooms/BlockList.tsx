@@ -6,7 +6,7 @@
 */
 import {useState, type ReactNode} from 'react'
 import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
-import type {BlockSpec, BlockType} from '../../../src/lib/rooms/deck/blocks'
+import {REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {PopMenu} from './PopMenu'
 import {ADDABLE, BLOCK_NAME} from './blocksUi'
 
@@ -89,7 +89,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
         )
       })}
       <Flex>
-        <PopMenu text="Add block" items={ADDABLE.map((t) => ({text: BLOCK_NAME[t], onClick: () => onAdd(t)}))} />
+        <PopMenu text="Add block" items={ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t)).map((t) => ({text: BLOCK_NAME[t], onClick: () => onAdd(t)}))} />
       </Flex>
     </Stack>
   )

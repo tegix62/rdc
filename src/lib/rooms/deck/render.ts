@@ -13,7 +13,7 @@ import {CHAR_EM, LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
 import {cluster} from './cluster.ts';
 import {phoneRows} from './gatherSet.ts';
 import {compose, decisionItems, noteParts, tilesFor, wordParts} from './compose.ts';
-import {labelsFor, type BlockType} from './blocks.ts';
+import {labelsFor, wordsOnCover, type BlockType} from './blocks.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
 import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
 
@@ -343,9 +343,12 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
       case 'cover': {
         const title = asPhase ? u.phase : ctx.room.company;
         const sub = asPhase ? `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}` : `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}`;
-        h += `<div class="c6 pcover${b.variant & 1 ? ' ink' : ''}"><div><p class="pl">${sub}</p><p class="pl">${esc(u.dateLabel ?? '')}</p></div><h2 class="pd">${esc(title)}</h2><div>${u.blocks && !u.blocks.some((x) => x.type === 'words') ? '' : paras(u.words)}</div></div>`;
+        h += `<div class="c6 pcover${b.variant & 1 ? ' ink' : ''}"><div><p class="pl">${sub}</p><p class="pl">${esc(u.dateLabel ?? '')}</p></div><h2 class="pd">${esc(title)}</h2><div>${u.blocks && !wordsOnCover(u.blocks) ? '' : paras(u.words)}</div></div>`;
         break;
       }
+      case 'words':
+        h += `<div class="c6">${paras(u.words)}</div>`;
+        break;
       case 'note': {
         const nb = u.blocks?.find((x) => x.id === b.ref);
         if (nb) h += `<div class="c6">${nb.heading ? `<h3 class="ph2">${esc(nb.heading)}</h3>` : ''}${paras(noteParts(nb))}</div>`;

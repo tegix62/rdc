@@ -132,14 +132,14 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
   check(`${name}: the baseline is half a lattice unit, to a sixth of a pixel, and a line is whole pixels (${bpx.toFixed(3)}px)`, res.b !== null && Math.abs(res.b - res.unit / 2) <= 1 / 6 + 1e-3 && Math.abs(res.b * 3 - Math.round(res.b * 3)) < 1e-3, `b ${res.b}`)
   check(`${name}: every line of every text box sits on the baseline (probes within ${tol.toFixed(2)}px)`, res.lines.length >= 8 && worst <= tol, `${res.lines.length} probes, worst ${worst.toFixed(2)}px${worst > tol ? ' | ' + JSON.stringify(res.diag) + ' | in b: ' + res.lines.map((l) => `${l.tag} ${(l.first / bpx).toFixed(2)}/${(l.last / bpx).toFixed(2)}`).join(' ') : ''}`)
   check(`${name}: headings too`, res.lines.filter((l) => l.tag === 'H2').every((l) => off(l.first) <= tol))
-  check(`${name}: every box starts on a lattice row`, res.cellTops.every((t) => off(t) <= 0.5 && Math.abs(t / (2 * bpx) - Math.round(t / (2 * bpx))) < 0.02))
+  check(`${name}: every box starts on a lattice row`, res.cellTops.every((t) => off(t) <= 0.5 && Math.abs(t / (2 * bpx) - Math.round(t / (2 * bpx))) < 0.02), `tops in units: ${res.cellTops.map((t) => (t / (2 * bpx)).toFixed(3)).join(' ')}`)
   check(`${name}: no text box overflows (no row is stretched off the rhythm)`, res.over === 0, `${res.over} over`)
 
   /* the pixels, independently: the lowest ink of the first capital H in each paragraph is on its probe's baseline */
   const hs = await tab.evaluate(() => [...document.querySelectorAll('.prose p')].slice(0, 4).map((p) => {
     const r = document.createRange(); const t = [...p.childNodes].find((n) => n.nodeType === 3); r.setStart(t, 0); r.setEnd(t, 1)
     const box = r.getBoundingClientRect(); const pr = p.querySelector('span').getBoundingClientRect()
-    return {x: box.left, y: box.top, w: box.width, h: box.height, base: pr.bottom}
+    return {x: box.left, y: box.top, w: box.width, h: box.height, base: pr.bottom, ch: t.textContent.slice(0, 12)}
   }))
   let worstInk = 0
   const inks = []
@@ -154,7 +154,7 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
       return low
     }, shot.toString('base64'))
     worstInk = Math.max(worstInk, Math.abs(Math.floor(h.y) + ink + 1 - h.base))
-    inks.push(`ink ${Math.floor(h.y) + ink + 1} probe ${h.base.toFixed(2)}`)
+    inks.push(`ink ${Math.floor(h.y) + ink + 1} probe ${h.base.toFixed(2)} clip ${Math.floor(h.y)}+${Math.ceil(h.h) + 2} "${h.ch}"`)
   }
   check(`${name}: the pixels agree: each capital H stands on its probe's baseline (within 1px)`, hs.length === 4 && worstInk <= 1, `worst ${worstInk.toFixed(2)}px${worstInk > 1 ? ' | ' + inks.join('; ') : ''}`)
 }

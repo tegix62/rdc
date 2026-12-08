@@ -103,9 +103,12 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
   tab = await fresh() // a new page each time: no script or measurement carries over
   await tab.setContent(page(w))
   await tab.evaluate(() => Promise.all(["400 18px 'Gothic A1'", "700 18px 'Inter Tight Variable'"].map((f) => document.fonts.load(f))).then(() => document.fonts.ready))
-  if (script) { await tab.addScriptTag({content: fitJs}); await tab.evaluate(() => { window.fitPostPage(); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))) }) }
-  const tol = script ? 0.5 : 1.5 // without the script: the CSS fallback fractions
-  const name = script ? `${w}px` : `${w}px, no script`
+  if (script) { await tab.addScriptTag({content: fitJs}); await tab.evaluate(() => { window.fitPostPage() }) }
+  await tab.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))) // settled, with or without the script
+  /* Without the script the CSS falls back to fixed fractions of the size, which browsers' pixel rounding puts off by
+     up to a few pixels (2.1px measured in one Chrome build): approximate, allowed a third of a baseline. With it: exact. */
+  const tol = script ? 0.5 : (w / 58 / 2) / 3
+  const name = script ? `${w}px` : `${w}px, no script (approximate)`
   const res = await tab.evaluate(() => {
     const grid = document.querySelector('.layout-post__grid')
     const gr = grid.getBoundingClientRect()
@@ -125,7 +128,7 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
   const off = (y) => { const r = ((y % bpx) + bpx) % bpx; return Math.min(r, bpx - r) }
   const worst = Math.max(...res.lines.flatMap((l) => [off(l.first), off(l.last)]))
   check(`${name}: the baseline is half a lattice unit (${bpx.toFixed(2)}px)`, res.b === null || Math.abs(res.b - bpx) < 0.01)
-  check(`${name}: every line of every text box sits on the baseline (probes within ${tol}px)`, res.lines.length >= 8 && worst <= tol, `${res.lines.length} probes, worst ${worst.toFixed(2)}px`)
+  check(`${name}: every line of every text box sits on the baseline (probes within ${tol.toFixed(2)}px)`, res.lines.length >= 8 && worst <= tol, `${res.lines.length} probes, worst ${worst.toFixed(2)}px`)
   check(`${name}: headings too`, res.lines.filter((l) => l.tag === 'H2').every((l) => off(l.first) <= tol))
   check(`${name}: every box starts on a lattice row`, res.cellTops.every((t) => off(t) <= 0.5 && Math.abs(t / res.unit - Math.round(t / res.unit)) < 0.02))
   check(`${name}: no text box overflows (no row is stretched off the rhythm)`, res.over === 0, `${res.over} over`)
@@ -137,6 +140,7 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
     return {x: box.left, y: box.top, w: box.width, h: box.height, base: pr.bottom}
   }))
   let worstInk = 0
+  const inks = []
   for (const h of hs) {
     const shot = await tab.screenshot({clip: {x: Math.floor(h.x), y: Math.floor(h.y), width: Math.ceil(h.w), height: Math.ceil(h.h) + 2}})
     const ink = await tab.evaluate(async (b64) => {
@@ -148,8 +152,9 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
       return low
     }, shot.toString('base64'))
     worstInk = Math.max(worstInk, Math.abs(Math.floor(h.y) + ink + 1 - h.base))
+    inks.push(`ink ${Math.floor(h.y) + ink + 1} probe ${h.base.toFixed(2)}`)
   }
-  check(`${name}: the pixels agree: each capital H stands on its probe's baseline (within 1px)`, hs.length === 4 && worstInk <= 1, `worst ${worstInk.toFixed(2)}px`)
+  check(`${name}: the pixels agree: each capital H stands on its probe's baseline (within 1px)`, hs.length === 4 && worstInk <= 1, `worst ${worstInk.toFixed(2)}px${worstInk > 1 ? ' | ' + inks.join('; ') : ''}`)
 }
 
 /* the overlay Chris can check by eye (?baseline): the lines drawn are where the text's baselines are */

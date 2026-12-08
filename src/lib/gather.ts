@@ -25,6 +25,9 @@
 import {phoneStyle} from '../scripts/portfolio/styles/phone';
 import {rowsStyle} from '../scripts/portfolio/styles/rows';
 import type {Piece, Placement} from '../scripts/portfolio/styles/types';
+import {aspectOf, gatherRows as restRows, type GatherBox} from './gatherRows';
+
+export type {GatherBox};
 
 export type GatherPiece = {
   id: string;
@@ -39,7 +42,6 @@ export type GatherPiece = {
   parent?: string;
 };
 
-export type GatherBox = {id: string; x: number; y: number; w: number; h: number; fit: 'cover' | 'contain'; anchor: boolean};
 
 export type GatherOptions = {
   width: number;
@@ -64,40 +66,6 @@ const ANCHOR_MAX_OF_WINDOW = 0.85;
 const PHONE_ANCHOR_MAX_OF_WINDOW = 0.7;
 const COLUMNS = 14;
 const NO_BUDGET = 1e6;
-
-const aspectOf = (p: {aspect: number}) => (Number.isFinite(p.aspect) && p.aspect > 0 ? p.aspect : 1);
-
-/** Rows across a width, each piece its own shape, every row flush, heights near a target. */
-function restRows(pieces: GatherPiece[], x0: number, y0: number, w: number, target: number, pad: number): GatherBox[] {
-  if (!pieces.length) return [];
-  const flushH = (row: GatherPiece[]) => (w - 2 * pad * row.length) / row.reduce((s, p) => s + aspectOf(p), 0) + 2 * pad;
-  let best: {parts: GatherPiece[][]; cost: number} | null = null;
-  for (let r = 1; r <= pieces.length; r++) {
-    const parts: GatherPiece[][] = [];
-    let i = 0;
-    for (let k = 0; k < r; k++) {
-      const take = Math.round((pieces.length - i) / (r - k));
-      parts.push(pieces.slice(i, i + take));
-      i += take;
-    }
-    if (parts.some((p) => !p.length)) continue;
-    const cost = parts.reduce((s, p) => s + Math.abs(Math.log(flushH(p) / target)), 0) / parts.length + (pieces.length > 1 && parts.some((p) => p.length < 2) ? 0.3 : 0);
-    if (!best || cost < best.cost) best = {parts, cost};
-  }
-  const out: GatherBox[] = [];
-  let y = y0;
-  for (const row of best!.parts) {
-    const h = flushH(row);
-    let x = x0;
-    for (const p of row) {
-      const bw = (h - 2 * pad) * aspectOf(p) + 2 * pad;
-      out.push({id: p.id, x, y, w: bw, h, fit: p.kind === 'mark' || p.clear ? 'contain' : 'cover', anchor: false});
-      x += bw;
-    }
-    y += h;
-  }
-  return out;
-}
 
 const toPiece = (p: GatherPiece, open: GatherPiece | null): Piece => ({
   id: p.id,

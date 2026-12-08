@@ -8,7 +8,8 @@
   and on-page input.
 */
 import type {BoardBlock} from './arena.ts';
-import type {Item, Note, Phase, Room, RoomStatus} from './store.ts';
+import {mergeLabels, parseDeck, parseLayout} from './deckData.ts';
+import type {Item, Note, Phase, Room, RoomStatus, Update} from './store.ts';
 
 export interface RoomData {
   room: Room;
@@ -18,6 +19,9 @@ export interface RoomData {
   board: BoardBlock[];
   picks: number[];
   people: {id: number; name: string}[];
+  /** Published updates only (clientRoutes.loadData), oldest first. */
+  updates: Update[];
+  template: {labels_json: string} | null;
 }
 
 export function roomView(data: RoomData, status: RoomStatus) {
@@ -33,6 +37,8 @@ export function roomView(data: RoomData, status: RoomStatus) {
     kind: i.kind,
     caption: i.caption ?? null,
     src: i.kind === 'loom' || i.kind === 'portfolio' ? i.url : i.kind === 'text' ? null : `${base}/files/${i.number}`,
+    width: i.width ?? null,
+    height: i.height ?? null,
   });
   const shown = data.items; // already filtered by visibleItems (clientRoutes.ts)
   const phaseOut = (p: Phase) => ({
@@ -43,6 +49,45 @@ export function roomView(data: RoomData, status: RoomStatus) {
   });
   const current = data.phases.find((p) => p.status === 'current') ?? null;
   const earlier = data.phases.filter((p) => p.status === 'done').reverse();
+
+  /*
+    ROOM DECKS: one entry per published update, with only what the deck
+    draws (spec 2026-12-08, sections 2-4). Notes and items arrive already
+    filtered for this viewer (drafts removed by loadData).
+  */
+  const live = (n: Note) => !n.supersededBy;
+  const updateOut = (u: Update) => {
+    const mine = data.notes.filter((n) => n.update_id === u.id && live(n));
+    const loom = u.loom_item_id == null ? null : shown.find((i) => i.id === u.loom_item_id && i.kind === 'loom');
+    const quote = u.quote_note_id == null ? null : data.notes.find((n) => n.id === u.quote_note_id);
+    return {
+      number: u.number,
+      phase: data.phases.find((p) => p.id === u.phase_id)?.name ?? '',
+      dateLabel: u.date_label ?? null,
+      words: (u.words ?? '').split(/\n\s*\n/).map((w: string) => w.trim()).filter(Boolean),
+      next: u.next ?? null,
+      loom: loom ? {src: loom.url, caption: loom.caption ?? null} : null,
+      quote: quote ? {body: quote.body, author: nameOf(quote.author_person_id)} : null,
+      setSource: u.set_source,
+      settings: parseDeck(room.deck_json, u.settings_json),
+      layout: parseLayout(u.layout_json),
+      items: shown.filter((i) => i.update_id === u.id && i.kind !== 'loom' && i.kind !== 'file').map(itemOut),
+      questions: mine
+        .filter((n) => n.kind === 'decision' && n.is_question)
+        .map((n) => ({
+          id: n.id,
+          body: n.body,
+          answer: n.answer ?? null,
+          answeredBy: n.answered_by_person_id ? nameOf(n.answered_by_person_id) : null,
+          answeredAt: n.answered_at ?? null,
+          locked: closed || n.status !== 'open',
+        })),
+      agreed: mine
+        .filter((n) => n.kind === 'decision' && !n.is_question && n.status === 'confirmed')
+        .map((n) => ({id: n.id, body: n.body, confirmedBy: n.confirmed_by_person_id ? nameOf(n.confirmed_by_person_id) : null, confirmedAt: n.confirmed_at ?? null})),
+      asked: mine.filter((n) => n.kind === 'change_request').map((n) => ({id: n.id, body: n.body, scopeNote: n.scope_note ?? null})),
+    };
+  };
 
   return {
     ...pitch,
@@ -74,6 +119,9 @@ export function roomView(data: RoomData, status: RoomStatus) {
           embed: !!room.arena_public,
         },
     picks: data.picks,
+    labels: mergeLabels(data.template?.labels_json, room.labels_json),
+    deck: parseDeck(room.deck_json),
+    updates: data.updates.map((u) => updateOut(u)),
     ask: room.ask_visible && room.review_url ? {reviewUrl: room.review_url} : null,
     canWrite: !closed,
   };

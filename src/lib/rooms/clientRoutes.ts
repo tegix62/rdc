@@ -24,12 +24,18 @@ import {zipStored} from './zip.ts';
   by room.json, files/<n>, files.zip, picks and note item numbers alike, so
   work Chris pre-uploads into an upcoming phase - a handoff pack before the
   final invoice, say - stays his until he moves the phase on.
+  An item attached to an update shows only once that update is published
+  (room decks): a draft is Chris's alone, files and picks included.
 */
-export function visibleItems(items: S.Item[], phases: S.Phase[], status: S.RoomStatus): S.Item[] {
+export function visibleItems(items: S.Item[], phases: S.Phase[], status: S.RoomStatus, publishedUpdates: Set<number>): S.Item[] {
   if (status === 'pitch' || status === 'off') return [];
   const started = new Set(phases.filter((p) => p.status === 'current' || p.status === 'done').map((p) => p.id));
-  return items.filter((i) => started.has(i.phase_id) && !(status === 'closed' && i.kind === 'loom'));
+  return items.filter(
+    (i) => started.has(i.phase_id) && !(status === 'closed' && i.kind === 'loom') && (i.update_id == null || publishedUpdates.has(i.update_id)),
+  );
 }
+
+const publishedIds = (updates: S.Update[]) => new Set(updates.map((u) => u.id));
 
 const DEFAULT_MAX_ZIP = 100 * 1024 * 1024;
 
@@ -54,21 +60,37 @@ const PLACEHOLDER =
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Room</title></head><body><p>The room page is missing from this deploy.</p></body></html>';
 
 async function visibleFor(db: S.D1Like, room: S.Room, status: S.RoomStatus) {
-  return visibleItems(await S.listItems(db, room.id), await S.listPhases(db, room.id), status);
+  const updates = await S.listUpdates(db, room.id, {publishedOnly: true});
+  return visibleItems(await S.listItems(db, room.id), await S.listPhases(db, room.id), status, publishedIds(updates));
 }
 
-async function loadData(db: S.D1Like, room: S.Room, personId: number, status: S.RoomStatus) {
-  const [phases, items, notes, board, picks, people] = await Promise.all([
+/** Everything roomView needs for one viewer. Exported for scripts/test-rooms-view.mjs. */
+export async function loadData(db: S.D1Like, room: S.Room, personId: number, status: S.RoomStatus) {
+  const [phases, items, notes, board, picks, people, updates, template] = await Promise.all([
     S.listPhases(db, room.id),
     S.listItems(db, room.id),
     S.listNotes(db, room.id),
     listBoard(db, room.id),
     S.listPicks(db, personId),
     S.listPeople(db, room.id),
+    S.listUpdates(db, room.id, {publishedOnly: true}),
+    room.template_id == null ? null : db.prepare('SELECT labels_json FROM room_templates WHERE id = ?').bind(room.template_id).first<{labels_json: string}>(),
   ]);
-  const shown = visibleItems(items, phases, status);
+  const published = publishedIds(updates);
+  const shown = visibleItems(items, phases, status, published);
   const shownNums = new Set(shown.map((i) => i.number));
-  return {room, phases, items: shown, notes, board, picks: picks.filter((n) => shownNums.has(n)), people: people.map((p) => ({id: p.id, name: p.name}))};
+  return {
+    room,
+    phases,
+    items: shown,
+    // A note on a draft update is Chris's alone until he publishes it.
+    notes: notes.filter((n) => n.update_id == null || published.has(n.update_id)),
+    board,
+    picks: picks.filter((n) => shownNums.has(n)),
+    people: people.map((p) => ({id: p.id, name: p.name})),
+    updates,
+    template: template ?? null,
+  };
 }
 
 /*

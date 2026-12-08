@@ -171,6 +171,13 @@ const phone = await browser.newPage({viewport: {width: 390, height: 844}})
 await phone.goto('file://' + pfile)
 await phone.evaluate(() => document.fonts.ready)
 const wide = await phone.evaluate(() => ({doc: document.documentElement.scrollWidth, win: innerWidth, rows: [...document.querySelectorAll('.pset.gather .grow')].filter((r) => r.scrollWidth > r.clientWidth + 1).length, n: document.querySelectorAll('.pset.gather').length}))
+const shapes = await phone.evaluate(() => [...document.querySelectorAll('.pset.gather .pc')].map((e) => {
+  const want = parseFloat(e.style.aspectRatio)
+  return {want, got: e.clientWidth / e.clientHeight, w: e.clientWidth}
+}))
+const off = shapes.filter((x) => x.w >= 20 && Math.abs(x.got / x.want - 1) > 0.02)
+check(tag('phone: every gathered sketch keeps its shape (within 2%)'), shapes.length > 0 && off.length === 0, `${off.length} off, e.g. ${JSON.stringify(off[0])}`)
+check(tag('phone: no gathered sketch is a sliver (under 20 px wide)'), shapes.every((x) => x.w >= 20), JSON.stringify(shapes.filter((x) => x.w < 20).slice(0, 3)))
 check(tag('phone: gathered rows never scroll sideways'), wide.n > 0 && wide.doc <= wide.win && wide.rows === 0, JSON.stringify(wide))
 
 await browser.close()

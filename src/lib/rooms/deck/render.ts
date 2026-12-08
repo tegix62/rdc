@@ -11,7 +11,7 @@
 import {DEFAULT_DECK, fillLabel, type DeckSettings, type LabelKey} from '../deckData.ts';
 import {CHAR_EM, LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
 import {cluster} from './cluster.ts';
-import {gatherRows} from '../../gatherRows.ts';
+import {phoneRows} from './gatherSet.ts';
 import {compose, decisionItems, tilesFor, wordParts} from './compose.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
 import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
@@ -315,11 +315,11 @@ function phoneSet(u: DeckUpdate, tiles: Tile[], variant: number, ctx: Ctx) {
       .join('')}</div>`;
   }
   if (variant === 2) {
-    const boxes = gatherRows(tiles.map((t, i) => ({id: String(i), aspect: t.ratio})), 0, 0, 28, 9, 0);
-    const rows = Object.values(Object.groupBy(boxes, (b) => r3(b.y)));
-    return `<div class="c6">${head}<div class="pset gather">${rows
-      .map((row) => `<div class="grow">${row!.map((b) => { const t = tiles[Number(b.id)]; return tileHtml(t, ctx, 'pc', `flex:${r3(t.ratio)};aspect-ratio:${r3(t.ratio)}`); }).join('')}</div>`)
-      .join('')}</div></div>`;
+    const row = (r: ReturnType<typeof phoneRows>[number]) =>
+      r.width
+        ? `<div class="grow lone">${tileHtml(tiles[r.items[0].i], ctx, 'pc', `width:${r3((r.width / 28) * 100)}%;aspect-ratio:${r3(r.items[0].ratio)}`)}</div>`
+        : `<div class="grow">${r.items.map((it) => tileHtml(tiles[it.i], ctx, 'pc', `flex:${r3(it.ratio)};aspect-ratio:${r3(it.ratio)}`)).join('')}</div>`;
+    return `<div class="c6">${head}<div class="pset gather">${phoneRows(tiles).map(row).join('')}</div></div>`;
   }
   return `<div class="c6">${head}<div class="pset" style="grid-template-columns:repeat(${phoneSetColumns(tiles.length)},minmax(0,1fr))">${tiles.map((t) => tileHtml(t, ctx, 'cell', '')).join('')}</div></div>`;
 }

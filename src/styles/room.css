@@ -143,8 +143,10 @@ html.room-locked { overflow: hidden; }
 .ph .pclu { position: relative; margin-top: calc(var(--u) * 1.5); }
 .ph .pclu .pc { position: absolute; }
 .ph .pset.gather { display: block; }
-.ph .pset.gather .grow { display: flex; gap: calc(var(--u) * .5); margin-bottom: calc(var(--u) * .5); }
-.ph .pset.gather .pc { position: relative; min-width: 0; }
+.ph .pset.gather .grow { display: flex; align-items: flex-start; gap: calc(var(--u) * .5); margin-bottom: calc(var(--u) * .5); }
+.ph .pset.gather .grow.lone { justify-content: center; }
+/* content-box: aspect-ratio and the flex shares then apply to the picture, not to its 1px border */
+.ph .pset.gather .pc { position: relative; min-width: 0; box-sizing: content-box; }
 .ph :is(.cell, .pc, .pmed) b { padding: calc(var(--u) * .25) calc(var(--u) * .35); }
 .ph .pnext { background: var(--color-navy); color: #fff; padding: calc(var(--u) * 1.5); display: flex; flex-direction: column; justify-content: space-between; gap: calc(var(--u) * 2); min-height: calc(var(--u) * 14); }
 .ph .pnext.ink { background: var(--color-ink); }

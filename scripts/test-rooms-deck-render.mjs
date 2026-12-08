@@ -94,6 +94,10 @@ check('type one: class on frames and phone', /class="fr[^"]* one"/.test(renderPa
   const g = {...update2(), items: sketches(20), settings: {...update2().settings, inside: 'gather'}}
   const ph = renderPhone(deckCtx({updates: [g]}))
   check('phone gather: a gathered set', ph.includes('class="pset gather"'))
+  const src = (await import('node:fs')).readFileSync(new URL('../src/lib/rooms/deck/render.ts', import.meta.url), 'utf8')
+  check('the client code does not use Object.groupBy (iOS Safari before 17.4 lacks it)', !/Object\.groupBy/.test(src))
+  const lone = renderPhone(deckCtx({updates: [{...g, items: [{...sketches(1)[0], width: 100, height: 1000}]}]}))
+  check('phone gather: a lone 1:10 sketch is capped at 36 units tall', /class="pc"[^>]*style="[^"]*width:/.test(lone) && !/flex:0\.1;/.test(lone))
   const rows = (ph.match(/class="grow"/g) || []).length
   check('phone gather: the 20 sketches in rows', rows >= 3 && rows <= 10 && (ph.match(/class="pc[ "][^"]*"[^>]*style="flex:/g) || []).length === 20, `rows ${rows}`)
 }

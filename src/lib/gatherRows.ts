@@ -10,11 +10,12 @@ export type RowPiece = {id: string; aspect: number; kind?: string; clear?: boole
 export const aspectOf = (p: {aspect: number}) => (Number.isFinite(p.aspect) && p.aspect > 0 ? p.aspect : 1);
 
 /** Rows across a width, each piece its own shape, every row flush, heights near a target. */
-export function gatherRows(pieces: RowPiece[], x0: number, y0: number, w: number, target: number, pad: number): GatherBox[] {
+/** maxRows (optional) only skips partitions into more rows; without it the result is as before. */
+export function gatherRows(pieces: RowPiece[], x0: number, y0: number, w: number, target: number, pad: number, maxRows = Infinity): GatherBox[] {
   if (!pieces.length) return [];
   const flushH = (row: RowPiece[]) => (w - 2 * pad * row.length) / row.reduce((s, p) => s + aspectOf(p), 0) + 2 * pad;
   let best: {parts: RowPiece[][]; cost: number} | null = null;
-  for (let r = 1; r <= pieces.length; r++) {
+  for (let r = 1; r <= Math.min(pieces.length, maxRows); r++) {
     const parts: RowPiece[][] = [];
     let i = 0;
     for (let k = 0; k < r; k++) {
@@ -26,6 +27,7 @@ export function gatherRows(pieces: RowPiece[], x0: number, y0: number, w: number
     const cost = parts.reduce((s, p) => s + Math.abs(Math.log(flushH(p) / target)), 0) / parts.length + (pieces.length > 1 && parts.some((p) => p.length < 2) ? 0.3 : 0);
     if (!best || cost < best.cost) best = {parts, cost};
   }
+  if (!best) return [];
   const out: GatherBox[] = [];
   let y = y0;
   for (const row of best!.parts) {

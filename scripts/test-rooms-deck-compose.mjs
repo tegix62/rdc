@@ -162,6 +162,23 @@ check('chunks of 15', chunk15(Array(100).fill(0)).map((c) => c.length).join() ==
   const wide = gatherFit([{ratio: 10}], 18, 8, 0.8, false)
   check('...but taken when the set is alone on a page', !!wide && wide.take === 1 && inside(wide.spots[0], 18, 8))
   check('a region too short for any row is refused', gatherFit([{ratio: 0.1}], 18, 0.5, 0.8) === null)
+  // final review: "k fit" is not monotone in k, so the fit must find the largest k, not binary-search it
+  const four = sk(4).map((t) => ({ratio: t.width / t.height}))
+  check('gatherFit: 4 sketches that fit 58 x 18 are all taken', gatherFit(four, 58, 18, 0.8)?.take === 4, String(gatherFit(four, 58, 18, 0.8)?.take))
+  check('gatherFit: 6 sketches at 4:3 that fit one row of 58 x 8 are all taken', gatherFit(Array(6).fill({ratio: 4 / 3}), 58, 8, 0.8)?.take === 6)
+  for (const [n, w, h] of [[100, 52, 8], [100, 38, 28], [60, 58, 18], [30, 18, 28]]) {
+    const ts = sk(n).map((t) => ({ratio: t.width / t.height}))
+    let most = 0
+    for (let k = 1; k <= n; k++) if (gatherFit(ts.slice(0, k), w, h, 0.8, false)?.take === k) most = k
+    check(`gatherFit takes the most that fit (${n} in ${w} x ${h})`, gatherFit(ts, w, h, 0.8)?.take === most, `${gatherFit(ts, w, h, 0.8)?.take} vs ${most}`)
+  }
+  {
+    const s100 = {...DEFAULT_DECK, inside: 'gather'}
+    const t0 = performance.now()
+    for (const lattice of ['six', 'rail']) for (let seed = 1; seed <= 3; seed++) compose({...upd({items: sk(100)}), settings: {...s100, lattice}}, R0, {...s100, lattice}, {seed, pages: {}, locks: [], phoneSeed: 1})
+    const each = (performance.now() - t0) / 6
+    check('gather: a 100-sketch update deals in under 250 ms', each < 250, `${each.toFixed(0)} ms`)
+  }
   const settings = {...DEFAULT_DECK, inside: 'gather'}
   const pages = compose({...upd({items: sk(40)}), settings}, R0, settings, {seed: 3, pages: {}, locks: [], phoneSeed: 1})
   const sets = pages.flatMap((p) => p.lay).filter((l) => l.kind === 'set')

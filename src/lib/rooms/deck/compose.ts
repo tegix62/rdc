@@ -130,10 +130,16 @@ function need(e: Entry, R: Region, c: Ctx): Fit | null {
 }
 
 /* A sketch set in a region: lattice cells (one, two or three a column, 4:3), or a cluster. */
+/** gatherFit answers for the compose in progress (reset at the start of each). */
+let gcache = new Map<string, ReturnType<typeof gatherFit>>();
+
 function setFit(R: Region, left: number, mode: 'grid' | 'cluster' | 'gather', lattice: LatticeName, rest: Tile[] = [], strict = true): Fit | null {
   if (R.w < 8) return null;
   if (mode === 'gather') {
-    const g = gatherFit(rest.slice(0, left), bodyW(R), R.h, 0.8, strict);
+    // the dealer tries the same region sizes many times over: one answer per size and place in the set
+    const key = `${rest.length}:${left}:${bodyW(R)}:${R.h}:${strict}`;
+    if (!gcache.has(key)) gcache.set(key, gatherFit(rest.slice(0, left), bodyW(R), R.h, 0.8, strict));
+    const g = gcache.get(key)!;
     return g ? {cap: g.take, take: g.take, mode, spots: g.spots} : null;
   }
   const {cols: c, groups: gs} = LATTICES[lattice];
@@ -207,6 +213,7 @@ function coverOf(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, seed: nu
 
 export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout: Layout | null, opts: {last?: boolean} = {}): Page[] {
   const last = opts.last ?? true;
+  gcache = new Map();
   const lat = settings.lattice;
   const ng = LATTICES[lat].groups.length;
   const n = u.number;

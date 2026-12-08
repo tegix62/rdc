@@ -78,4 +78,15 @@ check('pitch: projects link to /work/', /href="\/work\/two-point-oh"/.test(rende
 check('pitch: the intro and Let’s work', text(renderPitch(pitchCtx, false)).includes('A few things I have made.') && renderPitch(pitchCtx, false).includes('href="/contact"'))
 const oneCtx = deckCtx({updates: deckCtx().updates.map((u) => ({...u, settings: {...u.settings, type: 'one'}}))})
 check('type one: class on frames and phone', /class="fr[^"]* one"/.test(renderPages(composeRoom(oneCtx.room, oneCtx.updates), oneCtx)) && renderPhone(oneCtx).includes('class="ph one"'))
+// final review: strip items keep to their columns
+{
+  const railCtx = deckCtx({updates: deckCtx().updates.map((u) => ({...u, phase: 'Choosing a direction', settings: {...u.settings, lattice: 'rail'}}))})
+  const railStrip = renderPages(composeRoom(railCtx.room, railCtx.updates), railCtx).match(/<div class="strip">.*?<\/div>/)[0]
+  check('strip: every item has a max width', (railStrip.match(/max-width:/g) || []).length === (railStrip.match(/class="s"/g) || []).length)
+  const ph = text(railStrip.match(/<span class="s"[^>]*>(?:(?!<\/span><span class="s").)*<\/span>/g)[1])
+  check('strip, rail: phases too wide for their room show only the current one', ph.trim() === '03 Choosing a direction', ph)
+  const sixStrip = desk.match(/<div class="strip">.*?<\/div>/)[0]
+  check('strip, six: phases that fit all show', /01.*02.*07/.test(text(sixStrip)))
+}
+
 done()

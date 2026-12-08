@@ -45,7 +45,7 @@ html.room-locked { overflow: hidden; }
 
 /* the strip: on every page at y = 1 */
 .fr .strip { display: contents; }
-.fr .strip > * { position: absolute; top: var(--u); }
+.fr .strip > * { position: absolute; top: var(--u); overflow: hidden; text-overflow: ellipsis; }
 .fr .strip button { border: 0; background: none; padding: 0; font: 500 var(--S) / var(--u) var(--font-heading); color: inherit; }
 .fr .strip .now { border-bottom: 1px solid currentColor; }
 .fr .strip .wait { color: var(--color-navy); }
@@ -56,12 +56,14 @@ html.room-locked { overflow: hidden; }
 .fr .cv-t { display: flex; align-items: flex-start; }
 .fr .cv-t.bot { align-items: flex-end; }
 .fr .cv-m .ok { display: inline-block; text-decoration: none; }
+.fr .cv-m .s { white-space: normal; overflow-wrap: anywhere; }
 
 /* a piece: a region of the module grid */
 .fr .pz { overflow: hidden; }
 .fr .pz > * { margin: 0; }
 .fr .dec h3.h { margin-bottom: calc(var(--u) * .5); }
 .fr .dec .q { margin: 0 0 var(--u); }
+.fr .dec .q p { margin: 0; }
 .fr .dec .qb { font-weight: 600; font-family: var(--font-heading); }
 .fr .yn, .fr .said { display: flex; align-items: center; gap: calc(var(--u) * .5); height: calc(var(--u) * 2); margin: 0; }
 .fr .ok { border: 1px solid var(--color-navy); border-bottom: calc(var(--u) * .2) solid var(--color-navy-dark); background: var(--color-navy); color: #fff; font: 600 var(--S) / 1 var(--font-heading); padding: calc(var(--u) * .3) calc(var(--u) * .7); }

@@ -43,6 +43,13 @@ jobs:
         run: SHOTS=shots BROWSER=firefox node scripts/test-rooms-deck-browser.mjs
       - if: ${{ !cancelled() }}
         run: SHOTS=shots BROWSER=webkit node scripts/test-rooms-deck-browser.mjs
+      # Heavy but ordinary data on both lattices, with the site's fonts.
+      - if: ${{ !cancelled() }}
+        run: BROWSER=chromium node scripts/test-rooms-deck-stress.mjs
+      - if: ${{ !cancelled() }}
+        run: BROWSER=firefox node scripts/test-rooms-deck-stress.mjs
+      - if: ${{ !cancelled() }}
+        run: BROWSER=webkit node scripts/test-rooms-deck-stress.mjs
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:

@@ -118,4 +118,17 @@ check('phone: answers never move it', JSON.stringify(phoneOrder(FULL, R0, S, nul
 check('phone: bare update is cover, progress, end', phoneOrder(upd({}), R0, S, null).map((b) => b.kind).join() === 'cover,progress,end')
 check('phone: closed room puts files after the cover', phoneOrder(upd({}), closedRoom, S, null).map((b) => b.kind).slice(0, 2).join() === 'cover,files')
 check('chunks of 15', chunk15(Array(100).fill(0)).map((c) => c.length).join() === '15,15,15,15,15,15,10')
+// final review: questions past one field split across pages instead of clipping
+{
+  const qs = Array.from({length: 8}, (_, i) => ({id: i + 1, body: 'Do you want the cups to use the same colours as the sign out front, or something new?', answer: null, answeredBy: null, answeredAt: null, locked: false}))
+  const ps = compose(upd({questions: qs, asked: [{id: 20, body: 'Can we add a holiday version?', scopeNote: 'Yes, as an extra.'}]}), R0, DEFAULT_DECK, null)
+  const decs = ps.flatMap((p) => p.lay).filter((l) => l.kind === 'decisions')
+  check('8 questions: decisions split over pages', decs.length >= 2)
+  check('8 questions: every decisions piece fits its region', decs.every((l) => l.para && l.fit.h <= l.R.h))
+  const cov = decs.map((l) => l.para).sort((a, b) => a[0] - b[0])
+  check('8 questions: the pieces cover every item once, in order', cov[0][0] === 0 && cov.at(-1)[1] === 9 && cov.every((r, i) => i === 0 || r[0] === cov[i - 1][1]))
+  const one = compose(upd({questions: qs.slice(0, 1)}), R0, DEFAULT_DECK, null).flatMap((p) => p.lay).filter((l) => l.kind === 'decisions')
+  check('one question: one decisions piece', one.length === 1)
+}
+
 done()

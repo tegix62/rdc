@@ -58,11 +58,25 @@ type Ctx = {u: DeckUpdate; room: DeckRoom; parts: string[]; settings: DeckSettin
 /** A heading allowance that does not depend on label text (labels are Chris's to rewrite). */
 const HEAD_ALLOW = 'x'.repeat(24);
 
-function decisionsH(u: DeckUpdate, bw: number): number {
+/** Questions, then change requests, then agreed decisions, as one list a decisions piece takes a range of. */
+export function decisionItems(u: DeckUpdate): {group: 'questions' | 'asked' | 'agreed'; i: number}[] {
+  return [
+    ...u.questions.map((_, i) => ({group: 'questions' as const, i})),
+    ...u.asked.map((_, i) => ({group: 'asked' as const, i})),
+    ...u.agreed.map((_, i) => ({group: 'agreed' as const, i})),
+  ];
+}
+
+function decisionsH(u: DeckUpdate, bw: number, range: [number, number]): number {
   let h = 0;
-  if (u.questions.length) h += 3 + u.questions.reduce((a, q) => a + linesOf(q.body, bw) + 3, 0); // body, a fixed 2-unit answer row, a gap
-  if (u.asked.length) h += 3 + u.asked.reduce((a, q) => a + linesOf(q.body, bw) + (q.scopeNote ? linesOf(q.scopeNote, bw) : 0) + 1, 0);
-  if (u.agreed.length) h += 3 + u.agreed.reduce((a, q) => a + linesOf(q.body, bw) + 2, 0);
+  let group = '';
+  for (const it of decisionItems(u).slice(range[0], range[1])) {
+    if (it.group !== group) h += 3; // a heading wherever a group starts in this piece
+    group = it.group;
+    if (it.group === 'questions') h += linesOf(u.questions[it.i].body, bw) + 3; // body, a fixed 2-unit answer row, a gap
+    else if (it.group === 'asked') h += linesOf(u.asked[it.i].body, bw) + (u.asked[it.i].scopeNote ? linesOf(u.asked[it.i].scopeNote!, bw) : 0) + 1;
+    else h += linesOf(u.agreed[it.i].body, bw) + 2;
+  }
   return h;
 }
 
@@ -87,7 +101,7 @@ function need(e: Entry, R: Region, c: Ctx): Fit | null {
       return h <= R.h && h >= R.h * 0.3 ? {h} : null;
     }
     case 'decisions': {
-      const h = decisionsH(u, bw);
+      const h = decisionsH(u, bw, e.para!);
       return h <= R.h && h >= R.h * 0.35 ? {h} : null;
     }
     case 'progress': {
@@ -222,7 +236,19 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
   const setOrd = ord;
   if (tiles.length) add('set');
   if (u.quote) add('quote');
-  if (u.questions.length || u.asked.length || u.agreed.length) add('decisions');
+  const nd = decisionItems(u).length;
+  if (nd) {
+    // pack decisions into pieces that each fit a whole field, as words are packed
+    const full = rect(lat, 0, ng - 1, 0, 2);
+    const bw = bodyW(full);
+    let from = 0;
+    for (let i = 1; i <= nd; i++) {
+      if (i === nd || decisionsH(u, bw, [from, i + 1]) > full.h) {
+        add('decisions', [from, i]);
+        from = i;
+      }
+    }
+  }
   if (!closed && last && room.files.length) add('files');
   if (!closed && last && room.ask) add('ask');
   if (room.phases.length) add('progress');

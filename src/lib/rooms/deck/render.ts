@@ -9,9 +9,9 @@
   Hairline rules are off for good: nothing here draws one.
 */
 import {DEFAULT_DECK, fillLabel, type DeckSettings, type LabelKey} from '../deckData.ts';
-import {LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
+import {CHAR_EM, LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
 import {cluster} from './cluster.ts';
-import {compose, tilesFor, wordParts} from './compose.ts';
+import {compose, decisionItems, tilesFor, wordParts} from './compose.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
 import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
 
@@ -83,8 +83,8 @@ function answerUi(q: Question, ctx: Ctx) {
   if (locked) return '<p class="said"></p>';
   return `<p class="yn"><button class="ok" data-answer="${q.id}" data-v="yes">${L(ctx, 'yes')}</button><button class="ok no" data-answer="${q.id}" data-v="no">${L(ctx, 'no')}</button></p>`;
 }
-const questionsHtml = (u: DeckUpdate, ctx: Ctx, hc: string) =>
-  `<h3 class="${hc}">${L(ctx, u.questions.length === 1 ? 'questionsOne' : 'questionsMany')}</h3>${u.questions.map((q) => `<div class="q" id="q${q.id}"><p class="qb">${esc(q.body)}</p>${answerUi(q, ctx)}</div>`).join('')}`;
+const questionsHtml = (u: DeckUpdate, ctx: Ctx, hc: string, qs = u.questions) =>
+  `<h3 class="${hc}">${L(ctx, u.questions.length === 1 ? 'questionsOne' : 'questionsMany')}</h3>${qs.map((q) => `<div class="q" id="q${q.id}"><p class="qb">${esc(q.body)}</p>${answerUi(q, ctx)}</div>`).join('')}`;
 const askedHtml = (u: DeckUpdate, ctx: Ctx, hc: string) =>
   `<h3 class="${hc}">${L(ctx, 'youAsked')}</h3>${u.asked.map((a) => `<div class="q"><p class="qb">${esc(a.body)}</p>${a.scopeNote ? `<p>${esc(a.scopeNote)}</p>` : ''}</div>`).join('')}`;
 const agreedHtml = (u: DeckUpdate, ctx: Ctx, hc: string) =>
@@ -146,22 +146,29 @@ function strip(p: Page, ctx: Ctx, u: DeckUpdate | null, ofPages: [number, number
   const lat = (u?.settings ?? DEFAULT_DECK).lattice;
   const c = LATTICES[lat].cols;
   const x = (ci: number) => M + c[ci].s;
-  const at = (ci: number) => `style="left:${U(x(ci))}"`;
-  let h = `<div class="strip"><span class="s" style="left:${U(M)}">${esc(ctx.room.company)}</span>`;
-  if (!u) return h + `<a class="s" href="/contact" ${at(c.length - 1)}>${L(ctx, 'letsWork')}</a></div>`;
+  // each item keeps to the room before the next one (a unit of gap); the last may use the margin
+  const stops = u ? [M, x(lat === 'rail' ? 2 : 1), x(c.length - 3), x(c.length - 2), x(c.length - 1), 62] : [M, x(c.length - 1), 62];
+  const room = (k: number) => stops[k + 1] - stops[k] - (k + 1 < stops.length - 1 ? 1 : 0);
+  const at = (k: number) => `style="left:${U(stops[k])};max-width:${U(room(k))}"`;
+  let h = `<div class="strip"><span class="s" ${at(0)}>${esc(ctx.room.company)}</span>`;
+  if (!u) return h + `<a class="s" href="/contact" ${at(1)}>${L(ctx, 'letsWork')}</a></div>`;
   const here = phaseIndex(ctx, u.phase);
+  const label = (k: number) => (k === here ? `${nn(k + 1)} ${ctx.room.phases[k].name}` : nn(k + 1));
+  // every phase when they fit their room, else only the one the update is in
+  const fits = ctx.room.phases.reduce((a, _, k) => a + label(k).length + 1, 0) * CHAR_EM * 0.75 <= room(1);
   const phases = ctx.room.phases
     .map((ph, k) => {
+      if (!fits && k !== here) return '';
       const has = [...ctx.updates].reverse().find((x) => x.phase === ph.name);
-      const label = k === here ? `${nn(k + 1)} ${ph.name}` : nn(k + 1);
-      return has ? `<button data-go="${has.number}"${k === here ? ' class="now"' : ''}>${esc(label)}</button>` : `<span class="dim">${esc(label)}</span>`;
+      return has ? `<button data-go="${has.number}"${k === here ? ' class="now"' : ''}>${esc(label(k))}</button>` : `<span class="dim">${esc(label(k))}</span>`;
     })
+    .filter(Boolean)
     .join(' ');
   const mine = tilesFor(u, ctx.room).filter((t) => t.source === 'item' && ctx.picks.has(t.number)).length;
-  h += `<span class="s" ${at(lat === 'rail' ? 2 : 1)}>${phases}</span>`;
-  h += `<span class="s" ${at(c.length - 3)}>${L(ctx, 'youPicked', {n: mine})}</span>`;
-  h += `<button class="s" data-sheet ${at(c.length - 2)}>${L(ctx, 'update', {n: u.number})} · ${L(ctx, 'pageOf', {i: ofPages[0], n: ofPages[1]})}</button>`;
-  h += `<span class="s" ${at(c.length - 1)}>${waitingHtml(ctx)}</span>`;
+  h += `<span class="s" ${at(1)}>${phases}</span>`;
+  h += `<span class="s" ${at(2)}>${L(ctx, 'youPicked', {n: mine})}</span>`;
+  h += `<button class="s" data-sheet ${at(3)}>${L(ctx, 'update', {n: u.number})} · ${L(ctx, 'pageOf', {i: ofPages[0], n: ofPages[1]})}</button>`;
+  h += `<span class="s" ${at(4)}>${waitingHtml(ctx)}</span>`;
   return h + '</div>';
 }
 
@@ -217,7 +224,14 @@ function pieceHtml(l: Placed, p: Page, ctx: Ctx, u: DeckUpdate) {
       inner = `<blockquote class="h">“${esc(u.quote!.body)}”</blockquote><p class="s by">${esc(u.quote!.author)}</p>`;
       break;
     case 'decisions':
-      inner = `<div class="t dec"${hang}>${u.questions.length ? questionsHtml(u, ctx, 'h') : ''}${u.asked.length ? askedHtml(u, ctx, 'h') : ''}${u.agreed.length ? agreedHtml(u, ctx, 'h') : ''}</div>`;
+    {
+      // this piece's range of the decisions list; the question heading keeps the count of all questions
+      const its = decisionItems(u).slice(l.para![0], l.para![1]);
+      const of = (g: string) => new Set(its.filter((it) => it.group === g).map((it) => it.i));
+      const qs = of('questions'), as = of('asked'), ag = of('agreed');
+      const part = {...u, asked: u.asked.filter((_, i) => as.has(i)), agreed: u.agreed.filter((_, i) => ag.has(i))};
+      inner = `<div class="t dec"${hang}>${qs.size ? questionsHtml(u, ctx, 'h', u.questions.filter((_, i) => qs.has(i))) : ''}${as.size ? askedHtml(part, ctx, 'h') : ''}${ag.size ? agreedHtml(part, ctx, 'h') : ''}</div>`;
+    }
       break;
     case 'progress':
       inner = `<h2 class="h">${L(ctx, 'whereWeAre')}</h2><div class="t"${hang}>${progressRows(u, ctx)}</div>`;

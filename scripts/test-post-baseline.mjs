@@ -12,13 +12,13 @@
   - no text box overflows, so no row is stretched off the rhythm;
   - at the full frame (1104px) and narrower (960px), where everything scales;
   - below 55rem the post is stacked, as on a phone.
-  Usage: node scripts/test-post-baseline.mjs
+  Usage: node scripts/test-post-baseline.mjs   (BROWSER=firefox or BROWSER=webkit for the others)
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir, readFile} from 'node:fs/promises'
 import {build} from 'esbuild'
-import {chromium} from 'playwright'
+import * as pw from 'playwright'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 let failures = 0
@@ -85,7 +85,9 @@ const cellHtml = cells.map((c) => c.piece.items[0]?._type === 'image'
 const page = (w) => `<!doctype html><html lang="en"><head><style>${css}${fonts}</style></head><body style="margin:0">
 <article class="blog-article blog-article--layout" style="width:${w}px;padding:0;margin:0"><div class="layout-post"><div class="layout-post__grid" style="--units:58">${cellHtml}</div></div></article></body></html>`
 
-const browser = await chromium.launch()
+const engine = process.env.BROWSER ?? 'chromium' // chromium, firefox or webkit (Safari's engine): CI runs all three
+const browser = await pw[engine].launch()
+console.log(`in ${engine}`)
 const fresh = async () => {
   const t = await browser.newPage({viewport: {width: 1300, height: 3000}, deviceScaleFactor: 1})
   await t.route(/fonts\.local/, (r) => {

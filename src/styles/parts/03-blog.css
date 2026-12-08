@@ -673,6 +673,7 @@ main {
 .prose p {
   margin: var(--space-2) 0;
   text-wrap: pretty;
+  -webkit-hyphens: auto; /* Safari before 17 knows only this */
   hyphens: auto;
   hanging-punctuation: first last;
 }
@@ -699,6 +700,7 @@ main {
 
 .prose :is(li, blockquote) {
   text-wrap: pretty;
+  -webkit-hyphens: auto; /* Safari before 17 knows only this */
   hyphens: auto;
 }
 

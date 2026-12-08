@@ -31,7 +31,8 @@ const id = (t) => ORDER.find((b) => b.type === t).id
 // Take over: the page's pieces become boxes, same places
 const pg = dealt.find((p) => p.lay.some((l) => l.kind === 'set'))
 const h0 = takeOver(pg, ORDER, null, 'six')
-check('every piece becomes a box on its own region', h0.boxes.length === pg.lay.length && pg.lay.every((l, i) => h0.boxes[i].x === l.R.x - 2 && h0.boxes[i].y === l.R.y - 5 && h0.boxes[i].w === l.R.w && h0.boxes[i].h === l.R.h))
+const area = (r) => r.w * r.h
+check('every piece becomes boxes on its own region (a joined decisions piece, one box a group, stacked)', h0 && h0.boxes.length >= pg.lay.length && h0.boxes.reduce((a, b) => a + area(b), 0) === pg.lay.reduce((a, l) => a + area(l.R), 0) && h0.boxes.every((b) => pg.lay.some((l) => b.x === l.R.x - 2 && b.y >= l.R.y - 5 && b.y + b.h <= l.R.y - 5 + l.R.h)))
 check('each box names its block', h0.boxes.every((b) => ORDER.some((o) => o.id === b.block)) && h0.boxes.find((b) => b.block === id('set')).part[0] === pg.lay.find((l) => l.kind === 'set').from)
 check('after is what the caller said', h0.after === null)
 

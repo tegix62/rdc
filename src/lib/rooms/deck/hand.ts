@@ -152,13 +152,32 @@ function blockOf(l: Placed, blocks: BlockSpec[]): {block: string; part?: [number
   return id ? {block: id} : null;
 }
 
-/** Take a dealt page over: its pieces become boxes where they sit, so Give back (dropping the hand page) deals the page as it was. */
-export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, _lattice: LatticeName): HandPage {
+const GROUPS = ['questions', 'asked', 'agreed'];
+
+/**
+  Take a dealt page over: its pieces become boxes where they sit, so Give back (dropping the hand page) deals the page as it was.
+  A piece of several decisions groups becomes one box a group, stacked in its place. `all` is the update's every sketch: the
+  sketches on the page are found in it (a hand page may already hold some). Null when the page's sketches are not one run of the set.
+*/
+export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, _lattice: LatticeName, all?: {key: string}[]): HandPage | null {
   const boxes: HandBox[] = [];
   for (const l of page.lay) {
+    const x = l.R.x - FIELD.x, y = l.R.y - FIELD.y;
+    if (l.kind === 'decisions') {
+      const gs = (l.groups ?? GROUPS).filter((g) => blocks.some((b) => b.type === g));
+      const each = Math.max(3, Math.floor((l.R.h / Math.max(1, gs.length)) * 2) / 2);
+      gs.forEach((g, i) => boxes.push({block: blocks.find((b) => b.type === g)!.id, x, y: y + i * each, w: l.R.w, h: i === gs.length - 1 ? l.R.h - i * each : each}));
+      continue;
+    }
     const o = blockOf(l, blocks);
     if (!o) continue;
-    boxes.push({block: o.block, ...(o.part ? {part: o.part} : {}), x: l.R.x - FIELD.x, y: l.R.y - FIELD.y, w: l.R.w, h: l.R.h});
+    let part = o.part;
+    if (l.kind === 'set' && all) {
+      const idx = page.tiles.slice(l.from ?? 0, (l.from ?? 0) + (l.fit.take ?? 0)).map((t) => all.findIndex((a) => a.key === t.key));
+      if (idx.some((v, i) => v < 0 || (i && v !== idx[i - 1] + 1))) return null;
+      if (idx.length) part = [idx[0], idx[idx.length - 1] + 1];
+    }
+    boxes.push({block: o.block, ...(part ? {part} : {}), x, y, w: l.R.w, h: l.R.h});
   }
   return {after, boxes};
 }

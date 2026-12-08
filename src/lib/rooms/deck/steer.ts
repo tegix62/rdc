@@ -66,3 +66,6 @@ export function giveBackPage(l: Layout, key: string): Layout {
   const left = Object.fromEntries(Object.entries(hand ?? {}).filter(([k]) => k !== key));
   return Object.keys(left).length ? {...rest, hand: left} : rest;
 }
+
+/** A page the dealer deals (key like 2:1): the only kind Reshape and Lock can steer. Hand pages, their continuations and the media row are not. */
+export const isDealtKey = (key: string): boolean => /^\d+:\d+$/.test(key);

@@ -14,7 +14,7 @@ import {defaultOrder, parseBlocks, type BlockSpec, type BlockType} from '../../.
 import {composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx, type View} from '../../../src/lib/rooms/deck/fromView'
 import {afterFor, takeOver} from '../../../src/lib/rooms/deck/hand'
-import {deal, giveBackPage, layoutOf, newHandKey, reshape, setHandPage, takeOverPage, toggleLock} from '../../../src/lib/rooms/deck/steer'
+import {deal, giveBackPage, isDealtKey, layoutOf, newHandKey, reshape, setHandPage, takeOverPage, toggleLock} from '../../../src/lib/rooms/deck/steer'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import type {Layout} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
@@ -314,6 +314,8 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
   const layout = layoutOf({number: upd.number, layout: d.layout})
   const steer = (l: Layout) => commit({layout: l})
   const lattice = me.settings.lattice
+  // an update made before running orders deals without a list: the client would not draw hand pages for it until it has one
+  const listSaved = !!parseBlocks(upd.blocks_json)
   const editHand = editKey ? layout.hand?.[editKey] : undefined
   const edit: HandEdit | null = editKey && editHand ? {
     key: `${upd.number}:${editKey}`, hand: editHand, blocks, lattice,
@@ -321,8 +323,10 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
     onChange: (h) => steer(setHandPage(layout, editKey, h)),
   } : null
   const takeOverThis = (p: (typeof pages)[number]) => {
+    const hp = takeOver(p, blocks, afterFor(pages, p, blocks), lattice, pages[0]?.tiles)
+    if (!hp) return
     const key = newHandKey(layout, rand)
-    steer(takeOverPage(layout, key, takeOver(p, blocks, afterFor(pages, p, blocks), lattice)))
+    steer(takeOverPage(layout, key, hp))
     setEditKey(key)
   }
   const giveBack = (key: string) => {
@@ -398,13 +402,13 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
                     <Button fontSize={0} padding={1} mode="bleed" text={editKey === p.hand ? 'Editing' : 'Edit'} aria-pressed={editKey === p.hand} onClick={() => setEditKey(editKey === p.hand ? null : p.hand!)} />
                     <Button fontSize={0} padding={1} mode="bleed" text="Give back" onClick={() => giveBack(p.hand!)} />
                   </>
-                ) : (
+                ) : isDealtKey(p.key) ? (
                   <>
                     <Button fontSize={0} padding={1} mode="bleed" text="Reshape" disabled={layout.locks.includes(p.key)} onClick={() => steer(reshape(layout, p.key, rand))} />
                     <Button fontSize={0} padding={1} mode="bleed" text={layout.locks.includes(p.key) ? 'Locked' : 'Lock'} aria-pressed={layout.locks.includes(p.key)} onClick={() => steer(toggleLock(layout, p.key, p.seed))} />
-                    {p.type === 'page' && <Button fontSize={0} padding={1} mode="bleed" text="Take over" onClick={() => takeOverThis(p)} />}
+                    {p.type === 'page' && listSaved && <Button fontSize={0} padding={1} mode="bleed" text="Take over" onClick={() => takeOverThis(p)} />}
                   </>
-                )}
+                ) : null}
               </Flex>
             ))}
           </Flex>

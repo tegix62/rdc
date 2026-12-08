@@ -289,7 +289,9 @@ function handSetFit(R: Region, tiles: Tile[], mode: 'grid' | 'cluster' | 'gather
     const cap = Math.max(4, Math.floor((R.w * R.h) / 40));
     return {cap, take: Math.min(left, cap), mode};
   }
-  const cols = [{s: R.x - FIELD.x, w: R.w}];
+  const x0 = R.x - FIELD.x;
+  const inside = LATTICES[lattice].cols.filter((col) => col.s >= x0 - 0.01 && col.s + col.w <= x0 + R.w + 0.01);
+  const cols = inside.length ? inside : [{s: x0, w: R.w}];
   const size = (k: number): Fit => {
     const tw = (8 - (k - 1)) / k;
     const th = (tw * 3) / 4;
@@ -527,6 +529,7 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
       biOf.set(mp, setBi);
     }
   }
+  let mediaFollowsHand = false;
   // the whole set went to hand pages: the media row, which follows the set, still deals (from every sketch)
   if (hand && blocks && takenTiles.length && !dealtTiles.length && settings.media && blocks.some((b) => b.type === 'media') && !out.some((p) => p.type === 'media')) {
     const mp: Page = {type: 'media', update: n, key: `${n}:m`, seed: 0, lay: [], tiles, media: {n: Math.min(Math.abs(settings.media), 4), bleed: settings.media < 0}};
@@ -534,26 +537,38 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
     for (let i = 1; i < out.length; i++) if ((biOf.get(out[i]) ?? -1) > setBi) { at = i; break; }
     out.splice(at, 0, mp);
     biOf.set(mp, setBi);
+    mediaFollowsHand = true;
   }
   if (hand) {
     for (const use of hand.uses) {
       const A = use.page.after == null ? -1 : (blocks ?? []).findIndex((b) => b.id === use.page.after);
       let at = 1; // after the cover
       for (let i = 1; i < out.length; i++) if ((biOf.get(out[i]) ?? -1) <= A) at = i + 1;
-      out.splice(at, 0, ...handPages(use, c, settings, lat, ng, tiles, n));
+      const made = handPages(use, c, settings, lat, ng, tiles, n, mode);
+      for (const pg of made) biOf.set(pg, A);
+      out.splice(at, 0, ...made);
+    }
+    // the media row follows the sketches, wherever the hand pages put them
+    if (mediaFollowsHand) {
+      const mi = out.findIndex((p) => p.type === 'media');
+      const last = out.map((p, i) => (p.type === 'page' && /^\d+:h/.test(p.key) && p.lay.some((l) => l.kind === 'set') ? i : -1)).reduce((a, b) => Math.max(a, b), -1);
+      if (mi >= 0 && last >= 0 && mi < last) {
+        const [mp] = out.splice(mi, 1);
+        out.splice(last, 0, mp);
+      }
     }
   }
   return out;
 }
 
 /** A hand page, and the pages its boxes continue onto (text and sketches that did not fit). */
-function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeName, ng: number, tiles: Tile[], n: number): Page[] {
+function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeName, ng: number, tiles: Tile[], n: number, mode: 'grid' | 'cluster' | 'gather'): Page[] {
   const {u} = c;
   const full = rect(lat, 0, ng - 1, 0, 2);
   const lay: Placed[] = [];
   const spill: Placed[][] = [];
-  const mode: 'grid' | 'cluster' | 'gather' = settings.inside === 'dealt' ? 'grid' : settings.inside;
   const decisionsOf = (t: string) => [t as DecisionGroup];
+  const clearFor = (box: HandBox, h: number) => box.y + h <= FIELD.h && !use.boxes.some((o) => o.box !== box && box.x < o.box.x + o.box.w && o.box.x < box.x + box.w && box.y < o.box.y + o.box.h && o.box.y < box.y + h);
   for (const {box, b, from, to} of use.boxes) {
     const R = handRegion(box.x, box.y, box.w, box.h);
     if (b.type === 'words' || b.type === 'note') {
@@ -563,10 +578,17 @@ function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeNam
       const hOf = (a: number, z: number) => head + colsH(ps.slice(a, z), R.w, ncol) + 1;
       let k = to - from;
       while (k > 1 && hOf(from, from + k) > R.h) k--;
+      // a first paragraph taller than its box: the box grows if the room below is free, else the text goes whole to the next page
+      if (hOf(from, from + k) > R.h) {
+        if (clearFor(box, halfUp(hOf(from, from + k)))) R.h = halfUp(hOf(from, from + k));
+        else k = 0;
+      }
       const continues = from + k < to;
-      const h = hOf(from, from + k);
+      const h = k ? hOf(from, from + k) : 0;
+      if (k) {
       const placed: Placed = {kind: b.type, R: continues ? R : {...R, h: Math.min(R.h, halfUp(h))}, fit: {h: continues ? R.h : Math.min(R.h, halfUp(h)), ncol}, para: [from, from + k], ...(b.type === 'note' ? {block: b.id} : {}), ...(continues ? {continues: true} : {})};
       lay.push(placed);
+      }
       // the rest, a page's worth at a time
       let at = from + k;
       while (at < to) {
@@ -614,8 +636,7 @@ function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeNam
         : kind === 'ask' ? 13 : 0;
       if (needH > R.h) {
         const grown = {x: box.x, y: box.y, w: box.w, h: halfUp(needH)};
-        const clear = grown.y + grown.h <= FIELD.h && !use.boxes.some((o) => o.box !== box && grown.x < o.box.x + o.box.w && o.box.x < grown.x + grown.w && grown.y < o.box.y + o.box.h && o.box.y < grown.y + grown.h);
-        if (clear) R.h = grown.h;
+        if (clearFor(box, grown.h)) R.h = grown.h;
         else {
           const alone = kind === 'next' ? {h: full.h, big: false, ink: rng(seedFor(u.layout, n, `${n}:nx`))() < 0.4} : {h: Math.min(full.h, needH)};
           spill.push([{kind, R: kind === 'next' ? full : {...full, h: alone.h}, fit: alone}]);
@@ -636,6 +657,8 @@ function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeNam
       lay.push({kind, R: kind === 'video' || kind === 'next' ? R : {...R, h: fit.h!}, fit});
     }
   }
+  // every box went on: the hand page is the first of them, not a blank
+  if (!lay.length && spill.length) lay.push(...spill.shift()!);
   const pages: Page[] = [{type: 'page', update: n, key: `${n}:${use.key}`, seed: 0, lay, tiles, hand: use.key}];
   spill.forEach((l, i) => pages.push({type: 'page', update: n, key: `${n}:${use.key}c${i + 1}`, seed: 0, lay: l, tiles}));
   return pages;

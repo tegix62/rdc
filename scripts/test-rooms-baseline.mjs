@@ -68,6 +68,19 @@ for (const [name, vp, sel, cols] of [['desktop', {width: 1280, height: 900}, '#r
   const off = lines.filter((l) => l.off > 0.6)
   check(tag(`${name}: some lines measured`), lines.length > 20, `${lines.length}`)
   check(tag(`${name}: every line on the baseline`), off.length === 0, `${off.length} of ${lines.length} off, e.g. ${off.slice(0, 3).map((l) => `${l.at} (${l.off.toFixed(2)}px)`).join('; ')}`)
+  // the strip across the top of a page reads as one line: every word in it, buttons included, on the same baseline
+  if (name === 'desktop') {
+    const spread = await page.evaluate(() => [...document.querySelectorAll('#room .room-deck .fr .strip')].map((st) => {
+      const ys = [...st.querySelectorAll('*')].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())).map((el) => {
+        const p = document.createElement('i')
+        p.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'
+        el.insertBefore(p, [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()))
+        const y = p.getBoundingClientRect().bottom; p.remove(); return y
+      })
+      return Math.max(...ys) - Math.min(...ys)
+    }))
+    check(tag('desktop: the strip is one line'), spread.length > 0 && spread.every((d) => d < 0.6), spread.map((d) => d.toFixed(2)).join(','))
+  }
   // the fit run again changes nothing
   const before = await page.evaluate(() => [...document.querySelectorAll('#room *')].map((e) => e.style.translate).join('|'))
   await page.setViewportSize({width: vp.width + 1, height: vp.height}); await page.setViewportSize(vp); await page.waitForTimeout(400)

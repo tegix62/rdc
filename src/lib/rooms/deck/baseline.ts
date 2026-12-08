@@ -18,12 +18,16 @@ const ownText = (el: Element): Text | undefined =>
 /** Every line of room text under `root` onto the baseline of its frame. Safe to run again: it clears its own moves first. */
 export function fitRoomBaselines(root: HTMLElement): void {
   for (const fr of root.querySelectorAll<HTMLElement>('.fr, .ph')) {
-    const els = [...fr.querySelectorAll<HTMLElement>('*')].filter((el) => ownText(el) && !el.closest(SKIP));
-    for (const el of els) el.style.translate = '';
+    /* the strip across the top of a page is one line of words and buttons (display: contents, so its children move): all
+       of them move together, by the first word's move */
+    const strips = [...fr.querySelectorAll<HTMLElement>('.strip')];
+    const stripKids = strips.flatMap((st) => [...st.children] as HTMLElement[]);
+    const els = [...fr.querySelectorAll<HTMLElement>('*')].filter((el) => ownText(el) && !el.closest(SKIP) && !el.closest('.strip'));
+    for (const el of [...els, ...stripKids]) el.style.translate = '';
     const box = fr.getBoundingClientRect();
     const b = box.width / (fr.classList.contains('fr') ? 62 : 32) / 2;
     if (!(b > 0)) continue;
-    const moves = els.map((el) => {
+    const moveOf = (el: HTMLElement): number => {
       if (/^inline/.test(getComputedStyle(el).display) || !el.getClientRects().length) return 0;
       const p = document.createElement('i');
       p.style.cssText = 'display:inline-block;width:0;height:0;margin:0;padding:0;border:0;vertical-align:baseline';
@@ -31,8 +35,14 @@ export function fitRoomBaselines(root: HTMLElement): void {
       const y = p.getBoundingClientRect().bottom - box.top;
       p.remove();
       return Math.round(y / b) * b - y;
-    });
-    els.forEach((el, i) => { if (Math.abs(moves[i]) > 0.05) el.style.translate = `0 ${moves[i].toFixed(2)}px`; });
+    };
+    const moves = new Map<HTMLElement, number>();
+    for (const el of els) moves.set(el, moveOf(el));
+    for (const st of strips) {
+      const first = [...st.querySelectorAll<HTMLElement>('*')].find((el) => ownText(el) && !/^inline/.test(getComputedStyle(el).display));
+      if (first) { const d = moveOf(first); for (const k of st.children) moves.set(k as HTMLElement, d); }
+    }
+    for (const [el, d] of moves) if (Math.abs(d) > 0.05) el.style.translate = `0 ${d.toFixed(2)}px`;
   }
 }
 

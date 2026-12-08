@@ -133,7 +133,7 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
   check(`${name}: every line of every text box sits on the baseline (probes within ${tol.toFixed(2)}px)`, res.lines.length >= 8 && worst <= tol, `${res.lines.length} probes, worst ${worst.toFixed(2)}px${worst > tol ? ' | ' + JSON.stringify(res.diag) + ' | in b: ' + res.lines.map((l) => `${l.tag} ${(l.first / bpx).toFixed(2)}/${(l.last / bpx).toFixed(2)}`).join(' ') : ''}`)
   check(`${name}: headings too`, res.lines.filter((l) => l.tag === 'H2').every((l) => off(l.first) <= tol))
   if (process.env.SHOWLINES) console.log(res.lines.map((l) => `${l.tag} ${Math.round((l.last - l.first) / (3 * bpx)) + 1}`).join(" "), JSON.stringify(res.diag.cells))
-  check(`${name}: every box starts on a lattice row`, res.cellTops.every((t) => off(t) <= 0.5 && Math.abs(t / (2 * bpx) - Math.round(t / (2 * bpx))) < 0.02), `tops in units: ${res.cellTops.map((t) => (t / (2 * bpx)).toFixed(3)).join(' ')} | lines: ${res.lines.map((l) => `${l.tag} ${Math.round((l.last - l.first) / (3 * bpx)) + 1}`).join(' ')} | ${JSON.stringify(res.diag)}`)
+  check(`${name}: every box starts on a lattice row${script ? '' : ' (approximate: on the baseline at least)'}`, res.cellTops.every((t) => !script ? off(t) <= tol : off(t) <= 0.5 && Math.abs(t / (2 * bpx) - Math.round(t / (2 * bpx))) < 0.02), `tops in units: ${res.cellTops.map((t) => (t / (2 * bpx)).toFixed(3)).join(' ')} | lines: ${res.lines.map((l) => `${l.tag} ${Math.round((l.last - l.first) / (3 * bpx)) + 1}`).join(' ')} | ${JSON.stringify(res.diag)}`)
   check(`${name}: no text box overflows (no row is stretched off the rhythm)`, res.over === 0, `${res.over} over`)
 
   /* the pixels, independently: the lowest ink of the first capital H in each paragraph is on its probe's baseline */
@@ -151,7 +151,7 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
       const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0)
       const d = g.getImageData(0, 0, im.width, im.height).data
       let low = -1; const art = []
-      for (let y = 0; y < im.height; y++) { let row = ''; for (let x = 0; x < im.width; x++) { const v = d[(y * im.width + x) * 4]; if (v < 110) low = y; row += v < 110 ? '#' : v < 200 ? '+' : '.' } art.push(row) }
+      for (let y = 0; y < im.height; y++) { let row = ''; for (let x = 0; x < im.width; x++) { const v = d[(y * im.width + x) * 4]; if (v < 200) low = y /* grey too: a stem between two pixels is drawn grey in both */; row += v < 110 ? '#' : v < 200 ? '+' : '.' } art.push(row) }
       return {low, art: art.join('/')}
     }, shot.toString('base64')).then((r) => { h.art = r.art; return r.low })
     worstInk = Math.max(worstInk, Math.abs(Math.floor(h.y) + ink + 1 - h.base))
@@ -159,6 +159,25 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
   }
   if (worstInk > 1 && process.env.SHOTS) await tab.screenshot({path: `${process.env.SHOTS}/${engine}-${w}-${script}.png`, fullPage: true})
   check(`${name}: the pixels agree: each capital H stands on its probe's baseline (within 1px)`, hs.length === 4 && worstInk <= 1, `worst ${worstInk.toFixed(2)}px${worstInk > 1 ? ' | ' + inks.join('; ') : ''}`)
+}
+
+/* a box whose words run a line longer than its rows (as WebKit set one paragraph of this fixture): the script pads
+   it to whole rows, so the boxes below stay on the lattice; without it they slip half a unit */
+for (const script of [false, true]) {
+  tab = await fresh()
+  await tab.setContent(page(1104))
+  await tab.evaluate(() => Promise.all(["400 18px 'Gothic A1'", "700 18px 'Inter Tight Variable'"].map((f) => document.fonts.load(f))).then(() => document.fonts.ready))
+  await tab.evaluate(() => { const ps = [...document.querySelectorAll('.layout-post__cell .prose')].map((x) => x.querySelector('p:last-child')).filter(Boolean); for (const q of ps) q.textContent += ' One more sentence, long enough to need a line of its own in any of these boxes, and then some.' })
+  if (script) { await tab.addScriptTag({content: fitJs}); await tab.evaluate(() => { window.fitPostPage() }) }
+  await tab.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  const tops = await tab.evaluate(() => {
+    const g = document.querySelector('.layout-post__grid'); const gr = g.getBoundingClientRect()
+    const m = document.createElement('div'); m.style.cssText = 'position:absolute;height:calc(2000 * var(--b))'; g.appendChild(m); const row = m.getBoundingClientRect().height / 1000; m.remove()
+    return [...g.querySelectorAll('.layout-post__cell')].map((c) => (c.getBoundingClientRect().top - gr.top) / row)
+  })
+  const offRow = Math.max(...tops.map((t) => Math.abs(t - Math.round(t))))
+  if (script) check('a box that runs over is padded to whole rows: every box below is still on the lattice', offRow < 0.02, tops.map((t) => t.toFixed(3)).join(' '))
+  else check('(the test can tell: without the script a box that runs over puts the boxes below off the lattice)', offRow > 0.2, tops.map((t) => t.toFixed(3)).join(' '))
 }
 
 /* the overlay Chris can check by eye (?baseline): the lines drawn are where the text's baselines are */

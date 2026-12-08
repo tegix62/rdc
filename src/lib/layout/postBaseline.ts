@@ -37,6 +37,33 @@ export function fitPostBaselines(grid: HTMLElement, host: HTMLElement, make: (ki
   grid.style.setProperty('--base-head', `${measureBaseline(host, make('head'))}px`)
 }
 
+/**
+  A text box whose words run longer than its rows (another browser breaks a line differently, say) stretches its
+  rows by whole baselines: still on the baseline, but the boxes below it are then off the lattice by half a unit.
+  So such a box is padded down to a whole number of rows, and everything below stays on the lattice.
+*/
+export function fitPostRows(grid: HTMLElement): void {
+  const doc = grid.ownerDocument
+  const m = doc.createElement('div')
+  m.style.cssText = 'position:absolute;visibility:hidden;height:calc(2000 * var(--b))'
+  grid.appendChild(m)
+  const row = (m.getBoundingClientRect().height / 2000) * 2
+  m.remove()
+  if (!(row > 0) || getComputedStyle(grid).display !== 'grid') return
+  const texts = Array.from(grid.querySelectorAll<HTMLElement>('.layout-post__cell > .prose'))
+  for (const t of texts) t.style.paddingBottom = ''
+  for (let pass = 0; pass < 3; pass++) {
+    const pads = texts.map((t) => {
+      const h = t.getBoundingClientRect().height // the words and any padding so far: what sets the rows when it overflows
+      const cell = (t.parentElement as HTMLElement).getBoundingClientRect().height
+      const n = h / row
+      return h >= cell - 0.5 && n - Math.floor(n) > 0.01 && Math.ceil(n) - n > 0.01 ? (Math.ceil(n) - n) * row : 0
+    })
+    if (pads.every((p) => p === 0)) return
+    pads.forEach((p, i) => { if (p) texts[i].style.paddingBottom = `${(parseFloat(texts[i].style.paddingBottom) || 0) + p}px` })
+  }
+}
+
 /** The post page: every layout grid, now, once the fonts are in, and whenever its width (and so its type) changes; and the overlay. */
 export function fitPostPage(doc: Document = document): void {
   /* ?baseline on the address draws the baseline over the post (03-blog.css), to be checked by eye */
@@ -46,6 +73,7 @@ export function fitPostPage(doc: Document = document): void {
     for (const grid of Array.from(doc.querySelectorAll<HTMLElement>('.layout-post__grid'))) {
       const host = grid.querySelector<HTMLElement>('.prose')
       if (host) fitPostBaselines(grid, host, (kind) => doc.createElement(kind === 'body' ? 'p' : 'h2'))
+      fitPostRows(grid)
     }
   }
   fit()

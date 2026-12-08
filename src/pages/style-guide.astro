@@ -3,6 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import Sections from '../components/Sections.astro';
 import Panorama from '../components/Panorama.astro';
 import { sanityClient } from '../lib/sanity';
+import { GATHER_PIECE } from '../lib/queries';
 
 const colors = [
   { name: 'Brand Navy', value: '#002885', var: '--color-navy' },
@@ -77,7 +78,22 @@ const uploaded = await sanityClient.fetch<{mp4?: string; webm?: string} | null>(
   }`,
 );
 
+/*
+  The Gather block's fixture: a real project's pieces (Adelante's, its own
+  shots included), fetched with the same projection the block uses on a page
+  (GATHER_PIECE). Opens with the first piece; scripts/test-gather-block-page.mjs
+  clicks and measures it.
+*/
+const gatherPieces = await sanityClient.fetch<any[]>(
+  `*[_type == "caseStudy" && slug.current == "adelante-barbell-club"][0]{
+    "pieces": *[_type == "caseStudy" && category != "Sketch" && (parentBrand._ref == ^._id || parentBrand->parentBrand._ref == ^._id)] | order(title asc)[0...12]{ ${GATHER_PIECE} }
+  }.pieces`,
+);
+
 const blockFixtures = [
+  ...(gatherPieces?.length >= 2
+    ? [{_type: 'gatherSection', _key: 'gather-adelante', heading: 'Gather: open a piece, the rest gather beside it', openFirst: true, side: 'left', pieces: gatherPieces}]
+    : []),
   /*
     The Grid block (Process trial): every size once, a picture shown whole,
     and two blocks of words among the pictures.

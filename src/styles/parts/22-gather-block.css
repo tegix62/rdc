@@ -1,0 +1,80 @@
+/* The Gather block (page builder). Imported in order by ../global.css. See src/components/GatherBlock.astro. */
+
+/*
+  Before the script lays it out (or without it): a plain wrapping grid of
+  squares, every picture whole and reachable. Laid out: each piece placed
+  by src/lib/gather.ts, moving when another piece is opened. Hard edges,
+  no shadows; the open piece is marked by a 1px navy edge (Chris: an opaque
+  1px edge, never a translucent one).
+*/
+.gather-block__stage {
+  display: flex;
+  flex-wrap: wrap;
+  position: relative;
+}
+.gather-block__tile {
+  display: block;
+  box-sizing: border-box;
+  width: 25%;
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  cursor: zoom-in;
+  font: inherit;
+}
+.gather-block__tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.gather-block__stage.is-laid {
+  display: block;
+}
+.gather-block__stage.is-laid .gather-block__tile {
+  position: absolute;
+  aspect-ratio: auto;
+  transition: left 0.35s ease, top 0.35s ease, width 0.35s ease, height 0.35s ease;
+}
+/* A cropped box follows the focus point set in Studio (--at, from the picture's hotspot). */
+.gather-block__tile[data-fit='cover'] img {
+  object-fit: cover;
+  object-position: var(--at, 50% 50%);
+}
+.gather-block__tile[data-fit='contain'] img {
+  object-fit: contain;
+}
+.gather-block__tile.is-open {
+  cursor: zoom-out;
+}
+.gather-block__tile.is-open img {
+  outline: 1px solid var(--color-navy);
+  outline-offset: -1px;
+}
+.gather-block__tile:focus-visible {
+  outline: 1px solid var(--color-navy);
+  outline-offset: 0;
+}
+.gather-block__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+  margin: 0.5rem 0.25rem 0;
+  min-height: 1.5rem;
+  font-size: var(--t-base);
+}
+.gather-block__title:empty {
+  display: none;
+}
+.gather-block__go {
+  color: var(--color-navy);
+}
+@media (prefers-reduced-motion: reduce) {
+  .gather-block__stage.is-laid .gather-block__tile {
+    transition: none;
+  }
+}

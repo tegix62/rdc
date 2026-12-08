@@ -1,0 +1,55 @@
+name: Test the Gather block
+
+# The Gather block in the page builder (the style guide's fixture): opens with
+# its first piece, re-gathers on a click, Escape and keyboard, phone. See
+# scripts/test-gather-block-page.mjs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Site to test'
+        default: 'https://preview.rumeau-design-co.pages.dev'
+  push:
+    paths:
+      - 'scripts/test-gather-block-page.mjs'
+      - 'src/lib/gather.ts'
+      - 'src/scripts/gather-block.ts'
+      - 'src/components/GatherBlock.astro'
+      - 'src/styles/parts/22-gather-block.css'
+      - '.github/workflows/test-gather-block.yml'
+
+jobs:
+  gather-block:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      # From here on, test browsers never download the site's pictures:
+      # each is answered with a blank of the same shape (scripts/lib/
+      # test-images-off.mjs). Set after checkout, which runs before the file exists.
+      - run: echo "NODE_OPTIONS=--import=$GITHUB_WORKSPACE/scripts/lib/test-images-off.mjs" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.56.0
+      - run: npx playwright install --with-deps chromium
+      # First: the test browser answers picture requests itself (no Sanity
+      # bandwidth). If that ever breaks, stop before touching the site.
+      - run: node scripts/test-test-images-off.mjs
+      # A push to src/ starts a preview deploy at the same moment, so without
+      # this the test measures the PREVIOUS build.
+      - run: sleep 150
+      - run: |
+          set -o pipefail
+          node scripts/test-gather-block-page.mjs "${{ inputs.base_url || 'https://preview.rumeau-design-co.pages.dev' }}" | tee /tmp/gather.txt
+      - name: Publish to the run summary
+        if: always()
+        run: |
+          {
+            echo '## Gather block'
+            echo ''
+            echo '```'
+            cat /tmp/gather.txt 2>/dev/null || echo '(the test did not run)'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

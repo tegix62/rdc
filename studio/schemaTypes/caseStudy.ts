@@ -762,6 +762,7 @@ export default defineType({
         {type: 'videoHeroSection'},
         {type: 'aestheticRangeSection'},
         {type: 'gridSection'},
+        {type: 'gatherSection'},
       ],
     }),
     /*

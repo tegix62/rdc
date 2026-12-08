@@ -39,6 +39,9 @@ import {PAPER, btn, label} from '../tools/ui'
 */
 
 const HEADING = /^h[1-6]$/
+/* The page's faces (src/styles/parts/01-base.css): Gothic A1 for reading, Inter Tight for headings; loaded in sanity.config.ts */
+const BODY_FACE = "'Gothic A1', sans-serif"
+const HEADING_FACE = "'Inter Tight Variable', 'Inter Tight', sans-serif"
 const plain = (b: any): string => (Array.isArray(b?.children) ? b.children : []).map((c: any) => (typeof c?.text === 'string' ? c.text : '')).join('')
 
 /* image-<id>-<W>x<H>-<ext> to a CDN address, by hand: no dependency, nothing stored. */
@@ -86,8 +89,8 @@ function Words({items, opening}: {items: any[]; opening: boolean}) {
       {items.map((b, i) => {
         const heading = HEADING.test(b.style ?? '')
         const style: CSSProperties = heading
-          ? {margin: i > 0 ? 'calc(64px * var(--s)) 0 calc(8px * var(--s))' : '0 0 calc(8px * var(--s))', fontSize: 'inherit', lineHeight: 1.2, fontWeight: 700}
-          : {margin: '0 0 2.5375em', lineHeight: opening && i === 0 ? 1.5 : 1.75, paddingLeft: b.listItem ? '1.25em' : 0}
+          ? {margin: `${i > 0 ? 'calc(64px * var(--s))' : '0'} 0 ${i === items.length - 1 ? '0' : 'calc(8px * var(--s))'}`, fontSize: 'inherit', lineHeight: 1.2, fontWeight: 700, fontFamily: HEADING_FACE}
+          : {margin: i === items.length - 1 ? 0 : '0 0 2.5375em', lineHeight: opening && i === 0 ? 1.5 : 1.75, paddingLeft: b.listItem ? '1.25em' : 0}
         return <p key={b._key ?? i} data-key={b._key} style={style}>{b.listItem ? '– ' : ''}{plain(b)}</p>
       })}
     </>
@@ -422,7 +425,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
           data-grid
           style={{
             display: 'grid', gridTemplateColumns: `repeat(${model?.units ?? 52}, 1fr)`, gridAutoRows: `minmax(calc(100cqw / ${model?.units ?? 52}), auto)`,
-            fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`, color: INK, columnGap: 0,
+            fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`, color: INK, columnGap: 0, fontFamily: BODY_FACE, fontVariantLigatures: 'common-ligatures contextual', fontVariantNumeric: 'oldstyle-nums', fontKerning: 'normal',
           }}
         >
           {model?.cells.map((c: Cell, i: number) => (

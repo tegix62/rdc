@@ -728,6 +728,13 @@ main {
   margin-top: 0;
 }
 
+/* Nor any space after the last: a text box ends where its words end, so its
+   height is what textRows estimates (postFlow.ts) and the layout's gaps do the
+   spacing. Otherwise the last paragraph's margin overflowed the box by about a row. */
+.layout-post__cell > .prose > :last-child {
+  margin-bottom: 0;
+}
+
 /* A post on a layout spans the site's content frame (Chris, 2026-12-07): the
    layout's columns need the room. The words inside keep their own measure. */
 .blog-article--layout {

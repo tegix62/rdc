@@ -8,6 +8,8 @@
     "deploy": "sanity deploy"
   },
   "dependencies": {
+    "@fontsource-variable/inter-tight": "^5.3.1",
+    "@fontsource/gothic-a1": "^5.3.1",
     "@sanity/client": "^8.17.0",
     "@sanity/orderable-document-list": "^2.0.31",
     "@sanity/ui": "^4.4.14",

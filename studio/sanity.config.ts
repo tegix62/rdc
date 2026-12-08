@@ -1,4 +1,9 @@
 import {defineConfig} from 'sanity'
+/* The site's two faces, so the Layout view and the Layouts tool set text as the page does (src/layouts/Layout.astro) */
+import '@fontsource-variable/inter-tight'
+import '@fontsource/gothic-a1/400.css'
+import '@fontsource/gothic-a1/500.css'
+import '@fontsource/gothic-a1/700.css'
 import {structureTool} from 'sanity/structure'
 import {defineLocations, presentationTool} from 'sanity/presentation'
 import {schemaTypes} from './schemaTypes'

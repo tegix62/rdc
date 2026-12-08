@@ -259,12 +259,38 @@ const HEADING_BEFORE = 64 // space above a heading, which replaces the paragraph
 const MEASURE = 62 * 0.555 * FONT // .prose caps text at 62ch; a Gothic A1 ch measures 0.555em
 
 /** `opening`: this box holds the post's opening paragraph, which the page styles as a lede. */
+/** The block's words as the page shows them, without the preview's invisible click-to-edit markers. */
+const visibleText = (b: any): string =>
+  (Array.isArray(b?.children) ? b.children : []).map((c: any) => (typeof c?.text === 'string' ? c.text : '')).join('').replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')
+
+/**
+ * Lines a text takes at `cap` characters to the line, wrapped word by word as a browser does. Dividing the length by
+ * the line counts too few: the end of each line is lost when the next word does not fit, and long words lose most.
+ */
+export function wrappedLines(text: string, cap: number): number {
+  const c = Math.max(1, Math.floor(cap))
+  let lines = 1
+  let cur = 0
+  for (const w of text.split(/\s+/)) {
+    if (!w) continue
+    if (w.length > c) { // a word longer than the line takes lines of its own
+      if (cur > 0) lines++
+      lines += Math.ceil(w.length / c) - 1
+      cur = w.length % c || c
+      continue
+    }
+    const need = cur ? cur + 1 + w.length : w.length
+    if (need > c && cur > 0) { lines++; cur = w.length } else cur = need
+  }
+  return lines
+}
+
 export function textRows(piece: Piece, widthUnits: number, units: number, opening = false): number {
   const unit = LAYOUT_PX / units
   const width = Math.max(1, Math.min(widthUnits * unit, MEASURE))
   let px = 0
   piece.items.forEach((b, i) => {
-    const lines = Math.max(1, Math.ceil((visibleLength(b) * CHAR * FONT) / width))
+    const lines = wrappedLines(visibleText(b), width / (CHAR * FONT))
     if (HEADING.test(b.style ?? '')) px += (i > 0 ? HEADING_BEFORE - PARAGRAPH : 0) + lines * HEADING_LINE + HEADING_AFTER
     else px += lines * (opening && i === 0 ? LEDE_LINE : LINE) + (b.listItem ? 8 : PARAGRAPH)
   })

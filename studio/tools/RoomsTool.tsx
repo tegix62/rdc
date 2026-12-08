@@ -19,6 +19,7 @@ import {Badge, Box, Button, Card, Checkbox, Flex, Grid, Label, Select, Stack, Te
 import {useClient} from 'sanity'
 import {DEFAULT_DISCLAIMER, makeClientVersion} from '../lib/roomsWatermark'
 import {Composer, type Env} from './rooms/Composer'
+import {WordsPanel} from './rooms/WordsPanel'
 
 const SITE = 'https://rumeaudesign.co'
 const API = `${SITE}/api/rooms-admin`
@@ -304,6 +305,7 @@ function RoomEditor({id, onFail, onChanged}: {id: number; onFail: (e: unknown) =
   const [newLink, setNewLink] = useState<{name: string; link: string} | null>(null)
   const [busy, setBusy] = useState('')
   const [composing, setComposing] = useState<number | null>(null)
+  const [showWords, setShowWords] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -395,6 +397,12 @@ function RoomEditor({id, onFail, onChanged}: {id: number; onFail: (e: unknown) =
 
       {room.status !== 'pitch' && phases.length > 0 && <UpdatesSection roomId={id} phaseId={phaseId} onOpen={setComposing} onFail={onFail} />}
 
+      {room.status !== 'pitch' && (
+        <Section title="Words and order" right={<Button fontSize={1} padding={2} mode="ghost" text={showWords ? 'Hide words and order' : 'Show words and order'} onClick={() => setShowWords(!showWords)} />}>
+          {showWords ? <WordsPanel env={composerEnv(id, onFail)} roomId={id} onChanged={load} /> : <Text size={1} muted>The running order new updates start from, setups, phases, and the words the room says around the pictures.</Text>}
+        </Section>
+      )}
+
       {/* details */}
       <Section title="Room details">
         <Grid gap={3} style={{gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))'}}>
@@ -476,19 +484,35 @@ type UpdateRow = {id: number; number: number; phase_id: number; status: 'draft' 
 function UpdatesSection({roomId, phaseId, onOpen, onFail}: {roomId: number; phaseId: number | null; onOpen: (id: number) => void; onFail: (e: unknown) => void}) {
   const [list, setList] = useState<UpdateRow[] | null>(null)
   const [phases, setPhases] = useState<Phase[]>([])
+  const [setups, setSetups] = useState<{id: string; name: string; blocks: unknown[]}[]>([])
+  const [from, setFrom] = useState('room')
   useEffect(() => {
     api<UpdateRow[]>(`/rooms/${roomId}/updates`).then(setList).catch(onFail)
-    api<Full>(`/rooms/${roomId}`).then((d) => setPhases(d.phases)).catch(onFail)
+    ;(async () => {
+      const [d, tpls] = await Promise.all([api<Full>(`/rooms/${roomId}`), api<{id: number; name: string}[]>('/templates')])
+      setPhases(d.phases)
+      const name = tpls.find((t) => t.id === d.room.template_id)?.name
+      if (name) setSetups(await api(`/templates/${encodeURIComponent(name)}/setups`))
+    })().catch(onFail)
   }, [roomId, onFail])
   const phaseName = (id: number) => phases.find((p) => p.id === id)?.name ?? ''
   return (
     <Section title="Updates" right={
-      <Button fontSize={1} padding={2} mode="ghost" text="New update" disabled={phaseId == null} onClick={async () => {
-        try {
-          const u = await api<UpdateRow>(`/rooms/${roomId}/updates`, {method: 'POST', json: {phaseId}})
-          onOpen(u.id)
-        } catch (e) { onFail(e) }
-      }} />
+      <Flex gap={2} align="center">
+        {setups.length > 0 && (
+          <Select fontSize={1} padding={2} aria-label="Start new update from" value={from} onChange={(e) => setFrom(e.currentTarget.value)}>
+            <option value="room">The room’s order</option>
+            {setups.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </Select>
+        )}
+        <Button fontSize={1} padding={2} mode="ghost" text="New update" disabled={phaseId == null} onClick={async () => {
+          try {
+            const blocks = from === 'room' ? undefined : setups.find((s) => s.id === from)?.blocks
+            const u = await api<UpdateRow>(`/rooms/${roomId}/updates`, {method: 'POST', json: {phaseId, ...(blocks ? {blocks} : {})}})
+            onOpen(u.id)
+          } catch (e) { onFail(e) }
+        }} />
+      </Flex>
     }>
       {list === null ? <Text size={1} muted>Loading…</Text> : list.length === 0 ? <Text size={1} muted>No updates yet. A new one starts as a draft in the selected phase; clients see it when you publish.</Text> : (
         <Stack gap={2}>

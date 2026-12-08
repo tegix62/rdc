@@ -9,18 +9,17 @@
   it wait, shown in the preview, until "Publish changes".
 */
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
-import {Box, Button, Card, Checkbox, Flex, Label, Select, Stack, Text, TextArea, TextInput} from '@sanity/ui'
-import {defaultOrder, parseBlocks, WORDING, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
+import {Box, Button, Card, Checkbox, Flex, Label, Select, Stack, Text, TextInput} from '@sanity/ui'
+import {defaultOrder, parseBlocks, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx, type View} from '../../../src/lib/rooms/deck/fromView'
 import {deal, layoutOf, reshape, toggleLock} from '../../../src/lib/rooms/deck/steer'
-import {suggestionsFor} from '../../../src/lib/rooms/deck/suggestions'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import type {Layout} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
 import {Preview} from './Preview'
-import {WordingField} from './WordingField'
-import {BLOCK_NAME, holds, isEmpty, summary} from './blocksUi'
+import {BlockWording, NoteFields, Typed} from './BlockWording'
+import {BLOCK_NAME, holds, isEmpty, newBlock, summary} from './blocksUi'
 
 /** What the composer needs from the Rooms tool: its calls, its in-page questions, its way to show a room file. */
 export type Env = {
@@ -55,22 +54,6 @@ const toRow = (p: Partial<Fields>): Record<string, unknown> => {
 }
 
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0]
-
-/** A text box that keeps what is being typed and hands it over when Chris leaves it. */
-function Text_({label, value, onCommit, multiline, rows = 4}: {label: string; value: string; onCommit: (v: string) => void; multiline?: boolean; rows?: number}) {
-  const [v, setV] = useState(value)
-  useEffect(() => setV(value), [value])
-  return (
-    <Stack gap={2}>
-      <Text size={1} weight="medium">{label}</Text>
-      {multiline ? (
-        <TextArea aria-label={label} rows={rows} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onCommit(v)} />
-      ) : (
-        <TextInput aria-label={label} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onCommit(v)} />
-      )}
-    </Stack>
-  )
-}
 
 export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: number; updateId: number; onBack: () => void}) {
   const {api, sure, ask, onFail} = env
@@ -185,8 +168,7 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
   const info = (b: BlockSpec) => ({summary: summary(b, me, ctx.room), empty: isEmpty(b, me, ctx.room)})
 
   const addBlock = (type: BlockType) => {
-    const n = Math.max(0, ...blocks.map((b) => Number(b.id.replace(/\D/g, '')) || 0)) + 1
-    const b: BlockSpec = {id: `b${n}`, type, ...(type === 'note' ? {heading: '', text: ''} : {})}
+    const b = newBlock(blocks, type)
     setBlocks([...blocks, b])
     setOpen(b.id)
   }
@@ -228,16 +210,11 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
   const content = (b: BlockSpec) => {
     switch (b.type) {
       case 'words':
-        return <Text_ label="Your words" multiline rows={6} value={d.words} onCommit={(v) => commit({words: v})} />
+        return <Typed label="Your words" multiline rows={6} value={d.words} onCommit={(v) => commit({words: v})} />
       case 'next':
-        return <Text_ label="What happens next" multiline value={d.next} onCommit={(v) => commit({next: v})} />
+        return <Typed label="What happens next" multiline value={d.next} onCommit={(v) => commit({next: v})} />
       case 'note':
-        return (
-          <>
-            <Text_ label="Heading" value={b.heading ?? ''} onCommit={(v) => setBlock(b.id, {heading: v})} />
-            <Text_ label="Text" multiline value={b.text ?? ''} onCommit={(v) => setBlock(b.id, {text: v})} />
-          </>
-        )
+        return <NoteFields block={b} onChange={(patch) => setBlock(b.id, patch)} />
       case 'video': {
         const looms = full.items.filter((i) => !i.deleted && i.kind === 'loom' && i.phase_id === upd.phase_id)
         return (
@@ -280,18 +257,6 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
         return null
     }
   }
-
-  const wording = (b: BlockSpec) =>
-    WORDING[b.type].map((key) => (
-      <WordingField key={key} labelKey={key} value={b.words?.[key] ?? ''} suggestions={suggestionsFor(key, saved)} onSaveSuggestion={(t) => saveSuggestion(key, t)}
-        onChange={(v) => {
-          const w = {...(b.words ?? {})}
-          if (v) w[key] = v
-          else delete w[key]
-          const {words: _drop, ...rest} = b
-          setBlocks(blocks.map((x) => (x.id === b.id ? (Object.keys(w).length ? {...rest, words: w} : rest) : x)))
-        }} />
-    ))
 
   const startFrom = async (id: string) => {
     const list = id === 'room' ? parseBlocks(full.room.order_json) ?? defaultOrder(full.room.status === 'closed' ? 'closed' : 'active') : setups.find((s) => s.id === id)?.blocks
@@ -346,7 +311,7 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
             {busy && <Text size={1} muted>{busy}…</Text>}
           </Flex>
           <Flex gap={3} wrap="wrap" align="flex-end">
-            <Box flex={1} style={{minWidth: 140}}><Text_ label="Date shown" value={d.dateLabel} onCommit={(v) => commit({dateLabel: v})} /></Box>
+            <Box flex={1} style={{minWidth: 140}}><Typed label="Date shown" value={d.dateLabel} onCommit={(v) => commit({dateLabel: v})} /></Box>
             <Stack gap={2} style={{minWidth: 200}}>
               <Text size={1} weight="medium">Start from</Text>
               <Select aria-label="Start from" value="" onChange={(e) => e.currentTarget.value && startFrom(e.currentTarget.value)}>
@@ -359,7 +324,7 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
           <Stack gap={2}>
             <Label size={1} muted>Running order</Label>
             <BlockList blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock}
-              body={(b) => <>{content(b)}{wording(b)}</>} />
+              body={(b) => <>{content(b)}<BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} /></>} />
           </Stack>
           <Flex gap={2} wrap="wrap">
             <Button fontSize={1} padding={2} mode="ghost" text="Save as setup" disabled={!tpl} onClick={saveAsSetup} />

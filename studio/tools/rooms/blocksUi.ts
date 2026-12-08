@@ -93,3 +93,12 @@ export const FIELD_NAME: Record<string, string> = {
   review: 'Review button',
   refer: 'Referral button',
 }
+
+/** A new block of this type for the end of a running order, with an id no other block there uses. */
+export function newBlock(blocks: BlockSpec[], type: BlockType): BlockSpec {
+  const n = Math.max(0, ...blocks.map((b) => Number(b.id.replace(/\D/g, '')) || 0)) + 1
+  return {id: `b${n}`, type, ...(type === 'note' ? {heading: '', text: ''} : {})}
+}
+
+/** What a word is called in a form: Chris's name for it, else the key spelled out ("tellMe" -> "Tell me"). */
+export const fieldName = (key: string) => FIELD_NAME[key] ?? key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())

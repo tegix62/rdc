@@ -7,7 +7,7 @@ import {useEffect, useRef, useState} from 'react'
 import {Box, Button, Flex, Stack, Text, TextInput} from '@sanity/ui'
 import {DEFAULT_LABELS, type LabelKey} from '../../../src/lib/rooms/deckData'
 import {PopMenu} from './PopMenu'
-import {FIELD_NAME} from './blocksUi'
+import {fieldName} from './blocksUi'
 
 type Props = {
   labelKey: LabelKey
@@ -15,7 +15,8 @@ type Props = {
   value: string
   suggestions: string[]
   onChange: (v: string) => void
-  onSaveSuggestion: (text: string) => void
+  /** left out where the template keeps no suggestions for this word */
+  onSaveSuggestion?: (text: string) => void
 }
 
 export function WordingField({labelKey, value, suggestions, onChange, onSaveSuggestion}: Props) {
@@ -37,13 +38,13 @@ export function WordingField({labelKey, value, suggestions, onChange, onSaveSugg
     setV(t)
     commit(t)
   }
-  const mine = v.trim() && v.trim() !== base && !suggestions.includes(v.trim())
+  const mine = !!onSaveSuggestion && !!v.trim() && v.trim() !== base && !suggestions.includes(v.trim())
   return (
     <Stack gap={2} data-wording={labelKey}>
-      <Text size={1} weight="medium">{FIELD_NAME[labelKey] ?? labelKey}</Text>
+      <Text size={1} weight="medium">{fieldName(labelKey)}</Text>
       <Flex gap={2} align="center">
         <Box flex={1}>
-          <TextInput ref={input} aria-label={FIELD_NAME[labelKey] ?? labelKey} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => commit(v)} />
+          <TextInput ref={input} aria-label={fieldName(labelKey)} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => commit(v)} />
         </Box>
         <PopMenu text="Suggestions" items={[
           ...suggestions.map((t) => ({text: t, pressed: t === shown, onClick: () => { setV(t); commit(t) }})),
@@ -53,7 +54,7 @@ export function WordingField({labelKey, value, suggestions, onChange, onSaveSugg
       {(chips.length > 0 || mine) && (
         <Flex gap={2} wrap="wrap" align="center">
           {chips.map((c) => <Button key={c} fontSize={0} padding={1} mode="ghost" text={c} title="Put this number into the words" onClick={() => insert(c)} />)}
-          {mine && <Button fontSize={0} padding={1} mode="bleed" text="Save my wording as a suggestion" onClick={() => onSaveSuggestion(v.trim())} />}
+          {mine && <Button fontSize={0} padding={1} mode="bleed" text="Save my wording as a suggestion" onClick={() => onSaveSuggestion?.(v.trim())} />}
         </Flex>
       )}
     </Stack>

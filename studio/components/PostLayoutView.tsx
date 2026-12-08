@@ -229,6 +229,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const fingers = useMemo(coarse, [])
   const [selected, setSelected] = useState<number | null>(null)
   const [free, setFree] = useState(false)
+  const [lines, setLines] = useState(false) // the baseline drawn, as ?baseline draws it on the page
   const [mode, setMode] = useState<'boxes' | 'content'>('boxes')
   const [ghost, setGhost] = useState<{x: number; y: number; label: string; over: number | 'rest' | 'unpin' | null} | null>(null)
   const [live, setLive] = useState<Layout | null>(null) // the layout while a drag is going
@@ -428,6 +429,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
       <>
       <div data-controls style={{display: 'flex', flexWrap: 'wrap', rowGap: 4, alignItems: 'center', marginBottom: 8, position: 'sticky', top: 0, zIndex: 5, background: PAPER, padding: '4px 0'}}>
         <button style={{...btn(zoom), marginRight: 16}} onClick={() => setZoom(!zoom)}>Zoom</button>
+        <button style={{...btn(lines), marginRight: 16}} onClick={() => setLines(!lines)}>Baseline</button>
         <button disabled={depth === 0} style={{...btn(false, depth === 0), marginRight: 16}} onClick={undo}>Undo</button>
         <button style={btn(mode === 'boxes')} onClick={() => setMode('boxes')}>Boxes</button>
         <button style={btn(mode === 'content')} onClick={() => { setMode('content'); setSelected(null) }}>Content</button>
@@ -448,10 +450,11 @@ export const PostLayoutView: UserViewComponent = (props) => {
       <div ref={type} style={{containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${dw / (model?.units ?? 52) / 2}px`}}>
         {live ? <Wireframe layout={live} selected={selected} w={dw} /> : (
         <div
-          data-grid lang="en"
+          data-grid lang="en" {...(lines ? {'data-baseline': ''} : {})}
           style={{
             display: 'grid', gridTemplateColumns: `repeat(${model?.units ?? 52}, 1fr)`, gridAutoRows: `minmax(calc(100cqw / ${model?.units ?? 52}), auto)`,
-            fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`, color: INK, columnGap: 0, fontFamily: BODY_FACE, fontVariantLigatures: 'common-ligatures contextual', fontVariantNumeric: 'oldstyle-nums', fontKerning: 'normal',
+            fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`, color: INK, columnGap: 0,
+            background: lines ? `repeating-linear-gradient(to bottom, ${PAPER} 0 calc(var(--b) - 1px), #a8a8a8 calc(var(--b) - 1px) var(--b))` : undefined, fontFamily: BODY_FACE, fontVariantLigatures: 'common-ligatures contextual', fontVariantNumeric: 'oldstyle-nums', fontKerning: 'normal',
           }}
         >
           {model?.cells.map((c: Cell, i: number) => (

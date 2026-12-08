@@ -119,6 +119,16 @@ const viewBase = await page.evaluate(() => {
   return {b, n: out.length, worst: Math.max(...out)}
 })
 check('the view\'s text sits on the baseline (half a lattice unit), as on the page: every paragraph and heading within 0.5px', viewBase.n > 3 && viewBase.worst <= 0.5, JSON.stringify(viewBase))
+await page.getByRole('button', {name: 'Baseline', exact: true}).click(); await frame()
+const vov = await page.evaluate(() => {
+  const g = document.querySelector('[data-grid]'); const gr = g.getBoundingClientRect()
+  const b = parseFloat(getComputedStyle(g).getPropertyValue('--b'))
+  const ys = [...g.querySelectorAll('[data-cell] p[data-key]')].map((el) => { const s = document.createElement('i'); s.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'; el.prepend(s); const y = s.getBoundingClientRect().bottom - gr.top; s.remove(); return y })
+  return {on: g.hasAttribute('data-baseline'), bg: getComputedStyle(g).backgroundImage, b, ys}
+})
+check('Baseline draws the baseline in the view', vov.on && /repeating-linear-gradient/.test(vov.bg))
+check('and every line\'s baseline is on a drawn line (a whole number of baselines down)', vov.ys.every((y) => { const r = y / vov.b; return Math.abs(r - Math.round(r)) * vov.b <= 0.5 }))
+await page.getByRole('button', {name: 'Baseline', exact: true}).click(); await frame()
 const restCount = await page.locator('[data-rest] [data-piece]').count()
 check('pieces past the last box are listed below, as on the page', restCount === expected.rest.length, `${restCount} vs ${expected.rest.length}`)
 const restPics = await page.evaluate(() => [...document.querySelectorAll('[data-rest] [data-piece]')].filter((p) => p.querySelector('img, [data-picture]')).map((p) => { const r = p.getBoundingClientRect(); return r.height / r.width }))

@@ -37,8 +37,11 @@ export function fitPostBaselines(grid: HTMLElement, host: HTMLElement, make: (ki
   grid.style.setProperty('--base-head', `${measureBaseline(host, make('head'))}px`)
 }
 
-/** The post page: every layout grid, now, once the fonts are in, and whenever its width (and so its type) changes. */
+/** The post page: every layout grid, now, once the fonts are in, and whenever its width (and so its type) changes; and the overlay. */
 export function fitPostPage(doc: Document = document): void {
+  /* ?baseline on the address draws the baseline over the post (03-blog.css), to be checked by eye */
+  const show = new URLSearchParams(doc.defaultView?.location.search ?? '').has('baseline')
+  if (show) for (const grid of Array.from(doc.querySelectorAll<HTMLElement>('.layout-post__grid'))) grid.setAttribute('data-baseline', '')
   const fit = () => {
     for (const grid of Array.from(doc.querySelectorAll<HTMLElement>('.layout-post__grid'))) {
       const host = grid.querySelector<HTMLElement>('.prose')

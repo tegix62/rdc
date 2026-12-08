@@ -741,6 +741,12 @@ main {
   grid-auto-rows: minmax(calc(2 * var(--b)), auto);
 }
 
+/* ?baseline: the baseline drawn under the post, like InDesign's Show Baseline Grid. Each grey line's bottom
+   edge is a baseline: a whole number of baselines below the grid's top. Pictures cover it; text shows it. */
+.layout-post__grid[data-baseline] {
+  background: repeating-linear-gradient(to bottom, var(--color-white) 0 calc(var(--b) - 1px), #a8a8a8 calc(var(--b) - 1px) var(--b));
+}
+
 .blog-article .layout-post__grid .prose {
   position: relative;
   /* --base-body: where a body line's baseline is, measured by lib/layout/postBaseline.ts; the fallback is Gothic A1's large-size fraction */

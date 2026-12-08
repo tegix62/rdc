@@ -150,6 +150,33 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
   check(`${name}: the pixels agree: each capital H stands on its probe's baseline (within 1px)`, hs.length === 4 && worstInk <= 1, `worst ${worstInk.toFixed(2)}px`)
 }
 
+/* the overlay Chris can check by eye (?baseline): the lines drawn are where the text's baselines are */
+tab = await fresh()
+await tab.route('http://post.local/**', (r) => r.fulfill({contentType: 'text/html', body: page(1104)}))
+await tab.goto('http://post.local/blog/x?baseline')
+await tab.evaluate(() => Promise.all(["400 18px 'Gothic A1'", "700 18px 'Inter Tight Variable'"].map((f) => document.fonts.load(f))).then(() => document.fonts.ready))
+await tab.addScriptTag({content: fitJs})
+await tab.evaluate(() => { window.fitPostPage(); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))) })
+check('?baseline turns the overlay on', await tab.evaluate(() => document.querySelector('.layout-post__grid').hasAttribute('data-baseline')))
+const ov = await tab.evaluate(() => {
+  const g = document.querySelector('.layout-post__grid'); const gr = g.getBoundingClientRect(); const u = gr.width / 58
+  const ys = []
+  for (const el of g.querySelectorAll('.prose :is(p, h2, li)')) { const s = document.createElement('i'); s.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'; el.prepend(s); ys.push(s.getBoundingClientRect().bottom); s.remove() }
+  return {x: Math.round(gr.left + 29 * u), top: gr.top, h: gr.height, ys} // x: the gutter between the two columns, where nothing covers the lines
+})
+const strip = await tab.screenshot({clip: {x: ov.x, y: Math.floor(ov.top), width: 1, height: Math.floor(ov.h)}})
+const lineRows = await tab.evaluate(async (b64) => {
+  const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode()
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0)
+  const d = g.getImageData(0, 0, 1, im.height).data; const rows = []
+  for (let y = 0; y < im.height; y++) if (d[y * 4] < 200) rows.push(y)
+  return rows
+}, strip.toString('base64'))
+const top = Math.floor(ov.top)
+const onLine = ov.ys.map((y) => Math.min(...lineRows.map((r) => Math.abs(top + r + 1 - y))))
+check('the overlay draws lines (one a baseline apart)', lineRows.length > 50, `${lineRows.length} rows`)
+check('every text baseline sits on a drawn line, measured in the screen\'s pixels (within 1px)', onLine.length >= 8 && Math.max(...onLine) <= 1, `worst ${Math.max(...onLine).toFixed(2)}px`)
+
 await tab.setContent(page(800))
 check('under 55rem the post is stacked, as on a phone', (await tab.evaluate(() => getComputedStyle(document.querySelector('.layout-post__grid')).display)) === 'block')
 

@@ -3,7 +3,7 @@
   Usage: node scripts/test-rooms-notify.mjs
 */
 import {checker} from './lib/fake-d1.mjs'
-import {notifyChris} from '../src/lib/rooms/notify.ts'
+import {notifyChris, subjectFor} from '../src/lib/rooms/notify.ts'
 const {check, done} = checker()
 const env = {RESEND_API_KEY: 'k', CONTACT_NOTIFY_EMAIL: 'chris@rumeaudesign.co'}
 const calls = []
@@ -29,4 +29,5 @@ check('network error -> no throw', !threw)
 calls.length = 0
 await notifyChris({fetch, env: {CONTACT_NOTIFY_EMAIL: 'c@x'}}, {...base, type: 'note', body: 'x'})
 check('missing RESEND_API_KEY -> no fetch', calls.length === 0)
+check('answered subject', subjectFor({type: 'answered', company: 'Halfmoon Coffee', slug: 'x', person: 'Jordan', answer: 'no'}) === 'Halfmoon Coffee: Jordan answered no')
 done()

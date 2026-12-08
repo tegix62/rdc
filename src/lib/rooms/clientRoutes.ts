@@ -208,7 +208,7 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
 
   if (request.method !== 'POST' || arg) return DENIED();
   const allowed = status === 'active' || ((route === 'referral' || route === 'feedback') && status === 'closed');
-  if (!['notes', 'picks', 'confirm', 'referral', 'feedback'].includes(route ?? '')) return DENIED();
+  if (!['notes', 'picks', 'confirm', 'answer', 'referral', 'feedback'].includes(route ?? '')) return DENIED();
   if (!allowed) return json(403, {error: 'This room is read-only.'});
   const body = await readJson(request);
   if (!body || typeof body !== 'object') return json(400, {error: 'Expected JSON.'});
@@ -234,6 +234,18 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
     if (r !== 'ok') return json(409, {error: r === 'already' ? 'Already confirmed.' : 'This decision has a newer version.'});
     const n = (await S.listNotes(db, room.id)).find((x) => x.id === body.noteId);
     notify({type: 'confirmed', body: n?.body});
+    return json(200, {ok: true});
+  }
+  if (route === 'answer') {
+    if (!Number.isInteger(body.noteId)) return json(400, {error: 'noteId required.'});
+    if (body.answer !== 'yes' && body.answer !== 'no' && body.answer !== null) return json(400, {error: 'answer is yes, no or null.'});
+    // A question on a draft update is Chris's alone until he publishes it.
+    const n = (await S.listNotes(db, room.id)).find((x) => x.id === body.noteId);
+    if (n?.update_id != null && (await S.getUpdate(db, n.update_id))?.status !== 'published') return json(404, {error: 'Nothing to answer.'});
+    const r = await S.answerQuestion(db, body.noteId, person.id, body.answer, now);
+    if (r === 'not-a-question') return json(404, {error: 'Nothing to answer.'});
+    if (r !== 'ok') return json(409, {error: r === 'locked' ? 'This question is settled.' : 'This question has a newer version.'});
+    if (body.answer) notify({type: 'answered', body: n?.body, answer: body.answer});
     return json(200, {ok: true});
   }
   if (route === 'referral') {

@@ -144,6 +144,9 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
           kind,
           caption: form.get('caption') ? String(form.get('caption')) : undefined,
           url: form.get('url') ? String(form.get('url')) : undefined,
+          updateId: form.get('updateId') ? Number(form.get('updateId')) : undefined,
+          width: form.get('width') ? Number(form.get('width')) : undefined,
+          height: form.get('height') ? Number(form.get('height')) : undefined,
         };
         // Validate before storing anything, so a refused upload leaves no orphan files.
         if ((kind === 'sketch' || kind === 'image') && !(original instanceof File && client instanceof File)) return json(400, {error: `${kind} needs an original and a client version`});
@@ -158,7 +161,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         if (m === 'GET') return json(200, await S.listNotes(db, room.id));
         if (m === 'POST') {
           const b = await body();
-          return json(200, await S.addNote(db, room.id, {kind: b.kind, source: b.source, body: b.body, phaseId: b.phaseId, itemNumbers: b.itemNumbers}, now));
+          return json(200, await S.addNote(db, room.id, {kind: b.kind, source: b.source, body: b.body, phaseId: b.phaseId, itemNumbers: b.itemNumbers, updateId: b.updateId, isQuestion: !!b.isQuestion}, now));
         }
       }
       if (sub === 'arena' && m === 'POST') {
@@ -169,6 +172,13 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         if (p[3] === 'anchors') {
           await setAnchors(db, room.id, (await body()).blockIds || []);
           return json(200, await listBoard(db, room.id));
+        }
+      }
+      if (sub === 'updates') {
+        if (m === 'GET') return json(200, await S.listUpdates(db, room.id, {publishedOnly: false}));
+        if (m === 'POST') {
+          const b = await body();
+          return json(200, await S.createUpdate(db, room.id, {phaseId: b.phaseId, dateLabel: b.dateLabel}, now));
         }
       }
       if (sub === 'referrals' && m === 'GET') return json(200, await S.listReferrals(db, room.id));
@@ -202,8 +212,28 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         return new Response(obj.body, {headers: {...h, 'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream', 'Cache-Control': 'no-store'}});
       }
     }
+    if (p[0] === 'updates' && p.length >= 2) {
+      const u = await S.getUpdate(db, id(p[1]));
+      if (!u) return json(404, {error: 'No such update.'});
+      if (p.length === 2 && m === 'PATCH') {
+        await S.editUpdate(db, u.id, await body());
+        return json(200, await S.getUpdate(db, u.id));
+      }
+      if (p[2] === 'publish' && m === 'POST') {
+        await S.publishUpdate(db, u.id, now);
+        return json(200, await S.getUpdate(db, u.id));
+      }
+    }
+    if (p[0] === 'items' && p[2] === 'update' && m === 'POST') {
+      await S.setItemUpdate(db, id(p[1]), (await body()).updateId ?? null);
+      return json(200, {ok: true});
+    }
     if (p[0] === 'notes' && p.length === 3 && m === 'POST') {
       const b = await body();
+      if (p[2] === 'update') {
+        await S.setNoteUpdate(db, id(p[1]), b.updateId ?? null);
+        return json(200, {ok: true});
+      }
       if (p[2] === 'supersede') return json(200, await S.supersedeNote(db, id(p[1]), {body: b.body, scopeNote: b.scopeNote}, now));
       if (p[2] === 'scope') {
         await S.markOutsideScope(db, id(p[1]), b.scopeNote);

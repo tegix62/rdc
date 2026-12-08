@@ -7,13 +7,14 @@
   the email carries no token - Chris opens rooms from Studio, not by link.
 */
 export type RoomEvent = {
-  type: 'room-opened' | 'phase-opened' | 'note' | 'confirmed' | 'referral' | 'feedback';
+  type: 'room-opened' | 'phase-opened' | 'note' | 'confirmed' | 'referral' | 'feedback' | 'answered';
   company: string;
   slug: string;
   person: string;
   phase?: string;
   body?: string;
   itemNumbers?: number[];
+  answer?: 'yes' | 'no';
 };
 
 export type NotifyEnv = {RESEND_API_KEY?: string; CONTACT_NOTIFY_EMAIL?: string; CONTACT_FROM_EMAIL?: string};
@@ -26,6 +27,7 @@ export function subjectFor(e: RoomEvent): string {
     confirmed: `${e.person} confirmed a decision`,
     referral: `referral from ${e.person}`,
     feedback: `private feedback from ${e.person}`,
+    answered: `${e.person} answered ${e.answer === 'yes' ? 'yes' : 'no'}`,
   }[e.type];
   return `${e.company}: ${what}`;
 }

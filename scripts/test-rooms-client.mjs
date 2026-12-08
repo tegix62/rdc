@@ -122,7 +122,29 @@ check('confirm again -> 409', (await call('/for/halfmoon-coffee/confirm', {cooki
 check('POST picks on a visible item', (await call('/for/halfmoon-coffee/picks', {cookie, method: 'POST', body: {number: 2}})).status === 200)
 check('POST picks on an upcoming item -> 404', (await call('/for/halfmoon-coffee/picks', {cookie, method: 'POST', body: {number: upcoming.number}})).status === 404)
 
+// ---- Room decks: Yes / No answers, updates in room.json ----
+const upd = await S.createUpdate(db, A.id, {phaseId: phases[0].id}, now)
+const draftUpd = await S.createUpdate(db, A.id, {phaseId: phases[0].id}, now)
+const question = await S.addNote(db, A.id, {kind: 'decision', source: 'call', body: 'Should the half-moon be its own separate badge, apart from the name?', isQuestion: true, updateId: upd.id}, now)
+const draftQ = await S.addNote(db, A.id, {kind: 'decision', source: 'call', body: 'Draft question?', isQuestion: true, updateId: draftUpd.id}, now)
+await S.publishUpdate(db, upd.id, now)
+const bq = await S.addNote(db, B.id, {kind: 'decision', source: 'call', body: 'B question?', isQuestion: true}, now)
+const answer = (noteId, a) => call('/for/halfmoon-coffee/answer', {cookie, method: 'POST', body: {noteId, answer: a}})
+emails.length = 0
+check('answer yes -> 200 and emails Chris', (await answer(question.id, 'yes')).status === 200 && emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan answered yes'))
+emails.length = 0
+check('answer clear -> 200, no email', (await answer(question.id, null)).status === 200 && emails.length === 0)
+check('answer "maybe" -> 400', (await answer(question.id, 'maybe')).status === 400)
+check('answer with no noteId -> 400', (await call('/for/halfmoon-coffee/answer', {cookie, method: 'POST', body: {answer: 'yes'}})).status === 400)
+check("answer another room's question -> 404", (await answer(bq.id, 'yes')).status === 404)
+check('answer a question on a draft update -> 404', (await answer(draftQ.id, 'yes')).status === 404)
+const rj = await (await call('/for/halfmoon-coffee/room.json', {cookie})).json()
+check('room.json carries updates and labels', rj.updates.length === 1 && rj.updates[0].questions[0].id === question.id && rj.labels.yes === 'Yes' && rj.deck.lattice === 'six')
+await S.setNoteStatus(db, question.id, 'addressed')
+check('answer locked -> 409', (await answer(question.id, 'no')).status === 409)
+
 await S.setRoomStatus(db, A.id, 'closed', now)
+check('closed: answer -> 403', (await answer(question.id, 'yes')).status === 403)
 const closed = await (await call('/for/halfmoon-coffee/room.json', {cookie})).json()
 check('closed: no board, no loom items, canWrite false', !closed.board && closed.canWrite === false && !JSON.stringify(closed).includes('loom.com'))
 check('closed: files listed', closed.files?.length === 1)

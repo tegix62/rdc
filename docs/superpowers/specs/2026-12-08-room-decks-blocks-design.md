@@ -101,11 +101,16 @@ studies, post layouts as room setups, one print / PDF path).
   seeds on each lattice, the Layouts tool's dealt layouts). After the move they
   must come out identical. Six and Rail already have the same numbers in both
   (Rail: 4, 12, 8, 8, 8, 8).
-- **Deliberate changes are opt-in, judged by Chris.** Rooms do not follow the
-  whole-baseline rule posts follow; bringing them onto it changes their spacing.
-  It is its own step, shown to Chris as before / after pages; published rooms
-  move only if he chooses. Any step that makes layouts worse is reverted or its
-  rule adjusted, judged by Chris by eye (nothing scores layouts).
+- **Deliberate changes are judged by Chris.** Any step that makes layouts
+  worse is reverted or its rule adjusted, judged by Chris by eye (nothing
+  scores layouts).
+- **Whole baselines in every room (decided 8 Dec).** Rooms follow the
+  whole-baseline rule posts follow: every line of text sits on a half-unit
+  baseline. Chris saw before / after pages and chose it for all rooms, not as
+  an option; no room had been made yet, so nothing published moves. Text only
+  ever moves down to its next baseline, so the text-height estimates count
+  that drop and dealt pages still never spill. Sketches, video and boxes keep
+  their places. Goldens are recorded afresh for this change on purpose.
 - **Gerstner.** The lattice called "Mobile" in the Layouts tool is renamed
   **Gerstner** (after Karl Gerstner) wherever Chris sees it; its stored id stays
   `mobile` so kept layouts still load. Rooms can use it once the deck's dealer
@@ -209,10 +214,13 @@ the fixed order in code. Layout rules inside a page are unchanged.
   so it moves with that block when Chris reorders. Blocks (or parts) on hand pages are left out of the dealt flow; dealt
   pages before and after keep dealing, and Deal / Reshape / Lock act only on
   dealt pages.
-- **Overflow:** text that does not fit its box, or sketches that do not fit,
-  are marked in the tool. Sketches that do not fit continue in the dealt flow
-  (the box shows the first ones). Text overflow blocks **Publish** for that
-  update until fixed.
+- **Too much, too little (decided 8 Dec).** Nothing blocks Publish. Text
+  that does not fit its box keeps going: the rest continues on a page right
+  after, dealt like any other page, and the tool marks the box "continues".
+  Sketches that do not fit continue the same way (the box shows the first
+  ones). A text box taller than its text shrinks to the text, to the baseline
+  below its last line. Dealt pages already work this way: words split across
+  pages and sets continue.
 - Stored in `layout_json.hand: {key: {after, boxes: [{block, part?, x, y, w,
   h}]}}`, in deck units.
 - The client page renders hand pages with the same renderer as dealt pages.
@@ -230,7 +238,7 @@ every room of that template has them; a room can also keep its own.
   hand pages, with content stripped to positions) to the template.
 - Reliable: a setup with no hand pages deals the same way for the same seed;
   hand pages in a setup keep their boxes, filled with the new update's content
-  and checked for overflow.
+  and what does not fit continues on a following page.
 
 ### 6. Phases
 
@@ -278,15 +286,15 @@ sizes). The rest becomes:
 
 - **3·0. Shared foundation.** Record both engines' output, move the deck onto
   the shared lattices and box format, prove identical output, rename Mobile to
-  Gerstner. Then, separately and opt-in, the baseline step with before / after
-  pages for Chris.
+  Gerstner. Then the baseline step: every room onto whole baselines (Chris
+  chose it from before / after pages, 8 Dec).
 
 - **3a. Blocks and running order.** Block model, suggestions, chrome words,
   room and update running order, new page / own page, the dealer following the
   order, phases add / remove, setups without hand pages, composer A with the
   block list (after its mockup round), Words panel.
 - **3b. Hand-made pages.** Take over / Give back, box editing on the deck
-  frame, hand pages in the sequence and in setups, overflow check on publish
+  frame, hand pages in the sequence and in setups, overflow continues on a following page
   (after its mockup round).
 
 Each ends green in CI with three-engine browser checks, as the deck spec's

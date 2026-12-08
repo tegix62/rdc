@@ -1,0 +1,102 @@
+/*
+  functions/api/rooms-admin/[[path]].ts: refuses everything without a valid
+  Cloudflare Access identity; with one, drives the store. JWTs are signed
+  here with a throwaway RS256 key served as the team's certs.
+  Usage: node scripts/test-rooms-admin.mjs
+*/
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {mkdir} from 'node:fs/promises'
+import {build} from 'esbuild'
+import {fakeD1, memBucket, checker} from './lib/fake-d1.mjs'
+import * as S from '../src/lib/rooms/store.ts'
+const {check, done} = checker()
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+const outdir = path.join(root, 'node_modules', '.cache', 'rooms-admin-test')
+await mkdir(outdir, {recursive: true})
+const outfile = path.join(outdir, 'admin.mjs')
+await build({entryPoints: [path.join(root, 'functions/api/rooms-admin/[[path]].ts')], outfile, bundle: true, format: 'esm', platform: 'neutral', logLevel: 'error'})
+const {onRequest} = await import(outfile)
+
+const alg = {name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256'}
+const good = await crypto.subtle.generateKey(alg, true, ['sign', 'verify'])
+const evil = await crypto.subtle.generateKey(alg, true, ['sign', 'verify'])
+const jwk = {...(await crypto.subtle.exportKey('jwk', good.publicKey)), kid: 'k1', alg: 'RS256', use: 'sig'}
+const b64u = (b) => Buffer.from(b).toString('base64url')
+async function jwt(claims, key = good.privateKey, kid = 'k1') {
+  const h = b64u(JSON.stringify({alg: 'RS256', kid, typ: 'JWT'}))
+  const p = b64u(JSON.stringify(claims))
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(`${h}.${p}`))
+  return `${h}.${p}.${b64u(sig)}`
+}
+const nowS = Math.floor(Date.now() / 1000)
+const claims = {aud: ['aud-tag'], email: 'chris@rumeaudesign.co', exp: nowS + 600, iat: nowS}
+globalThis.fetch = async (url) => {
+  if (String(url) === 'https://team.cloudflareaccess.com/cdn-cgi/access/certs') return Response.json({keys: [jwk]})
+  return new Response('no', {status: 503})
+}
+const db = fakeD1()
+const bucket = memBucket()
+const env = {DB: db, ROOMS_BUCKET: bucket, ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.com', ACCESS_AUD: 'aud-tag', ARENA_TOKEN: 't'}
+async function call(p, {token, method = 'GET', body, form, origin} = {}) {
+  const headers = {}
+  if (token) headers['Cf-Access-Jwt-Assertion'] = token
+  const o = origin === undefined && method !== 'GET' && method !== 'OPTIONS' ? 'https://rumeau-design-co.sanity.studio' : origin
+  if (o) headers.origin = o
+  if (body) headers['content-type'] = 'application/json'
+  return onRequest({request: new Request(`https://rumeaudesign.co/api/rooms-admin${p}`, {method, headers, body: form ?? (body ? JSON.stringify(body) : undefined)}), env, waitUntil: () => {}})
+}
+const T = await jwt(claims)
+check('no JWT -> 401', (await call('/rooms')).status === 401)
+check('JWT signed by another key -> 401', (await call('/rooms', {token: await jwt(claims, evil.privateKey)})).status === 401)
+check('wrong aud -> 401', (await call('/rooms', {token: await jwt({...claims, aud: ['other']})})).status === 401)
+check('expired -> 401', (await call('/rooms', {token: await jwt({...claims, exp: nowS - 10})})).status === 401)
+check('garbage token -> 401', (await call('/rooms', {token: 'a.b.c'})).status === 401)
+
+const created = await call('/rooms', {token: T, method: 'POST', body: {slug: 'halfmoon-coffee', company: 'Halfmoon Coffee', templateName: 'Brand identity', status: 'active'}})
+const room = await created.json()
+check('create room', created.status === 200 && room.slug === 'halfmoon-coffee')
+check('bad slug -> 400', (await call('/rooms', {token: T, method: 'POST', body: {slug: 'Bad', company: 'x', templateName: 'Brand identity'}})).status === 400)
+const pr = await (await call(`/rooms/${room.id}/people`, {token: T, method: 'POST', body: {name: 'Jordan', email: 'j@x.co'}})).json()
+check('add person returns a link with ?k=', /^https:\/\/rumeaudesign\.co\/for\/halfmoon-coffee\?k=[A-Za-z0-9_-]{40,}$/.test(pr.link))
+const phases = await S.listPhases(db, room.id)
+const fd = new FormData()
+fd.set('kind', 'sketch'); fd.set('phaseId', String(phases[0].id)); fd.set('caption', 'Seal')
+fd.set('original', new File(['ORIG'], 'seal.png', {type: 'image/png'}))
+fd.set('client', new File(['CLIENT'], 'seal.jpg', {type: 'image/jpeg'}))
+const up = await call(`/rooms/${room.id}/items`, {token: T, method: 'POST', form: fd})
+const item = await up.json()
+check('upload sketch -> item number 1', up.status === 200 && item.number === 1)
+const keys = [...bucket.store.keys()]
+check('both objects stored under rooms/<id>/o and /c', keys.some((k) => k.startsWith(`rooms/${room.id}/o/`) && k.endsWith('.png')) && keys.some((k) => k.startsWith(`rooms/${room.id}/c/`) && k.endsWith('.jpg')))
+check('upload response carries no R2 keys', !JSON.stringify(item).includes('_key'))
+const orig = await call(`/items/${item.id}/original`, {token: T})
+check('Chris can fetch the original', (await orig.text()) === 'ORIG')
+const fd2 = new FormData(); fd2.set('kind', 'sketch'); fd2.set('phaseId', String(phases[0].id)); fd2.set('original', new File(['x'], 'x.png'))
+check('sketch without client version -> 400', (await call(`/rooms/${room.id}/items`, {token: T, method: 'POST', form: fd2})).status === 400)
+const note = await (await call(`/rooms/${room.id}/notes`, {token: T, method: 'POST', body: {kind: 'decision', source: 'text', body: 'Direction B'}})).json()
+check('log a decision from text', note.kind === 'decision' && note.source === 'text')
+await call(`/rooms/${room.id}/phases/${phases[1].id}/current`, {token: T, method: 'POST'})
+const list = await (await call('/rooms', {token: T})).json()
+check('GET /rooms includes round count', list[0].rounds === 2)
+const cors = await call('/rooms', {token: T, origin: 'https://rumeau-design-co.sanity.studio'})
+check('CORS for the Studio origin, with credentials', cors.headers.get('access-control-allow-origin') === 'https://rumeau-design-co.sanity.studio' && cors.headers.get('access-control-allow-credentials') === 'true')
+const evilOrigin = await call('/rooms', {token: T, origin: 'https://evil.example'})
+check('no CORS for other origins', !evilOrigin.headers.get('access-control-allow-origin'))
+const pre = await call('/rooms', {method: 'OPTIONS', origin: 'https://rumeau-design-co.sanity.studio'})
+check('preflight answered without a JWT', pre.status === 204)
+check('admin responses never set a cookie', !cors.headers.get('set-cookie') && !created.headers.get('set-cookie'))
+const patched = await call(`/rooms/${room.id}`, {token: T, method: 'PATCH', body: {scope_revisions: 'Two rounds of refinement'}})
+check('PATCH room scope', patched.status === 200 && (await S.getRoom(db, room.id)).scope_revisions === 'Two rounds of refinement')
+check('PATCH unknown field -> 400', (await call(`/rooms/${room.id}`, {token: T, method: 'PATCH', body: {next_number: 1}})).status === 400)
+check('revoke person', (await call(`/people/${pr.person.id}/revoke`, {token: T, method: 'POST'})).status === 200 && (await S.listPeople(db, room.id))[0].revoked === 1)
+check('templates list', (await (await call('/templates', {token: T})).json()).some((t) => t.name === 'Video'))
+check('settings disclaimer', (await (await call('/settings/disclaimer', {token: T})).json()).value.startsWith('Internal deliverable.'))
+const r2 = await S.createRoom(db, {slug: 'csrf-co', company: 'C', templateName: 'Brand identity', status: 'active'}, new Date().toISOString())
+const {person: victim} = await S.addPerson(db, r2.id, {name: 'V'}, new Date().toISOString())
+check('POST with no Origin -> 403', (await call(`/people/${victim.id}/revoke`, {token: T, method: 'POST', origin: null})).status === 403)
+check('POST from a foreign Origin -> 403', (await call(`/people/${victim.id}/revoke`, {token: T, method: 'POST', origin: 'https://evil.example'})).status === 403)
+check('refused POSTs changed nothing', (await S.listPeople(db, r2.id))[0].revoked === 0)
+check('revoke of a missing person -> 404', (await call('/people/99999/revoke', {token: T, method: 'POST'})).status === 404)
+check('unknown route -> 404', (await call('/nope', {token: T})).status === 404)
+done()

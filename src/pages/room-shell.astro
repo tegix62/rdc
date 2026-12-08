@@ -1,0 +1,27 @@
+---
+/*
+  THE CLIENT ROOM PAGE, EMPTY.
+
+  /for/<company> is served by a Pages Function (functions/for/[[path]].ts):
+  after the visitor's personal link checks out, it returns THIS page's built
+  HTML, and the script below fetches /for/<company>/room.json and draws the
+  room. So no room content is ever in the static build (rooms spec), and the
+  room still wears the site's own nav, type and footer.
+
+  Opened directly at /room-shell it shows nothing but "Loading" and then
+  "This link isn't valid." - there is no data to fetch. Not in the sitemap,
+  noindex, no tracker (Layout's privatePage).
+*/
+import Layout from '../layouts/Layout.astro';
+import '../styles/room.css';
+---
+
+<Layout title="Your room" description="A private project room." privatePage>
+  <div class="room" id="room" data-sanity-project="8337vjtf" data-sanity-dataset="production">
+    <div class="room-deadend">Loading…</div>
+  </div>
+  <script>
+    import {startRoom} from '../scripts/room/room';
+    startRoom(document.getElementById('room')!);
+  </script>
+</Layout>

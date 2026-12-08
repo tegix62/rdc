@@ -1,0 +1,72 @@
+# Client rooms — one-time setup
+
+Client rooms (`rumeaudesign.co/for/<company>`) run on Cloudflare, next to the
+contact form. The code is in place; these steps are the parts only you can do
+in the Cloudflare dashboard. Until they're done, `/for/...` links just say
+"This link isn't valid." and nothing else changes on the site.
+
+Design: `docs/superpowers/specs/2026-12-03-client-rooms-design.md`.
+
+## 1. A private bucket for room files
+
+Sketches, finals and moodboard copies live here. It must **not** be public:
+the site streams files to invited clients itself.
+
+1. Cloudflare dashboard → **R2** → **Create bucket**. Name: `rdc-rooms`.
+2. Leave **Public access** off. Don't connect a custom domain.
+3. **Workers & Pages** → the site's Pages project → **Settings** →
+   **Bindings** → **Add** → **R2 bucket**. Variable name `ROOMS_BUCKET`,
+   bucket `rdc-rooms`. Do this for **Production** (and Preview if you want to
+   try rooms on the preview site).
+
+## 2. The rooms tables
+
+Same database as enquiries (`rdc-enquiries`, already bound as `DB`). From the
+repo folder:
+
+```
+npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms.sql
+```
+
+Safe to run again later; it only adds what's missing.
+
+## 3. Your Are.na token (for private moodboards)
+
+1. Are.na → **Settings** → **Applications** / developer access → create a
+   personal access token.
+2. Pages project → **Settings** → **Variables and Secrets** → **Add** →
+   type **Secret**, name `ARENA_TOKEN`, paste the token.
+
+Without it, rooms still work; the moodboard just stays empty.
+
+## 4. Lock the admin side to your login (Cloudflare Access)
+
+The Studio Rooms tool (stage 2) talks to `/api/rooms-admin/...`. Cloudflare
+Access makes sure only you can.
+
+1. Dashboard → **Zero Trust** → **Access** → **Applications** → **Add an
+   application** → **Self-hosted**.
+2. Domain: `rumeaudesign.co`, path `api/rooms-admin`. (Add the preview domain
+   as a second destination if you use rooms there.)
+3. Policy: **Allow**, include **Emails** → your email only.
+4. Under **Advanced settings** → **CORS**: allow origin
+   `https://rumeau-design-co.sanity.studio` (and `http://localhost:3333` if
+   you run Studio locally), allow credentials, allow methods
+   GET, POST, PATCH, PUT, DELETE, OPTIONS. Under **Cookie settings** set
+   **SameSite** to **None**.
+5. Save, then copy the application's **Audience (AUD) tag**.
+6. Pages project → **Variables and Secrets** → add:
+   - `ACCESS_AUD` = the AUD tag
+   - `ACCESS_TEAM_DOMAIN` = your team domain, e.g. `yourteam.cloudflareaccess.com`
+     (Zero Trust → Settings → Custom pages shows it)
+
+## 5. Email
+
+Room notifications use the contact form's settings (`RESEND_API_KEY`,
+`CONTACT_NOTIFY_EMAIL`, `CONTACT_FROM_EMAIL`). Nothing new to add.
+
+## Check it worked
+
+After a deploy, open `https://rumeaudesign.co/api/rooms-admin/rooms` in your
+browser: Access should ask you to sign in, then show `[]`. A private window
+that isn't signed in should never get past Access.

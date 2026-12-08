@@ -1,0 +1,237 @@
+/*
+  THE ADMIN SIDE OF ROOMS: WHAT STAGE 2'S STUDIO TOOL CALLS.
+
+  Every route requires a verified Cloudflare Access identity (adminAuth.ts).
+  Each is a thin call into store.ts / arena.ts; rules live there. Responses
+  carry no R2 keys except where Chris asks for an original by item id.
+  CORS is open only to the hosted Studio and local Studio, with
+  credentials, because Access's own cookie has to ride along.
+*/
+import {verifyAccess} from './adminAuth.ts';
+import {setAnchors, syncArena, listBoard, type BucketLike} from './arena.ts';
+import * as S from './store.ts';
+
+export interface AdminDeps {
+  db: S.D1Like;
+  bucket: BucketLike;
+  fetch: typeof fetch;
+  env: {ACCESS_TEAM_DOMAIN?: string; ACCESS_AUD?: string; ARENA_TOKEN?: string};
+  now: string;
+}
+
+const ORIGINS = ['https://rumeau-design-co.sanity.studio', 'http://localhost:3333'];
+const SITE = 'https://rumeaudesign.co';
+
+function cors(request: Request): Record<string, string> {
+  const o = request.headers.get('origin');
+  if (!o || !ORIGINS.includes(o)) return {};
+  return {
+    'Access-Control-Allow-Origin': o,
+    'Access-Control-Allow-Credentials': 'true',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  };
+}
+
+const stripKeys = (item: any) => {
+  if (!item) return item;
+  const {original_key, client_key, ...rest} = item;
+  return {...rest, hasOriginal: !!original_key, hasClient: !!client_key};
+};
+
+const extOf = (f: File) => {
+  const m = f.name.match(/\.([a-z0-9]{1,8})$/i);
+  return m ? m[1].toLowerCase() : 'bin';
+};
+
+async function putFile(bucket: BucketLike, roomId: number, which: 'o' | 'c', f: File): Promise<string> {
+  const key = `rooms/${roomId}/${which}/${crypto.randomUUID()}.${extOf(f)}`;
+  await bucket.put(key, new Uint8Array(await f.arrayBuffer()), {httpMetadata: {contentType: f.type || 'application/octet-stream'}});
+  return key;
+}
+
+export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Response> {
+  const h = cors(request);
+  const json = (status: number, body: unknown) => Response.json(body, {status, headers: {...h, 'Cache-Control': 'no-store'}});
+  if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: h});
+  // Cross-site request forgery: Access attaches Chris's identity to ANY
+  // request carrying its cookie (SameSite=None, so Studio can call this), so
+  // a page he visits could fire writes here. Browsers always send Origin on
+  // cross-origin writes; only Studio's is accepted.
+  if (request.method !== 'GET' && !ORIGINS.includes(request.headers.get('origin') || '')) {
+    return json(403, {error: 'Writes are accepted only from Studio.'});
+  }
+
+  const who = await verifyAccess(request, {fetch: deps.fetch, teamDomain: deps.env.ACCESS_TEAM_DOMAIN, aud: deps.env.ACCESS_AUD, now: Date.parse(deps.now)});
+  if (!who) return json(401, {error: 'Sign in through Cloudflare Access.'});
+
+  const {db, bucket, now} = deps;
+  const p = new URL(request.url).pathname.replace(/^\/api\/rooms-admin\/?/, '').split('/').filter(Boolean);
+  const m = request.method;
+  const id = (s?: string) => (s && /^\d+$/.test(s) ? Number(s) : NaN);
+  const body = async () => {
+    try {
+      return await request.json();
+    } catch {
+      return {};
+    }
+  };
+  const roomOr404 = async (rid: number) => (Number.isNaN(rid) ? null : S.getRoom(db, rid));
+
+  try {
+    // /rooms
+    if (p[0] === 'rooms' && p.length === 1) {
+      if (m === 'GET') {
+        const rooms = await S.listRooms(db);
+        const out = [];
+        for (const r of rooms) {
+          const phases = await S.listPhases(db, r.id);
+          out.push({...r, rounds: phases.filter((x) => x.status !== 'upcoming').length});
+        }
+        return json(200, out);
+      }
+      if (m === 'POST') {
+        const b = await body();
+        return json(200, await S.createRoom(db, {slug: b.slug, company: b.company, templateName: b.templateName || 'Brand identity', status: b.status}, now));
+      }
+    }
+    if (p[0] === 'rooms' && p.length >= 2) {
+      const room = await roomOr404(id(p[1]));
+      if (!room) return json(404, {error: 'No such room.'});
+      const sub = p[2];
+      if (!sub) {
+        if (m === 'GET') {
+          const [people, phases, items, notes, board] = await Promise.all([
+            S.listPeople(db, room.id), S.listPhases(db, room.id), S.listItems(db, room.id), S.listNotes(db, room.id), listBoard(db, room.id),
+          ]);
+          return json(200, {room, people: people.map(({token_hash, ...x}) => x), phases, items: items.map(stripKeys), notes, board});
+        }
+        if (m === 'PATCH') {
+          await S.updateRoom(db, room.id, await body());
+          return json(200, await S.getRoom(db, room.id));
+        }
+      }
+      if (sub === 'status' && m === 'POST') {
+        await S.setRoomStatus(db, room.id, (await body()).status, now);
+        return json(200, await S.getRoom(db, room.id));
+      }
+      if (sub === 'people' && m === 'POST') {
+        const b = await body();
+        const {person, token} = await S.addPerson(db, room.id, {name: b.name, email: b.email}, now);
+        const {token_hash, ...safe} = person;
+        return json(200, {person: safe, link: `${SITE}/for/${room.slug}?k=${token}`});
+      }
+      if (sub === 'phases') {
+        if (p.length === 3 && m === 'POST') return json(200, await S.addPhase(db, room.id, (await body()).name));
+        if (p[3] === 'order' && m === 'POST') {
+          await S.reorderPhases(db, room.id, (await body()).ids);
+          return json(200, await S.listPhases(db, room.id));
+        }
+        if (p[4] === 'current' && m === 'POST') {
+          await S.setCurrentPhase(db, room.id, id(p[3]), now);
+          return json(200, await S.listPhases(db, room.id));
+        }
+      }
+      if (sub === 'items' && m === 'POST') {
+        const form = await request.formData();
+        const kind = String(form.get('kind') || '') as S.ItemKind;
+        const original = form.get('original');
+        const client = form.get('client');
+        const input: any = {
+          phaseId: Number(form.get('phaseId')),
+          kind,
+          caption: form.get('caption') ? String(form.get('caption')) : undefined,
+          url: form.get('url') ? String(form.get('url')) : undefined,
+        };
+        // Validate before storing anything, so a refused upload leaves no orphan files.
+        if ((kind === 'sketch' || kind === 'image') && !(original instanceof File && client instanceof File)) return json(400, {error: `${kind} needs an original and a client version`});
+        if (kind === 'file' && !(original instanceof File)) return json(400, {error: 'file needs an original'});
+        // A final file without a caption is named after itself: the caption is its download name.
+        if (kind === 'file' && original instanceof File && !input.caption) input.caption = original.name.slice(0, 200);
+        if (original instanceof File) input.originalKey = await putFile(bucket, room.id, 'o', original);
+        if (client instanceof File) input.clientKey = await putFile(bucket, room.id, 'c', client);
+        return json(200, stripKeys(await S.addItem(db, room.id, input, now)));
+      }
+      if (sub === 'notes') {
+        if (m === 'GET') return json(200, await S.listNotes(db, room.id));
+        if (m === 'POST') {
+          const b = await body();
+          return json(200, await S.addNote(db, room.id, {kind: b.kind, source: b.source, body: b.body, phaseId: b.phaseId, itemNumbers: b.itemNumbers}, now));
+        }
+      }
+      if (sub === 'arena' && m === 'POST') {
+        if (p[3] === 'refresh') {
+          const r = await syncArena({db, bucket, fetch: deps.fetch, token: deps.env.ARENA_TOKEN || '', now}, {...room, arena_refreshed_at: null});
+          return json(200, {result: r, board: await listBoard(db, room.id)});
+        }
+        if (p[3] === 'anchors') {
+          await setAnchors(db, room.id, (await body()).blockIds || []);
+          return json(200, await listBoard(db, room.id));
+        }
+      }
+      if (sub === 'referrals' && m === 'GET') return json(200, await S.listReferrals(db, room.id));
+      if (sub === 'feedback' && m === 'GET') return json(200, await S.listFeedback(db, room.id));
+    }
+    if (p[0] === 'people' && p[2] === 'revoke' && m === 'POST') {
+      const r = await S.revokePerson(db, id(p[1]));
+      if (!r.meta?.changes) return json(404, {error: 'No such person.'});
+      return json(200, {ok: true});
+    }
+    if (p[0] === 'phases' && p.length === 2 && m === 'PATCH') {
+      await S.renamePhase(db, id(p[1]), (await body()).name);
+      return json(200, {ok: true});
+    }
+    if (p[0] === 'items' && p.length >= 2) {
+      const item = await S.getItem(db, id(p[1]));
+      if (!item) return json(404, {error: 'No such item.'});
+      if (p.length === 2 && m === 'DELETE') {
+        await S.deleteItem(db, item.id);
+        return json(200, {ok: true});
+      }
+      if (p[2] === 'client' && m === 'PUT') {
+        const client = (await request.formData()).get('client');
+        if (!(client instanceof File)) return json(400, {error: 'client file required'});
+        await S.replaceClientKey(db, item.id, await putFile(bucket, item.room_id, 'c', client));
+        return json(200, {ok: true});
+      }
+      if (p[2] === 'original' && m === 'GET') {
+        const obj = item.original_key ? await bucket.get(item.original_key) : null;
+        if (!obj) return json(404, {error: 'No original.'});
+        return new Response(obj.body, {headers: {...h, 'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream', 'Cache-Control': 'no-store'}});
+      }
+    }
+    if (p[0] === 'notes' && p.length === 3 && m === 'POST') {
+      const b = await body();
+      if (p[2] === 'supersede') return json(200, await S.supersedeNote(db, id(p[1]), {body: b.body, scopeNote: b.scopeNote}, now));
+      if (p[2] === 'scope') {
+        await S.markOutsideScope(db, id(p[1]), b.scopeNote);
+        return json(200, {ok: true});
+      }
+      if (p[2] === 'status') {
+        await S.setNoteStatus(db, id(p[1]), b.status);
+        return json(200, {ok: true});
+      }
+    }
+    if (p[0] === 'templates' && p.length === 1) {
+      if (m === 'GET') return json(200, await S.listTemplates(db));
+      if (m === 'POST') {
+        const b = await body();
+        await S.saveTemplate(db, b.name, b.phases);
+        return json(200, await S.listTemplates(db));
+      }
+    }
+    if (p[0] === 'settings' && p.length === 2) {
+      if (m === 'GET') return json(200, {key: p[1], value: await S.getSetting(db, p[1])});
+      if (m === 'PUT') {
+        await S.putSetting(db, p[1], String((await body()).value ?? ''));
+        return json(200, {ok: true});
+      }
+    }
+    return json(404, {error: 'No such route.'});
+  } catch (e: any) {
+    // store.ts refuses bad input by throwing; that is the client's mistake, not ours.
+    return json(400, {error: String(e?.message || e)});
+  }
+}

@@ -1,0 +1,80 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Rooms tool — mockup</title>
+<style>
+/* Studio Rooms tool. Chris's Studio style: hard edges, 1px boxes, opaque 1px
+   selection, compact, no pills; heavy bottom edge only on Publish-type keys. */
+*{box-sizing:border-box}body{margin:0;font:13px/1.4 -apple-system,'Inter',system-ui,sans-serif;color:#1a1a1a;background:#fff}
+.top{height:40px;border-bottom:1px solid #e5e5e5;display:flex;align-items:center;padding:0 12px;gap:16px;font-weight:600}
+.top span{font-weight:400;color:#666}
+.app{display:grid;grid-template-columns:220px 1fr;height:calc(100vh - 40px)}
+.list{border-right:1px solid #e5e5e5;overflow:auto}
+.list h4,.pane h4{margin:0;padding:8px 12px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#666;border-bottom:1px solid #e5e5e5;display:flex;justify-content:space-between}
+.row{padding:7px 12px;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;cursor:pointer}
+.row small{color:#666}
+.row.sel{outline:1px solid #002885;outline-offset:-1px}
+.btn{border:1px solid #1a1a1a;background:#fff;padding:3px 8px;font:inherit;font-size:12px;cursor:pointer}
+.btn.key{background:#002885;color:#fff;border-color:#002885;border-bottom:3px solid #001c5e}
+.main{display:grid;grid-template-rows:auto auto 1fr;overflow:hidden}
+.head{padding:10px 14px;border-bottom:1px solid #e5e5e5;display:flex;align-items:center;gap:10px}
+.head b{font-size:15px}.head .sp{flex:1}
+.status{border:1px solid #1a1a1a;padding:2px 6px;font-size:11px}
+.tabs{display:flex;border-bottom:1px solid #e5e5e5}
+.tabs div{padding:7px 12px;border-right:1px solid #e5e5e5;color:#666}
+.tabs .on{color:#1a1a1a;box-shadow:inset 0 -1px 0 #002885}
+.body{display:grid;grid-template-columns:200px 1fr 300px;overflow:hidden}
+.pane{border-right:1px solid #e5e5e5;overflow:auto}
+.ph{padding:6px 12px;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between}
+.ph.cur{outline:1px solid #002885;outline-offset:-1px}.ph.done{color:#666}
+.drop{margin:10px;border:1px dashed #999;padding:14px;text-align:center;color:#666}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:0 10px 10px}
+.t{aspect-ratio:1;background:#f4f4f4;border:1px solid #e5e5e5;position:relative}
+.t b{position:absolute;top:2px;left:4px;font-size:13px;color:#002885}
+.t i{position:absolute;bottom:2px;right:4px;font-style:normal;font-size:10px;color:#002885}
+.n{padding:8px 12px;border-bottom:1px solid #f0f0f0}
+.n .k{font-size:10px;font-weight:700;color:#002885;text-transform:uppercase}
+.n p{margin:2px 0}.n small{color:#666}
+.n .acts{display:flex;gap:4px;margin-top:4px}
+.log{padding:10px 12px;border-top:1px solid #e5e5e5}
+.log textarea{width:100%;height:54px;border:1px solid #e5e5e5;font:inherit;padding:6px}
+.log .opts{display:flex;gap:4px;margin:6px 0;flex-wrap:wrap}
+.opt{border:1px solid #e5e5e5;padding:2px 6px;font-size:11px}.opt.on{border-color:#1a1a1a}
+.wm{margin:0 10px 10px;font-size:11px;color:#666}
+</style></head><body>
+<div class="top">Rumeau Design Co <span>Studio</span><span style="margin-left:auto">Rooms</span></div>
+<div class="app">
+ <div class="list"><h4>Rooms <button class="btn">New room</button></h4>
+  <div class="row sel"><span>Halfmoon Coffee</span><small>Active · round 2</small></div>
+  <div class="row"><span>Northline Supply</span><small>Pitch</small></div>
+  <div class="row"><span>Two Point Oh</span><small>Closed</small></div>
+  <div class="row"><span>Gristle Records</span><small>Off</small></div>
+ </div>
+ <div class="main">
+  <div class="head"><b>Halfmoon Coffee</b><span class="status">Active</span><small style="color:#666">/for/halfmoon-coffee · Jordan opened Nov 19 · Sam not yet</small><span class="sp"></span><button class="btn">People &amp; links</button><button class="btn">Close room</button></div>
+  <div class="tabs"><div class="on">Phases &amp; items</div><div>Notes (5)</div><div>Moodboard</div><div>Scope</div><div>Review &amp; referrals</div><div>Settings</div></div>
+  <div class="body">
+   <div class="pane"><h4>Phases <button class="btn">+</button></h4>
+    <div class="ph done"><span>Moodboard &amp; discovery</span><small>done</small></div>
+    <div class="ph cur"><span>Rough sketches</span><small>current</small></div>
+    <div class="ph"><span>Directions</span><small></small></div>
+    <div class="ph"><span>Preliminary</span></div><div class="ph"><span>Refinement</span></div><div class="ph"><span>Vector</span></div><div class="ph"><span>Handoff</span></div>
+    <div style="padding:10px 12px"><button class="btn key">Make Directions current</button></div>
+   </div>
+   <div class="pane"><h4>Rough sketches · 24 items <span><button class="btn">Paste Loom link</button> <button class="btn">Add file</button></span></h4>
+    <div class="drop">Drop scans here — numbered 25 onward, watermarked and downsized for the client automatically</div>
+    <div class="grid">
+     <div class="t"><b>1</b></div><div class="t"><b>2</b></div><div class="t"><b>3</b></div><div class="t"><b>4</b><i>Jordan</i></div><div class="t"><b>5</b></div><div class="t"><b>6</b></div>
+     <div class="t"><b>7</b></div><div class="t"><b>8</b></div><div class="t"><b>9</b></div><div class="t"><b>10</b></div><div class="t"><b>11</b><i>Jordan</i></div><div class="t"><b>12</b></div>
+     <div class="t"><b>13</b></div><div class="t"><b>14</b></div><div class="t"><b>15</b></div><div class="t"><b>16</b></div><div class="t"><b>17</b><i>Jordan</i></div><div class="t"><b>18</b></div>
+    </div>
+    <div class="wm">Client sees: ≤1600px, watermark (stand-in until yours), disclaimer line.</div>
+   </div>
+   <div class="pane"><h4>Latest notes</h4>
+    <div class="n"><span class="k">Note · on page</span><p>Really into 4 and 11. Could 17 work as a cup sleeve?</p><small>Jordan · #4 #11 #17 · Nov 19</small><div class="acts"><button class="btn">Addressed</button><button class="btn">Outside scope…</button></div></div>
+    <div class="n"><span class="k">Decision · confirmed</span><p>Lead with roaster-tin era. No mascot.</p><small>Confirmed by Jordan · Nov 7</small><div class="acts"><button class="btn">New version…</button></div></div>
+    <div class="log"><b style="font-size:11px">Log what they said</b>
+     <div class="opts"><span class="opt on">Text</span><span class="opt">Email</span><span class="opt">Call</span><span style="width:8px"></span><span class="opt on">Note</span><span class="opt">Decision</span></div>
+     <textarea placeholder="Paste or type the feedback; #numbers link to items"></textarea>
+     <div style="margin-top:6px"><button class="btn">Add to ledger</button></div></div>
+   </div>
+  </div>
+ </div>
+</div></body></html>

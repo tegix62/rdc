@@ -4,7 +4,7 @@ import {arrangeTools} from '../lib/navTools'
 import {MISSING_ALT_QUERY} from '../tools/AltTextTool'
 
 /*
-  The top bar: four tools, renamed, with the alt-text backlog counted on its
+  The top bar: five tools, renamed, with the alt-text backlog counted on its
   button so it reads as a to-do (lib/navTools.ts decides the rest).
 
   Counted on load, and again when the Studio tab becomes visible after being

@@ -114,6 +114,17 @@ studies, post layouts as room setups, one print / PDF path).
   settled with Chris in a trial when that step comes.
 
 
+### 0a. Gather as a way to fill a set
+
+*Decided by Chris (8 Dec):* the page builder's gather (`src/lib/gather.ts`)
+becomes a fourth choice for **Inside a set**: dealt / grid / cluster /
+**gather**. It is a new choice, not a replacement for the cluster, so published
+rooms keep what they have, and **dealt** never picks it (the goldens stay
+identical). A gathered set is the gather's rows at rest: every row runs the
+full width, every sketch at its own shape, never cropped. On a desktop page the
+set fills its region with as many sketches as fit; the rest continue on the
+next page as sets already do. On the phone the same rows run the column width.
+
 ### 1. Blocks
 
 A **block** is one thing the client sees in an update, with its own wording.

@@ -735,7 +735,11 @@ main {
 }
 
 .layout-post__grid {
+  /* a line (3 baselines) is a whole number of pixels: WebKit cuts line heights down to whole pixels, which
+     would let every line slip a fraction off the grid. So --b is a third of a whole pixel count: under a
+     sixth of a pixel off half a unit, and the rows are made of --b too, so boxes stay on the baseline. */
   --b: calc(100cqw / var(--units) / 2);
+  --b: calc(round(nearest, 100cqw * 3 / var(--units) / 2, 1px) / 3);
   /* 18px when the grid is the full 1104px frame (LAYOUT_PX in postFlow.ts), scaling with it */
   font-size: calc(100cqw * 18 / 1104);
   display: grid;
@@ -763,6 +767,27 @@ main {
 
 .blog-article .layout-post__grid .prose li {
   margin: 0;
+  position: relative;
+}
+
+/* bullets and numbers drawn out of the line: a list marker's glyph can come from a fallback font whose
+   taller ascent makes its line taller (Firefox: a fifth of a baseline per item), off the rhythm */
+.blog-article .layout-post__grid .prose :is(ul, ol) {
+  list-style: none;
+}
+
+.blog-article .layout-post__grid .prose li::before {
+  position: absolute;
+  right: 100%;
+  padding-right: 0.5em;
+}
+
+.blog-article .layout-post__grid .prose ul > li::before {
+  content: '•';
+}
+
+.blog-article .layout-post__grid .prose ol > li::before {
+  content: counter(list-item) '.';
 }
 
 .blog-article .layout-post__grid .prose :is(h2, h3, h4) {

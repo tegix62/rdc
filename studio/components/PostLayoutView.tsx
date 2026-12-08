@@ -447,12 +447,12 @@ export const PostLayoutView: UserViewComponent = (props) => {
         )}
       </div>
       <div style={{overflowX: zoom ? 'auto' : 'visible'}}>
-      <div ref={type} style={{containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${dw / (model?.units ?? 52) / 2}px`}}>
+      <div ref={type} style={{containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`}}>
         {live ? <Wireframe layout={live} selected={selected} w={dw} /> : (
         <div
           data-grid lang="en" {...(lines ? {'data-baseline': ''} : {})}
           style={{
-            display: 'grid', gridTemplateColumns: `repeat(${model?.units ?? 52}, 1fr)`, gridAutoRows: `minmax(calc(100cqw / ${model?.units ?? 52}), auto)`,
+            display: 'grid', gridTemplateColumns: `repeat(${model?.units ?? 52}, 1fr)`, gridAutoRows: 'minmax(calc(2 * var(--b)), auto)',
             fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`, color: INK, columnGap: 0,
             background: lines ? `repeating-linear-gradient(to bottom, ${PAPER} 0 calc(var(--b) - 1px), #a8a8a8 calc(var(--b) - 1px) var(--b))` : undefined, fontFamily: BODY_FACE, fontVariantLigatures: 'common-ligatures contextual', fontVariantNumeric: 'oldstyle-nums', fontKerning: 'normal',
           }}

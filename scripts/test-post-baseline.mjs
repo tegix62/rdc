@@ -112,7 +112,7 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
   const res = await tab.evaluate(() => {
     const grid = document.querySelector('.layout-post__grid')
     const gr = grid.getBoundingClientRect()
-    const b = parseFloat(getComputedStyle(grid).getPropertyValue('--b')) || null
+    const m = document.createElement('div'); m.style.cssText = 'position:absolute;height:calc(30000 * var(--b))'; grid.appendChild(m); const b = m.getBoundingClientRect().height / 30000 || null; m.remove() // --b as the engine resolves it
     const probe = () => { const s = document.createElement('span'); s.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'; return s }
     const lines = []
     for (const el of grid.querySelectorAll('.prose :is(p, h2, h3, li)')) {
@@ -126,13 +126,13 @@ for (const [w, script] of [[1104, true], [960, true], [1104, false], [960, false
     const diag = {top: cs.top, bb: cs.getPropertyValue('--bb'), baseBody: getComputedStyle(grid).getPropertyValue('--base-body'), lh: cs.lineHeight, fs: cs.fontSize, round: CSS.supports('top', 'round(nearest, 10px, 3px)'), roundEm: CSS.supports('top', 'round(nearest, calc(1em + 3px), 4px)')}
     return {b, unit: gr.width / 58, lines, over, cellTops, display: getComputedStyle(grid).display, diag}
   })
-  const bpx = res.unit / 2
+  const bpx = res.b ?? res.unit / 2 // a third of a whole pixel count (03-blog.css): lines are whole pixels in every engine
   const off = (y) => { const r = ((y % bpx) + bpx) % bpx; return Math.min(r, bpx - r) }
   const worst = Math.max(...res.lines.flatMap((l) => [off(l.first), off(l.last)]))
-  check(`${name}: the baseline is half a lattice unit (${bpx.toFixed(2)}px)`, res.b === null || Math.abs(res.b - bpx) < 0.01)
+  check(`${name}: the baseline is half a lattice unit, to a sixth of a pixel, and a line is whole pixels (${bpx.toFixed(3)}px)`, res.b !== null && Math.abs(res.b - res.unit / 2) <= 1 / 6 + 1e-3 && Math.abs(res.b * 3 - Math.round(res.b * 3)) < 1e-3, `b ${res.b}`)
   check(`${name}: every line of every text box sits on the baseline (probes within ${tol.toFixed(2)}px)`, res.lines.length >= 8 && worst <= tol, `${res.lines.length} probes, worst ${worst.toFixed(2)}px${worst > tol ? ' | ' + JSON.stringify(res.diag) + ' | in b: ' + res.lines.map((l) => `${l.tag} ${(l.first / bpx).toFixed(2)}/${(l.last / bpx).toFixed(2)}`).join(' ') : ''}`)
   check(`${name}: headings too`, res.lines.filter((l) => l.tag === 'H2').every((l) => off(l.first) <= tol))
-  check(`${name}: every box starts on a lattice row`, res.cellTops.every((t) => off(t) <= 0.5 && Math.abs(t / res.unit - Math.round(t / res.unit)) < 0.02))
+  check(`${name}: every box starts on a lattice row`, res.cellTops.every((t) => off(t) <= 0.5 && Math.abs(t / (2 * bpx) - Math.round(t / (2 * bpx))) < 0.02))
   check(`${name}: no text box overflows (no row is stretched off the rhythm)`, res.over === 0, `${res.over} over`)
 
   /* the pixels, independently: the lowest ink of the first capital H in each paragraph is on its probe's baseline */

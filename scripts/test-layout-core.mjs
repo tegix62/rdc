@@ -845,6 +845,7 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   const {readFile} = await import('node:fs/promises')
   const css = await readFile(path.join(root, 'src/styles/parts/03-blog.css'), 'utf8')
   check('the page\'s baseline is half a lattice unit', /--b: calc\(100cqw \/ var\(--units\) \/ 2\)/.test(css))
+  check('a line of it is a whole number of pixels (WebKit cuts line heights to whole pixels)', /--b: calc\(round\(nearest, 100cqw \* 3 \/ var\(--units\) \/ 2, 1px\) \/ 3\)/.test(css))
 }
 
 /* Layout view: mirror and flip are baked into the boxes before the first edit (the view edits boxes as seen) */

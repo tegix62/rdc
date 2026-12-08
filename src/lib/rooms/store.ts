@@ -286,6 +286,24 @@ export async function markOutsideScope(db: D1Like, noteId: number, scopeNote: st
   await db.prepare(`UPDATE room_notes SET kind = 'change_request', status = 'open', scope_note = ? WHERE id = ?`).bind(scopeNote, noteId).run();
 }
 
+/** Chris takes back a question he added to a draft, before anyone has seen or answered it. */
+export async function deleteDraftQuestion(db: D1Like, noteId: number): Promise<void> {
+  const n = await db
+    .prepare(
+      `SELECT n.id FROM room_notes n JOIN room_updates u ON u.id = n.update_id
+       WHERE n.id = ? AND n.is_question = 1 AND n.answer IS NULL AND u.status = 'draft'
+         AND NOT EXISTS (SELECT 1 FROM room_notes s WHERE s.supersedes_id = n.id)`,
+    )
+    .bind(noteId)
+    .first();
+  if (!n) fail('Only an unanswered question on a draft can be removed.');
+  await db.batch([
+    db.prepare('DELETE FROM room_note_items WHERE note_id = ?').bind(noteId),
+    db.prepare('UPDATE room_updates SET quote_note_id = NULL WHERE quote_note_id = ?').bind(noteId),
+    db.prepare('DELETE FROM room_notes WHERE id = ?').bind(noteId),
+  ]);
+}
+
 export async function setNoteStatus(db: D1Like, noteId: number, status: 'open' | 'addressed'): Promise<void> {
   if (status !== 'open' && status !== 'addressed') fail('invalid status');
   const n = await getNote(db, noteId);

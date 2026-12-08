@@ -146,6 +146,12 @@ check('confirm a question -> 404 (questions are answered, not confirmed)', (awai
 check('question stays open after a confirm attempt', (await S.listNotes(db, A.id)).find((n) => n.id === question.id).status === 'open')
 const rj = await (await call('/for/halfmoon-coffee/room.json', {cookie})).json()
 check('room.json carries updates and labels', rj.updates.length === 1 && rj.updates[0].questions[0].id === question.id && rj.labels.yes === 'Yes' && rj.deck.lattice === 'six')
+await S.editUpdate(db, draftUpd.id, {words: 'Draft words only Chris sees'})
+const draftSketch = await S.addItem(db, A.id, {phaseId: phases[0].id, kind: 'sketch', originalKey: 'o-draft', clientKey: 'c-draft', updateId: draftUpd.id}, now)
+const rj2 = await (await call('/for/halfmoon-coffee/room.json', {cookie})).json()
+check('a draft update never reaches the client', !rj2.updates.some((u) => u.number === draftUpd.number) && !JSON.stringify(rj2).includes('Draft words only Chris sees'))
+check('a draft question is not in the client JSON', !JSON.stringify(rj2).includes('Draft question?'))
+check('a sketch attached only to a draft is not served to the client', (await call(`/for/halfmoon-coffee/files/${draftSketch.number}`, {cookie})).status === 404)
 await S.setNoteStatus(db, question.id, 'addressed')
 check('answer locked -> 409', (await answer(question.id, 'no')).status === 409)
 

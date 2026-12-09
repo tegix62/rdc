@@ -28,6 +28,11 @@ repo folder:
 npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms.sql
 ```
 
+(No terminal? In the dashboard, Storage & Databases -> D1 -> `rdc-enquiries`
+-> Console, paste the SQL itself, not the command, with the `--` comment lines
+removed; the console says "No SQL statements detected" on a file that starts
+with comments.)
+
 Safe to run again later; it only adds missing tables. It does **not** add new
 columns to tables that already exist, so:
 
@@ -66,7 +71,10 @@ Access makes sure only you can.
    `https://rumeau-design-co.sanity.studio` (and `http://localhost:3333` if
    you run Studio locally), allow credentials, allow methods
    GET, POST, PATCH, PUT, DELETE, OPTIONS. Under **Cookie settings** set
-   **SameSite** to **None**.
+   **SameSite** to **None**. Also turn on **Bypass options requests to
+   origin**: without it Cloudflare answers the browser's pre-flight check
+   itself with no CORS headers, reading rooms works but every write (making a
+   room) bounces to "Sign in to use Rooms".
 5. Save, then copy the application's **Audience (AUD) tag**.
 6. Pages project → **Variables and Secrets** → add:
    - `ACCESS_AUD` = the AUD tag
@@ -77,6 +85,13 @@ Access makes sure only you can.
 
 Room notifications use the contact form's settings (`RESEND_API_KEY`,
 `CONTACT_NOTIFY_EMAIL`, `CONTACT_FROM_EMAIL`). Nothing new to add.
+
+## The site must be published to production
+
+Merging to `main` only updates the preview site. `rumeaudesign.co` (and so
+`/api/rooms-admin`) changes only when Actions -> **Deploy to production** is
+run with **publish** ticked. Variables added in step 4 apply from that run on.
+A second run started while one is going cancels the first.
 
 ## Check it worked
 

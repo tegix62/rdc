@@ -1,6 +1,6 @@
 # Rooms: one update screen
 
-2026-12-09 · status: draft for Chris's approval
+2026-12-09 · status: for Chris's approval
 
 ## Why
 
@@ -258,6 +258,18 @@ In the preview the Loom started playing muted, so a client would miss the start 
 after clicking. The embed (`loomEmbed` in src/lib/rooms/deck/render.ts) must load paused with a play
 button, on the client page and in the Studio preview. Verify in a browser which embed parameter
 Loom honours; fix this first, it is independent of the redesign.
+
+### Progress and earlier updates (Chris 2026-12-09)
+
+- **Progress moves on Send** ("for now, yes"). Sending an update sets the room's current stage to the
+  update's stage; every stage before it shows done, every stage after it upcoming. A stage changed on
+  a draft reaches the client only when sent. A later update with an earlier stage moves progress back.
+  `room_phases.status` is written by Send, not by hand; the Studio no longer has a separate control
+  for it.
+- **Earlier updates: undecided by Chris.** Claude's interim call: the room opens on the latest sent
+  update; earlier ones stay reachable but quiet, as a short "Earlier updates" list at the end of the
+  latest one (one tap each). The room-level per-stage view of items goes away. Revisit in the phone
+  project, where Chris will decide how it should look.
 
 ### Notifications
 

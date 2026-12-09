@@ -339,6 +339,29 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         }
       }
     }
+    if (p[0] === 'storage') {
+      if (p.length === 1 && m === 'GET') {
+        const removed = await S.removedWithFiles(db);
+        let bytes = 0;
+        for (const r of removed) for (const k of [r.original_key, r.client_key]) if (k && bucket.head) bytes += (await bucket.head(k))?.size ?? 0;
+        return json(200, {removed: {count: removed.length, bytes}, unusedPictures: {count: (await S.unusedPictures(db)).length}});
+      }
+      if (p[1] === 'clear-removed' && m === 'POST') {
+        if (!bucket.delete) return json(400, {error: 'This storage cannot delete files.'});
+        let cleared = 0;
+        for (const r of await S.removedWithFiles(db)) {
+          for (const k of [r.original_key, r.client_key]) if (k) await bucket.delete(k);
+          await S.filesCleared(db, r.id);
+          cleared++;
+        }
+        return json(200, {cleared});
+      }
+      if (p[1] === 'remove-unused-pictures' && m === 'POST') {
+        const idle = await S.unusedPictures(db);
+        for (const r of idle) await S.deleteItem(db, r.id);
+        return json(200, {removed: idle.length});
+      }
+    }
     if (p[0] === 'settings' && p.length === 2) {
       if (m === 'GET') return json(200, {key: p[1], value: await S.getSetting(db, p[1])});
       if (m === 'PUT') {

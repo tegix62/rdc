@@ -374,6 +374,11 @@ const tart = (await call('/rooms')).find((r) => r.slug === 'tart-co')
 const tartFull = await call(`/rooms/${tart.id}`)
 check('adding then failing to send leaves one Rae, not two', tartFull.people.filter((x) => x.name === 'Rae').length === 1, JSON.stringify(tartFull.people.map((x) => x.name)))
 
+await page.click('#bar [data-view="studio"]')
+await page.getByText('Settings & templates').first().click()
+await page.locator('[data-storage]').waitFor({timeout: 10000})
+check('Settings shows a Storage panel with both clean-up buttons', (await page.locator('[data-storage]').innerText()).includes('Storage') && (await page.locator('[data-clear-removed]').count()) === 1 && (await page.locator('[data-remove-unused]').count()) === 1)
+
 check('no page errors', errors.length === 0, errors.join(' | '))
 await browser.close()
 done()

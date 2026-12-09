@@ -172,7 +172,7 @@ export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, 
       const grow = l.R.w / w;
       gs.forEach((g, i) => {
         const h0 = i === gs.length - 1 ? l.R.h - i * each : each;
-        boxes.push({block: blocks.find((b) => b.type === g)!.id, x, y: y + i * each * grow, w, h: Math.min(Math.ceil(h0 * grow * 2) / 2, FIELD.h - (y + i * each * grow))});
+        boxes.push({block: blocks.find((b) => b.type === g)!.id, x, y: y + i * each * grow, w, h: Math.max(h0, Math.min(Math.ceil(h0 * grow * 2) / 2, FIELD.h - (y + i * each * grow)))});
       });
       continue;
     }
@@ -185,7 +185,7 @@ export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, 
       if (idx.length) part = [idx[0], idx[idx.length - 1] + 1];
     }
     // a progress list or a "what happens next" is not a page-wide bar: it comes over small (and the box can be dragged larger)
-    const small = l.kind === 'progress' ? {w: Math.min(l.R.w, SMALL_W), h: l.R.h} : l.kind === 'next' ? {w: Math.min(l.R.w, 28), h: Math.min(l.R.h, 10)} : {w: l.R.w, h: l.R.h};
+    const small = l.kind === 'progress' ? {w: Math.min(l.R.w, SMALL_W), h: l.R.h} : l.kind === 'next' && l.R.h >= 10 ? {w: Math.min(l.R.w, 28), h: 10} : {w: l.R.w, h: l.R.h};
     boxes.push({block: o.block, ...(part ? {part} : {}), x, y, ...small});
   }
   return {after, boxes};

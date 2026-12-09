@@ -93,6 +93,7 @@ export function memBucket() {
       }
     },
     async delete(key) { store.delete(key) },
+    async head(key) { const o = store.get(key); return o ? {size: o.bytes.length} : null },
   }
 }
 

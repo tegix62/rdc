@@ -795,3 +795,25 @@ export async function answerQuestion(
     .run();
   return 'ok';
 }
+
+// ---- Storage ---------------------------------------------------------------
+
+/** Items taken out of a room whose files are still in R2. */
+export const removedWithFiles = async (db: D1Like) =>
+  (await db.prepare('SELECT id, original_key, client_key FROM room_items WHERE deleted = 1 AND (original_key IS NOT NULL OR client_key IS NOT NULL)').all<{id: number; original_key: string | null; client_key: string | null}>()).results;
+
+export const filesCleared = (db: D1Like, id: number) =>
+  db.prepare('UPDATE room_items SET original_key = NULL, client_key = NULL WHERE id = ? AND deleted = 1').bind(id).run();
+
+/** Mood-board pictures (kind image) that no update, draft or sent, has on its board. */
+export async function unusedPictures(db: D1Like): Promise<{id: number; original_key: string | null; client_key: string | null}[]> {
+  const pics = (await db.prepare("SELECT id, room_id, number, original_key, client_key FROM room_items WHERE deleted = 0 AND kind = 'image'").all<{id: number; room_id: number; number: number; original_key: string | null; client_key: string | null}>()).results;
+  const boards = (await db.prepare('SELECT room_id, board_json FROM room_updates').all<{room_id: number; board_json: string | null}>()).results;
+  const usedBy = new Set<string>();
+  for (const b of boards) {
+    try {
+      for (const e of JSON.parse(b.board_json || '[]')) if (e && e.i != null) usedBy.add(`${b.room_id}:${e.i}`);
+    } catch { /* an unreadable board uses nothing */ }
+  }
+  return pics.filter((p) => !usedBy.has(`${p.room_id}:${p.number}`));
+}

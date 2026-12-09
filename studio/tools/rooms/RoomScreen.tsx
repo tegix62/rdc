@@ -139,10 +139,10 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
             {SITE.replace('https://', '')}/for/{room.slug}
           </a>
         </Text>
+        <CopyLink people={full.people.filter((p) => !p.revoked)} onCopy={copyFor} onNone={() => setFirstPerson(true)} />
         {(room.status === 'closed' || room.status === 'off') && <Text size={1} weight="semibold" style={{color: '#b3261e'}}>{room.status === 'off' ? 'Turned off' : 'Closed'}</Text>}
         <Box flex={1} />
         {copied && <Text size={1} muted>Copied {copied}&rsquo;s new link</Text>}
-        <CopyLink people={full.people.filter((p) => !p.revoked)} onCopy={copyFor} onNone={() => setFirstPerson(true)} />
         <Button fontSize={1} padding={2} mode="ghost" text="Open as client" title="Opens the room the way a client sees it, in a new tab. It never emails you." onClick={openAsClient} />
         {firstPerson && (
           <LinkDialog title="Who is this for?" hint="Their own link to the room." action="Make their link" onClose={() => setFirstPerson(false)}

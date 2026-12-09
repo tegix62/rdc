@@ -11,6 +11,7 @@ import type {BoardBlock} from './arena.ts';
 import {pictureLabel} from './numbers.ts';
 import {mergeLabels, parseDeck, parseLayout} from './deckData.ts';
 import {parseBlocks} from './deck/blocks.ts';
+import {buildTimeline} from './timeline.ts';
 import type {Item, Note, Phase, Room, RoomStatus, Update} from './store.ts';
 
 export interface RoomData {
@@ -26,9 +27,13 @@ export interface RoomData {
   template: {labels_json: string} | null;
   /** The one Google review link set in Settings; a room's own review_url wins. */
   reviewDefault?: string | null;
+  /** The viewing person's own contract link; absent for the preview and for anyone without one. */
+  viewerContractUrl?: string | null;
 }
 
-export function roomView(data: RoomData, status: RoomStatus) {
+const webLink = (u: string | null | undefined) => (u && /^https?:\/\/[^\s]+$/i.test(u) ? u : null);
+
+export function roomView(data: RoomData, status: RoomStatus, today: string = new Date().toISOString().slice(0, 10)) {
   const {room} = data;
   const base = `/for/${room.slug}`;
   // "pitch" is retired (spec 2026-12-09): a room before signing is a room with an early update.
@@ -37,6 +42,7 @@ export function roomView(data: RoomData, status: RoomStatus) {
   if (status === 'off') return pitch;
 
   const closed = status === 'closed';
+  const sent = data.updates.length > 0;
   const nameOf = (id: number | null) => (id == null ? 'Chris' : data.people.find((p) => p.id === id)?.name ?? 'Client');
   const itemOut = (i: Item) => ({
     number: i.number,
@@ -117,7 +123,10 @@ export function roomView(data: RoomData, status: RoomStatus) {
     // Every phase in job order, for the deck's strip, progress and menu.
     phases: data.phases.map((p) => ({name: p.name, status: p.status})),
     files: data.items.filter((i) => i.kind === 'file').map(itemOut),
-    scope: {deliverables: room.scope_deliverables ?? null, revisions: room.scope_revisions ?? null, processLine: room.scope_process_line ?? null},
+    // The deck reaches a client only through a sent update, so scope, weeks and links wait for the first one.
+    scope: sent ? {deliverables: room.scope_deliverables ?? null, revisions: room.scope_revisions ?? null, processLine: room.scope_process_line ?? null} : {deliverables: null, revisions: null, processLine: null},
+    timeline: sent ? buildTimeline({start: room.project_start ?? null, today, phases: data.phases as any}) : null,
+    links: sent ? {pay: webLink(room.pay_url), contract: webLink(data.viewerContractUrl)} : {pay: null, contract: null},
     notes: data.notes.map((n) => ({
       id: n.id,
       kind: n.kind,

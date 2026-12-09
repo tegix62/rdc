@@ -130,4 +130,26 @@ check('type one: class on frames and phone', /class="fr[^"]* one"/.test(renderPa
   check('an update with its own words keeps them, not the note', !text(renderPages(composeRoom(w.room, w.updates), w).split('data-key="2:1"')[0].split('data-key="2:0"')[1] || '').includes('Round one is up'))
 }
 
+/* Real weeks and links in the menu (2026-12-09) */
+{
+  const stage = (name, status, planFrom, planTo, drawFrom, drawTo, state, note = null) => ({name, status, planFrom, planTo, note, drawFrom, drawTo, state})
+  const timeline = {start: '2026-03-02', weeks: [1, 2, 3, 4].map((n) => ({n, from: `2026-03-${String(2 + (n - 1) * 7).padStart(2, '0')}`, to: `2026-03-${String(8 + (n - 1) * 7).padStart(2, '0')}`, current: n === 4})), stages: [
+    stage('Work Begins', 'done', 1, 1, 1, 1, 'on-plan', 'Discovery Call'), stage('Strategy', 'current', 2, 2, 2, 4, 'over'), stage('Early one', 'done', 1, 3, 1, 2, 'early'), stage('Final', 'upcoming', null, null, null, null, 'planned')]}
+  const c = deckCtx({room: deckRoom({timeline, links: {pay: 'https://pay.example.com/x', contract: 'javascript:alert(1)'}})})
+  const m = renderMenu(c)
+  check('timeline: one cell per week, only one current', (m.match(/class="tl-w[ "]/g) || []).length === 4 && (m.match(/tl-w cur/g) || []).length === 1)
+  check('timeline: real dates beside the week numbers', text(m).includes('Week 1') && text(m).includes('Mar 2') && text(m).includes('Week 4'))
+  check('timeline: an over stage says so in plain words and its bar spans its weeks', /data-state="over"/.test(m) && text(m).includes('A little past the plan') && m.includes('grid-column:2 / 5'))
+  check('timeline: an early stage says so', /data-state="early"/.test(m) && text(m).includes('Finished early'))
+  check('timeline: a stage with no weeks has a row but no bar', text(m).includes('Final') && (m.match(/class="tl-bar"/g) || []).length === 3)
+  check('timeline: the stage note shows', text(m).includes('Discovery Call'))
+  check('links: a Pay button opens in a new tab safely', /<a href="https:\/\/pay\.example\.com\/x" target="_blank" rel="noopener">/.test(m))
+  check('links: a non-web contract link is not drawn', !m.includes('javascript:') && !text(m).includes('Contract'))
+  const withC = renderMenu(deckCtx({room: deckRoom({links: {pay: null, contract: 'https://sign.example.com/a'}})}))
+  check('links: a web contract link is drawn', text(withC).includes('Contract') && withC.includes('https://sign.example.com/a') && !text(withC).includes('Pay'))
+  const none = renderMenu(deckCtx({room: deckRoom({timeline: null, links: {pay: null, contract: null}})}))
+  check('no timeline, no links: the menu has neither', !none.includes('class="tl') && !none.includes('class="links"'))
+  const labelled = renderMenu({...c, room: deckRoom({timeline, links: {pay: 'https://pay.example.com/x', contract: 'https://sign.example.com/a'}}), labels: all})
+  check('timeline and link words come from the labels', ['«timeline»', '«week»', '«pastPlan»', '«finishedEarly»', '«contract»', '«pay»'].every((w) => text(labelled).includes(w)), text(labelled).slice(0, 300))
+}
 done()

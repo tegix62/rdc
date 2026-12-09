@@ -101,6 +101,18 @@ await page.getByLabel('Loom link').press('Enter')
 await settle(900)
 check('a Loom link appears in the preview', (await rail.locator('[data-piece="video"]').count()) === 1 && !!(await upd()).loom_item_id)
 
+// Wide pages: the form steps aside so the grid has room
+{
+  const wOf = () => page.locator('iframe[data-preview]').evaluate((e) => e.getBoundingClientRect().width).catch(() => 0)
+  const narrow = await wOf()
+  if (narrow) {
+    await page.locator('[data-wide]').click(); await settle(500)
+    const wide = await wOf()
+    check('Wide pages gives the page much more room and hides the form', wide > narrow * 1.3 && !(await page.locator('[data-form]').isVisible()), `${Math.round(narrow)} -> ${Math.round(wide)}`)
+    await page.locator('[data-wide]').click(); await settle(300)
+    check('and Show the form brings it back', await page.locator('[data-form]').isVisible())
+  }
+}
 // Mood board: two Are.na pieces and a dropped picture, in the order picked
 await page.getByRole('button', {name: /^Mood board/}).click().catch(() => {})
 await dropPictures('[data-board-drop]', ['mood-a.png'])

@@ -94,6 +94,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   /** the page key that has no other layout to try (shown instead of a button that seems to do nothing) */
   const [onlyOne, setOnlyOne] = useState<string | null>(null)
   const [rearrange, setRearrange] = useState(false)
+  const [wide, setWide] = useState(false)
   const [whoFor, setWhoFor] = useState(false)
   const added = useRef<{name: string; link: string} | null>(null)
   const [disclaimer, setDisclaimer] = useState(DEFAULT_DISCLAIMER)
@@ -335,7 +336,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     <Flex data-composer style={{minHeight: '100%'}} align="stretch">
       {/* the form */}
       {/* the form scrolls on its own, so Send stays at its foot */}
-      <Box style={{width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', display: 'flex', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px)', scrollPaddingBottom: 90}}>
+      <Box data-form style={{display: wide ? 'none' : 'flex', width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px)', scrollPaddingBottom: 90}}>
         <Stack gap={4} padding={3} style={{flex: '1 0 auto'}}>
           <Flex align="center" gap={2} wrap="wrap">
             {onBack && <Button fontSize={1} padding={2} mode="bleed" text="Back to room" onClick={onBack} />}
@@ -477,7 +478,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           <Button fontSize={1} padding={2} mode={phone ? 'ghost' : 'default'} text="Desktop" onClick={() => setPhone(false)} />
           <Button fontSize={1} padding={2} mode={phone ? 'default' : 'ghost'} text="Phone" onClick={() => setPhone(true)} />
           <Button fontSize={1} padding={2} mode={lines ? 'default' : 'ghost'} text="Lines" aria-pressed={lines} onClick={() => setLines(!lines)} />
+          <Button data-wide fontSize={1} padding={2} mode={wide ? 'default' : 'ghost'} text={wide ? 'Show the form' : 'Wide pages'} aria-pressed={wide} title="Hide the form so the pages get the whole width: room for the grid" onClick={() => setWide(!wide)} />
           <Box flex={1} />
+          {wide && (!published || dirty) && <Button tone="primary" fontSize={1} padding={2} text={published ? 'Send changes' : 'Send to client'} onClick={publish} />}
           <Button fontSize={1} padding={2} mode="ghost" text="Shuffle all layouts" title="Deals every page afresh; pages you kept or made by hand stay" onClick={() => steer(deal(layout, rand))} />
         </Flex>
         {!phone && cur && (

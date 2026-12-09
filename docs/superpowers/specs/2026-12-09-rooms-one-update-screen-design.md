@@ -225,6 +225,33 @@ status buttons reduce to Close and Turn off. *(Builder's-check calls, made by Cl
 stop being a room-level thing and are dropped from the UI (a hook update can show them as dropped
 images). `off` still hides everything, as today.
 
+### Editing a page by hand (Chris 2026-12-09)
+
+Dragging should be quick, with no "Take over" step first. Dragging or resizing any box on the selected
+page makes that page hand-made on the spot (today's take over, done implicitly). The page shows a
+small "Made by hand · Back to automatic" line. The hand editor's words change to say what they do:
+
+| Today | Becomes | What it does |
+|---|---|---|
+| Take over | (gone, implicit on first drag) | page stops being dealt |
+| Free | **Snap to grid** checkbox, on by default | off = boxes move freely |
+| Pull on ▾ | **Add to this page ▾** | lists parts of this update that are on other pages; picking one moves it here |
+| Push off | **Move off this page** (on the box itself) | sends the box back to the automatic pages after this one |
+| Give back | **Back to automatic** | page is dealt again |
+
+### Room link always at hand (Chris 2026-12-09)
+
+The header always shows **Open as client** (opens the room in a new tab through the hidden preview
+person, from branch kind-sagan) and **Copy link** for the person's link. No URL text to select and
+paste.
+
+### Client-page bugs to fix first (Chris 2026-12-09)
+
+- On the test room the cover's white type is not visible; it seems to sit behind the navy band of
+  the "Moodboard & discovery" header. Find and fix.
+- The desktop page shows scaled down where Chris expected it full size. Check both the Studio preview
+  (the selected page should fill the preview column's width) and the live client page on desktop.
+
 ### Loom must not autoplay (bug, Chris 2026-12-09)
 
 In the preview the Loom started playing muted, so a client would miss the start and only get sound
@@ -243,6 +270,14 @@ Unchanged: clients are never emailed by the system; Chris texts or emails the li
   Settings (4ab4422), "Open as a client" with a hidden preview person (2fd937f), rooms-setup doc
   fixes (052492e). Merge these into this work first.
 - Studio changes need `sanity deploy` from studio/ to show in the hosted Studio.
+
+## Phone (separate project, next)
+
+Most clients open the room on their phone, so the phone version is the most important view. Today it
+gets little formatting. Desktop pages and the phone scroll must read as the same design across very
+different shapes. That needs its own design conversation (what a phone update looks like, how a
+desktop page translates), so it is a separate project right after this one. This work keeps the
+Desktop | Phone switch in the preview and changes nothing in phone rendering beyond the bugs above.
 
 ## Later (logged, not in this work)
 

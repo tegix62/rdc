@@ -53,6 +53,23 @@ check('wrong aud -> 401', (await call('/rooms', {token: await jwt({...claims, au
 check('expired -> 401', (await call('/rooms', {token: await jwt({...claims, exp: nowS - 10})})).status === 401)
 check('garbage token -> 401', (await call('/rooms', {token: 'a.b.c'})).status === 401)
 
+/* The 401 says which check failed, so a wrong setting can be found without guessing */
+const why = async (opts, patchEnv) => {
+  const keep = {...env}
+  Object.assign(env, patchEnv ?? {})
+  const body = await (await call('/rooms', opts)).json().catch(() => ({}))
+  Object.assign(env, keep)
+  return body.why
+}
+check('401 names a missing token', (await why({})) === 'no-token')
+check('401 names an audience that is not ACCESS_AUD', (await why({token: await jwt({...claims, aud: ['other']})})) === 'wrong-audience')
+check('401 names a signature the team keys do not verify', (await why({token: await jwt(claims, evil.privateKey)})) === 'bad-signature')
+check('401 names an expired token', (await why({token: await jwt({...claims, exp: nowS - 10})})) === 'expired')
+check('401 names a token it cannot read', (await why({token: 'a.b.c'})) === 'unreadable-token')
+check('401 names a missing ACCESS_AUD', (await why({token: T}, {ACCESS_AUD: undefined})) === 'ACCESS_AUD-not-set')
+check('401 names a missing ACCESS_TEAM_DOMAIN', (await why({token: T}, {ACCESS_TEAM_DOMAIN: undefined})) === 'ACCESS_TEAM_DOMAIN-not-set')
+check('401 names team keys it could not fetch', (await why({token: T}, {ACCESS_TEAM_DOMAIN: 'wrong.example.com'})) === 'team-keys-unreachable')
+
 const created = await call('/rooms', {token: T, method: 'POST', body: {slug: 'halfmoon-coffee', company: 'Halfmoon Coffee', templateName: 'Brand identity', status: 'active'}})
 const room = await created.json()
 check('create room', created.status === 200 && room.slug === 'halfmoon-coffee')

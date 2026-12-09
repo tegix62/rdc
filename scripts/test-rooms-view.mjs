@@ -64,4 +64,15 @@ const v2 = roomView(await loadData(db, await S.getRoom(db, r.id), jordan.id, 'ac
 check('addressed question shows locked', v2.updates[0].questions[0].locked === true)
 check('phases in job order with status', v.phases.length === 7 && v.phases[0].status === 'done' && v.phases[1].status === 'current' && v.phases[1].name === ph[1].name && v.phases.slice(2).every((x) => x.status === 'upcoming'))
 check('closed: no board to make a set from', closed.board === undefined && closed.phases.length === 7)
+/* One Google review link for every room, set once (Settings); a room's own link still wins */
+await S.updateRoom(db, r.id, {ask_visible: 1, review_url: null})
+const askOf = async () => roomView(await loadData(db, await S.getRoom(db, r.id), jordan.id, 'active'), 'active').ask
+check('no room link and no default: no ask', (await askOf()) === null)
+await S.putSetting(db, 'review_url', 'https://g.page/r/DEFAULT/review')
+check('the default link fills in a room with none', (await askOf())?.reviewUrl === 'https://g.page/r/DEFAULT/review')
+await S.updateRoom(db, r.id, {review_url: 'https://g.page/r/OWN/review'})
+check('a room\'s own link wins over the default', (await askOf())?.reviewUrl === 'https://g.page/r/OWN/review')
+await S.updateRoom(db, r.id, {review_url: null, ask_visible: 0})
+check('the ask stays off when switched off, default or not', (await askOf()) === null)
+
 done()

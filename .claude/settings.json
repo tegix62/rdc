@@ -13,6 +13,7 @@
       "Agent",
       "Monitor",
       "ScheduleWakeup",
+      "Bash(gh api repos/tegix62/rdc/pulls*)",
 
       "Bash(git status:*)",
       "Bash(git add:*)",

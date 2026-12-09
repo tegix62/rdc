@@ -23,6 +23,13 @@ import type {D1Like, Room} from './store.ts';
 const API = 'https://api.are.na/v2';
 const REFRESH_MS = 10 * 60 * 1000;
 const PER = 100;
+/*
+  New images copied per run. One Worker request may make 50 outside fetches on
+  the free plan (1,000 paid); a run spends ~5 reading the channel and one per
+  image. A board of 300 copies over 15 runs: Refresh in the Studio repeats
+  until done, and each client visit carries on an unfinished copy.
+*/
+export const COPY_PER_RUN = 20;
 
 export interface BucketLike {
   put(key: string, value: any, opts?: {httpMetadata?: {contentType?: string}}): Promise<unknown>;
@@ -50,7 +57,8 @@ export function channelSlug(url: string | null | undefined): string | null {
 export async function syncArena(
   deps: {db: D1Like; bucket: BucketLike; fetch: typeof fetch; token: string; now: string},
   room: Room,
-): Promise<'synced' | 'failed' | 'skipped'> {
+  stats: {left?: number} = {},
+): Promise<'synced' | 'partial' | 'failed' | 'skipped'> {
   const {db, bucket, now} = deps;
   const slug = channelSlug(room.arena_channel);
   if (!slug) return 'failed';
@@ -86,12 +94,17 @@ export async function syncArena(
   if (!images.length && [...known.values()].some((r: any) => !r.retired)) return 'failed';
   const present = new Set(images.map((b) => String(b.id)));
 
+  let copied = 0;
+  let left = 0;
   for (const b of images) {
     const id = String(b.id);
     if (known.has(id)) {
       if (known.get(id).retired) await db.prepare('UPDATE room_arena_blocks SET retired = 0 WHERE room_id = ? AND block_id = ?').bind(room.id, id).run();
       continue;
     }
+    // stop before the request runs out of fetches; numbers still go in the order blocks were added
+    if (copied >= COPY_PER_RUN) { left++; continue; }
+    copied++;
     const key = `arena/${room.id}/${id}`;
     try {
       const img = await deps.fetch(b.image.display.url);
@@ -113,11 +126,13 @@ export async function syncArena(
   for (const id of known.keys()) {
     if (!present.has(id)) await db.prepare('UPDATE room_arena_blocks SET retired = 1, anchor = 0 WHERE room_id = ? AND block_id = ?').bind(room.id, id).run();
   }
+  stats.left = left;
+  // an unfinished copy leaves refreshed_at alone, so the next Refresh or client visit carries on at once
   await db
-    .prepare('UPDATE rooms SET arena_public = ?, arena_refreshed_at = ? WHERE id = ?')
-    .bind(channel?.status === 'public' ? 1 : 0, now, room.id)
+    .prepare(`UPDATE rooms SET arena_public = ?${left ? '' : ', arena_refreshed_at = ?'} WHERE id = ?`)
+    .bind(...(left ? [channel?.status === 'public' ? 1 : 0, room.id] : [channel?.status === 'public' ? 1 : 0, now, room.id]))
     .run();
-  return 'synced';
+  return left ? 'partial' : 'synced';
 }
 
 export const listBoard = async (db: D1Like, roomId: number): Promise<BoardBlock[]> =>

@@ -65,4 +65,36 @@ check('fourth anchor refused', await throws(() => setAnchors(db, room0.id, ['10'
 channel.status = 'public'
 await syncArena(deps(), await room())
 check('public channel -> arena_public 1', (await room()).arena_public === 1)
+// ---- a big channel (Chris keeps 5-300 images on one board): copied in runs small enough for one Worker request ----
+{
+  const big = await S.createRoom(db, {slug: 'big-co', company: 'Big', templateName: 'Brand identity', status: 'active'}, at())
+  await S.updateRoom(db, big.id, {arena_channel: 'big-refs'})
+  const all = Array.from({length: 300}, (_, i) => block(1000 + i, `2026-02-01T00:${String(Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}Z`))
+  let calls = 0
+  const paged = async (url, init) => {
+    calls++
+    const u = String(url)
+    if (u.startsWith('https://img.are.na/')) return new Response('IMG' + u, {headers: {'content-type': 'image/jpeg'}})
+    if (u.includes('/contents')) {
+      const q = new URL(u).searchParams
+      const per = Number(q.get('per')), page = Number(q.get('page'))
+      return Response.json({contents: all.slice((page - 1) * per, page * per)})
+    }
+    return Response.json({status: 'private'})
+  }
+  const runs = []
+  let r, stats
+  for (let i = 0; i < 40; i++) {
+    calls = 0
+    stats = {}
+    r = await syncArena({db, bucket, fetch: paged, token: 'tok', now: at()}, await S.getRoom(db, big.id), stats)
+    runs.push({r, calls, left: stats.left})
+    if (r !== 'partial') break
+  }
+  check('a 300-image channel copies in several runs', runs.length > 1 && runs[0].r === 'partial' && r === 'synced', runs.map((x) => x.r).join())
+  check('each run stays well under the 50 outside fetches one request may make', runs.every((x) => x.calls <= 45), runs.map((x) => x.calls).join())
+  check('a partial run says how many are left', runs[0].left === 300 - 20 && runs[runs.length - 1].left === 0, runs.map((x) => x.left).join())
+  const b = await listBoard(db, big.id)
+  check('all 300 arrive, numbered 1-300 in the order they were added', b.length === 300 && b.every((x, i) => x.number === i + 1 && x.block_id === String(1000 + i)))
+}
 done()

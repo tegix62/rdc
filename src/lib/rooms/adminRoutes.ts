@@ -174,8 +174,10 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       }
       if (sub === 'arena' && m === 'POST') {
         if (p[3] === 'refresh') {
-          const r = await syncArena({db, bucket, fetch: deps.fetch, token: deps.env.ARENA_TOKEN || '', now}, {...room, arena_refreshed_at: null});
-          return json(200, {result: r, board: await listBoard(db, room.id)});
+          const stats: {left?: number} = {};
+          const r = await syncArena({db, bucket, fetch: deps.fetch, token: deps.env.ARENA_TOKEN || '', now}, {...room, arena_refreshed_at: null}, stats);
+          // 'partial': a big channel copies in runs; the Studio asks again until left is 0
+          return json(200, {result: r, left: stats.left ?? 0, board: await listBoard(db, room.id)});
         }
         if (p[3] === 'anchors') {
           await setAnchors(db, room.id, (await body()).blockIds || []);

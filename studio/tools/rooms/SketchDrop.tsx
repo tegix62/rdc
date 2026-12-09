@@ -10,15 +10,27 @@ import {uploadQueue, type UploadKind} from './upload'
 
 type Item = {id: number; number: number; kind: string; caption: string | null}
 
+/** A square thumbnail, fetched only once it comes near the screen: a mood board pool can hold 300 pieces. */
 export function Thumb({env, path, label}: {env: Env; path: string; label: string}) {
   const [src, setSrc] = useState('')
+  const [near, setNear] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
+    const el = box.current
+    if (near || !el) return
+    if (typeof IntersectionObserver === 'undefined') return setNear(true)
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setNear(true); io.disconnect() } }, {rootMargin: '200px'})
+    io.observe(el)
+    return () => io.disconnect()
+  }, [near])
+  useEffect(() => {
+    if (!near) return
     let live = true
     env.blob(path).then((u) => live && setSrc(u), () => {})
     return () => { live = false }
-  }, [env, path])
+  }, [env, path, near])
   return src ? <img src={src} alt={label} draggable={false} style={{width: '100%', aspectRatio: '1', objectFit: 'cover', display: 'block', background: '#eee'}} />
-    : <div style={{width: '100%', aspectRatio: '1', background: '#eee'}} />
+    : <div ref={box} style={{width: '100%', aspectRatio: '1', background: '#eee'}} />
 }
 
 /** A dashed zone that takes dropped or chosen files and sends them up in order. */

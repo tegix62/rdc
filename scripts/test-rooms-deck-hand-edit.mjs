@@ -42,6 +42,18 @@ const hq = pq && takeOver(pq, ORDER, null, 'six')
 check('a page-wide questions piece comes over no wider than 32, taller to make up', !!pq && (hq.boxes.filter((b) => ['questions', 'asked', 'agreed'].includes(ORDER.find((o) => o.id === b.block).type)).every((b) => b.w <= 32 && b.y + b.h <= 28)))
 const hn = pn && takeOver(pn, ORDER, null, 'six')
 check('a full-page "what happens next" comes over as a small box, not the whole page', !pn || hn.boxes.filter((b) => b.block === id('next')).every((b) => b.w <= 28 && b.h <= 10))
+// taking a page over never starts with boxes lying over each other (they show pink)
+{
+  let bad = ''
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) for (const variant of [U, {...U, words: [], loom: null, quote: null, items: sk(30), asked: [{id: 6, body: 'Holiday version?', scopeNote: 'yes'}], agreed: [{id: 4, body: 'Hand-drawn.', confirmedBy: 'J', confirmedAt: '2026-12-01'}]}]) {
+    const base = compose(variant, room, DEFAULT_DECK, {...L, seed})
+    for (const p of base.filter((x) => x.type === 'page')) {
+      const hp = takeOver(p, ORDER, null, 'six', base[0].tiles)
+      if (hp && overlaps(hp, ORDER).length) bad ||= `seed ${seed} page ${p.key}: ${JSON.stringify(hp.boxes.map((b) => [b.x, b.y, b.w, b.h]))}`
+    }
+  }
+  check('a page taken over has no overlapping boxes', !bad, bad)
+}
 check('each box names its block', h0.boxes.every((b) => ORDER.some((o) => o.id === b.block)) && h0.boxes.find((b) => b.block === id('set')).part[0] === pg.lay.find((l) => l.kind === 'set').from)
 check('after is what the caller said', h0.after === null)
 

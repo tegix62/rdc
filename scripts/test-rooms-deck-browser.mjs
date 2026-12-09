@@ -9,7 +9,7 @@
   SHOTS=<dir> also saves screenshots.
 */
 import path from 'node:path'
-import {mkdirSync} from 'node:fs'
+import {mkdirSync, readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
@@ -48,6 +48,18 @@ async function open(viewport, slug) {
   const w = await page.$eval('#room .room-deck .fr', (e) => e.getBoundingClientRect().width)
   const want = Math.min(1840 - 32, (900 - 32) * 62 / 35)
   check(tag('a desktop page is as big as the screen allows'), w >= want - 2, `${Math.round(w)} < ${Math.round(want)}`)
+  await page.close()
+}
+
+// ---- type on a navy or ink page is white, not the site's heading blue (Chris, 2026-12-09: a cover whose title vanished) ----
+{
+  const {page} = await open({width: 1280, height: 900}, 'halfmoon-coffee')
+  // the live page carries the site's base heading rule; the demo doesn't, so put the real one in
+  const base = readFileSync(path.join(root, 'src/styles/parts/01-base.css'), 'utf8')
+  await page.addStyleTag({content: base.match(/\nh1, h2, h3, h4, h5, h6,[^{]*\{[^}]*\}/)[0]})
+  const bad = await page.$$eval('#room .fr.loud h2, #room .fr .panel h2, #room .fr .panel h3', (els) => els.filter((e) => getComputedStyle(e).color !== 'rgb(255, 255, 255)').map((e) => e.className + ':' + getComputedStyle(e).color))
+  const n = await page.$$eval('#room .fr.loud h2', (els) => els.length)
+  check(tag('headings on a navy or ink page are white'), n > 0 && bad.length === 0, JSON.stringify(bad))
   await page.close()
 }
 
@@ -99,6 +111,14 @@ for (const vp of [{width: 1280, height: 900}, {width: 390, height: 844}]) {
   await firstTile.click()
   check(tag('viewer opens, focus on Close'), !!(await page.$('.room-viewer')) && (await page.evaluate(() => document.activeElement?.hasAttribute('data-close'))))
   check(tag('viewer image contained'), await page.$eval('.room-viewer .vstage img, .room-viewer .vstage .stand', (i) => i.tagName !== 'IMG' || getComputedStyle(i).objectFit === 'contain'))
+  // a big square picture (an Are.na piece) sits whole inside the stage, never cropped by the screen (Chris, 2026-12-09)
+  {
+    const svg = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="3000"><rect width="3000" height="3000" fill="red"/></svg>')
+    await page.$eval('.room-viewer .vstage img', (i, u) => { i.src = u }, svg).catch(() => {})
+    await page.waitForTimeout(400)
+    const fit = await page.evaluate(() => { const i = document.querySelector('.room-viewer .vstage img'); if (!i) return null; const r = i.getBoundingClientRect(), s = document.querySelector('.room-viewer .vstage').getBoundingClientRect(); return {inside: r.top >= s.top - 1 && r.bottom <= s.bottom + 1 && r.left >= s.left - 1 && r.right <= s.right + 1, r: [r.top, r.bottom, s.top, s.bottom].map(Math.round)} })
+    check(tag('a big square picture sits whole inside the viewer stage'), !fit || fit.inside, JSON.stringify(fit))
+  }
   const n0 = await page.$eval('.room-viewer .vn', (e) => e.textContent)
   await page.keyboard.press('ArrowRight')
   const n1 = await page.$eval('.room-viewer .vn', (e) => e.textContent)

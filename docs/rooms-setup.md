@@ -57,6 +57,15 @@ exists; nothing is harmed.
 
 Without it, rooms still work; the moodboard just stays empty.
 
+### Permanent client links (ROOMS_LINK_SECRET)
+
+Add a second **Secret**, name `ROOMS_LINK_SECRET`, value a long random string
+(e.g. `openssl rand -base64 48`), and run
+`db/rooms-2026-12-10-stable-links.sql` once. Each person's link is then the
+same every time you press Copy link, on any device. **New link** (People)
+replaces it. Changing the secret changes every link. Without the secret,
+Copy link has to make a new link each time and asks first.
+
 ## 4. Lock the admin side to your login (Cloudflare Access)
 
 The Studio Rooms tool (stage 2) talks to `/api/rooms-admin/...`. Cloudflare

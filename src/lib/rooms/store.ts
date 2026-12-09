@@ -8,7 +8,7 @@
 
   Spec: docs/superpowers/specs/2026-12-03-client-rooms-design.md
 */
-import {hashToken, newToken} from './tokens.ts';
+import {derivedToken, hashToken, newToken} from './tokens.ts';
 import {validateDeck, validateLabels, validateLayout} from './deckData.ts';
 import {defaultOrder, parseBlocks, cleanHand, validateBlocks, validateSetups, type BlockSpec, type Setup} from './deck/blocks.ts';
 import {layoutOf} from './deck/steer.ts';
@@ -148,13 +148,18 @@ export async function addPerson(
   roomId: number,
   input: {name: string; email?: string},
   now: string,
+  secret?: string,
 ): Promise<{person: Person; token: string}> {
   if (!input.name?.trim()) fail('name is required');
-  const token = newToken();
+  let token = newToken();
   const person = await db
     .prepare('INSERT INTO room_people (room_id, name, email, token_hash, created_at) VALUES (?,?,?,?,?) RETURNING *')
     .bind(roomId, input.name.trim(), input.email ?? null, await hashToken(token), now)
     .first<Person>();
+  if (secret) {
+    token = await derivedToken(secret, person!.id, 1);
+    await db.prepare('UPDATE room_people SET token_hash = ? WHERE id = ?').bind(await hashToken(token), person!.id).run();
+  }
   return {person: person!, token};
 }
 
@@ -171,12 +176,21 @@ export async function previewToken(db: D1Like, roomId: number, now: string): Pro
   return token;
 }
 
-/** A fresh link for one person (Copy link): the old one stops working at once. A revoked person stays revoked. */
-export async function relinkPerson(db: D1Like, personId: number): Promise<{token: string; roomId: number} | null> {
-  const p = await db.prepare('SELECT id, room_id FROM room_people WHERE id = ?').bind(personId).first<{id: number; room_id: number}>();
+/**
+ * A person's link for Copy link. With a secret it is the same link every time (and only changes when `fresh` asks
+ * for a new one, which retires the old). Without one, each call makes a new random link, as before.
+ * A revoked person stays revoked.
+ */
+export async function relinkPerson(db: D1Like, personId: number, opts: {secret?: string; fresh?: boolean} = {}): Promise<{token: string; roomId: number} | null> {
+  const p = await db.prepare('SELECT id, room_id, link_version FROM room_people WHERE id = ?').bind(personId).first<{id: number; room_id: number; link_version: number}>();
   if (!p) return null;
-  const token = newToken();
-  await db.prepare('UPDATE room_people SET token_hash = ? WHERE id = ?').bind(await hashToken(token), p.id).run();
+  let token: string;
+  let version = p.link_version;
+  if (opts.secret) {
+    if (opts.fresh) version += 1;
+    token = await derivedToken(opts.secret, p.id, version);
+  } else token = newToken();
+  await db.prepare('UPDATE room_people SET token_hash = ?, link_version = ? WHERE id = ?').bind(await hashToken(token), version, p.id).run();
   return {token, roomId: p.room_id};
 }
 

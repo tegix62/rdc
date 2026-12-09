@@ -72,15 +72,23 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
     } catch (e) { w?.close(); onFail(e) }
   }
 
-  /** A fresh link for one person, copied: their old one stops working. */
-  const copyFor = async (p: {id: number; name: string}) => {
-    if (!(await sure(`Make a new link for ${p.name}? Their old link stops working.`, 'Make a new link'))) return
-    try {
-      const r = await api<{link: string}>(`/people/${p.id}/relink`, {method: 'POST', json: {}})
+  /** A person's link, copied. With a link secret it is the same link every time; without one a copy is a new link and asks first. */
+  const copyFor = async (p: {id: number; name: string}, fresh = false) => {
+    const copy = async (f: boolean) => {
+      const r = await api<{link: string}>(`/people/${p.id}/relink`, {method: 'POST', json: f ? {fresh: true} : {}})
       await navigator.clipboard.writeText(r.link)
       setCopied(p.name)
       setTimeout(() => setCopied(''), 4000)
-    } catch (e) { onFail(e) }
+    }
+    try {
+      if (fresh && !(await sure(`Make a new link for ${p.name}? Their old link stops working.`, 'Make a new link'))) return
+      await copy(fresh)
+    } catch (e: any) {
+      if (!e?.needsFresh) return onFail(e)
+      try {
+        if (await sure(`Make a new link for ${p.name}? Their old link stops working.`, 'Make a new link')) await copy(true)
+      } catch (e2) { onFail(e2) }
+    }
   }
 
   if (!full) return <Box padding={4}><Text size={1} muted>Loading…</Text></Box>
@@ -108,6 +116,7 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
           <Text size={1} muted>{p.email || ''}</Text>
           <Text size={1} muted>{p.revoked ? 'revoked' : p.first_opened_at ? `opened ${day(p.first_opened_at)}` : 'hasn’t opened yet'}</Text>
           <Box flex={1} />
+          {!p.revoked && <Button fontSize={1} padding={1} mode="bleed" text="New link" title="Replace their link; the old one stops working" onClick={() => copyFor(p, true)} />}
           {!p.revoked && <Button fontSize={1} padding={1} mode="bleed" text="Revoke" onClick={async () => {
             if (!(await sure(`Revoke ${p.name}'s link? It stops working at once.`, 'Revoke'))) return
             try { await api(`/people/${p.id}/revoke`, {method: 'POST', json: {}}); await reload() } catch (e) { onFail(e) }
@@ -142,7 +151,7 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
         <CopyLink people={full.people.filter((p) => !p.revoked)} onCopy={copyFor} onNone={() => setFirstPerson(true)} />
         {(room.status === 'closed' || room.status === 'off') && <Text size={1} weight="semibold" style={{color: '#b3261e'}}>{room.status === 'off' ? 'Turned off' : 'Closed'}</Text>}
         <Box flex={1} />
-        {copied && <Text size={1} muted>Copied {copied}&rsquo;s new link</Text>}
+        {copied && <Text size={1} muted>Copied {copied}&rsquo;s link</Text>}
         <Button fontSize={1} padding={2} mode="ghost" text="Open as client" title="Opens the room the way a client sees it, in a new tab. It never emails you." onClick={openAsClient} />
         {firstPerson && (
           <LinkDialog title="Who is this for?" hint="Their own link to the room." action="Make their link" onClose={() => setFirstPerson(false)}

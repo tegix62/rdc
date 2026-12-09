@@ -27,6 +27,7 @@ import {LoomField, Section} from './UpdateForm'
 import {DropZone, SketchDrop} from './SketchDrop'
 import {MoodBoardPicker, type Pick} from './MoodBoardPicker'
 import {ForYou} from './ForYou'
+import {LinkDialog} from './LinkDialog'
 
 /** Where a block's content is filled in, for the Rearrange list. */
 const FILLED_IN: Partial<Record<BlockType, string>> = {words: 'Your words', video: 'Loom', set: 'Sketches', board: 'Mood board', questions: 'For you', files: 'Files', next: 'More'}
@@ -42,7 +43,7 @@ export type Env = {
 
 type Item = {id: number; phase_id: number; kind: string; number: number; caption: string | null; url?: string | null; update_id: number | null; deleted?: number}
 type NoteRow = {id: number; kind: string; body: string; phase_id: number | null; update_id: number | null; is_question?: number; status: string; supersededBy: number | null; answer?: 'yes' | 'no' | null; answered_by_person_id?: number | null}
-type Full = {room: Record<string, any>; phases: {id: number; name: string; status: string}[]; items: Item[]; notes: NoteRow[]; board?: {number: number; title: string | null; retired?: number}[]}
+type Full = {room: Record<string, any>; people?: {id: number; name: string; revoked: number}[]; phases: {id: number; name: string; status: string}[]; items: Item[]; notes: NoteRow[]; board?: {number: number; title: string | null; retired?: number}[]}
 type UpdateRow = Record<string, any> & {id: number; number: number; phase_id: number; status: 'draft' | 'published'}
 type Setup = {id: string; name: string; blocks: BlockSpec[]; hand?: Layout['hand']}
 
@@ -91,6 +92,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const [dirty, setDirty] = useState(false)
   const [sel, setSel] = useState(0)
   const [rearrange, setRearrange] = useState(false)
+  const [whoFor, setWhoFor] = useState(false)
   const [disclaimer, setDisclaimer] = useState(DEFAULT_DISCLAIMER)
   useEffect(() => void api<{value: string | null}>('/settings/disclaimer').then((r) => r.value && setDisclaimer(r.value)).catch(() => {}), [api])
 
@@ -272,7 +274,12 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         setDirty(false)
         setUpd(await api<UpdateRow>(`/updates/${upd.id}`, {method: 'PATCH', json: {}}))
       } else {
-        if (!(await sure(`Send update ${upd.number} to the client? They see it at once.`, 'Send'))) return
+        // nobody to send it to yet: ask who it is for, then send (the dialog does both)
+        const people = (full.people ?? []).filter((p) => !p.revoked)
+        if (!people.length) return setWhoFor(true)
+        const names = people.map((p) => p.name)
+        const to = names.length > 2 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names.join(' and ')
+        if (!(await sure(`Send Update ${upd.number} to ${to}? They see it at once.`, 'Send'))) return
         setUpd(await api<UpdateRow>(`/updates/${upd.id}/publish`, {method: 'POST', json: {}}))
       }
       onChanged?.()
@@ -414,6 +421,18 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </details>
         </Stack>
 
+        {whoFor && (
+          <LinkDialog title="Who is this for?" hint={`Update ${upd.number} goes to them, with their own link to the room.`} action="Add and send" onClose={() => setWhoFor(false)}
+            onSubmit={async (name, email) => {
+              try {
+                const r = await api<{link: string}>(`${roomUrl}/people`, {method: 'POST', json: {name, email: email || undefined}})
+                setUpd(await api<UpdateRow>(`/updates/${upd.id}/publish`, {method: 'POST', json: {}}))
+                await loadFull()
+                onChanged?.()
+                return {name, link: r.link}
+              } catch (e) { onFail(e); return null }
+            }} />
+        )}
         {/* the footer: what sending does, always in view */}
         <Flex data-send align="center" gap={3} padding={3} style={{position: 'sticky', bottom: 0, flex: 'none', zIndex: 3, background: published && dirty ? '#fff8e1' : '#fff', borderTop: '1px solid #1a1a1a'}}>
           <Box flex={1}>

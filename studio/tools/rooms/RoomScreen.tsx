@@ -8,6 +8,8 @@ import {useCallback, useEffect, useState} from 'react'
 import {Box, Button, Card, Flex, Stack, Text, TextInput} from '@sanity/ui'
 import {Composer, type Env} from './Composer'
 import {Drawer, type RoomFull} from './Drawer'
+import {LinkDialog} from './LinkDialog'
+import {PopMenu} from './PopMenu'
 
 type UpdateRow = {id: number; number: number; status: 'draft' | 'published'; date_label: string | null}
 const SITE = 'https://rumeaudesign.co'
@@ -25,6 +27,8 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
   const [ups, setUps] = useState<UpdateRow[]>([])
   const [selected, setSelected] = useState<number | null>(null)
   const [newLink, setNewLink] = useState<{name: string; link: string} | null>(null)
+  const [firstPerson, setFirstPerson] = useState(false)
+  const [copied, setCopied] = useState('')
 
   const reload = useCallback(async () => {
     try {
@@ -66,6 +70,17 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
       if (w) w.location.href = r.link
       else window.location.href = r.link
     } catch (e) { w?.close(); onFail(e) }
+  }
+
+  /** A fresh link for one person, copied: their old one stops working. */
+  const copyFor = async (p: {id: number; name: string}) => {
+    if (!(await sure(`Make a new link for ${p.name}? Their old link stops working.`, 'Make a new link'))) return
+    try {
+      const r = await api<{link: string}>(`/people/${p.id}/relink`, {method: 'POST', json: {}})
+      await navigator.clipboard.writeText(r.link)
+      setCopied(p.name)
+      setTimeout(() => setCopied(''), 4000)
+    } catch (e) { onFail(e) }
   }
 
   if (!full) return <Box padding={4}><Text size={1} muted>Loading…</Text></Box>
@@ -116,7 +131,19 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
         <Text size={1} muted>{SITE.replace('https://', '')}/for/{room.slug}</Text>
         {(room.status === 'closed' || room.status === 'off') && <Text size={1} weight="semibold" style={{color: '#b3261e'}}>{room.status === 'off' ? 'Turned off' : 'Closed'}</Text>}
         <Box flex={1} />
+        {copied && <Text size={1} muted>Copied {copied}&rsquo;s new link</Text>}
+        <CopyLink people={full.people.filter((p) => !p.revoked)} onCopy={copyFor} onNone={() => setFirstPerson(true)} />
         <Button fontSize={1} padding={2} mode="ghost" text="Open as client" title="Opens the room the way a client sees it, in a new tab. It never emails you." onClick={openAsClient} />
+        {firstPerson && (
+          <LinkDialog title="Who is this for?" hint="Their own link to the room." action="Make their link" onClose={() => setFirstPerson(false)}
+            onSubmit={async (name, email) => {
+              try {
+                const r = await api<{link: string}>(`/rooms/${id}/people`, {method: 'POST', json: {name, email: email || undefined}})
+                await reload()
+                return {name, link: r.link}
+              } catch (e) { onFail(e); return null }
+            }} />
+        )}
       </Flex>
 
       <Flex data-strip align="stretch" wrap="wrap" style={{borderBottom: '1px solid #1a1a1a'}}>
@@ -142,6 +169,12 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
       <Drawer env={env} full={full} updateId={selected} reload={reload} onChanged={onChanged} people={people} />
     </Flex>
   )
+}
+
+/** Copy link: one person → their new link; several → pick a name; nobody yet → who is it for? */
+function CopyLink({people, onCopy, onNone}: {people: {id: number; name: string}[]; onCopy: (p: {id: number; name: string}) => void; onNone: () => void}) {
+  if (people.length > 1) return <PopMenu text="Copy link ▾" items={people.map((p) => ({text: p.name, onClick: () => onCopy(p)}))} />
+  return <Button fontSize={1} padding={2} mode="ghost" text="Copy link" onClick={() => (people.length ? onCopy(people[0]) : onNone())} />
 }
 
 function AddPerson({onAdd}: {onAdd: (name: string, email: string) => void}) {

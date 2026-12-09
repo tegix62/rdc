@@ -89,6 +89,18 @@ check('create room', created.status === 200 && room.slug === 'halfmoon-coffee')
   check('and only one exists however often it is asked', (await S.listPeople(db, room.id)).filter((p) => p.name === S.PREVIEW_PERSON).length === 1)
   check('a missing room gives 404', (await call('/rooms/99999/preview-link', {token: T, method: 'POST', body: {}})).status === 404)
 }
+/* Copy link: a person gets a fresh link and the old one stops */
+{
+  const {hashToken} = await import('../src/lib/rooms/tokens.ts')
+  const added = await (await call(`/rooms/${room.id}/people`, {token: T, method: 'POST', body: {name: 'Jordan'}})).json()
+  const oldTok = new URL(added.link).searchParams.get('k')
+  const res = await call(`/people/${added.person.id}/relink`, {token: T, method: 'POST', body: {}})
+  const re = await res.json()
+  const newTok = new URL(re.link ?? 'https://x/').searchParams.get('k')
+  check('relink gives a new personal link', res.status === 200 && /\/for\/halfmoon-coffee\?k=.{20,}$/.test(re.link ?? '') && newTok !== oldTok, re.link)
+  check('relink retires the old link', !(await S.getPersonByHash(db, await hashToken(oldTok))) && (await S.getPersonByHash(db, await hashToken(newTok)))?.id === added.person.id)
+  check('relink of a missing person -> 404', (await call('/people/99999/relink', {token: T, method: 'POST', body: {}})).status === 404)
+}
 check('bad slug -> 400', (await call('/rooms', {token: T, method: 'POST', body: {slug: 'Bad', company: 'x', templateName: 'Brand identity'}})).status === 400)
 const pr = await (await call(`/rooms/${room.id}/people`, {token: T, method: 'POST', body: {name: 'Jordan', email: 'j@x.co'}})).json()
 check('add person returns a link with ?k=', /^https:\/\/rumeaudesign\.co\/for\/halfmoon-coffee\?k=[A-Za-z0-9_-]{40,}$/.test(pr.link))

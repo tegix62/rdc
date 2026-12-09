@@ -212,6 +212,12 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       if (sub === 'referrals' && m === 'GET') return json(200, await S.listReferrals(db, room.id));
       if (sub === 'feedback' && m === 'GET') return json(200, await S.listFeedback(db, room.id));
     }
+    if (p[0] === 'people' && p[2] === 'relink' && m === 'POST') {
+      const r = await S.relinkPerson(db, id(p[1]));
+      if (!r) return json(404, {error: 'No such person.'});
+      const rm = await S.getRoom(db, r.roomId);
+      return json(200, {link: `${SITE}/for/${rm!.slug}?k=${r.token}`});
+    }
     if (p[0] === 'people' && p[2] === 'revoke' && m === 'POST') {
       const r = await S.revokePerson(db, id(p[1]));
       if (!r.meta?.changes) return json(404, {error: 'No such person.'});

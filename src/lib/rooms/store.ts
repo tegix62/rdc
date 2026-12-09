@@ -153,6 +153,15 @@ export async function previewToken(db: D1Like, roomId: number, now: string): Pro
   return token;
 }
 
+/** A fresh link for one person (Copy link): the old one stops working at once. A revoked person stays revoked. */
+export async function relinkPerson(db: D1Like, personId: number): Promise<{token: string; roomId: number} | null> {
+  const p = await db.prepare('SELECT id, room_id FROM room_people WHERE id = ?').bind(personId).first<{id: number; room_id: number}>();
+  if (!p) return null;
+  const token = newToken();
+  await db.prepare('UPDATE room_people SET token_hash = ? WHERE id = ?').bind(await hashToken(token), p.id).run();
+  return {token, roomId: p.room_id};
+}
+
 export const revokePerson = (db: D1Like, personId: number) =>
   db.prepare('UPDATE room_people SET revoked = 1 WHERE id = ?').bind(personId).run();
 export const listPeople = async (db: D1Like, roomId: number) =>

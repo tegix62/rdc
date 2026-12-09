@@ -1,6 +1,6 @@
 # Deal from a post: design
 
-**Status:** draft for Chris's approval (2026-12-09). Direction A chosen in conversation ("a keep going" after the A/B question; the adjust-only-when-asked behaviour is my call).
+**Status:** approved by Chris 2026-12-09 ("you can do 'doesn't fit' but I am hoping we eventually make it always fit"; the word count is tuned later, ship the 140 now). Direction A chosen in conversation ("a keep going" after the A/B question; the adjust-only-when-asked behaviour is my call).
 
 ## Intent
 
@@ -84,3 +84,8 @@ Pure-function tests for `postInventory` and `dealForPost` (no overflow, every pi
 5. **Counts by body type:** `image` = pictures, `embed` = video/embed boxes, other non-text blocks do not get a box (they are placed as the page places them). The builder reads `postPieces` for the exact mapping.
 6. **`loose` is 0** (nothing off the lattice); the lattice is the layout's own (`latticeDef` when it has one), else the named Post lattice.
 7. **Acceptance:** no measurable target beyond calls 1; the 140-word figure ships as a constant with a test showing every sample post in the repo deals acceptably over 50 seeds.
+
+## Chris's direction on approval
+
+- "Doesn't fit" tags are acceptable for now; the goal is that candidates **always fit** eventually. The builder keeps the fit test a single function so a later stage can make the dealer retry smarter (grow rows, change box counts) until nothing is tagged.
+- The 140-word constant is a starting value, to be tuned with him later.

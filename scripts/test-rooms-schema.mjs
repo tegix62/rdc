@@ -49,7 +49,7 @@ const phases = JSON.parse((await db.prepare(`SELECT phases_json FROM room_templa
 check('Brand identity uses the plain phase names', phases.join('|') === 'Moodboard & discovery|Rough sketches|Choosing a direction|First designs|Refining|Final artwork|Delivery')
 
 const OLD = readFileSync(new URL('./fixtures/rooms-2026-12-03.sql', import.meta.url), 'utf8')
-const UP = readFileSync(new URL('../db/rooms-2026-12-08-decks.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-08-blocks.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-09-one-screen.sql', import.meta.url), 'utf8')
+const UP = readFileSync(new URL('../db/rooms-2026-12-08-decks.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-08-blocks.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-09-one-screen.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-09-sketch-numbers.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-09-scope-timeline.sql', import.meta.url), 'utf8')
 const fresh = fakeD1()
 const old = fakeD1(OLD + '\n' + UP)
 const tables = (await fresh.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).all()).results.map((r) => r.name)
@@ -71,5 +71,26 @@ check('room_updates has board_json', await has('room_updates', ['board_json']))
   const st = await old.prepare(`SELECT status FROM rooms WHERE slug='p'`).first('status')
   const ps = (await old.prepare(`SELECT status FROM room_phases WHERE room_id=1 ORDER BY position`).all()).results.map((r) => r.status).join()
   check('migration adds board_json, turns pitch rooms active with stage 1 current', (await oc('room_updates')).includes('board_json') && st === 'active' && ps === 'current,upcoming', `${st} ${ps}`)
+}
+// ---- Sketch numbers (2026-12-09): sketches count on their own, other items from 1001 ----
+check('rooms has next_other_number', await has('rooms', ['next_other_number']))
+{
+  const old = fakeD1(ROOMS_SQL.replace(/\n\s*next_other_number[^\n]*/, ''))
+  const oc = async () => (await old.prepare(`SELECT name FROM pragma_table_info('rooms')`).all()).results.map((r) => r.name)
+  const before = (await oc()).includes('next_other_number')
+  await old.prepare(`INSERT INTO rooms (slug, company, status, created_at, next_number) VALUES ('q','Q','active',?,7)`).bind(now).run()
+  old.exec(readFileSync(new URL('../db/rooms-2026-12-09-sketch-numbers.sql', import.meta.url), 'utf8'))
+  const row = await old.prepare(`SELECT next_number, next_other_number FROM rooms WHERE slug='q'`).first()
+  check('migration adds next_other_number at 1001 and leaves the existing counter', !before && row.next_other_number === 1001 && row.next_number === 7, JSON.stringify(row))
+}
+check('scope/timeline columns exist on a fresh schema', (await has('rooms', ['project_start', 'pay_url'])) && (await has('room_people', ['contract_url'])) && (await has('room_phases', ['plan_from_week', 'plan_to_week', 'plan_note'])))
+{
+  const strip = (sql) => sql.replace(/\n\s*project_start[^\n]*/, '').replace(/\n\s*pay_url[^\n]*/, '').replace(/\n\s*contract_url[^\n]*/, '').replace(/\n\s*plan_from_week[^\n]*/, '').replace(/\n\s*plan_to_week[^\n]*/, '').replace(/\n\s*plan_note[^\n]*/, '').replace(/,(\s*(--[^\n]*\n\s*)*\);)/, '$1')
+  const old = fakeD1(strip(ROOMS_SQL))
+  const cols = async (t) => (await old.prepare(`SELECT name FROM pragma_table_info('${t}')`).all()).results.map((r) => r.name)
+  const before = (await cols('rooms')).includes('project_start') || (await cols('room_people')).includes('contract_url') || (await cols('room_phases')).includes('plan_note')
+  old.exec(readFileSync(new URL('../db/rooms-2026-12-09-scope-timeline.sql', import.meta.url), 'utf8'))
+  const planCols = await cols('room_phases')
+  check('migration adds the six scope/timeline columns', !before && (await cols('rooms')).includes('project_start') && (await cols('rooms')).includes('pay_url') && (await cols('room_people')).includes('contract_url') && ['plan_from_week', 'plan_to_week', 'plan_note'].every((c) => planCols.includes(c)))
 }
 done()

@@ -118,6 +118,28 @@ function askHtml(ctx: Ctx) {
     h += `<form class="rform" data-form="feedback"><textarea name="body" maxlength="4000" required aria-label="${L(ctx, 'tellMe')}"></textarea><button class="ok" type="submit">${L(ctx, 'send')}</button></form>`;
   return h;
 }
+const webHref = (u: string | null | undefined) => (u && /^https?:\/\/[^\s]+$/i.test(u) ? u : null);
+/** Real weeks: a column per week, a bar per stage, what happened winning over the plan (spec 2026-12-09). */
+export function renderTimeline(ctx: Ctx): string {
+  const t = ctx.room.timeline;
+  if (!t || !t.weeks.length) return '';
+  const n = t.weeks.length;
+  const cells = t.weeks.map((w) => `<span class="tl-w${w.current ? ' cur' : ''}"><b>${L(ctx, 'week', {n: w.n})}</b><span class="dim">${esc(day(w.from))}</span></span>`).join('');
+  const rows = t.stages
+    .map((s) => {
+      const word = s.state === 'over' ? L(ctx, 'pastPlan') : s.state === 'early' ? L(ctx, 'finishedEarly') : '';
+      const bar = s.drawFrom != null && s.drawTo != null ? `<div class="tl-track" style="--n:${n}"><span class="tl-bar" style="grid-column:${s.drawFrom} / ${s.drawTo + 1}"></span></div>` : '';
+      return `<div class="tl-row" data-state="${s.state}"><div class="tl-head"><span>${esc(s.name)}</span>${word ? `<span class="dim">${word}</span>` : ''}</div>${s.note ? `<p class="dim">${esc(s.note)}</p>` : ''}${bar}</div>`;
+    })
+    .join('');
+  return `<section class="tl"><h3 class="ph2">${L(ctx, 'timeline')}</h3><div class="tl-weeks" style="--n:${n}">${cells}</div>${rows}</section>`;
+}
+export function renderLinks(ctx: Ctx): string {
+  const pay = webHref(ctx.room.links?.pay), contract = webHref(ctx.room.links?.contract);
+  if (!pay && !contract) return '';
+  const a = (href: string, k: LabelKey) => `<li><a href="${esc(href)}" target="_blank" rel="noopener">${L(ctx, k)}</a></li>`;
+  return `<ul class="links">${contract ? a(contract, 'contract') : ''}${pay ? a(pay, 'pay') : ''}</ul>`;
+}
 function scopeHtml(ctx: Ctx, hc: string) {
   const s = ctx.room.scope;
   if (!s || !(s.deliverables || s.revisions || s.processLine)) return '';
@@ -406,7 +428,7 @@ export function renderPhone(ctx: Ctx): string {
   const newest = ctx.updates[ctx.updates.length - 1];
   const s = newest?.settings ?? DEFAULT_DECK;
   const step = newest ? `${L(ctx, 'stepOf', {n: phaseIndex(ctx, newest.phase) + 1, total: ctx.room.phases.length})}: ${esc(newest.phase)}` : '';
-  const bar = `<div class="pbar"><span>${esc(ctx.room.company)}<br><span class="dim">${step}</span></span><span class="pbar-r">${waitingCount(ctx.updates, ctx.answers) ? waitingHtml(ctx) + '<br>' : ''}<button class="menu" data-menu>${L(ctx, 'menu')}</button></span></div>`;
+  const bar = `<div class="pbar"><span>${esc(ctx.room.company)}<br><span class="dim">${step}</span></span><span class="pbar-r">${waitingCount(ctx.updates, ctx.answers) ? waitingHtml(ctx) : ''}<button class="menu" data-menu>${L(ctx, 'menu')}</button></span></div>`;
   const ups = [...ctx.updates].reverse().map((u, i) => phoneUpdate(u, ctx, i === 0));
   return `<div class="ph${typeCls(s)}">${bar}${ups.join('')}</div>`;
 }
@@ -448,7 +470,7 @@ export function renderMenu(ctx: Ctx): string {
     })
     .join('');
   const wait = waitingCount(ctx.updates, ctx.answers) ? `<button class="rp" data-wait><span></span>${waitingHtml(ctx, 'span')}<span></span></button>` : '';
-  return `<div class="room-menu" role="dialog" aria-modal="true" aria-label="${L(ctx, 'menu')}"><div class="in"><button class="btn x" data-close>${L(ctx, 'close')}</button><h2 class="ph2">${esc(ctx.room.company)}</h2>${rows}${wait}${scopeHtml(ctx, 'ph2')}</div></div>`;
+  return `<div class="room-menu" role="dialog" aria-modal="true" aria-label="${L(ctx, 'menu')}"><div class="in"><button class="btn x" data-close>${L(ctx, 'close')}</button><h2 class="ph2">${esc(ctx.room.company)}</h2>${rows}${wait}${renderTimeline(ctx)}${renderLinks(ctx)}${scopeHtml(ctx, 'ph2')}</div></div>`;
 }
 
 /* The latest update leads; the earlier ones are a plain list after it, one tap each (spec 2026-12-09). */

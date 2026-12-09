@@ -135,6 +135,16 @@ check('room labels and deck saved normalised', saved.labels_json === '{"next":"U
   check('Chris logs a texted answer', qa.answer === 'yes' && qa.answered_by_person_id === null && qa.answered_at === now)
   const plain = await S.addNote(db, R.id, {kind: 'note', source: 'text', body: 'hi'}, now)
   check('only a question takes an answer', await throws(() => S.recordAnswer(db, plain.id, 'yes', now)))
+  // an answer the client gave in the room is theirs: Chris's log can neither replace nor clear it (final review)
+  const q2 = await S.addNote(db, R.id, {kind: 'decision', source: 'page', body: 'Keep the leaf?', isQuestion: true, updateId: d.id}, now)
+  const jo = (await S.addPerson(db, R.id, {name: 'Jo'}, now)).person
+  const given = await S.answerQuestion(db, q2.id, jo.id, 'no', now)
+  check('the client can answer', given === 'ok', given)
+  check("Chris can't replace an answer the client gave", await throws(() => S.recordAnswer(db, q2.id, 'yes', now)))
+  check("nor clear it", await throws(() => S.recordAnswer(db, q2.id, null, now)))
+  check('and it still says what the client said', (await S.listNotes(db, R.id)).find((n) => n.id === q2.id).answer === 'no')
+  await S.recordAnswer(db, q.id, null, now)
+  check('an answer Chris logged himself can still be cleared', (await S.listNotes(db, R.id)).find((n) => n.id === q.id).answer === null)
 }
 // ---- per-update mood board (plan Task 4) ----
 {
@@ -151,5 +161,15 @@ check('room labels and deck saved normalised', saved.labels_json === '{"next":"U
   check('board refuses a fourth big', await throws(() => S.editUpdate(db, u.id, {board_json: JSON.stringify([1, 2, 3, 4].map((a) => ({a, big: true})))})))
   check("board refuses another room's item", await throws(() => S.editUpdate(db, u.id, {board_json: JSON.stringify([{i: oimg.number + 1000}])})) && await throws(() => S.editUpdate(db, u.id, {board_json: JSON.stringify([{a: 99}])})))
   check('board refuses a sketch', await throws(() => S.editUpdate(db, u.id, {board_json: JSON.stringify([{i: sk.number}])})))
+}
+// ---- a mood board can hold a whole 300-image Are.na channel (final follow-up) ----
+{
+  const R = await S.createRoom(db, {slug: 'big-board', company: 'Big Board', templateName: 'Brand identity'}, now)
+  for (let n = 1; n <= 501; n++) await db.prepare(`INSERT INTO room_arena_blocks (room_id, block_id, number, title, image_key, first_seen_at) VALUES (?,?,?,?,?,?)`).bind(R.id, `bb${n}`, n, null, `k${n}`, now).run()
+  const u = await S.createUpdate(db, R.id, {}, now)
+  const pick = (n) => JSON.stringify(Array.from({length: n}, (_, i) => ({a: i + 1})))
+  await S.editUpdate(db, u.id, {board_json: pick(300)})
+  check('a mood board takes all 300 pieces of a big channel', JSON.parse((await S.getUpdate(db, u.id)).board_json).length === 300)
+  check('and a board of 501 is still refused', await throws(() => S.editUpdate(db, u.id, {board_json: pick(501)})))
 }
 done()

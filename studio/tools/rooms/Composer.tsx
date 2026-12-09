@@ -93,6 +93,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const [sel, setSel] = useState(0)
   const [rearrange, setRearrange] = useState(false)
   const [whoFor, setWhoFor] = useState(false)
+  const added = useRef<{name: string; link: string} | null>(null)
   const [disclaimer, setDisclaimer] = useState(DEFAULT_DISCLAIMER)
   useEffect(() => void api<{value: string | null}>('/settings/disclaimer').then((r) => r.value && setDisclaimer(r.value)).catch(() => {}), [api])
 
@@ -430,10 +431,12 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         </Stack>
 
         {whoFor && (
-          <LinkDialog title="Who is this for?" hint={`Update ${upd.number} goes to them, with their own link to the room.`} action="Add and send" onClose={() => setWhoFor(false)}
+          <LinkDialog title="Who is this for?" hint={`Update ${upd.number} goes to them, with their own link to the room.`} action="Add and send" onClose={() => { added.current = null; setWhoFor(false) }}
             onSubmit={async (name, email) => {
               try {
-                const r = await api<{link: string}>(`${roomUrl}/people`, {method: 'POST', json: {name, email: email || undefined}})
+                // added, then the send failed: trying again sends to the person already added, not a second one
+                const r = added.current?.name === name ? added.current : {...(await api<{link: string}>(`${roomUrl}/people`, {method: 'POST', json: {name, email: email || undefined}})), name}
+                added.current = r
                 setUpd(await api<UpdateRow>(`/updates/${upd.id}/publish`, {method: 'POST', json: {}}))
                 await loadFull()
                 onChanged?.()

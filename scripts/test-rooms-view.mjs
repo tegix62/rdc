@@ -6,7 +6,7 @@
 */
 import {fakeD1, checker} from './lib/fake-d1.mjs'
 import * as S from '../src/lib/rooms/store.ts'
-import {loadData} from '../src/lib/rooms/clientRoutes.ts'
+import {loadData, previewData} from '../src/lib/rooms/clientRoutes.ts'
 import {roomView} from '../src/lib/rooms/view.ts'
 const {check, done} = checker()
 const db = fakeD1()
@@ -88,6 +88,34 @@ check('the ask stays off when switched off, default or not', (await askOf()) ===
   const room = await S.getRoom(db, R.id)
   const v = roomView(await loadData(db, room, person.id, room.status), room.status)
   const b = v.updates[0].board
-  check('update carries its mood board in order', b.map((x) => x.label).join() === `M3,${img.number},M1` && b[1].big === true && b[0].big === false && b[1].ratio === 2 && b[0].src === '/for/board-view/arena/3' && b[1].src === `/for/board-view/files/${img.number}`, JSON.stringify(b))
+  check('update carries its mood board in order', b.map((x) => x.label).join() === 'M3,P1,M1' && b[1].big === true && b[0].big === false && b[1].ratio === 2 && b[0].src === '/for/board-view/arena/3' && b[1].src === `/for/board-view/files/${img.number}`, JSON.stringify(b))
+}
+/* Scope, real weeks and links (2026-12-09) */
+{
+  const R = await S.createRoom(db, {slug: 'links-co', company: 'Links Co', templateName: 'Brand identity', status: 'active'}, now)
+  const LP = await S.listPhases(db, R.id)
+  const {person: signer} = await S.addPerson(db, R.id, {name: 'Signer'}, now)
+  const {person: morgan} = await S.addPerson(db, R.id, {name: 'Morgan'}, now)
+  const URL1 = 'https://sign.example.com/SECRET-SIGNER-LINK'
+  await S.setContractUrl(db, signer.id, URL1)
+  await S.updateRoom(db, R.id, {project_start: '2026-03-02', pay_url: 'https://pay.example.com/x', scope_deliverables: 'Final files', scope_revisions: 'Two rounds'})
+  await S.setPhasePlan(db, LP[0].id, {fromWeek: 1, toWeek: 2, note: 'Kick off'})
+  const asOf = async (pid) => roomView(await loadData(db, await S.getRoom(db, R.id), pid, 'active'), 'active', '2026-03-10')
+  const quiet = JSON.stringify(await asOf(signer.id))
+  check('no published update: no scope, weeks or links reach the client', !/Final files|Two rounds|pay\.example|SECRET-SIGNER|Kick off/.test(quiet))
+  const u = await S.createUpdate(db, R.id, {phaseId: LP[0].id}, now)
+  await S.publishUpdate(db, u.id, '2026-03-03T10:00:00Z')
+  const vs = await asOf(signer.id), vm = await asOf(morgan.id)
+  check('timeline and pay link in the room', vs.timeline && vs.timeline.weeks.length >= 2 && vs.timeline.weeks[0].from === '2026-03-02' && vs.timeline.stages[0].note === 'Kick off' && vs.links.pay === 'https://pay.example.com/x')
+  check('the signer sees their own contract link', vs.links.contract === URL1)
+  check('another person never gets it, anywhere in their JSON', vm.links.contract === null && !JSON.stringify(vm).includes('SECRET-SIGNER'))
+  const pv = await previewData(db, await S.getRoom(db, R.id), u.id, 'active')
+  check('the preview never carries a contract link', !JSON.stringify(roomView(pv, 'active', '2026-03-10')).includes('SECRET-SIGNER'))
+  const prevTok = await S.previewToken(db, R.id, now)
+  const prevPerson = (await S.listPeople(db, R.id)).find((x) => x.name === S.PREVIEW_PERSON)
+  await db.prepare('UPDATE room_people SET contract_url = ? WHERE id = ?').bind(URL1, prevPerson.id).run()
+  check('even a stray link on the preview person is not drawn', !JSON.stringify(await asOf(prevPerson.id)).includes('SECRET-SIGNER'))
+  await db.prepare('UPDATE rooms SET pay_url = ? WHERE id = ?').bind('javascript:alert(1)', R.id).run()
+  check('a non-web pay link already in the database is not drawn', (await asOf(signer.id)).links.pay === null)
 }
 done()

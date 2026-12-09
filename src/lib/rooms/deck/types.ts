@@ -6,6 +6,7 @@
 import type {DeckSettings, Layout} from '../deckData.ts';
 export type {HandBox, HandPage} from '../deckData.ts';
 import type {BlockSpec} from './blocks.ts';
+import type {Timeline} from '../timeline.ts';
 
 export type Tile = {
   key: string; // "<update>:<label>"
@@ -50,6 +51,8 @@ export type DeckRoom = {
   ask: {reviewUrl: string} | null;
   intro: string | null;
   scope: {deliverables: string | null; revisions: string | null; processLine: string | null} | null;
+  timeline?: Timeline | null;
+  links?: {pay: string | null; contract: string | null} | null;
 };
 
 export type Region = {x: number; y: number; w: number; h: number; g0: number; g1: number; r0: number; r1: number; rail: boolean};

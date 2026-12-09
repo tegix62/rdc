@@ -47,4 +47,77 @@ check('updateRoom refuses unknown fields', await throws(() => S.updateRoom(db, r
   check('new rooms start active with stage 1 current', nr.status === 'active' && nph[0].status === 'current')
   check('pitch is refused', await throws(() => S.setRoomStatus(db, nr.id, 'pitch', '2026-12-09T10:00:00Z')))
 }
+// ---- sketches are numbered on their own: 1, 2, 3 with no gaps for Looms, pictures or files ----
+{
+  const R = await S.createRoom(db, {slug: 'num-co', company: 'Num Co', templateName: 'Brand identity'}, '2026-12-09T10:00:00Z')
+  const P = await S.listPhases(db, R.id)
+  const now = '2026-12-09T10:00:00Z'
+  const k = {originalKey: 'o', clientKey: 'c'}
+  const loom = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'loom', url: 'https://www.loom.com/share/abc'}, now)
+  const s1 = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'sketch', ...k}, now)
+  const img = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'image', ...k}, now)
+  const s2 = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'sketch', ...k}, now)
+  const file = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'file', originalKey: 'o'}, now)
+  const s3 = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'sketch', ...k}, now)
+  check('sketches count 1, 2, 3 whatever else is added between them', [s1, s2, s3].map((x) => x.number).join() === '1,2,3', [s1, s2, s3].map((x) => x.number).join())
+  check('Looms, pictures and files are numbered apart from sketches, from 1001', [loom, img, file].map((x) => x.number).join() === '1001,1002,1003', [loom, img, file].map((x) => x.number).join())
+  await S.deleteItem(db, s2.id)
+  const s4 = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'sketch', ...k}, now)
+  check("a removed sketch's number is still never reused", s4.number === 4)
+}
+// ---- Scope, timeline and links (2026-12-09) ----
+{
+  const R = await S.createRoom(db, {slug: 'scope-co', company: 'Scope Co', templateName: 'Brand identity', status: 'active'}, now)
+  check('javascript: pay link refused', await throws(() => S.updateRoom(db, R.id, {pay_url: 'javascript:alert(1)'})))
+  check('an impossible start date refused', await throws(() => S.updateRoom(db, R.id, {project_start: '2026-13-40'})))
+  await S.updateRoom(db, R.id, {project_start: '2026-03-02', pay_url: 'https://pay.example.com/x'})
+  const saved = await S.getRoom(db, R.id)
+  check('start date and pay link save', saved.project_start === '2026-03-02' && saved.pay_url === 'https://pay.example.com/x')
+  await S.updateRoom(db, R.id, {pay_url: null})
+  check('pay link can be cleared', (await S.getRoom(db, R.id)).pay_url === null)
+  const P = await S.listPhases(db, R.id)
+  check('a plan with weeks backwards is refused', await throws(() => S.setPhasePlan(db, P[0].id, {fromWeek: 3, toWeek: 2})))
+  check('a plan with only one week is refused', await throws(() => S.setPhasePlan(db, P[0].id, {fromWeek: 3, toWeek: null})))
+  await S.setPhasePlan(db, P[0].id, {fromWeek: 2, toWeek: 3, note: ' Rolling revisions '})
+  let p0 = (await S.listPhases(db, R.id))[0]
+  check('plan stores weeks and a trimmed note', p0.plan_from_week === 2 && p0.plan_to_week === 3 && p0.plan_note === 'Rolling revisions')
+  await S.setPhasePlan(db, P[0].id, {fromWeek: null, toWeek: null})
+  p0 = (await S.listPhases(db, R.id))[0]
+  check('a plan can be cleared', p0.plan_from_week === null && p0.plan_to_week === null && p0.plan_note === null)
+
+  const {person: signer} = await S.addPerson(db, R.id, {name: 'Signer'}, now)
+  const {person: other} = await S.addPerson(db, R.id, {name: 'Other'}, now)
+  check('ftp contract link refused', await throws(() => S.setContractUrl(db, signer.id, 'ftp://x')))
+  check('contract link for a missing person refused', await throws(() => S.setContractUrl(db, 99999, 'https://sign.example.com/a')))
+  await S.setContractUrl(db, signer.id, 'https://sign.example.com/a')
+  const people = await S.listPeople(db, R.id)
+  check('contract link sits on that person only', people.find((x) => x.id === signer.id).contract_url === 'https://sign.example.com/a' && people.find((x) => x.id === other.id).contract_url === null)
+
+  await S.updateRoom(db, R.id, {scope_deliverables: 'Keep me'})
+  const before = (await S.listPhases(db, R.id)).length
+  const after = await S.applyScope(db, R.id, {deliverables: '', revisions: ' Two rounds ', stages: [
+    {name: 'rough sketches ', fromWeek: 1, toWeek: 2},
+    {name: 'Final files', fromWeek: 3, toWeek: 3, note: 'x'},
+  ]})
+  check('apply matches a stage by name and appends the new one', after.length === before + 1 && after.find((x) => x.name === 'Rough sketches').plan_to_week === 2 && after.find((x) => x.name === 'Final files').plan_from_week === 3)
+  const rr = await S.getRoom(db, R.id)
+  check('apply never blanks a field and trims what it writes', rr.scope_deliverables === 'Keep me' && rr.scope_revisions === 'Two rounds')
+  const again = await S.applyScope(db, R.id, {stages: [{name: 'Final files', fromWeek: 3, toWeek: 4}]})
+  check('applying again does not duplicate stages', again.length === before + 1 && again.find((x) => x.name === 'Final files').plan_to_week === 4)
+  const n = (await S.listPhases(db, R.id)).length
+  check('one bad stage means nothing is written', await throws(() => S.applyScope(db, R.id, {revisions: 'NEW', stages: [{name: 'Fine', fromWeek: 1, toWeek: 1}, {name: 'Bad', fromWeek: 5, toWeek: 2}]})))
+  check('and nothing was written', (await S.listPhases(db, R.id)).length === n && (await S.getRoom(db, R.id)).scope_revisions === 'Two rounds')
+}
+{
+  // review fix: a re-paste without weeks never wipes weeks set by hand
+  const R = await S.createRoom(db, {slug: 'repaste-co', company: 'Repaste Co', templateName: 'Brand identity', status: 'active'}, now)
+  const P = await S.listPhases(db, R.id)
+  await S.setPhasePlan(db, P[1].id, {fromWeek: 2, toWeek: 3, note: 'By hand'})
+  await S.applyScope(db, R.id, {stages: [{name: P[1].name, fromWeek: null, toWeek: null, note: ''}]})
+  let q = (await S.listPhases(db, R.id))[1]
+  check('a pasted stage with no weeks and no note changes nothing', q.plan_from_week === 2 && q.plan_to_week === 3 && q.plan_note === 'By hand')
+  await S.applyScope(db, R.id, {stages: [{name: P[1].name, fromWeek: null, toWeek: null, note: 'New line'}]})
+  q = (await S.listPhases(db, R.id))[1]
+  check('a pasted note alone updates the line and keeps the weeks', q.plan_from_week === 2 && q.plan_to_week === 3 && q.plan_note === 'New line')
+}
 done()

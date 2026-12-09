@@ -48,7 +48,13 @@ CREATE TABLE IF NOT EXISTS rooms (
   scope_process_line TEXT,
   pitch_refs_json TEXT NOT NULL DEFAULT '[]',
   -- Item numbers only ever go up: a deleted item's number stays retired.
+  -- Sketches count 1, 2, 3 on their own (next_number); Looms, mood-board pictures and
+  -- final files take numbers from 1001 (next_other_number), so a sketch's number never skips.
   next_number INTEGER NOT NULL DEFAULT 1,
+  next_other_number INTEGER NOT NULL DEFAULT 1001,
+  -- Week 1 of the timeline starts on this date (YYYY-MM-DD), and the room's payment link.
+  project_start TEXT,
+  pay_url TEXT,
   expires_at TEXT,
   created_at TEXT NOT NULL,
   closed_at TEXT,
@@ -70,6 +76,8 @@ CREATE TABLE IF NOT EXISTS room_people (
   -- SHA-256 of the personal-link token. The token itself is never stored.
   token_hash TEXT NOT NULL UNIQUE,
   revoked INTEGER NOT NULL DEFAULT 0,
+  -- This person's own contract link; only they see it.
+  contract_url TEXT,
   first_opened_at TEXT,
   created_at TEXT NOT NULL
 );
@@ -81,7 +89,11 @@ CREATE TABLE IF NOT EXISTS room_phases (
   position INTEGER NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('upcoming','current','done')),
   started_at TEXT,
-  ended_at TEXT
+  ended_at TEXT,
+  -- Planned weeks from the room's project_start, and one line on what happens.
+  plan_from_week INTEGER,
+  plan_to_week INTEGER,
+  plan_note TEXT
 );
 
 CREATE TABLE IF NOT EXISTS room_items (

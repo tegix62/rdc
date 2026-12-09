@@ -41,14 +41,19 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
   const input = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState('')
   const [failed, setFailed] = useState<{name: string; error: string}[]>([])
+  const [notSent, setNotSent] = useState<string[]>([])
+  const [skipped, setSkipped] = useState<string[]>([])
   const [over, setOver] = useState(false)
   const go = async (list: File[]) => {
     const files = accept === 'image/*' ? list.filter((f) => f.type.startsWith('image/')) : list
+    setSkipped(list.filter((f) => !files.includes(f)).map((f) => f.name))
     if (!files.length || progress || (before && !(await before()))) return
     setFailed([])
+    setNotSent([])
     try {
       const r = await uploadQueue(files, {api: env.api, roomId, phaseId, kind, updateId, disclaimer, onProgress: (d, t, name) => setProgress(name ? `${d + 1} of ${t}: ${name}` : '')})
       setFailed(r.failed)
+      setNotSent(r.notSent)
     } finally {
       setProgress('')
       await onDone()
@@ -62,11 +67,25 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
         <Text size={1} muted align="center">{progress || idle}</Text>
       </Card>
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => { go([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} />
+      {skipped.length > 0 && (
+        <Card data-upload-problem tone="caution" padding={2} border>
+          <Text size={1}>Not a picture, so not added: {skipped.join(', ')}.</Text>
+        </Card>
+      )}
       {failed.length > 0 && (
-        <Card tone="critical" padding={2} border>
+        <Card data-upload-problem tone="critical" padding={2} border>
           <Stack gap={1}>
-            <Text size={1} weight="medium">{failed.length === 1 ? 'One file didn’t go up' : `${failed.length} files didn’t go up`}. The rest did. Drop {failed.length === 1 ? 'it' : 'them'} again to retry.</Text>
-            {failed.map((f) => <Text key={f.name} size={1}>{f.name}: {f.error}</Text>)}
+            {notSent.length > 0 || failed.length === 1 ? (
+              <Text size={1} weight="medium">
+                {failed[0].name} didn’t go up: {failed[0].error}.
+                {notSent.length > 0 ? ` I stopped there so the numbers stay in order; ${notSent.length} more ${notSent.length === 1 ? 'was' : 'were'} not sent. Drop ${failed[0].name} and the ${notSent.length} after it again.` : ' Drop it again to retry.'}
+              </Text>
+            ) : (
+              <>
+                <Text size={1} weight="medium">{failed.length} files didn’t go up. The rest did. Drop them again to retry.</Text>
+                {failed.map((f) => <Text key={f.name} size={1}>{f.name}: {f.error}</Text>)}
+              </>
+            )}
           </Stack>
         </Card>
       )}
@@ -93,7 +112,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
     } catch (e) { env.onFail(e) }
   }
   const remove = async (i: Item) => {
-    if (!(await env.sure(`Remove sketch ${i.number}? Its number is retired, never reused.`, 'Remove'))) return
+    if (!(await env.sure(`Remove sketch ${i.number}? ${sent ? 'The client sees it at once. ' : ''}Its number is retired, never reused.`, 'Remove'))) return
     try {
       await env.api(`/items/${i.id}`, {method: 'DELETE'})
       await onChanged()

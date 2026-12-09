@@ -244,6 +244,13 @@ export async function start(progress: (t: string) => void) {
   tokens['halfmoon-coffee'] = {}
   for (const name of ['Jordan', 'Sam']) tokens['halfmoon-coffee'][name] = tokenOf((await admin(`/rooms/${hm.id}/people`, {method: 'POST', json: {name}})).link)
   let full = await admin(`/rooms/${hm.id}`)
+  // Real weeks (2026-12-09): week 1 began 12 days ago; the first stages carry planned weeks; Jordan has his own contract link.
+  await admin(`/rooms/${hm.id}`, {method: 'PATCH', json: {project_start: new Date(Date.now() - 12 * 86400000).toISOString().slice(0, 10), pay_url: 'https://example.com/pay-halfmoon'}})
+  const weeks: [number, number, string][] = [[1, 1, 'Discovery call and moodboard'], [2, 2, 'Rough sketches, rolling revisions'], [3, 3, 'Choosing a direction'], [4, 5, 'First designs']]
+  for (const [i, [a, b, note]] of weeks.entries()) await admin(`/phases/${full.phases[i].id}`, {method: 'PATCH', json: {plan: {fromWeek: a, toWeek: b, note}}})
+  const jordan = full.people.find((x: any) => x.name === 'Jordan')
+  await admin(`/people/${jordan.id}`, {method: 'PATCH', json: {contractUrl: 'https://example.com/sign-jordan'}})
+  full = await admin(`/rooms/${hm.id}`)
   const [p1, p2] = full.phases
   const note = (json: unknown) => admin(`/rooms/${hm.id}/notes`, {method: 'POST', json})
   const post = (path: string, json: unknown) => admin(path, {method: 'POST', json})

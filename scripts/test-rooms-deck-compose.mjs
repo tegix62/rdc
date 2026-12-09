@@ -114,6 +114,7 @@ check('cluster of nothing is empty', cluster([], 10, 10, 0.5).length === 0)
 // --- phone ------------------------------------------------------------------------
 check('phone columns 2/3/4 at 6/30/31', [6, 30, 31].map(phoneSetColumns).join() === '2,3,4')
 check('phone order starts cover, video, set', phoneOrder(FULL, R0, S, null).map((b) => b.kind).slice(0, 3).join() === 'cover,video,set')
+check('phone: the video always runs full width with its caption beneath, whatever the seed', Array.from({length: 80}, (_, i) => phoneOrder(FULL, R0, S, L(i + 1)).find((b) => b.kind === 'video')).every((b) => b && b.variant === 0))
 check('phone order ends with end', phoneOrder(FULL, R0, S, null).at(-1).kind === 'end')
 check('phone: progress and next both present', ['progress', 'next'].every((k) => phoneOrder(FULL, R0, S, null).some((b) => b.kind === k)))
 check('phone: same seed, same order', JSON.stringify(phoneOrder(FULL, R0, S, L(4))) === JSON.stringify(phoneOrder(FULL, R0, S, L(4))))

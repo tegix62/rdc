@@ -46,7 +46,7 @@ await bucket.put('rooms/1/c/s1.jpg', 'CLIENT-SKETCH')
 await bucket.put('rooms/1/o/f1.svg', 'FINAL-SVG')
 await bucket.put('rooms/2/c/b1.jpg', 'B-CLIENT')
 const sketch = await S.addItem(db, A.id, {phaseId: phases[0].id, kind: 'sketch', originalKey: 'rooms/1/o/s1.png', clientKey: 'rooms/1/c/s1.jpg', caption: 'Seal'}, now)
-await S.addItem(db, A.id, {phaseId: phases[0].id, kind: 'loom', url: 'https://www.loom.com/share/abc'}, now)
+const loomItem = await S.addItem(db, A.id, {phaseId: phases[0].id, kind: 'loom', url: 'https://www.loom.com/share/abc'}, now)
 const file = await S.addItem(db, A.id, {phaseId: phases[6].id, kind: 'file', originalKey: 'rooms/1/o/f1.svg', caption: 'Primary mark.svg'}, now)
 await S.addItem(db, B.id, {phaseId: (await S.listPhases(db, B.id))[0].id, kind: 'sketch', originalKey: 'x', clientKey: 'rooms/2/c/b1.jpg'}, now)
 await bucket.put('rooms/1/c/next.jpg', 'NEXT-ROUND')
@@ -71,7 +71,7 @@ const viewRes = await call('/for/halfmoon-coffee/room.json', {cookie})
 const raw = await viewRes.text()
 const view = JSON.parse(raw)
 check('room.json names who is looking', view.you === 'Jordan')
-check('room.json: current phase items numbered', view.currentPhase.name === 'Moodboard & discovery' && view.currentPhase.items.map((i) => i.number).join() === '1,2')
+check('room.json: current phase items numbered', view.currentPhase.name === 'Moodboard & discovery' && view.currentPhase.items.map((i) => i.number).join() === '1,1001')
 check('room.json: sketch src points at files/1', view.currentPhase.items[0].src === '/for/halfmoon-coffee/files/1')
 check('room.json: no R2 keys, no emails, no tokens', !/_key|rooms\/1\/|example\.com/.test(raw) && !raw.includes(token))
 check('room.json: canWrite and notes', view.canWrite === true && view.notes.some((n) => n.body === 'Direction B'))
@@ -119,7 +119,8 @@ emails.length = 0
 const conf = await call('/for/halfmoon-coffee/confirm', {cookie, method: 'POST', body: {noteId: decision.id}})
 check('POST confirm -> 200 and emails', conf.status === 200 && emails[0]?.subject === 'Halfmoon Coffee: Jordan confirmed a decision')
 check('confirm again -> 409', (await call('/for/halfmoon-coffee/confirm', {cookie, method: 'POST', body: {noteId: decision.id}})).status === 409)
-check('POST picks on a visible item', (await call('/for/halfmoon-coffee/picks', {cookie, method: 'POST', body: {number: 2}})).status === 200)
+const pk = await call('/for/halfmoon-coffee/picks', {cookie, method: 'POST', body: {number: loomItem.number}})
+check('POST picks on a visible item', pk.status === 200)
 check('POST picks on an upcoming item -> 404', (await call('/for/halfmoon-coffee/picks', {cookie, method: 'POST', body: {number: upcoming.number}})).status === 404)
 
 // ---- Room decks: Yes / No answers, updates in room.json ----
@@ -185,6 +186,11 @@ check('download name: valid as a header value', (() => { try { new Headers({'Con
   const pg = await call('/for/preview-co', {cookie: c})
   check('the preview person can open the room', pg.status === 200)
   check('and it sends no "opened" email', emails.length === 0, JSON.stringify(emails.map((x) => x.subject)))
+  // nothing done in a preview is saved: a note or an answer from "Open as client" must never reach the real client (final review)
+  const before = (await S.listNotes(db, rc.id)).length
+  const sent = await call('/for/preview-co/notes', {cookie: c, method: 'POST', body: {kind: 'note', body: 'testing the box'}})
+  check('a note written in a preview is refused, with a reason', sent.status === 403 && (await sent.text()).toLowerCase().includes('preview'))
+  check('and nothing is saved', (await S.listNotes(db, rc.id)).length === before)
 }
 
 // ---- a draft's mood-board image stays private until an update that picks it is sent (plan Task 4) ----

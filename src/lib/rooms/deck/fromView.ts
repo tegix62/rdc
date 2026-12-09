@@ -6,6 +6,7 @@
 import {DEFAULT_LABELS, type LabelKey} from '../deckData.ts';
 import type {Ctx} from './render.ts';
 import type {DeckRoom, DeckUpdate} from './types.ts';
+import type {Timeline} from '../timeline.ts';
 
 /** room.json as roomView() writes it (src/lib/rooms/view.ts), the fields the deck reads. */
 export type View = {
@@ -15,6 +16,8 @@ export type View = {
   phases?: {name: string; status: 'done' | 'current' | 'upcoming'}[];
   files?: {number: number; caption: string | null; src: string | null}[];
   scope?: DeckRoom['scope'];
+  timeline?: Timeline | null;
+  links?: {pay: string | null; contract: string | null};
   board?: {blocks: DeckRoom['board']; channelUrl: string | null; embed: boolean};
   ask?: {reviewUrl: string} | null;
   labels?: Ctx['labels'];
@@ -34,6 +37,8 @@ export function toDeckRoom(v: View): DeckRoom {
     ask: v.ask ?? null,
     intro: v.intro ?? null,
     scope: v.scope ?? null,
+    timeline: v.timeline ?? null,
+    links: v.links ?? null,
   };
 }
 

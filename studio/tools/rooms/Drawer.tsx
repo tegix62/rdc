@@ -8,15 +8,16 @@ import {useCallback, useEffect, useState, type ReactNode} from 'react'
 import {Box, Button, Card, Checkbox, Flex, Stack, Text, TextArea, TextInput} from '@sanity/ui'
 import type {Env} from './Composer'
 import {WordsPanel} from './WordsPanel'
+import {PasteScope} from './PasteScope'
 
-type Person = {id: number; name: string; email: string | null; revoked: number; first_opened_at: string | null}
-type Phase = {id: number; name: string; status: string}
+type Person = {id: number; name: string; email: string | null; revoked: number; first_opened_at: string | null; contract_url?: string | null}
+type Phase = {id: number; name: string; status: string; plan_from_week?: number | null; plan_to_week?: number | null; plan_note?: string | null}
 type Note = {id: number; kind: string; source: string; body: string; created_at: string; is_question?: number; supersededBy?: number | null; author_person_id?: number | null}
 export type RoomFull = {room: Record<string, any> & {id: number; slug: string; company: string; status: string}; people: Person[]; phases: Phase[]; notes: Note[]}
 
 const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '')
-const SOURCES = [['text', 'Text'], ['email', 'Email'], ['call', 'Call']] as const
-const SOURCE_NAME: Record<string, string> = {text: 'Text', email: 'Email', call: 'Call', page: 'In the room'}
+const SOURCES = [['text', 'Text'], ['email', 'Email'], ['call', 'Call or in person']] as const
+const SOURCE_NAME: Record<string, string> = {text: 'Text', email: 'Email', call: 'Call or in person', page: 'In the room'}
 
 export function Field({label, value, onSave, multiline, placeholder}: {label: string; value: string; onSave: (v: string) => void; multiline?: boolean; placeholder?: string}) {
   const [v, setV] = useState(value)
@@ -133,6 +134,28 @@ function Referrals({env, roomId}: {env: Env; roomId: number}) {
   )
 }
 
+/** A stage's planned weeks and one line on what happens. Saves when both weeks are set or both empty. */
+function PlanRow({env, phase, onSave}: {env: Env; phase: Phase; onSave: (plan: {fromWeek: number | null; toWeek: number | null; note: string}) => void}) {
+  const [from, setFrom] = useState(phase.plan_from_week == null ? '' : String(phase.plan_from_week))
+  const [to, setTo] = useState(phase.plan_to_week == null ? '' : String(phase.plan_to_week))
+  const [note, setNote] = useState(phase.plan_note ?? '')
+  useEffect(() => { setFrom(phase.plan_from_week == null ? '' : String(phase.plan_from_week)); setTo(phase.plan_to_week == null ? '' : String(phase.plan_to_week)); setNote(phase.plan_note ?? '') }, [phase.plan_from_week, phase.plan_to_week, phase.plan_note])
+  const save = (f: string, t: string, n: string) => {
+    if ((f.trim() === '') !== (t.trim() === '')) return
+    if (![f, t].every((v) => v.trim() === '' || /^\d+$/.test(v.trim()))) { env.onFail(new Error('Weeks are whole numbers, like 2 and 3.')); return }
+    onSave({fromWeek: f.trim() === '' ? null : Number(f), toWeek: t.trim() === '' ? null : Number(t), note: n})
+  }
+  return (
+    <Flex gap={2} align="center" style={{paddingLeft: 12}}>
+      <Text size={0} muted>Weeks</Text>
+      <div style={{width: 52}}><TextInput fontSize={1} padding={2} aria-label={`${phase.name} first week`} value={from} onChange={(e) => setFrom(e.currentTarget.value)} onBlur={() => save(from, to, note)} /></div>
+      <Text size={0} muted>to</Text>
+      <div style={{width: 52}}><TextInput fontSize={1} padding={2} aria-label={`${phase.name} last week`} value={to} onChange={(e) => setTo(e.currentTarget.value)} onBlur={() => save(from, to, note)} /></div>
+      <Box flex={1}><TextInput fontSize={1} padding={2} aria-label={`${phase.name} what happens`} placeholder="What happens" value={note} onChange={(e) => setNote(e.currentTarget.value)} onBlur={() => save(from, to, note)} /></Box>
+    </Flex>
+  )
+}
+
 /** The stages of the job, in order: rename, add, move, remove. */
 export function Stages({env, roomId, phases, reload}: {env: Env; roomId: number; phases: Phase[]; reload: () => Promise<unknown>}) {
   const {api, ask, sure, onFail} = env
@@ -148,7 +171,8 @@ export function Stages({env, roomId, phases, reload}: {env: Env; roomId: number;
       <Text size={1} weight="medium">Stages</Text>
       <Text size={0} muted>The steps of the job, in order. A stage with updates in it stays.</Text>
       {phases.map((p, i) => (
-        <Flex key={p.id} gap={2} align="center" data-stage={p.id}>
+        <Stack key={p.id} gap={1}>
+        <Flex gap={2} align="center" data-stage={p.id}>
           <Text size={1} weight={p.status === 'current' ? 'semibold' : 'regular'}>{p.name}</Text>
           <Text size={0} muted>{p.status === 'current' ? 'now' : p.status === 'done' ? 'done' : ''}</Text>
           <Box flex={1} />
@@ -162,6 +186,8 @@ export function Stages({env, roomId, phases, reload}: {env: Env; roomId: number;
             if (await sure(`Remove the stage “${p.name}”?`, 'Remove')) act(() => api(`/phases/${p.id}`, {method: 'DELETE'}))
           }} />
         </Flex>
+        <PlanRow env={env} phase={p} onSave={(plan) => act(() => api(`/phases/${p.id}`, {method: 'PATCH', json: {plan}}))} />
+        </Stack>
       ))}
       <Flex><Button fontSize={1} padding={2} mode="ghost" text="Add stage" onClick={async () => {
         const name = (await ask('New stage name'))?.trim()
@@ -183,6 +209,7 @@ function Details({env, full, reload, onChanged}: {env: Env; full: RoomFull; relo
     } catch (e) { env.onFail(e) }
   }, [env, room.id, reload, onChanged])
   const hasLink = !!(room.review_url || reviewDefault)
+  const [pasting, setPasting] = useState(false)
   return (
     <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16}}>
       <Stack gap={3}>
@@ -191,6 +218,8 @@ function Details({env, full, reload, onChanged}: {env: Env; full: RoomFull; relo
         <Stages env={env} roomId={room.id} phases={full.phases} reload={reload} />
       </Stack>
       <Stack gap={3}>
+        <Button fontSize={1} padding={2} mode="ghost" text="Paste scope from contract" onClick={() => setPasting(true)} />
+        {pasting && <PasteScope env={env} room={room} reload={reload} onClose={() => setPasting(false)} />}
         <Field label="Scope: final deliverables" multiline value={room.scope_deliverables ?? ''} onSave={(v) => patch({scope_deliverables: v || null})} />
         <Field label="Scope: revisions included" multiline value={room.scope_revisions ?? ''} onSave={(v) => patch({scope_revisions: v || null})} />
         <Field label="Scope: process vs. final (contract wording)" multiline value={room.scope_process_line ?? ''} onSave={(v) => patch({scope_process_line: v || null})} />
@@ -201,6 +230,8 @@ function Details({env, full, reload, onChanged}: {env: Env; full: RoomFull; relo
           <Text size={1}>Ask for a review and referrals in the room{hasLink ? '' : ' (set the review link once, in Settings)'}</Text>
         </Flex>
         <Field label="This room’s own review link (leave empty to use the one in Settings)" value={room.review_url ?? ''} onSave={(v) => patch({review_url: v || null})} placeholder={reviewDefault ?? ''} />
+        <Field label="Project starts (YYYY-MM-DD)" value={room.project_start ?? ''} onSave={(v) => patch({project_start: v.trim() || null})} placeholder="Week 1 begins on this date" />
+        <Field label="Payment link" value={room.pay_url ?? ''} onSave={(v) => patch({pay_url: v.trim() || null})} placeholder="Shown as a Pay button in the room" />
         <Field label="Room turns off on (optional, YYYY-MM-DD)" value={(room.expires_at ?? '').slice(0, 10)} onSave={(v) => patch({expires_at: v ? new Date(v + 'T23:59:59Z').toISOString() : null})} />
       </Stack>
     </div>

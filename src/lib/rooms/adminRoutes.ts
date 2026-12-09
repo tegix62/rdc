@@ -131,6 +131,9 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         const {token_hash, ...safe} = person;
         return json(200, {person: safe, link: `${SITE}/for/${room.slug}?k=${token}`});
       }
+      if (sub === 'scope-apply' && m === 'POST') {
+        return json(200, {phases: await S.applyScope(db, room.id, await body())});
+      }
       if (sub === 'phases') {
         if (p.length === 3 && m === 'POST') return json(200, await S.addPhase(db, room.id, (await body()).name));
         if (p[3] === 'order' && m === 'POST') {
@@ -220,13 +223,22 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       const rm = await S.getRoom(db, r.roomId);
       return json(200, {link: `${SITE}/for/${rm!.slug}?k=${r.token}`});
     }
+    if (p[0] === 'people' && p.length === 2 && m === 'PATCH') {
+      await S.setContractUrl(db, id(p[1]), (await body()).contractUrl ?? null);
+      return json(200, {ok: true});
+    }
     if (p[0] === 'people' && p[2] === 'revoke' && m === 'POST') {
       const r = await S.revokePerson(db, id(p[1]));
       if (!r.meta?.changes) return json(404, {error: 'No such person.'});
       return json(200, {ok: true});
     }
     if (p[0] === 'phases' && p.length === 2 && m === 'PATCH') {
-      await S.renamePhase(db, id(p[1]), (await body()).name);
+      const b = await body();
+      if (b.name == null && b.plan == null) return json(400, {error: 'A stage change needs a name or a plan.'});
+      if (b.name != null && !String(b.name).trim()) return json(400, {error: 'name is required'});
+      // the plan first: it is the one that can be refused, and a refusal must not leave a rename behind
+      if (b.plan != null) await S.setPhasePlan(db, id(p[1]), b.plan);
+      if (b.name != null) await S.renamePhase(db, id(p[1]), b.name);
       return json(200, {ok: true});
     }
     if (p[0] === 'phases' && p.length === 2 && m === 'DELETE') {

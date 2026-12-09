@@ -14,7 +14,7 @@ top bar only lists the seeded rooms, not one made during the run.
 | 2 | 08 | Rearrange: "A picture on its own page · 40 pictures" — it shows up to four sketches large, not 40 | Fixed: now "Sketches shown large · a few, each large, after the sketches" |
 | 3 | 08 | Rearrange: a long "Your words" summary ran under the "Starts a new page" checkbox | Fixed: summary cut short with an ellipsis |
 | 4 | 02–16 | "Rearrange the order of things in the room" set in the browser's serif | Fixed: Studio typeface |
-| 5 | 04, 07 | Sketches are numbered 2–41, not 1–40; the dropped mood picture is "42". Numbers are room-wide: the Loom took 1, and every picture or file takes the next | Not fixed: numbers are the room's permanent ids (picks, notes, file links). Worth deciding: number sketches per update, with ids kept separate |
+| 5 | 04, 07 | Sketches are numbered 2–41, not 1–40; the dropped mood picture is "42" | Fixed (10 Dec): sketches count 1, 2, 3 on their own; Looms, pictures and files are numbered from 1001, and a dropped mood-board picture reads P1, P2 |
 | 6 | 16 | A new update copies the stage. Moving to Rough sketches is one Select, but easy to forget | Not fixed: by design; Send could ask "Still Moodboard & discovery?" later |
 | 7 | 02 | Below a short preview page the right column is empty grey | Not fixed: cosmetic |
 | 8 | 02, 13b | Demo-only "Email to Chris" notice covers the bottom bar / client text | Not fixed: demo only |

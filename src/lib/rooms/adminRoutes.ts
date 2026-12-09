@@ -108,7 +108,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
           const [people, phases, items, notes, board] = await Promise.all([
             S.listPeople(db, room.id), S.listPhases(db, room.id), S.listItems(db, room.id), S.listNotes(db, room.id), listBoard(db, room.id),
           ]);
-          return json(200, {room, people: people.map(({token_hash, ...x}) => x), phases, items: items.map(stripKeys), notes, board});
+          return json(200, {room, people: people.filter((x) => x.name !== S.PREVIEW_PERSON).map(({token_hash, ...x}) => x), phases, items: items.map(stripKeys), notes, board});
         }
         if (m === 'PATCH') {
           await S.updateRoom(db, room.id, await body());
@@ -118,6 +118,9 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       if (sub === 'status' && m === 'POST') {
         await S.setRoomStatus(db, room.id, (await body()).status, now);
         return json(200, await S.getRoom(db, room.id));
+      }
+      if (sub === 'preview-link' && m === 'POST') {
+        return json(200, {link: `${SITE}/for/${room.slug}?k=${await S.previewToken(db, room.id, now)}`});
       }
       if (sub === 'people' && m === 'POST') {
         const b = await body();

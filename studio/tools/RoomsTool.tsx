@@ -347,6 +347,17 @@ function RoomEditor({id, onFail, onChanged}: {id: number; onFail: (e: unknown) =
         <Text size={1} muted>/for/{room.slug}</Text>
         <Box flex={1} />
         {busy && <Text size={1} muted>{busy}…</Text>}
+        <Button fontSize={1} padding={2} tone="primary" mode="ghost" text="Open as a client" title="Opens the room the way a client sees it. No need to add yourself; it never emails you." onClick={async () => {
+          const w = window.open('', '_blank') // opened first so the browser lets the tab through
+          try {
+            const r = await api<{link: string}>(`/rooms/${id}/preview-link`, {method: 'POST', json: {}})
+            if (w) w.location.href = r.link
+            else window.location.href = r.link
+          } catch (e) {
+            w?.close()
+            onFail(e)
+          }
+        }} />
         {room.status === 'pitch' && <Button fontSize={1} padding={2} tone="primary" text="Start the job" onClick={() => setStatus('active')} />}
         {room.status === 'active' && <Button fontSize={1} padding={2} mode="ghost" text="Close room" onClick={async () => (await sure('Close the room? Clients keep final files, the rounds as a memento and a read-only ledger. Looms, moodboard and input go.', 'Close room')) && setStatus('closed')} />}
         {room.status === 'closed' && <Button fontSize={1} padding={2} mode="ghost" text="Reopen" onClick={() => setStatus('active')} />}

@@ -181,4 +181,17 @@ const d = disposition('Primary mark — positive "café".svg')
 check('download name: header is plain ASCII', /^[\x20-\x7e]+$/.test(d), d)
 check('download name: real name in filename*', d.includes("filename*=UTF-8''Primary%20mark%20%E2%80%94%20positive%20caf%C3%A9.svg"), d)
 check('download name: valid as a header value', (() => { try { new Headers({'Content-Disposition': d}); return true } catch { return false } })())
+/* Chris's own preview of a room never emails Chris */
+{
+  await S.createRoom(db, {slug: 'preview-co', company: 'Preview Co', templateName: 'Brand identity', status: 'active'}, now)
+  const rc = await S.getRoomBySlug(db, 'preview-co')
+  const pv = await S.previewToken(db, rc.id, now)
+  const e = await call(`/for/preview-co?k=${pv}`)
+  const c = e.headers.get('set-cookie')?.split(';')[0]
+  emails.length = 0
+  const pg = await call('/for/preview-co', {cookie: c})
+  check('the preview person can open the room', pg.status === 200)
+  check('and it sends no "opened" email', emails.length === 0, JSON.stringify(emails.map((x) => x.subject)))
+}
+
 done()

@@ -191,7 +191,7 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
   const {room, person} = visit;
   const status = effectiveStatus(room, now);
   const notify = (ev: Omit<RoomEvent, 'company' | 'slug' | 'person'>) =>
-    deps.waitUntil(notifyChris(deps, {company: room.company, slug, person: person.name, ...ev}));
+    person.name !== S.PREVIEW_PERSON && deps.waitUntil(notifyChris(deps, {company: room.company, slug, person: person.name, ...ev}));
 
   if (request.method === 'GET') {
     if (!route) {

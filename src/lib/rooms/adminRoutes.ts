@@ -7,7 +7,7 @@
   CORS is open only to the hosted Studio and local Studio, with
   credentials, because Access's own cookie has to ride along.
 */
-import {verifyAccess} from './adminAuth.ts';
+import {checkAccess} from './adminAuth.ts';
 import {setAnchors, syncArena, listBoard, type BucketLike} from './arena.ts';
 import * as S from './store.ts';
 import {previewData} from './clientRoutes.ts';
@@ -66,8 +66,8 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
     return json(403, {error: 'Writes are accepted only from Studio.'});
   }
 
-  const who = await verifyAccess(request, {fetch: deps.fetch, teamDomain: deps.env.ACCESS_TEAM_DOMAIN, aud: deps.env.ACCESS_AUD, now: Date.parse(deps.now)});
-  if (!who) return json(401, {error: 'Sign in through Cloudflare Access.'});
+  const who = await checkAccess(request, {fetch: deps.fetch, teamDomain: deps.env.ACCESS_TEAM_DOMAIN, aud: deps.env.ACCESS_AUD, now: Date.parse(deps.now)});
+  if (!('email' in who)) return json(401, {error: 'Sign in through Cloudflare Access.', why: who.why});
 
   const {db, bucket, now} = deps;
   const p = new URL(request.url).pathname.replace(/^\/api\/rooms-admin\/?/, '').split('/').filter(Boolean);

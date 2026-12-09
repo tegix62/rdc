@@ -100,6 +100,38 @@ export async function loadData(db: S.D1Like, room: S.Room, personId: number, sta
   };
 }
 
+/**
+ * What the Rooms tool previews: the room as a client will see it once the
+ * given update is published (the update's own phase counts as started). No
+ * viewer, so no picks. Admin only (adminRoutes.ts).
+ */
+export async function previewData(db: S.D1Like, room: S.Room, updateId: number, status: S.RoomStatus) {
+  const [phases, items, notes, board, people, updates, template] = await Promise.all([
+    S.listPhases(db, room.id),
+    S.listItems(db, room.id),
+    S.listNotes(db, room.id),
+    listBoard(db, room.id),
+    S.listPeople(db, room.id),
+    S.listUpdates(db, room.id, {publishedOnly: false}),
+    room.template_id == null ? null : db.prepare('SELECT labels_json FROM room_templates WHERE id = ?').bind(room.template_id).first<{labels_json: string}>(),
+  ]);
+  const draft = updates.find((u) => u.id === updateId);
+  const shownUpdates = updates.filter((u) => u.status === 'published' || u.id === updateId);
+  const published = new Set(shownUpdates.map((u) => u.id));
+  const started = phases.map((p) => (draft && p.id === draft.phase_id && p.status === 'upcoming' ? {...p, status: 'current' as const} : p));
+  return {
+    room,
+    phases,
+    items: visibleItems(items, started, status, published),
+    notes: notes.filter((n) => n.update_id == null || published.has(n.update_id)),
+    board,
+    picks: [] as number[],
+    people: people.map((p) => ({id: p.id, name: p.name})),
+    updates: shownUpdates,
+    template: template ?? null,
+  };
+}
+
 /*
   A download's name. Header values must be plain ASCII (Workers refuse
   anything else), but Chris's file names have dashes and accents

@@ -315,6 +315,7 @@ In:
   can be recomposed.
 - Lattice editing: track layers (unequal sizes, gutters) and a baseline layer;
   save, name, reuse. A lattice picker (buttons). Ships with: **Mobile**
+  (shown as **Gerstner** since 8 Dec; id unchanged)
   (Gerstner's 58 by 58 unit square, layers of 2 to 6 columns, header strip above;
   see the research notes), **Six** (six equal columns, baseline only) and **Rail**
   (a thin column then wider ones, 1-3-2-2-2-2 of twelve; my reading of the

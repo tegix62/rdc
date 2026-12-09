@@ -10,6 +10,8 @@
 import {verifyAccess} from './adminAuth.ts';
 import {setAnchors, syncArena, listBoard, type BucketLike} from './arena.ts';
 import * as S from './store.ts';
+import {previewData} from './clientRoutes.ts';
+import {roomView} from './view.ts';
 
 export interface AdminDeps {
   db: S.D1Like;
@@ -178,8 +180,28 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         if (m === 'GET') return json(200, await S.listUpdates(db, room.id, {publishedOnly: false}));
         if (m === 'POST') {
           const b = await body();
-          return json(200, await S.createUpdate(db, room.id, {phaseId: b.phaseId, dateLabel: b.dateLabel}, now));
+          return json(200, await S.createUpdate(db, room.id, {phaseId: b.phaseId, dateLabel: b.dateLabel, ...(b.blocks !== undefined ? {blocks: b.blocks} : {}), ...(b.hand !== undefined ? {hand: b.hand} : {})}, now));
         }
+      }
+      if (sub === 'preview' && m === 'GET') {
+        // the room as a client will see it once this update is published
+        const uid = id(new URL(request.url).searchParams.get('update') ?? undefined);
+        const u = Number.isNaN(uid) ? null : await S.getUpdate(db, uid);
+        if (!u || u.room_id !== room.id) return json(404, {error: 'No such update in this room.'});
+        const st = room.status === 'pitch' || room.status === 'off' ? 'active' : (room.status as S.RoomStatus);
+        return json(200, roomView(await previewData(db, room, u.id, st), st));
+      }
+      if ((sub === 'files' || sub === 'arena') && m === 'GET' && /^[1-9]\d{0,5}$/.test(p[3] ?? '')) {
+        const n = Number(p[3]);
+        const key =
+          sub === 'arena'
+            ? await db.prepare('SELECT image_key FROM room_arena_blocks WHERE room_id = ? AND number = ? AND retired = 0').bind(room.id, n).first<string>('image_key')
+            : (await S.listItems(db, room.id)).find((i) => i.number === n && (i.kind === 'sketch' || i.kind === 'image'))?.client_key ?? null;
+        const obj = key ? await bucket.get(key) : null;
+        if (!obj) return json(404, {error: 'No such file.'});
+        return new Response(obj.body, {
+          headers: {...h, 'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'"},
+        });
       }
       if (sub === 'referrals' && m === 'GET') return json(200, await S.listReferrals(db, room.id));
       if (sub === 'feedback' && m === 'GET') return json(200, await S.listFeedback(db, room.id));
@@ -191,6 +213,10 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
     }
     if (p[0] === 'phases' && p.length === 2 && m === 'PATCH') {
       await S.renamePhase(db, id(p[1]), (await body()).name);
+      return json(200, {ok: true});
+    }
+    if (p[0] === 'phases' && p.length === 2 && m === 'DELETE') {
+      await S.removePhase(db, id(p[1]));
       return json(200, {ok: true});
     }
     if (p[0] === 'items' && p.length >= 2) {
@@ -228,6 +254,10 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       await S.setItemUpdate(db, id(p[1]), (await body()).updateId ?? null);
       return json(200, {ok: true});
     }
+    if (p[0] === 'notes' && p.length === 2 && m === 'DELETE') {
+      await S.deleteDraftQuestion(db, id(p[1]));
+      return json(200, {ok: true});
+    }
     if (p[0] === 'notes' && p.length === 3 && m === 'POST') {
       const b = await body();
       if (p[2] === 'update') {
@@ -250,6 +280,27 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         const b = await body();
         await S.saveTemplate(db, b.name, b.phases);
         return json(200, await S.listTemplates(db));
+      }
+    }
+    if (p[0] === 'templates' && p.length === 3) {
+      const name = decodeURIComponent(p[1]);
+      if (p[2] === 'order' && m === 'PUT') {
+        await S.putTemplateOrder(db, name, String((await body()).order_json ?? ''));
+        return json(200, {ok: true});
+      }
+      if (p[2] === 'setups') {
+        if (m === 'GET') return json(200, await S.getTemplateSetups(db, name));
+        if (m === 'PUT') {
+          await S.putTemplateSetups(db, name, (await body()).setups);
+          return json(200, await S.getTemplateSetups(db, name));
+        }
+      }
+      if (p[2] === 'suggestions') {
+        if (m === 'GET') return json(200, await S.getTemplateSuggestions(db, name));
+        if (m === 'PUT') {
+          await S.putTemplateSuggestions(db, name, (await body()).suggestions);
+          return json(200, await S.getTemplateSuggestions(db, name));
+        }
       }
     }
     if (p[0] === 'settings' && p.length === 2) {

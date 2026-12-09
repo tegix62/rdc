@@ -23,7 +23,7 @@ await mkdir(outdir, {recursive: true})
 
 /* The page's own placement, in Node, for comparison */
 await build({
-  stdin: {contents: `export * from '${root}/src/lib/layout/lattices.ts'; export * from '${root}/src/lib/layout/deal.ts'; export * from '${root}/src/lib/layout/postFlow.ts'; export * from '${root}/src/lib/layout/spec.ts'; export * from '${root}/src/lib/layout/edit.ts'; export * from '${root}/studio/lib/layoutsModel.ts'; export * from '${root}/studio/lib/postLayoutOps.ts';`, resolveDir: root, loader: 'ts'},
+  stdin: {contents: `export * from '${root}/src/lib/layout/lattices.ts'; export * from '${root}/src/lib/layout/deal.ts'; export * from '${root}/src/lib/layout/postFlow.ts'; export * from '${root}/src/lib/layout/spec.ts'; export * from '${root}/src/lib/layout/edit.ts'; export * from '${root}/studio/lib/layoutsModel.ts'; export * from '${root}/studio/lib/postLayoutOps.ts'; export * from '${root}/src/lib/layout/dealForPost.ts'; export * from '${root}/src/lib/layout/postInventory.ts'; export * from '${root}/studio/lib/postDeal.ts';`, resolveDir: root, loader: 'ts'},
   outfile: path.join(outdir, 'core.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
 const L = await import(path.join(outdir, 'core.mjs'))
@@ -453,6 +453,87 @@ await page.setViewportSize({width: 1300, height: 2600})
 await resetTo(spec)
 await drag(await centre(`[data-cell][data-index="${pic.index}"]`), 2, 1)
 check('under 3px is a click, not a drag', (await patches()) === 0)
+/* Deal for this post (docs/superpowers/specs/2026-12-09-deal-from-a-post-design.md) */
+{
+  const mStub = {textRows: (w, c, a) => ({little: 6, some: 14, lots: 30})[a], headRows: () => 4, captionRows: () => 2}
+  const fresh = async (displayed) => { await page.evaluate(() => { window.__patches = [] }); await render(displayed); await frame(); await frame() }
+  const lastSaved = () => page.evaluate(() => JSON.parse(window.__patches[window.__patches.length - 1][0].set.layoutSpec))
+  const plusOne0 = () => body
+  const dealt = L.dealForPost({body, lattice: L.LATTICES.post, measure: mStub, baseSeed: 3, count: 1})[0].layout
+
+  check('countsChanged: null with no forPost, null when equal, names pictures when one is added',
+    L.countsChanged(layout, body) === null && L.countsChanged(dealt, body) === null && /7 pictures|4 pictures/.test(L.countsChanged(dealt, [...body, img('i9', 'ddd444')]) ?? ''))
+  check('countsLine reads the post', /^3 pictures, \d+ words$/.test(L.countsLine(body)), L.countsLine(body))
+
+  await fresh({_id: 'drafts.post1', body})
+  await page.locator('[data-deal-open]').click(); await frame()
+  check('Deal for this post shows four candidates and writes nothing', (await page.locator('[data-candidate]').count()) === 4 && (await patches()) === 0)
+  await page.locator('[data-candidate="1"]').click(); await frame(); await frame()
+  check('a candidate previews in the grid, still unsaved', (await page.locator('[data-cell]').count()) > 0 && (await patches()) === 0)
+  await page.locator('[data-use]').click(); await frame()
+  const used = await lastSaved()
+  check('Use this saves one layout, dealt for the post, every box with an id', (await patches()) === 1 && JSON.stringify(used.forPost) === JSON.stringify(L.postInventory(body).inventory) && used.boxes.every((b) => b.id))
+
+  // a pinned picture is held across a re-deal
+  const base = L.ensureIds(dealt)
+  const pbox = base.boxes.find((b) => b.kind === 'image')
+  const pinned = L.pinItem(base, 'i1', pbox.id)
+  await fresh({_id: 'drafts.post1', body, layoutSpec: L.serializeLayout(pinned)})
+  await page.locator('[data-deal-open]').click(); await frame()
+  await page.locator('[data-candidate="2"]').click(); await frame(); await frame()
+  await page.locator('[data-use]').click(); await frame()
+  const re = await lastSaved()
+  check('a re-deal keeps the pinned box where it was, and its pin', JSON.stringify(re.boxes.find((b) => b.id === pbox.id)) === JSON.stringify(pbox) && re.pins?.i1 === pbox.id, JSON.stringify(re.pins))
+  check('and does not ask', (await patches()) === 1)
+
+  // a mirrored layout is baked before its boxes are held
+  const mirrored = {...pinned, mirror: true}
+  const seen = L.bakeView(mirrored).boxes.find((b) => b.id === pbox.id)
+  await fresh({_id: 'drafts.post1', body, layoutSpec: L.serializeLayout(mirrored)})
+  await page.locator('[data-deal-open]').click(); await frame()
+  await page.locator('[data-candidate="0"]').click(); await frame(); await frame()
+  await page.locator('[data-use]').click(); await frame()
+  const mo = await lastSaved()
+  check('a mirrored layout\'s held box stays where it is seen', !mo.mirror && mo.boxes.some((b) => b.id === pbox.id && b.x === seen.x && b.y === seen.y), JSON.stringify(seen))
+
+  // a candidate being looked at is not written by any other control
+  await fresh({_id: 'drafts.post1', body, layoutSpec: spec})
+  await page.mouse.click(...Object.values(await centre(`[data-cell][data-index="${pic.index}"]`)))
+  await page.locator('[data-deal-open]').click(); await frame()
+  await page.locator('[data-candidate="0"]').click(); await frame(); await frame()
+  await page.keyboard.press('Delete'); await frame()
+  await page.getByRole('button', {name: '+ Text', exact: true}).click({force: true}).catch(() => {}); await frame()
+  check('while a candidate is previewed, Delete and + Text write nothing', (await patches()) === 0)
+  await page.getByRole('button', {name: 'Close', exact: true}).click(); await frame()
+
+  // a hand edit makes the layout the author's own: no counts marker, however it is edited
+  await fresh({_id: 'drafts.post1', body, layoutSpec: L.serializeLayout(dealt)})
+  await page.getByRole('button', {name: '+ Text', exact: true}).click(); await frame()
+  check('a hand edit drops the counts marker', (await patches()) === 1 && (await lastSaved()).forPost === undefined)
+  await fresh({_id: 'drafts.post1', body: plusOne0(), layoutSpec: L.serializeLayout(dealt)})
+  const eb = await centre(`[data-cell][data-index="${cellOf(dealt, 'picture').index}"]`)
+  await drag(eb, 23, 17); await frame()
+  check('so does a drag', (await patches()) === 1 && (await lastSaved()).forPost === undefined, `${await patches()} ${JSON.stringify((await lastSaved()).forPost)}`)
+
+  // candidates dealt for the old post are not left standing when the post changes
+  await fresh({_id: 'drafts.post1', body, layoutSpec: spec})
+  await page.locator('[data-deal-open]').click(); await frame()
+  await page.locator('[data-candidate="0"]').click(); await frame()
+  await render({_id: 'drafts.post1', body: [...body, img('i9', 'ddd444')], layoutSpec: spec}); await frame(); await frame()
+  check('Final: a change to the post clears stale candidates and the preview', (await page.locator('[data-candidate]').count()) === 0)
+
+  // the post's counts move: the note, then a re-deal for them
+  const plusOne = [...body, img('i9', 'ddd444')]
+  await fresh({_id: 'drafts.post1', body: plusOne, layoutSpec: L.serializeLayout(dealt)})
+  check('a layout dealt for 3 pictures says the post now has 4', /4 pictures/.test(await page.locator('[data-deal-note]').innerText()))
+  await page.locator('[data-redeal]').click(); await frame()
+  await page.locator('[data-candidate="0"]').click(); await frame(); await frame()
+  await page.locator('[data-use]').click(); await frame()
+  check('Re-deal for the new counts saves a layout dealt for 4', (await lastSaved()).forPost.image === 4)
+  await fresh({_id: 'drafts.post1', body, layoutSpec: spec})
+  check('a layout from the picker shows no note', (await page.locator('[data-deal-note]').count()) === 0)
+}
+
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 
 await browser.close()

@@ -27,7 +27,7 @@ const hit = (a: Box, b: Box) => {
   return p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h
 }
 
-/** Row lines of a box's own layer on a squares lattice (Mobile); null elsewhere. */
+/** Row lines of a box's own layer on a squares lattice (Gerstner); null elsewhere. */
 function rows(lat: Lattice, layer: number, headerUnits: number, upTo: number): {starts: number[]; ends: number[]} | null {
   const l = lat.layers[layer]
   if (lat.squareUnits === null || !l || l.tracks) return null

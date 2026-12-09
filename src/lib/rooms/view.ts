@@ -9,6 +9,7 @@
 */
 import type {BoardBlock} from './arena.ts';
 import {mergeLabels, parseDeck, parseLayout} from './deckData.ts';
+import {parseBlocks} from './deck/blocks.ts';
 import type {Item, Note, Phase, Room, RoomStatus, Update} from './store.ts';
 
 export interface RoomData {
@@ -71,6 +72,7 @@ export function roomView(data: RoomData, status: RoomStatus) {
       setSource: u.set_source,
       settings: parseDeck(room.deck_json, u.settings_json),
       layout: parseLayout(u.layout_json),
+      blocks: parseBlocks(u.blocks_json),
       items: shown.filter((i) => i.update_id === u.id && i.kind !== 'loom' && i.kind !== 'file').map(itemOut),
       questions: mine
         .filter((n) => n.kind === 'decision' && n.is_question)

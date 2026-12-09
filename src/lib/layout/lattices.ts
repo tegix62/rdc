@@ -64,7 +64,7 @@ const postLayers = [1, 2, 3].map((n) => columnLayer(n, 52))
 
 export const LATTICES: Record<string, Lattice> = {
   mobile: {
-    id: 'mobile', name: 'Mobile', unitPx: 10, widthUnits: 58, headerUnits: 10, squareUnits: 58,
+    id: 'mobile', name: 'Gerstner', unitPx: 10, widthUnits: 58, headerUnits: 10, squareUnits: 58,
     layers: mobileLayers, ...fromLayers(mobileLayers),
   },
   six: {

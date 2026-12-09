@@ -10,6 +10,9 @@
 */
 import {hashToken, newToken} from './tokens.ts';
 import {validateDeck, validateLabels, validateLayout} from './deckData.ts';
+import {defaultOrder, parseBlocks, cleanHand, validateBlocks, validateSetups, type BlockSpec, type Setup} from './deck/blocks.ts';
+import {layoutOf} from './deck/steer.ts';
+import {validateSuggestions} from './deck/suggestions.ts';
 
 export type RoomStatus = 'pitch' | 'active' | 'closed' | 'off';
 export type ItemKind = 'sketch' | 'image' | 'loom' | 'file' | 'portfolio' | 'text';
@@ -56,11 +59,11 @@ export async function createRoom(
   if (!isValidSlug(input.slug)) fail(`invalid slug: ${input.slug}`);
   if (!input.company?.trim()) fail('company is required');
   const status = input.status ?? 'pitch';
-  const tpl = await db.prepare('SELECT id, phases_json FROM room_templates WHERE name = ?').bind(input.templateName).first();
+  const tpl = await db.prepare('SELECT id, phases_json, order_json FROM room_templates WHERE name = ?').bind(input.templateName).first();
   if (!tpl) fail(`unknown template: ${input.templateName}`);
   const room = await db
-    .prepare('INSERT INTO rooms (slug, company, status, template_id, created_at) VALUES (?,?,?,?,?) RETURNING *')
-    .bind(input.slug, input.company.trim(), status, tpl.id, now)
+    .prepare('INSERT INTO rooms (slug, company, status, template_id, created_at, order_json) VALUES (?,?,?,?,?,?) RETURNING *')
+    .bind(input.slug, input.company.trim(), status, tpl.id, now, tpl.order_json || '')
     .first<Room>();
   const names: string[] = JSON.parse(tpl.phases_json);
   await db.batch(
@@ -82,7 +85,7 @@ export const listRooms = async (db: D1Like) =>
 const EDITABLE = [
   'company', 'intro', 'arena_channel', 'review_url', 'ask_visible', 'scope_deliverables',
   'scope_revisions', 'scope_process_line', 'pitch_refs_json', 'expires_at',
-  'labels_json', 'deck_json',
+  'labels_json', 'deck_json', 'order_json',
 ] as const;
 export type RoomEditable = {[K in (typeof EDITABLE)[number]]: any};
 
@@ -93,6 +96,7 @@ export async function updateRoom(db: D1Like, id: number, patch: Partial<RoomEdit
   if ('pitch_refs_json' in patch) JSON.parse(String(patch.pitch_refs_json));
   if ('labels_json' in patch) patch = {...patch, labels_json: validateLabels(String(patch.labels_json))};
   if ('deck_json' in patch) patch = {...patch, deck_json: validateDeck(String(patch.deck_json), {partial: false})};
+  if ('order_json' in patch) patch = {...patch, order_json: patch.order_json === '' ? '' : validateBlocks(String(patch.order_json))};
   await db
     .prepare(`UPDATE rooms SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`)
     .bind(...keys.map((k) => (patch as any)[k]), id)
@@ -155,6 +159,18 @@ export async function addPhase(db: D1Like, roomId: number, name: string): Promis
     )
     .bind(roomId, name.trim(), roomId)
     .first<Phase>())!;
+}
+
+export async function removePhase(db: D1Like, phaseId: number): Promise<void> {
+  const ph = await db.prepare('SELECT * FROM room_phases WHERE id = ?').bind(phaseId).first<Phase>();
+  if (!ph) fail('no such phase');
+  if (ph.status === 'current') fail('The current phase cannot be removed.');
+  if (await db.prepare('SELECT id FROM room_updates WHERE phase_id = ? LIMIT 1').bind(phaseId).first()) fail('A phase an update uses cannot be removed.');
+  if (await db.prepare('SELECT id FROM room_items WHERE phase_id = ? LIMIT 1').bind(phaseId).first()) fail('A phase that holds items cannot be removed.');
+  if (await db.prepare('SELECT id FROM room_notes WHERE phase_id = ? LIMIT 1').bind(phaseId).first()) fail('A phase that holds notes cannot be removed.');
+  await db.prepare('DELETE FROM room_phases WHERE id = ?').bind(phaseId).run();
+  const rest = await listPhases(db, ph.room_id);
+  await db.batch(rest.map((p, i) => db.prepare('UPDATE room_phases SET position = ? WHERE id = ?').bind(i, p.id)));
 }
 
 export async function renamePhase(db: D1Like, phaseId: number, name: string): Promise<void> {
@@ -286,6 +302,24 @@ export async function markOutsideScope(db: D1Like, noteId: number, scopeNote: st
   await db.prepare(`UPDATE room_notes SET kind = 'change_request', status = 'open', scope_note = ? WHERE id = ?`).bind(scopeNote, noteId).run();
 }
 
+/** Chris takes back a question he added to a draft, before anyone has seen or answered it. */
+export async function deleteDraftQuestion(db: D1Like, noteId: number): Promise<void> {
+  const n = await db
+    .prepare(
+      `SELECT n.id FROM room_notes n JOIN room_updates u ON u.id = n.update_id
+       WHERE n.id = ? AND n.is_question = 1 AND n.answer IS NULL AND u.status = 'draft'
+         AND NOT EXISTS (SELECT 1 FROM room_notes s WHERE s.supersedes_id = n.id)`,
+    )
+    .bind(noteId)
+    .first();
+  if (!n) fail('Only an unanswered question on a draft can be removed.');
+  await db.batch([
+    db.prepare('DELETE FROM room_note_items WHERE note_id = ?').bind(noteId),
+    db.prepare('UPDATE room_updates SET quote_note_id = NULL WHERE quote_note_id = ?').bind(noteId),
+    db.prepare('DELETE FROM room_notes WHERE id = ?').bind(noteId),
+  ]);
+}
+
 export async function setNoteStatus(db: D1Like, noteId: number, status: 'open' | 'addressed'): Promise<void> {
   if (status !== 'open' && status !== 'addressed') fail('invalid status');
   const n = await getNote(db, noteId);
@@ -367,6 +401,51 @@ export async function saveTemplate(db: D1Like, name: string, phases: string[]): 
     .run();
 }
 
+async function templateId(db: D1Like, name: string): Promise<number> {
+  const t = await db.prepare('SELECT id FROM room_templates WHERE name = ?').bind(name).first<number>('id');
+  if (t == null) fail(`unknown template: ${name}`);
+  return t;
+}
+const jsonOf = <T>(text: string | null | undefined, fallback: T): T => {
+  try {
+    return text ? (JSON.parse(text) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+export async function putTemplateOrder(db: D1Like, name: string, json: string): Promise<void> {
+  const id = await templateId(db, name);
+  await db.prepare('UPDATE room_templates SET order_json = ? WHERE id = ?').bind(json === '' ? '' : validateBlocks(json), id).run();
+}
+export async function getTemplateSetups(db: D1Like, name: string): Promise<Setup[]> {
+  const id = await templateId(db, name);
+  return jsonOf(await db.prepare('SELECT setups_json FROM room_templates WHERE id = ?').bind(id).first<string>('setups_json'), []);
+}
+export async function putTemplateSetups(db: D1Like, name: string, setups: unknown): Promise<void> {
+  const id = await templateId(db, name);
+  let json: string;
+  try {
+    json = validateSetups(setups);
+  } catch (e: any) {
+    fail(String(e?.message || e));
+  }
+  await db.prepare('UPDATE room_templates SET setups_json = ? WHERE id = ?').bind(json!, id).run();
+}
+export async function getTemplateSuggestions(db: D1Like, name: string): Promise<Record<string, string[]>> {
+  const id = await templateId(db, name);
+  return jsonOf(await db.prepare('SELECT suggestions_json FROM room_templates WHERE id = ?').bind(id).first<string>('suggestions_json'), {});
+}
+export async function putTemplateSuggestions(db: D1Like, name: string, map: unknown): Promise<void> {
+  const id = await templateId(db, name);
+  let json: string;
+  try {
+    json = validateSuggestions(map);
+  } catch (e: any) {
+    fail(String(e?.message || e));
+  }
+  await db.prepare('UPDATE room_templates SET suggestions_json = ? WHERE id = ?').bind(json!, id).run();
+}
+
 export const getSetting = (db: D1Like, key: string) => db.prepare('SELECT value FROM room_settings WHERE key = ?').bind(key).first<string>('value');
 export const putSetting = (db: D1Like, key: string, value: string) =>
   db.prepare('INSERT INTO room_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, value).run();
@@ -382,19 +461,46 @@ async function updateInRoom(db: D1Like, updateId: number, roomId: number): Promi
   if (!u) fail('update is not in this room');
 }
 
-export async function createUpdate(db: D1Like, roomId: number, input: {phaseId: number; dateLabel?: string}, now: string): Promise<Update> {
+export async function createUpdate(db: D1Like, roomId: number, input: {phaseId: number; dateLabel?: string; blocks?: unknown; hand?: unknown}, now: string): Promise<Update> {
+  // the update's running order: a setup's if given, else the room's own, else the default for the room's status
+  let blocksJson: string;
+  if (input.blocks !== undefined) {
+    try {
+      blocksJson = validateBlocks(JSON.stringify(input.blocks));
+    } catch (e: any) {
+      fail(String(e?.message || e));
+    }
+  } else {
+    const room = await getRoom(db, roomId);
+    const own = parseBlocks(room?.order_json);
+    const status = room?.status === 'closed' ? 'closed' : room?.status === 'pitch' ? 'pitch' : 'active';
+    blocksJson = JSON.stringify(own ?? defaultOrder(status));
+  }
+  let hand: ReturnType<typeof cleanHand>;
+  if (input.hand !== undefined) {
+    try {
+      hand = cleanHand(input.hand, JSON.parse(blocksJson!));
+    } catch (e: any) {
+      fail(String(e?.message || e));
+    }
+  }
   const phase = await db.prepare('SELECT id FROM room_phases WHERE id = ? AND room_id = ?').bind(input.phaseId, roomId).first();
   if (!phase) fail('phase is not in this room');
   const [ins] = await db.batch([
     db
       .prepare(
-        `INSERT INTO room_updates (room_id, phase_id, number, date_label, created_at)
-         VALUES (?, ?, (SELECT next_update_number FROM rooms WHERE id = ?), ?, ?) RETURNING *`,
+        `INSERT INTO room_updates (room_id, phase_id, number, date_label, created_at, blocks_json)
+         VALUES (?, ?, (SELECT next_update_number FROM rooms WHERE id = ?), ?, ?, ?) RETURNING *`,
       )
-      .bind(roomId, input.phaseId, roomId, input.dateLabel?.trim() || null, now),
+      .bind(roomId, input.phaseId, roomId, input.dateLabel?.trim() || null, now, blocksJson!),
     db.prepare('UPDATE rooms SET next_update_number = next_update_number + 1 WHERE id = ?').bind(roomId),
   ]);
-  return ins.results![0] as Update;
+  const made = ins.results![0] as Update;
+  if (!hand) return made;
+  // the layout starts as the one the client already sees for an update with none, plus the hand pages
+  const layout = {...layoutOf({number: made.number, layout: null}), hand};
+  await db.prepare('UPDATE room_updates SET layout_json = ? WHERE id = ?').bind(JSON.stringify(layout), made.id).run();
+  return {...made, layout_json: JSON.stringify(layout)};
 }
 
 export const getUpdate = (db: D1Like, updateId: number) => db.prepare('SELECT * FROM room_updates WHERE id = ?').bind(updateId).first<Update>();
@@ -405,7 +511,7 @@ export const listUpdates = async (db: D1Like, roomId: number, opts: {publishedOn
     .bind(roomId)
     .all<Update>()).results;
 
-export const UPDATE_EDITABLE = ['phase_id', 'date_label', 'words', 'next', 'loom_item_id', 'quote_note_id', 'set_source', 'settings_json', 'layout_json'] as const;
+export const UPDATE_EDITABLE = ['phase_id', 'date_label', 'words', 'next', 'loom_item_id', 'quote_note_id', 'set_source', 'settings_json', 'layout_json', 'blocks_json'] as const;
 
 export async function editUpdate(db: D1Like, updateId: number, patch: Partial<Record<(typeof UPDATE_EDITABLE)[number], any>>): Promise<void> {
   const u = await getUpdate(db, updateId);
@@ -426,6 +532,7 @@ export async function editUpdate(db: D1Like, updateId: number, patch: Partial<Re
   if ('set_source' in out && !['items', 'board'].includes(out.set_source as string)) fail('set_source is items or board');
   if ('settings_json' in out) out.settings_json = validateDeck(String(out.settings_json), {partial: true});
   if ('layout_json' in out) out.layout_json = out.layout_json === '{}' ? '{}' : validateLayout(String(out.layout_json));
+  if ('blocks_json' in out) out.blocks_json = out.blocks_json === '' ? '' : validateBlocks(String(out.blocks_json));
   for (const k of ['date_label', 'words', 'next'] as const) if (k in out) out[k] = out[k] == null ? null : String(out[k]).trim() || null;
   const keys = Object.keys(out);
   if (!keys.length) return;

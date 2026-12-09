@@ -49,6 +49,17 @@ check('Sample Co still seeded', rooms.some((r) => r.slug === 'sample-co'))
 await page.click('#bar [data-room="halfmoon-coffee"]')
 await page.waitForSelector('#room .fr, #room .ph', {timeout: 20000}).catch(() => {})
 check('the deck draws Halfmoon', (await page.$$('#room .fr')).length >= 4)
+// ---- stage 3: sketches record their size (the client version's own pixels) ----
+const sized = full.items.filter((i) => u2 && i.update_id === u2.id && i.kind === 'sketch')
+check('seeded sketches carry their size', sized.length > 0 && sized.every((i) => i.width > 0 && i.height > 0), JSON.stringify(sized.slice(0, 2).map((i) => [i.width, i.height])))
+const pngB64 = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 200; c.getContext('2d').fillRect(0, 0, 150, 100); return c.toDataURL('image/png').split(',')[1] })
+await page.click('#bar [data-view="studio"]')
+await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
+const before = (await get(`/rooms/${hm.id}`)).items.length
+await page.setInputFiles('input[type="file"][accept="image/*"]', {name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(pngB64, 'base64')})
+let added = null
+for (let i = 0; i < 40 && !added; i++) { await page.waitForTimeout(250); const it = (await get(`/rooms/${hm.id}`)).items; if (it.length > before) added = it[it.length - 1] }
+check('a sketch uploaded in Studio records its size', !!added && added.width === 300 && added.height > 200, JSON.stringify(added && [added.width, added.height]))
 check('no page errors', errors.length === 0, errors.join(' | '))
 await browser.close()
 done()

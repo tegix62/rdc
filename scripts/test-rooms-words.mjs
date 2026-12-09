@@ -1,0 +1,109 @@
+/*
+  The Words panel (blocks spec §3, mockup C), on the clickable demo: the room's
+  running order that every new update starts from, setups, phases, and the
+  chrome words (the Menu button and the rest) that the client's page shows.
+
+  Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-words.mjs
+*/
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {createRequire} from 'node:module'
+import {checker} from './lib/fake-d1.mjs'
+const {chromium} = createRequire(import.meta.url)('playwright')
+const {check, done} = checker()
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+const browser = await chromium.launch()
+const page = await browser.newPage({viewport: {width: 1500, height: 1000}})
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
+const A = 'https://rumeaudesign.co/api/rooms-admin'
+const call = (p, method = 'GET', json) =>
+  page.evaluate(async ([u, m, j]) => { const r = await fetch(u, {method: m, ...(j ? {body: JSON.stringify(j), headers: {'Content-Type': 'application/json'}} : {})}); return r.json() }, [A + p, method, json])
+let rooms = []
+for (let i = 0; i < 240; i++) {
+  try { rooms = await call('/rooms'); if (rooms.some((r) => r.slug === 'gristmill-bakery')) break } catch {}
+  await page.waitForTimeout(500)
+}
+const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
+
+const showWords = async () => { const b = page.getByRole('button', {name: /(Show|Hide) words and order/}); await b.waitFor(); if ((await b.innerText()).startsWith('Show')) await b.click() }
+await page.click('#bar [data-view="studio"]')
+await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
+await showWords()
+const panel = page.locator('[data-words]')
+const order = panel.locator('[data-room-order] [data-block]')
+check('the room’s running order is listed', (await order.count()) === 13, String(await order.count()))
+
+// reorder the room's order: Next before the sketches
+await panel.locator('[data-room-order] [data-block][data-type="next"] [data-drag]').dragTo(panel.locator('[data-room-order] [data-block][data-type="set"]'))
+await page.waitForTimeout(600)
+const roomOrder = JSON.parse((await call(`/rooms/${hm.id}`)).room.order_json).map((b) => b.type)
+check('the room’s order is saved', roomOrder.indexOf('next') < roomOrder.indexOf('set'), roomOrder.join(','))
+
+// a new update starts in that order
+const typesIn = () => page.locator('[data-composer] [data-block]').evaluateAll((els) => els.map((e) => e.getAttribute('data-type')))
+await page.getByRole('button', {name: 'New update'}).click()
+await page.waitForSelector('[data-composer]')
+const first = await typesIn()
+check('a new update starts in the room’s order', first.indexOf('next') < first.indexOf('set'), first.join(','))
+
+// a setup saved from an update, and a second update started from it
+await page.locator('[data-composer] [data-block][data-type="media"] [data-open]').click()
+await page.locator('[data-composer] [data-block][data-type="media"]').getByRole('button', {name: 'Remove'}).click()
+await page.getByRole('button', {name: 'Remove', exact: true}).first().click({timeout: 1500}).catch(() => {})
+await page.waitForTimeout(400)
+await page.getByRole('button', {name: 'Save as setup'}).click()
+await page.locator('form').getByRole('textbox').fill('No media')
+await page.getByRole('button', {name: 'OK', exact: true}).click()
+await page.waitForTimeout(500)
+await page.getByRole('button', {name: 'Back to room'}).click()
+await showWords()
+check('the setup is listed in the panel', (await page.locator('[data-words] [data-setup]').filter({hasText: 'No media'}).count()) === 1)
+await page.getByLabel('Start new update from').selectOption({label: 'No media'})
+await page.getByRole('button', {name: 'New update'}).click()
+await page.waitForSelector('[data-composer]')
+const second = await typesIn()
+check('a second update starts from the setup', !second.includes('media') && second.includes('set'), second.join(','))
+await page.getByRole('button', {name: 'Back to room'}).click()
+
+// a new setup, edited in place
+await showWords()
+await page.getByRole('button', {name: 'New setup'}).click()
+await page.locator('form').getByRole('textbox').fill('Plain')
+await page.getByRole('button', {name: 'OK', exact: true}).click()
+await page.waitForTimeout(500)
+check('New setup keeps the room’s order under its name', (await call('/templates/Brand%20identity/setups')).some((s) => s.name === 'Plain' && s.blocks.length === 13))
+
+// phases: add one, remove it; a used one gives its reason
+await page.getByRole('button', {name: 'Add phase', exact: true}).click()
+await page.locator('form').getByRole('textbox').fill('Extra phase')
+await page.getByRole('button', {name: 'OK', exact: true}).click()
+await page.waitForTimeout(500)
+const phaseRow = (n) => page.locator('[data-words] [data-phase]').filter({hasText: n})
+check('a phase is added', (await phaseRow('Extra phase').count()) === 1)
+await phaseRow('Extra phase').getByRole('button', {name: 'Remove'}).click()
+await page.getByRole('button', {name: 'Remove', exact: true}).first().click()
+await page.waitForTimeout(500)
+check('an unused phase is removed', (await phaseRow('Extra phase').count()) === 0)
+await phaseRow('Rough sketches').getByRole('button', {name: 'Remove'}).click()
+await page.getByRole('button', {name: 'Remove', exact: true}).first().click()
+await page.waitForTimeout(500)
+check('a phase in use says why it stays', await page.getByText(/cannot be removed/i).first().isVisible())
+await page.getByRole('button', {name: 'Dismiss'}).click()
+
+// a chrome word reaches the client's page
+const menu = page.locator('[data-words] [data-wording="menu"]')
+await menu.getByLabel('Menu', {exact: true}).fill('Index')
+await menu.getByLabel('Menu', {exact: true}).blur()
+await page.waitForTimeout(600)
+check('the chrome word is saved on the room', JSON.parse((await call(`/rooms/${hm.id}`)).room.labels_json || '{}').menu === 'Index')
+await page.setViewportSize({width: 390, height: 844}) // the Menu button is the phone's
+await page.click('#bar [data-view="client"]')
+await page.click('#bar [data-room="halfmoon-coffee"]')
+await page.waitForSelector('#room .fr, #room .ph', {timeout: 20000})
+check('and the client page shows it', (await page.locator('#room [data-menu]').first().innerText()).trim() === 'Index')
+
+check('no page errors', errors.length === 0, errors.join(' | '))
+await browser.close()
+done()

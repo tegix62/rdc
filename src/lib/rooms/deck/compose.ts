@@ -7,9 +7,11 @@
   It never reads picks or answers, so a page never moves under the client
   (anti-goal: "a layout that changes under the client").
 */
-import type {DeckSettings, Layout} from '../deckData.ts';
-import {LATTICES, rect, bodyW, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
-import type {Cover, DeckRoom, DeckUpdate, Fit, Page, PieceKind, Placed, Region, Tile} from './types.ts';
+import type {DeckSettings, HandPage, Layout} from '../deckData.ts';
+import {FIELD, LATTICES, rect, bodyW, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
+import {gatherFit} from './gatherSet.ts';
+import {wordsOnCover, type BlockSpec} from './blocks.ts';
+import type {Cover, DecisionGroup, DeckRoom, DeckUpdate, Fit, Page, PieceKind, Placed, Region, Tile} from './types.ts';
 
 const IMAGE_KINDS = new Set(['sketch', 'image']);
 
@@ -38,8 +40,12 @@ export function tilesFor(u: DeckUpdate, room: DeckRoom): Tile[] {
 */
 const PART_MAX = 1500;
 export function wordParts(u: DeckUpdate): string[] {
+  return chunkParas(u.words);
+}
+
+function chunkParas(ps: string[]): string[] {
   const out: string[] = [];
-  for (const p of u.words) {
+  for (const p of ps) {
     let rest = p;
     while (rest.length > PART_MAX) {
       let cut = rest.lastIndexOf(' ', PART_MAX);
@@ -52,25 +58,30 @@ export function wordParts(u: DeckUpdate): string[] {
   return out;
 }
 
-type Entry = {kind: PieceKind; ord: number; para?: [number, number]};
-type Ctx = {u: DeckUpdate; room: DeckRoom; parts: string[]; settings: DeckSettings; last: boolean};
+/** A note block's paragraphs (blank-line separated), each cut as words are. */
+export function noteParts(b: BlockSpec): string[] {
+  return chunkParas((b.text ?? '').split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean));
+}
+
+type Entry = {kind: PieceKind; ord: number; para?: [number, number]; grp: number; block?: string; groups?: DecisionGroup[]; bi?: number};
+type Ctx = {u: DeckUpdate; room: DeckRoom; parts: string[]; settings: DeckSettings; last: boolean; notes: Map<string, string[]>};
 
 /** A heading allowance that does not depend on label text (labels are Chris's to rewrite). */
 const HEAD_ALLOW = 'x'.repeat(24);
 
 /** Questions, then change requests, then agreed decisions, as one list a decisions piece takes a range of. */
-export function decisionItems(u: DeckUpdate): {group: 'questions' | 'asked' | 'agreed'; i: number}[] {
+export function decisionItems(u: DeckUpdate, only?: DecisionGroup[]): {group: DecisionGroup; i: number}[] {
   return [
     ...u.questions.map((_, i) => ({group: 'questions' as const, i})),
     ...u.asked.map((_, i) => ({group: 'asked' as const, i})),
     ...u.agreed.map((_, i) => ({group: 'agreed' as const, i})),
-  ];
+  ].filter((it) => !only || only.includes(it.group));
 }
 
-function decisionsH(u: DeckUpdate, bw: number, range: [number, number]): number {
+function decisionsH(u: DeckUpdate, bw: number, range: [number, number], only?: DecisionGroup[]): number {
   let h = 0;
   let group = '';
-  for (const it of decisionItems(u).slice(range[0], range[1])) {
+  for (const it of decisionItems(u, only).slice(range[0], range[1])) {
     if (it.group !== group) h += 3; // a heading wherever a group starts in this piece
     group = it.group;
     if (it.group === 'questions') h += linesOf(u.questions[it.i].body, bw) + 3; // body, a fixed 2-unit answer row, a gap
@@ -101,8 +112,14 @@ function need(e: Entry, R: Region, c: Ctx): Fit | null {
       return h <= R.h && h >= R.h * 0.3 ? {h} : null;
     }
     case 'decisions': {
-      const h = decisionsH(u, bw, e.para!);
+      const h = decisionsH(u, bw, e.para!, e.groups);
       return h <= R.h && h >= R.h * 0.35 ? {h} : null;
+    }
+    case 'note': {
+      const b = u.blocks?.find((x) => x.id === e.block);
+      const ncol = ncolFor(bw);
+      const h = (b?.heading ? headH(b.heading, R.w) : 0) + colsH(c.notes.get(e.block!)!.slice(e.para![0], e.para![1]), bw, ncol) + 1;
+      return h <= R.h && h >= R.h * 0.3 ? {h, ncol} : null;
     }
     case 'progress': {
       const h = 3 + 2 * room.phases.length;
@@ -129,8 +146,18 @@ function need(e: Entry, R: Region, c: Ctx): Fit | null {
 }
 
 /* A sketch set in a region: lattice cells (one, two or three a column, 4:3), or a cluster. */
-function setFit(R: Region, left: number, mode: 'grid' | 'cluster', lattice: LatticeName): Fit | null {
+/** gatherFit answers for the compose in progress (reset at the start of each). */
+let gcache = new Map<string, ReturnType<typeof gatherFit>>();
+
+function setFit(R: Region, left: number, mode: 'grid' | 'cluster' | 'gather', lattice: LatticeName, rest: Tile[] = [], strict = true): Fit | null {
   if (R.w < 8) return null;
+  if (mode === 'gather') {
+    // the dealer tries the same region sizes many times over: one answer per size and place in the set
+    const key = `${rest.length}:${left}:${bodyW(R)}:${R.h}:${strict}`;
+    if (!gcache.has(key)) gcache.set(key, gatherFit(rest.slice(0, left), bodyW(R), R.h, 0.8, strict));
+    const g = gcache.get(key)!;
+    return g ? {cap: g.take, take: g.take, mode, spots: g.spots} : null;
+  }
   const {cols: c, groups: gs} = LATTICES[lattice];
   const cols: {s: number; w: number}[] = [];
   for (let g = R.g0; g <= R.g1; g++) for (const ci of gs[g]) if (!(R.rail && ci === 0)) cols.push(c[ci]);
@@ -200,66 +227,231 @@ function coverOf(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, seed: nu
   return {top, title, ink, lines, small, words, T, W, M: Mt};
 }
 
+
+/* ---- hand-made pages (blocks spec section 4) --------------------------------------------------------------------- */
+
+const HAND_WHOLE = new Set(['video', 'quote', 'questions', 'asked', 'agreed', 'files', 'ask', 'progress', 'next']);
+type HandUse = {key: string; page: HandPage; boxes: {box: HandPage['boxes'][number]; b: BlockSpec; from: number; to: number}[]};
+
+/** The hand pages that can be drawn for this update, and what they take out of the dealt flow. */
+function readHand(layout: Layout | null, blocks: BlockSpec[] | null, counts: (b: BlockSpec) => number): {uses: HandUse[]; taken: Map<string, Set<number>>} | null {
+  if (!blocks || !layout?.hand) return null;
+  const uses: HandUse[] = [];
+  const taken = new Map<string, Set<number>>();
+  for (const [key, page] of Object.entries(layout.hand)) {
+    const use: HandUse = {key, page, boxes: []};
+    for (const box of page.boxes) {
+      const b = blocks.find((x) => x.id === box.block);
+      if (!b || !(HAND_WHOLE.has(b.type) || b.type === 'words' || b.type === 'note' || b.type === 'set')) continue;
+      const n = counts(b);
+      if (!n) continue;
+      const whole = HAND_WHOLE.has(b.type);
+      const from = whole || !box.part ? 0 : Math.min(box.part[0], n);
+      const to = whole || !box.part ? n : Math.min(box.part[1], n);
+      if (to <= from) continue;
+      const used = taken.get(b.id) ?? new Set<number>();
+      let clash = false;
+      for (let i = from; i < to; i++) if (used.has(i)) clash = true;
+      if (clash) continue;
+      for (let i = from; i < to; i++) used.add(i);
+      taken.set(b.id, used);
+      use.boxes.push({box, b, from, to});
+    }
+    if (use.boxes.length) uses.push(use);
+  }
+  return uses.length ? {uses, taken} : null;
+}
+
+/** Runs of indices in [0, n) that no hand page took. */
+function freeRuns(n: number, taken?: Set<number>): [number, number][] {
+  const out: [number, number][] = [];
+  let from = -1;
+  for (let i = 0; i <= n; i++) {
+    const free = i < n && !taken?.has(i);
+    if (free && from < 0) from = i;
+    if (!free && from >= 0) { out.push([from, i]); from = -1; }
+  }
+  return out;
+}
+
+const handRegion = (x: number, y: number, w: number, h: number): Region => ({x: FIELD.x + x, y: FIELD.y + y, w, h, g0: 0, g1: 0, r0: 0, r1: 0, rail: false});
+const halfUp = (v: number) => Math.ceil(v * 2) / 2;
+
+/** A sketch set in a hand box: whatever mode is chosen, as many as fit; take 0 when the box is too small for one. */
+function handSetFit(R: Region, tiles: Tile[], mode: 'grid' | 'cluster' | 'gather', lattice: LatticeName): Fit {
+  const left = tiles.length;
+  if (mode === 'gather') {
+    const g = gatherFit(tiles, bodyW(R), R.h, 0.8, false);
+    if (g) return {cap: g.take, take: g.take, mode, spots: g.spots};
+    mode = 'cluster';
+  }
+  if (mode === 'cluster') {
+    const cap = Math.max(4, Math.floor((R.w * R.h) / 40));
+    return {cap, take: Math.min(left, cap), mode};
+  }
+  const x0 = R.x - FIELD.x;
+  const inside = LATTICES[lattice].cols.filter((col) => col.s >= x0 - 0.01 && col.s + col.w <= x0 + R.w + 0.01);
+  const cols = inside.length ? inside : [{s: x0, w: R.w}];
+  const size = (k: number): Fit => {
+    const tw = (8 - (k - 1)) / k;
+    const th = (tw * 3) / 4;
+    const gap = k === 1 ? 2 : 1;
+    const per = cols.reduce((a, col) => a + Math.floor((col.w + 1) / (tw + 1)), 0);
+    const rows = Math.floor((R.h + gap) / (th + gap));
+    const cap = per * rows;
+    return {k, tw, th, gap, cols, per, cap, take: Math.min(left, cap), mode: 'grid'};
+  };
+  return [1, 2, 3].map(size).find((o) => o.cap! >= left && o.cap! > 0) ?? size(2);
+}
+
 export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout: Layout | null, opts: {last?: boolean} = {}): Page[] {
   const last = opts.last ?? true;
+  gcache = new Map();
   const lat = settings.lattice;
   const ng = LATTICES[lat].groups.length;
   const n = u.number;
   const tiles = tilesFor(u, room);
   const parts = wordParts(u);
-  const c: Ctx = {u, room, parts, settings, last};
+  const blocks = u.blocks && u.blocks.length ? u.blocks : null;
+  const notes = new Map<string, string[]>();
+  for (const b of blocks ?? []) if (b.type === 'note' && b.text?.trim()) notes.set(b.id, noteParts(b));
+  const c: Ctx = {u, room, parts, settings, last, notes};
+  const counts = (b: BlockSpec): number =>
+    b.type === 'words' ? parts.length : b.type === 'note' ? notes.get(b.id)?.length ?? 0 : b.type === 'set' ? tiles.length
+    : b.type === 'video' ? (u.loom ? 1 : 0) : b.type === 'quote' ? (u.quote ? 1 : 0) : b.type === 'next' ? (u.next ? 1 : 0)
+    : b.type === 'questions' ? (u.questions.length ? 1 : 0) : b.type === 'asked' ? (u.asked.length ? 1 : 0) : b.type === 'agreed' ? (u.agreed.length ? 1 : 0)
+    : b.type === 'files' ? (last && room.files.length ? 1 : 0) : b.type === 'ask' ? (last && room.ask ? 1 : 0) : b.type === 'progress' ? (room.phases.length ? 1 : 0) : 0;
+  const hand = readHand(layout, blocks, counts);
+  const wordsTaken = !!blocks && blocks.some((b) => b.type === 'words' && hand?.taken.has(b.id));
   const coverKey = `${n}:0`;
   const coverSeed = seedFor(layout, n, coverKey);
-  const cover = coverOf(u, room, settings, coverSeed);
+  // with a block list, the words ride the cover only when the list puts them first (wordsOnCover)
+  const cover = coverOf(blocks && (!wordsOnCover(blocks) || wordsTaken) ? {...u, words: []} : u, room, settings, coverSeed);
   const out: Page[] = [{type: 'cover', update: n, key: coverKey, seed: coverSeed, lay: [], tiles, cover}];
 
-  // The order pieces are dealt in (spec 3; plan 2026-12-08 stage 2, Task 1).
+  // The order pieces are dealt in (spec 3; plan 2026-12-08 stage 2, Task 1), or the block list's (blocks spec, section 3).
   const closed = room.status === 'closed';
-  const kinds: (Entry | false)[] = [];
+  const kinds: Entry[] = [];
   let ord = 0;
-  const add = (kind: PieceKind, para?: [number, number]) => kinds.push({kind, ord: ord++, para});
-  if (closed && last && room.files.length) add('files');
-  if (u.loom) add('video');
-  if (!cover.words && parts.length) {
-    // pack paragraphs into words pieces that each fit a whole field
-    const full = rect(lat, 0, ng - 1, 0, 2);
+  let grp = 0; // a new page block, or an own-page block, starts a new group: nothing in it shares a page with another group
+  let curBi = -1; // the block being dealt, for placing hand pages after it
+  let setBi = -1;
+  const add = (kind: PieceKind, extra: Partial<Entry> = {}) => kinds.push({kind, ord: ord++, grp, bi: curBi, ...extra});
+  const full = rect(lat, 0, ng - 1, 0, 2);
+  // pack paragraphs into pieces that each fit a whole field
+  const packParas = (ps: string[], head: number, kind: PieceKind, extra: Partial<Entry> = {}, off = 0) => {
     const bw = bodyW(full);
     let from = 0;
-    for (let i = 1; i <= parts.length; i++) {
-      const h = (j: number) => headH(u.phase, full.w) + colsH(parts.slice(from, j), bw, ncolFor(bw)) + 1;
-      if (i === parts.length || h(i + 1) > full.h) {
-        add('words', [from, i]);
+    for (let i = 1; i <= ps.length; i++) {
+      const h = (j: number) => head + colsH(ps.slice(from, j), bw, ncolFor(bw)) + 1;
+      if (i === ps.length || h(i + 1) > full.h) {
+        add(kind, {para: [from + off, i + off], ...extra});
         from = i;
       }
     }
-  }
-  const setOrd = ord;
-  if (tiles.length) add('set');
-  if (u.quote) add('quote');
-  const nd = decisionItems(u).length;
-  if (nd) {
-    // pack decisions into pieces that each fit a whole field, as words are packed
-    const full = rect(lat, 0, ng - 1, 0, 2);
+  };
+  const packDecisions = (only?: DecisionGroup[]) => {
+    const nd = decisionItems(u, only).length;
     const bw = bodyW(full);
     let from = 0;
     for (let i = 1; i <= nd; i++) {
-      if (i === nd || decisionsH(u, bw, [from, i + 1]) > full.h) {
-        add('decisions', [from, i]);
+      if (i === nd || decisionsH(u, bw, [from, i + 1], only) > full.h) {
+        add('decisions', {para: [from, i], ...(only ? {groups: only} : {})});
         from = i;
       }
     }
+  };
+  let setOrd = 0;
+  let setGrp = 0;
+  // sketches a hand page took are not dealt twice
+  const takenTiles = blocks ? blocks.filter((b) => b.type === 'set').flatMap((b) => [...(hand?.taken.get(b.id) ?? [])]) : [];
+  const dealtTiles = takenTiles.length ? tiles.filter((_, i) => !takenTiles.includes(i)) : tiles;
+  if (!blocks) {
+    if (closed && last && room.files.length) add('files');
+    if (u.loom) add('video');
+    if (!cover.words && parts.length) packParas(parts, headH(u.phase, full.w), 'words');
+    setOrd = ord;
+    if (tiles.length) add('set');
+    if (u.quote) add('quote');
+    packDecisions();
+    if (!closed && last && room.files.length) add('files');
+    if (!closed && last && room.ask) add('ask');
+    if (room.phases.length) add('progress');
+    if (u.next) add('next');
+    if (closed && last && room.ask) add('ask');
+  } else {
+    const CANON: DecisionGroup[] = ['questions', 'asked', 'agreed'];
+    for (let bi = 0; bi < blocks.length; bi++) {
+      const b = blocks[bi];
+      if (b.type === 'cover') continue;
+      if (b.type === 'newpage') {
+        grp++;
+        continue;
+      }
+      curBi = bi;
+      // what a hand page took leaves the flow: a whole block, or the paragraphs and sketches it holds
+      const tk = hand?.taken.get(b.id);
+      if (tk && (HAND_WHOLE.has(b.type) || freeRuns(counts(b), tk).length === 0)) continue;
+      if (b.own) grp++;
+      const before = kinds.length;
+      switch (b.type) {
+        case 'words':
+          if (!cover.words && parts.length) for (const [a, z] of freeRuns(parts.length, tk)) packParas(parts.slice(a, z), headH(u.phase, full.w), 'words', {}, a);
+          break;
+        case 'note':
+          if (notes.has(b.id)) for (const [a, z] of freeRuns(notes.get(b.id)!.length, tk)) packParas(notes.get(b.id)!.slice(a, z), b.heading ? headH(b.heading, full.w) : 0, 'note', {block: b.id}, a);
+          break;
+        case 'video':
+          if (u.loom) add('video');
+          break;
+        case 'set':
+          if (dealtTiles.length) {
+            setOrd = ord;
+            setGrp = grp;
+            setBi = bi;
+            add('set');
+          }
+          break;
+        case 'quote':
+          if (u.quote) add('quote');
+          break;
+        case 'questions':
+        case 'asked':
+        case 'agreed': {
+          // questions, change requests and agreed decisions that sit next to each other, in that order and on the same page, share pieces as before
+          const run: DecisionGroup[] = [b.type];
+          while (!b.own) {
+            const nx = blocks[bi + 1];
+            if (!nx || nx.own || hand?.taken.has(nx.id) || !CANON.includes(nx.type as DecisionGroup) || CANON.indexOf(nx.type as DecisionGroup) <= CANON.indexOf(run[run.length - 1])) break;
+            run.push(nx.type as DecisionGroup);
+            bi++;
+          }
+          packDecisions(run.length === CANON.length ? undefined : run);
+          break;
+        }
+        case 'files':
+          if (last && room.files.length) add('files');
+          break;
+        case 'ask':
+          if (last && room.ask) add('ask');
+          break;
+        case 'progress':
+          if (room.phases.length) add('progress');
+          break;
+        case 'next':
+          if (u.next) add('next');
+          break;
+      }
+      if (b.own && kinds.length > before) grp++;
+    }
   }
-  if (!closed && last && room.files.length) add('files');
-  if (!closed && last && room.ask) add('ask');
-  if (room.phases.length) add('progress');
-  if (u.next) add('next');
-  if (closed && last && room.ask) add('ask');
 
-  const entries = kinds.filter(Boolean) as Entry[];
-  const mode: 'grid' | 'cluster' =
+  const entries = kinds;
+  const biOf = new Map<Page, number>(); // the last block of the running order each dealt page holds
+  const mode: 'grid' | 'cluster' | 'gather' =
     settings.inside !== 'dealt' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(rng(seedFor(layout, n, `${n}:mode`)), ['grid', 'grid', 'cluster'] as const);
   const pending = entries.filter((e) => e.kind !== 'set');
-  let left = tiles.length;
+  let left = !blocks || blocks.some((b) => b.type === 'set') ? dealtTiles.length : 0;
   let from = 0;
   let guard = 0;
   while ((pending.length || left > 0) && guard++ < 60) {
@@ -267,9 +459,14 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
     const seed = seedFor(layout, n, key);
     const r = rng(seed);
     let placed: Placed[] | null = null;
-    for (let j = Math.min(4, pending.length); j >= 0 && !placed; j--) {
+    // groups (new page, own page): this page takes from the first group in the queue; the set joins only if it sits in that group
+    const hg = pending.length ? pending[0].grp : setGrp;
+    let lead = 0;
+    while (lead < pending.length && pending[lead].grp === hg) lead++;
+    const setFirst = left > 0 && pending.length > 0 && setGrp < hg;
+    for (let j = setFirst ? -1 : Math.min(4, lead); j >= 0 && !placed; j--) {
       const chosen = pending.slice(0, j);
-      const withSet = left > 0;
+      const withSet = left > 0 && (!pending.length || setGrp === hg);
       const k = j + (withSet ? 1 : 0);
       if (!k) break;
       const after = chosen.some((e) => e.ord > setOrd);
@@ -285,13 +482,13 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
             const R = regions[pm[i]];
             const it = items[i];
             if (it === 'set') {
-              const f = setFit(R, left, mode, lat);
+              const f = setFit(R, left, mode, lat, dealtTiles.slice(from));
               if (!f) ok = false;
               else lay.push({kind: 'set', R, fit: f, from});
             } else {
               const f = need(it, R, c);
               if (!f) ok = false;
-              else lay.push({kind: it.kind, R, fit: f, ...(it.para ? {para: it.para} : {})});
+              else lay.push({kind: it.kind, R, fit: f, ...(it.para ? {para: it.para} : {}), ...(it.block ? {block: it.block} : {}), ...(it.groups ? {groups: it.groups} : {})});
             }
           }
           // a piece that comes after the set may share its page only where the set ends
@@ -308,26 +505,163 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
       const R = rect(lat, 0, ng - 1, 0, 2);
       const head = pending[0];
       if (left > 0 && (!head || head.ord > setOrd)) {
-        placed = [{kind: 'set', R, fit: setFit(R, left, mode, lat) || setFit(R, left, 'cluster', lat) || {cap: left, take: left, mode: 'cluster'}, from}];
+        placed = [{kind: 'set', R, fit: setFit(R, left, mode, lat, dealtTiles.slice(from)) || (mode === 'gather' ? setFit(R, left, mode, lat, dealtTiles.slice(from), false) : null) || setFit(R, left, 'cluster', lat) || {cap: left, take: left, mode: 'cluster'}, from}];
       } else {
         const f = need(head, R, c) || {h: R.h, w: R.w};
-        placed = [{kind: head.kind, R, fit: f, ...(head.para ? {para: head.para} : {})}];
+        placed = [{kind: head.kind, R, fit: f, ...(head.para ? {para: head.para} : {}), ...(head.block ? {block: head.block} : {}), ...(head.groups ? {groups: head.groups} : {})}];
       }
     }
     const ordOf = (l: Placed) => (l.kind === 'set' ? setOrd : pending.find((e) => e.kind === l.kind && (!l.para || e.para === l.para))!.ord);
     placed.sort((a, b) => ordOf(a) - ordOf(b));
+    const pageBi = Math.max(-1, ...placed.map((l) => (l.kind === 'set' ? setBi : pending.find((e) => e.kind === l.kind && (!l.para || e.para === l.para))?.bi ?? -1)));
     for (const l of placed) {
       if (l.kind === 'set') {
         from += l.fit.take!;
         left -= l.fit.take!;
       } else pending.splice(pending.findIndex((e) => e.kind === l.kind && (!l.para || e.para === l.para)), 1);
     }
-    out.push({type: 'page', update: n, key, seed, lay: placed, tiles});
-    if (left <= 0 && settings.media && placed.some((l) => l.kind === 'set')) {
-      out.push({type: 'media', update: n, key: `${n}:m`, seed: 0, lay: [], tiles, media: {n: Math.min(Math.abs(settings.media), 4), bleed: settings.media < 0}});
+    const pg: Page = {type: 'page', update: n, key, seed, lay: placed, tiles: dealtTiles};
+    out.push(pg);
+    biOf.set(pg, pageBi);
+    if (left <= 0 && settings.media && placed.some((l) => l.kind === 'set') && (!blocks || blocks.some((b) => b.type === 'media'))) {
+      const mp: Page = {type: 'media', update: n, key: `${n}:m`, seed: 0, lay: [], tiles: dealtTiles, media: {n: Math.min(Math.abs(settings.media), 4), bleed: settings.media < 0}};
+      out.push(mp);
+      biOf.set(mp, setBi);
+    }
+  }
+  let mediaFollowsHand = false;
+  // the whole set went to hand pages: the media row, which follows the set, still deals (from every sketch)
+  if (hand && blocks && takenTiles.length && !dealtTiles.length && settings.media && blocks.some((b) => b.type === 'media') && !out.some((p) => p.type === 'media')) {
+    const mp: Page = {type: 'media', update: n, key: `${n}:m`, seed: 0, lay: [], tiles, media: {n: Math.min(Math.abs(settings.media), 4), bleed: settings.media < 0}};
+    let at = out.length;
+    for (let i = 1; i < out.length; i++) if ((biOf.get(out[i]) ?? -1) > setBi) { at = i; break; }
+    out.splice(at, 0, mp);
+    biOf.set(mp, setBi);
+    mediaFollowsHand = true;
+  }
+  if (hand) {
+    for (const use of hand.uses) {
+      const A = use.page.after == null ? -1 : (blocks ?? []).findIndex((b) => b.id === use.page.after);
+      let at = 1; // after the cover
+      for (let i = 1; i < out.length; i++) if ((biOf.get(out[i]) ?? -1) <= A) at = i + 1;
+      const made = handPages(use, c, settings, lat, ng, tiles, n, mode);
+      for (const pg of made) biOf.set(pg, A);
+      out.splice(at, 0, ...made);
+    }
+    // the media row follows the sketches, wherever the hand pages put them
+    if (mediaFollowsHand) {
+      const mi = out.findIndex((p) => p.type === 'media');
+      const last = out.map((p, i) => (p.type === 'page' && /^\d+:h/.test(p.key) && p.lay.some((l) => l.kind === 'set') ? i : -1)).reduce((a, b) => Math.max(a, b), -1);
+      if (mi >= 0 && last >= 0 && mi < last) {
+        const [mp] = out.splice(mi, 1);
+        out.splice(last, 0, mp);
+      }
     }
   }
   return out;
+}
+
+/** A hand page, and the pages its boxes continue onto (text and sketches that did not fit). */
+function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeName, ng: number, tiles: Tile[], n: number, mode: 'grid' | 'cluster' | 'gather'): Page[] {
+  const {u} = c;
+  const full = rect(lat, 0, ng - 1, 0, 2);
+  const lay: Placed[] = [];
+  const spill: Placed[][] = [];
+  const decisionsOf = (t: string) => [t as DecisionGroup];
+  const clearFor = (box: HandBox, h: number) => box.y + h <= FIELD.h && !use.boxes.some((o) => o.box !== box && box.x < o.box.x + o.box.w && o.box.x < box.x + box.w && box.y < o.box.y + o.box.h && o.box.y < box.y + h);
+  for (const {box, b, from, to} of use.boxes) {
+    const R = handRegion(box.x, box.y, box.w, box.h);
+    if (b.type === 'words' || b.type === 'note') {
+      const ps = b.type === 'words' ? c.parts : c.notes.get(b.id)!;
+      const head = b.type === 'words' ? headH(u.phase, R.w) : b.heading ? headH(b.heading, R.w) : 0;
+      const ncol = ncolFor(R.w);
+      const hOf = (a: number, z: number) => head + colsH(ps.slice(a, z), R.w, ncol) + 1;
+      let k = to - from;
+      while (k > 1 && hOf(from, from + k) > R.h) k--;
+      // a first paragraph taller than its box: the box grows if the room below is free, else the text goes whole to the next page
+      if (hOf(from, from + k) > R.h) {
+        if (clearFor(box, halfUp(hOf(from, from + k)))) R.h = halfUp(hOf(from, from + k));
+        else k = 0;
+      }
+      const continues = from + k < to;
+      const h = k ? hOf(from, from + k) : 0;
+      if (k) {
+      const placed: Placed = {kind: b.type, R: continues ? R : {...R, h: Math.min(R.h, halfUp(h))}, fit: {h: continues ? R.h : Math.min(R.h, halfUp(h)), ncol}, para: [from, from + k], ...(b.type === 'note' ? {block: b.id} : {}), ...(continues ? {continues: true} : {})};
+      lay.push(placed);
+      }
+      // the rest, a page's worth at a time
+      let at = from + k;
+      while (at < to) {
+        let z = at + 1;
+        while (z < to && head + colsH(ps.slice(at, z + 1), bodyW(full), ncolFor(bodyW(full))) + 1 <= full.h) z++;
+        spill.push([{kind: b.type, R: full, fit: {h: Math.min(full.h, head + colsH(ps.slice(at, z), bodyW(full), ncolFor(bodyW(full))) + 1), ncol: ncolFor(bodyW(full))}, para: [at, z], ...(b.type === 'note' ? {block: b.id} : {})}]);
+        at = z;
+      }
+    } else if (b.type === 'set') {
+      const f = handSetFit(R, tiles.slice(from, to), mode, lat);
+      const take = Math.min(f.take ?? 0, to - from);
+      lay.push({kind: 'set', R, fit: {...f, take}, from, ...(from + take < to ? {continues: true} : {})});
+      let at = from + take;
+      while (at < to) {
+        const rest = tiles.slice(at, to);
+        const g = setFit(full, rest.length, mode, lat, rest, false) || setFit(full, rest.length, 'cluster', lat) || {cap: rest.length, take: rest.length, mode: 'cluster' as const};
+        const t = Math.max(1, Math.min(g.take ?? rest.length, rest.length));
+        spill.push([{kind: 'set', R: full, fit: {...g, take: t}, from: at}]);
+        at += t;
+      }
+    } else if (b.type === 'questions' || b.type === 'asked' || b.type === 'agreed') {
+      const only = decisionsOf(b.type);
+      const nd = decisionItems(u, only).length;
+      const bw = bodyW(R);
+      let k = nd;
+      while (k > 1 && decisionsH(u, bw, [0, k], only) > R.h) k--;
+      const continues = k < nd;
+      const h = Math.min(R.h, halfUp(decisionsH(u, bw, [0, k], only)));
+      lay.push({kind: 'decisions', R: continues ? R : {...R, h}, fit: {h: continues ? R.h : h}, para: [0, k], groups: only, ...(continues ? {continues: true} : {})});
+      let at = k;
+      while (at < nd) {
+        let z = at + 1;
+        while (z < nd && decisionsH(u, bodyW(full), [at, z + 1], only) <= full.h) z++;
+        spill.push([{kind: 'decisions', R: full, fit: {h: Math.min(full.h, decisionsH(u, bodyW(full), [at, z], only))}, para: [at, z], groups: only}]);
+        at = z;
+      }
+    } else {
+      const kind = b.type as PieceKind;
+      let fit: Fit;
+      // these cannot split: a box too small for one grows if the room below is free, else the piece goes whole to a page after
+      const needH = kind === 'next' ? 1 + headH(HEAD_ALLOW, R.w - 2) + 1 + linesOf(u.next!, R.w - 2) + 1
+        : kind === 'quote' ? Math.ceil(u.quote!.body.length / Math.max(1, Math.floor(R.w / 1.12))) * 2.5 + 2.5
+        : kind === 'progress' ? 3 + 2 * c.room.phases.length
+        : kind === 'files' ? 3 + c.room.files.reduce((a, f) => a + linesOf(f.caption || 'File 00', bodyW(R)), 0) + (c.room.files.length > 1 ? 1 : 0)
+        : kind === 'ask' ? 13 : 0;
+      if (needH > R.h) {
+        const grown = {x: box.x, y: box.y, w: box.w, h: halfUp(needH)};
+        if (clearFor(box, grown.h)) R.h = grown.h;
+        else {
+          const alone = kind === 'next' ? {h: full.h, big: false, ink: rng(seedFor(u.layout, n, `${n}:nx`))() < 0.4} : {h: Math.min(full.h, needH)};
+          spill.push([{kind, R: kind === 'next' ? full : {...full, h: alone.h}, fit: alone}]);
+          continue;
+        }
+      }
+      if (kind === 'video') {
+        const w = Math.min(R.w, ((R.h - 3) * 16) / 9);
+        fit = {w, h: (w * 9) / 16 + 3};
+      } else if (kind === 'quote') fit = {h: Math.min(R.h, Math.ceil(u.quote!.body.length / Math.max(1, Math.floor(R.w / 1.12))) * 2.5 + 2.5)};
+      else if (kind === 'progress') fit = {h: Math.min(R.h, 3 + 2 * c.room.phases.length)};
+      else if (kind === 'next') {
+        const tl = linesOf(u.next!, R.w - 2);
+        const dl = Math.ceil((HEAD_ALLOW.length * 0.55 * 6.5) / Math.max(1, R.w - 2));
+        fit = {h: R.h, big: settings.type === 'display' && R.h >= 18 && R.w >= 28 && 1 + dl * 6 + 1 + tl + 1 <= R.h, ink: rng(seedFor(u.layout, n, `${n}:nx`))() < 0.4};
+      } else if (kind === 'files') fit = {h: Math.min(R.h, 3 + c.room.files.reduce((a, f) => a + linesOf(f.caption || 'File 00', bodyW(R)), 0) + (c.room.files.length > 1 ? 1 : 0))};
+      else fit = {h: Math.min(R.h, 13)};
+      lay.push({kind, R: kind === 'video' || kind === 'next' ? R : {...R, h: fit.h!}, fit});
+    }
+  }
+  // every box went on: the hand page is the first of them, not a blank
+  if (!lay.length && spill.length) lay.push(...spill.shift()!);
+  const pages: Page[] = [{type: 'page', update: n, key: `${n}:${use.key}`, seed: 0, lay, tiles, hand: use.key}];
+  spill.forEach((l, i) => pages.push({type: 'page', update: n, key: `${n}:${use.key}c${i + 1}`, seed: 0, lay: l, tiles}));
+  return pages;
 }
 
 /** Every published update, oldest first; files and the review ask ride on the newest. */

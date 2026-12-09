@@ -10,6 +10,9 @@ import type {Corner, Edge} from '../../src/lib/layout/edit'
 import {serializeLayout} from '../../src/lib/layout/spec'
 import type {Layout} from '../../src/lib/layout/types'
 import {GREY, INK, typeStyles} from '../../src/lib/layout/render'
+import {LATTICES} from '../../src/lib/layout/lattices'
+import type {Candidate} from '../../src/lib/layout/dealForPost'
+import {countsChanged, countsLine, dealCandidates} from '../lib/postDeal'
 import {layoutLattice} from '../lib/layoutsModel'
 import {measureFromDom} from '../lib/measureDom'
 import {addBoxAt, bakeView, deleteBox, dragUnit, ensureIds, needsConfirm, pinItem, pinsKeepTaking, unpinItem} from '../lib/postLayoutOps'
@@ -144,11 +147,69 @@ function Wireframe({layout, selected, w}: {layout: Layout; selected: number | nu
   )
 }
 
+/* Deal for this post: candidates dealt from the post's own counts, previewed in the grid, saved only by Use this. */
+function DealPanel({body, saved, preview, onPreview, onUse}: {
+  body: unknown; saved: Layout | null; preview: Layout | null
+  onPreview: (l: Layout | null) => void; onUse: (l: Layout) => void
+}) {
+  const [cands, setCands] = useState<Candidate[] | null>(null)
+  const changed = countsChanged(saved, body)
+  const deal = () => {
+    const lattice = saved ? layoutLattice(saved) : LATTICES.post
+    const m = measureFromDom(lattice.unitPx, typeStyles('site'))
+    try {
+      setCands(dealCandidates(saved, body, lattice, m, Math.floor(Math.random() * 1e9)))
+      onPreview(null)
+    } finally {
+      ;(m as typeof m & {dispose?: () => void}).dispose?.()
+    }
+  }
+  const close = () => { setCands(null); onPreview(null) }
+  /* candidates were dealt and fitted for the post as it was: when it changes they are put away */
+  const bodyKey = JSON.stringify(body ?? null)
+  const seenKey = useRef(bodyKey)
+  useEffect(() => { if (seenKey.current !== bodyKey) { seenKey.current = bodyKey; close() } }, [bodyKey])
+  return (
+    <div data-deal style={{marginBottom: 8}}>
+      <div style={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: 4}}>
+        <button data-deal-open style={btn(!!cands)} onClick={() => (cands ? close() : deal())}>Deal for this post</button>
+        {changed && !cands && (
+          <>
+            <span data-deal-note style={{font: '12px/18px sans-serif', color: INK, marginLeft: 16}}>{changed}</span>
+            <button data-redeal style={{...btn(false), marginLeft: 8}} onClick={deal}>Re-deal for the new counts</button>
+          </>
+        )}
+      </div>
+      {cands && (
+        <div style={{marginTop: 8}}>
+          <div style={{...label, width: 'auto', marginBottom: 4}}>{countsLine(body)}</div>
+          <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+            {cands.map((c, i) => (
+              <button key={c.seed} data-candidate={i} data-fits={c.fits ? '' : undefined} onClick={() => onPreview(c.layout)}
+                style={{width: 168, padding: 4, background: PAPER, border: `${preview === c.layout ? 2 : 1}px solid ${INK}`, borderRadius: 0, cursor: 'pointer', textAlign: 'left'}}>
+                <Wireframe layout={c.layout} selected={null} w={158} />
+                {!c.fits && <div style={{font: '11px/16px sans-serif', color: INK}}>doesn't fit</div>}
+              </button>
+            ))}
+          </div>
+          <div style={{marginTop: 8}}>
+            <button data-use disabled={!preview} style={btn(false, !preview)} onClick={() => { if (preview) { onUse(preview); close() } }}>Use this</button>
+            <button data-deal-again style={{...btn(false), marginLeft: 8}} onClick={deal}>Deal again</button>
+            <button style={{...btn(false), marginLeft: 8}} onClick={close}>Close</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export const PostLayoutView: UserViewComponent = (props) => {
   const doc = (props.document.displayed ?? {}) as any
   const body = doc.body
   const layoutSpec: unknown = doc.layoutSpec
-  const layout = useMemo(() => parsePostLayout(layoutSpec), [layoutSpec])
+  const saved = useMemo(() => parsePostLayout(layoutSpec), [layoutSpec])
+  const [preview, setPreview] = useState<Layout | null>(null) // a dealt candidate being looked at; nothing is written until Use this
+  const layout = preview ?? saved
   const client = useClient({apiVersion: '2024-01-01'})
   const {projectId, dataset} = client.config() as {projectId: string; dataset: string}
 
@@ -208,12 +269,17 @@ export const PostLayoutView: UserViewComponent = (props) => {
 
   /* Fit: measure the grid's shape and the room the window leaves for it */
   const [tick, setTick] = useState(0)
+  const fitMoves = useRef(0)
+  useEffect(() => { fitMoves.current = 0 }, [layout, body, w, zoom, avail])
   useEffect(() => { const on = () => setTick((t) => t + 1); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on) }, [])
   useLayoutEffect(() => {
     const grid = pane.current?.querySelector('[data-grid]') as HTMLElement | null
     if (!grid) return
     const r = grid.getBoundingClientRect()
-    if (r.width > 0) { const q = r.height / r.width; if (Math.abs(q - ratio) > 0.01 * Math.max(q, 0.01)) setRatio(q) }
+    if (r.width > 0) { const q = r.height / r.width; if (Math.abs(q - ratio) > 0.01 * Math.max(q, 0.01)) {
+      /* the grid's height steps with its width (whole text rows), so fitting by it can chase its own tail: after a few moves only growth is taken, which settles on the tallest shape */
+      if (fitMoves.current < 6 || q > ratio) { fitMoves.current++; setRatio(q) }
+    } }
     let sp: HTMLElement | null = grid.parentElement
     while (sp && !(/(auto|scroll)/.test(getComputedStyle(sp).overflowY) && sp.scrollHeight > sp.clientHeight)) sp = sp.parentElement
     const room = sp
@@ -263,14 +329,15 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const history = useRef<unknown[]>([])
   const [depth, setDepth] = useState(0)
   useEffect(() => { history.current = []; setDepth(0) }, [publishedId])
-  const save = (next: Layout) => {
+  /* A layout dealt for the post says so (forPost); a hand edit makes it the author's own, so the counts note goes. */
+  const save = (next: Layout, dealt = false) => {
     if (patch.disabled) return
     history.current.push(layoutSpec)
     setDepth(history.current.length)
-    patch.execute([{set: {layoutSpec: serializeLayout(next)}}])
+    patch.execute([{set: {layoutSpec: serializeLayout(dealt || !next.forPost ? next : {...next, forPost: undefined})}}])
   }
   const undo = () => {
-    if (patch.disabled || !history.current.length) return
+    if (preview || patch.disabled || !history.current.length) return
     const before = history.current.pop()
     setDepth(history.current.length)
     setSelected(null)
@@ -288,11 +355,20 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const choose = (id: string) => {
     const row = kept.find((k) => k._id === id)
     const lay = row ? parsePostLayout(row.spec) : null
-    if (!lay) return
+    if (!lay || preview) return
     if (needsConfirm(typeof layoutSpec === 'string' ? layoutSpec : undefined, lay) && !window.confirm('This post\'s layout has been arranged. Replace it? Pins are dropped.')) return
     setSelected(null)
     save(lay)
   }
+  const useDealt = (next: Layout) => {
+    const ready = ensureIds(next)
+    const dropsPin = !!saved?.pins && Object.keys(saved.pins).length > 0 && !pinsKeepTaking(saved, ready, body)
+    if (dropsPin && !window.confirm('This post\'s layout has been arranged. Replace it? Pins are dropped.')) return
+    setSelected(null)
+    setPreview(null)
+    save(ready, true)
+  }
+  const dealPanel = <DealPanel body={body} saved={saved} preview={preview} onPreview={(l) => { setSelected(null); setPreview(l) }} onUse={useDealt} />
   const picker = kept.length > 0 && (
     <select data-picker value="" onChange={(e) => choose(e.target.value)} style={{...btn(false), marginLeft: 16, appearance: 'auto'}}>
       <option value="">Layout…</option>
@@ -300,7 +376,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
     </select>
   )
   const add = (kind: 'text' | 'image') => {
-    if (!layout) return
+    if (!layout || preview) return
     const m = measureFromDom(layoutLattice(layout).unitPx, typeStyles('site'))
     try {
       const next = addBoxAt(layout, kind, m, Math.floor(Math.random() * 1e9))
@@ -310,7 +386,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
     }
   }
   const remove = () => {
-    if (!layout || selected === null) return
+    if (!layout || preview || selected === null) return
     save(deleteBox(layout, selected))
     setSelected(null)
   }
@@ -419,7 +495,8 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const firstText = model?.cells.find((c) => c.piece.items.some((i: any) => i?._type === 'block'))
   return (
     <div ref={pane} style={{padding: '16px 0 96px', boxSizing: 'border-box', width: '100%'}}>
-      {!layoutSpec ? (
+      {dealPanel}
+      {!layoutSpec && !preview ? (
         <div style={{display: 'flex', alignItems: 'center'}}>
           {picker || <div style={{...label, width: 'auto'}}>No kept layouts yet. Make one in Layouts.</div>}
         </div>
@@ -446,7 +523,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
           </>
         )}
       </div>
-      <div style={{overflowX: zoom ? 'auto' : 'visible'}}>
+      <div style={{overflowX: zoom ? 'auto' : 'visible', ...(preview ? {pointerEvents: 'none'} : {})}}>
       <div ref={type} style={{containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`}}>
         {live ? <Wireframe layout={live} selected={selected} w={dw} /> : (
         <div

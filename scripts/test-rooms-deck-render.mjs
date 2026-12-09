@@ -10,6 +10,7 @@ import {DEFAULT_LABELS} from '../src/lib/rooms/deckData.ts'
 import {composeRoom, tilesFor} from '../src/lib/rooms/deck/compose.ts'
 import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, renderPitch, loomEmbed, waitingCount} from '../src/lib/rooms/deck/render.ts'
 import {deckCtx, deckRoom, update, update2, sketches, QID} from './lib/deck-fixtures.mjs'
+import {defaultOrder} from '../src/lib/rooms/deck/blocks.ts'
 const {check, done} = checker()
 
 const text = (h) => h.replace(/<[^>]*>/g, ' ').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
@@ -87,6 +88,41 @@ check('type one: class on frames and phone', /class="fr[^"]* one"/.test(renderPa
   check('strip, rail: phases too wide for their room show only the current one', ph.trim() === '03 Choosing a direction', ph)
   const sixStrip = desk.match(/<div class="strip">.*?<\/div>/)[0]
   check('strip, six: phases that fit all show', /01.*02.*07/.test(text(sixStrip)))
+}
+
+/* Gather sets on the phone (plan 2026-12-08 gather sets, Task 2) */
+{
+  const g = {...update2(), items: sketches(20), settings: {...update2().settings, inside: 'gather'}}
+  const ph = renderPhone(deckCtx({updates: [g]}))
+  check('phone gather: a gathered set', ph.includes('class="pset gather"'))
+  const src = (await import('node:fs')).readFileSync(new URL('../src/lib/rooms/deck/render.ts', import.meta.url), 'utf8')
+  check('the client code does not use Object.groupBy (iOS Safari before 17.4 lacks it)', !/Object\.groupBy/.test(src))
+  const lone = renderPhone(deckCtx({updates: [{...g, items: [{...sketches(1)[0], width: 100, height: 1000}]}]}))
+  check('phone gather: a lone 1:10 sketch is capped at 36 units tall', /class="pc"[^>]*style="[^"]*width:/.test(lone) && !/flex:0\.1;/.test(lone))
+  const rows = (ph.match(/class="grow"/g) || []).length
+  check('phone gather: the 20 sketches in rows', rows >= 3 && rows <= 10 && (ph.match(/class="pc[ "][^"]*"[^>]*style="flex:/g) || []).length === 20, `rows ${rows}`)
+}
+
+// --- block wording and notes (blocks spec sections 1 and 2) --------------------------------
+{
+  const base = deckCtx()
+  const withBlocks = (blocks) => deckCtx({updates: base.updates.map((u) => ({...u, blocks}))})
+  const order = (tweak) => defaultOrder('active').map((b) => tweak(b))
+  const draw = (c) => renderPages(composeRoom(c.room, c.updates), c) + renderPhone(c)
+  const worded = withBlocks(order((b) => (b.type === 'questions' ? {...b, words: {yes: 'Yes, go ahead', no: 'Not now'}} : b)))
+  const hw = draw(worded)
+  check('questions wording shows on the Yes and No buttons', text(hw).includes('Yes, go ahead') && text(hw).includes('Not now'))
+  check('wording on one block does not touch another', text(hw).includes('Already agreed') && text(hw).includes('You asked') && text(hw).includes('Done'))
+  const agreed = draw(withBlocks(order((b) => (b.type === 'agreed' ? {...b, words: {agreed: 'Settled'}} : b))))
+  check('agreed heading wording shows only on agreed', text(agreed).includes('Settled') && !text(agreed).includes('Already agreed') && text(agreed).includes('You asked'))
+  const progressW = draw(withBlocks(order((b) => (b.type === 'progress' ? {...b, words: {whereWeAre: 'The steps'}} : b))))
+  check('progress wording shows on the progress piece', text(progressW).includes('The steps') && !text(progressW).includes('Where we are'))
+  const withNote = draw(withBlocks([{id: 'a', type: 'cover'}, {id: 'n', type: 'note', heading: '<b>Hi</b>', text: '<script>x</script>\n\nSecond.'}, {id: 'd', type: 'set'}]))
+  check('a note is drawn on desktop and phone', text(withNote).includes('Second.') && (withNote.match(/Second\./g) || []).length >= 2)
+  check('a note is escaped', !withNote.includes('<script>') && !withNote.includes('<b>Hi</b>') && withNote.includes('&lt;script&gt;'))
+  const noWords = renderPhone(withBlocks([{id: 'a', type: 'cover'}, {id: 'd', type: 'set'}]))
+  check('phone cover has no opening words without a words block', !text(noWords).includes(base.updates[1].words[0].slice(0, 20)))
+  check('a null block list draws exactly as before', draw(deckCtx({updates: base.updates.map((u) => ({...u, blocks: null}))})) === draw(base))
 }
 
 done()

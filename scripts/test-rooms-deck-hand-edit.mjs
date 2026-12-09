@@ -1,0 +1,80 @@
+/*
+  Editing a hand-made page (blocks spec section 4): the Layouts tool's rules
+  on the deck frame. Position snaps to the lattice columns and module rows
+  (size kept); an edge snaps alone; Free turns snapping off; text never overlaps
+  text or sketches; pictures may overlap and are marked.
+  Usage: node scripts/test-rooms-deck-hand-edit.mjs
+*/
+import {checker} from './lib/fake-d1.mjs'
+import {DEFAULT_DECK} from '../src/lib/rooms/deckData.ts'
+import {compose} from '../src/lib/rooms/deck/compose.ts'
+import {defaultOrder} from '../src/lib/rooms/deck/blocks.ts'
+import {takeOver, moveHandBox, resizeHandBox, resizeHandCorner, pullBlock, pushBlock, setFree, overlaps, afterFor} from '../src/lib/rooms/deck/hand.ts'
+const {check, done} = checker()
+
+const PH = ['Moodboard & discovery', 'Rough sketches', 'Choosing a direction']
+const room = {company: 'Halfmoon Coffee', status: 'active', intro: null, scope: null, files: [], ask: null, phases: PH.map((name, i) => ({name, status: i ? 'upcoming' : 'current'})), board: []}
+const sk = (n) => Array.from({length: n}, (_, i) => ({number: i + 1, kind: 'sketch', caption: null, src: `/f/${i + 1}`, width: [400, 300, 600, 500][i % 4], height: 400}))
+const Q = (id, body) => ({id, body, answer: null, answeredBy: null, answeredAt: null, locked: false})
+const ORDER = defaultOrder('active')
+const U = {
+  number: 2, phase: 'Rough sketches', dateLabel: 'Dec 4', next: 'Pick three.', setSource: 'items', settings: {...DEFAULT_DECK}, layout: null, blocks: ORDER,
+  words: ['Here are my first sketches. They build on the coffee tins you liked.', 'Tap the ones you like.'],
+  loom: {src: 'https://www.loom.com/share/0123456789abcdef0123', caption: 'A video'}, quote: {body: 'Really into #9 and #14.', author: 'Jordan'},
+  items: sk(20), questions: [Q(5, 'Should the half-moon be its own badge?')], agreed: [], asked: [],
+}
+const L = {seed: 3, pages: {}, locks: [], phoneSeed: 3}
+const pages = compose(U, room, DEFAULT_DECK, L)
+const dealt = pages.filter((p) => p.type === 'page')
+const id = (t) => ORDER.find((b) => b.type === t).id
+
+// Take over: the page's pieces become boxes, same places
+const pg = dealt.find((p) => p.lay.some((l) => l.kind === 'set'))
+const h0 = takeOver(pg, ORDER, null, 'six')
+const area = (r) => r.w * r.h
+check('every piece becomes boxes on its own region (a joined decisions piece, one box a group, stacked)', h0 && h0.boxes.length >= pg.lay.length && h0.boxes.reduce((a, b) => a + area(b), 0) === pg.lay.reduce((a, l) => a + area(l.R), 0) && h0.boxes.every((b) => pg.lay.some((l) => b.x === l.R.x - 2 && b.y >= l.R.y - 5 && b.y + b.h <= l.R.y - 5 + l.R.h)))
+check('each box names its block', h0.boxes.every((b) => ORDER.some((o) => o.id === b.block)) && h0.boxes.find((b) => b.block === id('set')).part[0] === pg.lay.find((l) => l.kind === 'set').from)
+check('after is what the caller said', h0.after === null)
+
+// a clean page to edit: a text box left, a picture right
+const base = {after: null, boxes: [{block: id('words'), part: [0, 2], x: 0, y: 0, w: 18, h: 8}, {block: id('set'), part: [0, 8], x: 20, y: 0, w: 28, h: 8}]}
+const mv = moveHandBox(base, ORDER, 0, 1.4, 11.2, 'six')
+check('a drag snaps the position to a column and a module row, size kept', mv.boxes[0].x === 0 && mv.boxes[0].y === 10 && mv.boxes[0].w === 18 && mv.boxes[0].h === 8, JSON.stringify(mv.boxes[0]))
+const free = moveHandBox(setFree(base, true), ORDER, 0, 1.4, 3.3, 'six')
+check('Free moves by the amount, on a half unit', free.boxes[0].x === 1.5 && free.boxes[0].y === 3.5 && free.free === true, JSON.stringify(free.boxes[0]))
+const rs = resizeHandBox(base, ORDER, 1, 'right', -9.2, 'six')
+check('an edge snaps alone: the right edge to a column end, the left stays', rs.boxes[1].x === 20 && rs.boxes[1].w === 18, JSON.stringify(rs.boxes[1]))
+const rb = resizeHandBox(base, ORDER, 0, 'bottom', 9.5, 'six')
+check('the bottom edge snaps to a module row end', rb.boxes[0].y === 0 && [8, 18, 28].includes(rb.boxes[0].h), JSON.stringify(rb.boxes[0]))
+const rc = resizeHandCorner(base, ORDER, 0, 'br', 0, 9.5, 'six')
+check('a corner moves its two edges', rc.boxes[0].h > 8, JSON.stringify(rc.boxes[0]))
+
+// text never overlaps text or sketches; pictures may overlap and are marked
+const txt = {after: null, boxes: [{block: id('words'), part: [0, 2], x: 0, y: 0, w: 18, h: 8}, {block: id('quote'), x: 20, y: 0, w: 18, h: 8}]}
+check('text dragged over text stays where it was', JSON.stringify(moveHandBox(txt, ORDER, 0, 20, 0, 'six')) === JSON.stringify(txt))
+const onPic = moveHandBox(base, ORDER, 0, 20, 0, 'six')
+check('text may go over a picture, and both are marked', onPic.boxes[0].x === 20 && JSON.stringify(overlaps(onPic, ORDER)) === '[0,1]', JSON.stringify(onPic.boxes[0]))
+const two = {after: null, boxes: [{block: id('video'), x: 0, y: 0, w: 28, h: 16}, {block: id('set'), x: 30, y: 0, w: 28, h: 16}]}
+const lap = moveHandBox(two, ORDER, 1, -26, 0, 'six')
+check('a picture may go over a picture', lap.boxes[1].x < 28, JSON.stringify(lap.boxes[1]))
+check('and both are marked', JSON.stringify(overlaps(lap, ORDER)) === '[0,1]', JSON.stringify(overlaps(lap, ORDER)))
+check('no overlap, nothing marked', overlaps(two, ORDER).length === 0)
+check('a box never leaves the field', moveHandBox(base, ORDER, 0, -40, 40, 'six').boxes[0].y + 8 <= 28 && moveHandBox(base, ORDER, 0, -40, 0, 'six').boxes[0].x >= 0)
+
+// pull and push
+const pulled = pullBlock(base, ORDER, id('quote'))
+check('a block is pulled onto free space', pulled.boxes.length === 3 && pulled.boxes[2].block === id('quote') && !overlaps(pulled, ORDER).length)
+check('a block already on the page is refused', JSON.stringify(pullBlock(base, ORDER, id('words'))) === JSON.stringify(base))
+check('a part of a block already partly on the page is refused', JSON.stringify(pullBlock(base, ORDER, id('words'), [1, 3])) === JSON.stringify(base))
+check('another part of it can be pulled', pullBlock(base, ORDER, id('words'), [2, 3]).boxes.length === 3)
+const pushed = pushBlock(pulled, 2)
+check('push takes a box off and leaves the rest', JSON.stringify(pushed.boxes) === JSON.stringify(base.boxes))
+
+// the dealer draws what was taken over, and Give back (deleting the hand page) is the dealt page again
+const withHand = compose(U, room, DEFAULT_DECK, {...L, hand: {h1: takeOver(pg, ORDER, afterFor(pages, pg, ORDER), 'six')}})
+check('a taken-over page is drawn as a hand page with the same pieces', withHand.some((p) => p.hand === 'h1' && p.lay.length === pg.lay.length))
+check('giving it back deals the original pages', JSON.stringify(compose(U, room, DEFAULT_DECK, {...L, hand: {}})) === JSON.stringify(pages))
+
+// where it sits: after the last block of the page before
+check('afterFor names the last block before the page, or null at the start', afterFor(pages, dealt[0], ORDER) === null || ORDER.some((b) => b.id === afterFor(pages, dealt[0], ORDER)))
+done()

@@ -49,7 +49,7 @@ const phases = JSON.parse((await db.prepare(`SELECT phases_json FROM room_templa
 check('Brand identity uses the plain phase names', phases.join('|') === 'Moodboard & discovery|Rough sketches|Choosing a direction|First designs|Refining|Final artwork|Delivery')
 
 const OLD = readFileSync(new URL('./fixtures/rooms-2026-12-03.sql', import.meta.url), 'utf8')
-const UP = readFileSync(new URL('../db/rooms-2026-12-08-decks.sql', import.meta.url), 'utf8')
+const UP = readFileSync(new URL('../db/rooms-2026-12-08-decks.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-08-blocks.sql', import.meta.url), 'utf8')
 const fresh = fakeD1()
 const old = fakeD1(OLD + '\n' + UP)
 const tables = (await fresh.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).all()).results.map((r) => r.name)

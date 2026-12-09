@@ -41,6 +41,7 @@ check('the layout type is registered in schemaTypes/index.ts',
   /import layout from '\.\/layout'/.test(index) && /schemaTypes = \[[^\]]*\blayout,/.test(index))
 check('it is a document', layout?.type === 'document')
 check('it has title, latticeId and spec', ['title', 'latticeId', 'spec'].every((n) => layout?.fields.some((f) => f.name === n)))
+check('the layout schema offers Gerstner and stores mobile', layout?.fields.find((f) => f.name === 'latticeId')?.options?.list?.some((o) => o.title === 'Gerstner' && o.value === 'mobile'))
 check('spec is a text field holding the serialized JSON', layout?.fields.find((f) => f.name === 'spec')?.type === 'text')
 
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }

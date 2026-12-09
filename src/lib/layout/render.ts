@@ -21,7 +21,7 @@ export type TypeStyles = Record<'display' | 'headline' | 'deck' | 'body' | 'capt
 
 /*
   Site styles: the site's families (src/styles/parts/01-base.css: heading Inter Tight, body Gothic A1) at the
-  proportion the Mobile trial used: body 9 px on a 10 px unit, one line per unit. A header takes its size from
+  proportion the Gerstner (formerly Mobile) trial used: body 9 px on a 10 px unit, one line per unit. A header takes its size from
   its box (0.78 of its leading), so display and headline sizes here are only the fallback.
 */
 const SITE: TypeStyles = {

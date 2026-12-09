@@ -135,7 +135,12 @@ async function upload(roomId: number, phaseId: number, kind: string, file?: File
   for (const [k, v] of Object.entries(extra)) form.set(k, v)
   if (file) {
     form.set('original', file)
-    if (kind === 'sketch') form.set('client', await makeClientVersion(file))
+    if (kind === 'sketch') {
+      const c = await makeClientVersion(file)
+      form.set('client', c.file)
+      form.set('width', String(c.width))
+      form.set('height', String(c.height))
+    }
   }
   return admin(`/rooms/${roomId}/items`, {method: 'POST', body: form})
 }

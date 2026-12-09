@@ -1,0 +1,109 @@
+/*
+  Dealing for a post from its own counts (docs/superpowers/specs/2026-12-09-deal-from-a-post-design.md):
+  what the post holds, and candidate grids dealt for it.
+  Usage: node scripts/test-post-deal.mjs
+*/
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {mkdir} from 'node:fs/promises'
+import {build} from 'esbuild'
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+let failures = 0
+const check = (name, ok, detail = '') => {
+  if (!ok) failures++
+  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
+}
+const outdir = path.join(root, 'node_modules', '.cache', 'post-deal')
+await mkdir(outdir, {recursive: true})
+const mods = ['lattices', 'deal', 'postFlow', 'spec', 'postInventory', 'dealForPost']
+await build({
+  stdin: {contents: mods.map((m) => `export * from '${root}/src/lib/layout/${m}.ts';`).join('\n') + `export * from '${root}/studio/lib/postLayoutOps.ts'; export * from '${root}/studio/lib/postDeal.ts';`, resolveDir: root, loader: 'ts'},
+  outfile: path.join(outdir, 'core.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
+}).catch((e) => { console.log('FAIL  bundle - ' + String(e.message).split('\n')[0]); process.exit(1) })
+const L = await import(path.join(outdir, 'core.mjs'))
+
+const words = (n) => Array.from({length: n}, (_, i) => `word${i}`).join(' ')
+const blk = (key, text, style = 'normal') => ({_type: 'block', _key: key, style, markDefs: [], children: [{_type: 'span', _key: key + 's', text, marks: []}]})
+const img = (key) => ({_type: 'image', _key: key, asset: {_type: 'reference', _ref: `image-${key}abc-800x600-jpg`}})
+const emb = (key) => ({_type: 'embed', _key: key, url: 'https://example.com/v'})
+const paras = (total, k = 8) => Array.from({length: k}, (_, i) => blk('q' + i, words(Math.round(total / k))))
+const Z = {head: 0, text: 0, image: 0, video: 0, sketches: 0}
+
+// ---- Task 1: read the post ----
+check('an empty body is all zeros', JSON.stringify(L.postInventory([]).inventory) === JSON.stringify(Z) && JSON.stringify(L.postInventory(null).inventory) === JSON.stringify(Z) && L.postInventory([]).words === 0)
+{
+  const inv = L.postInventory([img('a'), img('b'), img('c'), emb('e'), {_type: 'gridSection', _key: 'g'}]).inventory
+  check('pictures and embeds are counted by kind', inv.image === 4 && inv.video === 1, JSON.stringify(inv))
+}
+check('text boxes follow words', L.postInventory([blk('p', words(100))]).inventory.text === 1 && L.postInventory(paras(300)).inventory.text === 2 && L.postInventory(paras(900)).inventory.text === 4)
+check('a boxBreak makes another text box even for few words', L.postInventory([blk('a', words(20)), {_type: 'boxBreak', _key: 'bb'}, blk('b', words(20))]).inventory.text === 2)
+check('amount follows words per box', L.postInventory([blk('p', words(60))]).amount === 'little' && L.postInventory([blk('p', words(140))]).amount === 'some' && L.postInventory(paras(300)).amount === 'some' && L.postInventory(paras(900)).amount === 'lots')
+
+// ---- Task 2: deal for a post ----
+const measure = {textRows: (w, c, a) => ({little: 6, some: 14, lots: 30})[a], headRows: () => 4, captionRows: () => 2}
+const lattice = L.LATTICES.post
+const deal4 = (body, extra = {}) => L.dealForPost({body, lattice, measure, baseSeed: 1, ...extra})
+const plain = [blk('h1', 'A heading', 'h2'), blk('p1', words(120)), blk('p2', words(120)), img('i1'), img('i2'), blk('p3', words(80))]
+{
+  const c = deal4(plain)
+  check('a plain post deals four candidates and most fit', c.length === 4 && c.filter((x) => x.fits).length >= 3, c.map((x) => x.fits).join(','))
+  check('each candidate records the counts it was dealt for', c.every((x) => JSON.stringify(x.layout.forPost) === JSON.stringify(L.postInventory(plain).inventory)))
+  check('postFits agrees with the page placement', c.every((x) => x.fits === (L.postCells(x.layout, plain).rest.length === 0)))
+}
+{
+  let fit = 0, landed = 0
+  for (let s = 1; s <= 50; s++) {
+    const [c] = L.dealForPost({body: plain, lattice, measure, baseSeed: s * 100, count: 1})
+    if (c.fits) { fit++; if (L.postCells(c.layout, plain).rest.length === 0) landed++ }
+  }
+  check('over 50 seeds the pictures and text all land', fit >= 45 && landed === fit, `${fit} fit, ${landed} landed`)
+}
+check('an empty body deals without throwing', deal4([]).length === 4 && deal4(null).length === 4)
+check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).every((x) => x.layout.boxes.every((b) => b.kind === 'text')))
+{
+  const first = L.ensureIds(deal4(plain)[0].layout)
+  const held = first.boxes.find((b) => b.kind === 'image')
+  const again = deal4(plain, {baseSeed: 77, fixed: [held], pins: {i1: held.id, gone: held.id}})
+  check('held boxes stay where they are', again.every((x) => x.layout.boxes.some((b) => JSON.stringify(b) === JSON.stringify(held))))
+  check('their pins stay, and a pin whose body item is gone is dropped', again.every((x) => JSON.stringify(x.layout.pins) === JSON.stringify({i1: held.id})), JSON.stringify(again[0].layout.pins))
+}
+{
+  const many = deal4(Array.from({length: 40}, (_, i) => img('m' + i)))
+  check('more pictures than fit is tagged, not hidden', many.length === 4 && many.every((x) => typeof x.fits === 'boolean'), many.map((x) => x.fits).join(','))
+}
+{
+  const base = deal4(plain)[0].layout
+  const round = L.parseLayout(L.serializeLayout(base))
+  check('parseLayout keeps forPost', JSON.stringify(round.forPost) === JSON.stringify(base.forPost))
+  const bad = (v) => { try { L.parseLayout(JSON.stringify({...base, forPost: v})); return false } catch { return true } }
+  check('a bad forPost is refused', bad('x') && bad({head: -1, text: 0, image: 0, video: 0, sketches: 0}) && bad({head: 0, text: 1.5, image: 0, video: 0, sketches: 0}) && bad({head: 0, text: 0, image: 0, video: 0}))
+}
+
+// ---- Final review fixes ----
+{
+  const para = (k) => blk(k, words(75))
+  const inter = [para('a'), img('i1'), para('b'), img('i2'), para('c'), img('i3'), para('d')]
+  const tail = [para('a'), para('b'), para('c'), para('d'), img('i1'), img('i2'), img('i3')]
+  check('Final: pictures between paragraphs do not change the text boxes (as the page places them)', L.postInventory(inter).inventory.text === L.postInventory(tail).inventory.text, `${L.postInventory(inter).inventory.text} vs ${L.postInventory(tail).inventory.text}`)
+  check('Final: one long paragraph is one text box, never more than the paragraphs', L.postInventory([blk('p', words(900))]).inventory.text === 1)
+  const mS = {textRows: (w, c, a) => ({little: 6, some: 14, lots: 30})[a], headRows: () => 4, captionRows: () => 2}
+  const pics = [img('i1'), img('i2'), blk('e', '')]
+  const c = L.dealForPost({body: pics, lattice: L.LATTICES.post, measure: mS, baseSeed: 5, count: 2})
+  check('Final: pictures plus the editor\'s empty paragraph still fit', c.some((x) => x.fits), c.map((x) => x.fits).join(','))
+}
+
+{
+  const lots = deal4(Array.from({length: 200}, (_, i) => img('o' + i)))
+  check('Final: a post that really overflows is tagged \'doesn\'t fit\' on every candidate', lots.length === 4 && lots.every((x) => x.fits === false), lots.map((x) => x.fits).join(','))
+  const base = L.ensureIds(deal4(plain)[0].layout)
+  const box = base.boxes.find((b) => b.kind === 'image')
+  const orphan = L.pinItem(base, 'deleted-key', box.id)
+  const cs = L.dealCandidates(orphan, plain, lattice, measure, 9)
+  check('Final: a box whose pinned item left the post is not held', cs.every((x) => !x.layout.boxes.some((b) => JSON.stringify(b) === JSON.stringify(box))), '')
+  const live = L.dealCandidates(L.pinItem(base, 'i1', box.id), plain, lattice, measure, 9)
+  check('Final: a box whose pinned item is still there is held', live.every((x) => x.layout.boxes.some((b) => JSON.stringify(b) === JSON.stringify(box))))
+}
+
+console.log(failures ? `\n${failures} failed` : '\nall passed')
+process.exit(failures ? 1 : 0)

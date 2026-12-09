@@ -30,6 +30,7 @@ export interface Layout {
   inventory: Inventory; boxes: Box[]; headerUnits: number; heightUnits: number
   unplaced: Partial<Record<Kind, number>>
   mirror?: boolean; flip?: boolean                         // how a kept layout is viewed; the boxes stay as dealt
+  forPost?: Inventory                                      // a layout dealt for a post: the counts it was dealt for (the Layout view says when the post's counts have moved)
   pins?: Record<string, string>                            // a post's own layout: body item _key -> box id; content kept in a box while the rest flows. Keys and ids only, never an asset.
 }
 export interface Measure {   // injected so the dealer is testable in Node; the Studio implements it with real text

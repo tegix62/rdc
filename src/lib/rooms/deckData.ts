@@ -121,7 +121,7 @@ export function fillLabel(text: string, vars: Record<string, number>): string {
 export type DeckSettings = {
   lattice: 'six' | 'rail';
   type: 'display' | 'two' | 'one';
-  inside: 'dealt' | 'grid' | 'cluster';
+  inside: 'dealt' | 'grid' | 'cluster' | 'gather';
   media: 0 | 1 | 2 | 3 | 4 | -3;
 };
 
@@ -130,7 +130,7 @@ export const DEFAULT_DECK: Readonly<DeckSettings> = Object.freeze({lattice: 'six
 const DECK_VALUES: {[K in keyof DeckSettings]: readonly DeckSettings[K][]} = {
   lattice: ['six', 'rail'],
   type: ['display', 'two', 'one'],
-  inside: ['dealt', 'grid', 'cluster'],
+  inside: ['dealt', 'grid', 'cluster', 'gather'],
   media: [0, 1, 2, 3, 4, -3],
 };
 const isDeckKey = (k: string): k is keyof DeckSettings => Object.prototype.hasOwnProperty.call(DECK_VALUES, k);
@@ -163,10 +163,44 @@ export function validateDeck(json: string, {partial}: {partial: boolean}): strin
 
 // ---- Saved layout ----------------------------------------------------------
 
-export type Layout = {seed: number; pages: Record<string, number>; locks: string[]; phoneSeed: number};
+/** One box on a hand-made page (deck spec 3b): a block, or a range of its paragraphs / sketches, in field units. */
+export type HandBox = {block: string; part?: [number, number]; x: number; y: number; w: number; h: number};
+/** A hand-made page: after a block of the running order (null: the start), its boxes, and whether snapping is off. */
+export type HandPage = {after: string | null; boxes: HandBox[]; free?: boolean};
+export type Layout = {seed: number; pages: Record<string, number>; locks: string[]; phoneSeed: number; hand?: Record<string, HandPage>};
 
 const isSeed = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 2 ** 32;
 const PAGE_KEY = /^\d+:\d+$/;
+/** A page, or one of the update-wide draws Deal keeps while a page is locked (deck/steer.ts). */
+const PIN_KEY = /^\d+:(\d+|mode|nx)$/;
+
+const HAND_KEY = /^h[0-9a-z]{1,8}$/;
+const half = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Number.isInteger(v * 2);
+export function checkHand(v: unknown): Record<string, HandPage> {
+  if (!isPlainObject(v)) throw new Error('Layout hand must be an object.');
+  const keys = Object.keys(v);
+  if (keys.length > 12) throw new Error('A layout holds at most 12 hand pages.');
+  const out: Record<string, HandPage> = {};
+  for (const k of keys) {
+    if (!HAND_KEY.test(k)) throw new Error(`Hand page key ${k} must look like h1.`);
+    const h = v[k];
+    if (!isPlainObject(h)) throw new Error(`Hand page ${k} must be an object.`);
+    if (h.after !== null && (typeof h.after !== 'string' || !h.after || h.after.length > 24)) throw new Error(`Hand page ${k}: after is a block id or null.`);
+    if (!Array.isArray(h.boxes) || h.boxes.length > 12) throw new Error(`Hand page ${k} holds at most 12 boxes.`);
+    const boxes: HandBox[] = h.boxes.map((raw: unknown) => {
+      if (!isPlainObject(raw)) throw new Error(`Hand page ${k}: each box must be an object.`);
+      const {block, part, x, y, w, h: bh} = raw;
+      if (typeof block !== 'string' || !block || block.length > 24) throw new Error(`Hand page ${k}: a box needs a block id.`);
+      if (!half(x) || !half(y) || !half(w) || !half(bh)) throw new Error(`Hand page ${k}: box sizes and places are in half units.`);
+      if (x < 0 || y < 0 || w < 1 || bh < 1) throw new Error(`Hand page ${k}: a box is at least 1 unit across and starts inside the field.`);
+      if (x + w > 58 || y + bh > 28) throw new Error(`Hand page ${k}: a box stays inside the field (58 by 28).`);
+      if (part !== undefined && (!Array.isArray(part) || part.length !== 2 || !Number.isInteger(part[0]) || !Number.isInteger(part[1]) || part[0] < 0 || part[1] <= part[0])) throw new Error(`Hand page ${k}: a part is a range like [0, 3].`);
+      return {block, ...(part ? {part: [part[0], part[1]] as [number, number]} : {}), x, y, w, h: bh};
+    });
+    out[k] = {after: h.after as string | null, boxes, ...(h.free === true ? {free: true} : {})};
+  }
+  return out;
+}
 
 function checkLayout(o: unknown): Layout {
   if (!isPlainObject(o)) throw new Error('Layout must be a JSON object.');
@@ -176,20 +210,27 @@ function checkLayout(o: unknown): Layout {
   if (!isPlainObject(pages)) throw new Error('Layout pages must be an object.');
   const outPages: Record<string, number> = {};
   for (const [k, v] of Object.entries(pages)) {
-    if (!PAGE_KEY.test(k)) throw new Error(`Layout page key ${k} must look like 2:0.`);
+    if (!PIN_KEY.test(k)) throw new Error(`Layout page key ${k} must look like 2:0.`);
     if (!isSeed(v)) throw new Error(`Layout page ${k} has a bad seed.`);
     outPages[k] = v;
   }
   if (!Array.isArray(locks)) throw new Error('Layout locks must be a list.');
-  for (const k of locks) if (typeof k !== 'string' || !(k in outPages)) throw new Error(`Locked page ${String(k)} has no seed.`);
-  return {seed, pages: outPages, locks: [...locks], phoneSeed};
+  for (const k of locks) if (typeof k !== 'string' || !PAGE_KEY.test(k) || !(k in outPages)) throw new Error(`Locked page ${String(k)} has no seed.`);
+  const hand = o.hand === undefined ? undefined : checkHand(o.hand);
+  return {seed, pages: outPages, locks: [...locks], phoneSeed, ...(hand && Object.keys(hand).length ? {hand} : {})};
 }
 
 /** null when absent or invalid: the dealer then starts from its own seed. */
 export function parseLayout(json: string | null | undefined): Layout | null {
+  const o = tryParse(json);
   try {
-    return checkLayout(tryParse(json));
+    return checkLayout(o);
   } catch {
+    // a bad hand must not take the dealt layout with it
+    if (isPlainObject(o) && 'hand' in o) {
+      const {hand: _drop, ...rest} = o;
+      try { return checkLayout(rest); } catch { return null; }
+    }
     return null;
   }
 }

@@ -219,6 +219,12 @@ jobs:
       # refuses anything without a valid Cloudflare Access JWT.
       - run: node scripts/test-rooms-schema.mjs
       - run: node scripts/test-rooms-deckdata.mjs
+      - run: node scripts/test-rooms-deck-hand.mjs
+      - run: node scripts/test-rooms-deck-hand-edit.mjs
+      - run: node scripts/test-rooms-deck-hand-fixes.mjs
+      - run: node scripts/test-rooms-blocks.mjs
+      - run: node scripts/test-rooms-deck-blocks.mjs
+      - run: node scripts/test-rooms-blocks-data.mjs
       - run: node scripts/test-rooms-store.mjs
       - run: node scripts/test-rooms-items.mjs
       - run: node scripts/test-rooms-notes.mjs
@@ -227,6 +233,10 @@ jobs:
       - run: node scripts/test-rooms-deck-compose.mjs
       - run: node scripts/test-rooms-deck-render.mjs
       - run: node scripts/test-rooms-controller.mjs
+      - run: node scripts/test-rooms-deck-steer.mjs
+      - run: node scripts/test-goldens.mjs
+      - run: node scripts/test-gather-rows.mjs
+      - run: node scripts/test-rooms-deck-boxes.mjs
       - run: node scripts/test-rooms-access.mjs
       - run: node scripts/test-rooms-arena.mjs
       - run: node scripts/test-rooms-notify.mjs

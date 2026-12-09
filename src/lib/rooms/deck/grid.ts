@@ -9,28 +9,44 @@
 */
 import type {Layout} from '../deckData.ts';
 import type {Region} from './types.ts';
+import type {Lattice} from '../../layout/types.ts';
+import {LATTICES as SHARED, layerEdges} from '../../layout/lattices.ts';
 
 export const M = 2;
 export const ROWS = [5, 15, 25];
 export const RH = 8;
 export const FIELD = {x: 2, y: 5, w: 58, h: 28};
 
-export const LATTICES = {
-  six: {cols: [0, 10, 20, 30, 40, 50].map((s) => ({s, w: 8})), groups: [[0], [1], [2], [3], [4], [5]]},
-  rail: {cols: [[0, 4], [6, 12], [20, 8], [30, 8], [40, 8], [50, 8]].map(([s, w]) => ({s, w})), groups: [[0, 1], [2], [3], [4], [5]]},
-} as const;
+/**
+  The deck's column table, read from a shared lattice (src/lib/layout/): one
+  group per column, except that a first track narrower than half the widest
+  hangs in front of the second (Rail's margin). Lattices of several layers or
+  of squares (Gerstner) are not dealt into rooms yet.
+*/
+export function deckLattice(l: Lattice): {cols: {s: number; w: number}[]; groups: number[][]} {
+  if (l.layers.length !== 1 || l.squareUnits !== null) throw new Error(`${l.name} is not a room lattice yet`);
+  const {starts, ends} = layerEdges(l.layers[0]);
+  const cols = starts.map((s, i) => ({s, w: ends[i] - s}));
+  const widest = Math.max(...cols.map((c) => c.w));
+  const hang = cols.length > 1 && cols[0].w < widest / 2;
+  const groups = hang ? [[0, 1], ...cols.slice(2).map((_, i) => [i + 2])] : cols.map((_, i) => [i]);
+  return {cols, groups};
+}
+
+export const LATTICES = {six: deckLattice(SHARED.six), rail: deckLattice(SHARED.rail)};
 export type LatticeName = keyof typeof LATTICES;
 
 export function rect(lattice: LatticeName, g0: number, g1: number, r0: number, r1: number): Region {
   const {cols: c, groups: gs} = LATTICES[lattice];
   const a = gs[g0][0];
   const b = gs[g1][gs[g1].length - 1];
-  return {x: M + c[a].s, w: c[b].s + c[b].w - c[a].s, y: ROWS[r0], h: ROWS[r1] + RH - ROWS[r0], g0, g1, r0, r1, rail: lattice === 'rail' && g0 === 0};
+  return {x: M + c[a].s, w: c[b].s + c[b].w - c[a].s, y: ROWS[r0], h: ROWS[r1] + RH - ROWS[r0], g0, g1, r0, r1, rail: gs[g0].length > 1};
 }
 
 /** Text inside a region starts after Rail's hanging margin. */
-export const bodyX = (R: Region) => (R.rail ? M + 6 : R.x);
-export const bodyW = (R: Region) => (R.rail ? R.w - 6 : R.w);
+const HANG = LATTICES.rail.cols[1].s;
+export const bodyX = (R: Region) => (R.rail ? M + HANG : R.x);
+export const bodyW = (R: Region) => (R.rail ? R.w - HANG : R.w);
 
 export function rng(seed: number): () => number {
   let a = seed >>> 0 || 1;

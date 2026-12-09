@@ -49,7 +49,8 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number) {
   return out
 }
 
-export async function makeClientVersion(file: File, opts: {disclaimer?: string; mark?: string} = {}): Promise<File> {
+/** The client's copy of a sketch, with its own pixel size (disclaimer strip included) for the deck's layout. */
+export async function makeClientVersion(file: File, opts: {disclaimer?: string; mark?: string} = {}): Promise<{file: File; width: number; height: number}> {
   const bmp = await createImageBitmap(file)
   const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
   const w = Math.round(bmp.width * scale)
@@ -77,5 +78,5 @@ export async function makeClientVersion(file: File, opts: {disclaimer?: string; 
   bmp.close()
 
   const blob: Blob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode'))), 'image/jpeg', 0.85))
-  return new File([blob], file.name.replace(/\.[^.]+$/, '') + '-client.jpg', {type: 'image/jpeg'})
+  return {file: new File([blob], file.name.replace(/\.[^.]+$/, '') + '-client.jpg', {type: 'image/jpeg'}), width: c.width, height: c.height}
 }

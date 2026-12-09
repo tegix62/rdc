@@ -18,7 +18,12 @@ CREATE TABLE IF NOT EXISTS room_templates (
   phases_json TEXT NOT NULL,
   -- Label overrides for rooms made from this template (key -> text); see
   -- src/lib/rooms/deckData.ts for the keys and their plain defaults.
-  labels_json TEXT NOT NULL DEFAULT '{}'
+  labels_json TEXT NOT NULL DEFAULT '{}',
+  -- Blocks (2026-12-08): the running order new rooms start with, named setups for a
+  -- new update, and wording Chris saved as suggestions. Validated by deck/blocks.ts.
+  order_json TEXT NOT NULL DEFAULT '',
+  setups_json TEXT NOT NULL DEFAULT '[]',
+  suggestions_json TEXT NOT NULL DEFAULT '{}'
 );
 INSERT OR IGNORE INTO room_templates (name, phases_json) VALUES
   ('Brand identity', '["Moodboard & discovery","Rough sketches","Choosing a direction","First designs","Refining","Final artwork","Delivery"]'),
@@ -52,7 +57,9 @@ CREATE TABLE IF NOT EXISTS rooms (
   labels_json TEXT NOT NULL DEFAULT '{}',
   deck_json TEXT NOT NULL DEFAULT '{}',
   -- Update numbers, like item numbers, only ever go up.
-  next_update_number INTEGER NOT NULL DEFAULT 1
+  next_update_number INTEGER NOT NULL DEFAULT 1,
+  -- Blocks: the room's running order (a list of blocks); empty = the default order.
+  order_json TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS room_people (
@@ -116,6 +123,9 @@ CREATE TABLE IF NOT EXISTS room_updates (
   settings_json TEXT NOT NULL DEFAULT '{}',
   layout_json TEXT NOT NULL DEFAULT '{}',
   created_at TEXT NOT NULL,
+  -- Blocks: this update's running order, copied from the room at creation and kept
+  -- at publish; empty = dealt as before blocks existed.
+  blocks_json TEXT NOT NULL DEFAULT '',
   UNIQUE (room_id, number)
 );
 

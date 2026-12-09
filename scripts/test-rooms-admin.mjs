@@ -236,4 +236,19 @@ check('phase and template routes need the Studio origin', (await call(`/phases/$
   const v = await (await call(`/rooms/${pr.id}/preview?update=${pr.firstUpdateId}`, {token: T})).json()
   check('preview shows progress as it will be once sent', v.phases.slice(0, 4).map((p) => p.status[0]).join('') === 'ddcu', JSON.stringify(v.phases))
 }
+{
+  // scope, stage weeks and links (2026-12-09)
+  const ph2 = await S.listPhases(db, room.id)
+  const pr2 = await (await call(`/rooms/${room.id}/people`, {token: T, method: 'POST', body: {name: 'Signer'}})).json()
+  const bad = await call(`/people/${pr2.person.id}`, {token: T, method: 'PATCH', body: {contractUrl: 'javascript:x'}})
+  check('a javascript: contract link -> 400', bad.status === 400)
+  const okc = await call(`/people/${pr2.person.id}`, {token: T, method: 'PATCH', body: {contractUrl: 'https://sign.example.com/a'}})
+  check('contract link saves for that person', okc.status === 200 && (await S.listPeople(db, room.id)).find((x) => x.id === pr2.person.id).contract_url === 'https://sign.example.com/a')
+  const pp = await call(`/phases/${ph2[0].id}`, {token: T, method: 'PATCH', body: {plan: {fromWeek: 1, toWeek: 2, note: 'Kick off'}}})
+  check('a stage plan saves through PATCH /phases/:id', pp.status === 200 && (await S.listPhases(db, room.id))[0].plan_to_week === 2)
+  const ap = await call(`/rooms/${room.id}/scope-apply`, {token: T, method: 'POST', body: {revisions: 'Two rounds', stages: [{name: 'Brand new stage', fromWeek: 3, toWeek: 3}]}})
+  const apj = await ap.json()
+  check('scope-apply returns the stages with their weeks', ap.status === 200 && apj.phases.some((x) => x.name === 'Brand new stage' && x.plan_from_week === 3))
+  check('room PATCH takes a start date and pay link', (await call(`/rooms/${room.id}`, {token: T, method: 'PATCH', body: {project_start: '2026-03-02', pay_url: 'https://pay.example.com/x'}})).status === 200)
+}
 done()

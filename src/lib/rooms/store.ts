@@ -86,15 +86,33 @@ export const listRooms = async (db: D1Like) =>
 const EDITABLE = [
   'company', 'intro', 'arena_channel', 'review_url', 'ask_visible', 'scope_deliverables',
   'scope_revisions', 'scope_process_line', 'pitch_refs_json', 'expires_at',
-  'labels_json', 'deck_json', 'order_json',
+  'labels_json', 'deck_json', 'order_json', 'project_start', 'pay_url',
 ] as const;
 export type RoomEditable = {[K in (typeof EDITABLE)[number]]: any};
+
+/** A link Chris pastes in: http or https only, so a room never carries a javascript: or other scheme. */
+export function cleanUrl(v: unknown, label: string): string | null {
+  if (v == null || v === '') return null;
+  const t = String(v).trim();
+  if (t.length > 1000 || !/^https?:\/\/[^\s]+$/i.test(t)) fail(`${label} must be a web link starting with http:// or https://`);
+  return t;
+}
+
+function cleanDate(v: unknown, label: string): string | null {
+  if (v == null || v === '') return null;
+  const t = String(v).trim();
+  const ok = /^\d{4}-\d{2}-\d{2}$/.test(t) && new Date(t + 'T00:00:00Z').toISOString().slice(0, 10) === t;
+  if (!ok) fail(`${label} must be a date like 2026-03-02`);
+  return t;
+}
 
 export async function updateRoom(db: D1Like, id: number, patch: Partial<RoomEditable>): Promise<void> {
   const keys = Object.keys(patch);
   for (const k of keys) if (!(EDITABLE as readonly string[]).includes(k)) fail(`not editable: ${k}`);
   if (!keys.length) return;
   if ('pitch_refs_json' in patch) JSON.parse(String(patch.pitch_refs_json));
+  if ('pay_url' in patch) patch = {...patch, pay_url: cleanUrl(patch.pay_url, 'The payment link')};
+  if ('project_start' in patch) patch = {...patch, project_start: cleanDate(patch.project_start, 'The start date')};
   if ('labels_json' in patch) patch = {...patch, labels_json: validateLabels(String(patch.labels_json))};
   if ('deck_json' in patch) patch = {...patch, deck_json: validateDeck(String(patch.deck_json), {partial: false})};
   if ('order_json' in patch) patch = {...patch, order_json: patch.order_json === '' ? '' : validateBlocks(String(patch.order_json))};
@@ -162,6 +180,12 @@ export async function relinkPerson(db: D1Like, personId: number): Promise<{token
   return {token, roomId: p.room_id};
 }
 
+export async function setContractUrl(db: D1Like, personId: number, url: string | null): Promise<void> {
+  const clean = cleanUrl(url, 'The contract link');
+  const r = await db.prepare('UPDATE room_people SET contract_url = ? WHERE id = ?').bind(clean, personId).run();
+  if (!r.meta?.changes) fail('no such person');
+}
+
 export const revokePerson = (db: D1Like, personId: number) =>
   db.prepare('UPDATE room_people SET revoked = 1 WHERE id = ?').bind(personId).run();
 export const listPeople = async (db: D1Like, roomId: number) =>
@@ -183,6 +207,54 @@ export async function addPhase(db: D1Like, roomId: number, name: string): Promis
     )
     .bind(roomId, name.trim(), roomId)
     .first<Phase>())!;
+}
+
+export type PhasePlan = {fromWeek: number | null; toWeek: number | null; note?: string | null};
+
+function cleanPlan(plan: PhasePlan): {from: number | null; to: number | null; note: string | null} {
+  const {fromWeek: a, toWeek: b} = plan;
+  const whole = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 104;
+  if (a == null && b == null) return {from: null, to: null, note: plan.note?.trim() ? cleanNote(plan.note) : null};
+  if (!whole(a) || !whole(b)) fail('A stage plan needs a first and last week, whole numbers from 1 to 104.');
+  if ((a as number) > (b as number)) fail('A stage cannot end before it starts.');
+  return {from: a as number, to: b as number, note: plan.note?.trim() ? cleanNote(plan.note) : null};
+}
+const cleanNote = (n: string) => {
+  const t = n.trim();
+  if (t.length > 300) fail('A stage line is at most 300 characters.');
+  return t;
+};
+
+export async function setPhasePlan(db: D1Like, phaseId: number, plan: PhasePlan): Promise<void> {
+  const c = cleanPlan(plan);
+  const r = await db.prepare('UPDATE room_phases SET plan_from_week = ?, plan_to_week = ?, plan_note = ? WHERE id = ?').bind(c.from, c.to, c.note, phaseId).run();
+  if (!r.meta?.changes) fail('no such phase');
+}
+
+/** What the paste screen writes once Chris presses "Use this". Validates everything first, then writes. */
+export async function applyScope(
+  db: D1Like,
+  roomId: number,
+  input: {deliverables?: string | null; revisions?: string | null; processLine?: string | null; projectStart?: string | null; stages?: ({name: string} & PhasePlan)[]},
+): Promise<Phase[]> {
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const start = cleanDate(input.projectStart, 'The start date');
+  const stages = (input.stages ?? []).map((s) => {
+    if (!s.name?.trim()) fail('name is required');
+    return {name: s.name.trim(), plan: cleanPlan(s)};
+  });
+  const patch: Record<string, string> = {};
+  if (text(input.deliverables)) patch.scope_deliverables = text(input.deliverables)!;
+  if (text(input.revisions)) patch.scope_revisions = text(input.revisions)!;
+  if (text(input.processLine)) patch.scope_process_line = text(input.processLine)!;
+  if (start) patch.project_start = start;
+  if (Object.keys(patch).length) await updateRoom(db, roomId, patch);
+  for (const s of stages) {
+    const have = (await listPhases(db, roomId)).find((p) => p.name.trim().toLowerCase() === s.name.toLowerCase());
+    const ph = have ?? (await addPhase(db, roomId, s.name));
+    await db.prepare('UPDATE room_phases SET plan_from_week = ?, plan_to_week = ?, plan_note = ? WHERE id = ?').bind(s.plan.from, s.plan.to, s.plan.note, ph.id).run();
+  }
+  return listPhases(db, roomId);
 }
 
 export async function removePhase(db: D1Like, phaseId: number): Promise<void> {

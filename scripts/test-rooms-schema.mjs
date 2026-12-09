@@ -49,7 +49,7 @@ const phases = JSON.parse((await db.prepare(`SELECT phases_json FROM room_templa
 check('Brand identity uses the plain phase names', phases.join('|') === 'Moodboard & discovery|Rough sketches|Choosing a direction|First designs|Refining|Final artwork|Delivery')
 
 const OLD = readFileSync(new URL('./fixtures/rooms-2026-12-03.sql', import.meta.url), 'utf8')
-const UP = readFileSync(new URL('../db/rooms-2026-12-08-decks.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-08-blocks.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-09-one-screen.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-09-sketch-numbers.sql', import.meta.url), 'utf8')
+const UP = readFileSync(new URL('../db/rooms-2026-12-08-decks.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-08-blocks.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-09-one-screen.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-09-sketch-numbers.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-09-scope-timeline.sql', import.meta.url), 'utf8')
 const fresh = fakeD1()
 const old = fakeD1(OLD + '\n' + UP)
 const tables = (await fresh.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).all()).results.map((r) => r.name)
@@ -82,5 +82,15 @@ check('rooms has next_other_number', await has('rooms', ['next_other_number']))
   old.exec(readFileSync(new URL('../db/rooms-2026-12-09-sketch-numbers.sql', import.meta.url), 'utf8'))
   const row = await old.prepare(`SELECT next_number, next_other_number FROM rooms WHERE slug='q'`).first()
   check('migration adds next_other_number at 1001 and leaves the existing counter', !before && row.next_other_number === 1001 && row.next_number === 7, JSON.stringify(row))
+}
+check('scope/timeline columns exist on a fresh schema', (await has('rooms', ['project_start', 'pay_url'])) && (await has('room_people', ['contract_url'])) && (await has('room_phases', ['plan_from_week', 'plan_to_week', 'plan_note'])))
+{
+  const strip = (sql) => sql.replace(/\n\s*project_start[^\n]*/, '').replace(/\n\s*pay_url[^\n]*/, '').replace(/\n\s*contract_url[^\n]*/, '').replace(/\n\s*plan_from_week[^\n]*/, '').replace(/\n\s*plan_to_week[^\n]*/, '').replace(/\n\s*plan_note[^\n]*/, '').replace(/,(\s*(--[^\n]*\n\s*)*\);)/, '$1')
+  const old = fakeD1(strip(ROOMS_SQL))
+  const cols = async (t) => (await old.prepare(`SELECT name FROM pragma_table_info('${t}')`).all()).results.map((r) => r.name)
+  const before = (await cols('rooms')).includes('project_start') || (await cols('room_people')).includes('contract_url') || (await cols('room_phases')).includes('plan_note')
+  old.exec(readFileSync(new URL('../db/rooms-2026-12-09-scope-timeline.sql', import.meta.url), 'utf8'))
+  const planCols = await cols('room_phases')
+  check('migration adds the six scope/timeline columns', !before && (await cols('rooms')).includes('project_start') && (await cols('rooms')).includes('pay_url') && (await cols('room_people')).includes('contract_url') && ['plan_from_week', 'plan_to_week', 'plan_note'].every((c) => planCols.includes(c)))
 }
 done()

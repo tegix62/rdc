@@ -654,7 +654,7 @@ export async function validateBoard(db: D1Like, roomId: number, raw: string): Pr
   let v: unknown;
   try { v = JSON.parse(raw); } catch { fail('the mood board is not readable'); }
   if (!Array.isArray(v)) fail('the mood board must be a list');
-  if (v.length > 200) fail('a mood board holds at most 200 pieces');
+  if (v.length > 500) fail('a mood board holds at most 500 pieces');
   const out: {a?: number; i?: number; big?: true}[] = [];
   const seen = new Set<string>();
   for (const e of v as any[]) {

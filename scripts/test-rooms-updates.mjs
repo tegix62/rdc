@@ -162,4 +162,14 @@ check('room labels and deck saved normalised', saved.labels_json === '{"next":"U
   check("board refuses another room's item", await throws(() => S.editUpdate(db, u.id, {board_json: JSON.stringify([{i: oimg.number + 1000}])})) && await throws(() => S.editUpdate(db, u.id, {board_json: JSON.stringify([{a: 99}])})))
   check('board refuses a sketch', await throws(() => S.editUpdate(db, u.id, {board_json: JSON.stringify([{i: sk.number}])})))
 }
+// ---- a mood board can hold a whole 300-image Are.na channel (final follow-up) ----
+{
+  const R = await S.createRoom(db, {slug: 'big-board', company: 'Big Board', templateName: 'Brand identity'}, now)
+  for (let n = 1; n <= 501; n++) await db.prepare(`INSERT INTO room_arena_blocks (room_id, block_id, number, title, image_key, first_seen_at) VALUES (?,?,?,?,?,?)`).bind(R.id, `bb${n}`, n, null, `k${n}`, now).run()
+  const u = await S.createUpdate(db, R.id, {}, now)
+  const pick = (n) => JSON.stringify(Array.from({length: n}, (_, i) => ({a: i + 1})))
+  await S.editUpdate(db, u.id, {board_json: pick(300)})
+  check('a mood board takes all 300 pieces of a big channel', JSON.parse((await S.getUpdate(db, u.id)).board_json).length === 300)
+  check('and a board of 501 is still refused', await throws(() => S.editUpdate(db, u.id, {board_json: pick(501)})))
+}
 done()

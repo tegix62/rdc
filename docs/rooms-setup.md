@@ -86,6 +86,37 @@ Access makes sure only you can.
 Room notifications use the contact form's settings (`RESEND_API_KEY`,
 `CONTACT_NOTIFY_EMAIL`, `CONTACT_FROM_EMAIL`). Nothing new to add.
 
+**If you ran either file before 9 December 2026** (before the one update
+screen), run this upgrade once too:
+
+```
+npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms-2026-12-09-one-screen.sql
+```
+
+It gives each update its own mood board and turns any "before signing" (pitch)
+room into an ordinary active room. A second run stops at the first column that
+already exists; nothing is harmed.
+
+## The Studio must be deployed too
+
+The Rooms screen lives in the Sanity Studio. After merging, from the `studio/`
+folder:
+
+```
+npx sanity deploy
+```
+
+## How a room works now
+
+Open a room and you land on its draft update (or the newest one). One screen:
+Stage, your words, Loom, sketches, mood board, questions (For you), then Files
+and More folded away. The preview on the right is the client's page: click a
+page in the rail to select it, drag a box or an edge to change it. **Send to
+client** is the only way anything reaches them; the first Send asks who it's
+for and shows their link once. The room's link and **Copy link** sit at the
+top. Answers that came by text or email go in **What they said** in the bar at
+the bottom, with People, Room details, Words and look, and Close / turn off.
+
 ## The site must be published to production
 
 Merging to `main` only updates the preview site. `rumeaudesign.co` (and so

@@ -132,6 +132,17 @@ await settle()
 const rows = page.locator('[data-composer] [data-block]')
 const types = await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-type')))
 check('Rearrange lists only blocks with content', types.length >= 4 && types.includes('set') && types.includes('board') && types.includes('questions') && !types.includes('quote') && (await page.locator('[data-composer] [data-block]').getByText('empty, not shown').count()) === 0, types.join(','))
+check('Rearrange is set in the Studio typeface, not the browser serif', await rearrange.locator('summary b').first().evaluate((el) => getComputedStyle(el).fontFamily === getComputedStyle(document.querySelector('[data-send] button span, [data-send] span') || el.closest('[data-composer]')).fontFamily && !/^"?Times/i.test(getComputedStyle(el).fontFamily)))
+await page.locator('[data-composer] textarea').first().fill('A long first paragraph that runs well past the width of the row, so it has to stop short of the checkbox beside it.')
+await settle(900)
+check('a long summary stops short of the checkbox beside it', await rows.evaluateAll((els) => els.every((row) => {
+  const box = row.querySelector('input[type="checkbox"]')
+  if (!box) return true
+  const edge = box.getBoundingClientRect().left
+  return [...row.querySelectorAll('[data-summary]')].every((t) => t.getBoundingClientRect().right <= edge)
+}) && els.some((row) => row.querySelector('[data-summary]'))))
+const media = await rows.evaluateAll((els) => els.filter((e) => e.getAttribute('data-type') === 'media').map((e) => e.textContent))
+check('the large-sketch row says what it shows, not a count of every sketch', media.every((t) => /large/i.test(t) && !/40 pictures/.test(t)), media.join(' | '))
 check('the footer offers Send to client', await page.getByRole('button', {name: 'Send to client'}).isVisible())
 // ---- the room screen: header, the updates in a strip, the drawer below ----
 await page.click('#bar [data-view="client"]')

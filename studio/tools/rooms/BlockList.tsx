@@ -63,14 +63,14 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
                   onDragStart={(e) => { setDragging(b.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.id) }} onDragEnd={() => setDragging(null)}>⠿</span>
               )}
               <Box flex={1} style={{minWidth: 0}}>
-                <Flex gap={2} align="baseline" wrap="wrap">
-                  <Text size={1} weight="medium">{BLOCK_NAME[b.type]}</Text>
-                  {summary && <Text size={1} muted textOverflow="ellipsis">{summary}</Text>}
+                <Flex gap={2} align="baseline">
+                  <Box flex="none"><Text size={1} weight="medium">{BLOCK_NAME[b.type]}</Text></Box>
+                  {summary && <Box flex={1} style={{minWidth: 0, overflow: 'hidden'}} data-summary><Text size={1} muted textOverflow="ellipsis">{summary}</Text></Box>}
                   {empty && <Text size={0} style={{color: '#a15c00'}}>empty, not shown</Text>}
                 </Flex>
               </Box>
               {!cover && b.type !== 'newpage' && (
-                <label style={{display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer'}}>
+                <label style={{display: 'flex', flex: 'none', gap: 6, alignItems: 'center', cursor: 'pointer'}}>
                   <input type="checkbox" aria-label="Starts a new page" checked={!!b.own} onChange={(e) => onChange(blocks.map((x) => (x.id === b.id ? {...x, own: e.currentTarget.checked || undefined} : x)))} />
                   <Text size={0} muted>Starts a new page</Text>
                 </label>

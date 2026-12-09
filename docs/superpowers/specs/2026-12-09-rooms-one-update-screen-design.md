@@ -1,6 +1,6 @@
 # Rooms: one update screen
 
-2026-12-09 · status: for Chris's approval
+2026-12-09 · status: built
 
 ## Why
 

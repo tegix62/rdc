@@ -14,7 +14,7 @@ export const BLOCK_NAME: Record<BlockType, string> = {
   set: 'Sketches',
   board: 'Mood board',
   quote: 'Client quote',
-  media: 'A picture on its own page',
+  media: 'Sketches shown large',
   questions: 'Questions',
   asked: 'What they asked',
   agreed: 'Already agreed',
@@ -63,7 +63,7 @@ export function summary(b: BlockSpec, u: DeckUpdate, room: DeckRoom): string {
     case 'video': return u.loom?.caption ?? (u.loom ? 'a video' : '')
     case 'set': return u.setSource === 'board' ? plural(room.board.length, 'moodboard piece') : plural(holds(b, u, room), 'sketch', 'sketches')
     case 'board': return plural(holds(b, u, room), 'piece')
-    case 'media': return plural(u.items.length, 'picture')
+    case 'media': return 'a few, each large, after the sketches'
     case 'quote': return u.quote?.body.slice(0, 60) ?? ''
     case 'questions': return plural(u.questions.length, 'question')
     case 'asked': return plural(u.asked.length, 'request')

@@ -258,4 +258,15 @@ check('phase and template routes need the Studio origin', (await call(`/phases/$
   const r3 = await call(`/phases/${ph3.id}`, {token: T, method: 'PATCH', body: {name: 'Renamed in vain', plan: {fromWeek: 5, toWeek: 2}}})
   check('a good name with a bad plan -> 400 and no rename', r3.status === 400 && (await S.listPhases(db, room.id))[0].name === ph3.name)
 }
+{
+  // no R2 bucket bound to the site: a plain message naming the setting, not "reading 'put'" (Chris, 2026-12-09)
+  const keep = env.ROOMS_BUCKET
+  env.ROOMS_BUCKET = undefined
+  const ph4 = (await S.listPhases(db, room.id))[0]
+  const fd = new FormData(); fd.set('kind', 'sketch'); fd.set('phaseId', String(ph4.id)); fd.set('original', new File(['x'], 'x.png')); fd.set('client', new File(['x'], 'x.png'))
+  const r4 = await call(`/rooms/${room.id}/items`, {token: T, method: 'POST', form: fd})
+  const j4 = await r4.json().catch(() => ({}))
+  env.ROOMS_BUCKET = keep
+  check('an upload with no storage bound says so by name', r4.status >= 400 && /ROOMS_BUCKET/.test(j4.error || '') && !/undefined/.test(j4.error || ''), JSON.stringify(j4))
+}
 done()

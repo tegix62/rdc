@@ -69,7 +69,9 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
   const who = await checkAccess(request, {fetch: deps.fetch, teamDomain: deps.env.ACCESS_TEAM_DOMAIN, aud: deps.env.ACCESS_AUD, now: Date.parse(deps.now)});
   if (!('email' in who)) return json(401, {error: 'Sign in through Cloudflare Access.', why: who.why});
 
-  const {db, bucket, now} = deps;
+  const {db, now} = deps;
+  // With no R2 bucket bound to the site, say which setting is missing instead of "reading 'put' of undefined".
+  const bucket: BucketLike = deps.bucket ?? (new Proxy({}, {get: () => async () => { throw new Error('File storage is not connected to this site: the R2 bucket binding ROOMS_BUCKET is missing. See docs/rooms-setup.md, section 1, the Bindings step.'); }}) as BucketLike);
   const p = new URL(request.url).pathname.replace(/^\/api\/rooms-admin\/?/, '').split('/').filter(Boolean);
   const m = request.method;
   const id = (s?: string) => (s && /^\d+$/.test(s) ? Number(s) : NaN);

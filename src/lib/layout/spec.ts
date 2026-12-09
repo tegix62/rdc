@@ -81,6 +81,10 @@ export function parseLayout(s: string): Layout {
     if (seen.has(b.id)) throw new Error('two boxes have the same id')
     seen.add(b.id)
   }
+  if (o.forPost !== undefined) {
+    const f = o.forPost
+    if (!f || typeof f !== 'object' || Array.isArray(f) || !KINDS.every((k) => Number.isInteger(f[k]) && f[k] >= 0)) throw new Error('layout has bad post counts')
+  }
   if (o.pins !== undefined) {
     if (!o.pins || typeof o.pins !== 'object' || Array.isArray(o.pins)) throw new Error('layout has bad pins')
     const entries = Object.entries(o.pins)

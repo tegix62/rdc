@@ -16,7 +16,7 @@ const check = (name, ok, detail = '') => {
 }
 const outdir = path.join(root, 'node_modules', '.cache', 'post-deal')
 await mkdir(outdir, {recursive: true})
-const mods = ['lattices', 'deal', 'postFlow', 'spec', 'postInventory']
+const mods = ['lattices', 'deal', 'postFlow', 'spec', 'postInventory', 'dealForPost']
 await build({
   stdin: {contents: mods.map((m) => `export * from '${root}/src/lib/layout/${m}.ts';`).join('\n') + `export * from '${root}/studio/lib/postLayoutOps.ts';`, resolveDir: root, loader: 'ts'},
   outfile: path.join(outdir, 'core.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
@@ -38,6 +38,46 @@ check('an empty body is all zeros', JSON.stringify(L.postInventory([]).inventory
 check('text boxes follow words', L.postInventory([blk('p', words(100))]).inventory.text === 1 && L.postInventory([blk('p', words(300))]).inventory.text === 2 && L.postInventory([blk('p', words(900))]).inventory.text === 4)
 check('a boxBreak makes another text box even for few words', L.postInventory([blk('a', words(20)), {_type: 'boxBreak', _key: 'bb'}, blk('b', words(20))]).inventory.text === 2)
 check('amount follows words per box', L.postInventory([blk('p', words(60))]).amount === 'little' && L.postInventory([blk('p', words(140))]).amount === 'some' && L.postInventory([blk('p', words(300))]).amount === 'some' && L.postInventory([blk('p', words(900))]).amount === 'lots')
+
+// ---- Task 2: deal for a post ----
+const measure = {textRows: (w, c, a) => ({little: 6, some: 14, lots: 30})[a], headRows: () => 4, captionRows: () => 2}
+const lattice = L.LATTICES.post
+const deal4 = (body, extra = {}) => L.dealForPost({body, lattice, measure, baseSeed: 1, ...extra})
+const plain = [blk('h1', 'A heading', 'h2'), blk('p1', words(120)), blk('p2', words(120)), img('i1'), img('i2'), blk('p3', words(80))]
+{
+  const c = deal4(plain)
+  check('a plain post deals four candidates and most fit', c.length === 4 && c.filter((x) => x.fits).length >= 3, c.map((x) => x.fits).join(','))
+  check('each candidate records the counts it was dealt for', c.every((x) => JSON.stringify(x.layout.forPost) === JSON.stringify(L.postInventory(plain).inventory)))
+  check('postFits agrees with the page placement', c.every((x) => x.fits === (L.postCells(x.layout, plain).rest.length === 0)))
+}
+{
+  let fit = 0, landed = 0
+  for (let s = 1; s <= 50; s++) {
+    const [c] = L.dealForPost({body: plain, lattice, measure, baseSeed: s * 100, count: 1})
+    if (c.fits) { fit++; if (L.postCells(c.layout, plain).rest.length === 0) landed++ }
+  }
+  check('over 50 seeds the pictures and text all land', fit >= 45 && landed === fit, `${fit} fit, ${landed} landed`)
+}
+check('an empty body deals without throwing', deal4([]).length === 4 && deal4(null).length === 4)
+check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).every((x) => x.layout.boxes.every((b) => b.kind === 'text')))
+{
+  const first = L.ensureIds(deal4(plain)[0].layout)
+  const held = first.boxes.find((b) => b.kind === 'image')
+  const again = deal4(plain, {baseSeed: 77, fixed: [held], pins: {i1: held.id, gone: held.id}})
+  check('held boxes stay where they are', again.every((x) => x.layout.boxes.some((b) => JSON.stringify(b) === JSON.stringify(held))))
+  check('their pins stay, and a pin whose body item is gone is dropped', again.every((x) => JSON.stringify(x.layout.pins) === JSON.stringify({i1: held.id})), JSON.stringify(again[0].layout.pins))
+}
+{
+  const many = deal4(Array.from({length: 40}, (_, i) => img('m' + i)))
+  check('more pictures than fit is tagged, not hidden', many.length === 4 && many.every((x) => typeof x.fits === 'boolean'), many.map((x) => x.fits).join(','))
+}
+{
+  const base = deal4(plain)[0].layout
+  const round = L.parseLayout(L.serializeLayout(base))
+  check('parseLayout keeps forPost', JSON.stringify(round.forPost) === JSON.stringify(base.forPost))
+  const bad = (v) => { try { L.parseLayout(JSON.stringify({...base, forPost: v})); return false } catch { return true } }
+  check('a bad forPost is refused', bad('x') && bad({head: -1, text: 0, image: 0, video: 0, sketches: 0}) && bad({head: 0, text: 1.5, image: 0, video: 0, sketches: 0}) && bad({head: 0, text: 0, image: 0, video: 0}))
+}
 
 console.log(failures ? `\n${failures} failed` : '\nall passed')
 process.exit(failures ? 1 : 0)

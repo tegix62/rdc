@@ -165,7 +165,7 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
         )}
       </Flex>
 
-      <Flex data-strip align="stretch" wrap="wrap" style={{borderBottom: '1px solid #1a1a1a'}}>
+      <Drawer env={env} full={full} updateId={selected} reload={reload} onChanged={onChanged} people={people} lead={<>
         {sorted.map((u) => {
           const on = u.id === selected
           return (
@@ -179,13 +179,12 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
         <button type="button" onClick={newUpdate} style={{all: 'unset', cursor: 'pointer', padding: '6px 12px', font: '500 13px system-ui, sans-serif', color: '#002885'}}>
           New update
         </button>
-      </Flex>
+      </>} />
 
       <Box flex={1}>
         {selected != null && <Composer key={selected} env={env} roomId={id} updateId={selected} onChanged={() => { reload() }} />}
       </Box>
 
-      <Drawer env={env} full={full} updateId={selected} reload={reload} onChanged={onChanged} people={people} />
     </Flex>
   )
 }

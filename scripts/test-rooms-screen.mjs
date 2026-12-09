@@ -38,7 +38,7 @@ const rail = page.frameLocator('iframe[data-rail]')
 await rail.locator('.fr').first().waitFor()
 const textOf = async () => (await rail.locator('.room').first().innerText()).replace(/\s+/g, ' ')
 const settle = (ms = 600) => page.waitForTimeout(ms)
-const dtab = async (name) => { const D = page.locator('[data-drawer]'); if (!(await D.getByRole('button', {name}).count())) await D.getByRole('button', {name: /^Room settings/}).click(); await D.getByRole('button', {name}).first().click() }
+const dtab = async (name) => { const D = page.locator('[data-drawer]'); if (!(await D.getByRole('button', {name}).count())) await D.getByRole('button', {name: /^Room settings/}).click(); const b = D.getByRole('button', {name}).first(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
 
 // Rearrange: closed, and when opened it lists only blocks with something to show
 const rearrange = page.locator('[data-rearrange]')

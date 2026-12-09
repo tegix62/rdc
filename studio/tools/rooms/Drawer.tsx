@@ -63,19 +63,46 @@ export function Field({label, value, onSave, multiline, placeholder}: {label: st
 }
 
 type Tab = 'people' | 'said' | 'details' | 'words' | 'close'
-const TABS: [Tab, string][] = [['people', 'People'], ['said', 'What they said'], ['details', 'Room details'], ['words', 'Words and look'], ['close', 'Close / turn off']]
+const SETTINGS: [Tab, string][] = [['details', 'Room details'], ['words', 'Words and look'], ['close', 'Close / turn off']]
 
-export function Drawer({env, full, updateId, reload, onChanged, people}: {
+const trayBtn = (on: boolean, dark = false) => ({all: 'unset' as const, cursor: 'pointer', padding: '6px 12px', font: '500 13px system-ui, sans-serif', borderRight: '1px solid #1a1a1a',
+  background: on ? '#1a1a1a' : '#fff', color: on ? '#fff' : dark ? '#002885' : '#1a1a1a'})
+
+/**
+ * One tray under the room header: the updates, then What they said, People and Room settings. They are all
+ * "things in this room", so they sit on one row; whichever is open shows its panel right under the row.
+ */
+export function Drawer({env, full, updateId, reload, onChanged, people, lead}: {
   env: Env; full: RoomFull; updateId: number | null; reload: () => Promise<unknown>; onChanged: () => void
   /** the People panel, given by the room screen (it shares the new-link card with the header) */
   people: ReactNode
+  /** the update buttons, which start the row */
+  lead: ReactNode
 }) {
   const [tab, setTab] = useState<Tab | null>(null)
+  const settingsOpen = tab === 'details' || tab === 'words' || tab === 'close'
   const [open, setOpen] = useState(false)
+  const pick = (k: Tab) => setTab(tab === k ? null : k)
   return (
-    <div data-drawer style={{position: 'sticky', bottom: 0, zIndex: 20, background: '#fff', borderTop: '1px solid #1a1a1a'}}>
+    <div data-drawer style={{borderBottom: '1px solid #1a1a1a'}}>
+      <Flex data-strip align="stretch" wrap="wrap" style={{borderBottom: '1px solid #1a1a1a'}}>
+        {lead}
+        <Box flex={1} />
+        <button type="button" aria-expanded={tab === 'said'} onClick={() => { pick('said'); setOpen(false) }} style={{...trayBtn(tab === 'said'), borderLeft: '1px solid #1a1a1a'}}>What they said</button>
+        <button type="button" aria-expanded={tab === 'people'} onClick={() => { pick('people'); setOpen(false) }} style={trayBtn(tab === 'people')}>People ({full.people.filter((p) => !p.revoked).length})</button>
+        <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); if (open) setTab(null); else setTab('details') }} style={{...trayBtn(open), borderRight: 'none'}}>
+          Room settings {open ? '▾' : '▸'}
+        </button>
+      </Flex>
+      {open && (
+        <Flex style={{borderBottom: '1px solid #1a1a1a'}}>
+          {SETTINGS.map(([k, name]) => (
+            <button key={k} type="button" aria-expanded={tab === k} onClick={() => setTab(tab === k ? null : k)} style={trayBtn(tab === k)}>{name}</button>
+          ))}
+        </Flex>
+      )}
       {tab && (
-        <Box padding={3} style={{maxHeight: '60vh', overflow: 'auto', borderBottom: '1px solid #1a1a1a'}}>
+        <Box padding={3} style={{maxHeight: '55vh', overflow: 'auto', background: '#fafafa'}}>
           {tab === 'people' && people}
           {tab === 'said' && <Said env={env} full={full} updateId={updateId} reload={reload} />}
           {tab === 'details' && <Details env={env} full={full} reload={reload} onChanged={onChanged} />}
@@ -83,19 +110,6 @@ export function Drawer({env, full, updateId, reload, onChanged, people}: {
           {tab === 'close' && <CloseRoom env={env} full={full} reload={reload} onChanged={onChanged} />}
         </Box>
       )}
-      <Flex>
-        <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); if (open) setTab(null) }}
-          style={{all: 'unset', cursor: 'pointer', padding: '8px 12px', font: '600 13px system-ui, sans-serif', borderRight: '1px solid #1a1a1a', background: open ? '#fff' : '#1a1a1a', color: open ? '#1a1a1a' : '#fff'}}>
-          Room settings {open ? '▾' : '▴'}
-        </button>
-        {open && TABS.map(([k, name]) => (
-          <button key={k} type="button" aria-expanded={tab === k} onClick={() => setTab(tab === k ? null : k)}
-            style={{all: 'unset', cursor: 'pointer', padding: '8px 12px', font: '500 13px system-ui, sans-serif', borderRight: '1px solid #1a1a1a',
-              background: tab === k ? '#1a1a1a' : '#fff', color: tab === k ? '#fff' : '#1a1a1a'}}>
-            {name} {tab === k ? '▾' : '▴'}
-          </button>
-        ))}
-      </Flex>
     </div>
   )
 }

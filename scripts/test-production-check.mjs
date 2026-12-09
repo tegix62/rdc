@@ -206,6 +206,19 @@ await scenario('catches noindex on a real page', 'noindex', {'/portfolio': {noin
 */
 await scenario('allows the internal style guide to opt out', null, {'/style-guide': {noindex: true}})
 
+/*
+  /room-shell is the empty frame client rooms load their content into. It is noindex on purpose and has no
+  structured data: nothing on it is the page. The first production run after rooms shipped failed on exactly these
+  two checks. Pinned both ways: this must pass, and the noindex case above still fails any other route.
+*/
+await scenario('allows the room shell to be noindex with no structured data', null, {}, {
+  after: async (dist) => {
+    const file = fileFor(dist, '/room-shell')
+    await mkdir(path.dirname(file), {recursive: true})
+    await writeFile(file, page('/room-shell', {noindex: true, jsonLd: false}))
+  },
+})
+
 await scenario('catches a canonical pointing at the preview host', 'canonical', {
   '/about': {canonical: 'https://preview.rumeau-design-co.pages.dev/about'},
 })

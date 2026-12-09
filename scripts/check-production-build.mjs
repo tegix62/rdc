@@ -206,7 +206,7 @@ for (const file of htmlFiles) {
     the count check below still catches the flags-left-on case, because that
     would noindex all 21 pages rather than these two.
   */
-  const NOINDEX_ALLOWED = new Set(['/style-guide', '/catalog', '/portfolio/up-close'])
+  const NOINDEX_ALLOWED = new Set(['/style-guide', '/catalog', '/portfolio/up-close', '/room-shell'])
   if (/<meta[^>]+name=["']robots["'][^>]*noindex/i.test(html) && !NOINDEX_ALLOWED.has(route)) {
     fail('noindex', `${route} tells crawlers not to index it`)
   }
@@ -270,7 +270,9 @@ for (const file of htmlFiles) {
     ...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi),
   ].map((m) => m[1])
 
-  if (ldBlocks.length === 0) {
+  if (route === '/room-shell') {
+    // the frame client rooms load into: nothing on it is the page, so it carries no structured data
+  } else if (ldBlocks.length === 0) {
     fail('json-ld', `${route} has no structured data`)
   } else if (ldBlocks.length > 1) {
     // Several blocks is legal, but this site emits one @graph on purpose, so

@@ -306,6 +306,8 @@ function RoomEditor({id, onFail, onChanged}: {id: number; onFail: (e: unknown) =
   const [busy, setBusy] = useState('')
   const [composing, setComposing] = useState<number | null>(null)
   const [showWords, setShowWords] = useState(false)
+  const [reviewDefault, setReviewDefault] = useState<string | null>(null) // the one link in Settings, used by any room without its own
+  useEffect(() => void api<{value: string | null}>('/settings/review_url').then((r) => setReviewDefault(r.value || null)).catch(() => {}), [])
 
   const load = useCallback(async () => {
     try {
@@ -345,6 +347,17 @@ function RoomEditor({id, onFail, onChanged}: {id: number; onFail: (e: unknown) =
         <Text size={1} muted>/for/{room.slug}</Text>
         <Box flex={1} />
         {busy && <Text size={1} muted>{busy}…</Text>}
+        <Button fontSize={1} padding={2} tone="primary" mode="ghost" text="Open as a client" title="Opens the room the way a client sees it. No need to add yourself; it never emails you." onClick={async () => {
+          const w = window.open('', '_blank') // opened first so the browser lets the tab through
+          try {
+            const r = await api<{link: string}>(`/rooms/${id}/preview-link`, {method: 'POST', json: {}})
+            if (w) w.location.href = r.link
+            else window.location.href = r.link
+          } catch (e) {
+            w?.close()
+            onFail(e)
+          }
+        }} />
         {room.status === 'pitch' && <Button fontSize={1} padding={2} tone="primary" text="Start the job" onClick={() => setStatus('active')} />}
         {room.status === 'active' && <Button fontSize={1} padding={2} mode="ghost" text="Close room" onClick={async () => (await sure('Close the room? Clients keep final files, the rounds as a memento and a read-only ledger. Looms, moodboard and input go.', 'Close room')) && setStatus('closed')} />}
         {room.status === 'closed' && <Button fontSize={1} padding={2} mode="ghost" text="Reopen" onClick={() => setStatus('active')} />}
@@ -412,10 +425,10 @@ function RoomEditor({id, onFail, onChanged}: {id: number; onFail: (e: unknown) =
           <Field label="Scope: revisions included" multiline value={room.scope_revisions ?? ''} onSave={(v) => patch({scope_revisions: v || null})} />
           <Field label="Scope: process vs. final (contract wording)" multiline value={room.scope_process_line ?? ''} onSave={(v) => patch({scope_process_line: v || null})} />
           <Stack gap={3}>
-            <Field label="Google review link" value={room.review_url ?? ''} onSave={(v) => patch({review_url: v || null})} />
+            <Field label="Google review link (leave empty to use the default from Settings)" value={room.review_url ?? ''} onSave={(v) => patch({review_url: v || null})} placeholder={reviewDefault ?? ''} />
             <Flex gap={2} align="center" as="label">
               <Checkbox checked={!!room.ask_visible} onChange={(e) => patch({ask_visible: e.currentTarget.checked ? 1 : 0})} />
-              <Text size={1}>Show the review and referral ask in the room{room.review_url ? '' : ' (add the review link first)'}</Text>
+              <Text size={1}>Show the review and referral ask in the room{room.review_url || reviewDefault ? '' : ' (add a review link first: here, or once in Settings)'}</Text>
             </Flex>
             <Field label="Room turns off on (optional, YYYY-MM-DD)" value={(room.expires_at ?? '').slice(0, 10)} onSave={(v) => patch({expires_at: v ? new Date(v + 'T23:59:59Z').toISOString() : null})} />
           </Stack>
@@ -796,7 +809,9 @@ function SettingsPanel({onFail}: {onFail: (e: unknown) => void}) {
   const [disclaimer, setDisclaimer] = useState<string | null>(null)
   const [templates, setTemplates] = useState<{name: string; phases_json?: string; phases?: string[]}[]>([])
   const [saved, setSaved] = useState('')
+  const [review, setReview] = useState<string | null>(null)
   useEffect(() => {
+    api<{value: string | null}>('/settings/review_url').then((r) => setReview(r.value ?? '')).catch(onFail)
     api<{value: string | null}>('/settings/disclaimer').then((r) => setDisclaimer(r.value || DEFAULT_DISCLAIMER)).catch(onFail)
     api('/templates').then(setTemplates).catch(onFail)
   }, [onFail])
@@ -808,6 +823,10 @@ function SettingsPanel({onFail}: {onFail: (e: unknown) => void}) {
         {disclaimer !== null && (
           <Field label="Disclaimer under every sketch (applies to new uploads)" multiline value={disclaimer}
             onSave={(v) => api('/settings/disclaimer', {method: 'PUT', json: {value: v}}).then(() => { setDisclaimer(v); setSaved('Disclaimer saved.') }).catch(onFail)} />
+        )}
+        {review !== null && (
+          <Field label="Google review link, for every room (a room's own link overrides it)" value={review}
+            onSave={(v) => api('/settings/review_url', {method: 'PUT', json: {value: v.trim()}}).then(() => { setReview(v.trim()); setSaved('Review link saved. Every room without its own link uses it.') }).catch(onFail)} />
         )}
         <Text size={1} muted>Watermark: a stand-in (your company name, tiled faintly) until you send your mark.</Text>
         <Stack gap={3}>

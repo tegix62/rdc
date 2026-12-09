@@ -23,6 +23,8 @@ export interface RoomData {
   /** Published updates only (clientRoutes.loadData), oldest first. */
   updates: Update[];
   template: {labels_json: string} | null;
+  /** The one Google review link set in Settings; a room's own review_url wins. */
+  reviewDefault?: string | null;
 }
 
 export function roomView(data: RoomData, status: RoomStatus) {
@@ -126,7 +128,7 @@ export function roomView(data: RoomData, status: RoomStatus) {
     labels: mergeLabels(data.template?.labels_json, room.labels_json),
     deck: parseDeck(room.deck_json),
     updates: data.updates.map((u) => updateOut(u)),
-    ask: room.ask_visible && room.review_url ? {reviewUrl: room.review_url} : null,
+    ask: room.ask_visible && (room.review_url || data.reviewDefault) ? {reviewUrl: (room.review_url || data.reviewDefault) as string} : null,
     canWrite: !closed,
   };
 }

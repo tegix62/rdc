@@ -73,7 +73,7 @@ async function visibleFor(db: S.D1Like, room: S.Room, status: S.RoomStatus) {
 
 /** Everything roomView needs for one viewer. Exported for scripts/test-rooms-view.mjs. */
 export async function loadData(db: S.D1Like, room: S.Room, personId: number, status: S.RoomStatus) {
-  const [phases, items, notes, board, picks, people, updates, template] = await Promise.all([
+  const [phases, items, notes, board, picks, people, updates, template, reviewDefault] = await Promise.all([
     S.listPhases(db, room.id),
     S.listItems(db, room.id),
     S.listNotes(db, room.id),
@@ -82,6 +82,7 @@ export async function loadData(db: S.D1Like, room: S.Room, personId: number, sta
     S.listPeople(db, room.id),
     S.listUpdates(db, room.id, {publishedOnly: true}),
     room.template_id == null ? null : db.prepare('SELECT labels_json FROM room_templates WHERE id = ?').bind(room.template_id).first<{labels_json: string}>(),
+    S.getSetting(db, 'review_url'),
   ]);
   const published = publishedIds(updates);
   const shown = visibleItems(items, phases, status, published);
@@ -97,6 +98,7 @@ export async function loadData(db: S.D1Like, room: S.Room, personId: number, sta
     people: people.map((p) => ({id: p.id, name: p.name})),
     updates,
     template: template ?? null,
+    reviewDefault,
   };
 }
 
@@ -106,7 +108,7 @@ export async function loadData(db: S.D1Like, room: S.Room, personId: number, sta
  * viewer, so no picks. Admin only (adminRoutes.ts).
  */
 export async function previewData(db: S.D1Like, room: S.Room, updateId: number, status: S.RoomStatus) {
-  const [phases, items, notes, board, people, updates, template] = await Promise.all([
+  const [phases, items, notes, board, people, updates, template, reviewDefault] = await Promise.all([
     S.listPhases(db, room.id),
     S.listItems(db, room.id),
     S.listNotes(db, room.id),
@@ -114,6 +116,7 @@ export async function previewData(db: S.D1Like, room: S.Room, updateId: number, 
     S.listPeople(db, room.id),
     S.listUpdates(db, room.id, {publishedOnly: false}),
     room.template_id == null ? null : db.prepare('SELECT labels_json FROM room_templates WHERE id = ?').bind(room.template_id).first<{labels_json: string}>(),
+    S.getSetting(db, 'review_url'),
   ]);
   const draft = updates.find((u) => u.id === updateId);
   const shownUpdates = updates.filter((u) => u.status === 'published' || u.id === updateId);
@@ -129,6 +132,7 @@ export async function previewData(db: S.D1Like, room: S.Room, updateId: number, 
     people: people.map((p) => ({id: p.id, name: p.name})),
     updates: shownUpdates,
     template: template ?? null,
+    reviewDefault,
   };
 }
 
@@ -187,7 +191,7 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
   const {room, person} = visit;
   const status = effectiveStatus(room, now);
   const notify = (ev: Omit<RoomEvent, 'company' | 'slug' | 'person'>) =>
-    deps.waitUntil(notifyChris(deps, {company: room.company, slug, person: person.name, ...ev}));
+    person.name !== S.PREVIEW_PERSON && deps.waitUntil(notifyChris(deps, {company: room.company, slug, person: person.name, ...ev}));
 
   if (request.method === 'GET') {
     if (!route) {

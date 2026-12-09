@@ -138,6 +138,19 @@ export async function addPerson(
   return {person: person!, token};
 }
 
+/**
+ * Chris opens any room as a client without adding himself: one reserved person per room, hidden from the people
+ * list, who never triggers an "opened" email. Each call gives a fresh link and the previous one stops working.
+ */
+export const PREVIEW_PERSON = 'Chris (preview)';
+export async function previewToken(db: D1Like, roomId: number, now: string): Promise<string> {
+  const token = newToken();
+  const existing = await db.prepare('SELECT id FROM room_people WHERE room_id = ? AND name = ?').bind(roomId, PREVIEW_PERSON).first<{id: number}>();
+  if (!existing) return (await addPerson(db, roomId, {name: PREVIEW_PERSON}, now)).token;
+  await db.prepare('UPDATE room_people SET token_hash = ?, revoked = 0 WHERE id = ?').bind(await hashToken(token), existing.id).run();
+  return token;
+}
+
 export const revokePerson = (db: D1Like, personId: number) =>
   db.prepare('UPDATE room_people SET revoked = 1 WHERE id = ?').bind(personId).run();
 export const listPeople = async (db: D1Like, roomId: number) =>

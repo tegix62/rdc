@@ -17,18 +17,18 @@
     "@fontsource-variable/inter-tight": "^5.1.1",
     "@fontsource/gothic-a1": "^5.1.1",
     "@portabletext/to-html": "^6.0.0",
-    "@sanity/client": "^8.17.0",
+    "@sanity/client": "^8.18.0",
     "@sanity/image-url": "^2.2.0",
-    "astro": "^7.4.13",
+    "astro": "^7.4.14",
     "hyphen": "^1.14.1"
   },
   "devDependencies": {
     "@sanity/visual-editing": "^6.2.1",
     "aws4fetch": "^1.0.20",
-    "critters": "^0.0.23",
+    "critters": "^0.0.25",
     "esbuild": "^0.28.2",
     "jsdom": "^31.0.1",
-    "sql.js": "^1.13.0"
+    "sql.js": "^1.17.0"
   },
   "engines": {
     "node": ">=22.23.4"

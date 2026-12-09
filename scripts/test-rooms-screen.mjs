@@ -113,17 +113,20 @@ await page.evaluate(() => {
 await settle(500)
 check('a PDF dropped on the mood board is named as skipped', /brief\.pdf/.test(await page.locator('[data-upload-problem]').last().innerText().catch(() => '')))
 
+// a picture dropped on the mood board goes straight onto this update's board, no extra click
+check('a dropped picture is picked for the update at once', (JSON.parse((await upd()).board_json || '[]')).some((e) => e.i != null) && (await page.locator('[data-picked] [data-pick^="i"]').count()) === 1)
+
 const pool = page.locator('[data-pool] [data-piece-key]')
 const keys = await pool.evaluateAll((els) => els.map((e) => e.getAttribute('data-piece-key')))
 const aKeys = keys.filter((k) => k.startsWith('a')).slice(0, 2)
 const iKey = keys.find((k) => k.startsWith('i'))
-for (const k of [aKeys[1], aKeys[0], iKey]) { await page.locator(`[data-pool] [data-piece-key="${k}"]`).click(); await settle(300) }
+for (const k of [aKeys[1], aKeys[0]]) { await page.locator(`[data-pool] [data-piece-key="${k}"]`).click(); await settle(300) }
 await settle()
 const board = JSON.parse((await upd()).board_json)
-const want = [aKeys[1], aKeys[0], iKey].map((k) => (k[0] === 'a' ? `M${k.slice(1)}` : `P${Number(k.slice(1)) - 1000}`))
+const want = [iKey, aKeys[1], aKeys[0]].map((k) => (k[0] === 'a' ? `M${k.slice(1)}` : `P${Number(k.slice(1)) - 1000}`))
 const shown = await rail.locator('[data-tile^="board:"], [data-tile*=":"]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || ''))
 const order = want.map((w) => shown.findIndex((s) => new RegExp(`\\b${w}\\b`).test(s)))
-check('picking two Are.na pieces and a dropped image shows them in order on the Mood board page', board.length === 3 && order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), `${JSON.stringify(board)} ${order}`)
+check('a dropped image then two Are.na pieces show in that order on the Mood board page', board.length === 3 && order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), `${JSON.stringify(board)} ${order}`)
 
 // Show large: three at most
 const k4 = keys.filter((k) => k.startsWith('a'))[2]

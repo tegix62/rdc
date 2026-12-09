@@ -373,7 +373,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
               onChanged={reload} confirmLive={liveOk} />
           </Section>
 
-          <Section title="Mood board" fold startOpen={picksOf.length > 0} summary={picksOf.length ? `${picksOf.length} picked` : 'nothing picked'}>
+          <Section title="Mood board" summary={picksOf.length ? `${picksOf.length} picked` : 'nothing picked'}>
             <MoodBoardPicker env={env} roomId={roomId} phaseId={upd.phase_id} channel={full.room.arena_channel ?? ''} arena={full.board ?? []}
               images={full.items.filter((i) => !i.deleted && i.kind === 'image')} picks={picksOf}
               onPicks={(next) => direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {board_json: JSON.stringify(next)}}))}
@@ -401,7 +401,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
               onRemove={(id) => direct(() => api(`/notes/${id}`, {method: 'DELETE'}))} />
           </Section>
 
-          <Section title="Files" fold startOpen={files.length > 0} summary={files.length ? `${files.length} final file${files.length === 1 ? '' : 's'}` : 'final artwork, when it’s time'}>
+          <Section title="Files" summary={files.length ? `${files.length} final file${files.length === 1 ? '' : 's'}` : 'final artwork, when it’s time'}>
             <Stack gap={2}>
               <DropZone env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} kind="file" disclaimer="" attr={{'data-files-drop': ''}}
                 idle="Drop final files here, or click to choose. The client downloads them as they are." before={published ? liveOk : undefined} onDone={reload} />

@@ -28,7 +28,7 @@ import {zipStored} from './zip.ts';
   (room decks): a draft is Chris's alone, files and picks included.
 */
 export function visibleItems(items: S.Item[], phases: S.Phase[], status: S.RoomStatus, publishedUpdates: Set<number>, boardItems: Set<number> = new Set()): S.Item[] {
-  if (status === 'pitch' || status === 'off') return [];
+  if (status === 'off') return [];
   const started = new Set(phases.filter((p) => p.status === 'current' || p.status === 'done').map((p) => p.id));
   return items.filter((i) => {
     // A mood-board image belongs to no update: it shows only once a sent update picks it (spec 2026-12-09).

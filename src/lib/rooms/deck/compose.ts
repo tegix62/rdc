@@ -18,8 +18,19 @@ const IMAGE_KINDS = new Set(['sketch', 'image']);
 /** What the cover says: the update's own words, else Chris's note at the top of the room (2026-12-09). */
 export const coverWords = (u: DeckUpdate, room: DeckRoom): string[] => (u.words.length ? u.words : room.intro ? [room.intro] : []);
 
-/** The update's sketch set: its own sketches and images, or the room's Are.na board (anchors first). */
-export function tilesFor(u: DeckUpdate, room: DeckRoom): Tile[] {
+/** This update's own mood board as tiles, the large ones first (spec 2026-12-09). */
+export function boardTiles(u: DeckUpdate): Tile[] {
+  const b = [...(u.board ?? []).filter((x) => x.big), ...(u.board ?? []).filter((x) => !x.big)];
+  return b.map((x) => ({key: `${u.number}:${x.label}`, label: x.label, number: x.number, src: x.src, ratio: x.ratio || 1, source: 'board' as const}));
+}
+
+/**
+ * The update's sketch set: its own sketches and images, or (older updates) the room's Are.na board, anchors first.
+ * which = 'board': the update's own mood board.
+ */
+export function tilesFor(u: DeckUpdate, room: DeckRoom, which: 'sketches' | 'board' = 'sketches'): Tile[] {
+  if (which === 'board') return boardTiles(u);
+  if (u.setSource === 'board' && u.board?.length) return boardTiles(u);
   if (u.setSource === 'board') {
     const b = [...room.board.filter((x) => x.anchor), ...room.board.filter((x) => !x.anchor)];
     return b.map((x) => ({key: `${u.number}:M${x.number}`, label: `M${x.number}`, number: x.number, src: x.src, ratio: 1, source: 'board' as const}));
@@ -542,6 +553,18 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
     out.splice(at, 0, mp);
     biOf.set(mp, setBi);
     mediaFollowsHand = true;
+  }
+  // The mood board block: its own pages, dealt as a set of its own and put where the running order puts the block.
+  const bb = blocks ? blocks.findIndex((b) => b.type === 'board') : -1;
+  if (bb >= 0 && u.board?.length) {
+    const solo: DeckUpdate = {...u, words: [], loom: null, quote: null, next: null, questions: [], asked: [], agreed: [], items: [], setSource: 'board', blocks: [{id: 'board', type: 'set'}], layout: null};
+    const made = compose(solo, {...room, files: [], ask: null}, settings, null, {last: false})
+      .filter((p) => p.type !== 'cover')
+      .map((p, i) => ({...p, key: `${n}:b${i}`}));
+    let at = 1;
+    for (let i = 1; i < out.length; i++) if ((biOf.get(out[i]) ?? -1) < bb) at = i + 1;
+    for (const pg of made) biOf.set(pg, bb);
+    out.splice(at, 0, ...made);
   }
   if (hand) {
     for (const use of hand.uses) {

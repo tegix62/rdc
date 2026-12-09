@@ -40,9 +40,9 @@ const withB = (u, blocks) => ({...u, blocks})
 const kinds = (pages) => pages.map((p) => (p.type === 'page' ? p.lay.map((l) => l.kind).join('+') : p.type)).join('|')
 const flat = (pages) => pages.flatMap((p) => (p.type === 'page' ? p.lay : []))
 
-// 1. default list == no list, desktop
+// 1. default list == no list, desktop (closed rooms; the active default puts questions first since 2026-12-09, checked below)
 let same = 0, total = 0, firstBad = ''
-for (const status of ['active', 'closed']) for (const lattice of ['six', 'rail']) for (const s of [1, 2, 3, 5, 8, 12]) for (const v of ['full', 'bare', 'novideo', 'noquote', 'files', 'ask']) {
+for (const status of ['closed']) for (const lattice of ['six', 'rail']) for (const s of [1, 2, 3, 5, 8, 12]) for (const v of ['full', 'bare', 'novideo', 'noquote', 'files', 'ask']) {
   let u = FULL
   const r = room({status})
   if (v === 'bare') u = upd({items: sk(12), words: ['Short note.']})
@@ -64,13 +64,23 @@ check('blocks: null is the legacy path', JSON.stringify(compose(withB(FULL, null
 // 3. phone: default list gives the legacy variants and blocks (media and progress/next positions are the list's now)
 const norm = (bs) => bs.filter((b) => b.kind !== 'media').map((b) => b.kind).map((k) => (k === 'progress' ? 'pn' : k === 'next' ? 'pn' : k)).join()
 let phoneOk = true, phoneBad = ''
-for (const status of ['active', 'closed']) for (const s of [1, 2, 3, 4, 5, 6, 7, 8]) {
+for (const status of ['closed']) for (const s of [1, 2, 3, 4, 5, 6, 7, 8]) {
   const rr = room({status, files: FILES, ask: ASK})
   const a = phoneOrder(FULL, rr, DEFAULT_DECK, L(s)), b = phoneOrder(withB(FULL, defaultOrder(status)), rr, DEFAULT_DECK, L(s))
   const va = Object.fromEntries(a.map((x) => [x.kind, x.variant])), vb = Object.fromEntries(b.map((x) => [x.kind, x.variant]))
   if (norm(a) !== norm(b) || ['cover', 'video', 'set', 'media'].some((k) => va[k] !== vb[k])) { phoneOk = false; phoneBad ||= `${status} seed ${s}: ${norm(a)} vs ${norm(b)}` }
 }
 check('phone with the default list keeps the legacy blocks and variants', phoneOk, phoneBad)
+{
+  // the active default: questions right after the cover, desktop and phone (spec 2026-12-09, "For you")
+  const pages = compose(withB(FULL, defaultOrder('active')), room(), DEFAULT_DECK, L(1))
+  const firstDec = pages.findIndex((p) => p.type === 'page' && p.lay.some((l) => l.kind === 'decisions'))
+  const firstVid = pages.findIndex((p) => p.type === 'page' && p.lay.some((l) => l.kind === 'video'))
+  const onPage = firstDec === firstVid ? pages[firstDec].lay.map((l) => l.kind) : []
+  check('active default deals the questions before the video', firstDec >= 0 && (firstDec < firstVid || onPage.indexOf('decisions') < onPage.indexOf('video')), kinds(pages))
+  const ph = phoneOrder(withB(FULL, defaultOrder('active')), room(), DEFAULT_DECK, L(1)).map((b) => b.kind)
+  check('phone: questions right after the cover', ph[1] === 'questions', ph.join())
+}
 const pb = phoneOrder(withB(FULL, defaultOrder('active')), room(), DEFAULT_DECK, L(3))
 check('phone: sketches then the media row, progress before next', pb.findIndex((b) => b.kind === 'media') === pb.findIndex((b) => b.kind === 'set') + 1 && pb.findIndex((b) => b.kind === 'progress') < pb.findIndex((b) => b.kind === 'next'))
 

@@ -10,7 +10,7 @@
 */
 import {LABEL_MAX, checkHand, type HandPage, type LabelKey} from '../deckData.ts';
 
-export type BlockType = 'cover' | 'words' | 'note' | 'video' | 'set' | 'quote' | 'media' | 'questions' | 'asked' | 'agreed' | 'progress' | 'next' | 'files' | 'ask' | 'newpage';
+export type BlockType = 'cover' | 'words' | 'note' | 'video' | 'set' | 'board' | 'quote' | 'media' | 'questions' | 'asked' | 'agreed' | 'progress' | 'next' | 'files' | 'ask' | 'newpage';
 
 export type BlockSpec = {
   id: string;
@@ -31,6 +31,7 @@ export const WORDING: Record<BlockType, LabelKey[]> = {
   note: [],
   video: ['startHere'],
   set: ['tapToEnlarge'],
+  board: ['tapToEnlarge'],
   quote: [],
   media: [],
   questions: ['questionsOne', 'questionsMany', 'yes', 'no', 'youSaidYes', 'youSaidNo', 'change'],
@@ -49,8 +50,9 @@ export const REPEATABLE: BlockType[] = ['note', 'newpage'];
 export const MAX_BLOCKS = 60;
 export const NOTE_MAX = 2000;
 
-const ACTIVE: BlockType[] = ['cover', 'video', 'words', 'set', 'media', 'quote', 'questions', 'asked', 'agreed', 'files', 'ask', 'progress', 'next'];
-const CLOSED: BlockType[] = ['cover', 'files', 'video', 'words', 'set', 'media', 'quote', 'questions', 'asked', 'agreed', 'progress', 'next', 'ask'];
+// Questions first: what the client must answer sits right under the cover (spec 2026-12-09, "For you").
+const ACTIVE: BlockType[] = ['cover', 'questions', 'video', 'words', 'set', 'board', 'media', 'quote', 'asked', 'agreed', 'files', 'ask', 'progress', 'next'];
+const CLOSED: BlockType[] = ['cover', 'files', 'video', 'words', 'set', 'board', 'media', 'quote', 'questions', 'asked', 'agreed', 'progress', 'next', 'ask'];
 
 /** The order a room starts with: what the dealer did before blocks existed, for each room status. */
 export function defaultOrder(status: 'pitch' | 'active' | 'closed'): BlockSpec[] {
@@ -204,7 +206,8 @@ export function stripNotes(blocks: BlockSpec[]): BlockSpec[] {
 export function wordsOnCover(blocks: BlockSpec[] | null | undefined): boolean {
   if (!blocks || !blocks.length) return true;
   for (const b of blocks) {
-    if (b.type === 'cover' || b.type === 'video' || b.type === 'files') continue;
+    // the questions sit under the cover; the opening words still ride the cover above them (spec 2026-12-09)
+    if (b.type === 'cover' || b.type === 'video' || b.type === 'files' || b.type === 'questions') continue;
     return b.type === 'words' && !b.own;
   }
   return false;

@@ -8,7 +8,7 @@
 import {checker} from './lib/fake-d1.mjs'
 import {DEFAULT_LABELS} from '../src/lib/rooms/deckData.ts'
 import {composeRoom, tilesFor} from '../src/lib/rooms/deck/compose.ts'
-import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, renderPitch, loomEmbed, waitingCount} from '../src/lib/rooms/deck/render.ts'
+import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, loomEmbed, waitingCount} from '../src/lib/rooms/deck/render.ts'
 import {deckCtx, deckRoom, update, update2, sketches, QID} from './lib/deck-fixtures.mjs'
 import {defaultOrder} from '../src/lib/rooms/deck/blocks.ts'
 const {check, done} = checker()
@@ -74,9 +74,6 @@ check('viewer: a dialog, picked state, step buttons', /role="dialog"/.test(v) &&
 check('sheet: every page as a thumbnail, inert', (renderSheet(pages, ctx).match(/data-goto="/g) || []).length === pages.length && renderSheet(pages, ctx).includes(' inert'))
 check('sheet and menu: What’s included', text(renderSheet(pages, ctx)).includes('A logo, a wordmark') && text(renderMenu(ctx)).includes('Two rounds.'))
 check('menu: all 7 phases, updated ones go there', (renderMenu(ctx).match(/class="rp/g) || []).length >= 7 && renderMenu(ctx).includes('data-go="2"'))
-const pitchCtx = deckCtx({room: deckRoom({status: 'pitch', phases: [], intro: 'A few things I have made.'}), updates: [], pitchCards: [{title: 'Two Point Oh', href: '/work/two-point-oh', src: 'https://cdn.sanity.io/x.jpg', ratio: 1.5}, {title: 'Dumpstat', href: '/work/dumpstat', src: null, ratio: 1}]})
-check('pitch: projects link to /work/', /href="\/work\/two-point-oh"/.test(renderPitch(pitchCtx, false)) && /href="\/work\/dumpstat"/.test(renderPitch(pitchCtx, true)))
-check('pitch: the intro and Let’s work', text(renderPitch(pitchCtx, false)).includes('A few things I have made.') && renderPitch(pitchCtx, false).includes('href="/contact"'))
 const oneCtx = deckCtx({updates: deckCtx().updates.map((u) => ({...u, settings: {...u.settings, type: 'one'}}))})
 check('type one: class on frames and phone', /class="fr[^"]* one"/.test(renderPages(composeRoom(oneCtx.room, oneCtx.updates), oneCtx)) && renderPhone(oneCtx).includes('class="ph one"'))
 // final review: strip items keep to their columns

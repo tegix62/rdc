@@ -58,7 +58,7 @@ check('asked with my answer', u.asked.length === 1 && u.asked[0].scopeNote.start
 check('no R2 keys or emails', !/original_key|client_key|rooms\/1\/|@example\.com/.test(s))
 const closed = roomView(await loadData(db, await S.getRoom(db, r.id), jordan.id, 'closed'), 'closed')
 check('closed locks questions and drops the video', closed.updates[0].questions.every((x) => x.locked) && closed.updates[0].loom === null)
-check('pitch view has no updates', !('updates' in roomView(data, 'pitch')))
+check('a leftover pitch room draws as active', roomView(data, 'pitch').status === 'active' && 'updates' in roomView(data, 'pitch'))
 await S.setNoteStatus(db, q.id, 'addressed')
 const v2 = roomView(await loadData(db, await S.getRoom(db, r.id), jordan.id, 'active'), 'active')
 check('addressed question shows locked', v2.updates[0].questions[0].locked === true)

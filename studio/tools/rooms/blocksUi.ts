@@ -12,6 +12,7 @@ export const BLOCK_NAME: Record<BlockType, string> = {
   note: 'A note',
   video: 'Video',
   set: 'Sketches',
+  board: 'Mood board',
   quote: 'Client quote',
   media: 'A picture on its own page',
   questions: 'Questions',
@@ -40,6 +41,7 @@ export function holds(b: BlockSpec, u: DeckUpdate, room: DeckRoom): number {
     case 'next': return u.next?.trim() ? 1 : 0
     case 'video': return u.loom ? 1 : 0
     case 'set': return u.setSource === 'board' ? room.board.length : u.items.filter((i) => i.kind === 'sketch' || i.kind === 'image').length
+    case 'board': return u.board?.length ?? 0
     case 'media': return u.items.length
     case 'quote': return u.quote ? 1 : 0
     case 'questions': return u.questions.length
@@ -60,6 +62,7 @@ export function summary(b: BlockSpec, u: DeckUpdate, room: DeckRoom): string {
     case 'next': return u.next?.slice(0, 60) ?? ''
     case 'video': return u.loom?.caption ?? (u.loom ? 'a video' : '')
     case 'set': return u.setSource === 'board' ? plural(room.board.length, 'moodboard piece') : plural(holds(b, u, room), 'sketch', 'sketches')
+    case 'board': return plural(holds(b, u, room), 'piece')
     case 'media': return plural(u.items.length, 'picture')
     case 'quote': return u.quote?.body.slice(0, 60) ?? ''
     case 'questions': return plural(u.questions.length, 'question')

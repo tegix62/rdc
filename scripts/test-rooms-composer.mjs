@@ -45,7 +45,7 @@ await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
 await page.waitForSelector('[data-composer]')
 
 const rows = page.locator('[data-composer] [data-block]')
-check('the list shows the update’s blocks', (await rows.count()) === 13 && (await rows.first().getAttribute('data-type')) === 'cover', String(await rows.count()))
+check('the list shows the update’s blocks', (await rows.count()) === 14 && (await rows.first().getAttribute('data-type')) === 'cover', String(await rows.count()))
 const prev = page.frameLocator('iframe[data-preview]')
 await prev.locator('.fr').first().waitFor()
 const pagesOf = () => prev.locator('.fr').count()

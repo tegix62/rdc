@@ -30,8 +30,10 @@ export interface RoomData {
 export function roomView(data: RoomData, status: RoomStatus) {
   const {room} = data;
   const base = `/for/${room.slug}`;
-  const pitch = {status, company: room.company, intro: room.intro ?? null, pitchRefs: JSON.parse(room.pitch_refs_json || '[]')};
-  if (status === 'pitch' || status === 'off') return pitch;
+  // "pitch" is retired (spec 2026-12-09): a room before signing is a room with an early update.
+  if (status === 'pitch') status = 'active';
+  const pitch = {status, company: room.company, intro: room.intro ?? null};
+  if (status === 'off') return pitch;
 
   const closed = status === 'closed';
   const nameOf = (id: number | null) => (id == null ? 'Chris' : data.people.find((p) => p.id === id)?.name ?? 'Client');

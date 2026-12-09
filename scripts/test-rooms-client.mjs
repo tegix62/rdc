@@ -165,13 +165,6 @@ check('closed: POST referral -> 200', (await call('/for/halfmoon-coffee/referral
 await S.setRoomStatus(db, A.id, 'off', now)
 const off = await call('/for/halfmoon-coffee', {cookie})
 check('off -> 410 "This room is closed."', off.status === 410 && (await off.text()) === 'This room is closed.')
-const P = await S.createRoom(db, {slug: 'pitch-co', company: 'Pitch', templateName: 'Brand identity', status: 'pitch'}, now)
-const pph = await S.listPhases(db, P.id)
-await S.addItem(db, P.id, {phaseId: pph[0].id, kind: 'file', originalKey: 'rooms/1/o/f1.svg'}, now)
-const {token: pt} = await S.addPerson(db, P.id, {name: 'Pat'}, now)
-const pc = `room_pitch-co=${pt}`
-check('pitch room: files/<n> -> 404', (await call('/for/pitch-co/files/1', {cookie: pc})).status === 404)
-check('pitch room: files.zip -> 404', (await call('/for/pitch-co/files.zip', {cookie: pc})).status === 404)
 const denied = await call('/for/nope-co')
 check('unknown -> 404 "This link isn\'t valid."', denied.status === 404 && (await denied.text()) === "This link isn't valid.")
 

@@ -146,7 +146,7 @@ async function upload(roomId: number, phaseId: number, kind: string, file?: File
   for (const [k, v] of Object.entries(extra)) form.set(k, v)
   if (file) {
     form.set('original', file)
-    if (kind === 'sketch') {
+    if (kind === 'sketch' || kind === 'image') {
       const c = await makeClientVersion(file)
       form.set('client', c.file)
       form.set('width', String(c.width))
@@ -282,11 +282,20 @@ export async function start(progress: (t: string) => void) {
   for (const n of [9, 14]) await asClient('halfmoon-coffee', 'Jordan', 'picks', {number: n})
   await asClient('halfmoon-coffee', 'Sam', 'picks', {number: 14})
 
-  // 2. Northline Supply: a pitch.
+  // 2. Northline Supply: before anything is signed, a hook update: a Loom and a mood board.
   progress('Making Northline Supply…')
-  const nl = await admin('/rooms', {method: 'POST', json: {company: 'Northline Supply', slug: 'northline-supply', templateName: 'Brand identity', status: 'pitch'}})
-  await admin(`/rooms/${nl.id}`, {method: 'PATCH', json: {intro: 'Thanks for the call. Here is the work closest to what you described: hand-drawn marks for brands that sell on a counter and on a shirt.', pitch_refs_json: JSON.stringify(['p-adelante', 'p-hugamug', 'p-chateau'])}})
+  const nl = await admin('/rooms', {method: 'POST', json: {company: 'Northline Supply', slug: 'northline-supply', templateName: 'Brand identity'}})
   tokens['northline-supply'] = {Alex: tokenOf((await admin(`/rooms/${nl.id}/people`, {method: 'POST', json: {name: 'Alex'}})).link)}
+  const nph = (await admin(`/rooms/${nl.id}`)).phases
+  const moods = []
+  for (let i = 0; i < 5; i++) moods.push(await upload(nl.id, nph[0].id, 'image', await sketchFile(80 + i)))
+  const nloom = await upload(nl.id, nph[0].id, 'loom', undefined, {url: 'https://www.loom.com/share/0123456789abcdef0123', caption: 'Three minutes on where I would start', updateId: String(nl.firstUpdateId)})
+  await admin(`/updates/${nl.firstUpdateId}`, {method: 'PATCH', json: {
+    loom_item_id: nloom.id,
+    words: 'Thanks for the call. Here is where my head is at: hand-drawn marks for brands that sell on a counter and on a shirt.',
+    board_json: JSON.stringify(moods.map((m: any, i: number) => ({i: m.number, ...(i === 0 ? {big: true} : {})}))),
+  }})
+  await admin(`/updates/${nl.firstUpdateId}/publish`, {method: 'POST', json: {}})
 
   // 3. Gristmill Bakery: finished and closed, files handed off, ask showing.
   progress('Making Gristmill Bakery…')

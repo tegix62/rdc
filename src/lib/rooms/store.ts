@@ -57,6 +57,7 @@ export async function createRoom(
   now: string,
 ): Promise<Room> {
   if (!isValidSlug(input.slug)) fail(`invalid slug: ${input.slug}`);
+  if (input.status === 'pitch') fail('pitch is retired');
   if (!input.company?.trim()) fail('company is required');
   const status = input.status ?? 'active';
   const tpl = await db.prepare('SELECT id, phases_json, order_json FROM room_templates WHERE name = ?').bind(input.templateName).first();

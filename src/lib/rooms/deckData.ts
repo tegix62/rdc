@@ -26,6 +26,8 @@ export const DEFAULT_LABELS = Object.freeze({
   youAsked: 'You asked',
   agreed: 'Already agreed',
   whereWeAre: 'Where we are',
+  earlierUpdates: 'Earlier updates',
+  latestUpdate: 'Latest update',
   stepOf: 'Step {n} of {total}',
   done: 'Done',
   now: 'Now',

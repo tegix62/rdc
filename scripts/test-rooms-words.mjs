@@ -33,7 +33,7 @@ await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
 await showWords()
 const panel = page.locator('[data-words]')
 const order = panel.locator('[data-room-order] [data-block]')
-check('the room’s running order is listed', (await order.count()) === 13, String(await order.count()))
+check('the room’s running order is listed', (await order.count()) === 14, String(await order.count()))
 
 // reorder the room's order: Next before the sketches
 await panel.locator('[data-room-order] [data-block][data-type="next"] [data-drag]').dragTo(panel.locator('[data-room-order] [data-block][data-type="set"]'))
@@ -73,7 +73,7 @@ await page.getByRole('button', {name: 'New setup'}).click()
 await page.locator('form').getByRole('textbox').fill('Plain')
 await page.getByRole('button', {name: 'OK', exact: true}).click()
 await page.waitForTimeout(500)
-check('New setup keeps the room’s order under its name', (await call('/templates/Brand%20identity/setups')).some((s) => s.name === 'Plain' && s.blocks.length === 13))
+check('New setup keeps the room’s order under its name', (await call('/templates/Brand%20identity/setups')).some((s) => s.name === 'Plain' && s.blocks.length === 14))
 
 // phases: add one, remove it; a used one gives its reason
 await page.getByRole('button', {name: 'Add phase', exact: true}).click()

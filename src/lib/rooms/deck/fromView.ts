@@ -12,7 +12,6 @@ export type View = {
   status: 'pitch' | 'active' | 'closed' | 'off';
   company: string;
   intro: string | null;
-  pitchRefs: string[];
   phases?: {name: string; status: 'done' | 'current' | 'upcoming'}[];
   files?: {number: number; caption: string | null; src: string | null}[];
   scope?: DeckRoom['scope'];
@@ -28,7 +27,7 @@ export type View = {
 export function toDeckRoom(v: View): DeckRoom {
   return {
     company: v.company,
-    status: v.status === 'closed' ? 'closed' : v.status === 'pitch' ? 'pitch' : 'active',
+    status: v.status === 'closed' ? 'closed' : 'active',
     phases: v.phases ?? [],
     board: v.board?.blocks ?? [],
     files: (v.files ?? []).filter((f) => f.src).map((f) => ({number: f.number, caption: f.caption, src: f.src!})),
@@ -65,6 +64,5 @@ export function previewCtx(view: View, opts: PreviewOpts = {}): Ctx {
     canWrite: !!view.canWrite && view.status === 'active',
     base: opts.base ?? '',
     forms: {referral: 'closed', feedback: 'closed'},
-    pitchCards: [],
   };
 }

@@ -26,7 +26,7 @@ let studioKey = 0
 const ROOMS = [
   {slug: 'sample-co', label: 'Sample · every phase filled'},
   {slug: 'halfmoon-coffee', label: 'Halfmoon Coffee · active'},
-  {slug: 'northline-supply', label: 'Northline Supply · pitch'},
+  {slug: 'northline-supply', label: 'Northline Supply · before signing'},
   {slug: 'gristmill-bakery', label: 'Gristmill Bakery · closed'},
 ]
 

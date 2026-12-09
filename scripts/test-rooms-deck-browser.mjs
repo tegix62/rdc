@@ -111,6 +111,14 @@ for (const vp of [{width: 1280, height: 900}, {width: 390, height: 844}]) {
   await firstTile.click()
   check(tag('viewer opens, focus on Close'), !!(await page.$('.room-viewer')) && (await page.evaluate(() => document.activeElement?.hasAttribute('data-close'))))
   check(tag('viewer image contained'), await page.$eval('.room-viewer .vstage img, .room-viewer .vstage .stand', (i) => i.tagName !== 'IMG' || getComputedStyle(i).objectFit === 'contain'))
+  // a big square picture (an Are.na piece) sits whole inside the stage, never cropped by the screen (Chris, 2026-12-09)
+  {
+    const svg = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="3000"><rect width="3000" height="3000" fill="red"/></svg>')
+    await page.$eval('.room-viewer .vstage img', (i, u) => { i.src = u }, svg).catch(() => {})
+    await page.waitForTimeout(400)
+    const fit = await page.evaluate(() => { const i = document.querySelector('.room-viewer .vstage img'); if (!i) return null; const r = i.getBoundingClientRect(), s = document.querySelector('.room-viewer .vstage').getBoundingClientRect(); return {inside: r.top >= s.top - 1 && r.bottom <= s.bottom + 1 && r.left >= s.left - 1 && r.right <= s.right + 1, r: [r.top, r.bottom, s.top, s.bottom].map(Math.round)} })
+    check(tag('a big square picture sits whole inside the viewer stage'), !fit || fit.inside, JSON.stringify(fit))
+  }
   const n0 = await page.$eval('.room-viewer .vn', (e) => e.textContent)
   await page.keyboard.press('ArrowRight')
   const n1 = await page.$eval('.room-viewer .vn', (e) => e.textContent)

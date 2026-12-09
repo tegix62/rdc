@@ -424,6 +424,7 @@ const COPIER = true;
       thing focused is a skip link you have to tab to.
     */}
     <a class="skip-link" href="#main-content">Skip to content</a>
+    {!privatePage && (
     <header class="site-nav">
       <nav class="site-nav__inner">
         <a class="site-nav__brand" href="/">
@@ -475,6 +476,7 @@ const COPIER = true;
         </div>
       </nav>
     </header>
+    )}
     {/*
       tabindex="-1" so the skip link actually moves focus here. Without it the
       browser scrolls to the target and leaves focus on the <body>, so the next
@@ -484,6 +486,7 @@ const COPIER = true;
     <main class="wrap" id="main-content" tabindex="-1">
       <slot />
     </main>
+    {!privatePage && (
     <SiteFooter
       siteName={SITE_NAME}
       legalName={LEGAL_NAME}
@@ -493,6 +496,7 @@ const COPIER = true;
       contactUrl={CONTACT_URL}
       copier={COPIER}
     />
+    )}
     {COPIER && <Copier />}
     <style is:global>
       /*

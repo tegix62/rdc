@@ -42,7 +42,7 @@ function Group({title, hint, children}: {title: string; hint?: string; children:
   )
 }
 
-export function WordsPanel({env, roomId, onChanged}: {env: Env; roomId: number; onChanged: () => void}) {
+export function WordsPanel({env, roomId, onChanged, noStages}: {env: Env; roomId: number; onChanged: () => void; noStages?: boolean}) {
   const {api, sure, ask, onFail} = env
   const [room, setRoom] = useState<Room | null>(null)
   const [phases, setPhases] = useState<Phase[]>([])
@@ -154,7 +154,7 @@ export function WordsPanel({env, roomId, onChanged}: {env: Env; roomId: number; 
         </Stack>
       </Group>
 
-      <Group title="Phases" hint="The steps of the job, in order. A phase with updates, sketches or notes in it stays; so does the current one.">
+      {!noStages && <Group title="Phases" hint="The steps of the job, in order. A phase with updates, sketches or notes in it stays; so does the current one.">
         <Stack gap={1}>
           {phases.map((p, i) => (
             <Flex key={p.id} gap={2} align="center" data-phase={p.id}>
@@ -178,7 +178,7 @@ export function WordsPanel({env, roomId, onChanged}: {env: Env; roomId: number; 
             if (name) try { await api(`/rooms/${roomId}/phases`, {method: 'POST', json: {name}}); await load(); onChanged() } catch (e) { onFail(e) }
           }} /></Flex>
         </Stack>
-      </Group>
+      </Group>}
 
       <Group title="Words around the pictures" hint="The Menu button and the rest of what the room says that no block owns. Leave one as it is to keep the default.">
         <TextInput fontSize={1} padding={2} placeholder="Find a word" aria-label="Find a word" value={filter} onChange={(e) => setFilter(e.currentTarget.value)} />

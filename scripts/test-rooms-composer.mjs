@@ -119,7 +119,7 @@ check('the up key selects the page before', (await shownKey()) === keys[1], Stri
 // words kept when leaving mid-typing
 const words = page.getByLabel('Your words', {exact: true})
 await words.fill('Typed and walked away.')
-await page.getByRole('button', {name: 'Back to room'}).click()
+await page.getByRole('button', {name: 'Open update 1', exact: true}).click()
 await page.waitForTimeout(500)
 check('the words were kept after leaving mid-typing', (await call(`/updates/${draft.id}`, 'PATCH', {})).words === 'Typed and walked away.')
 await page.getByRole('button', {name: `Open update ${draft.number}`}).click()

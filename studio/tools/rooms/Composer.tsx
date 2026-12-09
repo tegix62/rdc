@@ -73,7 +73,7 @@ const toRow = (p: Partial<Fields>): Record<string, unknown> => {
 
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0]
 
-export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: number; updateId: number; onBack: () => void}) {
+export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; roomId: number; updateId: number; onBack?: () => void; onChanged?: () => void}) {
   const {api, sure, ask, onFail} = env
   const [full, setFull] = useState<Full | null>(null)
   const [upd, setUpd] = useState<UpdateRow | null>(null)
@@ -275,6 +275,7 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
         if (!(await sure(`Send update ${upd.number} to the client? They see it at once.`, 'Send'))) return
         setUpd(await api<UpdateRow>(`/updates/${upd.id}/publish`, {method: 'POST', json: {}}))
       }
+      onChanged?.()
     } catch (e) { onFail(e) }
   }
 
@@ -309,10 +310,10 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
     <Flex data-composer style={{minHeight: '100%'}} align="stretch">
       {/* the form */}
       {/* the form scrolls on its own, so Send stays at its foot */}
-      <Box style={{width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', display: 'flex', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 48px)', scrollPaddingBottom: 90}}>
+      <Box style={{width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', display: 'flex', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px)', scrollPaddingBottom: 90}}>
         <Stack gap={4} padding={3} style={{flex: '1 0 auto'}}>
           <Flex align="center" gap={2} wrap="wrap">
-            <Button fontSize={1} padding={2} mode="bleed" text="Back to room" onClick={onBack} />
+            {onBack && <Button fontSize={1} padding={2} mode="bleed" text="Back to room" onClick={onBack} />}
             <Text size={2} weight="semibold">Update {upd.number}</Text>
             <Box flex={1} />
             {busy && <Text size={1} muted>{busy}…</Text>}

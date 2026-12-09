@@ -9,8 +9,8 @@
   it wait, shown in the preview, until "Publish changes".
 */
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
-import {Box, Button, Card, Checkbox, Flex, Label, Select, Stack, Text, TextInput} from '@sanity/ui'
-import {defaultOrder, parseBlocks, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
+import {Box, Button, Flex, Select, Stack, Text, TextInput} from '@sanity/ui'
+import {defaultOrder, parseBlocks, REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx, type View} from '../../../src/lib/rooms/deck/fromView'
 import {afterFor, takeOver} from '../../../src/lib/rooms/deck/hand'
@@ -22,6 +22,14 @@ import {Preview, type HandEdit} from './Preview'
 import {HandEditor, blockLabel} from './HandEditor'
 import {BlockWording, NoteFields, Typed} from './BlockWording'
 import {BLOCK_NAME, holds, isEmpty, newBlock, summary} from './blocksUi'
+import {DEFAULT_DISCLAIMER} from '../../lib/roomsWatermark'
+import {LoomField, Section} from './UpdateForm'
+import {DropZone, SketchDrop} from './SketchDrop'
+import {MoodBoardPicker, type Pick} from './MoodBoardPicker'
+import {ForYou} from './ForYou'
+
+/** Where a block's content is filled in, for the Rearrange list. */
+const FILLED_IN: Partial<Record<BlockType, string>> = {words: 'Your words', video: 'Loom', set: 'Sketches', board: 'Mood board', questions: 'For you', files: 'Files', next: 'More'}
 
 /** What the composer needs from the Rooms tool: its calls, its in-page questions, its way to show a room file. */
 export type Env = {
@@ -32,9 +40,9 @@ export type Env = {
   onFail: (e: unknown) => void
 }
 
-type Item = {id: number; phase_id: number; kind: string; number: number; caption: string | null; update_id: number | null; deleted?: number}
-type NoteRow = {id: number; kind: string; body: string; phase_id: number | null; update_id: number | null; is_question?: number; status: string; supersededBy: number | null}
-type Full = {room: Record<string, any>; phases: {id: number; name: string; status: string}[]; items: Item[]; notes: NoteRow[]}
+type Item = {id: number; phase_id: number; kind: string; number: number; caption: string | null; url?: string | null; update_id: number | null; deleted?: number}
+type NoteRow = {id: number; kind: string; body: string; phase_id: number | null; update_id: number | null; is_question?: number; status: string; supersededBy: number | null; answer?: 'yes' | 'no' | null; answered_by_person_id?: number | null}
+type Full = {room: Record<string, any>; phases: {id: number; name: string; status: string}[]; items: Item[]; notes: NoteRow[]; board?: {number: number; title: string | null; retired?: number}[]}
 type UpdateRow = Record<string, any> & {id: number; number: number; phase_id: number; status: 'draft' | 'published'}
 type Setup = {id: string; name: string; blocks: BlockSpec[]; hand?: Layout['hand']}
 
@@ -82,6 +90,9 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
   const [busy, setBusy] = useState('')
   const [dirty, setDirty] = useState(false)
   const [sel, setSel] = useState(0)
+  const [rearrange, setRearrange] = useState(false)
+  const [disclaimer, setDisclaimer] = useState(DEFAULT_DISCLAIMER)
+  useEffect(() => void api<{value: string | null}>('/settings/disclaimer').then((r) => r.value && setDisclaimer(r.value)).catch(() => {}), [api])
 
   const roomUrl = `/rooms/${roomId}`
   const fields = (u: UpdateRow, room: Record<string, any>): Fields => {
@@ -143,15 +154,19 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
     } catch (e) { onFail(e) } finally { setBusy('') }
   }, [api, onFail, upd])
 
+  const reload = useCallback(async () => {
+    await Promise.all([loadFull(), loadView(), api<UpdateRow[]>(`${roomUrl}/updates`).then((l) => setUpd(l.find((x) => x.id === updateId) ?? null))])
+  }, [api, loadFull, loadView, roomUrl, updateId])
+
   /** A change to something outside the update's own fields (which sketches, which questions): it applies at once. */
   const direct = useCallback(async (fn: () => Promise<unknown>) => {
     if (upd?.status === 'published' && !(await sure('This update is already in the client’s room. This change shows to them at once. Go ahead?', 'Change it now'))) return
     setBusy('Saving')
     try {
       await fn()
-      await Promise.all([loadFull(), loadView(), api<UpdateRow[]>(`${roomUrl}/updates`).then((l) => setUpd(l.find((x) => x.id === updateId) ?? null))])
+      await reload()
     } catch (e) { onFail(e) } finally { setBusy('') }
-  }, [api, loadFull, loadView, onFail, roomUrl, sure, upd, updateId])
+  }, [onFail, reload, sure, upd])
 
   const deckDraft = useMemo(() => {
     if (!d || !upd) return null
@@ -180,6 +195,9 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
   const info = (b: BlockSpec) => ({summary: summary(b, me, ctx.room), empty: isEmpty(b, me, ctx.room)})
 
   const addBlock = (type: BlockType) => {
+    // a block already in the order but with nothing to show is brought into the list, not added twice
+    const there = blocks.find((x) => x.type === type && !REPEATABLE.includes(type))
+    if (there) return setOpen(there.id)
     const b = newBlock(blocks, type)
     setBlocks([...blocks, b])
     setOpen(b.id)
@@ -199,74 +217,24 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
     } catch (e) { onFail(e) }
   }
 
-  const phaseItems = full.items.filter((i) => !i.deleted && i.phase_id === upd.phase_id)
-  const phaseNotes = full.notes.filter((n) => !n.supersededBy && n.phase_id === upd.phase_id)
-  const checks = (title: string, list: {id: number; label: string; on: boolean; set: (on: boolean) => Promise<unknown>}[]) => (
-    <Stack gap={2}>
-      <Text size={1} weight="medium">{title}</Text>
-      {list.length === 0 && <Text size={1} muted>Nothing in this phase yet.</Text>}
-      <Stack gap={1} style={{maxHeight: 180, overflow: 'auto'}}>
-        {list.map((c) => (
-          <Flex key={c.id} as="label" gap={2} align="center">
-            <Checkbox checked={c.on} onChange={(e) => direct(() => c.set(e.currentTarget.checked))} />
-            <Text size={1}>{c.label}</Text>
-          </Flex>
-        ))}
-      </Stack>
-    </Stack>
-  )
-  const assignNote = (n: NoteRow) => (on: boolean) => api(`/notes/${n.id}/update`, {method: 'POST', json: {updateId: on ? upd.id : null}})
-  const notesFor = (title: string, pick: (n: NoteRow) => boolean) =>
-    checks(title, phaseNotes.filter(pick).map((n) => ({id: n.id, label: n.body.slice(0, 90), on: n.update_id === upd.id, set: assignNote(n)})))
-
   const content = (b: BlockSpec) => {
     switch (b.type) {
-      case 'words':
-        return <Typed label="Your words" multiline rows={6} value={d.words} onCommit={(v) => commit({words: v})} />
-      case 'next':
-        return <Typed label="What happens next" multiline value={d.next} onCommit={(v) => commit({next: v})} />
       case 'note':
         return <NoteFields block={b} onChange={(patch) => setBlock(b.id, patch)} />
-      case 'video': {
-        const looms = full.items.filter((i) => !i.deleted && i.kind === 'loom' && i.phase_id === upd.phase_id)
-        return (
-          <Stack gap={2}>
-            <Text size={1} weight="medium">Video for this update</Text>
-            <Select aria-label="Video for this update" value={String(upd.loom_item_id ?? '')} onChange={(e) => direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {loom_item_id: e.currentTarget.value ? Number(e.currentTarget.value) : null}}))}>
-              <option value="">No video</option>
-              {looms.map((l) => <option key={l.id} value={l.id}>{l.caption || `Video ${l.number}`}</option>)}
-            </Select>
-          </Stack>
-        )
-      }
-      case 'set':
-        return (
-          <>
-            <Stack gap={2}>
-              <Text size={1} weight="medium">The set is made from</Text>
-              <Select aria-label="The set is made from" value={d.setSource} onChange={(e) => commit({setSource: e.currentTarget.value === 'board' ? 'board' : 'items'})}>
-                <option value="items">This update’s sketches</option>
-                <option value="board">The moodboard</option>
-              </Select>
-            </Stack>
-            {d.setSource === 'items' && checks('Sketches in this update', phaseItems.filter((i) => i.kind === 'sketch' || i.kind === 'image').map((i) => ({id: i.id, label: `${i.number}${i.caption ? `  ${i.caption}` : ''}`, on: i.update_id === upd.id, set: (on) => api(`/items/${i.id}/update`, {method: 'POST', json: {updateId: on ? upd.id : null}})})))}
-          </>
-        )
       case 'quote':
         return (
           <Stack gap={2}>
             <Text size={1} weight="medium">Quote from the client</Text>
             <Select aria-label="Quote from the client" value={String(upd.quote_note_id ?? '')} onChange={(e) => direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {quote_note_id: e.currentTarget.value ? Number(e.currentTarget.value) : null}}))}>
               <option value="">No quote</option>
-              {phaseNotes.map((n) => <option key={n.id} value={n.id}>{n.body.slice(0, 80)}</option>)}
+              {full.notes.filter((n) => !n.supersededBy && !n.is_question).map((n) => <option key={n.id} value={n.id}>{n.body.slice(0, 80)}</option>)}
             </Select>
           </Stack>
         )
-      case 'questions': return notesFor('Questions in this update', (n) => n.kind === 'decision' && !!n.is_question)
-      case 'asked': return notesFor('Requests in this update', (n) => n.kind === 'change_request')
-      case 'agreed': return notesFor('Decisions in this update', (n) => n.kind === 'decision' && !n.is_question && n.status === 'confirmed')
-      default:
-        return null
+      default: {
+        const where = FILLED_IN[b.type]
+        return where ? <Text size={1} muted>Filled in above, under {where}.</Text> : null
+      }
     }
   }
 
@@ -288,7 +256,7 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
     } catch (e) { onFail(e) }
   }
   const makeRoomOrder = async () => {
-    if (!(await sure('Use this running order for every new update in this room?', 'Make it the room’s order'))) return
+    if (!(await sure('Start every new update in this room with this order of blocks?', 'Use for future updates'))) return
     try {
       await api(roomUrl, {method: 'PATCH', json: {order_json: JSON.stringify(blocks)}})
       setFull({...full, room: {...full.room, order_json: JSON.stringify(blocks)}})
@@ -304,11 +272,21 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
         setDirty(false)
         setUpd(await api<UpdateRow>(`/updates/${upd.id}`, {method: 'PATCH', json: {}}))
       } else {
-        if (!(await sure(`Publish update ${upd.number}? Clients see it at once.`, 'Publish'))) return
+        if (!(await sure(`Send update ${upd.number} to the client? They see it at once.`, 'Send'))) return
         setUpd(await api<UpdateRow>(`/updates/${upd.id}/publish`, {method: 'POST', json: {}}))
       }
     } catch (e) { onFail(e) }
   }
+
+  const live = full.items.filter((i) => !i.deleted)
+  const sketches = live.filter((i) => i.update_id === upd.id && i.kind === 'sketch')
+  const files = live.filter((i) => i.update_id === upd.id && i.kind === 'file')
+  const loom = upd.loom_item_id == null ? null : live.find((i) => i.id === upd.loom_item_id) ?? null
+  const questions = full.notes.filter((n) => n.update_id === upd.id && n.kind === 'decision' && !!n.is_question && !n.supersededBy)
+  let picksOf: Pick[] = []
+  try { picksOf = JSON.parse(upd.board_json || '[]') } catch { /* unreadable: nothing picked */ }
+  const hidden = new Set(blocks.filter((b) => b.id !== open && isEmpty(b, me, ctx.room)).map((b) => b.id))
+  const liveOk = () => sure('This update is already with the client. This change shows to them at once. Go ahead?', 'Change it now')
 
   const layout = layoutOf({number: upd.number, layout: d.layout})
   const steer = (l: Layout) => commit({layout: l})
@@ -330,46 +308,122 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
   return (
     <Flex data-composer style={{minHeight: '100%'}} align="stretch">
       {/* the form */}
-      <Box style={{width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)'}} padding={3}>
-        <Stack gap={4}>
+      {/* the form scrolls on its own, so Send stays at its foot */}
+      <Box style={{width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', display: 'flex', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 48px)', scrollPaddingBottom: 90}}>
+        <Stack gap={4} padding={3} style={{flex: '1 0 auto'}}>
           <Flex align="center" gap={2} wrap="wrap">
             <Button fontSize={1} padding={2} mode="bleed" text="Back to room" onClick={onBack} />
             <Text size={2} weight="semibold">Update {upd.number}</Text>
-            <Text size={1} muted>{phase?.name}</Text>
             <Box flex={1} />
             {busy && <Text size={1} muted>{busy}…</Text>}
           </Flex>
-          <Flex gap={3} wrap="wrap" align="flex-end">
-            <Box flex={1} style={{minWidth: 140}}><Typed label="Date shown" value={d.dateLabel} onCommit={(v) => commit({dateLabel: v})} /></Box>
-            <Stack gap={2} style={{minWidth: 200}}>
-              <Text size={1} weight="medium">Start from</Text>
-              <Select aria-label="Start from" value="" onChange={(e) => e.currentTarget.value && startFrom(e.currentTarget.value)}>
-                <option value="">This update’s own order</option>
-                <option value="room">The room’s order</option>
-                {setups.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </Select>
+
+          <Section title="Stage">
+            <Select aria-label="Stage" value={String(upd.phase_id)} onChange={(e) => { const v = Number(e.currentTarget.value); direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {phase_id: v}})) }}>
+              {full.phases.map((ph) => <option key={ph.id} value={ph.id}>{ph.name}</option>)}
+            </Select>
+          </Section>
+
+          <Section title="Your words">
+            <Typed label="Your words" hideLabel multiline rows={6} value={d.words} onCommit={(v) => commit({words: v})} placeholder="What this update is, in your words. A blank line starts a new paragraph." />
+          </Section>
+
+          <Section title="Loom">
+            <LoomField url={loom?.url ?? null} onFail={onFail}
+              onSet={(url) => direct(async () => {
+                const form = new FormData()
+                form.set('phaseId', String(upd.phase_id))
+                form.set('kind', 'loom')
+                form.set('url', url)
+                form.set('updateId', String(upd.id))
+                const it = await api<{id: number}>(`${roomUrl}/items`, {method: 'POST', body: form})
+                await api(`/updates/${upd.id}`, {method: 'PATCH', json: {loom_item_id: it.id}})
+              })}
+              onRemove={() => direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {loom_item_id: null}}))} />
+          </Section>
+
+          <Section title="Sketches" summary={sketches.length ? String(sketches.length) : ''}>
+            <SketchDrop env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} sent={published} items={sketches} disclaimer={disclaimer}
+              onChanged={reload} confirmLive={liveOk} />
+          </Section>
+
+          <Section title="Mood board" fold startOpen={picksOf.length > 0} summary={picksOf.length ? `${picksOf.length} picked` : 'nothing picked'}>
+            <MoodBoardPicker env={env} roomId={roomId} phaseId={upd.phase_id} channel={full.room.arena_channel ?? ''} arena={full.board ?? []}
+              images={full.items.filter((i) => !i.deleted && i.kind === 'image')} picks={picksOf}
+              onPicks={(next) => direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {board_json: JSON.stringify(next)}}))}
+              onChannel={async (url) => { try { await api(roomUrl, {method: 'PATCH', json: {arena_channel: url || null}}); await reload() } catch (e) { onFail(e) } }}
+              onRefresh={async () => {
+                setBusy('Reading Are.na')
+                try {
+                  const r = await api<{result: string}>(`${roomUrl}/arena/refresh`, {method: 'POST', json: {}})
+                  if (r.result === 'failed') throw new Error('Are.na didn’t answer properly; the last good copy stays.')
+                  await reload()
+                } catch (e) { onFail(e) } finally { setBusy('') }
+              }}
+              onChanged={reload} />
+          </Section>
+
+          <Section title="For you" summary={questions.length ? `${questions.length} question${questions.length === 1 ? '' : 's'}` : ''}>
+            <ForYou questions={questions} sent={published}
+              onAdd={(body) => direct(() => api(`${roomUrl}/notes`, {method: 'POST', json: {kind: 'decision', source: 'call', body, phaseId: upd.phase_id, updateId: upd.id, isQuestion: true}}))}
+              onAnswer={async (id, answer) => { try { await api(`/notes/${id}/answer`, {method: 'POST', json: {answer}}); await reload() } catch (e) { onFail(e) } }}
+              onRemove={(id) => direct(() => api(`/notes/${id}`, {method: 'DELETE'}))} />
+          </Section>
+
+          <Section title="Files" fold startOpen={files.length > 0} summary={files.length ? `${files.length} final file${files.length === 1 ? '' : 's'}` : 'final artwork, when it’s time'}>
+            <Stack gap={2}>
+              <DropZone env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} kind="file" disclaimer="" attr={{'data-files-drop': ''}}
+                idle="Drop final files here, or click to choose. The client downloads them as they are." before={published ? liveOk : undefined} onDone={reload} />
+              {files.map((f) => (
+                <Flex key={f.id} gap={2} align="center">
+                  <Box flex={1}><Text size={1}>{f.caption || `File ${f.number}`}</Text></Box>
+                  <Button fontSize={1} padding={1} mode="bleed" tone="critical" text="Remove" onClick={() => direct(() => api(`/items/${f.id}`, {method: 'DELETE'}))} />
+                </Flex>
+              ))}
             </Stack>
-          </Flex>
-          <Stack gap={2}>
-            <Label size={1} muted>Running order</Label>
-            <BlockList blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock}
-              body={(b) => <>{content(b)}<BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} /></>} />
-          </Stack>
-          <Flex gap={2} wrap="wrap">
-            <Button fontSize={1} padding={2} mode="ghost" text="Save as setup" disabled={!tpl} onClick={saveAsSetup} />
-            <Button fontSize={1} padding={2} mode="ghost" text="Make this the room’s order" onClick={makeRoomOrder} />
-          </Flex>
-          <Card padding={3} tone={published ? 'caution' : 'default'} style={{borderBottom: '4px solid var(--color-ink, #1a1a1a)'}}>
-            <Flex align="center" gap={3} wrap="wrap">
-              <Box flex={1}>
-                <Text size={1}>
-                  {published ? (dirty ? 'Published. Your changes below show only here until you publish them.' : `Published ${upd.date_label ?? ''}`.trim()) : 'A draft. Clients can’t see it yet.'}
-                </Text>
-              </Box>
-              {(!published || dirty) && <Button tone="primary" text={published ? 'Publish changes' : 'Publish'} onClick={publish} />}
+          </Section>
+
+          <Section title="More" fold>
+            <Typed label="Date shown" value={d.dateLabel} onCommit={(v) => commit({dateLabel: v})} placeholder="Filled in when you send" />
+            <Typed label="What happens next" multiline value={d.next} onCommit={(v) => commit({next: v})} />
+            <Flex gap={2} align="center">
+              <Text size={1}>Preview as a client who picked</Text>
+              <TextInput fontSize={1} padding={2} type="number" min={0} max={20} aria-label="Picks" value={picks} onChange={(e) => setPicks(Math.max(0, Number(e.currentTarget.value) || 0))} style={{width: 64}} />
+              <Text size={1}>sketches</Text>
             </Flex>
-          </Card>
+          </Section>
+
+          <details data-rearrange open={rearrange} onToggle={(e) => setRearrange((e.currentTarget as HTMLDetailsElement).open)} style={{borderTop: '1px solid #1a1a1a', paddingTop: 10}}>
+            <summary style={{cursor: 'pointer', font: '13px/1.4 inherit'}}><b style={{fontWeight: 600}}>Rearrange</b> <span style={{color: '#666'}}>the order of things in the room</span></summary>
+            {rearrange && (
+              <Stack gap={3} marginTop={3}>
+                <BlockList blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden}
+                  body={(b) => <>{content(b)}<BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} /></>} />
+                <Flex gap={2} wrap="wrap" align="center">
+                  <Select fontSize={1} padding={2} aria-label="Start from" value="" onChange={(e) => e.currentTarget.value && startFrom(e.currentTarget.value)} style={{maxWidth: 240}}>
+                    <option value="">Start over from…</option>
+                    <option value="room">The room’s usual order</option>
+                    {setups.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  </Select>
+                  <Button fontSize={1} padding={2} mode="ghost" text="Save as setup" disabled={!tpl} onClick={saveAsSetup} />
+                  <Button fontSize={1} padding={2} mode="ghost" text="Use this layout for future updates" onClick={makeRoomOrder} />
+                </Flex>
+              </Stack>
+            )}
+          </details>
         </Stack>
+
+        {/* the footer: what sending does, always in view */}
+        <Flex data-send align="center" gap={3} padding={3} style={{position: 'sticky', bottom: 0, flex: 'none', zIndex: 3, background: published && dirty ? '#fff8e1' : '#fff', borderTop: '1px solid #1a1a1a'}}>
+          <Box flex={1}>
+            <Text size={1}>
+              {published ? (dirty ? 'Sent. Your changes show only here until you send them.' : `Sent ${upd.date_label ?? ''}`.trim()) : 'A draft. The client can’t see it yet.'}
+            </Text>
+          </Box>
+          {(!published || dirty) && (
+            <Button tone="primary" text={published ? 'Send changes' : 'Send to client'} onClick={publish} style={{borderBottom: '4px solid #001c5e'}} />
+          )}
+        </Flex>
       </Box>
 
       {/* the preview */}
@@ -378,12 +432,8 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
           <Button fontSize={1} padding={2} mode={phone ? 'ghost' : 'default'} text="Desktop" onClick={() => setPhone(false)} />
           <Button fontSize={1} padding={2} mode={phone ? 'default' : 'ghost'} text="Phone" onClick={() => setPhone(true)} />
           <Button fontSize={1} padding={2} mode={lines ? 'default' : 'ghost'} text="Lines" aria-pressed={lines} onClick={() => setLines(!lines)} />
-          <Flex gap={1} align="center">
-            <Text size={1}>Show as client, picks:</Text>
-            <TextInput fontSize={1} padding={2} type="number" min={0} max={20} aria-label="Picks" value={picks} onChange={(e) => setPicks(Math.max(0, Number(e.currentTarget.value) || 0))} style={{width: 64}} />
-          </Flex>
           <Box flex={1} />
-          <Button fontSize={1} padding={2} mode="ghost" text="Deal" onClick={() => steer(deal(layout, rand))} />
+          <Button fontSize={1} padding={2} mode="ghost" text="Shuffle all layouts" title="Deals every page afresh; pages you kept or made by hand stay" onClick={() => steer(deal(layout, rand))} />
         </Flex>
         {!phone && cur && (
           <Flex data-page-bar gap={2} padding={2} wrap="wrap" align="center" style={{margin: '8px 8px 0 190px', background: '#fff', border: '1px solid #1a1a1a', borderBottom: 0}}>

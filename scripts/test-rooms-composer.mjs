@@ -45,7 +45,9 @@ await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
 await page.waitForSelector('[data-composer]')
 
 const rows = page.locator('[data-composer] [data-block]')
-check('the list shows the update’s blocks', (await rows.count()) === 14 && (await rows.first().getAttribute('data-type')) === 'cover', String(await rows.count()))
+const openRearrange = async () => { if (!(await page.locator('[data-rearrange]').evaluate((e) => e.open))) await page.locator('[data-rearrange] summary').click(); await rows.first().waitFor() }
+await openRearrange()
+check('Rearrange lists the update’s blocks with something to show, cover first', (await rows.count()) >= 4 && (await rows.first().getAttribute('data-type')) === 'cover', String(await rows.count()))
 const prev = page.frameLocator('iframe[data-preview]')
 // the rail draws every page small; the big preview shows the selected one
 const rail = page.frameLocator('iframe[data-rail]')
@@ -56,9 +58,8 @@ const n0 = await pagesOf()
 check('the preview draws the update’s pages', n0 >= 3, String(n0))
 check('the draft’s words are in the preview', (await textOf()).includes('three of your picks'))
 
-// empty block
-const tagFor = (type) => page.locator(`[data-composer] [data-block][data-type="${type}"]`).getByText('empty, not shown')
-check('a block with nothing to show says so', (await tagFor('video').count()) === 1 && (await tagFor('questions').count()) === 0)
+// a block with nothing to show is left out of the list
+check('a block with nothing to show is not listed', (await page.locator('[data-block][data-type="video"]').count()) === 0 && (await page.locator('[data-block][data-type="questions"]').count()) === 1)
 
 // drag the last block up: the preview changes
 const before = await textOf()
@@ -69,7 +70,7 @@ check('dragging moves the block', order.indexOf('next') < order.indexOf('set'), 
 check('and the preview follows', (await textOf()) !== before)
 
 // add a note
-await page.getByRole('button', {name: 'Add block'}).click()
+await page.getByRole('button', {name: 'Add ▾'}).click()
 await page.getByRole('menuitem', {name: 'A note'}).click()
 const note = page.locator('[data-block][data-type="note"]')
 await note.getByLabel('Heading').fill('About the colours')
@@ -86,11 +87,11 @@ await page.getByRole('menuitem', {name: 'Sounds right'}).click()
 await page.waitForTimeout(300)
 check('the Yes button in the preview takes the suggestion', (await rail.locator('button[data-answer][data-v="yes"]').first().innerText()).trim() === 'Sounds right')
 
-// own page
+// starts a new page
 const pagesBefore = await pagesOf()
-await page.locator('[data-block][data-type="questions"]').getByRole('switch', {name: 'Own page'}).click()
+await page.locator('[data-block][data-type="questions"]').getByRole('checkbox', {name: 'Starts a new page'}).click()
 await page.waitForTimeout(500)
-check('turning on Own page adds a page', (await pagesOf()) > pagesBefore, `${pagesBefore} -> ${await pagesOf()}`)
+check('turning on Starts a new page adds a page', (await pagesOf()) > pagesBefore, `${pagesBefore} -> ${await pagesOf()}`)
 
 // removing a block that holds content warns first
 await page.locator('[data-block][data-type="words"] [data-open]').click()
@@ -116,25 +117,25 @@ await page.waitForTimeout(300)
 check('the up key selects the page before', (await shownKey()) === keys[1], String(await shownKey()))
 
 // words kept when leaving mid-typing
-const words = page.locator('[data-block][data-type="words"]').getByLabel('Your words')
+const words = page.getByLabel('Your words', {exact: true})
 await words.fill('Typed and walked away.')
 await page.getByRole('button', {name: 'Back to room'}).click()
 await page.waitForTimeout(500)
 check('the words were kept after leaving mid-typing', (await call(`/updates/${draft.id}`, 'PATCH', {})).words === 'Typed and walked away.')
 await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
 await page.waitForSelector('[data-composer]')
-await page.locator('[data-block][data-type="words"] [data-open]').click()
-check('and show again on reopening', (await page.locator('[data-block][data-type="words"]').getByLabel('Your words').inputValue()) === 'Typed and walked away.')
+check('and show again on reopening', (await words.inputValue()) === 'Typed and walked away.')
+await openRearrange()
 
 const saved = await call(`/updates/${draft.id}`, 'PATCH', {})
 const kept = JSON.parse(saved.blocks_json)
-check('the order, the note, the wording and Own page were saved', kept.findIndex((b) => b.type === 'next') < kept.findIndex((b) => b.type === 'set') &&
+check('the order, the note, the wording and Starts a new page were saved', kept.findIndex((b) => b.type === 'next') < kept.findIndex((b) => b.type === 'set') &&
   kept.some((b) => b.type === 'note' && b.heading === 'About the colours') && kept.some((b) => b.type === 'questions' && b.words?.yes === 'Sounds right' && b.own === true), saved.blocks_json)
 
 // steering, setups, the room's order
-await page.getByRole('button', {name: 'Deal', exact: true}).click()
+await page.getByRole('button', {name: 'Shuffle all layouts'}).click()
 await page.waitForTimeout(500)
-check('Deal saves a layout', JSON.parse((await call(`/updates/${draft.id}`, 'PATCH', {})).layout_json || '{}').seed > 0)
+check('Shuffle all layouts saves a layout', JSON.parse((await call(`/updates/${draft.id}`, 'PATCH', {})).layout_json || '{}').seed > 0)
 const layoutNow = async () => JSON.parse((await call(`/updates/${draft.id}`, 'PATCH', {})).layout_json || '{}')
 // a dealt content page: select it, try another layout, keep it
 const dealt = (await rail.locator('.fr').evaluateAll((els) => els.map((e, i) => [i, e.getAttribute('data-key'), e.className]))).find(([, k, c]) => /^\d+:\d+$/.test(k) && !c.includes('loud'))
@@ -175,33 +176,32 @@ await page.locator('form').getByRole('textbox').fill('With a note')
 await page.getByRole('button', {name: 'OK', exact: true}).click()
 await page.waitForTimeout(500)
 check('Save as setup keeps the order in the template', (await call('/templates/Brand%20identity/setups')).some((x) => x.name === 'With a note' && x.blocks.some((b) => b.type === 'note')))
-await page.getByRole('button', {name: 'Make this the room’s order'}).click()
-await page.getByRole('button', {name: 'Make it the room’s order'}).click()
+await page.getByRole('button', {name: 'Use this layout for future updates'}).click()
+await page.getByRole('button', {name: 'Use for future updates'}).click()
 await page.waitForTimeout(500)
-check('Make this the room’s order', JSON.parse((await call(`/rooms/${hm.id}`)).room.order_json).some((b) => b.type === 'note'))
+check('Use this layout for future updates saves the room’s order', JSON.parse((await call(`/rooms/${hm.id}`)).room.order_json).some((b) => b.type === 'note'))
 
 // a published update waits for "Publish changes"
-await page.getByRole('button', {name: 'Publish', exact: true}).click()
-await page.getByRole('button', {name: 'Publish', exact: true}).first().click()
+await page.getByRole('button', {name: 'Send to client'}).click()
+await page.getByRole('button', {name: 'Send', exact: true}).click()
 await page.waitForTimeout(500)
-check('Publish publishes', (await call(`/updates/${draft.id}`, 'PATCH', {})).status === 'published')
+check('Send to client publishes', (await call(`/updates/${draft.id}`, 'PATCH', {})).status === 'published')
 await words.fill('Changed after publishing.')
 await words.blur()
 await page.waitForTimeout(500)
-check('a published update does not change until Publish changes', (await call(`/updates/${draft.id}`, 'PATCH', {})).words === 'Typed and walked away.' && (await textOf()).includes('Changed after publishing.'))
+check('a sent update does not change until Send changes', (await call(`/updates/${draft.id}`, 'PATCH', {})).words === 'Typed and walked away.' && (await textOf()).includes('Changed after publishing.'))
 
 // final review: held edits survive a reload of the Studio; a change that reaches the client at once asks first; one block of each kind
 check('held changes to a published update are kept in the browser', await page.evaluate((id) => (JSON.parse(localStorage.getItem(`rooms.waiting.${id}`) || '{}').words || '').includes('Changed after publishing'), draft.id))
-await page.locator('[data-block][data-type="set"] [data-open]').click()
-await page.locator('[data-block][data-type="set"]').getByRole('checkbox').first().click()
+await page.getByLabel('Stage').selectOption({index: 0})
 check('a change that is live at once asks first', await page.getByRole('button', {name: 'Change it now'}).isVisible())
 await page.getByRole('button', {name: 'Cancel'}).click()
-await page.getByRole('button', {name: 'Add block'}).click()
-check('the Add menu leaves out kinds already in the order', (await page.getByRole('menuitem', {name: 'Questions', exact: true}).count()) === 0 && (await page.getByRole('menuitem', {name: 'A note'}).count()) === 1)
+await page.getByRole('button', {name: 'Add ▾'}).click()
+check('the Add menu leaves out kinds already in the list', (await page.getByRole('menuitem', {name: 'Questions', exact: true}).count()) === 0 && (await page.getByRole('menuitem', {name: 'A note'}).count()) === 1)
 await page.keyboard.press('Escape')
-await page.getByRole('button', {name: 'Publish changes'}).click()
+await page.getByRole('button', {name: 'Send changes'}).click()
 await page.waitForTimeout(500)
-check('Publish changes applies them', (await call(`/updates/${draft.id}`, 'PATCH', {})).words === 'Changed after publishing.')
+check('Send changes applies them', (await call(`/updates/${draft.id}`, 'PATCH', {})).words === 'Changed after publishing.')
 check('no page errors', errors.length === 0, errors.join(' | '))
 await browser.close()
 done()

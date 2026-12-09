@@ -42,29 +42,31 @@ const roomOrder = JSON.parse((await call(`/rooms/${hm.id}`)).room.order_json).ma
 check('the room’s order is saved', roomOrder.indexOf('next') < roomOrder.indexOf('set'), roomOrder.join(','))
 
 // a new update starts in that order
-const typesIn = () => page.locator('[data-composer] [data-block]').evaluateAll((els) => els.map((e) => e.getAttribute('data-type')))
+// the update's whole order, as saved (the screen lists only blocks with something to show)
+const typesIn = async () => { await page.waitForTimeout(400); const ups = await call(`/rooms/${hm.id}/updates`); const u = ups.reduce((a, b) => (a.number > b.number ? a : b)); return JSON.parse(u.blocks_json).map((b) => b.type) }
 await page.getByRole('button', {name: 'New update'}).click()
 await page.waitForSelector('[data-composer]')
 const first = await typesIn()
 check('a new update starts in the room’s order', first.indexOf('next') < first.indexOf('set'), first.join(','))
 
 // a setup saved from an update, and a second update started from it
-await page.locator('[data-composer] [data-block][data-type="media"] [data-open]').click()
-await page.locator('[data-composer] [data-block][data-type="media"]').getByRole('button', {name: 'Remove'}).click()
+await page.locator('[data-rearrange] summary').click()
+await page.locator('[data-composer] [data-block][data-type="progress"] [data-open]').click()
+await page.locator('[data-composer] [data-block][data-type="progress"]').getByRole('button', {name: 'Remove'}).click()
 await page.getByRole('button', {name: 'Remove', exact: true}).first().click({timeout: 1500}).catch(() => {})
 await page.waitForTimeout(400)
 await page.getByRole('button', {name: 'Save as setup'}).click()
-await page.locator('form').getByRole('textbox').fill('No media')
+await page.locator('form').getByRole('textbox').fill('No progress')
 await page.getByRole('button', {name: 'OK', exact: true}).click()
 await page.waitForTimeout(500)
 await page.getByRole('button', {name: 'Back to room'}).click()
 await showWords()
-check('the setup is listed in the panel', (await page.locator('[data-words] [data-setup]').filter({hasText: 'No media'}).count()) === 1)
-await page.getByLabel('Start new update from').selectOption({label: 'No media'})
+check('the setup is listed in the panel', (await page.locator('[data-words] [data-setup]').filter({hasText: 'No progress'}).count()) === 1)
+await page.getByLabel('Start new update from').selectOption({label: 'No progress'})
 await page.getByRole('button', {name: 'New update'}).click()
 await page.waitForSelector('[data-composer]')
 const second = await typesIn()
-check('a second update starts from the setup', !second.includes('media') && second.includes('set'), second.join(','))
+check('a second update starts from the setup', !second.includes('progress') && second.includes('set'), second.join(','))
 await page.getByRole('button', {name: 'Back to room'}).click()
 
 // a new setup, edited in place

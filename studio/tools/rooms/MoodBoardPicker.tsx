@@ -1,0 +1,109 @@
+/*
+  An update's mood board, picked apart: everything there is to choose from
+  (the room's Are.na pieces and pictures dropped here) in one pool; a click
+  picks or unpicks; the picks, in order, are what the client sees. Up to three
+  can be shown large. Each update starts from the last one's picks.
+*/
+import {useState} from 'react'
+import {Box, Button, Flex, Stack, Text} from '@sanity/ui'
+import type {Env} from './Composer'
+import {DropZone, Thumb} from './SketchDrop'
+import {Typed} from './BlockWording'
+
+export type Pick = {a?: number; i?: number; big?: true}
+type Piece = {key: string; label: string; path: string; title: string}
+
+const keyOf = (p: Pick) => (p.a != null ? `a${p.a}` : `i${p.i}`)
+const MAX_BIG = 3
+
+export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, picks, onPicks, onChannel, onRefresh, onChanged}: {
+  env: Env; roomId: number; phaseId: number; channel: string
+  arena: {number: number; title: string | null; retired?: number}[]
+  images: {number: number; caption: string | null}[]
+  picks: Pick[]
+  onPicks: (next: Pick[]) => Promise<unknown>
+  onChannel: (url: string) => Promise<unknown>
+  onRefresh: () => Promise<unknown>
+  onChanged: () => Promise<unknown>
+}) {
+  const [msg, setMsg] = useState('')
+  const [dragging, setDragging] = useState<string | null>(null)
+  const pool: Piece[] = [
+    ...arena.filter((b) => !b.retired).map((b) => ({key: `a${b.number}`, label: `M${b.number}`, path: `/arena/${b.number}`, title: b.title || `Are.na piece M${b.number}`})),
+    ...images.map((im) => ({key: `i${im.number}`, label: String(im.number), path: `/files/${im.number}`, title: im.caption || `Picture ${im.number}`})),
+  ]
+  const byKey = new Map(pool.map((p) => [p.key, p]))
+  const order = picks.map(keyOf)
+  const toggle = (key: string) => {
+    setMsg('')
+    if (order.includes(key)) return onPicks(picks.filter((p) => keyOf(p) !== key))
+    return onPicks([...picks, key[0] === 'a' ? {a: Number(key.slice(1))} : {i: Number(key.slice(1))}])
+  }
+  const large = (key: string) => {
+    const p = picks.find((x) => keyOf(x) === key)!
+    if (!p.big && picks.filter((x) => x.big).length >= MAX_BIG) return setMsg('Three at most can be shown large. Turn one off first.')
+    setMsg('')
+    return onPicks(picks.map((x) => (keyOf(x) === key ? (x.big ? {...(x.a != null ? {a: x.a} : {i: x.i})} : {...x, big: true as const}) : x)))
+  }
+  const drop = (overKey: string) => {
+    if (!dragging || dragging === overKey) return
+    const next = [...picks]
+    const from = order.indexOf(dragging)
+    const [p] = next.splice(from, 1)
+    next.splice(order.indexOf(overKey), 0, p)
+    onPicks(next)
+  }
+
+  return (
+    <Stack gap={3}>
+      <Flex gap={2} align="flex-end">
+        <Box flex={1}><Typed label="Are.na channel link" value={channel} onCommit={(v) => onChannel(v.trim())} /></Box>
+        <Button fontSize={1} padding={2} mode="ghost" text="Refresh from Are.na" disabled={!channel} onClick={onRefresh} />
+      </Flex>
+      <DropZone env={env} roomId={roomId} phaseId={phaseId} kind="image" disclaimer="" accept="image/*" attr={{'data-board-drop': ''}}
+        idle="Drop pictures for the mood board, or click to choose" onDone={onChanged} />
+
+      <Stack gap={2} data-picked>
+        <Text size={1} weight="medium">{picks.length ? `On the mood board, in this order (${picks.length})` : 'Nothing picked yet. Click pieces below to put them on the mood board.'}</Text>
+        {msg && <Text size={1} style={{color: '#b3261e'}}>{msg}</Text>}
+        <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))', gap: 6}}>
+          {picks.map((p) => {
+            const k = keyOf(p)
+            const piece = byKey.get(k)
+            return (
+              <div key={k} data-pick={k} draggable onDragStart={() => setDragging(k)} onDragEnd={() => setDragging(null)}
+                onDragOver={(e) => { if (dragging) e.preventDefault() }} onDrop={(e) => { e.preventDefault(); drop(k); setDragging(null) }}
+                style={{border: p.big ? '3px solid #002885' : '1px solid #1a1a1a', cursor: 'grab', background: '#fff'}} title={piece?.title}>
+                {piece ? <Thumb env={env} path={piece.path} label={piece.title} /> : <div style={{aspectRatio: '1', background: '#eee'}} />}
+                <Flex align="center" gap={1} padding={1}>
+                  <Text size={0} weight="semibold">{piece?.label ?? '?'}</Text>
+                  <Box flex={1} />
+                  <Button data-large fontSize={0} padding={1} mode={p.big ? 'default' : 'bleed'} text="Show large" aria-pressed={!!p.big} onClick={() => large(k)} />
+                </Flex>
+              </div>
+            )
+          })}
+        </div>
+      </Stack>
+
+      <Stack gap={2}>
+        <Text size={1} weight="medium">To choose from</Text>
+        {pool.length === 0 && <Text size={1} muted>{channel ? 'Nothing read from Are.na yet: Refresh, or drop pictures above.' : 'Paste an Are.na channel link, or drop pictures above.'}</Text>}
+        <div data-pool style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(56px, 1fr))', gap: 4}}>
+          {pool.map((p) => {
+            const at = order.indexOf(p.key)
+            return (
+              <button key={p.key} type="button" data-piece-key={p.key} aria-pressed={at >= 0} title={`${p.title}${at >= 0 ? ' (picked: click to take off)' : ' (click to pick)'}`} onClick={() => toggle(p.key)}
+                style={{position: 'relative', padding: 0, border: at >= 0 ? '3px solid #0066ff' : '1px solid #ccc', background: '#fff', cursor: 'pointer', opacity: at >= 0 ? 1 : 0.85}}>
+                <Thumb env={env} path={p.path} label={p.title} />
+                <span style={{position: 'absolute', left: 0, top: 0, font: '600 10px system-ui', background: at >= 0 ? '#0066ff' : 'rgba(255,255,255,.85)', color: at >= 0 ? '#fff' : '#1a1a1a', padding: '0 3px'}}>
+                  {at >= 0 ? `${at + 1} · ${p.label}` : p.label}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </Stack>
+    </Stack>
+  )
+}

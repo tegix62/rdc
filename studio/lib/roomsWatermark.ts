@@ -49,8 +49,8 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number) {
   return out
 }
 
-/** The client's copy of a sketch, with its own pixel size (disclaimer strip included) for the deck's layout. */
-export async function makeClientVersion(file: File, opts: {disclaimer?: string; mark?: string} = {}): Promise<{file: File; width: number; height: number}> {
+/** The client's copy of a sketch, with its own pixel size (disclaimer strip included) for the deck's layout. watermark: false (mood-board pictures) only downsizes. */
+export async function makeClientVersion(file: File, opts: {disclaimer?: string; mark?: string; watermark?: boolean} = {}): Promise<{file: File; width: number; height: number}> {
   const bmp = await createImageBitmap(file)
   const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
   const w = Math.round(bmp.width * scale)
@@ -58,6 +58,15 @@ export async function makeClientVersion(file: File, opts: {disclaimer?: string; 
   const pad = Math.round(Math.max(10, w * 0.015))
   const fontSize = Math.max(11, Math.round(w * 0.014))
 
+  if (opts.watermark === false) {
+    const c = document.createElement('canvas')
+    c.width = w
+    c.height = h
+    c.getContext('2d')!.drawImage(bmp, 0, 0, w, h)
+    bmp.close()
+    const blob: Blob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode'))), 'image/jpeg', 0.85))
+    return {file: new File([blob], file.name.replace(/\.[^.]+$/, '') + '-client.jpg', {type: 'image/jpeg'}), width: w, height: h}
+  }
   const measure = document.createElement('canvas').getContext('2d')!
   measure.font = `400 ${fontSize}px Arial, sans-serif`
   const lines = wrap(measure, opts.disclaimer || DEFAULT_DISCLAIMER, w - pad * 2)

@@ -1,0 +1,138 @@
+/*
+  The update form (one-screen spec): stage, words, Loom, sketches, mood board,
+  For you, and Rearrange, on the clickable demo. Each section's work shows in
+  the live preview, drawn by the client's own code.
+
+  Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-screen.mjs
+*/
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {createRequire} from 'node:module'
+import {checker} from './lib/fake-d1.mjs'
+const {chromium} = createRequire(import.meta.url)('playwright')
+const {check, done} = checker()
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+const browser = await chromium.launch()
+const page = await browser.newPage({viewport: {width: 1500, height: 1000}})
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
+const A = 'https://rumeaudesign.co/api/rooms-admin'
+const call = (p, method = 'GET', json) =>
+  page.evaluate(async ([u, m, j]) => { const r = await fetch(u, {method: m, ...(j ? {body: JSON.stringify(j), headers: {'Content-Type': 'application/json'}} : {})}); return r.json() }, [A + p, method, json])
+let rooms = []
+for (let i = 0; i < 240; i++) {
+  try { rooms = await call('/rooms'); if (rooms.some((r) => r.slug === 'gristmill-bakery')) break } catch {}
+  await page.waitForTimeout(500)
+}
+const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
+const draft = await call(`/rooms/${hm.id}/updates`, 'POST', {})
+const upd = async () => (await call(`/rooms/${hm.id}/updates`)).find((u) => u.id === draft.id)
+
+await page.click('#bar [data-view="studio"]')
+await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
+await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
+await page.waitForSelector('[data-composer]')
+const rail = page.frameLocator('iframe[data-rail]')
+await rail.locator('.fr').first().waitFor()
+const textOf = async () => (await rail.locator('.room').first().innerText()).replace(/\s+/g, ' ')
+const settle = (ms = 600) => page.waitForTimeout(ms)
+
+// Rearrange: closed, and when opened it lists only blocks with something to show
+const rearrange = page.locator('[data-rearrange]')
+check('Rearrange is closed by default', (await rearrange.count()) === 1 && (await page.locator('[data-composer] [data-block]').count()) === 0)
+
+/** Drops n generated pictures, named s<i>.png, in reverse order, on a drop zone. */
+const dropPictures = (sel, names) => page.evaluate(async ([sel, names]) => {
+  const dt = new DataTransfer()
+  for (const name of names) {
+    const c = document.createElement('canvas')
+    c.width = 120; c.height = 90
+    const x = c.getContext('2d')
+    x.fillStyle = `hsl(${(name.length * 37 + name.charCodeAt(1) * 11) % 360} 60% 50%)`; x.fillRect(0, 0, 120, 90)
+    x.fillStyle = '#fff'; x.font = '30px sans-serif'; x.fillText(name, 10, 55)
+    const b = await new Promise((r) => c.toBlob(r, 'image/png'))
+    dt.items.add(new File([b], name, {type: 'image/png'}))
+  }
+  document.querySelector(sel).dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true, cancelable: true}))
+}, [sel, names])
+
+// Sketches: 40 at once, numbered in filename order
+// numbers are given in the order the uploads arrive: record that order
+await page.evaluate(() => {
+  const real = window.fetch
+  window.__sent = []
+  window.fetch = (u, init) => {
+    if (String(u).endsWith('/items') && init?.method === 'POST' && init.body instanceof FormData) window.__sent.push(init.body.get('original')?.name)
+    return real(u, init)
+  }
+})
+const forty = Array.from({length: 40}, (_, i) => `s${i + 1}.png`).reverse()
+await dropPictures('[data-sketch-drop]', forty)
+await page.waitForFunction(() => document.querySelectorAll('[data-sketch-grid] [data-sketch]').length === 40, null, {timeout: 120000})
+await settle(1200)
+const nums = await page.locator('[data-sketch-grid] [data-sketch]').evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-number'))))
+const sent = await page.evaluate(() => window.__sent)
+check('dropping 40 sketches numbers them in filename order', nums.length === 40 && nums.every((n, i) => i === 0 || n === nums[i - 1] + 1) && sent.join() === forty.slice().reverse().join(), sent.slice(0, 4).join(','))
+check('and shows them in the preview', (await rail.locator('[data-tile]').count()) >= 40, String(await rail.locator('[data-tile]').count()))
+
+// a failed upload is named, and the rest still land
+await page.evaluate(() => {
+  const real = window.fetch
+  let n = 0
+  window.fetch = (u, init) => (String(u).endsWith('/items') && init?.method === 'POST' && ++n === 2 ? Promise.resolve(new Response('{"error":"disk full"}', {status: 500})) : real(u, init))
+})
+await dropPictures('[data-sketch-drop]', ['t1.png', 't2.png', 't3.png', 't4.png', 't5.png'])
+await page.waitForFunction(() => document.querySelectorAll('[data-sketch-grid] [data-sketch]').length === 44, null, {timeout: 60000})
+await settle()
+check('a failed upload is named and the rest still land', await page.getByText(/t2\.png/).first().isVisible() && (await page.locator('[data-sketch-grid] [data-sketch]').count()) === 44)
+
+// Loom
+await page.getByLabel('Loom link').fill('https://www.loom.com/share/0123456789abcdef0123456789abcdef')
+await page.getByLabel('Loom link').press('Enter')
+await settle(900)
+check('a Loom link appears in the preview', (await rail.locator('[data-piece="video"]').count()) === 1 && !!(await upd()).loom_item_id)
+
+// Mood board: two Are.na pieces and a dropped picture, in the order picked
+await page.getByRole('button', {name: /^Mood board/}).click().catch(() => {})
+await dropPictures('[data-board-drop]', ['mood-a.png'])
+await page.waitForFunction(() => [...document.querySelectorAll('[data-pool] [data-piece-key]')].some((e) => e.getAttribute('data-piece-key').startsWith('i')), null, {timeout: 30000})
+const pool = page.locator('[data-pool] [data-piece-key]')
+const keys = await pool.evaluateAll((els) => els.map((e) => e.getAttribute('data-piece-key')))
+const aKeys = keys.filter((k) => k.startsWith('a')).slice(0, 2)
+const iKey = keys.find((k) => k.startsWith('i'))
+for (const k of [aKeys[1], aKeys[0], iKey]) { await page.locator(`[data-pool] [data-piece-key="${k}"]`).click(); await settle(300) }
+await settle()
+const board = JSON.parse((await upd()).board_json)
+const want = [aKeys[1], aKeys[0], iKey].map((k) => (k[0] === 'a' ? `M${k.slice(1)}` : k.slice(1)))
+const shown = await rail.locator('[data-tile^="board:"], [data-tile*=":"]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || ''))
+const order = want.map((w) => shown.findIndex((s) => new RegExp(`\\b${w}\\b`).test(s)))
+check('picking two Are.na pieces and a dropped image shows them in order on the Mood board page', board.length === 3 && order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), `${JSON.stringify(board)} ${order}`)
+
+// Show large: three at most
+const k4 = keys.filter((k) => k.startsWith('a'))[2]
+await page.locator(`[data-pool] [data-piece-key="${k4}"]`).click()
+await settle(300)
+const larges = page.locator('[data-picked] [data-large]')
+for (let i = 0; i < 4; i++) { await larges.nth(i).click(); await settle(300) }
+check('a fourth Show large is refused with a message', JSON.parse((await upd()).board_json).filter((e) => e.big).length === 3 && await page.getByText(/three at most/i).first().isVisible())
+
+// For you: a question, then the answer Chris was texted
+await page.getByLabel('New question').fill('Keep the half-moon inside the name?')
+await page.getByRole('button', {name: 'Add question'}).click()
+await settle(900)
+check('adding a question shows it under For you in the preview', (await textOf()).includes('Keep the half-moon inside the name?'))
+await page.locator('[data-for-you] [data-question]').first().getByRole('button', {name: 'They answered: Yes'}).click()
+await settle(900)
+check('logging "They answered: Yes" shows the question answered', (await textOf()).includes('You said yes.'))
+
+// Rearrange lists only what has content
+await rearrange.locator('summary, [data-rearrange-toggle]').first().click()
+await settle()
+const rows = page.locator('[data-composer] [data-block]')
+const types = await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-type')))
+check('Rearrange lists only blocks with content', types.length >= 4 && types.includes('set') && types.includes('board') && types.includes('questions') && !types.includes('quote') && (await page.locator('[data-composer] [data-block]').getByText('empty, not shown').count()) === 0, types.join(','))
+check('the footer offers Send to client', await page.getByRole('button', {name: 'Send to client'}).isVisible())
+check('no page errors', errors.length === 0, errors.join(' | '))
+await browser.close()
+done()

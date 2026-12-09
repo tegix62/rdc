@@ -1,8 +1,8 @@
 /*
-  The running order as a list (mockup A): a handle to drag by, the block's name
-  and what it holds, an "Own page" switch, and "empty, not shown" when it has
-  nothing to show. A row opens in place to its content and wording (mockup B).
-  The cover stays first.
+  The running order, behind Rearrange: a handle to drag by, the block's name
+  and what it holds, and "Starts a new page". Blocks with nothing to show are
+  left out of the list (hidden); Add brings one in. A row opens in place to
+  its wording. The cover stays first.
 */
 import {useState, type ReactNode} from 'react'
 import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
@@ -21,9 +21,11 @@ type Props = {
   onAdd: (type: BlockType) => void
   onRemove: (b: BlockSpec) => void
   body: (b: BlockSpec) => ReactNode
+  /** blocks kept in the order but not listed (nothing to show) */
+  hidden?: Set<string>
 }
 
-export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove, body}: Props) {
+export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove, body, hidden = new Set()}: Props) {
   const [dragging, setDragging] = useState<string | null>(null)
 
   const move = (id: string, to: number) => {
@@ -43,7 +45,11 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
   return (
     <Stack gap={1}>
       {blocks.map((b, i) => {
+        if (hidden.has(b.id)) return null
         const {summary, empty} = info(b)
+        // the neighbours in the list, not in the order: hidden blocks are skipped over
+        const prevShown = [...blocks.slice(0, i)].reverse().find((x) => !hidden.has(x.id))
+        const nextShown = blocks.slice(i + 1).find((x) => !hidden.has(x.id))
         const isOpen = open === b.id
         const cover = b.type === 'cover'
         return (
@@ -65,14 +71,14 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
               </Box>
               {!cover && b.type !== 'newpage' && (
                 <label style={{display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer'}}>
-                  <input type="checkbox" role="switch" aria-label="Own page" checked={!!b.own} onChange={(e) => onChange(blocks.map((x) => (x.id === b.id ? {...x, own: e.currentTarget.checked || undefined} : x)))} />
-                  <Text size={0} muted>Own page</Text>
+                  <input type="checkbox" aria-label="Starts a new page" checked={!!b.own} onChange={(e) => onChange(blocks.map((x) => (x.id === b.id ? {...x, own: e.currentTarget.checked || undefined} : x)))} />
+                  <Text size={0} muted>Starts a new page</Text>
                 </label>
               )}
               {!cover && (
                 <>
-                  <Button fontSize={1} padding={1} mode="bleed" text="↑" aria-label="Move up" disabled={i < 2} onClick={() => move(b.id, i - 1)} />
-                  <Button fontSize={1} padding={1} mode="bleed" text="↓" aria-label="Move down" disabled={i === blocks.length - 1} onClick={() => move(b.id, i + 1)} />
+                  <Button fontSize={1} padding={1} mode="bleed" text="↑" aria-label="Move up" disabled={!prevShown || prevShown.type === 'cover'} onClick={() => prevShown && move(b.id, blocks.indexOf(prevShown))} />
+                  <Button fontSize={1} padding={1} mode="bleed" text="↓" aria-label="Move down" disabled={!nextShown} onClick={() => nextShown && move(b.id, blocks.indexOf(nextShown))} />
                 </>
               )}
               <Button data-open fontSize={1} padding={1} mode="bleed" text={isOpen ? 'Close' : 'Open'} aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : b.id)} />
@@ -89,7 +95,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
         )
       })}
       <Flex>
-        <PopMenu text="Add block" items={ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t)).map((t) => ({text: BLOCK_NAME[t], onClick: () => onAdd(t)}))} />
+        <PopMenu text="Add ▾" items={ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))).map((t) => ({text: BLOCK_NAME[t], onClick: () => onAdd(t)}))} />
       </Flex>
     </Stack>
   )

@@ -57,6 +57,7 @@ const rail = page.frameLocator('iframe[data-rail]')
 const nPages = () => rail.locator('section.fr').count()
 const pick = async (sel) => { await rail.locator(sel).first().click(); await page.waitForTimeout(300) }
 const settle = () => page.waitForTimeout(700)
+const openRearrange = async () => { if (!(await page.locator('[data-rearrange]').evaluate((e) => e.open))) await page.locator('[data-rearrange] summary').click(); await page.locator('[data-composer] [data-block]').first().waitFor() }
 const unit = async () => (await prev.locator('section.fr:visible').first().boundingBox()).width / 62
 // drag the middle of a hand box by (dx, dy) units
 const dragBox = async (i, dx, dy) => {
@@ -159,6 +160,7 @@ check('it says it continues, and the preview has another page', (await prev.getB
 await mk({hq1: {after: id('words'), boxes: [{block: id('next'), x: 0, y: 0, w: 18, h: 8}]}})
 const keyOrder = async () => rail.locator('section.fr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key') + (e.querySelector('img') ? '*' : '')))
 const k1 = await keyOrder()
+await openRearrange()
 await page.locator('[data-block][data-type="set"] [data-drag]').dragTo(page.locator('[data-block][data-type="words"]'))
 await settle()
 const k2 = await keyOrder()
@@ -168,6 +170,7 @@ check('moving its block moves the page with it', at(k2) > at(k1), `${k1} / ${k2}
 
 // Save as setup keeps the hand pages' positions; a new update started from it has them
 await mk({hq1: {after: id('words'), boxes: [{block: id('words'), part: [0, 2], x: 0, y: 0, w: 18, h: 18}, {block: id('next'), x: 20, y: 0, w: 18, h: 8}]}})
+await openRearrange()
 await page.getByRole('button', {name: 'Save as setup'}).click()
 await page.locator('form').getByRole('textbox').fill('Hand setup')
 await page.getByRole('button', {name: 'OK', exact: true}).click()

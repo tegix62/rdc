@@ -1,0 +1,116 @@
+/*
+  An update's sketches: drop or choose any number (filename order gives the
+  numbers), watch them go up one by one, see them as a grid. A draft's order
+  can be changed by dragging; once sent, the numbers the client has seen stay.
+*/
+import {useEffect, useRef, useState} from 'react'
+import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import type {Env} from './Composer'
+import {uploadQueue, type UploadKind} from './upload'
+
+type Item = {id: number; number: number; kind: string; caption: string | null}
+
+export function Thumb({env, path, label}: {env: Env; path: string; label: string}) {
+  const [src, setSrc] = useState('')
+  useEffect(() => {
+    let live = true
+    env.blob(path).then((u) => live && setSrc(u), () => {})
+    return () => { live = false }
+  }, [env, path])
+  return src ? <img src={src} alt={label} draggable={false} style={{width: '100%', aspectRatio: '1', objectFit: 'cover', display: 'block', background: '#eee'}} />
+    : <div style={{width: '100%', aspectRatio: '1', background: '#eee'}} />
+}
+
+/** A dashed zone that takes dropped or chosen files and sends them up in order. */
+export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, accept, idle, onDone, before, attr}: {
+  env: Env; roomId: number; phaseId: number; updateId?: number; kind: UploadKind; disclaimer: string; accept?: string; idle: string
+  onDone: () => Promise<unknown>; before?: () => Promise<boolean>; attr: Record<string, string>
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const [progress, setProgress] = useState('')
+  const [failed, setFailed] = useState<{name: string; error: string}[]>([])
+  const [over, setOver] = useState(false)
+  const go = async (list: File[]) => {
+    const files = accept === 'image/*' ? list.filter((f) => f.type.startsWith('image/')) : list
+    if (!files.length || progress || (before && !(await before()))) return
+    setFailed([])
+    try {
+      const r = await uploadQueue(files, {api: env.api, roomId, phaseId, kind, updateId, disclaimer, onProgress: (d, t, name) => setProgress(name ? `${d + 1} of ${t}: ${name}` : '')})
+      setFailed(r.failed)
+    } finally {
+      setProgress('')
+      await onDone()
+    }
+  }
+  return (
+    <Stack gap={2}>
+      <Card {...attr} as="button" type="button" border padding={3} tone={over ? 'primary' : 'default'} onClick={() => input.current?.click()} style={{width: '100%', borderStyle: 'dashed'}}
+        onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); go([...e.dataTransfer.files]) }}>
+        <Text size={1} muted align="center">{progress || idle}</Text>
+      </Card>
+      <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => { go([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} />
+      {failed.length > 0 && (
+        <Card tone="critical" padding={2} border>
+          <Stack gap={1}>
+            <Text size={1} weight="medium">{failed.length === 1 ? 'One file didn’t go up' : `${failed.length} files didn’t go up`}. The rest did. Drop {failed.length === 1 ? 'it' : 'them'} again to retry.</Text>
+            {failed.map((f) => <Text key={f.name} size={1}>{f.name}: {f.error}</Text>)}
+          </Stack>
+        </Card>
+      )}
+    </Stack>
+  )
+}
+
+export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclaimer, onChanged, confirmLive}: {
+  env: Env; roomId: number; phaseId: number; updateId: number; sent: boolean; items: Item[]; disclaimer: string
+  onChanged: () => Promise<unknown>; confirmLive: () => Promise<boolean>
+}) {
+  const [dragging, setDragging] = useState<number | null>(null)
+  const list = [...items].sort((a, b) => a.number - b.number)
+  const reorder = async (overId: number) => {
+    if (dragging == null || dragging === overId) return
+    const ids = list.map((i) => i.id)
+    const from = ids.indexOf(dragging)
+    const to = ids.indexOf(overId)
+    ids.splice(from, 1)
+    ids.splice(to, 0, dragging)
+    try {
+      await env.api(`/updates/${updateId}/items/order`, {method: 'POST', json: {itemIds: ids}})
+      await onChanged()
+    } catch (e) { env.onFail(e) }
+  }
+  const remove = async (i: Item) => {
+    if (!(await env.sure(`Remove sketch ${i.number}? Its number is retired, never reused.`, 'Remove'))) return
+    try {
+      await env.api(`/items/${i.id}`, {method: 'DELETE'})
+      await onChanged()
+    } catch (e) { env.onFail(e) }
+  }
+  return (
+    <Stack gap={2}>
+      <DropZone env={env} roomId={roomId} phaseId={phaseId} updateId={updateId} kind="sketch" disclaimer={disclaimer} accept="image/*" attr={{'data-sketch-drop': ''}}
+        idle={list.length ? 'Drop more sketches, or click to choose' : 'Drop sketches here, or click to choose. Numbered in filename order; the client gets a smaller, watermarked copy.'}
+        before={sent ? confirmLive : undefined} onDone={onChanged} />
+      {list.length > 0 && (
+        <>
+          <div data-sketch-grid style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(64px, 1fr))', gap: 6}}>
+            {list.map((i) => (
+              <div key={i.id} data-sketch data-number={i.number} draggable={!sent} title={sent ? `Sketch ${i.number}` : `Sketch ${i.number}: drag to reorder`}
+                onDragStart={() => setDragging(i.id)} onDragEnd={() => setDragging(null)} onDragOver={(e) => { if (dragging != null) e.preventDefault() }}
+                onDrop={(e) => { e.preventDefault(); reorder(i.id); setDragging(null) }}
+                style={{position: 'relative', border: '1px solid #1a1a1a', cursor: sent ? 'default' : 'grab', opacity: dragging === i.id ? 0.4 : 1}}>
+                <Thumb env={env} path={`/files/${i.number}`} label={`Sketch ${i.number}`} />
+                <Flex align="center" style={{position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(255,255,255,.9)'}}>
+                  <Box flex={1} paddingX={1}><Text size={0} weight="semibold">{i.number}</Text></Box>
+                  <Button fontSize={0} padding={1} mode="bleed" text="×" aria-label={`Remove sketch ${i.number}`} onClick={() => remove(i)} />
+                </Flex>
+              </div>
+            ))}
+          </div>
+          <Text size={0} muted>{sent ? 'Sent: the client has seen these numbers, so their order stays.' : 'Drag to change the order; the numbers follow.'}</Text>
+        </>
+      )}
+    </Stack>
+  )
+}

@@ -4,7 +4,7 @@
   so what Chris sees is what the client sees. Desktop is the pages stacked;
   phone is the phone column at phone width.
 */
-import {useEffect, useRef, useState} from 'react'
+import {useCallback, useEffect, useRef, useState} from 'react'
 import {fitRoomBaselines} from '../../../src/lib/rooms/deck/baseline'
 import {renderPages, renderPhone, type Ctx} from '../../../src/lib/rooms/deck/render'
 import type {Page, HandPage} from '../../../src/lib/rooms/deck/types'
@@ -17,12 +17,17 @@ const TOKENS = `:root{--color-navy:#002885;--color-navy-dark:#001c5e;--color-whi
 --font-heading:'Inter Tight','Helvetica Neue',Arial,sans-serif;--font-body:'Gothic A1','Helvetica Neue',Arial,sans-serif;color-scheme:light}
 html,body{margin:0;background:#fff}
 .room-deck{padding-top:8px!important}
+/* the preview frame is as tall as its pages, so a page fills the column's width */
+.room-deck .fr{width:100%!important}
 /* the baselines, when asked for: half a unit apart */
 .lines .fr{background-image:repeating-linear-gradient(to bottom,rgba(0,102,255,.28) 0 1px,transparent 1px calc(100cqw / 62 / 2))}
 .lines .ph{background-image:repeating-linear-gradient(to bottom,rgba(0,102,255,.28) 0 1px,transparent 1px calc(100cqw / 32 / 2))}`
 
 const OVERLAY = `.hand-ov{position:absolute;z-index:5}
-.hand-ov .hb{position:absolute;box-sizing:border-box;outline:1px dashed #0066ff;background:rgba(0,102,255,.06);cursor:move;touch-action:none}
+.hand-ov .hb{position:absolute;box-sizing:border-box;outline:1px dashed rgba(0,102,255,.45);cursor:move;touch-action:none}
+.hand-ov .hb:hover{outline:1px solid #0066ff;background:rgba(0,102,255,.06)}
+/* names and grips show on the box under the pointer, so the page itself stays readable */
+.hand-ov .hb .nm,.hand-ov .hb .hd{opacity:0}.hand-ov .hb:hover .nm,.hand-ov .hb:hover .hd,.hand-ov .hb.ov .nm{opacity:1}
 .hand-ov .hb.ov{outline:2px solid #e0457b}
 .hand-ov .hb .nm{position:absolute;left:0;top:0;font:600 11px system-ui,sans-serif;background:#0066ff;color:#fff;padding:1px 4px;pointer-events:none}
 .hand-ov .hb.ov .nm{background:#e0457b}
@@ -38,7 +43,7 @@ const DOC = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewpo
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Gothic+A1:wght@400;500;700&display=swap">
 <style>${TOKENS}\n${roomCss}\n${OVERLAY}</style></head><body><div class="room" id="r"></div></body></html>`
 
-/** A hand page being edited: its boxes get handles on the preview. */
+/** A page being edited by hand: its boxes get handles on the preview. A dealt page gets them too: the first drag makes it hand-made. */
 export type HandEdit = {key: string; hand: HandPage; blocks: BlockSpec[]; lattice: LatticeName; name: (blockId: string) => string; onChange: (h: HandPage) => void}
 
 type Props = {
@@ -50,29 +55,91 @@ type Props = {
   /** resolves a room file path (e.g. /files/3) to something an <img> can show */
   blob: (path: string) => Promise<string>
   roomSlug: string
+  /** the page shown large (an index into pages) */
+  selected: number
+  onSelect: (i: number) => void
 }
 
-export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit}: Props) {
+const RAIL = `.room-deck{padding-top:0!important}.room-deck .fr{cursor:pointer;margin-bottom:10px!important}.room-deck .fr *{pointer-events:none}
+.room-deck .fr.sel{outline:3px solid #0066ff;outline-offset:-3px}`
+
+const typing = (t: EventTarget | null) => !!t && t instanceof Element && !!t.closest('input,textarea,select,[contenteditable="true"]')
+
+export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selected, onSelect}: Props) {
   const editRef = useRef<HandEdit | null | undefined>(edit)
   editRef.current = edit
+  const nav = useRef({selected, n: pages.length, onSelect})
+  nav.current = {selected, n: pages.length, onSelect}
+  const sel = pages[Math.max(0, Math.min(selected, pages.length - 1))]
+
+  // up and down step through the pages, wherever the focus is but a field
+  const onKey = useCallback((e: KeyboardEvent) => {
+    if (typing(e.target) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
+    const {selected: s, n, onSelect: go} = nav.current
+    const next = Math.max(0, Math.min(n - 1, s + (e.key === 'ArrowUp' ? -1 : 1)))
+    if (next === s) return
+    e.preventDefault()
+    go(next)
+  }, [])
+  useEffect(() => {
+    if (phone) return
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [phone, onKey])
+
+  const deckHtml = phone ? null : renderPages(pages, ctx, {inert: true})
+  if (phone) {
+    return <DeckFrame data="preview" html={`<div class="room-phone">${renderPhone(ctx)}</div>`} lines={lines} blob={blob} roomSlug={roomSlug} width={390} />
+  }
+  return (
+    <div style={{display: 'flex', gap: 12, alignItems: 'flex-start'}}>
+      <div data-rail-col style={{width: 170, flex: 'none', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 120px)', overflow: 'auto'}}>
+        <DeckFrame data="rail" title="Pages" html={renderPages(pages, ctx)} lines={false} blob={blob} roomSlug={roomSlug} css={RAIL} width="100%" onKey={onKey}
+          draw={(doc) => {
+            doc.querySelectorAll<HTMLElement>('section.fr').forEach((el, i) => {
+              el.classList.toggle('sel', el.dataset.key === sel?.key)
+              el.title = `Page ${i + 1}`
+              el.addEventListener('click', () => nav.current.onSelect(i))
+            })
+            doc.querySelector<HTMLElement>('section.fr.sel')?.scrollIntoView({block: 'nearest'})
+          }} />
+      </div>
+      <div style={{flex: 1, minWidth: 0}}>
+        <DeckFrame data="preview" html={deckHtml!} lines={lines} blob={blob} roomSlug={roomSlug} width="100%" onKey={onKey}
+          css={sel ? `.room-deck .fr:not([data-key="${CSS.escape(sel.key)}"]){display:none}` : ''}
+          draw={(doc) => { if (edit && sel && edit.key === sel.key) drawHandles(doc, sel, editRef) }} />
+      </div>
+    </div>
+  )
+}
+
+/** One iframe with the room's stylesheet, drawn with the given html; pictures behind the admin login are fetched as the Studio. */
+function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, draw, onKey}: {
+  data: 'preview' | 'rail'; title?: string; html: string; lines: boolean; blob: Props['blob']; roomSlug: string; css?: string; width: number | string
+  draw?: (doc: Document) => void; onKey?: (e: KeyboardEvent) => void
+}) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
+  const drawRef = useRef(draw)
+  drawRef.current = draw
 
   useEffect(() => {
     const f = frame.current
     if (!f || !ready) return
     const doc = f.contentDocument!
     const root = doc.getElementById('r')!
+    let st = doc.getElementById('extra')
+    if (!st) { st = doc.createElement('style'); st.id = 'extra'; doc.head.appendChild(st) }
+    st.textContent = css
     root.className = `room${lines ? ' lines' : ''}`
-    root.innerHTML = phone ? `<div class="room-phone">${renderPhone(ctx)}</div>` : `<div class="room-deck">${renderPages(pages, ctx, {inert: true})}</div>`
+    root.innerHTML = html.startsWith('<div class="room-phone">') ? html : `<div class="room-deck">${html}</div>`
     const fit = () => {
       fitRoomBaselines(root)
-      f.style.height = `${Math.ceil(doc.documentElement.scrollHeight)}px`
+      f.style.height = `${Math.ceil(root.getBoundingClientRect().bottom + 8)}px`
     }
     fit()
-    if (!phone && edit) drawHandles(doc, pages.find((p) => p.key === edit.key), editRef)
+    drawRef.current?.(doc)
     ;(doc as any).fonts?.ready.then(fit)
-    // the room's pictures live behind the admin login: fetch them as the Studio and hand the page a local copy
     const prefix = `/for/${roomSlug}`
     for (const img of root.querySelectorAll<HTMLImageElement>('img')) {
       const src = img.getAttribute('src') || ''
@@ -80,7 +147,14 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit}: Props)
       img.removeAttribute('src')
       blob(src.slice(prefix.length)).then((u) => (img.src = u), () => {})
     }
-  }, [ctx, pages, phone, lines, ready, blob, roomSlug, edit])
+  }, [html, css, lines, ready, blob, roomSlug, draw])
+
+  useEffect(() => {
+    const doc = frame.current?.contentDocument
+    if (!ready || !doc || !onKey) return
+    doc.addEventListener('keydown', onKey)
+    return () => doc.removeEventListener('keydown', onKey)
+  }, [ready, onKey])
 
   // the room's width decides its type size: fit again whenever it changes
   useEffect(() => {
@@ -92,20 +166,21 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit}: Props)
       if (root.clientWidth === w) return
       w = root.clientWidth
       fitRoomBaselines(root)
-      f.style.height = `${Math.ceil(f.contentDocument!.documentElement.scrollHeight)}px`
+      f.style.height = `${Math.ceil(root.getBoundingClientRect().bottom + 8)}px`
     })
     ro.observe(root)
     return () => ro.disconnect()
   }, [ready])
 
+  const attr = data === 'rail' ? {'data-rail': ''} : {'data-preview': ''}
   return (
     <iframe
       ref={frame}
-      data-preview
-      title="Preview"
+      {...attr}
+      title={title ?? 'Preview'}
       srcDoc={DOC}
       onLoad={() => setReady(true)}
-      style={{border: 0, width: phone ? 390 : '100%', maxWidth: '100%', height: 600, display: 'block', margin: '0 auto', background: '#fff'}}
+      style={{border: data === 'rail' ? 0 : '1px solid #1a1a1a', width, maxWidth: '100%', height: 300, display: 'block', margin: '0 auto', background: '#fff', boxSizing: 'border-box'}}
     />
   )
 }

@@ -56,7 +56,10 @@ const pngB64 = await page.evaluate(() => { const c = document.createElement('can
 await page.click('#bar [data-view="studio"]')
 await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
 const before = (await get(`/rooms/${hm.id}`)).items.length
+await page.waitForSelector('[data-sketch-drop]')
 await page.setInputFiles('input[type="file"][accept="image/*"]', {name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(pngB64, 'base64')})
+// the room opens on its latest update; a sent one asks before a change goes live
+await page.getByRole('button', {name: 'Change it now'}).click({timeout: 2000}).catch(() => {})
 let added = null
 for (let i = 0; i < 40 && !added; i++) { await page.waitForTimeout(250); const it = (await get(`/rooms/${hm.id}`)).items; if (it.length > before) added = it[it.length - 1] }
 check('a sketch uploaded in Studio records its size', !!added && added.width === 300 && added.height > 200, JSON.stringify(added && [added.width, added.height]))

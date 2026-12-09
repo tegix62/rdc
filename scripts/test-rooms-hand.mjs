@@ -53,9 +53,12 @@ const open = async () => {
 }
 await open()
 const prev = page.frameLocator('iframe[data-preview]')
-const nPages = () => prev.locator('section.fr').count()
+const rail = page.frameLocator('iframe[data-rail]')
+const nPages = () => rail.locator('section.fr').count()
+const pick = async (sel) => { await rail.locator(sel).first().click(); await page.waitForTimeout(300) }
 const settle = () => page.waitForTimeout(700)
-const unit = async () => (await prev.locator('section.fr').first().boundingBox()).width / 62
+const openRearrange = async () => { if (!(await page.locator('[data-rearrange]').evaluate((e) => e.open))) await page.locator('[data-rearrange] summary').click(); await page.locator('[data-composer] [data-block]').first().waitFor() }
+const unit = async () => (await prev.locator('section.fr:visible').first().boundingBox()).width / 62
 // drag the middle of a hand box by (dx, dy) units
 const dragBox = async (i, dx, dy) => {
   await prev.locator(`[data-hbox="${i}"]`).scrollIntoViewIfNeeded()
@@ -69,36 +72,39 @@ const dragBox = async (i, dx, dy) => {
   await page.mouse.up()
   await settle()
 }
-const dragEdge = async (i, edge, dy) => {
+const dragEdge = async (i, edge, dy, dx = 0) => {
   await prev.locator(`[data-hbox="${i}"] [data-h="${edge}"]`).scrollIntoViewIfNeeded()
   const h = await prev.locator(`[data-hbox="${i}"] [data-h="${edge}"]`).boundingBox()
   const u = await unit()
   const x = h.x + h.width / 2, y = h.y + h.height / 2
   await page.mouse.move(x, y)
   await page.mouse.down()
-  await page.mouse.move(x, y + dy * u, {steps: 6})
+  await page.mouse.move(x + dx * u, y + dy * u, {steps: 6})
   await page.mouse.up()
   await settle()
 }
 const six = {xs: [0, 10, 20, 30, 40, 50], xe: [8, 18, 28, 38, 48, 58], ys: [0, 10, 20], ye: [8, 18, 28]}
 
-// Take over a dealt page: its pieces become boxes where they sit
+// a dealt page shows its boxes when selected; the first drag makes it a hand page, boxes where the pieces sat
 const n0 = await nPages()
-await page.getByRole('button', {name: 'Take over', exact: true}).first().click()
+const dealtIdx = (await rail.locator('section.fr').evaluateAll((els) => els.map((e) => [e.getAttribute('data-key'), e.className]))).findIndex(([k, c]) => /^\d+:\d+$/.test(k) && !c.includes('loud'))
+await rail.locator('section.fr').nth(dealtIdx).click()
 await settle()
+const shown = await prev.locator('[data-hbox]').count()
+check('a selected dealt page shows its boxes', shown >= 1, String(shown))
+await dragEdge(0, 'right', 0, -8)
 let L = await saved()
 const hk = Object.keys(L.hand ?? {})[0]
-check('Take over saves a hand page with boxes', !!hk && L.hand[hk].boxes.length >= 1, JSON.stringify(L.hand))
+check('dragging saves a hand page with boxes', !!hk && L.hand[hk].boxes.length === shown, JSON.stringify(L.hand))
 const h0 = L.hand[hk]
-check('and the page is drawn with the same number of pages', (await nPages()) === n0, `${await nPages()} vs ${n0}`)
 check('its boxes are all in the field', h0.boxes.every((b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= 58 && b.y + b.h <= 28))
 check('the boxes show on the preview', (await prev.locator('[data-hbox]').count()) === h0.boxes.length)
 
-// Give back: the page deals as before
-await page.getByRole('button', {name: 'Give back'}).first().click()
+// Back to automatic: the page deals as before
+await page.getByRole('button', {name: 'Back to automatic'}).first().click()
 await settle()
 L = await saved()
-check('Give back removes the hand page', !L.hand, JSON.stringify(L.hand))
+check('Back to automatic removes the hand page', !L.hand, JSON.stringify(L.hand))
 check('and the page deals as before', (await nPages()) === n0)
 
 // a made page: words (long) and the next panel, side by side; then a tall one for continues
@@ -108,7 +114,7 @@ const mk = async (hand) => {
   await open()
 }
 await mk({hq1: {after: null, boxes: [{block: id('words'), part: [0, 3], x: 0, y: 0, w: 18, h: 28}, {block: id('next'), x: 20, y: 0, w: 18, h: 8}]}})
-await page.getByRole('button', {name: 'Edit', exact: true}).first().click()
+await pick('section.fr[data-key$=":hq1"]')
 check('the page being made lists what is on it', (await page.locator('[data-hand-editor] [data-hand-row]').count()) === 2)
 
 // a drag snaps to the lattice, size kept
@@ -118,15 +124,15 @@ let b1 = L.hand.hq1.boxes[1]
 check('a drag moves the saved box onto a column and a module row, size kept',
   (six.xs.includes(b1.x) || six.xe.includes(b1.x + b1.w)) && (six.ys.includes(b1.y) || six.ye.includes(b1.y + b1.h)) && b1.w === 18 && b1.h === 8 && b1.y > 0, JSON.stringify(b1))
 
-// Free: by the raw amount
-await page.getByLabel('Free').check()
+// Snap to grid off: by the raw amount
+await page.getByLabel('Snap to grid').uncheck()
 await settle()
 const before = (await saved()).hand.hq1.boxes[1]
 await dragBox(1, 0, 3)
 b1 = (await saved()).hand.hq1.boxes[1]
-check('Free is saved', (await saved()).hand.hq1.free === true)
+check('Snap to grid off is saved', (await saved()).hand.hq1.free === true)
 check('and a drag moves by the raw amount, on a half unit', Math.abs(b1.y - before.y - 3) <= 0.5 && b1.y * 2 === Math.round(b1.y * 2) && b1.x === before.x, `${JSON.stringify(before)} -> ${JSON.stringify(b1)}`)
-await page.getByLabel('Free').uncheck()
+await page.getByLabel('Snap to grid').check()
 await settle()
 
 // text over text: nothing changes
@@ -135,13 +141,13 @@ await dragBox(1, -20, -(b1.y))
 check('text dragged over text stays where it was', JSON.stringify((await saved()).hand.hq1.boxes[1]) === JSON.stringify(b1), JSON.stringify((await saved()).hand.hq1.boxes))
 
 // push a block off and pull it back
-await page.getByRole('button', {name: /Push off Next|Push off What happens next/}).click()
+await page.getByRole('button', {name: /Move (Next|What happens next) off this page/}).click()
 await settle()
-check('Push off leaves the other box in place', (await saved()).hand.hq1.boxes.length === 1 && JSON.stringify((await saved()).hand.hq1.boxes[0]) === JSON.stringify(b0))
-await page.getByRole('button', {name: 'Pull on'}).click()
+check('Move off this page leaves the other box in place', (await saved()).hand.hq1.boxes.length === 1 && JSON.stringify((await saved()).hand.hq1.boxes[0]) === JSON.stringify(b0))
+await page.getByRole('button', {name: 'Add to this page ▾'}).click()
 await page.getByRole('menuitem', {name: /What happens next|^Next/}).first().click()
 await settle()
-check('Pull on puts it back on free space', (await saved()).hand.hq1.boxes.length === 2 && (await saved()).hand.hq1.boxes[1].block === id('next'))
+check('Add to this page puts it back on free space', (await saved()).hand.hq1.boxes.length === 2 && (await saved()).hand.hq1.boxes[1].block === id('next'))
 
 // shorten the words box below its text: it continues
 const pagesBefore = await nPages()
@@ -152,8 +158,9 @@ check('it says it continues, and the preview has another page', (await prev.getB
 
 // the page follows its block in the running order
 await mk({hq1: {after: id('words'), boxes: [{block: id('next'), x: 0, y: 0, w: 18, h: 8}]}})
-const keyOrder = async () => prev.locator('section.fr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key') + (e.querySelector('img') ? '*' : '')))
+const keyOrder = async () => rail.locator('section.fr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key') + (e.querySelector('img') ? '*' : '')))
 const k1 = await keyOrder()
+await openRearrange()
 await page.locator('[data-block][data-type="set"] [data-drag]').dragTo(page.locator('[data-block][data-type="words"]'))
 await settle()
 const k2 = await keyOrder()
@@ -163,16 +170,20 @@ check('moving its block moves the page with it', at(k2) > at(k1), `${k1} / ${k2}
 
 // Save as setup keeps the hand pages' positions; a new update started from it has them
 await mk({hq1: {after: id('words'), boxes: [{block: id('words'), part: [0, 2], x: 0, y: 0, w: 18, h: 18}, {block: id('next'), x: 20, y: 0, w: 18, h: 8}]}})
+await openRearrange()
 await page.getByRole('button', {name: 'Save as setup'}).click()
 await page.locator('form').getByRole('textbox').fill('Hand setup')
 await page.getByRole('button', {name: 'OK', exact: true}).click()
 await page.waitForTimeout(600)
 const su = (await call('/templates/Brand%20identity/setups')).find((x) => x.name === 'Hand setup')
 check('the setup keeps the hand page, positions only', !!su?.hand?.hq1 && su.hand.hq1.boxes.length === 2 && su.hand.hq1.boxes.every((b) => !('part' in b)), JSON.stringify(su?.hand))
-await page.getByRole('button', {name: 'Back to room'}).click()
-await page.getByLabel('Start new update from').selectOption({label: 'Hand setup'})
 await page.getByRole('button', {name: 'New update', exact: true}).click()
+await page.waitForTimeout(800)
 await page.waitForSelector('[data-composer]')
+await openRearrange()
+await page.getByLabel('Start from').selectOption({label: 'Hand setup'})
+await page.getByRole('button', {name: 'Replace', exact: true}).click()
+await page.waitForTimeout(800)
 await prev.locator('section.fr').first().waitFor()
 const ups = await call(`/rooms/${hm.id}/updates`)
 const fresh = ups.reduce((a, b) => (a.number > b.number ? a : b))
@@ -180,13 +191,13 @@ const fl = JSON.parse(fresh.layout_json)
 check('the new update has the hand page in its layout', fl.hand?.hq1?.boxes.length === 2, fresh.layout_json)
 check('a page with nothing to show is not drawn', (await prev.locator('section.fr[data-key$=":hq1"]').count()) === 0)
 await call(`/updates/${fresh.id}`, 'PATCH', {words: para(1), next: 'Soon.'})
-await page.getByRole('button', {name: 'Back to room'}).click()
+await page.getByRole('button', {name: 'Open update 1', exact: true}).click()
+await page.waitForTimeout(400)
 await page.getByRole('button', {name: `Open update ${fresh.number}`}).click()
 await prev.locator('section.fr').first().waitFor()
 check('and once there is something to show, the preview draws it', (await prev.locator('section.fr[data-key$=":hq1"]').count()) === 1)
 
 // the client: publish, then the desktop deck draws the hand page and the phone does not
-await page.getByRole('button', {name: 'Back to room'}).click()
 await mk({hq1: {after: null, boxes: [{block: id('next'), x: 0, y: 0, w: 18, h: 8}]}})
 await call(`/updates/${draft.id}/publish`, 'POST', {})
 await page.click('#bar [data-view="client"]')

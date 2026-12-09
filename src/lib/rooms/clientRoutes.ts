@@ -24,15 +24,49 @@ import {zipStored} from './zip.ts';
   by room.json, files/<n>, files.zip, picks and note item numbers alike, so
   work Chris pre-uploads into an upcoming phase - a handoff pack before the
   final invoice, say - stays his until he moves the phase on.
-  An item attached to an update shows only once that update is published
-  (room decks): a draft is Chris's alone, files and picks included.
+  An item attached to an update shows once that update is published, and
+  only then (room decks): a draft is Chris's alone, files and picks included.
+  The phase gate applies to items that belong to no update.
 */
-export function visibleItems(items: S.Item[], phases: S.Phase[], status: S.RoomStatus, publishedUpdates: Set<number>): S.Item[] {
-  if (status === 'pitch' || status === 'off') return [];
+export function visibleItems(items: S.Item[], phases: S.Phase[], status: S.RoomStatus, publishedUpdates: Set<number>, boardItems: Set<number> = new Set()): S.Item[] {
+  if (status === 'off') return [];
   const started = new Set(phases.filter((p) => p.status === 'current' || p.status === 'done').map((p) => p.id));
-  return items.filter(
-    (i) => started.has(i.phase_id) && !(status === 'closed' && i.kind === 'loom') && (i.update_id == null || publishedUpdates.has(i.update_id)),
-  );
+  return items.filter((i) => {
+    // A mood-board image belongs to no update: it shows only once a sent update picks it (spec 2026-12-09).
+    if (i.kind === 'image' && i.update_id == null) return boardItems.has(i.number);
+    if (status === 'closed' && i.kind === 'loom') return false;
+    // An update's own items follow its Send, whatever stage they were dropped under: a later update may sit at an
+    // earlier stage, and a draft's stage may be lowered after its sketches went in (final review, 2026-12-09).
+    if (i.update_id != null) return publishedUpdates.has(i.update_id);
+    return started.has(i.phase_id);
+  });
+}
+
+/**
+ * The Are.na pieces a client may see: those the given (sent) updates' mood boards pick. An older update that
+ * used the whole board as its sketch set (set_source 'board', no board of its own) still shows all of it.
+ */
+export function visibleBoard<T extends {number: number}>(board: T[], updates: S.Update[]): T[] {
+  const picked = new Set<number>();
+  let whole = false;
+  for (const u of updates) {
+    let picks: any[] = [];
+    try { picks = JSON.parse((u as any).board_json || '[]'); } catch { /* an unreadable board picks nothing */ }
+    if ((u as any).set_source === 'board' && !picks.length) whole = true;
+    for (const e of picks) if (Number.isInteger(e?.a)) picked.add(e.a);
+  }
+  return whole ? board : board.filter((b) => picked.has(b.number));
+}
+
+/** The item numbers the given updates' mood boards pick. */
+export function boardItemNumbers(updates: S.Update[]): Set<number> {
+  const out = new Set<number>();
+  for (const u of updates) {
+    try {
+      for (const e of JSON.parse((u as any).board_json || '[]')) if (Number.isInteger(e?.i)) out.add(e.i);
+    } catch { /* an unreadable board picks nothing */ }
+  }
+  return out;
 }
 
 const publishedIds = (updates: S.Update[]) => new Set(updates.map((u) => u.id));
@@ -68,12 +102,12 @@ const PLACEHOLDER =
 
 async function visibleFor(db: S.D1Like, room: S.Room, status: S.RoomStatus) {
   const updates = await S.listUpdates(db, room.id, {publishedOnly: true});
-  return visibleItems(await S.listItems(db, room.id), await S.listPhases(db, room.id), status, publishedIds(updates));
+  return visibleItems(await S.listItems(db, room.id), await S.listPhases(db, room.id), status, publishedIds(updates), boardItemNumbers(updates));
 }
 
 /** Everything roomView needs for one viewer. Exported for scripts/test-rooms-view.mjs. */
 export async function loadData(db: S.D1Like, room: S.Room, personId: number, status: S.RoomStatus) {
-  const [phases, items, notes, board, picks, people, updates, template] = await Promise.all([
+  const [phases, items, notes, board, picks, people, updates, template, reviewDefault] = await Promise.all([
     S.listPhases(db, room.id),
     S.listItems(db, room.id),
     S.listNotes(db, room.id),
@@ -82,9 +116,10 @@ export async function loadData(db: S.D1Like, room: S.Room, personId: number, sta
     S.listPeople(db, room.id),
     S.listUpdates(db, room.id, {publishedOnly: true}),
     room.template_id == null ? null : db.prepare('SELECT labels_json FROM room_templates WHERE id = ?').bind(room.template_id).first<{labels_json: string}>(),
+    S.getSetting(db, 'review_url'),
   ]);
   const published = publishedIds(updates);
-  const shown = visibleItems(items, phases, status, published);
+  const shown = visibleItems(items, phases, status, published, boardItemNumbers(updates));
   const shownNums = new Set(shown.map((i) => i.number));
   return {
     room,
@@ -92,11 +127,12 @@ export async function loadData(db: S.D1Like, room: S.Room, personId: number, sta
     items: shown,
     // A note on a draft update is Chris's alone until he publishes it.
     notes: notes.filter((n) => n.update_id == null || published.has(n.update_id)),
-    board,
+    board: visibleBoard(board, updates),
     picks: picks.filter((n) => shownNums.has(n)),
     people: people.map((p) => ({id: p.id, name: p.name})),
     updates,
     template: template ?? null,
+    reviewDefault,
   };
 }
 
@@ -106,7 +142,7 @@ export async function loadData(db: S.D1Like, room: S.Room, personId: number, sta
  * viewer, so no picks. Admin only (adminRoutes.ts).
  */
 export async function previewData(db: S.D1Like, room: S.Room, updateId: number, status: S.RoomStatus) {
-  const [phases, items, notes, board, people, updates, template] = await Promise.all([
+  const [phases, items, notes, board, people, updates, template, reviewDefault] = await Promise.all([
     S.listPhases(db, room.id),
     S.listItems(db, room.id),
     S.listNotes(db, room.id),
@@ -114,21 +150,26 @@ export async function previewData(db: S.D1Like, room: S.Room, updateId: number, 
     S.listPeople(db, room.id),
     S.listUpdates(db, room.id, {publishedOnly: false}),
     room.template_id == null ? null : db.prepare('SELECT labels_json FROM room_templates WHERE id = ?').bind(room.template_id).first<{labels_json: string}>(),
+    S.getSetting(db, 'review_url'),
   ]);
   const draft = updates.find((u) => u.id === updateId);
   const shownUpdates = updates.filter((u) => u.status === 'published' || u.id === updateId);
   const published = new Set(shownUpdates.map((u) => u.id));
-  const started = phases.map((p) => (draft && p.id === draft.phase_id && p.status === 'upcoming' ? {...p, status: 'current' as const} : p));
+  // The room as it will be once this update is sent: progress follows the latest sent update (store.syncProgress).
+  const latest = [...shownUpdates].sort((a, b) => b.number - a.number)[0];
+  const at = latest ? phases.find((p) => p.id === latest.phase_id)?.position : undefined;
+  const started = at == null ? phases : phases.map((p) => ({...p, status: (p.position < at ? 'done' : p.position === at ? 'current' : 'upcoming') as S.Phase['status']}));
   return {
     room,
-    phases,
-    items: visibleItems(items, started, status, published),
+    phases: started,
+    items: visibleItems(items, started, status, published, boardItemNumbers(shownUpdates)),
     notes: notes.filter((n) => n.update_id == null || published.has(n.update_id)),
-    board,
+    board: visibleBoard(board, shownUpdates),
     picks: [] as number[],
     people: people.map((p) => ({id: p.id, name: p.name})),
     updates: shownUpdates,
     template: template ?? null,
+    reviewDefault,
   };
 }
 
@@ -187,7 +228,7 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
   const {room, person} = visit;
   const status = effectiveStatus(room, now);
   const notify = (ev: Omit<RoomEvent, 'company' | 'slug' | 'person'>) =>
-    deps.waitUntil(notifyChris(deps, {company: room.company, slug, person: person.name, ...ev}));
+    person.name !== S.PREVIEW_PERSON && deps.waitUntil(notifyChris(deps, {company: room.company, slug, person: person.name, ...ev}));
 
   if (request.method === 'GET') {
     if (!route) {
@@ -231,6 +272,7 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
       const n = Number(arg);
       if (route === 'arena') {
         if (status !== 'active') return DENIED();
+        if (!visibleBoard([{number: n}], await S.listUpdates(db, room.id, {publishedOnly: true})).length) return DENIED();
         const b = await db
           .prepare('SELECT image_key FROM room_arena_blocks WHERE room_id = ? AND number = ? AND retired = 0')
           .bind(room.id, n)

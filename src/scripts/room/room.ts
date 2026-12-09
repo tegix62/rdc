@@ -9,7 +9,7 @@
 */
 import {composeRoom, tilesFor} from '../../lib/rooms/deck/compose.ts';
 import {watchRoomBaselines, fitRoomBaselines} from '../../lib/rooms/deck/baseline.ts';
-import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, renderPitch, waitingCount, type Ctx} from '../../lib/rooms/deck/render.ts';
+import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, renderEarlier, waitingCount, type Ctx} from '../../lib/rooms/deck/render.ts';
 import type {DeckRoom, DeckUpdate, Page, Tile} from '../../lib/rooms/deck/types.ts';
 import {DEFAULT_LABELS} from '../../lib/rooms/deckData.ts';
 import {toDeckRoom, type View} from '../../lib/rooms/deck/fromView.ts';
@@ -28,7 +28,6 @@ export function nextAnswers(m: Map<number, 'yes' | 'no' | null>, noteId: number,
 export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   // The room's own address; the demo (demo/rooms) passes it, the site reads it from the URL.
   const base = (opts.base ?? location.pathname).replace(/\/+$/, '');
-  const sanity = {project: root.dataset.sanityProject!, dataset: root.dataset.sanityDataset!};
   const phoneQ = matchMedia('(max-width: 699.98px)');
   let view: View | null = null;
   let room: DeckRoom | null = null;
@@ -39,8 +38,8 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   let forms: NonNullable<Ctx['forms']> = {referral: 'closed', feedback: 'closed'};
   let viewer: {tiles: Tile[]; at: number; back: string} | null = null; // back: the tile to refocus
   let overlay: null | 'sheet' | 'menu' = null;
-  let pitchCards: Ctx['pitchCards'] | null = null;
-  let landed = false;
+  // the update on screen: the latest unless the client tapped an earlier one (?u=<number>)
+  let shown: number | null = Number(new URLSearchParams(location.search).get('u')) || null;
   const busy = new Set<number>();
 
   watchRoomBaselines(root);
@@ -73,33 +72,21 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     if (view.status === 'off') return deadend('This room is closed.');
     room = toDeckRoom(view);
     updates = view.updates ?? [];
-    pages = room.status === 'pitch' ? [] : composeRoom(room, updates);
+    pages = composeRoom(room, updates);
+    if (shown != null && !updates.some((u) => u.number === shown)) shown = null;
     picks = new Set(view.picks ?? []);
     answers = new Map(); // the stored answers are in the view now
     document.title = `${view.company} · Rumeau Design Co`;
-    if (view.status === 'pitch' && view.pitchRefs?.length && !pitchCards) loadPitch(view.pitchRefs);
     render();
-    if (!landed) {
-      landed = true;
-      // Desktop: land at the newest update; earlier ones are above, and in the strip and the contact sheet.
-      if (!phoneQ.matches && updates.length > 1) root.querySelector(`.fr[data-update="${updates[updates.length - 1].number}"]`)?.scrollIntoView({block: 'start'});
-    }
   }
 
-  /* Pitch rooms reference portfolio projects by Sanity id; the dataset is public, so read it directly. */
-  async function loadPitch(ids: string[]) {
-    const q = `*[_id in $ids]{_id, title, "slug": slug.current, "img": mainImage.asset->url, "ratio": mainImage.asset->metadata.dimensions.aspectRatio}`;
-    const u = `https://${sanity.project}.apicdn.sanity.io/v2024-01-01/data/query/${sanity.dataset}?query=${encodeURIComponent(q)}&$ids=${encodeURIComponent(JSON.stringify(ids))}`;
-    try {
-      const res = (await (await fetch(u)).json()).result as {_id: string; title: string; slug: string; img: string | null; ratio: number | null}[];
-      pitchCards = ids
-        .map((id) => res.find((d) => d._id === id))
-        .filter((d): d is NonNullable<typeof d> => !!d && !!d.slug)
-        .map((d) => ({title: d.title, href: `/work/${d.slug}`, src: d.img ? `${d.img}?w=900&auto=format` : null, ratio: d.ratio || 1}));
-    } catch {
-      pitchCards = [];
-    }
-    render();
+  const current = () => shown ?? updates[updates.length - 1]?.number ?? 0;
+  function show(n: number | null) {
+    shown = n == null || n === updates[updates.length - 1]?.number ? null : n;
+    const q = new URL(location.href);
+    if (shown == null) q.searchParams.delete('u');
+    else q.searchParams.set('u', String(shown));
+    history.replaceState(null, '', q);
   }
 
   const ctx = (): Ctx => ({
@@ -111,7 +98,6 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     canWrite: !!view?.canWrite && room?.status === 'active',
     base,
     forms,
-    pitchCards: pitchCards ?? [],
   });
 
   function render() {
@@ -119,11 +105,13 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     const c = ctx();
     const phone = phoneQ.matches;
     let h: string;
-    if (room.status === 'pitch') h = `<div class="${phone ? 'room-phone' : 'room-deck'}">${renderPitch(c, phone)}</div>`;
-    else if (!updates.length) h = '<div class="room-deadend">Nothing to look at yet. Chris will text you when the first round is up.</div>';
-    else h = phone ? `<div class="room-phone">${renderPhone(c)}</div>` : `<div class="room-deck">${renderPages(pages, c)}</div>`;
+    const n = current();
+    if (!updates.length) h = '<div class="room-deadend">Nothing to look at yet. Chris will text you when the first round is up.</div>';
+    else
+      h = (phone ? `<div class="room-phone">${renderPhone({...c, updates: updates.filter((u) => u.number === n)})}</div>` : `<div class="room-deck">${renderPages(pages.filter((p) => p.update === n), c)}</div>`) +
+        renderEarlier(updates, n, c);
     if (viewer) h += renderViewer(viewer.tiles, viewer.at, c, phone);
-    else if (overlay === 'sheet') h += renderSheet(pages, c);
+    else if (overlay === 'sheet') h += renderSheet(pages.filter((p) => p.update === n), c);
     else if (overlay === 'menu') h += renderMenu(c);
     root.innerHTML = h;
     fitRoomBaselines(root);
@@ -152,7 +140,7 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     const n = Number(key.split(':')[0]);
     const u = updates.find((x) => x.number === n);
     if (!u || !room) return;
-    const tiles = tilesFor(u, room);
+    const tiles = [tilesFor(u, room), tilesFor(u, room, 'board')].find((ts) => ts.some((t) => t.key === key)) ?? [];
     const at = tiles.findIndex((t) => t.key === key);
     if (at < 0) return;
     viewer = {tiles, at, back: key};
@@ -207,9 +195,14 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     else if (ds.close !== undefined) closeLayer();
     else if (ds.answer) answer(t as HTMLButtonElement, Number(ds.answer), ds.v === 'no' ? 'no' : 'yes');
     else if (ds.change) answer(t as HTMLButtonElement, Number(ds.change), null);
-    else if (ds.go) {
+    else if (ds.show) {
+      show(Number(ds.show));
+      render();
+      window.scrollTo({top: root.getBoundingClientRect().top + scrollY});
+    } else if (ds.go) {
       viewer = null;
       overlay = null;
+      show(Number(ds.go));
       render();
       bring(phoneQ.matches ? root.querySelector(`#u${ds.go}`) : root.querySelector(`.fr[data-update="${ds.go}"]`));
     } else if (ds.wait !== undefined) {
@@ -217,12 +210,16 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
       overlay = null;
       render();
       const id = firstOpenQuestion();
+      const holder = updates.find((u) => u.questions.some((q) => q.id === id));
+      if (holder) show(holder.number);
+      render();
       if (id != null) bring(root.querySelector(`#q${id}`), 'center');
     } else if (ds.sheet !== undefined) {
       overlay = 'sheet';
       render();
     } else if (ds.goto) {
       overlay = null;
+      show(Number(ds.goto.split(':')[0]));
       render();
       bring(root.querySelector(`.fr[data-key="${CSS.escape(ds.goto)}"]`));
     } else if (ds.menu !== undefined) {

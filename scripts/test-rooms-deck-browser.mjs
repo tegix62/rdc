@@ -42,6 +42,29 @@ async function open(viewport, slug) {
   return {page, errors}
 }
 
+// ---- desktop: a page fills the screen (Chris, 2026-12-09: "scaled down where I thought it would be full page") ----
+{
+  const {page} = await open({width: 1840, height: 900}, 'halfmoon-coffee')
+  const w = await page.$eval('#room .room-deck .fr', (e) => e.getBoundingClientRect().width)
+  const want = Math.min(1840 - 32, (900 - 32) * 62 / 35)
+  check(tag('a desktop page is as big as the screen allows'), w >= want - 2, `${Math.round(w)} < ${Math.round(want)}`)
+  await page.close()
+}
+
+// ---- the latest update leads; earlier ones are listed at the end (spec 2026-12-09) ----
+for (const vp of [{width: 1280, height: 900}, {width: 390, height: 844}]) {
+  const {page, errors} = await open(vp, 'halfmoon-coffee')
+  const sel = vp.width > 600 ? '.fr[data-update="1"]' : '#u1'
+  const cur = vp.width > 600 ? '.fr[data-update="2"]' : '#u2'
+  const t = await page.$eval('#room', (e) => e.innerText)
+  check(tag(`client sees only the latest update, earlier ones listed (${vp.width})`), !(await page.$(sel)) && !!(await page.$(cur)) && /Earlier updates/i.test(t))
+  await page.click('#room [data-show="1"]')
+  await page.waitForTimeout(200)
+  check(tag(`tapping an earlier update shows it (${vp.width})`), !!(await page.$(sel)) && !(await page.$(cur)) && !!(await page.$('#room [data-show="2"]')))
+  check(tag(`no page errors (earlier updates ${vp.width})`), errors.length === 0, errors.join(' | '))
+  await page.close()
+}
+
 // ---- desktop: Halfmoon -----------------------------------------------------------------------
 {
   const {page, errors} = await open({width: 1280, height: 900}, 'halfmoon-coffee')
@@ -166,11 +189,12 @@ async function open(viewport, slug) {
   await page.close()
 }
 
-// ---- desktop: the closed room and the pitch ---------------------------------------------------
+// ---- desktop: the closed room and a room before signing ---------------------------------------------------
 {
   const {page, errors} = await open({width: 1280, height: 900}, 'gristmill-bakery')
   const html = await page.innerHTML('#room')
   check(tag('closed: files, no Pick, no Yes/No'), html.includes('files.zip') && !/data-(pick|answer|change)=/.test(html))
+  if (!(await page.$('#room [data-tile]'))) await page.click('#room [data-show]')
   await page.click('#room [data-tile]')
   check(tag('closed: the viewer offers no Pick'), !!(await page.$('.room-viewer')) && !(await page.$('.room-viewer [data-pick]')))
   await page.keyboard.press('Escape')
@@ -181,9 +205,8 @@ async function open(viewport, slug) {
 }
 {
   const {page, errors} = await open({width: 1280, height: 900}, 'northline-supply')
-  await page.waitForSelector('#room a[href^="/work/"]', {timeout: 10000}).catch(() => {})
-  check(tag('pitch: projects link to their pages'), (await page.$$('#room a[href^="/work/"]')).length === 3)
-  check(tag('no page errors (pitch)'), errors.length === 0, errors.join(' | '))
+  check(tag('before signing: a Loom and a mood board, no pitch page'), !!(await page.$('#room [data-piece="video"]')) && (await page.$$('#room [data-tile^="1:"]')).length === 5 && !(await page.$('#room a[href^="/work/"]')))
+  check(tag('no page errors (before signing)'), errors.length === 0, errors.join(' | '))
   await page.close()
 }
 
@@ -192,7 +215,7 @@ async function open(viewport, slug) {
   const {page, errors} = await open({width: 390, height: 844}, 'halfmoon-coffee')
   check(tag('phone draws the scroll, not the deck'), !!(await page.$('#room .ph')) && !(await page.$('#room .fr')))
   check(tag('phone: no sideways scroll'), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  check(tag('phone: newest update first'), await page.evaluate(() => { const a = document.querySelector('#u2'), b = document.querySelector('#u1'); return !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) }))
+  check(tag('phone: the newest update leads, the earlier one is listed'), await page.evaluate(() => !!document.querySelector('#u2') && !document.querySelector('#u1') && !!document.querySelector('[data-show="1"]')))
   check(tag('phone: sketches contained'), await page.$$eval('#room .ph .cell img, #room .ph .pc img, #room .ph .pmed img', (is) => is.length > 0 && is.every((i) => getComputedStyle(i).objectFit === 'contain')))
   if (shots) await page.screenshot({path: `${shots}/phone-${engine}.png`, fullPage: true})
   await page.evaluate(() => scrollTo(0, 2400))

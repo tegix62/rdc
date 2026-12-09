@@ -123,7 +123,7 @@ check('POST picks on a visible item', (await call('/for/halfmoon-coffee/picks', 
 check('POST picks on an upcoming item -> 404', (await call('/for/halfmoon-coffee/picks', {cookie, method: 'POST', body: {number: upcoming.number}})).status === 404)
 
 // ---- Room decks: Yes / No answers, updates in room.json ----
-const upd = await S.createUpdate(db, A.id, {phaseId: phases[0].id}, now)
+const upd = await S.createUpdate(db, A.id, {phaseId: phases[6].id}, now)
 const draftUpd = await S.createUpdate(db, A.id, {phaseId: phases[0].id}, now)
 const question = await S.addNote(db, A.id, {kind: 'decision', source: 'call', body: 'Should the half-moon be its own separate badge, apart from the name?', isQuestion: true, updateId: upd.id}, now)
 const draftQ = await S.addNote(db, A.id, {kind: 'decision', source: 'call', body: 'Draft question?', isQuestion: true, updateId: draftUpd.id}, now)
@@ -165,13 +165,6 @@ check('closed: POST referral -> 200', (await call('/for/halfmoon-coffee/referral
 await S.setRoomStatus(db, A.id, 'off', now)
 const off = await call('/for/halfmoon-coffee', {cookie})
 check('off -> 410 "This room is closed."', off.status === 410 && (await off.text()) === 'This room is closed.')
-const P = await S.createRoom(db, {slug: 'pitch-co', company: 'Pitch', templateName: 'Brand identity', status: 'pitch'}, now)
-const pph = await S.listPhases(db, P.id)
-await S.addItem(db, P.id, {phaseId: pph[0].id, kind: 'file', originalKey: 'rooms/1/o/f1.svg'}, now)
-const {token: pt} = await S.addPerson(db, P.id, {name: 'Pat'}, now)
-const pc = `room_pitch-co=${pt}`
-check('pitch room: files/<n> -> 404', (await call('/for/pitch-co/files/1', {cookie: pc})).status === 404)
-check('pitch room: files.zip -> 404', (await call('/for/pitch-co/files.zip', {cookie: pc})).status === 404)
 const denied = await call('/for/nope-co')
 check('unknown -> 404 "This link isn\'t valid."', denied.status === 404 && (await denied.text()) === "This link isn't valid.")
 
@@ -181,4 +174,83 @@ const d = disposition('Primary mark — positive "café".svg')
 check('download name: header is plain ASCII', /^[\x20-\x7e]+$/.test(d), d)
 check('download name: real name in filename*', d.includes("filename*=UTF-8''Primary%20mark%20%E2%80%94%20positive%20caf%C3%A9.svg"), d)
 check('download name: valid as a header value', (() => { try { new Headers({'Content-Disposition': d}); return true } catch { return false } })())
+/* Chris's own preview of a room never emails Chris */
+{
+  await S.createRoom(db, {slug: 'preview-co', company: 'Preview Co', templateName: 'Brand identity', status: 'active'}, now)
+  const rc = await S.getRoomBySlug(db, 'preview-co')
+  const pv = await S.previewToken(db, rc.id, now)
+  const e = await call(`/for/preview-co?k=${pv}`)
+  const c = e.headers.get('set-cookie')?.split(';')[0]
+  emails.length = 0
+  const pg = await call('/for/preview-co', {cookie: c})
+  check('the preview person can open the room', pg.status === 200)
+  check('and it sends no "opened" email', emails.length === 0, JSON.stringify(emails.map((x) => x.subject)))
+}
+
+// ---- a draft's mood-board image stays private until an update that picks it is sent (plan Task 4) ----
+{
+  const R = await S.createRoom(db, {slug: 'board-leak', company: 'Board Leak', templateName: 'Brand identity'}, now)
+  const P = await S.listPhases(db, R.id)
+  const {token: tk} = await S.addPerson(db, R.id, {name: 'Jo'}, now)
+  const ck = `room_board-leak=${tk}`
+  await bucket.put('rooms/9/c/m.png', 'MOOD-IMAGE')
+  const img = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'image', originalKey: 'rooms/9/o/m.png', clientKey: 'rooms/9/c/m.png'}, now)
+  const u = await S.createUpdate(db, R.id, {}, now)
+  await S.editUpdate(db, u.id, {board_json: JSON.stringify([{i: img.number}])})
+  check("a draft's mood-board image is not served", (await call(`/for/board-leak/files/${img.number}`, {cookie: ck})).status === 404)
+  await S.publishUpdate(db, u.id, now)
+  check('served once an update that picks it is sent', (await (await call(`/for/board-leak/files/${img.number}`, {cookie: ck})).text()) === 'MOOD-IMAGE')
+}
+
+// ---- an update's own items follow Send, not the stage they were dropped under (final review) ----
+{
+  const R = await S.createRoom(db, {slug: 'stage-back', company: 'Stage Back', templateName: 'Brand identity'}, now)
+  const P = await S.listPhases(db, R.id)
+  const {token: tk} = await S.addPerson(db, R.id, {name: 'Jo'}, now)
+  const ck = `room_stage-back=${tk}`
+  await bucket.put('rooms/8/c/a.jpg', 'SENT-A')
+  await bucket.put('rooms/8/c/b.jpg', 'SENT-B')
+  const u1 = await S.createUpdate(db, R.id, {phaseId: P[3].id}, now)
+  const a = await S.addItem(db, R.id, {phaseId: P[3].id, kind: 'sketch', originalKey: 'o', clientKey: 'rooms/8/c/a.jpg', updateId: u1.id}, now)
+  await S.publishUpdate(db, u1.id, now)
+  check('a sent sketch is served', (await call(`/for/stage-back/files/${a.number}`, {cookie: ck})).status === 200)
+  const u2 = await S.createUpdate(db, R.id, {phaseId: P[1].id}, now)
+  await S.publishUpdate(db, u2.id, now)
+  check('and stays served after a later update moves the stage back', (await call(`/for/stage-back/files/${a.number}`, {cookie: ck})).status === 200)
+  const u3 = await S.createUpdate(db, R.id, {phaseId: P[5].id}, now)
+  const b = await S.addItem(db, R.id, {phaseId: P[5].id, kind: 'sketch', originalKey: 'o', clientKey: 'rooms/8/c/b.jpg', updateId: u3.id}, now)
+  await S.editUpdate(db, u3.id, {phase_id: P[1].id})
+  await S.publishUpdate(db, u3.id, now)
+  check('a sketch dropped before the stage was lowered is served once sent', (await call(`/for/stage-back/files/${b.number}`, {cookie: ck})).status === 200)
+  const rj = await (await call('/for/stage-back/room.json', {cookie: ck})).text()
+  check('and room.json lists it', rj.includes(`/files/${b.number}"`))
+
+  // progress follows the latest sent update's stage when it changes, and when stages are reordered
+  await S.editUpdate(db, u3.id, {phase_id: P[4].id})
+  const cur = (await S.listPhases(db, R.id)).find((p) => p.status === 'current')
+  check("changing the latest sent update's stage moves progress with it", cur?.id === P[4].id, cur?.name)
+  const ids = (await S.listPhases(db, R.id)).map((p) => p.id)
+  await S.reorderPhases(db, R.id, [P[4].id, ...ids.filter((x) => x !== P[4].id)])
+  const after = await S.listPhases(db, R.id)
+  const at = after.find((p) => p.status === 'current')
+  check('after reordering stages nothing is done past the current one', at?.id === P[4].id && after.every((p) => p.status !== 'done' || p.position < at.position), after.map((p) => `${p.position}:${p.status}`).join(' '))
+}
+// ---- Are.na pieces reach the client only once a sent update picks them (final review) ----
+{
+  const R = await S.createRoom(db, {slug: 'arena-draft', company: 'Arena Draft', templateName: 'Brand identity'}, now)
+  const {token: tk} = await S.addPerson(db, R.id, {name: 'Jo'}, now)
+  const ck = `room_arena-draft=${tk}`
+  for (const n of [1, 2]) {
+    await bucket.put(`rooms/arena/k${n}`, `PIECE-${n}`)
+    await db.prepare(`INSERT INTO room_arena_blocks (room_id, block_id, number, title, image_key, first_seen_at) VALUES (?,?,?,?,?,?)`).bind(R.id, `ad${n}`, n, null, `rooms/arena/k${n}`, now).run()
+  }
+  const u = await S.createUpdate(db, R.id, {}, now)
+  await S.editUpdate(db, u.id, {board_json: JSON.stringify([{a: 1}])})
+  const before = JSON.parse(await (await call('/for/arena-draft/room.json', {cookie: ck})).text())
+  check("a draft's Are.na pieces are not listed in room.json", !(before.board?.blocks ?? []).length, JSON.stringify(before.board))
+  check('nor served', (await call('/for/arena-draft/arena/1', {cookie: ck})).status === 404)
+  await S.publishUpdate(db, u.id, now)
+  const after = JSON.parse(await (await call('/for/arena-draft/room.json', {cookie: ck})).text())
+  check('once sent, the picked piece is listed and served, the unpicked one is not', (after.board?.blocks ?? []).map((b) => b.number).join() === '1' && (await (await call('/for/arena-draft/arena/1', {cookie: ck})).text()) === 'PIECE-1' && (await call('/for/arena-draft/arena/2', {cookie: ck})).status === 404, JSON.stringify(after.board))
+}
 done()

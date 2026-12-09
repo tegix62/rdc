@@ -9,7 +9,7 @@ const {check, done} = checker()
 const throwsSync = (fn) => { try { fn(); return false } catch { return true } }
 
 check('defaults present', DEFAULT_LABELS.questionsOne === 'A question for you' && DEFAULT_LABELS.next === 'What happens next' && DEFAULT_LABELS.tapToEnlarge === 'Tap one to see it bigger.')
-check('48 label keys, the drawing needs no English of its own', Object.keys(DEFAULT_LABELS).length === 48)
+check('50 label keys, the drawing needs no English of its own', Object.keys(DEFAULT_LABELS).length === 50)
 check('new keys for the deck', DEFAULT_LABELS.sketch === 'Sketch' && DEFAULT_LABELS.pageOf === 'page {i} of {n}' && DEFAULT_LABELS.downloadAll === 'Everything (.zip)' && DEFAULT_LABELS.notFinal === 'Not final' && DEFAULT_LABELS.letsWork === 'Let’s work')
 check('room overrides template overrides default', mergeLabels('{"next":"Coming up"}', '{"next":"Up next"}').next === 'Up next')
 check('template applies when room is silent', mergeLabels('{"next":"Coming up"}', '{}').next === 'Coming up')

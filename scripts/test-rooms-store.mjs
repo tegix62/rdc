@@ -14,10 +14,7 @@ let ph = await S.listPhases(db, r.id)
 check('active room seeds 7 Brand identity phases', ph.length === 7 && ph[0].name === 'Moodboard & discovery')
 check('exactly one current phase, the first', ph.filter((p) => p.status === 'current').length === 1 && ph[0].status === 'current')
 
-const p = await S.createRoom(db, {slug: 'pitch-co', company: 'Pitch Co', templateName: 'Brand identity', status: 'pitch'}, now)
-check('pitch room has no current phase', (await S.listPhases(db, p.id)).every((x) => x.status === 'upcoming'))
-await S.setRoomStatus(db, p.id, 'active', now)
-check('pitch -> active makes phase 1 current', (await S.listPhases(db, p.id))[0].status === 'current')
+check('a new pitch room is refused (pitch is retired)', await throws(() => S.createRoom(db, {slug: 'pitch-co', company: 'Pitch Co', templateName: 'Brand identity', status: 'pitch'}, now)))
 
 check('slug "Halfmoon Coffee" rejected', !S.isValidSlug('Halfmoon Coffee'))
 check('slug "halfmoon-coffee" accepted', S.isValidSlug('halfmoon-coffee'))
@@ -44,4 +41,10 @@ check('addPhase, renamePhase, reorderPhases', re[0].name === 'Bonus round')
 await S.updateRoom(db, r.id, {intro: 'Hello', scope_revisions: 'Two rounds'})
 check('updateRoom patches editable fields', (await S.getRoomBySlug(db, 'halfmoon-coffee')).intro === 'Hello')
 check('updateRoom refuses unknown fields', await throws(() => S.updateRoom(db, r.id, {next_number: 1})))
+{
+  const nr = await S.createRoom(db, {slug: 'starts-active', company: 'Starts', templateName: 'Brand identity'}, '2026-12-09T10:00:00Z')
+  const nph = await S.listPhases(db, nr.id)
+  check('new rooms start active with stage 1 current', nr.status === 'active' && nph[0].status === 'current')
+  check('pitch is refused', await throws(() => S.setRoomStatus(db, nr.id, 'pitch', '2026-12-09T10:00:00Z')))
+}
 done()

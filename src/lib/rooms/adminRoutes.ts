@@ -96,7 +96,10 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       }
       if (m === 'POST') {
         const b = await body();
-        return json(200, await S.createRoom(db, {slug: b.slug, company: b.company, templateName: b.templateName || 'Brand identity', status: b.status}, now));
+        const made = await S.createRoom(db, {slug: b.slug, company: b.company, templateName: b.templateName || 'Brand identity', status: b.status}, now);
+        // A room opens on its first update, already drafted (spec 2026-12-09).
+        const first = await S.createUpdate(db, made.id, {}, now);
+        return json(200, {...made, firstUpdateId: first.id});
       }
     }
     if (p[0] === 'rooms' && p.length >= 2) {
@@ -108,7 +111,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
           const [people, phases, items, notes, board] = await Promise.all([
             S.listPeople(db, room.id), S.listPhases(db, room.id), S.listItems(db, room.id), S.listNotes(db, room.id), listBoard(db, room.id),
           ]);
-          return json(200, {room, people: people.map(({token_hash, ...x}) => x), phases, items: items.map(stripKeys), notes, board});
+          return json(200, {room, people: people.filter((x) => x.name !== S.PREVIEW_PERSON).map(({token_hash, ...x}) => x), phases, items: items.map(stripKeys), notes, board});
         }
         if (m === 'PATCH') {
           await S.updateRoom(db, room.id, await body());
@@ -118,6 +121,9 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       if (sub === 'status' && m === 'POST') {
         await S.setRoomStatus(db, room.id, (await body()).status, now);
         return json(200, await S.getRoom(db, room.id));
+      }
+      if (sub === 'preview-link' && m === 'POST') {
+        return json(200, {link: `${SITE}/for/${room.slug}?k=${await S.previewToken(db, room.id, now)}`});
       }
       if (sub === 'people' && m === 'POST') {
         const b = await body();
@@ -206,6 +212,12 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       if (sub === 'referrals' && m === 'GET') return json(200, await S.listReferrals(db, room.id));
       if (sub === 'feedback' && m === 'GET') return json(200, await S.listFeedback(db, room.id));
     }
+    if (p[0] === 'people' && p[2] === 'relink' && m === 'POST') {
+      const r = await S.relinkPerson(db, id(p[1]));
+      if (!r) return json(404, {error: 'No such person.'});
+      const rm = await S.getRoom(db, r.roomId);
+      return json(200, {link: `${SITE}/for/${rm!.slug}?k=${r.token}`});
+    }
     if (p[0] === 'people' && p[2] === 'revoke' && m === 'POST') {
       const r = await S.revokePerson(db, id(p[1]));
       if (!r.meta?.changes) return json(404, {error: 'No such person.'});
@@ -249,6 +261,14 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         await S.publishUpdate(db, u.id, now);
         return json(200, await S.getUpdate(db, u.id));
       }
+    }
+    if (p[0] === 'updates' && p[2] === 'items' && p[3] === 'order' && m === 'POST') {
+      await S.reorderUpdateItems(db, id(p[1]), (await body()).itemIds || []);
+      return json(200, {ok: true});
+    }
+    if (p[0] === 'notes' && p[2] === 'answer' && m === 'POST') {
+      await S.recordAnswer(db, id(p[1]), (await body()).answer ?? null, now);
+      return json(200, {ok: true});
     }
     if (p[0] === 'items' && p[2] === 'update' && m === 'POST') {
       await S.setItemUpdate(db, id(p[1]), (await body()).updateId ?? null);

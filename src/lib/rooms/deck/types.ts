@@ -35,6 +35,8 @@ export type DeckUpdate = {
   questions: Question[];
   agreed: {id: number; body: string; confirmedBy: string | null; confirmedAt: string | null}[];
   asked: {id: number; body: string; scopeNote: string | null}[];
+  /** This update's own mood board, in Chris's order (spec 2026-12-09); absent on older data. */
+  board?: {label: string; number: number; src: string; ratio: number; big: boolean}[];
   /** The running order this update is dealt in; null deals as before blocks existed. */
   blocks?: BlockSpec[] | null;
 };

@@ -191,4 +191,26 @@ check('chunks of 15', chunk15(Array(100).fill(0)).map((c) => c.length).join() ==
   check('gather: sketches 0-39 shown once each, in order', covered.join() === Array.from({length: 40}, (_, i) => i).join(), covered.join())
 }
 
+// ---- the mood board is its own block (plan 2026-12-09, Task 5) ----
+{
+  const {defaultOrder} = await import('../src/lib/rooms/deck/blocks.ts')
+  const {renderPhone} = await import('../src/lib/rooms/deck/render.ts')
+  const {update1, update2, deckRoom, deckCtx} = await import('./lib/deck-fixtures.mjs')
+  const board = [{label: 'M3', number: 3, src: '/for/halfmoon/arena/3', ratio: 1, big: true}, {label: '40', number: 40, src: '/for/halfmoon/files/40', ratio: 1.5, big: false}]
+  const U = {...update2(), board, blocks: defaultOrder('active')}
+  const ps = compose(U, deckRoom(), U.settings, null)
+  const setPages = ps.filter((p) => p.lay.some((l) => l.kind === 'set'))
+  const labelsOn = (p) => p.lay.filter((l) => l.kind === 'set').flatMap((l) => p.tiles.slice(l.from, l.from + l.fit.take).map((t) => t.label))
+  const sketchPages = setPages.filter((p) => labelsOn(p).some((x) => !x.startsWith('M') && x !== '40'))
+  const boardPages = setPages.filter((p) => labelsOn(p).includes('M3'))
+  check('an update with sketches and a mood board deals both sets', sketchPages.length > 0 && boardPages.length > 0 && !boardPages.some((p) => sketchPages.includes(p)) && boardPages.flatMap(labelsOn).join() === 'M3,40')
+  check('the mood board comes after the sketches, as the order says', ps.indexOf(boardPages[0]) > ps.indexOf(sketchPages[sketchPages.length - 1]))
+  check('page keys stay unique', new Set(ps.map((p) => p.key)).size === ps.length)
+  const old = {...update1(), board: [], blocks: defaultOrder('active')}
+  check('old board-sourced update still draws the room board', compose(old, deckRoom(), old.settings, null).some((p) => p.tiles.some((t) => t.label === 'M7')))
+  const ctx = deckCtx({updates: [U]})
+  const ph = renderPhone(ctx)
+  check('phone shows the mood board as its own set', ph.includes('data-tile="2:M3"') && ph.includes('data-tile="2:40"'))
+}
+
 done()

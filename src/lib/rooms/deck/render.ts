@@ -12,7 +12,7 @@ import {DEFAULT_DECK, fillLabel, type DeckSettings, type LabelKey} from '../deck
 import {CHAR_EM, LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
 import {cluster} from './cluster.ts';
 import {phoneRows} from './gatherSet.ts';
-import {compose, decisionItems, noteParts, tilesFor, wordParts} from './compose.ts';
+import {compose, coverWords, decisionItems, noteParts, tilesFor, wordParts} from './compose.ts';
 import {labelsFor, wordsOnCover, type BlockType} from './blocks.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
 import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
@@ -26,7 +26,6 @@ export type Ctx = {
   canWrite: boolean;
   base: string; // the room's address, e.g. /for/halfmoon
   forms?: {referral: 'closed' | 'open' | 'sent'; feedback: 'closed' | 'open' | 'sent'};
-  pitchCards?: {title: string; href: string; src: string | null; ratio: number}[];
 };
 
 // ---- small helpers --------------------------------------------------------------
@@ -52,7 +51,8 @@ const phaseIndex = (ctx: Ctx, name: string) => ctx.room.phases.findIndex((p) => 
 /** A Loom share link becomes its embed; anything else is linked, not framed. */
 export function loomEmbed(url: string | null): string | null {
   const m = url?.match(/^https:\/\/(?:www\.)?loom\.com\/(?:share|embed)\/([a-f0-9]{16,})/i);
-  return m ? `https://www.loom.com/embed/${m[1]}` : null;
+  // Loads paused: an autoplaying Loom starts muted and the client misses the start (Chris, 2026-12-09).
+  return m ? `https://www.loom.com/embed/${m[1]}?autoplay=0` : null;
 }
 
 const answerOf = (ctx: Ctx, q: Question) => (ctx.answers.has(q.id) ? ctx.answers.get(q.id)! : q.answer);
@@ -179,7 +179,7 @@ function strip(p: Page, ctx: Ctx, u: DeckUpdate | null, ofPages: [number, number
 function coverHtml(p: Page, ctx: Ctx, u: DeckUpdate | null) {
   const cv = p.cover!;
   const title = u ? (cv.title === 'company' ? ctx.room.company : u.phase) : ctx.room.company;
-  const words = u ? (cv.words ? u.words : []) : ctx.room.intro ? [ctx.room.intro] : [];
+  const words = u ? (cv.words ? coverWords(u, ctx.room) : []) : ctx.room.intro ? [ctx.room.intro] : [];
   const W = cv.W;
   const sub = u ? (cv.title === 'company' ? `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}` : `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}`) : '';
   let h = `<div class="cv-t${cv.top ? '' : ' bot'}" style="${box(cv.T.x, cv.T.y, cv.T.w, cv.T.h)}"><h2 class="${cv.small ? 'h' : 'd'}">${esc(title)}</h2></div>`;
@@ -343,7 +343,7 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
       case 'cover': {
         const title = asPhase ? u.phase : ctx.room.company;
         const sub = asPhase ? `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}` : `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}`;
-        h += `<div class="c6 pcover${b.variant & 1 ? ' ink' : ''}"><div><p class="pl">${sub}</p><p class="pl">${esc(u.dateLabel ?? '')}</p></div><h2 class="pd">${esc(title)}</h2><div>${u.blocks && !wordsOnCover(u.blocks) ? '' : paras(u.words)}</div></div>`;
+        h += `<div class="c6 pcover${b.variant & 1 ? ' ink' : ''}"><div><p class="pl">${sub}</p><p class="pl">${esc(u.dateLabel ?? '')}</p></div><h2 class="pd">${esc(title)}</h2><div>${u.blocks && !wordsOnCover(u.blocks) && u.words.length ? '' : paras(coverWords(u, ctx.room))}</div></div>`;
         break;
       }
       case 'words':
@@ -360,7 +360,7 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
           : `<div class="c6"><div class="pvid">${videoHtml(u, ctx)}</div><p class="pl cap">${videoCaption(u, lx(ctx, u, 'video'))}</p></div>`;
         break;
       case 'set':
-        h += phoneSet(u, tiles, b.variant, lx(ctx, u, 'set'));
+        h += b.ref === 'board' ? phoneSet(u, tilesFor(u, ctx.room, 'board'), b.variant, lx(ctx, u, 'board')) : phoneSet(u, tiles, b.variant, lx(ctx, u, 'set'));
         break;
       case 'quote':
         h += `<div class="c6"><p class="ph2">“${esc(u.quote!.body)}”</p><p class="pl">${esc(u.quote!.author)}</p></div>`;
@@ -451,27 +451,14 @@ export function renderMenu(ctx: Ctx): string {
   return `<div class="room-menu" role="dialog" aria-modal="true" aria-label="${L(ctx, 'menu')}"><div class="in"><button class="btn x" data-close>${L(ctx, 'close')}</button><h2 class="ph2">${esc(ctx.room.company)}</h2>${rows}${wait}${scopeHtml(ctx, 'ph2')}</div></div>`;
 }
 
-/* Pitch: one cover (the company and Chris's intro) and the referenced portfolio projects as a set, each tapping through to its page. */
-export function renderPitch(ctx: Ctx, phone: boolean): string {
-  const cards = ctx.pitchCards ?? [];
-  const tiles: Tile[] = cards.map((c, i) => ({key: `p:${i}`, label: c.title, number: i + 1, src: c.src, ratio: c.ratio || 1, source: 'project', href: c.href}));
-  if (phone) {
-    const set = tiles.length ? `<div class="c6"><div class="pset" style="grid-template-columns:repeat(2,minmax(0,1fr))">${tiles.map((t) => tileHtml(t, ctx, 'cell', '')).join('')}</div></div>` : '';
-    return `<div class="ph"><div class="pbar"><span>${esc(ctx.room.company)}</span><span class="pbar-r"><a class="menu" href="/contact">${L(ctx, 'letsWork')}</a></span></div><section class="prep"><div class="c6 pcover"><h2 class="pd">${esc(ctx.room.company)}</h2><div>${ctx.room.intro ? paras([ctx.room.intro]) : ''}</div><a class="ok" href="/contact">${L(ctx, 'letsWork')}</a></div>${set}</section></div>`;
-  }
-  const u = {
-    number: 1, phase: '', dateLabel: null, words: [], next: null, loom: null, quote: null, setSource: 'items' as const,
-    settings: {...DEFAULT_DECK, media: 0 as const, inside: 'grid' as const}, layout: null,
-    items: cards.map((c, i) => ({number: i + 1, kind: 'image', caption: null, src: c.src, width: Math.round((c.ratio || 1) * 1000), height: 1000})),
-    questions: [], agreed: [], asked: [],
-  };
-  const room = {...ctx.room, phases: [], files: [], ask: null};
-  const pages = compose(u, room, u.settings, null).map((p) => ({...p, tiles}));
-  return pages
-    .map((p) => {
-      const cls = p.type === 'cover' ? ` loud${p.cover!.ink ? ' ink' : ''}` : '';
-      const body = p.type === 'cover' ? coverHtml({...p, cover: {...p.cover!, title: 'company', words: false}}, ctx, null) : p.lay.map((l) => `<div class="pz pz-set" data-piece="set" style="${box(l.R.x, l.R.y, l.R.w, l.R.h)}">${setHtml(l, p, ctx)}</div>`).join('');
-      return `<section class="fr${cls}" data-key="${esc(p.key)}" data-update="0">${strip(p, ctx, null, [1, 1])}${body}</section>`;
-    })
+/* The latest update leads; the earlier ones are a plain list after it, one tap each (spec 2026-12-09). */
+export function renderEarlier(updates: DeckUpdate[], shown: number, ctx: Ctx): string {
+  if (updates.length < 2) return '';
+  const latest = updates[updates.length - 1].number;
+  const rows = [...updates]
+    .reverse()
+    .filter((u) => u.number !== shown)
+    .map((u) => `<li><button class="rearl" data-show="${u.number}">${u.number === latest ? L(ctx, 'latestUpdate') : L(ctx, 'update', {n: u.number})}${u.dateLabel ? ` · ${esc(u.dateLabel)}` : ''}</button></li>`)
     .join('');
+  return `<nav class="room-earlier" aria-label="${L(ctx, 'earlierUpdates')}"><h3>${L(ctx, 'earlierUpdates')}</h3><ul>${rows}</ul></nav>`;
 }

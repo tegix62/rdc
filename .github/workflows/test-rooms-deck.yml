@@ -21,6 +21,7 @@ on:
       - 'scripts/test-rooms-baseline.mjs'
       - 'scripts/test-rooms-demo.mjs'
       - 'scripts/test-rooms-composer.mjs'
+      - 'scripts/test-rooms-screen.mjs'
       - 'scripts/test-rooms-words.mjs'
       - 'scripts/test-rooms-hand.mjs'
       - '.github/workflows/test-rooms-deck.yml'
@@ -44,6 +45,8 @@ jobs:
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: node scripts/test-rooms-demo.mjs
       - run: node scripts/test-rooms-composer.mjs
+      - if: ${{ !cancelled() }}
+        run: node scripts/test-rooms-screen.mjs
       - run: node scripts/test-rooms-words.mjs
       - run: BROWSER=chromium node scripts/test-rooms-hand.mjs
       - if: ${{ !cancelled() }}

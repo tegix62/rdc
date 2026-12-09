@@ -11,16 +11,16 @@ import {suggestionsFor} from '../../../src/lib/rooms/deck/suggestions'
 import {WordingField} from './WordingField'
 
 /** A text box that keeps what is being typed and hands it over when Chris leaves it. */
-export function Typed({label, value, onCommit, multiline, rows = 4}: {label: string; value: string; onCommit: (v: string) => void; multiline?: boolean; rows?: number}) {
+export function Typed({label, value, onCommit, multiline, rows = 4, placeholder, hideLabel}: {label: string; value: string; onCommit: (v: string) => void; multiline?: boolean; rows?: number; placeholder?: string; hideLabel?: boolean}) {
   const [v, setV] = useState(value)
   useEffect(() => setV(value), [value])
   return (
     <Stack gap={2}>
-      <Text size={1} weight="medium">{label}</Text>
+      {!hideLabel && <Text size={1} weight="medium">{label}</Text>}
       {multiline ? (
-        <TextArea aria-label={label} rows={rows} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onCommit(v)} />
+        <TextArea aria-label={label} rows={rows} placeholder={placeholder} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onCommit(v)} />
       ) : (
-        <TextInput aria-label={label} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onCommit(v)} />
+        <TextInput aria-label={label} placeholder={placeholder} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onCommit(v)} />
       )}
     </Stack>
   )

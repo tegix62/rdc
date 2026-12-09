@@ -23,13 +23,17 @@ export interface RoomData {
   /** Published updates only (clientRoutes.loadData), oldest first. */
   updates: Update[];
   template: {labels_json: string} | null;
+  /** The one Google review link set in Settings; a room's own review_url wins. */
+  reviewDefault?: string | null;
 }
 
 export function roomView(data: RoomData, status: RoomStatus) {
   const {room} = data;
   const base = `/for/${room.slug}`;
-  const pitch = {status, company: room.company, intro: room.intro ?? null, pitchRefs: JSON.parse(room.pitch_refs_json || '[]')};
-  if (status === 'pitch' || status === 'off') return pitch;
+  // "pitch" is retired (spec 2026-12-09): a room before signing is a room with an early update.
+  if (status === 'pitch') status = 'active';
+  const pitch = {status, company: room.company, intro: room.intro ?? null};
+  if (status === 'off') return pitch;
 
   const closed = status === 'closed';
   const nameOf = (id: number | null) => (id == null ? 'Chris' : data.people.find((p) => p.id === id)?.name ?? 'Client');
@@ -57,6 +61,18 @@ export function roomView(data: RoomData, status: RoomStatus) {
     filtered for this viewer (drafts removed by loadData).
   */
   const live = (n: Note) => !n.supersededBy;
+  // This update's own mood board, in Chris's order (spec 2026-12-09): Are.na pieces and dropped pictures.
+  const boardOut = (u: Update) => {
+    let picks: {a?: number; i?: number; big?: boolean}[] = [];
+    try { picks = JSON.parse((u as any).board_json || '[]'); } catch { /* unreadable: no board */ }
+    const out: {label: string; number: number; src: string; ratio: number; big: boolean}[] = [];
+    for (const e of picks) {
+      if (e.a != null && data.board.some((b) => b.number === e.a)) out.push({label: `M${e.a}`, number: e.a, src: `${base}/arena/${e.a}`, ratio: 1, big: !!e.big});
+      const it = e.i != null ? shown.find((x) => x.number === e.i && x.kind === 'image') : undefined;
+      if (it) out.push({label: String(it.number), number: it.number, src: `${base}/files/${it.number}`, ratio: it.width && it.height ? it.width / it.height : 1, big: !!e.big});
+    }
+    return out;
+  };
   const updateOut = (u: Update) => {
     const mine = data.notes.filter((n) => n.update_id === u.id && live(n));
     const loom = u.loom_item_id == null ? null : shown.find((i) => i.id === u.loom_item_id && i.kind === 'loom');
@@ -74,6 +90,7 @@ export function roomView(data: RoomData, status: RoomStatus) {
       layout: parseLayout(u.layout_json),
       blocks: parseBlocks(u.blocks_json),
       items: shown.filter((i) => i.update_id === u.id && i.kind !== 'loom' && i.kind !== 'file').map(itemOut),
+      board: boardOut(u),
       questions: mine
         .filter((n) => n.kind === 'decision' && n.is_question)
         .map((n) => ({
@@ -126,7 +143,7 @@ export function roomView(data: RoomData, status: RoomStatus) {
     labels: mergeLabels(data.template?.labels_json, room.labels_json),
     deck: parseDeck(room.deck_json),
     updates: data.updates.map((u) => updateOut(u)),
-    ask: room.ask_visible && room.review_url ? {reviewUrl: room.review_url} : null,
+    ask: room.ask_visible && (room.review_url || data.reviewDefault) ? {reviewUrl: (room.review_url || data.reviewDefault) as string} : null,
     canWrite: !closed,
   };
 }

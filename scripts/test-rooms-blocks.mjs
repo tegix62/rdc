@@ -11,9 +11,9 @@ const {check, done} = checker()
 const throwsSync = (fn) => { try { fn(); return false } catch { return true } }
 
 const act = defaultOrder('active'), clo = defaultOrder('closed')
-check('active order', act.map((b) => b.type).join() === 'cover,video,words,set,media,quote,questions,asked,agreed,files,ask,progress,next')
-check('active ids b1..b13', act.map((b) => b.id).join() === Array.from({length: 13}, (_, i) => `b${i + 1}`).join())
-check('closed order puts files second and ask last', clo.map((b) => b.type).join() === 'cover,files,video,words,set,media,quote,questions,asked,agreed,progress,next,ask')
+check('default order puts questions right after the cover and the mood board after sketches', act.map((b) => b.type).join() === 'cover,questions,video,words,set,board,media,quote,asked,agreed,files,ask,progress,next')
+check('active ids b1..b14', act.map((b) => b.id).join() === Array.from({length: 14}, (_, i) => `b${i + 1}`).join())
+check('closed order puts files second and ask last', clo.map((b) => b.type).join() === 'cover,files,video,words,set,board,media,quote,questions,asked,agreed,progress,next,ask')
 check('pitch gets the active order', defaultOrder('pitch').map((b) => b.type).join() === act.map((b) => b.type).join())
 check('default orders validate', !throwsSync(() => validateBlocks(JSON.stringify(act))) && !throwsSync(() => validateBlocks(JSON.stringify(clo))))
 

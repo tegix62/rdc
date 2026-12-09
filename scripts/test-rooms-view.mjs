@@ -58,10 +58,36 @@ check('asked with my answer', u.asked.length === 1 && u.asked[0].scopeNote.start
 check('no R2 keys or emails', !/original_key|client_key|rooms\/1\/|@example\.com/.test(s))
 const closed = roomView(await loadData(db, await S.getRoom(db, r.id), jordan.id, 'closed'), 'closed')
 check('closed locks questions and drops the video', closed.updates[0].questions.every((x) => x.locked) && closed.updates[0].loom === null)
-check('pitch view has no updates', !('updates' in roomView(data, 'pitch')))
+check('a leftover pitch room draws as active', roomView(data, 'pitch').status === 'active' && 'updates' in roomView(data, 'pitch'))
 await S.setNoteStatus(db, q.id, 'addressed')
 const v2 = roomView(await loadData(db, await S.getRoom(db, r.id), jordan.id, 'active'), 'active')
 check('addressed question shows locked', v2.updates[0].questions[0].locked === true)
 check('phases in job order with status', v.phases.length === 7 && v.phases[0].status === 'done' && v.phases[1].status === 'current' && v.phases[1].name === ph[1].name && v.phases.slice(2).every((x) => x.status === 'upcoming'))
 check('closed: no board to make a set from', closed.board === undefined && closed.phases.length === 7)
+/* One Google review link for every room, set once (Settings); a room's own link still wins */
+await S.updateRoom(db, r.id, {ask_visible: 1, review_url: null})
+const askOf = async () => roomView(await loadData(db, await S.getRoom(db, r.id), jordan.id, 'active'), 'active').ask
+check('no room link and no default: no ask', (await askOf()) === null)
+await S.putSetting(db, 'review_url', 'https://g.page/r/DEFAULT/review')
+check('the default link fills in a room with none', (await askOf())?.reviewUrl === 'https://g.page/r/DEFAULT/review')
+await S.updateRoom(db, r.id, {review_url: 'https://g.page/r/OWN/review'})
+check('a room\'s own link wins over the default', (await askOf())?.reviewUrl === 'https://g.page/r/OWN/review')
+await S.updateRoom(db, r.id, {review_url: null, ask_visible: 0})
+check('the ask stays off when switched off, default or not', (await askOf()) === null)
+
+// ---- per-update mood board (plan Task 4) ----
+{
+  const R = await S.createRoom(db, {slug: 'board-view', company: 'Board View', templateName: 'Brand identity'}, now)
+  const P = await S.listPhases(db, R.id)
+  const {person} = await S.addPerson(db, R.id, {name: 'Jo'}, now)
+  for (const n of [1, 3]) await db.prepare(`INSERT INTO room_arena_blocks (room_id, block_id, number, title, image_key, first_seen_at) VALUES (?,?,?,?,?,?)`).bind(R.id, `b${n}`, n, null, `k${n}`, now).run()
+  const img = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'image', originalKey: 'o', clientKey: 'c', width: 200, height: 100}, now)
+  const u = (await S.listUpdates(db, R.id, {publishedOnly: false}))[0] ?? await S.createUpdate(db, R.id, {}, now)
+  await S.editUpdate(db, u.id, {board_json: JSON.stringify([{a: 3}, {i: img.number, big: true}, {a: 1}])})
+  await S.publishUpdate(db, u.id, now)
+  const room = await S.getRoom(db, R.id)
+  const v = roomView(await loadData(db, room, person.id, room.status), room.status)
+  const b = v.updates[0].board
+  check('update carries its mood board in order', b.map((x) => x.label).join() === `M3,${img.number},M1` && b[1].big === true && b[0].big === false && b[1].ratio === 2 && b[0].src === '/for/board-view/arena/3' && b[1].src === `/for/board-view/files/${img.number}`, JSON.stringify(b))
+}
 done()

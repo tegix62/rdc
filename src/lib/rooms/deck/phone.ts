@@ -74,6 +74,9 @@ function listed(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, last: boo
           out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : 0});
         }
         break;
+      case 'board':
+        if (u.board?.length) out.push({kind: 'set', variant: settings.inside === 'grid' ? 0 : 1, ref: 'board'});
+        break;
       case 'quote':
         if (u.quote) out.push({kind: 'quote', variant: 0});
         break;

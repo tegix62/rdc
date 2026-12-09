@@ -93,4 +93,63 @@ check('room deck needs every key', await throws(() => S.updateRoom(db, r.id, {de
 await S.updateRoom(db, r.id, {labels_json: '{ "next": "Up next" }', deck_json: '{"lattice":"rail","type":"one","inside":"grid","media":4}'})
 const saved = await S.getRoom(db, r.id)
 check('room labels and deck saved normalised', saved.labels_json === '{"next":"Up next"}' && saved.deck_json === '{"lattice":"rail","type":"one","inside":"grid","media":4}')
+// ---- one update screen (plan 2026-12-09, Task 3) ----------------------------------------------
+{
+  const R = await S.createRoom(db, {slug: 'progress-co', company: 'Progress Co', templateName: 'Brand identity'}, now)
+  const P = await S.listPhases(db, R.id)
+  const st = async () => (await S.listPhases(db, R.id)).map((p) => p.status[0]).join('')
+  const a = await S.createUpdate(db, R.id, {phaseId: P[0].id}, now)
+  const b = await S.createUpdate(db, R.id, {phaseId: P[2].id}, now)
+  await S.publishUpdate(db, a.id, now)
+  await S.publishUpdate(db, b.id, now)
+  check("send moves progress to the update's stage", (await st()) === 'ddc' + 'u'.repeat(P.length - 3), await st())
+  const c = await S.createUpdate(db, R.id, {phaseId: P[1].id}, now)
+  await S.publishUpdate(db, c.id, now)
+  check('a later update in an earlier stage moves progress back', (await st()) === 'dc' + 'u'.repeat(P.length - 2), await st())
+  await S.editUpdate(db, a.id, {words: 'changed'})
+  await S.publishUpdate(db, a.id, now)
+  check('re-sending an old update does not move progress', (await st()) === 'dc' + 'u'.repeat(P.length - 2), await st())
+
+  await db.prepare(`INSERT INTO room_arena_blocks (room_id, block_id, number, title, image_key, first_seen_at) VALUES (?,?,?,?,?,?)`).bind(R.id, 'b3', 3, null, 'k3', now).run()
+  const blocks = [{id: 'b1', type: 'cover'}, {id: 'b2', type: 'set'}]
+  await S.editUpdate(db, c.id, {blocks_json: JSON.stringify(blocks), words: 'Hello', board_json: '[{"a":3}]'})
+  const d = await S.createUpdate(db, R.id, {}, now)
+  const cc = await S.getUpdate(db, c.id)
+  check('new update copies stage, order and mood board of the last', d.phase_id === P[1].id && d.blocks_json === cc.blocks_json && d.board_json === '[{"a":3}]' && d.layout_json === '{}' && d.words === null, JSON.stringify(d))
+  const fresh = await S.createRoom(db, {slug: 'fresh-co', company: 'Fresh', templateName: 'Brand identity'}, now)
+  const f1 = await S.createUpdate(db, fresh.id, {}, now)
+  check("a room's first update starts in its first stage", f1.phase_id === (await S.listPhases(db, fresh.id))[0].id)
+
+  const mk = () => S.addItem(db, R.id, {phaseId: P[1].id, kind: 'sketch', originalKey: 'o', clientKey: 'c', updateId: d.id}, now)
+  const i1 = await mk(), i2 = await mk(), i3 = await mk()
+  await S.reorderUpdateItems(db, d.id, [i3.id, i1.id, i2.id])
+  const num = async (i) => (await S.getItem(db, i.id)).number
+  check("reorder renumbers a draft's sketches", (await num(i3)) === i1.number && (await num(i1)) === i2.number && (await num(i2)) === i3.number)
+  check('reorder must name exactly the update’s sketches', await throws(() => S.reorderUpdateItems(db, d.id, [i1.id, i2.id])))
+  await S.publishUpdate(db, d.id, now)
+  check('a sent update keeps its numbers', await throws(() => S.reorderUpdateItems(db, d.id, [i1.id, i2.id, i3.id])))
+
+  const q = await S.addNote(db, R.id, {kind: 'decision', source: 'page', body: 'Is 11 closer?', isQuestion: true, updateId: d.id}, now)
+  await S.recordAnswer(db, q.id, 'yes', now)
+  const qa = (await S.listNotes(db, R.id)).find((n) => n.id === q.id)
+  check('Chris logs a texted answer', qa.answer === 'yes' && qa.answered_by_person_id === null && qa.answered_at === now)
+  const plain = await S.addNote(db, R.id, {kind: 'note', source: 'text', body: 'hi'}, now)
+  check('only a question takes an answer', await throws(() => S.recordAnswer(db, plain.id, 'yes', now)))
+}
+// ---- per-update mood board (plan Task 4) ----
+{
+  const R = await S.createRoom(db, {slug: 'board-co', company: 'Board Co', templateName: 'Brand identity'}, now)
+  const O = await S.createRoom(db, {slug: 'board-other', company: 'Other', templateName: 'Brand identity'}, now)
+  const P = await S.listPhases(db, R.id)
+  const u = await S.createUpdate(db, R.id, {}, now)
+  for (const n of [1, 2, 3, 4]) await db.prepare(`INSERT INTO room_arena_blocks (room_id, block_id, number, title, image_key, first_seen_at) VALUES (?,?,?,?,?,?)`).bind(R.id, `b${n}`, n, null, `k${n}`, now).run()
+  const img = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'image', originalKey: 'o', clientKey: 'c'}, now)
+  const sk = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'sketch', originalKey: 'o', clientKey: 'c', updateId: u.id}, now)
+  const oimg = await S.addItem(db, O.id, {phaseId: (await S.listPhases(db, O.id))[0].id, kind: 'image', originalKey: 'o', clientKey: 'c'}, now)
+  await S.editUpdate(db, u.id, {board_json: JSON.stringify([{a: 3, big: true}, {i: img.number}, {a: 1}])})
+  check('board accepts arena and image refs', (await S.getUpdate(db, u.id)).board_json === JSON.stringify([{a: 3, big: true}, {i: img.number}, {a: 1}]))
+  check('board refuses a fourth big', await throws(() => S.editUpdate(db, u.id, {board_json: JSON.stringify([1, 2, 3, 4].map((a) => ({a, big: true})))})))
+  check("board refuses another room's item", await throws(() => S.editUpdate(db, u.id, {board_json: JSON.stringify([{i: oimg.number + 1000}])})) && await throws(() => S.editUpdate(db, u.id, {board_json: JSON.stringify([{a: 99}])})))
+  check('board refuses a sketch', await throws(() => S.editUpdate(db, u.id, {board_json: JSON.stringify([{i: sk.number}])})))
+}
 done()

@@ -126,6 +126,8 @@ CREATE TABLE IF NOT EXISTS room_updates (
   -- Blocks: this update's running order, copied from the room at creation and kept
   -- at publish; empty = dealt as before blocks existed.
   blocks_json TEXT NOT NULL DEFAULT '',
+  -- This update's mood board: ordered picks [{"a":<Are.na number>} | {"i":<item number>}, "big":true on up to 3].
+  board_json TEXT NOT NULL DEFAULT '[]',
   UNIQUE (room_id, number)
 );
 

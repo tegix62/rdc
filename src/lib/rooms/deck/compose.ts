@@ -15,8 +15,22 @@ import type {Cover, DecisionGroup, DeckRoom, DeckUpdate, Fit, Page, PieceKind, P
 
 const IMAGE_KINDS = new Set(['sketch', 'image']);
 
-/** The update's sketch set: its own sketches and images, or the room's Are.na board (anchors first). */
-export function tilesFor(u: DeckUpdate, room: DeckRoom): Tile[] {
+/** What the cover says: the update's own words, else Chris's note at the top of the room (2026-12-09). */
+export const coverWords = (u: DeckUpdate, room: DeckRoom): string[] => (u.words.length ? u.words : room.intro ? [room.intro] : []);
+
+/** This update's own mood board as tiles, the large ones first (spec 2026-12-09). */
+export function boardTiles(u: DeckUpdate): Tile[] {
+  const b = [...(u.board ?? []).filter((x) => x.big), ...(u.board ?? []).filter((x) => !x.big)];
+  return b.map((x) => ({key: `${u.number}:${x.label}`, label: x.label, number: x.number, src: x.src, ratio: x.ratio || 1, source: 'board' as const}));
+}
+
+/**
+ * The update's sketch set: its own sketches and images, or (older updates) the room's Are.na board, anchors first.
+ * which = 'board': the update's own mood board.
+ */
+export function tilesFor(u: DeckUpdate, room: DeckRoom, which: 'sketches' | 'board' = 'sketches'): Tile[] {
+  if (which === 'board') return boardTiles(u);
+  if (u.setSource === 'board' && u.board?.length) return boardTiles(u);
   if (u.setSource === 'board') {
     const b = [...room.board.filter((x) => x.anchor), ...room.board.filter((x) => !x.anchor)];
     return b.map((x) => ({key: `${u.number}:M${x.number}`, label: `M${x.number}`, number: x.number, src: x.src, ratio: 1, source: 'board' as const}));
@@ -326,7 +340,8 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
   const coverKey = `${n}:0`;
   const coverSeed = seedFor(layout, n, coverKey);
   // with a block list, the words ride the cover only when the list puts them first (wordsOnCover)
-  const cover = coverOf(blocks && (!wordsOnCover(blocks) || wordsTaken) ? {...u, words: []} : u, room, settings, coverSeed);
+  const ownWords = blocks && (!wordsOnCover(blocks) || wordsTaken) && u.words.length;
+  const cover = coverOf({...u, words: ownWords ? [] : coverWords(u, room)}, room, settings, coverSeed);
   const out: Page[] = [{type: 'cover', update: n, key: coverKey, seed: coverSeed, lay: [], tiles, cover}];
 
   // The order pieces are dealt in (spec 3; plan 2026-12-08 stage 2, Task 1), or the block list's (blocks spec, section 3).
@@ -538,6 +553,18 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
     out.splice(at, 0, mp);
     biOf.set(mp, setBi);
     mediaFollowsHand = true;
+  }
+  // The mood board block: its own pages, dealt as a set of its own and put where the running order puts the block.
+  const bb = blocks ? blocks.findIndex((b) => b.type === 'board') : -1;
+  if (bb >= 0 && u.board?.length) {
+    const solo: DeckUpdate = {...u, words: [], loom: null, quote: null, next: null, questions: [], asked: [], agreed: [], items: [], setSource: 'board', blocks: [{id: 'board', type: 'set'}], layout: null};
+    const made = compose(solo, {...room, files: [], ask: null}, settings, null, {last: false})
+      .filter((p) => p.type !== 'cover')
+      .map((p, i) => ({...p, key: `${n}:b${i}`}));
+    let at = 1;
+    for (let i = 1; i < out.length; i++) if ((biOf.get(out[i]) ?? -1) < bb) at = i + 1;
+    for (const pg of made) biOf.set(pg, bb);
+    out.splice(at, 0, ...made);
   }
   if (hand) {
     for (const use of hand.uses) {

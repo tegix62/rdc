@@ -27,13 +27,27 @@ for (let i = 0; i < 240; i++) {
 }
 const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
 
-const showWords = async () => { const b = page.getByRole('button', {name: /(Show|Hide) words and order/}); await b.waitFor(); if ((await b.innerText()).startsWith('Show')) await b.click() }
+const drawer = async (name) => { const b = page.locator('[data-drawer]').getByRole('button', {name: new RegExp('^' + name)}); await b.waitFor(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
+// a drawer panel reads afresh each time it opens: close it first if it is open
+const showWords = async () => {
+  const b = page.locator('[data-drawer]').getByRole('button', {name: /^Words and look/})
+  if ((await b.getAttribute('aria-expanded')) === 'true') await b.click()
+  await b.click()
+  await page.locator('[data-words]').waitFor()
+}
+/** Rearrange's "Start over from…" with a setup, confirmed */
+const startOver = async (label) => {
+  if (!(await page.locator('[data-rearrange]').evaluate((e) => e.open))) await page.locator('[data-rearrange] summary').click()
+  await page.getByLabel('Start from').selectOption({label})
+  await page.getByRole('button', {name: 'Replace', exact: true}).click()
+  await page.waitForTimeout(600)
+}
 await page.click('#bar [data-view="studio"]')
 await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
 await showWords()
 const panel = page.locator('[data-words]')
 const order = panel.locator('[data-room-order] [data-block]')
-check('the room’s running order is listed', (await order.count()) === 13, String(await order.count()))
+check('the room’s running order is listed', (await order.count()) === 14, String(await order.count()))
 
 // reorder the room's order: Next before the sketches
 await panel.locator('[data-room-order] [data-block][data-type="next"] [data-drag]').dragTo(panel.locator('[data-room-order] [data-block][data-type="set"]'))
@@ -42,30 +56,31 @@ const roomOrder = JSON.parse((await call(`/rooms/${hm.id}`)).room.order_json).ma
 check('the room’s order is saved', roomOrder.indexOf('next') < roomOrder.indexOf('set'), roomOrder.join(','))
 
 // a new update starts in that order
-const typesIn = () => page.locator('[data-composer] [data-block]').evaluateAll((els) => els.map((e) => e.getAttribute('data-type')))
-await page.getByRole('button', {name: 'New update'}).click()
+// the update's whole order, as saved (the screen lists only blocks with something to show)
+const typesIn = async () => { await page.waitForTimeout(400); const ups = await call(`/rooms/${hm.id}/updates`); const u = ups.reduce((a, b) => (a.number > b.number ? a : b)); return JSON.parse(u.blocks_json).map((b) => b.type) }
+await page.getByRole('button', {name: 'New update', exact: true}).click()
+await page.waitForTimeout(800)
 await page.waitForSelector('[data-composer]')
 const first = await typesIn()
 check('a new update starts in the room’s order', first.indexOf('next') < first.indexOf('set'), first.join(','))
 
 // a setup saved from an update, and a second update started from it
-await page.locator('[data-composer] [data-block][data-type="media"] [data-open]').click()
-await page.locator('[data-composer] [data-block][data-type="media"]').getByRole('button', {name: 'Remove'}).click()
+await page.locator('[data-rearrange] summary').click()
+await page.locator('[data-composer] [data-block][data-type="progress"] [data-open]').click()
+await page.locator('[data-composer] [data-block][data-type="progress"]').getByRole('button', {name: 'Remove'}).click()
 await page.getByRole('button', {name: 'Remove', exact: true}).first().click({timeout: 1500}).catch(() => {})
 await page.waitForTimeout(400)
 await page.getByRole('button', {name: 'Save as setup'}).click()
-await page.locator('form').getByRole('textbox').fill('No media')
+await page.locator('form').getByRole('textbox').fill('No progress')
 await page.getByRole('button', {name: 'OK', exact: true}).click()
 await page.waitForTimeout(500)
-await page.getByRole('button', {name: 'Back to room'}).click()
 await showWords()
-check('the setup is listed in the panel', (await page.locator('[data-words] [data-setup]').filter({hasText: 'No media'}).count()) === 1)
-await page.getByLabel('Start new update from').selectOption({label: 'No media'})
-await page.getByRole('button', {name: 'New update'}).click()
-await page.waitForSelector('[data-composer]')
+check('the setup is listed in the panel', (await page.locator('[data-words] [data-setup]').filter({hasText: 'No progress'}).count()) === 1)
+await page.getByRole('button', {name: 'New update', exact: true}).click()
+await page.waitForTimeout(800)
+await startOver('No progress')
 const second = await typesIn()
-check('a second update starts from the setup', !second.includes('media') && second.includes('set'), second.join(','))
-await page.getByRole('button', {name: 'Back to room'}).click()
+check('a second update can start over from the setup', !second.includes('progress') && second.includes('set'), second.join(','))
 
 // a new setup, edited in place
 await showWords()
@@ -73,14 +88,15 @@ await page.getByRole('button', {name: 'New setup'}).click()
 await page.locator('form').getByRole('textbox').fill('Plain')
 await page.getByRole('button', {name: 'OK', exact: true}).click()
 await page.waitForTimeout(500)
-check('New setup keeps the room’s order under its name', (await call('/templates/Brand%20identity/setups')).some((s) => s.name === 'Plain' && s.blocks.length === 13))
+check('New setup keeps the room’s order under its name', (await call('/templates/Brand%20identity/setups')).some((s) => s.name === 'Plain' && s.blocks.length === 14))
 
-// phases: add one, remove it; a used one gives its reason
-await page.getByRole('button', {name: 'Add phase', exact: true}).click()
+// stages (in Room details): add one, remove it; a used one gives its reason
+await drawer('Room details')
+await page.getByRole('button', {name: 'Add stage', exact: true}).click()
 await page.locator('form').getByRole('textbox').fill('Extra phase')
 await page.getByRole('button', {name: 'OK', exact: true}).click()
 await page.waitForTimeout(500)
-const phaseRow = (n) => page.locator('[data-words] [data-phase]').filter({hasText: n})
+const phaseRow = (n) => page.locator('[data-drawer] [data-stage]').filter({hasText: n})
 check('a phase is added', (await phaseRow('Extra phase').count()) === 1)
 await phaseRow('Extra phase').getByRole('button', {name: 'Remove'}).click()
 await page.getByRole('button', {name: 'Remove', exact: true}).first().click()
@@ -93,6 +109,7 @@ check('a phase in use says why it stays', await page.getByText(/cannot be remove
 await page.getByRole('button', {name: 'Dismiss'}).click()
 
 // a chrome word reaches the client's page
+await showWords()
 const menu = page.locator('[data-words] [data-wording="menu"]')
 await menu.getByLabel('Menu', {exact: true}).fill('Index')
 await menu.getByLabel('Menu', {exact: true}).blur()

@@ -96,7 +96,10 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       }
       if (m === 'POST') {
         const b = await body();
-        return json(200, await S.createRoom(db, {slug: b.slug, company: b.company, templateName: b.templateName || 'Brand identity', status: b.status}, now));
+        const made = await S.createRoom(db, {slug: b.slug, company: b.company, templateName: b.templateName || 'Brand identity', status: b.status}, now);
+        // A room opens on its first update, already drafted (spec 2026-12-09).
+        const first = await S.createUpdate(db, made.id, {}, now);
+        return json(200, {...made, firstUpdateId: first.id});
       }
     }
     if (p[0] === 'rooms' && p.length >= 2) {
@@ -252,6 +255,14 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         await S.publishUpdate(db, u.id, now);
         return json(200, await S.getUpdate(db, u.id));
       }
+    }
+    if (p[0] === 'updates' && p[2] === 'items' && p[3] === 'order' && m === 'POST') {
+      await S.reorderUpdateItems(db, id(p[1]), (await body()).itemIds || []);
+      return json(200, {ok: true});
+    }
+    if (p[0] === 'notes' && p[2] === 'answer' && m === 'POST') {
+      await S.recordAnswer(db, id(p[1]), (await body()).answer ?? null, now);
+      return json(200, {ok: true});
     }
     if (p[0] === 'items' && p[2] === 'update' && m === 'POST') {
       await S.setItemUpdate(db, id(p[1]), (await body()).updateId ?? null);

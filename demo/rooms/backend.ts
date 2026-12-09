@@ -121,6 +121,17 @@ export async function moodUrl(seed: number) {
 
 const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 
+/** A room comes with Update 1 drafted (spec 2026-12-09): the seed's first update fills that one in, later ones are new. */
+const firstUsed = new Set<number>()
+async function seedUpdate(room: {id: number; firstUpdateId?: number}, body: {phaseId: number; dateLabel?: string}) {
+  if (room.firstUpdateId && !firstUsed.has(room.id)) {
+    firstUsed.add(room.id)
+    await admin(`/updates/${room.firstUpdateId}`, {method: 'PATCH', json: {phase_id: body.phaseId, ...(body.dateLabel ? {date_label: body.dateLabel} : {})}})
+    return admin(`/rooms/${room.id}/updates`).then((us: any[]) => us.find((u) => u.id === room.firstUpdateId))
+  }
+  return admin(`/rooms/${room.id}/updates`, {method: 'POST', json: body})
+}
+
 async function admin(path: string, init: RequestInit & {json?: unknown} = {}) {
   const {json, ...rest} = init
   const r = await demoFetch(ADMIN + path, {...rest, ...(json !== undefined ? {body: JSON.stringify(json), headers: {'Content-Type': 'application/json'}} : {})})
@@ -204,7 +215,7 @@ export async function start(progress: (t: string) => void) {
   const sfull = await admin(`/rooms/${sc.id}`)
   await admin(`/rooms/${sc.id}/arena/anchors`, {method: 'POST', json: {blockIds: sfull.board.filter((b: any) => [2, 5, 9].includes(b.number)).map((b: any) => b.block_id)}})
   // Room decks: one published update, the rough sketches, so the deck has something to draw.
-  const su = await admin(`/rooms/${sc.id}/updates`, {method: 'POST', json: {phaseId: sp[1].id, dateLabel: 'Placeholder date'}})
+  const su = await seedUpdate(sc, {phaseId: sp[1].id, dateLabel: 'Placeholder date'})
   for (const it of sfull.items.filter((i: any) => i.phase_id === sp[1].id && i.kind === 'sketch')) await admin(`/items/${it.id}/update`, {method: 'POST', json: {updateId: su.id}})
   await admin(`/updates/${su.id}`, {method: 'PATCH', json: {words: 'Placeholder: what this round of rough sketches explores.', next: 'Placeholder: what happens next.'}})
   await admin(`/updates/${su.id}/publish`, {method: 'POST', json: {}})
@@ -239,7 +250,7 @@ export async function start(progress: (t: string) => void) {
   await admin(`/rooms/${hm.id}/arena/refresh`, {method: 'POST', json: {}})
   full = await admin(`/rooms/${hm.id}`)
   await admin(`/rooms/${hm.id}/arena/anchors`, {method: 'POST', json: {blockIds: full.board.filter((b: any) => [3, 7, 12].includes(b.number)).map((b: any) => b.block_id)}})
-  const u1 = await post(`/rooms/${hm.id}/updates`, {phaseId: p1.id, dateLabel: 'Nov 18'})
+  const u1 = await seedUpdate(hm, {phaseId: p1.id, dateLabel: 'Nov 18'})
   await admin(`/updates/${u1.id}`, {method: 'PATCH', json: {
     set_source: 'board',
     words: 'On our call you said: honest, warm, like an old 1950s coffee counter. Not cute.\n\nThese are pictures I collected to match that. Tap the ones that feel like you.',
@@ -251,7 +262,7 @@ export async function start(progress: (t: string) => void) {
 
   // Update 2: the first sketches.
   await post(`/rooms/${hm.id}/phases/${p2.id}/current`, {})
-  const u2 = await post(`/rooms/${hm.id}/updates`, {phaseId: p2.id, dateLabel: 'Dec 4'})
+  const u2 = await seedUpdate(hm, {phaseId: p2.id, dateLabel: 'Dec 4'})
   for (let i = 1; i <= 20; i++) { progress(`Watermarking sketch ${i}…`); await upload(hm.id, p2.id, 'sketch', await sketchFile(i), {updateId: String(u2.id)}) }
   const loom = await upload(hm.id, p2.id, 'loom', undefined, {url: 'https://www.loom.com/share/0123456789abcdef0123456789abcdef', caption: 'A 6-minute video of me walking you through them', updateId: String(u2.id)})
   const agreed = await note({kind: 'decision', source: 'text', body: 'The name will be hand-drawn. A simpler font is used only when it is very small.', phaseId: p2.id, updateId: u2.id})
@@ -293,11 +304,11 @@ export async function start(progress: (t: string) => void) {
   for (const ph of gp.slice(1)) await admin(`/rooms/${gm.id}/phases/${ph.id}/current`, {method: 'POST', json: {}})
   await admin(`/rooms/${gm.id}/notes`, {method: 'POST', json: {kind: 'decision', source: 'email', body: 'Final: badge in oxblood, mark in black.'}})
   // Room decks: two published updates (sketches, then the handoff) for the closed room to keep.
-  const gu = await post(`/rooms/${gm.id}/updates`, {phaseId: gp[1].id, dateLabel: 'Oct 2'})
+  const gu = await seedUpdate(gm, {phaseId: gp[1].id, dateLabel: 'Oct 2'})
   for (const it of (await admin(`/rooms/${gm.id}`)).items.filter((i: any) => i.kind === 'sketch')) await post(`/items/${it.id}/update`, {updateId: gu.id})
   await admin(`/updates/${gu.id}`, {method: 'PATCH', json: {words: 'Four rough sketches to start.', next: 'You pick one. I refine it.'}})
   await post(`/updates/${gu.id}/publish`, {})
-  const gd = await post(`/rooms/${gm.id}/updates`, {phaseId: last.id, dateLabel: 'Nov 20'})
+  const gd = await seedUpdate(gm, {phaseId: last.id, dateLabel: 'Nov 20'})
   await admin(`/updates/${gd.id}`, {method: 'PATCH', json: {words: 'That’s a wrap. Your final files are here.'}})
   await post(`/updates/${gd.id}/publish`, {})
   await admin(`/rooms/${gm.id}/status`, {method: 'POST', json: {status: 'closed'}})

@@ -49,7 +49,7 @@ const phases = JSON.parse((await db.prepare(`SELECT phases_json FROM room_templa
 check('Brand identity uses the plain phase names', phases.join('|') === 'Moodboard & discovery|Rough sketches|Choosing a direction|First designs|Refining|Final artwork|Delivery')
 
 const OLD = readFileSync(new URL('./fixtures/rooms-2026-12-03.sql', import.meta.url), 'utf8')
-const UP = readFileSync(new URL('../db/rooms-2026-12-08-decks.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-08-blocks.sql', import.meta.url), 'utf8')
+const UP = readFileSync(new URL('../db/rooms-2026-12-08-decks.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-08-blocks.sql', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../db/rooms-2026-12-09-one-screen.sql', import.meta.url), 'utf8')
 const fresh = fakeD1()
 const old = fakeD1(OLD + '\n' + UP)
 const tables = (await fresh.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).all()).results.map((r) => r.name)
@@ -60,4 +60,16 @@ const oldPh = JSON.parse(await old.prepare(`SELECT phases_json FROM room_templat
 check('upgrade renames the untouched default phases', oldPh[2] === 'Choosing a direction')
 const custom = fakeD1(OLD + `\nUPDATE room_templates SET phases_json = '["Mine"]' WHERE name = 'Brand identity';\n` + UP)
 check('upgrade keeps phases Chris already changed', (await custom.prepare(`SELECT phases_json FROM room_templates WHERE name='Brand identity'`).first('phases_json')) === '["Mine"]')
+// ---- One update screen (2026-12-09): per-update mood board, pitch retired ----
+check('room_updates has board_json', await has('room_updates', ['board_json']))
+{
+  const old = fakeD1(ROOMS_SQL.replace(/\n\s*board_json[^\n]*/, ''))
+  const oc = async (t) => (await old.prepare(`SELECT name FROM pragma_table_info('${t}')`).all()).results.map((r) => r.name)
+  await old.prepare(`INSERT INTO rooms (slug, company, status, created_at) VALUES ('p','P','pitch',?)`).bind(now).run()
+  await old.prepare(`INSERT INTO room_phases (room_id, name, position, status) VALUES (1,'A',0,'upcoming'),(1,'B',1,'upcoming')`).run()
+  old.exec(readFileSync(new URL('../db/rooms-2026-12-09-one-screen.sql', import.meta.url), 'utf8'))
+  const st = await old.prepare(`SELECT status FROM rooms WHERE slug='p'`).first('status')
+  const ps = (await old.prepare(`SELECT status FROM room_phases WHERE room_id=1 ORDER BY position`).all()).results.map((r) => r.status).join()
+  check('migration adds board_json, turns pitch rooms active with stage 1 current', (await oc('room_updates')).includes('board_json') && st === 'active' && ps === 'current,upcoming', `${st} ${ps}`)
+}
 done()

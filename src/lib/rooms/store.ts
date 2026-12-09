@@ -58,7 +58,7 @@ export async function createRoom(
 ): Promise<Room> {
   if (!isValidSlug(input.slug)) fail(`invalid slug: ${input.slug}`);
   if (!input.company?.trim()) fail('company is required');
-  const status = input.status ?? 'pitch';
+  const status = input.status ?? 'active';
   const tpl = await db.prepare('SELECT id, phases_json, order_json FROM room_templates WHERE name = ?').bind(input.templateName).first();
   if (!tpl) fail(`unknown template: ${input.templateName}`);
   const room = await db
@@ -105,6 +105,7 @@ export async function updateRoom(db: D1Like, id: number, patch: Partial<RoomEdit
 
 export async function setRoomStatus(db: D1Like, id: number, status: RoomStatus, now: string): Promise<void> {
   if (!STATUSES.includes(status)) fail(`invalid status: ${status}`);
+  if (status === 'pitch') fail('pitch is retired');
   await db
     .prepare(`UPDATE rooms SET status = ?, closed_at = CASE WHEN ? = 'closed' THEN ? ELSE closed_at END WHERE id = ?`)
     .bind(status, status, now, id)
@@ -474,10 +475,21 @@ async function updateInRoom(db: D1Like, updateId: number, roomId: number): Promi
   if (!u) fail('update is not in this room');
 }
 
-export async function createUpdate(db: D1Like, roomId: number, input: {phaseId: number; dateLabel?: string; blocks?: unknown; hand?: unknown}, now: string): Promise<Update> {
-  // the update's running order: a setup's if given, else the room's own, else the default for the room's status
+export async function createUpdate(db: D1Like, roomId: number, input: {phaseId?: number; dateLabel?: string; blocks?: unknown; hand?: unknown}, now: string): Promise<Update> {
+  // A new update starts from the last one: its stage, its order, its look and its mood board (spec 2026-12-09).
+  // Never its layout, words, Loom, sketches or questions.
+  const prev = await db.prepare('SELECT * FROM room_updates WHERE room_id = ? ORDER BY number DESC LIMIT 1').bind(roomId).first<Update>();
+  if (input.phaseId == null) {
+    input = {...input, phaseId: prev?.phase_id ?? (await db.prepare('SELECT id FROM room_phases WHERE room_id = ? ORDER BY position LIMIT 1').bind(roomId).first<{id: number}>())?.id};
+    if (input.phaseId == null) fail('this room has no stages');
+  }
+  // the update's running order: a setup's if given, else the room's own ("Use this layout for future updates"),
+  // else the last update's, else the default for the room's status
   let blocksJson: string;
-  if (input.blocks !== undefined) {
+  const roomOrder = input.blocks === undefined ? parseBlocks((await getRoom(db, roomId))?.order_json) : null;
+  if (input.blocks === undefined && !roomOrder && prev?.blocks_json) {
+    blocksJson = prev.blocks_json;
+  } else if (input.blocks !== undefined) {
     try {
       blocksJson = validateBlocks(JSON.stringify(input.blocks));
     } catch (e: any) {
@@ -502,10 +514,10 @@ export async function createUpdate(db: D1Like, roomId: number, input: {phaseId: 
   const [ins] = await db.batch([
     db
       .prepare(
-        `INSERT INTO room_updates (room_id, phase_id, number, date_label, created_at, blocks_json)
-         VALUES (?, ?, (SELECT next_update_number FROM rooms WHERE id = ?), ?, ?, ?) RETURNING *`,
+        `INSERT INTO room_updates (room_id, phase_id, number, date_label, created_at, blocks_json, settings_json, board_json)
+         VALUES (?, ?, (SELECT next_update_number FROM rooms WHERE id = ?), ?, ?, ?, ?, ?) RETURNING *`,
       )
-      .bind(roomId, input.phaseId, roomId, input.dateLabel?.trim() || null, now, blocksJson!),
+      .bind(roomId, input.phaseId, roomId, input.dateLabel?.trim() || null, now, blocksJson!, prev?.settings_json ?? '{}', prev?.board_json ?? '[]'),
     db.prepare('UPDATE rooms SET next_update_number = next_update_number + 1 WHERE id = ?').bind(roomId),
   ]);
   const made = ins.results![0] as Update;
@@ -524,7 +536,7 @@ export const listUpdates = async (db: D1Like, roomId: number, opts: {publishedOn
     .bind(roomId)
     .all<Update>()).results;
 
-export const UPDATE_EDITABLE = ['phase_id', 'date_label', 'words', 'next', 'loom_item_id', 'quote_note_id', 'set_source', 'settings_json', 'layout_json', 'blocks_json'] as const;
+export const UPDATE_EDITABLE = ['phase_id', 'date_label', 'words', 'next', 'loom_item_id', 'quote_note_id', 'set_source', 'settings_json', 'layout_json', 'blocks_json', 'board_json'] as const;
 
 export async function editUpdate(db: D1Like, updateId: number, patch: Partial<Record<(typeof UPDATE_EDITABLE)[number], any>>): Promise<void> {
   const u = await getUpdate(db, updateId);
@@ -546,6 +558,7 @@ export async function editUpdate(db: D1Like, updateId: number, patch: Partial<Re
   if ('settings_json' in out) out.settings_json = validateDeck(String(out.settings_json), {partial: true});
   if ('layout_json' in out) out.layout_json = out.layout_json === '{}' ? '{}' : validateLayout(String(out.layout_json));
   if ('blocks_json' in out) out.blocks_json = out.blocks_json === '' ? '' : validateBlocks(String(out.blocks_json));
+  if ('board_json' in out) out.board_json = await validateBoard(db, u.room_id, String(out.board_json));
   for (const k of ['date_label', 'words', 'next'] as const) if (k in out) out[k] = out[k] == null ? null : String(out[k]).trim() || null;
   const keys = Object.keys(out);
   if (!keys.length) return;
@@ -569,6 +582,74 @@ export async function publishUpdate(db: D1Like, updateId: number, now: string): 
     .prepare(`UPDATE room_updates SET status = 'published', published_at = COALESCE(published_at, ?), date_label = COALESCE(date_label, ?) WHERE id = ?`)
     .bind(now, shortDate(now), updateId)
     .run();
+  await syncProgress(db, u.room_id, now);
+}
+
+/**
+ * Progress follows Send (spec 2026-12-09): the sent update with the highest number decides the current stage.
+ * Earlier stages are done, later ones upcoming. Re-sending an older update changes nothing.
+ */
+export async function syncProgress(db: D1Like, roomId: number, now: string): Promise<void> {
+  const latest = await db
+    .prepare(`SELECT p.position FROM room_updates u JOIN room_phases p ON p.id = u.phase_id WHERE u.room_id = ? AND u.status = 'published' ORDER BY u.number DESC LIMIT 1`)
+    .bind(roomId)
+    .first<{position: number}>();
+  if (!latest) return;
+  const at = latest.position;
+  await db.batch([
+    db.prepare(`UPDATE room_phases SET status = 'done', started_at = COALESCE(started_at, ?), ended_at = COALESCE(ended_at, ?) WHERE room_id = ? AND position < ?`).bind(now, now, roomId, at),
+    db.prepare(`UPDATE room_phases SET status = 'current', started_at = COALESCE(started_at, ?), ended_at = NULL WHERE room_id = ? AND position = ?`).bind(now, roomId, at),
+    db.prepare(`UPDATE room_phases SET status = 'upcoming', started_at = NULL, ended_at = NULL WHERE room_id = ? AND position > ?`).bind(roomId, at),
+  ]);
+}
+
+/** A draft's sketches in a new order: the same numbers, handed out again in that order. A sent update keeps its numbers. */
+export async function reorderUpdateItems(db: D1Like, updateId: number, itemIds: number[]): Promise<void> {
+  const u = await getUpdate(db, updateId);
+  if (!u) fail('no such update');
+  if (u.status === 'published') fail('a sent update keeps its numbers');
+  const rows = (await db.prepare(`SELECT id, number FROM room_items WHERE update_id = ? AND kind = 'sketch' AND deleted = 0 ORDER BY number`).bind(updateId).all<{id: number; number: number}>()).results;
+  const ids = new Set(rows.map((r) => r.id));
+  if (itemIds.length !== rows.length || new Set(itemIds).size !== itemIds.length || !itemIds.every((i) => ids.has(i))) fail("the order must name each of this update's sketches once");
+  const nums = rows.map((r) => r.number);
+  // Through negative numbers first, so UNIQUE(room_id, number) never sees two items with one number.
+  await db.batch([
+    ...itemIds.map((id, k) => db.prepare('UPDATE room_items SET number = ? WHERE id = ?').bind(-1 - k, id)),
+    ...itemIds.map((id, k) => db.prepare('UPDATE room_items SET number = ? WHERE id = ?').bind(nums[k], id)),
+  ]);
+}
+
+/** Chris records an answer that came by text, email or call; the room then shows the question answered. */
+export async function recordAnswer(db: D1Like, noteId: number, answer: 'yes' | 'no' | null, now: string): Promise<void> {
+  if (answer !== null && answer !== 'yes' && answer !== 'no') fail('answer is yes, no or null');
+  const n = await db.prepare('SELECT is_question FROM room_notes WHERE id = ?').bind(noteId).first<{is_question: number}>();
+  if (!n) fail('no such note');
+  if (!n.is_question) fail('only a question takes an answer');
+  await db
+    .prepare('UPDATE room_notes SET answer = ?, answered_by_person_id = NULL, answered_at = ? WHERE id = ?')
+    .bind(answer, answer === null ? null : now, noteId)
+    .run();
+}
+
+/** An update's mood board: ordered picks of Are.na pieces ({a}) and dropped images ({i}), up to 3 shown large. */
+export async function validateBoard(db: D1Like, roomId: number, raw: string): Promise<string> {
+  let v: unknown;
+  try { v = JSON.parse(raw); } catch { fail('the mood board is not readable'); }
+  if (!Array.isArray(v)) fail('the mood board must be a list');
+  if (v.length > 200) fail('a mood board holds at most 200 pieces');
+  const out: {a?: number; i?: number; big?: true}[] = [];
+  const seen = new Set<string>();
+  for (const e of v as any[]) {
+    const isA = e && Number.isInteger(e.a) && e.i === undefined;
+    const isI = e && Number.isInteger(e.i) && e.a === undefined;
+    if (!isA && !isI) fail('each mood board piece is an Are.na piece or a dropped image');
+    const key = isA ? `a${e.a}` : `i${e.i}`;
+    if (seen.has(key)) fail('a piece is on the mood board twice');
+    seen.add(key);
+    out.push(isA ? {a: e.a, ...(e.big ? {big: true as const} : {})} : {i: e.i, ...(e.big ? {big: true as const} : {})});
+  }
+  if (out.filter((e) => e.big).length > 3) fail('three pieces at most can be shown large');
+  return JSON.stringify(out);
 }
 
 async function setOwner(db: D1Like, table: 'room_items' | 'room_notes', id: number, updateId: number | null): Promise<void> {

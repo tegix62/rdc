@@ -136,7 +136,7 @@ check('unknown route -> 404', (await call('/nope', {token: T})).status === 404)
 // ---- Room decks ----
 const cu = await call(`/rooms/${room.id}/updates`, {token: T, method: 'POST', body: {phaseId: phases[1].id, dateLabel: 'Dec 4'}})
 const upd = await cu.json()
-check('create an update', cu.status === 200 && upd.number === 1 && upd.status === 'draft')
+check('create an update', cu.status === 200 && upd.number === 2 && upd.status === 'draft')
 check('create update with a foreign phase -> 400', (await call(`/rooms/${room.id}/updates`, {token: T, method: 'POST', body: {phaseId: 99999}})).status === 400)
 const ed = await call(`/updates/${upd.id}`, {token: T, method: 'PATCH', body: {words: 'Here are my first sketches.', next: 'Pick up to 3.'}})
 check('edit an update', ed.status === 200 && (await S.getUpdate(db, upd.id)).words === 'Here are my first sketches.')
@@ -145,7 +145,7 @@ check('PATCH a missing update -> 404', (await call('/updates/99999', {token: T, 
 check('publish', (await call(`/updates/${upd.id}/publish`, {token: T, method: 'POST'})).status === 200 && (await S.getUpdate(db, upd.id)).status === 'published')
 await call(`/rooms/${room.id}/updates`, {token: T, method: 'POST', body: {phaseId: phases[1].id}})
 const all = await (await call(`/rooms/${room.id}/updates`, {token: T})).json()
-check('list updates incl. drafts', all.map((u) => `${u.number}${u.status[0]}`).join() === '1p,2d')
+check('list updates incl. drafts', all.map((u) => `${u.number}${u.status[0]}`).join() === '1d,2p,3d')
 const fd3 = new FormData()
 fd3.set('kind', 'sketch'); fd3.set('phaseId', String(phases[1].id)); fd3.set('updateId', String(upd.id)); fd3.set('width', '1600'); fd3.set('height', '1200')
 fd3.set('original', new File(['O'], 'a.png', {type: 'image/png'})); fd3.set('client', new File(['C'], 'a.jpg', {type: 'image/jpeg'}))
@@ -204,4 +204,19 @@ const extra = await (await call(`/rooms/${room.id}/phases`, {token: T, method: '
 check('DELETE an unused phase', (await call(`/phases/${extra.id}`, {token: T, method: 'DELETE'})).status === 200)
 check('DELETE a phase an update uses -> 400', (await call(`/phases/${phases[1].id}`, {token: T, method: 'DELETE'})).status === 400)
 check('phase and template routes need the Studio origin', (await call(`/phases/${phases[0].id}`, {token: T, method: 'DELETE', origin: 'https://evil.example'})).status === 403)
+// ---- one update screen (plan 2026-12-09, Task 3) ----
+{
+  const made = await (await call('/rooms', {token: T, method: 'POST', body: {slug: 'one-screen', company: 'One Screen', templateName: 'Brand identity'}})).json()
+  const ups = await (await call(`/rooms/${made.id}/updates`, {token: T})).json()
+  check('a new room comes with Update 1 drafted', made.status === 'active' && ups.length === 1 && ups[0].id === made.firstUpdateId && ups[0].status === 'draft')
+  const ph = await S.listPhases(db, made.id)
+  const items = []
+  for (let k = 0; k < 2; k++) items.push(await S.addItem(db, made.id, {phaseId: ph[0].id, kind: 'sketch', originalKey: 'o', clientKey: 'c', updateId: made.firstUpdateId}, new Date().toISOString()))
+  const r = await call(`/updates/${made.firstUpdateId}/items/order`, {token: T, method: 'POST', body: {itemIds: [items[1].id, items[0].id]}})
+  check('POST /updates/:id/items/order reorders', r.status === 200 && (await S.getItem(db, items[1].id)).number === items[0].number)
+  const q = await S.addNote(db, made.id, {kind: 'decision', source: 'page', body: 'Q?', isQuestion: true, updateId: made.firstUpdateId}, new Date().toISOString())
+  const a = await call(`/notes/${q.id}/answer`, {token: T, method: 'POST', body: {answer: 'no'}})
+  check('POST /notes/:id/answer logs the answer', a.status === 200 && (await S.listNotes(db, made.id)).find((n) => n.id === q.id).answer === 'no')
+  check('pitch status -> 400', (await call(`/rooms/${made.id}/status`, {token: T, method: 'POST', body: {status: 'pitch'}})).status === 400)
+}
 done()

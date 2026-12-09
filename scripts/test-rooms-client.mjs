@@ -123,7 +123,7 @@ check('POST picks on a visible item', (await call('/for/halfmoon-coffee/picks', 
 check('POST picks on an upcoming item -> 404', (await call('/for/halfmoon-coffee/picks', {cookie, method: 'POST', body: {number: upcoming.number}})).status === 404)
 
 // ---- Room decks: Yes / No answers, updates in room.json ----
-const upd = await S.createUpdate(db, A.id, {phaseId: phases[0].id}, now)
+const upd = await S.createUpdate(db, A.id, {phaseId: phases[6].id}, now)
 const draftUpd = await S.createUpdate(db, A.id, {phaseId: phases[0].id}, now)
 const question = await S.addNote(db, A.id, {kind: 'decision', source: 'call', body: 'Should the half-moon be its own separate badge, apart from the name?', isQuestion: true, updateId: upd.id}, now)
 const draftQ = await S.addNote(db, A.id, {kind: 'decision', source: 'call', body: 'Draft question?', isQuestion: true, updateId: draftUpd.id}, now)

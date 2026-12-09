@@ -44,4 +44,10 @@ check('addPhase, renamePhase, reorderPhases', re[0].name === 'Bonus round')
 await S.updateRoom(db, r.id, {intro: 'Hello', scope_revisions: 'Two rounds'})
 check('updateRoom patches editable fields', (await S.getRoomBySlug(db, 'halfmoon-coffee')).intro === 'Hello')
 check('updateRoom refuses unknown fields', await throws(() => S.updateRoom(db, r.id, {next_number: 1})))
+{
+  const nr = await S.createRoom(db, {slug: 'starts-active', company: 'Starts', templateName: 'Brand identity'}, '2026-12-09T10:00:00Z')
+  const nph = await S.listPhases(db, nr.id)
+  check('new rooms start active with stage 1 current', nr.status === 'active' && nph[0].status === 'current')
+  check('pitch is refused', await throws(() => S.setRoomStatus(db, nr.id, 'pitch', '2026-12-09T10:00:00Z')))
+}
 done()

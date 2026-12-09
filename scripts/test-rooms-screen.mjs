@@ -76,16 +76,22 @@ const sent = await page.evaluate(() => window.__sent)
 check('dropping 40 sketches numbers them in filename order', nums.length === 40 && nums.every((n, i) => i === 0 || n === nums[i - 1] + 1) && sent.join() === forty.slice().reverse().join(), sent.slice(0, 4).join(','))
 check('and shows them in the preview', (await rail.locator('[data-tile]').count()) >= 40, String(await rail.locator('[data-tile]').count()))
 
-// a failed upload is named, and the rest still land
+// a failed sketch stops the run (so numbers stay in filename order), names what did not go, and a retry carries on in order
 await page.evaluate(() => {
   const real = window.fetch
   let n = 0
   window.fetch = (u, init) => (String(u).endsWith('/items') && init?.method === 'POST' && ++n === 2 ? Promise.resolve(new Response('{"error":"disk full"}', {status: 500})) : real(u, init))
 })
 await dropPictures('[data-sketch-drop]', ['t1.png', 't2.png', 't3.png', 't4.png', 't5.png'])
-await page.waitForFunction(() => document.querySelectorAll('[data-sketch-grid] [data-sketch]').length === 44, null, {timeout: 60000})
+await page.waitForFunction(() => document.querySelectorAll('[data-sketch-grid] [data-sketch]').length === 41, null, {timeout: 60000})
 await settle()
-check('a failed upload is named and the rest still land', await page.getByText(/t2\.png/).first().isVisible() && (await page.locator('[data-sketch-grid] [data-sketch]').count()) === 44)
+const stopped = await page.locator('[data-upload-problem]').first().innerText().catch(() => '')
+check('a failed sketch stops the run and names it, and how many were not sent', /t2\.png/.test(stopped) && /3/.test(stopped) && (await page.locator('[data-sketch-grid] [data-sketch]').count()) === 41, stopped)
+await dropPictures('[data-sketch-drop]', ['t2.png', 't3.png', 't4.png', 't5.png'])
+await page.waitForFunction(() => document.querySelectorAll('[data-sketch-grid] [data-sketch]').length === 45, null, {timeout: 60000})
+await settle()
+const numsAfter = await page.locator('[data-sketch-grid] [data-sketch]').evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-number'))))
+check('retrying the rest keeps the numbers in filename order', numsAfter.every((n, i) => i === 0 || n === numsAfter[i - 1] + 1), numsAfter.slice(-6).join())
 
 // Loom
 await page.getByLabel('Loom link').fill('https://www.loom.com/share/0123456789abcdef0123456789abcdef')
@@ -97,6 +103,15 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
 await page.getByRole('button', {name: /^Mood board/}).click().catch(() => {})
 await dropPictures('[data-board-drop]', ['mood-a.png'])
 await page.waitForFunction(() => [...document.querySelectorAll('[data-pool] [data-piece-key]')].some((e) => e.getAttribute('data-piece-key').startsWith('i')), null, {timeout: 30000})
+// a file that is not a picture is named, not skipped without a word
+await page.evaluate(() => {
+  const dt = new DataTransfer()
+  dt.items.add(new File(['x'], 'brief.pdf', {type: 'application/pdf'}))
+  document.querySelector('[data-board-drop]').dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true, cancelable: true}))
+})
+await settle(500)
+check('a PDF dropped on the mood board is named as skipped', /brief\.pdf/.test(await page.locator('[data-upload-problem]').last().innerText().catch(() => '')))
+
 const pool = page.locator('[data-pool] [data-piece-key]')
 const keys = await pool.evaluateAll((els) => els.map((e) => e.getAttribute('data-piece-key')))
 const aKeys = keys.filter((k) => k.startsWith('a')).slice(0, 2)
@@ -241,6 +256,38 @@ check('and brings in all 300 pieces', pieces === 300, String(pieces))
 await settle(900)
 const loaded = await page.locator('[data-pool] img').count()
 check('only the thumbnails in view load', loaded > 0 && loaded < 150, String(loaded))
+
+// removing a sketch from a sent update says the client sees it at once (final review)
+await page.locator('[data-sketch-drop]').scrollIntoViewIfNeeded()
+await dropPictures('[data-sketch-drop]', ['p1.png'])
+await page.waitForSelector('[data-sketch-grid] [data-sketch]', {timeout: 30000})
+await page.getByRole('button', {name: 'Send to client'}).click()
+await page.getByRole('button', {name: 'Send', exact: true}).click()
+await page.getByText(/^Sent /).first().waitFor({timeout: 15000})
+await page.locator('[data-sketch-grid] button[aria-label^="Remove sketch"]').first().click()
+await settle(500)
+check('removing a sketch from a sent update says the client sees it at once', await page.getByText(/client sees (it|the change) at once|sees it at once/i).first().isVisible())
+await page.getByRole('button', {name: 'Cancel'}).click()
+
+// adding the person works but sending fails: trying again must not add them twice (final review)
+await page.getByRole('button', {name: 'New room'}).click()
+await page.getByPlaceholder('Halfmoon Coffee').fill('Tart Co')
+await page.getByRole('button', {name: 'Make room'}).click()
+await page.waitForSelector('[data-composer]', {timeout: 20000})
+await page.evaluate(() => {
+  const real = window.fetch
+  let failed = false
+  window.fetch = (u, init) => (!failed && /\/updates\/\d+\/publish$/.test(String(u)) && init?.method === 'POST' && (failed = true) ? Promise.resolve(new Response('{"error":"try again"}', {status: 500})) : real(u, init))
+})
+await page.getByRole('button', {name: 'Send to client'}).click()
+await page.getByLabel('Their name').fill('Rae')
+await page.getByRole('button', {name: 'Add and send'}).click()
+await settle(1200)
+await page.getByRole('button', {name: 'Add and send'}).click()
+await page.locator('[data-new-link] input').waitFor({timeout: 10000})
+const tart = (await call('/rooms')).find((r) => r.slug === 'tart-co')
+const tartFull = await call(`/rooms/${tart.id}`)
+check('adding then failing to send leaves one Rae, not two', tartFull.people.filter((x) => x.name === 'Rae').length === 1, JSON.stringify(tartFull.people.map((x) => x.name)))
 
 check('no page errors', errors.length === 0, errors.join(' | '))
 await browser.close()

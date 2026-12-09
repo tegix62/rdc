@@ -636,9 +636,11 @@ export async function reorderUpdateItems(db: D1Like, updateId: number, itemIds: 
 /** Chris records an answer that came by text, email or call; the room then shows the question answered. */
 export async function recordAnswer(db: D1Like, noteId: number, answer: 'yes' | 'no' | null, now: string): Promise<void> {
   if (answer !== null && answer !== 'yes' && answer !== 'no') fail('answer is yes, no or null');
-  const n = await db.prepare('SELECT is_question FROM room_notes WHERE id = ?').bind(noteId).first<{is_question: number}>();
+  const n = await db.prepare('SELECT is_question, answered_by_person_id FROM room_notes WHERE id = ?').bind(noteId).first<{is_question: number; answered_by_person_id: number | null}>();
   if (!n) fail('no such note');
   if (!n.is_question) fail('only a question takes an answer');
+  // an answer the client gave in the room is theirs; this logs answers that came by text, email or call
+  if (n.answered_by_person_id != null) fail('the client answered this themselves; it stays as they gave it');
   await db
     .prepare('UPDATE room_notes SET answer = ?, answered_by_person_id = NULL, answered_at = ? WHERE id = ?')
     .bind(answer, answer === null ? null : now, noteId)

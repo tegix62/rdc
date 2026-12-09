@@ -135,6 +135,16 @@ check('room labels and deck saved normalised', saved.labels_json === '{"next":"U
   check('Chris logs a texted answer', qa.answer === 'yes' && qa.answered_by_person_id === null && qa.answered_at === now)
   const plain = await S.addNote(db, R.id, {kind: 'note', source: 'text', body: 'hi'}, now)
   check('only a question takes an answer', await throws(() => S.recordAnswer(db, plain.id, 'yes', now)))
+  // an answer the client gave in the room is theirs: Chris's log can neither replace nor clear it (final review)
+  const q2 = await S.addNote(db, R.id, {kind: 'decision', source: 'page', body: 'Keep the leaf?', isQuestion: true, updateId: d.id}, now)
+  const jo = (await S.addPerson(db, R.id, {name: 'Jo'}, now)).person
+  const given = await S.answerQuestion(db, q2.id, jo.id, 'no', now)
+  check('the client can answer', given === 'ok', given)
+  check("Chris can't replace an answer the client gave", await throws(() => S.recordAnswer(db, q2.id, 'yes', now)))
+  check("nor clear it", await throws(() => S.recordAnswer(db, q2.id, null, now)))
+  check('and it still says what the client said', (await S.listNotes(db, R.id)).find((n) => n.id === q2.id).answer === 'no')
+  await S.recordAnswer(db, q.id, null, now)
+  check('an answer Chris logged himself can still be cleared', (await S.listNotes(db, R.id)).find((n) => n.id === q.id).answer === null)
 }
 // ---- per-update mood board (plan Task 4) ----
 {

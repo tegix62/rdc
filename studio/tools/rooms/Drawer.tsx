@@ -15,8 +15,8 @@ type Note = {id: number; kind: string; source: string; body: string; created_at:
 export type RoomFull = {room: Record<string, any> & {id: number; slug: string; company: string; status: string}; people: Person[]; phases: Phase[]; notes: Note[]}
 
 const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '')
-const SOURCES = [['text', 'Text'], ['email', 'Email'], ['call', 'Call']] as const
-const SOURCE_NAME: Record<string, string> = {text: 'Text', email: 'Email', call: 'Call', page: 'In the room'}
+const SOURCES = [['text', 'Text'], ['email', 'Email'], ['call', 'Call or in person']] as const
+const SOURCE_NAME: Record<string, string> = {text: 'Text', email: 'Email', call: 'Call or in person', page: 'In the room'}
 
 export function Field({label, value, onSave, multiline, placeholder}: {label: string; value: string; onSave: (v: string) => void; multiline?: boolean; placeholder?: string}) {
   const [v, setV] = useState(value)

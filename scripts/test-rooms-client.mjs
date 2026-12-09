@@ -185,6 +185,11 @@ check('download name: valid as a header value', (() => { try { new Headers({'Con
   const pg = await call('/for/preview-co', {cookie: c})
   check('the preview person can open the room', pg.status === 200)
   check('and it sends no "opened" email', emails.length === 0, JSON.stringify(emails.map((x) => x.subject)))
+  // nothing done in a preview is saved: a note or an answer from "Open as client" must never reach the real client (final review)
+  const before = (await S.listNotes(db, rc.id)).length
+  const sent = await call('/for/preview-co/notes', {cookie: c, method: 'POST', body: {kind: 'note', body: 'testing the box'}})
+  check('a note written in a preview is refused, with a reason', sent.status === 403 && (await sent.text()).toLowerCase().includes('preview'))
+  check('and nothing is saved', (await S.listNotes(db, rc.id)).length === before)
 }
 
 // ---- a draft's mood-board image stays private until an update that picks it is sent (plan Task 4) ----

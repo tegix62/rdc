@@ -291,6 +291,9 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
   const allowed = status === 'active' || ((route === 'referral' || route === 'feedback') && status === 'closed');
   if (!['notes', 'picks', 'confirm', 'answer', 'referral', 'feedback'].includes(route ?? '')) return DENIED();
   if (!allowed) return json(403, {error: 'This room is read-only.'});
+  // "Open as client" is a look at the room, not a client: what is written or answered there must never reach the real client.
+  // (Picks stay: they belong to the preview person alone and show Chris how picking feels.)
+  if (person.name === S.PREVIEW_PERSON && route !== 'picks') return json(403, {error: 'This is a preview: nothing written or answered here is saved.'});
   const body = await readJson(request);
   if (!body || typeof body !== 'object') return json(400, {error: 'Expected JSON.'});
 

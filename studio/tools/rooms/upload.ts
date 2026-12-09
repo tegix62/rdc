@@ -1,6 +1,10 @@
 /*
   Files into a room, one at a time in filename order (numbers follow the order
-  of upload). A file that fails is named and the rest still go up.
+  of upload). A failed sketch stops the run: carrying on would give the files
+  after it earlier numbers than the one that failed, and a sent update's
+  numbers can't be reordered. The result names it and the files not sent, so
+  one more drop of those keeps filename order. Mood-board pictures and final
+  files carry on past a failure: their order is not a number anyone quotes.
   sketch: downsized and watermarked with the disclaimer; image (a mood-board
   picture): downsized only; file (final artwork): as it is.
 */
@@ -15,9 +19,10 @@ export const byName = (files: Iterable<File>) => [...files].sort((a, b) => a.nam
 export async function uploadQueue(
   files: File[],
   opts: {api: Env['api']; roomId: number; phaseId: number; kind: UploadKind; updateId?: number; disclaimer: string; onProgress: (done: number, total: number, name: string) => void},
-): Promise<{failed: {name: string; error: string}[]}> {
+): Promise<{failed: {name: string; error: string}[]; notSent: string[]}> {
   const list = byName(files)
   const failed: {name: string; error: string}[] = []
+  const notSent: string[] = []
   for (let i = 0; i < list.length; i++) {
     const f = list[i]
     opts.onProgress(i, list.length, f.name)
@@ -37,8 +42,9 @@ export async function uploadQueue(
       await opts.api(`/rooms/${opts.roomId}/items`, {method: 'POST', body: form})
     } catch (e) {
       failed.push({name: f.name, error: e instanceof Error ? e.message : String(e)})
+      if (opts.kind === 'sketch') { notSent.push(...list.slice(i + 1).map((x) => x.name)); break }
     }
   }
   opts.onProgress(list.length, list.length, '')
-  return {failed}
+  return {failed, notSent}
 }

@@ -31,6 +31,8 @@ html.room-locked { overflow: hidden; }
 .fr.one { --L: var(--S); --D: var(--S); }
 .fr.loud { background: var(--color-navy); color: #fff; }
 .fr.loud.ink { background: var(--color-ink); }
+/* the site's base rule paints every heading navy; on a navy or ink page that is invisible, so headings take the page's type colour */
+.fr.loud :is(h1, h2, h3), .fr .panel :is(h1, h2, h3), .ph .pcover :is(h1, h2, h3), .ph .pnext :is(h1, h2, h3) { color: inherit; }
 .fr > * { position: absolute; margin: 0; }
 .fr h2, .fr h3, .fr p, .fr ul, .fr blockquote { margin: 0; }
 .fr .s { font: 500 var(--S) / var(--u) var(--font-heading); white-space: nowrap; }

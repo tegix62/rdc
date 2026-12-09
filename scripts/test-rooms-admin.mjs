@@ -219,4 +219,12 @@ check('phase and template routes need the Studio origin', (await call(`/phases/$
   check('POST /notes/:id/answer logs the answer', a.status === 200 && (await S.listNotes(db, made.id)).find((n) => n.id === q.id).answer === 'no')
   check('pitch status -> 400', (await call(`/rooms/${made.id}/status`, {token: T, method: 'POST', body: {status: 'pitch'}})).status === 400)
 }
+{
+  // the preview shows progress as it will be once the draft is sent
+  const pr = await (await call('/rooms', {token: T, method: 'POST', body: {slug: 'preview-progress', company: 'PP', templateName: 'Brand identity'}})).json()
+  const pp = await S.listPhases(db, pr.id)
+  await S.editUpdate(db, pr.firstUpdateId, {phase_id: pp[2].id})
+  const v = await (await call(`/rooms/${pr.id}/preview?update=${pr.firstUpdateId}`, {token: T})).json()
+  check('preview shows progress as it will be once sent', v.phases.slice(0, 4).map((p) => p.status[0]).join('') === 'ddcu', JSON.stringify(v.phases))
+}
 done()

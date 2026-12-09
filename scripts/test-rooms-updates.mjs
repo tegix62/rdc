@@ -110,6 +110,7 @@ check('room labels and deck saved normalised', saved.labels_json === '{"next":"U
   await S.publishUpdate(db, a.id, now)
   check('re-sending an old update does not move progress', (await st()) === 'dc' + 'u'.repeat(P.length - 2), await st())
 
+  await db.prepare(`INSERT INTO room_arena_blocks (room_id, block_id, number, title, image_key, first_seen_at) VALUES (?,?,?,?,?,?)`).bind(R.id, 'b3', 3, null, 'k3', now).run()
   const blocks = [{id: 'b1', type: 'cover'}, {id: 'b2', type: 'set'}]
   await S.editUpdate(db, c.id, {blocks_json: JSON.stringify(blocks), words: 'Hello', board_json: '[{"a":3}]'})
   const d = await S.createUpdate(db, R.id, {}, now)
@@ -134,5 +135,21 @@ check('room labels and deck saved normalised', saved.labels_json === '{"next":"U
   check('Chris logs a texted answer', qa.answer === 'yes' && qa.answered_by_person_id === null && qa.answered_at === now)
   const plain = await S.addNote(db, R.id, {kind: 'note', source: 'text', body: 'hi'}, now)
   check('only a question takes an answer', await throws(() => S.recordAnswer(db, plain.id, 'yes', now)))
+}
+// ---- per-update mood board (plan Task 4) ----
+{
+  const R = await S.createRoom(db, {slug: 'board-co', company: 'Board Co', templateName: 'Brand identity'}, now)
+  const O = await S.createRoom(db, {slug: 'board-other', company: 'Other', templateName: 'Brand identity'}, now)
+  const P = await S.listPhases(db, R.id)
+  const u = await S.createUpdate(db, R.id, {}, now)
+  for (const n of [1, 2, 3, 4]) await db.prepare(`INSERT INTO room_arena_blocks (room_id, block_id, number, title, image_key, first_seen_at) VALUES (?,?,?,?,?,?)`).bind(R.id, `b${n}`, n, null, `k${n}`, now).run()
+  const img = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'image', originalKey: 'o', clientKey: 'c'}, now)
+  const sk = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'sketch', originalKey: 'o', clientKey: 'c', updateId: u.id}, now)
+  const oimg = await S.addItem(db, O.id, {phaseId: (await S.listPhases(db, O.id))[0].id, kind: 'image', originalKey: 'o', clientKey: 'c'}, now)
+  await S.editUpdate(db, u.id, {board_json: JSON.stringify([{a: 3, big: true}, {i: img.number}, {a: 1}])})
+  check('board accepts arena and image refs', (await S.getUpdate(db, u.id)).board_json === JSON.stringify([{a: 3, big: true}, {i: img.number}, {a: 1}]))
+  check('board refuses a fourth big', await throws(() => S.editUpdate(db, u.id, {board_json: JSON.stringify([1, 2, 3, 4].map((a) => ({a, big: true})))})))
+  check("board refuses another room's item", await throws(() => S.editUpdate(db, u.id, {board_json: JSON.stringify([{i: oimg.number + 1000}])})) && await throws(() => S.editUpdate(db, u.id, {board_json: JSON.stringify([{a: 99}])})))
+  check('board refuses a sketch', await throws(() => S.editUpdate(db, u.id, {board_json: JSON.stringify([{i: sk.number}])})))
 }
 done()

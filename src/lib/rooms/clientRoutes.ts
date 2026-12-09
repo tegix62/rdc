@@ -27,12 +27,25 @@ import {zipStored} from './zip.ts';
   An item attached to an update shows only once that update is published
   (room decks): a draft is Chris's alone, files and picks included.
 */
-export function visibleItems(items: S.Item[], phases: S.Phase[], status: S.RoomStatus, publishedUpdates: Set<number>): S.Item[] {
+export function visibleItems(items: S.Item[], phases: S.Phase[], status: S.RoomStatus, publishedUpdates: Set<number>, boardItems: Set<number> = new Set()): S.Item[] {
   if (status === 'pitch' || status === 'off') return [];
   const started = new Set(phases.filter((p) => p.status === 'current' || p.status === 'done').map((p) => p.id));
-  return items.filter(
-    (i) => started.has(i.phase_id) && !(status === 'closed' && i.kind === 'loom') && (i.update_id == null || publishedUpdates.has(i.update_id)),
-  );
+  return items.filter((i) => {
+    // A mood-board image belongs to no update: it shows only once a sent update picks it (spec 2026-12-09).
+    if (i.kind === 'image' && i.update_id == null) return boardItems.has(i.number);
+    return started.has(i.phase_id) && !(status === 'closed' && i.kind === 'loom') && (i.update_id == null || publishedUpdates.has(i.update_id));
+  });
+}
+
+/** The item numbers the given updates' mood boards pick. */
+export function boardItemNumbers(updates: S.Update[]): Set<number> {
+  const out = new Set<number>();
+  for (const u of updates) {
+    try {
+      for (const e of JSON.parse((u as any).board_json || '[]')) if (Number.isInteger(e?.i)) out.add(e.i);
+    } catch { /* an unreadable board picks nothing */ }
+  }
+  return out;
 }
 
 const publishedIds = (updates: S.Update[]) => new Set(updates.map((u) => u.id));
@@ -68,7 +81,7 @@ const PLACEHOLDER =
 
 async function visibleFor(db: S.D1Like, room: S.Room, status: S.RoomStatus) {
   const updates = await S.listUpdates(db, room.id, {publishedOnly: true});
-  return visibleItems(await S.listItems(db, room.id), await S.listPhases(db, room.id), status, publishedIds(updates));
+  return visibleItems(await S.listItems(db, room.id), await S.listPhases(db, room.id), status, publishedIds(updates), boardItemNumbers(updates));
 }
 
 /** Everything roomView needs for one viewer. Exported for scripts/test-rooms-view.mjs. */
@@ -85,7 +98,7 @@ export async function loadData(db: S.D1Like, room: S.Room, personId: number, sta
     S.getSetting(db, 'review_url'),
   ]);
   const published = publishedIds(updates);
-  const shown = visibleItems(items, phases, status, published);
+  const shown = visibleItems(items, phases, status, published, boardItemNumbers(updates));
   const shownNums = new Set(shown.map((i) => i.number));
   return {
     room,
@@ -121,11 +134,14 @@ export async function previewData(db: S.D1Like, room: S.Room, updateId: number, 
   const draft = updates.find((u) => u.id === updateId);
   const shownUpdates = updates.filter((u) => u.status === 'published' || u.id === updateId);
   const published = new Set(shownUpdates.map((u) => u.id));
-  const started = phases.map((p) => (draft && p.id === draft.phase_id && p.status === 'upcoming' ? {...p, status: 'current' as const} : p));
+  // The room as it will be once this update is sent: progress follows the latest sent update (store.syncProgress).
+  const latest = [...shownUpdates].sort((a, b) => b.number - a.number)[0];
+  const at = latest ? phases.find((p) => p.id === latest.phase_id)?.position : undefined;
+  const started = at == null ? phases : phases.map((p) => ({...p, status: (p.position < at ? 'done' : p.position === at ? 'current' : 'upcoming') as S.Phase['status']}));
   return {
     room,
-    phases,
-    items: visibleItems(items, started, status, published),
+    phases: started,
+    items: visibleItems(items, started, status, published, boardItemNumbers(shownUpdates)),
     notes: notes.filter((n) => n.update_id == null || published.has(n.update_id)),
     board,
     picks: [] as number[],

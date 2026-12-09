@@ -194,4 +194,18 @@ check('download name: valid as a header value', (() => { try { new Headers({'Con
   check('and it sends no "opened" email', emails.length === 0, JSON.stringify(emails.map((x) => x.subject)))
 }
 
+// ---- a draft's mood-board image stays private until an update that picks it is sent (plan Task 4) ----
+{
+  const R = await S.createRoom(db, {slug: 'board-leak', company: 'Board Leak', templateName: 'Brand identity'}, now)
+  const P = await S.listPhases(db, R.id)
+  const {token: tk} = await S.addPerson(db, R.id, {name: 'Jo'}, now)
+  const ck = `room_board-leak=${tk}`
+  await bucket.put('rooms/9/c/m.png', 'MOOD-IMAGE')
+  const img = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'image', originalKey: 'rooms/9/o/m.png', clientKey: 'rooms/9/c/m.png'}, now)
+  const u = await S.createUpdate(db, R.id, {}, now)
+  await S.editUpdate(db, u.id, {board_json: JSON.stringify([{i: img.number}])})
+  check("a draft's mood-board image is not served", (await call(`/for/board-leak/files/${img.number}`, {cookie: ck})).status === 404)
+  await S.publishUpdate(db, u.id, now)
+  check('served once an update that picks it is sent', (await (await call(`/for/board-leak/files/${img.number}`, {cookie: ck})).text()) === 'MOOD-IMAGE')
+}
 done()

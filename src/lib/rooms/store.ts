@@ -649,6 +649,12 @@ export async function validateBoard(db: D1Like, roomId: number, raw: string): Pr
     out.push(isA ? {a: e.a, ...(e.big ? {big: true as const} : {})} : {i: e.i, ...(e.big ? {big: true as const} : {})});
   }
   if (out.filter((e) => e.big).length > 3) fail('three pieces at most can be shown large');
+  for (const e of out) {
+    const row = e.a != null
+      ? await db.prepare('SELECT 1 AS ok FROM room_arena_blocks WHERE room_id = ? AND number = ?').bind(roomId, e.a).first()
+      : await db.prepare(`SELECT 1 AS ok FROM room_items WHERE room_id = ? AND number = ? AND kind = 'image' AND deleted = 0`).bind(roomId, e.i).first();
+    if (!row) fail(e.a != null ? `Are.na piece M${e.a} is not in this room` : `picture ${e.i} is not a mood-board picture of this room`);
+  }
   return JSON.stringify(out);
 }
 

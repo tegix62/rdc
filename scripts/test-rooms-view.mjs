@@ -75,4 +75,19 @@ check('a room\'s own link wins over the default', (await askOf())?.reviewUrl ===
 await S.updateRoom(db, r.id, {review_url: null, ask_visible: 0})
 check('the ask stays off when switched off, default or not', (await askOf()) === null)
 
+// ---- per-update mood board (plan Task 4) ----
+{
+  const R = await S.createRoom(db, {slug: 'board-view', company: 'Board View', templateName: 'Brand identity'}, now)
+  const P = await S.listPhases(db, R.id)
+  const {person} = await S.addPerson(db, R.id, {name: 'Jo'}, now)
+  for (const n of [1, 3]) await db.prepare(`INSERT INTO room_arena_blocks (room_id, block_id, number, title, image_key, first_seen_at) VALUES (?,?,?,?,?,?)`).bind(R.id, `b${n}`, n, null, `k${n}`, now).run()
+  const img = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'image', originalKey: 'o', clientKey: 'c', width: 200, height: 100}, now)
+  const u = (await S.listUpdates(db, R.id, {publishedOnly: false}))[0] ?? await S.createUpdate(db, R.id, {}, now)
+  await S.editUpdate(db, u.id, {board_json: JSON.stringify([{a: 3}, {i: img.number, big: true}, {a: 1}])})
+  await S.publishUpdate(db, u.id, now)
+  const room = await S.getRoom(db, R.id)
+  const v = roomView(await loadData(db, room, person.id, room.status), room.status)
+  const b = v.updates[0].board
+  check('update carries its mood board in order', b.map((x) => x.label).join() === `M3,${img.number},M1` && b[1].big === true && b[0].big === false && b[1].ratio === 2 && b[0].src === '/for/board-view/arena/3' && b[1].src === `/for/board-view/files/${img.number}`, JSON.stringify(b))
+}
 done()

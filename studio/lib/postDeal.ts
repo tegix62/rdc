@@ -1,0 +1,35 @@
+import {dealForPost, type Candidate} from '../../src/lib/layout/dealForPost'
+import {postInventory} from '../../src/lib/layout/postInventory'
+import type {Layout, Lattice, Measure} from '../../src/lib/layout/types'
+import {bakeView, ensureIds} from './postLayoutOps'
+
+/*
+  Dealing for a post in the Layout view (docs/superpowers/specs/2026-12-09-deal-from-a-post-design.md).
+  A re-deal holds the boxes the post has settled on (a pin, or locked), exactly where they are, and deals the
+  rest of the post's counts around them. Mirror and flip are baked into the held boxes first, so they do not jump.
+*/
+export function dealCandidates(layout: Layout | null, body: unknown, lattice: Lattice, measure: Measure, baseSeed: number): Candidate[] {
+  const base = layout ? ensureIds(bakeView(layout)) : null
+  const pinned = new Set(Object.values(base?.pins ?? {}))
+  const fixed = base ? base.boxes.filter((b) => b.locked || (b.id && pinned.has(b.id))) : []
+  return dealForPost({body, lattice, measure, baseSeed, fixed, pins: base?.pins, headerFloor: base?.headerUnits})
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
+/** A layout dealt for a post says what it was dealt for; null when it was not, or the post still matches. */
+export function countsChanged(layout: Layout | null, body: unknown): string | null {
+  const was = layout?.forPost
+  if (!was) return null
+  const now = postInventory(body).inventory
+  if (now.image !== was.image) return `The post now has ${plural(now.image, 'picture')}; this layout was dealt for ${was.image}.`
+  if (now.video !== was.video) return `The post now has ${plural(now.video, 'video')}; this layout was dealt for ${was.video}.`
+  if (now.text !== was.text) return `The post now needs ${plural(now.text, 'text box', 'text boxes')}; this layout was dealt for ${was.text}.`
+  return null
+}
+
+/** What a deal reads from the post, for the line above the candidates. */
+export function countsLine(body: unknown): string {
+  const {inventory: i, words} = postInventory(body)
+  return [plural(i.image, 'picture'), ...(i.video ? [plural(i.video, 'video')] : []), plural(words, 'word')].join(', ')
+}

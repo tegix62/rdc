@@ -9,6 +9,7 @@ import {useState} from 'react'
 import {createPortal} from 'react-dom'
 import {Button, Card, Flex, Stack, Text, TextArea, TextInput} from '@sanity/ui'
 import type {Env} from './Composer'
+import {parseLooseDate} from '../../../src/lib/rooms/looseDate'
 import {splitScope, type ScopeDraft} from '../../../src/lib/rooms/scopePaste'
 
 type StageRow = {on: boolean; name: string; from: string; to: string; note: string}
@@ -31,11 +32,13 @@ export function PasteScope({env, room, onClose, reload}: {env: Env; room: Record
   const use = async () => {
     if (busy) return
     if (stages.some((x) => x.on && ![x.from, x.to].every((v) => v.trim() === '' || /^\d+$/.test(v.trim())))) { env.onFail(new Error('Weeks are whole numbers, like 2 and 3.')); return }
+    const startIso = !room.project_start && start.trim() ? parseLooseDate(start, new Date().toISOString().slice(0, 10)) : undefined
+    if (startIso === null) { env.onFail(new Error('The start date doesn’t read as a date. Try “Dec 21” or “12/21/2026”.')); return }
     setBusy(true)
     try {
       await env.api(`/rooms/${room.id}/scope-apply`, {method: 'POST', json: {
         deliverables: fields.deliverables, revisions: fields.revisions, processLine: fields.processLine,
-        projectStart: !room.project_start && start.trim() ? start.trim() : undefined,
+        projectStart: startIso || undefined,
         stages: stages.filter((s) => s.on && s.name.trim()).map((s) => ({name: s.name, fromWeek: week(s.from), toWeek: week(s.to), note: s.note})),
       }})
       await reload()
@@ -74,7 +77,7 @@ export function PasteScope({env, room, onClose, reload}: {env: Env; room: Record
             {area('Process vs. final', 'processLine', room.scope_process_line)}
             {!room.project_start && (
               <Stack gap={2}>
-                <Text size={1} weight="medium">Project start date (optional, YYYY-MM-DD)</Text>
+                <Text size={1} weight="medium">Project start date (optional, any format)</Text>
                 <TextInput fontSize={1} aria-label="Project start date" value={start} onChange={(e) => setStart(e.currentTarget.value)} />
               </Stack>
             )}

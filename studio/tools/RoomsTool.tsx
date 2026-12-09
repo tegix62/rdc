@@ -290,8 +290,10 @@ function SettingsPanel({onFail}: {onFail: (e: unknown) => void}) {
   const [templates, setTemplates] = useState<{name: string; phases_json?: string; phases?: string[]}[]>([])
   const [saved, setSaved] = useState('')
   const [review, setReview] = useState<string | null>(null)
+  const [pay, setPay] = useState<string | null>(null)
   useEffect(() => {
     api<{value: string | null}>('/settings/review_url').then((r) => setReview(r.value ?? '')).catch(onFail)
+    api<{value: string | null}>('/settings/pay_url').then((r) => setPay(r.value ?? '')).catch(onFail)
     api<{value: string | null}>('/settings/disclaimer').then((r) => setDisclaimer(r.value || DEFAULT_DISCLAIMER)).catch(onFail)
     api('/templates').then(setTemplates).catch(onFail)
   }, [onFail])
@@ -307,6 +309,10 @@ function SettingsPanel({onFail}: {onFail: (e: unknown) => void}) {
         {review !== null && (
           <Field label="Google review link, for every room (a room's own link overrides it)" value={review}
             onSave={(v) => api('/settings/review_url', {method: 'PUT', json: {value: v.trim()}}).then(() => { setReview(v.trim()); setSaved('Review link saved. Every room without its own link uses it.') }).catch(onFail)} />
+        )}
+        {pay !== null && (
+          <Field label="Payment link, for every room (a room's own link overrides it)" value={pay}
+            onSave={(v) => api('/settings/pay_url', {method: 'PUT', json: {value: v.trim()}}).then(() => { setPay(v.trim()); setSaved('Payment link saved. Every room without its own link shows it as Pay.') }).catch(onFail)} />
         )}
         <Text size={1} muted>Watermark: a stand-in (your company name, tiled faintly) until you send your mark.</Text>
         <Stack gap={3}>

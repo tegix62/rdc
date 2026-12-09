@@ -174,6 +174,13 @@ await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {configu
 const opens = (link) => page.evaluate(async (u) => (await fetch(u, {redirect: 'manual'})).status === 302, link)
 await page.getByRole('button', {name: 'Send to client'}).click()
 check('first Send asks who it is for', await page.getByText('Who is this for?').isVisible())
+check('and the question sits on top of everything', await page.evaluate(() => {
+  // inside the sticky form column it draws under the preview at wide widths
+  const d = document.querySelector('[role="dialog"]')
+  let el = d.parentElement
+  while (el && el !== document.body) { if (getComputedStyle(el).position === 'sticky') return false; el = el.parentElement }
+  return true
+}))
 await page.getByLabel('Their name').fill('Jordan')
 await page.getByRole('button', {name: 'Add and send'}).click()
 await page.locator('[data-new-link] input').waitFor({timeout: 10000})

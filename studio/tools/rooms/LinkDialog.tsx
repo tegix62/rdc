@@ -4,6 +4,7 @@
   shown once with Copy. Hard edges, one panel over the page.
 */
 import {useState} from 'react'
+import {createPortal} from 'react-dom'
 import {Box, Button, Card, Flex, Stack, Text, TextInput} from '@sanity/ui'
 
 export function LinkDialog({title, hint, action, onSubmit, onClose}: {
@@ -22,7 +23,8 @@ export function LinkDialog({title, hint, action, onSubmit, onClose}: {
     setBusy(true)
     try { setDone(await onSubmit(name.trim(), email.trim())) } finally { setBusy(false) }
   }
-  return (
+  // drawn at the top of the page: inside the sticky form column it would sit under the preview
+  return createPortal(
     <div role="dialog" aria-label={title} style={{position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,.35)', display: 'grid', placeItems: 'center', padding: 16}}
       onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <Card padding={3} border style={{width: 'min(480px, 100%)', borderRadius: 0}}>
@@ -51,6 +53,7 @@ export function LinkDialog({title, hint, action, onSubmit, onClose}: {
           </form>
         )}
       </Card>
-    </div>
+    </div>,
+    document.body,
   )
 }

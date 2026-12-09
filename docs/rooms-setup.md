@@ -109,6 +109,19 @@ and final files numbered from 1001. Items already in a room keep their
 numbers. In the dashboard console, paste just
 `ALTER TABLE rooms ADD COLUMN next_other_number INTEGER NOT NULL DEFAULT 1001;`
 
+**Scope, weeks and links** (the migration for the paste-in and timeline). Run
+once, after the sketch numbers one, before using the new fields in production:
+
+```
+npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms-2026-12-09-scope-timeline.sql
+```
+
+It adds a start date and a payment link to each room, a contract link to each
+person, and planned weeks plus a one-line "what happens" to each stage. A
+second run stops at the first column that already exists; nothing is harmed.
+In the dashboard console, run the six `ALTER TABLE` lines from the file one at
+a time.
+
 ## The Studio must be deployed too
 
 The Rooms screen lives in the Sanity Studio. After merging, from the `studio/`
@@ -128,6 +141,18 @@ client** is the only way anything reaches them; the first Send asks who it's
 for and shows their link once. The room's link and **Copy link** sit at the
 top. Answers that came by text or email go in **What they said** in the bar at
 the bottom, with People, Room details, Words and look, and Close / turn off.
+
+**Scope, weeks and links.** In Room details, **Paste scope from contract** reads
+the scope section of your contract and proposes the room's scope fields and
+stages; you edit them, then press **Use this**. Prices, fees and royalty lines
+are left out and shown only in that review. Set **Project starts** and give each
+stage its weeks, and the room's menu shows numbered weeks with real dates, the
+current week marked, and stages running past (or finishing ahead of) the plan
+drawn as they actually went. **Payment link** shows as a Pay button for
+everyone in the room. A **Contract link** (under People) is for one person
+only: paste the Adobe Sign link you would email that signer; nobody else in the
+room sees it. None of this reaches a client until the room's first update is
+sent.
 
 ## The site must be published to production
 

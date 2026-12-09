@@ -202,10 +202,12 @@ export async function renamePhase(db: D1Like, phaseId: number, name: string): Pr
   await db.prepare('UPDATE room_phases SET name = ? WHERE id = ?').bind(name.trim(), phaseId).run();
 }
 
-export async function reorderPhases(db: D1Like, roomId: number, ids: number[]): Promise<void> {
+export async function reorderPhases(db: D1Like, roomId: number, ids: number[], now = new Date().toISOString()): Promise<void> {
   const have = (await listPhases(db, roomId)).map((p) => p.id).sort((a, b) => a - b);
   if ([...ids].sort((a, b) => a - b).join() !== have.join()) fail('order must list every phase of the room once');
   await db.batch(ids.map((id, i) => db.prepare('UPDATE room_phases SET position = ? WHERE id = ? AND room_id = ?').bind(i, id, roomId)));
+  // done / current / upcoming follow positions: put them back in line with the latest sent update
+  await syncProgress(db, roomId, now);
 }
 
 export async function setCurrentPhase(db: D1Like, roomId: number, phaseId: number, now: string): Promise<void> {
@@ -548,7 +550,7 @@ export const listUpdates = async (db: D1Like, roomId: number, opts: {publishedOn
 
 export const UPDATE_EDITABLE = ['phase_id', 'date_label', 'words', 'next', 'loom_item_id', 'quote_note_id', 'set_source', 'settings_json', 'layout_json', 'blocks_json', 'board_json'] as const;
 
-export async function editUpdate(db: D1Like, updateId: number, patch: Partial<Record<(typeof UPDATE_EDITABLE)[number], any>>): Promise<void> {
+export async function editUpdate(db: D1Like, updateId: number, patch: Partial<Record<(typeof UPDATE_EDITABLE)[number], any>>, now = new Date().toISOString()): Promise<void> {
   const u = await getUpdate(db, updateId);
   if (!u) fail('no such update');
   const out: Record<string, unknown> = {};
@@ -576,6 +578,8 @@ export async function editUpdate(db: D1Like, updateId: number, patch: Partial<Re
     .prepare(`UPDATE room_updates SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`)
     .bind(...keys.map((k) => out[k]), updateId)
     .run();
+  // a sent update's new stage is the client's progress at once, if it is the latest one (syncProgress decides)
+  if ('phase_id' in out && u.status === 'published') await syncProgress(db, u.room_id, now);
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

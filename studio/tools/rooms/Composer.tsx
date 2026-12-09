@@ -275,7 +275,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         setUpd(await api<UpdateRow>(`/updates/${upd.id}`, {method: 'PATCH', json: {}}))
       } else {
         // nobody to send it to yet: ask who it is for, then send (the dialog does both)
-        const people = (full.people ?? []).filter((p) => !p.revoked)
+        // read the room afresh: people may have been added or revoked from the bar below or the header since this opened
+        const fresh = await api<Full>(roomUrl)
+        setFull(fresh)
+        const people = (fresh.people ?? []).filter((p) => !p.revoked)
         if (!people.length) return setWhoFor(true)
         const names = people.map((p) => p.name)
         const to = names.length > 2 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names.join(' and ')

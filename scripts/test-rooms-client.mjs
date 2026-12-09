@@ -201,4 +201,56 @@ check('download name: valid as a header value', (() => { try { new Headers({'Con
   await S.publishUpdate(db, u.id, now)
   check('served once an update that picks it is sent', (await (await call(`/for/board-leak/files/${img.number}`, {cookie: ck})).text()) === 'MOOD-IMAGE')
 }
+
+// ---- an update's own items follow Send, not the stage they were dropped under (final review) ----
+{
+  const R = await S.createRoom(db, {slug: 'stage-back', company: 'Stage Back', templateName: 'Brand identity'}, now)
+  const P = await S.listPhases(db, R.id)
+  const {token: tk} = await S.addPerson(db, R.id, {name: 'Jo'}, now)
+  const ck = `room_stage-back=${tk}`
+  await bucket.put('rooms/8/c/a.jpg', 'SENT-A')
+  await bucket.put('rooms/8/c/b.jpg', 'SENT-B')
+  const u1 = await S.createUpdate(db, R.id, {phaseId: P[3].id}, now)
+  const a = await S.addItem(db, R.id, {phaseId: P[3].id, kind: 'sketch', originalKey: 'o', clientKey: 'rooms/8/c/a.jpg', updateId: u1.id}, now)
+  await S.publishUpdate(db, u1.id, now)
+  check('a sent sketch is served', (await call(`/for/stage-back/files/${a.number}`, {cookie: ck})).status === 200)
+  const u2 = await S.createUpdate(db, R.id, {phaseId: P[1].id}, now)
+  await S.publishUpdate(db, u2.id, now)
+  check('and stays served after a later update moves the stage back', (await call(`/for/stage-back/files/${a.number}`, {cookie: ck})).status === 200)
+  const u3 = await S.createUpdate(db, R.id, {phaseId: P[5].id}, now)
+  const b = await S.addItem(db, R.id, {phaseId: P[5].id, kind: 'sketch', originalKey: 'o', clientKey: 'rooms/8/c/b.jpg', updateId: u3.id}, now)
+  await S.editUpdate(db, u3.id, {phase_id: P[1].id})
+  await S.publishUpdate(db, u3.id, now)
+  check('a sketch dropped before the stage was lowered is served once sent', (await call(`/for/stage-back/files/${b.number}`, {cookie: ck})).status === 200)
+  const rj = await (await call('/for/stage-back/room.json', {cookie: ck})).text()
+  check('and room.json lists it', rj.includes(`/files/${b.number}"`))
+
+  // progress follows the latest sent update's stage when it changes, and when stages are reordered
+  await S.editUpdate(db, u3.id, {phase_id: P[4].id})
+  const cur = (await S.listPhases(db, R.id)).find((p) => p.status === 'current')
+  check("changing the latest sent update's stage moves progress with it", cur?.id === P[4].id, cur?.name)
+  const ids = (await S.listPhases(db, R.id)).map((p) => p.id)
+  await S.reorderPhases(db, R.id, [P[4].id, ...ids.filter((x) => x !== P[4].id)])
+  const after = await S.listPhases(db, R.id)
+  const at = after.find((p) => p.status === 'current')
+  check('after reordering stages nothing is done past the current one', at?.id === P[4].id && after.every((p) => p.status !== 'done' || p.position < at.position), after.map((p) => `${p.position}:${p.status}`).join(' '))
+}
+// ---- Are.na pieces reach the client only once a sent update picks them (final review) ----
+{
+  const R = await S.createRoom(db, {slug: 'arena-draft', company: 'Arena Draft', templateName: 'Brand identity'}, now)
+  const {token: tk} = await S.addPerson(db, R.id, {name: 'Jo'}, now)
+  const ck = `room_arena-draft=${tk}`
+  for (const n of [1, 2]) {
+    await bucket.put(`rooms/arena/k${n}`, `PIECE-${n}`)
+    await db.prepare(`INSERT INTO room_arena_blocks (room_id, block_id, number, title, image_key, first_seen_at) VALUES (?,?,?,?,?,?)`).bind(R.id, `ad${n}`, n, null, `rooms/arena/k${n}`, now).run()
+  }
+  const u = await S.createUpdate(db, R.id, {}, now)
+  await S.editUpdate(db, u.id, {board_json: JSON.stringify([{a: 1}])})
+  const before = JSON.parse(await (await call('/for/arena-draft/room.json', {cookie: ck})).text())
+  check("a draft's Are.na pieces are not listed in room.json", !(before.board?.blocks ?? []).length, JSON.stringify(before.board))
+  check('nor served', (await call('/for/arena-draft/arena/1', {cookie: ck})).status === 404)
+  await S.publishUpdate(db, u.id, now)
+  const after = JSON.parse(await (await call('/for/arena-draft/room.json', {cookie: ck})).text())
+  check('once sent, the picked piece is listed and served, the unpicked one is not', (after.board?.blocks ?? []).map((b) => b.number).join() === '1' && (await (await call('/for/arena-draft/arena/1', {cookie: ck})).text()) === 'PIECE-1' && (await call('/for/arena-draft/arena/2', {cookie: ck})).status === 404, JSON.stringify(after.board))
+}
 done()

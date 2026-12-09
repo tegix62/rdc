@@ -184,7 +184,7 @@ await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {configu
 /** a room link opens the room: the server lets it in (302 to the room, with its cookie) rather than "This link isn't valid." (404) */
 const opens = (link) => page.evaluate(async (u) => (await fetch(u, {redirect: 'manual'})).status === 302, link)
 await page.getByRole('button', {name: 'Send to client'}).click()
-check('first Send asks who it is for', await page.getByText('Who is this for?').isVisible())
+check('first Send asks who it is for', await page.getByText('Who is this for?').waitFor({timeout: 5000}).then(() => true, () => false))
 check('and the question sits on top of everything', await page.evaluate(() => {
   // inside the sticky form column it draws under the preview at wide widths
   const d = document.querySelector('[role="dialog"]')
@@ -210,6 +210,21 @@ await page.waitForFunction((old) => window.__copied && window.__copied !== old, 
 const copied = await page.evaluate(() => window.__copied)
 check('Copy link copies a working link', await opens(copied) && await page.locator('[data-room-header]').getByText('Copied').isVisible(), copied)
 check('and the old one stops working', !(await opens(firstLink)))
+
+// someone added under People first: Send names them, it doesn't ask who it's for (final review)
+await page.getByRole('button', {name: 'New room'}).click()
+await page.getByPlaceholder('Halfmoon Coffee').fill('Pie Shop')
+await page.getByRole('button', {name: 'Make room'}).click()
+await page.waitForSelector('[data-composer]', {timeout: 20000})
+await page.locator('[data-drawer]').getByRole('button', {name: /^People/}).click()
+await page.locator('[data-drawer]').getByLabel('Name', {exact: true}).fill('Sam')
+await page.locator('[data-drawer]').getByRole('button', {name: 'Add person'}).click()
+await page.getByText('Sam’s personal link', {exact: false}).waitFor({timeout: 10000})
+await page.locator('[data-drawer]').getByRole('button', {name: /^People/}).click()
+await page.getByRole('button', {name: 'Send to client'}).click()
+await settle(600)
+check('a person added under People is who Send names', (await page.getByText('Send Update 1 to Sam?', {exact: false}).count()) === 1 && (await page.getByText('Who is this for?').count()) === 0)
+await page.getByRole('button', {name: 'Cancel'}).click()
 
 check('no page errors', errors.length === 0, errors.join(' | '))
 await browser.close()

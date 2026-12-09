@@ -42,6 +42,15 @@ async function open(viewport, slug) {
   return {page, errors}
 }
 
+// ---- desktop: a page fills the screen (Chris, 2026-12-09: "scaled down where I thought it would be full page") ----
+{
+  const {page} = await open({width: 1840, height: 900}, 'halfmoon-coffee')
+  const w = await page.$eval('#room .room-deck .fr', (e) => e.getBoundingClientRect().width)
+  const want = Math.min(1840 - 32, (900 - 32) * 62 / 35)
+  check(tag('a desktop page is as big as the screen allows'), w >= want - 2, `${Math.round(w)} < ${Math.round(want)}`)
+  await page.close()
+}
+
 // ---- desktop: Halfmoon -----------------------------------------------------------------------
 {
   const {page, errors} = await open({width: 1280, height: 900}, 'halfmoon-coffee')

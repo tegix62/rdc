@@ -17,6 +17,8 @@ const TOKENS = `:root{--color-navy:#002885;--color-navy-dark:#001c5e;--color-whi
 --font-heading:'Inter Tight','Helvetica Neue',Arial,sans-serif;--font-body:'Gothic A1','Helvetica Neue',Arial,sans-serif;color-scheme:light}
 html,body{margin:0;background:#fff}
 .room-deck{padding-top:8px!important}
+/* the preview frame is as tall as its pages, so a page fills the column's width */
+.room-deck .fr{width:100%!important}
 /* the baselines, when asked for: half a unit apart */
 .lines .fr{background-image:repeating-linear-gradient(to bottom,rgba(0,102,255,.28) 0 1px,transparent 1px calc(100cqw / 62 / 2))}
 .lines .ph{background-image:repeating-linear-gradient(to bottom,rgba(0,102,255,.28) 0 1px,transparent 1px calc(100cqw / 32 / 2))}`

@@ -15,6 +15,9 @@ import type {Cover, DecisionGroup, DeckRoom, DeckUpdate, Fit, Page, PieceKind, P
 
 const IMAGE_KINDS = new Set(['sketch', 'image']);
 
+/** What the cover says: the update's own words, else Chris's note at the top of the room (2026-12-09). */
+export const coverWords = (u: DeckUpdate, room: DeckRoom): string[] => (u.words.length ? u.words : room.intro ? [room.intro] : []);
+
 /** The update's sketch set: its own sketches and images, or the room's Are.na board (anchors first). */
 export function tilesFor(u: DeckUpdate, room: DeckRoom): Tile[] {
   if (u.setSource === 'board') {
@@ -326,7 +329,8 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
   const coverKey = `${n}:0`;
   const coverSeed = seedFor(layout, n, coverKey);
   // with a block list, the words ride the cover only when the list puts them first (wordsOnCover)
-  const cover = coverOf(blocks && (!wordsOnCover(blocks) || wordsTaken) ? {...u, words: []} : u, room, settings, coverSeed);
+  const ownWords = blocks && (!wordsOnCover(blocks) || wordsTaken) && u.words.length;
+  const cover = coverOf({...u, words: ownWords ? [] : coverWords(u, room)}, room, settings, coverSeed);
   const out: Page[] = [{type: 'cover', update: n, key: coverKey, seed: coverSeed, lay: [], tiles, cover}];
 
   // The order pieces are dealt in (spec 3; plan 2026-12-08 stage 2, Task 1), or the block list's (blocks spec, section 3).

@@ -12,7 +12,7 @@ import {DEFAULT_DECK, fillLabel, type DeckSettings, type LabelKey} from '../deck
 import {CHAR_EM, LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
 import {cluster} from './cluster.ts';
 import {phoneRows} from './gatherSet.ts';
-import {compose, decisionItems, noteParts, tilesFor, wordParts} from './compose.ts';
+import {compose, coverWords, decisionItems, noteParts, tilesFor, wordParts} from './compose.ts';
 import {labelsFor, wordsOnCover, type BlockType} from './blocks.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
 import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
@@ -52,7 +52,8 @@ const phaseIndex = (ctx: Ctx, name: string) => ctx.room.phases.findIndex((p) => 
 /** A Loom share link becomes its embed; anything else is linked, not framed. */
 export function loomEmbed(url: string | null): string | null {
   const m = url?.match(/^https:\/\/(?:www\.)?loom\.com\/(?:share|embed)\/([a-f0-9]{16,})/i);
-  return m ? `https://www.loom.com/embed/${m[1]}` : null;
+  // Loads paused: an autoplaying Loom starts muted and the client misses the start (Chris, 2026-12-09).
+  return m ? `https://www.loom.com/embed/${m[1]}?autoplay=0` : null;
 }
 
 const answerOf = (ctx: Ctx, q: Question) => (ctx.answers.has(q.id) ? ctx.answers.get(q.id)! : q.answer);
@@ -179,7 +180,7 @@ function strip(p: Page, ctx: Ctx, u: DeckUpdate | null, ofPages: [number, number
 function coverHtml(p: Page, ctx: Ctx, u: DeckUpdate | null) {
   const cv = p.cover!;
   const title = u ? (cv.title === 'company' ? ctx.room.company : u.phase) : ctx.room.company;
-  const words = u ? (cv.words ? u.words : []) : ctx.room.intro ? [ctx.room.intro] : [];
+  const words = u ? (cv.words ? coverWords(u, ctx.room) : []) : ctx.room.intro ? [ctx.room.intro] : [];
   const W = cv.W;
   const sub = u ? (cv.title === 'company' ? `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}` : `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}`) : '';
   let h = `<div class="cv-t${cv.top ? '' : ' bot'}" style="${box(cv.T.x, cv.T.y, cv.T.w, cv.T.h)}"><h2 class="${cv.small ? 'h' : 'd'}">${esc(title)}</h2></div>`;
@@ -343,7 +344,7 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
       case 'cover': {
         const title = asPhase ? u.phase : ctx.room.company;
         const sub = asPhase ? `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}` : `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}`;
-        h += `<div class="c6 pcover${b.variant & 1 ? ' ink' : ''}"><div><p class="pl">${sub}</p><p class="pl">${esc(u.dateLabel ?? '')}</p></div><h2 class="pd">${esc(title)}</h2><div>${u.blocks && !wordsOnCover(u.blocks) ? '' : paras(u.words)}</div></div>`;
+        h += `<div class="c6 pcover${b.variant & 1 ? ' ink' : ''}"><div><p class="pl">${sub}</p><p class="pl">${esc(u.dateLabel ?? '')}</p></div><h2 class="pd">${esc(title)}</h2><div>${u.blocks && !wordsOnCover(u.blocks) && u.words.length ? '' : paras(coverWords(u, ctx.room))}</div></div>`;
         break;
       }
       case 'words':

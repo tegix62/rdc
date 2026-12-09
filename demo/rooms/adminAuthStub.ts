@@ -2,3 +2,6 @@
 export async function verifyAccess(): Promise<{email: string}> {
   return {email: 'demo@example.com'}
 }
+export async function checkAccess(): Promise<{email: string}> {
+  return {email: 'demo@example.com'}
+}

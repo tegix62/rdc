@@ -65,8 +65,8 @@ const imgs = (desk + phone).match(/<img [^>]*>/g) || []
 check('images lazy, with alt text', imgs.length > 20 && imgs.every((i) => /loading="lazy"/.test(i) && /alt="[^"]+"/.test(i)))
 check('no rgba, no transparent, no opacity', !/rgba\(|transparent|opacity\s*:/.test(desk + phone))
 check('no rule elements', !/class="rule"|class="[^"]* rule[ "]/.test(desk + phone))
-check('video: a Loom embed with a title', /<iframe [^>]*src="https:\/\/www\.loom\.com\/embed\/0123456789abcdef0123"[^>]*title="Video: A 6-minute video/.test(desk))
-check('loomEmbed', loomEmbed('https://www.loom.com/share/0123456789abcdef0123') === 'https://www.loom.com/embed/0123456789abcdef0123' && loomEmbed('https://evil.test/x') === null && loomEmbed(null) === null)
+check('video: a Loom embed with a title', /<iframe [^>]*src="https:\/\/www\.loom\.com\/embed\/0123456789abcdef0123\?autoplay=0"[^>]*title="Video: A 6-minute video/.test(desk))
+check('loom embed loads paused (autoplay=0, nothing allowed to autoplay)', loomEmbed('https://www.loom.com/share/0123456789abcdef0123') === 'https://www.loom.com/embed/0123456789abcdef0123?autoplay=0' && !/allow="[^"]*autoplay/.test(desk) && loomEmbed('https://evil.test/x') === null && loomEmbed(null) === null)
 check('a non-Loom video is linked, not framed', (() => { const c = deckCtx({updates: [{...update2(), loom: {src: 'https://vimeo.com/1', caption: null}}]}); const h = renderPages(composeRoom(c.room, c.updates), c); return h.includes('href="https://vimeo.com/1"') && !h.includes('<iframe') })())
 check('board tiles: no Pick in the viewer', !renderViewer(tilesFor(ctx.updates[0], ctx.room), 0, ctx, false).includes('data-pick'))
 const v = renderViewer(tilesFor(ctx.updates[1], ctx.room), 8, ctx, false)
@@ -123,6 +123,14 @@ check('type one: class on frames and phone', /class="fr[^"]* one"/.test(renderPa
   const noWords = renderPhone(withBlocks([{id: 'a', type: 'cover'}, {id: 'd', type: 'set'}]))
   check('phone cover has no opening words without a words block', !text(noWords).includes(base.updates[1].words[0].slice(0, 20)))
   check('a null block list draws exactly as before', draw(deckCtx({updates: base.updates.map((u) => ({...u, blocks: null}))})) === draw(base))
+}
+
+{
+  // Chris's "note at the top" never showed on an update's cover (2026-12-09): with no words of its own, the cover says the note.
+  const c = deckCtx({room: deckRoom({intro: 'Round one is up: text me the numbers that catch your eye.'}), updates: [{...update(), words: []}]})
+  check('cover shows the room note when the update has no words', text(renderPages(composeRoom(c.room, c.updates), c)).includes('Round one is up') && text(renderPhone(c)).includes('Round one is up'))
+  const w = deckCtx({room: deckRoom({intro: 'Round one is up.'})})
+  check('an update with its own words keeps them, not the note', !text(renderPages(composeRoom(w.room, w.updates), w).split('data-key="2:1"')[0].split('data-key="2:0"')[1] || '').includes('Round one is up'))
 }
 
 done()

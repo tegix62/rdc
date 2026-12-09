@@ -135,13 +135,14 @@ function Referrals({env, roomId}: {env: Env; roomId: number}) {
 }
 
 /** A stage's planned weeks and one line on what happens. Saves when both weeks are set or both empty. */
-function PlanRow({phase, onSave}: {phase: Phase; onSave: (plan: {fromWeek: number | null; toWeek: number | null; note: string}) => void}) {
+function PlanRow({env, phase, onSave}: {env: Env; phase: Phase; onSave: (plan: {fromWeek: number | null; toWeek: number | null; note: string}) => void}) {
   const [from, setFrom] = useState(phase.plan_from_week == null ? '' : String(phase.plan_from_week))
   const [to, setTo] = useState(phase.plan_to_week == null ? '' : String(phase.plan_to_week))
   const [note, setNote] = useState(phase.plan_note ?? '')
   useEffect(() => { setFrom(phase.plan_from_week == null ? '' : String(phase.plan_from_week)); setTo(phase.plan_to_week == null ? '' : String(phase.plan_to_week)); setNote(phase.plan_note ?? '') }, [phase.plan_from_week, phase.plan_to_week, phase.plan_note])
   const save = (f: string, t: string, n: string) => {
     if ((f.trim() === '') !== (t.trim() === '')) return
+    if (![f, t].every((v) => v.trim() === '' || /^\d+$/.test(v.trim()))) { env.onFail(new Error('Weeks are whole numbers, like 2 and 3.')); return }
     onSave({fromWeek: f.trim() === '' ? null : Number(f), toWeek: t.trim() === '' ? null : Number(t), note: n})
   }
   return (
@@ -185,7 +186,7 @@ export function Stages({env, roomId, phases, reload}: {env: Env; roomId: number;
             if (await sure(`Remove the stage “${p.name}”?`, 'Remove')) act(() => api(`/phases/${p.id}`, {method: 'DELETE'}))
           }} />
         </Flex>
-        <PlanRow phase={p} onSave={(plan) => act(() => api(`/phases/${p.id}`, {method: 'PATCH', json: {plan}}))} />
+        <PlanRow env={env} phase={p} onSave={(plan) => act(() => api(`/phases/${p.id}`, {method: 'PATCH', json: {plan}}))} />
         </Stack>
       ))}
       <Flex><Button fontSize={1} padding={2} mode="ghost" text="Add stage" onClick={async () => {

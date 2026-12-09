@@ -251,4 +251,11 @@ check('phase and template routes need the Studio origin', (await call(`/phases/$
   check('scope-apply returns the stages with their weeks', ap.status === 200 && apj.phases.some((x) => x.name === 'Brand new stage' && x.plan_from_week === 3))
   check('room PATCH takes a start date and pay link', (await call(`/rooms/${room.id}`, {token: T, method: 'PATCH', body: {project_start: '2026-03-02', pay_url: 'https://pay.example.com/x'}})).status === 200)
 }
+{
+  // review fix: PATCH /phases/:id needs a name or a plan, and a bad plan changes nothing
+  const ph3 = (await S.listPhases(db, room.id))[0]
+  check('PATCH /phases/:id with nothing in it -> 400', (await call(`/phases/${ph3.id}`, {token: T, method: 'PATCH', body: {}})).status === 400)
+  const r3 = await call(`/phases/${ph3.id}`, {token: T, method: 'PATCH', body: {name: 'Renamed in vain', plan: {fromWeek: 5, toWeek: 2}}})
+  check('a good name with a bad plan -> 400 and no rename', r3.status === 400 && (await S.listPhases(db, room.id))[0].name === ph3.name)
+}
 done()

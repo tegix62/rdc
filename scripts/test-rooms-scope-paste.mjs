@@ -31,4 +31,17 @@ check('quoted multi-line cells give the same stages', same(splitScope(quoted).st
 const money = splitScope('Fee: $500\n- Royalty 5% of sales\n- Billed at $60 per hour')
 check('only money lines: nothing placed, all listed', money.deliverables === '' && money.revisions === '' && money.other === '' && money.leftOutMoney.length === 3)
 check('a stray quote does not swallow the rest', splitScope('He said "hello\nDesign Deliverables\n- A logo').deliverables === 'A logo')
+// review fixes: money in the process line and in table cells
+{
+  const pl = splitScope('Process deliverables include sketches; $500 deposit due first')
+  check('a process line keeps its words and loses the money clause', pl.processLine === 'Process deliverables include sketches' && pl.leftOutMoney.some((x) => x.includes('$500')), JSON.stringify(pl))
+  const table = (mile) => `Phase\tWeek 1\nTimeline\tKick off\nMilestones\t${mile}`
+  const a = splitScope(table('Call, Deposit $1,500 due, Moodboard'))
+  check('a table cell loses its money items only', a.stages[0].note === 'Call, Moodboard' && a.leftOutMoney.some((x) => x.includes('$1,500')), JSON.stringify(a.stages))
+  const b = splitScope(table('"Final payment\n€2,000"'))
+  check('a quoted cell with a euro amount loses it', !JSON.stringify(b.stages).includes('€') && b.leftOutMoney.some((x) => x.includes('€2,000')), JSON.stringify(b))
+  for (const m of ['£400 extra', '90 USD', '85/hr', 'billed hourly']) check(`money wording: ${m}`, splitScope('- ' + m).leftOutMoney.length === 1 && splitScope('- ' + m).other === '', m)
+  check('Invoice Fulfilled in a milestone stays', splitScope(table('Contract Signed, Invoice Fulfilled')).stages[0].note === 'Contract Signed, Invoice Fulfilled')
+  check('a stage whose name is money is left out', splitScope('Phase\tWeek 1\nTimeline\tFee $200').stages.length === 0)
+}
 done()

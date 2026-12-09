@@ -30,6 +30,7 @@ export function PasteScope({env, room, onClose, reload}: {env: Env; room: Record
   const week = (v: string) => (v.trim() === '' ? null : Number(v))
   const use = async () => {
     if (busy) return
+    if (stages.some((x) => x.on && ![x.from, x.to].every((v) => v.trim() === '' || /^\d+$/.test(v.trim())))) { env.onFail(new Error('Weeks are whole numbers, like 2 and 3.')); return }
     setBusy(true)
     try {
       await env.api(`/rooms/${room.id}/scope-apply`, {method: 'POST', json: {

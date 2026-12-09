@@ -18,7 +18,7 @@ export type ScopeDraft = {
   leftOutMoney: string[];
 };
 
-const MONEY = /\$|royalt|addendum|\bfees?\b|per hour|\/\s*(hour|hr)\b/i;
+const MONEY = /[$€£]|\b(usd|eur|gbp)\b|\d\s*(usd|eur|gbp)\b|royalt|addendum|\bfees?\b|per hour|hourly|\/\s*(hour|hr)\b|\d\s*\/\s*(hour|hr)\b/i;
 const BULLET = /^\s*(?:[•\-–*]|\d+[.)])\s+/;
 const ROW = /^(phase|timeline|milestones)$/i;
 const quotes = (s: string) => (s.match(/"/g) || []).length;
@@ -40,14 +40,16 @@ function logicalLines(text: string): string[] {
   return out;
 }
 
-const cell = (c: string) => c.trim().replace(/^"|"$/g, '').split('\n').map((x) => x.trim()).filter(Boolean).join(', ');
+/** A table cell as plain items: line breaks and top-level commas separate them, so money can be dropped item by item. */
+const cellItems = (c: string) =>
+  c.trim().replace(/^"|"$/g, '').split('\n').flatMap((x) => x.split(/,\s+(?![^(]*\))/)).map((x) => x.trim()).filter(Boolean);
 
 export function splitScope(text: string): ScopeDraft {
   const draft: ScopeDraft = {processLine: '', deliverables: '', revisions: '', stages: [], other: '', leftOutMoney: []};
   const deliverables: string[] = [];
   const revisions: string[] = [];
   const other: string[] = [];
-  const rows: Record<string, string[]> = {};
+  const rows: Record<string, string[][]> = {};
   let inDeliverables = false;
 
   for (const raw of logicalLines(String(text ?? ''))) {
@@ -55,11 +57,20 @@ export function splitScope(text: string): ScopeDraft {
     if (!line) continue;
     const cells = raw.split('\t');
     if (cells.length > 1 && ROW.test(cells[0].trim())) {
-      rows[cells[0].trim().toLowerCase()] = cells.slice(1).map(cell);
+      rows[cells[0].trim().toLowerCase()] = cells.slice(1).map((c) => {
+        const items = cellItems(c);
+        draft.leftOutMoney.push(...items.filter((x) => MONEY.test(x)));
+        return items.filter((x) => !MONEY.test(x));
+      });
       continue;
     }
     if (/scope of work/i.test(line) || /^rumeau design co$/i.test(line)) continue;
-    if (/process deliverables/i.test(line)) { draft.processLine = line; continue; }
+    if (/process deliverables/i.test(line)) {
+      const clauses = line.split(';').map((c) => c.trim()).filter(Boolean);
+      draft.leftOutMoney.push(...clauses.filter((c) => MONEY.test(c)));
+      draft.processLine = clauses.filter((c) => !MONEY.test(c)).join('; ');
+      continue;
+    }
     if (/^[A-Za-z ]{0,40}deliverables:?$/i.test(line)) { inDeliverables = true; continue; }
     if (BULLET.test(line)) {
       const clauses = line.replace(BULLET, '').split(';').map((c) => c.trim()).filter(Boolean);
@@ -79,14 +90,15 @@ export function splitScope(text: string): ScopeDraft {
   const weeks: (number | null)[] = [];
   let at: number | null = null;
   (rows.phase ?? []).forEach((c, j) => {
-    const m = /week\s*(\d+)/i.exec(c);
+    const m = /week\s*(\d+)/i.exec(c.join(' '));
     if (m) at = Number(m[1]);
     weeks[j] = at;
   });
-  (rows.timeline ?? []).forEach((name, j) => {
+  (rows.timeline ?? []).forEach((names, j) => {
+    const name = names.join(', ');
     if (!name) return;
     const w = weeks[j] ?? null;
-    draft.stages.push({name, fromWeek: w, toWeek: w, note: rows.milestones?.[j] ?? ''});
+    draft.stages.push({name, fromWeek: w, toWeek: w, note: (rows.milestones?.[j] ?? []).join(', ')});
   });
   draft.deliverables = deliverables.join('\n');
   draft.revisions = revisions.join('\n');

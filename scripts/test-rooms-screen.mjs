@@ -263,6 +263,13 @@ await page.getByRole('button', {name: 'Cancel'}).click()
   const rs = full.phases.find((x) => x.name === 'Rough sketches')
   check('a stage takes its weeks and a line', rs.plan_from_week === 2 && rs.plan_to_week === 3 && rs.plan_note === 'Sketching', JSON.stringify(rs))
 
+  await D.getByLabel('Rough sketches first week').fill('1-2'); await D.getByLabel('Rough sketches first week').blur()
+  await D.getByLabel('Rough sketches last week').fill('3'); await D.getByLabel('Rough sketches last week').blur()
+  await settle(700)
+  const rs2 = (await call(`/rooms/${pie.id}`)).phases.find((x) => x.name === 'Rough sketches')
+  check('weeks that are not whole numbers save nothing', rs2.plan_from_week === 2 && rs2.plan_to_week === 3, JSON.stringify(rs2))
+  await D.getByLabel('Rough sketches first week').fill('2'); await D.getByLabel('Rough sketches first week').blur()
+
   // the paste screen
   const SAMPLE = readFileSync(path.join(root, 'scripts/fixtures/scope-sample.txt'), 'utf8')
   const stagesBefore = full.phases.length

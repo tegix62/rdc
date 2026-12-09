@@ -234,8 +234,11 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
     }
     if (p[0] === 'phases' && p.length === 2 && m === 'PATCH') {
       const b = await body();
-      if (b.name != null) await S.renamePhase(db, id(p[1]), b.name);
+      if (b.name == null && b.plan == null) return json(400, {error: 'A stage change needs a name or a plan.'});
+      if (b.name != null && !String(b.name).trim()) return json(400, {error: 'name is required'});
+      // the plan first: it is the one that can be refused, and a refusal must not leave a rename behind
       if (b.plan != null) await S.setPhasePlan(db, id(p[1]), b.plan);
+      if (b.name != null) await S.renamePhase(db, id(p[1]), b.name);
       return json(200, {ok: true});
     }
     if (p[0] === 'phases' && p.length === 2 && m === 'DELETE') {

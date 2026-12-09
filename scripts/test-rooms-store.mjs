@@ -108,4 +108,16 @@ check('updateRoom refuses unknown fields', await throws(() => S.updateRoom(db, r
   check('one bad stage means nothing is written', await throws(() => S.applyScope(db, R.id, {revisions: 'NEW', stages: [{name: 'Fine', fromWeek: 1, toWeek: 1}, {name: 'Bad', fromWeek: 5, toWeek: 2}]})))
   check('and nothing was written', (await S.listPhases(db, R.id)).length === n && (await S.getRoom(db, R.id)).scope_revisions === 'Two rounds')
 }
+{
+  // review fix: a re-paste without weeks never wipes weeks set by hand
+  const R = await S.createRoom(db, {slug: 'repaste-co', company: 'Repaste Co', templateName: 'Brand identity', status: 'active'}, now)
+  const P = await S.listPhases(db, R.id)
+  await S.setPhasePlan(db, P[1].id, {fromWeek: 2, toWeek: 3, note: 'By hand'})
+  await S.applyScope(db, R.id, {stages: [{name: P[1].name, fromWeek: null, toWeek: null, note: ''}]})
+  let q = (await S.listPhases(db, R.id))[1]
+  check('a pasted stage with no weeks and no note changes nothing', q.plan_from_week === 2 && q.plan_to_week === 3 && q.plan_note === 'By hand')
+  await S.applyScope(db, R.id, {stages: [{name: P[1].name, fromWeek: null, toWeek: null, note: 'New line'}]})
+  q = (await S.listPhases(db, R.id))[1]
+  check('a pasted note alone updates the line and keeps the weeks', q.plan_from_week === 2 && q.plan_to_week === 3 && q.plan_note === 'New line')
+}
 done()

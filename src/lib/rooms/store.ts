@@ -251,7 +251,15 @@ export async function applyScope(
   if (Object.keys(patch).length) await updateRoom(db, roomId, patch);
   for (const s of stages) {
     const have = (await listPhases(db, roomId)).find((p) => p.name.trim().toLowerCase() === s.name.toLowerCase());
-    const ph = have ?? (await addPhase(db, roomId, s.name));
+    if (have) {
+      // A pasted stage without weeks or a line never wipes what Chris set by hand.
+      const from = s.plan.from ?? have.plan_from_week ?? null;
+      const to = s.plan.to ?? have.plan_to_week ?? null;
+      const note = s.plan.note ?? have.plan_note ?? null;
+      await db.prepare('UPDATE room_phases SET plan_from_week = ?, plan_to_week = ?, plan_note = ? WHERE id = ?').bind(from, to, note, have.id).run();
+      continue;
+    }
+    const ph = await addPhase(db, roomId, s.name);
     await db.prepare('UPDATE room_phases SET plan_from_week = ?, plan_to_week = ?, plan_note = ? WHERE id = ?').bind(s.plan.from, s.plan.to, s.plan.note, ph.id).run();
   }
   return listPhases(db, roomId);

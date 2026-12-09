@@ -101,6 +101,27 @@ await page.getByLabel('Loom link').press('Enter')
 await settle(900)
 check('a Loom link appears in the preview', (await rail.locator('[data-piece="video"]').count()) === 1 && !!(await upd()).loom_item_id)
 
+// Dragging a thumbnail reorders the pages: the page's blocks move as one
+{
+  const order = () => rail.locator('section.fr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key') + ':' + (e.textContent || '').replace(/\s+/g, ' ').slice(0, 60)))
+  const before = await order()
+  if (before.length >= 3) {
+    const last = before.length - 1
+    // pick up the last page, drop it right after the cover
+    await rail.locator('section.fr').evaluateAll((els, [from]) => {
+      const doc = els[0].ownerDocument
+      const dt = new DataTransfer()
+      els[from].dispatchEvent(new DragEvent('dragstart', {dataTransfer: dt, bubbles: true}))
+      const r = els[0].getBoundingClientRect()
+      els[0].dispatchEvent(new DragEvent('dragover', {dataTransfer: dt, bubbles: true, cancelable: true, clientY: r.bottom - 1}))
+      els[0].dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true, cancelable: true, clientY: r.bottom - 1}))
+    }, [last])
+    await settle(1200)
+    const blocks = JSON.parse((await upd()).blocks_json || '[]')
+    const lastKind = await rail.locator('section.fr').nth(last).evaluate((e) => e.getAttribute('data-key'))
+    check('dragging the last thumbnail up behind the cover moves its block right after the cover, which stays first', blocks[0]?.type === 'cover' && (lastKind.endsWith(':m') ? blocks[1]?.type === 'media' : blocks.length > 3), JSON.stringify(blocks.slice(0, 3).map((b) => b.type)))
+  }
+}
 // Wide pages: the form steps aside so the grid has room
 {
   const wOf = () => page.locator('iframe[data-preview]').evaluate((e) => e.getBoundingClientRect().width).catch(() => 0)

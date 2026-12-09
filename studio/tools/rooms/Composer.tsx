@@ -15,6 +15,7 @@ import {compose, composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx, type View} from '../../../src/lib/rooms/deck/fromView'
 import {afterFor, takeOver} from '../../../src/lib/rooms/deck/hand'
 import {deal, giveBackPage, isDealtKey, layoutOf, newHandKey, reshape, setHandPage, takeOverPage, toggleLock} from '../../../src/lib/rooms/deck/steer'
+import {movePage} from '../../../src/lib/rooms/deck/movePage'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import type {Layout} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
@@ -426,7 +427,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Section>
 
           <details data-rearrange open={rearrange} onToggle={(e) => setRearrange((e.currentTarget as HTMLDetailsElement).open)} style={{borderTop: '1px solid #1a1a1a', paddingTop: 10}}>
-            <summary style={{cursor: 'pointer'}}><Text as="span" size={1} style={{display: 'inline'}}><b style={{fontWeight: 600}}>Rearrange</b> <span style={{color: '#666'}}>the order of things in the room</span></Text></summary>
+            <summary style={{cursor: 'pointer'}}><Text as="span" size={1} style={{display: 'inline'}}><b style={{fontWeight: 600}}>Blocks</b> <span style={{color: '#666'}}>add, remove or reword things (drag the pages on the left to reorder)</span></Text></summary>
             {rearrange && (
               <Stack gap={3} marginTop={3}>
                 <BlockList blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden}
@@ -501,7 +502,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Flex>
         )}
         <Box padding={2}>
-        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={setSel} />
+        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={setSel} onMovePage={(from, to) => { const r = movePage(pages, from, to, blocks, layout); if (!r) return; commit({blocks: r.blocks, layout: r.layout}); setSel(to > from ? to - 1 : to) }} />
         </Box>
         {/* below the preview, so the first drag (which makes it appear) never pushes the page or the rail down */}
         {!phone && curHand && cur?.hand && (

@@ -58,18 +58,24 @@ type Props = {
   /** the page shown large (an index into pages) */
   selected: number
   onSelect: (i: number) => void
+  /** a thumbnail was dragged: pages[from] now goes before pages[to] (to = pages.length: last) */
+  onMovePage?: (from: number, to: number) => void
 }
 
 const RAIL = `.room-deck{padding-top:0!important}.room-deck .fr{cursor:pointer;margin-bottom:10px!important}.room-deck .fr *{pointer-events:none}
-.room-deck .fr.sel{outline:3px solid #0066ff;outline-offset:-3px}`
+.room-deck .fr.sel{outline:3px solid #0066ff;outline-offset:-3px}
+.room-deck .fr[draggable=true]{cursor:grab}.room-deck .fr.dragging{opacity:.35}
+.room-deck .fr.drop-before{box-shadow:0 -7px 0 -1px #0066ff}.room-deck .fr.drop-after{box-shadow:0 7px 0 -1px #0066ff}`
 
 const typing = (t: EventTarget | null) => !!t && t instanceof Element && !!t.closest('input,textarea,select,[contenteditable="true"]')
 
-export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selected, onSelect}: Props) {
+export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selected, onSelect, onMovePage}: Props) {
   const editRef = useRef<HandEdit | null | undefined>(edit)
   editRef.current = edit
   const nav = useRef({selected, n: pages.length, onSelect})
   nav.current = {selected, n: pages.length, onSelect}
+  const moveRef = useRef(onMovePage)
+  moveRef.current = onMovePage
   const sel = pages[Math.max(0, Math.min(selected, pages.length - 1))]
 
   // up and down step through the pages, wherever the focus is but a field
@@ -100,6 +106,32 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
               el.classList.toggle('sel', el.dataset.key === sel?.key)
               el.title = `Page ${i + 1}`
               el.addEventListener('click', () => nav.current.onSelect(i))
+              if (i === 0) return // the cover stays first
+              el.draggable = true
+              el.addEventListener('dragstart', (ev) => { ev.dataTransfer?.setData('text/plain', String(i)); el.classList.add('dragging'); (doc as any).__from = i })
+              el.addEventListener('dragend', () => { el.classList.remove('dragging'); doc.querySelectorAll('.drop-before,.drop-after').forEach((x) => x.classList.remove('drop-before', 'drop-after')) })
+            })
+            const secs = [...doc.querySelectorAll<HTMLElement>('section.fr')]
+            const clear = () => secs.forEach((x) => x.classList.remove('drop-before', 'drop-after'))
+            const spot = (el: HTMLElement, ev: DragEvent) => { const r = el.getBoundingClientRect(); const j = secs.indexOf(el); return ev.clientY < r.top + r.height / 2 ? j : j + 1 }
+            secs.forEach((el, j) => {
+              el.addEventListener('dragover', (ev) => {
+                if ((doc as any).__from == null) return
+                ev.preventDefault()
+                clear()
+                const to = spot(el, ev)
+                if (to < 1) return
+                el.classList.add(to === j ? 'drop-before' : 'drop-after')
+              })
+              el.addEventListener('drop', (ev) => {
+                const from = (doc as any).__from as number | undefined
+                if (from == null) return
+                ev.preventDefault()
+                clear()
+                ;(doc as any).__from = null
+                const to = spot(el, ev)
+                if (to >= 1) moveRef.current?.(from, to)
+              })
             })
             doc.querySelector<HTMLElement>('section.fr.sel')?.scrollIntoView({block: 'nearest'})
           }} />

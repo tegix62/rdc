@@ -219,6 +219,15 @@ await page.locator('[data-new-link]').getByRole('button', {name: 'Copy'}).click(
 check('the link can be copied from there', (await page.evaluate(() => window.__copied)) === firstLink)
 await page.locator('[data-new-link]').getByRole('button', {name: 'Done'}).click()
 
+// the address in the header is a link that opens the room as a client (a working, tokened link; never the bare address)
+{
+  const addr = page.locator('[data-room-header] a[data-room-address]')
+  check('the room address is a link', (await addr.count()) === 1 && /\/for\//.test((await addr.getAttribute('href')) || ''))
+  const [tab] = await Promise.all([page.context().waitForEvent('page', {timeout: 15000}).catch(() => null), addr.click()])
+  const url = tab ? await tab.waitForURL(/\?k=/, {timeout: 15000}).then(() => tab.url(), () => tab.url()) : ''
+  check('clicking it opens the room with a personal link', /\/for\/.+\?k=.{20,}/.test(url), url)
+  if (tab) await tab.close()
+}
 await page.locator('[data-room-header]').getByRole('button', {name: 'Copy link'}).click()
 check('Copy link says the old link stops', await page.getByText('Make a new link for Jordan? Their old link stops working.').isVisible())
 await page.getByRole('button', {name: 'Make a new link'}).click()

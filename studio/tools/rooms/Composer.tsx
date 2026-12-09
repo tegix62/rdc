@@ -81,7 +81,7 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
   const [picks, setPicks] = useState(0)
   const [busy, setBusy] = useState('')
   const [dirty, setDirty] = useState(false)
-  const [editKey, setEditKey] = useState<string | null>(null)
+  const [sel, setSel] = useState(0)
 
   const roomUrl = `/rooms/${roomId}`
   const fields = (u: UpdateRow, room: Record<string, any>): Fields => {
@@ -276,7 +276,6 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
     if (!list || !(await sure('Replace this update’s running order? Your wording on its blocks, and the pages you made by hand, go with it. Content (words, sketches, questions) stays.', 'Replace'))) return
     // hand pages name blocks by id, so the old ones cannot follow a new order; the setup's come in their place
     const {hand: _old, ...rest} = layoutOf({number: upd.number, layout: d.layout})
-    setEditKey(null)
     await commit({blocks: list.map((b) => ({...b})), layout: setup?.hand ? {...rest, hand: setup.hand} : d.layout?.hand ? rest : d.layout})
   }
   const saveAsSetup = async () => {
@@ -316,23 +315,17 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
   const lattice = me.settings.lattice
   // an update made before running orders deals without a list: the client would not draw hand pages for it until it has one
   const listSaved = !!parseBlocks(upd.blocks_json)
-  const editHand = editKey ? layout.hand?.[editKey] : undefined
-  const edit: HandEdit | null = editKey && editHand ? {
-    key: `${upd.number}:${editKey}`, hand: editHand, blocks, lattice,
-    name: (id) => { const b = blocks.find((x) => x.id === id); return b ? blockLabel(b) : '' },
-    onChange: (h) => steer(setHandPage(layout, editKey, h)),
-  } : null
-  const takeOverThis = (p: (typeof pages)[number]) => {
-    const hp = takeOver(p, blocks, afterFor(pages, p, blocks), lattice, pages[0]?.tiles)
-    if (!hp) return
-    const key = newHandKey(layout, rand)
-    steer(takeOverPage(layout, key, hp))
-    setEditKey(key)
-  }
-  const giveBack = (key: string) => {
-    steer(giveBackPage(layout, key))
-    if (editKey === key) setEditKey(null)
-  }
+  const at = Math.max(0, Math.min(sel, pages.length - 1))
+  const cur = pages[at]
+  const name = (id: string) => { const b = blocks.find((x) => x.id === id); return b ? blockLabel(b) : '' }
+  const curHand = cur?.hand ? layout.hand?.[cur.hand] : undefined
+  const locked = !!cur && layout.locks.includes(cur.key)
+  // a dealt page is edited by hand the moment a box is dragged: it is taken over and moved in one change
+  const dealtHand = cur && !curHand && isDealtKey(cur.key) && cur.type === 'page' && listSaved
+    ? takeOver(cur, blocks, afterFor(pages, cur, blocks), lattice, pages[0]?.tiles) : null
+  const edit: HandEdit | null = cur && curHand ? {key: cur.key, hand: curHand, blocks, lattice, name, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
+    : cur && dealtHand ? {key: cur.key, hand: dealtHand, blocks, lattice, name, onChange: (h) => { const key = newHandKey(layout, rand); steer(setHandPage(takeOverPage(layout, key, dealtHand), key, h)) }}
+    : null
 
   return (
     <Flex data-composer style={{minHeight: '100%'}} align="stretch">
@@ -392,33 +385,31 @@ export function Composer({env, roomId, updateId, onBack}: {env: Env; roomId: num
           <Box flex={1} />
           <Button fontSize={1} padding={2} mode="ghost" text="Deal" onClick={() => steer(deal(layout, rand))} />
         </Flex>
-        {!phone && pages.length > 0 && (
-          <Flex gap={1} padding={2} wrap="wrap" align="center">
-            {pages.map((p, i) => (
-              <Flex key={p.key} gap={1} align="center" style={{background: '#fff', padding: '2px 6px'}} data-page-controls={p.key}>
-                <Text size={0} muted>Page {i + 1}</Text>
-                {p.hand ? (
-                  <>
-                    <Button fontSize={0} padding={1} mode="bleed" text={editKey === p.hand ? 'Editing' : 'Edit'} aria-pressed={editKey === p.hand} onClick={() => setEditKey(editKey === p.hand ? null : p.hand!)} />
-                    <Button fontSize={0} padding={1} mode="bleed" text="Give back" onClick={() => giveBack(p.hand!)} />
-                  </>
-                ) : isDealtKey(p.key) ? (
-                  <>
-                    <Button fontSize={0} padding={1} mode="bleed" text="Reshape" disabled={layout.locks.includes(p.key)} onClick={() => steer(reshape(layout, p.key, rand))} />
-                    <Button fontSize={0} padding={1} mode="bleed" text={layout.locks.includes(p.key) ? 'Locked' : 'Lock'} aria-pressed={layout.locks.includes(p.key)} onClick={() => steer(toggleLock(layout, p.key, p.seed))} />
-                    {p.type === 'page' && listSaved && <Button fontSize={0} padding={1} mode="bleed" text="Take over" onClick={() => takeOverThis(p)} />}
-                  </>
-                ) : null}
-              </Flex>
-            ))}
+        {!phone && cur && (
+          <Flex data-page-bar gap={2} padding={2} wrap="wrap" align="center" style={{margin: '8px 8px 0 190px', background: '#fff', border: '1px solid #1a1a1a', borderBottom: 0}}>
+            <Text size={1} weight="medium">Page {at + 1} of {pages.length}</Text>
+            {curHand ? (
+              <>
+                <Text size={1} muted>Made by hand</Text>
+                <Button fontSize={1} padding={2} mode="ghost" text="Back to automatic" onClick={() => steer(giveBackPage(layout, cur.hand!))} />
+              </>
+            ) : isDealtKey(cur.key) ? (
+              <>
+                <Button fontSize={1} padding={2} mode="ghost" text="Try another layout" disabled={locked} onClick={() => steer(reshape(layout, cur.key, rand))} />
+                <Button fontSize={1} padding={2} mode={locked ? 'default' : 'ghost'} text="Keep this layout" aria-pressed={locked} onClick={() => steer(toggleLock(layout, cur.key, cur.seed))} />
+                {dealtHand && <Text size={1} muted>Drag a box to move it, an edge to resize.</Text>}
+              </>
+            ) : null}
           </Flex>
         )}
-        {!phone && edit && editKey && (
-          <Box padding={2}>
-            <HandEditor hand={edit.hand} blocks={blocks} ask={ask} onChange={edit.onChange} onGiveBack={() => giveBack(editKey)} />
+        {!phone && curHand && cur?.hand && (
+          <Box padding={2} style={{marginLeft: 182}}>
+            <HandEditor hand={curHand} blocks={blocks} ask={ask} onChange={(h) => steer(setHandPage(layout, cur.hand!, h))} />
           </Box>
         )}
-        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} />
+        <Box padding={2}>
+        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={setSel} />
+        </Box>
       </Box>
     </Flex>
   )

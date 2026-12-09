@@ -1,7 +1,7 @@
 /*
-  A taken-over page's controls (blocks spec section 4): what is on the page
-  (each box with Push off), Pull on for what is not, and Free, which turns
-  snapping off. The boxes themselves are moved on the preview (Preview.tsx);
+  A hand-made page's controls (blocks spec section 4): what is on the page
+  (each box with Move off this page), Add to this page for what is not, and
+  Snap to grid, which turns snapping on and off. The boxes themselves are moved on the preview (Preview.tsx);
   both change the same HandPage through the rules in deck/hand.ts.
 */
 import {Button, Card, Checkbox, Flex, Stack, Text} from '@sanity/ui'
@@ -26,7 +26,7 @@ export function parsePart(s: string): [number, number] | null {
   return a >= 1 && b >= a ? [a - 1, b] : null
 }
 
-export function HandEditor({hand, blocks, onChange, onGiveBack, ask}: {hand: HandPage; blocks: BlockSpec[]; onChange: (h: HandPage) => void; onGiveBack: () => void; ask: (title: string, initial?: string) => Promise<string | null>}) {
+export function HandEditor({hand, blocks, onChange, ask}: {hand: HandPage; blocks: BlockSpec[]; onChange: (h: HandPage) => void; ask: (title: string, initial?: string) => Promise<string | null>}) {
   const byId = (id: string) => blocks.find((b) => b.id === id)
   const onPage = new Set(hand.boxes.map((b) => b.block))
   const items: PopItem[] = []
@@ -46,11 +46,10 @@ export function HandEditor({hand, blocks, onChange, onGiveBack, ask}: {hand: Han
         <Flex gap={2} align="center" wrap="wrap">
           <Text size={1} weight="medium">On this page</Text>
           <Flex as="label" gap={1} align="center">
-            <Checkbox aria-label="Free" checked={!!hand.free} onChange={(e) => onChange(setFree(hand, e.currentTarget.checked))} />
-            <Text size={1}>Free</Text>
+            <Checkbox aria-label="Snap to grid" checked={!hand.free} onChange={(e) => onChange(setFree(hand, !e.currentTarget.checked))} />
+            <Text size={1}>Snap to grid</Text>
           </Flex>
-          <PopMenu text="Pull on" items={items.length ? items : [{text: 'Everything is on this page', onClick: () => {}, disabled: true}]} />
-          <Button fontSize={1} padding={2} mode="ghost" tone="critical" text="Give back" onClick={onGiveBack} />
+          <PopMenu text="Add to this page ▾" items={items.length ? items : [{text: 'Everything is on this page', onClick: () => {}, disabled: true}]} />
         </Flex>
         {hand.boxes.length === 0 && <Text size={1} muted>Nothing is on this page.</Text>}
         {hand.boxes.map((b, i) => {
@@ -58,7 +57,7 @@ export function HandEditor({hand, blocks, onChange, onGiveBack, ask}: {hand: Han
           return (
             <Flex key={i} gap={2} align="center" data-hand-row={i}>
               <Text size={1}>{spec ? blockLabel(spec) : 'Missing block'}{partText(b.part)}</Text>
-              <Button fontSize={0} padding={1} mode="bleed" text="Push off" aria-label={`Push off ${spec ? blockLabel(spec) : 'block'}`} onClick={() => onChange(pushBlock(hand, i))} />
+              <Button fontSize={0} padding={1} mode="bleed" text="Move off this page" aria-label={`Move ${spec ? blockLabel(spec) : 'block'} off this page`} onClick={() => onChange(pushBlock(hand, i))} />
             </Flex>
           )
         })}

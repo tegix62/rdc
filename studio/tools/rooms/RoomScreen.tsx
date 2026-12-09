@@ -7,7 +7,7 @@
 import {useCallback, useEffect, useState} from 'react'
 import {Box, Button, Card, Flex, Stack, Text, TextInput} from '@sanity/ui'
 import {Composer, type Env} from './Composer'
-import {Drawer, type RoomFull} from './Drawer'
+import {Drawer, Field, type RoomFull} from './Drawer'
 import {LinkDialog} from './LinkDialog'
 import {PopMenu} from './PopMenu'
 
@@ -113,6 +113,10 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
             try { await api(`/people/${p.id}/revoke`, {method: 'POST', json: {}}); await reload() } catch (e) { onFail(e) }
           }} />}
         </Flex>
+      ))}
+      {full.people.filter((p) => !p.revoked).map((p) => (
+        <Field key={'c' + p.id} label={`Contract link for ${p.name}`} value={p.contract_url ?? ''} placeholder="Their own link only; nobody else sees it"
+          onSave={async (v) => { try { await api(`/people/${p.id}`, {method: 'PATCH', json: {contractUrl: v.trim() || null}}); await reload() } catch (e) { onFail(e) } }} />
       ))}
       <AddPerson onAdd={async (name, email) => {
         try {

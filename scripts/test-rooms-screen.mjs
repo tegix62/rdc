@@ -6,6 +6,7 @@
   Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-screen.mjs
 */
 import path from 'node:path'
+import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
@@ -240,6 +241,64 @@ await page.getByRole('button', {name: 'Send to client'}).click()
 await settle(600)
 check('a person added under People is who Send names', (await page.getByText('Send Update 1 to Sam?', {exact: false}).count()) === 1 && (await page.getByText('Who is this for?').count()) === 0)
 await page.getByRole('button', {name: 'Cancel'}).click()
+
+// scope, real weeks and links (2026-12-09): start date, pay link, stage weeks, a contract link for one person, and the paste screen
+{
+  const pie = (await call('/rooms')).find((r) => r.company === 'Pie Shop')
+  const D = page.locator('[data-drawer]')
+  await D.getByRole('button', {name: 'Room details'}).click()
+  await D.getByLabel('Project starts (YYYY-MM-DD)').fill('2026-03-02'); await D.getByLabel('Project starts (YYYY-MM-DD)').blur()
+  await D.getByLabel('Payment link', {exact: true}).fill('javascript:alert(1)'); await D.getByLabel('Payment link', {exact: true}).blur()
+  await settle(700)
+  let full = await call(`/rooms/${pie.id}`)
+  check('the start date saves and a javascript: payment link saves nothing', full.room.project_start === '2026-03-02' && full.room.pay_url === null, JSON.stringify([full.room.project_start, full.room.pay_url]))
+  await D.getByLabel('Payment link', {exact: true}).fill('https://pay.example.com/x'); await D.getByLabel('Payment link', {exact: true}).blur()
+  await settle(700)
+  check('a web payment link saves', (await call(`/rooms/${pie.id}`)).room.pay_url === 'https://pay.example.com/x')
+  await D.getByLabel('Rough sketches first week').fill('2'); await D.getByLabel('Rough sketches first week').blur()
+  await D.getByLabel('Rough sketches last week').fill('3'); await D.getByLabel('Rough sketches last week').blur()
+  await D.getByLabel('Rough sketches what happens').fill('Sketching'); await D.getByLabel('Rough sketches what happens').blur()
+  await settle(900)
+  full = await call(`/rooms/${pie.id}`)
+  const rs = full.phases.find((x) => x.name === 'Rough sketches')
+  check('a stage takes its weeks and a line', rs.plan_from_week === 2 && rs.plan_to_week === 3 && rs.plan_note === 'Sketching', JSON.stringify(rs))
+
+  // the paste screen
+  const SAMPLE = readFileSync(path.join(root, 'scripts/fixtures/scope-sample.txt'), 'utf8')
+  const stagesBefore = full.phases.length
+  await D.getByRole('button', {name: 'Paste scope from contract'}).click()
+  const dlg = page.getByRole('dialog', {name: 'Paste scope from contract'})
+  await dlg.getByLabel('Contract scope').fill(SAMPLE)
+  await dlg.getByRole('button', {name: 'Read it'}).click()
+  await dlg.locator('[data-proposed-stage]').first().waitFor()
+  check('the review proposes four stages and lists three money items as left out', (await dlg.locator('[data-proposed-stage]').count()) === 4 && (await dlg.locator('[data-left-out] li').count()) === 3)
+  await dlg.getByLabel('Use stage Final Deliverables').uncheck()
+  const dv = dlg.getByLabel('Final deliverables', {exact: true})
+  await dv.fill((await dv.inputValue()) + ' (edited)')
+  await dlg.getByRole('button', {name: 'Use this'}).click()
+  await dlg.waitFor({state: 'detached'})
+  await settle(700)
+  full = await call(`/rooms/${pie.id}`)
+  check('Use this saves the edited fields and three stages', full.room.scope_deliverables.endsWith('(edited)') && full.room.scope_revisions === 'Minor revisions included' && full.phases.length === stagesBefore + 3 && !full.phases.some((x) => x.name === 'Final Deliverables'), JSON.stringify(full.phases.map((x) => x.name)))
+  check('pasted stages carry their weeks', full.phases.find((x) => x.name === 'Strategy / Dev')?.plan_from_week === 2)
+  await D.getByRole('button', {name: 'Paste scope from contract'}).click()
+  await dlg.getByLabel('Contract scope').fill(SAMPLE)
+  await dlg.getByRole('button', {name: 'Read it'}).click()
+  await dlg.locator('[data-proposed-stage]').first().waitFor()
+  check('pasting again shows what the room has now', (await dlg.locator('[data-now]').count()) >= 1)
+  await dlg.getByLabel('Use stage Final Deliverables').uncheck()
+  await dlg.getByRole('button', {name: 'Use this'}).click()
+  await dlg.waitFor({state: 'detached'})
+  await settle(700)
+  check('pasting the same scope again adds no second copy of a stage', (await call(`/rooms/${pie.id}`)).phases.length === stagesBefore + 3)
+
+  // one person's contract link
+  await D.getByRole('button', {name: /^People/}).click()
+  await D.getByLabel('Contract link for Sam').fill('https://sign.example.com/sam'); await D.getByLabel('Contract link for Sam').blur()
+  await settle(700)
+  const people = (await call(`/rooms/${pie.id}`)).people
+  check('a contract link sits on that person', people.find((x) => x.name === 'Sam').contract_url === 'https://sign.example.com/sam')
+}
 
 // a 300-image Are.na channel (the size Chris keeps): Refresh copies it all, saying how far it has got; thumbnails load as they scroll into view
 await page.locator('[data-composer]').getByText('Mood board', {exact: true}).first().click()

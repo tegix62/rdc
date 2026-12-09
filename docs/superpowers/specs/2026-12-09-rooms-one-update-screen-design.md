@@ -185,6 +185,8 @@ Settings     │ Stage  [Rough sketches ▾]   │ [thumbnail rail: 1 2 3 4 5 �
 
 - Right column: a thumbnail rail of every page, then the selected page large. Clicking a thumbnail
   selects; arrow keys move. No long scrolling to judge a page.
+- Clicking a page itself (in the rail or the large view) selects it for editing (Chris, 2026-12-09:
+  "click on these pages individually to select and edit them").
 - Page tools appear on the selected page only:
   - **Try another layout** (today's Reshape; the large page updates in place)
   - **Keep this layout** (today's Lock)
@@ -222,6 +224,13 @@ status buttons reduce to Close and Turn off. *(Builder's-check calls, made by Cl
 `pitch` status is retired (new rooms start `active`; testbrand migrates); pitch portfolio pieces
 stop being a room-level thing and are dropped from the UI (a hook update can show them as dropped
 images). `off` still hides everything, as today.
+
+### Loom must not autoplay (bug, Chris 2026-12-09)
+
+In the preview the Loom started playing muted, so a client would miss the start and only get sound
+after clicking. The embed (`loomEmbed` in src/lib/rooms/deck/render.ts) must load paused with a play
+button, on the client page and in the Studio preview. Verify in a browser which embed parameter
+Loom honours; fix this first, it is independent of the redesign.
 
 ### Notifications
 

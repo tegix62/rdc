@@ -15,6 +15,7 @@ import {compose, composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx, type View} from '../../../src/lib/rooms/deck/fromView'
 import {afterFor, takeOver} from '../../../src/lib/rooms/deck/hand'
 import {deal, giveBackPage, isDealtKey, layoutOf, newHandKey, reshape, setHandPage, takeOverPage, toggleLock} from '../../../src/lib/rooms/deck/steer'
+import {movePage} from '../../../src/lib/rooms/deck/movePage'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import type {Layout} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
@@ -94,6 +95,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   /** the page key that has no other layout to try (shown instead of a button that seems to do nothing) */
   const [onlyOne, setOnlyOne] = useState<string | null>(null)
   const [rearrange, setRearrange] = useState(false)
+  const [wide, setWide] = useState(false)
   const [whoFor, setWhoFor] = useState(false)
   const added = useRef<{name: string; link: string} | null>(null)
   const [disclaimer, setDisclaimer] = useState(DEFAULT_DISCLAIMER)
@@ -335,7 +337,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     <Flex data-composer style={{minHeight: '100%'}} align="stretch">
       {/* the form */}
       {/* the form scrolls on its own, so Send stays at its foot */}
-      <Box style={{width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', display: 'flex', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px)', scrollPaddingBottom: 90}}>
+      <Box data-form style={{display: wide ? 'none' : 'flex', width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px)', scrollPaddingBottom: 90}}>
         <Stack gap={4} padding={3} style={{flex: '1 0 auto'}}>
           <Flex align="center" gap={2} wrap="wrap">
             {onBack && <Button fontSize={1} padding={2} mode="bleed" text="Back to room" onClick={onBack} />}
@@ -425,7 +427,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Section>
 
           <details data-rearrange open={rearrange} onToggle={(e) => setRearrange((e.currentTarget as HTMLDetailsElement).open)} style={{borderTop: '1px solid #1a1a1a', paddingTop: 10}}>
-            <summary style={{cursor: 'pointer'}}><Text as="span" size={1} style={{display: 'inline'}}><b style={{fontWeight: 600}}>Rearrange</b> <span style={{color: '#666'}}>the order of things in the room</span></Text></summary>
+            <summary data-plain style={{cursor: 'pointer', listStyle: 'none'}}><Text as="span" size={1} style={{display: 'inline'}}><span aria-hidden style={{display: 'inline-block', width: 12}}>{rearrange ? '▾' : '▸'}</span><b style={{fontWeight: 600}}>Blocks</b> <span style={{color: '#666'}}>add, remove or reword things (drag the pages on the left to reorder)</span></Text></summary>
             {rearrange && (
               <Stack gap={3} marginTop={3}>
                 <BlockList blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden}
@@ -477,7 +479,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           <Button fontSize={1} padding={2} mode={phone ? 'ghost' : 'default'} text="Desktop" onClick={() => setPhone(false)} />
           <Button fontSize={1} padding={2} mode={phone ? 'default' : 'ghost'} text="Phone" onClick={() => setPhone(true)} />
           <Button fontSize={1} padding={2} mode={lines ? 'default' : 'ghost'} text="Lines" aria-pressed={lines} onClick={() => setLines(!lines)} />
+          <Button data-wide fontSize={1} padding={2} mode={wide ? 'default' : 'ghost'} text={wide ? 'Show the form' : 'Wide pages'} aria-pressed={wide} title="Hide the form so the pages get the whole width: room for the grid" onClick={() => setWide(!wide)} />
           <Box flex={1} />
+          {wide && (!published || dirty) && <Button tone="primary" fontSize={1} padding={2} text={published ? 'Send changes' : 'Send to client'} onClick={publish} />}
           <Button fontSize={1} padding={2} mode="ghost" text="Shuffle all layouts" title="Deals every page afresh; pages you kept or made by hand stay" onClick={() => steer(deal(layout, rand))} />
         </Flex>
         {!phone && cur && (
@@ -498,7 +502,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Flex>
         )}
         <Box padding={2}>
-        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={setSel} />
+        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={setSel} onMovePage={(from, to) => { const r = movePage(pages, from, to, blocks, layout); if (!r) return; commit({blocks: r.blocks, layout: r.layout}); setSel(to > from ? to - 1 : to) }} />
         </Box>
         {/* below the preview, so the first drag (which makes it appear) never pushes the page or the rail down */}
         {!phone && curHand && cur?.hand && (

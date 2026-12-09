@@ -18,9 +18,17 @@ const room = async () => S.getRoom(db, room0.id)
 const block = (id, connected) => ({id, class: 'Image', title: `b${id}`, connected_at: connected, image: {display: {url: `https://img.are.na/${id}.jpg`}}, source: {url: `https://src/${id}`}})
 let channel = {status: 'private', contents: [block(30, '2026-01-03'), block(10, '2026-01-01'), block(20, '2026-01-02'), {id: 99, class: 'Text', connected_at: '2026-01-04'}]}
 let apiDown = 0
+let inflight = 0
+let peak = 0
 const fetch = async (url, init) => {
   const u = String(url)
-  if (u.startsWith('https://img.are.na/')) return new Response('IMG' + u, {headers: {'content-type': 'image/jpeg'}})
+  if (u.startsWith('https://img.are.na/')) {
+    inflight++
+    peak = Math.max(peak, inflight)
+    await new Promise((r) => setTimeout(r, u.includes('/10.') ? 30 : 5)) // the first block answers last
+    inflight--
+    return new Response('IMG' + u, {headers: {'content-type': 'image/jpeg'}})
+  }
   if (apiDown) return new Response('down', {status: apiDown})
   if (init?.headers?.Authorization !== 'Bearer tok') return new Response('no', {status: 401})
   if (u.includes('/contents')) return Response.json({contents: channel.contents, length: channel.contents.length})
@@ -34,6 +42,7 @@ check('channelSlug junk', channelSlug('https://example.com/') === null)
 check('first sync', (await syncArena(deps(), await room())) === 'synced')
 let board = await listBoard(db, room0.id)
 check('numbers 1..n by connected_at, images only', board.map((b) => `${b.number}:${b.block_id}`).join() === '1:10,2:20,3:30')
+check('images are fetched in parallel', peak > 1)
 check('images cached in the private bucket', bucket.store.has(`arena/${room0.id}/10`))
 check('private channel -> arena_public 0', (await room()).arena_public === 0)
 check('second sync within 10 minutes skipped', (await syncArena({...deps(), now: (await room()).arena_refreshed_at}, await room())) === 'skipped')
@@ -74,7 +83,13 @@ check('public channel -> arena_public 1', (await room()).arena_public === 1)
   const paged = async (url, init) => {
     calls++
     const u = String(url)
-    if (u.startsWith('https://img.are.na/')) return new Response('IMG' + u, {headers: {'content-type': 'image/jpeg'}})
+    if (u.startsWith('https://img.are.na/')) {
+    inflight++
+    peak = Math.max(peak, inflight)
+    await new Promise((r) => setTimeout(r, u.includes('/10.') ? 30 : 5)) // the first block answers last
+    inflight--
+    return new Response('IMG' + u, {headers: {'content-type': 'image/jpeg'}})
+  }
     if (u.includes('/contents')) {
       const q = new URL(u).searchParams
       const per = Number(q.get('per')), page = Number(q.get('page'))

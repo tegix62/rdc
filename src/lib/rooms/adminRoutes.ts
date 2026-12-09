@@ -213,7 +213,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         const obj = key ? await bucket.get(key) : null;
         if (!obj) return json(404, {error: 'No such file.'});
         return new Response(obj.body, {
-          headers: {...h, 'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'"},
+          headers: {...h, 'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream', 'Cache-Control': sub === 'arena' ? 'private, max-age=600' : 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'"},
         });
       }
       if (sub === 'referrals' && m === 'GET') return json(200, await S.listReferrals(db, room.id));

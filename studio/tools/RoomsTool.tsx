@@ -42,8 +42,30 @@ async function api<T = any>(path: string, init: RequestInit & {json?: unknown} =
   if (r.status === 401 || r.status === 403) throw new AccessError('Not signed in to Cloudflare Access.')
   const body = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(body.error || `Failed (${r.status})`)
+  if ((rest.method ?? 'GET') !== 'GET') window.dispatchEvent(new Event('rooms-saved'))
   return body as T
 }
+
+/** "Saved" for a moment after any change went through, so a click that worked can be told from one that did nothing. */
+function SavedToast() {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>
+    const show = () => { setOn(true); clearTimeout(t); t = setTimeout(() => setOn(false), 1600) }
+    window.addEventListener('rooms-saved', show)
+    return () => { window.removeEventListener('rooms-saved', show); clearTimeout(t) }
+  }, [])
+  return <div data-saved aria-live="polite" style={{position: 'fixed', right: 16, bottom: 16, zIndex: 900, pointerEvents: 'none', background: '#1a1a1a', color: '#fff', font: '600 13px system-ui, sans-serif', padding: '8px 12px', opacity: on ? 1 : 0, transition: 'opacity .15s'}}>{on ? 'Saved ✓' : ''}</div>
+}
+
+/** Every button answers the pointer: a hover edge, a press, a visible keyboard focus. */
+const FEEL = `
+[data-rooms-root] summary[data-plain]::-webkit-details-marker{display:none}
+[data-rooms-root] button:not(:disabled) { cursor: pointer; }
+[data-rooms-root] button:not(:disabled):hover { box-shadow: inset 0 0 0 1px #1a1a1a !important; filter: brightness(.96) !important; }
+[data-rooms-root] button:not(:disabled):active { transform: translateY(1px) !important; filter: brightness(.9) !important; }
+[data-rooms-root] button:focus-visible { outline: 2px solid #002885; outline-offset: 1px; }
+`
 
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 60)
 
@@ -178,7 +200,9 @@ function RoomsTool() {
     )
 
   return (
-    <Flex style={{height: '100%', minHeight: 0}}>
+    <Flex data-rooms-root style={{height: '100%', minHeight: 0}}>
+      <style>{FEEL}</style>
+      <SavedToast />
       <AskHost />
       <Card borderRight style={{width: 220, flex: 'none', overflow: 'auto'}}>
         <Flex align="center" justify="space-between" paddingX={3} paddingY={2}>

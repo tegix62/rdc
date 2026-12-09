@@ -30,6 +30,7 @@ const PER = 100;
   until done, and each client visit carries on an unfinished copy.
 */
 export const COPY_PER_RUN = 20;
+const FETCH_AT_ONCE = 6;
 
 export interface BucketLike {
   put(key: string, value: any, opts?: {httpMetadata?: {contentType?: string}}): Promise<unknown>;
@@ -95,7 +96,9 @@ export async function syncArena(
   if (!images.length && [...known.values()].some((r: any) => !r.retired)) return 'failed';
   const present = new Set(images.map((b) => String(b.id)));
 
-  let copied = 0;
+  // Pick what to copy this run (oldest first), fetch a few at a time, then
+  // number the ones that arrived in the order they were added to the channel.
+  const fresh: any[] = [];
   let left = 0;
   for (const b of images) {
     const id = String(b.id);
@@ -104,23 +107,33 @@ export async function syncArena(
       continue;
     }
     // stop before the request runs out of fetches; numbers still go in the order blocks were added
-    if (copied >= COPY_PER_RUN) { left++; continue; }
-    copied++;
-    const key = `arena/${room.id}/${id}`;
+    if (fresh.length >= COPY_PER_RUN) { left++; continue; }
+    fresh.push(b);
+  }
+  const copy = async (b: any): Promise<boolean> => {
+    const key = `arena/${room.id}/${b.id}`;
     try {
       const img = await deps.fetch(b.image.display.url);
-      if (!img.ok) continue;
+      if (!img.ok) return false;
       await bucket.put(key, new Uint8Array(await img.arrayBuffer()), {httpMetadata: {contentType: img.headers.get('content-type') || 'image/jpeg'}});
+      return true;
     } catch {
-      continue; // picked up on the next sync
+      return false; // picked up on the next sync
     }
+  };
+  const ok: boolean[] = [];
+  for (let i = 0; i < fresh.length; i += FETCH_AT_ONCE) ok.push(...(await Promise.all(fresh.slice(i, i + FETCH_AT_ONCE).map(copy))));
+  for (let i = 0; i < fresh.length; i++) {
+    if (!ok[i]) continue;
+    const b = fresh[i];
+    const id = String(b.id);
     await db.batch([
       db
         .prepare(
           `INSERT INTO room_arena_blocks (room_id, block_id, number, title, image_key, source_url, first_seen_at)
            VALUES (?, ?, (SELECT arena_next_number FROM rooms WHERE id = ?), ?, ?, ?, ?)`,
         )
-        .bind(room.id, id, room.id, b.title || null, key, b.source?.url || null, now),
+        .bind(room.id, id, room.id, b.title || null, `arena/${room.id}/${id}`, b.source?.url || null, now),
       db.prepare('UPDATE rooms SET arena_next_number = arena_next_number + 1 WHERE id = ?').bind(room.id),
     ]);
   }

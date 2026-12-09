@@ -133,7 +133,7 @@ export function pullBlock(h: HandPage, blocks: BlockSpec[], blockId: string, par
 export const pushBlock = (h: HandPage, i: number): HandPage => ({...h, boxes: h.boxes.filter((_, j) => j !== i)});
 
 /** The block a dealt piece came from, and the part of it the piece shows. */
-function blockOf(l: Placed, blocks: BlockSpec[]): {block: string; part?: [number, number]} | null {
+export function blockOf(l: Placed, blocks: BlockSpec[]): {block: string; part?: [number, number]} | null {
   const ofType = (t: string) => blocks.find((b) => b.type === t)?.id;
   if (l.kind === 'note') return l.block ? {block: l.block, ...(l.para ? {part: l.para} : {})} : null;
   if (l.kind === 'set') {

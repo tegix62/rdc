@@ -92,7 +92,17 @@ await rail.locator('section.fr').nth(dealtIdx).click()
 await settle()
 const shown = await prev.locator('[data-hbox]').count()
 check('a selected dealt page shows its boxes', shown >= 1, String(shown))
+// the first drag turns the page into a hand page: nothing above the preview or the page rail may move (Chris, 2026-12-09)
+const topInScroller = (sel) => page.locator(sel).first().evaluate((el) => {
+  let s = el.parentElement
+  while (s && !/(auto|scroll)/.test(getComputedStyle(s).overflowY)) s = s.parentElement
+  return Math.round(el.getBoundingClientRect().top - s.getBoundingClientRect().top + s.scrollTop)
+})
+const topsBefore = [await topInScroller('iframe[data-preview]'), await topInScroller('[data-rail-col]')]
 await dragEdge(0, 'right', 0, -8)
+const topsAfter = [await topInScroller('iframe[data-preview]'), await topInScroller('[data-rail-col]')]
+check('the first drag leaves the preview and the page rail where they were', JSON.stringify(topsBefore) === JSON.stringify(topsAfter), JSON.stringify([topsBefore, topsAfter]))
+check('and the hand editor is there for the page', (await page.locator('[data-hand-editor]').count()) === 1)
 let L = await saved()
 const hk = Object.keys(L.hand ?? {})[0]
 check('dragging saves a hand page with boxes', !!hk && L.hand[hk].boxes.length === shown, JSON.stringify(L.hand))
@@ -208,6 +218,32 @@ await page.setViewportSize({width: 390, height: 844})
 await page.click('#bar [data-view="client"]')
 await page.waitForSelector('#room .ph', {timeout: 20000})
 check('and the phone does not', (await page.locator('#room .ph [data-key$=":hq1"]:visible').count()) === 0)
+
+// "Try another layout" is never silent: the page changes, or it says there is only one way (Chris, 2026-12-09)
+{
+  // a bare update: its pages hold one piece each, so some have only one way to be laid out
+  const bare = await call(`/rooms/${hm.id}/updates`, 'POST', {phaseId: p2.id})
+  await page.click('#bar [data-view="studio"]')
+  await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
+  await page.getByRole('button', {name: `Open update ${bare.number}`}).click()
+  await page.waitForSelector('[data-composer]')
+  await prev.locator('.fr').first().waitFor()
+  const sig = () => prev.locator('section.fr:visible').first().evaluate((el) => [...el.querySelectorAll('[data-piece]')].map((e) => { const r = e.getBoundingClientRect(); return `${e.dataset.piece}:${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}x${Math.round(r.height)}` }).join('|'))
+  const keys = await rail.locator('section.fr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))
+  let silent = [], told = 0, changed = 0
+  for (let i = 0; i < keys.length; i++) {
+    if (!/^\d+:\d+$/.test(keys[i])) continue
+    await rail.locator('section.fr').nth(i).click(); await page.waitForTimeout(300)
+    const btn = page.getByRole('button', {name: 'Try another layout'})
+    if (!(await btn.count()) || !(await btn.isEnabled())) continue
+    const before = await sig()
+    await btn.click(); await page.waitForTimeout(500)
+    if ((await sig()) !== before) changed++
+    else if (await page.locator('[data-only-one]').count()) told++
+    else silent.push(keys[i])
+  }
+  check('Try another layout either changes the page or says there is only one way', silent.length === 0 && changed + told >= 1, JSON.stringify({silent, told, changed}))
+}
 
 check('no page errors', errors.length === 0, errors.join(' | '))
 await browser.close()

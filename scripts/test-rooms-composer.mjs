@@ -138,12 +138,17 @@ await page.waitForTimeout(500)
 check('Shuffle all layouts saves a layout', JSON.parse((await call(`/updates/${draft.id}`, 'PATCH', {})).layout_json || '{}').seed > 0)
 const layoutNow = async () => JSON.parse((await call(`/updates/${draft.id}`, 'PATCH', {})).layout_json || '{}')
 // a dealt content page: select it, try another layout, keep it
-const dealt = (await rail.locator('.fr').evaluateAll((els) => els.map((e, i) => [i, e.getAttribute('data-key'), e.className]))).find(([, k, c]) => /^\d+:\d+$/.test(k) && !c.includes('loud'))
-await rail.locator('.fr').nth(dealt[0]).click()
-await page.waitForTimeout(300)
-const before2 = JSON.stringify(await layoutNow())
-await page.getByRole('button', {name: 'Try another layout'}).click()
-await page.waitForTimeout(500)
+const dealtAll = (await rail.locator('.fr').evaluateAll((els) => els.map((e, i) => [i, e.getAttribute('data-key'), e.className]))).filter(([, k, c]) => /^\d+:\d+$/.test(k) && !c.includes('loud'))
+// a page with only one way to be laid out says so and saves nothing, so look for one that has several
+let before2 = ''
+for (const [i] of dealtAll) {
+  await rail.locator('.fr').nth(i).click()
+  await page.waitForTimeout(300)
+  before2 = JSON.stringify(await layoutNow())
+  await page.getByRole('button', {name: 'Try another layout'}).click()
+  await page.waitForTimeout(500)
+  if (JSON.stringify(await layoutNow()) !== before2) break
+}
 check('Try another layout changes the page', JSON.stringify(await layoutNow()) !== before2)
 await page.getByRole('button', {name: 'Keep this layout'}).click()
 await page.waitForTimeout(500)

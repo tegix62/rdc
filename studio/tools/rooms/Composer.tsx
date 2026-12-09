@@ -11,7 +11,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {Box, Button, Flex, Select, Stack, Text, TextInput} from '@sanity/ui'
 import {defaultOrder, parseBlocks, REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
-import {composeRoom} from '../../../src/lib/rooms/deck/compose'
+import {compose, composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx, type View} from '../../../src/lib/rooms/deck/fromView'
 import {afterFor, takeOver} from '../../../src/lib/rooms/deck/hand'
 import {deal, giveBackPage, isDealtKey, layoutOf, newHandKey, reshape, setHandPage, takeOverPage, toggleLock} from '../../../src/lib/rooms/deck/steer'
@@ -91,6 +91,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const [busy, setBusy] = useState('')
   const [dirty, setDirty] = useState(false)
   const [sel, setSel] = useState(0)
+  /** the page key that has no other layout to try (shown instead of a button that seems to do nothing) */
+  const [onlyOne, setOnlyOne] = useState<string | null>(null)
   const [rearrange, setRearrange] = useState(false)
   const [whoFor, setWhoFor] = useState(false)
   const added = useRef<{name: string; link: string} | null>(null)
@@ -310,6 +312,18 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const name = (id: string) => { const b = blocks.find((x) => x.id === id); return b ? blockLabel(b) : '' }
   const curHand = cur?.hand ? layout.hand?.[cur.hand] : undefined
   const locked = !!cur && layout.locks.includes(cur.key)
+  // Try another layout: keep dealing until the page really looks different; a page with one piece may have only one way
+  const tryAnother = () => {
+    if (!cur) return
+    const was = JSON.stringify(cur.lay)
+    const last = ctx.updates[ctx.updates.length - 1]?.number === me.number
+    for (let i = 0; i < 16; i++) {
+      const next = reshape(layout, cur.key, rand)
+      const page = compose(me, ctx.room, me.settings, next, {last}).find((p) => p.key === cur.key)
+      if (page && JSON.stringify(page.lay) !== was) { setOnlyOne(null); steer(next); return }
+    }
+    setOnlyOne(cur.key)
+  }
   // a dealt page is edited by hand the moment a box is dragged: it is taken over and moved in one change
   const dealtHand = cur && !curHand && isDealtKey(cur.key) && cur.type === 'page' && listSaved
     ? takeOver(cur, blocks, afterFor(pages, cur, blocks), lattice, pages[0]?.tiles) : null
@@ -467,7 +481,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           <Button fontSize={1} padding={2} mode="ghost" text="Shuffle all layouts" title="Deals every page afresh; pages you kept or made by hand stay" onClick={() => steer(deal(layout, rand))} />
         </Flex>
         {!phone && cur && (
-          <Flex data-page-bar gap={2} padding={2} wrap="wrap" align="center" style={{margin: '8px 8px 0 190px', background: '#fff', border: '1px solid #1a1a1a', borderBottom: 0}}>
+          <Flex data-page-bar gap={2} padding={2} wrap="wrap" align="center" style={{margin: '8px 8px 0 190px', minHeight: 64, background: '#fff', border: '1px solid #1a1a1a', borderBottom: 0}}>
             <Text size={1} weight="medium">Page {at + 1} of {pages.length}</Text>
             {curHand ? (
               <>
@@ -476,21 +490,22 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
               </>
             ) : isDealtKey(cur.key) ? (
               <>
-                <Button fontSize={1} padding={2} mode="ghost" text="Try another layout" disabled={locked} onClick={() => steer(reshape(layout, cur.key, rand))} />
+                <Button fontSize={1} padding={2} mode="ghost" text="Try another layout" disabled={locked} onClick={tryAnother} />
                 <Button fontSize={1} padding={2} mode={locked ? 'default' : 'ghost'} text="Keep this layout" aria-pressed={locked} onClick={() => steer(toggleLock(layout, cur.key, cur.seed))} />
-                {dealtHand && <Text size={1} muted>Drag a box to move it, an edge to resize.</Text>}
+                {onlyOne === cur.key ? <Text size={1} muted data-only-one>This page only has one layout.</Text> : dealtHand && <Text size={1} muted>Drag a box to move it, an edge to resize.</Text>}
               </>
             ) : null}
           </Flex>
         )}
+        <Box padding={2}>
+        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={setSel} />
+        </Box>
+        {/* below the preview, so the first drag (which makes it appear) never pushes the page or the rail down */}
         {!phone && curHand && cur?.hand && (
           <Box padding={2} style={{marginLeft: 182}}>
             <HandEditor hand={curHand} blocks={blocks} ask={ask} onChange={(h) => steer(setHandPage(layout, cur.hand!, h))} />
           </Box>
         )}
-        <Box padding={2}>
-        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={setSel} />
-        </Box>
       </Box>
     </Flex>
   )

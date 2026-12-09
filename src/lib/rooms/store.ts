@@ -241,14 +241,16 @@ export async function addItem(
   if (input.updateId != null) await updateInRoom(db, input.updateId, roomId);
   // One transaction: take the room's next number and move the counter on.
   // The counter only rises, so a deleted item's number is never handed out again.
+  // Sketches have their own run (1, 2, 3, the numbers clients quote); everything else starts at OTHER_BASE.
+  const counter = kind === 'sketch' ? 'next_number' : 'next_other_number';
   const [ins] = await db.batch([
     db
       .prepare(
         `INSERT INTO room_items (room_id, phase_id, kind, number, original_key, client_key, url, caption, created_at, update_id, width, height)
-         VALUES (?, ?, ?, (SELECT next_number FROM rooms WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+         VALUES (?, ?, ?, (SELECT ${counter} FROM rooms WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
       )
       .bind(roomId, input.phaseId, kind, roomId, input.originalKey ?? null, input.clientKey ?? null, input.url ?? null, input.caption ?? null, now, input.updateId ?? null, input.width ?? null, input.height ?? null),
-    db.prepare('UPDATE rooms SET next_number = next_number + 1 WHERE id = ?').bind(roomId),
+    db.prepare(`UPDATE rooms SET ${counter} = ${counter} + 1 WHERE id = ?`).bind(roomId),
   ]);
   return ins.results![0] as Item;
 }

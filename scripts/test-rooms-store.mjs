@@ -47,4 +47,22 @@ check('updateRoom refuses unknown fields', await throws(() => S.updateRoom(db, r
   check('new rooms start active with stage 1 current', nr.status === 'active' && nph[0].status === 'current')
   check('pitch is refused', await throws(() => S.setRoomStatus(db, nr.id, 'pitch', '2026-12-09T10:00:00Z')))
 }
+// ---- sketches are numbered on their own: 1, 2, 3 with no gaps for Looms, pictures or files ----
+{
+  const R = await S.createRoom(db, {slug: 'num-co', company: 'Num Co', templateName: 'Brand identity'}, '2026-12-09T10:00:00Z')
+  const P = await S.listPhases(db, R.id)
+  const now = '2026-12-09T10:00:00Z'
+  const k = {originalKey: 'o', clientKey: 'c'}
+  const loom = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'loom', url: 'https://www.loom.com/share/abc'}, now)
+  const s1 = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'sketch', ...k}, now)
+  const img = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'image', ...k}, now)
+  const s2 = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'sketch', ...k}, now)
+  const file = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'file', originalKey: 'o'}, now)
+  const s3 = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'sketch', ...k}, now)
+  check('sketches count 1, 2, 3 whatever else is added between them', [s1, s2, s3].map((x) => x.number).join() === '1,2,3', [s1, s2, s3].map((x) => x.number).join())
+  check('Looms, pictures and files are numbered apart from sketches, from 1001', [loom, img, file].map((x) => x.number).join() === '1001,1002,1003', [loom, img, file].map((x) => x.number).join())
+  await S.deleteItem(db, s2.id)
+  const s4 = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'sketch', ...k}, now)
+  check("a removed sketch's number is still never reused", s4.number === 4)
+}
 done()

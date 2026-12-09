@@ -119,7 +119,7 @@ const iKey = keys.find((k) => k.startsWith('i'))
 for (const k of [aKeys[1], aKeys[0], iKey]) { await page.locator(`[data-pool] [data-piece-key="${k}"]`).click(); await settle(300) }
 await settle()
 const board = JSON.parse((await upd()).board_json)
-const want = [aKeys[1], aKeys[0], iKey].map((k) => (k[0] === 'a' ? `M${k.slice(1)}` : k.slice(1)))
+const want = [aKeys[1], aKeys[0], iKey].map((k) => (k[0] === 'a' ? `M${k.slice(1)}` : `P${Number(k.slice(1)) - 1000}`))
 const shown = await rail.locator('[data-tile^="board:"], [data-tile*=":"]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || ''))
 const order = want.map((w) => shown.findIndex((s) => new RegExp(`\\b${w}\\b`).test(s)))
 check('picking two Are.na pieces and a dropped image shows them in order on the Mood board page', board.length === 3 && order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), `${JSON.stringify(board)} ${order}`)

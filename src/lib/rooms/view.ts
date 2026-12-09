@@ -8,6 +8,7 @@
   and on-page input.
 */
 import type {BoardBlock} from './arena.ts';
+import {pictureLabel} from './numbers.ts';
 import {mergeLabels, parseDeck, parseLayout} from './deckData.ts';
 import {parseBlocks} from './deck/blocks.ts';
 import type {Item, Note, Phase, Room, RoomStatus, Update} from './store.ts';
@@ -69,7 +70,7 @@ export function roomView(data: RoomData, status: RoomStatus) {
     for (const e of picks) {
       if (e.a != null && data.board.some((b) => b.number === e.a)) out.push({label: `M${e.a}`, number: e.a, src: `${base}/arena/${e.a}`, ratio: 1, big: !!e.big});
       const it = e.i != null ? shown.find((x) => x.number === e.i && x.kind === 'image') : undefined;
-      if (it) out.push({label: String(it.number), number: it.number, src: `${base}/files/${it.number}`, ratio: it.width && it.height ? it.width / it.height : 1, big: !!e.big});
+      if (it) out.push({label: pictureLabel(it.number), number: it.number, src: `${base}/files/${it.number}`, ratio: it.width && it.height ? it.width / it.height : 1, big: !!e.big});
     }
     return out;
   };

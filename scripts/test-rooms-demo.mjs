@@ -55,13 +55,13 @@ check('seeded sketches carry their size', sized.length > 0 && sized.every((i) =>
 const pngB64 = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 200; c.getContext('2d').fillRect(0, 0, 150, 100); return c.toDataURL('image/png').split(',')[1] })
 await page.click('#bar [data-view="studio"]')
 await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
-const before = (await get(`/rooms/${hm.id}`)).items.length
+const beforeIds = new Set((await get(`/rooms/${hm.id}`)).items.map((i) => i.id))
 await page.waitForSelector('[data-sketch-drop]')
 await page.setInputFiles('input[type="file"][accept="image/*"]', {name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(pngB64, 'base64')})
 // the room opens on its latest update; a sent one asks before a change goes live
 await page.getByRole('button', {name: 'Change it now'}).click({timeout: 2000}).catch(() => {})
 let added = null
-for (let i = 0; i < 40 && !added; i++) { await page.waitForTimeout(250); const it = (await get(`/rooms/${hm.id}`)).items; if (it.length > before) added = it[it.length - 1] }
+for (let i = 0; i < 40 && !added; i++) { await page.waitForTimeout(250); added = (await get(`/rooms/${hm.id}`)).items.find((i) => !beforeIds.has(i.id)) ?? null }
 check('a sketch uploaded in Studio records its size', !!added && added.width === 300 && added.height > 200, JSON.stringify(added && [added.width, added.height]))
 check('no page errors', errors.length === 0, errors.join(' | '))
 await browser.close()

@@ -5,6 +5,7 @@
   can be shown large. Each update starts from the last one's picks.
 */
 import {useState} from 'react'
+import {pictureLabel} from '../../../src/lib/rooms/numbers'
 import {Box, Button, Flex, Stack, Text} from '@sanity/ui'
 import type {Env} from './Composer'
 import {DropZone, Thumb} from './SketchDrop'
@@ -30,7 +31,7 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
   const [dragging, setDragging] = useState<string | null>(null)
   const pool: Piece[] = [
     ...arena.filter((b) => !b.retired).map((b) => ({key: `a${b.number}`, label: `M${b.number}`, path: `/arena/${b.number}`, title: b.title || `Are.na piece M${b.number}`})),
-    ...images.map((im) => ({key: `i${im.number}`, label: String(im.number), path: `/files/${im.number}`, title: im.caption || `Picture ${im.number}`})),
+    ...images.map((im) => ({key: `i${im.number}`, label: pictureLabel(im.number), path: `/files/${im.number}`, title: im.caption || `Picture ${pictureLabel(im.number)}`})),
   ]
   const byKey = new Map(pool.map((p) => [p.key, p]))
   const order = picks.map(keyOf)

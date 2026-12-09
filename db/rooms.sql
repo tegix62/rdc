@@ -48,7 +48,10 @@ CREATE TABLE IF NOT EXISTS rooms (
   scope_process_line TEXT,
   pitch_refs_json TEXT NOT NULL DEFAULT '[]',
   -- Item numbers only ever go up: a deleted item's number stays retired.
+  -- Sketches count 1, 2, 3 on their own (next_number); Looms, mood-board pictures and
+  -- final files take numbers from 1001 (next_other_number), so a sketch's number never skips.
   next_number INTEGER NOT NULL DEFAULT 1,
+  next_other_number INTEGER NOT NULL DEFAULT 1001,
   expires_at TEXT,
   created_at TEXT NOT NULL,
   closed_at TEXT,

@@ -88,6 +88,6 @@ check('the ask stays off when switched off, default or not', (await askOf()) ===
   const room = await S.getRoom(db, R.id)
   const v = roomView(await loadData(db, room, person.id, room.status), room.status)
   const b = v.updates[0].board
-  check('update carries its mood board in order', b.map((x) => x.label).join() === `M3,${img.number},M1` && b[1].big === true && b[0].big === false && b[1].ratio === 2 && b[0].src === '/for/board-view/arena/3' && b[1].src === `/for/board-view/files/${img.number}`, JSON.stringify(b))
+  check('update carries its mood board in order', b.map((x) => x.label).join() === 'M3,P1,M1' && b[1].big === true && b[0].big === false && b[1].ratio === 2 && b[0].src === '/for/board-view/arena/3' && b[1].src === `/for/board-view/files/${img.number}`, JSON.stringify(b))
 }
 done()

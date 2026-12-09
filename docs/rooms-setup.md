@@ -97,6 +97,18 @@ It gives each update its own mood board and turns any "before signing" (pitch)
 room into an ordinary active room. A second run stops at the first column that
 already exists; nothing is harmed.
 
+**If you ran `db/rooms-2026-12-09-one-screen.sql` before the sketch numbers
+change** (10 December 2026 and earlier), run this one once as well:
+
+```
+npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms-2026-12-09-sketch-numbers.sql
+```
+
+It lets sketches count 1, 2, 3 on their own, with Looms, mood-board pictures
+and final files numbered from 1001. Items already in a room keep their
+numbers. In the dashboard console, paste just
+`ALTER TABLE rooms ADD COLUMN next_other_number INTEGER NOT NULL DEFAULT 1001;`
+
 ## The Studio must be deployed too
 
 The Rooms screen lives in the Sanity Studio. After merging, from the `studio/`

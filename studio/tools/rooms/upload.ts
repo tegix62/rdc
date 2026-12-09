@@ -19,10 +19,11 @@ export const byName = (files: Iterable<File>) => [...files].sort((a, b) => a.nam
 export async function uploadQueue(
   files: File[],
   opts: {api: Env['api']; roomId: number; phaseId: number; kind: UploadKind; updateId?: number; disclaimer: string; onProgress: (done: number, total: number, name: string) => void},
-): Promise<{failed: {name: string; error: string}[]; notSent: string[]}> {
+): Promise<{failed: {name: string; error: string}[]; notSent: string[]; added: {id: number; number: number}[]}> {
   const list = byName(files)
   const failed: {name: string; error: string}[] = []
   const notSent: string[] = []
+  const added: {id: number; number: number}[] = []
   for (let i = 0; i < list.length; i++) {
     const f = list[i]
     opts.onProgress(i, list.length, f.name)
@@ -39,12 +40,13 @@ export async function uploadQueue(
         form.set('width', String(c.width))
         form.set('height', String(c.height))
       }
-      await opts.api(`/rooms/${opts.roomId}/items`, {method: 'POST', body: form})
+      const it = await opts.api<{id: number; number: number}>(`/rooms/${opts.roomId}/items`, {method: 'POST', body: form})
+      added.push({id: it.id, number: it.number})
     } catch (e) {
       failed.push({name: f.name, error: e instanceof Error ? e.message : String(e)})
       if (opts.kind === 'sketch') { notSent.push(...list.slice(i + 1).map((x) => x.name)); break }
     }
   }
   opts.onProgress(list.length, list.length, '')
-  return {failed, notSent}
+  return {failed, notSent, added}
 }

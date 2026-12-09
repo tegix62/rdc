@@ -38,6 +38,7 @@ const rail = page.frameLocator('iframe[data-rail]')
 await rail.locator('.fr').first().waitFor()
 const textOf = async () => (await rail.locator('.room').first().innerText()).replace(/\s+/g, ' ')
 const settle = (ms = 600) => page.waitForTimeout(ms)
+const dtab = async (name) => { const D = page.locator('[data-drawer]'); if (!(await D.getByRole('button', {name}).count())) await D.getByRole('button', {name: /^Room settings/}).click(); await D.getByRole('button', {name}).first().click() }
 
 // Rearrange: closed, and when opened it lists only blocks with something to show
 const rearrange = page.locator('[data-rearrange]')
@@ -113,17 +114,20 @@ await page.evaluate(() => {
 await settle(500)
 check('a PDF dropped on the mood board is named as skipped', /brief\.pdf/.test(await page.locator('[data-upload-problem]').last().innerText().catch(() => '')))
 
+// a picture dropped on the mood board goes straight onto this update's board, no extra click
+check('a dropped picture is picked for the update at once', (JSON.parse((await upd()).board_json || '[]')).some((e) => e.i != null) && (await page.locator('[data-picked] [data-pick^="i"]').count()) === 1)
+
 const pool = page.locator('[data-pool] [data-piece-key]')
 const keys = await pool.evaluateAll((els) => els.map((e) => e.getAttribute('data-piece-key')))
 const aKeys = keys.filter((k) => k.startsWith('a')).slice(0, 2)
 const iKey = keys.find((k) => k.startsWith('i'))
-for (const k of [aKeys[1], aKeys[0], iKey]) { await page.locator(`[data-pool] [data-piece-key="${k}"]`).click(); await settle(300) }
+for (const k of [aKeys[1], aKeys[0]]) { await page.locator(`[data-pool] [data-piece-key="${k}"]`).click(); await settle(300) }
 await settle()
 const board = JSON.parse((await upd()).board_json)
-const want = [aKeys[1], aKeys[0], iKey].map((k) => (k[0] === 'a' ? `M${k.slice(1)}` : `P${Number(k.slice(1)) - 1000}`))
+const want = [iKey, aKeys[1], aKeys[0]].map((k) => (k[0] === 'a' ? `M${k.slice(1)}` : `P${Number(k.slice(1)) - 1000}`))
 const shown = await rail.locator('[data-tile^="board:"], [data-tile*=":"]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || ''))
 const order = want.map((w) => shown.findIndex((s) => new RegExp(`\\b${w}\\b`).test(s)))
-check('picking two Are.na pieces and a dropped image shows them in order on the Mood board page', board.length === 3 && order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), `${JSON.stringify(board)} ${order}`)
+check('a dropped image then two Are.na pieces show in that order on the Mood board page', board.length === 3 && order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), `${JSON.stringify(board)} ${order}`)
 
 // Show large: three at most
 const k4 = keys.filter((k) => k.startsWith('a'))[2]
@@ -176,7 +180,7 @@ const ups8 = await call(`/rooms/${hm.id}/updates`)
 const fresh8 = ups8.reduce((a, b) => (a.number > b.number ? a : b))
 check('New update copies the stage and mood board', fresh8.number === before8.number + 1 && fresh8.phase_id === before8.phase_id && fresh8.board_json === before8.board_json && fresh8.board_json !== '[]', `${fresh8.phase_id}/${before8.phase_id} ${fresh8.board_json}`)
 
-await page.locator('[data-drawer]').getByRole('button', {name: 'What they said'}).click()
+await dtab('What they said')
 await page.getByLabel('What they said').fill('Texted: loves number 12, not sold on the green.')
 check('Text is the default source', await page.getByRole('radio', {name: 'Text'}).isChecked())
 await page.getByRole('button', {name: 'Save', exact: true}).click()
@@ -185,7 +189,7 @@ const said = (await call(`/rooms/${hm.id}/notes`)).find((n) => n.body.startsWith
 check('What they said saves a texted note with one click', !!said && said.source === 'text' && said.kind === 'note' && said.update_id === fresh8.id && await page.getByText('Texted: loves number 12').first().isVisible(), JSON.stringify(said))
 
 check('Close room is in the bottom row, not the header', (await page.locator('[data-room-header]').getByRole('button', {name: 'Close room'}).count()) === 0)
-await page.locator('[data-drawer]').getByRole('button', {name: 'Close / turn off'}).click()
+await dtab('Close / turn off')
 check('and the bottom row has it', await page.locator('[data-drawer]').getByRole('button', {name: 'Close room'}).isVisible())
 
 await page.getByRole('button', {name: 'New room'}).click()
@@ -219,6 +223,15 @@ await page.locator('[data-new-link]').getByRole('button', {name: 'Copy'}).click(
 check('the link can be copied from there', (await page.evaluate(() => window.__copied)) === firstLink)
 await page.locator('[data-new-link]').getByRole('button', {name: 'Done'}).click()
 
+// the address in the header is a link that opens the room as a client (a working, tokened link; never the bare address)
+{
+  const addr = page.locator('[data-room-header] a[data-room-address]')
+  check('the room address is a link', (await addr.count()) === 1 && /\/for\//.test((await addr.getAttribute('href')) || ''))
+  const [tab] = await Promise.all([page.context().waitForEvent('page', {timeout: 15000}).catch(() => null), addr.click()])
+  const url = tab ? await tab.waitForURL(/\?k=/, {timeout: 15000}).then(() => tab.url(), () => tab.url()) : ''
+  check('clicking it opens the room with a personal link', /\/for\/.+\?k=.{20,}/.test(url), url)
+  if (tab) await tab.close()
+}
 await page.locator('[data-room-header]').getByRole('button', {name: 'Copy link'}).click()
 check('Copy link says the old link stops', await page.getByText('Make a new link for Jordan? Their old link stops working.').isVisible())
 await page.getByRole('button', {name: 'Make a new link'}).click()
@@ -232,11 +245,11 @@ await page.getByRole('button', {name: 'New room'}).click()
 await page.getByPlaceholder('Halfmoon Coffee').fill('Pie Shop')
 await page.getByRole('button', {name: 'Make room'}).click()
 await page.waitForSelector('[data-composer]', {timeout: 20000})
-await page.locator('[data-drawer]').getByRole('button', {name: /^People/}).click()
+await dtab(/^People/)
 await page.locator('[data-drawer]').getByLabel('Name', {exact: true}).fill('Sam')
 await page.locator('[data-drawer]').getByRole('button', {name: 'Add person'}).click()
 await page.getByText('Sam’s personal link', {exact: false}).waitFor({timeout: 10000})
-await page.locator('[data-drawer]').getByRole('button', {name: /^People/}).click()
+await dtab(/^People/)
 await page.getByRole('button', {name: 'Send to client'}).click()
 await settle(600)
 check('a person added under People is who Send names', (await page.getByText('Send Update 1 to Sam?', {exact: false}).count()) === 1 && (await page.getByText('Who is this for?').count()) === 0)
@@ -246,15 +259,21 @@ await page.getByRole('button', {name: 'Cancel'}).click()
 {
   const pie = (await call('/rooms')).find((r) => r.company === 'Pie Shop')
   const D = page.locator('[data-drawer]')
-  await D.getByRole('button', {name: 'Room details'}).click()
-  await D.getByLabel('Project starts (YYYY-MM-DD)').fill('2026-03-02'); await D.getByLabel('Project starts (YYYY-MM-DD)').blur()
-  await D.getByLabel('Payment link', {exact: true}).fill('javascript:alert(1)'); await D.getByLabel('Payment link', {exact: true}).blur()
+  await dtab('Room details')
+  await D.getByLabel('Project starts', {exact: true}).fill('mar 2 2026'); await D.getByLabel('Project starts', {exact: true}).blur()
+  await D.getByLabel(/own payment link/).fill('javascript:alert(1)'); await D.getByLabel(/own payment link/).blur()
   await settle(700)
   let full = await call(`/rooms/${pie.id}`)
-  check('the start date saves and a javascript: payment link saves nothing', full.room.project_start === '2026-03-02' && full.room.pay_url === null, JSON.stringify([full.room.project_start, full.room.pay_url]))
-  await D.getByLabel('Payment link', {exact: true}).fill('https://pay.example.com/x'); await D.getByLabel('Payment link', {exact: true}).blur()
+  check('a start date typed as “mar 2 2026” saves as 2026-03-02 and a javascript: payment link saves nothing', full.room.project_start === '2026-03-02' && full.room.pay_url === null, JSON.stringify([full.room.project_start, full.room.pay_url]))
+  await D.getByLabel(/own payment link/).fill('https://pay.example.com/x'); await D.getByLabel(/own payment link/).blur()
   await settle(700)
   check('a web payment link saves', (await call(`/rooms/${pie.id}`)).room.pay_url === 'https://pay.example.com/x')
+  await D.getByLabel('Room turns off on (optional)', {exact: true}).fill('12/31/2027'); await D.getByLabel('Room turns off on (optional)', {exact: true}).blur()
+  await D.getByLabel('Project starts', {exact: true}).fill('soon'); await D.getByLabel('Project starts', {exact: true}).blur()
+  await settle(700)
+  full = await call(`/rooms/${pie.id}`)
+  check('a turn-off date typed 12/31/2027 saves; “soon” is refused with a hint and changes nothing', (full.room.expires_at || '').startsWith('2027-12-31') && full.room.project_start === '2026-03-02' && await page.getByText(/doesn’t read as a date/).first().isVisible())
+  await D.getByLabel('Project starts', {exact: true}).fill('mar 2 2026'); await D.getByLabel('Project starts', {exact: true}).blur()
   await D.getByLabel('Rough sketches first week').fill('2'); await D.getByLabel('Rough sketches first week').blur()
   await D.getByLabel('Rough sketches last week').fill('3'); await D.getByLabel('Rough sketches last week').blur()
   await D.getByLabel('Rough sketches what happens').fill('Sketching'); await D.getByLabel('Rough sketches what happens').blur()
@@ -354,6 +373,11 @@ await page.locator('[data-new-link] input').waitFor({timeout: 10000})
 const tart = (await call('/rooms')).find((r) => r.slug === 'tart-co')
 const tartFull = await call(`/rooms/${tart.id}`)
 check('adding then failing to send leaves one Rae, not two', tartFull.people.filter((x) => x.name === 'Rae').length === 1, JSON.stringify(tartFull.people.map((x) => x.name)))
+
+await page.click('#bar [data-view="studio"]')
+await page.getByText('Settings & templates').first().click()
+await page.locator('[data-storage]').waitFor({timeout: 10000})
+check('Settings shows a Storage panel with both clean-up buttons', (await page.locator('[data-storage]').innerText()).includes('Storage') && (await page.locator('[data-clear-removed]').count()) === 1 && (await page.locator('[data-remove-unused]').count()) === 1)
 
 check('no page errors', errors.length === 0, errors.join(' | '))
 await browser.close()

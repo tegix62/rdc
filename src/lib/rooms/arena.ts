@@ -35,6 +35,7 @@ export interface BucketLike {
   put(key: string, value: any, opts?: {httpMetadata?: {contentType?: string}}): Promise<unknown>;
   get(key: string): Promise<{body: ReadableStream; httpMetadata?: {contentType?: string}} | null>;
   delete?(key: string): Promise<unknown>;
+  head?(key: string): Promise<{size: number} | null>;
 }
 
 export interface BoardBlock {

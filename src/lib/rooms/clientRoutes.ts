@@ -107,7 +107,7 @@ async function visibleFor(db: S.D1Like, room: S.Room, status: S.RoomStatus) {
 
 /** Everything roomView needs for one viewer. Exported for scripts/test-rooms-view.mjs. */
 export async function loadData(db: S.D1Like, room: S.Room, personId: number, status: S.RoomStatus) {
-  const [phases, items, notes, board, picks, people, updates, template, reviewDefault] = await Promise.all([
+  const [phases, items, notes, board, picks, people, updates, template, reviewDefault, payDefault] = await Promise.all([
     S.listPhases(db, room.id),
     S.listItems(db, room.id),
     S.listNotes(db, room.id),
@@ -117,6 +117,7 @@ export async function loadData(db: S.D1Like, room: S.Room, personId: number, sta
     S.listUpdates(db, room.id, {publishedOnly: true}),
     room.template_id == null ? null : db.prepare('SELECT labels_json FROM room_templates WHERE id = ?').bind(room.template_id).first<{labels_json: string}>(),
     S.getSetting(db, 'review_url'),
+    S.getSetting(db, 'pay_url'),
   ]);
   const published = publishedIds(updates);
   const shown = visibleItems(items, phases, status, published, boardItemNumbers(updates));
@@ -134,6 +135,7 @@ export async function loadData(db: S.D1Like, room: S.Room, personId: number, sta
     updates,
     template: template ?? null,
     reviewDefault,
+    payDefault,
   };
 }
 
@@ -143,7 +145,7 @@ export async function loadData(db: S.D1Like, room: S.Room, personId: number, sta
  * viewer, so no picks. Admin only (adminRoutes.ts).
  */
 export async function previewData(db: S.D1Like, room: S.Room, updateId: number, status: S.RoomStatus) {
-  const [phases, items, notes, board, people, updates, template, reviewDefault] = await Promise.all([
+  const [phases, items, notes, board, people, updates, template, reviewDefault, payDefault] = await Promise.all([
     S.listPhases(db, room.id),
     S.listItems(db, room.id),
     S.listNotes(db, room.id),
@@ -152,6 +154,7 @@ export async function previewData(db: S.D1Like, room: S.Room, updateId: number, 
     S.listUpdates(db, room.id, {publishedOnly: false}),
     room.template_id == null ? null : db.prepare('SELECT labels_json FROM room_templates WHERE id = ?').bind(room.template_id).first<{labels_json: string}>(),
     S.getSetting(db, 'review_url'),
+    S.getSetting(db, 'pay_url'),
   ]);
   const draft = updates.find((u) => u.id === updateId);
   const shownUpdates = updates.filter((u) => u.status === 'published' || u.id === updateId);
@@ -171,6 +174,7 @@ export async function previewData(db: S.D1Like, room: S.Room, updateId: number, 
     updates: shownUpdates,
     template: template ?? null,
     reviewDefault,
+    payDefault,
   };
 }
 

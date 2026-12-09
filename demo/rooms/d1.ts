@@ -5,7 +5,11 @@
 */
 import type {Database} from 'sql.js'
 
-const norm = (v: unknown) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v)
+// Real D1 refuses an undefined bind (D1_TYPE_ERROR); the demo must too, so such a bug shows here and not only in production.
+const norm = (v: unknown) => {
+  if (v === undefined) throw new Error("D1_TYPE_ERROR: Type 'undefined' not supported for value 'undefined'")
+  return typeof v === 'boolean' ? (v ? 1 : 0) : v
+}
 
 export function d1(db: Database) {
   const rows = (text: string, params: unknown[]) => {

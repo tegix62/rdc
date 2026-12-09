@@ -258,4 +258,37 @@ check('phase and template routes need the Studio origin', (await call(`/phases/$
   const r3 = await call(`/phases/${ph3.id}`, {token: T, method: 'PATCH', body: {name: 'Renamed in vain', plan: {fromWeek: 5, toWeek: 2}}})
   check('a good name with a bad plan -> 400 and no rename', r3.status === 400 && (await S.listPhases(db, room.id))[0].name === ph3.name)
 }
+{
+  // no R2 bucket bound to the site: a plain message naming the setting, not "reading 'put'" (Chris, 2026-12-09)
+  const keep = env.ROOMS_BUCKET
+  env.ROOMS_BUCKET = undefined
+  const ph4 = (await S.listPhases(db, room.id))[0]
+  const fd = new FormData(); fd.set('kind', 'sketch'); fd.set('phaseId', String(ph4.id)); fd.set('original', new File(['x'], 'x.png')); fd.set('client', new File(['x'], 'x.png'))
+  const r4 = await call(`/rooms/${room.id}/items`, {token: T, method: 'POST', form: fd})
+  const j4 = await r4.json().catch(() => ({}))
+  env.ROOMS_BUCKET = keep
+  check('an upload with no storage bound says so by name', r4.status >= 400 && /ROOMS_BUCKET/.test(j4.error || '') && !/undefined/.test(j4.error || ''), JSON.stringify(j4))
+}
+{
+  // Storage: files of removed items can be cleared out of R2; pictures no update uses can be removed, never one that is picked
+  const ph5 = (await S.listPhases(db, room.id))[0]
+  const up5 = async (name, kind = 'image') => {
+    const f = new FormData(); f.set('kind', kind); f.set('phaseId', String(ph5.id)); f.set('original', new File(['ORIGINAL-' + name], name + '.png', {type: 'image/png'})); f.set('client', new File(['C-' + name], name + '.jpg', {type: 'image/jpeg'}))
+    return (await (await call(`/rooms/${room.id}/items`, {token: T, method: 'POST', form: f})).json())
+  }
+  const used = await up5('used'), gone = await up5('gone'), idle = await up5('idle')
+  const upd5 = await S.createUpdate(db, room.id, {phaseId: ph5.id}, '2026-12-09T10:00:00Z')
+  await call(`/updates/${upd5.id}`, {token: T, method: 'PATCH', body: {board_json: JSON.stringify([{i: used.number}])}})
+  await call(`/items/${gone.id}`, {token: T, method: 'DELETE'})
+  const rep = await (await call('/storage', {token: T})).json()
+  check('the storage report counts removed items and their bytes, and pictures nothing uses', rep.removed.count >= 1 && rep.removed.bytes >= ('ORIGINAL-gone'.length + 'C-gone'.length) && rep.unusedPictures.count >= 1, JSON.stringify(rep))
+  const before = bucket.store.size
+  const clr = await (await call('/storage/clear-removed', {token: T, method: 'POST', body: {}})).json()
+  const goneRow = await S.getItem(db, gone.id)
+  check('clearing removed files deletes them from R2 and keeps the row (its number stays retired)', clr.cleared >= 1 && bucket.store.size === before - 2 * clr.cleared && goneRow.deleted === 1 && goneRow.original_key === null && goneRow.client_key === null)
+  check('a picture an update uses is untouched by the clear-out', (await S.getItem(db, used.id)).original_key !== null)
+  const unused = await (await call('/storage/remove-unused-pictures', {token: T, method: 'POST', body: {}})).json()
+  check('removing unused pictures takes the idle one and never the picked one', unused.removed >= 1 && (await S.getItem(db, idle.id)).deleted === 1 && (await S.getItem(db, used.id)).deleted === 0)
+  check('storage routes need a login', (await call('/storage')).status === 401)
+}
 done()

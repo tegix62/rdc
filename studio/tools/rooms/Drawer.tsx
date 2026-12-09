@@ -9,6 +9,7 @@ import {Box, Button, Card, Checkbox, Flex, Stack, Text, TextArea, TextInput} fro
 import type {Env} from './Composer'
 import {WordsPanel} from './WordsPanel'
 import {PasteScope} from './PasteScope'
+import {parseLooseDate} from '../../../src/lib/rooms/looseDate'
 
 type Person = {id: number; name: string; email: string | null; revoked: number; first_opened_at: string | null; contract_url?: string | null}
 type Phase = {id: number; name: string; status: string; plan_from_week?: number | null; plan_to_week?: number | null; plan_note?: string | null}
@@ -18,6 +19,33 @@ export type RoomFull = {room: Record<string, any> & {id: number; slug: string; c
 const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '')
 const SOURCES = [['text', 'Text'], ['email', 'Email'], ['call', 'Call or in person']] as const
 const SOURCE_NAME: Record<string, string> = {text: 'Text', email: 'Email', call: 'Call or in person', page: 'In the room'}
+
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const nice = (iso: string) => (iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'}) : '')
+
+/** A date typed any way ("dec 21", "3/2/26", "tomorrow") or picked on a calendar; saved as YYYY-MM-DD, shown readably. */
+export function DateField({label, value, onSave, placeholder}: {label: string; value: string; onSave: (iso: string) => void; placeholder?: string}) {
+  const [v, setV] = useState(nice(value))
+  const [bad, setBad] = useState(false)
+  useEffect(() => { setV(nice(value)); setBad(false) }, [value])
+  const commit = (text: string) => {
+    const iso = parseLooseDate(text, todayIso())
+    if (iso === null) return setBad(true)
+    setBad(false)
+    setV(nice(iso))
+    if (iso !== value) onSave(iso)
+  }
+  return (
+    <Stack gap={2}>
+      <Text size={1} weight="medium">{label}</Text>
+      <Flex gap={2} align="center">
+        <Box flex={1}><TextInput fontSize={1} aria-label={label} value={v} placeholder={placeholder ?? 'Type a date any way, or pick one'} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => commit(v)} onKeyDown={(e) => e.key === 'Enter' && commit(v)} /></Box>
+        <input type="date" aria-label={`${label}: calendar`} value={value} onChange={(e) => commit(e.currentTarget.value)} style={{width: 34, height: 32, border: '1px solid #1a1a1a', padding: 0, background: '#fff'}} />
+      </Flex>
+      {bad && <Text size={1} style={{color: '#b3261e'}}>That doesn’t read as a date. Try “Dec 21”, “12/21/2026” or “tomorrow”.</Text>}
+    </Stack>
+  )
+}
 
 export function Field({label, value, onSave, multiline, placeholder}: {label: string; value: string; onSave: (v: string) => void; multiline?: boolean; placeholder?: string}) {
   const [v, setV] = useState(value)
@@ -43,6 +71,7 @@ export function Drawer({env, full, updateId, reload, onChanged, people}: {
   people: ReactNode
 }) {
   const [tab, setTab] = useState<Tab | null>(null)
+  const [open, setOpen] = useState(false)
   return (
     <div data-drawer style={{position: 'sticky', bottom: 0, zIndex: 20, background: '#fff', borderTop: '1px solid #1a1a1a'}}>
       {tab && (
@@ -55,7 +84,11 @@ export function Drawer({env, full, updateId, reload, onChanged, people}: {
         </Box>
       )}
       <Flex>
-        {TABS.map(([k, name]) => (
+        <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); if (open) setTab(null) }}
+          style={{all: 'unset', cursor: 'pointer', padding: '8px 12px', font: '600 13px system-ui, sans-serif', borderRight: '1px solid #1a1a1a', background: open ? '#fff' : '#1a1a1a', color: open ? '#1a1a1a' : '#fff'}}>
+          Room settings {open ? '▾' : '▴'}
+        </button>
+        {open && TABS.map(([k, name]) => (
           <button key={k} type="button" aria-expanded={tab === k} onClick={() => setTab(tab === k ? null : k)}
             style={{all: 'unset', cursor: 'pointer', padding: '8px 12px', font: '500 13px system-ui, sans-serif', borderRight: '1px solid #1a1a1a',
               background: tab === k ? '#1a1a1a' : '#fff', color: tab === k ? '#fff' : '#1a1a1a'}}>
@@ -208,6 +241,8 @@ function Details({env, full, reload, onChanged}: {env: Env; full: RoomFull; relo
       if ('company' in fields) onChanged()
     } catch (e) { env.onFail(e) }
   }, [env, room.id, reload, onChanged])
+  const [payDefault, setPayDefault] = useState<string | null>(null)
+  useEffect(() => void env.api<{value: string | null}>('/settings/pay_url').then((r) => setPayDefault(r.value || null)).catch(() => {}), [env])
   const hasLink = !!(room.review_url || reviewDefault)
   const [pasting, setPasting] = useState(false)
   return (
@@ -230,9 +265,9 @@ function Details({env, full, reload, onChanged}: {env: Env; full: RoomFull; relo
           <Text size={1}>Ask for a review and referrals in the room{hasLink ? '' : ' (set the review link once, in Settings)'}</Text>
         </Flex>
         <Field label="This room’s own review link (leave empty to use the one in Settings)" value={room.review_url ?? ''} onSave={(v) => patch({review_url: v || null})} placeholder={reviewDefault ?? ''} />
-        <Field label="Project starts (YYYY-MM-DD)" value={room.project_start ?? ''} onSave={(v) => patch({project_start: v.trim() || null})} placeholder="Week 1 begins on this date" />
-        <Field label="Payment link" value={room.pay_url ?? ''} onSave={(v) => patch({pay_url: v.trim() || null})} placeholder="Shown as a Pay button in the room" />
-        <Field label="Room turns off on (optional, YYYY-MM-DD)" value={(room.expires_at ?? '').slice(0, 10)} onSave={(v) => patch({expires_at: v ? new Date(v + 'T23:59:59Z').toISOString() : null})} />
+        <DateField label="Project starts" value={room.project_start ?? ''} onSave={(v) => patch({project_start: v || null})} placeholder="Week 1 begins on this date" />
+        <Field label="This room’s own payment link (leave empty to use the one in Settings)" value={room.pay_url ?? ''} onSave={(v) => patch({pay_url: v.trim() || null})} placeholder={payDefault ?? 'Shown as a Pay button in the room'} />
+        <DateField label="Room turns off on (optional)" value={(room.expires_at ?? '').slice(0, 10)} onSave={(v) => patch({expires_at: v ? new Date(v + 'T23:59:59Z').toISOString() : null})} />
       </Stack>
     </div>
   )

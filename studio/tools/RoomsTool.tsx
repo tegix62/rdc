@@ -285,13 +285,42 @@ const composerEnv = (roomId: number, onFail: (e: unknown) => void): Env => ({
 
 /* ---------- settings ---------- */
 
+const mb = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`)
+
+/** What R2 holds that nothing shows: removed items' files, and pictures no update has on its board. Two buttons, never a timer. */
+function StoragePanel({onFail}: {onFail: (e: unknown) => void}) {
+  const [rep, setRep] = useState<{removed: {count: number; bytes: number}; unusedPictures: {count: number}} | null>(null)
+  const [note, setNote] = useState('')
+  const load = useCallback(() => api<NonNullable<typeof rep>>('/storage').then(setRep).catch(onFail), [onFail])
+  useEffect(() => void load(), [load])
+  if (!rep) return null
+  return (
+    <Stack gap={3} data-storage>
+      <Text size={1} weight="medium">Storage</Text>
+      <Text size={1}>{rep.removed.count ? `${rep.removed.count} removed ${rep.removed.count === 1 ? 'item still has its' : 'items still have their'} files stored (${mb(rep.removed.bytes)}). Nothing shows them.` : 'No removed items have files left in storage.'}</Text>
+      <Flex gap={2}>
+        <Button fontSize={1} padding={2} mode="ghost" text="Clear out removed files" disabled={!rep.removed.count} data-clear-removed
+          onClick={async () => { if (!(await sure(`Delete the stored files of ${rep.removed.count} removed item${rep.removed.count === 1 ? '' : 's'}? This can’t be undone. Their numbers stay retired.`, 'Delete files'))) return; try { const r = await api<{cleared: number}>('/storage/clear-removed', {method: 'POST', json: {}}); setNote(`Cleared the files of ${r.cleared} item${r.cleared === 1 ? '' : 's'}.`); await load() } catch (e) { onFail(e) } }} />
+      </Flex>
+      <Text size={1}>{rep.unusedPictures.count ? `${rep.unusedPictures.count} mood-board ${rep.unusedPictures.count === 1 ? 'picture is' : 'pictures are'} on no update’s board, draft or sent.` : 'Every mood-board picture is on some update’s board.'}</Text>
+      <Flex gap={2}>
+        <Button fontSize={1} padding={2} mode="ghost" text="Remove pictures no update uses" disabled={!rep.unusedPictures.count} data-remove-unused
+          onClick={async () => { if (!(await sure(`Remove ${rep.unusedPictures.count} picture${rep.unusedPictures.count === 1 ? '' : 's'} that are on no update’s board? Any you meant for a later update would need dropping again. Their files stay until you clear out removed files.`, 'Remove'))) return; try { const r = await api<{removed: number}>('/storage/remove-unused-pictures', {method: 'POST', json: {}}); setNote(`Removed ${r.removed} picture${r.removed === 1 ? '' : 's'}.`); await load() } catch (e) { onFail(e) } }} />
+      </Flex>
+      {note && <Text size={1} muted>{note}</Text>}
+    </Stack>
+  )
+}
+
 function SettingsPanel({onFail}: {onFail: (e: unknown) => void}) {
   const [disclaimer, setDisclaimer] = useState<string | null>(null)
   const [templates, setTemplates] = useState<{name: string; phases_json?: string; phases?: string[]}[]>([])
   const [saved, setSaved] = useState('')
   const [review, setReview] = useState<string | null>(null)
+  const [pay, setPay] = useState<string | null>(null)
   useEffect(() => {
     api<{value: string | null}>('/settings/review_url').then((r) => setReview(r.value ?? '')).catch(onFail)
+    api<{value: string | null}>('/settings/pay_url').then((r) => setPay(r.value ?? '')).catch(onFail)
     api<{value: string | null}>('/settings/disclaimer').then((r) => setDisclaimer(r.value || DEFAULT_DISCLAIMER)).catch(onFail)
     api('/templates').then(setTemplates).catch(onFail)
   }, [onFail])
@@ -308,6 +337,11 @@ function SettingsPanel({onFail}: {onFail: (e: unknown) => void}) {
           <Field label="Google review link, for every room (a room's own link overrides it)" value={review}
             onSave={(v) => api('/settings/review_url', {method: 'PUT', json: {value: v.trim()}}).then(() => { setReview(v.trim()); setSaved('Review link saved. Every room without its own link uses it.') }).catch(onFail)} />
         )}
+        {pay !== null && (
+          <Field label="Payment link, for every room (a room's own link overrides it)" value={pay}
+            onSave={(v) => api('/settings/pay_url', {method: 'PUT', json: {value: v.trim()}}).then(() => { setPay(v.trim()); setSaved('Payment link saved. Every room without its own link shows it as Pay.') }).catch(onFail)} />
+        )}
+        <StoragePanel onFail={onFail} />
         <Text size={1} muted>Watermark: a stand-in (your company name, tiled faintly) until you send your mark.</Text>
         <Stack gap={3}>
           <Text size={1} weight="medium">Job templates · one phase per line</Text>

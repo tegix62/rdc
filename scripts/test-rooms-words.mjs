@@ -27,9 +27,10 @@ for (let i = 0; i < 240; i++) {
 }
 const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
 
-const drawer = async (name) => { const b = page.locator('[data-drawer]').getByRole('button', {name: new RegExp('^' + name)}); await b.waitFor(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
+const drawer = async (name) => { const D = page.locator('[data-drawer]'); if (!(await D.getByRole('button', {name: new RegExp('^' + name)}).count())) await D.getByRole('button', {name: /^Room settings/}).click(); const b = page.locator('[data-drawer]').getByRole('button', {name: new RegExp('^' + name)}); await b.waitFor(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
 // a drawer panel reads afresh each time it opens: close it first if it is open
 const showWords = async () => {
+  if (!(await page.locator('[data-drawer]').getByRole('button', {name: /^Words and look/}).count())) await page.locator('[data-drawer]').getByRole('button', {name: /^Room settings/}).click()
   const b = page.locator('[data-drawer]').getByRole('button', {name: /^Words and look/})
   if ((await b.getAttribute('aria-expanded')) === 'true') await b.click()
   await b.click()

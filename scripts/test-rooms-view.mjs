@@ -117,5 +117,11 @@ check('the ask stays off when switched off, default or not', (await askOf()) ===
   check('even a stray link on the preview person is not drawn', !JSON.stringify(await asOf(prevPerson.id)).includes('SECRET-SIGNER'))
   await db.prepare('UPDATE rooms SET pay_url = ? WHERE id = ?').bind('javascript:alert(1)', R.id).run()
   check('a non-web pay link already in the database is not drawn', (await asOf(signer.id)).links.pay === null)
+  // one pay link for every room (Settings), a room's own overrides it
+  await S.putSetting(db, 'pay_url', 'https://pay.example.com/everyone')
+  await db.prepare('UPDATE rooms SET pay_url = NULL WHERE id = ?').bind(R.id).run()
+  check('a room with no pay link of its own shows the site-wide one', (await asOf(signer.id)).links.pay === 'https://pay.example.com/everyone')
+  await db.prepare('UPDATE rooms SET pay_url = ? WHERE id = ?').bind('https://pay.example.com/own', R.id).run()
+  check("a room's own pay link wins over the site-wide one", (await asOf(signer.id)).links.pay === 'https://pay.example.com/own')
 }
 done()

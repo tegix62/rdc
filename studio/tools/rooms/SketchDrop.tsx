@@ -36,7 +36,7 @@ export function Thumb({env, path, label}: {env: Env; path: string; label: string
 /** A dashed zone that takes dropped or chosen files and sends them up in order. */
 export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, accept, idle, onDone, before, attr}: {
   env: Env; roomId: number; phaseId: number; updateId?: number; kind: UploadKind; disclaimer: string; accept?: string; idle: string
-  onDone: () => Promise<unknown>; before?: () => Promise<boolean>; attr: Record<string, string>
+  onDone: (added: {id: number; number: number}[]) => Promise<unknown>; before?: () => Promise<boolean>; attr: Record<string, string>
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState('')
@@ -45,6 +45,7 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
   const [skipped, setSkipped] = useState<string[]>([])
   const [over, setOver] = useState(false)
   const go = async (list: File[]) => {
+    let added: {id: number; number: number}[] = []
     const files = accept === 'image/*' ? list.filter((f) => f.type.startsWith('image/')) : list
     setSkipped(list.filter((f) => !files.includes(f)).map((f) => f.name))
     if (!files.length || progress || (before && !(await before()))) return
@@ -52,11 +53,12 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
     setNotSent([])
     try {
       const r = await uploadQueue(files, {api: env.api, roomId, phaseId, kind, updateId, disclaimer, onProgress: (d, t, name) => setProgress(name ? `${d + 1} of ${t}: ${name}` : '')})
+      added = r.added
       setFailed(r.failed)
       setNotSent(r.notSent)
     } finally {
       setProgress('')
-      await onDone()
+      await onDone(added)
     }
   }
   return (

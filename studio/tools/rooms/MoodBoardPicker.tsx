@@ -62,7 +62,12 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
         <Button fontSize={1} padding={2} mode="ghost" text="Refresh from Are.na" disabled={!channel} onClick={onRefresh} />
       </Flex>
       <DropZone env={env} roomId={roomId} phaseId={phaseId} kind="image" disclaimer="" accept="image/*" attr={{'data-board-drop': ''}}
-        idle="Drop pictures for the mood board, or click to choose" onDone={onChanged} />
+        idle="Drop pictures for this update’s mood board, or click to choose. They go on the board as you drop them."
+        onDone={async (added) => {
+          // whatever is dropped during an update is meant for it: pick it now, the × on a picked piece takes it off
+          if (added.length) await onPicks([...picks, ...added.map((a) => ({i: a.number}))])
+          await onChanged()
+        }} />
 
       <Stack gap={2} data-picked>
         <Text size={1} weight="medium">{picks.length ? `On the mood board, in this order (${picks.length})` : 'Nothing picked yet. Click pieces below to put them on the mood board.'}</Text>
@@ -79,6 +84,7 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
                 <Flex align="center" gap={1} padding={1}>
                   <Text size={0} weight="semibold">{piece?.label ?? '?'}</Text>
                   <Box flex={1} />
+                  <Button data-unpick fontSize={0} padding={1} mode="bleed" text="×" aria-label={`Take ${piece?.label ?? 'this'} off the board`} onClick={() => toggle(k)} />
                   <Button data-large fontSize={0} padding={1} mode={p.big ? 'default' : 'bleed'} text="Show large" aria-pressed={!!p.big} onClick={() => large(k)} />
                 </Flex>
               </div>

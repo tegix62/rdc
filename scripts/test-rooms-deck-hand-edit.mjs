@@ -32,7 +32,16 @@ const id = (t) => ORDER.find((b) => b.type === t).id
 const pg = dealt.find((p) => p.lay.some((l) => l.kind === 'set'))
 const h0 = takeOver(pg, ORDER, null, 'six')
 const area = (r) => r.w * r.h
-check('every piece becomes boxes on its own region (a joined decisions piece, one box a group, stacked)', h0 && h0.boxes.length >= pg.lay.length && h0.boxes.reduce((a, b) => a + area(b), 0) === pg.lay.reduce((a, l) => a + area(l.R), 0) && h0.boxes.every((b) => pg.lay.some((l) => b.x === l.R.x - 2 && b.y >= l.R.y - 5 && b.y + b.h <= l.R.y - 5 + l.R.h)))
+check('every piece becomes boxes on its own region (a joined decisions piece, one box a group, stacked)', h0 && h0.boxes.length >= pg.lay.length && h0.boxes.every((b) => pg.lay.some((l) => b.x === l.R.x - 2 && b.y >= l.R.y - 5 && b.y + b.h <= l.R.y - 5 + l.R.h)))
+// small things come over small: a question, a progress list or a "what happens next" is not a page-wide bar
+const tall = (r) => r
+let pq
+for (let seed = 1; seed < 40 && !pq; seed++) pq = compose({...U, words: [], loom: null, quote: null, items: sk(30)}, room, DEFAULT_DECK, {...L, seed}).filter((p) => p.type === 'page').find((p) => p.lay.some((l) => l.kind === 'decisions' && l.R.w > 32))
+const pn = dealt.find((p) => p.lay.some((l) => l.kind === 'next' && l.R.w > 28))
+const hq = pq && takeOver(pq, ORDER, null, 'six')
+check('a page-wide questions piece comes over no wider than 32, taller to make up', !!pq && (hq.boxes.filter((b) => ['questions', 'asked', 'agreed'].includes(ORDER.find((o) => o.id === b.block).type)).every((b) => b.w <= 32 && b.y + b.h <= 28)))
+const hn = pn && takeOver(pn, ORDER, null, 'six')
+check('a full-page "what happens next" comes over as a small box, not the whole page', !pn || hn.boxes.filter((b) => b.block === id('next')).every((b) => b.w <= 28 && b.h <= 10))
 check('each box names its block', h0.boxes.every((b) => ORDER.some((o) => o.id === b.block)) && h0.boxes.find((b) => b.block === id('set')).part[0] === pg.lay.find((l) => l.kind === 'set').from)
 check('after is what the caller said', h0.after === null)
 

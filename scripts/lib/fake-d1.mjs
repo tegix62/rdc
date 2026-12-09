@@ -25,7 +25,11 @@ export function fakeD1(sql = ROOMS_SQL) {
   const db = new DatabaseSync(':memory:')
   db.exec('PRAGMA foreign_keys = ON;')
   db.exec(sql)
-  const norm = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v)
+  // Real D1 refuses an undefined bind (D1_TYPE_ERROR); the fake must too, or a bug like that only shows in production.
+  const norm = (v) => {
+    if (v === undefined) throw new Error("D1_TYPE_ERROR: Type 'undefined' not supported for value 'undefined'")
+    return typeof v === 'boolean' ? (v ? 1 : 0) : v
+  }
   const stmt = (text, params = []) => ({
     _text: text,
     _params: params,
@@ -89,6 +93,7 @@ export function memBucket() {
       }
     },
     async delete(key) { store.delete(key) },
+    async head(key) { const o = store.get(key); return o ? {size: o.bytes.length} : null },
   }
 }
 

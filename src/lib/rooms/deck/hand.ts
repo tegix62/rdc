@@ -153,6 +153,7 @@ function blockOf(l: Placed, blocks: BlockSpec[]): {block: string; part?: [number
 }
 
 const GROUPS = ['questions', 'asked', 'agreed'];
+const SMALL_W = 32;
 
 /**
   Take a dealt page over: its pieces become boxes where they sit, so Give back (dropping the hand page) deals the page as it was.
@@ -166,7 +167,13 @@ export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, 
     if (l.kind === 'decisions') {
       const gs = (l.groups ?? GROUPS).filter((g) => blocks.some((b) => b.type === g));
       const each = Math.max(3, Math.floor((l.R.h / Math.max(1, gs.length)) * 2) / 2);
-      gs.forEach((g, i) => boxes.push({block: blocks.find((b) => b.type === g)!.id, x, y: y + i * each, w: l.R.w, h: i === gs.length - 1 ? l.R.h - i * each : each}));
+      // a few questions don't need the page's width: narrower, with the height it costs, so it can sit beside something
+      const w = Math.min(l.R.w, SMALL_W);
+      const grow = l.R.w / w;
+      gs.forEach((g, i) => {
+        const h0 = i === gs.length - 1 ? l.R.h - i * each : each;
+        boxes.push({block: blocks.find((b) => b.type === g)!.id, x, y: y + i * each * grow, w, h: Math.max(h0, Math.min(Math.ceil(h0 * grow * 2) / 2, FIELD.h - (y + i * each * grow)))});
+      });
       continue;
     }
     const o = blockOf(l, blocks);
@@ -177,7 +184,9 @@ export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, 
       if (idx.some((v, i) => v < 0 || (i && v !== idx[i - 1] + 1))) return null;
       if (idx.length) part = [idx[0], idx[idx.length - 1] + 1];
     }
-    boxes.push({block: o.block, ...(part ? {part} : {}), x, y, w: l.R.w, h: l.R.h});
+    // a progress list or a "what happens next" is not a page-wide bar: it comes over small (and the box can be dragged larger)
+    const small = l.kind === 'progress' ? {w: Math.min(l.R.w, SMALL_W), h: l.R.h} : l.kind === 'next' && l.R.h >= 10 ? {w: Math.min(l.R.w, 28), h: 10} : {w: l.R.w, h: l.R.h};
+    boxes.push({block: o.block, ...(part ? {part} : {}), x, y, ...small});
   }
   return {after, boxes};
 }

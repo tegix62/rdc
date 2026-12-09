@@ -69,7 +69,9 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
   const who = await checkAccess(request, {fetch: deps.fetch, teamDomain: deps.env.ACCESS_TEAM_DOMAIN, aud: deps.env.ACCESS_AUD, now: Date.parse(deps.now)});
   if (!('email' in who)) return json(401, {error: 'Sign in through Cloudflare Access.', why: who.why});
 
-  const {db, bucket, now} = deps;
+  const {db, now} = deps;
+  // With no R2 bucket bound to the site, say which setting is missing instead of "reading 'put' of undefined".
+  const bucket: BucketLike = deps.bucket ?? (new Proxy({}, {get: () => async () => { throw new Error('File storage is not connected to this site: the R2 bucket binding ROOMS_BUCKET is missing. See docs/rooms-setup.md, section 1, the Bindings step.'); }}) as BucketLike);
   const p = new URL(request.url).pathname.replace(/^\/api\/rooms-admin\/?/, '').split('/').filter(Boolean);
   const m = request.method;
   const id = (s?: string) => (s && /^\d+$/.test(s) ? Number(s) : NaN);
@@ -335,6 +337,29 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
           await S.putTemplateSuggestions(db, name, (await body()).suggestions);
           return json(200, await S.getTemplateSuggestions(db, name));
         }
+      }
+    }
+    if (p[0] === 'storage') {
+      if (p.length === 1 && m === 'GET') {
+        const removed = await S.removedWithFiles(db);
+        let bytes = 0;
+        for (const r of removed) for (const k of [r.original_key, r.client_key]) if (k && bucket.head) bytes += (await bucket.head(k))?.size ?? 0;
+        return json(200, {removed: {count: removed.length, bytes}, unusedPictures: {count: (await S.unusedPictures(db)).length}});
+      }
+      if (p[1] === 'clear-removed' && m === 'POST') {
+        if (!bucket.delete) return json(400, {error: 'This storage cannot delete files.'});
+        let cleared = 0;
+        for (const r of await S.removedWithFiles(db)) {
+          for (const k of [r.original_key, r.client_key]) if (k) await bucket.delete(k);
+          await S.filesCleared(db, r.id);
+          cleared++;
+        }
+        return json(200, {cleared});
+      }
+      if (p[1] === 'remove-unused-pictures' && m === 'POST') {
+        const idle = await S.unusedPictures(db);
+        for (const r of idle) await S.deleteItem(db, r.id);
+        return json(200, {removed: idle.length});
       }
     }
     if (p[0] === 'settings' && p.length === 2) {

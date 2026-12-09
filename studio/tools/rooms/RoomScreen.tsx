@@ -132,11 +132,17 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
     <Flex direction="column" style={{minHeight: '100%'}}>
       <Flex data-room-header align="center" gap={3} paddingX={3} paddingY={2} wrap="wrap" style={{borderBottom: '1px solid #1a1a1a'}}>
         <Text size={2} weight="semibold">{room.company}</Text>
-        <Text size={1} muted>{SITE.replace('https://', '')}/for/{room.slug}</Text>
+        {/* a link that opens the room the way a client sees it (a fresh personal link); the bare address alone would not let anyone in */}
+        <Text size={1}>
+          <a data-room-address href={`${SITE}/for/${room.slug}`} target="_blank" rel="noopener" title="Opens the room the way a client sees it"
+            style={{color: 'inherit', textDecoration: 'underline'}} onClick={(e) => { e.preventDefault(); openAsClient() }}>
+            {SITE.replace('https://', '')}/for/{room.slug}
+          </a>
+        </Text>
+        <CopyLink people={full.people.filter((p) => !p.revoked)} onCopy={copyFor} onNone={() => setFirstPerson(true)} />
         {(room.status === 'closed' || room.status === 'off') && <Text size={1} weight="semibold" style={{color: '#b3261e'}}>{room.status === 'off' ? 'Turned off' : 'Closed'}</Text>}
         <Box flex={1} />
         {copied && <Text size={1} muted>Copied {copied}&rsquo;s new link</Text>}
-        <CopyLink people={full.people.filter((p) => !p.revoked)} onCopy={copyFor} onNone={() => setFirstPerson(true)} />
         <Button fontSize={1} padding={2} mode="ghost" text="Open as client" title="Opens the room the way a client sees it, in a new tab. It never emails you." onClick={openAsClient} />
         {firstPerson && (
           <LinkDialog title="Who is this for?" hint="Their own link to the room." action="Make their link" onClose={() => setFirstPerson(false)}

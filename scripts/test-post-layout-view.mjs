@@ -458,6 +458,7 @@ check('under 3px is a click, not a drag', (await patches()) === 0)
   const mStub = {textRows: (w, c, a) => ({little: 6, some: 14, lots: 30})[a], headRows: () => 4, captionRows: () => 2}
   const fresh = async (displayed) => { await page.evaluate(() => { window.__patches = [] }); await render(displayed); await frame(); await frame() }
   const lastSaved = () => page.evaluate(() => JSON.parse(window.__patches[window.__patches.length - 1][0].set.layoutSpec))
+  const plusOne0 = () => body
   const dealt = L.dealForPost({body, lattice: L.LATTICES.post, measure: mStub, baseSeed: 3, count: 1})[0].layout
 
   check('countsChanged: null with no forPost, null when equal, names pictures when one is added',
@@ -504,6 +505,15 @@ check('under 3px is a click, not a drag', (await patches()) === 0)
   await page.getByRole('button', {name: '+ Text', exact: true}).click({force: true}).catch(() => {}); await frame()
   check('while a candidate is previewed, Delete and + Text write nothing', (await patches()) === 0)
   await page.getByRole('button', {name: 'Close', exact: true}).click(); await frame()
+
+  // a hand edit makes the layout the author's own: no counts marker, however it is edited
+  await fresh({_id: 'drafts.post1', body, layoutSpec: L.serializeLayout(dealt)})
+  await page.getByRole('button', {name: '+ Text', exact: true}).click(); await frame()
+  check('a hand edit drops the counts marker', (await patches()) === 1 && (await lastSaved()).forPost === undefined)
+  await fresh({_id: 'drafts.post1', body: plusOne0(), layoutSpec: L.serializeLayout(dealt)})
+  const eb = await centre(`[data-cell][data-index="${cellOf(dealt, 'picture').index}"]`)
+  await drag(eb, 23, 17); await frame()
+  check('so does a drag', (await patches()) === 1 && (await lastSaved()).forPost === undefined, `${await patches()} ${JSON.stringify((await lastSaved()).forPost)}`)
 
   // the post's counts move: the note, then a re-deal for them
   const plusOne = [...body, img('i9', 'ddd444')]

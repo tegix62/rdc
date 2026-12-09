@@ -325,11 +325,12 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const history = useRef<unknown[]>([])
   const [depth, setDepth] = useState(0)
   useEffect(() => { history.current = []; setDepth(0) }, [publishedId])
-  const save = (next: Layout) => {
+  /* A layout dealt for the post says so (forPost); a hand edit makes it the author's own, so the counts note goes. */
+  const save = (next: Layout, dealt = false) => {
     if (patch.disabled) return
     history.current.push(layoutSpec)
     setDepth(history.current.length)
-    patch.execute([{set: {layoutSpec: serializeLayout(next)}}])
+    patch.execute([{set: {layoutSpec: serializeLayout(dealt || !next.forPost ? next : {...next, forPost: undefined})}}])
   }
   const undo = () => {
     if (preview || patch.disabled || !history.current.length) return
@@ -361,7 +362,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
     if (dropsPin && !window.confirm('This post\'s layout has been arranged. Replace it? Pins are dropped.')) return
     setSelected(null)
     setPreview(null)
-    save(ready)
+    save(ready, true)
   }
   const dealPanel = <DealPanel body={body} saved={saved} preview={preview} onPreview={(l) => { setSelected(null); setPreview(l) }} onUse={useDealt} />
   const picker = kept.length > 0 && (

@@ -366,8 +366,13 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
               onRefresh={async () => {
                 setBusy('Reading Are.na')
                 try {
-                  const r = await api<{result: string}>(`${roomUrl}/arena/refresh`, {method: 'POST', json: {}})
-                  if (r.result === 'failed') throw new Error('Are.na didn’t answer properly; the last good copy stays.')
+                  // a big channel copies in runs of a few dozen (one server request can't fetch 300 images): ask again until done
+                  for (let run = 0; run < 100; run++) {
+                    const r = await api<{result: string; left: number; board: unknown[]}>(`${roomUrl}/arena/refresh`, {method: 'POST', json: {}})
+                    if (r.result === 'failed') throw new Error('Are.na didn’t answer properly; what was copied so far stays.')
+                    if (r.result !== 'partial') break
+                    setBusy(`Copying from Are.na: ${r.board.length} of ${r.board.length + r.left}`)
+                  }
                   await reload()
                 } catch (e) { onFail(e) } finally { setBusy('') }
               }}

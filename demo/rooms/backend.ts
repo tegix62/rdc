@@ -55,10 +55,13 @@ async function outside(input: RequestInfo | URL, init?: RequestInit): Promise<Re
     if (!m) return new Response('{}', {status: 404})
     if (!m[2]) return Response.json({title: 'Halfmoon moodboard', status: 'private'})
     const page = Number(u.searchParams.get('page') || 1)
-    const contents = page > 1 ? [] : Array.from({length: 16}, (_, i) => ({
-      id: 9000 + i, class: 'Image', title: null, connected_at: new Date(2026, 9, 1 + i).toISOString(),
-      image: {display: {url: `https://demo.invalid/mood/${i + 1}.jpg`}}, source: null,
-    }))
+    const per = Number(u.searchParams.get('per') || 100)
+    // "big-moodboard" is a 300-image channel, the size Chris keeps; every other channel has 16
+    const n = m[1] === 'big-moodboard' ? 300 : 16
+    const contents = Array.from({length: n}, (_, i) => ({
+      id: (n === 300 ? 20000 : 9000) + i, class: 'Image', title: null, connected_at: new Date(Date.UTC(2026, 9, 1, 0, i)).toISOString(),
+      image: {display: {url: `https://demo.invalid/mood/${(i % 16) + 1}.jpg`}}, source: null,
+    })).slice((page - 1) * per, page * per)
     return Response.json({contents})
   }
   if (u.hostname === 'demo.invalid') {

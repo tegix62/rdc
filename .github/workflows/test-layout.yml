@@ -12,12 +12,14 @@ on:
       - 'studio/tools/LayoutsTool.tsx'
       - 'studio/lib/layoutsModel.ts'
       - 'studio/lib/postLayoutOps.ts'
+      - 'studio/lib/postDeal.ts'
       - 'studio/components/PostLayoutView.tsx'
       - 'studio/structure.ts'
       - 'studio/schemaTypes/layout.ts'
       - 'scripts/test-layout-*.mjs'
       - 'scripts/test-layouts-tool.mjs'
       - 'scripts/test-post-layout-view.mjs'
+      - 'scripts/test-post-deal.mjs'
       - 'scripts/test-post-baseline.mjs'
       - 'src/styles/parts/03-blog.css'
       - 'src/components/LayoutPost.astro'
@@ -39,6 +41,7 @@ jobs:
       - run: npm ci
       - run: node scripts/test-layout-core.mjs
       - run: node scripts/test-layout-schema.mjs
+      - run: node scripts/test-post-deal.mjs
       # The browser tests need Chromium and the font files the fixture reads.
       - run: npm install --no-save playwright@1.56.0
       - run: npx playwright install --with-deps chromium

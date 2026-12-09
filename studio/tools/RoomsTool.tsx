@@ -41,7 +41,7 @@ async function api<T = any>(path: string, init: RequestInit & {json?: unknown} =
   }
   if (r.status === 401 || r.status === 403) throw new AccessError('Not signed in to Cloudflare Access.')
   const body = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(body.error || `Failed (${r.status})`)
+  if (!r.ok) throw Object.assign(new Error(body.error || `Failed (${r.status})`), {needsFresh: body.needsFresh === true})
   if ((rest.method ?? 'GET') !== 'GET') window.dispatchEvent(new Event('rooms-saved'))
   return body as T
 }

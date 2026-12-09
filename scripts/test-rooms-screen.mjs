@@ -266,7 +266,7 @@ await page.locator('[data-new-link]').getByRole('button', {name: 'Done'}).click(
   if (tab) await tab.close()
 }
 await page.locator('[data-room-header]').getByRole('button', {name: 'Copy link'}).click()
-check('Copy link says the old link stops', await page.getByText('Make a new link for Jordan? Their old link stops working.').isVisible())
+check('without a link secret, Copy link says the old link stops', await page.getByText('Make a new link for Jordan? Their old link stops working.').waitFor({timeout: 10000}).then(() => true, () => false))
 await page.getByRole('button', {name: 'Make a new link'}).click()
 await page.waitForFunction((old) => window.__copied && window.__copied !== old, firstLink, {timeout: 10000})
 const copied = await page.evaluate(() => window.__copied)

@@ -17,7 +17,7 @@ export interface AdminDeps {
   db: S.D1Like;
   bucket: BucketLike;
   fetch: typeof fetch;
-  env: {ACCESS_TEAM_DOMAIN?: string; ACCESS_AUD?: string; ARENA_TOKEN?: string};
+  env: {ACCESS_TEAM_DOMAIN?: string; ACCESS_AUD?: string; ARENA_TOKEN?: string; ROOMS_LINK_SECRET?: string};
   now: string;
 }
 
@@ -129,7 +129,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       }
       if (sub === 'people' && m === 'POST') {
         const b = await body();
-        const {person, token} = await S.addPerson(db, room.id, {name: b.name, email: b.email}, now);
+        const {person, token} = await S.addPerson(db, room.id, {name: b.name, email: b.email}, now, deps.env.ROOMS_LINK_SECRET);
         const {token_hash, ...safe} = person;
         return json(200, {person: safe, link: `${SITE}/for/${room.slug}?k=${token}`});
       }
@@ -220,10 +220,14 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       if (sub === 'feedback' && m === 'GET') return json(200, await S.listFeedback(db, room.id));
     }
     if (p[0] === 'people' && p[2] === 'relink' && m === 'POST') {
-      const r = await S.relinkPerson(db, id(p[1]));
+      const rb = await body().catch(() => ({}));
+      const fresh = rb?.fresh === true;
+      // no secret: a link can't be shown twice, so copying one means making a new one, which has to be asked for
+      if (!deps.env.ROOMS_LINK_SECRET && !fresh && (await db.prepare('SELECT id FROM room_people WHERE id = ?').bind(id(p[1])).first())) return json(409, {error: 'A permanent link needs ROOMS_LINK_SECRET.', needsFresh: true});
+      const r = await S.relinkPerson(db, id(p[1]), {secret: deps.env.ROOMS_LINK_SECRET, fresh});
       if (!r) return json(404, {error: 'No such person.'});
       const rm = await S.getRoom(db, r.roomId);
-      return json(200, {link: `${SITE}/for/${rm!.slug}?k=${r.token}`});
+      return json(200, {link: `${SITE}/for/${rm!.slug}?k=${r.token}`, stable: !!deps.env.ROOMS_LINK_SECRET});
     }
     if (p[0] === 'people' && p.length === 2 && m === 'PATCH') {
       await S.setContractUrl(db, id(p[1]), (await body()).contractUrl ?? null);

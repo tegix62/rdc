@@ -76,6 +76,8 @@ CREATE TABLE IF NOT EXISTS room_people (
   -- SHA-256 of the personal-link token. The token itself is never stored.
   token_hash TEXT NOT NULL UNIQUE,
   revoked INTEGER NOT NULL DEFAULT 0,
+  -- Raised to make a new permanent link (the old one stops). Used with ROOMS_LINK_SECRET.
+  link_version INTEGER NOT NULL DEFAULT 1,
   -- This person's own contract link; only they see it.
   contract_url TEXT,
   first_opened_at TEXT,

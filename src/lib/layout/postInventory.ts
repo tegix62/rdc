@@ -17,6 +17,7 @@ export function postInventory(body: unknown): {inventory: Inventory; amount: Tex
   const inventory: Inventory = {head: 0, text: 0, image: 0, video: 0, sketches: 0}
   let words = 0
   let pieces = 0
+  let blocks = 0 // paragraphs with words: a text box needs one to hold
   let inText = false
   if (Array.isArray(body)) {
     for (const item of body) {
@@ -24,9 +25,10 @@ export function postInventory(body: unknown): {inventory: Inventory; amount: Tex
       if (item._type === 'boxBreak') { inText = false; continue }
       if (item._type === 'block') {
         if (!inText) { inText = true; pieces++ }
-        words += wordsIn(item)
+        const n = wordsIn(item)
+        words += n
+        if (n > 0) blocks++
       } else {
-        inText = false
         if (item._type === 'embed') inventory.video++
         else inventory.image++
       }
@@ -34,7 +36,7 @@ export function postInventory(body: unknown): {inventory: Inventory; amount: Tex
   }
   if (words > 0) {
     const fromWords = Math.min(FROM_WORDS_MAX, Math.max(1, Math.round(words / WORDS_PER_BOX)))
-    inventory.text = Math.min(MAX_BOXES, Math.max(pieces, fromWords))
+    inventory.text = Math.min(MAX_BOXES, blocks, Math.max(pieces, fromWords))
   }
   const per = inventory.text ? words / inventory.text : 0
   const amount: TextAmount = per < 90 ? 'little' : per < 200 ? 'some' : 'lots'

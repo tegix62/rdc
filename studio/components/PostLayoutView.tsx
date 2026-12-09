@@ -332,7 +332,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
     patch.execute([{set: {layoutSpec: serializeLayout(next)}}])
   }
   const undo = () => {
-    if (patch.disabled || !history.current.length) return
+    if (preview || patch.disabled || !history.current.length) return
     const before = history.current.pop()
     setDepth(history.current.length)
     setSelected(null)
@@ -350,7 +350,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const choose = (id: string) => {
     const row = kept.find((k) => k._id === id)
     const lay = row ? parsePostLayout(row.spec) : null
-    if (!lay) return
+    if (!lay || preview) return
     if (needsConfirm(typeof layoutSpec === 'string' ? layoutSpec : undefined, lay) && !window.confirm('This post\'s layout has been arranged. Replace it? Pins are dropped.')) return
     setSelected(null)
     save(lay)
@@ -363,7 +363,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
     setPreview(null)
     save(ready)
   }
-  const dealPanel = <DealPanel body={body} saved={saved} preview={preview} onPreview={setPreview} onUse={useDealt} />
+  const dealPanel = <DealPanel body={body} saved={saved} preview={preview} onPreview={(l) => { setSelected(null); setPreview(l) }} onUse={useDealt} />
   const picker = kept.length > 0 && (
     <select data-picker value="" onChange={(e) => choose(e.target.value)} style={{...btn(false), marginLeft: 16, appearance: 'auto'}}>
       <option value="">Layout…</option>
@@ -371,7 +371,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
     </select>
   )
   const add = (kind: 'text' | 'image') => {
-    if (!layout) return
+    if (!layout || preview) return
     const m = measureFromDom(layoutLattice(layout).unitPx, typeStyles('site'))
     try {
       const next = addBoxAt(layout, kind, m, Math.floor(Math.random() * 1e9))
@@ -381,7 +381,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
     }
   }
   const remove = () => {
-    if (!layout || selected === null) return
+    if (!layout || preview || selected === null) return
     save(deleteBox(layout, selected))
     setSelected(null)
   }

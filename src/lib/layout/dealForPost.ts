@@ -11,7 +11,9 @@ import type {Box, Lattice, Layout, Measure} from './types'
 
 /** Every picture and every piece of text lands in a box of the layout (none left below the grid), as the page places them. */
 export function postFits(layout: Layout, body: unknown): boolean {
-  return postCells(layout, body).rest.length === 0
+  /* a piece with nothing visible (the editor's empty paragraph) needs no box */
+  const seen = (p: any) => (p?.items ?? []).some((i: any) => i?._type !== 'block' || (Array.isArray(i.children) && i.children.some((c: any) => typeof c?.text === 'string' && c.text.trim())))
+  return postCells(layout, body).rest.every((p) => !seen(p))
 }
 
 export type Candidate = {layout: Layout; seed: number; fits: boolean}

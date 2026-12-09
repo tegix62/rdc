@@ -495,6 +495,16 @@ check('under 3px is a click, not a drag', (await patches()) === 0)
   const mo = await lastSaved()
   check('a mirrored layout\'s held box stays where it is seen', !mo.mirror && mo.boxes.some((b) => b.id === pbox.id && b.x === seen.x && b.y === seen.y), JSON.stringify(seen))
 
+  // a candidate being looked at is not written by any other control
+  await fresh({_id: 'drafts.post1', body, layoutSpec: spec})
+  await page.mouse.click(...Object.values(await centre(`[data-cell][data-index="${pic.index}"]`)))
+  await page.locator('[data-deal-open]').click(); await frame()
+  await page.locator('[data-candidate="0"]').click(); await frame(); await frame()
+  await page.keyboard.press('Delete'); await frame()
+  await page.getByRole('button', {name: '+ Text', exact: true}).click({force: true}).catch(() => {}); await frame()
+  check('while a candidate is previewed, Delete and + Text write nothing', (await patches()) === 0)
+  await page.getByRole('button', {name: 'Close', exact: true}).click(); await frame()
+
   // the post's counts move: the note, then a re-deal for them
   const plusOne = [...body, img('i9', 'ddd444')]
   await fresh({_id: 'drafts.post1', body: plusOne, layoutSpec: L.serializeLayout(dealt)})

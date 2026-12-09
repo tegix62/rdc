@@ -27,6 +27,7 @@ const words = (n) => Array.from({length: n}, (_, i) => `word${i}`).join(' ')
 const blk = (key, text, style = 'normal') => ({_type: 'block', _key: key, style, markDefs: [], children: [{_type: 'span', _key: key + 's', text, marks: []}]})
 const img = (key) => ({_type: 'image', _key: key, asset: {_type: 'reference', _ref: `image-${key}abc-800x600-jpg`}})
 const emb = (key) => ({_type: 'embed', _key: key, url: 'https://example.com/v'})
+const paras = (total, k = 8) => Array.from({length: k}, (_, i) => blk('q' + i, words(Math.round(total / k))))
 const Z = {head: 0, text: 0, image: 0, video: 0, sketches: 0}
 
 // ---- Task 1: read the post ----
@@ -35,9 +36,9 @@ check('an empty body is all zeros', JSON.stringify(L.postInventory([]).inventory
   const inv = L.postInventory([img('a'), img('b'), img('c'), emb('e'), {_type: 'gridSection', _key: 'g'}]).inventory
   check('pictures and embeds are counted by kind', inv.image === 4 && inv.video === 1, JSON.stringify(inv))
 }
-check('text boxes follow words', L.postInventory([blk('p', words(100))]).inventory.text === 1 && L.postInventory([blk('p', words(300))]).inventory.text === 2 && L.postInventory([blk('p', words(900))]).inventory.text === 4)
+check('text boxes follow words', L.postInventory([blk('p', words(100))]).inventory.text === 1 && L.postInventory(paras(300)).inventory.text === 2 && L.postInventory(paras(900)).inventory.text === 4)
 check('a boxBreak makes another text box even for few words', L.postInventory([blk('a', words(20)), {_type: 'boxBreak', _key: 'bb'}, blk('b', words(20))]).inventory.text === 2)
-check('amount follows words per box', L.postInventory([blk('p', words(60))]).amount === 'little' && L.postInventory([blk('p', words(140))]).amount === 'some' && L.postInventory([blk('p', words(300))]).amount === 'some' && L.postInventory([blk('p', words(900))]).amount === 'lots')
+check('amount follows words per box', L.postInventory([blk('p', words(60))]).amount === 'little' && L.postInventory([blk('p', words(140))]).amount === 'some' && L.postInventory(paras(300)).amount === 'some' && L.postInventory(paras(900)).amount === 'lots')
 
 // ---- Task 2: deal for a post ----
 const measure = {textRows: (w, c, a) => ({little: 6, some: 14, lots: 30})[a], headRows: () => 4, captionRows: () => 2}
@@ -77,6 +78,19 @@ check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).e
   check('parseLayout keeps forPost', JSON.stringify(round.forPost) === JSON.stringify(base.forPost))
   const bad = (v) => { try { L.parseLayout(JSON.stringify({...base, forPost: v})); return false } catch { return true } }
   check('a bad forPost is refused', bad('x') && bad({head: -1, text: 0, image: 0, video: 0, sketches: 0}) && bad({head: 0, text: 1.5, image: 0, video: 0, sketches: 0}) && bad({head: 0, text: 0, image: 0, video: 0}))
+}
+
+// ---- Final review fixes ----
+{
+  const para = (k) => blk(k, words(75))
+  const inter = [para('a'), img('i1'), para('b'), img('i2'), para('c'), img('i3'), para('d')]
+  const tail = [para('a'), para('b'), para('c'), para('d'), img('i1'), img('i2'), img('i3')]
+  check('Final: pictures between paragraphs do not change the text boxes (as the page places them)', L.postInventory(inter).inventory.text === L.postInventory(tail).inventory.text, `${L.postInventory(inter).inventory.text} vs ${L.postInventory(tail).inventory.text}`)
+  check('Final: one long paragraph is one text box, never more than the paragraphs', L.postInventory([blk('p', words(900))]).inventory.text === 1)
+  const mS = {textRows: (w, c, a) => ({little: 6, some: 14, lots: 30})[a], headRows: () => 4, captionRows: () => 2}
+  const pics = [img('i1'), img('i2'), blk('e', '')]
+  const c = L.dealForPost({body: pics, lattice: L.LATTICES.post, measure: mS, baseSeed: 5, count: 2})
+  check('Final: pictures plus the editor\'s empty paragraph still fit', c.some((x) => x.fits), c.map((x) => x.fits).join(','))
 }
 
 console.log(failures ? `\n${failures} failed` : '\nall passed')

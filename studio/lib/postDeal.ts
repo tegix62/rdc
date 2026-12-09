@@ -10,7 +10,8 @@ import {bakeView, ensureIds} from './postLayoutOps'
 */
 export function dealCandidates(layout: Layout | null, body: unknown, lattice: Lattice, measure: Measure, baseSeed: number): Candidate[] {
   const base = layout ? ensureIds(bakeView(layout)) : null
-  const pinned = new Set(Object.values(base?.pins ?? {}))
+  const keys = new Set((Array.isArray(body) ? body : []).flatMap((i: any) => (typeof i?._key === 'string' ? [i._key] : [])))
+  const pinned = new Set(Object.entries(base?.pins ?? {}).flatMap(([k, id]) => (keys.has(k) ? [id] : []))) // a pin whose item left the post holds nothing
   const fixed = base ? base.boxes.filter((b) => b.locked || (b.id && pinned.has(b.id))) : []
   return dealForPost({body, lattice, measure, baseSeed, fixed, pins: base?.pins, headerFloor: base?.headerUnits})
 }

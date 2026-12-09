@@ -18,7 +18,7 @@ const outdir = path.join(root, 'node_modules', '.cache', 'post-deal')
 await mkdir(outdir, {recursive: true})
 const mods = ['lattices', 'deal', 'postFlow', 'spec', 'postInventory', 'dealForPost']
 await build({
-  stdin: {contents: mods.map((m) => `export * from '${root}/src/lib/layout/${m}.ts';`).join('\n') + `export * from '${root}/studio/lib/postLayoutOps.ts';`, resolveDir: root, loader: 'ts'},
+  stdin: {contents: mods.map((m) => `export * from '${root}/src/lib/layout/${m}.ts';`).join('\n') + `export * from '${root}/studio/lib/postLayoutOps.ts'; export * from '${root}/studio/lib/postDeal.ts';`, resolveDir: root, loader: 'ts'},
   outfile: path.join(outdir, 'core.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 }).catch((e) => { console.log('FAIL  bundle - ' + String(e.message).split('\n')[0]); process.exit(1) })
 const L = await import(path.join(outdir, 'core.mjs'))
@@ -91,6 +91,18 @@ check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).e
   const pics = [img('i1'), img('i2'), blk('e', '')]
   const c = L.dealForPost({body: pics, lattice: L.LATTICES.post, measure: mS, baseSeed: 5, count: 2})
   check('Final: pictures plus the editor\'s empty paragraph still fit', c.some((x) => x.fits), c.map((x) => x.fits).join(','))
+}
+
+{
+  const lots = deal4(Array.from({length: 200}, (_, i) => img('o' + i)))
+  check('Final: a post that really overflows is tagged \'doesn\'t fit\' on every candidate', lots.length === 4 && lots.every((x) => x.fits === false), lots.map((x) => x.fits).join(','))
+  const base = L.ensureIds(deal4(plain)[0].layout)
+  const box = base.boxes.find((b) => b.kind === 'image')
+  const orphan = L.pinItem(base, 'deleted-key', box.id)
+  const cs = L.dealCandidates(orphan, plain, lattice, measure, 9)
+  check('Final: a box whose pinned item left the post is not held', cs.every((x) => !x.layout.boxes.some((b) => JSON.stringify(b) === JSON.stringify(box))), '')
+  const live = L.dealCandidates(L.pinItem(base, 'i1', box.id), plain, lattice, measure, 9)
+  check('Final: a box whose pinned item is still there is held', live.every((x) => x.layout.boxes.some((b) => JSON.stringify(b) === JSON.stringify(box))))
 }
 
 console.log(failures ? `\n${failures} failed` : '\nall passed')

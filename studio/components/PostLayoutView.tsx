@@ -165,6 +165,10 @@ function DealPanel({body, saved, preview, onPreview, onUse}: {
     }
   }
   const close = () => { setCands(null); onPreview(null) }
+  /* candidates were dealt and fitted for the post as it was: when it changes they are put away */
+  const bodyKey = JSON.stringify(body ?? null)
+  const seenKey = useRef(bodyKey)
+  useEffect(() => { if (seenKey.current !== bodyKey) { seenKey.current = bodyKey; close() } }, [bodyKey])
   return (
     <div data-deal style={{marginBottom: 8}}>
       <div style={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: 4}}>

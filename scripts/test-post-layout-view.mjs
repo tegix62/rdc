@@ -515,6 +515,13 @@ check('under 3px is a click, not a drag', (await patches()) === 0)
   await drag(eb, 23, 17); await frame()
   check('so does a drag', (await patches()) === 1 && (await lastSaved()).forPost === undefined, `${await patches()} ${JSON.stringify((await lastSaved()).forPost)}`)
 
+  // candidates dealt for the old post are not left standing when the post changes
+  await fresh({_id: 'drafts.post1', body, layoutSpec: spec})
+  await page.locator('[data-deal-open]').click(); await frame()
+  await page.locator('[data-candidate="0"]').click(); await frame()
+  await render({_id: 'drafts.post1', body: [...body, img('i9', 'ddd444')], layoutSpec: spec}); await frame(); await frame()
+  check('Final: a change to the post clears stale candidates and the preview', (await page.locator('[data-candidate]').count()) === 0)
+
   // the post's counts move: the note, then a re-deal for them
   const plusOne = [...body, img('i9', 'ddd444')]
   await fresh({_id: 'drafts.post1', body: plusOne, layoutSpec: L.serializeLayout(dealt)})

@@ -71,6 +71,7 @@ export function Drawer({env, full, updateId, reload, onChanged, people}: {
   people: ReactNode
 }) {
   const [tab, setTab] = useState<Tab | null>(null)
+  const [open, setOpen] = useState(false)
   return (
     <div data-drawer style={{position: 'sticky', bottom: 0, zIndex: 20, background: '#fff', borderTop: '1px solid #1a1a1a'}}>
       {tab && (
@@ -83,7 +84,11 @@ export function Drawer({env, full, updateId, reload, onChanged, people}: {
         </Box>
       )}
       <Flex>
-        {TABS.map(([k, name]) => (
+        <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); if (open) setTab(null) }}
+          style={{all: 'unset', cursor: 'pointer', padding: '8px 12px', font: '600 13px system-ui, sans-serif', borderRight: '1px solid #1a1a1a', background: open ? '#fff' : '#1a1a1a', color: open ? '#1a1a1a' : '#fff'}}>
+          Room settings {open ? '▾' : '▴'}
+        </button>
+        {open && TABS.map(([k, name]) => (
           <button key={k} type="button" aria-expanded={tab === k} onClick={() => setTab(tab === k ? null : k)}
             style={{all: 'unset', cursor: 'pointer', padding: '8px 12px', font: '500 13px system-ui, sans-serif', borderRight: '1px solid #1a1a1a',
               background: tab === k ? '#1a1a1a' : '#fff', color: tab === k ? '#fff' : '#1a1a1a'}}>

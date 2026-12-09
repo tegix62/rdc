@@ -29,7 +29,8 @@ export function phoneOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings
   out.push({kind: 'cover', variant: (r() < 0.45 ? 1 : 0) | (r() < 0.5 ? 2 : 0)});
   if (u.blocks && u.blocks.length) return listed(u, room, settings, opts.last ?? true, r, tiles.length, out);
   if (closed && last && room.files.length) out.push({kind: 'files', variant: 0});
-  if (u.loom) out.push({kind: 'video', variant: r() < 0.5 ? 1 : 0});
+  // Always full width, caption beneath (beside it the caption was a ~100px column); the draw is still taken so later choices keep their values.
+  if (u.loom) { r(); out.push({kind: 'video', variant: 0}); }
   if (tiles.length) {
     const mode = settings.inside !== 'dealt' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
     out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : 0});
@@ -66,7 +67,9 @@ function listed(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, last: boo
         if (b.text?.trim()) out.push({kind: 'note', variant: 0, ref: b.id});
         break;
       case 'video':
-        if (u.loom) out.push({kind: 'video', variant: r() < 0.5 ? 1 : 0});
+        // Always full width, caption beneath: beside the video the caption was a ~100px column on a phone.
+        // The draw is still taken, so every later choice in the order keeps the value it had.
+        if (u.loom) { r(); out.push({kind: 'video', variant: 0}); }
         break;
       case 'set':
         if (ntiles) {

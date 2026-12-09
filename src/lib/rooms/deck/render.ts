@@ -406,7 +406,7 @@ export function renderPhone(ctx: Ctx): string {
   const newest = ctx.updates[ctx.updates.length - 1];
   const s = newest?.settings ?? DEFAULT_DECK;
   const step = newest ? `${L(ctx, 'stepOf', {n: phaseIndex(ctx, newest.phase) + 1, total: ctx.room.phases.length})}: ${esc(newest.phase)}` : '';
-  const bar = `<div class="pbar"><span>${esc(ctx.room.company)}<br><span class="dim">${step}</span></span><span class="pbar-r">${waitingCount(ctx.updates, ctx.answers) ? waitingHtml(ctx) + '<br>' : ''}<button class="menu" data-menu>${L(ctx, 'menu')}</button></span></div>`;
+  const bar = `<div class="pbar"><span>${esc(ctx.room.company)}<br><span class="dim">${step}</span></span><span class="pbar-r">${waitingCount(ctx.updates, ctx.answers) ? waitingHtml(ctx) : ''}<button class="menu" data-menu>${L(ctx, 'menu')}</button></span></div>`;
   const ups = [...ctx.updates].reverse().map((u, i) => phoneUpdate(u, ctx, i === 0));
   return `<div class="ph${typeCls(s)}">${bar}${ups.join('')}</div>`;
 }

@@ -22,6 +22,7 @@ on:
       - 'scripts/test-rooms-demo.mjs'
       - 'scripts/test-rooms-composer.mjs'
       - 'scripts/test-rooms-screen.mjs'
+      - 'scripts/test-rooms-phone.mjs'
       - 'scripts/test-rooms-words.mjs'
       - 'scripts/test-rooms-hand.mjs'
       - '.github/workflows/test-rooms-deck.yml'
@@ -47,6 +48,8 @@ jobs:
       - run: node scripts/test-rooms-composer.mjs
       - if: ${{ !cancelled() }}
         run: node scripts/test-rooms-screen.mjs
+      - if: ${{ !cancelled() }}
+        run: node scripts/test-rooms-phone.mjs
       - run: node scripts/test-rooms-words.mjs
       - run: BROWSER=chromium node scripts/test-rooms-hand.mjs
       - if: ${{ !cancelled() }}

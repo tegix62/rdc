@@ -427,7 +427,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Section>
 
           <details data-rearrange open={rearrange} onToggle={(e) => setRearrange((e.currentTarget as HTMLDetailsElement).open)} style={{borderTop: '1px solid #1a1a1a', paddingTop: 10}}>
-            <summary style={{cursor: 'pointer'}}><Text as="span" size={1} style={{display: 'inline'}}><b style={{fontWeight: 600}}>Blocks</b> <span style={{color: '#666'}}>add, remove or reword things (drag the pages on the left to reorder)</span></Text></summary>
+            <summary data-plain style={{cursor: 'pointer', listStyle: 'none'}}><Text as="span" size={1} style={{display: 'inline'}}><span aria-hidden style={{display: 'inline-block', width: 12}}>{rearrange ? '▾' : '▸'}</span><b style={{fontWeight: 600}}>Blocks</b> <span style={{color: '#666'}}>add, remove or reword things (drag the pages on the left to reorder)</span></Text></summary>
             {rearrange && (
               <Stack gap={3} marginTop={3}>
                 <BlockList blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden}

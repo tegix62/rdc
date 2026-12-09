@@ -186,6 +186,7 @@ check('a new pitch room is refused (pitch is retired)', (await call('/rooms', {t
 const af = await call(`/rooms/${room.id}/files/${item.number}`, {token: T})
 check('admin file route serves the client version', af.status === 200 && (await af.text()) === 'CLIENT' && af.headers.get('x-content-type-options') === 'nosniff')
 check('admin file route: unknown number -> 404', (await call(`/rooms/${room.id}/files/999`, {token: T})).status === 404)
+check('admin file route is never cached', af.headers.get('cache-control') === 'private, no-store')
 check('admin arena route: unknown block -> 404', (await call(`/rooms/${room.id}/arena/999`, {token: T})).status === 404)
 const {person: answerer} = await S.addPerson(db, room.id, {name: 'A'}, new Date().toISOString())
 const aq = await (await call(`/rooms/${room.id}/notes`, {token: T, method: 'POST', body: {kind: 'decision', source: 'call', body: 'Answered one', isQuestion: true, updateId: draft.id}})).json()

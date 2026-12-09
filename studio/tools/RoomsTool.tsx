@@ -60,6 +60,7 @@ function SavedToast() {
 
 /** Every button answers the pointer: a hover edge, a press, a visible keyboard focus. */
 const FEEL = `
+[data-rooms-root] summary[data-plain]::-webkit-details-marker{display:none}
 [data-rooms-root] button:not(:disabled) { cursor: pointer; }
 [data-rooms-root] button:not(:disabled):hover { box-shadow: inset 0 0 0 1px #1a1a1a !important; filter: brightness(.96) !important; }
 [data-rooms-root] button:not(:disabled):active { transform: translateY(1px) !important; filter: brightness(.9) !important; }

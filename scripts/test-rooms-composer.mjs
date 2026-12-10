@@ -45,7 +45,7 @@ await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
 await page.waitForSelector('[data-composer]')
 
 const rows = page.locator('[data-composer] [data-block]')
-const openRearrange = async () => { if (!(await page.locator('[data-rearrange]').evaluate((e) => e.open))) await page.locator('[data-rearrange] summary').click(); await rows.first().waitFor() }
+const openRearrange = async () => { await rows.first().waitFor() }
 await openRearrange()
 check('Rearrange lists the update’s blocks with something to show, cover first', (await rows.count()) >= 4 && (await rows.first().getAttribute('data-type')) === 'cover', String(await rows.count()))
 const prev = page.frameLocator('iframe[data-preview]')
@@ -70,7 +70,7 @@ check('dragging moves the block', order.indexOf('next') < order.indexOf('set'), 
 check('and the preview follows', (await textOf()) !== before)
 
 // add a note
-await page.getByRole('button', {name: 'Add ▾'}).click()
+await page.getByRole('button', {name: '+ Add'}).click()
 await page.getByRole('menuitem', {name: 'A note'}).click()
 const note = page.locator('[data-block][data-type="note"]')
 await note.getByLabel('Heading').fill('About the colours')
@@ -176,6 +176,7 @@ await page.waitForTimeout(600)
 check('Back to automatic restores the dealt page', !Object.keys((await layoutNow()).hand || {}).length && (await page.getByText('Made by hand').count()) === 0)
 const words6 = (await page.locator('[data-composer]').innerText())
 check('no old words in the composer', !/\b(Take over|Pull on|Push off|Free|Reshape|Lock|Give back)\b/.test(words6), (words6.match(/\b(Take over|Pull on|Push off|Free|Reshape|Lock|Give back)\b/) || [''])[0])
+if (!(await page.locator('[data-setups]').evaluate((e) => e.open))) await page.locator('[data-setups] summary').click()
 await page.getByRole('button', {name: 'Save as setup'}).click()
 await page.locator('form').getByRole('textbox').fill('With a note')
 await page.getByRole('button', {name: 'OK', exact: true}).click()
@@ -201,7 +202,7 @@ check('held changes to a published update are kept in the browser', await page.e
 await page.getByLabel('Stage').selectOption({index: 0})
 check('a change that is live at once asks first', await page.getByRole('button', {name: 'Change it now'}).isVisible())
 await page.getByRole('button', {name: 'Cancel'}).click()
-await page.getByRole('button', {name: 'Add ▾'}).click()
+await page.getByRole('button', {name: '+ Add'}).click()
 check('the Add menu leaves out kinds already in the list', (await page.getByRole('menuitem', {name: 'Questions', exact: true}).count()) === 0 && (await page.getByRole('menuitem', {name: 'A note'}).count()) === 1)
 await page.keyboard.press('Escape')
 await page.getByRole('button', {name: 'Send changes'}).click()

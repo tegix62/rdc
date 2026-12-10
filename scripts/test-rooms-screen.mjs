@@ -38,11 +38,13 @@ const rail = page.frameLocator('iframe[data-rail]')
 await rail.locator('.fr').first().waitFor()
 const textOf = async () => (await rail.locator('.room').first().innerText()).replace(/\s+/g, ' ')
 const settle = (ms = 600) => page.waitForTimeout(ms)
+/** Brings a block into the form with + Add, as Chris would, unless it is already there */
+const addBlockUi = async (type, label) => { if (await page.locator(`[data-composer] [data-block][data-type="${type}"]`).count()) return; await page.getByRole('button', {name: '+ Add'}).click(); await page.getByRole('menuitem', {name: label, exact: true}).click(); await page.waitForTimeout(500) }
 const dtab = async (name) => { const D = page.locator('[data-drawer]'); if (!(await D.getByRole('button', {name}).count())) await D.getByRole('button', {name: /^Room settings/}).click(); const b = D.getByRole('button', {name}).first(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
 
 // Rearrange: closed, and when opened it lists only blocks with something to show
-const rearrange = page.locator('[data-rearrange]')
-check('Rearrange is closed by default', (await rearrange.count()) === 1 && (await page.locator('[data-composer] [data-block]').count()) === 0)
+const rearrange = page.locator('[data-setups]')
+check('a new update’s form lists its blocks: cover, words and sketches show, empty extras stay out', (await page.locator('[data-composer] [data-block][data-type="set"]').count()) === 1 && (await page.locator('[data-composer] [data-block][data-type="words"]').count()) === 1 && (await page.locator('[data-composer] [data-block][data-type="questions"]').count()) === 0)
 
 /** Drops n generated pictures, named s<i>.png, in reverse order, on a drop zone. */
 const dropPictures = (sel, names) => page.evaluate(async ([sel, names]) => {
@@ -96,6 +98,7 @@ const numsAfter = await page.locator('[data-sketch-grid] [data-sketch]').evaluat
 check('retrying the rest keeps the numbers in filename order', numsAfter.every((n, i) => i === 0 || n === numsAfter[i - 1] + 1), numsAfter.slice(-6).join())
 
 // Loom
+await addBlockUi('video', 'Video')
 await page.getByLabel('Loom link').fill('https://www.loom.com/share/0123456789abcdef0123456789abcdef')
 await page.getByLabel('Loom link').press('Enter')
 await settle(900)
@@ -174,7 +177,7 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
   }
 }
 // Mood board: two Are.na pieces and a dropped picture, in the order picked
-await page.getByRole('button', {name: /^Mood board/}).click().catch(() => {})
+await addBlockUi('board', 'Mood board')
 await dropPictures('[data-board-drop]', ['mood-a.png'])
 await page.waitForFunction(() => [...document.querySelectorAll('[data-pool] [data-piece-key]')].some((e) => e.getAttribute('data-piece-key').startsWith('i')), null, {timeout: 30000})
 // a file that is not a picture is named, not skipped without a word
@@ -210,6 +213,7 @@ for (let i = 0; i < 4; i++) { await larges.nth(i).click(); await settle(300) }
 check('a fourth Show large is refused with a message', JSON.parse((await upd()).board_json).filter((e) => e.big).length === 3 && await page.getByText(/three at most/i).first().isVisible())
 
 // For you: a question, then the answer Chris was texted
+await addBlockUi('questions', 'Questions')
 await page.getByLabel('New question').fill('Keep the half-moon inside the name?')
 await page.getByRole('button', {name: 'Add question'}).click()
 await settle(900)
@@ -219,11 +223,10 @@ await settle(900)
 check('logging "They answered: Yes" shows the question answered', (await textOf()).includes('You said yes.'))
 
 // Rearrange lists only what has content
-await rearrange.locator('summary, [data-rearrange-toggle]').first().click()
 await settle()
 const rows = page.locator('[data-composer] [data-block]')
 const types = await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-type')))
-check('Rearrange lists only blocks with content', types.length >= 4 && types.includes('set') && types.includes('board') && types.includes('questions') && !types.includes('quote') && (await page.locator('[data-composer] [data-block]').getByText('empty, not shown').count()) === 0, types.join(','))
+check('Rearrange lists only blocks with content', types.length >= 4 && types.includes('set') && types.includes('board') && types.includes('questions') && !types.includes('quote') && (await page.locator('[data-composer] [data-block]:not([data-type="words"]):not([data-type="set"])').getByText('empty, not shown').count()) === 0, types.join(','))
 check('Rearrange is set in the Studio typeface, not the browser serif', await rearrange.locator('summary b').first().evaluate((el) => getComputedStyle(el).fontFamily === getComputedStyle(document.querySelector('[data-send] button span, [data-send] span') || el.closest('[data-composer]')).fontFamily && !/^"?Times/i.test(getComputedStyle(el).fontFamily)))
 await page.locator('[data-composer] textarea').first().fill('A long first paragraph that runs well past the width of the row, so it has to stop short of the checkbox beside it.')
 await settle(900)
@@ -405,7 +408,7 @@ await page.getByRole('button', {name: 'Cancel'}).click()
 }
 
 // a 300-image Are.na channel (the size Chris keeps): Refresh copies it all, saying how far it has got; thumbnails load as they scroll into view
-await page.locator('[data-composer]').getByText('Mood board', {exact: true}).first().click()
+await addBlockUi('board', 'Mood board')
 const chan = page.getByLabel('Are.na channel link')
 await chan.fill('https://www.are.na/rumeau/big-moodboard')
 await chan.blur()

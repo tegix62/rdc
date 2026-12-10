@@ -26,7 +26,10 @@ export const BLOCK_NAME: Record<BlockType, string> = {
 }
 
 /** What the "Add block" menu offers: everything but the cover, which every update has once, first. */
-export const ADDABLE: BlockType[] = ['words', 'note', 'video', 'set', 'quote', 'media', 'questions', 'asked', 'agreed', 'progress', 'next', 'files', 'ask', 'newpage']
+export const ADDABLE: BlockType[] = ['words', 'note', 'video', 'set', 'board', 'quote', 'media', 'questions', 'asked', 'agreed', 'progress', 'next', 'files', 'ask', 'newpage']
+
+/** Blocks the form always shows, even before they hold anything: where an update starts. Every other block comes in with Add. */
+export const ALWAYS: BlockType[] = ['words', 'set']
 
 /** Blocks that arrange the page rather than show anything: never "empty". */
 const STRUCTURE: BlockType[] = ['cover', 'newpage', 'progress']

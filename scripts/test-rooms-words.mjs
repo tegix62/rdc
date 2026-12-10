@@ -38,7 +38,7 @@ const showWords = async () => {
 }
 /** Rearrange's "Start over from…" with a setup, confirmed */
 const startOver = async (label) => {
-  if (!(await page.locator('[data-rearrange]').evaluate((e) => e.open))) await page.locator('[data-rearrange] summary').click()
+  if (!(await page.locator('[data-setups]').evaluate((e) => e.open))) await page.locator('[data-setups] summary').click()
   await page.getByLabel('Start from').selectOption({label})
   await page.getByRole('button', {name: 'Replace', exact: true}).click()
   await page.waitForTimeout(600)
@@ -66,11 +66,11 @@ const first = await typesIn()
 check('a new update starts in the room’s order', first.indexOf('next') < first.indexOf('set'), first.join(','))
 
 // a setup saved from an update, and a second update started from it
-await page.locator('[data-rearrange] summary').click()
 await page.locator('[data-composer] [data-block][data-type="progress"] [data-open]').click()
 await page.locator('[data-composer] [data-block][data-type="progress"]').getByRole('button', {name: 'Remove'}).click()
 await page.getByRole('button', {name: 'Remove', exact: true}).first().click({timeout: 1500}).catch(() => {})
 await page.waitForTimeout(400)
+if (!(await page.locator('[data-setups]').evaluate((e) => e.open))) await page.locator('[data-setups] summary').click()
 await page.getByRole('button', {name: 'Save as setup'}).click()
 await page.locator('form').getByRole('textbox').fill('No progress')
 await page.getByRole('button', {name: 'OK', exact: true}).click()

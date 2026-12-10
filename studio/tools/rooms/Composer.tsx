@@ -8,7 +8,7 @@
   a switch). A published update is already in the client's room, so changes to
   it wait, shown in the preview, until "Publish changes".
 */
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {Box, Button, Flex, Select, Stack, Text, TextInput} from '@sanity/ui'
 import {defaultOrder, parseBlocks, REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {compose, composeRoom} from '../../../src/lib/rooms/deck/compose'
@@ -23,7 +23,7 @@ import {BlockList} from './BlockList'
 import {Preview, type HandEdit} from './Preview'
 import {HandEditor, blockLabel} from './HandEditor'
 import {BlockWording, NoteFields, Typed} from './BlockWording'
-import {BLOCK_NAME, holds, isEmpty, newBlock, summary, withSketchesBlock} from './blocksUi'
+import {ALWAYS, BLOCK_NAME, holds, isEmpty, newBlock, summary, withSketchesBlock} from './blocksUi'
 import {DEFAULT_DISCLAIMER} from '../../lib/roomsWatermark'
 import {LoomField, Section} from './UpdateForm'
 import {DropZone, SketchDrop} from './SketchDrop'
@@ -32,8 +32,6 @@ import {ForYou} from './ForYou'
 import {LinkDialog} from './LinkDialog'
 
 /** Where a block's content is filled in, for the Rearrange list. */
-const FILLED_IN: Partial<Record<BlockType, string>> = {words: 'Your words', video: 'Loom', set: 'Sketches', board: 'Mood board', questions: 'For you', files: 'Files', next: 'More'}
-
 /** What the composer needs from the Rooms tool: its calls, its in-page questions, its way to show a room file. */
 export type Env = {
   api: <T = any>(path: string, init?: RequestInit & {json?: unknown}) => Promise<T>
@@ -88,6 +86,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const [saved, setSaved] = useState<Record<string, string[]>>({})
   const [setups, setSetups] = useState<Setup[]>([])
   const [open, setOpen] = useState<string | null>(null)
+  /** a block just brought in with Add: shown even while it is still empty */
+  const [fresh, setFresh] = useState<string | null>(null)
   const [phone, setPhone] = useState(false)
   const [lines, setLines] = useState(false)
   const [picks, setPicks] = useState(0)
@@ -96,7 +96,6 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const [sel, setSel] = useState(0)
   /** the page key that has no other layout to try (shown instead of a button that seems to do nothing) */
   const [onlyOne, setOnlyOne] = useState<string | null>(null)
-  const [rearrange, setRearrange] = useState(false)
   const [wide, setWide] = useState(false)
   const [whoFor, setWhoFor] = useState(false)
   const added = useRef<{name: string; link: string} | null>(null)
@@ -209,10 +208,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const addBlock = (type: BlockType) => {
     // a block already in the order but with nothing to show is brought into the list, not added twice
     const there = blocks.find((x) => x.type === type && !REPEATABLE.includes(type))
-    if (there) return setOpen(there.id)
+    if (there) return setFresh(there.id)
     const b = newBlock(blocks, type)
     setBlocks([...blocks, b])
-    setOpen(b.id)
+    setFresh(b.id)
   }
   // Sketches dropped in must show on the page with nothing more to do: bring in a Sketches block if the order has none,
   // and turn off "the mood board is this update's set" (it hides the sketches)
@@ -237,24 +236,84 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     } catch (e) { onFail(e) }
   }
 
-  const content = (b: BlockSpec) => {
+  /** Each block's own editor, right under its row: what you drop or type here is what the page shows. */
+  const inline = (b: BlockSpec): ReactNode => {
     switch (b.type) {
+      case 'words':
+        return <Typed label="Your words" hideLabel multiline rows={6} value={d.words} onCommit={(v) => commit({words: v})} placeholder="What this update is, in your words. A blank line starts a new paragraph." />
+      case 'next':
+        return <Typed label="What happens next" hideLabel multiline value={d.next} onCommit={(v) => commit({next: v})} placeholder="What happens next, in your words." />
+      case 'video':
+        return (
+          <LoomField url={loom?.url ?? null} onFail={onFail}
+            onSet={(url) => direct(async () => {
+              const form = new FormData()
+              form.set('phaseId', String(upd.phase_id))
+              form.set('kind', 'loom')
+              form.set('url', url)
+              form.set('updateId', String(upd.id))
+              const it = await api<{id: number}>(`${roomUrl}/items`, {method: 'POST', body: form})
+              await api(`/updates/${upd.id}`, {method: 'PATCH', json: {loom_item_id: it.id}})
+            })}
+            onRemove={() => direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {loom_item_id: null}}))} />
+        )
+      case 'set':
+        return (
+          <SketchDrop env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} sent={published} items={sketches} disclaimer={disclaimer}
+            onChanged={reload} onAdded={sketchesOnPage} confirmLive={liveOk} />
+        )
+      case 'board':
+        return (
+          <MoodBoardPicker env={env} roomId={roomId} phaseId={upd.phase_id} channel={full.room.arena_channel ?? ''} arena={full.board ?? []}
+            images={full.items.filter((i) => !i.deleted && i.kind === 'image')} picks={picksOf}
+            onPicks={(next) => direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {board_json: JSON.stringify(next)}}))}
+            onChannel={async (url) => { try { await api(roomUrl, {method: 'PATCH', json: {arena_channel: url || null}}); await reload() } catch (e) { onFail(e) } }}
+            onRefresh={async () => {
+              setBusy('Reading Are.na')
+              try {
+                // a big channel copies in runs of a few dozen (one server request can't fetch 300 images): ask again until done
+                for (let run = 0; run < 100; run++) {
+                  const r = await api<{result: string; left: number; board: unknown[]}>(`${roomUrl}/arena/refresh`, {method: 'POST', json: {}})
+                  if (r.result === 'failed') throw new Error('Are.na didn’t answer properly; what was copied so far stays.')
+                  if (r.result !== 'partial') break
+                  setBusy(`Copying from Are.na: ${r.board.length} of ${r.board.length + r.left}`)
+                }
+                await reload()
+              } catch (e) { onFail(e) } finally { setBusy('') }
+            }}
+            onChanged={reload} />
+        )
+      case 'questions':
+        return (
+          <ForYou questions={questions} sent={published}
+            onAdd={(body) => direct(() => api(`${roomUrl}/notes`, {method: 'POST', json: {kind: 'decision', source: 'call', body, phaseId: upd.phase_id, updateId: upd.id, isQuestion: true}}))}
+            onAnswer={async (id, answer) => { try { await api(`/notes/${id}/answer`, {method: 'POST', json: {answer}}); await reload() } catch (e) { onFail(e) } }}
+            onRemove={(id) => direct(() => api(`/notes/${id}`, {method: 'DELETE'}))} />
+        )
+      case 'files':
+        return (
+          <Stack gap={2}>
+            <DropZone env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} kind="file" disclaimer="" attr={{'data-files-drop': ''}}
+              idle="Drop final files here, or click to choose. The client downloads them as they are." before={published ? liveOk : undefined} onDone={reload} />
+            {files.map((f) => (
+              <Flex key={f.id} gap={2} align="center">
+                <Box flex={1}><Text size={1}>{f.caption || `File ${f.number}`}</Text></Box>
+                <Button fontSize={1} padding={1} mode="bleed" tone="critical" text="Remove" onClick={() => direct(() => api(`/items/${f.id}`, {method: 'DELETE'}))} />
+              </Flex>
+            ))}
+          </Stack>
+        )
       case 'note':
         return <NoteFields block={b} onChange={(patch) => setBlock(b.id, patch)} />
       case 'quote':
         return (
-          <Stack gap={2}>
-            <Text size={1} weight="medium">Quote from the client</Text>
-            <Select aria-label="Quote from the client" value={String(upd.quote_note_id ?? '')} onChange={(e) => direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {quote_note_id: e.currentTarget.value ? Number(e.currentTarget.value) : null}}))}>
-              <option value="">No quote</option>
-              {full.notes.filter((n) => !n.supersededBy && !n.is_question).map((n) => <option key={n.id} value={n.id}>{n.body.slice(0, 80)}</option>)}
-            </Select>
-          </Stack>
+          <Select aria-label="Quote from the client" value={String(upd.quote_note_id ?? '')} onChange={(e) => direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {quote_note_id: e.currentTarget.value ? Number(e.currentTarget.value) : null}}))}>
+            <option value="">No quote</option>
+            {full.notes.filter((n) => !n.supersededBy && !n.is_question).map((n) => <option key={n.id} value={n.id}>{n.body.slice(0, 80)}</option>)}
+          </Select>
         )
-      default: {
-        const where = FILLED_IN[b.type]
-        return where ? <Text size={1} muted>Filled in above, under {where}.</Text> : null
-      }
+      default:
+        return null
     }
   }
 
@@ -314,7 +373,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const questions = full.notes.filter((n) => n.update_id === upd.id && n.kind === 'decision' && !!n.is_question && !n.supersededBy)
   let picksOf: Pick[] = []
   try { picksOf = JSON.parse(upd.board_json || '[]') } catch { /* unreadable: nothing picked */ }
-  const hidden = new Set(blocks.filter((b) => b.id !== open && isEmpty(b, me, ctx.room)).map((b) => b.id))
+  const hidden = new Set(blocks.filter((b) => b.id !== open && b.id !== fresh && !ALWAYS.includes(b.type) && isEmpty(b, me, ctx.room)).map((b) => b.id))
   const liveOk = () => sure('This update is already with the client. This change shows to them at once. Go ahead?', 'Change it now')
 
   const layout = layoutOf({number: upd.number, layout: d.layout})
@@ -365,73 +424,11 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             </Select>
           </Section>
 
-          <Section title="Your words">
-            <Typed label="Your words" hideLabel multiline rows={6} value={d.words} onCommit={(v) => commit({words: v})} placeholder="What this update is, in your words. A blank line starts a new paragraph." />
-          </Section>
-
-          <Section title="Loom">
-            <LoomField url={loom?.url ?? null} onFail={onFail}
-              onSet={(url) => direct(async () => {
-                const form = new FormData()
-                form.set('phaseId', String(upd.phase_id))
-                form.set('kind', 'loom')
-                form.set('url', url)
-                form.set('updateId', String(upd.id))
-                const it = await api<{id: number}>(`${roomUrl}/items`, {method: 'POST', body: form})
-                await api(`/updates/${upd.id}`, {method: 'PATCH', json: {loom_item_id: it.id}})
-              })}
-              onRemove={() => direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {loom_item_id: null}}))} />
-          </Section>
-
-          <Section title="Sketches" summary={sketches.length ? String(sketches.length) : ''}>
-            <SketchDrop env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} sent={published} items={sketches} disclaimer={disclaimer}
-              onChanged={reload} onAdded={sketchesOnPage} confirmLive={liveOk} />
-          </Section>
-
-          <Section title="Mood board" summary={picksOf.length ? `${picksOf.length} picked` : 'nothing picked'}>
-            <MoodBoardPicker env={env} roomId={roomId} phaseId={upd.phase_id} channel={full.room.arena_channel ?? ''} arena={full.board ?? []}
-              images={full.items.filter((i) => !i.deleted && i.kind === 'image')} picks={picksOf}
-              onPicks={(next) => direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {board_json: JSON.stringify(next)}}))}
-              onChannel={async (url) => { try { await api(roomUrl, {method: 'PATCH', json: {arena_channel: url || null}}); await reload() } catch (e) { onFail(e) } }}
-              onRefresh={async () => {
-                setBusy('Reading Are.na')
-                try {
-                  // a big channel copies in runs of a few dozen (one server request can't fetch 300 images): ask again until done
-                  for (let run = 0; run < 100; run++) {
-                    const r = await api<{result: string; left: number; board: unknown[]}>(`${roomUrl}/arena/refresh`, {method: 'POST', json: {}})
-                    if (r.result === 'failed') throw new Error('Are.na didn’t answer properly; what was copied so far stays.')
-                    if (r.result !== 'partial') break
-                    setBusy(`Copying from Are.na: ${r.board.length} of ${r.board.length + r.left}`)
-                  }
-                  await reload()
-                } catch (e) { onFail(e) } finally { setBusy('') }
-              }}
-              onChanged={reload} />
-          </Section>
-
-          <Section title="For you" summary={questions.length ? `${questions.length} question${questions.length === 1 ? '' : 's'}` : ''}>
-            <ForYou questions={questions} sent={published}
-              onAdd={(body) => direct(() => api(`${roomUrl}/notes`, {method: 'POST', json: {kind: 'decision', source: 'call', body, phaseId: upd.phase_id, updateId: upd.id, isQuestion: true}}))}
-              onAnswer={async (id, answer) => { try { await api(`/notes/${id}/answer`, {method: 'POST', json: {answer}}); await reload() } catch (e) { onFail(e) } }}
-              onRemove={(id) => direct(() => api(`/notes/${id}`, {method: 'DELETE'}))} />
-          </Section>
-
-          <Section title="Files" summary={files.length ? `${files.length} final file${files.length === 1 ? '' : 's'}` : 'final artwork, when it’s time'}>
-            <Stack gap={2}>
-              <DropZone env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} kind="file" disclaimer="" attr={{'data-files-drop': ''}}
-                idle="Drop final files here, or click to choose. The client downloads them as they are." before={published ? liveOk : undefined} onDone={reload} />
-              {files.map((f) => (
-                <Flex key={f.id} gap={2} align="center">
-                  <Box flex={1}><Text size={1}>{f.caption || `File ${f.number}`}</Text></Box>
-                  <Button fontSize={1} padding={1} mode="bleed" tone="critical" text="Remove" onClick={() => direct(() => api(`/items/${f.id}`, {method: 'DELETE'}))} />
-                </Flex>
-              ))}
-            </Stack>
-          </Section>
+          <BlockList blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden} inline={inline}
+            body={(b) => <BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} />} />
 
           <Section title="More" fold>
             <Typed label="Date shown" value={d.dateLabel} onCommit={(v) => commit({dateLabel: v})} placeholder="Filled in when you send" />
-            <Typed label="What happens next" multiline value={d.next} onCommit={(v) => commit({next: v})} />
             <Flex gap={2} align="center">
               <Text size={1}>Preview as a client who picked</Text>
               <TextInput fontSize={1} padding={2} type="number" min={0} max={20} aria-label="Picks" value={picks} onChange={(e) => setPicks(Math.max(0, Number(e.currentTarget.value) || 0))} style={{width: 64}} />
@@ -439,23 +436,17 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             </Flex>
           </Section>
 
-          <details data-rearrange open={rearrange} onToggle={(e) => setRearrange((e.currentTarget as HTMLDetailsElement).open)} style={{borderTop: '1px solid #1a1a1a', paddingTop: 10}}>
-            <summary data-plain style={{cursor: 'pointer', listStyle: 'none'}}><Text as="span" size={1} style={{display: 'inline'}}><span aria-hidden style={{display: 'inline-block', width: 12}}>{rearrange ? '▾' : '▸'}</span><b style={{fontWeight: 600}}>Blocks</b> <span style={{color: '#666'}}>add, remove or reword things (drag the pages on the left to reorder)</span></Text></summary>
-            {rearrange && (
-              <Stack gap={3} marginTop={3}>
-                <BlockList blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden}
-                  body={(b) => <>{content(b)}<BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} /></>} />
-                <Flex gap={2} wrap="wrap" align="center">
-                  <Select fontSize={1} padding={2} aria-label="Start from" value="" onChange={(e) => e.currentTarget.value && startFrom(e.currentTarget.value)} style={{maxWidth: 240}}>
-                    <option value="">Start over from…</option>
-                    <option value="room">The room’s usual order</option>
-                    {setups.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                  </Select>
-                  <Button fontSize={1} padding={2} mode="ghost" text="Save as setup" disabled={!tpl} onClick={saveAsSetup} />
-                  <Button fontSize={1} padding={2} mode="ghost" text="Use this layout for future updates" onClick={makeRoomOrder} />
-                </Flex>
-              </Stack>
-            )}
+          <details data-setups style={{borderTop: '1px solid #1a1a1a', paddingTop: 10}}>
+            <summary data-plain style={{cursor: 'pointer', listStyle: 'none'}}><Text as="span" size={1} style={{display: 'inline'}}><b style={{fontWeight: 600}}>Setups</b> <span style={{color: '#666'}}>start over, or keep this order for later</span></Text></summary>
+            <Flex gap={2} wrap="wrap" align="center" marginTop={3}>
+              <Select fontSize={1} padding={2} aria-label="Start from" value="" onChange={(e) => e.currentTarget.value && startFrom(e.currentTarget.value)} style={{maxWidth: 240}}>
+                <option value="">Start over from…</option>
+                <option value="room">The room’s usual order</option>
+                {setups.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </Select>
+              <Button fontSize={1} padding={2} mode="ghost" text="Save as setup" disabled={!tpl} onClick={saveAsSetup} />
+              <Button fontSize={1} padding={2} mode="ghost" text="Use this layout for future updates" onClick={makeRoomOrder} />
+            </Flex>
           </details>
         </Stack>
 

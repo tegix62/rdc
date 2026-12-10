@@ -100,7 +100,7 @@ for (const vp of [{width: 1280, height: 900}, {width: 390, height: 844}]) {
   const inFrame = await page.$$eval('#room .room-deck .fr', (frs) => frs.every((fr) => { const F = fr.getBoundingClientRect(); return [...fr.querySelectorAll('[data-piece], .cell, .pc')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= F.left - 1 && r.right <= F.right + 1 && r.top >= F.top - 1 && r.bottom <= F.bottom + 1 }) }))
   check(tag('desktop: everything stays inside its page'), inFrame)
   check(tag('no sketch is cropped'), await page.$$eval('#room .cell img, #room .pc img, #room .slotm img', (is) => is.length > 0 && is.every((i) => getComputedStyle(i).objectFit === 'contain')))
-  check(tag('pages keep 62:35'), await page.$$eval('#room .room-deck .fr', (frs) => frs.every((fr) => { const r = fr.getBoundingClientRect(); return Math.abs(r.width / r.height - 62 / 35) < 0.02 })))
+  check(tag('pages are the window'), await page.$$eval('#room .room-deck .fr', (frs) => frs.every((fr) => { const r = fr.getBoundingClientRect(); return r.width >= innerWidth - 1 && Math.abs(r.height - Math.max(innerHeight, 448)) <= 2 })))
   check(tag('every page has its strip'), await page.$$eval('#room .room-deck .fr', (frs) => frs.every((fr) => fr.querySelector('.strip')?.textContent.includes('Halfmoon Coffee'))))
   check(tag('lands on the newest update'), await page.evaluate(() => { const r = document.querySelector('#room .fr[data-update="2"]').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 }))
   if (shots) await page.screenshot({path: `${shots}/desktop-${engine}.png`, fullPage: true})
@@ -128,6 +128,10 @@ for (const vp of [{width: 1280, height: 900}, {width: 390, height: 844}]) {
 
   // full bleed: the pages reach both edges of the window (the site's <main class=wrap> must not cap them)
   check(tag('desktop pages run edge to edge'), await page.evaluate(() => { const r = document.querySelector('#room .fr').getBoundingClientRect(); return r.left <= 1 && r.right >= innerWidth - 1 }))
+
+  // one page, one screen: the page is the window, and its drawing fits inside it
+  check(tag('a page is one screen tall'), await page.evaluate(() => { const r = document.querySelector('#room .fr').getBoundingClientRect(); return Math.abs(r.height - Math.max(innerHeight, 448)) <= 2 }))
+  check(tag('the drawing fits inside the page'), await page.evaluate(() => { const f = document.querySelector('#room .fr'), r = f.getBoundingClientRect(); return [...f.querySelectorAll(':scope > *, .strip > *')].every((e) => { const b = e.getBoundingClientRect(); return !b.width || (b.left >= r.left - 2 && b.right <= r.right + 2 && b.top >= r.top - 2) }) }))
 
   // Pick
   const picked = async () => Number((await page.$eval('#room .fr[data-update="2"] .strip', (s) => s.textContent)).match(/You picked (\d+)/)[1])
@@ -204,7 +208,7 @@ for (const vp of [{width: 1280, height: 900}, {width: 390, height: 844}]) {
     const spill = await page.$$eval(`${sel} [data-piece]:not([data-piece="set"]):not([data-piece="media"])`, (els) => els.filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map((e) => `${e.closest('.fr').dataset.key} ${e.dataset.piece}`))
     check(tag('hand page: no text spills out of its piece'), spill.length === 0, spill.join(' | '))
     check(tag('hand page: everything stays inside its page'), await page.$$eval(sel, (frs) => frs.every((fr) => { const F = fr.getBoundingClientRect(); return [...fr.querySelectorAll('[data-piece], .cell, .pc')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= F.left - 1 && r.right <= F.right + 1 && r.top >= F.top - 1 && r.bottom <= F.bottom + 1 }) })))
-    check(tag('hand page: it keeps 62:35'), await page.$$eval(sel, (frs) => frs.every((fr) => { const r = fr.getBoundingClientRect(); return Math.abs(r.width / r.height - 62 / 35) < 0.02 })))
+    check(tag('hand page: it is the window'), await page.$$eval(sel, (frs) => frs.every((fr) => { const r = fr.getBoundingClientRect(); return r.width >= innerWidth - 1 && Math.abs(r.height - Math.max(innerHeight, 448)) <= 2 })))
   } else {
     check(tag('hand page: the demo update has a running order'), false)
   }

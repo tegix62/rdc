@@ -67,6 +67,26 @@ sketches box is a set.
 3. Port feature by feature into the blog engine. Incremental; ends with two engines anyway if the rooms deck is never
    rebased. Used here only as the order of work.
 
+## Two dealing strategies (10 Dec, after reading both dealers)
+
+`deal.ts` is a skyline packer (pieces settle at the lowest free spot on a column lattice); `compose.ts` is a guillotine
+splitter (it cuts three module rows into regions and fits typed blocks in them). They are different algorithms; a
+single dealer would change every sent room. So "one engine" means one **page model**, one **steering and hand-editing
+layer**, one **tool**, and two dealing strategies behind them: **flow** (the skyline packer, for posts and tall pages)
+and **screen** (the splitter, for 16:9 / 3:2 pages and rooms). Any page can name a strategy; neither dealer's output
+changes. This replaces step 5's "dealers merged" and the `legacy` path: step 5 becomes "rooms use the shared page
+model and steering", with goldens unchanged.
+
+## Posts get both (Chris, 10 Dec: "Both")
+
+- **Sets in posts** (plan 2b): a sketches box in a post layout takes a run of the post's pictures and draws them as a
+  grid, cluster or gather at their real shapes.
+- **Screen pages in a post** (proposal, needs Chris's yes before its plan): a post layout with a `format` is cut into
+  screen pages where the writer puts a page break in the body (a new `pageBreak` item beside `boxBreak`); each page is
+  a 16:9 or 3:2 frame filled by the same one-screen CSS as a room, with the pieces between two breaks dealt onto it by
+  the screen strategy. Text that does not fit a page is not cut off: the page grows into a scrolling frame, and the
+  author is told in the Layout view. On a phone the pages stack as the post does today.
+
 ## Design
 
 ### The shared model

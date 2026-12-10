@@ -78,4 +78,21 @@ const asSet = (c) => c.piece.kind === 'set'
   const r = F.postCells(lay([sk({set: undefined}), box('image', 40, 10, 16, 16)]), imgs(3))
   check('a sketches box with no set takes nothing and draws nothing', !r.cells.some(asSet) && r.cells.length === 1)
 }
+
+/* Task 2: where a set puts each picture */
+{
+  const S = F.setspots
+  const ratios = [1.5, 1, 0.75, 1.33, 1, 1.5]
+  const clear = (a, b) => a.x + a.w <= b.x + 1e-6 || b.x + b.w <= a.x + 1e-6 || a.y + a.h <= b.y + 1e-6 || b.y + b.h <= a.y + 1e-6
+  for (const mode of ['cluster', 'gather', 'gatherL', 'gatherR']) {
+    const r = S?.setSpots(mode, ratios, 38, 28)
+    check(`${mode}: all 6 pictures placed`, !!r && r.pct.length === 6)
+    check(`${mode}: every spot inside the box`, !!r && r.pct.every((q) => q.x >= -1e-6 && q.y >= -1e-6 && q.x + q.w <= 100 + 1e-6 && q.y + q.h <= 100 + 1e-6))
+    check(`${mode}: no two spots overlap`, !!r && r.pct.every((a, i) => r.pct.every((b, j) => i === j || clear(a, b))))
+  }
+  check('grid is the caller\'s own: null', S?.setSpots('grid', ratios, 38, 28) === null)
+  check('a box too small returns null', S?.setSpots('gather', ratios, 3, 2) === null)
+  check('gridCols: 2, 2, 3', S?.gridCols(2) === 2 && S?.gridCols(6) === 2 && S?.gridCols(7) === 3)
+  check('a bad ratio does not throw', (() => { try { S.setSpots('cluster', [NaN, 0, 1.5], 38, 28); return true } catch { return false } })())
+}
 done()

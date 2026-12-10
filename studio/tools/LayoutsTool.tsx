@@ -182,13 +182,13 @@ function LayoutsTool() {
     }
   }
 
-  const add = (kind: 'head' | 'text' | 'image' | 'video') => {
+  const add = (kind: 'head' | 'text' | 'image' | 'video' | 'sketches') => {
     if (!current) return
     const m = measureFromDom(lattice.unitPx, typeStyles('site'))
     try {
       const next = addPiece(current, kind, m, s.amount, Math.floor(Math.random() * 1e9))
       if (next) { dispatch({type: 'setEdit', index: s.selected, layout: next}); setSel(null); setNote('') }
-      else setNote('No room in the header strip.')
+      else setNote(kind === 'sketches' ? 'A layout holds one sketches box, and there has to be room for it.' : 'No room in the header strip.')
     } finally {
       ;(m as Measure & {dispose?: () => void}).dispose?.()
     }
@@ -421,7 +421,7 @@ function LayoutsTool() {
                 <button disabled={sel === null} style={{...btn(sel !== null && !!current.boxes[sel]?.locked, sel === null), marginLeft: 16}} onClick={() => sel !== null && dispatch({type: 'toggleLock', box: sel})}>Lock</button>
                 <button style={btn()} onClick={reroll}>Reroll</button>
                 <span style={{...label, marginLeft: 16, width: 24}}>Add</span>
-                {(['head', 'text', 'image', 'video'] as const).map((k) => (
+                {(['head', 'text', 'image', 'video', 'sketches'] as const).map((k) => (
                   <button key={k} data-add={k} style={btn()} onClick={() => add(k)}>{k === 'head' ? 'Header' : k[0].toUpperCase() + k.slice(1)}</button>
                 ))}
                 <button disabled={sel === null} style={{...btn(false, sel === null), marginLeft: 8}} onClick={remove}>Remove</button>

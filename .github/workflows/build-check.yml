@@ -51,9 +51,13 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.56 has no Chromium for ubuntu-latest (now 26.04); test-layout.yml pins the same
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      # From here on, test browsers never download the site's pictures: each is answered with a blank of the same
+      # shape (scripts/lib/test-images-off.mjs). Set after checkout, which runs before the file exists.
+      - run: echo "NODE_OPTIONS=--import=$GITHUB_WORKSPACE/scripts/lib/test-images-off.mjs" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -244,6 +248,9 @@ jobs:
       - run: node scripts/test-layout-sets.mjs
       - run: node scripts/test-layout-formats.mjs
       - run: node scripts/test-layout-try.mjs
+      # test-post-sets draws a post in a real browser, so Chromium has to be here first (same install as test-layout.yml)
+      - run: npm install --no-save playwright@1.56.0
+      - run: npx playwright install --with-deps chromium
       - run: node scripts/test-post-sets.mjs
       - run: node scripts/test-layout-section.mjs
       - run: node scripts/test-gather-rows.mjs

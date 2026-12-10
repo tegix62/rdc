@@ -228,7 +228,7 @@ check('and the phone does not', (await page.locator('#room .ph [data-key$=":hq1"
   await page.getByRole('button', {name: `Open update ${bare.number}`}).click()
   await page.waitForSelector('[data-composer]')
   await prev.locator('.fr').first().waitFor()
-  const sig = () => prev.locator('section.fr:visible').first().evaluate((el) => [...el.querySelectorAll('[data-piece]')].map((e) => { const r = e.getBoundingClientRect(); return `${e.dataset.piece}:${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}x${Math.round(r.height)}` }).join('|'))
+  const sig = () => prev.locator('section.fr:visible').first().evaluate((el) => [...el.querySelectorAll('[data-piece]')].map((e) => `${e.dataset.piece}:${e.getAttribute('style')}`).join('|'))
   const keys = await rail.locator('section.fr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))
   let silent = [], told = 0, changed = 0
   for (let i = 0; i < keys.length; i++) {

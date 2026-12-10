@@ -95,9 +95,9 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
   )
 }
 
-export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclaimer, onChanged, confirmLive}: {
+export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclaimer, onChanged, onAdded, confirmLive}: {
   env: Env; roomId: number; phaseId: number; updateId: number; sent: boolean; items: Item[]; disclaimer: string
-  onChanged: () => Promise<unknown>; confirmLive: () => Promise<boolean>
+  onChanged: () => Promise<unknown>; /** after new sketches went up: the page must show them */ onAdded?: () => Promise<unknown>; confirmLive: () => Promise<boolean>
 }) {
   const [dragging, setDragging] = useState<number | null>(null)
   const list = [...items].sort((a, b) => a.number - b.number)
@@ -124,7 +124,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
     <Stack gap={2}>
       <DropZone env={env} roomId={roomId} phaseId={phaseId} updateId={updateId} kind="sketch" disclaimer={disclaimer} accept="image/*" attr={{'data-sketch-drop': ''}}
         idle={list.length ? 'Drop more sketches, or click to choose' : 'Drop sketches here, or click to choose. Numbered in filename order; the client gets a smaller, watermarked copy.'}
-        before={sent ? confirmLive : undefined} onDone={onChanged} />
+        before={sent ? confirmLive : undefined} onDone={async (added) => { await onChanged(); if (added.length) await onAdded?.() }} />
       {list.length > 0 && (
         <>
           <div data-sketch-grid style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(64px, 1fr))', gap: 6}}>

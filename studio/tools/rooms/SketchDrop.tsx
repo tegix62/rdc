@@ -43,7 +43,6 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
   const [failed, setFailed] = useState<{name: string; error: string}[]>([])
   const [notSent, setNotSent] = useState<string[]>([])
   const [skipped, setSkipped] = useState<string[]>([])
-  const [over, setOver] = useState(false)
   const go = async (list: File[]) => {
     let added: {id: number; number: number}[] = []
     const files = accept === 'image/*' ? list.filter((f) => f.type.startsWith('image/')) : list
@@ -61,11 +60,23 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
       await onDone(added)
     }
   }
+  // the whole block this zone sits in takes the drop, not just the dashed strip
+  const goRef = useRef(go)
+  goRef.current = go
+  useEffect(() => {
+    const host = input.current?.closest<HTMLElement>('[data-block]')
+    if (!host) return
+    const files = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files')
+    const over = (e: DragEvent) => { if (!files(e)) return; e.preventDefault(); host.style.outline = '2px solid var(--card-focus-ring-color, #1e3a8a)' }
+    const leave = (e: DragEvent) => { if (e.relatedTarget instanceof Node && host.contains(e.relatedTarget)) return; host.style.outline = '' }
+    const drop = (e: DragEvent) => { if (!files(e)) return; e.preventDefault(); host.style.outline = ''; goRef.current([...e.dataTransfer!.files]) }
+    host.addEventListener('dragover', over); host.addEventListener('dragleave', leave); host.addEventListener('drop', drop)
+    return () => { host.removeEventListener('dragover', over); host.removeEventListener('dragleave', leave); host.removeEventListener('drop', drop) }
+  }, [])
   return (
     <Stack gap={2}>
-      <Card {...attr} as="button" type="button" border padding={3} tone={over ? 'primary' : 'default'} onClick={() => input.current?.click()} style={{width: '100%', borderStyle: 'dashed'}}
-        onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); go([...e.dataTransfer.files]) }}>
+      <Card {...attr} as="button" type="button" border padding={3} onClick={() => input.current?.click()} style={{width: '100%', borderStyle: 'dashed'}}
+        >
         <Text size={1} muted align="center">{progress || idle}</Text>
       </Card>
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => { go([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} />

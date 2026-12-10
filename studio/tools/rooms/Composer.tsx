@@ -16,7 +16,7 @@ import {previewCtx, type View} from '../../../src/lib/rooms/deck/fromView'
 import {afterFor, takeOver} from '../../../src/lib/rooms/deck/hand'
 import {renderPages} from '../../../src/lib/rooms/deck/render'
 import {deal, giveBackPage, isDealtKey, layoutOf, newHandKey, reshape, setHandPage, takeOverPage, toggleLock} from '../../../src/lib/rooms/deck/steer'
-import {movePage} from '../../../src/lib/rooms/deck/movePage'
+import {movePage, pageBlockIds} from '../../../src/lib/rooms/deck/movePage'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import type {DeckSettings, Layout} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
@@ -516,7 +516,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Flex>
         )}
         <Box padding={2}>
-        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={setSel} onMovePage={(from, to) => { const r = movePage(pages, from, to, blocks, layout); if (!r) return; commit({blocks: r.blocks, layout: r.layout}); setSel(to > from ? to - 1 : to) }} />
+        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (!id) return; setOpen(id); setTimeout(() => { const el = document.querySelector<HTMLElement>(`[data-block-id="${id}"]`); el?.scrollIntoView({block: 'nearest', behavior: 'smooth'}); el?.animate([{outline: '2px solid #1e3a8a'}, {outline: '2px solid transparent'}], {duration: 1200}) }, 50) }} onMovePage={(from, to) => { const r = movePage(pages, from, to, blocks, layout); if (!r) return; commit({blocks: r.blocks, layout: r.layout}); setSel(to > from ? to - 1 : to) }} />
         </Box>
         {/* below the preview, so the first drag (which makes it appear) never pushes the page or the rail down */}
         {!phone && curHand && cur?.hand && (

@@ -141,7 +141,7 @@ for (const vp of [{width: 1280, height: 900}, {width: 390, height: 844}]) {
   await page.click('#room .room-deck [data-answer][data-v="yes"]')
   await page.waitForFunction(() => document.querySelector('#room .room-deck')?.textContent.includes('You said yes.'), null, {timeout: 5000}).catch(() => {})
   check(tag('Yes -> You said yes.'), (await page.textContent('#room .room-deck')).includes('You said yes.'))
-  check(tag('nothing needed now'), (await page.textContent('#room .room-deck')).includes('Nothing needed from you'))
+  check(tag('nothing needed now: no pill'), !(await page.textContent('#room .room-deck')).includes('Nothing needed from you'))
   await page.click('#bar [data-room="halfmoon-coffee"]')
   await page.waitForSelector('#room .fr', {timeout: 20000})
   await page.waitForTimeout(300)

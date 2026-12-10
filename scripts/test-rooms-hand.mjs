@@ -229,7 +229,7 @@ check('and the phone does not', (await page.locator('#room .ph [data-key$=":hq1"
   await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
   await page.getByRole('button', {name: `Open update ${bare.number}`}).click()
   await page.waitForSelector('[data-composer]')
-  await prev.locator('.fr').first().waitFor()
+  await prev.locator('.fr:visible').first().waitFor() // whichever page is picked (the last update's pick can carry over)
   const sig = () => prev.locator('section.fr:visible').first().evaluate((el) => [...el.querySelectorAll('[data-piece]')].map((e) => `${e.dataset.piece}:${e.getAttribute('style')}`).join('|'))
   const keys = await rail.locator('section.fr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))
   let silent = [], told = 0, changed = 0

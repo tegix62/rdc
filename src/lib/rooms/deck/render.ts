@@ -64,7 +64,7 @@ export function waitingCount(updates: DeckUpdate[], answers: Map<number, 'yes' |
 }
 function waitingHtml(ctx: Ctx, tag: 'button' | 'span' = 'button', extra = '') {
   const n = waitingCount(ctx.updates, ctx.answers);
-  if (!n) return `<span class="dim${extra}">${L(ctx, 'nothingNeeded')}</span>`;
+  if (!n) return '';
   const t = n === 1 ? L(ctx, 'waitingOne') : L(ctx, 'waitingMany', {n});
   return tag === 'button' ? `<button class="wait${extra}" data-wait>${t}</button>` : `<span class="wait${extra}">${t}</span>`;
 }

@@ -104,16 +104,16 @@ await page.getByRole('button', {name: 'Phone'}).click()
 await prev.locator('.ph').first().waitFor()
 check('the phone preview is the phone column', (await prev.locator('.ph').count()) === 1)
 check('and shows the one update being edited, not all of them', (await prev.locator('section.prep').count()) === 1)
-await page.getByRole('button', {name: 'Desktop'}).click()
+await page.getByRole('button', {name: '16:9'}).click()
 await rail.locator('.fr').first().waitFor()
 
-// Standard: the same pages on taller frames
-await page.getByRole('button', {name: 'Standard'}).click()
+// 3:2: the same pages on taller frames
+await page.getByRole('button', {name: '3:2'}).click()
 await page.waitForTimeout(400)
-check('Standard draws the pages taller', await prev.locator('.fr.std:visible').first().evaluate((el) => { const r = el.getBoundingClientRect(); return Math.abs(r.width / r.height - 62 / 41) < 0.03 }))
-await page.getByRole('button', {name: 'Desktop'}).click()
+check('3:2 draws the pages taller', await prev.locator('.fr.std:visible').first().evaluate((el) => { const r = el.getBoundingClientRect(); return Math.abs(r.width / r.height - 62 / 41) < 0.03 }))
+await page.getByRole('button', {name: '16:9'}).click()
 await page.waitForTimeout(300)
-check('and Desktop is back to Wide', (await prev.locator('.fr.std').count()) === 0)
+check('and 16:9 is back to the wide frames', (await prev.locator('.fr.std').count()) === 0)
 
 // the rail: click a page to select it
 const keys = await rail.locator('.fr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))

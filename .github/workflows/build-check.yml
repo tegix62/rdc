@@ -51,7 +51,8 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.56 has no Chromium for ubuntu-latest (now 26.04); test-layout.yml pins the same
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

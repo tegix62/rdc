@@ -17,6 +17,9 @@ type Piece = {key: string; label: string; path: string; title: string}
 const keyOf = (p: Pick) => (p.a != null ? `a${p.a}` : `i${p.i}`)
 const MAX_BIG = 3
 
+/** Pieces of the pool shown at a time. */
+const PAGE = 24
+
 export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, picks, onPicks, onChannel, onRefresh, onChanged}: {
   env: Env; roomId: number; phaseId: number; channel: string
   arena: {number: number; title: string | null; retired?: number}[]
@@ -29,9 +32,13 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
 }) {
   const [msg, setMsg] = useState('')
   const [dragging, setDragging] = useState<string | null>(null)
+  /** how many of the pool are on show: a channel can hold hundreds, and each one is a picture to fetch */
+  const [shown, setShown] = useState(PAGE)
+  const [last, setLast] = useState<string | null>(null)
+  // the newest first: what was just added to the channel is what you are most likely to want
   const pool: Piece[] = [
-    ...arena.filter((b) => !b.retired).map((b) => ({key: `a${b.number}`, label: `M${b.number}`, path: `/arena/${b.number}`, title: b.title || `Are.na piece M${b.number}`})),
-    ...images.map((im) => ({key: `i${im.number}`, label: pictureLabel(im.number), path: `/files/${im.number}`, title: im.caption || `Picture ${pictureLabel(im.number)}`})),
+    ...images.slice().reverse().map((im) => ({key: `i${im.number}`, label: pictureLabel(im.number), path: `/files/${im.number}`, title: im.caption || `Picture ${pictureLabel(im.number)}`})),
+    ...arena.filter((b) => !b.retired).slice().reverse().map((b) => ({key: `a${b.number}`, label: `M${b.number}`, path: `/arena/${b.number}`, title: b.title || `Are.na piece M${b.number}`})),
   ]
   const byKey = new Map(pool.map((p) => [p.key, p]))
   const order = picks.map(keyOf)
@@ -39,6 +46,22 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
     setMsg('')
     if (order.includes(key)) return onPicks(picks.filter((p) => keyOf(p) !== key))
     return onPicks([...picks, key[0] === 'a' ? {a: Number(key.slice(1))} : {i: Number(key.slice(1))}])
+  }
+  const spec = (key: string): Pick => (key[0] === 'a' ? {a: Number(key.slice(1))} : {i: Number(key.slice(1))})
+  /** click picks or takes off one; shift-click takes everything between the last click and this one */
+  const click = (key: string, shift: boolean) => {
+    const from = last && shift ? pool.findIndex((p) => p.key === last) : -1
+    setLast(key)
+    if (from < 0) return toggle(key)
+    const to = pool.findIndex((p) => p.key === key)
+    const span = pool.slice(Math.min(from, to), Math.max(from, to) + 1).map((p) => p.key).filter((k) => !order.includes(k))
+    setMsg('')
+    return span.length ? onPicks([...picks, ...span.map(spec)]) : undefined
+  }
+  const newest = (n: number) => {
+    const next = pool.filter((p) => p.key[0] === 'a' && !order.includes(p.key)).slice(0, n).reverse().map((p) => spec(p.key))
+    setMsg('')
+    return next.length ? onPicks([...picks, ...next]) : undefined
   }
   const large = (key: string) => {
     const p = picks.find((x) => keyOf(x) === key)!
@@ -94,13 +117,18 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
       </Stack>
 
       <Stack gap={2}>
-        <Text size={1} weight="medium">To choose from</Text>
+        <Flex gap={2} align="center" wrap="wrap">
+          <Text size={1} weight="medium">To choose from{pool.length ? ` (${pool.length})` : ''}</Text>
+          <Box flex={1} />
+          {pool.some((p) => p.key[0] === 'a' && !order.includes(p.key)) && <Button data-newest fontSize={1} padding={2} mode="ghost" text="Pick the newest 12" title="Puts the 12 newest Are.na pieces you haven’t picked on the board" onClick={() => newest(12)} />}
+        </Flex>
+        {pool.length > 1 && <Text size={0} muted>Click to pick. Shift-click picks everything from your last click to this one.</Text>}
         {pool.length === 0 && <Text size={1} muted>{channel ? 'Nothing read from Are.na yet: Refresh, or drop pictures above.' : 'Paste an Are.na channel link, or drop pictures above.'}</Text>}
         <div data-pool style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(56px, 1fr))', gap: 4}}>
-          {pool.map((p) => {
+          {pool.slice(0, shown).map((p) => {
             const at = order.indexOf(p.key)
             return (
-              <button key={p.key} type="button" data-piece-key={p.key} aria-pressed={at >= 0} title={`${p.title}${at >= 0 ? ' (picked: click to take off)' : ' (click to pick)'}`} onClick={() => toggle(p.key)}
+              <button key={p.key} type="button" data-piece-key={p.key} aria-pressed={at >= 0} title={`${p.title}${at >= 0 ? ' (picked: click to take off)' : ' (click to pick)'}`} onClick={(e) => click(p.key, e.shiftKey)}
                 style={{position: 'relative', padding: 0, border: at >= 0 ? '3px solid #0066ff' : '1px solid #ccc', background: '#fff', cursor: 'pointer', opacity: at >= 0 ? 1 : 0.85}}>
                 <Thumb env={env} path={p.path} label={p.title} />
                 <span style={{position: 'absolute', left: 0, top: 0, font: '600 10px system-ui', background: at >= 0 ? '#0066ff' : 'rgba(255,255,255,.85)', color: at >= 0 ? '#fff' : '#1a1a1a', padding: '0 3px'}}>
@@ -110,6 +138,7 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
             )
           })}
         </div>
+        {pool.length > shown && <Flex><Button data-more fontSize={1} padding={2} mode="ghost" text={`Show ${Math.min(PAGE, pool.length - shown)} more (${pool.length - shown} left)`} onClick={() => setShown(shown + PAGE)} /></Flex>}
       </Stack>
     </Stack>
   )

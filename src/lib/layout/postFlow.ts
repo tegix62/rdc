@@ -1,4 +1,5 @@
 import type {Box, Layout} from './types'
+import type {SetMode} from './sets'
 import {parseLayout} from './spec'
 import {LATTICES} from './lattices'
 
@@ -7,11 +8,12 @@ import {LATTICES} from './lattices'
   Pictures and embeds go to the layout's picture boxes, text goes to its text
   boxes (see postCells for how), both in reading order (top to bottom, then
   left to right); head boxes are skipped because the post's own title is the
-  head, and sketches have no place in a post. Whatever does not fit flows
+  head, and a sketches box takes part only when it was given a set (Box.set, even 'grid'); one without is ignored as it
+  always was. Whatever does not fit flows
   below the grid as usual.
 */
-export interface Piece {kind: 'prose' | 'blocks'; items: any[]}
-export interface Cell {piece: Piece; style: string; index: number} // index: which of the layout's boxes this cell is
+export interface Piece {kind: 'prose' | 'blocks' | 'set'; items: any[]} // set: a run of two or more pictures for a sketches box
+export interface Cell {piece: Piece; style: string; index: number; set?: {mode: SetMode; w: number; h: number}} // index: which of the layout's boxes this cell is; set: the box's fill mode and size in units, on a set's cell
 
 const PICTURE = new Set(['image', 'embed'])
 
@@ -41,7 +43,7 @@ export function parsePostLayout(spec: unknown): Layout | null {
 /** The boxes a post fills (text, pictures, video), as seen (mirror and flip applied), in reading order. */
 export function placedBoxes(layout: Layout): {boxes: Box[]; units: number; indexes: number[]} {
   const units = LATTICES[layout.latticeId]?.widthUnits ?? layout.latticeDef?.widthUnits ?? 52
-  const entries = layout.boxes.flatMap((b, i) => (b.kind === 'text' || b.kind === 'image' || b.kind === 'video' ? [{i, b: {
+  const entries = layout.boxes.flatMap((b, i) => (b.kind === 'text' || b.kind === 'image' || b.kind === 'video' || (b.kind === 'sketches' && b.set !== undefined) ? [{i, b: {
     ...b,
     x: layout.mirror ? units - b.x - b.w : b.x,
     y: layout.flip ? layout.heightUnits - b.y - b.h : b.y,
@@ -184,14 +186,48 @@ function sortedPieces(body: unknown): {texts: Piece[]; media: Piece[]; order: Ma
   return {texts, media, order}
 }
 
+
+/**
+ * Sketches boxes, in reading order, each take the next run of pictures that sit together in the body (two or more
+ * `image` items with nothing between them, none pinned to a picture box), up to the box's tiles. What a run holds
+ * beyond the box stays an ordinary picture piece. Returns the pieces still to fill picture boxes.
+ */
+function takeSets(body: unknown, media: Piece[], setBoxes: Box[], pins: Record<string, string>, pictureBoxes: Box[], order: Map<Piece, number>, assign: (box: Box, piece: Piece) => void): Piece[] {
+  if (!setBoxes.length || !Array.isArray(body)) return media
+  const byItem = new Map<unknown, Piece>(media.map((m) => [m.items[0], m]))
+  const pinned = (item: any) => typeof item?._key === 'string' && pins[item._key] !== undefined && pictureBoxes.some((b) => b.id === pins[item._key])
+  const runs: Piece[][] = []
+  let run: Piece[] | null = null
+  for (const item of body) {
+    const piece = item && typeof item === 'object' && item._type === 'image' && !pinned(item) ? byItem.get(item) : undefined
+    if (!piece) { run = null; continue }
+    if (!run) { run = []; runs.push(run) }
+    run.push(piece)
+  }
+  const taken = new Set<Piece>()
+  for (const b of setBoxes) {
+    const r = runs.find((x) => x.length >= 2)
+    if (!r) break
+    const n = Math.min(r.length, b.tiles && b.tiles >= 2 ? b.tiles : r.length)
+    const got = r.splice(0, n)
+    got.forEach((p) => taken.add(p))
+    const piece: Piece = {kind: 'set', items: got.flatMap((p) => p.items)}
+    order.set(piece, order.get(got[0])!)
+    assign(b, piece)
+  }
+  return media.filter((m) => !taken.has(m))
+}
+
 /** Cells (a piece and the grid placement for its box), the pieces left over, and the grid's width in units. */
 export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: Piece[]; units: number; rows: string} {
   const {boxes, units, indexes} = placedBoxes(layout)
-  const {texts, media, order} = sortedPieces(body)
+  const at = new Map<Box, Piece>()
+  const {texts, media: allMedia, order} = sortedPieces(body)
   const top = boxes.length ? Math.min(...boxes.map((b) => b.y)) : 0
   const textBoxes = boxes.filter((b) => b.kind === 'text')
-  const mediaBoxes = boxes.filter((b) => b.kind !== 'text')
-  const at = new Map<Box, Piece>()
+  const setBoxes = boxes.filter((b) => b.kind === 'sketches')
+  const mediaBoxes = boxes.filter((b) => b.kind !== 'text' && b.kind !== 'sketches')
+  const media = takeSets(body, allMedia, setBoxes, layout.pins ?? {}, mediaBoxes, order, (box, piece) => at.set(box, piece))
   /* Pictures (and other blocks) pinned to a box of theirs take it first; the rest fill the boxes left, in order. */
   const pins = layout.pins ?? {}
   const pinned = new Map<Box, Piece>()
@@ -222,6 +258,7 @@ export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: 
     piece: at.get(b)!,
     style: `grid-column:${b.x + 1}/span ${b.w};grid-row:${fitted[i].y + 1}/span ${fitted[i].h}`,
     index: indexes[i],
+    ...(at.get(b)!.kind === 'set' ? {set: {mode: (b.set ?? 'grid') as SetMode, w: b.w, h: b.h}} : {}),
   }] : [])
   return {cells, rest: [...left].sort((a, b) => order.get(a)! - order.get(b)!), units}
 }

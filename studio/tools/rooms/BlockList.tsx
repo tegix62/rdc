@@ -22,13 +22,15 @@ type Props = {
   onRemove: (b: BlockSpec) => void
   /** the block's own editor, always on show under its row (words, sketches, questions...) */
   inline?: (b: BlockSpec) => ReactNode
+  /** the block's bar was clicked (not one of its buttons): the page it is on should be shown */
+  onSelect?: (id: string) => void
   /** wording, the page it starts, and Remove: behind Wording */
   body: (b: BlockSpec) => ReactNode
   /** blocks kept in the order but not listed (nothing to show) */
   hidden?: Set<string>
 }
 
-export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove, inline, body, hidden = new Set()}: Props) {
+export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove, inline, onSelect, body, hidden = new Set()}: Props) {
   const [dragging, setDragging] = useState<string | null>(null)
 
   const move = (id: string, to: number) => {
@@ -58,7 +60,8 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
         return (
           <Card key={b.id} border data-block data-block-id={b.id} data-type={b.type} tone={dragging === b.id ? 'primary' : 'default'}
             onDragOver={(e) => { if (dragging) e.preventDefault() }} onDrop={(e) => { e.preventDefault(); drop(b.id); setDragging(null) }}>
-            <Flex align="center" gap={2} padding={2}>
+            <Flex align="center" gap={2} padding={2} data-bar style={{cursor: onSelect ? 'pointer' : undefined}}
+              onClick={(e) => { if (onSelect && !(e.target as HTMLElement).closest('button, input, label, [data-drag]')) onSelect(b.id) }}>
               {cover ? (
                 <Box style={{width: 18}} />
               ) : (

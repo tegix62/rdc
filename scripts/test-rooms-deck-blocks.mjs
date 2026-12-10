@@ -82,7 +82,7 @@ check('phone with the default list keeps the legacy blocks and variants', phoneO
   check('phone: questions right after the cover', ph[1] === 'questions', ph.join())
 }
 const pb = phoneOrder(withB(FULL, defaultOrder('active')), room(), DEFAULT_DECK, L(3))
-check('phone: sketches then the media row, progress before next', pb.findIndex((b) => b.kind === 'media') === pb.findIndex((b) => b.kind === 'set') + 1 && pb.findIndex((b) => b.kind === 'progress') < pb.findIndex((b) => b.kind === 'next'))
+check('phone: no media row repeating the set, progress before next', !pb.some((b) => b.kind === 'media') && pb.findIndex((b) => b.kind === 'progress') < pb.findIndex((b) => b.kind === 'next'))
 
 // 4. reorder: next before everything else but the cover
 const NEXTFIRST = [{id: 'a', type: 'cover'}, {id: 'b', type: 'next'}, {id: 'c', type: 'words'}, {id: 'd', type: 'set'}]

@@ -29,7 +29,17 @@ export function gridSpots(n: number): PostSpot[] {
 /** Columns of the plain grid and of the phone's fallback: 2 up to 6 pictures, 3 beyond. */
 export const gridCols = (n: number): number => (n <= 6 ? 2 : 3)
 
-export interface SetTile {src: string; alt: string; ratio: number}
+/** srcset: the picture's own ladder of widths (lib/image buildSrcSet); sizes are worked out here, where the tile's share of the box is known. */
+export interface SetTile {src: string; alt: string; ratio: number; srcset?: string}
+
+/**
+ * What the browser is told about a width: on the stacked page (under 62rem, a little wider than the layout's own 55rem
+ * switch so a narrow container never gets a file too small) `stacked`; otherwise `px` at most, or `vw` of the window
+ * when that is less. The browser picks the smallest file that still covers it.
+ */
+export function sizesFor(stacked: string, px: number, vw: number): string {
+  return `(max-width: 62rem) ${stacked}, min(${Math.round(vw * 10) / 10}vw, ${Math.round(px)}px)`
+}
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const num = (n: number) => String(Math.round(n * 1000) / 1000)
@@ -39,18 +49,19 @@ const num = (n: number) => String(Math.round(n * 1000) / 1000)
  * grid placement from postCells. Positions are percentages of the box; when the mode cannot place every picture (or is
  * 'grid') the cell is a plain grid, and on a phone it always is (03-blog.css).
  */
-export function setCellHtml(style: string, mode: SetMode, tiles: SetTile[], w: number, h: number): string {
+export function setCellHtml(style: string, mode: SetMode, tiles: SetTile[], w: number, h: number, boxPx = 0, units = 0): string {
   const ok = tiles.filter((t) => t.src)
   if (!ok.length) return ''
   const spots = setSpots(mode, ok.map((t) => t.ratio), w, h)
-  const fig = (t: SetTile, pos: string) =>
-    `<figure class="layout-post__tile" style="${pos}--r:${num(Number.isFinite(t.ratio) && t.ratio > 0.1 && t.ratio < 10 ? t.ratio : 1)}"><img src="${esc(t.src)}" alt="${esc(t.alt)}" loading="lazy"></figure>`
-  /* the plain grid is placed like the other modes, inside the box: it never decides how tall the box is */
   const cols = gridCols(ok.length)
+  /* boxPx: the box's width on a full-width grid, in px; units: the grid's width in units (a tile's share is its % of the box) */
+  const fig = (t: SetTile, pos: string, pct: number) =>
+    `<figure class="layout-post__tile" style="${pos}--r:${num(Number.isFinite(t.ratio) && t.ratio > 0.1 && t.ratio < 10 ? t.ratio : 1)}"><img src="${esc(t.src)}"${t.srcset ? ` srcset="${esc(t.srcset)}" sizes="${esc(sizesFor(`${Math.round(100 / cols)}vw`, (boxPx * pct) / 100, (w / units) * pct))}"` : ''} alt="${esc(t.alt)}" loading="lazy" decoding="async"></figure>`
+  /* the plain grid is placed like the other modes, inside the box: it never decides how tall the box is */
   const where = spots?.pct ?? gridSpots(ok.length)
   const inner = ok.map((t, i) => {
     const q = where.find((x) => x.i === i)!
-    return fig(t, `left:${num(q.x)}%;top:${num(q.y)}%;width:${num(q.w)}%;height:${num(q.h)}%;`)
+    return fig(t, `left:${num(q.x)}%;top:${num(q.y)}%;width:${num(q.w)}%;height:${num(q.h)}%;`, q.w)
   }).join('')
   return `<div class="layout-post__cell layout-post__cell--set" data-set="${esc(mode)}" style="${esc(style)};--cols:${cols}">${inner}</div>`
 }

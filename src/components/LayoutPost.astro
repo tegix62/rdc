@@ -10,9 +10,9 @@ import Sections from './Sections.astro';
 import { renderPortableText } from '../lib/portableText';
 import { bodyRuns } from '../lib/bodyRuns';
 import type { Layout } from '../lib/layout/types';
-import { postCells, pictureFit } from '../lib/layout/postFlow';
-import { setCellHtml } from '../lib/layout/postSet';
-import { imageUrl, hotspotPosition, imageDimensions } from '../lib/image';
+import { postCells, pictureFit, LAYOUT_PX } from '../lib/layout/postFlow';
+import { setCellHtml, sizesFor } from '../lib/layout/postSet';
+import { imageUrl, hotspotPosition, imageDimensions, buildSrcSet } from '../lib/image';
 
 interface Props { layout: Layout; body: unknown; where: string }
 const { layout, body, where } = Astro.props;
@@ -23,22 +23,37 @@ const after = bodyRuns(rest.flatMap((p) => p.items));
   mark is shown whole inside a hairline box (pictureFit in postFlow.ts). An image with no file
   leaves the box empty rather than drawing a broken picture.
 */
-const picture = (item: any) => {
-  const src = imageUrl(item)?.width(1600).fit('max').url();
+/*
+  `span` is the box's width in grid units. The browser is told how wide the box is (sizes) and offered a ladder of
+  files (srcset, from lib/image), so a small box fetches a small file and a phone a phone-sized one, at the site's
+  usual quality. The ladder always reaches 1600px (the file's own width at most) because the same picture is a small
+  box on a wide screen and the full width when the post stacks on a phone: `sizes` says which, the browser picks.
+*/
+const picture = (item: any, span = units) => {
+  const boxPx = (span / units) * LAYOUT_PX;
+  const src = imageUrl(item)?.width(1080).fit('max').url();
   const d = imageDimensions(item);
-  return src ? { src, alt: item.alt ?? '', position: hotspotPosition(item) ?? '50% 50%', width: d?.width, height: d?.height } : null;
+  return src ? {
+    src, alt: item.alt ?? '', position: hotspotPosition(item) ?? '50% 50%', width: d?.width, height: d?.height,
+    srcset: buildSrcSet(item, 1600),
+    sizes: sizesFor('calc(100vw - 3rem)', boxPx, (span / units) * 100),
+  } : null;
 };
+// The first picture is what the page is waiting for on a wide screen: fetched at once, ahead of the rest.
+// A cell's width in grid units, from its placement (grid-column:X/span N).
+const spanOf = (c: { style: string }) => Number(/span (\d+)/.exec(c.style)?.[1]) || units;
+const firstPicture = cells.find((c) => c.piece.kind !== 'set' && c.piece.items[0]?._type === 'image');
 ---
 
 <div class="layout-post">
   <div class="layout-post__grid" style={`--units:${units}`}>
     {cells.map((c) => (
       c.piece.kind === 'set' && c.set ? (
-        <Fragment set:html={setCellHtml(c.style, c.set.mode, c.piece.items.map((i) => { const p = picture(i); return { src: p?.src ?? '', alt: p?.alt ?? '', ratio: p?.width && p?.height ? p.width / p.height : 1 }; }), c.set.w, c.set.h)} />
+        <Fragment set:html={setCellHtml(c.style, c.set.mode, c.piece.items.map((i) => { const p = picture(i, spanOf(c)); return { src: p?.src ?? '', alt: p?.alt ?? '', srcset: p?.srcset, ratio: p?.width && p?.height ? p.width / p.height : 1 }; }), c.set.w, c.set.h, (spanOf(c) / units) * LAYOUT_PX, units)} />
       ) : (
       <div class:list={['layout-post__cell', c.piece.items.some((i) => i._type === 'image') && 'layout-post__cell--picture', c.piece.items[0]?._type === 'image' && pictureFit(c.piece.items[0]) === 'whole' && 'layout-post__cell--whole']} style={c.style}>
         {c.piece.items[0]?._type === 'image'
-          ? (() => { const p = picture(c.piece.items[0]); return p && <img src={p.src} alt={p.alt} width={p.width} height={p.height} loading="lazy" style={`object-position:${p.position}`} />; })()
+          ? (() => { const p = picture(c.piece.items[0], spanOf(c)); const first = c === firstPicture; return p && <img src={p.src} srcset={p.srcset} sizes={p.srcset ? p.sizes : undefined} alt={p.alt} width={p.width} height={p.height} loading={first ? 'eager' : 'lazy'} fetchpriority={first ? 'high' : undefined} decoding="async" style={`object-position:${p.position}`} />; })()
           : c.piece.kind === 'prose'
             ? <div class="prose" set:html={renderPortableText(c.piece.items)} />
             : <Sections sections={c.piece.items} where={where} />}

@@ -11,6 +11,7 @@ import { renderPortableText } from '../lib/portableText';
 import { bodyRuns } from '../lib/bodyRuns';
 import type { Layout } from '../lib/layout/types';
 import { postCells, pictureFit } from '../lib/layout/postFlow';
+import { setCellHtml } from '../lib/layout/postSet';
 import { imageUrl, hotspotPosition, imageDimensions } from '../lib/image';
 
 interface Props { layout: Layout; body: unknown; where: string }
@@ -32,6 +33,9 @@ const picture = (item: any) => {
 <div class="layout-post">
   <div class="layout-post__grid" style={`--units:${units}`}>
     {cells.map((c) => (
+      c.piece.kind === 'set' && c.set ? (
+        <Fragment set:html={setCellHtml(c.style, c.set.mode, c.piece.items.map((i) => { const p = picture(i); return { src: p?.src ?? '', alt: p?.alt ?? '', ratio: p?.width && p?.height ? p.width / p.height : 1 }; }), c.set.w, c.set.h)} />
+      ) : (
       <div class:list={['layout-post__cell', c.piece.items.some((i) => i._type === 'image') && 'layout-post__cell--picture', c.piece.items[0]?._type === 'image' && pictureFit(c.piece.items[0]) === 'whole' && 'layout-post__cell--whole']} style={c.style}>
         {c.piece.items[0]?._type === 'image'
           ? (() => { const p = picture(c.piece.items[0]); return p && <img src={p.src} alt={p.alt} width={p.width} height={p.height} loading="lazy" style={`object-position:${p.position}`} />; })()
@@ -39,6 +43,7 @@ const picture = (item: any) => {
             ? <div class="prose" set:html={renderPortableText(c.piece.items)} />
             : <Sections sections={c.piece.items} where={where} />}
       </div>
+      )
     ))}
   </div>
 </div>

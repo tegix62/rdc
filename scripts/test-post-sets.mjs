@@ -7,6 +7,8 @@ import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
 import {createHash} from 'node:crypto'
+import {readFile} from 'node:fs/promises'
+import * as pw from 'playwright'
 import {checker} from './lib/fake-d1.mjs'
 const {check, done} = checker()
 
@@ -94,5 +96,44 @@ const asSet = (c) => c.piece.kind === 'set'
   check('a box too small returns null', S?.setSpots('gather', ratios, 3, 2) === null)
   check('gridCols: 2, 2, 3', S?.gridCols(2) === 2 && S?.gridCols(6) === 2 && S?.gridCols(7) === 3)
   check('a bad ratio does not throw', (() => { try { S.setSpots('cluster', [NaN, 0, 1.5], 38, 28); return true } catch { return false } })())
+}
+
+/* Task 3: the site draws the set */
+{
+  const S = F.setspots
+  const global = await readFile(path.join(root, 'src/styles/global.css'), 'utf8')
+  const parts = [...global.matchAll(/@import '\.\/(parts\/[^']+)';/g)].map((m) => m[1])
+  const css = (await Promise.all(parts.map((p) => readFile(path.join(root, 'src/styles', p), 'utf8')))).join('\n') + global.replace(/@import[^;]+;/g, '')
+  const tile = (n, ratio) => ({src: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='${Math.round(100 * ratio)}' height='100'><rect width='100%' height='100%' fill='%23999'/></svg>`, alt: `t${n}`, ratio})
+  const tiles = [1.5, 1, 0.75, 1.33].map((r, i) => tile(i, r))
+  const page = (w, mode) => `<!doctype html><html><head><style>${css}</style></head><body style="margin:0"><article class="blog-article blog-article--layout" style="width:${w}px;padding:0;margin:0"><div class="layout-post"><div class="layout-post__grid" style="--units:58">${S.setCellHtml('grid-column:1/span 38;grid-row:1/span 28', mode, tiles, 38, 28)}</div></div></article></body></html>`
+  const browser = await pw.chromium.launch()
+  for (const mode of ['cluster', 'gather', 'gatherL', 'grid']) {
+    const tab = await browser.newPage({viewport: {width: 1300, height: 1200}})
+    await tab.setContent(page(1104, mode))
+    const r = await tab.evaluate(() => {
+      const cell = document.querySelector('.layout-post__cell--set')
+      const cr = cell.getBoundingClientRect()
+      const figs = [...cell.querySelectorAll('figure')].map((f) => { const b = f.getBoundingClientRect(); return {x: b.x - cr.x, y: b.y - cr.y, w: b.width, h: b.height, fit: getComputedStyle(f.querySelector('img')).objectFit} })
+      return {set: cell?.dataset.set, n: figs.length, figs, cw: cr.width, ch: cr.height}
+    })
+    const inside = r.figs.every((f) => f.x >= -1 && f.y >= -1 && f.x + f.w <= r.cw + 1 && f.y + f.h <= r.ch + 1)
+    const clear = r.figs.every((a, i) => r.figs.every((b, j) => i === j || a.x + a.w <= b.x + 1 || b.x + b.w <= a.x + 1 || a.y + a.h <= b.y + 1 || b.y + b.h <= a.y + 1))
+    check(`${mode}: the cell says its set and holds 4 tiles`, r.set === mode && r.n === 4, JSON.stringify([r.set, r.n]))
+    check(`${mode}: every tile is inside the cell`, inside, JSON.stringify(r.figs))
+    check(`${mode}: no two tiles overlap`, clear)
+    check(`${mode}: pictures are shown whole, not cropped`, r.figs.every((f) => f.fit === 'contain'))
+    if (process.env.SHOTS) await tab.screenshot({path: path.join(process.env.SHOTS, `set-${mode}.png`), clip: {x: 0, y: 0, width: 1104, height: 520}})
+    await tab.close()
+  }
+  const phone = await browser.newPage({viewport: {width: 390, height: 900}})
+  await phone.setContent(page(390, 'cluster'))
+  const pr = await phone.evaluate(() => [...document.querySelectorAll('.layout-post__cell--set figure')].map((f) => ({pos: getComputedStyle(f).position, w: Math.round(f.getBoundingClientRect().width), top: Math.round(f.getBoundingClientRect().top)})))
+  if (process.env.DBG) console.log(JSON.stringify(await phone.evaluate(() => { const c = document.querySelector('.layout-post__cell--set'); const f = c.querySelector('figure'); return {cell: c.getBoundingClientRect().width, disp: getComputedStyle(c).display, cols: getComputedStyle(c).gridTemplateColumns, fig: f.getBoundingClientRect().toJSON(), art: document.querySelector('article').getBoundingClientRect().width, fw: getComputedStyle(f).width, ar: getComputedStyle(f).aspectRatio, ih: f.querySelector('img').getBoundingClientRect().height, ipos: getComputedStyle(f.querySelector('img')).position, fh: f.getBoundingClientRect().height} })))
+  check('on a phone a set is a plain two-column grid in reading order', pr.length === 4 && pr.every((f) => f.pos === 'relative' && f.w > 150) && pr[0].top === pr[1].top && pr[2].top === pr[3].top && pr[2].top > pr[0].top, JSON.stringify(pr))
+  await phone.waitForTimeout(150)
+  if (process.env.SHOTS) await phone.screenshot({path: path.join(process.env.SHOTS, 'set-phone.png')})
+  check('a set with no usable picture draws nothing', S.setCellHtml('', 'gather', [{src: '', alt: '', ratio: 1}], 38, 28) === '')
+  await browser.close()
 }
 done()

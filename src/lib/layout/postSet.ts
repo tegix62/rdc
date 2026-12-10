@@ -21,3 +21,26 @@ export function setSpots(mode: SetMode, ratios: number[], w: number, h: number):
 
 /** Columns of the plain grid and of the phone's fallback: 2 up to 6 pictures, 3 beyond. */
 export const gridCols = (n: number): number => (n <= 6 ? 2 : 3)
+
+export interface SetTile {src: string; alt: string; ratio: number}
+
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const num = (n: number) => String(Math.round(n * 1000) / 1000)
+
+/**
+ * The whole cell of a post's set: pictures at their own shapes inside the sketches box, never cropped. `style` is the
+ * grid placement from postCells. Positions are percentages of the box; when the mode cannot place every picture (or is
+ * 'grid') the cell is a plain grid, and on a phone it always is (03-blog.css).
+ */
+export function setCellHtml(style: string, mode: SetMode, tiles: SetTile[], w: number, h: number): string {
+  const ok = tiles.filter((t) => t.src)
+  if (!ok.length) return ''
+  const spots = setSpots(mode, ok.map((t) => t.ratio), w, h)
+  const fig = (t: SetTile, pos: string) =>
+    `<figure class="layout-post__tile" style="${pos}--r:${num(Number.isFinite(t.ratio) && t.ratio > 0.1 && t.ratio < 10 ? t.ratio : 1)}"><img src="${esc(t.src)}" alt="${esc(t.alt)}" loading="lazy"></figure>`
+  const inner = ok.map((t, i) => {
+    const q = spots?.pct.find((x) => x.i === i)
+    return fig(t, q ? `left:${num(q.x)}%;top:${num(q.y)}%;width:${num(q.w)}%;height:${num(q.h)}%;` : '')
+  }).join('')
+  return `<div class="layout-post__cell layout-post__cell--set${spots ? '' : ' layout-post__cell--grid'}" data-set="${mode}" style="${esc(style)};--cols:${gridCols(ok.length)}">${inner}</div>`
+}

@@ -486,8 +486,14 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
       if (!k) break;
       const after = chosen.some((e) => e.ord > setOrd);
       for (let tries = 0; tries < 160 && !placed; tries++) {
-        const qs = split(r, 0, ng - 1, 0, 2, k);
+        let qs = split(r, 0, ng - 1, 0, 2, k);
         if (!qs) continue;
+        // alone on its page (not the set), after a Shuffle or Try another: it may sit left, right or centred, not only fill the page
+        if (k === 1 && !withSet && layout?.loose) {
+          const w = ng - 1, a = Math.ceil(ng * 0.62) - 1, b = Math.floor(ng * 0.38), c = Math.floor(ng * 0.17);
+          const q = pick(r, [[0, w], [0, a], [b, w], [c, w - c]] as const);
+          qs = [[q[0], q[1], 0, 2]] as typeof qs;
+        }
         const regions = qs.map((q) => rect(lat, ...q));
         const items: (Entry | 'set')[] = withSet ? [...chosen, 'set'] : chosen;
         for (const pm of perms(regions.map((_, i) => i)).sort(() => r() - 0.5).slice(0, 24)) {

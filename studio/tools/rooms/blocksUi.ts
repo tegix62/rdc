@@ -103,5 +103,13 @@ export function newBlock(blocks: BlockSpec[], type: BlockType): BlockSpec {
   return {id: `b${n}`, type, ...(type === 'note' ? {heading: '', text: ''} : {})}
 }
 
+/** The order with a Sketches block in it: as it is when there is one, else a new one before the closing pieces (questions, next steps, files). */
+export function withSketchesBlock(blocks: BlockSpec[]): BlockSpec[] {
+  if (blocks.some((b) => b.type === 'set')) return blocks
+  const at = blocks.findIndex((b) => ['questions', 'asked', 'agreed', 'progress', 'next', 'files', 'ask'].includes(b.type))
+  const b = newBlock(blocks, 'set')
+  return at < 0 ? [...blocks, b] : [...blocks.slice(0, at), b, ...blocks.slice(at)]
+}
+
 /** What a word is called in a form: Chris's name for it, else the key spelled out ("tellMe" -> "Tell me"). */
 export const fieldName = (key: string) => FIELD_NAME[key] ?? key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())

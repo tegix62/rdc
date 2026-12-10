@@ -14,6 +14,7 @@ import {defaultOrder, parseBlocks, REPEATABLE, type BlockSpec, type BlockType} f
 import {compose, composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx, type View} from '../../../src/lib/rooms/deck/fromView'
 import {afterFor, takeOver} from '../../../src/lib/rooms/deck/hand'
+import {renderPages} from '../../../src/lib/rooms/deck/render'
 import {deal, giveBackPage, isDealtKey, layoutOf, newHandKey, reshape, setHandPage, takeOverPage, toggleLock} from '../../../src/lib/rooms/deck/steer'
 import {movePage} from '../../../src/lib/rooms/deck/movePage'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
@@ -22,7 +23,7 @@ import {BlockList} from './BlockList'
 import {Preview, type HandEdit} from './Preview'
 import {HandEditor, blockLabel} from './HandEditor'
 import {BlockWording, NoteFields, Typed} from './BlockWording'
-import {BLOCK_NAME, holds, isEmpty, newBlock, summary} from './blocksUi'
+import {BLOCK_NAME, holds, isEmpty, newBlock, summary, withSketchesBlock} from './blocksUi'
 import {DEFAULT_DISCLAIMER} from '../../lib/roomsWatermark'
 import {LoomField, Section} from './UpdateForm'
 import {DropZone, SketchDrop} from './SketchDrop'
@@ -209,6 +210,14 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     setBlocks([...blocks, b])
     setOpen(b.id)
   }
+  // Sketches dropped in must show on the page with nothing more to do: bring in a Sketches block if the order has none,
+  // and turn off "the mood board is this update's set" (it hides the sketches)
+  const sketchesOnPage = async () => {
+    const patch: Partial<Fields> = {}
+    if (!blocks.some((b) => b.type === 'set')) patch.blocks = withSketchesBlock(blocks)
+    if (d.setSource === 'board') patch.setSource = 'items'
+    if (Object.keys(patch).length) await commit(patch)
+  }
   const removeBlock = async (b: BlockSpec) => {
     const n = holds(b, me, ctx.room)
     const what = b.type === 'note' ? 'This note’s words are deleted with it.' : n ? `${summary(b, me, ctx.room) || BLOCK_NAME[b.type]} will not be shown to the client.` : ''
@@ -317,12 +326,12 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   // Try another layout: keep dealing until the page really looks different; a page with one piece may have only one way
   const tryAnother = () => {
     if (!cur) return
-    const was = JSON.stringify(cur.lay)
+    const was = renderPages([cur], ctx, {inert: true})
     const last = ctx.updates[ctx.updates.length - 1]?.number === me.number
     for (let i = 0; i < 16; i++) {
       const next = reshape(layout, cur.key, rand)
       const page = compose(me, ctx.room, me.settings, next, {last}).find((p) => p.key === cur.key)
-      if (page && JSON.stringify(page.lay) !== was) { setOnlyOne(null); steer(next); return }
+      if (page && renderPages([page], ctx, {inert: true}) !== was) { setOnlyOne(null); steer(next); return }
     }
     setOnlyOne(cur.key)
   }
@@ -372,7 +381,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
 
           <Section title="Sketches" summary={sketches.length ? String(sketches.length) : ''}>
             <SketchDrop env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} sent={published} items={sketches} disclaimer={disclaimer}
-              onChanged={reload} confirmLive={liveOk} />
+              onChanged={reload} onAdded={sketchesOnPage} confirmLive={liveOk} />
           </Section>
 
           <Section title="Mood board" summary={picksOf.length ? `${picksOf.length} picked` : 'nothing picked'}>

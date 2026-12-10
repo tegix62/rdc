@@ -175,7 +175,7 @@ export function validateDeck(json: string, {partial}: {partial: boolean}): strin
 export type HandBox = {block: string; part?: [number, number]; x: number; y: number; w: number; h: number};
 /** A hand-made page: after a block of the running order (null: the start), its boxes, and whether snapping is off. */
 export type HandPage = {after: string | null; boxes: HandBox[]; free?: boolean};
-export type Layout = {seed: number; pages: Record<string, number>; locks: string[]; phoneSeed: number; hand?: Record<string, HandPage>};
+export type Layout = {seed: number; pages: Record<string, number>; locks: string[]; phoneSeed: number; hand?: Record<string, HandPage>; /** Shuffle or Try another has been used: a piece alone on a page may sit left, right or centred */ loose?: 1};
 
 const isSeed = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 2 ** 32;
 const PAGE_KEY = /^\d+:\d+$/;
@@ -225,7 +225,7 @@ function checkLayout(o: unknown): Layout {
   if (!Array.isArray(locks)) throw new Error('Layout locks must be a list.');
   for (const k of locks) if (typeof k !== 'string' || !PAGE_KEY.test(k) || !(k in outPages)) throw new Error(`Locked page ${String(k)} has no seed.`);
   const hand = o.hand === undefined ? undefined : checkHand(o.hand);
-  return {seed, pages: outPages, locks: [...locks], phoneSeed, ...(hand && Object.keys(hand).length ? {hand} : {})};
+  return {seed, pages: outPages, locks: [...locks], phoneSeed, ...(hand && Object.keys(hand).length ? {hand} : {}), ...(o.loose === 1 ? {loose: 1 as const} : {})};
 }
 
 /** null when absent or invalid: the dealer then starts from its own seed. */

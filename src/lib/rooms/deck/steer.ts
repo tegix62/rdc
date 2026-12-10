@@ -29,14 +29,14 @@ export function deal(l: Layout, rand: Rand): Layout {
   if (seed === l.seed) seed = (seed + 1) >>> 0;
   let phoneSeed = rand() >>> 0 || 1;
   if (phoneSeed === l.phoneSeed) phoneSeed = (phoneSeed + 1) >>> 0 || 1;
-  return {seed, pages, locks: [...l.locks], phoneSeed, ...(l.hand ? {hand: l.hand} : {})};
+  return {seed, pages, locks: [...l.locks], phoneSeed, loose: 1 as const, ...(l.hand ? {hand: l.hand} : {})};
 }
 
 export function reshape(l: Layout, key: string, rand: Rand): Layout {
   if (l.locks.includes(key)) return l;
   let s = rand() >>> 0;
   if (s === l.pages[key]) s = (s + 1) >>> 0;
-  return {...l, pages: {...l.pages, [key]: s}, locks: [...l.locks]};
+  return {...l, pages: {...l.pages, [key]: s}, locks: [...l.locks], loose: 1 as const};
 }
 
 /** Lock pins the page at the seed it is drawn with now; unlock leaves the pin until the next Deal. */

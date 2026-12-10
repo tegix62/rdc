@@ -233,6 +233,7 @@ jobs:
       - run: node scripts/test-rooms-timeline.mjs
       - run: node scripts/test-rooms-loosedate.mjs
       - run: node scripts/test-rooms-deck-move.mjs
+      - run: node scripts/test-rooms-deck-lone.mjs
       - run: node scripts/test-rooms-scope-paste.mjs
       - run: node scripts/test-rooms-deck-compose.mjs
       - run: node scripts/test-rooms-deck-render.mjs

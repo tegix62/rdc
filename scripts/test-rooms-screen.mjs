@@ -122,6 +122,32 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
     check('dragging the last thumbnail up behind the cover moves its block right after the cover, which stays first', blocks[0]?.type === 'cover' && (lastKind.endsWith(':m') ? blocks[1]?.type === 'media' : blocks.length > 3), JSON.stringify(blocks.slice(0, 3).map((b) => b.type)))
   }
 }
+// the same with a real mouse: pick the second thumbnail up and let go at the foot of the rail
+{
+  const secs = rail.locator('section.fr')
+  const n = await secs.count()
+  if (n >= 3) {
+    const keys = () => secs.evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))
+    const before = await keys()
+    const ib = await page.locator('iframe[data-rail]').boundingBox()
+    const rects = await secs.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height} }))
+    await page.locator('iframe[data-rail]').scrollIntoViewIfNeeded()
+    const ib2 = await page.locator('iframe[data-rail]').boundingBox()
+    const from = rects[1], to = rects[n - 1]
+    const sx = ib2.x + from.x + from.w / 2, sy = ib2.y + from.y + from.h / 2
+    const hit = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? e.tagName + '.' + (e.getAttribute('data-rail') ?? '') : null }, [sx, sy])
+    await secs.first().evaluate((e) => { const d = e.ownerDocument; d.__log = []; for (const t of ['dragstart', 'dragover', 'drop', 'dragend']) d.addEventListener(t, (ev) => { if (d.__log.length < 40 && d.__log[d.__log.length - 1] !== t) d.__log.push(t) }, true) })
+    await page.mouse.move(sx, sy)
+    await page.mouse.down()
+    await page.mouse.move(sx, sy - 10, {steps: 4})
+    await page.mouse.move(ib2.x + to.x + to.w / 2, ib2.y + to.y + to.h - 3, {steps: 12})
+    await page.mouse.up()
+    await settle(1200)
+    const after = await keys()
+    const log = await secs.first().evaluate((e) => e.ownerDocument.__log)
+    check('a real mouse drag from a thumbnail to the foot of the rail starts, passes over and drops there', ['dragstart', 'dragover', 'drop'].every((t) => log.includes(t)), JSON.stringify([hit, log, before, after]))
+  }
+}
 // Wide pages: the form steps aside so the grid has room
 {
   const wOf = () => page.locator('iframe[data-preview]').evaluate((e) => e.getBoundingClientRect().width).catch(() => 0)

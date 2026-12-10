@@ -111,28 +111,42 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
               el.addEventListener('dragstart', (ev) => { ev.dataTransfer?.setData('text/plain', String(i)); el.classList.add('dragging'); (doc as any).__from = i })
               el.addEventListener('dragend', () => { el.classList.remove('dragging'); doc.querySelectorAll('.drop-before,.drop-after').forEach((x) => x.classList.remove('drop-before', 'drop-after')) })
             })
-            const secs = [...doc.querySelectorAll<HTMLElement>('section.fr')]
-            const clear = () => secs.forEach((x) => x.classList.remove('drop-before', 'drop-after'))
-            const spot = (el: HTMLElement, ev: DragEvent) => { const r = el.getBoundingClientRect(); const j = secs.indexOf(el); return ev.clientY < r.top + r.height / 2 ? j : j + 1 }
-            secs.forEach((el, j) => {
-              el.addEventListener('dragover', (ev) => {
-                if ((doc as any).__from == null) return
+            // the pages are drawn again after every change, but the frame stays: listeners go on the frame once and read the pages as they are now
+            const live = doc as any
+            live.__secs = [...doc.querySelectorAll<HTMLElement>('section.fr')]
+            if (!live.__wired) {
+              live.__wired = true
+              const secs = () => live.__secs as HTMLElement[]
+              const clear = () => secs().forEach((x) => x.classList.remove('drop-before', 'drop-after'))
+              // anywhere in the rail is a drop spot (the gaps and the empty space below too): the slot is where the pointer is among the pages
+              const slot = (y: number) => { const l = secs(); for (let j = 0; j < l.length; j++) { const r = l[j].getBoundingClientRect(); if (y < r.top + r.height / 2) return j } return l.length }
+              const mark = (to: number) => { clear(); const l = secs(); if (to < 1 || !l.length) return; if (to < l.length) l[to].classList.add('drop-before'); else l[l.length - 1].classList.add('drop-after') }
+              // the rail scrolls in the Studio around this frame, so carry it along when the pointer nears its top or bottom edge
+              const carry = (ev: DragEvent) => {
+                const fr = doc.defaultView?.frameElement as HTMLElement | null
+                const col = fr?.closest<HTMLElement>('[data-rail-col]')
+                if (!fr || !col) return
+                const y = fr.getBoundingClientRect().top + ev.clientY
+                const c = col.getBoundingClientRect()
+                if (y < c.top + 48) col.scrollBy(0, -16)
+                else if (y > c.bottom - 48) col.scrollBy(0, 16)
+              }
+              doc.addEventListener('dragover', (ev) => {
+                if (live.__from == null) return
                 ev.preventDefault()
-                clear()
-                const to = spot(el, ev)
-                if (to < 1) return
-                el.classList.add(to === j ? 'drop-before' : 'drop-after')
+                mark(slot(ev.clientY))
+                carry(ev)
               })
-              el.addEventListener('drop', (ev) => {
-                const from = (doc as any).__from as number | undefined
+              doc.addEventListener('drop', (ev) => {
+                const from = live.__from as number | undefined
                 if (from == null) return
                 ev.preventDefault()
                 clear()
-                ;(doc as any).__from = null
-                const to = spot(el, ev)
+                live.__from = null
+                const to = slot(ev.clientY)
                 if (to >= 1) moveRef.current?.(from, to)
               })
-            })
+            }
             doc.querySelector<HTMLElement>('section.fr.sel')?.scrollIntoView({block: 'nearest'})
           }} />
       </div>
@@ -212,7 +226,7 @@ function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, d
       title={title ?? 'Preview'}
       srcDoc={DOC}
       onLoad={() => setReady(true)}
-      style={{border: data === 'rail' ? 0 : '1px solid #1a1a1a', width, maxWidth: '100%', height: 300, display: 'block', margin: '0 auto', background: '#fff', boxSizing: 'border-box'}}
+      style={{border: data === 'rail' ? 0 : '1px solid #1a1a1a', width, maxWidth: '100%', height: 300, display: 'block', margin: '0 auto', background: '#fff', boxSizing: 'border-box', minHeight: data === 'rail' ? 'calc(100vh - 160px)' : undefined}}
     />
   )
 }

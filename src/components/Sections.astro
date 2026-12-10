@@ -12,6 +12,8 @@ import { captionHtml, captionText } from '../lib/caption';
 import Video from './Video.astro';
 import { imageDimensions, hotspotPosition, hasAsset } from '../lib/image';
 import StripRule from './StripRule.astro';
+import LayoutPost from './LayoutPost.astro';
+import { sectionLayout } from '../lib/layout/postFlow';
 import { plateRowFill, singlePlateFill, fullPlateFill, fillWarning, FILLS, type Fill } from '../lib/measure';
 import { stripStegaKey } from '../lib/stega';
 
@@ -537,6 +539,16 @@ const GRID_TILE_SIZES: Record<string, string> = {
 
 {sections?.map((section: any, blockIndex: number) => {
   switch (section._type) {
+    case 'layoutSection': {
+      const layout = sectionLayout(section);
+      return (
+        <div class="work-section work-section--layout">
+          {layout
+            ? <LayoutPost layout={layout} body={section.body} where={`${pageLabel ?? ''} → layoutSection`} />
+            : <div class="prose" set:html={renderPortableText((section.body ?? []).filter((i: any) => i._type === 'block'))} />}
+        </div>
+      );
+    }
     case 'statCalloutSection':
       return (
         <div class="work-section work-section--stat-callout">

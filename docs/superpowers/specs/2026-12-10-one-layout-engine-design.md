@@ -81,11 +81,9 @@ model and steering", with goldens unchanged.
 
 - **Sets in posts** (plan 2b): a sketches box in a post layout takes a run of the post's pictures and draws them as a
   grid, cluster or gather at their real shapes.
-- **Screen pages in a post** (proposal, needs Chris's yes before its plan): a post layout with a `format` is cut into
-  screen pages where the writer puts a page break in the body (a new `pageBreak` item beside `boxBreak`); each page is
-  a 16:9 or 3:2 frame filled by the same one-screen CSS as a room, with the pieces between two breaks dealt onto it by
-  the screen strategy. Text that does not fit a page is not cut off: the page grows into a scrolling frame, and the
-  author is told in the Layout view. On a phone the pages stack as the post does today.
+- **Screen pages in a post: decided against (Chris, 10 Dec).** Posts are a vertical reading experience and keep the
+  flow strategy; Rooms use the screen differently on purpose, for presentation. The two differ here deliberately. No
+  `pageBreak` item and no `format` on a post layout. The shared model and steering are common; the page shape is not.
 
 ## Design
 

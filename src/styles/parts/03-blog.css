@@ -819,15 +819,15 @@ main {
 }
 
 /* The layout's text follows the grid's size (above), headings and the lede included. */
-.blog-article .layout-post .prose,
-.blog-article .layout-post .prose :is(h2, h3),
-.blog-article .layout-post .prose > p:first-child {
+:is(.blog-article, .work-section--layout) .layout-post .prose,
+:is(.blog-article, .work-section--layout) .layout-post .prose :is(h2, h3),
+:is(.blog-article, .work-section--layout) .layout-post .prose > p:first-child {
   font-size: inherit;
 }
 
 /* Every box has its own .prose, so every box's first paragraph would pass for
    the post's lede (navy, looser leading). Only the opening box keeps it. */
-.blog-article .layout-post__cell:not(:first-child) .prose > p:first-child {
+:is(.blog-article, .work-section--layout) .layout-post__cell:not(:first-child) .prose > p:first-child {
   line-height: inherit;
   color: inherit;
 }

@@ -680,6 +680,40 @@ export const gatherSection = defineType({
   },
 })
 
+/*
+  LAYOUT (December 2026). The page builder's way into the layout engine: pick a
+  layout kept from the Layouts tool, write the text and add the pictures, and
+  they take the layout's boxes in order, exactly as a post does. Layouts hold
+  boxes only (no content), so nothing private reaches the public dataset.
+*/
+export const layoutSection = defineType({
+  name: 'layoutSection',
+  title: 'Layout (text and pictures on a saved layout)',
+  type: 'object',
+  fields: [
+    defineField({
+      name: 'layout',
+      title: 'Layout',
+      type: 'reference',
+      to: [{type: 'layout'}],
+      options: {disableNew: true},
+      description: 'One kept from the Layouts tool. The text and pictures below fill its boxes in reading order.',
+      validation: (Rule) => Rule.required(),
+    }),
+    defineField({
+      name: 'body',
+      title: 'Text and pictures',
+      type: 'array',
+      of: [{type: 'block'}, imageSpec()],
+    }),
+    labelField(),
+  ],
+  preview: {
+    select: {label: 'label', layout: 'layout.title', body: 'body'},
+    prepare: ({label, layout, body}) => describe('Layout', label, layout, `${body?.length ?? 0} items`),
+  },
+})
+
 export const caseStudySectionTypes = [
   statCalloutSection,
   textSection,
@@ -696,4 +730,5 @@ export const caseStudySectionTypes = [
   gridWords,
   gridSection,
   gatherSection,
+  layoutSection,
 ]

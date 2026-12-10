@@ -763,6 +763,7 @@ export default defineType({
         {type: 'aestheticRangeSection'},
         {type: 'gridSection'},
         {type: 'gatherSection'},
+        {type: 'layoutSection'},
       ],
     }),
     /*

@@ -40,6 +40,12 @@ export function parsePostLayout(spec: unknown): Layout | null {
   try { return parseLayout(spec) } catch { return null }
 }
 
+/** The layout of a page-builder Layout block: its followed `layout` document's spec, or null (draws as plain text). */
+export function sectionLayout(section: unknown): Layout | null {
+  const spec = (section as {layout?: {spec?: unknown}} | null)?.layout?.spec
+  return parsePostLayout(spec)
+}
+
 /** The boxes a post fills (text, pictures, video), as seen (mirror and flip applied), in reading order. */
 export function placedBoxes(layout: Layout): {boxes: Box[]; units: number; indexes: number[]} {
   const units = LATTICES[layout.latticeId]?.widthUnits ?? layout.latticeDef?.widthUnits ?? 52

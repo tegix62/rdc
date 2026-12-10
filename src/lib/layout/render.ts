@@ -1,5 +1,6 @@
 import {guideLines, guidePx} from './lattices'
 import {mulberry32} from './rng'
+import {fillSet} from './sets'
 import type {Box, Lattice, Layout} from './types'
 
 /*
@@ -181,6 +182,19 @@ function content(b: Box, headIndex: number, u: number, o: RenderOptions, seed: n
       const tiles = b.tiles ?? 0
       const cols = Math.max(1, b.cols)
       const cells: string[] = []
+      if (b.set && b.set !== 'grid' && tiles > 0) {
+        /* a lead variant that is too wide for the box to hold every tile falls back to the plain gather first, then the grid */
+        const ts = Array.from({length: tiles}, () => ({ratio: 4 / 3}))
+        let got = fillSet(b.set, ts, b.w, b.h, 1, false)
+        if ((!got || got.spots.length < tiles) && (b.set === 'gatherL' || b.set === 'gatherR')) got = fillSet('gather', ts, b.w, b.h, 1, false)
+        /* a set that cannot hold every tile in the box would lose sketches: draw the plain grid instead */
+        if (got && got.spots.length >= tiles) {
+          for (const s of got.spots) {
+            cells.push(`<div style="position:absolute;left:${s.x * u}px;top:${s.y * u}px;width:${s.w * u}px;height:${s.h * u}px;box-sizing:border-box;border:1px solid ${INK};background:${GREY}"></div>`)
+          }
+          return cells.join('')
+        }
+      }
       for (let t = 0; t < tiles; t++) {
         const x = (t % cols) * 10 * u
         const y = Math.floor(t / cols) * 10 * u

@@ -25,10 +25,11 @@ html.room-locked { overflow: hidden; }
 .room-deck { display: grid; gap: 0; justify-items: stretch; padding: 0; overflow-x: clip; } /* full bleed: pages meet the screen's edges and each other (Chris, 2026-12-10); the 1px side borders sit just off-screen */
 .fr {
   /* as big as the screen allows: full width, or full height on a wide screen (Chris, 2026-12-09) */
-  position: relative; width: calc(100% + 2px); aspect-ratio: 62 / 35; container-type: inline-size; overflow: hidden;
+  position: relative; width: calc(100% + 2px); aspect-ratio: 62 / var(--H, 35); container-type: inline-size; overflow: hidden;
   background: #fff; color: var(--color-ink); border: 1px solid var(--color-ink); margin-inline: -1px;
   --u: calc(100cqw / 62); --S: calc(var(--u) * .75); --L: calc(var(--u) * 2); --D: calc(var(--u) * 6.5);
 }
+.fr.std { --H: 41; } /* Standard format: the same three rows, taller (src/lib/rooms/deck/grid.ts FORMATS) */
 .fr.two { --D: var(--L); }
 .fr.one { --L: var(--S); --D: var(--S); }
 .fr.loud { background: var(--color-navy); color: #fff; }
@@ -41,7 +42,7 @@ html.room-locked { overflow: hidden; }
 .fr .t { font: 400 var(--S) / var(--u) var(--font-body); column-gap: calc(var(--u) * 2); hyphens: auto; text-wrap: pretty; overflow-wrap: anywhere; }
 .fr .t p { margin: 0 0 var(--u); }
 .fr .t p:last-child { margin: 0; }
-.fr .h { font: 700 var(--L) / calc(var(--u) * 2.5) var(--font-heading); letter-spacing: -.02em; text-wrap: balance; margin: 0 0 calc(var(--u) * .5); overflow-wrap: anywhere; }
+.fr .h { font: 700 var(--L) / calc(var(--u) * 2.5) var(--font-heading); letter-spacing: -.02em; text-wrap: balance; margin: 0 0 var(--u); overflow-wrap: anywhere; }
 .fr .d { font: 700 var(--D) / calc(var(--D) * .92) var(--font-heading); line-height: round(nearest, calc(var(--D) * .92), calc(var(--u) / 2)); letter-spacing: -.035em; text-wrap: balance; overflow-wrap: anywhere; }
 .fr.two .d, .fr.one .d { line-height: calc(var(--u) * 2.5); letter-spacing: -.02em; }
 .fr.one .h { line-height: calc(var(--u) * 1.5); letter-spacing: 0; }
@@ -237,12 +238,12 @@ html.room-locked { overflow: hidden; }
    centred across when the window is wider than the drawing, hung from the top when it is taller. */
 #room .room-deck .fr {
   height: max(100svh, 28rem); aspect-ratio: auto; container-type: size;
-  --u: min(calc(100cqw / 62), calc(100cqh / 35));
+  --u: min(calc(100cqw / 62), calc(100cqh / var(--H, 35)));
   --ox: calc((100cqw - 62 * var(--u)) / 2);
 }
 #room .room-deck .fr > *, #room .room-deck .fr .strip > * { margin-left: var(--ox); }
 @media print {
-  #room .room-deck .fr { height: auto; aspect-ratio: 62 / 35; container-type: inline-size; --u: calc(100cqw / 62); --ox: 0px; }
+  #room .room-deck .fr { height: auto; aspect-ratio: 62 / var(--H, 35); container-type: inline-size; --u: calc(100cqw / 62); --ox: 0px; }
 }
 
 /* ---- EARLIER UPDATES: a plain list after the update on screen (spec 2026-12-09) ---------------- */

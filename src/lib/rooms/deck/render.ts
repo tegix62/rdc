@@ -325,7 +325,7 @@ export function renderPages(pages: Page[], ctx: Ctx, opts: {inert?: boolean} = {
       const s = u?.settings ?? DEFAULT_DECK;
       const cls = p.type === 'cover' ? ` loud${p.cover!.ink ? ' ink' : ''}` : '';
       const body = p.type === 'cover' ? coverHtml(p, ctx, u) : p.type === 'media' ? mediaHtml(p, ctx, u!) : p.lay.map((l) => pieceHtml(l, p, ctx, u!)).join('');
-      return `<section class="fr${cls}${typeCls(s)}" data-key="${esc(p.key)}" data-update="${p.update}"${opts.inert ? ' inert' : ''}>${strip(p, ctx, u, [mine.indexOf(p) + 1, mine.length])}${body}</section>`;
+      return `<section class="fr${cls}${p.format === 'standard' ? ' std' : ''}${typeCls(s)}" data-key="${esc(p.key)}" data-update="${p.update}"${opts.inert ? ' inert' : ''}>${strip(p, ctx, u, [mine.indexOf(p) + 1, mine.length])}${body}</section>`;
     })
     .join('');
 }

@@ -234,12 +234,17 @@ jobs:
       - run: node scripts/test-rooms-loosedate.mjs
       - run: node scripts/test-rooms-deck-move.mjs
       - run: node scripts/test-rooms-deck-lone.mjs
+      - run: node scripts/test-rooms-deck-format.mjs
       - run: node scripts/test-rooms-scope-paste.mjs
       - run: node scripts/test-rooms-deck-compose.mjs
       - run: node scripts/test-rooms-deck-render.mjs
       - run: node scripts/test-rooms-controller.mjs
       - run: node scripts/test-rooms-deck-steer.mjs
       - run: node scripts/test-goldens.mjs
+      - run: node scripts/test-layout-sets.mjs
+      - run: node scripts/test-layout-formats.mjs
+      - run: node scripts/test-layout-try.mjs
+      - run: node scripts/test-post-sets.mjs
       - run: node scripts/test-gather-rows.mjs
       - run: node scripts/test-rooms-deck-boxes.mjs
       - run: node scripts/test-rooms-access.mjs

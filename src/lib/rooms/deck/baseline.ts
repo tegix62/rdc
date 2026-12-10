@@ -26,7 +26,7 @@ export function fitRoomBaselines(root: HTMLElement): void {
     for (const el of [...els, ...stripKids]) el.style.translate = '';
     const box = fr.getBoundingClientRect();
     // a client page is the window: its drawing is scaled to fit, so the unit is the smaller of the two ratios
-    const b = (fr.classList.contains('fr') ? Math.min(box.width / 62, box.height / 35) : box.width / 32) / 2;
+    const b = (fr.classList.contains('fr') ? Math.min(box.width / 62, box.height / (fr.classList.contains('std') ? 41 : 35)) : box.width / 32) / 2;
     if (!(b > 0)) continue;
     const moveOf = (el: HTMLElement): number => {
       if (/^inline/.test(getComputedStyle(el).display) || !el.getClientRects().length) return 0;

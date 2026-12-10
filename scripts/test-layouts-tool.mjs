@@ -8,7 +8,8 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir, readFile} from 'node:fs/promises'
 import {build} from 'esbuild'
-import {chromium} from 'playwright'
+import {createRequire} from 'node:module'
+const {chromium} = createRequire(import.meta.url)('playwright')
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 let failures = 0
@@ -419,8 +420,49 @@ check('picking a lattice clears the wall', (await page.getByText('Count the piec
   const off = await page.evaluate(() => getComputedStyle(document.querySelector('[data-lattice="mobile"]')).backgroundColor)
   check('the tool opens on the default lattice', on !== off && on === 'rgb(26, 26, 26)', `${on} / ${off}`)
 }
+/* Task 5: the Format and Sets rows */
+{
+  const fmtRow = page.locator('[data-format-row]')
+  await page.getByRole('button', {name: 'Deal', exact: true}).click()
+  await page.waitForTimeout(300)
+  if (await page.locator('[data-frame="0"]').count()) await page.locator('[data-frame="0"]').click()
+  check('a Format row has 16:9, 3:2 and Any', (await fmtRow.getByRole('button', {name: '16:9', exact: true}).count()) === 1 && (await fmtRow.getByRole('button', {name: '3:2', exact: true}).count()) === 1 && (await fmtRow.getByRole('button', {name: 'Any', exact: true}).count()) === 1)
+  check('no screen line before a format is picked', (await page.locator('[data-screen-line]').count()) === 0)
+  await fmtRow.getByRole('button', {name: '3:2', exact: true}).click()
+  check('picking 3:2 draws the 3:2 screen line', (await page.locator('[data-screen-line="3:2"]').count()) === 1)
+  await fmtRow.getByRole('button', {name: '16:9', exact: true}).click()
+  check('picking 16:9 moves it to the 16:9 line', (await page.locator('[data-screen-line="16:9"]').count()) === 1 && (await page.locator('[data-screen-line="3:2"]').count()) === 0)
+  await fmtRow.getByRole('button', {name: 'Any', exact: true}).click()
+  check('Any takes the screen line away', (await page.locator('[data-screen-line]').count()) === 0)
+  check('Sets are off when no sketches box is selected', await fmtRow.getByRole('button', {name: 'Cluster', exact: true}).isDisabled())
+  check('the Add row has a Sketches button', (await page.locator('[data-add="sketches"]').count()) === 1)
+  const nSk = await page.locator('[data-pane] [data-kind="sketches"]').count()
+  await page.locator('[data-add="sketches"]').click()
+  await page.waitForTimeout(200)
+  check('adding Sketches puts one sketches box in the working pane', nSk === 0 && (await page.locator('[data-pane] [data-kind="sketches"]').count()) === 1)
+  await page.locator('[data-add="sketches"]').click()
+  await page.waitForTimeout(100)
+  check('a second sketches box is refused', (await page.locator('[data-pane] [data-kind="sketches"]').count()) === 1)
+  await page.locator('span:has-text("Sketches") >> button', {hasText: '+'}).last().click()
+  for (let i = 0; i < 5; i++) await page.locator('span:has-text("Sketches") >> button', {hasText: '+'}).last().click()
+  await page.getByRole('button', {name: 'Deal', exact: true}).click()
+  await page.waitForTimeout(300)
+  const sk = await page.locator('[data-pane] [data-kind="sketches"]').first().getAttribute('data-box')
+  await page.locator(`[data-hit="${sk}"]`).click()
+  check('Sets turn on when a sketches box is selected', !(await fmtRow.getByRole('button', {name: 'Cluster', exact: true}).isDisabled()))
+  const before = await page.locator(`[data-pane] [data-box="${sk}"]`).innerHTML()
+  await fmtRow.getByRole('button', {name: 'Cluster', exact: true}).click()
+  check('Cluster is marked as the set of that box', (await fmtRow.getByRole('button', {name: 'Cluster', exact: true}).getAttribute('aria-pressed')) === 'true')
+  await fmtRow.getByRole('button', {name: 'Grid', exact: true}).click()
+  check('choosing Grid keeps the box in a post: Grid is marked, not cleared', (await fmtRow.getByRole('button', {name: 'Grid', exact: true}).getAttribute('aria-pressed')) === 'true')
+  await fmtRow.getByRole('button', {name: 'Cluster', exact: true}).click()
+  check('and so on back to Cluster', (await fmtRow.getByRole('button', {name: 'Cluster', exact: true}).getAttribute('aria-pressed')) === 'true')
+  check('and the box is drawn differently', (await page.locator(`[data-pane] [data-box="${sk}"]`).innerHTML()) !== before)
+}
+
 check('no console errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 
 await browser.close()
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall passed')

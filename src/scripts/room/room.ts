@@ -29,6 +29,9 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   // The room's own address; the demo (demo/rooms) passes it, the site reads it from the URL.
   const base = (opts.base ?? location.pathname).replace(/\/+$/, '');
   const phoneQ = matchMedia('(max-width: 699.98px)');
+  /** a window shaped less than about 1.65:1 (a laptop at 3:2, a tablet, a window that is not full screen) gets the Standard format */
+  const standardQ = matchMedia('(max-aspect-ratio: 33/20)');
+  let format: 'wide' | 'standard' = standardQ.matches ? 'standard' : 'wide';
   let view: View | null = null;
   let room: DeckRoom | null = null;
   let updates: DeckUpdate[] = [];
@@ -72,7 +75,8 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     if (view.status === 'off') return deadend('This room is closed.');
     room = toDeckRoom(view);
     updates = view.updates ?? [];
-    pages = composeRoom(room, updates);
+    format = standardQ.matches ? 'standard' : 'wide';
+    pages = composeRoom(room, updates, format);
     if (shown != null && !updates.some((u) => u.number === shown)) shown = null;
     picks = new Set(view.picks ?? []);
     answers = new Map(); // the stored answers are in the view now
@@ -102,6 +106,8 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
 
   function render() {
     if (!view || !room) return;
+    const want = standardQ.matches ? 'standard' : 'wide';
+    if (want !== format) { format = want; pages = composeRoom(room, updates, format); }
     const c = ctx();
     const phone = phoneQ.matches;
     let h: string;
@@ -274,5 +280,6 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   });
 
   phoneQ.addEventListener('change', () => render());
+  standardQ.addEventListener('change', () => render());
   load().catch(() => deadend('Couldn’t load the room. Refresh to try again.'));
 }

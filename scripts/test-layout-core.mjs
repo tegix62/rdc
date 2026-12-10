@@ -515,6 +515,22 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('addPiece leaves every existing box exactly where it was', keeps)
   check('addPiece adds one box and counts it', grew)
   check('an added piece never overlaps text or a header', clean)
+  /* a sketches box can be added: one only, 6 tiles, in a set of its own choosing (grid) so posts may fill it */
+  let sketchOk = 0, sketchTried = 0, sketchKeeps = true, sketchSet = true
+  for (let sd = 1; sd <= 20; sd++) {
+    const r = L.addPiece(base, 'sketches', measure, 'some', 4000 + sd)
+    sketchTried++
+    if (!r) continue
+    const added = r.boxes.filter((b) => b.kind === 'sketches')
+    if (added.length === 1 && added[0].tiles === 6 && r.inventory.sketches === 6) sketchOk++
+    if (added[0]?.set !== 'grid') sketchSet = false
+    for (const b of base.boxes) if (!r.boxes.some((o) => o.kind === b.kind && o.x === b.x && o.y === b.y && o.w === b.w && o.h === b.h)) sketchKeeps = false
+  }
+  check('addPiece can add one sketches box of 6 tiles', sketchOk > 0 && sketchOk >= sketchTried - 4, `${sketchOk}/${sketchTried}`)
+  check('the added sketches box has set grid', sketchSet)
+  check('adding a sketches box leaves every other box where it was', sketchKeeps)
+  const withSk = L.addPiece(base, 'sketches', measure, 'some', 4001)
+  check('a second sketches box is refused', !withSk || L.addPiece(withSk, 'sketches', measure, 'some', 4002) === undefined)
   const crowded = L.addPiece({...base, headerUnits: base.headerUnits}, 'head', measure, 'some', 1)
   check('a header that would grow the strip is refused', crowded === undefined || crowded.headerUnits <= base.headerUnits)
 }

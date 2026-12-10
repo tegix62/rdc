@@ -847,6 +847,24 @@ main {
   object-fit: cover;
 }
 
+/* A post's set (a sketches box): its pictures at their own shapes, laid over the cell like a picture so they never
+   decide how tall the rows are, and never cropped. Without a placement for every picture it is a plain grid. */
+.layout-post__cell--set {
+  position: relative;
+}
+
+.layout-post__tile {
+  position: absolute;
+  margin: 0;
+}
+
+.layout-post__tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 /* A logo or mark is never cropped: shown whole, with air, in a hairline box. */
 .layout-post__cell--whole {
   border: 1px solid var(--color-border);
@@ -888,6 +906,29 @@ main {
   .layout-post__cell--picture img {
     position: static;
     height: auto;
+  }
+
+  /* stacked, a set is a plain grid in reading order */
+  .layout-post__cell--set {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+    gap: var(--space-2);
+    align-content: start;
+  }
+
+  .layout-post__cell--set .layout-post__tile {
+    /* the inline percentages are for the desktop box; stacked, they give way */
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: var(--r, 1);
+  }
+
+  .layout-post__cell--set .layout-post__tile img {
+    position: absolute;
+    inset: 0;
   }
 
   .layout-post__cell--whole img {

@@ -236,12 +236,19 @@ export function removeBox(l: Layout, i: number): Layout {
   One more piece, dealt around everything already there (every box is held).
   A header that would push the body down does not fit the strip: undefined.
 */
-export function addPiece(l: Layout, kind: Exclude<Kind, 'sketches'>, measure: Measure, amount: TextAmount, seed: number): Layout | undefined {
+export function addPiece(l: Layout, kind: Kind, measure: Measure, amount: TextAmount, seed: number): Layout | undefined {
+  /* one sketches box a layout (the dealer places one); a new one is 6 tiles, given the plain grid so a post may fill it */
+  if (kind === 'sketches' && (l.boxes.some((b) => b.kind === 'sketches') || l.inventory.sketches > 0)) return undefined
   const out = deal({
-    lattice: layoutLattice(l), inventory: {...l.inventory, [kind]: l.inventory[kind] + 1}, seed, loose: l.loose, amount,
+    lattice: layoutLattice(l), inventory: {...l.inventory, [kind]: kind === 'sketches' ? 6 : l.inventory[kind] + 1}, seed, loose: l.loose, amount,
     measure, fixed: l.boxes, headerFloor: l.headerUnits,
   })
   if (out.headerUnits > l.headerUnits) return undefined
+  if (kind === 'sketches') {
+    const i = out.boxes.findIndex((b) => b.kind === 'sketches')
+    if (i < 0) return undefined
+    out.boxes[i] = {...out.boxes[i], set: 'grid'}
+  }
   return out
 }
 

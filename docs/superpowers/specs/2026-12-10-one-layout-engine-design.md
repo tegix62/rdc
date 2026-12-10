@@ -1,6 +1,6 @@
 # One layout engine: blog, rooms and the page builder (phase 2)
 
-Status: draft for Chris's approval, 2026-12-10. Nothing in this phase is built yet.
+Status: approved by Chris, 2026-12-10 ("Let's go"). Pilot page for the page-builder Layout block: a blog post.
 
 ## Where we are (phase 1, done 8 Dec)
 

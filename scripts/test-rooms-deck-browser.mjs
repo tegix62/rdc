@@ -126,6 +126,9 @@ for (const vp of [{width: 1280, height: 900}, {width: 390, height: 844}]) {
   await page.keyboard.press('Escape')
   check(tag('Escape closes, focus back on a sketch'), !(await page.$('.room-viewer')) && (await page.evaluate(() => !!document.activeElement?.dataset?.tile)))
 
+  // full bleed: the pages reach both edges of the window (the site's <main class=wrap> must not cap them)
+  check(tag('desktop pages run edge to edge'), await page.evaluate(() => { const r = document.querySelector('#room .fr').getBoundingClientRect(); return r.left <= 1 && r.right >= innerWidth - 1 }))
+
   // Pick
   const picked = async () => Number((await page.$eval('#room .fr[data-update="2"] .strip', (s) => s.textContent)).match(/You picked (\d+)/)[1])
   const before = await picked()

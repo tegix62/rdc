@@ -392,6 +392,11 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     setOpen(id)
     setTimeout(() => { const el = document.querySelector<HTMLElement>(`[data-block-id="${id}"]`); el?.scrollIntoView({block: 'nearest', behavior: 'smooth'}); el?.animate([{outline: '2px solid #1e3a8a'}, {outline: '2px solid transparent'}], {duration: 1200}) }, 50)
   }
+  /** a click on a block's bar: show the first page it appears on */
+  const selectBlock = (id: string) => {
+    const i = blocks.find((b) => b.id === id)?.type === 'cover' ? 0 : pages.findIndex((p) => pageBlockIds(p, blocks, layout).includes(id))
+    if (i >= 0) setSel(i)
+  }
   /** a click on the page: the block that piece comes from */
   const onPiece = (kind: string, key: string, blockId?: string) => {
     if (blockId) return focusBlock(blockId)
@@ -402,12 +407,14 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   }
   const tryAnother = () => {
     if (!cur) return
-    const was = renderPages([cur], ctx, {inert: true})
+    // what shows: where everything sits (a redeal that moves nothing is not another layout)
+    const looks = (html: string) => (html.match(/style="[^"]*"/g) ?? []).join('|')
+    const was = looks(renderPages([cur], ctx, {inert: true}))
     const last = ctx.updates[ctx.updates.length - 1]?.number === me.number
     for (let i = 0; i < 16; i++) {
       const next = reshape(layout, cur.key, rand)
       const page = compose(me, ctx.room, me.settings, next, {last}).find((p) => p.key === cur.key)
-      if (page && renderPages([page], ctx, {inert: true}) !== was) { setOnlyOne(null); steer(next); return }
+      if (page && looks(renderPages([page], ctx, {inert: true})) !== was) { setOnlyOne(null); steer(next); return }
     }
     setOnlyOne(cur.key)
   }
@@ -437,7 +444,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             </Select>
           </Section>
 
-          <BlockList blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden} inline={inline}
+          <BlockList blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock}
             body={(b) => <BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} />} />
 
           <Section title="More" fold>

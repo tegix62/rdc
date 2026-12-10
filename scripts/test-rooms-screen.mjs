@@ -114,6 +114,14 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
   check('clicking the video on the page opens its block in the form', (await btn.textContent()) === 'Close')
 }
 
+// ...and the other way: a block's bar shows the page it is on
+{
+  await rail.locator('section.fr').first().click(); await settle(400)
+  check('the cover is shown before the bar click', (await page.frameLocator('iframe[data-preview]').locator('.fr:visible [data-piece="video"]').count()) === 0)
+  await page.locator('[data-block][data-type="video"] [data-bar]').click({position: {x: 60, y: 8}}); await settle(500)
+  check('clicking a block bar shows the page that has it', (await page.frameLocator('iframe[data-preview]').locator('.fr:visible [data-piece="video"]').count()) === 1)
+}
+
 // Dragging a thumbnail reorders the pages: the page's blocks move as one
 {
   const order = () => rail.locator('section.fr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key') + ':' + (e.textContent || '').replace(/\s+/g, ' ').slice(0, 60)))

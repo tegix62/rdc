@@ -1,6 +1,16 @@
-# One layout engine: blog, rooms and the page builder
+# One layout engine: blog, rooms and the page builder (phase 2)
 
-Status: draft for Chris's approval, 2026-12-10. Nothing is built yet.
+Status: draft for Chris's approval, 2026-12-10. Nothing in this phase is built yet.
+
+## Where we are (phase 1, done 8 Dec)
+
+`docs/superpowers/specs/2026-12-08-room-decks-blocks-design.md` section 0 and
+`docs/superpowers/plans/2026-12-08-shared-layout-foundation.md` made one **foundation**: the deck takes its lattices
+from `src/lib/layout/lattices.ts` (Six, Rail, Gerstner, Chris's own), converts pages to layout `Box`es
+(`deck/boxes.ts`) so `edit.ts` works on them, and shares baseline and type. Chris approved keeping **the two dealers
+separate** then, because published rooms are stored as seeds. Today `compose.ts` (718 lines, `rng` in `grid.ts`) and
+`deal.ts` (271 lines, `mulberry32`) still share no code. Chris has now decided to **combine them** (10 Dec). This
+document is phase 2 and supersedes that one decision.
 
 ## Intent
 
@@ -12,7 +22,8 @@ a Deal button) to the rooms form.
 
 ## Decided by Chris
 
-- One engine (approach 1), not a wrapper and not a feature-by-feature port.
+- One engine (approach 1), not a wrapper and not a feature-by-feature port. This reverses the 8 Dec "dealers stay
+  separate" decision, knowingly.
 - The shared tool follows the Layouts tool's menu feel.
 - Formats are named by aspect ratio: 16:9 and 3:2 (plus Phone).
 
@@ -75,8 +86,11 @@ In this order, each step shipping alone, goldens identical after each:
 3. **Steering**: seeded per-page deal, Shuffle, Try another (retried until it changes what shows), Keep, hand pages.
    Blog `locked` boxes and rooms Keep become the same lock.
 4. **Blocks and phone order**: a block list drives both. The blog's body items are blocks.
-5. **Rooms rebased**: `compose.ts` calls the shared engine instead of its own copies. The 152 deck goldens and 120
-   layout goldens must pass unchanged; any difference is a bug in the port.
+5. **Dealers merged**: `compose.ts` calls the shared engine instead of its own copies. The 152 deck goldens and 120
+   layout goldens must pass unchanged; any difference is a bug in the port. Published rooms are stored as seeds, so
+   if the merged dealer cannot reproduce them exactly, the old dealing is kept as a frozen `legacy` path used only to
+   replay rooms already sent, and new updates use the merged dealer. Which of the two applies is decided in this
+   step from what the goldens show, and recorded in the plan's ledger.
 6. **Page builder**: a "Layout" block in Sections that renders a page from a saved layout and Sanity content.
 
 ### The tool

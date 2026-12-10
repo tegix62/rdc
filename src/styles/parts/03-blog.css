@@ -865,24 +865,6 @@ main {
   object-fit: contain;
 }
 
-.layout-post__cell--grid {
-  display: grid;
-  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
-  gap: var(--space-2);
-  align-content: start;
-}
-
-.layout-post__cell--grid .layout-post__tile {
-  position: relative;
-  width: 100%;
-  aspect-ratio: var(--r, 1);
-}
-
-.layout-post__cell--grid .layout-post__tile img {
-  position: absolute;
-  inset: 0;
-}
-
 /* A logo or mark is never cropped: shown whole, with air, in a hairline box. */
 .layout-post__cell--whole {
   border: 1px solid var(--color-border);

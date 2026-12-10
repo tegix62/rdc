@@ -382,7 +382,7 @@ function LayoutsTool() {
         />
         <span style={{...label, marginLeft: 24, width: 44}}>Sets</span>
         <Choice<SetMode>
-          value={sketchBox ? (sketchBox.set ?? 'grid') : null}
+          value={sketchBox?.set ?? null}
           options={SET_MODES}
           disabled={!sketchBox}
           onChange={(m) => {
@@ -390,7 +390,7 @@ function LayoutsTool() {
             const boxes = current.boxes.map((b, i) => {
               if (i !== sel) return b
               const {set: _was, ...rest} = b
-              return m === 'grid' ? rest : {...rest, set: m}
+              return {...rest, set: m}
             })
             dispatch({type: 'setEdit', index: s.selected, layout: {...current, boxes}})
           }}

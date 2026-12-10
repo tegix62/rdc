@@ -19,6 +19,13 @@ export function setSpots(mode: SetMode, ratios: number[], w: number, h: number):
   return {pct: got.spots.map((s) => ({i: s.i, x: (s.x / w) * 100, y: (s.y / h) * 100, w: (s.w / w) * 100, h: (s.h / h) * 100}))}
 }
 
+/** The plain grid's tiles as percentages of the box (a half percent of air round each), so it stays inside the box. */
+export function gridSpots(n: number): PostSpot[] {
+  const cols = gridCols(n)
+  const rows = Math.ceil(n / cols)
+  return Array.from({length: n}, (_, i) => ({i, x: (i % cols) * (100 / cols) + 0.5, y: Math.floor(i / cols) * (100 / rows) + 0.5, w: 100 / cols - 1, h: 100 / rows - 1}))
+}
+
 /** Columns of the plain grid and of the phone's fallback: 2 up to 6 pictures, 3 beyond. */
 export const gridCols = (n: number): number => (n <= 6 ? 2 : 3)
 
@@ -38,9 +45,12 @@ export function setCellHtml(style: string, mode: SetMode, tiles: SetTile[], w: n
   const spots = setSpots(mode, ok.map((t) => t.ratio), w, h)
   const fig = (t: SetTile, pos: string) =>
     `<figure class="layout-post__tile" style="${pos}--r:${num(Number.isFinite(t.ratio) && t.ratio > 0.1 && t.ratio < 10 ? t.ratio : 1)}"><img src="${esc(t.src)}" alt="${esc(t.alt)}" loading="lazy"></figure>`
+  /* the plain grid is placed like the other modes, inside the box: it never decides how tall the box is */
+  const cols = gridCols(ok.length)
+  const where = spots?.pct ?? gridSpots(ok.length)
   const inner = ok.map((t, i) => {
-    const q = spots?.pct.find((x) => x.i === i)
-    return fig(t, q ? `left:${num(q.x)}%;top:${num(q.y)}%;width:${num(q.w)}%;height:${num(q.h)}%;` : '')
+    const q = where.find((x) => x.i === i)!
+    return fig(t, `left:${num(q.x)}%;top:${num(q.y)}%;width:${num(q.w)}%;height:${num(q.h)}%;`)
   }).join('')
-  return `<div class="layout-post__cell layout-post__cell--set${spots ? '' : ' layout-post__cell--grid'}" data-set="${mode}" style="${esc(style)};--cols:${gridCols(ok.length)}">${inner}</div>`
+  return `<div class="layout-post__cell layout-post__cell--set" data-set="${esc(mode)}" style="${esc(style)};--cols:${cols}">${inner}</div>`
 }

@@ -453,6 +453,10 @@ check('picking a lattice clears the wall', (await page.getByText('Count the piec
   const before = await page.locator(`[data-pane] [data-box="${sk}"]`).innerHTML()
   await fmtRow.getByRole('button', {name: 'Cluster', exact: true}).click()
   check('Cluster is marked as the set of that box', (await fmtRow.getByRole('button', {name: 'Cluster', exact: true}).getAttribute('aria-pressed')) === 'true')
+  await fmtRow.getByRole('button', {name: 'Grid', exact: true}).click()
+  check('choosing Grid keeps the box in a post: Grid is marked, not cleared', (await fmtRow.getByRole('button', {name: 'Grid', exact: true}).getAttribute('aria-pressed')) === 'true')
+  await fmtRow.getByRole('button', {name: 'Cluster', exact: true}).click()
+  check('and so on back to Cluster', (await fmtRow.getByRole('button', {name: 'Cluster', exact: true}).getAttribute('aria-pressed')) === 'true')
   check('and the box is drawn differently', (await page.locator(`[data-pane] [data-box="${sk}"]`).innerHTML()) !== before)
 }
 

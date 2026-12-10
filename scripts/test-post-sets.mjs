@@ -106,7 +106,7 @@ const asSet = (c) => c.piece.kind === 'set'
   const css = (await Promise.all(parts.map((p) => readFile(path.join(root, 'src/styles', p), 'utf8')))).join('\n') + global.replace(/@import[^;]+;/g, '')
   const tile = (n, ratio) => ({src: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='${Math.round(100 * ratio)}' height='100'><rect width='100%' height='100%' fill='%23999'/></svg>`, alt: `t${n}`, ratio})
   const tiles = [1.5, 1, 0.75, 1.33].map((r, i) => tile(i, r))
-  const page = (w, mode) => `<!doctype html><html><head><style>${css}</style></head><body style="margin:0"><article class="blog-article blog-article--layout" style="width:${w}px;padding:0;margin:0"><div class="layout-post"><div class="layout-post__grid" style="--units:58">${S.setCellHtml('grid-column:1/span 38;grid-row:1/span 28', mode, tiles, 38, 28)}</div></div></article></body></html>`
+  const page = (w, mode, h = 28, ts = tiles) => `<!doctype html><html><head><style>${css}</style></head><body style="margin:0"><article class="blog-article blog-article--layout" style="width:${w}px;padding:0;margin:0"><div class="layout-post"><div class="layout-post__grid" style="--units:58">${S.setCellHtml(`grid-column:1/span 38;grid-row:1/span ${h}`, mode, ts, 38, h)}</div></div></article></body></html>`
   const browser = await pw.chromium.launch()
   for (const mode of ['cluster', 'gather', 'gatherL', 'grid']) {
     const tab = await browser.newPage({viewport: {width: 1300, height: 1200}})
@@ -124,6 +124,14 @@ const asSet = (c) => c.piece.kind === 'set'
     check(`${mode}: no two tiles overlap`, clear)
     check(`${mode}: pictures are shown whole, not cropped`, r.figs.every((f) => f.fit === 'contain'))
     if (process.env.SHOTS) await tab.screenshot({path: path.join(process.env.SHOTS, `set-${mode}.png`), clip: {x: 0, y: 0, width: 1104, height: 520}})
+    await tab.close()
+  }
+  /* a set never changes how tall its box is: the grid fallback used to stretch the rows */
+  for (const [mode, h, n] of [['grid', 28, 4], ['grid', 10, 6], ['gather', 6, 7], ['cluster', 28, 4]]) {
+    const tab = await browser.newPage({viewport: {width: 1300, height: 1600}})
+    await tab.setContent(page(1104, mode, h, Array.from({length: n}, (_, i) => tile(i, [1.5, 1, 0.75, 1.33, 1, 1.5, 1][i % 7]))))
+    const r = await tab.evaluate(() => { const c = document.querySelector('.layout-post__cell--set'); const g = document.querySelector('.layout-post__grid'); return {ch: c.getBoundingClientRect().height, gh: g.getBoundingClientRect().height, unit: g.getBoundingClientRect().width / 58} })
+    check(`${mode} ${n} tiles in a 38x${h} box: the cell is exactly as tall as the box`, Math.abs(r.ch - r.gh) < 1.5 && r.ch <= h * r.unit * 1.03 + 1 && r.ch >= h * r.unit * 0.97 - 1, `${r.ch.toFixed(0)} vs ${(h * r.unit).toFixed(0)} (grid ${r.gh.toFixed(0)})`)
     await tab.close()
   }
   const phone = await browser.newPage({viewport: {width: 390, height: 900}})

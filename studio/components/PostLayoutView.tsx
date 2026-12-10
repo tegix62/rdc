@@ -3,7 +3,7 @@ import type {CSSProperties} from 'react'
 import {useClient, useDocumentOperation} from 'sanity'
 import type {UserViewComponent} from 'sanity/structure'
 import {fitPostBaselines} from '../../src/lib/layout/postBaseline'
-import {setSpots, gridCols} from '../../src/lib/layout/postSet'
+import {setSpots, gridSpots} from '../../src/lib/layout/postSet'
 import {LAYOUT_PX, LAYOUT_TEXT_PX, parsePostLayout, pictureFit, pinTakes, placedBoxes, postCells} from '../../src/lib/layout/postFlow'
 import type {Cell, Piece} from '../../src/lib/layout/postFlow'
 import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
@@ -130,8 +130,8 @@ function SetTiles({piece, set, src}: {piece: Piece; set: NonNullable<Cell['set']
       {src(i) && <img src={src(i)!} alt="" style={{display: 'block', width: '100%', height: '100%', objectFit: 'contain'}} />}
     </div>
   )
-  if (spots) return <div data-set-tiles style={{position: 'relative', height: '100%'}}>{piece.items.map((i, k) => { const q = spots.pct.find((x) => x.i === k)!; return tile(i, k, {position: 'absolute', left: `${q.x}%`, top: `${q.y}%`, width: `${q.w}%`, height: `${q.h}%`}) })}</div>
-  return <div data-set-tiles style={{display: 'grid', gridTemplateColumns: `repeat(${gridCols(piece.items.length)}, minmax(0, 1fr))`, gap: 8, alignContent: 'start'}}>{piece.items.map((i, k) => tile(i, k, {aspectRatio: String(ratio(i))}))}</div>
+  const where = spots?.pct ?? gridSpots(piece.items.length)
+  return <div data-set-tiles style={{position: 'relative', height: '100%'}}>{piece.items.map((i, k) => { const q = where.find((x) => x.i === k)!; return tile(i, k, {position: 'absolute', left: `${q.x}%`, top: `${q.y}%`, width: `${q.w}%`, height: `${q.h}%`}) })}</div>
 }
 
 function Content({piece, opening, src, inline = false, set}: {piece: Piece; opening: boolean; src: (i: any) => string | null; inline?: boolean; set?: Cell['set']}) {

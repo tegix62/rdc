@@ -58,6 +58,10 @@ type Props = {
   /** the page shown large (an index into pages) */
   selected: number
   onSelect: (i: number) => void
+  /** something on the large page was clicked: its piece (the data-piece it draws) and the page's key */
+  onPiece?: (pieceKind: string, pageKey: string, blockId?: string) => void
+  /** the phone shows this update alone (the client's phone scrolls them all; the editor is about one) */
+  only?: number
   /** a thumbnail was dragged: pages[from] now goes before pages[to] (to = pages.length: last) */
   onMovePage?: (from: number, to: number) => void
 }
@@ -69,7 +73,7 @@ const RAIL = `.room-deck{padding-top:0!important}.room-deck .fr{cursor:pointer;m
 
 const typing = (t: EventTarget | null) => !!t && t instanceof Element && !!t.closest('input,textarea,select,[contenteditable="true"]')
 
-export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selected, onSelect, onMovePage}: Props) {
+export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selected, onSelect, onPiece, only, onMovePage}: Props) {
   const editRef = useRef<HandEdit | null | undefined>(edit)
   editRef.current = edit
   const nav = useRef({selected, n: pages.length, onSelect})
@@ -95,7 +99,7 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
 
   const deckHtml = phone ? null : renderPages(pages, ctx, {inert: true})
   if (phone) {
-    return <DeckFrame data="preview" html={`<div class="room-phone">${renderPhone(ctx)}</div>`} lines={lines} blob={blob} roomSlug={roomSlug} width={390} />
+    return <DeckFrame data="preview" html={`<div class="room-phone">${renderPhone(only == null ? ctx : {...ctx, updates: ctx.updates.filter((u) => u.number === only)})}</div>`} lines={lines} blob={blob} roomSlug={roomSlug} width={390} />
   }
   return (
     <div style={{display: 'flex', gap: 12, alignItems: 'flex-start'}}>
@@ -151,8 +155,8 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
           }} />
       </div>
       <div style={{flex: 1, minWidth: 0}}>
-        <DeckFrame data="preview" html={deckHtml!} lines={lines} blob={blob} roomSlug={roomSlug} width="100%" onKey={onKey}
-          css={sel ? `.room-deck .fr:not([data-key="${CSS.escape(sel.key)}"]){display:none}` : ''}
+        <DeckFrame data="preview" html={deckHtml!} lines={lines} blob={blob} roomSlug={roomSlug} width="100%" onKey={onKey} onPiece={onPiece}
+          css={`.room-deck .fr iframe{pointer-events:none}${sel ? `.room-deck .fr:not([data-key="${CSS.escape(sel.key)}"]){display:none}` : ''}`}
           draw={(doc) => { if (edit && sel && edit.key === sel.key) drawHandles(doc, sel, editRef) }} />
       </div>
     </div>
@@ -160,9 +164,9 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
 }
 
 /** One iframe with the room's stylesheet, drawn with the given html; pictures behind the admin login are fetched as the Studio. */
-function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, draw, onKey}: {
+function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, draw, onKey, onPiece}: {
   data: 'preview' | 'rail'; title?: string; html: string; lines: boolean; blob: Props['blob']; roomSlug: string; css?: string; width: number | string
-  draw?: (doc: Document) => void; onKey?: (e: KeyboardEvent) => void
+  draw?: (doc: Document) => void; onKey?: (e: KeyboardEvent) => void; onPiece?: (pieceKind: string, pageKey: string, blockId?: string) => void
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
@@ -201,6 +205,25 @@ function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, d
     doc.addEventListener('keydown', onKey)
     return () => doc.removeEventListener('keydown', onKey)
   }, [ready, onKey])
+
+  // a click on a piece of the page goes to the block behind it
+  const pieceRef = useRef(onPiece)
+  pieceRef.current = onPiece
+  useEffect(() => {
+    const doc = frame.current?.contentDocument
+    if (!ready || !doc || !onPiece) return
+    const click = (e: MouseEvent) => {
+      // an overlay (the drag handles) may sit over the piece: look through to what is under the pointer
+      const under = doc.elementsFromPoint(e.clientX, e.clientY) as HTMLElement[]
+      const box = under.find((x) => x.dataset?.block) // a hand page's box already names its block
+      const piece = under.find((x) => x.dataset?.piece)
+      const fr = (piece ?? box)?.closest<HTMLElement>('section.fr') ?? under.find((x) => x.matches?.('section.fr'))
+      if (box) pieceRef.current?.('', fr?.dataset.key ?? '', box.dataset.block)
+      else if (piece && fr) pieceRef.current?.(piece.dataset.piece!, fr.dataset.key!)
+    }
+    doc.addEventListener('click', click)
+    return () => doc.removeEventListener('click', click)
+  }, [ready, !!onPiece])
 
   // the room's width decides its type size: fit again whenever it changes
   useEffect(() => {
@@ -255,6 +278,7 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
     el.innerHTML = `<span class="nm">${(e.name(b.block) || '').replace(/</g, '&lt;')}${piece?.continues ? ' · continues' : ''}</span>` +
       ['left', 'right', 'top', 'bottom', 'tl', 'tr', 'bl', 'br'].map((h) => `<i class="hd" data-h="${h}"></i>`).join('')
     el.dataset.type = spec?.type ?? ''
+    if (b.block) el.dataset.block = b.block
     el.addEventListener('pointerdown', (ev) => {
       if (ev.button) return
       ev.preventDefault()

@@ -104,6 +104,16 @@ await page.getByLabel('Loom link').press('Enter')
 await settle(900)
 check('a Loom link appears in the preview', (await rail.locator('[data-piece="video"]').count()) === 1 && !!(await upd()).loom_item_id)
 
+// Clicking a piece of the page goes to its block in the form
+{
+  await rail.locator('section.fr:has([data-piece="video"])').first().click(); await settle(500)
+  const btn = page.locator('[data-block][data-type="video"] [data-open]')
+  if ((await btn.textContent()) === 'Close') { await btn.click(); await settle(200) }
+  check('the video block is closed before the click', (await btn.textContent()) === 'Wording')
+  await page.frameLocator('iframe[data-preview]').locator('[data-piece="video"]').first().click({position: {x: 4, y: 4}, force: true}); await settle(500)
+  check('clicking the video on the page opens its block in the form', (await btn.textContent()) === 'Close')
+}
+
 // Dragging a thumbnail reorders the pages: the page's blocks move as one
 {
   const order = () => rail.locator('section.fr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key') + ':' + (e.textContent || '').replace(/\s+/g, ' ').slice(0, 60)))

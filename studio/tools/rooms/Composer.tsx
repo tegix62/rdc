@@ -11,6 +11,9 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {Box, Button, Flex, Select, Stack, Text, TextInput} from '@sanity/ui'
 import {defaultOrder, parseBlocks, REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
+import {Choice} from '../ControlStrip'
+import {fromDeckFormat, toDeckFormat} from '../../../src/lib/layout/formats'
+import type {ScreenFormat} from '../../../src/lib/layout/formats'
 import {tryAnother as dealAnother} from '../../../src/lib/layout/tryAnother'
 import {compose, composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx, type View} from '../../../src/lib/rooms/deck/fromView'
@@ -508,9 +511,15 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       {/* the preview */}
       <Box flex={1} style={{minWidth: 0, overflow: 'auto', background: '#eee'}}>
         <Flex gap={2} padding={2} wrap="wrap" align="center" style={{position: 'sticky', top: 0, zIndex: 2, background: '#fff', borderBottom: '1px solid #ddd'}}>
-          <Button fontSize={1} padding={2} mode={!phone && fmt === 'wide' ? 'default' : 'ghost'} text="16:9" title="Desktop screens: where pages are laid out and hand-edited" onClick={() => { setPhone(false); setFmt('wide') }} />
-          <Button fontSize={1} padding={2} mode={!phone && fmt === 'standard' ? 'default' : 'ghost'} text="3:2" title="The same pages on a taller screen (laptops, tablets, a window that is not full screen)" onClick={() => { setPhone(false); setFmt('standard') }} />
-          <Button fontSize={1} padding={2} mode={phone ? 'default' : 'ghost'} text="Phone" onClick={() => setPhone(true)} />
+          <Choice<string>
+            value={phone ? 'phone' : fromDeckFormat(fmt)}
+            options={[
+              {id: '16:9', label: '16:9', title: 'Desktop screens: where pages are laid out and hand-edited'},
+              {id: '3:2', label: '3:2', title: 'The same pages on a taller screen (laptops, tablets, a window that is not full screen)'},
+              {id: 'phone', label: 'Phone'},
+            ]}
+            onChange={(f) => { if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)) } }}
+          />
           {!phone && fmt === 'standard' && <Text size={0} muted>Same layout on taller rows. Edit boxes on 16:9.</Text>}
           <Button fontSize={1} padding={2} mode={lines ? 'default' : 'ghost'} text="Lines" aria-pressed={lines} onClick={() => setLines(!lines)} />
           <Button data-wide fontSize={1} padding={2} mode={wide ? 'default' : 'ghost'} text={wide ? 'Show the form' : 'Wide pages'} aria-pressed={wide} title="Hide the form so the pages get the whole width: room for the grid" onClick={() => setWide(!wide)} />

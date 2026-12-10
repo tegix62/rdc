@@ -22,6 +22,11 @@ import {BUILT_IN, LATTICES, buildLattice, cleanLatticeSpec} from '../../src/lib/
 import {calibrate, fitBaselines, placeBaselineGuides} from '../../src/lib/layout/baseline'
 import {LatticeEditor} from './LatticeEditor'
 import {Cell, PAPER, btn, label, row} from './ui'
+import {Choice, Stepper} from './ControlStrip'
+import {SET_MODES} from '../../src/lib/layout/sets'
+import type {SetMode} from '../../src/lib/layout/sets'
+import {FRAME_W, SCREEN_FORMATS} from '../../src/lib/layout/formats'
+import type {ScreenFormat} from '../../src/lib/layout/formats'
 import {measureFromDom} from '../lib/measureDom'
 import {needsConfirm} from '../lib/postLayoutOps'
 import {INK, GREY, OWN_PLACEHOLDER, TYPE_ROLES, cleanOwnStyles, cleanTypeStyle, renderLayout, typeStyles} from '../../src/lib/layout/render'
@@ -127,6 +132,7 @@ function LayoutsTool() {
     return widths.indexOf(Math.min(...widths))
   }
   const [sel, setSel] = useState<number | null>(null)
+  const sketchBox = sel !== null && current?.boxes[sel]?.kind === 'sketches' ? current.boxes[sel] : null
   const drag = useRef<{mode: 'move' | Edge | Corner; x: number; y: number; base: Layout; index: number; wall: number; moved: boolean} | null>(null)
   const offsetRef = useRef<{key: string; offset: number} | null>(null)
   const sx = s.view.mirror ? -1 : 1 // a mirrored view reads the pointer backwards
@@ -342,12 +348,7 @@ function LayoutsTool() {
         <button style={{...btn(), marginRight: 14}} onClick={() => { dispatch({type: 'setInventory', inventory: {head: 1, text: 3, image: 6, video: 1, sketches: 0}}); dispatch({type: 'setLattice', id: 'room'}) }}>Room set</button>
         <button style={{...btn(), marginRight: 14}} onClick={() => { dispatch({type: 'setInventory', inventory: {head: 1, text: 4, image: 5, video: 0, sketches: 0}}); dispatch({type: 'setLattice', id: 'post'}) }}>Post set</button>
         {KINDS.map(({kind, label: l}) => (
-          <span key={kind} style={{display: 'inline-flex', alignItems: 'center', marginRight: 14}}>
-            <span style={{marginRight: 4}}>{l}</span>
-            <button style={btn(false, s.inventory[kind] === 0)} onClick={() => dispatch({type: 'step', kind, delta: -1})}>-</button>
-            <span style={{border: `1px solid ${INK}`, padding: '2px 6px', minWidth: 22, textAlign: 'center', marginRight: -1}}>{s.inventory[kind]}</span>
-            <button style={btn()} onClick={() => dispatch({type: 'step', kind, delta: 1})}>+</button>
-          </span>
+          <Stepper key={kind} label={l} value={s.inventory[kind]} onChange={(n) => dispatch({type: 'step', kind, delta: n - s.inventory[kind]})} />
         ))}
       </div>
       <div style={row}>
@@ -365,6 +366,35 @@ function LayoutsTool() {
         <input type="range" min={0} max={100} value={Math.round(s.loose * 100)} onChange={(e) => dispatch({type: 'setLoose', value: Number(e.target.value) / 100})} />
         <span style={{width: 28, marginLeft: 6}}>{Math.round(s.loose * 100)}</span>
         <button style={{...btn(true), marginLeft: 24}} onClick={deal}>Deal</button>
+      </div>
+
+      <div data-format-row style={row}>
+        <span style={label}>Format</span>
+        <Choice<string>
+          value={current ? (current.format ?? 'any') : null}
+          options={[...(Object.keys(SCREEN_FORMATS) as ScreenFormat[]).map((f) => ({id: f as string, label: SCREEN_FORMATS[f].label, title: `Draw for a ${SCREEN_FORMATS[f].label} screen`})), {id: 'any', label: 'Any', title: 'No screen shape'}]}
+          disabled={!current || s.frame > 0}
+          onChange={(f) => {
+            if (!current) return
+            const {format: _was, ...rest} = current
+            dispatch({type: 'setEdit', index: s.selected, layout: f === 'any' ? (rest as Layout) : {...rest, format: f as ScreenFormat}})
+          }}
+        />
+        <span style={{...label, marginLeft: 24, width: 44}}>Sets</span>
+        <Choice<SetMode>
+          value={sketchBox ? (sketchBox.set ?? 'grid') : null}
+          options={SET_MODES}
+          disabled={!sketchBox}
+          onChange={(m) => {
+            if (!current || sel === null) return
+            const boxes = current.boxes.map((b, i) => {
+              if (i !== sel) return b
+              const {set: _was, ...rest} = b
+              return m === 'grid' ? rest : {...rest, set: m}
+            })
+            dispatch({type: 'setEdit', index: s.selected, layout: {...current, boxes}})
+          }}
+        />
       </div>
 
       {latOpen && <LatticeEditor base={lattice} saved={Object.values(s.custom)} onSave={saveLattice} onDelete={deleteLattice} />}
@@ -511,6 +541,7 @@ function LayoutsTool() {
                 )}
                 {(
                   <div style={{position: 'absolute', left: 1 + lattice.unitPx, top: 1 + lattice.unitPx, width: lattice.widthUnits * lattice.unitPx, height: current.heightUnits * lattice.unitPx, transform: `scale(${sx},${sy})`}}>
+                    {current.format && <div data-screen-line={current.format} style={{position: 'absolute', left: 0, width: '100%', top: Math.round((lattice.widthUnits * SCREEN_FORMATS[current.format].frameH) / FRAME_W) * lattice.unitPx, borderTop: `1px solid ${INK}`, pointerEvents: 'none'}} />}
                     {current.boxes.map((b, i) => {
                       const u = lattice.unitPx
                       const on = sel === i

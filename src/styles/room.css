@@ -20,6 +20,8 @@ html.room-locked { overflow: hidden; }
 .room-toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 5000; background: var(--color-ink); color: #fff; font: 500 13px var(--font-heading); padding: 9px 13px; }
 
 /* ---- THE DESKTOP DECK: pages stacked downward, each 62 x 35 units --------------------------- */
+/* the site's <main class=wrap> caps width and pads the sides; a room's pages go to the screen's edges */
+.wrap:has(> .room) { max-width: none; padding-inline: 0; }
 .room-deck { display: grid; gap: 0; justify-items: stretch; padding: 0; overflow-x: clip; } /* full bleed: pages meet the screen's edges and each other (Chris, 2026-12-10); the 1px side borders sit just off-screen */
 .fr {
   /* as big as the screen allows: full width, or full height on a wide screen (Chris, 2026-12-09) */

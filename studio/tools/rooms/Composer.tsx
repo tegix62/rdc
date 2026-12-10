@@ -407,12 +407,14 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   }
   const tryAnother = () => {
     if (!cur) return
-    const was = renderPages([cur], ctx, {inert: true})
+    // what shows: where everything sits (a redeal that moves nothing is not another layout)
+    const looks = (html: string) => (html.match(/style="[^"]*"/g) ?? []).join('|')
+    const was = looks(renderPages([cur], ctx, {inert: true}))
     const last = ctx.updates[ctx.updates.length - 1]?.number === me.number
     for (let i = 0; i < 16; i++) {
       const next = reshape(layout, cur.key, rand)
       const page = compose(me, ctx.room, me.settings, next, {last}).find((p) => p.key === cur.key)
-      if (page && renderPages([page], ctx, {inert: true}) !== was) { setOnlyOne(null); steer(next); return }
+      if (page && looks(renderPages([page], ctx, {inert: true})) !== was) { setOnlyOne(null); steer(next); return }
     }
     setOnlyOne(cur.key)
   }

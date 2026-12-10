@@ -75,6 +75,8 @@ const head = `<title>Rooms Demo</title>
 }
 html, body { margin: 0; background: #fff; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 2001; background: #1a1a1a; }
+/* the site\'s own <main class=wrap> (src/styles/parts/02-site-chrome.css): the room must get past it */
+.wrap { max-width: 72rem; margin: 0 auto; padding-inline: 1.5rem; }
 #bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 2000; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px max(16px, env(safe-area-inset-left)); background: #1a1a1a; color: #fff; font: 500 12px/1 var(--font-heading); }
 #bar b { font-weight: 600; margin-right: 4px; }
 #bar .seg { display: flex; flex-wrap: wrap; border: 1px solid #555; }
@@ -95,7 +97,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 ${css}
 </style>`
 const body = `<div id="bar"></div>
-<main id="client"></main>
+<main id="client" class="wrap"></main>
 <div id="studio" hidden></div>
 <div id="demo-toast" role="status" hidden></div>
 <script>${js}</script>`

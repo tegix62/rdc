@@ -534,6 +534,26 @@ check('under 3px is a click, not a drag', (await patches()) === 0)
   check('a layout from the picker shows no note', (await page.locator('[data-deal-note]').count()) === 0)
 }
 
+/* a sketches box with a set: its pictures drawn in the box, not draggable and not a drop target */
+{
+  const withSet = {...layout, heightUnits: layout.heightUnits + 22, boxes: [...layout.boxes, {kind: 'sketches', x: 0, y: layout.heightUnits + 2, w: 38, h: 18, layer: 0, cols: 1, tiles: 2, set: 'cluster'}]}
+  const setIndex = withSet.boxes.length - 1
+  await resetTo(L.serializeLayout(withSet))
+  await toContent()
+  const setCell = `[data-cell][data-index="${setIndex}"]`
+  check('a post set is drawn in its box: one tile per picture it took', (await page.locator(`${setCell} [data-tile]`).count()) === 2, String(await page.locator(`${setCell} [data-tile]`).count()))
+  const tilesInside = await page.evaluate((sel) => { const c = document.querySelector(sel).getBoundingClientRect(); return [...document.querySelectorAll(sel + ' [data-tile]')].every((t) => { const r = t.getBoundingClientRect(); return r.left >= c.left - 1 && r.top >= c.top - 1 && r.right <= c.right + 1 && r.bottom <= c.bottom + 1 }) }, setCell)
+  check('every tile is inside the set box', tilesInside)
+  const before = await patches()
+  await dragTo(await pointOn(`${setCell} [data-grip]`), await pointOn(cellSel({index: layout.boxes.findIndex((b) => b.kind === 'image')})))
+  await frame()
+  check('a set cannot be dragged onto a picture box', (await patches()) === before)
+  const pic = layout.boxes.findIndex((b) => b.kind === 'image')
+  await dragTo(await pointOn(`[data-cell][data-index="${pic}"] [data-grip]`), await pointOn(setCell))
+  await frame()
+  check('nothing can be dropped on a set', (await patches()) === before)
+}
+
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 
 await browser.close()

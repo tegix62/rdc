@@ -3,6 +3,7 @@ import type {CSSProperties} from 'react'
 import {useClient, useDocumentOperation} from 'sanity'
 import type {UserViewComponent} from 'sanity/structure'
 import {fitPostBaselines} from '../../src/lib/layout/postBaseline'
+import {setSpots, gridCols} from '../../src/lib/layout/postSet'
 import {LAYOUT_PX, LAYOUT_TEXT_PX, parsePostLayout, pictureFit, pinTakes, placedBoxes, postCells} from '../../src/lib/layout/postFlow'
 import type {Cell, Piece} from '../../src/lib/layout/postFlow'
 import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
@@ -120,8 +121,22 @@ function Picture({item, src, inline = false}: {item: any; src: string | null; in
   return <div style={wrap}>{src && <img src={src} alt="" style={fill} />}</div>
 }
 
-function Content({piece, opening, src, inline = false}: {piece: Piece; opening: boolean; src: (i: any) => string | null; inline?: boolean}) {
+/* A sketches box's pictures at their own shapes, as the page draws them (setSpots), or the plain grid. */
+function SetTiles({piece, set, src}: {piece: Piece; set: NonNullable<Cell['set']>; src: (i: any) => string | null}) {
+  const ratio = (i: any) => { const d = typeof i?.asset?._ref === 'string' ? /-(\d+)x(\d+)-[a-z0-9]+$/.exec(i.asset._ref) : null; return d ? Number(d[1]) / Number(d[2]) : 1 }
+  const spots = setSpots(set.mode, piece.items.map(ratio), set.w, set.h)
+  const tile = (i: any, k: number, pos: CSSProperties) => (
+    <div key={k} data-tile style={{background: GREY, boxSizing: 'border-box', ...pos}}>
+      {src(i) && <img src={src(i)!} alt="" style={{display: 'block', width: '100%', height: '100%', objectFit: 'contain'}} />}
+    </div>
+  )
+  if (spots) return <div data-set-tiles style={{position: 'relative', height: '100%'}}>{piece.items.map((i, k) => { const q = spots.pct.find((x) => x.i === k)!; return tile(i, k, {position: 'absolute', left: `${q.x}%`, top: `${q.y}%`, width: `${q.w}%`, height: `${q.h}%`}) })}</div>
+  return <div data-set-tiles style={{display: 'grid', gridTemplateColumns: `repeat(${gridCols(piece.items.length)}, minmax(0, 1fr))`, gap: 8, alignContent: 'start'}}>{piece.items.map((i, k) => tile(i, k, {aspectRatio: String(ratio(i))}))}</div>
+}
+
+function Content({piece, opening, src, inline = false, set}: {piece: Piece; opening: boolean; src: (i: any) => string | null; inline?: boolean; set?: Cell['set']}) {
   const first = piece.items[0]
+  if (piece.kind === 'set' && set) return <SetTiles piece={piece} set={set} src={src} />
   if (first?._type === 'image') return <Picture item={first} src={src(first)} inline={inline} />
   if (piece.items.every((i) => i?._type === 'block')) return <Words items={piece.items} opening={opening} />
   return <div style={boxLabel}>{first?._type ?? 'block'}</div>
@@ -394,6 +409,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const beginContent = (e: React.PointerEvent, c: Cell) => {
     if (!layout) return
     e.preventDefault()
+    if (c.piece.kind === 'set') return // a set is moved as a box, not by its pictures
     const first = c.piece.items[0]
     const isText = first?._type === 'block'
     const items: any[] = Array.isArray(body) ? body : []
@@ -426,6 +442,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
       }
       const target = hit.cell
       if (!target || target === c) return
+      if (target.piece.kind === 'set') return // a set holds a run of pictures; nothing is dropped on it
       const targetIsText = target.piece.items[0]?._type === 'block'
       if (targetIsText !== isText) return // text goes to text boxes, everything else to the others
       const base = ensureIds(bakeView(layout))
@@ -541,7 +558,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
               style={{...css(c.style), position: 'relative', minWidth: 0, cursor: mode === 'content' ? 'grab' : 'move', userSelect: 'none', touchAction: mode === 'boxes' && selected === c.index ? 'none' : undefined, outline: selected === c.index || (ghost && ghost.over === c.index) ? `1px solid ${INK}` : mode === 'boxes' ? `1px solid ${GREY}` : undefined, outlineOffset: -1}}
               {...(ghost && ghost.over === c.index ? {'data-drop': ''} : {})}
             >
-              <Content piece={c.piece} opening={c === firstText} src={src} />
+              <Content piece={c.piece} opening={c === firstText} src={src} set={c.set} />
               {isPinned(c) && <div data-pinned style={{position: 'absolute', left: 0, top: 0, width: 8, height: 8, background: INK, zIndex: 2}} />}
               {mode === 'content' && ( // top-left, on screen however far a zoomed layout is panned; black when pinned, over the pin mark
                 <div data-grip onPointerDown={(e) => { e.stopPropagation(); beginContent(e, c) }} style={{position: 'absolute', left: 0, top: 0, width: fingers ? 36 : 24, height: fingers ? 36 : 24, boxSizing: 'border-box', border: `1px solid ${INK}`, background: isPinned(c) ? INK : PAPER, color: isPinned(c) ? PAPER : INK, font: '14px/22px sans-serif', textAlign: 'center', touchAction: 'none', cursor: 'grab', zIndex: 3}}>≡</div>

@@ -245,6 +245,7 @@ jobs:
       - run: node scripts/test-layout-formats.mjs
       - run: node scripts/test-layout-try.mjs
       - run: node scripts/test-post-sets.mjs
+      - run: node scripts/test-layout-section.mjs
       - run: node scripts/test-gather-rows.mjs
       - run: node scripts/test-rooms-deck-boxes.mjs
       - run: node scripts/test-rooms-access.mjs

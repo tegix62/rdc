@@ -128,6 +128,7 @@ export default defineType({
         {type: 'achievementsSection'},
         {type: 'aestheticRangeSection'},
         {type: 'gatherSection'},
+        {type: 'layoutSection'},
       ],
     }),
   ],

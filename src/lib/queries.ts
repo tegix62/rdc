@@ -40,7 +40,8 @@ const SECTIONS = `sections[]{
   ...,
   ${VIDEO_FILES},
   items[]{ ..., ${VIDEO_FILES} },
-  pieces[]->{ ${GATHER_PIECE} }
+  pieces[]->{ ${GATHER_PIECE} },
+  layout->{ spec }
 }`;
 
 export function getPage(slug: string) {

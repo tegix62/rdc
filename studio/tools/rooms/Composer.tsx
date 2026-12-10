@@ -18,7 +18,7 @@ import {renderPages} from '../../../src/lib/rooms/deck/render'
 import {deal, giveBackPage, isDealtKey, layoutOf, newHandKey, reshape, setHandPage, takeOverPage, toggleLock} from '../../../src/lib/rooms/deck/steer'
 import {movePage} from '../../../src/lib/rooms/deck/movePage'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
-import type {Layout} from '../../../src/lib/rooms/deckData'
+import type {DeckSettings, Layout} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
 import {Preview, type HandEdit} from './Preview'
 import {HandEditor, blockLabel} from './HandEditor'
@@ -50,7 +50,7 @@ type UpdateRow = Record<string, any> & {id: number; number: number; phase_id: nu
 type Setup = {id: string; name: string; blocks: BlockSpec[]; hand?: Layout['hand']}
 
 /** What Chris can change in an update. */
-type Fields = {blocks: BlockSpec[]; words: string; next: string; dateLabel: string; layout: Layout | null; setSource: 'items' | 'board'}
+type Fields = {blocks: BlockSpec[]; words: string; next: string; dateLabel: string; layout: Layout | null; setSource: 'items' | 'board'; /** this update's look where it differs from the room's: grid, inside a set */ settings: Partial<DeckSettings>}
 
 /** Changes to a published update, kept while Chris looks at another page of the tool. */
 const KEY = (id: number) => `rooms.waiting.${id}`
@@ -71,6 +71,7 @@ const toRow = (p: Partial<Fields>): Record<string, unknown> => {
   if ('dateLabel' in p) o.date_label = p.dateLabel
   if ('layout' in p) o.layout_json = p.layout ? JSON.stringify(p.layout) : '{}'
   if ('setSource' in p) o.set_source = p.setSource
+  if ('settings' in p) o.settings_json = JSON.stringify(p.settings ?? {})
   return o
 }
 
@@ -111,7 +112,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       dateLabel: u.date_label ?? '',
       layout: null,
       setSource: u.set_source === 'board' ? 'board' : 'items',
+      settings: {},
     }
+    try { const st = u.settings_json ? JSON.parse(u.settings_json) : {}; if (st && typeof st === 'object') base.settings = st } catch { /* the room's look */ }
     try {
       base.layout = u.layout_json && u.layout_json !== '{}' ? JSON.parse(u.layout_json) : null
     } catch { /* an unreadable layout deals afresh */ }
@@ -186,8 +189,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       blocks: d.blocks,
       layout: d.layout,
       setSource: d.setSource,
+      settings: {...(view?.updates?.find((x) => x.number === upd.number)?.settings ?? {}), ...d.settings},
     } as {number: number} & Partial<DeckUpdate>
-  }, [d, upd])
+  }, [d, upd, view])
 
   const ctx = useMemo(() => (view && deckDraft ? previewCtx(view, {draft: deckDraft, picks: picks || undefined, base: `/for/${full?.room.slug ?? ''}`}) : null), [view, deckDraft, picks, full])
   const pages = useMemo(() => (ctx && upd ? composeRoom(ctx.room, ctx.updates).filter((p) => p.update === upd.number) : []), [ctx, upd])
@@ -491,6 +495,16 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           <Button data-wide fontSize={1} padding={2} mode={wide ? 'default' : 'ghost'} text={wide ? 'Show the form' : 'Wide pages'} aria-pressed={wide} title="Hide the form so the pages get the whole width: room for the grid" onClick={() => setWide(!wide)} />
           <Box flex={1} />
           {wide && (!published || dirty) && <Button tone="primary" fontSize={1} padding={2} text={published ? 'Send changes' : 'Send to client'} onClick={publish} />}
+          <Select fontSize={1} padding={2} aria-label="Grid" title="The grid this update is laid out on" value={me.settings.lattice} onChange={(e) => commit({settings: {...d.settings, lattice: e.currentTarget.value as DeckSettings['lattice']}})} style={{width: 'auto'}}>
+            <option value="six">Grid: six columns</option>
+            <option value="rail">Grid: rail</option>
+          </Select>
+          <Select fontSize={1} padding={2} aria-label="Inside a set" title="How a set of sketches is laid out on its page" value={me.settings.inside} onChange={(e) => commit({settings: {...d.settings, inside: e.currentTarget.value as DeckSettings['inside']}})} style={{width: 'auto'}}>
+            <option value="dealt">Sets: dealt</option>
+            <option value="grid">Sets: grid</option>
+            <option value="cluster">Sets: cluster</option>
+            <option value="gather">Sets: gather</option>
+          </Select>
           <Button fontSize={1} padding={2} mode="ghost" text="Shuffle all layouts" title="Deals every page afresh; pages you kept or made by hand stay" onClick={() => steer(deal(layout, rand))} />
         </Flex>
         {!phone && cur && (

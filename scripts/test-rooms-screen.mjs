@@ -148,6 +148,19 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
     check('a real mouse drag from a thumbnail to the foot of the rail starts, passes over and drops there', ['dragstart', 'dragover', 'drop'].every((t) => log.includes(t)), JSON.stringify([hit, log, before, after]))
   }
 }
+// the grid and what happens inside a set are chosen for this update, right beside the preview
+{
+  const bar = page.locator('[data-composer]')
+  await bar.getByLabel('Grid', {exact: true}).selectOption('rail')
+  await bar.getByLabel('Inside a set', {exact: true}).selectOption('cluster')
+  await settle(1200)
+  const saved = JSON.parse((await upd()).settings_json || '{}')
+  check('Grid and Sets menus save for this update', saved.lattice === 'rail' && saved.inside === 'cluster', JSON.stringify(saved))
+  check('and the menus show them', (await bar.getByLabel('Grid', {exact: true}).inputValue()) === 'rail')
+  await bar.getByLabel('Grid', {exact: true}).selectOption('six')
+  await bar.getByLabel('Inside a set', {exact: true}).selectOption('dealt')
+  await settle(900)
+}
 // Wide pages: the form steps aside so the grid has room
 {
   const wOf = () => page.locator('iframe[data-preview]').evaluate((e) => e.getBoundingClientRect().width).catch(() => 0)

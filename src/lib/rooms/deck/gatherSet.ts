@@ -69,6 +69,24 @@ export function gatherFit(tiles: {ratio: number}[], w: number, h: number, gap: n
   return {take: lo, spots: got.spots};
 }
 
+/**
+  The portfolio gather's opened look in a region: the first sketch large on one side (about 45% of the width, no
+  taller than the region), the next ones in the gather's rows filling the rest of the width edge to edge. One sketch,
+  or a side that cannot hold a row, falls back to the plain rows.
+*/
+export function gatherLeadFit(tiles: {ratio: number}[], w: number, h: number, gap: number, side: 'left' | 'right', strict = true): {take: number; spots: Spot[]} | null {
+  if (tiles.length < 2 || w <= 0 || h <= 0) return gatherFit(tiles, w, h, gap, strict);
+  const pad = gap / 2;
+  const r0 = tiles[0].ratio > 0 && Number.isFinite(tiles[0].ratio) ? tiles[0].ratio : 1;
+  const lw = Math.min(w * 0.45, h * r0);
+  const lh = lw / r0;
+  const rest = gatherFit(tiles.slice(1), w - lw, h, gap, strict);
+  if (!rest) return gatherFit(tiles, w, h, gap, strict);
+  const dx = side === 'left' ? lw : 0;
+  const lead: Spot = {i: 0, x: (side === 'left' ? 0 : w - lw) + pad, y: pad, w: lw - 2 * pad, h: lh - 2 * pad};
+  return {take: 1 + rest.take, spots: [lead, ...rest.spots.map((q) => ({...q, i: q.i + 1, x: q.x + dx}))]};
+}
+
 /** The phone's tallest lone sketch, in units of its 28-unit column. */
 const PHONE_MAX_H = 36;
 /** On the phone a row is never shorter than this, and no sketch narrower than PHONE_MIN_W, while it can be split. */

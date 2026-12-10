@@ -9,7 +9,12 @@
 */
 import type {DeckSettings, HandPage, Layout} from '../deckData.ts';
 import {FIELD, LATTICES, rect, bodyW, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
-import {gatherFit} from './gatherSet.ts';
+import {gatherFit, gatherLeadFit} from './gatherSet.ts';
+
+/** How a set is laid out: gatherL and gatherR are the gather with its first sketch large on that side (Fit.mode stays 'gather'). */
+type SetMode = 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR';
+const isGather = (m: SetMode) => m === 'gather' || m === 'gatherL' || m === 'gatherR';
+const gatherOf = (m: SetMode, t: Tile[], w: number, h: number, strict: boolean) => (m === 'gatherL' ? gatherLeadFit(t, w, h, 0.8, 'left', strict) : m === 'gatherR' ? gatherLeadFit(t, w, h, 0.8, 'right', strict) : gatherFit(t, w, h, 0.8, strict));
 import {wordsOnCover, type BlockSpec} from './blocks.ts';
 import type {Cover, DecisionGroup, DeckRoom, DeckUpdate, Fit, Page, PieceKind, Placed, Region, Tile} from './types.ts';
 
@@ -163,14 +168,14 @@ function need(e: Entry, R: Region, c: Ctx): Fit | null {
 /** gatherFit answers for the compose in progress (reset at the start of each). */
 let gcache = new Map<string, ReturnType<typeof gatherFit>>();
 
-function setFit(R: Region, left: number, mode: 'grid' | 'cluster' | 'gather', lattice: LatticeName, rest: Tile[] = [], strict = true): Fit | null {
+function setFit(R: Region, left: number, mode: SetMode, lattice: LatticeName, rest: Tile[] = [], strict = true): Fit | null {
   if (R.w < 8) return null;
-  if (mode === 'gather') {
+  if (isGather(mode)) {
     // the dealer tries the same region sizes many times over: one answer per size and place in the set
-    const key = `${rest.length}:${left}:${bodyW(R)}:${R.h}:${strict}`;
-    if (!gcache.has(key)) gcache.set(key, gatherFit(rest.slice(0, left), bodyW(R), R.h, 0.8, strict));
+    const key = `${mode}:${rest.length}:${left}:${bodyW(R)}:${R.h}:${strict}`;
+    if (!gcache.has(key)) gcache.set(key, gatherOf(mode, rest.slice(0, left), bodyW(R), R.h, strict));
     const g = gcache.get(key)!;
-    return g ? {cap: g.take, take: g.take, mode, spots: g.spots} : null;
+    return g ? {cap: g.take, take: g.take, mode: 'gather', spots: g.spots} : null;
   }
   const {cols: c, groups: gs} = LATTICES[lattice];
   const cols: {s: number; w: number}[] = [];
@@ -292,11 +297,11 @@ const handRegion = (x: number, y: number, w: number, h: number): Region => ({x: 
 const halfUp = (v: number) => Math.ceil(v * 2) / 2;
 
 /** A sketch set in a hand box: whatever mode is chosen, as many as fit; take 0 when the box is too small for one. */
-function handSetFit(R: Region, tiles: Tile[], mode: 'grid' | 'cluster' | 'gather', lattice: LatticeName): Fit {
+function handSetFit(R: Region, tiles: Tile[], mode: SetMode, lattice: LatticeName): Fit {
   const left = tiles.length;
-  if (mode === 'gather') {
-    const g = gatherFit(tiles, bodyW(R), R.h, 0.8, false);
-    if (g) return {cap: g.take, take: g.take, mode, spots: g.spots};
+  if (isGather(mode)) {
+    const g = gatherOf(mode, tiles, bodyW(R), R.h, false);
+    if (g) return {cap: g.take, take: g.take, mode: 'gather', spots: g.spots};
     mode = 'cluster';
   }
   if (mode === 'cluster') {
@@ -463,7 +468,7 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
 
   const entries = kinds;
   const biOf = new Map<Page, number>(); // the last block of the running order each dealt page holds
-  const mode: 'grid' | 'cluster' | 'gather' =
+  const mode: SetMode =
     settings.inside !== 'dealt' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(rng(seedFor(layout, n, `${n}:mode`)), ['grid', 'grid', 'cluster'] as const);
   const pending = entries.filter((e) => e.kind !== 'set');
   let left = !blocks || blocks.some((b) => b.type === 'set') ? dealtTiles.length : 0;
@@ -526,7 +531,7 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
       const R = rect(lat, 0, ng - 1, 0, 2);
       const head = pending[0];
       if (left > 0 && (!head || head.ord > setOrd)) {
-        placed = [{kind: 'set', R, fit: setFit(R, left, mode, lat, dealtTiles.slice(from)) || (mode === 'gather' ? setFit(R, left, mode, lat, dealtTiles.slice(from), false) : null) || setFit(R, left, 'cluster', lat) || {cap: left, take: left, mode: 'cluster'}, from}];
+        placed = [{kind: 'set', R, fit: setFit(R, left, mode, lat, dealtTiles.slice(from)) || (isGather(mode) ? setFit(R, left, mode, lat, dealtTiles.slice(from), false) : null) || setFit(R, left, 'cluster', lat) || {cap: left, take: left, mode: 'cluster'}, from}];
       } else {
         const f = need(head, R, c) || {h: R.h, w: R.w};
         placed = [{kind: head.kind, R, fit: f, ...(head.para ? {para: head.para} : {}), ...(head.block ? {block: head.block} : {}), ...(head.groups ? {groups: head.groups} : {})}];
@@ -595,7 +600,7 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
 }
 
 /** A hand page, and the pages its boxes continue onto (text and sketches that did not fit). */
-function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeName, ng: number, tiles: Tile[], n: number, mode: 'grid' | 'cluster' | 'gather'): Page[] {
+function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeName, ng: number, tiles: Tile[], n: number, mode: SetMode): Page[] {
   const {u} = c;
   const full = rect(lat, 0, ng - 1, 0, 2);
   const lay: Placed[] = [];

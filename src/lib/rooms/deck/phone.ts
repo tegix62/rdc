@@ -33,7 +33,7 @@ export function phoneOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings
   if (u.loom) { r(); out.push({kind: 'video', variant: 0}); }
   if (tiles.length) {
     const mode = settings.inside !== 'dealt' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
-    out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : 0});
+    out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : mode === 'gatherL' || mode === 'gatherR' ? 3 : 0});
   }
   if (u.quote) out.push({kind: 'quote', variant: 0});
   // no media row on the phone: the set above already shows every sketch, so the row only repeated the first ones
@@ -42,7 +42,8 @@ export function phoneOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings
   if (u.agreed.length) out.push({kind: 'agreed', variant: 0});
   if (!closed && last && room.files.length) out.push({kind: 'files', variant: 0});
   if (!closed && last && room.ask) out.push({kind: 'ask', variant: 0});
-  const prog = room.phases.length ? [{kind: 'progress' as const, variant: 0}] : [];
+  // where-we-are is the room's, not the update's: once, on the newest update, not under every one of them
+  const prog = room.phases.length && last ? [{kind: 'progress' as const, variant: 0}] : [];
   const nx = u.next ? [{kind: 'next' as const, variant: r() < 0.4 ? 1 : 0}] : [];
   out.push(...(r() < 0.5 ? [...prog, ...nx] : [...nx, ...prog]));
   if (closed && last && room.ask) out.push({kind: 'ask', variant: 0});
@@ -73,7 +74,7 @@ function listed(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, last: boo
       case 'set':
         if (ntiles) {
           const mode = settings.inside !== 'dealt' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
-          out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : 0});
+          out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : mode === 'gatherL' || mode === 'gatherR' ? 3 : 0});
         }
         break;
       case 'board':
@@ -100,7 +101,7 @@ function listed(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, last: boo
         if (last && room.ask) out.push({kind: 'ask', variant: 0});
         break;
       case 'progress':
-        if (room.phases.length) out.push({kind: 'progress', variant: 0});
+        if (last && room.phases.length) out.push({kind: 'progress', variant: 0});
         break;
       case 'next':
         if (u.next) out.push({kind: 'next', variant: r() < 0.4 ? 1 : 0});

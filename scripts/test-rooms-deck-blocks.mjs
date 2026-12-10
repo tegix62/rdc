@@ -84,6 +84,8 @@ check('phone with the default list keeps the legacy blocks and variants', phoneO
 const pb = phoneOrder(withB(FULL, defaultOrder('active')), room(), DEFAULT_DECK, L(3))
 check('phone: no media row repeating the set, progress before next', !pb.some((b) => b.kind === 'media') && pb.findIndex((b) => b.kind === 'progress') < pb.findIndex((b) => b.kind === 'next'))
 
+check('phone: where-we-are only on the newest update', phoneOrder(withB(FULL, defaultOrder('active')), room(), DEFAULT_DECK, L(3), {last: false}).every((b) => b.kind !== 'progress') && pb.some((b) => b.kind === 'progress'))
+
 // 4. reorder: next before everything else but the cover
 const NEXTFIRST = [{id: 'a', type: 'cover'}, {id: 'b', type: 'next'}, {id: 'c', type: 'words'}, {id: 'd', type: 'set'}]
 const nf = compose(withB(FULL, NEXTFIRST), room(), DEFAULT_DECK, L(2))

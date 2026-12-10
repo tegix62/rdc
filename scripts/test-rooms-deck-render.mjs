@@ -55,7 +55,7 @@ check('strip: You picked counts this update only', text(renderPages(u2pages, ctx
 check('strip: update and page count', text(desk).includes(`Update 2 · page 1 of ${u2pages.length}`))
 check('strip: phases with an update go there', desk.includes('data-go="1"') && desk.includes('data-go="2"'))
 check('waiting count, room-wide', text(phone).includes('1 question for you') && waitingCount(ctx.updates, new Map()) === 1 && waitingCount(ctx.updates, new Map([[QID, 'yes']])) === 0)
-check('nothing needed once answered', text(renderPages(pages, {...ctx, answers: new Map([[QID, 'yes']])})).includes('Nothing needed from you'))
+check('nothing needed once answered: no pill', !text(renderPages(pages, {...ctx, answers: new Map([[QID, 'yes']])})).includes('Nothing needed from you'))
 check('phone: newest first, End of update', phone.indexOf('id="u2"') < phone.indexOf('id="u1"') && text(phone).includes('End of update 2') && text(phone).includes('End of update 1'))
 check('phone: Step 2 of 7 in the strip', text(phone).includes('Step 2 of 7: Rough sketches'))
 check('phone: 20 sketches -> 3 across (grid deal)', renderPhone(deckCtx({updates: [{...update2(), settings: {...update2().settings, inside: 'grid'}}]})).includes('repeat(3,'))

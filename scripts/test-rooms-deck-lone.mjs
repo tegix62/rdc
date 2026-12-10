@@ -33,4 +33,20 @@ check('a Sketches block is brought in before the questions when the order has no
 check('and its id is new', new Set(w.map((b) => b.id)).size === w.length)
 check('an order that has one is left alone', withSketchesBlock(w) === w)
 check('with no closing pieces it goes last', withSketchesBlock([mk('cover')]).map((b) => b.type).join() === 'cover,set')
+// Gather with its first sketch large on a side (Chris, 2026-12-10)
+{
+  const setBlocks = [mk('cover'), mk('set')]
+  const spotsOf = (inside) => { const st = {...DEFAULT_DECK, inside}; const uu = {...F.update2(), items: F.sketches(8), settings: st, blocks: setBlocks, layout: {seed: 5, pages: {}, locks: [], phoneSeed: 5}}
+    return C.compose(uu, room, st, uu.layout, {last: true}).flatMap((p) => p.lay).filter((l) => l.kind === 'set').map((l) => l.fit) }
+  const rows = spotsOf('gather')[0], left = spotsOf('gatherL')[0], right = spotsOf('gatherR')[0]
+  const big = (f) => f.spots.reduce((a, q) => (q.w * q.h > a.w * a.h ? q : a))
+  check('gather lead left: the first sketch is the largest and sits at the left edge', left.mode === 'gather' && big(left).i === 0 && left.spots.find((q) => q.i === 0).x < 1, JSON.stringify(left.spots[0]))
+  check('gather lead right: the first sketch sits at the right', right.spots.find((q) => q.i === 0).x > left.spots.find((q) => q.i === 0).x + 5)
+  check('the lead is larger than any sketch in plain rows', big(left).w * big(left).h > big(rows).w * big(rows).h * 0.9)
+  const {phoneOrder} = await import('../src/lib/rooms/deck/phone.ts')
+  const ph = (inside) => phoneOrder({...F.update2(), items: F.sketches(8), blocks: setBlocks, settings: {...DEFAULT_DECK, inside}}, room, {...DEFAULT_DECK, inside}, null).find((b) => b.kind === 'set')?.variant
+  check('phone: gather rows are variant 2, the opened gather variant 3', ph('gather') === 2 && ph('gatherL') === 3 && ph('gatherR') === 3)
+  check('every sketch placed once', new Set(left.spots.map((q) => q.i)).size === left.spots.length)
+}
+
 done()

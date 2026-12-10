@@ -64,7 +64,7 @@ export function waitingCount(updates: DeckUpdate[], answers: Map<number, 'yes' |
 }
 function waitingHtml(ctx: Ctx, tag: 'button' | 'span' = 'button', extra = '') {
   const n = waitingCount(ctx.updates, ctx.answers);
-  if (!n) return `<span class="dim${extra}">${L(ctx, 'nothingNeeded')}</span>`;
+  if (!n) return '';
   const t = n === 1 ? L(ctx, 'waitingOne') : L(ctx, 'waitingMany', {n});
   return tag === 'button' ? `<button class="wait${extra}" data-wait>${t}</button>` : `<span class="wait${extra}">${t}</span>`;
 }
@@ -344,6 +344,14 @@ function phoneSet(u: DeckUpdate, tiles: Tile[], variant: number, ctx: Ctx) {
         return `<div class="pclu" style="height:${U(hh)}">${ps.map((q) => tileHtml(ch[q.i], ctx, 'pc', `left:${r3((q.x / W) * 100)}%;top:${U(q.y - y0)};width:${r3((q.w / W) * 100)}%;height:${U(q.h)}`)).join('')}</div>`;
       })
       .join('')}</div>`;
+  }
+  if (variant === 3) {
+    // the gather opened: the first sketch across the width, the rest in the gather's rows under it
+    const row = (r: ReturnType<typeof phoneRows>[number]) =>
+      r.width
+        ? `<div class="grow lone">${tileHtml(tiles[r.items[0].i + 1], ctx, 'pc', `width:${r3((r.width / 28) * 100)}%;aspect-ratio:${r3(r.items[0].ratio)}`)}</div>`
+        : `<div class="grow">${r.items.map((it) => tileHtml(tiles[it.i + 1], ctx, 'pc', `flex:${r3(it.ratio)};aspect-ratio:${r3(it.ratio)}`)).join('')}</div>`;
+    return `<div class="c6">${head}<div class="pset gather"><div class="grow lone">${tileHtml(tiles[0], ctx, 'pc', `width:100%;aspect-ratio:${r3(tiles[0].ratio)}`)}</div>${tiles.length > 1 ? phoneRows(tiles.slice(1)).map(row).join('') : ''}</div></div>`;
   }
   if (variant === 2) {
     const row = (r: ReturnType<typeof phoneRows>[number]) =>

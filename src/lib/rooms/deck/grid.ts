@@ -10,6 +10,7 @@
 import type {Layout} from '../deckData.ts';
 import type {Region} from './types.ts';
 import type {Lattice} from '../../layout/types.ts';
+import {SCREEN_FORMATS, fromDeckFormat} from '../../layout/formats.ts';
 import {LATTICES as SHARED, layerEdges} from '../../layout/lattices.ts';
 
 export const M = 2;
@@ -20,7 +21,7 @@ export const M = 2;
   dealt for one format at a time: compose() calls setFormat() first, and ROWS, RH, FIELD and FRAME_H follow it.
 */
 export type FormatName = 'wide' | 'standard';
-export const FORMATS: Record<FormatName, {rh: number; frameH: number}> = {wide: {rh: 8, frameH: 35}, standard: {rh: 10, frameH: 41}};
+export const FORMATS: Record<FormatName, {rh: number; frameH: number}> = {wide: SCREEN_FORMATS[fromDeckFormat('wide')], standard: SCREEN_FORMATS[fromDeckFormat('standard')]};
 export let ROWS = [5, 15, 25];
 export let RH = 8;
 export let FIELD = {x: 2, y: 5, w: 58, h: 28};

@@ -1,6 +1,7 @@
 import {BUILT_IN, cleanLatticeSpec} from './lattices'
 import type {Layout} from './types'
 import {SET_MODES} from './sets'
+import {SCREEN_FORMATS} from './formats'
 
 /*
   The save format. A kept layout is the full box list, never "seed N": text
@@ -52,6 +53,7 @@ export function parseLayout(s: string): Layout {
     o.latticeDef = cleanLatticeSpec(o.latticeDef) // throws if it is not a whole lattice
     if (o.latticeDef.id !== o.latticeId) throw new Error('layout lattice does not match its copy')
   }
+  if (o.format !== undefined && !Object.prototype.hasOwnProperty.call(SCREEN_FORMATS, o.format)) throw new Error('layout has a bad format')
   if (!['little', 'some', 'lots'].includes(o.amount)) throw new Error('layout has no text amount')
   for (const k of NUMS) if (typeof o[k] !== 'number' || !Number.isFinite(o[k])) throw new Error(`layout is missing ${k}`)
   if (o.frames !== undefined) {

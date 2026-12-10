@@ -1,4 +1,5 @@
 import type {SetMode} from './sets'
+import type {ScreenFormat} from './formats'
 export type Kind = 'head' | 'text' | 'image' | 'video' | 'sketches'
 export interface Inventory { head: number; text: number; image: number; video: number; sketches: number } // sketches = number of tiles
 export type TextAmount = 'little' | 'some' | 'lots'
@@ -28,7 +29,7 @@ export interface Box {
   id?: string                                              // a short name, given when something in a post is pinned to this box (a post's own layout)
 }
 export interface Layout {
-  v: 1; latticeId: string; latticeDef?: LatticeSpec; frames?: Layout[]; seed: number; loose: number; amount: TextAmount
+  v: 1; format?: ScreenFormat; latticeId: string; latticeDef?: LatticeSpec; frames?: Layout[]; seed: number; loose: number; amount: TextAmount
   inventory: Inventory; boxes: Box[]; headerUnits: number; heightUnits: number
   unplaced: Partial<Record<Kind, number>>
   mirror?: boolean; flip?: boolean                         // how a kept layout is viewed; the boxes stay as dealt

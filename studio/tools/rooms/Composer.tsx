@@ -11,6 +11,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {Box, Button, Flex, Select, Stack, Text, TextInput} from '@sanity/ui'
 import {defaultOrder, parseBlocks, REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
+import {tryAnother} from '../../../src/lib/layout/tryAnother'
 import {compose, composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx, type View} from '../../../src/lib/rooms/deck/fromView'
 import {afterFor, takeOver} from '../../../src/lib/rooms/deck/hand'
@@ -413,11 +414,16 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     const looks = (html: string) => (html.match(/style="[^"]*"/g) ?? []).join('|')
     const was = looks(renderPages([cur], ctx, {inert: true}))
     const last = ctx.updates[ctx.updates.length - 1]?.number === me.number
-    for (let i = 0; i < 16; i++) {
-      const next = reshape(layout, cur.key, rand)
-      const page = compose(me, ctx.room, me.settings, next, {last, format: fmt}).find((p) => p.key === cur.key)
-      if (page && looks(renderPages([page], ctx, {inert: true})) !== was) { setOnlyOne(null); steer(next); return }
-    }
+    const r = tryAnother({
+      tries: 16,
+      was,
+      next: () => {
+        const next = reshape(layout, cur.key, rand)
+        return {next, page: compose(me, ctx.room, me.settings, next, {last, format: fmt}).find((p) => p.key === cur.key)}
+      },
+      looks: (t) => (t.page ? looks(renderPages([t.page], ctx, {inert: true})) : was),
+    })
+    if (r.changed && r.value) { setOnlyOne(null); steer(r.value.next); return }
     setOnlyOne(cur.key)
   }
   // a dealt page is edited by hand the moment a box is dragged: it is taken over and moved in one change

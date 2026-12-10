@@ -1,3 +1,4 @@
+import type {SetMode} from './sets'
 export type Kind = 'head' | 'text' | 'image' | 'video' | 'sketches'
 export interface Inventory { head: number; text: number; image: number; video: number; sketches: number } // sketches = number of tiles
 export type TextAmount = 'little' | 'some' | 'lots'
@@ -20,6 +21,7 @@ export interface Box {
   kind: Kind; x: number; y: number; w: number; h: number   // units, page-absolute (header strip is y < headerUnits)
   layer: number; cols: number                              // layer index used, columns spanned
   rows?: number; caption?: { rows: number }; tiles?: number
+  set?: SetMode                                            // sketches: how the tiles fill the box (absent = the plain grid)
   tcols?: number                                           // text: columns of type inside the box (the lattice columns it spans, when they are wide enough)
   locked?: boolean                                         // held in place while the rest is rerolled
   off?: boolean                                            // deliberately off the lattice (Loose >= 0.6)

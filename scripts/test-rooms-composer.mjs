@@ -103,6 +103,7 @@ await page.getByRole('button', {name: 'Cancel'}).click()
 await page.getByRole('button', {name: 'Phone'}).click()
 await prev.locator('.ph').first().waitFor()
 check('the phone preview is the phone column', (await prev.locator('.ph').count()) === 1)
+check('and shows the one update being edited, not all of them', (await prev.locator('section.prep').count()) === 1)
 await page.getByRole('button', {name: 'Desktop'}).click()
 await rail.locator('.fr').first().waitFor()
 

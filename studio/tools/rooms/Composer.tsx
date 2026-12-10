@@ -387,6 +387,19 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const curHand = cur?.hand ? layout.hand?.[cur.hand] : undefined
   const locked = !!cur && layout.locks.includes(cur.key)
   // Try another layout: keep dealing until the page really looks different; a page with one piece may have only one way
+  /** open a block's editor in the form, scroll to it and flash it */
+  const focusBlock = (id: string) => {
+    setOpen(id)
+    setTimeout(() => { const el = document.querySelector<HTMLElement>(`[data-block-id="${id}"]`); el?.scrollIntoView({block: 'nearest', behavior: 'smooth'}); el?.animate([{outline: '2px solid #1e3a8a'}, {outline: '2px solid transparent'}], {duration: 1200}) }, 50)
+  }
+  /** a click on the page: the block that piece comes from */
+  const onPiece = (kind: string, key: string, blockId?: string) => {
+    if (blockId) return focusBlock(blockId)
+    const pg = pages.find((p) => p.key === key)
+    const type = kind === 'cover-words' ? 'cover' : kind === 'decisions' ? 'questions' : kind
+    const id = (kind === 'note' && pg?.lay.find((l) => l.kind === 'note')?.block) || (kind === 'set' && pg?.type === 'page' && /^\d+:b\d+$/.test(pg.key) ? blocks.find((b) => b.type === 'board')?.id : null) || blocks.find((b) => b.type === type)?.id
+    if (id) focusBlock(id)
+  }
   const tryAnother = () => {
     if (!cur) return
     const was = renderPages([cur], ctx, {inert: true})
@@ -518,7 +531,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Flex>
         )}
         <Box padding={2}>
-        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (!id) return; setOpen(id); setTimeout(() => { const el = document.querySelector<HTMLElement>(`[data-block-id="${id}"]`); el?.scrollIntoView({block: 'nearest', behavior: 'smooth'}); el?.animate([{outline: '2px solid #1e3a8a'}, {outline: '2px solid transparent'}], {duration: 1200}) }, 50) }} onMovePage={(from, to) => { const r = movePage(pages, from, to, blocks, layout); if (!r) return; commit({blocks: r.blocks, layout: r.layout}); setSel(to > from ? to - 1 : to) }} />
+        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={(from, to) => { const r = movePage(pages, from, to, blocks, layout); if (!r) return; commit({blocks: r.blocks, layout: r.layout}); setSel(to > from ? to - 1 : to) }} />
         </Box>
         {/* below the preview, so the first drag (which makes it appear) never pushes the page or the rail down */}
         {!phone && curHand && cur?.hand && (

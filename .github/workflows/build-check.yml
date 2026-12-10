@@ -241,6 +241,7 @@ jobs:
       - run: node scripts/test-rooms-controller.mjs
       - run: node scripts/test-rooms-deck-steer.mjs
       - run: node scripts/test-goldens.mjs
+      - run: node scripts/test-layout-sets.mjs
       - run: node scripts/test-gather-rows.mjs
       - run: node scripts/test-rooms-deck-boxes.mjs
       - run: node scripts/test-rooms-access.mjs

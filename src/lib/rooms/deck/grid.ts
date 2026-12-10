@@ -81,7 +81,7 @@ export const CHAR_EM = 0.5;
 export const cpl = (w: number) => Math.max(1, Math.floor(w / (CHAR_EM * 0.75)));
 export const linesOf = (txt: string, w: number) => Math.max(1, Math.ceil(txt.length / cpl(w)));
 /** A heading at 2u, 2.5u lines, plus half a unit under it. */
-export const headH = (txt: string, w: number) => 2.5 * Math.ceil(txt.length / Math.max(1, Math.floor(w / (0.56 * 2)))) + 0.5;
+export const headH = (txt: string, w: number) => 2.5 * Math.ceil(txt.length / Math.max(1, Math.floor(w / (0.56 * 2)))) + 1;
 /** Paragraphs at 1u lines with a unit between. */
 export const parasH = (ps: string[], w: number) => (ps.length ? ps.reduce((a, p) => a + linesOf(p, w), 0) + (ps.length - 1) : 0);
 /** Paragraphs set in ncol columns of a body width bw. */

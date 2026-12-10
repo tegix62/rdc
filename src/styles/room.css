@@ -41,7 +41,7 @@ html.room-locked { overflow: hidden; }
 .fr .t { font: 400 var(--S) / var(--u) var(--font-body); column-gap: calc(var(--u) * 2); hyphens: auto; text-wrap: pretty; overflow-wrap: anywhere; }
 .fr .t p { margin: 0 0 var(--u); }
 .fr .t p:last-child { margin: 0; }
-.fr .h { font: 700 var(--L) / calc(var(--u) * 2.5) var(--font-heading); letter-spacing: -.02em; text-wrap: balance; margin: 0 0 calc(var(--u) * .5); overflow-wrap: anywhere; }
+.fr .h { font: 700 var(--L) / calc(var(--u) * 2.5) var(--font-heading); letter-spacing: -.02em; text-wrap: balance; margin: 0 0 var(--u); overflow-wrap: anywhere; }
 .fr .d { font: 700 var(--D) / calc(var(--D) * .92) var(--font-heading); line-height: round(nearest, calc(var(--D) * .92), calc(var(--u) / 2)); letter-spacing: -.035em; text-wrap: balance; overflow-wrap: anywhere; }
 .fr.two .d, .fr.one .d { line-height: calc(var(--u) * 2.5); letter-spacing: -.02em; }
 .fr.one .h { line-height: calc(var(--u) * 1.5); letter-spacing: 0; }

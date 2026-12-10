@@ -36,8 +36,7 @@ export function phoneOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings
     out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : 0});
   }
   if (u.quote) out.push({kind: 'quote', variant: 0});
-  const k = Math.abs(settings.media);
-  if (k && tiles.length) out.push({kind: 'media', variant: k > 1 && k % 2 === 0 && r() < 0.5 ? 1 : 0});
+  // no media row on the phone: the set above already shows every sketch, so the row only repeated the first ones
   if (u.questions.length) out.push({kind: 'questions', variant: 0});
   if (u.asked.length) out.push({kind: 'asked', variant: 0});
   if (u.agreed.length) out.push({kind: 'agreed', variant: 0});
@@ -83,11 +82,8 @@ function listed(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, last: boo
       case 'quote':
         if (u.quote) out.push({kind: 'quote', variant: 0});
         break;
-      case 'media': {
-        const k = Math.abs(settings.media);
-        if (k && ntiles && u.blocks!.some((x) => x.type === 'set')) out.push({kind: 'media', variant: k > 1 && k % 2 === 0 && r() < 0.5 ? 1 : 0});
-        break;
-      }
+      case 'media':
+        break; // desktop only: the phone's set already shows every sketch
       case 'questions':
         if (u.questions.length) out.push({kind: 'questions', variant: 0});
         break;

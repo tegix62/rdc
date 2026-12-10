@@ -345,6 +345,14 @@ function phoneSet(u: DeckUpdate, tiles: Tile[], variant: number, ctx: Ctx) {
       })
       .join('')}</div>`;
   }
+  if (variant === 3) {
+    // the gather opened: the first sketch across the width, the rest in the gather's rows under it
+    const row = (r: ReturnType<typeof phoneRows>[number]) =>
+      r.width
+        ? `<div class="grow lone">${tileHtml(tiles[r.items[0].i + 1], ctx, 'pc', `width:${r3((r.width / 28) * 100)}%;aspect-ratio:${r3(r.items[0].ratio)}`)}</div>`
+        : `<div class="grow">${r.items.map((it) => tileHtml(tiles[it.i + 1], ctx, 'pc', `flex:${r3(it.ratio)};aspect-ratio:${r3(it.ratio)}`)).join('')}</div>`;
+    return `<div class="c6">${head}<div class="pset gather"><div class="grow lone">${tileHtml(tiles[0], ctx, 'pc', `width:100%;aspect-ratio:${r3(tiles[0].ratio)}`)}</div>${tiles.length > 1 ? phoneRows(tiles.slice(1)).map(row).join('') : ''}</div></div>`;
+  }
   if (variant === 2) {
     const row = (r: ReturnType<typeof phoneRows>[number]) =>
       r.width

@@ -239,7 +239,8 @@ check('and the phone does not', (await page.locator('#room .ph [data-key$=":hq1"
     const btn = page.getByRole('button', {name: 'Try another layout'})
     if (!(await btn.count()) || !(await btn.isEnabled())) continue
     const before = await sig()
-    await btn.click(); await page.waitForTimeout(500)
+    await btn.click()
+    for (let w = 0; w < 20 && (await sig()) === before && !(await page.locator('[data-only-one]').count()); w++) await page.waitForTimeout(150) // a slow machine redraws late
     if ((await sig()) !== before) changed++
     else if (await page.locator('[data-only-one]').count()) told++
     else silent.push(keys[i])

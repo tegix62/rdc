@@ -33,7 +33,7 @@ export function phoneOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings
   if (u.loom) { r(); out.push({kind: 'video', variant: 0}); }
   if (tiles.length) {
     const mode = settings.inside !== 'dealt' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
-    out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : 0});
+    out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : mode === 'gatherL' || mode === 'gatherR' ? 3 : 0});
   }
   if (u.quote) out.push({kind: 'quote', variant: 0});
   // no media row on the phone: the set above already shows every sketch, so the row only repeated the first ones
@@ -74,7 +74,7 @@ function listed(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, last: boo
       case 'set':
         if (ntiles) {
           const mode = settings.inside !== 'dealt' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
-          out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : 0});
+          out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : mode === 'gatherL' || mode === 'gatherR' ? 3 : 0});
         }
         break;
       case 'board':

@@ -495,6 +495,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             <option value="grid">Sets: grid</option>
             <option value="cluster">Sets: cluster</option>
             <option value="gather">Sets: gather</option>
+            <option value="gatherL">Sets: gather, lead left</option>
+            <option value="gatherR">Sets: gather, lead right</option>
           </Select>
           <Button fontSize={1} padding={2} mode="ghost" text="Shuffle all layouts" title="Deals every page afresh; pages you kept or made by hand stay" onClick={() => steer(deal(layout, rand))} />
         </Flex>

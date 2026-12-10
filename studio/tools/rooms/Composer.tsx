@@ -11,7 +11,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {Box, Button, Flex, Select, Stack, Text, TextInput} from '@sanity/ui'
 import {defaultOrder, parseBlocks, REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
-import {tryAnother} from '../../../src/lib/layout/tryAnother'
+import {tryAnother as dealAnother} from '../../../src/lib/layout/tryAnother'
 import {compose, composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx, type View} from '../../../src/lib/rooms/deck/fromView'
 import {afterFor, takeOver} from '../../../src/lib/rooms/deck/hand'
@@ -414,7 +414,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     const looks = (html: string) => (html.match(/style="[^"]*"/g) ?? []).join('|')
     const was = looks(renderPages([cur], ctx, {inert: true}))
     const last = ctx.updates[ctx.updates.length - 1]?.number === me.number
-    const r = tryAnother({
+    const r = dealAnother({
       tries: 16,
       was,
       next: () => {

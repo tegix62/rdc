@@ -20,12 +20,15 @@ type Props = {
   onChange: (next: BlockSpec[]) => void
   onAdd: (type: BlockType) => void
   onRemove: (b: BlockSpec) => void
+  /** the block's own editor, always on show under its row (words, sketches, questions...) */
+  inline?: (b: BlockSpec) => ReactNode
+  /** wording, the page it starts, and Remove: behind Wording */
   body: (b: BlockSpec) => ReactNode
   /** blocks kept in the order but not listed (nothing to show) */
   hidden?: Set<string>
 }
 
-export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove, body, hidden = new Set()}: Props) {
+export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove, inline, body, hidden = new Set()}: Props) {
   const [dragging, setDragging] = useState<string | null>(null)
 
   const move = (id: string, to: number) => {
@@ -81,8 +84,9 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
                   <Button fontSize={1} padding={1} mode="bleed" text="↓" aria-label="Move down" disabled={!nextShown} onClick={() => nextShown && move(b.id, blocks.indexOf(nextShown))} />
                 </>
               )}
-              <Button data-open fontSize={1} padding={1} mode="bleed" text={isOpen ? 'Close' : 'Open'} aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : b.id)} />
+              <Button data-open fontSize={1} padding={1} mode="bleed" text={isOpen ? 'Close' : 'Wording'} aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : b.id)} />
             </Flex>
+            {inline?.(b) && <Box padding={3} data-inline style={{borderTop: '1px solid var(--card-border-color)'}}>{inline(b)}</Box>}
             {isOpen && (
               <Box padding={3} style={{borderTop: '1px solid var(--card-border-color)'}}>
                 <Stack gap={3}>
@@ -95,7 +99,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
         )
       })}
       <Flex>
-        <PopMenu text="Add ▾" items={ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))).map((t) => ({text: BLOCK_NAME[t], onClick: () => onAdd(t)}))} />
+        <PopMenu text="+ Add" items={ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))).map((t) => ({text: BLOCK_NAME[t], onClick: () => onAdd(t)}))} />
       </Flex>
     </Stack>
   )

@@ -9,7 +9,11 @@
 */
 import type {HandBox, HandPage, Page, Placed} from './types.ts';
 import type {BlockSpec} from './blocks.ts';
-import {FIELD, LATTICES, ROWS, RH, type LatticeName} from './grid.ts';
+import {FIELD, LATTICES, type LatticeName} from './grid.ts';
+
+/** Hand boxes live in Wide's units whatever format is on screen: Wide's field is 58 x 28, its rows 8 high at 0, 10 and 20. */
+const WIDE_H = 28;
+const WIDE_TOPS = [0, 10, 20];
 
 const MIN_TEXT_W = 8;
 const MIN_PIC_W = 4;
@@ -26,7 +30,7 @@ function lines(lattice: LatticeName) {
   const cols = LATTICES[lattice].cols;
   return {
     xs: cols.map((c) => c.s), xe: cols.map((c) => c.s + c.w),
-    ys: ROWS.map((r) => r - FIELD.y), ye: ROWS.map((r) => r - FIELD.y + RH),
+    ys: WIDE_TOPS, ye: WIDE_TOPS.map((t) => t + 8),
   };
 }
 const nearest = (v: number, at: number[]) => at.reduce((best, a) => (Math.abs(a - v) < Math.abs(best - v) ? a : best), at[0]);
@@ -69,7 +73,7 @@ export function moveHandBox(h: HandPage, blocks: BlockSpec[], i: number, dx: num
     y = snap(y, b.h, L.ys, L.ye);
   }
   x = Math.max(0, Math.min(FIELD.w - b.w, x));
-  y = Math.max(0, Math.min(FIELD.h - b.h, y));
+  y = Math.max(0, Math.min(WIDE_H - b.h, y));
   if (x === b.x && y === b.y) return h;
   return put(h, blocks, i, {...b, x, y});
 }
@@ -93,10 +97,10 @@ function resizeBy(h: HandPage, blocks: BlockSpec[], i: number, moves: [Edge, num
   l = Math.max(0, l);
   r = Math.min(FIELD.w, r);
   t = Math.max(0, t);
-  bt = Math.min(FIELD.h, bt);
+  bt = Math.min(WIDE_H, bt);
   if (r - l < minW) { if (moves.some(([e]) => e === 'left')) l = r - minW; else r = l + minW; }
   if (bt - t < MIN_H) { if (moves.some(([e]) => e === 'top')) t = bt - MIN_H; else bt = t + MIN_H; }
-  if (l < 0 || r > FIELD.w || t < 0 || bt > FIELD.h) return h;
+  if (l < 0 || r > FIELD.w || t < 0 || bt > WIDE_H) return h;
   const box = {...b, x: l, y: t, w: r - l, h: bt - t};
   return same(box, b) ? h : put(h, blocks, i, box);
 }
@@ -123,7 +127,7 @@ export function pullBlock(h: HandPage, blocks: BlockSpec[], blockId: string, par
   const L = lines('six');
   const spots = at ? [at] : L.ys.flatMap((y) => L.xs.map((x) => ({x, y})));
   for (const s of spots) {
-    if (s.x + w > FIELD.w || s.y + hh > FIELD.h) continue;
+    if (s.x + w > FIELD.w || s.y + hh > WIDE_H) continue;
     const box = mk(s.x, s.y);
     if (!h.boxes.some((o) => overlap(o, box))) return {...h, boxes: [...h.boxes, box]};
   }

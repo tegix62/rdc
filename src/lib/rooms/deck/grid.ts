@@ -13,9 +13,33 @@ import type {Lattice} from '../../layout/types.ts';
 import {LATTICES as SHARED, layerEdges} from '../../layout/lattices.ts';
 
 export const M = 2;
-export const ROWS = [5, 15, 25];
-export const RH = 8;
-export const FIELD = {x: 2, y: 5, w: 58, h: 28};
+
+/**
+  FORMATS: the shapes a page is drawn in. Both are 62 units wide with the same three module rows; Standard (laptops
+  at 3:2, tablets, a window that is not full screen) has taller rows, so it holds more of the same pieces. A page is
+  dealt for one format at a time: compose() calls setFormat() first, and ROWS, RH, FIELD and FRAME_H follow it.
+*/
+export type FormatName = 'wide' | 'standard';
+export const FORMATS: Record<FormatName, {rh: number; frameH: number}> = {wide: {rh: 8, frameH: 35}, standard: {rh: 10, frameH: 41}};
+export let ROWS = [5, 15, 25];
+export let RH = 8;
+export let FIELD = {x: 2, y: 5, w: 58, h: 28};
+export let FRAME_H = 35;
+export let FORMAT: FormatName = 'wide';
+export function setFormat(name: FormatName = 'wide') {
+  const f = FORMATS[name];
+  FORMAT = name;
+  RH = f.rh;
+  ROWS = [5, 5 + RH + 2, 5 + 2 * (RH + 2)];
+  FIELD = {x: 2, y: 5, w: 58, h: 3 * RH + 4};
+  FRAME_H = f.frameH;
+}
+/** y and h in Wide's units mapped onto the current format's rows (module rows keep their edges, gutters stay 2). */
+export function stretchY(y: number): number {
+  if (RH === 8) return y;
+  const r = Math.min(2, Math.floor(y / 10)), off = y - 10 * r;
+  return r * (RH + 2) + (off <= 8 ? (off * RH) / 8 : RH + (off - 8));
+}
 
 /**
   The deck's column table, read from a shared lattice (src/lib/layout/): one

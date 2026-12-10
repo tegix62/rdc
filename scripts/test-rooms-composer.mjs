@@ -107,6 +107,14 @@ check('and shows the one update being edited, not all of them', (await prev.loca
 await page.getByRole('button', {name: 'Desktop'}).click()
 await rail.locator('.fr').first().waitFor()
 
+// Standard: the same pages on taller frames
+await page.getByRole('button', {name: 'Standard'}).click()
+await page.waitForTimeout(400)
+check('Standard draws the pages taller', await prev.locator('.fr.std:visible').first().evaluate((el) => { const r = el.getBoundingClientRect(); return Math.abs(r.width / r.height - 62 / 41) < 0.03 }))
+await page.getByRole('button', {name: 'Desktop'}).click()
+await page.waitForTimeout(300)
+check('and Desktop is back to Wide', (await prev.locator('.fr.std').count()) === 0)
+
 // the rail: click a page to select it
 const keys = await rail.locator('.fr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))
 const shownKey = () => prev.locator('.fr:visible').first().getAttribute('data-key')

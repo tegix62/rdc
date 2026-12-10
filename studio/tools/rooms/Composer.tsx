@@ -89,6 +89,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   /** a block just brought in with Add: shown even while it is still empty */
   const [fresh, setFresh] = useState<string | null>(null)
   const [phone, setPhone] = useState(false)
+  /** the shape the desktop deck is drawn in: Wide (16:9) or Standard (3:2, taller rows); hand edits are made on Wide */
+  const [fmt, setFmt] = useState<'wide' | 'standard'>('wide')
   const [lines, setLines] = useState(false)
   const [picks, setPicks] = useState(0)
   const [busy, setBusy] = useState('')
@@ -193,7 +195,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   }, [d, upd, view])
 
   const ctx = useMemo(() => (view && deckDraft ? previewCtx(view, {draft: deckDraft, picks: picks || undefined, base: `/for/${full?.room.slug ?? ''}`}) : null), [view, deckDraft, picks, full])
-  const pages = useMemo(() => (ctx && upd ? composeRoom(ctx.room, ctx.updates).filter((p) => p.update === upd.number) : []), [ctx, upd])
+  const pages = useMemo(() => (ctx && upd ? composeRoom(ctx.room, ctx.updates, fmt).filter((p) => p.update === upd.number) : []), [ctx, upd, fmt])
   const me = ctx?.updates.find((u) => u.number === upd?.number) ?? null
 
   if (!full || !upd || !d || !view || !ctx || !me) return <Box padding={4}><Text size={1} muted>Loading…</Text></Box>
@@ -413,13 +415,13 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     const last = ctx.updates[ctx.updates.length - 1]?.number === me.number
     for (let i = 0; i < 16; i++) {
       const next = reshape(layout, cur.key, rand)
-      const page = compose(me, ctx.room, me.settings, next, {last}).find((p) => p.key === cur.key)
+      const page = compose(me, ctx.room, me.settings, next, {last, format: fmt}).find((p) => p.key === cur.key)
       if (page && looks(renderPages([page], ctx, {inert: true})) !== was) { setOnlyOne(null); steer(next); return }
     }
     setOnlyOne(cur.key)
   }
   // a dealt page is edited by hand the moment a box is dragged: it is taken over and moved in one change
-  const dealtHand = cur && !curHand && isDealtKey(cur.key) && cur.type === 'page' && listSaved
+  const dealtHand = fmt === 'wide' && cur && !curHand && isDealtKey(cur.key) && cur.type === 'page' && listSaved
     ? takeOver(cur, blocks, afterFor(pages, cur, blocks), lattice, pages[0]?.tiles) : null
   const edit: HandEdit | null = cur && curHand ? {key: cur.key, hand: curHand, blocks, lattice, name, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
     : cur && dealtHand ? {key: cur.key, hand: dealtHand, blocks, lattice, name, onChange: (h) => { const key = newHandKey(layout, rand); steer(setHandPage(takeOverPage(layout, key, dealtHand), key, h)) }}
@@ -500,8 +502,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       {/* the preview */}
       <Box flex={1} style={{minWidth: 0, overflow: 'auto', background: '#eee'}}>
         <Flex gap={2} padding={2} wrap="wrap" align="center" style={{position: 'sticky', top: 0, zIndex: 2, background: '#fff', borderBottom: '1px solid #ddd'}}>
-          <Button fontSize={1} padding={2} mode={phone ? 'ghost' : 'default'} text="Desktop" onClick={() => setPhone(false)} />
+          <Button fontSize={1} padding={2} mode={!phone && fmt === 'wide' ? 'default' : 'ghost'} text="Desktop" title="Wide, about 16:9: where pages are laid out and hand-edited" onClick={() => { setPhone(false); setFmt('wide') }} />
+          <Button fontSize={1} padding={2} mode={!phone && fmt === 'standard' ? 'default' : 'ghost'} text="Standard" title="The same pages on a taller screen, about 3:2 (laptops, tablets)" onClick={() => { setPhone(false); setFmt('standard') }} />
           <Button fontSize={1} padding={2} mode={phone ? 'default' : 'ghost'} text="Phone" onClick={() => setPhone(true)} />
+          {!phone && fmt === 'standard' && <Text size={0} muted>Same layout on taller rows. Edit boxes on Desktop.</Text>}
           <Button fontSize={1} padding={2} mode={lines ? 'default' : 'ghost'} text="Lines" aria-pressed={lines} onClick={() => setLines(!lines)} />
           <Button data-wide fontSize={1} padding={2} mode={wide ? 'default' : 'ghost'} text={wide ? 'Show the form' : 'Wide pages'} aria-pressed={wide} title="Hide the form so the pages get the whole width: room for the grid" onClick={() => setWide(!wide)} />
           <Box flex={1} />
@@ -538,10 +542,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Flex>
         )}
         <Box padding={2}>
-        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={(from, to) => { const r = movePage(pages, from, to, blocks, layout); if (!r) return; commit({blocks: r.blocks, layout: r.layout}); setSel(to > from ? to - 1 : to) }} />
+        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone || fmt !== 'wide' ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={(from, to) => { const r = movePage(pages, from, to, blocks, layout); if (!r) return; commit({blocks: r.blocks, layout: r.layout}); setSel(to > from ? to - 1 : to) }} />
         </Box>
         {/* below the preview, so the first drag (which makes it appear) never pushes the page or the rail down */}
-        {!phone && curHand && cur?.hand && (
+        {!phone && fmt === 'wide' && curHand && cur?.hand && (
           <Box padding={2} style={{marginLeft: 182}}>
             <HandEditor hand={curHand} blocks={blocks} ask={ask} onChange={(h) => steer(setHandPage(layout, cur.hand!, h))} />
           </Box>

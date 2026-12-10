@@ -8,7 +8,7 @@
   (anti-goal: "a layout that changes under the client").
 */
 import type {DeckSettings, HandPage, Layout} from '../deckData.ts';
-import {FIELD, LATTICES, rect, bodyW, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
+import {FIELD, FORMAT, setFormat, stretchY, type FormatName, LATTICES, rect, bodyW, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
 import {gatherFit, gatherLeadFit} from './gatherSet.ts';
 
 /** How a set is laid out: gatherL and gatherR are the gather with its first sketch large on that side (Fit.mode stays 'gather'). */
@@ -293,7 +293,7 @@ function freeRuns(n: number, taken?: Set<number>): [number, number][] {
   return out;
 }
 
-const handRegion = (x: number, y: number, w: number, h: number): Region => ({x: FIELD.x + x, y: FIELD.y + y, w, h, g0: 0, g1: 0, r0: 0, r1: 0, rail: false});
+const handRegion = (x: number, y: number, w: number, h: number): Region => ({x: FIELD.x + x, y: FIELD.y + stretchY(y), w, h: stretchY(y + h) - stretchY(y), g0: 0, g1: 0, r0: 0, r1: 0, rail: false});
 const halfUp = (v: number) => Math.ceil(v * 2) / 2;
 
 /** A sketch set in a hand box: whatever mode is chosen, as many as fit; take 0 when the box is too small for one. */
@@ -323,7 +323,15 @@ function handSetFit(R: Region, tiles: Tile[], mode: SetMode, lattice: LatticeNam
   return [1, 2, 3].map(size).find((o) => o.cap! >= left && o.cap! > 0) ?? size(2);
 }
 
-export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout: Layout | null, opts: {last?: boolean} = {}): Page[] {
+/** The pages of one update, drawn in a format (Wide unless asked). A page of another format says so. */
+export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout: Layout | null, opts: {last?: boolean; format?: FormatName} = {}): Page[] {
+  setFormat(opts.format ?? 'wide');
+  const pages = composeIn(u, room, settings, layout, opts);
+  if (FORMAT !== 'wide') for (const p of pages) p.format = FORMAT;
+  return pages;
+}
+
+function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout: Layout | null, opts: {last?: boolean} = {}): Page[] {
   const last = opts.last ?? true;
   gcache = new Map();
   const lat = settings.lattice;
@@ -569,7 +577,7 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
   const bb = blocks ? blocks.findIndex((b) => b.type === 'board') : -1;
   if (bb >= 0 && u.board?.length) {
     const solo: DeckUpdate = {...u, words: [], loom: null, quote: null, next: null, questions: [], asked: [], agreed: [], items: [], setSource: 'board', blocks: [{id: 'board', type: 'set'}], layout: null};
-    const made = compose(solo, {...room, files: [], ask: null}, settings, null, {last: false})
+    const made = composeIn(solo, {...room, files: [], ask: null}, settings, null, {last: false})
       .filter((p) => p.type !== 'cover')
       .map((p, i) => ({...p, key: `${n}:b${i}`}));
     let at = 1;
@@ -606,7 +614,9 @@ function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeNam
   const lay: Placed[] = [];
   const spill: Placed[][] = [];
   const decisionsOf = (t: string) => [t as DecisionGroup];
-  const clearFor = (box: HandBox, h: number) => box.y + h <= FIELD.h && !use.boxes.some((o) => o.box !== box && box.x < o.box.x + o.box.w && o.box.x < box.x + box.w && box.y < o.box.y + o.box.h && o.box.y < box.y + h);
+  // hand boxes are kept in Wide's units; the room below a box is checked in the format being drawn
+  const at = (b: HandBox) => ({x: b.x, w: b.w, y: stretchY(b.y), h: stretchY(b.y + b.h) - stretchY(b.y)});
+  const clearFor = (box: HandBox, h: number) => { const a = at(box); return a.y + h <= FIELD.h && !use.boxes.some((o) => { const q = at(o.box); return o.box !== box && a.x < q.x + q.w && q.x < a.x + a.w && a.y < q.y + q.h && q.y < a.y + h }) };
   for (const {box, b, from, to} of use.boxes) {
     const R = handRegion(box.x, box.y, box.w, box.h);
     if (b.type === 'words' || b.type === 'note') {
@@ -703,6 +713,6 @@ function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeNam
 }
 
 /** Every published update, oldest first; files and the review ask ride on the newest. */
-export function composeRoom(room: DeckRoom, updates: DeckUpdate[]): Page[] {
-  return updates.flatMap((u, i) => compose(u, room, u.settings, u.layout, {last: i === updates.length - 1}));
+export function composeRoom(room: DeckRoom, updates: DeckUpdate[], format: FormatName = 'wide'): Page[] {
+  return updates.flatMap((u, i) => compose(u, room, u.settings, u.layout, {last: i === updates.length - 1, format}));
 }

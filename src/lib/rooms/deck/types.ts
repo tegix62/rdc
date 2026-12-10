@@ -98,6 +98,8 @@ export type Cover = {
 
 export type Page = {
   type: 'cover' | 'page' | 'media';
+  /** drawn in a format other than Wide (taller rows); absent means Wide */
+  format?: 'standard';
   update: number;
   key: string;
   seed: number;

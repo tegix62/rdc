@@ -42,6 +42,18 @@ async function open(viewport, slug) {
   return {page, errors}
 }
 
+// ---- a window shaped like a laptop at 3:2 gets the Standard format ----
+{
+  const {page} = await open({width: 1200, height: 800}, 'halfmoon-coffee')
+  check(tag('Standard: a 3:2 window draws Standard pages'), await page.$$eval('#room .room-deck .fr', (frs) => frs.length > 0 && frs.every((f) => f.classList.contains('std'))))
+  check(tag('Standard: a page is one screen tall'), await page.$$eval('#room .room-deck .fr', (frs) => frs.every((fr) => { const r = fr.getBoundingClientRect(); return r.width >= innerWidth - 1 && Math.abs(r.height - innerHeight) <= 2 })))
+  check(tag('Standard: everything stays inside its page'), await page.$$eval('#room .room-deck .fr', (frs) => frs.every((fr) => { const F = fr.getBoundingClientRect(); return [...fr.querySelectorAll('[data-piece], .cell, .pc')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= F.left - 2 && r.right <= F.right + 2 && r.top >= F.top - 2 && r.bottom <= F.bottom + 2 }) })))
+  await page.setViewportSize({width: 1840, height: 900})
+  await page.waitForTimeout(400)
+  check(tag('resizing to 16:9 goes back to Wide'), await page.$$eval('#room .room-deck .fr', (frs) => frs.length > 0 && frs.every((f) => !f.classList.contains('std'))))
+  await page.close()
+}
+
 // ---- desktop: a page fills the screen (Chris, 2026-12-09: "scaled down where I thought it would be full page") ----
 {
   const {page} = await open({width: 1840, height: 900}, 'halfmoon-coffee')

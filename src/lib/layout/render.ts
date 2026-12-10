@@ -183,7 +183,10 @@ function content(b: Box, headIndex: number, u: number, o: RenderOptions, seed: n
       const cols = Math.max(1, b.cols)
       const cells: string[] = []
       if (b.set && b.set !== 'grid' && tiles > 0) {
-        const got = fillSet(b.set, Array.from({length: tiles}, () => ({ratio: 4 / 3})), b.w, b.h, 1)
+        /* a lead variant that is too wide for the box to hold every tile falls back to the plain gather first, then the grid */
+        const ts = Array.from({length: tiles}, () => ({ratio: 4 / 3}))
+        let got = fillSet(b.set, ts, b.w, b.h, 1, false)
+        if ((!got || got.spots.length < tiles) && (b.set === 'gatherL' || b.set === 'gatherR')) got = fillSet('gather', ts, b.w, b.h, 1, false)
         /* a set that cannot hold every tile in the box would lose sketches: draw the plain grid instead */
         if (got && got.spots.length >= tiles) {
           for (const s of got.spots) {

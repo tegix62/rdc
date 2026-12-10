@@ -53,6 +53,10 @@ check('a cluster box is not the grid', cl !== render(mk({w: 40, h: 24, tiles: 7}
 const lefts = [...cl.matchAll(/position:absolute;left:([-\d.e]+)px;top:([-\d.e]+)px;width:([-\d.e]+)px;height:([-\d.e]+)px;box-sizing:border-box;border:1px/g)].map((m) => m.slice(1).map(Number))
 check('cluster cells stay inside the 40 x 24 box', lefts.length === 7 && lefts.every(([x, y, w, h]) => x >= -1e-6 && y >= -1e-6 && x + w <= 40 * lat.unitPx + 1e-6 && y + h <= 24 * lat.unitPx + 1e-6), JSON.stringify(lefts))
 check('a set that cannot hold every tile draws the plain grid, losing none', cells(render(mk({w: 30, h: 6, tiles: 7, set: 'gather'}))) === 7 && render(mk({w: 30, h: 6, tiles: 7, set: 'gather'})) === render(mk({w: 30, h: 6, tiles: 7})))
+for (const [n, w, h, set] of [[5, 18, 28, 'gather'], [7, 18, 38, 'gather'], [5, 38, 18, 'gatherL'], [9, 18, 48, 'gatherR']]) {
+  const html = render(mk({w, h, tiles: n, set}))
+  check(`a dealt-size box (${w}x${h}, ${n} tiles) really draws ${set}, not the grid`, cells(html) === n && html !== render(mk({w, h, tiles: n})))
+}
 check('a gather box with 0 tiles renders', (() => { try { return typeof render(mk({w: 30, h: 16, tiles: 0, set: 'gather'})) === 'string' } catch { return false } })())
 check('a box too narrow for the set draws the grid cells', cells(render(mk({w: 1, h: 16, tiles: 5, set: 'gather'}))) === 5)
 done()

@@ -50,7 +50,7 @@ export function roomView(data: RoomData, status: RoomStatus, today: string = new
     number: i.number,
     kind: i.kind,
     caption: i.caption ?? null,
-    src: i.kind === 'loom' || i.kind === 'portfolio' ? i.url : i.kind === 'text' ? null : `${base}/files/${i.number}`,
+    src: i.kind === 'loom' || i.kind === 'portfolio' ? webLink(i.url) : i.kind === 'text' ? null : `${base}/files/${i.number}`,
     width: i.width ?? null,
     height: i.height ?? null,
   });
@@ -92,7 +92,7 @@ export function roomView(data: RoomData, status: RoomStatus, today: string = new
       dateLabel: u.date_label ?? null,
       words: (u.words ?? '').split(/\n\s*\n/).map((w: string) => w.trim()).filter(Boolean),
       next: u.next ?? null,
-      loom: loom ? {src: loom.url, caption: loom.caption ?? null} : null,
+      loom: loom && webLink(loom.url) ? {src: webLink(loom.url) as string, caption: loom.caption ?? null} : null,
       quote: quote ? {body: quote.body, author: nameOf(quote.author_person_id)} : null,
       setSource: u.set_source,
       settings: parseDeck(room.deck_json, u.settings_json),
@@ -148,14 +148,14 @@ export function roomView(data: RoomData, status: RoomStatus, today: string = new
       ? undefined
       : {
           blocks: data.board.map((b) => ({number: b.number, title: b.title, anchor: !!b.anchor, src: `${base}/arena/${b.number}`})),
-          channelUrl: room.arena_channel ?? null,
+          channelUrl: webLink(room.arena_channel),
           embed: !!room.arena_public,
         },
     picks: data.picks,
     labels: mergeLabels(data.template?.labels_json, room.labels_json),
     deck: parseDeck(room.deck_json),
     updates: data.updates.map((u) => updateOut(u)),
-    ask: room.ask_visible && (room.review_url || data.reviewDefault) ? {reviewUrl: (room.review_url || data.reviewDefault) as string} : null,
+    ask: room.ask_visible && webLink(room.review_url || data.reviewDefault) ? {reviewUrl: webLink(room.review_url || data.reviewDefault) as string} : null,
     canWrite: !closed,
   };
 }

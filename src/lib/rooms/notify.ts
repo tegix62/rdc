@@ -55,3 +55,23 @@ export async function notifyChris(deps: {fetch: typeof fetch; env: NotifyEnv}, e
     // Best effort, see above.
   }
 }
+
+/** The client's own link, sent to the address Chris entered for them (the "email me my link" page). Best effort. */
+export async function sendLinkEmail(deps: {fetch: typeof fetch; env: NotifyEnv}, to: {email: string; name: string}, company: string, link: string): Promise<void> {
+  const {env} = deps;
+  if (!env.RESEND_API_KEY) return;
+  try {
+    await deps.fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        from: env.CONTACT_FROM_EMAIL?.trim() || 'Rumeau Design Co site <onboarding@resend.dev>',
+        to: to.email,
+        subject: `Your link to the ${company} room`,
+        text: `Hi ${to.name},\n\nHere is your link to the ${company} room:\n\n${link}\n\nIt is yours alone: please don't forward it. You can open it again whenever you like.\n\nRumeau Design Co`,
+      }),
+    });
+  } catch {
+    // Best effort.
+  }
+}

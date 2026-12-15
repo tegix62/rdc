@@ -30,7 +30,7 @@ check('addItem stores update, width, height', sketch.update_id === u2.id && sket
 check('addItem without size leaves it null', loom.width === null && loom.update_id === null)
 check('addItem refuses width 0', await throws(() => S.addItem(db, r.id, {phaseId: ph[1].id, kind: 'sketch', originalKey: 'o', clientKey: 'c', width: 0, height: 10}, now)))
 check('addItem refuses width 20001', await throws(() => S.addItem(db, r.id, {phaseId: ph[1].id, kind: 'sketch', originalKey: 'o', clientKey: 'c', width: 20001, height: 10}, now)))
-check('addItem refuses an update from another room', await throws(() => S.addItem(db, other.id, {phaseId: otherPh.id, kind: 'loom', url: 'x', updateId: u2.id}, now)))
+check('addItem refuses an update from another room', await throws(() => S.addItem(db, other.id, {phaseId: otherPh.id, kind: 'loom', url: 'https://www.loom.com/share/x', updateId: u2.id}, now)))
 await S.setItemUpdate(db, loom.id, u2.id)
 check('setItemUpdate attaches', (await S.getItem(db, loom.id)).update_id === u2.id)
 check('setItemUpdate refuses another room', await throws(async () => S.setItemUpdate(db, loom.id, (await S.listUpdates(db, other.id, {publishedOnly: false}))[0].id)))

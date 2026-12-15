@@ -69,6 +69,10 @@ check('updateRoom refuses unknown fields', await throws(() => S.updateRoom(db, r
 {
   const R = await S.createRoom(db, {slug: 'scope-co', company: 'Scope Co', templateName: 'Brand identity', status: 'active'}, now)
   check('javascript: pay link refused', await throws(() => S.updateRoom(db, R.id, {pay_url: 'javascript:alert(1)'})))
+  check('javascript: review link refused', await throws(() => S.updateRoom(db, R.id, {review_url: 'javascript:alert(1)'})))
+  check('javascript: Are.na channel refused, a bare channel name and a web link kept', (await throws(() => S.updateRoom(db, R.id, {arena_channel: 'javascript:alert(1)'}))) && !(await throws(() => S.updateRoom(db, R.id, {arena_channel: 'halfmoon-refs'}))) && !(await throws(() => S.updateRoom(db, R.id, {arena_channel: 'https://www.are.na/c/refs'}))))
+  const PH = await S.listPhases(db, R.id)
+  check('a loom or portfolio link must be a web link', (await throws(() => S.addItem(db, R.id, {phaseId: PH[0].id, kind: 'loom', url: 'javascript:alert(1)'}, now))) && (await throws(() => S.addItem(db, R.id, {phaseId: PH[0].id, kind: 'portfolio', url: 'data:text/html,x'}, now))))
   check('an impossible start date refused', await throws(() => S.updateRoom(db, R.id, {project_start: '2026-13-40'})))
   await S.updateRoom(db, R.id, {project_start: '2026-03-02', pay_url: 'https://pay.example.com/x'})
   const saved = await S.getRoom(db, R.id)

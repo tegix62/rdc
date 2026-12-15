@@ -98,6 +98,14 @@ export function cleanUrl(v: unknown, label: string): string | null {
   return t;
 }
 
+/** An Are.na channel: a web link or a bare channel name, never another scheme. */
+function cleanChannel(v: unknown): string | null {
+  if (v == null || v === '') return null;
+  const t = String(v).trim();
+  if (/^[a-z0-9][a-z0-9_-]{0,200}$/i.test(t)) return t;
+  return cleanUrl(t, 'The Are.na channel');
+}
+
 function cleanDate(v: unknown, label: string): string | null {
   if (v == null || v === '') return null;
   const t = String(v).trim();
@@ -112,6 +120,8 @@ export async function updateRoom(db: D1Like, id: number, patch: Partial<RoomEdit
   if (!keys.length) return;
   if ('pitch_refs_json' in patch) JSON.parse(String(patch.pitch_refs_json));
   if ('pay_url' in patch) patch = {...patch, pay_url: cleanUrl(patch.pay_url, 'The payment link')};
+  if ('review_url' in patch) patch = {...patch, review_url: cleanUrl(patch.review_url, 'The review link')};
+  if ('arena_channel' in patch) patch = {...patch, arena_channel: cleanChannel(patch.arena_channel)};
   if ('project_start' in patch) patch = {...patch, project_start: cleanDate(patch.project_start, 'The start date')};
   if ('labels_json' in patch) patch = {...patch, labels_json: validateLabels(String(patch.labels_json))};
   if ('deck_json' in patch) patch = {...patch, deck_json: validateDeck(String(patch.deck_json), {partial: false})};
@@ -199,6 +209,17 @@ export async function setContractUrl(db: D1Like, personId: number, url: string |
   const r = await db.prepare('UPDATE room_people SET contract_url = ? WHERE id = ?').bind(clean, personId).run();
   if (!r.meta?.changes) fail('no such person');
 }
+
+/** The unrevoked person of this room with this email (any case), never Chris's preview person. */
+export async function findPersonByEmail(db: D1Like, roomId: number, email: string): Promise<(Person & {link_version: number; link_emailed_at: string | null}) | null> {
+  return db
+    .prepare('SELECT * FROM room_people WHERE room_id = ? AND lower(email) = lower(?) AND revoked = 0 AND name != ? ORDER BY id LIMIT 1')
+    .bind(roomId, email.trim(), PREVIEW_PERSON)
+    .first<any>();
+}
+
+export const markLinkEmailed = (db: D1Like, personId: number, now: string) =>
+  db.prepare('UPDATE room_people SET link_emailed_at = ? WHERE id = ?').bind(now, personId).run();
 
 export const revokePerson = (db: D1Like, personId: number) =>
   db.prepare('UPDATE room_people SET revoked = 1 WHERE id = ?').bind(personId).run();
@@ -326,6 +347,7 @@ export async function addItem(
   if ((kind === 'sketch' || kind === 'image') && !(input.originalKey && input.clientKey)) fail(`${kind} needs an original and a client version`);
   if (kind === 'file' && !input.originalKey) fail('file needs an original');
   if ((kind === 'loom' || kind === 'portfolio') && !input.url) fail(`${kind} needs a url`);
+  if (kind === 'loom' || kind === 'portfolio') input = {...input, url: cleanUrl(input.url, `The ${kind} link`) ?? undefined};
   const phase = await db.prepare('SELECT id FROM room_phases WHERE id = ? AND room_id = ?').bind(input.phaseId, roomId).first();
   if (!phase) fail('phase is not in this room');
   for (const k of ['width', 'height'] as const) {

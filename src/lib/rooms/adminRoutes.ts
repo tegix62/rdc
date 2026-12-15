@@ -17,7 +17,7 @@ export interface AdminDeps {
   db: S.D1Like;
   bucket: BucketLike;
   fetch: typeof fetch;
-  env: {ACCESS_TEAM_DOMAIN?: string; ACCESS_AUD?: string; ARENA_TOKEN?: string; ROOMS_LINK_SECRET?: string};
+  env: {ACCESS_TEAM_DOMAIN?: string; ACCESS_AUD?: string; ARENA_TOKEN?: string; ROOMS_LINK_SECRET?: string; ROOMS_ADMIN_EMAIL?: string};
   now: string;
 }
 
@@ -68,6 +68,10 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
 
   const who = await checkAccess(request, {fetch: deps.fetch, teamDomain: deps.env.ACCESS_TEAM_DOMAIN, aud: deps.env.ACCESS_AUD, now: Date.parse(deps.now)});
   if (!('email' in who)) return json(401, {error: 'Sign in through Cloudflare Access.', why: who.why});
+
+  // Optional second lock: if ROOMS_ADMIN_EMAIL is set, only that login is admin, even if Access later admits others.
+  const only = deps.env.ROOMS_ADMIN_EMAIL?.trim().toLowerCase();
+  if (only && who.email.toLowerCase() !== only) return json(403, {error: 'This login is not the rooms admin.'});
 
   const {db, now} = deps;
   // With no R2 bucket bound to the site, say which setting is missing instead of "reading 'put' of undefined".
@@ -267,7 +271,8 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       if (p[2] === 'original' && m === 'GET') {
         const obj = item.original_key ? await bucket.get(item.original_key) : null;
         if (!obj) return json(404, {error: 'No original.'});
-        return new Response(obj.body, {headers: {...h, 'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream', 'Cache-Control': 'no-store'}});
+        // Originals are Chris's uploads served from the site's own origin: download, never render or run them.
+        return new Response(obj.body, {headers: {...h, 'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'", 'Content-Disposition': 'attachment'}});
       }
     }
     if (p[0] === 'updates' && p.length >= 2) {

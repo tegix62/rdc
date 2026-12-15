@@ -16,7 +16,7 @@
   sharper - needs the FILE width, not img.naturalWidth. Chromium reports
   naturalWidth divided by the density implied by `sizes`, which is what made
   an earlier run of this investigation report a 3.24x upscale that was not
-  real. So the width is read from the chosen URL's own w= parameter.
+  real. So the width is read from the chosen URL's own width (w= or w_).
 
   Three paths are exercised, because they have different code:
     click        the mechanism, and the only one touch devices get
@@ -39,7 +39,9 @@ const check = (name, ok, detail = '') => {
   }
 }
 
-const widthOf = (url) => Number(url?.match(/[?&]w=(\d+)/)?.[1] ?? 0)
+/* The width asked for: ?w=600 on a Sanity address, or w_600 in the path of the site's own picture host
+   (img.rumeaudesign.co/v2/w_600~q_90~auto_format/...). */
+const widthOf = (url) => Number(url?.match(/[?&]w=(\d+)/)?.[1] ?? url?.match(/\/v2\/(?:[^/]*~)?w_(\d+)(?:~|\/)/)?.[1] ?? 0)
 
 const browser = await chromium.launch()
 

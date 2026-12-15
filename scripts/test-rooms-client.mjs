@@ -62,9 +62,12 @@ emails.length = 0
 const page = await call('/for/halfmoon-coffee', {cookie})
 check('room page is the built shell', page.status === 200 && (await page.text()).includes('ROOM-SHELL'))
 check('room page noindex + no-store', page.headers.get('x-robots-tag') === 'noindex' && page.headers.get('cache-control').includes('no-store'))
+check('fetching only the page (what a mail scanner does) sends no "opened" email', emails.length === 0)
+await call('/for/halfmoon-coffee/room.json', {cookie})
 check('first open emails "opened the room" and the phase', emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan opened the room') && emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan opened Moodboard & discovery'))
 emails.length = 0
 await call('/for/halfmoon-coffee', {cookie})
+await call('/for/halfmoon-coffee/room.json', {cookie})
 check('second open sends nothing', emails.length === 0)
 
 const viewRes = await call('/for/halfmoon-coffee/room.json', {cookie})
@@ -291,5 +294,16 @@ check('download name: valid as a header value', (() => { try { new Headers({'Con
   emails.length = 0
   await send('relink-co', 'casey@example.com')
   check('without ROOMS_LINK_SECRET nothing is sent', emails.length === 0)
+}
+// ---- a flood of messages from one link is capped ----
+{
+  const R = await S.createRoom(db, {slug: 'flood-co', company: 'Flood Co', templateName: 'Brand identity', status: 'active'}, now)
+  const {token: tk} = await S.addPerson(db, R.id, {name: 'Spammy'}, now)
+  const ck = (await call(`/for/flood-co?k=${tk}`)).headers.get('set-cookie').split(';')[0]
+  let last
+  for (let i = 0; i < 31; i++) last = await call('/for/flood-co/notes', {cookie: ck, method: 'POST', body: {body: `note ${i}`}})
+  check('the 31st note in an hour is refused with 429 and a kind message', last.status === 429 && (await last.text()).includes('text Chris'))
+  check('a feedback message is capped by the same limit', (await call('/for/flood-co/feedback', {cookie: ck, method: 'POST', body: {body: 'hi'}})).status === 429)
+  check('only 30 notes were saved', (await S.listNotes(db, R.id)).length === 30)
 }
 done()

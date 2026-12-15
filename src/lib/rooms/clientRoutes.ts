@@ -93,6 +93,7 @@ export interface ClientDeps {
 }
 
 const MAX_TEXT = 4000;
+const MAX_WRITES_PER_HOUR = 30;
 const PRIVATE = {'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex'};
 const text = (status: number, body: string) => new Response(body, {status, headers: {...PRIVATE, 'Content-Type': 'text/plain; charset=utf-8'}});
 const json = (status: number, body: unknown) => Response.json(body, {status, headers: PRIVATE});
@@ -278,15 +279,18 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
 
   if (request.method === 'GET') {
     if (!route) {
-      const phases = await S.listPhases(db, room.id);
-      const current = phases.find((p) => p.status === 'current');
-      if (await S.recordRoomOpen(db, person.id, now)) notify({type: 'room-opened'});
-      if (current && status === 'active' && (await S.recordPhaseOpen(db, person.id, current.id, now))) notify({type: 'phase-opened', phase: current.name});
+      // "Opened" is recorded when the page asks for room.json (below), not here: a mail scanner that fetches the link
+      // gets this HTML but never runs the page, so it cannot report an open Chris did not get.
       if (status === 'active' && room.arena_channel && deps.env.ARENA_TOKEN) {
         deps.waitUntil(syncArena({db, bucket, fetch: deps.fetch, token: deps.env.ARENA_TOKEN, now}, room).catch(() => 'failed'));
       }
       const html = (await deps.shell?.().catch(() => null)) || PLACEHOLDER;
       return new Response(html, {headers: {...PRIVATE, 'Content-Type': 'text/html; charset=utf-8'}});
+    }
+    if (route === 'room.json' && !arg) {
+      const current = (await S.listPhases(db, room.id)).find((p) => p.status === 'current');
+      if (await S.recordRoomOpen(db, person.id, now)) notify({type: 'room-opened'});
+      if (current && status === 'active' && (await S.recordPhaseOpen(db, person.id, current.id, now))) notify({type: 'phase-opened', phase: current.name});
     }
     if (route === 'room.json' && !arg) return json(200, {...roomView(await loadData(db, room, person.id, status), status), you: person.name});
     if (route === 'files.zip' && !arg) {
@@ -342,6 +346,10 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
   if (person.name === S.PREVIEW_PERSON && route !== 'picks') return json(403, {error: 'This is a preview: nothing written or answered here is saved.'});
   const body = await readJson(request);
   if (!body || typeof body !== 'object') return json(400, {error: 'Expected JSON.'});
+  // A forwarded link must not be able to flood Chris's inbox: a person may write only so much per hour.
+  if (['notes', 'referral', 'feedback'].includes(route!) && (await S.recentWrites(db, person.id, new Date(Date.parse(now) - 3600_000).toISOString())) >= MAX_WRITES_PER_HOUR) {
+    return json(429, {error: "That's a lot of messages in a short while. Please wait a little, or text Chris."});
+  }
 
   if (route === 'notes') {
     if (longText(body.body)) return json(400, {error: `A note is 1-${MAX_TEXT} characters.`});

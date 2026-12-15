@@ -527,6 +527,17 @@ export async function addFeedback(db: D1Like, roomId: number, personId: number, 
   await db.prepare('INSERT INTO room_feedback (room_id, person_id, body, created_at) VALUES (?,?,?,?)').bind(roomId, personId, body.trim(), now).run();
 }
 
+/** How many notes, referrals and private messages one person has written since `since` (a flood limit; see clientRoutes). */
+export async function recentWrites(db: D1Like, personId: number, since: string): Promise<number> {
+  let n = 0;
+  for (const sql of [
+    'SELECT COUNT(*) AS c FROM room_notes WHERE author_person_id = ? AND created_at > ?',
+    'SELECT COUNT(*) AS c FROM room_referrals WHERE person_id = ? AND created_at > ?',
+    'SELECT COUNT(*) AS c FROM room_feedback WHERE person_id = ? AND created_at > ?',
+  ]) n += (await db.prepare(sql).bind(personId, since).first<{c: number}>())?.c ?? 0;
+  return n;
+}
+
 export const listReferrals = async (db: D1Like, roomId: number) =>
   (await db.prepare('SELECT * FROM room_referrals WHERE room_id = ? ORDER BY id').bind(roomId).all()).results;
 export const listFeedback = async (db: D1Like, roomId: number) =>

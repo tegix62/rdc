@@ -29,7 +29,7 @@ async function open(viewport, slug) {
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
   // the demo answers the admin API only once it has swapped in its fetch; asked earlier, the call reaches the real site, and Access's refusal shows as a page error in Firefox and WebKit
-  await page.waitForFunction(() => !String(window.fetch).includes('[native code]'), null, {timeout: 120000})
+  await page.waitForFunction(() => !String(window.fetch).includes('[native code]'), null, {polling: 250, timeout: 120000})
   // wait for the demo to seed every room, then open the one asked for
   for (let i = 0; i < 240; i++) {
     const ok = await page.evaluate(async () => {

@@ -55,9 +55,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      # From here on, test browsers never download the site's pictures: each is answered with a blank of the same
-      # shape (scripts/lib/test-images-off.mjs). Set after checkout, which runs before the file exists.
-      - run: echo "NODE_OPTIONS=--import=$GITHUB_WORKSPACE/scripts/lib/test-images-off.mjs" >> "$GITHUB_ENV"
+      # Test browsers never download the site's pictures: each is answered with a blank of the same shape
+      # (scripts/lib/test-images-off.mjs). NODE_OPTIONS is set on each step that runs a test, after checkout:
+      # GitHub refuses NODE_OPTIONS through $GITHUB_ENV, and set for the whole job it would break checkout.
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -94,6 +94,8 @@ jobs:
       # works and that nothing has gone back to calling the raw builder. Runs
       # before the build, because it is the build this protects.
       - run: node scripts/test-image-guards.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # The <head> strings and the post dates. Nothing on the page shows whether
       # these came out right - a <title> reading "Rumeau Design Co | Rumeau
@@ -101,32 +103,50 @@ jobs:
       # completely normal in review and turns up months later in a search
       # result. Pure logic, no network, so it costs a second.
       - run: node scripts/test-meta.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # Captions can carry a link now (a photographer's site), which means a
       # string that has not been converted yet, a cleared rich-text field and a
       # `javascript:` href all have to come out right. Pure logic, no network.
       - run: node scripts/test-caption.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/migrate-captions-to-rich-text.mjs --selftest
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # The credits panel became one rich text field, and the structured data
       # and meta description now read collaborators and the typeface back out
       # of it. Includes a round trip through the migration, which is the
       # check that the two halves agree.
       - run: node scripts/test-credits.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/migrate-credits-to-rich-text.mjs --selftest
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # Which garments lead the Merch & Apparel view: the picture's own
       # transparency, unless overridden in Studio. Pure logic.
       - run: node scripts/test-merch-placement.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # The words on a project's block above its merch cluster. Pure logic.
       - run: node scripts/test-cluster-card.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # A blog post body split into prose and page builder blocks, in order.
       - run: node scripts/test-body-runs.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # Embeds: only a src from an allowed host reaches the page, escaped.
       - run: node scripts/test-embed.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # Keeps the built-HTML gate below honest. It found two bugs in that gate
       # in its first minutes: a decode bug that failed every correct og:image,
@@ -134,6 +154,8 @@ jobs:
       # the site name. A gate that fails on correct output gets switched off, and
       # then it guards nothing. Needs no dist, so it runs before the build.
       - run: node scripts/test-head-selfcheck.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # The footer's site index. Its failure mode is silent: a project missing
       # from an index does not look broken, the block is simply a line shorter
@@ -141,6 +163,8 @@ jobs:
       # the category page builds, so a rename cannot quietly 404 links that a
       # search engine has already indexed.
       - run: node scripts/test-site-index.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # The Studio schema's internal references - `fieldset:` and `group:`
       # names that have to resolve to something the parent declares. This is
@@ -151,19 +175,35 @@ jobs:
       # the guard for the riskiest kind of edit only ran when someone
       # remembered to run it by hand.
       - run: node scripts/test-schema-shape.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       # Studio stage 1: which tools the top bar shows, which blocks can be
       # added, and the deploy rule that keeps branches off the live Studio.
       - run: node scripts/test-studio-lib.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-workflows.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-row-text.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-field-usage.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-stage4-convert.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-legacy-not-rendered.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # The homepage grid's row arithmetic. Its only symptom when wrong is a
       # homepage that looks slightly ragged, which nobody files a bug for - they
       # just come away thinking the site is a bit amateur.
       - run: node scripts/test-peek-grid.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # Which picture a tile draws. Eight of Chris's grid items rendered as
       # blank boxes because an empty Grid Thumbnail shell is truthy and beat
@@ -171,40 +211,56 @@ jobs:
       # while it happened, because the boxes were all present. This is the one
       # check that looks at what is IN the box.
       - run: node scripts/test-tile-image.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # The order the grid is dealt in. Its only symptom when wrong is a grid
       # that feels clumped - four tiles from one project in a row, reading as
       # a dumped folder rather than a body of work - and nobody files a bug
       # for a feeling.
       - run: node scripts/test-grid-order.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # The gather's scorecard: the one judge of every gather layout, in the
       # browser and in the audit gate. Misjudging lets a worse layout win quietly.
       - run: node scripts/test-gather-score.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # The gather's styles, one per view: pure functions, tested on sides
       # shaped like the audit's cases.
       - run: node scripts/test-gather-styles.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # The Gather block's layout (src/lib/gather.ts): at rest, opened on either
       # side, on a phone, small sets - shared with the layout editor.
       - run: node scripts/test-gather-block.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # The budget slider's clamp/snap/format arithmetic - the one function
       # standing between a dragged handle and a number written to the database,
       # and it runs on both the client and functions/api/contact.ts. Wrong here
       # is wrong in both places at once, in agreement with each other.
       - run: node scripts/test-budget.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # /contact's server-side validation - the check that matters regardless
       # of what a browser's `required` attribute already caught, since nothing
       # stops a POST built by hand from skipping the browser entirely.
       - run: node scripts/test-contact-validation.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # The step-navigation and slider wiring in src/lib/contactForm.ts,
       # against a real DOM via jsdom - not a read of the source, an actual
       # click-Next/drag-the-slider run of the code the browser will execute.
       - run: node scripts/test-contact-form.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # functions/api/contact.ts itself, as a real Request -> Response round
       # trip with fetch stubbed and D1 faked - proves the honeypot silently
@@ -212,6 +268,8 @@ jobs:
       # reaches the database, values are bound rather than interpolated into
       # the SQL, and a Resend outage does not undo an already-committed row.
       - run: node scripts/test-contact-function.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # Client rooms (/for/<company>), stage 1: the D1 tables run as real SQL
       # (node:sqlite standing in for D1), the store's rules (numbers never
@@ -222,44 +280,116 @@ jobs:
       # client can never fetch a sketch's original, and that the admin side
       # refuses anything without a valid Cloudflare Access JWT.
       - run: node scripts/test-rooms-schema.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-deckdata.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-deck-hand.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-deck-hand-edit.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-deck-hand-fixes.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-blocks.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-deck-blocks.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-blocks-data.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-store.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-items.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-notes.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-updates.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-view.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-timeline.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-loosedate.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-deck-move.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-deck-lone.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-deck-format.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-scope-paste.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-deck-compose.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-deck-render.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-controller.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-deck-steer.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-goldens.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-layout-sets.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-layout-formats.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-layout-try.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       # test-post-sets draws a post in a real browser, so Chromium has to be here first (same install as test-layout.yml)
       - run: npm install --no-save playwright@1.56.0
       - run: npx playwright install --with-deps chromium
       - run: node scripts/test-post-sets.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-layout-section.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-gather-rows.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-deck-boxes.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-access.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-arena.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-notify.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-client.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-admin.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # The allow-list behind /api/form-progress (drop-off tracking) - the
       # ONLY defence that endpoint has, since a vanity step counter does not
@@ -268,6 +398,8 @@ jobs:
       # plain-object allow-list would have accepted `form=__proto__` as a
       # "known form" purely because that name exists on the prototype chain.
       - run: node scripts/test-form-funnel-validation.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # functions/api/form-progress.ts itself, same real-Request approach as
       # test-contact-function.mjs above. It now proves the endpoint makes NO
@@ -277,6 +409,8 @@ jobs:
       # deploy. Ordinary traffic on /contact turned that into several hundred
       # deploys on 17 August 2026. The counter is off until it can live in D1.
       - run: node scripts/test-form-progress-function.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # The general form of that bug, asserted about every file under
       # functions/ rather than about the one endpoint that got it wrong.
@@ -284,6 +418,8 @@ jobs:
       # the deploy trigger, so a CMS write from a public endpoint is an
       # unauthenticated deploy trigger however small the write looks.
       - run: node scripts/test-no-public-cms-writes.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # The country-matching decision behind the Meta Pixel geofence -
       # functions/_middleware.ts. HTMLRewriter and request.cf are real
@@ -292,18 +428,34 @@ jobs:
       # code would mean the pixel keeps firing somewhere it legally should
       # not, silently.
       - run: node scripts/test-pixel-geofence.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # Pictures through Cloudflare (functions/img/[[path]].ts): the route
       # passes only this project's assets, asks Sanity once per picture and
       # never keeps a failure; the build's rewrite moves every picture the
       # pages load to /img/. No network - it must not spend what it saves.
       - run: node scripts/test-image-proxy.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-cluster-layout.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-spiral-cluster.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-world.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-workflows-no-pictures.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-hide-emails.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-optical-margins.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       - run: npm run build
 
@@ -313,6 +465,8 @@ jobs:
       # (scripts/inline-critical-css.mjs) to do the inlining, and this
       # guard verifies the result.
       - run: node scripts/test-css-blocking.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # test-meta proves the composition functions are right; it cannot prove the
       # templates call them. Those are different failures, and the second is the
@@ -324,6 +478,8 @@ jobs:
       # After the build on purpose: dist/ has to exist, and the build is where
       # the real Sanity content enters.
       - run: node scripts/test-head.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # public/_headers, checked against the BUILT copy in dist/ - the cache
       # rules PageSpeed's "efficient cache lifetimes" finding asked for.
@@ -331,6 +487,8 @@ jobs:
       # stale content after an auto-deploy; wrong the other way (build
       # assets not cached) is the 158 KiB this exists to stop re-downloading.
       - run: node scripts/test-headers.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # docs/launch.md is the one document followed under time pressure, on the
       # day the site is half-moved and nothing can be assumed to work. It told
@@ -339,6 +497,8 @@ jobs:
       # typo, it reads as "the deploy is broken" - and the Search Console half had
       # no symptom at all, since a sitemap that 404s is simply never read.
       - run: node scripts/test-launch-doc.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # Nothing on the site may load from Webflow. Checked against the BUILT
       # output rather than the source, because that is the only place Sanity's
@@ -348,6 +508,8 @@ jobs:
       # cancelling that subscription, so this is the difference between a clean
       # exit and a case study full of broken images.
       - run: node scripts/check-webflow-independence.mjs dist
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # public/_redirects is the only thing keeping the old Webflow URLs alive
       # after cutover, and nothing tied it to the content. Case studies have gone
@@ -357,3 +519,5 @@ jobs:
       # ranking the redirect exists to pass on. The symptom would only appear
       # after DNS moves, on exactly the URLs that used to rank.
       - run: node scripts/test-redirects.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs

@@ -20,6 +20,8 @@ const url = 'file://' + path.join(root, 'dist-demo/rooms-demo.html')
 async function open(viewport, slug) {
   const page = await browser.newPage({viewport})
   await page.goto(url)
+  // the demo answers the admin API only once it has swapped in its fetch; asked earlier, the call reaches the real site
+  await page.waitForFunction(() => !String(window.fetch).includes('[native code]'), null, {polling: 250, timeout: 120000})
   for (let i = 0; i < 240; i++) {
     const ok = await page.evaluate(async () => {
       try { return (await (await fetch('https://rumeaudesign.co/api/rooms-admin/rooms')).json()).some((r) => r.slug === 'gristmill-bakery' && r.status === 'closed') } catch { return false }

@@ -26,8 +26,12 @@ const url = 'file://' + path.join(root, 'dist-demo/rooms-demo.html')
 async function open(viewport, slug) {
   const page = await browser.newPage({viewport})
   const errors = []
-  page.on('pageerror', (e) => errors.push(e.message))
+  // WebKit announces 'ResizeObserver loop completed with undelivered notifications' as a page error. It is a notice that a
+  // frame's layout needed another pass, not a failure; every other page error still counts.
+  page.on('pageerror', (e) => { if (!/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) errors.push(e.message) })
   await page.goto(url)
+  // the demo answers the admin API only once it has swapped in its fetch; asked earlier, the call reaches the real site, and Access's refusal shows as a page error in Firefox and WebKit
+  await page.waitForFunction(() => !String(window.fetch).includes('[native code]'), null, {polling: 250, timeout: 120000})
   // wait for the demo to seed every room, then open the one asked for
   for (let i = 0; i < 240; i++) {
     const ok = await page.evaluate(async () => {

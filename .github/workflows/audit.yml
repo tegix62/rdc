@@ -44,10 +44,9 @@ jobs:
           # an ancestor of this one and what changed between them, and a
           # depth-1 clone knows neither.
           fetch-depth: 0
-      # From here on, test browsers never download the site's pictures:
-      # each is answered with a blank of the same shape (scripts/lib/
-      # test-images-off.mjs). Set after checkout, which runs before the file exists.
-      - run: echo "NODE_OPTIONS=--import=$GITHUB_WORKSPACE/scripts/lib/test-images-off.mjs" >> "$GITHUB_ENV"
+      # Test browsers never download the site's pictures: each is answered with a blank of the same shape
+      # (scripts/lib/test-images-off.mjs). NODE_OPTIONS is set on each step that runs a test, after checkout:
+      # GitHub refuses NODE_OPTIONS through $GITHUB_ENV, and set for the whole job it would break checkout.
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -153,6 +152,8 @@ jobs:
             echo "No numbers are published, because they would describe a different build."
           } >> "$GITHUB_STEP_SUMMARY"
           exit 1
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # 2>&1 on every step below: the animated audit's first run wrote a 0-byte
       # report because tee only captures stdout, so a crash that killed the
@@ -163,6 +164,8 @@ jobs:
         run: |
           set -o pipefail
           node scripts/audit-pages.mjs --out audit 2>&1 | tee audit-pages.log
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       - name: CMS fields
         id: cms
@@ -171,6 +174,8 @@ jobs:
           set -o pipefail
           mkdir -p audit
           node scripts/audit-cms.mjs --json audit/cms.json 2>&1 | tee audit/cms.md
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # Why the four heaviest files on the site went through the transform
       # pipeline when src/lib/animated.ts exists to stop them. Bundles and calls
@@ -182,6 +187,8 @@ jobs:
           set -o pipefail
           mkdir -p audit
           node scripts/audit-animated.mjs --json audit/animated.json 2>&1 | tee audit/animated.md
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       - name: Visual editing handshake
         id: ve
@@ -189,6 +196,8 @@ jobs:
         run: |
           set -o pipefail
           node scripts/test-presentation-handshake.mjs 2>&1 | tee audit/visual-editing.md
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # Every audit step above is continue-on-error, deliberately: one broken
       # audit should not cost the other three. What was missing is any sign

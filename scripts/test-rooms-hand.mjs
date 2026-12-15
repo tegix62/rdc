@@ -18,7 +18,9 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const browser = await pw[engine].launch()
 const page = await browser.newPage({viewport: {width: 1500, height: 1000}})
 const errors = []
-page.on('pageerror', (e) => errors.push(e.message))
+// WebKit announces 'ResizeObserver loop completed with undelivered notifications' as a page error. It is a notice that a
+// frame's layout needed another pass, not a failure; every other page error still counts.
+page.on('pageerror', (e) => { if (!/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) errors.push(e.message) })
 await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
 // the demo answers the admin API only once it has swapped in its fetch; asked earlier, the call reaches the real site, and Access's refusal shows as a page error in Firefox and WebKit
 await page.waitForFunction(() => !String(window.fetch).includes('[native code]'), null, {polling: 250, timeout: 120000})

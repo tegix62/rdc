@@ -88,6 +88,36 @@ no remaining code can produce.
 - None of the removed Studio types or fields held anything in the dataset,
   so Studio shows no unknown-field warnings.
 
+### Phase 3 (15 December 2026): measured, almost nothing left
+
+Re-ran the checks below over the whole repository (scripts, app code,
+exports, stylesheets) before cutting anything.
+
+- **Removed:** `scripts/stage4-drafts.mjs` (a one-shot whose workflow was
+  already gone) and `scripts/lib/url-fields.mjs` (shared by a publisher and
+  a test that no longer exist). 133 lines.
+- **Scripts:** 180 files, 2 unreferenced (the two above).
+- **App code files** (`src`, `studio`, `functions`, `demo`): every file is
+  imported or named by another; the only one that is not is `studio/css.d.ts`,
+  a type declaration the compiler picks up by itself.
+- **Exports:** about 40 exported functions are used by nothing but tests
+  (`layoutCluster`, `chooseBreaks`, `isOff`, `postPieces`, `tileGrid`,
+  `boxesLayout`, `getItemByNumber`, ...). Small wrappers, tens of lines in all.
+  Left, since each is a tested seam.
+- **Stylesheets:** 17 class names no source produces, from removed features:
+  `pk-tray__send` (picks), `pf-btn--vote`, `ty-go`, `ty-view__closer`,
+  `ty-view__project`, `work-section--full`, `work-section--two-up`,
+  `work-section__text`, `work-video-caption`, `uc-stop--d1`, `uc-stop--d2`.
+  About 100 of 9,400 lines, most inside selector lists shared with live
+  classes. Left: each needs the before/after screenshot check below for a
+  gain of about 1%. (The `om-*` classes are written by
+  `scripts/optical-margins.mjs` into the built HTML, so they are live.)
+- **Where the weight is:** about 53,000 lines of app code, 31% of the
+  non-blank ones comments (left, as below); 33,000 lines of tests and build
+  scripts; docs 9,800 lines of text plus 14 MB of screenshots and
+  mockups (`docs/superpowers/specs`), which are the one place to trim for
+  repository size.
+
 ### Studio stage 1 (1 December 2026)
 
 Chris's call, from the Studio overhaul design

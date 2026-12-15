@@ -136,26 +136,26 @@ console.log(`${BASE}\n`)
   const order = []
   for (const path of ['/', '/portfolio', '/about', '/video']) {
     await page.goto(`${BASE}${path}`, {waitUntil: 'domcontentloaded', timeout: 60_000})
-    const ends = await page.evaluate(() => ({
-      prev: document.querySelector('[data-deck-prev]')?.getAttribute('href') ?? null,
-      next: document.querySelector('[data-deck-next]')?.getAttribute('href') ?? null,
-      prefetches: [...document.querySelectorAll('link[rel="prefetch"]')].map((l) => l.getAttribute('href')),
-    }))
-    order.push({path, ...ends})
+    /* The edge buttons are gone (Chris's call, see PageDeck.astro), so the deck's wiring is read from its prefetch
+       links, which the component writes previous first, then next. */
+    const prefetches = await page.evaluate(() => [...document.querySelectorAll('link[rel="prefetch"]')].map((l) => l.getAttribute('href')))
+    order.push({path, prefetches})
   }
 
-  console.log('  the deck, as served:')
-  for (const o of order) console.log(`    ${o.path.padEnd(11)} prev ${String(o.prev).padEnd(11)} next ${o.next}`)
+  console.log('  the deck, as served (prefetched neighbours, previous then next):')
+  for (const o of order) console.log(`    ${o.path.padEnd(11)} ${o.prefetches.join('  ') || 'none'}`)
 
+  /* the Portfolio's entry in the deck is its all-pieces view (PAGE_DECK in layouts/Layout.astro) */
+  const DECK = ['/', '/portfolio?view=all', '/about', '/video']
   check(
     'the first page has no previous and the deck runs forward from it',
-    order[0].prev === null && order[0].next === '/portfolio',
-    `/ -> ${order[0].next}`,
+    JSON.stringify(order[0].prefetches) === JSON.stringify([DECK[1]]),
+    `/ prefetches ${order[0].prefetches.join(' ')}`,
   )
   check(
-    'each page points back at the one before it',
-    order[1].prev === '/' && order[2].prev === '/portfolio' && order[3].prev === '/about',
-    order.map((o) => o.prev ?? 'none').join(' , '),
+    'each page is wired to the one before it and the one after it, in order',
+    order.every((o, i) => JSON.stringify(o.prefetches) === JSON.stringify([DECK[i - 1], DECK[i + 1]].filter(Boolean))),
+    order.map((o) => o.prefetches.join('+') || 'none').join(' , '),
   )
   check(
     "the adjacent pages' HTML is prefetched",
@@ -361,16 +361,9 @@ console.log(`${BASE}\n`)
   const page = await browser.newPage({viewport: {width: 1440, height: 900}})
   await page.goto(`${BASE}/about`, {waitUntil: 'domcontentloaded', timeout: 60_000})
   await page.waitForTimeout(600)
-  const edge = await page.evaluate(() => ({
-    next: document.querySelector('[data-deck-next] .deck__label')?.textContent?.trim() ?? null,
-    shown: (() => {
-      const el = document.querySelector('[data-deck-next]')
-      return el ? getComputedStyle(el).display !== 'none' : false
-    })(),
-  }))
+  const edges = await page.evaluate(() => document.querySelectorAll('[data-deck-next],[data-deck-prev]').length)
   console.log('')
-  check('the edge affordance names its destination', !!edge.next, `next reads "${edge.next}"`)
-  check('and it is visible on a desktop viewport', edge.shown)
+  check('desktop has no edge buttons over the work (removed on purpose; the arrow keys and the nav are the way through)', edges === 0, `${edges} edge button(s)`)
 
   const before = page.url()
   await page.keyboard.press('ArrowRight')

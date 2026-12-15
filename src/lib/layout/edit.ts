@@ -1,25 +1,32 @@
-import {layerEdges} from './lattices'
-import type {Box, Lattice, Layout} from './types'
+import {layerEdges} from './lattices.ts'
+import type {Box, Lattice, Layout} from './types.ts'
 
 /*
   Hand editing: a drag, in lattice units, becomes a new layout. Pure: the
   layout passed in is never changed, and deltas are always taken from the
   layout as it was when the drag began.
 
-  Boxes snap to the lattice lines unless `free`. Text never overlaps text:
-  the box stops at the edge. Pictures may overlap pictures and are marked
-  `off`, as the dealer marks them.
+  One set of rules for every page, posts and rooms alike (Chris, 15 Dec 2026: "it should feel the same"):
+  boxes snap to the lattice lines unless `free`, in whole units. Text never overlaps text: a blocked drag
+  stops at the edge. Pictures (image, video, a set) may overlap anything and are marked `off`. A picture's
+  corner keeps its shape. What differs is the page, not the feel: `rows` gives a page's own row lines (a
+  room's module rows), `height` a fixed frame's bottom (a room's field).
 */
 
 export type Edge = 'left' | 'right' | 'top' | 'bottom'
-export interface EditOpts { free: boolean }
+export interface EditOpts {
+  free: boolean
+  rows?: {starts: number[]; ends: number[]} // row lines for every box, in place of the lattice's own
+  height?: number                          // a fixed frame: no box goes below it, and the layout's height stays
+}
 
-const GAP = 2
-const MIN_TEXT_UNITS = 13
+const MIN_TEXT_UNITS = 8
+const MIN_PIC_UNITS = 4
+const MIN_H = 3
 const STEPS = 24
 const LIMIT = 300 // units; a drag never needs to go further than this
 const clamp = (d: number) => Math.max(-LIMIT, Math.min(LIMIT, d))
-const isPicture = (b: Box) => b.kind === 'image' || b.kind === 'video'
+const isPicture = (b: Box) => b.kind === 'image' || b.kind === 'video' || b.kind === 'sketches'
 
 const foot = (b: Box) => ({x: b.x, y: b.y, w: b.w, h: b.h + (b.caption ? b.caption.rows : 0)})
 const hit = (a: Box, b: Box) => {
@@ -28,7 +35,8 @@ const hit = (a: Box, b: Box) => {
 }
 
 /** Row lines of a box's own layer on a squares lattice (Gerstner); null elsewhere. */
-function rows(lat: Lattice, layer: number, headerUnits: number, upTo: number): {starts: number[]; ends: number[]} | null {
+function rows(lat: Lattice, layer: number, headerUnits: number, upTo: number, opts?: EditOpts): {starts: number[]; ends: number[]} | null {
+  if (opts?.rows) return opts.rows
   const l = lat.layers[layer]
   if (lat.squareUnits === null || !l || l.tracks) return null
   const period = lat.squareUnits + l.gapUnits
@@ -50,14 +58,14 @@ const nearest = (v: number, c: number[]): number | null => {
   return best
 }
 
-function valid(layout: Layout, lat: Lattice, boxes: Box[], i: number): boolean {
+function valid(layout: Layout, lat: Lattice, boxes: Box[], i: number, opts: EditOpts): boolean {
   const b = boxes[i]
   if (![b.x, b.y, b.w, b.h].every(Number.isFinite)) return false
-  if (b.x < 0 || b.x + b.w > lat.widthUnits || b.y < 0 || b.w < 1 || b.h < 1) return false
+  if (b.x < 0 || b.x + b.w > lat.widthUnits || b.y < 0 || b.h < MIN_H) return false
+  if (opts.height !== undefined && b.y + b.h > opts.height) return false
   if (b.kind === 'head' ? b.y + b.h > layout.headerUnits : b.y < layout.headerUnits) return false
-  if (b.kind === 'text' && b.w < MIN_TEXT_UNITS) return false
-  const textual = (k: Box) => k.kind === 'text' || k.kind === 'head' || k.kind === 'sketches'
-  return !boxes.some((o, j) => j !== i && (textual(o) || textual(b)) && hit(b, o))
+  if (b.w < (isPicture(b) ? MIN_PIC_UNITS : MIN_TEXT_UNITS)) return false
+  return !boxes.some((o, j) => j !== i && !isPicture(o) && !isPicture(b) && hit(b, o))
 }
 
 function isOffBox(layout: Layout, lat: Lattice, boxes: Box[], i: number): boolean {
@@ -68,14 +76,14 @@ function isOffBox(layout: Layout, lat: Lattice, boxes: Box[], i: number): boolea
     const r = rows(lat, b.layer, layout.headerUnits, b.y + b.h + 1)
     if (r && (!r.starts.includes(b.y) || !r.ends.includes(b.y + b.h))) return true
   }
-  return isPicture(b) && boxes.some((o, j) => j !== i && isPicture(o) && hit(b, o))
+  return isPicture(b) && boxes.some((o, j) => j !== i && hit(b, o))
 }
 
 export function isOff(layout: Layout, lattice: Lattice, index: number): boolean {
   return isOffBox(layout, lattice, layout.boxes, index)
 }
 
-function finish(layout: Layout, lat: Lattice, boxes: Box[], i: number): Layout {
+function finish(layout: Layout, lat: Lattice, boxes: Box[], i: number, opts: EditOpts): Layout {
   const b = {...boxes[i]}
   /* keep the box's own layer while both edges still sit on it; look elsewhere only when they do not */
   const fits = (li: number) => {
@@ -96,20 +104,21 @@ function finish(layout: Layout, lat: Lattice, boxes: Box[], i: number): Layout {
   next[i] = b
   if (isOffBox(layout, lat, next, i)) b.off = true
   else delete b.off
-  if (isPicture(b)) next.forEach((o, j) => { if (j !== i && isPicture(o) && hit(b, o)) next[j] = {...o, off: true} })
+  next.forEach((o, j) => { if (j !== i && isPicture(o) && hit(b, o)) next[j] = {...o, off: true} })
+  if (opts.height !== undefined) return {...layout, boxes: next}
   const bottom = Math.max(layout.headerUnits + (lat.squareUnits ?? 58), ...next.map((k) => foot(k).y + foot(k).h))
   return {...layout, boxes: next, heightUnits: bottom}
 }
 
 /** Try the full drag, then shorter and shorter ones, so a blocked box stops at the edge. */
-function attempt(layout: Layout, lat: Lattice, i: number, d: number, make: (t: number) => Box | null): Layout {
+function attempt(layout: Layout, lat: Lattice, i: number, d: number, opts: EditOpts, make: (t: number) => Box | null): Layout {
   if (!Number.isFinite(d)) return layout
   for (let k = 0; k < STEPS; k++) {
     const cand = make(1 - k / STEPS)
     if (!cand) continue
     const boxes = layout.boxes.slice()
     boxes[i] = cand
-    if (valid(layout, lat, boxes, i)) return finish(layout, lat, boxes, i)
+    if (valid(layout, lat, boxes, i, opts)) return finish(layout, lat, boxes, i, opts)
   }
   return layout
 }
@@ -132,13 +141,13 @@ export function moveBox(layout: Layout, lattice: Lattice, index: number, dxUnits
   const b = layout.boxes[index]
   if (!b || !Number.isFinite(dxUnits) || !Number.isFinite(dyUnits)) return layout
   const dx = clamp(dxUnits), dy = clamp(dyUnits)
-  return attempt(layout, lattice, index, 1, (t) => {
+  return attempt(layout, lattice, index, 1, opts, (t) => {
     const rx = b.x + dx * t, ry = b.y + dy * t
     let x: number | null
     let y: number | null
     if (opts.free) { x = Math.round(rx); y = Math.round(ry) } else {
       x = nearest(rx, xCandidates(lattice, b))
-      const r = b.kind === 'head' ? null : rows(lattice, b.layer, layout.headerUnits, Math.max(ry, 0) + 120)
+      const r = b.kind === 'head' ? null : rows(lattice, b.layer, layout.headerUnits, Math.max(ry, 0) + 120, opts)
       y = r ? nearest(ry, r.starts) : Math.round(ry)
     }
     return x === null || y === null ? null : {...b, x, y}
@@ -147,12 +156,11 @@ export function moveBox(layout: Layout, lattice: Lattice, index: number, dxUnits
 
 export function resizeBox(layout: Layout, lattice: Lattice, index: number, edge: Edge, dUnits: number, opts: EditOpts): Layout {
   const b = layout.boxes[index]
-  /* a sketches block is a grid of tiles: its size is its tile count, so it moves but does not resize */
-  if (!b || b.kind === 'sketches' || !Number.isFinite(dUnits)) return layout
+  if (!b || !Number.isFinite(dUnits)) return layout
   const dClamped = clamp(dUnits)
-  return attempt(layout, lattice, index, dClamped, (t) => {
+  return attempt(layout, lattice, index, dClamped, opts, (t) => {
     const d = dClamped * t
-    const r = b.kind === 'head' ? null : rows(lattice, b.layer, layout.headerUnits, b.y + b.h + Math.abs(d) + 1)
+    const r = b.kind === 'head' ? null : rows(lattice, b.layer, layout.headerUnits, b.y + b.h + Math.abs(d) + 1, opts)
     if (edge === 'left') {
       const v = opts.free ? Math.round(b.x + d) : nearest(b.x + d, lattice.starts)
       return v === null ? null : {...b, x: v, w: b.x + b.w - v}
@@ -179,7 +187,7 @@ export type Corner = 'tl' | 'tr' | 'bl' | 'br'
  */
 export function resizeCorner(layout: Layout, lattice: Lattice, index: number, corner: Corner, dxUnits: number, dyUnits: number, opts: EditOpts): Layout {
   const b = layout.boxes[index]
-  if (!b || b.kind === 'sketches' || !Number.isFinite(dxUnits) || !Number.isFinite(dyUnits)) return layout
+  if (!b || !Number.isFinite(dxUnits) || !Number.isFinite(dyUnits)) return layout
   const right = corner === 'tr' || corner === 'br'
   const bottom = corner === 'bl' || corner === 'br'
   const hEdge: Edge = right ? 'right' : 'left'

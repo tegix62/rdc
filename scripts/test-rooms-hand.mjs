@@ -145,10 +145,12 @@ check('and a drag moves by the raw amount, on a half unit', Math.abs(b1.y - befo
 await page.getByLabel('Snap to grid').check()
 await settle()
 
-// text over text: nothing changes
+// text over text: the drag stops at the edge (as in the Layouts tool), never on top
 const b0 = (await saved()).hand.hq1.boxes[0]
 await dragBox(1, -20, -(b1.y))
-check('text dragged over text stays where it was', JSON.stringify((await saved()).hand.hq1.boxes[1]) === JSON.stringify(b1), JSON.stringify((await saved()).hand.hq1.boxes))
+const tt = (await saved()).hand.hq1.boxes
+const lies = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+check('text dragged at text stops at its edge, never over it', !lies(tt[0], tt[1]) && JSON.stringify(tt[0]) === JSON.stringify(b0), JSON.stringify(tt))
 
 // push a block off and pull it back
 await page.getByRole('button', {name: /Move (Next|What happens next) off this page/}).click()

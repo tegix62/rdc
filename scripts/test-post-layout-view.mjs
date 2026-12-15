@@ -204,7 +204,9 @@ check('one patch on drop', (await patches()) === 1)
 const wantW = L.resizeBox(base, lat, text.index, pick.edge, px / unitPx, {free: false})
 const gotW = await saved()
 check('the saved layout is the layout edit.ts gives for that drag', sameBoxes(gotW.boxes, JSON.parse(JSON.stringify(wantW.boxes))))
-check('only that box changed', gotW.boxes.every((b, i) => i === text.index ? !sameBoxes(b, base.boxes[i]) : sameBoxes(b, base.boxes[i])))
+/* a picture the text now lies over is marked off (pictures may overlap anything); nothing else about it changes */
+const placeOf = ({off, ...rest}) => rest
+check('only that box changed (a picture it now covers is only marked off)', gotW.boxes.every((b, i) => i === text.index ? !sameBoxes(b, base.boxes[i]) : sameBoxes(placeOf(b), placeOf(base.boxes[i]))), JSON.stringify(gotW.boxes.map((b, i) => [i, b, base.boxes[i]]).filter(([i, b, o]) => i !== text.index && !sameBoxes(b, o))))
 check('the patch goes to the post by its published id', await page.evaluate(() => window.__opFor.every(([id, type]) => id === 'post1' && type === 'blogPost')))
 check('the wireframe is gone after the drop', (await page.locator('[data-wire]').count()) === 0)
 

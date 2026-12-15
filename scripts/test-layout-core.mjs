@@ -329,7 +329,7 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
 
   const t0 = empty(six, [txt(0, 12, 28, 10)])
   const tr = rs(t0, six, 0, 'right', -20).boxes[0]
-  check('text never gets narrower than 13 units', tr.w >= 13, `${tr.w}`)
+  check('text never gets narrower than 8 units', tr.w >= 8, `${tr.w}`)
   const t1 = empty(six, [txt(0, 12, 18, 10), txt(30, 12, 18, 10)])
   const tm = mv(t1, six, 1, -25, 0).boxes
   check('text stops at the edge: no overlap and it moved toward the other', !ovl(tm[0], tm[1]) && tm[1].x < 30 && tm[1].x >= 18, `${tm[1].x}`)
@@ -345,7 +345,10 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('dragging it back clears off', !ovl(pb.boxes[0], pb.boxes[1]) && pb.boxes[1].off === undefined, JSON.stringify(pb.boxes[1]))
   const pt = empty(six, [txt(0, 12, 18, 10), img(30, 12, 18, 18)])
   const pm = mv(pt, six, 1, -25, 0).boxes
-  check('a picture cannot be dragged onto text', !ovl(pm[0], pm[1]))
+  check('a picture may be dragged onto text, and is marked off', ovl(pm[0], pm[1]) && pm[1].off === true && pm[0].off === undefined, JSON.stringify(pm))
+  const tt = empty(six, [txt(0, 12, 18, 10), txt(30, 12, 18, 10)])
+  const ttm = mv(tt, six, 1, -25, 0).boxes
+  check('text dragged at text stops at its edge', !ovl(ttm[0], ttm[1]) && ttm[1].x < 30, JSON.stringify(ttm[1]))
 
   const f1 = mv(p1, six, 1, 2.4, 0, true).boxes[1], f2 = mv(p1, six, 1, 2.4, 0, false).boxes[1]
   check('free lands on whole units and marks an off-lattice box off', f1.x === 32 && f1.off === true, `${f1.x} ${f1.off}`)
@@ -423,10 +426,13 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('on Mobile a scaled picture stays square and on the rows', mr.w === mr.h && mr.off === undefined && mr.w > 18, JSON.stringify(mr))
   const t0 = empty(six, [{kind: 'text', x: 0, y: 12, w: 28, h: 10, layer: 0, cols: 2}])
   const tr = rc(t0, six, 0, 'br', -20, 6).boxes[0]
-  check('text corners move the two edges independently, text stays 13 wide', tr.w >= 13 && tr.h !== 10, JSON.stringify(tr))
+  check('text corners move the two edges independently, text stays 8 wide', tr.w >= 8 && tr.h !== 10, JSON.stringify(tr))
   const blk = empty(six, [img(0, 12, 18, 18), {kind: 'text', x: 30, y: 12, w: 18, h: 18, layer: 0, cols: 2}])
   const bb = rc(blk, six, 0, 'br', 40, 40).boxes
-  check('a corner drag stops at text', !ovl(bb[0], bb[1]))
+  check('a picture corner may grow over text, and the picture is marked off', ovl(bb[0], bb[1]) && bb[0].off === true, JSON.stringify(bb))
+  const tblk = empty(six, [{kind: 'text', x: 0, y: 12, w: 18, h: 18, layer: 0, cols: 2}, {kind: 'text', x: 30, y: 12, w: 18, h: 18, layer: 0, cols: 2}])
+  const tb = rc(tblk, six, 0, 'br', 40, 40).boxes
+  check('a text corner drag stops at text', !ovl(tb[0], tb[1]), JSON.stringify(tb))
   check('non-finite corner drags change nothing', same(rc(s0, six, 0, 'br', NaN, 3), s0) && same(rc(s0, six, 0, 'br', 3, Infinity), s0))
   const before = JSON.stringify(s0)
   rc(s0, six, 0, 'tr', 5, -5)
@@ -448,16 +454,16 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
         if (out.x !== b.x || out.y !== b.y) {
           moved++
           if (!mob.starts.includes(out.x) || !mob.ends.includes(out.x + out.w)) edgeOff++
-          if (out.off && !lay.boxes.some((o, k) => k !== i && (o.kind === 'image' || o.kind === 'video') && out.kind !== 'text' && hit(foot(out), foot(o)))) offAfterSnap++
+          if (out.off && !lay.boxes.some((o, k) => k !== i && (out.kind === 'image' || out.kind === 'video' || out.kind === 'sketches') && hit(foot(out), foot(o)))) offAfterSnap++
         }
       }
     })
   }
   check('a jitter move of 0.1 unit changes nothing on Mobile (layer, cols, off kept)', changedByJitter === 0, `${changedByJitter}`)
   check('snapped Mobile moves keep both edges on lattice lines', moved > 20 && edgeOff === 0, `${moved} moves, ${edgeOff} off the lines`)
-  check('a snapped Mobile move is not marked off unless it overlaps a picture', offAfterSnap === 0, `${offAfterSnap}`)
+  check('a snapped Mobile move is not marked off unless it is a picture over another box', offAfterSnap === 0, `${offAfterSnap}`)
   const sk = dealOf('mobile', 3, 0, {sketches: 8})
-  check('a sketches box cannot be resized', same(L.resizeBox(sk, mob, 0, 'right', -10, {free: false}), sk))
+  check('a sketches box resizes like a picture (a set fills whatever box it has)', !same(L.resizeBox(sk, mob, 0, 'right', -10, {free: false}), sk))
   const hd = dealOf('mobile', 3, 0, {head: 1})
   const hh = L.resizeBox(hd, mob, 0, 'bottom', -1, {free: false}).boxes[0]
   check('a Mobile header can change height', hh.h === hd.boxes[0].h - 1, `${hd.boxes[0].h} -> ${hh.h}`)

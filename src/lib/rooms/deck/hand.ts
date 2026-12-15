@@ -1,113 +1,66 @@
 /*
-  EDITING A HAND-MADE PAGE (blocks spec section 4). The Layouts tool's rules
-  (src/lib/layout/edit.ts) ported to the deck frame's units: a box's position
-  snaps to the lattice's columns and the three module rows, an edge snaps
-  alone, Free turns snapping off, text never overlaps text, pictures (video,
-  sketches) may overlap anything and are marked. Everything here is pure and
-  returns a new HandPage; a refused change returns the page it was given.
+  EDITING A HAND-MADE PAGE (blocks spec section 4). Moving and resizing are
+  the Layouts tool's (src/lib/layout/edit.ts), on the deck's lattice with its
+  three module rows; the rest here is the room's own: pulling a block onto a
+  page, taking a dealt page over. Everything here is pure and returns a new
+  HandPage; a refused change returns the page it was given.
   Units are the page's own: x from the left margin, y from the top of the field.
 */
 import type {HandBox, HandPage, Page, Placed} from './types.ts';
 import type {BlockSpec} from './blocks.ts';
 import {FIELD, LATTICES, type LatticeName} from './grid.ts';
+import type {Box, Lattice, Layout} from '../../layout/types.ts';
+import {LATTICES as SHARED} from '../../layout/lattices.ts';
+import {moveBox, resizeBox, resizeCorner, type Corner, type Edge, type EditOpts} from '../../layout/edit.ts';
 
 /** Hand boxes live in Wide's units whatever format is on screen: Wide's field is 58 x 28, its rows 8 high at 0, 10 and 20. */
 const WIDE_H = 28;
 const WIDE_TOPS = [0, 10, 20];
+const ROWS = {starts: WIDE_TOPS, ends: WIDE_TOPS.map((t) => t + 8)};
+const columnStarts = (lattice: LatticeName) => LATTICES[lattice].cols.map((c) => c.s);
 
-const MIN_TEXT_W = 8;
-const MIN_PIC_W = 4;
-const MIN_H = 3;
-
-const isPic = (blocks: BlockSpec[], b: HandBox) => {
+const kindOf = (blocks: BlockSpec[], b: HandBox): Box['kind'] => {
   const t = blocks.find((x) => x.id === b.block)?.type;
-  return t === 'video' || t === 'set';
+  return t === 'video' ? 'video' : t === 'set' ? 'sketches' : 'text';
 };
-const half = (v: number) => Math.round(v * 2) / 2;
-const same = (a: HandBox, b: HandBox) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
-
-function lines(lattice: LatticeName) {
-  const cols = LATTICES[lattice].cols;
-  return {
-    xs: cols.map((c) => c.s), xe: cols.map((c) => c.s + c.w),
-    ys: WIDE_TOPS, ye: WIDE_TOPS.map((t) => t + 8),
-  };
-}
-const nearest = (v: number, at: number[]) => at.reduce((best, a) => (Math.abs(a - v) < Math.abs(best - v) ? a : best), at[0]);
 
 const overlap = (a: HandBox, b: HandBox) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /** Boxes that lie over another box, by index. */
-export function overlaps(h: HandPage, blocks: BlockSpec[]): number[] {
+export function overlaps(h: HandPage, _blocks: BlockSpec[]): number[] {
   const out = new Set<number>();
   h.boxes.forEach((a, i) => h.boxes.forEach((b, j) => { if (i < j && overlap(a, b)) { out.add(i); out.add(j); } }));
   return [...out].sort((a, b) => a - b);
 }
 
-/** Text over text is refused; anything with a picture is allowed. */
-const legal = (h: HandPage, blocks: BlockSpec[], i: number) =>
-  h.boxes.every((o, j) => j === i || !overlap(h.boxes[i], o) || isPic(blocks, h.boxes[i]) || isPic(blocks, o));
-
-const put = (h: HandPage, blocks: BlockSpec[], i: number, box: HandBox): HandPage => {
-  const next = {...h, boxes: h.boxes.map((b, j) => (j === i ? box : b))};
-  return legal(next, blocks, i) ? next : h;
-};
-
-/** Position: snap the left edge to a column start or the right to a column end, whichever is nearer; likewise rows. Size kept. */
-export function moveHandBox(h: HandPage, blocks: BlockSpec[], i: number, dx: number, dy: number, lattice: LatticeName): HandPage {
-  const b = h.boxes[i];
-  if (!b) return h;
-  let x = b.x + dx;
-  let y = b.y + dy;
-  if (h.free) {
-    x = half(x);
-    y = half(y);
-  } else {
-    const L = lines(lattice);
-    const snap = (v: number, size: number, starts: number[], ends: number[]) => {
-      const a = nearest(v, starts);
-      const e = nearest(v + size, ends);
-      return Math.abs(a - v) <= Math.abs(e - (v + size)) ? a : e - size;
-    };
-    x = snap(x, b.w, L.xs, L.xe);
-    y = snap(y, b.h, L.ys, L.ye);
-  }
-  x = Math.max(0, Math.min(FIELD.w - b.w, x));
-  y = Math.max(0, Math.min(WIDE_H - b.h, y));
-  if (x === b.x && y === b.y) return h;
-  return put(h, blocks, i, {...b, x, y});
+/*
+  Moving and resizing are the Layouts tool's own (src/lib/layout/edit.ts), so a box feels the same in a room as in a
+  post: the hand page is read as a layout on the room's lattice, with the module rows and the field's bottom as its
+  page, and the edited boxes are read back. Only x, y, w and h come back; the block and part stay the hand box's.
+*/
+function edited(h: HandPage, blocks: BlockSpec[], lattice: LatticeName, edit: (l: Layout, lat: Lattice, o: EditOpts) => Layout): HandPage {
+  const lat = SHARED[lattice];
+  const layout: Layout = {
+    v: 1, latticeId: lattice, seed: 0, loose: 0, amount: 'some',
+    inventory: {head: 0, text: 0, image: 0, video: 0, sketches: 0}, unplaced: {},
+    headerUnits: 0, heightUnits: WIDE_H,
+    boxes: h.boxes.map((b) => ({kind: kindOf(blocks, b), x: b.x, y: b.y, w: b.w, h: b.h, layer: 0, cols: 1})),
+  };
+  const out = edit(layout, lat, {free: !!h.free, rows: ROWS, height: WIDE_H});
+  if (out === layout) return h;
+  const boxes = h.boxes.map((b, i) => {
+    const o = out.boxes[i];
+    return o.x === b.x && o.y === b.y && o.w === b.w && o.h === b.h ? b : {...b, x: o.x, y: o.y, w: o.w, h: o.h};
+  });
+  return boxes.every((b, i) => b === h.boxes[i]) ? h : {...h, boxes};
 }
 
-type Edge = 'left' | 'right' | 'top' | 'bottom';
-const cornerEdges: Record<string, Edge[]> = {tl: ['left', 'top'], tr: ['right', 'top'], bl: ['left', 'bottom'], br: ['right', 'bottom']};
-
-function resizeBy(h: HandPage, blocks: BlockSpec[], i: number, moves: [Edge, number][], lattice: LatticeName): HandPage {
-  const b = h.boxes[i];
-  if (!b) return h;
-  const L = lines(lattice);
-  let l = b.x, r = b.x + b.w, t = b.y, bt = b.y + b.h;
-  const at = (v: number, lines: number[]) => (h.free ? half(v) : nearest(v, lines));
-  for (const [edge, d] of moves) {
-    if (edge === 'left') l = at(b.x + d, L.xs);
-    else if (edge === 'right') r = at(b.x + b.w + d, L.xe);
-    else if (edge === 'top') t = at(b.y + d, L.ys);
-    else bt = at(b.y + b.h + d, L.ye);
-  }
-  const minW = isPic(blocks, b) ? MIN_PIC_W : MIN_TEXT_W;
-  l = Math.max(0, l);
-  r = Math.min(FIELD.w, r);
-  t = Math.max(0, t);
-  bt = Math.min(WIDE_H, bt);
-  if (r - l < minW) { if (moves.some(([e]) => e === 'left')) l = r - minW; else r = l + minW; }
-  if (bt - t < MIN_H) { if (moves.some(([e]) => e === 'top')) t = bt - MIN_H; else bt = t + MIN_H; }
-  if (l < 0 || r > FIELD.w || t < 0 || bt > WIDE_H) return h;
-  const box = {...b, x: l, y: t, w: r - l, h: bt - t};
-  return same(box, b) ? h : put(h, blocks, i, box);
-}
-
-export const resizeHandBox = (h: HandPage, blocks: BlockSpec[], i: number, edge: Edge, d: number, lattice: LatticeName) => resizeBy(h, blocks, i, [[edge, d]], lattice);
-export const resizeHandCorner = (h: HandPage, blocks: BlockSpec[], i: number, corner: 'tl' | 'tr' | 'bl' | 'br', dx: number, dy: number, lattice: LatticeName) =>
-  resizeBy(h, blocks, i, cornerEdges[corner].map((e): [Edge, number] => [e, e === 'left' || e === 'right' ? dx : dy]), lattice);
+export const moveHandBox = (h: HandPage, blocks: BlockSpec[], i: number, dx: number, dy: number, lattice: LatticeName): HandPage =>
+  edited(h, blocks, lattice, (l, lat, o) => moveBox(l, lat, i, dx, dy, o));
+export const resizeHandBox = (h: HandPage, blocks: BlockSpec[], i: number, edge: Edge, d: number, lattice: LatticeName): HandPage =>
+  edited(h, blocks, lattice, (l, lat, o) => resizeBox(l, lat, i, edge, d, o));
+export const resizeHandCorner = (h: HandPage, blocks: BlockSpec[], i: number, corner: Corner, dx: number, dy: number, lattice: LatticeName): HandPage =>
+  edited(h, blocks, lattice, (l, lat, o) => resizeCorner(l, lat, i, corner, dx, dy, o));
 
 export const setFree = (h: HandPage, on: boolean): HandPage => {
   const {free: _f, ...rest} = h;
@@ -124,8 +77,7 @@ export function pullBlock(h: HandPage, blocks: BlockSpec[], blockId: string, par
   if (clash) return h;
   const [w, hh] = SIZE[spec.type] ?? [18, 8];
   const mk = (x: number, y: number): HandBox => ({block: blockId, ...(part ? {part} : {}), x, y, w, h: hh});
-  const L = lines('six');
-  const spots = at ? [at] : L.ys.flatMap((y) => L.xs.map((x) => ({x, y})));
+  const spots = at ? [at] : WIDE_TOPS.flatMap((y) => columnStarts('six').map((x) => ({x, y})));
   for (const s of spots) {
     if (s.x + w > FIELD.w || s.y + hh > WIDE_H) continue;
     const box = mk(s.x, s.y);

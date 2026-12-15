@@ -231,14 +231,19 @@ function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, d
     if (!f || !ready || typeof ResizeObserver === 'undefined') return
     const root = f.contentDocument!.getElementById('r')!
     let w = -1
+    let raf = 0
+    // refit on the next frame, not inside the observer: resizing the frame while it reports made WebKit warn of a resize loop
     const ro = new ResizeObserver(() => {
       if (root.clientWidth === w) return
       w = root.clientWidth
-      fitRoomBaselines(root)
-      f.style.height = `${Math.ceil(root.getBoundingClientRect().bottom + 8)}px`
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        fitRoomBaselines(root)
+        f.style.height = `${Math.ceil(root.getBoundingClientRect().bottom + 8)}px`
+      })
     })
     ro.observe(root)
-    return () => ro.disconnect()
+    return () => { ro.disconnect(); cancelAnimationFrame(raf) }
   }, [ready])
 
   const attr = data === 'rail' ? {'data-rail': ''} : {'data-preview': ''}

@@ -46,6 +46,7 @@ const files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f))
 let browsers = 0
 const missing = []
 const early = []
+const viaEnv = []
 const real = []
 const scheduled = []
 for (const f of files) {
@@ -56,12 +57,14 @@ for (const f of files) {
   browsers++
   const guard = text.indexOf('test-images-off.mjs')
   const checkout = text.indexOf('actions/checkout')
+  if (/NODE_OPTIONS[^\n]*>>\s*"?\$GITHUB_ENV/.test(text)) viaEnv.push(f)
   if (guard < 0) missing.push(f)
   else if (checkout < 0 || guard < checkout) early.push(f)
 }
 
 check(`every workflow that opens a browser gets blank pictures (${browsers} of them)`, missing.length === 0, missing.join(', '))
 check('and switches them on after checkout, not before', early.length === 0, early.join(', '))
+check('and never through $GITHUB_ENV, which GitHub refuses for NODE_OPTIONS (the guard would silently be off)', viaEnv.length === 0, viaEnv.join(', '))
 check('real pictures only in screenshot-pages', real.length === 0, real.join(', '))
 check('nothing new runs on a schedule', scheduled.length === 0, scheduled.length ? `${scheduled.join(', ')} - check it downloads no pictures, then add it to SCHEDULED` : '')
 

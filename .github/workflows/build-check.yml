@@ -54,11 +54,11 @@ jobs:
     # Pinned: Playwright 1.56 has no Chromium for ubuntu-latest (now 26.04); test-layout.yml pins the same
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Test browsers never download the site's pictures: each is answered with a blank of the same shape
       # (scripts/lib/test-images-off.mjs). NODE_OPTIONS is set on each step that runs a test, after checkout:
       # GitHub refuses NODE_OPTIONS through $GITHUB_ENV, and set for the whole job it would break checkout.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm install

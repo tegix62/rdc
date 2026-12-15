@@ -20,6 +20,8 @@ const page = await browser.newPage({viewport: {width: 1500, height: 1000}})
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
+// the demo answers the admin API only once it has swapped in its fetch; asked earlier, the call reaches the real site, and Access's refusal shows as a page error in Firefox and WebKit
+await page.waitForFunction(() => !String(window.fetch).includes('[native code]'), null, {timeout: 120000})
 const A = 'https://rumeaudesign.co/api/rooms-admin'
 const call = (p, method = 'GET', json) =>
   page.evaluate(async ([u, m, j]) => { const r = await fetch(u, {method: m, ...(j ? {body: JSON.stringify(j), headers: {'Content-Type': 'application/json'}} : {})}); return r.json() }, [A + p, method, json])

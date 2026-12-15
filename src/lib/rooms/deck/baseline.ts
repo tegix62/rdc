@@ -35,7 +35,12 @@ export function fitRoomBaselines(root: HTMLElement): void {
       el.insertBefore(p, ownText(el)!);
       const y = p.getBoundingClientRect().bottom - box.top;
       p.remove();
-      return Math.round(y / b) * b - y;
+      const d = Math.round(y / b) * b - y;
+      /* A line pinned to the bottom of its piece (a quote's author) must not be pushed out of it: the piece clips, so a
+         move down past its bottom cuts the letters off (Firefox, 15 Dec). Move it up to the baseline above instead. */
+      const piece = el.closest<HTMLElement>('[data-piece]');
+      if (d > 0 && piece && el.getBoundingClientRect().bottom + d > piece.getBoundingClientRect().bottom + 0.5) return d - b;
+      return d;
     };
     const moves = new Map<HTMLElement, number>();
     for (const el of els) moves.set(el, moveOf(el));
@@ -53,6 +58,7 @@ export function watchRoomBaselines(root: HTMLElement): void {
   document.fonts?.ready.then(() => fitRoomBaselines(root));
   if (typeof ResizeObserver !== 'undefined') {
     let w = -1;
-    new ResizeObserver(() => { if (root.clientWidth !== w) { w = root.clientWidth; fitRoomBaselines(root); } }).observe(root);
+    /* refit on the next frame, not inside the observer: moving lines while it reports made WebKit warn of a resize loop */
+    new ResizeObserver(() => { if (root.clientWidth !== w) { w = root.clientWidth; requestAnimationFrame(() => fitRoomBaselines(root)); } }).observe(root);
   }
 }

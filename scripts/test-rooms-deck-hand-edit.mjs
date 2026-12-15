@@ -62,7 +62,7 @@ const base = {after: null, boxes: [{block: id('words'), part: [0, 2], x: 0, y: 0
 const mv = moveHandBox(base, ORDER, 0, 1.4, 11.2, 'six')
 check('a drag snaps the position to a column and a module row, size kept', mv.boxes[0].x === 0 && mv.boxes[0].y === 10 && mv.boxes[0].w === 18 && mv.boxes[0].h === 8, JSON.stringify(mv.boxes[0]))
 const free = moveHandBox(setFree(base, true), ORDER, 0, 1.4, 3.3, 'six')
-check('Free moves by the amount, on a half unit', free.boxes[0].x === 1.5 && free.boxes[0].y === 3.5 && free.free === true, JSON.stringify(free.boxes[0]))
+check('Free moves by the amount, in whole units (as in the Layouts tool)', free.boxes[0].x === 1 && free.boxes[0].y === 3 && free.free === true, JSON.stringify(free.boxes[0]))
 const rs = resizeHandBox(base, ORDER, 1, 'right', -9.2, 'six')
 check('an edge snaps alone: the right edge to a column end, the left stays', rs.boxes[1].x === 20 && rs.boxes[1].w === 18, JSON.stringify(rs.boxes[1]))
 const rb = resizeHandBox(base, ORDER, 0, 'bottom', 9.5, 'six')

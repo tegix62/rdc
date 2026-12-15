@@ -26,6 +26,10 @@ a Deal button) to the rooms form.
   separate" decision, knowingly.
 - The shared tool follows the Layouts tool's menu feel.
 - Formats are named by aspect ratio: 16:9 and 3:2 (plus Phone).
+- Dragging a box feels the same everywhere (15 Dec): room hand pages edit with `src/lib/layout/edit.ts`, not a port of
+  it. Whole units; both edges on lines when they can be; a blocked drag stops at the edge; a picture's corner keeps
+  its shape; minimum text 8 units wide, pictures 4, any box 3 tall; text never over text; pictures (image, video, a
+  set) over anything, marked off. Only the page differs: a room passes its module rows and its field's bottom.
 
 ## Goals
 

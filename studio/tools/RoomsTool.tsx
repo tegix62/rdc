@@ -18,6 +18,7 @@ import {Box, Button, Card, Flex, Label, Select, Stack, Text, TextArea, TextInput
 import {DEFAULT_DISCLAIMER} from '../lib/roomsWatermark'
 import type {Env} from './rooms/Composer'
 import {RoomScreen} from './rooms/RoomScreen'
+import {useNarrow} from './rooms/narrow'
 
 const SITE = 'https://rumeaudesign.co'
 const API = `${SITE}/api/rooms-admin`
@@ -62,7 +63,10 @@ function SavedToast() {
 const FEEL = `
 [data-rooms-root] summary[data-plain]::-webkit-details-marker{display:none}
 [data-rooms-root] button:not(:disabled) { cursor: pointer; }
-[data-rooms-root] button:not(:disabled):hover { box-shadow: inset 0 0 0 1px #1a1a1a !important; filter: brightness(.96) !important; }
+@media (hover: hover) { [data-rooms-root] button:not(:disabled):hover { box-shadow: inset 0 0 0 1px #1a1a1a !important; filter: brightness(.96) !important; } }
+/* iOS zooms the page when a field under 16px gets focus */
+@media (pointer: coarse) { [data-rooms-root] input, [data-rooms-root] textarea, [data-rooms-root] select { font-size: 16px !important; } }
+@media (pointer: coarse) { [data-rooms-root] button, [data-rooms-root] select, [data-rooms-root] summary[data-plain] { min-height: 40px; } }
 [data-rooms-root] button:not(:disabled):active { transform: translateY(1px) !important; filter: brightness(.9) !important; }
 [data-rooms-root] button:focus-visible { outline: 2px solid #002885; outline-offset: 1px; }
 `
@@ -166,6 +170,7 @@ function RoomsTool() {
   const [signedOut, setSignedOut] = useState(false)
   const [creating, setCreating] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const narrow = useNarrow()
 
   const fail = useCallback((e: unknown) => {
     if (e instanceof AccessError) setSignedOut(true)
@@ -199,12 +204,14 @@ function RoomsTool() {
       </Box>
     )
 
+  const inRoom = creating || showSettings || selected != null
   return (
     <Flex data-rooms-root style={{height: '100%', minHeight: 0}}>
       <style>{FEEL}</style>
       <SavedToast />
       <AskHost />
-      <Card borderRight style={{width: 220, flex: 'none', overflow: 'auto'}}>
+      {/* On a phone the list and the room are two screens: the list until something is open, then the room with a way back. */}
+      {(!narrow || !inRoom) && <Card borderRight={!narrow} style={{width: narrow ? '100%' : 220, flex: narrow ? 1 : 'none', overflow: 'auto'}}>
         <Flex align="center" justify="space-between" paddingX={3} paddingY={2}>
           <Label size={1} muted>Rooms</Label>
           <Button fontSize={1} padding={2} mode="ghost" text="New room" onClick={() => setCreating(true)} />
@@ -223,8 +230,13 @@ function RoomsTool() {
         <Card as="button" padding={3} borderTop selected={showSettings} onClick={() => { setShowSettings(true); setCreating(false) }} style={{width: '100%', textAlign: 'left'}}>
           <Text size={1} muted>Settings &amp; templates</Text>
         </Card>
-      </Card>
-      <Box flex={1} style={{overflow: 'auto', minWidth: 0}}>
+      </Card>}
+      {(!narrow || inRoom) && <Box flex={1} style={{overflow: 'auto', minWidth: 0}}>
+        {narrow && (
+          <Card borderBottom padding={1} style={{position: 'sticky', top: 0, zIndex: 5}}>
+            <Button fontSize={1} padding={2} mode="bleed" text="← Rooms" onClick={() => { setSelected(null); setCreating(false); setShowSettings(false) }} />
+          </Card>
+        )}
         {error && (
           <Card tone="critical" padding={3}>
             <Flex justify="space-between" gap={2}><Text size={1}>{error}</Text><Button fontSize={1} padding={1} mode="bleed" text="Dismiss" onClick={() => setError(null)} /></Flex>
@@ -239,7 +251,7 @@ function RoomsTool() {
         ) : (
           <Box padding={4}><Text size={1} muted>Pick a room, or make a new one.</Text></Box>
         )}
-      </Box>
+      </Box>}
     </Flex>
   )
 }

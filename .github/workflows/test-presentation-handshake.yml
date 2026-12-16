@@ -21,11 +21,11 @@ jobs:
     # than sitting mute for most of a day.
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Test browsers never download the site's pictures: each is answered with a blank of the same shape
       # (scripts/lib/test-images-off.mjs). NODE_OPTIONS is set on each step that runs a test, after checkout:
       # GitHub refuses NODE_OPTIONS through $GITHUB_ENV, and set for the whole job it would break checkout.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       # Both trees: the harness bundles the Studio's comlink (studio/) and runs
@@ -50,7 +50,7 @@ jobs:
             cat /tmp/ph.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: handshake-screenshot

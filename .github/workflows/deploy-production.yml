@@ -122,8 +122,8 @@ jobs:
       PUBLISH: ${{ inputs.publish || github.event_name == 'repository_dispatch' }}
       VERIFY_URL: ${{ inputs.verify_url || 'https://rumeaudesign.co' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -198,7 +198,7 @@ jobs:
 
       - name: Keep the check output
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: production-check
           path: |

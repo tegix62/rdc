@@ -118,6 +118,7 @@ export function getBlogPost(slug: string) {
        so their video files are followed there - prose blocks are left as-is. */
     `*[_type == "blogPost" && slug.current == $slug][0]{
       ...,
+      mainImage{..., "hasAlpha": asset->metadata.hasAlpha},
       body[]{
         ...,
         _type == "image" => { "hasAlpha": asset->metadata.hasAlpha },

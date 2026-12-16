@@ -7,6 +7,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {createHash} from 'node:crypto'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 let failures = 0
@@ -18,7 +19,7 @@ const outdir = path.join(root, 'node_modules', '.cache', 'post-deal')
 await mkdir(outdir, {recursive: true})
 const mods = ['lattices', 'deal', 'postFlow', 'spec', 'postInventory', 'dealForPost']
 await build({
-  stdin: {contents: mods.map((m) => `export * from '${root}/src/lib/layout/${m}.ts';`).join('\n') + `export * from '${root}/studio/lib/postLayoutOps.ts'; export * from '${root}/studio/lib/postDeal.ts';`, resolveDir: root, loader: 'ts'},
+  stdin: {contents: mods.map((m) => `export * from '${root}/src/lib/layout/${m}.ts';`).join('\n') + `export * from '${root}/studio/lib/postLayoutOps.ts'; export * from '${root}/studio/lib/postDeal.ts'; export * from '${root}/studio/lib/dealDefaults.ts';`, resolveDir: root, loader: 'ts'},
   outfile: path.join(outdir, 'core.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 }).catch((e) => { console.log('FAIL  bundle - ' + String(e.message).split('\n')[0]); process.exit(1) })
 const L = await import(path.join(outdir, 'core.mjs'))
@@ -103,6 +104,118 @@ check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).e
   check('Final: a box whose pinned item left the post is not held', cs.every((x) => !x.layout.boxes.some((b) => JSON.stringify(b) === JSON.stringify(box))), '')
   const live = L.dealCandidates(L.pinItem(base, 'i1', box.id), plain, lattice, measure, 9)
   check('Final: a box whose pinned item is still there is held', live.every((x) => x.layout.boxes.some((b) => JSON.stringify(b) === JSON.stringify(box))))
+}
+
+// ---- header image as a virtual first picture ----
+{
+  const main = {_type: 'image', asset: {_type: 'reference', _ref: 'image-hdrabc-800x600-jpg'}}
+  const lay = (boxes) => ({v: 1, latticeId: 'post', seed: 1, loose: 0, amount: 'some', inventory: {head: 0, text: 1, image: 2, video: 0, sketches: 0}, boxes, headerUnits: 6, heightUnits: 60, unplaced: {}})
+  const ib = (id, x) => ({kind: 'image', x, y: 6, w: 16, h: 20, layer: 0, cols: 1, id})
+  const tb = {kind: 'text', x: 0, y: 30, w: 52, h: 14, layer: 0, cols: 1, id: 't1'}
+  const two = lay([ib('b1', 0), ib('b2', 36), tb])
+  const textOnly = lay([tb])
+  const prose = [blk('p', words(100))]
+  const withH = L.withHeader(prose, main, 'The title')
+  check('header: withHeader puts one first item keyed header', Array.isArray(withH) && withH.length === 2 && withH[0]._key === 'header' && withH[0]._header === true && withH[0]._type === 'image' && withH[0].alt === 'The title' && withH[0].asset._ref === main.asset._ref)
+  check('header: the header counts as a picture', L.postInventory(withH).inventory.image === 1)
+  check('header: an image with no asset adds nothing', L.withHeader(prose, {_type: 'image'}) === prose && L.withHeader(prose, null) === prose && L.withHeader(prose, undefined) === prose)
+  check('header: a layout with no picture box leaves the body alone', L.withHeader(prose, main, 'T', textOnly) === prose)
+  check('header: hasPictureBox', L.hasPictureBox(two) === true && L.hasPictureBox(textOnly) === false)
+  const body2 = L.withHeader([img('a')], main, 'T')
+  const keyAt = (cells, id) => cells.find((c) => two.boxes[c.index].id === id)?.piece.items[0]?._key
+  const placed = L.postCells(two, body2)
+  check('header: it takes the first picture box, the body picture the second', keyAt(placed.cells, 'b1') === 'header' && keyAt(placed.cells, 'b2') === 'a')
+  const swapped = {...two, pins: {header: 'b2'}}
+  const sw = L.postCells(swapped, body2)
+  check('header: pinned to the second box it swaps with the body picture', keyAt(sw.cells, 'b2') === 'header' && keyAt(sw.cells, 'b1') === 'a' && L.pinTakes(swapped, body2, 'header') === true)
+  let threw = false
+  let ghost
+  try { ghost = L.postCells({...two, pins: {header: 'b2'}}, [img('a')]) } catch { threw = true }
+  check('header: a pin on a header that is gone is ignored without error', !threw && keyAt(ghost.cells, 'b1') === 'a')
+  const setLayout = lay([{kind: 'sketches', x: 0, y: 6, w: 52, h: 30, layer: 0, cols: 1, id: 's1', set: 'grid', tiles: 2}, ib('b1', 0)])
+  const sets = L.postCells(setLayout, L.withHeader([img('a'), img('b')], main, 'T'))
+  const setCell = sets.cells.find((c) => c.piece.kind === 'set')
+  check('header: it never joins a set', !!setCell && setCell.piece.items.map((i) => i._key).join() === 'a,b' && sets.cells.some((c) => c.piece.items[0]?._key === 'header'))
+}
+
+// ---- the page: header in the grid or as a banner ----
+{
+  const main = {_type: 'image', asset: {_type: 'reference', _ref: 'image-hdrabc-800x600-jpg'}}
+  const lay = (boxes) => ({v: 1, latticeId: 'post', seed: 1, loose: 0, amount: 'some', inventory: {head: 0, text: 1, image: 1, video: 0, sketches: 0}, boxes, headerUnits: 6, heightUnits: 60, unplaced: {}})
+  const ib = (id, x) => ({kind: 'image', x, y: 6, w: 16, h: 20, layer: 0, cols: 1, id})
+  const one = lay([ib('b1', 0)])
+  const two = lay([ib('b1', 0), ib('b2', 36)])
+  const txt = lay([{kind: 'text', x: 0, y: 6, w: 52, h: 14, layer: 0, cols: 1}])
+  check('page: dealt counting the header (one box, no body picture) it is in the grid', L.headerInGrid(one, [], main) === true)
+  check('page: a spare picture box takes the header', L.headerInGrid(two, [img('a')], main) === true)
+  check('page: an older layout with a box for each body picture keeps the banner (nothing is pushed below the grid)', L.headerInGrid(one, [img('a')], main) === false && L.withHeader([img('a')], main, 'T', one).length === 1)
+  check('page: the banner stays with no layout, a text-only layout, or no header file', L.headerInGrid(null, [], main) === false && L.headerInGrid(txt, [], main) === false && L.headerInGrid(one, [], {_type: 'image'}) === false)
+  check('page: a transparent header keeps its hasAlpha, so it is shown whole as in the view', L.pictureFit(L.withHeader([], {...main, hasAlpha: true}, 'T')[0]) === 'whole' && L.pictureFit(L.withHeader([], main, 'T')[0]) === 'crop')
+  const q = await (await import('node:fs/promises')).readFile(path.join(root, 'src/lib/queries.ts'), 'utf8')
+  check('page: the blog post query gives the header image its hasAlpha', /mainImage\{[^}]*"hasAlpha": asset->metadata\.hasAlpha/.test(q))
+}
+
+// ---- deal overrides: counts, amount, Loose, real text ----
+{
+  const inv = L.postInventory(plain)
+  const sha = (v) => createHash('sha1').update(JSON.stringify(v)).digest('hex')
+  check('deal: a default deal is unchanged (golden)', sha(deal4(plain).map((c) => c.layout)) === "62893c7fdea80d0b9bbbcf31de79f0b87a6108dd", sha(deal4(plain).map((c) => c.layout)))
+  check('deal: explicit defaults equal no overrides', sha(deal4(plain, {inventory: inv.inventory, amount: inv.amount, loose: 0})) === sha(deal4(plain)))
+  const o = deal4(plain, {inventory: {head: 0, text: 2, image: 3, video: 0, sketches: 0}})
+  check('deal: an inventory override is what is dealt', o.every((c) => JSON.stringify(c.layout.inventory) === JSON.stringify({head: 0, text: 2, image: 3, video: 0, sketches: 0}) && c.layout.boxes.length === 5))
+  check('deal: loose is passed to the dealer', deal4(plain, {loose: 0.9}).every((c) => c.layout.loose === 0.9) && deal4(plain).every((c) => c.layout.loose === 0 && !c.layout.boxes.some((b) => b.off)))
+  check('deal: amount is passed to the dealer', deal4(plain, {amount: 'lots'}).every((c) => c.layout.amount === 'lots'))
+  const base = L.ensureIds(deal4(plain)[0].layout)
+  const held = base.boxes.find((b) => b.kind === 'image')
+  const pinned = L.pinItem(base, 'i1', held.id)
+  const more = L.dealCandidates(pinned, plain, lattice, measure, 9, {inventory: {head: 0, text: 3, image: 3, video: 0, sketches: 0}})
+  check('deal: held boxes stay and count against the overridden inventory', more.every((c) => c.layout.boxes.some((b) => JSON.stringify(b) === JSON.stringify(held)) && c.layout.boxes.filter((b) => b.kind === 'image').length === 3))
+  check('deal: postTextChars counts visible characters only', L.postTextChars([blk('a', 'abc def'), blk('b', 'ab\u200Bcd'), img('x')]) === 11 && L.postTextChars(null) === 0)
+}
+
+// ---- the counts line ----
+{
+  const main = {_type: 'image', asset: {_type: 'reference', _ref: 'image-hdrabc-800x600-jpg'}}
+  const text1299 = [blk('a', words(1299))]
+  check('line: a header image is named', L.countsLine(L.withHeader(text1299, main, 'T')) === '1 picture (header image), 0 in the body, 1299 words', L.countsLine(L.withHeader(text1299, main, 'T')))
+  check('line: a header and body pictures', L.countsLine(L.withHeader([blk('a', words(431)), img('p'), img('q')], main, 'T')) === '3 pictures (header image, 2 in the body), 431 words', L.countsLine(L.withHeader([blk('a', words(431)), img('p'), img('q')], main, 'T')))
+  check('line: no header keeps the old wording', L.countsLine([blk('a', words(431)), img('p'), img('q'), emb('e')]) === '2 pictures, 1 video, 431 words', L.countsLine([blk('a', words(431)), img('p'), img('q'), emb('e')]))
+  check('line: a header and a video', L.countsLine(L.withHeader([blk('a', words(10)), emb('e')], main, 'T')) === '1 picture (header image), 0 in the body, 1 video, 10 words', L.countsLine(L.withHeader([blk('a', words(10)), emb('e')], main, 'T')))
+}
+
+// ---- the Deal panel's starting values ----
+{
+  check('panel: the stored default lattice is used when it exists', L.startLattice('rail', ['post', 'rail']) === 'rail')
+  check('panel: a stored lattice that is gone falls back to post', L.startLattice('gone', ['post', 'rail']) === 'post' && L.startLattice(null, ['post']) === 'post')
+  const c = L.startCounts([...Array.from({length: 8}, (_, i) => blk('a' + i, words(144))), blk('z', words(147))])
+  check('panel: starting counts follow the post (1299 words, no pictures)', c.inventory.text === 4 && c.inventory.image === 0 && c.inventory.video === 0 && c.amount === 'lots', JSON.stringify(c))
+  const base = L.ensureIds(deal4(plain)[0].layout)
+  const box = base.boxes.find((b) => b.kind === 'image')
+  check('panel: no boxes are held without pins or locks', L.heldBoxes(null, plain).length === 0 && L.heldBoxes(base, plain).length === 0)
+  check('panel: a pinned box is held, a pin whose item left is not', L.heldBoxes(L.pinItem(base, 'i1', box.id), plain).length === 1 && L.heldBoxes(L.pinItem(base, 'gone', box.id), plain).length === 0)
+}
+
+// ---- every built-in lattice places and fits a post ----
+{
+  const main = {_type: 'image', asset: {_type: 'reference', _ref: 'image-hdrabc-800x600-jpg'}}
+  const post = L.withHeader([...paras(431, 5), img('p'), img('q'), emb('e')], main, 'T')
+  for (const id of ['mobile', 'six', 'rail', 'room', 'post']) {
+    const lat = L.LATTICES[id]
+    const cands = [1, 2, 3].flatMap((k) => L.dealForPost({body: post, lattice: lat, measure, baseSeed: k * 1000}))
+    const ok = cands.filter((c) => c.fits)
+    check(`lattice ${id}: some candidate fits the post (3 pictures, 1 video, 431 words)`, ok.length > 0, `${ok.length}/${cands.length}`)
+    const placed = ok.map((c) => L.postCells(c.layout, post))
+    check(`lattice ${id}: the page grid is the lattice's ${lat.widthUnits} units and every cell is inside it`, placed.every((r) => r.units === lat.widthUnits && r.cells.every((c) => { const m = /grid-column:(\d+)\/span (\d+)/.exec(c.style); return !!m && Number(m[1]) >= 1 && Number(m[1]) + Number(m[2]) - 1 <= lat.widthUnits })))
+  }
+}
+
+// ---- review fixes ----
+{
+  const own = L.postInventory(plain).inventory
+  const o = deal4(plain, {inventory: {head: 0, text: 1, image: 1, video: 0, sketches: 0}})
+  check('fix: a layout dealt with adjusted counts records the post\'s own counts, so no false "the post now has" note', o.every((c) => JSON.stringify(c.layout.forPost) === JSON.stringify(own) && L.countsChanged(c.layout, plain) === null), JSON.stringify(o[0].layout.forPost))
+  const little = L.textCharsPerBox(plain, 2, 'little'), some = L.textCharsPerBox(plain, 2, L.postInventory(plain).amount), lots = L.textCharsPerBox(plain, 2, 'lots')
+  check('fix: Text amount changes the box text length (Little < the post\'s own < Lots), the post\'s own is unchanged', little < some && some < lots && Math.abs(some - L.postTextChars(plain) / 2) < 1e-9, [little, some, lots].join(','))
 }
 
 console.log(failures ? `\n${failures} failed` : '\nall passed')

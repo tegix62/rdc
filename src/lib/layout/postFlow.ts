@@ -35,6 +35,36 @@ export function postPieces(body: unknown): Piece[] {
   return out
 }
 
+/** True if the layout has a box a picture can go in (an image or a video box). */
+export function hasPictureBox(layout: Layout): boolean {
+  return layout.boxes.some((b) => b.kind === 'image' || b.kind === 'video')
+}
+
+const hasFile = (img: unknown): boolean => typeof (img as {asset?: {_ref?: unknown}} | null | undefined)?.asset?._ref === 'string' && !!(img as {asset: {_ref: string}}).asset._ref
+const headerItem = (mainImage: unknown, alt?: string) => ({...(mainImage as object), _type: 'image', _key: 'header', _header: true, ...(alt !== undefined ? {alt} : {})})
+
+/**
+ * Does the header image go in the layout's grid (else it is the banner above the post, as it is without a layout)?
+ * Only when it fits without pushing anything below the grid: a layout dealt before the header was counted, with a box
+ * for each body picture, keeps the banner, so a published post never rearranges itself.
+ */
+export function headerInGrid(layout: Layout | null | undefined, body: unknown, mainImage: unknown): boolean {
+  if (!layout || !hasPictureBox(layout) || !hasFile(mainImage)) return false
+  const plain = postCells(layout, body).rest.length
+  return postCells(layout, [headerItem(mainImage), ...(Array.isArray(body) ? body : [])]).rest.length <= plain
+}
+
+/**
+ * A post's header image (mainImage), as the first picture of the body: the layout's picture boxes take it like any
+ * other picture, so counting, placing, pinning (key 'header') and dragging need nothing of their own. With a layout
+ * given, it is added only if `headerInGrid`; an image with no file adds nothing.
+ */
+export function withHeader(body: unknown, mainImage: unknown, alt?: string, layout?: Layout | null): unknown {
+  if (!hasFile(mainImage)) return body
+  if (layout && !headerInGrid(layout, body, mainImage)) return body
+  return [headerItem(mainImage, alt), ...(Array.isArray(body) ? body : [])]
+}
+
 export function parsePostLayout(spec: unknown): Layout | null {
   if (typeof spec !== 'string' || !spec) return null
   try { return parseLayout(spec) } catch { return null }
@@ -205,7 +235,7 @@ function takeSets(body: unknown, media: Piece[], setBoxes: Box[], pins: Record<s
   const runs: Piece[][] = []
   let run: Piece[] | null = null
   for (const item of body) {
-    const piece = item && typeof item === 'object' && item._type === 'image' && !pinned(item) ? byItem.get(item) : undefined
+    const piece = item && typeof item === 'object' && item._type === 'image' && !item._header && !pinned(item) ? byItem.get(item) : undefined
     if (!piece) { run = null; continue }
     if (!run) { run = []; runs.push(run) }
     run.push(piece)

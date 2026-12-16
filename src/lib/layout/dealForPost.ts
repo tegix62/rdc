@@ -1,7 +1,7 @@
 import {deal} from './deal'
 import {postInventory} from './postInventory'
 import {postCells} from './postFlow'
-import type {Box, Lattice, Layout, Measure} from './types'
+import type {Box, Inventory, Lattice, Layout, Measure, TextAmount} from './types'
 
 /*
   Candidate grids for a post, dealt from its own counts
@@ -26,11 +26,18 @@ export function dealForPost(input: {
   /** Pins of the layout being replaced (body _key -> box id); kept where the box is held and the item still exists. */
   pins?: Record<string, string>
   headerFloor?: number
+  /** Counts, text amount and Loose to deal instead of the post's own (the panel's steppers); a candidate records the counts it was dealt for. */
+  inventory?: Inventory
+  amount?: TextAmount
+  loose?: number
 }): Candidate[] {
   const {body, lattice, measure, baseSeed} = input
   const count = input.count ?? 4
   const tries = input.tries ?? 12
-  const {inventory, amount} = postInventory(body)
+  const own = postInventory(body)
+  const inventory = input.inventory ?? own.inventory
+  const amount = input.amount ?? own.amount
+  const loose = input.loose ?? 0
   const keys = new Set((Array.isArray(body) ? body : []).flatMap((i: any) => (typeof i?._key === 'string' ? [i._key] : [])))
   const held = new Set((input.fixed ?? []).flatMap((b) => (b.id ? [b.id] : [])))
   const pins = Object.fromEntries(Object.entries(input.pins ?? {}).filter(([k, id]) => keys.has(k) && held.has(id)))
@@ -39,8 +46,8 @@ export function dealForPost(input: {
     let last: Candidate | null = null
     for (let t = 0; t < tries; t++) {
       const seed = baseSeed + slot * tries + t
-      const dealt = deal({lattice, inventory, seed, loose: 0, amount, measure, fixed: input.fixed, headerFloor: input.headerFloor})
-      const layout: Layout = {...dealt, forPost: {...inventory}, ...(Object.keys(pins).length ? {pins} : {})}
+      const dealt = deal({lattice, inventory, seed, loose, amount, measure, fixed: input.fixed, headerFloor: input.headerFloor})
+      const layout: Layout = {...dealt, forPost: {...own.inventory}, ...(Object.keys(pins).length ? {pins} : {})}
       last = {layout, seed, fits: postFits(layout, body)}
       if (last.fits) break
     }

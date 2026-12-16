@@ -89,6 +89,12 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
   const roomOr404 = async (rid: number) => (Number.isNaN(rid) ? null : S.getRoom(db, rid));
 
   try {
+    // The Studio's Sign in button lands here: Access has just logged Chris in, so send him back to the Rooms screen
+    // (only to a Studio we know) instead of leaving him on a page of JSON.
+    if (p[0] === 'signed-in' && p.length === 1 && m === 'GET') {
+      const to = new URL(request.url).searchParams.get('to') || '';
+      return new Response(null, {status: 302, headers: {Location: `${ORIGINS.includes(to) ? to : ORIGINS[0]}/rooms`, 'Cache-Control': 'no-store'}});
+    }
     // /rooms
     if (p[0] === 'rooms' && p.length === 1) {
       if (m === 'GET') {

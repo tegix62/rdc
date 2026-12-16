@@ -149,6 +149,13 @@ check('the original is served as a download that cannot run', orig.headers.get('
   delete env.ROOMS_ADMIN_EMAIL
   check('ROOMS_ADMIN_EMAIL: another Access login is refused, the named one (any case) gets in', locked.status === 403 && open.status === 200)
 }
+{
+  const go = await call('/signed-in?to=http%3A%2F%2Flocalhost%3A3333', {token: T})
+  const evil = await call('/signed-in?to=https%3A%2F%2Fevil.example', {token: T})
+  const none = await call('/signed-in')
+  check('signed-in sends Chris back to the Studio Rooms screen (local Studio too), never to an unknown site', go.status === 302 && go.headers.get('location') === 'http://localhost:3333/rooms' && evil.headers.get('location') === 'https://rumeau-design-co.sanity.studio/rooms')
+  check('signed-in needs a login', none.status === 401)
+}
 const fd2 = new FormData(); fd2.set('kind', 'sketch'); fd2.set('phaseId', String(phases[0].id)); fd2.set('original', new File(['x'], 'x.png'))
 check('sketch without client version -> 400', (await call(`/rooms/${room.id}/items`, {token: T, method: 'POST', form: fd2})).status === 400)
 const note = await (await call(`/rooms/${room.id}/notes`, {token: T, method: 'POST', body: {kind: 'decision', source: 'text', body: 'Direction B'}})).json()

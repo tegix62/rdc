@@ -189,6 +189,9 @@ Merging to `main` only updates the preview site. `rumeaudesign.co` (and so
 run with **publish** ticked. Variables added in step 4 apply from that run on.
 A second run started while one is going cancels the first.
 
+Studio's **Sign in** button goes through `/api/rooms-admin/signed-in`, which Access protects like the rest, and
+then returns you to the Rooms screen. Nothing to set up.
+
 ## Check it worked
 
 After a deploy, open `https://rumeaudesign.co/api/rooms-admin/rooms` in your

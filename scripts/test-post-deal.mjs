@@ -137,5 +137,14 @@ check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).e
   check('header: it never joins a set', !!setCell && setCell.piece.items.map((i) => i._key).join() === 'a,b' && sets.cells.some((c) => c.piece.items[0]?._key === 'header'))
 }
 
+// ---- the page: header in the grid or as a banner ----
+{
+  const lay = (boxes) => ({v: 1, latticeId: 'post', seed: 1, loose: 0, amount: 'some', inventory: {head: 0, text: 1, image: 1, video: 0, sketches: 0}, boxes, headerUnits: 6, heightUnits: 60, unplaced: {}})
+  const pic = lay([{kind: 'image', x: 0, y: 6, w: 16, h: 20, layer: 0, cols: 1}])
+  const txt = lay([{kind: 'text', x: 0, y: 6, w: 52, h: 14, layer: 0, cols: 1}])
+  check('page: the header is in the grid when the layout has a picture box', L.headerInGrid(pic) === true)
+  check('page: the banner stays with no layout or a text-only layout', L.headerInGrid(null) === false && L.headerInGrid(txt) === false)
+}
+
 console.log(failures ? `\n${failures} failed` : '\nall passed')
 process.exit(failures ? 1 : 0)

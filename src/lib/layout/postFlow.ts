@@ -40,6 +40,11 @@ export function hasPictureBox(layout: Layout): boolean {
   return layout.boxes.some((b) => b.kind === 'image' || b.kind === 'video')
 }
 
+/** Does the header image go in the layout's grid (else it is the banner above the post, as it is without a layout)? */
+export function headerInGrid(layout: Layout | null | undefined): boolean {
+  return !!layout && hasPictureBox(layout)
+}
+
 /**
  * A post's header image (mainImage), as the first picture of the body: the layout's picture boxes take it like any
  * other picture, so counting, placing, pinning (key 'header') and dragging need nothing of their own. A layout with

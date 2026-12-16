@@ -7,7 +7,7 @@ import PostCard from '../../components/PostCard.astro';
 import Sections from '../../components/Sections.astro';
 import LayoutPost from '../../components/LayoutPost.astro';
 import ParagraphComposer from '../../components/ParagraphComposer.astro';
-import { parsePostLayout } from '../../lib/layout/postFlow';
+import { parsePostLayout, headerInGrid, withHeader } from '../../lib/layout/postFlow';
 import { sanityClient } from '../../lib/sanity';
 import { getBlogPost, getOtherBlogPosts, getRelatedWork, getSiteSettings } from '../../lib/queries';
 import { socialCardUrl, fileUrl, archiveCard } from '../../lib/image';
@@ -88,12 +88,12 @@ const IS_PREVIEW = import.meta.env.PUBLIC_IS_PREVIEW === 'true';
       </div>
     )}
 
-    {post.mainImage && (
+    {post.mainImage && !headerInGrid(postLayout) && (
       <Img class="blog-hero-img" image={post.mainImage} alt={post.title} field="mainImage" width={1600} sizes="100vw" loading="eager" fetchpriority="high" />
     )}
 
     {postLayout ? (
-      <LayoutPost layout={postLayout} body={post.body} where={where} />
+      <LayoutPost layout={postLayout} body={headerInGrid(postLayout) ? withHeader(post.body, post.mainImage, post.title, postLayout) : post.body} where={where} />
     ) : runs.map((run) =>
       run.kind === 'prose' ? (
         <div class="prose" set:html={renderPortableText(run.items)} />

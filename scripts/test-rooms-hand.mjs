@@ -226,6 +226,8 @@ await page.setViewportSize({width: 390, height: 844})
 await page.click('#bar [data-view="client"]')
 await page.waitForSelector('#room .ph', {timeout: 20000})
 check('and the phone does not', (await page.locator('#room .ph [data-key$=":hq1"]:visible').count()) === 0)
+// back to a desktop window: the rest of this file drives the desktop composer (on a phone only the open pane is mounted, so the preview frame would not exist)
+await page.setViewportSize({width: 1500, height: 1000})
 
 // "Try another layout" is never silent: the page changes, or it says there is only one way (Chris, 2026-12-09)
 {

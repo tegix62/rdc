@@ -28,7 +28,7 @@ The view and the page disagree (one placement function, `postCells`, takes the h
 - `deal()` already takes any lattice, `loose` and `amount`; the page and view read widths from the layout's own lattice (`latticeDef` travels inside custom layouts).
 - Pins are `{bodyKey: boxId}`; the header image has no body key, so it gets a fixed virtual key (`header`), stored like any pin, no asset in the layout.
 - Held boxes (pinned or locked) live on one lattice: when there are any, the deal stays on that layout's lattice and the Lattice row says so.
-- Post layouts skip head boxes, so the lattice's header strip is dead space: dealt post layouts use a header floor of 0.
+- The blank band above shorter candidates was vertical centring in stretched buttons, not the lattice's header strip (thumbnails already start at their topmost box). Candidates draw from the top. A fresh deal also uses a header floor of 0, which is harmless.
 - The 4-candidate fit test stays one function (`postFits`); "doesn't fit" tags stay until the dealer retries smarter. If counts are set below what the post holds, candidates are tagged.
 - The 9 Dec rule stays: nothing re-deals by itself.
 

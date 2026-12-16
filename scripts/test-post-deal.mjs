@@ -19,7 +19,7 @@ const outdir = path.join(root, 'node_modules', '.cache', 'post-deal')
 await mkdir(outdir, {recursive: true})
 const mods = ['lattices', 'deal', 'postFlow', 'spec', 'postInventory', 'dealForPost']
 await build({
-  stdin: {contents: mods.map((m) => `export * from '${root}/src/lib/layout/${m}.ts';`).join('\n') + `export * from '${root}/studio/lib/postLayoutOps.ts'; export * from '${root}/studio/lib/postDeal.ts';`, resolveDir: root, loader: 'ts'},
+  stdin: {contents: mods.map((m) => `export * from '${root}/src/lib/layout/${m}.ts';`).join('\n') + `export * from '${root}/studio/lib/postLayoutOps.ts'; export * from '${root}/studio/lib/postDeal.ts'; export * from '${root}/studio/lib/dealDefaults.ts';`, resolveDir: root, loader: 'ts'},
   outfile: path.join(outdir, 'core.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 }).catch((e) => { console.log('FAIL  bundle - ' + String(e.message).split('\n')[0]); process.exit(1) })
 const L = await import(path.join(outdir, 'core.mjs'))
@@ -173,6 +173,18 @@ check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).e
   check('line: a header and body pictures', L.countsLine(L.withHeader([blk('a', words(431)), img('p'), img('q')], main, 'T')) === '3 pictures (header image, 2 in the body), 431 words', L.countsLine(L.withHeader([blk('a', words(431)), img('p'), img('q')], main, 'T')))
   check('line: no header keeps the old wording', L.countsLine([blk('a', words(431)), img('p'), img('q'), emb('e')]) === '2 pictures, 1 video, 431 words', L.countsLine([blk('a', words(431)), img('p'), img('q'), emb('e')]))
   check('line: a header and a video', L.countsLine(L.withHeader([blk('a', words(10)), emb('e')], main, 'T')) === '1 picture (header image), 0 in the body, 1 video, 10 words', L.countsLine(L.withHeader([blk('a', words(10)), emb('e')], main, 'T')))
+}
+
+// ---- the Deal panel's starting values ----
+{
+  check('panel: the stored default lattice is used when it exists', L.startLattice('rail', ['post', 'rail']) === 'rail')
+  check('panel: a stored lattice that is gone falls back to post', L.startLattice('gone', ['post', 'rail']) === 'post' && L.startLattice(null, ['post']) === 'post')
+  const c = L.startCounts([...Array.from({length: 8}, (_, i) => blk('a' + i, words(144))), blk('z', words(147))])
+  check('panel: starting counts follow the post (1299 words, no pictures)', c.inventory.text === 4 && c.inventory.image === 0 && c.inventory.video === 0 && c.amount === 'lots', JSON.stringify(c))
+  const base = L.ensureIds(deal4(plain)[0].layout)
+  const box = base.boxes.find((b) => b.kind === 'image')
+  check('panel: no boxes are held without pins or locks', L.heldBoxes(null, plain).length === 0 && L.heldBoxes(base, plain).length === 0)
+  check('panel: a pinned box is held, a pin whose item left is not', L.heldBoxes(L.pinItem(base, 'i1', box.id), plain).length === 1 && L.heldBoxes(L.pinItem(base, 'gone', box.id), plain).length === 0)
 }
 
 console.log(failures ? `\n${failures} failed` : '\nall passed')

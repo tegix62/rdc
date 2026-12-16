@@ -1,6 +1,6 @@
 import {dealForPost, type Candidate} from '../../src/lib/layout/dealForPost'
 import {postInventory} from '../../src/lib/layout/postInventory'
-import type {Inventory, Layout, Lattice, Measure, TextAmount} from '../../src/lib/layout/types'
+import type {Box, Inventory, Layout, Lattice, Measure, TextAmount} from '../../src/lib/layout/types'
 import {bakeView, ensureIds} from './postLayoutOps'
 
 /*
@@ -8,11 +8,18 @@ import {bakeView, ensureIds} from './postLayoutOps'
   A re-deal holds the boxes the post has settled on (a pin, or locked), exactly where they are, and deals the
   rest of the post's counts around them. Mirror and flip are baked into the held boxes first, so they do not jump.
 */
-export function dealCandidates(layout: Layout | null, body: unknown, lattice: Lattice, measure: Measure, baseSeed: number, opts: {inventory?: Inventory; amount?: TextAmount; loose?: number} = {}): Candidate[] {
+/** The boxes a re-deal holds exactly where they are: locked ones and ones a still-existing body item is pinned to. */
+function held(layout: Layout | null, body: unknown): {base: Layout | null; fixed: Box[]} {
   const base = layout ? ensureIds(bakeView(layout)) : null
   const keys = new Set((Array.isArray(body) ? body : []).flatMap((i: any) => (typeof i?._key === 'string' ? [i._key] : [])))
   const pinned = new Set(Object.entries(base?.pins ?? {}).flatMap(([k, id]) => (keys.has(k) ? [id] : []))) // a pin whose item left the post holds nothing
-  const fixed = base ? base.boxes.filter((b) => b.locked || (b.id && pinned.has(b.id))) : []
+  return {base, fixed: base ? base.boxes.filter((b) => b.locked || (b.id && pinned.has(b.id))) : []}
+}
+
+export const heldBoxes = (layout: Layout | null, body: unknown): Box[] => held(layout, body).fixed
+
+export function dealCandidates(layout: Layout | null, body: unknown, lattice: Lattice, measure: Measure, baseSeed: number, opts: {inventory?: Inventory; amount?: TextAmount; loose?: number} = {}): Candidate[] {
+  const {base, fixed} = held(layout, body)
   return dealForPost({body, lattice, measure, baseSeed, fixed, pins: base?.pins, headerFloor: fixed.length ? base?.headerUnits : 0, ...opts})
 }
 

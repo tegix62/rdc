@@ -14,7 +14,8 @@
   fails the same way; the tool says so and offers the sign-in link.
 */
 import {useCallback, useEffect, useState} from 'react'
-import {Box, Button, Card, Flex, Label, Select, Stack, Text, TextArea, TextInput} from '@sanity/ui'
+import {Box, Button, Card, Flex, Label, Select, Stack, Text, TextInput} from '@sanity/ui'
+import {RoomsTextArea} from './rooms/RoomsTextArea'
 import {DEFAULT_DISCLAIMER} from '../lib/roomsWatermark'
 import type {Env} from './rooms/Composer'
 import {RoomScreen} from './rooms/RoomScreen'
@@ -85,7 +86,7 @@ function Field({label, value, onSave, multiline, placeholder}: {label: string; v
     <Stack gap={2}>
       <Text size={1} weight="medium">{label}</Text>
       {multiline ? (
-        <TextArea rows={3} value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => dirty && onSave(v)} />
+        <RoomsTextArea rows={3} value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => dirty && onSave(v)} />
       ) : (
         <TextInput value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => dirty && onSave(v)} />
       )}
@@ -130,7 +131,7 @@ function AskHost() {
           {req.kind === 'ask' && (
             <form onSubmit={(e) => { e.preventDefault(); close(value) }}>
               <Stack gap={3}>
-                {req.long ? <TextArea rows={4} autoFocus value={value} onChange={(e) => setValue(e.currentTarget.value)} /> : <TextInput autoFocus value={value} onChange={(e) => setValue(e.currentTarget.value)} />}
+                {req.long ? <RoomsTextArea rows={4} autoFocus value={value} onChange={(e) => setValue(e.currentTarget.value)} /> : <TextInput autoFocus value={value} onChange={(e) => setValue(e.currentTarget.value)} />}
                 <Flex gap={2} justify="flex-end">
                   <Button mode="bleed" text="Cancel" onClick={() => close(null)} />
                   <Button type="submit" tone="primary" text="OK" />

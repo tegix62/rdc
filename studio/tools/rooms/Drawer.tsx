@@ -5,7 +5,8 @@
   look · Close / turn off.
 */
 import {useCallback, useEffect, useState, type ReactNode} from 'react'
-import {Box, Button, Card, Checkbox, Flex, Stack, Text, TextArea, TextInput} from '@sanity/ui'
+import {Box, Button, Card, Checkbox, Flex, Stack, Text, TextInput} from '@sanity/ui'
+import {RoomsTextArea} from './RoomsTextArea'
 import type {Env} from './Composer'
 import {WordsPanel} from './WordsPanel'
 import {PasteScope} from './PasteScope'
@@ -54,7 +55,7 @@ export function Field({label, value, onSave, multiline, placeholder}: {label: st
     <Stack gap={2}>
       <Text size={1} weight="medium">{label}</Text>
       {multiline ? (
-        <TextArea fontSize={1} rows={3} aria-label={label} value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onSave(v)} />
+        <RoomsTextArea fontSize={1} rows={3} aria-label={label} value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onSave(v)} />
       ) : (
         <TextInput fontSize={1} aria-label={label} value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onSave(v)} />
       )}
@@ -133,7 +134,7 @@ function Said({env, full, updateId, reload}: {env: Env; full: RoomFull; updateId
   const list = full.notes.filter((n) => !n.is_question && !n.supersededBy).slice().reverse()
   return (
     <Stack gap={3}>
-      <TextArea fontSize={1} rows={3} aria-label="What they said" placeholder="What they said, in their words" value={body} onChange={(e) => setBody(e.currentTarget.value)} />
+      <RoomsTextArea fontSize={1} rows={3} aria-label="What they said" placeholder="What they said, in their words" value={body} onChange={(e) => setBody(e.currentTarget.value)} />
       <Flex gap={3} align="center" wrap="wrap">
         <Flex gap={2} role="radiogroup" aria-label="Where it came from">
           {SOURCES.map(([v, name]) => (

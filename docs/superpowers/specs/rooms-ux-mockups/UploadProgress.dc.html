@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upload, two phases</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Gothic A1',system-ui,sans-serif;color:#1a1a1a}
+.hd{font-family:'Inter Tight',system-ui,sans-serif;letter-spacing:-.01em}
+.bt{height:48px;padding:0 12px;border:1px solid #1a1a1a;display:flex;align-items:center;justify-content:center;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;background:#fff;white-space:nowrap;box-sizing:border-box}
+.track{height:10px;background:#f4f4f4;position:relative;margin-top:6px}
+.fill{position:absolute;left:0;top:0;bottom:0;background:#002885}
+.row{display:flex;align-items:center;gap:8px;background:#f4f4f4;padding:0 12px;min-height:44px;box-sizing:border-box;margin-bottom:6px}
+.nm{font-size:15px;flex:1;min-width:0}
+.st{display:flex;align-items:center;gap:6px;font-family:'Inter Tight',system-ui,sans-serif;font-size:12px;font-weight:600}
+.ok{width:20px;height:20px;background:#002885;display:flex;align-items:center;justify-content:center;flex:none}
+.wt{width:20px;height:20px;border:1px dashed #1a1a1a;flex:none;box-sizing:border-box}
+</style>
+</helmet>
+<div style="width:390px;height:844px;background:#fff;display:flex;flex-direction:column;overflow:hidden">
+  <div style="height:56px;flex:none;display:flex;align-items:center;justify-content:center;padding:0 12px">
+    <div class="hd" style="font-size:17px;font-weight:600">Adding sketches 6 to 17</div>
+  </div>
+  <div style="padding:0 12px;display:flex;flex-direction:column;gap:16px;flex:1;min-height:0">
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="hd" style="font-size:16px;font-weight:600">Sketches in the room</span><span class="hd" style="font-size:20px;font-weight:700">7 of 12</span></div>
+      <div class="track"><div class="fill" style="width:58%"></div></div>
+      <div style="font-size:13px;line-height:18px;margin-top:6px">These are the small watermarked copies. The client sees only these.</div>
+    </div>
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="hd" style="font-size:16px;font-weight:600">Originals saved</span><span class="hd" style="font-size:20px;font-weight:700">4 of 12</span></div>
+      <div class="track"><div class="fill" style="width:33%"></div></div>
+      <div style="font-size:13px;line-height:18px;margin-top:6px">Your full-size files, kept private. About 2 minutes left.</div>
+    </div>
+
+    <div>
+      <div class="row"><span class="hd" style="font-size:13px;font-weight:600;width:24px">6</span><div class="nm">IMG_4821.jpg</div><span class="st"><span class="ok"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.6" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span>Copy</span><span class="st"><span class="ok"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.6" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span>Original</span></div>
+      <div class="row"><span class="hd" style="font-size:13px;font-weight:600;width:24px">7</span><div class="nm">IMG_4822.jpg</div><span class="st"><span class="ok"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.6" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span>Copy</span><span class="st"><span class="ok"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.6" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span>Original</span></div>
+      <div class="row" style="outline:2px solid #002885;outline-offset:-2px"><span class="hd" style="font-size:13px;font-weight:600;width:24px">10</span><div class="nm hd" style="font-weight:600">IMG_4825.jpg</div><span class="st"><span class="ok"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.6" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span>Copy</span><span class="st">Saving</span></div>
+      <div class="row"><span class="hd" style="font-size:13px;font-weight:600;width:24px">12</span><div class="nm">IMG_4827.jpg</div><span class="st"><span class="wt"></span>Copy</span><span class="st"><span class="wt"></span>Original</span></div>
+    </div>
+
+    <div style="border:2px solid #1a1a1a;padding:10px 12px;font-size:14px;line-height:19px"><b class="hd">Keeping this screen awake.</b> If you switch apps or lock the phone, uploading pauses. Nothing is lost, and it resumes when you come back.</div>
+  </div>
+  <div style="flex:none;padding:10px 12px 16px"><div class="bt" style="height:48px">Pause</div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upload, finished and checked</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Gothic A1',system-ui,sans-serif;color:#1a1a1a}
+.hd{font-family:'Inter Tight',system-ui,sans-serif;letter-spacing:-.01em}
+.bt{height:48px;padding:0 12px;border:1px solid #1a1a1a;display:flex;align-items:center;justify-content:center;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;background:#fff;white-space:nowrap;box-sizing:border-box}
+.pri{background:#002885;color:#fff;border-color:#002885}
+.line{display:flex;align-items:center;gap:10px;background:#f4f4f4;padding:12px;margin-bottom:6px}
+.ok{width:24px;height:24px;background:#002885;display:flex;align-items:center;justify-content:center;flex:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;background:#fff;display:flex;flex-direction:column;overflow:hidden">
+  <div style="height:56px;flex:none"></div>
+  <div style="padding:0 12px;display:flex;flex-direction:column;gap:16px;flex:1;min-height:0">
+    <div>
+      <div class="hd" style="font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:34px">12 sketches added</div>
+      <div style="font-size:15px;line-height:21px;margin-top:4px">Sketches 6 to 17, checked against the room. Nothing missing.</div>
+    </div>
+    <div>
+      <div class="line"><span class="ok"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.4" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div><div class="hd" style="font-size:16px;font-weight:600">12 of 12 in the room</div><div style="font-size:13px">Watermarked copies, the only version the client sees</div></div></div>
+      <div class="line"><span class="ok"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.4" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div><div class="hd" style="font-size:16px;font-weight:600">12 of 12 originals saved</div><div style="font-size:13px">Kept private, in your own storage</div></div></div>
+      <div class="line"><span class="ok"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.4" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div><div class="hd" style="font-size:16px;font-weight:600">Lighting cleaned on 12 photos</div><div style="font-size:13px">Untouched originals are on file</div></div></div>
+    </div>
+    <div style="border:2px solid #1a1a1a;padding:10px 12px;font-size:14px;line-height:19px"><b class="hd">Skipped 1.</b> notes.pdf is not a picture.</div>
+  </div>
+  <div style="flex:none;padding:10px 12px 16px;display:flex;flex-direction:column;gap:8px">
+    <div class="bt pri" style="height:52px;font-size:16px">See the sketches</div>
+    <div class="bt">Add more</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

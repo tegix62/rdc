@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upload, welcome back</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Gothic A1',system-ui,sans-serif;color:#1a1a1a}
+.hd{font-family:'Inter Tight',system-ui,sans-serif;letter-spacing:-.01em}
+.bt{height:44px;padding:0 12px;border:1px solid #1a1a1a;display:flex;align-items:center;justify-content:center;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;background:#fff;white-space:nowrap;box-sizing:border-box}
+.pri{background:#002885;color:#fff;border-color:#002885}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.t{position:relative;aspect-ratio:1;border:1px solid #1a1a1a;background:#fff;overflow:hidden}
+.t i{position:absolute;left:24%;top:16%;width:52%;height:42%;border:1.5px solid #1a1a1a;box-sizing:border-box}
+.t .c{border-radius:50%}.t .d{transform:rotate(45deg);width:34%;height:30%;left:33%;top:22%}.t .r{border-radius:4px}.t .e{border-radius:50%;height:28%;top:24%}
+.t .n{position:absolute;left:0;right:0;bottom:0;height:26px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 8px;font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600}
+.flag{font-size:11px;font-weight:600;border:1px solid #1a1a1a;padding:1px 4px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;background:#fff;display:flex;flex-direction:column;overflow:hidden">
+  <div style="height:56px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px">
+    <div style="width:60px"></div>
+    <div class="hd" style="font-size:17px;font-weight:600">Sketches</div>
+    <a href="#" class="hd" style="font-size:16px;color:#1a1a1a;text-decoration:none;font-weight:500;width:60px;text-align:right">Done</a>
+  </div>
+  <div style="padding:0 12px;display:flex;flex-direction:column;gap:12px;flex:1;min-height:0">
+    <div style="border:2px solid #1a1a1a;padding:12px">
+      <div class="hd" style="font-size:17px;font-weight:700;letter-spacing:-.01em">An upload did not finish</div>
+      <div style="font-size:14px;line-height:19px;margin:4px 0 10px">12 sketches are in the room. 8 of their originals are still waiting on this phone.</div>
+      <div style="display:flex;gap:8px"><div class="bt pri" style="flex:1">Resume</div><div class="bt" style="flex:1">Not now</div></div>
+    </div>
+    <div class="hd" style="font-size:14px;font-weight:600">17 sketches, draft</div>
+    <div class="grid">
+      <sc-for list="{{items}}" as="t" hint-placeholder-count="9"><div class="t"><i class="{{t.shape}}"></i><div class="n"><span>{{t.n}}</span><sc-if value="{{t.flag}}" hint-placeholder-val="{{ false }}"><span class="flag">Original waiting</span></sc-if></div></div></sc-for>
+    </div>
+    <div style="font-size:13px;line-height:18px">A marker means the full-size original is not saved yet. The sketch itself is complete in the room.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const shapes = ['c','d','r','e','r','c','d','e','r'];
+    return { items: [10,11,12,13,14,15,16,17,9].slice(0, 9).map((n, i) => ({ n, shape: shapes[i], flag: n >= 12 && n <= 17 })) };
+  }
+}
+</script>
+</body>
+</html>

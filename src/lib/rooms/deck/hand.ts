@@ -110,6 +110,7 @@ export function blockOf(l: Placed, blocks: BlockSpec[]): {block: string; part?: 
 
 const GROUPS = ['questions', 'asked', 'agreed'];
 const SMALL_W = 32;
+const MIN_RUN_H = 3; // the least a box may be tall (the Layouts tool's rule)
 
 /**
   Take a dealt page over: its pieces become boxes where they sit, so Give back (dropping the hand page) deals the page as it was.
@@ -133,7 +134,24 @@ export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, 
     let part = o.part;
     if (l.kind === 'set' && all) {
       const idx = page.tiles.slice(l.from ?? 0, (l.from ?? 0) + (l.fit.take ?? 0)).map((t) => all.findIndex((a) => a.key === t.key));
-      if (idx.some((v, i) => v < 0 || (i && v !== idx[i - 1] + 1))) return null;
+      if (idx.some((v) => v < 0)) return null;
+      /* a hand page may have taken a slice from the middle of the set, so what is left is not one run: one box a run, stacked in the piece's place */
+      const runs: [number, number][] = [];
+      for (const v of idx) {
+        const last = runs[runs.length - 1];
+        if (last && v === last[1]) last[1] = v + 1;
+        else runs.push([v, v + 1]);
+      }
+      if (runs.length > 1) {
+        if (l.R.h < MIN_RUN_H * runs.length) return null; // too short to give each run a box: not taken over (never half a page)
+        let top = y;
+        runs.forEach((r, k) => {
+          const h = k === runs.length - 1 ? y + l.R.h - top : Math.max(MIN_RUN_H, Math.min(l.R.h - MIN_RUN_H * (runs.length - 1 - k) - (top - y), Math.round((l.R.h * (r[1] - r[0])) / idx.length)));
+          boxes.push({block: o.block, part: r, x, y: top, w: l.R.w, h});
+          top += h;
+        });
+        continue;
+      }
       if (idx.length) part = [idx[0], idx[idx.length - 1] + 1];
     }
     // a progress list or a "what happens next" is not a page-wide bar: it comes over small (and the box can be dragged larger)

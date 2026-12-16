@@ -98,4 +98,26 @@ check('giving it back deals the original pages', JSON.stringify(compose(U, room,
 
 // where it sits: after the last block of the page before
 check('afterFor names the last block before the page, or null at the start', afterFor(pages, dealt[0], ORDER) === null || ORDER.some((b) => b.id === afterFor(pages, dealt[0], ORDER)))
+// a page whose sketches are not one run (a hand page took a slice from the middle) can still be taken over: one box a run
+{
+  const U40 = {...U, items: sk(40)}
+  const sid = id('set')
+  const mid = {h1: {after: null, boxes: [{block: sid, part: [12, 27], x: 0, y: 0, w: 40, h: 28}]}}
+  const before = compose(U40, room, DEFAULT_DECK, {...L, hand: mid})
+  const rest = before.find((p) => p.type === 'page' && !p.hand && p.lay.some((l) => l.kind === 'set'))
+  const all = before[0].tiles
+  const over = takeOver(rest, ORDER, afterFor(before, rest, ORDER), 'six', all)
+  check('gap: a page of 1-12 and 28-40 can be taken over', over !== null)
+  const sets = over ? over.boxes.filter((b) => b.block === sid) : []
+  check('gap: one box a run of sketches, in order', sets.length === 2 && JSON.stringify(sets.map((b) => b.part)) === JSON.stringify([[0, 12], [27, 40]]), JSON.stringify(sets.map((b) => b.part)))
+  const region = rest.lay.find((l) => l.kind === 'set').R
+  check('gap: the boxes stack inside the piece\'s own region, none under 3 tall, none overlapping', sets.every((b) => b.x === region.x - 2 && b.w === region.w && b.h >= 3) && overlaps(over, ORDER).length === 0 && Math.min(...sets.map((b) => b.y)) === region.y - 5 && Math.max(...sets.map((b) => b.y + b.h)) === region.y - 5 + region.h)
+  const both = compose(U40, room, DEFAULT_DECK, {...L, hand: {...mid, h2: over}})
+  const shown = both.filter((p) => p.type === 'page').flatMap((p) => p.lay.filter((l) => l.kind === 'set').map((l) => l.fit.take))
+  check('gap: after taking it over, every sketch is drawn once (none lost, none twice)', shown.reduce((a, b) => a + b, 0) === 40, shown.join('+'))
+  check('gap: giving it back deals the pages as they were', JSON.stringify(compose(U40, room, DEFAULT_DECK, {...L, hand: mid})) === JSON.stringify(before))
+  const tiny = {...rest, lay: rest.lay.map((l) => (l.kind === 'set' ? {...l, R: {...l.R, h: 5}} : l))}
+  check('gap: a region too short for a box a run is not taken over (never half a page)', takeOver(tiny, ORDER, null, 'six', all) === null)
+}
+
 done()

@@ -15,24 +15,20 @@ import {RButton, R_CSS} from './ui/RButton'
 import {COLOR, FONT} from './ui/tokens'
 
 const ARMED_MS = 4000
+const DOUBLE_TAP_MS = 400
 
 export function PhoneBlockList({blocks, open: wordingOpen, onOpen: setWordingOpen, info, onChange, onAdd, onRemove, inline, onSelect, body, hidden = new Set()}: Props) {
   const [row, setRow] = useState<string | null>(null)
   const [armed, setArmed] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
-  // a block brought in with Add opens at once, so what you add is what you edit
-  const justAdded = useRef<string[] | null>(null)
+  // when the second tap of a Remove came: a tap right after arming is a double tap, not a decision
+  const armedAt = useRef(0)
 
   useEffect(() => {
     if (!armed) return
     const t = setTimeout(() => setArmed(null), ARMED_MS)
     return () => clearTimeout(t)
   }, [armed])
-  useEffect(() => {
-    if (!justAdded.current) return
-    const fresh = blocks.find((b) => !justAdded.current!.includes(b.id))
-    if (fresh) { setRow(fresh.id); justAdded.current = null }
-  }, [blocks])
 
   const toggle = (id: string) => {
     setArmed(null)
@@ -55,7 +51,7 @@ export function PhoneBlockList({blocks, open: wordingOpen, onOpen: setWordingOpe
         return (
           <div key={b.id} data-block data-block-id={b.id} data-type={b.type} {...(isOpen ? {'data-row-open': ''} : {})}
             style={{background: isOpen ? COLOR.white : COLOR.gray, border: `1px solid ${isOpen ? COLOR.ink : COLOR.gray}`, borderRadius: 0}}>
-            <button type="button" data-row-head aria-expanded={isOpen} onClick={() => toggle(b.id)}
+            <button type="button" data-rfocus data-row-head aria-expanded={isOpen} onClick={() => toggle(b.id)}
               style={{all: 'unset', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 48, padding: '8px 12px', cursor: 'pointer'}}>
               <span style={{flex: 'none', width: 84, fontFamily: FONT.head, fontSize: 16, fontWeight: 600, lineHeight: '20px', color: COLOR.ink}}>{BLOCK_NAME[b.type]}</span>
               <span data-summary style={{flex: 1, minWidth: 0, fontFamily: FONT.body, fontSize: 14, lineHeight: '19px', color: COLOR.ink, overflowWrap: 'anywhere'}}>{empty ? COPY.blocks.emptyNotShown : summary}</span>
@@ -79,7 +75,8 @@ export function PhoneBlockList({blocks, open: wordingOpen, onOpen: setWordingOpe
                       onClick={() => nextShown && onChange(moveTo(blocks, b.id, blocks.indexOf(nextShown)))}><Icon name="down" /></RButton>
                     <RButton aria-expanded={wordingShown} onClick={() => setWordingOpen(wordingShown ? null : b.id)}>{wordingShown ? COPY.blocks.closeWording : COPY.blocks.wording}</RButton>
                     <RButton confirm={armed === b.id} onClick={() => {
-                      if (armed !== b.id) return setArmed(b.id)
+                      if (armed !== b.id) { armedAt.current = Date.now(); return setArmed(b.id) }
+                      if (Date.now() - armedAt.current < DOUBLE_TAP_MS) return
                       setArmed(null)
                       setRow(null)
                       onRemove(b, true) // the second tap is the confirmation
@@ -92,14 +89,14 @@ export function PhoneBlockList({blocks, open: wordingOpen, onOpen: setWordingOpe
           </div>
         )
       })}
-      <button type="button" data-add-toggle aria-expanded={adding} onClick={() => setAdding(!adding)}
+      <button type="button" data-rfocus data-add-toggle aria-expanded={adding} onClick={() => setAdding(!adding)}
         style={{all: 'unset', boxSizing: 'border-box', minHeight: 44, display: 'flex', alignItems: 'center', padding: '0 2px', fontFamily: FONT.head, fontSize: 15, fontWeight: 600, color: COLOR.navy, cursor: 'pointer'}}>
         + {COPY.blocks.add}
       </button>
       {adding && (
         <div data-add-list style={{display: 'flex', flexDirection: 'column', gap: 6}}>
           {ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))).map((t) => (
-            <RButton key={t} onClick={() => { justAdded.current = blocks.map((b) => b.id); setAdding(false); onAdd(t) }}>{BLOCK_NAME[t]}</RButton>
+            <RButton key={t} onClick={() => { setAdding(false); const id = onAdd(t); if (typeof id === 'string') setRow(id) }}>{BLOCK_NAME[t]}</RButton>
           ))}
         </div>
       )}

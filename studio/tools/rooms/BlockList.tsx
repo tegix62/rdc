@@ -18,7 +18,8 @@ export type Props = {
   /** per block: how it reads in the list, and whether it would be left out */
   info: (b: BlockSpec) => {summary: string; empty: boolean}
   onChange: (next: BlockSpec[]) => void
-  onAdd: (type: BlockType) => void
+  /** returns the id of the block that is now in the list (new, or one that was in the order but hidden) */
+  onAdd: (type: BlockType) => string | void
   /** `confirmed`: the caller already asked (the phone's second tap), so do not ask again */
   onRemove: (b: BlockSpec, confirmed?: boolean) => void
   /** the block's own editor, always on show under its row (words, sketches, questions...) */

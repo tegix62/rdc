@@ -45,7 +45,9 @@ Merged to main and deployed (PRs up to #104):
   Active / Pitches / Closed, big New room button). Desktop is unchanged and its tests pass. Pure tests:
   `scripts/test-rooms-ui.mjs`; browser tests: `scripts/test-rooms-phone-ui.mjs`.
   NOT in slice 1: the room header (still the old wrapped tab strip on phone), Settings, People, due-date
-  grouping on Home (needs cadence data), per-row status tags, desktop restyle.
+  grouping on Home (needs cadence data), per-row status tags, desktop restyle, and Undo after a removal
+  (section 3 asks for it; on phone the second tap of Remove is the confirmation and a tap within 400ms of
+  arming is ignored as a double tap, so for now a removed note's words are gone).
 - Existing features this design builds on: scope paste (`PasteScope`), Contract link (per
   person) and Payment link (docs/rooms-setup.md), blocks, sets, Shuffle / Try another layout /
   Keep this layout, hand-made pages, upload queue (`studio/tools/rooms/upload.ts`).

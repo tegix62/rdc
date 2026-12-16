@@ -8,7 +8,8 @@ import {buttonStyle, type BtnState, type Variant} from './states.ts'
 import {COLOR, FONT} from './tokens.ts'
 
 /** Keyboard focus ring (the site's: 2px navy, offset 2). Added once, to the tool's stylesheet. */
-export const R_CSS = `[data-rbutton]:focus-visible{outline:2px solid ${COLOR.navy};outline-offset:2px}`
+/** `!important`: the plain buttons reset themselves inline (`all: unset`), which would otherwise beat this rule. data-rfocus marks those. */
+export const R_CSS = `[data-rbutton]:focus-visible,[data-rfocus]:focus-visible{outline:2px solid ${COLOR.navy} !important;outline-offset:2px !important}`
 
 type Props = {
   variant?: Variant

@@ -221,13 +221,14 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const phase = full.phases.find((p) => p.id === upd.phase_id)
   const info = (b: BlockSpec) => ({summary: summary(b, me, ctx.room), empty: isEmpty(b, me, ctx.room)})
 
-  const addBlock = (type: BlockType) => {
+  const addBlock = (type: BlockType): string => {
     // a block already in the order but with nothing to show is brought into the list, not added twice
     const there = blocks.find((x) => x.type === type && !REPEATABLE.includes(type))
-    if (there) return setFresh(there.id)
+    if (there) { setFresh(there.id); return there.id }
     const b = newBlock(blocks, type)
     setBlocks([...blocks, b])
     setFresh(b.id)
+    return b.id
   }
   // Sketches dropped in must show on the page with nothing more to do: bring in a Sketches block if the order has none,
   // and turn off "the mood board is this update's set" (it hides the sketches)
@@ -597,7 +598,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           <style>{R_CSS}</style>
           <Flex data-pane-tabs flex="none">
             {(['form', 'preview'] as const).map((k) => (
-              <button key={k} type="button" aria-pressed={pane === k} onClick={() => setPane(k)}
+              <button key={k} type="button" data-rfocus aria-pressed={pane === k} onClick={() => setPane(k)}
                 style={{all: 'unset', boxSizing: 'border-box', height: 48, padding: '0 18px', display: 'flex', alignItems: 'center', cursor: 'pointer', font: `600 15px ${FONT.head}`, border: '1px solid #1a1a1a', borderLeftWidth: k === 'preview' ? 0 : 1, background: pane === k ? '#1a1a1a' : '#fff', color: pane === k ? '#fff' : '#1a1a1a'}}>
                 {k === 'form' ? COPY.bar.edit : COPY.bar.preview}
               </button>

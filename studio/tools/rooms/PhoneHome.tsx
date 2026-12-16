@@ -27,7 +27,7 @@ export function PhoneHome({rooms, onOpen, onNew, onSettings}: Props) {
           <h2 data-home-group style={{margin: 0, padding: '24px 0 8px', fontFamily: FONT.head, fontSize: 15, fontWeight: 600, color: COLOR.ink}}>{g.title}</h2>
           <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
             {g.rooms.map((r) => (
-              <button key={r.id} type="button" data-home-room onClick={() => onOpen(r.id)}
+              <button key={r.id} type="button" data-rfocus data-home-room onClick={() => onOpen(r.id)}
                 style={{all: 'unset', boxSizing: 'border-box', display: 'flex', alignItems: 'center', minHeight: 64, padding: '12px', background: COLOR.gray, cursor: 'pointer', fontFamily: FONT.head, fontSize: 17, fontWeight: 600, lineHeight: '22px', letterSpacing: '-0.01em', color: COLOR.ink, overflowWrap: 'anywhere'}}>
                 {r.company}
               </button>
@@ -35,7 +35,7 @@ export function PhoneHome({rooms, onOpen, onNew, onSettings}: Props) {
           </div>
         </section>
       ))}
-      <button type="button" data-home-settings onClick={onSettings}
+      <button type="button" data-rfocus data-home-settings onClick={onSettings}
         style={{all: 'unset', boxSizing: 'border-box', minHeight: 48, display: 'flex', alignItems: 'center', marginTop: 24, fontFamily: FONT.head, fontSize: 15, fontWeight: 600, color: COLOR.navy, cursor: 'pointer'}}>
         {COPY.home.settings}
       </button>

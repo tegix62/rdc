@@ -60,6 +60,17 @@ check('Home groups the rooms under Active, Pitches and Closed (empty groups left
 const nw = await page.locator('[data-home-new]').evaluate((e) => ({bg: getComputedStyle(e).backgroundColor, h: e.getBoundingClientRect().height, w: e.getBoundingClientRect().width}))
 check('New room is a navy button, at least 52px tall and the full width', nw.bg === 'rgb(0, 40, 133)' && nw.h >= 52 && nw.w > 300, JSON.stringify(nw))
 check('Home has no sideways scroll', (await overflow(page)) <= 0)
+// keyboard focus must be visible on the new buttons (spec section 3: the site's 2px ring)
+const ringOf = async (sel) => {
+  await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur() })
+  for (let i = 0; i < 30; i++) {
+    await page.keyboard.press('Tab')
+    if (await page.evaluate((q) => !!document.activeElement?.matches(q), sel)) break
+  }
+  return page.evaluate(() => { const cs = getComputedStyle(document.activeElement); return `${cs.outlineStyle} ${cs.outlineWidth}` })
+}
+check('keyboard focus shows a 2px outline on New room', (await ringOf('[data-home-new]')) === 'solid 2px', await ringOf('[data-home-new]'))
+check('and on a room row', (await ringOf('[data-home-room]')) === 'solid 2px', await ringOf('[data-home-room]'))
 check('Settings & templates is still on Home', (await page.getByRole('button', {name: 'Settings & templates'}).count()) === 1)
 await openDraft(S)
 check('tapping a room opened it, with the back bar', (await page.locator('[data-back-bar]').count()) === 1)
@@ -133,6 +144,14 @@ await page.locator('[data-pane-tabs] button:has-text("Edit")').click()
 await page.waitForTimeout(800)
 check('back in Edit the rows are there again', (await page.locator('[data-phone-blocks] [data-block]').count()) >= 3)
 
+// Add brings in a block that is in the order but hidden (empty) and opens it, as it does for a brand new one
+await page.getByRole('button', {name: 'Add a block'}).click()
+await page.getByRole('button', {name: 'What happens next'}).click()
+await page.waitForTimeout(600)
+check('Add on a hidden block type (What happens next) shows it and opens its row', (await order(page)).includes('next') && (await rowOf(page, 'next').getAttribute('data-row-open')) !== null, String(await order(page)))
+const openRows = await page.locator('[data-phone-blocks] [data-row-open]').count()
+check('and only that row is open', openRows === 1, `open=${openRows}`)
+
 // Remove: two taps, and the first arms it (Review Focus 5)
 await page.getByRole('button', {name: 'Add a block'}).click()
 await page.getByRole('button', {name: 'A note'}).click()
@@ -149,9 +168,13 @@ await rowOf(page, 'note').getByRole('button', {name: 'Remove', exact: true}).cli
 await page.waitForTimeout(4700)
 check('an armed Remove disarms itself after 4 seconds', (await rowOf(page, 'note').getByRole('button', {name: 'Remove', exact: true}).count()) === 1)
 await rowOf(page, 'note').getByRole('button', {name: 'Remove', exact: true}).click()
+await rowOf(page, 'note').getByRole('button', {name: 'Tap again to remove'}).click() // straight away: a double tap, not a decision
+await page.waitForTimeout(300)
+check('a second tap right after arming (a double tap) does not remove', (await order(page)).includes('note') && (await rowOf(page, 'note').getByRole('button', {name: 'Tap again to remove'}).count()) === 1, String(await order(page)))
+await page.waitForTimeout(450)
 await rowOf(page, 'note').getByRole('button', {name: 'Tap again to remove'}).click()
 await page.waitForTimeout(500)
-check('two quick taps remove the block', !(await order(page)).includes('note'), String(await order(page)))
+check('a deliberate second tap removes the block', !(await order(page)).includes('note'), String(await order(page)))
 
 // rotating past 700px with a row open: the desktop list takes over, no crash (Review Focus 4)
 await tap(head(page, 'words'))

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Room, Edit tab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Gothic A1',system-ui,sans-serif;color:#1a1a1a}
+.ic{flex:none;display:block}
+.blk{display:flex;align-items:center;gap:10px;padding:0 12px;min-height:46px;box-sizing:border-box;background:#f4f4f4;margin-bottom:6px}
+.bn{font-family:'Inter Tight',system-ui,sans-serif;font-size:16px;font-weight:600;width:80px;flex:none}
+.bs{font-size:14px;line-height:17px;flex:1;min-width:0}
+.ch{flex:none;height:36px;display:flex;align-items:center;padding:0 14px;border:1px solid #1a1a1a;font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600;white-space:nowrap}
+.bt{height:40px;padding:0 10px;white-space:nowrap;border:1px solid #1a1a1a;display:flex;align-items:center;justify-content:center;font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600;background:#fff}
+.q{background:#f4f4f4;padding:10px 12px;font-size:15px;line-height:20px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;background:#fff;display:flex;flex-direction:column;overflow:hidden">
+  <div style="height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px">
+    <a href="#" style="display:flex;align-items:center;gap:6px;font-family:'Inter Tight',system-ui,sans-serif;font-size:16px;color:#1a1a1a;text-decoration:none;font-weight:500"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 8H3M7.5 3.5L3 8l4.5 4.5"/></svg>Rooms</a>
+    <div style="font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;border:1px solid #1a1a1a;height:36px;padding:0 12px;display:flex;align-items:center">More</div>
+  </div>
+  <div style="padding:4px 12px 10px;flex:none">
+    <div style="font-family:'Inter Tight',system-ui,sans-serif;font-size:26px;font-weight:700;line-height:30px;letter-spacing:-.02em">Halden Studio</div>
+    <div style="font-size:14px;margin-top:2px">Weekly, update 4 due today</div>
+  </div>
+  <div style="flex:none;display:flex;gap:8px;overflow-x:auto;padding:0 12px 12px">
+    <div class="ch">Update 1</div><div class="ch">Update 2</div><div class="ch">Update 3</div>
+    <div class="ch" style="background:#002885;color:#fff;border-color:#002885">Update 4 draft</div>
+    <div class="ch" style="border-style:dashed">+ New</div>
+  </div>
+
+  <div style="flex:1;min-height:0;overflow:hidden;padding:0 12px">
+    <div class="blk"><div class="bn">Cover</div><div class="bs">Week 4</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+    <div style="border:1px solid #1a1a1a;margin-bottom:6px;padding:0 0 12px">
+      <div class="blk" style="background:#fff;margin-bottom:0"><div class="bn">For you</div><div class="bs">2 questions</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg></div>
+      <div style="padding:0 12px;display:flex;flex-direction:column;gap:6px">
+        <div class="q">Is the wordmark direction B still the one?</div>
+        <div class="q">Can you send the product list by Friday?</div>
+        <div style="display:flex;gap:6px;margin-top:4px">
+          <div class="bt">Starts a new page</div>
+          <div class="bt" style="width:40px;padding:0" aria-label="Move up"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5"/></svg></div>
+          <div class="bt" style="width:40px;padding:0" aria-label="Move down"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3v10M3.5 8.5L8 13l4.5-4.5"/></svg></div>
+          <div class="bt">Remove</div>
+        </div>
+      </div>
+    </div>
+    <div class="blk"><div class="bn">Sketches</div><div class="bs">6 sketches, tap to add photos</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+    <div class="blk"><div class="bn">Video</div><div class="bs">Loom, 4 min walkthrough</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+    <div class="blk"><div class="bn">Progress</div><div class="bs">Stage 2 of 4, Roughs</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+    <div class="blk"><div class="bn">Next</div><div class="bs">Logo roughs back by Friday</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+    <div class="blk"><div class="bn">Parked</div><div class="bs">1 item, menu redesign later</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+    <div style="font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;color:#002885;padding:8px 0">+ Add a block</div>
+  </div>
+
+  <div style="flex:none;padding:8px 12px 14px;display:flex;align-items:center;gap:12px;background:#fff">
+    <div style="display:flex;flex:none">
+      <div style="height:48px;padding:0 18px;display:flex;align-items:center;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;background:#1a1a1a;color:#fff;border:1px solid #1a1a1a">Edit</div>
+      <div style="height:48px;padding:0 18px;display:flex;align-items:center;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;border:1px solid #1a1a1a;border-left:0">Preview</div>
+    </div>
+    <a href="#" style="flex:1;height:48px;background:#002885;color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Inter Tight',system-ui,sans-serif;font-size:16px;font-weight:600;text-decoration:none">Send to client</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop, Layout</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Gothic A1',system-ui,sans-serif;color:#1a1a1a}
+.ic{flex:none;display:block}
+.hd{font-family:'Inter Tight',system-ui,sans-serif;letter-spacing:-.01em}
+.bt{height:40px;padding:0 14px;border:1px solid #1a1a1a;display:flex;align-items:center;justify-content:center;gap:8px;font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600;background:#fff;white-space:nowrap;box-sizing:border-box}
+.sel{background:#f4f4f4;border:2px solid #002885;color:#002885}
+.pri{background:#002885;color:#fff;border-color:#002885}
+.fld{height:40px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;border:1px solid #1a1a1a;background:#fff;font-size:15px;white-space:nowrap}
+.lab{font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600}
+.box{position:absolute;box-sizing:border-box}
+.hn{position:absolute;width:10px;height:10px;background:#fff;border:2px solid #002885;box-sizing:border-box}
+.th{width:148px;aspect-ratio:16/9;background:#fff;border:1px solid #1a1a1a;box-sizing:border-box;position:relative}
+.rowx{display:flex;align-items:center;gap:8px;background:#f4f4f4;padding:8px 10px;min-height:44px;box-sizing:border-box;margin-bottom:6px}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;background:#fff;display:flex;flex-direction:column;overflow:hidden">
+
+  <div style="flex:none;display:flex;align-items:center;gap:16px;padding:16px 16px 10px">
+    <a href="#" class="hd" style="display:flex;align-items:center;gap:6px;font-size:15px;font-weight:500;color:#1a1a1a;text-decoration:none"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 8H3M7.5 3.5L3 8l4.5 4.5"/></svg>Rooms</a>
+    <div class="hd" style="font-size:24px;font-weight:700;letter-spacing:-.02em">Halden Studio</div>
+    <div style="font-size:14px">Update 4 draft</div>
+    <div style="flex:1"></div>
+    <div class="bt">Show the form</div>
+    <a href="#" class="bt pri" style="text-decoration:none;height:40px">Send to client</a>
+  </div>
+
+  <div style="flex:none;display:flex;align-items:center;gap:8px;padding:0 16px 14px">
+    <div class="bt sel">16:9</div><div class="bt">3:2</div><div class="bt">Phone</div>
+    <div style="width:12px"></div>
+    <div class="bt sel">Lines</div>
+    <div style="width:12px"></div>
+    <div class="fld" style="width:200px">Grid: six columns<svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></div>
+    <div class="fld" style="width:160px">Sets: dealt<svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></div>
+    <div style="flex:1"></div>
+    <div class="bt pri">Shuffle all layouts</div>
+  </div>
+
+  <div style="flex:1;min-height:0;display:flex;gap:16px;padding:0 16px 16px">
+
+    <!-- page rail -->
+    <div style="width:148px;flex:none;display:flex;flex-direction:column;gap:12px">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><span class="lab">1</span><span style="display:flex;align-items:center;gap:4px;font-size:13px"><svg class="ic" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h10v7H3zM5 7V5a3 3 0 0 1 6 0v2"/></svg>Kept</span></div>
+        <div class="th" style="background:#1a1a1a"></div>
+      </div>
+      <div>
+        <div style="margin-bottom:4px"><span class="lab" style="color:#002885">2</span></div>
+        <div class="th" style="outline:2px solid #002885;outline-offset:2px">
+          <div class="box" style="left:6%;top:10%;width:50%;height:22%;background:#1a1a1a"></div>
+          <div class="box" style="left:6%;top:44%;width:88%;height:44%;border:1px solid #1a1a1a"></div>
+        </div>
+      </div>
+      <div>
+        <div style="margin-bottom:4px"><span class="lab">3</span></div>
+        <div class="th"><div class="box" style="left:6%;top:10%;width:40%;height:80%;border:1px solid #1a1a1a"></div><div class="box" style="left:54%;top:10%;width:40%;height:80%;border:1px solid #1a1a1a"></div></div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><span class="lab">4</span><span style="display:flex;align-items:center;gap:4px;font-size:13px"><svg class="ic" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h10v7H3zM5 7V5a3 3 0 0 1 6 0v2"/></svg>Kept</span></div>
+        <div class="th"><div class="box" style="left:6%;top:10%;width:88%;height:20%;background:#1a1a1a"></div><div class="box" style="left:6%;top:42%;width:88%;height:46%;border:1px solid #1a1a1a"></div></div>
+      </div>
+      <div>
+        <div style="margin-bottom:4px"><span class="lab">5</span></div>
+        <div class="th"><div class="box" style="left:6%;top:10%;width:50%;height:80%;border:1px solid #1a1a1a"></div></div>
+      </div>
+      <div style="font-size:13px;line-height:18px">Drag a page to reorder.</div>
+    </div>
+
+    <!-- the page -->
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:12px">
+      <div style="position:relative;width:100%;aspect-ratio:16/9;background:#fff;border:1px solid #1a1a1a;box-sizing:border-box;overflow:hidden">
+        <!-- six column lines -->
+        <div class="box" style="left:16.66%;top:0;bottom:0;width:1px;background:#c9c9c9"></div>
+        <div class="box" style="left:33.33%;top:0;bottom:0;width:1px;background:#c9c9c9"></div>
+        <div class="box" style="left:50%;top:0;bottom:0;width:1px;background:#c9c9c9"></div>
+        <div class="box" style="left:66.66%;top:0;bottom:0;width:1px;background:#c9c9c9"></div>
+        <div class="box" style="left:83.33%;top:0;bottom:0;width:1px;background:#c9c9c9"></div>
+        <!-- title box, selected -->
+        <div class="box" style="left:5%;top:7%;width:50%;height:30%;outline:2px solid #002885">
+          <div class="hd" style="font-size:54px;font-weight:700;line-height:56px;letter-spacing:-.03em;padding:6px 0 0 8px">Halden Studio</div>
+          <div class="hn" style="left:-6px;top:-6px"></div><div class="hn" style="right:-6px;top:-6px"></div><div class="hn" style="left:-6px;bottom:-6px"></div><div class="hn" style="right:-6px;bottom:-6px"></div>
+          <div class="hn" style="right:-6px;top:calc(50% - 5px)"></div>
+        </div>
+        <!-- caption -->
+        <div class="box" style="left:62%;top:9%;width:33%;height:22%;font-size:14px;line-height:19px;padding:4px">Roughs for the wordmark. Pick the one you like and press Pick, or text me the numbers.</div>
+        <!-- sketch set -->
+        <div class="box" style="left:5%;top:46%;width:90%;height:46%;display:flex;gap:2%">
+          <div style="flex:1;border:1px solid #1a1a1a;background:#fff;padding:6px;font-size:13px">1</div>
+          <div style="flex:1;border:1px solid #1a1a1a;background:#fff;padding:6px;font-size:13px">2</div>
+          <div style="flex:1;border:1px solid #1a1a1a;background:#fff;padding:6px;font-size:13px">3</div>
+          <div style="flex:1;border:1px solid #1a1a1a;background:#fff;padding:6px;font-size:13px">4</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="lab" style="margin-right:6px">Page 2 of 5</div>
+        <div class="bt">Try another layout</div>
+        <div class="bt">Keep this layout</div>
+        <div style="font-size:14px;margin-left:8px">Drag a box to move it, an edge to resize.</div>
+      </div>
+    </div>
+
+    <!-- what is on the page -->
+    <div style="width:288px;flex:none">
+      <div class="lab" style="margin-bottom:8px">On this page</div>
+      <div class="rowx" style="outline:2px solid #002885;outline-offset:-2px"><span class="hd" style="font-size:15px;font-weight:600;flex:1">Cover title</span><span style="font-size:13px;font-weight:600;color:#002885">Move off this page</span></div>
+      <div class="rowx"><span class="hd" style="font-size:15px;font-weight:600;flex:1">Your words</span><span style="font-size:13px;font-weight:600;color:#002885">Move off this page</span></div>
+      <div class="rowx"><span class="hd" style="font-size:15px;font-weight:600;flex:1">Sketches 1 to 4</span><span style="font-size:13px;font-weight:600;color:#002885">Move off this page</span></div>
+      <div class="lab" style="margin:18px 0 8px">Add to this page</div>
+      <div class="fld">Choose a block<svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:18px">
+        <div style="width:22px;height:22px;background:#002885;display:flex;align-items:center;justify-content:center;flex:none"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.4" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></div>
+        <div class="hd" style="font-size:15px;font-weight:600">Snap to grid</div>
+      </div>
+      <div style="font-size:13px;line-height:18px;margin-top:6px">Boxes land on the six columns. Turn it off to place a box anywhere.</div>
+      <div style="font-size:13px;line-height:18px;margin-top:18px;background:#f4f4f4;padding:10px 12px">Shuffle all layouts deals every page afresh. Pages marked Kept, and pages you arranged by hand, stay as they are.</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

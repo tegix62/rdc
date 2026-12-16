@@ -1,0 +1,235 @@
+# Rooms UX overhaul: phone first, one system with desktop (design)
+
+Status: DESIGN ONLY. Nothing in sections 3 to 10 is built. The phone support that is
+built and live is listed in section 2. Mockup sources: `rooms-ux-mockups/` (README there
+lists every board). Live copy: https://claude.ai/artifact/FAnVrD8YLzjiHp3ChYkuzf
+
+This file exists so a new chat can pick the work up cold. If you are that chat: read
+sections 1, 2 and 12 first, then the section for the piece you were asked to build. Do not
+re-ask Chris what is already decided here; do ask about anything in section 11.
+
+## 1. Who this is for and what Rooms is for
+
+Chris (Rumeau Design Co). He uses Rooms from his iPhone a lot, often tired and last minute:
+set up a quick room after a promising call, put scope and contract up for e-signing, throw
+up a mood board for a prospect, set the weekly rhythm for an existing client. At a desktop
+he does the Loom video and arranges sketches (cutouts, layout dealing). Sometimes everything
+happens on the phone: he photographs sketchbook pages, crops, and uploads them.
+
+What a room does for him: send updates fast, and hold clients accountable to checkpoints
+without being overbearing, so nothing arrives as a surprise (scope creep, Slack chatter).
+It also PROTECTS preliminary work: the client only ever gets a smaller watermarked copy of a
+sketch. Originals stay private. Verified in code 2026-12-16: `clientRoutes.ts` streams the
+client version for sketches and mood-board images; only the "file" kind (final deliverables)
+streams an original, on purpose. Keep it that way.
+
+## 2. What is already built and live (do not redo)
+
+Merged to main and deployed (PRs up to #104):
+- Phone support for the Rooms tool: list and room as two screens, sticky back bar,
+  Edit/Preview tabs, only the open pane mounted, 16px fields, hover effects only under
+  `@media (hover: hover)`.
+- iOS Safari paint bug workaround: Sanity UI TextArea/TextInput leave the top of the page
+  unpainted. On narrow screens `RoomsTextArea` / `RoomsTextInput` render plain elements.
+  Do NOT reintroduce Sanity UI text fields on the narrow path.
+- Standalone first-party page `https://rumeaudesign.co/rooms-admin/` (Safari ITP blocks the
+  Access cookie inside the sanity.studio iframe). Built by `node scripts/build-rooms-admin.mjs`
+  into `public/rooms-admin/` and COMMITTED: rebuild after any Rooms tool or StudioLook change.
+- Existing features this design builds on: scope paste (`PasteScope`), Contract link (per
+  person) and Payment link (docs/rooms-setup.md), blocks, sets, Shuffle / Try another layout /
+  Keep this layout, hand-made pages, upload queue (`studio/tools/rooms/upload.ts`).
+
+## 3. Design language (decided with Chris)
+
+Source of truth for the site: `src/styles/parts/01-base.css` tokens and the header of
+`src/styles/room.css`. The tool follows the same family.
+- Colors: ink `#1a1a1a`, navy `#002885`, navy dark `#001c5e` (pressed), light gray `#f4f4f4`
+  (blocks, panels, disabled fill), white, and ONE new color: alert `#a31515`, accepted by
+  Chris, used ONLY for overdue, errors and the second tap of a removal. Ink is kept (a
+  proposal to retire ink fills was dropped).
+- Two typefaces only: Inter Tight (headings, labels, tags, buttons) and Gothic A1 (body,
+  fields). No third font: arrows, chevrons, checks are drawn icons, not glyphs.
+- Square corners. No hairline rules between things (separate with spacing and `#f4f4f4`
+  blocks). No transparency of any kind, no gray text: hierarchy comes from size and weight.
+  (Today's `SketchDrop.tsx` number bar uses `rgba(255,255,255,.9)`: replace with solid white.)
+- NO DOTS anywhere in copy or UI: no middle dots, no ellipsis characters, no truncation with
+  dots. Use commas or plain wording; let text wrap.
+- Navy means act (one primary action per screen, links). Statuses use form: solid ink tag =
+  needs you, outlined = waiting on them, plain text = on track, navy check = done, alert red
+  fill = overdue. Navy and ink are only 1.4 to 1 apart in contrast, so shape and wording
+  must carry meaning, never color alone.
+- Buttons: default, pressed, keyboard focus (site's 2px navy ring), disabled, busy, done.
+  Disabled = dashed outline on light gray with a line saying what is missing. Busy = label
+  stays, a 4px bar fills the bottom (no spinner, no ellipsis). Remove = two taps: the first
+  turns the button alert red and reads "Tap again to remove", reverting after 4 seconds, then
+  Undo. Full matrix: board 6.
+- Phone margins 12px. Touch targets at least 44px.
+- OPEN: "selected" style. Boards 7 to 9 use light gray fill + 2px navy outline; boards 1 to 6
+  use solid navy fill. Pick one (recommended: gray + navy outline, keeps solid navy for the
+  one primary button).
+
+## 4. The system (phone and desktop share it)
+
+Shared tokens and a few parts (Button, Field, Tag, BlockRow, Sheet) used by both layouts.
+Desktop is restyled to match because the phone flow is clearer than the current desktop
+(Chris, 2026-12-16): lifting the earlier "do not change desktop" rule.
+
+Screens (boards in the mockups):
+1. Phone Home: rooms grouped Needs you / Waiting on them / On track, big New room button.
+2. Phone New room: company, their email, kind (Pitch, Weekly, Project), optional Adobe Sign
+   link and pasted scope. Kind pre-loads a kit (section 5).
+3. Phone Room Edit: one row per block, one open at a time; Edit | Preview and Send to client
+   pinned at the bottom; drag handle dropped on phone (use up/down).
+5. Desktop: rooms list | room (same rows, open block holds Starts a new page, up, down,
+   Wording, Remove) | preview. No Edit/Preview tabs on desktop.
+
+## 5. New product pieces
+
+Kits: Pitch (cover, scope, mood board, contract), Weekly (progress, questions, next, files),
+Project. Each sets status, blocks, wording and default cadence. NOT YET DEFINED in detail:
+the exact block list per kit (ask Chris, propose a list).
+
+Cadence and due dates: each room has "next update due"; Home sorts by urgency; reminders go
+to Chris, not the client.
+
+Carry-forward: a new update starts pre-filled with the last one's open questions, next step
+and progress stage.
+
+Parked for later: a new block against scope creep: log an out-of-scope ask in one tap, the
+client sees it recorded, Chris can promote it into scope. Needs a new block type.
+
+Client nudge: one quiet reminder in Chris's voice if a question sits unanswered N days;
+Chris sets N. Wording must not nag.
+
+Contract, level 1 (decided; no Adobe API, no email handling):
+- Contract step in the New room kit: paste the Adobe Sign link, optionally the scope text
+  (existing scope parser).
+- Client sees "Review and sign" (link out to Adobe Sign); room state: Waiting for signature,
+  then Signed with a date after Chris taps Mark signed.
+- Level 2 (Adobe Sign API: send template, webhook, signed PDF back) and email forwarding
+  detection were deferred by Chris ("I don't want to do email stuff right now"). Needs
+  confirmation that his Adobe plan includes API access before ever starting it.
+
+## 6. Layout dealing on phone (boards 7 to 9)
+
+The dealing feature (Shuffle all layouts, Try another layout, Keep this layout, Grid
+six/rail, Sets dealt/grid/cluster/gather, Lines, Wide pages, drag boxes, Snap to grid, Move
+off this page, Add to this page, drag pages in the rail) is a desktop-first task. On phone it
+stays available without dragging: previous/next page, the same buttons, and an Arrange sheet
+(select a box, direction pad, Smaller/Bigger, Snap to grid, Move off this page, Page
+earlier/later); touch drag is optional. NOT mocked: Reshape when a dealt page is taken over
+by hand, the "only one layout" message, Wide pages on phone.
+
+## 7. Sketches block (boards 10 to 12) and 200 sketches
+
+The block: drop zone (whole block takes a drop on desktop), numbered in filename order,
+grid with number and remove, drag to reorder in a draft, order locked once sent, removal
+confirm ("The client sees it at once. Its number is retired, never reused.").
+Phone: full sheet, 3 columns, select a sketch then Earlier / Later / Remove.
+
+Scale (Chris has up to 200 sketches, usually bulk upload and number, sometimes reorders to a
+pattern, clients browse and pick a favorite; sections and groups never used):
+- Measured with `scripts/stress-rooms-sets.mjs`: compose time is a few ms; 36 and 100
+  sketches both fit ONE desktop page (about 46px tiles at 1440px wide, an estimate), 200 fit
+  two. That is the failure Chris saw in his stress test. Phone already chunks into runs of 15
+  with range labels (`chunk15`) in 4 columns with lazy images: usable but a long scroll.
+- Decision (proposed, awaiting a yes): above about 24 sketches a set becomes BROWSE, not a
+  dealt composition: automatic ranges of about 24 ("1 to 24"), readable tiles (about 6x4
+  desktop, 3 across phone), a number strip across the top, Go to sketch N, tap to enlarge
+  with Previous/Next and Pick, and a picks tray ("Your picks: 9, 14, 20"). Below the
+  threshold nothing changes. Threshold adjustable. The editor uses the same ranges.
+- Editor tools for long sets: select a range (tap first and last, shift on desktop, or type
+  "40 to 60"), Move to position, Move to front/back, Remove, Sort by filename, Reverse, Jump
+  to sketch N, filters (Added today, later Picked by client).
+- NOT mocked: the client-facing Browse view (follow `room.css` rules, not the admin look),
+  the editor's dense contact sheet and range-selection bar, the sent-state of the phone
+  Earlier/Later bar (should be disabled with a reason).
+
+## 8. Upload reliability (boards 13 to 17)
+
+Problem (code, 2026-12-16): `upload.ts` uploads one file at a time and stops the run at the
+first sketch failure; the FULL ORIGINAL is sent with every photo along with the small client
+copy, so a phone batch is huge; the server assigns the next number on arrival, so a retry
+after a lost response creates a duplicate with a new number (numbers are never reused);
+nothing is remembered if the tab closes. iOS Safari cannot upload in the background: this
+cannot be fixed from a web page, only made safe and quick to resume.
+
+Decided: originals stay private and are still uploaded (Chris: protect preliminary work).
+Design: TWO PHASES. Phase 1: the small watermarked copy (fast) puts the sketch in the room
+and numbered. Phase 2: the full original saves afterward, one at a time. If interrupted, the
+sketches are already in the room and only originals wait. Each sketch shows an "original
+saved / waiting" marker; sending is allowed with a warning ("3 originals still waiting").
+Also: reserve numbers for the batch before uploading (a retry can never duplicate; parallel
+uploads keep filename order; no more stop-at-first-failure), per-file idempotency, a durable
+queue on the device (IndexedDB blobs) with a "did not finish, resume" banner on return, screen
+wake lock while uploading (believed supported on recent iOS Safari: VERIFY ON THE PHONE),
+auto retry with backoff then a per-file Retry, a pre-flight sheet (count, size, cellular
+warning, possible duplicates by name and size), a verified finish ("12 of 12 in the room,
+checked against the server"), and for a SENT update hold the batch and publish it together.
+
+BACKEND CHANGES REQUIRED (Chris agreed to plan them): reserve-numbers endpoint, per-file
+idempotency key, an "original saved" flag per item, and a way to attach an original to an
+existing item afterward. Needs a migration (see `migrations/` and `store.ts` addItem).
+
+## 9. Sketch photo cleanup (its own build; paste into a new chat)
+
+Objective: add a step between choosing a photo and uploading so phone photos of sketchbook
+pages look presentable. Rooms has no image processing today. Uploads go through
+`studio/tools/rooms/SketchDrop.tsx` (`DropZone`) and `studio/tools/rooms/upload.ts`
+(`makeClientVersion` in `src/lib/roomsWatermark`).
+1. Crop: draggable corners with perspective straightening (manual first; auto edge
+   detection later as a first guess).
+2. Flatten the lighting: estimate background illumination (shadow, yellow cast, dim corners)
+   and divide it out, as document scanners do.
+3. Grayscale with a white point: paper near white, full tonal range of pencil and ink, mild
+   contrast lift. Do NOT threshold. Faint grid lines may stay visible.
+4. Adjust: before/after toggle, Brightness and Contrast sliders, apply to a whole batch.
+5. Keep the original: upload the cleaned file as the client-facing copy, keep the untouched
+   photo on file.
+Open: on desktop drops, an opt-in toggle (off by default so Photoshop-grid cutouts are never
+touched), on by default for phone camera photos. Test with synthetic photos with shadow and
+yellow cast in Chromium via Playwright; ask Chris for one or two real bad-light photos to
+tune. In the mockups this appears as the "Clean up lighting on photos" checkbox.
+
+## 10. Build order (suggested)
+
+1. Shared tokens and parts (no visible change by themselves).
+2. Phone shell: Home, New room, block rows, bottom bar (Rooms tool, narrow path).
+3. Desktop restyle onto the same parts (own step, behind tests; existing tests assume the
+   current layout and will need updating).
+4. Upload reliability (backend first), then sketch photo cleanup.
+5. Browse mode for big sets (client room + editor ranges).
+6. Kits, cadence, carry-forward, parked block, client nudge, contract level 1.
+Each step: rebuild `public/rooms-admin/`, run the demo and tests (below), verify on a real
+iPhone for anything touching text fields or scrolling (Chromium cannot reproduce Safari).
+
+## 11. Open decisions (ask Chris; do not guess)
+
+- "Selected" style (section 3).
+- Exact block list per kit; cadence defaults.
+- Browse threshold and whether Browse should replace dealing entirely above it.
+- Whether Settings, People and "What they said" get mocked before building (not mocked yet).
+- Whether to allow a client nudge at all and its wording.
+- Adobe Sign API access on his plan (only for level 2).
+
+## 12. How to work in this repo
+
+- Branch: develop on the session's `claude/...` branch; never merge or deploy unless Chris
+  asks; he has re-granted specific merge commands before. `git fetch` before branching from
+  `origin/main`.
+- Production needs Actions, "Deploy to production", with publish ticked; dispatch about 25s
+  after a merge or the push-triggered run cancels it.
+- Verify before claiming done: `node scripts/test-rooms-*.mjs`, `test-studio-lib`,
+  `test-production-check`, and the demo (`node scripts/build-rooms-demo.mjs`, then Playwright
+  against `dist-demo/rooms-demo.html`, desktop 1440 and phone 390).
+- Never put the user's email or project details in requests to outside services.
+
+Unverified claims in this document: tile size at 100 sketches (estimate); wake lock on iOS;
+that every listed failure message exists on the server; Safari touch-and-hold drag inside the
+plain-HTML phone build.
+
+## 13. Ready-to-paste prompt for the next chat
+
+> Continue the Rooms UX overhaul. Read `docs/superpowers/specs/2026-12-16-rooms-ux-overhaul-design.md`
+> and `docs/superpowers/specs/rooms-ux-mockups/README.md` first. Nothing in the design is built
+> yet. Today I want to work on: <piece>. Ask me about anything in section 11 before deciding it.

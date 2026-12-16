@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone, Preview and Layout</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Gothic A1',system-ui,sans-serif;color:#1a1a1a}
+.ic{flex:none;display:block}
+.hd{font-family:'Inter Tight',system-ui,sans-serif;letter-spacing:-.01em}
+.bt{height:48px;padding:0 12px;border:1px solid #1a1a1a;display:flex;align-items:center;justify-content:center;gap:8px;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;background:#fff;white-space:nowrap;box-sizing:border-box}
+.pri{background:#002885;color:#fff;border-color:#002885}
+.fld{height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;border:1px solid #1a1a1a;background:#fff;font-size:15px;white-space:nowrap}
+.box{position:absolute;box-sizing:border-box}
+</style>
+</helmet>
+<div style="width:390px;height:844px;background:#fff;display:flex;flex-direction:column;overflow:hidden">
+  <div style="height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px">
+    <a href="#" class="hd" style="display:flex;align-items:center;gap:6px;font-size:16px;color:#1a1a1a;text-decoration:none;font-weight:500"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 8H3M7.5 3.5L3 8l4.5 4.5"/></svg>Rooms</a>
+    <div class="hd" style="font-size:15px;font-weight:600;border:1px solid #1a1a1a;height:36px;padding:0 12px;display:flex;align-items:center">More</div>
+  </div>
+  <div style="padding:2px 12px 10px;flex:none">
+    <div class="hd" style="font-size:24px;font-weight:700;line-height:28px;letter-spacing:-.02em">Halden Studio</div>
+    <div style="font-size:14px">Update 4 draft, as the client sees it on a phone</div>
+  </div>
+
+  <div style="flex:1;min-height:0;overflow:hidden;padding:0 12px;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;align-items:center;gap:8px">
+      <div class="bt" style="width:48px;padding:0" aria-label="Previous page"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></div>
+      <div class="hd" style="flex:1;text-align:center;font-size:16px;font-weight:600">Page 2 of 5</div>
+      <div class="bt" style="width:48px;padding:0" aria-label="Next page"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+    </div>
+
+    <div style="position:relative;height:268px;background:#fff;border:1px solid #1a1a1a;box-sizing:border-box;overflow:hidden;flex:none">
+      <div class="box" style="left:0;top:0;bottom:0;left:33.33%;width:1px;background:#c9c9c9"></div>
+      <div class="box" style="top:0;bottom:0;left:66.66%;width:1px;background:#c9c9c9"></div>
+      <div class="hd box" style="left:6%;top:6%;width:88%;font-size:36px;font-weight:700;line-height:38px;letter-spacing:-.03em">Halden Studio</div>
+      <div class="box" style="left:6%;top:30%;width:88%;font-size:14px;line-height:19px">Roughs for the wordmark. Pick the one you like, or text me the numbers.</div>
+      <div class="box" style="left:6%;top:52%;width:88%;height:40%;display:flex;gap:2%">
+        <div style="flex:1;border:1px solid #1a1a1a;padding:4px;font-size:13px">1</div><div style="flex:1;border:1px solid #1a1a1a;padding:4px;font-size:13px">2</div><div style="flex:1;border:1px solid #1a1a1a;padding:4px;font-size:13px">3</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px">
+      <div class="bt" style="flex:1">Try another layout</div>
+      <div class="bt" style="flex:1"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h10v7H3zM5 7V5a3 3 0 0 1 6 0v2"/></svg>Keep this layout</div>
+    </div>
+    <div class="bt">Arrange this page by hand</div>
+    <div class="bt pri">Shuffle all layouts</div>
+    <div style="display:flex;gap:8px">
+      <div class="fld" style="flex:1">Grid: six columns<svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></div>
+      <div class="fld" style="flex:1">Sets: dealt<svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></div>
+    </div>
+  </div>
+
+  <div style="flex:none;padding:8px 12px 14px;display:flex;align-items:center;gap:12px;background:#fff">
+    <div style="display:flex;flex:none">
+      <div style="height:48px;padding:0 18px;display:flex;align-items:center;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;border:1px solid #1a1a1a">Edit</div>
+      <div style="height:48px;padding:0 18px;display:flex;align-items:center;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;background:#1a1a1a;color:#fff;border:1px solid #1a1a1a">Preview</div>
+    </div>
+    <a href="#" style="flex:1;height:48px;background:#002885;color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Inter Tight',system-ui,sans-serif;font-size:16px;font-weight:600;text-decoration:none">Send to client</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

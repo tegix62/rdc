@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rooms home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Gothic A1',system-ui,sans-serif;color:#1a1a1a}
+.hd{font-family:'Inter Tight',system-ui,sans-serif;letter-spacing:-.02em}
+.row{display:flex;align-items:center;gap:12px;padding:12px;min-height:64px;box-sizing:border-box;background:#f4f4f4;margin-bottom:8px}
+.nm{font-family:'Inter Tight',system-ui,sans-serif;font-size:17px;font-weight:600;line-height:22px;letter-spacing:-.01em}
+.sub{font-size:14px;line-height:19px}
+.sec{font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;padding:16px 0 8px}
+.tag{font-family:'Inter Tight',system-ui,sans-serif;font-size:13px;font-weight:600;padding:4px 9px;white-space:nowrap}
+</style>
+</helmet>
+<div style="width:390px;height:844px;background:#fff;display:flex;flex-direction:column;overflow:hidden;padding:0 12px;box-sizing:border-box">
+  <div style="padding:24px 0 12px">
+    <div class="hd" style="font-size:34px;font-weight:700;line-height:38px">Rooms</div>
+    <div class="sub" style="margin-top:2px">Tuesday, 2 need you</div>
+  </div>
+  <a href="#" style="display:flex;align-items:center;justify-content:center;height:52px;background:#002885;color:#fff;font-family:'Inter Tight',system-ui,sans-serif;font-size:16px;font-weight:600;text-decoration:none">New room</a>
+
+  <div class="sec" style="padding-top:24px">Needs you</div>
+  <div class="row"><div style="flex:1"><div class="nm">Halden Studio</div><div class="sub">Update 4 is due today</div></div><span class="tag" style="background:#1a1a1a;color:#fff">Due today</span></div>
+  <div class="row"><div style="flex:1"><div class="nm">Birch &amp; Pine</div><div class="sub">They answered 2 questions Monday</div></div><span class="tag" style="background:#1a1a1a;color:#fff">Reply</span></div>
+
+  <div class="sec">Waiting on them</div>
+  <div class="row"><div style="flex:1"><div class="nm">Ofelia Marsh</div><div class="sub">Contract sent, not signed for 2 days</div></div><span class="tag" style="border:1px solid #1a1a1a">Contract</span></div>
+  <div class="row"><div style="flex:1"><div class="nm">Kiln Coffee</div><div class="sub">Question open for 3 days</div></div><span class="tag" style="border:1px solid #1a1a1a">Question</span></div>
+
+  <div class="sec">On track</div>
+  <div class="row"><div style="flex:1"><div class="nm">Northfield Lab</div><div class="sub">Next update Friday</div></div></div>
+  <div class="row"><div style="flex:1"><div class="nm">Wren Pottery</div><div class="sub">Pitch, opened today</div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

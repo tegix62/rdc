@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Color and states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Gothic A1',system-ui,sans-serif;color:#1a1a1a}
+.hd{font-family:'Inter Tight',system-ui,sans-serif;letter-spacing:-.01em}
+.h2{font-family:'Inter Tight',system-ui,sans-serif;font-size:20px;font-weight:700;letter-spacing:-.01em;margin:0 0 4px}
+.cap{font-size:13px;line-height:18px;margin-top:8px}
+.note{font-size:14px;line-height:20px;max-width:760px;margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+.b{height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;font-family:'Inter Tight',system-ui,sans-serif;font-size:16px;font-weight:600;padding:0 14px;background:#fff;color:#1a1a1a;border:1px solid #1a1a1a;position:relative;overflow:hidden}
+.pri{background:#002885;color:#fff;border-color:#002885}
+.dis{background:#f4f4f4;color:#1a1a1a;border:1px dashed #1a1a1a}
+.ring{outline:2px solid #002885;outline-offset:2px}
+.bar{position:absolute;left:0;bottom:0;height:4px;width:60%;background:#fff}
+.sw{height:96px;padding:12px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end}
+.sw b{font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600}
+.sw span{font-size:13px;line-height:17px}
+.fld{height:48px;box-sizing:border-box;display:flex;align-items:center;padding:0 12px;border:1px solid #1a1a1a;background:#fff;font-size:16px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-family:'Inter Tight',system-ui,sans-serif;font-size:13px;font-weight:600;padding:4px 9px;white-space:nowrap}
+.sec{padding-top:36px}
+</style>
+</helmet>
+<div style="width:1440px;height:1480px;background:#fff;padding:40px 32px;box-sizing:border-box;overflow:hidden">
+
+  <div class="hd" style="font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:38px">Color and states</div>
+  <p class="note" style="margin-top:6px">Everything is a solid color. No gray text, no transparency, no dots. Meaning comes from fill, outline and wording, because navy and ink are close in value and cannot be told apart by color alone.</p>
+
+  <div class="h2">Color roles</div>
+  <div class="grid">
+    <div class="sw" style="background:#1a1a1a;color:#fff"><b>Ink 1a1a1a</b><span>Text, borders, urgent tags, pressed light buttons</span></div>
+    <div class="sw" style="background:#002885;color:#fff"><b>Navy 002885</b><span>The one primary action per screen, selected, links</span></div>
+    <div class="sw" style="background:#001c5e;color:#fff"><b>Navy dark 001c5e</b><span>Primary while pressed</span></div>
+    <div class="sw" style="background:#f4f4f4;color:#1a1a1a"><b>Light gray f4f4f4</b><span>Blocks, panels, disabled fill</span></div>
+    <div class="sw" style="background:#fff;color:#1a1a1a;border:1px solid #1a1a1a"><b>White ffffff</b><span>Page, fields, buttons at rest</span></div>
+    <div class="sw" style="background:#a31515;color:#fff;outline:2px dashed #1a1a1a;outline-offset:3px"><b>Alert a31515, proposed</b><span>Overdue, errors, confirming a removal. Nothing else</span></div>
+  </div>
+  <div class="cap" style="max-width:900px">Navy on white measures 12.8 to 1 and alert on white 7.8 to 1, both well past the 4.5 needed for text. Navy against ink measures only 1.4 to 1, which is why a solid ink tag and a navy button must differ in shape and wording, not just hue.</div>
+
+  <div class="sec h2">Buttons</div>
+  <p class="note">Disabled uses a dashed outline on light gray, not a faded look, and always sits beside a line saying what is missing.</p>
+
+  <div class="hd" style="font-size:15px;font-weight:600;margin-bottom:8px">Primary, such as Send to client</div>
+  <div class="grid">
+    <div><div class="b pri">Send to client</div><div class="cap">Default</div></div>
+    <div><div class="b pri" style="background:#001c5e;border-color:#001c5e">Send to client</div><div class="cap">Pressed</div></div>
+    <div><div class="b pri ring">Send to client</div><div class="cap">Keyboard focus, the site's navy ring</div></div>
+    <div><div class="b dis">Send to client</div><div class="cap">Disabled: Add a question first</div></div>
+    <div><div class="b pri">Sending<div class="bar"></div></div><div class="cap">Busy: a bar fills, text stays</div></div>
+    <div><div class="b" style="background:#1a1a1a;color:#fff;border-color:#1a1a1a"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>Sent</div><div class="cap">Done, then returns to default</div></div>
+  </div>
+
+  <div class="hd" style="font-size:15px;font-weight:600;margin:24px 0 8px">Secondary, such as Copy link</div>
+  <div class="grid">
+    <div><div class="b">Copy link</div><div class="cap">Default</div></div>
+    <div><div class="b" style="background:#1a1a1a;color:#fff">Copy link</div><div class="cap">Pressed: fills ink</div></div>
+    <div><div class="b ring">Copy link</div><div class="cap">Keyboard focus</div></div>
+    <div><div class="b dis">Copy link</div><div class="cap">Disabled: Room has no link yet</div></div>
+    <div><div class="b">Copying<div class="bar" style="background:#1a1a1a"></div></div><div class="cap">Busy</div></div>
+    <div><div class="b" style="background:#1a1a1a;color:#fff"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>Copied</div><div class="cap">Done</div></div>
+  </div>
+
+  <div class="hd" style="font-size:15px;font-weight:600;margin:24px 0 8px">Destructive, such as Remove: two taps, alert color only on the second</div>
+  <div class="grid">
+    <div><div class="b">Remove</div><div class="cap">Default looks like any secondary</div></div>
+    <div><div class="b" style="background:#a31515;color:#fff;border-color:#a31515">Tap again to remove</div><div class="cap">Asks once, reverts after 4 seconds</div></div>
+    <div><div class="b ring">Remove</div><div class="cap">Keyboard focus</div></div>
+    <div><div class="b dis">Remove</div><div class="cap">Disabled: Sent updates cannot be removed</div></div>
+    <div><div class="b" style="background:#a31515;color:#fff;border-color:#a31515">Removing<div class="bar"></div></div><div class="cap">Busy</div></div>
+    <div><div class="b" style="background:#1a1a1a;color:#fff">Removed, Undo</div><div class="cap">Done, with a way back</div></div>
+  </div>
+
+  <div class="hd" style="font-size:15px;font-weight:600;margin:24px 0 8px">Chips and toggles, such as updates and Pitch, Weekly, Project</div>
+  <div class="grid">
+    <div><div class="b" style="height:40px">Update 3</div><div class="cap">Default</div></div>
+    <div><div class="b" style="height:40px;background:#1a1a1a;color:#fff">Update 3</div><div class="cap">Pressed</div></div>
+    <div><div class="b ring" style="height:40px">Update 3</div><div class="cap">Keyboard focus</div></div>
+    <div><div class="b dis" style="height:40px">Update 5</div><div class="cap">Disabled</div></div>
+    <div><div class="b pri" style="height:40px">Update 4 draft</div><div class="cap">Selected</div></div>
+    <div><div class="b" style="height:40px;border-style:dashed">+ New</div><div class="cap">Adds something</div></div>
+  </div>
+
+  <div class="sec h2">Fields</div>
+  <div class="grid">
+    <div><div class="fld">Wren Pottery</div><div class="cap">Default, 1px ink</div></div>
+    <div><div class="fld" style="border:2px solid #002885;padding:0 11px">Wren Pottery</div><div class="cap">Focus, 2px navy</div></div>
+    <div><div class="fld" style="border:2px solid #a31515;padding:0 11px">hello@wren</div><div class="cap" style="color:#a31515;font-weight:600">Enter a full email address</div></div>
+    <div><div class="fld" style="background:#f4f4f4;border-style:dashed">Wren Pottery</div><div class="cap">Disabled, with a reason beside it</div></div>
+    <div><div class="fld" style="background:#f4f4f4;border:0">halden-studio</div><div class="cap">Read only: no border</div></div>
+    <div><div class="fld" style="color:#1a1a1a">Paste the link</div><div class="cap">Empty: label carries the meaning</div></div>
+  </div>
+
+  <div class="sec h2">Status tags</div>
+  <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
+    <div><span class="tag" style="background:#1a1a1a;color:#fff">Due today</span><div class="cap">Needs you</div></div>
+    <div><span class="tag" style="background:#a31515;color:#fff">Overdue 3 days</span><div class="cap">Needs you, late</div></div>
+    <div><span class="tag" style="border:1px solid #1a1a1a">Contract</span><div class="cap">Waiting on them</div></div>
+    <div><span class="tag" style="border:1px dashed #1a1a1a;background:#f4f4f4">Not sent</span><div class="cap">Draft, not live</div></div>
+    <div><span class="tag" style="padding-left:0">Viewed</span><div class="cap">On track: plain text</div></div>
+    <div><span class="tag" style="background:#002885;color:#fff"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.4" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>Signed</span><div class="cap">Done</div></div>
+    <div><span class="tag" style="border:2px solid #a31515;color:#a31515">Upload failed</span><div class="cap">Error, with Retry beside it</div></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1480}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

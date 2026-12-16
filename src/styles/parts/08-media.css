@@ -599,11 +599,13 @@
 @media (pointer: coarse), (max-width: 40rem) {
 
   .pf-btn {
-    min-height: 44px;
+    /* 36px, not 44: the type is now the full base size, so the 44px floor
+       made the toolbar read as slabs. Still well above the 24px WCAG minimum. */
+    min-height: 2.25rem;
     /* Height alone wasn't enough: the shuffle row's - and + buttons measured
        29px wide, so they cleared the floor in one dimension only. */
-    min-width: 44px;
-    padding-block: 0.625rem;
+    min-width: 2.25rem;
+    padding-block: 0.25rem;
   }
 
   /* Footer links measured 21px tall. Padding rather than a min-height keeps

@@ -4,7 +4,7 @@ import {useClient, useDocumentOperation} from 'sanity'
 import type {UserViewComponent} from 'sanity/structure'
 import {fitPostBaselines} from '../../src/lib/layout/postBaseline'
 import {setSpots, gridSpots} from '../../src/lib/layout/postSet'
-import {LAYOUT_PX, LAYOUT_TEXT_PX, parsePostLayout, pictureFit, pinTakes, placedBoxes, postCells} from '../../src/lib/layout/postFlow'
+import {LAYOUT_PX, LAYOUT_TEXT_PX, parsePostLayout, pictureFit, pinTakes, placedBoxes, postCells, withHeader} from '../../src/lib/layout/postFlow'
 import type {Cell, Piece} from '../../src/lib/layout/postFlow'
 import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
 import type {Corner, Edge} from '../../src/lib/layout/edit'
@@ -220,11 +220,14 @@ function DealPanel({body, saved, preview, onPreview, onUse}: {
 
 export const PostLayoutView: UserViewComponent = (props) => {
   const doc = (props.document.displayed ?? {}) as any
-  const body = doc.body
   const layoutSpec: unknown = doc.layoutSpec
   const saved = useMemo(() => parsePostLayout(layoutSpec), [layoutSpec])
   const [preview, setPreview] = useState<Layout | null>(null) // a dealt candidate being looked at; nothing is written until Use this
   const layout = preview ?? saved
+  /* The header image is the post's first picture: the layout's picture boxes take it like any other (withHeader).
+     The deal counts it whatever the layout on the post is; placement and pins see it only if the layout has a picture box. */
+  const dealBody = useMemo(() => withHeader(doc.body, doc.mainImage, doc.title), [doc.body, doc.mainImage, doc.title])
+  const body = useMemo(() => withHeader(doc.body, doc.mainImage, doc.title, layout), [doc.body, doc.mainImage, doc.title, layout])
   const client = useClient({apiVersion: '2024-01-01'})
   const {projectId, dataset} = client.config() as {projectId: string; dataset: string}
 
@@ -383,7 +386,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
     setPreview(null)
     save(ready, true)
   }
-  const dealPanel = <DealPanel body={body} saved={saved} preview={preview} onPreview={(l) => { setSelected(null); setPreview(l) }} onUse={useDealt} />
+  const dealPanel = <DealPanel body={dealBody} saved={saved} preview={preview} onPreview={(l) => { setSelected(null); setPreview(l) }} onUse={useDealt} />
   const picker = kept.length > 0 && (
     <select data-picker value="" onChange={(e) => choose(e.target.value)} style={{...btn(false), marginLeft: 16, appearance: 'auto'}}>
       <option value="">Layout…</option>

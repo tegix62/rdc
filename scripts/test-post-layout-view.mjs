@@ -556,6 +556,35 @@ check('under 3px is a click, not a drag', (await patches()) === 0)
   check('nothing can be dropped on a set', (await patches()) === before)
 }
 
+/* the header image is a picture box */
+{
+  const main = {_type: 'image', asset: {_type: 'reference', _ref: 'image-hdr999-800x600-jpg'}}
+  const hbody = L.withHeader(body, main, 'The title')
+  const hdoc = (sp, extra = {}) => ({_id: 'drafts.post1', title: 'The title', mainImage: main, body, layoutSpec: sp, ...extra})
+  await page.evaluate(() => { window.__patches = [] })
+  await render(hdoc(specIds)); await frame(); await frame()
+  const hc = L.postCells(withIds, hbody)
+  const hcell = hc.cells.find((c) => c.piece.items[0]?._key === 'header')
+  const hsrc = hcell ? await page.locator(`${cellSel(hcell)} img`).first().getAttribute('src') : null
+  check('header: the view draws the header image in a picture box', !!hcell && /hdr999/.test(hsrc ?? ''), String(hsrc))
+  const textOnly = L.serializeLayout(L.deal({lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 0, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some', measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2}}))
+  await render(hdoc(textOnly)); await frame(); await frame()
+  check('header: a layout with no picture box draws no header image', (await page.locator('img[src*="hdr999"]').count()) === 0)
+  await render(hdoc(specIds, {mainImage: {_type: 'image'}})); await frame(); await frame()
+  check('header: a header image with no file adds nothing', (await page.locator('img[src*="hdr999"]').count()) === 0)
+  await page.evaluate(() => { window.__patches = [] })
+  await render(hdoc(specIds)); await frame(); await frame()
+  await page.keyboard.press('Escape')
+  await toContent()
+  const other = hc.cells.find((c) => c.piece.items[0]?._key === 'i1')
+  await dragTo(await pointOn(cellSel(hcell)), await pointOn(cellSel(other)))
+  check('header: dragging it onto another picture box is one patch', (await patches()) === 1, String(await patches()))
+  const hs = await saved()
+  check('header: it is pinned by the key header to that box, and i1 to the first', hs.pins?.header === hs.boxes[other.index].id && hs.pins?.i1 === hs.boxes[hcell.index].id, JSON.stringify(hs.pins))
+  check('header: the saved layout holds no asset reference', !/image-|cdn\.sanity|\.jpg|hdr999/.test(JSON.stringify(hs)))
+  check('header: the page would put it there (pinTakes)', L.pinTakes(hs, hbody, 'header') === true)
+}
+
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 
 await browser.close()

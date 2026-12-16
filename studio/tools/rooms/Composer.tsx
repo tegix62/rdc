@@ -455,9 +455,11 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       )}
       {/* the form */}
       {/* the form scrolls on its own, so Send stays at its foot */}
+      {/* On a phone only the open pane is on the page: a hidden Preview (its frames and all) left the Edit pane's top unpainted in iOS Safari. */}
+      {(!narrow || pane === 'form') && (
       <Box data-form style={narrow
         // one column: the Rooms pane scrolls, so Send sticks to its edge
-        ? {display: pane === 'form' ? 'flex' : 'none', width: '100%', flex: 'none', flexDirection: 'column', scrollPaddingBottom: 90}
+        ? {display: 'flex', width: '100%', flex: 'none', flexDirection: 'column', scrollPaddingBottom: 90}
         : {display: wide ? 'none' : 'flex', width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px)', scrollPaddingBottom: 90}}>
         <Stack gap={4} padding={3} style={{flex: '1 0 auto'}}>
           <Flex align="center" gap={2} wrap="wrap">
@@ -525,9 +527,11 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           )}
         </Flex>
       </Box>
+      )}
 
       {/* the preview */}
-      <Box flex={1} style={{minWidth: 0, overflow: narrow ? 'visible' : 'auto', background: '#eee', display: narrow && pane !== 'preview' ? 'none' : undefined}}>
+      {(!narrow || pane === 'preview') && (
+      <Box flex={1} style={{minWidth: 0, overflow: narrow ? 'visible' : 'auto', background: '#eee'}}>
         <Flex gap={2} padding={2} wrap="wrap" align="center" style={{position: narrow ? 'static' : 'sticky', top: 0, zIndex: 2, background: '#fff', borderBottom: '1px solid #ddd'}}>
           <Choice<string>
             value={phone ? 'phone' : fromDeckFormat(fmt)}
@@ -586,6 +590,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Box>
         )}
       </Box>
+      )}
     </Flex>
   )
 }

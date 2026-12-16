@@ -117,7 +117,15 @@ if (!existsSync(DIST)) {
 }
 
 const allFiles = await walk(DIST)
-const htmlFiles = allFiles.filter((f) => f.endsWith('.html')).sort()
+/*
+  /rooms-admin/ is not a page of the site: it is the Rooms admin tool (a
+  static app, public/rooms-admin/), noindex, behind Cloudflare Access for all
+  it does. The checks below are about pages a visitor or Google reads
+  (canonical, structured data, title); it has none of those by design, and
+  the first production deploy after it shipped was refused for exactly that.
+  Skipped by path, narrowly: any other HTML file is still a page.
+*/
+const htmlFiles = allFiles.filter((f) => f.endsWith('.html') && !/(^|[\\/])rooms-admin[\\/]/.test(path.relative(DIST, f))).sort()
 
 if (!htmlFiles.length) fail('build', `${DIST} contains no HTML at all`)
 

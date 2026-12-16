@@ -36,5 +36,6 @@ export const COPY = {
     preview: 'Preview',
     send: 'Send to client',
     sendChanges: 'Send changes',
+    sent: 'Sent',
   },
 } as const

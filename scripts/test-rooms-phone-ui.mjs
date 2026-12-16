@@ -51,7 +51,18 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
 // ---- the phone, 390 wide
 const S = await boot({width: 390, height: 844}, true)
 const {page} = S
+// ---- Home on a phone: grouped by status, a big New room button, a tap opens the room
+await page.click('#bar [data-view="studio"]')
+await page.getByRole('button', {name: /Halfmoon Coffee/}).first().waitFor()
+const wantGroups = ['active', 'pitch', 'closed'].filter((s) => S.rooms.some((r) => r.status === s || (s === 'active' && !['active', 'pitch', 'closed'].includes(r.status)))).map((s) => ({active: 'Active', pitch: 'Pitches', closed: 'Closed'}[s]))
+const gotGroups = await page.locator('[data-home-group]').allInnerTexts()
+check('Home groups the rooms under Active, Pitches and Closed (empty groups left out)', JSON.stringify(gotGroups.map((t) => t.trim())) === JSON.stringify(wantGroups), `${gotGroups} vs ${wantGroups}`)
+const nw = await page.locator('[data-home-new]').evaluate((e) => ({bg: getComputedStyle(e).backgroundColor, h: e.getBoundingClientRect().height, w: e.getBoundingClientRect().width}))
+check('New room is a navy button, at least 52px tall and the full width', nw.bg === 'rgb(0, 40, 133)' && nw.h >= 52 && nw.w > 300, JSON.stringify(nw))
+check('Home has no sideways scroll', (await overflow(page)) <= 0)
+check('Settings & templates is still on Home', (await page.getByRole('button', {name: 'Settings & templates'}).count()) === 1)
 await openDraft(S)
+check('tapping a room opened it, with the back bar', (await page.locator('[data-back-bar]').count()) === 1)
 
 const rows = await page.locator('[data-phone-blocks] [data-block]').count()
 check('the phone form lists its blocks as rows in [data-phone-blocks]', rows >= 3, `rows=${rows}`)
@@ -151,6 +162,7 @@ check('wide again: the desktop block list is back and the phone rows are gone', 
 // ---- desktop guard: the old list, untouched
 const D = await boot({width: 1500, height: 1000}, false)
 await openDraft(D)
+check('desktop keeps the old room list (no phone Home)', (await D.page.locator('[data-home-group]').count()) === 0 && (await D.page.getByRole('button', {name: 'Settings & templates'}).count()) === 1)
 check('desktop keeps the old block list (data-bar rows) and no phone rows', (await D.page.locator('[data-composer] [data-bar]').count()) > 0 && (await D.page.locator('[data-phone-blocks]').count()) === 0)
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))

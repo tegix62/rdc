@@ -7,6 +7,7 @@ import {COLOR, FONT} from '../studio/tools/rooms/ui/tokens.ts'
 import {buttonStyle} from '../studio/tools/rooms/ui/states.ts'
 import {COPY} from '../studio/tools/rooms/ui/copy.ts'
 import {moveBlock} from '../studio/tools/rooms/blocksUi.ts'
+import {groupRooms} from '../studio/tools/rooms/homeGroups.ts'
 import {checker} from './lib/fake-d1.mjs'
 const {check, done} = checker()
 
@@ -50,4 +51,12 @@ const ids = (l) => l.map((b) => b.id).join(',')
 check('moveBlock puts a block at the place of the row it is moved to', ids(moveBlock(list, 'a', 2)) === 'cover,b,a,c')
 check('moveBlock never moves the cover, nor anything above it', moveBlock(list, 'cover', 2) === list && ids(moveBlock(list, 'b', 0)) === 'cover,b,a,c')
 check('moveBlock returns the same array when nothing changes', moveBlock(list, 'a', 1) === list && moveBlock(list, 'zzz', 2) === list)
+
+// groupRooms: the phone Home's groups
+const R = (id, company, status) => ({id, company, status})
+const gs = groupRooms([R(1, 'A', 'closed'), R(2, 'B', 'active'), R(3, 'B', 'active'), R(4, 'C', 'pitch')])
+check('groupRooms orders the groups Active, Pitches, Closed', gs.map((g) => g.title).join(',') === 'Active,Pitches,Closed')
+check('groupRooms keeps the input order inside a group, and two rooms with one name stay two rooms', gs[0].rooms.map((r) => r.id).join(',') === '2,3')
+check('groupRooms leaves an empty group out', groupRooms([R(1, 'x', 'closed')]).length === 1 && groupRooms([]).length === 0)
+check('groupRooms puts a room of an unknown status under Active, so it never disappears', groupRooms([R(9, 'odd', 'paused')])[0].title === 'Active')
 done()

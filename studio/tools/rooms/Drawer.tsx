@@ -5,7 +5,8 @@
   look · Close / turn off.
 */
 import {useCallback, useEffect, useState, type ReactNode} from 'react'
-import {Box, Button, Card, Checkbox, Flex, Stack, Text, TextInput} from '@sanity/ui'
+import {Box, Button, Card, Checkbox, Flex, Stack, Text} from '@sanity/ui'
+import {RoomsTextInput} from './RoomsTextInput'
 import {RoomsTextArea} from './RoomsTextArea'
 import type {Env} from './Composer'
 import {WordsPanel} from './WordsPanel'
@@ -40,7 +41,7 @@ export function DateField({label, value, onSave, placeholder}: {label: string; v
     <Stack gap={2}>
       <Text size={1} weight="medium">{label}</Text>
       <Flex gap={2} align="center">
-        <Box flex={1}><TextInput fontSize={1} aria-label={label} value={v} placeholder={placeholder ?? 'Type a date any way, or pick one'} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => commit(v)} onKeyDown={(e) => e.key === 'Enter' && commit(v)} /></Box>
+        <Box flex={1}><RoomsTextInput fontSize={1} aria-label={label} value={v} placeholder={placeholder ?? 'Type a date any way, or pick one'} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => commit(v)} onKeyDown={(e) => e.key === 'Enter' && commit(v)} /></Box>
         <input type="date" aria-label={`${label}: calendar`} value={value} onChange={(e) => commit(e.currentTarget.value)} style={{width: 34, height: 32, border: '1px solid #1a1a1a', padding: 0, background: '#fff'}} />
       </Flex>
       {bad && <Text size={1} style={{color: '#b3261e'}}>That doesn’t read as a date. Try “Dec 21”, “12/21/2026” or “tomorrow”.</Text>}
@@ -57,7 +58,7 @@ export function Field({label, value, onSave, multiline, placeholder}: {label: st
       {multiline ? (
         <RoomsTextArea fontSize={1} rows={3} aria-label={label} value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onSave(v)} />
       ) : (
-        <TextInput fontSize={1} aria-label={label} value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onSave(v)} />
+        <RoomsTextInput fontSize={1} aria-label={label} value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onSave(v)} />
       )}
     </Stack>
   )
@@ -196,10 +197,10 @@ function PlanRow({env, phase, onSave}: {env: Env; phase: Phase; onSave: (plan: {
   return (
     <Flex gap={2} align="center" style={{paddingLeft: 12}}>
       <Text size={0} muted>Weeks</Text>
-      <div style={{width: 52}}><TextInput fontSize={1} padding={2} aria-label={`${phase.name} first week`} value={from} onChange={(e) => setFrom(e.currentTarget.value)} onBlur={() => save(from, to, note)} /></div>
+      <div style={{width: 52}}><RoomsTextInput fontSize={1} padding={2} aria-label={`${phase.name} first week`} value={from} onChange={(e) => setFrom(e.currentTarget.value)} onBlur={() => save(from, to, note)} /></div>
       <Text size={0} muted>to</Text>
-      <div style={{width: 52}}><TextInput fontSize={1} padding={2} aria-label={`${phase.name} last week`} value={to} onChange={(e) => setTo(e.currentTarget.value)} onBlur={() => save(from, to, note)} /></div>
-      <Box flex={1}><TextInput fontSize={1} padding={2} aria-label={`${phase.name} what happens`} placeholder="What happens" value={note} onChange={(e) => setNote(e.currentTarget.value)} onBlur={() => save(from, to, note)} /></Box>
+      <div style={{width: 52}}><RoomsTextInput fontSize={1} padding={2} aria-label={`${phase.name} last week`} value={to} onChange={(e) => setTo(e.currentTarget.value)} onBlur={() => save(from, to, note)} /></div>
+      <Box flex={1}><RoomsTextInput fontSize={1} padding={2} aria-label={`${phase.name} what happens`} placeholder="What happens" value={note} onChange={(e) => setNote(e.currentTarget.value)} onBlur={() => save(from, to, note)} /></Box>
     </Flex>
   )
 }

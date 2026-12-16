@@ -5,7 +5,8 @@
   For you, Files, More, Rearrange.
 */
 import {useEffect, useState, type ReactNode} from 'react'
-import {Box, Button, Flex, Stack, Text, TextInput} from '@sanity/ui'
+import {Box, Button, Flex, Stack, Text} from '@sanity/ui'
+import {RoomsTextInput} from './RoomsTextInput'
 
 /** A form section. Folding ones open on a click of their one-line heading; the others always show. */
 export function Section({title, summary, fold, startOpen, children, attr}: {title: string; summary?: string; fold?: boolean; startOpen?: boolean; children: ReactNode; attr?: Record<string, string>}) {
@@ -54,7 +55,7 @@ export function LoomField({url, onSet, onRemove, onFail}: {url: string | null; o
     )
   }
   return (
-    <TextInput fontSize={1} padding={2} aria-label="Loom link" placeholder="Paste the Loom share link" value={v}
+    <RoomsTextInput fontSize={1} padding={2} aria-label="Loom link" placeholder="Paste the Loom share link" value={v}
       onChange={(e) => setV(e.currentTarget.value)} onBlur={keep} onKeyDown={(e) => { if (e.key === 'Enter') keep() }} />
   )
 }

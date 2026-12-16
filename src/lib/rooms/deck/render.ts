@@ -350,14 +350,14 @@ function phoneSet(u: DeckUpdate, tiles: Tile[], variant: number, ctx: Ctx) {
     const row = (r: ReturnType<typeof phoneRows>[number]) =>
       r.width
         ? `<div class="grow lone">${tileHtml(tiles[r.items[0].i + 1], ctx, 'pc', `width:${r3((r.width / 28) * 100)}%;aspect-ratio:${r3(r.items[0].ratio)}`)}</div>`
-        : `<div class="grow">${r.items.map((it) => tileHtml(tiles[it.i + 1], ctx, 'pc', `flex:${r3(it.ratio)};aspect-ratio:${r3(it.ratio)}`)).join('')}</div>`;
+        : `<div class="grow">${r.items.map((it) => tileHtml(tiles[it.i + 1], ctx, 'pc', `${r.even ? `flex:1;aspect-ratio:${r3(it.ratio)}` : `flex:${r3(it.ratio)};aspect-ratio:${r3(it.ratio)}`}`)).join('')}</div>`;
     return `<div class="c6">${head}<div class="pset gather"><div class="grow lone">${tileHtml(tiles[0], ctx, 'pc', `width:100%;aspect-ratio:${r3(tiles[0].ratio)}`)}</div>${tiles.length > 1 ? phoneRows(tiles.slice(1)).map(row).join('') : ''}</div></div>`;
   }
   if (variant === 2) {
     const row = (r: ReturnType<typeof phoneRows>[number]) =>
       r.width
         ? `<div class="grow lone">${tileHtml(tiles[r.items[0].i], ctx, 'pc', `width:${r3((r.width / 28) * 100)}%;aspect-ratio:${r3(r.items[0].ratio)}`)}</div>`
-        : `<div class="grow">${r.items.map((it) => tileHtml(tiles[it.i], ctx, 'pc', `flex:${r3(it.ratio)};aspect-ratio:${r3(it.ratio)}`)).join('')}</div>`;
+        : `<div class="grow">${r.items.map((it) => tileHtml(tiles[it.i], ctx, 'pc', `${r.even ? `flex:1;aspect-ratio:${r3(it.ratio)}` : `flex:${r3(it.ratio)};aspect-ratio:${r3(it.ratio)}`}`)).join('')}</div>`;
     return `<div class="c6">${head}<div class="pset gather">${phoneRows(tiles).map(row).join('')}</div></div>`;
   }
   return `<div class="c6">${head}<div class="pset" style="grid-template-columns:repeat(${phoneSetColumns(tiles.length)},minmax(0,1fr))">${tiles.map((t) => tileHtml(t, ctx, 'cell', '')).join('')}</div></div>`;

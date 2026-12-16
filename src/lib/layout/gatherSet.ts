@@ -89,11 +89,11 @@ export function gatherLeadFit(tiles: {ratio: number}[], w: number, h: number, ga
 
 /** The phone's tallest lone sketch, in units of its 28-unit column. */
 const PHONE_MAX_H = 36;
-/** On the phone a row is never shorter than this, and no sketch narrower than PHONE_MIN_W, while it can be split. */
+/** On the phone a row is never shorter than this, and no sketch narrower than PHONE_MIN_W (6 of 28 units, about 77px), while it can be split. */
 const PHONE_MIN_ROW = 4;
-const PHONE_MIN_W = 3;
+const PHONE_MIN_W = 6;
 
-export type PhoneRow = {items: {i: number; ratio: number}[]; width?: number};
+export type PhoneRow = {items: {i: number; ratio: number}[]; width?: number; even?: boolean};
 
 /**
   The gather's rows for the phone column (28 units): its partition, with rows
@@ -115,10 +115,15 @@ export function phoneRows(tiles: {ratio: number}[]): PhoneRow[] {
   const place = (ix: number[]) => {
     const sum = ix.reduce((a, i) => a + ratio(i), 0);
     const rh = 28 / sum;
-    if (ix.length > 1 && (rh < PHONE_MIN_ROW || ix.some((i) => rh * ratio(i) < PHONE_MIN_W))) {
+    if (ix.length > 1 && rh < PHONE_MIN_ROW) {
       const mid = Math.ceil(ix.length / 2);
       place(ix.slice(0, mid));
       place(ix.slice(mid));
+      return;
+    }
+    if (ix.length > 1 && ix.some((i) => rh * ratio(i) < PHONE_MIN_W)) {
+      // a sliver beside a wide sketch: pairs of equal width instead, so none is squeezed to a thumbnail
+      for (let k = 0; k < ix.length; k += 2) out.push({items: ix.slice(k, k + 2).map((i) => ({i, ratio: ratio(i)})), even: true});
       return;
     }
     const row: PhoneRow = {items: ix.map((i) => ({i, ratio: ratio(i)}))};

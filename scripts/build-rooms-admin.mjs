@@ -60,7 +60,8 @@ writeFileSync(
 <title>Rooms</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Gothic+A1:wght@400;500;700&display=swap">
 <style>
-html, body, #root { height: 100%; margin: 0; background: #fff; color-scheme: light; }
+html, body { height: 100%; } #root { min-height: 100%; }
+html, body, #root { margin: 0; background: #fff; color-scheme: light; }
 body { font-family: 'Inter Tight', system-ui, sans-serif; }
 ${css}
 </style>

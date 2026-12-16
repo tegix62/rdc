@@ -18,7 +18,7 @@ import {Box, Button, Card, Flex, Label, Select, Stack, Text, TextArea, TextInput
 import {DEFAULT_DISCLAIMER} from '../lib/roomsWatermark'
 import type {Env} from './rooms/Composer'
 import {RoomScreen} from './rooms/RoomScreen'
-import {useNarrow} from './rooms/narrow'
+import {BAR_H, useNarrow} from './rooms/narrow'
 
 const SITE = 'https://rumeaudesign.co'
 // On rumeaudesign.co itself (the standalone page, studio/standalone/rooms-admin.tsx) the calls are same-site, so Safari sends the Access cookie.
@@ -208,12 +208,14 @@ function RoomsTool() {
 
   const inRoom = creating || showSettings || selected != null
   return (
-    <Flex data-rooms-root style={{height: '100%', minHeight: 0}}>
+    // Narrow: no scroll box inside the page. The whole page scrolls, so the sticky bars stick to the window (iOS Safari
+    // mispaints sticky bars inside a nested scroller: blank bands, missing borders).
+    <Flex data-rooms-root style={narrow ? {minHeight: '100%'} : {height: '100%', minHeight: 0}}>
       <style>{FEEL}</style>
       <SavedToast />
       <AskHost />
       {/* On a phone the list and the room are two screens: the list until something is open, then the room with a way back. */}
-      {(!narrow || !inRoom) && <Card borderRight={!narrow} style={{width: narrow ? '100%' : 220, flex: narrow ? 1 : 'none', overflow: 'auto'}}>
+      {(!narrow || !inRoom) && <Card borderRight={!narrow} style={{width: narrow ? '100%' : 220, flex: narrow ? 1 : 'none', overflow: narrow ? 'visible' : 'auto'}}>
         <Flex align="center" justify="space-between" paddingX={3} paddingY={2}>
           <Label size={1} muted>Rooms</Label>
           <Button fontSize={1} padding={2} mode="ghost" text="New room" onClick={() => setCreating(true)} />
@@ -233,9 +235,9 @@ function RoomsTool() {
           <Text size={1} muted>Settings &amp; templates</Text>
         </Card>
       </Card>}
-      {(!narrow || inRoom) && <Box flex={1} style={{overflow: 'auto', minWidth: 0}}>
+      {(!narrow || inRoom) && <Box flex={1} style={{overflow: narrow ? 'visible' : 'auto', minWidth: 0}}>
         {narrow && (
-          <Card borderBottom padding={1} style={{position: 'sticky', top: 0, zIndex: 5}}>
+          <Card borderBottom padding={1} style={{position: 'sticky', top: 0, zIndex: 5, height: BAR_H, boxSizing: 'border-box'}}>
             <Button fontSize={1} padding={2} mode="bleed" text="← Rooms" onClick={() => { setSelected(null); setCreating(false); setShowSettings(false) }} />
           </Card>
         )}

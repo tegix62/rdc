@@ -23,7 +23,7 @@ const theme = buildTheme()
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider theme={theme}>
     <LayerProvider>
-      <Card style={{height: '100%'}}>
+      <Card style={{minHeight: '100%'}}>
         <StudioLook {...({renderDefault: () => <Tool />} as any)} />
       </Card>
     </LayerProvider>

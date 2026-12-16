@@ -197,7 +197,8 @@ function RoomsTool() {
             failing, the Access setup in docs/rooms-setup.md (step 4) isn&rsquo;t finished.
           </Text>
           <Flex gap={2}>
-            <Button as="a" href={`${API}/signed-in?to=${encodeURIComponent(window.location.origin)}`} text="Sign in" tone="primary" />
+            {/* target _top: when the Studio is shown inside Sanity's dashboard frame, Cloudflare's login page refuses to load in a frame and the screen goes blank */}
+            <Button as="a" target="_top" href={`${API}/signed-in?to=${encodeURIComponent(window.location.origin)}`} text="Sign in" tone="primary" />
             <Button mode="ghost" text="Retry" onClick={loadRooms} />
           </Flex>
         </Stack>

@@ -80,6 +80,8 @@ CREATE TABLE IF NOT EXISTS room_people (
   link_version INTEGER NOT NULL DEFAULT 1,
   -- This person's own contract link; only they see it.
   contract_url TEXT,
+  -- When "email me my link" last sent this person their link (at most one every ten minutes).
+  link_emailed_at TEXT,
   first_opened_at TEXT,
   created_at TEXT NOT NULL
 );

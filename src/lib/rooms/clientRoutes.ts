@@ -13,7 +13,8 @@
 */
 import {resolveVisitor, effectiveStatus} from './access.ts';
 import {listBoard, syncArena, type BucketLike} from './arena.ts';
-import {notifyChris, type NotifyEnv, type RoomEvent} from './notify.ts';
+import {notifyChris, sendLinkEmail, type NotifyEnv, type RoomEvent} from './notify.ts';
+import {derivedToken, hashToken} from './tokens.ts';
 import * as S from './store.ts';
 import {roomView} from './view.ts';
 import {zipStored} from './zip.ts';
@@ -84,7 +85,7 @@ export interface ClientDeps {
   db: S.D1Like;
   bucket: BucketLike;
   fetch: typeof fetch;
-  env: NotifyEnv & {ARENA_TOKEN?: string; ROOMS_MAX_ZIP_BYTES?: string};
+  env: NotifyEnv & {ARENA_TOKEN?: string; ROOMS_MAX_ZIP_BYTES?: string; ROOMS_LINK_SECRET?: string};
   now: string;
   waitUntil: (p: Promise<unknown>) => void;
   /** The built, empty room page (src/pages/room-shell.astro); falls back to a bare page. */
@@ -92,6 +93,7 @@ export interface ClientDeps {
 }
 
 const MAX_TEXT = 4000;
+const MAX_WRITES_PER_HOUR = 30;
 const PRIVATE = {'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex'};
 const text = (status: number, body: string) => new Response(body, {status, headers: {...PRIVATE, 'Content-Type': 'text/plain; charset=utf-8'}});
 const json = (status: number, body: unknown) => Response.json(body, {status, headers: PRIVATE});
@@ -99,6 +101,36 @@ const DENIED = () => text(404, "This link isn't valid.");
 const OFF = () => text(410, 'This room is closed.');
 const PLACEHOLDER =
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Room</title></head><body><p>The room page is missing from this deploy.</p></body></html>';
+
+/*
+  "EMAIL ME MY LINK". A client who opens the room somewhere new (another device, an in-app browser with its own
+  cookies) has no cookie and sees this instead of a dead end. It is the same page for every valid-looking address,
+  room or no room, and the answer never says whether the email matched, so it reveals nothing. The link goes only to
+  the address Chris entered for that person, at most once every ten minutes. Needs ROOMS_LINK_SECRET (the link is the
+  same every time) and the Resend settings; without them it quietly sends nothing.
+*/
+const LINK_COOLDOWN_MS = 10 * 60 * 1000;
+const SIGN_IN_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Your room link</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#fff;color:#111}main{max-width:26rem;padding:2rem}h1{font-size:1.4rem;margin:0 0 .5rem}p{margin:.5rem 0 1rem}input{font:inherit;padding:.6rem;width:100%;box-sizing:border-box;border:1px solid #999;border-radius:4px}button{font:inherit;margin-top:.75rem;padding:.6rem 1rem;border:0;border-radius:4px;background:#111;color:#fff;cursor:pointer}</style></head>
+<body><main><h1>This link didn't open the room.</h1><p>Type the email address Chris has for you and we'll send your link again.</p>
+<form id="f"><input type="email" name="email" placeholder="you@company.com" autocomplete="email" required><button type="submit">Email me my link</button></form><p id="m" role="status"></p></main>
+<script>document.getElementById('f').addEventListener('submit',function(e){e.preventDefault();var m=document.getElementById('m');fetch(location.pathname.replace(/\/$/,'')+'/send-link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:e.target.email.value})}).then(function(r){return r.json()}).then(function(j){m.textContent=j.message||'Something went wrong.'}).catch(function(){m.textContent='Something went wrong. Try again, or text Chris.'})})</script></body></html>`;
+const SENT_MESSAGE = 'If that address is on this room, your link is on its way. Check your inbox (and spam).';
+
+async function emailLink(deps: ClientDeps, slug: string, email: string): Promise<void> {
+  const secret = deps.env.ROOMS_LINK_SECRET;
+  if (!secret || !deps.env.RESEND_API_KEY) return;
+  const room = await S.getRoomBySlug(deps.db, slug);
+  if (!room || effectiveStatus(room, deps.now) === 'off') return;
+  const person = await S.findPersonByEmail(deps.db, room.id, email);
+  if (!person || !person.email) return;
+  if (person.link_emailed_at && Date.parse(deps.now) - Date.parse(person.link_emailed_at) < LINK_COOLDOWN_MS) return;
+  await S.markLinkEmailed(deps.db, person.id, deps.now);
+  // Their permanent link. A person made before the secret existed has a random one; this gives them the permanent one.
+  const token = await derivedToken(secret, person.id, person.link_version);
+  if (person.token_hash !== (await hashToken(token))) await S.relinkPerson(deps.db, person.id, {secret});
+  await sendLinkEmail(deps, {email: person.email, name: person.name}, room.company, `https://rumeaudesign.co/for/${slug}?k=${token}`);
+}
 
 async function visibleFor(db: S.D1Like, room: S.Room, status: S.RoomStatus) {
   const updates = await S.listUpdates(db, room.id, {publishedOnly: true});
@@ -223,8 +255,18 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
   const [slug, route, arg, ...rest] = parts;
   if (!slug || rest.length || !S.isValidSlug(slug)) return DENIED();
 
+  if (request.method === 'POST' && route === 'send-link' && !arg) {
+    const b = await readJson(request);
+    const email = typeof b?.email === 'string' ? b.email.trim() : '';
+    if (email.length > 5 && email.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) deps.waitUntil(emailLink(deps, slug, email).catch(() => {}));
+    return json(200, {message: SENT_MESSAGE}); // the same answer whatever happened
+  }
+
   const visit = await resolveVisitor(request, db, slug, now);
-  if (visit.kind === 'denied') return DENIED();
+  if (visit.kind === 'denied') {
+    if (request.method === 'GET' && !route) return new Response(SIGN_IN_PAGE, {status: 404, headers: {...PRIVATE, 'Content-Type': 'text/html; charset=utf-8'}});
+    return DENIED();
+  }
   if (visit.kind === 'off') return OFF();
   if (visit.kind === 'enter') {
     if (route) return DENIED();
@@ -237,15 +279,18 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
 
   if (request.method === 'GET') {
     if (!route) {
-      const phases = await S.listPhases(db, room.id);
-      const current = phases.find((p) => p.status === 'current');
-      if (await S.recordRoomOpen(db, person.id, now)) notify({type: 'room-opened'});
-      if (current && status === 'active' && (await S.recordPhaseOpen(db, person.id, current.id, now))) notify({type: 'phase-opened', phase: current.name});
+      // "Opened" is recorded when the page asks for room.json (below), not here: a mail scanner that fetches the link
+      // gets this HTML but never runs the page, so it cannot report an open Chris did not get.
       if (status === 'active' && room.arena_channel && deps.env.ARENA_TOKEN) {
         deps.waitUntil(syncArena({db, bucket, fetch: deps.fetch, token: deps.env.ARENA_TOKEN, now}, room).catch(() => 'failed'));
       }
       const html = (await deps.shell?.().catch(() => null)) || PLACEHOLDER;
       return new Response(html, {headers: {...PRIVATE, 'Content-Type': 'text/html; charset=utf-8'}});
+    }
+    if (route === 'room.json' && !arg) {
+      const current = (await S.listPhases(db, room.id)).find((p) => p.status === 'current');
+      if (await S.recordRoomOpen(db, person.id, now)) notify({type: 'room-opened'});
+      if (current && status === 'active' && (await S.recordPhaseOpen(db, person.id, current.id, now))) notify({type: 'phase-opened', phase: current.name});
     }
     if (route === 'room.json' && !arg) return json(200, {...roomView(await loadData(db, room, person.id, status), status), you: person.name});
     if (route === 'files.zip' && !arg) {
@@ -301,6 +346,10 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
   if (person.name === S.PREVIEW_PERSON && route !== 'picks') return json(403, {error: 'This is a preview: nothing written or answered here is saved.'});
   const body = await readJson(request);
   if (!body || typeof body !== 'object') return json(400, {error: 'Expected JSON.'});
+  // A forwarded link must not be able to flood Chris's inbox: a person may write only so much per hour.
+  if (['notes', 'referral', 'feedback'].includes(route!) && (await S.recentWrites(db, person.id, new Date(Date.parse(now) - 3600_000).toISOString())) >= MAX_WRITES_PER_HOUR) {
+    return json(429, {error: "That's a lot of messages in a short while. Please wait a little, or text Chris."});
+  }
 
   if (route === 'notes') {
     if (longText(body.body)) return json(400, {error: `A note is 1-${MAX_TEXT} characters.`});

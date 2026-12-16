@@ -15,6 +15,7 @@ interface Env {
   CONTACT_FROM_EMAIL?: string;
   ARENA_TOKEN?: string;
   ROOMS_MAX_ZIP_BYTES?: string;
+  ROOMS_LINK_SECRET?: string;
 }
 
 export const onRequest = ({request, env, waitUntil}: {request: Request; env: Env; waitUntil: (p: Promise<unknown>) => void}) =>

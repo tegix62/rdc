@@ -140,6 +140,15 @@ check('both objects stored under rooms/<id>/o and /c', keys.some((k) => k.starts
 check('upload response carries no R2 keys', !JSON.stringify(item).includes('_key'))
 const orig = await call(`/items/${item.id}/original`, {token: T})
 check('Chris can fetch the original', (await orig.text()) === 'ORIG')
+check('the original is served as a download that cannot run', orig.headers.get('content-disposition') === 'attachment' && orig.headers.get('x-content-type-options') === 'nosniff' && (orig.headers.get('content-security-policy') || '').includes('sandbox'))
+{
+  env.ROOMS_ADMIN_EMAIL = 'someone-else@example.com'
+  const locked = await call('/rooms', {token: T})
+  env.ROOMS_ADMIN_EMAIL = 'CHRIS@rumeaudesign.co'
+  const open = await call('/rooms', {token: T})
+  delete env.ROOMS_ADMIN_EMAIL
+  check('ROOMS_ADMIN_EMAIL: another Access login is refused, the named one (any case) gets in', locked.status === 403 && open.status === 200)
+}
 const fd2 = new FormData(); fd2.set('kind', 'sketch'); fd2.set('phaseId', String(phases[0].id)); fd2.set('original', new File(['x'], 'x.png'))
 check('sketch without client version -> 400', (await call(`/rooms/${room.id}/items`, {token: T, method: 'POST', form: fd2})).status === 400)
 const note = await (await call(`/rooms/${room.id}/notes`, {token: T, method: 'POST', body: {kind: 'decision', source: 'text', body: 'Direction B'}})).json()

@@ -62,9 +62,12 @@ emails.length = 0
 const page = await call('/for/halfmoon-coffee', {cookie})
 check('room page is the built shell', page.status === 200 && (await page.text()).includes('ROOM-SHELL'))
 check('room page noindex + no-store', page.headers.get('x-robots-tag') === 'noindex' && page.headers.get('cache-control').includes('no-store'))
+check('fetching only the page (what a mail scanner does) sends no "opened" email', emails.length === 0)
+await call('/for/halfmoon-coffee/room.json', {cookie})
 check('first open emails "opened the room" and the phase', emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan opened the room') && emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan opened Moodboard & discovery'))
 emails.length = 0
 await call('/for/halfmoon-coffee', {cookie})
+await call('/for/halfmoon-coffee/room.json', {cookie})
 check('second open sends nothing', emails.length === 0)
 
 const viewRes = await call('/for/halfmoon-coffee/room.json', {cookie})
@@ -167,7 +170,8 @@ await S.setRoomStatus(db, A.id, 'off', now)
 const off = await call('/for/halfmoon-coffee', {cookie})
 check('off -> 410 "This room is closed."', off.status === 410 && (await off.text()) === 'This room is closed.')
 const denied = await call('/for/nope-co')
-check('unknown -> 404 "This link isn\'t valid."', denied.status === 404 && (await denied.text()) === "This link isn't valid.")
+check('unknown room -> 404 with the "email me my link" page, same as a known room', denied.status === 404 && (await denied.text()).includes('Email me my link'))
+check('unknown room, a file path -> 404 "This link isn\'t valid."', await (async () => { const r = await call('/for/nope-co/room.json'); return r.status === 404 && (await r.text()) === "This link isn't valid." })())
 
 // Download names with dashes and accents: the header stays ASCII, the real name rides in filename*.
 const {disposition} = await import('../src/lib/rooms/clientRoutes.ts')
@@ -258,5 +262,48 @@ check('download name: valid as a header value', (() => { try { new Headers({'Con
   await S.publishUpdate(db, u.id, now)
   const after = JSON.parse(await (await call('/for/arena-draft/room.json', {cookie: ck})).text())
   check('once sent, the picked piece is listed and served, the unpicked one is not', (after.board?.blocks ?? []).map((b) => b.number).join() === '1' && (await (await call('/for/arena-draft/arena/1', {cookie: ck})).text()) === 'PIECE-1' && (await call('/for/arena-draft/arena/2', {cookie: ck})).status === 404, JSON.stringify(after.board))
+}
+// ---- "email me my link" ----
+{
+  const R = await S.createRoom(db, {slug: 'relink-co', company: 'Relink Co', templateName: 'Brand identity', status: 'active'}, now)
+  const {derivedToken, hashToken} = await import('../src/lib/rooms/tokens.ts')
+  env.ROOMS_LINK_SECRET = 'a-long-test-secret'
+  const {person, token: tk} = await S.addPerson(db, R.id, {name: 'Casey', email: 'Casey@Example.com'}, now, env.ROOMS_LINK_SECRET)
+  await S.addPerson(db, R.id, {name: 'Revoked', email: 'gone@example.com'}, now, env.ROOMS_LINK_SECRET)
+  await S.revokePerson(db, (await S.listPeople(db, R.id)).find((x) => x.name === 'Revoked').id)
+  const send = (slug, email) => call(`/for/${slug}/send-link`, {method: 'POST', body: {email}})
+  const page = await call('/for/relink-co')
+  check('no cookie: the page offers to email the link', page.status === 404 && (await page.text()).includes('Email me my link'))
+
+  emails.length = 0
+  const hit = await send('relink-co', 'casey@example.com')
+  const hitBody = await hit.text()
+  check('a matching address (any case): link emailed to that address only, and it opens the room', emails.length === 1 && emails[0].to === 'Casey@Example.com' && emails[0].text.includes(`/for/relink-co?k=${tk}`))
+  emails.length = 0
+  const miss = await send('relink-co', 'nobody@example.com'), noRoom = await send('no-such-room', 'casey@example.com'), gone = await send('relink-co', 'gone@example.com')
+  const missBody = await miss.text()
+  check('an unknown address, unknown room, revoked person: same reply, no email', emails.length === 0 && miss.status === 200 && hit.status === 200 && hitBody === missBody && (await noRoom.text()) === missBody && (await gone.text()) === missBody)
+  check('a second request inside ten minutes sends nothing', (await send('relink-co', 'casey@example.com'), emails.length === 0))
+  const later = await S.listPeople(db, R.id)
+  await db.prepare('UPDATE room_people SET link_emailed_at = ? WHERE id = ?').bind(new Date(Date.now() - 11 * 60 * 1000).toISOString(), person.id).run()
+  await send('relink-co', 'casey@example.com')
+  check('after ten minutes it sends again', emails.length === 1)
+  check('junk input is refused quietly', (await send('relink-co', 'not an email')).status === 200 && emails.length === 1)
+  delete env.ROOMS_LINK_SECRET
+  await db.prepare('UPDATE room_people SET link_emailed_at = NULL WHERE id = ?').bind(person.id).run()
+  emails.length = 0
+  await send('relink-co', 'casey@example.com')
+  check('without ROOMS_LINK_SECRET nothing is sent', emails.length === 0)
+}
+// ---- a flood of messages from one link is capped ----
+{
+  const R = await S.createRoom(db, {slug: 'flood-co', company: 'Flood Co', templateName: 'Brand identity', status: 'active'}, now)
+  const {token: tk} = await S.addPerson(db, R.id, {name: 'Spammy'}, now)
+  const ck = (await call(`/for/flood-co?k=${tk}`)).headers.get('set-cookie').split(';')[0]
+  let last
+  for (let i = 0; i < 31; i++) last = await call('/for/flood-co/notes', {cookie: ck, method: 'POST', body: {body: `note ${i}`}})
+  check('the 31st note in an hour is refused with 429 and a kind message', last.status === 429 && (await last.text()).includes('text Chris'))
+  check('a feedback message is capped by the same limit', (await call('/for/flood-co/feedback', {cookie: ck, method: 'POST', body: {body: 'hi'}})).status === 429)
+  check('only 30 notes were saved', (await S.listNotes(db, R.id)).length === 30)
 }
 done()

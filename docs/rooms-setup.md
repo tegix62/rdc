@@ -90,6 +90,25 @@ Access makes sure only you can.
    - `ACCESS_TEAM_DOMAIN` = your team domain, e.g. `yourteam.cloudflareaccess.com`
      (Zero Trust → Settings → Custom pages shows it)
 
+### Lock the admin to your email (ROOMS_ADMIN_EMAIL)
+
+Optional second lock. Add a **Secret** (or variable) `ROOMS_ADMIN_EMAIL` with your login email. The admin side then
+refuses any other Access login, even if the Access policy is widened later. Case doesn't matter.
+
+### "Email me my link" for clients
+
+A client who opens their room somewhere new (another device, Gmail's built-in browser) used to hit a dead end. Now
+the page asks for their email and sends their link again. It needs `ROOMS_LINK_SECRET` (above) and the email settings
+in step 5, and it only emails the address you entered under **People** for that person, at most once every ten
+minutes. The reply is the same whether or not the address matched. Run this once on an existing database:
+
+```
+npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms-2026-12-15-link-email.sql
+```
+
+(Dashboard console: `ALTER TABLE room_people ADD COLUMN link_emailed_at TEXT;`.) Give each person an email when you
+add them; without one there is nothing to send to.
+
 ## 5. Email
 
 Room notifications use the contact form's settings (`RESEND_API_KEY`,

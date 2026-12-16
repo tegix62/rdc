@@ -4,7 +4,8 @@
   suggestion for next time, and chips for the numbers a line can carry.
 */
 import {useEffect, useRef, useState} from 'react'
-import {Box, Button, Flex, Stack, Text, TextInput} from '@sanity/ui'
+import {Box, Button, Flex, Stack, Text} from '@sanity/ui'
+import {RoomsTextInput} from './RoomsTextInput'
 import {DEFAULT_LABELS, type LabelKey} from '../../../src/lib/rooms/deckData'
 import {PopMenu} from './PopMenu'
 import {fieldName} from './blocksUi'
@@ -44,7 +45,7 @@ export function WordingField({labelKey, value, suggestions, onChange, onSaveSugg
       <Text size={1} weight="medium">{fieldName(labelKey)}</Text>
       <Flex gap={2} align="center">
         <Box flex={1}>
-          <TextInput ref={input} aria-label={fieldName(labelKey)} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => commit(v)} />
+          <RoomsTextInput ref={input} aria-label={fieldName(labelKey)} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => commit(v)} />
         </Box>
         <PopMenu text="Suggestions" items={[
           ...suggestions.map((t) => ({text: t, pressed: t === shown, onClick: () => { setV(t); commit(t) }})),

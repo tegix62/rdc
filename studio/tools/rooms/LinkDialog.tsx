@@ -5,7 +5,8 @@
 */
 import {useState} from 'react'
 import {createPortal} from 'react-dom'
-import {Box, Button, Card, Flex, Stack, Text, TextInput} from '@sanity/ui'
+import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import {RoomsTextInput} from './RoomsTextInput'
 
 export function LinkDialog({title, hint, action, onSubmit, onClose}: {
   title: string; hint?: string; action: string
@@ -33,7 +34,7 @@ export function LinkDialog({title, hint, action, onSubmit, onClose}: {
             <Text size={1} weight="semibold">{done.name}&rsquo;s link</Text>
             <Text size={1} muted>Shown once. Copy it and text or email it to them; it opens the room without a password.</Text>
             <Flex gap={2}>
-              <Box flex={1}><TextInput fontSize={1} readOnly value={done.link} onFocus={(e) => e.currentTarget.select()} /></Box>
+              <Box flex={1}><RoomsTextInput fontSize={1} readOnly value={done.link} onFocus={(e) => e.currentTarget.select()} /></Box>
               <Button fontSize={1} text={copied ? 'Copied' : 'Copy'} onClick={async () => { await navigator.clipboard.writeText(done.link); setCopied(true) }} />
             </Flex>
             <Flex justify="flex-end"><Button fontSize={1} mode="ghost" text="Done" onClick={onClose} /></Flex>
@@ -43,8 +44,8 @@ export function LinkDialog({title, hint, action, onSubmit, onClose}: {
             <Stack gap={3}>
               <Text size={1} weight="semibold">{title}</Text>
               {hint && <Text size={1} muted>{hint}</Text>}
-              <TextInput fontSize={1} autoFocus aria-label="Their name" placeholder="Their name" value={name} onChange={(e) => setName(e.currentTarget.value)} />
-              <TextInput fontSize={1} aria-label="Their email" placeholder="Their email (optional)" value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
+              <RoomsTextInput fontSize={1} autoFocus aria-label="Their name" placeholder="Their name" value={name} onChange={(e) => setName(e.currentTarget.value)} />
+              <RoomsTextInput fontSize={1} aria-label="Their email" placeholder="Their email (optional)" value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
               <Flex gap={2} justify="flex-end">
                 <Button fontSize={1} mode="bleed" text="Cancel" disabled={busy} onClick={onClose} />
                 <Button fontSize={1} type="submit" tone="primary" text={busy ? 'One moment…' : action} disabled={busy || !name.trim()} />

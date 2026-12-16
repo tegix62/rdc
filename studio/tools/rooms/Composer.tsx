@@ -10,7 +10,8 @@
 */
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {BAR_H, isNarrow, useNarrow} from './narrow'
-import {Box, Button, Flex, Select, Stack, Text, TextInput} from '@sanity/ui'
+import {Box, Button, Flex, Select, Stack, Text} from '@sanity/ui'
+import {RoomsTextInput} from './RoomsTextInput'
 import {defaultOrder, parseBlocks, REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {Choice} from '../ControlStrip'
 import {fromDeckFormat, toDeckFormat} from '../../../src/lib/layout/formats'
@@ -482,7 +483,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             <Typed label="Date shown" value={d.dateLabel} onCommit={(v) => commit({dateLabel: v})} placeholder="Filled in when you send" />
             <Flex gap={2} align="center">
               <Text size={1}>Preview as a client who picked</Text>
-              <TextInput fontSize={1} padding={2} type="number" min={0} max={20} aria-label="Picks" value={picks} onChange={(e) => setPicks(Math.max(0, Number(e.currentTarget.value) || 0))} style={{width: 64}} />
+              <RoomsTextInput fontSize={1} padding={2} type="number" min={0} max={20} aria-label="Picks" value={picks} onChange={(e) => setPicks(Math.max(0, Number(e.currentTarget.value) || 0))} style={{width: 64}} />
               <Text size={1}>sketches</Text>
             </Flex>
           </Section>

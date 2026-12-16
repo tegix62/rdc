@@ -4,7 +4,8 @@
   the room shows the question answered.
 */
 import {useState} from 'react'
-import {Box, Button, Card, Flex, Stack, Text, TextInput} from '@sanity/ui'
+import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import {RoomsTextInput} from './RoomsTextInput'
 
 export type Question = {id: number; body: string; answer?: 'yes' | 'no' | null; answered_by_person_id?: number | null}
 
@@ -25,7 +26,7 @@ export function ForYou({questions, sent, onAdd, onAnswer, onRemove}: {
     <Stack gap={2} data-for-you>
       <Flex gap={2}>
         <Box flex={1}>
-          <TextInput fontSize={1} padding={2} aria-label="New question" placeholder="A yes / no question, e.g. Keep the half-moon inside the name?" value={text}
+          <RoomsTextInput fontSize={1} padding={2} aria-label="New question" placeholder="A yes / no question, e.g. Keep the half-moon inside the name?" value={text}
             onChange={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') add() }} />
         </Box>
         <Button fontSize={1} padding={2} mode="ghost" text="Add question" disabled={!text.trim()} onClick={add} />

@@ -5,7 +5,8 @@
   use them.
 */
 import {useEffect, useState} from 'react'
-import {Stack, Text, TextInput} from '@sanity/ui'
+import {Stack, Text} from '@sanity/ui'
+import {RoomsTextInput} from './RoomsTextInput'
 import {RoomsTextArea} from './RoomsTextArea'
 import {WORDING, type BlockSpec} from '../../../src/lib/rooms/deck/blocks'
 import {suggestionsFor} from '../../../src/lib/rooms/deck/suggestions'
@@ -21,7 +22,7 @@ export function Typed({label, value, onCommit, multiline, rows = 4, placeholder,
       {multiline ? (
         <RoomsTextArea aria-label={label} rows={rows} placeholder={placeholder} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onCommit(v)} />
       ) : (
-        <TextInput aria-label={label} placeholder={placeholder} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onCommit(v)} />
+        <RoomsTextInput aria-label={label} placeholder={placeholder} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onCommit(v)} />
       )}
     </Stack>
   )

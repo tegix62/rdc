@@ -7,7 +7,8 @@
 */
 import {useState} from 'react'
 import {createPortal} from 'react-dom'
-import {Button, Card, Flex, Stack, Text, TextInput} from '@sanity/ui'
+import {Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import {RoomsTextInput} from './RoomsTextInput'
 import {RoomsTextArea} from './RoomsTextArea'
 import type {Env} from './Composer'
 import {parseLooseDate} from '../../../src/lib/rooms/looseDate'
@@ -79,7 +80,7 @@ export function PasteScope({env, room, onClose, reload}: {env: Env; room: Record
             {!room.project_start && (
               <Stack gap={2}>
                 <Text size={1} weight="medium">Project start date (optional, any format)</Text>
-                <TextInput fontSize={1} aria-label="Project start date" value={start} onChange={(e) => setStart(e.currentTarget.value)} />
+                <RoomsTextInput fontSize={1} aria-label="Project start date" value={start} onChange={(e) => setStart(e.currentTarget.value)} />
               </Stack>
             )}
             <Stack gap={2}>
@@ -89,10 +90,10 @@ export function PasteScope({env, room, onClose, reload}: {env: Env; room: Record
               {stages.map((s, i) => (
                 <Flex key={i} gap={2} align="center" data-proposed-stage>
                   <input type="checkbox" aria-label={`Use stage ${s.name}`} checked={s.on} onChange={(e) => set(i, {on: e.currentTarget.checked})} />
-                  <TextInput fontSize={1} aria-label={`Stage ${i + 1} name`} value={s.name} onChange={(e) => set(i, {name: e.currentTarget.value})} />
-                  <div style={{width: 56}}><TextInput fontSize={1} aria-label={`Stage ${i + 1} first week`} value={s.from} onChange={(e) => set(i, {from: e.currentTarget.value})} /></div>
-                  <div style={{width: 56}}><TextInput fontSize={1} aria-label={`Stage ${i + 1} last week`} value={s.to} onChange={(e) => set(i, {to: e.currentTarget.value})} /></div>
-                  <TextInput fontSize={1} aria-label={`Stage ${i + 1} what happens`} value={s.note} onChange={(e) => set(i, {note: e.currentTarget.value})} />
+                  <RoomsTextInput fontSize={1} aria-label={`Stage ${i + 1} name`} value={s.name} onChange={(e) => set(i, {name: e.currentTarget.value})} />
+                  <div style={{width: 56}}><RoomsTextInput fontSize={1} aria-label={`Stage ${i + 1} first week`} value={s.from} onChange={(e) => set(i, {from: e.currentTarget.value})} /></div>
+                  <div style={{width: 56}}><RoomsTextInput fontSize={1} aria-label={`Stage ${i + 1} last week`} value={s.to} onChange={(e) => set(i, {to: e.currentTarget.value})} /></div>
+                  <RoomsTextInput fontSize={1} aria-label={`Stage ${i + 1} what happens`} value={s.note} onChange={(e) => set(i, {note: e.currentTarget.value})} />
                 </Flex>
               ))}
             </Stack>

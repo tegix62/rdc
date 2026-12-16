@@ -14,7 +14,8 @@
   fails the same way; the tool says so and offers the sign-in link.
 */
 import {useCallback, useEffect, useState} from 'react'
-import {Box, Button, Card, Flex, Label, Select, Stack, Text, TextInput} from '@sanity/ui'
+import {Box, Button, Card, Flex, Label, Select, Stack, Text} from '@sanity/ui'
+import {RoomsTextInput} from './rooms/RoomsTextInput'
 import {RoomsTextArea} from './rooms/RoomsTextArea'
 import {DEFAULT_DISCLAIMER} from '../lib/roomsWatermark'
 import type {Env} from './rooms/Composer'
@@ -88,7 +89,7 @@ function Field({label, value, onSave, multiline, placeholder}: {label: string; v
       {multiline ? (
         <RoomsTextArea rows={3} value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => dirty && onSave(v)} />
       ) : (
-        <TextInput value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => dirty && onSave(v)} />
+        <RoomsTextInput value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => dirty && onSave(v)} />
       )}
     </Stack>
   )
@@ -131,7 +132,7 @@ function AskHost() {
           {req.kind === 'ask' && (
             <form onSubmit={(e) => { e.preventDefault(); close(value) }}>
               <Stack gap={3}>
-                {req.long ? <RoomsTextArea rows={4} autoFocus value={value} onChange={(e) => setValue(e.currentTarget.value)} /> : <TextInput autoFocus value={value} onChange={(e) => setValue(e.currentTarget.value)} />}
+                {req.long ? <RoomsTextArea rows={4} autoFocus value={value} onChange={(e) => setValue(e.currentTarget.value)} /> : <RoomsTextInput autoFocus value={value} onChange={(e) => setValue(e.currentTarget.value)} />}
                 <Flex gap={2} justify="flex-end">
                   <Button mode="bleed" text="Cancel" onClick={() => close(null)} />
                   <Button type="submit" tone="primary" text="OK" />
@@ -277,10 +278,10 @@ function NewRoom({onCreated, onFail}: {onCreated: (id: number) => void; onFail: 
     <Box padding={4}>
       <Stack gap={3} style={{maxWidth: 440}}>
         <Text weight="semibold">New room</Text>
-        <Stack gap={2}><Text size={1} weight="medium">Company</Text><TextInput value={company} onChange={(e) => setCompany(e.currentTarget.value)} placeholder="Halfmoon Coffee" /></Stack>
+        <Stack gap={2}><Text size={1} weight="medium">Company</Text><RoomsTextInput value={company} onChange={(e) => setCompany(e.currentTarget.value)} placeholder="Halfmoon Coffee" /></Stack>
         <Stack gap={2}>
           <Text size={1} weight="medium">Address</Text>
-          <TextInput prefix={<Box padding={2}><Text size={1} muted>/for/</Text></Box>} value={s} onChange={(e) => { setTouched(true); setSlug(slugify(e.currentTarget.value)) }} />
+          <RoomsTextInput prefix={<Box padding={2}><Text size={1} muted>/for/</Text></Box>} value={s} onChange={(e) => { setTouched(true); setSlug(slugify(e.currentTarget.value)) }} />
         </Stack>
         <Stack gap={2}>
           <Text size={1} weight="medium">Template</Text>

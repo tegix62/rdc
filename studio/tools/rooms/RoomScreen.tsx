@@ -5,7 +5,8 @@
   drawer along the bottom. A room opens on its draft, else its latest update.
 */
 import {useCallback, useEffect, useState} from 'react'
-import {Box, Button, Card, Flex, Stack, Text, TextInput} from '@sanity/ui'
+import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import {RoomsTextInput} from './RoomsTextInput'
 import {Composer, type Env} from './Composer'
 import {Drawer, Field, type RoomFull} from './Drawer'
 import {LinkDialog} from './LinkDialog'
@@ -102,7 +103,7 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
           <Stack gap={2}>
             <Text size={1}>{newLink.name}&rsquo;s personal link. It is shown once only; copy it now and text it to them.</Text>
             <Flex gap={2}>
-              <Box flex={1}><TextInput readOnly value={newLink.link} onFocus={(e) => e.currentTarget.select()} /></Box>
+              <Box flex={1}><RoomsTextInput readOnly value={newLink.link} onFocus={(e) => e.currentTarget.select()} /></Box>
               <Button text="Copy" onClick={() => navigator.clipboard.writeText(newLink.link)} />
               <Button mode="bleed" text="Done" onClick={() => setNewLink(null)} />
             </Flex>
@@ -200,8 +201,8 @@ function AddPerson({onAdd}: {onAdd: (name: string, email: string) => void}) {
   const [email, setEmail] = useState('')
   return (
     <Flex gap={1} align="center">
-      <TextInput fontSize={1} padding={2} placeholder="Name" aria-label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} />
-      <TextInput fontSize={1} padding={2} placeholder="Email (optional)" aria-label="Email" value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
+      <RoomsTextInput fontSize={1} padding={2} placeholder="Name" aria-label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} />
+      <RoomsTextInput fontSize={1} padding={2} placeholder="Email (optional)" aria-label="Email" value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
       <Button fontSize={1} padding={2} text="Add person" disabled={!name.trim()} onClick={() => { onAdd(name.trim(), email.trim()); setName(''); setEmail('') }} />
     </Flex>
   )

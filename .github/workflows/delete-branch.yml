@@ -1,13 +1,23 @@
-# Deletes one throwaway branch - the kind a diagnostic pushes pictures to
-# (shots, pictures, reference). By hand only, and never main.
-name: Delete a throwaway branch
+# Deletes branches. By hand only, and never main.
+#
+#   - Throwaway branches (shots, pictures, reference ...): deleted as asked.
+#   - claude/* branches: deleted only if already merged into main, so nothing
+#     unmerged is lost by a slip. Tick "force" to delete an unmerged one on
+#     purpose (its commits stay reachable by sha for a while, but not by name).
+#
+# Give one or several names, separated by spaces or new lines.
+name: Delete branches
 
 on:
   workflow_dispatch:
     inputs:
       branch:
-        description: 'Branch to delete (not main)'
+        description: 'Branch name(s) to delete, separated by spaces (not main)'
         required: true
+      force:
+        description: 'Also delete claude/* branches that are NOT merged into main'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -18,11 +28,27 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Delete
         env:
-          BRANCH: ${{ inputs.branch }}
+          BRANCHES: ${{ inputs.branch }}
+          FORCE: ${{ inputs.force }}
         run: |
-          case "$BRANCH" in
-            main|master|''|claude/*) echo "Refusing to delete '$BRANCH'"; exit 1 ;;
-          esac
-          git push origin --delete "$BRANCH"
+          fail=0
+          for b in $BRANCHES; do
+            case "$b" in
+              main|master|'') echo "Refusing to delete '$b'"; fail=1; continue ;;
+            esac
+            if ! git ls-remote --exit-code --heads origin "$b" >/dev/null; then
+              echo "No such branch '$b' (already gone?)"; continue
+            fi
+            case "$b" in
+              claude/*)
+                if [ "$FORCE" != "true" ] && ! git merge-base --is-ancestor "origin/$b" origin/main; then
+                  echo "Keeping '$b': it has commits that are not in main (tick force to delete it anyway)"; fail=1; continue
+                fi ;;
+            esac
+            git push origin --delete "$b" && echo "Deleted '$b'"
+          done
+          exit $fail

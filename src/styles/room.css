@@ -146,6 +146,7 @@ html.room-locked { overflow: hidden; }
 .ph .pvid .vlink { position: absolute; inset: 0; display: grid; place-items: center; font: 600 var(--S) / 1 var(--font-heading); color: var(--color-ink); }
 .ph .pset { display: grid; gap: var(--u); margin-top: var(--u); }
 .ph :is(.pset .cell, .pmed) { position: relative; aspect-ratio: 4 / 3; }
+.ph .pl.pr { margin-top: calc(var(--u) * 2); }
 .ph .pclu { position: relative; margin-top: calc(var(--u) * 1.5); }
 .ph .pclu .pc { position: absolute; }
 .ph .pset.gather { display: block; }

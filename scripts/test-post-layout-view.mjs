@@ -559,14 +559,19 @@ check('under 3px is a click, not a drag', (await patches()) === 0)
 /* the header image is a picture box */
 {
   const main = {_type: 'image', asset: {_type: 'reference', _ref: 'image-hdr999-800x600-jpg'}}
-  const hbody = L.withHeader(body, main, 'The title')
-  const hdoc = (sp, extra = {}) => ({_id: 'drafts.post1', title: 'The title', mainImage: main, body, layoutSpec: sp, ...extra})
+  const hb = body.filter((b) => b._type !== 'image' || b._key === 'i1') // one body picture: the layout's second picture box is spare
+  const hbody = L.withHeader(hb, main, 'The title', withIds)
+  const hdoc = (sp, extra = {}) => ({_id: 'drafts.post1', title: 'The title', mainImage: main, body: hb, layoutSpec: sp, ...extra})
   await page.evaluate(() => { window.__patches = [] })
   await render(hdoc(specIds)); await frame(); await frame()
   const hc = L.postCells(withIds, hbody)
   const hcell = hc.cells.find((c) => c.piece.items[0]?._key === 'header')
   const hsrc = hcell ? await page.locator(`${cellSel(hcell)} img`).first().getAttribute('src') : null
   check('header: the view draws the header image in a picture box', !!hcell && /hdr999/.test(hsrc ?? ''), String(hsrc))
+  /* a layout with a box for each body picture keeps the banner: the header would push a picture below the grid */
+  await render({...hdoc(specIds), body}); await frame(); await frame()
+  check('header: with no spare picture box the header is not drawn in the grid (the page keeps the banner)', (await page.locator('img[src*="hdr999"]').count()) === 0)
+  await render(hdoc(specIds)); await frame(); await frame()
   const textOnly = L.serializeLayout(L.deal({lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 0, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some', measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2}}))
   await render(hdoc(textOnly)); await frame(); await frame()
   check('header: a layout with no picture box draws no header image', (await page.locator('img[src*="hdr999"]').count()) === 0)

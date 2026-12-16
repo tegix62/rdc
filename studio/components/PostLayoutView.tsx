@@ -12,10 +12,10 @@ import {serializeLayout} from '../../src/lib/layout/spec'
 import type {Lattice, Layout, TextAmount} from '../../src/lib/layout/types'
 import {GREY, INK, typeStyles} from '../../src/lib/layout/render'
 import {BUILT_IN, LATTICES, buildLattice, cleanLatticeSpec} from '../../src/lib/layout/lattices'
-import {postInventory, postTextChars} from '../../src/lib/layout/postInventory'
+import {postInventory} from '../../src/lib/layout/postInventory'
 import type {Candidate} from '../../src/lib/layout/dealForPost'
 import {countsChanged, countsLine, dealCandidates, heldBoxes} from '../lib/postDeal'
-import {DEFAULT_LATTICE_KEY, startCounts, startLattice} from '../lib/dealDefaults'
+import {DEFAULT_LATTICE_KEY, startCounts, startLattice, textCharsPerBox} from '../lib/dealDefaults'
 import {layoutLattice} from '../lib/layoutsModel'
 import {measureFromDom} from '../lib/measureDom'
 import {addBoxAt, bakeView, deleteBox, dragUnit, ensureIds, needsConfirm, pinItem, pinsKeepTaking, unpinItem} from '../lib/postLayoutOps'
@@ -205,7 +205,7 @@ function DealPanel({body, saved, preview, onPreview, onUse}: {
   const setInv = (k: 'text' | 'image' | 'video', n: number) => setCounts((c) => ({...c, inventory: {...c.inventory, [k]: n}}))
   const deal = () => {
     /* box heights come from the post's own length: its characters shared across the text boxes asked for */
-    const m = measureFromDom(lattice.unitPx, typeStyles('site'), {textChars: postTextChars(body) / Math.max(1, counts.inventory.text)})
+    const m = measureFromDom(lattice.unitPx, typeStyles('site'), {textChars: textCharsPerBox(body, counts.inventory.text, counts.amount)})
     try {
       if (process.env.NODE_ENV !== 'production') (window as any).__lastDeal = {...counts.inventory, loose, amount: counts.amount}
       setCands(dealCandidates(saved, body, lattice, m, Math.floor(Math.random() * 1e9), {inventory: counts.inventory, amount: counts.amount, loose}))

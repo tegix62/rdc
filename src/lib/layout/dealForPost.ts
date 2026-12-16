@@ -47,7 +47,7 @@ export function dealForPost(input: {
     for (let t = 0; t < tries; t++) {
       const seed = baseSeed + slot * tries + t
       const dealt = deal({lattice, inventory, seed, loose, amount, measure, fixed: input.fixed, headerFloor: input.headerFloor})
-      const layout: Layout = {...dealt, forPost: {...inventory}, ...(Object.keys(pins).length ? {pins} : {})}
+      const layout: Layout = {...dealt, forPost: {...own.inventory}, ...(Object.keys(pins).length ? {pins} : {})}
       last = {layout, seed, fits: postFits(layout, body)}
       if (last.fits) break
     }

@@ -88,12 +88,12 @@ const IS_PREVIEW = import.meta.env.PUBLIC_IS_PREVIEW === 'true';
       </div>
     )}
 
-    {post.mainImage && !headerInGrid(postLayout) && (
+    {post.mainImage && !headerInGrid(postLayout, post.body, post.mainImage) && (
       <Img class="blog-hero-img" image={post.mainImage} alt={post.title} field="mainImage" width={1600} sizes="100vw" loading="eager" fetchpriority="high" />
     )}
 
     {postLayout ? (
-      <LayoutPost layout={postLayout} body={headerInGrid(postLayout) ? withHeader(post.body, post.mainImage, post.title, postLayout) : post.body} where={where} />
+      <LayoutPost layout={postLayout} body={withHeader(post.body, post.mainImage, post.title, postLayout)} where={where} />
     ) : runs.map((run) =>
       run.kind === 'prose' ? (
         <div class="prose" set:html={renderPortableText(run.items)} />

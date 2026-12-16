@@ -140,11 +140,19 @@ check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).e
 
 // ---- the page: header in the grid or as a banner ----
 {
+  const main = {_type: 'image', asset: {_type: 'reference', _ref: 'image-hdrabc-800x600-jpg'}}
   const lay = (boxes) => ({v: 1, latticeId: 'post', seed: 1, loose: 0, amount: 'some', inventory: {head: 0, text: 1, image: 1, video: 0, sketches: 0}, boxes, headerUnits: 6, heightUnits: 60, unplaced: {}})
-  const pic = lay([{kind: 'image', x: 0, y: 6, w: 16, h: 20, layer: 0, cols: 1}])
+  const ib = (id, x) => ({kind: 'image', x, y: 6, w: 16, h: 20, layer: 0, cols: 1, id})
+  const one = lay([ib('b1', 0)])
+  const two = lay([ib('b1', 0), ib('b2', 36)])
   const txt = lay([{kind: 'text', x: 0, y: 6, w: 52, h: 14, layer: 0, cols: 1}])
-  check('page: the header is in the grid when the layout has a picture box', L.headerInGrid(pic) === true)
-  check('page: the banner stays with no layout or a text-only layout', L.headerInGrid(null) === false && L.headerInGrid(txt) === false)
+  check('page: dealt counting the header (one box, no body picture) it is in the grid', L.headerInGrid(one, [], main) === true)
+  check('page: a spare picture box takes the header', L.headerInGrid(two, [img('a')], main) === true)
+  check('page: an older layout with a box for each body picture keeps the banner (nothing is pushed below the grid)', L.headerInGrid(one, [img('a')], main) === false && L.withHeader([img('a')], main, 'T', one).length === 1)
+  check('page: the banner stays with no layout, a text-only layout, or no header file', L.headerInGrid(null, [], main) === false && L.headerInGrid(txt, [], main) === false && L.headerInGrid(one, [], {_type: 'image'}) === false)
+  check('page: a transparent header keeps its hasAlpha, so it is shown whole as in the view', L.pictureFit(L.withHeader([], {...main, hasAlpha: true}, 'T')[0]) === 'whole' && L.pictureFit(L.withHeader([], main, 'T')[0]) === 'crop')
+  const q = await (await import('node:fs/promises')).readFile(path.join(root, 'src/lib/queries.ts'), 'utf8')
+  check('page: the blog post query gives the header image its hasAlpha', /mainImage\{[^}]*"hasAlpha": asset->metadata\.hasAlpha/.test(q))
 }
 
 // ---- deal overrides: counts, amount, Loose, real text ----
@@ -199,6 +207,15 @@ check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).e
     const placed = ok.map((c) => L.postCells(c.layout, post))
     check(`lattice ${id}: the page grid is the lattice's ${lat.widthUnits} units and every cell is inside it`, placed.every((r) => r.units === lat.widthUnits && r.cells.every((c) => { const m = /grid-column:(\d+)\/span (\d+)/.exec(c.style); return !!m && Number(m[1]) >= 1 && Number(m[1]) + Number(m[2]) - 1 <= lat.widthUnits })))
   }
+}
+
+// ---- review fixes ----
+{
+  const own = L.postInventory(plain).inventory
+  const o = deal4(plain, {inventory: {head: 0, text: 1, image: 1, video: 0, sketches: 0}})
+  check('fix: a layout dealt with adjusted counts records the post\'s own counts, so no false "the post now has" note', o.every((c) => JSON.stringify(c.layout.forPost) === JSON.stringify(own) && L.countsChanged(c.layout, plain) === null), JSON.stringify(o[0].layout.forPost))
+  const little = L.textCharsPerBox(plain, 2, 'little'), some = L.textCharsPerBox(plain, 2, L.postInventory(plain).amount), lots = L.textCharsPerBox(plain, 2, 'lots')
+  check('fix: Text amount changes the box text length (Little < the post\'s own < Lots), the post\'s own is unchanged', little < some && some < lots && Math.abs(some - L.postTextChars(plain) / 2) < 1e-9, [little, some, lots].join(','))
 }
 
 console.log(failures ? `\n${failures} failed` : '\nall passed')

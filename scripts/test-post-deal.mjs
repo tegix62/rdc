@@ -105,5 +105,37 @@ check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).e
   check('Final: a box whose pinned item is still there is held', live.every((x) => x.layout.boxes.some((b) => JSON.stringify(b) === JSON.stringify(box))))
 }
 
+// ---- header image as a virtual first picture ----
+{
+  const main = {_type: 'image', asset: {_type: 'reference', _ref: 'image-hdrabc-800x600-jpg'}}
+  const lay = (boxes) => ({v: 1, latticeId: 'post', seed: 1, loose: 0, amount: 'some', inventory: {head: 0, text: 1, image: 2, video: 0, sketches: 0}, boxes, headerUnits: 6, heightUnits: 60, unplaced: {}})
+  const ib = (id, x) => ({kind: 'image', x, y: 6, w: 16, h: 20, layer: 0, cols: 1, id})
+  const tb = {kind: 'text', x: 0, y: 30, w: 52, h: 14, layer: 0, cols: 1, id: 't1'}
+  const two = lay([ib('b1', 0), ib('b2', 36), tb])
+  const textOnly = lay([tb])
+  const prose = [blk('p', words(100))]
+  const withH = L.withHeader(prose, main, 'The title')
+  check('header: withHeader puts one first item keyed header', Array.isArray(withH) && withH.length === 2 && withH[0]._key === 'header' && withH[0]._header === true && withH[0]._type === 'image' && withH[0].alt === 'The title' && withH[0].asset._ref === main.asset._ref)
+  check('header: the header counts as a picture', L.postInventory(withH).inventory.image === 1)
+  check('header: an image with no asset adds nothing', L.withHeader(prose, {_type: 'image'}) === prose && L.withHeader(prose, null) === prose && L.withHeader(prose, undefined) === prose)
+  check('header: a layout with no picture box leaves the body alone', L.withHeader(prose, main, 'T', textOnly) === prose)
+  check('header: hasPictureBox', L.hasPictureBox(two) === true && L.hasPictureBox(textOnly) === false)
+  const body2 = L.withHeader([img('a')], main, 'T')
+  const keyAt = (cells, id) => cells.find((c) => two.boxes[c.index].id === id)?.piece.items[0]?._key
+  const placed = L.postCells(two, body2)
+  check('header: it takes the first picture box, the body picture the second', keyAt(placed.cells, 'b1') === 'header' && keyAt(placed.cells, 'b2') === 'a')
+  const swapped = {...two, pins: {header: 'b2'}}
+  const sw = L.postCells(swapped, body2)
+  check('header: pinned to the second box it swaps with the body picture', keyAt(sw.cells, 'b2') === 'header' && keyAt(sw.cells, 'b1') === 'a' && L.pinTakes(swapped, body2, 'header') === true)
+  let threw = false
+  let ghost
+  try { ghost = L.postCells({...two, pins: {header: 'b2'}}, [img('a')]) } catch { threw = true }
+  check('header: a pin on a header that is gone is ignored without error', !threw && keyAt(ghost.cells, 'b1') === 'a')
+  const setLayout = lay([{kind: 'sketches', x: 0, y: 6, w: 52, h: 30, layer: 0, cols: 1, id: 's1', set: 'grid', tiles: 2}, ib('b1', 0)])
+  const sets = L.postCells(setLayout, L.withHeader([img('a'), img('b')], main, 'T'))
+  const setCell = sets.cells.find((c) => c.piece.kind === 'set')
+  check('header: it never joins a set', !!setCell && setCell.piece.items.map((i) => i._key).join() === 'a,b' && sets.cells.some((c) => c.piece.items[0]?._key === 'header'))
+}
+
 console.log(failures ? `\n${failures} failed` : '\nall passed')
 process.exit(failures ? 1 : 0)

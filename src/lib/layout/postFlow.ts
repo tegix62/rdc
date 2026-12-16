@@ -35,6 +35,24 @@ export function postPieces(body: unknown): Piece[] {
   return out
 }
 
+/** True if the layout has a box a picture can go in (an image or a video box). */
+export function hasPictureBox(layout: Layout): boolean {
+  return layout.boxes.some((b) => b.kind === 'image' || b.kind === 'video')
+}
+
+/**
+ * A post's header image (mainImage), as the first picture of the body: the layout's picture boxes take it like any
+ * other picture, so counting, placing, pinning (key 'header') and dragging need nothing of their own. A layout with
+ * no picture box is passed so the header stays a banner instead of falling below the grid; so is an image with no file.
+ */
+export function withHeader(body: unknown, mainImage: unknown, alt?: string, layout?: Layout | null): unknown {
+  const ref = (mainImage as {asset?: {_ref?: unknown}} | null | undefined)?.asset?._ref
+  if (typeof ref !== 'string' || !ref) return body
+  if (layout && !hasPictureBox(layout)) return body
+  const header = {...(mainImage as object), _type: 'image', _key: 'header', _header: true, ...(alt !== undefined ? {alt} : {})}
+  return [header, ...(Array.isArray(body) ? body : [])]
+}
+
 export function parsePostLayout(spec: unknown): Layout | null {
   if (typeof spec !== 'string' || !spec) return null
   try { return parseLayout(spec) } catch { return null }
@@ -205,7 +223,7 @@ function takeSets(body: unknown, media: Piece[], setBoxes: Box[], pins: Record<s
   const runs: Piece[][] = []
   let run: Piece[] | null = null
   for (const item of body) {
-    const piece = item && typeof item === 'object' && item._type === 'image' && !pinned(item) ? byItem.get(item) : undefined
+    const piece = item && typeof item === 'object' && item._type === 'image' && !item._header && !pinned(item) ? byItem.get(item) : undefined
     if (!piece) { run = null; continue }
     if (!run) { run = []; runs.push(run) }
     run.push(piece)

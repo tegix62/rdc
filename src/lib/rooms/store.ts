@@ -218,6 +218,32 @@ export async function findPersonByEmail(db: D1Like, roomId: number, email: strin
     .first<any>();
 }
 
+/*
+  How often "email me my link" may email anyone, kept in room_settings (no table of its own): a person's link at most
+  once an hour and three times a day, and no more than 20 across all rooms in a day, so a stranger who knows a client's
+  address cannot fill their inbox, or run up the email bill, by asking over and over.
+*/
+export const LINK_MAIL_GAP_MS = 60 * 60 * 1000;
+export const LINK_MAIL_PER_DAY = 3;
+export const LINK_MAIL_ALL_PER_DAY = 20;
+export async function takeLinkMailSlot(db: D1Like, personId: number, now: string): Promise<boolean> {
+  const t = Date.parse(now);
+  const recent = async (key: string): Promise<number[]> => {
+    try {
+      return (JSON.parse((await getSetting(db, key)) || '[]') as number[]).filter((x) => Number.isFinite(x) && t - x < 24 * 3600_000);
+    } catch {
+      return [];
+    }
+  };
+  const mine = await recent(`link-mail:${personId}`);
+  const all = await recent('link-mail:all');
+  if (mine.length >= LINK_MAIL_PER_DAY || all.length >= LINK_MAIL_ALL_PER_DAY) return false;
+  if (mine.length && t - Math.max(...mine) < LINK_MAIL_GAP_MS) return false;
+  await putSetting(db, `link-mail:${personId}`, JSON.stringify([...mine, t]));
+  await putSetting(db, 'link-mail:all', JSON.stringify([...all, t]));
+  return true;
+}
+
 export const markLinkEmailed = (db: D1Like, personId: number, now: string) =>
   db.prepare('UPDATE room_people SET link_emailed_at = ? WHERE id = ?').bind(now, personId).run();
 

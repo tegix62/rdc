@@ -106,10 +106,9 @@ const PLACEHOLDER =
   "EMAIL ME MY LINK". A client who opens the room somewhere new (another device, an in-app browser with its own
   cookies) has no cookie and sees this instead of a dead end. It is the same page for every valid-looking address,
   room or no room, and the answer never says whether the email matched, so it reveals nothing. The link goes only to
-  the address Chris entered for that person, at most once every ten minutes. Needs ROOMS_LINK_SECRET (the link is the
+  the address Chris entered for that person, at most once an hour, three a day (S.takeLinkMailSlot). Needs ROOMS_LINK_SECRET (the link is the
   same every time) and the Resend settings; without them it quietly sends nothing.
 */
-const LINK_COOLDOWN_MS = 10 * 60 * 1000;
 const SIGN_IN_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Your room link</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#fff;color:#111}main{max-width:26rem;padding:2rem}h1{font-size:1.4rem;margin:0 0 .5rem}p{margin:.5rem 0 1rem}input{font:inherit;padding:.6rem;width:100%;box-sizing:border-box;border:1px solid #999;border-radius:4px}button{font:inherit;margin-top:.75rem;padding:.6rem 1rem;border:0;border-radius:4px;background:#111;color:#fff;cursor:pointer}</style></head>
 <body><main><h1>This link didn't open the room.</h1><p>Type the email address Chris has for you and we'll send your link again.</p>
@@ -124,7 +123,7 @@ async function emailLink(deps: ClientDeps, slug: string, email: string): Promise
   if (!room || effectiveStatus(room, deps.now) === 'off') return;
   const person = await S.findPersonByEmail(deps.db, room.id, email);
   if (!person || !person.email) return;
-  if (person.link_emailed_at && Date.parse(deps.now) - Date.parse(person.link_emailed_at) < LINK_COOLDOWN_MS) return;
+  if (!(await S.takeLinkMailSlot(deps.db, person.id, deps.now))) return;
   await S.markLinkEmailed(deps.db, person.id, deps.now);
   // Their permanent link. A person made before the secret existed has a random one; this gives them the permanent one.
   const token = await derivedToken(secret, person.id, person.link_version);

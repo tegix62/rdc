@@ -99,8 +99,7 @@ refuses any other Access login, even if the Access policy is widened later. Case
 
 A client who opens their room somewhere new (another device, Gmail's built-in browser) used to hit a dead end. Now
 the page asks for their email and sends their link again. It needs `ROOMS_LINK_SECRET` (above) and the email settings
-in step 5, and it only emails the address you entered under **People** for that person, at most once every ten
-minutes. The reply is the same whether or not the address matched. Run this once on an existing database:
+in step 5, and it only emails the address you entered under **People** for that person, at most once an hour and three times a day (and 20 a day across all rooms), so nobody can use the page to spam a client. The reply is the same whether or not the address matched. Run this once on an existing database:
 
 ```
 npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms-2026-12-15-link-email.sql

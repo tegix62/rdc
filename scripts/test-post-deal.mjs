@@ -165,5 +165,15 @@ check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).e
   check('deal: postTextChars counts visible characters only', L.postTextChars([blk('a', 'abc def'), blk('b', 'ab\u200Bcd'), img('x')]) === 11 && L.postTextChars(null) === 0)
 }
 
+// ---- the counts line ----
+{
+  const main = {_type: 'image', asset: {_type: 'reference', _ref: 'image-hdrabc-800x600-jpg'}}
+  const text1299 = [blk('a', words(1299))]
+  check('line: a header image is named', L.countsLine(L.withHeader(text1299, main, 'T')) === '1 picture (header image), 0 in the body, 1299 words', L.countsLine(L.withHeader(text1299, main, 'T')))
+  check('line: a header and body pictures', L.countsLine(L.withHeader([blk('a', words(431)), img('p'), img('q')], main, 'T')) === '3 pictures (header image, 2 in the body), 431 words', L.countsLine(L.withHeader([blk('a', words(431)), img('p'), img('q')], main, 'T')))
+  check('line: no header keeps the old wording', L.countsLine([blk('a', words(431)), img('p'), img('q'), emb('e')]) === '2 pictures, 1 video, 431 words', L.countsLine([blk('a', words(431)), img('p'), img('q'), emb('e')]))
+  check('line: a header and a video', L.countsLine(L.withHeader([blk('a', words(10)), emb('e')], main, 'T')) === '1 picture (header image), 0 in the body, 1 video, 10 words', L.countsLine(L.withHeader([blk('a', words(10)), emb('e')], main, 'T')))
+}
+
 console.log(failures ? `\n${failures} failed` : '\nall passed')
 process.exit(failures ? 1 : 0)

@@ -29,8 +29,12 @@ export function countsChanged(layout: Layout | null, body: unknown): string | nu
   return null
 }
 
-/** What a deal reads from the post, for the line above the candidates. */
+/** What a deal reads from the post, for the line above the candidates; a header image is named, as it is not in the body. */
 export function countsLine(body: unknown): string {
   const {inventory: i, words} = postInventory(body)
-  return [plural(i.image, 'picture'), ...(i.video ? [plural(i.video, 'video')] : []), plural(words, 'word')].join(', ')
+  const header = Array.isArray(body) && body.some((b: any) => b?._header === true)
+  const pictures = header
+    ? i.image > 1 ? `${plural(i.image, 'picture')} (header image, ${i.image - 1} in the body)` : `${plural(i.image, 'picture')} (header image), 0 in the body`
+    : plural(i.image, 'picture')
+  return [pictures, ...(i.video ? [plural(i.video, 'video')] : []), plural(words, 'word')].join(', ')
 }

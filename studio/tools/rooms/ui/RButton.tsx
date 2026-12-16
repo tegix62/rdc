@@ -1,0 +1,52 @@
+/*
+  The phone shell's button: a plain <button> (no Sanity UI, which paints badly on iOS Safari).
+  States come from buttonStyle. A disabled button always says why, in a line under it.
+  Busy keeps the label and draws a 4px bar along the bottom edge.
+*/
+import {useState, type ButtonHTMLAttributes, type ReactNode} from 'react'
+import {buttonStyle, type BtnState, type Variant} from './states.ts'
+import {COLOR, FONT} from './tokens.ts'
+
+/** Keyboard focus ring (the site's: 2px navy, offset 2). Added once, to the tool's stylesheet. */
+export const R_CSS = `[data-rbutton]:focus-visible{outline:2px solid ${COLOR.navy};outline-offset:2px}`
+
+type Props = {
+  variant?: Variant
+  busy?: boolean
+  /** how far the bar has filled, 0 to 1 (a busy button with no number shows half) */
+  progress?: number
+  /** disables the button and says why, under it */
+  disabledReason?: string
+  /** the second tap of a removal: draws the alert look */
+  confirm?: boolean
+  children: ReactNode
+} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>
+
+export function RButton({variant = 'secondary', busy, progress, disabledReason, confirm, children, style, disabled, ...rest}: Props) {
+  const [pressed, setPressed] = useState(false)
+  const off = !!disabledReason || !!disabled
+  const state: BtnState = off ? 'disabled' : confirm ? 'confirm' : busy ? 'busy' : pressed ? 'pressed' : 'rest'
+  const btn = (
+    <button
+      type="button"
+      data-rbutton={variant}
+      data-state={state}
+      {...rest}
+      disabled={off}
+      onPointerDown={() => setPressed(true)}
+      onPointerUp={() => setPressed(false)}
+      onPointerLeave={() => setPressed(false)}
+      style={{...buttonStyle(variant, state), ...style}}
+    >
+      {children}
+      {busy && <span data-bar aria-hidden="true" style={{position: 'absolute', left: 0, bottom: 0, height: 4, width: `${Math.round((progress ?? 0.5) * 100)}%`, background: variant === 'primary' ? COLOR.white : COLOR.ink}} />}
+    </button>
+  )
+  if (!disabledReason) return btn
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 6}}>
+      {btn}
+      <span data-rbutton-reason style={{fontFamily: FONT.body, fontSize: 13, lineHeight: '18px', color: COLOR.ink}}>{disabledReason}</span>
+    </div>
+  )
+}

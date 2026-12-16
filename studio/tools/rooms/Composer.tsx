@@ -9,7 +9,7 @@
   it wait, shown in the preview, until "Publish changes".
 */
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
-import {BAR_H, isNarrow, useNarrow} from './narrow'
+import {isNarrow, useNarrow} from './narrow'
 import {Box, Button, Flex, Select, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {defaultOrder, parseBlocks, REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
@@ -26,6 +26,10 @@ import {movePage, pageBlockIds} from '../../../src/lib/rooms/deck/movePage'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import type {DeckSettings, Layout} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
+import {PhoneBlockList} from './PhoneBlockList'
+import {COPY} from './ui/copy'
+import {RButton, R_CSS} from './ui/RButton'
+import {FONT} from './ui/tokens'
 import {Preview, type HandEdit} from './Preview'
 import {HandEditor, blockLabel} from './HandEditor'
 import {BlockWording, NoteFields, Typed} from './BlockWording'
@@ -217,13 +221,14 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const phase = full.phases.find((p) => p.id === upd.phase_id)
   const info = (b: BlockSpec) => ({summary: summary(b, me, ctx.room), empty: isEmpty(b, me, ctx.room)})
 
-  const addBlock = (type: BlockType) => {
+  const addBlock = (type: BlockType): string => {
     // a block already in the order but with nothing to show is brought into the list, not added twice
     const there = blocks.find((x) => x.type === type && !REPEATABLE.includes(type))
-    if (there) return setFresh(there.id)
+    if (there) { setFresh(there.id); return there.id }
     const b = newBlock(blocks, type)
     setBlocks([...blocks, b])
     setFresh(b.id)
+    return b.id
   }
   // Sketches dropped in must show on the page with nothing more to do: bring in a Sketches block if the order has none,
   // and turn off "the mood board is this update's set" (it hides the sketches)
@@ -233,10 +238,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     if (d.setSource === 'board') patch.setSource = 'items'
     if (Object.keys(patch).length) await commit(patch)
   }
-  const removeBlock = async (b: BlockSpec) => {
+  const removeBlock = async (b: BlockSpec, confirmed = false) => {
     const n = holds(b, me, ctx.room)
     const what = b.type === 'note' ? 'This note’s words are deleted with it.' : n ? `${summary(b, me, ctx.room) || BLOCK_NAME[b.type]} will not be shown to the client.` : ''
-    if (what && !(await sure(`Remove “${BLOCK_NAME[b.type]}”? ${what}`, 'Remove'))) return
+    if (what && !confirmed && !(await sure(`Remove “${BLOCK_NAME[b.type]}”? ${what}`, 'Remove'))) return
     setBlocks(blocks.filter((x) => x.id !== b.id))
     if (open === b.id) setOpen(null)
   }
@@ -443,17 +448,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     : null
 
   return (
-    <Flex data-composer direction={narrow ? 'column' : 'row'} style={{minHeight: '100%'}} align="stretch">
-      {narrow && (
-        <Flex data-pane-tabs style={{position: 'sticky', top: BAR_H, zIndex: 4, background: '#fff', borderBottom: '1px solid #1a1a1a'}}>
-          {(['form', 'preview'] as const).map((k) => (
-            <button key={k} type="button" aria-pressed={pane === k} onClick={() => setPane(k)}
-              style={{all: 'unset', flex: 1, textAlign: 'center', padding: '10px 0', cursor: 'pointer', font: '600 14px system-ui, sans-serif', background: pane === k ? '#1a1a1a' : '#fff', color: pane === k ? '#fff' : '#1a1a1a'}}>
-              {k === 'form' ? 'Edit' : 'Preview'}
-            </button>
-          ))}
-        </Flex>
-      )}
+    <Flex data-composer direction={narrow ? 'column' : 'row'} style={narrow ? {flex: '1 0 auto'} : {minHeight: '100%'}} align="stretch">
       {/* the form */}
       {/* the form scrolls on its own, so Send stays at its foot */}
       {/* On a phone only the open pane is on the page: a hidden Preview (its frames and all) left the Edit pane's top unpainted in iOS Safari. */}
@@ -476,8 +471,12 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             </Select>
           </Section>
 
-          <BlockList blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock}
-            body={(b) => <BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} />} />
+          {/* a phone gets one tidy row per block, one open at a time; desktop keeps the full list */}
+          {(() => {
+            const List = narrow ? PhoneBlockList : BlockList
+            return <List blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock}
+              body={(b) => <BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} />} />
+          })()}
 
           <Section title="More" fold>
             <Typed label="Date shown" value={d.dateLabel} onCommit={(v) => commit({dateLabel: v})} placeholder="Filled in when you send" />
@@ -517,7 +516,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             }} />
         )}
         {/* the footer: what sending does, always in view */}
-        <Flex data-send align="center" gap={3} padding={3} style={{position: 'sticky', bottom: 0, flex: 'none', zIndex: 3, background: published && dirty ? '#fff8e1' : '#fff', borderTop: '1px solid #1a1a1a'}}>
+        {!narrow && <Flex data-send align="center" gap={3} padding={3} style={{position: 'sticky', bottom: 0, flex: 'none', zIndex: 3, background: published && dirty ? '#fff8e1' : '#fff', borderTop: '1px solid #1a1a1a'}}>
           <Box flex={1}>
             <Text size={1}>
               {published ? (dirty ? 'Sent. Your changes show only here until you send them.' : `Sent ${upd.date_label ?? ''}`.trim()) : 'A draft. The client can’t see it yet.'}
@@ -526,7 +525,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           {(!published || dirty) && (
             <Button tone="primary" text={published ? 'Send changes' : 'Send to client'} onClick={publish} style={{borderBottom: '4px solid #001c5e'}} />
           )}
-        </Flex>
+        </Flex>}
       </Box>
       )}
 
@@ -591,6 +590,26 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Box>
         )}
       </Box>
+      )}
+
+      {/* On a phone the bar is at the foot of the screen in both panes: Edit | Preview, and Send. It is data-send too, as the desktop footer is. */}
+      {narrow && (
+        <Flex data-phone-bar data-send align="center" gap={3} style={{position: 'sticky', bottom: 0, zIndex: 4, flex: 'none', marginTop: 'auto', background: '#fff', padding: '8px 12px 14px'}}>
+          <style>{R_CSS}</style>
+          <Flex data-pane-tabs flex="none">
+            {(['form', 'preview'] as const).map((k) => (
+              <button key={k} type="button" data-rfocus aria-pressed={pane === k} onClick={() => setPane(k)}
+                style={{all: 'unset', boxSizing: 'border-box', height: 48, padding: '0 18px', display: 'flex', alignItems: 'center', cursor: 'pointer', font: `600 15px ${FONT.head}`, border: '1px solid #1a1a1a', borderLeftWidth: k === 'preview' ? 0 : 1, background: pane === k ? '#1a1a1a' : '#fff', color: pane === k ? '#fff' : '#1a1a1a'}}>
+                {k === 'form' ? COPY.bar.edit : COPY.bar.preview}
+              </button>
+            ))}
+          </Flex>
+          {(!published || dirty) ? (
+            <RButton variant="primary" style={{flex: 1}} onClick={publish}>{published ? COPY.bar.sendChanges : COPY.bar.send}</RButton>
+          ) : (
+            <Box flex={1}><span style={{fontFamily: FONT.body, fontSize: 14, color: '#1a1a1a'}}>{`${COPY.bar.sent} ${upd.date_label ?? ''}`.trim()}</span></Box>
+          )}
+        </Flex>
       )}
     </Flex>
   )

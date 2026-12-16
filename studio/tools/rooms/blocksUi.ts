@@ -116,3 +116,16 @@ export function withSketchesBlock(blocks: BlockSpec[]): BlockSpec[] {
 
 /** What a word is called in a form: Chris's name for it, else the key spelled out ("tellMe" -> "Tell me"). */
 export const fieldName = (key: string) => FIELD_NAME[key] ?? key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())
+
+/**
+ * The running order after moving block `id` to the place of the row at index `to`. The cover (index 0) never moves and
+ * nothing goes above it. Returns the same array when nothing changes, so a caller can skip the save.
+ */
+export function moveBlock(blocks: BlockSpec[], id: string, to: number): BlockSpec[] {
+  const from = blocks.findIndex((b) => b.id === id)
+  if (from < 1 || to < 0) return blocks
+  const next = [...blocks]
+  const [b] = next.splice(from, 1)
+  next.splice(Math.max(1, to), 0, b)
+  return next.some((x, i) => x !== blocks[i]) ? next : blocks
+}

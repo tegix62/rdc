@@ -21,6 +21,7 @@ import {DEFAULT_DISCLAIMER} from '../lib/roomsWatermark'
 import type {Env} from './rooms/Composer'
 import {RoomScreen} from './rooms/RoomScreen'
 import {BAR_H, useNarrow} from './rooms/narrow'
+import {PhoneHome} from './rooms/PhoneHome'
 
 const SITE = 'https://rumeaudesign.co'
 // On rumeaudesign.co itself (the standalone page, studio/standalone/rooms-admin.tsx) the calls are same-site, so Safari sends the Access cookie.
@@ -218,7 +219,13 @@ function RoomsTool() {
       <SavedToast />
       <AskHost />
       {/* On a phone the list and the room are two screens: the list until something is open, then the room with a way back. */}
-      {(!narrow || !inRoom) && <Card borderRight={!narrow} style={{width: narrow ? '100%' : 220, flex: narrow ? 1 : 'none', overflow: narrow ? 'visible' : 'auto'}}>
+      {narrow && !inRoom && (
+        <Box flex={1} style={{minWidth: 0}}>
+          <PhoneHome rooms={rooms} onNew={() => setCreating(true)} onSettings={() => { setShowSettings(true); setCreating(false) }}
+            onOpen={(id) => { setSelected(id); setCreating(false); setShowSettings(false) }} />
+        </Box>
+      )}
+      {!narrow && <Card borderRight style={{width: 220, flex: 'none', overflow: 'auto'}}>
         <Flex align="center" justify="space-between" paddingX={3} paddingY={2}>
           <Label size={1} muted>Rooms</Label>
           <Button fontSize={1} padding={2} mode="ghost" text="New room" onClick={() => setCreating(true)} />

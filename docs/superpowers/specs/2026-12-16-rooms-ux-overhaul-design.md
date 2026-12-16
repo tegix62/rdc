@@ -1,7 +1,8 @@
 # Rooms UX overhaul: phone first, one system with desktop (design)
 
-Status: DESIGN ONLY. Nothing in sections 3 to 10 is built. The phone support that is
-built and live is listed in section 2. Mockup sources: `rooms-ux-mockups/` (README there
+Status: MOSTLY DESIGN. Slice 1 of section 10 (phone shell) is BUILT on a branch and NOT yet
+verified on a real iPhone (see section 2). Everything else in sections 3 to 10 is design only.
+The phone support that is built and live is listed in section 2. Mockup sources: `rooms-ux-mockups/` (README there
 lists every board). Live copy: https://claude.ai/artifact/FAnVrD8YLzjiHp3ChYkuzf
 
 This file exists so a new chat can pick the work up cold. If you are that chat: read
@@ -35,6 +36,18 @@ Merged to main and deployed (PRs up to #104):
 - Standalone first-party page `https://rumeaudesign.co/rooms-admin/` (Safari ITP blocks the
   Access cookie inside the sanity.studio iframe). Built by `node scripts/build-rooms-admin.mjs`
   into `public/rooms-admin/` and COMMITTED: rebuild after any Rooms tool or StudioLook change.
+- SLICE 1 (built 2026-12-16 on branch claude/affectionate-newton-747g7b, plan
+  docs/superpowers/plans/2026-12-16-rooms-phone-shell-slice-1.md; NOT merged to main at the time of
+  writing; NOT verified on iOS Safari, only in Chromium at 390 and 360px): shared tokens, button states
+  and the single copy file (`studio/tools/rooms/ui/`: tokens.ts, states.ts, copy.ts, Icon, RButton, RTag);
+  `PhoneBlockList` (one block row open at a time, two-tap Remove, Add opens the new block); a phone bottom
+  bar with Edit | Preview and Send in both panes (Composer narrow branch); `PhoneHome` (rooms grouped
+  Active / Pitches / Closed, big New room button). Desktop is unchanged and its tests pass. Pure tests:
+  `scripts/test-rooms-ui.mjs`; browser tests: `scripts/test-rooms-phone-ui.mjs`.
+  NOT in slice 1: the room header (still the old wrapped tab strip on phone), Settings, People, due-date
+  grouping on Home (needs cadence data), per-row status tags, desktop restyle, and Undo after a removal
+  (section 3 asks for it; on phone the second tap of Remove is the confirmation and a tap within 400ms of
+  arming is ignored as a double tap, so for now a removed note's words are gone).
 - Existing features this design builds on: scope paste (`PasteScope`), Contract link (per
   person) and Payment link (docs/rooms-setup.md), blocks, sets, Shuffle / Try another layout /
   Keep this layout, hand-made pages, upload queue (`studio/tools/rooms/upload.ts`).

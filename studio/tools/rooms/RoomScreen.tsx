@@ -4,6 +4,7 @@
   the selected update below (the composer), and the room-wide things in a
   drawer along the bottom. A room opens on its draft, else its latest update.
 */
+import {isNarrow} from './narrow'
 import {useCallback, useEffect, useState} from 'react'
 import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
@@ -182,7 +183,8 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
         </button>
       </>} />
 
-      <Box flex={1}>
+      {/* on a phone the composer fills what is left of the screen, so its bottom bar sits at the foot of the screen even when the form is short */}
+      <Box flex={1} style={isNarrow() ? {display: 'flex', flexDirection: 'column'} : undefined}>
         {selected != null && <Composer key={selected} env={env} roomId={id} updateId={selected} onChanged={() => { reload() }} />}
       </Box>
 

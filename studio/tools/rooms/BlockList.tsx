@@ -8,9 +8,9 @@ import {useState, type ReactNode} from 'react'
 import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import {REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {PopMenu} from './PopMenu'
-import {ADDABLE, BLOCK_NAME} from './blocksUi'
+import {ADDABLE, BLOCK_NAME, moveBlock} from './blocksUi'
 
-type Props = {
+export type Props = {
   blocks: BlockSpec[]
   /** the one block open to its content, if any */
   open: string | null
@@ -18,8 +18,10 @@ type Props = {
   /** per block: how it reads in the list, and whether it would be left out */
   info: (b: BlockSpec) => {summary: string; empty: boolean}
   onChange: (next: BlockSpec[]) => void
-  onAdd: (type: BlockType) => void
-  onRemove: (b: BlockSpec) => void
+  /** returns the id of the block that is now in the list (new, or one that was in the order but hidden) */
+  onAdd: (type: BlockType) => string | void
+  /** `confirmed`: the caller already asked (the phone's second tap), so do not ask again */
+  onRemove: (b: BlockSpec, confirmed?: boolean) => void
   /** the block's own editor, always on show under its row (words, sketches, questions...) */
   inline?: (b: BlockSpec) => ReactNode
   /** the block's bar was clicked (not one of its buttons): the page it is on should be shown */
@@ -34,12 +36,8 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
   const [dragging, setDragging] = useState<string | null>(null)
 
   const move = (id: string, to: number) => {
-    const from = blocks.findIndex((b) => b.id === id)
-    if (from < 1 || to < 0) return
-    const next = [...blocks]
-    const [b] = next.splice(from, 1)
-    next.splice(Math.max(1, to), 0, b)
-    if (next.some((x, i) => x !== blocks[i])) onChange(next)
+    const next = moveBlock(blocks, id, to)
+    if (next !== blocks) onChange(next)
   }
   const drop = (overId: string) => {
     if (!dragging || dragging === overId) return

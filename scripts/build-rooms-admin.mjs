@@ -12,6 +12,7 @@
 */
 import {build} from 'esbuild'
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 
@@ -47,6 +48,8 @@ await build({
   logLevel: 'warning',
 })
 
+// app.js is served with a four-hour browser cache, so index.html (never cached) names it by content: a new build is a new address.
+const version = createHash('sha256').update(readFileSync(path.join(outDir, 'app.js'))).digest('hex').slice(0, 10)
 const css = readFileSync(path.join(studioMods, '@sanity/ui/dist/styles.css'), 'utf8')
 mkdirSync(outDir, {recursive: true})
 writeFileSync(
@@ -68,7 +71,7 @@ ${css}
 </head>
 <body>
 <div id="root"></div>
-<script src="app.js"></script>
+<script src="app.js?v=${version}"></script>
 </body>
 </html>
 `,

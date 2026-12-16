@@ -67,7 +67,9 @@
   on paper.
 */
 .pf-btn {
-  padding: 0.375rem 0.875rem;
+  /* Smaller by box, not by type: the two-size scale holds, so the control
+     shrinks through padding and tracking instead of a third font size. */
+  padding: 0.1875rem 0.625rem;
   border: 1px solid var(--color-navy);
   background: transparent;
   color: var(--color-navy);
@@ -317,8 +319,9 @@
   */
   .pf-btn {
     min-height: 2.5rem;
-    padding: 0.375rem 0.375rem;
-    font-size: 0.6875rem;
+    padding: 0.25rem 0.375rem;
+    font-size: var(--t-base);
+    letter-spacing: 0;
   }
 
   .pf-group--filters .pf-btn {
@@ -332,9 +335,9 @@
 
 @media (max-width: 30rem) {
   .pf-btn {
-    padding: 0.3125rem 0.5rem;
-    font-size: 0.625rem;
-    letter-spacing: var(--label-track);
+    padding: 0.25rem 0.25rem;
+    font-size: var(--t-base);
+    letter-spacing: 0;
   }
 }
 
@@ -1268,7 +1271,7 @@
   justify-content: space-between;
   gap: var(--space-1);
   margin: var(--pf-jump-gap, 0.625rem) 0 0;
-  padding: 0.5rem 0.625rem;
+  padding: 0.3125rem 0.5rem;
   box-sizing: border-box;
   background: var(--color-navy);
   color: var(--color-white);
@@ -1276,8 +1279,9 @@
   font-family: var(--font-heading);
   font-size: var(--t-base);
   line-height: var(--lh-tight);
-  letter-spacing: var(--label-track);
-  text-transform: uppercase;
+  /* Names, not shouting: capitals plus tracking made every title ~35% wider
+     and that is what pushed full names into ellipses. */
+  letter-spacing: 0;
 }
 
 .pf-item.is-expanded .pf-item__jump:hover,
@@ -1302,7 +1306,7 @@
 */
 .pf-item__jump-label {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
   /*

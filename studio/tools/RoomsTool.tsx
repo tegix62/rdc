@@ -188,11 +188,11 @@ function RoomsTool() {
         <Stack gap={3} style={{maxWidth: 520}}>
           <Text weight="semibold">Sign in to use Rooms</Text>
           <Text size={1} muted>
-            Rooms are kept on Cloudflare, behind your Cloudflare Access login. Open the sign-in link, sign in, then come back and retry. If it keeps
+            Rooms are kept on Cloudflare, behind your Cloudflare Access login. Press Sign in, log in with Cloudflare, and you land straight back here. If it keeps
             failing, the Access setup in docs/rooms-setup.md (step 4) isn&rsquo;t finished.
           </Text>
           <Flex gap={2}>
-            <Button as="a" href={`${API}/rooms`} target="_blank" rel="noopener" text="Sign in (opens a tab)" tone="primary" />
+            <Button as="a" href={`${API}/signed-in?to=${encodeURIComponent(window.location.origin)}`} text="Sign in" tone="primary" />
             <Button mode="ghost" text="Retry" onClick={loadRooms} />
           </Flex>
         </Stack>

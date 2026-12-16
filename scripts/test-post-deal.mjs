@@ -7,6 +7,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {createHash} from 'node:crypto'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 let failures = 0
@@ -144,6 +145,24 @@ check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).e
   const txt = lay([{kind: 'text', x: 0, y: 6, w: 52, h: 14, layer: 0, cols: 1}])
   check('page: the header is in the grid when the layout has a picture box', L.headerInGrid(pic) === true)
   check('page: the banner stays with no layout or a text-only layout', L.headerInGrid(null) === false && L.headerInGrid(txt) === false)
+}
+
+// ---- deal overrides: counts, amount, Loose, real text ----
+{
+  const inv = L.postInventory(plain)
+  const sha = (v) => createHash('sha1').update(JSON.stringify(v)).digest('hex')
+  check('deal: a default deal is unchanged (golden)', sha(deal4(plain).map((c) => c.layout)) === "62893c7fdea80d0b9bbbcf31de79f0b87a6108dd", sha(deal4(plain).map((c) => c.layout)))
+  check('deal: explicit defaults equal no overrides', sha(deal4(plain, {inventory: inv.inventory, amount: inv.amount, loose: 0})) === sha(deal4(plain)))
+  const o = deal4(plain, {inventory: {head: 0, text: 2, image: 3, video: 0, sketches: 0}})
+  check('deal: an inventory override is what is dealt', o.every((c) => JSON.stringify(c.layout.inventory) === JSON.stringify({head: 0, text: 2, image: 3, video: 0, sketches: 0}) && c.layout.boxes.length === 5))
+  check('deal: loose is passed to the dealer', deal4(plain, {loose: 0.9}).every((c) => c.layout.loose === 0.9) && deal4(plain).every((c) => c.layout.loose === 0 && !c.layout.boxes.some((b) => b.off)))
+  check('deal: amount is passed to the dealer', deal4(plain, {amount: 'lots'}).every((c) => c.layout.amount === 'lots'))
+  const base = L.ensureIds(deal4(plain)[0].layout)
+  const held = base.boxes.find((b) => b.kind === 'image')
+  const pinned = L.pinItem(base, 'i1', held.id)
+  const more = L.dealCandidates(pinned, plain, lattice, measure, 9, {inventory: {head: 0, text: 3, image: 3, video: 0, sketches: 0}})
+  check('deal: held boxes stay and count against the overridden inventory', more.every((c) => c.layout.boxes.some((b) => JSON.stringify(b) === JSON.stringify(held)) && c.layout.boxes.filter((b) => b.kind === 'image').length === 3))
+  check('deal: postTextChars counts visible characters only', L.postTextChars([blk('a', 'abc def'), blk('b', 'ab\u200Bcd'), img('x')]) === 11 && L.postTextChars(null) === 0)
 }
 
 console.log(failures ? `\n${failures} failed` : '\nall passed')

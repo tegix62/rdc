@@ -1,6 +1,6 @@
 import {dealForPost, type Candidate} from '../../src/lib/layout/dealForPost'
 import {postInventory} from '../../src/lib/layout/postInventory'
-import type {Layout, Lattice, Measure} from '../../src/lib/layout/types'
+import type {Inventory, Layout, Lattice, Measure, TextAmount} from '../../src/lib/layout/types'
 import {bakeView, ensureIds} from './postLayoutOps'
 
 /*
@@ -8,12 +8,12 @@ import {bakeView, ensureIds} from './postLayoutOps'
   A re-deal holds the boxes the post has settled on (a pin, or locked), exactly where they are, and deals the
   rest of the post's counts around them. Mirror and flip are baked into the held boxes first, so they do not jump.
 */
-export function dealCandidates(layout: Layout | null, body: unknown, lattice: Lattice, measure: Measure, baseSeed: number): Candidate[] {
+export function dealCandidates(layout: Layout | null, body: unknown, lattice: Lattice, measure: Measure, baseSeed: number, opts: {inventory?: Inventory; amount?: TextAmount; loose?: number} = {}): Candidate[] {
   const base = layout ? ensureIds(bakeView(layout)) : null
   const keys = new Set((Array.isArray(body) ? body : []).flatMap((i: any) => (typeof i?._key === 'string' ? [i._key] : [])))
   const pinned = new Set(Object.entries(base?.pins ?? {}).flatMap(([k, id]) => (keys.has(k) ? [id] : []))) // a pin whose item left the post holds nothing
   const fixed = base ? base.boxes.filter((b) => b.locked || (b.id && pinned.has(b.id))) : []
-  return dealForPost({body, lattice, measure, baseSeed, fixed, pins: base?.pins, headerFloor: base?.headerUnits})
+  return dealForPost({body, lattice, measure, baseSeed, fixed, pins: base?.pins, headerFloor: fixed.length ? base?.headerUnits : 0, ...opts})
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`

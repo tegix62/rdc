@@ -143,12 +143,12 @@
  "deck:rail:cluster:2:10": "6d0e9d3c8d3ff60e24b34aef5a37a1221f03de28da6c8621f1e12830da7299c4",
  "deck:rail:cluster:2:11": "7a9dd5048d095c0ff90777c5711357e03cae7d529c1642609bd4f6c614eb7166",
  "deck:rail:cluster:2:12": "1b6b62afc29d6202b156e86f8c8041651e8ff6b3800546c3b1a794ee3de3c30f",
- "deck:room:six": "0e4b3b8128fcaee31405509fbd26544e2b800a750c5cba29c02b5fb09eaa9879",
- "deck:stored:six:0": "0f30d3764e099a6095da20a1703840eac626db5e2d9a8e47bd61235ae77ec0ea",
- "deck:stored:six:1": "7c1de38c54906f15146d61e1870a16866ab55ecf636d42fce57f7934efae9461",
- "deck:stored:six:2": "a42ff844f5394d2654c59671f43e95eb59b5c3b9ef254094ed7d336de16ce2fb",
- "deck:room:rail": "7b85cfd83f7373d389a535fed848ae2ef0065e052f48fea508bb4eb67feceb55",
- "deck:stored:rail:0": "28d96c7b5ecb2cc6de6a83b76cd3b3fc9d14febb0dbdfc446900bde2369dc3be",
- "deck:stored:rail:1": "2706782ac6dc626bec70e20a98d01b012f70b6e8960ceeb3414dc9f8978c140f",
- "deck:stored:rail:2": "00091cbcfb61a044b505caf5f09522c6b2e050aa47e1e03e722de3c378b97f2e"
+ "deck:room:six": "3ddb07f683a8fb1e12c6a79e09039f6b702d615863827a01c816bb703b3b749e",
+ "deck:stored:six:0": "b3c718dddba1d40f2d16cc1df31081712b3b9d60226b2f8f7eee97efa4341171",
+ "deck:stored:six:1": "cc575bfd9d4a17f764ef1ae9b1d2ad218bc1b6cd15f28e8678f2ecbce4f887dd",
+ "deck:stored:six:2": "592b38b584dc488c43de773c97aeb6eeccb6b9e1918fe59678cc2efae3599460",
+ "deck:room:rail": "7786d445e0e51b06ee1a3ab8add636f87c4c99b06d47d3f624243d39463e913a",
+ "deck:stored:rail:0": "6abb9033feac1199725b6f574a58f8802dfa22b21d1e099bb7493f3376952f23",
+ "deck:stored:rail:1": "aabd2bc0d34a633795dbc890b34ba4db9fe18c0d35887c53b5c7da6d8a4ac6b0",
+ "deck:stored:rail:2": "dc21fd7434519d8394bebbd3a04ed252081bf126d6e016deb03f07b188a60d5a"
 }

@@ -332,6 +332,9 @@ export function renderPages(pages: Page[], ctx: Ctx, opts: {inert?: boolean} = {
 
 // ---- the phone ---------------------------------------------------------------------------
 
+/** A label that breaks a long phone set into screenfuls: "16–30". */
+const rangeLabel = (ch: Tile[]) => `<p class="pl pr">${esc(ch[0].label)}–${esc(ch[ch.length - 1].label)}</p>`;
+
 function phoneSet(u: DeckUpdate, tiles: Tile[], variant: number, ctx: Ctx) {
   const head = `<p class="pl">${esc(tiles[0].label)}–${esc(tiles[tiles.length - 1].label)}<br><span class="dim">${L(ctx, 'tapToEnlarge')}</span></p>`;
   if (variant === 1) {
@@ -358,9 +361,10 @@ function phoneSet(u: DeckUpdate, tiles: Tile[], variant: number, ctx: Ctx) {
       r.width
         ? `<div class="grow lone">${tileHtml(tiles[r.items[0].i], ctx, 'pc', `width:${r3((r.width / 28) * 100)}%;aspect-ratio:${r3(r.items[0].ratio)}`)}</div>`
         : `<div class="grow">${r.items.map((it) => tileHtml(tiles[it.i], ctx, 'pc', `${r.even ? `flex:1;aspect-ratio:${r3(it.ratio)}` : `flex:${r3(it.ratio)};aspect-ratio:${r3(it.ratio)}`}`)).join('')}</div>`;
-    return `<div class="c6">${head}<div class="pset gather">${phoneRows(tiles).map(row).join('')}</div></div>`;
+    return `<div class="c6">${head}${chunk15(tiles).map((ch, k) => `${k ? rangeLabel(ch) : ''}<div class="pset gather">${phoneRows(ch).map((r) => row({...r, items: r.items.map((it) => ({...it, i: it.i + k * 15}))})).join('')}</div>`).join('')}</div>`;
   }
-  return `<div class="c6">${head}<div class="pset" style="grid-template-columns:repeat(${phoneSetColumns(tiles.length)},minmax(0,1fr))">${tiles.map((t) => tileHtml(t, ctx, 'cell', '')).join('')}</div></div>`;
+  const cols = phoneSetColumns(tiles.length);
+  return `<div class="c6">${head}${chunk15(tiles).map((ch, k) => `${k ? rangeLabel(ch) : ''}<div class="pset" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${ch.map((t) => tileHtml(t, ctx, 'cell', '')).join('')}</div>`).join('')}</div>`;
 }
 
 function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {

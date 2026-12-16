@@ -17,6 +17,19 @@ import {buildTheme} from '@sanity/ui/theme'
 import {roomsTool} from '../tools/RoomsTool'
 import {StudioLook} from '../components/StudioLook'
 
+/*
+  Two switches for finding out why a phone paints this page wrong, which can't be
+  reproduced off the phone: add them to the address.
+    ?plain    nothing sticks: the bars scroll with the page
+    ?outline  every box gets a red outline, so a box that is there but unpainted shows
+*/
+const flags = new URLSearchParams(window.location.search)
+const debugCss = [
+  flags.has('plain') && '[data-back-bar], [data-pane-tabs], [data-send] { position: static !important; }',
+  flags.has('outline') && '[data-rooms-root] * { outline: 1px solid rgba(255,0,0,.45) !important; }',
+].filter(Boolean).join('\n')
+if (debugCss) document.head.appendChild(Object.assign(document.createElement('style'), {textContent: debugCss}))
+
 const Tool = roomsTool.component as any
 const theme = buildTheme()
 

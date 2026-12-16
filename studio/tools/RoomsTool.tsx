@@ -66,7 +66,8 @@ const FEEL = `
 [data-rooms-root] button:not(:disabled) { cursor: pointer; }
 @media (hover: hover) { [data-rooms-root] button:not(:disabled):hover { box-shadow: inset 0 0 0 1px #1a1a1a !important; filter: brightness(.96) !important; } }
 /* iOS zooms the page when a field under 16px gets focus */
-@media (pointer: coarse) { [data-rooms-root] input, [data-rooms-root] textarea, [data-rooms-root] select { font-size: 16px !important; } }
+/* (not checkboxes and radios: WebKit sizes their box from the font size, and they swell over their labels) */
+@media (pointer: coarse) { [data-rooms-root] input:not([type=checkbox]):not([type=radio]), [data-rooms-root] textarea, [data-rooms-root] select { font-size: 16px !important; } }
 @media (pointer: coarse) { [data-rooms-root] button, [data-rooms-root] select, [data-rooms-root] summary[data-plain] { min-height: 40px; } }
 [data-rooms-root] button:not(:disabled):active { transform: translateY(1px) !important; filter: brightness(.9) !important; }
 [data-rooms-root] button:focus-visible { outline: 2px solid #002885; outline-offset: 1px; }
@@ -237,7 +238,7 @@ function RoomsTool() {
       </Card>}
       {(!narrow || inRoom) && <Box flex={1} style={{overflow: narrow ? 'visible' : 'auto', minWidth: 0}}>
         {narrow && (
-          <Card borderBottom padding={1} style={{position: 'sticky', top: 0, zIndex: 5, height: BAR_H, boxSizing: 'border-box'}}>
+          <Card data-back-bar borderBottom padding={1} style={{position: 'sticky', top: 0, zIndex: 5, height: BAR_H, boxSizing: 'border-box'}}>
             <Button fontSize={1} padding={2} mode="bleed" text="← Rooms" onClick={() => { setSelected(null); setCreating(false); setShowSettings(false) }} />
           </Card>
         )}

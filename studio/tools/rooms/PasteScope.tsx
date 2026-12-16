@@ -7,7 +7,8 @@
 */
 import {useState} from 'react'
 import {createPortal} from 'react-dom'
-import {Button, Card, Flex, Stack, Text, TextArea, TextInput} from '@sanity/ui'
+import {Button, Card, Flex, Stack, Text, TextInput} from '@sanity/ui'
+import {RoomsTextArea} from './RoomsTextArea'
 import type {Env} from './Composer'
 import {parseLooseDate} from '../../../src/lib/rooms/looseDate'
 import {splitScope, type ScopeDraft} from '../../../src/lib/rooms/scopePaste'
@@ -51,7 +52,7 @@ export function PasteScope({env, room, onClose, reload}: {env: Env; room: Record
     <Stack gap={2}>
       <Text size={1} weight="medium">{label}</Text>
       {key !== 'other' && now(current)}
-      <TextArea fontSize={1} rows={3} aria-label={label} value={fields[key]} onChange={(e) => { const v = e.currentTarget.value; setFields((f) => ({...f, [key]: v})) }} />
+      <RoomsTextArea fontSize={1} rows={3} aria-label={label} value={fields[key]} onChange={(e) => { const v = e.currentTarget.value; setFields((f) => ({...f, [key]: v})) }} />
     </Stack>
   )
 
@@ -63,7 +64,7 @@ export function PasteScope({env, room, onClose, reload}: {env: Env; room: Record
           <Stack gap={3}>
             <Text size={1} weight="semibold">Paste scope from contract</Text>
             <Text size={1} muted>Paste the scope section. You’ll see what it found and can change anything before it goes in the room. Prices and fees are kept out.</Text>
-            <TextArea fontSize={1} rows={10} aria-label="Contract scope" value={text} onChange={(e) => setText(e.currentTarget.value)} />
+            <RoomsTextArea fontSize={1} rows={10} aria-label="Contract scope" value={text} onChange={(e) => setText(e.currentTarget.value)} />
             <Flex gap={2} justify="flex-end">
               <Button fontSize={1} mode="ghost" text="Cancel" onClick={onClose} />
               <Button fontSize={1} tone="primary" text="Read it" disabled={!text.trim()} onClick={read} />
@@ -104,7 +105,7 @@ export function PasteScope({env, room, onClose, reload}: {env: Env; room: Record
             <Stack gap={2}>
               <Text size={1} weight="medium">Other notes</Text>
               <Text size={0} muted>Text it couldn’t place. Not saved; copy what you want somewhere first.</Text>
-              <TextArea fontSize={1} rows={3} aria-label="Other notes" value={fields.other} onChange={(e) => { const v = e.currentTarget.value; setFields((f) => ({...f, other: v})) }} />
+              <RoomsTextArea fontSize={1} rows={3} aria-label="Other notes" value={fields.other} onChange={(e) => { const v = e.currentTarget.value; setFields((f) => ({...f, other: v})) }} />
             </Stack>
             <Flex gap={2} justify="flex-end">
               <Button fontSize={1} mode="ghost" text="Cancel" onClick={onClose} disabled={busy} />

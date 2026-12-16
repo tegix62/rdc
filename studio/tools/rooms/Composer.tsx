@@ -9,6 +9,7 @@
   it wait, shown in the preview, until "Publish changes".
 */
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
+import {isNarrow, useNarrow} from './narrow'
 import {Box, Button, Flex, Select, Stack, Text, TextInput} from '@sanity/ui'
 import {defaultOrder, parseBlocks, REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {Choice} from '../ControlStrip'
@@ -92,7 +93,11 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const [open, setOpen] = useState<string | null>(null)
   /** a block just brought in with Add: shown even while it is still empty */
   const [fresh, setFresh] = useState<string | null>(null)
-  const [phone, setPhone] = useState(false)
+  const narrow = useNarrow()
+  /** on a phone: one pane at a time, the form or the preview */
+  const [pane, setPane] = useState<'form' | 'preview'>('form')
+  // a phone opens on the phone preview: the desktop deck would be a postage stamp
+  const [phone, setPhone] = useState(isNarrow)
   /** the shape the desktop deck is drawn in: 'wide' is 16:9, 'standard' is 3:2 (taller rows); hand edits are made on 16:9 */
   const [fmt, setFmt] = useState<'wide' | 'standard'>('wide')
   const [lines, setLines] = useState(false)
@@ -437,10 +442,23 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     : null
 
   return (
-    <Flex data-composer style={{minHeight: '100%'}} align="stretch">
+    <Flex data-composer direction={narrow ? 'column' : 'row'} style={{minHeight: '100%'}} align="stretch">
+      {narrow && (
+        <Flex data-pane-tabs style={{position: 'sticky', top: 0, zIndex: 4, background: '#fff', borderBottom: '1px solid #1a1a1a'}}>
+          {(['form', 'preview'] as const).map((k) => (
+            <button key={k} type="button" aria-pressed={pane === k} onClick={() => setPane(k)}
+              style={{all: 'unset', flex: 1, textAlign: 'center', padding: '10px 0', cursor: 'pointer', font: '600 14px system-ui, sans-serif', background: pane === k ? '#1a1a1a' : '#fff', color: pane === k ? '#fff' : '#1a1a1a'}}>
+              {k === 'form' ? 'Edit' : 'Preview'}
+            </button>
+          ))}
+        </Flex>
+      )}
       {/* the form */}
       {/* the form scrolls on its own, so Send stays at its foot */}
-      <Box data-form style={{display: wide ? 'none' : 'flex', width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px)', scrollPaddingBottom: 90}}>
+      <Box data-form style={narrow
+        // one column: the Rooms pane scrolls, so Send sticks to its edge
+        ? {display: pane === 'form' ? 'flex' : 'none', width: '100%', flex: 'none', flexDirection: 'column', scrollPaddingBottom: 90}
+        : {display: wide ? 'none' : 'flex', width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px)', scrollPaddingBottom: 90}}>
         <Stack gap={4} padding={3} style={{flex: '1 0 auto'}}>
           <Flex align="center" gap={2} wrap="wrap">
             {onBack && <Button fontSize={1} padding={2} mode="bleed" text="Back to room" onClick={onBack} />}
@@ -509,8 +527,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       </Box>
 
       {/* the preview */}
-      <Box flex={1} style={{minWidth: 0, overflow: 'auto', background: '#eee'}}>
-        <Flex gap={2} padding={2} wrap="wrap" align="center" style={{position: 'sticky', top: 0, zIndex: 2, background: '#fff', borderBottom: '1px solid #ddd'}}>
+      <Box flex={1} style={{minWidth: 0, overflow: narrow ? 'visible' : 'auto', background: '#eee', display: narrow && pane !== 'preview' ? 'none' : undefined}}>
+        <Flex gap={2} padding={2} wrap="wrap" align="center" style={{position: narrow ? 'static' : 'sticky', top: 0, zIndex: 2, background: '#fff', borderBottom: '1px solid #ddd'}}>
           <Choice<string>
             value={phone ? 'phone' : fromDeckFormat(fmt)}
             options={[
@@ -522,9 +540,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           />
           {!phone && fmt === 'standard' && <Text size={0} muted>Same layout on taller rows. Edit boxes on 16:9.</Text>}
           <Button fontSize={1} padding={2} mode={lines ? 'default' : 'ghost'} text="Lines" aria-pressed={lines} onClick={() => setLines(!lines)} />
-          <Button data-wide fontSize={1} padding={2} mode={wide ? 'default' : 'ghost'} text={wide ? 'Show the form' : 'Wide pages'} aria-pressed={wide} title="Hide the form so the pages get the whole width: room for the grid" onClick={() => setWide(!wide)} />
+          {!narrow && <Button data-wide fontSize={1} padding={2} mode={wide ? 'default' : 'ghost'} text={wide ? 'Show the form' : 'Wide pages'} aria-pressed={wide} title="Hide the form so the pages get the whole width: room for the grid" onClick={() => setWide(!wide)} />}
           <Box flex={1} />
           {wide && (!published || dirty) && <Button tone="primary" fontSize={1} padding={2} text={published ? 'Send changes' : 'Send to client'} onClick={publish} />}
+          {!(narrow && phone) && (<>
           <Select fontSize={1} padding={2} aria-label="Grid" title="The grid this update is laid out on" value={me.settings.lattice} onChange={(e) => commit({settings: {...d.settings, lattice: e.currentTarget.value as DeckSettings['lattice']}})} style={{width: 'auto'}}>
             <option value="six">Grid: six columns</option>
             <option value="rail">Grid: rail</option>
@@ -538,6 +557,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             <option value="gatherR">Sets: gather, lead right</option>
           </Select>
           <Button fontSize={1} padding={2} mode="ghost" text="Shuffle all layouts" title="Deals every page afresh; pages you kept or made by hand stay" onClick={() => steer(deal(layout, rand))} />
+          </>)}
         </Flex>
         {!phone && cur && (
           <Flex data-page-bar gap={2} padding={2} wrap="wrap" align="center" style={{margin: '8px 8px 0 190px', minHeight: 64, background: '#fff', border: '1px solid #1a1a1a', borderBottom: 0}}>

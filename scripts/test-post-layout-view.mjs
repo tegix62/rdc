@@ -57,7 +57,7 @@ const stub = {
       contents: `export const usePaneRouter = () => ({params: window.__params ?? {id: 'post1', view: 'layout'}, setParams: (p) => { window.__params = p }})`,
       loader: 'js',
     }) : ({
-      contents: `const client = {config: () => ({projectId: 'p', dataset: 'd'}), fetch: async (q) => (/_type == "layout"/.test(q) ? (window.__kept ?? []) : (window.__alpha ?? []))}
+      contents: `const client = {config: () => ({projectId: 'p', dataset: 'd'}), fetch: async (q) => (/_type == "layout"/.test(q) ? (window.__kept ?? []) : /latticeDef/.test(q) ? (window.__latticeDefs ?? []) : (window.__alpha ?? []))}
 export const useClient = () => client
 export const useDocumentOperation = (id, type) => { (window.__opFor ||= []).push([id, type]); return {patch: {disabled: false, execute: (ops) => { (window.__patches ||= []).push(ops) }}} }`,
       loader: 'js',
@@ -554,6 +554,94 @@ check('under 3px is a click, not a drag', (await patches()) === 0)
   await dragTo(await pointOn(`[data-cell][data-index="${pic}"] [data-grip]`), await pointOn(setCell))
   await frame()
   check('nothing can be dropped on a set', (await patches()) === before)
+}
+
+/* the header image is a picture box */
+{
+  const main = {_type: 'image', asset: {_type: 'reference', _ref: 'image-hdr999-800x600-jpg'}}
+  const hb = body.filter((b) => b._type !== 'image' || b._key === 'i1') // one body picture: the layout's second picture box is spare
+  const hbody = L.withHeader(hb, main, 'The title', withIds)
+  const hdoc = (sp, extra = {}) => ({_id: 'drafts.post1', title: 'The title', mainImage: main, body: hb, layoutSpec: sp, ...extra})
+  await page.evaluate(() => { window.__patches = [] })
+  await render(hdoc(specIds)); await frame(); await frame()
+  const hc = L.postCells(withIds, hbody)
+  const hcell = hc.cells.find((c) => c.piece.items[0]?._key === 'header')
+  const hsrc = hcell ? await page.locator(`${cellSel(hcell)} img`).first().getAttribute('src') : null
+  check('header: the view draws the header image in a picture box', !!hcell && /hdr999/.test(hsrc ?? ''), String(hsrc))
+  /* a layout with a box for each body picture keeps the banner: the header would push a picture below the grid */
+  await render({...hdoc(specIds), body}); await frame(); await frame()
+  check('header: with no spare picture box the header is not drawn in the grid (the page keeps the banner)', (await page.locator('img[src*="hdr999"]').count()) === 0)
+  await render(hdoc(specIds)); await frame(); await frame()
+  const textOnly = L.serializeLayout(L.deal({lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 0, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some', measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2}}))
+  await render(hdoc(textOnly)); await frame(); await frame()
+  check('header: a layout with no picture box draws no header image', (await page.locator('img[src*="hdr999"]').count()) === 0)
+  await render(hdoc(specIds, {mainImage: {_type: 'image'}})); await frame(); await frame()
+  check('header: a header image with no file adds nothing', (await page.locator('img[src*="hdr999"]').count()) === 0)
+  await page.evaluate(() => { window.__patches = [] })
+  await render(hdoc(specIds)); await frame(); await frame()
+  await page.keyboard.press('Escape')
+  await toContent()
+  const other = hc.cells.find((c) => c.piece.items[0]?._key === 'i1')
+  await dragTo(await pointOn(cellSel(hcell)), await pointOn(cellSel(other)))
+  check('header: dragging it onto another picture box is one patch', (await patches()) === 1, String(await patches()))
+  const hs = await saved()
+  check('header: it is pinned by the key header to that box, and i1 to the first', hs.pins?.header === hs.boxes[other.index].id && hs.pins?.i1 === hs.boxes[hcell.index].id, JSON.stringify(hs.pins))
+  check('header: the saved layout holds no asset reference', !/image-|cdn\.sanity|\.jpg|hdr999/.test(JSON.stringify(hs)))
+  check('header: the page would put it there (pinTakes)', L.pinTakes(hs, hbody, 'header') === true)
+}
+
+/* the Deal panel works like the Layouts tool's strip */
+{
+  const main = {_type: 'image', asset: {_type: 'reference', _ref: 'image-hdr999-800x600-jpg'}}
+  const wd = (n) => Array.from({length: n}, (_, i) => 'w' + i).join(' ')
+  const long = [...Array.from({length: 8}, (_, i) => blk('a' + i, wd(144))), blk('z', wd(147))]
+  const pdoc = (extra = {}) => ({_id: 'drafts.post1', title: 'The title', mainImage: main, body: long, ...extra})
+  await page.evaluate(() => {
+    window.__patches = []
+    window.__latticeDefs = [{_id: 'latPair', spec: JSON.stringify({name: 'Pair', unitPx: 10, widthUnits: 58, headerUnits: 6, layers: [{count: 2, colUnits: 28, gapUnits: 2}]})}]
+    const mem = {'rdc.layouts.defaultLattice': 'rail'}
+    Object.defineProperty(window, 'localStorage', {configurable: true, value: {getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v) }}}) // about:blank has no storage of its own
+    window.__unmount()
+  })
+  await frame()
+  await render(pdoc()); await frame(); await frame()
+  await page.locator('[data-deal-open]').click(); await frame(); await frame()
+  const rows = await page.locator('[data-deal]').innerText()
+  check('panel: the rows are Pieces, Lattice, Text amount, Loose and a Deal button', ['Pieces', 'Lattice', 'Text amount', 'Loose'].every((t) => rows.includes(t)) && (await page.getByRole('button', {name: 'Deal', exact: true}).count()) === 1)
+  const names = await page.locator('[data-lattice-pick]').allInnerTexts()
+  check('panel: a lattice button for each built-in one and for Chris\'s own', ['Post', 'Gerstner', 'Six', 'Rail', 'Room', 'Pair'].every((n) => names.includes(n)), names.join(','))
+  check('panel: the stored default lattice starts chosen', (await page.locator('[data-lattice-pick="rail"]').getAttribute('aria-pressed')) === 'true')
+  check('panel: the line says where the counts come from', (await page.locator('[data-deal]').innerText()).includes('1 picture (header image), 0 in the body, 1299 words'))
+  const lattices = async () => page.evaluate(() => [...document.querySelectorAll('[data-candidate]')].map((c) => c.getAttribute('data-lattice')))
+  check('panel: all four candidates are on the default lattice', (await lattices()).join() === 'rail,rail,rail,rail', (await lattices()).join())
+  await page.locator('[data-lattice-pick="six"]').click(); await page.getByRole('button', {name: 'Deal', exact: true}).click(); await frame(); await frame()
+  check('panel: choosing Six then Deal deals four on Six', (await lattices()).join() === 'six,six,six,six', (await lattices()).join())
+  const shape = await page.evaluate(() => [...document.querySelectorAll('[data-candidate]')].map((b) => { const w = b.querySelector('div'); return {top: w.getBoundingClientRect().top - b.getBoundingClientRect().top, h: Math.round(w.getBoundingClientRect().height)} }))
+  check('panel: the candidates differ in height (so the next check can tell)', new Set(shape.map((x) => x.h)).size > 1, shape.map((x) => x.h).join(','))
+  check('panel: every candidate draws from the top of its button', shape.every((x) => x.top <= 6), shape.map((x) => Math.round(x.top)).join(','))
+  await page.locator('[data-lattice-pick="latPair"]').click(); await page.getByRole('button', {name: 'Deal', exact: true}).click(); await frame(); await frame()
+  check('panel: one of Chris\'s own lattices deals on it', (await lattices()).join() === 'latPair,latPair,latPair,latPair', (await lattices()).join())
+  const textVal = await page.locator('[data-stepper="text"]').innerText()
+  check('panel: the text stepper starts at the post\'s 4 boxes and cannot reach 0 while the post has words', /4/.test(textVal))
+  for (let i = 0; i < 5; i++) await page.locator('[data-stepper="text"] button').first().click()
+  check('panel: the text stepper stops at 1', /\b1\b/.test(await page.locator('[data-stepper="text"]').innerText()) && !/\b0\b/.test(await page.locator('[data-stepper="text"]').innerText()))
+  await page.locator('[data-stepper="image"] button').first().click()
+  await page.getByRole('button', {name: 'Deal', exact: true}).click(); await frame(); await frame()
+  const boxCounts = await page.evaluate(() => window.__lastDeal)
+  check('panel: a stepper change is what is dealt (1 text, 0 pictures)', boxCounts && boxCounts.text === 1 && boxCounts.image === 0, JSON.stringify(boxCounts))
+  const tag = await page.locator('[data-candidate]').first().innerText()
+  check('panel: counts below what the post holds are tagged, not hidden (the header image has no box)', (await page.locator('[data-candidate]').count()) === 4 && (await page.locator('[data-candidate][data-fits]').count()) === 0 && /doesn't fit/.test(await page.locator('[data-deal]').innerText()), tag)
+  await page.locator('[data-loose]').fill('70')
+  await page.getByRole('button', {name: 'Deal', exact: true}).click(); await frame(); await frame()
+  check('panel: Loose reaches the dealer', (await page.evaluate(() => window.__lastDeal.loose)) === 0.7)
+  check('panel: Use this says why it is greyed', (await page.locator('[data-deal]').innerText()).includes('Pick a candidate above'))
+  await page.locator('[data-candidate="0"]').click(); await frame()
+  check('panel: the hint goes once a candidate is picked', !(await page.locator('[data-deal]').innerText()).includes('Pick a candidate above'))
+  /* boxes held by a pin keep the layout's lattice */
+  const pinnedSpec = L.serializeLayout(L.pinItem(L.ensureIds(L.bakeView(layout)), 'i1', L.ensureIds(L.bakeView(layout)).boxes.find((b) => b.kind === 'image').id))
+  await render(pdoc({body, layoutSpec: pinnedSpec})); await frame(); await frame()
+  await page.locator('[data-deal-open]').click(); await frame(); await frame()
+  check('panel: with a held box the lattice buttons are off and a line says why', (await page.locator('[data-lattice-pick="six"]').isDisabled()) && /keep this layout's lattice/.test(await page.locator('[data-deal]').innerText()))
 }
 
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))

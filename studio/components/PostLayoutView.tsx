@@ -4,20 +4,23 @@ import {useClient, useDocumentOperation} from 'sanity'
 import type {UserViewComponent} from 'sanity/structure'
 import {fitPostBaselines} from '../../src/lib/layout/postBaseline'
 import {setSpots, gridSpots} from '../../src/lib/layout/postSet'
-import {LAYOUT_PX, LAYOUT_TEXT_PX, parsePostLayout, pictureFit, pinTakes, placedBoxes, postCells} from '../../src/lib/layout/postFlow'
+import {LAYOUT_PX, LAYOUT_TEXT_PX, parsePostLayout, pictureFit, pinTakes, placedBoxes, postCells, withHeader} from '../../src/lib/layout/postFlow'
 import type {Cell, Piece} from '../../src/lib/layout/postFlow'
 import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
 import type {Corner, Edge} from '../../src/lib/layout/edit'
 import {serializeLayout} from '../../src/lib/layout/spec'
-import type {Layout} from '../../src/lib/layout/types'
+import type {Lattice, Layout, TextAmount} from '../../src/lib/layout/types'
 import {GREY, INK, typeStyles} from '../../src/lib/layout/render'
-import {LATTICES} from '../../src/lib/layout/lattices'
+import {BUILT_IN, LATTICES, buildLattice, cleanLatticeSpec} from '../../src/lib/layout/lattices'
+import {postInventory} from '../../src/lib/layout/postInventory'
 import type {Candidate} from '../../src/lib/layout/dealForPost'
-import {countsChanged, countsLine, dealCandidates} from '../lib/postDeal'
+import {countsChanged, countsLine, dealCandidates, heldBoxes} from '../lib/postDeal'
+import {DEFAULT_LATTICE_KEY, startCounts, startLattice, textCharsPerBox} from '../lib/dealDefaults'
 import {layoutLattice} from '../lib/layoutsModel'
 import {measureFromDom} from '../lib/measureDom'
 import {addBoxAt, bakeView, deleteBox, dragUnit, ensureIds, needsConfirm, pinItem, pinsKeepTaking, unpinItem} from '../lib/postLayoutOps'
 import {PAPER, btn, label} from '../tools/ui'
+import {Choice, Row, Stepper} from '../tools/ControlStrip'
 
 /*
   THE LAYOUT VIEW (stage 1, read-only). A blog post's real words and pictures
@@ -162,28 +165,64 @@ function Wireframe({layout, selected, w}: {layout: Layout; selected: number | nu
   )
 }
 
-/* Deal for this post: candidates dealt from the post's own counts, previewed in the grid, saved only by Use this. */
+/* Deal for this post: candidates dealt from the post's own counts, previewed in the grid, saved only by Use this.
+   The rows are the Layouts tool's strip (docs/superpowers/specs/2026-12-16-post-deal-lattices-design.md). */
+const AMOUNTS: {id: TextAmount; label: string}[] = [{id: 'little', label: 'Little'}, {id: 'some', label: 'Some'}, {id: 'lots', label: 'Lots'}]
+const readDefault = (): string | null => { try { return localStorage.getItem(DEFAULT_LATTICE_KEY) } catch { return null } }
+
 function DealPanel({body, saved, preview, onPreview, onUse}: {
   body: unknown; saved: Layout | null; preview: Layout | null
   onPreview: (l: Layout | null) => void; onUse: (l: Layout) => void
 }) {
+  const client = useClient({apiVersion: '2024-01-01'})
   const [cands, setCands] = useState<Candidate[] | null>(null)
+  const [custom, setCustom] = useState<Lattice[]>([]) // Chris's own lattices, as the Layouts tool loads them
+  const [defaultId, setDefaultId] = useState<string | null>(readDefault)
+  const [picked, setPicked] = useState<string | null>(null)
+  const [counts, setCounts] = useState(() => startCounts(body))
+  const [loose, setLoose] = useState(0)
+  useEffect(() => {
+    let live = true
+    Promise.resolve(client.fetch<{_id: string; spec?: string}[]>('*[_type == "latticeDef" && !(_id in path("drafts.**"))] | order(_createdAt asc){_id, spec}'))
+      .then((rows) => {
+        if (!live) return
+        const out: Lattice[] = []
+        for (const r of rows ?? []) {
+          try { out.push(buildLattice(cleanLatticeSpec({...JSON.parse(r.spec ?? ''), id: r._id}))) } catch { /* one that no longer checks is skipped */ }
+        }
+        setCustom(out)
+      })
+      .catch(() => undefined)
+    return () => { live = false }
+  }, [client])
+  const all = useMemo(() => [...BUILT_IN.map((id) => LATTICES[id]), ...custom], [custom])
+  /* held boxes (a pin, or locked) live on one lattice: a deal around them stays on it */
+  const holds = heldBoxes(saved, body).length > 0
+  const chosenId = holds && saved ? saved.latticeId : picked ?? startLattice(defaultId, all.map((l) => l.id))
+  const lattice = holds && saved ? layoutLattice(saved) : all.find((l) => l.id === chosenId) ?? LATTICES.post
+  const hasWords = useMemo(() => postInventory(body).words > 0, [body])
   const changed = countsChanged(saved, body)
+  const setInv = (k: 'text' | 'image' | 'video', n: number) => setCounts((c) => ({...c, inventory: {...c.inventory, [k]: n}}))
   const deal = () => {
-    const lattice = saved ? layoutLattice(saved) : LATTICES.post
-    const m = measureFromDom(lattice.unitPx, typeStyles('site'))
+    /* box heights come from the post's own length: its characters shared across the text boxes asked for */
+    const m = measureFromDom(lattice.unitPx, typeStyles('site'), {textChars: textCharsPerBox(body, counts.inventory.text, counts.amount)})
     try {
-      setCands(dealCandidates(saved, body, lattice, m, Math.floor(Math.random() * 1e9)))
+      if (process.env.NODE_ENV !== 'production') (window as any).__lastDeal = {...counts.inventory, loose, amount: counts.amount}
+      setCands(dealCandidates(saved, body, lattice, m, Math.floor(Math.random() * 1e9), {inventory: counts.inventory, amount: counts.amount, loose}))
       onPreview(null)
     } finally {
       ;(m as typeof m & {dispose?: () => void}).dispose?.()
     }
   }
   const close = () => { setCands(null); onPreview(null) }
-  /* candidates were dealt and fitted for the post as it was: when it changes they are put away */
+  /* candidates were dealt and fitted for the post as it was: when it changes they are put away and the counts start again from the post */
   const bodyKey = JSON.stringify(body ?? null)
   const seenKey = useRef(bodyKey)
-  useEffect(() => { if (seenKey.current !== bodyKey) { seenKey.current = bodyKey; close() } }, [bodyKey])
+  useEffect(() => { if (seenKey.current !== bodyKey) { seenKey.current = bodyKey; setCounts(startCounts(body)); close() } }, [bodyKey])
+  const makeDefault = () => {
+    setDefaultId(chosenId)
+    try { localStorage.setItem(DEFAULT_LATTICE_KEY, chosenId) } catch { /* it lasts this visit */ }
+  }
   return (
     <div data-deal style={{marginBottom: 8}}>
       <div style={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: 4}}>
@@ -198,19 +237,40 @@ function DealPanel({body, saved, preview, onPreview, onUse}: {
       {cands && (
         <div style={{marginTop: 8}}>
           <div style={{...label, width: 'auto', marginBottom: 4}}>{countsLine(body)}</div>
+          <Row label="Pieces">
+            <span data-stepper="text"><Stepper label="Text" value={counts.inventory.text} min={hasWords ? 1 : 0} onChange={(n) => setInv('text', n)} /></span>
+            <span data-stepper="image"><Stepper label="Picture" value={counts.inventory.image} onChange={(n) => setInv('image', n)} /></span>
+            <span data-stepper="video"><Stepper label="Video" value={counts.inventory.video} onChange={(n) => setInv('video', n)} /></span>
+            <button style={btn(false)} onClick={() => setCounts(startCounts(body))}>From post</button>
+          </Row>
+          <Row label="Lattice">
+            {all.map((l) => (
+              <button key={l.id} data-lattice-pick={l.id} aria-pressed={chosenId === l.id} disabled={holds} style={btn(chosenId === l.id, holds)} onClick={() => !holds && setPicked(l.id)}>{l.name}</button>
+            ))}
+            <button disabled={holds} style={{...btn(defaultId === chosenId, holds), marginLeft: 8}} onClick={makeDefault}>Default</button>
+            {holds && <span data-lattice-held style={{font: '12px/18px sans-serif', color: INK, marginLeft: 16}}>Pinned or locked boxes keep this layout's lattice.</span>}
+          </Row>
+          <Row label="Text amount">
+            <Choice<TextAmount> value={counts.amount} options={AMOUNTS} onChange={(amount) => setCounts((c) => ({...c, amount}))} />
+            <span style={{...label, marginLeft: 24, width: 44}}>Loose</span>
+            <input data-loose type="range" min={0} max={100} value={Math.round(loose * 100)} onChange={(e) => setLoose(Number(e.target.value) / 100)} />
+            <span style={{width: 28, marginLeft: 6}}>{Math.round(loose * 100)}</span>
+            <button style={{...btn(true), marginLeft: 24}} onClick={deal}>Deal</button>
+          </Row>
           <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
             {cands.map((c, i) => (
-              <button key={c.seed} data-candidate={i} data-fits={c.fits ? '' : undefined} onClick={() => onPreview(c.layout)}
-                style={{width: 168, padding: 4, background: PAPER, border: `${preview === c.layout ? 2 : 1}px solid ${INK}`, borderRadius: 0, cursor: 'pointer', textAlign: 'left'}}>
+              <button key={c.seed} data-candidate={i} data-lattice={c.layout.latticeId} data-fits={c.fits ? '' : undefined} onClick={() => onPreview(c.layout)}
+                style={{width: 168, padding: 4, background: PAPER, border: `${preview === c.layout ? 2 : 1}px solid ${INK}`, borderRadius: 0, cursor: 'pointer', textAlign: 'left', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start'}}>
                 <Wireframe layout={c.layout} selected={null} w={158} />
                 {!c.fits && <div style={{font: '11px/16px sans-serif', color: INK}}>doesn't fit</div>}
               </button>
             ))}
           </div>
-          <div style={{marginTop: 8}}>
+          <div style={{marginTop: 8, display: 'flex', alignItems: 'center'}}>
             <button data-use disabled={!preview} style={btn(false, !preview)} onClick={() => { if (preview) { onUse(preview); close() } }}>Use this</button>
             <button data-deal-again style={{...btn(false), marginLeft: 8}} onClick={deal}>Deal again</button>
             <button style={{...btn(false), marginLeft: 8}} onClick={close}>Close</button>
+            {!preview && <span data-use-hint style={{font: '12px/18px sans-serif', color: INK, marginLeft: 16}}>Pick a candidate above</span>}
           </div>
         </div>
       )}
@@ -220,11 +280,14 @@ function DealPanel({body, saved, preview, onPreview, onUse}: {
 
 export const PostLayoutView: UserViewComponent = (props) => {
   const doc = (props.document.displayed ?? {}) as any
-  const body = doc.body
   const layoutSpec: unknown = doc.layoutSpec
   const saved = useMemo(() => parsePostLayout(layoutSpec), [layoutSpec])
   const [preview, setPreview] = useState<Layout | null>(null) // a dealt candidate being looked at; nothing is written until Use this
   const layout = preview ?? saved
+  /* The header image is the post's first picture: the layout's picture boxes take it like any other (withHeader).
+     The deal counts it whatever the layout on the post is; placement and pins see it only if the layout has a picture box. */
+  const dealBody = useMemo(() => withHeader(doc.body, doc.mainImage, doc.title), [doc.body, doc.mainImage, doc.title])
+  const body = useMemo(() => withHeader(doc.body, doc.mainImage, doc.title, layout), [doc.body, doc.mainImage, doc.title, layout])
   const client = useClient({apiVersion: '2024-01-01'})
   const {projectId, dataset} = client.config() as {projectId: string; dataset: string}
 
@@ -383,7 +446,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
     setPreview(null)
     save(ready, true)
   }
-  const dealPanel = <DealPanel body={body} saved={saved} preview={preview} onPreview={(l) => { setSelected(null); setPreview(l) }} onUse={useDealt} />
+  const dealPanel = <DealPanel body={dealBody} saved={saved} preview={preview} onPreview={(l) => { setSelected(null); setPreview(l) }} onUse={useDealt} />
   const picker = kept.length > 0 && (
     <select data-picker value="" onChange={(e) => choose(e.target.value)} style={{...btn(false), marginLeft: 16, appearance: 'auto'}}>
       <option value="">Layout…</option>

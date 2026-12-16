@@ -3,7 +3,7 @@ import type {TypeStyles} from '../../src/lib/layout/render'
 import type {Measure} from '../../src/lib/layout/types'
 
 /* A Measure that asks the browser: the placeholder text, set in the site's styles, in a hidden element. */
-export function measureFromDom(unitPx: number, types: TypeStyles): Measure {
+export function measureFromDom(unitPx: number, types: TypeStyles, opts: {textChars?: number} = {}): Measure {
   const host = document.createElement('div')
   host.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden'
   document.body.appendChild(host)
@@ -16,6 +16,8 @@ export function measureFromDom(unitPx: number, types: TypeStyles): Measure {
   const m: Measure = {
     /* The amount is a number of lines, whatever the width: Little 3-9, Some 6-19, Lots 8-25 lines per column, as in the trial. A block is as long as a web page's paragraph, not as long as the column is narrow. */
     textRows(w, cols, amount, seed) {
+      /* a post's own length: this many characters a box, whatever the amount says */
+      if (opts.textChars !== undefined && opts.textChars > 0) return rows(w, types.body, placeholderText(seed, Math.round(opts.textChars)), cols)
       const [lo, hi] = {little: [3, 9], some: [6, 19], lots: [8, 25]}[amount]
       const lines = Math.round(lo + (hi - lo) * ((seed % 1000) / 999))
       const colW = (w - (cols - 1) * 2) * unitPx / cols

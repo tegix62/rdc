@@ -13,6 +13,12 @@ const FROM_WORDS_MAX = 4
 const wordsIn = (b: any): number =>
   (Array.isArray(b?.children) ? b.children : []).map((c: any) => (typeof c?.text === 'string' ? c.text : '')).join(' ').split(/\s+/).filter(Boolean).length
 
+/** Characters a reader sees in the post's text (the preview build's zero-width markers take no room). */
+export function postTextChars(body: unknown): number {
+  if (!Array.isArray(body)) return 0
+  return body.reduce((n: number, b: any) => n + (b?._type === 'block' && Array.isArray(b.children) ? b.children.reduce((m: number, c: any) => m + (typeof c?.text === 'string' ? c.text.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').length : 0), 0) : 0), 0)
+}
+
 export function postInventory(body: unknown): {inventory: Inventory; amount: TextAmount; words: number} {
   const inventory: Inventory = {head: 0, text: 0, image: 0, video: 0, sketches: 0}
   let words = 0

@@ -9,7 +9,7 @@
   it wait, shown in the preview, until "Publish changes".
 */
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
-import {isNarrow, useNarrow} from './narrow'
+import {BAR_H, isNarrow, useNarrow} from './narrow'
 import {Box, Button, Flex, Select, Stack, Text, TextInput} from '@sanity/ui'
 import {defaultOrder, parseBlocks, REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {Choice} from '../ControlStrip'
@@ -444,7 +444,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   return (
     <Flex data-composer direction={narrow ? 'column' : 'row'} style={{minHeight: '100%'}} align="stretch">
       {narrow && (
-        <Flex data-pane-tabs style={{position: 'sticky', top: 0, zIndex: 4, background: '#fff', borderBottom: '1px solid #1a1a1a'}}>
+        <Flex data-pane-tabs style={{position: 'sticky', top: BAR_H, zIndex: 4, background: '#fff', borderBottom: '1px solid #1a1a1a'}}>
           {(['form', 'preview'] as const).map((k) => (
             <button key={k} type="button" aria-pressed={pane === k} onClick={() => setPane(k)}
               style={{all: 'unset', flex: 1, textAlign: 'center', padding: '10px 0', cursor: 'pointer', font: '600 14px system-ui, sans-serif', background: pane === k ? '#1a1a1a' : '#fff', color: pane === k ? '#fff' : '#1a1a1a'}}>

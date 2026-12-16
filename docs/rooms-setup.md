@@ -188,6 +188,13 @@ Merging to `main` only updates the preview site. `rumeaudesign.co` (and so
 run with **publish** ticked. Variables added in step 4 apply from that run on.
 A second run started while one is going cancels the first.
 
+**On a phone, use https://rumeaudesign.co/rooms-admin/** (bookmark it, or add it to the Home Screen). It is the same Rooms
+tool as the Studio's Rooms tab, served from the site itself. Inside the Studio, iPhone browsers refuse to send the Access
+cookie across sites (sanity.studio to rumeaudesign.co), so Rooms asks you to sign in forever; on the site's own address
+the cookie is first-party and works. The page holds nothing private (Access still locks `/api/rooms-admin`). It is built
+into `public/rooms-admin/` by `node scripts/build-rooms-admin.mjs` and committed: rebuild after changing the Rooms tool.
+No Access setup needed (the Access application covers `api/rooms-admin`, not this page).
+
 Studio's **Sign in** button goes through `/api/rooms-admin/signed-in`, which Access protects like the rest, and
 then returns you to the Rooms screen. Nothing to set up.
 

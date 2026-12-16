@@ -21,7 +21,8 @@ import {RoomScreen} from './rooms/RoomScreen'
 import {useNarrow} from './rooms/narrow'
 
 const SITE = 'https://rumeaudesign.co'
-const API = `${SITE}/api/rooms-admin`
+// On rumeaudesign.co itself (the standalone page, studio/standalone/rooms-admin.tsx) the calls are same-site, so Safari sends the Access cookie.
+const API = typeof window !== 'undefined' && window.location.origin === SITE ? '/api/rooms-admin' : `${SITE}/api/rooms-admin`
 
 type Room = Record<string, any> & {id: number; slug: string; company: string; status: string; rounds?: number}
 

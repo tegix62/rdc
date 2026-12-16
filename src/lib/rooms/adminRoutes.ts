@@ -23,6 +23,8 @@ export interface AdminDeps {
 
 const ORIGINS = ['https://rumeau-design-co.sanity.studio', 'http://localhost:3333'];
 const SITE = 'https://rumeaudesign.co';
+// The standalone Rooms page (/rooms-admin/) is on the site itself: its writes are same-origin, so Origin is the site's.
+const WRITE_ORIGINS = [...ORIGINS, SITE];
 
 function cors(request: Request): Record<string, string> {
   const o = request.headers.get('origin');
@@ -62,7 +64,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
   // request carrying its cookie (SameSite=None, so Studio can call this), so
   // a page he visits could fire writes here. Browsers always send Origin on
   // cross-origin writes; only Studio's is accepted.
-  if (request.method !== 'GET' && !ORIGINS.includes(request.headers.get('origin') || '')) {
+  if (request.method !== 'GET' && !WRITE_ORIGINS.includes(request.headers.get('origin') || '')) {
     return json(403, {error: 'Writes are accepted only from Studio.'});
   }
 
@@ -93,7 +95,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
     // (only to a Studio we know) instead of leaving him on a page of JSON.
     if (p[0] === 'signed-in' && p.length === 1 && m === 'GET') {
       const to = new URL(request.url).searchParams.get('to') || '';
-      return new Response(null, {status: 302, headers: {Location: `${ORIGINS.includes(to) ? to : ORIGINS[0]}/rooms`, 'Cache-Control': 'no-store'}});
+      return new Response(null, {status: 302, headers: {Location: to === SITE ? `${SITE}/rooms-admin/` : `${ORIGINS.includes(to) ? to : ORIGINS[0]}/rooms`, 'Cache-Control': 'no-store'}});
     }
     // /rooms
     if (p[0] === 'rooms' && p.length === 1) {

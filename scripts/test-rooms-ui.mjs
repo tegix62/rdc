@@ -6,6 +6,7 @@
 import {COLOR, FONT} from '../studio/tools/rooms/ui/tokens.ts'
 import {buttonStyle} from '../studio/tools/rooms/ui/states.ts'
 import {COPY} from '../studio/tools/rooms/ui/copy.ts'
+import {moveBlock} from '../studio/tools/rooms/blocksUi.ts'
 import {checker} from './lib/fake-d1.mjs'
 const {check, done} = checker()
 
@@ -41,4 +42,12 @@ check('the copy file has strings for home, room, blocks, bar and common', ['home
 const dotty = strings.filter(([, s]) => /[\u00B7\u2022\u2026\u2192\u2190\u2191\u2193\u2713\u203A]|\.\.\./.test(s))
 check('no copy string holds a dot, ellipsis, bullet, arrow or check glyph', dotty.length === 0, dotty.map(([k]) => k).join(', '))
 check('the wording Chris sees on phone is kept', COPY.blocks.startsNewPage === 'Starts a new page' && COPY.bar.send === 'Send to client' && COPY.bar.sendChanges === 'Send changes' && COPY.home.newRoom === 'New room')
+
+// moveBlock: the list's reorder rule, shared by the desktop list and the phone list
+const B = (id) => ({id, type: id === 'cover' ? 'cover' : 'words'})
+const list = [B('cover'), B('a'), B('b'), B('c')]
+const ids = (l) => l.map((b) => b.id).join(',')
+check('moveBlock puts a block at the place of the row it is moved to', ids(moveBlock(list, 'a', 2)) === 'cover,b,a,c')
+check('moveBlock never moves the cover, nor anything above it', moveBlock(list, 'cover', 2) === list && ids(moveBlock(list, 'b', 0)) === 'cover,b,a,c')
+check('moveBlock returns the same array when nothing changes', moveBlock(list, 'a', 1) === list && moveBlock(list, 'zzz', 2) === list)
 done()

@@ -26,6 +26,7 @@ import {movePage, pageBlockIds} from '../../../src/lib/rooms/deck/movePage'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import type {DeckSettings, Layout} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
+import {PhoneBlockList} from './PhoneBlockList'
 import {Preview, type HandEdit} from './Preview'
 import {HandEditor, blockLabel} from './HandEditor'
 import {BlockWording, NoteFields, Typed} from './BlockWording'
@@ -233,10 +234,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     if (d.setSource === 'board') patch.setSource = 'items'
     if (Object.keys(patch).length) await commit(patch)
   }
-  const removeBlock = async (b: BlockSpec) => {
+  const removeBlock = async (b: BlockSpec, confirmed = false) => {
     const n = holds(b, me, ctx.room)
     const what = b.type === 'note' ? 'This note’s words are deleted with it.' : n ? `${summary(b, me, ctx.room) || BLOCK_NAME[b.type]} will not be shown to the client.` : ''
-    if (what && !(await sure(`Remove “${BLOCK_NAME[b.type]}”? ${what}`, 'Remove'))) return
+    if (what && !confirmed && !(await sure(`Remove “${BLOCK_NAME[b.type]}”? ${what}`, 'Remove'))) return
     setBlocks(blocks.filter((x) => x.id !== b.id))
     if (open === b.id) setOpen(null)
   }
@@ -476,8 +477,12 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             </Select>
           </Section>
 
-          <BlockList blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock}
-            body={(b) => <BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} />} />
+          {/* a phone gets one tidy row per block, one open at a time; desktop keeps the full list */}
+          {(() => {
+            const List = narrow ? PhoneBlockList : BlockList
+            return <List blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock}
+              body={(b) => <BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} />} />
+          })()}
 
           <Section title="More" fold>
             <Typed label="Date shown" value={d.dateLabel} onCommit={(v) => commit({dateLabel: v})} placeholder="Filled in when you send" />

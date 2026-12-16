@@ -1,0 +1,138 @@
+/*
+  The Rooms tool's phone shell (spec 2026-12-16 rooms UX; plan 2026-12-16-rooms-phone-shell-slice-1):
+  one block row open at a time, a bottom Edit/Preview + Send bar, a Home grouped by status.
+  Desktop stays exactly as it was (the old block list, the old room list).
+
+  Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-phone-ui.mjs
+*/
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {createRequire} from 'node:module'
+import {checker} from './lib/fake-d1.mjs'
+const {chromium} = createRequire(import.meta.url)('playwright')
+const {check, done} = checker()
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+const browser = await chromium.launch()
+const errors = []
+
+async function boot(viewport, mobile) {
+  const page = await browser.newPage({viewport, ...(mobile ? {isMobile: true, hasTouch: true} : {})})
+  page.setDefaultTimeout(6000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
+  const A = 'https://rumeaudesign.co/api/rooms-admin'
+  const call = (p, method = 'GET', json) =>
+    page.evaluate(async ([u, m, j]) => { const r = await fetch(u, {method: m, ...(j ? {body: JSON.stringify(j), headers: {'Content-Type': 'application/json'}} : {})}); return r.json() }, [A + p, method, json])
+  let rooms = []
+  for (let i = 0; i < 240; i++) {
+    try { rooms = await call('/rooms'); if (rooms.some((r) => r.slug === 'gristmill-bakery')) break } catch { /* the demo is still starting */ }
+    await page.waitForTimeout(500)
+  }
+  return {page, call, rooms}
+}
+/** a fresh draft update of Halfmoon Coffee, opened in the composer */
+async function openDraft({page, call, rooms}) {
+  const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
+  const draft = await call(`/rooms/${hm.id}/updates`, 'POST', {})
+  await page.click('#bar [data-view="studio"]')
+  await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
+  await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
+  await page.waitForSelector('[data-composer]')
+  await page.waitForTimeout(1500)
+  return {hm, draft}
+}
+const order = (page) => page.evaluate(() => [...document.querySelectorAll('[data-phone-blocks] [data-block]')].map((e) => e.getAttribute('data-type')))
+const rowOf = (page, type) => page.locator(`[data-phone-blocks] [data-block][data-type="${type}"]`).first()
+const head = (page, type) => rowOf(page, type).locator('[data-row-head]')
+/** a tap, the way a thumb would: scrolled to the middle of the screen first (the sticky Send bar can sit over a row at the very bottom) */
+const tap = async (loc) => { await loc.evaluate((el) => el.scrollIntoView({block: 'center'})); await loc.click() }
+const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+
+// ---- the phone, 390 wide
+const S = await boot({width: 390, height: 844}, true)
+const {page} = S
+await openDraft(S)
+
+const rows = await page.locator('[data-phone-blocks] [data-block]').count()
+check('the phone form lists its blocks as rows in [data-phone-blocks]', rows >= 3, `rows=${rows}`)
+check('each row keeps the desktop attributes (data-block-id and data-type)', await page.evaluate(() => { const rs = [...document.querySelectorAll('[data-phone-blocks] [data-block]')]; return rs.length > 0 && rs.every((e) => e.getAttribute('data-block-id') && e.getAttribute('data-type')) }))
+check('the cover is listed first', (await order(page))[0] === 'cover')
+check('no row is open at first', (await page.locator('[data-phone-blocks] [data-row-open]').count()) === 0)
+
+await head(page, 'set').click()
+check('tapping Sketches opens exactly that row', (await page.locator('[data-phone-blocks] [data-row-open]').count()) === 1 && (await rowOf(page, 'set').getAttribute('data-row-open')) !== null)
+await head(page, 'words').click()
+check('tapping Your words closes Sketches and opens only Your words', (await page.locator('[data-phone-blocks] [data-row-open]').count()) === 1 && (await rowOf(page, 'words').getAttribute('data-row-open')) !== null && (await rowOf(page, 'set').getAttribute('data-row-open')) === null)
+
+const w = rowOf(page, 'words')
+check('an open row shows its editor and its controls', (await w.locator('textarea').count()) === 1
+  && (await w.getByRole('checkbox', {name: 'Starts a new page'}).count()) === 1
+  && (await w.getByRole('button', {name: 'Move up'}).count()) === 1 && (await w.getByRole('button', {name: 'Move down'}).count()) === 1
+  && (await w.getByRole('button', {name: 'Wording'}).count()) === 1 && (await w.getByRole('button', {name: 'Remove'}).count()) === 1)
+check('a closed row shows no controls', (await rowOf(page, 'set').getByRole('button', {name: 'Move up'}).count()) === 0 && (await rowOf(page, 'set').locator('textarea').count()) === 0)
+
+const before = await order(page)
+await w.getByRole('button', {name: 'Move down'}).click()
+await page.waitForTimeout(500)
+const after = await order(page)
+const expected = [...before]; const wi = expected.indexOf('words'); if (wi >= 0 && wi < expected.length - 1) [expected[wi], expected[wi + 1]] = [expected[wi + 1], expected[wi]]
+check('Move down swaps Your words with the row below it', JSON.stringify(after) === JSON.stringify(expected), `${before} -> ${after}`)
+
+// a long summary must wrap, never scroll the page sideways or end in dots (Review Focus 2)
+await w.locator('textarea').fill('Here are my first sketches, they build on the coffee tins you liked. '.repeat(7))
+await w.locator('textarea').blur()
+await page.waitForTimeout(800)
+await tap(head(page, 'words')) // close it so its summary shows
+for (const width of [390, 360]) {
+  await page.setViewportSize({width, height: 800})
+  await page.waitForTimeout(300)
+  check(`no sideways scroll at ${width}px with a 400-character summary`, (await overflow(page)) <= 0, `${await overflow(page)}px`)
+}
+await page.setViewportSize({width: 390, height: 844})
+const bad = await page.evaluate(() => {
+  const out = []
+  for (const e of document.querySelectorAll('[data-phone-blocks] *')) {
+    if (e instanceof HTMLInputElement) continue
+    const cs = getComputedStyle(e)
+    if (cs.textOverflow === 'ellipsis') out.push('ellipsis ' + e.tagName)
+    if (parseFloat(cs.opacity) < 1) out.push('opacity ' + e.tagName)
+    if (e.tagName !== 'svg' && e.tagName !== 'path' && parseFloat(cs.borderTopLeftRadius) > 0) out.push('radius ' + e.tagName)
+  }
+  return out.slice(0, 5)
+})
+check('the rows use no ellipsis truncation, no transparency, no rounded corners', bad.length === 0, bad.join(', '))
+
+// Remove: two taps, and the first arms it (Review Focus 5)
+await page.getByRole('button', {name: 'Add a block'}).click()
+await page.getByRole('button', {name: 'A note'}).click()
+await page.waitForTimeout(500)
+check('a note block was added as a row', (await order(page)).includes('note'))
+check('a block brought in with Add opens at once', (await rowOf(page, 'note').getAttribute('data-row-open')) !== null)
+const n = rowOf(page, 'note')
+await n.getByRole('button', {name: 'Remove', exact: true}).click()
+check('the first tap on Remove only arms it ("Tap again to remove")', (await n.getByRole('button', {name: 'Tap again to remove'}).count()) === 1 && (await order(page)).includes('note'))
+await head(page, 'set').click()
+await head(page, 'note').click()
+check('opening another row disarms it (Remove again, nothing was deleted)', (await rowOf(page, 'note').getByRole('button', {name: 'Remove', exact: true}).count()) === 1 && (await order(page)).includes('note'))
+await rowOf(page, 'note').getByRole('button', {name: 'Remove', exact: true}).click()
+await page.waitForTimeout(4700)
+check('an armed Remove disarms itself after 4 seconds', (await rowOf(page, 'note').getByRole('button', {name: 'Remove', exact: true}).count()) === 1)
+await rowOf(page, 'note').getByRole('button', {name: 'Remove', exact: true}).click()
+await rowOf(page, 'note').getByRole('button', {name: 'Tap again to remove'}).click()
+await page.waitForTimeout(500)
+check('two quick taps remove the block', !(await order(page)).includes('note'), String(await order(page)))
+
+// rotating past 700px with a row open: the desktop list takes over, no crash (Review Focus 4)
+await tap(head(page, 'words'))
+await page.setViewportSize({width: 1500, height: 1000})
+await page.waitForTimeout(800)
+check('wide again: the desktop block list is back and the phone rows are gone', (await page.locator('[data-composer] [data-bar]').count()) > 0 && (await page.locator('[data-phone-blocks]').count()) === 0)
+
+// ---- desktop guard: the old list, untouched
+const D = await boot({width: 1500, height: 1000}, false)
+await openDraft(D)
+check('desktop keeps the old block list (data-bar rows) and no phone rows', (await D.page.locator('[data-composer] [data-bar]').count()) > 0 && (await D.page.locator('[data-phone-blocks]').count()) === 0)
+
+check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
+await browser.close()
+done()

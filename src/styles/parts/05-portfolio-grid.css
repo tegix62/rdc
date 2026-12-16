@@ -67,15 +67,15 @@
   on paper.
 */
 .pf-btn {
-  /* Smaller by box, not by type: the two-size scale holds, so the control
-     shrinks through padding and tracking instead of a third font size. */
-  padding: 0.1875rem 0.625rem;
+  padding: 0.375rem 0.875rem;
   border: 1px solid var(--color-navy);
   background: transparent;
   color: var(--color-navy);
   font-family: var(--font-heading);
-  font-size: var(--t-base);
-  font-weight: 700;
+  /* Controls, not headings: smaller and regular weight so the label sits
+     quietly inside its box. */
+  font-size: 0.8125rem;
+  font-weight: 400;
   letter-spacing: var(--label-track);
   text-transform: uppercase;
   cursor: pointer;

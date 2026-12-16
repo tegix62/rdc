@@ -41,7 +41,7 @@
 
 :root[data-plain] .pf-btn {
   border-bottom-width: 3px;
-  padding-bottom: calc(0.1875rem - 2px);
+  padding-bottom: calc(0.375rem - 2px);
 }
 :root[data-plain] .pf-btn.is-active {
   border-bottom-color: var(--color-navy-dark);

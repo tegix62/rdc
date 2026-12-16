@@ -64,6 +64,8 @@ const FEEL = `
 [data-rooms-root] summary[data-plain]::-webkit-details-marker{display:none}
 [data-rooms-root] button:not(:disabled) { cursor: pointer; }
 @media (hover: hover) { [data-rooms-root] button:not(:disabled):hover { box-shadow: inset 0 0 0 1px #1a1a1a !important; filter: brightness(.96) !important; } }
+/* iOS zooms the page when a field under 16px gets focus */
+@media (pointer: coarse) { [data-rooms-root] input, [data-rooms-root] textarea, [data-rooms-root] select { font-size: 16px !important; } }
 @media (pointer: coarse) { [data-rooms-root] button, [data-rooms-root] select, [data-rooms-root] summary[data-plain] { min-height: 40px; } }
 [data-rooms-root] button:not(:disabled):active { transform: translateY(1px) !important; filter: brightness(.9) !important; }
 [data-rooms-root] button:focus-visible { outline: 2px solid #002885; outline-offset: 1px; }

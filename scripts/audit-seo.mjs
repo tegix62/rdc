@@ -69,7 +69,7 @@ await build({
   packages: 'external',
   logLevel: 'error',
 })
-const {caseStudyDescription, blogPostDescription, pageTitle} = await import(
+const {caseStudyDescription, proseOf, blogPostDescription, pageTitle} = await import(
   path.join(outdir, 'meta.mjs')
 )
 
@@ -169,7 +169,7 @@ for (const study of studies) {
     ? 'written (search-only)'
     : study.oneLineSummary?.trim()
       ? 'written (blurb)'
-      : study.summary?.trim()
+      : proseOf(study.summary)?.trim()
         ? 'written (summary, first sentence)'
         : 'derived'
   rows.push({

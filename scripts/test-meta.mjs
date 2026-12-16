@@ -126,7 +126,7 @@ eq('a title that is only a separator and the name survives', bareTitle('| Rumeau
 eq('the suffix this module adds is stripped back off', bareTitle(pageTitle('About', 'Rumeau Design Co'), 'Rumeau Design Co'), 'About')
 
 // --- case study descriptions -------------------------------------------------
-const {caseStudyDescription, firstSentence} = meta
+const {caseStudyDescription, firstSentence, proseOf} = meta
 
 eq(
   'a written one-line summary wins',
@@ -400,6 +400,10 @@ eq('the prose stripper removes a marker run', stripStega(`Brand Identity${MARK}`
 eq('the prose stripper leaves a lone joiner alone', stripStega('a‍b'), 'a‍b')
 eq('the key stripper removes even a single character', stripStegaKey('Brand Identity​'), 'Brand Identity')
 eq('the key stripper returns a string for non-strings', stripStegaKey(undefined), '')
+// the SEO audit calls proseOf().trim() on the summary, which crashed on rich text (CI, 16 Dec 2026)
+eq('proseOf reads a rich-text summary as text the audit can trim', proseOf([{_type: 'block', children: [{_type: 'span', text: ' A '}, {_type: 'span', text: 'summary. '}]}])?.trim(), 'A summary.')
+eq('proseOf leaves a plain string alone', proseOf('A summary.'), 'A summary.')
+eq('proseOf of nothing is undefined, so the audit can ?.trim() it', proseOf(undefined)?.trim(), undefined)
 eq('the prose stripper returns undefined for non-strings', stripStega(undefined), undefined)
 eq('the prose stripper returns undefined for whitespace', stripStega('   '), undefined)
 

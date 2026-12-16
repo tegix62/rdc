@@ -187,5 +187,19 @@ check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).e
   check('panel: a pinned box is held, a pin whose item left is not', L.heldBoxes(L.pinItem(base, 'i1', box.id), plain).length === 1 && L.heldBoxes(L.pinItem(base, 'gone', box.id), plain).length === 0)
 }
 
+// ---- every built-in lattice places and fits a post ----
+{
+  const main = {_type: 'image', asset: {_type: 'reference', _ref: 'image-hdrabc-800x600-jpg'}}
+  const post = L.withHeader([...paras(431, 5), img('p'), img('q'), emb('e')], main, 'T')
+  for (const id of ['mobile', 'six', 'rail', 'room', 'post']) {
+    const lat = L.LATTICES[id]
+    const cands = [1, 2, 3].flatMap((k) => L.dealForPost({body: post, lattice: lat, measure, baseSeed: k * 1000}))
+    const ok = cands.filter((c) => c.fits)
+    check(`lattice ${id}: some candidate fits the post (3 pictures, 1 video, 431 words)`, ok.length > 0, `${ok.length}/${cands.length}`)
+    const placed = ok.map((c) => L.postCells(c.layout, post))
+    check(`lattice ${id}: the page grid is the lattice's ${lat.widthUnits} units and every cell is inside it`, placed.every((r) => r.units === lat.widthUnits && r.cells.every((c) => { const m = /grid-column:(\d+)\/span (\d+)/.exec(c.style); return !!m && Number(m[1]) >= 1 && Number(m[1]) + Number(m[2]) - 1 <= lat.widthUnits })))
+  }
+}
+
 console.log(failures ? `\n${failures} failed` : '\nall passed')
 process.exit(failures ? 1 : 0)

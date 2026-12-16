@@ -186,7 +186,7 @@ export function twitterHandle(socialLinks: unknown): string | undefined {
   <client> by ..." line despite both having a written paragraph. Found from the
   built pages' meta descriptions on 25 Nov 2026.
 */
-function proseOf(value: unknown): string | undefined {
+export function proseOf(value: unknown): string | undefined {
   if (!Array.isArray(value)) return stripStega(value);
   const text = value
     .filter((b: any) => b?._type === 'block' && Array.isArray(b.children))

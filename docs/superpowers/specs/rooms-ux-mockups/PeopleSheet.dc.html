@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone, People</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Gothic A1',system-ui,sans-serif;color:#1a1a1a}
+.ic{flex:none;display:block}
+.hd{font-family:'Inter Tight',system-ui,sans-serif;letter-spacing:-.01em}
+.bt{height:48px;padding:0 12px;border:1px solid #1a1a1a;display:flex;align-items:center;justify-content:center;gap:8px;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;background:#fff;white-space:nowrap;box-sizing:border-box}
+.pri{background:#002885;color:#fff;border-color:#002885}
+.sel{background:#f4f4f4;border:2px solid #002885;color:#002885}
+.lab{font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600;margin-bottom:6px;display:block}
+.fld{display:flex;align-items:center;width:100%;box-sizing:border-box;height:48px;border:1px solid #1a1a1a;border-radius:0;padding:0 12px;font:16px 'Gothic A1',system-ui,sans-serif;color:#1a1a1a;background:#fff}
+.ch{flex:none;height:40px;display:flex;align-items:center;padding:0 14px;border:1px solid #1a1a1a;font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600;white-space:nowrap;background:#fff}
+.rowl{display:flex;align-items:center;gap:10px;padding:0 12px;min-height:56px;box-sizing:border-box;background:#f4f4f4;margin-bottom:6px}
+.rn{font-family:'Inter Tight',system-ui,sans-serif;font-size:17px;font-weight:600;flex:1}
+.rs{font-size:14px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;background:#fff;display:flex;flex-direction:column;overflow:hidden">
+  <div style="height:56px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px"><a href="#" class="hd" style="display:flex;align-items:center;gap:6px;font-size:16px;color:#1a1a1a;text-decoration:none;font-weight:500;width:60px"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 8H3M7.5 3.5L3 8l4.5 4.5"/></svg> More</a><div class="hd" style="font-size:17px;font-weight:600">People</div><div style="width:60px"></div></div>
+  <div style="padding:4px 12px;display:flex;flex-direction:column;gap:12px;overflow:hidden">
+    <div style="background:#f4f4f4;padding:12px">
+      <div class="hd" style="font-size:17px;font-weight:600">Casey Morgan</div><div class="rs">casey@halfmoon.example</div>
+      <div style="display:flex;gap:6px;margin:10px 0 12px"><div class="bt" style="flex:1;height:44px">Copy link</div><div class="bt" style="flex:1;height:44px">New link</div><div class="bt" style="flex:1;height:44px">Revoke</div></div>
+      <label class="lab">Contract link for Casey Morgan</label><div class="fld" style="background:#fff">Paste their own Adobe Sign link</div>
+      <div style="font-size:13px;line-height:18px;margin-top:6px">Only Casey sees this link.</div>
+    </div>
+    <div style="background:#f4f4f4;padding:12px">
+      <div class="hd" style="font-size:17px;font-weight:600">Jordan Lee</div><div class="rs">No email</div>
+      <div style="display:flex;gap:6px;margin:10px 0 0"><div class="bt" style="flex:1;height:44px">Copy link</div><div class="bt" style="flex:1;height:44px">New link</div><div class="bt" style="flex:1;height:44px">Revoke</div></div>
+    </div>
+    <div>
+      <div class="hd" style="font-size:17px;font-weight:600;margin-bottom:8px">Add a person</div>
+      <div style="display:flex;flex-direction:column;gap:10px"><div><label class="lab">Name</label><div class="fld"></div></div><div><label class="lab">Email, optional</label><div class="fld"></div></div>
+      <div class="bt" style="width:100%;background:#f4f4f4;border:1px dashed #1a1a1a">Add person</div><div style="font-size:13px">Enter a name first</div></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

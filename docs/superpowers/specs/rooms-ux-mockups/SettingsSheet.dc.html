@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone, Room settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Gothic A1',system-ui,sans-serif;color:#1a1a1a}
+.ic{flex:none;display:block}
+.hd{font-family:'Inter Tight',system-ui,sans-serif;letter-spacing:-.01em}
+.bt{height:48px;padding:0 12px;border:1px solid #1a1a1a;display:flex;align-items:center;justify-content:center;gap:8px;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;background:#fff;white-space:nowrap;box-sizing:border-box}
+.pri{background:#002885;color:#fff;border-color:#002885}
+.sel{background:#f4f4f4;border:2px solid #002885;color:#002885}
+.lab{font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600;margin-bottom:6px;display:block}
+.fld{display:flex;align-items:center;width:100%;box-sizing:border-box;height:48px;border:1px solid #1a1a1a;border-radius:0;padding:0 12px;font:16px 'Gothic A1',system-ui,sans-serif;color:#1a1a1a;background:#fff}
+.ch{flex:none;height:40px;display:flex;align-items:center;padding:0 14px;border:1px solid #1a1a1a;font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600;white-space:nowrap;background:#fff}
+.rowl{display:flex;align-items:center;gap:10px;padding:0 12px;min-height:56px;box-sizing:border-box;background:#f4f4f4;margin-bottom:6px}
+.rn{font-family:'Inter Tight',system-ui,sans-serif;font-size:17px;font-weight:600;flex:1}
+.rs{font-size:14px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;background:#fff;display:flex;flex-direction:column;overflow:hidden">
+  <div style="height:56px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px"><a href="#" class="hd" style="display:flex;align-items:center;gap:6px;font-size:16px;color:#1a1a1a;text-decoration:none;font-weight:500;width:60px"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 8H3M7.5 3.5L3 8l4.5 4.5"/></svg> More</a><div class="hd" style="font-size:17px;font-weight:600">Room settings</div><div style="width:60px"></div></div>
+  <div style="padding:4px 12px;overflow:hidden">
+    <div style="border:1px solid #1a1a1a;margin-bottom:6px;padding-bottom:12px">
+      <div class="rowl" style="background:#fff;margin-bottom:0"><div class="rn">Room details</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg></div>
+      <div style="padding:0 12px;display:flex;flex-direction:column;gap:12px">
+        <div><label class="lab">Company</label><div class="fld">Halfmoon Coffee</div></div>
+        <div><label class="lab">Project starts</label><div class="fld">Dec 1</div></div>
+        <div><label class="lab">Payment link</label><div class="fld">Shown as a Pay button</div></div>
+        <div class="bt" style="width:100%">Paste scope from contract</div>
+      </div>
+    </div>
+    <div class="rowl"><div class="rn">Stages</div><div class="rs">7 stages</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+    <div class="rowl"><div class="rn">Words and look</div><div class="rs">Labels the client sees</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+    <div class="rowl"><div class="rn">Referrals and private notes</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

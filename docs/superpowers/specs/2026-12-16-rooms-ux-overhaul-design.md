@@ -232,7 +232,7 @@ iPhone for anything touching text fields or scrolling (Chromium cannot reproduce
 - "Selected" style (section 3).
 - Exact block list per kit; cadence defaults.
 - Browse threshold and whether Browse should replace dealing entirely above it.
-- Whether Settings, People and "What they said" get mocked before building (not mocked yet).
+- Room header, More, People and Room settings are mocked (boards 18 to 22, 2026-12-17) and await Chris's approval before building; "What they said", Stages and Words and look are not mocked yet.
 - Whether to allow a client nudge at all and its wording.
 - Adobe Sign API access on his plan (only for level 2).
 

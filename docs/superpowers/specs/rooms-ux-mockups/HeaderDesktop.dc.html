@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop, room header</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Gothic A1',system-ui,sans-serif;color:#1a1a1a}
+.ic{flex:none;display:block}
+.hd{font-family:'Inter Tight',system-ui,sans-serif;letter-spacing:-.01em}
+.bt{height:48px;padding:0 12px;border:1px solid #1a1a1a;display:flex;align-items:center;justify-content:center;gap:8px;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;background:#fff;white-space:nowrap;box-sizing:border-box}
+.pri{background:#002885;color:#fff;border-color:#002885}
+.sel{background:#f4f4f4;border:2px solid #002885;color:#002885}
+.lab{font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600;margin-bottom:6px;display:block}
+.fld{display:flex;align-items:center;width:100%;box-sizing:border-box;height:48px;border:1px solid #1a1a1a;border-radius:0;padding:0 12px;font:16px 'Gothic A1',system-ui,sans-serif;color:#1a1a1a;background:#fff}
+.ch{flex:none;height:40px;display:flex;align-items:center;padding:0 14px;border:1px solid #1a1a1a;font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600;white-space:nowrap;background:#fff}
+.rowl{display:flex;align-items:center;gap:10px;padding:0 12px;min-height:56px;box-sizing:border-box;background:#f4f4f4;margin-bottom:6px}
+.rn{font-family:'Inter Tight',system-ui,sans-serif;font-size:17px;font-weight:600;flex:1}
+.rs{font-size:14px}
+</style>
+</helmet>
+<div style="width:1440px;height:260px;background:#fff;padding:24px 32px;box-sizing:border-box;overflow:hidden">
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:24px">
+    <div>
+      <div class="hd" style="font-size:30px;font-weight:700;line-height:34px;letter-spacing:-.02em">Halfmoon Coffee</div>
+      <div style="font-size:14px;margin-top:2px">Active, 3 updates, rumeaudesign.co/for/halfmoon-coffee</div>
+    </div>
+    <div style="display:flex;gap:8px"><div class="bt" style="height:40px">Copy link</div><div class="bt" style="height:40px">Open as client</div><div class="bt" style="height:40px">What they said</div><div class="bt" style="height:40px">People</div><div class="bt" style="height:40px">Room settings</div></div>
+  </div>
+  <div style="display:flex;gap:8px;margin-top:18px">
+    <div class="ch">Update 1, Nov 18</div><div class="ch">Update 2, Dec 4</div>
+    <div class="ch" style="background:#002885;color:#fff;border-color:#002885">Update 3 draft</div>
+    <div class="ch" style="border-style:dashed">+ New update</div>
+  </div>
+  <div style="font-size:13px;line-height:18px;margin-top:14px;max-width:760px">The same header on desktop and phone: the room, its link and its updates always on show. What they said, People and Room settings open as a panel on the right on desktop, and as a full screen from More on a phone.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":260}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

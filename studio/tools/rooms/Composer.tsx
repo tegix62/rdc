@@ -27,6 +27,7 @@ import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import type {DeckSettings, Layout} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
 import {PhoneBlockList} from './PhoneBlockList'
+import {PhoneLayoutBar} from './PhoneLayoutBar'
 import {COPY} from './ui/copy'
 import {RButton, R_CSS} from './ui/RButton'
 import {FONT} from './ui/tokens'
@@ -547,7 +548,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           {!narrow && <Button data-wide fontSize={1} padding={2} mode={wide ? 'default' : 'ghost'} text={wide ? 'Show the form' : 'Wide pages'} aria-pressed={wide} title="Hide the form so the pages get the whole width: room for the grid" onClick={() => setWide(!wide)} />}
           <Box flex={1} />
           {wide && (!published || dirty) && <Button tone="primary" fontSize={1} padding={2} text={published ? 'Send changes' : 'Send to client'} onClick={publish} />}
-          {!(narrow && phone) && (<>
+          {!narrow && (<>
           <Select fontSize={1} padding={2} aria-label="Grid" title="The grid this update is laid out on" value={me.settings.lattice} onChange={(e) => commit({settings: {...d.settings, lattice: e.currentTarget.value as DeckSettings['lattice']}})} style={{width: 'auto'}}>
             <option value="six">Grid: six columns</option>
             <option value="rail">Grid: rail</option>
@@ -562,6 +563,12 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Select>
           <Button fontSize={1} padding={2} mode="ghost" text="Shuffle all layouts" title="Deals every page afresh; pages you kept or made by hand stay" onClick={() => steer(deal(layout, rand))} />
           </>)}
+          {narrow && (
+            <PhoneLayoutBar showGrid={!phone} lattice={me.settings.lattice} inside={me.settings.inside}
+              onLattice={(v) => commit({settings: {...d.settings, lattice: v as DeckSettings['lattice']}})}
+              onInside={(v) => commit({settings: {...d.settings, inside: v as DeckSettings['inside']}})}
+              onShuffle={() => steer(deal(layout, rand))} />
+          )}
         </Flex>
         {!phone && cur && (
           <Flex data-page-bar gap={2} padding={2} wrap="wrap" align="center" style={{margin: '8px 8px 0 190px', minHeight: 64, background: '#fff', border: '1px solid #1a1a1a', borderBottom: 0}}>

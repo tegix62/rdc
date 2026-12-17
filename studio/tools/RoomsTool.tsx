@@ -21,6 +21,7 @@ import {DEFAULT_DISCLAIMER} from '../lib/roomsWatermark'
 import type {Env} from './rooms/Composer'
 import {RoomScreen} from './rooms/RoomScreen'
 import {BAR_H, useNarrow} from './rooms/narrow'
+import {DesktopRoomList} from './rooms/DesktopRoomList'
 import {PhoneHome} from './rooms/PhoneHome'
 
 const SITE = 'https://rumeaudesign.co'
@@ -242,26 +243,8 @@ function RoomsTool() {
             onOpen={(id) => { setSelected(id); setCreating(false); setShowSettings(false) }} />
         </Box>
       )}
-      {!narrow && <Card borderRight style={{width: 220, flex: 'none', overflow: 'auto'}}>
-        <Flex align="center" justify="space-between" paddingX={3} paddingY={2}>
-          <Label size={1} muted>Rooms</Label>
-          <Button fontSize={1} padding={2} mode="ghost" text="New room" onClick={() => setCreating(true)} />
-        </Flex>
-        {rooms === null && <Box padding={3}><Text size={1} muted>Loading…</Text></Box>}
-        {rooms?.length === 0 && <Box padding={3}><Text size={1} muted>No rooms yet.</Text></Box>}
-        {rooms?.map((r) => (
-          <Card key={r.id} as="button" padding={3} borderTop selected={r.id === selected && !creating && !showSettings}
-            onClick={() => { setSelected(r.id); setCreating(false); setShowSettings(false) }} style={{width: '100%', textAlign: 'left'}}>
-            <Flex justify="space-between" gap={2}>
-              <Text size={1} weight="medium" textOverflow="ellipsis">{r.company}</Text>
-              <Text size={0} muted>{r.status}</Text>
-            </Flex>
-          </Card>
-        ))}
-        <Card as="button" padding={3} borderTop selected={showSettings} onClick={() => { setShowSettings(true); setCreating(false) }} style={{width: '100%', textAlign: 'left'}}>
-          <Text size={1} muted>Settings &amp; templates</Text>
-        </Card>
-      </Card>}
+      {!narrow && <DesktopRoomList rooms={rooms} selected={creating ? null : selected} settingsOpen={showSettings} onNew={() => setCreating(true)}
+        onOpen={(id) => { setSelected(id); setCreating(false); setShowSettings(false) }} onSettings={() => { setShowSettings(true); setCreating(false) }} />}
       {(!narrow || inRoom) && <Box flex={1} style={{overflow: narrow ? 'visible' : 'auto', minWidth: 0}}>
         {narrow && (
           <Card data-back-bar borderBottom padding={1} style={{position: 'sticky', top: 0, zIndex: 5, height: BAR_H, boxSizing: 'border-box'}}>

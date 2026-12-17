@@ -6,6 +6,7 @@ const PATH = {
   down: 'M8 3v10M3.5 8.5L8 13l4.5-4.5',
   back: 'M13 8H3M7.5 3.5L3 8l4.5 4.5',
   check: 'M3 8.5l3.2 3L13 4.5',
+  lock: 'M3 7h10v7H3zM5 7V5a3 3 0 0 1 6 0v2',
 } as const
 
 export type IconName = keyof typeof PATH

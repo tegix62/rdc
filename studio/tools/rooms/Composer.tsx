@@ -28,6 +28,7 @@ import type {DeckSettings, Layout} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
 import {PhoneBlockList} from './PhoneBlockList'
 import {PhoneLayoutBar} from './PhoneLayoutBar'
+import {PhonePageBar} from './PhonePageBar'
 import {COPY} from './ui/copy'
 import {RButton, R_CSS} from './ui/RButton'
 import {FONT} from './ui/tokens'
@@ -570,7 +571,14 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
               onShuffle={() => steer(deal(layout, rand))} />
           )}
         </Flex>
-        {!phone && cur && (
+        {narrow && !phone && cur && (
+          <Box padding={2} style={{background: '#fff'}}>
+            <PhonePageBar at={at} count={pages.length} kept={locked} hand={!!curHand} onlyOne={onlyOne === cur.key} canTry={isDealtKey(cur.key) && !curHand}
+              onPrev={() => setSel(Math.max(0, at - 1))} onNext={() => setSel(Math.min(pages.length - 1, at + 1))}
+              onTry={tryAnother} onKeep={() => steer(toggleLock(layout, cur.key, cur.seed))} onBack={() => curHand && cur.hand && steer(giveBackPage(layout, cur.hand))} />
+          </Box>
+        )}
+        {!narrow && !phone && cur && (
           <Flex data-page-bar gap={2} padding={2} wrap="wrap" align="center" style={{margin: '8px 8px 0 190px', minHeight: 64, background: '#fff', border: '1px solid #1a1a1a', borderBottom: 0}}>
             <Text size={1} weight="medium">Page {at + 1} of {pages.length}</Text>
             {curHand ? (
@@ -588,7 +596,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Flex>
         )}
         <Box padding={2}>
-        <Preview ctx={ctx} pages={pages} phone={phone} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone || fmt !== 'wide' ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={(from, to) => { const r = movePage(pages, from, to, blocks, layout); if (!r) return; commit({blocks: r.blocks, layout: r.layout}); setSel(to > from ? to - 1 : to) }} />
+        <Preview ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone || fmt !== 'wide' ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={(from, to) => { const r = movePage(pages, from, to, blocks, layout); if (!r) return; commit({blocks: r.blocks, layout: r.layout}); setSel(to > from ? to - 1 : to) }} />
         </Box>
         {/* below the preview, so the first drag (which makes it appear) never pushes the page or the rail down */}
         {!phone && fmt === 'wide' && curHand && cur?.hand && (

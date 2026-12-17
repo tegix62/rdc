@@ -64,6 +64,8 @@ type Props = {
   only?: number
   /** a thumbnail was dragged: pages[from] now goes before pages[to] (to = pages.length: last) */
   onMovePage?: (from: number, to: number) => void
+  /** a phone: the selected page alone, no rail */
+  compact?: boolean
 }
 
 const RAIL = `.room-deck{padding-top:0!important}.room-deck .fr{cursor:pointer;margin-bottom:10px!important}.room-deck .fr *{pointer-events:none}
@@ -73,7 +75,7 @@ const RAIL = `.room-deck{padding-top:0!important}.room-deck .fr{cursor:pointer;m
 
 const typing = (t: EventTarget | null) => !!t && t instanceof Element && !!t.closest('input,textarea,select,[contenteditable="true"]')
 
-export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selected, onSelect, onPiece, only, onMovePage}: Props) {
+export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selected, onSelect, onPiece, only, onMovePage, compact}: Props) {
   const editRef = useRef<HandEdit | null | undefined>(edit)
   editRef.current = edit
   const nav = useRef({selected, n: pages.length, onSelect})
@@ -103,6 +105,8 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
   }
   return (
     <div style={{display: 'flex', gap: 12, alignItems: 'flex-start'}}>
+      {/* compact (a phone): the large page only, no rail of thumbnails */}
+      {!compact && (
       <div data-rail-col style={{width: 170, flex: 'none', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 120px)', overflow: 'auto'}}>
         <DeckFrame data="rail" title="Pages" html={renderPages(pages, ctx)} lines={false} blob={blob} roomSlug={roomSlug} css={RAIL} width="100%" onKey={onKey}
           draw={(doc) => {
@@ -154,6 +158,7 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
             doc.querySelector<HTMLElement>('section.fr.sel')?.scrollIntoView({block: 'nearest'})
           }} />
       </div>
+      )}
       <div style={{flex: 1, minWidth: 0}}>
         <DeckFrame data="preview" html={deckHtml!} lines={lines} blob={blob} roomSlug={roomSlug} width="100%" onKey={onKey} onPiece={onPiece}
           css={`.room-deck .fr iframe{pointer-events:none}${sel ? `.room-deck .fr:not([data-key="${CSS.escape(sel.key)}"]){display:none}` : ''}`}

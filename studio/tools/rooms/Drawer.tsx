@@ -5,6 +5,7 @@
   look · Close / turn off.
 */
 import {useCallback, useEffect, useState, type ReactNode} from 'react'
+import {COLOR, FONT} from './ui/tokens'
 import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {RoomsTextArea} from './RoomsTextArea'
@@ -68,33 +69,32 @@ export function Field({label, value, onSave, multiline, placeholder}: {label: st
 type Tab = 'people' | 'said' | 'details' | 'words' | 'close'
 const SETTINGS: [Tab, string][] = [['details', 'Room details'], ['words', 'Words and look'], ['close', 'Close / turn off']]
 
-const trayBtn = (on: boolean, dark = false) => ({all: 'unset' as const, cursor: 'pointer', padding: '6px 12px', font: '500 13px system-ui, sans-serif', borderRight: '1px solid #1a1a1a',
-  background: on ? '#1a1a1a' : '#fff', color: on ? '#fff' : dark ? '#002885' : '#1a1a1a'})
+const trayBtn = (on: boolean, dark = false) => ({all: 'unset' as const, cursor: 'pointer', boxSizing: 'border-box' as const, padding: '0 16px', minHeight: 40, display: 'inline-flex', alignItems: 'center', fontFamily: FONT.head, fontSize: 15, fontWeight: 600,
+  background: on ? COLOR.gray : COLOR.white, color: on || dark ? COLOR.navy : COLOR.ink, border: on ? '2px solid ' + COLOR.navy : '1px solid ' + COLOR.ink, margin: '8px 0 8px 8px'})
 
 /**
  * One tray under the room header: the updates, then What they said, People and Room settings. They are all
  * "things in this room", so they sit on one row; whichever is open shows its panel right under the row.
  */
-export function Drawer({env, full, updateId, reload, onChanged, people, lead}: {
+export function Drawer({env, full, updateId, reload, onChanged, people, open: manageOpen}: {
   env: Env; full: RoomFull; updateId: number | null; reload: () => Promise<unknown>; onChanged: () => void
   /** the People panel, given by the room screen (it shares the new-link card with the header) */
   people: ReactNode
-  /** the update buttons, which start the row */
-  lead: ReactNode
+  /** Manage is open: the tabs (What they said, People, Room settings) show */
+  open: boolean
 }) {
   const [tab, setTab] = useState<Tab | null>(null)
   const settingsOpen = tab === 'details' || tab === 'words' || tab === 'close'
   const [open, setOpen] = useState(false)
+  if (!manageOpen) return null
   const pick = (k: Tab) => setTab(tab === k ? null : k)
   return (
     <div data-drawer style={{borderBottom: '1px solid #1a1a1a'}}>
-      <Flex data-strip align="stretch" wrap="wrap" style={{borderBottom: '1px solid #1a1a1a'}}>
-        {lead}
-        <Box flex={1} />
-        <button type="button" aria-expanded={tab === 'said'} onClick={() => { pick('said'); setOpen(false) }} style={{...trayBtn(tab === 'said'), borderLeft: '1px solid #1a1a1a'}}>What they said</button>
+      <Flex data-manage-strip align="stretch" wrap="wrap" style={{borderBottom: '1px solid #1a1a1a'}}>
+        <button type="button" aria-expanded={tab === 'said'} onClick={() => { pick('said'); setOpen(false) }} style={trayBtn(tab === 'said')}>What they said</button>
         <button type="button" aria-expanded={tab === 'people'} onClick={() => { pick('people'); setOpen(false) }} style={trayBtn(tab === 'people')}>People ({full.people.filter((p) => !p.revoked).length})</button>
-        <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); if (open) setTab(null); else setTab('details') }} style={{...trayBtn(open), borderRight: 'none'}}>
-          Room settings {open ? '▾' : '▸'}
+        <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); if (open) setTab(null); else setTab('details') }} style={trayBtn(open)}>
+          Room settings
         </button>
       </Flex>
       {open && (

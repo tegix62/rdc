@@ -136,7 +136,7 @@ check('Done returns to the room with the same update selected', (await page.loca
 await openManage()
 await page.setViewportSize({width: 1500, height: 1000})
 await page.waitForTimeout(1200)
-check('rotating wide with Manage open shows the desktop room and its drawer', (await page.locator('[data-drawer]').count()) === 1 && (await page.locator('[data-phone-manage]').count()) === 0)
+check('rotating wide with Manage open shows the desktop room with its header and Manage button', (await page.locator('[data-room-header]').getByRole('button', {name: 'Manage', exact: true}).count()) === 1 && (await page.locator('[data-phone-manage]').count()) === 0)
 await page.setViewportSize({width: 390, height: 844})
 await page.waitForTimeout(800)
 
@@ -205,7 +205,7 @@ await page.waitForTimeout(800)
 // ---- the desktop is untouched
 const D = await boot({width: 1500, height: 1000}, false)
 await openRoom(D)
-check('desktop keeps its drawer and has no phone header', (await D.page.locator('[data-drawer]').count()) === 1 && (await D.page.locator('[data-phone-room-header]').count()) === 0)
+check('desktop has its own header with Manage (the drawer opens behind it) and no phone header', (await D.page.locator('[data-room-header]').getByRole('button', {name: 'Manage', exact: true}).count()) === 1 && (await D.page.locator('[data-phone-room-header]').count()) === 0)
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 await browser.close()

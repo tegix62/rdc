@@ -22,6 +22,8 @@ export const COPY = {
     manage: 'Manage',
     copyLink: 'Copy link',
     openAsClient: 'Open as client',
+    openAsClientTitle: 'Opens the room the way a client sees it, in a new tab. It never emails you.',
+    addressTitle: 'Opens the room the way a client sees it',
     newUpdate: 'New update',
     update: 'update',
     updates: 'updates',

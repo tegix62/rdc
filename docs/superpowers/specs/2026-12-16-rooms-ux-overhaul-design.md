@@ -233,6 +233,8 @@ touched), on by default for phone camera photos. Test with synthetic photos with
 yellow cast in Chromium via Playwright; ask Chris for one or two real bad-light photos to
 tune. In the mockups this appears as the "Clean up lighting on photos" checkbox.
 
+DESKTOP HEADER (slice 8, branch, not merged): `DesktopRoomHeader.tsx` replaces the old desktop header and update tabs: name, status and update count, the client address, Copy link, Open as client, Manage, then the updates as chips (the same look as the phone header; selected is the gray fill with the navy outline). What they said, People and Room settings now sit behind Manage (`Drawer` shows its tab row only while Manage is open). Rulings: Manage opens as a tab row and panel under the header, not a side panel; Close room and Turn off stay under Room settings on desktop. Reused Sanity panels inside Manage (Said, People, Details, Words, CloseRoom) are not restyled yet (debt), nor is the Composer's desktop layout or the block list.
+
 ## 10. Build order (suggested)
 
 1. Shared tokens and parts (no visible change by themselves).

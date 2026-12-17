@@ -121,6 +121,8 @@ Screens (boards in the mockups):
 
 ## 5. New product pieces
 
+BUILT on the branch (slice 9, plan `2026-12-17-rooms-kits-slice-9.md`): a kit IS a template (stages plus the starting block order). Migration `db/rooms-2026-12-17-kits.sql` (INSERT OR IGNORE, safe twice; run on the live D1 BEFORE deploying) adds Pitch (cover, your words, mood board, what happens next; stages Pitch, Decision) and Weekly (cover, progress, questions, what happens next, files; stage Weekly); Brand identity is the Project kit. New room is one screen (`NewRoomForm.tsx`, phone and desktop): company, address, their email, Kind, optional contract link, Create room or Create and copy link (makes a first person named after the company, with the email and contract link; copies their link). NOT built: scope paste at creation (use Paste scope in Room settings), a per-kit default cadence, status 'pitch' (still retired; a pitch is just an active room made from the Pitch kit).
+
 Kits: Pitch (cover, scope, mood board, contract), Weekly (progress, questions, next, files),
 Project. Each sets status, blocks, wording and default cadence. NOT YET DEFINED in detail:
 the exact block list per kit (ask Chris, propose a list).

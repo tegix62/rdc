@@ -21,6 +21,7 @@ import {DEFAULT_DISCLAIMER} from '../lib/roomsWatermark'
 import type {Env} from './rooms/Composer'
 import {RoomScreen} from './rooms/RoomScreen'
 import {BAR_H, useNarrow} from './rooms/narrow'
+import {NewRoomForm} from './rooms/NewRoomForm'
 import {DesktopRoomList} from './rooms/DesktopRoomList'
 import {PhoneHome} from './rooms/PhoneHome'
 
@@ -257,7 +258,7 @@ function RoomsTool() {
           </Card>
         )}
         {creating ? (
-          <NewRoom onFail={fail} onCreated={async (id) => { setCreating(false); await loadRooms(); setSelected(id) }} />
+          <NewRoomForm api={api} onFail={fail} onCancel={() => setCreating(false)} onCreated={async (id) => { setCreating(false); await loadRooms(); setSelected(id) }} />
         ) : showSettings ? (
           <SettingsPanel onFail={fail} />
         ) : selected ? (
@@ -271,45 +272,6 @@ function RoomsTool() {
 }
 
 /* ---------- new room ---------- */
-
-function NewRoom({onCreated, onFail}: {onCreated: (id: number) => void; onFail: (e: unknown) => void}) {
-  const [company, setCompany] = useState('')
-  const [slug, setSlug] = useState('')
-  const [touched, setTouched] = useState(false)
-  const [templates, setTemplates] = useState<{name: string}[]>([])
-  const [template, setTemplate] = useState('Brand identity')
-  const [busy, setBusy] = useState(false)
-  useEffect(() => void api('/templates').then(setTemplates).catch(onFail), [onFail])
-  const s = touched ? slug : slugify(company)
-  return (
-    <Box padding={4}>
-      <Stack gap={3} style={{maxWidth: 440}}>
-        <Text weight="semibold">New room</Text>
-        <Stack gap={2}><Text size={1} weight="medium">Company</Text><RoomsTextInput value={company} onChange={(e) => setCompany(e.currentTarget.value)} placeholder="Halfmoon Coffee" /></Stack>
-        <Stack gap={2}>
-          <Text size={1} weight="medium">Address</Text>
-          <RoomsTextInput prefix={<Box padding={2}><Text size={1} muted>/for/</Text></Box>} value={s} onChange={(e) => { setTouched(true); setSlug(slugify(e.currentTarget.value)) }} />
-        </Stack>
-        <Stack gap={2}>
-          <Text size={1} weight="medium">Template</Text>
-          <Select value={template} onChange={(e) => setTemplate(e.currentTarget.value)}>
-            {(templates.length ? templates : [{name: 'Brand identity'}]).map((t) => <option key={t.name}>{t.name}</option>)}
-          </Select>
-        </Stack>
-        <Flex>
-          <Button tone="primary" text={busy ? 'Making…' : 'Make room'} disabled={busy || !company.trim() || s.length < 2}
-            onClick={async () => {
-              setBusy(true)
-              try {
-                const r = await api<Room>('/rooms', {method: 'POST', json: {company: company.trim(), slug: s, templateName: template}})
-                onCreated(r.id)
-              } catch (e) { onFail(e) } finally { setBusy(false) }
-            }} />
-        </Flex>
-      </Stack>
-    </Box>
-  )
-}
 
 /* ---------- one room: the room screen (rooms/RoomScreen.tsx) ---------- */
 

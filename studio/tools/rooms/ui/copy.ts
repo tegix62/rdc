@@ -166,4 +166,10 @@ export const COPY = {
     sendAnyway: 'Send',
     wait: 'Wait',
   },
+  contract: {
+    waiting: 'Waiting for signature',
+    signed: 'Signed {date}',
+    markSigned: 'Mark signed',
+    undo: 'Undo',
+  },
 } as const

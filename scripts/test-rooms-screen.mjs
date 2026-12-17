@@ -429,6 +429,13 @@ await page.getByRole('button', {name: 'Cancel'}).click()
   await settle(700)
   const people = (await call(`/rooms/${pie.id}`)).people
   check('a contract link sits on that person', people.find((x) => x.name === 'Sam').contract_url === 'https://sign.example.com/sam')
+  check('with a link the People list says Waiting for signature and offers Mark signed', /Waiting for signature/.test(await D.locator('[data-contract-row]').first().innerText()) && (await D.getByRole('button', {name: 'Mark signed'}).count()) >= 1)
+  await D.getByRole('button', {name: 'Mark signed'}).first().click()
+  await settle(700)
+  check('Mark signed stamps the date and the row says Signed with it', !!(await call(`/rooms/${pie.id}`)).people.find((x) => x.name === 'Sam').contract_signed_at && /Signed [A-Z][a-z]{2} \d+/.test(await D.locator('[data-contract-row]').first().innerText()))
+  await D.getByRole('button', {name: 'Undo'}).first().click()
+  await settle(700)
+  check('Undo takes it back', !(await call(`/rooms/${pie.id}`)).people.find((x) => x.name === 'Sam').contract_signed_at && /Waiting for signature/.test(await D.locator('[data-contract-row]').first().innerText()))
 }
 
 // a 300-image Are.na channel (the size Chris keeps): Refresh copies it all, saying how far it has got; thumbnails load as they scroll into view

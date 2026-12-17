@@ -15,6 +15,8 @@ import {PhoneSettings} from './PhoneSettings'
 import {PhoneManage} from './PhoneManage'
 import {PhoneSheet} from './PhoneSheet'
 import {COPY} from './ui/copy'
+import {RButton} from './ui/RButton'
+import {FONT} from './ui/tokens'
 import {LinkDialog} from './LinkDialog'
 import {PopMenu} from './PopMenu'
 
@@ -141,8 +143,19 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
         </Flex>
       ))}
       {full.people.filter((p) => !p.revoked).map((p) => (
-        <Field key={'c' + p.id} label={`Contract link for ${p.name}`} value={p.contract_url ?? ''} placeholder="Their own link only; nobody else sees it"
-          onSave={async (v) => { try { await api(`/people/${p.id}`, {method: 'PATCH', json: {contractUrl: v.trim() || null}}); await reload() } catch (e) { onFail(e) } }} />
+        <Stack key={'c' + p.id} gap={2}>
+          <Field label={`Contract link for ${p.name}`} value={p.contract_url ?? ''} placeholder="Their own link only; nobody else sees it"
+            onSave={async (v) => { try { await api(`/people/${p.id}`, {method: 'PATCH', json: {contractUrl: v.trim() || null}}); await reload() } catch (e) { onFail(e) } }} />
+          {p.contract_url && (
+            <div data-contract-row style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontFamily: FONT.body, fontSize: 15}}>
+              <span>{p.contract_signed_at ? COPY.contract.signed.replace('{date}', day(p.contract_signed_at)) : COPY.contract.waiting}</span>
+              <RButton variant={p.contract_signed_at ? 'quiet' : 'secondary'} style={{minHeight: 44}}
+                onClick={async () => { try { await api(`/people/${p.id}/signed`, {method: 'POST', json: {signed: !p.contract_signed_at}}); await reload() } catch (e) { onFail(e) } }}>
+                {p.contract_signed_at ? COPY.contract.undo : COPY.contract.markSigned}
+              </RButton>
+            </div>
+          )}
+        </Stack>
       ))}
       <AddPerson onAdd={async (name, email) => {
         try {

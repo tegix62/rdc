@@ -14,7 +14,7 @@ import {WordsPanel} from './WordsPanel'
 import {PasteScope} from './PasteScope'
 import {parseLooseDate} from '../../../src/lib/rooms/looseDate'
 
-type Person = {id: number; name: string; email: string | null; revoked: number; first_opened_at: string | null; contract_url?: string | null}
+type Person = {id: number; name: string; email: string | null; revoked: number; first_opened_at: string | null; contract_url?: string | null; contract_signed_at?: string | null}
 type Phase = {id: number; name: string; status: string; plan_from_week?: number | null; plan_to_week?: number | null; plan_note?: string | null}
 type Note = {id: number; kind: string; source: string; body: string; created_at: string; is_question?: number; supersededBy?: number | null; author_person_id?: number | null}
 export type RoomFull = {room: Record<string, any> & {id: number; slug: string; company: string; status: string}; people: Person[]; phases: Phase[]; notes: Note[]}

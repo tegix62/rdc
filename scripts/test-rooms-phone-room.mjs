@@ -98,6 +98,18 @@ await page.waitForTimeout(700)
 const peopleNames = (await full()).people.filter((p) => !p.revoked).map((p) => p.name)
 const sheetText = await page.locator('[data-phone-sheet]').innerText()
 check('People lists each active person with Copy link, New link and Revoke', peopleNames.every((n) => sheetText.includes(n)) && (await page.getByRole('button', {name: 'Copy link', exact: true}).count()) >= peopleNames.length && (await page.getByRole('button', {name: 'New link'}).count()) >= peopleNames.length && (await page.getByRole('button', {name: 'Revoke'}).count()) >= peopleNames.length)
+{
+  const who = peopleNames[0]
+  await page.getByLabel(`Contract link for ${who}`).fill('https://sign.example.com/phone')
+  await page.getByLabel(`Contract link for ${who}`).blur()
+  await page.waitForTimeout(900)
+  const row = page.locator('[data-contract-row]').first()
+  check('phone: a contract row says Waiting for signature, with a Mark signed button 44px high', /Waiting for signature/.test(await row.innerText()) && (await row.getByRole('button', {name: 'Mark signed'}).evaluate((e) => e.getBoundingClientRect().height)) >= 44)
+  await row.getByRole('button', {name: 'Mark signed'}).click()
+  await page.waitForTimeout(900)
+  check('phone: Mark signed shows Signed with the day, and an Undo', /Signed [A-Z][a-z]{2} \d+/.test(await row.innerText()) && (await row.getByRole('button', {name: 'Undo'}).count()) === 1)
+  check('phone: no dot-like character in the row', !/[\u00B7\u2022\u2026]|\.\.\./.test(await row.innerText()))
+}
 await page.evaluate(() => { Object.defineProperty(navigator.clipboard, 'writeText', {configurable: true, value: async (t) => { window.__copied = t }}) })
 await page.getByRole('button', {name: 'Copy link', exact: true}).last().click()
 await page.waitForTimeout(1200)

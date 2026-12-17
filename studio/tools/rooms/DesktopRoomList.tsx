@@ -7,6 +7,7 @@ import {groupRooms, type HomeRoom} from './homeGroups'
 import {COPY} from './ui/copy'
 import {RButton, R_CSS} from './ui/RButton'
 import {COLOR, FONT} from './ui/tokens'
+import {dueText} from '../../../src/lib/rooms/cadence'
 
 const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
@@ -30,7 +31,10 @@ export function DesktopRoomList({rooms, selected, settingsOpen, onOpen, onNew, o
             const on = r.id === selected && !settingsOpen
             return (
               <button key={r.id} type="button" data-rfocus data-list-room aria-current={on ? 'true' : undefined} onClick={() => onOpen(r.id)} style={{...row, ...(on ? SELECTED : {})}}>
-                {r.company}
+                <span style={{display: 'flex', flexDirection: 'column'}}>
+                  {r.company}
+                  {r.dueDays != null && <span data-due style={{fontFamily: FONT.body, fontSize: 13, fontWeight: r.dueDays < 0 ? 600 : 400, color: r.dueDays < 0 ? COLOR.alert : COLOR.ink}}>{dueText({days: r.dueDays})}</span>}
+                </span>
               </button>
             )
           })}

@@ -282,6 +282,8 @@ export function Details({env, full, reload, onChanged}: {env: Env; full: RoomFul
           <Text size={1}>Ask for a review and referrals in the room{hasLink ? '' : ' (set the review link once, in Settings)'}</Text>
         </Flex>
         <Field label="This room’s own review link (leave empty to use the one in Settings)" value={room.review_url ?? ''} onSave={(v) => patch({review_url: v || null})} placeholder={reviewDefault ?? ''} />
+        <Field label="Update every (days)" value={room.cadence_days == null ? '' : String(room.cadence_days)} placeholder="Blank for no schedule"
+          onSave={(v) => patch({cadence_days: v.trim() === '' ? null : Number(v.trim())})} />
         <DateField label="Project starts" value={room.project_start ?? ''} onSave={(v) => patch({project_start: v || null})} placeholder="Week 1 begins on this date" />
         <Field label="This room’s own payment link (leave empty to use the one in Settings)" value={room.pay_url ?? ''} onSave={(v) => patch({pay_url: v.trim() || null})} placeholder={payDefault ?? 'Shown as a Pay button in the room'} />
         <DateField label="Room turns off on (optional)" value={(room.expires_at ?? '').slice(0, 10)} onSave={(v) => patch({expires_at: v ? new Date(v + 'T23:59:59Z').toISOString() : null})} />

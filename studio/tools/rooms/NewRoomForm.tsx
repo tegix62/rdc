@@ -11,6 +11,8 @@ import {COLOR, FONT} from './ui/tokens'
 type Api = <T = any>(path: string, init?: RequestInit & {json?: unknown}) => Promise<T>
 const N = COPY.newRoom
 const KIT_ORDER = ['Pitch', 'Weekly', 'Brand identity']
+/** How often a room made from this kit expects an update (days); kits not listed have no schedule. */
+const KIT_CADENCE: Record<string, number> = {Weekly: 7}
 const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 // an address starts and ends with a letter or digit (the server refuses a leading or trailing hyphen)
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 60).replace(/^-+|-+$/g, '')
@@ -58,6 +60,7 @@ export function NewRoomForm({api, onCreated, onFail, onCancel}: {api: Api; onCre
     }
     try {
       made = await api<{id: number}>('/rooms', {method: 'POST', json: {company: company.trim(), slug: s, templateName: kit}})
+      if (KIT_CADENCE[kit]) { try { await api(`/rooms/${made.id}`, {method: 'PATCH', json: {cadence_days: KIT_CADENCE[kit]}}) } catch { /* set it later in Room settings */ } }
       // a person is made when there is an email, a contract link or a link to copy; named after the company
       if (email.trim() || contract.trim() || copy) {
         const who = await api<{person: {id: number}; link: string}>(`/rooms/${made.id}/people`, {method: 'POST', json: {name: personName.trim() || company.trim(), email: email.trim() || undefined}})

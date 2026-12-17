@@ -127,6 +127,7 @@ Kits: Pitch (cover, scope, mood board, contract), Weekly (progress, questions, n
 Project. Each sets status, blocks, wording and default cadence. NOT YET DEFINED in detail:
 the exact block list per kit (ask Chris, propose a list).
 
+BUILT on the branch (slice 11): `rooms.cadence_days` (migration `db/rooms-2026-12-17-cadence.sql`, run on the live D1 BEFORE deploying; also `ALTER TABLE rooms ADD COLUMN cadence_days INTEGER;` in the console). "Update every (days)" in Room settings (1 to 90, blank for none); the next update is due that many days after the last one SENT (or after the room was made if none went out); the admin room list carries `dueDays` and `dueAt` (`src/lib/rooms/cadence.ts`); the desktop list and the phone Home show "Overdue 3 days", "Due today" or "Due in 6 days" and put the most urgent room first inside its group; a room made from the Weekly kit starts at 7 days. NOT built: automatic reminders to Chris (Pages Functions have no scheduler; needs a decision: a scheduled GitHub Actions job that emails him, or none), and the client nudge (see below).
 Cadence and due dates: each room has "next update due"; Home sorts by urgency; reminders go
 to Chris, not the client.
 

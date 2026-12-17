@@ -113,6 +113,14 @@ A client sees "Review and sign" and then "Signed" once you tap Mark signed. Run 
 npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms-2026-12-17-contract-signed.sql
 ```
 
+### Kits (run BEFORE deploying the kits screen)
+
+New room offers Pitch and Weekly next to your other templates. This only adds two rows, so it is safe to run twice:
+
+```
+npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms-2026-12-17-kits.sql
+```
+
 ### "Email me my link" for clients
 
 A client who opens their room somewhere new (another device, Gmail's built-in browser) used to hit a dead end. Now

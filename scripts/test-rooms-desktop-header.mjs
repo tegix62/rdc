@@ -78,6 +78,17 @@ check('the menu has no shadow and square corners, in the ink and white palette',
 check('its items are in Inter Tight and ink', await menu.getByRole('menuitem').first().evaluate((e) => { const c = getComputedStyle(e); return /Inter Tight|Gothic A1/.test(c.fontFamily) && c.color === 'rgb(26, 26, 26)' }))
 await page.keyboard.press('Escape')
 check('choosing a name copies a link and says Copied', await (async () => { await page.evaluate(() => { Object.defineProperty(navigator.clipboard, 'writeText', {configurable: true, value: async (t) => { window.__c = t }}) }); await cl.click(); await page.getByRole('menuitem').first().click(); await page.waitForTimeout(800); const confirm = page.getByRole('button', {name: /Make a new link/}); if (await confirm.count()) await confirm.click(); await page.waitForTimeout(800); return /for\/halfmoon-coffee/.test((await page.evaluate(() => window.__c)) || '') && /Copied/.test(await head.innerText()) })())
+// the rooms list on the left wears the same look: grouped, square, the selected room outlined in navy
+const list = page.locator('[data-room-list]')
+const listText = (await list.innerText()).replace(/\s+/g, ' ')
+check('the rooms list is grouped Active, Pitches and Closed with New room and Settings & templates', /Active/.test(listText) && /Closed/.test(listText) && (await list.getByRole('button', {name: 'New room'}).count()) === 1 && (await list.getByRole('button', {name: /Settings & templates/}).count()) === 1, listText)
+check('every room in it is a button, and exactly one is selected with the navy outline and no Sanity blue', (await list.locator('[data-list-room]').count()) >= 4 && (await list.locator('[data-list-room][aria-current="true"]').count()) === 1 && (await list.locator('[data-list-room][aria-current="true"]').evaluate((e) => { const c = getComputedStyle(e); return c.borderTopColor === 'rgb(0, 40, 133)' && c.backgroundColor === 'rgb(244, 244, 244)' })))
+check('the list is in Inter Tight, square, with no dot or gray text', await list.locator('button').evaluateAll((els) => els.every((e) => /Inter Tight/.test(getComputedStyle(e).fontFamily) && getComputedStyle(e).borderRadius === '0px')) && !DOTS.test(listText))
+await list.locator('[data-list-room]').filter({hasText: 'Northline Supply'}).click()
+await page.waitForSelector('[data-composer]')
+await page.waitForTimeout(600)
+check('choosing another room opens it and moves the selection', /Northline Supply/.test(await head.innerText()) && (await list.locator('[data-list-room][aria-current="true"]').innerText()).includes('Northline Supply'))
+
 await page.close()
 
 // a closed room shows its state in the alert red

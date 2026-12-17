@@ -21,6 +21,8 @@ import {DEFAULT_DISCLAIMER} from '../lib/roomsWatermark'
 import type {Env} from './rooms/Composer'
 import {RoomScreen} from './rooms/RoomScreen'
 import {BAR_H, useNarrow} from './rooms/narrow'
+import {NewRoomForm} from './rooms/NewRoomForm'
+import {DesktopRoomList} from './rooms/DesktopRoomList'
 import {PhoneHome} from './rooms/PhoneHome'
 
 const SITE = 'https://rumeaudesign.co'
@@ -92,8 +94,6 @@ const LOOK = `
 [data-rooms-root] [data-ui="Button"], [data-rooms-root] [data-ui="Card"], [data-rooms-root] [data-ui="TextArea__input"], [data-rooms-root] [data-ui="TextInput__input"], [data-rooms-root] [data-ui="Select"] select { border-radius: 0 !important; }
 [data-rooms-root] [data-ui="Button"] { font-weight: 600 !important; }
 `
-
-const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 60)
 
 /* ---------- small pieces ---------- */
 
@@ -189,6 +189,7 @@ function RoomsTool() {
   const [rooms, setRooms] = useState<Room[] | null>(null)
   const [selected, setSelected] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [signedOut, setSignedOut] = useState(false)
   const [creating, setCreating] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -242,31 +243,19 @@ function RoomsTool() {
             onOpen={(id) => { setSelected(id); setCreating(false); setShowSettings(false) }} />
         </Box>
       )}
-      {!narrow && <Card borderRight style={{width: 220, flex: 'none', overflow: 'auto'}}>
-        <Flex align="center" justify="space-between" paddingX={3} paddingY={2}>
-          <Label size={1} muted>Rooms</Label>
-          <Button fontSize={1} padding={2} mode="ghost" text="New room" onClick={() => setCreating(true)} />
-        </Flex>
-        {rooms === null && <Box padding={3}><Text size={1} muted>Loading…</Text></Box>}
-        {rooms?.length === 0 && <Box padding={3}><Text size={1} muted>No rooms yet.</Text></Box>}
-        {rooms?.map((r) => (
-          <Card key={r.id} as="button" padding={3} borderTop selected={r.id === selected && !creating && !showSettings}
-            onClick={() => { setSelected(r.id); setCreating(false); setShowSettings(false) }} style={{width: '100%', textAlign: 'left'}}>
-            <Flex justify="space-between" gap={2}>
-              <Text size={1} weight="medium" textOverflow="ellipsis">{r.company}</Text>
-              <Text size={0} muted>{r.status}</Text>
-            </Flex>
-          </Card>
-        ))}
-        <Card as="button" padding={3} borderTop selected={showSettings} onClick={() => { setShowSettings(true); setCreating(false) }} style={{width: '100%', textAlign: 'left'}}>
-          <Text size={1} muted>Settings &amp; templates</Text>
-        </Card>
-      </Card>}
+      {!narrow && <DesktopRoomList rooms={rooms} selected={creating ? null : selected} settingsOpen={showSettings} onNew={() => setCreating(true)}
+        onOpen={(id) => { setSelected(id); setCreating(false); setShowSettings(false) }} onSettings={() => { setShowSettings(true); setCreating(false) }} />}
       {(!narrow || inRoom) && <Box flex={1} style={{overflow: narrow ? 'visible' : 'auto', minWidth: 0}}>
         {narrow && (
           <Card data-back-bar borderBottom padding={1} style={{position: 'sticky', top: 0, zIndex: 5, height: BAR_H, boxSizing: 'border-box'}}>
             <Button fontSize={1} padding={2} mode="bleed" text="← Rooms" onClick={() => { setSelected(null); setCreating(false); setShowSettings(false) }} />
           </Card>
+        )}
+        {notice && (
+          <div data-new-room-notice role="status" style={{display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', padding: '8px 12px', background: '#f4f4f4', color: '#1a1a1a', fontFamily: "'Gothic A1', system-ui, sans-serif", fontSize: 15}}>
+            <span>{notice}</span>
+            <button type="button" data-rfocus onClick={() => setNotice(null)} style={{all: 'unset', cursor: 'pointer', minHeight: 40, padding: '0 8px', fontFamily: "'Inter Tight', system-ui, sans-serif", fontWeight: 600, color: '#002885'}}>Dismiss</button>
+          </div>
         )}
         {error && (
           <Card tone="critical" padding={3}>
@@ -274,7 +263,7 @@ function RoomsTool() {
           </Card>
         )}
         {creating ? (
-          <NewRoom onFail={fail} onCreated={async (id) => { setCreating(false); await loadRooms(); setSelected(id) }} />
+          <NewRoomForm api={api} onFail={fail} onCancel={() => setCreating(false)} onCreated={async (id, n) => { setCreating(false); setError(null); setNotice(n ?? null); await loadRooms(); setSelected(id) }} />
         ) : showSettings ? (
           <SettingsPanel onFail={fail} />
         ) : selected ? (
@@ -288,45 +277,6 @@ function RoomsTool() {
 }
 
 /* ---------- new room ---------- */
-
-function NewRoom({onCreated, onFail}: {onCreated: (id: number) => void; onFail: (e: unknown) => void}) {
-  const [company, setCompany] = useState('')
-  const [slug, setSlug] = useState('')
-  const [touched, setTouched] = useState(false)
-  const [templates, setTemplates] = useState<{name: string}[]>([])
-  const [template, setTemplate] = useState('Brand identity')
-  const [busy, setBusy] = useState(false)
-  useEffect(() => void api('/templates').then(setTemplates).catch(onFail), [onFail])
-  const s = touched ? slug : slugify(company)
-  return (
-    <Box padding={4}>
-      <Stack gap={3} style={{maxWidth: 440}}>
-        <Text weight="semibold">New room</Text>
-        <Stack gap={2}><Text size={1} weight="medium">Company</Text><RoomsTextInput value={company} onChange={(e) => setCompany(e.currentTarget.value)} placeholder="Halfmoon Coffee" /></Stack>
-        <Stack gap={2}>
-          <Text size={1} weight="medium">Address</Text>
-          <RoomsTextInput prefix={<Box padding={2}><Text size={1} muted>/for/</Text></Box>} value={s} onChange={(e) => { setTouched(true); setSlug(slugify(e.currentTarget.value)) }} />
-        </Stack>
-        <Stack gap={2}>
-          <Text size={1} weight="medium">Template</Text>
-          <Select value={template} onChange={(e) => setTemplate(e.currentTarget.value)}>
-            {(templates.length ? templates : [{name: 'Brand identity'}]).map((t) => <option key={t.name}>{t.name}</option>)}
-          </Select>
-        </Stack>
-        <Flex>
-          <Button tone="primary" text={busy ? 'Making…' : 'Make room'} disabled={busy || !company.trim() || s.length < 2}
-            onClick={async () => {
-              setBusy(true)
-              try {
-                const r = await api<Room>('/rooms', {method: 'POST', json: {company: company.trim(), slug: s, templateName: template}})
-                onCreated(r.id)
-              } catch (e) { onFail(e) } finally { setBusy(false) }
-            }} />
-        </Flex>
-      </Stack>
-    </Box>
-  )
-}
 
 /* ---------- one room: the room screen (rooms/RoomScreen.tsx) ---------- */
 

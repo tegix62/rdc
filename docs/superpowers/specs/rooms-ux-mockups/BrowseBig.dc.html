@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Client, a sketch, bigger</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Gothic A1',system-ui,sans-serif;color:#1a1a1a}
+.ic{flex:none;display:block}
+.hd{font-family:'Inter Tight',system-ui,sans-serif;letter-spacing:-.01em}
+.bt{height:44px;padding:0 14px;border:1px solid #1a1a1a;display:flex;align-items:center;justify-content:center;gap:8px;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;background:#fff;white-space:nowrap;box-sizing:border-box}
+.pri{background:#002885;color:#fff;border-color:#002885}
+.sel{background:#f4f4f4;border:2px solid #002885;color:#002885}
+.t{position:relative;border:1px solid #1a1a1a;background:#fff;overflow:hidden}
+.t i{position:absolute;left:24%;top:16%;width:52%;height:46%;border:1.5px solid #1a1a1a;box-sizing:border-box}
+.t .c{border-radius:50%}.t .d{transform:rotate(45deg);width:34%;height:32%;left:33%;top:22%}.t .r{border-radius:4px}.t .e{border-radius:50%;height:30%;top:26%}
+.t .n{position:absolute;left:0;top:0;min-width:28px;height:26px;background:#fff;display:flex;align-items:center;justify-content:center;padding:0 6px;box-sizing:border-box;font-family:'Inter Tight',system-ui,sans-serif;font-size:13px;font-weight:600}
+.t .ck{position:absolute;right:0;top:0;width:26px;height:26px;background:#002885;display:flex;align-items:center;justify-content:center}
+.chip{flex:none;height:40px;display:flex;align-items:center;padding:0 14px;border:1px solid #1a1a1a;font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600;white-space:nowrap;background:#fff}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;background:#fff;padding:24px 32px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;justify-content:space-between">
+    <div class="bt" style="width:200px"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 8H3M7.5 3.5L3 8l4.5 4.5"/></svg>Back to the grid</div>
+    <div class="hd" style="font-size:20px;font-weight:700">Sketch 14 of 200</div>
+    <div class="bt sel">Your picks, 3</div>
+  </div>
+  <div style="display:flex;gap:24px;margin-top:24px;flex:1;min-height:0">
+    <div class="t" style="flex:1;border-width:1px"><i class="d" style="left:36%;top:26%;width:30%;height:30%"></i><div class="n" style="height:32px;min-width:40px;font-size:15px">14</div></div>
+    <div style="width:300px;display:flex;flex-direction:column;gap:12px">
+      <div class="bt sel" style="height:56px;font-size:17px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.4" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>&nbsp;Picked</div>
+      <div style="font-size:14px;line-height:20px">Tap again to take it back. Press Send my picks when you are done.</div>
+      <div style="display:flex;gap:8px;margin-top:12px"><div class="bt" style="flex:1">Previous</div><div class="bt" style="flex:1">Next</div></div>
+      <div class="hd" style="font-size:14px;font-weight:600;margin-top:20px">Nearby</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+        <sc-for list="{{grid12}}" as="t" hint-placeholder-count="6"><div class="t" style="{{t.style11}}"><i class="{{t.shape}}"></i><div class="n">{{t.n}}</div></div></sc-for>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const shapes = ["c","d","r","e","r","c","d","e"];
+    const picks = [9, 14, 20];
+    const sel = 'background:#f4f4f4;border:2px solid #002885;color:#002885';
+    const tiles = (from, n) => Array.from({length: n}, (_, i) => { const k = from + i; const on = picks.includes(k); return { n: k, shape: shapes[(k - 1) % 8], picked: on, style43: 'aspect-ratio:4/3;' + (on ? 'outline:3px solid #002885;outline-offset:-3px' : ''), style11: 'aspect-ratio:1;' + (on ? 'outline:3px solid #002885;outline-offset:-3px' : '') }; });
+    return { grid24: tiles(1, 24), grid24b: tiles(25, 24), grid12: tiles(25, 12), ranges: ["1 to 24","25 to 48","49 to 72","73 to 96","97 to 120","121 to 144","145 to 168","169 to 192","193 to 200"].map((t, i) => ({ t, style: i === 0 ? sel : '' })), rangesB: ["1 to 24","25 to 48","49 to 72","73 to 96","97 to 120"].map((t, i) => ({ t, style: i === 1 ? sel : '' })) };
+  }
+}
+</script>
+</body>
+</html>

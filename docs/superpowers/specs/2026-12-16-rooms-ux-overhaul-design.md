@@ -245,6 +245,7 @@ iPhone for anything touching text fields or scrolling (Chromium cannot reproduce
 - Exact block list per kit; cadence defaults.
 - Browse threshold and whether Browse should replace dealing entirely above it.
 - Decided 2026-12-17: the room menu is called Manage (not More) and Close room and Turn off live in it, on phone and desktop.
+- Browse for big sketch sets is mocked for the client (boards 23 to 25, 2026-12-17) and awaits Chris's approval: automatic ranges of 24, a number strip, Go to sketch, tap for a bigger view with Pick, a picks tray with Send my picks; phone is 3 across with a sticky picks bar.
 - Room header, Manage, People and Room settings are mocked (boards 18 to 22, 2026-12-17) and await Chris's approval before building; "What they said", Stages and Words and look are not mocked yet.
 - Whether to allow a client nudge at all and its wording.
 - Adobe Sign API access on his plan (only for level 2).

@@ -117,7 +117,20 @@ CREATE TABLE IF NOT EXISTS room_items (
   update_id INTEGER REFERENCES room_updates(id),
   width INTEGER,
   height INTEGER,
+  -- Upload safety: a key per uploaded file (a repeat finds the same item), and 0 while the
+  -- original has not arrived (the small copy goes up first).
+  upload_key TEXT,
+  original_saved INTEGER NOT NULL DEFAULT 1,
   UNIQUE (room_id, number)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS room_items_upload_key ON room_items (room_id, upload_key) WHERE upload_key IS NOT NULL;
+-- Numbers set aside for an upload batch that has not arrived yet.
+CREATE TABLE IF NOT EXISTS room_number_holds (
+  room_id INTEGER NOT NULL REFERENCES rooms(id),
+  number INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (room_id, number)
 );
 
 -- ROOM DECKS: one update per check-in. Drafts are Chris's alone; a client sees

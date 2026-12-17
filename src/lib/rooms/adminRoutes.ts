@@ -41,8 +41,8 @@ function cors(request: Request): Record<string, string> {
 
 const stripKeys = (item: any) => {
   if (!item) return item;
-  const {original_key, client_key, ...rest} = item;
-  return {...rest, hasOriginal: !!original_key, hasClient: !!client_key};
+  const {original_key, client_key, upload_key, original_saved, ...rest} = item;
+  return {...rest, hasOriginal: !!original_key, hasClient: !!client_key, originalSaved: original_saved !== 0, uploadKey: (upload_key as string | null) ?? null};
 };
 
 const extOf = (f: File) => {

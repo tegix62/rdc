@@ -7,11 +7,11 @@
   Columns follow the site's lattices: Six, and Rail, whose narrow first track
   only ever hangs in front of what starts in the second.
 */
-import type {Layout} from '../deckData.ts';
+import {deckLayerOf, type DeckSettings, type Layout} from '../deckData.ts';
 import type {Region} from './types.ts';
 import type {Lattice} from '../../layout/types.ts';
 import {SCREEN_FORMATS, fromDeckFormat} from '../../layout/formats.ts';
-import {LATTICES as SHARED, layerEdges} from '../../layout/lattices.ts';
+import {LATTICES as SHARED, layerEdges, buildLattice} from '../../layout/lattices.ts';
 
 export const M = 2;
 
@@ -69,7 +69,23 @@ export function deckLattice(l: Lattice, layer?: number): {cols: {s: number; w: n
   return {cols, groups};
 }
 
-export const LATTICES = {six: deckLattice(SHARED.six), rail: deckLattice(SHARED.rail), mobile: deckLattice(SHARED.mobile, 2)};
+export const LATTICES = {six: deckLattice(SHARED.six), rail: deckLattice(SHARED.rail), mobile: deckLattice(SHARED.mobile, 2), custom: deckLattice(SHARED.six)};
+
+/* Chris's own lattice (settings.latticeDef) takes the 'custom' place: set before anything reads LATTICES for an update. */
+let customShared: Lattice | null = null;
+let customKey = '';
+export function setDeckLattice(s: Pick<DeckSettings, 'lattice' | 'latticeDef'>): void {
+  if (s.lattice !== 'custom' || !s.latticeDef) return;
+  const key = JSON.stringify(s.latticeDef);
+  if (key === customKey) return;
+  const layer = deckLayerOf(s.latticeDef);
+  if (layer === null) return;
+  customShared = buildLattice(s.latticeDef);
+  LATTICES.custom = deckLattice(customShared, layer);
+  customKey = key;
+}
+/** The shared (Layouts tool) lattice behind a deck lattice name: what hand editing snaps to. */
+export const sharedFor = (name: LatticeName): Lattice => (name === 'custom' ? customShared ?? SHARED.six : SHARED[name]);
 export type LatticeName = keyof typeof LATTICES;
 
 export function rect(lattice: LatticeName, g0: number, g1: number, r0: number, r1: number): Region {

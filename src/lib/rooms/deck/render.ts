@@ -9,7 +9,7 @@
   Hairline rules are off for good: nothing here draws one.
 */
 import {DEFAULT_DECK, fillLabel, type DeckSettings, type LabelKey} from '../deckData.ts';
-import {CHAR_EM, LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
+import {CHAR_EM, LATTICES, M, rect, bodyX, bodyW, setDeckLattice} from './grid.ts';
 import {cluster} from './cluster.ts';
 import {phoneRows} from './gatherSet.ts';
 import {compose, coverWords, decisionItems, noteParts, tilesFor, wordParts} from './compose.ts';
@@ -175,6 +175,7 @@ function mediaTiles(tiles: Tile[], n: number, ctx: Ctx): Tile[] {
 // ---- the desktop deck ------------------------------------------------------------------
 
 function strip(p: Page, ctx: Ctx, u: DeckUpdate | null, ofPages: [number, number]) {
+  if (u) setDeckLattice(u.settings);
   const lat = (u?.settings ?? DEFAULT_DECK).lattice;
   const c = LATTICES[lat].cols;
   const x = (ci: number) => M + c[ci].s;
@@ -295,6 +296,7 @@ function pieceHtml(l: Placed, p: Page, ctx: Ctx, u: DeckUpdate) {
 }
 
 function mediaHtml(p: Page, ctx: Ctx, u: DeckUpdate) {
+  setDeckLattice(u.settings);
   const lat = u.settings.lattice;
   const gs = LATTICES[lat].groups;
   const ng = gs.length;

@@ -9,7 +9,7 @@
 */
 import type {DeckSettings, HandPage, Layout} from '../deckData.ts';
 import {BROWSE_PAGE} from './browse.ts';
-import {FIELD, FORMAT, setFormat, stretchY, type FormatName, LATTICES, rect, bodyW, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
+import {FIELD, FORMAT, setDeckLattice, setFormat, stretchY, type FormatName, LATTICES, rect, bodyW, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
 import {gatherFit, gatherLeadFit} from './gatherSet.ts';
 
 /** How a set is laid out: gatherL and gatherR are the gather with its first sketch large on that side (Fit.mode stays 'gather'). */
@@ -337,6 +337,7 @@ function handSetFit(R: Region, tiles: Tile[], mode: SetMode, lattice: LatticeNam
 /** The pages of one update, drawn in a format (Wide unless asked). A page of another format says so. */
 export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout: Layout | null, opts: {last?: boolean; format?: FormatName} = {}): Page[] {
   setFormat(opts.format ?? 'wide');
+  setDeckLattice(settings);
   const pages = composeIn(u, room, settings, layout, opts);
   if (FORMAT !== 'wide') for (const p of pages) p.format = FORMAT;
   return pages;

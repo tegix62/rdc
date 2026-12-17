@@ -134,10 +134,15 @@ export function fillLabel(text: string, vars: Record<string, number | string>): 
   return text.replace(/\{(\w+)\}/g, (m, name) => (Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : m));
 }
 
+import {cleanLatticeSpec} from '../layout/lattices.ts';
+import type {LatticeSpec} from '../layout/types.ts';
+
 // ---- Deck settings ---------------------------------------------------------
 
 export type DeckSettings = {
-  lattice: 'six' | 'rail' | 'mobile';
+  lattice: 'six' | 'rail' | 'mobile' | 'custom';
+  /** one of Chris's own lattices (from the Layouts tool), kept with the settings so the room never needs Sanity to draw */
+  latticeDef?: LatticeSpec;
   type: 'display' | 'two' | 'one';
   inside: 'dealt' | 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse';
   media: 0 | 1 | 2 | 3 | 4 | -3;
@@ -146,12 +151,30 @@ export type DeckSettings = {
 export const DEFAULT_DECK: Readonly<DeckSettings> = Object.freeze({lattice: 'six', type: 'display', inside: 'dealt', media: 2});
 
 const DECK_VALUES: {[K in keyof DeckSettings]: readonly DeckSettings[K][]} = {
-  lattice: ['six', 'rail', 'mobile'],
+  lattice: ['six', 'rail', 'mobile', 'custom'],
   type: ['display', 'two', 'one'],
   inside: ['dealt', 'grid', 'cluster', 'gather', 'gatherL', 'gatherR', 'browse'],
   media: [0, 1, 2, 3, 4, -3],
 };
 const isDeckKey = (k: string): k is keyof DeckSettings => Object.prototype.hasOwnProperty.call(DECK_VALUES, k);
+
+/** The layer of a custom lattice the deck deals on: the one with 3 to 8 columns nearest six. Null when it has none, or is not 58 units wide. */
+export function deckLayerOf(spec: LatticeSpec): number | null {
+  if (spec.widthUnits !== 58) return null;
+  let best: number | null = null;
+  spec.layers.forEach((l, i) => {
+    if (l.count < 3 || l.count > 8) return;
+    if (best === null || Math.abs(l.count - 6) < Math.abs(spec.layers[best].count - 6)) best = i;
+  });
+  return best;
+}
+/** A lattice spec the deck can use, or a plain sentence saying why not. */
+export function deckSpec(raw: unknown): LatticeSpec {
+  const spec = cleanLatticeSpec(raw);
+  if (spec.widthUnits !== 58) throw new Error('A room needs a lattice 58 units wide.');
+  if (deckLayerOf(spec) === null) throw new Error('A room needs a lattice with a layer of 3 to 8 columns.');
+  return spec;
+}
 const okValue = (k: keyof DeckSettings, v: unknown) => (DECK_VALUES[k] as readonly unknown[]).includes(v);
 
 /** Layers lowest first (room deck_json, then update settings_json); invalid values are skipped per key. */
@@ -160,8 +183,14 @@ export function parseDeck(...layers: (string | null | undefined)[]): DeckSetting
   for (const layer of layers) {
     const o = tryParse(layer);
     if (!isPlainObject(o)) continue;
-    for (const [k, v] of Object.entries(o)) if (isDeckKey(k) && okValue(k, v)) out[k] = v;
+    for (const [k, v] of Object.entries(o)) {
+      if (isDeckKey(k) && okValue(k, v)) out[k] = v;
+      else if (k === 'latticeDef') { try { out.latticeDef = deckSpec(v); } catch { /* unusable: the room keeps its own grid */ } }
+    }
+    // an update's own lattice replaces the room's; a custom one with no usable definition is not a lattice at all
+    if (layer === layers[layers.length - 1] && o.lattice !== undefined && o.lattice !== 'custom') delete out.latticeDef;
   }
+  if (out.lattice === 'custom' && !out.latticeDef) out.lattice = 'six';
   return out as DeckSettings;
 }
 
@@ -171,10 +200,12 @@ export function validateDeck(json: string, {partial}: {partial: boolean}): strin
   if (!isPlainObject(o)) throw new Error('Deck settings must be a JSON object.');
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(o)) {
+    if (k === 'latticeDef') { out.latticeDef = deckSpec(v); continue; }
     if (!isDeckKey(k)) throw new Error(`Unknown deck setting: ${k}`);
     if (!okValue(k, v)) throw new Error(`Deck setting ${k} cannot be ${JSON.stringify(v)}.`);
     out[k] = v;
   }
+  if (out.lattice === 'custom' && !out.latticeDef) throw new Error('A custom grid needs its lattice.');
   if (!partial) for (const k of Object.keys(DECK_VALUES)) if (!(k in out)) throw new Error(`Deck setting ${k} is missing.`);
   return JSON.stringify(out);
 }

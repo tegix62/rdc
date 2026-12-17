@@ -10,6 +10,8 @@ import {RSelect} from './ui/RSelect'
 type Props = {
   showGrid: boolean
   lattice: string
+  /** Chris's own lattices usable in a room: [select value, name] */
+  customs?: [string, string][]
   inside: string
   onLattice: (v: string) => void
   onInside: (v: string) => void
@@ -18,14 +20,14 @@ type Props = {
 
 const L = COPY.layout
 
-export function PhoneLayoutBar({showGrid, lattice, inside, onLattice, onInside, onShuffle}: Props) {
+export function PhoneLayoutBar({showGrid, lattice, customs = [], inside, onLattice, onInside, onShuffle}: Props) {
   return (
     <div data-phone-layout style={{width: '100%', display: 'flex', flexDirection: 'column', gap: 8}}>
       <RButton variant="primary" style={{width: '100%'}} onClick={onShuffle}>{L.shuffle}</RButton>
       <div style={{display: 'flex', gap: 8}}>
         {showGrid && (
           <div style={{flex: 1}}>
-            <RSelect label={L.grid} value={lattice} onChange={onLattice} options={[{value: 'six', text: L.gridSix}, {value: 'rail', text: L.gridRail}, {value: 'mobile', text: L.gridGerstner}]} />
+            <RSelect label={L.grid} value={lattice} onChange={onLattice} options={[{value: 'six', text: L.gridSix}, {value: 'rail', text: L.gridRail}, {value: 'mobile', text: L.gridGerstner}, ...customs.map(([value, name]) => ({value, text: `Grid: ${name}`}))]} />
           </div>
         )}
         <div style={{flex: 1}}>

@@ -20,6 +20,7 @@ import {tryAnother as dealAnother} from '../../../src/lib/layout/tryAnother'
 import {compose, composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx, type View} from '../../../src/lib/rooms/deck/fromView'
 import {afterFor, takeOver} from '../../../src/lib/rooms/deck/hand'
+import {setDeckLattice} from '../../../src/lib/rooms/deck/grid'
 import {renderPages} from '../../../src/lib/rooms/deck/render'
 import {setPhoneLook, deal, giveBackPage, isDealtKey, layoutOf, newHandKey, reshape, setHandPage, takeOverPage, toggleLock} from '../../../src/lib/rooms/deck/steer'
 import {movePage, pageBlockIds} from '../../../src/lib/rooms/deck/movePage'
@@ -32,6 +33,7 @@ import {BrowseHint} from './BrowseHint'
 import {PhonePageBar} from './PhonePageBar'
 import {PhoneLooks, type LookKind} from './PhoneLooks'
 import {PhoneBlockBar} from './PhoneBlockBar'
+import {gridChange, gridValue, useCustomLattices} from './customLattices'
 import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
@@ -116,6 +118,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const [fmt, setFmt] = useState<'wide' | 'standard'>('wide')
   /** the block touched in the phone preview */
   const [pSel, setPSel] = useState<string | null>(null)
+  const customs = useCustomLattices()
   const [lines, setLines] = useState(false)
   const [picks, setPicks] = useState(0)
   const [busy, setBusy] = useState('')
@@ -426,6 +429,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const pb = pbIdx >= 0 ? phoneDrawn[pbIdx] : null
   const pbKind: LookKind | null = pb && (pb.kind === 'cover' || pb.kind === 'next' ? pb.kind : pb.kind === 'set' ? (pb.ref === 'board' ? 'board' : 'set') : null)
   const pbStep = (dir: -1 | 1) => { const t = phoneDrawn[pbIdx + dir]; if (!pb || !t) return; const to = blocks.findIndex((b) => b.id === t.id); const next = moveBlockTo(blocks, pb.id!, to); if (next !== blocks) commit({blocks: next}) }
+  setDeckLattice(me.settings)
   const lattice = me.settings.lattice
   // an update made before running orders deals without a list: the client would not draw hand pages for it until it has one
   // (a sent update's unsent changes count: they are the list it will have once sent)
@@ -587,10 +591,12 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           <Box flex={1} />
           {wide && (!published || dirty) && <Button tone="primary" fontSize={1} padding={2} text={published ? 'Send changes' : 'Send to client'} onClick={publish} />}
           {!narrow && (<>
-          <Select fontSize={1} padding={2} aria-label="Grid" title="The grid this update is laid out on" value={me.settings.lattice} onChange={(e) => commit({settings: {...d.settings, lattice: e.currentTarget.value as DeckSettings['lattice']}})} style={{width: 'auto'}}>
+          <Select fontSize={1} padding={2} aria-label="Grid" title="The grid this update is laid out on" value={gridValue(me.settings)} onChange={(e) => commit({settings: gridChange({...d.settings}, e.currentTarget.value, customs)})} style={{width: 'auto'}}>
             <option value="six">Grid: six columns</option>
             <option value="rail">Grid: rail</option>
             <option value="mobile">Grid: Gerstner</option>
+            {customs.map((c) => <option key={c.id} value={`custom:${c.id}`}>Grid: {c.name}</option>)}
+            {me.settings.latticeDef && !customs.some((c) => c.id === me.settings.latticeDef!.id) && <option value={`custom:${me.settings.latticeDef.id}`}>Grid: {me.settings.latticeDef.name}</option>}
           </Select>
           <Select fontSize={1} padding={2} aria-label="Inside a set" title="How a set of sketches is laid out on its page" value={me.settings.inside} onChange={(e) => commit({settings: {...d.settings, inside: e.currentTarget.value as DeckSettings['inside']}})} style={{width: 'auto'}}>
             <option value="dealt">Sets: dealt</option>
@@ -604,8 +610,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           <Button fontSize={1} padding={2} mode="ghost" text="Shuffle all layouts" title="Deals every page afresh; pages you kept or made by hand stay" onClick={() => steer(deal(layout, rand))} />
           </>)}
           {narrow && (
-            <PhoneLayoutBar showGrid={!phone} lattice={me.settings.lattice} inside={me.settings.inside}
-              onLattice={(v) => commit({settings: {...d.settings, lattice: v as DeckSettings['lattice']}})}
+            <PhoneLayoutBar showGrid={!phone} lattice={gridValue(me.settings)} inside={me.settings.inside}
+              customs={[...customs.map((c) => [`custom:${c.id}`, c.name] as [string, string]), ...(me.settings.latticeDef && !customs.some((c) => c.id === me.settings.latticeDef!.id) ? [[`custom:${me.settings.latticeDef.id}`, me.settings.latticeDef.name] as [string, string]] : [])]}
+              onLattice={(v) => commit({settings: gridChange({...d.settings}, v, customs)})}
               onInside={(v) => commit({settings: {...d.settings, inside: v as DeckSettings['inside']}})}
               onShuffle={() => steer(deal(layout, rand))} />
           )}

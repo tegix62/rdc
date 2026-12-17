@@ -37,6 +37,13 @@ export const DEFAULT_LABELS = Object.freeze({
   nothingNeeded: 'Nothing needed from you',
   youPicked: 'You picked {n}',
   tapToEnlarge: 'Tap one to see it bigger.',
+  goToSketch: 'Go to sketch',
+  go: 'Go',
+  yourPicks: 'Your picks',
+  sendPicks: 'Send my picks',
+  picksSent: 'Sent',
+  noSuchSketch: 'There is no sketch {n}',
+  typeANumber: 'Type a sketch number',
   update: 'Update {n}',
   endOf: 'End of update {n}',
   startHere: 'Start here.',
@@ -129,7 +136,7 @@ export function fillLabel(text: string, vars: Record<string, number>): string {
 export type DeckSettings = {
   lattice: 'six' | 'rail';
   type: 'display' | 'two' | 'one';
-  inside: 'dealt' | 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR';
+  inside: 'dealt' | 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse';
   media: 0 | 1 | 2 | 3 | 4 | -3;
 };
 
@@ -138,7 +145,7 @@ export const DEFAULT_DECK: Readonly<DeckSettings> = Object.freeze({lattice: 'six
 const DECK_VALUES: {[K in keyof DeckSettings]: readonly DeckSettings[K][]} = {
   lattice: ['six', 'rail'],
   type: ['display', 'two', 'one'],
-  inside: ['dealt', 'grid', 'cluster', 'gather', 'gatherL', 'gatherR'],
+  inside: ['dealt', 'grid', 'cluster', 'gather', 'gatherL', 'gatherR', 'browse'],
   media: [0, 1, 2, 3, 4, -3],
 };
 const isDeckKey = (k: string): k is keyof DeckSettings => Object.prototype.hasOwnProperty.call(DECK_VALUES, k);

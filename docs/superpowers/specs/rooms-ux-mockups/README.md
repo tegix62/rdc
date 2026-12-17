@@ -31,6 +31,9 @@ here is wired to real data.
 | PeopleSheet.dc.html | 20 Phone: People |
 | SettingsSheet.dc.html | 21 Phone: Room settings (Room details open) |
 | HeaderDesktop.dc.html | 22 Desktop: room header |
+| BrowseDesktop.dc.html | 23 Client: Browse a big set (ranges, go to sketch, picks tray) |
+| BrowseBig.dc.html | 24 Client: one sketch, bigger, with Pick |
+| BrowsePhone.dc.html | 25 Client: Browse on a phone |
 
-NOT yet mocked: the "What they said" sheet, Stages and Words and look inside Room settings, the client-facing
-Browse view for big sets, the sent-state of the Sketches phone bar. See the design spec for the full list.
+NOT yet mocked: the "What they said" sheet, Stages and Words and look inside Room settings, the editor's range
+selection and Move to for big sets, the sent-state of the Sketches phone bar. See the design spec for the full list.

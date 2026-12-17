@@ -338,15 +338,15 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
 
   if (request.method !== 'POST' || arg) return DENIED();
   const allowed = status === 'active' || ((route === 'referral' || route === 'feedback') && status === 'closed');
-  if (!['notes', 'picks', 'confirm', 'answer', 'referral', 'feedback'].includes(route ?? '')) return DENIED();
+  if (!['notes', 'picks', 'send-picks', 'confirm', 'answer', 'referral', 'feedback'].includes(route ?? '')) return DENIED();
   if (!allowed) return json(403, {error: 'This room is read-only.'});
   // "Open as client" is a look at the room, not a client: what is written or answered there must never reach the real client.
   // (Picks stay: they belong to the preview person alone and show Chris how picking feels.)
-  if (person.name === S.PREVIEW_PERSON && route !== 'picks') return json(403, {error: 'This is a preview: nothing written or answered here is saved.'});
+  if (person.name === S.PREVIEW_PERSON && route !== 'picks' && route !== 'send-picks') return json(403, {error: 'This is a preview: nothing written or answered here is saved.'});
   const body = await readJson(request);
   if (!body || typeof body !== 'object') return json(400, {error: 'Expected JSON.'});
   // A forwarded link must not be able to flood Chris's inbox: a person may write only so much per hour.
-  if (['notes', 'referral', 'feedback'].includes(route!) && (await S.recentWrites(db, person.id, new Date(Date.parse(now) - 3600_000).toISOString())) >= MAX_WRITES_PER_HOUR) {
+  if (['notes', 'referral', 'feedback', 'send-picks'].includes(route!) && (person.name !== S.PREVIEW_PERSON || route !== 'send-picks') && (await S.recentWrites(db, person.id, new Date(Date.parse(now) - 3600_000).toISOString())) >= MAX_WRITES_PER_HOUR) {
     return json(429, {error: "That's a lot of messages in a short while. Please wait a little, or text Chris."});
   }
 
@@ -363,6 +363,20 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
     const item = Number.isInteger(body.number) ? (await visibleFor(db, room, status)).find((i) => i.number === body.number) : null;
     if (!item) return json(404, {error: 'No such item.'});
     return json(200, {picked: await S.togglePick(db, person.id, item.id, now)});
+  }
+  if (route === 'send-picks') {
+    // "Open as client" is a look: nothing is sent from it
+    if (person.name === S.PREVIEW_PERSON) return json(200, {sent: []});
+    const visibleNums = new Set((await visibleFor(db, room, status)).map((i) => i.number));
+    // only what the tray showed: the client names the numbers, and each must be one of their own picks on a visible sketch
+    const shown = Array.isArray(body.itemNumbers) ? new Set<unknown>(body.itemNumbers) : null;
+    const nums = (await S.listPicks(db, person.id)).filter((n) => visibleNums.has(n) && (!shown || shown.has(n))).sort((a, b) => a - b);
+    if (!nums.length) return json(400, {error: 'Pick a sketch first.'});
+    // kept as a note too: Chris has the record in What they said, and the hourly limit on writes covers a forwarded link pressing Send again and again
+    const current = (await S.listPhases(db, room.id)).find((p) => p.status === 'current');
+    await S.addNote(db, room.id, {kind: 'note', source: 'page', body: `Picks: ${nums.map((n) => `#${n}`).join(', ')}`, authorPersonId: person.id, itemNumbers: nums, phaseId: current?.id}, now);
+    notify({type: 'picks', itemNumbers: nums});
+    return json(200, {sent: nums});
   }
   if (route === 'confirm') {
     if (!Number.isInteger(body.noteId)) return json(400, {error: 'noteId required.'});

@@ -95,6 +95,16 @@ Access makes sure only you can.
 Optional second lock. Add a **Secret** (or variable) `ROOMS_ADMIN_EMAIL` with your login email. The admin side then
 refuses any other Access login, even if the Access policy is widened later. Case doesn't matter.
 
+### Safer uploads (run BEFORE deploying the upload safety code)
+
+Uploads can be retried without making duplicates, numbers are set aside for a batch, and a sketch can be in the room before its full original has arrived. Run this once on an existing database, and only then deploy:
+
+```
+npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms-2026-12-17-upload-safety.sql
+```
+
+(Running it twice fails on the first line; that failure is harmless.)
+
 ### "Email me my link" for clients
 
 A client who opens their room somewhere new (another device, Gmail's built-in browser) used to hit a dead end. Now

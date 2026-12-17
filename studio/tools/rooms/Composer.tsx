@@ -28,6 +28,7 @@ import type {DeckSettings, Layout} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
 import {PhoneBlockList} from './PhoneBlockList'
 import {PhoneLayoutBar} from './PhoneLayoutBar'
+import {BrowseHint} from './BrowseHint'
 import {PhonePageBar} from './PhonePageBar'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
@@ -54,7 +55,7 @@ export type Env = {
   onFail: (e: unknown) => void
 }
 
-type Item = {id: number; phase_id: number; kind: string; number: number; caption: string | null; url?: string | null; update_id: number | null; deleted?: number}
+type Item = {id: number; phase_id: number; kind: string; number: number; caption: string | null; url?: string | null; update_id: number | null; deleted?: number; originalSaved?: boolean}
 type NoteRow = {id: number; kind: string; body: string; phase_id: number | null; update_id: number | null; is_question?: number; status: string; supersededBy: number | null; answer?: 'yes' | 'no' | null; answered_by_person_id?: number | null}
 type Full = {room: Record<string, any>; people?: {id: number; name: string; revoked: number}[]; phases: {id: number; name: string; status: string}[]; items: Item[]; notes: NoteRow[]; board?: {number: number; title: string | null; retired?: number}[]}
 type UpdateRow = Record<string, any> & {id: number; number: number; phase_id: number; status: 'draft' | 'published'}
@@ -369,6 +370,11 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
 
   const publish = async () => {
     try {
+      // sketches whose full original has not arrived are complete for the client, but Chris should know before sending
+      // read afresh: a batch may be running, and the page's copy is only as new as the last stop
+      const nowItems = (await api<Full>(roomUrl)).items
+      const waitingOriginals = nowItems.filter((i) => !i.deleted && i.update_id === upd.id && i.kind === 'sketch' && i.originalSaved === false).length
+      if (waitingOriginals && !(await sure(waitingOriginals === 1 ? COPY.upload.sendWaitingOne : COPY.upload.sendWaiting.replace('{n}', String(waitingOriginals)), COPY.upload.sendAnyway))) return
       if (published) {
         const w = waiting.get(upd.id) ?? {}
         if (Object.keys(w).length) await api(`/updates/${upd.id}`, {method: 'PATCH', json: toRow(w)})
@@ -572,6 +578,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             <option value="dealt">Sets: dealt</option>
             <option value="grid">Sets: grid</option>
             <option value="cluster">Sets: cluster</option>
+            <option value="browse">Sets: browse</option>
             <option value="gather">Sets: gather</option>
             <option value="gatherL">Sets: gather, lead left</option>
             <option value="gatherR">Sets: gather, lead right</option>
@@ -585,6 +592,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
               onShuffle={() => steer(deal(layout, rand))} />
           )}
         </Flex>
+        <BrowseHint count={sketches.length} inside={me.settings.inside} onUse={() => commit({settings: {...d.settings, inside: 'browse'}})} />
         {narrow && !phone && cur && (
           <Box padding={2} style={{background: '#fff'}}>
             <PhonePageBar at={at} count={pages.length} kept={locked} hand={!!curHand} onlyOne={onlyOne === cur.key} canTry={isDealtKey(cur.key) && !curHand}

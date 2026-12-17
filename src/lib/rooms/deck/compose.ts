@@ -8,11 +8,12 @@
   (anti-goal: "a layout that changes under the client").
 */
 import type {DeckSettings, HandPage, Layout} from '../deckData.ts';
+import {BROWSE_PAGE} from './browse.ts';
 import {FIELD, FORMAT, setFormat, stretchY, type FormatName, LATTICES, rect, bodyW, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
 import {gatherFit, gatherLeadFit} from './gatherSet.ts';
 
 /** How a set is laid out: gatherL and gatherR are the gather with its first sketch large on that side (Fit.mode stays 'gather'). */
-type SetMode = 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR';
+type SetMode = 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse';
 const isGather = (m: SetMode) => m === 'gather' || m === 'gatherL' || m === 'gatherR';
 const gatherOf = (m: SetMode, t: Tile[], w: number, h: number, strict: boolean) => (m === 'gatherL' ? gatherLeadFit(t, w, h, 0.8, 'left', strict) : m === 'gatherR' ? gatherLeadFit(t, w, h, 0.8, 'right', strict) : gatherFit(t, w, h, 0.8, strict));
 import {wordsOnCover, type BlockSpec} from './blocks.ts';
@@ -168,7 +169,16 @@ function need(e: Entry, R: Region, c: Ctx): Fit | null {
 /** gatherFit answers for the compose in progress (reset at the start of each). */
 let gcache = new Map<string, ReturnType<typeof gatherFit>>();
 
+/** Browse: the set alone on a page, 6 across and 4 down at a readable size (8 by 6 units), 24 to a page. Any smaller region cannot hold it. */
+function browseFit(R: Region, left: number): Fit | null {
+  const th = 6, gap = 1;
+  const cols = LATTICES.six.cols;
+  if (R.w < 58 || Math.floor((R.h + gap) / (th + gap)) < 4) return null;
+  return {k: 1, tw: 8, th, gap, cols, per: 6, cap: BROWSE_PAGE, take: Math.min(left, BROWSE_PAGE), mode: 'grid', browse: true};
+}
+
 function setFit(R: Region, left: number, mode: SetMode, lattice: LatticeName, rest: Tile[] = [], strict = true): Fit | null {
+  if (mode === 'browse') return browseFit(R, left);
   if (R.w < 8) return null;
   if (isGather(mode)) {
     // the dealer tries the same region sizes many times over: one answer per size and place in the set
@@ -299,6 +309,7 @@ const halfUp = (v: number) => Math.ceil(v * 2) / 2;
 /** A sketch set in a hand box: whatever mode is chosen, as many as fit; take 0 when the box is too small for one. */
 function handSetFit(R: Region, tiles: Tile[], mode: SetMode, lattice: LatticeName): Fit {
   const left = tiles.length;
+  if (mode === 'browse') mode = 'grid'; // a hand box is not a full page of 24: it shows as many as fit, as a grid
   if (isGather(mode)) {
     const g = gatherOf(mode, tiles, bodyW(R), R.h, false);
     if (g) return {cap: g.take, take: g.take, mode: 'gather', spots: g.spots};
@@ -399,7 +410,11 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
     if (u.loom) add('video');
     if (!cover.words && parts.length) packParas(parts, headH(u.phase, full.w), 'words');
     setOrd = ord;
+    const browseSet = settings.inside === 'browse' && tiles.length > 0;
+    if (browseSet) grp++; // the set is its own pages, between the video and the quote
+    setGrp = grp;
     if (tiles.length) add('set');
+    if (browseSet) grp++;
     if (u.quote) add('quote');
     packDecisions();
     if (!closed && last && room.files.length) add('files');
@@ -420,7 +435,8 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
       // what a hand page took leaves the flow: a whole block, or the paragraphs and sketches it holds
       const tk = hand?.taken.get(b.id);
       if (tk && (HAND_WHOLE.has(b.type) || freeRuns(counts(b), tk).length === 0)) continue;
-      if (b.own) grp++;
+      const alone = b.own || (b.type === 'set' && settings.inside === 'browse');
+      if (alone) grp++;
       const before = kinds.length;
       switch (b.type) {
         case 'words':
@@ -470,7 +486,7 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
           if (u.next) add('next');
           break;
       }
-      if (b.own && kinds.length > before) grp++;
+      if (alone && kinds.length > before) grp++;
     }
   }
 

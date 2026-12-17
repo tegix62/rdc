@@ -13,8 +13,8 @@ import type {Env} from './Composer'
 
 export type UploadKind = 'sketch' | 'image' | 'file'
 
-/** Filename order, numbers as numbers: s2 before s10. */
-export const byName = (files: Iterable<File>) => [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}))
+export {byName} from './uploadBatch'
+import {byName} from './uploadBatch'
 
 export async function uploadQueue(
   files: File[],

@@ -362,15 +362,45 @@ export async function setCurrentPhase(db: D1Like, roomId: number, phaseId: numbe
 
 // ---- Items -----------------------------------------------------------------
 
+const UPLOAD_KEY = /^[A-Za-z0-9_-]{1,80}$/;
+
+/** Sets numbers aside for an upload batch. They are used by addItem({number}); one never used is a gap, like a deleted sketch. */
+export async function reserveNumbers(db: D1Like, roomId: number, kind: 'sketch' | 'image' | 'file', count: number, now: string): Promise<number[]> {
+  if (!['sketch', 'image', 'file'].includes(kind)) fail(`invalid kind: ${kind}`);
+  if (!Number.isInteger(count) || count < 1 || count > 500) fail('count must be a whole number, 1 to 500');
+  const counter = kind === 'sketch' ? 'next_number' : 'next_other_number';
+  // ONE transaction (two statements, however many numbers): note the holds from the counter as it is, then move the counter on
+  const [, upd] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO room_number_holds (room_id, number, kind, created_at)
+         WITH RECURSIVE s(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM s WHERE i < ? - 1)
+         SELECT r.id, r.${counter} + s.i, ?, ? FROM rooms r, s WHERE r.id = ?`,
+      )
+      .bind(count, kind, now, roomId),
+    db.prepare(`UPDATE rooms SET ${counter} = ${counter} + ? WHERE id = ? RETURNING ${counter} AS n`).bind(count, roomId),
+  ]);
+  const end = (upd.results![0] as {n: number}).n;
+  const numbers = Array.from({length: count}, (_, i) => end - count + i);
+  return numbers;
+}
+
 export async function addItem(
   db: D1Like,
   roomId: number,
-  input: {phaseId: number; kind: ItemKind; originalKey?: string; clientKey?: string; url?: string; caption?: string; updateId?: number; width?: number; height?: number},
+  input: {phaseId: number; kind: ItemKind; originalKey?: string; clientKey?: string; url?: string; caption?: string; updateId?: number; width?: number; height?: number; uploadKey?: string; number?: number; originalLater?: boolean},
   now: string,
-): Promise<Item> {
+): Promise<Item & {replayed?: true}> {
   const {kind} = input;
   if (!ITEM_KINDS.includes(kind)) fail(`invalid kind: ${kind}`);
-  if ((kind === 'sketch' || kind === 'image') && !(input.originalKey && input.clientKey)) fail(`${kind} needs an original and a client version`);
+  if (input.uploadKey != null && !UPLOAD_KEY.test(input.uploadKey)) fail('uploadKey must be 1 to 80 letters, digits, dashes or underscores');
+  // the same file sent again (a lost response) is the item that is already there
+  if (input.uploadKey != null) {
+    const had = await db.prepare('SELECT * FROM room_items WHERE room_id = ? AND upload_key = ? AND deleted = 0').bind(roomId, input.uploadKey).first<Item>();
+    if (had) return {...had, replayed: true};
+  }
+  const later = !!input.originalLater && (kind === 'sketch' || kind === 'image');
+  if ((kind === 'sketch' || kind === 'image') && !((input.originalKey || later) && input.clientKey)) fail(`${kind} needs an original and a client version`);
   if (kind === 'file' && !input.originalKey) fail('file needs an original');
   if ((kind === 'loom' || kind === 'portfolio') && !input.url) fail(`${kind} needs a url`);
   if (kind === 'loom' || kind === 'portfolio') input = {...input, url: cleanUrl(input.url, `The ${kind} link`) ?? undefined};
@@ -381,6 +411,20 @@ export async function addItem(
     if (v != null && !(Number.isInteger(v) && v > 0 && v <= 20000)) fail(`${k} must be a whole number of pixels, 1 to 20000`);
   }
   if (input.updateId != null) await updateInRoom(db, input.updateId, roomId);
+  if (input.number != null) {
+    const hold = await db.prepare('SELECT kind FROM room_number_holds WHERE room_id = ? AND number = ?').bind(roomId, input.number).first<{kind: string}>();
+    if (!hold || hold.kind !== kind) fail('that number is not reserved for this room');
+  }
+  const cols = '(room_id, phase_id, kind, number, original_key, client_key, url, caption, created_at, update_id, width, height, upload_key, original_saved)';
+  const vals = [input.phaseId, kind, input.originalKey ?? null, input.clientKey ?? null, input.url ?? null, input.caption ?? null, now, input.updateId ?? null, input.width ?? null, input.height ?? null, input.uploadKey ?? null, input.originalKey || !later ? 1 : 0];
+  if (input.number != null) {
+    // a held number: take it, release the hold; the counter already moved when it was reserved
+    const [ins] = await db.batch([
+      db.prepare(`INSERT INTO room_items ${cols} VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`).bind(roomId, vals[0], vals[1], input.number, ...vals.slice(2)),
+      db.prepare('DELETE FROM room_number_holds WHERE room_id = ? AND number = ?').bind(roomId, input.number),
+    ]);
+    return ins.results![0] as Item;
+  }
   // One transaction: take the room's next number and move the counter on.
   // The counter only rises, so a deleted item's number is never handed out again.
   // Sketches have their own run (1, 2, 3, the numbers clients quote); everything else starts at OTHER_BASE.
@@ -388,17 +432,32 @@ export async function addItem(
   const [ins] = await db.batch([
     db
       .prepare(
-        `INSERT INTO room_items (room_id, phase_id, kind, number, original_key, client_key, url, caption, created_at, update_id, width, height)
-         VALUES (?, ?, ?, (SELECT ${counter} FROM rooms WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+        `INSERT INTO room_items ${cols}
+         VALUES (?, ?, ?, (SELECT ${counter} FROM rooms WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
       )
-      .bind(roomId, input.phaseId, kind, roomId, input.originalKey ?? null, input.clientKey ?? null, input.url ?? null, input.caption ?? null, now, input.updateId ?? null, input.width ?? null, input.height ?? null),
+      .bind(roomId, vals[0], vals[1], roomId, ...vals.slice(2)),
     db.prepare(`UPDATE rooms SET ${counter} = ${counter} + 1 WHERE id = ?`).bind(roomId),
   ]);
   return ins.results![0] as Item;
 }
 
+/** The full original arrives after the small copy. Returns the key it replaced, so the caller can delete that object. */
+export async function attachOriginal(db: D1Like, itemId: number, originalKey: string): Promise<{replaced: string | null}> {
+  // compare-and-set on the key we read, so two attaches at once each learn which key they replaced
+  for (let tries = 0; tries < 5; tries++) {
+    const it = await getItem(db, itemId);
+    if (!it || it.deleted) fail('no such item');
+    if (!['sketch', 'image', 'file'].includes(it!.kind)) fail('only sketches, images and final files have an original');
+    const old = (it!.original_key as string | null) ?? null;
+    const done = await db.prepare('UPDATE room_items SET original_key = ?, original_saved = 1 WHERE id = ? AND deleted = 0 AND original_key IS ? RETURNING id').bind(originalKey, itemId, old).first();
+    if (done) return {replaced: old};
+  }
+  return fail('that original is being changed right now, try again');
+}
+
 export const deleteItem = (db: D1Like, itemId: number) =>
-  db.prepare('UPDATE room_items SET deleted = 1 WHERE id = ?').bind(itemId).run();
+  // the upload key goes too: the same file may be sent into this room again
+  db.prepare('UPDATE room_items SET deleted = 1, upload_key = NULL WHERE id = ?').bind(itemId).run();
 export const replaceClientKey = (db: D1Like, itemId: number, clientKey: string) =>
   db.prepare('UPDATE room_items SET client_key = ? WHERE id = ?').bind(clientKey, itemId).run();
 export const listItems = async (db: D1Like, roomId: number) =>

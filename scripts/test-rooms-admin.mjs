@@ -158,6 +158,39 @@ check('the original is served as a download that cannot run', orig.headers.get('
 }
 const fd2 = new FormData(); fd2.set('kind', 'sketch'); fd2.set('phaseId', String(phases[0].id)); fd2.set('original', new File(['x'], 'x.png'))
 check('sketch without client version -> 400', (await call(`/rooms/${room.id}/items`, {token: T, method: 'POST', form: fd2})).status === 400)
+{
+  // upload safety: reserved numbers, an upload key, the original later
+  const ph = phases[0].id
+  const reserve = await call(`/rooms/${room.id}/numbers`, {token: T, method: 'POST', body: {kind: 'sketch', count: 2}})
+  const {numbers: nums} = await reserve.json()
+  check('reserve numbers gives the count asked for', reserve.status === 200 && nums.length === 2)
+  check('a bad reservation is a 400', (await call(`/rooms/${room.id}/numbers`, {token: T, method: 'POST', body: {kind: 'sketch', count: 0}})).status === 400)
+  const copy = (n, key, extra = {}) => { const f = new FormData(); f.set('kind', 'sketch'); f.set('phaseId', String(ph)); f.set('uploadKey', key); f.set('number', String(n)); f.set('originalLater', '1'); f.set('client', new File(['C' + key], 'c.jpg', {type: 'image/jpeg'})); for (const [k, v] of Object.entries(extra)) f.set(k, v); return f }
+  const before = bucket.store.size
+  const a = await (await call(`/rooms/${room.id}/items`, {token: T, method: 'POST', form: copy(nums[0], 'ka')})).json()
+  check('a sketch can go in with only its small copy, numbered as held', a.number === nums[0] && a.originalSaved === false && a.hasOriginal === false && bucket.store.size === before + 1, JSON.stringify(a))
+  const sizeAfter = bucket.store.size
+  const a2 = await (await call(`/rooms/${room.id}/items`, {token: T, method: 'POST', form: copy(nums[1], 'ka')})).json()
+  check('sending the same key again returns that item and stores nothing', a2.id === a.id && bucket.store.size === sizeAfter)
+  const bad = await call(`/rooms/${room.id}/items`, {token: T, method: 'POST', form: copy(88888, 'kb')})
+  check('a number nobody held is a 400 and leaves no file', bad.status === 400 && bucket.store.size === sizeAfter)
+  const nofile = new FormData(); nofile.set('kind', 'sketch'); nofile.set('phaseId', String(ph)); nofile.set('client', new File(['x'], 'c.jpg'))
+  check('without originalLater a missing original is still a 400', (await call(`/rooms/${room.id}/items`, {token: T, method: 'POST', form: nofile})).status === 400)
+  const put = (id, file) => { const f = new FormData(); if (file) f.set('original', file); return call(`/items/${id}/original`, {token: T, method: 'POST', form: f}) }
+  check('attach with no file is a 400', (await put(a.id, null)).status === 400)
+  check('the original can follow', (await put(a.id, new File(['ORIG1'], 'o.png', {type: 'image/png'}))).status === 200)
+  const listed = (await (await call(`/rooms/${room.id}`, {token: T})).json()).items.find((i) => i.id === a.id)
+  check('and the item then reads original saved', listed.originalSaved === true && listed.hasOriginal === true)
+  check('Chris can download it', (await (await call(`/items/${a.id}/original`, {token: T})).text()) === 'ORIG1')
+  const objs = bucket.store.size
+  await put(a.id, new File(['ORIG2'], 'o.png', {type: 'image/png'}))
+  check('a second original replaces the first, which is deleted', (await (await call(`/items/${a.id}/original`, {token: T})).text()) === 'ORIG2' && bucket.store.size === objs)
+  await call(`/items/${a.id}`, {token: T, method: 'DELETE'})
+  check('a deleted item takes no original', (await put(a.id, new File(['x'], 'o.png'))).status === 404)
+  const lf = new FormData(); lf.set('kind', 'loom'); lf.set('phaseId', String(ph)); lf.set('url', 'https://www.loom.com/share/abc')
+  const lm = await (await call(`/rooms/${room.id}/items`, {token: T, method: 'POST', form: lf})).json()
+  check('a loom takes no original', (await put(lm.id, new File(['x'], 'o.png'))).status === 400)
+}
 const note = await (await call(`/rooms/${room.id}/notes`, {token: T, method: 'POST', body: {kind: 'decision', source: 'text', body: 'Direction B'}})).json()
 check('log a decision from text', note.kind === 'decision' && note.source === 'text')
 await call(`/rooms/${room.id}/phases/${phases[1].id}/current`, {token: T, method: 'POST'})

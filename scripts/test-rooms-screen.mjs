@@ -67,35 +67,41 @@ await page.evaluate(() => {
   const real = window.fetch
   window.__sent = []
   window.fetch = (u, init) => {
-    if (String(u).endsWith('/items') && init?.method === 'POST' && init.body instanceof FormData) window.__sent.push(init.body.get('original')?.name)
+    if (/\/items\/\d+\/original$/.test(String(u)) && init?.method === 'POST' && init.body instanceof FormData) window.__sent.push(init.body.get('original')?.name)
     return real(u, init)
   }
 })
 const forty = Array.from({length: 40}, (_, i) => `s${i + 1}.png`).reverse()
 await dropPictures('[data-sketch-drop]', forty)
+await page.locator('[data-upload-go]').click()
+await page.waitForSelector('[data-upload="done"]', {timeout: 120000})
 await page.waitForFunction(() => document.querySelectorAll('[data-sketch-grid] [data-sketch]').length === 40, null, {timeout: 120000})
 await settle(1200)
 const nums = await page.locator('[data-sketch-grid] [data-sketch]').evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-number'))))
 const sent = await page.evaluate(() => window.__sent)
 check('dropping 40 sketches numbers them in filename order', nums.length === 40 && nums.every((n, i) => i === 0 || n === nums[i - 1] + 1) && sent.join() === forty.slice().reverse().join(), sent.slice(0, 4).join(','))
+await page.locator('[data-upload-see]').click()
 check('and shows them in the preview', (await rail.locator('[data-tile]').count()) >= 40, String(await rail.locator('[data-tile]').count()))
 
-// a failed sketch stops the run (so numbers stay in filename order), names what did not go, and a retry carries on in order
+// a failed sketch no longer stops the run: the others go up, the failed one is named, and Retry sends only it
 await page.evaluate(() => {
   const real = window.fetch
   let n = 0
-  window.fetch = (u, init) => (String(u).endsWith('/items') && init?.method === 'POST' && ++n === 2 ? Promise.resolve(new Response('{"error":"disk full"}', {status: 500})) : real(u, init))
+  window.fetch = (u, init) => (String(u).endsWith('/items') && init?.method === 'POST' && (++n >= 2 && n <= 4) ? Promise.resolve(new Response('{"error":"disk full"}', {status: 500})) : real(u, init))
 })
 await dropPictures('[data-sketch-drop]', ['t1.png', 't2.png', 't3.png', 't4.png', 't5.png'])
-await page.waitForFunction(() => document.querySelectorAll('[data-sketch-grid] [data-sketch]').length === 41, null, {timeout: 60000})
+await page.locator('[data-upload-go]').click()
+await page.waitForSelector('[data-upload="done"]', {timeout: 60000})
 await settle()
 const stopped = await page.locator('[data-upload-problem]').first().innerText().catch(() => '')
-check('a failed sketch stops the run and names it, and how many were not sent', /t2\.png/.test(stopped) && /3/.test(stopped) && (await page.locator('[data-sketch-grid] [data-sketch]').count()) === 41, stopped)
-await dropPictures('[data-sketch-drop]', ['t2.png', 't3.png', 't4.png', 't5.png'])
+check('a failed sketch is named and the other four went up', /t2\.png/.test(stopped) && (await page.locator('[data-sketch-grid] [data-sketch]').count()) === 44, stopped)
+await page.locator('[data-upload-retry]').click()
 await page.waitForFunction(() => document.querySelectorAll('[data-sketch-grid] [data-sketch]').length === 45, null, {timeout: 60000})
+await page.waitForSelector('[data-upload="done"]')
 await settle()
 const numsAfter = await page.locator('[data-sketch-grid] [data-sketch]').evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-number'))))
-check('retrying the rest keeps the numbers in filename order', numsAfter.every((n, i) => i === 0 || n === numsAfter[i - 1] + 1), numsAfter.slice(-6).join())
+check('Retry sends only the failed one, and the numbers stay in filename order', numsAfter.every((n, i) => i === 0 || n === numsAfter[i - 1] + 1), numsAfter.slice(-6).join())
+await page.locator('[data-upload-see]').click()
 
 // Loom
 await addBlockUi('video', 'Video')
@@ -459,6 +465,9 @@ check('Pick the newest 12 adds up to 12 more', (await boardLen()) >= b0 + 5 + 7 
 // removing a sketch from a sent update says the client sees it at once (final review)
 await page.locator('[data-sketch-drop]').scrollIntoViewIfNeeded()
 await dropPictures('[data-sketch-drop]', ['p1.png'])
+await page.locator('[data-upload-go]').click()
+await page.waitForSelector('[data-upload="done"]', {timeout: 30000})
+await page.locator('[data-upload-see]').click()
 await page.waitForSelector('[data-sketch-grid] [data-sketch]', {timeout: 30000})
 await page.getByRole('button', {name: 'Send to client'}).click()
 await page.getByRole('button', {name: 'Send', exact: true}).click()

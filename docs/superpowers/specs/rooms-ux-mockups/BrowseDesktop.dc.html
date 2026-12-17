@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Client, Browse a big set</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Gothic A1',system-ui,sans-serif;color:#1a1a1a}
+.ic{flex:none;display:block}
+.hd{font-family:'Inter Tight',system-ui,sans-serif;letter-spacing:-.01em}
+.bt{height:44px;padding:0 14px;border:1px solid #1a1a1a;display:flex;align-items:center;justify-content:center;gap:8px;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;background:#fff;white-space:nowrap;box-sizing:border-box}
+.pri{background:#002885;color:#fff;border-color:#002885}
+.sel{background:#f4f4f4;border:2px solid #002885;color:#002885}
+.t{position:relative;border:1px solid #1a1a1a;background:#fff;overflow:hidden}
+.t i{position:absolute;left:24%;top:16%;width:52%;height:46%;border:1.5px solid #1a1a1a;box-sizing:border-box}
+.t .c{border-radius:50%}.t .d{transform:rotate(45deg);width:34%;height:32%;left:33%;top:22%}.t .r{border-radius:4px}.t .e{border-radius:50%;height:30%;top:26%}
+.t .n{position:absolute;left:0;top:0;min-width:28px;height:26px;background:#fff;display:flex;align-items:center;justify-content:center;padding:0 6px;box-sizing:border-box;font-family:'Inter Tight',system-ui,sans-serif;font-size:13px;font-weight:600}
+.t .ck{position:absolute;right:0;top:0;width:26px;height:26px;background:#002885;display:flex;align-items:center;justify-content:center}
+.chip{flex:none;height:40px;display:flex;align-items:center;padding:0 14px;border:1px solid #1a1a1a;font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600;white-space:nowrap;background:#fff}
+</style>
+</helmet>
+<div style="width:1440px;height:1180px;background:#fff;padding:24px 32px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;justify-content:space-between">
+    <div class="hd" style="font-size:20px;font-weight:700;letter-spacing:-.01em">Halfmoon Coffee</div>
+    <div style="font-size:14px">Update 2, Rough sketches</div>
+    <div class="bt sel">Your picks, 3</div>
+  </div>
+  <div style="margin-top:28px">
+    <div class="hd" style="font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:44px">Sketches</div>
+    <div style="font-size:15px;margin-top:4px">200 sketches, 24 on a page. Tap one to see it bigger and pick it.</div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;margin-top:20px">
+    <sc-for list="{{ranges}}" as="r" hint-placeholder-count="9"><div class="chip" style="{{r.style}}">{{r.t}}</div></sc-for>
+    <div style="flex:1"></div>
+    <div style="display:flex;align-items:center;gap:8px"><span class="hd" style="font-size:14px;font-weight:600">Go to sketch</span><div style="width:96px;height:44px;border:1px solid #1a1a1a;box-sizing:border-box;display:flex;align-items:center;padding:0 12px;font-size:16px">137</div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;margin-top:20px">
+    <sc-for list="{{grid24}}" as="t" hint-placeholder-count="24"><div class="t" style="{{t.style43}}"><i class="{{t.shape}}"></i><div class="n">{{t.n}}</div></div></sc-for>
+  </div>
+  <div style="flex:1"></div>
+  <div style="display:flex;align-items:center;gap:12px;padding-top:16px">
+    <div class="bt" style="width:140px">Previous page</div><div class="hd" style="font-size:16px;font-weight:600;flex:1;text-align:center">Page 1 of 9</div><div class="bt pri" style="width:140px">Next page</div>
+  </div>
+  <div style="background:#f4f4f4;margin-top:16px;padding:14px 16px;display:flex;align-items:center;gap:14px">
+    <span class="hd" style="font-size:16px;font-weight:600">Your picks</span>
+    <span class="chip" style="height:36px;background:#fff">9</span><span class="chip" style="height:36px;background:#fff">14</span><span class="chip" style="height:36px;background:#fff">20</span>
+    <span style="flex:1"></span><span style="font-size:14px">Tell Chris which ones you like. Nothing is final yet.</span><div class="bt pri">Send my picks</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const shapes = ["c","d","r","e","r","c","d","e"];
+    const picks = [9, 14, 20];
+    const sel = 'background:#f4f4f4;border:2px solid #002885;color:#002885';
+    const tiles = (from, n) => Array.from({length: n}, (_, i) => { const k = from + i; const on = picks.includes(k); return { n: k, shape: shapes[(k - 1) % 8], picked: on, style43: 'aspect-ratio:4/3;' + (on ? 'outline:3px solid #002885;outline-offset:-3px' : ''), style11: 'aspect-ratio:1;' + (on ? 'outline:3px solid #002885;outline-offset:-3px' : '') }; });
+    return { grid24: tiles(1, 24), grid24b: tiles(25, 24), grid12: tiles(25, 12), ranges: ["1 to 24","25 to 48","49 to 72","73 to 96","97 to 120","121 to 144","145 to 168","169 to 192","193 to 200"].map((t, i) => ({ t, style: i === 0 ? sel : '' })), rangesB: ["1 to 24","25 to 48","49 to 72","73 to 96","97 to 120"].map((t, i) => ({ t, style: i === 1 ? sel : '' })) };
+  }
+}
+</script>
+</body>
+</html>

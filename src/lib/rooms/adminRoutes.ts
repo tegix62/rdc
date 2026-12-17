@@ -41,8 +41,8 @@ function cors(request: Request): Record<string, string> {
 
 const stripKeys = (item: any) => {
   if (!item) return item;
-  const {original_key, client_key, ...rest} = item;
-  return {...rest, hasOriginal: !!original_key, hasClient: !!client_key};
+  const {original_key, client_key, upload_key, original_saved, ...rest} = item;
+  return {...rest, hasOriginal: !!original_key, hasClient: !!client_key, originalSaved: original_saved !== 0, uploadKey: (upload_key as string | null) ?? null};
 };
 
 const extOf = (f: File) => {
@@ -172,15 +172,38 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
           updateId: form.get('updateId') ? Number(form.get('updateId')) : undefined,
           width: form.get('width') ? Number(form.get('width')) : undefined,
           height: form.get('height') ? Number(form.get('height')) : undefined,
+          uploadKey: form.get('uploadKey') ? String(form.get('uploadKey')) : undefined,
+          number: form.get('number') ? Number(form.get('number')) : undefined,
+          originalLater: form.get('originalLater') === '1',
         };
         // Validate before storing anything, so a refused upload leaves no orphan files.
-        if ((kind === 'sketch' || kind === 'image') && !(original instanceof File && client instanceof File)) return json(400, {error: `${kind} needs an original and a client version`});
+        // a sent-again file (same upload key) is the item already there: store nothing
+        if (input.uploadKey) {
+          const had = await db.prepare('SELECT * FROM room_items WHERE room_id = ? AND upload_key = ? AND deleted = 0').bind(room.id, input.uploadKey).first<S.Item>();
+          if (had) return json(200, stripKeys(had));
+        }
+        const laterOk = input.originalLater && (kind === 'sketch' || kind === 'image');
+        if ((kind === 'sketch' || kind === 'image') && !((original instanceof File || laterOk) && client instanceof File)) return json(400, {error: `${kind} needs an original and a client version`});
         if (kind === 'file' && !(original instanceof File)) return json(400, {error: 'file needs an original'});
         // A final file without a caption is named after itself: the caption is its download name.
         if (kind === 'file' && original instanceof File && !input.caption) input.caption = original.name.slice(0, 200);
         if (original instanceof File) input.originalKey = await putFile(bucket, room.id, 'o', original);
         if (client instanceof File) input.clientKey = await putFile(bucket, room.id, 'c', client);
-        return json(200, stripKeys(await S.addItem(db, room.id, input, now)));
+        try {
+          return json(200, stripKeys(await S.addItem(db, room.id, input, now)));
+        } catch (e) {
+          // refused after the files went in (a number nobody held, a bad key): take them out again
+          for (const k of [input.originalKey, input.clientKey]) if (k) await bucket.delete(k);
+          return json(400, {error: e instanceof Error ? e.message : 'Could not add that.'});
+        }
+      }
+      if (sub === 'numbers' && m === 'POST') {
+        const b = await body();
+        try {
+          return json(200, {numbers: await S.reserveNumbers(db, room.id, b.kind, b.count, now)});
+        } catch (e) {
+          return json(400, {error: e instanceof Error ? e.message : 'Could not reserve numbers.'});
+        }
       }
       if (sub === 'notes') {
         if (m === 'GET') return json(200, await S.listNotes(db, room.id));
@@ -274,6 +297,23 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         const client = (await request.formData()).get('client');
         if (!(client instanceof File)) return json(400, {error: 'client file required'});
         await S.replaceClientKey(db, item.id, await putFile(bucket, item.room_id, 'c', client));
+        return json(200, {ok: true});
+      }
+      if (p[2] === 'original' && m === 'POST') {
+        // the full original, after the small copy went up first
+        if (item.deleted) return json(404, {error: 'No such item.'});
+        const original = (await request.formData()).get('original');
+        if (!(original instanceof File)) return json(400, {error: 'original file required'});
+        if (!['sketch', 'image', 'file'].includes(item.kind)) return json(400, {error: 'only sketches, images and final files have an original'});
+        const key = await putFile(bucket, item.room_id, 'o', original);
+        let replaced: string | null;
+        try {
+          ({replaced} = await S.attachOriginal(db, item.id, key));
+        } catch (e) {
+          await bucket.delete(key); // refused after the file went in: take it out again
+          return json(400, {error: e instanceof Error ? e.message : 'Could not attach that.'});
+        }
+        if (replaced) await bucket.delete(replaced);
         return json(200, {ok: true});
       }
       if (p[2] === 'original' && m === 'GET') {

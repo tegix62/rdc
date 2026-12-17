@@ -66,6 +66,8 @@ export type Fit = {
   take?: number;
   cap?: number;
   mode?: 'grid' | 'cluster' | 'gather';
+  /** a Browse page: the set alone, 24 tiles in a 6 by 4 grid */
+  browse?: boolean;
   spots?: {i: number; x: number; y: number; w: number; h: number}[]; // gather: where each sketch goes, from the body's top left
   k?: number;
   tw?: number;

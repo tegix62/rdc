@@ -7,8 +7,12 @@ import {useEffect, useRef, useState} from 'react'
 import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import type {Env} from './Composer'
 import {uploadQueue, type UploadKind} from './upload'
+import {UploadPanel} from './UploadPanel'
+import {UploadResume} from './UploadResume'
+import type {QueueRecord} from './deviceQueue'
+import {COPY} from './ui/copy'
 
-type Item = {id: number; number: number; kind: string; caption: string | null}
+type Item = {id: number; number: number; kind: string; caption: string | null; originalSaved?: boolean}
 
 /** A square thumbnail, fetched only once it comes near the screen: a mood board pool can hold 300 pieces. */
 export function Thumb({env, path, label}: {env: Env; path: string; label: string}) {
@@ -43,7 +47,18 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
   const [failed, setFailed] = useState<{name: string; error: string}[]>([])
   const [notSent, setNotSent] = useState<string[]>([])
   const [skipped, setSkipped] = useState<string[]>([])
+  // sketches go through the two-phase panel (pre-flight, two bars, device queue); pictures and files keep the plain queue
+  const [panel, setPanel] = useState<File[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [resumeRec, setResumeRec] = useState<QueueRecord | null>(null)
   const go = async (list: File[]) => {
+    if (kind === 'sketch') {
+      if (panel || resumeRec) { setBusy(true); return }
+      if (!list.length || (before && !(await before()))) return
+      setBusy(false)
+      setPanel(list)
+      return
+    }
     let added: {id: number; number: number}[] = []
     const files = accept === 'image/*' ? list.filter((f) => f.type.startsWith('image/')) : list
     setSkipped(list.filter((f) => !files.includes(f)).map((f) => f.name))
@@ -79,6 +94,9 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
         >
         <Text size={1} muted align="center">{progress || idle}</Text>
       </Card>
+      {busy && <div data-upload-problem style={{background: '#f4f4f4', color: '#1a1a1a', padding: 12, fontSize: 15}}>{COPY.upload.busy}</div>}
+      {kind === 'sketch' && !panel && !resumeRec && <UploadResume env={env} roomId={roomId} updateId={updateId} onResume={setResumeRec} />}
+      {(panel || resumeRec) && <UploadPanel env={env} roomId={roomId} phaseId={resumeRec?.phaseId ?? phaseId} updateId={resumeRec ? resumeRec.updateId : updateId} disclaimer={disclaimer} files={panel ?? []} resume={resumeRec ?? undefined} onDone={onDone} onClose={() => { setPanel(null); setResumeRec(null); setBusy(false) }} />}
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => { go([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} />
       {skipped.length > 0 && (
         <Card data-upload-problem tone="caution" padding={2} border>
@@ -145,6 +163,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
                 onDrop={(e) => { e.preventDefault(); reorder(i.id); setDragging(null) }}
                 style={{position: 'relative', border: '1px solid #1a1a1a', cursor: sent ? 'default' : 'grab', opacity: dragging === i.id ? 0.4 : 1}}>
                 <Thumb env={env} path={`/files/${i.number}`} label={`Sketch ${i.number}`} />
+                {i.originalSaved === false && <span data-original-waiting style={{position: 'absolute', left: 0, top: 0, right: 0, background: '#fff', color: '#1a1a1a', border: '1px solid #1a1a1a', fontFamily: "'Inter Tight', system-ui, sans-serif", fontWeight: 600, fontSize: 11, lineHeight: 1.2, padding: '2px 4px'}}>{COPY.upload.waitingTag}</span>}
                 <Flex align="center" style={{position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(255,255,255,.9)'}}>
                   <Box flex={1} paddingX={1}><Text size={0} weight="semibold">{i.number}</Text></Box>
                   <Button fontSize={0} padding={1} mode="bleed" text="×" aria-label={`Remove sketch ${i.number}`} onClick={() => remove(i)} />

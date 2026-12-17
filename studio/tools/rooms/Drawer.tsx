@@ -118,7 +118,7 @@ export function Drawer({env, full, updateId, reload, onChanged, people, lead}: {
 }
 
 /** What a client said by text, email or on a call: one box, where it came from, Save. */
-function Said({env, full, updateId, reload}: {env: Env; full: RoomFull; updateId: number | null; reload: () => Promise<unknown>}) {
+export function Said({env, full, updateId, reload}: {env: Env; full: RoomFull; updateId: number | null; reload: () => Promise<unknown>}) {
   const [body, setBody] = useState('')
   const [source, setSource] = useState<'text' | 'email' | 'call'>('text')
   const [decision, setDecision] = useState(false)
@@ -247,7 +247,7 @@ export function Stages({env, roomId, phases, reload}: {env: Env; roomId: number;
   )
 }
 
-function Details({env, full, reload, onChanged}: {env: Env; full: RoomFull; reload: () => Promise<unknown>; onChanged: () => void}) {
+export function Details({env, full, reload, onChanged}: {env: Env; full: RoomFull; reload: () => Promise<unknown>; onChanged: () => void}) {
   const {room} = full
   const [reviewDefault, setReviewDefault] = useState<string | null>(null)
   useEffect(() => void env.api<{value: string | null}>('/settings/review_url').then((r) => setReviewDefault(r.value || null)).catch(() => {}), [env])
@@ -290,7 +290,7 @@ function Details({env, full, reload, onChanged}: {env: Env; full: RoomFull; relo
   )
 }
 
-function CloseRoom({env, full, reload, onChanged}: {env: Env; full: RoomFull; reload: () => Promise<unknown>; onChanged: () => void}) {
+export function CloseRoom({env, full, reload, onChanged}: {env: Env; full: RoomFull; reload: () => Promise<unknown>; onChanged: () => void}) {
   const {room} = full
   const set = async (status: string) => {
     try {

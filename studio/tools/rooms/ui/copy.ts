@@ -42,6 +42,18 @@ export const COPY = {
     add: 'Add a block',
     emptyNotShown: 'Empty, not shown',
   },
+  manage: {
+    title: 'Manage',
+    done: 'Done',
+    said: 'What they said',
+    people: 'People',
+    settings: 'Room settings',
+    note: 'note',
+    notes: 'notes',
+    person: 'person',
+    persons: 'people',
+    roomItself: 'The room itself',
+  },
   layout: {
     shuffle: 'Shuffle all layouts',
     grid: 'Grid',

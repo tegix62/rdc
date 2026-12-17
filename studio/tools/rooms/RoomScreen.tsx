@@ -10,7 +10,10 @@ import {useCallback, useEffect, useState} from 'react'
 import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {Composer, type Env} from './Composer'
-import {Drawer, Field, type RoomFull} from './Drawer'
+import {CloseRoom, Details, Drawer, Field, Said, type RoomFull} from './Drawer'
+import {PhoneManage} from './PhoneManage'
+import {PhoneSheet} from './PhoneSheet'
+import {COPY} from './ui/copy'
 import {LinkDialog} from './LinkDialog'
 import {PopMenu} from './PopMenu'
 
@@ -33,6 +36,8 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
   const [newLink, setNewLink] = useState<{name: string; link: string} | null>(null)
   const [firstPerson, setFirstPerson] = useState(false)
   const [copied, setCopied] = useState('')
+  // on a phone the room's menu opens as screens that replace the room, never as an overlay
+  const [screen, setScreen] = useState<'room' | 'manage' | 'said' | 'people' | 'settings'>('room')
 
   const reload = useCallback(async () => {
     try {
@@ -152,13 +157,30 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
             }} />
   )
 
+  if (narrow && screen !== 'room') {
+    const activeCount = full.people.filter((p) => !p.revoked).length
+    const noteCount = full.notes.filter((n) => !n.is_question && !n.supersededBy).length
+    const toManage = () => setScreen('manage')
+    if (screen === 'manage') {
+      return <PhoneManage noteCount={noteCount} peopleCount={activeCount} onOpen={setScreen} onDone={() => setScreen('room')}
+        closeRoom={<CloseRoom env={env} full={full} reload={reload} onChanged={onChanged} />} />
+    }
+    return (
+      <PhoneSheet title={screen === 'said' ? COPY.manage.said : screen === 'people' ? COPY.manage.people : COPY.manage.settings} backLabel={COPY.manage.title} onBack={toManage}>
+        {screen === 'said' && <Said env={env} full={full} updateId={selected} reload={reload} />}
+        {screen === 'people' && people}
+        {screen === 'settings' && <Details env={env} full={full} reload={reload} onChanged={onChanged} />}
+      </PhoneSheet>
+    )
+  }
+
   return (
     <Flex direction="column" style={{minHeight: '100%'}}>
       {narrow && (
         <>
           <PhoneRoomHeader company={room.company} status={room.status} copied={copied}
             updates={sorted.map((u) => ({id: u.id, number: u.number, label: `Update ${u.number}, ${u.status === 'draft' ? 'draft' : u.date_label ?? 'sent'}`}))} selected={selected}
-            onSelect={setSelected} onNewUpdate={newUpdate} onOpenAsClient={openAsClient} onManage={() => {}}
+            onSelect={setSelected} onNewUpdate={newUpdate} onOpenAsClient={openAsClient} onManage={() => setScreen('manage')}
             onCopyLink={() => { const act = full.people.filter((p) => !p.revoked); if (act.length) copyFor(act[0]); else setFirstPerson(true) }} />
           {whoDialog}
         </>

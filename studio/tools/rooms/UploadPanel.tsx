@@ -37,6 +37,8 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
   const awayRef = useRef(false)
   const runningRef = useRef(false)
   const startingRef = useRef(false)
+  const durableRef = useRef(false)
+  const [source, setSource] = useState<'device' | 'memory'>('memory')
   const mountedRef = useRef(true)
   const lockRef = useRef<{release: () => Promise<void>} | null>(null)
   const storeRef = useRef<QueueStore | null>(null)
@@ -64,12 +66,27 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
     await onDone(addedNow())
   }, [env, roomId, updateId, onDone])
 
+  // iOS Safari makes the picker's File handles unreadable once the page has slept, so every run reads the files back
+  // from the device store (IndexedDB blobs are kept on disk) and falls back to the handles only when there is no store
+  const fromDevice = async (batch: BatchFile[]): Promise<BatchFile[]> => {
+    if (!durableRef.current || !recRef.current || !storeRef.current) { setSource('memory'); return batch }
+    try {
+      const saved = (await storeRef.current.all()).find((r) => r.id === recRef.current!.id)
+      if (!saved) { setSource('memory'); return batch }
+      const byKey = new Map(saved.files.map((x) => [x.key, new File([x.blob], x.name, {type: x.type})]))
+      filesRef.current = filesRef.current.map((f) => ({key: f.key, file: byKey.get(f.key) ?? f.file}))
+      setSource('device')
+      return batch.map((f) => ({key: f.key, file: byKey.get(f.key) ?? f.file}))
+    } catch { setSource('memory'); return batch }
+  }
+
   const run = useCallback(async (batch: BatchFile[]) => {
     if (runningRef.current) return
     runningRef.current = true
     stopRef.current = false
     let again = false
     setPhase('running')
+    batch = await fromDevice(batch)
     if (!lockRef.current) { const l = await keepAwake(); lockRef.current = l; setHeld(l.held) }
     try {
       const r = await uploadBatch(batch, {
@@ -105,11 +122,11 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
     if (!list.length || startingRef.current || runningRef.current) return
     startingRef.current = true
     const {store, durable: d} = await safeStore()
-    storeRef.current = store; setDurable(d)
+    storeRef.current = store; setDurable(d); durableRef.current = d
     const id = newBatchId()
     const rec: QueueRecord = {id, roomId, phaseId, updateId, kind: 'sketch', label: `${list.length}`, createdAt: Date.now(), reserved: {}, files: list.map((f, i) => ({key: `${id}-${i}`, name: f.name, size: f.size, type: f.type, blob: f}))}
     recRef.current = rec
-    try { await store.put(rec) } catch { storeRef.current = memoryStore(); await storeRef.current.put(rec); setDurable(false) } // the device would not take it: keep it for this visit
+    try { await store.put(rec) } catch { storeRef.current = memoryStore(); await storeRef.current.put(rec); setDurable(false); durableRef.current = false } // the device would not take it: keep it for this visit
     filesRef.current = rec.files.map((x) => ({file: new File([x.blob], x.name, {type: x.type}), key: x.key}))
     startingRef.current = false
     void run(filesRef.current)
@@ -120,7 +137,7 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
     if (!resume) return
     void (async () => {
       const {store, durable: d} = await safeStore()
-      storeRef.current = store; setDurable(d)
+      storeRef.current = store; setDurable(d); durableRef.current = d
       recRef.current = resume
       reservedRef.current = resume.reserved
       filesRef.current = resume.files.map((x) => ({file: new File([x.blob], x.name, {type: x.type}), key: x.key}))
@@ -229,7 +246,7 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
 
   if (phase === 'paused') {
     return (
-      <div data-upload="paused" style={box}>
+      <div data-upload="paused" data-upload-source={source} style={box}>
         <h3 style={head}>{U.pausedHead}</h3>
         <p style={p}>{fill(away ? U.pausedAway : U.pausedHand, {a: copies, b: total, c: waitingOriginals})}</p>
         <Bar label={U.inRoom} a={copies} b={total} note="" attr="data-upload-copies" />
@@ -244,7 +261,7 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
   }
 
   return (
-    <div data-upload="running" style={box}>
+    <div data-upload="running" data-upload-source={source} style={box}>
       <h3 style={head}>{U.adding}</h3>
       <Bar label={U.inRoom} a={copies} b={total} note={U.copiesNote} attr="data-upload-copies" />
       <Bar label={U.originalsSaved} a={originals} b={total} note={U.originalsNote} attr="data-upload-originals" />

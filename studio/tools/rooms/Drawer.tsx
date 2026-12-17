@@ -69,12 +69,12 @@ export function Field({label, value, onSave, multiline, placeholder}: {label: st
 type Tab = 'people' | 'said' | 'details' | 'words' | 'close'
 const SETTINGS: [Tab, string][] = [['details', 'Room details'], ['words', 'Words and look'], ['close', 'Close / turn off']]
 
-const trayBtn = (on: boolean, dark = false) => ({all: 'unset' as const, cursor: 'pointer', boxSizing: 'border-box' as const, padding: '0 16px', minHeight: 40, display: 'inline-flex', alignItems: 'center', fontFamily: FONT.head, fontSize: 15, fontWeight: 600,
-  background: on ? COLOR.gray : COLOR.white, color: on || dark ? COLOR.navy : COLOR.ink, border: on ? '2px solid ' + COLOR.navy : '1px solid ' + COLOR.ink, margin: '8px 0 8px 8px'})
+const trayBtn = (on: boolean) => ({all: 'unset' as const, cursor: 'pointer', boxSizing: 'border-box' as const, padding: '0 16px', minHeight: 40, display: 'inline-flex', alignItems: 'center', fontFamily: FONT.head, fontSize: 15, fontWeight: 600,
+  background: on ? COLOR.gray : COLOR.white, color: on ? COLOR.navy : COLOR.ink, border: on ? '2px solid ' + COLOR.navy : '1px solid ' + COLOR.ink, margin: '8px 0 8px 8px'})
 
 /**
- * One tray under the room header: the updates, then What they said, People and Room settings. They are all
- * "things in this room", so they sit on one row; whichever is open shows its panel right under the row.
+ * Manage, on desktop: What they said, People and Room settings as one row of tabs under the room header, shown only
+ * while Manage is open; whichever tab is open shows its panel right under the row. The updates are chips in the header.
  */
 export function Drawer({env, full, updateId, reload, onChanged, people, open: manageOpen}: {
   env: Env; full: RoomFull; updateId: number | null; reload: () => Promise<unknown>; onChanged: () => void
@@ -91,21 +91,21 @@ export function Drawer({env, full, updateId, reload, onChanged, people, open: ma
   return (
     <div data-drawer style={{borderBottom: '1px solid #1a1a1a'}}>
       <Flex data-manage-strip align="stretch" wrap="wrap" style={{borderBottom: '1px solid #1a1a1a'}}>
-        <button type="button" aria-expanded={tab === 'said'} onClick={() => { pick('said'); setOpen(false) }} style={trayBtn(tab === 'said')}>What they said</button>
-        <button type="button" aria-expanded={tab === 'people'} onClick={() => { pick('people'); setOpen(false) }} style={trayBtn(tab === 'people')}>People ({full.people.filter((p) => !p.revoked).length})</button>
-        <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); if (open) setTab(null); else setTab('details') }} style={trayBtn(open)}>
+        <button type="button" data-rfocus aria-expanded={tab === 'said'} onClick={() => { pick('said'); setOpen(false) }} style={trayBtn(tab === 'said')}>What they said</button>
+        <button type="button" data-rfocus aria-expanded={tab === 'people'} onClick={() => { pick('people'); setOpen(false) }} style={trayBtn(tab === 'people')}>People ({full.people.filter((p) => !p.revoked).length})</button>
+        <button type="button" data-rfocus aria-expanded={open} onClick={() => { setOpen(!open); if (open) setTab(null); else setTab('details') }} style={trayBtn(open)}>
           Room settings
         </button>
       </Flex>
       {open && (
         <Flex style={{borderBottom: '1px solid #1a1a1a'}}>
           {SETTINGS.map(([k, name]) => (
-            <button key={k} type="button" aria-expanded={tab === k} onClick={() => setTab(tab === k ? null : k)} style={trayBtn(tab === k)}>{name}</button>
+            <button key={k} type="button" data-rfocus aria-expanded={tab === k} onClick={() => setTab(tab === k ? null : k)} style={trayBtn(tab === k)}>{name}</button>
           ))}
         </Flex>
       )}
       {tab && (
-        <Box padding={3} style={{maxHeight: '55vh', overflow: 'auto', background: '#fafafa'}}>
+        <Box padding={3} style={{maxHeight: '55vh', overflow: 'auto', background: COLOR.gray}}>
           {tab === 'people' && people}
           {tab === 'said' && <Said env={env} full={full} updateId={updateId} reload={reload} />}
           {tab === 'details' && <Details env={env} full={full} reload={reload} onChanged={onChanged} />}

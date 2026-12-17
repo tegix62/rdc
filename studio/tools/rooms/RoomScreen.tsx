@@ -228,7 +228,7 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
 /** Copy link: one person → their new link; several → pick a name; nobody yet → who is it for? */
 function CopyLink({people, onCopy, onNone}: {people: {id: number; name: string}[]; onCopy: (p: {id: number; name: string}) => void; onNone: () => void}) {
   if (people.length > 1) return <PopMenu text="Copy link" items={people.map((p) => ({text: p.name, onClick: () => onCopy(p)}))} />
-  return <Button fontSize={1} padding={2} mode="ghost" text="Copy link" onClick={() => (people.length ? onCopy(people[0]) : onNone())} />
+  return <RButton style={{height: 40}} onClick={() => (people.length ? onCopy(people[0]) : onNone())}>{COPY.room.copyLink}</RButton>
 }
 
 function AddPerson({onAdd}: {onAdd: (name: string, email: string) => void}) {

@@ -4,7 +4,8 @@
   click elsewhere, and its rows are real menu items for keyboards and readers.
 */
 import {useEffect, useRef, useState} from 'react'
-import {Button} from '@sanity/ui'
+import {RButton, R_CSS} from './ui/RButton'
+import {COLOR, FONT} from './ui/tokens'
 
 export type PopItem = {text: string; onClick: () => void; disabled?: boolean; pressed?: boolean; divider?: boolean}
 
@@ -21,14 +22,15 @@ export function PopMenu({text, items}: {text: string; items: PopItem[]}) {
   }, [open])
   return (
     <div ref={box} style={{position: 'relative', display: 'inline-block'}}>
-      <Button fontSize={1} padding={2} mode="ghost" text={text} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />
+      <style>{R_CSS}</style>
+      <RButton aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} style={{height: 40}}>{text}</RButton>
       {open && (
-        <div role="menu" style={{position: 'absolute', zIndex: 20, top: '100%', left: 0, minWidth: 200, maxHeight: 320, overflow: 'auto', marginTop: 4, background: '#fff', border: '1px solid #bbb', boxShadow: '0 4px 14px rgba(0,0,0,.18)', padding: 4}}>
+        <div role="menu" style={{position: 'absolute', zIndex: 20, top: '100%', left: 0, minWidth: 200, maxHeight: 320, overflow: 'auto', marginTop: 4, background: COLOR.white, border: '1px solid ' + COLOR.ink, borderRadius: 0, boxShadow: 'none', padding: 0}}>
           {items.map((it, i) => (
             <div key={i}>
-              {it.divider && <div style={{borderTop: '1px solid #ddd', margin: '4px 0'}} />}
+              {it.divider && <div style={{borderTop: '1px solid ' + COLOR.ink}} />}
               <button type="button" role="menuitem" disabled={it.disabled} onClick={() => { setOpen(false); it.onClick() }}
-                style={{display: 'block', width: '100%', textAlign: 'left', padding: '6px 8px', border: 0, background: it.pressed ? '#eef2ff' : 'none', font: '500 13px system-ui, sans-serif', cursor: it.disabled ? 'default' : 'pointer', opacity: it.disabled ? 0.45 : 1}}>
+                data-rfocus style={{display: 'block', width: '100%', boxSizing: 'border-box', textAlign: 'left', padding: '0 12px', minHeight: 40, border: 0, borderRadius: 0, background: it.pressed ? COLOR.gray : COLOR.white, color: it.disabled ? COLOR.navy : COLOR.ink, fontFamily: FONT.head, fontWeight: 600, fontSize: 15, cursor: it.disabled ? 'default' : 'pointer', textDecoration: it.disabled ? 'line-through' : 'none'}}>
                 {it.text}
               </button>
             </div>

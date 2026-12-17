@@ -82,6 +82,8 @@ CREATE TABLE IF NOT EXISTS room_people (
   contract_url TEXT,
   -- When "email me my link" last sent this person their link (at most one every ten minutes).
   link_emailed_at TEXT,
+  -- When Chris marked this person's contract signed (null: not signed).
+  contract_signed_at TEXT,
   first_opened_at TEXT,
   created_at TEXT NOT NULL
 );

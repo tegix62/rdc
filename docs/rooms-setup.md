@@ -105,6 +105,14 @@ npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms-2026-12-17-upload
 
 (Running it twice fails on the first line; that failure is harmless.)
 
+### Contract signed (run BEFORE deploying the contract state code)
+
+A client sees "Review and sign" and then "Signed" once you tap Mark signed. Run this once on an existing database, and only then deploy:
+
+```
+npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms-2026-12-17-contract-signed.sql
+```
+
 ### "Email me my link" for clients
 
 A client who opens their room somewhere new (another device, Gmail's built-in browser) used to hit a dead end. Now

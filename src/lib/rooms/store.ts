@@ -206,8 +206,17 @@ export async function relinkPerson(db: D1Like, personId: number, opts: {secret?:
 
 export async function setContractUrl(db: D1Like, personId: number, url: string | null): Promise<void> {
   const clean = cleanUrl(url, 'The contract link');
-  const r = await db.prepare('UPDATE room_people SET contract_url = ? WHERE id = ?').bind(clean, personId).run();
+  // a different link is a different contract: an old signed date does not carry over
+  const r = await db.prepare('UPDATE room_people SET contract_url = ?, contract_signed_at = CASE WHEN contract_url IS ? THEN contract_signed_at ELSE NULL END WHERE id = ?').bind(clean, clean, personId).run();
   if (!r.meta?.changes) fail('no such person');
+}
+
+/** Chris taps Mark signed (or Undo). Level 1: nothing is checked with Adobe; the date is his word. */
+export async function setContractSigned(db: D1Like, personId: number, signed: boolean, now: string): Promise<void> {
+  const p = await db.prepare('SELECT contract_url FROM room_people WHERE id = ?').bind(personId).first<{contract_url: string | null}>();
+  if (!p) fail('no such person');
+  if (signed && !p!.contract_url) fail('Add a contract link first.');
+  await db.prepare('UPDATE room_people SET contract_signed_at = ? WHERE id = ?').bind(signed ? now : null, personId).run();
 }
 
 /** The unrevoked person of this room with this email (any case), never Chris's preview person. */

@@ -10,7 +10,7 @@ import {renderPages, renderPhone, type Ctx} from '../../../src/lib/rooms/deck/re
 import type {Page, HandPage} from '../../../src/lib/rooms/deck/types'
 import type {BlockSpec} from '../../../src/lib/rooms/deck/blocks'
 import {moveHandBox, resizeHandBox, resizeHandCorner, overlaps} from '../../../src/lib/rooms/deck/hand'
-import type {LatticeName} from '../../../src/lib/rooms/deck/grid'
+import {FORMATS, stretchIn, unstretchIn, type LatticeName} from '../../../src/lib/rooms/deck/grid'
 import roomCss from '../../../src/styles/room.css?raw'
 
 const TOKENS = `:root{--color-navy:#002885;--color-navy-dark:#001c5e;--color-white:#fff;--color-gray-light:#f4f4f4;--color-gray:#666;--color-border:#e5e5e5;--color-ink:#1a1a1a;
@@ -61,6 +61,9 @@ type Props = {
   onSelect: (i: number) => void
   /** something on the large page was clicked: its piece (the data-piece it draws) and the page's key */
   onPiece?: (pieceKind: string, pageKey: string, blockId?: string) => void
+  /** the phone preview: a touch on a block (its id), and the one that is selected */
+  onPhoneBlock?: (blockId: string) => void
+  phoneSel?: string | null
   /** the phone shows this update alone (the client's phone scrolls them all; the editor is about one) */
   only?: number
   /** a thumbnail was dragged: pages[from] now goes before pages[to] (to = pages.length: last) */
@@ -76,7 +79,7 @@ const RAIL = `.room-deck{padding-top:0!important}.room-deck .fr{cursor:pointer;m
 
 const typing = (t: EventTarget | null) => !!t && t instanceof Element && !!t.closest('input,textarea,select,[contenteditable="true"]')
 
-export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selected, onSelect, onPiece, only, onMovePage, compact}: Props) {
+export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selected, onSelect, onPiece, only, onMovePage, compact, onPhoneBlock, phoneSel}: Props) {
   const editRef = useRef<HandEdit | null | undefined>(edit)
   editRef.current = edit
   const nav = useRef({selected, n: pages.length, onSelect})
@@ -102,7 +105,9 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
 
   const deckHtml = phone ? null : renderPages(pages, ctx, {inert: true})
   if (phone) {
-    return <DeckFrame data="preview" html={`<div class="room-phone">${renderPhone(only == null ? ctx : {...ctx, updates: ctx.updates.filter((u) => u.number === only)})}</div>`} lines={lines} blob={blob} roomSlug={roomSlug} width={390} />
+    const mark = !!onPhoneBlock
+    return <DeckFrame data="preview" html={`<div class="room-phone">${renderPhone(only == null ? ctx : {...ctx, updates: ctx.updates.filter((u) => u.number === only)}, {mark})}</div>`} lines={lines} blob={blob} roomSlug={roomSlug} width={390}
+      onPhoneBlock={onPhoneBlock} css={phoneSel ? `[data-pblock="${phoneSel.replace(/["\\]/g, '')}"]>*{outline:3px solid #002885!important;outline-offset:-3px}` : ''} />
   }
   return (
     <div style={{display: 'flex', gap: 12, alignItems: 'flex-start'}}>
@@ -170,9 +175,9 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
 }
 
 /** One iframe with the room's stylesheet, drawn with the given html; pictures behind the admin login are fetched as the Studio. */
-function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, draw, onKey, onPiece}: {
+function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, draw, onKey, onPiece, onPhoneBlock}: {
   data: 'preview' | 'rail'; title?: string; html: string; lines: boolean; blob: Props['blob']; roomSlug: string; css?: string; width: number | string
-  draw?: (doc: Document) => void; onKey?: (e: KeyboardEvent) => void; onPiece?: (pieceKind: string, pageKey: string, blockId?: string) => void
+  draw?: (doc: Document) => void; onKey?: (e: KeyboardEvent) => void; onPiece?: (pieceKind: string, pageKey: string, blockId?: string) => void; onPhoneBlock?: (blockId: string) => void
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
@@ -231,6 +236,22 @@ function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, d
     return () => doc.removeEventListener('click', click)
   }, [ready, !!onPiece])
 
+  // the phone preview: a touch on a block selects it
+  const blockRef = useRef(onPhoneBlock)
+  blockRef.current = onPhoneBlock
+  useEffect(() => {
+    const doc = frame.current?.contentDocument
+    if (!ready || !doc || !onPhoneBlock) return
+    const tap = (e: MouseEvent) => {
+      const el = (e.target as HTMLElement | null)?.closest?.<HTMLElement>('[data-pblock]')
+      if (!el) return
+      e.preventDefault()
+      blockRef.current?.(el.dataset.pblock!)
+    }
+    doc.addEventListener('click', tap)
+    return () => doc.removeEventListener('click', tap)
+  }, [ready, !!onPhoneBlock])
+
   // the room's width decides its type size: fit again whenever it changes
   useEffect(() => {
     const f = frame.current
@@ -278,13 +299,17 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
   ov.setAttribute('data-hand-ov', '')
   ov.style.cssText = `left:${sec.offsetLeft}px;top:${sec.offsetTop}px;width:${sec.offsetWidth}px;height:${sec.offsetHeight}px`
   const unit = () => sec.clientWidth / 62
+  // a page in 3:2 has taller rows; the hand page is stored in 16:9's units, so positions go through the stretch and drags come back
+  const f = page.format === 'standard' ? FORMATS.standard : {rh: 8, frameH: 35}
+  const top = (y: number) => 5 + stretchIn(f.rh, y)
+  const back = (y: number, d: number) => unstretchIn(f.rh, stretchIn(f.rh, y) + d) - y
   const marked = new Set(overlaps(e.hand, e.blocks))
   e.hand.boxes.forEach((b, i) => {
     const el = doc.createElement('div')
-    const piece = page.lay.find((l) => l.R.x - 2 === b.x && l.R.y - 5 === b.y)
+    const piece = page.lay.find((l) => l.R.x - 2 === b.x && Math.abs(l.R.y - top(b.y)) < 0.01)
     el.className = `hb${marked.has(i) ? ' ov' : ''}${e.selected === i ? ' sel' : ''}`
     el.setAttribute('data-hbox', String(i))
-    el.style.cssText = `left:${((b.x + 2) / 62) * 100}%;top:${((b.y + 5) / 35) * 100}%;width:${(b.w / 62) * 100}%;height:${(b.h / 35) * 100}%`
+    el.style.cssText = `left:${((b.x + 2) / 62) * 100}%;top:${(top(b.y) / f.frameH) * 100}%;width:${(b.w / 62) * 100}%;height:${((top(b.y + b.h) - top(b.y)) / f.frameH) * 100}%`
     const spec = e.blocks.find((x) => x.id === b.block)
     el.innerHTML = `<span class="nm">${(e.name(b.block) || '').replace(/</g, '&lt;')}${piece?.continues ? ' · continues' : ''}</span>` +
       ['left', 'right', 'top', 'bottom', 'tl', 'tr', 'bl', 'br'].map((h) => `<i class="hd" data-h="${h}"></i>`).join('')
@@ -302,8 +327,11 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
         el.removeEventListener('pointerup', up)
         el.style.transform = ''
         const k = unit()
-        const dx = (u.clientX - x0) / k, dy = (u.clientY - y0) / k
+        const dx = (u.clientX - x0) / k, dyS = (u.clientY - y0) / k
         const cur = ref.current!
+        // the edge that moves decides which row the drag is measured in
+        const edgeY = !grip || grip === 'top' || grip === 'tl' || grip === 'tr' ? b.y : b.y + b.h
+        const dy = back(edgeY, dyS)
         const h = !grip ? moveHandBox(cur.hand, cur.blocks, i, dx, dy, cur.lattice)
           : grip.length === 2 ? resizeHandCorner(cur.hand, cur.blocks, i, grip as 'tl', dx, dy, cur.lattice)
           : resizeHandBox(cur.hand, cur.blocks, i, grip as 'left', grip === 'left' || grip === 'right' ? dx : dy, cur.lattice)

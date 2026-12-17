@@ -33,6 +33,15 @@ export const COPY = {
     statusOff: 'Turned off',
     copied: 'Copied',
   },
+  phoneBlock: {
+    earlier: 'Earlier',
+    later: 'Later',
+    words: 'Edit its words',
+    done: 'Done',
+    atTop: 'Nothing goes above the cover',
+    atEnd: 'It is already last',
+    hint: 'Touch a block in the preview to move it, change its look or edit its words',
+  },
   looks: {
     title: 'Block looks on the phone',
     note: 'Pick how a block looks to the client on a phone. Blocks you leave on Dealt keep what Shuffle all layouts gives them.',

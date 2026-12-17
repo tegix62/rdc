@@ -8,7 +8,7 @@
 */
 import type {HandBox, HandPage, Page, Placed} from './types.ts';
 import type {BlockSpec} from './blocks.ts';
-import {FIELD, LATTICES, type LatticeName} from './grid.ts';
+import {FIELD, FORMATS, LATTICES, unstretchIn, type LatticeName} from './grid.ts';
 import type {Box, Lattice, Layout} from '../../layout/types.ts';
 import {LATTICES as SHARED} from '../../layout/lattices.ts';
 import {moveBox, resizeBox, resizeCorner, type Corner, type Edge, type EditOpts} from '../../layout/edit.ts';
@@ -119,7 +119,11 @@ const MIN_RUN_H = 3; // the least a box may be tall (the Layouts tool's rule)
 */
 export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, _lattice: LatticeName, all?: {key: string}[]): HandPage | null {
   const boxes: HandBox[] = [];
-  for (const l of page.lay) {
+  // a 3:2 page has taller rows: its pieces come over in 16:9's units, where every hand page is kept
+  const rh = page.format === 'standard' ? FORMATS.standard.rh : 8;
+  for (const piece of page.lay) {
+    const top = unstretchIn(rh, piece.R.y - FIELD.y);
+    const l = {...piece, R: {...piece.R, y: FIELD.y + top, h: unstretchIn(rh, piece.R.y - FIELD.y + piece.R.h) - top}};
     const x = l.R.x - FIELD.x, y = l.R.y - FIELD.y;
     if (l.kind === 'decisions') {
       const gs = (l.groups ?? GROUPS).filter((g) => blocks.some((b) => b.type === g));

@@ -37,9 +37,19 @@ export function setFormat(name: FormatName = 'wide') {
 }
 /** y and h in Wide's units mapped onto the current format's rows (module rows keep their edges, gutters stay 2). */
 export function stretchY(y: number): number {
-  if (RH === 8) return y;
+  return stretchIn(RH, y);
+}
+/** stretchY for a given row height (8 is Wide) without touching the current format */
+export function stretchIn(rh: number, y: number): number {
+  if (rh === 8) return y;
   const r = Math.min(2, Math.floor(y / 10)), off = y - 10 * r;
-  return r * (RH + 2) + (off <= 8 ? (off * RH) / 8 : RH + (off - 8));
+  return r * (rh + 2) + (off <= 8 ? (off * rh) / 8 : rh + (off - 8));
+}
+/** the other way: a y in a format's own units back to Wide's, so a drag on 3:2 edits the same hand page as on 16:9 */
+export function unstretchIn(rh: number, Y: number): number {
+  if (rh === 8) return Y;
+  const r = Math.max(0, Math.min(2, Math.floor(Y / (rh + 2)))), off = Y - r * (rh + 2);
+  return 10 * r + (off <= rh ? (off * 8) / rh : 8 + (off - rh));
 }
 
 /**

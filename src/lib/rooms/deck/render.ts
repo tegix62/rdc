@@ -388,12 +388,13 @@ function phoneSet(u: DeckUpdate, tiles: Tile[], variant: number, ctx: Ctx) {
   return `<div class="c6">${head}${chunk15(tiles).map((ch, k) => `${k ? rangeLabel(ch) : ''}<div class="pset" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${ch.map((t) => tileHtml(t, ctx, 'cell', '')).join('')}</div>`).join('')}</div>`;
 }
 
-function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
+function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean, mark = false) {
   const tiles = tilesFor(u, ctx.room);
   const blocks = phoneOrder(u, ctx.room, u.settings, u.layout, {last});
   const asPhase = !!blocks[0] && (blocks[0].variant & 2) === 2;
   let h = `<section class="prep" id="u${u.number}">`;
   for (const b of blocks) {
+    const start = h.length;
     switch (b.kind) {
       case 'cover': {
         const title = asPhase ? u.phase : ctx.room.company;
@@ -453,16 +454,18 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
         h += `<p class="pend">${L(ctx, 'endOf', {n: u.number})}</p>`;
         break;
     }
+    // the Studio's preview marks each block so a touch can find it; contents keeps the grid as it was (the client's copy has no marks)
+    if (mark && b.id && h.length > start) h = `${h.slice(0, start)}<div style="display:contents" data-pblock="${esc(b.id)}">${h.slice(start)}</div>`;
   }
   return h + '</section>';
 }
 
-export function renderPhone(ctx: Ctx): string {
+export function renderPhone(ctx: Ctx, opts: {mark?: boolean} = {}): string {
   const newest = ctx.updates[ctx.updates.length - 1];
   const s = newest?.settings ?? DEFAULT_DECK;
   const step = newest ? `${L(ctx, 'stepOf', {n: phaseIndex(ctx, newest.phase) + 1, total: ctx.room.phases.length})}: ${esc(newest.phase)}` : '';
   const bar = `<div class="pbar"><span>${esc(ctx.room.company)}<br><span class="dim">${step}</span></span><span class="pbar-r">${waitingCount(ctx.updates, ctx.answers) ? waitingHtml(ctx) : ''}<button class="menu" data-menu>${L(ctx, 'menu')}</button></span></div>`;
-  const ups = [...ctx.updates].reverse().map((u, i) => phoneUpdate(u, ctx, i === 0));
+  const ups = [...ctx.updates].reverse().map((u, i) => phoneUpdate(u, ctx, i === 0, !!opts.mark));
   return `<div class="ph${typeCls(s)}">${bar}${ups.join('')}</div>`;
 }
 

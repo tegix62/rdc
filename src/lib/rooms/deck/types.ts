@@ -115,4 +115,4 @@ export type Page = {
 
 export type BlockKind = 'cover' | 'words' | 'note' | 'video' | 'set' | 'quote' | 'media' | 'questions' | 'asked' | 'agreed' | 'progress' | 'next' | 'files' | 'ask' | 'end';
 /** variant: cover bit 1 = ink, bit 2 = phase as title; video 1 = beside its caption; set 1 = cluster; media 1 = side by side; next 1 = ink. */
-export type Block = {kind: BlockKind; variant: number; ref?: string};
+export type Block = {kind: BlockKind; variant: number; ref?: string; /** the update's block this draws (only with a block list): the Studio's phone preview taps it */ id?: string};

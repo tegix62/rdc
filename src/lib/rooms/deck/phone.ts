@@ -38,7 +38,7 @@ function dealtOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layou
   const out: Block[] = [];
   const closed = room.status === 'closed';
   const tiles = tilesFor(u, room);
-  out.push({kind: 'cover', variant: (r() < 0.45 ? 1 : 0) | (r() < 0.5 ? 2 : 0)});
+  { const cid = u.blocks?.find((x) => x.type === 'cover')?.id; out.push({kind: 'cover', variant: (r() < 0.45 ? 1 : 0) | (r() < 0.5 ? 2 : 0), ...(cid ? {id: cid} : {})}); }
   if (u.blocks && u.blocks.length) return listed(u, room, settings, opts.last ?? true, r, tiles.length, out);
   if (closed && last && room.files.length) out.push({kind: 'files', variant: 0});
   // Always full width, caption beneath (beside it the caption was a ~100px column); the draw is still taken so later choices keep their values.
@@ -73,50 +73,50 @@ function listed(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, last: boo
   for (const b of u.blocks!) {
     switch (b.type) {
       case 'words':
-        if (!wordsOnCover(u.blocks) && u.words.length) out.push({kind: 'words', variant: 0});
+        if (!wordsOnCover(u.blocks) && u.words.length) out.push({kind: 'words', variant: 0, id: b.id});
         break;
       case 'note':
-        if (b.text?.trim()) out.push({kind: 'note', variant: 0, ref: b.id});
+        if (b.text?.trim()) out.push({kind: 'note', variant: 0, ref: b.id, id: b.id});
         break;
       case 'video':
         // Always full width, caption beneath: beside the video the caption was a ~100px column on a phone.
         // The draw is still taken, so every later choice in the order keeps the value it had.
-        if (u.loom) { r(); out.push({kind: 'video', variant: 0}); }
+        if (u.loom) { r(); out.push({kind: 'video', variant: 0, id: b.id}); }
         break;
       case 'set':
         if (ntiles) {
           const mode = settings.inside !== 'dealt' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
-          out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : mode === 'gatherL' || mode === 'gatherR' ? 3 : mode === 'browse' ? 4 : 0});
+          out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : mode === 'gatherL' || mode === 'gatherR' ? 3 : mode === 'browse' ? 4 : 0, id: b.id});
         }
         break;
       case 'board':
-        if (u.board?.length) out.push({kind: 'set', variant: settings.inside === 'grid' ? 0 : 1, ref: 'board'});
+        if (u.board?.length) out.push({kind: 'set', variant: settings.inside === 'grid' ? 0 : 1, ref: 'board', id: b.id});
         break;
       case 'quote':
-        if (u.quote) out.push({kind: 'quote', variant: 0});
+        if (u.quote) out.push({kind: 'quote', variant: 0, id: b.id});
         break;
       case 'media':
         break; // desktop only: the phone's set already shows every sketch
       case 'questions':
-        if (u.questions.length) out.push({kind: 'questions', variant: 0});
+        if (u.questions.length) out.push({kind: 'questions', variant: 0, id: b.id});
         break;
       case 'asked':
-        if (u.asked.length) out.push({kind: 'asked', variant: 0});
+        if (u.asked.length) out.push({kind: 'asked', variant: 0, id: b.id});
         break;
       case 'agreed':
-        if (u.agreed.length) out.push({kind: 'agreed', variant: 0});
+        if (u.agreed.length) out.push({kind: 'agreed', variant: 0, id: b.id});
         break;
       case 'files':
-        if (last && room.files.length) out.push({kind: 'files', variant: 0});
+        if (last && room.files.length) out.push({kind: 'files', variant: 0, id: b.id});
         break;
       case 'ask':
-        if (last && room.ask) out.push({kind: 'ask', variant: 0});
+        if (last && room.ask) out.push({kind: 'ask', variant: 0, id: b.id});
         break;
       case 'progress':
-        if (last && room.phases.length) out.push({kind: 'progress', variant: 0});
+        if (last && room.phases.length) out.push({kind: 'progress', variant: 0, id: b.id});
         break;
       case 'next':
-        if (u.next) out.push({kind: 'next', variant: r() < 0.4 ? 1 : 0});
+        if (u.next) out.push({kind: 'next', variant: r() < 0.4 ? 1 : 0, id: b.id});
         break;
     }
   }

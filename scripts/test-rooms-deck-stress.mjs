@@ -47,7 +47,7 @@ function upd(n, o = {}) {
 }
 
 const cases = []
-for (const lattice of ['six', 'rail']) {
+for (const lattice of ['six', 'rail', 'mobile']) {
   for (let seed = 1; seed <= 6; seed++) {
     const settings = {...DEFAULT_DECK, lattice}
     const layout = {seed, pages: {}, locks: [], phoneSeed: 0}
@@ -76,7 +76,7 @@ for (const lattice of ['six', 'rail']) {
 
 // gathered sets (plan 2026-12-08 gather sets): ordinary, many, and extreme shapes
 const odd = (n) => sketches(n).map((t, i) => (i % 7 === 3 ? {...t, width: 1000, height: 100} : i % 7 === 5 ? {...t, width: 100, height: 1000} : t))
-for (const lattice of ['six', 'rail']) {
+for (const lattice of ['six', 'rail', 'mobile']) {
   for (let seed = 1; seed <= 4; seed++) {
     const settings = {...DEFAULT_DECK, lattice, inside: 'gather'}
     const layout = {seed, pages: {}, locks: [], phoneSeed: seed}

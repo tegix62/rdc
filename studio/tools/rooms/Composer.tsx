@@ -581,6 +581,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           <Select fontSize={1} padding={2} aria-label="Grid" title="The grid this update is laid out on" value={me.settings.lattice} onChange={(e) => commit({settings: {...d.settings, lattice: e.currentTarget.value as DeckSettings['lattice']}})} style={{width: 'auto'}}>
             <option value="six">Grid: six columns</option>
             <option value="rail">Grid: rail</option>
+            <option value="mobile">Grid: Gerstner</option>
           </Select>
           <Select fontSize={1} padding={2} aria-label="Inside a set" title="How a set of sketches is laid out on its page" value={me.settings.inside} onChange={(e) => commit({settings: {...d.settings, inside: e.currentTarget.value as DeckSettings['inside']}})} style={{width: 'auto'}}>
             <option value="dealt">Sets: dealt</option>

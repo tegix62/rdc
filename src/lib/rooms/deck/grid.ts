@@ -46,11 +46,12 @@ export function stretchY(y: number): number {
   The deck's column table, read from a shared lattice (src/lib/layout/): one
   group per column, except that a first track narrower than half the widest
   hangs in front of the second (Rail's margin). Lattices of several layers or
-  of squares (Gerstner) are not dealt into rooms yet.
+  of squares (Gerstner) deal on one chosen layer (its four column layer); a hand
+  page still snaps to every line of every layer.
 */
-export function deckLattice(l: Lattice): {cols: {s: number; w: number}[]; groups: number[][]} {
-  if (l.layers.length !== 1 || l.squareUnits !== null) throw new Error(`${l.name} is not a room lattice yet`);
-  const {starts, ends} = layerEdges(l.layers[0]);
+export function deckLattice(l: Lattice, layer?: number): {cols: {s: number; w: number}[]; groups: number[][]} {
+  if (layer === undefined && (l.layers.length !== 1 || l.squareUnits !== null)) throw new Error(`${l.name} is not a room lattice yet`);
+  const {starts, ends} = layerEdges(l.layers[layer ?? 0]);
   const cols = starts.map((s, i) => ({s, w: ends[i] - s}));
   const widest = Math.max(...cols.map((c) => c.w));
   const hang = cols.length > 1 && cols[0].w < widest / 2;
@@ -58,7 +59,7 @@ export function deckLattice(l: Lattice): {cols: {s: number; w: number}[]; groups
   return {cols, groups};
 }
 
-export const LATTICES = {six: deckLattice(SHARED.six), rail: deckLattice(SHARED.rail)};
+export const LATTICES = {six: deckLattice(SHARED.six), rail: deckLattice(SHARED.rail), mobile: deckLattice(SHARED.mobile, 2)};
 export type LatticeName = keyof typeof LATTICES;
 
 export function rect(lattice: LatticeName, g0: number, g1: number, r0: number, r1: number): Region {

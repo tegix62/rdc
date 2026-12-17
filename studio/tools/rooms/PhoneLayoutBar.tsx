@@ -25,7 +25,7 @@ export function PhoneLayoutBar({showGrid, lattice, inside, onLattice, onInside, 
       <div style={{display: 'flex', gap: 8}}>
         {showGrid && (
           <div style={{flex: 1}}>
-            <RSelect label={L.grid} value={lattice} onChange={onLattice} options={[{value: 'six', text: L.gridSix}, {value: 'rail', text: L.gridRail}]} />
+            <RSelect label={L.grid} value={lattice} onChange={onLattice} options={[{value: 'six', text: L.gridSix}, {value: 'rail', text: L.gridRail}, {value: 'mobile', text: L.gridGerstner}]} />
           </div>
         )}
         <div style={{flex: 1}}>

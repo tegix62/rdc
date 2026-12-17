@@ -29,6 +29,11 @@ INSERT OR IGNORE INTO room_templates (name, phases_json) VALUES
   ('Brand identity', '["Moodboard & discovery","Rough sketches","Choosing a direction","First designs","Refining","Final artwork","Delivery"]'),
   -- Placeholder until Chris names the video phases.
   ('Video', '["Moodboard & discovery","Handoff"]');
+-- Kits (2026-12-17): the starting blocks and stages of a pitch room and a weekly room.
+INSERT OR IGNORE INTO room_templates (name, phases_json, order_json) VALUES
+  ('Pitch', '["Pitch","Decision"]', '[{"id":"b1","type":"cover"},{"id":"b2","type":"words"},{"id":"b3","type":"board"},{"id":"b4","type":"next"}]'),
+  ('Weekly', '["Weekly"]', '[{"id":"b1","type":"cover"},{"id":"b2","type":"progress"},{"id":"b3","type":"questions"},{"id":"b4","type":"next"},{"id":"b5","type":"files"}]');
+
 
 CREATE TABLE IF NOT EXISTS rooms (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

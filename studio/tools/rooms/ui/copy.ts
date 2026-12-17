@@ -22,6 +22,8 @@ export const COPY = {
     manage: 'Manage',
     copyLink: 'Copy link',
     openAsClient: 'Open as client',
+    openAsClientTitle: 'Opens the room the way a client sees it, in a new tab. It never emails you.',
+    addressTitle: 'Opens the room the way a client sees it',
     newUpdate: 'New update',
     update: 'update',
     updates: 'updates',
@@ -165,5 +167,11 @@ export const COPY = {
     sendWaitingOne: '1 original is still waiting. Send anyway?',
     sendAnyway: 'Send',
     wait: 'Wait',
+  },
+  contract: {
+    waiting: 'Waiting for signature',
+    signed: 'Signed {date}',
+    markSigned: 'Mark signed',
+    undo: 'Undo',
   },
 } as const

@@ -163,6 +163,7 @@ export async function loadData(db: S.D1Like, room: S.Room, personId: number, sta
     picks: picks.filter((n) => shownNums.has(n)),
     people: people.map((p) => ({id: p.id, name: p.name})),
     viewerContractUrl: people.find((p) => p.id === personId && p.name !== S.PREVIEW_PERSON)?.contract_url ?? null,
+    viewerContractSignedAt: people.find((p) => p.id === personId && p.name !== S.PREVIEW_PERSON)?.contract_signed_at ?? null,
     updates,
     template: template ?? null,
     reviewDefault,

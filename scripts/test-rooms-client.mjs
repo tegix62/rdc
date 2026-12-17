@@ -212,6 +212,30 @@ check('download name: valid as a header value', (() => { try { new Headers({'Con
   check('served once an update that picks it is sent', (await (await call(`/for/board-leak/files/${img.number}`, {cookie: ck})).text()) === 'MOOD-IMAGE')
 }
 
+// ---- contract state (plan 2026-12-17 slice 7): each person sees only their own
+{
+  const R = await S.createRoom(db, {slug: 'contract-co', company: 'Contract Co', templateName: 'Brand identity', status: 'active'}, now)
+  const P = await S.listPhases(db, R.id)
+  const ana = await S.addPerson(db, R.id, {name: 'Ana'}, now)
+  const ben = await S.addPerson(db, R.id, {name: 'Ben'}, now)
+  await S.setContractUrl(db, ana.person.id, 'https://sign.example.com/ana')
+  await S.setContractUrl(db, ben.person.id, 'https://sign.example.com/ben')
+  const u = await S.createUpdate(db, R.id, {}, now)
+  await S.publishUpdate(db, u.id, now)
+  const cookieFor = async (tok) => (await call(`/for/contract-co?k=${tok}`)).headers.get('set-cookie').split(';')[0]
+  const view = async (tok) => (await (await call('/for/contract-co/room.json', {cookie: await cookieFor(tok)})).json()).links
+  let la = await view(ana.token), lb = await view(ben.token)
+  check('before signing both see their own link and no signed date', la.contract.endsWith('/ana') && lb.contract.endsWith('/ben') && !la.contractSigned && !lb.contractSigned, JSON.stringify([la, lb]))
+  await S.setContractSigned(db, ana.person.id, true, '2026-12-17T10:00:00.000Z')
+  la = await view(ana.token); lb = await view(ben.token)
+  check('after Mark signed only Ana sees Signed Dec 17', la.contractSigned === 'Dec 17' && !lb.contractSigned, JSON.stringify([la, lb]))
+  const pv = await S.previewToken(db, R.id, now)
+  const pe = await call(`/for/contract-co?k=${pv}`)
+  const pc = pe.headers.get('set-cookie')?.split(';')[0]
+  const lp = (await (await call('/for/contract-co/room.json', {cookie: pc})).json()).links
+  check('the preview person sees no link and no state', !lp.contract && !lp.contractSigned, JSON.stringify(lp))
+}
+
 // ---- Send my picks (Browse, plan 2026-12-17 slice 4): an email to Chris, never from the preview ----
 {
   const R = await S.createRoom(db, {slug: 'send-picks-co', company: 'Picks Co', templateName: 'Brand identity', status: 'active'}, now)

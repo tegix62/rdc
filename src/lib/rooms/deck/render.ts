@@ -37,7 +37,7 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000;
 const U = (n: number) => `calc(var(--u)*${r3(n)})`;
 const box = (x: number, y: number, w: number, h?: number) => `left:${U(x)};top:${U(y)};width:${U(w)};${h != null ? `height:${U(h)};` : ''}`;
 const nn = (n: number) => String(n).padStart(2, '0');
-const L = (ctx: Ctx, key: LabelKey, vars: Record<string, number> = {}) => esc(fillLabel(ctx.labels[key], vars));
+const L = (ctx: Ctx, key: LabelKey, vars: Record<string, number | string> = {}) => esc(fillLabel(ctx.labels[key], vars));
 /** The labels one block's own wording lays over the room's (blocks spec, section 2); the chrome keeps ctx.labels. */
 const lx = (ctx: Ctx, u: DeckUpdate, t: BlockType): Ctx => (u.blocks ? {...ctx, labels: labelsFor(ctx.labels, u.blocks, t)} : ctx);
 const paras = (ps: string[]) => ps.map((p) => `<p>${esc(p)}</p>`).join('');
@@ -137,9 +137,14 @@ export function renderTimeline(ctx: Ctx): string {
 }
 export function renderLinks(ctx: Ctx): string {
   const pay = webHref(ctx.room.links?.pay), contract = webHref(ctx.room.links?.contract);
-  if (!pay && !contract) return '';
+  const signed = ctx.room.links?.contractSigned ?? null;
+  if (!pay && !contract && !signed) return '';
   const a = (href: string, k: LabelKey) => `<li><a href="${esc(href)}" target="_blank" rel="noopener">${L(ctx, k)}</a></li>`;
-  return `<ul class="links">${contract ? a(contract, 'contract') : ''}${pay ? a(pay, 'pay') : ''}</ul>`;
+  // Chris marked it signed: say so, with the day, and stop offering the link. Otherwise the link, worded as the next step.
+  const contractLi = signed
+    ? `<li data-contract="signed">${L(ctx, 'contractSigned', {date: signed})}</li>`
+    : contract ? `<li data-contract="waiting"><a href="${esc(contract)}" target="_blank" rel="noopener">${L(ctx, 'contractSign')}</a> <span>${L(ctx, 'contractWaiting')}</span></li>` : '';
+  return `<ul class="links">${contractLi}${pay ? a(pay, 'pay') : ''}</ul>`;
 }
 function scopeHtml(ctx: Ctx, hc: string) {
   const s = ctx.room.scope;

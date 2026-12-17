@@ -142,6 +142,7 @@ Contract, level 1 (decided; no Adobe API, no email handling):
   (existing scope parser).
 - Client sees "Review and sign" (link out to Adobe Sign); room state: Waiting for signature,
   then Signed with a date after Chris taps Mark signed.
+- BUILT on the branch (slice 7, plan `2026-12-17-rooms-contract-level-1-slice-7.md`): per-person contract link (already existed), a signed date `room_people.contract_signed_at` (migration `db/rooms-2026-12-17-contract-signed.sql`, run on the live D1 BEFORE deploying), Mark signed and Undo in the People list (desktop and phone, `POST /people/:id/signed`), and the client's links list showing "Review and sign" with "Waiting for signature", then "Signed Dec 17" with no link. A new contract link clears an old signed date. The preview person sees neither. The kit step (contract in the New room kit) waits for the kits slice. Open minors: the old `contract` label key is unused now (rewording it has no effect); a missing person on Mark signed answers 400 rather than 404; the button is not disabled while a tap is in flight.
 - Level 2 (Adobe Sign API: send template, webhook, signed PDF back) and email forwarding
   detection were deferred by Chris ("I don't want to do email stuff right now"). Needs
   confirmation that his Adobe plan includes API access before ever starting it.
@@ -231,6 +232,8 @@ Open: on desktop drops, an opt-in toggle (off by default so Photoshop-grid cutou
 touched), on by default for phone camera photos. Test with synthetic photos with shadow and
 yellow cast in Chromium via Playwright; ask Chris for one or two real bad-light photos to
 tune. In the mockups this appears as the "Clean up lighting on photos" checkbox.
+
+DESKTOP HEADER (slice 8, branch, not merged): `DesktopRoomHeader.tsx` replaces the old desktop header and update tabs: name, status and update count, the client address, Copy link, Open as client, Manage, then the updates as chips (the same look as the phone header; selected is the gray fill with the navy outline). What they said, People and Room settings now sit behind Manage (`Drawer` shows its tab row only while Manage is open). Rulings: Manage opens as a tab row and panel under the header, not a side panel; Close room and Turn off stay under Room settings on desktop. The reused Sanity panels (Manage panels, composer fields) wear the shared look through one scoped stylesheet, `LOOK` in `studio/tools/RoomsTool.tsx` (ink text and no gray via the `--card-*` colour variables, Gothic A1 and Inter Tight, square, solid borders, no shadows; toned cards keep their colours), not through rewritten components. NOT done: the rooms list sidebar (its selected row is still Sanity blue), the composer's desktop block list and layout toolbar structure (open row, Edit and Preview split), and per-control polish of the Sanity fields.
 
 ## 10. Build order (suggested)
 

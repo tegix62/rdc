@@ -76,6 +76,23 @@ const FEEL = `
 [data-rooms-root] button:focus-visible { outline: 2px solid #002885; outline-offset: 1px; }
 `
 
+/**
+ * The shared look over the Sanity panels that are still reused (Manage, People, Words, Details, the composer's fields): ink text
+ * with no gray, the two fonts, square corners, solid borders and no shadows. Plain parts (RButton and the rest) carry their own
+ * inline styles and have no data-ui, so these rules never touch them. Cards with a tone (critical, caution, positive) keep their
+ * own colours: an error stays an error.
+ */
+const LOOK = `
+[data-rooms-root], [data-rooms-root] [data-ui="Card"]:not([data-tone="critical"]):not([data-tone="caution"]):not([data-tone="positive"]) {
+  --card-fg-color: #1a1a1a !important; --card-muted-fg-color: #1a1a1a !important; --card-border-color: #1a1a1a !important;
+  --card-shadow-outline-color: #1a1a1a !important; --card-shadow-umbra-color: transparent !important; --card-shadow-penumbra-color: transparent !important; --card-shadow-ambient-color: transparent !important;
+}
+[data-rooms-root] [data-ui="Text"], [data-rooms-root] [data-ui="TextArea__input"], [data-rooms-root] [data-ui="TextInput__input"], [data-rooms-root] [data-ui="Select"] select { font-family: 'Gothic A1', system-ui, -apple-system, 'Segoe UI', sans-serif !important; }
+[data-rooms-root] [data-ui="Label"], [data-rooms-root] [data-ui="Heading"], [data-rooms-root] [data-ui="Button"] { font-family: 'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif !important; }
+[data-rooms-root] [data-ui="Button"], [data-rooms-root] [data-ui="Card"], [data-rooms-root] [data-ui="TextArea__input"], [data-rooms-root] [data-ui="TextInput__input"], [data-rooms-root] [data-ui="Select"] select { border-radius: 0 !important; }
+[data-rooms-root] [data-ui="Button"] { font-weight: 600 !important; }
+`
+
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 60)
 
 /* ---------- small pieces ---------- */
@@ -215,7 +232,7 @@ function RoomsTool() {
     // Narrow: no scroll box inside the page. The whole page scrolls, so the sticky bars stick to the window (iOS Safari
     // mispaints sticky bars inside a nested scroller: blank bands, missing borders).
     <Flex data-rooms-root style={narrow ? {minHeight: '100%'} : {height: '100%', minHeight: 0}}>
-      <style>{FEEL}</style>
+      <style>{FEEL}{LOOK}</style>
       <SavedToast />
       <AskHost />
       {/* On a phone the list and the room are two screens: the list until something is open, then the room with a way back. */}

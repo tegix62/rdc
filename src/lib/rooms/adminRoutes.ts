@@ -268,6 +268,14 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       await S.setContractUrl(db, id(p[1]), (await body()).contractUrl ?? null);
       return json(200, {ok: true});
     }
+    if (p[0] === 'people' && p[2] === 'signed' && m === 'POST') {
+      try {
+        await S.setContractSigned(db, id(p[1]), !!(await body()).signed, now);
+        return json(200, {ok: true});
+      } catch (e) {
+        return json(400, {error: e instanceof Error ? e.message : 'Could not change that.'});
+      }
+    }
     if (p[0] === 'people' && p[2] === 'revoke' && m === 'POST') {
       const r = await S.revokePerson(db, id(p[1]));
       if (!r.meta?.changes) return json(404, {error: 'No such person.'});

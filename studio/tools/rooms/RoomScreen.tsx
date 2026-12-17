@@ -6,6 +6,7 @@
 */
 import {useNarrow} from './narrow'
 import {PhoneRoomHeader} from './PhoneRoomHeader'
+import {DesktopRoomHeader} from './DesktopRoomHeader'
 import {useCallback, useEffect, useState} from 'react'
 import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
@@ -15,6 +16,8 @@ import {PhoneSettings} from './PhoneSettings'
 import {PhoneManage} from './PhoneManage'
 import {PhoneSheet} from './PhoneSheet'
 import {COPY} from './ui/copy'
+import {RButton} from './ui/RButton'
+import {FONT} from './ui/tokens'
 import {LinkDialog} from './LinkDialog'
 import {PopMenu} from './PopMenu'
 
@@ -42,6 +45,7 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
   const [copied, setCopied] = useState('')
   // on a phone the room's menu opens as screens that replace the room, never as an overlay
   const [screen, setScreen] = useState<'room' | 'manage' | 'said' | 'people' | 'settings'>('room')
+  const [manageOpen, setManageOpen] = useState(false)
   // a wide window has no phone screens: back to the room, so rotating back does not bring a screen back by itself
   useEffect(() => { if (!narrow) setScreen('room') }, [narrow])
 
@@ -141,8 +145,19 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
         </Flex>
       ))}
       {full.people.filter((p) => !p.revoked).map((p) => (
-        <Field key={'c' + p.id} label={`Contract link for ${p.name}`} value={p.contract_url ?? ''} placeholder="Their own link only; nobody else sees it"
-          onSave={async (v) => { try { await api(`/people/${p.id}`, {method: 'PATCH', json: {contractUrl: v.trim() || null}}); await reload() } catch (e) { onFail(e) } }} />
+        <Stack key={'c' + p.id} gap={2}>
+          <Field label={`Contract link for ${p.name}`} value={p.contract_url ?? ''} placeholder="Their own link only; nobody else sees it"
+            onSave={async (v) => { try { await api(`/people/${p.id}`, {method: 'PATCH', json: {contractUrl: v.trim() || null}}); await reload() } catch (e) { onFail(e) } }} />
+          {p.contract_url && (
+            <div data-contract-row style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontFamily: FONT.body, fontSize: 15}}>
+              <span>{p.contract_signed_at ? COPY.contract.signed.replace('{date}', new Date(p.contract_signed_at).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'})) : COPY.contract.waiting}</span>
+              <RButton variant={p.contract_signed_at ? 'quiet' : 'secondary'} style={{minHeight: 44}}
+                onClick={async () => { try { await api(`/people/${p.id}/signed`, {method: 'POST', json: {signed: !p.contract_signed_at}}); await reload() } catch (e) { onFail(e) } }}>
+                {p.contract_signed_at ? COPY.contract.undo : COPY.contract.markSigned}
+              </RButton>
+            </div>
+          )}
+        </Stack>
       ))}
       <AddPerson onAdd={async (name, email) => {
         try {
@@ -193,38 +208,13 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
           {whoDialog}
         </>
       )}
-      {!narrow && <Flex data-room-header align="center" gap={3} paddingX={3} paddingY={2} wrap="wrap" style={{borderBottom: '1px solid #1a1a1a'}}>
-        <Text size={2} weight="semibold">{room.company}</Text>
-        {/* a link that opens the room the way a client sees it (a fresh personal link); the bare address alone would not let anyone in */}
-        <Text size={1}>
-          <a data-room-address href={`${SITE}/for/${room.slug}`} target="_blank" rel="noopener" title="Opens the room the way a client sees it"
-            style={{color: 'inherit', textDecoration: 'underline'}} onClick={(e) => { e.preventDefault(); openAsClient() }}>
-            {SITE.replace('https://', '')}/for/{room.slug}
-          </a>
-        </Text>
-        <CopyLink people={full.people.filter((p) => !p.revoked)} onCopy={copyFor} onNone={() => setFirstPerson(true)} />
-        {(room.status === 'closed' || room.status === 'off') && <Text size={1} weight="semibold" style={{color: '#b3261e'}}>{room.status === 'off' ? 'Turned off' : 'Closed'}</Text>}
-        <Box flex={1} />
-        {copied && <Text size={1} muted>Copied {copied}&rsquo;s link</Text>}
-        <Button fontSize={1} padding={2} mode="ghost" text="Open as client" title="Opens the room the way a client sees it, in a new tab. It never emails you." onClick={openAsClient} />
-        {whoDialog}
-      </Flex>}
+      {!narrow && <DesktopRoomHeader company={room.company} address={`${SITE.replace('https://', '')}/for/${room.slug}`} onAddressClick={openAsClient} status={room.status}
+        updates={sorted.map((u) => ({id: u.id, number: u.number, label: `Update ${u.number}, ${u.status === 'draft' ? 'draft' : u.date_label ?? 'sent'}`}))} selected={selected} copied={copied} manageOpen={manageOpen}
+        copyLink={<CopyLink people={full.people.filter((p) => !p.revoked)} onCopy={copyFor} onNone={() => setFirstPerson(true)} />}
+        onSelect={setSelected} onNewUpdate={newUpdate} onOpenAsClient={openAsClient} onManage={() => setManageOpen(!manageOpen)} />}
+      {!narrow && whoDialog}
 
-      {!narrow && <Drawer env={env} full={full} updateId={selected} reload={reload} onChanged={onChanged} people={people} lead={<>
-        {sorted.map((u) => {
-          const on = u.id === selected
-          return (
-            <button key={u.id} type="button" aria-label={`Open update ${u.number}`} aria-current={on ? 'page' : undefined} onClick={() => setSelected(u.id)}
-              style={{all: 'unset', cursor: 'pointer', padding: '6px 12px', font: '500 13px system-ui, sans-serif', borderRight: '1px solid #1a1a1a',
-                background: on ? '#1a1a1a' : '#fff', color: on ? '#fff' : '#1a1a1a'}}>
-              Update {u.number} · {u.status === 'draft' ? 'draft' : u.date_label ?? 'sent'}
-            </button>
-          )
-        })}
-        <button type="button" onClick={newUpdate} style={{all: 'unset', cursor: 'pointer', padding: '6px 12px', font: '500 13px system-ui, sans-serif', color: '#002885'}}>
-          New update
-        </button>
-      </>} />}
+      {!narrow && <Drawer env={env} full={full} updateId={selected} reload={reload} onChanged={onChanged} people={people} open={manageOpen} />}
 
       {/* on a phone the composer fills what is left of the screen, so its bottom bar sits at the foot of the screen even when the form is short */}
       <Box flex={1} style={narrow ? {display: 'flex', flexDirection: 'column'} : undefined}>
@@ -237,8 +227,8 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
 
 /** Copy link: one person → their new link; several → pick a name; nobody yet → who is it for? */
 function CopyLink({people, onCopy, onNone}: {people: {id: number; name: string}[]; onCopy: (p: {id: number; name: string}) => void; onNone: () => void}) {
-  if (people.length > 1) return <PopMenu text="Copy link ▾" items={people.map((p) => ({text: p.name, onClick: () => onCopy(p)}))} />
-  return <Button fontSize={1} padding={2} mode="ghost" text="Copy link" onClick={() => (people.length ? onCopy(people[0]) : onNone())} />
+  if (people.length > 1) return <PopMenu text="Copy link" items={people.map((p) => ({text: p.name, onClick: () => onCopy(p)}))} />
+  return <RButton style={{height: 40}} onClick={() => (people.length ? onCopy(people[0]) : onNone())}>{COPY.room.copyLink}</RButton>
 }
 
 function AddPerson({onAdd}: {onAdd: (name: string, email: string) => void}) {

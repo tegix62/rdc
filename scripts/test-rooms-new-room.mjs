@@ -54,7 +54,7 @@ const maya = full.people.find((p) => p.email === 'maya@freshpitch.example')
 check('their email made the first person, with the contract link on them', !!maya && maya.contract_url === 'https://sign.example.com/fresh', JSON.stringify(full.people))
 
 // Create and copy link, with no email: a person named after the company, and a working link on the clipboard
-await D.page.evaluate(() => { Object.defineProperty(navigator.clipboard, 'writeText', {configurable: true, value: async (t) => { window.__c = t }}) })
+await D.page.evaluate(() => { Object.defineProperty(navigator.clipboard, 'writeText', {configurable: true, value: async (t) => { window.__c = t }}); Object.defineProperty(navigator.clipboard, 'write', {configurable: true, value: async (items) => { const b = await items[0].getType('text/plain'); window.__c = await b.text() }}) })
 await openForm(D)
 await form.getByPlaceholder('Halfmoon Coffee').fill('Quick Weekly Co')
 await form.getByRole('button', {name: /^Weekly/}).click()
@@ -65,6 +65,7 @@ const wf = await D.call(`/rooms/${w.id}`)
 check('Create and copy link makes a person named after the company', wf.people.some((p) => p.name === 'Quick Weekly Co'))
 const copied = await D.page.evaluate(() => window.__c)
 check('and copies their link to the room', /\/for\/quick-weekly-co\?k=/.test(copied || ''), copied)
+check('and says so once the room opens', /Copied the link for Quick Weekly Co/.test(await D.page.locator('[data-new-room-notice]').innerText().catch(() => '')))
 check('a Weekly room starts with its blocks', JSON.parse(w.order_json).map((b) => b.type).join() === 'cover,progress,questions,next,files')
 
 // a taken address is refused with a plain message and the form stays
@@ -72,7 +73,19 @@ await openForm(D)
 await form.getByPlaceholder('Halfmoon Coffee').fill('Halfmoon Coffee')
 await form.getByRole('button', {name: 'Create room', exact: true}).click()
 await D.page.waitForTimeout(1200)
-check('a taken address is refused and the form stays open', (await D.page.locator('[data-new-room]').count()) === 1 && (await D.page.locator('[data-composer]').count()) === 0)
+check('a taken address is refused, the form stays open', (await D.page.locator('[data-new-room]').count()) === 1 && (await D.page.locator('[data-composer]').count()) === 0)
+const taken = await form.locator('[data-new-room-error]').innerText().catch(() => '')
+check('and says so in plain words, not a database message', /already taken/i.test(taken) && !/UNIQUE|constraint/i.test(await D.page.locator('body').innerText()), taken)
+// a bad contract link is caught before anything is made
+await form.getByPlaceholder('Halfmoon Coffee').fill('Link Check Co')
+await form.getByLabel('Contract link').fill('sign.example.com/x')
+await form.getByRole('button', {name: 'Create room', exact: true}).click()
+await D.page.waitForTimeout(800)
+check('a contract link without https is refused on the form and no room is made', /https/.test(await form.locator('[data-new-room-error]').innerText().catch(() => '')) && !(await roomBySlug(D, 'link-check-co')))
+// an address ending in a hyphen is tidied so the button never leads to a server refusal
+await form.getByLabel('Contract link').fill('')
+await form.getByPlaceholder('Halfmoon Coffee').fill('Acme & Co -')
+check('an address never ends in a hyphen', (await form.getByLabel('Address').inputValue()) === 'acme-co')
 await D.page.close()
 
 // the phone

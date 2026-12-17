@@ -95,8 +95,6 @@ const LOOK = `
 [data-rooms-root] [data-ui="Button"] { font-weight: 600 !important; }
 `
 
-const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 60)
-
 /* ---------- small pieces ---------- */
 
 function Field({label, value, onSave, multiline, placeholder}: {label: string; value: string; onSave: (v: string) => void; multiline?: boolean; placeholder?: string}) {
@@ -191,6 +189,7 @@ function RoomsTool() {
   const [rooms, setRooms] = useState<Room[] | null>(null)
   const [selected, setSelected] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [signedOut, setSignedOut] = useState(false)
   const [creating, setCreating] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -252,13 +251,19 @@ function RoomsTool() {
             <Button fontSize={1} padding={2} mode="bleed" text="← Rooms" onClick={() => { setSelected(null); setCreating(false); setShowSettings(false) }} />
           </Card>
         )}
+        {notice && (
+          <div data-new-room-notice role="status" style={{display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', padding: '8px 12px', background: '#f4f4f4', color: '#1a1a1a', fontFamily: "'Gothic A1', system-ui, sans-serif", fontSize: 15}}>
+            <span>{notice}</span>
+            <button type="button" data-rfocus onClick={() => setNotice(null)} style={{all: 'unset', cursor: 'pointer', minHeight: 40, padding: '0 8px', fontFamily: "'Inter Tight', system-ui, sans-serif", fontWeight: 600, color: '#002885'}}>Dismiss</button>
+          </div>
+        )}
         {error && (
           <Card tone="critical" padding={3}>
             <Flex justify="space-between" gap={2}><Text size={1}>{error}</Text><Button fontSize={1} padding={1} mode="bleed" text="Dismiss" onClick={() => setError(null)} /></Flex>
           </Card>
         )}
         {creating ? (
-          <NewRoomForm api={api} onFail={fail} onCancel={() => setCreating(false)} onCreated={async (id) => { setCreating(false); await loadRooms(); setSelected(id) }} />
+          <NewRoomForm api={api} onFail={fail} onCancel={() => setCreating(false)} onCreated={async (id, n) => { setCreating(false); setError(null); setNotice(n ?? null); await loadRooms(); setSelected(id) }} />
         ) : showSettings ? (
           <SettingsPanel onFail={fail} />
         ) : selected ? (

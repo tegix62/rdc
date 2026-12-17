@@ -20,6 +20,17 @@ const L = {seed: 5, pages: {}, locks: [], phoneSeed: 5}
 const setPages = (items, inside) => compose(upd(items, inside), room(), {...DEFAULT_DECK, inside}, L).filter((p) => p.type === 'page' && p.lay.some((l) => l.kind === 'set'))
 const takes = (pages) => pages.flatMap((p) => p.lay.filter((l) => l.kind === 'set').map((l) => l.fit.take))
 
+// no saved running order: the video, then the set's pages, then the rest, as with every other Sets choice
+{
+  const withVideo = {...upd(sk(50), 'browse'), loom: {url: 'https://www.loom.com/share/x'}, quote: {body: 'Lovely.', author: 'Jordan'}}
+  const kindsOf = (inside) => compose({...withVideo, settings: {...DEFAULT_DECK, inside}}, room(), {...DEFAULT_DECK, inside}, L).filter((p) => p.type === 'page').map((p) => p.lay.map((l) => l.kind).join('+'))
+  const k = kindsOf('browse')
+  const firstSet = k.findIndex((x) => x.includes('set'))
+  const video = k.findIndex((x) => x.includes('video'))
+  const quote = k.findIndex((x) => x.includes('quote'))
+  check('browse without a saved order puts the video before the set pages and the quote after them', video >= 0 && video < firstSet && quote > firstSet + 2, k.join(' | '))
+}
+
 check('a browse page holds 24', BROWSE_PAGE === 24)
 for (const [n, pages] of [[24, 1], [25, 2], [48, 2], [49, 3], [200, 9]]) {
   const r = browseRanges(sk(n).map((i) => i.number))

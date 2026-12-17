@@ -90,12 +90,19 @@ await page.waitForTimeout(1500)
 const toast = await page.locator('#demo-toast').innerText()
 check('Send my picks emails Chris once', /sent their picks/.test(toast), toast)
 check('and shows Sent', /Sent/.test(await bar.locator('[data-picks-tray]').innerText()))
+check('and Sent cannot be pressed again', await sendBtn.isDisabled())
 check('no dot-like character in the bar', !DOTS.test(await bar.innerText()), await bar.innerText())
 
 // the phone
 await page.setViewportSize({width: 390, height: 844})
 await page.waitForTimeout(1500)
 check('phone: the same range buttons and tray, no sideways scroll', (await bar.locator('[data-range-from]').count()) === 9 && (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0)
+{
+  const last = first + 23 // the last sketch of the first range, in the bottom row of its page on a phone
+  await bar.locator('[data-bgo-input]').fill(String(last)); await bar.locator('[data-bgo]').click(); await page.waitForTimeout(900)
+  const geo = await page.evaluate((n) => { const t = document.querySelector(`[data-tile$=":${n}"]`).getBoundingClientRect(); const b = document.querySelector('[data-browse-bar]').getBoundingClientRect(); return {tb: t.bottom, tt: t.top, bt: b.top} }, last)
+  check('phone: Go to sketch leaves the sketch above the sticky bar', geo.tt >= 0 && geo.tb <= geo.bt, JSON.stringify(geo))
+}
 check('phone: the browse pages are 3 across', (await page.locator('.pset.browse').count()) === 9)
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))

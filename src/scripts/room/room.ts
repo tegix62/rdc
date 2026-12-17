@@ -185,16 +185,18 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     const n = Number(text);
     browseUi.found = `${u!.number}:${n}`;
     render();
-    const page = browsePage(n);
-    if (page) bring(page);
-    root.querySelector<HTMLElement>(`[data-tile="${CSS.escape(browseUi.found)}"]`)?.focus({preventScroll: true});
+    const tile = root.querySelector<HTMLElement>(`[data-tile="${CSS.escape(browseUi.found)}"]`);
+    // the sticky bar covers the foot of the screen: put the sketch itself in the middle
+    if (tile) { const r = tile.getBoundingClientRect(); window.scrollTo({top: r.top + scrollY - innerHeight / 2 + r.height / 2}); }
+    tile?.focus({preventScroll: true});
   }
   async function sendPicks() {
     if (browseUi.sending) return;
     browseUi.sending = true;
     render();
     try {
-      await post('send-picks', {});
+      const nums = (root.querySelector<HTMLElement>('[data-send-picks]')?.dataset.picks ?? '').split(',').filter(Boolean).map(Number);
+      await post('send-picks', {itemNumbers: nums});
       browseUi.sent = true;
     } catch (err) {
       toast((err as Error).message);

@@ -368,7 +368,9 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
     // "Open as client" is a look: nothing is sent from it
     if (person.name === S.PREVIEW_PERSON) return json(200, {sent: []});
     const visibleNums = new Set((await visibleFor(db, room, status)).map((i) => i.number));
-    const nums = (await S.listPicks(db, person.id)).filter((n) => visibleNums.has(n)).sort((a, b) => a - b);
+    // only what the tray showed: the client names the numbers, and each must be one of their own picks on a visible sketch
+    const shown = Array.isArray(body.itemNumbers) ? new Set<unknown>(body.itemNumbers) : null;
+    const nums = (await S.listPicks(db, person.id)).filter((n) => visibleNums.has(n) && (!shown || shown.has(n))).sort((a, b) => a - b);
     if (!nums.length) return json(400, {error: 'Pick a sketch first.'});
     // kept as a note too: Chris has the record in What they said, and the hourly limit on writes covers a forwarded link pressing Send again and again
     const current = (await S.listPhases(db, room.id)).find((p) => p.status === 'current');

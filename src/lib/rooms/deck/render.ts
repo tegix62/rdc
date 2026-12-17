@@ -474,7 +474,7 @@ export function renderBrowseBar(ctx: Ctx, u: DeckUpdate | undefined, ui: {msg: s
   return `<div class="browse-bar" data-browse-bar data-update="${u.number}">
 <nav class="browse-strip" data-browse-strip>${ranges.map((r) => `<button type="button" data-range-from="${r.from}">${rangeText(r)}</button>`).join('')}</nav>
 <form class="browse-go" data-bgo-form><label>${L(ctx, 'goToSketch')} <input name="n" data-bgo-input inputmode="numeric" autocomplete="off" aria-label="${L(ctx, 'goToSketch')}"></label><button type="submit" data-bgo>${L(ctx, 'go')}</button><span class="browse-msg" data-bgo-msg role="status">${ui.msg ? esc(ui.msg) : ''}</span></form>
-<div class="browse-tray" data-picks-tray><b>${L(ctx, 'yourPicks')}</b><span class="browse-picks">${none ? '' : mine.map((n) => `<span>${n}</span>`).join('')}</span><button type="button" data-send-picks class="btn on"${none || ui.sending ? ' disabled' : ''}>${ui.sent && !none ? L(ctx, 'picksSent') : L(ctx, 'sendPicks')}</button></div>
+<div class="browse-tray" data-picks-tray><b>${L(ctx, 'yourPicks')}</b><span class="browse-picks">${none ? '' : mine.map((n) => `<span>${n}</span>`).join('')}</span>${ctx.canWrite && ctx.room.status === 'active' ? `<button type="button" data-send-picks data-picks="${mine.join(',')}" class="btn on"${none || ui.sending || ui.sent ? ' disabled' : ''}>${ui.sent && !none ? L(ctx, 'picksSent') : L(ctx, 'sendPicks')}</button>` : ''}</div>
 </div>`;
 }
 

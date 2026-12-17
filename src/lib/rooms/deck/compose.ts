@@ -410,7 +410,11 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
     if (u.loom) add('video');
     if (!cover.words && parts.length) packParas(parts, headH(u.phase, full.w), 'words');
     setOrd = ord;
+    const browseSet = settings.inside === 'browse' && tiles.length > 0;
+    if (browseSet) grp++; // the set is its own pages, between the video and the quote
+    setGrp = grp;
     if (tiles.length) add('set');
+    if (browseSet) grp++;
     if (u.quote) add('quote');
     packDecisions();
     if (!closed && last && room.files.length) add('files');

@@ -264,7 +264,7 @@ html.room-locked { overflow: hidden; }
 .room .browse-go input { width: 88px; min-height: 40px; box-sizing: border-box; border: 1px solid var(--color-ink); border-radius: 0; padding: 0 10px; font: 400 16px var(--font-body); background: #fff; color: var(--color-ink); }
 .room .browse-go button { min-height: 40px; padding: 0 14px; background: #fff; border: 1px solid var(--color-ink); border-radius: 0; font: 600 14px var(--font-heading); color: var(--color-ink); cursor: pointer; }
 .room .browse-tray { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.room .browse-picks { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+.room .browse-picks { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; max-height: 76px; overflow-y: auto; }
 .room .browse-picks span { min-width: 32px; min-height: 32px; display: inline-flex; align-items: center; justify-content: center; background: #fff; border: 1px solid var(--color-ink); padding: 0 6px; font-weight: 600; }
 .room .browse-tray .btn.on { min-height: 40px; padding: 0 14px; background: var(--color-navy); color: #fff; border: 1px solid var(--color-navy); border-radius: 0; font: 600 14px var(--font-heading); cursor: pointer; }
 .room .browse-tray .btn.on:disabled { background: #f4f4f4; color: var(--color-ink); border: 1px dashed var(--color-ink); cursor: default; }

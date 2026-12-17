@@ -54,7 +54,8 @@ const {page} = S
 // ---- Home on a phone: grouped by status, a big New room button, a tap opens the room
 await page.click('#bar [data-view="studio"]')
 await page.getByRole('button', {name: /Halfmoon Coffee/}).first().waitFor()
-const wantGroups = ['active', 'pitch', 'closed'].filter((s) => S.rooms.some((r) => r.status === s || (s === 'active' && !['active', 'pitch', 'closed'].includes(r.status)))).map((s) => ({active: 'Active', pitch: 'Pitches', closed: 'Closed'}[s]))
+const liveRooms = await S.call('/rooms') // read again: the demo is still seeding when the list first has every room
+const wantGroups = ['active', 'pitch', 'closed'].filter((s) => liveRooms.some((r) => r.status === s || (s === 'active' && !['active', 'pitch', 'closed'].includes(r.status)))).map((s) => ({active: 'Active', pitch: 'Pitches', closed: 'Closed'}[s]))
 const gotGroups = await page.locator('[data-home-group]').allInnerTexts()
 check('Home groups the rooms under Active, Pitches and Closed (empty groups left out)', JSON.stringify(gotGroups.map((t) => t.trim())) === JSON.stringify(wantGroups), `${gotGroups} vs ${wantGroups}`)
 const nw = await page.locator('[data-home-new]').evaluate((e) => ({bg: getComputedStyle(e).backgroundColor, h: e.getBoundingClientRect().height, w: e.getBoundingClientRect().width}))
@@ -175,6 +176,25 @@ await page.waitForTimeout(450)
 await rowOf(page, 'note').getByRole('button', {name: 'Tap again to remove'}).click()
 await page.waitForTimeout(500)
 check('a deliberate second tap removes the block', !(await order(page)).includes('note'), String(await order(page)))
+
+// "What they said": the decision checkbox is a plain, small native box (a Sanity UI one sat in an invisible full-size input on a real iPhone,
+// where taps anywhere kept toggling it), and only the box and its own label toggle it
+await page.evaluate(() => scrollTo(0, 0))
+await page.getByRole('button', {name: /What they said/}).first().click()
+await page.waitForTimeout(800)
+const dec = page.locator('label', {hasText: 'This is a decision'}).first()
+const decInfo = await dec.evaluate((l) => { const i = l.querySelector('input[type=checkbox]'); const r = i ? i.getBoundingClientRect() : null; return {plain: !!i && !l.querySelector('[data-ui="Checkbox"]'), w: r ? Math.round(r.width) : 0, h: r ? Math.round(r.height) : 0, pos: i ? getComputedStyle(i).position : '', opacity: i ? getComputedStyle(i).opacity : ''} })
+check('the decision checkbox is a plain native box, 20 to 44px, in the flow, fully opaque', decInfo.plain && decInfo.w >= 20 && decInfo.w <= 44 && decInfo.h >= 20 && decInfo.h <= 44 && decInfo.pos === 'static' && decInfo.opacity === '1', JSON.stringify(decInfo))
+const decChecked = () => dec.locator('input[type=checkbox]').isChecked()
+await page.locator('textarea[aria-label="What they said"]').tap()
+const startChecked = await decChecked()
+for (const target of [page.locator('textarea[aria-label="What they said"]'), page.getByRole('button', {name: 'Copy link'}).first(), page.locator('[data-back-bar]')]) {
+  await target.tap()
+  await page.waitForTimeout(200)
+}
+check('tapping the box, a button and the back bar leaves the decision as it was', (await decChecked()) === startChecked)
+await dec.locator('span, p, div').filter({hasText: 'This is a decision'}).last().tap()
+check('tapping its own label toggles it', (await decChecked()) === !startChecked)
 
 // rotating past 700px with a row open: the desktop list takes over, no crash (Review Focus 4)
 await tap(head(page, 'words'))

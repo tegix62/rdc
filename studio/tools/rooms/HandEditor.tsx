@@ -4,7 +4,8 @@
   Snap to grid, which turns snapping on and off. The boxes themselves are moved on the preview (Preview.tsx);
   both change the same HandPage through the rules in deck/hand.ts.
 */
-import {Button, Card, Checkbox, Flex, Stack, Text} from '@sanity/ui'
+import {Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import {RoomsCheckbox} from './RoomsCheckbox'
 import type {BlockSpec} from '../../../src/lib/rooms/deck/blocks'
 import {pullBlock, pushBlock, setFree} from '../../../src/lib/rooms/deck/hand'
 import type {HandPage} from '../../../src/lib/rooms/deck/types'
@@ -46,7 +47,7 @@ export function HandEditor({hand, blocks, onChange, ask}: {hand: HandPage; block
         <Flex gap={2} align="center" wrap="wrap">
           <Text size={1} weight="medium">On this page</Text>
           <Flex as="label" gap={1} align="center">
-            <Checkbox aria-label="Snap to grid" checked={!hand.free} onChange={(e) => onChange(setFree(hand, !e.currentTarget.checked))} />
+            <RoomsCheckbox aria-label="Snap to grid" checked={!hand.free} onChange={(e) => onChange(setFree(hand, !e.currentTarget.checked))} />
             <Text size={1}>Snap to grid</Text>
           </Flex>
           <PopMenu text="Add to this page ▾" items={items.length ? items : [{text: 'Everything is on this page', onClick: () => {}, disabled: true}]} />

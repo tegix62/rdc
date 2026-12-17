@@ -118,6 +118,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   // the phone's Arrange panel: open or not, and the box it has selected
   const [arrange, setArrange] = useState(false)
   const [armSel, setArmSel] = useState(0)
+  // a wide window has no Arrange panel: close it, so rotating back does not bring it back by itself
+  useEffect(() => { if (!narrow) setArrange(false) }, [narrow])
   const [wide, setWide] = useState(false)
   const [whoFor, setWhoFor] = useState(false)
   const added = useRef<{name: string; link: string} | null>(null)
@@ -430,6 +432,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   }
   /** a thumbnail dragged on desktop, or Page earlier / later on a phone: pages[from] goes before pages[to] */
   const moveCurrentPage = (from: number, to: number) => { const r = movePage(pages, from, to, blocks, layout); if (!r) return; commit({blocks: r.blocks, layout: r.layout}); setSel(to > from ? to - 1 : to) }
+  /** Page earlier / later can act only when movePage would move it (the cover stays first; a page may share its blocks with the next) */
+  const canMovePage = (delta: -1 | 1) => !!cur && movePage(pages, at, delta < 0 ? at - 1 : at + 2, blocks, layout) !== null
   const tryAnother = () => {
     if (!cur) return
     // what shows: where everything sits (a redeal that moves nothing is not another layout)
@@ -451,9 +455,11 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   // a dealt page is edited by hand the moment a box is dragged: it is taken over and moved in one change
   const dealtHand = fmt === 'wide' && cur && !curHand && isDealtKey(cur.key) && cur.type === 'page' && listSaved
     ? takeOver(cur, blocks, afterFor(pages, cur, blocks), lattice, pages[0]?.tiles) : null
-  const arrangeOn = arrange && narrow && !phone
-  const edit: HandEdit | null = cur && curHand ? {key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armSel : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
-    : cur && dealtHand ? {key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armSel : undefined, onChange: (h) => { const key = newHandKey(layout, rand); steer(setHandPage(takeOverPage(layout, key, dealtHand), key, h)) }}
+  const arrangeOn = arrange && narrow && !phone && fmt === 'wide'
+  // the box the Arrange panel has selected, kept inside the page's boxes (a block may be removed or the page may change under it)
+  const armIdx = Math.min(armSel, Math.max(0, ((curHand ?? dealtHand)?.boxes.length ?? 1) - 1))
+  const edit: HandEdit | null = cur && curHand ? {key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
+    : cur && dealtHand ? {key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onChange: (h) => { const key = newHandKey(layout, rand); steer(setHandPage(takeOverPage(layout, key, dealtHand), key, h)) }}
     : null
 
   return (
@@ -549,7 +555,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
               {id: '3:2', label: '3:2', title: 'The same pages on a taller screen (laptops, tablets, a window that is not full screen)'},
               {id: 'phone', label: 'Phone'},
             ]}
-            onChange={(f) => { if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)) } }}
+            onChange={(f) => { setArrange(false); if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)) } }}
           />
           {!phone && fmt === 'standard' && <Text size={0} muted>Same layout on taller rows. Edit boxes on 16:9.</Text>}
           <Button fontSize={1} padding={2} mode={lines ? 'default' : 'ghost'} text="Lines" aria-pressed={lines} onClick={() => setLines(!lines)} />
@@ -581,9 +587,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         {narrow && !phone && cur && (
           <Box padding={2} style={{background: '#fff'}}>
             <PhonePageBar at={at} count={pages.length} kept={locked} hand={!!curHand} onlyOne={onlyOne === cur.key} canTry={isDealtKey(cur.key) && !curHand}
-              onPrev={() => setSel(Math.max(0, at - 1))} onNext={() => setSel(Math.min(pages.length - 1, at + 1))}
+              onPrev={() => { setArrange(false); setSel(Math.max(0, at - 1)) }} onNext={() => { setArrange(false); setSel(Math.min(pages.length - 1, at + 1)) }}
               onTry={tryAnother} onKeep={() => steer(toggleLock(layout, cur.key, cur.seed))} onBack={() => curHand && cur.hand && steer(giveBackPage(layout, cur.hand))}
-              onArrange={edit && !arrangeOn ? () => { setArmSel(0); setArrange(true) } : undefined} />
+              onArrange={edit && fmt === 'wide' && !arrangeOn ? () => { setArmSel(0); setArrange(true) } : undefined} />
           </Box>
         )}
         {!narrow && !phone && cur && (
@@ -607,8 +613,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         <Preview ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone || fmt !== 'wide' ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} />
         </Box>
         {arrangeOn && edit && (
-          <ArrangeSheet hand={edit.hand} blocks={blocks} lattice={lattice} name={name} selected={armSel} onSelect={setArmSel} onChange={edit.onChange}
-            canEarlier={at > 0} canLater={at < pages.length - 1} onClose={() => setArrange(false)}
+          <ArrangeSheet hand={edit.hand} blocks={blocks} lattice={lattice} name={name} selected={armIdx} onSelect={setArmSel} onChange={edit.onChange}
+            canEarlier={canMovePage(-1)} canLater={canMovePage(1)} onClose={() => setArrange(false)}
             onMovePage={(delta) => moveCurrentPage(at, delta < 0 ? at - 1 : at + 2)} />
         )}
         {/* below the preview, so the first drag (which makes it appear) never pushes the page or the rail down */}

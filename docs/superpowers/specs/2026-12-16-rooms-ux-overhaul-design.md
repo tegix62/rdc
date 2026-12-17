@@ -177,6 +177,7 @@ pattern, clients browse and pick a favorite; sections and groups never used):
 - Editor tools for long sets: select a range (tap first and last, shift on desktop, or type
   "40 to 60"), Move to position, Move to front/back, Remove, Sort by filename, Reverse, Jump
   to sketch N, filters (Added today, later Picked by client).
+- BUILT on branch `claude/affectionate-newton-747g7b` (slice 4, plan `2026-12-17-rooms-browse-big-sets-slice-4.md`, not merged or deployed until Chris says): `inside: 'browse'` in `DeckSettings`, an EXPLICIT choice in the Sets select on desktop and phone ("Sets: browse"), never automatic by size. Compose treats the set as its own pages of 24 (`BROWSE_PAGE` in `src/lib/rooms/deck/browse.ts`; desktop 6 by 4 tiles; phone 3 across with "N to M" labels). The client room has a sticky bar (`renderBrowseBar` in `deck/render.ts`, wired in `src/scripts/room/room.ts`): range buttons, Go to sketch (calm message on a bad number), and a picks tray with Send my picks. Send my picks is a REAL send: route `send-picks` in `clientRoutes.ts` emails Chris ("<person> sent their picks"), records a note "Picks: #9, #14", is rate limited, and from Chris's own preview sends nothing. The editor shows `BrowseHint` ("N sketches are hard to see on one page. Sets: browse shows them 24 to a page", Use Browse button) above 60 sketches while Browse is off. Tests: `test-rooms-deck-browse.mjs`, `test-rooms-browse-client.mjs`, `test-rooms-browse-editor.mjs`, plus `send-picks` checks in `test-rooms-client.mjs`. Verified in Chromium only, NOT on iOS Safari. Still to do: the editor's range selection and Move to for big sets.
 - NOT mocked: the client-facing Browse view (follow `room.css` rules, not the admin look),
   the editor's dense contact sheet and range-selection bar, the sent-state of the phone
   Earlier/Later bar (should be disabled with a reason).
@@ -243,7 +244,7 @@ iPhone for anything touching text fields or scrolling (Chromium cannot reproduce
 
 - "Selected" style (section 3).
 - Exact block list per kit; cadence defaults.
-- Browse threshold and whether Browse should replace dealing entirely above it.
+- Browse threshold: built as an explicit Sets choice plus an editor hint above 60 sketches (BROWSE_HINT_FROM in `BrowseHint.tsx`); confirm Chris is happy with that rather than any automatic switch.
 - Decided 2026-12-17: the room menu is called Manage (not More) and Close room and Turn off live in it, on phone and desktop.
 - Browse for big sketch sets is mocked for the client (boards 23 to 25, 2026-12-17) and awaits Chris's approval: automatic ranges of 24, a number strip, Go to sketch, tap for a bigger view with Pick, a picks tray with Send my picks; phone is 3 across with a sticky picks bar.
 - Room header, Manage, People and Room settings are mocked (boards 18 to 22, 2026-12-17) and await Chris's approval before building; "What they said", Stages and Words and look are not mocked yet.

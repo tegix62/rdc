@@ -5,9 +5,10 @@
   look · Close / turn off.
 */
 import {useCallback, useEffect, useState, type ReactNode} from 'react'
-import {Box, Button, Card, Checkbox, Flex, Stack, Text} from '@sanity/ui'
+import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {RoomsTextArea} from './RoomsTextArea'
+import {RoomsCheckbox} from './RoomsCheckbox'
 import type {Env} from './Composer'
 import {WordsPanel} from './WordsPanel'
 import {PasteScope} from './PasteScope'
@@ -146,7 +147,7 @@ function Said({env, full, updateId, reload}: {env: Env; full: RoomFull; updateId
           ))}
         </Flex>
         <Flex as="label" gap={2} align="center">
-          <Checkbox checked={decision} onChange={(e) => setDecision(e.currentTarget.checked)} />
+          <RoomsCheckbox checked={decision} onChange={(e) => setDecision(e.currentTarget.checked)} />
           <Text size={1}>This is a decision</Text>
         </Flex>
         <Box flex={1} />
@@ -277,7 +278,7 @@ function Details({env, full, reload, onChanged}: {env: Env; full: RoomFull; relo
       </Stack>
       <Stack gap={3}>
         <Flex gap={2} align="center" as="label">
-          <Checkbox checked={!!room.ask_visible} disabled={!hasLink} onChange={(e) => patch({ask_visible: e.currentTarget.checked ? 1 : 0})} />
+          <RoomsCheckbox checked={!!room.ask_visible} disabled={!hasLink} onChange={(e) => patch({ask_visible: e.currentTarget.checked ? 1 : 0})} />
           <Text size={1}>Ask for a review and referrals in the room{hasLink ? '' : ' (set the review link once, in Settings)'}</Text>
         </Flex>
         <Field label="This room’s own review link (leave empty to use the one in Settings)" value={room.review_url ?? ''} onSave={(v) => patch({review_url: v || null})} placeholder={reviewDefault ?? ''} />

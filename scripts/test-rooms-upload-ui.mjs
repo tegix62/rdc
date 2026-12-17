@@ -160,6 +160,28 @@ await page.waitForFunction(() => /3 of 3 in the room/.test(document.querySelecto
 check('Retry brings it in, 3 of 3', true)
 await page.locator('[data-upload-see]').click()
 
+// ---- review fixes: a second time hidden still pauses; a double tap on Add makes one batch
+{
+  await slow(page, 700)
+  await choose(page, ['h1.png', 'h2.png', 'h3.png'])
+  await panel(page, 'preflight')
+  const before = (await items(S)).length
+  await page.locator('[data-upload-go]').dblclick()
+  await panel(page, 'running')
+  const hide = (hidden) => page.evaluate((h) => { Object.defineProperty(document, 'visibilityState', {get: () => (h ? 'hidden' : 'visible'), configurable: true}); document.dispatchEvent(new Event('visibilitychange')) }, hidden)
+  await hide(true)
+  await panel(page, 'paused')
+  await hide(false)
+  await panel(page, 'running')
+  await hide(true)
+  await panel(page, 'paused')
+  check('hidden a second time, after an automatic resume, it pauses again instead of failing', (await page.locator('[data-upload-problem]').count()) === 0)
+  await hide(false)
+  await panel(page, 'done')
+  check('a double tap on Add made one batch: no duplicates, all originals saved', (await items(S)).length === before + 3 && /3 of 3 originals saved/.test(await sees(page, '[data-upload="done"]')), `${(await items(S)).length - before}`)
+  await page.locator('[data-upload-see]').click()
+}
+
 // ---- the phone
 const P = await boot({width: 390, height: 844}, true)
 // the sketches row of the phone block list holds the drop zone

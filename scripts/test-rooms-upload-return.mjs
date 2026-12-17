@@ -100,6 +100,24 @@ await page.waitForTimeout(600)
 check('with every original saved there is no waiting question', (await page.getByText(/still waiting\. Send anyway/).count()) === 0 && (await page.getByRole('button', {name: 'Send', exact: true}).count()) === 1)
 await page.getByRole('button', {name: 'Cancel'}).click()
 
+// Discard: the files waiting on this device can be thrown away
+{
+  await slow(page, 900)
+  await page.locator('[data-sketch-drop]').scrollIntoViewIfNeeded()
+  await choose(page, ['w1.png', 'w2.png'])
+  await state(page, 'preflight')
+  await page.locator('[data-upload-go]').click()
+  await state(page, 'running')
+  await page.locator('[data-upload-pause]').click()
+  await state(page, 'paused')
+  await page.locator('[data-upload-later]').click()
+  await page.waitForSelector('[data-upload-return]')
+  await page.locator('[data-upload-return-discard]').click()
+  await page.getByRole('button', {name: 'Discard', exact: true}).first().click() // the confirm dialog's button comes first
+  await page.waitForTimeout(500)
+  check('Discard removes the waiting batch from the device and the banner goes', (await page.locator('[data-upload-return]').count()) === 0)
+}
+
 // the phone
 const P = await boot({width: 390, height: 844}, true)
 if (!(await P.page.locator('[data-sketch-drop]').count())) { await P.page.locator('[data-block][data-type="set"]').first().click().catch(() => {}); await P.page.waitForTimeout(500) }

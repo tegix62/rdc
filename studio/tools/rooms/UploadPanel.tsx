@@ -7,7 +7,7 @@ import {useCallback, useEffect, useRef, useState} from 'react'
 import {makeClientVersion} from '../../lib/roomsWatermark'
 import type {Env} from './Composer'
 import {preflight, rangeText, sizeText, type Preflight} from './preflight'
-import {loadSeen, newBatchId, safeStore, saveSeen, type QueueRecord, type QueueStore} from './deviceQueue'
+import {loadSeen, memoryStore, newBatchId, safeStore, saveSeen, type QueueRecord, type QueueStore} from './deviceQueue'
 import {uploadBatch, type BatchFile, type BatchRow} from './uploadBatch'
 import {keepAwake} from './wakeLock'
 import {RButton} from './ui/RButton'
@@ -36,6 +36,8 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
   const stopRef = useRef(false)
   const awayRef = useRef(false)
   const runningRef = useRef(false)
+  const startingRef = useRef(false)
+  const mountedRef = useRef(true)
   const lockRef = useRef<{release: () => Promise<void>} | null>(null)
   const storeRef = useRef<QueueStore | null>(null)
   const recRef = useRef<QueueRecord | null>(null)
@@ -66,6 +68,7 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
     if (runningRef.current) return
     runningRef.current = true
     stopRef.current = false
+    let again = false
     setPhase('running')
     if (!lockRef.current) { const l = await keepAwake(); lockRef.current = l; setHeld(l.held) }
     try {
@@ -83,27 +86,32 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
           setRows(rowsRef.current)
         },
       })
+      if (!mountedRef.current) { await lockRef.current?.release(); lockRef.current = null; return } // the panel is gone: the batch stays on the device for the banner
       if (r.stopped) {
         await lockRef.current?.release(); lockRef.current = null
         setPhase('paused')
         await onDone(addedNow())
-        if (awayRef.current && document.visibilityState === 'visible') { awayRef.current = false; setAway(false); runningRef.current = false; void run(remaining()); return }
-      } else await finish(false)
+        // the page came back while this run was still ending: pick up again, once this run has let go
+        if (awayRef.current && document.visibilityState === 'visible' && mountedRef.current) again = true
+      } else { awayRef.current = false; await finish(false) }
     } finally { runningRef.current = false }
+    if (again) { awayRef.current = false; setAway(false); void run(remaining()) }
   }, [env, roomId, phaseId, updateId, disclaimer, finish, onDone])
 
   const remaining = () => filesRef.current.filter((f) => rowsRef.current.find((r) => r.key === f.key)?.state !== 'done')
 
   const start = async () => {
     const list = pre.accepted.filter((f) => !skip.has(f))
-    if (!list.length) return
+    if (!list.length || startingRef.current || runningRef.current) return
+    startingRef.current = true
     const {store, durable: d} = await safeStore()
     storeRef.current = store; setDurable(d)
     const id = newBatchId()
     const rec: QueueRecord = {id, roomId, phaseId, updateId, kind: 'sketch', label: `${list.length}`, createdAt: Date.now(), reserved: {}, files: list.map((f, i) => ({key: `${id}-${i}`, name: f.name, size: f.size, type: f.type, blob: f}))}
     recRef.current = rec
-    try { await store.put(rec) } catch { setDurable(false) }
+    try { await store.put(rec) } catch { storeRef.current = memoryStore(); await storeRef.current.put(rec); setDurable(false) } // the device would not take it: keep it for this visit
     filesRef.current = rec.files.map((x) => ({file: new File([x.blob], x.name, {type: x.type}), key: x.key}))
+    startingRef.current = false
     void run(filesRef.current)
   }
 
@@ -124,13 +132,13 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
   // leaving the page pauses; coming back picks up by itself
   useEffect(() => {
     const on = () => {
-      if (document.visibilityState === 'hidden' && runningRef.current) { awayRef.current = true; setAway(true); stopRef.current = true }
+      if (document.visibilityState === 'hidden' && runningRef.current && !stopRef.current) { awayRef.current = true; setAway(true); stopRef.current = true }
       else if (document.visibilityState === 'visible' && awayRef.current && !runningRef.current && phase === 'paused') { awayRef.current = false; setAway(false); void run(remaining()) }
     }
     document.addEventListener('visibilitychange', on)
     return () => document.removeEventListener('visibilitychange', on)
   }, [phase, run])
-  useEffect(() => () => { void lockRef.current?.release() }, [])
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; stopRef.current = true; void lockRef.current?.release() } }, [])
 
   const pause = () => { stopRef.current = true }
   const retryFailed = () => { const bad = new Set(rowsRef.current.filter((r) => r.state === 'failed').map((r) => r.key)); void run(filesRef.current.filter((f) => bad.has(f.key))) }
@@ -139,7 +147,7 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
   const copies = rows.filter((r) => r.id != null).length
   const originals = rows.filter((r) => r.originalSaved).length
   const failed = rows.filter((r) => r.state === 'failed')
-  const waitingOriginals = copies - originals
+  const waitingOriginals = total - originals
 
   const box = {fontFamily: FONT.body, color: COLOR.ink, background: COLOR.white, padding: 12, display: 'flex', flexDirection: 'column', gap: 12} as const
   const head = {fontFamily: FONT.head, fontWeight: 600, fontSize: 18, margin: 0} as const
@@ -226,6 +234,7 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
         <p style={p}>{fill(away ? U.pausedAway : U.pausedHand, {a: copies, b: total, c: waitingOriginals})}</p>
         <Bar label={U.inRoom} a={copies} b={total} note="" attr="data-upload-copies" />
         <Bar label={U.originalsSaved} a={originals} b={total} note="" attr="data-upload-originals" />
+        {durable === false && <p data-upload-notresumable style={p}>{U.notResumable}</p>}
         <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
           <RButton data-upload-resume variant="primary" onClick={() => { awayRef.current = false; setAway(false); void run(remaining()) }} style={{minHeight: 44}}>{U.resume}</RButton>
           <RButton data-upload-later variant="secondary" onClick={onClose} style={{minHeight: 44}}>{U.finishLater}</RButton>

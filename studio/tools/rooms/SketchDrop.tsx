@@ -94,7 +94,7 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
         >
         <Text size={1} muted align="center">{progress || idle}</Text>
       </Card>
-      {busy && <Card data-upload-problem tone="caution" padding={2} border><Text size={1}>{COPY.upload.busy}</Text></Card>}
+      {busy && <div data-upload-problem style={{background: '#f4f4f4', color: '#1a1a1a', padding: 12, fontSize: 15}}>{COPY.upload.busy}</div>}
       {kind === 'sketch' && !panel && !resumeRec && <UploadResume env={env} roomId={roomId} updateId={updateId} onResume={setResumeRec} />}
       {(panel || resumeRec) && <UploadPanel env={env} roomId={roomId} phaseId={resumeRec?.phaseId ?? phaseId} updateId={resumeRec ? resumeRec.updateId : updateId} disclaimer={disclaimer} files={panel ?? []} resume={resumeRec ?? undefined} onDone={onDone} onClose={() => { setPanel(null); setResumeRec(null); setBusy(false) }} />}
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => { go([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} />

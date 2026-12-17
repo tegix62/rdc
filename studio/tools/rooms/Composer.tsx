@@ -371,7 +371,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const publish = async () => {
     try {
       // sketches whose full original has not arrived are complete for the client, but Chris should know before sending
-      const waitingOriginals = full.items.filter((i) => !i.deleted && i.update_id === upd.id && i.kind === 'sketch' && i.originalSaved === false).length
+      // read afresh: a batch may be running, and the page's copy is only as new as the last stop
+      const nowItems = (await api<Full>(roomUrl)).items
+      const waitingOriginals = nowItems.filter((i) => !i.deleted && i.update_id === upd.id && i.kind === 'sketch' && i.originalSaved === false).length
       if (waitingOriginals && !(await sure(waitingOriginals === 1 ? COPY.upload.sendWaitingOne : COPY.upload.sendWaiting.replace('{n}', String(waitingOriginals)), COPY.upload.sendAnyway))) return
       if (published) {
         const w = waiting.get(upd.id) ?? {}

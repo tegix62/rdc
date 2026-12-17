@@ -185,9 +185,9 @@ export function validateDeck(json: string, {partial}: {partial: boolean}): strin
 export type HandBox = {block: string; part?: [number, number]; x: number; y: number; w: number; h: number};
 /** A hand-made page: after a block of the running order (null: the start), its boxes, and whether snapping is off. */
 export type HandPage = {after: string | null; boxes: HandBox[]; free?: boolean};
-/** The looks Chris chose for blocks on the phone (the rest are dealt): cover 0 to 3 (bit 1 ink, bit 2 the stage as the title), set 0 to 4 (grid, cluster, gather, gather with a lead, browse), board 0 or 1 (grid, cluster), next 0 or 1 (white, ink). */
+/** The looks Chris chose for blocks on the phone (the rest are dealt): cover 0 to 3 (bit 1 ink, bit 2 the stage as the title), set 0 to 3 (grid, cluster, gather, gather with a lead; Browse is the Sets choice, never a look), board 0 or 1 (grid, cluster), next 0 or 1 (white, ink). */
 export type PhoneLooks = {cover?: number; set?: number; board?: number; next?: number};
-export const PHONE_LOOK_MAX: Record<keyof PhoneLooks, number> = {cover: 3, set: 4, board: 1, next: 1};
+export const PHONE_LOOK_MAX: Record<keyof PhoneLooks, number> = {cover: 3, set: 3, board: 1, next: 1};
 
 export type Layout = {seed: number; pages: Record<string, number>; locks: string[]; phoneSeed: number; phoneLooks?: PhoneLooks; hand?: Record<string, HandPage>; /** Shuffle or Try another has been used: a piece alone on a page may sit left, right or centred */ loose?: 1};
 
@@ -244,7 +244,7 @@ function checkLayout(o: unknown): Layout {
     if (!isPlainObject(o.phoneLooks)) throw new Error('Layout phoneLooks must be an object.');
     phoneLooks = {};
     for (const [k, v] of Object.entries(o.phoneLooks)) {
-      if (!(k in PHONE_LOOK_MAX)) throw new Error(`Layout phoneLooks has no block called ${k}.`);
+      if (!Object.hasOwn(PHONE_LOOK_MAX, k)) throw new Error(`Layout phoneLooks has no block called ${k}.`);
       if (!Number.isInteger(v) || (v as number) < 0 || (v as number) > PHONE_LOOK_MAX[k as keyof PhoneLooks]) throw new Error(`Layout phoneLooks ${k} must be a whole number from 0 to ${PHONE_LOOK_MAX[k as keyof PhoneLooks]}.`);
       phoneLooks[k as keyof PhoneLooks] = v as number;
     }
@@ -258,9 +258,9 @@ export function parseLayout(json: string | null | undefined): Layout | null {
   try {
     return checkLayout(o);
   } catch {
-    // a bad hand must not take the dealt layout with it
-    if (isPlainObject(o) && 'hand' in o) {
-      const {hand: _drop, ...rest} = o;
+    // a bad hand, or a bad look, must not take the dealt layout with it
+    if (isPlainObject(o) && ('hand' in o || 'phoneLooks' in o)) {
+      const {hand: _hand, phoneLooks: _looks, ...rest} = o;
       try { return checkLayout(rest); } catch { return null; }
     }
     return null;

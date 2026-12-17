@@ -31,6 +31,7 @@ import {PhoneLayoutBar} from './PhoneLayoutBar'
 import {BrowseHint} from './BrowseHint'
 import {PhonePageBar} from './PhonePageBar'
 import {PhoneLooks, type LookKind} from './PhoneLooks'
+import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
 import {RButton, R_CSS} from './ui/RButton'
@@ -411,6 +412,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const liveOk = () => sure('This update is already with the client. This change shows to them at once. Go ahead?', 'Change it now')
 
   const layout = layoutOf({number: upd.number, layout: d.layout})
+  // the blocks that have a look to choose are exactly the ones the phone draws (sketches or board tiles, the board block, the next panel)
+  const looksKinds: LookKind[] = me
+    ? ([...new Set(phoneOrder(me as DeckUpdate, ctx!.room, me.settings, layout).map((b) => (b.kind === 'set' && b.ref === 'board' ? 'board' : b.kind)))].filter((k) => k === 'cover' || k === 'set' || k === 'board' || k === 'next') as LookKind[])
+    : ['cover']
   const steer = (l: Layout) => commit({layout: l})
   const lattice = me.settings.lattice
   // an update made before running orders deals without a list: the client would not draw hand pages for it until it has one
@@ -596,8 +601,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           )}
         </Flex>
         {phone && (
-          <PhoneLooks looks={layout.phoneLooks ?? {}} onLook={(kind, look) => steer(setPhoneLook(layout, kind, look))}
-            kinds={['cover', ...(sketches.length ? ['set'] : []), ...(blocks.some((b) => b.type === 'board') && picksOf.length ? ['board'] : []), ...(blocks.some((b) => b.type === 'next') && d.next.trim() ? ['next'] : [])] as LookKind[]} />
+          <PhoneLooks looks={layout.phoneLooks ?? {}} onLook={(kind, look) => steer(setPhoneLook(layout, kind, look))} browseOn={me.settings.inside === 'browse'}
+            kinds={looksKinds} />
         )}
         <BrowseHint count={sketches.length} inside={me.settings.inside} onUse={() => commit({settings: {...d.settings, inside: 'browse'}})} />
         {narrow && !phone && cur && (

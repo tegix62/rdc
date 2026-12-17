@@ -67,6 +67,10 @@ check('Shuffle all layouts keeps the looks chosen', afterShuffle.phoneLooks?.cov
 await panel.locator('[data-look-block="cover"] [data-look="dealt"]').click()
 await D.page.waitForTimeout(1000)
 check('Dealt hands a block back: its choice is removed, the others stay', (await layoutOf(D)).phoneLooks?.cover === undefined && (await layoutOf(D)).phoneLooks?.set === 2)
+await D.page.locator('select[aria-label="Inside a set"]').selectOption('browse')
+await D.page.waitForTimeout(1200)
+check('with Sets: browse the Sketches row says browse decides it, and offers no set looks', (await panel.locator('[data-browse-on]').count()) === 1 && (await panel.locator('[data-look-block="set"] [data-look]').count()) === 0)
+check('every look row is a labelled group', await panel.locator('[data-look-block]').evaluateAll((els) => els.every((e) => e.getAttribute('role') === 'group' && !!e.getAttribute('aria-labelledby'))))
 await D.page.close()
 
 const P = await boot({width: 390, height: 844}, true)

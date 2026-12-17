@@ -26,7 +26,8 @@ export function phoneOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings
   if (!looks) return out;
   // The looks Chris chose replace the dealt ones AFTER the deal, so every other block keeps the look it was dealt.
   return out.map((b) => {
-    const v = b.kind === 'cover' ? looks.cover : b.kind === 'set' ? (b.ref === 'board' ? looks.board : looks.set) : b.kind === 'next' ? looks.next : undefined;
+    // Sets: browse is an explicit choice that also draws the client's browse bar: a set look never overrides it
+    const v = b.kind === 'cover' ? looks.cover : b.kind === 'set' ? (b.ref === 'board' ? looks.board : settings.inside === 'browse' ? undefined : looks.set) : b.kind === 'next' ? looks.next : undefined;
     return v === undefined ? b : {...b, variant: v};
   });
 }

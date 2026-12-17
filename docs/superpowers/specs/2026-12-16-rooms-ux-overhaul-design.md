@@ -48,6 +48,17 @@ Merged to main and deployed (PRs up to #104):
   grouping on Home (needs cadence data), per-row status tags, desktop restyle, and Undo after a removal
   (section 3 asks for it; on phone the second tap of Remove is the confirmation and a tap within 400ms of
   arming is ignored as a double tap, so for now a removed note's words are gone).
+- SLICE 2 (built 2026-12-17 on branch claude/affectionate-newton-747g7b, plan
+  docs/superpowers/plans/2026-12-17-rooms-phone-layout-slice-2.md; NOT verified on iOS Safari): layout from a
+  phone. Phone format shows only Shuffle all layouts and Sets (Shuffle reseeds the phone layout; Grid, Try
+  another and hand pages affect the 16:9 and 3:2 pages only); 16:9 and 3:2 show one page at a time with a
+  page bar (Previous, Next, Try another layout, Keep this layout, Arrange this page by hand); the Arrange
+  panel sits under the page (select a box, direction pad, Smaller and Bigger, Snap to grid, Move off this
+  page, Page earlier and later). Files: PhoneLayoutBar, PhonePageBar, ArrangeSheet, arrangeSteps.ts,
+  ui/RSelect, Preview `compact`. Tests: scripts/test-rooms-phone-layout.mjs, test-rooms-arrange.mjs.
+  Cover pages cannot be arranged by hand (as on desktop). Touch dragging inside the preview frame is
+  untested on a real iPhone. Also in 2026-12-17: RoomsCheckbox (plain checkbox on phone) after a
+  tap-anywhere-toggles bug in What they said; cause on iOS not reproduced.
 - Existing features this design builds on: scope paste (`PasteScope`), Contract link (per
   person) and Payment link (docs/rooms-setup.md), blocks, sets, Shuffle / Try another layout /
   Keep this layout, hand-made pages, upload queue (`studio/tools/rooms/upload.ts`).

@@ -32,5 +32,5 @@ here is wired to real data.
 | SettingsSheet.dc.html | 21 Phone: Room settings (Room details open) |
 | HeaderDesktop.dc.html | 22 Desktop: room header |
 
-NOT yet mocked: Settings, People, "What they said", the client-facing Browse view for big
-sets, the sent-state of the Sketches phone bar. See the design spec for the full list.
+NOT yet mocked: the "What they said" sheet, Stages and Words and look inside Room settings, the client-facing
+Browse view for big sets, the sent-state of the Sketches phone bar. See the design spec for the full list.

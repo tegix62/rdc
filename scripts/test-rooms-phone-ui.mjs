@@ -180,7 +180,9 @@ check('a deliberate second tap removes the block', !(await order(page)).includes
 // "What they said": the decision checkbox is a plain, small native box (a Sanity UI one sat in an invisible full-size input on a real iPhone,
 // where taps anywhere kept toggling it), and only the box and its own label toggle it
 await page.evaluate(() => scrollTo(0, 0))
-await page.getByRole('button', {name: /What they said/}).first().click()
+await page.getByRole('button', {name: 'Manage'}).first().click()
+await page.waitForTimeout(600)
+await page.locator('[data-phone-manage]').getByRole('button', {name: /What they said/}).click()
 await page.waitForTimeout(800)
 const dec = page.locator('label', {hasText: 'This is a decision'}).first()
 const decInfo = await dec.evaluate((l) => { const i = l.querySelector('input[type=checkbox]'); const r = i ? i.getBoundingClientRect() : null; return {plain: !!i && !l.querySelector('[data-ui="Checkbox"]'), w: r ? Math.round(r.width) : 0, h: r ? Math.round(r.height) : 0, pos: i ? getComputedStyle(i).position : '', opacity: i ? getComputedStyle(i).opacity : ''} })
@@ -188,13 +190,18 @@ check('the decision checkbox is a plain native box, 20 to 44px, in the flow, ful
 const decChecked = () => dec.locator('input[type=checkbox]').isChecked()
 await page.locator('textarea[aria-label="What they said"]').tap()
 const startChecked = await decChecked()
-for (const target of [page.locator('textarea[aria-label="What they said"]'), page.getByRole('button', {name: 'Copy link'}).first(), page.locator('[data-back-bar]')]) {
+for (const target of [page.locator('textarea[aria-label="What they said"]'), page.locator('[data-sheet-title]'), page.locator('[data-back-bar]')]) {
   await target.tap()
   await page.waitForTimeout(200)
 }
-check('tapping the box, a button and the back bar leaves the decision as it was', (await decChecked()) === startChecked)
+check('tapping the box, the screen title and the back bar leaves the decision as it was', (await decChecked()) === startChecked)
 await dec.locator('span, p, div').filter({hasText: 'This is a decision'}).last().tap()
 check('tapping its own label toggles it', (await decChecked()) === !startChecked)
+// back to the room: Manage is a screen of its own now
+await page.locator('[data-sheet-back]').click()
+await page.locator('[data-phone-manage]').getByRole('button', {name: 'Done'}).click()
+await page.waitForSelector('[data-composer]')
+await page.waitForTimeout(1200)
 
 // rotating past 700px with a row open: the desktop list takes over, no crash (Review Focus 4)
 await tap(head(page, 'words'))

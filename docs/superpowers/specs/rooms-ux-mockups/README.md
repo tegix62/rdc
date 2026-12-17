@@ -26,6 +26,11 @@ here is wired to real data.
 | UploadPaused.dc.html | 15 Upload: paused |
 | UploadBack.dc.html | 16 Upload: welcome back |
 | UploadDone.dc.html | 17 Upload: finished and checked |
+| RoomHeader.dc.html | 18 Phone: room header (name, Copy link, Open as client, update chips, Manage) |
+| MoreSheet.dc.html | 19 Phone: Manage (What they said, People, Room settings, Close room, Turn off; the file keeps its old name) |
+| PeopleSheet.dc.html | 20 Phone: People |
+| SettingsSheet.dc.html | 21 Phone: Room settings (Room details open) |
+| HeaderDesktop.dc.html | 22 Desktop: room header |
 
-NOT yet mocked: Settings, People, "What they said", the client-facing Browse view for big
-sets, the sent-state of the Sketches phone bar. See the design spec for the full list.
+NOT yet mocked: the "What they said" sheet, Stages and Words and look inside Room settings, the client-facing
+Browse view for big sets, the sent-state of the Sketches phone bar. See the design spec for the full list.

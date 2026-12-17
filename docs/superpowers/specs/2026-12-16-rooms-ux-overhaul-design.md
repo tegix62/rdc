@@ -59,6 +59,18 @@ Merged to main and deployed (PRs up to #104):
   Cover pages cannot be arranged by hand (as on desktop). Touch dragging inside the preview frame is
   untested on a real iPhone. Also in 2026-12-17: RoomsCheckbox (plain checkbox on phone) after a
   tap-anywhere-toggles bug in What they said; cause on iOS not reproduced.
+- SLICE 3 (built 2026-12-17 on branch claude/affectionate-newton-747g7b, plan
+  docs/superpowers/plans/2026-12-17-rooms-phone-room-header-slice-3.md; NOT verified on iOS Safari): the room on a
+  phone. A clean header (name, status and update count, Copy link, Open as client, one scrolling row of update chips,
+  Manage) replaces the wrapped tab strip; Manage opens as screens that replace the room (What they said, People, Room
+  settings as a two-row accordion, plus Close room, Turn off and Reopen), each with a back link. The panels are the
+  desktop's own, reused. Files: PhoneRoomHeader, PhoneManage, PhoneSheet, PhoneSettings, Drawer exports. Test:
+  scripts/test-rooms-phone-room.mjs. Not done: Manage's room actions still use the desktop's Sanity buttons (their look
+  does not match yet), the desktop header and a desktop Manage panel (mocked as board 22).
+  Reused-panel debt on phone: middle dots and gray text in What they said, People and Referrals, 40px Sanity buttons
+  (Close room, Turn off, New link, Revoke, Add person) and a Sanity Select in Words and look; fix when the desktop is
+  restyled onto the shared parts. On a phone Copy link in the header copies when there is one person and opens People
+  (each person has their own Copy link) when there are several.
 - Existing features this design builds on: scope paste (`PasteScope`), Contract link (per
   person) and Payment link (docs/rooms-setup.md), blocks, sets, Shuffle / Try another layout /
   Keep this layout, hand-made pages, upload queue (`studio/tools/rooms/upload.ts`).
@@ -232,7 +244,8 @@ iPhone for anything touching text fields or scrolling (Chromium cannot reproduce
 - "Selected" style (section 3).
 - Exact block list per kit; cadence defaults.
 - Browse threshold and whether Browse should replace dealing entirely above it.
-- Whether Settings, People and "What they said" get mocked before building (not mocked yet).
+- Decided 2026-12-17: the room menu is called Manage (not More) and Close room and Turn off live in it, on phone and desktop.
+- Room header, Manage, People and Room settings are mocked (boards 18 to 22, 2026-12-17) and await Chris's approval before building; "What they said", Stages and Words and look are not mocked yet.
 - Whether to allow a client nudge at all and its wording.
 - Adobe Sign API access on his plan (only for level 2).
 

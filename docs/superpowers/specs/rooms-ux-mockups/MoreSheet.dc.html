@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone, Manage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Gothic A1',system-ui,sans-serif;color:#1a1a1a}
+.ic{flex:none;display:block}
+.hd{font-family:'Inter Tight',system-ui,sans-serif;letter-spacing:-.01em}
+.bt{height:48px;padding:0 12px;border:1px solid #1a1a1a;display:flex;align-items:center;justify-content:center;gap:8px;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;background:#fff;white-space:nowrap;box-sizing:border-box}
+.pri{background:#002885;color:#fff;border-color:#002885}
+.sel{background:#f4f4f4;border:2px solid #002885;color:#002885}
+.lab{font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600;margin-bottom:6px;display:block}
+.fld{display:flex;align-items:center;width:100%;box-sizing:border-box;height:48px;border:1px solid #1a1a1a;border-radius:0;padding:0 12px;font:16px 'Gothic A1',system-ui,sans-serif;color:#1a1a1a;background:#fff}
+.ch{flex:none;height:40px;display:flex;align-items:center;padding:0 14px;border:1px solid #1a1a1a;font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600;white-space:nowrap;background:#fff}
+.rowl{display:flex;align-items:center;gap:10px;padding:0 12px;min-height:56px;box-sizing:border-box;background:#f4f4f4;margin-bottom:6px}
+.rn{font-family:'Inter Tight',system-ui,sans-serif;font-size:17px;font-weight:600;flex:1}
+.rs{font-size:14px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;background:#fff;display:flex;flex-direction:column;overflow:hidden">
+  <div style="height:56px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px"><div style="width:60px"></div><div class="hd" style="font-size:17px;font-weight:600">Manage</div><a href="#" class="hd" style="font-size:16px;color:#1a1a1a;text-decoration:none;font-weight:500;width:60px;text-align:right">Done</a></div>
+  <div style="padding:4px 12px 0">
+    <div class="rowl"><div class="rn">What they said</div><div class="rs">3 notes</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+    <div class="rowl"><div class="rn">People</div><div class="rs">2 people</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+    <div class="rowl"><div class="rn">Room settings</div><div class="rs">Details, stages, words</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+  </div>
+  <div style="padding:24px 12px 0">
+    <div class="lab">The room itself</div>
+    <div style="display:flex;gap:8px"><div class="bt" style="flex:1">Close room</div><div class="bt" style="flex:1">Turn off</div></div>
+    <div style="font-size:13px;line-height:18px;margin-top:8px">Close keeps the final files, the updates as a memento and what was agreed. Turn off makes every link say this room is closed. Both ask once more before they act.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

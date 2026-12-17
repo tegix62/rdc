@@ -405,7 +405,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const steer = (l: Layout) => commit({layout: l})
   const lattice = me.settings.lattice
   // an update made before running orders deals without a list: the client would not draw hand pages for it until it has one
-  const listSaved = !!parseBlocks(upd.blocks_json)
+  // (a sent update's unsent changes count: they are the list it will have once sent)
+  const listSaved = !!parseBlocks(upd.blocks_json) || !!waiting.get(upd.id)?.blocks
   const at = Math.max(0, Math.min(sel, pages.length - 1))
   const cur = pages[at]
   const name = (id: string) => { const b = blocks.find((x) => x.id === id); return b ? blockLabel(b) : '' }
@@ -589,7 +590,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             <PhonePageBar at={at} count={pages.length} kept={locked} hand={!!curHand} onlyOne={onlyOne === cur.key} canTry={isDealtKey(cur.key) && !curHand}
               onPrev={() => { setArrange(false); setSel(Math.max(0, at - 1)) }} onNext={() => { setArrange(false); setSel(Math.min(pages.length - 1, at + 1)) }}
               onTry={tryAnother} onKeep={() => steer(toggleLock(layout, cur.key, cur.seed))} onBack={() => curHand && cur.hand && steer(giveBackPage(layout, cur.hand))}
-              onArrange={edit && fmt === 'wide' && !arrangeOn ? () => { setArmSel(0); setArrange(true) } : undefined} />
+              onArrange={fmt === 'wide' && !arrangeOn && (edit || (!curHand && isDealtKey(cur.key) && cur.type === 'page' && !listSaved))
+                ? async () => { setArmSel(0); if (!listSaved) await commit({blocks}); setArrange(true) } // an update from before running orders gets its list saved first
+                : undefined} />
           </Box>
         )}
         {!narrow && !phone && cur && (

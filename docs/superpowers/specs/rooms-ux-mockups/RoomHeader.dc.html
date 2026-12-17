@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone, room header</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Gothic A1',system-ui,sans-serif;color:#1a1a1a}
+.ic{flex:none;display:block}
+.hd{font-family:'Inter Tight',system-ui,sans-serif;letter-spacing:-.01em}
+.bt{height:48px;padding:0 12px;border:1px solid #1a1a1a;display:flex;align-items:center;justify-content:center;gap:8px;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;background:#fff;white-space:nowrap;box-sizing:border-box}
+.pri{background:#002885;color:#fff;border-color:#002885}
+.sel{background:#f4f4f4;border:2px solid #002885;color:#002885}
+.lab{font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600;margin-bottom:6px;display:block}
+.fld{display:flex;align-items:center;width:100%;box-sizing:border-box;height:48px;border:1px solid #1a1a1a;border-radius:0;padding:0 12px;font:16px 'Gothic A1',system-ui,sans-serif;color:#1a1a1a;background:#fff}
+.ch{flex:none;height:40px;display:flex;align-items:center;padding:0 14px;border:1px solid #1a1a1a;font-family:'Inter Tight',system-ui,sans-serif;font-size:14px;font-weight:600;white-space:nowrap;background:#fff}
+.rowl{display:flex;align-items:center;gap:10px;padding:0 12px;min-height:56px;box-sizing:border-box;background:#f4f4f4;margin-bottom:6px}
+.rn{font-family:'Inter Tight',system-ui,sans-serif;font-size:17px;font-weight:600;flex:1}
+.rs{font-size:14px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;background:#fff;display:flex;flex-direction:column;overflow:hidden">
+  <div style="height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px">
+    <a href="#" class="hd" style="display:flex;align-items:center;gap:6px;font-size:16px;color:#1a1a1a;text-decoration:none;font-weight:500"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 8H3M7.5 3.5L3 8l4.5 4.5"/></svg> Rooms</a>
+    <div class="bt" style="height:40px">Manage</div>
+  </div>
+  <div style="padding:4px 12px 12px;flex:none">
+    <div class="hd" style="font-size:28px;font-weight:700;line-height:32px;letter-spacing:-.02em">Halfmoon Coffee</div>
+    <div style="font-size:14px;margin-top:2px">Active, 3 updates</div>
+    <div style="display:flex;gap:8px;margin-top:12px"><div class="bt" style="flex:1">Copy link</div><div class="bt" style="flex:1">Open as client</div></div>
+  </div>
+  <div style="flex:none;display:flex;gap:8px;overflow-x:auto;padding:0 12px 12px">
+    <div class="ch">Update 1, Nov 18</div><div class="ch">Update 2, Dec 4</div>
+    <div class="ch" style="background:#002885;color:#fff;border-color:#002885">Update 3 draft</div>
+    <div class="ch" style="border-style:dashed">+ New update</div>
+  </div>
+  <div style="flex:1;min-height:0;overflow:hidden;padding:0 12px">
+    <div class="rowl"><div class="rn" style="font-size:16px;flex:none;width:84px">Cover</div><div class="rs" style="flex:1">Update 3</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+    <div class="rowl"><div class="rn" style="font-size:16px;flex:none;width:84px">Your words</div><div class="rs" style="flex:1">Empty, not shown</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+    <div class="rowl"><div class="rn" style="font-size:16px;flex:none;width:84px">Sketches</div><div class="rs" style="flex:1">20 sketches</div><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></div>
+  </div>
+  <div style="flex:none;padding:8px 12px 14px;display:flex;align-items:center;gap:12px">
+    <div style="display:flex;flex:none"><div style="height:48px;padding:0 18px;display:flex;align-items:center;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;background:#1a1a1a;color:#fff;border:1px solid #1a1a1a">Edit</div><div style="height:48px;padding:0 18px;display:flex;align-items:center;font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;font-weight:600;border:1px solid #1a1a1a;border-left:0">Preview</div></div>
+    <a href="#" style="flex:1;height:48px;background:#002885;color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Inter Tight',system-ui,sans-serif;font-size:16px;font-weight:600;text-decoration:none">Send to client</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -31,6 +31,7 @@ const OVERLAY = `.hand-ov{position:absolute;z-index:5}
 .hand-ov .hb.ov{outline:2px solid #e0457b}
 .hand-ov .hb .nm{position:absolute;left:0;top:0;font:600 11px system-ui,sans-serif;background:#0066ff;color:#fff;padding:1px 4px;pointer-events:none}
 .hand-ov .hb.ov .nm{background:#e0457b}
+.hand-ov .hb.sel{outline:3px solid #002885}.hand-ov .hb.sel .nm{opacity:1;background:#002885}
 .hand-ov .hb .hd{position:absolute;background:#0066ff;touch-action:none}
 .hand-ov .hd[data-h=left],.hand-ov .hd[data-h=right]{top:8px;bottom:8px;width:6px;cursor:ew-resize}
 .hand-ov .hd[data-h=top],.hand-ov .hd[data-h=bottom]{left:8px;right:8px;height:6px;cursor:ns-resize}
@@ -44,7 +45,7 @@ const DOC = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewpo
 <style>${TOKENS}\n${roomCss}\n${OVERLAY}</style></head><body><div class="room" id="r"></div></body></html>`
 
 /** A page being edited by hand: its boxes get handles on the preview. A dealt page gets them too: the first drag makes it hand-made. */
-export type HandEdit = {key: string; hand: HandPage; blocks: BlockSpec[]; lattice: LatticeName; name: (blockId: string) => string; onChange: (h: HandPage) => void}
+export type HandEdit = {key: string; hand: HandPage; blocks: BlockSpec[]; lattice: LatticeName; name: (blockId: string) => string; onChange: (h: HandPage) => void; /** the box the phone's Arrange panel has selected: drawn with its name and an outline */ selected?: number}
 
 type Props = {
   edit?: HandEdit | null
@@ -281,7 +282,7 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
   e.hand.boxes.forEach((b, i) => {
     const el = doc.createElement('div')
     const piece = page.lay.find((l) => l.R.x - 2 === b.x && l.R.y - 5 === b.y)
-    el.className = `hb${marked.has(i) ? ' ov' : ''}`
+    el.className = `hb${marked.has(i) ? ' ov' : ''}${e.selected === i ? ' sel' : ''}`
     el.setAttribute('data-hbox', String(i))
     el.style.cssText = `left:${((b.x + 2) / 62) * 100}%;top:${((b.y + 5) / 35) * 100}%;width:${(b.w / 62) * 100}%;height:${(b.h / 35) * 100}%`
     const spec = e.blocks.find((x) => x.id === b.block)

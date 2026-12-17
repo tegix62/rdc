@@ -29,6 +29,7 @@ import {BlockList} from './BlockList'
 import {PhoneBlockList} from './PhoneBlockList'
 import {PhoneLayoutBar} from './PhoneLayoutBar'
 import {PhonePageBar} from './PhonePageBar'
+import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
 import {RButton, R_CSS} from './ui/RButton'
 import {FONT} from './ui/tokens'
@@ -114,6 +115,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const [sel, setSel] = useState(0)
   /** the page key that has no other layout to try (shown instead of a button that seems to do nothing) */
   const [onlyOne, setOnlyOne] = useState<string | null>(null)
+  // the phone's Arrange panel: open or not, and the box it has selected
+  const [arrange, setArrange] = useState(false)
+  const [armSel, setArmSel] = useState(0)
   const [wide, setWide] = useState(false)
   const [whoFor, setWhoFor] = useState(false)
   const added = useRef<{name: string; link: string} | null>(null)
@@ -424,6 +428,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     const id = (kind === 'note' && pg?.lay.find((l) => l.kind === 'note')?.block) || (kind === 'set' && pg?.type === 'page' && /^\d+:b\d+$/.test(pg.key) ? blocks.find((b) => b.type === 'board')?.id : null) || blocks.find((b) => b.type === type)?.id
     if (id) focusBlock(id)
   }
+  /** a thumbnail dragged on desktop, or Page earlier / later on a phone: pages[from] goes before pages[to] */
+  const moveCurrentPage = (from: number, to: number) => { const r = movePage(pages, from, to, blocks, layout); if (!r) return; commit({blocks: r.blocks, layout: r.layout}); setSel(to > from ? to - 1 : to) }
   const tryAnother = () => {
     if (!cur) return
     // what shows: where everything sits (a redeal that moves nothing is not another layout)
@@ -445,8 +451,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   // a dealt page is edited by hand the moment a box is dragged: it is taken over and moved in one change
   const dealtHand = fmt === 'wide' && cur && !curHand && isDealtKey(cur.key) && cur.type === 'page' && listSaved
     ? takeOver(cur, blocks, afterFor(pages, cur, blocks), lattice, pages[0]?.tiles) : null
-  const edit: HandEdit | null = cur && curHand ? {key: cur.key, hand: curHand, blocks, lattice, name, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
-    : cur && dealtHand ? {key: cur.key, hand: dealtHand, blocks, lattice, name, onChange: (h) => { const key = newHandKey(layout, rand); steer(setHandPage(takeOverPage(layout, key, dealtHand), key, h)) }}
+  const arrangeOn = arrange && narrow && !phone
+  const edit: HandEdit | null = cur && curHand ? {key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armSel : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
+    : cur && dealtHand ? {key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armSel : undefined, onChange: (h) => { const key = newHandKey(layout, rand); steer(setHandPage(takeOverPage(layout, key, dealtHand), key, h)) }}
     : null
 
   return (
@@ -575,7 +582,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           <Box padding={2} style={{background: '#fff'}}>
             <PhonePageBar at={at} count={pages.length} kept={locked} hand={!!curHand} onlyOne={onlyOne === cur.key} canTry={isDealtKey(cur.key) && !curHand}
               onPrev={() => setSel(Math.max(0, at - 1))} onNext={() => setSel(Math.min(pages.length - 1, at + 1))}
-              onTry={tryAnother} onKeep={() => steer(toggleLock(layout, cur.key, cur.seed))} onBack={() => curHand && cur.hand && steer(giveBackPage(layout, cur.hand))} />
+              onTry={tryAnother} onKeep={() => steer(toggleLock(layout, cur.key, cur.seed))} onBack={() => curHand && cur.hand && steer(giveBackPage(layout, cur.hand))}
+              onArrange={edit && !arrangeOn ? () => { setArmSel(0); setArrange(true) } : undefined} />
           </Box>
         )}
         {!narrow && !phone && cur && (
@@ -596,8 +604,13 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Flex>
         )}
         <Box padding={2}>
-        <Preview ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone || fmt !== 'wide' ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={(from, to) => { const r = movePage(pages, from, to, blocks, layout); if (!r) return; commit({blocks: r.blocks, layout: r.layout}); setSel(to > from ? to - 1 : to) }} />
+        <Preview ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone || fmt !== 'wide' ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} />
         </Box>
+        {arrangeOn && edit && (
+          <ArrangeSheet hand={edit.hand} blocks={blocks} lattice={lattice} name={name} selected={armSel} onSelect={setArmSel} onChange={edit.onChange}
+            canEarlier={at > 0} canLater={at < pages.length - 1} onClose={() => setArrange(false)}
+            onMovePage={(delta) => moveCurrentPage(at, delta < 0 ? at - 1 : at + 2)} />
+        )}
         {/* below the preview, so the first drag (which makes it appear) never pushes the page or the rail down */}
         {!phone && fmt === 'wide' && curHand && cur?.hand && (
           <Box padding={2} style={{marginLeft: 182}}>

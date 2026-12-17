@@ -212,6 +212,33 @@ check('download name: valid as a header value', (() => { try { new Headers({'Con
   check('served once an update that picks it is sent', (await (await call(`/for/board-leak/files/${img.number}`, {cookie: ck})).text()) === 'MOOD-IMAGE')
 }
 
+// ---- Send my picks (Browse, plan 2026-12-17 slice 4): an email to Chris, never from the preview ----
+{
+  const R = await S.createRoom(db, {slug: 'send-picks-co', company: 'Picks Co', templateName: 'Brand identity', status: 'active'}, now)
+  const P = await S.listPhases(db, R.id)
+  const {token: tk} = await S.addPerson(db, R.id, {name: 'Sam'}, now)
+  const ck = `room_send-picks-co=${tk}`
+  const u = await S.createUpdate(db, R.id, {}, now)
+  await bucket.put('rooms/7/c/p1.png', 'P1')
+  const it = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'sketch', originalKey: 'rooms/7/o/p1.png', clientKey: 'rooms/7/c/p1.png', updateId: u.id}, now)
+  await S.publishUpdate(db, u.id, now)
+  emails.length = 0
+  const none = await call('/for/send-picks-co/send-picks', {cookie: ck, method: 'POST', body: {}})
+  check('Send my picks with nothing picked is refused, with a reason, and emails nobody', none.status === 400 && (await none.text()).includes('Pick a sketch first') && emails.length === 0)
+  await call('/for/send-picks-co/picks', {cookie: ck, method: 'POST', body: {number: it.number}})
+  const ok = await call('/for/send-picks-co/send-picks', {cookie: ck, method: 'POST', body: {}})
+  const okBody = await ok.json()
+  check('with a pick it answers the numbers sent', ok.status === 200 && JSON.stringify(okBody.sent) === JSON.stringify([it.number]), JSON.stringify(okBody))
+  check('and emails Chris once, saying whose picks and which', emails.length === 1 && /Sam sent their picks/.test(emails[0].subject) && JSON.stringify(emails[0]).includes(`#${it.number}`), JSON.stringify(emails.map((x) => x.subject)))
+  check('and keeps a note of the picks for Chris', (await S.listNotes(db, R.id)).some((n) => /Picks:/.test(n.body)))
+  const pv = await S.previewToken(db, R.id, now)
+  const e = await call(`/for/send-picks-co?k=${pv}`)
+  const c = e.headers.get('set-cookie')?.split(';')[0]
+  emails.length = 0
+  const pr = await call('/for/send-picks-co/send-picks', {cookie: c, method: 'POST', body: {}})
+  check('from the preview it sends nothing and says so', pr.status === 200 && JSON.stringify((await pr.json()).sent) === '[]' && emails.length === 0)
+}
+
 // ---- an update's own items follow Send, not the stage they were dropped under (final review) ----
 {
   const R = await S.createRoom(db, {slug: 'stage-back', company: 'Stage Back', templateName: 'Brand identity'}, now)

@@ -9,9 +9,9 @@
 */
 import {composeRoom, tilesFor} from '../../lib/rooms/deck/compose.ts';
 import {watchRoomBaselines, fitRoomBaselines} from '../../lib/rooms/deck/baseline.ts';
-import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, renderEarlier, waitingCount, type Ctx} from '../../lib/rooms/deck/render.ts';
+import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, renderEarlier, renderBrowseBar, waitingCount, type Ctx} from '../../lib/rooms/deck/render.ts';
 import type {DeckRoom, DeckUpdate, Page, Tile} from '../../lib/rooms/deck/types.ts';
-import {DEFAULT_LABELS} from '../../lib/rooms/deckData.ts';
+import {DEFAULT_LABELS, fillLabel} from '../../lib/rooms/deckData.ts';
 import {toDeckRoom, type View} from '../../lib/rooms/deck/fromView.ts';
 
 export {waitingCount};
@@ -44,6 +44,8 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   // the update on screen: the latest unless the client tapped an earlier one (?u=<number>)
   let shown: number | null = Number(new URLSearchParams(location.search).get('u')) || null;
   const busy = new Set<number>();
+  // the Browse bar's own state: a message under Go to sketch, and whether the picks were sent
+  const browseUi = {msg: '', sent: false, sending: false, found: ''};
 
   watchRoomBaselines(root);
 
@@ -116,10 +118,12 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     else
       h = (phone ? `<div class="room-phone">${renderPhone({...c, updates: updates.filter((u) => u.number === n)})}</div>` : `<div class="room-deck">${renderPages(pages.filter((p) => p.update === n), c)}</div>`) +
         renderEarlier(updates, n, c);
+    h += renderBrowseBar(c, updates.find((u) => u.number === n), browseUi);
     if (viewer) h += renderViewer(viewer.tiles, viewer.at, c, phone);
     else if (overlay === 'sheet') h += renderSheet(pages.filter((p) => p.update === n), c);
     else if (overlay === 'menu') h += renderMenu(c);
     root.innerHTML = h;
+    if (browseUi.found) root.querySelector(`[data-tile="${CSS.escape(browseUi.found)}"]`)?.classList.add('found');
     fitRoomBaselines(root);
     document.documentElement.classList.toggle('room-locked', !!(viewer || overlay));
     if (viewer || overlay) (root.querySelector('.room-viewer [data-close], .room-sheet [data-close], .room-menu [data-close]') as HTMLElement | null)?.focus();
@@ -157,9 +161,46 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     try {
       const r = await post('picks', {number: n});
       r.picked ? picks.add(n) : picks.delete(n);
+      browseUi.sent = false;
       render();
     } catch (err) {
       toast((err as Error).message);
+    }
+  }
+
+  /** Browse: bring the page that holds a range or a sketch into view. */
+  function browsePage(from: number, to: number = from): HTMLElement | null {
+    for (const el of root.querySelectorAll<HTMLElement>('[data-browse]')) if (Number(el.dataset.from) <= to && Number(el.dataset.to) >= from) return el;
+    return null;
+  }
+  function goToSketch(raw: string) {
+    const text = raw.trim();
+    const u = updates.find((x) => x.number === current());
+    const have = new Set(u ? tilesFor(u, room!).filter((t) => t.source === 'item').map((t) => t.number) : []);
+    if (!/^\d+$/.test(text)) browseUi.msg = (view?.labels ?? DEFAULT_LABELS).typeANumber;
+    else if (!have.has(Number(text))) browseUi.msg = fillLabel((view?.labels ?? DEFAULT_LABELS).noSuchSketch, {n: Number(text)});
+    else browseUi.msg = '';
+    render();
+    if (browseUi.msg) return;
+    const n = Number(text);
+    browseUi.found = `${u!.number}:${n}`;
+    render();
+    const page = browsePage(n);
+    if (page) bring(page);
+    root.querySelector<HTMLElement>(`[data-tile="${CSS.escape(browseUi.found)}"]`)?.focus({preventScroll: true});
+  }
+  async function sendPicks() {
+    if (browseUi.sending) return;
+    browseUi.sending = true;
+    render();
+    try {
+      await post('send-picks', {});
+      browseUi.sent = true;
+    } catch (err) {
+      toast((err as Error).message);
+    } finally {
+      browseUi.sending = false;
+      render();
     }
   }
 
@@ -186,6 +227,13 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     return null;
   }
 
+  root.addEventListener('submit', (e) => {
+    const form = (e.target as HTMLElement).closest('[data-bgo-form]') as HTMLFormElement | null;
+    if (!form) return;
+    e.preventDefault();
+    goToSketch(String(new FormData(form).get('n') ?? ''));
+  });
+
   root.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest('button, [data-goto]') as HTMLElement | null;
     if (!t) {
@@ -193,7 +241,11 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
       return;
     }
     const ds = t.dataset;
-    if (ds.tile) openTile(ds.tile);
+    if (ds.rangeFrom) {
+      const page = browsePage(Number(ds.rangeFrom));
+      if (page) bring(page);
+    } else if (ds.sendPicks !== undefined) sendPicks();
+    else if (ds.tile) openTile(ds.tile);
     else if (ds.step && viewer) {
       viewer.at = Math.max(0, Math.min(viewer.tiles.length - 1, viewer.at + Number(ds.step)));
       render();

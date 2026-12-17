@@ -7,7 +7,7 @@
   the email carries no token - Chris opens rooms from Studio, not by link.
 */
 export type RoomEvent = {
-  type: 'room-opened' | 'phase-opened' | 'note' | 'confirmed' | 'referral' | 'feedback' | 'answered';
+  type: 'room-opened' | 'phase-opened' | 'note' | 'confirmed' | 'referral' | 'feedback' | 'answered' | 'picks';
   company: string;
   slug: string;
   person: string;
@@ -27,6 +27,7 @@ export function subjectFor(e: RoomEvent): string {
     confirmed: `${e.person} confirmed a decision`,
     referral: `referral from ${e.person}`,
     feedback: `private feedback from ${e.person}`,
+    picks: `${e.person} sent their picks`,
     answered: e.answer ? `${e.person} answered ${e.answer === 'yes' ? 'yes' : 'no'}` : `${e.person} took back their answer`,
   }[e.type];
   return `${e.company}: ${what}`;

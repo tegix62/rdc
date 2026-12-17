@@ -15,7 +15,7 @@ import {phoneRows} from './gatherSet.ts';
 import {compose, coverWords, decisionItems, noteParts, tilesFor, wordParts} from './compose.ts';
 import {labelsFor, wordsOnCover, type BlockType} from './blocks.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
-import {BROWSE_PAGE} from './browse.ts';
+import {BROWSE_PAGE, browseRanges, rangeLabel as rangeText} from './browse.ts';
 import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
 
 export type Ctx = {
@@ -462,6 +462,21 @@ export function renderPhone(ctx: Ctx): string {
 }
 
 // ---- overlays ----------------------------------------------------------------------------
+
+/** The Browse bar of a big set: its ranges, Go to sketch and the picks tray. '' unless this update's set is Browse. State (a message, sent) lives in the page script. */
+export function renderBrowseBar(ctx: Ctx, u: DeckUpdate | undefined, ui: {msg: string; sent: boolean; sending: boolean}): string {
+  if (!u || u.settings.inside !== 'browse') return '';
+  const tiles = tilesFor(u, ctx.room).filter((t) => t.source === 'item');
+  if (!tiles.length) return '';
+  const ranges = browseRanges(tiles.map((t) => t.number));
+  const mine = tiles.map((t) => t.number).filter((n) => ctx.picks.has(n));
+  const none = mine.length === 0;
+  return `<div class="browse-bar" data-browse-bar data-update="${u.number}">
+<nav class="browse-strip" data-browse-strip>${ranges.map((r) => `<button type="button" data-range-from="${r.from}">${rangeText(r)}</button>`).join('')}</nav>
+<form class="browse-go" data-bgo-form><label>${L(ctx, 'goToSketch')} <input name="n" data-bgo-input inputmode="numeric" autocomplete="off" aria-label="${L(ctx, 'goToSketch')}"></label><button type="submit" data-bgo>${L(ctx, 'go')}</button><span class="browse-msg" data-bgo-msg role="status">${ui.msg ? esc(ui.msg) : ''}</span></form>
+<div class="browse-tray" data-picks-tray><b>${L(ctx, 'yourPicks')}</b><span class="browse-picks">${none ? '' : mine.map((n) => `<span>${n}</span>`).join('')}</span><button type="button" data-send-picks class="btn on"${none || ui.sending ? ' disabled' : ''}>${ui.sent && !none ? L(ctx, 'picksSent') : L(ctx, 'sendPicks')}</button></div>
+</div>`;
+}
 
 export function renderViewer(tiles: Tile[], at: number, ctx: Ctx, phone: boolean): string {
   const t = tiles[at];

@@ -5,7 +5,13 @@
 */
 import {COPY} from './ui/copy.ts'
 
-export type HomeRoom = {id: number; company: string; status: string}
+export type HomeRoom = {id: number; company: string; status: string; /** days until the next update is due; negative is overdue; null when the room has no cadence */ dueDays?: number | null}
+
+/** Most urgent first: overdue (worst first), then due soonest, then rooms with no cadence in the order given. */
+const byUrgency = <T extends HomeRoom>(rooms: T[]): T[] => {
+  const rank = (r: T) => (r.dueDays == null ? Infinity : r.dueDays);
+  return rooms.map((r, i) => ({r, i})).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map((x) => x.r);
+};
 
 export function groupRooms<T extends HomeRoom>(rooms: T[]): {title: string; rooms: T[]}[] {
   const known = (s: string) => s === 'pitch' || s === 'closed'
@@ -14,5 +20,5 @@ export function groupRooms<T extends HomeRoom>(rooms: T[]): {title: string; room
     {title: COPY.home.groupPitch, rooms: rooms.filter((r) => r.status === 'pitch')},
     {title: COPY.home.groupClosed, rooms: rooms.filter((r) => r.status === 'closed')},
   ]
-  return groups.filter((g) => g.rooms.length > 0)
+  return groups.filter((g) => g.rooms.length > 0).map((g) => ({...g, rooms: byUrgency(g.rooms)}))
 }

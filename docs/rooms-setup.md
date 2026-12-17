@@ -121,6 +121,16 @@ New room offers Pitch and Weekly next to your other templates. This only adds tw
 npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms-2026-12-17-kits.sql
 ```
 
+### Cadence (run BEFORE deploying the cadence code)
+
+Each room can have "update every N days". Rooms that are due or overdue rise to the top of the list. Run this once on an existing database, and only then deploy:
+
+```
+npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms-2026-12-17-cadence.sql
+```
+
+(Or paste `ALTER TABLE rooms ADD COLUMN cadence_days INTEGER;` into the D1 console. Running it twice fails; that failure is harmless.)
+
 ### "Email me my link" for clients
 
 A client who opens their room somewhere new (another device, Gmail's built-in browser) used to hit a dead end. Now

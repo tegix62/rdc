@@ -52,6 +52,8 @@ export type Env = {
   sure: (title: string, ok?: string) => Promise<boolean>
   ask: (title: string, initial?: string) => Promise<string | null>
   blob: (path: string) => Promise<string>
+  /** the pictures served by number have changed hands (a reorder gives the numbers out again): fetch them afresh */
+  forgetPictures?: () => void
   onFail: (e: unknown) => void
 }
 

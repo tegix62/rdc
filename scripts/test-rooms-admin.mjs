@@ -194,6 +194,17 @@ check('sketch without client version -> 400', (await call(`/rooms/${room.id}/ite
 const note = await (await call(`/rooms/${room.id}/notes`, {token: T, method: 'POST', body: {kind: 'decision', source: 'text', body: 'Direction B'}})).json()
 check('log a decision from text', note.kind === 'decision' && note.source === 'text')
 await call(`/rooms/${room.id}/phases/${phases[1].id}/current`, {token: T, method: 'POST'})
+{
+  // cadence: set it, and the room list says when the next update is due
+  const cad = await call(`/rooms/${room.id}`, {token: T, method: 'PATCH', body: {cadence_days: 7}})
+  const bad = await call(`/rooms/${room.id}`, {token: T, method: 'PATCH', body: {cadence_days: 0}})
+  const row = (await (await call('/rooms', {token: T})).json()).find((r) => r.id === room.id)
+  check('cadence saves through PATCH and a bad one is a 400', cad.status === 200 && bad.status === 400)
+  check('the room list carries dueDays and dueAt for a room with a cadence', Number.isInteger(row.dueDays) && /^\d{4}-\d{2}-\d{2}$/.test(row.dueAt), JSON.stringify([row.dueDays, row.dueAt]))
+  await call(`/rooms/${room.id}`, {token: T, method: 'PATCH', body: {cadence_days: null}})
+  const none = (await (await call('/rooms', {token: T})).json()).find((r) => r.id === room.id)
+  check('and neither when there is none', none.dueDays == null && none.dueAt == null)
+}
 const list = await (await call('/rooms', {token: T})).json()
 check('GET /rooms includes round count', list[0].rounds === 2)
 const cors = await call('/rooms', {token: T, origin: 'https://rumeau-design-co.sanity.studio'})

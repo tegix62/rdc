@@ -6,6 +6,7 @@ import {groupRooms, type HomeRoom} from './homeGroups'
 import {COPY} from './ui/copy'
 import {RButton, R_CSS} from './ui/RButton'
 import {COLOR, FONT} from './ui/tokens'
+import {dueText} from '../../../src/lib/rooms/cadence'
 
 type Props = {
   rooms: HomeRoom[] | null
@@ -29,7 +30,10 @@ export function PhoneHome({rooms, onOpen, onNew, onSettings}: Props) {
             {g.rooms.map((r) => (
               <button key={r.id} type="button" data-rfocus data-home-room onClick={() => onOpen(r.id)}
                 style={{all: 'unset', boxSizing: 'border-box', display: 'flex', alignItems: 'center', minHeight: 64, padding: '12px', background: COLOR.gray, cursor: 'pointer', fontFamily: FONT.head, fontSize: 17, fontWeight: 600, lineHeight: '22px', letterSpacing: '-0.01em', color: COLOR.ink, overflowWrap: 'anywhere'}}>
-                {r.company}
+                <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>
+                  {r.company}
+                  {r.dueDays != null && <span data-due style={{fontFamily: FONT.body, fontSize: 14, fontWeight: r.dueDays < 0 ? 600 : 400, color: r.dueDays < 0 ? COLOR.alert : COLOR.ink}}>{dueText({days: r.dueDays})}</span>}
+                </span>
               </button>
             ))}
           </div>

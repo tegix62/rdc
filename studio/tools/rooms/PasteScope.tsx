@@ -5,7 +5,7 @@
   lines are held back and shown only here.
   Spec: docs/superpowers/specs/2026-12-09-room-scope-and-timeline-design.md
 */
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 import {createPortal} from 'react-dom'
 import {Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
@@ -16,8 +16,8 @@ import {splitScope, type ScopeDraft} from '../../../src/lib/rooms/scopePaste'
 
 type StageRow = {on: boolean; name: string; from: string; to: string; note: string}
 
-export function PasteScope({env, room, onClose, reload}: {env: Env; room: Record<string, any> & {id: number}; onClose: () => void; reload: () => Promise<unknown>}) {
-  const [text, setText] = useState('')
+export function PasteScope({env, room, onClose, reload, initialText}: {env: Env; room: Record<string, any> & {id: number}; onClose: () => void; reload: () => Promise<unknown>; /** text already pasted elsewhere (New room): read straight away */ initialText?: string}) {
+  const [text, setText] = useState(initialText ?? '')
   const [draft, setDraft] = useState<ScopeDraft | null>(null)
   const [fields, setFields] = useState({deliverables: '', revisions: '', processLine: '', other: ''})
   const [stages, setStages] = useState<StageRow[]>([])
@@ -30,6 +30,7 @@ export function PasteScope({env, room, onClose, reload}: {env: Env; room: Record
     setFields({deliverables: d.deliverables, revisions: d.revisions, processLine: d.processLine, other: d.other})
     setStages(d.stages.map((s) => ({on: true, name: s.name, from: s.fromWeek == null ? '' : String(s.fromWeek), to: s.toWeek == null ? '' : String(s.toWeek), note: s.note})))
   }
+  useEffect(() => { if (initialText?.trim()) read() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const week = (v: string) => (v.trim() === '' ? null : Number(v))
   const use = async () => {
     if (busy) return

@@ -86,7 +86,7 @@ export const listRooms = async (db: D1Like) =>
 const EDITABLE = [
   'company', 'intro', 'arena_channel', 'review_url', 'ask_visible', 'scope_deliverables',
   'scope_revisions', 'scope_process_line', 'pitch_refs_json', 'expires_at',
-  'labels_json', 'deck_json', 'order_json', 'project_start', 'pay_url',
+  'labels_json', 'deck_json', 'order_json', 'project_start', 'pay_url', 'cadence_days',
 ] as const;
 export type RoomEditable = {[K in (typeof EDITABLE)[number]]: any};
 
@@ -122,6 +122,13 @@ export async function updateRoom(db: D1Like, id: number, patch: Partial<RoomEdit
   if ('pay_url' in patch) patch = {...patch, pay_url: cleanUrl(patch.pay_url, 'The payment link')};
   if ('review_url' in patch) patch = {...patch, review_url: cleanUrl(patch.review_url, 'The review link')};
   if ('arena_channel' in patch) patch = {...patch, arena_channel: cleanChannel(patch.arena_channel)};
+  if ('cadence_days' in patch) {
+    const v = patch.cadence_days;
+    if (v !== null && typeof v !== 'number' && typeof v !== 'string') fail('Update every must be a whole number of days, 1 to 90.');
+    const n = v === null || v === '' ? null : Number(v);
+    if (n !== null && !(Number.isInteger(n) && n >= 1 && n <= 90)) fail('Update every must be a whole number of days, 1 to 90.');
+    patch = {...patch, cadence_days: n};
+  }
   if ('project_start' in patch) patch = {...patch, project_start: cleanDate(patch.project_start, 'The start date')};
   if ('labels_json' in patch) patch = {...patch, labels_json: validateLabels(String(patch.labels_json))};
   if ('deck_json' in patch) patch = {...patch, deck_json: validateDeck(String(patch.deck_json), {partial: false})};
@@ -850,10 +857,16 @@ export async function reorderUpdateItems(db: D1Like, updateId: number, itemIds: 
   const ids = new Set(rows.map((r) => r.id));
   if (itemIds.length !== rows.length || new Set(itemIds).size !== itemIds.length || !itemIds.every((i) => ids.has(i))) fail("the order must name each of this update's sketches once");
   const nums = rows.map((r) => r.number);
-  // Through negative numbers first, so UNIQUE(room_id, number) never sees two items with one number.
+  if (!itemIds.length) return; // nothing to put in order
+  // Through negative numbers first, so UNIQUE(room_id, number) never sees two items with one number. Two statements however many
+  // sketches there are (D1 limits a call's statements and a statement's bound values): the ids and numbers are whole numbers
+  // taken from the database rows above, so they go into the SQL as written.
+  const list = itemIds.map((id) => Math.trunc(id)).join(',');
+  const via = itemIds.map((id, k) => `WHEN ${Math.trunc(id)} THEN ${-1 - k}`).join(' ');
+  const final = itemIds.map((id, k) => `WHEN ${Math.trunc(id)} THEN ${Math.trunc(nums[k])}`).join(' ');
   await db.batch([
-    ...itemIds.map((id, k) => db.prepare('UPDATE room_items SET number = ? WHERE id = ?').bind(-1 - k, id)),
-    ...itemIds.map((id, k) => db.prepare('UPDATE room_items SET number = ? WHERE id = ?').bind(nums[k], id)),
+    db.prepare(`UPDATE room_items SET number = CASE id ${via} END WHERE id IN (${list})`),
+    db.prepare(`UPDATE room_items SET number = CASE id ${final} END WHERE id IN (${list})`),
   ]);
 }
 

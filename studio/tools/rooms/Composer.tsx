@@ -28,6 +28,7 @@ import type {DeckSettings, Layout} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
 import {PhoneBlockList} from './PhoneBlockList'
 import {PhoneLayoutBar} from './PhoneLayoutBar'
+import {BrowseHint} from './BrowseHint'
 import {PhonePageBar} from './PhonePageBar'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
@@ -572,6 +573,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             <option value="dealt">Sets: dealt</option>
             <option value="grid">Sets: grid</option>
             <option value="cluster">Sets: cluster</option>
+            <option value="browse">Sets: browse</option>
             <option value="gather">Sets: gather</option>
             <option value="gatherL">Sets: gather, lead left</option>
             <option value="gatherR">Sets: gather, lead right</option>
@@ -585,6 +587,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
               onShuffle={() => steer(deal(layout, rand))} />
           )}
         </Flex>
+        <BrowseHint count={sketches.length} inside={me.settings.inside} onUse={() => commit({settings: {...d.settings, inside: 'browse'}})} />
         {narrow && !phone && cur && (
           <Box padding={2} style={{background: '#fff'}}>
             <PhonePageBar at={at} count={pages.length} kept={locked} hand={!!curHand} onlyOne={onlyOne === cur.key} canTry={isDealtKey(cur.key) && !curHand}

@@ -31,7 +31,7 @@ export function PhoneLayoutBar({showGrid, lattice, inside, onLattice, onInside, 
         <div style={{flex: 1}}>
           <RSelect label={L.sets} value={inside} onChange={onInside} options={[
             {value: 'dealt', text: L.setsDealt}, {value: 'grid', text: L.setsGrid}, {value: 'cluster', text: L.setsCluster},
-            {value: 'gather', text: L.setsGather}, {value: 'gatherL', text: L.setsGatherL}, {value: 'gatherR', text: L.setsGatherR},
+            {value: 'browse', text: L.setsBrowse}, {value: 'gather', text: L.setsGather}, {value: 'gatherL', text: L.setsGatherL}, {value: 'gatherR', text: L.setsGatherR},
           ]} />
         </div>
       </div>

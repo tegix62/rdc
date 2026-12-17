@@ -68,4 +68,13 @@ const base = (api, extra = {}) => ({api, roomId: 7, phaseId: 3, kind: 'sketch', 
   const r = await uploadBatch(files(['a.png', 'b.png']), base(api))
   check('if numbers cannot be reserved every row fails and nothing is uploaded', r.failed.length === 2 && s.items.length === 0)
 }
+{
+  const {s, api} = server()
+  let seen = null
+  const r = await uploadBatch(files(['a.png', 'b.png', 'c.png']), base(api, {shouldStop: () => s.items.length >= 1, onReserved: (m) => { seen = m }}))
+  check('shouldStop pauses between requests: one copy in, the rest waiting, no originals', r.stopped === true && s.items.length === 1 && r.rows[1].state === 'waiting' && r.rows[2].state === 'waiting' && r.originalsIn === 0)
+  check('onReserved hands over the numbers', seen && seen['k-a.png'] === 100 && seen['k-c.png'] === 102)
+  const r2 = await uploadBatch(files(['a.png', 'b.png', 'c.png']), base(api, {reserved: r.reserved}))
+  check('and a second call finishes everything, once each', r2.stopped === false && r2.originalsIn === 3 && s.items.length === 3)
+}
 done()

@@ -7,6 +7,8 @@ import {useEffect, useRef, useState} from 'react'
 import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import type {Env} from './Composer'
 import {uploadQueue, type UploadKind} from './upload'
+import {UploadPanel} from './UploadPanel'
+import {COPY} from './ui/copy'
 
 type Item = {id: number; number: number; kind: string; caption: string | null}
 
@@ -43,7 +45,17 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
   const [failed, setFailed] = useState<{name: string; error: string}[]>([])
   const [notSent, setNotSent] = useState<string[]>([])
   const [skipped, setSkipped] = useState<string[]>([])
+  // sketches go through the two-phase panel (pre-flight, two bars, device queue); pictures and files keep the plain queue
+  const [panel, setPanel] = useState<File[] | null>(null)
+  const [busy, setBusy] = useState(false)
   const go = async (list: File[]) => {
+    if (kind === 'sketch') {
+      if (panel) { setBusy(true); return }
+      if (!list.length || (before && !(await before()))) return
+      setBusy(false)
+      setPanel(list)
+      return
+    }
     let added: {id: number; number: number}[] = []
     const files = accept === 'image/*' ? list.filter((f) => f.type.startsWith('image/')) : list
     setSkipped(list.filter((f) => !files.includes(f)).map((f) => f.name))
@@ -79,6 +91,8 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
         >
         <Text size={1} muted align="center">{progress || idle}</Text>
       </Card>
+      {busy && <Card data-upload-problem tone="caution" padding={2} border><Text size={1}>{COPY.upload.busy}</Text></Card>}
+      {panel && <UploadPanel env={env} roomId={roomId} phaseId={phaseId} updateId={updateId} disclaimer={disclaimer} files={panel} onDone={onDone} onClose={() => { setPanel(null); setBusy(false) }} />}
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => { go([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} />
       {skipped.length > 0 && (
         <Card data-upload-problem tone="caution" padding={2} border>

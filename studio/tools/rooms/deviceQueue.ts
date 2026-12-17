@@ -60,3 +60,18 @@ export async function safeStore(): Promise<{store: QueueStore; durable: boolean}
     return {store: memoryStore(), durable: false}
   }
 }
+
+// Names added from this device, per update, for the "looks like one you already added" check. Only the name and size
+// are kept (never shown to the client). localStorage can be missing or full: then nothing is remembered.
+const SEEN = 'rooms-upload-seen'
+export function loadSeen(updateId?: number): {name: string; size: number}[] {
+  try { return (JSON.parse(localStorage.getItem(SEEN) || '{}') as Record<string, {name: string; size: number}[]>)[String(updateId ?? 0)] ?? [] } catch { return [] }
+}
+export function saveSeen(updateId: number | undefined, files: {name: string; size: number}[]) {
+  try {
+    const all = JSON.parse(localStorage.getItem(SEEN) || '{}') as Record<string, {name: string; size: number}[]>
+    const k = String(updateId ?? 0)
+    all[k] = [...(all[k] ?? []), ...files].slice(-500)
+    localStorage.setItem(SEEN, JSON.stringify(all))
+  } catch { /* not remembered */ }
+}

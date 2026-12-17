@@ -28,9 +28,13 @@ type Opts = {
   sleep?: (ms: number) => Promise<void>
   /** numbers an earlier call reserved, by key: reused instead of reserving again */
   reserved?: Record<string, number>
+  /** asked between requests: true stops the batch cleanly (Pause, page hidden); unstarted rows stay waiting */
+  shouldStop?: () => boolean
+  /** called once the numbers are reserved, so a device queue can keep them */
+  onReserved?: (reserved: Record<string, number>) => void
   onRow: (row: BatchRow, all: BatchRow[]) => void
 }
-export type BatchResult = {rows: BatchRow[]; copiesIn: number; originalsIn: number; failed: BatchRow[]; reserved: Record<string, number>}
+export type BatchResult = {rows: BatchRow[]; copiesIn: number; originalsIn: number; failed: BatchRow[]; reserved: Record<string, number>; stopped: boolean}
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -59,12 +63,16 @@ export async function uploadBatch(files: BatchFile[], opts: Opts): Promise<Batch
       need.forEach((f, i) => { reserved[f.key] = numbers[i] })
     } catch (e) {
       rows.forEach((_, i) => emit(i, {state: 'failed', error: message(e)}))
-      return {rows, copiesIn: 0, originalsIn: 0, failed: [...rows], reserved}
+      return {rows, copiesIn: 0, originalsIn: 0, failed: [...rows], reserved, stopped: false}
     }
   }
 
+  opts.onReserved?.({...reserved})
+  const stop = () => !!opts.shouldStop?.()
+  let stopped = false
   // phase 1: the small copies, in filename order
   for (let i = 0; i < list.length; i++) {
+    if (stop()) { stopped = true; break }
     emit(i, {state: 'copy', error: undefined})
     try {
       const it = await attempt(async () => {
@@ -83,7 +91,8 @@ export async function uploadBatch(files: BatchFile[], opts: Opts): Promise<Batch
   }
 
   // phase 2: the originals, one at a time, for the sketches that are in the room
-  for (let i = 0; i < list.length; i++) {
+  for (let i = 0; i < list.length && !stopped; i++) {
+    if (stop()) { stopped = true; break }
     const row = rows[i]
     if (row.id == null) continue
     if (row.originalSaved) { emit(i, {state: 'done'}); continue }
@@ -100,5 +109,5 @@ export async function uploadBatch(files: BatchFile[], opts: Opts): Promise<Batch
     }
   }
   const failed = rows.filter((r) => r.state === 'failed')
-  return {rows, copiesIn: rows.filter((r) => r.id != null).length, originalsIn: rows.filter((r) => r.originalSaved).length, failed, reserved}
+  return {rows, copiesIn: rows.filter((r) => r.id != null).length, originalsIn: rows.filter((r) => r.originalSaved).length, failed, reserved, stopped}
 }

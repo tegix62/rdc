@@ -2,7 +2,8 @@
   What to tell Chris before an upload starts (board 13): how many pictures, how big, which numbers they will take,
   whether the connection is a cellular one, and which look like ones already in the update.
 */
-export type Existing = {name: string; size: number}
+/** size unknown (kept only by name) matches on the name alone */
+export type Existing = {name: string; size?: number}
 export type Repeat = {file: File; matches: string}
 export type Preflight = {accepted: File[]; skipped: string[]; repeats: Repeat[]; count: number; bytes: number; cellular: boolean}
 
@@ -13,7 +14,7 @@ export function preflight(files: File[], existing: Existing[], opts: {onlyImages
   const skipped = files.filter((f) => !accepted.includes(f)).map((f) => f.name)
   const repeats: Repeat[] = []
   for (const f of accepted) {
-    const hit = existing.find((e) => e.name === f.name && e.size === f.size)
+    const hit = existing.find((e) => e.name === f.name && (e.size == null || e.size === f.size))
     if (hit) repeats.push({file: f, matches: hit.name})
   }
   const c = opts.connection

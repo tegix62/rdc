@@ -174,7 +174,7 @@ function browseFit(R: Region, left: number): Fit | null {
   const th = 6, gap = 1;
   const cols = LATTICES.six.cols;
   if (R.w < 58 || Math.floor((R.h + gap) / (th + gap)) < 4) return null;
-  return {k: 1, tw: 8, th, gap, cols, per: 6, cap: BROWSE_PAGE, take: Math.min(left, BROWSE_PAGE), mode: 'grid'};
+  return {k: 1, tw: 8, th, gap, cols, per: 6, cap: BROWSE_PAGE, take: Math.min(left, BROWSE_PAGE), mode: 'grid', browse: true};
 }
 
 function setFit(R: Region, left: number, mode: SetMode, lattice: LatticeName, rest: Tile[] = [], strict = true): Fit | null {

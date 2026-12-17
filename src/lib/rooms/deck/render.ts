@@ -15,6 +15,7 @@ import {phoneRows} from './gatherSet.ts';
 import {compose, coverWords, decisionItems, noteParts, tilesFor, wordParts} from './compose.ts';
 import {labelsFor, wordsOnCover, type BlockType} from './blocks.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
+import {BROWSE_PAGE} from './browse.ts';
 import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
 
 export type Ctx = {
@@ -317,6 +318,15 @@ function mediaHtml(p: Page, ctx: Ctx, u: DeckUpdate) {
   return h;
 }
 
+/** A Browse page says which sketches it holds: the client script finds the page for "Go to sketch" from these. */
+function browseAttrs(p: Page): string {
+  if (p.type !== 'page') return '';
+  const l = p.lay.find((x) => x.kind === 'set' && x.fit.browse);
+  if (!l) return '';
+  const ts = p.tiles.slice(l.from!, l.from! + l.fit.take!);
+  return ts.length ? ` data-browse data-from="${ts[0].number}" data-to="${ts[ts.length - 1].number}" data-cols="6"` : '';
+}
+
 export function renderPages(pages: Page[], ctx: Ctx, opts: {inert?: boolean} = {}): string {
   return pages
     .map((p) => {
@@ -325,7 +335,7 @@ export function renderPages(pages: Page[], ctx: Ctx, opts: {inert?: boolean} = {
       const s = u?.settings ?? DEFAULT_DECK;
       const cls = p.type === 'cover' ? ` loud${p.cover!.ink ? ' ink' : ''}` : '';
       const body = p.type === 'cover' ? coverHtml(p, ctx, u) : p.type === 'media' ? mediaHtml(p, ctx, u!) : p.lay.map((l) => pieceHtml(l, p, ctx, u!)).join('');
-      return `<section class="fr${cls}${p.format === 'standard' ? ' std' : ''}${typeCls(s)}" data-key="${esc(p.key)}" data-update="${p.update}"${opts.inert ? ' inert' : ''}>${strip(p, ctx, u, [mine.indexOf(p) + 1, mine.length])}${body}</section>`;
+      return `<section class="fr${cls}${p.format === 'standard' ? ' std' : ''}${typeCls(s)}" data-key="${esc(p.key)}" data-update="${p.update}"${browseAttrs(p)}${opts.inert ? ' inert' : ''}>${strip(p, ctx, u, [mine.indexOf(p) + 1, mine.length])}${body}</section>`;
     })
     .join('');
 }
@@ -362,6 +372,12 @@ function phoneSet(u: DeckUpdate, tiles: Tile[], variant: number, ctx: Ctx) {
         ? `<div class="grow lone">${tileHtml(tiles[r.items[0].i], ctx, 'pc', `width:${r3((r.width / 28) * 100)}%;aspect-ratio:${r3(r.items[0].ratio)}`)}</div>`
         : `<div class="grow">${r.items.map((it) => tileHtml(tiles[it.i], ctx, 'pc', `${r.even ? `flex:1;aspect-ratio:${r3(it.ratio)}` : `flex:${r3(it.ratio)};aspect-ratio:${r3(it.ratio)}`}`)).join('')}</div>`;
     return `<div class="c6">${head}${chunk15(tiles).map((ch, k) => `${k ? rangeLabel(ch) : ''}<div class="pset gather">${phoneRows(ch).map((r) => row({...r, items: r.items.map((it) => ({...it, i: it.i + k * 15}))})).join('')}</div>`).join('')}</div>`;
+  }
+  if (variant === 4) {
+    // Browse: pages of 24, three across, each with its range as a label
+    const pages: Tile[][] = [];
+    for (let i = 0; i < tiles.length; i += BROWSE_PAGE) pages.push(tiles.slice(i, i + BROWSE_PAGE));
+    return `<div class="c6">${head}${pages.map((ch) => `<p class="pl pr">${ch[0].number} to ${ch[ch.length - 1].number}</p><div class="pset browse" data-browse data-from="${ch[0].number}" data-to="${ch[ch.length - 1].number}" style="grid-template-columns:repeat(3,minmax(0,1fr))">${ch.map((t) => tileHtml(t, ctx, 'cell', '')).join('')}</div>`).join('')}</div>`;
   }
   const cols = phoneSetColumns(tiles.length);
   return `<div class="c6">${head}${chunk15(tiles).map((ch, k) => `${k ? rangeLabel(ch) : ''}<div class="pset" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${ch.map((t) => tileHtml(t, ctx, 'cell', '')).join('')}</div>`).join('')}</div>`;

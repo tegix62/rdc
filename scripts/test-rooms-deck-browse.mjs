@@ -7,6 +7,9 @@ import {checker} from './lib/fake-d1.mjs'
 import {DEFAULT_DECK, validateDeck} from '../src/lib/rooms/deckData.ts'
 import {compose} from '../src/lib/rooms/deck/compose.ts'
 import {BROWSE_PAGE, browseRanges, rangeLabel} from '../src/lib/rooms/deck/browse.ts'
+import {composeRoom} from '../src/lib/rooms/deck/compose.ts'
+import {renderPages, renderPhone} from '../src/lib/rooms/deck/render.ts'
+import {deckCtx, update2, sketches} from './lib/deck-fixtures.mjs'
 const {check, done} = checker()
 
 const PH = ['Moodboard & discovery', 'Rough sketches', 'Choosing a direction']
@@ -42,4 +45,24 @@ const all = compose(upd(sk(200), 'browse'), room(), {...DEFAULT_DECK, inside: 'b
 check('the other pieces keep their own pages around the set (a cover and the progress page are still there)', all.some((p) => p.type !== 'page' || p.lay.every((l) => l.kind !== 'set')) && all.length > p200.length)
 const dealt = setPages(sk(36), 'dealt')
 check('Sets: dealt still puts 36 sketches on one page', dealt.length === 1)
+// ---- Task 2: what is drawn
+const DOTS = /[\u00B7\u2022\u2026\u2192\u2190\u2191\u2193\u2713\u203A]|\.\.\./
+const u200 = {...update2(), items: sketches(200), settings: {...DEFAULT_DECK, inside: 'browse'}}
+const ctx = deckCtx({updates: [u200]})
+const desk = renderPages(composeRoom(ctx.room, ctx.updates), ctx)
+const secs = [...desk.matchAll(/<section class="fr[^"]*"[^>]*data-browse[^>]*>[\s\S]*?<\/section>/g)].map((m) => m[0])
+const attr = (h, k) => (h.match(new RegExp(`${k}="([^"]*)"`)) || [])[1]
+check('desktop: 9 browse pages, ranges 1-24 up to 193-200 in order', secs.length === 9 && secs.map((x) => `${attr(x, 'data-from')}-${attr(x, 'data-to')}`).join() === '1-24,25-48,49-72,73-96,97-120,121-144,145-168,169-192,193-200', secs.map((x) => `${attr(x, 'data-from')}-${attr(x, 'data-to')}`).join())
+const tilesIn = (h) => [...h.matchAll(/data-tile="([^"]+)"/g)].map((m) => m[1])
+check('desktop: every sketch exactly once across the browse pages, at most 24 on a page', secs.every((x) => tilesIn(x).length <= 24) && new Set(secs.flatMap(tilesIn)).size === 200 && secs.flatMap(tilesIn).length === 200)
+check('desktop: six columns marked on each browse page', secs.every((x) => attr(x, 'data-cols') === '6'))
+check('desktop: the tiles carry the client copy, never an original path', !/original|\/o\//.test(secs.join('')) && secs[0].includes('/for/halfmoon/files/1'))
+const phone = renderPhone(ctx)
+const pb = [...phone.matchAll(/<div class="pset browse"[^>]*>[\s\S]*?<\/div>/g)].map((m) => m[0])
+check('phone: 9 browse pages with the same ranges', pb.length === 9 && pb.map((x) => `${attr(x, 'data-from')}-${attr(x, 'data-to')}`).join() === secs.map((x) => `${attr(x, 'data-from')}-${attr(x, 'data-to')}`).join(), String(pb.length))
+check('phone: 3 across, every sketch once', pb.every((x) => /repeat\(3,/.test(x)) && pb.flatMap(tilesIn).length === 200 && new Set(pb.flatMap(tilesIn)).size === 200)
+check('phone: a label before each page, "25 to 48" style', /<p class="pl pr">25 to 48<\/p>/.test(phone) && /<p class="pl pr">193 to 200<\/p>/.test(phone))
+check('no dot-like character in the browse labels', !DOTS.test(pb.join('') + secs.map((x) => attr(x, 'data-label') || '').join('')))
+const dealtDesk = renderPages(composeRoom(ctx.room, deckCtx({updates: [{...u200, settings: {...DEFAULT_DECK, inside: 'dealt'}}]}).updates), ctx)
+check('Sets: dealt draws no browse markup at all', !/data-browse/.test(dealtDesk) && !/pset browse/.test(renderPhone(deckCtx({updates: [{...u200, settings: {...DEFAULT_DECK, inside: 'dealt'}}]}))))
 done()

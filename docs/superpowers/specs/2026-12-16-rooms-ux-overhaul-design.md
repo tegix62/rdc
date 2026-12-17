@@ -204,6 +204,8 @@ auto retry with backoff then a per-file Retry, a pre-flight sheet (count, size, 
 warning, possible duplicates by name and size), a verified finish ("12 of 12 in the room,
 checked against the server"), and for a SENT update hold the batch and publish it together.
 
+STATUS (slice 5, branch `claude/affectionate-newton-747g7b`, not merged): the backend and a pure engine are built. `db/rooms-2026-12-17-upload-safety.sql` (also in `db/rooms.sql`) adds `room_items.upload_key`, `room_items.original_saved` and `room_number_holds`; it MUST be run on the live D1 BEFORE deploying this code (command in `docs/rooms-setup.md`). Store: `reserveNumbers`, `addItem` with `number`, `uploadKey`, `originalLater`, `attachOriginal`. Routes: `POST /rooms/:id/numbers`, items POST with `uploadKey`/`number`/`originalLater=1`, `POST /items/:id/original`; item JSON gains `originalSaved` and `uploadKey`. Engine: `studio/tools/rooms/uploadBatch.ts` (`uploadBatch`). NOT built (slice 6): the screens (boards 13 to 17), the IndexedDB device queue and resume banner, wake lock, pre-flight sheet, verified finish, the sent-update hold, and switching the Studio off the old `uploadQueue` (still in use, still stops at the first failed sketch). Unused holds are never released (a gap, like a deleted sketch).
+
 BACKEND CHANGES REQUIRED (Chris agreed to plan them): reserve-numbers endpoint, per-file
 idempotency key, an "original saved" flag per item, and a way to attach an original to an
 existing item afterward. Needs a migration (see `migrations/` and `store.ts` addItem).

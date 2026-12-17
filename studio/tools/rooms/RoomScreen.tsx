@@ -10,7 +10,8 @@ import {useCallback, useEffect, useState} from 'react'
 import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {Composer, type Env} from './Composer'
-import {CloseRoom, Details, Drawer, Field, Said, type RoomFull} from './Drawer'
+import {CloseRoom, Drawer, Field, Said, type RoomFull} from './Drawer'
+import {PhoneSettings} from './PhoneSettings'
 import {PhoneManage} from './PhoneManage'
 import {PhoneSheet} from './PhoneSheet'
 import {COPY} from './ui/copy'
@@ -38,6 +39,8 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
   const [copied, setCopied] = useState('')
   // on a phone the room's menu opens as screens that replace the room, never as an overlay
   const [screen, setScreen] = useState<'room' | 'manage' | 'said' | 'people' | 'settings'>('room')
+  // a wide window has no phone screens: back to the room, so rotating back does not bring a screen back by itself
+  useEffect(() => { if (!narrow) setScreen('room') }, [narrow])
 
   const reload = useCallback(async () => {
     try {
@@ -169,7 +172,7 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
       <PhoneSheet title={screen === 'said' ? COPY.manage.said : screen === 'people' ? COPY.manage.people : COPY.manage.settings} backLabel={COPY.manage.title} onBack={toManage}>
         {screen === 'said' && <Said env={env} full={full} updateId={selected} reload={reload} />}
         {screen === 'people' && people}
-        {screen === 'settings' && <Details env={env} full={full} reload={reload} onChanged={onChanged} />}
+        {screen === 'settings' && <PhoneSettings env={env} full={full} reload={reload} onChanged={onChanged} />}
       </PhoneSheet>
     )
   }

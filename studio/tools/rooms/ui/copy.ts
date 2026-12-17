@@ -53,6 +53,8 @@ export const COPY = {
     person: 'person',
     persons: 'people',
     roomItself: 'The room itself',
+    details: 'Room details',
+    words: 'Words and look',
   },
   layout: {
     shuffle: 'Shuffle all layouts',

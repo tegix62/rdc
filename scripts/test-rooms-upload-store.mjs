@@ -79,4 +79,20 @@ check('a loom has no original to attach', await throws(() => S.attachOriginal(db
   const c2 = await S.attachOriginal(db, it2.id, 'o/b')
   check('attach swaps from the key it read (the replaced key is the one before)', c1.replaced === null && c2.replaced === 'o/a')
 }
+
+// reordering a long set is a fixed, small number of statements (D1 limits how many one call may run)
+{
+  const R = await mk('room-order')
+  const u = await S.createUpdate(db, R.r.id, {}, now)
+  const ids = []
+  for (let i = 0; i < 200; i++) ids.push((await S.addItem(db, R.r.id, {phaseId: R.ph, kind: 'sketch', originalKey: 'o', clientKey: 'c', updateId: u.id}, now)).id)
+  const before = (await db.prepare('SELECT id, number FROM room_items WHERE update_id = ? ORDER BY number').bind(u.id).all()).results
+  const want = [...ids.slice(100), ...ids.slice(0, 100)]
+  const sizes = []
+  const spy = {prepare: (q) => db.prepare(q), batch: (b) => { sizes.push(b.length); return db.batch(b) }}
+  await S.reorderUpdateItems(spy, u.id, want)
+  const after = (await db.prepare('SELECT id, number FROM room_items WHERE update_id = ? ORDER BY number').bind(u.id).all()).results
+  check('reordering 200 sketches gives the same numbers in the new order', after.map((r) => r.id).join() === want.join() && after.map((r) => r.number).join() === before.map((r) => r.number).join())
+  check('and takes two statements, not four hundred', sizes.join() === '2', sizes.join())
+}
 done()

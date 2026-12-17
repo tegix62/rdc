@@ -856,10 +856,15 @@ export async function reorderUpdateItems(db: D1Like, updateId: number, itemIds: 
   const ids = new Set(rows.map((r) => r.id));
   if (itemIds.length !== rows.length || new Set(itemIds).size !== itemIds.length || !itemIds.every((i) => ids.has(i))) fail("the order must name each of this update's sketches once");
   const nums = rows.map((r) => r.number);
-  // Through negative numbers first, so UNIQUE(room_id, number) never sees two items with one number.
+  // Through negative numbers first, so UNIQUE(room_id, number) never sees two items with one number. Two statements however many
+  // sketches there are (D1 limits a call's statements and a statement's bound values): the ids and numbers are whole numbers
+  // taken from the database rows above, so they go into the SQL as written.
+  const list = itemIds.map((id) => Math.trunc(id)).join(',');
+  const via = itemIds.map((id, k) => `WHEN ${Math.trunc(id)} THEN ${-1 - k}`).join(' ');
+  const final = itemIds.map((id, k) => `WHEN ${Math.trunc(id)} THEN ${Math.trunc(nums[k])}`).join(' ');
   await db.batch([
-    ...itemIds.map((id, k) => db.prepare('UPDATE room_items SET number = ? WHERE id = ?').bind(-1 - k, id)),
-    ...itemIds.map((id, k) => db.prepare('UPDATE room_items SET number = ? WHERE id = ?').bind(nums[k], id)),
+    db.prepare(`UPDATE room_items SET number = CASE id ${via} END WHERE id IN (${list})`),
+    db.prepare(`UPDATE room_items SET number = CASE id ${final} END WHERE id IN (${list})`),
   ]);
 }
 

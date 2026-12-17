@@ -70,7 +70,9 @@ CREATE TABLE IF NOT EXISTS rooms (
   -- Update numbers, like item numbers, only ever go up.
   next_update_number INTEGER NOT NULL DEFAULT 1,
   -- Blocks: the room's running order (a list of blocks); empty = the default order.
-  order_json TEXT NOT NULL DEFAULT ''
+  order_json TEXT NOT NULL DEFAULT '',
+  -- Cadence: update every N days (null: no schedule); the next update is due N days after the last one sent.
+  cadence_days INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS room_people (

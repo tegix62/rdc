@@ -10,6 +10,7 @@
 import {checkAccess} from './adminAuth.ts';
 import {setAnchors, syncArena, listBoard, type BucketLike} from './arena.ts';
 import * as S from './store.ts';
+import {dueStatus} from './cadence.ts';
 import {previewData} from './clientRoutes.ts';
 import {roomView} from './view.ts';
 
@@ -104,7 +105,9 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         const out = [];
         for (const r of rooms) {
           const phases = await S.listPhases(db, r.id);
-          out.push({...r, rounds: phases.filter((x) => x.status !== 'upcoming').length});
+          const last = await db.prepare("SELECT MAX(published_at) AS t FROM room_updates WHERE room_id = ? AND status = 'published'").bind(r.id).first<{t: string | null}>();
+          const due = dueStatus(r as any, last?.t ?? null, new Date());
+          out.push({...r, rounds: phases.filter((x) => x.status !== 'upcoming').length, dueDays: due?.days ?? null, dueAt: due?.dueAt ?? null});
         }
         return json(200, out);
       }

@@ -86,7 +86,7 @@ export const listRooms = async (db: D1Like) =>
 const EDITABLE = [
   'company', 'intro', 'arena_channel', 'review_url', 'ask_visible', 'scope_deliverables',
   'scope_revisions', 'scope_process_line', 'pitch_refs_json', 'expires_at',
-  'labels_json', 'deck_json', 'order_json', 'project_start', 'pay_url',
+  'labels_json', 'deck_json', 'order_json', 'project_start', 'pay_url', 'cadence_days',
 ] as const;
 export type RoomEditable = {[K in (typeof EDITABLE)[number]]: any};
 
@@ -122,6 +122,12 @@ export async function updateRoom(db: D1Like, id: number, patch: Partial<RoomEdit
   if ('pay_url' in patch) patch = {...patch, pay_url: cleanUrl(patch.pay_url, 'The payment link')};
   if ('review_url' in patch) patch = {...patch, review_url: cleanUrl(patch.review_url, 'The review link')};
   if ('arena_channel' in patch) patch = {...patch, arena_channel: cleanChannel(patch.arena_channel)};
+  if ('cadence_days' in patch) {
+    const v = patch.cadence_days;
+    const n = v === null || v === '' ? null : Number(v);
+    if (n !== null && !(Number.isInteger(n) && n >= 1 && n <= 90)) fail('Update every must be a whole number of days, 1 to 90.');
+    patch = {...patch, cadence_days: n};
+  }
   if ('project_start' in patch) patch = {...patch, project_start: cleanDate(patch.project_start, 'The start date')};
   if ('labels_json' in patch) patch = {...patch, labels_json: validateLabels(String(patch.labels_json))};
   if ('deck_json' in patch) patch = {...patch, deck_json: validateDeck(String(patch.deck_json), {partial: false})};

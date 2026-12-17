@@ -4,7 +4,8 @@
   the selected update below (the composer), and the room-wide things in a
   drawer along the bottom. A room opens on its draft, else its latest update.
 */
-import {isNarrow} from './narrow'
+import {useNarrow} from './narrow'
+import {PhoneRoomHeader} from './PhoneRoomHeader'
 import {useCallback, useEffect, useState} from 'react'
 import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
@@ -25,6 +26,7 @@ export const landing = (ups: UpdateRow[]) => {
 
 export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChanged: () => void}) {
   const {api, sure, onFail} = env
+  const narrow = useNarrow()
   const [full, setFull] = useState<RoomFull | null>(null)
   const [ups, setUps] = useState<UpdateRow[]>([])
   const [selected, setSelected] = useState<number | null>(null)
@@ -139,9 +141,29 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
     </Stack>
   )
 
+  const whoDialog = firstPerson && (
+    <LinkDialog title="Who is this for?" hint="Their own link to the room." action="Make their link" onClose={() => setFirstPerson(false)}
+            onSubmit={async (name, email) => {
+              try {
+                const r = await api<{link: string}>(`/rooms/${id}/people`, {method: 'POST', json: {name, email: email || undefined}})
+                await reload()
+                return {name, link: r.link}
+              } catch (e) { onFail(e); return null }
+            }} />
+  )
+
   return (
     <Flex direction="column" style={{minHeight: '100%'}}>
-      <Flex data-room-header align="center" gap={3} paddingX={3} paddingY={2} wrap="wrap" style={{borderBottom: '1px solid #1a1a1a'}}>
+      {narrow && (
+        <>
+          <PhoneRoomHeader company={room.company} status={room.status} copied={copied}
+            updates={sorted.map((u) => ({id: u.id, number: u.number, label: `Update ${u.number}, ${u.status === 'draft' ? 'draft' : u.date_label ?? 'sent'}`}))} selected={selected}
+            onSelect={setSelected} onNewUpdate={newUpdate} onOpenAsClient={openAsClient} onManage={() => {}}
+            onCopyLink={() => { const act = full.people.filter((p) => !p.revoked); if (act.length) copyFor(act[0]); else setFirstPerson(true) }} />
+          {whoDialog}
+        </>
+      )}
+      {!narrow && <Flex data-room-header align="center" gap={3} paddingX={3} paddingY={2} wrap="wrap" style={{borderBottom: '1px solid #1a1a1a'}}>
         <Text size={2} weight="semibold">{room.company}</Text>
         {/* a link that opens the room the way a client sees it (a fresh personal link); the bare address alone would not let anyone in */}
         <Text size={1}>
@@ -155,19 +177,10 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
         <Box flex={1} />
         {copied && <Text size={1} muted>Copied {copied}&rsquo;s link</Text>}
         <Button fontSize={1} padding={2} mode="ghost" text="Open as client" title="Opens the room the way a client sees it, in a new tab. It never emails you." onClick={openAsClient} />
-        {firstPerson && (
-          <LinkDialog title="Who is this for?" hint="Their own link to the room." action="Make their link" onClose={() => setFirstPerson(false)}
-            onSubmit={async (name, email) => {
-              try {
-                const r = await api<{link: string}>(`/rooms/${id}/people`, {method: 'POST', json: {name, email: email || undefined}})
-                await reload()
-                return {name, link: r.link}
-              } catch (e) { onFail(e); return null }
-            }} />
-        )}
-      </Flex>
+        {whoDialog}
+      </Flex>}
 
-      <Drawer env={env} full={full} updateId={selected} reload={reload} onChanged={onChanged} people={people} lead={<>
+      {!narrow && <Drawer env={env} full={full} updateId={selected} reload={reload} onChanged={onChanged} people={people} lead={<>
         {sorted.map((u) => {
           const on = u.id === selected
           return (
@@ -181,10 +194,10 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
         <button type="button" onClick={newUpdate} style={{all: 'unset', cursor: 'pointer', padding: '6px 12px', font: '500 13px system-ui, sans-serif', color: '#002885'}}>
           New update
         </button>
-      </>} />
+      </>} />}
 
       {/* on a phone the composer fills what is left of the screen, so its bottom bar sits at the foot of the screen even when the form is short */}
-      <Box flex={1} style={isNarrow() ? {display: 'flex', flexDirection: 'column'} : undefined}>
+      <Box flex={1} style={narrow ? {display: 'flex', flexDirection: 'column'} : undefined}>
         {selected != null && <Composer key={selected} env={env} roomId={id} updateId={selected} onChanged={() => { reload() }} />}
       </Box>
 

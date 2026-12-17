@@ -19,6 +19,17 @@ export const COPY = {
   },
   room: {
     back: 'Rooms',
+    manage: 'Manage',
+    copyLink: 'Copy link',
+    openAsClient: 'Open as client',
+    newUpdate: 'New update',
+    update: 'update',
+    updates: 'updates',
+    statusActive: 'Active',
+    statusPitch: 'Pitch',
+    statusClosed: 'Closed',
+    statusOff: 'Turned off',
+    copied: 'Copied',
   },
   blocks: {
     startsNewPage: 'Starts a new page',

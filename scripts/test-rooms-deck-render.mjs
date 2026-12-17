@@ -147,6 +147,7 @@ check('type one: class on frames and phone', /class="fr[^"]* one"/.test(renderPa
   check('links: a non-web contract link is not drawn', !m.includes('javascript:') && !text(m).includes('Review and sign'))
   const withC = renderMenu(deckCtx({room: deckRoom({links: {pay: null, contract: 'https://sign.example.com/a'}})}))
   check('links: a web contract link is drawn as Review and sign, with Waiting for signature beside it', text(withC).includes('Review and sign') && text(withC).includes('Waiting for signature') && /data-contract="waiting"/.test(withC) && withC.includes('https://sign.example.com/a') && !text(withC).includes('Pay'))
+  check('links: Waiting for signature is not drawn in the gray dim style (no gray text)', !/class="dim"[^>]*>Waiting/.test(withC))
   const signed = renderMenu(deckCtx({room: deckRoom({links: {pay: null, contract: 'https://sign.example.com/a', contractSigned: 'Dec 17'}})}))
   check('links: once signed it says Signed with the date and no link to sign', text(signed).includes('Signed Dec 17') && /data-contract="signed"/.test(signed) && !signed.includes('sign.example.com') && !text(signed).includes('Review and sign'))
   const none = renderMenu(deckCtx({room: deckRoom({timeline: null, links: {pay: null, contract: null}})}))

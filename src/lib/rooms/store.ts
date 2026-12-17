@@ -213,10 +213,11 @@ export async function setContractUrl(db: D1Like, personId: number, url: string |
 
 /** Chris taps Mark signed (or Undo). Level 1: nothing is checked with Adobe; the date is his word. */
 export async function setContractSigned(db: D1Like, personId: number, signed: boolean, now: string): Promise<void> {
-  const p = await db.prepare('SELECT contract_url FROM room_people WHERE id = ?').bind(personId).first<{contract_url: string | null}>();
-  if (!p) fail('no such person');
-  if (signed && !p!.contract_url) fail('Add a contract link first.');
-  await db.prepare('UPDATE room_people SET contract_signed_at = ? WHERE id = ?').bind(signed ? now : null, personId).run();
+  // one statement, so a link cleared at the same moment cannot leave a signed date with no link
+  const r = await db.prepare(`UPDATE room_people SET contract_signed_at = ? WHERE id = ?${signed ? ' AND contract_url IS NOT NULL' : ''}`).bind(signed ? now : null, personId).run();
+  if (r.meta?.changes) return;
+  if (!(await db.prepare('SELECT id FROM room_people WHERE id = ?').bind(personId).first())) fail('no such person');
+  fail('Add a contract link first.');
 }
 
 /** The unrevoked person of this room with this email (any case), never Chris's preview person. */

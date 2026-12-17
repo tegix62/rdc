@@ -143,7 +143,7 @@ export function renderLinks(ctx: Ctx): string {
   // Chris marked it signed: say so, with the day, and stop offering the link. Otherwise the link, worded as the next step.
   const contractLi = signed
     ? `<li data-contract="signed">${L(ctx, 'contractSigned', {date: signed})}</li>`
-    : contract ? `<li data-contract="waiting"><a href="${esc(contract)}" target="_blank" rel="noopener">${L(ctx, 'contractSign')}</a> <span class="dim">${L(ctx, 'contractWaiting')}</span></li>` : '';
+    : contract ? `<li data-contract="waiting"><a href="${esc(contract)}" target="_blank" rel="noopener">${L(ctx, 'contractSign')}</a> <span>${L(ctx, 'contractWaiting')}</span></li>` : '';
   return `<ul class="links">${contractLi}${pay ? a(pay, 'pay') : ''}</ul>`;
 }
 function scopeHtml(ctx: Ctx, hc: string) {

@@ -17,7 +17,7 @@ export type View = {
   files?: {number: number; caption: string | null; src: string | null}[];
   scope?: DeckRoom['scope'];
   timeline?: Timeline | null;
-  links?: {pay: string | null; contract: string | null};
+  links?: {pay: string | null; contract: string | null; contractSigned?: string | null};
   board?: {blocks: DeckRoom['board']; channelUrl: string | null; embed: boolean};
   ask?: {reviewUrl: string} | null;
   labels?: Ctx['labels'];

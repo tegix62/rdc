@@ -31,8 +31,15 @@ export interface RoomData {
   payDefault?: string | null;
   /** The viewing person's own contract link; absent for the preview and for anyone without one. */
   viewerContractUrl?: string | null;
+  /** When Chris marked the viewing person's contract signed (ISO); absent for the preview. */
+  viewerContractSignedAt?: string | null;
 }
 
+/** "Dec 17": the day Chris marked it signed. */
+const signedLabel = (iso: string | null | undefined) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'}) : null;
+};
 const webLink = (u: string | null | undefined) => (u && /^https?:\/\/[^\s]+$/i.test(u) ? u : null);
 
 export function roomView(data: RoomData, status: RoomStatus, today: string = new Date().toISOString().slice(0, 10)) {
@@ -128,7 +135,7 @@ export function roomView(data: RoomData, status: RoomStatus, today: string = new
     // The deck reaches a client only through a sent update, so scope, weeks and links wait for the first one.
     scope: sent ? {deliverables: room.scope_deliverables ?? null, revisions: room.scope_revisions ?? null, processLine: room.scope_process_line ?? null} : {deliverables: null, revisions: null, processLine: null},
     timeline: sent ? buildTimeline({start: room.project_start ?? null, today, phases: data.phases as any}) : null,
-    links: sent ? {pay: webLink(room.pay_url || data.payDefault), contract: webLink(data.viewerContractUrl)} : {pay: null, contract: null},
+    links: sent ? {pay: webLink(room.pay_url || data.payDefault), contract: webLink(data.viewerContractUrl), contractSigned: signedLabel(data.viewerContractSignedAt)} : {pay: null, contract: null, contractSigned: null},
     notes: data.notes.map((n) => ({
       id: n.id,
       kind: n.kind,

@@ -72,6 +72,9 @@ export const DEFAULT_LABELS = Object.freeze({
   pastPlan: 'A little past the plan',
   finishedEarly: 'Finished early',
   contract: 'Contract',
+  contractSign: 'Review and sign',
+  contractWaiting: 'Waiting for signature',
+  contractSigned: 'Signed {date}',
   pay: 'Pay',
   youGet: 'You get',
   rounds: 'Rounds',
@@ -127,7 +130,7 @@ export function validateLabels(json: string): string {
 }
 
 /** "Step {n} of {total}" + {n: 2, total: 7} -> "Step 2 of 7". Unknown names stay as written. */
-export function fillLabel(text: string, vars: Record<string, number>): string {
+export function fillLabel(text: string, vars: Record<string, number | string>): string {
   return text.replace(/\{(\w+)\}/g, (m, name) => (Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : m));
 }
 

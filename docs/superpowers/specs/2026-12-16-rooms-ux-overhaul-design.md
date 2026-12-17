@@ -160,6 +160,8 @@ stays available without dragging: previous/next page, the same buttons, and an A
 earlier/later); touch drag is optional. NOT mocked: Reshape when a dealt page is taken over
 by hand, the "only one layout" message, Wide pages on phone.
 
+BUILT (slice 13, per-block looks on the phone): in the Phone format (phone and desktop) a "Block looks on the phone" panel (`PhoneLooks.tsx`) lets Chris pick how the cover (white, ink, either with the stage as the title), the sketches (grid, cluster, gather, gather with a lead, browse), the mood board (grid, cluster) and What happens next (white, ink) look, or leave a block on Dealt. The choice is saved as `layout.phoneLooks` (validated in `deckData.ts`), applied after the deal in `phoneOrder` so every other block keeps the look it was dealt, survives Shuffle all layouts, and is what the client's phone shows. Browse is the Sets choice, never a look: with Sets: browse on, the sketches row says so and the looks leave the set alone (the client's browse bar depends on it). Not carried to NEW updates (a new update starts on Dealt), nor by Save as setup or Use this layout for future updates. Decisions: a panel of buttons under the toolbar rather than tapping a block in the preview; no free resizing or reordering inside a set on the phone (those only make sense on the grid).
+
 ## 7. Sketches block (boards 10 to 12) and 200 sketches
 
 The block: drop zone (whole block takes a drop on desktop), numbered in filename order,

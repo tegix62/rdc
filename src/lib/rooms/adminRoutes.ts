@@ -306,7 +306,13 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         if (!(original instanceof File)) return json(400, {error: 'original file required'});
         if (!['sketch', 'image', 'file'].includes(item.kind)) return json(400, {error: 'only sketches, images and final files have an original'});
         const key = await putFile(bucket, item.room_id, 'o', original);
-        const {replaced} = await S.attachOriginal(db, item.id, key);
+        let replaced: string | null;
+        try {
+          ({replaced} = await S.attachOriginal(db, item.id, key));
+        } catch (e) {
+          await bucket.delete(key); // refused after the file went in: take it out again
+          return json(400, {error: e instanceof Error ? e.message : 'Could not attach that.'});
+        }
         if (replaced) await bucket.delete(replaced);
         return json(200, {ok: true});
       }

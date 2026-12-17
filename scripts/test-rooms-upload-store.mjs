@@ -54,4 +54,29 @@ const got = await S.getItem(db, later.id)
 check('attachOriginal sets the key and flag, naming the one it replaced', a1.replaced === null && a2.replaced === 'o/first' && got.original_key === 'o/second' && got.original_saved === 1)
 const loom = await S.addItem(db, A.r.id, {phaseId: A.ph, kind: 'loom', url: 'https://www.loom.com/share/abc'}, now)
 check('a loom has no original to attach', await throws(() => S.attachOriginal(db, loom.id, 'o/x'), /only sketches/))
+
+// review fixes
+{
+  const D = await mk('room-c')
+  const hh = await S.reserveNumbers(db, D.r.id, 'sketch', 2, now)
+  const one = await S.addItem(db, D.r.id, {phaseId: D.ph, kind: 'sketch', clientKey: 'c/1', originalLater: true, number: hh[0], uploadKey: 'again'}, now)
+  await S.deleteItem(db, one.id)
+  const hh2 = await S.reserveNumbers(db, D.r.id, 'sketch', 1, now)
+  const redo = await S.addItem(db, D.r.id, {phaseId: D.ph, kind: 'sketch', clientKey: 'c/2', originalLater: true, number: hh2[0], uploadKey: 'again'}, now)
+  check('a deleted item does not block its upload key', redo.id !== one.id && redo.upload_key === 'again' && !redo.replayed)
+  const before = (await db.prepare('SELECT next_number n FROM rooms WHERE id = ?').bind(D.r.id).first()).n
+  const holdsBefore = (await db.prepare('SELECT COUNT(*) c FROM room_number_holds WHERE room_id = ?').bind(D.r.id).first()).c
+  await S.reserveNumbers(db, D.r.id, 'sketch', 500, now)
+  const after = await db.prepare('SELECT next_number n FROM rooms WHERE id = ?').bind(D.r.id).first()
+  const holds = (await db.prepare('SELECT COUNT(*) c FROM room_number_holds WHERE room_id = ?').bind(D.r.id).first()).c
+  check('500 held numbers match the counter move exactly', after.n === before + 500 && holds === holdsBefore + 500)
+  const stmts = []
+  const spy = {prepare: (q) => db.prepare(q), batch: (b) => { stmts.push(b.length); return db.batch(b) }}
+  await S.reserveNumbers(spy, D.r.id, 'sketch', 40, now)
+  check('a reservation is one batch of two statements, however many numbers', stmts.join() === '2', stmts.join())
+  const it2 = await S.addItem(db, D.r.id, {phaseId: D.ph, kind: 'sketch', clientKey: 'c/3', originalLater: true}, now)
+  const c1 = await S.attachOriginal(db, it2.id, 'o/a')
+  const c2 = await S.attachOriginal(db, it2.id, 'o/b')
+  check('attach swaps from the key it read (the replaced key is the one before)', c1.replaced === null && c2.replaced === 'o/a')
+}
 done()

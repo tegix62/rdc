@@ -369,13 +369,19 @@ export async function reserveNumbers(db: D1Like, roomId: number, kind: 'sketch' 
   if (!['sketch', 'image', 'file'].includes(kind)) fail(`invalid kind: ${kind}`);
   if (!Number.isInteger(count) || count < 1 || count > 500) fail('count must be a whole number, 1 to 500');
   const counter = kind === 'sketch' ? 'next_number' : 'next_other_number';
-  // one transaction: move the counter on and note the holds, so two requests never share a number
-  const [upd] = await db.batch([
+  // ONE transaction (two statements, however many numbers): note the holds from the counter as it is, then move the counter on
+  const [, upd] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO room_number_holds (room_id, number, kind, created_at)
+         WITH RECURSIVE s(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM s WHERE i < ? - 1)
+         SELECT r.id, r.${counter} + s.i, ?, ? FROM rooms r, s WHERE r.id = ?`,
+      )
+      .bind(count, kind, now, roomId),
     db.prepare(`UPDATE rooms SET ${counter} = ${counter} + ? WHERE id = ? RETURNING ${counter} AS n`).bind(count, roomId),
   ]);
   const end = (upd.results![0] as {n: number}).n;
   const numbers = Array.from({length: count}, (_, i) => end - count + i);
-  await db.batch(numbers.map((n) => db.prepare('INSERT INTO room_number_holds (room_id, number, kind, created_at) VALUES (?, ?, ?, ?)').bind(roomId, n, kind, now)));
   return numbers;
 }
 
@@ -437,15 +443,21 @@ export async function addItem(
 
 /** The full original arrives after the small copy. Returns the key it replaced, so the caller can delete that object. */
 export async function attachOriginal(db: D1Like, itemId: number, originalKey: string): Promise<{replaced: string | null}> {
-  const it = await getItem(db, itemId);
-  if (!it || it.deleted) fail('no such item');
-  if (!['sketch', 'image', 'file'].includes(it!.kind)) fail('only sketches, images and final files have an original');
-  await db.prepare('UPDATE room_items SET original_key = ?, original_saved = 1 WHERE id = ?').bind(originalKey, itemId).run();
-  return {replaced: (it!.original_key as string | null) ?? null};
+  // compare-and-set on the key we read, so two attaches at once each learn which key they replaced
+  for (let tries = 0; tries < 5; tries++) {
+    const it = await getItem(db, itemId);
+    if (!it || it.deleted) fail('no such item');
+    if (!['sketch', 'image', 'file'].includes(it!.kind)) fail('only sketches, images and final files have an original');
+    const old = (it!.original_key as string | null) ?? null;
+    const done = await db.prepare('UPDATE room_items SET original_key = ?, original_saved = 1 WHERE id = ? AND deleted = 0 AND original_key IS ? RETURNING id').bind(originalKey, itemId, old).first();
+    if (done) return {replaced: old};
+  }
+  return fail('that original is being changed right now, try again');
 }
 
 export const deleteItem = (db: D1Like, itemId: number) =>
-  db.prepare('UPDATE room_items SET deleted = 1 WHERE id = ?').bind(itemId).run();
+  // the upload key goes too: the same file may be sent into this room again
+  db.prepare('UPDATE room_items SET deleted = 1, upload_key = NULL WHERE id = ?').bind(itemId).run();
 export const replaceClientKey = (db: D1Like, itemId: number, clientKey: string) =>
   db.prepare('UPDATE room_items SET client_key = ? WHERE id = ?').bind(clientKey, itemId).run();
 export const listItems = async (db: D1Like, roomId: number) =>

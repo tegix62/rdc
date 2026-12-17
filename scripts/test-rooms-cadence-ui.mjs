@@ -64,6 +64,10 @@ await field.fill('0')
 await field.blur()
 await D2.page.waitForTimeout(900)
 check('a bad number is refused and the room keeps its cadence', (await D2.call('/rooms')).find((r) => r.slug === 'sample-co').cadence_days === 7)
+await field.fill('weekly')
+await field.blur()
+await D2.page.waitForTimeout(900)
+check('and so is a word: typing text never erases the schedule', (await D2.call('/rooms')).find((r) => r.slug === 'sample-co').cadence_days === 7)
 await D2.page.close()
 
 // the Weekly kit starts with a weekly cadence

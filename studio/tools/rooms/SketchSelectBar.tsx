@@ -29,6 +29,7 @@ export function SketchSelectBar({count, sent, onSelectText, onSelectAll, onClear
       <input aria-label={name} value={value} inputMode={extra.inputMode} placeholder={extra.hint} onChange={(e) => set(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') extra.submit() }} style={{...input, width: '100%'}} />
     </label>
   )
+  const go = () => { if (jump.trim()) setMiss(!onJump(Number(jump.trim()))) }
   const posNum = Number(pos.trim())
   return (
     <div data-select-bar style={{background: COLOR.gray, padding: 12, display: 'flex', flexDirection: 'column', gap: 12, color: COLOR.ink, fontFamily: FONT.body}}>
@@ -40,8 +41,8 @@ export function SketchSelectBar({count, sent, onSelectText, onSelectAll, onClear
         {count > 0 && <RButton onClick={onClear} style={{minHeight: 44}}>{T.clear}</RButton>}
       </div>
       <div style={row}>
-        {field(T.jump, jump, (v) => { setJump(v); setMiss(false) }, {width: 140, inputMode: 'numeric', submit: () => setMiss(!onJump(Number(jump.trim())))})}
-        <RButton onClick={() => setMiss(!onJump(Number(jump.trim())))} style={{minHeight: 44}}>{T.go}</RButton>
+        {field(T.jump, jump, (v) => { setJump(v); setMiss(false) }, {width: 140, inputMode: 'numeric', submit: go})}
+        <RButton onClick={go} style={{minHeight: 44}}>{T.go}</RButton>
         {miss && <span role="status" style={{fontSize: 15, alignSelf: 'center'}}>{T.noMatch}</span>}
       </div>
       {count > 0 && (

@@ -67,7 +67,7 @@ export function NewRoomForm({api, onCreated, onFail, onCancel}: {api: Api; onCre
         if (contract.trim()) await api(`/people/${who.person.id}`, {method: 'PATCH', json: {contractUrl: contract.trim()}})
         if (copy) {
           linkOut(who.link)
-          try { await copied; notice = N.copied.replace('{name}', company.trim()) } catch { notice = N.copyFailed }
+          try { await copied; notice = N.copied.replace('{name}', personName.trim() || company.trim()) } catch { notice = N.copyFailed }
         }
       }
     } catch (e) {

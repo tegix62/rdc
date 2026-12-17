@@ -141,6 +141,8 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
   const reorderTo = async (next: number[]) => {
     try {
       await env.api(`/updates/${updateId}/items/order`, {method: 'POST', json: {itemIds: next}})
+      env.forgetPictures?.()
+      setFound(null)
       await onChanged()
     } catch (e) { env.onFail(e) }
   }
@@ -157,7 +159,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
       for (const id of ids) await env.api(`/items/${id}`, {method: 'DELETE'})
       setPicked(new Set())
       await onChanged()
-    } catch (e) { env.onFail(e); await onChanged() }
+    } catch (e) { env.onFail(e); await onChanged() } // what was already removed drops out of the selection with the list
   }
   const jumpTo = (n: number) => {
     const tile = list.find((i) => i.number === n)
@@ -175,6 +177,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
     ids.splice(to, 0, dragging)
     try {
       await env.api(`/updates/${updateId}/items/order`, {method: 'POST', json: {itemIds: ids}})
+      env.forgetPictures?.()
       await onChanged()
     } catch (e) { env.onFail(e) }
   }
@@ -192,8 +195,8 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
         before={sent ? confirmLive : undefined} onDone={async (added) => { await onChanged(); if (added.length) await onAdded?.() }} />
       {list.length > 0 && (
         <>
-          <div><RButton data-select-toggle aria-pressed={selecting} onClick={() => { setSelecting(!selecting); if (selecting) setPicked(new Set()) }} style={{minHeight: 44}}>{selecting ? COPY.sketchTools.done : COPY.sketchTools.select}</RButton></div>
-          {selecting && <SketchSelectBar count={picked.size} sent={sent} onSelectText={selectText} onSelectAll={() => setPicked(new Set(order))} onClear={() => setPicked(new Set())}
+          <div><RButton data-select-toggle aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setFound(null); if (selecting) setPicked(new Set()) }} style={{minHeight: 44}}>{selecting ? COPY.sketchTools.done : COPY.sketchTools.select}</RButton></div>
+          {selecting && <SketchSelectBar count={pickedIds().length} sent={sent} onSelectText={selectText} onSelectAll={() => setPicked(new Set(order))} onClear={() => setPicked(new Set())}
             onMove={(to) => reorderTo(moveTo(order, pickedIds(), to))} onReverse={() => reorderTo(reverseSelected(order, pickedIds()))} onRemove={removeSelected} onJump={jumpTo} />}
           <div data-sketch-grid style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(64px, 1fr))', gap: 6}}>
             {list.map((i) => (
@@ -206,12 +209,12 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
                 {i.originalSaved === false && <span data-original-waiting style={{position: 'absolute', left: 0, top: 0, right: 0, background: '#fff', color: '#1a1a1a', border: '1px solid #1a1a1a', fontFamily: "'Inter Tight', system-ui, sans-serif", fontWeight: 600, fontSize: 11, lineHeight: 1.2, padding: '2px 4px'}}>{COPY.upload.waitingTag}</span>}
                 <Flex align="center" style={{position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(255,255,255,.9)'}}>
                   <Box flex={1} paddingX={1}><Text size={0} weight="semibold">{i.number}</Text></Box>
-                  <Button fontSize={0} padding={1} mode="bleed" text="×" aria-label={`Remove sketch ${i.number}`} onClick={() => remove(i)} />
+                  <Button fontSize={0} padding={1} mode="bleed" text="×" aria-label={`Remove sketch ${i.number}`} onClick={(e) => { e.stopPropagation(); remove(i) }} />
                 </Flex>
               </div>
             ))}
           </div>
-          <Text size={0} muted>{sent ? 'Sent: the client has seen these numbers, so their order stays.' : 'Drag to change the order; the numbers follow.'}</Text>
+          <Text size={0} muted>{sent ? 'Sent: the client has seen these numbers, so their order stays.' : selecting ? 'Tap sketches to select them.' : 'Drag to change the order; the numbers follow.'}</Text>
         </>
       )}
     </Stack>

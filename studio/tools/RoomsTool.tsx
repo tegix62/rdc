@@ -193,6 +193,7 @@ function RoomsTool() {
   const [notice, setNotice] = useState<string | null>(null)
   const [scopeFor, setScopeFor] = useState<{room: Record<string, any> & {id: number}; text: string} | null>(null)
   const [roomNonce, setRoomNonce] = useState(0)
+  useEffect(() => { setScopeFor((s) => (s && s.room.id !== selected ? null : s)) }, [selected])
   const [signedOut, setSignedOut] = useState(false)
   const [creating, setCreating] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -289,13 +290,16 @@ function RoomsTool() {
 
 /** What the room screen needs from this tool: its calls, its in-page questions, and a way to show a room's pictures. */
 const blobs = new Map<string, Promise<string>>()
+/** Pictures are served by sketch number, and a reorder hands the numbers out again, so a room's cached pictures carry an epoch that a reorder bumps. */
+const epochs = new Map<number, number>()
 const composerEnv = (roomId: number, onFail: (e: unknown) => void): Env => ({
   api,
   sure,
   ask: (title, initial) => ask(title, initial),
   onFail,
+  forgetPictures: () => { epochs.set(roomId, (epochs.get(roomId) ?? 0) + 1) },
   blob: (path) => {
-    const key = `${roomId}${path}`
+    const key = `${roomId}:${epochs.get(roomId) ?? 0}${path}`
     if (!blobs.has(key)) {
       blobs.set(key, fetch(`${API}/rooms/${roomId}${path}`, {credentials: 'include'}).then(async (r) => {
         if (!r.ok) throw new Error('No such file.')

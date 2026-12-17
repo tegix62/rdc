@@ -94,5 +94,7 @@ check('a loom has no original to attach', await throws(() => S.attachOriginal(db
   const after = (await db.prepare('SELECT id, number FROM room_items WHERE update_id = ? ORDER BY number').bind(u.id).all()).results
   check('reordering 200 sketches gives the same numbers in the new order', after.map((r) => r.id).join() === want.join() && after.map((r) => r.number).join() === before.map((r) => r.number).join())
   check('and takes two statements, not four hundred', sizes.join() === '2', sizes.join())
+  const empty = await S.createUpdate(db, R.r.id, {}, now)
+  check('an update with no sketches takes an empty order and does nothing', await (async () => { try { await S.reorderUpdateItems(db, empty.id, []); return true } catch { return false } })())
 }
 done()

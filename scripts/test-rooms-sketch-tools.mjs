@@ -69,17 +69,29 @@ const four = ids.slice(4, 8)
 await bar.getByRole('button', {name: 'Move to front'}).click()
 await page.waitForTimeout(900)
 let now = await items(S)
+// the pictures follow the sketches: each tile shows what the server serves for its own number
+const pixelOf = (url) => page.evaluate(async (u) => { const b = await (await fetch(u)).blob(); const bmp = await createImageBitmap(b); const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const x = c.getContext('2d'); x.drawImage(bmp, 0, 0); return Array.from(x.getImageData(4, 4, 1, 1).data).join() }, url)
+const tilePicturesMatch = async (numbers) => {
+  for (const n of numbers) {
+    const tileSrc = await page.locator(`[data-sketch][data-number="${n}"] img`).getAttribute('src')
+    const served = await page.evaluate(async ([A, roomId, n]) => URL.createObjectURL(await (await fetch(`${A}/rooms/${roomId}/files/${n}`)).blob()), [A, S.hm.id, n])
+    if ((await pixelOf(tileSrc)) !== (await pixelOf(served))) return false
+  }
+  return true
+}
 check('Move to front puts the four first, in their own order, with the same numbers', now.slice(0, 4).map((i) => i.id).join() === four.join() && now.map((i) => i.number).join() === base.map((i) => i.number).join())
+await page.waitForTimeout(500)
+check('after Move to front every tile shows the picture for its own number, not the one that used to sit there', await tilePicturesMatch([first, first + 1, first + 2, first + 3, first + 9]))
 check('the selection survives the move', (await selected(page)) === 4)
 await bar.getByRole('button', {name: 'Move to end'}).click()
 await page.waitForTimeout(900)
 now = await items(S)
 check('Move to end', now.slice(-4).map((i) => i.id).join() === four.join())
-await bar.getByLabel('Move to position').fill('10')
+await bar.getByLabel('Move to place').fill('10')
 await bar.getByRole('button', {name: 'Move', exact: true}).click()
 await page.waitForTimeout(900)
 now = await items(S)
-check('Move to position 10 starts them there', now.slice(9, 13).map((i) => i.id).join() === four.join())
+check('Move to place 10 starts them there', now.slice(9, 13).map((i) => i.id).join() === four.join())
 await bar.getByRole('button', {name: 'Reverse selected'}).click()
 await page.waitForTimeout(900)
 now = await items(S)
@@ -87,6 +99,10 @@ check('Reverse swaps the selected end for end', now.slice(9, 13).map((i) => i.id
 await bar.getByRole('button', {name: 'Clear', exact: true}).click()
 check('Clear unselects everything and the move buttons go', (await selected(page)) === 0 && (await bar.getByRole('button', {name: 'Move to front'}).count()) === 0)
 
+await page.locator(`[data-sketch][data-number="${first + 12}"] button[aria-label^="Remove sketch"]`).click()
+await page.getByRole('button', {name: 'Cancel'}).click()
+await page.waitForTimeout(300)
+check('tapping a tile\'s x in select mode does not also toggle it', (await selected(page)) === 0)
 await bar.getByLabel('Jump to sketch').fill(String(first + 25))
 await bar.getByRole('button', {name: 'Go', exact: true}).click()
 await page.waitForTimeout(500)

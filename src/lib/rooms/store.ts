@@ -124,6 +124,7 @@ export async function updateRoom(db: D1Like, id: number, patch: Partial<RoomEdit
   if ('arena_channel' in patch) patch = {...patch, arena_channel: cleanChannel(patch.arena_channel)};
   if ('cadence_days' in patch) {
     const v = patch.cadence_days;
+    if (v !== null && typeof v !== 'number' && typeof v !== 'string') fail('Update every must be a whole number of days, 1 to 90.');
     const n = v === null || v === '' ? null : Number(v);
     if (n !== null && !(Number.isInteger(n) && n >= 1 && n <= 90)) fail('Update every must be a whole number of days, 1 to 90.');
     patch = {...patch, cadence_days: n};
@@ -856,6 +857,7 @@ export async function reorderUpdateItems(db: D1Like, updateId: number, itemIds: 
   const ids = new Set(rows.map((r) => r.id));
   if (itemIds.length !== rows.length || new Set(itemIds).size !== itemIds.length || !itemIds.every((i) => ids.has(i))) fail("the order must name each of this update's sketches once");
   const nums = rows.map((r) => r.number);
+  if (!itemIds.length) return; // nothing to put in order
   // Through negative numbers first, so UNIQUE(room_id, number) never sees two items with one number. Two statements however many
   // sketches there are (D1 limits a call's statements and a statement's bound values): the ids and numbers are whole numbers
   // taken from the database rows above, so they go into the SQL as written.

@@ -4,7 +4,7 @@
   re-flow by themselves), Lock keeps a page's seed through Deal. Pure: the
   Rooms tool saves the result as the update's layout_json.
 */
-import type {Layout} from '../deckData.ts';
+import type {Layout, PhoneLooks} from '../deckData.ts';
 import type {HandPage} from './types.ts';
 import {seedFor} from './grid.ts';
 import type {DeckUpdate} from './types.ts';
@@ -29,7 +29,16 @@ export function deal(l: Layout, rand: Rand): Layout {
   if (seed === l.seed) seed = (seed + 1) >>> 0;
   let phoneSeed = rand() >>> 0 || 1;
   if (phoneSeed === l.phoneSeed) phoneSeed = (phoneSeed + 1) >>> 0 || 1;
-  return {seed, pages, locks: [...l.locks], phoneSeed, loose: 1 as const, ...(l.hand ? {hand: l.hand} : {})};
+  return {seed, pages, locks: [...l.locks], phoneSeed, loose: 1 as const, ...(l.phoneLooks ? {phoneLooks: l.phoneLooks} : {}), ...(l.hand ? {hand: l.hand} : {})};
+}
+
+/** Choose how one block looks on the phone (null: back to what the dealer picks). Shuffle all layouts keeps what is chosen. */
+export function setPhoneLook(l: Layout, block: keyof PhoneLooks, look: number | null): Layout {
+  const looks: PhoneLooks = {...(l.phoneLooks ?? {})};
+  if (look == null) delete looks[block];
+  else looks[block] = look;
+  const {phoneLooks: _drop, ...rest} = l;
+  return Object.keys(looks).length ? {...rest, phoneLooks: looks} : rest;
 }
 
 export function reshape(l: Layout, key: string, rand: Rand): Layout {

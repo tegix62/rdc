@@ -21,7 +21,7 @@ import {compose, composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx, type View} from '../../../src/lib/rooms/deck/fromView'
 import {afterFor, takeOver} from '../../../src/lib/rooms/deck/hand'
 import {renderPages} from '../../../src/lib/rooms/deck/render'
-import {deal, giveBackPage, isDealtKey, layoutOf, newHandKey, reshape, setHandPage, takeOverPage, toggleLock} from '../../../src/lib/rooms/deck/steer'
+import {setPhoneLook, deal, giveBackPage, isDealtKey, layoutOf, newHandKey, reshape, setHandPage, takeOverPage, toggleLock} from '../../../src/lib/rooms/deck/steer'
 import {movePage, pageBlockIds} from '../../../src/lib/rooms/deck/movePage'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import type {DeckSettings, Layout} from '../../../src/lib/rooms/deckData'
@@ -30,6 +30,7 @@ import {PhoneBlockList} from './PhoneBlockList'
 import {PhoneLayoutBar} from './PhoneLayoutBar'
 import {BrowseHint} from './BrowseHint'
 import {PhonePageBar} from './PhonePageBar'
+import {PhoneLooks, type LookKind} from './PhoneLooks'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
 import {RButton, R_CSS} from './ui/RButton'
@@ -594,6 +595,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
               onShuffle={() => steer(deal(layout, rand))} />
           )}
         </Flex>
+        {phone && (
+          <PhoneLooks looks={layout.phoneLooks ?? {}} onLook={(kind, look) => steer(setPhoneLook(layout, kind, look))}
+            kinds={['cover', ...(sketches.length ? ['set'] : []), ...(blocks.some((b) => b.type === 'board') && picksOf.length ? ['board'] : []), ...(blocks.some((b) => b.type === 'next') && d.next.trim() ? ['next'] : [])] as LookKind[]} />
+        )}
         <BrowseHint count={sketches.length} inside={me.settings.inside} onUse={() => commit({settings: {...d.settings, inside: 'browse'}})} />
         {narrow && !phone && cur && (
           <Box padding={2} style={{background: '#fff'}}>

@@ -21,6 +21,17 @@ export function chunk15<T>(xs: T[]): T[][] {
 }
 
 export function phoneOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout: Layout | null, opts: {last?: boolean} = {}): Block[] {
+  const out = dealtOrder(u, room, settings, layout, opts);
+  const looks = layout?.phoneLooks;
+  if (!looks) return out;
+  // The looks Chris chose replace the dealt ones AFTER the deal, so every other block keeps the look it was dealt.
+  return out.map((b) => {
+    const v = b.kind === 'cover' ? looks.cover : b.kind === 'set' ? (b.ref === 'board' ? looks.board : looks.set) : b.kind === 'next' ? looks.next : undefined;
+    return v === undefined ? b : {...b, variant: v};
+  });
+}
+
+function dealtOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout: Layout | null, opts: {last?: boolean} = {}): Block[] {
   const last = opts.last ?? true;
   const r = rng(layout ? layout.phoneSeed || 1 : seedFor(null, u.number, `p${u.number}`));
   const out: Block[] = [];

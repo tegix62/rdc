@@ -48,6 +48,9 @@ export function memoryStore(): QueueStore {
   return {put: async (r) => { m.set(r.id, r) }, all: async () => [...m.values()], remove: async (id) => { m.delete(id) }}
 }
 
+// one memory store for the whole visit, so the panel and the return banner see the same batches
+const fallback = memoryStore()
+
 /** The device store when it works (proved with a probe record), else memory. */
 export async function safeStore(): Promise<{store: QueueStore; durable: boolean}> {
   try {
@@ -57,7 +60,7 @@ export async function safeStore(): Promise<{store: QueueStore; durable: boolean}
     await s.remove(probe.id)
     return {store: s, durable: true}
   } catch {
-    return {store: memoryStore(), durable: false}
+    return {store: fallback, durable: false}
   }
 }
 

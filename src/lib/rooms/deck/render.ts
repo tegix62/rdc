@@ -15,6 +15,7 @@ import {phoneRows} from './gatherSet.ts';
 import {compose, coverWords, decisionItems, noteParts, tilesFor, wordParts} from './compose.ts';
 import {labelsFor, wordsOnCover, type BlockType} from './blocks.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
+import {HALF_KINDS} from './steer.ts';
 import {BROWSE_PAGE, browseRanges, rangeLabel as rangeText} from './browse.ts';
 import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
 
@@ -394,8 +395,18 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean, mark = false) {
   const tiles = tilesFor(u, ctx.room);
   const blocks = phoneOrder(u, ctx.room, u.settings, u.layout, {last});
   const asPhase = !!blocks[0] && (blocks[0].variant & 2) === 2;
+  // half width: runs of blocks Chris set to half go two by two; one left over stays full
+  const halfSet = new Set(u.layout?.phoneHalf ?? []);
+  const half = new Array(blocks.length).fill(false);
+  for (let i = 0; i < blocks.length;) {
+    if (!(blocks[i].id && halfSet.has(blocks[i].id!) && HALF_KINDS.includes(blocks[i].kind as never))) { i++; continue; }
+    let j = i;
+    while (j < blocks.length && blocks[j].id && halfSet.has(blocks[j].id!) && HALF_KINDS.includes(blocks[j].kind as never)) j++;
+    for (let k = i; k + 1 < j; k += 2) half[k] = half[k + 1] = true;
+    i = j;
+  }
   let h = `<section class="prep" id="u${u.number}">`;
-  for (const b of blocks) {
+  for (const [bi, b] of blocks.entries()) {
     const start = h.length;
     switch (b.kind) {
       case 'cover': {
@@ -456,6 +467,7 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean, mark = false) {
         h += `<p class="pend">${L(ctx, 'endOf', {n: u.number})}</p>`;
         break;
     }
+    if (half[bi] && h.length > start) h = h.slice(0, start) + h.slice(start).replace('class="c6', 'class="half c3');
     // the Studio's preview marks each block so a touch can find it; contents keeps the grid as it was (the client's copy has no marks)
     if (mark && b.id && h.length > start) h = `${h.slice(0, start)}<div style="display:contents" data-pblock="${esc(b.id)}">${h.slice(start)}</div>`;
   }

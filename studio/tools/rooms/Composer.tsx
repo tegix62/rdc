@@ -22,7 +22,7 @@ import {previewCtx, type View} from '../../../src/lib/rooms/deck/fromView'
 import {afterFor, takeOver} from '../../../src/lib/rooms/deck/hand'
 import {setDeckLattice} from '../../../src/lib/rooms/deck/grid'
 import {renderPages} from '../../../src/lib/rooms/deck/render'
-import {setPhoneLook, deal, giveBackPage, isDealtKey, layoutOf, newHandKey, reshape, setHandPage, takeOverPage, toggleLock} from '../../../src/lib/rooms/deck/steer'
+import {setPhoneLook, setPhoneHalf, HALF_KINDS, deal, giveBackPage, isDealtKey, layoutOf, newHandKey, reshape, setHandPage, takeOverPage, toggleLock} from '../../../src/lib/rooms/deck/steer'
 import {movePage, pageBlockIds} from '../../../src/lib/rooms/deck/movePage'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import type {DeckSettings, Layout} from '../../../src/lib/rooms/deckData'
@@ -33,6 +33,7 @@ import {BrowseHint} from './BrowseHint'
 import {PhonePageBar} from './PhonePageBar'
 import {PhoneLooks, type LookKind} from './PhoneLooks'
 import {PhoneBlockBar} from './PhoneBlockBar'
+import {LayoutMachine} from './LayoutMachine'
 import {gridChange, gridValue, useCustomLattices} from './customLattices'
 import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
 import {ArrangeSheet} from './ArrangeSheet'
@@ -119,6 +120,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   /** the block touched in the phone preview */
   const [pSel, setPSel] = useState<string | null>(null)
   const customs = useCustomLattices()
+  const [machine, setMachine] = useState(false)
   const [lines, setLines] = useState(false)
   const [picks, setPicks] = useState(0)
   const [busy, setBusy] = useState('')
@@ -439,6 +441,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const name = (id: string) => { const b = blocks.find((x) => x.id === id); return b ? blockLabel(b) : '' }
   const curHand = cur?.hand ? layout.hand?.[cur.hand] : undefined
   const locked = !!cur && layout.locks.includes(cur.key)
+  const canRoll = !!cur && isDealtKey(cur.key) && !curHand && !locked
   // Try another layout: keep dealing until the page really looks different; a page with one piece may have only one way
   /** open a block's editor in the form, scroll to it and flash it */
   const focusBlock = (id: string) => {
@@ -586,6 +589,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             onChange={(f) => { setArrange(false); if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)) } }}
           />
           {!phone && fmt === 'standard' && <Text size={0} muted>Same layout on taller rows. Edits here and on 16:9 are the same.</Text>}
+          {!phone && <Button data-machine-open fontSize={1} padding={2} mode={machine ? 'default' : 'ghost'} text={COPY.machine.open} aria-pressed={machine} disabled={!canRoll} title={canRoll ? 'Roll other layouts for this page' : COPY.machine.why} onClick={() => setMachine(!machine)} />}
           <Button fontSize={1} padding={2} mode={lines ? 'default' : 'ghost'} text="Lines" aria-pressed={lines} onClick={() => setLines(!lines)} />
           {!narrow && <Button data-wide fontSize={1} padding={2} mode={wide ? 'default' : 'ghost'} text={wide ? 'Show the form' : 'Wide pages'} aria-pressed={wide} title="Hide the form so the pages get the whole width: room for the grid" onClick={() => setWide(!wide)} />}
           <Box flex={1} />
@@ -621,6 +625,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           <PhoneBlockBar name={BLOCK_NAME[blocks.find((b) => b.id === pb.id)?.type ?? 'note']} kind={pbKind} looks={layout.phoneLooks ?? {}} browseOn={me.settings.inside === 'browse'}
             canEarlier={pbIdx > 1} canLater={pbIdx < phoneDrawn.length - 1 && pb.kind !== 'cover'}
             onEarlier={() => pbStep(-1)} onLater={() => pbStep(1)} onLook={(kind, look) => steer(setPhoneLook(layout, kind, look))}
+            half={(HALF_KINDS as readonly string[]).includes(pb.kind) ? !!layout.phoneHalf?.includes(pb.id!) : null} onHalf={(on) => steer(setPhoneHalf(layout, pb.id!, on))}
             onWords={() => focusBlock(pb.id!)} onDone={() => setPSel(null)} />
         )}
         {phone && !pb && blocks.length > 0 && <Text size={1} style={{padding: '0 12px'}}>{COPY.phoneBlock.hint}</Text>}
@@ -657,6 +662,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Flex>
         )}
         <Box padding={2}>
+        {machine && canRoll && !phone && cur && (
+          <LayoutMachine cur={cur} layout={layout} me={me as DeckUpdate} ctx={ctx} fmt={fmt} last={ctx.updates[ctx.updates.length - 1]?.number === me.number} rand={rand} blob={env.blob} roomSlug={full.room.slug}
+            onTake={(seed) => { setOnlyOne(null); steer({...layout, pages: {...layout.pages, [cur.key]: seed}, locks: [...layout.locks], loose: 1}) }} onClose={() => setMachine(false)} />
+        )}
         <Preview ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onPhoneBlock={phone && blocks.length ? (id) => setPSel(id === pSel ? null : id) : undefined} phoneSel={phone ? pSel : null} />
         </Box>
         {arrangeOn && edit && (

@@ -118,6 +118,22 @@ check('Earlier puts it back', JSON.stringify(await order()) === JSON.stringify(b
 check('the bar and the preview have no sideways scroll', (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0)
 await page.locator('[data-pb="done"]').click()
 await page.waitForTimeout(400)
+// two notes to half width: side by side in the preview
+for (const id of ['nA', 'nB']) {
+  await frame.locator(`[data-pblock="${id}"] > *`).first().click({force: true})
+  await page.waitForTimeout(500)
+  await page.locator('[data-pb="half"]').click()
+  await page.waitForTimeout(1000)
+}
+const ra = await frame.locator('[data-pblock="nA"] > *').first().boundingBox()
+const rb = await frame.locator('[data-pblock="nB"] > *').first().boundingBox()
+check('two half width notes sit side by side on the phone', ra && rb && Math.abs(ra.y - rb.y) < 2 && rb.x > ra.x + ra.width - 2, JSON.stringify([ra, rb]))
+check('the half width choice is saved', (parse((await upd(d2.id)).layout_json, {}).phoneHalf || []).length === 2)
+await page.locator('[data-pb="full"]').click()
+await page.waitForTimeout(800)
+check('Full width puts one back', (parse((await upd(d2.id)).layout_json, {}).phoneHalf || []).length === 1)
+await page.locator('[data-pb="done"]').click()
+await page.waitForTimeout(400)
 check('Done closes the bar', (await page.locator('[data-phone-block-bar]').count()) === 0)
 
 // ---- desktop: drag a box on 3:2 with the pointer (the handles are drawn in 3:2's taller rows)

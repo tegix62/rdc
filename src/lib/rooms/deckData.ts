@@ -220,7 +220,7 @@ export type HandPage = {after: string | null; boxes: HandBox[]; free?: boolean};
 export type PhoneLooks = {cover?: number; set?: number; board?: number; next?: number};
 export const PHONE_LOOK_MAX: Record<keyof PhoneLooks, number> = {cover: 3, set: 3, board: 1, next: 1};
 
-export type Layout = {seed: number; pages: Record<string, number>; locks: string[]; phoneSeed: number; phoneLooks?: PhoneLooks; hand?: Record<string, HandPage>; /** Shuffle or Try another has been used: a piece alone on a page may sit left, right or centred */ loose?: 1};
+export type Layout = {seed: number; pages: Record<string, number>; locks: string[]; phoneSeed: number; phoneLooks?: PhoneLooks; /** blocks (by id) Chris set to half width on the phone: two in a row sit side by side */ phoneHalf?: string[]; hand?: Record<string, HandPage>; /** Shuffle or Try another has been used: a piece alone on a page may sit left, right or centred */ loose?: 1};
 
 const isSeed = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 2 ** 32;
 const PAGE_KEY = /^\d+:\d+$/;
@@ -280,7 +280,12 @@ function checkLayout(o: unknown): Layout {
       phoneLooks[k as keyof PhoneLooks] = v as number;
     }
   }
-  return {seed, pages: outPages, locks: [...locks], phoneSeed, ...(phoneLooks && Object.keys(phoneLooks).length ? {phoneLooks} : {}), ...(hand && Object.keys(hand).length ? {hand} : {}), ...(o.loose === 1 ? {loose: 1 as const} : {})};
+  let phoneHalf: string[] | undefined;
+  if (o.phoneHalf !== undefined) {
+    if (!Array.isArray(o.phoneHalf) || o.phoneHalf.length > 64 || o.phoneHalf.some((x: unknown) => typeof x !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(x))) throw new Error('Layout phoneHalf must be a list of block ids.');
+    phoneHalf = [...new Set(o.phoneHalf as string[])];
+  }
+  return {seed, pages: outPages, locks: [...locks], phoneSeed, ...(phoneLooks && Object.keys(phoneLooks).length ? {phoneLooks} : {}), ...(phoneHalf && phoneHalf.length ? {phoneHalf} : {}), ...(hand && Object.keys(hand).length ? {hand} : {}), ...(o.loose === 1 ? {loose: 1 as const} : {})};
 }
 
 /** null when absent or invalid: the dealer then starts from its own seed. */
@@ -290,8 +295,8 @@ export function parseLayout(json: string | null | undefined): Layout | null {
     return checkLayout(o);
   } catch {
     // a bad hand, or a bad look, must not take the dealt layout with it
-    if (isPlainObject(o) && ('hand' in o || 'phoneLooks' in o)) {
-      const {hand: _hand, phoneLooks: _looks, ...rest} = o;
+    if (isPlainObject(o) && ('hand' in o || 'phoneLooks' in o || 'phoneHalf' in o)) {
+      const {hand: _hand, phoneLooks: _looks, phoneHalf: _half, ...rest} = o;
       try { return checkLayout(rest); } catch { return null; }
     }
     return null;

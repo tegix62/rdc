@@ -132,6 +132,8 @@ html.room-locked { overflow: hidden; }
 .prep { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: calc(var(--u) * 2); row-gap: calc(var(--u) * 2); padding: calc(var(--u) * 2); }
 .prep > * { min-width: 0; }
 .ph .c6 { grid-column: span 6; } .ph .c4 { grid-column: span 4; } .ph .c3 { grid-column: span 3; } .ph .c2 { grid-column: span 2; }
+/* two short blocks side by side; on a very narrow screen they stack */
+@container (max-width: 300px) { .ph .half { grid-column: span 6; } }
 .ph .pcover { margin: calc(var(--u) * -2) calc(var(--u) * -2) 0; padding: calc(var(--u) * 2); min-height: calc(var(--u) * 34); display: flex; flex-direction: column; justify-content: space-between; gap: calc(var(--u) * 2); background: var(--color-navy); color: #fff; }
 .ph .pcover.ink { background: var(--color-ink); }
 .ph .pcover .dim { color: var(--dim-on-navy); }

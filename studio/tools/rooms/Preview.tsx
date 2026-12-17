@@ -175,7 +175,7 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
 }
 
 /** One iframe with the room's stylesheet, drawn with the given html; pictures behind the admin login are fetched as the Studio. */
-function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, draw, onKey, onPiece, onPhoneBlock}: {
+export function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, draw, onKey, onPiece, onPhoneBlock}: {
   data: 'preview' | 'rail'; title?: string; html: string; lines: boolean; blob: Props['blob']; roomSlug: string; css?: string; width: number | string
   draw?: (doc: Document) => void; onKey?: (e: KeyboardEvent) => void; onPiece?: (pieceKind: string, pageKey: string, blockId?: string) => void; onPhoneBlock?: (blockId: string) => void
 }) {

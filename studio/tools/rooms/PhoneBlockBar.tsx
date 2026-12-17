@@ -9,8 +9,11 @@ import {COLOR, FONT} from './ui/tokens'
 import {PhoneLooks, type LookKind} from './PhoneLooks'
 
 const K = COPY.phoneBlock
+const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
-export function PhoneBlockBar({name, kind, looks, browseOn, canEarlier, canLater, onEarlier, onLater, onLook, onWords, onDone}: {
+export function PhoneBlockBar({name, kind, looks, browseOn, canEarlier, canLater, onEarlier, onLater, onLook, onWords, onDone, half, onHalf}: {
+  /** null: this block has no width choice */
+  half?: boolean | null; onHalf?: (half: boolean) => void
   name: string; kind: LookKind | null; looks: Partial<Record<LookKind, number>>; browseOn?: boolean
   canEarlier: boolean; canLater: boolean; onEarlier: () => void; onLater: () => void
   onLook: (kind: LookKind, look: number | null) => void; onWords: () => void; onDone: () => void
@@ -25,6 +28,15 @@ export function PhoneBlockBar({name, kind, looks, browseOn, canEarlier, canLater
         <RButton data-pb="words" onClick={onWords} style={{minHeight: 44}}>{K.words}</RButton>
         <RButton data-pb="done" onClick={onDone} style={{minHeight: 44}}>{K.done}</RButton>
       </div>
+      {half != null && onHalf && (
+        <div role="group" aria-label="Width" style={{display: 'flex', flexDirection: 'column', gap: 6}}>
+          <div style={{display: 'flex', gap: 8}}>
+            <RButton data-pb="full" aria-pressed={!half} onClick={() => onHalf(false)} style={{minHeight: 44, ...(!half ? SELECTED : {})}}>{K.full}</RButton>
+            <RButton data-pb="half" aria-pressed={half} onClick={() => onHalf(true)} style={{minHeight: 44, ...(half ? SELECTED : {})}}>{K.half}</RButton>
+          </div>
+          <p style={{margin: 0, fontSize: 15, lineHeight: 1.4}}>{K.halfNote}</p>
+        </div>
+      )}
       {kind && <PhoneLooks kinds={[kind]} looks={looks} onLook={onLook} browseOn={browseOn} />}
     </div>
   )

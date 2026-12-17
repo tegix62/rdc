@@ -29,7 +29,7 @@ export function deal(l: Layout, rand: Rand): Layout {
   if (seed === l.seed) seed = (seed + 1) >>> 0;
   let phoneSeed = rand() >>> 0 || 1;
   if (phoneSeed === l.phoneSeed) phoneSeed = (phoneSeed + 1) >>> 0 || 1;
-  return {seed, pages, locks: [...l.locks], phoneSeed, loose: 1 as const, ...(l.phoneLooks ? {phoneLooks: l.phoneLooks} : {}), ...(l.hand ? {hand: l.hand} : {})};
+  return {seed, pages, locks: [...l.locks], phoneSeed, loose: 1 as const, ...(l.phoneLooks ? {phoneLooks: l.phoneLooks} : {}), ...(l.phoneHalf ? {phoneHalf: l.phoneHalf} : {}), ...(l.hand ? {hand: l.hand} : {})};
 }
 
 /** Choose how one block looks on the phone (null: back to what the dealer picks). Shuffle all layouts keeps what is chosen. */
@@ -39,6 +39,17 @@ export function setPhoneLook(l: Layout, block: keyof PhoneLooks, look: number | 
   else looks[block] = look;
   const {phoneLooks: _drop, ...rest} = l;
   return Object.keys(looks).length ? {...rest, phoneLooks: looks} : rest;
+}
+
+/** Blocks that may sit half width on the phone: the short ones (not the ones with forms or pictures). */
+export const HALF_KINDS = ['words', 'note', 'quote', 'next', 'progress', 'files'] as const;
+
+/** Set a block to half width on the phone (or back to full). Two half blocks in a row sit side by side. */
+export function setPhoneHalf(l: Layout, id: string, half: boolean): Layout {
+  const list = (l.phoneHalf ?? []).filter((x) => x !== id);
+  if (half) list.push(id);
+  const {phoneHalf: _drop, ...rest} = l;
+  return list.length ? {...rest, phoneHalf: list} : rest;
 }
 
 export function reshape(l: Layout, key: string, rand: Rand): Layout {

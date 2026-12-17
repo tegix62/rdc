@@ -47,4 +47,20 @@ check('its columns are the five of the lattice', LATTICES.custom.groups.length =
 check('hand pages snap to the lattice, not to Six', sharedFor('custom').id === 'five')
 const six = composeRoom(room(), [upd({...DEFAULT_DECK})])
 check('and Six is Six again afterwards', JSON.stringify(six.map((p) => p.lay.map((l) => l.R.x))) === JSON.stringify(composeRoom(room(), [upd({...DEFAULT_DECK})]).map((p) => p.lay.map((l) => l.R.x))))
+
+// ---- phone half width
+import {parseLayout} from '../src/lib/rooms/deckData.ts'
+import {setPhoneHalf, deal} from '../src/lib/rooms/deck/steer.ts'
+import {renderPhone} from '../src/lib/rooms/deck/render.ts'
+const base = {seed: 5, pages: {}, locks: [], phoneSeed: 3}
+check('a layout with half width blocks reads back', JSON.stringify(parseLayout(JSON.stringify({...base, phoneHalf: ['nA', 'nB']})).phoneHalf) === '["nA","nB"]')
+check('a bad half width list is dropped, the layout stays', parseLayout(JSON.stringify({...base, phoneHalf: [1, 2]})) !== null && !parseLayout(JSON.stringify({...base, phoneHalf: [1, 2]})).phoneHalf)
+check('setPhoneHalf adds and removes', setPhoneHalf(base, 'a', true).phoneHalf[0] === 'a' && !('phoneHalf' in setPhoneHalf(setPhoneHalf(base, 'a', true), 'a', false)))
+check('Shuffle all layouts keeps half width', deal(setPhoneHalf(base, 'a', true), () => 0.4).phoneHalf?.[0] === 'a')
+const blocks = [{id: 'c', type: 'cover'}, {id: 'nA', type: 'note', heading: 'One', text: 'First.'}, {id: 'nB', type: 'note', heading: 'Two', text: 'Second.'}, {id: 'nC', type: 'note', heading: 'Three', text: 'Third.'}]
+const phone = (half) => renderPhone(deckCtx({room: room(), updates: [update({number: 1, phase: 'Choosing a direction', words: ['x'], blocks, layout: {...base, ...(half ? {phoneHalf: half} : {})}})]}))
+check('without half width every block is full', !phone(null).includes('half c3'))
+check('two half blocks sit side by side', (phone(['nA', 'nB']).match(/class="half c3/g) || []).length === 2)
+check('three in a row: two pair, the third stays full', (phone(['nA', 'nB', 'nC']).match(/class="half c3/g) || []).length === 2)
+check('one half block alone stays full', !phone(['nA']).includes('half c3'))
 done()

@@ -97,7 +97,13 @@ await manage.getByRole('button', {name: /^People/}).click()
 await page.waitForTimeout(700)
 const peopleNames = (await full()).people.filter((p) => !p.revoked).map((p) => p.name)
 const sheetText = await page.locator('[data-phone-sheet]').innerText()
-check('People lists each active person with Copy link, New link and Revoke', peopleNames.every((n) => sheetText.includes(n)) && (await page.getByRole('button', {name: 'New link'}).count()) >= peopleNames.length && (await page.getByRole('button', {name: 'Revoke'}).count()) >= peopleNames.length)
+check('People lists each active person with Copy link, New link and Revoke', peopleNames.every((n) => sheetText.includes(n)) && (await page.getByRole('button', {name: 'Copy link', exact: true}).count()) >= peopleNames.length && (await page.getByRole('button', {name: 'New link'}).count()) >= peopleNames.length && (await page.getByRole('button', {name: 'Revoke'}).count()) >= peopleNames.length)
+await page.evaluate(() => { Object.defineProperty(navigator.clipboard, 'writeText', {configurable: true, value: async (t) => { window.__copied = t }}) })
+await page.getByRole('button', {name: 'Copy link', exact: true}).last().click()
+await page.waitForTimeout(1200)
+// without a link secret a copy is a new link and asks first (the existing rule): say yes
+if (await page.getByRole('button', {name: 'Make a new link'}).count()) { await page.getByRole('button', {name: 'Make a new link'}).click(); await page.waitForTimeout(1200) }
+check('Copy link on a person copies that person\'s own link', /^https?:\/\//.test(await page.evaluate(() => window.__copied || '')), await page.evaluate(() => String(window.__copied)))
 await page.locator('input[aria-label="Name"]').fill('Dana Ortiz')
 await page.getByRole('button', {name: 'Add person'}).click()
 await page.waitForTimeout(1200)
@@ -157,6 +163,31 @@ check('and shows the wording fields', (await set.locator('[data-settings-open] i
 check('no dot-like character in the settings rows', !DOTS.test(await set.locator('[data-settings-row]').allInnerTexts().then((a) => a.join(' '))))
 await page.locator('[data-phone-sheet] [data-sheet-back]').click()
 await manage.getByRole('button', {name: 'Done'}).click()
+await page.waitForTimeout(800)
+
+// ---- review fixes
+// Copy link in the header, with more than one active person, lets you choose: it opens People
+check('the room has two active people for this check', (await peopleCount()) >= 2)
+await head.getByRole('button', {name: 'Copy link'}).click()
+await page.waitForTimeout(700)
+check('Copy link in the header opens People when there is more than one person', (await page.locator('[data-phone-sheet] [data-sheet-title]').innerText()) === 'People')
+await page.locator('[data-phone-sheet] [data-sheet-back]').click()
+await manage.getByRole('button', {name: 'Done'}).click()
+await page.waitForTimeout(800)
+
+// text typed in the composer is saved even when Manage is opened without the field losing focus first (iOS often does not blur)
+await page.evaluate(() => scrollTo(0, 0))
+const rowWords = page.locator('[data-phone-blocks] [data-block][data-type="words"]')
+await rowWords.locator('[data-row-head]').click()
+const ta = rowWords.locator('textarea')
+await ta.fill('Typed just before Manage, never blurred.')
+await page.evaluate(() => { [...document.querySelectorAll('[data-phone-room-header] button')].find((b) => b.textContent === 'Manage').click() }) // a click that does not move focus
+await page.waitForTimeout(900)
+await manage.getByRole('button', {name: 'Done'}).click()
+await page.waitForTimeout(1200)
+await page.locator('[data-phone-blocks] [data-block][data-type="words"] [data-row-head]').click()
+const backWords = await page.locator('[data-phone-blocks] [data-block][data-type="words"] textarea').inputValue()
+check('Manage commits the field that was being typed in (it is there when you come back)', backWords.includes('Typed just before Manage'), backWords.slice(0, 80))
 await page.waitForTimeout(800)
 
 // ---- the desktop is untouched

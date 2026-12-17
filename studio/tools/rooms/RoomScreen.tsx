@@ -22,6 +22,9 @@ type UpdateRow = {id: number; number: number; status: 'draft' | 'published'; dat
 const SITE = 'https://rumeaudesign.co'
 const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '')
 
+/** A focused field commits on blur; blur it now, before something replaces the form (a tap on a button does not always blur it on iOS). */
+const blurActive = () => (document.activeElement as HTMLElement | null)?.blur?.()
+
 /** The draft with the highest number, else the sent update with the highest number. */
 export const landing = (ups: UpdateRow[]) => {
   const by = [...ups].sort((a, b) => b.number - a.number)
@@ -121,6 +124,7 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
           </Stack>
         </Card>
       )}
+      {narrow && copied && <Text size={1}>{COPY.room.copied} {copied}</Text>}
       {full.people.length === 0 && <Text size={1} muted>No one invited yet. Add a person to get their link.</Text>}
       {full.people.map((p) => (
         <Flex key={p.id} align="center" gap={3}>
@@ -128,6 +132,7 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
           <Text size={1} muted>{p.email || ''}</Text>
           <Text size={1} muted>{p.revoked ? 'revoked' : p.first_opened_at ? `opened ${day(p.first_opened_at)}` : 'hasn’t opened yet'}</Text>
           <Box flex={1} />
+          {narrow && !p.revoked && <Button fontSize={1} padding={1} mode="bleed" text="Copy link" onClick={() => copyFor(p)} />}
           {!p.revoked && <Button fontSize={1} padding={1} mode="bleed" text="New link" title="Replace their link; the old one stops working" onClick={() => copyFor(p, true)} />}
           {!p.revoked && <Button fontSize={1} padding={1} mode="bleed" text="Revoke" onClick={async () => {
             if (!(await sure(`Revoke ${p.name}'s link? It stops working at once.`, 'Revoke'))) return
@@ -183,8 +188,8 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
         <>
           <PhoneRoomHeader company={room.company} status={room.status} copied={copied}
             updates={sorted.map((u) => ({id: u.id, number: u.number, label: `Update ${u.number}, ${u.status === 'draft' ? 'draft' : u.date_label ?? 'sent'}`}))} selected={selected}
-            onSelect={setSelected} onNewUpdate={newUpdate} onOpenAsClient={openAsClient} onManage={() => setScreen('manage')}
-            onCopyLink={() => { const act = full.people.filter((p) => !p.revoked); if (act.length) copyFor(act[0]); else setFirstPerson(true) }} />
+            onSelect={(id) => { blurActive(); setSelected(id) }} onNewUpdate={() => { blurActive(); newUpdate() }} onOpenAsClient={openAsClient} onManage={() => { blurActive(); setScreen('manage') }}
+            onCopyLink={() => { const act = full.people.filter((p) => !p.revoked); if (act.length === 1) copyFor(act[0]); else if (act.length > 1) { blurActive(); setScreen('people') } else setFirstPerson(true) }} />
           {whoDialog}
         </>
       )}

@@ -67,6 +67,10 @@ Merged to main and deployed (PRs up to #104):
   desktop's own, reused. Files: PhoneRoomHeader, PhoneManage, PhoneSheet, PhoneSettings, Drawer exports. Test:
   scripts/test-rooms-phone-room.mjs. Not done: Manage's room actions still use the desktop's Sanity buttons (their look
   does not match yet), the desktop header and a desktop Manage panel (mocked as board 22).
+  Reused-panel debt on phone: middle dots and gray text in What they said, People and Referrals, 40px Sanity buttons
+  (Close room, Turn off, New link, Revoke, Add person) and a Sanity Select in Words and look; fix when the desktop is
+  restyled onto the shared parts. On a phone Copy link in the header copies when there is one person and opens People
+  (each person has their own Copy link) when there are several.
 - Existing features this design builds on: scope paste (`PasteScope`), Contract link (per
   person) and Payment link (docs/rooms-setup.md), blocks, sets, Shuffle / Try another layout /
   Keep this layout, hand-made pages, upload queue (`studio/tools/rooms/upload.ts`).

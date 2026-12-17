@@ -21,6 +21,7 @@ import {DEFAULT_DISCLAIMER} from '../lib/roomsWatermark'
 import type {Env} from './rooms/Composer'
 import {RoomScreen} from './rooms/RoomScreen'
 import {BAR_H, useNarrow} from './rooms/narrow'
+import {PasteScope} from './rooms/PasteScope'
 import {NewRoomForm} from './rooms/NewRoomForm'
 import {DesktopRoomList} from './rooms/DesktopRoomList'
 import {PhoneHome} from './rooms/PhoneHome'
@@ -190,6 +191,8 @@ function RoomsTool() {
   const [selected, setSelected] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [scopeFor, setScopeFor] = useState<{room: Record<string, any> & {id: number}; text: string} | null>(null)
+  const [roomNonce, setRoomNonce] = useState(0)
   const [signedOut, setSignedOut] = useState(false)
   const [creating, setCreating] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -235,6 +238,7 @@ function RoomsTool() {
     <Flex data-rooms-root style={narrow ? {minHeight: '100%'} : {height: '100%', minHeight: 0}}>
       <style>{FEEL}{LOOK}</style>
       <SavedToast />
+      {scopeFor && selected === scopeFor.room.id && <PasteScope env={composerEnv(scopeFor.room.id, fail)} room={scopeFor.room} initialText={scopeFor.text} reload={async () => { setRoomNonce((n) => n + 1) }} onClose={() => setScopeFor(null)} />}
       <AskHost />
       {/* On a phone the list and the room are two screens: the list until something is open, then the room with a way back. */}
       {narrow && !inRoom && (
@@ -263,11 +267,14 @@ function RoomsTool() {
           </Card>
         )}
         {creating ? (
-          <NewRoomForm api={api} onFail={fail} onCancel={() => setCreating(false)} onCreated={async (id, n) => { setCreating(false); setError(null); setNotice(n ?? null); await loadRooms(); setSelected(id) }} />
+          <NewRoomForm api={api} onFail={fail} onCancel={() => setCreating(false)} onCreated={async (id, n, scope) => {
+          setCreating(false); setError(null); setNotice(n ?? null); await loadRooms(); setSelected(id)
+          if (scope) { try { setScopeFor({room: (await api<{room: Record<string, any> & {id: number}}>(`/rooms/${id}`)).room, text: scope}) } catch (e) { fail(e) } }
+        }} />
         ) : showSettings ? (
           <SettingsPanel onFail={fail} />
         ) : selected ? (
-          <RoomScreen key={selected} id={selected} env={composerEnv(selected, fail)} onChanged={loadRooms} />
+          <RoomScreen key={`${selected}:${roomNonce}`} id={selected} env={composerEnv(selected, fail)} onChanged={loadRooms} />
         ) : (
           <Box padding={4}><Text size={1} muted>Pick a room, or make a new one.</Text></Box>
         )}

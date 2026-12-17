@@ -15,10 +15,12 @@ const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, col
 // an address starts and ends with a letter or digit (the server refuses a leading or trailing hyphen)
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 60).replace(/^-+|-+$/g, '')
 
-export function NewRoomForm({api, onCreated, onFail, onCancel}: {api: Api; onCreated: (id: number, notice?: string) => void; onFail: (e: unknown) => void; onCancel: () => void}) {
+export function NewRoomForm({api, onCreated, onFail, onCancel}: {api: Api; onCreated: (id: number, notice?: string, scope?: string) => void; onFail: (e: unknown) => void; onCancel: () => void}) {
   const [company, setCompany] = useState('')
   const [slug, setSlug] = useState('')
   const [touched, setTouched] = useState(false)
+  const [personName, setPersonName] = useState('')
+  const [scope, setScope] = useState('')
   const [email, setEmail] = useState('')
   const [contract, setContract] = useState('')
   const [kits, setKits] = useState<string[]>(['Brand identity'])
@@ -58,7 +60,7 @@ export function NewRoomForm({api, onCreated, onFail, onCancel}: {api: Api; onCre
       made = await api<{id: number}>('/rooms', {method: 'POST', json: {company: company.trim(), slug: s, templateName: kit}})
       // a person is made when there is an email, a contract link or a link to copy; named after the company
       if (email.trim() || contract.trim() || copy) {
-        const who = await api<{person: {id: number}; link: string}>(`/rooms/${made.id}/people`, {method: 'POST', json: {name: company.trim(), email: email.trim() || undefined}})
+        const who = await api<{person: {id: number}; link: string}>(`/rooms/${made.id}/people`, {method: 'POST', json: {name: personName.trim() || company.trim(), email: email.trim() || undefined}})
         if (contract.trim()) await api(`/people/${who.person.id}`, {method: 'PATCH', json: {contractUrl: contract.trim()}})
         if (copy) {
           linkOut(who.link)
@@ -78,7 +80,7 @@ export function NewRoomForm({api, onCreated, onFail, onCancel}: {api: Api; onCre
       onFail(e)
     }
     setBusy(false)
-    onCreated(made!.id, notice)
+    onCreated(made!.id, notice, scope.trim() || undefined)
   }
 
   const label = {fontFamily: FONT.head, fontSize: 15, fontWeight: 600, color: COLOR.ink} as const
@@ -101,6 +103,7 @@ export function NewRoomForm({api, onCreated, onFail, onCancel}: {api: Api; onCre
       {field(N.company, company, setCompany, {placeholder: 'Halfmoon Coffee'})}
       {field(N.address, s, setSlug, {onChange: (v) => { setTouched(true); setSlug(slugify(v)) }, hint: `/for/${s}`})}
       {problem?.where === 'address' && <p data-new-room-error style={{...hint, color: COLOR.alert, fontWeight: 600}}>{problem.text}</p>}
+      {field(N.name, personName, setPersonName, {hint: N.nameHint})}
       {field(N.email, email, setEmail, {type: 'email', hint: N.emailHint})}
       <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
         <span style={label}>{N.kind}</span>
@@ -113,6 +116,11 @@ export function NewRoomForm({api, onCreated, onFail, onCancel}: {api: Api; onCre
       </div>
       {field(N.contract, contract, setContract, {placeholder: 'https://', hint: N.contractHint})}
       {problem?.where === 'contract' && <p data-new-room-error style={{...hint, color: COLOR.alert, fontWeight: 600}}>{problem.text}</p>}
+      <label style={{display: 'flex', flexDirection: 'column', gap: 4}}>
+        <span style={label}>{N.scope}</span>
+        <textarea aria-label={N.scope} rows={4} value={scope} onChange={(e) => setScope(e.currentTarget.value)} style={{...input, minHeight: 96, resize: 'vertical'}} />
+        <span style={hint}>{N.scopeHint}</span>
+      </label>
       <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
         <RButton variant="primary" disabled={!ok || busy} busy={busy} onClick={() => make(false)} style={{minHeight: 48}}>{busy ? N.making : N.create}</RButton>
         <RButton disabled={!ok || busy} onClick={() => make(true)} style={{minHeight: 48}}>{N.createCopy}</RButton>

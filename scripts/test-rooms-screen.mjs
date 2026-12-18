@@ -179,14 +179,14 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
 // the grid and what happens inside a set are chosen for this update, right beside the preview
 {
   const bar = page.locator('[data-composer]')
-  await bar.getByLabel('Grid', {exact: true}).selectOption('rail')
-  await bar.getByLabel('Inside a set', {exact: true}).selectOption('cluster')
+  await bar.getByRole('radio', {name: 'Grid: rail'}).click()
+  await bar.getByRole('radio', {name: 'Sets: cluster'}).click()
   await settle(1200)
   const saved = JSON.parse((await upd()).settings_json || '{}')
-  check('Grid and Sets menus save for this update', saved.lattice === 'rail' && saved.inside === 'cluster', JSON.stringify(saved))
-  check('and the menus show them', (await bar.getByLabel('Grid', {exact: true}).inputValue()) === 'rail')
-  await bar.getByLabel('Grid', {exact: true}).selectOption('six')
-  await bar.getByLabel('Inside a set', {exact: true}).selectOption('dealt')
+  check('Grid and Sets pictures save for this update', saved.lattice === 'rail' && saved.inside === 'cluster', JSON.stringify(saved))
+  check('and the pictures show them chosen', (await bar.getByRole('radio', {name: 'Grid: rail'}).getAttribute('aria-checked')) === 'true')
+  await bar.getByRole('radio', {name: 'Grid: six columns'}).click()
+  await bar.getByRole('radio', {name: 'Sets: dealt'}).click()
   await settle(900)
 }
 // Wide pages: the form steps aside so the grid has room

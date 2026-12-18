@@ -8,7 +8,7 @@ import type {BlockSpec} from '../../../src/lib/rooms/deck/blocks'
 import type {LatticeName} from '../../../src/lib/rooms/deck/grid'
 import {pushBlock, setFree} from '../../../src/lib/rooms/deck/hand'
 import type {HandPage} from '../../../src/lib/rooms/deck/types'
-import {nudgeBox, sizeBox, type Dir} from './arrangeSteps'
+import {nudgeBox, sizeBox, swapBoxes, type Dir} from './arrangeSteps'
 import {RoomsCheckbox} from './RoomsCheckbox'
 import {COPY} from './ui/copy'
 import {Icon, type IconName} from './ui/Icon'
@@ -72,6 +72,14 @@ export function ArrangeSheet({hand, blocks, lattice, name, selected, onSelect, o
               {L.snap}
             </label>
             <RButton onClick={() => { onChange(pushBlock(hand, i)); onSelect(0) }}>{L.moveOff}</RButton>
+          </div>
+        </div>
+      )}
+      {has && hand.boxes.some((b, k) => k !== i && b.block !== hand.boxes[i]?.block) && (
+        <div data-swap>
+          <div style={{fontFamily: FONT.head, fontSize: 14, fontWeight: 600, color: COLOR.ink, marginBottom: 6}}>{L.swapTitle}</div>
+          <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+            {hand.boxes.map((b, k) => (k === i || b.block === hand.boxes[i]?.block ? null : <RButton key={k} data-swap-with onClick={() => onChange(swapBoxes(hand, blocks, i, k))} style={{height: 44}}>{name(b.block) || `${k + 1}`}</RButton>))}
           </div>
         </div>
       )}

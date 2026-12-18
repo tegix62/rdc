@@ -27,10 +27,10 @@ import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import type {DeckSettings, Layout} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
 import {PhoneBlockList} from './PhoneBlockList'
-import {PhoneLayoutBar} from './PhoneLayoutBar'
 import {BrowseHint} from './BrowseHint'
 import {PhonePageBar} from './PhonePageBar'
 import {PhoneLooks, type LookKind} from './PhoneLooks'
+import {LayoutBar} from './LayoutBar'
 import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
@@ -473,8 +473,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const arrangeOn = arrange && narrow && !phone && fmt === 'wide'
   // the box the Arrange panel has selected, kept inside the page's boxes (a block may be removed or the page may change under it)
   const armIdx = Math.min(armSel, Math.max(0, ((curHand ?? dealtHand)?.boxes.length ?? 1) - 1))
-  const edit: HandEdit | null = cur && curHand ? {key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
-    : cur && dealtHand ? {key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onChange: (h) => { const key = newHandKey(layout, rand); steer(setHandPage(takeOverPage(layout, key, dealtHand), key, h)) }}
+  const edit: HandEdit | null = cur && curHand ? {key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
+    : cur && dealtHand ? {key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => { const key = newHandKey(layout, rand); steer(setHandPage(takeOverPage(layout, key, dealtHand), key, h)) }}
     : null
 
   return (
@@ -562,75 +562,32 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       {/* the preview */}
       {(!narrow || pane === 'preview') && (
       <Box flex={1} style={{minWidth: 0, overflow: narrow ? 'visible' : 'auto', background: '#eee'}}>
-        <Flex gap={2} padding={2} wrap="wrap" align="center" style={{position: narrow ? 'static' : 'sticky', top: 0, zIndex: 2, background: '#fff', borderBottom: '1px solid #ddd'}}>
-          <Choice<string>
-            value={phone ? 'phone' : fromDeckFormat(fmt)}
-            options={[
-              {id: '16:9', label: '16:9', title: 'Desktop screens: where pages are laid out and hand-edited'},
-              {id: '3:2', label: '3:2', title: 'The same pages on a taller screen (laptops, tablets, a window that is not full screen)'},
-              {id: 'phone', label: 'Phone'},
-            ]}
-            onChange={(f) => { setArrange(false); if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)) } }}
-          />
-          {!phone && fmt === 'standard' && <Text size={0} muted>Same layout on taller rows. Edit boxes on 16:9.</Text>}
-          <Button fontSize={1} padding={2} mode={lines ? 'default' : 'ghost'} text="Lines" aria-pressed={lines} onClick={() => setLines(!lines)} />
-          {!narrow && <Button data-wide fontSize={1} padding={2} mode={wide ? 'default' : 'ghost'} text={wide ? 'Show the form' : 'Wide pages'} aria-pressed={wide} title="Hide the form so the pages get the whole width: room for the grid" onClick={() => setWide(!wide)} />}
-          <Box flex={1} />
-          {wide && (!published || dirty) && <Button tone="primary" fontSize={1} padding={2} text={published ? 'Send changes' : 'Send to client'} onClick={publish} />}
-          {!narrow && (<>
-          <Select fontSize={1} padding={2} aria-label="Grid" title="The grid this update is laid out on" value={me.settings.lattice} onChange={(e) => commit({settings: {...d.settings, lattice: e.currentTarget.value as DeckSettings['lattice']}})} style={{width: 'auto'}}>
-            <option value="six">Grid: six columns</option>
-            <option value="rail">Grid: rail</option>
-          </Select>
-          <Select fontSize={1} padding={2} aria-label="Inside a set" title="How a set of sketches is laid out on its page" value={me.settings.inside} onChange={(e) => commit({settings: {...d.settings, inside: e.currentTarget.value as DeckSettings['inside']}})} style={{width: 'auto'}}>
-            <option value="dealt">Sets: dealt</option>
-            <option value="grid">Sets: grid</option>
-            <option value="cluster">Sets: cluster</option>
-            <option value="browse">Sets: browse</option>
-            <option value="gather">Sets: gather</option>
-            <option value="gatherL">Sets: gather, lead left</option>
-            <option value="gatherR">Sets: gather, lead right</option>
-          </Select>
-          <Button fontSize={1} padding={2} mode="ghost" text="Shuffle all layouts" title="Deals every page afresh; pages you kept or made by hand stay" onClick={() => steer(deal(layout, rand))} />
-          </>)}
-          {narrow && (
-            <PhoneLayoutBar showGrid={!phone} lattice={me.settings.lattice} inside={me.settings.inside}
-              onLattice={(v) => commit({settings: {...d.settings, lattice: v as DeckSettings['lattice']}})}
-              onInside={(v) => commit({settings: {...d.settings, inside: v as DeckSettings['inside']}})}
-              onShuffle={() => steer(deal(layout, rand))} />
-          )}
-        </Flex>
+        <div>
+          <LayoutBar desktop={!narrow} phone={phone} format={phone ? 'phone' : fromDeckFormat(fmt)}
+            onFormat={(f) => { setArrange(false); if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)) } }}
+            lines={lines} onLines={() => setLines(!lines)} wide={wide} onWide={() => setWide(!wide)}
+            lattice={me.settings.lattice} onLattice={(v) => commit({settings: {...d.settings, lattice: v as DeckSettings['lattice']}})}
+            inside={me.settings.inside} onInside={(v) => commit({settings: {...d.settings, inside: v as DeckSettings['inside']}})}
+            onShuffle={() => steer(deal(layout, rand))}
+            hint={!phone && fmt === 'standard' ? COPY.layout.sameLayoutHint : undefined}
+            send={wide && (!published || dirty) ? <RButton variant="primary" style={{height: 44}} onClick={publish}>{published ? 'Send changes' : 'Send to client'}</RButton> : undefined} />
+        </div>
         {phone && (
           <PhoneLooks looks={layout.phoneLooks ?? {}} onLook={(kind, look) => steer(setPhoneLook(layout, kind, look))} browseOn={me.settings.inside === 'browse'}
             kinds={looksKinds} />
         )}
         <BrowseHint count={sketches.length} inside={me.settings.inside} onUse={() => commit({settings: {...d.settings, inside: 'browse'}})} />
-        {narrow && !phone && cur && (
-          <Box padding={2} style={{background: '#fff'}}>
+        {!phone && cur && (
+          <Box padding={2} style={{background: '#fff', borderBottom: narrow ? undefined : '1px solid #1a1a1a'}}>
             <PhonePageBar at={at} count={pages.length} kept={locked} hand={!!curHand} onlyOne={onlyOne === cur.key} canTry={isDealtKey(cur.key) && !curHand}
               onPrev={() => { setArrange(false); setSel(Math.max(0, at - 1)) }} onNext={() => { setArrange(false); setSel(Math.min(pages.length - 1, at + 1)) }}
               onTry={tryAnother} onKeep={() => steer(toggleLock(layout, cur.key, cur.seed))} onBack={() => curHand && cur.hand && steer(giveBackPage(layout, cur.hand))}
-              onArrange={fmt === 'wide' && !arrangeOn && (edit || (!curHand && isDealtKey(cur.key) && cur.type === 'page' && !listSaved))
+              media={cur.type === 'media' ? {value: me.settings.media, onChange: (v) => commit({settings: {...d.settings, media: v as DeckSettings['media']}})} : undefined}
+              note={!narrow && (dealtHand || curHand) ? COPY.layout.dragNote : undefined}
+              onArrange={narrow && fmt === 'wide' && !arrangeOn && (edit || (!curHand && isDealtKey(cur.key) && cur.type === 'page' && !listSaved))
                 ? async () => { setArmSel(0); if (!listSaved) await commit({blocks}); setArrange(true) } // an update from before running orders gets its list saved first
                 : undefined} />
           </Box>
-        )}
-        {!narrow && !phone && cur && (
-          <Flex data-page-bar gap={2} padding={2} wrap="wrap" align="center" style={{margin: '8px 8px 0 190px', minHeight: 64, background: '#fff', border: '1px solid #1a1a1a', borderBottom: 0}}>
-            <Text size={1} weight="medium">Page {at + 1} of {pages.length}</Text>
-            {curHand ? (
-              <>
-                <Text size={1} muted>Made by hand</Text>
-                <Button fontSize={1} padding={2} mode="ghost" text="Back to automatic" onClick={() => steer(giveBackPage(layout, cur.hand!))} />
-              </>
-            ) : isDealtKey(cur.key) ? (
-              <>
-                <Button fontSize={1} padding={2} mode="ghost" text="Try another layout" disabled={locked} onClick={tryAnother} />
-                <Button fontSize={1} padding={2} mode={locked ? 'default' : 'ghost'} text="Keep this layout" aria-pressed={locked} onClick={() => steer(toggleLock(layout, cur.key, cur.seed))} />
-                {onlyOne === cur.key ? <Text size={1} muted data-only-one>This page only has one layout.</Text> : dealtHand && <Text size={1} muted>Drag a box to move it, an edge to resize.</Text>}
-              </>
-            ) : null}
-          </Flex>
         )}
         <Box padding={2}>
         <Preview ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone || fmt !== 'wide' ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} />

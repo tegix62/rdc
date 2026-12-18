@@ -31,6 +31,7 @@ import {PhoneLayoutBar} from './PhoneLayoutBar'
 import {BrowseHint} from './BrowseHint'
 import {PhonePageBar} from './PhonePageBar'
 import {PhoneLooks, type LookKind} from './PhoneLooks'
+import {LayoutBar} from './LayoutBar'
 import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
@@ -562,44 +563,16 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       {/* the preview */}
       {(!narrow || pane === 'preview') && (
       <Box flex={1} style={{minWidth: 0, overflow: narrow ? 'visible' : 'auto', background: '#eee'}}>
-        <Flex gap={2} padding={2} wrap="wrap" align="center" style={{position: narrow ? 'static' : 'sticky', top: 0, zIndex: 2, background: '#fff', borderBottom: '1px solid #ddd'}}>
-          <Choice<string>
-            value={phone ? 'phone' : fromDeckFormat(fmt)}
-            options={[
-              {id: '16:9', label: '16:9', title: 'Desktop screens: where pages are laid out and hand-edited'},
-              {id: '3:2', label: '3:2', title: 'The same pages on a taller screen (laptops, tablets, a window that is not full screen)'},
-              {id: 'phone', label: 'Phone'},
-            ]}
-            onChange={(f) => { setArrange(false); if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)) } }}
-          />
-          {!phone && fmt === 'standard' && <Text size={0} muted>Same layout on taller rows. Edit boxes on 16:9.</Text>}
-          <Button fontSize={1} padding={2} mode={lines ? 'default' : 'ghost'} text="Lines" aria-pressed={lines} onClick={() => setLines(!lines)} />
-          {!narrow && <Button data-wide fontSize={1} padding={2} mode={wide ? 'default' : 'ghost'} text={wide ? 'Show the form' : 'Wide pages'} aria-pressed={wide} title="Hide the form so the pages get the whole width: room for the grid" onClick={() => setWide(!wide)} />}
-          <Box flex={1} />
-          {wide && (!published || dirty) && <Button tone="primary" fontSize={1} padding={2} text={published ? 'Send changes' : 'Send to client'} onClick={publish} />}
-          {!narrow && (<>
-          <Select fontSize={1} padding={2} aria-label="Grid" title="The grid this update is laid out on" value={me.settings.lattice} onChange={(e) => commit({settings: {...d.settings, lattice: e.currentTarget.value as DeckSettings['lattice']}})} style={{width: 'auto'}}>
-            <option value="six">Grid: six columns</option>
-            <option value="rail">Grid: rail</option>
-          </Select>
-          <Select fontSize={1} padding={2} aria-label="Inside a set" title="How a set of sketches is laid out on its page" value={me.settings.inside} onChange={(e) => commit({settings: {...d.settings, inside: e.currentTarget.value as DeckSettings['inside']}})} style={{width: 'auto'}}>
-            <option value="dealt">Sets: dealt</option>
-            <option value="grid">Sets: grid</option>
-            <option value="cluster">Sets: cluster</option>
-            <option value="browse">Sets: browse</option>
-            <option value="gather">Sets: gather</option>
-            <option value="gatherL">Sets: gather, lead left</option>
-            <option value="gatherR">Sets: gather, lead right</option>
-          </Select>
-          <Button fontSize={1} padding={2} mode="ghost" text="Shuffle all layouts" title="Deals every page afresh; pages you kept or made by hand stay" onClick={() => steer(deal(layout, rand))} />
-          </>)}
-          {narrow && (
-            <PhoneLayoutBar showGrid={!phone} lattice={me.settings.lattice} inside={me.settings.inside}
-              onLattice={(v) => commit({settings: {...d.settings, lattice: v as DeckSettings['lattice']}})}
-              onInside={(v) => commit({settings: {...d.settings, inside: v as DeckSettings['inside']}})}
-              onShuffle={() => steer(deal(layout, rand))} />
-          )}
-        </Flex>
+        <div style={{position: narrow ? 'static' : 'sticky', top: 0, zIndex: 2, borderBottom: '1px solid #1a1a1a'}}>
+          <LayoutBar desktop={!narrow} phone={phone} wide16={fmt === 'wide'} format={phone ? 'phone' : fromDeckFormat(fmt)}
+            onFormat={(f) => { setArrange(false); if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)) } }}
+            lines={lines} onLines={() => setLines(!lines)} wide={wide} onWide={() => setWide(!wide)}
+            lattice={me.settings.lattice} onLattice={(v) => commit({settings: {...d.settings, lattice: v as DeckSettings['lattice']}})}
+            inside={me.settings.inside} onInside={(v) => commit({settings: {...d.settings, inside: v as DeckSettings['inside']}})}
+            onShuffle={() => steer(deal(layout, rand))}
+            hint={!phone && fmt === 'standard' ? 'Same layout on taller rows. Edit boxes on 16:9.' : undefined}
+            send={wide && (!published || dirty) ? <RButton variant="primary" style={{height: 40}} onClick={publish}>{published ? 'Send changes' : 'Send to client'}</RButton> : undefined} />
+        </div>
         {phone && (
           <PhoneLooks looks={layout.phoneLooks ?? {}} onLook={(kind, look) => steer(setPhoneLook(layout, kind, look))} browseOn={me.settings.inside === 'browse'}
             kinds={looksKinds} />

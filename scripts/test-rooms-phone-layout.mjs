@@ -56,10 +56,10 @@ await page.locator('[data-pane-tabs] button:has-text("Preview")').click()
 await page.waitForTimeout(1800)
 
 // ---- Phone format: only what reaches the client's phone
-const bar = page.locator('[data-phone-layout]')
+const bar = page.locator('[data-layout-bar]')
 check('the Phone preview has a layout bar', (await bar.count()) === 1)
-check('with Shuffle all layouts and a Sets select', (await bar.getByRole('button', {name: 'Shuffle all layouts'}).count()) === 1 && (await bar.locator('select[aria-label="Sets"]').count()) === 1)
-check('and no Grid select and no Try another layout (those only change the desktop pages)', (await bar.locator('select[aria-label="Grid"]').count()) === 0 && (await page.getByRole('button', {name: 'Try another layout'}).count()) === 0)
+check('with Shuffle all layouts and the Sets pictures', (await bar.getByRole('button', {name: 'Shuffle all layouts'}).count()) === 1 && (await bar.getByRole('radiogroup', {name: 'Sets'}).count()) === 1)
+check('and no Grid and no Try another layout (those only change the desktop pages)', (await bar.getByRole('radiogroup', {name: 'Grid'}).count()) === 0 && (await page.getByRole('button', {name: 'Try another layout'}).count()) === 0)
 await bar.getByRole('button', {name: 'Shuffle all layouts'}).click()
 await page.waitForTimeout(1200)
 const seed1 = (await layoutOf()).phoneSeed
@@ -67,7 +67,7 @@ check('Shuffle reseeds the phone layout (phoneSeed saved)', Number.isInteger(see
 await bar.getByRole('button', {name: 'Shuffle all layouts'}).click()
 await page.waitForTimeout(1200)
 check('and shuffling again changes it', (await layoutOf()).phoneSeed !== seed1)
-await bar.locator('select[aria-label="Sets"]').selectOption('grid')
+await bar.getByRole('radio', {name: 'Sets: grid'}).click()
 await page.waitForTimeout(1200)
 check('choosing Sets: grid is saved', (await settingsOf()).inside === 'grid', JSON.stringify(await settingsOf()))
 check('no sideways scroll with the bar', (await overflow(page)) <= 0, `${await overflow(page)}px`)
@@ -103,7 +103,7 @@ check('Keep this layout locks the page', ((await layoutOf()).locks || []).length
 await keep.click()
 await page.waitForTimeout(1000)
 check('and again unlocks it', ((await layoutOf()).locks || []).length === 0)
-check('16:9 has the Grid select and the Shuffle button too', (await page.locator('[data-phone-layout] select[aria-label="Grid"]').count()) === 1 && (await page.getByRole('button', {name: 'Shuffle all layouts'}).count()) === 1)
+check('16:9 has the Grid pictures and the Shuffle button too', (await page.locator('[data-layout-bar]').getByRole('radiogroup', {name: 'Grid'}).count()) === 1 && (await page.getByRole('button', {name: 'Shuffle all layouts'}).count()) === 1)
 check('no sideways scroll at 16:9', (await overflow(page)) <= 0, `${await overflow(page)}px`)
 
 // ---- Arrange: a draft with a saved running order (a dealt page can be taken over by hand only then)

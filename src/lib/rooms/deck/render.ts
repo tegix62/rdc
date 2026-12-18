@@ -9,7 +9,7 @@
   Hairline rules are off for good: nothing here draws one.
 */
 import {DEFAULT_DECK, fillLabel, type DeckSettings, type LabelKey} from '../deckData.ts';
-import {CHAR_EM, LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
+import {SET_GAP, CHAR_EM, LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
 import {cluster} from './cluster.ts';
 import {phoneRows} from './gatherSet.ts';
 import {compose, coverWords, decisionItems, noteParts, tilesFor, wordParts} from './compose.ts';
@@ -231,13 +231,13 @@ function setHtml(l: Placed, p: Page, ctx: Ctx) {
     return h;
   }
   if (f.mode === 'cluster') {
-    for (const q of cluster(ts, bodyW(R), R.h, 0.8)) h += tileHtml(ts[q.i], ctx, 'pc', box(ox + q.x, q.y, q.w, q.h));
+    for (const q of cluster(ts, bodyW(R), R.h, SET_GAP)) h += tileHtml(ts[q.i], ctx, 'pc', box(ox + q.x, q.y, q.w, q.h));
     return h;
   }
   const slots: number[] = [];
   for (const col of f.cols!) {
-    const n = Math.floor((col.w + 1) / (f.tw! + 1));
-    for (let j = 0; j < n; j++) slots.push(M + col.s + j * (f.tw! + 1) - R.x);
+    const n = Math.floor((col.w + SET_GAP + 1e-9) / (f.tw! + SET_GAP));
+    for (let j = 0; j < n; j++) slots.push(M + col.s + j * (f.tw! + SET_GAP) - R.x);
   }
   ts.forEach((t, k) => {
     h += tileHtml(t, ctx, 'cell', box(slots[k % f.per!], Math.floor(k / f.per!) * (f.th! + f.gap!), f.tw!, f.th!));
@@ -355,10 +355,10 @@ const rangeLabel = (ch: Tile[]) => `<p class="pl pr">${esc(ch[0].label)}–${esc
 function phoneSet(u: DeckUpdate, tiles: Tile[], variant: number, ctx: Ctx) {
   const head = `<p class="pl">${esc(tiles[0].label)}–${esc(tiles[tiles.length - 1].label)}<br><span class="dim">${L(ctx, 'tapToEnlarge')}</span></p>`;
   if (variant === 1) {
-    const W = 28;
+    const W = 30; // the cluster runs 1 unit past the words on each side (room.css .pclu)
     return `<div class="c6">${head}${chunk15(tiles)
       .map((ch) => {
-        const ps = cluster(ch, W, Math.ceil(ch.length / 3) * 7, 0.6);
+        const ps = cluster(ch, W, Math.ceil(ch.length / 3) * 7, 0.5);
         const y0 = Math.min(...ps.map((q) => q.y));
         const hh = Math.max(...ps.map((q) => q.y + q.h)) - y0;
         return `<div class="pclu" style="height:${U(hh)}">${ps.map((q) => tileHtml(ch[q.i], ctx, 'pc', `left:${r3((q.x / W) * 100)}%;top:${U(q.y - y0)};width:${r3((q.w / W) * 100)}%;height:${U(q.h)}`)).join('')}</div>`;
@@ -369,14 +369,14 @@ function phoneSet(u: DeckUpdate, tiles: Tile[], variant: number, ctx: Ctx) {
     // the gather opened: the first sketch across the width, the rest in the gather's rows under it
     const row = (r: ReturnType<typeof phoneRows>[number]) =>
       r.width
-        ? `<div class="grow lone">${tileHtml(tiles[r.items[0].i + 1], ctx, 'pc', `width:${r3((r.width / 28) * 100)}%;aspect-ratio:${r3(r.items[0].ratio)}`)}</div>`
+        ? `<div class="grow lone">${tileHtml(tiles[r.items[0].i + 1], ctx, 'pc', `width:${r3((r.width / 30) * 100)}%;aspect-ratio:${r3(r.items[0].ratio)}`)}</div>`
         : `<div class="grow">${r.items.map((it) => tileHtml(tiles[it.i + 1], ctx, 'pc', `${r.even ? `flex:1;aspect-ratio:${r3(it.ratio)}` : `flex:${r3(it.ratio)};aspect-ratio:${r3(it.ratio)}`}`)).join('')}</div>`;
     return `<div class="c6">${head}<div class="pset gather"><div class="grow lone">${tileHtml(tiles[0], ctx, 'pc', `width:100%;aspect-ratio:${r3(tiles[0].ratio)}`)}</div>${tiles.length > 1 ? phoneRows(tiles.slice(1)).map(row).join('') : ''}</div></div>`;
   }
   if (variant === 2) {
     const row = (r: ReturnType<typeof phoneRows>[number]) =>
       r.width
-        ? `<div class="grow lone">${tileHtml(tiles[r.items[0].i], ctx, 'pc', `width:${r3((r.width / 28) * 100)}%;aspect-ratio:${r3(r.items[0].ratio)}`)}</div>`
+        ? `<div class="grow lone">${tileHtml(tiles[r.items[0].i], ctx, 'pc', `width:${r3((r.width / 30) * 100)}%;aspect-ratio:${r3(r.items[0].ratio)}`)}</div>`
         : `<div class="grow">${r.items.map((it) => tileHtml(tiles[it.i], ctx, 'pc', `${r.even ? `flex:1;aspect-ratio:${r3(it.ratio)}` : `flex:${r3(it.ratio)};aspect-ratio:${r3(it.ratio)}`}`)).join('')}</div>`;
     return `<div class="c6">${head}${chunk15(tiles).map((ch, k) => `${k ? rangeLabel(ch) : ''}<div class="pset gather">${phoneRows(ch).map((r) => row({...r, items: r.items.map((it) => ({...it, i: it.i + k * 15}))})).join('')}</div>`).join('')}</div>`;
   }

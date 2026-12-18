@@ -14,6 +14,8 @@ import {SCREEN_FORMATS, fromDeckFormat} from '../../layout/formats.ts';
 import {LATTICES as SHARED, layerEdges} from '../../layout/lattices.ts';
 
 export const M = 2;
+/** The space between sketches in a set, in units (half a unit; one large sketch a column gets one unit below it). */
+export const SET_GAP = 0.5;
 
 /**
   FORMATS: the shapes a page is drawn in. Both are 62 units wide with the same three module rows; Standard (laptops

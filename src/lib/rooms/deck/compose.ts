@@ -9,13 +9,13 @@
 */
 import type {DeckSettings, HandPage, Layout} from '../deckData.ts';
 import {BROWSE_PAGE} from './browse.ts';
-import {FIELD, FORMAT, setFormat, stretchY, type FormatName, LATTICES, rect, bodyW, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
+import {SET_GAP, FIELD, FORMAT, setFormat, stretchY, type FormatName, LATTICES, rect, bodyW, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
 import {gatherFit, gatherLeadFit} from './gatherSet.ts';
 
 /** How a set is laid out: gatherL and gatherR are the gather with its first sketch large on that side (Fit.mode stays 'gather'). */
 type SetMode = 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse';
 const isGather = (m: SetMode) => m === 'gather' || m === 'gatherL' || m === 'gatherR';
-const gatherOf = (m: SetMode, t: Tile[], w: number, h: number, strict: boolean) => (m === 'gatherL' ? gatherLeadFit(t, w, h, 0.8, 'left', strict) : m === 'gatherR' ? gatherLeadFit(t, w, h, 0.8, 'right', strict) : gatherFit(t, w, h, 0.8, strict));
+const gatherOf = (m: SetMode, t: Tile[], w: number, h: number, strict: boolean) => (m === 'gatherL' ? gatherLeadFit(t, w, h, SET_GAP, 'left', strict) : m === 'gatherR' ? gatherLeadFit(t, w, h, SET_GAP, 'right', strict) : gatherFit(t, w, h, SET_GAP, strict));
 import {wordsOnCover, type BlockSpec} from './blocks.ts';
 import type {Cover, DecisionGroup, DeckRoom, DeckUpdate, Fit, Page, PieceKind, Placed, Region, Tile} from './types.ts';
 
@@ -196,10 +196,10 @@ function setFit(R: Region, left: number, mode: SetMode, lattice: LatticeName, re
     return take < left || take / cap >= 0.45 || left <= 4 ? {cap, take, mode} : null;
   }
   const size = (k: number): Fit => {
-    const tw = (8 - (k - 1)) / k;
+    const tw = (8 - (k - 1) * SET_GAP) / k;
     const th = (tw * 3) / 4;
-    const gap = k === 1 ? 2 : 1;
-    const per = cols.reduce((a, col) => a + Math.floor((col.w + 1) / (tw + 1)), 0);
+    const gap = k === 1 ? 1 : SET_GAP;
+    const per = cols.reduce((a, col) => a + Math.floor((col.w + SET_GAP + 1e-9) / (tw + SET_GAP)), 0);
     const rows = Math.floor((R.h + gap) / (th + gap));
     const cap = per * rows;
     return {k, tw, th, gap, cols, per, cap, take: Math.min(left, cap), mode};
@@ -323,10 +323,10 @@ function handSetFit(R: Region, tiles: Tile[], mode: SetMode, lattice: LatticeNam
   const inside = LATTICES[lattice].cols.filter((col) => col.s >= x0 - 0.01 && col.s + col.w <= x0 + R.w + 0.01);
   const cols = inside.length ? inside : [{s: x0, w: R.w}];
   const size = (k: number): Fit => {
-    const tw = (8 - (k - 1)) / k;
+    const tw = (8 - (k - 1) * SET_GAP) / k;
     const th = (tw * 3) / 4;
-    const gap = k === 1 ? 2 : 1;
-    const per = cols.reduce((a, col) => a + Math.floor((col.w + 1) / (tw + 1)), 0);
+    const gap = k === 1 ? 1 : SET_GAP;
+    const per = cols.reduce((a, col) => a + Math.floor((col.w + SET_GAP + 1e-9) / (tw + SET_GAP)), 0);
     const rows = Math.floor((R.h + gap) / (th + gap));
     const cap = per * rows;
     return {k, tw, th, gap, cols, per, cap, take: Math.min(left, cap), mode: 'grid'};

@@ -219,6 +219,22 @@ This design is the brief. Chris coaches from the chat that wrote it; each buildi
 - Do not merge, deploy or open a PR unless Chris asks. Commit on your branch and push it.
 - When done, say what is built, what is not, and what you checked, with the evidence (test output, a screenshot).
 
+### How a chat finishes (the finishing rule)
+
+Chats drift and then never feel finished, ending with a list of things left open. So:
+
+- The step's "What done means" is the finish line. When every item on it is true and checked, stop and report. Do not
+  keep polishing, and do not start the next step.
+- **Nothing is left "open".** Each loose end is one of three things, and the report sorts them that way:
+  1. **Done**, with the evidence.
+  2. **Not in this step, on purpose**: it is in the design's non-goals or belongs to a later step. One line each.
+  3. **Needs Chris**: a decision only he can make. Give the question, your recommended answer, and what you did in
+     the meantime (the recommended default, so nothing is blocked).
+  Anything else is either in the design, so do it, or not in the design, so leave it out. It is not "open".
+- If something is bigger than the design said, stop and say so in a sentence. Do not quietly grow the step.
+- Report once, in that shape. Chris's coach checks the report against "What done means" and sends back one list of
+  anything missing; fix that list and report again, short.
+
 ### What done means, by step
 
 1. **Rule and Tufte.** `CLAUDE.md` holds the rule. Wherever a grid's name shows (Studio layout tools, Rooms), Rail reads

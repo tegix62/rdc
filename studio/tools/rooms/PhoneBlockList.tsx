@@ -17,12 +17,19 @@ import {COLOR, FONT} from './ui/tokens'
 const ARMED_MS = 4000
 const DOUBLE_TAP_MS = 400
 
-export function PhoneBlockList({blocks, open: wordingOpen, onOpen: setWordingOpen, info, onChange, onAdd, onRemove, inline, onSelect, body, hidden = new Set()}: Props) {
-  const [row, setRow] = useState<string | null>(null)
+export function PhoneBlockList({startOpen = null, blocks, open: wordingOpen, onOpen: setWordingOpen, info, onChange, onAdd, onRemove, inline, onSelect, body, hidden = new Set()}: Props & {startOpen?: string | null}) {
+  const [row, setRow] = useState<string | null>(startOpen)
   const [armed, setArmed] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   // when the second tap of a Remove came: a tap right after arming is a double tap, not a decision
   const armedAt = useRef(0)
+
+  // coming from Words on the Layout tray: bring that row into view
+  useEffect(() => {
+    if (!startOpen) return
+    const t = setTimeout(() => document.querySelector<HTMLElement>(`[data-block-id="${startOpen}"]`)?.scrollIntoView({block: 'start'}), 50)
+    return () => clearTimeout(t)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!armed) return

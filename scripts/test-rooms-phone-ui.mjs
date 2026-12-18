@@ -127,7 +127,7 @@ check('the rows use no ellipsis truncation, no transparency, no rounded corners'
 
 // the bottom bar: Edit | Preview and Send, in both panes, pinned to the bottom of the screen
 const barBottom = () => page.evaluate(() => { const b = document.querySelector('[data-phone-bar]'); return b ? Math.round(b.getBoundingClientRect().bottom) - innerHeight : null })
-const barInfo = () => page.evaluate(() => { const b = document.querySelector('[data-phone-bar]'); return b ? {tabs: !!b.querySelector('[data-pane-tabs]'), edit: [...b.querySelectorAll('button')].some((x) => x.textContent === 'Edit'), preview: [...b.querySelectorAll('button')].some((x) => x.textContent === 'Preview'), send: [...b.querySelectorAll('button')].some((x) => /^Send/.test(x.textContent || ''))} : null })
+const barInfo = () => page.evaluate(() => { const b = document.querySelector('[data-phone-bar]'); return b ? {tabs: !!b.querySelector('[data-pane-tabs]'), edit: [...b.querySelectorAll('button')].some((x) => x.textContent === 'Content'), preview: [...b.querySelectorAll('button')].some((x) => x.textContent === 'Layout'), send: [...b.querySelectorAll('button')].some((x) => /^Send/.test(x.textContent || ''))} : null })
 await page.evaluate(() => scrollTo(0, 0))
 const info1 = await barInfo()
 check('a bottom bar holds Edit, Preview and Send in the Edit pane', !!info1 && info1.tabs && info1.edit && info1.preview && info1.send, JSON.stringify(info1))
@@ -136,12 +136,12 @@ await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
 check('and at the bottom of the page', (await barBottom()) === 0, String(await barBottom()))
 check('the tabs are no longer a strip at the top (they are in the bar)', await page.evaluate(() => { const t = document.querySelector('[data-pane-tabs]'); return !!t && !!t.closest('[data-phone-bar]') }))
 await page.evaluate(() => scrollTo(0, 0))
-await page.locator('[data-pane-tabs] button:has-text("Preview")').click()
+await page.locator('[data-pane-tabs] button:has-text("Layout")').click()
 await page.waitForTimeout(1500)
 const info2 = await barInfo()
 check('Preview shows the same bar, Send included', !!info2 && info2.tabs && info2.send && (await barBottom()) === 0, JSON.stringify(info2) + ' ' + (await barBottom()))
 check('no sideways scroll in Preview', (await overflow(page)) <= 0, `${await overflow(page)}px`)
-await page.locator('[data-pane-tabs] button:has-text("Edit")').click()
+await page.locator('[data-pane-tabs] button:has-text("Content")').click()
 await page.waitForTimeout(800)
 check('back in Edit the rows are there again', (await page.locator('[data-phone-blocks] [data-block]').count()) >= 3)
 

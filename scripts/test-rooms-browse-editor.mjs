@@ -81,7 +81,7 @@ check('choosing Sets: browse in the select is saved', (await settingsOf(E, d60.i
 const P = await boot({width: 390, height: 844}, true)
 const dp = await P.call(`/rooms/${P.hm.id}/updates`, 'POST', {})
 await open(P, dp)
-await P.page.locator('[data-pane-tabs] button:has-text("Preview")').click()
+await P.page.locator('[data-pane-tabs] button:has-text("Layout")').click()
 await P.page.waitForTimeout(1800)
 // on a phone the grids, sets and looks open from the options button
 if (await P.page.locator('[data-layout-more]').count()) await P.page.locator('[data-layout-more]').click()

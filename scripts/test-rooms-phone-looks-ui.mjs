@@ -37,7 +37,7 @@ async function boot(viewport, mobile) {
   await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
   await page.waitForSelector('[data-composer]')
   await page.waitForTimeout(1500)
-  if (mobile) { await page.locator('[data-pane-tabs] button:has-text("Preview")').click(); await page.waitForTimeout(1500) }
+  if (mobile) { await page.locator('[data-pane-tabs] button:has-text("Layout")').click(); await page.waitForTimeout(1500) }
   else { await page.locator('button:has-text("Phone")').first().click(); await page.waitForTimeout(1500) }
   return {page, call, hm, draft}
 }

@@ -38,7 +38,7 @@ async function boot(viewport, mobile, savedList) {
   await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
   await page.waitForSelector('[data-composer]')
   await page.waitForTimeout(1500)
-  if (mobile && viewport.width <= 700) { await page.locator('[data-pane-tabs] button:has-text("Preview")').click(); await page.waitForTimeout(1500) }
+  if (mobile && viewport.width <= 700) { await page.locator('[data-pane-tabs] button:has-text("Layout")').click(); await page.waitForTimeout(1500) }
   return {page, call, hm, draft}
 }
 const settingsOf = async (S) => { const r = (await S.call(`/rooms/${S.hm.id}/updates`)).find((u) => u.id === S.draft.id); try { return JSON.parse(r.settings_json || '{}') } catch { return {} } }

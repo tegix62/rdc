@@ -121,6 +121,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const narrow = useNarrow()
   /** on a phone: one pane at a time, the form or the preview */
   const [pane, setPane] = useState<'form' | 'preview'>('form')
+  /** the block whose words to open when the Content pane comes up (Words on the Layout tray) */
+  const [wordsFor, setWordsFor] = useState<string | null>(null)
   // a phone opens on the phone preview: the desktop deck would be a postage stamp
   const [phone, setPhone] = useState(isNarrow)
   /** the shape the desktop deck is drawn in: 'wide' is 16:9, 'standard' is 3:2 (taller rows); hand edits are made on 16:9 */
@@ -559,7 +561,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           {/* a phone gets one tidy row per block, one open at a time; desktop keeps the full list */}
           {(() => {
             const List = narrow ? PhoneBlockList : BlockList
-            return <List blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock}
+            return <List {...(narrow ? {startOpen: wordsFor} : {})} blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock}
               body={(b) => <BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} />} />
           })()}
 
@@ -658,7 +660,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           <PhoneBlockBar stickyBottom={narrow ? 72 : 0} name={blockLabel(selSpec)} canMove={selSpec.type !== 'cover'} canUp={phoneIds.slice(0, selAt).some((id) => blocks.find((b) => b.id === id)?.type !== 'cover')} canDown={selAt < phoneIds.length - 1}
             onUp={() => movePhone(phoneSel, phoneIds[selAt - 1], 'before')} onDown={() => movePhone(phoneSel, phoneIds[selAt + 1], 'after')}
             lookKind={selLookKind} look={selLookKind ? layout.phoneLooks?.[selLookKind] : undefined} browseOn={me.settings.inside === 'browse'}
-            onLook={(v) => selLookKind && steer(setPhoneLook(layout, selLookKind, v))} onDone={() => setPhoneSel(null)} />
+            onLook={(v) => selLookKind && steer(setPhoneLook(layout, selLookKind, v))} onWords={() => { setWordsFor(phoneSel); setPane('form') }} onDone={() => setPhoneSel(null)} />
         )}
         {arrangeOn && edit && (
           <ArrangeSheet hand={edit.hand} blocks={blocks} lattice={lattice} name={name} selected={armIdx} onSelect={setArmSel} onChange={edit.onChange}
@@ -680,7 +682,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           <style>{R_CSS}</style>
           <Flex data-pane-tabs flex="none">
             {(['form', 'preview'] as const).map((k) => (
-              <button key={k} type="button" data-rfocus aria-pressed={pane === k} onClick={() => setPane(k)}
+              <button key={k} type="button" data-rfocus aria-pressed={pane === k} onClick={() => { setWordsFor(null); setPane(k) }}
                 style={{all: 'unset', boxSizing: 'border-box', height: 48, padding: '0 18px', display: 'flex', alignItems: 'center', cursor: 'pointer', font: `600 15px ${FONT.head}`, border: '1px solid #1a1a1a', borderLeftWidth: k === 'preview' ? 0 : 1, background: pane === k ? '#1a1a1a' : '#fff', color: pane === k ? '#fff' : '#1a1a1a'}}>
                 {k === 'form' ? COPY.bar.edit : COPY.bar.preview}
               </button>

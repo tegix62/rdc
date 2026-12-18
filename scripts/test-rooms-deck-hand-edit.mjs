@@ -10,6 +10,7 @@ import {DEFAULT_DECK} from '../src/lib/rooms/deckData.ts'
 import {compose} from '../src/lib/rooms/deck/compose.ts'
 import {defaultOrder} from '../src/lib/rooms/deck/blocks.ts'
 import {takeOver, moveHandBox, resizeHandBox, resizeHandCorner, pullBlock, pushBlock, setFree, overlaps, afterFor} from '../src/lib/rooms/deck/hand.ts'
+import {LATTICES as LAT} from '../src/lib/layout/lattices.ts'
 const {check, done} = checker()
 
 const PH = ['Moodboard & discovery', 'Rough sketches', 'Choosing a direction']
@@ -118,6 +119,18 @@ check('afterFor names the last block before the page, or null at the start', aft
   check('gap: giving it back deals the pages as they were', JSON.stringify(compose(U40, room, DEFAULT_DECK, {...L, hand: mid})) === JSON.stringify(before))
   const tiny = {...rest, lay: rest.lay.map((l) => (l.kind === 'set' ? {...l, R: {...l.R, h: 5}} : l))}
   check('gap: a region too short for a box a run is not taken over (never half a page)', takeOver(tiny, ORDER, null, 'six', all) === null)
+}
+
+// Gerstner: deals as Six, but a hand-made page snaps to every one of its layers (2 to 6 columns)
+{
+  const gp = compose(U, room, {...DEFAULT_DECK, lattice: 'gerstner'}, L).filter((p) => p.type === 'page')
+  const six = compose(U, room, DEFAULT_DECK, L).filter((p) => p.type === 'page')
+  check('gerstner deals the same pages as six', JSON.stringify(gp.map((p) => p.lay.map((l) => l.R))) === JSON.stringify(six.map((p) => p.lay.map((l) => l.R))))
+  const hg = {after: null, boxes: [{block: id('words'), part: [0, 2], x: 0, y: 0, w: 13, h: 8}, {block: id('set'), part: [0, 8], x: 45, y: 0, w: 8, h: 8}]}
+  const starts = new Set()
+  for (const dx of [3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25]) { const m = moveHandBox(hg, ORDER, 0, dx, 0, 'gerstner'); if (m !== hg) starts.add(m.boxes[0].x) }
+  const g = new Set(LAT.mobile.starts), sixS = new Set(LAT.six.starts)
+  check('gerstner moves land on its own column starts, and some are not six\'s', starts.size > 0 && [...starts].every((x) => g.has(x)) && [...starts].some((x) => !sixS.has(x)), [...starts].join(','))
 }
 
 done()

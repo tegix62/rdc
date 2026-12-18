@@ -1,7 +1,7 @@
 /*
-  One page at a time on a phone (board 8 of docs/superpowers/specs/rooms-ux-mockups): Previous and Next, "Page N of M",
-  Try another layout and Keep this layout, and a way into the Arrange sheet. A page made by hand says so and offers
-  Back to automatic instead. Plain elements, every word from ui/copy.ts.
+  One page at a time (board 8 of docs/superpowers/specs/rooms-ux-mockups): Previous and Next, "Page N of M", and one row
+  of icon buttons: Try another layout, Keep this layout, Arrange by hand, Back to automatic (a page made by hand), and the
+  plus. The words are the buttons' names for screen readers and tooltips, never printed. Plain elements, copy from ui/copy.ts.
 */
 import {COPY} from './ui/copy'
 import {Icon} from './ui/Icon'
@@ -25,6 +25,10 @@ type Props = {
   onArrange?: () => void
   /** a Sketches shown large page: how many are large (1 to 4, or -3 for edge to edge) */
   media?: {value: number; onChange: (v: number) => void}
+  /** the plus: what to add to this page (taps open the chooser at the button); left out where it does not apply */
+  onAdd?: (at: {left: number; top: number}) => void
+  /** a line saying why the last add did nothing */
+  addNote?: string
   /** a line of help under the buttons (drag a box, an edge to resize) */
   note?: string
 }
@@ -32,25 +36,32 @@ type Props = {
 const L = COPY.layout
 const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
-export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, onNext, onTry, onKeep, onBack, onArrange, media, note}: Props) {
+const IB = {width: 48, minHeight: 48, padding: 0} as const
+
+export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, onNext, onTry, onKeep, onBack, onArrange, media, note, onAdd, addNote}: Props) {
   return (
     <div data-phone-pagebar data-page-bar style={{width: '100%', display: 'flex', flexDirection: 'column', gap: 8}}>
       <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
-        <RButton aria-label={L.previous} style={{width: 48, padding: 0}} disabled={at <= 0} onClick={onPrev}><Icon name="back" /></RButton>
+        <RButton aria-label={L.previous} title={L.previous} style={IB} disabled={at <= 0} onClick={onPrev}><Icon name="back" /></RButton>
         <div data-page-of style={{flex: 1, textAlign: 'center', fontFamily: FONT.head, fontSize: 16, fontWeight: 600, color: COLOR.ink}}>{L.page} {at + 1} {L.of} {count}</div>
-        <RButton aria-label={L.next} style={{width: 48, padding: 0}} disabled={at >= count - 1} onClick={onNext}><Icon name="chevron-right" /></RButton>
+        <RButton aria-label={L.next} title={L.next} style={IB} disabled={at >= count - 1} onClick={onNext}><Icon name="chevron-right" /></RButton>
       </div>
-      {hand ? (
-        <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
-          <span style={{flex: 1, fontFamily: FONT.body, fontSize: 15, color: COLOR.ink}}>{L.madeByHand}</span>
-          <RButton onClick={onBack}>{L.backToAuto}</RButton>
-        </div>
-      ) : canTry && (
-        <div style={{display: 'flex', gap: 8}}>
-          <RButton style={{flex: 1}} disabled={kept} onClick={onTry}>{L.tryAnother}</RButton>
-          <RButton aria-pressed={kept} style={{flex: 1, ...(kept ? SELECTED : {})}} onClick={onKeep}>{kept && <Icon name="lock" />}{L.keep}</RButton>
-        </div>
-      )}
+      <div data-icon-row style={{display: 'flex', alignItems: 'center', gap: 8}}>
+        {hand ? (
+          <>
+            <RButton aria-label={L.backToAuto} title={L.backToAuto} style={IB} onClick={onBack}><Icon name="undo" /></RButton>
+            <span style={{fontFamily: FONT.body, fontSize: 15, color: COLOR.ink}}>{L.madeByHand}</span>
+          </>
+        ) : canTry && (
+          <>
+            <RButton aria-label={L.tryAnother} title={L.tryAnother} style={IB} disabled={kept} onClick={onTry}><Icon name="shuffle" /></RButton>
+            <RButton aria-label={L.keep} title={L.keep} aria-pressed={kept} style={{...IB, ...(kept ? SELECTED : {})}} onClick={onKeep}><Icon name="lock" /></RButton>
+          </>
+        )}
+        {onArrange && <RButton aria-label={L.arrange} title={L.arrange} style={IB} onClick={onArrange}><Icon name="move" /></RButton>}
+        <div style={{flex: 1}} />
+        {onAdd && <RButton data-add aria-label={L.add} title={L.add} style={IB} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onAdd({left: r.left + r.width / 2, top: r.bottom}) }}><Icon name="plus" size={22} /></RButton>}
+      </div>
       {media && (
         <div data-media-controls style={{display: 'flex', flexDirection: 'column', gap: 6}}>
           <span style={{fontFamily: FONT.head, fontSize: 14, fontWeight: 600, color: COLOR.ink}}>{L.mediaTitle}</span>
@@ -62,7 +73,7 @@ export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, on
       )}
       {note && !onlyOne && <div style={{fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>{note}</div>}
       {onlyOne && <div data-only-one style={{fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>{L.onlyOne}</div>}
-      {onArrange && <RButton style={{width: '100%'}} onClick={onArrange}>{L.arrange}</RButton>}
+      {addNote && <div data-add-note style={{fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>{addNote}</div>}
     </div>
   )
 }

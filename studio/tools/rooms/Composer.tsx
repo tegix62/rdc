@@ -611,13 +611,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             lattice={me.settings.lattice} onLattice={(v) => commit({settings: {...d.settings, lattice: v as DeckSettings['lattice']}})}
             inside={me.settings.inside} onInside={(v) => commit({settings: {...d.settings, inside: v as DeckSettings['inside']}})}
             onShuffle={() => steer(deal(layout, rand))}
+            more={phone ? <PhoneLooks looks={layout.phoneLooks ?? {}} onLook={(kind, look) => steer(setPhoneLook(layout, kind, look))} browseOn={me.settings.inside === 'browse'} kinds={looksKinds} /> : undefined}
             hint={!phone && fmt === 'standard' ? COPY.layout.sameLayoutHint : undefined}
             send={wide && (!published || dirty) ? <RButton variant="primary" style={{height: 44}} onClick={publish}>{published ? 'Send changes' : 'Send to client'}</RButton> : undefined} />
         </div>
-        {phone && (
-          <PhoneLooks looks={layout.phoneLooks ?? {}} onLook={(kind, look) => steer(setPhoneLook(layout, kind, look))} browseOn={me.settings.inside === 'browse'}
-            kinds={looksKinds} />
-        )}
         <BrowseHint count={sketches.length} inside={me.settings.inside} onUse={() => commit({settings: {...d.settings, inside: 'browse'}})} />
         {!phone && cur && (
           <Box padding={2} style={{background: '#fff', borderBottom: narrow ? undefined : '1px solid #1a1a1a'}}>

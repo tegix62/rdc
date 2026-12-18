@@ -57,6 +57,10 @@ await page.waitForTimeout(1800)
 
 // ---- Phone format: only what reaches the client's phone
 const bar = page.locator('[data-layout-bar]')
+// on a phone the grids, sets and looks open from the options button, so the page comes first
+check('the options button is closed to begin with: the page comes first', (await bar.getByRole('radiogroup', {name: 'Sets'}).count()) === 0)
+await page.locator('[data-layout-more]').click()
+await page.waitForTimeout(300)
 check('the Phone preview has a layout bar', (await bar.count()) === 1)
 check('with Shuffle all layouts and the Sets pictures', (await bar.getByRole('button', {name: 'Shuffle all layouts'}).count()) === 1 && (await bar.getByRole('radiogroup', {name: 'Sets'}).count()) === 1)
 check('and no Grid and no Try another layout (those only change the desktop pages)', (await bar.getByRole('radiogroup', {name: 'Grid'}).count()) === 0 && (await page.getByRole('button', {name: 'Try another layout'}).count()) === 0)

@@ -37,16 +37,20 @@ const L = COPY.layout
 const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
 const IB = {width: 48, minHeight: 48, padding: 0} as const
+/** the plus is the way to add, so it carries the navy edge the rest do not */
+const ADD = {border: '2px solid ' + COLOR.navy, color: COLOR.navy} as const
 
 export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, onNext, onTry, onKeep, onBack, onArrange, media, note, onAdd, addNote}: Props) {
   return (
     <div data-phone-pagebar data-page-bar style={{width: '100%', display: 'flex', flexDirection: 'column', gap: 8}}>
-      <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
+      {/* one row when there is room (previous, page, next, the icons, the plus), two on a phone */}
+      <div style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap'}}>
+      <div style={{display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 200px'}}>
         <RButton aria-label={L.previous} title={L.previous} style={IB} disabled={at <= 0} onClick={onPrev}><Icon name="back" /></RButton>
         <div data-page-of style={{flex: 1, textAlign: 'center', fontFamily: FONT.head, fontSize: 16, fontWeight: 600, color: COLOR.ink}}>{L.page} {at + 1} {L.of} {count}</div>
         <RButton aria-label={L.next} title={L.next} style={IB} disabled={at >= count - 1} onClick={onNext}><Icon name="chevron-right" /></RButton>
       </div>
-      <div data-icon-row style={{display: 'flex', alignItems: 'center', gap: 8}}>
+      <div data-icon-row style={{display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 auto', justifyContent: 'flex-end'}}>
         {hand ? (
           <>
             <RButton aria-label={L.backToAuto} title={L.backToAuto} style={IB} onClick={onBack}><Icon name="undo" /></RButton>
@@ -59,8 +63,8 @@ export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, on
           </>
         )}
         {onArrange && <RButton aria-label={L.arrange} title={L.arrange} style={IB} onClick={onArrange}><Icon name="move" /></RButton>}
-        <div style={{flex: 1}} />
-        {onAdd && <RButton data-add aria-label={L.add} title={L.add} style={IB} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onAdd({left: r.left + r.width / 2, top: r.bottom}) }}><Icon name="plus" size={22} /></RButton>}
+        {onAdd && <RButton data-add aria-label={L.add} title={L.add} style={{...IB, ...ADD}} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onAdd({left: r.left + r.width / 2, top: r.bottom}) }}><Icon name="plus" size={22} /></RButton>}
+      </div>
       </div>
       {media && (
         <div data-media-controls style={{display: 'flex', flexDirection: 'column', gap: 6}}>

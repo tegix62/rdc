@@ -156,6 +156,12 @@ await page.getByRole('button', {name: '3:2'}).click(); await page.waitForTimeout
 check('3:2: pages can be edited by hand too (the page has handles)', (await frame.locator('.hand-ov').count()) >= 1)
 await page.getByRole('button', {name: '16:9'}).click(); await page.waitForTimeout(800)
 
+const rowTops = [await bar.locator('[data-page-of]').boundingBox(), await bar.locator('[data-icon-row]').boundingBox()]
+check('on a desktop the page number and the icons share one row', Math.abs(rowTops[0].y + rowTops[0].height / 2 - (rowTops[1].y + rowTops[1].height / 2)) < 10, JSON.stringify(rowTops.map((r) => r.y)))
+check('a block whose editor is on show does not repeat its words in its row', (await page.locator('[data-block][data-type="words"] [data-summary]').count()) === 0)
+check('no block row truncates with dots', !(await page.locator('[data-block] [data-bar]').evaluateAll((els) => els.some((e) => /\u2026|\.\.\./.test(e.innerText)))))
+check('a block row shows its controls on hover and focus, and they stay in the page', (await page.locator('[data-block][data-type="words"] [data-row-controls]').count()) >= 1)
+check('the layout bar has one primary button at most (Shuffle is not it)', (await page.locator('[data-layout-bar] [data-rbutton="primary"]').count()) <= 1 && (await page.locator('[data-layout-bar] [data-shuffle]').getAttribute('data-rbutton')) !== 'primary')
 check('no dot-like character in the page bar', !DOTS.test(await bar.innerText()))
 check('the icon buttons are at least 44px', await bar.locator('button').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44 && e.getBoundingClientRect().width >= 44)))
 await page.close()

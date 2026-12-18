@@ -76,7 +76,7 @@ type Props = {
 const RAIL = `.room-deck{padding-top:0!important}.room-deck .fr{cursor:pointer;margin-bottom:10px!important}.room-deck .fr *{pointer-events:none}
 .room-deck .fr.sel{outline:3px solid #0066ff;outline-offset:-3px}
 .room-deck .fr[draggable=true]{cursor:grab}.room-deck .fr.dragging{opacity:.35}
-.room-deck .add-after{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;height:28px;margin:-2px 0 8px;background:#f4f4f4;color:#1a1a1a;cursor:pointer}.room-deck .add-after:hover{background:#1a1a1a;color:#fff}.room-deck .add-after:focus-visible{outline:2px solid #002885;outline-offset:2px}
+.room-deck .add-after{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;height:28px;margin:-2px 0 8px;background:#fff;border:2px solid #002885;color:#002885;cursor:pointer}.room-deck .add-after:hover{background:#002885;color:#fff}.room-deck .add-after:focus-visible{outline:2px solid #002885;outline-offset:2px}
 .room-deck .fr.drop-before{box-shadow:0 -7px 0 -1px #0066ff}.room-deck .fr.drop-after{box-shadow:0 7px 0 -1px #0066ff}`
 
 const typing = (t: EventTarget | null) => !!t && t instanceof Element && !!t.closest('input,textarea,select,[contenteditable="true"]')

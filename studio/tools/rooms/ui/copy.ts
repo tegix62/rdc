@@ -81,6 +81,7 @@ export const COPY = {
   },
   layout: {
     shuffle: 'Shuffle all layouts',
+    options: 'Grids, sets and looks',
     grid: 'Grid',
     sets: 'Sets',
     gridSix: 'Grid: six columns',
@@ -125,7 +126,7 @@ export const COPY = {
     showForm: 'Show the form',
     widePagesTitle: 'Hide the form so the pages get the whole width: room for the grid',
     sameLayoutHint: 'Same layout on taller rows. Edit boxes on 16:9.',
-    dragNote: 'Drag a box to move it, an edge to resize.',
+    dragNote: 'Drag a box to move it, an edge to resize. Drag across empty page to add something there.',
     swapTitle: 'Trade places with',
     mediaTitle: 'Sketches shown large',
     mediaBleed: 'Edge to edge',

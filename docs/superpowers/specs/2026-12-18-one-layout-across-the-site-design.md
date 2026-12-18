@@ -12,7 +12,14 @@ code comments use his:
 - **pictures and text**: what a page is built from, i.e. what goes in a media row today (images, videos, text).
   In code these are still `sections[]` and `mediaRowSection`; that is a code name, not a word for Chris.
 - **the layout**: how the engine places a page's pictures and text.
-- **the grids**: Gerstner, Six, Rail (and Room). In code these are "lattices"; never say lattice to Chris.
+- **the grids**, named so the name says the system:
+  - **Gerstner**: Karl Gerstner's Capital grid, 2 to 6 equal columns laid over each other (code id `mobile`).
+  - **Six**: six equal columns, the newspaper grid.
+  - **Tufte**: a thin column for notes and captions, then a wide one and four equal ones (4, 12, 8, 8, 8, 8 units),
+    named after Edward Tufte's sidenote layouts. Was shown as Rail; renamed by Chris 18 Dec. Code id stays `rail` so
+    saved layouts still read.
+  - **Room**: the client room's own columns.
+  In code these are "lattices"; never say lattice to Chris.
 - **Shuffle, Try another, Keep, Arrange by hand**: as in Rooms.
 - **Mosaic**: the Lands look from the portfolio's All view, used on any group of pictures.
 - **Edge to edge**: full bleed.
@@ -144,7 +151,7 @@ Added under a new heading, worded as agreed:
 
 Each step ships alone and leaves the live site unchanged until Chris uses it:
 
-1. CLAUDE.md rule and the words list.
+1. CLAUDE.md rule and the words list; Rail shown as Tufte everywhere Chris sees a grid's name (Studio, Rooms).
 2. Media row: Arrangement (Row, the Rooms fills, Mosaic with Shuffle), Edge to edge, Links to.
 3. The home page renders its sections between band and closing, with the fallback.
 4. The Layout tab on case studies, pages and the home page, dealing a page's pictures and text.

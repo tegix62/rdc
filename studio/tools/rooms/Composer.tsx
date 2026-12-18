@@ -29,6 +29,7 @@ import {BlockList} from './BlockList'
 import {PhoneBlockList} from './PhoneBlockList'
 import {BrowseHint} from './BrowseHint'
 import {PhonePageBar} from './PhonePageBar'
+import {addPageAfter, addTextTo, type Added} from '../../../src/lib/rooms/deck/elements'
 import {PhoneLooks, type LookKind} from './PhoneLooks'
 import {LayoutBar} from './LayoutBar'
 import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
@@ -96,6 +97,7 @@ const rand = () => crypto.getRandomValues(new Uint32Array(1))[0]
 export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; roomId: number; updateId: number; onBack?: () => void; onChanged?: () => void}) {
   const {api, sure, ask, onFail} = env
   const [full, setFull] = useState<Full | null>(null)
+  const [addNote, setAddNote] = useState('') // why the last Add page or Add text did nothing
   const [upd, setUpd] = useState<UpdateRow | null>(null)
   const [view, setView] = useState<View | null>(null)
   const [d, setD] = useState<Fields | null>(null)
@@ -449,6 +451,16 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const moveCurrentPage = (from: number, to: number) => { const r = movePage(pages, from, to, blocks, layout); if (!r) return; commit({blocks: r.blocks, layout: r.layout}); setSel(to > from ? to - 1 : to) }
   /** Page earlier / later can act only when movePage would move it (the cover stays first; a page may share its blocks with the next) */
   const canMovePage = (delta: -1 | 1) => !!cur && movePage(pages, at, delta < 0 ? at - 1 : at + 2, blocks, layout) !== null
+  // Add a page or a text box: the new note block and the hand page that holds it are saved together, then its words open to write
+  const applyAdded = (r: Added | null) => {
+    if (!r) { setAddNote(COPY.layout.noRoom); return }
+    setAddNote('')
+    commit({blocks: r.blocks, layout: r.layout})
+    setArrange(false)
+    focusBlock(r.noteId)
+  }
+  const addPage = () => { if (cur) { const r = addPageAfter(cur, blocks, layout, rand); applyAdded(r); if (r) setSel(at + 1) } }
+  const addText = () => { if (cur) applyAdded(addTextTo(cur, pages, blocks, layout, lattice, rand)) }
   const tryAnother = () => {
     if (!cur) return
     // what shows: where everything sits (a redeal that moves nothing is not another layout)
@@ -580,10 +592,11 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         {!phone && cur && (
           <Box padding={2} style={{background: '#fff', borderBottom: narrow ? undefined : '1px solid #1a1a1a'}}>
             <PhonePageBar at={at} count={pages.length} kept={locked} hand={!!curHand} onlyOne={onlyOne === cur.key} canTry={isDealtKey(cur.key) && !curHand}
-              onPrev={() => { setArrange(false); setSel(Math.max(0, at - 1)) }} onNext={() => { setArrange(false); setSel(Math.min(pages.length - 1, at + 1)) }}
+              onPrev={() => { setArrange(false); setAddNote(''); setSel(Math.max(0, at - 1)) }} onNext={() => { setArrange(false); setAddNote(''); setSel(Math.min(pages.length - 1, at + 1)) }}
               onTry={tryAnother} onKeep={() => steer(toggleLock(layout, cur.key, cur.seed))} onBack={() => curHand && cur.hand && steer(giveBackPage(layout, cur.hand))}
               media={cur.type === 'media' ? {value: me.settings.media, onChange: (v) => commit({settings: {...d.settings, media: v as DeckSettings['media']}})} : undefined}
               note={!narrow && (dealtHand || curHand) ? COPY.layout.dragNote : undefined}
+              onAddPage={fmt === 'wide' ? addPage : undefined} onAddText={fmt === 'wide' && cur.type === 'page' ? addText : undefined} addNote={addNote}
               onArrange={narrow && fmt === 'wide' && !arrangeOn && (edit || (!curHand && isDealtKey(cur.key) && cur.type === 'page' && !listSaved))
                 ? async () => { setArmSel(0); if (!listSaved) await commit({blocks}); setArrange(true) } // an update from before running orders gets its list saved first
                 : undefined} />

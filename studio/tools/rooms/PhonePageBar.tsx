@@ -25,6 +25,11 @@ type Props = {
   onArrange?: () => void
   /** a Sketches shown large page: how many are large (1 to 4, or -3 for edge to edge) */
   media?: {value: number; onChange: (v: number) => void}
+  /** Add a page after this one, and Add text to this page (left out where they do not apply) */
+  onAddPage?: () => void
+  onAddText?: () => void
+  /** a line saying why the last add did nothing */
+  addNote?: string
   /** a line of help under the buttons (drag a box, an edge to resize) */
   note?: string
 }
@@ -32,7 +37,7 @@ type Props = {
 const L = COPY.layout
 const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
-export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, onNext, onTry, onKeep, onBack, onArrange, media, note}: Props) {
+export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, onNext, onTry, onKeep, onBack, onArrange, media, note, onAddPage, onAddText, addNote}: Props) {
   return (
     <div data-phone-pagebar data-page-bar style={{width: '100%', display: 'flex', flexDirection: 'column', gap: 8}}>
       <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
@@ -63,6 +68,13 @@ export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, on
       {note && !onlyOne && <div style={{fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>{note}</div>}
       {onlyOne && <div data-only-one style={{fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>{L.onlyOne}</div>}
       {onArrange && <RButton style={{width: '100%'}} onClick={onArrange}>{L.arrange}</RButton>}
+      {(onAddPage || onAddText) && (
+        <div data-add-bar style={{display: 'flex', gap: 8}}>
+          {onAddText && <RButton data-add-text style={{flex: 1}} onClick={onAddText}>{L.addText}</RButton>}
+          {onAddPage && <RButton data-add-page style={{flex: 1}} onClick={onAddPage}>{L.addPage}</RButton>}
+        </div>
+      )}
+      {addNote && <div data-add-note style={{fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>{addNote}</div>}
     </div>
   )
 }

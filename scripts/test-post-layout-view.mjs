@@ -90,13 +90,17 @@ const render = (displayed) => page.evaluate((d) => window.__render({documentId: 
 const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
 const cellInfo = () => page.evaluate(() => [...document.querySelectorAll('[data-cell]')].map((c) => ({style: c.getAttribute('data-style'), text: c.textContent})))
 
-/* no layout: one line, no grid */
+const remount = async (d) => { await page.evaluate(() => { window.__patches = [] }); await page.evaluate(() => window.__unmount()); await render(d); await frame(); await frame(); await frame() }
+
+/* no layout: a dealt preview */
 await render({_id: 'drafts.post1', body})
 await frame()
-check('a post with no layout says there are no kept layouts yet', /No kept layouts yet/.test(await page.locator('#app').innerText()))
-check('and draws no cells', (await page.locator('[data-cell]').count()) === 0)
+check('a post with nothing laid out yet opens on a dealt preview, not a picker', /Not on the page yet/.test(await page.locator('#app').innerText()) && (await page.locator('[data-picker], [data-deal]').count()) === 0)
+await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 5000}).catch(() => undefined)
+check('and draws it', (await page.locator('[data-cell]').count()) > 0)
 
-/* a layout */
+/* a layout (Studio mounts a new view for a document; the preview above goes with the old one) */
+await page.evaluate(() => window.__unmount()); await frame()
 await render({_id: 'drafts.post1', body, layoutSpec: spec})
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 5000}).catch(() => undefined) // placement waits for a frame; React may take more than one to commit
 let info = await cellInfo()
@@ -376,42 +380,6 @@ check('the grip takes the finger', (await ta('[data-grip]')) === 'none')
 check('the rest of the box leaves it free', (await ta(`[data-cell][data-index="${text.index}"]`)) !== 'none')
 await toBoxes()
 
-/* a layout can be put on the post from inside the view, and a step can be taken back */
-const keptSpec = L.serializeLayout(L.deleteBox(layout, 0))
-await page.evaluate((k) => { window.__kept = [{_id: 'k1', title: 'Kept one', spec: k}, {_id: 'k2', title: 'No spec'}] }, keptSpec)
-const remount = async (d) => { await page.evaluate(() => { window.__patches = [] }); await page.evaluate(() => window.__unmount()); await render(d); await frame(); await frame(); await frame() }
-await remount({_id: 'drafts.post1', body, layoutSpec: spec})
-const picker = page.locator('select[data-picker]')
-check('a picker lists the kept layouts that have a spec', (await picker.count()) === 1 && (await picker.locator('option[value="k1"]').count()) === 1 && (await picker.locator('option[value="k2"]').count()) === 0)
-check('Undo starts off', await page.getByRole('button', {name: 'Undo', exact: true}).isDisabled())
-page.once('dialog', (d) => d.dismiss())
-await picker.selectOption('k1'); await frame(); await frame()
-check('an arranged layout is not replaced when the confirm is refused', (await patches()) === 0)
-page.once('dialog', (d) => d.accept())
-await picker.selectOption('k1'); await frame(); await frame()
-check('accepted: one patch, the kept layout', (await patches()) === 1 && (await saved()).boxes.length === layout.boxes.length - 1)
-check('Undo is on after a change', await page.getByRole('button', {name: 'Undo', exact: true}).isEnabled())
-await page.evaluate(() => { window.__patches = [] })
-await page.getByRole('button', {name: 'Undo', exact: true}).click(); await frame()
-check('Undo writes the layout it was before', (await patches()) === 1 && (await saved()).boxes.length === layout.boxes.length)
-check('and Undo is off again', await page.getByRole('button', {name: 'Undo', exact: true}).isDisabled())
-await remount({_id: 'drafts.post1', body})
-check('a post with no layout still offers the picker', (await page.locator('select[data-picker]').count()) === 1)
-await page.locator('select[data-picker]').selectOption('k1'); await frame(); await frame()
-check('and takes one with no confirm', (await patches()) === 1)
-await render({_id: 'drafts.post1', body, layoutSpec: keptSpec}); await frame(); await frame() // as the Studio would, once the patch lands
-await page.evaluate(() => { window.__patches = [] })
-await page.getByRole('button', {name: 'Undo', exact: true}).click(); await frame()
-check('Undo on a post that had none takes the layout off', (await page.evaluate(() => window.__patches.length === 1 && window.__patches[0][0].unset?.[0] === 'layoutSpec')))
-await remount({_id: 'drafts.post1', body, layoutSpec: spec})
-await toBoxes()
-await page.mouse.click(...Object.values(await centre(`[data-cell][data-index="${pic.index}"]`)))
-await page.keyboard.press('Delete'); await frame()
-await page.evaluate(() => { window.__patches = [] })
-await page.getByRole('button', {name: 'Undo', exact: true}).click(); await frame()
-check('Undo after a box delete writes the layout as it was', (await patches()) === 1 && (await page.evaluate(() => window.__patches[0][0].set.layoutSpec)) === spec)
-await renderWith(body, spec)
-
 /* a phone-width pane: the controls wrap, and the layout opens zoomed, panned sideways */
 await page.evaluate(() => { document.getElementById('app').style.width = '390px' })
 await remount({_id: 'drafts.post1', body, layoutSpec: spec})
@@ -455,87 +423,6 @@ await page.setViewportSize({width: 1300, height: 2600})
 await resetTo(spec)
 await drag(await centre(`[data-cell][data-index="${pic.index}"]`), 2, 1)
 check('under 3px is a click, not a drag', (await patches()) === 0)
-/* Deal for this post (docs/superpowers/specs/2026-12-09-deal-from-a-post-design.md) */
-{
-  const mStub = {textRows: (w, c, a) => ({little: 6, some: 14, lots: 30})[a], headRows: () => 4, captionRows: () => 2}
-  const fresh = async (displayed) => { await page.evaluate(() => { window.__patches = [] }); await render(displayed); await frame(); await frame() }
-  const lastSaved = () => page.evaluate(() => JSON.parse(window.__patches[window.__patches.length - 1][0].set.layoutSpec))
-  const plusOne0 = () => body
-  const dealt = L.dealForPost({body, lattice: L.LATTICES.post, measure: mStub, baseSeed: 3, count: 1})[0].layout
-
-  check('countsChanged: null with no forPost, null when equal, names pictures when one is added',
-    L.countsChanged(layout, body) === null && L.countsChanged(dealt, body) === null && /7 pictures|4 pictures/.test(L.countsChanged(dealt, [...body, img('i9', 'ddd444')]) ?? ''))
-  check('countsLine reads the post', /^3 pictures, \d+ words$/.test(L.countsLine(body)), L.countsLine(body))
-
-  await fresh({_id: 'drafts.post1', body})
-  await page.locator('[data-deal-open]').click(); await frame()
-  check('Deal for this post shows four candidates and writes nothing', (await page.locator('[data-candidate]').count()) === 4 && (await patches()) === 0)
-  await page.locator('[data-candidate="1"]').click(); await frame(); await frame()
-  check('a candidate previews in the grid, still unsaved', (await page.locator('[data-cell]').count()) > 0 && (await patches()) === 0)
-  await page.locator('[data-use]').click(); await frame()
-  const used = await lastSaved()
-  check('Use this saves one layout, dealt for the post, every box with an id', (await patches()) === 1 && JSON.stringify(used.forPost) === JSON.stringify(L.postInventory(body).inventory) && used.boxes.every((b) => b.id))
-
-  // a pinned picture is held across a re-deal
-  const base = L.ensureIds(dealt)
-  const pbox = base.boxes.find((b) => b.kind === 'image')
-  const pinned = L.pinItem(base, 'i1', pbox.id)
-  await fresh({_id: 'drafts.post1', body, layoutSpec: L.serializeLayout(pinned)})
-  await page.locator('[data-deal-open]').click(); await frame()
-  await page.locator('[data-candidate="2"]').click(); await frame(); await frame()
-  await page.locator('[data-use]').click(); await frame()
-  const re = await lastSaved()
-  check('a re-deal keeps the pinned box where it was, and its pin', JSON.stringify(re.boxes.find((b) => b.id === pbox.id)) === JSON.stringify(pbox) && re.pins?.i1 === pbox.id, JSON.stringify(re.pins))
-  check('and does not ask', (await patches()) === 1)
-
-  // a mirrored layout is baked before its boxes are held
-  const mirrored = {...pinned, mirror: true}
-  const seen = L.bakeView(mirrored).boxes.find((b) => b.id === pbox.id)
-  await fresh({_id: 'drafts.post1', body, layoutSpec: L.serializeLayout(mirrored)})
-  await page.locator('[data-deal-open]').click(); await frame()
-  await page.locator('[data-candidate="0"]').click(); await frame(); await frame()
-  await page.locator('[data-use]').click(); await frame()
-  const mo = await lastSaved()
-  check('a mirrored layout\'s held box stays where it is seen', !mo.mirror && mo.boxes.some((b) => b.id === pbox.id && b.x === seen.x && b.y === seen.y), JSON.stringify(seen))
-
-  // a candidate being looked at is not written by any other control
-  await fresh({_id: 'drafts.post1', body, layoutSpec: spec})
-  await page.mouse.click(...Object.values(await centre(`[data-cell][data-index="${pic.index}"]`)))
-  await page.locator('[data-deal-open]').click(); await frame()
-  await page.locator('[data-candidate="0"]').click(); await frame(); await frame()
-  await page.keyboard.press('Delete'); await frame()
-  await page.getByRole('button', {name: '+ Text', exact: true}).click({force: true}).catch(() => {}); await frame()
-  check('while a candidate is previewed, Delete and + Text write nothing', (await patches()) === 0)
-  await page.getByRole('button', {name: 'Close', exact: true}).click(); await frame()
-
-  // a hand edit makes the layout the author's own: no counts marker, however it is edited
-  await fresh({_id: 'drafts.post1', body, layoutSpec: L.serializeLayout(dealt)})
-  await page.getByRole('button', {name: '+ Text', exact: true}).click(); await frame()
-  check('a hand edit drops the counts marker', (await patches()) === 1 && (await lastSaved()).forPost === undefined)
-  await fresh({_id: 'drafts.post1', body: plusOne0(), layoutSpec: L.serializeLayout(dealt)})
-  const eb = await centre(`[data-cell][data-index="${cellOf(dealt, 'picture').index}"]`)
-  await drag(eb, 23, 17); await frame()
-  check('so does a drag', (await patches()) === 1 && (await lastSaved()).forPost === undefined, `${await patches()} ${JSON.stringify((await lastSaved()).forPost)}`)
-
-  // candidates dealt for the old post are not left standing when the post changes
-  await fresh({_id: 'drafts.post1', body, layoutSpec: spec})
-  await page.locator('[data-deal-open]').click(); await frame()
-  await page.locator('[data-candidate="0"]').click(); await frame()
-  await render({_id: 'drafts.post1', body: [...body, img('i9', 'ddd444')], layoutSpec: spec}); await frame(); await frame()
-  check('Final: a change to the post clears stale candidates and the preview', (await page.locator('[data-candidate]').count()) === 0)
-
-  // the post's counts move: the note, then a re-deal for them
-  const plusOne = [...body, img('i9', 'ddd444')]
-  await fresh({_id: 'drafts.post1', body: plusOne, layoutSpec: L.serializeLayout(dealt)})
-  check('a layout dealt for 3 pictures says the post now has 4', /4 pictures/.test(await page.locator('[data-deal-note]').innerText()))
-  await page.locator('[data-redeal]').click(); await frame()
-  await page.locator('[data-candidate="0"]').click(); await frame(); await frame()
-  await page.locator('[data-use]').click(); await frame()
-  check('Re-deal for the new counts saves a layout dealt for 4', (await lastSaved()).forPost.image === 4)
-  await fresh({_id: 'drafts.post1', body, layoutSpec: spec})
-  check('a layout from the picker shows no note', (await page.locator('[data-deal-note]').count()) === 0)
-}
-
 /* a sketches box with a set: its pictures drawn in the box, not draggable and not a drop target */
 {
   const withSet = {...layout, heightUnits: layout.heightUnits + 22, boxes: [...layout.boxes, {kind: 'sketches', x: 0, y: layout.heightUnits + 2, w: 38, h: 18, layer: 0, cols: 1, tiles: 2, set: 'cluster'}]}
@@ -588,60 +475,6 @@ check('under 3px is a click, not a drag', (await patches()) === 0)
   check('header: it is pinned by the key header to that box, and i1 to the first', hs.pins?.header === hs.boxes[other.index].id && hs.pins?.i1 === hs.boxes[hcell.index].id, JSON.stringify(hs.pins))
   check('header: the saved layout holds no asset reference', !/image-|cdn\.sanity|\.jpg|hdr999/.test(JSON.stringify(hs)))
   check('header: the page would put it there (pinTakes)', L.pinTakes(hs, hbody, 'header') === true)
-}
-
-/* the Deal panel works like the Layouts tool's strip */
-{
-  const main = {_type: 'image', asset: {_type: 'reference', _ref: 'image-hdr999-800x600-jpg'}}
-  const wd = (n) => Array.from({length: n}, (_, i) => 'w' + i).join(' ')
-  const long = [...Array.from({length: 8}, (_, i) => blk('a' + i, wd(144))), blk('z', wd(147))]
-  const pdoc = (extra = {}) => ({_id: 'drafts.post1', title: 'The title', mainImage: main, body: long, ...extra})
-  await page.evaluate(() => {
-    window.__patches = []
-    window.__latticeDefs = [{_id: 'latPair', spec: JSON.stringify({name: 'Pair', unitPx: 10, widthUnits: 58, headerUnits: 6, layers: [{count: 2, colUnits: 28, gapUnits: 2}]})}]
-    const mem = {'rdc.layouts.defaultLattice': 'rail'}
-    Object.defineProperty(window, 'localStorage', {configurable: true, value: {getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v) }}}) // about:blank has no storage of its own
-    window.__unmount()
-  })
-  await frame()
-  await render(pdoc()); await frame(); await frame()
-  await page.locator('[data-deal-open]').click(); await frame(); await frame()
-  const rows = await page.locator('[data-deal]').innerText()
-  check('panel: the rows are Pieces, Lattice, Text amount, Loose and a Deal button', ['Pieces', 'Lattice', 'Text amount', 'Loose'].every((t) => rows.includes(t)) && (await page.getByRole('button', {name: 'Deal', exact: true}).count()) === 1)
-  const names = await page.locator('[data-lattice-pick]').allInnerTexts()
-  check('panel: a lattice button for each built-in one and for Chris\'s own', ['Post', 'Gerstner', 'Six', 'Tufte', 'Room', 'Pair'].every((n) => names.includes(n)), names.join(','))
-  check('panel: the stored default lattice starts chosen', (await page.locator('[data-lattice-pick="rail"]').getAttribute('aria-pressed')) === 'true')
-  check('panel: the line says where the counts come from', (await page.locator('[data-deal]').innerText()).includes('1 picture (header image), 0 in the body, 1299 words'))
-  const lattices = async () => page.evaluate(() => [...document.querySelectorAll('[data-candidate]')].map((c) => c.getAttribute('data-lattice')))
-  check('panel: all four candidates are on the default lattice', (await lattices()).join() === 'rail,rail,rail,rail', (await lattices()).join())
-  await page.locator('[data-lattice-pick="six"]').click(); await page.getByRole('button', {name: 'Deal', exact: true}).click(); await frame(); await frame()
-  check('panel: choosing Six then Deal deals four on Six', (await lattices()).join() === 'six,six,six,six', (await lattices()).join())
-  const shape = await page.evaluate(() => [...document.querySelectorAll('[data-candidate]')].map((b) => { const w = b.querySelector('div'); return {top: w.getBoundingClientRect().top - b.getBoundingClientRect().top, h: Math.round(w.getBoundingClientRect().height)} }))
-  check('panel: the candidates differ in height (so the next check can tell)', new Set(shape.map((x) => x.h)).size > 1, shape.map((x) => x.h).join(','))
-  check('panel: every candidate draws from the top of its button', shape.every((x) => x.top <= 6), shape.map((x) => Math.round(x.top)).join(','))
-  await page.locator('[data-lattice-pick="latPair"]').click(); await page.getByRole('button', {name: 'Deal', exact: true}).click(); await frame(); await frame()
-  check('panel: one of Chris\'s own lattices deals on it', (await lattices()).join() === 'latPair,latPair,latPair,latPair', (await lattices()).join())
-  const textVal = await page.locator('[data-stepper="text"]').innerText()
-  check('panel: the text stepper starts at the post\'s 4 boxes and cannot reach 0 while the post has words', /4/.test(textVal))
-  for (let i = 0; i < 5; i++) await page.locator('[data-stepper="text"] button').first().click()
-  check('panel: the text stepper stops at 1', /\b1\b/.test(await page.locator('[data-stepper="text"]').innerText()) && !/\b0\b/.test(await page.locator('[data-stepper="text"]').innerText()))
-  await page.locator('[data-stepper="image"] button').first().click()
-  await page.getByRole('button', {name: 'Deal', exact: true}).click(); await frame(); await frame()
-  const boxCounts = await page.evaluate(() => window.__lastDeal)
-  check('panel: a stepper change is what is dealt (1 text, 0 pictures)', boxCounts && boxCounts.text === 1 && boxCounts.image === 0, JSON.stringify(boxCounts))
-  const tag = await page.locator('[data-candidate]').first().innerText()
-  check('panel: counts below what the post holds are tagged, not hidden (the header image has no box)', (await page.locator('[data-candidate]').count()) === 4 && (await page.locator('[data-candidate][data-fits]').count()) === 0 && /doesn't fit/.test(await page.locator('[data-deal]').innerText()), tag)
-  await page.locator('[data-loose]').fill('70')
-  await page.getByRole('button', {name: 'Deal', exact: true}).click(); await frame(); await frame()
-  check('panel: Loose reaches the dealer', (await page.evaluate(() => window.__lastDeal.loose)) === 0.7)
-  check('panel: Use this says why it is greyed', (await page.locator('[data-deal]').innerText()).includes('Pick a candidate above'))
-  await page.locator('[data-candidate="0"]').click(); await frame()
-  check('panel: the hint goes once a candidate is picked', !(await page.locator('[data-deal]').innerText()).includes('Pick a candidate above'))
-  /* boxes held by a pin keep the layout's lattice */
-  const pinnedSpec = L.serializeLayout(L.pinItem(L.ensureIds(L.bakeView(layout)), 'i1', L.ensureIds(L.bakeView(layout)).boxes.find((b) => b.kind === 'image').id))
-  await render(pdoc({body, layoutSpec: pinnedSpec})); await frame(); await frame()
-  await page.locator('[data-deal-open]').click(); await frame(); await frame()
-  check('panel: with a held box the lattice buttons are off and a line says why', (await page.locator('[data-lattice-pick="six"]').isDisabled()) && /keep this layout's lattice/.test(await page.locator('[data-deal]').innerText()))
 }
 
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))

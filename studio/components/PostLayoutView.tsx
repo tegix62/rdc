@@ -9,19 +9,17 @@ import type {Cell, Piece} from '../../src/lib/layout/postFlow'
 import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
 import type {Corner, Edge} from '../../src/lib/layout/edit'
 import {serializeLayout} from '../../src/lib/layout/spec'
-import type {Lattice, Layout, TextAmount} from '../../src/lib/layout/types'
+import type {Layout} from '../../src/lib/layout/types'
 import {GREY, INK, typeStyles} from '../../src/lib/layout/render'
-import {BUILT_IN, LATTICES, buildLattice, cleanLatticeSpec} from '../../src/lib/layout/lattices'
+import {LATTICES} from '../../src/lib/layout/lattices'
 import {postInventory} from '../../src/lib/layout/postInventory'
 import {sectionsToBody} from '../../src/lib/layout/pageBody'
-import type {Candidate} from '../../src/lib/layout/dealForPost'
-import {countsChanged, countsLine, dealCandidates, heldBoxes} from '../lib/postDeal'
-import {DEFAULT_LATTICE_KEY, startCounts, startLattice, textCharsPerBox} from '../lib/dealDefaults'
+import {dealCandidates, heldBoxes} from '../lib/postDeal'
+import {startCounts, textCharsPerBox} from '../lib/dealDefaults'
 import {layoutLattice} from '../lib/layoutsModel'
 import {measureFromDom} from '../lib/measureDom'
-import {addBoxAt, bakeView, deleteBox, dragUnit, ensureIds, needsConfirm, pinItem, pinsKeepTaking, unpinItem} from '../lib/postLayoutOps'
+import {addBoxAt, bakeView, deleteBox, dragUnit, ensureIds, pinItem, pinsKeepTaking, unpinItem} from '../lib/postLayoutOps'
 import {PAPER, btn, label} from '../tools/ui'
-import {Choice, Row, Stepper} from '../tools/ControlStrip'
 
 /*
   THE LAYOUT VIEW (stage 1, read-only). A blog post's real words and pictures
@@ -166,128 +164,14 @@ function Wireframe({layout, selected, w}: {layout: Layout; selected: number | nu
   )
 }
 
-/* Deal for this post: candidates dealt from the post's own counts, previewed in the grid, saved only by Use this.
-   The rows are the Layouts tool's strip (docs/superpowers/specs/2026-12-16-post-deal-lattices-design.md). */
-const AMOUNTS: {id: TextAmount; label: string}[] = [{id: 'little', label: 'Little'}, {id: 'some', label: 'Some'}, {id: 'lots', label: 'Lots'}]
-const readDefault = (): string | null => { try { return localStorage.getItem(DEFAULT_LATTICE_KEY) } catch { return null } }
-
-function DealPanel({body, saved, preview, onPreview, onUse}: {
-  body: unknown; saved: Layout | null; preview: Layout | null
-  onPreview: (l: Layout | null) => void; onUse: (l: Layout) => void
-}) {
-  const client = useClient({apiVersion: '2024-01-01'})
-  const [cands, setCands] = useState<Candidate[] | null>(null)
-  const [custom, setCustom] = useState<Lattice[]>([]) // Chris's own lattices, as the Layouts tool loads them
-  const [defaultId, setDefaultId] = useState<string | null>(readDefault)
-  const [picked, setPicked] = useState<string | null>(null)
-  const [counts, setCounts] = useState(() => startCounts(body))
-  const [loose, setLoose] = useState(0)
-  useEffect(() => {
-    let live = true
-    Promise.resolve(client.fetch<{_id: string; spec?: string}[]>('*[_type == "latticeDef" && !(_id in path("drafts.**"))] | order(_createdAt asc){_id, spec}'))
-      .then((rows) => {
-        if (!live) return
-        const out: Lattice[] = []
-        for (const r of rows ?? []) {
-          try { out.push(buildLattice(cleanLatticeSpec({...JSON.parse(r.spec ?? ''), id: r._id}))) } catch { /* one that no longer checks is skipped */ }
-        }
-        setCustom(out)
-      })
-      .catch(() => undefined)
-    return () => { live = false }
-  }, [client])
-  const all = useMemo(() => [...BUILT_IN.map((id) => LATTICES[id]), ...custom], [custom])
-  /* held boxes (a pin, or locked) live on one lattice: a deal around them stays on it */
-  const holds = heldBoxes(saved, body).length > 0
-  const chosenId = holds && saved ? saved.latticeId : picked ?? startLattice(defaultId, all.map((l) => l.id))
-  const lattice = holds && saved ? layoutLattice(saved) : all.find((l) => l.id === chosenId) ?? LATTICES.post
-  const hasWords = useMemo(() => postInventory(body).words > 0, [body])
-  const changed = countsChanged(saved, body)
-  const setInv = (k: 'text' | 'image' | 'video', n: number) => setCounts((c) => ({...c, inventory: {...c.inventory, [k]: n}}))
-  const deal = () => {
-    /* box heights come from the post's own length: its characters shared across the text boxes asked for */
-    const m = measureFromDom(lattice.unitPx, typeStyles('site'), {textChars: textCharsPerBox(body, counts.inventory.text, counts.amount)})
-    try {
-      if (process.env.NODE_ENV !== 'production') (window as any).__lastDeal = {...counts.inventory, loose, amount: counts.amount}
-      setCands(dealCandidates(saved, body, lattice, m, Math.floor(Math.random() * 1e9), {inventory: counts.inventory, amount: counts.amount, loose}))
-      onPreview(null)
-    } finally {
-      ;(m as typeof m & {dispose?: () => void}).dispose?.()
-    }
-  }
-  const close = () => { setCands(null); onPreview(null) }
-  /* candidates were dealt and fitted for the post as it was: when it changes they are put away and the counts start again from the post */
-  const bodyKey = JSON.stringify(body ?? null)
-  const seenKey = useRef(bodyKey)
-  useEffect(() => { if (seenKey.current !== bodyKey) { seenKey.current = bodyKey; setCounts(startCounts(body)); close() } }, [bodyKey])
-  const makeDefault = () => {
-    setDefaultId(chosenId)
-    try { localStorage.setItem(DEFAULT_LATTICE_KEY, chosenId) } catch { /* it lasts this visit */ }
-  }
-  return (
-    <div data-deal style={{marginBottom: 8}}>
-      <div style={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: 4}}>
-        <button data-deal-open style={btn(!!cands)} onClick={() => (cands ? close() : deal())}>Deal for this post</button>
-        {changed && !cands && (
-          <>
-            <span data-deal-note style={{font: '12px/18px sans-serif', color: INK, marginLeft: 16}}>{changed}</span>
-            <button data-redeal style={{...btn(false), marginLeft: 8}} onClick={deal}>Re-deal for the new counts</button>
-          </>
-        )}
-      </div>
-      {cands && (
-        <div style={{marginTop: 8}}>
-          <div style={{...label, width: 'auto', marginBottom: 4}}>{countsLine(body)}</div>
-          <Row label="Pieces">
-            <span data-stepper="text"><Stepper label="Text" value={counts.inventory.text} min={hasWords ? 1 : 0} onChange={(n) => setInv('text', n)} /></span>
-            <span data-stepper="image"><Stepper label="Picture" value={counts.inventory.image} onChange={(n) => setInv('image', n)} /></span>
-            <span data-stepper="video"><Stepper label="Video" value={counts.inventory.video} onChange={(n) => setInv('video', n)} /></span>
-            <button style={btn(false)} onClick={() => setCounts(startCounts(body))}>From post</button>
-          </Row>
-          <Row label="Lattice">
-            {all.map((l) => (
-              <button key={l.id} data-lattice-pick={l.id} aria-pressed={chosenId === l.id} disabled={holds} style={btn(chosenId === l.id, holds)} onClick={() => !holds && setPicked(l.id)}>{l.name}</button>
-            ))}
-            <button disabled={holds} style={{...btn(defaultId === chosenId, holds), marginLeft: 8}} onClick={makeDefault}>Default</button>
-            {holds && <span data-lattice-held style={{font: '12px/18px sans-serif', color: INK, marginLeft: 16}}>Pinned or locked boxes keep this layout's lattice.</span>}
-          </Row>
-          <Row label="Text amount">
-            <Choice<TextAmount> value={counts.amount} options={AMOUNTS} onChange={(amount) => setCounts((c) => ({...c, amount}))} />
-            <span style={{...label, marginLeft: 24, width: 44}}>Loose</span>
-            <input data-loose type="range" min={0} max={100} value={Math.round(loose * 100)} onChange={(e) => setLoose(Number(e.target.value) / 100)} />
-            <span style={{width: 28, marginLeft: 6}}>{Math.round(loose * 100)}</span>
-            <button style={{...btn(true), marginLeft: 24}} onClick={deal}>Deal</button>
-          </Row>
-          <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
-            {cands.map((c, i) => (
-              <button key={c.seed} data-candidate={i} data-lattice={c.layout.latticeId} data-fits={c.fits ? '' : undefined} onClick={() => onPreview(c.layout)}
-                style={{width: 168, padding: 4, background: PAPER, border: `${preview === c.layout ? 2 : 1}px solid ${INK}`, borderRadius: 0, cursor: 'pointer', textAlign: 'left', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start'}}>
-                <Wireframe layout={c.layout} selected={null} w={158} />
-                {!c.fits && <div style={{font: '11px/16px sans-serif', color: INK}}>doesn't fit</div>}
-              </button>
-            ))}
-          </div>
-          <div style={{marginTop: 8, display: 'flex', alignItems: 'center'}}>
-            <button data-use disabled={!preview} style={btn(false, !preview)} onClick={() => { if (preview) { onUse(preview); close() } }}>Use this</button>
-            <button data-deal-again style={{...btn(false), marginLeft: 8}} onClick={deal}>Deal again</button>
-            <button style={{...btn(false), marginLeft: 8}} onClick={close}>Close</button>
-            {!preview && <span data-use-hint style={{font: '12px/18px sans-serif', color: INK, marginLeft: 16}}>Pick a candidate above</span>}
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
 /*
-  The panel for a case study, a page or the home page (the post view keeps the Deal panel for now). There is nothing to
-  set: the layout is dealt for you from how much text and how many pictures the page has, and shown as a preview until
+  The panel for a post, a case study, a page or the home page. There is nothing to set: the layout is dealt for you from how much text and how many pictures the page has, and shown as a preview until
   you use it (so a page is never laid out by accident). Shuffle deals again; the grid is Gerstner, Six or Tufte.
 */
 const GRID_CHOICES: {id: string; label: string}[] = [{id: 'mobile', label: 'Gerstner'}, {id: 'six', label: 'Six'}, {id: 'rail', label: 'Tufte'}]
 
-function PagePanel({body, saved, preview, onPreview, onUse, onClear}: {
-  body: unknown; saved: Layout | null; preview: Layout | null
+function PagePanel({body, saved, preview, onPreview, onUse, onClear, isPost}: {
+  body: unknown; saved: Layout | null; preview: Layout | null; isPost: boolean
   onPreview: (l: Layout | null) => void; onUse: (l: Layout) => void; onClear: () => void
 }) {
   const [grid, setGrid] = useState('six')
@@ -329,7 +213,7 @@ function PagePanel({body, saved, preview, onPreview, onUse, onClear}: {
       ))}
       {preview && <button data-use-layout style={{...btn(true), marginLeft: 16}} onClick={() => onUse(preview)}>Use this layout</button>}
       {preview && <span style={{font: '12px/18px sans-serif', color: INK, marginLeft: 8}}>Not on the page yet</span>}
-      {saved && !preview && <button data-clear-layout style={{...btn(false), marginLeft: 16}} onClick={onClear}>Back to the page builder's layout</button>}
+      {saved && !preview && <button data-clear-layout style={{...btn(false), marginLeft: 16}} onClick={onClear}>{isPost ? 'Back to one plain column' : 'Back to the page builder\'s layout'}</button>}
       {holds && <span style={{font: '12px/18px sans-serif', color: INK, marginLeft: 16}}>Kept boxes hold the grid.</span>}
       <span hidden>{lattice.id}</span>
     </div>
@@ -510,23 +394,6 @@ export const PostLayoutView: UserViewComponent = (props) => {
     setSelected(null)
     patch.execute([before === undefined ? {unset: ['layoutSpec']} : {set: {layoutSpec: before}}])
   }
-  /* The layouts kept in the Layouts tool, to put on this post */
-  const [kept, setKept] = useState<{_id: string; title?: string; spec?: string}[]>([])
-  useEffect(() => {
-    let live = true
-    Promise.resolve(client.fetch<{_id: string; title?: string; spec?: string}[]>('*[_type == "layout" && !(_id in path("drafts.**"))] | order(_createdAt asc){_id, title, spec}'))
-      .then((rows) => { if (live) setKept((rows ?? []).filter((r) => typeof r.spec === 'string')) })
-      .catch(() => undefined)
-    return () => { live = false }
-  }, [client])
-  const choose = (id: string) => {
-    const row = kept.find((k) => k._id === id)
-    const lay = row ? parsePostLayout(row.spec) : null
-    if (!lay || preview) return
-    if (needsConfirm(typeof layoutSpec === 'string' ? layoutSpec : undefined, lay) && !window.confirm('This post\'s layout has been arranged. Replace it? Pins are dropped.')) return
-    setSelected(null)
-    save(lay)
-  }
   const useDealt = (next: Layout) => {
     const ready = ensureIds(next)
     const dropsPin = !!saved?.pins && Object.keys(saved.pins).length > 0 && !pinsKeepTaking(saved, ready, body)
@@ -536,19 +403,11 @@ export const PostLayoutView: UserViewComponent = (props) => {
     save(ready, true)
   }
   const clearLayout = () => {
-    if (patch.disabled || !window.confirm('Go back to the page builder\'s own layout? The saved layout is cleared.')) return
+    if (patch.disabled || !window.confirm(isPost ? 'Go back to one plain column? The saved layout is cleared.' : 'Go back to the page builder\'s own layout? The saved layout is cleared.')) return
     setSelected(null)
     save(undefined as any)
   }
-  const dealPanel = isPost
-    ? <DealPanel body={dealBody} saved={saved} preview={preview} onPreview={(l) => { setSelected(null); setPreview(l) }} onUse={useDealt} />
-    : <PagePanel body={dealBody} saved={saved} preview={preview} onPreview={(l) => { setSelected(null); setPreview(l) }} onUse={useDealt} onClear={clearLayout} />
-  const picker = kept.length > 0 && (
-    <select data-picker value="" onChange={(e) => choose(e.target.value)} style={{...btn(false), marginLeft: 16, appearance: 'auto'}}>
-      <option value="">Layout…</option>
-      {kept.map((k) => <option key={k._id} value={k._id}>{k.title || k._id}</option>)}
-    </select>
-  )
+  const dealPanel = <PagePanel body={dealBody} saved={saved} preview={preview} onPreview={(l) => { setSelected(null); setPreview(l) }} onUse={useDealt} onClear={clearLayout} isPost={isPost} />
   const moveSection = (index: number, by: -1 | 1) => {
     const list: any[] = Array.isArray(doc.sections) ? doc.sections.filter((x: any) => x && typeof x._type === 'string') : []
     const to = index + by
@@ -690,7 +549,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
         <PhoneStack sections={doc.sections} src={src} onMove={moveSection} />
       ) : !layoutSpec && !preview ? (
         <div style={{display: 'flex', alignItems: 'center'}}>
-          {isPost ? (picker || <div style={{...label, width: 'auto'}}>No kept layouts yet. Make one in Layouts.</div>) : <div style={{...label, width: 'auto'}}>Nothing on this page to lay out yet.</div>}
+          <div style={{...label, width: 'auto'}}>{isPost ? 'Nothing in this post to lay out yet.' : 'Nothing on this page to lay out yet.'}</div>
         </div>
       ) : !layout ? (
         <div style={{...label, width: 'auto'}}>This layout could not be read.</div>
@@ -711,7 +570,6 @@ export const PostLayoutView: UserViewComponent = (props) => {
             <button style={btn(false)} onClick={() => add('image')}>+ Picture</button>
             <button disabled={selected === null} style={btn(false, selected === null)} onClick={remove}>Delete</button>
             <button style={{...btn(free), marginLeft: 16}} onClick={() => setFree(!free)}>Free</button>
-            {picker}
           </>
         )}
       </div>

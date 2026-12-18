@@ -106,7 +106,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
         )
       })}
       <Flex>
-        <PopMenu text="+ Add" items={ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))).map((t) => ({text: BLOCK_NAME[t], onClick: () => onAdd(t)}))} />
+        <PopMenu text="Add a block" items={ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))).map((t) => ({text: BLOCK_NAME[t], onClick: () => onAdd(t)}))} />
       </Flex>
     </Stack>
   )

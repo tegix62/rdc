@@ -101,7 +101,7 @@ export const COPY = {
     kept: 'Kept',
     arrange: 'Arrange this page by hand',
     addPage: 'Add a page after this one',
-    add: 'Add to this page',
+    add: 'Add text, an image or sketches',
     noRoom: 'There is no room on this page for more. Add a page instead.',
     page: 'Page',
     of: 'of',

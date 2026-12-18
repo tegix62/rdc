@@ -207,9 +207,9 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
                 style={{position: 'relative', border: picked.has(i.id) ? '3px solid #002885' : found === i.number ? '3px solid #1a1a1a' : '1px solid #1a1a1a', cursor: selecting ? 'pointer' : sent ? 'default' : 'grab', opacity: dragging === i.id ? 0.4 : 1}}>
                 <Thumb env={env} path={`/files/${i.number}`} label={`Sketch ${i.number}`} />
                 {i.originalSaved === false && <span data-original-waiting style={{position: 'absolute', left: 0, top: 0, right: 0, background: '#fff', color: '#1a1a1a', border: '1px solid #1a1a1a', fontFamily: "'Inter Tight', system-ui, sans-serif", fontWeight: 600, fontSize: 11, lineHeight: 1.2, padding: '2px 4px'}}>{COPY.upload.waitingTag}</span>}
-                <Flex align="center" style={{position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(255,255,255,.9)'}}>
+                <Flex align="center" style={{position: 'absolute', left: 0, right: 0, bottom: 0, background: '#fff'}}>
                   <Box flex={1} paddingX={1}><Text size={0} weight="semibold">{i.number}</Text></Box>
-                  <Button fontSize={0} padding={1} mode="bleed" text="×" aria-label={`Remove sketch ${i.number}`} onClick={(e) => { e.stopPropagation(); remove(i) }} />
+                  <Button fontSize={1} padding={2} mode="bleed" text="×" aria-label={`Remove sketch ${i.number}`} onClick={(e) => { e.stopPropagation(); remove(i) }} />
                 </Flex>
               </div>
             ))}

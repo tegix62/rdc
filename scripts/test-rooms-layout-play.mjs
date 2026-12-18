@@ -48,10 +48,11 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   const S = await boot(viewport, mobile)
   const {page} = S
   const bar = page.locator('[data-layout-bar]')
-  if (mobile) { await bar.getByRole('button', {name: '16:9'}).click(); await page.waitForTimeout(800) } // a phone opens on the Phone format, which has no grid
+  let collapsed = null
+  if (mobile) { await bar.getByRole('button', {name: '16:9'}).click(); await page.waitForTimeout(800); collapsed = await bar.boundingBox(); await bar.locator('[data-layout-more]').click(); await page.waitForTimeout(300) } // the grids and sets open from the options button // a phone opens on the Phone format, which has no grid
   check(`${name}: one layout bar`, (await bar.count()) === 1)
   const grid = bar.getByRole('radiogroup', {name: 'Grid'})
-  check(`${name}: Grid is three pictures you tap: six columns, rail, Gerstner`, (await grid.getByRole('radio').count()) === 3 && (await grid.locator('svg').count()) === 3)
+  check(`${name}: Grid is four pictures you tap: six columns, rail, Gerstner, room`, (await grid.getByRole('radio').count()) === 4 && (await grid.locator('svg').count()) === 4)
   check(`${name}: six columns is chosen to begin with`, (await grid.getByRole('radio', {name: /six columns/i}).getAttribute('aria-checked')) === 'true')
   await grid.getByRole('radio', {name: /rail/i}).click()
   await page.waitForTimeout(1000)
@@ -65,7 +66,7 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   check(`${name}: no dot-like character, no gray text`, !DOTS.test(text))
   check(`${name}: every control is at least 44px`, await bar.locator('button, [role="radio"]').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)))
   const box = await bar.boundingBox()
-  check(`${name}: the bar is compact (${mobile ? 'under 280px' : 'under 200px'} tall) and does not stay stuck to the top`, box.height < (mobile ? 320 : 240) && (await page.locator('[data-layout-bar]').evaluate((e) => getComputedStyle(e.parentElement).position)) !== 'sticky', `${box.height}px`)
+  check(`${name}: the bar is compact (${mobile ? 'closed, under 120px' : 'under 240px'} tall) and does not stay stuck to the top`, (mobile ? collapsed.height < 120 : box.height < 240) && (await page.locator('[data-layout-bar]').evaluate((e) => getComputedStyle(e.parentElement).position)) !== 'sticky', `${box.height}px`)
   const gridOrSets = bar.getByRole('radiogroup', {name: 'Sets'})
   await gridOrSets.getByRole('radio', {name: /Sets: dealt/}).focus()
   await page.keyboard.press('ArrowRight')
@@ -112,12 +113,8 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   let sheet = page.locator('[data-arrange]')
   let ready = false
   for (let i = 0; i < 8 && !ready; i++) {
-    const arrange = page.getByRole('button', {name: 'Arrange this page by hand'})
-    if (await arrange.count()) {
-      await arrange.click(); await page.waitForTimeout(900)
-      if ((await sheet.locator('[data-arrange-box]').count()) >= 2) { ready = true; break }
-      await sheet.getByRole('button', {name: 'Done'}).click(); await page.waitForTimeout(300)
-    }
+    await page.waitForTimeout(700)
+    if ((await sheet.locator('[data-arrange-box]').count()) >= 2) { ready = true; break }
     const next = page.locator('[data-phone-pagebar]').getByRole('button', {name: 'Next page'})
     if (!(await next.count()) || (await next.isDisabled())) break
     await next.click(); await page.waitForTimeout(600)
@@ -155,8 +152,8 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   let sheet = page.locator('[data-arrange]')
   let ready = false
   for (let i = 0; i < 8 && !ready; i++) {
-    const arrange = page.getByRole('button', {name: 'Arrange this page by hand'})
-    if (await arrange.count()) { await arrange.click(); await page.waitForTimeout(900); if ((await sheet.locator('[data-arrange-box]').count()) >= 2) { ready = true; break }; await sheet.getByRole('button', {name: 'Done'}).click(); await page.waitForTimeout(300) }
+    await page.waitForTimeout(700)
+    if ((await sheet.locator('[data-arrange-box]').count()) >= 2) { ready = true; break }
     const next = page.locator('[data-phone-pagebar]').getByRole('button', {name: 'Next page'})
     if (!(await next.count()) || (await next.isDisabled())) break
     await next.click(); await page.waitForTimeout(600)

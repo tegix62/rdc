@@ -70,7 +70,7 @@ check('dragging moves the block', order.indexOf('next') < order.indexOf('set'), 
 check('and the preview follows', (await textOf()) !== before)
 
 // add a note
-await page.getByRole('button', {name: '+ Add'}).click()
+await page.getByRole('button', {name: 'Add a block'}).click()
 await page.getByRole('menuitem', {name: 'A note'}).click()
 const note = page.locator('[data-block][data-type="note"]')
 await note.getByLabel('Heading').fill('About the colours')
@@ -211,7 +211,7 @@ check('held changes to a published update are kept in the browser', await page.e
 await page.getByLabel('Stage').selectOption({index: 0})
 check('a change that is live at once asks first', await page.getByRole('button', {name: 'Change it now'}).isVisible())
 await page.getByRole('button', {name: 'Cancel'}).click()
-await page.getByRole('button', {name: '+ Add'}).click()
+await page.getByRole('button', {name: 'Add a block'}).click()
 check('the Add menu leaves out kinds already in the list', (await page.getByRole('menuitem', {name: 'Questions', exact: true}).count()) === 0 && (await page.getByRole('menuitem', {name: 'A note'}).count()) === 1)
 await page.keyboard.press('Escape')
 await page.getByRole('button', {name: 'Send changes'}).click()

@@ -71,12 +71,12 @@ export function deckLattice(l: Lattice): {cols: {s: number; w: number}[]; groups
 }
 
 const SIX = deckLattice(SHARED.six);
-/** Gerstner deals on the six columns, then every hand edit snaps to all of its layers (2 to 6 columns across the same 58 units). */
-export const LATTICES = {six: SIX, rail: deckLattice(SHARED.rail), gerstner: SIX};
+/** Gerstner and Room deal on the six columns, then every hand edit snaps to all of its layers (2 to 6 columns across the same 58 units). */
+export const LATTICES = {six: SIX, rail: deckLattice(SHARED.rail), gerstner: SIX, room: SIX};
 export type LatticeName = keyof typeof LATTICES;
 /** The shared lattice that moving and resizing snap to. Gerstner keeps its squares off: the deck's module rows are the rows. */
 export function snapLattice(name: LatticeName): Lattice {
-  return name === 'gerstner' ? {...SHARED.mobile, squareUnits: null} : SHARED[name];
+  return name === 'gerstner' ? {...SHARED.mobile, squareUnits: null} : SHARED[name]; // room: the client room's three tracks over its six columns
 }
 
 export function rect(lattice: LatticeName, g0: number, g1: number, r0: number, r1: number): Region {

@@ -5,6 +5,7 @@
 */
 import type {ReactNode} from 'react'
 import {COPY} from './ui/copy'
+import {Icon} from './ui/Icon'
 import {RButton, R_CSS} from './ui/RButton'
 import {COLOR, FONT} from './ui/tokens'
 import type {HeaderUpdate} from './PhoneRoomHeader'
@@ -36,7 +37,7 @@ export function DesktopRoomHeader({company, address, onAddressClick, status, upd
         <div style={{display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap'}}>
           {copied && <span style={{fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>{R.copied} {copied}</span>}
           {copyLink}
-          <RButton title={R.openAsClientTitle} onClick={onOpenAsClient} style={{height: 40}}>{R.openAsClient}</RButton>
+          <RButton data-open-client aria-label={R.openAsClient} title={R.openAsClientTitle} onClick={onOpenAsClient} style={{height: 40, width: 44, padding: 0}}><Icon name="open" size={20} /></RButton>
           <RButton aria-expanded={manageOpen} onClick={onManage} style={{height: 40, ...(manageOpen ? SELECTED : {})}}>{R.manage}</RButton>
         </div>
       </div>

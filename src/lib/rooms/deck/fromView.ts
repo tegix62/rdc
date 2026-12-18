@@ -50,6 +50,8 @@ export type PreviewOpts = {
   /** "Show as client with N picks": the first N sketches of the draft (or newest update) count as picked. */
   picks?: number;
   base?: string;
+  /** the Studio's phone preview marks each block so it can be touched and moved */
+  tagBlocks?: boolean;
 };
 
 /** The client's drawing context for the Rooms tool preview: the client's own, with Chris's unsaved typing laid over it. */
@@ -69,5 +71,6 @@ export function previewCtx(view: View, opts: PreviewOpts = {}): Ctx {
     canWrite: !!view.canWrite && view.status === 'active',
     base: opts.base ?? '',
     forms: {referral: 'closed', feedback: 'closed'},
+    tagBlocks: opts.tagBlocks,
   };
 }

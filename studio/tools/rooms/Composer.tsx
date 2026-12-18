@@ -35,6 +35,8 @@ import {UploadPanel} from './UploadPanel'
 import {FORMATS} from '../../../src/lib/rooms/deck/grid'
 import {PhoneLooks, type LookKind} from './PhoneLooks'
 import {LayoutBar} from './LayoutBar'
+import {PhoneBlockBar} from './PhoneBlockBar'
+import {moveRelative, visibleBlockIds} from './phoneEdit'
 import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
@@ -101,10 +103,11 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const {api, sure, ask, onFail} = env
   const [full, setFull] = useState<Full | null>(null)
   const [addNote, setAddNote] = useState('') // why the last add did nothing
-  const [chooser, setChooser] = useState<{at: {left: number; top: number}; rect?: Rect} | null>(null) // what to put in a drawn area, or from the plus
+  const [chooser, setChooser] = useState<{at: {left: number; top: number}; rect?: Rect; cell?: boolean} | null>(null) // what to put in a drawn area, or from the plus
   const [imageFiles, setImageFiles] = useState<{files: File[]; rect?: Rect; before: number} | null>(null) // pictures going up to become an image on the page
   const imageInput = useRef<HTMLInputElement>(null)
   const imageRect = useRef<Rect | undefined>(undefined)
+  const imageCell = useRef(false)
   const [upd, setUpd] = useState<UpdateRow | null>(null)
   const [view, setView] = useState<View | null>(null)
   const [d, setD] = useState<Fields | null>(null)
@@ -130,10 +133,14 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   /** the page key that has no other layout to try (shown instead of a button that seems to do nothing) */
   const [onlyOne, setOnlyOne] = useState<string | null>(null)
   // the phone's Arrange panel: open or not, and the box it has selected
-  const [arrange, setArrange] = useState(false)
+  // on a phone the page you are on is open for editing by hand: Done hides the controls for this page only
+  const [armClosed, setArmClosed] = useState(false)
+  const setArrange = (open: boolean) => setArmClosed(!open)
   const [armSel, setArmSel] = useState(0)
+  // the block selected in the Phone preview
+  const [phoneSel, setPhoneSel] = useState<string | null>(null)
   // a wide window has no Arrange panel: close it, so rotating back does not bring it back by itself
-  useEffect(() => { if (!narrow) setArrange(false) }, [narrow])
+  useEffect(() => { if (!narrow) setArmClosed(false) }, [narrow])
   const [wide, setWide] = useState(false)
   const [whoFor, setWhoFor] = useState(false)
   const added = useRef<{name: string; link: string} | null>(null)
@@ -230,7 +237,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     } as {number: number} & Partial<DeckUpdate>
   }, [d, upd, view])
 
-  const ctx = useMemo(() => (view && deckDraft ? previewCtx(view, {draft: deckDraft, picks: picks || undefined, base: `/for/${full?.room.slug ?? ''}`}) : null), [view, deckDraft, picks, full])
+  const ctx = useMemo(() => (view && deckDraft ? previewCtx(view, {draft: deckDraft, picks: picks || undefined, base: `/for/${full?.room.slug ?? ''}`, tagBlocks: true}) : null), [view, deckDraft, picks, full])
   const pages = useMemo(() => (ctx && upd ? composeRoom(ctx.room, ctx.updates, fmt).filter((p) => p.update === upd.number) : []), [ctx, upd, fmt])
   const me = ctx?.updates.find((u) => u.number === upd?.number) ?? null
 
@@ -424,6 +431,12 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
 
   const layout = layoutOf({number: upd.number, layout: d.layout})
   // the blocks that have a look to choose are exactly the ones the phone draws (sketches or board tiles, the board block, the next panel)
+  const phoneBlocks = me ? phoneOrder(me as DeckUpdate, ctx!.room, me.settings, layout) : []
+  const phoneIds = visibleBlockIds(phoneBlocks)
+  const selSpec = phoneSel ? blocks.find((b) => b.id === phoneSel) : undefined
+  const selAt = phoneSel ? phoneIds.indexOf(phoneSel) : -1
+  const movePhone = (id: string, target: string, where: 'before' | 'after') => { const next = moveRelative(blocks, id, target, where); if (next !== blocks) commit({blocks: next}) }
+  const selLookKind: LookKind | null = !selSpec ? null : selSpec.type === 'cover' ? 'cover' : selSpec.type === 'next' ? 'next' : selSpec.type === 'board' ? 'board' : selSpec.type === 'set' ? 'set' : null
   const looksKinds: LookKind[] = me
     ? ([...new Set(phoneOrder(me as DeckUpdate, ctx!.room, me.settings, layout).map((b) => (b.kind === 'set' && b.ref === 'board' ? 'board' : b.kind)))].filter((k) => k === 'cover' || k === 'set' || k === 'board' || k === 'next') as LookKind[])
     : ['cover']
@@ -470,9 +483,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   }
   const addPage = (i = at) => { const pg = pages[i]; if (pg) { const r = addPageAfter(pg, blocks, layout, rand); applyAdded(r); if (r) setSel(i + 1) } }
   const rowH = FORMATS[fmt].rh
-  const put = (kind: 'text' | 'sketches', rect?: Rect, part?: [number, number]) => {
+  const put = (kind: 'text' | 'sketches', rect?: Rect, part?: [number, number], cell?: boolean) => {
     if (!cur) return
-    const r = addElement({kind, page: cur, pages, blocks, layout, lattice, rand, rowH, rect, sketchCount: sketches.length, part})
+    const r = addElement({kind, page: cur, pages, blocks, layout, lattice, rand, rowH, rect, sketchCount: sketches.length, part, cell})
     // sketches put on the page must show: the mood board is not this update's set
     if (r && kind === 'sketches' && d.setSource === 'board') commit({blocks: r.blocks, layout: r.layout, setSource: 'items'}).then(() => focusBlock(r.noteId))
     else applyAdded(r)
@@ -481,15 +494,15 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     const rect = chooser?.rect
     setChooser(null)
     if (c === 'page') return addPage()
-    if (c === 'image') { imageRect.current = rect; imageInput.current?.click(); return }
-    put(c === 'text' ? 'text' : 'sketches', rect)
+    if (c === 'image') { imageRect.current = rect; imageCell.current = !!chooser?.cell; imageInput.current?.click(); return }
+    put(c === 'text' ? 'text' : 'sketches', rect, undefined, chooser?.cell)
   }
   // pictures chosen for an image: they go up like any sketches, then the new ones sit in the drawn area
   const imagesUp = async (added: {id: number; number: number}[]) => {
     const f = imageFiles
     setImageFiles(null)
     await reload()
-    if (f && added.length) put('sketches', f.rect, [f.before, f.before + added.length])
+    if (f && added.length) put('sketches', f.rect, [f.before, f.before + added.length], imageCell.current)
   }
   const tryAnother = () => {
     if (!cur) return
@@ -512,11 +525,11 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   // a dealt page is edited by hand the moment a box is dragged: it is taken over and moved in one change
   const dealtHand = cur && !curHand && isDealtKey(cur.key) && cur.type === 'page'
     ? takeOver(cur, blocks, afterFor(pages, cur, blocks), lattice, pages[0]?.tiles, rowH) : null
-  const arrangeOn = arrange && narrow && !phone
+  const arrangeOn = !armClosed && narrow && !phone && !!(curHand ?? dealtHand)
   // the box the Arrange panel has selected, kept inside the page's boxes (a block may be removed or the page may change under it)
   const armIdx = Math.min(armSel, Math.max(0, ((curHand ?? dealtHand)?.boxes.length ?? 1) - 1))
-  const edit: HandEdit | null = cur && curHand ? {rowH, onDraw: (rect, at) => setChooser({at, rect}), key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
-    : cur && dealtHand ? {rowH, onDraw: (rect, at) => setChooser({at, rect}), key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => { const key = newHandKey(layout, rand); const l = setHandPage(takeOverPage(layout, key, dealtHand), key, h); commit(listSaved ? {layout: l} : {blocks, layout: l}) }}
+  const edit: HandEdit | null = cur && curHand ? {rowH, onDraw: (rect, at) => setChooser({at, rect, cell: at.cell}), key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
+    : cur && dealtHand ? {rowH, onDraw: (rect, at) => setChooser({at, rect, cell: at.cell}), key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => { const key = newHandKey(layout, rand); const l = setHandPage(takeOverPage(layout, key, dealtHand), key, h); commit(listSaved ? {layout: l} : {blocks, layout: l}) }}
     : null
 
   return (
@@ -606,29 +619,26 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       <Box flex={1} style={{minWidth: 0, overflow: narrow ? 'visible' : 'auto', background: '#eee'}}>
         <div>
           <LayoutBar desktop={!narrow} phone={phone} format={phone ? 'phone' : fromDeckFormat(fmt)}
-            onFormat={(f) => { setArrange(false); if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)) } }}
+            onFormat={(f) => { setArmClosed(false); if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)) } }}
             lines={lines} onLines={() => setLines(!lines)} wide={wide} onWide={() => setWide(!wide)}
             lattice={me.settings.lattice} onLattice={(v) => commit({settings: {...d.settings, lattice: v as DeckSettings['lattice']}})}
             inside={me.settings.inside} onInside={(v) => commit({settings: {...d.settings, inside: v as DeckSettings['inside']}})}
             onShuffle={() => steer(deal(layout, rand))}
+            more={phone ? <PhoneLooks looks={layout.phoneLooks ?? {}} onLook={(kind, look) => steer(setPhoneLook(layout, kind, look))} browseOn={me.settings.inside === 'browse'} kinds={looksKinds} /> : undefined}
             hint={!phone && fmt === 'standard' ? COPY.layout.sameLayoutHint : undefined}
             send={wide && (!published || dirty) ? <RButton variant="primary" style={{height: 44}} onClick={publish}>{published ? 'Send changes' : 'Send to client'}</RButton> : undefined} />
         </div>
-        {phone && (
-          <PhoneLooks looks={layout.phoneLooks ?? {}} onLook={(kind, look) => steer(setPhoneLook(layout, kind, look))} browseOn={me.settings.inside === 'browse'}
-            kinds={looksKinds} />
-        )}
         <BrowseHint count={sketches.length} inside={me.settings.inside} onUse={() => commit({settings: {...d.settings, inside: 'browse'}})} />
         {!phone && cur && (
           <Box padding={2} style={{background: '#fff', borderBottom: narrow ? undefined : '1px solid #1a1a1a'}}>
             <PhonePageBar at={at} count={pages.length} kept={locked} hand={!!curHand} onlyOne={onlyOne === cur.key} canTry={isDealtKey(cur.key) && !curHand}
-              onPrev={() => { setArrange(false); setAddNote(''); setSel(Math.max(0, at - 1)) }} onNext={() => { setArrange(false); setAddNote(''); setSel(Math.min(pages.length - 1, at + 1)) }}
+              onPrev={() => { setArmClosed(false); setArmSel(0); setAddNote(''); setSel(Math.max(0, at - 1)) }} onNext={() => { setArmClosed(false); setArmSel(0); setAddNote(''); setSel(Math.min(pages.length - 1, at + 1)) }}
               onTry={tryAnother} onKeep={() => steer(toggleLock(layout, cur.key, cur.seed))} onBack={() => curHand && cur.hand && steer(giveBackPage(layout, cur.hand))}
               media={cur.type === 'media' ? {value: me.settings.media, onChange: (v) => commit({settings: {...d.settings, media: v as DeckSettings['media']}})} : undefined}
               note={!narrow && (dealtHand || curHand) ? COPY.layout.dragNote : undefined}
               onAdd={(at) => (cur.type === 'page' ? setChooser({at}) : addPage())} addNote={addNote}
               onArrange={narrow && !arrangeOn && edit
-                ? async () => { setArmSel(0); setArrange(true) }
+                ? async () => { setArmSel(0); setArmClosed(false) }
                 : undefined} />
             {imageFiles && <UploadPanel env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} disclaimer={disclaimer} files={imageFiles.files} onDone={imagesUp} onClose={() => setImageFiles(null)} />}
           </Box>
@@ -642,11 +652,17 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             setImageFiles({files, rect: imageRect.current, before: sketches.length})
           }} />
         <Box padding={2}>
-        <Preview ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onAddAfter={(i) => addPage(i)} />
+        <Preview phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onAddAfter={(i) => addPage(i)} />
         </Box>
+        {phone && phoneSel && selSpec && selAt >= 0 && (
+          <PhoneBlockBar stickyBottom={narrow ? 72 : 0} name={blockLabel(selSpec)} canMove={selSpec.type !== 'cover'} canUp={phoneIds.slice(0, selAt).some((id) => blocks.find((b) => b.id === id)?.type !== 'cover')} canDown={selAt < phoneIds.length - 1}
+            onUp={() => movePhone(phoneSel, phoneIds[selAt - 1], 'before')} onDown={() => movePhone(phoneSel, phoneIds[selAt + 1], 'after')}
+            lookKind={selLookKind} look={selLookKind ? layout.phoneLooks?.[selLookKind] : undefined} browseOn={me.settings.inside === 'browse'}
+            onLook={(v) => selLookKind && steer(setPhoneLook(layout, selLookKind, v))} onDone={() => setPhoneSel(null)} />
+        )}
         {arrangeOn && edit && (
           <ArrangeSheet hand={edit.hand} blocks={blocks} lattice={lattice} name={name} selected={armIdx} onSelect={setArmSel} onChange={edit.onChange}
-            canEarlier={canMovePage(-1)} canLater={canMovePage(1)} onClose={() => setArrange(false)}
+            canEarlier={canMovePage(-1)} canLater={canMovePage(1)} onClose={() => setArmClosed(true)}
             onMovePage={(delta) => moveCurrentPage(at, delta < 0 ? at - 1 : at + 2)} />
         )}
         {/* below the preview, so the first drag (which makes it appear) never pushes the page or the rail down */}

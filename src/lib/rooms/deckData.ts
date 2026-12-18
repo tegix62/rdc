@@ -138,7 +138,7 @@ export function fillLabel(text: string, vars: Record<string, number | string>): 
 // ---- Deck settings ---------------------------------------------------------
 
 export type DeckSettings = {
-  lattice: 'six' | 'rail' | 'gerstner';
+  lattice: 'six' | 'rail' | 'gerstner' | 'room';
   type: 'display' | 'two' | 'one';
   inside: 'dealt' | 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse';
   media: 0 | 1 | 2 | 3 | 4 | -3;
@@ -147,7 +147,7 @@ export type DeckSettings = {
 export const DEFAULT_DECK: Readonly<DeckSettings> = Object.freeze({lattice: 'six', type: 'display', inside: 'dealt', media: 2});
 
 const DECK_VALUES: {[K in keyof DeckSettings]: readonly DeckSettings[K][]} = {
-  lattice: ['six', 'rail', 'gerstner'],
+  lattice: ['six', 'rail', 'gerstner', 'room'],
   type: ['display', 'two', 'one'],
   inside: ['dealt', 'grid', 'cluster', 'gather', 'gatherL', 'gatherR', 'browse'],
   media: [0, 1, 2, 3, 4, -3],

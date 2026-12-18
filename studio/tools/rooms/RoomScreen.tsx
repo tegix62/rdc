@@ -16,6 +16,7 @@ import {PhoneSettings} from './PhoneSettings'
 import {PhoneManage} from './PhoneManage'
 import {PhoneSheet} from './PhoneSheet'
 import {COPY} from './ui/copy'
+import {Icon} from './ui/Icon'
 import {RButton} from './ui/RButton'
 import {FONT} from './ui/tokens'
 import {LinkDialog} from './LinkDialog'
@@ -228,7 +229,7 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
 /** Copy link: one person → their new link; several → pick a name; nobody yet → who is it for? */
 function CopyLink({people, onCopy, onNone}: {people: {id: number; name: string}[]; onCopy: (p: {id: number; name: string}) => void; onNone: () => void}) {
   if (people.length > 1) return <PopMenu text="Copy link" items={people.map((p) => ({text: p.name, onClick: () => onCopy(p)}))} />
-  return <RButton style={{height: 40}} onClick={() => (people.length ? onCopy(people[0]) : onNone())}>{COPY.room.copyLink}</RButton>
+  return <RButton data-copy-link aria-label={COPY.room.copyLink} title={COPY.room.copyLink} style={{height: 40, width: 44, padding: 0}} onClick={() => (people.length ? onCopy(people[0]) : onNone())}><Icon name="link" size={20} /></RButton>
 }
 
 function AddPerson({onAdd}: {onAdd: (name: string, email: string) => void}) {

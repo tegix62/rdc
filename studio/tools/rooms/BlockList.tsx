@@ -9,6 +9,10 @@ import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import {REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {PopMenu} from './PopMenu'
 import {ADDABLE, BLOCK_NAME, moveBlock} from './blocksUi'
+import {Icon} from './ui/Icon'
+
+/* The row's own controls (new page, up, down, Wording) show on the row under the pointer, the open row and the row with focus; a touch screen has no pointer, so there they always show. They stay in the page either way. */
+const ROW_CSS = `[data-block] [data-row-controls]{opacity:0}[data-block]:hover [data-row-controls],[data-block]:focus-within [data-row-controls],[data-block][data-row-open] [data-row-controls]{opacity:1}@media (hover:none){[data-block] [data-row-controls]{opacity:1}}`
 
 export type Props = {
   blocks: BlockSpec[]
@@ -47,6 +51,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
 
   return (
     <Stack gap={1}>
+      <style>{ROW_CSS}</style>
       {blocks.map((b, i) => {
         if (hidden.has(b.id)) return null
         const {summary, empty} = info(b)
@@ -56,36 +61,37 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
         const isOpen = open === b.id
         const cover = b.type === 'cover'
         return (
-          <Card key={b.id} border data-block data-block-id={b.id} data-type={b.type} tone={dragging === b.id ? 'primary' : 'default'}
+          <Card key={b.id} border data-block data-block-id={b.id} data-type={b.type} {...(isOpen ? {'data-row-open': ''} : {})} tone={dragging === b.id ? 'primary' : 'default'}
             onDragOver={(e) => { if (dragging) e.preventDefault() }} onDrop={(e) => { e.preventDefault(); drop(b.id); setDragging(null) }}>
             <Flex align="center" gap={2} padding={2} data-bar style={{cursor: onSelect ? 'pointer' : undefined}}
               onClick={(e) => { if (onSelect && !(e.target as HTMLElement).closest('button, input, label, [data-drag]')) onSelect(b.id) }}>
               {cover ? (
                 <Box style={{width: 18}} />
               ) : (
-                <span data-drag draggable aria-label="Drag to move" title="Drag to move" style={{cursor: 'grab', width: 18, textAlign: 'center', color: '#888', userSelect: 'none'}}
-                  onDragStart={(e) => { setDragging(b.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.id) }} onDragEnd={() => setDragging(null)}>⠿</span>
+                <span data-drag draggable aria-label="Drag to move" title="Drag to move" style={{cursor: 'grab', width: 18, textAlign: 'center', color: '#1a1a1a', userSelect: 'none', display: 'flex', justifyContent: 'center'}}
+                  onDragStart={(e) => { setDragging(b.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.id) }} onDragEnd={() => setDragging(null)}><Icon name="grip" /></span>
               )}
               <Box flex={1} style={{minWidth: 0}}>
                 <Flex gap={2} align="baseline">
                   <Box flex="none"><Text size={1} weight="medium">{BLOCK_NAME[b.type]}</Text></Box>
-                  {summary && <Box flex={1} style={{minWidth: 0, overflow: 'hidden'}} data-summary><Text size={1} muted textOverflow="ellipsis">{summary}</Text></Box>}
+                  {/* a block whose editor is on show under the row already says what it holds there */}
+                  {summary && !inline?.(b) && <Box flex={1} style={{minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap'}} data-summary><Text size={1}>{summary}</Text></Box>}
                   {empty && <Text size={0} style={{color: '#a15c00'}}>empty, not shown</Text>}
                 </Flex>
               </Box>
               {!cover && b.type !== 'newpage' && (
-                <label style={{display: 'flex', flex: 'none', gap: 6, alignItems: 'center', cursor: 'pointer'}}>
+                <label data-row-controls style={{display: 'flex', flex: 'none', gap: 6, alignItems: 'center', cursor: 'pointer', padding: '14px 4px', margin: '-14px 0'}}>
                   <input type="checkbox" aria-label="Starts a new page" checked={!!b.own} onChange={(e) => onChange(blocks.map((x) => (x.id === b.id ? {...x, own: e.currentTarget.checked || undefined} : x)))} />
                   <Text size={0} muted>Starts a new page</Text>
                 </label>
               )}
               {!cover && (
-                <>
-                  <Button fontSize={1} padding={1} mode="bleed" text="↑" aria-label="Move up" disabled={!prevShown || prevShown.type === 'cover'} onClick={() => prevShown && move(b.id, blocks.indexOf(prevShown))} />
-                  <Button fontSize={1} padding={1} mode="bleed" text="↓" aria-label="Move down" disabled={!nextShown} onClick={() => nextShown && move(b.id, blocks.indexOf(nextShown))} />
-                </>
+                <span data-row-controls style={{display: 'flex'}}>
+                  <Button fontSize={1} padding={2} mode="bleed" icon={<Icon name="up" />} aria-label="Move up" disabled={!prevShown || prevShown.type === 'cover'} onClick={() => prevShown && move(b.id, blocks.indexOf(prevShown))} />
+                  <Button fontSize={1} padding={2} mode="bleed" icon={<Icon name="down" />} aria-label="Move down" disabled={!nextShown} onClick={() => nextShown && move(b.id, blocks.indexOf(nextShown))} />
+                </span>
               )}
-              <Button data-open fontSize={1} padding={1} mode="bleed" text={isOpen ? 'Close' : 'Wording'} aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : b.id)} />
+              <span data-row-controls style={{display: 'flex'}}><Button data-open fontSize={1} padding={1} mode="bleed" text={isOpen ? 'Close' : 'Wording'} aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : b.id)} /></span>
             </Flex>
             {inline?.(b) && <Box padding={3} data-inline style={{borderTop: '1px solid var(--card-border-color)'}}>{inline(b)}</Box>}
             {isOpen && (
@@ -100,7 +106,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
         )
       })}
       <Flex>
-        <PopMenu text="+ Add" items={ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))).map((t) => ({text: BLOCK_NAME[t], onClick: () => onAdd(t)}))} />
+        <PopMenu text="Add a block" items={ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))).map((t) => ({text: BLOCK_NAME[t], onClick: () => onAdd(t)}))} />
       </Flex>
     </Stack>
   )

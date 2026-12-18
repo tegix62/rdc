@@ -47,7 +47,7 @@ const DOC = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewpo
 <style>${TOKENS}\n${roomCss}\n${OVERLAY}</style></head><body><div class="room" id="r"></div></body></html>`
 
 /** A page being edited by hand: its boxes get handles on the preview. A dealt page gets them too: the first drag makes it hand-made. */
-export type HandEdit = {/** the frame's module row height: 8 (16:9) or 10 (3:2); boxes are kept in 16:9 units and drawn stretched */ rowH?: number; /** a drawn-out area (in 16:9 units) the page is asked to fill, and where on screen to ask what it is */ onDraw?: (rect: {x: number; y: number; w: number; h: number}, at: {left: number; top: number}) => void; key: string; hand: HandPage; blocks: BlockSpec[]; lattice: LatticeName; name: (blockId: string) => string; onChange: (h: HandPage) => void; /** the box the phone's Arrange panel has selected: drawn with its name and an outline */ selected?: number; /** a finger tapped a box that is not selected: make it the selected one (a phone) */ onSelectBox?: (i: number) => void}
+export type HandEdit = {/** the frame's module row height: 8 (16:9) or 10 (3:2); boxes are kept in 16:9 units and drawn stretched */ rowH?: number; /** a drawn-out area (in 16:9 units) the page is asked to fill, and where on screen to ask what it is */ onDraw?: (rect: {x: number; y: number; w: number; h: number}, at: {left: number; top: number; cell?: boolean}) => void; key: string; hand: HandPage; blocks: BlockSpec[]; lattice: LatticeName; name: (blockId: string) => string; onChange: (h: HandPage) => void; /** the box the phone's Arrange panel has selected: drawn with its name and an outline */ selected?: number; /** a finger tapped a box that is not selected: make it the selected one (a phone) */ onSelectBox?: (i: number) => void}
 
 /** Editing the phone's own layout by touch (the Phone preview): tap a block to select it, drag the selected one to a new place in the scroll. */
 export type PhoneEdit = {
@@ -86,7 +86,7 @@ type Props = {
 const RAIL = `.room-deck{padding-top:0!important}.room-deck .fr{cursor:pointer;margin-bottom:10px!important}.room-deck .fr *{pointer-events:none}
 .room-deck .fr.sel{outline:3px solid #0066ff;outline-offset:-3px}
 .room-deck .fr[draggable=true]{cursor:grab}.room-deck .fr.dragging{opacity:.35}
-.room-deck .add-after{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;height:28px;margin:-2px 0 8px;background:#f4f4f4;color:#1a1a1a;cursor:pointer}.room-deck .add-after:hover{background:#1a1a1a;color:#fff}.room-deck .add-after:focus-visible{outline:2px solid #002885;outline-offset:2px}
+.room-deck .add-after{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;height:28px;margin:-2px 0 8px;background:#fff;border:2px solid #002885;color:#002885;cursor:pointer}.room-deck .add-after:hover{background:#002885;color:#fff}.room-deck .add-after:focus-visible{outline:2px solid #002885;outline-offset:2px}
 .room-deck .fr.drop-before{box-shadow:0 -7px 0 -1px #0066ff}.room-deck .fr.drop-after{box-shadow:0 7px 0 -1px #0066ff}`
 
 const typing = (t: EventTarget | null) => !!t && t instanceof Element && !!t.closest('input,textarea,select,[contenteditable="true"]')
@@ -379,6 +379,20 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
     })
     ov.appendChild(el)
   })
+  // a click or a tap on the empty page asks what goes there, in the cell it landed on (a box two columns wide, one row tall)
+  const askAt = (clientX: number, clientY: number) => {
+    const r = ov.getBoundingClientRect()
+    const x = (clientX - r.left) / unit() - 2
+    const y = fromFrame((clientY - r.top) / (ov.clientHeight / frameH) - 5)
+    const fr = doc.defaultView?.frameElement?.getBoundingClientRect()
+    ref.current?.onDraw?.({x: x - 9, y: y - 4, w: 18, h: 8}, {left: (fr?.left ?? 0) + clientX, top: (fr?.top ?? 0) + clientY, cell: true})
+  }
+  // a finger drags the page, so on a touch screen a tap is the way in (the mouse and pen do it on pointer up, below)
+  ov.addEventListener('click', (ev) => {
+    if (ev.target !== ov || !ref.current?.onDraw) return
+    const touch = (ev as PointerEvent).pointerType === 'touch' || !!doc.defaultView?.matchMedia('(hover: none)').matches
+    if (touch) askAt(ev.clientX, ev.clientY)
+  })
   // drag out an area on the empty page: a rubber band, then the page is asked what goes there (a mouse or pen; a finger scrolls)
   ov.style.cursor = 'crosshair'
   ov.addEventListener('pointerdown', (ev) => {
@@ -404,7 +418,7 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
       // from pixels to the frame's units, then the field's (2 across, 5 down), then 16:9 units
       const x = b.x / k - 2, w = b.w / k
       const y1 = fromFrame(b.y / fy - 5), y2 = fromFrame((b.y + b.h) / fy - 5)
-      if (w < 3 || y2 - y1 < 3) return // a click, not an area
+      if (w < 3 || y2 - y1 < 3) { askAt(u.clientX, u.clientY); return } // a click, not an area: one cell where it landed
       const fr = doc.defaultView?.frameElement?.getBoundingClientRect()
       ref.current?.onDraw?.({x, y: y1, w, h: y2 - y1}, {left: (fr?.left ?? 0) + u.clientX, top: (fr?.top ?? 0) + u.clientY})
     }

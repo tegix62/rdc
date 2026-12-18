@@ -82,7 +82,7 @@ function freePart(layout: Layout, setId: string, count: number, area: number): [
   return [f, Math.min(count, f + Math.max(1, Math.floor(area / 60)))];
 }
 
-type Put = {kind: Kind; page: Page; pages: Page[]; blocks: BlockSpec[]; layout: Layout; lattice: LatticeName; rand: Rand; rowH?: number; /** a drawn area; none: the first free place */ rect?: Rect; /** how many sketches the update holds */ sketchCount?: number; /** the sketches to show (a set box): none picks the first free ones */ part?: [number, number]}
+type Put = {kind: Kind; page: Page; pages: Page[]; blocks: BlockSpec[]; layout: Layout; lattice: LatticeName; rand: Rand; rowH?: number; /** a drawn area; none: the first free place */ rect?: Rect; /** a click, not a drawn area: if the cell is partly taken, a narrower one beside the boxes is used */ cell?: boolean; /** how many sketches the update holds */ sketchCount?: number; /** the sketches to show (a set box): none picks the first free ones */ part?: [number, number]}
 
 /** An element on this page: text (a new note) or sketches (a run of the set, a single one being an image). A dealt page is taken over first. */
 export function addElement(o: Put): Added | null {
@@ -124,8 +124,24 @@ export function addElement(o: Put): Added | null {
   if (h.boxes.length >= 12) return null;
   let next: HandPage;
   if (area) {
-    if (h.boxes.some((b) => overlaps(b, area))) return null;
-    next = {...h, boxes: [...h.boxes, {block: id, ...(part ? {part} : {}), ...area}]};
+    let put: Rect | null = area;
+    if (o.cell && o.rect) {
+      // a click lands on the free cell nearest to it (a box two columns wide, one module row tall), not on a gutter or a taken place
+      const lat = snapLattice(o.lattice);
+      const cx = o.rect.x + o.rect.w / 2, cy = o.rect.y + o.rect.h / 2;
+      let best = Infinity;
+      put = null;
+      for (const y of WIDE_TOPS) for (const x of lat.starts) {
+        const ends = lat.ends.filter((e) => e > x + 8 && e <= 58);
+        if (!ends.length) continue;
+        const r = {x, y, w: near(x + 18, ends) - x, h: 8};
+        if (h.boxes.some((b) => overlaps(b, r))) continue;
+        const d = Math.hypot(r.x + r.w / 2 - cx, r.y + r.h / 2 - cy);
+        if (d < best) { best = d; put = r; }
+      }
+    } else if (h.boxes.some((b) => overlaps(b, area))) put = null;
+    if (!put) return null;
+    next = {...h, boxes: [...h.boxes, {block: id, ...(part ? {part} : {}), ...put}]};
   } else {
     next = pullBlock(h, blocks, id, part);
     if (next === h) return null;

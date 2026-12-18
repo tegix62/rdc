@@ -38,8 +38,8 @@ const rail = page.frameLocator('iframe[data-rail]')
 await rail.locator('.fr').first().waitFor()
 const textOf = async () => (await rail.locator('.room').first().innerText()).replace(/\s+/g, ' ')
 const settle = (ms = 600) => page.waitForTimeout(ms)
-/** Brings a block into the form with + Add, as Chris would, unless it is already there */
-const addBlockUi = async (type, label) => { if (await page.locator(`[data-composer] [data-block][data-type="${type}"]`).count()) return; await page.getByRole('button', {name: '+ Add'}).click(); await page.getByRole('menuitem', {name: label, exact: true}).click(); await page.waitForTimeout(500) }
+/** Brings a block into the form with Add a block, as Chris would, unless it is already there */
+const addBlockUi = async (type, label) => { if (await page.locator(`[data-composer] [data-block][data-type="${type}"]`).count()) return; await page.getByRole('button', {name: 'Add a block'}).click(); await page.getByRole('menuitem', {name: label, exact: true}).click(); await page.waitForTimeout(500) }
 const manage = async () => { if (!(await page.locator('[data-drawer]').count())) await page.locator('[data-room-header]').getByRole('button', {name: 'Manage', exact: true}).click() }
 const dtab = async (name) => { await manage(); const D = page.locator('[data-drawer]'); if (!(await D.getByRole('button', {name}).count())) await D.getByRole('button', {name: /^Room settings/}).click(); const b = D.getByRole('button', {name}).first(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
 

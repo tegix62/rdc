@@ -25,7 +25,7 @@ const BLOCK_KEYS = new Set(Object.values(WORDING).flat())
 const CHROME = (Object.keys(DEFAULT_LABELS) as LabelKey[]).filter((k) => !BLOCK_KEYS.has(k))
 
 const LOOK: {key: keyof DeckSettings; name: string; options: [string, string][]}[] = [
-  {key: 'lattice', name: 'Grid', options: [['six', 'Six columns'], ['rail', 'Rail'], ['gerstner', 'Gerstner']]},
+  {key: 'lattice', name: 'Grid', options: [['six', 'Six columns'], ['rail', 'Rail'], ['gerstner', 'Gerstner'], ['room', 'Room']]},
   {key: 'type', name: 'Type', options: [['display', 'Display'], ['two', 'Two sizes'], ['one', 'One size']]},
   {key: 'inside', name: 'Inside a set', options: [['dealt', 'Dealt'], ['grid', 'Grid'], ['cluster', 'Cluster'], ['gather', 'Gather'], ['gatherL', 'Gather, lead left'], ['gatherR', 'Gather, lead right']]},
   {key: 'media', name: 'Pictures on their own page', options: [['0', 'None'], ['1', 'One'], ['2', 'Two'], ['3', 'Three'], ['4', 'Four'], ['-3', 'Three, side by side']]},

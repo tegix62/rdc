@@ -4,6 +4,7 @@
   keeps its header and Drawer. Plain elements, every word from ui/copy.ts.
 */
 import {COPY} from './ui/copy'
+import {Icon} from './ui/Icon'
 import {RButton, R_CSS} from './ui/RButton'
 import {COLOR, FONT} from './ui/tokens'
 
@@ -37,11 +38,10 @@ export function PhoneRoomHeader({company, status, updates, selected, copied, onS
           <div style={{fontFamily: FONT.head, fontSize: 28, fontWeight: 700, lineHeight: '32px', letterSpacing: '-0.02em', color: COLOR.ink, overflowWrap: 'anywhere'}}>{company}</div>
           <div style={{fontFamily: FONT.body, fontSize: 14, marginTop: 2, color: shut ? COLOR.alert : COLOR.ink, fontWeight: shut ? 600 : 400}}>{STATUS[status] ?? status}, {n} {n === 1 ? R.update : R.updates}</div>
         </div>
-        <RButton style={{height: 40}} onClick={onManage}>{R.manage}</RButton>
-      </div>
-      <div style={{display: 'flex', gap: 8}}>
-        <RButton style={{flex: 1}} onClick={onCopyLink}>{R.copyLink}</RButton>
-        <RButton style={{flex: 1}} onClick={onOpenAsClient}>{R.openAsClient}</RButton>
+        {/* copy the link and open the room as the client see it are icons beside Manage, so the header is one row */}
+        <RButton data-copy-link aria-label={R.copyLink} title={R.copyLink} style={{height: 44, width: 44, padding: 0}} onClick={onCopyLink}><Icon name="link" size={20} /></RButton>
+        <RButton data-open-client aria-label={R.openAsClient} title={R.openAsClientTitle} style={{height: 44, width: 44, padding: 0}} onClick={onOpenAsClient}><Icon name="open" size={20} /></RButton>
+        <RButton style={{height: 44}} onClick={onManage}>{R.manage}</RButton>
       </div>
       {copied && <div style={{fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>{R.copied} {copied}</div>}
       <div data-update-chips style={{display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -12px', padding: '0 12px'}}>

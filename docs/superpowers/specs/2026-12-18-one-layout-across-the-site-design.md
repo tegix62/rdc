@@ -120,20 +120,32 @@ grow. Its purpose is to show a lot of pictures beautifully, not to lead anywhere
 - Before converting, check whether any document holds a Grid block; if one does, convert its pictures and drop its
   words tiles only with Chris's say.
 
-### The Layout view, with no handoffs (Chris, 18 Dec)
+### The Layout view: edit the page itself (Chris, 18 Dec)
 
-Rooms became a hassle to edit; the post Layout view was easier. The standard for editing a layout, on a page, a
-post, or later a room, is the **Layout view with nothing to hand off to** (the name is the existing one, the tab Chris already has on posts):
+**The problem it solves.** Today laying out a page takes several steps in separate places. In the Layouts tool you
+deal a layout and keep it as a saved layout; on a post you pick it from the Layout menu or use "Make post draft", and
+only then are the post's words and pictures counted and put in it; the post's Layout view has its own Deal panel with
+steppers for how many pictures and how much text; in Rooms there is the same again with its own buttons and menus. Chris
+found Rooms a hassle to edit for this reason, and the post Layout view easier because it was closer to one place.
 
-- **No steps.** No "make a layout, then print it, then put it to something, then it calculates". No Deal panel, no
-  kept-layout picker, no screens to move between. You open the page and you are in the Layout view.
+**What it should be instead.** One screen, the Layout view, which is always the page itself: its real text and pictures,
+placed on the grid. You edit the page there and nowhere else. Concretely:
+
+- No separate step to make, save, print or attach a layout. No Deal panel with counts to set, no picker of saved
+  layouts, no leaving to another tool and coming back. A layout is part of the page, saved with it.
+- Any change, whether to the words, the pictures or the layout, shows at once on that same page.
+- It is the standard for editing a layout on a page, a post, and later a room (the name is the existing one: the
+  Layout tab Chris already has on posts).
+
+What it does:
+
 - **Blank page:** an empty page on the grid. Click empty space (or a plus) and choose what goes there: text,
   image, video, Mosaic. It appears as a box. Build outward by clicking and dragging boxes on the grid.
 - **Page with content:** the content is already there, laid out. The first layout is dealt for you from
   exactly how much text and how many pictures there are (counting content first is what makes the deal good, so it
   stays, but it is automatic, not a step). Shuffle or Try another redeals; Keep holds a box; drag and resize any box.
 - **Content and layout are the same thing.** Typing a paragraph or adding a picture is adding a box; there is no
-  separate list to keep in step with the Layout view.
+  separate list of content to keep in step with the boxes.
 - **Lines shows both grids.** One Lines button, everywhere there is a Layout view (Rooms, posts, pages): it draws the
   baseline lines and the columns of the grid in use (Gerstner, Six, Tufte, Room), so Chris can see what his boxes snap
   to. The Layouts tool's column guides (`guides: s.view.columns`) already draw the columns; Rooms' Lines
@@ -188,7 +200,7 @@ Each step ships alone and leaves the live site unchanged until Chris uses it:
 1. CLAUDE.md rule and the words list; Rail shown as Tufte everywhere Chris sees a grid's name (Studio, Rooms).
 2. Media row: Arrangement (Row and the Rooms fills), Edge to edge, Links to. The Mosaic block, replacing the Grid block.
 3. The home page renders its sections between band and closing, with the fallback.
-4. The Layout view with no handoffs (see above) on case studies, pages and the home page, replacing the post Layout
+4. The Layout view as described above (edit the page itself) on case studies, pages and the home page, replacing the post Layout
    view's Deal panel and layout picker, and on posts too so they match. Lines shows baseline and columns.
    **This step is new, not a tweak** (Chris, 18 Dec). The post Layout tab is underdeveloped and Rooms is
    overdeveloped and tangled into its screens; what he wants is neither: a blank-page editor you build on by

@@ -24,6 +24,7 @@
 */
 import Img from '../Img.astro';
 import LandsView from '../portfolio/LandsView.astro';
+import Sections from '../Sections.astro';
 import {getAllGridItems} from '../../lib/queries';
 import {cleanKey, tileHref} from '../../lib/tiles';
 import {tileImage, backgroundUrl, hasAsset} from '../../lib/image';
@@ -34,8 +35,11 @@ interface Props {
   contactUrl: string;
   bioText: string;
   featured: any[];
+  /** The home page document's pictures and text; while empty, the Lands field below stays. */
+  sections?: any[];
 }
-const {settings, contactUrl, bioText, featured} = Astro.props;
+const {settings, contactUrl, bioText, featured, sections} = Astro.props;
+const built = (sections ?? []).length > 0;
 const clean = (s: unknown) => stripStegaKey(s).replace(/\s+/g, ' ').trim();
 const idOf = (it: any) => cleanKey(it?._id).replace(/^drafts\./, '');
 
@@ -124,13 +128,19 @@ const finalLine = clean(settings?.finalCtaLine) || clean(settings?.finalCtaHeadi
   </div>
 </section>
 
-<section class="pf-section wf-field" aria-label="The work">
-  {/* The field asks which pane is shown; here it is the only one. */}
-  <script is:inline>document.documentElement.dataset.pfPane = 'all';</script>
-  <LandsView only={[...only]} lead={APPAREL_MIX ? lead : undefined} home />
-  {/* The field fades out under this, so it reads as going on - and the way on is a button. */}
-  <p class="wf-field__more"><a class="button" href="/portfolio?view=all">See all the work</a></p>
-</section>
+{built ? (
+  <div class="page-sections">
+    <Sections sections={sections} where="/ (home)" stackRows />
+  </div>
+) : (
+  <section class="pf-section wf-field" aria-label="The work">
+    {/* The field asks which pane is shown; here it is the only one. */}
+    <script is:inline>document.documentElement.dataset.pfPane = 'all';</script>
+    <LandsView only={[...only]} lead={APPAREL_MIX ? lead : undefined} home />
+    {/* The field fades out under this, so it reads as going on - and the way on is a button. */}
+    <p class="wf-field__more"><a class="button" href="/portfolio?view=all">See all the work</a></p>
+  </section>
+)}
 
 <section class="wf-foot" style={sheet ? `--wf-sheet: url(${sheet})` : undefined}>
   {settings?.portrait && (

@@ -31,6 +31,8 @@ import {BrowseHint} from './BrowseHint'
 import {PhonePageBar} from './PhonePageBar'
 import {PhoneLooks, type LookKind} from './PhoneLooks'
 import {LayoutBar} from './LayoutBar'
+import {PhoneBlockBar} from './PhoneBlockBar'
+import {moveRelative, visibleBlockIds} from './phoneEdit'
 import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
@@ -125,6 +127,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const [armClosed, setArmClosed] = useState(false)
   const setArrange = (open: boolean) => setArmClosed(!open)
   const [armSel, setArmSel] = useState(0)
+  // the block selected in the Phone preview
+  const [phoneSel, setPhoneSel] = useState<string | null>(null)
   // a wide window has no Arrange panel: close it, so rotating back does not bring it back by itself
   useEffect(() => { if (!narrow) setArmClosed(false) }, [narrow])
   const [wide, setWide] = useState(false)
@@ -223,7 +227,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     } as {number: number} & Partial<DeckUpdate>
   }, [d, upd, view])
 
-  const ctx = useMemo(() => (view && deckDraft ? previewCtx(view, {draft: deckDraft, picks: picks || undefined, base: `/for/${full?.room.slug ?? ''}`}) : null), [view, deckDraft, picks, full])
+  const ctx = useMemo(() => (view && deckDraft ? previewCtx(view, {draft: deckDraft, picks: picks || undefined, base: `/for/${full?.room.slug ?? ''}`, tagBlocks: true}) : null), [view, deckDraft, picks, full])
   const pages = useMemo(() => (ctx && upd ? composeRoom(ctx.room, ctx.updates, fmt).filter((p) => p.update === upd.number) : []), [ctx, upd, fmt])
   const me = ctx?.updates.find((u) => u.number === upd?.number) ?? null
 
@@ -415,6 +419,12 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
 
   const layout = layoutOf({number: upd.number, layout: d.layout})
   // the blocks that have a look to choose are exactly the ones the phone draws (sketches or board tiles, the board block, the next panel)
+  const phoneBlocks = me ? phoneOrder(me as DeckUpdate, ctx!.room, me.settings, layout) : []
+  const phoneIds = visibleBlockIds(phoneBlocks)
+  const selSpec = phoneSel ? blocks.find((b) => b.id === phoneSel) : undefined
+  const selAt = phoneSel ? phoneIds.indexOf(phoneSel) : -1
+  const movePhone = (id: string, target: string, where: 'before' | 'after') => { const next = moveRelative(blocks, id, target, where); if (next !== blocks) commit({blocks: next}) }
+  const selLookKind: LookKind | null = !selSpec ? null : selSpec.type === 'cover' ? 'cover' : selSpec.type === 'next' ? 'next' : selSpec.type === 'board' ? 'board' : selSpec.type === 'set' ? 'set' : null
   const looksKinds: LookKind[] = me
     ? ([...new Set(phoneOrder(me as DeckUpdate, ctx!.room, me.settings, layout).map((b) => (b.kind === 'set' && b.ref === 'board' ? 'board' : b.kind)))].filter((k) => k === 'cover' || k === 'set' || k === 'board' || k === 'next') as LookKind[])
     : ['cover']
@@ -594,8 +604,14 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Box>
         )}
         <Box padding={2}>
-        <Preview ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone || fmt !== 'wide' ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} />
+        <Preview phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone || fmt !== 'wide' ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} />
         </Box>
+        {phone && phoneSel && selSpec && selAt >= 0 && (
+          <PhoneBlockBar name={blockLabel(selSpec)} canMove={selSpec.type !== 'cover'} canUp={selAt > 1} canDown={selAt < phoneIds.length - 1}
+            onUp={() => movePhone(phoneSel, phoneIds[selAt - 1], 'before')} onDown={() => movePhone(phoneSel, phoneIds[selAt + 1], 'after')}
+            lookKind={selLookKind} look={selLookKind ? layout.phoneLooks?.[selLookKind] : undefined} browseOn={me.settings.inside === 'browse'}
+            onLook={(v) => selLookKind && steer(setPhoneLook(layout, selLookKind, v))} onDone={() => setPhoneSel(null)} />
+        )}
         {arrangeOn && edit && (
           <ArrangeSheet hand={edit.hand} blocks={blocks} lattice={lattice} name={name} selected={armIdx} onSelect={setArmSel} onChange={edit.onChange}
             canEarlier={canMovePage(-1)} canLater={canMovePage(1)} onClose={() => setArmClosed(true)}

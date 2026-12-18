@@ -37,6 +37,8 @@ export const COPY = {
     title: 'Block looks on the phone',
     note: 'Pick how a block looks to the client on a phone. Blocks you leave on Dealt keep what Shuffle all layouts gives them.',
     dealt: 'Dealt',
+    dragNote: 'Or drag it on the page.',
+    coverStays: 'The cover stays on top.',
     cover: 'Cover',
     set: 'Sketches',
     board: 'Mood board',

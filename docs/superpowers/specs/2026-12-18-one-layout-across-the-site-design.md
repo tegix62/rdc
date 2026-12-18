@@ -120,21 +120,21 @@ grow. Its purpose is to show a lot of pictures beautifully, not to lead anywhere
 - Before converting, check whether any document holds a Grid block; if one does, convert its pictures and drop its
   words tiles only with Chris's say.
 
-### The editor: one canvas (Chris, 18 Dec)
+### The Layout view, with no handoffs (Chris, 18 Dec)
 
 Rooms became a hassle to edit; the post Layout view was easier. The standard for editing a layout, on a page, a
-post, or later a room, is **one canvas and nothing to hand off to**:
+post, or later a room, is the **Layout view with nothing to hand off to** (the name is the existing one, the tab Chris already has on posts):
 
 - **No steps.** No "make a layout, then print it, then put it to something, then it calculates". No Deal panel, no
-  kept-layout picker, no screens to move between. You open the page and you are on the canvas.
-- **Blank page:** an empty canvas on the grid. Click empty space (or a plus) and choose what goes there: text,
+  kept-layout picker, no screens to move between. You open the page and you are in the Layout view.
+- **Blank page:** an empty page on the grid. Click empty space (or a plus) and choose what goes there: text,
   image, video, Mosaic. It appears as a box. Build outward by clicking and dragging boxes on the grid.
-- **Page with content:** the content is already on the canvas, laid out. The first layout is dealt for you from
+- **Page with content:** the content is already there, laid out. The first layout is dealt for you from
   exactly how much text and how many pictures there are (counting content first is what makes the deal good, so it
   stays, but it is automatic, not a step). Shuffle or Try another redeals; Keep holds a box; drag and resize any box.
 - **Content and layout are the same thing.** Typing a paragraph or adding a picture is adding a box; there is no
-  separate list to keep in step with the canvas.
-- **Lines shows both grids.** One Lines button, everywhere a canvas has one (Rooms, posts, pages): it draws the
+  separate list to keep in step with the Layout view.
+- **Lines shows both grids.** One Lines button, everywhere there is a Layout view (Rooms, posts, pages): it draws the
   baseline lines and the columns of the grid in use (Gerstner, Six, Tufte, Room), so Chris can see what his boxes snap
   to. The Layouts tool's column guides (`guides: s.view.columns`) already draw the columns; Rooms' Lines
   (`.lines` in `Preview.tsx`) draws only the baseline today.
@@ -188,7 +188,7 @@ Each step ships alone and leaves the live site unchanged until Chris uses it:
 1. CLAUDE.md rule and the words list; Rail shown as Tufte everywhere Chris sees a grid's name (Studio, Rooms).
 2. Media row: Arrangement (Row and the Rooms fills), Edge to edge, Links to. The Mosaic block, replacing the Grid block.
 3. The home page renders its sections between band and closing, with the fallback.
-4. The one-canvas editor (see The editor) on case studies, pages and the home page, replacing the post Layout
+4. The Layout view with no handoffs (see above) on case studies, pages and the home page, replacing the post Layout
    view's Deal panel and layout picker, and on posts too so they match. Lines shows baseline and columns.
 
 ## Left to the builder

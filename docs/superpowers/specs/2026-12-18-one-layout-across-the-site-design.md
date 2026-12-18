@@ -21,7 +21,7 @@ code comments use his:
   - **Room**: the client room's own columns.
   In code these are "lattices"; never say lattice to Chris.
 - **Shuffle, Try another, Keep, Arrange by hand**: as in Rooms.
-- **Mosaic**: the Lands look from the portfolio's All view, used on any group of pictures.
+- **Mosaic block**: the Lands look from the portfolio's All view, filling one screen, a block of its own.
 - **Edge to edge**: full bleed.
 
 ## Why
@@ -39,7 +39,8 @@ Lands field behind them as a compromise.
 
 1. Every page built from pictures and text (case studies, pages, the home page, blog posts) can be laid out on a grid
    with the dealer posts already use: Shuffle, Try another, Keep, drag boxes.
-2. A group of pictures can fill its box as: a row (today's media row), Mosaic (Lands), or the Rooms fills (grid,
+2. A Mosaic block that fills one screen with the Lands look and rearranges round a clicked picture. A group of
+   pictures in a media row can fill its box as a row (today's) or the Rooms fills (grid,
    cluster, gather, gather with a lead left or right).
 3. Edge to edge for any group of pictures.
 4. Any picture can link to a case study. Selected work is a 4:5 group whose pictures link to their case studies.
@@ -54,8 +55,9 @@ Lands field behind them as a compromise.
 - Room to case study. Too abstract for now (Chris, 18 Dec). Not designed.
 - Merging the two dealers. Rooms keep their own (screen) dealer; pages use the blog's (scrolling) dealer. Chris
   chose this so nothing he has learned or kept in his test room changes.
-- New block types. The page builder's add menu does not grow.
-- Opening a Mosaic piece in place with a project card, as the All view does. A linked piece goes to its case study.
+- New block types. The page builder's add menu does not grow (the Mosaic block replaces the unused Grid block).
+- A project card or links on a Mosaic piece. The Mosaic is for looking.
+- Other Mosaic styles (later).
 - A Rooms-style editor (Content and Layout tabs) for pages. Pages are edited in Sanity, as now.
 
 ## Anti-goals (a failure even if it works)
@@ -94,19 +96,28 @@ with the same rule: boxes and counts only, never an asset reference.
 
 ### Arrangements of a group of pictures
 
-One new choice on the media row, **Arrangement**: Row (default, today's behaviour), Mosaic, Grid, Cluster, Gather,
-Gather lead left, Gather lead right. The Rooms fills come from `src/lib/layout/sets.ts` (`fillSet`), already shared.
-Mosaic calls the Lands engine (`generateWorld` in `src/lib/world.ts`) with the row's own pictures:
+One new choice on the media row, **Arrangement**: Row (default, today's behaviour), Grid, Cluster, Gather,
+Gather lead left, Gather lead right. These are the Rooms fills from `src/lib/layout/sets.ts` (`fillSet`), already
+shared. Outside a layout (a page with no `layoutSpec`) the arrangement applies across the page's width.
 
-- each picture's shape from its image dimensions;
-- a picture linked to a case study counts as one to make stand out (`big`);
-- columns from the box's width; on a phone, the Lands phone columns;
-- a seed saved on the row; **Shuffle** beside the Arrangement choice writes a new one. The layout stays until he
-  shuffles or changes the pictures.
-- worked out when the site builds, once for desktop and once for phone. No script for visitors.
+### The Mosaic block (Chris, 18 Dec)
 
-Outside a layout (a page with no `layoutSpec`), the arrangement still applies across the page's width, so Mosaic
-and the fills work on any page straight away.
+The old Grid block (`gridSection`, built and never used) becomes the **Mosaic block**, so the add menu does not
+grow. Its purpose is to show a lot of pictures beautifully, not to lead anywhere: its pictures carry no links.
+
+- It fills one screen, like a single full image in a case study: the window's height on desktop, the phone
+  screen's height on a phone. It never runs taller and never scrolls.
+- At rest it looks like the Lands mosaic in the All view, packed into that screen: the Lands engine
+  (`generateWorld` in `src/lib/world.ts`) on the block's own pictures, each sized from its shape.
+- No controls at all: no Shuffle, no plus or minus, for visitors or in Studio. It lays itself out once from its
+  pictures; changing the pictures lays it out again.
+- Click a picture: it grows and the rest rearrange around it, as the portfolio's brand identity view does, still
+  inside the one screen. Click it again or press Escape and it goes back. This is new: Lands packing and gathering
+  round an opened piece have not been combined inside a fixed height before. It needs a small script for visitors.
+- Pictures come from Sanity's library or a new upload, picked by hand, in the order listed.
+- Other mosaic styles are for later, not this project.
+- Before converting, check whether any document holds a Grid block; if one does, convert its pictures and drop its
+  words tiles only with Chris's say.
 
 ### Edge to edge
 
@@ -132,8 +143,8 @@ scrolls sideways when a row has many pictures. On the home page that shelf is of
 
 ### One shared piece above the dealers
 
-These live in `src/lib/layout` and are used by pages and Rooms alike: the grids, the fills, Mosaic, Try another,
-Keep, box dragging (`edit.ts`), block looks, the phone rules. Rooms editing screens stay in the Rooms tool; where a
+These live in `src/lib/layout` and are used by pages and Rooms alike: the grids, the fills, Try another,
+Keep, the Mosaic, box dragging (`edit.ts`), block looks, the phone rules. Rooms editing screens stay in the Rooms tool; where a
 part of them is not about fitting a screen and pages need it, it moves to shared code instead of being copied.
 Only the two dealers differ: `deal.ts` (scrolling, pages and posts) and `compose.ts` (screens, Rooms).
 
@@ -152,19 +163,19 @@ Added under a new heading, worded as agreed:
 Each step ships alone and leaves the live site unchanged until Chris uses it:
 
 1. CLAUDE.md rule and the words list; Rail shown as Tufte everywhere Chris sees a grid's name (Studio, Rooms).
-2. Media row: Arrangement (Row, the Rooms fills, Mosaic with Shuffle), Edge to edge, Links to.
+2. Media row: Arrangement (Row and the Rooms fills), Edge to edge, Links to. The Mosaic block, replacing the Grid block.
 3. The home page renders its sections between band and closing, with the fallback.
 4. The Layout tab on case studies, pages and the home page, dealing a page's pictures and text.
 
 ## Left to the builder
 
-- How Studio shows Shuffle for a Mosaic row (one button by the Arrangement choice; any small preview is optional).
-- Exact sizing of Mosaic columns inside a narrow box.
+- Exact Mosaic columns for a given screen shape, and how the rest move when a picture grows (keep the Lands look).
 - Test layout and fixtures, following the existing `scripts/test-*.mjs` pattern.
 
 ## Calls made in writing this (not yet confirmed by Chris)
 
-- The Rooms grid fill is offered as "Grid" in Arrangement; the old Grid block stays as it is and is not retired.
+- The Rooms grid fill is offered as "Grid" in Arrangement (no clash now the Grid block is the Mosaic block).
+- How big a clicked Mosaic picture grows: about half the screen, adjusted in review.
 - Other blocks take a box of their own on a laid-out page rather than being refused.
 - Edge to edge on a laid-out page is its own band, nothing beside it.
 - On the home page the sideways phone shelf is off.

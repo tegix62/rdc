@@ -1,0 +1,26 @@
+---
+/*
+  A page's pictures and text, either as the page builder draws them (Sections) or, when the page has a layout saved
+  from its Layout view, placed on that grid (LayoutPost). A page with no layout is drawn exactly as before.
+*/
+import Sections from './Sections.astro';
+import LayoutPost from './LayoutPost.astro';
+import { parsePostLayout } from '../lib/layout/postFlow';
+import { sectionsToBody } from '../lib/layout/pageBody';
+
+interface Props {
+  sections: any[];
+  where?: string;
+  layoutSpec?: unknown;
+  stackRows?: boolean;
+}
+const { sections, where, layoutSpec, stackRows } = Astro.props;
+const layout = parsePostLayout(layoutSpec);
+---
+{layout ? (
+  <div class="work-section--layout">
+    <LayoutPost layout={layout} body={sectionsToBody(sections)} where={where ?? ''} />
+  </div>
+) : (
+  <Sections sections={sections} where={where} stackRows={stackRows} />
+)}

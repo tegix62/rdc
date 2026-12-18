@@ -4,7 +4,7 @@ import { pageDescription } from '../lib/meta';
 import { getPage, getSiteSettings, getFeaturedWork } from '../lib/queries';
 import { renderPortableText } from '../lib/portableText';
 import Img from '../components/Img.astro';
-import Sections from '../components/Sections.astro';
+import SectionsOrLayout from '../components/SectionsOrLayout.astro';
 import WorkGrid from '../components/WorkGrid.astro';
 import Loupe from '../components/Loupe.astro';
 import {tileImage} from '../lib/image';
@@ -74,7 +74,7 @@ const work = await getFeaturedWork(4);
 
   {page?.sections?.length > 0 && (
     <div class="page-sections">
-      <Sections sections={page.sections} where="/about" />
+      <SectionsOrLayout sections={page.sections} where="/about" layoutSpec={page.layoutSpec} />
     </div>
   )}
 

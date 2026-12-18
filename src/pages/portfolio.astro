@@ -1,7 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { pageDescription } from '../lib/meta';
-import Sections from '../components/Sections.astro';
+import SectionsOrLayout from '../components/SectionsOrLayout.astro';
 import { getPage, getAllGridItems, getVideoGridItems } from '../lib/queries';
 import { playOf } from '../lib/video';
 import { youTubePoster } from '../lib/youtubePoster';
@@ -326,7 +326,7 @@ if (emptyFilters.length > 0) {
 
   {page?.sections?.length > 0 && (
     <div class="page-sections">
-      <Sections sections={page.sections} where="/portfolio" />
+      <SectionsOrLayout sections={page.sections} where="/portfolio" layoutSpec={page.layoutSpec} />
     </div>
   )}
 </Layout>

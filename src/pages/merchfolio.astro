@@ -2,7 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import { pageDescription } from '../lib/meta';
 import Img from '../components/Img.astro';
-import Sections from '../components/Sections.astro';
+import SectionsOrLayout from '../components/SectionsOrLayout.astro';
 import { getPage, getMerchItems } from '../lib/queries';
 import { renderPortableText } from '../lib/portableText';
 import { tileHref } from '../lib/tiles';
@@ -70,7 +70,7 @@ const items = await getMerchItems();
 
   {page?.sections?.length > 0 && (
     <div class="page-sections">
-      <Sections sections={page.sections} where="/merchfolio" />
+      <SectionsOrLayout sections={page.sections} where="/merchfolio" layoutSpec={page.layoutSpec} />
     </div>
   )}
 </Layout>

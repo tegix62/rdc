@@ -728,6 +728,16 @@ export default defineType({
       them.
     */
     defineField({
+      name: 'layoutSpec',
+      title: 'Layout',
+      type: 'text',
+      rows: 2,
+      group: 'page',
+      hidden: onlyOnCaseStudies,
+      description:
+        'Set by the Layout tab: places this page\'s pictures and text on a grid. Clear it to go back to the page builder\'s own layout. Boxes only, no images.',
+    }),
+    defineField({
       name: 'sections',
       title: 'Page Builder',
       type: 'array',

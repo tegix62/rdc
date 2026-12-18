@@ -3,7 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import { pageDescription } from '../lib/meta';
 import { getPage } from '../lib/queries';
 import { renderPortableText } from '../lib/portableText';
-import Sections from '../components/Sections.astro';
+import SectionsOrLayout from '../components/SectionsOrLayout.astro';
 
 const page = await getPage('video');
 
@@ -29,7 +29,7 @@ const hasSections = page?.sections?.length > 0;
     {hasBody && <div class="prose" set:html={renderPortableText(page.body)} />}
     {hasSections && (
       <div class="page-sections">
-        <Sections sections={page.sections} where="/video" />
+        <SectionsOrLayout sections={page.sections} where="/video" layoutSpec={page.layoutSpec} />
       </div>
     )}
     {!hasBody && !hasSections && (

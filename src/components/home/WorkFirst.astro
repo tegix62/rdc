@@ -24,7 +24,7 @@
 */
 import Img from '../Img.astro';
 import LandsView from '../portfolio/LandsView.astro';
-import Sections from '../Sections.astro';
+import SectionsOrLayout from '../SectionsOrLayout.astro';
 import {getAllGridItems} from '../../lib/queries';
 import {cleanKey, tileHref} from '../../lib/tiles';
 import {tileImage, backgroundUrl, hasAsset} from '../../lib/image';
@@ -37,8 +37,9 @@ interface Props {
   featured: any[];
   /** The home page document's pictures and text; while empty, the Lands field below stays. */
   sections?: any[];
+  layoutSpec?: unknown;
 }
-const {settings, contactUrl, bioText, featured, sections} = Astro.props;
+const {settings, contactUrl, bioText, featured, sections, layoutSpec} = Astro.props;
 const built = (sections ?? []).length > 0;
 const clean = (s: unknown) => stripStegaKey(s).replace(/\s+/g, ' ').trim();
 const idOf = (it: any) => cleanKey(it?._id).replace(/^drafts\./, '');
@@ -130,7 +131,7 @@ const finalLine = clean(settings?.finalCtaLine) || clean(settings?.finalCtaHeadi
 
 {built ? (
   <div class="page-sections">
-    <Sections sections={sections} where="/ (home)" stackRows />
+    <SectionsOrLayout sections={sections} where="/ (home)" layoutSpec={layoutSpec} stackRows />
   </div>
 ) : (
   <section class="pf-section wf-field" aria-label="The work">

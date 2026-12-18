@@ -13,6 +13,7 @@ import type {Lattice, Layout, TextAmount} from '../../src/lib/layout/types'
 import {GREY, INK, typeStyles} from '../../src/lib/layout/render'
 import {BUILT_IN, LATTICES, buildLattice, cleanLatticeSpec} from '../../src/lib/layout/lattices'
 import {postInventory} from '../../src/lib/layout/postInventory'
+import {sectionsToBody} from '../../src/lib/layout/pageBody'
 import type {Candidate} from '../../src/lib/layout/dealForPost'
 import {countsChanged, countsLine, dealCandidates, heldBoxes} from '../lib/postDeal'
 import {DEFAULT_LATTICE_KEY, startCounts, startLattice, textCharsPerBox} from '../lib/dealDefaults'
@@ -278,16 +279,103 @@ function DealPanel({body, saved, preview, onPreview, onUse}: {
   )
 }
 
+/*
+  The panel for a case study, a page or the home page (the post view keeps the Deal panel for now). There is nothing to
+  set: the layout is dealt for you from how much text and how many pictures the page has, and shown as a preview until
+  you use it (so a page is never laid out by accident). Shuffle deals again; the grid is Gerstner, Six or Tufte.
+*/
+const GRID_CHOICES: {id: string; label: string}[] = [{id: 'mobile', label: 'Gerstner'}, {id: 'six', label: 'Six'}, {id: 'rail', label: 'Tufte'}]
+
+function PagePanel({body, saved, preview, onPreview, onUse, onClear}: {
+  body: unknown; saved: Layout | null; preview: Layout | null
+  onPreview: (l: Layout | null) => void; onUse: (l: Layout) => void; onClear: () => void
+}) {
+  const [grid, setGrid] = useState('six')
+  const hasContent = useMemo(() => { const i = postInventory(body).inventory; return i.text + i.image + i.video > 0 }, [body])
+  const holds = heldBoxes(saved, body).length > 0
+  const lattice = holds && saved ? layoutLattice(saved) : LATTICES[grid] ?? LATTICES.six
+  const deal = (gridId = grid): Layout | null => {
+    const lat = holds && saved ? layoutLattice(saved) : LATTICES[gridId] ?? LATTICES.six
+    const counts = startCounts(body)
+    const m = measureFromDom(lat.unitPx, typeStyles('site'), {textChars: textCharsPerBox(body, counts.inventory.text, counts.amount)})
+    try {
+      const cands = dealCandidates(saved, body, lat, m, Math.floor(Math.random() * 1e9), {inventory: counts.inventory, amount: counts.amount, loose: 0})
+      return (cands.find((c) => c.fits) ?? cands[0])?.layout ?? null
+    } finally {
+      ;(m as typeof m & {dispose?: () => void}).dispose?.()
+    }
+  }
+  const shuffle = (gridId = grid) => {
+    const next = deal(gridId)
+    if (!next) return
+    if (saved && !preview) onUse(next) // the page's own layout: the new deal is saved at once
+    else onPreview(next)
+  }
+  /* A page with content and no layout opens with its first deal shown (not saved) */
+  const first = useRef(false)
+  useEffect(() => {
+    if (first.current || saved || preview || !hasContent) return
+    first.current = true
+    const id = requestAnimationFrame(() => { const l = deal(); if (l) onPreview(l) })
+    return () => cancelAnimationFrame(id)
+  }, [saved, preview, hasContent])
+  const pick = (id: string) => { setGrid(id); if (!holds) shuffle(id) }
+  const current = holds && saved ? saved.latticeId : (preview ?? saved)?.latticeId ?? grid
+  return (
+    <div data-page-panel style={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: 4, marginBottom: 8}}>
+      <button data-shuffle disabled={!hasContent} style={{...btn(false, !hasContent), marginRight: 16}} onClick={() => shuffle()}>Shuffle</button>
+      {GRID_CHOICES.map((g) => (
+        <button key={g.id} data-grid-pick={g.id} aria-pressed={current === g.id} disabled={holds} style={btn(current === g.id, holds)} onClick={() => !holds && pick(g.id)}>{g.label}</button>
+      ))}
+      {preview && <button data-use-layout style={{...btn(true), marginLeft: 16}} onClick={() => onUse(preview)}>Use this layout</button>}
+      {preview && <span style={{font: '12px/18px sans-serif', color: INK, marginLeft: 8}}>Not on the page yet</span>}
+      {saved && !preview && <button data-clear-layout style={{...btn(false), marginLeft: 16}} onClick={onClear}>Back to the page builder's layout</button>}
+      {holds && <span style={{font: '12px/18px sans-serif', color: INK, marginLeft: 16}}>Kept boxes hold the grid.</span>}
+      <span hidden>{lattice.id}</span>
+    </div>
+  )
+}
+
+/* The phone's format of a page: the blocks in the order the page stacks them. Move up and Move down change that order. */
+function PhoneStack({sections, src, onMove}: {sections: any[]; src: (i: any) => string | null; onMove: (index: number, by: -1 | 1) => void}) {
+  const [sel, setSel] = useState<number | null>(null)
+  const rows = (Array.isArray(sections) ? sections : []).filter((x) => x && typeof x._type === 'string')
+  const piece = (sec: any): Piece => {
+    const flat = sectionsToBody([sec])
+    return flat.every((i) => i?._type === 'block') ? {kind: 'prose', items: flat} : {kind: 'blocks', items: [sec]}
+  }
+  return (
+    <div data-phone-stack style={{width: 'min(390px, 100%)', ['--s' as any]: 390 / LAYOUT_PX, ['--b' as any]: '5px'}}>
+      {rows.map((sec, i) => (
+        <div key={sec._key ?? i} data-phone-row={i} onClick={() => setSel(i)} style={{position: 'relative', padding: '8px 0', outline: sel === i ? '2px solid #002885' : undefined, cursor: 'pointer', fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`, fontFamily: BODY_FACE}}>
+          <Content piece={piece(sec)} opening={false} src={src} inline />
+        </div>
+      ))}
+      <div style={{position: 'sticky', bottom: 0, background: PAPER, borderTop: '2px solid #002885', padding: '8px 0', display: 'flex', gap: 0}}>
+        <button data-move-up disabled={sel === null || sel === 0} style={btn(false, sel === null || sel === 0)} onClick={() => { if (sel !== null) { onMove(sel, -1); setSel(sel - 1) } }}>Move up</button>
+        <button data-move-down disabled={sel === null || sel >= rows.length - 1} style={btn(false, sel === null || sel >= rows.length - 1)} onClick={() => { if (sel !== null) { onMove(sel, 1); setSel(sel + 1) } }}>Move down</button>
+        {sel === null && <span style={{font: '12px/18px sans-serif', color: INK, marginLeft: 12, alignSelf: 'center'}}>Tap a block</span>}
+      </div>
+    </div>
+  )
+}
+
 export const PostLayoutView: UserViewComponent = (props) => {
   const doc = (props.document.displayed ?? {}) as any
+  /* The view serves posts (the words in `body`, the header image) and, now, case studies and pages (`sections`). */
+  const docType: string = (props as any).schemaType?.name ?? 'blogPost'
+  const isPost = docType === 'blogPost'
+  const content = useMemo(() => (isPost ? doc.body : sectionsToBody(doc.sections)), [isPost, doc.body, doc.sections])
+  const headerImage = isPost ? doc.mainImage : undefined
+  const [format, setFormat] = useState<'desktop' | 'phone'>('desktop')
   const layoutSpec: unknown = doc.layoutSpec
   const saved = useMemo(() => parsePostLayout(layoutSpec), [layoutSpec])
   const [preview, setPreview] = useState<Layout | null>(null) // a dealt candidate being looked at; nothing is written until Use this
   const layout = preview ?? saved
   /* The header image is the post's first picture: the layout's picture boxes take it like any other (withHeader).
      The deal counts it whatever the layout on the post is; placement and pins see it only if the layout has a picture box. */
-  const dealBody = useMemo(() => withHeader(doc.body, doc.mainImage, doc.title), [doc.body, doc.mainImage, doc.title])
-  const body = useMemo(() => withHeader(doc.body, doc.mainImage, doc.title, layout), [doc.body, doc.mainImage, doc.title, layout])
+  const dealBody = useMemo(() => withHeader(content, headerImage, doc.title), [content, headerImage, doc.title])
+  const body = useMemo(() => withHeader(content, headerImage, doc.title, layout), [content, headerImage, doc.title, layout])
   const client = useClient({apiVersion: '2024-01-01'})
   const {projectId, dataset} = client.config() as {projectId: string; dataset: string}
 
@@ -369,7 +457,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
 
   /* Editing */
   const publishedId = String(props.documentId ?? '').replace(/^drafts\./, '')
-  const {patch} = useDocumentOperation(publishedId, 'blogPost')
+  const {patch} = useDocumentOperation(publishedId, docType)
   const fingers = useMemo(coarse, [])
   const [selected, setSelected] = useState<number | null>(null)
   const [free, setFree] = useState(false)
@@ -408,10 +496,11 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const [depth, setDepth] = useState(0)
   useEffect(() => { history.current = []; setDepth(0) }, [publishedId])
   /* A layout dealt for the post says so (forPost); a hand edit makes it the author's own, so the counts note goes. */
-  const save = (next: Layout, dealt = false) => {
+  const save = (next: Layout | undefined, dealt = false) => {
     if (patch.disabled) return
     history.current.push(layoutSpec)
     setDepth(history.current.length)
+    if (!next) { patch.execute([{unset: ['layoutSpec']}]); return }
     patch.execute([{set: {layoutSpec: serializeLayout(dealt || !next.forPost ? next : {...next, forPost: undefined})}}])
   }
   const undo = () => {
@@ -446,13 +535,28 @@ export const PostLayoutView: UserViewComponent = (props) => {
     setPreview(null)
     save(ready, true)
   }
-  const dealPanel = <DealPanel body={dealBody} saved={saved} preview={preview} onPreview={(l) => { setSelected(null); setPreview(l) }} onUse={useDealt} />
+  const clearLayout = () => {
+    if (patch.disabled || !window.confirm('Go back to the page builder\'s own layout? The saved layout is cleared.')) return
+    setSelected(null)
+    save(undefined as any)
+  }
+  const dealPanel = isPost
+    ? <DealPanel body={dealBody} saved={saved} preview={preview} onPreview={(l) => { setSelected(null); setPreview(l) }} onUse={useDealt} />
+    : <PagePanel body={dealBody} saved={saved} preview={preview} onPreview={(l) => { setSelected(null); setPreview(l) }} onUse={useDealt} onClear={clearLayout} />
   const picker = kept.length > 0 && (
     <select data-picker value="" onChange={(e) => choose(e.target.value)} style={{...btn(false), marginLeft: 16, appearance: 'auto'}}>
       <option value="">Layout…</option>
       {kept.map((k) => <option key={k._id} value={k._id}>{k.title || k._id}</option>)}
     </select>
   )
+  const moveSection = (index: number, by: -1 | 1) => {
+    const list: any[] = Array.isArray(doc.sections) ? doc.sections.filter((x: any) => x && typeof x._type === 'string') : []
+    const to = index + by
+    if (patch.disabled || to < 0 || to >= list.length) return
+    const next = [...list]
+    ;[next[index], next[to]] = [next[to], next[index]]
+    patch.execute([{set: {sections: next}}])
+  }
   const add = (kind: 'text' | 'image') => {
     if (!layout || preview) return
     const m = measureFromDom(layoutLattice(layout).unitPx, typeStyles('site'))
@@ -576,17 +680,25 @@ export const PostLayoutView: UserViewComponent = (props) => {
   return (
     <div ref={pane} style={{padding: '16px 0 96px', boxSizing: 'border-box', width: '100%'}}>
       {dealPanel}
-      {!layoutSpec && !preview ? (
+      {!isPost && (
+        <div style={{display: 'flex', marginBottom: 8}}>
+          <button data-format="desktop" aria-pressed={format === 'desktop'} style={btn(format === 'desktop')} onClick={() => setFormat('desktop')}>Desktop</button>
+          <button data-format="phone" aria-pressed={format === 'phone'} style={btn(format === 'phone')} onClick={() => setFormat('phone')}>Phone</button>
+        </div>
+      )}
+      {!isPost && format === 'phone' ? (
+        <PhoneStack sections={doc.sections} src={src} onMove={moveSection} />
+      ) : !layoutSpec && !preview ? (
         <div style={{display: 'flex', alignItems: 'center'}}>
-          {picker || <div style={{...label, width: 'auto'}}>No kept layouts yet. Make one in Layouts.</div>}
+          {isPost ? (picker || <div style={{...label, width: 'auto'}}>No kept layouts yet. Make one in Layouts.</div>) : <div style={{...label, width: 'auto'}}>Nothing on this page to lay out yet.</div>}
         </div>
       ) : !layout ? (
-        <div style={{...label, width: 'auto'}}>This post's layout could not be read.</div>
+        <div style={{...label, width: 'auto'}}>This layout could not be read.</div>
       ) : (
       <>
       <div data-controls style={{display: 'flex', flexWrap: 'wrap', rowGap: 4, alignItems: 'center', marginBottom: 8, position: 'sticky', top: 0, zIndex: 5, background: PAPER, padding: '4px 0'}}>
         <button style={{...btn(zoom), marginRight: 16}} onClick={() => setZoom(!zoom)}>Zoom</button>
-        <button style={{...btn(lines), marginRight: 16}} onClick={() => setLines(!lines)}>Baseline</button>
+        <button style={{...btn(lines), marginRight: 16}} onClick={() => setLines(!lines)}>Lines</button>
         <button disabled={depth === 0} style={{...btn(false, depth === 0), marginRight: 16}} onClick={undo}>Undo</button>
         <button style={btn(mode === 'boxes')} onClick={() => setMode('boxes')}>Boxes</button>
         <button style={btn(mode === 'content')} onClick={() => { setMode('content'); setSelected(null) }}>Content</button>
@@ -604,7 +716,17 @@ export const PostLayoutView: UserViewComponent = (props) => {
         )}
       </div>
       <div style={{overflowX: zoom ? 'auto' : 'visible', ...(preview ? {pointerEvents: 'none'} : {})}}>
-      <div ref={type} style={{containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`}}>
+      <div ref={type} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`}}>
+        {lines && layout && (() => {
+          const lat = layoutLattice(layout)
+          const u = lat.widthUnits
+          const edges = [...new Set([...lat.starts, ...lat.ends])].sort((a, b) => a - b)
+          return (
+            <div data-columns aria-hidden="true" style={{position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'none', zIndex: 4}}>
+              {edges.map((e) => <div key={e} style={{position: 'absolute', top: 0, bottom: 0, left: `${(e / u) * 100}%`, width: 1, background: '#8fa5e6'}} />)}
+            </div>
+          )
+        })()}
         {live ? <Wireframe layout={live} selected={selected} w={dw} /> : (
         <div
           data-grid lang="en" {...(lines ? {'data-baseline': ''} : {})}

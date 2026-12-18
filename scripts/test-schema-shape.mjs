@@ -331,7 +331,7 @@ check(
 const INTRO = ['headline', 'subtitle', 'summary', 'client', 'clientLogo', 'resultStat']
 check(
   'Page is the folded intro, the page builder, the closing image (title under Tile & details)',
-  JSON.stringify(inGroup('page')) === JSON.stringify([...INTRO, 'sections', 'closingImage']),
+  JSON.stringify(inGroup('page')) === JSON.stringify([...INTRO, 'layoutSpec', 'sections', 'closingImage']),
   inGroup('page').join(', '),
 )
 check(

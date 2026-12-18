@@ -23,7 +23,7 @@ import {tileImage} from '../lib/image';
 import {COLLAGE_FILTER, bySeriesOrder, collageName} from '../lib/collage';
 import {realSize, sizeText} from '../lib/museumLabel';
 import {stripStegaKey} from '../lib/stega';
-import Sections from '../components/Sections.astro';
+import SectionsOrLayout from '../components/SectionsOrLayout.astro';
 import Loupe from '../components/Loupe.astro';
 
 const page = await getPage('collage');
@@ -123,7 +123,7 @@ const hasSections = page?.sections?.length > 0;
 
   {hasSections && (
     <div class="page-sections">
-      <Sections sections={page.sections} where="/collage" />
+      <SectionsOrLayout sections={page.sections} where="/collage" layoutSpec={page.layoutSpec} />
     </div>
   )}
 

@@ -89,6 +89,14 @@ export default defineType({
         'has a Full-resolution scan. Leave empty to show none.',
     }),
     defineField({
+      name: 'layoutSpec',
+      title: 'Layout',
+      type: 'text',
+      rows: 2,
+      description:
+        'Set by the Layout tab: places this page\'s pictures and text on a grid. Clear it to go back to the page builder\'s own layout. Boxes only, no images.',
+    }),
+    defineField({
       name: 'sections',
       title: 'Page Sections',
       type: 'array',

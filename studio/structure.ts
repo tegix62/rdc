@@ -29,7 +29,7 @@ import {map} from 'rxjs'
   components/PostLayoutView.tsx); it is a tab he opens, never the default.
 */
 export const defaultDocumentNode: DefaultDocumentNodeResolver = (S, {schemaType}) =>
-  schemaType === 'blogPost'
+  schemaType === 'blogPost' || schemaType === 'caseStudy' || schemaType === 'page'
     ? S.document().views([S.view.form(), S.view.component(PostLayoutView).id('layout').title('Layout')])
     : S.document()
 

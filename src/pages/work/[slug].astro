@@ -1,7 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import Img from '../../components/Img.astro';
-import Sections from '../../components/Sections.astro';
+import SectionsOrLayout from '../../components/SectionsOrLayout.astro';
 import { sanityClient } from '../../lib/sanity';
 import { getCaseStudy, getGridItems, getOtherCaseStudies, getSiteSettings } from '../../lib/queries';
 import { socialCardUrl, fileUrl, imageDimensions, hasAsset, archiveCard } from '../../lib/image';
@@ -392,7 +392,7 @@ const markStyle =
   {caseStudy.sections?.length > 0 ? (
     <div class="work-band full-bleed" style={bandStyle}>
       <div class="work-band__inner">
-        <Sections sections={caseStudy.sections} where={`/work/${caseStudy.slug?.current ?? caseStudy.title}`} />
+        <SectionsOrLayout sections={caseStudy.sections} where={`/work/${caseStudy.slug?.current ?? caseStudy.title}`} layoutSpec={caseStudy.layoutSpec} />
       </div>
     </div>
   ) : (

@@ -8,6 +8,14 @@ const PATH = {
   forward: 'M3 8h10M8.5 3.5L13 8l-4.5 4.5',
   check: 'M3 8.5l3.2 3L13 4.5',
   lock: 'M3 7h10v7H3zM5 7V5a3 3 0 0 1 6 0v2',
+  plus: 'M8 3v10M3 8h10',
+  text: 'M3 4h10M8 4v9M6 13h4',
+  image: 'M2.5 3.5h11v9h-11zM2.5 11l3.5-3.5 3 3 2-2 2.5 2.5',
+  grid: 'M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z',
+  page: 'M4 2.5h5.5L12.5 5.5v8H4zM9.5 2.5v3h3',
+  shuffle: 'M2 4.5h2.5c3 0 4 7 7 7H14M2 11.5h2.5c1.2 0 2-1.4 2.7-2.8M9 6.2c.7-1 1.5-1.7 2.5-1.7H14M12 2.5l2 2-2 2M12 9.5l2 2-2 2',
+  move: 'M8 2v12M2 8h12M8 2L6 4M8 2l2 2M8 14l-2-2M8 14l2-2M2 8l2-2M2 8l2 2M14 8l-2-2M14 8l-2 2',
+  undo: 'M3 6h6.5a3.5 3.5 0 0 1 0 7H6M3 6l3-3M3 6l3 3',
 } as const
 
 export type IconName = keyof typeof PATH

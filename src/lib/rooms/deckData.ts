@@ -42,6 +42,7 @@ export const DEFAULT_LABELS = Object.freeze({
   yourPicks: 'Your picks',
   sendPicks: 'Send my picks',
   picksSent: 'Sent',
+  noteOnPick: 'Add a note on this one',
   noSuchSketch: 'There is no sketch {n}',
   typeANumber: 'Type a sketch number',
   update: 'Update {n}',
@@ -137,7 +138,7 @@ export function fillLabel(text: string, vars: Record<string, number | string>): 
 // ---- Deck settings ---------------------------------------------------------
 
 export type DeckSettings = {
-  lattice: 'six' | 'rail';
+  lattice: 'six' | 'rail' | 'gerstner';
   type: 'display' | 'two' | 'one';
   inside: 'dealt' | 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse';
   media: 0 | 1 | 2 | 3 | 4 | -3;
@@ -146,7 +147,7 @@ export type DeckSettings = {
 export const DEFAULT_DECK: Readonly<DeckSettings> = Object.freeze({lattice: 'six', type: 'display', inside: 'dealt', media: 2});
 
 const DECK_VALUES: {[K in keyof DeckSettings]: readonly DeckSettings[K][]} = {
-  lattice: ['six', 'rail'],
+  lattice: ['six', 'rail', 'gerstner'],
   type: ['display', 'two', 'one'],
   inside: ['dealt', 'grid', 'cluster', 'gather', 'gatherL', 'gatherR', 'browse'],
   media: [0, 1, 2, 3, 4, -3],

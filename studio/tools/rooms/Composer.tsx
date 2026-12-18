@@ -29,6 +29,10 @@ import {BlockList} from './BlockList'
 import {PhoneBlockList} from './PhoneBlockList'
 import {BrowseHint} from './BrowseHint'
 import {PhonePageBar} from './PhonePageBar'
+import {addElement, addPageAfter, withoutBlock, type Added, type Rect} from '../../../src/lib/rooms/deck/elements'
+import {ElementChooser, type ElementKind} from './ElementChooser'
+import {UploadPanel} from './UploadPanel'
+import {FORMATS} from '../../../src/lib/rooms/deck/grid'
 import {PhoneLooks, type LookKind} from './PhoneLooks'
 import {LayoutBar} from './LayoutBar'
 import {PhoneBlockBar} from './PhoneBlockBar'
@@ -98,6 +102,11 @@ const rand = () => crypto.getRandomValues(new Uint32Array(1))[0]
 export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; roomId: number; updateId: number; onBack?: () => void; onChanged?: () => void}) {
   const {api, sure, ask, onFail} = env
   const [full, setFull] = useState<Full | null>(null)
+  const [addNote, setAddNote] = useState('') // why the last add did nothing
+  const [chooser, setChooser] = useState<{at: {left: number; top: number}; rect?: Rect} | null>(null) // what to put in a drawn area, or from the plus
+  const [imageFiles, setImageFiles] = useState<{files: File[]; rect?: Rect; before: number} | null>(null) // pictures going up to become an image on the page
+  const imageInput = useRef<HTMLInputElement>(null)
+  const imageRect = useRef<Rect | undefined>(undefined)
   const [upd, setUpd] = useState<UpdateRow | null>(null)
   const [view, setView] = useState<View | null>(null)
   const [d, setD] = useState<Fields | null>(null)
@@ -129,7 +138,6 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const [armSel, setArmSel] = useState(0)
   // the block selected in the Phone preview
   const [phoneSel, setPhoneSel] = useState<string | null>(null)
-  const listSaving = useRef(false)
   // a wide window has no Arrange panel: close it, so rotating back does not bring it back by itself
   useEffect(() => { if (!narrow) setArmClosed(false) }, [narrow])
   const [wide, setWide] = useState(false)
@@ -262,7 +270,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     const n = holds(b, me, ctx.room)
     const what = b.type === 'note' ? 'This note’s words are deleted with it.' : n ? `${summary(b, me, ctx.room) || BLOCK_NAME[b.type]} will not be shown to the client.` : ''
     if (what && !confirmed && !(await sure(`Remove “${BLOCK_NAME[b.type]}”? ${what}`, 'Remove'))) return
-    setBlocks(blocks.filter((x) => x.id !== b.id))
+    // hand pages that followed it or held it are re-pointed, so none jumps to the front or lingers empty
+    const r = withoutBlock(blocks, layout, b.id)
+    commit(r.layout === layout ? {blocks: r.blocks} : {blocks: r.blocks, layout: r.layout})
     if (open === b.id) setOpen(null)
   }
 
@@ -462,6 +472,37 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const moveCurrentPage = (from: number, to: number) => { const r = movePage(pages, from, to, blocks, layout); if (!r) return; commit({blocks: r.blocks, layout: r.layout}); setSel(to > from ? to - 1 : to) }
   /** Page earlier / later can act only when movePage would move it (the cover stays first; a page may share its blocks with the next) */
   const canMovePage = (delta: -1 | 1) => !!cur && movePage(pages, at, delta < 0 ? at - 1 : at + 2, blocks, layout) !== null
+  // Add a page or a text box: the new note block and the hand page that holds it are saved together, then its words open to write
+  const applyAdded = (r: Added | null) => {
+    if (!r) { setAddNote(COPY.layout.noRoom); return }
+    setAddNote('')
+    commit({blocks: r.blocks, layout: r.layout})
+    setArrange(false)
+    focusBlock(r.noteId)
+  }
+  const addPage = (i = at) => { const pg = pages[i]; if (pg) { const r = addPageAfter(pg, blocks, layout, rand); applyAdded(r); if (r) setSel(i + 1) } }
+  const rowH = FORMATS[fmt].rh
+  const put = (kind: 'text' | 'sketches', rect?: Rect, part?: [number, number]) => {
+    if (!cur) return
+    const r = addElement({kind, page: cur, pages, blocks, layout, lattice, rand, rowH, rect, sketchCount: sketches.length, part})
+    // sketches put on the page must show: the mood board is not this update's set
+    if (r && kind === 'sketches' && d.setSource === 'board') commit({blocks: r.blocks, layout: r.layout, setSource: 'items'}).then(() => focusBlock(r.noteId))
+    else applyAdded(r)
+  }
+  const choose = (c: ElementKind) => {
+    const rect = chooser?.rect
+    setChooser(null)
+    if (c === 'page') return addPage()
+    if (c === 'image') { imageRect.current = rect; imageInput.current?.click(); return }
+    put(c === 'text' ? 'text' : 'sketches', rect)
+  }
+  // pictures chosen for an image: they go up like any sketches, then the new ones sit in the drawn area
+  const imagesUp = async (added: {id: number; number: number}[]) => {
+    const f = imageFiles
+    setImageFiles(null)
+    await reload()
+    if (f && added.length) put('sketches', f.rect, [f.before, f.before + added.length])
+  }
   const tryAnother = () => {
     if (!cur) return
     // what shows: where everything sits (a redeal that moves nothing is not another layout)
@@ -481,15 +522,13 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     setOnlyOne(cur.key)
   }
   // a dealt page is edited by hand the moment a box is dragged: it is taken over and moved in one change
-  const dealtHand = fmt === 'wide' && cur && !curHand && isDealtKey(cur.key) && cur.type === 'page' && listSaved
-    ? takeOver(cur, blocks, afterFor(pages, cur, blocks), lattice, pages[0]?.tiles) : null
-  const arrangeOn = !armClosed && narrow && !phone && fmt === 'wide' && !!(curHand ?? dealtHand)
+  const dealtHand = cur && !curHand && isDealtKey(cur.key) && cur.type === 'page'
+    ? takeOver(cur, blocks, afterFor(pages, cur, blocks), lattice, pages[0]?.tiles, rowH) : null
+  const arrangeOn = !armClosed && narrow && !phone && !!(curHand ?? dealtHand)
   // the box the Arrange panel has selected, kept inside the page's boxes (a block may be removed or the page may change under it)
   const armIdx = Math.min(armSel, Math.max(0, ((curHand ?? dealtHand)?.boxes.length ?? 1) - 1))
-  // an update from before running orders needs its list saved before a page can be edited: for a draft that happens as soon as the pages are shown on a phone (a sent update keeps its Arrange button, so just viewing never makes it "changed")
-  const saveListIfDraft = () => { if (listSaved || published || listSaving.current) return; listSaving.current = true; void commit({blocks}).finally(() => { listSaving.current = false }) }
-  const edit: HandEdit | null = cur && curHand ? {key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
-    : cur && dealtHand ? {key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => { const key = newHandKey(layout, rand); steer(setHandPage(takeOverPage(layout, key, dealtHand), key, h)) }}
+  const edit: HandEdit | null = cur && curHand ? {rowH, onDraw: (rect, at) => setChooser({at, rect}), key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
+    : cur && dealtHand ? {rowH, onDraw: (rect, at) => setChooser({at, rect}), key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => { const key = newHandKey(layout, rand); const l = setHandPage(takeOverPage(layout, key, dealtHand), key, h); commit(listSaved ? {layout: l} : {blocks, layout: l}) }}
     : null
 
   return (
@@ -579,7 +618,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       <Box flex={1} style={{minWidth: 0, overflow: narrow ? 'visible' : 'auto', background: '#eee'}}>
         <div>
           <LayoutBar desktop={!narrow} phone={phone} format={phone ? 'phone' : fromDeckFormat(fmt)}
-            onFormat={(f) => { setArmClosed(false); if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)); if (narrow) saveListIfDraft() } }}
+            onFormat={(f) => { setArmClosed(false); if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)) } }}
             lines={lines} onLines={() => setLines(!lines)} wide={wide} onWide={() => setWide(!wide)}
             lattice={me.settings.lattice} onLattice={(v) => commit({settings: {...d.settings, lattice: v as DeckSettings['lattice']}})}
             inside={me.settings.inside} onInside={(v) => commit({settings: {...d.settings, inside: v as DeckSettings['inside']}})}
@@ -595,17 +634,27 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         {!phone && cur && (
           <Box padding={2} style={{background: '#fff', borderBottom: narrow ? undefined : '1px solid #1a1a1a'}}>
             <PhonePageBar at={at} count={pages.length} kept={locked} hand={!!curHand} onlyOne={onlyOne === cur.key} canTry={isDealtKey(cur.key) && !curHand}
-              onPrev={() => { setArmClosed(false); setArmSel(0); saveListIfDraft(); setSel(Math.max(0, at - 1)) }} onNext={() => { setArmClosed(false); setArmSel(0); saveListIfDraft(); setSel(Math.min(pages.length - 1, at + 1)) }}
+              onPrev={() => { setArmClosed(false); setArmSel(0); setAddNote(''); setSel(Math.max(0, at - 1)) }} onNext={() => { setArmClosed(false); setArmSel(0); setAddNote(''); setSel(Math.min(pages.length - 1, at + 1)) }}
               onTry={tryAnother} onKeep={() => steer(toggleLock(layout, cur.key, cur.seed))} onBack={() => curHand && cur.hand && steer(giveBackPage(layout, cur.hand))}
               media={cur.type === 'media' ? {value: me.settings.media, onChange: (v) => commit({settings: {...d.settings, media: v as DeckSettings['media']}})} : undefined}
               note={!narrow && (dealtHand || curHand) ? COPY.layout.dragNote : undefined}
-              onArrange={narrow && fmt === 'wide' && !arrangeOn && (edit || (!curHand && isDealtKey(cur.key) && cur.type === 'page' && !listSaved))
-                ? async () => { setArmSel(0); if (!listSaved) await commit({blocks}); setArmClosed(false) } // an update from before running orders gets its list saved first
+              onAdd={(at) => (cur.type === 'page' ? setChooser({at}) : addPage())} addNote={addNote}
+              onArrange={narrow && !arrangeOn && edit
+                ? async () => { setArmSel(0); setArmClosed(false) }
                 : undefined} />
+            {imageFiles && <UploadPanel env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} disclaimer={disclaimer} files={imageFiles.files} onDone={imagesUp} onClose={() => setImageFiles(null)} />}
           </Box>
         )}
+        {chooser && <ElementChooser at={chooser.at} page={!chooser.rect} onChoose={choose} onClose={() => setChooser(null)} />}
+        <input ref={imageInput} type="file" accept="image/*" multiple hidden data-image-input
+          onChange={async (e) => {
+            const files = [...(e.currentTarget.files ?? [])].filter((f) => f.type.startsWith('image/'))
+            e.currentTarget.value = ''
+            if (!files.length || (published && !(await liveOk()))) return
+            setImageFiles({files, rect: imageRect.current, before: sketches.length})
+          }} />
         <Box padding={2}>
-        <Preview phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone || fmt !== 'wide' ? null : edit} selected={at} onSelect={(i) => { setSel(i); if (narrow && fmt === 'wide') saveListIfDraft(); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} />
+        <Preview phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onAddAfter={(i) => addPage(i)} />
         </Box>
         {phone && phoneSel && selSpec && selAt >= 0 && (
           <PhoneBlockBar stickyBottom={narrow ? 72 : 0} name={blockLabel(selSpec)} canMove={selSpec.type !== 'cover'} canUp={phoneIds.slice(0, selAt).some((id) => blocks.find((b) => b.id === id)?.type !== 'cover')} canDown={selAt < phoneIds.length - 1}
@@ -619,7 +668,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             onMovePage={(delta) => moveCurrentPage(at, delta < 0 ? at - 1 : at + 2)} />
         )}
         {/* below the preview, so the first drag (which makes it appear) never pushes the page or the rail down */}
-        {!phone && fmt === 'wide' && curHand && cur?.hand && (
+        {!phone && curHand && cur?.hand && (
           <Box padding={2} style={{marginLeft: 182}}>
             <HandEditor hand={curHand} blocks={blocks} ask={ask} onChange={(h) => steer(setHandPage(layout, cur.hand!, h))} />
           </Box>

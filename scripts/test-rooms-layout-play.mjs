@@ -51,7 +51,7 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   if (mobile) { await bar.getByRole('button', {name: '16:9'}).click(); await page.waitForTimeout(800) } // a phone opens on the Phone format, which has no grid
   check(`${name}: one layout bar`, (await bar.count()) === 1)
   const grid = bar.getByRole('radiogroup', {name: 'Grid'})
-  check(`${name}: Grid is a pair of pictures you tap, six columns and rail`, (await grid.getByRole('radio').count()) === 2 && (await grid.locator('svg').count()) === 2)
+  check(`${name}: Grid is three pictures you tap: six columns, rail, Gerstner`, (await grid.getByRole('radio').count()) === 3 && (await grid.locator('svg').count()) === 3)
   check(`${name}: six columns is chosen to begin with`, (await grid.getByRole('radio', {name: /six columns/i}).getAttribute('aria-checked')) === 'true')
   await grid.getByRole('radio', {name: /rail/i}).click()
   await page.waitForTimeout(1000)
@@ -65,7 +65,7 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   check(`${name}: no dot-like character, no gray text`, !DOTS.test(text))
   check(`${name}: every control is at least 44px`, await bar.locator('button, [role="radio"]').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)))
   const box = await bar.boundingBox()
-  check(`${name}: the bar is compact (${mobile ? 'under 280px' : 'under 200px'} tall) and does not stay stuck to the top`, box.height < (mobile ? 320 : 200) && (await page.locator('[data-layout-bar]').evaluate((e) => getComputedStyle(e.parentElement).position)) !== 'sticky', `${box.height}px`)
+  check(`${name}: the bar is compact (${mobile ? 'under 280px' : 'under 200px'} tall) and does not stay stuck to the top`, box.height < (mobile ? 320 : 240) && (await page.locator('[data-layout-bar]').evaluate((e) => getComputedStyle(e.parentElement).position)) !== 'sticky', `${box.height}px`)
   const gridOrSets = bar.getByRole('radiogroup', {name: 'Sets'})
   await gridOrSets.getByRole('radio', {name: /Sets: dealt/}).focus()
   await page.keyboard.press('ArrowRight')

@@ -113,12 +113,8 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   let sheet = page.locator('[data-arrange]')
   let ready = false
   for (let i = 0; i < 8 && !ready; i++) {
-    const arrange = page.getByRole('button', {name: 'Arrange this page by hand'})
-    if (await arrange.count()) {
-      await arrange.click(); await page.waitForTimeout(900)
-      if ((await sheet.locator('[data-arrange-box]').count()) >= 2) { ready = true; break }
-      await sheet.getByRole('button', {name: 'Done'}).click(); await page.waitForTimeout(300)
-    }
+    await page.waitForTimeout(700)
+    if ((await sheet.locator('[data-arrange-box]').count()) >= 2) { ready = true; break }
     const next = page.locator('[data-phone-pagebar]').getByRole('button', {name: 'Next page'})
     if (!(await next.count()) || (await next.isDisabled())) break
     await next.click(); await page.waitForTimeout(600)
@@ -156,8 +152,8 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   let sheet = page.locator('[data-arrange]')
   let ready = false
   for (let i = 0; i < 8 && !ready; i++) {
-    const arrange = page.getByRole('button', {name: 'Arrange this page by hand'})
-    if (await arrange.count()) { await arrange.click(); await page.waitForTimeout(900); if ((await sheet.locator('[data-arrange-box]').count()) >= 2) { ready = true; break }; await sheet.getByRole('button', {name: 'Done'}).click(); await page.waitForTimeout(300) }
+    await page.waitForTimeout(700)
+    if ((await sheet.locator('[data-arrange-box]').count()) >= 2) { ready = true; break }
     const next = page.locator('[data-phone-pagebar]').getByRole('button', {name: 'Next page'})
     if (!(await next.count()) || (await next.isDisabled())) break
     await next.click(); await page.waitForTimeout(600)

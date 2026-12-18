@@ -42,6 +42,7 @@ export const DEFAULT_LABELS = Object.freeze({
   yourPicks: 'Your picks',
   sendPicks: 'Send my picks',
   picksSent: 'Sent',
+  noteOnPick: 'Add a note on this one',
   noSuchSketch: 'There is no sketch {n}',
   typeANumber: 'Type a sketch number',
   update: 'Update {n}',

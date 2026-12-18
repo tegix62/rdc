@@ -49,7 +49,17 @@ const DOC = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewpo
 /** A page being edited by hand: its boxes get handles on the preview. A dealt page gets them too: the first drag makes it hand-made. */
 export type HandEdit = {/** the frame's module row height: 8 (16:9) or 10 (3:2); boxes are kept in 16:9 units and drawn stretched */ rowH?: number; /** a drawn-out area (in 16:9 units) the page is asked to fill, and where on screen to ask what it is */ onDraw?: (rect: {x: number; y: number; w: number; h: number}, at: {left: number; top: number; cell?: boolean}) => void; key: string; hand: HandPage; blocks: BlockSpec[]; lattice: LatticeName; name: (blockId: string) => string; onChange: (h: HandPage) => void; /** the box the phone's Arrange panel has selected: drawn with its name and an outline */ selected?: number; /** a finger tapped a box that is not selected: make it the selected one (a phone) */ onSelectBox?: (i: number) => void}
 
+/** Editing the phone's own layout by touch (the Phone preview): tap a block to select it, drag the selected one to a new place in the scroll. */
+export type PhoneEdit = {
+  selected: string | null
+  onSelect: (id: string | null) => void
+  /** can this block be dragged (the cover cannot) */
+  canMove: (id: string) => boolean
+  onMove: (id: string, targetId: string, where: 'before' | 'after') => void
+}
+
 type Props = {
+  phoneEdit?: PhoneEdit | null
   edit?: HandEdit | null
   ctx: Ctx
   pages: Page[]
@@ -81,9 +91,13 @@ const RAIL = `.room-deck{padding-top:0!important}.room-deck .fr{cursor:pointer;m
 
 const typing = (t: EventTarget | null) => !!t && t instanceof Element && !!t.closest('input,textarea,select,[contenteditable="true"]')
 
-export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selected, onSelect, onPiece, only, onMovePage, compact, onAddAfter}: Props) {
+export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selected, onSelect, onPiece, only, onMovePage, compact, onAddAfter, phoneEdit}: Props) {
   const addRef = useRef(onAddAfter)
   addRef.current = onAddAfter
+  const peRef = useRef<PhoneEdit | null | undefined>(phoneEdit)
+  peRef.current = phoneEdit
+  // one function for the life of the frame: a new one each render made the frame redraw (and fetch every picture again) on every tap
+  const drawPhone = useCallback((doc: Document) => { if (peRef.current) wirePhoneEdit(doc, peRef) }, [])
   const editRef = useRef<HandEdit | null | undefined>(edit)
   editRef.current = edit
   const nav = useRef({selected, n: pages.length, onSelect})
@@ -109,7 +123,9 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
 
   const deckHtml = phone ? null : renderPages(pages, ctx, {inert: true})
   if (phone) {
-    return <DeckFrame data="preview" html={`<div class="room-phone">${renderPhone(only == null ? ctx : {...ctx, updates: ctx.updates.filter((u) => u.number === only)})}</div>`} lines={lines} blob={blob} roomSlug={roomSlug} width={390} />
+    return <DeckFrame data="preview" html={`<div class="room-phone">${renderPhone(only == null ? ctx : {...ctx, updates: ctx.updates.filter((u) => u.number === only)})}</div>`} lines={lines} blob={blob} roomSlug={roomSlug} width={390}
+      css={`[data-bid]{-webkit-touch-callout:none}[data-bid] *{-webkit-user-select:none;user-select:none}[data-bid] img{-webkit-user-drag:none;user-drag:none}[data-bid]>*{cursor:pointer}${phoneEdit?.selected ? `[data-bid="${CSS.escape(phoneEdit.selected)}"]>*{outline:3px solid #002885;outline-offset:-3px;touch-action:none}` : ''}`}
+      draw={drawPhone} />
   }
   return (
     <div style={{display: 'flex', gap: 12, alignItems: 'flex-start'}}>
@@ -221,7 +237,16 @@ function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, d
       img.removeAttribute('src')
       blob(src.slice(prefix.length)).then((u) => (img.src = u), () => {})
     }
-  }, [html, css, lines, ready, blob, roomSlug, draw])
+  }, [html, lines, ready, blob, roomSlug, draw]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the style changes without drawing the page again (choosing a block must not make every picture load afresh)
+  useEffect(() => {
+    const doc = frame.current?.contentDocument
+    if (!ready || !doc) return
+    let st = doc.getElementById('extra')
+    if (!st) { st = doc.createElement('style'); st.id = 'extra'; doc.head.appendChild(st) }
+    st.textContent = css
+  }, [css, ready])
 
   useEffect(() => {
     const doc = frame.current?.contentDocument
@@ -402,4 +427,75 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
     ov.addEventListener('pointercancel', cancel)
   })
   deck.appendChild(ov)
+}
+
+
+/**
+ * The Phone preview is touched like the pages are: a tap selects the block under the finger; a drag that starts on the selected
+ * block moves it to where it is dropped (before or after another block). Wired once on the frame; it reads the latest props.
+ */
+function wirePhoneEdit(doc: Document, ref: {current: PhoneEdit | null | undefined}) {
+  const live = doc as any
+  if (live.__pe) return
+  live.__pe = true
+  const wrap = (t: EventTarget | null) => (t as HTMLElement | null)?.closest?.('[data-bid]') as HTMLElement | null
+  const span = (w: HTMLElement) => {
+    const rs = [...w.children].map((k) => k.getBoundingClientRect()).filter((r) => r.height > 0)
+    return rs.length ? {top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom))} : {top: 0, bottom: 0}
+  }
+  // iOS sends no click for a tap on text or a picture, so a tap is read from the finger itself: down and up in the same place, quickly
+  doc.addEventListener('click', (ev) => { if (wrap(ev.target)) ev.preventDefault() }, true) // a link or a button in the preview is not for pressing while editing
+  doc.addEventListener('dragstart', (ev) => { if (wrap(ev.target)) ev.preventDefault() }) // not the browser's own picture drag
+  doc.addEventListener('pointerdown', (ev) => {
+    const pe = ref.current
+    const w = wrap(ev.target)
+    if (!pe || !w) return
+    const x0 = ev.clientX, y0 = ev.clientY, t0 = Date.now(), id = w.dataset.bid!
+    const done = (u: PointerEvent) => {
+      doc.removeEventListener('pointerup', done)
+      doc.removeEventListener('pointercancel', gone)
+      if (live.__dragged) return
+      if (Math.hypot(u.clientX - x0, u.clientY - y0) > 10 || Date.now() - t0 > 600) return
+      const cur = ref.current
+      if (cur) cur.onSelect(cur.selected === id ? null : id)
+    }
+    const gone = () => { doc.removeEventListener('pointerup', done); doc.removeEventListener('pointercancel', gone) }
+    doc.addEventListener('pointerup', done)
+    doc.addEventListener('pointercancel', gone)
+  })
+  doc.addEventListener('pointerdown', (ev) => {
+    const pe = ref.current
+    const w = wrap(ev.target)
+    if (!pe || !w || pe.selected !== w.dataset.bid || !pe.canMove(w.dataset.bid!)) return
+    const id = w.dataset.bid!
+    const y0 = ev.clientY
+    const kids = [...w.children] as HTMLElement[]
+    let moved = false
+    const move = (m: PointerEvent) => {
+      const dy = m.clientY - y0
+      if (Math.abs(dy) > 6) moved = true
+      kids.forEach((k) => { k.style.transform = `translateY(${dy}px)` })
+    }
+    const stop = () => {
+      doc.removeEventListener('pointermove', move)
+      doc.removeEventListener('pointerup', up)
+      doc.removeEventListener('pointercancel', cancel)
+      kids.forEach((k) => { k.style.transform = '' })
+    }
+    const cancel = () => stop()
+    const up = (u: PointerEvent) => {
+      stop()
+      if (!moved) return
+      live.__dragged = true // the pointerup that ends a drag is not a tap
+      setTimeout(() => { live.__dragged = false }, 0)
+      // the drop spot: before the first other block whose middle is below the finger, else after the last
+      const others = [...doc.querySelectorAll<HTMLElement>('[data-bid]')].filter((o) => o !== w).map((o) => ({id: o.dataset.bid!, ...span(o)}))
+      const below = others.find((o) => (o.top + o.bottom) / 2 > u.clientY)
+      if (below) ref.current?.onMove(id, below.id, 'before')
+      else if (others.length) ref.current?.onMove(id, others[others.length - 1].id, 'after')
+    }
+    doc.addEventListener('pointermove', move)
+    doc.addEventListener('pointerup', up)
+    doc.addEventListener('pointercancel', cancel)
+  })
 }

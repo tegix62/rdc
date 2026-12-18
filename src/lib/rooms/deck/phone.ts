@@ -70,7 +70,10 @@ function dealtOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layou
   with no words block they are left off (render). New page and own page mean nothing on one scroll.
 */
 function listed(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, last: boolean, r: () => number, ntiles: number, out: Block[]): Block[] {
+  const coverId = u.blocks!.find((x) => x.type === 'cover')?.id;
+  if (out[0] && coverId) out[0] = {...out[0], id: coverId};
   for (const b of u.blocks!) {
+    const from = out.length;
     switch (b.type) {
       case 'words':
         if (!wordsOnCover(u.blocks) && u.words.length) out.push({kind: 'words', variant: 0});
@@ -119,6 +122,7 @@ function listed(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, last: boo
         if (u.next) out.push({kind: 'next', variant: r() < 0.4 ? 1 : 0});
         break;
     }
+    for (let i = from; i < out.length; i++) out[i] = {...out[i], id: b.id};
   }
   out.push({kind: 'end', variant: 0});
   return out;

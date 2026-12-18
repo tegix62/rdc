@@ -98,6 +98,7 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
   peRef.current = phoneEdit
   // one function for the life of the frame: a new one each render made the frame redraw (and fetch every picture again) on every tap
   const drawPhone = useCallback((doc: Document) => { if (peRef.current) wirePhoneEdit(doc, peRef) }, [])
+  const syncPhone = useCallback((doc: Document) => { if (peRef.current) syncGrip(doc, peRef) }, [])
   const editRef = useRef<HandEdit | null | undefined>(edit)
   editRef.current = edit
   const nav = useRef({selected, n: pages.length, onSelect})
@@ -124,8 +125,8 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
   const deckHtml = phone ? null : renderPages(pages, ctx, {inert: true})
   if (phone) {
     return <DeckFrame data="preview" html={`<div class="room-phone">${renderPhone(only == null ? ctx : {...ctx, updates: ctx.updates.filter((u) => u.number === only)})}</div>`} lines={lines} blob={blob} roomSlug={roomSlug} width={390}
-      css={`[data-bid]{-webkit-touch-callout:none}[data-bid] *{-webkit-user-select:none;user-select:none}[data-bid] img{-webkit-user-drag:none;user-drag:none}[data-bid]>*{cursor:pointer}${phoneEdit?.selected ? `[data-bid="${CSS.escape(phoneEdit.selected)}"]>*{outline:3px solid #002885;outline-offset:-3px;touch-action:none}` : ''}`}
-      draw={drawPhone} />
+      css={`[data-bid]{-webkit-touch-callout:none}[data-bid] *{-webkit-user-select:none;user-select:none}[data-bid] img{-webkit-user-drag:none;user-drag:none}[data-bid]>*{cursor:pointer}${phoneEdit?.selected ? `[data-bid="${CSS.escape(phoneEdit.selected)}"]>*{outline:3px solid #002885;outline-offset:-3px}` : ''}`}
+      draw={drawPhone} sync={syncPhone} />
   }
   return (
     <div style={{display: 'flex', gap: 12, alignItems: 'flex-start'}}>
@@ -204,14 +205,16 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
 }
 
 /** One iframe with the room's stylesheet, drawn with the given html; pictures behind the admin login are fetched as the Studio. */
-function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, draw, onKey, onPiece}: {
+function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, draw, sync, onKey, onPiece}: {
   data: 'preview' | 'rail'; title?: string; html: string; lines: boolean; blob: Props['blob']; roomSlug: string; css?: string; width: number | string
-  draw?: (doc: Document) => void; onKey?: (e: KeyboardEvent) => void; onPiece?: (pieceKind: string, pageKey: string, blockId?: string) => void
+  draw?: (doc: Document) => void; sync?: (doc: Document) => void; onKey?: (e: KeyboardEvent) => void; onPiece?: (pieceKind: string, pageKey: string, blockId?: string) => void
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
   const drawRef = useRef(draw)
   drawRef.current = draw
+  const syncRef = useRef(sync)
+  syncRef.current = sync
 
   useEffect(() => {
     const f = frame.current
@@ -229,7 +232,8 @@ function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, d
     }
     fit()
     drawRef.current?.(doc)
-    ;(doc as any).fonts?.ready.then(fit)
+    syncRef.current?.(doc)
+    ;(doc as any).fonts?.ready.then(() => { fit(); syncRef.current?.(doc) })
     const prefix = `/for/${roomSlug}`
     for (const img of root.querySelectorAll<HTMLImageElement>('img')) {
       const src = img.getAttribute('src') || ''
@@ -246,6 +250,7 @@ function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, d
     let st = doc.getElementById('extra')
     if (!st) { st = doc.createElement('style'); st.id = 'extra'; doc.head.appendChild(st) }
     st.textContent = css
+    syncRef.current?.(doc)
   }, [css, ready])
 
   useEffect(() => {
@@ -439,10 +444,6 @@ function wirePhoneEdit(doc: Document, ref: {current: PhoneEdit | null | undefine
   if (live.__pe) return
   live.__pe = true
   const wrap = (t: EventTarget | null) => (t as HTMLElement | null)?.closest?.('[data-bid]') as HTMLElement | null
-  const span = (w: HTMLElement) => {
-    const rs = [...w.children].map((k) => k.getBoundingClientRect()).filter((r) => r.height > 0)
-    return rs.length ? {top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom))} : {top: 0, bottom: 0}
-  }
   // iOS sends no click for a tap on text or a picture, so a tap is read from the finger itself: down and up in the same place, quickly
   doc.addEventListener('click', (ev) => { if (wrap(ev.target)) ev.preventDefault() }, true) // a link or a button in the preview is not for pressing while editing
   doc.addEventListener('dragstart', (ev) => { if (wrap(ev.target)) ev.preventDefault() }) // not the browser's own picture drag
@@ -463,39 +464,81 @@ function wirePhoneEdit(doc: Document, ref: {current: PhoneEdit | null | undefine
     doc.addEventListener('pointerup', done)
     doc.addEventListener('pointercancel', gone)
   })
-  doc.addEventListener('pointerdown', (ev) => {
-    const pe = ref.current
-    const w = wrap(ev.target)
-    if (!pe || !w || pe.selected !== w.dataset.bid || !pe.canMove(w.dataset.bid!)) return
-    const id = w.dataset.bid!
-    const y0 = ev.clientY
+}
+
+const span = (w: HTMLElement) => {
+  const rs = [...w.children].map((k) => k.getBoundingClientRect()).filter((r) => r.height > 0)
+  return rs.length ? {top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom))} : {top: 0, bottom: 0}
+}
+
+/*
+  The handle on the selected block. Only the handle takes a drag (touch-action none is on it alone), so a finger anywhere
+  else on a tall block scrolls the page as it does with nothing selected. It sits at the block's top right, 44px square,
+  and carries the page along while the finger is near the top or bottom of the screen.
+*/
+const GRIP_ICON = '<svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 2v12M2 8h12M8 2L6 4M8 2l2 2M8 14l-2-2M8 14l2-2M2 8l2-2M2 8l2 2M14 8l-2-2M14 8l-2 2"/></svg>'
+function syncGrip(doc: Document, ref: {current: PhoneEdit | null | undefined}) {
+  doc.querySelectorAll('[data-grip]').forEach((g) => g.remove())
+  const pe = ref.current
+  if (!pe?.selected || !pe.canMove(pe.selected)) return
+  const id = pe.selected
+  const w = doc.querySelector<HTMLElement>(`[data-bid="${CSS.escape(id)}"]`)
+  if (!w || !doc.body) return
+  const win = doc.defaultView!
+  const s = span(w)
+  const g = doc.createElement('div')
+  g.setAttribute('data-grip', '')
+  g.setAttribute('role', 'button')
+  g.setAttribute('aria-label', 'Drag to move')
+  g.innerHTML = GRIP_ICON
+  g.style.cssText = `position:absolute;right:8px;top:${Math.round(s.top + win.scrollY + 8)}px;width:44px;height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:#002885;color:#fff;border:2px solid #fff;touch-action:none;z-index:50;cursor:grab;-webkit-user-select:none;user-select:none`
+  doc.body.appendChild(g)
+  const frame = win.frameElement as HTMLElement | null
+  g.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault()
+    try { g.setPointerCapture(ev.pointerId) } catch { /* the events still reach the handle */ }
     const kids = [...w.children] as HTMLElement[]
+    const top0 = frame ? frame.getBoundingClientRect().top : 0
+    const startScreen = top0 + ev.clientY
+    let lastScreen = startScreen
     let moved = false
-    const move = (m: PointerEvent) => {
-      const dy = m.clientY - y0
+    const here = () => lastScreen - (frame ? frame.getBoundingClientRect().top : 0) // the finger, in the page's own coordinates
+    const apply = () => {
+      const dy = here() - (startScreen - top0)
       if (Math.abs(dy) > 6) moved = true
       kids.forEach((k) => { k.style.transform = `translateY(${dy}px)` })
+      g.style.transform = `translateY(${dy}px)`
     }
+    const tick = setInterval(() => {
+      const h = win.parent.innerHeight
+      const dir = lastScreen < 110 ? -1 : lastScreen > h - 170 ? 1 : 0 // the top edge, or above the phone's bottom bar
+      if (!dir || !moved) return
+      win.parent.scrollBy(0, dir * 14)
+      apply()
+    }, 16)
+    const move = (m: PointerEvent) => { lastScreen = (frame ? frame.getBoundingClientRect().top : 0) + m.clientY; apply() }
     const stop = () => {
-      doc.removeEventListener('pointermove', move)
-      doc.removeEventListener('pointerup', up)
-      doc.removeEventListener('pointercancel', cancel)
+      clearInterval(tick)
+      g.removeEventListener('pointermove', move)
+      g.removeEventListener('pointerup', up)
+      g.removeEventListener('pointercancel', stop)
       kids.forEach((k) => { k.style.transform = '' })
+      g.style.transform = ''
     }
-    const cancel = () => stop()
     const up = (u: PointerEvent) => {
+      lastScreen = (frame ? frame.getBoundingClientRect().top : 0) + u.clientY
+      const y = here()
+      const was = moved
       stop()
-      if (!moved) return
-      live.__dragged = true // the pointerup that ends a drag is not a tap
-      setTimeout(() => { live.__dragged = false }, 0)
+      if (!was) return
       // the drop spot: before the first other block whose middle is below the finger, else after the last
       const others = [...doc.querySelectorAll<HTMLElement>('[data-bid]')].filter((o) => o !== w).map((o) => ({id: o.dataset.bid!, ...span(o)}))
-      const below = others.find((o) => (o.top + o.bottom) / 2 > u.clientY)
+      const below = others.find((o) => (o.top + o.bottom) / 2 > y)
       if (below) ref.current?.onMove(id, below.id, 'before')
       else if (others.length) ref.current?.onMove(id, others[others.length - 1].id, 'after')
     }
-    doc.addEventListener('pointermove', move)
-    doc.addEventListener('pointerup', up)
-    doc.addEventListener('pointercancel', cancel)
+    g.addEventListener('pointermove', move)
+    g.addEventListener('pointerup', up)
+    g.addEventListener('pointercancel', stop)
   })
 }

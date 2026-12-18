@@ -121,10 +121,12 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   /** the page key that has no other layout to try (shown instead of a button that seems to do nothing) */
   const [onlyOne, setOnlyOne] = useState<string | null>(null)
   // the phone's Arrange panel: open or not, and the box it has selected
-  const [arrange, setArrange] = useState(false)
+  // on a phone the page you are on is open for editing by hand: Done hides the controls for this page only
+  const [armClosed, setArmClosed] = useState(false)
+  const setArrange = (open: boolean) => setArmClosed(!open)
   const [armSel, setArmSel] = useState(0)
   // a wide window has no Arrange panel: close it, so rotating back does not bring it back by itself
-  useEffect(() => { if (!narrow) setArrange(false) }, [narrow])
+  useEffect(() => { if (!narrow) setArmClosed(false) }, [narrow])
   const [wide, setWide] = useState(false)
   const [whoFor, setWhoFor] = useState(false)
   const added = useRef<{name: string; link: string} | null>(null)
@@ -470,9 +472,11 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   // a dealt page is edited by hand the moment a box is dragged: it is taken over and moved in one change
   const dealtHand = fmt === 'wide' && cur && !curHand && isDealtKey(cur.key) && cur.type === 'page' && listSaved
     ? takeOver(cur, blocks, afterFor(pages, cur, blocks), lattice, pages[0]?.tiles) : null
-  const arrangeOn = arrange && narrow && !phone && fmt === 'wide'
+  const arrangeOn = !armClosed && narrow && !phone && fmt === 'wide' && !!(curHand ?? dealtHand)
   // the box the Arrange panel has selected, kept inside the page's boxes (a block may be removed or the page may change under it)
   const armIdx = Math.min(armSel, Math.max(0, ((curHand ?? dealtHand)?.boxes.length ?? 1) - 1))
+  // an update from before running orders needs its list saved before a page can be edited: for a draft that happens as soon as the pages are shown on a phone (a sent update keeps its Arrange button, so just viewing never makes it "changed")
+  const saveListIfDraft = () => { if (!listSaved && !published) void commit({blocks}) }
   const edit: HandEdit | null = cur && curHand ? {key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
     : cur && dealtHand ? {key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => { const key = newHandKey(layout, rand); steer(setHandPage(takeOverPage(layout, key, dealtHand), key, h)) }}
     : null
@@ -564,7 +568,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       <Box flex={1} style={{minWidth: 0, overflow: narrow ? 'visible' : 'auto', background: '#eee'}}>
         <div>
           <LayoutBar desktop={!narrow} phone={phone} format={phone ? 'phone' : fromDeckFormat(fmt)}
-            onFormat={(f) => { setArrange(false); if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)) } }}
+            onFormat={(f) => { setArmClosed(false); if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)); if (narrow) saveListIfDraft() } }}
             lines={lines} onLines={() => setLines(!lines)} wide={wide} onWide={() => setWide(!wide)}
             lattice={me.settings.lattice} onLattice={(v) => commit({settings: {...d.settings, lattice: v as DeckSettings['lattice']}})}
             inside={me.settings.inside} onInside={(v) => commit({settings: {...d.settings, inside: v as DeckSettings['inside']}})}
@@ -580,12 +584,12 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         {!phone && cur && (
           <Box padding={2} style={{background: '#fff', borderBottom: narrow ? undefined : '1px solid #1a1a1a'}}>
             <PhonePageBar at={at} count={pages.length} kept={locked} hand={!!curHand} onlyOne={onlyOne === cur.key} canTry={isDealtKey(cur.key) && !curHand}
-              onPrev={() => { setArrange(false); setSel(Math.max(0, at - 1)) }} onNext={() => { setArrange(false); setSel(Math.min(pages.length - 1, at + 1)) }}
+              onPrev={() => { setArmClosed(false); setArmSel(0); saveListIfDraft(); setSel(Math.max(0, at - 1)) }} onNext={() => { setArmClosed(false); setArmSel(0); saveListIfDraft(); setSel(Math.min(pages.length - 1, at + 1)) }}
               onTry={tryAnother} onKeep={() => steer(toggleLock(layout, cur.key, cur.seed))} onBack={() => curHand && cur.hand && steer(giveBackPage(layout, cur.hand))}
               media={cur.type === 'media' ? {value: me.settings.media, onChange: (v) => commit({settings: {...d.settings, media: v as DeckSettings['media']}})} : undefined}
               note={!narrow && (dealtHand || curHand) ? COPY.layout.dragNote : undefined}
               onArrange={narrow && fmt === 'wide' && !arrangeOn && (edit || (!curHand && isDealtKey(cur.key) && cur.type === 'page' && !listSaved))
-                ? async () => { setArmSel(0); if (!listSaved) await commit({blocks}); setArrange(true) } // an update from before running orders gets its list saved first
+                ? async () => { setArmSel(0); if (!listSaved) await commit({blocks}); setArmClosed(false) } // an update from before running orders gets its list saved first
                 : undefined} />
           </Box>
         )}
@@ -594,7 +598,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         </Box>
         {arrangeOn && edit && (
           <ArrangeSheet hand={edit.hand} blocks={blocks} lattice={lattice} name={name} selected={armIdx} onSelect={setArmSel} onChange={edit.onChange}
-            canEarlier={canMovePage(-1)} canLater={canMovePage(1)} onClose={() => setArrange(false)}
+            canEarlier={canMovePage(-1)} canLater={canMovePage(1)} onClose={() => setArmClosed(true)}
             onMovePage={(delta) => moveCurrentPage(at, delta < 0 ? at - 1 : at + 2)} />
         )}
         {/* below the preview, so the first drag (which makes it appear) never pushes the page or the rail down */}

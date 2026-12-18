@@ -133,4 +133,15 @@ check('afterFor names the last block before the page, or null at the start', aft
   check('gerstner moves land on its own column starts, and some are not six\'s', starts.size > 0 && [...starts].every((x) => g.has(x)) && [...starts].some((x) => !sixS.has(x)), [...starts].join(','))
 }
 
+// Room: deals as Six, and a hand page snaps to the client room's tracks (16, 16 and 22 wide) as well as its six columns
+{
+  const rp = compose(U, room, {...DEFAULT_DECK, lattice: 'room'}, L).filter((p) => p.type === 'page')
+  const six = compose(U, room, DEFAULT_DECK, L).filter((p) => p.type === 'page')
+  check('room deals the same pages as six', JSON.stringify(rp.map((p) => p.lay.map((l) => l.R))) === JSON.stringify(six.map((p) => p.lay.map((l) => l.R))))
+  const hr = {after: null, boxes: [{block: id('words'), part: [0, 2], x: 0, y: 0, w: 16, h: 8}, {block: id('set'), part: [0, 8], x: 42, y: 0, w: 16, h: 8}]}
+  const seen = new Set()
+  for (const dx of [10, 14, 17, 19, 22]) { const m = moveHandBox(hr, ORDER, 0, dx, 0, 'room'); if (m !== hr) seen.add(m.boxes[0].x) }
+  check('room moves land on its track starts (0, 18), which six does not have', seen.has(18), [...seen].join(','))
+}
+
 done()

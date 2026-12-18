@@ -80,7 +80,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
                 </Flex>
               </Box>
               {!cover && b.type !== 'newpage' && (
-                <label data-row-controls style={{display: 'flex', flex: 'none', gap: 6, alignItems: 'center', cursor: 'pointer'}}>
+                <label data-row-controls style={{display: 'flex', flex: 'none', gap: 6, alignItems: 'center', cursor: 'pointer', padding: '14px 4px', margin: '-14px 0'}}>
                   <input type="checkbox" aria-label="Starts a new page" checked={!!b.own} onChange={(e) => onChange(blocks.map((x) => (x.id === b.id ? {...x, own: e.currentTarget.checked || undefined} : x)))} />
                   <Text size={0} muted>Starts a new page</Text>
                 </label>

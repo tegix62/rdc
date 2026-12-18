@@ -52,7 +52,7 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   if (mobile) { await bar.getByRole('button', {name: '16:9'}).click(); await page.waitForTimeout(800); collapsed = await bar.boundingBox(); await bar.locator('[data-layout-more]').click(); await page.waitForTimeout(300) } // the grids and sets open from the options button // a phone opens on the Phone format, which has no grid
   check(`${name}: one layout bar`, (await bar.count()) === 1)
   const grid = bar.getByRole('radiogroup', {name: 'Grid'})
-  check(`${name}: Grid is three pictures you tap: six columns, rail, Gerstner`, (await grid.getByRole('radio').count()) === 3 && (await grid.locator('svg').count()) === 3)
+  check(`${name}: Grid is four pictures you tap: six columns, rail, Gerstner, room`, (await grid.getByRole('radio').count()) === 4 && (await grid.locator('svg').count()) === 4)
   check(`${name}: six columns is chosen to begin with`, (await grid.getByRole('radio', {name: /six columns/i}).getAttribute('aria-checked')) === 'true')
   await grid.getByRole('radio', {name: /rail/i}).click()
   await page.waitForTimeout(1000)

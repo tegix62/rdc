@@ -15,7 +15,7 @@ const L = COPY.layout
 const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
 type Choice = {value: string; text: string; swatch: Swatch}
-const GRIDS: Choice[] = [{value: 'six', text: L.gridSix, swatch: 'six'}, {value: 'rail', text: L.gridRail, swatch: 'rail'}, {value: 'gerstner', text: L.gridGerstner, swatch: 'gerstner'}]
+const GRIDS: Choice[] = [{value: 'six', text: L.gridSix, swatch: 'six'}, {value: 'rail', text: L.gridRail, swatch: 'rail'}, {value: 'gerstner', text: L.gridGerstner, swatch: 'gerstner'}, {value: 'room', text: L.gridRoom, swatch: 'room'}]
 const SETS: Choice[] = [
   {value: 'dealt', text: L.setsDealt, swatch: 'dealt'}, {value: 'grid', text: L.setsGrid, swatch: 'grid'}, {value: 'cluster', text: L.setsCluster, swatch: 'cluster'},
   {value: 'gather', text: L.setsGather, swatch: 'gather'}, {value: 'gatherL', text: L.setsGatherL, swatch: 'gatherL'}, {value: 'gatherR', text: L.setsGatherR, swatch: 'gatherR'},

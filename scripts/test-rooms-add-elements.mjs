@@ -100,10 +100,24 @@ check('choosing text puts a box where the area was drawn', nAfter === nBefore + 
 const newest = Object.values(await handOf()).flatMap((h) => h.boxes).at(-1)
 check('the box sits in a module row, not off the page', [0, 10, 20].includes(newest.y) && newest.x >= 0 && newest.x + newest.w <= 58, JSON.stringify(newest))
 
-// a click with no drag opens nothing
-await ov.click({position: {x: 10, y: 10}}).catch(() => {})
-await page.waitForTimeout(400)
-check('a plain click does not open the icons', (await chooser.count()) === 0)
+// a plain click on empty page asks too, and puts one cell-sized box where it landed
+await page.keyboard.press('Escape')
+const spot2 = await page.evaluate(() => {
+  const d = document.querySelector('iframe[data-preview]').contentDocument
+  const ov = d.querySelector('.hand-ov'), r = ov.getBoundingClientRect()
+  for (const fy of [0.15, 0.4, 0.6, 0.75, 0.9]) for (const fx of [0.05, 0.3, 0.55, 0.8]) { const x = r.left + r.width * fx, y = r.top + r.height * fy; if (d.elementFromPoint(x, y) === ov) return {x, y} }
+  return null
+})
+if (spot2) {
+  const fb2 = await page.locator('iframe[data-preview]').boundingBox()
+  await page.mouse.click(fb2.x + spot2.x, fb2.y + spot2.y)
+  await chooser.waitFor()
+  const k0 = (await handOf())
+  const n0 = Object.values(k0).reduce((n, h) => n + h.boxes.length, 0)
+  await chooser.locator('[data-element="text"]').click(); await page.waitForTimeout(2500)
+  const nb = Object.values(await handOf()).flatMap((h) => h.boxes)
+  check('a click on empty page adds a text box there, one cell', nb.length === n0 + 1 && nb.at(-1).h === 8 && nb.at(-1).w >= 8, JSON.stringify(nb) + ' n0=' + n0 + ' ' + JSON.stringify(spot2))
+} else check('there is an empty spot to click', false)
 
 // sketches: draw another area and choose the grid icon; then an image: choose files, they go up, and sit in the area
 const drawOut = async () => {
@@ -161,6 +175,7 @@ check('on a desktop the page number and the icons share one row', Math.abs(rowTo
 check('a block whose editor is on show does not repeat its words in its row', (await page.locator('[data-block][data-type="words"] [data-summary]').count()) === 0)
 check('no block row truncates with dots', !(await page.locator('[data-block] [data-bar]').evaluateAll((els) => els.some((e) => /\u2026|\.\.\./.test(e.innerText)))))
 check('a block row shows its controls on hover and focus, and they stay in the page', (await page.locator('[data-block][data-type="words"] [data-row-controls]').count()) >= 1)
+check('the Starts a new page checkbox has a 44px target', (await page.locator('[data-block][data-type="words"] label[data-row-controls]').first().evaluate((e) => e.getBoundingClientRect().height)) >= 44)
 check('the layout bar has one primary button at most (Shuffle is not it)', (await page.locator('[data-layout-bar] [data-rbutton="primary"]').count()) <= 1 && (await page.locator('[data-layout-bar] [data-shuffle]').getAttribute('data-rbutton')) !== 'primary')
 check('no dot-like character in the page bar', !DOTS.test(await bar.innerText()))
 check('the icon buttons are at least 44px', await bar.locator('button').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44 && e.getBoundingClientRect().width >= 44)))

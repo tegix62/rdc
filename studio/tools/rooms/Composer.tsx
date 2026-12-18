@@ -101,10 +101,11 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const {api, sure, ask, onFail} = env
   const [full, setFull] = useState<Full | null>(null)
   const [addNote, setAddNote] = useState('') // why the last add did nothing
-  const [chooser, setChooser] = useState<{at: {left: number; top: number}; rect?: Rect} | null>(null) // what to put in a drawn area, or from the plus
+  const [chooser, setChooser] = useState<{at: {left: number; top: number}; rect?: Rect; cell?: boolean} | null>(null) // what to put in a drawn area, or from the plus
   const [imageFiles, setImageFiles] = useState<{files: File[]; rect?: Rect; before: number} | null>(null) // pictures going up to become an image on the page
   const imageInput = useRef<HTMLInputElement>(null)
   const imageRect = useRef<Rect | undefined>(undefined)
+  const imageCell = useRef(false)
   const [upd, setUpd] = useState<UpdateRow | null>(null)
   const [view, setView] = useState<View | null>(null)
   const [d, setD] = useState<Fields | null>(null)
@@ -470,9 +471,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   }
   const addPage = (i = at) => { const pg = pages[i]; if (pg) { const r = addPageAfter(pg, blocks, layout, rand); applyAdded(r); if (r) setSel(i + 1) } }
   const rowH = FORMATS[fmt].rh
-  const put = (kind: 'text' | 'sketches', rect?: Rect, part?: [number, number]) => {
+  const put = (kind: 'text' | 'sketches', rect?: Rect, part?: [number, number], cell?: boolean) => {
     if (!cur) return
-    const r = addElement({kind, page: cur, pages, blocks, layout, lattice, rand, rowH, rect, sketchCount: sketches.length, part})
+    const r = addElement({kind, page: cur, pages, blocks, layout, lattice, rand, rowH, rect, sketchCount: sketches.length, part, cell})
     // sketches put on the page must show: the mood board is not this update's set
     if (r && kind === 'sketches' && d.setSource === 'board') commit({blocks: r.blocks, layout: r.layout, setSource: 'items'}).then(() => focusBlock(r.noteId))
     else applyAdded(r)
@@ -481,15 +482,15 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     const rect = chooser?.rect
     setChooser(null)
     if (c === 'page') return addPage()
-    if (c === 'image') { imageRect.current = rect; imageInput.current?.click(); return }
-    put(c === 'text' ? 'text' : 'sketches', rect)
+    if (c === 'image') { imageRect.current = rect; imageCell.current = !!chooser?.cell; imageInput.current?.click(); return }
+    put(c === 'text' ? 'text' : 'sketches', rect, undefined, chooser?.cell)
   }
   // pictures chosen for an image: they go up like any sketches, then the new ones sit in the drawn area
   const imagesUp = async (added: {id: number; number: number}[]) => {
     const f = imageFiles
     setImageFiles(null)
     await reload()
-    if (f && added.length) put('sketches', f.rect, [f.before, f.before + added.length])
+    if (f && added.length) put('sketches', f.rect, [f.before, f.before + added.length], imageCell.current)
   }
   const tryAnother = () => {
     if (!cur) return
@@ -515,8 +516,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const arrangeOn = arrange && narrow && !phone
   // the box the Arrange panel has selected, kept inside the page's boxes (a block may be removed or the page may change under it)
   const armIdx = Math.min(armSel, Math.max(0, ((curHand ?? dealtHand)?.boxes.length ?? 1) - 1))
-  const edit: HandEdit | null = cur && curHand ? {rowH, onDraw: (rect, at) => setChooser({at, rect}), key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
-    : cur && dealtHand ? {rowH, onDraw: (rect, at) => setChooser({at, rect}), key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => { const key = newHandKey(layout, rand); const l = setHandPage(takeOverPage(layout, key, dealtHand), key, h); commit(listSaved ? {layout: l} : {blocks, layout: l}) }}
+  const edit: HandEdit | null = cur && curHand ? {rowH, onDraw: (rect, at) => setChooser({at, rect, cell: at.cell}), key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
+    : cur && dealtHand ? {rowH, onDraw: (rect, at) => setChooser({at, rect, cell: at.cell}), key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => { const key = newHandKey(layout, rand); const l = setHandPage(takeOverPage(layout, key, dealtHand), key, h); commit(listSaved ? {layout: l} : {blocks, layout: l}) }}
     : null
 
   return (

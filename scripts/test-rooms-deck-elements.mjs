@@ -109,4 +109,17 @@ check('add text: the cover takes none', addTextTo(pages[0], pages, ORDER, L, 'si
   check('3:2: the hand page draws in the 3:2 frame with the note', re.some((p) => p.hand === t.key && p.lay.some((l) => l.kind === 'note')))
 }
 
+// A click (cell) lands on the free cell nearest to it, and refuses only when the page is full
+{
+  const blank = addPageAfter(mid, ORDER, L, rand)
+  const bpages = pagesOf(blank.blocks, blank.layout)
+  const bp = bpages.find((p) => p.hand === blank.key)
+  const c = addElement({kind: 'text', page: bp, pages: bpages, blocks: blank.blocks, layout: blank.layout, lattice: 'six', rand, rect: {x: 0, y: 1, w: 18, h: 8}, cell: true})
+  const bx = c?.layout.hand[blank.key].boxes.at(-1)
+  check('a click over the taken top left lands in the nearest free cell', c && bx.h === 8 && !(bx.x < 18 && bx.y === 0) && bx.w >= 8, JSON.stringify(bx))
+  const free = addElement({kind: 'text', page: bp, pages: bpages, blocks: blank.blocks, layout: blank.layout, lattice: 'six', rand, rect: {x: 40, y: 20, w: 18, h: 8}, cell: true})
+  const fx = free?.layout.hand[blank.key].boxes.at(-1)
+  check('a click on a free place lands there', free && fx.y === 20 && fx.x >= 36, JSON.stringify(fx))
+}
+
 done()

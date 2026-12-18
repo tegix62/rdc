@@ -208,6 +208,45 @@ Each step ships alone and leaves the live site unchanged until Chris uses it:
    Trade places, touch dragging, sets), and adds starting blank. It needs its own short design with mockups
    before any plan. Steps 1 to 3 do not depend on it.
 
+## For the chats that build this (read first)
+
+This design is the brief. Chris coaches from the chat that wrote it; each building chat works one piece.
+
+- Read this file, `CLAUDE.md`, and (for anything touching Rooms) the Rooms spec before starting.
+- Do your piece, not the next one. Do not add features, settings or menus that are not written here. Chris has seen
+  earlier chats over-build; smaller and finished beats larger and half done.
+- Use Chris's words (see Words). Do not invent names for things; if something needs a name, ask.
+- Do not merge, deploy or open a PR unless Chris asks. Commit on your branch and push it.
+- When done, say what is built, what is not, and what you checked, with the evidence (test output, a screenshot).
+
+### What done means, by step
+
+1. **Rule and Tufte.** `CLAUDE.md` holds the rule. Wherever a grid's name shows (Studio layout tools, Rooms), Rail reads
+   Tufte; the code id stays `rail`; layouts saved before still open. `node scripts/test-goldens.mjs` passes unchanged.
+2. **Media row and Mosaic block.** Arrangement, Edge to edge and Links to exist on the media row; a page that uses none
+   of them renders the same HTML as before (compare before and after on a case study). The Mosaic block fills exactly
+   one screen on desktop and on a phone, has no controls, grows a clicked picture and rearranges the rest inside the
+   screen, and closes on a second click or Escape. The Grid block is converted without losing any page that uses it
+   (check the data first; ask Chris if a page uses its words tiles).
+3. **Home page.** With no sections on the home page document it looks exactly as today; with sections they show between
+   the headline band and the closing.
+4. **Layout view.** Needs its own short design round with Chris first, starting from the mockups (open questions
+   below). Done means the behaviours listed under The Layout view, on desktop and phone, and goldens unchanged.
+
+### Open for the step 4 chat
+
+Mockups: https://claude.ai/artifact/KPH8PBTia6EPxbveAvPZFc (desktop blank and with content, phone blank and with
+content; the content boards are playable). These are for reacting to, not final.
+
+- Controls shown: Shuffle, Lines, the grid choice, Add a box, and per box Keep and Remove. Chris has not confirmed
+  this set.
+- Starting blank: click anywhere, then choose Text, Image, Video or Mosaic. Not confirmed.
+- **Phone.** Chris wants a phone version. Proposed, not confirmed: on a phone the Layout view edits how the page
+  stacks (the order, and each block's look through a Looks choice), as Rooms' phone does, with Phone and Desktop as
+  two formats of the same view; the grid placement is edited in Desktop. The alternative is the desktop grid page
+  scaled down on a phone with tap and drag. The step 4 chat asks Chris this first.
+- Whether Try another is needed beside Shuffle on a page that scrolls.
+
 ## Left to the builder
 
 - Exact Mosaic columns for a given screen shape, and how the rest move when a picture grows (keep the Lands look).

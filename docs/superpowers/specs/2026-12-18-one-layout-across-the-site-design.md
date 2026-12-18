@@ -1,0 +1,277 @@
+# One layout across the site
+
+Status: written 2026-12-18 from a conversation with Chris; waiting for his approval.
+Supersedes, for pages, step 6 of `2026-12-10-one-layout-engine-design.md` (the page-builder Layout block pilot).
+Leaves that document's Rooms decisions standing.
+
+## Words
+
+Chris has watched several chats invent their own names for the same things. This document, the plan and the
+code comments use his:
+
+- **pictures and text**: what a page is built from, i.e. what goes in a media row today (images, videos, text).
+  In code these are still `sections[]` and `mediaRowSection`; that is a code name, not a word for Chris.
+- **the layout**: how the engine places a page's pictures and text.
+- **the grids**, named so the name says the system:
+  - **Gerstner**: Karl Gerstner's Capital grid, 2 to 6 equal columns laid over each other (code id `mobile`).
+  - **Six**: six equal columns, the newspaper grid.
+  - **Tufte**: a thin column for notes and captions, then a wide one and four equal ones (4, 12, 8, 8, 8, 8 units),
+    named after Edward Tufte's sidenote layouts. Was shown as Rail; renamed by Chris 18 Dec. Code id stays `rail` so
+    saved layouts still read.
+  - **Room**: the client room's own columns.
+  In code these are "lattices"; never say lattice to Chris.
+- **Shuffle, Try another, Keep, Arrange by hand**: as in Rooms.
+- **Mosaic block**: the Lands look from the portfolio's All view, filling one screen, a block of its own.
+- **Edge to edge**: full bleed.
+
+## Why
+
+Each engine grew in one corner of the site: the layout tool on blog posts, a whole presentation system in Rooms,
+Lands in the portfolio's All view, and the media row in case studies. Chris wants them to work together as one
+central system so he can build any page, the home page included, from pictures and text and lay it out with the
+grids, and so that work on one part improves the others instead of drifting.
+
+What prompted it now: next to well-made portfolios (Pentagram case studies, Andrea Trabucco-Campos) the site feels
+too busy. He wants a few larger pieces of selected work that lead visitors to case studies, while keeping the busy
+Lands field behind them as a compromise.
+
+## Goals
+
+1. Every page built from pictures and text (case studies, pages, the home page, blog posts) can be laid out on a grid
+   with the dealer posts already use: Shuffle, Try another, Keep, drag boxes.
+2. A Mosaic block that fills one screen with the Lands look and rearranges round a clicked picture. A group of
+   pictures in a media row can fill its box as a row (today's) or the Rooms fills (grid,
+   cluster, gather, gather with a lead left or right).
+3. Edge to edge for any group of pictures.
+4. Any picture can link to a case study. Selected work is a 4:5 group whose pictures link to their case studies.
+5. The home page is built from pictures and text between its headline band and its closing, with today's Lands
+   field kept until Chris adds his own.
+6. Everything above the dealer is one shared piece of code for pages and Rooms, so a fix made while building pages
+   reaches Rooms too.
+7. A rule in `CLAUDE.md` keeps it that way for future chats.
+
+## Non-goals
+
+
+- Room to case study. Too abstract for now (Chris, 18 Dec). Not designed.
+- Merging the two dealers. Rooms keep their own (screen) dealer; pages use the blog's (scrolling) dealer. Chris
+  chose this so nothing he has learned or kept in his test room changes.
+- New block types. The page builder's add menu does not grow (the Mosaic block replaces the unused Grid block).
+- A project card or links on a Mosaic piece. The Mosaic is for looking.
+- Other Mosaic styles (later).
+- Rebuilding the Rooms editor. Only Lines changes there, to show the grid as well as the baseline.
+
+## Anti-goals (a failure even if it works)
+
+- Menus inside menus. Each new choice is one control where the pictures already are, not a new panel or block.
+- Anything live changing by accident. A page with no layout looks exactly as it does today.
+- A client room changing. The room goldens must pass unchanged at every step.
+- New names. Use the words above.
+
+## Approaches considered
+
+1. **The post Layout view on every page (chosen).** Posts already have a Layout tab in Sanity
+   (`studio/components/PostLayoutView.tsx`): deal the post's text and pictures onto a grid, pick one, drag boxes,
+   pin. Give case studies, pages and the home page the same tab, fed by their pictures and text. Least new code; the
+   scrolling dealer is what a page needs.
+2. Bring the Rooms editor to pages. Gets the feel tuned in Rooms, but the Rooms dealer lays out screens, so it would
+   need the blog dealer bolted in, and there would be a second editor for pages beside Sanity's. Rejected.
+3. Merge the dealers first. One dealer everywhere; changes how the test room lays out and what Keep replays.
+   Rejected by Chris (18 Dec): he does not want to unlearn the room.
+
+## Design
+
+### What gets dealt
+
+A page's content is its `sections[]`. The dealer works from counts (head, text, image, video, sketches). The page
+is cut into pieces the way `postFlow.ts` cuts a post body:
+
+- A media row becomes **one box for its pictures and videos**, filled by the row's arrangement, plus **one text box
+  per text item** it holds. A row of one picture is a picture box, as in a post.
+- A text section is a text box.
+- Any other block (gather, grid, the rarely used ones) takes a box of its own and draws as it does today inside it.
+- A page with no layout saved renders exactly as today, through `Sections.astro`.
+
+The layout is saved on the document as `layoutSpec`, the same box-list format posts use (`src/lib/layout/spec.ts`),
+with the same rule: boxes and counts only, never an asset reference.
+
+### Arrangements of a group of pictures
+
+One new choice on the media row, **Arrangement**: Row (default, today's behaviour), Grid, Cluster, Gather,
+Gather lead left, Gather lead right. These are the Rooms fills from `src/lib/layout/sets.ts` (`fillSet`), already
+shared. Outside a layout (a page with no `layoutSpec`) the arrangement applies across the page's width.
+
+### The Mosaic block (Chris, 18 Dec)
+
+The old Grid block (`gridSection`, built and never used) becomes the **Mosaic block**, so the add menu does not
+grow. Its purpose is to show a lot of pictures beautifully, not to lead anywhere: its pictures carry no links.
+
+- It fills one screen, like a single full image in a case study: the window's height on desktop, the phone
+  screen's height on a phone. It never runs taller and never scrolls.
+- At rest it looks like the Lands mosaic in the All view, packed into that screen: the Lands engine
+  (`generateWorld` in `src/lib/world.ts`) on the block's own pictures, each sized from its shape.
+- No controls at all: no Shuffle, no plus or minus, for visitors or in Studio. It lays itself out once from its
+  pictures; changing the pictures lays it out again.
+- Click a picture: it grows and the rest rearrange around it, as the portfolio's brand identity view does, still
+  inside the one screen. Click it again or press Escape and it goes back. This is new: Lands packing and gathering
+  round an opened piece have not been combined inside a fixed height before. It needs a small script for visitors.
+- Pictures come from Sanity's library or a new upload, picked by hand, in the order listed.
+- Other mosaic styles are for later, not this project.
+- Before converting, check whether any document holds a Grid block; if one does, convert its pictures and drop its
+  words tiles only with Chris's say.
+
+### The Layout view: edit the page itself (Chris, 18 Dec)
+
+**The problem it solves.** Today laying out a page takes several steps in separate places. In the Layouts tool you
+deal a layout and keep it as a saved layout; on a post you pick it from the Layout menu or use "Make post draft", and
+only then are the post's words and pictures counted and put in it; the post's Layout view has its own Deal panel with
+steppers for how many pictures and how much text; in Rooms there is the same again with its own buttons and menus. Chris
+found Rooms a hassle to edit for this reason, and the post Layout view easier because it was closer to one place.
+
+**What it should be instead.** One screen, the Layout view, which is always the page itself: its real text and pictures,
+placed on the grid. You edit the page there and nowhere else. Concretely:
+
+- No separate step to make, save, print or attach a layout. No Deal panel with counts to set, no picker of saved
+  layouts, no leaving to another tool and coming back. A layout is part of the page, saved with it.
+- Any change, whether to the words, the pictures or the layout, shows at once on that same page.
+- It is the standard for editing a layout on a page, a post, and later a room (the name is the existing one: the
+  Layout tab Chris already has on posts).
+
+What it does:
+
+- **Blank page:** an empty page on the grid. Click empty space (or a plus) and choose what goes there: text,
+  image, video, Mosaic. It appears as a box. Build outward by clicking and dragging boxes on the grid.
+- **Page with content:** the content is already there, laid out. The first layout is dealt for you from
+  exactly how much text and how many pictures there are (counting content first is what makes the deal good, so it
+  stays, but it is automatic, not a step). Shuffle or Try another redeals; Keep holds a box; drag and resize any box.
+- **Content and layout are the same thing.** Typing a paragraph or adding a picture is adding a box; there is no
+  separate list of content to keep in step with the boxes.
+- **Lines shows both grids.** One Lines button, everywhere there is a Layout view (Rooms, posts, pages): it draws the
+  baseline lines and the columns of the grid in use (Gerstner, Six, Tufte, Room), so Chris can see what his boxes snap
+  to. The Layouts tool's column guides (`guides: s.view.columns`) already draw the columns; Rooms' Lines
+  (`.lines` in `Preview.tsx`) draws only the baseline today.
+- **Few controls.** Shuffle, Try another, Lines, the grid, and the plus. Anything else is folded away.
+
+Rooms are not rebuilt in this project, but when a Rooms screen is touched it moves toward this: Lines first.
+
+### Edge to edge
+
+A switch on the media row. On a page with no layout it breaks the row out to the window's width (the CSS the
+phone shelf already uses: `width: 100vw; margin-inline: calc(50% - 50vw)`). On a page with a layout, a box marked
+edge to edge takes the full width of the window on its own band; nothing sits beside it.
+
+### Links to a case study
+
+An optional reference to a case study on each picture in a media row. Clicking the picture goes there. The 4:5 slot
+shape already exists.
+
+### The home page
+
+`src/pages/index.astro` keeps the headline band and the closing (`WorkFirst.astro`). Between them it renders the
+home page document's `sections[]` (through its layout if it has one). While those are empty, today's Lands field
+shows, so the live site does not change until Chris builds the middle.
+
+### Phone
+
+A page stacks in reading order. Each group keeps its phone behaviour from today, including the case study shelf that
+scrolls sideways when a row has many pictures. On the home page that shelf is off: rows there stack instead.
+
+### One shared piece above the dealers
+
+These live in `src/lib/layout` and are used by pages and Rooms alike: the grids, the fills, Try another,
+Keep, the Mosaic, box dragging (`edit.ts`), block looks, the phone rules. Rooms editing screens stay in the Rooms tool; where a
+part of them is not about fitting a screen and pages need it, it moves to shared code instead of being copied.
+Only the two dealers differ: `deal.ts` (scrolling, pages and posts) and `compose.ts` (screens, Rooms).
+
+### The CLAUDE.md rule
+
+Added under a new heading, worded as agreed:
+
+- Layout work that is not about fitting a screen goes in the shared layout code (`src/lib/layout`), never only in a
+  Rooms or post folder. Shared features are switched on for pages or rooms only when Chris asks.
+- Before committing layout work run the goldens (`node scripts/test-goldens.mjs`); both room and layout cases must
+  stay identical.
+- Use Chris's words (the list above), not new names.
+
+## Order of work
+
+Each step ships alone and leaves the live site unchanged until Chris uses it:
+
+1. CLAUDE.md rule and the words list; Rail shown as Tufte everywhere Chris sees a grid's name (Studio, Rooms).
+2. Media row: Arrangement (Row and the Rooms fills), Edge to edge, Links to. The Mosaic block, replacing the Grid block.
+3. The home page renders its sections between band and closing, with the fallback.
+4. The Layout view as described above (edit the page itself) on case studies, pages and the home page, replacing the post Layout
+   view's Deal panel and layout picker, and on posts too so they match. Lines shows baseline and columns.
+   **This step is new, not a tweak** (Chris, 18 Dec). The post Layout tab is underdeveloped and Rooms is
+   overdeveloped and tangled into its screens; what he wants is neither: a blank-page editor you build on by
+   clicking. It takes the post Layout view's easy feel, the Rooms parts that are about editing (the quick plus,
+   Trade places, touch dragging, sets), and adds starting blank. It needs its own short design with mockups
+   before any plan. Steps 1 to 3 do not depend on it.
+
+## For the chats that build this (read first)
+
+This design is the brief. Chris coaches from the chat that wrote it; each building chat works one piece.
+
+- Read this file, `CLAUDE.md`, and (for anything touching Rooms) the Rooms spec before starting.
+- Do your piece, not the next one. Do not add features, settings or menus that are not written here. Chris has seen
+  earlier chats over-build; smaller and finished beats larger and half done.
+- Use Chris's words (see Words). Do not invent names for things; if something needs a name, ask.
+- Do not merge, deploy or open a PR unless Chris asks. Commit on your branch and push it.
+- When done, say what is built, what is not, and what you checked, with the evidence (test output, a screenshot).
+
+### How a chat finishes (the finishing rule)
+
+Chats drift and then never feel finished, ending with a list of things left open. So:
+
+- The step's "What done means" is the finish line. When every item on it is true and checked, stop and report. Do not
+  keep polishing, and do not start the next step.
+- **Nothing is left "open".** Each loose end is one of three things, and the report sorts them that way:
+  1. **Done**, with the evidence.
+  2. **Not in this step, on purpose**: it is in the design's non-goals or belongs to a later step. One line each.
+  3. **Needs Chris**: a decision only he can make. Give the question, your recommended answer, and what you did in
+     the meantime (the recommended default, so nothing is blocked).
+  Anything else is either in the design, so do it, or not in the design, so leave it out. It is not "open".
+- If something is bigger than the design said, stop and say so in a sentence. Do not quietly grow the step.
+- Report once, in that shape. Chris's coach checks the report against "What done means" and sends back one list of
+  anything missing; fix that list and report again, short.
+
+### What done means, by step
+
+1. **Rule and Tufte.** `CLAUDE.md` holds the rule. Wherever a grid's name shows (Studio layout tools, Rooms), Rail reads
+   Tufte; the code id stays `rail`; layouts saved before still open. `node scripts/test-goldens.mjs` passes unchanged.
+2. **Media row and Mosaic block.** Arrangement, Edge to edge and Links to exist on the media row; a page that uses none
+   of them renders the same HTML as before (compare before and after on a case study). The Mosaic block fills exactly
+   one screen on desktop and on a phone, has no controls, grows a clicked picture and rearranges the rest inside the
+   screen, and closes on a second click or Escape. The Grid block is converted without losing any page that uses it
+   (check the data first; ask Chris if a page uses its words tiles).
+3. **Home page.** With no sections on the home page document it looks exactly as today; with sections they show between
+   the headline band and the closing.
+4. **Layout view.** Needs its own short design round with Chris first, starting from the mockups (open questions
+   below). Done means the behaviours listed under The Layout view, on desktop and phone, and goldens unchanged.
+
+### Open for the step 4 chat
+
+Mockups: https://claude.ai/artifact/KPH8PBTia6EPxbveAvPZFc (desktop blank and with content, phone blank and with
+content; the content boards are playable). These are for reacting to, not final.
+
+- Controls shown: Shuffle, Lines, the grid choice, Add a box, and per box Keep and Remove. Chris has not confirmed
+  this set.
+- Starting blank: click anywhere, then choose Text, Image, Video or Mosaic. Not confirmed.
+- **Phone.** Chris wants a phone version. Proposed, not confirmed: on a phone the Layout view edits how the page
+  stacks (the order, and each block's look through a Looks choice), as Rooms' phone does, with Phone and Desktop as
+  two formats of the same view; the grid placement is edited in Desktop. The alternative is the desktop grid page
+  scaled down on a phone with tap and drag. The step 4 chat asks Chris this first.
+- Whether Try another is needed beside Shuffle on a page that scrolls.
+
+## Left to the builder
+
+- Exact Mosaic columns for a given screen shape, and how the rest move when a picture grows (keep the Lands look).
+- Test layout and fixtures, following the existing `scripts/test-*.mjs` pattern.
+
+## Calls made in writing this (not yet confirmed by Chris)
+
+- The Rooms grid fill is offered as "Grid" in Arrangement (no clash now the Grid block is the Mosaic block).
+- How big a clicked Mosaic picture grows: about half the screen, adjusted in review.
+- Other blocks take a box of their own on a laid-out page rather than being refused.
+- Edge to edge on a laid-out page is its own band, nothing beside it.
+- On the home page the sideways phone shelf is off.

@@ -654,7 +654,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             setImageFiles({files, rect: imageRect.current, before: sketches.length})
           }} />
         <Box padding={2}>
-        <Preview phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onAddAfter={(i) => addPage(i)} />
+        <Preview phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} lattice={lattice} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onAddAfter={(i) => addPage(i)} />
         </Box>
         {phone && phoneSel && selSpec && selAt >= 0 && (
           <PhoneBlockBar stickyBottom={narrow ? 72 : 0} name={blockLabel(selSpec)} canMove={selSpec.type !== 'cover'} canUp={phoneIds.slice(0, selAt).some((id) => blocks.find((b) => b.id === id)?.type !== 'cover')} canDown={selAt < phoneIds.length - 1}

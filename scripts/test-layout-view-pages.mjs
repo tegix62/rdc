@@ -135,11 +135,104 @@ check('a page works the same way', (await page.locator('[data-use-layout]').coun
 const opFor = await page.evaluate(() => window.__opFor.map((x) => x[1]))
 check('and writes to its own document type', opFor.includes('caseStudy') && opFor.includes('page'))
 
-/* an empty page */
+/* the controls: few, the rest folded away */
 await page.evaluate(() => window.__unmount()); await frame()
+await render({_id: 'drafts.cs2', title: 'A project', sections, layoutSpec: spec})
+await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
+const bar = (await page.locator('[data-controls] button').allInnerTexts()).map((t) => t.trim())
+check('the bar holds Shuffle, the grids, Lines, Add a box and More, and nothing else', bar.join('|') === 'Shuffle|Gerstner|Six|Tufte|Back to the page builder\'s layout|Lines|+ Add a box|More', bar.join('|'))
+check('Zoom, Undo, Free and the modes are folded away', (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 0)
+await page.locator('[data-more]').click()
+check('More shows them', (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 1 && (await page.getByRole('button', {name: 'Undo', exact: true}).count()) === 1)
+await page.locator('[data-more]').click()
+
+/* typing in a box: a click selects, a second click on a paragraph types */
+const firstWords = page.locator('[data-cell] p[data-key="p1"]')
+await firstWords.click()
+check('one click selects the box and does not start typing', (await page.locator('[data-typing]').count()) === 0)
+await firstWords.click()
+check('a second click on a paragraph of the selected box starts typing', (await page.locator('[data-typing]').count()) === 1)
+let n0 = (await patches()).length
+await page.keyboard.press('End')
+await page.keyboard.type(' and more')
+await page.keyboard.press('Enter'); await frame()
+ps = await patches()
+const typed = ps[ps.length - 1]?.[0]?.set
+check('typing writes the paragraph once, as that paragraph\'s words', ps.length === n0 + 1 && typed && Object.keys(typed)[0] === 'sections[_key=="sa"].body[_key=="p1"].children' && Object.values(typed)[0][0].text.endsWith(' and more') && Object.values(typed)[0].length === 1)
+n0 = ps.length
+await firstWords.click(); await firstWords.click(); await page.keyboard.press('Escape'); await frame()
+check('Escape gives the words back and writes nothing', (await patches()).length === n0 && (await page.locator('[data-typing]').count()) === 0)
+
+/* Keep and Remove on a selected box */
+const box = page.locator('[data-cell]').nth(1)
+await box.click({position: {x: 5, y: 5}}); await frame()
+check('a selected box offers Keep and Remove', (await page.locator('[data-keep]').count()) === 1 && (await page.locator('[data-remove]').count()) === 1)
+n0 = (await patches()).length
+await page.locator('[data-keep]').click(); await frame()
+ps = await patches()
+const kept = JSON.parse(ps[ps.length - 1][0].set.layoutSpec)
+await render({_id: 'drafts.cs2', title: 'A project', sections, layoutSpec: ps[ps.length - 1][0].set.layoutSpec}); await frame() // the document follows what was saved
+check('Keep holds that box (locked) and nothing else changes', ps.length === n0 + 1 && kept.boxes.filter((b) => b.locked).length === 1)
+await page.locator('[data-keep]').click(); await frame()
+ps = await patches()
+check('Kept again lets it go', JSON.parse(ps[ps.length - 1][0].set.layoutSpec).boxes.every((b) => !b.locked))
+
+/* a blank page: an empty grid, built by Add a box */
+await page.evaluate(() => window.__unmount()); await frame()
+await page.evaluate(() => { window.__patches = [] })
 await render({_id: 'drafts.pg2', title: 'Empty', sections: []}, 'page')
 await frame()
-check('a page with nothing on it says so', /Nothing on this page to lay out yet/.test(await page.locator('#app').innerText()))
+await page.waitForFunction(() => document.querySelector('[data-grid]'), null, {timeout: 8000}).catch(() => undefined)
+check('a blank page opens as an empty grid, with nothing to save', (await page.locator('[data-grid]').count()) === 1 && (await patches()).length === 0 && (await page.locator('[data-use-layout]').count()) === 0)
+for (const [kind, type] of [['text', 'textSection'], ['image', 'mediaRowSection'], ['video', 'mediaRowSection'], ['mosaic', 'gridSection']]) {
+  await page.locator('[data-add]').click()
+  await page.locator(`[data-add-kind="${kind}"]`).click(); await frame()
+  ps = await patches()
+  const last = ps[ps.length - 1]
+  const sets = Object.assign({}, ...last.map((o) => o.set ?? {}))
+  const made = sets.sections?.[sets.sections.length - 1]
+  const lay = JSON.parse(sets.layoutSpec)
+  check(`Add a box, ${kind}: one step adds the ${type} and a box pinned to it`, ps.length === ['text', 'image', 'video', 'mosaic'].indexOf(kind) + 1 && made?._type === type && lay.boxes.length === ['text', 'image', 'video', 'mosaic'].indexOf(kind) + 1 && Object.keys(lay.pins ?? {}).length >= 1)
+  // the page the view now shows is the one it just saved: the view follows the document
+  await render({_id: 'drafts.pg2', title: 'Empty', sections: sets.sections, layoutSpec: sets.layoutSpec}, 'page')
+  await frame()
+}
+check('the empty ones ask for their content in the box', (await page.locator('[data-pick]').count()) >= 2 && (await page.locator('[data-video-address]').count()) === 1)
+n0 = (await patches()).length
+await page.locator('[data-video-address]').fill('https://youtu.be/abc')
+await page.locator('[data-video-address]').press('Enter'); await frame()
+ps = await patches()
+check('a video box takes its address', ps.length === n0 + 1 && Object.values(ps[ps.length - 1][0].set)[0] === 'https://youtu.be/abc' && /items\[_key=="[^"]+"\]\.url$/.test(Object.keys(ps[ps.length - 1][0].set)[0]))
+n0 = ps.length
+page.once('dialog', (d) => d.accept())
+await page.locator('[data-cell]').first().click({position: {x: 5, y: 5}}); await frame()
+await page.locator('[data-remove]').click(); await frame()
+ps = await patches()
+const gone = Object.assign({}, ...ps[ps.length - 1].map((o) => o.set ?? {}))
+check('Remove takes the box and its content off together', ps.length === n0 + 1 && gone.sections.length === 3 && JSON.parse(gone.layoutSpec).boxes.length === 3)
+n0 = ps.length
+await page.locator('[data-more]').click()
+await page.getByRole('button', {name: 'Undo', exact: true}).click(); await frame()
+ps = await patches()
+const undone = Object.assign({}, ...ps[ps.length - 1].map((o) => o.set ?? {}))
+check('Undo puts the box and its content back together', ps.length === n0 + 1 && undone.sections?.length === 4 && JSON.parse(undone.layoutSpec).boxes.length === 4)
+
+/* Looks on the phone's stack */
+await page.evaluate(() => window.__unmount()); await frame()
+await render({_id: 'drafts.cs3', title: 'A project', sections, layoutSpec: spec})
+await page.locator('[data-format="phone"]').click(); await frame()
+await page.locator('[data-phone-row="1"]').click()
+await page.locator('[data-looks]').click(); await frame()
+n0 = (await patches()).length
+await page.locator('[data-arrangement="cluster"]').click(); await frame()
+ps = await patches()
+check('Looks sets a media row\'s Arrangement', ps.length === n0 + 1 && ps[ps.length - 1][0].set['sections[_key=="r1"].arrangement'] === 'cluster')
+await page.locator('[data-edge]').click(); await frame()
+ps = await patches()
+check('and Edge to edge', ps[ps.length - 1][0].set['sections[_key=="r1"].edgeToEdge'] === true)
+await page.locator('[data-phone-row="0"]').click()
+check('a text block has no Looks', (await page.locator('[data-looks]').count()) === 0)
+
 check('no page errors', errors.length === 0, errors.join('; '))
 await browser.close()
 console.log(failures ? `\n${failures} failed` : '\nall passed')

@@ -1,4 +1,4 @@
-import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import {createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import type {CSSProperties} from 'react'
 import {useClient, useDocumentOperation} from 'sanity'
 import type {UserViewComponent} from 'sanity/structure'
@@ -13,13 +13,16 @@ import type {Layout} from '../../src/lib/layout/types'
 import {GREY, INK, typeStyles} from '../../src/lib/layout/render'
 import {LATTICES} from '../../src/lib/layout/lattices'
 import {postInventory} from '../../src/lib/layout/postInventory'
-import {sectionsToBody} from '../../src/lib/layout/pageBody'
+import {addContent, blankLayout, removeContent, sectionsToBody, textPatch} from '../../src/lib/layout/pageBody'
+import type {NewKind} from '../../src/lib/layout/pageBody'
 import {dealCandidates, heldBoxes} from '../lib/postDeal'
 import {startCounts, textCharsPerBox} from '../lib/dealDefaults'
 import {layoutLattice} from '../lib/layoutsModel'
 import {measureFromDom} from '../lib/measureDom'
 import {addBoxAt, bakeView, deleteBox, dragUnit, ensureIds, pinItem, pinsKeepTaking, unpinItem} from '../lib/postLayoutOps'
 import {PAPER, btn, label} from '../tools/ui'
+
+const GREY_FILL = '#f4f4f4'
 
 /*
   THE LAYOUT VIEW (stage 1, read-only). A blog post's real words and pictures
@@ -99,7 +102,24 @@ const boxLabel: CSSProperties = {border: `1px solid ${INK}`, font: '12px/18px sa
 const PROSE: CSSProperties = {position: 'relative', lineHeight: 'calc(3 * var(--b))', top: 'calc(round(nearest, var(--bb), var(--b)) - var(--bb))', ['--bb' as any]: 'var(--base-body, calc(1.5 * var(--b) + 0.3em))'}
 const HEAD_LINE: CSSProperties = {fontSize: 'inherit', lineHeight: 'calc(3 * var(--b))', fontWeight: 700, fontFamily: HEADING_FACE}
 
-function Words({items}: {items: any[]; opening: boolean}) {
+/*
+  What the boxes can do besides show: type in a paragraph, add a picture, give a video's address. The view provides it;
+  a box drawn without it (the phone's stack, the list below) only shows.
+*/
+interface EditApi {
+  selected: number | null            // the selected box (a click on a paragraph in it starts typing)
+  editing: string | null             // the paragraph being typed in
+  setEditing: (key: string | null) => void
+  canType: (key: string) => boolean  // plain words only: bold, italic and links are left to the Page tab
+  commit: (key: string, text: string) => void
+  pictures: (sectionKey: string, itemKey: string | null, files: File[]) => void // a media row's picture, or the Mosaic's pictures
+  video: (sectionKey: string, itemKey: string, url: string) => void
+}
+const EditContext = createContext<EditApi | null>(null)
+
+function Words({items, cellIndex}: {items: any[]; opening: boolean; cellIndex?: number}) {
+  const edit = useContext(EditContext)
+  const was = useRef(false) // was the box already selected when this press began? The press that selects it does not start typing.
   return (
     <div data-prose style={PROSE}>
       {items.map((b, i) => {
@@ -108,7 +128,21 @@ function Words({items}: {items: any[]; opening: boolean}) {
         const style: CSSProperties = heading
           ? {...HEAD_LINE, margin: `${i > 0 ? 'calc(6 * var(--b))' : '0'} 0 0`, position: 'relative', top: 'calc(var(--bb) - var(--base-head, calc(1.5 * var(--b) + 0.36em)))', textWrap: 'balance'} as CSSProperties
           : {margin: last || (b.listItem && items[i + 1]?.listItem) ? 0 : '0 0 calc(4 * var(--b))', paddingLeft: b.listItem ? '1.25em' : 0, hyphens: 'auto', textWrap: 'pretty'} as CSSProperties // as the page's .prose p
-        return <p key={b._key ?? i} data-key={b._key} style={style}>{b.listItem ? '– ' : ''}{plain(b)}</p>
+        const typing = !!edit && edit.editing === b._key
+        const text = plain(b)
+        return (
+          <p
+            key={b._key ?? i} data-key={b._key}
+            {...(typing ? {contentEditable: true, suppressContentEditableWarning: true, 'data-typing': ''} : {})}
+            ref={typing ? (el) => { if (el && document.activeElement !== el) { el.focus(); const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const sel = window.getSelection(); sel?.removeAllRanges(); sel?.addRange(r) } } : undefined}
+            onPointerDownCapture={() => { was.current = !!edit && cellIndex !== undefined && edit.selected === cellIndex }}
+            onPointerDown={typing ? (e) => e.stopPropagation() : undefined}
+            onClick={() => { if (edit && !typing && was.current && typeof b._key === 'string' && edit.canType(b._key)) edit.setEditing(b._key) }}
+            onBlur={typing ? (e) => { edit!.commit(b._key, e.currentTarget.textContent ?? ''); edit!.setEditing(null) } : undefined}
+            onKeyDown={typing ? (e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } else if (e.key === 'Escape') { e.currentTarget.textContent = text; e.currentTarget.blur() } } : undefined}
+            style={{...style, ...(typing ? {userSelect: 'text', cursor: 'text', outline: `2px solid ${INK}`, outlineOffset: 2} : {})}}
+          >{b.listItem ? '– ' : ''}{text || (edit && !typing ? <span style={{borderBottom: `1px solid ${INK}`}}>Type here</span> : '')}</p>
+        )
       })}
     </div>
   )
@@ -136,12 +170,62 @@ function SetTiles({piece, set, src}: {piece: Piece; set: NonNullable<Cell['set']
   return <div data-set-tiles style={{position: 'relative', height: '100%'}}>{piece.items.map((i, k) => { const q = where.find((x) => x.i === k)!; return tile(i, k, {position: 'absolute', left: `${q.x}%`, top: `${q.y}%`, width: `${q.w}%`, height: `${q.h}%`}) })}</div>
 }
 
-function Content({piece, opening, src, inline = false, set}: {piece: Piece; opening: boolean; src: (i: any) => string | null; inline?: boolean; set?: Cell['set']}) {
+/* A button that opens the file picker, for an empty picture box. */
+function PickPictures({label, multiple, onFiles}: {label: string; multiple?: boolean; onFiles: (files: File[]) => void}) {
+  return (
+    <label data-pick style={{...btn(false), display: 'inline-block', cursor: 'pointer'}} onPointerDown={(e) => e.stopPropagation()}>
+      {label}
+      <input type="file" accept="image/*" multiple={multiple} hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) onFiles(f) }} />
+    </label>
+  )
+}
+
+/* A page-builder block drawn in its box: a media row's pictures, the Mosaic's pictures, or an empty one asking for its first. */
+function Block({item, src}: {item: any; src: (i: any) => string | null}) {
+  const edit = useContext(EditContext)
+  const key = String(item._key ?? '')
+  const frame: CSSProperties = {position: 'relative', height: '100%', boxSizing: 'border-box', padding: 8, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', justifyContent: 'center', background: GREY_FILL}
+  if (item._type === 'mediaRowSection') {
+    const parts: any[] = Array.isArray(item.items) ? item.items : []
+    const pics = parts.filter((x) => x?._type === 'mediaImage' && src(x.image))
+    if (pics.length) {
+      return <div data-block-pictures style={{display: 'flex', gap: 4, height: '100%'}}>{pics.map((x) => <img key={x._key} src={src(x.image)!} alt="" style={{flex: `${1} 1 0`, minWidth: 0, height: '100%', objectFit: 'cover', display: 'block'}} />)}</div>
+    }
+    const first = parts.find((x) => x?._type === 'mediaImage' || x?._type === 'mediaVideo')
+    if (edit && first?._type === 'mediaImage') return <div style={frame}><PickPictures label="Add a picture" onFiles={(f) => edit.pictures(key, String(first._key), f)} /></div>
+    if (edit && first?._type === 'mediaVideo' && !first.url) return <VideoAddress onAddress={(u) => edit.video(key, String(first._key), u)} />
+    if (first?._type === 'mediaVideo') return <div style={boxLabel}>video{typeof first.url === 'string' ? ` ${first.url}` : ''}</div>
+  }
+  if (item._type === 'gridSection') {
+    const tiles: any[] = (Array.isArray(item.tiles) ? item.tiles : []).filter((t: any) => src(t?.image))
+    return (
+      <div style={{...frame, justifyContent: 'flex-start', padding: 0}}>
+        {tiles.length > 0 && <div style={{display: 'flex', flexWrap: 'wrap', gap: 4, width: '100%', height: edit ? 'calc(100% - 40px)' : '100%', overflow: 'hidden'}}>{tiles.map((t) => <img key={t._key} src={src(t.image)!} alt="" style={{height: '45%', minWidth: 0, flex: '1 1 20%', objectFit: 'cover'}} />)}</div>}
+        {edit && <div style={{padding: 8}}><PickPictures label={tiles.length ? 'Add more' : 'Add pictures'} multiple onFiles={(f) => edit.pictures(key, null, f)} /></div>}
+        {!edit && !tiles.length && <div style={boxLabel}>Mosaic</div>}
+      </div>
+    )
+  }
+  return <div style={boxLabel}>{item._type ?? 'block'}</div>
+}
+
+function VideoAddress({onAddress}: {onAddress: (u: string) => void}) {
+  const [v, setV] = useState('')
+  const sent = useRef(false) // Enter and then leaving the field is one address, not two
+  const send = () => { const u = v.trim(); if (u && !sent.current) { sent.current = true; onAddress(u) } }
+  return (
+    <div style={{padding: 8, boxSizing: 'border-box', height: '100%', background: GREY_FILL}} onPointerDown={(e) => e.stopPropagation()}>
+      <input data-video-address value={v} placeholder="Video address" onChange={(e) => { sent.current = false; setV(e.target.value) }} onKeyDown={(e) => { if (e.key === 'Enter') send() }} onBlur={send} style={{width: '100%', boxSizing: 'border-box', border: `1px solid ${INK}`, borderRadius: 0, padding: '6px 8px', font: '14px sans-serif', color: INK}} />
+    </div>
+  )
+}
+
+function Content({piece, opening, src, inline = false, set, cellIndex}: {piece: Piece; opening: boolean; src: (i: any) => string | null; inline?: boolean; set?: Cell['set']; cellIndex?: number}) {
   const first = piece.items[0]
   if (piece.kind === 'set' && set) return <SetTiles piece={piece} set={set} src={src} />
   if (first?._type === 'image') return <Picture item={first} src={src(first)} inline={inline} />
-  if (piece.items.every((i) => i?._type === 'block')) return <Words items={piece.items} opening={opening} />
-  return <div style={boxLabel}>{first?._type ?? 'block'}</div>
+  if (piece.items.every((i) => i?._type === 'block')) return <Words items={piece.items} opening={opening} cellIndex={cellIndex} />
+  return <Block item={first} src={src} />
 }
 
 /* The boxes as the layout drew them, while a drag is going: exact, so what is dragged is what is saved. */
@@ -198,21 +282,22 @@ function PagePanel({body, saved, preview, onPreview, onUse, onClear, isPost}: {
   /* A page with content and no layout opens with its first deal shown (not saved) */
   const first = useRef(false)
   useEffect(() => {
-    if (first.current || saved || preview || !hasContent) return
+    if (first.current || saved || preview) return
     first.current = true
-    const id = requestAnimationFrame(() => { const l = deal(); if (l) onPreview(l) })
+    /* nothing on the page: an empty grid to build on; with content: its first deal */
+    const id = requestAnimationFrame(() => { const l = hasContent ? deal() : blankLayout(grid); if (l) onPreview(l) })
     return () => cancelAnimationFrame(id)
   }, [saved, preview, hasContent])
-  const pick = (id: string) => { setGrid(id); if (!holds) shuffle(id) }
+  const pick = (id: string) => { setGrid(id); if (!holds) { if (hasContent) shuffle(id); else onPreview(blankLayout(id)) } }
   const current = holds && saved ? saved.latticeId : (preview ?? saved)?.latticeId ?? grid
   return (
-    <div data-page-panel style={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: 4, marginBottom: 8}}>
+    <div data-page-panel style={{display: 'contents'}}>
       <button data-shuffle disabled={!hasContent} style={{...btn(false, !hasContent), marginRight: 16}} onClick={() => shuffle()}>Shuffle</button>
       {GRID_CHOICES.map((g) => (
         <button key={g.id} data-grid-pick={g.id} aria-pressed={current === g.id} disabled={holds} style={btn(current === g.id, holds)} onClick={() => !holds && pick(g.id)}>{g.label}</button>
       ))}
-      {preview && <button data-use-layout style={{...btn(true), marginLeft: 16}} onClick={() => onUse(preview)}>Use this layout</button>}
-      {preview && <span style={{font: '12px/18px sans-serif', color: INK, marginLeft: 8}}>Not on the page yet</span>}
+      {preview && hasContent && <button data-use-layout style={{...btn(true), marginLeft: 16}} onClick={() => onUse(preview)}>Use this layout</button>}
+      {preview && hasContent && <span style={{font: '12px/18px sans-serif', color: INK, marginLeft: 8}}>Not on the page yet</span>}
       {saved && !preview && <button data-clear-layout style={{...btn(false), marginLeft: 16}} onClick={onClear}>{isPost ? 'Back to one plain column' : 'Back to the page builder\'s layout'}</button>}
       {holds && <span style={{font: '12px/18px sans-serif', color: INK, marginLeft: 16}}>Kept boxes hold the grid.</span>}
       <span hidden>{lattice.id}</span>
@@ -221,8 +306,11 @@ function PagePanel({body, saved, preview, onPreview, onUse, onClear, isPost}: {
 }
 
 /* The phone's format of a page: the blocks in the order the page stacks them. Move up and Move down change that order. */
-function PhoneStack({sections, src, onMove}: {sections: any[]; src: (i: any) => string | null; onMove: (index: number, by: -1 | 1) => void}) {
+const ARRANGEMENTS: {id: string; label: string}[] = [{id: 'row', label: 'Row'}, {id: 'grid', label: 'Grid'}, {id: 'cluster', label: 'Cluster'}, {id: 'gather', label: 'Gather'}, {id: 'gatherL', label: 'Gather lead left'}, {id: 'gatherR', label: 'Gather lead right'}]
+
+function PhoneStack({sections, src, onMove, onSet}: {sections: any[]; src: (i: any) => string | null; onMove: (index: number, by: -1 | 1) => void; onSet: (key: string, field: string, value: unknown) => void}) {
   const [sel, setSel] = useState<number | null>(null)
+  const [looks, setLooks] = useState(false)
   const rows = (Array.isArray(sections) ? sections : []).filter((x) => x && typeof x._type === 'string')
   const piece = (sec: any): Piece => {
     const flat = sectionsToBody([sec])
@@ -235,9 +323,16 @@ function PhoneStack({sections, src, onMove}: {sections: any[]; src: (i: any) => 
           <Content piece={piece(sec)} opening={false} src={src} inline />
         </div>
       ))}
+      {looks && sel !== null && rows[sel]?._type === 'mediaRowSection' && (
+        <div data-looks-panel style={{background: PAPER, borderTop: '2px solid #002885', padding: '8px 0', display: 'flex', flexWrap: 'wrap', gap: 0}}>
+          {ARRANGEMENTS.map((a) => <button key={a.id} data-arrangement={a.id} aria-pressed={(rows[sel].arrangement ?? 'row') === a.id} style={btn((rows[sel].arrangement ?? 'row') === a.id)} onClick={() => onSet(rows[sel]._key, 'arrangement', a.id)}>{a.label}</button>)}
+          <button data-edge aria-pressed={rows[sel].edgeToEdge === true} style={{...btn(rows[sel].edgeToEdge === true), marginLeft: 8}} onClick={() => onSet(rows[sel]._key, 'edgeToEdge', rows[sel].edgeToEdge !== true)}>Edge to edge</button>
+        </div>
+      )}
       <div style={{position: 'sticky', bottom: 0, background: PAPER, borderTop: '2px solid #002885', padding: '8px 0', display: 'flex', gap: 0}}>
         <button data-move-up disabled={sel === null || sel === 0} style={btn(false, sel === null || sel === 0)} onClick={() => { if (sel !== null) { onMove(sel, -1); setSel(sel - 1) } }}>Move up</button>
         <button data-move-down disabled={sel === null || sel >= rows.length - 1} style={btn(false, sel === null || sel >= rows.length - 1)} onClick={() => { if (sel !== null) { onMove(sel, 1); setSel(sel + 1) } }}>Move down</button>
+        {sel !== null && rows[sel]?._type === 'mediaRowSection' && <button data-looks aria-pressed={looks} style={btn(looks)} onClick={() => setLooks(!looks)}>Looks</button>}
         {sel === null && <span style={{font: '12px/18px sans-serif', color: INK, marginLeft: 12, alignSelf: 'center'}}>Tap a block</span>}
       </div>
     </div>
@@ -251,7 +346,13 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const isPost = docType === 'blogPost'
   const content = useMemo(() => (isPost ? doc.body : sectionsToBody(doc.sections)), [isPost, doc.body, doc.sections])
   const headerImage = isPost ? doc.mainImage : undefined
+  const field: 'body' | 'sections' = isPost ? 'body' : 'sections'
+  const list: any[] = (isPost ? doc.body : doc.sections) ?? []
   const [format, setFormat] = useState<'desktop' | 'phone'>('desktop')
+  const [editing, setEditing] = useState<string | null>(null) // the paragraph being typed in
+  const [more, setMore] = useState(false) // the rarely used controls, folded away
+  const [chooser, setChooser] = useState(false) // Add a box: what goes in it
+  const [note, setNote] = useState('')
   const layoutSpec: unknown = doc.layoutSpec
   const saved = useMemo(() => parsePostLayout(layoutSpec), [layoutSpec])
   const [preview, setPreview] = useState<Layout | null>(null) // a dealt candidate being looked at; nothing is written until Use this
@@ -376,23 +477,29 @@ export const PostLayoutView: UserViewComponent = (props) => {
     return () => window.removeEventListener('keydown', key)
   }, [selected])
   /* Steps taken, newest last: the post's layoutSpec as it was before each one */
-  const history = useRef<unknown[]>([])
+  const history = useRef<{spec: unknown; list?: unknown}[]>([])
   const [depth, setDepth] = useState(0)
   useEffect(() => { history.current = []; setDepth(0) }, [publishedId])
   /* A layout dealt for the post says so (forPost); a hand edit makes it the author's own, so the counts note goes. */
-  const save = (next: Layout | undefined, dealt = false) => {
+  /* `list`: the page's blocks as they were, when the step changed them too (a box added or removed), so Undo puts both back. */
+  const save = (next: Layout | undefined, dealt = false, newList?: any[]) => {
     if (patch.disabled) return
-    history.current.push(layoutSpec)
+    history.current.push({spec: layoutSpec, ...(newList ? {list} : {})})
     setDepth(history.current.length)
-    if (!next) { patch.execute([{unset: ['layoutSpec']}]); return }
-    patch.execute([{set: {layoutSpec: serializeLayout(dealt || !next.forPost ? next : {...next, forPost: undefined})}}])
+    const ops: any[] = []
+    if (newList) ops.push({set: {[field]: newList}})
+    ops.push(next ? {set: {layoutSpec: serializeLayout(dealt || !next.forPost ? next : {...next, forPost: undefined})}} : {unset: ['layoutSpec']})
+    patch.execute(ops)
   }
   const undo = () => {
     if (preview || patch.disabled || !history.current.length) return
-    const before = history.current.pop()
+    const before = history.current.pop() as {spec: unknown; list?: unknown}
     setDepth(history.current.length)
     setSelected(null)
-    patch.execute([before === undefined ? {unset: ['layoutSpec']} : {set: {layoutSpec: before}}])
+    const ops: any[] = []
+    if (before.list !== undefined) ops.push(before.list === null ? {unset: [field]} : {set: {[field]: before.list}})
+    ops.push(before.spec === undefined ? {unset: ['layoutSpec']} : {set: {layoutSpec: before.spec}})
+    patch.execute(ops)
   }
   const useDealt = (next: Layout) => {
     const ready = ensureIds(next)
@@ -416,20 +523,69 @@ export const PostLayoutView: UserViewComponent = (props) => {
     ;[next[index], next[to]] = [next[to], next[index]]
     patch.execute([{set: {sections: next}}])
   }
-  const add = (kind: 'text' | 'image') => {
-    if (!layout || preview) return
+  /* Add a box: a block is added to the page and a box for it to the layout, pinned together, in one step */
+  const addBox = (kind: NewKind) => {
+    setChooser(false)
+    if (!layout || patch.disabled) return
     const m = measureFromDom(layoutLattice(layout).unitPx, typeStyles('site'))
     try {
-      const next = addBoxAt(layout, kind, m, Math.floor(Math.random() * 1e9))
-      if (next) { save(next); setSelected(null) }
+      const base = ensureIds(bakeView(layout))
+      const grown = addBoxAt(base, kind === 'text' ? 'text' : 'image', m, Math.floor(Math.random() * 1e9))
+      if (!grown) { setNote('There is no room for another box. Make one smaller or take one away.'); return }
+      const next = ensureIds(grown)
+      const had = new Set(base.boxes.map((b) => b.id))
+      const box = next.boxes.find((b) => b.id && !had.has(b.id)) ?? next.boxes[next.boxes.length - 1]
+      const added = addContent(list, kind, isPost)
+      setNote('')
+      setPreview(null)
+      setSelected(next.boxes.indexOf(box))
+      save(pinItem(next, added.key, box.id as string), false, added.list)
     } finally {
       ;(m as typeof m & {dispose?: () => void}).dispose?.()
     }
   }
+  /* Remove a box takes what is in it off the page too, after asking when there is something in it */
   const remove = () => {
-    if (!layout || preview || selected === null) return
-    save(deleteBox(layout, selected))
+    if (!layout || preview || selected === null || patch.disabled) return
+    const cell = model?.cells.find((c) => c.index === selected)
+    const keys = cell ? cell.piece.items.map((i: any) => String(i?._key)).filter(Boolean) : []
+    if (keys.length && !window.confirm('Remove this box and what is in it from the page?')) return
+    let next = deleteBox(layout, selected)
+    for (const k of keys) next = unpinItem(next, k)
     setSelected(null)
+    save(next, false, keys.length ? removeContent(list, keys) : undefined)
+  }
+  /* Keep: the box stays exactly where it is when the rest is shuffled */
+  const toggleKeep = () => {
+    if (!layout || preview || selected === null) return
+    const base = bakeView(layout)
+    save({...base, boxes: base.boxes.map((b, i) => (i === selected ? {...b, locked: !b.locked} : b))})
+  }
+  const edit: EditApi = {
+    selected, editing, setEditing,
+    canType: (key) => textPatch(list, field, key, '') !== null,
+    commit: (key, text) => {
+      const was = content.find((b: any) => b?._key === key)
+      if (patch.disabled || (was && plain(was) === text)) return
+      const p = textPatch(list, field, key, text)
+      if (p) patch.execute([{set: {[p.path]: p.value}}])
+    },
+    pictures: async (sectionKey, itemKey, files) => {
+      try {
+        const refs: string[] = []
+        for (const f of files) refs.push((await (client as any).assets.upload('image', f, {filename: f.name}))._id)
+        const image = (id: string) => ({_type: 'image', asset: {_type: 'reference', _ref: id}})
+        const at = `${field}[_key=="${sectionKey}"]`
+        if (itemKey) patch.execute([{set: {[`${at}.items[_key=="${itemKey}"].image`]: image(refs[0])}}])
+        else {
+          const sec = list.find((x: any) => x?._key === sectionKey)
+          const stamp = Date.now().toString(36)
+          patch.execute([{set: {[`${at}.tiles`]: [...(sec?.tiles ?? []), ...refs.map((id, n) => ({_type: 'gridPicture', _key: `t${stamp}${n}`, image: image(id)}))]}}])
+        }
+        setNote('')
+      } catch { setNote('The picture could not be added. Try again.') }
+    },
+    video: (sectionKey, itemKey, url) => patch.execute([{set: {[`${field}[_key=="${sectionKey}"].items[_key=="${itemKey}"].url`]: url}}]),
   }
   removeRef.current = remove
   const beginContent = (e: React.PointerEvent, c: Cell) => {
@@ -537,42 +693,60 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const src = (i: any) => imageSrc(i, projectId, dataset)
   const firstText = model?.cells.find((c) => c.piece.items.some((i: any) => i?._type === 'block'))
   return (
+    <EditContext.Provider value={edit}>
     <div ref={pane} style={{padding: '16px 0 96px', boxSizing: 'border-box', width: '100%'}}>
-      {dealPanel}
       {!isPost && (
         <div style={{display: 'flex', marginBottom: 8}}>
           <button data-format="desktop" aria-pressed={format === 'desktop'} style={btn(format === 'desktop')} onClick={() => setFormat('desktop')}>Desktop</button>
           <button data-format="phone" aria-pressed={format === 'phone'} style={btn(format === 'phone')} onClick={() => setFormat('phone')}>Phone</button>
         </div>
       )}
+      {(isPost || format === 'desktop') && (
+      <>
+      <div data-controls style={{display: 'flex', flexWrap: 'wrap', rowGap: 4, alignItems: 'center', marginBottom: 8, position: 'sticky', top: 0, zIndex: 5, background: PAPER, padding: '4px 0'}}>
+        {dealPanel}
+        <button data-lines aria-pressed={lines} style={{...btn(lines), marginLeft: 16}} onClick={() => setLines(!lines)}>Lines</button>
+        <span style={{position: 'relative', marginLeft: 16}}>
+          <button data-add aria-expanded={chooser} style={btn(chooser)} onClick={() => setChooser(!chooser)}>+ Add a box</button>
+          {chooser && (
+            <span data-chooser style={{position: 'absolute', left: 0, top: '100%', zIndex: 6, display: 'flex', background: PAPER, border: `1px solid ${INK}`}}>
+              {([['text', 'Text'], ['image', 'Image'], ['video', 'Video'], ['mosaic', 'Mosaic']] as [NewKind, string][]).map(([k, l]) => <button key={k} data-add-kind={k} style={btn(false)} onClick={() => addBox(k)}>{l}</button>)}
+            </span>
+          )}
+        </span>
+        <button data-more aria-expanded={more} style={{...btn(more), marginLeft: 16}} onClick={() => setMore(!more)}>More</button>
+      </div>
+      {more && (
+        <div data-more-panel style={{display: 'flex', flexWrap: 'wrap', rowGap: 4, alignItems: 'center', marginBottom: 8}}>
+          <button disabled={depth === 0} style={{...btn(false, depth === 0), marginRight: 16}} onClick={undo}>Undo</button>
+          <button style={{...btn(zoom), marginRight: 16}} onClick={() => setZoom(!zoom)}>Zoom</button>
+          <button style={btn(mode === 'boxes')} onClick={() => setMode('boxes')}>Boxes</button>
+          <button style={btn(mode === 'content')} onClick={() => { setMode('content'); setSelected(null) }}>Content</button>
+          {mode === 'boxes' && <button style={{...btn(free), marginLeft: 16}} onClick={() => setFree(!free)}>Free</button>}
+          {mode === 'content' && (
+            <div data-unpin {...(ghost?.over === 'unpin' ? {'data-drop': ''} : {})} style={{marginLeft: 16, border: `1px solid ${INK}`, padding: '2px 14px', font: '12px/18px sans-serif', color: INK, background: PAPER, outline: ghost?.over === 'unpin' ? `1px solid ${INK}` : undefined}}>Unpin</div>
+          )}
+        </div>
+      )}
+      {note && <div data-note style={{font: '12px/18px sans-serif', color: INK, marginBottom: 8}}>{note}</div>}
+      {mode === 'boxes' && selected !== null && !preview && (
+        <div data-box-bar style={{display: 'flex', alignItems: 'center', gap: 0, marginBottom: 8}}>
+          <button data-keep aria-pressed={!!layout?.boxes[selected]?.locked} style={{...btn(!!layout?.boxes[selected]?.locked), ...(fingers ? {height: 44} : {})}} onClick={toggleKeep}>{layout?.boxes[selected]?.locked ? 'Kept' : 'Keep'}</button>
+          <button data-remove style={{...btn(false), ...(fingers ? {height: 44} : {})}} onClick={remove}>Remove</button>
+        </div>
+      )}
+      </>
+      )}
       {!isPost && format === 'phone' ? (
-        <PhoneStack sections={doc.sections} src={src} onMove={moveSection} />
+        <PhoneStack sections={doc.sections} src={src} onMove={moveSection} onSet={(key, f, v) => { if (!patch.disabled) patch.execute([{set: {[`sections[_key=="${key}"].${f}`]: v}}]) }} />
       ) : !layoutSpec && !preview ? (
         <div style={{display: 'flex', alignItems: 'center'}}>
-          <div style={{...label, width: 'auto'}}>{isPost ? 'Nothing in this post to lay out yet.' : 'Nothing on this page to lay out yet.'}</div>
+          <div style={{...label, width: 'auto'}} />
         </div>
       ) : !layout ? (
         <div style={{...label, width: 'auto'}}>This layout could not be read.</div>
       ) : (
       <>
-      <div data-controls style={{display: 'flex', flexWrap: 'wrap', rowGap: 4, alignItems: 'center', marginBottom: 8, position: 'sticky', top: 0, zIndex: 5, background: PAPER, padding: '4px 0'}}>
-        <button style={{...btn(zoom), marginRight: 16}} onClick={() => setZoom(!zoom)}>Zoom</button>
-        <button style={{...btn(lines), marginRight: 16}} onClick={() => setLines(!lines)}>Lines</button>
-        <button disabled={depth === 0} style={{...btn(false, depth === 0), marginRight: 16}} onClick={undo}>Undo</button>
-        <button style={btn(mode === 'boxes')} onClick={() => setMode('boxes')}>Boxes</button>
-        <button style={btn(mode === 'content')} onClick={() => { setMode('content'); setSelected(null) }}>Content</button>
-        {mode === 'content' && (
-          <div data-unpin {...(ghost?.over === 'unpin' ? {'data-drop': ''} : {})} style={{marginLeft: 16, border: `1px solid ${INK}`, padding: '2px 14px', font: '12px/18px sans-serif', color: INK, background: PAPER, outline: ghost?.over === 'unpin' ? `1px solid ${INK}` : undefined}}>Unpin</div>
-        )}
-        {mode === 'boxes' && (
-          <>
-            <button style={{...btn(false), marginLeft: 16}} onClick={() => add('text')}>+ Text</button>
-            <button style={btn(false)} onClick={() => add('image')}>+ Picture</button>
-            <button disabled={selected === null} style={btn(false, selected === null)} onClick={remove}>Delete</button>
-            <button style={{...btn(free), marginLeft: 16}} onClick={() => setFree(!free)}>Free</button>
-          </>
-        )}
-      </div>
       <div style={{overflowX: zoom ? 'auto' : 'visible', ...(preview ? {pointerEvents: 'none'} : {})}}>
       <div ref={type} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`}}>
         {lines && layout && (() => {
@@ -601,7 +775,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
               style={{...css(c.style), position: 'relative', minWidth: 0, cursor: mode === 'content' ? 'grab' : 'move', userSelect: 'none', touchAction: mode === 'boxes' && selected === c.index ? 'none' : undefined, outline: selected === c.index || (ghost && ghost.over === c.index) ? `1px solid ${INK}` : mode === 'boxes' ? `1px solid ${GREY}` : undefined, outlineOffset: -1}}
               {...(ghost && ghost.over === c.index ? {'data-drop': ''} : {})}
             >
-              <Content piece={c.piece} opening={c === firstText} src={src} set={c.set} />
+              <Content piece={c.piece} opening={c === firstText} src={src} set={c.set} cellIndex={c.index} />
               {isPinned(c) && <div data-pinned style={{position: 'absolute', left: 0, top: 0, width: 8, height: 8, background: INK, zIndex: 2}} />}
               {mode === 'content' && ( // top-left, on screen however far a zoomed layout is panned; black when pinned, over the pin mark
                 <div data-grip onPointerDown={(e) => { e.stopPropagation(); beginContent(e, c) }} style={{position: 'absolute', left: 0, top: 0, width: fingers ? 36 : 24, height: fingers ? 36 : 24, boxSizing: 'border-box', border: `1px solid ${INK}`, background: isPinned(c) ? INK : PAPER, color: isPinned(c) ? PAPER : INK, font: '14px/22px sans-serif', textAlign: 'center', touchAction: 'none', cursor: 'grab', zIndex: 3}}>≡</div>
@@ -643,5 +817,6 @@ export const PostLayoutView: UserViewComponent = (props) => {
       </>
       )}
     </div>
+    </EditContext.Provider>
   )
 }

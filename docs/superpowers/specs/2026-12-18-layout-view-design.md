@@ -70,3 +70,22 @@ touched. Posts saved with a layout before still open.
 3. **Typing in the box.** Default: Edit opens the block's editor beside the page. Typing straight into the box on the
    page would need a new text editor and I recommend against it.
 4. **Posts.** The Deal panel and the saved-layout picker go from the post view too, so posts match. Default: yes.
+
+## Built (2026-12-18)
+
+The Layout tab is on posts, case studies, pages and the home page, one component (`studio/components/PostLayoutView.tsx`).
+Decisions Chris made: Try another is dropped (Shuffle redeals, Keep holds a box); the phone follows the page builder's
+mobile rules and offers Move up, Move down and Looks (a media row's Arrangement and Edge to edge, nothing new stored);
+words are typed in the box on desktop and phone; the Deal panel and the saved-layout picker are gone from posts.
+
+- The bar: Shuffle, the grid (Gerstner, Six, Tufte), Lines (baseline and columns), Add a box (Text, Image, Video,
+  Mosaic), More (Undo, Zoom, Free, the Boxes and Content modes). A selected box offers Keep and Remove.
+- A page with content opens on a dealt layout that is shown, not saved, until Use this layout. A blank page opens on an
+  empty grid; Add a box saves it.
+- Adding a box adds the block and the box together, pinned; Remove takes both; Undo puts both back.
+- Typing: a second click on a paragraph of the selected box. Paragraphs carrying bold, italic or links are not typed
+  in here (the Page tab keeps them), so nothing is flattened.
+- Pictures: an empty picture box and the Mosaic upload in the box; a video box takes its address.
+- Rooms: Lines now draws the grid's columns as well as the baseline.
+- The pure parts are `src/lib/layout/pageBody.ts`; the site draws a page with a saved layout through
+  `SectionsOrLayout.astro`, and a page with none exactly as before.

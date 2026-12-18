@@ -173,20 +173,8 @@ check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).e
   check('deal: postTextChars counts visible characters only', L.postTextChars([blk('a', 'abc def'), blk('b', 'ab\u200Bcd'), img('x')]) === 11 && L.postTextChars(null) === 0)
 }
 
-// ---- the counts line ----
-{
-  const main = {_type: 'image', asset: {_type: 'reference', _ref: 'image-hdrabc-800x600-jpg'}}
-  const text1299 = [blk('a', words(1299))]
-  check('line: a header image is named', L.countsLine(L.withHeader(text1299, main, 'T')) === '1 picture (header image), 0 in the body, 1299 words', L.countsLine(L.withHeader(text1299, main, 'T')))
-  check('line: a header and body pictures', L.countsLine(L.withHeader([blk('a', words(431)), img('p'), img('q')], main, 'T')) === '3 pictures (header image, 2 in the body), 431 words', L.countsLine(L.withHeader([blk('a', words(431)), img('p'), img('q')], main, 'T')))
-  check('line: no header keeps the old wording', L.countsLine([blk('a', words(431)), img('p'), img('q'), emb('e')]) === '2 pictures, 1 video, 431 words', L.countsLine([blk('a', words(431)), img('p'), img('q'), emb('e')]))
-  check('line: a header and a video', L.countsLine(L.withHeader([blk('a', words(10)), emb('e')], main, 'T')) === '1 picture (header image), 0 in the body, 1 video, 10 words', L.countsLine(L.withHeader([blk('a', words(10)), emb('e')], main, 'T')))
-}
-
 // ---- the Deal panel's starting values ----
 {
-  check('panel: the stored default lattice is used when it exists', L.startLattice('rail', ['post', 'rail']) === 'rail')
-  check('panel: a stored lattice that is gone falls back to post', L.startLattice('gone', ['post', 'rail']) === 'post' && L.startLattice(null, ['post']) === 'post')
   const c = L.startCounts([...Array.from({length: 8}, (_, i) => blk('a' + i, words(144))), blk('z', words(147))])
   check('panel: starting counts follow the post (1299 words, no pictures)', c.inventory.text === 4 && c.inventory.image === 0 && c.inventory.video === 0 && c.amount === 'lots', JSON.stringify(c))
   const base = L.ensureIds(deal4(plain)[0].layout)
@@ -213,7 +201,6 @@ check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).e
 {
   const own = L.postInventory(plain).inventory
   const o = deal4(plain, {inventory: {head: 0, text: 1, image: 1, video: 0, sketches: 0}})
-  check('fix: a layout dealt with adjusted counts records the post\'s own counts, so no false "the post now has" note', o.every((c) => JSON.stringify(c.layout.forPost) === JSON.stringify(own) && L.countsChanged(c.layout, plain) === null), JSON.stringify(o[0].layout.forPost))
   const little = L.textCharsPerBox(plain, 2, 'little'), some = L.textCharsPerBox(plain, 2, L.postInventory(plain).amount), lots = L.textCharsPerBox(plain, 2, 'lots')
   check('fix: Text amount changes the box text length (Little < the post\'s own < Lots), the post\'s own is unchanged', little < some && some < lots && Math.abs(some - L.postTextChars(plain) / 2) < 1e-9, [little, some, lots].join(','))
 }

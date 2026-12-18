@@ -74,6 +74,12 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   check(`${name}: the arrow keys move the choice in a group, and the group is one tab stop`, (await gridOrSets.getByRole('radio', {name: /Sets: grid/}).getAttribute('aria-checked')) === 'true' && (await gridOrSets.locator('[role="radio"][tabindex="0"]').count()) === 1)
   check(`${name}: Shuffle all layouts is there`, (await bar.getByRole('button', {name: 'Shuffle all layouts'}).count()) === 1)
   if (!mobile) {
+    // Lines draws the grid's columns as well as the baseline, in the pages' own frame
+    await bar.getByRole('button', {name: 'Lines'}).click()
+    await page.waitForTimeout(500)
+    const bg = await page.evaluate(() => { for (const f of document.querySelectorAll('iframe')) { const fr = f.contentDocument?.querySelector('.room.lines .fr:not(.loud)'); if (fr) return getComputedStyle(fr).backgroundImage } return '' })
+    check('desktop: Lines draws columns and the baseline', (bg.match(/linear-gradient/g) ?? []).length >= 6 && /repeating-linear-gradient/.test(bg), `${(bg.match(/linear-gradient/g) ?? []).length} layers`)
+    await bar.getByRole('button', {name: 'Lines'}).click()
     check('desktop: the format chips, Lines and Wide pages are in the same bar', (await bar.getByRole('button', {name: '16:9'}).count()) === 1 && (await bar.getByRole('button', {name: 'Phone'}).count()) === 1 && (await bar.getByRole('button', {name: 'Lines'}).count()) === 1 && (await bar.getByRole('button', {name: /Wide pages|Show the form/}).count()) === 1)
   } else {
     check('phone: no sideways scroll', (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0)

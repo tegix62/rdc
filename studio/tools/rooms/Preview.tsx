@@ -10,7 +10,7 @@ import {renderPages, renderPhone, type Ctx} from '../../../src/lib/rooms/deck/re
 import type {Page, HandPage} from '../../../src/lib/rooms/deck/types'
 import type {BlockSpec} from '../../../src/lib/rooms/deck/blocks'
 import {moveHandBox, resizeHandBox, resizeHandCorner, overlaps} from '../../../src/lib/rooms/deck/hand'
-import {stretchWith, unstretchWith, type LatticeName} from '../../../src/lib/rooms/deck/grid'
+import {stretchWith, unstretchWith, LATTICES, M, type LatticeName} from '../../../src/lib/rooms/deck/grid'
 import roomCss from '../../../src/styles/room.css?raw'
 
 const TOKENS = `:root{--color-navy:#002885;--color-navy-dark:#001c5e;--color-white:#fff;--color-gray-light:#f4f4f4;--color-gray:#666;--color-border:#e5e5e5;--color-ink:#1a1a1a;
@@ -65,6 +65,8 @@ type Props = {
   pages: Page[]
   phone: boolean
   lines: boolean
+  /** the grid the pages are on: Lines draws its columns as well as the baseline */
+  lattice?: LatticeName
   /** resolves a room file path (e.g. /files/3) to something an <img> can show */
   blob: (path: string) => Promise<string>
   roomSlug: string
@@ -91,7 +93,15 @@ const RAIL = `.room-deck{padding-top:0!important}.room-deck .fr{cursor:pointer;m
 
 const typing = (t: EventTarget | null) => !!t && t instanceof Element && !!t.closest('input,textarea,select,[contenteditable="true"]')
 
-export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selected, onSelect, onPiece, only, onMovePage, compact, onAddAfter, phoneEdit}: Props) {
+/* Lines: the columns of the grid in use, solid, over the pages (a page is 62 units wide: the 58 of the grid and a margin of 2 each side). */
+function columnsCss(name: LatticeName | undefined): string {
+  const cols = LATTICES[name ?? 'six'].cols
+  const edges = [...new Set(cols.flatMap((c) => [M + c.s, M + c.s + c.w]))].sort((a, b) => a - b)
+  const line = (e: number) => `linear-gradient(to right,transparent calc(${e}*100%/62),#8fa5e6 calc(${e}*100%/62),#8fa5e6 calc(${e}*100%/62 + 1px),transparent calc(${e}*100%/62 + 1px))`
+  return `.lines .fr{background-image:${edges.map(line).join(',')},repeating-linear-gradient(to bottom,rgba(0,102,255,.28) 0 1px,transparent 1px calc(100cqw / 62 / 2))}`
+}
+
+export function Preview({ctx, pages, phone, lines, lattice, blob, roomSlug, edit, selected, onSelect, onPiece, only, onMovePage, compact, onAddAfter, phoneEdit}: Props) {
   const addRef = useRef(onAddAfter)
   addRef.current = onAddAfter
   const peRef = useRef<PhoneEdit | null | undefined>(phoneEdit)
@@ -197,7 +207,7 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
       )}
       <div style={{flex: 1, minWidth: 0}}>
         <DeckFrame data="preview" html={deckHtml!} lines={lines} blob={blob} roomSlug={roomSlug} width="100%" onKey={onKey} onPiece={onPiece}
-          css={`.room-deck .fr iframe{pointer-events:none}${sel ? `.room-deck .fr:not([data-key="${CSS.escape(sel.key)}"]){display:none}` : ''}`}
+          css={`.room-deck .fr iframe{pointer-events:none}${columnsCss(lattice)}${sel ? `.room-deck .fr:not([data-key="${CSS.escape(sel.key)}"]){display:none}` : ''}`}
           draw={(doc) => { if (edit && sel && edit.key === sel.key) drawHandles(doc, sel, editRef) }} />
       </div>
     </div>

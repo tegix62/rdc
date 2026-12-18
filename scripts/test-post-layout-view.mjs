@@ -166,7 +166,8 @@ await page.evaluate(() => { document.getElementById('app').style.width = '1100px
 await frame(); await frame()
 const patches = () => page.evaluate(() => (window.__patches ?? []).length)
 const resetTo = async (sp) => { await page.evaluate(() => { window.__patches = [] }); await render({_id: 'drafts.post1', body, layoutSpec: sp}); await frame(); await frame() }
-const saved = () => page.evaluate(() => JSON.parse(window.__patches[0][0].set.layoutSpec))
+const saved = () => page.evaluate(() => JSON.parse(window.__patches[0].map((o) => o.set?.layoutSpec).find(Boolean)))
+const more = async () => { if (!(await page.locator('[data-more-panel]').count())) { await page.locator('[data-more]').click(); await frame() } } // Zoom, Undo, Free and the modes are folded under More
 const centre = async (sel) => { const b = await page.locator(sel).boundingBox(); return {x: b.x + b.width / 2, y: b.y + b.height / 2} }
 const unitPx = (await page.locator('[data-grid]').boundingBox()).width / 52
 const lat = L.layoutLattice(layout)
@@ -229,11 +230,11 @@ check('and with its boxes as seen, edited as the tool edits them', sameBoxes(got
 
 /* Free lets a drop land off the lattice lines */
 await resetTo(spec)
-await page.getByRole('button', {name: 'Free', exact: true}).click()
+await more(); await page.getByRole('button', {name: 'Free', exact: true}).click()
 await drag(await centre(`[data-cell][data-index="${pic.index}"]`), 23, 17)
 const wantF = L.moveBox(base, lat, pic.index, 23 / unitPx, 17 / unitPx, {free: true})
 check('with Free on, the move is the unsnapped one', (await patches()) === 1 && sameBoxes((await saved()).boxes, JSON.parse(JSON.stringify(wantF.boxes))))
-await page.getByRole('button', {name: 'Free', exact: true}).click()
+await more(); await page.getByRole('button', {name: 'Free', exact: true}).click()
 
 /* text never overlaps text: a push into the other text box stops at the edge */
 await resetTo(spec)
@@ -242,35 +243,39 @@ const wantO = L.moveBox(base, lat, text.index, bigDx / unitPx, 0, {free: false})
 await drag(await centre(`[data-cell][data-index="${text.index}"]`), bigDx, 0)
 check('a big push goes as far as edit.ts lets it', sameBoxes(wantO, base) ? (await patches()) === 0 : (await patches()) === 1 && sameBoxes((await saved()).boxes, JSON.parse(JSON.stringify(wantO.boxes))))
 
-/* add and delete */
+/* add and remove: a box and the block it holds go together */
 await resetTo(spec)
 await page.keyboard.press('Escape') // the last drag left its box selected
 const count = (l, k) => l.boxes.filter((b) => b.kind === k).length
-check('Delete is disabled with nothing selected', await page.getByRole('button', {name: 'Delete', exact: true}).isDisabled())
-await page.getByRole('button', {name: '+ Picture', exact: true}).click(); await frame()
-check('+ Picture writes one patch', (await patches()) === 1)
+check('Remove is not offered with nothing selected', (await page.locator('[data-remove]').count()) === 0)
+await page.locator('[data-add]').click()
+await page.locator('[data-add-kind="image"]').click(); await frame()
+check('Add a box, image: one patch', (await patches()) === 1)
 const added = await saved()
-check('with one more picture box and the others as they were', count(added, 'image') === count(layout, 'image') + 1 && layout.boxes.every((b) => added.boxes.some((a) => sameBoxes(a, JSON.parse(JSON.stringify(b))))))
-check('and the count of pictures in the layout rises with it', added.inventory.image === layout.inventory.image + 1)
+check('with one more picture box and the others as they were', count(added, 'image') === count(layout, 'image') + 1 && layout.boxes.every((b) => added.boxes.some((a) => a.kind === b.kind && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h))) // ids are given so the new block can be pinned to its box
+check('and the post gets the block that fills it', await page.evaluate(() => { const ops = window.__patches[0]; const b = ops.map((o) => o.set?.body).find(Boolean); return Array.isArray(b) && b[b.length - 1]._type === 'mediaRowSection' }))
 await resetTo(spec)
-await page.getByRole('button', {name: '+ Text', exact: true}).click(); await frame()
-check('+ Text adds a text box', (await patches()) === 1 && count(await saved(), 'text') === count(layout, 'text') + 1)
+await page.locator('[data-add]').click()
+await page.locator('[data-add-kind="text"]').click(); await frame()
+check('Add a box, text: adds a text box and a paragraph', (await patches()) === 1 && count(await saved(), 'text') === count(layout, 'text') + 1 && await page.evaluate(() => window.__patches[0].map((o) => o.set?.body).find(Boolean).slice(-1)[0]._type === 'block'))
 await resetTo(spec)
 await page.mouse.click(...Object.values(await centre(`[data-cell][data-index="${pic.index}"]`)))
-check('Delete is enabled with a box selected', await page.getByRole('button', {name: 'Delete', exact: true}).isEnabled())
-await page.getByRole('button', {name: 'Delete', exact: true}).click(); await frame()
+page.once('dialog', (d) => d.accept())
+await page.locator('[data-remove]').click(); await frame()
 const dropped = await saved()
-check('Delete writes one patch with one box fewer', (await patches()) === 1 && dropped.boxes.length === layout.boxes.length - 1 && count(dropped, 'image') === count(layout, 'image') - 1)
+check('Remove writes one patch with one box fewer', (await patches()) === 1 && dropped.boxes.length === layout.boxes.length - 1 && count(dropped, 'image') === count(layout, 'image') - 1)
+check('and takes its picture off the post', await page.evaluate(() => { const b = window.__patches[0].map((o) => o.set?.body).find(Boolean); return Array.isArray(b) && !b.some((i) => i._key === 'i1') }))
 check('and the selection is cleared', (await page.locator('[data-selected]').count()) === 0)
 await resetTo(spec)
 await page.mouse.click(...Object.values(await centre(`[data-cell][data-index="${pic.index}"]`)))
+page.once('dialog', (d) => d.accept())
 await page.keyboard.press('Delete'); await frame()
 check('the Delete key does the same', (await patches()) === 1 && (await saved()).boxes.length === layout.boxes.length - 1)
 
 /* moving content: pins */
 const pointOn = async (sel) => centre(sel)
-const toContent = async () => { await page.getByRole('button', {name: 'Content', exact: true}).click(); await frame() }
-const toBoxes = async () => { await page.getByRole('button', {name: 'Boxes', exact: true}).click(); await frame() }
+const toContent = async () => { await more(); await page.getByRole('button', {name: 'Content', exact: true}).click(); await frame() }
+const toBoxes = async () => { await more(); await page.getByRole('button', {name: 'Boxes', exact: true}).click(); await frame() }
 const cellForKey = (l, key) => L.postCells(l, body).cells.find((c) => c.piece.items.some((i) => i._key === key))
 const withIds = L.ensureIds(L.bakeView(layout))
 const specIds = L.serializeLayout(withIds)
@@ -388,7 +393,7 @@ const gridW = async () => (await page.locator('[data-grid]').boundingBox()).widt
 const rowFits = await page.evaluate(() => { const r = document.querySelector('[data-controls]'); return [...r.children].every((c) => c.getBoundingClientRect().right <= r.getBoundingClientRect().right + 1) })
 check('on a phone every control is on screen (the row wraps)', rowFits)
 check('a phone-width pane opens zoomed', Math.round(await gridW()) === 780, `${await gridW()}`)
-await page.getByRole('button', {name: 'Zoom', exact: true}).click(); await frame(); await frame()
+await more(); await page.getByRole('button', {name: 'Zoom', exact: true}).click(); await frame(); await frame()
 check('Zoom off fits the pane', Math.round(await gridW()) === 390, `${await gridW()}`)
 await page.evaluate(() => { document.getElementById('app').style.width = '1100px' })
 await remount({_id: 'drafts.post1', body, layoutSpec: spec})
@@ -403,9 +408,9 @@ await remount({_id: 'drafts.post1', body, layoutSpec: spec})
 await frame(); await frame()
 const fitBox = await page.locator('[data-grid]').boundingBox()
 check('the whole layout fits the window', fitBox.y + fitBox.height <= 700 + 1 && fitBox.width < 1100, JSON.stringify(fitBox))
-await page.getByRole('button', {name: 'Zoom', exact: true}).click(); await frame(); await frame()
+await more(); await page.getByRole('button', {name: 'Zoom', exact: true}).click(); await frame(); await frame()
 check('Zoom shows it at the pane\'s width', Math.round((await page.locator('[data-grid]').boundingBox()).width) === 1100)
-await page.getByRole('button', {name: 'Zoom', exact: true}).click(); await frame(); await frame()
+await more(); await page.getByRole('button', {name: 'Zoom', exact: true}).click(); await frame(); await frame()
 await toBoxes()
 const fitBox2 = await page.locator('[data-grid]').boundingBox()
 const tc = cellOf(layout, 'text')

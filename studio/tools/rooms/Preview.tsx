@@ -509,11 +509,20 @@ function syncGrip(doc: Document, ref: {current: PhoneEdit | null | undefined}) {
       kids.forEach((k) => { k.style.transform = `translateY(${dy}px)` })
       g.style.transform = `translateY(${dy}px)`
     }
+    // what scrolls the page: the window on a phone, the Rooms pane on a desktop
+    const scroller = (() => {
+      for (let el = frame?.parentElement ?? null; el; el = el.parentElement) {
+        const o = win.parent.getComputedStyle(el).overflowY
+        if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight) return el
+      }
+      return null
+    })()
     const tick = setInterval(() => {
-      const h = win.parent.innerHeight
-      const dir = lastScreen < 110 ? -1 : lastScreen > h - 170 ? 1 : 0 // the top edge, or above the phone's bottom bar
+      const box = scroller ? scroller.getBoundingClientRect() : {top: 0, bottom: win.parent.innerHeight}
+      const bottomBar = scroller ? 0 : 60 // the phone's bottom bar
+      const dir = lastScreen < box.top + 110 ? -1 : lastScreen > box.bottom - 110 - bottomBar ? 1 : 0
       if (!dir || !moved) return
-      win.parent.scrollBy(0, dir * 14)
+      if (scroller) scroller.scrollBy(0, dir * 14); else win.parent.scrollBy(0, dir * 14)
       apply()
     }, 16)
     const move = (m: PointerEvent) => { lastScreen = (frame ? frame.getBoundingClientRect().top : 0) + m.clientY; apply() }

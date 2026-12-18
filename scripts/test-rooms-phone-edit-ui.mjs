@@ -118,6 +118,11 @@ for (const [name, viewport, mobile] of [['phone', {width: 390, height: 844}, tru
     await page.waitForTimeout(800)
     check('phone: Words on the tray opens the Content tab with that block open', (await page.locator('[data-phone-blocks] [data-row-open][data-type="cover"]').count()) === 1)
   }
+  if (!mobile) {
+    await page.locator('[data-phone-blockbar]').getByRole('button', {name: 'Words'}).click()
+    await page.waitForTimeout(800)
+    check('desktop: Words on the tray opens that block in the form beside the preview', (await page.locator('[data-composer] [data-block-id]').count()) > 0 && await page.evaluate(() => !!document.querySelector('[data-block-id="b1"]')))
+  }
   if (mobile) check('phone: no sideways scroll', (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0)
   await page.close()
 }

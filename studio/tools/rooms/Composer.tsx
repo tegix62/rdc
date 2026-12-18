@@ -660,7 +660,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           <PhoneBlockBar stickyBottom={narrow ? 72 : 0} name={blockLabel(selSpec)} canMove={selSpec.type !== 'cover'} canUp={phoneIds.slice(0, selAt).some((id) => blocks.find((b) => b.id === id)?.type !== 'cover')} canDown={selAt < phoneIds.length - 1}
             onUp={() => movePhone(phoneSel, phoneIds[selAt - 1], 'before')} onDown={() => movePhone(phoneSel, phoneIds[selAt + 1], 'after')}
             lookKind={selLookKind} look={selLookKind ? layout.phoneLooks?.[selLookKind] : undefined} browseOn={me.settings.inside === 'browse'}
-            onLook={(v) => selLookKind && steer(setPhoneLook(layout, selLookKind, v))} onWords={() => { setWordsFor(phoneSel); setPane('form') }} onDone={() => setPhoneSel(null)} />
+            onLook={(v) => selLookKind && steer(setPhoneLook(layout, selLookKind, v))} onWords={() => { if (narrow) { setWordsFor(phoneSel); setPane('form') } else focusBlock(phoneSel) }} onDone={() => setPhoneSel(null)} />
         )}
         {arrangeOn && edit && (
           <ArrangeSheet hand={edit.hand} blocks={blocks} lattice={lattice} name={name} selected={armIdx} onSelect={setArmSel} onChange={edit.onChange}

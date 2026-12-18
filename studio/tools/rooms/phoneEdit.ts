@@ -2,7 +2,7 @@
   Editing the phone's own layout by touching the Phone preview: which blocks are on the phone (in order), and moving one
   before or after another in the running order. Pure. The cover always stays first.
 */
-import type {BlockSpec} from '../../../src/lib/rooms/deck/blocks.ts'
+import {wordsOnCover, type BlockSpec} from '../../../src/lib/rooms/deck/blocks.ts'
 import type {Block} from '../../../src/lib/rooms/deck/types.ts'
 
 /** The ids of the blocks the phone shows, top to bottom (the end mark has none). */
@@ -19,5 +19,13 @@ export function moveRelative(blocks: BlockSpec[], id: string, targetId: string, 
   let at = rest.findIndex((b) => b.id === targetId) + (where === 'after' ? 1 : 0)
   const cover = rest.findIndex((b) => b.type === 'cover')
   if (cover >= 0 && at <= cover) at = cover + 1 // the cover stays on top
-  return [...rest.slice(0, at), moving, ...rest.slice(at)]
+  const out = [...rest.slice(0, at), moving, ...rest.slice(at)]
+  // the opening words ride the cover only while nothing but the cover, a video, files or questions comes before them: a move
+  // that would put a block in front of them (and so make them a block of their own) lands behind them instead
+  if (wordsOnCover(blocks) && !wordsOnCover(out)) {
+    const words = rest.findIndex((b) => b.type === 'words')
+    if (words < 0) return blocks
+    return [...rest.slice(0, words + 1), moving, ...rest.slice(words + 1)]
+  }
+  return out
 }

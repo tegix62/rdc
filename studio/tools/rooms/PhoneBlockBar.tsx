@@ -11,24 +11,26 @@ export type BarLookKind = 'cover' | 'set' | 'board' | 'next'
 const CHOICES: Record<BarLookKind, readonly string[]> = {cover: K.coverLooks, set: K.setLooks, board: K.boardLooks, next: K.nextLooks}
 const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
-export function PhoneBlockBar({name, canMove, canUp, canDown, onUp, onDown, lookKind, look, browseOn, onLook, onDone}: {
+export function PhoneBlockBar({stickyBottom, name, canMove, canUp, canDown, onUp, onDown, lookKind, look, browseOn, onLook, onDone}: {
+  /** how far above the foot of the screen it sticks: the phone's bottom bar is 72px, a desktop window has none */
+  stickyBottom: number
   name: string; canMove: boolean; canUp: boolean; canDown: boolean; onUp: () => void; onDown: () => void
   /** the blocks that have looks to choose; null for the rest */
   lookKind: BarLookKind | null; look: number | undefined; browseOn: boolean
   onLook: (look: number | null) => void; onDone: () => void
 }) {
   return (
-    <div data-phone-blockbar style={{background: COLOR.white, color: COLOR.ink, padding: 12, display: 'flex', flexDirection: 'column', gap: 10, borderTop: '1px solid ' + COLOR.ink, fontFamily: FONT.body}}>
+    <div data-phone-blockbar role="region" aria-label={name} style={{position: 'sticky', bottom: stickyBottom, zIndex: 3, background: COLOR.white, color: COLOR.ink, padding: 12, display: 'flex', flexDirection: 'column', gap: 10, borderTop: '1px solid ' + COLOR.ink, borderBottom: '1px solid ' + COLOR.ink, fontFamily: FONT.body}}>
       <style>{R_CSS}</style>
       <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
-        <b style={{flex: 1, fontFamily: FONT.head, fontSize: 17, overflowWrap: 'anywhere'}}>{name}</b>
+        <b role="heading" aria-level={2} style={{flex: 1, fontFamily: FONT.head, fontSize: 17, overflowWrap: 'anywhere'}}>{name}</b>
         <RButton variant="quiet" onClick={onDone} style={{minHeight: 44}}>{COPY.layout.done}</RButton>
       </div>
       {canMove ? (
         <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
-          <RButton disabled={!canUp} onClick={onUp} style={{minHeight: 44}}>{COPY.blocks.moveUp}</RButton>
-          <RButton disabled={!canDown} onClick={onDown} style={{minHeight: 44}}>{COPY.blocks.moveDown}</RButton>
-          <span style={{alignSelf: 'center', fontSize: 14}}>{COPY.looks.dragNote}</span>
+          <RButton disabledReason={canUp ? undefined : K.atTop} onClick={onUp} style={{minHeight: 44}}>{COPY.blocks.moveUp}</RButton>
+          <RButton disabledReason={canDown ? undefined : K.atBottom} onClick={onDown} style={{minHeight: 44}}>{COPY.blocks.moveDown}</RButton>
+          <span style={{alignSelf: 'center', fontSize: 14}}>{COPY.looks.dragNote} {K.orderNote}</span>
         </div>
       ) : (
         <p style={{margin: 0, fontSize: 14}}>{COPY.looks.coverStays}</p>

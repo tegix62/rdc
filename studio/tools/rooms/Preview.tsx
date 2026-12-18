@@ -91,6 +91,8 @@ const typing = (t: EventTarget | null) => !!t && t instanceof Element && !!t.clo
 export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selected, onSelect, onPiece, only, onMovePage, compact, phoneEdit}: Props) {
   const peRef = useRef<PhoneEdit | null | undefined>(phoneEdit)
   peRef.current = phoneEdit
+  // one function for the life of the frame: a new one each render made the frame redraw (and fetch every picture again) on every tap
+  const drawPhone = useCallback((doc: Document) => { if (peRef.current) wirePhoneEdit(doc, peRef) }, [])
   const editRef = useRef<HandEdit | null | undefined>(edit)
   editRef.current = edit
   const nav = useRef({selected, n: pages.length, onSelect})
@@ -117,8 +119,8 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
   const deckHtml = phone ? null : renderPages(pages, ctx, {inert: true})
   if (phone) {
     return <DeckFrame data="preview" html={`<div class="room-phone">${renderPhone(only == null ? ctx : {...ctx, updates: ctx.updates.filter((u) => u.number === only)})}</div>`} lines={lines} blob={blob} roomSlug={roomSlug} width={390}
-      css={phoneEdit?.selected ? `[data-bid="${CSS.escape(phoneEdit.selected)}"]>*{outline:3px solid #002885;outline-offset:-3px;touch-action:none}` : ''}
-      draw={(doc) => { if (peRef.current) wirePhoneEdit(doc, peRef) }} />
+      css={`[data-bid]{-webkit-touch-callout:none}[data-bid] *{-webkit-user-select:none;user-select:none}[data-bid] img{-webkit-user-drag:none;user-drag:none}[data-bid]>*{cursor:pointer}${phoneEdit?.selected ? `[data-bid="${CSS.escape(phoneEdit.selected)}"]>*{outline:3px solid #002885;outline-offset:-3px;touch-action:none}` : ''}`}
+      draw={drawPhone} />
   }
   return (
     <div style={{display: 'flex', gap: 12, alignItems: 'flex-start'}}>
@@ -219,7 +221,16 @@ function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, d
       img.removeAttribute('src')
       blob(src.slice(prefix.length)).then((u) => (img.src = u), () => {})
     }
-  }, [html, css, lines, ready, blob, roomSlug, draw])
+  }, [html, lines, ready, blob, roomSlug, draw]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the style changes without drawing the page again (choosing a block must not make every picture load afresh)
+  useEffect(() => {
+    const doc = frame.current?.contentDocument
+    if (!ready || !doc) return
+    let st = doc.getElementById('extra')
+    if (!st) { st = doc.createElement('style'); st.id = 'extra'; doc.head.appendChild(st) }
+    st.textContent = css
+  }, [css, ready])
 
   useEffect(() => {
     const doc = frame.current?.contentDocument
@@ -359,15 +370,26 @@ function wirePhoneEdit(doc: Document, ref: {current: PhoneEdit | null | undefine
     const rs = [...w.children].map((k) => k.getBoundingClientRect()).filter((r) => r.height > 0)
     return rs.length ? {top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom))} : {top: 0, bottom: 0}
   }
-  doc.addEventListener('click', (ev) => {
+  // iOS sends no click for a tap on text or a picture, so a tap is read from the finger itself: down and up in the same place, quickly
+  doc.addEventListener('click', (ev) => { if (wrap(ev.target)) ev.preventDefault() }, true) // a link or a button in the preview is not for pressing while editing
+  doc.addEventListener('dragstart', (ev) => { if (wrap(ev.target)) ev.preventDefault() }) // not the browser's own picture drag
+  doc.addEventListener('pointerdown', (ev) => {
     const pe = ref.current
     const w = wrap(ev.target)
     if (!pe || !w) return
-    ev.preventDefault() // a link or a button in the preview is not for pressing while editing
-    if (live.__dragged) { live.__dragged = false; return }
-    const id = w.dataset.bid!
-    pe.onSelect(pe.selected === id ? null : id)
-  }, true)
+    const x0 = ev.clientX, y0 = ev.clientY, t0 = Date.now(), id = w.dataset.bid!
+    const done = (u: PointerEvent) => {
+      doc.removeEventListener('pointerup', done)
+      doc.removeEventListener('pointercancel', gone)
+      if (live.__dragged) return
+      if (Math.hypot(u.clientX - x0, u.clientY - y0) > 10 || Date.now() - t0 > 600) return
+      const cur = ref.current
+      if (cur) cur.onSelect(cur.selected === id ? null : id)
+    }
+    const gone = () => { doc.removeEventListener('pointerup', done); doc.removeEventListener('pointercancel', gone) }
+    doc.addEventListener('pointerup', done)
+    doc.addEventListener('pointercancel', gone)
+  })
   doc.addEventListener('pointerdown', (ev) => {
     const pe = ref.current
     const w = wrap(ev.target)
@@ -391,7 +413,7 @@ function wirePhoneEdit(doc: Document, ref: {current: PhoneEdit | null | undefine
     const up = (u: PointerEvent) => {
       stop()
       if (!moved) return
-      live.__dragged = true // the click that follows a drag is not a tap
+      live.__dragged = true // the pointerup that ends a drag is not a tap
       setTimeout(() => { live.__dragged = false }, 0)
       // the drop spot: before the first other block whose middle is below the finger, else after the last
       const others = [...doc.querySelectorAll<HTMLElement>('[data-bid]')].filter((o) => o !== w).map((o) => ({id: o.dataset.bid!, ...span(o)}))

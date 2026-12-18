@@ -129,6 +129,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const [armSel, setArmSel] = useState(0)
   // the block selected in the Phone preview
   const [phoneSel, setPhoneSel] = useState<string | null>(null)
+  const listSaving = useRef(false)
   // a wide window has no Arrange panel: close it, so rotating back does not bring it back by itself
   useEffect(() => { if (!narrow) setArmClosed(false) }, [narrow])
   const [wide, setWide] = useState(false)
@@ -486,7 +487,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   // the box the Arrange panel has selected, kept inside the page's boxes (a block may be removed or the page may change under it)
   const armIdx = Math.min(armSel, Math.max(0, ((curHand ?? dealtHand)?.boxes.length ?? 1) - 1))
   // an update from before running orders needs its list saved before a page can be edited: for a draft that happens as soon as the pages are shown on a phone (a sent update keeps its Arrange button, so just viewing never makes it "changed")
-  const saveListIfDraft = () => { if (!listSaved && !published) void commit({blocks}) }
+  const saveListIfDraft = () => { if (listSaved || published || listSaving.current) return; listSaving.current = true; void commit({blocks}).finally(() => { listSaving.current = false }) }
   const edit: HandEdit | null = cur && curHand ? {key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
     : cur && dealtHand ? {key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => { const key = newHandKey(layout, rand); steer(setHandPage(takeOverPage(layout, key, dealtHand), key, h)) }}
     : null
@@ -604,10 +605,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Box>
         )}
         <Box padding={2}>
-        <Preview phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone || fmt !== 'wide' ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} />
+        <Preview phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone || fmt !== 'wide' ? null : edit} selected={at} onSelect={(i) => { setSel(i); if (narrow && fmt === 'wide') saveListIfDraft(); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} />
         </Box>
         {phone && phoneSel && selSpec && selAt >= 0 && (
-          <PhoneBlockBar name={blockLabel(selSpec)} canMove={selSpec.type !== 'cover'} canUp={selAt > 1} canDown={selAt < phoneIds.length - 1}
+          <PhoneBlockBar stickyBottom={narrow ? 72 : 0} name={blockLabel(selSpec)} canMove={selSpec.type !== 'cover'} canUp={phoneIds.slice(0, selAt).some((id) => blocks.find((b) => b.id === id)?.type !== 'cover')} canDown={selAt < phoneIds.length - 1}
             onUp={() => movePhone(phoneSel, phoneIds[selAt - 1], 'before')} onDown={() => movePhone(phoneSel, phoneIds[selAt + 1], 'after')}
             lookKind={selLookKind} look={selLookKind ? layout.phoneLooks?.[selLookKind] : undefined} browseOn={me.settings.inside === 'browse'}
             onLook={(v) => selLookKind && steer(setPhoneLook(layout, selLookKind, v))} onDone={() => setPhoneSel(null)} />

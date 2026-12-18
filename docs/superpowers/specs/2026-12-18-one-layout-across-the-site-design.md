@@ -190,6 +190,11 @@ Each step ships alone and leaves the live site unchanged until Chris uses it:
 3. The home page renders its sections between band and closing, with the fallback.
 4. The Layout view with no handoffs (see above) on case studies, pages and the home page, replacing the post Layout
    view's Deal panel and layout picker, and on posts too so they match. Lines shows baseline and columns.
+   **This step is new, not a tweak** (Chris, 18 Dec). The post Layout tab is underdeveloped and Rooms is
+   overdeveloped and tangled into its screens; what he wants is neither: a blank-page editor you build on by
+   clicking. It takes the post Layout view's easy feel, the Rooms parts that are about editing (the quick plus,
+   Trade places, touch dragging, sets), and adds starting blank. It needs its own short design with mockups
+   before any plan. Steps 1 to 3 do not depend on it.
 
 ## Left to the builder
 

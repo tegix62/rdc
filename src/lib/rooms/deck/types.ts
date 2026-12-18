@@ -115,4 +115,5 @@ export type Page = {
 
 export type BlockKind = 'cover' | 'words' | 'note' | 'video' | 'set' | 'quote' | 'media' | 'questions' | 'asked' | 'agreed' | 'progress' | 'next' | 'files' | 'ask' | 'end';
 /** variant: cover bit 1 = ink, bit 2 = phase as title; video 1 = beside its caption; set 1 = cluster; media 1 = side by side; next 1 = ink. */
-export type Block = {kind: BlockKind; variant: number; ref?: string};
+/** `id`: the block of the running order this is (set when the update has a list), so the Studio can mark it for editing */
+export type Block = {kind: BlockKind; variant: number; ref?: string; id?: string};

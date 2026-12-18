@@ -29,6 +29,8 @@ export type Ctx = {
   canWrite: boolean;
   base: string; // the room's address, e.g. /for/halfmoon
   forms?: {referral: 'closed' | 'open' | 'sent'; feedback: 'closed' | 'open' | 'sent'};
+  /** the Studio preview of the phone marks each block with its id, so a block can be touched and moved (the client room never sets this) */
+  tagBlocks?: boolean;
 };
 
 // ---- small helpers --------------------------------------------------------------
@@ -396,6 +398,7 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
   const asPhase = !!blocks[0] && (blocks[0].variant & 2) === 2;
   let h = `<section class="prep" id="u${u.number}">`;
   for (const b of blocks) {
+    const mark = h.length;
     switch (b.kind) {
       case 'cover': {
         const title = asPhase ? u.phase : ctx.room.company;
@@ -455,6 +458,8 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
         h += `<p class="pend">${L(ctx, 'endOf', {n: u.number})}</p>`;
         break;
     }
+    // the Studio preview wraps a block in a box that takes no space, so it can be found, outlined and moved
+    if (ctx.tagBlocks && b.id && h.length > mark) h = h.slice(0, mark) + `<div class="pb" data-bid="${esc(b.id)}" style="display:contents">` + h.slice(mark) + '</div>';
   }
   return h + '</section>';
 }

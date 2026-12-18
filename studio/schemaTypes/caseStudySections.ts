@@ -8,6 +8,7 @@ import {MediaRowInput} from '../components/rowEditor/MediaRowInput'
 import {RowPreview} from '../components/rowEditor/RowThumb'
 import {RowItemInput} from '../components/rowEditor/RowItemInput'
 import {videoPreviewMedia} from '../components/rowEditor/VideoStillMedia'
+import {BlockLinePreview} from '../components/BlockLinePreview'
 import {HiddenItemsField} from '../components/rowEditor/HiddenItemsField'
 
 /*
@@ -75,6 +76,7 @@ const describe = (
 
 export const statCalloutSection = defineType({
   name: 'statCalloutSection',
+  components: {preview: BlockLinePreview as any},
   title: 'Stat Callout',
   type: 'object',
   description: 'A short services/checklist list paired with one big stat, e.g. "+22% Increase in Yearly Revenue".',
@@ -103,6 +105,7 @@ export const statCalloutSection = defineType({
 
 export const textSection = defineType({
   name: 'textSection',
+  components: {preview: BlockLinePreview as any},
   title: 'Text',
   type: 'object',
   description: 'A heading and/or a paragraph of rich text, no image - for Challenge/Strategy/testimonial-style blocks.',
@@ -149,6 +152,7 @@ export const achievementsSection = defineType({
 
 export const videoHeroSection = defineType({
   name: 'videoHeroSection',
+  components: {preview: BlockLinePreview as any},
   title: 'Video Hero (full-bleed, can autoplay)',
   type: 'object',
   description:
@@ -188,6 +192,7 @@ export const videoHeroSection = defineType({
 */
 export const aestheticRangeSection = defineType({
   name: 'aestheticRangeSection',
+  components: {preview: BlockLinePreview as any},
   title: 'Aesthetic Range (icon tray)',
   type: 'object',
   fields: [
@@ -608,6 +613,7 @@ const gridWords = defineType({
 })
 export const gridSection = defineType({
   name: 'gridSection',
+  components: {preview: BlockLinePreview as any},
   title: 'Grid (pictures and words, sized)',
   type: 'object',
   fields: [
@@ -688,6 +694,7 @@ export const gatherSection = defineType({
 */
 export const layoutSection = defineType({
   name: 'layoutSection',
+  components: {preview: BlockLinePreview as any},
   title: 'Layout (text and pictures on a saved layout)',
   type: 'object',
   fields: [

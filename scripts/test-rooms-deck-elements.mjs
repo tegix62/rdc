@@ -52,4 +52,24 @@ const t2 = addTextTo(tp.find((p) => p.hand === t.key), tp, t.blocks, t.layout, '
 check('add text twice: a second note on the same hand page, same key', !t2 || (t2.key === t.key && t2.layout.hand[t.key].boxes.length === t.layout.hand[t.key].boxes.length + 1))
 check('add text: the cover takes none', addTextTo(pages[0], pages, ORDER, L, 'six', rand) === null)
 
+// Removing a note block must not strand the pages around it (pre-existing removeBlock left dangling anchors)
+{
+  const {withoutBlock} = await import('../src/lib/rooms/deck/elements.ts')
+  // page A after the sketches page, page B after A: remove A's note
+  const A = addPageAfter(mid, ORDER, L, rand)
+  const pA = pagesOf(A.blocks, A.layout)
+  const B = addPageAfter(pA.find((p) => p.hand === A.key), A.blocks, A.layout, rand)
+  const before = pagesOf(B.blocks, B.layout).map((p) => p.hand ?? p.key)
+  const r = withoutBlock(B.blocks, B.layout, A.noteId)
+  const after = pagesOf(r.blocks, r.layout).map((p) => p.hand ?? p.key)
+  check('removing a page\'s note drops that page, and the page after it keeps its place', after.join() === before.filter((k) => k !== A.key).join(), before.join() + ' -> ' + after.join())
+  check('the emptied hand page is gone from the layout (it would count toward the 12)', !(A.key in (r.layout.hand ?? {})))
+  check('no hand page points at a block that is gone', Object.values(r.layout.hand ?? {}).every((h) => h.after == null || r.blocks.some((b) => b.id === h.after)))
+  // removing a block that only anchors: a hand page after the cover's neighbour
+  const t = addTextTo(mid, pages, ORDER, L, 'six', rand)
+  const wid = ORDER.find((b) => b.type === 'words').id
+  const r2 = withoutBlock(t.blocks, t.layout, wid)
+  check('removing any block leaves no dangling anchor or box', Object.values(r2.layout.hand ?? {}).every((h) => (h.after == null || r2.blocks.some((b) => b.id === h.after)) && h.boxes.every((x) => r2.blocks.some((b) => b.id === x.block))))
+}
+
 done()

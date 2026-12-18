@@ -69,3 +69,23 @@ export function addTextTo(page: Page, pages: Page[], blocks: BlockSpec[], layout
   if (next === h) return null;
   return {blocks: n.blocks, layout: setHandPage(base, key, next), noteId: n.id, key};
 }
+
+/**
+  The running order and layout with one block taken out, and nothing left pointing at it: a hand page that followed the
+  block follows the block before it, a box that held it goes, and a hand page left with no box goes too (it would
+  otherwise count toward the limit and sit unseen).
+*/
+export function withoutBlock(blocks: BlockSpec[], layout: Layout, id: string): {blocks: BlockSpec[]; layout: Layout} {
+  const i = blocks.findIndex((b) => b.id === id);
+  if (i < 0) return {blocks, layout};
+  const prev = i > 0 ? blocks[i - 1].id : null;
+  const next = blocks.filter((b) => b.id !== id);
+  if (!layout.hand) return {blocks: next, layout};
+  const hand: Record<string, HandPage> = {};
+  for (const [k, h] of Object.entries(layout.hand)) {
+    const boxes = h.boxes.filter((b) => b.block !== id);
+    if (!boxes.length) continue;
+    hand[k] = {...h, boxes, after: h.after === id ? prev : h.after};
+  }
+  return {blocks: next, layout: {...layout, hand}};
+}

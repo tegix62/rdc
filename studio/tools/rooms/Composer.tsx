@@ -29,7 +29,7 @@ import {BlockList} from './BlockList'
 import {PhoneBlockList} from './PhoneBlockList'
 import {BrowseHint} from './BrowseHint'
 import {PhonePageBar} from './PhonePageBar'
-import {addPageAfter, addTextTo, type Added} from '../../../src/lib/rooms/deck/elements'
+import {addPageAfter, addTextTo, withoutBlock, type Added} from '../../../src/lib/rooms/deck/elements'
 import {PhoneLooks, type LookKind} from './PhoneLooks'
 import {LayoutBar} from './LayoutBar'
 import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
@@ -257,7 +257,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     const n = holds(b, me, ctx.room)
     const what = b.type === 'note' ? 'This note’s words are deleted with it.' : n ? `${summary(b, me, ctx.room) || BLOCK_NAME[b.type]} will not be shown to the client.` : ''
     if (what && !confirmed && !(await sure(`Remove “${BLOCK_NAME[b.type]}”? ${what}`, 'Remove'))) return
-    setBlocks(blocks.filter((x) => x.id !== b.id))
+    // hand pages that followed it or held it are re-pointed, so none jumps to the front or lingers empty
+    const r = withoutBlock(blocks, layout, b.id)
+    commit(r.layout === layout ? {blocks: r.blocks} : {blocks: r.blocks, layout: r.layout})
     if (open === b.id) setOpen(null)
   }
 

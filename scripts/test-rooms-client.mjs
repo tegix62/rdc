@@ -257,6 +257,8 @@ check('download name: valid as a header value', (() => { try { new Headers({'Con
   check('with a pick it answers the numbers sent', ok.status === 200 && JSON.stringify(okBody.sent) === JSON.stringify([it.number]), JSON.stringify(okBody))
   check('and emails Chris once, saying whose picks and which', emails.length === 1 && /Sam sent their picks/.test(emails[0].subject) && JSON.stringify(emails[0]).includes(`#${it.number}`), JSON.stringify(emails.map((x) => x.subject)))
   check('and keeps a note of the picks for Chris', (await S.listNotes(db, R.id)).some((n) => /Picks:/.test(n.body)))
+  const withNote = await call('/for/send-picks-co/send-picks', {cookie: ck, method: 'POST', body: {itemNumbers: [it.number], notes: {[it.number]: '  love   the\nlettering  ', 999: 'stray'}}})
+  check('a short note on a pick rides along in the note for Chris, tidied, and stray numbers are ignored', withNote.status === 200 && (await S.listNotes(db, R.id)).some((n) => n.body === `Picks: #${it.number} (love the lettering)`))
   const pv = await S.previewToken(db, R.id, now)
   const e = await call(`/for/send-picks-co?k=${pv}`)
   const c = e.headers.get('set-cookie')?.split(';')[0]

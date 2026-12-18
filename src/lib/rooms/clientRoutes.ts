@@ -375,7 +375,13 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
     if (!nums.length) return json(400, {error: 'Pick a sketch first.'});
     // kept as a note too: Chris has the record in What they said, and the hourly limit on writes covers a forwarded link pressing Send again and again
     const current = (await S.listPhases(db, room.id)).find((p) => p.status === 'current');
-    await S.addNote(db, room.id, {kind: 'note', source: 'page', body: `Picks: ${nums.map((n) => `#${n}`).join(', ')}`, authorPersonId: person.id, itemNumbers: nums, phaseId: current?.id}, now);
+    // a short note per pick may ride along: "Picks: #9 (love the lettering), #14"
+    const said = body.notes && typeof body.notes === 'object' ? (body.notes as Record<string, unknown>) : {};
+    const line = (n: number) => {
+      const t = typeof said[n] === 'string' ? (said[n] as string).replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+      return t ? `#${n} (${t})` : `#${n}`;
+    };
+    await S.addNote(db, room.id, {kind: 'note', source: 'page', body: `Picks: ${nums.map(line).join(', ')}`, authorPersonId: person.id, itemNumbers: nums, phaseId: current?.id}, now);
     notify({type: 'picks', itemNumbers: nums});
     return json(200, {sent: nums});
   }

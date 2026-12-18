@@ -18,3 +18,15 @@ Short rules that are easy to get wrong:
 - Look: two fonts (Inter Tight, Gothic A1), navy/ink/white/light gray plus one alert red,
   square corners, no transparency, no gray text, no dots in copy.
 - Do not merge, deploy or open PRs unless Chris asks.
+
+## One layout across the site
+
+Read `docs/superpowers/specs/2026-12-18-one-layout-across-the-site-design.md` before layout work on pages, posts or Rooms.
+
+- Layout work that is not about fitting a screen goes in the shared layout code (`src/lib/layout`), never only in a
+  Rooms or post folder. Shared features are switched on for pages or rooms only when Chris asks.
+- Before committing layout work run the goldens (`node scripts/test-goldens.mjs`); both room and layout cases must
+  stay identical.
+- Use Chris's words, not new names. Pictures and text (code: `sections[]`, `mediaRowSection`); the layout; the
+  grids Gerstner, Six, Tufte, Room (code ids `mobile`, `six`, `rail`, `room`; never say lattice or Rail to Chris);
+  Shuffle, Try another, Keep, Arrange by hand; Mosaic block; Edge to edge; the Layout view.

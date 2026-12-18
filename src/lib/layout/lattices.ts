@@ -72,7 +72,7 @@ export const LATTICES: Record<string, Lattice> = {
     layers: sixLayers, ...fromLayers(sixLayers),
   },
   rail: {
-    id: 'rail', name: 'Rail', unitPx: 10, widthUnits: 58, headerUnits: 10, squareUnits: null,
+    id: 'rail', name: 'Tufte', unitPx: 10, widthUnits: 58, headerUnits: 10, squareUnits: null,
     layers: [{count: railWidths.length, colUnits: 8, gapUnits: 2, tracks: railWidths}],
     starts: rail.starts, ends: rail.ends,
   },

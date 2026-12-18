@@ -92,7 +92,7 @@ export const COPY = {
     grid: 'Grid',
     sets: 'Sets',
     gridSix: 'Grid: six columns',
-    gridRail: 'Grid: rail',
+    gridRail: 'Grid: Tufte',
     gridGerstner: 'Grid: Gerstner',
     gridRoom: 'Grid: room',
     setsDealt: 'Sets: dealt',

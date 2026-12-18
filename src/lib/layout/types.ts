@@ -3,7 +3,7 @@ import type {ScreenFormat} from './formats'
 export type Kind = 'head' | 'text' | 'image' | 'video' | 'sketches'
 export interface Inventory { head: number; text: number; image: number; video: number; sketches: number } // sketches = number of tiles
 export type TextAmount = 'little' | 'some' | 'lots'
-export interface ColumnLayer { count: number; colUnits: number; gapUnits: number; tracks?: number[] } // tracks: unequal widths (Rail); colUnits is then the usual track
+export interface ColumnLayer { count: number; colUnits: number; gapUnits: number; tracks?: number[] } // tracks: unequal widths (Tufte); colUnits is then the usual track
 /** A lattice Chris builds: layers of columns across the width, no squares. Saved as data; `buildLattice` makes the working lattice. */
 export interface LatticeSpec {
   id: string; name: string; unitPx: number; widthUnits: number; headerUnits: number

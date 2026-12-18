@@ -48,7 +48,7 @@ const fonts = `
 @font-face{font-family:'Gothic A1';font-weight:700;src:url(http://fonts.local/g/gothic-a1-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:'Inter Tight Variable';font-weight:100 900;src:url(http://fonts.local/i/inter-tight-latin-wght-normal.woff2) format('woff2')}`
 
-/* a post: words of real length, a heading mid-box, a list, pictures, on Rail */
+/* a post: words of real length, a heading mid-box, a list, pictures, on Tufte */
 const words = (n, seed) => Array.from({length: n}, (_, i) => ['the', 'grid', 'holds', 'Hamburg', 'columns', 'measure', 'of', 'a', 'typographic', 'page', 'and', 'its', 'baseline', 'reads'][(i * 7 + seed) % 14]).join(' ')
 const block = (k, text, style = 'normal', extra = {}) => ({_type: 'block', _key: k, style, markDefs: [], ...extra, children: [{_type: 'span', _key: k + 's', text, marks: []}]})
 const img = (k) => ({_type: 'image', _key: k, asset: {_type: 'reference', _ref: `image-${k}a1-800x600-jpg`}})

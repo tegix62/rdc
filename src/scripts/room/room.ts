@@ -9,7 +9,7 @@
 */
 import {composeRoom, tilesFor} from '../../lib/rooms/deck/compose.ts';
 import {watchRoomBaselines, fitRoomBaselines} from '../../lib/rooms/deck/baseline.ts';
-import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, renderEarlier, renderBrowseBar, waitingCount, type Ctx} from '../../lib/rooms/deck/render.ts';
+import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, renderEarlier, renderBrowseBar, renderPicksBar, waitingCount, type Ctx} from '../../lib/rooms/deck/render.ts';
 import type {DeckRoom, DeckUpdate, Page, Tile} from '../../lib/rooms/deck/types.ts';
 import {DEFAULT_LABELS, fillLabel} from '../../lib/rooms/deckData.ts';
 import {toDeckRoom, type View} from '../../lib/rooms/deck/fromView.ts';
@@ -37,6 +37,13 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   let updates: DeckUpdate[] = [];
   let pages: Page[] = [];
   let picks = new Set<number>();
+  // a short note per picked sketch: kept on this device (so a reload keeps it) and sent with Send my picks
+  const notesKey = `room-pick-notes:${base}`;
+  const pickNotes = new Map<number, string>();
+  try { for (const [k, v] of Object.entries(JSON.parse(sessionStorage.getItem(notesKey) || '{}'))) if (typeof v === 'string') pickNotes.set(Number(k), v); } catch { /* no saved notes */ }
+  const saveNotes = () => { try { sessionStorage.setItem(notesKey, JSON.stringify(Object.fromEntries(pickNotes))); } catch { /* private mode: notes live until the page closes */ } };
+  // where the page was scrolled before a layer opened: rebuilding the page must never move the reader
+  let keepY = 0;
   let answers = new Map<number, 'yes' | 'no' | null>();
   let forms: NonNullable<Ctx['forms']> = {referral: 'closed', feedback: 'closed'};
   let viewer: {tiles: Tile[]; at: number; back: string} | null = null; // back: the tile to refocus
@@ -100,6 +107,7 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     room: room!,
     updates,
     picks,
+    pickNotes,
     answers,
     canWrite: !!view?.canWrite && room?.status === 'active',
     base,
@@ -112,20 +120,30 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     if (want !== format) { format = want; pages = composeRoom(room, updates, format); }
     const c = ctx();
     const phone = phoneQ.matches;
+    const html = document.documentElement;
+    // a layer open on top (viewer, sheet, menu) freezes the page; remember where the reader was, and put them back after every rebuild
+    const y = html.classList.contains('room-locked') ? keepY : scrollY;
+    keepY = y;
     let h: string;
     const n = current();
     if (!updates.length) h = '<div class="room-deadend">Nothing to look at yet. Chris will text you when the first round is up.</div>';
     else
       h = (phone ? `<div class="room-phone">${renderPhone({...c, updates: updates.filter((u) => u.number === n)})}</div>` : `<div class="room-deck">${renderPages(pages.filter((p) => p.update === n), c)}</div>`) +
         renderEarlier(updates, n, c);
-    h += renderBrowseBar(c, updates.find((u) => u.number === n), browseUi);
+    const shownUpdate = updates.find((u) => u.number === n);
+    // Browse: ranges and Go to sketch sit in the flow above the sketches; the slim picks line is pinned to the foot
+    h = renderBrowseBar(c, shownUpdate, browseUi) + h + renderPicksBar(c, shownUpdate, browseUi);
     if (viewer) h += renderViewer(viewer.tiles, viewer.at, c, phone);
     else if (overlay === 'sheet') h += renderSheet(pages.filter((p) => p.update === n), c);
     else if (overlay === 'menu') h += renderMenu(c);
+    // the page is rebuilt from scratch: hold its height for a moment so the browser cannot clamp the scroll position to the top
+    root.style.minHeight = `${root.offsetHeight}px`;
     root.innerHTML = h;
     if (browseUi.found) root.querySelector(`[data-tile="${CSS.escape(browseUi.found)}"]`)?.classList.add('found');
     fitRoomBaselines(root);
-    document.documentElement.classList.toggle('room-locked', !!(viewer || overlay));
+    html.classList.toggle('room-locked', !!(viewer || overlay));
+    if (Math.abs(scrollY - y) > 1) window.scrollTo({top: y, behavior: 'instant'});
+    requestAnimationFrame(() => requestAnimationFrame(() => { root.style.minHeight = ''; }));
     if (viewer || overlay) (root.querySelector('.room-viewer [data-close], .room-sheet [data-close], .room-menu [data-close]') as HTMLElement | null)?.focus();
   }
 
@@ -160,7 +178,7 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   async function togglePick(n: number) {
     try {
       const r = await post('picks', {number: n});
-      r.picked ? picks.add(n) : picks.delete(n);
+      r.picked ? picks.add(n) : (picks.delete(n), pickNotes.delete(n), saveNotes());
       browseUi.sent = false;
       render();
     } catch (err) {
@@ -196,7 +214,9 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     render();
     try {
       const nums = (root.querySelector<HTMLElement>('[data-send-picks]')?.dataset.picks ?? '').split(',').filter(Boolean).map(Number);
-      await post('send-picks', {itemNumbers: nums});
+      const notes: Record<string, string> = {};
+      for (const n of nums) { const t = pickNotes.get(n)?.trim(); if (t) notes[n] = t; }
+      await post('send-picks', {itemNumbers: nums, notes});
       browseUi.sent = true;
     } catch (err) {
       toast((err as Error).message);
@@ -236,10 +256,19 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     goToSketch(String(new FormData(form).get('n') ?? ''));
   });
 
+  root.addEventListener('input', (e) => {
+    const f = e.target as HTMLInputElement;
+    if (f.dataset?.pickNote === undefined) return;
+    const t = f.value.slice(0, 200);
+    t.trim() ? pickNotes.set(Number(f.dataset.pickNote), t) : pickNotes.delete(Number(f.dataset.pickNote));
+    browseUi.sent = false;
+    saveNotes();
+  });
+
   root.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest('button, [data-goto]') as HTMLElement | null;
     if (!t) {
-      if ((e.target as HTMLElement).classList.contains('vstage')) closeLayer();
+      if ((e.target as HTMLElement).closest('[data-close-stage]')) closeLayer();
       return;
     }
     const ds = t.dataset;
@@ -302,7 +331,7 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && (viewer || overlay)) closeLayer();
-    if (viewer && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+    if (viewer && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !(e.target as HTMLElement).closest?.('input, textarea')) {
       e.preventDefault();
       const at = viewer.at + (e.key === 'ArrowRight' ? 1 : -1);
       if (at >= 0 && at < viewer.tiles.length) {

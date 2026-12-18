@@ -23,6 +23,8 @@ export type Ctx = {
   room: DeckRoom;
   updates: DeckUpdate[]; // published, oldest first
   picks: Set<number>;
+  /** a short note per picked sketch, kept on the client's device until Send my picks */
+  pickNotes?: Map<number, string>;
   answers: Map<number, 'yes' | 'no' | null>; // this viewer's answers since load; wins over the stored one
   canWrite: boolean;
   base: string; // the room's address, e.g. /for/halfmoon
@@ -468,19 +470,25 @@ export function renderPhone(ctx: Ctx): string {
 
 // ---- overlays ----------------------------------------------------------------------------
 
-/** The Browse bar of a big set: its ranges, Go to sketch and the picks tray. '' unless this update's set is Browse. State (a message, sent) lives in the page script. */
+/** The Browse navigation of a big set: its ranges and Go to sketch. In the page flow, not pinned to the screen. '' unless this update's set is Browse. */
 export function renderBrowseBar(ctx: Ctx, u: DeckUpdate | undefined, ui: {msg: string; sent: boolean; sending: boolean}): string {
   if (!u || u.settings.inside !== 'browse') return '';
   const tiles = tilesFor(u, ctx.room).filter((t) => t.source === 'item');
   if (!tiles.length) return '';
   const ranges = browseRanges(tiles.map((t) => t.number));
-  const mine = tiles.map((t) => t.number).filter((n) => ctx.picks.has(n));
-  const none = mine.length === 0;
   return `<div class="browse-bar" data-browse-bar data-update="${u.number}">
 <nav class="browse-strip" data-browse-strip>${ranges.map((r) => `<button type="button" data-range-from="${r.from}">${rangeText(r)}</button>`).join('')}</nav>
 <form class="browse-go" data-bgo-form><label>${L(ctx, 'goToSketch')} <input name="n" data-bgo-input inputmode="numeric" autocomplete="off" aria-label="${L(ctx, 'goToSketch')}"></label><button type="submit" data-bgo>${L(ctx, 'go')}</button><span class="browse-msg" data-bgo-msg role="status">${ui.msg ? esc(ui.msg) : ''}</span></form>
-<div class="browse-tray" data-picks-tray><b>${L(ctx, 'yourPicks')}</b><span class="browse-picks">${none ? '' : mine.map((n) => `<span>${n}</span>`).join('')}</span>${ctx.canWrite && ctx.room.status === 'active' ? `<button type="button" data-send-picks data-picks="${mine.join(',')}" class="btn on"${none || ui.sending || ui.sent ? ' disabled' : ''}>${ui.sent && !none ? L(ctx, 'picksSent') : L(ctx, 'sendPicks')}</button>` : ''}</div>
 </div>`;
+}
+
+/** One slim line pinned to the foot of the screen: what this person has picked so far, and Send. '' until something is picked. */
+export function renderPicksBar(ctx: Ctx, u: DeckUpdate | undefined, ui: {sent: boolean; sending: boolean}): string {
+  if (!u || u.settings.inside !== 'browse') return '';
+  const mine = tilesFor(u, ctx.room).filter((t) => t.source === 'item').map((t) => t.number).filter((n) => ctx.picks.has(n));
+  if (!mine.length) return '';
+  const send = ctx.canWrite && ctx.room.status === 'active' ? `<button type="button" data-send-picks data-picks="${mine.join(',')}" class="btn on"${ui.sending || ui.sent ? ' disabled' : ''}>${ui.sent ? L(ctx, 'picksSent') : L(ctx, 'sendPicks')}</button>` : '';
+  return `<div class="picks-bar" data-picks-tray><b>${L(ctx, 'yourPicks')}</b><span class="browse-picks">${mine.map((n) => `<button type="button" data-tile="${u.number}:${n}" aria-label="${L(ctx, 'sketch')} ${n}">${n}${ctx.pickNotes?.get(n) ? '<i aria-hidden="true"></i>' : ''}</button>`).join('')}</span>${send}</div>`;
 }
 
 export function renderViewer(tiles: Tile[], at: number, ctx: Ctx, phone: boolean): string {
@@ -489,9 +497,9 @@ export function renderViewer(tiles: Tile[], at: number, ctx: Ctx, phone: boolean
   const word = L(ctx, t.source === 'board' ? 'moodboard' : 'sketch');
   const picked = t.source === 'item' && ctx.picks.has(t.number);
   const canPick = t.source === 'item' && ctx.canWrite && ctx.room.status !== 'closed';
-  return `<div class="room-viewer${phone ? ' on-phone' : ''}" role="dialog" aria-modal="true" aria-label="${word} ${esc(t.label)}"><div class="vbar"><b class="vn">${esc(t.label)}</b><span class="dim">${word} ${esc(t.label)} · ${at + 1} / ${tiles.length}${picked ? ` · ${L(ctx, 'youPickedThis')}` : ''}</span><button class="btn" data-close>${L(ctx, 'close')}</button></div><div class="vstage">${
+  return `<div class="room-viewer${phone ? ' on-phone' : ''}" role="dialog" aria-modal="true" aria-label="${word} ${esc(t.label)}"><div class="vbar"><b class="vn">${esc(t.label)}</b><span class="dim">${word} ${esc(t.label)} · ${at + 1} / ${tiles.length}${picked ? ` · ${L(ctx, 'youPickedThis')}` : ''}</span><button class="btn" data-close>${L(ctx, 'close')}</button></div><div class="vstage" data-close-stage>${
     t.src ? `<img src="${esc(t.src)}" alt="${word} ${esc(t.label)}" decoding="async">` : `<i class="stand" style="aspect-ratio:${r3(t.ratio)}"></i>`
-  }</div><div class="vacts"><button class="btn" data-step="-1" aria-label="${L(ctx, 'previous')}"${at <= 0 ? ' disabled' : ''}>←</button>${
+  }</div>${picked && canPick ? `<div class="vnotebox"><input data-pick-note="${t.number}" maxlength="200" autocomplete="off" aria-label="${L(ctx, 'noteOnPick')}" placeholder="${L(ctx, 'noteOnPick')}" value="${esc(ctx.pickNotes?.get(t.number) ?? '')}"></div>` : ''}<div class="vacts"><button class="btn" data-step="-1" aria-label="${L(ctx, 'previous')}"${at <= 0 ? ' disabled' : ''}>←</button>${
     canPick ? `<button class="btn${picked ? ' on' : ''}" data-pick="${t.number}" aria-pressed="${picked}">${L(ctx, picked ? 'picked' : 'pick')}</button>` : ''
   }<button class="btn" data-step="1" aria-label="${L(ctx, 'nextOne')}"${at >= tiles.length - 1 ? ' disabled' : ''}>→</button></div>${t.source === 'item' ? `<p class="dim vnote">${L(ctx, 'notFinal')}</p>` : ''}</div>`;
 }

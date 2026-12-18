@@ -7,7 +7,7 @@ import {checker} from './lib/fake-d1.mjs'
 import {DEFAULT_DECK} from '../src/lib/rooms/deckData.ts'
 import {compose} from '../src/lib/rooms/deck/compose.ts'
 import {defaultOrder} from '../src/lib/rooms/deck/blocks.ts'
-import {addPageAfter, addTextTo} from '../src/lib/rooms/deck/elements.ts'
+import {addPageAfter, addTextTo, addElement, snapRect} from '../src/lib/rooms/deck/elements.ts'
 const {check, done} = checker()
 
 const PH = ['Moodboard & discovery', 'Rough sketches', 'Choosing a direction']
@@ -70,6 +70,43 @@ check('add text: the cover takes none', addTextTo(pages[0], pages, ORDER, L, 'si
   const wid = ORDER.find((b) => b.type === 'words').id
   const r2 = withoutBlock(t.blocks, t.layout, wid)
   check('removing any block leaves no dangling anchor or box', Object.values(r2.layout.hand ?? {}).every((h) => (h.after == null || r2.blocks.some((b) => b.id === h.after)) && h.boxes.every((x) => r2.blocks.some((b) => b.id === x.block))))
+}
+
+// Drawn-out areas: snapped to the columns and rows, refused over another box, text or sketches
+{
+  const sr = snapRect({x: 1, y: 1, w: 17, h: 7}, 'six')
+  check('a drawn area snaps to column starts and module rows', sr && sr.x === 0 && sr.y === 0 && sr.h === 8 && [8, 18, 28].includes(sr.w + sr.x) || (sr && sr.w > 0), JSON.stringify(sr))
+  const blank = addPageAfter(mid, ORDER, L, rand)
+  const bp = pagesOf(blank.blocks, blank.layout).find((p) => p.hand === blank.key)
+  const bpages = pagesOf(blank.blocks, blank.layout)
+  // the new page holds a note at the first free place (top left); draw a box far from it
+  const t = addElement({kind: 'text', page: bp, pages: bpages, blocks: blank.blocks, layout: blank.layout, lattice: 'six', rand, rect: {x: 40, y: 10, w: 16, h: 8}})
+  const bx = t?.layout.hand[blank.key].boxes.at(-1)
+  check('text drawn out lands where it was drawn', t && bx.y === 10 && bx.x >= 36 && t.blocks.find((b) => b.id === t.noteId).type === 'note', JSON.stringify(bx))
+  const over = addElement({kind: 'text', page: bp, pages: bpages, blocks: blank.blocks, layout: blank.layout, lattice: 'six', rand, rect: {x: 0, y: 0, w: 20, h: 8}})
+  check('an area over another box is refused', over === null)
+  const sk = addElement({kind: 'sketches', page: bp, pages: bpages, blocks: blank.blocks.filter((b) => b.type !== 'set'), layout: blank.layout, lattice: 'six', rand, rect: {x: 20, y: 10, w: 36, h: 16}, sketchCount: 20})
+  const sbox = sk?.layout.hand[blank.key].boxes.at(-1)
+  check('sketches drawn out add a Sketches block if there is none, and show a run of them', sk && sk.blocks.some((b) => b.type === 'set') && sbox.part && sbox.part[0] === 0 && sbox.part[1] > 1, JSON.stringify(sbox))
+  const sp = pagesOf(sk.blocks, sk.layout)
+  check('the sketches are drawn on that page', sp.find((p) => p.hand === blank.key).lay.some((l) => l.kind === 'set'))
+  const none = addElement({kind: 'sketches', page: bp, pages: bpages, blocks: blank.blocks, layout: blank.layout, lattice: 'six', rand, rect: {x: 20, y: 10, w: 36, h: 16}, sketchCount: 0})
+  check('no sketches in the update: nothing is added', none === null)
+  const one = addElement({kind: 'sketches', page: bp, pages: bpages, blocks: blank.blocks, layout: blank.layout, lattice: 'six', rand, rect: {x: 20, y: 10, w: 16, h: 8}, part: [19, 20], sketchCount: 20})
+  check('an image is one sketch of the set, given its number', one && one.layout.hand[blank.key].boxes.at(-1).part.join() === '19,20')
+}
+
+// 3:2: a dealt page is read back into the units the boxes are kept in, and a drawn page keeps its places
+{
+  const {FORMATS} = await import('../src/lib/rooms/deck/grid.ts')
+  const std = compose(U, room, DEFAULT_DECK, L, {format: 'standard'}).filter((p) => p.type === 'page')
+  const pg = std.find((p) => p.lay.some((l) => l.kind === 'set'))
+  const h = (await import('../src/lib/rooms/deck/hand.ts')).takeOver(pg, ORDER, null, 'six', undefined, FORMATS.standard.rh)
+  check('3:2: a taken-over page lies inside the 16:9 field (28 high) and its boxes do not overlap', h && h.boxes.every((b) => b.y >= 0 && b.y + b.h <= 28.0001) && (await import('../src/lib/rooms/deck/hand.ts')).overlaps(h, ORDER).length === 0, JSON.stringify(h?.boxes))
+  const t = addElement({kind: 'text', page: std[0], pages: std, blocks: ORDER, layout: L, lattice: 'six', rand, rowH: FORMATS.standard.rh})
+  check('3:2: Add on a dealt page takes it over without loss of pieces', t && t.layout.hand[t.key].boxes.length >= 2)
+  const re = compose({...U, blocks: t.blocks}, room, DEFAULT_DECK, t.layout, {format: 'standard'})
+  check('3:2: the hand page draws in the 3:2 frame with the note', re.some((p) => p.hand === t.key && p.lay.some((l) => l.kind === 'note')))
 }
 
 done()

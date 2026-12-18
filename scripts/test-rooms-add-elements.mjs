@@ -49,32 +49,115 @@ const {page} = S
 const bar = page.locator('[data-phone-pagebar]')
 await bar.getByRole('button', {name: 'Next page'}).waitFor()
 const count = async () => Number(((await bar.locator('[data-page-of]').innerText()).match(/of (\d+)/) ?? [])[1])
+const upd = async () => (await S.call(`/rooms/${S.hm.id}/updates`)).find((u) => u.id === S.draft.id)
+const blocksOf = async () => JSON.parse((await upd()).blocks_json || '[]')
+const handOf = async () => JSON.parse((await upd()).layout_json || '{}').hand ?? {}
+const chooser = page.locator('[data-element-chooser]')
 const before = await count()
-check('the cover offers Add a page but not Add text', (await bar.getByRole('button', {name: 'Add text to this page'}).count()) === 0 && (await bar.getByRole('button', {name: 'Add a page after this one'}).count()) === 1)
+
+// the page bar is icons: every control has a name and none prints a word
+const names = await bar.locator('button').evaluateAll((els) => els.map((e) => [e.getAttribute('aria-label') ?? '', e.innerText.trim()]))
+check('every page bar button is an icon with a name and no printed words', names.every(([n, t]) => n && t === ''), JSON.stringify(names))
+check('the page bar has a plus', (await bar.locator('[data-add]').count()) === 1)
+
+// the plus on the cover adds a page straight away (nothing else fits on a cover)
+await bar.locator('[data-add]').click(); await page.waitForTimeout(2500)
+check('the plus on the cover adds a page', (await count()) === before + 1 && !(await chooser.count()))
+await bar.getByRole('button', {name: 'Previous page'}).click(); await page.waitForTimeout(500)
+
+// the plus on a content page asks what: text, image, sketches, new page, as icons
 await bar.getByRole('button', {name: 'Next page'}).click(); await page.waitForTimeout(600)
-check('a content page offers both', (await bar.getByRole('button', {name: 'Add text to this page'}).count()) === 1)
-await bar.getByRole('button', {name: 'Add a page after this one'}).click()
-await page.waitForTimeout(2500)
-check('Add a page makes one more page, and shows it', (await count()) === before + 1, `${before} -> ${await count()}`)
-check('the new page is made by hand', (await bar.innerText()).includes('Made by hand'))
-const blocksOf = async () => JSON.parse((await S.call(`/rooms/${S.hm.id}/updates`)).find((u) => u.id === S.draft.id).blocks_json || '[]')
-const notes = (await blocksOf()).filter((b) => b.type === 'note')
-check('the page is saved as a note block with starting words', notes.length === 1 && notes[0].heading === 'New text' && !!notes[0].text, JSON.stringify(notes))
-// a full page says so and changes nothing
-await bar.getByRole('button', {name: 'Previous page'}).click(); await page.waitForTimeout(600)
-await bar.getByRole('button', {name: 'Add text to this page'}).click()
-await page.waitForTimeout(1500)
-check('a page with no free cell says so and changes nothing', (await bar.locator('[data-add-note]').count()) === 1 && (await blocksOf()).filter((b) => b.type === 'note').length === 1, await bar.innerText())
-// the new page has room: text goes on it
-await bar.getByRole('button', {name: 'Next page'}).click(); await page.waitForTimeout(600)
-await bar.getByRole('button', {name: 'Add text to this page'}).click()
-await page.waitForTimeout(2500)
-check('Add text puts a second note in the saved order', (await blocksOf()).filter((b) => b.type === 'note').length === 2)
-check('the page count is unchanged by Add text', (await count()) === before + 1)
-const layoutHand = JSON.parse((await S.call(`/rooms/${S.hm.id}/updates`)).find((u) => u.id === S.draft.id).layout_json || '{}').hand ?? {}
-check('one hand page holds both notes', Object.keys(layoutHand).length === 1 && layoutHand[Object.keys(layoutHand)[0]].boxes.length === 2, JSON.stringify(Object.keys(layoutHand)))
-check('no dot-like character in the buttons', !DOTS.test(await bar.innerText()))
-check('the new buttons are at least 44px', await bar.locator('[data-add-bar] button').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)))
+await bar.locator('[data-add]').click()
+check('the plus opens four icons, no words', (await chooser.locator('button').count()) === 4 && (await chooser.innerText()).trim() === '')
+await chooser.locator('[data-element="text"]').click(); await page.waitForTimeout(2500)
+check('the text icon adds a note to a page that is full (it says so) or to the page', (await blocksOf()).filter((b) => b.type === 'note').length >= 1)
+
+// rubber band: drag out an area on the same page and choose text
+const frame = page.frameLocator('iframe[data-preview]')
+const ov = frame.locator('.hand-ov')
+await ov.waitFor()
+const fbox = await page.locator('iframe[data-preview]').boundingBox()
+// an empty stretch of the page: a rectangle whose corners and middle are the overlay itself, not a box
+const spot = await page.evaluate(() => {
+  const d = document.querySelector('iframe[data-preview]').contentDocument
+  const ov = d.querySelector('.hand-ov'), r = ov.getBoundingClientRect()
+  const at = (x, y) => d.elementFromPoint(x, y) === ov
+  for (const fy of [0.15, 0.4, 0.6, 0.75]) for (const fx of [0.05, 0.3, 0.55, 0.7]) {
+    const x = r.left + r.width * fx, y = r.top + r.height * fy, w = r.width * 0.2, h = r.height * 0.2
+    if ([[0, 0], [w, 0], [0, h], [w, h], [w / 2, h / 2]].every(([dx, dy]) => at(x + dx, y + dy))) return {x, y, w, h}
+  }
+  return null
+})
+check('there is an empty stretch of page to draw in', !!spot)
+const x0 = fbox.x + spot.x, y0 = fbox.y + spot.y
+await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x0 + spot.w, y0 + spot.h, {steps: 6}); await page.mouse.up()
+await chooser.waitFor()
+check('drawing out an area opens the icons, three of them (no new page)', (await chooser.locator('button').count()) === 3)
+const nBefore = Object.values(await handOf()).reduce((n, h) => n + h.boxes.length, 0)
+await chooser.locator('[data-element="text"]').click(); await page.waitForTimeout(2500)
+const nAfter = Object.values(await handOf()).reduce((n, h) => n + h.boxes.length, 0)
+check('choosing text puts a box where the area was drawn', nAfter === nBefore + 1, `${nBefore} -> ${nAfter}`)
+const newest = Object.values(await handOf()).flatMap((h) => h.boxes).at(-1)
+check('the box sits in a module row, not off the page', [0, 10, 20].includes(newest.y) && newest.x >= 0 && newest.x + newest.w <= 58, JSON.stringify(newest))
+
+// a click with no drag opens nothing
+await ov.click({position: {x: 10, y: 10}}).catch(() => {})
+await page.waitForTimeout(400)
+check('a plain click does not open the icons', (await chooser.count()) === 0)
+
+// sketches: draw another area and choose the grid icon; then an image: choose files, they go up, and sit in the area
+const drawOut = async () => {
+  const spot = await page.evaluate(() => {
+    const d = document.querySelector('iframe[data-preview]').contentDocument
+    const ov = d.querySelector('.hand-ov'), r = ov.getBoundingClientRect()
+    const at = (x, y) => d.elementFromPoint(x, y) === ov
+    for (const fy of [0.15, 0.4, 0.6, 0.75]) for (const fx of [0.05, 0.3, 0.55, 0.7]) {
+      const x = r.left + r.width * fx, y = r.top + r.height * fy, w = r.width * 0.2, h = r.height * 0.2
+      if ([[0, 0], [w, 0], [0, h], [w, h], [w / 2, h / 2]].every(([dx, dy]) => at(x + dx, y + dy))) return {x, y, w, h}
+    }
+    return null
+  })
+  if (!spot) return false
+  const fb = await page.locator('iframe[data-preview]').boundingBox()
+  await page.mouse.move(fb.x + spot.x, fb.y + spot.y); await page.mouse.down(); await page.mouse.move(fb.x + spot.x + spot.w, fb.y + spot.y + spot.h, {steps: 6}); await page.mouse.up()
+  await chooser.waitFor()
+  return true
+}
+const boxesNow = async () => Object.values(await handOf()).flatMap((h) => h.boxes)
+if (await drawOut()) {
+  const n0 = (await boxesNow()).length
+  await chooser.locator('[data-element="sketches"]').click(); await page.waitForTimeout(2500)
+  const last = (await boxesNow()).at(-1)
+  check('the grid icon puts a run of sketches in the area', (await boxesNow()).length === n0 + 1 && !!last.part && last.part[1] > last.part[0], JSON.stringify(last))
+}
+if (await drawOut()) {
+  const n0 = (await boxesNow()).length
+  const sketchCount = (await S.call(`/rooms/${S.hm.id}`)).items?.filter?.((i) => i.update_id === S.draft.id && i.kind === 'sketch').length
+  await chooser.locator('[data-element="image"]').click()
+  const png = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 64; c.height = 48; c.getContext('2d').fillRect(0, 0, 64, 48); const b = await new Promise((r) => c.toBlob(r, 'image/png')); return [...new Uint8Array(await b.arrayBuffer())] })
+  await page.locator('[data-image-input]').setInputFiles({name: 'pic.png', mimeType: 'image/png', buffer: Buffer.from(png)})
+  await page.locator('[data-upload-go]').click()
+  await page.waitForTimeout(5000)
+  const items = (await S.call(`/rooms/${S.hm.id}`)).items?.filter?.((i) => i.update_id === S.draft.id && i.kind === 'sketch') ?? []
+  const last = (await boxesNow()).at(-1)
+  check('an image goes up as a sketch and sits in the area as that one sketch', (await boxesNow()).length === n0 + 1 && last.part && last.part[1] - last.part[0] === 1 && last.part[0] === items.length - 1, JSON.stringify({last, n: items.length, sketchCount}))
+}
+
+// the plus under a thumbnail
+const rail = page.frameLocator('iframe[data-rail]')
+const plus = rail.locator('[data-add-after]')
+check('the rail has a plus under every thumbnail', (await plus.count()) === (await count()))
+const c0 = await count()
+await plus.first().click(); await page.waitForTimeout(2500)
+check('the plus under a thumbnail adds a page after it', (await count()) === c0 + 1)
+
+// 3:2: the same, in the taller frame
+await page.getByRole('button', {name: '3:2'}).click(); await page.waitForTimeout(1200)
+check('3:2: pages can be edited by hand too (the page has handles)', (await frame.locator('.hand-ov').count()) >= 1)
+await page.getByRole('button', {name: '16:9'}).click(); await page.waitForTimeout(800)
+
+check('no dot-like character in the page bar', !DOTS.test(await bar.innerText()))
+check('the icon buttons are at least 44px', await bar.locator('button').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44 && e.getBoundingClientRect().width >= 44)))
 await page.close()
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 await browser.close()

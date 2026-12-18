@@ -8,7 +8,7 @@
 */
 import type {HandBox, HandPage, Page, Placed} from './types.ts';
 import type {BlockSpec} from './blocks.ts';
-import {FIELD, LATTICES, snapLattice, type LatticeName} from './grid.ts';
+import {FIELD, LATTICES, snapLattice, unstretchWith, type LatticeName} from './grid.ts';
 import type {Box, Lattice, Layout} from '../../layout/types.ts';
 import {moveBox, resizeBox, resizeCorner, type Corner, type Edge, type EditOpts} from '../../layout/edit.ts';
 
@@ -116,9 +116,12 @@ const MIN_RUN_H = 3; // the least a box may be tall (the Layouts tool's rule)
   A piece of several decisions groups becomes one box a group, stacked in its place. `all` is the update's every sketch: the
   sketches on the page are found in it (a hand page may already hold some). Null when the page's sketches are not one run of the set.
 */
-export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, _lattice: LatticeName, all?: {key: string}[]): HandPage | null {
+export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, _lattice: LatticeName, all?: {key: string}[], rowH = 8): HandPage | null {
   const boxes: HandBox[] = [];
-  for (const l of page.lay) {
+  // a page dealt in a frame with taller rows is read back into Wide's units, the ones hand boxes are kept in
+  const half = (v: number) => Math.round(v * 2) / 2;
+  const lay = rowH === 8 ? page.lay : page.lay.map((l) => { const y = half(unstretchWith(rowH, l.R.y - FIELD.y)); return {...l, R: {...l.R, y: FIELD.y + y, h: half(unstretchWith(rowH, l.R.y - FIELD.y + l.R.h)) - y}}; });
+  for (const l of lay) {
     const x = l.R.x - FIELD.x, y = l.R.y - FIELD.y;
     if (l.kind === 'decisions') {
       const gs = (l.groups ?? GROUPS).filter((g) => blocks.some((b) => b.type === g));

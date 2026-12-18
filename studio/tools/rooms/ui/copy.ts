@@ -72,6 +72,13 @@ export const COPY = {
     details: 'Room details',
     words: 'Words and look',
   },
+  elements: {
+    title: 'Add',
+    text: 'Text',
+    image: 'Image',
+    sketches: 'Sketches',
+    page: 'New page',
+  },
   layout: {
     shuffle: 'Shuffle all layouts',
     grid: 'Grid',
@@ -93,7 +100,7 @@ export const COPY = {
     kept: 'Kept',
     arrange: 'Arrange this page by hand',
     addPage: 'Add a page after this one',
-    addText: 'Add text to this page',
+    add: 'Add to this page',
     noRoom: 'There is no room on this page for more. Add a page instead.',
     page: 'Page',
     of: 'of',

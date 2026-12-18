@@ -10,7 +10,7 @@ import {renderPages, renderPhone, type Ctx} from '../../../src/lib/rooms/deck/re
 import type {Page, HandPage} from '../../../src/lib/rooms/deck/types'
 import type {BlockSpec} from '../../../src/lib/rooms/deck/blocks'
 import {moveHandBox, resizeHandBox, resizeHandCorner, overlaps} from '../../../src/lib/rooms/deck/hand'
-import type {LatticeName} from '../../../src/lib/rooms/deck/grid'
+import {stretchWith, unstretchWith, type LatticeName} from '../../../src/lib/rooms/deck/grid'
 import roomCss from '../../../src/styles/room.css?raw'
 
 const TOKENS = `:root{--color-navy:#002885;--color-navy-dark:#001c5e;--color-white:#fff;--color-gray-light:#f4f4f4;--color-gray:#666;--color-border:#e5e5e5;--color-ink:#1a1a1a;
@@ -47,7 +47,7 @@ const DOC = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewpo
 <style>${TOKENS}\n${roomCss}\n${OVERLAY}</style></head><body><div class="room" id="r"></div></body></html>`
 
 /** A page being edited by hand: its boxes get handles on the preview. A dealt page gets them too: the first drag makes it hand-made. */
-export type HandEdit = {key: string; hand: HandPage; blocks: BlockSpec[]; lattice: LatticeName; name: (blockId: string) => string; onChange: (h: HandPage) => void; /** the box the phone's Arrange panel has selected: drawn with its name and an outline */ selected?: number; /** a finger tapped a box that is not selected: make it the selected one (a phone) */ onSelectBox?: (i: number) => void}
+export type HandEdit = {/** the frame's module row height: 8 (16:9) or 10 (3:2); boxes are kept in 16:9 units and drawn stretched */ rowH?: number; /** a drawn-out area (in 16:9 units) the page is asked to fill, and where on screen to ask what it is */ onDraw?: (rect: {x: number; y: number; w: number; h: number}, at: {left: number; top: number}) => void; key: string; hand: HandPage; blocks: BlockSpec[]; lattice: LatticeName; name: (blockId: string) => string; onChange: (h: HandPage) => void; /** the box the phone's Arrange panel has selected: drawn with its name and an outline */ selected?: number; /** a finger tapped a box that is not selected: make it the selected one (a phone) */ onSelectBox?: (i: number) => void}
 
 type Props = {
   edit?: HandEdit | null
@@ -69,16 +69,21 @@ type Props = {
   onMovePage?: (from: number, to: number) => void
   /** a phone: the selected page alone, no rail */
   compact?: boolean
+  /** the plus under a thumbnail in the rail: add a page after pages[i] */
+  onAddAfter?: (i: number) => void
 }
 
 const RAIL = `.room-deck{padding-top:0!important}.room-deck .fr{cursor:pointer;margin-bottom:10px!important}.room-deck .fr *{pointer-events:none}
 .room-deck .fr.sel{outline:3px solid #0066ff;outline-offset:-3px}
 .room-deck .fr[draggable=true]{cursor:grab}.room-deck .fr.dragging{opacity:.35}
+.room-deck .add-after{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;height:28px;margin:-2px 0 8px;background:#f4f4f4;color:#1a1a1a;cursor:pointer}.room-deck .add-after:hover{background:#1a1a1a;color:#fff}.room-deck .add-after:focus-visible{outline:2px solid #002885;outline-offset:2px}
 .room-deck .fr.drop-before{box-shadow:0 -7px 0 -1px #0066ff}.room-deck .fr.drop-after{box-shadow:0 7px 0 -1px #0066ff}`
 
 const typing = (t: EventTarget | null) => !!t && t instanceof Element && !!t.closest('input,textarea,select,[contenteditable="true"]')
 
-export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selected, onSelect, onPiece, only, onMovePage, compact}: Props) {
+export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selected, onSelect, onPiece, only, onMovePage, compact, onAddAfter}: Props) {
+  const addRef = useRef(onAddAfter)
+  addRef.current = onAddAfter
   const editRef = useRef<HandEdit | null | undefined>(edit)
   editRef.current = edit
   const nav = useRef({selected, n: pages.length, onSelect})
@@ -117,6 +122,17 @@ export function Preview({ctx, pages, phone, lines, blob, roomSlug, edit, selecte
               el.classList.toggle('sel', el.dataset.key === sel?.key)
               el.title = `Page ${i + 1}`
               el.addEventListener('click', () => nav.current.onSelect(i))
+              // the plus under the thumbnail: a new page after this one (a drawn plus, no words on it)
+              if (addRef.current) {
+                const b = doc.createElement('button')
+                b.type = 'button'
+                b.className = 'add-after'
+                b.title = `Add a page after page ${i + 1}`; b.setAttribute('aria-label', b.title)
+                b.setAttribute('data-add-after', String(i))
+                b.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>'
+                b.addEventListener('click', () => addRef.current?.(i))
+                el.after(b)
+              }
               if (i === 0) return // the cover stays first
               el.draggable = true
               el.addEventListener('dragstart', (ev) => { ev.dataTransfer?.setData('text/plain', String(i)); el.classList.add('dragging'); (doc as any).__from = i })
@@ -281,13 +297,18 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
   ov.setAttribute('data-hand-ov', '')
   ov.style.cssText = `left:${sec.offsetLeft}px;top:${sec.offsetTop}px;width:${sec.offsetWidth}px;height:${sec.offsetHeight}px`
   const unit = () => sec.clientWidth / 62
+  const rowH = e.rowH ?? 8
+  const frameH = rowH === 8 ? 35 : 41
+  // heights in the frame being drawn and the 16:9 units the boxes are kept in
+  const toFrame = (y: number) => stretchWith(rowH, y)
+  const fromFrame = (y: number) => unstretchWith(rowH, y)
   const marked = new Set(overlaps(e.hand, e.blocks))
   e.hand.boxes.forEach((b, i) => {
     const el = doc.createElement('div')
     const piece = page.lay.find((l) => l.R.x - 2 === b.x && l.R.y - 5 === b.y)
     el.className = `hb${marked.has(i) ? ' ov' : ''}${e.selected === i ? ' sel' : ''}`
     el.setAttribute('data-hbox', String(i))
-    el.style.cssText = `left:${((b.x + 2) / 62) * 100}%;top:${((b.y + 5) / 35) * 100}%;width:${(b.w / 62) * 100}%;height:${(b.h / 35) * 100}%`
+    el.style.cssText = `left:${((b.x + 2) / 62) * 100}%;top:${((toFrame(b.y) + 5) / frameH) * 100}%;width:${(b.w / 62) * 100}%;height:${((toFrame(b.y + b.h) - toFrame(b.y)) / frameH) * 100}%`
     const spec = e.blocks.find((x) => x.id === b.block)
     el.innerHTML = `<span class="nm">${(e.name(b.block) || '').replace(/</g, '&lt;')}${piece?.continues ? ' · continues' : ''}</span>` +
       ['left', 'right', 'top', 'bottom', 'tl', 'tr', 'bl', 'br'].map((h) => `<i class="hd" data-h="${h}"></i>`).join('')
@@ -315,8 +336,13 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
         el.removeEventListener('pointercancel', cancel)
         el.style.transform = ''
         const k = unit()
-        const dx = (u.clientX - x0) / k, dy = (u.clientY - y0) / k
         const cur = ref.current!
+        // pointer travel in frame units; a box's own heights are in 16:9 units, so each edge is mapped back through its own place
+        const dxf = (u.clientX - x0) / k, dyf = (u.clientY - y0) / k
+        const dx = dxf
+        const b0 = cur.hand.boxes[i]
+        const top = fromFrame(toFrame(b0.y) + dyf) - b0.y, bot = fromFrame(toFrame(b0.y + b0.h) + dyf) - (b0.y + b0.h)
+        const dy = !grip ? top : grip === 'top' || grip === 'tl' || grip === 'tr' ? top : bot
         const h = !grip ? moveHandBox(cur.hand, cur.blocks, i, dx, dy, cur.lattice)
           : grip.length === 2 ? resizeHandCorner(cur.hand, cur.blocks, i, grip as 'tl', dx, dy, cur.lattice)
           : resizeHandBox(cur.hand, cur.blocks, i, grip as 'left', grip === 'left' || grip === 'right' ? dx : dy, cur.lattice)
@@ -327,6 +353,39 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
       el.addEventListener('pointercancel', cancel)
     })
     ov.appendChild(el)
+  })
+  // drag out an area on the empty page: a rubber band, then the page is asked what goes there (a mouse or pen; a finger scrolls)
+  ov.style.cursor = 'crosshair'
+  ov.addEventListener('pointerdown', (ev) => {
+    if (ev.target !== ov || ev.button || ev.pointerType === 'touch' || !ref.current?.onDraw) return
+    ev.preventDefault()
+    const r = ov.getBoundingClientRect()
+    const x0 = ev.clientX - r.left, y0 = ev.clientY - r.top
+    const band = doc.createElement('div')
+    band.className = 'band'
+    band.style.cssText = `position:absolute;left:${x0}px;top:${y0}px;width:0;height:0;border:2px solid #002885;background:#fff;box-sizing:border-box;pointer-events:none;z-index:6`
+    ov.appendChild(band)
+    try { ov.setPointerCapture(ev.pointerId) } catch { /* the events still arrive */ }
+    const rect = (m: PointerEvent) => { const x = Math.min(x0, m.clientX - r.left), y = Math.min(y0, m.clientY - r.top); return {x, y, w: Math.abs(m.clientX - r.left - x0), h: Math.abs(m.clientY - r.top - y0)} }
+    const move = (m: PointerEvent) => { const b = rect(m); band.style.cssText += `;left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px` }
+    const end = () => { ov.removeEventListener('pointermove', move); ov.removeEventListener('pointerup', up); ov.removeEventListener('pointercancel', cancel) }
+    const cancel = () => { end(); band.remove() }
+    const up = (u: PointerEvent) => {
+      end()
+      band.remove()
+      const b = rect(u)
+      const k = unit()
+      const fy = ov.clientHeight / frameH
+      // from pixels to the frame's units, then the field's (2 across, 5 down), then 16:9 units
+      const x = b.x / k - 2, w = b.w / k
+      const y1 = fromFrame(b.y / fy - 5), y2 = fromFrame((b.y + b.h) / fy - 5)
+      if (w < 3 || y2 - y1 < 3) return // a click, not an area
+      const fr = doc.defaultView?.frameElement?.getBoundingClientRect()
+      ref.current?.onDraw?.({x, y: y1, w, h: y2 - y1}, {left: (fr?.left ?? 0) + u.clientX, top: (fr?.top ?? 0) + u.clientY})
+    }
+    ov.addEventListener('pointermove', move)
+    ov.addEventListener('pointerup', up)
+    ov.addEventListener('pointercancel', cancel)
   })
   deck.appendChild(ov)
 }

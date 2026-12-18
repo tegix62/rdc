@@ -23,14 +23,18 @@ type Props = {
   onBack: () => void
   /** opens the Arrange sheet; left out until there is one */
   onArrange?: () => void
+  /** a Sketches shown large page: how many are large (1 to 4, or -3 for edge to edge) */
+  media?: {value: number; onChange: (v: number) => void}
+  /** a line of help under the buttons (drag a box, an edge to resize) */
+  note?: string
 }
 
 const L = COPY.layout
 const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
-export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, onNext, onTry, onKeep, onBack, onArrange}: Props) {
+export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, onNext, onTry, onKeep, onBack, onArrange, media, note}: Props) {
   return (
-    <div data-phone-pagebar style={{width: '100%', display: 'flex', flexDirection: 'column', gap: 8}}>
+    <div data-phone-pagebar data-page-bar style={{width: '100%', display: 'flex', flexDirection: 'column', gap: 8}}>
       <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
         <RButton aria-label={L.previous} style={{width: 48, padding: 0}} disabled={at <= 0} onClick={onPrev}><Icon name="back" /></RButton>
         <div data-page-of style={{flex: 1, textAlign: 'center', fontFamily: FONT.head, fontSize: 16, fontWeight: 600, color: COLOR.ink}}>{L.page} {at + 1} {L.of} {count}</div>
@@ -47,6 +51,16 @@ export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, on
           <RButton aria-pressed={kept} style={{flex: 1, ...(kept ? SELECTED : {})}} onClick={onKeep}>{kept && <Icon name="lock" />}{L.keep}</RButton>
         </div>
       )}
+      {media && (
+        <div data-media-controls style={{display: 'flex', flexDirection: 'column', gap: 6}}>
+          <span style={{fontFamily: FONT.head, fontSize: 14, fontWeight: 600, color: COLOR.ink}}>{L.mediaTitle}</span>
+          <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+            {[1, 2, 3, 4].map((n) => <RButton key={n} aria-pressed={media.value === n} onClick={() => media.onChange(n)} style={{minHeight: 44, minWidth: 48, ...(media.value === n ? SELECTED : {})}}>{n}</RButton>)}
+            <RButton aria-pressed={media.value < 0} onClick={() => media.onChange(-3)} style={{minHeight: 44, ...(media.value < 0 ? SELECTED : {})}}>{L.mediaBleed}</RButton>
+          </div>
+        </div>
+      )}
+      {note && !onlyOne && <div style={{fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>{note}</div>}
       {onlyOne && <div data-only-one style={{fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>{L.onlyOne}</div>}
       {onArrange && <RButton style={{width: '100%'}} onClick={onArrange}>{L.arrange}</RButton>}
     </div>

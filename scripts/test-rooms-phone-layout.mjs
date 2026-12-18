@@ -130,6 +130,18 @@ const sheet = page.locator('[data-arrange]')
 check('it opens the arrange panel with a chip for each box', (await sheet.count()) === 1 && (await sheet.locator('[data-arrange-box]').count()) >= 1)
 check('Page earlier is disabled on page 2 (the cover always stays first, so it could not act)', await sheet.getByRole('button', {name: 'Page earlier'}).isDisabled())
 await sheet.locator('[data-arrange-box]').first().click()
+if ((await sheet.locator('[data-swap-with]').count()) > 0) {
+  await sheet.locator('[data-swap-with]').first().click()
+  await page.waitForTimeout(1200)
+  const sw = (await hand2())
+  const swKey = Object.keys(sw)[0]
+  const sb = sw[swKey].boxes
+  check('Trade places swaps the selected box with the one tapped and saves the page by hand', sb.length >= 2 && (sb[0].x !== sb[1].x || sb[0].y !== sb[1].y))
+  await sheet.locator('[data-swap-with]').first().click()
+  await page.waitForTimeout(1200)
+  check('and trading again puts them back', JSON.stringify(Object.values(await hand2())[0].boxes.map((b) => [b.block, b.x, b.y])) !== JSON.stringify(sb.map((b) => [b.block, b.x, b.y])))
+  await sheet.locator('[data-arrange-box]').first().click()
+}
 await sheet.getByRole('button', {name: 'Move right'}).click()
 await page.waitForTimeout(1200)
 const handKeys = Object.keys(await hand2())

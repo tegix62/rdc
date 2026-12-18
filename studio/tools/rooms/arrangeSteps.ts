@@ -57,3 +57,11 @@ export function sizeBox(h: HandPage, blocks: BlockSpec[], i: number, grow: boole
   if (!dx && !dy) return h
   return resizeHandCorner(h, blocks, i, 'br', dx, dy, lattice)
 }
+
+/** Two boxes trade places: each takes the other's spot and size, so nothing new overlaps. Which block is which stays. */
+export function swapBoxes(h: HandPage, i: number, j: number): HandPage {
+  const a = h.boxes[i], b = h.boxes[j]
+  if (!a || !b || i === j) return h
+  const boxes = h.boxes.map((x, k) => (k === i ? {...x, x: b.x, y: b.y, w: b.w, h: b.h} : k === j ? {...x, x: a.x, y: a.y, w: a.w, h: a.h} : x))
+  return {...h, boxes}
+}

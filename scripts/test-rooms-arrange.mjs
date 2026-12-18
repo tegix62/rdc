@@ -6,7 +6,7 @@
 import {checker} from './lib/fake-d1.mjs'
 import {defaultOrder} from '../src/lib/rooms/deck/blocks.ts'
 import {setFree} from '../src/lib/rooms/deck/hand.ts'
-import {nudgeBox, sizeBox} from '../studio/tools/rooms/arrangeSteps.ts'
+import {nudgeBox, sizeBox, swapBoxes} from '../studio/tools/rooms/arrangeSteps.ts'
 const {check, done} = checker()
 
 const ORDER = defaultOrder('active')
@@ -14,6 +14,13 @@ const idOf = (t) => ORDER.find((b) => b.type === t).id
 const page = (extra = {}) => ({after: null, boxes: [{block: idOf('words'), x: 0, y: 0, w: 8, h: 8}, {block: idOf('set'), x: 20, y: 10, w: 18, h: 8}], ...extra})
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const box = (h, i) => h.boxes[i]
+
+// trading places: each box takes the other's spot and size; what each box is stays
+const sw = swapBoxes(page(), 0, 1)
+check('swap trades the two boxes\' places and sizes and keeps which block is which', box(sw, 0).block === idOf('words') && box(sw, 1).block === idOf('set') && box(sw, 0).x === 20 && box(sw, 0).y === 10 && box(sw, 0).w === 18 && box(sw, 1).x === 0 && box(sw, 1).w === 8, JSON.stringify(sw.boxes))
+check('swapping twice is the same page', same(swapBoxes(swapBoxes(page(), 0, 1), 0, 1), page()))
+check('swapping a box with itself, or with one that is not there, changes nothing', same(swapBoxes(page(), 0, 0), page()) && same(swapBoxes(page(), 0, 5), page()))
+check('the page keeps its other fields (free, after)', swapBoxes(page({free: true, after: 'b3'}), 0, 1).free === true && swapBoxes(page({free: true, after: 'b3'}), 0, 1).after === 'b3')
 
 const right = nudgeBox(page(), ORDER, 0, 'right', 'six')
 check('nudge right moves one column (x 0 to 10), the rest of the box and the other box stay', box(right, 0).x === 10 && box(right, 0).y === 0 && box(right, 0).w === 8 && box(right, 0).h === 8 && same(box(right, 1), box(page(), 1)), JSON.stringify(box(right, 0)))

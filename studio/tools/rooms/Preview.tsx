@@ -38,14 +38,16 @@ const OVERLAY = `.hand-ov{position:absolute;z-index:5}
 .hand-ov .hd[data-h=left]{left:-3px}.hand-ov .hd[data-h=right]{right:-3px}.hand-ov .hd[data-h=top]{top:-3px}.hand-ov .hd[data-h=bottom]{bottom:-3px}
 .hand-ov .hd[data-h=tl],.hand-ov .hd[data-h=tr],.hand-ov .hd[data-h=bl],.hand-ov .hd[data-h=br]{width:10px;height:10px}
 .hand-ov .hd[data-h=tl]{left:-5px;top:-5px;cursor:nwse-resize}.hand-ov .hd[data-h=tr]{right:-5px;top:-5px;cursor:nesw-resize}
-.hand-ov .hd[data-h=bl]{left:-5px;bottom:-5px;cursor:nesw-resize}.hand-ov .hd[data-h=br]{right:-5px;bottom:-5px;cursor:nwse-resize}`
+.hand-ov .hd[data-h=bl]{left:-5px;bottom:-5px;cursor:nesw-resize}.hand-ov .hd[data-h=br]{right:-5px;bottom:-5px;cursor:nwse-resize}
+/* a finger has no hover: names always show, only the selected box blocks scrolling and wears grips, and they are bigger */
+@media (hover:none){.hand-ov .hb{touch-action:auto}.hand-ov .hb.sel{touch-action:none}.hand-ov .hb .nm{opacity:1}.hand-ov .hb:not(.sel) .hd{display:none}.hand-ov .hb.sel .hd{opacity:1}.hand-ov .hd[data-h=left],.hand-ov .hd[data-h=right]{width:14px;top:14px;bottom:14px}.hand-ov .hd[data-h=top],.hand-ov .hd[data-h=bottom]{height:14px;left:14px;right:14px}.hand-ov .hd[data-h=left]{left:-7px}.hand-ov .hd[data-h=right]{right:-7px}.hand-ov .hd[data-h=top]{top:-7px}.hand-ov .hd[data-h=bottom]{bottom:-7px}.hand-ov .hd[data-h=tl],.hand-ov .hd[data-h=tr],.hand-ov .hd[data-h=bl],.hand-ov .hd[data-h=br]{width:22px;height:22px}.hand-ov .hd[data-h=tl]{left:-11px;top:-11px}.hand-ov .hd[data-h=tr]{right:-11px;top:-11px}.hand-ov .hd[data-h=bl]{left:-11px;bottom:-11px}.hand-ov .hd[data-h=br]{right:-11px;bottom:-11px}}`
 
 const DOC = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Gothic+A1:wght@400;500;700&display=swap">
 <style>${TOKENS}\n${roomCss}\n${OVERLAY}</style></head><body><div class="room" id="r"></div></body></html>`
 
 /** A page being edited by hand: its boxes get handles on the preview. A dealt page gets them too: the first drag makes it hand-made. */
-export type HandEdit = {key: string; hand: HandPage; blocks: BlockSpec[]; lattice: LatticeName; name: (blockId: string) => string; onChange: (h: HandPage) => void; /** the box the phone's Arrange panel has selected: drawn with its name and an outline */ selected?: number}
+export type HandEdit = {key: string; hand: HandPage; blocks: BlockSpec[]; lattice: LatticeName; name: (blockId: string) => string; onChange: (h: HandPage) => void; /** the box the phone's Arrange panel has selected: drawn with its name and an outline */ selected?: number; /** a finger tapped a box that is not selected: make it the selected one (a phone) */ onSelectBox?: (i: number) => void}
 
 type Props = {
   edit?: HandEdit | null
@@ -292,10 +294,17 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
     if (b.block) el.dataset.block = b.block
     el.addEventListener('pointerdown', (ev) => {
       if (ev.button) return
+      // a finger on a box that is not selected selects it; the page still scrolls under the finger
+      if (ev.pointerType === 'touch' && e.onSelectBox && e.selected !== undefined && e.selected !== i) {
+        const tap = () => { el.removeEventListener('pointerup', tap); ref.current?.onSelectBox?.(i) }
+        el.addEventListener('pointerup', tap)
+        el.addEventListener('pointercancel', () => el.removeEventListener('pointerup', tap), {once: true})
+        return
+      }
       ev.preventDefault()
       const grip = (ev.target as HTMLElement).dataset.h ?? ''
       const x0 = ev.clientX, y0 = ev.clientY
-      el.setPointerCapture(ev.pointerId)
+      try { el.setPointerCapture(ev.pointerId) } catch { /* no active pointer: the events still reach this box */ }
       const move = (m: PointerEvent) => { if (!grip) el.style.transform = `translate(${m.clientX - x0}px,${m.clientY - y0}px)` }
       const up = (u: PointerEvent) => {
         el.removeEventListener('pointermove', move)

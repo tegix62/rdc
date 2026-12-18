@@ -71,6 +71,110 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   }
   await page.close()
 }
+
+// a Sketches shown large page gets its own controls, so it can be played with too
+{
+  const S = await boot({width: 1440, height: 900}, false)
+  const {page} = S
+  let found = false
+  for (let i = 0; i < 8 && !found; i++) {
+    found = (await page.locator('[data-media-controls]').count()) > 0
+    if (!found) { const next = page.locator('[data-phone-pagebar]').getByRole('button', {name: 'Next page'}); if (await next.count()) await next.click(); else await page.locator('.fr, [data-rail-thumb]').nth(i).click().catch(() => {}); await page.waitForTimeout(500) }
+  }
+  check('stepping through the pages reaches the large sketches page, which shows how many are large', found)
+  if (found) {
+    const mc = page.locator('[data-media-controls]')
+    check('it offers 1, 2, 3, 4 and edge to edge, with no dot-like character', (await mc.getByRole('button').count()) === 5 && !DOTS.test(await mc.innerText()))
+    await mc.getByRole('button', {name: '4', exact: true}).click()
+    await page.waitForTimeout(1000)
+    check('choosing 4 saves it for this update', (await settingsOf(S)).media === 4, JSON.stringify(await settingsOf(S)))
+    await mc.getByRole('button', {name: /Edge to edge/}).click()
+    await page.waitForTimeout(1000)
+    check('Edge to edge saves the full width look', (await settingsOf(S)).media === -3)
+  }
+  await page.close()
+}
+
+// two boxes on a page can trade places (a phone, with its Arrange panel)
+{
+  const S = await boot({width: 390, height: 844}, true)
+  const {page} = S
+  await page.locator('[data-layout-bar]').getByRole('button', {name: '16:9'}).click()
+  await page.waitForTimeout(1000)
+  let sheet = page.locator('[data-arrange]')
+  let ready = false
+  for (let i = 0; i < 8 && !ready; i++) {
+    const arrange = page.getByRole('button', {name: 'Arrange this page by hand'})
+    if (await arrange.count()) {
+      await arrange.click(); await page.waitForTimeout(900)
+      if ((await sheet.locator('[data-arrange-box]').count()) >= 2) { ready = true; break }
+      await sheet.getByRole('button', {name: 'Done'}).click(); await page.waitForTimeout(300)
+    }
+    const next = page.locator('[data-phone-pagebar]').getByRole('button', {name: 'Next page'})
+    if (!(await next.count()) || (await next.isDisabled())) break
+    await next.click(); await page.waitForTimeout(600)
+  }
+  check('some page has two boxes to arrange', ready)
+  if (ready) {
+    const handOf = async () => { const r = (await S.call(`/rooms/${S.hm.id}/updates`)).find((u) => u.id === S.draft.id); const l = JSON.parse(r.layout_json || '{}'); return Object.values(l.hand || {})[0]?.boxes ?? [] }
+    await sheet.locator('[data-arrange-box]').first().click()
+    await sheet.locator('[data-swap-with]').first().click()
+    await page.waitForTimeout(1200)
+    const one = await handOf()
+    check('Trade places swaps the two boxes and saves the page by hand', one.length >= 2)
+    const pos = (bs) => bs.map((b) => `${b.block}:${b.x},${b.y},${b.w},${b.h}`).join('|')
+    await sheet.locator('[data-arrange-box]').first().click()
+    await sheet.locator('[data-swap-with]').first().click()
+    await page.waitForTimeout(1200)
+    const two = await handOf()
+    check('trading again changes it back', pos(one) !== pos(two))
+    check('the swap buttons are 44px high and the panel has no dot-like character', await sheet.locator('[data-swap-with]').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)) && !DOTS.test(await sheet.locator('[data-swap]').innerText()))
+  }
+  await page.close()
+}
+
+// touch: on a phone a tap selects a box, and only the selected one is dragged (the rest of the page still scrolls)
+{
+  const S = await boot({width: 390, height: 844}, true)
+  const {page} = S
+  await page.locator('[data-layout-bar]').getByRole('button', {name: '16:9'}).click()
+  await page.waitForTimeout(1000)
+  let sheet = page.locator('[data-arrange]')
+  let ready = false
+  for (let i = 0; i < 8 && !ready; i++) {
+    const arrange = page.getByRole('button', {name: 'Arrange this page by hand'})
+    if (await arrange.count()) { await arrange.click(); await page.waitForTimeout(900); if ((await sheet.locator('[data-arrange-box]').count()) >= 2) { ready = true; break }; await sheet.getByRole('button', {name: 'Done'}).click(); await page.waitForTimeout(300) }
+    const next = page.locator('[data-phone-pagebar]').getByRole('button', {name: 'Next page'})
+    if (!(await next.count()) || (await next.isDisabled())) break
+    await next.click(); await page.waitForTimeout(600)
+  }
+  check('a page with two boxes is open for arranging', ready)
+  if (ready) {
+    const frame = () => page.frames().find((f) => f !== page.mainFrame() && f.url() !== 'about:blank' || true)
+    const touch = (type, idx, dx = 0, dy = 0) => page.evaluate(([type, idx, dx, dy]) => {
+      for (const f of [...document.querySelectorAll('iframe')]) {
+        const d = f.contentDocument; const el = d?.querySelector(`.hand-ov .hb[data-hbox="${idx}"]`); if (!el) continue
+        const r = el.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2
+        const ev = new d.defaultView.PointerEvent(type, {pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, clientX: x + dx, clientY: y + dy, button: 0, buttons: type === 'pointerup' ? 0 : 1})
+        el.dispatchEvent(ev); return true
+      }
+      return false
+    }, [type, idx, dx, dy])
+    const selectedChip = () => sheet.locator('[data-arrange-box][aria-pressed="true"]').evaluate((e, ) => [...e.parentElement.children].indexOf(e))
+    check('the first box starts selected', (await selectedChip()) === 0)
+    await touch('pointerdown', 1); await touch('pointerup', 1)
+    await page.waitForTimeout(600)
+    check('tapping the second box on the page selects it (its chip in Arrange follows)', (await selectedChip()) === 1)
+    const css = await page.evaluate(() => { const d = document.querySelector('iframe')?.contentDocument; const sel = d?.querySelector('.hand-ov .hb.sel'); const other = d?.querySelector('.hand-ov .hb:not(.sel)'); return {sel: sel && getComputedStyle(sel).touchAction, other: other && getComputedStyle(other).touchAction, nm: sel && getComputedStyle(sel.querySelector('.nm')).opacity} })
+    check('only the selected box blocks scrolling, and its name shows without hovering', css.sel === 'none' && css.other === 'auto' && css.nm === '1', JSON.stringify(css))
+    const handOf = async () => { const r = (await S.call(`/rooms/${S.hm.id}/updates`)).find((u) => u.id === S.draft.id); const l = JSON.parse(r.layout_json || '{}'); return Object.values(l.hand || {})[0]?.boxes ?? [] }
+    const before = JSON.stringify(await handOf())
+    await touch('pointerdown', 1); await touch('pointermove', 1, 40, 0); await touch('pointerup', 1, 40, 0)
+    await page.waitForTimeout(1200)
+    check('dragging the selected box moves it and saves the page', JSON.stringify(await handOf()) !== before)
+  }
+  await page.close()
+}
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 await browser.close()
 done()

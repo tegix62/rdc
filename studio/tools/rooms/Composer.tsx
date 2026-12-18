@@ -474,8 +474,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const arrangeOn = arrange && narrow && !phone && fmt === 'wide'
   // the box the Arrange panel has selected, kept inside the page's boxes (a block may be removed or the page may change under it)
   const armIdx = Math.min(armSel, Math.max(0, ((curHand ?? dealtHand)?.boxes.length ?? 1) - 1))
-  const edit: HandEdit | null = cur && curHand ? {key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
-    : cur && dealtHand ? {key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onChange: (h) => { const key = newHandKey(layout, rand); steer(setHandPage(takeOverPage(layout, key, dealtHand), key, h)) }}
+  const edit: HandEdit | null = cur && curHand ? {key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
+    : cur && dealtHand ? {key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => { const key = newHandKey(layout, rand); steer(setHandPage(takeOverPage(layout, key, dealtHand), key, h)) }}
     : null
 
   return (
@@ -578,32 +578,17 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             kinds={looksKinds} />
         )}
         <BrowseHint count={sketches.length} inside={me.settings.inside} onUse={() => commit({settings: {...d.settings, inside: 'browse'}})} />
-        {narrow && !phone && cur && (
-          <Box padding={2} style={{background: '#fff'}}>
+        {!phone && cur && (
+          <Box padding={2} style={{background: '#fff', borderBottom: narrow ? undefined : '1px solid #1a1a1a'}}>
             <PhonePageBar at={at} count={pages.length} kept={locked} hand={!!curHand} onlyOne={onlyOne === cur.key} canTry={isDealtKey(cur.key) && !curHand}
               onPrev={() => { setArrange(false); setSel(Math.max(0, at - 1)) }} onNext={() => { setArrange(false); setSel(Math.min(pages.length - 1, at + 1)) }}
               onTry={tryAnother} onKeep={() => steer(toggleLock(layout, cur.key, cur.seed))} onBack={() => curHand && cur.hand && steer(giveBackPage(layout, cur.hand))}
-              onArrange={fmt === 'wide' && !arrangeOn && (edit || (!curHand && isDealtKey(cur.key) && cur.type === 'page' && !listSaved))
+              media={cur.type === 'media' ? {value: me.settings.media, onChange: (v) => commit({settings: {...d.settings, media: v as DeckSettings['media']}})} : undefined}
+              note={!narrow && (dealtHand || curHand) ? 'Drag a box to move it, an edge to resize.' : undefined}
+              onArrange={narrow && fmt === 'wide' && !arrangeOn && (edit || (!curHand && isDealtKey(cur.key) && cur.type === 'page' && !listSaved))
                 ? async () => { setArmSel(0); if (!listSaved) await commit({blocks}); setArrange(true) } // an update from before running orders gets its list saved first
                 : undefined} />
           </Box>
-        )}
-        {!narrow && !phone && cur && (
-          <Flex data-page-bar gap={2} padding={2} wrap="wrap" align="center" style={{margin: '8px 8px 0 190px', minHeight: 64, background: '#fff', border: '1px solid #1a1a1a', borderBottom: 0}}>
-            <Text size={1} weight="medium">Page {at + 1} of {pages.length}</Text>
-            {curHand ? (
-              <>
-                <Text size={1} muted>Made by hand</Text>
-                <Button fontSize={1} padding={2} mode="ghost" text="Back to automatic" onClick={() => steer(giveBackPage(layout, cur.hand!))} />
-              </>
-            ) : isDealtKey(cur.key) ? (
-              <>
-                <Button fontSize={1} padding={2} mode="ghost" text="Try another layout" disabled={locked} onClick={tryAnother} />
-                <Button fontSize={1} padding={2} mode={locked ? 'default' : 'ghost'} text="Keep this layout" aria-pressed={locked} onClick={() => steer(toggleLock(layout, cur.key, cur.seed))} />
-                {onlyOne === cur.key ? <Text size={1} muted data-only-one>This page only has one layout.</Text> : dealtHand && <Text size={1} muted>Drag a box to move it, an edge to resize.</Text>}
-              </>
-            ) : null}
-          </Flex>
         )}
         <Box padding={2}>
         <Preview ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} blob={env.blob} roomSlug={full.room.slug} edit={phone || fmt !== 'wide' ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} />

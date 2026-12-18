@@ -75,11 +75,11 @@ export function ArrangeSheet({hand, blocks, lattice, name, selected, onSelect, o
           </div>
         </div>
       )}
-      {has && hand.boxes.length > 1 && (
+      {has && hand.boxes.some((b, k) => k !== i && b.block !== hand.boxes[i]?.block) && (
         <div data-swap>
           <div style={{fontFamily: FONT.head, fontSize: 14, fontWeight: 600, color: COLOR.ink, marginBottom: 6}}>{L.swapTitle}</div>
           <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
-            {hand.boxes.map((b, k) => (k === i ? null : <RButton key={k} data-swap-with onClick={() => onChange(swapBoxes(hand, i, k))} style={{height: 44}}>{name(b.block) || `${k + 1}`}</RButton>))}
+            {hand.boxes.map((b, k) => (k === i || b.block === hand.boxes[i]?.block ? null : <RButton key={k} data-swap-with onClick={() => onChange(swapBoxes(hand, blocks, i, k))} style={{height: 44}}>{name(b.block) || `${k + 1}`}</RButton>))}
           </div>
         </div>
       )}

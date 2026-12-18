@@ -27,7 +27,6 @@ import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import type {DeckSettings, Layout} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
 import {PhoneBlockList} from './PhoneBlockList'
-import {PhoneLayoutBar} from './PhoneLayoutBar'
 import {BrowseHint} from './BrowseHint'
 import {PhonePageBar} from './PhonePageBar'
 import {PhoneLooks, type LookKind} from './PhoneLooks'
@@ -563,15 +562,15 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       {/* the preview */}
       {(!narrow || pane === 'preview') && (
       <Box flex={1} style={{minWidth: 0, overflow: narrow ? 'visible' : 'auto', background: '#eee'}}>
-        <div style={{position: narrow ? 'static' : 'sticky', top: 0, zIndex: 2, borderBottom: '1px solid #1a1a1a'}}>
-          <LayoutBar desktop={!narrow} phone={phone} wide16={fmt === 'wide'} format={phone ? 'phone' : fromDeckFormat(fmt)}
+        <div>
+          <LayoutBar desktop={!narrow} phone={phone} format={phone ? 'phone' : fromDeckFormat(fmt)}
             onFormat={(f) => { setArrange(false); if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)) } }}
             lines={lines} onLines={() => setLines(!lines)} wide={wide} onWide={() => setWide(!wide)}
             lattice={me.settings.lattice} onLattice={(v) => commit({settings: {...d.settings, lattice: v as DeckSettings['lattice']}})}
             inside={me.settings.inside} onInside={(v) => commit({settings: {...d.settings, inside: v as DeckSettings['inside']}})}
             onShuffle={() => steer(deal(layout, rand))}
-            hint={!phone && fmt === 'standard' ? 'Same layout on taller rows. Edit boxes on 16:9.' : undefined}
-            send={wide && (!published || dirty) ? <RButton variant="primary" style={{height: 40}} onClick={publish}>{published ? 'Send changes' : 'Send to client'}</RButton> : undefined} />
+            hint={!phone && fmt === 'standard' ? COPY.layout.sameLayoutHint : undefined}
+            send={wide && (!published || dirty) ? <RButton variant="primary" style={{height: 44}} onClick={publish}>{published ? 'Send changes' : 'Send to client'}</RButton> : undefined} />
         </div>
         {phone && (
           <PhoneLooks looks={layout.phoneLooks ?? {}} onLook={(kind, look) => steer(setPhoneLook(layout, kind, look))} browseOn={me.settings.inside === 'browse'}
@@ -584,7 +583,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
               onPrev={() => { setArrange(false); setSel(Math.max(0, at - 1)) }} onNext={() => { setArrange(false); setSel(Math.min(pages.length - 1, at + 1)) }}
               onTry={tryAnother} onKeep={() => steer(toggleLock(layout, cur.key, cur.seed))} onBack={() => curHand && cur.hand && steer(giveBackPage(layout, cur.hand))}
               media={cur.type === 'media' ? {value: me.settings.media, onChange: (v) => commit({settings: {...d.settings, media: v as DeckSettings['media']}})} : undefined}
-              note={!narrow && (dealtHand || curHand) ? 'Drag a box to move it, an edge to resize.' : undefined}
+              note={!narrow && (dealtHand || curHand) ? COPY.layout.dragNote : undefined}
               onArrange={narrow && fmt === 'wide' && !arrangeOn && (edit || (!curHand && isDealtKey(cur.key) && cur.type === 'page' && !listSaved))
                 ? async () => { setArmSel(0); if (!listSaved) await commit({blocks}); setArrange(true) } // an update from before running orders gets its list saved first
                 : undefined} />

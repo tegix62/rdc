@@ -58,10 +58,20 @@ export function sizeBox(h: HandPage, blocks: BlockSpec[], i: number, grow: boole
   return resizeHandCorner(h, blocks, i, 'br', dx, dy, lattice)
 }
 
-/** Two boxes trade places: each takes the other's spot and size, so nothing new overlaps. Which block is which stays. */
-export function swapBoxes(h: HandPage, i: number, j: number): HandPage {
+/**
+ * Two boxes trade places: each takes the other's spot and size. Refused (the page comes back unchanged) when the edit rules
+ * would refuse the result: text needs 8 units across and a picture 4, nothing new may overlap, and two parts of one block
+ * never swap (their order is the reading order). Which block is which stays.
+ */
+export function swapBoxes(h: HandPage, blocks: BlockSpec[], i: number, j: number): HandPage {
   const a = h.boxes[i], b = h.boxes[j]
   if (!a || !b || i === j) return h
-  const boxes = h.boxes.map((x, k) => (k === i ? {...x, x: b.x, y: b.y, w: b.w, h: b.h} : k === j ? {...x, x: a.x, y: a.y, w: a.w, h: a.h} : x))
-  return {...h, boxes}
+  if (a.block === b.block) return h
+  const next = {...h, boxes: h.boxes.map((x, k) => (k === i ? {...x, x: b.x, y: b.y, w: b.w, h: b.h} : k === j ? {...x, x: a.x, y: a.y, w: a.w, h: a.h} : x))};
+  const picture = (id: string) => ['set', 'board', 'video', 'media'].includes(blocks.find((x) => x.id === id)?.type ?? '');
+  if (next.boxes.some((x) => x.w < (picture(x.block) ? 4 : 8))) return h;
+  // no pair of boxes may overlap that did not overlap before
+  const hit = (u: HandPage['boxes'][number], v: HandPage['boxes'][number]) => u.x < v.x + v.w && v.x < u.x + u.w && u.y < v.y + v.h && v.y < u.y + u.h;
+  for (let p = 0; p < next.boxes.length; p++) for (let q = p + 1; q < next.boxes.length; q++) if (hit(next.boxes[p], next.boxes[q]) && !hit(h.boxes[p], h.boxes[q])) return h;
+  return next;
 }

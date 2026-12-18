@@ -40,7 +40,7 @@ const OVERLAY = `.hand-ov{position:absolute;z-index:5}
 .hand-ov .hd[data-h=tl]{left:-5px;top:-5px;cursor:nwse-resize}.hand-ov .hd[data-h=tr]{right:-5px;top:-5px;cursor:nesw-resize}
 .hand-ov .hd[data-h=bl]{left:-5px;bottom:-5px;cursor:nesw-resize}.hand-ov .hd[data-h=br]{right:-5px;bottom:-5px;cursor:nwse-resize}
 /* a finger has no hover: names always show, only the selected box blocks scrolling and wears grips, and they are bigger */
-@media (hover:none){.hand-ov .hb{touch-action:auto}.hand-ov .hb.sel{touch-action:none}.hand-ov .hb .nm{opacity:1}.hand-ov .hb:not(.sel) .hd{display:none}.hand-ov .hb.sel .hd{opacity:1}.hand-ov .hd[data-h=left],.hand-ov .hd[data-h=right]{width:14px;top:14px;bottom:14px}.hand-ov .hd[data-h=top],.hand-ov .hd[data-h=bottom]{height:14px;left:14px;right:14px}.hand-ov .hd[data-h=left]{left:-7px}.hand-ov .hd[data-h=right]{right:-7px}.hand-ov .hd[data-h=top]{top:-7px}.hand-ov .hd[data-h=bottom]{bottom:-7px}.hand-ov .hd[data-h=tl],.hand-ov .hd[data-h=tr],.hand-ov .hd[data-h=bl],.hand-ov .hd[data-h=br]{width:22px;height:22px}.hand-ov .hd[data-h=tl]{left:-11px;top:-11px}.hand-ov .hd[data-h=tr]{right:-11px;top:-11px}.hand-ov .hd[data-h=bl]{left:-11px;bottom:-11px}.hand-ov .hd[data-h=br]{right:-11px;bottom:-11px}}`
+@media (hover:none){.hand-ov.pick .hb{touch-action:auto}.hand-ov.pick .hb.sel{touch-action:none}.hand-ov.pick .hb .nm{opacity:1}.hand-ov.pick .hb:not(.sel) .hd{display:none}.hand-ov.pick .hb.sel .hd{opacity:1}.hand-ov.pick .hd[data-h=left],.hand-ov.pick .hd[data-h=right]{width:14px;top:14px;bottom:14px}.hand-ov.pick .hd[data-h=top],.hand-ov.pick .hd[data-h=bottom]{height:14px;left:14px;right:14px}.hand-ov.pick .hd[data-h=left]{left:-7px}.hand-ov.pick .hd[data-h=right]{right:-7px}.hand-ov.pick .hd[data-h=top]{top:-7px}.hand-ov.pick .hd[data-h=bottom]{bottom:-7px}.hand-ov.pick .hd[data-h=tl],.hand-ov.pick .hd[data-h=tr],.hand-ov.pick .hd[data-h=bl],.hand-ov.pick .hd[data-h=br]{width:22px;height:22px}.hand-ov.pick .hd[data-h=tl]{left:-11px;top:-11px}.hand-ov.pick .hd[data-h=tr]{right:-11px;top:-11px}.hand-ov.pick .hd[data-h=bl]{left:-11px;bottom:-11px}.hand-ov.pick .hd[data-h=br]{right:-11px;bottom:-11px}}`
 
 const DOC = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Gothic+A1:wght@400;500;700&display=swap">
@@ -276,7 +276,8 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
   const deck = sec.parentElement!
   deck.style.position = 'relative'
   const ov = doc.createElement('div')
-  ov.className = 'hand-ov'
+  // with the phone's Arrange panel open (a box is selected) a finger selects first, and only the selected box takes a drag
+  ov.className = e.onSelectBox && e.selected !== undefined ? 'hand-ov pick' : 'hand-ov'
   ov.setAttribute('data-hand-ov', '')
   ov.style.cssText = `left:${sec.offsetLeft}px;top:${sec.offsetTop}px;width:${sec.offsetWidth}px;height:${sec.offsetHeight}px`
   const unit = () => sec.clientWidth / 62
@@ -306,9 +307,12 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
       const x0 = ev.clientX, y0 = ev.clientY
       try { el.setPointerCapture(ev.pointerId) } catch { /* no active pointer: the events still reach this box */ }
       const move = (m: PointerEvent) => { if (!grip) el.style.transform = `translate(${m.clientX - x0}px,${m.clientY - y0}px)` }
+      // the browser took the gesture (a pan, a call): put the box back and drop the listeners, so a later tap is not mistaken for this drag
+      const cancel = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', cancel); el.style.transform = '' }
       const up = (u: PointerEvent) => {
         el.removeEventListener('pointermove', move)
         el.removeEventListener('pointerup', up)
+        el.removeEventListener('pointercancel', cancel)
         el.style.transform = ''
         const k = unit()
         const dx = (u.clientX - x0) / k, dy = (u.clientY - y0) / k
@@ -320,6 +324,7 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
       }
       el.addEventListener('pointermove', move)
       el.addEventListener('pointerup', up)
+      el.addEventListener('pointercancel', cancel)
     })
     ov.appendChild(el)
   })

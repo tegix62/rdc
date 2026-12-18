@@ -52,13 +52,14 @@ Lands field behind them as a compromise.
 
 ## Non-goals
 
+
 - Room to case study. Too abstract for now (Chris, 18 Dec). Not designed.
 - Merging the two dealers. Rooms keep their own (screen) dealer; pages use the blog's (scrolling) dealer. Chris
   chose this so nothing he has learned or kept in his test room changes.
 - New block types. The page builder's add menu does not grow (the Mosaic block replaces the unused Grid block).
 - A project card or links on a Mosaic piece. The Mosaic is for looking.
 - Other Mosaic styles (later).
-- A Rooms-style editor (Content and Layout tabs) for pages. Pages are edited in Sanity, as now.
+- Rebuilding the Rooms editor. Only Lines changes there, to show the grid as well as the baseline.
 
 ## Anti-goals (a failure even if it works)
 
@@ -119,6 +120,28 @@ grow. Its purpose is to show a lot of pictures beautifully, not to lead anywhere
 - Before converting, check whether any document holds a Grid block; if one does, convert its pictures and drop its
   words tiles only with Chris's say.
 
+### The editor: one canvas (Chris, 18 Dec)
+
+Rooms became a hassle to edit; the post Layout view was easier. The standard for editing a layout, on a page, a
+post, or later a room, is **one canvas and nothing to hand off to**:
+
+- **No steps.** No "make a layout, then print it, then put it to something, then it calculates". No Deal panel, no
+  kept-layout picker, no screens to move between. You open the page and you are on the canvas.
+- **Blank page:** an empty canvas on the grid. Click empty space (or a plus) and choose what goes there: text,
+  image, video, Mosaic. It appears as a box. Build outward by clicking and dragging boxes on the grid.
+- **Page with content:** the content is already on the canvas, laid out. The first layout is dealt for you from
+  exactly how much text and how many pictures there are (counting content first is what makes the deal good, so it
+  stays, but it is automatic, not a step). Shuffle or Try another redeals; Keep holds a box; drag and resize any box.
+- **Content and layout are the same thing.** Typing a paragraph or adding a picture is adding a box; there is no
+  separate list to keep in step with the canvas.
+- **Lines shows both grids.** One Lines button, everywhere a canvas has one (Rooms, posts, pages): it draws the
+  baseline lines and the columns of the grid in use (Gerstner, Six, Tufte, Room), so Chris can see what his boxes snap
+  to. The Layouts tool's column guides (`guides: s.view.columns`) already draw the columns; Rooms' Lines
+  (`.lines` in `Preview.tsx`) draws only the baseline today.
+- **Few controls.** Shuffle, Try another, Lines, the grid, and the plus. Anything else is folded away.
+
+Rooms are not rebuilt in this project, but when a Rooms screen is touched it moves toward this: Lines first.
+
 ### Edge to edge
 
 A switch on the media row. On a page with no layout it breaks the row out to the window's width (the CSS the
@@ -165,7 +188,8 @@ Each step ships alone and leaves the live site unchanged until Chris uses it:
 1. CLAUDE.md rule and the words list; Rail shown as Tufte everywhere Chris sees a grid's name (Studio, Rooms).
 2. Media row: Arrangement (Row and the Rooms fills), Edge to edge, Links to. The Mosaic block, replacing the Grid block.
 3. The home page renders its sections between band and closing, with the fallback.
-4. The Layout tab on case studies, pages and the home page, dealing a page's pictures and text.
+4. The one-canvas editor (see The editor) on case studies, pages and the home page, replacing the post Layout
+   view's Deal panel and layout picker, and on posts too so they match. Lines shows baseline and columns.
 
 ## Left to the builder
 

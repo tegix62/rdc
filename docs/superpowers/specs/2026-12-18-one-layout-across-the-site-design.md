@@ -1,0 +1,163 @@
+# One layout across the site
+
+Status: written 2026-12-18 from a conversation with Chris; waiting for his approval.
+Supersedes, for pages, step 6 of `2026-12-10-one-layout-engine-design.md` (the page-builder Layout block pilot).
+Leaves that document's Rooms decisions standing.
+
+## Words
+
+Chris has watched several chats invent their own names for the same things. This document, the plan and the
+code comments use his:
+
+- **pictures and text**: what a page is built from, i.e. what goes in a media row today (images, videos, text).
+  In code these are still `sections[]` and `mediaRowSection`; that is a code name, not a word for Chris.
+- **the layout**: how the engine places a page's pictures and text.
+- **the grids**: Gerstner, Six, Rail (and Room). In code these are "lattices"; never say lattice to Chris.
+- **Shuffle, Try another, Keep, Arrange by hand**: as in Rooms.
+- **Mosaic**: the Lands look from the portfolio's All view, used on any group of pictures.
+- **Edge to edge**: full bleed.
+
+## Why
+
+Each engine grew in one corner of the site: the layout tool on blog posts, a whole presentation system in Rooms,
+Lands in the portfolio's All view, and the media row in case studies. Chris wants them to work together as one
+central system so he can build any page, the home page included, from pictures and text and lay it out with the
+grids, and so that work on one part improves the others instead of drifting.
+
+What prompted it now: next to well-made portfolios (Pentagram case studies, Andrea Trabucco-Campos) the site feels
+too busy. He wants a few larger pieces of selected work that lead visitors to case studies, while keeping the busy
+Lands field behind them as a compromise.
+
+## Goals
+
+1. Every page built from pictures and text (case studies, pages, the home page, blog posts) can be laid out on a grid
+   with the dealer posts already use: Shuffle, Try another, Keep, drag boxes.
+2. A group of pictures can fill its box as: a row (today's media row), Mosaic (Lands), or the Rooms fills (grid,
+   cluster, gather, gather with a lead left or right).
+3. Edge to edge for any group of pictures.
+4. Any picture can link to a case study. Selected work is a 4:5 group whose pictures link to their case studies.
+5. The home page is built from pictures and text between its headline band and its closing, with today's Lands
+   field kept until Chris adds his own.
+6. Everything above the dealer is one shared piece of code for pages and Rooms, so a fix made while building pages
+   reaches Rooms too.
+7. A rule in `CLAUDE.md` keeps it that way for future chats.
+
+## Non-goals
+
+- Room to case study. Too abstract for now (Chris, 18 Dec). Not designed.
+- Merging the two dealers. Rooms keep their own (screen) dealer; pages use the blog's (scrolling) dealer. Chris
+  chose this so nothing he has learned or kept in his test room changes.
+- New block types. The page builder's add menu does not grow.
+- Opening a Mosaic piece in place with a project card, as the All view does. A linked piece goes to its case study.
+- A Rooms-style editor (Content and Layout tabs) for pages. Pages are edited in Sanity, as now.
+
+## Anti-goals (a failure even if it works)
+
+- Menus inside menus. Each new choice is one control where the pictures already are, not a new panel or block.
+- Anything live changing by accident. A page with no layout looks exactly as it does today.
+- A client room changing. The room goldens must pass unchanged at every step.
+- New names. Use the words above.
+
+## Approaches considered
+
+1. **The post Layout view on every page (chosen).** Posts already have a Layout tab in Sanity
+   (`studio/components/PostLayoutView.tsx`): deal the post's text and pictures onto a grid, pick one, drag boxes,
+   pin. Give case studies, pages and the home page the same tab, fed by their pictures and text. Least new code; the
+   scrolling dealer is what a page needs.
+2. Bring the Rooms editor to pages. Gets the feel tuned in Rooms, but the Rooms dealer lays out screens, so it would
+   need the blog dealer bolted in, and there would be a second editor for pages beside Sanity's. Rejected.
+3. Merge the dealers first. One dealer everywhere; changes how the test room lays out and what Keep replays.
+   Rejected by Chris (18 Dec): he does not want to unlearn the room.
+
+## Design
+
+### What gets dealt
+
+A page's content is its `sections[]`. The dealer works from counts (head, text, image, video, sketches). The page
+is cut into pieces the way `postFlow.ts` cuts a post body:
+
+- A media row becomes **one box for its pictures and videos**, filled by the row's arrangement, plus **one text box
+  per text item** it holds. A row of one picture is a picture box, as in a post.
+- A text section is a text box.
+- Any other block (gather, grid, the rarely used ones) takes a box of its own and draws as it does today inside it.
+- A page with no layout saved renders exactly as today, through `Sections.astro`.
+
+The layout is saved on the document as `layoutSpec`, the same box-list format posts use (`src/lib/layout/spec.ts`),
+with the same rule: boxes and counts only, never an asset reference.
+
+### Arrangements of a group of pictures
+
+One new choice on the media row, **Arrangement**: Row (default, today's behaviour), Mosaic, Grid, Cluster, Gather,
+Gather lead left, Gather lead right. The Rooms fills come from `src/lib/layout/sets.ts` (`fillSet`), already shared.
+Mosaic calls the Lands engine (`generateWorld` in `src/lib/world.ts`) with the row's own pictures:
+
+- each picture's shape from its image dimensions;
+- a picture linked to a case study counts as one to make stand out (`big`);
+- columns from the box's width; on a phone, the Lands phone columns;
+- a seed saved on the row; **Shuffle** beside the Arrangement choice writes a new one. The layout stays until he
+  shuffles or changes the pictures.
+- worked out when the site builds, once for desktop and once for phone. No script for visitors.
+
+Outside a layout (a page with no `layoutSpec`), the arrangement still applies across the page's width, so Mosaic
+and the fills work on any page straight away.
+
+### Edge to edge
+
+A switch on the media row. On a page with no layout it breaks the row out to the window's width (the CSS the
+phone shelf already uses: `width: 100vw; margin-inline: calc(50% - 50vw)`). On a page with a layout, a box marked
+edge to edge takes the full width of the window on its own band; nothing sits beside it.
+
+### Links to a case study
+
+An optional reference to a case study on each picture in a media row. Clicking the picture goes there. The 4:5 slot
+shape already exists.
+
+### The home page
+
+`src/pages/index.astro` keeps the headline band and the closing (`WorkFirst.astro`). Between them it renders the
+home page document's `sections[]` (through its layout if it has one). While those are empty, today's Lands field
+shows, so the live site does not change until Chris builds the middle.
+
+### Phone
+
+A page stacks in reading order. Each group keeps its phone behaviour from today, including the case study shelf that
+scrolls sideways when a row has many pictures. On the home page that shelf is off: rows there stack instead.
+
+### One shared piece above the dealers
+
+These live in `src/lib/layout` and are used by pages and Rooms alike: the grids, the fills, Mosaic, Try another,
+Keep, box dragging (`edit.ts`), block looks, the phone rules. Rooms editing screens stay in the Rooms tool; where a
+part of them is not about fitting a screen and pages need it, it moves to shared code instead of being copied.
+Only the two dealers differ: `deal.ts` (scrolling, pages and posts) and `compose.ts` (screens, Rooms).
+
+### The CLAUDE.md rule
+
+Added under a new heading, worded as agreed:
+
+- Layout work that is not about fitting a screen goes in the shared layout code (`src/lib/layout`), never only in a
+  Rooms or post folder. Shared features are switched on for pages or rooms only when Chris asks.
+- Before committing layout work run the goldens (`node scripts/test-goldens.mjs`); both room and layout cases must
+  stay identical.
+- Use Chris's words (the list above), not new names.
+
+## Order of work
+
+Each step ships alone and leaves the live site unchanged until Chris uses it:
+
+1. CLAUDE.md rule and the words list.
+2. Media row: Arrangement (Row, the Rooms fills, Mosaic with Shuffle), Edge to edge, Links to.
+3. The home page renders its sections between band and closing, with the fallback.
+4. The Layout tab on case studies, pages and the home page, dealing a page's pictures and text.
+
+## Left to the builder
+
+- How Studio shows Shuffle for a Mosaic row (one button by the Arrangement choice; any small preview is optional).
+- Exact sizing of Mosaic columns inside a narrow box.
+- Test layout and fixtures, following the existing `scripts/test-*.mjs` pattern.
+
+## Calls made in writing this (not yet confirmed by Chris)
+
+- The Rooms grid fill is offered as "Grid" in Arrangement; the old Grid block stays as it is and is not retired.
+- Other blocks take a box of their own on a laid-out page rather than being refused.
+- Edge to edge on a laid-out page is its own band, nothing beside it.
+- On the home page the sideways phone shelf is off.

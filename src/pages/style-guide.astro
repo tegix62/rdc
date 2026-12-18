@@ -103,7 +103,7 @@ const blockFixtures = [
     screen. scripts/test-mosaic-page.mjs clicks and measures it.
   */
   ...(mosaicImages?.length >= 6
-    ? [{_type: 'gridSection', _key: 'mosaic', tiles: mosaicImages.map((image: any, i: number) => ({_type: 'gridPicture', _key: `m${i}`, image}))}]
+    ? [{_type: 'gridSection', _key: 'mosaic', tiles: mosaicImages.map((image: any, i: number) => ({_type: 'gridPicture', _key: `m${i}`, image, ...(i === 0 ? {caption: 'A caption, the only words a Mosaic shows'} : {})}))}]
     : []),
   /*
     Arrangement, Edge to edge and Links to on a media row: the same four

@@ -32,10 +32,11 @@ const shown = (section.tiles ?? [])
           data-piece={`m${s.i}`}
           data-aspect={s.aspect.toFixed(4)}
           aria-pressed="false"
-          aria-label={s.t.image?.alt || 'Picture'}
+          aria-label={s.t.caption || s.t.image?.alt || 'Picture'}
           style={hotspotPosition(s.t.image) ? `--at:${hotspotPosition(s.t.image)}` : undefined}
         >
           <Img image={s.t.image} field={`gridSection → tiles[${s.i}].image`} alt="" width={1400} sizes="(max-width: 48rem) 60vw, 40vw" />
+          {s.t.caption && <span class="mosaic__caption">{s.t.caption}</span>}
         </button>
       ))}
     </div>

@@ -564,7 +564,7 @@ export const mediaRowSection = defineType({
   MOSAIC (Chris, 18 Dec). The old Grid block (built, never used) is the Mosaic
   block: pictures only, in the order listed, packed into one screen the way
   the portfolio's All view packs them (src/lib/layout/mosaic.ts). No sizes,
-  no captions, no links, no controls: it is for looking. The code name stays
+  no links, no controls, and no words unless a picture is given a caption. The code name stays
   gridSection so nothing saved is orphaned; the old words tiles (gridWords)
   are no longer offered, and no published page held one when this was made.
 */
@@ -572,10 +572,13 @@ const gridPicture = defineType({
   name: 'gridPicture',
   title: 'Picture',
   type: 'object',
-  fields: [imageSpec({name: 'image', title: 'Picture'})],
+  fields: [
+    imageSpec({name: 'image', title: 'Picture'}),
+    defineField({name: 'caption', title: 'Caption (optional)', type: 'string', description: 'The only words a Mosaic shows. Left empty, the picture has none.'}),
+  ],
   preview: {
-    select: {media: 'image', alt: 'image.alt'},
-    prepare: ({media, alt}) => ({title: alt || 'Picture', media}),
+    select: {media: 'image', alt: 'image.alt', caption: 'caption'},
+    prepare: ({media, alt, caption}) => ({title: caption || alt || 'Picture', media}),
   },
 })
 const gridWords = defineType({

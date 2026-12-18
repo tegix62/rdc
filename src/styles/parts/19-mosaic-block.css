@@ -35,6 +35,22 @@
   cursor: zoom-in;
   font: inherit;
 }
+.mosaic__tile {
+  position: relative;
+}
+/* The only words a Mosaic shows: a caption someone gave a picture. Opaque, square. */
+.mosaic__caption {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  max-width: 100%;
+  padding: 0.25rem 0.5rem;
+  background: var(--color-white);
+  color: var(--color-navy);
+  font-size: var(--t-base);
+  line-height: var(--lh-tight);
+  text-align: left;
+}
 .mosaic__tile img {
   display: block;
   width: 100%;

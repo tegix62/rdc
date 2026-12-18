@@ -78,6 +78,7 @@ export const COPY = {
     sets: 'Sets',
     gridSix: 'Grid: six columns',
     gridRail: 'Grid: rail',
+    gridGerstner: 'Grid: Gerstner',
     setsDealt: 'Sets: dealt',
     setsBrowse: 'Sets: browse',
     browseHint: '{n} sketches are hard to see on one page. Sets: browse shows them 24 to a page',

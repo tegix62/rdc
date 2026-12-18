@@ -8,9 +8,8 @@
 */
 import type {HandBox, HandPage, Page, Placed} from './types.ts';
 import type {BlockSpec} from './blocks.ts';
-import {FIELD, LATTICES, type LatticeName} from './grid.ts';
+import {FIELD, LATTICES, snapLattice, type LatticeName} from './grid.ts';
 import type {Box, Lattice, Layout} from '../../layout/types.ts';
-import {LATTICES as SHARED} from '../../layout/lattices.ts';
 import {moveBox, resizeBox, resizeCorner, type Corner, type Edge, type EditOpts} from '../../layout/edit.ts';
 
 /** Hand boxes live in Wide's units whatever format is on screen: Wide's field is 58 x 28, its rows 8 high at 0, 10 and 20. */
@@ -39,7 +38,7 @@ export function overlaps(h: HandPage, _blocks: BlockSpec[]): number[] {
   page, and the edited boxes are read back. Only x, y, w and h come back; the block and part stay the hand box's.
 */
 function edited(h: HandPage, blocks: BlockSpec[], lattice: LatticeName, edit: (l: Layout, lat: Lattice, o: EditOpts) => Layout): HandPage {
-  const lat = SHARED[lattice];
+  const lat = snapLattice(lattice);
   const layout: Layout = {
     v: 1, latticeId: lattice, seed: 0, loose: 0, amount: 'some',
     inventory: {head: 0, text: 0, image: 0, video: 0, sketches: 0}, unplaced: {},

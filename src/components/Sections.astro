@@ -6,14 +6,16 @@
 */
 import Img from './Img.astro';
 import GatherBlock from './GatherBlock.astro';
+import Mosaic from './Mosaic.astro';
 import { renderPortableText } from '../lib/portableText';
 import { TEXT_ITEM, hasText, textItemAspect } from '../lib/rowText';
 import { captionHtml, captionText } from '../lib/caption';
 import Video from './Video.astro';
-import { imageDimensions, hotspotPosition, hasAsset } from '../lib/image';
+import { imageDimensions, hasAsset } from '../lib/image';
 import StripRule from './StripRule.astro';
 import LayoutPost from './LayoutPost.astro';
 import { sectionLayout } from '../lib/layout/postFlow';
+import { fillSet, type SetMode } from '../lib/layout/sets';
 import { plateRowFill, singlePlateFill, fullPlateFill, fillWarning, FILLS, type Fill } from '../lib/measure';
 import { stripStegaKey } from '../lib/stega';
 
@@ -60,9 +62,14 @@ interface Props {
     document it is rendering - so the page has to say.
   */
   where?: string;
+  /*
+    Rows stack on a phone instead of becoming a sideways shelf. Only the home
+    page sets it (Chris, 18 Dec: there the shelf is off).
+  */
+  stackRows?: boolean;
 }
 
-const { sections, where: pageLabel } = Astro.props;
+const { sections, where: pageLabel, stackRows = false } = Astro.props;
 // Named once so every warning can say "block 4 of 6" - see blockLabel.
 const blockCount = sections?.length ?? 0;
 
@@ -346,7 +353,7 @@ function withTextAspects(items: any[]): any[] {
 }
 
 function isStripRow(items: any[]): boolean {
-  return items.length > 2;
+  return !stackRows && items.length > 2;
 }
 
 function mediaRowStyle(items: any[]): string {
@@ -447,15 +454,38 @@ function rowStyle(images: any[]): string {
 }
 
 
-// The Grid block's tiles: the widest each size is ever drawn, for a picture's sizes.
-const GRID_TILE_SIZES: Record<string, string> = {
-  small: '(min-width: 48rem) 25vw, 50vw',
-  medium: '(min-width: 48rem) 34vw, 50vw',
-  large: '(min-width: 48rem) 50vw, 100vw',
-  wide: '(min-width: 48rem) 67vw, 100vw',
-  tall: '(min-width: 48rem) 34vw, 50vw',
-  full: '100vw',
-};
+/*
+  ARRANGEMENT (Chris, 18 Dec): a group of pictures fills its box as Grid,
+  Cluster, Gather, Gather lead left or Gather lead right, the Rooms fills
+  (src/lib/layout/sets.ts). The page's width is not known at build, so the fill
+  is worked out in a box of a set shape and each picture is placed in
+  percentages of it. The box's height is the one, of a few, where the fill
+  takes every picture and covers the most. Row (and a group the fills cannot
+  take whole) is today's row, untouched.
+*/
+const FILL_W = 1000;
+const FILL_GAP = 16;
+type Spot = { i: number; x: number; y: number; w: number; h: number };
+function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spots: Spot[] } | null {
+  const n = ratios.length;
+  if (arrangement === 'grid') {
+    const cols = n <= 3 ? n : 2;
+    const rows = Math.ceil(n / cols);
+    const mean = ratios.reduce((a, b) => a + b, 0) / n;
+    const cw = (FILL_W - FILL_GAP * (cols - 1)) / cols;
+    const ch = cw / Math.min(1.6, Math.max(0.7, mean));
+    const spots = ratios.map((_, i) => ({ i, x: (i % cols) * (cw + FILL_GAP), y: Math.floor(i / cols) * (ch + FILL_GAP), w: cw, h: ch }));
+    return { h: rows * ch + (rows - 1) * FILL_GAP, spots };
+  }
+  let best: { h: number; spots: Spot[]; cover: number } | null = null;
+  for (const h of [450, 550, 650, 750, 850]) {
+    const got = fillSet(arrangement as Exclude<SetMode, 'grid'>, ratios.map((ratio) => ({ ratio })), FILL_W, h, FILL_GAP);
+    if (!got || got.take !== n || got.spots.length !== n) continue;
+    const cover = got.spots.reduce((a, q) => a + q.w * q.h, 0) / (FILL_W * h);
+    if (!best || cover > best.cover) best = { h, spots: got.spots, cover };
+  }
+  return best;
+}
 ---
 
 {/*
@@ -762,9 +792,34 @@ const GRID_TILE_SIZES: Record<string, string> = {
         divides the room - only now the room is the panel.
       */
       const panel = setting(section.panel);
+      /*
+        ARRANGEMENT and EDGE TO EDGE (Chris, 18 Dec). Neither is set on a row
+        that does not use them, and such a row is drawn exactly as before. A
+        fill takes pictures and embedded video only: words and a self-hosted
+        clip size themselves, so a row holding either stays a row.
+      */
+      const arrangement = setting(section.arrangement);
+      const edge = section.edgeToEdge === true;
+      const arrangeable =
+        !!arrangement &&
+        arrangement !== 'row' &&
+        items.length > 1 &&
+        items.every((i: any) => i._type === 'mediaImage' || (i._type === 'mediaVideo' && !isSelfHostedVideo(i)));
+      const fill = arrangeable ? arrangedSpots(arrangement, items.map(mediaAspect)) : null;
+      if (arrangeable && !fill) {
+        console.warn(
+          `[layout] ${blockLabel(blockIndex, blockCount, 'Media Row', section.heading)}: Arrangement "${arrangement}" cannot take all ` +
+            `${items.length} pictures, so the row is drawn as a Row.`,
+        );
+      }
+      const spotStyle = (i: number) => {
+        const q = fill!.spots.find((spot) => spot.i === i)!;
+        const pc = (n: number) => `${((n * 100) / 1).toFixed(3)}%`;
+        return `--l:${pc(q.x / FILL_W)};--t:${pc(q.y / fill!.h)};--w:${pc(q.w / FILL_W)};--h:${pc(q.h / fill!.h)}`;
+      };
       const items_el = (
           <div
-            class:list={[
+            class:list={fill ? ['media-row__fill'] : [
               'media-row__items',
               /*
                 Three or more become a sideways strip on a phone; two stay
@@ -780,7 +835,7 @@ const GRID_TILE_SIZES: Record<string, string> = {
                 have to ask `:has()` about it, and so the same word means the
                 same thing on a plate row - see .is-pair in global.css.
               */
-              items.length === 2 && 'is-pair',
+              (items.length === 2 || (stackRows && items.length > 2)) && 'is-pair',
               /*
                 Equal slots, from the row's own setting. The class carries
                 only the fact that slots are equal; data-fit says what an item
@@ -789,8 +844,8 @@ const GRID_TILE_SIZES: Record<string, string> = {
               */
               rowLayout && rowLayout !== 'shape' && 'has-slots',
             ]}
-            data-fit={rowLayout === 'fill' || rowLayout === 'fit' ? rowLayout : undefined}
-            style={`${mediaRowStyle(items)};--cell-ar:${cellAspect(section, items)}`}
+            data-fit={!fill && (rowLayout === 'fill' || rowLayout === 'fit') ? rowLayout : undefined}
+            style={fill ? `--fill-ar:${(FILL_W / fill.h).toFixed(4)}` : `${mediaRowStyle(items)};--cell-ar:${cellAspect(section, items)}`}
           >
             {items.map((item: any, i: number) => (
               <figure
@@ -798,8 +853,9 @@ const GRID_TILE_SIZES: Record<string, string> = {
                   'media-row__item',
                   isSelfHostedVideo(item) && 'media-row__item--video',
                   item._type === TEXT_ITEM && 'media-row__item--text',
+                  item.linkHref && 'media-row__item--link',
                 ]}
-                style={mediaItemStyle(item)}
+                style={fill ? spotStyle(i) : mediaItemStyle(item)}
               >
                 {item._type === TEXT_ITEM ? (
                   <>
@@ -850,13 +906,13 @@ const GRID_TILE_SIZES: Record<string, string> = {
                   and rich text goes through the same link guard as the rest
                   of the site's prose.
                 */}
-                {captionHtml(item.caption) && <figcaption set:html={captionHtml(item.caption)} />}
+                {captionHtml(item.caption) && <figcaption set:html={captionHtml(item.caption)} />}{item.linkHref && <a class="media-row__go" href={item.linkHref} aria-label={captionText(item.caption) || 'Open the case study'}></a>}
               </figure>
             ))}
           </div>
       );
       return (
-        <div class="work-section media-row" style={`--media-count: ${items.length}`}>
+        <div class:list={['work-section', 'media-row', fill && 'media-row--fill', edge && 'media-row--bleed']} style={`--media-count: ${items.length}`}>
           {/* h2 - see the comment on imageTextSection's heading above. */}
           {section.heading && <h2 class="media-row__heading t-h3">{section.heading}</h2>}
           {panel && panel !== 'none' ? (
@@ -864,7 +920,7 @@ const GRID_TILE_SIZES: Record<string, string> = {
           ) : (
             items_el
           )}
-          {isStripRow(items) && <StripRule />}
+          {!fill && isStripRow(items) && <StripRule />}
         </div>
       );
     }
@@ -919,36 +975,9 @@ const GRID_TILE_SIZES: Record<string, string> = {
         </div>
       );
     }
-    case 'gridSection': {
-      /*
-        GRID - pictures and words on one grid, each in a picked size
-        (studio/schemaTypes/caseStudySections.ts). Twelve columns, six on a
-        phone, packed densely so a small tile fills a gap. Nothing happens
-        on a click.
-      */
-      const tiles = (section.tiles ?? []).filter((t: any) =>
-        t._type === 'gridPicture' ? hasAsset(t.image) : t._type === 'gridWords' && t.text?.length,
-      );
-      if (!tiles.length) return null;
-      const size = (t: any) => (['small', 'medium', 'large', 'wide', 'tall', 'full'].includes(stripStegaKey(t.size)) ? stripStegaKey(t.size) : 'medium');
-      return (
-        <div class="work-section grid-band">
-          {section.heading && <h2 class="t-h3 grid-band__heading">{section.heading}</h2>}
-          <div class="grid-band__grid">
-            {tiles.map((t: any, i: number) =>
-              t._type === 'gridPicture' ? (
-                <figure class:list={['grid-band__tile', `grid-band__tile--${size(t)}`, t.whole && 'is-whole']} style={hotspotPosition(t.image) ? `--at:${hotspotPosition(t.image)}` : undefined}>
-                  <Img image={t.image} field={`gridSection → tiles[${i}].image`} width={size(t) === 'full' ? 2400 : 1400} sizes={GRID_TILE_SIZES[size(t)]} />
-                  {t.caption && <figcaption>{t.caption}</figcaption>}
-                </figure>
-              ) : (
-                <div class:list={['grid-band__tile', 'grid-band__words', `grid-band__tile--${size(t)}`]} set:html={renderPortableText(t.text)} />
-              ),
-            )}
-          </div>
-        </div>
-      );
-    }
+    case 'gridSection':
+      // MOSAIC - the Lands look filling one screen (src/components/Mosaic.astro).
+      return <Mosaic section={section} />;
     case 'gatherSection':
       // GATHER - pieces that open and gather (src/components/GatherBlock.astro).
       return <GatherBlock section={section} where={pageLabel ?? ""} />;

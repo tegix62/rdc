@@ -1,0 +1,68 @@
+/* The Mosaic block (Sections.astro, gridSection; src/components/Mosaic.astro). Imported in order by ../global.css. */
+
+/*
+  One screen: the window's height (the phone screen's, on a phone), the
+  window's width, never taller and never scrolling. Before the script lays it
+  out (or without it) the pictures sit as a plain wrapping grid, every one
+  whole and reachable. Laid out: each picture is placed by
+  src/lib/layout/mosaic.ts and moves when one is clicked. Hard edges, no
+  shadows; the open picture is marked by a 1px navy edge.
+*/
+.mosaic {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+}
+.mosaic__stage {
+  position: relative;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+}
+.mosaic__tile {
+  display: block;
+  box-sizing: border-box;
+  width: 25%;
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  cursor: zoom-in;
+  font: inherit;
+}
+.mosaic__tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--at, 50% 50%);
+}
+.mosaic__stage.is-laid {
+  display: block;
+}
+.mosaic__stage.is-laid .mosaic__tile {
+  position: absolute;
+  aspect-ratio: auto;
+  transition: left 0.35s ease, top 0.35s ease, width 0.35s ease, height 0.35s ease;
+}
+.mosaic__tile.is-open {
+  cursor: zoom-out;
+}
+.mosaic__tile.is-open img {
+  outline: 1px solid var(--color-navy);
+  outline-offset: -1px;
+}
+.mosaic__tile:focus-visible {
+  outline: 1px solid var(--color-navy);
+  outline-offset: -1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mosaic__stage.is-laid .mosaic__tile {
+    transition: none;
+  }
+}

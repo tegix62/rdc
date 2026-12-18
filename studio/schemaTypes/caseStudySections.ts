@@ -265,6 +265,14 @@ export const mediaImage = defineType({
   fields: [
     image('image', 'Image'),
     captionField(),
+    defineField({
+      name: 'linkTo',
+      title: 'Links to',
+      type: 'reference',
+      to: [{type: 'caseStudy'}],
+      options: {filter: 'pageType == "Case Study"', disableNew: true},
+      description: 'Optional. Clicking this picture goes to that case study.',
+    }),
   ],
   preview: {
     select: {media: 'image', title: 'caption', alt: 'image.alt'},
@@ -496,6 +504,33 @@ export const mediaRowSection = defineType({
         'the pictures sit on it at their own shape, so nothing is cropped and ' +
         'the block still reaches both edges.',
     }),
+    defineField({
+      name: 'arrangement',
+      title: 'Arrangement',
+      type: 'string',
+      options: {
+        list: [
+          {title: 'Row', value: 'row'},
+          {title: 'Grid', value: 'grid'},
+          {title: 'Cluster', value: 'cluster'},
+          {title: 'Gather', value: 'gather'},
+          {title: 'Gather lead left', value: 'gatherL'},
+          {title: 'Gather lead right', value: 'gatherR'},
+        ],
+        layout: 'radio',
+      },
+      initialValue: 'row',
+      // Words in the row are not placed by a fill; the pictures and videos are.
+      hidden: ({parent}: any) => (parent?.items ?? []).some((i: any) => i?._type === 'mediaTextItem'),
+      description: 'How the group fills its box across the page: Row is the usual one, the others are the Rooms fills. On a phone they stack as a row does.',
+    }),
+    defineField({
+      name: 'edgeToEdge',
+      title: 'Edge to edge',
+      type: 'boolean',
+      initialValue: false,
+      description: 'Breaks the group out to the full width of the window.',
+    }),
     labelField(),
   ],
   /*
@@ -526,43 +561,21 @@ export const mediaRowSection = defineType({
 */
 
 /*
-  GRID - pictures and blocks of words on one grid, each in a size picked
-  from a short list. For Process posts first (Chris: "maybe blog posts just
-  get CSS grids and page building features to make them more dynamic") and
-  usable in a case study too. A trial: "sounds good to try it out but
-  potentially roll back".
-
-  Deliberately does nothing on a click - the Moments mock opened tiles and
-  Chris found "we weren't able to ... give purpose to clicking on a sketch".
-  Here a tile is only where it sits and how big it is.
+  MOSAIC (Chris, 18 Dec). The old Grid block (built, never used) is the Mosaic
+  block: pictures only, in the order listed, packed into one screen the way
+  the portfolio's All view packs them (src/lib/layout/mosaic.ts). No sizes,
+  no captions, no links, no controls: it is for looking. The code name stays
+  gridSection so nothing saved is orphaned; the old words tiles (gridWords)
+  are no longer offered, and no published page held one when this was made.
 */
-const GRID_SIZES = [
-  {title: 'Small - a quarter across', value: 'small'},
-  {title: 'Medium - a third across', value: 'medium'},
-  {title: 'Large - half across', value: 'large'},
-  {title: 'Wide - two thirds across, landscape', value: 'wide'},
-  {title: 'Tall - a third across, portrait', value: 'tall'},
-  {title: 'Full - all the way across', value: 'full'},
-]
 const gridPicture = defineType({
   name: 'gridPicture',
   title: 'Picture',
   type: 'object',
-  fields: [
-    imageSpec({name: 'image', title: 'Picture'}),
-    defineField({name: 'size', title: 'Size', type: 'string', options: {list: GRID_SIZES}, initialValue: 'medium'}),
-    defineField({
-      name: 'whole',
-      title: 'Show it whole (no crop)',
-      type: 'boolean',
-      initialValue: false,
-      description: 'For a mark or a sheet that must not lose its edges. Left off, the picture fills its tile, cropped round its hotspot.',
-    }),
-    defineField({name: 'caption', title: 'Caption (optional)', type: 'string'}),
-  ],
+  fields: [imageSpec({name: 'image', title: 'Picture'})],
   preview: {
-    select: {media: 'image', size: 'size', caption: 'caption'},
-    prepare: ({media, size, caption}) => ({title: caption || 'Picture', subtitle: size, media}),
+    select: {media: 'image', alt: 'image.alt'},
+    prepare: ({media, alt}) => ({title: alt || 'Picture', media}),
   },
 })
 const gridWords = defineType({
@@ -570,59 +583,26 @@ const gridWords = defineType({
   title: 'Words',
   type: 'object',
   fields: [
-    defineField({
-      name: 'text',
-      title: 'Words',
-      type: 'array',
-      of: [
-        {
-          type: 'block',
-          styles: [
-            {title: 'Normal', value: 'normal'},
-            {title: 'Large', value: 'h3'},
-          ],
-          lists: [],
-          marks: {
-            decorators: [{title: 'Bold', value: 'strong'}, {title: 'Italic', value: 'em'}],
-            annotations: [
-              {
-                name: 'link',
-                type: 'object',
-                title: 'Link',
-                fields: [{name: 'href', type: 'url', title: 'URL', validation: (Rule: any) => Rule.uri({scheme: ['http', 'https', 'mailto']}).required()}],
-              },
-            ],
-          },
-        },
-      ],
-    }),
-    defineField({name: 'size', title: 'Size', type: 'string', options: {list: GRID_SIZES}, initialValue: 'medium'}),
+    defineField({name: 'text', title: 'Words', type: 'array', of: [{type: 'block'}]}),
+    defineField({name: 'size', title: 'Size', type: 'string'}),
   ],
-  preview: {
-    select: {text: 'text', size: 'size'},
-    prepare: ({text, size}) => ({
-      title: (text?.[0]?.children ?? []).map((c: any) => c.text).join('').slice(0, 60) || 'Words',
-      subtitle: size,
-    }),
-  },
 })
 export const gridSection = defineType({
   name: 'gridSection',
-  title: 'Grid (pictures and words, sized)',
+  title: 'Mosaic (pictures filling one screen)',
   type: 'object',
   fields: [
-    defineField({name: 'heading', title: 'Heading (optional)', type: 'string'}),
     defineField({
       name: 'tiles',
-      title: 'Tiles',
+      title: 'Pictures',
       type: 'array',
-      description: 'In reading order. They pack onto the grid left to right, filling gaps where a smaller tile fits.',
-      of: [{type: 'gridPicture'}, {type: 'gridWords'}],
+      description: 'In order. They fill one screen as a mosaic; a click on one grows it.',
+      of: [{type: 'gridPicture'}],
     }),
   ],
   preview: {
-    select: {heading: 'heading', tiles: 'tiles'},
-    prepare: ({heading, tiles}) => ({title: heading || 'Grid', subtitle: `${tiles?.length ?? 0} tiles`}),
+    select: {tiles: 'tiles'},
+    prepare: ({tiles}) => ({title: 'Mosaic', subtitle: `${tiles?.length ?? 0} pictures`}),
   },
 })
 

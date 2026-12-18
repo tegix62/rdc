@@ -1,0 +1,47 @@
+---
+/*
+  THE MOSAIC BLOCK (page builder, studio gridSection). Chris, 18 Dec: the
+  Lands look from the portfolio's All view, filling one screen. The pictures
+  are laid by src/lib/layout/mosaic.ts, run by src/scripts/mosaic.ts. A click
+  grows a picture and the rest rearrange round it, inside the same screen; a
+  second click or Escape goes back. No controls, no links, no captions.
+  Without the script the pictures sit as a plain wrapping grid, every one
+  reachable.
+*/
+import Img from './Img.astro';
+import { imageDimensions, hotspotPosition, hasAsset } from '../lib/image';
+
+interface Props {
+  section: any;
+}
+const { section } = Astro.props;
+const shown = (section.tiles ?? [])
+  .filter((t: any) => t?._type === 'gridPicture' && hasAsset(t.image))
+  .map((t: any, i: number) => {
+    const dims = imageDimensions(t.image);
+    return { t, i, aspect: dims && dims.height > 0 ? dims.width / dims.height : 1 };
+  });
+---
+{shown.length > 0 && (
+  <section class="work-section mosaic" data-mosaic aria-label="Pictures">
+    <div class="mosaic__stage">
+      {shown.map((s: any) => (
+        <button
+          type="button"
+          class="mosaic__tile"
+          data-piece={`m${s.i}`}
+          data-aspect={s.aspect.toFixed(4)}
+          aria-pressed="false"
+          aria-label={s.t.image?.alt || 'Picture'}
+          style={hotspotPosition(s.t.image) ? `--at:${hotspotPosition(s.t.image)}` : undefined}
+        >
+          <Img image={s.t.image} field={`gridSection → tiles[${s.i}].image`} alt="" width={1400} sizes="(max-width: 48rem) 60vw, 40vw" />
+        </button>
+      ))}
+    </div>
+  </section>
+)}
+
+<script>
+  import '../scripts/mosaic';
+</script>

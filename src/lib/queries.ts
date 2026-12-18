@@ -39,7 +39,7 @@ export const GATHER_PIECE = `
 const SECTIONS = `sections[]{
   ...,
   ${VIDEO_FILES},
-  items[]{ ..., ${VIDEO_FILES} },
+  items[]{ ..., ${VIDEO_FILES}, "linkHref": select(linkTo->pageType == "Case Study" => "/work/" + linkTo->slug.current) },
   pieces[]->{ ${GATHER_PIECE} },
   layout->{ spec }
 }`;

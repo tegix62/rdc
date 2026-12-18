@@ -38,6 +38,7 @@ export const STUDIO_URL =
 const NON_TEXT_FIELDS = new Set([
   'accentColor',
   'href',
+  'linkHref', // a picture's link to a case study, from linkTo
   'url',
   'contactUrl',
   'filmEmbed',

@@ -1968,3 +1968,83 @@
     transform: none;
   }
 }
+
+/*
+  ARRANGEMENT, EDGE TO EDGE AND LINKS ON A MEDIA ROW (Chris, 18 Dec).
+  Sections.astro writes each picture's place in percentages of one box, whose
+  shape is --fill-ar; the box takes the row's width. On a phone they stack, in
+  reading order, each picture at its own shape.
+*/
+.media-row--fill {
+  width: 100%;
+}
+.media-row__fill {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--fill-ar, 1.6);
+}
+.media-row__fill > .media-row__item {
+  position: absolute;
+  left: var(--l);
+  top: var(--t);
+  width: var(--w);
+  height: var(--h);
+  flex: none;
+  margin: 0;
+  min-width: 0;
+}
+.media-row__fill > .media-row__item > img,
+.media-row__fill > .media-row__item .work-video-frame,
+.media-row__fill > .media-row__item .video,
+.media-row__fill > .media-row__item .video__el {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@media (max-width: 40rem) {
+  .media-row__fill {
+    aspect-ratio: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .media-row__fill > .media-row__item {
+    position: static;
+    width: 100%;
+    height: auto;
+  }
+  .media-row__fill > .media-row__item > img {
+    height: auto;
+  }
+}
+
+/* Edge to edge: the group takes the window's width, as the phone shelf does. */
+.media-row--bleed {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+  --wide-room: 100%;
+}
+.media-row--bleed .media-row__items {
+  --row-cap: 100vw;
+}
+.media-row--bleed .media-row__panel {
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+/* A picture that links to a case study: the whole of it is the link. */
+.media-row__item--link {
+  position: relative;
+}
+.media-row__go {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.media-row__go:focus-visible {
+  outline: 1px solid var(--color-navy);
+  outline-offset: -1px;
+}

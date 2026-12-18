@@ -37,9 +37,19 @@ export function setFormat(name: FormatName = 'wide') {
 }
 /** y and h in Wide's units mapped onto the current format's rows (module rows keep their edges, gutters stay 2). */
 export function stretchY(y: number): number {
-  if (RH === 8) return y;
+  return stretchWith(RH, y);
+}
+/** The same for a given row height (hand boxes are kept in Wide's units; a frame with taller rows draws them stretched). */
+export function stretchWith(rh: number, y: number): number {
+  if (rh === 8) return y;
   const r = Math.min(2, Math.floor(y / 10)), off = y - 10 * r;
-  return r * (RH + 2) + (off <= 8 ? (off * RH) / 8 : RH + (off - 8));
+  return r * (rh + 2) + (off <= 8 ? (off * rh) / 8 : rh + (off - 8));
+}
+/** Where a place drawn at y in a frame of this row height sits in Wide's units (the inverse of stretchWith). */
+export function unstretchWith(rh: number, y: number): number {
+  if (rh === 8) return y;
+  const r = Math.min(2, Math.max(0, Math.floor(y / (rh + 2)))), off = y - r * (rh + 2);
+  return 10 * r + (off <= rh ? (off * 8) / rh : 8 + (off - rh));
 }
 
 /**
@@ -58,8 +68,14 @@ export function deckLattice(l: Lattice): {cols: {s: number; w: number}[]; groups
   return {cols, groups};
 }
 
-export const LATTICES = {six: deckLattice(SHARED.six), rail: deckLattice(SHARED.rail)};
+const SIX = deckLattice(SHARED.six);
+/** Gerstner deals on the six columns, then every hand edit snaps to all of its layers (2 to 6 columns across the same 58 units). */
+export const LATTICES = {six: SIX, rail: deckLattice(SHARED.rail), gerstner: SIX};
 export type LatticeName = keyof typeof LATTICES;
+/** The shared lattice that moving and resizing snap to. Gerstner keeps its squares off: the deck's module rows are the rows. */
+export function snapLattice(name: LatticeName): Lattice {
+  return name === 'gerstner' ? {...SHARED.mobile, squareUnits: null} : SHARED[name];
+}
 
 export function rect(lattice: LatticeName, g0: number, g1: number, r0: number, r1: number): Region {
   const {cols: c, groups: gs} = LATTICES[lattice];

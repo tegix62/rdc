@@ -8,9 +8,8 @@
 */
 import type {HandBox, HandPage, Page, Placed} from './types.ts';
 import type {BlockSpec} from './blocks.ts';
-import {FIELD, LATTICES, type LatticeName} from './grid.ts';
+import {FIELD, LATTICES, snapLattice, unstretchWith, type LatticeName} from './grid.ts';
 import type {Box, Lattice, Layout} from '../../layout/types.ts';
-import {LATTICES as SHARED} from '../../layout/lattices.ts';
 import {moveBox, resizeBox, resizeCorner, type Corner, type Edge, type EditOpts} from '../../layout/edit.ts';
 
 /** Hand boxes live in Wide's units whatever format is on screen: Wide's field is 58 x 28, its rows 8 high at 0, 10 and 20. */
@@ -39,7 +38,7 @@ export function overlaps(h: HandPage, _blocks: BlockSpec[]): number[] {
   page, and the edited boxes are read back. Only x, y, w and h come back; the block and part stay the hand box's.
 */
 function edited(h: HandPage, blocks: BlockSpec[], lattice: LatticeName, edit: (l: Layout, lat: Lattice, o: EditOpts) => Layout): HandPage {
-  const lat = SHARED[lattice];
+  const lat = snapLattice(lattice);
   const layout: Layout = {
     v: 1, latticeId: lattice, seed: 0, loose: 0, amount: 'some',
     inventory: {head: 0, text: 0, image: 0, video: 0, sketches: 0}, unplaced: {},
@@ -117,9 +116,12 @@ const MIN_RUN_H = 3; // the least a box may be tall (the Layouts tool's rule)
   A piece of several decisions groups becomes one box a group, stacked in its place. `all` is the update's every sketch: the
   sketches on the page are found in it (a hand page may already hold some). Null when the page's sketches are not one run of the set.
 */
-export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, _lattice: LatticeName, all?: {key: string}[]): HandPage | null {
+export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, _lattice: LatticeName, all?: {key: string}[], rowH = 8): HandPage | null {
   const boxes: HandBox[] = [];
-  for (const l of page.lay) {
+  // a page dealt in a frame with taller rows is read back into Wide's units, the ones hand boxes are kept in
+  const half = (v: number) => Math.round(v * 2) / 2;
+  const lay = rowH === 8 ? page.lay : page.lay.map((l) => { const y = half(unstretchWith(rowH, l.R.y - FIELD.y)); return {...l, R: {...l.R, y: FIELD.y + y, h: half(unstretchWith(rowH, l.R.y - FIELD.y + l.R.h)) - y}}; });
+  for (const l of lay) {
     const x = l.R.x - FIELD.x, y = l.R.y - FIELD.y;
     if (l.kind === 'decisions') {
       const gs = (l.groups ?? GROUPS).filter((g) => blocks.some((b) => b.type === g));

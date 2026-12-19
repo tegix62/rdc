@@ -6,7 +6,7 @@
 import {checker} from './lib/fake-d1.mjs'
 import {DEFAULT_DECK, validateDeck} from '../src/lib/rooms/deckData.ts'
 import {compose} from '../src/lib/rooms/deck/compose.ts'
-import {BROWSE_PAGE, browseRanges, rangeLabel} from '../src/lib/rooms/deck/browse.ts'
+import {BROWSE_PAGE} from '../src/lib/rooms/deck/browse.ts'
 import {composeRoom} from '../src/lib/rooms/deck/compose.ts'
 import {renderPages, renderPhone} from '../src/lib/rooms/deck/render.ts'
 import {deckCtx, update2, sketches} from './lib/deck-fixtures.mjs'
@@ -32,14 +32,6 @@ const takes = (pages) => pages.flatMap((p) => p.lay.filter((l) => l.kind === 'se
 }
 
 check('a browse page holds 24', BROWSE_PAGE === 24)
-for (const [n, pages] of [[24, 1], [25, 2], [48, 2], [49, 3], [200, 9]]) {
-  const r = browseRanges(sk(n).map((i) => i.number))
-  check(`browseRanges of ${n}: ${pages} page(s), every number once in order`, r.length === pages && r.flatMap((x) => x.items).join() === sk(n).map((i) => i.number).join() && r.every((x) => x.items.length <= 24) && r.slice(0, -1).every((x) => x.items.length === 24))
-}
-const gone = sk(30).filter((i) => ![5, 6, 7].includes(i.number)).map((i) => i.number)
-const rg = browseRanges(gone)
-check('with retired numbers the range labels use the real first and last number', rangeLabel(rg[0]) === '1 to 27' && rangeLabel(rg[1]) === '28 to 30', rg.map(rangeLabel).join(' | '))
-check('browseRanges of nothing is nothing', browseRanges([]).length === 0)
 
 check('validateDeck accepts inside browse', (() => { try { validateDeck(JSON.stringify({inside: 'browse'}), {partial: true}); return true } catch { return false } })())
 check('and still refuses an unknown value', (() => { try { validateDeck(JSON.stringify({inside: 'nope'}), {partial: true}); return false } catch { return true } })())

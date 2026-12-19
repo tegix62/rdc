@@ -196,6 +196,7 @@ pattern, clients browse and pick a favorite; sections and groups never used):
 - NOT mocked: the client-facing Browse view (follow `room.css` rules, not the admin look),
   the editor's dense contact sheet and range-selection bar, the sent-state of the phone
   Earlier/Later bar (should be disabled with a reason).
+- REMOVED (2026-12-19, Chris: "get rid of that navigating shit in the top of the sketches"): the client's Browse bar of range buttons and Go to sketch is gone. A Browse set is its pages of 24 one under the other, with the picks line at the foot and the viewer as before. `renderBrowseBar`, `browseRanges`, the Go to sketch wording keys (`goToSketch`, `go`, `noSuchSketch`, `typeANumber`; 63 label keys now) and their styles are deleted. The earlier paragraph describing the bar is history.
 
 ## 8. Upload reliability (boards 13 to 17)
 

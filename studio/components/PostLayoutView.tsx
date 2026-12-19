@@ -478,28 +478,44 @@ export const PostLayoutView: UserViewComponent = (props) => {
   }, [selected])
   /* Steps taken, newest last: the post's layoutSpec as it was before each one */
   const history = useRef<{spec: unknown; list?: unknown}[]>([])
+  const future = useRef<{spec: unknown; list?: unknown}[]>([]) // steps undone, newest last: Redo takes them again until something new is done
   const [depth, setDepth] = useState(0)
-  useEffect(() => { history.current = []; setDepth(0) }, [publishedId])
+  const [ahead, setAhead] = useState(0)
+  useEffect(() => { history.current = []; future.current = []; setDepth(0); setAhead(0) }, [publishedId])
+  const forget = () => { future.current = []; setAhead(0) }
   /* A layout dealt for the post says so (forPost); a hand edit makes it the author's own, so the counts note goes. */
   /* `list`: the page's blocks as they were, when the step changed them too (a box added or removed), so Undo puts both back. */
   const save = (next: Layout | undefined, dealt = false, newList?: any[]) => {
     if (patch.disabled) return
     history.current.push({spec: layoutSpec, ...(newList ? {list} : {})})
     setDepth(history.current.length)
+    forget()
     const ops: any[] = []
     if (newList) ops.push({set: {[field]: newList}})
     ops.push(next ? {set: {layoutSpec: serializeLayout(dealt || !next.forPost ? next : {...next, forPost: undefined})}} : {unset: ['layoutSpec']})
     patch.execute(ops)
   }
-  const undo = () => {
-    if (preview || patch.disabled || !history.current.length) return
-    const before = history.current.pop() as {spec: unknown; list?: unknown}
-    setDepth(history.current.length)
+  /* Undo and Redo move between the page as it is and a step's other side; each puts back the layout, and the page's blocks when the step changed them */
+  const step = (to: {spec: unknown; list?: unknown}, from: typeof history) => {
+    const here = {spec: layoutSpec, ...(to.list !== undefined ? {list} : {})}
+    from.current.push(here)
     setSelected(null)
     const ops: any[] = []
-    if (before.list !== undefined) ops.push(before.list === null ? {unset: [field]} : {set: {[field]: before.list}})
-    ops.push(before.spec === undefined ? {unset: ['layoutSpec']} : {set: {layoutSpec: before.spec}})
+    if (to.list !== undefined) ops.push(to.list === null ? {unset: [field]} : {set: {[field]: to.list}})
+    ops.push(to.spec === undefined ? {unset: ['layoutSpec']} : {set: {layoutSpec: to.spec}})
     patch.execute(ops)
+  }
+  const undo = () => {
+    if (preview || patch.disabled || !history.current.length) return
+    step(history.current.pop()!, future)
+    setDepth(history.current.length)
+    setAhead(future.current.length)
+  }
+  const redo = () => {
+    if (preview || patch.disabled || !future.current.length) return
+    step(future.current.pop()!, history)
+    setDepth(history.current.length)
+    setAhead(future.current.length)
   }
   const useDealt = (next: Layout) => {
     const ready = ensureIds(next)
@@ -562,7 +578,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
     save({...base, boxes: base.boxes.map((b, i) => (i === selected ? {...b, locked: !b.locked} : b))})
   }
   /* a step that changes the words or pictures only: Undo puts the page's blocks back as they were */
-  const remember = () => { history.current.push({spec: layoutSpec, list}); setDepth(history.current.length) }
+  const remember = () => { history.current.push({spec: layoutSpec, list}); setDepth(history.current.length); forget() }
   const edit: EditApi = {
     selected, editing, setEditing,
     canType: (key) => textPatch(list, field, key, '') !== null,
@@ -718,6 +734,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
           )}
         </span>
         <button data-undo disabled={depth === 0} style={{...btn(false, depth === 0), marginLeft: 16}} onClick={undo}>Undo</button>
+        <button data-redo disabled={ahead === 0} style={btn(false, ahead === 0)} onClick={redo}>Redo</button>
         <button data-more aria-expanded={more} style={{...btn(more), marginLeft: 16}} onClick={() => setMore(!more)}>More</button>
       </div>
       {more && (

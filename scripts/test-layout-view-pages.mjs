@@ -140,10 +140,10 @@ await page.evaluate(() => window.__unmount()); await frame()
 await render({_id: 'drafts.cs2', title: 'A project', sections, layoutSpec: spec})
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
 const bar = (await page.locator('[data-controls] button').allInnerTexts()).map((t) => t.trim())
-check('the bar holds Shuffle, the grids, Lines, Add a box and More, and nothing else', bar.join('|') === 'Shuffle|Gerstner|Six|Tufte|Back to the page builder\'s layout|Lines|+ Add a box|More', bar.join('|'))
-check('Zoom, Undo, Free and the modes are folded away', (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 0)
+check('the bar holds Shuffle, the grids, Lines, Add a box, Undo and More, and nothing else', bar.join('|') === 'Shuffle|Gerstner|Six|Tufte|Back to the page builder\'s layout|Lines|+ Add a box|Undo|More', bar.join('|'))
+check('Zoom, Free and the modes are folded away', (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 0)
 await page.locator('[data-more]').click()
-check('More shows them', (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 1 && (await page.getByRole('button', {name: 'Undo', exact: true}).count()) === 1)
+check('More shows them', (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 1)
 await page.locator('[data-more]').click()
 
 /* typing in a box: a click selects, a second click on a paragraph types */
@@ -159,6 +159,11 @@ await page.keyboard.press('Enter'); await frame()
 ps = await patches()
 const typed = ps[ps.length - 1]?.[0]?.set
 check('typing writes the paragraph once, as that paragraph\'s words', ps.length === n0 + 1 && typed && Object.keys(typed)[0] === 'sections[_key=="sa"].body[_key=="p1"].children' && Object.values(typed)[0][0].text.endsWith(' and more') && Object.values(typed)[0].length === 1)
+check('and the Undo button is live after it', await page.locator('[data-undo]').isEnabled())
+await page.locator('[data-undo]').click(); await frame()
+ps = await patches()
+const back = ps[ps.length - 1]?.[0]?.set?.sections
+check('Undo puts the words back as they were', back && back[0].body[0].children[0].text.startsWith('Word0') && !back[0].body[0].children[0].text.endsWith(' and more'))
 n0 = ps.length
 await firstWords.click(); await firstWords.click(); await page.keyboard.press('Escape'); await frame()
 check('Escape gives the words back and writes nothing', (await patches()).length === n0 && (await page.locator('[data-typing]').count()) === 0)
@@ -211,7 +216,6 @@ ps = await patches()
 const gone = Object.assign({}, ...ps[ps.length - 1].map((o) => o.set ?? {}))
 check('Remove takes the box and its content off together', ps.length === n0 + 1 && gone.sections.length === 3 && JSON.parse(gone.layoutSpec).boxes.length === 3)
 n0 = ps.length
-await page.locator('[data-more]').click()
 await page.getByRole('button', {name: 'Undo', exact: true}).click(); await frame()
 ps = await patches()
 const undone = Object.assign({}, ...ps[ps.length - 1].map((o) => o.set ?? {}))

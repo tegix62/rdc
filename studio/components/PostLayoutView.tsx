@@ -561,6 +561,8 @@ export const PostLayoutView: UserViewComponent = (props) => {
     const base = bakeView(layout)
     save({...base, boxes: base.boxes.map((b, i) => (i === selected ? {...b, locked: !b.locked} : b))})
   }
+  /* a step that changes the words or pictures only: Undo puts the page's blocks back as they were */
+  const remember = () => { history.current.push({spec: layoutSpec, list}); setDepth(history.current.length) }
   const edit: EditApi = {
     selected, editing, setEditing,
     canType: (key) => textPatch(list, field, key, '') !== null,
@@ -568,7 +570,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
       const was = content.find((b: any) => b?._key === key)
       if (patch.disabled || (was && plain(was) === text)) return
       const p = textPatch(list, field, key, text)
-      if (p) patch.execute([{set: {[p.path]: p.value}}])
+      if (p) { remember(); patch.execute([{set: {[p.path]: p.value}}]) }
     },
     pictures: async (sectionKey, itemKey, files) => {
       try {
@@ -576,6 +578,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
         for (const f of files) refs.push((await (client as any).assets.upload('image', f, {filename: f.name}))._id)
         const image = (id: string) => ({_type: 'image', asset: {_type: 'reference', _ref: id}})
         const at = `${field}[_key=="${sectionKey}"]`
+        remember()
         if (itemKey) patch.execute([{set: {[`${at}.items[_key=="${itemKey}"].image`]: image(refs[0])}}])
         else {
           const sec = list.find((x: any) => x?._key === sectionKey)
@@ -585,7 +588,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
         setNote('')
       } catch { setNote('The picture could not be added. Try again.') }
     },
-    video: (sectionKey, itemKey, url) => patch.execute([{set: {[`${field}[_key=="${sectionKey}"].items[_key=="${itemKey}"].url`]: url}}]),
+    video: (sectionKey, itemKey, url) => { remember(); patch.execute([{set: {[`${field}[_key=="${sectionKey}"].items[_key=="${itemKey}"].url`]: url}}]) },
   }
   removeRef.current = remove
   const beginContent = (e: React.PointerEvent, c: Cell) => {
@@ -714,11 +717,11 @@ export const PostLayoutView: UserViewComponent = (props) => {
             </span>
           )}
         </span>
+        <button data-undo disabled={depth === 0} style={{...btn(false, depth === 0), marginLeft: 16}} onClick={undo}>Undo</button>
         <button data-more aria-expanded={more} style={{...btn(more), marginLeft: 16}} onClick={() => setMore(!more)}>More</button>
       </div>
       {more && (
         <div data-more-panel style={{display: 'flex', flexWrap: 'wrap', rowGap: 4, alignItems: 'center', marginBottom: 8}}>
-          <button disabled={depth === 0} style={{...btn(false, depth === 0), marginRight: 16}} onClick={undo}>Undo</button>
           <button style={{...btn(zoom), marginRight: 16}} onClick={() => setZoom(!zoom)}>Zoom</button>
           <button style={btn(mode === 'boxes')} onClick={() => setMode('boxes')}>Boxes</button>
           <button style={btn(mode === 'content')} onClick={() => { setMode('content'); setSelected(null) }}>Content</button>

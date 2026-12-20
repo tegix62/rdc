@@ -15,9 +15,21 @@ function held(layout: Layout | null, body: unknown): {base: Layout | null; fixed
   return {base, fixed: base ? base.boxes.filter((b) => b.locked || (b.id && pinned.has(b.id))) : []}
 }
 
+/** With boxes picked, a deal holds every box that is not picked, exactly where it is (kept boxes and pins are not asked about). */
+function heldBut(layout: Layout, picked: string[]): {base: Layout; fixed: Box[]} {
+  const base = ensureIds(bakeView(layout))
+  const chosen = new Set(picked)
+  return {base, fixed: base.boxes.filter((b) => !(b.id && chosen.has(b.id)))}
+}
+
 export const heldBoxes = (layout: Layout | null, body: unknown): Box[] => held(layout, body).fixed
 
-export function dealCandidates(layout: Layout | null, body: unknown, lattice: Lattice, measure: Measure, baseSeed: number, opts: {inventory?: Inventory; amount?: TextAmount; loose?: number} = {}): Candidate[] {
-  const {base, fixed} = held(layout, body)
-  return dealForPost({body, lattice, measure, baseSeed, fixed, pins: base?.pins, headerFloor: fixed.length ? base?.headerUnits : 0, ...opts})
+/**
+ * `picked` (box ids): Shuffle deals only those boxes and holds every other box exactly where it is, whatever it is
+ * (a pin on an unpicked box stays, one on a picked box goes). Without it, the boxes that are kept or pinned are held.
+ */
+export function dealCandidates(layout: Layout | null, body: unknown, lattice: Lattice, measure: Measure, baseSeed: number, opts: {inventory?: Inventory; amount?: TextAmount; loose?: number; picked?: string[]} = {}): Candidate[] {
+  const {picked, ...rest} = opts
+  const {base, fixed} = layout && picked ? heldBut(layout, picked) : held(layout, body)
+  return dealForPost({body, lattice, measure, baseSeed, fixed, pins: base?.pins, headerFloor: fixed.length ? base?.headerUnits : 0, ...rest})
 }

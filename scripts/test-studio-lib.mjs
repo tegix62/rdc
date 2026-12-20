@@ -35,6 +35,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     {name: 'alt-text', title: 'Alt text'},
     {name: 'presentation', title: 'Presentation'},
     {name: 'fonts', title: 'Fonts'},
+    {name: 'layouts', title: 'Layouts'},
     {name: 'mystery', title: 'Mystery'},
     {name: 'structure', title: 'Structure'},
   ]
@@ -43,7 +44,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const names = out.map((t) => t.name)
 
   check('TOOL_ORDER is the agreed five', same(TOOL_ORDER, ['structure', 'rooms', 'presentation', 'alt-text', 'bulk-sketches']))
-  check('vision and fonts are dropped', !names.includes('vision') && !names.includes('fonts'), names.join(', '))
+  check('vision, fonts and layouts are dropped', !names.includes('vision') && !names.includes('fonts') && !names.includes('layouts'), names.join(', '))
   check(
     'known tools in TOOL_ORDER, unknown ones after',
     same(names, ['structure', 'presentation', 'alt-text', 'bulk-sketches', 'mystery']),
@@ -64,12 +65,12 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     root,
     'studio/lib/blockMenu.ts',
   )
-  check('addable blocks', same(ADDABLE_BLOCKS, ['mediaRowSection', 'textSection', 'gridSection', 'gatherSection', 'layoutSection']))
+  check('addable blocks', same(ADDABLE_BLOCKS, ['textSection', 'mediaRowSection', 'gridSection', 'gatherSection']))
   check(
     'rarely used blocks',
     same(RARELY_USED_BLOCKS, ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']),
   )
-  check('no retired blocks remain (stage 4 converted and removed them)', same(RETIRED_BLOCKS, []))
+  check('the layout block is retired: still drawn, never offered', same(RETIRED_BLOCKS, ['layoutSection']))
   const all = [...ADDABLE_BLOCKS, ...RARELY_USED_BLOCKS, ...RETIRED_BLOCKS]
   check('the three lists do not overlap', new Set(all).size === all.length)
 
@@ -235,6 +236,37 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   check('gallery picture: tile picture first, only if it has an asset', /select\(\s*defined\(thumbnail\.asset\)\s*=>\s*thumbnail\s*,\s*defined\(mainImage\.asset\)\s*=>\s*mainImage\s*\)/.test(PIECES_QUERY), PIECES_QUERY)
   check('no plain coalesce of the two', !/coalesce\(mainImage, thumbnail\)/.test(PIECES_QUERY))
   check('the query also reads the piece\'s video', /"videoUrl":\s*heroVideo/.test(PIECES_QUERY) && /"videoSrc":\s*heroVideoSrc/.test(PIECES_QUERY))
+}
+
+// A page opens on its Layout view; the form is the Page tab (Chris, 20 Dec).
+{
+  // structure.ts imports whole panes; their code is not under test, so they are stood in for by a marker.
+  const {build} = await import('esbuild')
+  const {mkdtemp} = await import('node:fs/promises')
+  const {tmpdir} = await import('node:os')
+  const out = path.join(await mkdtemp(path.join(tmpdir(), 'structure-')), 'structure.mjs')
+  await build({
+    entryPoints: [path.join(root, 'studio/structure.ts')], outfile: out, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
+    plugins: [{name: 'panes', setup(b) {
+      b.onResolve({filter: /(\/(FontsTool|PiecesPane|PostLayoutView)|^@sanity\/orderable-document-list|^rxjs)$/}, (a) => ({path: a.path, namespace: 'pane'}))
+      b.onLoad({filter: /.*/, namespace: 'pane'}, () => ({contents: 'export const FontsPane = () => null; export const PiecesPane = () => null; export const PostLayoutView = () => null; export const orderableDocumentListDeskItem = () => null; export const map = () => null', loader: 'js'}))
+    }}],
+  })
+  const {defaultDocumentNode} = await import(out)
+  const chain = (rec) => { return {...rec, id(v) { return chain({...rec, vid: v}) }, title(v) { return chain({...rec, vtitle: v}) }} }
+  const S = {
+    document: () => ({unchanged: true, views: (v) => ({views: v})}),
+    view: {form: () => chain({kind: 'form'}), component: (c) => chain({kind: 'component', c})},
+  }
+  for (const type of ['caseStudy', 'page', 'blogPost']) {
+    const views = defaultDocumentNode(S, {schemaType: type}).views
+    check(`${type}: two views`, views?.length === 2)
+    check(`${type}: the Layout view comes first`, views?.[0]?.vid === 'layout' && views?.[0]?.vtitle === 'Layout' && views?.[0]?.kind === 'component')
+    check(`${type}: the form is the Page tab`, views?.[1]?.kind === 'form' && views?.[1]?.vtitle === 'Page')
+  }
+  for (const type of ['siteSettings', 'contactForm', 'layout']) {
+    check(`${type}: no views set`, defaultDocumentNode(S, {schemaType: type}).unchanged === true)
+  }
 }
 
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')

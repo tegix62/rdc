@@ -60,6 +60,7 @@ const sections = [
   {_type: 'textSection', _key: 'sb', body: [blk('p3', words(80))]},
 ]
 const patches = () => page.evaluate(() => window.__patches ?? [])
+const more = async () => { if (!(await page.locator('[data-more-panel]').count())) { await page.locator('[data-more]').click(); await frame() } }
 await mkdir(outdir, {recursive: true})
 
 const browser = await chromium.launch()
@@ -73,45 +74,143 @@ await page.addScriptTag({content: bundle})
 const render = (displayed, type = 'caseStudy') => page.evaluate(([d, t]) => window.__render({documentId: 'cs1', schemaType: {name: t}, document: {displayed: d}}), [displayed, type])
 const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
 
-/* looking writes nothing, and a page with content opens on a dealt preview */
+/* a page with content and no layout opens as the page reads, its blocks in order; looking writes nothing */
 await render({_id: 'drafts.cs1', title: 'A project', sections})
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
 await frame()
-check('a case study with content opens on a dealt layout', (await page.locator('[data-cell]').count()) > 0)
-check('it says it is not on the page yet', /Not on the page yet/.test(await page.locator('#app').innerText()))
+check('a case study with content opens with one box to each block, in order', (await page.locator('[data-cell]').count()) === 4)
+check('the boxes read: words, picture, picture, words', await page.evaluate(() => [...document.querySelectorAll('[data-cell]')].map((c) => (c.querySelector('p[data-key]') ? 'text' : 'pic')).join() === 'text,pic,pic,text'))
+check('there is nothing to opt into', (await page.locator('[data-use-layout]').count()) === 0 && !/Not on the page yet/.test(await page.locator('#app').innerText()))
 check('the words are in it', /Word0/.test(await page.locator('#app').innerText()) && /The brief/.test(await page.locator('#app').innerText()))
-check('the Deal panel and the picker are not there', (await page.locator('[data-deal], [data-picker]').count()) === 0)
+check('the Deal panel and the picker are not there', (await page.locator('[data-picker]').count()) === 0)
 check('nothing was written by looking', (await patches()).length === 0)
 check('the grid choices are Gerstner, Six and Tufte', (await page.locator('[data-grid-pick]').allInnerTexts()).join() === 'Gerstner,Six,Tufte')
 
-/* Shuffle on a preview stays a preview */
-await page.locator('[data-shuffle]').click(); await frame()
-check('Shuffle deals again and still writes nothing', (await patches()).length === 0 && (await page.locator('[data-cell]').count()) > 0)
+/* the first change saves the drawn layout with the change in it; Undo goes back to no layout at all */
+{
+  const first = await page.locator('[data-cell]').nth(1).boundingBox()
+  const at = {x: first.x + first.width / 2, y: first.y + first.height / 2}
+  await page.mouse.move(at.x, at.y); await page.mouse.down()
+  for (let i = 1; i <= 8; i++) await page.mouse.move(at.x + 4 * i, at.y + 6 * i)
+  await page.mouse.up(); await frame(); await frame()
+  const ps0 = await patches()
+  check('dragging a box on a page with no layout saves a layoutSpec, once', ps0.length === 1 && typeof ps0[0][0]?.set?.layoutSpec === 'string' && JSON.parse(ps0[0][0].set.layoutSpec).boxes.length === 4)
+  await page.locator('[data-undo]').click(); await frame()
+  const ps1 = await patches()
+  check('Undo of that first change unsets layoutSpec', ps1.length === 2 && JSON.stringify(ps1[1]) === JSON.stringify([{unset: ['layoutSpec']}]))
+  await page.evaluate(() => { window.__patches = [] })
+}
 
-/* Use this layout saves it */
-await page.locator('[data-use-layout]').click(); await frame()
+/* Shuffle deals what is picked: nothing picked, nothing happens */
+await page.locator('[data-shuffle]').click(); await frame()
+check('Shuffle with nothing picked writes nothing', (await patches()).length === 0)
+await page.locator('[data-select-all]').click(); await frame()
+check('Select all picks every box', (await page.locator('[data-cell][data-selected]').count()) === 4)
+await page.locator('[data-shuffle]').click(); await frame()
 let ps = await patches()
-check('Use this layout writes the layout, once', ps.length === 1 && typeof ps[0][0]?.set?.layoutSpec === 'string' && JSON.parse(ps[0][0].set.layoutSpec).boxes.length > 0)
+check('Shuffle on a page with no layout writes the layout, once', ps.length === 1 && typeof ps[0][0]?.set?.layoutSpec === 'string' && JSON.parse(ps[0][0].set.layoutSpec).boxes.length > 0)
 check('and it holds boxes and counts, no pictures', !/image-|cdn\.sanity/.test(ps[0][0].set.layoutSpec))
 const spec = ps[0][0].set.layoutSpec
 
 /* with a layout saved: Lines shows columns, Shuffle saves a new deal, Back clears it */
 await render({_id: 'drafts.cs1', title: 'A project', sections, layoutSpec: spec})
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
-check('a saved layout shows no "not on the page" note', !/Not on the page yet/.test(await page.locator('#app').innerText()))
-await page.getByRole('button', {name: 'Lines', exact: true}).click(); await frame()
+await page.getByRole('button', {name: 'Grid', exact: true}).click(); await frame()
 const cols = await page.locator('[data-columns] > div').count()
 check('Lines draws the grid\'s columns', cols >= 7, `${cols} lines`)
 check('and the baseline', await page.evaluate(() => /repeating-linear-gradient/.test(document.querySelector('[data-grid]').style.background)))
-await page.getByRole('button', {name: 'Lines', exact: true}).click(); await frame()
-const before = (await patches()).length
+await page.getByRole('button', {name: 'Grid', exact: true}).click(); await frame()
+let before = (await patches()).length
+await page.locator('[data-select-all]').click(); await frame()
 await page.locator('[data-shuffle]').click(); await frame()
 ps = await patches()
-check('Shuffle on a saved layout saves the new deal', ps.length === before + 1 && typeof ps[ps.length - 1][0]?.set?.layoutSpec === 'string')
+check('Select all, then Shuffle, saves a new deal', ps.length === before + 1 && typeof ps[ps.length - 1][0]?.set?.layoutSpec === 'string' && JSON.parse(ps[ps.length - 1][0].set.layoutSpec).boxes.some((b, i) => JSON.stringify(b) !== JSON.stringify(JSON.parse(spec).boxes[i])))
+check('and the picks stay on the same pieces', (await page.locator('[data-cell][data-selected]').count()) >= 1)
+{
+  /* two boxes picked with shift: every other box is the same to the unit */
+  await render({_id: 'drafts.cs1', title: 'A project', sections, layoutSpec: spec}); await frame(); await frame()
+  const cells = page.locator('[data-cell]')
+  const at = await page.evaluate(() => [...document.querySelectorAll('[data-cell]')].map((c) => Number(c.dataset.index)))
+  await cells.nth(1).click({position: {x: 5, y: 5}}); await cells.nth(2).click({position: {x: 5, y: 5}, modifiers: ['Shift']}); await frame()
+  check('shift-click adds a second box to the picks', (await page.locator('[data-cell][data-selected]').count()) === 2)
+  before = (await patches()).length
+  await page.locator('[data-shuffle]').click(); await frame()
+  ps = await patches()
+  const out = JSON.parse(ps[ps.length - 1][0].set.layoutSpec)
+  const was = JSON.parse(spec)
+  const same = (a, b) => ['x', 'y', 'w', 'h', 'kind'].every((k) => a[k] === b[k])
+  const idsOf = (l) => l.boxes.map((b) => `${b.kind}:${b.x},${b.y},${b.w},${b.h}`)
+  check('Shuffle of two picked boxes is one patch', ps.length === before + 1)
+  check('and the boxes not picked are the same to the unit', was.boxes.filter((b, i) => i !== at[1] && i !== at[2]).every((b) => out.boxes.some((o) => same(o, b))), idsOf(out).join())
+  await page.evaluate(() => document.querySelector('[data-grid]').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}))); await frame()
+  check('a click on empty page clears the picks', (await page.locator('[data-cell][data-selected]').count()) === 0)
+  check('Keep is gone from the box bar', (await page.locator('[data-keep]').count()) === 0)
+}
+await more()
 page.once('dialog', (d) => d.accept())
 await page.locator('[data-clear-layout]').click(); await frame()
 ps = await patches()
 check('Back to the page builder\'s layout clears layoutSpec', JSON.stringify(ps[ps.length - 1]) === JSON.stringify([{unset: ['layoutSpec']}]))
+
+/* The grids Chris built in the Layouts tool are in the grid choice */
+{
+  const wide = {id: 'latWide', name: 'Wide', unitPx: 10, widthUnits: 58, headerUnits: 10, layers: [{count: 2, colUnits: 28, gapUnits: 2}]}
+  await page.evaluate((def) => { window.__latticeDefs = [{_id: 'latWide', spec: JSON.stringify(def)}, {_id: 'latBad', spec: '{"name":"Broken"}'}] }, wide)
+  await page.evaluate(() => window.__unmount()); await frame()
+  await page.evaluate(() => { window.__patches = [] })
+  await render({_id: 'drafts.cs7', title: 'A project', sections})
+  await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
+  await frame(); await frame()
+  check('the grid choice lists Gerstner, Six, Tufte, then Wide; a broken spec is left out', (await page.locator('[data-grid-pick]').allInnerTexts()).join() === 'Gerstner,Six,Tufte,Wide')
+  await page.locator('[data-grid-pick="latWide"]').click(); await frame(); await frame()
+  check('choosing one before anything is saved only changes the drawing', (await patches()).length === 0 && (await page.locator('[data-grid-pick="latWide"][aria-pressed="true"]').count()) === 1)
+  await page.locator('[data-select-all]').click(); await frame()
+  await page.locator('[data-shuffle]').click(); await frame()
+  const wp = await patches()
+  const saved = JSON.parse(wp[wp.length - 1][0].set.layoutSpec)
+  check('a deal on it saves a layout that carries the grid', wp.length === 1 && saved.latticeId === 'latWide' && saved.latticeDef?.name === 'Wide')
+  await render({_id: 'drafts.cs7', title: 'A project', sections, layoutSpec: wp[0][0].set.layoutSpec}); await frame(); await frame()
+  check('and it reads back, drawn on that grid', (await page.locator('[data-cell]').count()) > 0 && (await page.locator('[data-grid-pick="latWide"][aria-pressed="true"]').count()) === 1)
+  await page.evaluate(() => { window.__latticeDefs = [] })
+  await page.evaluate(() => window.__unmount()); await frame()
+  await render({_id: 'drafts.cs8', title: 'A project', sections}); await frame(); await frame()
+  check('with none built, the choice is the three', (await page.locator('[data-grid-pick]').allInnerTexts()).join() === 'Gerstner,Six,Tufte')
+  await page.evaluate(() => window.__unmount()); await frame()
+  await render({_id: 'drafts.cs2', title: 'A project', sections, layoutSpec: spec})
+  await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
+}
+
+/* The deals float: one thumbnail for the page as it opened, one more for each Shuffle, and a click puts one back */
+{
+  await page.evaluate(() => window.__unmount()); await frame()
+  await page.evaluate(() => { window.__patches = [] })
+  await render({_id: 'drafts.cs5', title: 'A project', sections})
+  await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
+  await frame(); await frame()
+  check('the strip starts with one thumbnail, the page as it opened', (await page.locator('[data-deals] [data-deal]').count()) === 1 && (await page.locator('[data-deal="1"]').count()) === 1)
+  check('the strip writes nothing', (await patches()).length === 0)
+  const follow = async () => { const last = (await patches()).slice(-1)[0]; const set = last?.find((o) => o.set?.layoutSpec)?.set; await render({_id: 'drafts.cs5', title: 'A project', sections, layoutSpec: set.layoutSpec}); await frame(); await frame(); return set.layoutSpec }
+  await page.locator('[data-select-all]').click(); await frame()
+  await page.locator('[data-shuffle]').click(); await frame()
+  const d2 = await follow()
+  await page.locator('[data-select-all]').click(); await frame()
+  await page.locator('[data-shuffle]').click(); await frame()
+  const d3 = await follow()
+  check('each Shuffle adds a thumbnail', (await page.locator('[data-deals] [data-deal]').count()) === 3)
+  check('the deal on the page is outlined, the others are not', (await page.locator('[data-deal="3"][aria-pressed="true"]').count()) === 1 && (await page.locator('[data-deal][aria-pressed="true"]').count()) === 1)
+  check('a thumbnail is about 60 px wide', Math.abs((await page.locator('[data-deal="1"]').boundingBox()).width - 64) <= 6)
+  const n1 = (await patches()).length
+  await page.locator('[data-deal="1"]').click(); await frame()
+  let q = await patches()
+  const first = q[q.length - 1][0].set.layoutSpec
+  check('clicking a thumbnail saves that deal, once', q.length === n1 + 1 && typeof first === 'string')
+  check('deal 1 is the page as it opened: the stacked boxes, full width, in order', (() => { const bx = JSON.parse(first).boxes; return bx.map((b) => b.kind).join() === 'text,image,image,text' && bx.every((b, i) => b.x === 0 && b.w === 58 && (i === 0 || b.y > bx[i - 1].y)) })())
+  await render({_id: 'drafts.cs5', title: 'A project', sections, layoutSpec: first}); await frame(); await frame()
+  await page.locator('[data-undo]').click(); await frame()
+  q = await patches()
+  check('Undo goes back to the deal that was on the page', q.length === n1 + 2 && q[q.length - 1][0].set.layoutSpec === d3, '')
+  void d2
+}
 
 /* the phone's format */
 await render({_id: 'drafts.cs1', title: 'A project', sections, layoutSpec: spec})
@@ -131,7 +230,7 @@ check('desktop is one click back', (await page.locator('[data-format="desktop"]'
 await page.evaluate(() => window.__unmount()); await frame()
 await render({_id: 'drafts.pg1', title: 'About', sections}, 'page')
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
-check('a page works the same way', (await page.locator('[data-use-layout]').count()) === 1)
+check('a page works the same way', (await page.locator('[data-cell]').count()) === 4 && (await page.locator('[data-use-layout]').count()) === 0)
 const opFor = await page.evaluate(() => window.__opFor.map((x) => x[1]))
 check('and writes to its own document type', opFor.includes('caseStudy') && opFor.includes('page'))
 
@@ -140,11 +239,54 @@ await page.evaluate(() => window.__unmount()); await frame()
 await render({_id: 'drafts.cs2', title: 'A project', sections, layoutSpec: spec})
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
 const bar = (await page.locator('[data-controls] button').allInnerTexts()).map((t) => t.trim())
-check('the bar holds Shuffle, the grids, Lines, Add a box, Undo, Redo and More, and nothing else', bar.join('|') === 'Shuffle|Gerstner|Six|Tufte|Back to the page builder\'s layout|Lines|+ Add a box|Undo|Redo|More', bar.join('|'))
-check('Zoom, Free and the modes are folded away', (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 0)
+check('the bar reads Shuffle, Select all, the grids, Grid, Zoom out, Add a box, Undo, Redo, More, and nothing else', bar.join('|') === 'Shuffle|Select all|Gerstner|Six|Tufte|Grid|Zoom out|+ Add a box|Undo|Redo|More', bar.join('|'))
+check('Free and the modes are folded away', (await page.getByRole('button', {name: 'Free', exact: true}).count()) === 0 && (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 0)
 await page.locator('[data-more]').click()
-check('More shows them', (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 1)
+check('More shows them', (await page.getByRole('button', {name: 'Free', exact: true}).count()) === 1 && (await page.getByRole('button', {name: 'Boxes', exact: true}).count()) === 1)
 await page.locator('[data-more]').click()
+
+/* Grid behind the boxes: it takes no clicks and no drags */
+{
+  await page.getByRole('button', {name: 'Grid', exact: true}).click(); await frame()
+  const order = await page.evaluate(() => {
+    const cols = document.querySelector('[data-columns]'); const grid = document.querySelector('[data-grid]')
+    const cell = document.querySelector('[data-cell]')
+    return {before: !!(cols.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING), z: getComputedStyle(cols).zIndex, pe: getComputedStyle(cols).pointerEvents, cellPos: getComputedStyle(cell).position, cellZ: getComputedStyle(cell).zIndex}
+  })
+  check('Grid is drawn behind the boxes: before them in the page, no raised stacking order, boxes positioned over it', order.before && (order.z === 'auto' || Number(order.z) <= 0) && order.cellPos === 'relative' && (order.cellZ === 'auto' || Number(order.cellZ) >= 0), JSON.stringify(order))
+  check('and takes no pointer events', order.pe === 'none')
+  const n0 = (await patches()).length
+  const b = await page.locator('[data-cell]').first().boundingBox()
+  const at = {x: b.x + b.width / 2, y: b.y + 20}
+  await page.mouse.move(at.x, at.y); await page.mouse.down()
+  for (let i = 1; i <= 8; i++) await page.mouse.move(at.x + 5 * i, at.y + 3 * i)
+  await page.mouse.up(); await frame(); await frame()
+  check('a drag on a box with Grid on still moves it', (await patches()).length === n0 + 1)
+  await page.getByRole('button', {name: 'Grid', exact: true}).click(); await frame()
+}
+
+/* Zoom out is in the bar: the whole page small, a click zooms in where it was clicked, nothing written */
+{
+  await page.setViewportSize({width: 1300, height: 700})
+  await page.evaluate(() => window.__unmount()); await frame()
+  await render({_id: 'drafts.cs6', title: 'A project', sections}) // the page as it reads: tall, whatever was dealt before
+  await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
+  await frame(); await frame()
+  const n0 = (await patches()).length
+  const wide = (await page.locator('[data-grid]').boundingBox()).width
+  await page.locator('[data-zoom-out]').click(); await frame(); await frame()
+  const small = await page.locator('[data-grid]').boundingBox()
+  check('Zoom out draws the whole page in the window', small.width < wide && small.y + small.height <= 700 + 1 && (await page.locator('[data-zoom-out][aria-pressed="true"]').count()) === 1, JSON.stringify(small))
+  await page.mouse.click(small.x + small.width / 2, small.y + small.height - 5); await frame(); await frame(); await frame()
+  check('a click on the small page turns it off', (await page.locator('[data-zoom-out][aria-pressed="false"]').count()) === 1 && Math.abs((await page.locator('[data-grid]').boundingBox()).width - wide) < 2)
+  check('and scrolls past the middle of the page', (await page.evaluate(() => window.scrollY)) > 150, String(await page.evaluate(() => window.scrollY)))
+  check('zooming writes nothing', (await patches()).length === n0)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.setViewportSize({width: 1300, height: 2600})
+}
+await page.evaluate(() => window.__unmount()); await frame()
+await render({_id: 'drafts.cs2', title: 'A project', sections, layoutSpec: spec})
+await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
 
 /* typing in a box: a click selects, a second click on a paragraph types */
 const firstWords = page.locator('[data-cell] p[data-key="p1"]')
@@ -181,19 +323,10 @@ n0 = ps.length
 await firstWords.click(); await firstWords.click(); await page.keyboard.press('Escape'); await frame()
 check('Escape gives the words back and writes nothing', (await patches()).length === n0 && (await page.locator('[data-typing]').count()) === 0)
 
-/* Keep and Remove on a selected box */
+/* Remove on a selected box; there is no Keep any more */
 const box = page.locator('[data-cell]').nth(1)
 await box.click({position: {x: 5, y: 5}}); await frame()
-check('a selected box offers Keep and Remove', (await page.locator('[data-keep]').count()) === 1 && (await page.locator('[data-remove]').count()) === 1)
-n0 = (await patches()).length
-await page.locator('[data-keep]').click(); await frame()
-ps = await patches()
-const kept = JSON.parse(ps[ps.length - 1][0].set.layoutSpec)
-await render({_id: 'drafts.cs2', title: 'A project', sections, layoutSpec: ps[ps.length - 1][0].set.layoutSpec}); await frame() // the document follows what was saved
-check('Keep holds that box (locked) and nothing else changes', ps.length === n0 + 1 && kept.boxes.filter((b) => b.locked).length === 1)
-await page.locator('[data-keep]').click(); await frame()
-ps = await patches()
-check('Kept again lets it go', JSON.parse(ps[ps.length - 1][0].set.layoutSpec).boxes.every((b) => !b.locked))
+check('a selected box offers Remove, and no Keep', (await page.locator('[data-keep]').count()) === 0 && (await page.locator('[data-remove]').count()) === 1)
 
 /* a blank page: an empty grid, built by Add a box */
 await page.evaluate(() => window.__unmount()); await frame()
@@ -202,7 +335,7 @@ await render({_id: 'drafts.pg2', title: 'Empty', sections: []}, 'page')
 await frame()
 await page.waitForFunction(() => document.querySelector('[data-grid]'), null, {timeout: 8000}).catch(() => undefined)
 check('a blank page opens as an empty grid, with nothing to save', (await page.locator('[data-grid]').count()) === 1 && (await patches()).length === 0 && (await page.locator('[data-use-layout]').count()) === 0)
-for (const [kind, type] of [['text', 'textSection'], ['image', 'mediaRowSection'], ['video', 'mediaRowSection'], ['mosaic', 'gridSection']]) {
+for (const [kind, type] of [['text', 'textSection'], ['image', 'mediaRowSection'], ['video', 'mediaRowSection'], ['mosaic', 'gridSection'], ['gather', 'gatherSection']]) {
   await page.locator('[data-add]').click()
   await page.locator(`[data-add-kind="${kind}"]`).click(); await frame()
   ps = await patches()
@@ -210,7 +343,7 @@ for (const [kind, type] of [['text', 'textSection'], ['image', 'mediaRowSection'
   const sets = Object.assign({}, ...last.map((o) => o.set ?? {}))
   const made = sets.sections?.[sets.sections.length - 1]
   const lay = JSON.parse(sets.layoutSpec)
-  check(`Add a box, ${kind}: one step adds the ${type} and a box pinned to it`, ps.length === ['text', 'image', 'video', 'mosaic'].indexOf(kind) + 1 && made?._type === type && lay.boxes.length === ['text', 'image', 'video', 'mosaic'].indexOf(kind) + 1 && Object.keys(lay.pins ?? {}).length >= 1)
+  check(`Add a box, ${kind}: one step adds the ${type} and a box pinned to it`, ps.length === ['text', 'image', 'video', 'mosaic', 'gather'].indexOf(kind) + 1 && made?._type === type && lay.boxes.length === ['text', 'image', 'video', 'mosaic', 'gather'].indexOf(kind) + 1 && Object.keys(lay.pins ?? {}).length >= 1)
   // the page the view now shows is the one it just saved: the view follows the document
   await render({_id: 'drafts.pg2', title: 'Empty', sections: sets.sections, layoutSpec: sets.layoutSpec}, 'page')
   await frame()
@@ -227,18 +360,18 @@ await page.locator('[data-cell]').first().click({position: {x: 5, y: 5}}); await
 await page.locator('[data-remove]').click(); await frame()
 ps = await patches()
 const gone = Object.assign({}, ...ps[ps.length - 1].map((o) => o.set ?? {}))
-check('Remove takes the box and its content off together', ps.length === n0 + 1 && gone.sections.length === 3 && JSON.parse(gone.layoutSpec).boxes.length === 3)
+check('Remove takes the box and its content off together', ps.length === n0 + 1 && gone.sections.length === 4 && JSON.parse(gone.layoutSpec).boxes.length === 4)
 n0 = ps.length
 await render({_id: 'drafts.pg2', title: 'Empty', sections: gone.sections, layoutSpec: gone.layoutSpec}, 'page'); await frame()
 await page.getByRole('button', {name: 'Undo', exact: true}).click(); await frame()
 ps = await patches()
 const undone = Object.assign({}, ...ps[ps.length - 1].map((o) => o.set ?? {}))
-check('Undo puts the box and its content back together', ps.length === n0 + 1 && undone.sections?.length === 4 && JSON.parse(undone.layoutSpec).boxes.length === 4)
+check('Undo puts the box and its content back together', ps.length === n0 + 1 && undone.sections?.length === 5 && JSON.parse(undone.layoutSpec).boxes.length === 5)
 await render({_id: 'drafts.pg2', title: 'Empty', sections: undone.sections, layoutSpec: undone.layoutSpec}, 'page'); await frame()
 await page.locator('[data-redo]').click(); await frame()
 ps = await patches()
 const redone = Object.assign({}, ...ps[ps.length - 1].map((o) => o.set ?? {}))
-check('Redo takes the box and its content off again, together', redone.sections?.length === 3 && JSON.parse(redone.layoutSpec).boxes.length === 3)
+check('Redo takes the box and its content off again, together', redone.sections?.length === 4 && JSON.parse(redone.layoutSpec).boxes.length === 4)
 
 /* Looks on the phone's stack */
 await page.evaluate(() => window.__unmount()); await frame()

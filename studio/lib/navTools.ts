@@ -2,14 +2,15 @@
   THE TOP BAR, decided as data so scripts/test-studio-lib.mjs can check it.
 
   Five tools (Rooms joined with client rooms stage 2), in the order Chris reaches for them, under names that say what
-  they do. Vision (a developer's query console) and Fonts (a deep setting,
-  now inside Site settings) are dropped even if something registers them.
+  they do. Vision (a developer's query console), Fonts (a deep setting,
+  now inside Site settings) and Layouts (its grids are in the Layout view) are dropped even if something registers them.
   Rendered by components/NavToolMenu.tsx.
 */
 
 export const TOOL_ORDER = ['structure', 'rooms', 'presentation', 'alt-text', 'bulk-sketches']
 
-const DROPPED = new Set(['vision', 'fonts'])
+// 'layouts': the Layouts tool joined the Layout view (20 Dec). It stays registered so its address still opens.
+const DROPPED = new Set(['vision', 'fonts', 'layouts'])
 
 const TITLES: Record<string, string> = {
   presentation: 'Click to edit',

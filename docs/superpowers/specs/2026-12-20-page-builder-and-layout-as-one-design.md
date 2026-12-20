@@ -77,3 +77,20 @@ Shuffle deals only what you pick, so a tidy page is never thrown away to try an 
 - Both Add menus come from `src/lib/blocks.ts`. The Layouts tool is not in the Studio menu.
 - `node scripts/test-goldens.mjs` passes unchanged, and every built page is identical to the build before this work
   apart from hashed file names.
+
+## Built (20 Dec, tasks 1 to 8 of the plan)
+
+1. One block list: `src/lib/blocks.ts` (Text, Image, Video, Mosaic, Gather). The page builder's Add menu, the Layout view's Add a box and `newItem` read it; `layoutSection` is retired (still drawn, no longer offered); pages can now hold the Mosaic block. `scripts/test-blocks.mjs` checks list, schema lists and `Sections.astro` together.
+2. Pages, projects and posts open on their Layout view; the form is the Page tab. Other documents are unchanged.
+3. A page with no saved layout is drawn as its blocks in order (`stackLayout`, `pageBody.ts`); looking writes nothing, the first change saves what is drawn with the change in it, and Undo of that first change unsets `layoutSpec`. "Use this layout", "Not on the page yet" and the automatic first deal are gone.
+4. Shuffle deals the picked boxes and holds every other box to the unit (`dealCandidates` takes `picked`); shift-click picks more than one, Select all picks every box, nothing picked means Shuffle does nothing. Keep is gone from the box bar.
+5. Each deal of the session floats as a thumbnail (`data-deals`); clicking one saves it as one Undo step. Not stored; not shown on a phone.
+6. One tray: Shuffle, Select all, the grids, Grid (was Lines, now behind the boxes), Zoom out (was Zoom, now in the bar, and a click on the small page zooms in there), Add a box, Undo, Redo, More.
+7. The Layouts tool leaves the menu (its address still opens); its grids (`latticeDef`) follow Gerstner, Six, Tufte in the Layout view and a layout on one carries its definition.
+8. Checks: every layout test listed in the plan passes, including `test-mosaic-page` and `test-home-sections`; goldens unchanged; the dealer files are untouched against `origin/main`; the built site is identical to `origin/main` except `portfolio/index.html`, which differs between two builds of `origin/main` as well (it shuffles its tiles per build).
+
+Rulings made while building:
+- Zoom out is for looking: its boxes take no pointer events, so a click on the small page zooms in rather than selecting. The old test that dragged at the fitted size is replaced by the zoom-in checks.
+- On opening, a page is drawn at the pane's width (the way it looks on the site); the fit-to-window drawing is now Zoom out.
+- Picking a grid on a page with no saved layout changes the drawing only; with a saved layout it deals on that grid as before.
+- Mosaic, Gather and other blocks with no height of their own are drawn 3:2 of the width in the first deal.

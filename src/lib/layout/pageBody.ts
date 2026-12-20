@@ -9,6 +9,8 @@
 */
 import type {Layout} from './types'
 import {LATTICES} from './lattices'
+import {postPieces, textRows} from './postFlow'
+import type {Piece} from './postFlow'
 import {newBlock} from '../blocks'
 import type {AddId} from '../blocks'
 const TEXT_KEYS = new Set(['_type', '_key', 'body', 'heading', 'label'])
@@ -96,4 +98,66 @@ export function blankLayout(latticeId: string): Layout {
     v: 1, latticeId, amount: 'some', seed: 1, loose: 0, headerUnits: LATTICES[latticeId]?.headerUnits ?? 10, heightUnits: 40,
     inventory: {head: 0, text: 0, image: 0, video: 0, sketches: 0}, boxes: [], unplaced: {},
   }
+}
+
+/*
+  A page with no saved layout, drawn as the site draws it: one box to a piece of the page, in order, each the grid's full
+  width, stacked from the header strip down with the grid's gap between them. This is what the Layout view shows on a
+  page that has never been arranged, so it opens looking like the page; the first change saves it as the layout.
+
+  Text is as tall as its words need at that width. A picture block is as tall as its row of pictures at that width,
+  side by side with the row's gap, each at its real shape (its asset reference gives the size; with none, 3:2; a video
+  is 16:9). Any other block (Mosaic, Gather, the stat callout) takes 3:2 of the width. No pins: reading order puts each piece in its own box.
+*/
+const ASSET_SHAPE = /-(\d+)x(\d+)-[a-z0-9]+$/i
+const shapeOf = (source: any): number | null => {
+  const ref = source?.asset?._ref
+  const m = typeof ref === 'string' ? ASSET_SHAPE.exec(ref) : null
+  return m && Number(m[2]) > 0 ? Number(m[1]) / Number(m[2]) : null
+}
+function pictureShapes(item: any): number[] | null {
+  if (item?._type === 'image') return [shapeOf(item) ?? 3 / 2]
+  if (item?._type === 'embed') return [16 / 9]
+  if (item?._type === 'mediaRowSection') {
+    const shapes = (Array.isArray(item.items) ? item.items : []).flatMap((i: any) =>
+      i?._type === 'mediaImage' ? [shapeOf(i.image) ?? 3 / 2] : i?._type === 'mediaVideo' ? [shapeOf(i.videoPoster) ?? 16 / 9] : [])
+    return shapes.length ? shapes : [3 / 2]
+  }
+  return null
+}
+
+export function stackLayout(body: unknown, latticeId: string): Layout {
+  const lat = LATTICES[latticeId] ?? LATTICES.six
+  const width = lat.widthUnits
+  const gap = lat.layers[0]?.gapUnits ?? 2
+  const cols = lat.layers[0]?.count ?? 1
+  const boxes: Layout['boxes'] = []
+  let y = lat.headerUnits
+  const pieces: Piece[] = postPieces(body)
+  pieces.forEach((piece, n) => {
+    const first = piece.items[0]
+    const text = piece.items.every((i) => i?._type === 'block')
+    let h: number
+    let kind: 'text' | 'image' | 'video' = 'image'
+    if (text) { kind = 'text'; h = textRows(piece, width, width) }
+    else {
+      const shapes = pictureShapes(first)
+      if (shapes) {
+        const room = width - gap * (shapes.length - 1)
+        h = Math.max(2, Math.round(room / shapes.reduce((a, b) => a + b, 0)))
+        if (first?._type === 'embed' || (first?._type === 'mediaRowSection' && (first.items ?? []).every((i: any) => i?._type === 'mediaVideo'))) kind = 'video'
+      } else h = Math.round((width * 2) / 3)
+    }
+    const id = `s${n + 1}`
+    boxes.push({kind, x: 0, y, w: width, h, layer: 0, cols, id})
+    y += h + gap
+  })
+  const count = (k: string) => boxes.filter((b) => b.kind === k).length
+  const layout: Layout = {
+    v: 1, latticeId, amount: 'some', seed: 0, loose: 0, headerUnits: lat.headerUnits,
+    heightUnits: Math.max(y - gap, lat.headerUnits) + 2,
+    inventory: {head: 0, text: count('text'), image: count('image'), video: count('video'), sketches: 0},
+    boxes, unplaced: {},
+  }
+  return layout
 }

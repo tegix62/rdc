@@ -13,7 +13,7 @@ import type {Layout} from '../../src/lib/layout/types'
 import {GREY, INK, typeStyles} from '../../src/lib/layout/render'
 import {LATTICES} from '../../src/lib/layout/lattices'
 import {postInventory} from '../../src/lib/layout/postInventory'
-import {addContent, blankLayout, removeContent, sectionsToBody, textPatch} from '../../src/lib/layout/pageBody'
+import {addContent, blankLayout, removeContent, sectionsToBody, stackLayout, textPatch} from '../../src/lib/layout/pageBody'
 import type {NewKind} from '../../src/lib/layout/pageBody'
 import {ADD_CHOICES} from '../../src/lib/blocks'
 import {dealCandidates, heldBoxes} from '../lib/postDeal'
@@ -250,19 +250,18 @@ function Wireframe({layout, selected, w}: {layout: Layout; selected: number | nu
 }
 
 /*
-  The panel for a post, a case study, a page or the home page. There is nothing to set: the layout is dealt for you from how much text and how many pictures the page has, and shown as a preview until
-  you use it (so a page is never laid out by accident). Shuffle deals again; the grid is Gerstner, Six or Tufte.
+  The panel for a post, a case study, a page or the home page. There is nothing to set: a page opens drawn as it looks on
+  the site (stackLayout) and nothing is written until you change it. Shuffle deals the layout from how much text and how many
+  pictures the page has and saves it; the grid is Gerstner, Six or Tufte.
 */
 const GRID_CHOICES: {id: string; label: string}[] = [{id: 'mobile', label: 'Gerstner'}, {id: 'six', label: 'Six'}, {id: 'rail', label: 'Tufte'}]
 
-function PagePanel({body, saved, preview, onPreview, onUse, onClear, isPost}: {
-  body: unknown; saved: Layout | null; preview: Layout | null; isPost: boolean
-  onPreview: (l: Layout | null) => void; onUse: (l: Layout) => void; onClear: () => void
+function PagePanel({body, saved, grid, onGrid, onUse}: {
+  body: unknown; saved: Layout | null; grid: string
+  onGrid: (id: string) => void; onUse: (l: Layout) => void
 }) {
-  const [grid, setGrid] = useState('six')
   const hasContent = useMemo(() => { const i = postInventory(body).inventory; return i.text + i.image + i.video > 0 }, [body])
   const holds = heldBoxes(saved, body).length > 0
-  const lattice = holds && saved ? layoutLattice(saved) : LATTICES[grid] ?? LATTICES.six
   const deal = (gridId = grid): Layout | null => {
     const lat = holds && saved ? layoutLattice(saved) : LATTICES[gridId] ?? LATTICES.six
     const counts = startCounts(body)
@@ -276,32 +275,18 @@ function PagePanel({body, saved, preview, onPreview, onUse, onClear, isPost}: {
   }
   const shuffle = (gridId = grid) => {
     const next = deal(gridId)
-    if (!next) return
-    if (saved && !preview) onUse(next) // the page's own layout: the new deal is saved at once
-    else onPreview(next)
+    if (next) onUse(next)
   }
-  /* A page with content and no layout opens with its first deal shown (not saved) */
-  const first = useRef(false)
-  useEffect(() => {
-    if (first.current || saved || preview) return
-    first.current = true
-    /* nothing on the page: an empty grid to build on; with content: its first deal */
-    const id = requestAnimationFrame(() => { const l = hasContent ? deal() : blankLayout(grid); if (l) onPreview(l) })
-    return () => cancelAnimationFrame(id)
-  }, [saved, preview, hasContent])
-  const pick = (id: string) => { setGrid(id); if (!holds) { if (hasContent) shuffle(id); else onPreview(blankLayout(id)) } }
-  const current = holds && saved ? saved.latticeId : (preview ?? saved)?.latticeId ?? grid
+  /* Before a layout is saved the grid choice only changes how the page is drawn; once one is saved, a new grid deals on it */
+  const pick = (id: string) => { onGrid(id); if (saved && !holds && hasContent) shuffle(id) }
+  const current = holds && saved ? saved.latticeId : saved?.latticeId ?? grid
   return (
     <div data-page-panel style={{display: 'contents'}}>
       <button data-shuffle disabled={!hasContent} style={{...btn(false, !hasContent), marginRight: 16}} onClick={() => shuffle()}>Shuffle</button>
       {GRID_CHOICES.map((g) => (
         <button key={g.id} data-grid-pick={g.id} aria-pressed={current === g.id} disabled={holds} style={btn(current === g.id, holds)} onClick={() => !holds && pick(g.id)}>{g.label}</button>
       ))}
-      {preview && hasContent && <button data-use-layout style={{...btn(true), marginLeft: 16}} onClick={() => onUse(preview)}>Use this layout</button>}
-      {preview && hasContent && <span style={{font: '12px/18px sans-serif', color: INK, marginLeft: 8}}>Not on the page yet</span>}
-      {saved && !preview && <button data-clear-layout style={{...btn(false), marginLeft: 16}} onClick={onClear}>{isPost ? 'Back to one plain column' : 'Back to the page builder\'s layout'}</button>}
       {holds && <span style={{font: '12px/18px sans-serif', color: INK, marginLeft: 16}}>Kept boxes hold the grid.</span>}
-      <span hidden>{lattice.id}</span>
     </div>
   )
 }
@@ -356,11 +341,15 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const [note, setNote] = useState('')
   const layoutSpec: unknown = doc.layoutSpec
   const saved = useMemo(() => parsePostLayout(layoutSpec), [layoutSpec])
-  const [preview, setPreview] = useState<Layout | null>(null) // a dealt candidate being looked at; nothing is written until Use this
-  const layout = preview ?? saved
   /* The header image is the post's first picture: the layout's picture boxes take it like any other (withHeader).
      The deal counts it whatever the layout on the post is; placement and pins see it only if the layout has a picture box. */
   const dealBody = useMemo(() => withHeader(content, headerImage, doc.title), [content, headerImage, doc.title])
+  /* A page with no saved layout is drawn as the site draws it, its blocks in order (stackLayout). Looking writes nothing:
+     the first change saves what is drawn, with the change in it. A layout that cannot be read is not replaced by it. */
+  const [grid, setGrid] = useState('six')
+  const hasContent = useMemo(() => { const i = postInventory(dealBody).inventory; return i.text + i.image + i.video > 0 }, [dealBody])
+  const stacked = useMemo(() => (saved || layoutSpec ? null : hasContent ? stackLayout(dealBody, grid) : blankLayout(grid)), [saved, layoutSpec, hasContent, dealBody, grid])
+  const layout = saved ?? stacked
   const body = useMemo(() => withHeader(content, headerImage, doc.title, layout), [content, headerImage, doc.title, layout])
   const client = useClient({apiVersion: '2024-01-01'})
   const {projectId, dataset} = client.config() as {projectId: string; dataset: string}
@@ -507,13 +496,13 @@ export const PostLayoutView: UserViewComponent = (props) => {
     patch.execute(ops)
   }
   const undo = () => {
-    if (preview || patch.disabled || !history.current.length) return
+    if (patch.disabled || !history.current.length) return
     step(history.current.pop()!, future)
     setDepth(history.current.length)
     setAhead(future.current.length)
   }
   const redo = () => {
-    if (preview || patch.disabled || !future.current.length) return
+    if (patch.disabled || !future.current.length) return
     step(future.current.pop()!, history)
     setDepth(history.current.length)
     setAhead(future.current.length)
@@ -523,7 +512,6 @@ export const PostLayoutView: UserViewComponent = (props) => {
     const dropsPin = !!saved?.pins && Object.keys(saved.pins).length > 0 && !pinsKeepTaking(saved, ready, body)
     if (dropsPin && !window.confirm('This post\'s layout has been arranged. Replace it? Pins are dropped.')) return
     setSelected(null)
-    setPreview(null)
     save(ready, true)
   }
   const clearLayout = () => {
@@ -531,7 +519,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
     setSelected(null)
     save(undefined as any)
   }
-  const dealPanel = <PagePanel body={dealBody} saved={saved} preview={preview} onPreview={(l) => { setSelected(null); setPreview(l) }} onUse={useDealt} onClear={clearLayout} isPost={isPost} />
+  const dealPanel = <PagePanel body={dealBody} saved={saved} grid={grid} onGrid={setGrid} onUse={useDealt} />
   const moveSection = (index: number, by: -1 | 1) => {
     const list: any[] = Array.isArray(doc.sections) ? doc.sections.filter((x: any) => x && typeof x._type === 'string') : []
     const to = index + by
@@ -554,7 +542,6 @@ export const PostLayoutView: UserViewComponent = (props) => {
       const box = next.boxes.find((b) => b.id && !had.has(b.id)) ?? next.boxes[next.boxes.length - 1]
       const added = addContent(list, kind, isPost)
       setNote('')
-      setPreview(null)
       setSelected(next.boxes.indexOf(box))
       save(pinItem(next, added.key, box.id as string), false, added.list)
     } finally {
@@ -563,7 +550,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
   }
   /* Remove a box takes what is in it off the page too, after asking when there is something in it */
   const remove = () => {
-    if (!layout || preview || selected === null || patch.disabled) return
+    if (!layout || selected === null || patch.disabled) return
     const cell = model?.cells.find((c) => c.index === selected)
     const keys = cell ? cell.piece.items.map((i: any) => String(i?._key)).filter(Boolean) : []
     if (keys.length && !window.confirm('Remove this box and what is in it from the page?')) return
@@ -574,7 +561,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
   }
   /* Keep: the box stays exactly where it is when the rest is shuffled */
   const toggleKeep = () => {
-    if (!layout || preview || selected === null) return
+    if (!layout || selected === null) return
     const base = bakeView(layout)
     save({...base, boxes: base.boxes.map((b, i) => (i === selected ? {...b, locked: !b.locked} : b))})
   }
@@ -744,13 +731,14 @@ export const PostLayoutView: UserViewComponent = (props) => {
           <button style={btn(mode === 'boxes')} onClick={() => setMode('boxes')}>Boxes</button>
           <button style={btn(mode === 'content')} onClick={() => { setMode('content'); setSelected(null) }}>Content</button>
           {mode === 'boxes' && <button style={{...btn(free), marginLeft: 16}} onClick={() => setFree(!free)}>Free</button>}
+          {saved && <button data-clear-layout style={{...btn(false), marginLeft: 16}} onClick={clearLayout}>{isPost ? 'Back to one plain column' : 'Back to the page builder\'s layout'}</button>}
           {mode === 'content' && (
             <div data-unpin {...(ghost?.over === 'unpin' ? {'data-drop': ''} : {})} style={{marginLeft: 16, border: `1px solid ${INK}`, padding: '2px 14px', font: '12px/18px sans-serif', color: INK, background: PAPER, outline: ghost?.over === 'unpin' ? `1px solid ${INK}` : undefined}}>Unpin</div>
           )}
         </div>
       )}
       {note && <div data-note style={{font: '12px/18px sans-serif', color: INK, marginBottom: 8}}>{note}</div>}
-      {mode === 'boxes' && selected !== null && !preview && (
+      {mode === 'boxes' && selected !== null && (
         <div data-box-bar style={{display: 'flex', alignItems: 'center', gap: 0, marginBottom: 8}}>
           <button data-keep aria-pressed={!!layout?.boxes[selected]?.locked} style={{...btn(!!layout?.boxes[selected]?.locked), ...(fingers ? {height: 44} : {})}} onClick={toggleKeep}>{layout?.boxes[selected]?.locked ? 'Kept' : 'Keep'}</button>
           <button data-remove style={{...btn(false), ...(fingers ? {height: 44} : {})}} onClick={remove}>Remove</button>
@@ -760,15 +748,11 @@ export const PostLayoutView: UserViewComponent = (props) => {
       )}
       {!isPost && format === 'phone' ? (
         <PhoneStack sections={doc.sections} src={src} onMove={moveSection} onSet={(key, f, v) => { if (!patch.disabled) patch.execute([{set: {[`sections[_key=="${key}"].${f}`]: v}}]) }} />
-      ) : !layoutSpec && !preview ? (
-        <div style={{display: 'flex', alignItems: 'center'}}>
-          <div style={{...label, width: 'auto'}} />
-        </div>
       ) : !layout ? (
         <div style={{...label, width: 'auto'}}>This layout could not be read.</div>
       ) : (
       <>
-      <div style={{overflowX: zoom ? 'auto' : 'visible', ...(preview ? {pointerEvents: 'none'} : {})}}>
+      <div style={{overflowX: zoom ? 'auto' : 'visible'}}>
       <div ref={type} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`}}>
         {lines && layout && (() => {
           const lat = layoutLattice(layout)

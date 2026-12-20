@@ -60,6 +60,7 @@ const sections = [
   {_type: 'textSection', _key: 'sb', body: [blk('p3', words(80))]},
 ]
 const patches = () => page.evaluate(() => window.__patches ?? [])
+const more = async () => { if (!(await page.locator('[data-more-panel]').count())) { await page.locator('[data-more]').click(); await frame() } }
 await mkdir(outdir, {recursive: true})
 
 const browser = await chromium.launch()
@@ -73,32 +74,43 @@ await page.addScriptTag({content: bundle})
 const render = (displayed, type = 'caseStudy') => page.evaluate(([d, t]) => window.__render({documentId: 'cs1', schemaType: {name: t}, document: {displayed: d}}), [displayed, type])
 const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
 
-/* looking writes nothing, and a page with content opens on a dealt preview */
+/* a page with content and no layout opens as the page reads, its blocks in order; looking writes nothing */
 await render({_id: 'drafts.cs1', title: 'A project', sections})
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
 await frame()
-check('a case study with content opens on a dealt layout', (await page.locator('[data-cell]').count()) > 0)
-check('it says it is not on the page yet', /Not on the page yet/.test(await page.locator('#app').innerText()))
+check('a case study with content opens with one box to each block, in order', (await page.locator('[data-cell]').count()) === 4)
+check('the boxes read: words, picture, picture, words', await page.evaluate(() => [...document.querySelectorAll('[data-cell]')].map((c) => (c.querySelector('p[data-key]') ? 'text' : 'pic')).join() === 'text,pic,pic,text'))
+check('there is nothing to opt into', (await page.locator('[data-use-layout]').count()) === 0 && !/Not on the page yet/.test(await page.locator('#app').innerText()))
 check('the words are in it', /Word0/.test(await page.locator('#app').innerText()) && /The brief/.test(await page.locator('#app').innerText()))
-check('the Deal panel and the picker are not there', (await page.locator('[data-deal], [data-picker]').count()) === 0)
+check('the Deal panel and the picker are not there', (await page.locator('[data-picker]').count()) === 0)
 check('nothing was written by looking', (await patches()).length === 0)
 check('the grid choices are Gerstner, Six and Tufte', (await page.locator('[data-grid-pick]').allInnerTexts()).join() === 'Gerstner,Six,Tufte')
 
-/* Shuffle on a preview stays a preview */
-await page.locator('[data-shuffle]').click(); await frame()
-check('Shuffle deals again and still writes nothing', (await patches()).length === 0 && (await page.locator('[data-cell]').count()) > 0)
+/* the first change saves the drawn layout with the change in it; Undo goes back to no layout at all */
+{
+  const first = await page.locator('[data-cell]').nth(1).boundingBox()
+  const at = {x: first.x + first.width / 2, y: first.y + first.height / 2}
+  await page.mouse.move(at.x, at.y); await page.mouse.down()
+  for (let i = 1; i <= 8; i++) await page.mouse.move(at.x + 4 * i, at.y + 6 * i)
+  await page.mouse.up(); await frame(); await frame()
+  const ps0 = await patches()
+  check('dragging a box on a page with no layout saves a layoutSpec, once', ps0.length === 1 && typeof ps0[0][0]?.set?.layoutSpec === 'string' && JSON.parse(ps0[0][0].set.layoutSpec).boxes.length === 4)
+  await page.locator('[data-undo]').click(); await frame()
+  const ps1 = await patches()
+  check('Undo of that first change unsets layoutSpec', ps1.length === 2 && JSON.stringify(ps1[1]) === JSON.stringify([{unset: ['layoutSpec']}]))
+  await page.evaluate(() => { window.__patches = [] })
+}
 
-/* Use this layout saves it */
-await page.locator('[data-use-layout]').click(); await frame()
+/* Shuffle saves a deal at once */
+await page.locator('[data-shuffle]').click(); await frame()
 let ps = await patches()
-check('Use this layout writes the layout, once', ps.length === 1 && typeof ps[0][0]?.set?.layoutSpec === 'string' && JSON.parse(ps[0][0].set.layoutSpec).boxes.length > 0)
+check('Shuffle on a page with no layout writes the layout, once', ps.length === 1 && typeof ps[0][0]?.set?.layoutSpec === 'string' && JSON.parse(ps[0][0].set.layoutSpec).boxes.length > 0)
 check('and it holds boxes and counts, no pictures', !/image-|cdn\.sanity/.test(ps[0][0].set.layoutSpec))
 const spec = ps[0][0].set.layoutSpec
 
 /* with a layout saved: Lines shows columns, Shuffle saves a new deal, Back clears it */
 await render({_id: 'drafts.cs1', title: 'A project', sections, layoutSpec: spec})
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
-check('a saved layout shows no "not on the page" note', !/Not on the page yet/.test(await page.locator('#app').innerText()))
 await page.getByRole('button', {name: 'Lines', exact: true}).click(); await frame()
 const cols = await page.locator('[data-columns] > div').count()
 check('Lines draws the grid\'s columns', cols >= 7, `${cols} lines`)
@@ -108,6 +120,7 @@ const before = (await patches()).length
 await page.locator('[data-shuffle]').click(); await frame()
 ps = await patches()
 check('Shuffle on a saved layout saves the new deal', ps.length === before + 1 && typeof ps[ps.length - 1][0]?.set?.layoutSpec === 'string')
+await more()
 page.once('dialog', (d) => d.accept())
 await page.locator('[data-clear-layout]').click(); await frame()
 ps = await patches()
@@ -131,7 +144,7 @@ check('desktop is one click back', (await page.locator('[data-format="desktop"]'
 await page.evaluate(() => window.__unmount()); await frame()
 await render({_id: 'drafts.pg1', title: 'About', sections}, 'page')
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
-check('a page works the same way', (await page.locator('[data-use-layout]').count()) === 1)
+check('a page works the same way', (await page.locator('[data-cell]').count()) === 4 && (await page.locator('[data-use-layout]').count()) === 0)
 const opFor = await page.evaluate(() => window.__opFor.map((x) => x[1]))
 check('and writes to its own document type', opFor.includes('caseStudy') && opFor.includes('page'))
 
@@ -140,7 +153,7 @@ await page.evaluate(() => window.__unmount()); await frame()
 await render({_id: 'drafts.cs2', title: 'A project', sections, layoutSpec: spec})
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
 const bar = (await page.locator('[data-controls] button').allInnerTexts()).map((t) => t.trim())
-check('the bar holds Shuffle, the grids, Lines, Add a box, Undo, Redo and More, and nothing else', bar.join('|') === 'Shuffle|Gerstner|Six|Tufte|Back to the page builder\'s layout|Lines|+ Add a box|Undo|Redo|More', bar.join('|'))
+check('the bar holds Shuffle, the grids, Lines, Add a box, Undo, Redo and More, and nothing else', bar.join('|') === 'Shuffle|Gerstner|Six|Tufte|Lines|+ Add a box|Undo|Redo|More', bar.join('|'))
 check('Zoom, Free and the modes are folded away', (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 0)
 await page.locator('[data-more]').click()
 check('More shows them', (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 1)

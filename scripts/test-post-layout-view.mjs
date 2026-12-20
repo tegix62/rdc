@@ -92,12 +92,19 @@ const cellInfo = () => page.evaluate(() => [...document.querySelectorAll('[data-
 
 const remount = async (d) => { await page.evaluate(() => { window.__patches = [] }); await page.evaluate(() => window.__unmount()); await render(d); await frame(); await frame(); await frame() }
 
-/* no layout: a dealt preview */
+/* no layout: the post as it reads, its blocks in order, and nothing written by looking */
+await page.evaluate(() => { window.__patches = [] })
 await render({_id: 'drafts.post1', body})
 await frame()
-check('a post with nothing laid out yet opens on a dealt preview, not a picker', /Not on the page yet/.test(await page.locator('#app').innerText()) && (await page.locator('[data-picker], [data-deal]').count()) === 0)
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 5000}).catch(() => undefined)
+check('a post with nothing laid out yet opens drawn as it reads, with nothing to opt into', (await page.locator('[data-use-layout], [data-picker], [data-deal]').count()) === 0 && !/Not on the page yet/.test(await page.locator('#app').innerText()))
 check('and draws it', (await page.locator('[data-cell]').count()) > 0)
+check('nothing was written by looking', (await page.evaluate(() => (window.__patches ?? []).length)) === 0)
+{
+  const kinds = await page.evaluate(() => [...document.querySelectorAll('[data-cell]')].map((c) => (c.querySelector('p[data-key]') ? 'text' : 'other')))
+  const want = body.filter((x, i) => x._type !== 'block' || body[i - 1]?._type !== 'block').map((x) => (x._type === 'block' ? 'text' : 'other'))
+  check('one box to each run of paragraphs and each picture, in the order written', kinds.join() === want.join(), `${kinds.join()} vs ${want.join()}`)
+}
 
 /* a layout (Studio mounts a new view for a document; the preview above goes with the old one) */
 await page.evaluate(() => window.__unmount()); await frame()

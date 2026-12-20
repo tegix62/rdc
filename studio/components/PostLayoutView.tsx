@@ -15,6 +15,7 @@ import {LATTICES} from '../../src/lib/layout/lattices'
 import {postInventory} from '../../src/lib/layout/postInventory'
 import {addContent, blankLayout, removeContent, sectionsToBody, textPatch} from '../../src/lib/layout/pageBody'
 import type {NewKind} from '../../src/lib/layout/pageBody'
+import {ADD_CHOICES} from '../../src/lib/blocks'
 import {dealCandidates, heldBoxes} from '../lib/postDeal'
 import {startCounts, textCharsPerBox} from '../lib/dealDefaults'
 import {layoutLattice} from '../lib/layoutsModel'
@@ -729,7 +730,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
           <button data-add aria-expanded={chooser} style={btn(chooser)} onClick={() => setChooser(!chooser)}>+ Add a box</button>
           {chooser && (
             <span data-chooser style={{position: 'absolute', left: 0, top: '100%', zIndex: 6, display: 'flex', background: PAPER, border: `1px solid ${INK}`}}>
-              {([['text', 'Text'], ['image', 'Image'], ['video', 'Video'], ['mosaic', 'Mosaic']] as [NewKind, string][]).map(([k, l]) => <button key={k} data-add-kind={k} style={btn(false)} onClick={() => addBox(k)}>{l}</button>)}
+              {ADD_CHOICES.map((c) => [c.id, c.label] as [NewKind, string]).map(([k, l]) => <button key={k} data-add-kind={k} style={btn(false)} onClick={() => addBox(k)}>{l}</button>)}
             </span>
           )}
         </span>

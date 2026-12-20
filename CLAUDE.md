@@ -30,3 +30,5 @@ Read `docs/superpowers/specs/2026-12-18-one-layout-across-the-site-design.md` be
 - Use Chris's words, not new names. Pictures and text (code: `sections[]`, `mediaRowSection`); the layout; the
   grids Gerstner, Six, Tufte, Room (code ids `mobile`, `six`, `rail`, `room`; never say lattice or Rail to Chris);
   Shuffle, Try another, Keep, Arrange by hand; Mosaic block; Edge to edge; the Layout view.
+- A new kind of block is three things: an entry in `src/lib/blocks.ts`, its type in the page and case study `sections`
+  lists, and a case in `Sections.astro`. `node scripts/test-blocks.mjs` checks all three.

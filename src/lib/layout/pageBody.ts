@@ -9,6 +9,8 @@
 */
 import type {Layout} from './types'
 import {LATTICES} from './lattices'
+import {newBlock} from '../blocks'
+import type {AddId} from '../blocks'
 const TEXT_KEYS = new Set(['_type', '_key', 'body', 'heading', 'label'])
 
 export function sectionsToBody(sections: unknown): any[] {
@@ -33,22 +35,8 @@ export function sectionsToBody(sections: unknown): any[] {
   removes it, and typing in a box changes its words. These work on the list the view shows (a page's sections, a
   post's body) and return the new list or the one patch to send; they never change what they are given.
 */
-export type NewKind = 'text' | 'image' | 'video' | 'mosaic'
-
-let counter = 0
-const newKey = (): string => `n${Date.now().toString(36)}${(counter++).toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`
-
-/** A new empty block of that kind. A post's body holds paragraphs and the page builder's blocks; a page holds sections. */
-export function newItem(kind: NewKind, isPost: boolean): {item: any; key: string} {
-  const key = newKey()
-  if (kind === 'text') {
-    const block = {_type: 'block', _key: key, style: 'normal', markDefs: [], children: [{_type: 'span', _key: `${key}s`, text: '', marks: []}]}
-    return isPost ? {item: block, key} : {item: {_type: 'textSection', _key: newKey(), body: [block]}, key}
-  }
-  if (kind === 'image') return {item: {_type: 'mediaRowSection', _key: key, items: [{_type: 'mediaImage', _key: `${key}i`}]}, key}
-  if (kind === 'video') return {item: {_type: 'mediaRowSection', _key: key, items: [{_type: 'mediaVideo', _key: `${key}v`}]}, key}
-  return {item: {_type: 'gridSection', _key: key, tiles: []}, key}
-}
+export type NewKind = AddId
+export const newItem = newBlock
 
 /** The list with a new block at the end, and the key the layout pins to the new box (a paragraph's own key for text). */
 export function addContent(list: unknown, kind: NewKind, isPost: boolean): {list: any[]; key: string} {

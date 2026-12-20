@@ -202,7 +202,7 @@ await render({_id: 'drafts.pg2', title: 'Empty', sections: []}, 'page')
 await frame()
 await page.waitForFunction(() => document.querySelector('[data-grid]'), null, {timeout: 8000}).catch(() => undefined)
 check('a blank page opens as an empty grid, with nothing to save', (await page.locator('[data-grid]').count()) === 1 && (await patches()).length === 0 && (await page.locator('[data-use-layout]').count()) === 0)
-for (const [kind, type] of [['text', 'textSection'], ['image', 'mediaRowSection'], ['video', 'mediaRowSection'], ['mosaic', 'gridSection']]) {
+for (const [kind, type] of [['text', 'textSection'], ['image', 'mediaRowSection'], ['video', 'mediaRowSection'], ['mosaic', 'gridSection'], ['gather', 'gatherSection']]) {
   await page.locator('[data-add]').click()
   await page.locator(`[data-add-kind="${kind}"]`).click(); await frame()
   ps = await patches()
@@ -210,7 +210,7 @@ for (const [kind, type] of [['text', 'textSection'], ['image', 'mediaRowSection'
   const sets = Object.assign({}, ...last.map((o) => o.set ?? {}))
   const made = sets.sections?.[sets.sections.length - 1]
   const lay = JSON.parse(sets.layoutSpec)
-  check(`Add a box, ${kind}: one step adds the ${type} and a box pinned to it`, ps.length === ['text', 'image', 'video', 'mosaic'].indexOf(kind) + 1 && made?._type === type && lay.boxes.length === ['text', 'image', 'video', 'mosaic'].indexOf(kind) + 1 && Object.keys(lay.pins ?? {}).length >= 1)
+  check(`Add a box, ${kind}: one step adds the ${type} and a box pinned to it`, ps.length === ['text', 'image', 'video', 'mosaic', 'gather'].indexOf(kind) + 1 && made?._type === type && lay.boxes.length === ['text', 'image', 'video', 'mosaic', 'gather'].indexOf(kind) + 1 && Object.keys(lay.pins ?? {}).length >= 1)
   // the page the view now shows is the one it just saved: the view follows the document
   await render({_id: 'drafts.pg2', title: 'Empty', sections: sets.sections, layoutSpec: sets.layoutSpec}, 'page')
   await frame()
@@ -227,18 +227,18 @@ await page.locator('[data-cell]').first().click({position: {x: 5, y: 5}}); await
 await page.locator('[data-remove]').click(); await frame()
 ps = await patches()
 const gone = Object.assign({}, ...ps[ps.length - 1].map((o) => o.set ?? {}))
-check('Remove takes the box and its content off together', ps.length === n0 + 1 && gone.sections.length === 3 && JSON.parse(gone.layoutSpec).boxes.length === 3)
+check('Remove takes the box and its content off together', ps.length === n0 + 1 && gone.sections.length === 4 && JSON.parse(gone.layoutSpec).boxes.length === 4)
 n0 = ps.length
 await render({_id: 'drafts.pg2', title: 'Empty', sections: gone.sections, layoutSpec: gone.layoutSpec}, 'page'); await frame()
 await page.getByRole('button', {name: 'Undo', exact: true}).click(); await frame()
 ps = await patches()
 const undone = Object.assign({}, ...ps[ps.length - 1].map((o) => o.set ?? {}))
-check('Undo puts the box and its content back together', ps.length === n0 + 1 && undone.sections?.length === 4 && JSON.parse(undone.layoutSpec).boxes.length === 4)
+check('Undo puts the box and its content back together', ps.length === n0 + 1 && undone.sections?.length === 5 && JSON.parse(undone.layoutSpec).boxes.length === 5)
 await render({_id: 'drafts.pg2', title: 'Empty', sections: undone.sections, layoutSpec: undone.layoutSpec}, 'page'); await frame()
 await page.locator('[data-redo]').click(); await frame()
 ps = await patches()
 const redone = Object.assign({}, ...ps[ps.length - 1].map((o) => o.set ?? {}))
-check('Redo takes the box and its content off again, together', redone.sections?.length === 3 && JSON.parse(redone.layoutSpec).boxes.length === 3)
+check('Redo takes the box and its content off again, together', redone.sections?.length === 4 && JSON.parse(redone.layoutSpec).boxes.length === 4)
 
 /* Looks on the phone's stack */
 await page.evaluate(() => window.__unmount()); await frame()

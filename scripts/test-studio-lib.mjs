@@ -64,12 +64,12 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     root,
     'studio/lib/blockMenu.ts',
   )
-  check('addable blocks', same(ADDABLE_BLOCKS, ['mediaRowSection', 'textSection', 'gridSection', 'gatherSection', 'layoutSection']))
+  check('addable blocks', same(ADDABLE_BLOCKS, ['textSection', 'mediaRowSection', 'gridSection', 'gatherSection']))
   check(
     'rarely used blocks',
     same(RARELY_USED_BLOCKS, ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']),
   )
-  check('no retired blocks remain (stage 4 converted and removed them)', same(RETIRED_BLOCKS, []))
+  check('the layout block is retired: still drawn, never offered', same(RETIRED_BLOCKS, ['layoutSection']))
   const all = [...ADDABLE_BLOCKS, ...RARELY_USED_BLOCKS, ...RETIRED_BLOCKS]
   check('the three lists do not overlap', new Set(all).size === all.length)
 

@@ -382,12 +382,12 @@ export const PostLayoutView: UserViewComponent = (props) => {
 
   /*
     The width the layout is drawn at. Text is scaled with it, so the layout keeps its shape at any width and its
-    height is a fixed ratio of its width. Unzoomed, it is drawn small enough for all of it to fit the window's height
-    (never wider than the pane). Zoomed, it is the pane's width, or on a phone twice that, panned sideways. Phones
-    open zoomed, since a whole layout on a phone is too small to read or hold.
+    height is a fixed ratio of its width. Zoomed out, it is drawn small enough for all of it to fit the window's height
+    (never wider than the pane). Otherwise, as it opens, it is the pane's width, or on a phone twice that, panned
+    sideways: a whole layout on a phone is too small to read or hold. A click on the small page zooms back in there.
   */
-  const [zoomSet, setZoom] = useState<boolean | null>(null) // null: by pane width
-  const zoom = zoomSet ?? w < 600
+  const [out, setOut] = useState(false) // Zoom out: the whole page drawn small enough to fit the pane's height
+  const zoom = !out
   const [ratio, setRatio] = useState(0) // grid height / drawn width, measured
   const [avail, setAvail] = useState(0) // the window's height below the controls
   const fitW = ratio > 0 && avail > 0 ? Math.max(240, Math.min(w, avail / ratio)) : w
@@ -739,6 +739,23 @@ export const PostLayoutView: UserViewComponent = (props) => {
     return !!layout?.pins && typeof key === 'string' && layout.pins[key] !== undefined && layout.pins[key] === layout.boxes[c.index]?.id
   }
   const dealPanel = <PagePanel body={dealBody} saved={saved} grid={grid} onGrid={setGrid} onUse={useDealt} onShuffle={shuffle} onSelectAll={() => setPicked(layout ? layout.boxes.map((_, i) => i) : [])} picks={picked.length} />
+  /* A click on the zoomed-out page zooms in there: scrolled so the spot clicked is near the top of the pane. Nothing is written. */
+  const zoomIn = (e: React.MouseEvent) => {
+    const grid = pane.current?.querySelector('[data-grid]') as HTMLElement | null
+    if (!grid) { setOut(false); return }
+    const r = grid.getBoundingClientRect()
+    const spot = Math.max(0, e.clientY - r.top)
+    const scale = (w < 600 ? Math.min(LAYOUT_PX, 2 * w) : w) / Math.max(1, r.width)
+    let sp: HTMLElement | null = grid.parentElement
+    while (sp && !(/(auto|scroll)/.test(getComputedStyle(sp).overflowY) && sp.scrollHeight > sp.clientHeight)) sp = sp.parentElement
+    const pageTop = sp ? r.top - sp.getBoundingClientRect().top + sp.scrollTop : r.top + window.scrollY
+    setOut(false)
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const to = Math.max(0, pageTop + spot * scale - 24)
+      if (sp) sp.scrollTop = to
+      else window.scrollTo(0, to)
+    }))
+  }
   const src = (i: any) => imageSrc(i, projectId, dataset)
   const firstText = model?.cells.find((c) => c.piece.items.some((i: any) => i?._type === 'block'))
   return (
@@ -754,7 +771,8 @@ export const PostLayoutView: UserViewComponent = (props) => {
       <>
       <div data-controls style={{display: 'flex', flexWrap: 'wrap', rowGap: 4, alignItems: 'center', marginBottom: 8, position: 'sticky', top: 0, zIndex: 5, background: PAPER, padding: '4px 0'}}>
         {dealPanel}
-        <button data-lines aria-pressed={lines} style={{...btn(lines), marginLeft: 16}} onClick={() => setLines(!lines)}>Lines</button>
+        <button data-lines aria-pressed={lines} style={{...btn(lines), marginLeft: 16}} onClick={() => setLines(!lines)}>Grid</button>
+        <button data-zoom-out aria-pressed={out} style={btn(out)} onClick={() => setOut(!out)}>Zoom out</button>
         <span style={{position: 'relative', marginLeft: 16}}>
           <button data-add aria-expanded={chooser} style={btn(chooser)} onClick={() => setChooser(!chooser)}>+ Add a box</button>
           {chooser && (
@@ -769,7 +787,6 @@ export const PostLayoutView: UserViewComponent = (props) => {
       </div>
       {more && (
         <div data-more-panel style={{display: 'flex', flexWrap: 'wrap', rowGap: 4, alignItems: 'center', marginBottom: 8}}>
-          <button style={{...btn(zoom), marginRight: 16}} onClick={() => setZoom(!zoom)}>Zoom</button>
           <button style={btn(mode === 'boxes')} onClick={() => setMode('boxes')}>Boxes</button>
           <button style={btn(mode === 'content')} onClick={() => { setMode('content'); setSelected(null) }}>Content</button>
           {mode === 'boxes' && <button style={{...btn(free), marginLeft: 16}} onClick={() => setFree(!free)}>Free</button>}
@@ -793,14 +810,14 @@ export const PostLayoutView: UserViewComponent = (props) => {
         <div style={{...label, width: 'auto'}}>This layout could not be read.</div>
       ) : (
       <>
-      <div onPointerDown={() => setPicked([])} style={{overflowX: zoom ? 'auto' : 'visible'}}>
+      <div onPointerDown={() => setPicked([])} onClick={out ? zoomIn : undefined} style={{overflowX: zoom ? 'auto' : 'visible', ...(out ? {cursor: 'zoom-in'} : {})}}>
       <div ref={type} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`}}>
         {lines && layout && (() => {
           const lat = layoutLattice(layout)
           const u = lat.widthUnits
           const edges = [...new Set([...lat.starts, ...lat.ends])].sort((a, b) => a - b)
           return (
-            <div data-columns aria-hidden="true" style={{position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'none', zIndex: 4}}>
+            <div data-columns aria-hidden="true" style={{position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'none'}}>
               {edges.map((e) => <div key={e} style={{position: 'absolute', top: 0, bottom: 0, left: `${(e / u) * 100}%`, width: 1, background: '#8fa5e6'}} />)}
             </div>
           )
@@ -818,7 +835,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
             <div
               key={i} data-cell data-index={c.index} data-style={c.style} data-selected={picked.includes(c.index) ? '' : undefined}
               onPointerDown={(e) => (mode === 'content' ? (e.pointerType !== 'touch' ? beginContent(e, c) : undefined) : begin(e, c.index, 'move'))}
-              style={{...css(c.style), position: 'relative', minWidth: 0, cursor: mode === 'content' ? 'grab' : 'move', userSelect: 'none', touchAction: mode === 'boxes' && selected === c.index ? 'none' : undefined, outline: picked.includes(c.index) || (ghost && ghost.over === c.index) ? `1px solid ${INK}` : mode === 'boxes' ? `1px solid ${GREY}` : undefined, outlineOffset: -1}}
+              style={{...css(c.style), position: 'relative', minWidth: 0, cursor: mode === 'content' ? 'grab' : 'move', userSelect: 'none', pointerEvents: out ? 'none' : undefined, touchAction: mode === 'boxes' && selected === c.index ? 'none' : undefined, outline: picked.includes(c.index) || (ghost && ghost.over === c.index) ? `1px solid ${INK}` : mode === 'boxes' ? `1px solid ${GREY}` : undefined, outlineOffset: -1}}
               {...(ghost && ghost.over === c.index ? {'data-drop': ''} : {})}
             >
               <Content piece={c.piece} opening={c === firstText} src={src} set={c.set} cellIndex={c.index} />

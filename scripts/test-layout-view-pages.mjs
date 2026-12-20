@@ -115,11 +115,11 @@ const spec = ps[0][0].set.layoutSpec
 /* with a layout saved: Lines shows columns, Shuffle saves a new deal, Back clears it */
 await render({_id: 'drafts.cs1', title: 'A project', sections, layoutSpec: spec})
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
-await page.getByRole('button', {name: 'Lines', exact: true}).click(); await frame()
+await page.getByRole('button', {name: 'Grid', exact: true}).click(); await frame()
 const cols = await page.locator('[data-columns] > div').count()
 check('Lines draws the grid\'s columns', cols >= 7, `${cols} lines`)
 check('and the baseline', await page.evaluate(() => /repeating-linear-gradient/.test(document.querySelector('[data-grid]').style.background)))
-await page.getByRole('button', {name: 'Lines', exact: true}).click(); await frame()
+await page.getByRole('button', {name: 'Grid', exact: true}).click(); await frame()
 let before = (await patches()).length
 await page.locator('[data-select-all]').click(); await frame()
 await page.locator('[data-shuffle]').click(); await frame()
@@ -211,11 +211,47 @@ await page.evaluate(() => window.__unmount()); await frame()
 await render({_id: 'drafts.cs2', title: 'A project', sections, layoutSpec: spec})
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
 const bar = (await page.locator('[data-controls] button').allInnerTexts()).map((t) => t.trim())
-check('the bar holds Shuffle, Select all, the grids, Lines, Add a box, Undo, Redo and More, and nothing else', bar.join('|') === 'Shuffle|Select all|Gerstner|Six|Tufte|Lines|+ Add a box|Undo|Redo|More', bar.join('|'))
-check('Zoom, Free and the modes are folded away', (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 0)
+check('the bar reads Shuffle, Select all, the grids, Grid, Zoom out, Add a box, Undo, Redo, More, and nothing else', bar.join('|') === 'Shuffle|Select all|Gerstner|Six|Tufte|Grid|Zoom out|+ Add a box|Undo|Redo|More', bar.join('|'))
+check('Free and the modes are folded away', (await page.getByRole('button', {name: 'Free', exact: true}).count()) === 0 && (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 0)
 await page.locator('[data-more]').click()
-check('More shows them', (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 1)
+check('More shows them', (await page.getByRole('button', {name: 'Free', exact: true}).count()) === 1 && (await page.getByRole('button', {name: 'Boxes', exact: true}).count()) === 1)
 await page.locator('[data-more]').click()
+
+/* Grid behind the boxes: it takes no clicks and no drags */
+{
+  await page.getByRole('button', {name: 'Grid', exact: true}).click(); await frame()
+  const order = await page.evaluate(() => {
+    const cols = document.querySelector('[data-columns]'); const grid = document.querySelector('[data-grid]')
+    const cell = document.querySelector('[data-cell]')
+    return {before: !!(cols.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING), z: getComputedStyle(cols).zIndex, pe: getComputedStyle(cols).pointerEvents, cellPos: getComputedStyle(cell).position, cellZ: getComputedStyle(cell).zIndex}
+  })
+  check('Grid is drawn behind the boxes: before them in the page, no raised stacking order, boxes positioned over it', order.before && (order.z === 'auto' || Number(order.z) <= 0) && order.cellPos === 'relative' && (order.cellZ === 'auto' || Number(order.cellZ) >= 0), JSON.stringify(order))
+  check('and takes no pointer events', order.pe === 'none')
+  const n0 = (await patches()).length
+  const b = await page.locator('[data-cell]').first().boundingBox()
+  const at = {x: b.x + b.width / 2, y: b.y + 20}
+  await page.mouse.move(at.x, at.y); await page.mouse.down()
+  for (let i = 1; i <= 8; i++) await page.mouse.move(at.x + 5 * i, at.y + 3 * i)
+  await page.mouse.up(); await frame(); await frame()
+  check('a drag on a box with Grid on still moves it', (await patches()).length === n0 + 1)
+  await page.getByRole('button', {name: 'Grid', exact: true}).click(); await frame()
+}
+
+/* Zoom out is in the bar: the whole page small, a click zooms in where it was clicked, nothing written */
+{
+  await page.setViewportSize({width: 1300, height: 700}); await frame(); await frame()
+  const n0 = (await patches()).length
+  const wide = (await page.locator('[data-grid]').boundingBox()).width
+  await page.locator('[data-zoom-out]').click(); await frame(); await frame()
+  const small = await page.locator('[data-grid]').boundingBox()
+  check('Zoom out draws the whole page in the window', small.width < wide && small.y + small.height <= 700 + 1 && (await page.locator('[data-zoom-out][aria-pressed="true"]').count()) === 1, JSON.stringify(small))
+  await page.mouse.click(small.x + small.width / 2, small.y + small.height - 5); await frame(); await frame(); await frame()
+  check('a click on the small page turns it off', (await page.locator('[data-zoom-out][aria-pressed="false"]').count()) === 1 && Math.abs((await page.locator('[data-grid]').boundingBox()).width - wide) < 2)
+  check('and scrolls past the middle of the page', (await page.evaluate(() => window.scrollY)) > 150, String(await page.evaluate(() => window.scrollY)))
+  check('zooming writes nothing', (await patches()).length === n0)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.setViewportSize({width: 1300, height: 2600})
+}
 
 /* typing in a box: a click selects, a second click on a paragraph types */
 const firstWords = page.locator('[data-cell] p[data-key="p1"]')

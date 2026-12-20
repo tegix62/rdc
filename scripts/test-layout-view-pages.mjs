@@ -101,7 +101,11 @@ check('the grid choices are Gerstner, Six and Tufte', (await page.locator('[data
   await page.evaluate(() => { window.__patches = [] })
 }
 
-/* Shuffle saves a deal at once */
+/* Shuffle deals what is picked: nothing picked, nothing happens */
+await page.locator('[data-shuffle]').click(); await frame()
+check('Shuffle with nothing picked writes nothing', (await patches()).length === 0)
+await page.locator('[data-select-all]').click(); await frame()
+check('Select all picks every box', (await page.locator('[data-cell][data-selected]').count()) === 4)
 await page.locator('[data-shuffle]').click(); await frame()
 let ps = await patches()
 check('Shuffle on a page with no layout writes the layout, once', ps.length === 1 && typeof ps[0][0]?.set?.layoutSpec === 'string' && JSON.parse(ps[0][0].set.layoutSpec).boxes.length > 0)
@@ -116,10 +120,32 @@ const cols = await page.locator('[data-columns] > div').count()
 check('Lines draws the grid\'s columns', cols >= 7, `${cols} lines`)
 check('and the baseline', await page.evaluate(() => /repeating-linear-gradient/.test(document.querySelector('[data-grid]').style.background)))
 await page.getByRole('button', {name: 'Lines', exact: true}).click(); await frame()
-const before = (await patches()).length
+let before = (await patches()).length
+await page.locator('[data-select-all]').click(); await frame()
 await page.locator('[data-shuffle]').click(); await frame()
 ps = await patches()
-check('Shuffle on a saved layout saves the new deal', ps.length === before + 1 && typeof ps[ps.length - 1][0]?.set?.layoutSpec === 'string')
+check('Select all, then Shuffle, saves a new deal', ps.length === before + 1 && typeof ps[ps.length - 1][0]?.set?.layoutSpec === 'string' && JSON.parse(ps[ps.length - 1][0].set.layoutSpec).boxes.some((b, i) => JSON.stringify(b) !== JSON.stringify(JSON.parse(spec).boxes[i])))
+check('and the picks stay on the same pieces', (await page.locator('[data-cell][data-selected]').count()) >= 1)
+{
+  /* two boxes picked with shift: every other box is the same to the unit */
+  await render({_id: 'drafts.cs1', title: 'A project', sections, layoutSpec: spec}); await frame(); await frame()
+  const cells = page.locator('[data-cell]')
+  const at = await page.evaluate(() => [...document.querySelectorAll('[data-cell]')].map((c) => Number(c.dataset.index)))
+  await cells.nth(1).click({position: {x: 5, y: 5}}); await cells.nth(2).click({position: {x: 5, y: 5}, modifiers: ['Shift']}); await frame()
+  check('shift-click adds a second box to the picks', (await page.locator('[data-cell][data-selected]').count()) === 2)
+  before = (await patches()).length
+  await page.locator('[data-shuffle]').click(); await frame()
+  ps = await patches()
+  const out = JSON.parse(ps[ps.length - 1][0].set.layoutSpec)
+  const was = JSON.parse(spec)
+  const same = (a, b) => ['x', 'y', 'w', 'h', 'kind'].every((k) => a[k] === b[k])
+  const idsOf = (l) => l.boxes.map((b) => `${b.kind}:${b.x},${b.y},${b.w},${b.h}`)
+  check('Shuffle of two picked boxes is one patch', ps.length === before + 1)
+  check('and the boxes not picked are the same to the unit', was.boxes.filter((b, i) => i !== at[1] && i !== at[2]).every((b) => out.boxes.some((o) => same(o, b))), idsOf(out).join())
+  await page.evaluate(() => document.querySelector('[data-grid]').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}))); await frame()
+  check('a click on empty page clears the picks', (await page.locator('[data-cell][data-selected]').count()) === 0)
+  check('Keep is gone from the box bar', (await page.locator('[data-keep]').count()) === 0)
+}
 await more()
 page.once('dialog', (d) => d.accept())
 await page.locator('[data-clear-layout]').click(); await frame()
@@ -153,7 +179,7 @@ await page.evaluate(() => window.__unmount()); await frame()
 await render({_id: 'drafts.cs2', title: 'A project', sections, layoutSpec: spec})
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
 const bar = (await page.locator('[data-controls] button').allInnerTexts()).map((t) => t.trim())
-check('the bar holds Shuffle, the grids, Lines, Add a box, Undo, Redo and More, and nothing else', bar.join('|') === 'Shuffle|Gerstner|Six|Tufte|Lines|+ Add a box|Undo|Redo|More', bar.join('|'))
+check('the bar holds Shuffle, Select all, the grids, Lines, Add a box, Undo, Redo and More, and nothing else', bar.join('|') === 'Shuffle|Select all|Gerstner|Six|Tufte|Lines|+ Add a box|Undo|Redo|More', bar.join('|'))
 check('Zoom, Free and the modes are folded away', (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 0)
 await page.locator('[data-more]').click()
 check('More shows them', (await page.getByRole('button', {name: 'Zoom', exact: true}).count()) === 1)
@@ -194,19 +220,10 @@ n0 = ps.length
 await firstWords.click(); await firstWords.click(); await page.keyboard.press('Escape'); await frame()
 check('Escape gives the words back and writes nothing', (await patches()).length === n0 && (await page.locator('[data-typing]').count()) === 0)
 
-/* Keep and Remove on a selected box */
+/* Remove on a selected box; there is no Keep any more */
 const box = page.locator('[data-cell]').nth(1)
 await box.click({position: {x: 5, y: 5}}); await frame()
-check('a selected box offers Keep and Remove', (await page.locator('[data-keep]').count()) === 1 && (await page.locator('[data-remove]').count()) === 1)
-n0 = (await patches()).length
-await page.locator('[data-keep]').click(); await frame()
-ps = await patches()
-const kept = JSON.parse(ps[ps.length - 1][0].set.layoutSpec)
-await render({_id: 'drafts.cs2', title: 'A project', sections, layoutSpec: ps[ps.length - 1][0].set.layoutSpec}); await frame() // the document follows what was saved
-check('Keep holds that box (locked) and nothing else changes', ps.length === n0 + 1 && kept.boxes.filter((b) => b.locked).length === 1)
-await page.locator('[data-keep]').click(); await frame()
-ps = await patches()
-check('Kept again lets it go', JSON.parse(ps[ps.length - 1][0].set.layoutSpec).boxes.every((b) => !b.locked))
+check('a selected box offers Remove, and no Keep', (await page.locator('[data-keep]').count()) === 0 && (await page.locator('[data-remove]').count()) === 1)
 
 /* a blank page: an empty grid, built by Add a box */
 await page.evaluate(() => window.__unmount()); await frame()

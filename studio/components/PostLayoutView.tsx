@@ -256,9 +256,9 @@ function Wireframe({layout, selected, w}: {layout: Layout; selected: number | nu
 */
 const GRID_CHOICES: {id: string; label: string}[] = [{id: 'mobile', label: 'Gerstner'}, {id: 'six', label: 'Six'}, {id: 'rail', label: 'Tufte'}]
 
-function PagePanel({body, saved, grid, onGrid, onUse}: {
-  body: unknown; saved: Layout | null; grid: string
-  onGrid: (id: string) => void; onUse: (l: Layout) => void
+function PagePanel({body, saved, grid, onGrid, onUse, onShuffle, onSelectAll, picks}: {
+  body: unknown; saved: Layout | null; grid: string; picks: number
+  onGrid: (id: string) => void; onUse: (l: Layout) => void; onShuffle: () => void; onSelectAll: () => void
 }) {
   const hasContent = useMemo(() => { const i = postInventory(body).inventory; return i.text + i.image + i.video > 0 }, [body])
   const holds = heldBoxes(saved, body).length > 0
@@ -273,16 +273,13 @@ function PagePanel({body, saved, grid, onGrid, onUse}: {
       ;(m as typeof m & {dispose?: () => void}).dispose?.()
     }
   }
-  const shuffle = (gridId = grid) => {
-    const next = deal(gridId)
-    if (next) onUse(next)
-  }
   /* Before a layout is saved the grid choice only changes how the page is drawn; once one is saved, a new grid deals on it */
-  const pick = (id: string) => { onGrid(id); if (saved && !holds && hasContent) shuffle(id) }
+  const pick = (id: string) => { onGrid(id); if (saved && !holds && hasContent) { const next = deal(id); if (next) onUse(next) } }
   const current = holds && saved ? saved.latticeId : saved?.latticeId ?? grid
   return (
     <div data-page-panel style={{display: 'contents'}}>
-      <button data-shuffle disabled={!hasContent} style={{...btn(false, !hasContent), marginRight: 16}} onClick={() => shuffle()}>Shuffle</button>
+      <button data-shuffle {...(picks === 0 ? {"data-off": ""} : {})} style={btn(picks > 0)} onClick={onShuffle}>Shuffle</button>
+      <button data-select-all disabled={!hasContent} style={{...btn(false, !hasContent), marginRight: 16}} onClick={onSelectAll}>Select all</button>
       {GRID_CHOICES.map((g) => (
         <button key={g.id} data-grid-pick={g.id} aria-pressed={current === g.id} disabled={holds} style={btn(current === g.id, holds)} onClick={() => !holds && pick(g.id)}>{g.label}</button>
       ))}
@@ -434,7 +431,11 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const publishedId = String(props.documentId ?? '').replace(/^drafts\./, '')
   const {patch} = useDocumentOperation(publishedId, docType)
   const fingers = useMemo(coarse, [])
-  const [selected, setSelected] = useState<number | null>(null)
+  /* Boxes picked, by index; the first is the one the bars act on. Shuffle deals the picked boxes and holds the rest. */
+  const [picked, setPicked] = useState<number[]>([])
+  const selected: number | null = picked.length ? picked[0] : null
+  const setSelected = (i: number | null) => setPicked(i === null ? [] : [i])
+  const [follow, setFollow] = useState<{keys: string[]; from: unknown} | null>(null) // the pieces that were picked, found again in the next deal
   const [free, setFree] = useState(false)
   const [lines, setLines] = useState(false) // the baseline drawn, as ?baseline draws it on the page
   const [mode, setMode] = useState<'boxes' | 'content'>('boxes')
@@ -507,19 +508,12 @@ export const PostLayoutView: UserViewComponent = (props) => {
     setDepth(history.current.length)
     setAhead(future.current.length)
   }
-  const useDealt = (next: Layout) => {
-    const ready = ensureIds(next)
-    const dropsPin = !!saved?.pins && Object.keys(saved.pins).length > 0 && !pinsKeepTaking(saved, ready, body)
-    if (dropsPin && !window.confirm('This post\'s layout has been arranged. Replace it? Pins are dropped.')) return
-    setSelected(null)
-    save(ready, true)
-  }
+  const useDealt = (next: Layout) => { setSelected(null); save(ensureIds(next), true) } // a new grid deals the page afresh
   const clearLayout = () => {
     if (patch.disabled || !window.confirm(isPost ? 'Go back to one plain column? The saved layout is cleared.' : 'Go back to the page builder\'s own layout? The saved layout is cleared.')) return
     setSelected(null)
     save(undefined as any)
   }
-  const dealPanel = <PagePanel body={dealBody} saved={saved} grid={grid} onGrid={setGrid} onUse={useDealt} />
   const moveSection = (index: number, by: -1 | 1) => {
     const list: any[] = Array.isArray(doc.sections) ? doc.sections.filter((x: any) => x && typeof x._type === 'string') : []
     const to = index + by
@@ -559,12 +553,34 @@ export const PostLayoutView: UserViewComponent = (props) => {
     setSelected(null)
     save(next, false, keys.length ? removeContent(list, keys) : undefined)
   }
-  /* Keep: the box stays exactly where it is when the rest is shuffled */
-  const toggleKeep = () => {
-    if (!layout || selected === null) return
-    const base = bakeView(layout)
-    save({...base, boxes: base.boxes.map((b, i) => (i === selected ? {...b, locked: !b.locked} : b))})
+  /* Shuffle: only the picked boxes are dealt again; every other box stays exactly where it is. Nothing picked, nothing happens. */
+  const shuffle = () => {
+    if (!layout || patch.disabled || !picked.length) return
+    const base = ensureIds(bakeView(layout))
+    const ids = picked.flatMap((i) => (base.boxes[i]?.id ? [base.boxes[i].id as string] : []))
+    if (!ids.length) return
+    const lat = layoutLattice(base)
+    const counts = startCounts(dealBody)
+    const m = measureFromDom(lat.unitPx, typeStyles('site'), {textChars: textCharsPerBox(dealBody, counts.inventory.text, counts.amount)})
+    let next: Layout | null = null
+    try {
+      const cands = dealCandidates(base, dealBody, lat, m, Math.floor(Math.random() * 1e9), {inventory: counts.inventory, amount: counts.amount, loose: 0, picked: ids})
+      next = (cands.find((c) => c.fits) ?? cands[0])?.layout ?? null
+    } finally {
+      ;(m as typeof m & {dispose?: () => void}).dispose?.()
+    }
+    if (!next) return
+    const keys = (model?.cells ?? []).filter((c) => picked.includes(c.index)).flatMap((c) => c.piece.items.map((i: any) => String(i?._key)))
+    setFollow({keys, from: layoutSpec})
+    save(ensureIds(next), true)
   }
+  /* the picks stay on the same pieces after a deal, so Shuffle can be pressed again */
+  useEffect(() => {
+    if (!follow || !model || layoutSpec === follow.from) return
+    const keys = new Set(follow.keys)
+    setPicked(model.cells.filter((c) => c.piece.items.some((i: any) => keys.has(String(i?._key)))).map((c) => c.index))
+    setFollow(null)
+  }, [model, follow, layoutSpec])
   /* a step that changes the words or pictures only: Undo puts the page's blocks back as they were */
   const remember = () => { history.current.push({spec: layoutSpec, list}); setDepth(history.current.length); forget() }
   const edit: EditApi = {
@@ -657,6 +673,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
     if (!layout) return
     e.preventDefault()
     e.stopPropagation()
+    if (e.shiftKey && !fingers && mode === 'move') { setPicked((p) => (p.includes(index) ? p.filter((x) => x !== index) : [...p, index])); return } // shift adds or takes away a pick; a phone picks one box at a time
     const base = bakeView(layout)
     setSelected(index)
     const d: Drag = {mode, x: e.clientX, y: e.clientY, base, index, moved: false, next: base}
@@ -697,6 +714,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
     const key = c.piece.items[0]?._key
     return !!layout?.pins && typeof key === 'string' && layout.pins[key] !== undefined && layout.pins[key] === layout.boxes[c.index]?.id
   }
+  const dealPanel = <PagePanel body={dealBody} saved={saved} grid={grid} onGrid={setGrid} onUse={useDealt} onShuffle={shuffle} onSelectAll={() => setPicked(layout ? layout.boxes.map((_, i) => i) : [])} picks={picked.length} />
   const src = (i: any) => imageSrc(i, projectId, dataset)
   const firstText = model?.cells.find((c) => c.piece.items.some((i: any) => i?._type === 'block'))
   return (
@@ -740,7 +758,6 @@ export const PostLayoutView: UserViewComponent = (props) => {
       {note && <div data-note style={{font: '12px/18px sans-serif', color: INK, marginBottom: 8}}>{note}</div>}
       {mode === 'boxes' && selected !== null && (
         <div data-box-bar style={{display: 'flex', alignItems: 'center', gap: 0, marginBottom: 8}}>
-          <button data-keep aria-pressed={!!layout?.boxes[selected]?.locked} style={{...btn(!!layout?.boxes[selected]?.locked), ...(fingers ? {height: 44} : {})}} onClick={toggleKeep}>{layout?.boxes[selected]?.locked ? 'Kept' : 'Keep'}</button>
           <button data-remove style={{...btn(false), ...(fingers ? {height: 44} : {})}} onClick={remove}>Remove</button>
         </div>
       )}
@@ -752,7 +769,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
         <div style={{...label, width: 'auto'}}>This layout could not be read.</div>
       ) : (
       <>
-      <div style={{overflowX: zoom ? 'auto' : 'visible'}}>
+      <div onPointerDown={() => setPicked([])} style={{overflowX: zoom ? 'auto' : 'visible'}}>
       <div ref={type} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`}}>
         {lines && layout && (() => {
           const lat = layoutLattice(layout)
@@ -775,9 +792,9 @@ export const PostLayoutView: UserViewComponent = (props) => {
         >
           {model?.cells.map((c: Cell, i: number) => (
             <div
-              key={i} data-cell data-index={c.index} data-style={c.style} data-selected={selected === c.index ? '' : undefined}
+              key={i} data-cell data-index={c.index} data-style={c.style} data-selected={picked.includes(c.index) ? '' : undefined}
               onPointerDown={(e) => (mode === 'content' ? (e.pointerType !== 'touch' ? beginContent(e, c) : undefined) : begin(e, c.index, 'move'))}
-              style={{...css(c.style), position: 'relative', minWidth: 0, cursor: mode === 'content' ? 'grab' : 'move', userSelect: 'none', touchAction: mode === 'boxes' && selected === c.index ? 'none' : undefined, outline: selected === c.index || (ghost && ghost.over === c.index) ? `1px solid ${INK}` : mode === 'boxes' ? `1px solid ${GREY}` : undefined, outlineOffset: -1}}
+              style={{...css(c.style), position: 'relative', minWidth: 0, cursor: mode === 'content' ? 'grab' : 'move', userSelect: 'none', touchAction: mode === 'boxes' && selected === c.index ? 'none' : undefined, outline: picked.includes(c.index) || (ghost && ghost.over === c.index) ? `1px solid ${INK}` : mode === 'boxes' ? `1px solid ${GREY}` : undefined, outlineOffset: -1}}
               {...(ghost && ghost.over === c.index ? {'data-drop': ''} : {})}
             >
               <Content piece={c.piece} opening={c === firstText} src={src} set={c.set} cellIndex={c.index} />
@@ -785,7 +802,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
               {mode === 'content' && ( // top-left, on screen however far a zoomed layout is panned; black when pinned, over the pin mark
                 <div data-grip onPointerDown={(e) => { e.stopPropagation(); beginContent(e, c) }} style={{position: 'absolute', left: 0, top: 0, width: fingers ? 36 : 24, height: fingers ? 36 : 24, boxSizing: 'border-box', border: `1px solid ${INK}`, background: isPinned(c) ? INK : PAPER, color: isPinned(c) ? PAPER : INK, font: '14px/22px sans-serif', textAlign: 'center', touchAction: 'none', cursor: 'grab', zIndex: 3}}>≡</div>
               )}
-              {mode === 'boxes' && selected === c.index && EDGES.map((h) => (
+              {mode === 'boxes' && picked.length === 1 && selected === c.index && EDGES.map((h) => (
                 <div key={h.mode} data-handle={h.mode} onPointerDown={(e) => begin(e, c.index, h.mode)} style={{position: 'absolute', cursor: h.cursor, touchAction: 'none', zIndex: 2, background: PAPER, border: h.mode.length === 2 ? `1px solid ${INK}` : undefined, boxSizing: 'border-box', ...(fingers ? fat(h.style) : h.style)}} />
               ))}
             </div>
@@ -799,7 +816,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
             <div style={{display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 12}}>
               {empty.map(({b, i}) => (
                 <div
-                  key={i} data-empty data-index={i} data-selected={selected === i ? '' : undefined}
+                  key={i} data-empty data-index={i} data-selected={picked.includes(i) ? '' : undefined}
                   onPointerDown={(e) => { e.stopPropagation(); setSelected(i) }}
                   style={{border: `1px solid ${selected === i ? INK : GREY}`, outline: selected === i ? `1px solid ${INK}` : undefined, outlineOffset: -2, font: '12px/18px sans-serif', color: selected === i ? INK : GREY, padding: '2px 8px', cursor: 'pointer', background: PAPER}}
                 >

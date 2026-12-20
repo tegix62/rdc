@@ -7,7 +7,7 @@
   layout's text boxes. A text section that carries anything else keeps whole, like every other block (a media row, a
   gather, the Mosaic block): it takes a box of its own and draws as it does on the page.
 */
-import type {Layout} from './types'
+import type {Lattice, Layout} from './types'
 import {LATTICES} from './lattices'
 import {postPieces, textRows} from './postFlow'
 import type {Piece} from './postFlow'
@@ -126,8 +126,9 @@ function pictureShapes(item: any): number[] | null {
   return null
 }
 
-export function stackLayout(body: unknown, latticeId: string): Layout {
-  const lat = LATTICES[latticeId] ?? LATTICES.six
+/** `own`: a grid Chris built (its working lattice); the layout then carries its definition, as every layout on such a grid does. */
+export function stackLayout(body: unknown, latticeId: string, own?: Lattice): Layout {
+  const lat = own && own.id === latticeId ? own : LATTICES[latticeId] ?? LATTICES.six
   const width = lat.widthUnits
   const gap = lat.layers[0]?.gapUnits ?? 2
   const cols = lat.layers[0]?.count ?? 1
@@ -154,7 +155,7 @@ export function stackLayout(body: unknown, latticeId: string): Layout {
   })
   const count = (k: string) => boxes.filter((b) => b.kind === k).length
   const layout: Layout = {
-    v: 1, latticeId, amount: 'some', seed: 0, loose: 0, headerUnits: lat.headerUnits,
+    v: 1, latticeId: lat.id, ...(lat.def ? {latticeDef: lat.def} : {}), amount: 'some', seed: 0, loose: 0, headerUnits: lat.headerUnits,
     heightUnits: Math.max(y - gap, lat.headerUnits) + 2,
     inventory: {head: 0, text: count('text'), image: count('image'), video: count('video'), sketches: 0},
     boxes, unplaced: {},

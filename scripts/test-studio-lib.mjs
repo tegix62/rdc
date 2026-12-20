@@ -35,6 +35,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     {name: 'alt-text', title: 'Alt text'},
     {name: 'presentation', title: 'Presentation'},
     {name: 'fonts', title: 'Fonts'},
+    {name: 'layouts', title: 'Layouts'},
     {name: 'mystery', title: 'Mystery'},
     {name: 'structure', title: 'Structure'},
   ]
@@ -43,7 +44,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const names = out.map((t) => t.name)
 
   check('TOOL_ORDER is the agreed five', same(TOOL_ORDER, ['structure', 'rooms', 'presentation', 'alt-text', 'bulk-sketches']))
-  check('vision and fonts are dropped', !names.includes('vision') && !names.includes('fonts'), names.join(', '))
+  check('vision, fonts and layouts are dropped', !names.includes('vision') && !names.includes('fonts') && !names.includes('layouts'), names.join(', '))
   check(
     'known tools in TOOL_ORDER, unknown ones after',
     same(names, ['structure', 'presentation', 'alt-text', 'bulk-sketches', 'mystery']),

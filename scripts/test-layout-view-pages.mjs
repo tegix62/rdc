@@ -152,6 +152,34 @@ await page.locator('[data-clear-layout]').click(); await frame()
 ps = await patches()
 check('Back to the page builder\'s layout clears layoutSpec', JSON.stringify(ps[ps.length - 1]) === JSON.stringify([{unset: ['layoutSpec']}]))
 
+/* The grids Chris built in the Layouts tool are in the grid choice */
+{
+  const wide = {id: 'latWide', name: 'Wide', unitPx: 10, widthUnits: 58, headerUnits: 10, layers: [{count: 2, colUnits: 28, gapUnits: 2}]}
+  await page.evaluate((def) => { window.__latticeDefs = [{_id: 'latWide', spec: JSON.stringify(def)}, {_id: 'latBad', spec: '{"name":"Broken"}'}] }, wide)
+  await page.evaluate(() => window.__unmount()); await frame()
+  await page.evaluate(() => { window.__patches = [] })
+  await render({_id: 'drafts.cs7', title: 'A project', sections})
+  await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
+  await frame(); await frame()
+  check('the grid choice lists Gerstner, Six, Tufte, then Wide; a broken spec is left out', (await page.locator('[data-grid-pick]').allInnerTexts()).join() === 'Gerstner,Six,Tufte,Wide')
+  await page.locator('[data-grid-pick="latWide"]').click(); await frame(); await frame()
+  check('choosing one before anything is saved only changes the drawing', (await patches()).length === 0 && (await page.locator('[data-grid-pick="latWide"][aria-pressed="true"]').count()) === 1)
+  await page.locator('[data-select-all]').click(); await frame()
+  await page.locator('[data-shuffle]').click(); await frame()
+  const wp = await patches()
+  const saved = JSON.parse(wp[wp.length - 1][0].set.layoutSpec)
+  check('a deal on it saves a layout that carries the grid', wp.length === 1 && saved.latticeId === 'latWide' && saved.latticeDef?.name === 'Wide')
+  await render({_id: 'drafts.cs7', title: 'A project', sections, layoutSpec: wp[0][0].set.layoutSpec}); await frame(); await frame()
+  check('and it reads back, drawn on that grid', (await page.locator('[data-cell]').count()) > 0 && (await page.locator('[data-grid-pick="latWide"][aria-pressed="true"]').count()) === 1)
+  await page.evaluate(() => { window.__latticeDefs = [] })
+  await page.evaluate(() => window.__unmount()); await frame()
+  await render({_id: 'drafts.cs8', title: 'A project', sections}); await frame(); await frame()
+  check('with none built, the choice is the three', (await page.locator('[data-grid-pick]').allInnerTexts()).join() === 'Gerstner,Six,Tufte')
+  await page.evaluate(() => window.__unmount()); await frame()
+  await render({_id: 'drafts.cs2', title: 'A project', sections, layoutSpec: spec})
+  await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
+}
+
 /* The deals float: one thumbnail for the page as it opened, one more for each Shuffle, and a click puts one back */
 {
   await page.evaluate(() => window.__unmount()); await frame()
@@ -239,7 +267,11 @@ await page.locator('[data-more]').click()
 
 /* Zoom out is in the bar: the whole page small, a click zooms in where it was clicked, nothing written */
 {
-  await page.setViewportSize({width: 1300, height: 700}); await frame(); await frame()
+  await page.setViewportSize({width: 1300, height: 700})
+  await page.evaluate(() => window.__unmount()); await frame()
+  await render({_id: 'drafts.cs6', title: 'A project', sections}) // the page as it reads: tall, whatever was dealt before
+  await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
+  await frame(); await frame()
   const n0 = (await patches()).length
   const wide = (await page.locator('[data-grid]').boundingBox()).width
   await page.locator('[data-zoom-out]').click(); await frame(); await frame()
@@ -252,6 +284,9 @@ await page.locator('[data-more]').click()
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.setViewportSize({width: 1300, height: 2600})
 }
+await page.evaluate(() => window.__unmount()); await frame()
+await render({_id: 'drafts.cs2', title: 'A project', sections, layoutSpec: spec})
+await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
 
 /* typing in a box: a click selects, a second click on a paragraph types */
 const firstWords = page.locator('[data-cell] p[data-key="p1"]')

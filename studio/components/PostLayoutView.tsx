@@ -9,9 +9,9 @@ import type {Cell, Piece} from '../../src/lib/layout/postFlow'
 import {moveBox, resizeBox, resizeCorner} from '../../src/lib/layout/edit'
 import type {Corner, Edge} from '../../src/lib/layout/edit'
 import {serializeLayout} from '../../src/lib/layout/spec'
-import type {Layout} from '../../src/lib/layout/types'
+import type {Lattice, Layout} from '../../src/lib/layout/types'
 import {GREY, INK, typeStyles} from '../../src/lib/layout/render'
-import {LATTICES} from '../../src/lib/layout/lattices'
+import {LATTICES, buildLattice, cleanLatticeSpec} from '../../src/lib/layout/lattices'
 import {postInventory} from '../../src/lib/layout/postInventory'
 import {addContent, blankLayout, removeContent, sectionsToBody, stackLayout, textPatch} from '../../src/lib/layout/pageBody'
 import type {NewKind} from '../../src/lib/layout/pageBody'
@@ -255,15 +255,16 @@ function Wireframe({layout, selected, w}: {layout: Layout; selected: number | nu
   pictures the page has and saves it; the grid is Gerstner, Six or Tufte.
 */
 const GRID_CHOICES: {id: string; label: string}[] = [{id: 'mobile', label: 'Gerstner'}, {id: 'six', label: 'Six'}, {id: 'rail', label: 'Tufte'}]
+/* the grids Chris built in the old Layouts tool follow the three, by name */
 
-function PagePanel({body, saved, grid, onGrid, onUse, onShuffle, onSelectAll, picks}: {
-  body: unknown; saved: Layout | null; grid: string; picks: number
+function PagePanel({body, saved, grid, own, onGrid, onUse, onShuffle, onSelectAll, picks}: {
+  body: unknown; saved: Layout | null; grid: string; picks: number; own: Lattice[]
   onGrid: (id: string) => void; onUse: (l: Layout) => void; onShuffle: () => void; onSelectAll: () => void
 }) {
   const hasContent = useMemo(() => { const i = postInventory(body).inventory; return i.text + i.image + i.video > 0 }, [body])
   const holds = heldBoxes(saved, body).length > 0
   const deal = (gridId = grid): Layout | null => {
-    const lat = holds && saved ? layoutLattice(saved) : LATTICES[gridId] ?? LATTICES.six
+    const lat = holds && saved ? layoutLattice(saved) : own.find((l) => l.id === gridId) ?? LATTICES[gridId] ?? LATTICES.six
     const counts = startCounts(body)
     const m = measureFromDom(lat.unitPx, typeStyles('site'), {textChars: textCharsPerBox(body, counts.inventory.text, counts.amount)})
     try {
@@ -280,7 +281,7 @@ function PagePanel({body, saved, grid, onGrid, onUse, onShuffle, onSelectAll, pi
     <div data-page-panel style={{display: 'contents'}}>
       <button data-shuffle {...(picks === 0 ? {"data-off": ""} : {})} style={btn(picks > 0)} onClick={onShuffle}>Shuffle</button>
       <button data-select-all disabled={!hasContent} style={{...btn(false, !hasContent), marginRight: 16}} onClick={onSelectAll}>Select all</button>
-      {GRID_CHOICES.map((g) => (
+      {[...GRID_CHOICES, ...own.map((l) => ({id: l.id, label: l.name}))].map((g) => (
         <button key={g.id} data-grid-pick={g.id} aria-pressed={current === g.id} disabled={holds} style={btn(current === g.id, holds)} onClick={() => !holds && pick(g.id)}>{g.label}</button>
       ))}
       {holds && <span style={{font: '12px/18px sans-serif', color: INK, marginLeft: 16}}>Kept boxes hold the grid.</span>}
@@ -338,6 +339,9 @@ function PhoneStack({sections, src, onMove, onSet}: {sections: any[]; src: (i: a
   )
 }
 
+/** An empty page on a grid; one Chris built carries its definition, as every layout on it does. */
+const blankOn = (id: string, own?: Lattice): Layout => (own ? {...blankLayout(id), headerUnits: own.headerUnits, latticeDef: own.def} : blankLayout(id))
+
 export const PostLayoutView: UserViewComponent = (props) => {
   const doc = (props.document.displayed ?? {}) as any
   /* The view serves posts (the words in `body`, the header image) and, now, case studies and pages (`sections`). */
@@ -359,12 +363,28 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const dealBody = useMemo(() => withHeader(content, headerImage, doc.title), [content, headerImage, doc.title])
   /* A page with no saved layout is drawn as the site draws it, its blocks in order (stackLayout). Looking writes nothing:
      the first change saves what is drawn, with the change in it. A layout that cannot be read is not replaced by it. */
+  const client = useClient({apiVersion: '2024-01-01'})
   const [grid, setGrid] = useState('six')
+  /* The grids Chris built (latticeDef documents), read once when the view opens; one whose spec does not check is left out. */
+  const [custom, setCustom] = useState<Lattice[]>([])
+  useEffect(() => {
+    let live = true
+    Promise.resolve(client.fetch<{_id: string; spec?: string}[]>('*[_type == "latticeDef" && !(_id in path("drafts.**"))] | order(_createdAt asc){_id, spec}'))
+      .then((rows) => {
+        if (!live) return
+        const out: Lattice[] = []
+        for (const r of rows ?? []) {
+          try { out.push(buildLattice(cleanLatticeSpec({...JSON.parse(r.spec ?? ''), id: r._id}))) } catch { /* left out */ }
+        }
+        setCustom(out)
+      })
+      .catch(() => undefined)
+    return () => { live = false }
+  }, [client])
   const hasContent = useMemo(() => { const i = postInventory(dealBody).inventory; return i.text + i.image + i.video > 0 }, [dealBody])
-  const stacked = useMemo(() => (saved || layoutSpec ? null : hasContent ? stackLayout(dealBody, grid) : blankLayout(grid)), [saved, layoutSpec, hasContent, dealBody, grid])
+  const stacked = useMemo(() => (saved || layoutSpec ? null : hasContent ? stackLayout(dealBody, grid, custom.find((l) => l.id === grid)) : blankOn(grid, custom.find((l) => l.id === grid))), [saved, layoutSpec, hasContent, dealBody, grid, custom])
   const layout = saved ?? stacked
   const body = useMemo(() => withHeader(content, headerImage, doc.title, layout), [content, headerImage, doc.title, layout])
-  const client = useClient({apiVersion: '2024-01-01'})
   const {projectId, dataset} = client.config() as {projectId: string; dataset: string}
 
   /* How wide the pane is */
@@ -738,7 +758,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
     const key = c.piece.items[0]?._key
     return !!layout?.pins && typeof key === 'string' && layout.pins[key] !== undefined && layout.pins[key] === layout.boxes[c.index]?.id
   }
-  const dealPanel = <PagePanel body={dealBody} saved={saved} grid={grid} onGrid={setGrid} onUse={useDealt} onShuffle={shuffle} onSelectAll={() => setPicked(layout ? layout.boxes.map((_, i) => i) : [])} picks={picked.length} />
+  const dealPanel = <PagePanel body={dealBody} saved={saved} grid={grid} own={custom} onGrid={setGrid} onUse={useDealt} onShuffle={shuffle} onSelectAll={() => setPicked(layout ? layout.boxes.map((_, i) => i) : [])} picks={picked.length} />
   /* A click on the zoomed-out page zooms in there: scrolled so the spot clicked is near the top of the pane. Nothing is written. */
   const zoomIn = (e: React.MouseEvent) => {
     const grid = pane.current?.querySelector('[data-grid]') as HTMLElement | null

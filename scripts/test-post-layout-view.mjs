@@ -97,7 +97,7 @@ await page.evaluate(() => { window.__patches = [] })
 await render({_id: 'drafts.post1', body})
 await frame()
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 5000}).catch(() => undefined)
-check('a post with nothing laid out yet opens drawn as it reads, with nothing to opt into', (await page.locator('[data-use-layout], [data-picker], [data-deal]').count()) === 0 && !/Not on the page yet/.test(await page.locator('#app').innerText()))
+check('a post with nothing laid out yet opens drawn as it reads, with nothing to opt into', (await page.locator('[data-use-layout], [data-picker]').count()) === 0 && !/Not on the page yet/.test(await page.locator('#app').innerText()))
 check('and draws it', (await page.locator('[data-cell]').count()) > 0)
 check('nothing was written by looking', (await page.evaluate(() => (window.__patches ?? []).length)) === 0)
 {

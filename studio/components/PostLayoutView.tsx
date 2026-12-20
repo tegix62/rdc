@@ -288,6 +288,22 @@ function PagePanel({body, saved, grid, onGrid, onUse, onShuffle, onSelectAll, pi
   )
 }
 
+/* One deal as a small drawing: the boxes as plain fills (pictures navy, words light gray), so the strip stays light. */
+function DealThumb({layout, n, on, onPick}: {layout: Layout; n: number; on: boolean; onPick: () => void}) {
+  const {boxes, units} = placedBoxes(layout)
+  const top = boxes.length ? Math.min(...boxes.map((b) => b.y)) : 0
+  const bottom = boxes.length ? Math.max(...boxes.map((b) => b.y + b.h)) : 1
+  const W = 60
+  const k = W / units
+  return (
+    <button data-deal={n} aria-pressed={on} onClick={onPick} style={{position: 'relative', display: 'block', width: W + 4, height: Math.max(12, Math.round((bottom - top) * k)) + 4, padding: 0, marginRight: 4, background: PAPER, border: `${on ? 2 : 1}px solid ${on ? '#002885' : INK}`, borderRadius: 0, cursor: 'pointer', boxSizing: 'content-box'}}>
+      {boxes.map((b, i) => (
+        <span key={i} style={{position: 'absolute', left: b.x * k, top: (b.y - top) * k, width: Math.max(1, b.w * k), height: Math.max(1, b.h * k), background: b.kind === 'text' ? '#d4d4d4' : '#002885'}} />
+      ))}
+    </button>
+  )
+}
+
 /* The phone's format of a page: the blocks in the order the page stacks them. Move up and Move down change that order. */
 const ARRANGEMENTS: {id: string; label: string}[] = [{id: 'row', label: 'Row'}, {id: 'grid', label: 'Grid'}, {id: 'cluster', label: 'Cluster'}, {id: 'gather', label: 'Gather'}, {id: 'gatherL', label: 'Gather lead left'}, {id: 'gatherR', label: 'Gather lead right'}]
 
@@ -435,6 +451,9 @@ export const PostLayoutView: UserViewComponent = (props) => {
   const [picked, setPicked] = useState<number[]>([])
   const selected: number | null = picked.length ? picked[0] : null
   const setSelected = (i: number | null) => setPicked(i === null ? [] : [i])
+  /* The deals of this session, first to last: the page as it opened, then each Shuffle. Nothing of it is stored. */
+  const [deals, setDeals] = useState<Layout[]>([])
+  const dealsFor = useRef('')
   const [follow, setFollow] = useState<{keys: string[]; from: unknown} | null>(null) // the pieces that were picked, found again in the next deal
   const [free, setFree] = useState(false)
   const [lines, setLines] = useState(false) // the baseline drawn, as ?baseline draws it on the page
@@ -571,9 +590,14 @@ export const PostLayoutView: UserViewComponent = (props) => {
     }
     if (!next) return
     const keys = (model?.cells ?? []).filter((c) => picked.includes(c.index)).flatMap((c) => c.piece.items.map((i: any) => String(i?._key)))
+    const ready = ensureIds(next)
+    setDeals((d) => [...d, ready])
     setFollow({keys, from: layoutSpec})
-    save(ensureIds(next), true)
+    save(ready, true)
   }
+  useEffect(() => {
+    if (layout && dealsFor.current !== publishedId) { dealsFor.current = publishedId; setDeals([layout]) }
+  }, [layout, publishedId])
   /* the picks stay on the same pieces after a deal, so Shuffle can be pressed again */
   useEffect(() => {
     if (!follow || !model || layoutSpec === follow.from) return
@@ -837,6 +861,18 @@ export const PostLayoutView: UserViewComponent = (props) => {
       </div>
       {ghost && <div data-ghost style={{position: 'fixed', left: ghost.x + 8, top: ghost.y + 8, border: `1px solid ${INK}`, background: PAPER, font: '12px/18px sans-serif', color: INK, padding: '0 6px', pointerEvents: 'none', zIndex: 10}}>{ghost.label}</div>}
       </>
+      )}
+      {(isPost || format === 'desktop') && !fingers && layout && layout.boxes.length > 0 && deals.length > 0 && (
+        <div data-deals style={{position: 'sticky', bottom: 8, left: 0, zIndex: 7, display: 'flex', alignItems: 'flex-end', width: 'fit-content', padding: '4px 8px', background: PAPER, border: `1px solid ${INK}`}}>
+          <span style={{font: '12px/18px sans-serif', color: INK, marginRight: 8, alignSelf: 'center'}}>Deal</span>
+          {deals.map((d, i) => ({d, i})).filter(({i}) => i === 0 || i >= deals.length - 4).map(({d, i}) => (
+            <DealThumb key={i} layout={d} n={i + 1} on={JSON.stringify(d.boxes) === JSON.stringify(layout.boxes)} onPick={() => {
+              if (patch.disabled || JSON.stringify(d.boxes) === JSON.stringify(layout.boxes)) return
+              setSelected(null)
+              save(ensureIds(d), true)
+            }} />
+          ))}
+        </div>
       )}
     </div>
     </EditContext.Provider>

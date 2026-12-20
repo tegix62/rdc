@@ -152,6 +152,38 @@ await page.locator('[data-clear-layout]').click(); await frame()
 ps = await patches()
 check('Back to the page builder\'s layout clears layoutSpec', JSON.stringify(ps[ps.length - 1]) === JSON.stringify([{unset: ['layoutSpec']}]))
 
+/* The deals float: one thumbnail for the page as it opened, one more for each Shuffle, and a click puts one back */
+{
+  await page.evaluate(() => window.__unmount()); await frame()
+  await page.evaluate(() => { window.__patches = [] })
+  await render({_id: 'drafts.cs5', title: 'A project', sections})
+  await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 8000}).catch(() => undefined)
+  await frame(); await frame()
+  check('the strip starts with one thumbnail, the page as it opened', (await page.locator('[data-deals] [data-deal]').count()) === 1 && (await page.locator('[data-deal="1"]').count()) === 1)
+  check('the strip writes nothing', (await patches()).length === 0)
+  const follow = async () => { const last = (await patches()).slice(-1)[0]; const set = last?.find((o) => o.set?.layoutSpec)?.set; await render({_id: 'drafts.cs5', title: 'A project', sections, layoutSpec: set.layoutSpec}); await frame(); await frame(); return set.layoutSpec }
+  await page.locator('[data-select-all]').click(); await frame()
+  await page.locator('[data-shuffle]').click(); await frame()
+  const d2 = await follow()
+  await page.locator('[data-select-all]').click(); await frame()
+  await page.locator('[data-shuffle]').click(); await frame()
+  const d3 = await follow()
+  check('each Shuffle adds a thumbnail', (await page.locator('[data-deals] [data-deal]').count()) === 3)
+  check('the deal on the page is outlined, the others are not', (await page.locator('[data-deal="3"][aria-pressed="true"]').count()) === 1 && (await page.locator('[data-deal][aria-pressed="true"]').count()) === 1)
+  check('a thumbnail is about 60 px wide', Math.abs((await page.locator('[data-deal="1"]').boundingBox()).width - 64) <= 6)
+  const n1 = (await patches()).length
+  await page.locator('[data-deal="1"]').click(); await frame()
+  let q = await patches()
+  const first = q[q.length - 1][0].set.layoutSpec
+  check('clicking a thumbnail saves that deal, once', q.length === n1 + 1 && typeof first === 'string')
+  check('deal 1 is the page as it opened: the stacked boxes, full width, in order', (() => { const bx = JSON.parse(first).boxes; return bx.map((b) => b.kind).join() === 'text,image,image,text' && bx.every((b, i) => b.x === 0 && b.w === 58 && (i === 0 || b.y > bx[i - 1].y)) })())
+  await render({_id: 'drafts.cs5', title: 'A project', sections, layoutSpec: first}); await frame(); await frame()
+  await page.locator('[data-undo]').click(); await frame()
+  q = await patches()
+  check('Undo goes back to the deal that was on the page', q.length === n1 + 2 && q[q.length - 1][0].set.layoutSpec === d3, '')
+  void d2
+}
+
 /* the phone's format */
 await render({_id: 'drafts.cs1', title: 'A project', sections, layoutSpec: spec})
 await page.locator('[data-format="phone"]').click(); await frame()

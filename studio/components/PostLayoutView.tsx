@@ -22,6 +22,7 @@ import {layoutLattice} from '../lib/layoutsModel'
 import {measureFromDom} from '../lib/measureDom'
 import {addBoxAt, bakeView, deleteBox, dragUnit, ensureIds, pinItem, pinsKeepTaking, unpinItem} from '../lib/postLayoutOps'
 import {PAPER, btn, label} from '../tools/ui'
+import {PhoneStack} from './PhoneStack'
 
 const GREY_FILL = '#f4f4f4'
 
@@ -56,7 +57,7 @@ const HEADING_FACE = "'Inter Tight Variable', 'Inter Tight', sans-serif"
 const plain = (b: any): string => (Array.isArray(b?.children) ? b.children : []).map((c: any) => (typeof c?.text === 'string' ? c.text : '')).join('')
 
 /* image-<id>-<W>x<H>-<ext> to a CDN address, by hand: no dependency, nothing stored. */
-function imageSrc(item: any, projectId: string, dataset: string): string | null {
+export function imageSrc(item: any, projectId: string, dataset: string): string | null {
   const ref = item?.asset?._ref
   const m = typeof ref === 'string' ? /^image-([A-Za-z0-9]+)-(\d+x\d+)-([a-z0-9]+)$/.exec(ref) : null
   return m ? `https://cdn.sanity.io/images/${projectId}/${dataset}/${m[1]}-${m[2]}.${m[3]}?w=800&auto=format` : null
@@ -221,7 +222,7 @@ function VideoAddress({onAddress}: {onAddress: (u: string) => void}) {
   )
 }
 
-function Content({piece, opening, src, inline = false, set, cellIndex}: {piece: Piece; opening: boolean; src: (i: any) => string | null; inline?: boolean; set?: Cell['set']; cellIndex?: number}) {
+export function Content({piece, opening, src, inline = false, set, cellIndex}: {piece: Piece; opening: boolean; src: (i: any) => string | null; inline?: boolean; set?: Cell['set']; cellIndex?: number}) {
   const first = piece.items[0]
   if (piece.kind === 'set' && set) return <SetTiles piece={piece} set={set} src={src} />
   if (first?._type === 'image') return <Picture item={first} src={src(first)} inline={inline} />
@@ -302,40 +303,6 @@ function DealThumb({layout, n, on, onPick}: {layout: Layout; n: number; on: bool
         <span key={i} style={{position: 'absolute', left: b.x * k, top: (b.y - top) * k, width: Math.max(1, b.w * k), height: Math.max(1, b.h * k), background: b.kind === 'text' ? '#d4d4d4' : '#002885'}} />
       ))}
     </button>
-  )
-}
-
-/* The phone's format of a page: the blocks in the order the page stacks them. Move up and Move down change that order. */
-const ARRANGEMENTS: {id: string; label: string}[] = [{id: 'row', label: 'Row'}, {id: 'grid', label: 'Grid'}, {id: 'cluster', label: 'Cluster'}, {id: 'gather', label: 'Gather'}, {id: 'gatherL', label: 'Gather lead left'}, {id: 'gatherR', label: 'Gather lead right'}]
-
-function PhoneStack({sections, src, onMove, onSet}: {sections: any[]; src: (i: any) => string | null; onMove: (index: number, by: -1 | 1) => void; onSet: (key: string, field: string, value: unknown) => void}) {
-  const [sel, setSel] = useState<number | null>(null)
-  const [looks, setLooks] = useState(false)
-  const rows = (Array.isArray(sections) ? sections : []).filter((x) => x && typeof x._type === 'string')
-  const piece = (sec: any): Piece => {
-    const flat = sectionsToBody([sec])
-    return flat.every((i) => i?._type === 'block') ? {kind: 'prose', items: flat} : {kind: 'blocks', items: [sec]}
-  }
-  return (
-    <div data-phone-stack style={{width: 'min(390px, 100%)', ['--s' as any]: 390 / LAYOUT_PX, ['--b' as any]: '5px'}}>
-      {rows.map((sec, i) => (
-        <div key={sec._key ?? i} data-phone-row={i} onClick={() => setSel(i)} style={{position: 'relative', padding: '8px 0', outline: sel === i ? '2px solid #002885' : undefined, cursor: 'pointer', fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`, fontFamily: BODY_FACE}}>
-          <Content piece={piece(sec)} opening={false} src={src} inline />
-        </div>
-      ))}
-      {looks && sel !== null && rows[sel]?._type === 'mediaRowSection' && (
-        <div data-looks-panel style={{background: PAPER, borderTop: '2px solid #002885', padding: '8px 0', display: 'flex', flexWrap: 'wrap', gap: 0}}>
-          {ARRANGEMENTS.map((a) => <button key={a.id} data-arrangement={a.id} aria-pressed={(rows[sel].arrangement ?? 'row') === a.id} style={btn((rows[sel].arrangement ?? 'row') === a.id)} onClick={() => onSet(rows[sel]._key, 'arrangement', a.id)}>{a.label}</button>)}
-          <button data-edge aria-pressed={rows[sel].edgeToEdge === true} style={{...btn(rows[sel].edgeToEdge === true), marginLeft: 8}} onClick={() => onSet(rows[sel]._key, 'edgeToEdge', rows[sel].edgeToEdge !== true)}>Edge to edge</button>
-        </div>
-      )}
-      <div style={{position: 'sticky', bottom: 0, background: PAPER, borderTop: '2px solid #002885', padding: '8px 0', display: 'flex', gap: 0}}>
-        <button data-move-up disabled={sel === null || sel === 0} style={btn(false, sel === null || sel === 0)} onClick={() => { if (sel !== null) { onMove(sel, -1); setSel(sel - 1) } }}>Move up</button>
-        <button data-move-down disabled={sel === null || sel >= rows.length - 1} style={btn(false, sel === null || sel >= rows.length - 1)} onClick={() => { if (sel !== null) { onMove(sel, 1); setSel(sel + 1) } }}>Move down</button>
-        {sel !== null && rows[sel]?._type === 'mediaRowSection' && <button data-looks aria-pressed={looks} style={btn(looks)} onClick={() => setLooks(!looks)}>Looks</button>}
-        {sel === null && <span style={{font: '12px/18px sans-serif', color: INK, marginLeft: 12, alignSelf: 'center'}}>Tap a block</span>}
-      </div>
-    </div>
   )
 }
 
@@ -825,7 +792,7 @@ export const PostLayoutView: UserViewComponent = (props) => {
       </>
       )}
       {!isPost && format === 'phone' ? (
-        <PhoneStack sections={doc.sections} src={src} onMove={moveSection} onSet={(key, f, v) => { if (!patch.disabled) patch.execute([{set: {[`sections[_key=="${key}"].${f}`]: v}}]) }} />
+        <PhoneStack sections={doc.sections} draw={(piece) => <Content piece={piece} opening={false} src={src} inline />} onMove={moveSection} onSet={(key, f, v) => { if (!patch.disabled) patch.execute([{set: {[`sections[_key=="${key}"].${f}`]: v}}]) }} />
       ) : !layout ? (
         <div style={{...label, width: 'auto'}}>This layout could not be read.</div>
       ) : (

@@ -16,10 +16,12 @@ interface Props {
 }
 const { sections, where, layoutSpec, stackRows } = Astro.props;
 const layout = parsePostLayout(layoutSpec);
+// A layout written by the Pages tool has a box for each whole section: they are drawn as they are, not split into words and pictures.
+const pages = !!layout && layout.boxes.some((b) => b.from === 'pages');
 ---
 {layout ? (
-  <div class="work-section--layout">
-    <LayoutPost layout={layout} body={sectionsToBody(sections)} where={where ?? ''} />
+  <div class:list={['work-section--layout', pages && 'work-section--layout-pages']}>
+    <LayoutPost layout={layout} body={pages ? sections : sectionsToBody(sections)} where={where ?? ''} />
   </div>
 ) : (
   <Sections sections={sections} where={where} stackRows={stackRows} />

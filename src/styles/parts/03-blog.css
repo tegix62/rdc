@@ -941,3 +941,28 @@ main {
     margin-top: var(--space-3);
   }
 }
+
+/*
+  A page written in Studio's Pages tool, with loose pieces on it. Each box holds a whole section (a media row, a block,
+  a text section) that Sections draws with its own rules, so the grid only places it. The grid spans the imagery
+  measure the rows are drawn at (--wide-room, as Image + Text does), the rows fill their box rather than breaking out
+  of it, and type is the page's own size, not the layout's. Only boxes written by Pages (from: 'pages') carry these.
+*/
+@media (min-width: 64rem) {
+  :is(.work-band__inner, .page-sections) > .work-section--layout-pages {
+    width: var(--wide-room, 100%);
+    margin-left: calc(50% - var(--wide-room, 100%) / 2);
+    margin-right: calc(50% - var(--wide-room, 100%) / 2);
+  }
+}
+
+.layout-post--pages .layout-post__grid {
+  font-size: var(--t-base);
+}
+
+/* --wide-room is the imagery measure the rows are allowed; inside a box the room is the box */
+.layout-post__cell--pages {
+  --wide-room: 100%;
+  --row-room: 100%;
+  min-width: 0;
+}

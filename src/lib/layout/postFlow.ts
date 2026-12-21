@@ -401,6 +401,7 @@ export function textRows(piece: Piece, widthUnits: number, units: number, _openi
 export const GAP_SCALE = 0.5
 
 export function fitHeights(boxes: Box[], height: (b: Box) => number, top: number): {y: number; h: number}[] {
+  if (boxes.length > 0 && boxes.every((b) => b.from === 'pages')) return fitPagesHeights(boxes, height, top)
   const out = boxes.map((b) => ({y: b.y - top, h: height(b)}))
   boxes.forEach((b, i) => {
     let y = Math.round((b.y - top) * GAP_SCALE)
@@ -414,6 +415,35 @@ export function fitHeights(boxes: Box[], height: (b: Box) => number, top: number
     }
     out[i].y = y
   })
+  return out
+}
+
+/*
+  A PAGES LAYOUT (every box `from: 'pages'`, written by the Pages tool) is rows down the page with loose pieces beside
+  them, so it is spaced as bands, not as columns: a box clears every box that ends above it, whatever its columns, and
+  boxes that start level stay level (a loose piece beside a row is drawn beside it, not lower or higher). Dealt layouts
+  never take this path.
+*/
+function fitPagesHeights(boxes: Box[], height: (b: Box) => number, top: number): {y: number; h: number}[] {
+  const out = boxes.map((b) => ({y: b.y - top, h: height(b)}))
+  const order = boxes.map((_, i) => i).sort((i, j) => boxes[i].y - boxes[j].y || boxes[i].x - boxes[j].x)
+  const done: number[] = []
+  for (const i of order) {
+    const b = boxes[i]
+    const level = done.find((j) => boxes[j].y === b.y)
+    if (level !== undefined) { out[i].y = out[level].y; done.push(i); continue }
+    let y = Math.round((b.y - top) * GAP_SCALE)
+    let found = false
+    for (const j of done) {
+      const a = boxes[j]
+      if (a.y + a.h > b.y) continue
+      const wanted = out[j].y + out[j].h + Math.round((b.y - (a.y + a.h)) * GAP_SCALE)
+      y = found ? Math.max(y, wanted) : wanted
+      found = true
+    }
+    out[i].y = y
+    done.push(i)
+  }
   return out
 }
 

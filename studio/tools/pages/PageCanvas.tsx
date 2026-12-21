@@ -11,6 +11,12 @@ import {useLayoutEffect, useMemo, useRef, useState} from 'react'
 import type {CSSProperties, ReactNode} from 'react'
 import {roomAt} from '../../../src/lib/measure'
 import {pageRows, ROW_GAP, TOP} from '../../../src/lib/builder/rows'
+import {placeRows} from '../../../src/lib/builder/place'
+import {canJoin} from '../../../src/lib/builder/loose'
+import {rowsToLayout} from '../../../src/lib/builder/toLayout'
+import {LATTICE_OF} from './gridLines'
+import {LATTICES} from '../../../src/lib/layout/lattices'
+import type {Layout} from '../../../src/lib/layout/types'
 import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
 import {Chooser} from './Chooser'
 import {measureBaseline} from '../../../src/lib/layout/postBaseline'
@@ -59,7 +65,7 @@ const paragraphs = (body: any): Para[] =>
 export interface CanvasApi {
   onPlace: (at: number, kind: string) => void
   onAddToRow: (rowKey: string, end: 'start' | 'end') => void
-  onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel', value: boolean | string) => void
+  onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel' | 'snap', value: boolean | string) => void
   onRemove: (rowKey: string, itemKey: string | null) => void
   onType: (rowKey: string, itemKey: string | null, paraKey: string, text: string) => void
   onFile: (rowKey: string, itemKey: string, file: File) => void
@@ -68,6 +74,10 @@ export interface CanvasApi {
   onMoveItemToNewRow: (fromRow: string, itemKey: string, at: number) => void
   onEditBlock: (rowKey: string) => void
   onZoomIn: (y: number, scroller: HTMLElement | null) => void
+  /** A loose piece dropped at x (units, from the grid's left) and y (units, as the page shows it, from the top of the page). */
+  onMoveLoose?: (key: string, x: number, y: number) => void
+  /** A loose piece dropped on a row with room: it joins it. */
+  onJoin?: (key: string, toRow: string, index: number) => void
 }
 
 export interface CanvasProps {
@@ -78,10 +88,14 @@ export interface CanvasProps {
   dataset: string
   zoomOut?: boolean
   api?: CanvasApi
+  /** The page's saved layout, when Shuffle has made one: every section sits in its box. */
+  layout?: Layout | null
+  picks?: Pick[]
+  onPicks?: (picks: Pick[]) => void
 }
 
 type Target = {at: number; x: number; y: number; w: number; h: number}
-type Drag = {kind: 'row' | 'item'; rowKey: string; itemKey: string; sx: number; sy: number; dx: number; dy: number; moved: boolean; drop: Drop | null}
+type Drag = {kind: 'row' | 'item' | 'loose'; rowKey: string; itemKey: string; sx: number; sy: number; dx: number; dy: number; moved: boolean; drop: Drop | null}
 type Drop = {kind: 'row'; rowKey: string; index: number} | {kind: 'new'; at: number}
 
 function itemOf(sec: any, key: string): any {
@@ -90,13 +104,17 @@ function itemOf(sec: any, key: string): any {
 const secOfKey = (sections: any[], key: string) => sections.find((s: any) => s._key === key)
 const PANELS = ['none', 'light', 'dark']
 
-export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut, api}: CanvasProps) {
+export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut, api, layout = null, picks: picksIn, onPicks}: CanvasProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const pageEl = useRef<HTMLDivElement>(null)
   const fileEl = useRef<HTMLInputElement>(null)
   const fileFor = useRef<Pick | null>(null)
   const [area, setArea] = useState({w: 1200, h: 800})
-  const [picked, setPicked] = useState<Pick | null>(null)
+  const [ownPicks, setOwnPicks] = useState<Pick[]>([])
+  const picks = picksIn ?? ownPicks
+  const setPicks = onPicks ?? setOwnPicks
+  const picked: Pick | null = picks.length === 1 ? picks[0] : null
+  const setPicked = (p: Pick | null) => setPicks(p ? [p] : [])
   const [editing, setEditing] = useState<{rowKey: string; itemKey: string; para: string} | null>(null)
   const [hover, setHover] = useState<Target | null>(null)
   const [asking, setAsking] = useState<Target | null>(null)
@@ -114,9 +132,17 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   }, [])
   const {width, viewport} = pageSize(area.w)
   const room = roomAt(width)
-  const rows = useMemo(() => pageRows(sections, width, viewport), [sections, width, viewport.height])
-  const last = rows.length ? rows[rows.length - 1] : null
-  const lastEnd = last ? last.y + last.h : 0
+  const rows = useMemo(() => {
+    /* a page of rows with a snapped row on it: rows stay where they are, the snapped one takes its columns (on this grid) */
+    const snapped = !layout && sections.some((s: any) => s?.snap === true && s._type === 'mediaRowSection')
+    const lay = layout ?? (snapped ? rowsToLayout(sections, LATTICE_OF[grid]) : null)
+    const only = layout ? undefined : (key: string) => sections.some((s: any) => s._key === key && s.snap === true)
+    const unitPx = lay ? roomAt(width) / (LATTICES[lay.latticeId]?.widthUnits ?? 58) : 0
+    const boxW = (key: string) => { const id = lay?.pins?.[key]; const b = id === undefined ? undefined : lay!.boxes.find((x) => x.id === id); return b && (layout || only!(key)) ? Math.floor(b.w * unitPx) : undefined }
+    const flat = pageRows(sections, width, viewport, lay ? boxW : undefined)
+    return lay ? placeRows(flat, lay, width, only) : flat
+  }, [sections, width, viewport.height, layout, grid])
+  const lastEnd = rows.reduce((m, r) => Math.max(m, r.y + r.h), 0)
   const pageH = Math.max(viewport.height, lastEnd) + 320
   const scale = zoomOut ? Math.min(1, (area.h - 48) / pageH) : 1
   const live = !!api && !zoomOut
@@ -153,6 +179,10 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   }
   /* What empty space at this height would make: a gap between rows, above the first, or below the last. */
   const targetAt = (y: number): Target | null => {
+    if (layout) { // loose pieces make the gaps between rows meaningless: only the end of the page takes a new row
+      if (rows.some((r) => y >= r.y && y < r.y + r.h)) return null
+      return y >= lastEnd && y < lastEnd + ROW_GAP + 400 ? {at: rows.length, x: left, y: rows.length ? lastEnd + ROW_GAP : TOP, w: room, h: 160} : null
+    }
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i]
       if (y >= r.y && y < r.y + r.h) return null
@@ -177,8 +207,21 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   }
 
   /* ---- pieces: pick, type in place, drag ---- */
-  const pickItem = (r: RowBox, it: RowItem) => { setPicked({rowKey: r.key, itemKey: it.key}); setAsking(null) }
+  const pickItem = (r: RowBox, it: RowItem, more = false) => {
+    setAsking(null)
+    if (!more) { setPicked({rowKey: r.key, itemKey: it.key}); return }
+    const has = picks.some((p) => p.rowKey === r.key && p.itemKey === it.key)
+    setPicks(has ? picks.filter((p) => !(p.rowKey === r.key && p.itemKey === it.key)) : [...picks, {rowKey: r.key, itemKey: it.key}])
+  }
   const dropFor = (d: Drag, p: {x: number; y: number}): Drop | null => {
+    if (d.kind === 'loose') {
+      /* only over the row's own pictures: a loose piece now sits beside rows, so level with a row is not on it */
+      const onRow = (r: RowBox) => r.items.length > 0 && p.x >= Math.min(...r.items.map((i) => i.x)) && p.x < Math.max(...r.items.map((i) => i.x + i.w))
+      const over = rows.find((r) => !(r as any).loose && p.y >= r.y && p.y < r.y + r.h && r.kind === 'pictures' && !r.edge && onRow(r) && canJoin(sections, d.rowKey, r.key))
+      if (!over) return null
+      const index = over.items.findIndex((i) => p.x < i.x + i.w / 2)
+      return {kind: 'row', rowKey: over.key, index: index < 0 ? over.items.length : index}
+    }
     if (d.kind === 'row') {
       const others = rows.filter((r) => r.key !== d.rowKey)
       let at = others.findIndex((r) => p.y < r.y + r.h / 2)
@@ -199,7 +242,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     if (at < 0) at = rest.length
     return {kind: 'new', at}
   }
-  const startDrag = (e: React.PointerEvent, kind: 'row' | 'item', rowKey: string, itemKey: string) => {
+  const startDrag = (e: React.PointerEvent, kind: 'row' | 'item' | 'loose', rowKey: string, itemKey: string) => {
     if (!live) return
     ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
     const d: Drag = {kind, rowKey, itemKey, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null}
@@ -229,15 +272,25 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
         setEditing({rowKey: r.key, itemKey: it.key, para: paraEl.dataset.para!})
         return
       }
-      pickItem(r, it)
+      pickItem(r, it, e.shiftKey)
       return
     }
     const drop = d.drop
-    if (!api || !drop) return
+    if (!api || (!drop && d.kind !== 'loose')) return
     setPicked({rowKey: d.rowKey, itemKey: d.itemKey})
+    if (d.kind === 'loose') {
+      const box = (rowOf(d.rowKey) as any)?.box as {x: number; y: number} | null
+      if (drop?.kind === 'row') api.onJoin?.(d.rowKey, drop.rowKey, drop.index)
+      else if (box && layout) {
+        const W = LATTICES[layout.latticeId]?.widthUnits ?? 58
+        const unit = room / W
+        api.onMoveLoose?.(d.rowKey, (box.x + d.dx - left) / unit, (box.y + d.dy - TOP) / unit)
+      }
+      return
+    }
     if (d.kind === 'row') api.onMoveRow(d.rowKey, (drop as any).at)
-    else if (drop.kind === 'row') api.onMoveItem(d.rowKey, d.itemKey, drop.rowKey, drop.index)
-    else api.onMoveItemToNewRow(d.rowKey, d.itemKey, drop.at)
+    else if (drop!.kind === 'row') api.onMoveItem(d.rowKey, d.itemKey, (drop as any).rowKey, (drop as any).index)
+    else api.onMoveItemToNewRow(d.rowKey, d.itemKey, (drop as any).at)
   }
   const askFile = (rowKey: string, itemKey: string) => { fileFor.current = {rowKey, itemKey}; fileEl.current?.click() }
 
@@ -307,13 +360,13 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                   const dy = dragging || rowDrag ? drag!.dy : 0
                   return (
                     <div key={it.key} data-item={it.key} data-kind={it.kind}
-                      onPointerDown={(e) => { if (!live) return; if (it.kind === 'image' || it.kind === 'video') startDrag(e, 'item', r.key, it.key); else dragRef.current = {kind: 'item', rowKey: r.key, itemKey: it.key, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null} }}
-                      onPointerMove={(e) => { if (it.kind === 'image' || it.kind === 'video') moveDrag(e) }}
+                      onPointerDown={(e) => { if (!live) return; if ((r as any).loose) startDrag(e, 'loose', r.key, it.key); else if (it.kind === 'image' || it.kind === 'video') startDrag(e, 'item', r.key, it.key); else dragRef.current = {kind: 'item', rowKey: r.key, itemKey: it.key, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null} }}
+                      onPointerMove={(e) => { if (it.kind === 'image' || it.kind === 'video' || (r as any).loose) moveDrag(e) }}
                       onPointerUp={(e) => { if (live) endDrag(e, r, it) }}
                       onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                       onDragOver={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => e.preventDefault() : undefined}
                       onDrop={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) api.onFile(r.key, it.key, f) } : undefined}
-                      style={{position: 'absolute', left: it.x, top: pad, width: it.w, height: it.h, zIndex: dragging || rowDrag ? 60 : 2, overflow: 'hidden', pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && (it.kind === 'image' || it.kind === 'video') ? 'grab' : undefined, touchAction: 'none'}}>
+                      style={{position: 'absolute', left: it.x, top: pad, width: it.w, height: it.h, zIndex: dragging || rowDrag ? 60 : 2, overflow: 'hidden', pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && (it.kind === 'image' || it.kind === 'video' || (r as any).loose) ? 'grab' : undefined, touchAction: 'none'}}>
                       {face(r, it, sec)}
                     </div>
                   )
@@ -336,6 +389,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
           {live && asking && <Chooser x={asking.x + 12} y={asking.y + 12} onCancel={() => setAsking(null)} onChoose={(k) => { const at = asking.at; setAsking(null); api!.onPlace(at, k) }} />}
 
           {/* the pick: navy outline, its left strip to move a row, Change image, and the bar above it */}
+          {live && !drag?.moved && picks.length > 1 && picks.map((p) => { const r = rowOf(p.rowKey); const it = r?.items.find((i) => i.key === p.itemKey); return r && it ? <div key={`${p.rowKey}:${p.itemKey}`} data-pick style={{position: 'absolute', left: it.x, top: r.y + padOf(r), width: it.w, height: it.h, boxSizing: 'border-box', border: `3px solid ${NAVY}`, zIndex: 6, pointerEvents: 'none'}} /> : null })}
           {live && pickedItem && pickedRow && (
             <>
               {!drag?.moved && <div data-pick style={{position: 'absolute', left: pickedItem.x, top: pickedRow.y + padOf(pickedRow), width: pickedItem.w, height: pickedItem.h, boxSizing: 'border-box', border: `3px solid ${NAVY}`, zIndex: 6, pointerEvents: 'none'}} />}
@@ -348,6 +402,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                 {pickedRow.kind === 'pictures' ? (
                   <>
                     <button type="button" data-bar-edge aria-pressed={pickedRow.edge} style={pickedRow.edge ? {...barBtn, background: '#fff', color: NAVY} : barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'edgeToEdge', !pickedRow.edge)}>Edge to edge</button>
+                    {!pickedRow.edge && <button type="button" data-bar-snap aria-pressed={pickedRow.snap} title="Row edges on the grid's columns. A page of rows only shows it here; the site draws it once the page has loose pieces" style={pickedRow.snap ? {...barBtn, background: '#fff', color: NAVY} : barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'snap', !pickedRow.snap)}>Snap to grid</button>}
                     <button type="button" data-bar-panel style={barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'panel', PANELS[(PANELS.indexOf(pickedRow.panel) + 1) % 3])}>Panel {pickedRow.panel[0].toUpperCase() + pickedRow.panel.slice(1)}</button>
                   </>
                 ) : pickedRow.kind === 'block' ? (

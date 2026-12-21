@@ -1,0 +1,245 @@
+/*
+  Pages, part 2: the page's rows as boxes for the site's layout drawing, and Shuffle (src/lib/builder/toLayout.ts,
+  shuffle.ts). Pure: no browser.
+  Usage: node scripts/test-builder-layout.mjs
+*/
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {mkdir} from 'node:fs/promises'
+import {build} from 'esbuild'
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+let failures = 0
+const check = (name, ok, detail = '') => {
+  if (!ok) failures++
+  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
+}
+const outdir = path.join(root, 'node_modules', '.cache', 'builder-layout')
+await mkdir(outdir, {recursive: true})
+await build({
+  stdin: {
+    contents: `export * from '${root}/src/lib/builder/toLayout.ts'; export * from '${root}/src/lib/builder/shuffle.ts'; export * from '${root}/src/lib/builder/loose.ts'; export * from '${root}/src/lib/builder/place.ts'; export * from '${root}/src/lib/builder/edit.ts'; export * from '${root}/src/lib/builder/rows.ts'
+export {LATTICES} from '${root}/src/lib/layout/lattices.ts'; export {parseLayout, serializeLayout} from '${root}/src/lib/layout/spec.ts'; export {postCells} from '${root}/src/lib/layout/postFlow.ts'
+`,
+    resolveDir: root, loader: 'ts',
+  },
+  outfile: path.join(outdir, 'core.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
+}).catch((e) => { console.log('FAIL  bundle - ' + String(e.message).split('\n')[0]); process.exit(1) })
+const L = await import(path.join(outdir, 'core.mjs'))
+
+const blk = (key, text) => ({_type: 'block', _key: key, style: 'normal', markDefs: [], children: [{_type: 'span', _key: key + 's', text, marks: []}]})
+const asset = (n, w, h) => ({_type: 'image', asset: {_type: 'reference', _ref: `image-${n}abc-${w}x${h}-jpg`}})
+const pic = (k, w = 800, h = 1000) => ({_type: 'mediaImage', _key: k, image: asset(k, w, h)})
+const row = (k, items, extra = {}) => ({_type: 'mediaRowSection', _key: k, items, ...extra})
+const fixture = () => [
+  {_type: 'textSection', _key: 'tx', body: [blk('p1', 'First words here')]},
+  row('narrow', [pic('n1')]),
+  row('pair', [pic('a1'), pic('a2')]),
+  row('edge', [pic('e1', 1600, 900)], {edgeToEdge: true}),
+  row('panel', [pic('p1'), pic('p2'), pic('p3')], {panel: 'light'}),
+  {_type: 'statCalloutSection', _key: 'st'},
+]
+
+// ---- Task 1: rows as boxes ----
+{
+  const secs = fixture()
+  const lay = L.rowsToLayout(secs, 'six')
+  const W = L.LATTICES.six.widthUnits
+  check('one box to a section, in order, each pinned to its key', lay.boxes.length === 6 && secs.every((s, i) => lay.pins[s._key] === lay.boxes[i].id) && lay.boxes.every((b, i) => i === 0 || b.y > lay.boxes[i - 1].y))
+  check('every box is from pages, a box for a whole section', lay.boxes.every((b) => b.from === 'pages' && b.kind === 'image'))
+  check('ids are unique and short', new Set(lay.boxes.map((b) => b.id)).size === 6 && lay.boxes.every((b) => /^[a-z0-9]{1,12}$/.test(b.id)))
+  const by = (k) => lay.boxes[secs.findIndex((s) => s._key === k)]
+  check('a narrow row is a centred box narrower than the page', by('narrow').w < W && by('narrow').x * 2 + by('narrow').w === W, JSON.stringify(by('narrow')))
+  check('an Edge to edge row is the full width', by('edge').x === 0 && by('edge').w === W)
+  check('a row on a Panel is the full width (the panel spans the measure)', by('panel').w === W)
+  check('every box stays inside the grid and has a height', lay.boxes.every((b) => b.x >= 0 && b.x + b.w <= W && b.h >= 2))
+  check('it survives save and read (no asset reference in it)', L.parseLayout(L.serializeLayout(lay)).boxes.length === 6)
+  check('a page with nothing on it gives no pins', !('pins' in L.rowsToLayout([], 'six')) && L.rowsToLayout([], 'six').boxes.length === 0)
+  /* the site places each section in its own box, by pin */
+  const cells = L.postCells(lay, secs)
+  check('postCells puts each section in its own box and leaves none below', cells.cells.length === 6 && cells.rest.length === 0 && cells.cells.every((c, i) => c.piece.items[0]._key === secs[lay.boxes.findIndex((b) => b.id === lay.pins[c.piece.items[0]._key])]._key))
+}
+{
+  /* Snap to grid: edges on column lines */
+  const lat = L.LATTICES.six
+  const lay = L.rowsToLayout([row('s', [pic('s1'), pic('s2')], {snap: true})], 'six')
+  const b = lay.boxes[0]
+  check('a snapped row takes whole grid columns (edges on column lines)', lat.starts.includes(b.x) && lat.ends.includes(b.x + b.w), JSON.stringify(b))
+  const un = L.rowsToLayout([row('s', [pic('s1'), pic('s2')])], 'six').boxes[0]
+  check('a snapped box is at least as wide as the unsnapped one', b.w >= un.w)
+  for (const id of ['mobile', 'rail']) {
+    const l2 = L.LATTICES[id]
+    const bb = L.rowsToLayout([row('s', [pic('s1')], {snap: true})], id).boxes[0]
+    check(`snap on ${id}: edges on its column lines`, l2.starts.includes(bb.x) && l2.ends.includes(bb.x + bb.w), JSON.stringify(bb))
+  }
+}
+
+// ---- Task 2: Shuffle ----
+const measure = {textRows: () => 8, headRows: () => 4, captionRows: () => 2}
+const parse = (spec) => { try { return L.parseLayout(spec) } catch { return null } }
+const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+const sameBox = (a, b) => a && b && ['kind', 'x', 'y', 'w', 'h', 'id'].every((k) => a[k] === b[k])
+/* the rows close up where a picked piece left, so an unpicked row may move up or down; it keeps everything else */
+const sameRow = (a, b) => a && b && ['kind', 'x', 'w', 'h', 'id'].every((k) => a[k] === b[k])
+const keyOf = (lay, key) => L.boxOf(lay, key)
+{
+  const secs = fixture()
+  const before = L.rowsToLayout(secs, 'six')
+  const r = L.shufflePicked(secs, null, [{rowKey: 'narrow'}, {rowKey: 'tx'}], 'six', 7, measure)
+  const unit = (k) => keyOf(r.layout, k)
+  check('Shuffle deals the picks and keeps the sections as they were', JSON.stringify(r.sections) === JSON.stringify(secs))
+  const kept = secs.filter((s) => !['narrow', 'tx'].includes(s._key))
+  check('every unpicked row keeps its box (only its height on the page may change) and its order', kept.every((s) => sameRow(keyOf(before, s._key), unit(s._key))) && kept.every((s, i) => i === 0 || unit(kept[i - 1]._key).y < unit(s._key).y))
+  check('the picks are dealt loose, and every section has one box', r.layout.boxes.length === 6 && secs.every((s) => unit(s._key)) && r.dealt.length === 2)
+  check('nothing overlaps', r.layout.boxes.every((a, i) => r.layout.boxes.every((b, j) => i === j || !overlap(a, b))))
+  const edge = unit('edge')
+  check('nothing is dealt across an Edge to edge row (no shared rows of units)', ['narrow', 'tx'].every((k) => { const b = unit(k); return b.y >= edge.y + edge.h || b.y + b.h <= edge.y }))
+  check('the layout reads back and every box is inside the grid', L.parseLayout(L.serializeLayout(r.layout)).boxes.length === 6 && r.layout.boxes.every((b) => b.x >= 0 && b.x + b.w <= 58 && b.y >= 0))
+  const r2 = L.shufflePicked(secs, null, [{rowKey: 'narrow'}, {rowKey: 'tx'}], 'six', 7, measure)
+  check('the same seed deals the same', JSON.stringify(r.layout) === JSON.stringify(r2.layout))
+  const r3 = L.shufflePicked(secs, r.layout, [{rowKey: 'narrow'}, {rowKey: 'tx'}], 'six', 99, measure)
+  check('shuffling again with a new seed holds the unpicked and deals the picks again', secs.filter((s) => !['narrow', 'tx'].includes(s._key)).every((s) => sameRow(unit(s._key), keyOf(r3.layout, s._key))))
+  const cells = L.postCells(r.layout, secs)
+  check('the site puts each section in its own box (none left below)', cells.rest.length === 0 && cells.cells.length === 6)
+  const none = L.shufflePicked(secs, null, [{rowKey: 'edge'}], 'six', 3, measure)
+  check('an Edge to edge row picked is held, not dealt', none.dealt.length === 0 && sameBox(keyOf(none.layout, 'edge'), keyOf(before, 'edge')))
+}
+{
+  /* a picture picked out of a row with two is split out: its own row, right after its old row */
+  const secs = fixture()
+  const r = L.shufflePicked(secs, null, [{rowKey: 'pair', itemKey: 'a2'}], 'six', 5, measure)
+  const i = r.sections.findIndex((s) => s._key === 'pair')
+  const out = r.sections[i + 1]
+  check('the picture becomes a media row of one right after its row', out._type === 'mediaRowSection' && out.items.length === 1 && out.items[0]._key === 'a2' && r.sections[i].items.length === 1 && r.sections.length === 7)
+  check('the pick follows the picture to its new row', r.picked.length === 1 && r.picked[0].rowKey === out._key && r.picked[0].itemKey === 'a2')
+  check('the old row keeps its box and the split row is dealt', r.dealt.length === 1 && r.dealt[0] === out._key && r.layout.boxes.length === 7)
+  /* a pick inside a row of one is the row itself */
+  const one = L.shufflePicked(secs, null, [{rowKey: 'narrow', itemKey: 'n1'}], 'six', 5, measure)
+  check('a picture alone in its row deals the row (no split)', one.sections.length === 6 && one.dealt[0] === 'narrow')
+}
+{
+  /* narrow rows leave the sides free: a loose piece is dealt beside them */
+  const secs = [row('a', [pic('a1')]), row('b', [pic('b1')]), row('c', [pic('c1')])]
+  let beside = 0
+  for (let seed = 1; seed <= 30; seed++) {
+    const r = L.shufflePicked(secs, null, [{rowKey: 'c'}], 'six', seed, measure)
+    const c = keyOf(r.layout, 'c')
+    const others = ['a', 'b'].map((k) => keyOf(r.layout, k))
+    if (others.some((o) => c.y < o.y + o.h && o.y < c.y + c.h)) beside++
+    if (r.layout.boxes.some((a, i) => r.layout.boxes.some((b, j) => i !== j && overlap(a, b)))) { check('no overlap, seed ' + seed, false); break }
+  }
+  check('beside narrow rows: loose pieces land next to them', beside > 0, `${beside} of 30`)
+}
+// ---- Task 3: loose pieces ----
+{
+  const secs = [row('a', [pic('a1')]), row('b', [pic('b1')]), row('c', [pic('c1')]), row('z', [pic('z1', 1600, 900)], {edgeToEdge: true})]
+  const lay = L.shufflePicked(secs, null, [{rowKey: 'c'}], 'six', 4, measure).layout
+  const lat = L.LATTICES.six
+  let ok = true, onCols = true, whole = true, clear = true
+  for (let i = 0; i < 40; i++) {
+    const at = {x: (i * 7) % 60 - 3, y: (i * 11) % 90}
+    const m = L.moveLoose(lay, 'c', at)
+    const b = L.boxOf(m, 'c')
+    if (!lat.starts.includes(b.x)) onCols = false
+    if (!Number.isInteger(b.y)) whole = false
+    if (b.x + b.w > 58) ok = false
+    if (m.boxes.some((o, j) => m.boxes.some((p, k) => j !== k && overlap(o, p)))) clear = false
+  }
+  check('a dragged loose piece lands with its left edge on a column line', onCols)
+  check('it lands on a whole unit and inside the grid', whole && ok)
+  check('it never overlaps anything, so never sits beside or across an Edge to edge row', clear)
+  const edge = L.boxOf(lay, 'z')
+  const hit = L.moveLoose(lay, 'c', {x: 4, y: edge.y})
+  const hb = L.boxOf(hit, 'c')
+  check('dropped onto an Edge to edge row it is pushed below it', hb.y >= edge.y + edge.h)
+  const free = L.moveLoose(lay, 'c', {x: 0, y: 2})
+  check('moving it does not touch the other boxes', secs.filter((s) => s._key !== 'c').every((s) => sameBox(L.boxOf(free, s._key), L.boxOf(lay, s._key))))
+}
+{
+  /* joining a row: Review Focus 3 - out and back leaves the sections exactly as they were */
+  const secs = fixture()
+  const out = L.shufflePicked(secs, null, [{rowKey: 'pair', itemKey: 'a2'}], 'six', 9, measure)
+  check('(setup) one loose piece on the page', L.hasLoose(out.layout))
+  const newKey = out.picked[0].rowKey
+  check('a loose picture can join a row with room, not an Edge to edge row or a full one', L.canJoin(out.sections, newKey, 'pair') && !L.canJoin(out.sections, newKey, 'edge') && !L.canJoin(out.sections, newKey, newKey))
+  const back = L.joinLoose(out.sections, out.layout, newKey, 'pair', 1)
+  check('joined back at its place: the sections are exactly as before (same keys, same order)', JSON.stringify(back.sections) === JSON.stringify(secs))
+  check('when the last loose piece joins a row the layout is cleared', back.layout === null)
+  /* a second loose piece keeps the layout */
+  const two = L.shufflePicked(secs, null, [{rowKey: 'pair', itemKey: 'a2'}, {rowKey: 'narrow'}], 'six', 9, measure)
+  const nk = two.picked[0].rowKey
+  const half = L.joinLoose(two.sections, two.layout, nk, 'pair', 1)
+  check('with another loose piece left, the layout stays and loses the box that joined', half.layout && half.layout.boxes.length === two.layout.boxes.length - 1 && half.layout.boxes.every((b) => half.layout.pins && Object.values(half.layout.pins).includes(b.id)))
+  const full = [row('f', [pic('f1'), pic('f2'), pic('f3'), pic('f4')]), row('g', [pic('g1')])]
+  check('a row with four is full', !L.canJoin(full, 'g', 'f') && L.joinLoose(full, L.rowsToLayout(full, 'six'), 'g', 'f', 0) === null)
+  /* words join as a text item */
+  const tsecs = [row('p', [pic('p1')]), {_type: 'textSection', _key: 'tt', body: [blk('tb', 'Some words')]}]
+  const tl = L.shufflePicked(tsecs, null, [{rowKey: 'tt', itemKey: 'tt'}], 'six', 3, measure)
+  const tj = L.joinLoose(tl.sections, tl.layout, 'tt', 'p', 1)
+  check('words dropped on a row join it as a text item', tj.sections.length === 1 && tj.sections[0].items.length === 2 && tj.sections[0].items[1]._type === 'mediaTextItem' && tj.sections[0].items[1].body[0]._key === 'tb' && tj.layout === null)
+  /* the tool draws each section in its box, spaced as the site spaces it */
+  const rowsNow = L.pageRows(two.sections, 1344, {width: 1344, height: 800})
+  const placed = L.placeRows(rowsNow, two.layout, 1344)
+  check('placeRows gives every section its box and marks loose ones', placed.every((r) => r.box) && placed.filter((r) => r.loose).length === 2)
+}
+// ---- Shuffle puts loose pieces beside narrow rows (R4-02), never at the end of the page ----
+{
+  const chateau = () => [
+    {_type: 'textSection', _key: 'h', heading: 'Chateau Seven', body: []},
+    {_type: 'textSection', _key: 't1', body: [blk('a', 'Two or three paragraphs about the project')]},
+    row('r1', [pic('p1')]), row('r2', [pic('p2')]), row('r3', [pic('p3'), pic('p4')]),
+    row('r4', [pic('p5', 1200, 800)]), row('r5', [pic('p6', 1600, 900)], {edgeToEdge: true}),
+  ]
+  const places = new Set()
+  let beside = true, above = true, clear = true, closed = true
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const secs = chateau()
+    const before = L.rowsToLayout(secs, 'six')
+    const r = L.shufflePicked(secs, null, [{rowKey: 'r2'}, {rowKey: 'r3', itemKey: 'p4'}], 'six', seed, measure)
+    const edge = L.boxOf(r.layout, 'r5')
+    const rows = ['r1', 'r3', 'r4'].map((k) => L.boxOf(r.layout, k))
+    for (const k of r.dealt) {
+      const b = L.boxOf(r.layout, k)
+      places.add(`${k}:${b.x},${b.y}`)
+      if (!rows.some((o) => b.y < o.y + o.h && o.y < b.y + b.h && (b.x + b.w <= o.x || o.x + o.w <= b.x))) beside = false
+      if (b.y >= edge.y) above = false
+    }
+    if (r.layout.boxes.some((a, i) => r.layout.boxes.some((c, j) => i !== j && overlap(a, c)))) clear = false
+    /* r2's band is gone: r3 starts where r2 did, unless something taller beside r1 pushed it */
+    const r1 = L.boxOf(r.layout, 'r1')
+    const besideR1 = r.dealt.map((k) => L.boxOf(r.layout, k)).filter((b) => b.y === r1.y)
+    const want = r1.y + Math.max(r1.h, ...besideR1.map((b) => b.h)) + 2
+    if (L.boxOf(r.layout, 'r3').y !== want) closed = false
+  }
+  check('each loose piece sits beside a narrow row, level with it (6 seeds)', beside)
+  check('no loose piece goes below the Edge to edge row', above)
+  check('nothing overlaps', clear)
+  check('the rows close up where a picked piece left', closed)
+  check('new seeds put the pieces in different places', places.size >= 4, [...places].join(' '))
+}
+
+// ---- Task 4: dealt boxes as tall as their pieces; Snap to grid on a page with loose pieces ----
+{
+  let tall = true, clear = true
+  const unit = L.unitPxAt(58)
+  for (let seed = 1; seed <= 25; seed++) {
+    const secs = fixture()
+    const r = L.shufflePicked(secs, null, [{rowKey: 'narrow'}, {rowKey: 'tx'}, {rowKey: 'st'}], 'six', seed, measure)
+    for (const k of r.dealt) {
+      const b = L.boxOf(r.layout, k)
+      const drawn = L.pageRows([secs.find((x) => x._key === k)], 1512, {width: 1512, height: 900}, () => Math.floor(b.w * unit))[0]
+      if (b.h * unit < drawn.h - 1) tall = false
+    }
+    if (r.layout.boxes.some((a, i) => r.layout.boxes.some((b, j) => i !== j && overlap(a, b)))) clear = false
+  }
+  check('a dealt box is as tall as its piece drawn inside it, so rows never overlap in the tool', tall)
+  check('after that nothing overlaps (25 deals, three picks each)', clear)
+  const secs = fixture()
+  const r = L.shufflePicked(secs, null, [{rowKey: 'narrow'}], 'six', 3, measure)
+  const snapped = secs.map((x) => (x._key === 'pair' ? {...x, snap: true} : x))
+  const next = L.reconcile(secs, snapped, r.layout, 'six')
+  const b = L.boxOf(next, 'pair')
+  check('Snap to grid on a row of a page with a loose piece: its box takes whole columns, the loose piece stays', next && L.LATTICES.six.starts.includes(b.x) && L.LATTICES.six.ends.includes(b.x + b.w) && JSON.stringify(L.boxOf(next, 'narrow')) === JSON.stringify(L.boxOf(r.layout, 'narrow')))
+}
+console.log(failures ? `\n${failures} failed` : '\nall passed')
+process.exit(failures ? 1 : 0)

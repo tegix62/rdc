@@ -635,6 +635,14 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await phone.locator('[data-move-up]').click(); await phone.waitForTimeout(100)
   const moved = await phone.evaluate(() => window.__docs['drafts.cs1']?.sections.map((x) => x._key).join())
   check('narrow: Move up writes the new order, one patch', moved === 'r1,tx,r3,r4,st' && (await phone.evaluate(() => window.__tx.length)) === 1, moved)
+  /* a post on a phone: the stack, in body order, with Move up and Move down */
+  await phone.evaluate((b) => { window.__docs.bp1 = {_id: 'bp1', _type: 'blogPost', title: 'Old Post', slug: {current: 'old-post'}, body: b}; window.__route = {docId: 'bp1'}; window.__rerender() }, postBody)
+  await phone.waitForSelector('[data-phone-row]'); await phone.waitForTimeout(150)
+  check('narrow: a post is the phone stack, no canvas, nothing written', (await phone.locator('[data-phone-row]').count()) === postBody.length && (await phone.locator('[data-post]').count()) === 0 && (await phone.evaluate(() => window.__tx.length)) === 1)
+  await phone.locator('[data-phone-row="1"]').click()
+  await phone.locator('[data-move-up]').click(); await phone.waitForTimeout(150)
+  const bodyNow = await phone.evaluate(() => window.__docs['drafts.bp1']?.body.map((x) => x._key).join())
+  check('narrow: Move up writes the new body order, one patch', bodyNow.split(',')[0] === 'b1' && (await phone.evaluate(() => window.__tx.length)) === 2, bodyNow)
   await phone.close()
 }
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))

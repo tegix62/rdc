@@ -138,3 +138,20 @@ Shuffle layout at 1512x900 and 390x844 (`built-loose-*.png`).
 - **Snap to grid** sets `snap: true` (hidden field on the media row). On a rows-only page it is drawn in the tool only.
 - **Not done:** shift-click on a phone (the phone has no canvas); Place here between rows on a page with loose pieces
   (only the end of the page takes a new row).
+
+## Built (part 2b, 21 Dec)
+
+Blog posts open in Pages and the Layout view is gone. A Blog group in the list (newest first, drafts included). A post is drawn
+on the canvas by `studio/tools/pages/PostCanvas.tsx` (the drawing moved out of `components/PostLayoutView.tsx`, which no longer
+exists): no layout, the post as one running column (`stackLayout`); with one, its boxes as the site places them (`postCells`).
+Deal deals the whole post (three deals in the strip, the first on the page), Shuffle deals only the picked boxes, Select all, the
+grids (a new grid deals again when a layout is on the page), Undo takes back a deal or an edit in one step. Click or shift-click to
+pick; drag a box to move it (pushed down clear of any box it would cover), drag an edge or corner to resize it (refused if it
+would cover another), drag from inside a picture onto another to swap them, Remove takes the box away (its words or picture flow
+on), Change image, Edit (opens the post's form in Structure at that paragraph; Page settings has Edit too). Every change is one patch
+to `layoutSpec` (or `mainImage`/`body` for Change image). On a phone a post is the stack (`PhoneStack`). Structure opens posts,
+case studies and pages on their form only; "Open layout" on a post's form opens it in Pages. Dealing is `dealCandidates`; the dealer
+files are unchanged. Checks: `test-pages-tool.mjs` (posts block), `test-post-layout-view.mjs` (the drawing, kept checks).
+Not carried over from the Layout view: typing in a box, Redo, adding a box, a video box's address, empty boxes asking for content,
+Looks, Free, the Boxes and Content modes, the grids from the old Layouts tool, the Layout view on case studies and pages
+(`test-layout-view-pages.mjs` went with it; Pages has its own checks).

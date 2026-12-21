@@ -1,5 +1,5 @@
 /*
-  Pure helpers for the Layout view on a blog post (components/PostLayoutView.tsx),
+  Pure helpers for a blog post on the Pages canvas (tools/pages/PostCanvas.tsx),
   kept free of React so scripts/test-layout-core.mjs can check them. They never
   change the layout they are given. See
   docs/superpowers/specs/2026-12-07-post-layout-view-design.md.

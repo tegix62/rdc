@@ -65,7 +65,8 @@ const paragraphs = (body: any): Para[] =>
   })
 
 export interface CanvasApi {
-  onPlace: (at: number, kind: string) => void
+  /** Places it, and gives back the new section. */
+  onPlace: (at: number, kind: string) => any
   onAddToRow: (rowKey: string, end: 'start' | 'end') => void
   onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel' | 'snap', value: boolean | string) => void
   onRemove: (rowKey: string, itemKey: string | null) => void
@@ -303,13 +304,14 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const fileKind = useRef<'image' | 'poster'>('image')
   const askFile = (rowKey: string, itemKey: string, kind: 'image' | 'poster' = 'image') => { fileKind.current = kind; fileFor.current = {rowKey, itemKey}; fileEl.current?.click() }
 
+  const typingIn = (r: RowBox, it: RowItem) => !!editing && editing.rowKey === r.key && editing.itemKey === it.key
   const face = (r: RowBox, it: RowItem, sec: any): ReactNode => {
     const item = itemOf(sec, it.key)
     if (it.kind === 'text') {
       const paras = paragraphs(r.kind === 'text' ? sec.body : item?.body)
       const inRow = r.kind === 'pictures'
       return (
-        <div style={{width: '100%', height: '100%', overflow: 'hidden', background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: `400 ${inRow ? 18 : 16}px/${inRow ? 28 : 24}px "Gothic A1", sans-serif`}}>
+        <div style={{width: '100%', ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: `400 ${inRow ? 18 : 16}px/${inRow ? 28 : 24}px "Gothic A1", sans-serif`}}>
           {r.kind === 'text' && sec.heading ? <div style={{font: '700 28px/48px "Inter Tight", sans-serif'}}>{sec.heading}</div> : null}
           {paras.map((p) => {
             const on = editing && editing.rowKey === r.key && editing.itemKey === it.key && editing.para === p.key
@@ -376,7 +378,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                       onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                       onDragOver={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => e.preventDefault() : undefined}
                       onDrop={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) api.onFile(r.key, it.key, f) } : undefined}
-                      style={{position: 'absolute', left: it.x, top: pad, width: it.w, height: it.h, zIndex: dragging || rowDrag ? 60 : 2, overflow: 'hidden', pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && (it.kind === 'image' || it.kind === 'video' || (r as any).loose) ? 'grab' : undefined, touchAction: 'none'}}>
+                      style={{position: 'absolute', left: it.x, top: pad, width: it.w, ...(typingIn(r, it) ? {minHeight: it.h} : {height: it.h, overflow: 'hidden' as const}), zIndex: dragging || rowDrag ? 60 : typingIn(r, it) ? 8 : 2, pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && (it.kind === 'image' || it.kind === 'video' || (r as any).loose) ? 'grab' : undefined, touchAction: 'none'}}>
                       {face(r, it, sec)}
                     </div>
                   )
@@ -396,7 +398,12 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
 
           {live && shownHint && !drag && !asking && <div data-place-here aria-label="Place here" style={{position: 'absolute', left: shownHint.x, top: shownHint.y, width: shownHint.w, height: shownHint.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${GRID_BLUE}`, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Plus /></div>}
           {live && asking && <div data-place-here style={{position: 'absolute', left: asking.x, top: asking.y, width: asking.w, height: asking.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${GRID_BLUE}`, pointerEvents: 'none'}} />}
-          {live && asking && <Chooser x={asking.x + 12} y={asking.y + 12} onCancel={() => setAsking(null)} onChoose={(k) => { const at = asking.at; setAsking(null); api!.onPlace(at, k) }} />}
+          {live && asking && <Chooser x={asking.x + 12} y={asking.y + 12} onCancel={() => setAsking(null)} onChoose={(k) => {
+            const at = asking.at; setAsking(null)
+            const made = api!.onPlace(at, k)
+            /* Text: the cursor is in the new box at once */
+            if (k === 'text' && made?.body?.[0]) { setPicked({rowKey: made._key, itemKey: made._key}); setEditing({rowKey: made._key, itemKey: made._key, para: made.body[0]._key}) }
+          }} />}
 
           {/* the pick: navy outline, its left strip to move a row, Change image, and the bar above it */}
           {live && !drag?.moved && picks.length > 1 && picks.map((p) => { const r = rowOf(p.rowKey); const it = r?.items.find((i) => i.key === p.itemKey); return r && it ? <div key={`${p.rowKey}:${p.itemKey}`} data-pick style={{position: 'absolute', left: it.x, top: r.y + padOf(r), width: it.w, height: it.h, boxSizing: 'border-box', border: `3px solid ${NAVY}`, zIndex: 6, pointerEvents: 'none'}} /> : null })}

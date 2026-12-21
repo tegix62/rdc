@@ -164,12 +164,16 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-choose="text"]').click(); await settle()
   let d = await draft()
   check('Text: a text section, one more patch', (await tx()) === 2 && d.sections.length === 7 && d.sections[6]._type === 'textSection')
+  const fresh = d.sections[6]
+  check('Text: the cursor is in the new box at once', await page.evaluate((k) => { const a = document.activeElement; return !!a && a.getAttribute('data-para') === k && a.isContentEditable }, fresh.body[0]._key))
+  await page.keyboard.type('Straight in'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
+  check('Text: typing goes into it, one patch', (await tx()) === 3 && (await draft()).sections[6].body[0].children[0].text === 'Straight in')
   const b = await box(row('r1').locator('[data-item]'))
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
   await page.locator('[data-choose="text"]').click(); await settle()
   d = await draft()
-  check('Text between rows: a text section there, one more patch', (await tx()) === 3 && d.sections.length === 8 && d.sections.filter((s) => s._type === 'textSection').length === 3)
+  check('Text between rows: a text section there, one more patch', (await tx()) === 4 && d.sections.length === 8 && d.sections.filter((s) => s._type === 'textSection').length === 3)
   await page.locator('[data-page-wrap]').click({position: {x: 5, y: 5}}); await settle()
 }
 /* Add to the row; the fifth is refused */
@@ -709,6 +713,17 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const redone = await pdr()
     check('Redo gives back the same document, one patch each way', redone.layoutSpec === added.layoutSpec && JSON.stringify(redone.body) === JSON.stringify(added.body) && (await tx()) === tt + 3)
     await page.locator('[data-undo]').click(); await settle(250)
+    check('Text on a post: the cursor is in the new box at once', await (async () => {
+      await page.locator('[data-add-zone]').click(); await settle(100)
+      await page.locator('[data-choose="text"]').click(); await settle(300)
+      const key = (await pdr()).body.at(-1)._key
+      const ok = await page.evaluate((k) => { const a = document.activeElement; return !!a && a.getAttribute('data-key') === k && a.isContentEditable }, key)
+      await page.keyboard.type('New words'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle(200)
+      const typed = (await pdr()).body.at(-1).children[0].text === 'New words'
+      await page.locator('[data-undo]').click(); await settle(200)
+      await page.locator('[data-undo]').click(); await settle(250)
+      return ok && typed
+    })())
   }
   /* Page settings of a post, and Clear the layout */
   await page.locator('[data-settings-open]').click(); await settle(250)

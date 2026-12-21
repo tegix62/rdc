@@ -482,6 +482,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       const done = closeHoles(pinItem(next, added.key, box.id as string))
       write({layoutSpec: serializeLayout(done.forPost ? {...done, forPost: undefined} : done), body: added.list}, {layoutSpec: spec, body: list})
       setPicked([])
+      if (kind === 'text') setEditing(added.key) // the cursor is in the new box at once
     } finally {
       ;(m as typeof m & {dispose?: () => void}).dispose?.()
     }

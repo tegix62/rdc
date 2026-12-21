@@ -112,7 +112,11 @@ function PagesTool() {
 
 
   const api: CanvasApi = {
-    onPlace: (at, kind) => apply(placeRow(now.current, at, kind)),
+    onPlace: (at, kind) => {
+      const next = placeRow(now.current, at, kind)
+      apply(next)
+      return next[Math.max(0, Math.min(next.length - 1, at))]
+    },
     onAddToRow: (rowKey, end) => apply(addToRow(now.current, rowKey, end)),
     onSetRow: (rowKey, field, value) => apply(setRow(now.current, rowKey, field, value)),
     onRemove: (rowKey, itemKey) => apply(itemKey ? removeItem(now.current, rowKey, itemKey) : removeItem(now.current, rowKey)),

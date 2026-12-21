@@ -25,7 +25,7 @@ import {Bar} from './pages/Bar'
 import {PageCanvas} from './pages/PageCanvas'
 import type {CanvasApi, GridId, Pick} from './pages/PageCanvas'
 import {PageList} from './pages/PageList'
-import {PhoneTools, PhoneTop, phoneBtn} from './pages/PhoneChrome'
+import {PhoneTools, PhoneTop, Pinned, phoneBtn} from './pages/PhoneChrome'
 import {PageSettings} from './pages/PageSettings'
 import {usePageDoc} from './pages/usePageDoc'
 import {useNarrow} from './rooms/narrow'
@@ -200,7 +200,7 @@ function PagesTool() {
           {tool('Shuffle', false, () => (isPost ? postCtl.current?.shuffle() : shuffle()), {'data-shuffle': ''}, true)}
           {(['gerstner', 'six', 'tufte'] as GridId[]).map((g) => tool(g[0].toUpperCase() + g.slice(1), gridOn && grid === g, () => pickGrid(g), {'data-grid-choice': g}))}
           {tool('Free', free, () => setFree(!free), {'data-free': ''})}
-          <button type="button" data-undo disabled={!canUndo} style={phoneBtn(false, !canUndo)} onClick={undo}>Undo</button>
+          <Pinned><button type="button" data-undo disabled={!canUndo} style={phoneBtn(false, !canUndo)} onClick={undo}>Undo</button></Pinned>
           <button type="button" data-redo disabled={!canRedo} style={phoneBtn(false, !canRedo)} onClick={redo}>Redo</button>
           {doc && <PublishButton phone id={openId!} type={doc._type} hasDraft={hasDraft} idle={idle} />}
         </PhoneTools>

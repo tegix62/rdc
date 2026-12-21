@@ -35,7 +35,7 @@ import type {NewKind} from '../../../src/lib/layout/pageBody'
 import {Chooser} from './Chooser'
 import {createPortal} from 'react-dom'
 import {useKeepTyping} from './useKeepTyping'
-import {phoneBtn} from './PhoneChrome'
+import {Pinned, phoneBtn} from './PhoneChrome'
 import {Plus} from './Plus'
 import {VideoSettings} from './VideoSettings'
 import {setItemField} from '../../../src/lib/builder/edit'
@@ -680,7 +680,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       {picked.length === 1 && pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings variant="row" item={pickedVideo} onSet={setVideo} onPoster={() => { posterMode.current = true; fileEl.current?.click() }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
       {picked.length === 1 && pickedIsText && typeof pickedFirst?._key === 'string' && <button type="button" data-bar-edit style={phoneBtn()} onClick={() => onEdit(pickedFirst._key)}>Edit</button>}
       {picked.length === 1 && pickedIsImage && <button type="button" data-change-image style={phoneBtn()} onClick={() => { posterMode.current = false; fileEl.current?.click() }}>Change image</button>}
-      <button type="button" data-bar-remove style={phoneBtn()} onClick={removePicked}>Remove</button>
+      <Pinned><button type="button" data-bar-remove style={phoneBtn()} onClick={removePicked}>Remove</button></Pinned>
     </>
   )
   const kbPad = useKeepTyping(!!phone && !!editing, scroller, () => scroller.current?.querySelector<HTMLElement>('p[contenteditable]') ?? null, [editing])

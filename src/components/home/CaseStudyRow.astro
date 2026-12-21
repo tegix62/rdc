@@ -1,0 +1,44 @@
+---
+/*
+  THE CASE STUDY ROW - 3 to 5 case studies in one plain row right under the
+  homepage band, above the mosaic. Chris: "design recruiters are probably just
+  going to want us to get right into my portfolio ... just a nice clean row
+  that I can edit." Picked in Site Settings > Homepage (Case study row); empty,
+  nothing shows. The tiles are the Projects view's (ProjectsView.astro, .pj-*).
+*/
+import Img from '../Img.astro';
+import {tileImage, hasAsset} from '../../lib/image';
+import {tileHref} from '../../lib/tiles';
+import {stripStegaKey} from '../../lib/stega';
+
+interface Props {
+  items: any[];
+}
+const {items} = Astro.props;
+const clean = (s: unknown) => stripStegaKey(s).replace(/\s+/g, ' ').trim();
+const projects = (items ?? [])
+  .map((it) => ({it, image: hasAsset(it.mainImage) ? it.mainImage : tileImage(it), href: tileHref(it)}))
+  .filter((p) => p.image && p.href);
+---
+
+{projects.length > 0 && (
+  <section class="pj pj--row" aria-label="Case studies">
+    <ul class="pj-grid" style={`--pj-n: ${projects.length}`}>
+      {projects.map(({it, image, href}, i) => (
+        <li class="pj-tile">
+          <a href={href!}>
+            <Img
+              image={image}
+              alt={clean(it.title)}
+              width={1200}
+              sizes="(min-width: 48rem) 34vw, 100vw"
+              loading={i < 3 ? 'eager' : 'lazy'}
+              field="mainImage (Main Project Image)"
+            />
+            <span class="pj-name">{clean(it.title)}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}

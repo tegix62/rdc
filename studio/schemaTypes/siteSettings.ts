@@ -232,6 +232,22 @@ export default defineType({
       Tiles marked "Hero tile" span two columns here exactly as they do on the
       Portfolio page - same field, same meaning, so nothing has to be set twice.
     */
+    /*
+      THE CASE STUDY ROW - a plain row of 3 to 5 case studies right under the
+      homepage's opening band, above the mosaic. Chris: "right below the header
+      and my image, just like a nice clean row that I can edit." Empty, no row.
+    */
+    defineField({
+      name: 'homeCaseStudies',
+      title: 'Case study row - which projects, in which order',
+      type: 'array',
+      group: 'homepage',
+      description:
+        'The row of case studies right under the homepage heading, above the mosaic. ' +
+        'Pick 3 to 5 and drag to reorder. Each shows its Main Project Image. Empty, there is no row.',
+      of: [{type: 'reference', to: [{type: 'caseStudy'}]}],
+      validation: (Rule) => Rule.max(5).warning('Past 5 the row gets too small to read.'),
+    }),
     defineField({
       name: 'featuredWork',
       title: 'Work grid - which tiles, in which order',

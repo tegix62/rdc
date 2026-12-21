@@ -23,6 +23,7 @@
   checklist and the process video - About is the place for them.
 */
 import Img from '../Img.astro';
+import CaseStudyRow from './CaseStudyRow.astro';
 import LandsView from '../portfolio/LandsView.astro';
 import SectionsOrLayout from '../SectionsOrLayout.astro';
 import {getAllGridItems} from '../../lib/queries';
@@ -35,11 +36,13 @@ interface Props {
   contactUrl: string;
   bioText: string;
   featured: any[];
+  /** The case study row's projects (Site Settings > Homepage); none, no row. */
+  caseStudies?: any[];
   /** The home page document's pictures and text; while empty, the Lands field below stays. */
   sections?: any[];
   layoutSpec?: unknown;
 }
-const {settings, contactUrl, bioText, featured, sections, layoutSpec} = Astro.props;
+const {settings, contactUrl, bioText, featured, caseStudies, sections, layoutSpec} = Astro.props;
 const built = (sections ?? []).length > 0;
 const clean = (s: unknown) => stripStegaKey(s).replace(/\s+/g, ' ').trim();
 const idOf = (it: any) => cleanKey(it?._id).replace(/^drafts\./, '');
@@ -128,6 +131,8 @@ const finalLine = clean(settings?.finalCtaLine) || clean(settings?.finalCtaHeadi
     <a class="button button--outline" href="/portfolio?view=all">Portfolio</a>
   </div>
 </section>
+
+<CaseStudyRow items={caseStudies ?? []} />
 
 {built ? (
   <div class="page-sections">

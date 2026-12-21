@@ -450,6 +450,14 @@ export function fitToRows(items: any[], filler: any[] = [], columns = PEEK_COLUM
   return trimmed.length ? trimmed : items;
 }
 
+/** The case study row under the homepage band (Site Settings > Homepage): the projects Chris picked, in his order. */
+export async function getHomeCaseStudies() {
+  const picked: any[] | null = await sanityClient.fetch(
+    `*[_type == "siteSettings"][0].homeCaseStudies[]->{${TILE}}`,
+  );
+  return (picked ?? []).filter((item) => item && (item.mainImage || tileImage(item))).slice(0, 5);
+}
+
 export async function getFeaturedWork(limit = 8) {
   const curated: any[] | null = await sanityClient.fetch(
     `*[_type == "siteSettings"][0].featuredWork[]->{${TILE}}`,

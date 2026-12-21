@@ -19,24 +19,32 @@ import {set, unset, useClient, type ArrayOfObjectsInputProps} from 'sanity'
 type Study = {_id: string; title: string}
 type Ref = {_key: string; _type: 'reference'; _ref: string}
 
-const MAX = 5
 const box = {border: '1px solid var(--card-border-color)', background: 'var(--card-bg-color)', color: 'var(--card-fg-color)'}
 const small = {font: 'inherit', fontSize: 13, minHeight: 40, minWidth: 40, padding: '0 10px', borderRadius: 0, cursor: 'pointer', ...box}
 
-export function CaseStudyRowInput(props: ArrayOfObjectsInputProps) {
+/*
+  The same picker for the homepage's Work grid (any case study or piece, up to
+  12): its Sanity picker failed on iOS Safari the same way and left an empty
+  slot that blocked Publish.
+*/
+export const CaseStudyRowInput = (props: ArrayOfObjectsInputProps) => <PlainReferenceList {...props} max={5} projectsOnly />
+export const WorkGridInput = (props: ArrayOfObjectsInputProps) => <PlainReferenceList {...props} max={12} />
+
+function PlainReferenceList(props: ArrayOfObjectsInputProps & {max: number; projectsOnly?: boolean}) {
+  const {max: MAX, projectsOnly} = props
   const {value, onChange, readOnly} = props
   const client = useClient({apiVersion: '2024-01-01'})
   const [studies, setStudies] = useState<Study[]>([])
   useEffect(() => {
     let live = true
     client
-      .fetch<Study[]>(`*[_type == "caseStudy" && pageType == "Case Study" && !(_id in path("drafts.**"))] | order(title asc){_id, title}`)
+      .fetch<Study[]>(`*[_type == "caseStudy" ${projectsOnly ? '&& pageType == "Case Study" ' : ''}&& !(_id in path("drafts.**"))] | order(title asc){_id, title}`)
       .then((list) => live && setStudies(list))
       .catch(() => {})
     return () => {
       live = false
     }
-  }, [client])
+  }, [client, projectsOnly])
 
   const picks = ((value ?? []) as unknown as Ref[]).filter((r) => r?._ref)
   /*

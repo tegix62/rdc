@@ -1,5 +1,5 @@
 import {defineField, defineType} from 'sanity'
-import {CaseStudyRowInput} from '../components/CaseStudyRowInput'
+import {CaseStudyRowInput, WorkGridInput} from '../components/CaseStudyRowInput'
 import {imageSpec} from './imageFields'
 import {VideoUpload} from '../components/VideoUpload'
 
@@ -260,6 +260,7 @@ export default defineType({
         'Currently EMPTY, so the homepage is falling back to most-recently-' +
         'added work. Pick tiles here and it shows exactly these, in this order. ' +
         'Mark a tile "Hero Tile" on the tile itself to make it span two columns.',
+      components: {input: WorkGridInput},
       of: [{type: 'reference', to: [{type: 'caseStudy'}]}],
       validation: (Rule) =>
         Rule.max(12).warning(

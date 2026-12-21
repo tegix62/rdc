@@ -1,5 +1,5 @@
 /*
-  PAGES: the tray above the page (56px, R4-01): what the tool passes in, the grids, Free, Zoom out, then Undo at the right.
+  PAGES: the tray above the page (56px, R4-01): Deal and Shuffle, the grids, Free, Zoom out, then Undo at the right.
   A lit grid has its lines showing; clicking it again hides them.
 */
 import type {ReactNode} from 'react'
@@ -13,16 +13,14 @@ const OFF = {...BTN, color: INK, cursor: 'default', background: '#f4f4f4'} as co
 
 export const btnStyle = (on = false, off = false) => (off ? OFF : on ? SEL : BTN)
 
-export function Bar({grid, onGrid, gridOn, free, setFree, zoom, setZoom, canUndo, undo, canRedo, redo, left, middle, right}: {
+export function Bar({grid, onGrid, gridOn, free, setFree, zoom, setZoom, canUndo, undo, canRedo, redo, middle, right}: {
   grid: GridId; onGrid: (g: GridId) => void; gridOn: boolean; free: boolean; setFree: (b: boolean) => void
   zoom: boolean; setZoom: (b: boolean) => void; canUndo: boolean; undo: () => void; canRedo: boolean; redo: () => void
-  left?: ReactNode; middle?: ReactNode; right?: ReactNode
+  middle?: ReactNode; right?: ReactNode
 }) {
   const sep = <div style={{width: 1, height: 32, background: INK}} />
   return (
     <div data-tray style={{display: 'flex', alignItems: 'center', gap: 8, height: 56, flex: '0 0 56px', padding: '0 16px', boxSizing: 'border-box', borderBottom: `1px solid ${INK}`, background: '#fff'}}>
-      {left}
-      {left ? sep : null}
       {middle}
       {middle ? sep : null}
       {(['gerstner', 'six', 'tufte'] as GridId[]).map((g) => (

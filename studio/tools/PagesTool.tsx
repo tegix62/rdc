@@ -177,7 +177,8 @@ function PagesTool() {
     ;[next[index], next[to]] = [next[to], next[index]]
     void write({body: next}, {body: list})
   }
-  const open = (id: string) => router.navigate({docId: id})
+  /* the open page's name again opens its Page settings, the way in for a page with no heading */
+  const open = (id: string) => (id === openId ? setSettings(true) : router.navigate({docId: id}))
   useEffect(() => { setZoom(false); setSettings(false); setPicks([]); setDeals([]); setCurDeal(0) }, [openId])
 
   if (narrow && !openId) return <div data-pages-tool style={{height: '100%', background: PAPER}}><PageList openId={null} onOpen={open} width="100%" /></div>
@@ -191,7 +192,6 @@ function PagesTool() {
         {!narrow && openId && (
           <>
             <Bar grid={grid} onGrid={pickGrid} gridOn={gridOn} free={free} setFree={setFree} zoom={zoom} setZoom={setZoom} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo}
-              left={<button type="button" data-settings-open aria-pressed={settings} style={btnStyle(settings)} onClick={() => setSettings(!settings)}>Page settings</button>}
               middle={<>
                 {isPost && <button type="button" data-deal-all disabled={!post.hasContent} style={post.hasContent ? {...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700} : btnStyle(false, true)} onClick={() => postCtl.current?.deal()}>Deal</button>}
                 <button type="button" data-shuffle style={{...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700}} onClick={() => (isPost ? postCtl.current?.shuffle() : shuffle())}>Shuffle</button>
@@ -211,8 +211,8 @@ function PagesTool() {
             ) : null}
             <div style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
               {doc && <PageSettings doc={doc} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={isPost ? () => (router as any).navigateIntent('edit', {id: openId, type: doc._type}) : undefined} />}
-              {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={zoom} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
-              {doc && !isPost && <PageCanvas sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} zoomOut={zoom} api={api} layout={layout} picks={picks} onPicks={setPicks} />}
+              {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={zoom} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onTitle={() => setSettings(true)} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
+              {doc && !isPost && <PageCanvas sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} zoomOut={zoom} api={api} layout={layout} picks={picks} onPicks={setPicks} onTitle={() => setSettings(true)} />}
               {doc && !isPost && deals.length > 0 && <DealsStrip deals={deals.map((d, i) => (i === curDeal ? {sections, layout} : d))} current={curDeal} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
             </div>
           </>

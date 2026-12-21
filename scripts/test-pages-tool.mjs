@@ -401,7 +401,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const before = await tx()
   await page.evaluate(() => { window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(150)
   check('Page settings is closed until asked for', await page.locator('[data-page-settings]').evaluate((e) => getComputedStyle(e).visibility === 'hidden'))
-  await page.locator('[data-settings-open]').click(); await settle(250)
+  check('Page settings is gone from the bar', (await page.locator('[data-settings-open]').count()) === 0)
+  await page.locator('[data-page-entry="cs1"]').click(); await settle(250)
   check('Page settings slides over the right 360px', await page.locator('[data-page-settings]').evaluate((e) => e.getBoundingClientRect().width === 360 && getComputedStyle(e).visibility === 'visible'))
   check('Address starts as the page path', (await page.locator('[data-path]').innerText()) === '/work/chateau-seven')
   const t0 = await tx()
@@ -435,6 +436,27 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('Use the rows unsets layoutSpec, one patch', (await tx()) === b4 + 1 && (await page.evaluate(() => 'layoutSpec' in window.__docs['drafts.cs3'])) === false && (await page.locator('[data-dealt]').count()) === 0)
   await page.locator('[data-undo]').click(); await settle()
   check('Undo puts the dealt layout back', (await page.evaluate(() => window.__docs['drafts.cs3'].layoutSpec)) === '{"v":1}' && (await page.locator('[data-dealt]').count()) === 1)
+}
+/* the page's heading opens Page settings; not while typing */
+{
+  await page.evaluate((s) => { window.__docs.cs7 = {_id: 'cs7', _type: 'caseStudy', pageType: 'Case Study', title: 'Headed', slug: {current: 'headed'}, sections: s, orderRank: 'g'}; window.__route = {docId: 'cs7'}; window.__rerender() }, [
+    {_type: 'textSection', _key: 'h1', heading: 'Headed', body: [blk('hp', 'Words under the heading')]},
+    {_type: 'textSection', _key: 'h2', heading: 'Second', body: [blk('hq', 'More words')]},
+  ])
+  await settle(200)
+  const shown = () => page.locator('[data-page-settings]').evaluate((e) => getComputedStyle(e).visibility === 'visible')
+  const t0 = await tx()
+  await page.getByText('Second', {exact: true}).click(); await settle(250)
+  check('another heading does not open Page settings', !(await shown()))
+  await page.locator('[data-title-area]').click(); await settle(250)
+  check('a click on the page heading opens Page settings, writing nothing', (await shown()) && (await tx()) === t0 && (await page.locator('[data-pick]').count()) === 0)
+  await page.locator('[data-settings-close]').click(); await settle(250)
+  await page.locator('[data-para="hp"]').dblclick(); await settle()
+  await page.locator('[data-title-area]').click(); await settle(250)
+  check('while typing, the click on the heading only ends the typing', !(await shown()) && (await page.locator('[contenteditable]').count()) === 0)
+  await page.locator('[data-title-area]').click(); await settle(250)
+  check('the next click opens it', await shown())
+  await page.locator('[data-settings-close]').click(); await settle(250)
 }
 /* Shuffle with nothing picked: every piece (on its own page, so the strip below starts fresh) */
 {
@@ -801,7 +823,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     })())
   }
   /* Page settings of a post, and Clear the layout */
-  await page.locator('[data-settings-open]').click(); await settle(250)
+  await page.locator('[data-post-title]').click(); await settle(250)
   check('Page settings of a post: Title, Address under /blog, Description, Edit', (await page.locator('[data-path]').innerText()) === '/blog/old-post' && (await page.locator('[data-settings-edit]').count()) === 1)
   await page.locator('[data-settings-close]').click(); await settle(250)
   await page.locator('[data-clear-layout]').click(); await settle(200)

@@ -104,6 +104,8 @@ export interface CanvasProps {
   layout?: Layout | null
   picks?: Pick[]
   onPicks?: (picks: Pick[]) => void
+  /** A click on the page's heading (the first section's). */
+  onTitle?: () => void
 }
 
 type Target = {at: number; x: number; y: number; w: number; h: number}
@@ -116,7 +118,7 @@ function itemOf(sec: any, key: string): any {
 const secOfKey = (sections: any[], key: string) => sections.find((s: any) => s._key === key)
 const PANELS = ['none', 'light', 'dark']
 
-export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut, api, layout = null, picks: picksIn, onPicks}: CanvasProps) {
+export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut, api, layout = null, picks: picksIn, onPicks, onTitle}: CanvasProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const pageEl = useRef<HTMLDivElement>(null)
   const fileEl = useRef<HTMLInputElement>(null)
@@ -132,6 +134,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const [asking, setAsking] = useState<Target | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const dragRef = useRef<Drag | null>(null)
+  const titleDown = useRef(false) // the press began on the page's heading while nothing was being typed
 
   useLayoutEffect(() => {
     const el = scroller.current
@@ -280,6 +283,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     ;(e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId)
     if (!d) return
     if (!d.moved) {
+      if (titleDown.current && !e.shiftKey) { setPicks([]); setAsking(null); onTitle?.(); return }
       const same = pick && pick.rowKey === r.key && pick.itemKey === it.key
       const paraEl = (e.target as HTMLElement).closest?.('[data-para]') as HTMLElement | null
       if (same && it.kind === 'text' && paraEl && paraEl.dataset.plain === 'true') {
@@ -327,7 +331,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
       const inRow = r.kind === 'pictures'
       return (
         <div style={{width: '100%', ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: `400 ${inRow ? 18 : 16}px/${inRow ? 28 : 24}px "Gothic A1", sans-serif`}}>
-          {r.kind === 'text' && sec.heading ? <div style={{font: '700 28px/48px "Inter Tight", sans-serif'}}>{sec.heading}</div> : null}
+          {r.kind === 'text' && sec.heading ? <div data-title-area={sec === sections[0] && live && onTitle ? '' : undefined} style={{font: '700 28px/48px "Inter Tight", sans-serif', cursor: sec === sections[0] && live && onTitle ? 'pointer' : undefined}}>{sec.heading}</div> : null}
           {paras.map((p) => {
             const on = editing && editing.rowKey === r.key && editing.itemKey === it.key && editing.para === p.key
             return (
@@ -387,7 +391,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                   const dy = dragging || rowDrag ? drag!.dy : 0
                   return (
                     <div key={it.key} data-item={it.key} data-kind={it.kind}
-                      onPointerDown={(e) => { if (!live) return; if ((r as any).loose) startDrag(e, 'loose', r.key, it.key); else if (it.kind === 'image' || it.kind === 'video') startDrag(e, 'item', r.key, it.key); else dragRef.current = {kind: 'item', rowKey: r.key, itemKey: it.key, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null} }}
+                      onPointerDown={(e) => { if (!live) return; titleDown.current = !editing && !!(e.target as HTMLElement).closest('[data-title-area]'); if ((r as any).loose) startDrag(e, 'loose', r.key, it.key); else if (it.kind === 'image' || it.kind === 'video') startDrag(e, 'item', r.key, it.key); else dragRef.current = {kind: 'item', rowKey: r.key, itemKey: it.key, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null} }}
                       onPointerMove={(e) => { if (it.kind === 'image' || it.kind === 'video' || (r as any).loose) moveDrag(e) }}
                       onPointerUp={(e) => { if (live) endDrag(e, r, it) }}
                       onDoubleClick={(e) => typeAt(e, r, it)}

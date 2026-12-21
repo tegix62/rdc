@@ -222,13 +222,14 @@ function Wireframe({layout, selected, w}: {layout: Layout; selected: number | nu
 export interface PostState {hasContent: boolean}
 export interface PostCtl {deal: () => void; shuffle: () => void; regrid: (g: GridId) => void}
 
-export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, projectId, dataset, ctlRef, onState, onEdit}: {
+export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, projectId, dataset, ctlRef, onState, onEdit, onTitle}: {
   doc: any
   write: (fields: Record<string, any>, before?: Record<string, any>) => unknown
   grid: GridId; gridOn: boolean; free?: boolean; zoomOut: boolean; projectId: string; dataset: string
   ctlRef: MutableRefObject<PostCtl | null>
   onState: (s: PostState) => void
   onEdit: (key: string, itemKey?: string) => void
+  onTitle: () => void
 }) {
   const client = useClient({apiVersion: '2024-01-01'})
   const content = doc.body
@@ -320,6 +321,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const docId = String(doc._id ?? '').replace(/^drafts\./, '')
   useEffect(() => { setPicked([]); setDeals([]) }, [docId])
   const fingers = useMemo(coarse, [])
+  const titleDown = useRef(false) // the press began on the title while nothing was being typed
 
   /* one change, one patch: the layout as the draft's layoutSpec; Undo (the tool's) puts the earlier one back */
   const save = (next: Layout | undefined, dealt = false) => {
@@ -659,7 +661,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       <div ref={scroller} data-canvas data-post style={{position: 'absolute', inset: 0, overflowX: 'hidden', overflowY: 'auto', background: '#f4f4f4'}} onPointerDown={(e) => { if (e.target === e.currentTarget) setPicked([]) }}>
         <div data-page-wrap style={{position: 'relative', width: dw, margin: '24px auto 96px', background: '#fff', outline: `1px solid ${INK}`}}>
           <div data-page ref={type} onPointerDown={() => setPicked([])} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`, padding: '24px 0'}}>
-            <div data-post-title style={{font: `700 calc(36px * var(--s)) / 1.1 ${HEADING_FACE}`, color: INK, padding: '0 0 calc(24px * var(--s))', margin: 0}}>{doc.title || 'Untitled'}</div>
+            <div data-post-title onPointerDown={() => { titleDown.current = editing === null }} onClick={() => { if (titleDown.current && !out) onTitle() }} style={{cursor: out ? undefined : 'pointer', font: `700 calc(36px * var(--s)) / 1.1 ${HEADING_FACE}`, color: INK, padding: '0 0 calc(24px * var(--s))', margin: 0}}>{doc.title || 'Untitled'}</div>
             <div style={{position: 'relative'}}>
               {gridOn && layout && (() => {
                 const lat = layoutLattice(layout)

@@ -20,6 +20,7 @@ import type {Layout} from '../../../src/lib/layout/types'
 import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
 import {Chooser} from './Chooser'
 import {Plus} from './Plus'
+import {useDeleteKey} from './useDeleteKey'
 import {VideoSettings} from './VideoSettings'
 import {measureBaseline} from '../../../src/lib/layout/postBaseline'
 import {baselinePhase, BASELINE_STEP, columnLines, TEXT_HEAD} from './gridLines'
@@ -65,10 +66,13 @@ const paragraphs = (body: any): Para[] =>
   })
 
 export interface CanvasApi {
-  onPlace: (at: number, kind: string) => void
+  /** Places it, and gives back the new section. */
+  onPlace: (at: number, kind: string) => any
   onAddToRow: (rowKey: string, end: 'start' | 'end') => void
   onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel' | 'snap', value: boolean | string) => void
   onRemove: (rowKey: string, itemKey: string | null) => void
+  /** Delete or Backspace: every picked piece goes, in one change. */
+  onRemovePicks: (picks: Pick[]) => void
   onType: (rowKey: string, itemKey: string | null, paraKey: string, text: string) => void
   onFile: (rowKey: string, itemKey: string, file: File) => void
   /** A picture for a video's poster. */
@@ -81,6 +85,8 @@ export interface CanvasApi {
   onMoveItem: (fromRow: string, itemKey: string, toRow: string, index: number) => void
   onMoveItemToNewRow: (fromRow: string, itemKey: string, at: number) => void
   onEditBlock: (rowKey: string) => void
+  /** Opens the form in Structure at a paragraph of words (no paragraph: at the box). `itemKey` is the text item in a row, null for a text section. */
+  onEditWords: (rowKey: string, itemKey: string | null, paraKey: string | null) => void
   onZoomIn: (y: number, scroller: HTMLElement | null) => void
   /** A loose piece dropped at x (units, from the grid's left) and y (units, as the page shows it, from the top of the page). */
   onMoveLoose?: (key: string, x: number, y: number) => void
@@ -100,6 +106,8 @@ export interface CanvasProps {
   layout?: Layout | null
   picks?: Pick[]
   onPicks?: (picks: Pick[]) => void
+  /** A click on the page's heading (the first section's). */
+  onTitle?: () => void
 }
 
 type Target = {at: number; x: number; y: number; w: number; h: number}
@@ -112,7 +120,7 @@ function itemOf(sec: any, key: string): any {
 const secOfKey = (sections: any[], key: string) => sections.find((s: any) => s._key === key)
 const PANELS = ['none', 'light', 'dark']
 
-export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut, api, layout = null, picks: picksIn, onPicks}: CanvasProps) {
+export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut, api, layout = null, picks: picksIn, onPicks, onTitle}: CanvasProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const pageEl = useRef<HTMLDivElement>(null)
   const fileEl = useRef<HTMLInputElement>(null)
@@ -128,6 +136,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const [asking, setAsking] = useState<Target | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const dragRef = useRef<Drag | null>(null)
+  const titleDown = useRef(false) // the press began on the page's heading while nothing was being typed
 
   useLayoutEffect(() => {
     const el = scroller.current
@@ -179,6 +188,8 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const pickedRow = pick ? rowOf(pick.rowKey)! : null
   const pickedItem = pick && pickedRow ? pickedRow.items.find((i) => i.key === pick.itemKey)! : null
   const padOf = (r: RowBox) => (r.panel === 'none' ? 0 : 32)
+  const present = picks.filter((p) => rowOf(p.rowKey)?.items.some((i) => i.key === p.itemKey))
+  useDeleteKey(live && !editing && !drag && present.length ? () => { api!.onRemovePicks(present); setPicks([]) } : null)
   const left = Math.round((width - room) / 2)
 
   const toPage = (e: {clientX: number; clientY: number}) => {
@@ -274,6 +285,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     ;(e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId)
     if (!d) return
     if (!d.moved) {
+      if (titleDown.current && !e.shiftKey) { setPicks([]); setAsking(null); onTitle?.(); return }
       const same = pick && pick.rowKey === r.key && pick.itemKey === it.key
       const paraEl = (e.target as HTMLElement).closest?.('[data-para]') as HTMLElement | null
       if (same && it.kind === 'text' && paraEl && paraEl.dataset.plain === 'true') {
@@ -300,17 +312,29 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     else if (drop!.kind === 'row') api.onMoveItem(d.rowKey, d.itemKey, (drop as any).rowKey, (drop as any).index)
     else api.onMoveItemToNewRow(d.rowKey, d.itemKey, (drop as any).at)
   }
+  /* Double click on a box of words: typing, in the paragraph under the pointer (or the first that can be typed). Bold,
+     italic and links are not typed here: Structure opens at that paragraph, as on a post. */
+  const typeAt = (e: React.MouseEvent, r: RowBox, it: RowItem) => {
+    if (!live || it.kind !== 'text' || (e.target as HTMLElement).closest('[contenteditable], [data-title-area]')) return
+    const paras = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[data-para]')]
+    const under = paras.find((p) => { const b = p.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom })
+    const para = under ?? paras.find((p) => p.dataset.plain === 'true')
+    if (!para || para.dataset.plain !== 'true') { api!.onEditWords(r.key, r.kind === 'text' ? null : it.key, para?.dataset.para ?? null); return }
+    setPicked({rowKey: r.key, itemKey: it.key})
+    setEditing({rowKey: r.key, itemKey: it.key, para: para.dataset.para!})
+  }
   const fileKind = useRef<'image' | 'poster'>('image')
   const askFile = (rowKey: string, itemKey: string, kind: 'image' | 'poster' = 'image') => { fileKind.current = kind; fileFor.current = {rowKey, itemKey}; fileEl.current?.click() }
 
+  const typingIn = (r: RowBox, it: RowItem) => !!editing && editing.rowKey === r.key && editing.itemKey === it.key
   const face = (r: RowBox, it: RowItem, sec: any): ReactNode => {
     const item = itemOf(sec, it.key)
     if (it.kind === 'text') {
       const paras = paragraphs(r.kind === 'text' ? sec.body : item?.body)
       const inRow = r.kind === 'pictures'
       return (
-        <div style={{width: '100%', height: '100%', overflow: 'hidden', background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: `400 ${inRow ? 18 : 16}px/${inRow ? 28 : 24}px "Gothic A1", sans-serif`}}>
-          {r.kind === 'text' && sec.heading ? <div style={{font: '700 28px/48px "Inter Tight", sans-serif'}}>{sec.heading}</div> : null}
+        <div style={{width: '100%', ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: `400 ${inRow ? 18 : 16}px/${inRow ? 28 : 24}px "Gothic A1", sans-serif`}}>
+          {r.kind === 'text' && sec.heading ? <div data-title-area={sec === sections[0] && live && onTitle ? '' : undefined} style={{font: '700 28px/48px "Inter Tight", sans-serif', cursor: sec === sections[0] && live && onTitle ? 'pointer' : undefined}}>{sec.heading}</div> : null}
           {paras.map((p) => {
             const on = editing && editing.rowKey === r.key && editing.itemKey === it.key && editing.para === p.key
             return (
@@ -370,13 +394,14 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                   const dy = dragging || rowDrag ? drag!.dy : 0
                   return (
                     <div key={it.key} data-item={it.key} data-kind={it.kind}
-                      onPointerDown={(e) => { if (!live) return; if ((r as any).loose) startDrag(e, 'loose', r.key, it.key); else if (it.kind === 'image' || it.kind === 'video') startDrag(e, 'item', r.key, it.key); else dragRef.current = {kind: 'item', rowKey: r.key, itemKey: it.key, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null} }}
+                      onPointerDown={(e) => { if (!live) return; titleDown.current = !editing && !!(e.target as HTMLElement).closest('[data-title-area]'); if ((r as any).loose) startDrag(e, 'loose', r.key, it.key); else if (it.kind === 'image' || it.kind === 'video') startDrag(e, 'item', r.key, it.key); else dragRef.current = {kind: 'item', rowKey: r.key, itemKey: it.key, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null} }}
                       onPointerMove={(e) => { if (it.kind === 'image' || it.kind === 'video' || (r as any).loose) moveDrag(e) }}
                       onPointerUp={(e) => { if (live) endDrag(e, r, it) }}
+                      onDoubleClick={(e) => typeAt(e, r, it)}
                       onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                       onDragOver={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => e.preventDefault() : undefined}
                       onDrop={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) api.onFile(r.key, it.key, f) } : undefined}
-                      style={{position: 'absolute', left: it.x, top: pad, width: it.w, height: it.h, zIndex: dragging || rowDrag ? 60 : 2, overflow: 'hidden', pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && (it.kind === 'image' || it.kind === 'video' || (r as any).loose) ? 'grab' : undefined, touchAction: 'none'}}>
+                      style={{position: 'absolute', left: it.x, top: pad, width: it.w, ...(typingIn(r, it) ? {minHeight: it.h} : {height: it.h, overflow: 'hidden' as const}), zIndex: dragging || rowDrag ? 60 : typingIn(r, it) ? 8 : 2, pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && (it.kind === 'image' || it.kind === 'video' || (r as any).loose) ? 'grab' : undefined, touchAction: 'none'}}>
                       {face(r, it, sec)}
                     </div>
                   )
@@ -396,7 +421,12 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
 
           {live && shownHint && !drag && !asking && <div data-place-here aria-label="Place here" style={{position: 'absolute', left: shownHint.x, top: shownHint.y, width: shownHint.w, height: shownHint.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${GRID_BLUE}`, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Plus /></div>}
           {live && asking && <div data-place-here style={{position: 'absolute', left: asking.x, top: asking.y, width: asking.w, height: asking.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${GRID_BLUE}`, pointerEvents: 'none'}} />}
-          {live && asking && <Chooser x={asking.x + 12} y={asking.y + 12} onCancel={() => setAsking(null)} onChoose={(k) => { const at = asking.at; setAsking(null); api!.onPlace(at, k) }} />}
+          {live && asking && <Chooser x={asking.x + 12} y={asking.y + 12} onCancel={() => setAsking(null)} onChoose={(k) => {
+            const at = asking.at; setAsking(null)
+            const made = api!.onPlace(at, k)
+            /* Text: the cursor is in the new box at once */
+            if (k === 'text' && made?.body?.[0]) { setPicked({rowKey: made._key, itemKey: made._key}); setEditing({rowKey: made._key, itemKey: made._key, para: made.body[0]._key}) }
+          }} />}
 
           {/* the pick: navy outline, its left strip to move a row, Change image, and the bar above it */}
           {live && !drag?.moved && picks.length > 1 && picks.map((p) => { const r = rowOf(p.rowKey); const it = r?.items.find((i) => i.key === p.itemKey); return r && it ? <div key={`${p.rowKey}:${p.itemKey}`} data-pick style={{position: 'absolute', left: it.x, top: r.y + padOf(r), width: it.w, height: it.h, boxSizing: 'border-box', border: `3px solid ${NAVY}`, zIndex: 6, pointerEvents: 'none'}} /> : null })}

@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The computer page, held small</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;700&family=Inter+Tight:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:'Gothic A1',sans-serif;cursor:pointer;border-radius:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+input,textarea{font-family:'Gothic A1',sans-serif;border-radius:0}
+.swipe{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.swipe::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;overflow:hidden;position:relative;background:#fff;font-family:'Gothic A1',sans-serif;color:#1a1a1a;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;gap:8px;height:52px;flex:0 0 52px;padding:0 8px;box-sizing:border-box;border-bottom:1px solid #1a1a1a">
+    <button type="button" onClick="{{ openList }}" style="{{ btnStyle }}">Pages</button>
+    <span style="flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;font-family:'Inter Tight',sans-serif;font-weight:700;font-size:16px;color:#002885">{{ pageName }}</span>
+  </div>
+
+  <div data-scroller="canvas" onClick="{{ clearAll }}" onPointerDown="{{ keep }}" style="flex:1 1 0;min-height:0;overflow:auto;background:#f4f4f4">
+    <div style="{{ wrapStyle }}">
+      <div data-page="page" style="{{ pageStyle }}">
+        <div onClick="{{ clearAll }}" style="{{ bgStyle }}">
+          <sc-for list="{{ lines }}" as="c" hint-placeholder-count="12"><div style="{{ c.style }}"></div></sc-for>
+          <sc-for list="{{ bands }}" as="b" hint-placeholder-count="2"><div style="{{ b.style }}"></div></sc-for>
+        </div>
+        <sc-for list="{{ items }}" as="it" hint-placeholder-count="14">
+          <div style="{{ it.wrap }}">
+            <button type="button" aria-label="{{ it.aria }}" aria-pressed="{{ it.on }}" onPointerDown="{{ it.down }}" onPointerMove="{{ it.move }}" onPointerUp="{{ it.up }}" onPointerCancel="{{ it.cancel }}" style="{{ it.face }}">
+              <sc-if value="{{ it.isTxt }}" hint-placeholder-val="{{ false }}"><span style="{{ it.tstyle }}">{{ it.copy }}</span></sc-if>
+              <sc-if value="{{ it.isImg }}" hint-placeholder-val="{{ true }}"><span style="{{ it.lstyle }}">{{ it.shape }}</span></sc-if>
+            </button>
+          </div>
+        </sc-for>
+        <sc-if value="{{ dropOn }}" hint-placeholder-val="{{ false }}"><div style="{{ dropStyle }}"></div></sc-if>
+      </div>
+      <sc-if value="{{ markOn }}" hint-placeholder-val="{{ false }}"><div style="{{ markStyle }}"></div></sc-if>
+      <sc-for list="{{ pluses }}" as="p" hint-placeholder-count="6">
+        <button type="button" aria-label="{{ p.aria }}" onClick="{{ p.add }}" style="{{ p.style }}">
+          <span style="{{ p.chip }}"><span style="position:absolute;left:50%;top:50%;width:16px;height:2px;margin:-1px 0 0 -8px;background:#002885"></span><span style="position:absolute;left:50%;top:50%;width:2px;height:16px;margin:-8px 0 0 -1px;background:#002885"></span></span>
+        </button>
+      </sc-for>
+    </div>
+  </div>
+
+  <div class="swipe" style="display:flex;align-items:center;gap:8px;height:56px;flex:0 0 56px;padding:0 8px;box-sizing:border-box;border-top:1px solid #1a1a1a">
+    <span style="flex:0 0 auto;font-family:'Inter Tight',sans-serif;font-weight:700;font-size:14px;color:#002885">Deal</span>
+    <sc-for list="{{ hist }}" as="h" hint-placeholder-count="2">
+      <button type="button" aria-label="{{ h.aria }}" aria-pressed="{{ h.on }}" onClick="{{ h.pick }}" style="{{ h.style }}">
+        <sc-for list="{{ h.minis }}" as="m" hint-placeholder-count="10"><span style="{{ m.style }}"></span></sc-for>
+        <span style="{{ h.numStyle }}">{{ h.num }}</span>
+      </button>
+    </sc-for>
+  </div>
+
+  <div style="display:flex;height:64px;flex:0 0 64px;box-sizing:border-box;border-top:2px solid #002885">
+    <div class="swipe" style="flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px;padding:0 8px">
+      <sc-if value="{{ toolsOn }}" hint-placeholder-val="{{ true }}">
+        <sc-for list="{{ tools }}" as="t" hint-placeholder-count="10"><button type="button" aria-pressed="{{ t.on }}" onClick="{{ t.go }}" style="{{ t.style }}">{{ t.label }}</button></sc-for>
+      </sc-if>
+      <sc-if value="{{ pickedOn }}" hint-placeholder-val="{{ false }}">
+        <sc-for list="{{ actions }}" as="t" hint-placeholder-count="5"><button type="button" aria-pressed="{{ t.on }}" onClick="{{ t.go }}" style="{{ t.style }}">{{ t.label }}</button></sc-for>
+        <sc-if value="{{ panelOn }}" hint-placeholder-val="{{ false }}">
+          <span style="flex:0 0 auto;font-family:'Inter Tight',sans-serif;font-weight:700;font-size:14px;color:#002885;padding-left:4px">Panel</span>
+          <sc-for list="{{ panels }}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{ t.on }}" onClick="{{ t.go }}" style="{{ t.style }}">{{ t.label }}</button></sc-for>
+        </sc-if>
+      </sc-if>
+      <sc-if value="{{ asking }}" hint-placeholder-val="{{ false }}">
+        <button type="button" onClick="{{ pickImage }}" style="{{ bigStyle }}">Image</button>
+        <button type="button" onClick="{{ pickText }}" style="{{ bigStyle }}">Text</button>
+        <button type="button" onClick="{{ cancelAsk }}" style="{{ btnStyle }}">Cancel</button>
+      </sc-if>
+    </div>
+    <div style="flex:0 0 auto;display:flex;align-items:center;padding:0 8px;border-left:1px solid #1a1a1a">
+      <button type="button" onClick="{{ undo }}" style="{{ btnStyle }}">Undo</button>
+    </div>
+  </div>
+
+  <sc-if value="{{ editing }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;left:0;top:0;width:390px;height:844px;z-index:200;background:#ffffff;display:flex;flex-direction:column;padding:8px;box-sizing:border-box;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:18px;color:#002885;padding-left:8px">Text</span>
+        <button type="button" onClick="{{ doneEdit }}" style="{{ bigStyle }}">Done</button>
+      </div>
+      <textarea aria-label="Edit the words" value="{{ words }}" onInput="{{ typeWords }}" onChange="{{ typeWords }}" style="height:320px;box-sizing:border-box;padding:12px;border:2px solid #002885;font-size:18px;line-height:28px;color:#1a1a1a;resize:none"></textarea>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ settingsOn }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;left:0;top:0;width:390px;height:844px;z-index:210;background:#ffffff">
+      <div style="display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 8px 0 16px;border-bottom:1px solid #1a1a1a;box-sizing:border-box">
+        <span style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:18px;color:#002885">Page settings</span>
+        <button type="button" onClick="{{ closeSettings }}" style="{{ btnStyle }}">Close</button>
+      </div>
+      <div style="padding:16px;display:flex;flex-direction:column;gap:6px">
+        <label for="ps-title" style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:14px;color:#002885">Title</label>
+        <input id="ps-title" type="text" value="{{ title }}" onInput="{{ setTitle }}" onChange="{{ setTitle }}" style="{{ fieldStyle }}">
+        <label for="ps-addr" style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:14px;color:#002885;margin-top:12px">Address</label>
+        <input id="ps-addr" type="text" value="{{ addr }}" onInput="{{ setAddr }}" onChange="{{ setAddr }}" style="{{ fieldStyle }}">
+        <label for="ps-desc" style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:14px;color:#002885;margin-top:12px">Description</label>
+        <textarea id="ps-desc" value="{{ desc }}" onInput="{{ setDesc }}" onChange="{{ setDesc }}" style="{{ areaStyle }}"></textarea>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ listOn }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;left:0;top:0;width:390px;height:844px;z-index:220;background:#ffffff;overflow:auto">
+      <div style="display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 8px 0 16px;border-bottom:1px solid #1a1a1a;box-sizing:border-box">
+        <span style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:18px;color:#002885">Pages</span>
+        <button type="button" onClick="{{ closeList }}" style="{{ btnStyle }}">Back</button>
+      </div>
+      <sc-for list="{{ groups }}" as="g" hint-placeholder-count="4">
+        <div style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:13px;color:#002885;padding:16px 16px 6px">{{ g.name }}</div>
+        <sc-for list="{{ g.entries }}" as="e" hint-placeholder-count="2">
+          <button type="button" aria-pressed="{{ e.on }}" onClick="{{ e.go }}" style="{{ e.style }}">{{ e.label }}</button>
+        </sc-for>
+      </sc-for>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  L() {
+    const PW = 1040, M = 944, C = PW / 12;
+    const AR = [0.8, 1.5, 16 / 9, 1], ARL = ['4:5', '3:2', '16:9', '1:1'];
+    const shape = (a) => { const i = AR.findIndex((v) => Math.abs(v - a) < 0.01); return ARL[i < 0 ? 0 : i]; };
+    const typo = (p, inRow, small) => {
+      if (small && p.t === 'head') return { fs: 40, lh: 48, k: 0.56, ff: "'Inter Tight',sans-serif", fw: 700 };
+      if (small && p.t === 'quote') return { fs: 24, lh: 32, k: 0.54, ff: "'Inter Tight',sans-serif", fw: 700 };
+      if (p.t === 'head') return { fs: 64, lh: 72, k: 0.56, ff: "'Inter Tight',sans-serif", fw: 700 };
+      if (p.t === 'quote') return { fs: 32, lh: 40, k: 0.54, ff: "'Inter Tight',sans-serif", fw: 700 };
+      return inRow ? { fs: 18, lh: 28, k: 0.5, ff: "'Gothic A1',sans-serif", fw: 400 } : { fs: 16, lh: 24, k: 0.5, ff: "'Gothic A1',sans-serif", fw: 400 };
+    };
+    const textH = (p, w, inRow, small) => {
+      const ty = typo(p, inRow, small), per = Math.max(2, Math.floor(w / (ty.fs * ty.k)));
+      let lines = 0;
+      (p.copy || '').split('\n').forEach((par) => {
+        let cur = 0, l = 1;
+        par.split(' ').forEach((wd) => { if (cur === 0) cur = wd.length; else if (cur + 1 + wd.length <= per) cur += 1 + wd.length; else { l++; cur = wd.length; } });
+        lines += l;
+      });
+      return lines * ty.lh;
+    };
+    const cdn = (v) => Math.ceil((v - 0.01) / C), flr = (v) => Math.floor((v + 0.01) / C);
+    // The media row rules. Pure: a row and its top give back its size; x comes later (placeRow).
+    const layoutRow = (doc, row, y) => {
+      const ps = row.items.map((id) => doc.pieces[id]), n = ps.length;
+      const imgs = ps.filter((p) => p.t === 'img');
+      const edge = !!row.edge, meas = edge ? PW : M, gap = edge ? 0 : 24;
+      let ws, h;
+      if (imgs.length) {
+        const avg = imgs.reduce((a, p) => a + p.ar, 0) / imgs.length;
+        const rs = ps.map((p) => (p.t === 'img' ? p.ar : avg));
+        const sum = rs.reduce((a, b) => a + b, 0);
+        h = Math.floor((edge ? (meas - gap * (n - 1)) / sum : Math.min((meas - gap * (n - 1)) / sum, n === 1 ? 560 : 440)));
+        ws = rs.map((r) => Math.round(r * h));
+      } else {
+        const w = Math.floor((meas - gap * (n - 1)) / n);
+        ws = ps.map(() => w);
+        h = Math.max(...ps.map((p) => textH(p, w, true)));
+      }
+      const total = ws.reduce((a, b) => a + b, 0) + gap * (n - 1);
+      const pad = row.panel ? 32 : 0;
+      let x = 0;
+      const rects = ps.map((p, i) => { const r = { id: p.id, x, y: y + pad, w: ws[i], h }; x += ws[i] + gap; return r; });
+      const k = edge ? 12 : Math.min(12, cdn(48 + total));
+      return { row, y, pad, h, edge, total, kL: k, kR: k, end: y + Math.ceil((h + 2 * pad) / 8) * 8, rects, x0: 0, rx0: 0, rx1: PW };
+    };
+    // Which side a narrow row sits on, from the loose pieces sharing its vertical span.
+    const sideFor = (r, placed) => {
+      if (r.edge || r.kL >= 12) return null;
+      const ov = placed.filter((q) => q.y < r.end + 24 && q.y + q.h + 24 > r.y);
+      if (!ov.length) return null;
+      if (ov.some((q) => q.c >= r.kL)) return 'L';
+      if (ov.some((q) => q.c + q.span <= 12 - r.kR)) return 'R';
+      return null;
+    };
+    // Snap a row to whole columns: centered, or flush to the left or right column edge.
+    const placeRow = (r, side) => {
+      let x0;
+      if (r.edge) { x0 = Math.round((PW - r.total) / 2); r.rx0 = 0; r.rx1 = PW; }
+      else if (r.kL >= 12) { x0 = Math.round((PW - r.total) / 2); r.rx0 = 0; r.rx1 = PW; }
+      else if (side === 'L') { x0 = 48; r.rx0 = 0; r.rx1 = r.kL * C; }
+      else if (side === 'R') { x0 = PW - 48 - r.total; r.rx0 = (12 - r.kR) * C; r.rx1 = PW; }
+      else { x0 = Math.round((PW - r.total) / 2); r.rx0 = flr(x0) * C; r.rx1 = cdn(x0 + r.total) * C; }
+      r.rects.forEach((q) => { q.x += x0; });
+      r.x0 = x0;
+      return r;
+    };
+    const looseRects = (doc) => doc.loose.map((l) => {
+      const p = doc.pieces[l.id], w = l.span * C - 16;
+      return { id: l.id, c: l.c, span: l.span, x: l.c * C, y: l.y, w, h: p.t === 'img' ? Math.round(w / p.ar) : textH(p, w, false) };
+    });
+    const flow = (doc) => {
+      let y = 48;
+      const lr = looseRects(doc);
+      const rows = doc.rows.map((r) => { const l = layoutRow(doc, r, y); y = l.end + 48; return l; });
+      rows.forEach((r) => placeRow(r, sideFor(r, lr)));
+      return rows;
+    };
+    // Can a loose piece sit here: never across or over an Edge to edge row, beside a narrow row only in one free run.
+    const fits = (rl, placed, c, span, y, h) => {
+      const x0 = c * C, x1 = (c + span) * C, y1 = y + h + 24;
+      for (let i = 0; i < rl.length; i++) {
+        const r = rl[i];
+        if (y < r.end + 24 && y1 > r.y) {
+          if (r.edge || r.kL >= 12) return false;
+          const s = sideFor(r, placed), right = c >= r.kL, left = c + span <= 12 - r.kR;
+          if (s === 'L' && !right) return false;
+          if (s === 'R' && !left) return false;
+          if (!s && !right && !left) return false;
+        }
+      }
+      for (let j = 0; j < placed.length; j++) {
+        const q = placed[j];
+        if (x1 > q.c * C && x0 < (q.c + q.span) * C && y < q.y + q.h + 24 && y1 > q.y) return false;
+      }
+      return true;
+    };
+    const pageH = (rl, lr) => Math.max(900, ...rl.map((r) => r.end), ...lr.map((r) => r.y + r.h)) + 320;
+    const SHIFTS = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9, -9, 10, -10, 11, -11];
+    // Loose pieces never overlap anything: the named one slides to free columns first, then all push down.
+    const settle = (doc, lastId) => {
+      const rl = flow(doc), rs = {};
+      looseRects(doc).forEach((r) => { rs[r.id] = r; });
+      const order = doc.loose.slice().sort((a, b) => ((a.id === lastId) - (b.id === lastId)) || a.y - b.y || a.c - b.c);
+      const placed = [], res = {};
+      order.forEach((l) => {
+        const h = rs[l.id].h;
+        let c = l.c, y = l.y, done = false;
+        if (l.id === lastId) {
+          for (let k = 0; k < SHIFTS.length && !done; k++) { const cc = l.c + SHIFTS[k]; if (cc >= 0 && cc + l.span <= 12 && fits(rl, placed, cc, l.span, l.y, h)) { c = cc; done = true; } }
+        }
+        if (!done) while (!fits(rl, placed, c, l.span, y, h)) y += 8;
+        placed.push({ c, span: l.span, y, h });
+        res[l.id] = { ...l, c, y };
+      });
+      return { ...doc, loose: doc.loose.map((l) => res[l.id]) };
+    };
+    const without = (doc, ids, keep) => {
+      const pieces = { ...doc.pieces };
+      if (!keep) ids.forEach((id) => { delete pieces[id]; });
+      return { ...doc, pieces, rows: doc.rows.map((r) => ({ ...r, items: r.items.filter((i) => !ids.includes(i)) })).filter((r) => r.items.length), loose: doc.loose.filter((l) => !ids.includes(l.id)) };
+    };
+    const toRow = (doc, id, rowId, front) => {
+      const row = doc.rows.find((r) => r.id === rowId);
+      if (!row || (row.items.length === 1 && row.items[0] === id)) return doc;
+      const d = without(doc, [id], true);
+      return settle({ ...d, rows: d.rows.map((r) => (r.id === rowId ? { ...r, items: front ? [id].concat(r.items) : r.items.concat([id]) } : r)) }, null);
+    };
+    const toLoose = (doc, id, x, y, wNow) => {
+      const old = doc.loose.find((l) => l.id === id);
+      const span = old ? old.span : Math.max(2, Math.min(12, Math.round(wNow / C)));
+      const d = without(doc, [id], true);
+      const c = Math.max(0, Math.min(12 - span, Math.round(x / C)));
+      return settle({ ...d, loose: d.loose.concat([{ id, c, span, y: Math.max(0, Math.round(y / 8) * 8) }]) }, id);
+    };
+    // Shuffle: picked pieces leave their rows and are dealt loose into open space, seeded.
+    const dealOn = (doc, picks, seed) => {
+      let s = seed;
+      const rnd = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+      const d = settle(without(doc, picks, true), null);
+      const rl = flow(d);
+      const placed = looseRects(d).map((r) => ({ c: r.c, span: r.span, y: r.y, h: r.h }));
+      const start = 48;
+      const list = picks.slice();
+      for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = list[i]; list[i] = list[j]; list[j] = t; }
+      const plan = list.map((id) => {
+        const p = d.pieces[id];
+        const span = p.t === 'img' ? 3 + Math.floor(rnd() * 6) : p.t === 'head' ? 5 + Math.floor(rnd() * 4) : 3 + Math.floor(rnd() * 3);
+        const w = span * C - 16;
+        return { id, span, h: p.t === 'img' ? Math.round(w / p.ar) : textH(p, w, false), img: p.t === 'img' };
+      }).sort((a, b) => (b.img - a.img) || (b.span * b.h - a.span * a.h));
+      const tot = plan.reduce((a, q) => a + q.span * C * (q.h + 24), 0);
+      let limit = (rl.length ? rl[rl.length - 1].end + 48 : start) + Math.max(600, Math.round((tot * 1.5) / PW));
+      const added = [];
+      plan.forEach((q) => {
+        for (let tries = 0; tries < 30; tries++) {
+          const cand = [];
+          for (let c = 0; c + q.span <= 12; c++) for (let y = start; y + q.h + 24 <= limit; y += 16) if (fits(rl, placed, c, q.span, y, q.h)) cand.push([c, y]);
+          if (cand.length) {
+            const pick = cand[Math.floor(rnd() * cand.length)];
+            placed.push({ c: pick[0], span: q.span, y: pick[1], h: q.h });
+            added.push({ id: q.id, c: pick[0], span: q.span, y: pick[1] });
+            return;
+          }
+          limit += 400;
+        }
+      });
+      return { doc: { ...d, loose: d.loose.concat(added) }, seed: s };
+    };
+    const base = () => {
+      const P = {};
+      const add = (id, t, o) => { P[id] = { id, t, ar: 0.8, fill: 0, copy: '', ...o }; };
+      add('h', 'head', { copy: 'Chateau Seven' });
+      add('t1', 'body', { copy: 'Two or three paragraphs about the project sit here, set in one column on the baseline of the grid and kept short enough to read in a glance' });
+      add('t2', 'body', { copy: 'A second paragraph follows beside the first, with the same margins and the same line height, so the two read as one block' });
+      add('p1', 'img', { ar: 16 / 9, fill: 0 });
+      add('p2', 'img', { ar: 0.8, fill: 1 });
+      add('p3', 'img', { ar: 0.8, fill: 2 });
+      add('p4', 'img', { ar: 0.8, fill: 0 });
+      add('t3', 'body', { copy: 'A caption sits beside the picture, loose on the grid' });
+      add('p9', 'img', { ar: 1, fill: 1 });
+      add('p5', 'img', { ar: 0.8, fill: 1 });
+      add('p6', 'img', { ar: 0.8, fill: 0 });
+      add('p7', 'img', { ar: 0.8, fill: 2 });
+      add('q', 'quote', { copy: 'A short quote from the client sits here, set large' });
+      add('p8', 'img', { ar: 1.5, fill: 2 });
+      const R = (id, items, o) => ({ id, items, edge: 0, panel: 0, ...o });
+      const doc = { pieces: P, loose: [], n: 1, rows: [R('r1', ['h']), R('r2', ['t1', 't2']), R('r3', ['p1'], { edge: 1 }), R('r4', ['p2', 'p3']), R('r5', ['p4']), R('r6', ['p5', 'p6', 'p7'], { panel: 1 }), R('r7', ['q']), R('r8', ['p8'], { edge: 1, panel: 2 })] };
+      const r5 = flow(doc).find((r) => r.row.id === 'r5');
+      doc.loose = [{ id: 't3', c: 6, span: 4, y: r5.y }, { id: 'p9', c: 9, span: 3, y: r5.y + 296 }];
+      return settle(doc, null);
+    };
+    const allIds = (doc) => doc.rows.reduce((a, r) => a.concat(r.items), []).concat(doc.loose.map((l) => l.id));
+    return { PW, M, C, AR, shape, typo, textH, layoutRow, flow, looseRects, fits, pageH, settle, without, toRow, toLoose, dealOn, base, allIds };
+  }
+
+  renderVals() {
+    const st = this.state || {};
+    const L = this.L();
+    const { PW, C, AR } = L;
+    const HAS_PHONE = false;
+    const view = HAS_PHONE ? (st.view ?? 'phone') : 'computer';
+    const phone = view === 'phone';
+    const page = st.page ?? 'chateau';
+    const NAMES = { home: 'Home', chateau: 'Chateau Seven', two: 'Two Point Oh', about: 'About', contact: 'Contact', post: 'Brand Identity Cost?' };
+    const blank = (id) => ({ pieces: { h: { id: 'h', t: 'head', ar: 1, fill: 0, copy: NAMES[id] } }, rows: [{ id: 'r1', items: ['h'], edge: 0, panel: 0 }], loose: [], n: 1, ord: ['h'] });
+    // Page order, as a phone stacks it: down the computer page, then left to right
+    const reading = (d) => {
+      const at = [];
+      L.flow(d).forEach((r) => r.rects.forEach((q) => at.push({ id: q.id, y: r.y, x: q.x })));
+      L.looseRects(d).forEach((q) => at.push({ id: q.id, y: q.y, x: q.x }));
+      return at.sort((a, b) => a.y - b.y || a.x - b.x).map((q) => q.id);
+    };
+    const fresh = () => { if (page !== 'chateau') return blank(page); const d = L.base(); return { ...d, ord: reading(d) }; };
+    const doc = st.doc ?? fresh();
+    const deals = st.deals ?? [doc], cur = st.cur ?? 0, past = st.undo ?? [], next = st.redo ?? [];
+    const picks = (st.picks ?? []).filter((id) => doc.pieces[id]);
+    const ask = st.ask ?? null, drag = st.drag ?? null, edit = st.edit && doc.pieces[st.edit] ? st.edit : null;
+    const grid = st.grid ?? 'six', gridOn = st.gridOn ?? true, zoom = st.zoom ?? false;
+    const clear = { picks: [], ask: null, edit: null, drag: null };
+    const snap = () => ({ doc, deals, cur });
+    const commit = (d, extra) => this.setState({ doc: d, undo: past.concat([snap()]).slice(-60), redo: [], ...(extra || {}) });
+    const moved = (d) => ({ ...d, ord: reading(d) });
+
+    // The phone page: every piece full width, rows kept together, loose pieces in page order
+    const rowOfId = (id) => doc.rows.find((r) => r.items.includes(id)) || null;
+    const phoneLayout = () => {
+      const rect = {}, groups = [];
+      doc.ord.filter((id) => doc.pieces[id]).forEach((id) => {
+        const row = rowOfId(id), g = groups[groups.length - 1];
+        if (row && g && g.row && g.row.id === row.id) g.ids.push(id);
+        else groups.push({ row, ids: [id] });
+      });
+      let y = 20;
+      groups.forEach((g) => {
+        const edge = !!(g.row && g.row.edge), panel = g.row ? g.row.panel : 0;
+        g.y = y; y += panel ? 16 : 0;
+        g.ids.forEach((id, i) => {
+          const p = doc.pieces[id], w = edge ? 390 : 350;
+          const h = p.t === 'img' ? Math.round(w / p.ar) : L.textH(p, w, false, true);
+          rect[id] = { x: edge ? 0 : 20, y: y + (i ? 8 : 0), w, h };
+          y += h + (i ? 8 : 0);
+        });
+        y += panel ? 16 : 0;
+        g.end = y; y += 32;
+      });
+      return { rect, groups, h: Math.max(400, y) };
+    };
+
+    const rl = L.flow(doc), lr = L.looseRects(doc);
+    let rect = {}, ph, groups = [];
+    if (phone) { const pl = phoneLayout(); rect = pl.rect; groups = pl.groups; ph = pl.h; }
+    else {
+      rl.forEach((r) => r.rects.forEach((q) => { rect[q.id] = { ...q }; }));
+      lr.forEach((q) => { rect[q.id] = { ...q }; });
+      ph = Math.max(400, ...rl.map((r) => r.end), ...lr.map((r) => r.y + r.h)) + 48;
+    }
+    const W = phone ? 390 : PW;
+    const S = phone ? 1 : zoom ? 1 : 390 / PW;
+    const OY = phone ? 0 : 16;
+    const hasRoom = (row) => !!row && !row.edge && row.items.length < 4 && row.items.some((i) => doc.pieces[i].t === 'img');
+    // The row under a dragged finger that would take this piece
+    const joinAt = (id, y) => {
+      const list = phone ? groups : rl.map((r) => ({ row: r.row, y: r.y, end: r.end }));
+      return list.find((g) => y >= g.y && y < g.end && hasRoom(g.row) && !g.row.items.includes(id)) || null;
+    };
+    const toPage = (e, el) => { const b = el.getBoundingClientRect(); return [(e.clientX - b.left) / S, (e.clientY - b.top) / S]; };
+
+    const drop = (id, d, px, py) => {
+      const g = joinAt(id, py);
+      if (g) {
+        const out = L.toRow(doc, id, g.row.id, px < W / 2);
+        if (!phone) return moved(out);
+        const ord = doc.ord.filter((z) => z !== id);
+        const first = ord.findIndex((z) => g.row.items.includes(z));
+        ord.splice(px < W / 2 ? first : first + g.row.items.length, 0, id);
+        return { ...out, ord };
+      }
+      const q = rect[id];
+      if (!phone) return moved(L.toLoose(doc, id, q.x + d.dx, q.y + d.dy, q.w));
+      // Dropped between things on the phone: it takes that place in page order, as a row of its own
+      const rest = doc.ord.filter((z) => z !== id);
+      let at = rest.findIndex((z) => rect[z].y + rect[z].h / 2 > py);
+      if (at < 0) at = rest.length;
+      const cut = L.without(doc, [id], true);
+      const before = cut.rows.filter((r) => r.items.every((z) => rest.indexOf(z) < at)).length;
+      const rows = cut.rows.slice();
+      rows.splice(before, 0, { id: 'm' + doc.n, items: [id], edge: 0, panel: 0 });
+      const ord = rest.slice(); ord.splice(at, 0, id);
+      return { ...L.settle({ ...cut, rows }, null), ord, n: doc.n + 1 };
+    };
+
+    const PALF = ['#002885', '#1a1a1a', '#c3cde8', '#e6e6e6'];
+    const items = L.allIds(doc).map((id) => {
+      const p = doc.pieces[id], q = rect[id], on = picks.includes(id), isImg = p.t === 'img';
+      const row = rowOfId(id), dark = !!row && row.panel === 2;
+      const dragging = !!drag && drag.id === id;
+      const bg = isImg ? PALF[p.fill % 4] : dark ? '#1a1a1a' : row && row.panel === 1 ? '#f4f4f4' : '#ffffff';
+      const ty = L.typo(p, !phone && !!row, phone);
+      const k = 1 / S;
+      // A picked piece is held by the finger; an unpicked one lets the page scroll
+      const held = on && picks.length < L.allIds(doc).length;
+      return {
+        on, isImg, isTxt: !isImg, copy: p.copy, shape: L.shape(p.ar),
+        aria: isImg ? 'Image ' + L.shape(p.ar) : p.t === 'head' ? 'Heading' : p.t === 'quote' ? 'Quote' : 'Text',
+        wrap: 'position:absolute;left:' + (q.x + (dragging ? drag.dx : 0)) + 'px;top:' + (q.y + (dragging ? drag.dy : 0)) + 'px;width:' + q.w + 'px;height:' + q.h + 'px;z-index:' + (dragging ? 60 : on ? 6 : 4),
+        face: 'position:absolute;left:0;top:0;width:100%;height:100%;display:block;padding:0;margin:0;border:0;text-align:left;overflow:hidden;background:' + bg + ';outline:' + (on ? Math.round(3 * k) + 'px solid ' + (dark ? '#c3cde8' : '#002885') : '0') + ';outline-offset:' + (isImg && bg === '#002885' ? Math.round(2 * k) : 0) + 'px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:' + (held ? 'none' : 'manipulation'),
+        tstyle: 'display:block;font-family:' + ty.ff + ';font-weight:' + ty.fw + ';font-size:' + ty.fs + 'px;line-height:' + ty.lh + 'px;color:' + (dark ? '#ffffff' : p.t === 'quote' ? '#002885' : '#1a1a1a'),
+        lstyle: 'position:absolute;left:' + 8 * k + 'px;top:' + 6 * k + 'px;font-family:\'Inter Tight\',sans-serif;font-weight:700;font-size:' + Math.round((zoom || phone ? 14 : 11) * k) + 'px;color:' + (p.fill % 4 < 2 ? '#ffffff' : '#1a1a1a'),
+        down: (e) => {
+          try { if (held) e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* no capture */ }
+          const pg = e.currentTarget.closest('[data-page]');
+          const at = toPage(e, pg);
+          this._drag = { id, held, pg, sc: e.currentTarget.closest('[data-scroller]'), cx: e.clientX, cy: e.clientY, x: at[0], y: at[1], moved: false };
+        },
+        move: (e) => {
+          const d = this._drag;
+          if (!d || d.id !== id) return;
+          if (!d.moved && Math.hypot(e.clientX - d.cx, e.clientY - d.cy) < 6) return;
+          d.moved = true;
+          if (!d.held) return;
+          const b = d.sc.getBoundingClientRect();
+          if (e.clientY > b.bottom - 48) d.sc.scrollTop += 12;
+          if (e.clientY < b.top + 48) d.sc.scrollTop -= 12;
+          const at = toPage(e, d.pg), g = joinAt(id, at[1]);
+          this.setState({ drag: { id, dx: at[0] - d.x, dy: at[1] - d.y, row: g ? g.row.id : null }, ask: null });
+        },
+        up: (e) => {
+          const d = this._drag;
+          this._drag = null;
+          if (!d || d.id !== id) return;
+          if (!d.moved) { this.setState({ picks: on ? picks.filter((z) => z !== id) : picks.concat([id]), ask: null }); return; }
+          if (!d.held) return;
+          const at = toPage(e, d.pg);
+          commit(drop(id, { dx: at[0] - d.x, dy: at[1] - d.y }, at[0], at[1]), { drag: null, picks });
+        },
+        cancel: () => { this._drag = null; if (drag) this.setState({ drag: null }); },
+      };
+    });
+
+    // Plus signs, drawn at finger size whatever the page scale
+    const pluses = [];
+    const chipS = 'position:relative;display:block;background:#ffffff;';
+    const plus = (aria, cx, cy, w, h, cw, ch, spot) => pluses.push({
+      aria,
+      style: 'position:absolute;left:' + Math.round(Math.max(0, Math.min(W * S - w, cx - w / 2))) + 'px;top:' + Math.round(Math.max(0, cy + OY - h / 2)) + 'px;width:' + w + 'px;height:' + h + 'px;z-index:40;padding:0;margin:0;border:0;background:none;display:flex;align-items:center;justify-content:center',
+      chip: chipS + 'width:' + cw + 'px;height:' + ch + 'px',
+      add: () => this.setState({ ask: spot, picks: [] }),
+    });
+    let endY;
+    if (phone) {
+      groups.forEach((g, i) => {
+        if (i) plus('Add between rows', 195, (groups[i - 1].end + g.y) / 2, 56, 40, 32, 20, { k: 'row', before: g.ids[0], y: groups[i - 1].end, h: g.y - groups[i - 1].end });
+        if (hasRoom(g.row)) plus('Add to the row', 380, (g.y + g.end) / 2, 40, 48, 18, 28, { k: 'join', row: g.row.id, y: g.y, h: g.end - g.y });
+      });
+      endY = groups.length ? groups[groups.length - 1].end + 16 : 16;
+    } else {
+      rl.forEach((r, i) => {
+        const prev = i ? rl[i - 1].end : 0;
+        if (!lr.some((q) => q.y < r.y && q.y + q.h > prev)) plus('Add between rows', (W * S) / 2, ((prev + r.y) / 2) * S, 56, 40, 30, 18, { k: 'row', at: i, y: prev, h: r.y - prev });
+        if (hasRoom(r.row)) plus('Add to the row', (r.x0 + r.total) * S, (r.y + (r.end - r.y) / 2) * S, 40, 48, 22, 28, { k: 'join', row: r.row.id, y: r.y, h: r.end - r.y });
+      });
+      endY = (ph - 32) * S;
+    }
+    pluses.push({
+      aria: 'Add at the end of the page',
+      style: 'position:absolute;left:' + (zoom && !phone ? 48 : 12) + 'px;top:' + Math.round(endY + OY) + 'px;width:366px;height:64px;z-index:40;padding:0;margin:0;background:#ffffff;border:2px dashed #8fa5e6;display:flex;align-items:center;justify-content:center',
+      chip: chipS + 'width:20px;height:20px',
+      add: () => this.setState({ ask: { k: 'row', at: doc.rows.length, before: null, y: ph - 48, h: 40 }, picks: [] }),
+    });
+    const wrapH = Math.round(OY + endY + 64 + 24);
+
+    const place = (kind) => {
+      const id = 'n' + doc.n;
+      const row = ask.k === 'join' ? doc.rows.find((r) => r.id === ask.row) : null;
+      const like = row ? row.items.map((i) => doc.pieces[i]).find((p) => p.t === 'img') : null;
+      const np = kind === 'img' ? { id, t: 'img', ar: like ? like.ar : 1.5, fill: doc.n % 4, copy: '' } : { id, t: 'body', ar: 1, fill: 0, copy: 'New text sits here, ready for your words' };
+      let d = { ...doc, n: doc.n + 1, pieces: { ...doc.pieces, [id]: np }, rows: doc.rows.slice() };
+      const ord = doc.ord.slice();
+      if (row) {
+        d.rows = d.rows.map((r) => (r.id === row.id ? { ...r, items: r.items.concat([id]) } : r));
+        ord.splice(Math.max(...row.items.map((i) => ord.indexOf(i))) + 1, 0, id);
+      } else {
+        let at = ask.at;
+        const b = ask.before ? ord.indexOf(ask.before) : ord.length;
+        if (phone) at = d.rows.filter((r) => r.items.every((z) => ord.indexOf(z) < b)).length;
+        d.rows.splice(at, 0, { id: 'r' + id, items: [id], edge: 0, panel: 0 });
+        ord.splice(b, 0, id);
+      }
+      d = L.settle(d, null);
+      commit(phone ? { ...d, ord } : moved(d), { ask: null, picks: [id] });
+    };
+
+    const BTN = 'flex:0 0 auto;height:44px;padding:0 14px;background:#ffffff;color:#1a1a1a;border:1px solid #1a1a1a;font-size:15px;white-space:nowrap;box-sizing:border-box';
+    const SEL = 'flex:0 0 auto;height:44px;padding:0 14px;background:#e6e6e6;color:#002885;border:2px solid #002885;font-size:15px;font-weight:700;white-space:nowrap;box-sizing:border-box';
+    const PRI = 'flex:0 0 auto;height:44px;padding:0 18px;background:#002885;color:#ffffff;border:2px solid #002885;font-size:15px;font-weight:700;white-space:nowrap;box-sizing:border-box';
+    const btn = (label, go, on, style) => ({ label, go, on: !!on, style: style || (on ? SEL : BTN) });
+
+    const shuffle = () => {
+      if (!picks.length) return;
+      const r = L.dealOn(doc, picks, st.seed ?? 20261221);
+      const d = moved(r.doc);
+      const dl = deals.slice(); dl[cur] = doc;
+      this.setState({ doc: d, deals: dl.concat([d]), cur: dl.length, seed: r.seed, undo: past.concat([snap()]).slice(-60), redo: [], ask: null });
+    };
+    const step = (from, to, a, b) => {
+      if (!a.length) return;
+      const s = a[a.length - 1];
+      this.setState({ doc: s.doc, deals: s.deals, cur: s.cur, [from]: a.slice(0, -1), [to]: b.concat([snap()]), ...clear });
+    };
+    const toggleZoom = () => {
+      const sc = this._sc, q = picks.length ? rect[picks[0]] : null;
+      const mid = sc ? (sc.scrollTop + 200) / S : 0;
+      this.setState({ zoom: !zoom, ask: null });
+      if (sc) setTimeout(() => { sc.scrollLeft = !zoom && q ? Math.max(0, q.x + q.w / 2 - 195) : !zoom ? 325 : 0; sc.scrollTop = Math.max(0, !zoom ? (q ? q.y - 120 : mid - 200) : mid * (390 / PW) - 200); }, 60);
+    };
+
+    const tools = [btn('Shuffle', shuffle, false), btn('Select all', () => this.setState({ picks: L.allIds(doc), ask: null }), false)];
+    if (!phone) tools.push(btn(zoom ? 'Zoom out' : 'Zoom in', toggleZoom, zoom));
+    [['gerstner', 'Gerstner'], ['six', 'Six'], ['tufte', 'Tufte']].forEach(([k, label]) => tools.push(btn(label, () => this.setState({ grid: k }), grid === k)));
+    tools.push(btn('Grid', () => this.setState({ gridOn: !gridOn }), gridOn));
+    tools.push(btn('Redo', () => step('redo', 'undo', next, past), false));
+    tools.push(btn('Page settings', () => this.setState({ settings: true }), false));
+    tools.push(btn(st.pub === doc ? 'Published' : 'Publish', () => this.setState({ pub: doc }), false, PRI));
+
+    // The bar for picked pieces
+    const one = picks.length === 1 ? doc.pieces[picks[0]] : null;
+    const pickedRows = doc.rows.filter((r) => r.items.some((i) => picks.includes(i)));
+    const allEdge = pickedRows.length && pickedRows.every((r) => r.edge);
+    const setRows = (fn) => commit(L.settle({ ...doc, rows: doc.rows.map((r) => (pickedRows.includes(r) ? fn(r) : r)) }, null), {});
+    const actions = [btn('Shuffle', shuffle, false, PRI)];
+    if (one && one.t !== 'img') actions.push(btn('Edit', () => this.setState({ edit: one.id, words: one.copy }), false));
+    if (one && one.t === 'img') actions.push(btn('Change image', () => { const i = AR.findIndex((v) => Math.abs(v - one.ar) < 0.01); commit(L.settle({ ...doc, pieces: { ...doc.pieces, [one.id]: { ...one, ar: AR[(i + 1) % 4], fill: one.fill + 1 } } }, null), {}); }, false));
+    actions.push(btn('Remove', () => { const d = L.settle(L.without(doc, picks, false), null); commit({ ...d, ord: doc.ord.filter((i) => d.pieces[i]) }, clear); }, false));
+    if (pickedRows.length) actions.push(btn('Edge to edge', () => setRows((r) => ({ ...r, edge: allEdge ? 0 : 1 })), allEdge));
+    const panels = ['None', 'Light', 'Dark'].map((label, n) => btn(label, () => setRows((r) => ({ ...r, panel: n })), pickedRows.length && pickedRows.every((r) => r.panel === n)));
+
+    const lines = [];
+    const box = (x, y, w, h, c) => lines.push({ style: 'position:absolute;left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px;background:' + c });
+    if (gridOn) {
+      const px = 1 / S;
+      for (let y = 0; y < ph; y += 24) box(0, y, W, px, '#c3cde8');
+      const m = phone ? 20 : 48, inner = W - 2 * m, n = { gerstner: 4, six: 6, tufte: 5 }[grid], gut = phone ? 8 : 16;
+      const cw = (inner - (n - 1) * gut) / n;
+      for (let c = 0; c < n; c++) { const x = m + c * (cw + gut); box(x, 0, px, ph, '#8fa5e6'); box(x + cw - px, 0, px, ph, '#8fa5e6'); }
+    }
+    const bands = (phone ? groups : rl).filter((g) => g.row && g.row.panel).map((g) => ({ style: 'position:absolute;left:' + (phone ? 0 : g.rx0) + 'px;top:' + g.y + 'px;width:' + (phone ? W : g.rx1 - g.rx0) + 'px;height:' + (g.end - g.y) + 'px;background:' + (g.row.panel === 2 ? '#1a1a1a' : '#f4f4f4') }));
+
+    const dg = drag && drag.row ? (phone ? groups : rl).find((g) => g.row && g.row.id === drag.row) : null;
+    const dropStyle = dg ? 'position:absolute;left:0;top:' + dg.y + 'px;width:' + W + 'px;height:' + (dg.end - dg.y) + 'px;box-sizing:border-box;border:' + Math.round(3 / S) + 'px solid #002885;z-index:55;pointer-events:none' : '';
+    const markStyle = ask ? 'position:absolute;left:0;top:' + Math.round(ask.y * S + OY) + 'px;width:' + Math.round(W * S) + 'px;height:' + Math.max(8, Math.round(ask.h * S)) + 'px;box-sizing:border-box;border:2px dashed #002885;z-index:30;pointer-events:none' : '';
+
+    const hist = deals.map((d, i) => {
+      const on = i === cur, m = i === cur ? doc : d, f = L.flow(m), l = L.looseRects(m), sc = 36 / PW, minis = [];
+      const tot = Math.max(...f.map((r) => r.end), ...l.map((q) => q.y + q.h), 900), sy = Math.min(sc, 40 / tot);
+      f.forEach((r) => r.rects.concat([]).forEach((q) => minis.push({ q })));
+      l.forEach((q) => minis.push({ q }));
+      return {
+        num: i + 1, on, aria: 'Deal ' + (i + 1),
+        minis: minis.map(({ q }) => ({ style: 'position:absolute;left:' + q.x * sc + 'px;top:' + q.y * sy + 'px;width:' + Math.max(1, q.w * sc) + 'px;height:' + Math.max(1, q.h * sy) + 'px;background:' + (m.pieces[q.id].t === 'img' ? '#002885' : '#c3cde8') })),
+        style: 'position:relative;flex:0 0 auto;width:52px;height:44px;padding:0;overflow:hidden;background:#ffffff;border:2px solid ' + (on ? '#002885' : '#c3cde8') + ';box-sizing:border-box',
+        numStyle: 'position:absolute;right:0;bottom:0;background:' + (on ? '#002885' : '#ffffff') + ';color:' + (on ? '#ffffff' : '#1a1a1a') + ';font-family:\'Inter Tight\',sans-serif;font-weight:700;font-size:12px;padding:1px 4px',
+        pick: () => { const dl = deals.slice(); dl[cur] = doc; this.setState({ deals: dl, doc: dl[i], cur: i, undo: past.concat([snap()]).slice(-60), redo: [], ...clear }); },
+      };
+    });
+
+    const ENT = 'display:block;width:100%;height:48px;box-sizing:border-box;text-align:left;border:0;padding:0 16px;font-size:16px;';
+    const go = (key) => () => {
+      const saved = { ...(st.saved || {}), [page]: { doc, deals, cur, undo: past, redo: next } };
+      const s = saved[key] || { doc: null, deals: null, cur: 0, undo: [], redo: [] };
+      this.setState({ saved, page: key, ...s, title: null, addr: null, desc: '', zoom: false, list: false, ...clear });
+    };
+    const mk = (label, key) => ({ label, on: page === key, go: go(key), style: ENT + (page === key ? 'background:#002885;color:#ffffff' : 'background:#ffffff;color:#1a1a1a') });
+    const groupsList = [
+      { name: 'Home', entries: [mk('Home', 'home')] },
+      { name: 'Work', entries: [mk('Two Point Oh', 'two'), mk('Chateau Seven', 'chateau')] },
+      { name: 'Pages', entries: [mk('About', 'about'), mk('Contact', 'contact')] },
+      { name: 'Blog', entries: [mk('Brand Identity Cost?', 'post')] },
+    ];
+
+    const title = st.title ?? NAMES[page];
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const addr = st.addr ?? (page === 'chateau' || page === 'two' ? '/work/' : '/') + slug;
+    const FIELD = 'height:44px;width:100%;box-sizing:border-box;padding:0 10px;border:1px solid #1a1a1a;background:#ffffff;color:#1a1a1a;font-size:16px';
+    const seg = (v, label) => btn(label, () => this.setState({ view: v, zoom: false, ...clear }), view === v, (view === v ? SEL : BTN).replace('padding:0 14px', 'padding:0 8px').replace('font-size:15px', 'font-size:14px'));
+
+    return {
+      views: [seg('computer', 'Computer'), seg('phone', 'Phone')],
+      pageName: NAMES[page], title, addr, desc: st.desc ?? '',
+      items, pluses, lines, bands, hist, tools, actions, panels, groups: groupsList,
+      wrapStyle: 'position:relative;overflow:hidden;width:' + Math.round(W * S) + 'px;height:' + wrapH + 'px',
+      pageStyle: 'position:absolute;left:0;top:' + OY + 'px;width:' + W + 'px;height:' + ph + 'px;background:#ffffff;transform:scale(' + S + ');transform-origin:0 0',
+      bgStyle: 'position:absolute;left:0;top:0;width:' + W + 'px;height:' + ph + 'px',
+      dropOn: !!dg, dropStyle, markOn: !!ask, markStyle,
+      toolsOn: !ask && !picks.length, pickedOn: !ask && !!picks.length, asking: !!ask, panelOn: !!pickedRows.length,
+      pickImage: () => place('img'), pickText: () => place('text'), cancelAsk: () => this.setState({ ask: null }),
+      undo: () => step('undo', 'redo', past, next),
+      keep: (e) => { this._sc = e.currentTarget; },
+      clearAll: (e) => { if (e.target === e.currentTarget) this.setState({ picks: [], ask: null }); },
+      editing: !!edit, words: st.words ?? '',
+      typeWords: (e) => this.setState({ words: e.target.value }),
+      doneEdit: () => commit(L.settle({ ...doc, pieces: { ...doc.pieces, [edit]: { ...doc.pieces[edit], copy: st.words ?? '' } } }, null), { edit: null }),
+      settingsOn: !!st.settings, closeSettings: () => this.setState({ settings: false }),
+      setTitle: (e) => this.setState({ title: e.target.value, addr: null }),
+      setAddr: (e) => this.setState({ addr: e.target.value }),
+      setDesc: (e) => this.setState({ desc: e.target.value }),
+      fieldStyle: FIELD, areaStyle: FIELD + ';height:160px;padding:8px 10px;line-height:24px;resize:none',
+      listOn: !!st.list, openList: () => this.setState({ list: true, ask: null }), closeList: () => this.setState({ list: false }),
+      btnStyle: BTN, bigStyle: PRI,
+    };
+  }
+}
+</script>
+</body>
+</html>

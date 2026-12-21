@@ -118,3 +118,23 @@ Nothing new is stored and the site's layout drawing is reused:
 - **Joining a row** puts the picture back into that row's section and removes its box.
 - **Use the rows** (part 1) clears `layoutSpec`, so every loose piece goes back to being a row in reading order.
 - **The phone** already stacks a layout page in reading order; loose pieces follow the section order.
+
+## Built (part 2, 21 Dec)
+
+Shuffle, Select all, loose pieces, the deals strip and Snap to grid, in `studio/tools/pages/` and `src/lib/builder/`
+(`toLayout.ts` rows as boxes, `shuffle.ts`, `loose.ts`, `place.ts`, `deals.ts`). Checks: `scripts/test-builder-layout.mjs`,
+`test-pages-tool.mjs`. Screenshots: `scripts/screenshot-pages-part2.mjs` (tool beside R4-02), and the built page with a
+Shuffle layout at 1512x900 and 390x844 (`built-loose-*.png`).
+
+- **Stored as designed.** A page of rows keeps no `layoutSpec`; the first Shuffle writes one box per section (`from: 'pages'`
+  on each box, pinned to its section key; rows `r1..`, loose pieces `l1..`). `Box.from` is new in `types.ts` and checked in
+  `spec.ts`; the dealer files are untouched.
+- **The site.** `SectionsOrLayout` passes a Pages layout the sections whole (not split into words and pictures);
+  `LayoutPost` marks its cells, stacks them in section order on a phone; `03-blog.css` (end of file) gives those cells the
+  imagery measure as their room. Every other page builds to identical HTML (two builds of main and this branch differ only
+  in `/portfolio/`, which shuffles per build).
+- **Boxes are as tall as their piece drawn inside them**, so the tool and the site agree; a loose box is pushed down clear
+  of anything it would overlap.
+- **Snap to grid** sets `snap: true` (hidden field on the media row). On a rows-only page it is drawn in the tool only.
+- **Not done:** shift-click on a phone (the phone has no canvas); Place here between rows on a page with loose pieces
+  (only the end of the page takes a new row).

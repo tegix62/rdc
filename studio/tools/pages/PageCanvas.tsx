@@ -11,6 +11,8 @@ import {useLayoutEffect, useMemo, useRef, useState} from 'react'
 import type {CSSProperties, ReactNode} from 'react'
 import {roomAt} from '../../../src/lib/measure'
 import {pageRows, ROW_GAP, TOP} from '../../../src/lib/builder/rows'
+import {placeRows} from '../../../src/lib/builder/place'
+import type {Layout} from '../../../src/lib/layout/types'
 import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
 import {Chooser} from './Chooser'
 import {measureBaseline} from '../../../src/lib/layout/postBaseline'
@@ -78,6 +80,10 @@ export interface CanvasProps {
   dataset: string
   zoomOut?: boolean
   api?: CanvasApi
+  /** The page's saved layout, when Shuffle has made one: every section sits in its box. */
+  layout?: Layout | null
+  picks?: Pick[]
+  onPicks?: (picks: Pick[]) => void
 }
 
 type Target = {at: number; x: number; y: number; w: number; h: number}
@@ -90,13 +96,17 @@ function itemOf(sec: any, key: string): any {
 const secOfKey = (sections: any[], key: string) => sections.find((s: any) => s._key === key)
 const PANELS = ['none', 'light', 'dark']
 
-export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut, api}: CanvasProps) {
+export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut, api, layout = null, picks: picksIn, onPicks}: CanvasProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const pageEl = useRef<HTMLDivElement>(null)
   const fileEl = useRef<HTMLInputElement>(null)
   const fileFor = useRef<Pick | null>(null)
   const [area, setArea] = useState({w: 1200, h: 800})
-  const [picked, setPicked] = useState<Pick | null>(null)
+  const [ownPicks, setOwnPicks] = useState<Pick[]>([])
+  const picks = picksIn ?? ownPicks
+  const setPicks = onPicks ?? setOwnPicks
+  const picked: Pick | null = picks.length === 1 ? picks[0] : null
+  const setPicked = (p: Pick | null) => setPicks(p ? [p] : [])
   const [editing, setEditing] = useState<{rowKey: string; itemKey: string; para: string} | null>(null)
   const [hover, setHover] = useState<Target | null>(null)
   const [asking, setAsking] = useState<Target | null>(null)
@@ -114,9 +124,11 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   }, [])
   const {width, viewport} = pageSize(area.w)
   const room = roomAt(width)
-  const rows = useMemo(() => pageRows(sections, width, viewport), [sections, width, viewport.height])
-  const last = rows.length ? rows[rows.length - 1] : null
-  const lastEnd = last ? last.y + last.h : 0
+  const rows = useMemo(() => {
+    const flat = pageRows(sections, width, viewport)
+    return layout ? placeRows(flat, layout, width) : flat
+  }, [sections, width, viewport.height, layout])
+  const lastEnd = rows.reduce((m, r) => Math.max(m, r.y + r.h), 0)
   const pageH = Math.max(viewport.height, lastEnd) + 320
   const scale = zoomOut ? Math.min(1, (area.h - 48) / pageH) : 1
   const live = !!api && !zoomOut
@@ -153,6 +165,10 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   }
   /* What empty space at this height would make: a gap between rows, above the first, or below the last. */
   const targetAt = (y: number): Target | null => {
+    if (layout) { // loose pieces make the gaps between rows meaningless: only the end of the page takes a new row
+      if (rows.some((r) => y >= r.y && y < r.y + r.h)) return null
+      return y >= lastEnd && y < lastEnd + ROW_GAP + 400 ? {at: rows.length, x: left, y: rows.length ? lastEnd + ROW_GAP : TOP, w: room, h: 160} : null
+    }
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i]
       if (y >= r.y && y < r.y + r.h) return null
@@ -177,7 +193,12 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   }
 
   /* ---- pieces: pick, type in place, drag ---- */
-  const pickItem = (r: RowBox, it: RowItem) => { setPicked({rowKey: r.key, itemKey: it.key}); setAsking(null) }
+  const pickItem = (r: RowBox, it: RowItem, more = false) => {
+    setAsking(null)
+    if (!more) { setPicked({rowKey: r.key, itemKey: it.key}); return }
+    const has = picks.some((p) => p.rowKey === r.key && p.itemKey === it.key)
+    setPicks(has ? picks.filter((p) => !(p.rowKey === r.key && p.itemKey === it.key)) : [...picks, {rowKey: r.key, itemKey: it.key}])
+  }
   const dropFor = (d: Drag, p: {x: number; y: number}): Drop | null => {
     if (d.kind === 'row') {
       const others = rows.filter((r) => r.key !== d.rowKey)
@@ -229,7 +250,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
         setEditing({rowKey: r.key, itemKey: it.key, para: paraEl.dataset.para!})
         return
       }
-      pickItem(r, it)
+      pickItem(r, it, e.shiftKey)
       return
     }
     const drop = d.drop
@@ -336,6 +357,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
           {live && asking && <Chooser x={asking.x + 12} y={asking.y + 12} onCancel={() => setAsking(null)} onChoose={(k) => { const at = asking.at; setAsking(null); api!.onPlace(at, k) }} />}
 
           {/* the pick: navy outline, its left strip to move a row, Change image, and the bar above it */}
+          {live && !drag?.moved && picks.length > 1 && picks.map((p) => { const r = rowOf(p.rowKey); const it = r?.items.find((i) => i.key === p.itemKey); return r && it ? <div key={`${p.rowKey}:${p.itemKey}`} data-pick style={{position: 'absolute', left: it.x, top: r.y + padOf(r), width: it.w, height: it.h, boxSizing: 'border-box', border: `3px solid ${NAVY}`, zIndex: 6, pointerEvents: 'none'}} /> : null })}
           {live && pickedItem && pickedRow && (
             <>
               {!drag?.moved && <div data-pick style={{position: 'absolute', left: pickedItem.x, top: pickedRow.y + padOf(pickedRow), width: pickedItem.w, height: pickedItem.h, boxSizing: 'border-box', border: `3px solid ${NAVY}`, zIndex: 6, pointerEvents: 'none'}} />}

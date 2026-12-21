@@ -371,6 +371,57 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-undo]').click(); await settle()
   check('Undo puts the dealt layout back', (await page.evaluate(() => window.__docs['drafts.cs3'].layoutSpec)) === '{"v":1}' && (await page.locator('[data-dealt]').count()) === 1)
 }
+/* Shuffle: picks, one patch with the sections and the layout, loose pieces, the rows around them untouched */
+{
+  const rowsFix = [
+    {_type: 'mediaRowSection', _key: 'ra', items: pics('ra', 1, 800, 1000)},
+    {_type: 'mediaRowSection', _key: 'rb', items: pics('rb', 2, 800, 1000)},
+    {_type: 'mediaRowSection', _key: 'rc', items: pics('rc', 1, 800, 1000)},
+    {_type: 'mediaRowSection', _key: 'rd', edgeToEdge: true, items: pics('rd', 1, 1600, 900)},
+  ]
+  await page.evaluate((s) => { window.__docs.cs5 = {_id: 'cs5', _type: 'caseStudy', pageType: 'Case Study', title: 'Loose', slug: {current: 'loose'}, sections: s, orderRank: 'e'}; window.__route = {docId: 'cs5'}; window.__rerender() }, rowsFix)
+  await settle(200)
+  const dr = () => page.evaluate(() => window.__docs['drafts.cs5'] ?? null)
+  const t0 = await tx()
+  check('Shuffle is off with nothing picked', await page.locator('[data-shuffle]').isDisabled())
+  await page.locator('[data-row="ra"] [data-item]').click(); await settle()
+  check('Shuffle is on (navy) with a pick; looking and picking wrote nothing', !(await page.locator('[data-shuffle]').isDisabled()) && (await page.locator('[data-shuffle]').evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(0, 40, 133)' && (await tx()) === t0 && (await dr()) === null)
+  await page.locator('[data-row="rb"] [data-item]').first().click({modifiers: ['Shift']}); await settle()
+  check('shift-click picks more', (await page.locator('[data-pick]').count()) === 2)
+  await page.locator('[data-shuffle]').click(); await settle(150)
+  const d = await dr()
+  const lay = JSON.parse(d.layoutSpec)
+  check('Shuffle: one patch holding the sections and the layout', (await tx()) === t0 + 1 && d.sections.length === 5 && lay.boxes.length === 5 && lay.boxes.every((b) => b.from === 'pages'))
+  check('the picture picked out of the pair is a row of its own after it', d.sections[2]._type === 'mediaRowSection' && d.sections[2].items.length === 1 && d.sections[1].items.length === 1)
+  check('the picks stay on the same pieces', (await page.locator('[data-pick]').count()) === 2)
+  check('the page says it has loose pieces, with Use the rows', (await page.locator('[data-loose-line]').innerText()).includes('loose pieces') && (await page.locator('[data-dealt]').count()) === 0)
+  const boxesNow = await page.locator('[data-row]').evaluateAll((els) => els.map((e) => { const it = e.querySelector('[data-item]').getBoundingClientRect(); return [e.dataset.row, it.x, it.y, it.width, it.height] }))
+  const ov = boxesNow.some((a, i) => boxesNow.some((b, j) => i < j && a[1] < b[1] + b[3] - 1 && b[1] < a[1] + a[3] - 1 && a[2] < b[2] + b[4] - 1 && b[2] < a[2] + a[4] - 1))
+  check('loose pieces and rows are drawn without overlapping', !ov, JSON.stringify(boxesNow.map((b) => b.map((n) => typeof n === 'number' ? Math.round(n) : n))))
+  const edgeY = boxesNow.find((b) => b[0] === 'rd')
+  const loose = new Set(lay.boxes.filter((b) => b.id.startsWith('l')).map((b) => b.id))
+  const looseKeys = Object.entries(lay.pins).filter(([, id]) => loose.has(id)).map(([k]) => k)
+  check('nothing loose beside or across the Edge to edge row', looseKeys.length > 0 && looseKeys.every((k) => { const b = boxesNow.find((x) => x[0] === k); return b[2] >= edgeY[2] + edgeY[4] || b[2] + b[4] <= edgeY[2] }), looseKeys.join())
+  /* the rows around the loose pieces are the ones that were held */
+  const beforeBoxes = JSON.parse(d.layoutSpec).boxes.filter((b) => b.id.startsWith('r')).map((b) => b.id)
+  /* Shuffle again: the unpicked boxes do not move */
+  const held = lay.boxes.filter((b) => b.id.startsWith('r')).map((b) => JSON.stringify([b.id, b.x, b.y, b.w, b.h])).sort().join()
+  await page.locator('[data-shuffle]').click(); await settle(150)
+  const lay2 = JSON.parse((await dr()).layoutSpec)
+  check('Shuffle again holds every box that is not picked', lay2.boxes.filter((b) => b.id.startsWith('r')).map((b) => JSON.stringify([b.id, b.x, b.y, b.w, b.h])).sort().join() === held && (await tx()) === t0 + 2)
+  await page.locator('[data-undo]').click(); await settle()
+  check('Undo puts the last deal back, in one step', (await dr()).layoutSpec === d.layoutSpec && (await tx()) === t0 + 3)
+  /* Select all, then Use the rows */
+  await page.locator('[data-select-all]').click(); await settle()
+  check('Select all picks every piece', (await page.locator('[data-pick]').count()) === 5, String(await page.locator('[data-pick]').count()))
+  await page.locator('[data-use-rows]').click(); await settle()
+  check('Use the rows clears the layout; the sections are as Shuffle left them', !('layoutSpec' in (await dr())) && (await dr()).sections.length === 5)
+  /* a page of rows only never gets a layout from looking, picking or editing */
+  await page.evaluate(() => { window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(150)
+  await page.locator('[data-row="r4"] [data-item]').first().click(); await settle()
+  await page.locator('[data-bar-edge]').click(); await settle()
+  check('editing a page of rows writes no layout', !(await page.evaluate(() => 'layoutSpec' in window.__docs['drafts.cs1'])))
+}
 /* a narrow screen: the list, then the page stacked as a phone draws it, with Move up and Move down */
 {
   const phone = await browser.newPage({viewport: {width: 390, height: 900}})

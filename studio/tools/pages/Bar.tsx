@@ -13,16 +13,18 @@ const OFF = {...BTN, color: INK, cursor: 'default', background: '#f4f4f4'} as co
 
 export const btnStyle = (on = false, off = false) => (off ? OFF : on ? SEL : BTN)
 
-export function Bar({grid, setGrid, gridOn, setGridOn, zoom, setZoom, canUndo, undo, left, right}: {
+export function Bar({grid, setGrid, gridOn, setGridOn, zoom, setZoom, canUndo, undo, left, middle, right}: {
   grid: GridId; setGrid: (g: GridId) => void; gridOn: boolean; setGridOn: (b: boolean) => void
   zoom: boolean; setZoom: (b: boolean) => void; canUndo: boolean; undo: () => void
-  left?: ReactNode; right?: ReactNode
+  left?: ReactNode; middle?: ReactNode; right?: ReactNode
 }) {
   const sep = <div style={{width: 1, height: 32, background: INK}} />
   return (
     <div data-tray style={{display: 'flex', alignItems: 'center', gap: 8, height: 56, flex: '0 0 56px', padding: '0 16px', boxSizing: 'border-box', borderBottom: `1px solid ${INK}`, background: '#fff'}}>
       {left}
       {left ? sep : null}
+      {middle}
+      {middle ? sep : null}
       {(['gerstner', 'six', 'tufte'] as GridId[]).map((g) => (
         <button key={g} type="button" data-grid-choice={g} aria-pressed={grid === g} style={btnStyle(grid === g)} onClick={() => setGrid(g)}>{g[0].toUpperCase() + g.slice(1)}</button>
       ))}

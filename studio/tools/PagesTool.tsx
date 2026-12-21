@@ -6,15 +6,21 @@
   Opening writes nothing. Every change is one patch to the draft (usePageDoc), made by the pure functions in
   src/lib/builder/edit.ts.
 */
-import {useCallback, useEffect, useRef, useState} from 'react'
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {useClient, useDocumentOperation} from 'sanity'
 import {route, useRouter} from 'sanity/router'
 import {PhoneStack} from '../components/PhoneStack'
 import {Content, imageSrc} from '../components/PostLayoutView'
 import {addToRow, moveItem, moveItemToNewRow, moveRow, placeRow, removeItem, setImage, setRow, setText} from '../../src/lib/builder/edit'
+import {parsePostLayout} from '../../src/lib/layout/postFlow'
+import {serializeLayout} from '../../src/lib/layout/spec'
+import {typeStyles} from '../../src/lib/layout/render'
+import {pagesLayout, reconcile, shufflePicked} from '../../src/lib/builder/shuffle'
+import {measureFromDom} from '../lib/measureDom'
+import {LATTICE_OF} from './pages/gridLines'
 import {Bar} from './pages/Bar'
 import {PageCanvas} from './pages/PageCanvas'
-import type {CanvasApi, GridId} from './pages/PageCanvas'
+import type {CanvasApi, GridId, Pick} from './pages/PageCanvas'
 import {PageList} from './pages/PageList'
 import {PageSettings} from './pages/PageSettings'
 import {usePageDoc} from './pages/usePageDoc'
@@ -22,6 +28,7 @@ import {useNarrow} from './rooms/narrow'
 import {PAPER} from './ui'
 import {btnStyle} from './pages/Bar'
 
+const NAVY = '#002885'
 const validSections = (doc: any): any[] => (Array.isArray(doc?.sections) ? doc.sections.filter((x: any) => x && typeof x._type === 'string') : [])
 
 /* Publish: the document's own publish operation (what Structure's Publish runs), after any change still being written. */
@@ -46,9 +53,41 @@ function PagesTool() {
   const sections = validSections(doc)
   const now = useRef<any[]>(sections)
   now.current = sections
+  /* the layout Shuffle made (a box for each section), if the page has one; any other saved layout is a dealt one */
+  const layout = useMemo(() => pagesLayout(doc?.layoutSpec, parsePostLayout), [doc?.layoutSpec])
+  const layoutNow = useRef(layout)
+  layoutNow.current = layout
+  const dealt = !!doc?.layoutSpec && !layout
+  const [picks, setPicks] = useState<Pick[]>([])
+  const live = picks.filter((p) => sections.some((s) => s._key === p.rowKey))
 
   /* one change, one patch; nothing when the edit changed nothing */
-  const apply = useCallback((next: any[]) => { if (next !== now.current) { const before = now.current; now.current = next; void write({sections: next}, {sections: before}) } }, [write])
+  const specNow = useRef<unknown>(undefined)
+  specNow.current = doc?.layoutSpec
+  const apply = useCallback((next: any[]) => {
+    if (next === now.current) return
+    const before = now.current
+    now.current = next
+    const l = layoutNow.current
+    /* with loose pieces on the page the layout follows the sections, in the same patch; a page of rows only writes sections alone */
+    if (l) { const nl = reconcile(before, next, l, l.latticeId); void write({sections: next, layoutSpec: nl ? serializeLayout(nl) : undefined}, {sections: before, layoutSpec: specNow.current}) }
+    else void write({sections: next}, {sections: before})
+  }, [write])
+
+  const shuffle = () => {
+    if (!live.length || dealt) return
+    const before = now.current
+    const latticeId = layoutNow.current?.latticeId ?? LATTICE_OF[grid]
+    const m: any = measureFromDom(24, typeStyles('site'))
+    try {
+      const r = shufflePicked(before, layoutNow.current, live, latticeId, Math.floor(Math.random() * 1e9), m)
+      now.current = r.sections
+      void write({sections: r.sections, layoutSpec: serializeLayout(r.layout)}, {sections: before, layoutSpec: specNow.current})
+      setPicks(r.picked as Pick[])
+    } finally { m.dispose?.() }
+  }
+  const selectAll = () => setPicks(sections.flatMap((s: any) => (s._type === 'mediaRowSection' ? (s.items ?? []).map((i: any) => ({rowKey: s._key, itemKey: i._key})) : [{rowKey: s._key, itemKey: s._key}])))
+
 
   const api: CanvasApi = {
     onPlace: (at, kind) => apply(placeRow(now.current, at, kind)),
@@ -74,7 +113,7 @@ function PagesTool() {
     apply(next)
   }
   const open = (id: string) => router.navigate({docId: id})
-  useEffect(() => { setZoom(false); setSettings(false) }, [openId])
+  useEffect(() => { setZoom(false); setSettings(false); setPicks([]) }, [openId])
 
   if (narrow && !openId) return <div data-pages-tool style={{height: '100%', background: PAPER}}><PageList openId={null} onOpen={open} width="100%" /></div>
   return (
@@ -87,16 +126,20 @@ function PagesTool() {
           <>
             <Bar grid={grid} setGrid={setGrid} gridOn={gridOn} setGridOn={setGridOn} zoom={zoom} setZoom={setZoom} canUndo={canUndo} undo={undo}
               left={<button type="button" data-settings-open aria-pressed={settings} style={btnStyle(settings)} onClick={() => setSettings(!settings)}>Page settings</button>}
+              middle={<>
+                <button type="button" data-shuffle disabled={!live.length || dealt} style={live.length && !dealt ? {...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700} : btnStyle(false, true)} onClick={shuffle}>Shuffle</button>
+                <button type="button" data-select-all style={btnStyle()} onClick={selectAll}>Select all</button>
+              </>}
               right={doc ? <PublishButton id={openId} type={doc._type} hasDraft={hasDraft} idle={idle} /> : null} />
             {doc?.layoutSpec ? (
-              <div data-dealt style={{display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, padding: '0 16px', borderBottom: '1px solid #1a1a1a', background: '#e6e6e6', font: '400 15px "Gothic A1", sans-serif', color: '#1a1a1a'}}>
-                This page has a dealt layout
-                <button type="button" data-use-rows style={btnStyle()} onClick={() => { void write({layoutSpec: undefined}) }}>Use the rows</button>
+              <div data-dealt={dealt ? '' : undefined} data-loose-line={dealt ? undefined : ''} style={{display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, padding: '0 16px', borderBottom: '1px solid #1a1a1a', background: '#e6e6e6', font: '400 15px "Gothic A1", sans-serif', color: '#1a1a1a'}}>
+                {dealt ? 'This page has a dealt layout' : 'This page has loose pieces'}
+                <button type="button" data-use-rows style={btnStyle()} onClick={() => { void write({layoutSpec: undefined}, {layoutSpec: specNow.current}); setPicks([]) }}>Use the rows</button>
               </div>
             ) : null}
             <div style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
               {doc && <PageSettings doc={doc} open={settings} write={write} onClose={() => setSettings(false)} />}
-              {doc && <PageCanvas sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} zoomOut={zoom} api={api} />}
+              {doc && <PageCanvas sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} zoomOut={zoom} api={api} layout={layout} picks={picks} onPicks={setPicks} />}
             </div>
           </>
         )}

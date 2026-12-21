@@ -18,7 +18,7 @@ const outdir = path.join(root, 'node_modules', '.cache', 'builder-layout')
 await mkdir(outdir, {recursive: true})
 await build({
   stdin: {
-    contents: `export * from '${root}/src/lib/builder/toLayout.ts'; export * from '${root}/src/lib/builder/edit.ts'; export * from '${root}/src/lib/builder/rows.ts'
+    contents: `export * from '${root}/src/lib/builder/toLayout.ts'; export * from '${root}/src/lib/builder/shuffle.ts'; export * from '${root}/src/lib/builder/edit.ts'; export * from '${root}/src/lib/builder/rows.ts'
 export {LATTICES} from '${root}/src/lib/layout/lattices.ts'; export {parseLayout, serializeLayout} from '${root}/src/lib/layout/spec.ts'; export {postCells} from '${root}/src/lib/layout/postFlow.ts'
 `,
     resolveDir: root, loader: 'ts',
@@ -74,5 +74,58 @@ const fixture = () => [
   }
 }
 
+// ---- Task 2: Shuffle ----
+const measure = {textRows: () => 8, headRows: () => 4, captionRows: () => 2}
+const parse = (spec) => { try { return L.parseLayout(spec) } catch { return null } }
+const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+const sameBox = (a, b) => a && b && ['kind', 'x', 'y', 'w', 'h', 'id'].every((k) => a[k] === b[k])
+const keyOf = (lay, key) => L.boxOf(lay, key)
+{
+  const secs = fixture()
+  const before = L.rowsToLayout(secs, 'six')
+  const r = L.shufflePicked(secs, null, [{rowKey: 'narrow'}, {rowKey: 'tx'}], 'six', 7, measure)
+  const unit = (k) => keyOf(r.layout, k)
+  check('Shuffle deals the picks and keeps the sections as they were', JSON.stringify(r.sections) === JSON.stringify(secs))
+  check('every unpicked box is identical to the unit', secs.filter((s) => !['narrow', 'tx'].includes(s._key)).every((s) => sameBox(keyOf(before, s._key), unit(s._key))))
+  check('the picks are dealt loose, and every section has one box', r.layout.boxes.length === 6 && secs.every((s) => unit(s._key)) && r.dealt.length === 2)
+  check('nothing overlaps', r.layout.boxes.every((a, i) => r.layout.boxes.every((b, j) => i === j || !overlap(a, b))))
+  const edge = unit('edge')
+  check('nothing is dealt across an Edge to edge row (no shared rows of units)', ['narrow', 'tx'].every((k) => { const b = unit(k); return b.y >= edge.y + edge.h || b.y + b.h <= edge.y }))
+  check('the layout reads back and every box is inside the grid', L.parseLayout(L.serializeLayout(r.layout)).boxes.length === 6 && r.layout.boxes.every((b) => b.x >= 0 && b.x + b.w <= 58 && b.y >= 0))
+  const r2 = L.shufflePicked(secs, null, [{rowKey: 'narrow'}, {rowKey: 'tx'}], 'six', 7, measure)
+  check('the same seed deals the same', JSON.stringify(r.layout) === JSON.stringify(r2.layout))
+  const r3 = L.shufflePicked(secs, r.layout, [{rowKey: 'narrow'}, {rowKey: 'tx'}], 'six', 99, measure)
+  check('shuffling again with a new seed holds the unpicked and deals the picks again', secs.filter((s) => !['narrow', 'tx'].includes(s._key)).every((s) => sameBox(unit(s._key), keyOf(r3.layout, s._key))))
+  const cells = L.postCells(r.layout, secs)
+  check('the site puts each section in its own box (none left below)', cells.rest.length === 0 && cells.cells.length === 6)
+  const none = L.shufflePicked(secs, null, [{rowKey: 'edge'}], 'six', 3, measure)
+  check('an Edge to edge row picked is held, not dealt', none.dealt.length === 0 && sameBox(keyOf(none.layout, 'edge'), keyOf(before, 'edge')))
+}
+{
+  /* a picture picked out of a row with two is split out: its own row, right after its old row */
+  const secs = fixture()
+  const r = L.shufflePicked(secs, null, [{rowKey: 'pair', itemKey: 'a2'}], 'six', 5, measure)
+  const i = r.sections.findIndex((s) => s._key === 'pair')
+  const out = r.sections[i + 1]
+  check('the picture becomes a media row of one right after its row', out._type === 'mediaRowSection' && out.items.length === 1 && out.items[0]._key === 'a2' && r.sections[i].items.length === 1 && r.sections.length === 7)
+  check('the pick follows the picture to its new row', r.picked.length === 1 && r.picked[0].rowKey === out._key && r.picked[0].itemKey === 'a2')
+  check('the old row keeps its box and the split row is dealt', r.dealt.length === 1 && r.dealt[0] === out._key && r.layout.boxes.length === 7)
+  /* a pick inside a row of one is the row itself */
+  const one = L.shufflePicked(secs, null, [{rowKey: 'narrow', itemKey: 'n1'}], 'six', 5, measure)
+  check('a picture alone in its row deals the row (no split)', one.sections.length === 6 && one.dealt[0] === 'narrow')
+}
+{
+  /* narrow rows leave the sides free: a loose piece is dealt beside them */
+  const secs = [row('a', [pic('a1')]), row('b', [pic('b1')]), row('c', [pic('c1')])]
+  let beside = 0
+  for (let seed = 1; seed <= 30; seed++) {
+    const r = L.shufflePicked(secs, null, [{rowKey: 'c'}], 'six', seed, measure)
+    const c = keyOf(r.layout, 'c')
+    const others = ['a', 'b'].map((k) => keyOf(r.layout, k))
+    if (others.some((o) => c.y < o.y + o.h && o.y < c.y + c.h)) beside++
+    if (r.layout.boxes.some((a, i) => r.layout.boxes.some((b, j) => i !== j && overlap(a, b)))) { check('no overlap, seed ' + seed, false); break }
+  }
+  check('beside narrow rows: loose pieces land next to them', beside > 0, `${beside} of 30`)
+}
 console.log(failures ? `\n${failures} failed` : '\nall passed')
 process.exit(failures ? 1 : 0)

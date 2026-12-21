@@ -2,7 +2,9 @@
 
 Look: `docs/superpowers/specs/pages-builder/R5-02.dc.html` (the one to build), with the computer view of
 `R5-01.dc.html` behind its Computer switch. Spec: `docs/superpowers/specs/2026-12-21-pages-builder-design.md`.
-Parts 1 to 3 are built; this starts from part 3's branch.
+Parts 1 to 3b are built; this starts from part 3b (merged to main). Part 3b removed words from the bar; the phone
+follows 3b, not R5-02, wherever the two differ. The R6 gestures (row bottom-edge drag, crop in a slot, panel square,
+play mark) are not in this part; they come to computer and phone together later.
 
 ## Why
 
@@ -20,10 +22,11 @@ Move down. That goes. The phone gets the builder.
 - Computer: the computer page drawn at the phone's width (as Zoom out on a computer), with everything below still
   working. A Zoom in button beside the switch shows it at full size, scrolled sideways.
 - Bottom, where a thumb reaches: the deals strip, then one row of tools that scrolls sideways, never a menu inside a
-  menu: Page settings, Shuffle, Select all, Gerstner, Six, Tufte, Grid, Free, Undo, Redo, Publish. Buttons at least
+  menu: Shuffle, Gerstner, Six, Tufte, Free, Undo, Redo, Publish (part 3b's bar; Page settings opens from the page
+  heading, a lit grid tapped again hides the lines, Shuffle with nothing picked shuffles everything). Buttons at least
   44px tall. The last button is never cut off without the row showing it scrolls (it ends with space, not mid-word).
 - When something is picked, its own actions replace the tools in that row (the same ones the computer bar shows for
-  it: Edit, Remove, Change image, Edge to edge, Panel None/Light/Dark, the video settings, Snap to grid). Tapping empty
+  it: Remove, Change image, Edge to edge, Panel None/Light/Dark, the video settings, Snap to grid). Tapping empty
   page drops the pick and brings the tools back.
 
 ## Touch
@@ -34,7 +37,10 @@ Move down. That goes. The phone gets the builder.
   is loose. On Phone the page is in page order, so dragging a row up or down changes the order of the sections (which
   the computer page follows too); say so in the report if that turns out wrong.
 - An unpicked piece never takes the finger: the page scrolls.
-- The pluses (part 3) are where something can be added, at least 44px to tap; a tap opens the same chooser.
+- The pluses (part 3) are where something can be added, at least 44px to tap; a tap opens the same chooser as part
+  3b (Image and Text, the other blocks under them, no heading, no Cancel).
+- A double tap on a box types in it, as a double click does on a computer. There is no Delete key: Remove stays in
+  the picked actions.
 - Typing in a box works as on a computer; the keyboard must not cover the line being typed (scroll it into view).
 
 ## Rules

@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The builder</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;700&family=Inter+Tight:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:'Gothic A1',sans-serif;cursor:pointer}
+input,textarea{font-family:'Gothic A1',sans-serif}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;overflow:hidden;background:#fff;font-family:'Gothic A1',sans-serif;color:#1a1a1a;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;height:48px;flex:0 0 48px;border-bottom:1px solid #1a1a1a;box-sizing:border-box;background:#fff">
+    <span style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:16px;padding:0 24px 0 16px;white-space:nowrap">Rumeau Design Co</span>
+    <sc-for list="{{ tools }}" as="t" hint-placeholder-count="4">
+      <span style="{{ t.style }}">{{ t.label }}</span>
+    </sc-for>
+  </div>
+
+  <div style="display:flex;flex:1 1 0;min-height:0">
+    <div style="width:240px;flex:0 0 240px;box-sizing:border-box;border-right:1px solid #1a1a1a;background:#fff;overflow:hidden">
+      <sc-for list="{{ groups }}" as="g" hint-placeholder-count="4">
+        <div style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:13px;color:#002885;padding:16px 16px 6px">{{ g.name }}</div>
+        <sc-for list="{{ g.entries }}" as="e" hint-placeholder-count="2">
+          <sc-if value="{{ e.live }}" hint-placeholder-val="{{ false }}">
+            <button type="button" aria-pressed="{{ e.on }}" onClick="{{ e.go }}" style="{{ e.style }}">{{ e.label }}</button>
+          </sc-if>
+          <sc-if value="{{ e.dead }}" hint-placeholder-val="{{ true }}">
+            <div style="{{ e.style }}">{{ e.label }}</div>
+          </sc-if>
+        </sc-for>
+      </sc-for>
+    </div>
+
+    <div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:8px;height:56px;flex:0 0 56px;padding:0 16px;box-sizing:border-box;border-bottom:1px solid #1a1a1a;background:#fff">
+        <button type="button" aria-pressed="{{ settingsOn }}" onClick="{{ toggleSettings }}" style="{{ settingsStyle }}">Page settings</button>
+        <div style="width:1px;height:32px;background:#1a1a1a"></div>
+        <button type="button" onClick="{{ shuffle }}" style="{{ shuffleStyle }}">Shuffle</button>
+        <button type="button" onClick="{{ selectAll }}" style="{{ btnStyle }}">Select all</button>
+        <div style="width:1px;height:32px;background:#1a1a1a"></div>
+        <sc-for list="{{ gridBtns }}" as="g" hint-placeholder-count="3">
+          <button type="button" aria-pressed="{{ g.on }}" onClick="{{ g.pick }}" style="{{ g.style }}">{{ g.label }}</button>
+        </sc-for>
+        <button type="button" aria-pressed="{{ gridOn }}" onClick="{{ toggleGrid }}" style="{{ gridStyle }}">Grid</button>
+        <button type="button" aria-pressed="{{ zoom }}" onClick="{{ toggleZoom }}" style="{{ zoomStyle }}">Zoom out</button>
+        <div style="flex:1 1 0"></div>
+        <button type="button" onClick="{{ undo }}" style="{{ undoStyle }}">Undo</button>
+      </div>
+
+      <div style="position:relative;flex:1 1 0;min-height:0;overflow:hidden">
+        <div data-scroller="canvas" onClick="{{ clearAll }}" style="position:absolute;left:0;top:0;right:0;bottom:0;overflow-x:hidden;overflow-y:auto;background:#f4f4f4">
+          <div style="{{ wrapStyle }}">
+            <div style="{{ pageStyle }}">
+              <sc-if value="{{ gridOn }}" hint-placeholder-val="{{ true }}">
+                <div style="{{ baseStyle }}"></div>
+                <sc-for list="{{ cols }}" as="c" hint-placeholder-count="7"><div style="{{ c.style }}"></div></sc-for>
+              </sc-if>
+
+              <sc-if value="{{ isAbout }}" hint-placeholder-val="{{ false }}">
+                <div style="position:absolute;left:48px;top:48px;width:944px;font-family:'Inter Tight',sans-serif;font-weight:700;font-size:64px;line-height:72px;color:#1a1a1a;z-index:2">About</div>
+              </sc-if>
+
+              <sc-if value="{{ isBuilder }}" hint-placeholder-val="{{ true }}">
+                <div onClick="{{ bgClick }}" onPointerMove="{{ bgMove }}" onPointerLeave="{{ bgLeave }}" style="{{ bgStyle }}"></div>
+                <sc-for list="{{ bands }}" as="b" hint-placeholder-count="2"><div style="{{ b.style }}"></div></sc-for>
+
+                <sc-for list="{{ items }}" as="it" hint-placeholder-count="12">
+                  <div style="{{ it.wrap }}">
+                    <button type="button" aria-label="{{ it.aria }}" onPointerDown="{{ it.down }}" onPointerMove="{{ it.move }}" onPointerUp="{{ it.up }}" onPointerCancel="{{ it.cancel }}" style="{{ it.face }}">
+                      <sc-if value="{{ it.isTxt }}" hint-placeholder-val="{{ false }}">
+                        <span style="{{ it.tstyle }}">{{ it.copy }}</span>
+                      </sc-if>
+                      <sc-if value="{{ it.isImg }}" hint-placeholder-val="{{ true }}">
+                        <span style="{{ it.lstyle }}">{{ it.shape }}</span>
+                      </sc-if>
+                    </button>
+                    <sc-if value="{{ it.editing }}" hint-placeholder-val="{{ false }}">
+                      <textarea aria-label="Edit the words" autoFocus="{{ true }}" defaultValue="{{ it.copy }}" onBlur="{{ it.save }}" style="{{ it.taStyle }}"></textarea>
+                    </sc-if>
+                    <sc-if value="{{ it.showChg }}" hint-placeholder-val="{{ false }}">
+                      <button type="button" onClick="{{ it.change }}" style="{{ it.chgStyle }}">Change image</button>
+                    </sc-if>
+                  </div>
+                </sc-for>
+
+                <sc-for list="{{ strips }}" as="s" hint-placeholder-count="4">
+                  <button type="button" aria-label="Add to the row" onClick="{{ s.add }}" style="{{ s.style }}">
+                    <span style="{{ s.chip }}">Add to the row</span>
+                  </button>
+                </sc-for>
+
+                <sc-if value="{{ rowOutlineOn }}" hint-placeholder-val="{{ false }}">
+                  <div style="{{ rowOutline }}"></div>
+                </sc-if>
+
+                <sc-if value="{{ hintOn }}" hint-placeholder-val="{{ false }}">
+                  <div style="{{ hintStyle }}">
+                    <span style="position:absolute;left:8px;top:8px;background:#c3cde8;color:#002885;padding:4px 8px;font-size:13px;font-weight:700;font-family:'Inter Tight',sans-serif">Place here</span>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ asking }}" hint-placeholder-val="{{ false }}">
+                  <div style="{{ chooserStyle }}">
+                    <button type="button" onClick="{{ pickImage }}" style="{{ primaryStyle }}">Image</button>
+                    <button type="button" onClick="{{ pickText }}" style="{{ primaryStyle }}">Text</button>
+                    <button type="button" onClick="{{ cancelAsk }}" style="{{ btnStyle }}">Cancel</button>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ barOn }}" hint-placeholder-val="{{ false }}">
+                  <div style="{{ barStyle }}">
+                    <sc-if value="{{ barRow }}" hint-placeholder-val="{{ true }}">
+                      <button type="button" aria-pressed="{{ edgeOn }}" onClick="{{ edgeSel }}" style="{{ edgeStyle }}">Edge to edge</button>
+                      <button type="button" onClick="{{ panelSel }}" style="{{ barBtn }}">Panel {{ panelName }}</button>
+                    </sc-if>
+                    <button type="button" onClick="{{ removeSel }}" style="{{ barBtn }}">Remove</button>
+                  </div>
+                </sc-if>
+              </sc-if>
+            </div>
+            <sc-if value="{{ zoom }}" hint-placeholder-val="{{ false }}">
+              <button type="button" aria-label="Zoom back in here" onClick="{{ zoomIn }}" style="position:absolute;left:0;top:0;width:100%;height:100%;z-index:90;margin:0;padding:0;border:0;background:none;cursor:zoom-in"></button>
+            </sc-if>
+          </div>
+        </div>
+
+        <div style="position:absolute;left:16px;bottom:16px;z-index:60;display:flex;align-items:flex-end;gap:8px;background:#fff;border:2px solid #002885;padding:6px 8px;box-sizing:border-box">
+          <span style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:14px;color:#002885;padding:0 4px 4px">Deal</span>
+          <sc-for list="{{ hist }}" as="h" hint-placeholder-count="3">
+            <button type="button" aria-label="{{ h.aria }}" aria-pressed="{{ h.on }}" onClick="{{ h.pick }}" style="{{ h.style }}">
+              <span style="{{ h.boxStyle }}">
+                <sc-for list="{{ h.minis }}" as="m" hint-placeholder-count="10"><span style="{{ m.style }}"></span></sc-for>
+              </span>
+              <span style="{{ h.numStyle }}">{{ h.num }}</span>
+            </button>
+          </sc-for>
+        </div>
+
+        <div style="{{ panelWrap }}">
+          <div style="display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 16px;border-bottom:1px solid #1a1a1a;box-sizing:border-box">
+            <span style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:18px;color:#002885">Page settings</span>
+            <button type="button" onClick="{{ toggleSettings }}" style="{{ btnStyle }}">Close</button>
+          </div>
+          <div style="padding:16px;display:flex;flex-direction:column;gap:6px">
+            <label for="ps-title" style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:14px;color:#002885">Title</label>
+            <input id="ps-title" type="text" value="{{ title }}" onInput="{{ setTitle }}" onChange="{{ setTitle }}" style="{{ fieldStyle }}">
+            <label for="ps-addr" style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:14px;color:#002885;margin-top:12px">Address</label>
+            <input id="ps-addr" type="text" value="{{ addr }}" onInput="{{ setAddr }}" onChange="{{ setAddr }}" style="{{ fieldStyle }}">
+            <label for="ps-desc" style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:14px;color:#002885;margin-top:12px">Description</label>
+            <textarea id="ps-desc" value="{{ desc }}" onInput="{{ setDesc }}" onChange="{{ setDesc }}" style="{{ areaStyle }}"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  L() {
+    const PW = 1040, M = 944, C = PW / 12;
+    const AR = [0.8, 1.5, 16 / 9, 1], ARL = ['4:5', '3:2', '16:9', '1:1'];
+    const shape = (a) => { const i = AR.findIndex((v) => Math.abs(v - a) < 0.01); return ARL[i < 0 ? 0 : i]; };
+    const typo = (p, inRow) => {
+      if (p.t === 'head') return { fs: 64, lh: 72, k: 0.56, ff: "'Inter Tight',sans-serif", fw: 700 };
+      if (p.t === 'quote') return { fs: 32, lh: 40, k: 0.54, ff: "'Inter Tight',sans-serif", fw: 700 };
+      return inRow ? { fs: 18, lh: 28, k: 0.5, ff: "'Gothic A1',sans-serif", fw: 400 } : { fs: 16, lh: 24, k: 0.5, ff: "'Gothic A1',sans-serif", fw: 400 };
+    };
+    const textH = (p, w, inRow) => {
+      const ty = typo(p, inRow), per = Math.max(2, Math.floor(w / (ty.fs * ty.k)));
+      let lines = 0;
+      (p.copy || '').split('\n').forEach((par) => {
+        let cur = 0, l = 1;
+        par.split(' ').forEach((wd) => { if (cur === 0) cur = wd.length; else if (cur + 1 + wd.length <= per) cur += 1 + wd.length; else { l++; cur = wd.length; } });
+        lines += l;
+      });
+      return lines * ty.lh;
+    };
+    // The media row rules. Pure: a row and its top give back the rectangles.
+    const layoutRow = (doc, row, y) => {
+      const ps = row.items.map((id) => doc.pieces[id]), n = ps.length;
+      const imgs = ps.filter((p) => p.t === 'img');
+      const edge = !!row.edge, meas = edge ? PW : M, gap = edge ? 0 : 24;
+      let ws, h;
+      if (imgs.length) {
+        const avg = imgs.reduce((a, p) => a + p.ar, 0) / imgs.length;
+        const rs = ps.map((p) => (p.t === 'img' ? p.ar : avg));
+        const sum = rs.reduce((a, b) => a + b, 0);
+        h = Math.floor((edge ? (meas - gap * (n - 1)) / sum : Math.min((meas - gap * (n - 1)) / sum, n === 1 ? 560 : 440)));
+        ws = rs.map((r) => Math.round(r * h));
+      } else {
+        const w = Math.floor((meas - gap * (n - 1)) / n);
+        ws = ps.map(() => w);
+        h = Math.max(...ps.map((p) => textH(p, w, true)));
+      }
+      const total = ws.reduce((a, b) => a + b, 0) + gap * (n - 1);
+      const pad = row.panel ? 32 : 0;
+      let x = Math.round((PW - total) / 2);
+      const rects = ps.map((p, i) => { const r = { id: p.id, x, y: y + pad, w: ws[i], h }; x += ws[i] + gap; return r; });
+      return { row, y, pad, h, end: y + Math.ceil((h + 2 * pad) / 8) * 8, rects };
+    };
+    const flow = (doc) => { let y = 48; return doc.rows.map((r) => { const l = layoutRow(doc, r, y); y = l.end + 48; return l; }); };
+    const looseRects = (doc) => doc.loose.map((l) => {
+      const p = doc.pieces[l.id], w = l.span * C - 16;
+      return { id: l.id, x: l.c * C, y: l.y, w, h: p.t === 'img' ? Math.round(w / p.ar) : textH(p, w, false) };
+    });
+    const free = (obs, c, span, y, h) => {
+      const x0 = c * C, x1 = (c + span) * C, y1 = y + h + 24;
+      return obs.every((o) => x1 <= o.x0 || x0 >= o.x1 || y1 <= o.y0 || y >= o.y1);
+    };
+    const rowObs = (rl) => rl.map((r) => ({ x0: 0, x1: PW, y0: r.y, y1: r.end + 48 }));
+    const looseObs = (rs, spanOf) => rs.map((r) => ({ x0: Math.round(r.x), x1: Math.round(r.x) + spanOf[r.id] * C, y0: r.y, y1: r.y + r.h + 24 }));
+    const pageH = (rl, lr) => Math.max(900, ...rl.map((r) => r.end), ...lr.map((r) => r.y + r.h)) + 320;
+    // Loose pieces never overlap anything: push down to the first free spot, the named one last.
+    const settle = (doc, lastId) => {
+      const rl = flow(doc), obs = rowObs(rl), rs = {};
+      looseRects(doc).forEach((r) => { rs[r.id] = r; });
+      const order = doc.loose.slice().sort((a, b) => ((a.id === lastId) - (b.id === lastId)) || a.y - b.y || a.c - b.c);
+      const res = {};
+      order.forEach((l) => {
+        const h = rs[l.id].h;
+        let y = l.y;
+        while (!free(obs, l.c, l.span, y, h)) y += 8;
+        obs.push({ x0: l.c * C, x1: (l.c + l.span) * C, y0: y, y1: y + h + 24 });
+        res[l.id] = { ...l, y };
+      });
+      return { ...doc, loose: doc.loose.map((l) => res[l.id]) };
+    };
+    const without = (doc, ids, keep) => {
+      const pieces = { ...doc.pieces };
+      if (!keep) ids.forEach((id) => { delete pieces[id]; });
+      return { ...doc, pieces, rows: doc.rows.map((r) => ({ ...r, items: r.items.filter((i) => !ids.includes(i)) })).filter((r) => r.items.length), loose: doc.loose.filter((l) => !ids.includes(l.id)) };
+    };
+    const toRow = (doc, id, rowId, front) => {
+      const row = doc.rows.find((r) => r.id === rowId);
+      if (!row || (row.items.length === 1 && row.items[0] === id)) return doc;
+      const d = without(doc, [id], true);
+      return settle({ ...d, rows: d.rows.map((r) => (r.id === rowId ? { ...r, items: front ? [id].concat(r.items) : r.items.concat([id]) } : r)) }, null);
+    };
+    const toLoose = (doc, id, x, y, wNow) => {
+      const old = doc.loose.find((l) => l.id === id);
+      const span = old ? old.span : Math.max(2, Math.min(12, Math.round(wNow / C)));
+      const d = without(doc, [id], true);
+      const c = Math.max(0, Math.min(12 - span, Math.round(x / C)));
+      return settle({ ...d, loose: d.loose.concat([{ id, c, span, y: Math.max(0, Math.round(y / 8) * 8) }]) }, id);
+    };
+    // Shuffle: picked pieces leave their rows and are dealt loose into open space, seeded.
+    const dealOn = (doc, picks, seed) => {
+      let s = seed;
+      const rnd = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+      let d = settle(without(doc, picks, true), null);
+      const rl = flow(d);
+      const rs = looseRects(d), spanOf = {};
+      d.loose.forEach((l) => { spanOf[l.id] = l.span; });
+      const obs = rowObs(rl).concat(looseObs(rs, spanOf));
+      const start = 48;
+      const list = picks.slice();
+      for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = list[i]; list[i] = list[j]; list[j] = t; }
+      const plan = list.map((id) => {
+        const p = d.pieces[id];
+        const span = p.t === 'img' ? 3 + Math.floor(rnd() * 6) : p.t === 'head' ? 5 + Math.floor(rnd() * 4) : 3 + Math.floor(rnd() * 3);
+        const w = span * C - 16;
+        return { id, span, h: p.t === 'img' ? Math.round(w / p.ar) : textH(p, w, false), img: p.t === 'img' };
+      }).sort((a, b) => (b.img - a.img) || (b.span * b.h - a.span * a.h));
+      const tot = plan.reduce((a, q) => a + q.span * C * (q.h + 24), 0);
+      let limit = (rl.length ? rl[rl.length - 1].end + 48 : start) + Math.max(600, Math.round((tot * 1.5) / PW));
+      const added = [];
+      plan.forEach((q) => {
+        for (let tries = 0; tries < 30; tries++) {
+          const cand = [];
+          for (let c = 0; c + q.span <= 12; c++) for (let y = start; y + q.h + 24 <= limit; y += 16) if (free(obs, c, q.span, y, q.h)) cand.push([c, y]);
+          if (cand.length) {
+            const pick = cand[Math.floor(rnd() * cand.length)];
+            obs.push({ x0: pick[0] * C, x1: (pick[0] + q.span) * C, y0: pick[1], y1: pick[1] + q.h + 24 });
+            added.push({ id: q.id, c: pick[0], span: q.span, y: pick[1] });
+            return;
+          }
+          limit += 400;
+        }
+      });
+      return { doc: { ...d, loose: d.loose.concat(added) }, seed: s };
+    };
+    // What a click on empty page space would make, and where.
+    const target = (doc, px, py) => {
+      const rl = flow(doc);
+      for (let i = 0; i < rl.length; i++) {
+        if (py >= rl[i].y && py < rl[i].end) return null;
+        const prev = i === 0 ? 0 : rl[i - 1].end;
+        if (py >= prev && py < rl[i].y) return { k: 'row', at: i, x: 48, y: prev, w: M, h: rl[i].y - prev };
+      }
+      const last = rl.length ? rl[rl.length - 1].end : 0;
+      const lr = looseRects(doc);
+      const near = lr.some((r) => r.y < py + 120 && r.y + r.h + 24 > py - 40 );
+      if (!near && py < last + 400) return { k: 'row', at: rl.length, x: 48, y: rl.length ? last + 48 : 48, w: M, h: 160 };
+      const c = Math.max(0, Math.min(8, Math.floor(px / C))), y = Math.max(48, Math.round((py - 16) / 8) * 8);
+      const w = 4 * C - 16, h = Math.round(w / 0.8);
+      const spanOf = {};
+      doc.loose.forEach((l) => { spanOf[l.id] = l.span; });
+      if (!free(rowObs(rl).concat(looseObs(lr, spanOf)), c, 4, y, h)) return null;
+      return { k: 'loose', c, y, x: c * C, w, h };
+    };
+    const base = () => {
+      const P = {};
+      const add = (id, t, o) => { P[id] = { id, t, ar: 0.8, fill: 0, copy: '', ...o }; };
+      add('h', 'head', { copy: 'Chateau Seven' });
+      add('t1', 'body', { copy: 'Two or three paragraphs about the project sit here, set in one column on the baseline of the grid and kept short enough to read in a glance' });
+      add('t2', 'body', { copy: 'A second paragraph follows beside the first, with the same margins and the same line height, so the two read as one block' });
+      add('p1', 'img', { ar: 16 / 9, fill: 0 });
+      add('p2', 'img', { ar: 0.8, fill: 1 });
+      add('p3', 'img', { ar: 0.8, fill: 2 });
+      add('p4', 'img', { ar: 1.5, fill: 0 });
+      add('t3', 'body', { copy: 'A caption sits beside the picture, on the same baseline and the same height' });
+      add('p5', 'img', { ar: 0.8, fill: 1 });
+      add('p6', 'img', { ar: 0.8, fill: 0 });
+      add('p7', 'img', { ar: 0.8, fill: 2 });
+      add('q', 'quote', { copy: 'A short quote from the client sits here, set large' });
+      add('p8', 'img', { ar: 1.5, fill: 2 });
+      const R = (id, items, o) => ({ id, items, edge: 0, panel: 0, ...o });
+      return { pieces: P, loose: [], n: 1, rows: [R('r1', ['h']), R('r2', ['t1', 't2']), R('r3', ['p1'], { edge: 1 }), R('r4', ['p2', 'p3']), R('r5', ['p4', 't3']), R('r6', ['p5', 'p6', 'p7'], { panel: 1 }), R('r7', ['q']), R('r8', ['p8'], { edge: 1, panel: 2 })] };
+    };
+    const allIds = (doc) => doc.rows.reduce((a, r) => a.concat(r.items), []).concat(doc.loose.map((l) => l.id));
+    return { PW, M, C, AR, shape, typo, textH, layoutRow, flow, looseRects, looseObs, rowObs, free, pageH, settle, without, toRow, toLoose, dealOn, target, base, allIds };
+  }
+
+  renderVals() {
+    const st = this.state || {};
+    const L = this.L();
+    const { PW, C, AR } = L;
+    const page = st.page ?? 'chateau', grid = st.grid ?? 'six', gridOn = st.gridOn ?? true, zoom = st.zoom ?? false;
+    const doc = st.doc ?? L.base();
+    const deals = st.deals ?? [L.base()];
+    const cur = st.cur ?? 0;
+    const picks = (st.picks ?? []).filter((id) => doc.pieces[id]);
+    const edit = st.edit ?? null, chg = st.chg ?? null, drag = st.drag ?? null, ask = st.ask ?? null, hov = st.hov ?? null;
+    const settings = st.settings ?? false;
+    const title = st.title ?? 'Chateau Seven';
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const addr = st.addr ?? '/work/' + slug;
+    const desc = st.desc ?? '';
+    const isAbout = page === 'about';
+    const builder = !isAbout;
+
+    const rl = L.flow(doc), lr = L.looseRects(doc);
+    const rect = {};
+    rl.forEach((r) => r.rects.forEach((q) => { rect[q.id] = { ...q, row: r.row, panel: r.row.panel, edge: !!r.row.edge }; }));
+    lr.forEach((q) => { rect[q.id] = { ...q, row: null, panel: 0, edge: false }; });
+    const ph = isAbout ? 900 : L.pageH(rl, lr);
+    const S = zoom ? Math.min(1, (796 - 40) / ph) : 1;
+
+    const commit = (next, extra) => {
+      const s = this.state || {};
+      const b = s.doc ?? L.base();
+      const u = (s.undo ?? []).concat([{ doc: b, deals: s.deals ?? [b], cur: s.cur ?? 0 }]).slice(-60);
+      this.setState({ doc: next, undo: u, ...(extra || {}) });
+    };
+    const clearSel = { picks: [], edit: null, chg: null, ask: null };
+
+    const PALF = ['#002885', '#1a1a1a', '#c3cde8', '#e6e6e6'];
+    const inkOn = (bg) => (bg === '#002885' || bg === '#1a1a1a' ? '#ffffff' : '#1a1a1a');
+    const rowAt = (id, py) => rl.find((r) => py >= r.y && py < r.end && (r.row.items.length < 4 || r.row.items.includes(id))) || null;
+
+    const items = builder ? allIdsList(doc).map((id) => {
+      const p = doc.pieces[id], q = rect[id];
+      const on = picks.includes(id);
+      const dragging = !!drag && drag.id === id;
+      const x = dragging ? q.x + drag.dx : q.x, y = dragging ? q.y + drag.dy : q.y;
+      const isImg = p.t === 'img';
+      const dark = q.panel === 2;
+      const bg = isImg ? PALF[p.fill % 4] : dark ? '#1a1a1a' : q.panel === 1 ? '#f4f4f4' : '#ffffff';
+      const ty = L.typo(p, !!q.row);
+      const tcol = dark ? '#ffffff' : p.t === 'quote' ? '#002885' : '#1a1a1a';
+      const editing = edit === id && !dragging;
+      return {
+        aria: isImg ? 'Image ' + L.shape(p.ar) : p.t === 'head' ? 'Heading' : p.t === 'quote' ? 'Quote' : 'Text',
+        isTxt: !isImg, isImg, copy: p.copy, shape: L.shape(p.ar),
+        wrap: 'position:absolute;left:' + x + 'px;top:' + y + 'px;width:' + q.w + 'px;height:' + q.h + 'px;z-index:' + (dragging ? 60 : on ? 6 : 4),
+        face: 'position:absolute;left:0;top:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:0;margin:0;border:0;text-align:left;overflow:hidden;background:' + bg + ';outline:' + (on || dragging ? '3px solid ' + (dark ? '#c3cde8' : '#002885') : '0') + ';outline-offset:0;touch-action:none;user-select:none;cursor:' + (dragging ? 'grabbing' : 'grab'),
+        tstyle: 'display:block;font-family:' + ty.ff + ';font-weight:' + ty.fw + ';font-size:' + ty.fs + 'px;line-height:' + ty.lh + 'px;color:' + tcol + ';' + (p.t === 'head' ? 'letter-spacing:-0.02em;' : ''),
+        lstyle: 'position:absolute;left:12px;top:10px;font-family:\'Inter Tight\',sans-serif;font-weight:700;font-size:14px;color:' + inkOn(bg),
+        editing, taStyle: 'position:absolute;left:0;top:0;width:100%;height:100%;box-sizing:border-box;margin:0;padding:0;border:0;outline:3px solid #002885;resize:none;background:#ffffff;overflow:hidden;color:#1a1a1a;font-family:' + ty.ff + ';font-weight:' + ty.fw + ';font-size:' + ty.fs + 'px;line-height:' + ty.lh + 'px;z-index:5',
+        save: (e) => { const v = e.target.value; const d = { ...doc, pieces: { ...doc.pieces, [id]: { ...p, copy: v } } }; commit(L.settle(d, null), { edit: null }); },
+        showChg: chg === id && on && isImg && !dragging,
+        chgStyle: 'position:absolute;left:12px;bottom:12px;z-index:6;height:40px;padding:0 14px;background:#002885;color:#ffffff;border:2px solid #ffffff;font-size:14px;font-weight:700;font-family:\'Inter Tight\',sans-serif;box-sizing:border-box',
+        change: () => { const i = AR.findIndex((v) => Math.abs(v - p.ar) < 0.01); const d = { ...doc, pieces: { ...doc.pieces, [id]: { ...p, ar: AR[(i + 1) % 4] } } }; commit(L.settle(d, null), {}); },
+        down: (e) => {
+          if (zoom) return;
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* no capture */ }
+          const b = e.currentTarget.getBoundingClientRect();
+          this._drag = { id, sx: e.clientX, sy: e.clientY, ox: b.left - q.x, oy: b.top - q.y, moved: false, shift: !!e.shiftKey, wasOnly: picks.length === 1 && picks[0] === id };
+        },
+        move: (e) => {
+          const d = this._drag;
+          if (!d || d.id !== id) return;
+          const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+          if (!d.moved && Math.hypot(dx, dy) < 4) return;
+          d.moved = true;
+          const row = rowAt(id, e.clientY - d.oy);
+          this.setState({ drag: { id, dx, dy, row: row ? row.row.id : null }, picks: picks.includes(id) ? picks : [id], edit: null, chg: null, ask: null, hov: null });
+        },
+        up: (e) => {
+          const d = this._drag;
+          this._drag = null;
+          if (!d || d.id !== id) return;
+          try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (err) { /* nothing held */ }
+          if (!d.moved) {
+            if (d.shift) { const c = picks.includes(id) ? picks.filter((z) => z !== id) : picks.concat([id]); this.setState({ picks: c, edit: null, chg: null, ask: null }); return; }
+            if (d.wasOnly) this.setState({ edit: isImg ? null : id, chg: isImg ? id : null, ask: null });
+            else this.setState({ picks: [id], edit: null, chg: null, ask: null });
+            return;
+          }
+          const dx = e.clientX - d.sx, dy = e.clientY - d.sy, py = e.clientY - d.oy, px = e.clientX - d.ox;
+          const row = rowAt(id, py);
+          let next;
+          if (row) next = L.toRow(doc, id, row.row.id, px < PW / 2);
+          else next = L.toLoose(doc, id, q.x + dx, q.y + dy, q.w);
+          this.setState({ drag: null });
+          commit(next, { picks: [id] });
+        },
+        cancel: () => { this._drag = null; this.setState({ drag: null }); },
+      };
+    }) : [];
+
+    function allIdsList(d) { return L.allIds(d); }
+
+    // Add to the row: strips at the left and right ends of every row with fewer than four items.
+    const strips = [];
+    if (builder && !zoom && !drag) {
+      rl.forEach((r) => {
+        if (r.row.items.length >= 4 || r.row.edge || !r.row.items.some((i) => doc.pieces[i] && doc.pieces[i].t === 'img')) return;
+        [true, false].forEach((front) => {
+          strips.push({
+            style: 'position:absolute;left:' + (front ? 8 : PW - 40) + 'px;top:' + (r.y + r.pad) + 'px;width:32px;height:' + r.h + 'px;z-index:20;margin:0;padding:0;border:0;background:#e6e6e6;display:flex;align-items:center;justify-content:center;overflow:hidden',
+            chip: (r.h < 160 ? 'display:none;' : '') + 'writing-mode:vertical-rl;' + (front ? 'transform:rotate(180deg);' : '') + 'background:#c3cde8;color:#002885;padding:8px 4px;font-size:13px;font-weight:700;font-family:\'Inter Tight\',sans-serif;white-space:nowrap',
+            add: () => {
+              const first = r.row.items.map((i) => doc.pieces[i]).find((p) => p.t === 'img');
+              const id = 'n' + doc.n;
+              const np = { id, t: 'img', ar: first ? first.ar : 0.8, fill: doc.n % 4, copy: '' };
+              const d = { ...doc, n: doc.n + 1, pieces: { ...doc.pieces, [id]: np }, rows: doc.rows.map((z) => (z.id === r.row.id ? { ...z, items: front ? [id].concat(z.items) : z.items.concat([id]) } : z)) };
+              commit(L.settle(d, null), { picks: [id], edit: null, chg: null });
+            },
+          });
+        });
+      });
+    }
+
+    const bands = builder ? rl.filter((r) => r.row.panel).map((r) => ({ style: 'position:absolute;left:0;top:' + r.y + 'px;width:' + PW + 'px;height:' + (r.end - r.y) + 'px;z-index:1;pointer-events:none;background:' + (r.row.panel === 2 ? '#1a1a1a' : '#f4f4f4') })) : [];
+
+    // Page background: hover shows Place here, a click opens the chooser or clears the picks.
+    const pt = (e) => { const b = e.currentTarget.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    const bgMove = (e) => {
+      if (zoom || drag) return;
+      const [x, y] = pt(e);
+      const t = L.target(doc, x, y);
+      if (JSON.stringify(t) !== JSON.stringify((this.state || {}).hov ?? null)) this.setState({ hov: t });
+    };
+    const bgClick = (e) => {
+      if (zoom) return;
+      const [x, y] = pt(e);
+      this.setState({ picks: [], edit: null, chg: null, ask: L.target(doc, x, y), hov: null });
+    };
+    const shownHint = ask || hov;
+    const hintStyle = shownHint ? 'position:absolute;left:' + shownHint.x + 'px;top:' + shownHint.y + 'px;width:' + shownHint.w + 'px;height:' + shownHint.h + 'px;z-index:2;box-sizing:border-box;border:2px dashed #8fa5e6;pointer-events:none' : '';
+    const chooserStyle = ask ? 'position:absolute;left:' + (ask.x + 12) + 'px;top:' + (ask.y + 12) + 'px;z-index:70;background:#fff;outline:2px solid #002885;padding:8px;display:flex;align-items:center;gap:8px' : '';
+
+    const place = (kind) => {
+      if (!ask) return;
+      const id = 'n' + doc.n;
+      const np = kind === 'img' ? { id, t: 'img', ar: 0.8, fill: doc.n % 4, copy: '' } : { id, t: 'body', ar: 1, fill: 0, copy: 'New text sits here, ready for your words' };
+      let d = { ...doc, n: doc.n + 1, pieces: { ...doc.pieces, [id]: np }, rows: doc.rows.slice(), loose: doc.loose.slice() };
+      if (ask.k === 'row') d.rows.splice(ask.at, 0, { id: 'r' + id, items: [id], edge: 0, panel: 0 });
+      else d.loose.push({ id, c: ask.c, span: 4, y: ask.y });
+      commit(L.settle(d, id), { ask: null, picks: [id], edit: null, chg: null });
+    };
+
+    // The floating bar above the first picked piece.
+    const first = picks.length ? rect[picks[0]] : null;
+    const barOn = builder && !zoom && !drag && !!first;
+    const inRow = !!(first && first.row);
+    const rowOf = first && first.row ? first.row : null;
+    const barStyle = first ? 'position:absolute;left:' + Math.max(4, Math.min(first.x, PW - (inRow ? 400 : 120))) + 'px;top:' + Math.max(4, first.y - 48 - (first.panel ? 32 : 0)) + 'px;z-index:70;display:flex;align-items:center;background:#002885;height:40px;border:2px solid #002885;box-sizing:content-box' : '';
+    const BARB = 'height:40px;padding:0 14px;background:#002885;color:#ffffff;border:0;border-right:1px solid #8fa5e6;font-size:14px;font-weight:700;font-family:\'Inter Tight\',sans-serif;white-space:nowrap';
+    const PNAME = ['None', 'Light', 'Dark'];
+    const setRow = (fn) => commit({ ...doc, rows: doc.rows.map((z) => (rowOf && z.id === rowOf.id ? fn(z) : z)) }, {});
+
+    const dropRow = drag && drag.row ? rl.find((r) => r.row.id === drag.row) : null;
+    const rowOutline = dropRow ? 'position:absolute;left:0;top:' + dropRow.y + 'px;width:' + PW + 'px;height:' + (dropRow.end - dropRow.y) + 'px;box-sizing:border-box;border:3px solid #002885;z-index:55;pointer-events:none' : '';
+
+    // The grid, always behind everything.
+    const step = grid === 'gerstner' ? 3 : grid === 'tufte' ? 1 : 2;
+    const cols = [];
+    for (let c = 0; c <= 12; c += step) cols.push({ style: 'position:absolute;top:0;width:1px;height:' + ph + 'px;z-index:0;background:#8fa5e6;left:' + Math.min(Math.round(c * C), PW - 1) + 'px' });
+    const baseStyle = 'position:absolute;left:0;top:0;width:' + PW + 'px;height:' + ph + 'px;z-index:0;background-image:repeating-linear-gradient(to bottom,#c3cde8 0px,#c3cde8 1px,#ffffff 1px,#ffffff 8px)';
+    const wrapStyle = 'position:relative;width:' + PW * S + 'px;height:' + ph * S + 'px;margin:24px auto 96px;background:#fff;outline:1px solid #1a1a1a';
+    const pageStyle = 'position:absolute;left:0;top:0;width:' + PW + 'px;height:' + ph + 'px;overflow:hidden;background:#fff;transform:scale(' + S + ');transform-origin:0 0';
+    const bgStyle = 'position:absolute;left:0;top:0;width:' + PW + 'px;height:' + ph + 'px;z-index:1;margin:0;padding:0;background:none';
+
+    // Deal thumbnails, drawn from the pieces of each deal.
+    const miniOf = (d) => {
+      const f = L.flow(d), l = L.looseRects(d), sc = 60 / PW, out = [];
+      const box = (x, y, w, h, c) => out.push({ style: 'position:absolute;left:' + x * sc + 'px;top:' + y * sc + 'px;width:' + Math.max(1, w * sc) + 'px;height:' + Math.max(1, h * sc) + 'px;background:' + c });
+      f.forEach((r) => {
+        if (r.row.panel) box(0, r.y, PW, r.end - r.y, r.row.panel === 2 ? '#1a1a1a' : '#f4f4f4');
+        r.rects.forEach((q) => box(q.x, q.y, q.w, q.h, d.pieces[q.id].t === 'img' ? '#002885' : '#c3cde8'));
+      });
+      l.forEach((q) => box(q.x, q.y, q.w, q.h, d.pieces[q.id].t === 'img' ? '#002885' : '#c3cde8'));
+      const h = Math.max(900, ...f.map((r) => r.end), ...l.map((q) => q.y + q.h)) + 100;
+      return { minis: out, h: Math.min(120, Math.round(h * sc)) };
+    };
+    const shown = [];
+    for (let i = 0; i < deals.length; i++) if (deals.length <= 6 || i === 0 || i >= deals.length - 5) shown.push(i);
+    const hist = shown.map((i) => {
+      const on = i === cur, m = miniOf(i === cur ? doc : deals[i]);
+      return {
+        num: i + 1, on, aria: 'Deal ' + (i + 1), minis: m.minis,
+        style: 'position:relative;display:block;padding:0;background:#ffffff;border:2px solid ' + (on ? '#002885' : '#c3cde8') + ';box-sizing:border-box;width:68px;height:' + (m.h + 4) + 'px',
+        boxStyle: 'position:relative;display:block;width:60px;height:' + m.h + 'px;background:#fff;overflow:hidden',
+        numStyle: 'position:absolute;left:0;bottom:0;background:' + (on ? '#002885' : '#ffffff') + ';color:' + (on ? '#ffffff' : '#1a1a1a') + ';font-family:\'Inter Tight\',sans-serif;font-weight:700;font-size:14px;padding:2px 7px',
+        pick: () => {
+          const s = this.state || {};
+          const dl = (s.deals ?? deals).slice();
+          dl[cur] = doc;
+          const u = (s.undo ?? []).concat([{ doc, deals: s.deals ?? deals, cur }]).slice(-60);
+          this.setState({ deals: dl, doc: dl[i], cur: i, undo: u, picks: [], edit: null, chg: null, ask: null, drag: null, hov: null });
+        },
+      };
+    });
+
+    const BTN = 'height:40px;padding:0 14px;background:#ffffff;color:#1a1a1a;border:1px solid #1a1a1a;font-size:14px;box-sizing:border-box';
+    const SEL = 'height:40px;padding:0 14px;background:#e6e6e6;color:#002885;border:2px solid #002885;font-size:14px;font-weight:700;box-sizing:border-box';
+    const PRI = 'height:40px;padding:0 16px;background:#002885;color:#ffffff;border:2px solid #002885;font-size:14px;font-weight:700;box-sizing:border-box';
+    const gridBtns = [['gerstner', 'Gerstner'], ['six', 'Six'], ['tufte', 'Tufte']].map(([k, label]) => ({ label, on: grid === k, style: grid === k ? SEL : BTN, pick: () => this.setState({ grid: k }) }));
+
+    const TOOL = 'display:flex;align-items:center;height:48px;padding:0 16px;font-family:\'Inter Tight\',sans-serif;font-size:15px;white-space:nowrap;box-sizing:border-box;';
+    const tools = ['Structure', 'Rooms', 'Sketches', 'Pages'].map((label) => ({ label, style: TOOL + (label === 'Pages' ? 'background:#e6e6e6;color:#002885;font-weight:700' : 'color:#1a1a1a;font-weight:500') }));
+
+    const ENT = 'display:block;width:100%;height:40px;box-sizing:border-box;text-align:left;border:0;padding:0 16px;font-family:\'Gothic A1\',sans-serif;font-size:15px;line-height:40px;';
+    const mk = (label, key) => {
+      const live = key !== null, on = live && page === key;
+      return { label, live, dead: !live, on, style: ENT + (on ? 'background:#002885;color:#ffffff' : 'background:#ffffff;color:#1a1a1a') + (live ? ';cursor:pointer' : ''), go: () => this.setState({ page: key, ...clearSel, drag: null, hov: null, zoom: false, settings: false }) };
+    };
+    const groups = [
+      { name: 'Home', entries: [mk('Home', null)] },
+      { name: 'Work', entries: [mk('Two Point Oh', null), mk('Chateau Seven', 'chateau'), mk('Adelante Barbell Club', null), mk('Hug a Mug', null)] },
+      { name: 'Pages', entries: [mk('About', 'about'), mk('Contact', null)] },
+      { name: 'Writing', entries: [mk('Brand Identity Cost?', null)] },
+    ];
+
+    const undoList = st.undo ?? [];
+    const FIELD = 'height:40px;width:100%;box-sizing:border-box;padding:0 10px;border:1px solid #1a1a1a;background:#ffffff;color:#1a1a1a;font-size:16px;border-radius:0';
+
+    return {
+      tools, groups, gridBtns, gridOn, zoom, isAbout, isBuilder: builder, items, strips, bands, cols, baseStyle, wrapStyle, pageStyle, bgStyle,
+      bgClick, bgMove, bgLeave: () => { if ((this.state || {}).hov) this.setState({ hov: null }); },
+      hintOn: builder && !zoom && !!shownHint && !drag, hintStyle,
+      asking: builder && !zoom && !!ask, chooserStyle, pickImage: () => place('img'), pickText: () => place('text'), cancelAsk: () => this.setState({ ask: null }),
+      rowOutlineOn: !!dropRow, rowOutline,
+      barOn, barStyle, barRow: inRow, barBtn: BARB, panelName: rowOf ? PNAME[rowOf.panel] : 'None',
+      edgeOn: !!(rowOf && rowOf.edge), edgeStyle: BARB + (rowOf && rowOf.edge ? ';background:#ffffff;color:#002885' : ''),
+      edgeSel: () => setRow((z) => ({ ...z, edge: z.edge ? 0 : 1 })),
+      panelSel: () => setRow((z) => ({ ...z, panel: (z.panel + 1) % 3 })),
+      removeSel: () => commit(L.settle(L.without(doc, picks, false), null), clearSel),
+      clearAll: (e) => { if (e.target === e.currentTarget && !zoom) this.setState(clearSel); },
+      zoomIn: (e) => {
+        const b = e.currentTarget.getBoundingClientRect();
+        const y = (e.clientY - b.top) / S;
+        const sc = e.currentTarget.closest('[data-scroller]');
+        this.setState({ zoom: false, hov: null });
+        setTimeout(() => { if (sc) sc.scrollTop = Math.max(0, y - 280); }, 60);
+      },
+      toggleZoom: () => this.setState({ zoom: !zoom, ask: null, hov: null, edit: null, chg: null, drag: null }),
+      toggleGrid: () => this.setState({ gridOn: !gridOn }),
+      gridStyle: gridOn ? SEL : BTN, zoomStyle: zoom ? SEL : BTN,
+      btnStyle: BTN, primaryStyle: PRI,
+      settingsOn: settings, settingsStyle: settings ? SEL : BTN,
+      toggleSettings: () => this.setState({ settings: !settings }),
+      shuffleStyle: picks.length ? PRI : BTN,
+      shuffle: () => {
+        if (!picks.length || !builder) return;
+        const r = L.dealOn(doc, picks, st.seed ?? 20261221);
+        const s = this.state || {};
+        const dl = (s.deals ?? deals).slice();
+        dl[cur] = doc;
+        const u = (s.undo ?? []).concat([{ doc, deals: s.deals ?? deals, cur }]).slice(-60);
+        this.setState({ deals: dl.concat([r.doc]), doc: r.doc, cur: dl.length, seed: r.seed, undo: u, ask: null, edit: null, chg: null, drag: null, hov: null });
+      },
+      selectAll: () => { if (builder) this.setState({ picks: L.allIds(doc), edit: null, chg: null, ask: null }); },
+      undoStyle: undoList.length ? BTN : BTN,
+      undo: () => {
+        const u = undoList;
+        if (!u.length) return;
+        const b = u[u.length - 1];
+        this.setState({ doc: b.doc, deals: b.deals, cur: b.cur, undo: u.slice(0, -1), ...clearSel, drag: null });
+      },
+      title, addr, desc,
+      setTitle: (e) => this.setState({ title: e.target.value, addr: null }),
+      setAddr: (e) => this.setState({ addr: e.target.value }),
+      setDesc: (e) => this.setState({ desc: e.target.value }),
+      fieldStyle: FIELD, areaStyle: FIELD + ';height:160px;padding:8px 10px;line-height:24px;resize:none',
+      panelWrap: 'position:absolute;top:0;right:0;bottom:0;width:360px;z-index:80;background:#ffffff;border-left:1px solid #1a1a1a;box-sizing:border-box;transform:translateX(' + (settings ? 0 : 361) + 'px);transition:transform 180ms ease',
+      hist,
+    };
+  }
+}
+</script>
+</body>
+</html>

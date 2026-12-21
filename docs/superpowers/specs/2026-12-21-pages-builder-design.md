@@ -1,0 +1,92 @@
+# Pages: the builder, full screen
+
+Status: written 2026-12-21 from the coaching chat; Chris agreed the direction and the three parts ("go with that").
+The look and feel are the mockups R4-01 and R4-02 on the canvas "Layout view: editor mockups"
+(round four), saved in `docs/superpowers/specs/pages-builder/`. Part 1's plan:
+`docs/superpowers/plans/2026-12-21-pages-builder-part-1.md`.
+
+## Why
+
+Chris, 21 Dec: the code should build the template once; then the template builds the rest of the site, by him, not
+by chats. The Layout view shipped on 20 Dec is a tab inside a document inside Structure, with small buttons. That is
+not it. He wants one full-screen place where the page is the canvas: a grid, and he clicks things onto it, with his
+media row rules doing the tidy work.
+
+## The rule (Chris agreed 21 Dec)
+
+**Full bleed breaks the page, rows are tidy, Shuffle deals loose, and the grid sits behind all of it.**
+
+- A page is rows down the grid. A row follows the media row rules already on the site: its pictures share one height,
+  widths follow their shapes, at most 4 items, a text item takes the average shape, a lone picture is capped by the
+  plate height, a Panel (None, Light, Dark) may sit behind it, Edge to edge breaks it out to the window.
+- An Edge to edge row is a break across the page. Between breaks is a stretch.
+- Part 2 adds loose pieces: Shuffle takes the pieces you pick out of their rows and deals them loose on the grid,
+  anywhere in the stretches, beside narrow rows too, never across a break. Drag a loose piece onto a row with room
+  and it joins the row. The dealer (`src/lib/layout/deal.ts`) is not changed.
+
+## The three parts
+
+1. **The builder.** A tool of its own in Studio's top bar, **Pages**, full screen: the list of pages on the left, the
+   page on the grid on the right, one tray on top, Page settings for title, address and search description. Click
+   empty space to place Image, Text or any block the site already has; Add to the row; pick a piece for Edge to edge,
+   Panel, Remove; type in place; drop in a picture; drag rows up and down and pictures between rows; Undo; Zoom out;
+   Publish. **Rows only. The site does not change.**
+2. **Loose pieces.** Shuffle, Select all, loose pieces on the grid, the deals strip, and the site learns to draw
+   pieces beside rows. A page with no loose pieces draws exactly as before.
+3. **More to place.** Video's settings in the bar (Playback, Poster background, Mute), then Embed, Instagram, Button,
+   Contact form, only those Chris asks for.
+
+## Words
+
+Chris's words only: Pages, Page settings, Title, Address, Description, Publish, Image, Text, Video, Mosaic, Gather,
+Place here, Add to the row, Edge to edge, Panel, None, Light, Dark, Remove, Change image, Grid, Gerstner, Six, Tufte,
+Zoom out, Undo, Shuffle, Select all, Deal. The block names in the chooser are the ones the page builder uses today.
+Never lattice, Rail, stretch or break on screen (stretch and break are words for this document only).
+
+## Calls made in writing this (Chris can overrule)
+
+- **Which documents.** Part 1 opens case studies, pages and the home page. Blog posts stay in Structure until part 2,
+  because a post is running text with pictures, not rows.
+- **Pages with a dealt layout.** A page that already has a `layoutSpec` from the Layout view opens with a line saying
+  so and a button that clears it (with Undo); the site then draws its rows again. Nothing is cleared without that click.
+- **Other blocks.** Stat callout, Achievements, the icon tray, Video hero, Mosaic and Gather are placed, moved and
+  removed in the builder; picking one offers Edit, which opens that document in Structure at that block (one click,
+  Sanity's own form). Moving their settings into the bar is part 3.
+- **Publish.** The builder edits the draft, as Structure does. Publish in the tray publishes it. Structure keeps
+  working on the same documents.
+- **Phone.** Part 1 is for the computer. On a narrow screen the tool shows the page list and the page stacked as a
+  phone draws it, with Move up and Move down, the way the Layout view's phone format works today.
+- **The Layout view** stays in Structure until part 2 lands, then goes.
+
+## What done means for part 1
+
+- Pages is in the top bar after Structure. Opening it shows the list and, on a click, the page full screen with the
+  grid behind it, looking like R4-01 (side-by-side screenshot in the report).
+- Every placing, editing and moving action above works on a real case study and on a blank page, and each is one
+  Undo step.
+- A row drawn in the builder has the widths and heights the site gives it at the same width, within 2 px (the
+  numbers in `src/lib/measure.ts`, which `scripts/test-media-row-slots.mjs` already ties to the site).
+- Publish publishes; Structure shows the same content.
+- Every built page of the site is identical to the build before part 1, apart from hashed file names. The goldens
+  pass unchanged.
+
+## Built (part 1, 21 Dec)
+
+Pages is in the top bar after Structure: `studio/tools/PagesTool.tsx` and `studio/tools/pages/` (list, tray, canvas, chooser,
+Page settings). Storage is unchanged: the tool reads the draft (else the published copy) and writes one patch per change
+to the draft. The editing is `src/lib/builder/edit.ts`, the sizes `src/lib/builder/rows.ts` (the site's arithmetic from
+`src/lib/measure.ts` at the canvas width; `measure.ts` gained exports only).
+
+Built: the list (Home, Work in Structure's order, Pages by title; the open id is in the address); the page on the grid
+(Gerstner, Six, Tufte, Grid, Zoom out); Place here and the chooser (Image, Text, then Video, Mosaic, Gather, Stat callout,
+Achievements, Icon tray, Video hero); Add to the row (never past 4, never on Edge to edge); picking with the bar (Edge to
+edge, Panel, Remove; Edit and Remove for other blocks, Edit opens Structure at that block); typing in place (paragraphs
+without marks only); Image and Change image by file picker or drop; dragging a row by its left strip and a picture into a
+row, a full row (new row below it) or empty space; Undo; Page settings; Publish; the dealt-layout line with Use the rows;
+the phone list and stack. Checks: `scripts/test-builder-rows.mjs`, `test-builder-edit.mjs`, `test-pages-tool.mjs`.
+`scripts/screenshot-pages-tool.mjs` writes `tool-1440x900.png`, `r4-01-1440x900.png` and `side-by-side.png` here.
+
+Where the tool differs from R4-01, on purpose: Shuffle, Select all, loose pieces and the deals strip are part 2; the page
+is as wide as the canvas allows (R4-01's is a fixed 1040); heading and text are the site's own text section (R4-01 draws a
+64px heading and two text columns); an Edge to edge picture is as wide as the site makes it, which is capped by the
+plate height (R4-01 always runs it the whole width).

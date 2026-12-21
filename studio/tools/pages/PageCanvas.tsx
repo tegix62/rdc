@@ -1,0 +1,362 @@
+/*
+  PAGES: the page drawn as its rows on the grid, and clicked on. Gray canvas, the page white and centred, the grid
+  behind everything (z-index 0), real pictures in the boxes, words in Gothic A1 on an opaque fill so grid lines never
+  run through them. Sizes come from src/lib/builder/rows.ts, the site's own arithmetic at this width.
+
+  Layers on the page: 0 the grid; 1 the empty page (hover shows Place here, a click asks what to place) and the panel
+  bands; 2 the pieces; 6 the pick outline; 20 the Add to the row strips; 55 a drop outline; 60 a piece being dragged;
+  70 the chooser and the bar. Nothing here writes: every change goes out through `api`.
+*/
+import {useLayoutEffect, useMemo, useRef, useState} from 'react'
+import type {CSSProperties, ReactNode} from 'react'
+import {roomAt} from '../../../src/lib/measure'
+import {pageRows, ROW_GAP, TOP} from '../../../src/lib/builder/rows'
+import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
+import {Chooser} from './Chooser'
+
+export type GridId = 'gerstner' | 'six' | 'tufte'
+export type Pick = {rowKey: string; itemKey: string}
+const NAVY = '#002885'
+const INK = '#1a1a1a'
+const GRID_BLUE = '#8fa5e6'
+const BASE_BLUE = '#c3cde8'
+/* Columns drawn every this many of the twelve: Gerstner 3, Six 2, Tufte 1 (R4-01). */
+export const GRID_STEP: Record<GridId, number> = {gerstner: 3, six: 2, tufte: 1}
+const SIDE = 48 // never wider than the area less 48px each side
+const MAX_PAGE = 1512
+const STRIP = 24
+const HANDLE = 14
+
+/** The page's width on this screen, and the window it stands for (which decides the site's height ceilings). */
+export function pageSize(areaWidth: number) {
+  const width = Math.max(480, Math.min(MAX_PAGE, Math.floor(areaWidth - 2 * SIDE)))
+  return {width, viewport: {width, height: Math.round((width * 900) / 1512)}}
+}
+
+export function cdnSrc(ref: unknown, projectId: string, dataset: string, w = 800): string | null {
+  const m = typeof ref === 'string' ? /^image-([A-Za-z0-9]+)-(\d+x\d+)-([a-z0-9]+)$/.exec(ref) : null
+  return m ? `https://cdn.sanity.io/images/${projectId}/${dataset}/${m[1]}-${m[2]}.${m[3]}?w=${w}&auto=format` : null
+}
+
+const BLOCK_NAMES: Record<string, string> = {
+  videoHeroSection: 'Video hero', statCalloutSection: 'Stat callout', achievementsSection: 'Achievements', aestheticRangeSection: 'Icon tray',
+  gridSection: 'Mosaic', gatherSection: 'Gather', layoutSection: 'Layout',
+}
+export const blockName = (type: string) => BLOCK_NAMES[type] ?? type
+
+type Para = {key: string; text: string; plain: boolean}
+const paragraphs = (body: any): Para[] =>
+  (Array.isArray(body) ? body : []).map((b: any, i: number) => {
+    const kids: any[] = Array.isArray(b?.children) ? b.children : []
+    return {
+      key: String(b?._key ?? i),
+      text: kids.map((c) => c?.text ?? '').join(''),
+      plain: b?._type === 'block' && kids.length > 0 && kids.every((c) => c?._type === 'span' && !(c.marks && c.marks.length)) && !(b.markDefs && b.markDefs.length),
+    }
+  })
+
+export interface CanvasApi {
+  onPlace: (at: number, kind: string) => void
+  onAddToRow: (rowKey: string, end: 'start' | 'end') => void
+  onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel', value: boolean | string) => void
+  onRemove: (rowKey: string, itemKey: string | null) => void
+  onType: (rowKey: string, itemKey: string | null, paraKey: string, text: string) => void
+  onFile: (rowKey: string, itemKey: string, file: File) => void
+  onMoveRow: (rowKey: string, to: number) => void
+  onMoveItem: (fromRow: string, itemKey: string, toRow: string, index: number) => void
+  onMoveItemToNewRow: (fromRow: string, itemKey: string, at: number) => void
+  onEditBlock: (rowKey: string) => void
+  onZoomIn: (y: number, scroller: HTMLElement | null) => void
+}
+
+export interface CanvasProps {
+  sections: any[]
+  grid: GridId
+  gridOn: boolean
+  projectId: string
+  dataset: string
+  zoomOut?: boolean
+  api?: CanvasApi
+}
+
+type Target = {at: number; x: number; y: number; w: number; h: number}
+type Drag = {kind: 'row' | 'item'; rowKey: string; itemKey: string; sx: number; sy: number; dx: number; dy: number; moved: boolean; drop: Drop | null}
+type Drop = {kind: 'row'; rowKey: string; index: number} | {kind: 'new'; at: number}
+
+function itemOf(sec: any, key: string): any {
+  return sec?._type === 'mediaRowSection' ? (sec.items ?? []).find((i: any) => i._key === key) : sec
+}
+const PANELS = ['none', 'light', 'dark']
+
+export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut, api}: CanvasProps) {
+  const scroller = useRef<HTMLDivElement>(null)
+  const pageEl = useRef<HTMLDivElement>(null)
+  const fileEl = useRef<HTMLInputElement>(null)
+  const fileFor = useRef<Pick | null>(null)
+  const [area, setArea] = useState({w: 1200, h: 800})
+  const [picked, setPicked] = useState<Pick | null>(null)
+  const [editing, setEditing] = useState<{rowKey: string; itemKey: string; para: string} | null>(null)
+  const [hover, setHover] = useState<Target | null>(null)
+  const [asking, setAsking] = useState<Target | null>(null)
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const dragRef = useRef<Drag | null>(null)
+
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const read = () => setArea({w: el.clientWidth, h: el.clientHeight})
+    read()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null
+    ro?.observe(el)
+    return () => ro?.disconnect()
+  }, [])
+  const {width, viewport} = pageSize(area.w)
+  const room = roomAt(width)
+  const rows = useMemo(() => pageRows(sections, width, viewport), [sections, width, viewport.height])
+  const last = rows.length ? rows[rows.length - 1] : null
+  const lastEnd = last ? last.y + last.h : 0
+  const pageH = Math.max(viewport.height, lastEnd) + 320
+  const scale = zoomOut ? Math.min(1, (area.h - 48) / pageH) : 1
+  const live = !!api && !zoomOut
+  const step = GRID_STEP[grid]
+  const cols: number[] = []
+  for (let c = 0; c <= 12; c += step) cols.push(Math.min(Math.round((c * width) / 12), width - 1))
+  const secOf = (key: string) => sections.find((s: any) => s._key === key)
+  const rowOf = (key: string) => rows.find((r) => r.key === key)
+
+  /* a pick that no longer exists is no pick */
+  const pick = picked && rowOf(picked.rowKey)?.items.some((i) => i.key === picked.itemKey) ? picked : null
+  const pickedRow = pick ? rowOf(pick.rowKey)! : null
+  const pickedItem = pick && pickedRow ? pickedRow.items.find((i) => i.key === pick.itemKey)! : null
+  const padOf = (r: RowBox) => (r.panel === 'none' ? 0 : 32)
+  const left = Math.round((width - room) / 2)
+
+  const toPage = (e: {clientX: number; clientY: number}) => {
+    const b = pageEl.current!.getBoundingClientRect()
+    return {x: (e.clientX - b.left) / scale, y: (e.clientY - b.top) / scale}
+  }
+  /* What empty space at this height would make: a gap between rows, above the first, or below the last. */
+  const targetAt = (y: number): Target | null => {
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i]
+      if (y >= r.y && y < r.y + r.h) return null
+      const prev = i === 0 ? 0 : rows[i - 1].y + rows[i - 1].h
+      if (y >= prev && y < r.y) return {at: i, x: left, y: prev, w: room, h: r.y - prev}
+    }
+    if (y < lastEnd + ROW_GAP + 400) return {at: rows.length, x: left, y: rows.length ? lastEnd + ROW_GAP : TOP, w: room, h: 160}
+    return null
+  }
+
+  const clearAll = () => { setPicked(null); setEditing(null); setAsking(null) }
+  const bgMove = (e: React.PointerEvent) => {
+    if (!live || drag) return
+    const t = targetAt(toPage(e).y)
+    setHover((h) => (JSON.stringify(h) === JSON.stringify(t) ? h : t))
+  }
+  const bgClick = (e: React.MouseEvent) => {
+    if (!live) return
+    const t = targetAt(toPage(e).y)
+    setPicked(null); setEditing(null); setHover(null)
+    setAsking(t)
+  }
+
+  /* ---- pieces: pick, type in place, drag ---- */
+  const pickItem = (r: RowBox, it: RowItem) => { setPicked({rowKey: r.key, itemKey: it.key}); setAsking(null) }
+  const dropFor = (d: Drag, p: {x: number; y: number}): Drop | null => {
+    if (d.kind === 'row') {
+      const others = rows.filter((r) => r.key !== d.rowKey)
+      let at = others.findIndex((r) => p.y < r.y + r.h / 2)
+      if (at < 0) at = others.length
+      return {kind: 'new', at}
+    }
+    const over = rows.find((r) => p.y >= r.y && p.y < r.y + r.h && r.kind === 'pictures')
+    if (over) {
+      const others = over.items.filter((i) => !(over.key === d.rowKey && i.key === d.itemKey))
+      let index = others.findIndex((i) => p.x < i.x + i.w / 2)
+      if (index < 0) index = others.length
+      return {kind: 'row', rowKey: over.key, index}
+    }
+    const src = rows.find((r) => r.key === d.rowKey)
+    const vanishes = src && src.items.length === 1
+    const rest = rows.filter((r) => !(vanishes && r.key === d.rowKey))
+    let at = rest.findIndex((r) => p.y < r.y + r.h / 2)
+    if (at < 0) at = rest.length
+    return {kind: 'new', at}
+  }
+  const startDrag = (e: React.PointerEvent, kind: 'row' | 'item', rowKey: string, itemKey: string) => {
+    if (!live) return
+    ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+    const d: Drag = {kind, rowKey, itemKey, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null}
+    dragRef.current = d
+  }
+  const moveDrag = (e: React.PointerEvent) => {
+    const d = dragRef.current
+    if (!d) return
+    const dx = (e.clientX - d.sx) / scale
+    const dy = (e.clientY - d.sy) / scale
+    if (!d.moved && Math.hypot(dx, dy) < 4) return
+    const next: Drag = {...d, dx, dy, moved: true, drop: dropFor(d, toPage(e))}
+    dragRef.current = next
+    setDrag(next)
+    setHover(null); setAsking(null); setEditing(null)
+  }
+  const endDrag = (e: React.PointerEvent, r: RowBox, it: RowItem) => {
+    const d = dragRef.current
+    dragRef.current = null
+    setDrag(null)
+    ;(e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId)
+    if (!d) return
+    if (!d.moved) {
+      const same = pick && pick.rowKey === r.key && pick.itemKey === it.key
+      const paraEl = (e.target as HTMLElement).closest?.('[data-para]') as HTMLElement | null
+      if (same && it.kind === 'text' && paraEl && paraEl.dataset.plain === 'true') {
+        setEditing({rowKey: r.key, itemKey: it.key, para: paraEl.dataset.para!})
+        return
+      }
+      pickItem(r, it)
+      return
+    }
+    const drop = d.drop
+    if (!api || !drop) return
+    setPicked({rowKey: d.rowKey, itemKey: d.itemKey})
+    if (d.kind === 'row') api.onMoveRow(d.rowKey, (drop as any).at)
+    else if (drop.kind === 'row') api.onMoveItem(d.rowKey, d.itemKey, drop.rowKey, drop.index)
+    else api.onMoveItemToNewRow(d.rowKey, d.itemKey, drop.at)
+  }
+  const askFile = (rowKey: string, itemKey: string) => { fileFor.current = {rowKey, itemKey}; fileEl.current?.click() }
+
+  const face = (r: RowBox, it: RowItem, sec: any): ReactNode => {
+    const item = itemOf(sec, it.key)
+    if (it.kind === 'text') {
+      const paras = paragraphs(r.kind === 'text' ? sec.body : item?.body)
+      const inRow = r.kind === 'pictures'
+      return (
+        <div style={{width: '100%', height: '100%', overflow: 'hidden', background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: `400 ${inRow ? 18 : 16}px/${inRow ? 28 : 24}px "Gothic A1", sans-serif`}}>
+          {r.kind === 'text' && sec.heading ? <div style={{font: '700 28px/48px "Inter Tight", sans-serif'}}>{sec.heading}</div> : null}
+          {paras.map((p) => {
+            const on = editing && editing.rowKey === r.key && editing.itemKey === it.key && editing.para === p.key
+            return (
+              <p key={p.key} data-para={p.key} data-plain={p.plain} contentEditable={on || undefined} suppressContentEditableWarning
+                onPointerDown={on ? (e) => e.stopPropagation() : undefined}
+                ref={on ? (el) => { if (el && document.activeElement !== el) { el.focus() } } : undefined}
+                onBlur={on ? (e) => { const text = (e.currentTarget.textContent ?? ''); setEditing(null); if (text !== p.text) api?.onType(r.key, r.kind === 'text' ? null : it.key, p.key, text) } : undefined}
+                onKeyDown={on ? (e) => { if (e.key === 'Escape') (e.currentTarget as HTMLElement).blur() } : undefined}
+                style={{margin: 0, minHeight: 24, outline: on ? `3px solid ${NAVY}` : undefined, cursor: p.plain ? 'text' : 'default', whiteSpace: 'pre-wrap'}}>{p.text}</p>
+            )
+          })}
+        </div>
+      )
+    }
+    const ref = it.kind === 'image' ? item?.image?.asset?._ref : item?.videoPoster?.asset?._ref
+    const src = r.kind === 'pictures' ? cdnSrc(ref, projectId, dataset) : null
+    if (src) return <img src={src} alt="" draggable={false} style={{display: 'block', width: '100%', height: '100%', objectFit: 'cover'}} />
+    const label = r.kind === 'block' ? blockName(r.type) : it.kind === 'video' ? 'Video' : 'Image'
+    const slot = r.kind === 'pictures' && it.kind === 'image'
+    return (
+      <div data-empty-slot={slot || undefined} style={{width: '100%', height: '100%', background: BASE_BLUE, color: NAVY, font: '700 14px "Inter Tight", sans-serif', padding: '10px 12px', boxSizing: 'border-box'}}>
+        {slot && api ? <button type="button" data-slot-image onPointerDown={(e) => e.stopPropagation()} onClick={() => askFile(r.key, it.key)} style={{height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: 0, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Image</button> : label}
+      </div>
+    )
+  }
+
+  const pageStyle: CSSProperties = {position: 'absolute', left: 0, top: 0, width, height: pageH, overflow: 'hidden', background: '#fff', transform: `scale(${scale})`, transformOrigin: '0 0'}
+  const shownHint = asking ?? hover
+  const barTop = pickedItem && pickedRow ? Math.max(4, pickedRow.y + padOf(pickedRow) - 48 - (pickedRow.panel !== 'none' ? 0 : 0)) : 0
+  const dropRow = drag?.drop && drag.drop.kind === 'row' ? rowOf(drag.drop.rowKey) : null
+
+  const barBtn: CSSProperties = {height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: 0, borderRight: `1px solid ${GRID_BLUE}`, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', whiteSpace: 'nowrap', cursor: 'pointer'}
+
+  return (
+    <div ref={scroller} data-canvas style={{position: 'absolute', inset: 0, overflowX: 'hidden', overflowY: 'auto', background: '#f4f4f4'}} onPointerDown={(e) => { if (e.target === e.currentTarget && live) clearAll() }}>
+      <input ref={fileEl} data-file type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; const t = fileFor.current; e.target.value = ''; if (f && t) api?.onFile(t.rowKey, t.itemKey, f) }} />
+      <div data-page-wrap style={{position: 'relative', width: width * scale, height: pageH * scale, margin: '24px auto 96px', background: '#fff', outline: `1px solid ${INK}`}}>
+        <div ref={pageEl} data-page style={pageStyle}>
+          {gridOn && (
+            <>
+              <div data-baseline style={{position: 'absolute', left: 0, top: 0, width, height: pageH, zIndex: 0, backgroundImage: `repeating-linear-gradient(to bottom, ${BASE_BLUE} 0px, ${BASE_BLUE} 1px, #ffffff 1px, #ffffff 8px)`, pointerEvents: 'none'}} />
+              {cols.map((x) => <div key={x} data-grid-column style={{position: 'absolute', top: 0, left: x, width: 1, height: pageH, zIndex: 0, background: GRID_BLUE, pointerEvents: 'none'}} />)}
+            </>
+          )}
+          {live && <div data-page-bg onPointerMove={bgMove} onPointerLeave={() => setHover(null)} onClick={bgClick} style={{position: 'absolute', left: 0, top: 0, width, height: pageH, zIndex: 1, background: 'none'}} />}
+          {rows.map((r) => {
+            const sec = secOf(r.key)
+            const pad = padOf(r)
+            return (
+              <div key={r.key} data-row={r.key} data-kind={r.kind} data-edge={r.edge || undefined} data-panel={r.panel} style={{position: 'absolute', left: 0, top: r.y, width, height: r.h, zIndex: 1, pointerEvents: 'none'}}>
+                {r.panel !== 'none' && <div data-panel-band style={{position: 'absolute', left: r.edge ? 0 : left, top: 0, width: r.edge ? width : room, height: r.h, background: r.panel === 'dark' ? INK : '#f4f4f4'}} />}
+                {r.items.map((it) => {
+                  const dragging = drag?.moved && drag.kind === 'item' && drag.itemKey === it.key
+                  const rowDrag = drag?.moved && drag.kind === 'row' && drag.rowKey === r.key
+                  const dx = dragging || rowDrag ? drag!.dx : 0
+                  const dy = dragging || rowDrag ? drag!.dy : 0
+                  return (
+                    <div key={it.key} data-item={it.key} data-kind={it.kind}
+                      onPointerDown={(e) => { if (!live) return; if (it.kind === 'image' || it.kind === 'video') startDrag(e, 'item', r.key, it.key); else dragRef.current = {kind: 'item', rowKey: r.key, itemKey: it.key, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null} }}
+                      onPointerMove={(e) => { if (it.kind === 'image' || it.kind === 'video') moveDrag(e) }}
+                      onPointerUp={(e) => { if (live) endDrag(e, r, it) }}
+                      onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
+                      onDragOver={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => e.preventDefault() : undefined}
+                      onDrop={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) api.onFile(r.key, it.key, f) } : undefined}
+                      style={{position: 'absolute', left: it.x, top: pad, width: it.w, height: it.h, zIndex: dragging || rowDrag ? 60 : 2, overflow: 'hidden', pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && (it.kind === 'image' || it.kind === 'video') ? 'grab' : undefined, touchAction: 'none'}}>
+                      {face(r, it, sec)}
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })}
+
+          {/* Add to the row: strips in the margin beside rows with a picture and fewer than 4 items, never Edge to edge */}
+          {live && !drag && rows.filter((r) => r.kind === 'pictures' && !r.edge && r.items.length < 4 && r.items.some((i) => i.kind !== 'text')).flatMap((r) =>
+            (['start', 'end'] as const).map((end) => (
+              <button key={`${r.key}-${end}`} type="button" data-add-to-row={`${r.key}:${end}`} aria-label="Add to the row" onClick={() => api!.onAddToRow(r.key, end)}
+                style={{position: 'absolute', left: end === 'start' ? 4 : width - 4 - STRIP, top: r.y + padOf(r), width: STRIP, height: r.h - 2 * padOf(r), zIndex: 20, margin: 0, padding: 0, border: 0, borderRadius: 0, background: '#e6e6e6', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', cursor: 'pointer'}}>
+                <span style={{display: r.h < 160 ? 'none' : 'block', writingMode: 'vertical-rl', transform: end === 'start' ? 'rotate(180deg)' : undefined, background: BASE_BLUE, color: NAVY, padding: '8px 3px', font: '700 13px "Inter Tight", sans-serif', whiteSpace: 'nowrap'}}>Add to the row</span>
+              </button>
+            )))}
+
+          {live && shownHint && !drag && !asking && <div data-place-here style={{position: 'absolute', left: shownHint.x, top: shownHint.y, width: shownHint.w, height: shownHint.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${GRID_BLUE}`, pointerEvents: 'none'}}><span style={{position: 'absolute', left: 8, top: 8, background: BASE_BLUE, color: NAVY, padding: '4px 8px', font: '700 13px "Inter Tight", sans-serif'}}>Place here</span></div>}
+          {live && asking && <div data-place-here style={{position: 'absolute', left: asking.x, top: asking.y, width: asking.w, height: asking.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${GRID_BLUE}`, pointerEvents: 'none'}} />}
+          {live && asking && <Chooser x={asking.x + 12} y={asking.y + 12} onCancel={() => setAsking(null)} onChoose={(k) => { const at = asking.at; setAsking(null); api!.onPlace(at, k) }} />}
+
+          {/* the pick: navy outline, its left strip to move a row, Change image, and the bar above it */}
+          {live && pickedItem && pickedRow && (
+            <>
+              {!drag?.moved && <div data-pick style={{position: 'absolute', left: pickedItem.x, top: pickedRow.y + padOf(pickedRow), width: pickedItem.w, height: pickedItem.h, boxSizing: 'border-box', border: `3px solid ${NAVY}`, zIndex: 6, pointerEvents: 'none'}} />}
+              <div data-row-handle title="Move" onPointerDown={(e) => startDrag(e, 'row', pickedRow.key, pickedItem.key)} onPointerMove={moveDrag} onPointerUp={(e) => endDrag(e, pickedRow, pickedItem)} onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
+                style={{position: 'absolute', left: pickedItem.x, top: pickedRow.y + padOf(pickedRow), width: HANDLE, height: pickedItem.h, background: NAVY, zIndex: 7, cursor: 'grab', touchAction: 'none'}} />
+              {!drag?.moved && pickedItem.kind === 'image' && pickedRow.kind === 'pictures' && (
+                <button type="button" data-change-image onClick={() => askFile(pickedRow.key, pickedItem.key)} style={{position: 'absolute', left: pickedItem.x + HANDLE + 12, top: pickedRow.y + padOf(pickedRow) + pickedItem.h - 52, zIndex: 8, height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: '2px solid #fff', borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Change image</button>
+              )}
+              {!drag?.moved && <div data-bar onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', left: Math.max(4, Math.min(pickedItem.x, width - 420)), top: barTop, zIndex: 70, display: 'flex', alignItems: 'center', background: NAVY, height: 40, border: `2px solid ${NAVY}`, boxSizing: 'content-box'}}>
+                {pickedRow.kind === 'pictures' ? (
+                  <>
+                    <button type="button" data-bar-edge aria-pressed={pickedRow.edge} style={pickedRow.edge ? {...barBtn, background: '#fff', color: NAVY} : barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'edgeToEdge', !pickedRow.edge)}>Edge to edge</button>
+                    <button type="button" data-bar-panel style={barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'panel', PANELS[(PANELS.indexOf(pickedRow.panel) + 1) % 3])}>Panel {pickedRow.panel[0].toUpperCase() + pickedRow.panel.slice(1)}</button>
+                  </>
+                ) : pickedRow.kind === 'block' ? (
+                  <button type="button" data-bar-edit style={barBtn} onClick={() => api!.onEditBlock(pickedRow.key)}>Edit</button>
+                ) : null}
+                <button type="button" data-bar-remove style={{...barBtn, borderRight: 0}} onClick={() => { api!.onRemove(pickedRow.key, pickedRow.kind === 'pictures' ? pickedItem.key : null); setPicked(null) }}>Remove</button>
+              </div>}
+            </>
+          )}
+
+          {/* while dragging: where it would land */}
+          {drag?.moved && dropRow && <div data-drop-row style={{position: 'absolute', left: 0, top: dropRow.y, width, height: dropRow.h, boxSizing: 'border-box', border: `3px solid ${NAVY}`, zIndex: 55, pointerEvents: 'none'}} />}
+          {drag?.moved && drag.drop?.kind === 'new' && <div data-drop-line style={{position: 'absolute', left, width: room, height: 4, top: dropLineY(rows, drag), background: NAVY, zIndex: 55, pointerEvents: 'none'}} />}
+        </div>
+        {zoomOut && api && <button type="button" data-zoom-back aria-label="Zoom back in here" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); api.onZoomIn((e.clientY - b.top) / scale, scroller.current) }} style={{position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 90, margin: 0, padding: 0, border: 0, background: 'none', cursor: 'zoom-in'}} />}
+      </div>
+    </div>
+  )
+}
+
+/* The line a dragged row or picture would land on: between the rows it would sit between. */
+function dropLineY(rows: RowBox[], d: Drag): number {
+  const drop = d.drop as {kind: 'new'; at: number}
+  const rest = rows.filter((r) => !(d.kind === 'row' ? r.key === d.rowKey : r.key === d.rowKey && r.items.length === 1))
+  const at = Math.min(drop.at, rest.length)
+  if (at >= rest.length) return rest.length ? rest[rest.length - 1].y + rest[rest.length - 1].h + 22 : TOP
+  return rest[at].y - 26
+}

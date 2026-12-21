@@ -38,18 +38,20 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     {name: 'layouts', title: 'Layouts'},
     {name: 'mystery', title: 'Mystery'},
     {name: 'structure', title: 'Structure'},
+    {name: 'pages', title: 'Pages'},
   ]
   const before = JSON.stringify(input)
   const out = arrangeTools(input, 145)
   const names = out.map((t) => t.name)
 
-  check('TOOL_ORDER is the agreed five', same(TOOL_ORDER, ['structure', 'rooms', 'presentation', 'alt-text', 'bulk-sketches']))
+  check('TOOL_ORDER is the agreed six', same(TOOL_ORDER, ['structure', 'pages', 'rooms', 'presentation', 'alt-text', 'bulk-sketches']))
   check('vision, fonts and layouts are dropped', !names.includes('vision') && !names.includes('fonts') && !names.includes('layouts'), names.join(', '))
   check(
     'known tools in TOOL_ORDER, unknown ones after',
-    same(names, ['structure', 'presentation', 'alt-text', 'bulk-sketches', 'mystery']),
+    same(names, ['structure', 'pages', 'presentation', 'alt-text', 'bulk-sketches', 'mystery']),
     names.join(', '),
   )
+  check('pages is second and called Pages', names[1] === 'pages' && out[1].title === 'Pages', names.join(', '))
   const title = (n, list = out) => list.find((t) => t.name === n)?.title
   check('presentation is called Click to edit', title('presentation') === 'Click to edit')
   check('bulk sketch is called Sketches', title('bulk-sketches') === 'Sketches')

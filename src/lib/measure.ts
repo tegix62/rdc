@@ -68,11 +68,22 @@ const PLATE_FIT = vh(76);
   same three values into the style attribute. Two plates get a taller ceiling
   than three, having half the row each rather than a third.
 */
-const rowMax = (count: number): number => {
-  if (count < 2) return Math.min(vh(74), 48 * REM);
-  if (count === 2) return Math.min(vh(68), 44 * REM);
-  return Math.min(vh(62), 40 * REM);
+const rowMax = (count: number, height = REFERENCE.height): number => {
+  const h = (n: number) => (height * n) / 100;
+  if (count < 2) return Math.min(h(74), 48 * REM);
+  if (count === 2) return Math.min(h(68), 44 * REM);
+  return Math.min(h(62), 40 * REM);
 };
+
+/*
+  The same rules at another window, for Studio's Pages tool (src/lib/builder/rows.ts), which draws a page at the width
+  its canvas has. Same numbers, same arithmetic; only the window changes. Nothing on the site reads these.
+*/
+export const rowMaxAt = rowMax;
+export const plateFitAt = (height: number): number => (height * 76) / 100;
+export const roomAt = (width: number): number => Math.min(width - 2 * SPACE_4, 100 * REM);
+export const GAP = SPACE_3;
+export const PANEL_PAD = SPACE_4;
 
 export interface Fill {
   /** How wide the block comes out, in CSS pixels at the reference viewport. */

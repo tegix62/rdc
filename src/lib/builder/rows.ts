@@ -1,0 +1,152 @@
+/*
+  A PAGE AS ROWS, at the site's sizes (Pages builder, part 1). Only Studio uses this; the site does not.
+
+  `pageRows(sections, width, viewport)` gives each section a box and each item in it a box, in whole pixels, as the
+  site would draw them in a window of that size. Media rows use the site's own arithmetic (src/lib/measure.ts: the
+  row ceilings and the plate height, at this window instead of the 1512x900 reference); nothing is copied from it.
+
+  `width` is the window's width (the page in the tool is a window): the measure is roomAt(width) and an Edge to edge
+  row runs the whole of `width`. `viewport` is that window's size, which decides the height ceilings (vh).
+*/
+import {GAP, PANEL_PAD, plateFitAt, roomAt, rowFill, rowMaxAt} from '../measure'
+import {textItemAspect, TEXT_ITEM} from '../rowText'
+import {gatherLayout} from '../gather'
+
+export interface RowItem {key: string; x: number; w: number; h: number; kind: 'image' | 'video' | 'text'}
+export interface RowBox {
+  key: string
+  kind: 'pictures' | 'text' | 'block'
+  type: string
+  y: number
+  h: number
+  edge: boolean
+  panel: 'none' | 'light' | 'dark'
+  items: RowItem[]
+}
+
+/* Between one row and the next: the site's --space-5. */
+export const ROW_GAP = 48
+/* The page starts this far down, as the mockup does. */
+export const TOP = 48
+const TEXT_MAX = 672 // .work-section--text: max-width 42rem
+const TEXT_PX = 16
+const TEXT_LH = 24
+const ROW_TEXT_PX = 18
+const ROW_TEXT_LH = 28
+
+const ASSET = /^image-[A-Za-z0-9]+-(\d+)x(\d+)-[a-z0-9]+$/
+
+/** width / height of a picture from its asset reference, or null. */
+function refAspect(ref: unknown): number | null {
+  const m = typeof ref === 'string' ? ASSET.exec(ref) : null
+  return m && +m[2] > 0 ? +m[1] / +m[2] : null
+}
+
+function itemKind(it: any): 'image' | 'video' | 'text' {
+  return it?._type === TEXT_ITEM ? 'text' : it?._type === 'mediaVideo' ? 'video' : 'image'
+}
+
+/* A picture's shape from its asset; a video's from its poster; else 16:9 (the shape a video has). */
+function itemAspect(it: any): number | null {
+  if (it?._type === TEXT_ITEM) return null
+  if (it?._type === 'mediaVideo') return refAspect(it.videoPoster?.asset?._ref) ?? 16 / 9
+  return refAspect(it?.image?.asset?._ref) ?? 4 / 5
+}
+
+const plainText = (body: unknown): string =>
+  (Array.isArray(body) ? body : []).map((b: any) => (Array.isArray(b?.children) ? b.children.map((c: any) => (typeof c?.text === 'string' ? c.text : '')).join('') : '')).join('\n')
+
+/* Lines that words take in a column of this width: a greedy wrap at half the type size per letter. */
+export function textHeight(text: string, width: number, px = TEXT_PX, lh = TEXT_LH): number {
+  const per = Math.max(2, Math.floor(width / (px * 0.5)))
+  let lines = 0
+  for (const para of text.split('\n')) {
+    let cur = 0
+    let l = 1
+    for (const w of para.split(' ')) {
+      if (cur === 0) cur = w.length
+      else if (cur + 1 + w.length <= per) cur += 1 + w.length
+      else { l++; cur = w.length }
+    }
+    lines += l
+  }
+  return Math.max(1, lines) * lh
+}
+
+const setting = (v: unknown): string => (typeof v === 'string' ? v : (v as any)?.value ?? '')
+
+function mediaRow(sec: any, width: number, viewport: {width: number; height: number}): Omit<RowBox, 'y'> {
+  const items: any[] = (Array.isArray(sec.items) ? sec.items : []).filter((i: any) => i && typeof i._type === 'string')
+  const n = items.length
+  const edge = sec.edgeToEdge === true
+  const panelSet = setting(sec.panel)
+  const panel: RowBox['panel'] = panelSet === 'light' || panelSet === 'dark' ? panelSet : 'none'
+  const pad = panel === 'none' ? 0 : PANEL_PAD
+  const room = edge ? width : roomAt(width)
+  const inner = panel === 'none' ? room : room - 2 * pad
+  /* The shapes: a picture's or video's own; a text item takes the average of the rest (src/lib/rowText.ts). */
+  const known = items.map(itemAspect).filter((a): a is number => a !== null)
+  const avg = textItemAspect(known)
+  const ratios = items.map((i) => itemAspect(i) ?? avg)
+  const ceiling = n <= 1 ? plateFitAt(viewport.height) : rowMaxAt(n, viewport.height)
+  const fill = rowFill(ratios, ceiling, GAP, inner)
+  const gaps = Math.max(0, n - 1) * GAP
+  const sum = ratios.reduce((a, b) => a + b, 0)
+  const k = sum > 0 ? Math.floor((fill.width - gaps) / sum) : 0
+  const widths = ratios.map((r) => Math.round(r * k))
+  const total = widths.reduce((a, b) => a + b, 0) + gaps
+  let x = Math.round((width - total) / 2)
+  const out: RowItem[] = items.map((it, i) => {
+    const box = {key: String(it._key ?? i), x, w: widths[i], h: k, kind: itemKind(it)}
+    x += widths[i] + GAP
+    return box
+  })
+  /* Words that outgrow their slot make the row taller (08-media.css). */
+  let h = k
+  items.forEach((it, i) => {
+    if (it._type === TEXT_ITEM) h = Math.max(h, textHeight(plainText(it.body), widths[i], ROW_TEXT_PX, ROW_TEXT_LH))
+  })
+  if (n === 0) h = 160
+  out.forEach((o) => { o.h = h })
+  return {key: String(sec._key), kind: 'pictures', type: sec._type, h: h + 2 * pad, edge, panel, items: out.map((o) => ({...o, h: h}))}
+}
+
+function box(sec: any, width: number, viewport: {width: number; height: number}): Omit<RowBox, 'y'> {
+  const key = String(sec._key)
+  const none = {edge: false, panel: 'none' as const}
+  const room = roomAt(width)
+  if (sec._type === 'mediaRowSection') return mediaRow(sec, width, viewport)
+  if (sec._type === 'textSection') {
+    const w = Math.min(TEXT_MAX, room)
+    const head = sec.heading ? 48 : 0
+    const h = head + textHeight(plainText(sec.body), w)
+    return {key, kind: 'text', type: sec._type, h, ...none, items: [{key, x: Math.round((width - w) / 2), w, h, kind: 'text'}]}
+  }
+  const x = Math.round((width - room) / 2)
+  if (sec._type === 'gridSection') {
+    // Mosaic: one window tall (no other rule).
+    return {key, kind: 'block', type: sec._type, h: viewport.height, ...none, items: [{key, x, w: room, h: viewport.height, kind: 'image'}]}
+  }
+  if (sec._type === 'gatherSection') {
+    const pieces = (Array.isArray(sec.pieces) ? sec.pieces : []).map((p: any, i: number) => ({id: String(p?._key ?? i), aspect: itemAspect(p?.image ? p : {image: p?.image ?? p}) ?? 1, kind: 'other' as const}))
+    const h = pieces.length ? Math.round(gatherLayout(pieces, {width: room, phone: false, viewportH: viewport.height}).height) : Math.round(room / 3)
+    return {key, kind: 'block', type: sec._type, h, ...none, items: [{key, x, w: room, h, kind: 'image'}]}
+  }
+  // Every other block (stat callout, achievements, icon tray, video hero): the site gives no height that does not
+  // depend on its words, so it is drawn 3:2 of the measure.
+  const h = Math.round(room / 1.5)
+  return {key, kind: 'block', type: sec._type, h, ...none, items: [{key, x, w: room, h, kind: 'image'}]}
+}
+
+/** Each section as a box, tops in whole pixels, one below the next. Items sit inside the box (a Panel's padding is above them). */
+export function pageRows(sections: unknown[], width: number, viewport: {width: number; height: number}): RowBox[] {
+  const list = (Array.isArray(sections) ? sections : []).filter((s: any) => s && typeof s._type === 'string' && s._key)
+  let y = TOP
+  return list.map((sec: any) => {
+    const b = box(sec, width, viewport)
+    const h = Math.ceil(b.h)
+    const out: RowBox = {...b, y, h}
+    y += h + ROW_GAP
+    return out
+  })
+}

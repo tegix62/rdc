@@ -1,0 +1,362 @@
+/*
+  The Pages tool (studio/tools/PagesTool.tsx), mounted in a browser with a stubbed Sanity that keeps an in-memory
+  dataset and counts every transaction. Opening writes nothing; each change is one transaction on the draft.
+  Usage: node scripts/test-pages-tool.mjs
+*/
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {mkdir, readFile} from 'node:fs/promises'
+import {build} from 'esbuild'
+import {chromium} from 'playwright'
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+let failures = 0
+const check = (name, ok, detail = '') => {
+  if (!ok) failures++
+  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
+}
+const outdir = path.join(root, 'node_modules', '.cache', 'pages-tool')
+await mkdir(outdir, {recursive: true})
+
+const stub = {
+  name: 'sanity-stub',
+  setup(b) {
+    b.onResolve({filter: /^sanity$/}, () => ({path: 'sanity', namespace: 'stub'}))
+    b.onResolve({filter: /^sanity\/structure$/}, () => ({path: 'structure', namespace: 'stub'}))
+    b.onResolve({filter: /^sanity\/router$/}, () => ({path: 'router', namespace: 'stub'}))
+    b.onLoad({filter: /.*/, namespace: 'stub'}, (a) => a.path === 'structure' ? ({
+      contents: `export const usePaneRouter = () => ({params: {}, setParams: () => {}})`, loader: 'js',
+    }) : a.path === 'router' ? ({
+      contents: `export const route = {create: (p) => ({path: p})}
+export const useRouter = () => ({state: window.__route ?? {}, navigate: (s) => { window.__route = s; window.__rerender?.() }, navigateIntent: (name, params) => { (window.__intents ||= []).push([name, params]) }})`, loader: 'js',
+    }) : ({
+      contents: `
+const docs = () => (window.__docs ||= {})
+const clone = (o) => JSON.parse(JSON.stringify(o))
+const client = {
+  config: () => ({projectId: 'p', dataset: 'd'}),
+  fetch: async (q, params) => {
+    if (/_id in \\[\\$d, \\$p\\]/.test(q)) return [docs()[params.d], docs()[params.p]].filter(Boolean).map(clone)
+    if (/_type == "page"/.test(q)) return Object.values(docs()).map((d) => ({_id: d._id, _type: d._type, title: d.title, slug: d.slug?.current, orderRank: d.orderRank}))
+    return []
+  },
+  listen: () => ({subscribe: () => ({unsubscribe() {}})}),
+  assets: {upload: async (kind, file) => { (window.__uploads ||= []).push([kind, file.name]); return {_id: 'image-new123-800x1000-jpg'} }},
+  transaction: () => {
+    const ops = []
+    const t = {
+      createIfNotExists: (d) => { ops.push(['create', d._id]); if (!docs()[d._id]) docs()[d._id] = clone(d); return t },
+      patch: (id, fn) => { const p = {set: (o) => { Object.assign(docs()[id], clone(o)); ops.push(['set', Object.keys(o)]); return p }, unset: (ks) => { ks.forEach((k) => delete docs()[id][k]); ops.push(['unset', ks]); return p }}; fn(p); return t },
+      publish: () => t,
+      commit: async () => { (window.__tx ||= []).push(ops); return {} },
+    }
+    return t
+  },
+}
+export const useClient = () => client
+export const useDocumentOperation = (id, type) => ({patch: {disabled: false, execute: () => {}}, publish: {disabled: false, execute: () => { (window.__publishes ||= []).push([id, type]) }}})`,
+      loader: 'js',
+    }))
+  },
+}
+const outfile = path.join(outdir, 'tool.js')
+await build({
+  stdin: {
+    contents: `import {createRoot} from 'react-dom/client'; import {createElement} from 'react'; import {pagesTool} from '${root}/studio/tools/PagesTool.tsx'
+const root = createRoot(document.getElementById('app'))
+window.__rerender = () => root.render(createElement(pagesTool.component, {tool: pagesTool}))
+window.__rerender()`,
+    resolveDir: root, loader: 'tsx',
+  },
+  outfile, bundle: true, format: 'iife', platform: 'browser', logLevel: 'error', plugins: [stub],
+  alias: {react: path.join(root, 'studio/node_modules/react'), 'react-dom': path.join(root, 'studio/node_modules/react-dom')}, define: {'process.env.NODE_ENV': '"development"'},
+})
+const bundle = await readFile(outfile, 'utf8')
+
+const blk = (key, text, marks = [], markDefs = []) => ({_type: 'block', _key: key, style: 'normal', markDefs, children: [{_type: 'span', _key: key + 's', text, marks}]})
+const asset = (n, w = 800, h = 1000) => ({_type: 'image', asset: {_type: 'reference', _ref: `image-${n}abc-${w}x${h}-jpg`}})
+const pics = (k, n, w, h) => Array.from({length: n}, (_, i) => ({_type: 'mediaImage', _key: `${k}i${i}`, image: asset(`${k}${i}`, w, h)}))
+const sectionsFixture = () => [
+  {_type: 'textSection', _key: 'tx', body: [blk('p1', 'First words here'), blk('p2', 'Bold words', ['strong'])]},
+  {_type: 'mediaRowSection', _key: 'r1', items: pics('r1', 2, 1200, 800)},
+  {_type: 'mediaRowSection', _key: 'r3', items: pics('r3', 3, 800, 1000)},
+  {_type: 'mediaRowSection', _key: 'r4', items: pics('r4', 4, 800, 1000)},
+  {_type: 'statCalloutSection', _key: 'st'},
+]
+
+const browser = await chromium.launch()
+const page = await browser.newPage({viewport: {width: 1440, height: 3600}})
+const errors = []
+page.on('pageerror', (e) => errors.push(String(e)))
+page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
+await page.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#8fa5e6"/></svg>'}))
+await page.setContent('<body style="margin:0"><div id=app style="height:3600px"></div>')
+await page.evaluate((s) => {
+  window.__docs = {
+    cs1: {_id: 'cs1', _type: 'caseStudy', pageType: 'Case Study', title: 'Chateau Seven', slug: {_type: 'slug', current: 'chateau-seven'}, sections: s, orderRank: 'a'},
+    cs3: {_id: 'cs3', _type: 'caseStudy', pageType: 'Case Study', title: 'Dealt', slug: {_type: 'slug', current: 'dealt'}, layoutSpec: '{"v":1}', sections: [{_type: 'textSection', _key: 'dx', body: []}], orderRank: 'c'},
+    cs2: {_id: 'cs2', _type: 'caseStudy', pageType: 'Case Study', title: 'Two Point Oh', sections: [], orderRank: 'b'},
+    pg1: {_id: 'pg1', _type: 'page', title: 'About', slug: {current: 'about'}, sections: []},
+    home: {_id: 'home', _type: 'page', title: 'Home', slug: {current: 'home'}, sections: []},
+    'pg1-empty': {_id: 'pg1-empty', _type: 'page', title: 'Blank', slug: {current: 'blank'}},
+  }
+  window.__route = {docId: 'cs1'}
+}, sectionsFixture())
+await page.addScriptTag({content: bundle})
+const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+const settle = async (ms = 60) => { await frame(); await page.waitForTimeout(ms); await frame() }
+const tx = () => page.evaluate(() => (window.__tx ?? []).length)
+const draft = () => page.evaluate(() => window.__docs['drafts.cs1'] ?? null)
+const secs = async () => ((await draft())?.sections ?? []).map((s) => s._key)
+const row = (k) => page.locator(`[data-row="${k}"]`)
+const box = async (loc) => { const b = await loc.first().boundingBox(); if (!b) throw new Error('no box for ' + loc); return b }
+const keys = (list) => list.join()
+
+await page.waitForSelector('[data-page]')
+await page.waitForSelector('[data-row="r1"]')
+await settle(200)
+
+/* opening writes nothing; the list is there */
+check('opening writes nothing', (await tx()) === 0 && (await draft()) === null)
+check('the list has Home, Work and Pages headings', (await page.locator('[data-page-list]').innerText()).includes('Home') && (await page.locator('[data-page-list]').innerText()).includes('Work') && (await page.locator('[data-page-list]').innerText()).includes('Pages'))
+check('case studies in their order (orderRank)', (await page.locator('[data-page-entry]').allInnerTexts()).join('|') === 'Home|Chateau Seven|Two Point Oh|Dealt|About|Blank', (await page.locator('[data-page-entry]').allInnerTexts()).join('|'))
+check('the open one is navy with white text', await page.locator('[data-page-entry="cs1"]').evaluate((e) => getComputedStyle(e).backgroundColor === 'rgb(0, 40, 133)' && getComputedStyle(e).color === 'rgb(255, 255, 255)'))
+check('six rows drawn as rows', (await page.locator('[data-row]').count()) === 5)
+check('the grid is behind the pieces', await page.evaluate(() => getComputedStyle(document.querySelector('[data-baseline]')).zIndex === '0' && !!document.querySelector('[data-grid-column]')))
+check('looking (moving over the page) writes nothing', await (async () => { const b = await box(row('r1').locator('[data-item]')); await page.mouse.move(b.x + 100, b.y - 20); await settle(); return (await tx()) === 0 })())
+
+/* Place here, then Image: one patch, a media row before r1 */
+{
+  const b = await box(row('r1').locator('[data-item]'))
+  await page.mouse.move(b.x + 100, b.y - 20); await settle()
+  check('Place here shows over empty space between rows', (await page.locator('[data-place-here]').count()) === 1 && (await page.locator('[data-place-here]').innerText()).includes('Place here'))
+  await page.mouse.click(b.x + 100, b.y - 20); await settle()
+  check('a click opens the chooser: Image, Text, the block words, Cancel', (await page.locator('[data-chooser]').count()) === 1 && (await page.locator('[data-chooser]').innerText()).replace(/\s+/g, ' ').includes('Image Text Video Mosaic Gather Stat callout Achievements Icon tray Video hero Cancel'))
+  await page.locator('[data-choose="image"]').click(); await settle()
+  const d = await draft()
+  check('Image: one patch, the draft made from the published copy', (await tx()) === 1 && d && d.title === 'Chateau Seven' && d.sections.length === 6 && d.sections[1]._type === 'mediaRowSection' && d.sections[1].items.length === 1)
+  check('the published copy is untouched', await page.evaluate(() => window.__docs.cs1.sections.length === 5))
+}
+/* Text at the bottom, a block word */
+{
+  await settle()
+  const last = await box(row('st'))
+  await page.mouse.move(last.x + 200, last.y + last.height + 40); await settle()
+  await page.mouse.click(last.x + 200, last.y + last.height + 40); await settle()
+  await page.locator('[data-choose="text"]').click(); await settle()
+  let d = await draft()
+  check('Text: a text section, one more patch', (await tx()) === 2 && d.sections.length === 7 && d.sections[6]._type === 'textSection')
+  const b = await box(row('r1').locator('[data-item]'))
+  await page.mouse.move(b.x + 100, b.y - 20); await settle()
+  await page.mouse.click(b.x + 100, b.y - 20); await settle()
+  await page.locator('[data-choose="mosaic"]').click(); await settle()
+  d = await draft()
+  check('a block word: that block, one more patch', (await tx()) === 3 && d.sections.length === 8 && d.sections.some((s) => s._type === 'gridSection'))
+}
+/* Add to the row; the fifth is refused */
+{
+  check('no Add to the row on a row with 4', (await page.locator('[data-add-to-row^="r4:"]').count()) === 0)
+  check('Add to the row on a row with room', (await page.locator('[data-add-to-row="r1:end"]').count()) === 1)
+  const before = await tx()
+  await page.locator('[data-add-to-row="r1:end"]').click(); await settle()
+  const d = await draft()
+  check('Add to the row: an item, one patch', (await tx()) === before + 1 && d.sections.find((s) => s._key === 'r1').items.length === 3)
+  check('an empty slot shows Image (the new one and the row placed earlier)', (await page.locator('[data-slot-image]').count()) === 2)
+  await page.locator('[data-slot-image]').last().click()
+  await page.setInputFiles('[data-file]', {name: 'new.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('xx')}); await settle(120)
+  const d2 = await draft()
+  check('a picture chosen for the slot is uploaded and set, one patch', (await tx()) === before + 2 && d2.sections.find((s) => s._key === 'r1').items[2].image.asset._ref === 'image-new123-800x1000-jpg' && (await page.evaluate(() => window.__uploads.length)) === 1)
+}
+/* pick: Edge to edge and Panel */
+{
+  let before = await tx()
+  await page.locator('[data-row="r3"] [data-item]').first().click(); await settle()
+  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ').includes('Edge to edge Panel None Remove'))
+  check('picking writes nothing', (await tx()) === before)
+  await page.locator('[data-bar-edge]').click(); await settle()
+  check('Edge to edge patches the row', (await tx()) === before + 1 && (await draft()).sections.find((s) => s._key === 'r3').edgeToEdge === true)
+  check('no Add to the row beside an Edge to edge row', (await page.locator('[data-add-to-row^="r3:"]').count()) === 0)
+  const edgeBox = await box(row('r3').locator('[data-item]').first())
+  check('an Edge to edge row reaches the left edge of the page far beyond the measure', edgeBox.x < (await box(page.locator('[data-page]'))).x + 60)
+  await page.locator('[data-bar-panel]').click(); await settle()
+  check('Panel cycles to Light, one patch', (await tx()) === before + 2 && (await draft()).sections.find((s) => s._key === 'r3').panel === 'light' && (await page.locator('[data-bar-panel]').innerText()).includes('Light'))
+  await page.locator('[data-bar-panel]').click(); await page.locator('[data-bar-panel]').click(); await settle()
+  check('Panel cycles Dark then None', (await draft()).sections.find((s) => s._key === 'r3').panel === 'none')
+  /* Remove */
+  before = await tx()
+  await page.locator('[data-row="r3"] [data-item]').nth(1).click(); await settle()
+  await page.locator('[data-bar-remove]').click(); await settle()
+  check('Remove: the picture goes, one patch', (await tx()) === before + 1 && (await draft()).sections.find((s) => s._key === 'r3').items.length === 2)
+  check('a click on empty space clears the pick', await (async () => { await page.locator('[data-row="r1"] [data-item]').first().click(); await settle(); const b = await box(page.locator('[data-page]')); await page.mouse.click(b.x + 10, b.y + b.height - 400); await settle(); return (await page.locator('[data-pick]').count()) === 0 })())
+  /* Edit on a block */
+  await page.locator('[data-row="st"] [data-item]').click(); await settle()
+  check('another block: Edit and Remove', (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ') === 'Edit Remove')
+  await page.locator('[data-bar-edit]').click(); await settle()
+  const intent = await page.evaluate(() => window.__intents?.[0])
+  check('Edit opens the document in Structure at that block', intent && intent[0] === 'edit' && intent[1].id === 'cs1' && intent[1].path === 'sections[_key=="st"]', JSON.stringify(intent))
+}
+/* type in place */
+{
+  const before = await tx()
+  const item = page.locator('[data-row="tx"] [data-item]')
+  await item.click(); await settle()
+  check('first click picks, does not edit', (await page.locator('[contenteditable]').count()) === 0)
+  await page.locator('[data-para="p1"]').click(); await settle()
+  check('a second click on a paragraph without marks edits it', (await page.locator('[data-para="p1"][contenteditable]').count()) === 1)
+  await page.keyboard.press('Control+A'); await page.keyboard.type('Typed words'); await page.locator('[data-page-wrap]').click({position: {x: 5, y: 5}}); await settle()
+  const d = await draft()
+  check('typing saves on blur, one patch', (await tx()) === before + 1 && d.sections.find((s) => s._key === 'tx').body[0].children[0].text === 'Typed words')
+  const keepMarks = d.sections.find((s) => s._key === 'tx').body[1]
+  check('the paragraph with a mark is untouched', keepMarks.children[0].marks.join() === 'strong')
+  await page.locator('[data-row="tx"] [data-item]').click(); await settle()
+  await page.locator('[data-para="p2"]').click(); await settle()
+  check('a paragraph with a mark is not typed in place', (await page.locator('[contenteditable]').count()) === 0)
+}
+/* dragging */
+{
+  await page.evaluate(() => window.scrollTo(0, 0))
+  const order = async () => keys(await secs())
+  const startOrder = await order()
+  await page.locator('[data-row="r1"] [data-item]').first().click(); await settle()
+  const h = await box(page.locator('[data-row-handle]'))
+  const top = await box(row('tx').locator('[data-item]'))
+  let before = await tx()
+  await page.mouse.move(h.x + 5, h.y + 20); await page.mouse.down(); await page.mouse.move(h.x + 5, top.y - 10, {steps: 8}); await settle()
+  check('dragging a row shows where it lands', (await page.locator('[data-drop-line]').count()) === 1)
+  await page.mouse.up(); await settle()
+  const after = await order()
+  check('dragging a row by its left strip moves it, one patch', (await tx()) === before + 1 && after !== startOrder && after.split(',').indexOf('r1') < after.split(',').indexOf('tx'), after)
+  /* a picture into a full row (r4) lands in a new row below it */
+  before = await tx()
+  const src = await box(page.locator('[data-row="r3"] [data-item]').first())
+  const full = await box(row('r4').locator('[data-item]').first())
+  await page.mouse.move(src.x + 20, src.y + 20); await page.mouse.down(); await page.mouse.move(full.x + 40, full.y + 40, {steps: 10})
+  check('over a full row it outlines the row', (await page.locator('[data-drop-row]').count()) === 1)
+  await page.mouse.up(); await settle()
+  let d = await draft()
+  const i4 = d.sections.findIndex((s) => s._key === 'r4')
+  check('a picture dropped on a full row lands in a new row below it, one patch', (await tx()) === before + 1 && d.sections[i4].items.length === 4 && d.sections[i4 + 1]._type === 'mediaRowSection' && d.sections[i4 + 1].items.length === 1 && d.sections[i4 + 1].items[0]._key === 'r3i0')
+  /* a picture into a row with room joins it */
+  before = await tx()
+  const s2 = await box(page.locator('[data-row="r3"] [data-item]').first())
+  const into = await box(row('r1').locator('[data-item]').first())
+  await page.mouse.move(s2.x + 20, s2.y + 20); await page.mouse.down(); await page.mouse.move(into.x + into.width - 10, into.y + 40, {steps: 10}); await page.mouse.up(); await settle()
+  d = await draft()
+  check('a picture dropped on a row with room joins it', (await tx()) === before + 1 && d.sections.find((s) => s._key === 'r1').items.length === 4)
+  /* to empty space: a new row there */
+  before = await tx()
+  const s3 = await box(page.locator('[data-row="r4"] [data-item]').first())
+  const stBox = await box(row('st').locator('[data-item]'))
+  await page.mouse.move(s3.x + 20, s3.y + 20); await page.mouse.down(); await page.mouse.move(stBox.x + 100, stBox.y + stBox.height + 30, {steps: 10}); await page.mouse.up(); await settle()
+  d = await draft()
+  check('a picture dropped on empty space becomes a row there, one patch', (await tx()) === before + 1 && d.sections.every((s) => s._type !== 'mediaRowSection' || s.items.length <= 4) && d.sections.filter((s) => s._type === 'mediaRowSection' && s.items.length === 1).length >= 2)
+}
+/* Undo */
+{
+  const before = await tx()
+  const prev = JSON.stringify((await draft()).sections)
+  await page.locator('[data-undo]').click(); await settle()
+  const d = await draft()
+  check('Undo steps back one change and writes it', (await tx()) === before + 1 && JSON.stringify(d.sections) !== prev)
+  await page.locator('[data-undo]').click(); await settle()
+  await page.locator('[data-undo]').click(); await settle()
+  check('Undo, undo, undo: three steps, three writes', (await tx()) === before + 3)
+}
+/* Zoom out and back */
+{
+  const before = await tx()
+  const fullH = (await box(page.locator('[data-page-wrap]'))).height
+  await page.locator('[data-zoom]').click(); await settle()
+  const small = (await box(page.locator('[data-page-wrap]'))).height
+  check('Zoom out draws the page smaller, still the whole page', small <= fullH && (await page.locator('[data-zoom-back]').count()) === 1)
+  await page.locator('[data-zoom-back]').click({position: {x: 100, y: 100}}); await settle(200)
+  check('a click zooms back in', (await page.locator('[data-zoom-back]').count()) === 0)
+  check('zooming writes nothing', (await tx()) === before)
+}
+/* the grids */
+{
+  const n = () => page.locator('[data-grid-column]').count()
+  await page.locator('[data-grid-choice="tufte"]').click(); await settle()
+  const tufte = await n()
+  await page.locator('[data-grid-choice="gerstner"]').click(); await settle()
+  const gerstner = await n()
+  check('Tufte draws more columns than Six than Gerstner', tufte === 13 && gerstner === 5, `${tufte} ${gerstner}`)
+  await page.locator('[data-grid-toggle]').click(); await settle()
+  check('Grid off hides the grid', (await n()) === 0)
+}
+/* a blank page opens and takes a first row */
+{
+  const before = await tx()
+  await page.evaluate(() => { window.__route = {docId: 'pg1-empty'}; window.__rerender() }); await settle(150)
+  check('a blank page opens (no sections) and writes nothing', (await tx()) === before && (await page.locator('[data-row]').count()) === 0)
+  await page.locator('[data-grid-toggle]').click()
+  const pg = await box(page.locator('[data-page]'))
+  await page.mouse.move(pg.x + 200, pg.y + 80); await settle()
+  await page.mouse.click(pg.x + 200, pg.y + 80); await settle()
+  await page.locator('[data-choose="image"]').click(); await settle()
+  const doc = await page.evaluate(() => window.__docs['drafts.pg1-empty'])
+  check('Place here on a blank page makes its first row', (await tx()) === before + 1 && doc.sections.length === 1)
+}
+/* Page settings, Publish, a dealt layout */
+{
+  const before = await tx()
+  await page.evaluate(() => { window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(150)
+  check('Page settings is closed until asked for', await page.locator('[data-page-settings]').evaluate((e) => getComputedStyle(e).visibility === 'hidden'))
+  await page.locator('[data-settings-open]').click(); await settle(250)
+  check('Page settings slides over the right 360px', await page.locator('[data-page-settings]').evaluate((e) => e.getBoundingClientRect().width === 360 && getComputedStyle(e).visibility === 'visible'))
+  check('Address starts as the page path', (await page.locator('[data-path]').innerText()) === '/work/chateau-seven')
+  const t0 = await tx()
+  await page.locator('[data-field="title"]').fill('New Name'); await page.locator('[data-field="address"]').focus(); await settle()
+  check('Address follows Title: one patch holds both', (await tx()) === t0 + 1 && (await draft()).title === 'New Name' && (await draft()).slug.current === 'new-name' && (await page.locator('[data-path]').innerText()) === '/work/new-name')
+  await page.locator('[data-field="address"]').fill('my-path'); await page.locator('[data-field="title"]').focus(); await settle()
+  check('editing Address writes the slug', (await draft()).slug.current === 'my-path' && (await tx()) === t0 + 2)
+  await page.locator('[data-field="title"]').fill('Third Name'); await page.locator('[data-field="description"]').focus(); await settle()
+  check('after Address was edited, Title no longer moves it', (await draft()).title === 'Third Name' && (await draft()).slug.current === 'my-path')
+  await page.locator('[data-field="description"]').fill('About this page'); await page.locator('[data-field="title"]').focus(); await settle()
+  check('Description writes seoDescription', (await draft()).seoDescription === 'About this page')
+  check('Page settings writes only title, slug, seoDescription', await page.evaluate(() => (window.__tx ?? []).flat().filter((o) => o[0] === 'set').every((o) => o[1].every((k) => ['sections', 'title', 'slug', 'seoDescription', 'layoutSpec'].includes(k)))))
+  await page.locator('[data-settings-close]').click(); await settle(250)
+  check('Close closes it', await page.locator('[data-page-settings]').evaluate((e) => getComputedStyle(e).visibility === 'hidden'))
+  /* Publish: off with no draft, then one publish of the draft */
+  await page.evaluate(() => { window.__route = {docId: 'cs2'}; window.__rerender() }); await settle(150)
+  check('Publish is off when there is no draft', await page.locator('[data-publish]').isDisabled())
+  await page.evaluate(() => { window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(150)
+  check('Publish is on when there is a draft', !(await page.locator('[data-publish]').isDisabled()))
+  const pubs = await page.evaluate(() => (window.__publishes ?? []).length)
+  await page.locator('[data-publish]').click(); await settle()
+  check('Publish sends one publish, of this document', (await page.evaluate(() => window.__publishes)).length === pubs + 1 && (await page.evaluate(() => window.__publishes.at(-1))).join() === 'cs1,caseStudy')
+  check('Publish writes nothing itself', (await tx()) === t0 + 4)
+  /* a dealt layout */
+  const bOpen = await tx()
+  await page.evaluate(() => { window.__route = {docId: 'cs3'}; window.__rerender() }); await settle(150)
+  check('opening a dealt page writes nothing', (await tx()) === bOpen)
+  check('a page with a dealt layout says so, and still draws its rows', (await page.locator('[data-dealt]').innerText()).includes('This page has a dealt layout') && (await page.locator('[data-row]').count()) === 1)
+  const b4 = await tx()
+  await page.locator('[data-use-rows]').click(); await settle()
+  check('Use the rows unsets layoutSpec, one patch', (await tx()) === b4 + 1 && (await page.evaluate(() => 'layoutSpec' in window.__docs['drafts.cs3'])) === false && (await page.locator('[data-dealt]').count()) === 0)
+  await page.locator('[data-undo]').click(); await settle()
+  check('Undo puts the dealt layout back', (await page.evaluate(() => window.__docs['drafts.cs3'].layoutSpec)) === '{"v":1}' && (await page.locator('[data-dealt]').count()) === 1)
+}
+/* a narrow screen: the list, then the page stacked as a phone draws it, with Move up and Move down */
+{
+  const phone = await browser.newPage({viewport: {width: 390, height: 900}})
+  phone.on('pageerror', (e) => errors.push(String(e)))
+  await phone.route(/cdn\.sanity\.io/, (r) => r.abort())
+  await phone.setContent('<body style="margin:0"><div id=app style="height:900px"></div>')
+  await phone.evaluate((s) => { window.__docs = {cs1: {_id: 'cs1', _type: 'caseStudy', pageType: 'Case Study', title: 'Chateau Seven', sections: s}}; window.__route = {} }, sectionsFixture())
+  await phone.addScriptTag({content: bundle})
+  await phone.waitForSelector('[data-page-entry]')
+  check('narrow: the list first, no canvas', (await phone.locator('[data-page]').count()) === 0)
+  await phone.locator('[data-page-entry="cs1"]').click()
+  await phone.waitForSelector('[data-phone-stack]')
+  check('narrow: the open page is the phone stack, nothing written by opening', (await phone.locator('[data-phone-row]').count()) === 5 && (await phone.evaluate(() => (window.__tx ?? []).length)) === 0)
+  await phone.locator('[data-phone-row="1"]').click()
+  await phone.locator('[data-move-up]').click(); await phone.waitForTimeout(100)
+  const moved = await phone.evaluate(() => window.__docs['drafts.cs1']?.sections.map((x) => x._key).join())
+  check('narrow: Move up writes the new order, one patch', moved === 'r1,tx,r3,r4,st' && (await phone.evaluate(() => window.__tx.length)) === 1, moved)
+  await phone.close()
+}
+check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
+await browser.close()
+console.log(failures ? `\n${failures} failed` : '\nall passed')
+process.exit(failures ? 1 : 0)

@@ -9,15 +9,12 @@ on:
   push:
     paths:
       - 'src/lib/layout/**'
-      - 'studio/tools/LayoutsTool.tsx'
       - 'studio/lib/layoutsModel.ts'
       - 'studio/lib/postLayoutOps.ts'
       - 'studio/lib/postDeal.ts'
-      - 'studio/components/PostLayoutView.tsx'
       - 'studio/structure.ts'
       - 'studio/schemaTypes/layout.ts'
       - 'scripts/test-layout-*.mjs'
-      - 'scripts/test-layouts-tool.mjs'
       - 'scripts/test-post-layout-view.mjs'
       - 'scripts/test-post-deal.mjs'
       - 'scripts/test-post-baseline.mjs'
@@ -74,10 +71,6 @@ jobs:
           if-no-files-found: ignore
       - if: ${{ !cancelled() }}
         run: cd studio && npm ci
-      - if: ${{ !cancelled() }}
-        run: node scripts/test-layouts-tool.mjs
-        env:
-          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - if: ${{ !cancelled() }}
         run: node scripts/test-post-layout-view.mjs
         env:

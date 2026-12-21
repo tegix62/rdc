@@ -9,7 +9,7 @@
 
 export const TOOL_ORDER = ['structure', 'pages', 'rooms', 'presentation', 'alt-text', 'bulk-sketches']
 
-// 'layouts': the Layouts tool joined the Layout view (20 Dec). It stays registered so its address still opens.
+// 'layouts': the Layouts tool is gone (Pages part 3); no document used a grid of Chris's own.
 const DROPPED = new Set(['vision', 'fonts', 'layouts'])
 
 const TITLES: Record<string, string> = {

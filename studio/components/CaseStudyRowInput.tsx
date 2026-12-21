@@ -39,6 +39,16 @@ export function CaseStudyRowInput(props: ArrayOfObjectsInputProps) {
   }, [client])
 
   const picks = ((value ?? []) as unknown as Ref[]).filter((r) => r?._ref)
+  /*
+    An empty slot left by Sanity's old picker (an item with no project in it)
+    is what shows the red "Must be a reference to a document" and blocks
+    Publish. Drop it as soon as the field opens.
+  */
+  const stored = ((value ?? []) as unknown as Ref[]).length
+  useEffect(() => {
+    if (!readOnly && stored !== picks.length) onChange(picks.length ? set(picks) : unset())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stored, picks.length, readOnly])
   const name = (ref: string) => studies.find((s) => s._id === ref)?.title ?? 'Loading...'
   const write = (next: Ref[]) => onChange(next.length ? set(next) : unset())
   const move = (i: number, by: number) => {

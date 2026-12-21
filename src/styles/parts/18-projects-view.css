@@ -70,3 +70,20 @@
     transition: none;
   }
 }
+
+/*
+  The homepage's case study row (components/home/CaseStudyRow.astro): the same
+  tiles, one row of 3 to 5 across on a wide screen, one per line on a phone.
+*/
+@media (min-width: 48rem) {
+  .pj--row .pj-grid {
+    grid-template-columns: repeat(var(--pj-n, 3), 1fr);
+  }
+  /* The odd-last-tile rule above is for the Projects view; here every tile is the same. */
+  .pj--row .pj-tile:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+  .pj--row .pj-tile:last-child:nth-child(odd) a {
+    aspect-ratio: 4 / 3;
+  }
+}

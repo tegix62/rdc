@@ -7,11 +7,12 @@
 import Layout from '../layouts/Layout.astro';
 import { pageDescription } from '../lib/meta';
 import WorkFirst from '../components/home/WorkFirst.astro';
-import { getPage, getSiteSettings, getFeaturedWork } from '../lib/queries';
+import { getPage, getSiteSettings, getFeaturedWork, getHomeCaseStudies } from '../lib/queries';
 
 const page = await getPage('home');
 const settings = await getSiteSettings();
 const featuredWork = await getFeaturedWork(8);
+const caseStudies = await getHomeCaseStudies();
 const CONTACT_URL = settings?.contactUrl || '/contact';
 const bioText =
   settings?.bioText ||
@@ -20,5 +21,5 @@ const bioText =
 ---
 
 <Layout title={page?.title ?? 'Rumeau Design Co'} description={pageDescription(page, 'Hand-drawn brand identity, lettering and merch design for heritage apparel brands and musicians. The studio of Chris Rumeau, New Jersey.')}>
-  <WorkFirst settings={settings} contactUrl={CONTACT_URL} bioText={bioText} featured={featuredWork} sections={page?.sections} layoutSpec={page?.layoutSpec} />
+  <WorkFirst settings={settings} contactUrl={CONTACT_URL} bioText={bioText} featured={featuredWork} caseStudies={caseStudies} sections={page?.sections} layoutSpec={page?.layoutSpec} />
 </Layout>

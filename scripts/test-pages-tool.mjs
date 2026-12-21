@@ -139,13 +139,28 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
   check('Place here shows over empty space between rows: a plus, no words, still labelled', (await page.locator('[data-place-here]').count()) === 1 && (await page.locator('[data-place-here]').innerText()).trim() === '' && (await page.locator('[data-place-here] [data-plus]').count()) === 1 && (await page.locator('[data-place-here]').getAttribute('aria-label')) === 'Place here')
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
-  check('a click opens the chooser: Image, Text, the block words, Cancel', (await page.locator('[data-chooser]').count()) === 1 && (await page.locator('[data-chooser]').innerText()).replace(/\s+/g, ' ').includes('Image Text Video Mosaic Gather Stat callout Achievements Icon tray Video hero Cancel'))
+  check('a plus offers all nine: Image and Text side by side, the seven other blocks on one line under them, no heading, no Cancel', await page.locator('[data-chooser]').evaluate((e) => {
+    const bs = [...e.querySelectorAll('button')]
+    const top = (b) => b.getBoundingClientRect().top
+    return bs.map((b) => b.innerText).join('|') === 'Image|Text|Video|Mosaic|Gather|Stat callout|Achievements|Icon tray|Video hero' && e.innerText.split(/\n+|\t/).join(' ').trim() === bs.map((b) => b.innerText).join(' ')
+      && top(bs[0]) === top(bs[1]) && bs.slice(2).every((b) => top(b) === top(bs[2]) && top(b) > top(bs[0]) && b.getBoundingClientRect().height === 40 && getComputedStyle(b).backgroundColor === 'rgb(255, 255, 255)' && getComputedStyle(b).borderTopColor === 'rgb(26, 26, 26)')
+  }))
+  await page.keyboard.press('Escape'); await settle()
+  check('Escape closes the chooser and places nothing', (await page.locator('[data-chooser]').count()) === 0 && (await tx()) === 0)
+  await page.mouse.click(b.x + 100, b.y - 20); await settle()
+  await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
+  check('a click outside the page closes it', (await page.locator('[data-chooser]').count()) === 0 && (await tx()) === 0)
+  await page.mouse.click(b.x + 100, b.y - 20); await settle()
+  { const pg = await box(page.locator('[data-page]')); await page.mouse.click(pg.x + pg.width - 60, b.y - 20); await settle() }
+  check('a click on empty page outside it closes it and does not open another', (await page.locator('[data-chooser]').count()) === 0 && (await tx()) === 0)
+  await page.mouse.move(b.x + 100, b.y - 20); await settle()
+  await page.mouse.click(b.x + 100, b.y - 20); await settle()
   await page.locator('[data-choose="image"]').click(); await settle()
   const d = await draft()
-  check('Image: one patch, the draft made from the published copy', (await tx()) === 1 && d && d.title === 'Chateau Seven' && d.sections.length === 6 && d.sections[1]._type === 'mediaRowSection' && d.sections[1].items.length === 1)
+  check('Image: one patch, the draft made from the published copy', (await tx()) === 1 && d && d.title === 'Chateau Seven' && d.sections.length === 6 && d.sections[1]._type === 'mediaRowSection' && d.sections[1].items.length === 1, JSON.stringify([await tx(), d?.sections.map((s) => s._key)]))
   check('the published copy is untouched', await page.evaluate(() => window.__docs.cs1.sections.length === 5))
 }
-/* Text at the bottom, a block word */
+/* Text at the bottom, and Text again */
 {
   await settle()
   const last = await box(row('st'))
@@ -154,12 +169,17 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-choose="text"]').click(); await settle()
   let d = await draft()
   check('Text: a text section, one more patch', (await tx()) === 2 && d.sections.length === 7 && d.sections[6]._type === 'textSection')
+  const fresh = d.sections[6]
+  check('Text: the cursor is in the new box at once', await page.evaluate((k) => { const a = document.activeElement; return !!a && a.getAttribute('data-para') === k && a.isContentEditable }, fresh.body[0]._key))
+  await page.keyboard.type('Straight in'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
+  check('Text: typing goes into it, one patch', (await tx()) === 3 && (await draft()).sections[6].body[0].children[0].text === 'Straight in')
   const b = await box(row('r1').locator('[data-item]'))
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
-  await page.locator('[data-choose="mosaic"]').click(); await settle()
+  await page.locator('[data-choose="text"]').click(); await settle()
   d = await draft()
-  check('a block word: that block, one more patch', (await tx()) === 3 && d.sections.length === 8 && d.sections.some((s) => s._type === 'gridSection'))
+  check('Text between rows: a text section there, one more patch', (await tx()) === 4 && d.sections.length === 8 && d.sections.filter((s) => s._type === 'textSection').length === 3)
+  await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
 }
 /* Add to the row; the fifth is refused */
 {
@@ -197,6 +217,27 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-bar-remove]').click(); await settle()
   check('Remove: the picture goes, one patch', (await tx()) === before + 1 && (await draft()).sections.find((s) => s._key === 'r3').items.length === 2)
   check('a click on empty space clears the pick', await (async () => { await page.locator('[data-row="r1"] [data-item]').first().click(); await settle(); const b = await box(page.locator('[data-page]')); await page.mouse.click(b.x + 10, b.y + b.height - 400); await settle(); return (await page.locator('[data-pick]').count()) === 0 })())
+  /* Delete and Backspace remove what is picked, one change; not while typing or in a field */
+  {
+    before = await tx()
+    const n = () => draft().then((d) => d.sections.find((s) => s._key === 'r3').items.length)
+    const had = await n()
+    await page.locator('[data-row="r3"] [data-item]').first().click(); await settle()
+    await page.keyboard.press('Delete'); await settle()
+    check('Delete removes the picked piece, one patch', (await n()) === had - 1 && (await tx()) === before + 1 && (await page.locator('[data-pick]').count()) === 0)
+    await page.locator('[data-undo]').click(); await settle()
+    await page.locator('[data-row="r3"] [data-item]').first().click(); await settle()
+    await page.locator('[data-row="r4"] [data-item]').first().click({modifiers: ['Shift']}); await settle()
+    const t4 = await tx()
+    const n4 = (await draft()).sections.find((s) => s._key === 'r4').items.length
+    await page.keyboard.press('Backspace'); await settle()
+    check('Backspace removes every picked piece, in one patch', (await tx()) === t4 + 1 && (await n()) === had - 1 && (await draft()).sections.find((s) => s._key === 'r4').items.length === n4 - 1)
+    await page.locator('[data-undo]').click(); await settle()
+    check('one Undo brings them all back', (await n()) === had && (await draft()).sections.find((s) => s._key === 'r4').items.length === n4)
+    const t5 = await tx()
+    await page.keyboard.press('Delete'); await settle()
+    check('Delete with nothing picked does nothing', (await tx()) === t5)
+  }
   /* Edit on a block */
   await page.locator('[data-row="st"] [data-item]').click(); await settle()
   check('another block: Edit and Remove', (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ') === 'Edit Remove')
@@ -213,11 +254,27 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-para="p1"]').click(); await settle()
   check('a second click on a paragraph without marks edits it', (await page.locator('[data-para="p1"][contenteditable]').count()) === 1)
   { const bb = await box(page.locator('[data-bar]')); const ib = await box(item); check('typing in a case study: the bar sits above the box, not over its first line', bb.y + bb.height <= ib.y + 1, `${bb.y + bb.height} vs ${ib.y}`) }
-  await page.keyboard.press('Control+A'); await page.keyboard.type('Typed words'); await page.locator('[data-page-wrap]').click({position: {x: 5, y: 5}}); await settle()
+  await page.keyboard.press('Control+A'); await page.keyboard.type('Typed words'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
   const d = await draft()
   check('typing saves on blur, one patch', (await tx()) === before + 1 && d.sections.find((s) => s._key === 'tx').body[0].children[0].text === 'Typed words')
   const keepMarks = d.sections.find((s) => s._key === 'tx').body[1]
   check('the paragraph with a mark is untouched', keepMarks.children[0].marks.join() === 'strong')
+  {
+    await page.locator('[data-row="tx"] [data-item]').click(); await settle()
+    await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
+    await page.locator('[data-para="p1"]').dblclick(); await settle()
+    check('double click on a box of words starts typing', (await page.locator('[data-para="p1"][contenteditable]').count()) === 1)
+    const t2 = await tx()
+    const n2 = (await draft()).sections.length
+    await page.keyboard.press('End'); await page.keyboard.press('Backspace'); await settle()
+    check('Backspace while typing rubs out a letter and removes nothing', (await page.locator('[data-para="p1"]').innerText()) === 'Typed word' && (await tx()) === t2 && (await page.locator('[data-row="tx"]').count()) === 1)
+    await page.keyboard.type('s'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
+    check('nothing changed, nothing removed', (await draft()).sections.length === n2 && (await tx()) === t2)
+    const n = await page.evaluate(() => (window.__intents ?? []).length)
+    await page.locator('[data-para="p2"]').dblclick(); await settle()
+    const got = await page.evaluate(() => window.__intents?.at(-1))
+    check('double click on a paragraph with bold, italic or a link opens Structure at it, writing nothing', (await page.evaluate(() => (window.__intents ?? []).length)) === n + 1 && got[0] === 'edit' && got[1].id === 'cs1' && got[1].path === 'sections[_key=="tx"].body[_key=="p2"]' && (await page.locator('[contenteditable]').count()) === 0 && (await tx()) === t2, JSON.stringify(got))
+  }
   await page.locator('[data-row="tx"] [data-item]').click(); await settle()
   await page.locator('[data-para="p2"]').click(); await settle()
   check('a paragraph with a mark is not typed in place', (await page.locator('[contenteditable]').count()) === 0)
@@ -296,7 +353,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const left = Math.round((width - room) / 2)
   const drawn = () => page.locator('[data-grid-column]').evaluateAll((els) => els.map((e) => parseFloat(e.style.left)).sort((a, b) => a - b))
   const within = (xs, want) => xs.length === want.length && xs.every((x, i) => Math.abs(x - want[i]) <= 1)
-  for (const [choice, id] of [['six', 'six'], ['gerstner', 'mobile'], ['tufte', 'rail']]) {
+  for (const [choice, id] of [['gerstner', 'mobile'], ['six', 'six'], ['tufte', 'rail']]) {
     await page.locator(`[data-grid-choice="${choice}"]`).click(); await settle()
     const lat = L.LATTICES[id]
     const unit = room / lat.widthUnits
@@ -325,15 +382,22 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await sp.close()
   const step = await page.locator('[data-baseline]').evaluate((e) => ({step: parseFloat(e.dataset.step), tile: parseFloat(getComputedStyle(e).backgroundSize.split(' ')[1])}))
   check('baseline spacing equals the site text line height at this width', Math.abs(step.step - siteLh) < 0.01 && Math.abs(step.tile - siteLh) < 0.01, `${step.step} ${step.tile} ${siteLh}`)
-  await page.locator('[data-grid-toggle]').click(); await settle()
-  check('Grid off hides the grid', (await page.locator('[data-grid-column]').count()) === 0)
+  check('Grid is gone from the bar', (await page.locator('[data-grid-toggle]').count()) === 0)
+  await page.locator('[data-grid-choice="tufte"]').click(); await settle()
+  check('the lit grid clicked again hides the lines, and none is lit', (await page.locator('[data-grid-column]').count()) === 0 && (await page.locator('[data-baseline]').count()) === 0 && (await page.locator('[data-grid-choice][aria-pressed="true"]').count()) === 0)
+  await page.locator('[data-grid-choice="tufte"]').click(); await settle()
+  check('clicking it again shows them', (await drawn()).length === 12 && (await page.locator('[data-grid-choice="tufte"]').getAttribute('aria-pressed')) === 'true')
+  await page.locator('[data-grid-choice="tufte"]').click(); await settle()
+  await page.locator('[data-grid-choice="six"]').click(); await settle()
+  check('with the lines hidden, another grid shows its lines', (await drawn()).length === 12 && (await page.locator('[data-grid-choice="six"]').getAttribute('aria-pressed')) === 'true')
+  await page.locator('[data-grid-choice="six"]').click(); await settle()
 }
 /* a blank page opens and takes a first row */
 {
   const before = await tx()
   await page.evaluate(() => { window.__route = {docId: 'pg1-empty'}; window.__rerender() }); await settle(150)
   check('a blank page opens (no sections) and writes nothing', (await tx()) === before && (await page.locator('[data-row]').count()) === 0)
-  await page.locator('[data-grid-toggle]').click()
+  await page.locator('[data-grid-choice="six"]').click()
   const pg = await box(page.locator('[data-page]'))
   await page.mouse.move(pg.x + 200, pg.y + 80); await settle()
   await page.mouse.click(pg.x + 200, pg.y + 80); await settle()
@@ -346,7 +410,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const before = await tx()
   await page.evaluate(() => { window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(150)
   check('Page settings is closed until asked for', await page.locator('[data-page-settings]').evaluate((e) => getComputedStyle(e).visibility === 'hidden'))
-  await page.locator('[data-settings-open]').click(); await settle(250)
+  check('Page settings is gone from the bar', (await page.locator('[data-settings-open]').count()) === 0)
+  await page.locator('[data-page-entry="cs1"]').click(); await settle(250)
   check('Page settings slides over the right 360px', await page.locator('[data-page-settings]').evaluate((e) => e.getBoundingClientRect().width === 360 && getComputedStyle(e).visibility === 'visible'))
   check('Address starts as the page path', (await page.locator('[data-path]').innerText()) === '/work/chateau-seven')
   const t0 = await tx()
@@ -374,12 +439,65 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const bOpen = await tx()
   await page.evaluate(() => { window.__route = {docId: 'cs3'}; window.__rerender() }); await settle(150)
   check('opening a dealt page writes nothing', (await tx()) === bOpen)
-  check('a page with a dealt layout says so, and still draws its rows', (await page.locator('[data-dealt]').innerText()).includes('This page has a dealt layout') && (await page.locator('[data-row]').count()) === 1)
+  check('a page with a dealt layout has no banner, still draws its rows, and the rows thumbnail is not lit', (await page.locator('[data-use-rows]').count()) === 0 && !(await page.locator('[data-page-area]').innerText()).includes('dealt layout') && (await page.locator('[data-row]').count()) === 1 && (await page.locator('[data-deal-rows][aria-pressed="false"]').count()) === 1)
   const b4 = await tx()
-  await page.locator('[data-use-rows]').click(); await settle()
-  check('Use the rows unsets layoutSpec, one patch', (await tx()) === b4 + 1 && (await page.evaluate(() => 'layoutSpec' in window.__docs['drafts.cs3'])) === false && (await page.locator('[data-dealt]').count()) === 0)
+  await page.locator('[data-deal-rows]').click(); await settle()
+  check('the rows thumbnail unsets layoutSpec, one patch', (await tx()) === b4 + 1 && (await page.evaluate(() => 'layoutSpec' in window.__docs['drafts.cs3'])) === false && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 1)
   await page.locator('[data-undo]').click(); await settle()
-  check('Undo puts the dealt layout back', (await page.evaluate(() => window.__docs['drafts.cs3'].layoutSpec)) === '{"v":1}' && (await page.locator('[data-dealt]').count()) === 1)
+  check('Undo puts the dealt layout back', (await page.evaluate(() => window.__docs['drafts.cs3'].layoutSpec)) === '{"v":1}' && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 0)
+}
+/* the page's heading opens Page settings; not while typing */
+{
+  await page.evaluate((s) => { window.__docs.cs7 = {_id: 'cs7', _type: 'caseStudy', pageType: 'Case Study', title: 'Headed', slug: {current: 'headed'}, sections: s, orderRank: 'g'}; window.__route = {docId: 'cs7'}; window.__rerender() }, [
+    {_type: 'textSection', _key: 'h1', heading: 'Headed', body: [blk('hp', 'Words under the heading')]},
+    {_type: 'textSection', _key: 'h2', heading: 'Second', body: [blk('hq', 'More words')]},
+  ])
+  await settle(200)
+  const shown = () => page.locator('[data-page-settings]').evaluate((e) => getComputedStyle(e).visibility === 'visible')
+  const t0 = await tx()
+  await page.getByText('Second', {exact: true}).click(); await settle(250)
+  check('another heading does not open Page settings', !(await shown()))
+  await page.locator('[data-title-area]').click(); await settle(250)
+  check('a click on the page heading opens Page settings, writing nothing', (await shown()) && (await tx()) === t0 && (await page.locator('[data-pick]').count()) === 0)
+  await page.locator('[data-settings-close]').click(); await settle(250)
+  await page.locator('[data-para="hp"]').dblclick(); await settle()
+  await page.locator('[data-title-area]').click(); await settle(250)
+  check('while typing, the click on the heading only ends the typing', !(await shown()) && (await page.locator('[contenteditable]').count()) === 0)
+  await page.locator('[data-title-area]').click(); await settle(250)
+  check('the next click opens it', await shown())
+  await page.locator('[data-settings-close]').click(); await settle(250)
+}
+/* each of the seven other blocks, chosen from a plus, adds that block */
+{
+  const kinds = [['video', 'mediaRowSection'], ['mosaic', 'gridSection'], ['gather', 'gatherSection'], ['statCalloutSection', 'statCalloutSection'], ['achievementsSection', 'achievementsSection'], ['aestheticRangeSection', 'aestheticRangeSection'], ['videoHeroSection', 'videoHeroSection']]
+  for (const [id, type] of kinds) {
+    await page.evaluate((id) => { window.__docs[`add-${id}`] = {_id: `add-${id}`, _type: 'page', title: id, slug: {current: id}, sections: []}; window.__route = {docId: `add-${id}`}; window.__rerender() }, id)
+    await settle(150)
+    const pg = await box(page.locator('[data-page]'))
+    await page.mouse.move(pg.x + pg.width / 2, pg.y + 80); await settle()
+    await page.mouse.click(pg.x + pg.width / 2, pg.y + 80); await settle()
+    const t0 = await tx()
+    await page.locator(`[data-choose="${id}"]`).click(); await settle()
+    const got = await page.evaluate((id) => window.__docs[`drafts.add-${id}`]?.sections, id)
+    check(`choosing ${id} adds that block, one patch`, (await tx()) === t0 + 1 && got?.length === 1 && got[0]._type === type && (id !== 'video' || got[0].items[0]._type === 'mediaVideo'), JSON.stringify(got))
+  }
+  await page.evaluate((ids) => { for (const [id] of ids) { delete window.__docs[`add-${id}`]; delete window.__docs[`drafts.add-${id}`] } }, kinds)
+}
+/* Shuffle with nothing picked: every piece (on its own page, so the strip below starts fresh) */
+{
+  await page.evaluate((s) => { window.__docs.cs4 = {_id: 'cs4', _type: 'caseStudy', pageType: 'Case Study', title: 'All', slug: {current: 'all'}, sections: s, orderRank: 'd'}; window.__route = {docId: 'cs4'}; window.__rerender() }, [
+    {_type: 'mediaRowSection', _key: 'ra', items: pics('ra', 1, 800, 1000)},
+    {_type: 'mediaRowSection', _key: 'rb', items: pics('rb', 2, 800, 1000)},
+    {_type: 'mediaRowSection', _key: 'rc', items: pics('rc', 1, 800, 1000)},
+    {_type: 'mediaRowSection', _key: 'rd', edgeToEdge: true, items: pics('rd', 1, 1600, 900)},
+  ])
+  await settle(200)
+  check('Shuffle is navy with nothing picked, and Select all is gone from the bar', !(await page.locator('[data-shuffle]').isDisabled()) && (await page.locator('[data-shuffle]').evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(0, 40, 133)' && (await page.locator('[data-select-all]').count()) === 0)
+  const t0 = await tx()
+  await page.locator('[data-shuffle]').click(); await settle(150)
+  const d = await page.evaluate(() => window.__docs['drafts.cs4'])
+  const all = JSON.parse(d.layoutSpec)
+  check('Shuffle with nothing picked shuffles every piece: one patch, every picture its own loose box unless a break, nothing picked after', (await tx()) === t0 + 1 && d.sections.length === 5 && Object.values(all.pins).filter((id) => id.startsWith('l')).length === 4 && (await page.locator('[data-pick]').count()) === 0, JSON.stringify(all.pins))
 }
 /* Shuffle: picks, one patch with the sections and the layout, loose pieces, the rows around them untouched */
 {
@@ -391,21 +509,20 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   ]
   await page.evaluate((s) => { window.__docs.cs5 = {_id: 'cs5', _type: 'caseStudy', pageType: 'Case Study', title: 'Loose', slug: {current: 'loose'}, sections: s, orderRank: 'e'}; window.__route = {docId: 'cs5'}; window.__rerender() }, rowsFix)
   await settle(200)
-  await page.locator('[data-grid-choice="six"]').click(); await settle()
   const dr = () => page.evaluate(() => window.__docs['drafts.cs5'] ?? null)
   const t0 = await tx()
-  check('Shuffle is off with nothing picked', await page.locator('[data-shuffle]').isDisabled())
+  const t1a = await tx()
   await page.locator('[data-row="ra"] [data-item]').click(); await settle()
-  check('Shuffle is on (navy) with a pick; looking and picking wrote nothing', !(await page.locator('[data-shuffle]').isDisabled()) && (await page.locator('[data-shuffle]').evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(0, 40, 133)' && (await tx()) === t0 && (await dr()) === null)
+  check('picking writes nothing', (await tx()) === t1a)
   await page.locator('[data-row="rb"] [data-item]').first().click({modifiers: ['Shift']}); await settle()
   check('shift-click picks more', (await page.locator('[data-pick]').count()) === 2)
   await page.locator('[data-shuffle]').click(); await settle(150)
   const d = await dr()
   const lay = JSON.parse(d.layoutSpec)
-  check('Shuffle: one patch holding the sections and the layout', (await tx()) === t0 + 1 && d.sections.length === 5 && lay.boxes.length === 5 && lay.boxes.every((b) => b.from === 'pages'))
+  check('Shuffle: one patch holding the sections and the layout', (await tx()) === t1a + 1 && d.sections.length === 5 && lay.boxes.length === 5 && lay.boxes.every((b) => b.from === 'pages'))
   check('the picture picked out of the pair is a row of its own after it', d.sections[2]._type === 'mediaRowSection' && d.sections[2].items.length === 1 && d.sections[1].items.length === 1)
   check('the picks stay on the same pieces', (await page.locator('[data-pick]').count()) === 2)
-  check('the page says it has loose pieces, with Use the rows', (await page.locator('[data-loose-line]').innerText()).includes('loose pieces') && (await page.locator('[data-dealt]').count()) === 0)
+  check('no banner for loose pieces; the rows thumbnail is first in the strip and not lit', !(await page.locator('[data-page-area]').innerText()).includes('loose pieces') && (await page.locator('[data-deals] button').first().getAttribute('data-deal-rows')) === '' && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 0)
   const boxesNow = await page.locator('[data-row]').evaluateAll((els) => els.map((e) => { const it = e.querySelector('[data-item]').getBoundingClientRect(); return [e.dataset.row, it.x, it.y, it.width, it.height] }))
   const ov = boxesNow.some((a, i) => boxesNow.some((b, j) => i < j && a[1] < b[1] + b[3] - 1 && b[1] < a[1] + a[3] - 1 && a[2] < b[2] + b[4] - 1 && b[2] < a[2] + a[4] - 1))
   check('loose pieces and rows are drawn without overlapping', !ov, JSON.stringify(boxesNow.map((b) => b.map((n) => typeof n === 'number' ? Math.round(n) : n))))
@@ -420,7 +537,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-shuffle]').click(); await settle(150)
   const lay2 = JSON.parse((await dr()).layoutSpec)
   const spec2 = (await dr()).layoutSpec
-  check('Shuffle again holds every box that is not picked', lay2.boxes.filter((b) => b.id.startsWith('r')).map((b) => JSON.stringify([b.id, b.x, b.y, b.w, b.h])).sort().join() === held && (await tx()) === t0 + 2)
+  check('Shuffle again holds every box that is not picked', lay2.boxes.filter((b) => b.id.startsWith('r')).map((b) => JSON.stringify([b.id, b.x, b.y, b.w, b.h])).sort().join() === held && (await tx()) === t1a + 2)
   /* the deals strip: a thumbnail for each deal of this session; a click makes one the page */
   {
     check('the deals strip is floating bottom-left with the word Deal and two thumbnails', (await page.locator('[data-deals]').innerText()).startsWith('Deal') && (await page.locator('[data-deal]').count()) === 2 && await page.locator('[data-deals]').evaluate((e) => { const c = getComputedStyle(e); return c.position === 'absolute' && c.left === '16px' && c.bottom === '16px' }))
@@ -435,7 +552,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     check('the page is the first deal again', (await dr()).layoutSpec === d.layoutSpec && (await tx()) === bd + 3)
   }
   await page.locator('[data-undo]').click(); await settle()
-  check('Undo puts the last deal back, in one step', (await dr()).layoutSpec === spec2 && (await tx()) === t0 + 6)
+  check('Undo puts the last deal back, in one step', (await dr()).layoutSpec === spec2 && (await tx()) === t1a + 6)
   /* dragging loose pieces, and joining a row */
   {
     const spec0 = (await dr()).layoutSpec
@@ -478,11 +595,18 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle()
     await page.locator('[data-undo]').click(); await settle()
   }
-  /* Select all, then Use the rows */
-  await page.locator('[data-select-all]').click(); await settle()
-  check('Select all picks every piece', (await page.locator('[data-pick]').count()) === 5, String(await page.locator('[data-pick]').count()))
-  await page.locator('[data-use-rows]').click(); await settle()
-  check('Use the rows clears the layout; the sections are as Shuffle left them', !('layoutSpec' in (await dr())) && (await dr()).sections.length === 5)
+  /* The rows thumbnail, then back to a deal */
+  {
+    const kept = (await dr()).layoutSpec
+    const n = await page.locator('[data-deal]').count()
+    const at = Number(await page.locator('[data-deal-current]').getAttribute('data-deal'))
+    await page.locator('[data-deal-rows]').click(); await settle(150)
+    check('the rows thumbnail draws the tidy rows: no layout, it is the lit one', !('layoutSpec' in (await dr())) && (await page.locator('[data-deal-current]').getAttribute('data-deal-rows')) === '' && (await page.locator('[data-deal]').count()) === n)
+    await page.locator(`[data-deal="${at}"]`).click(); await settle(150)
+    check('and the deal comes back as it was', (await dr()).layoutSpec === kept)
+  }
+  await page.locator('[data-deal-rows]').click(); await settle()
+  check('the rows thumbnail clears the layout; the sections are as Shuffle left them', !('layoutSpec' in (await dr())) && (await dr()).sections.length === 5)
   /* a page of rows only never gets a layout from looking, picking or editing */
   await page.evaluate(() => { window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(150)
   await page.locator('[data-row="r4"] [data-item]').first().click(); await settle()
@@ -521,7 +645,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const list = await page.locator('[data-page-list]').innerText()
   check('the list has a Blog heading with posts, newest first', /Blog/.test(list) && list.indexOf('New Post') < list.indexOf('Old Post') && list.indexOf('Pages') < list.indexOf('Blog'))
   check('a post opens on the canvas: its title, a grid behind it, boxes, nothing written', (await page.locator('[data-post]').count()) === 1 && (await page.locator('[data-post-title]').innerText()) === 'Old Post' && (await page.locator('[data-columns]').count()) === 1 && (await page.locator('[data-cell]').count()) > 0 && (await tx()) === t0 && (await pdr()) === null)
-  check('Deal and Shuffle and Select all are in the bar; Shuffle is off without a pick', (await page.locator('[data-deal-all]').count()) === 1 && await page.locator('[data-shuffle]').isDisabled() && (await page.locator('[data-select-all]').count()) === 1)
+  check('Deal and Shuffle are in the bar, no Select all; Shuffle is on without a pick', (await page.locator('[data-deal-all]').count()) === 1 && !(await page.locator('[data-shuffle]').isDisabled()) && (await page.locator('[data-select-all]').count()) === 0)
   await page.locator('[data-page-entry="bp2"]').click(); await settle(200)
   check('a post with nothing in it opens, Deal is off', await page.locator('[data-deal-all]').isDisabled() && (await tx()) === t0)
   await page.locator('[data-page-entry="bp1"]').click(); await settle(200)
@@ -533,9 +657,9 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const P = await import(path.join(outdir, 'lat.mjs'))
   void P
   check('three deals in the strip, the first on the page', (await page.locator('[data-deal]').count()) === 3 && (await page.locator('[data-deal-current]').getAttribute('data-deal')) === '0')
-  check('the line says so, with Clear the layout', (await page.locator('[data-post-layout-line]').innerText()).includes('This post has a layout') && (await page.locator('[data-clear-layout]').innerText()) === 'Clear the layout')
+  check('post: no banner; the running column is the first thumbnail, not lit', (await page.locator('[data-clear-layout]').count()) === 0 && !(await page.locator('[data-page-area]').innerText()).includes('has a layout') && (await page.locator('[data-deals] button').first().getAttribute('data-deal-rows')) === '' && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 0)
   await page.locator('[data-undo]').click(); await settle(200)
-  check('Undo restores the earlier value (no layout) in one step', !('layoutSpec' in (await pdr())) && (await page.locator('[data-post-layout-line]').count()) === 0)
+  check('Undo restores the earlier value (no layout) in one step', !('layoutSpec' in (await pdr())) && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 1)
   await page.locator('[data-deal-all]').click(); await settle(300)
   const spec1 = (await pdr()).layoutSpec
   await page.locator('[data-deal="1"]').click(); await settle(300)
@@ -554,7 +678,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const cellCount = await page.locator('[data-cell]').count()
   await page.locator('[data-cell]').nth(0).click({position: {x: 30, y: 30}}); await settle(100)
   await page.locator('[data-cell]').nth(1).click({position: {x: 30, y: 30}, modifiers: ['Shift']}); await settle(100)
-  check('click picks a box, shift-click another', (await page.locator('[data-cell][data-selected]').count()) === 2 && !(await page.locator('[data-shuffle]').isDisabled()))
+  check('click picks a box, shift-click another', (await page.locator('[data-cell][data-selected]').count()) === 2)
   let shuffleOk = true
   const overlapB = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
   for (let k = 0; k < 10; k++) {
@@ -573,8 +697,14 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   }
   check('Shuffle, 10 times: every unpicked box keeps its size and place across (a hole closes up), nothing overlaps, no empty band, one patch each', shuffleOk)
   check('the deals strip grows with each Shuffle', (await page.locator('[data-deal]').count()) >= 4)
-  await page.locator('[data-select-all]').click(); await settle(100)
-  check('Select all picks every box', (await page.locator('[data-cell][data-selected]').count()) === (await page.locator('[data-cell]').count()))
+  {
+    await page.mouse.click(250, 500); await settle(100)
+    const was = (await pdr()).layoutSpec
+    const tn = await tx()
+    await page.locator('[data-shuffle]').click(); await settle(300)
+    const l = S.parseLayout((await pdr()).layoutSpec)
+    check('post: Shuffle with nothing picked deals every box again, one patch, nothing overlapping', (await tx()) === tn + 1 && (await pdr()).layoutSpec !== was && (await page.locator('[data-cell][data-selected]').count()) === 0 && l.boxes.every((a, i) => l.boxes.every((b, j) => i === j || !overlapB(a, b))))
+  }
   /* one picked text box, 10 seeds: no full-width empty band taller than the layout's own gap, nothing overlapping */
   {
     let ok = true
@@ -679,6 +809,22 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const changed = after.filter((b, i) => JSON.stringify(b) !== JSON.stringify(before[i]))
     check('typing writes one patch when it stops, to that paragraph only', (await tx()) === tt + 1 && changed.length === 1 && changed[0]._key === key && /TYPED$/.test(changed[0].children[0].text), String(changed.length))
   }
+  /* Delete on a post, and double click into typing */
+  {
+    await page.mouse.click(250, 500); await settle(100)
+    const tcell = page.locator('[data-cell]').filter({has: page.locator('p[data-key]')}).first()
+    const pEl = tcell.locator('p[data-key]').first()
+    await pEl.dblclick(); await settle(200)
+    check('post: double click on a box of words starts typing', (await page.locator('p[data-key][contenteditable="true"]').count()) === 1)
+    await page.mouse.click(250, 500); await settle(100)
+    const n0 = S.parseLayout((await pdr()).layoutSpec).boxes.length
+    await page.locator('[data-cell]').nth(0).click({position: {x: 30, y: 30}}); await settle(100)
+    await page.locator('[data-cell]').nth(1).click({position: {x: 30, y: 30}, modifiers: ['Shift']}); await settle(100)
+    const tt = await tx()
+    await page.keyboard.press('Delete'); await settle(250)
+    check('post: Delete removes the picked boxes, one patch', S.parseLayout((await pdr()).layoutSpec).boxes.length === n0 - 2 && (await tx()) === tt + 1)
+    await page.locator('[data-undo]').click(); await settle(250)
+  }
   /* add a box: the layout and the post's new block in one patch; Undo takes both back; Redo gives them again */
   {
     const before = await pdr()
@@ -698,13 +844,24 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const redone = await pdr()
     check('Redo gives back the same document, one patch each way', redone.layoutSpec === added.layoutSpec && JSON.stringify(redone.body) === JSON.stringify(added.body) && (await tx()) === tt + 3)
     await page.locator('[data-undo]').click(); await settle(250)
+    check('Text on a post: the cursor is in the new box at once', await (async () => {
+      await page.locator('[data-add-zone]').click(); await settle(100)
+      await page.locator('[data-choose="text"]').click(); await settle(300)
+      const key = (await pdr()).body.at(-1)._key
+      const ok = await page.evaluate((k) => { const a = document.activeElement; return !!a && a.getAttribute('data-key') === k && a.isContentEditable }, key)
+      await page.keyboard.type('New words'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle(200)
+      const typed = (await pdr()).body.at(-1).children[0].text === 'New words'
+      await page.locator('[data-undo]').click(); await settle(200)
+      await page.locator('[data-undo]').click(); await settle(250)
+      return ok && typed
+    })())
   }
   /* Page settings of a post, and Clear the layout */
-  await page.locator('[data-settings-open]').click(); await settle(250)
+  await page.locator('[data-post-title]').click(); await settle(250)
   check('Page settings of a post: Title, Address under /blog, Description, Edit', (await page.locator('[data-path]').innerText()) === '/blog/old-post' && (await page.locator('[data-settings-edit]').count()) === 1)
   await page.locator('[data-settings-close]').click(); await settle(250)
-  await page.locator('[data-clear-layout]').click(); await settle(200)
-  check('Clear the layout unsets layoutSpec', !('layoutSpec' in (await pdr())))
+  await page.locator('[data-deal-rows]').click(); await settle(200)
+  check('the first thumbnail unsets layoutSpec', !('layoutSpec' in (await pdr())))
   await page.locator('[data-undo]').click(); await settle(200)
   check('Undo puts the layout back', typeof (await pdr()).layoutSpec === 'string')
   check('Zoom out draws the post whole', await (async () => { await page.locator('[data-zoom]').click(); await settle(300); const wrap = await box(page.locator('[data-post] [data-page-wrap]')); await page.locator('[data-zoom]').click(); await settle(200); return wrap.height > 0 })())

@@ -4,8 +4,8 @@
   behind it. A post with no layout is drawn as the site draws it, one running column (stackLayout); looking writes
   nothing. Moved here from the Layout view in Structure, which this tool replaces.
 
-  Pick: click a box, shift-click for more, Select all. Deal deals the whole post (three deals in the strip); Shuffle deals only
-  the picked boxes again and holds the rest (dealCandidates with `picked`). Drag a box to move it, an edge or corner to
+  Pick: click a box, shift-click for more. Deal deals the whole post (three deals in the strip); Shuffle deals only
+  the picked boxes again and holds the rest (dealCandidates with `picked`), or every box when none is picked. Drag a box to move it, an edge or corner to
   resize it, snapped to the grid (src/lib/layout/edit.ts); drag from inside a picture to put it on another picture. Every
   change is one patch to the draft's layoutSpec, made through `write`, so Undo takes it back in one step. Words are not
   typed here: Edit opens the post's form in Structure at that paragraph.
@@ -39,6 +39,7 @@ import {setItemField} from '../../../src/lib/builder/edit'
 import {PAPER, btn, label} from '../ui'
 import {DealsStrip} from './DealsStrip'
 import {pageSize} from './PageCanvas'
+import {useDeleteKey} from './useDeleteKey'
 import type {GridId} from './gridLines'
 import {LATTICE_OF} from './gridLines'
 
@@ -218,16 +219,17 @@ function Wireframe({layout, selected, w}: {layout: Layout; selected: number | nu
 }
 
 
-export interface PostState {picks: number; hasContent: boolean; hasLayout: boolean; holds: boolean}
-export interface PostCtl {deal: () => void; shuffle: () => void; selectAll: () => void; regrid: (g: GridId) => void}
+export interface PostState {hasContent: boolean}
+export interface PostCtl {deal: () => void; shuffle: () => void; regrid: (g: GridId) => void}
 
-export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, projectId, dataset, ctlRef, onState, onEdit}: {
+export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, projectId, dataset, ctlRef, onState, onEdit, onTitle}: {
   doc: any
   write: (fields: Record<string, any>, before?: Record<string, any>) => unknown
   grid: GridId; gridOn: boolean; free?: boolean; zoomOut: boolean; projectId: string; dataset: string
   ctlRef: MutableRefObject<PostCtl | null>
   onState: (s: PostState) => void
   onEdit: (key: string, itemKey?: string) => void
+  onTitle: () => void
 }) {
   const client = useClient({apiVersion: '2024-01-01'})
   const content = doc.body
@@ -241,6 +243,8 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const hasContent = useMemo(() => { const i = postInventory(dealBody).inventory; return i.text + i.image + i.video > 0 }, [dealBody])
   const stacked = useMemo(() => (saved || spec ? null : hasContent ? stackLayout(dealBody, gridId) : blankLayout(gridId)), [saved, spec, hasContent, dealBody, gridId])
   const layout = saved ?? stacked
+  /* the post with no layout, one running column: the strip's first thumbnail */
+  const column = useMemo(() => (hasContent ? stackLayout(dealBody, gridId) : blankLayout(gridId)), [hasContent, dealBody, gridId])
   const body = useMemo(() => withHeader(content, headerImage, doc.title, layout), [content, headerImage, doc.title, layout])
   const holds = heldBoxes(saved, dealBody).length > 0
 
@@ -319,6 +323,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const docId = String(doc._id ?? '').replace(/^drafts\./, '')
   useEffect(() => { setPicked([]); setDeals([]) }, [docId])
   const fingers = useMemo(coarse, [])
+  const titleDown = useRef(false) // the press began on the title while nothing was being typed
 
   /* one change, one patch: the layout as the draft's layoutSpec; Undo (the tool's) puts the earlier one back */
   const save = (next: Layout | undefined, dealt = false) => {
@@ -402,10 +407,12 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     }
     return best?.layout ?? null
   }
+  /* Shuffle deals the picked boxes again; with nothing picked, every box */
   const shuffle = () => {
-    if (!layout || !picked.length) return
+    if (!layout || !hasContent) return
+    const chosen = picked.length ? picked : layout.boxes.map((_, i) => i)
     const base = ensureIds(bakeView(layout))
-    const ids = picked.flatMap((i) => (base.boxes[i]?.id ? [base.boxes[i].id as string] : []))
+    const ids = chosen.flatMap((i) => (base.boxes[i]?.id ? [base.boxes[i].id as string] : []))
     if (!ids.length) return
     const lat = layoutLattice(base)
     const counts = startCounts(dealBody)
@@ -420,7 +427,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const keys = (model?.cells ?? []).filter((c) => picked.includes(c.index)).flatMap((c) => c.piece.items.map((i: any) => String(i?._key)))
     const ready = closeHoles(ensureIds(next))
     setDeals((d) => [...(d.length ? d : saved ? [saved] : []), ready])
-    setFollow({keys, from: spec})
+    if (picked.length) setFollow({keys, from: spec})
     save(ready, true)
   }
   /* the picks stay on the same pieces after a deal, so Shuffle can be pressed again */
@@ -435,9 +442,8 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const one = dealOn(LATTICE_OF[g], 1)
     if (one[0]) { setDeals([one[0]]); setPicked([]); save(one[0], true) }
   }
-  ctlRef.current = {deal: dealAll, shuffle, selectAll: () => setPicked(layout ? layout.boxes.map((_, i) => i) : []), regrid}
-  const stateKey = `${picked.length}|${hasContent}|${!!saved}|${holds}`
-  useEffect(() => { onState({picks: picked.length, hasContent, hasLayout: !!saved, holds}) }, [stateKey])
+  ctlRef.current = {deal: dealAll, shuffle, regrid}
+  useEffect(() => { onState({hasContent}) }, [hasContent])
 
   const remove = () => {
     if (!layout || selected === null) return
@@ -446,6 +452,29 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     for (const i of cell?.piece.items ?? []) if (typeof i?._key === 'string') next = unpinItem(next, i._key)
     setPicked([])
     save(next)
+  }
+  /* Delete or Backspace: every picked box goes, in one change (from the last, so the others keep their places). */
+  const removePicked = () => {
+    if (!layout || !picked.length) return
+    let next = layout
+    for (const index of [...picked].sort((a, b) => b - a)) {
+      const cell = model?.cells.find((c) => c.index === index)
+      next = deleteBox(next, index)
+      for (const i of cell?.piece.items ?? []) if (typeof i?._key === 'string') next = unpinItem(next, i._key)
+    }
+    setPicked([])
+    save(next)
+  }
+  useDeleteKey(!zoomOut && !editing && picked.length ? removePicked : null)
+  /* Double click on a box of words: typing, as far as words are typed here; else what Edit does. */
+  const typeAt = (e: React.MouseEvent, c: Cell) => {
+    if (out || (e.target as HTMLElement).closest('[contenteditable]') || !c.piece.items.every((i: any) => i?._type === 'block')) return
+    const paras = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('p[data-key]')]
+    const under = paras.find((p) => { const b = p.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom })
+    const key = (under ?? paras[0])?.dataset.key
+    if (!key) return
+    if (edit.canType(key)) setEditing(key)
+    else onEdit(key)
   }
   const changeImage = async (file: File, key: string) => {
     try {
@@ -482,6 +511,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       const done = closeHoles(pinItem(next, added.key, box.id as string))
       write({layoutSpec: serializeLayout(done.forPost ? {...done, forPost: undefined} : done), body: added.list}, {layoutSpec: spec, body: list})
       setPicked([])
+      if (kind === 'text') setEditing(added.key) // the cursor is in the new box at once
     } finally {
       ;(m as typeof m & {dispose?: () => void}).dispose?.()
     }
@@ -633,7 +663,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       <div ref={scroller} data-canvas data-post style={{position: 'absolute', inset: 0, overflowX: 'hidden', overflowY: 'auto', background: '#f4f4f4'}} onPointerDown={(e) => { if (e.target === e.currentTarget) setPicked([]) }}>
         <div data-page-wrap style={{position: 'relative', width: dw, margin: '24px auto 96px', background: '#fff', outline: `1px solid ${INK}`}}>
           <div data-page ref={type} onPointerDown={() => setPicked([])} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`, padding: '24px 0'}}>
-            <div data-post-title style={{font: `700 calc(36px * var(--s)) / 1.1 ${HEADING_FACE}`, color: INK, padding: '0 0 calc(24px * var(--s))', margin: 0}}>{doc.title || 'Untitled'}</div>
+            <div data-post-title onPointerDown={() => { titleDown.current = editing === null }} onClick={() => { if (titleDown.current && !out) onTitle() }} style={{cursor: out ? undefined : 'pointer', font: `700 calc(36px * var(--s)) / 1.1 ${HEADING_FACE}`, color: INK, padding: '0 0 calc(24px * var(--s))', margin: 0}}>{doc.title || 'Untitled'}</div>
             <div style={{position: 'relative'}}>
               {gridOn && layout && (() => {
                 const lat = layoutLattice(layout)
@@ -651,6 +681,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                   {model?.cells.map((c: Cell, i: number) => (
                     <div key={i} data-cell data-index={c.index} data-style={c.style} data-selected={picked.includes(c.index) ? '' : undefined}
                       onPointerDown={(e) => cellDown(e, c)}
+                      onDoubleClick={(e) => typeAt(e, c)}
                       style={{...css(c.style), position: 'relative', minWidth: 0, background: c.piece.items.every((i: any) => i?._type === 'block') ? '#fff' : undefined, cursor: 'move', userSelect: 'none', pointerEvents: out ? 'none' : undefined, touchAction: selected === c.index ? 'none' : undefined, outline: picked.includes(c.index) ? `3px solid ${NAVY}` : ghost && ghost.over === c.index ? `3px solid ${NAVY}` : `1px solid ${GREY}`, outlineOffset: -1}}
                       {...(ghost && ghost.over === c.index ? {'data-drop': ''} : {})}>
                       <Content piece={c.piece} opening={c === firstText} src={src} set={c.set} cellIndex={c.index} />
@@ -683,7 +714,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       </div>
       {ghost && <div data-ghost style={{position: 'fixed', left: ghost.x + 8, top: ghost.y + 8, border: `1px solid ${INK}`, background: PAPER, font: '12px/18px sans-serif', color: INK, padding: '0 6px', pointerEvents: 'none', zIndex: 10}}>{ghost.label}</div>}
       {chooser && <div style={{position: 'absolute', left: 0, top: 0}}><Chooser x={chooser.x} y={chooser.y} only onCancel={() => setChooser(null)} onChoose={(k) => addBox(k as NewKind)} /></div>}
-      {layout && deals.length > 0 && <DealsStrip deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={current < 0 ? deals.length : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true) }} latticeId={layout.latticeId} />}
+      {(hasContent || !!spec) && <DealsStrip rows={{sections: Array.isArray(body) ? body : [], layout: column}} rowsOn={!spec} onRows={() => { if (spec) { setPicked([]); save(undefined) } }} deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={!spec || current < 0 ? -1 : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true) }} latticeId={layout?.latticeId ?? gridId} />}
     </div>
     </EditContext.Provider>
   )

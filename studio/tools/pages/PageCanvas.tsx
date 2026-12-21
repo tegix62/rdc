@@ -13,15 +13,16 @@ import {roomAt} from '../../../src/lib/measure'
 import {pageRows, ROW_GAP, TOP} from '../../../src/lib/builder/rows'
 import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
 import {Chooser} from './Chooser'
+import {measureBaseline} from '../../../src/lib/layout/postBaseline'
+import {baselinePhase, BASELINE_STEP, columnLines, TEXT_HEAD} from './gridLines'
+export type {GridId} from './gridLines'
 
-export type GridId = 'gerstner' | 'six' | 'tufte'
+import type {GridId} from './gridLines'
 export type Pick = {rowKey: string; itemKey: string}
 const NAVY = '#002885'
 const INK = '#1a1a1a'
 const GRID_BLUE = '#8fa5e6'
 const BASE_BLUE = '#c3cde8'
-/* Columns drawn every this many of the twelve: Gerstner 3, Six 2, Tufte 1 (R4-01). */
-export const GRID_STEP: Record<GridId, number> = {gerstner: 3, six: 2, tufte: 1}
 const SIDE = 48 // never wider than the area less 48px each side
 const MAX_PAGE = 1512
 const STRIP = 24
@@ -86,6 +87,7 @@ type Drop = {kind: 'row'; rowKey: string; index: number} | {kind: 'new'; at: num
 function itemOf(sec: any, key: string): any {
   return sec?._type === 'mediaRowSection' ? (sec.items ?? []).find((i: any) => i._key === key) : sec
 }
+const secOfKey = (sections: any[], key: string) => sections.find((s: any) => s._key === key)
 const PANELS = ['none', 'light', 'dark']
 
 export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut, api}: CanvasProps) {
@@ -118,9 +120,23 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const pageH = Math.max(viewport.height, lastEnd) + 320
   const scale = zoomOut ? Math.min(1, (area.h - 48) / pageH) : 1
   const live = !!api && !zoomOut
-  const step = GRID_STEP[grid]
-  const cols: number[] = []
-  for (let c = 0; c <= 12; c += step) cols.push(Math.min(Math.round((c * width) / 12), width - 1))
+  const cols = useMemo(() => columnLines(grid, width), [grid, width])
+  /* where inside a text line the first baseline falls, measured on a probe set like the site's body text */
+  const [baseOff, setBaseOff] = useState(17)
+  useLayoutEffect(() => {
+    const host = pageEl.current
+    if (!host) return
+    const read = () => {
+      const p = document.createElement('p')
+      p.style.cssText = `font:400 16px/${BASELINE_STEP}px "Gothic A1", sans-serif;width:200px`
+      setBaseOff(measureBaseline(host, p))
+    }
+    read()
+    ;(document as any).fonts?.ready?.then(read)
+  }, [])
+  const firstText = rows.find((r) => r.kind === 'text')
+  const firstBase = (firstText ? firstText.y + (secOfKey(sections, firstText.key)?.heading ? TEXT_HEAD : 0) : TOP) + baseOff
+  const phase = baselinePhase(firstBase)
   const secOf = (key: string) => sections.find((s: any) => s._key === key)
   const rowOf = (key: string) => rows.find((r) => r.key === key)
 
@@ -273,8 +289,8 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
         <div ref={pageEl} data-page style={pageStyle}>
           {gridOn && (
             <>
-              <div data-baseline style={{position: 'absolute', left: 0, top: 0, width, height: pageH, zIndex: 0, backgroundImage: `repeating-linear-gradient(to bottom, ${BASE_BLUE} 0px, ${BASE_BLUE} 1px, #ffffff 1px, #ffffff 8px)`, pointerEvents: 'none'}} />
-              {cols.map((x) => <div key={x} data-grid-column style={{position: 'absolute', top: 0, left: x, width: 1, height: pageH, zIndex: 0, background: GRID_BLUE, pointerEvents: 'none'}} />)}
+              <div data-baseline data-step={BASELINE_STEP} data-first={Math.round(firstBase)} style={{position: 'absolute', left: 0, top: 0, width, height: pageH, zIndex: 0, backgroundImage: `linear-gradient(to bottom, #ffffff 0px, #ffffff ${BASELINE_STEP - 1}px, ${BASE_BLUE} ${BASELINE_STEP - 1}px, ${BASE_BLUE} ${BASELINE_STEP}px)`, backgroundSize: `100% ${BASELINE_STEP}px`, backgroundPosition: `0 ${phase}px`, pointerEvents: 'none'}} />
+              {cols.map((x) => <div key={x} data-grid-column={x} style={{position: 'absolute', top: 0, left: x, width: 1, height: pageH, zIndex: 0, background: GRID_BLUE, pointerEvents: 'none'}} />)}
             </>
           )}
           {live && <div data-page-bg onPointerMove={bgMove} onPointerLeave={() => setHover(null)} onClick={bgClick} style={{position: 'absolute', left: 0, top: 0, width, height: pageH, zIndex: 1, background: 'none'}} />}

@@ -12,6 +12,7 @@ import { TEXT_ITEM, hasText, textItemAspect } from '../lib/rowText';
 import { captionHtml, captionText } from '../lib/caption';
 import Video from './Video.astro';
 import { imageDimensions, hasAsset } from '../lib/image';
+import { knownAspect, cellAspect } from '../lib/slotShape';
 import StripRule from './StripRule.astro';
 import LayoutPost from './LayoutPost.astro';
 import { sectionLayout } from '../lib/layout/postFlow';
@@ -177,11 +178,7 @@ function layoutRatios(items: any[]): number[] {
   That is the case this exists to reach - and the case that was being thrown
   away, because cellAspect skipped self-hosted video wholesale.
 */
-function knownAspect(item: any): number | null {
-  const source = item?._type === 'mediaVideo' ? item.videoPoster : item?.image;
-  const d = imageDimensions(source);
-  return d && d.height > 0 ? d.width / d.height : null;
-}
+// knownAspect lives in src/lib/slotShape.ts, shared with the Pages tool.
 
 /*
   A TEXT HALF WITH NOTHING IN IT IS NOT A HALF.
@@ -392,25 +389,8 @@ function mediaRowStyle(items: any[]): string {
   skipped for the reason given on mediaAspect - a file asset carries no
   dimensions, so its ratio here would be a guess that then sized every slot.
 */
-function cellAspect(section: any, items: any[]): string {
-  const shape = setting(section.cellShape);
-  if (shape && shape !== 'auto') return shape;
-  const ratios = items.map(knownAspect).filter((r): r is number => r !== null);
-  /*
-    Nothing to go on: no image dimensions anywhere in the row, and no video
-    poster either. A square, not 3:2.
-
-    3:2 was the old fallback and it is what put black bands either side of
-    every panel in DumpStat's Clerics row - three self-hosted clips, "Slot
-    shape: Automatic", and an automatic that could not see them. A square is
-    the least-wrong guess when the row will not say: it mattes a landscape
-    piece and a portrait piece by similar amounts, where a landscape default
-    letterboxes portrait work badly and portrait work is most of what is
-    here.
-  */
-  if (!ratios.length) return '1 / 1';
-  return Math.max(...ratios).toFixed(4);
-}
+// cellAspect lives in src/lib/slotShape.ts, shared with the Pages tool. With nothing to go on it gives a square, not 3:2:
+// 3:2 put black bands beside every panel in DumpStat's Clerics row (three self-hosted clips, an automatic that could not see them).
 
 /*
   How tall a row of n plates may get. See --row-max in global.css: a safety

@@ -11,6 +11,7 @@
 import {GAP, PANEL_PAD, plateFitAt, roomAt, rowFill, rowMaxAt} from '../measure'
 import {textItemAspect, TEXT_ITEM} from '../rowText'
 import {gatherLayout} from '../gather'
+import {aspectNumber, cellAspect, hasSlots} from '../slotShape'
 
 export interface RowItem {key: string; x: number; w: number; h: number; kind: 'image' | 'video' | 'text'}
 export interface RowBox {
@@ -88,13 +89,26 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
   /* The shapes: a picture's or video's own; a text item takes the average of the rest (src/lib/rowText.ts). */
   const known = items.map(itemAspect).filter((a): a is number => a !== null)
   const avg = textItemAspect(known)
-  const ratios = items.map((i) => itemAspect(i) ?? avg)
-  const ceiling = n <= 1 ? plateFitAt(viewport.height) : rowMaxAt(n, viewport.height)
-  const fill = rowFill(ratios, ceiling, GAP, inner)
   const gaps = Math.max(0, n - 1) * GAP
-  const sum = ratios.reduce((a, b) => a + b, 0)
-  const k = sum > 0 ? Math.floor((fill.width - gaps) / sum) : 0
-  const widths = ratios.map((r) => Math.round(r * k))
+  let widths: number[]
+  let k: number
+  if (hasSlots(sec) && n > 0) {
+    /* Equal slots (Layout fit or fill): the row takes the whole room, every slot the same width, at the row's one slot
+       shape (src/lib/slotShape.ts, as the site's --cell-ar), and no height ceiling (06-case-study.css, has-slots). */
+    /* On a panel the live site lets equal slots run the panel's full width (measured on Two Point Oh's Social Vids at
+       1200, 1440 and 1512: the panel keeps its 32px above and below, none at the sides), so the tool does the same. */
+    const w = Math.floor((room - gaps) / n)
+    widths = items.map(() => w)
+    k = Math.round(w / aspectNumber(cellAspect(sec, items)))
+  } else {
+    const ratios = items.map((i) => itemAspect(i) ?? avg)
+    const ceiling = n <= 1 ? plateFitAt(viewport.height) : rowMaxAt(n, viewport.height)
+    const fill = rowFill(ratios, ceiling, GAP, inner)
+    const sum = ratios.reduce((a, b) => a + b, 0)
+    const unit = sum > 0 ? Math.floor((fill.width - gaps) / sum) : 0
+    widths = ratios.map((r) => Math.round(r * unit))
+    k = unit
+  }
   const total = widths.reduce((a, b) => a + b, 0) + gaps
   let x = Math.round((width - total) / 2)
   const out: RowItem[] = items.map((it, i) => {

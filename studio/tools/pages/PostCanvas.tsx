@@ -690,9 +690,9 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const baseline = gridOn
   return (
     <EditContext.Provider value={edit}>
-    <div style={{position: 'absolute', inset: 0}}>
+    <div style={{position: 'absolute', inset: 0, ...(phone ? {display: 'flex', flexDirection: 'column'} : {})}}>
       <input ref={fileEl} data-file type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; const k = pickedFirst?._key; e.target.value = ''; if (f && typeof k === 'string') void (posterMode.current ? changePoster(f, k) : changeImage(f, k)) }} />
-      <div ref={scroller} data-canvas data-post data-phone={phone} style={{position: 'absolute', inset: 0, overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#f4f4f4', paddingBottom: kbPad || undefined, boxSizing: 'border-box', overscrollBehavior: phone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget) setPicked([]) }}>
+      <div ref={scroller} data-canvas data-post data-phone={phone} style={{...(phone ? {position: 'relative', flex: '1 1 0', minHeight: 0} : {position: 'absolute', inset: 0}), overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#f4f4f4', paddingBottom: kbPad || undefined, boxSizing: 'border-box', overscrollBehavior: phone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget) setPicked([]) }}>
         <div data-page-wrap style={{position: 'relative', width: dw, margin: phone ? '0 auto 140px' : '24px auto 96px', background: '#fff', outline: phone ? 'none' : `1px solid ${INK}`}}>
           <div data-page ref={type} onPointerDown={() => setPicked([])} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: phone === 'phone' ? 1 : dw / LAYOUT_PX, ['--b' as any]: phone === 'phone' ? '8px' : `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`, padding: '24px 0'}}>
             <div data-post-title onPointerDown={() => { titleDown.current = editing === null }} onClick={() => { if (titleDown.current && !out) onTitle() }} style={{cursor: out ? undefined : 'pointer', font: phone === 'phone' ? `700 28px / 1.1 ${HEADING_FACE}` : `700 calc(36px * var(--s)) / 1.1 ${HEADING_FACE}`, color: INK, padding: phone === 'phone' ? '0 16px 24px' : '0 0 calc(24px * var(--s))', margin: 0}}>{doc.title || 'Untitled'}</div>
@@ -759,7 +759,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       {ghost && <div data-ghost style={{position: 'fixed', left: ghost.x + 8, top: ghost.y + 8, border: `1px solid ${INK}`, background: PAPER, font: '12px/18px sans-serif', color: INK, padding: '0 6px', pointerEvents: 'none', zIndex: 10}}>{ghost.label}</div>}
       {phoneActions && slot && createPortal(phoneActions, slot)}
       {chooser && <div style={{position: 'absolute', left: 0, top: 0}}><Chooser reveal={!!phone} x={chooser.x} y={chooser.y} only onCancel={() => setChooser(null)} onChoose={(k) => addBox(k as NewKind)} /></div>}
-      {(hasContent || !!spec) && <DealsStrip rows={{sections: Array.isArray(body) ? body : [], layout: column}} rowsOn={!spec} onRows={() => { if (spec) { setPicked([]); save(undefined) } }} deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={!spec || current < 0 ? -1 : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true) }} latticeId={layout?.latticeId ?? gridId} />}
+      {(hasContent || !!spec) && <DealsStrip bar={!!phone} rows={{sections: Array.isArray(body) ? body : [], layout: column}} rowsOn={!spec} onRows={() => { if (spec) { setPicked([]); save(undefined) } }} deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={!spec || current < 0 ? -1 : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true) }} latticeId={layout?.latticeId ?? gridId} />}
     </div>
     </EditContext.Provider>
   )

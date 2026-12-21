@@ -15,16 +15,18 @@ const SEL: CSSProperties = {...BTN, background: '#e6e6e6', color: NAVY, border: 
 const OFF: CSSProperties = {...BTN, background: '#f4f4f4', cursor: 'default'}
 const MAIN: CSSProperties = {...BTN, background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700}
 export const phoneBtn = (on = false, off = false, main = false): CSSProperties => (off ? OFF : main ? MAIN : on ? SEL : BTN)
+/* the top bar is tight at 390: its buttons keep the 44px height and give back some width */
+const top = (on = false): CSSProperties => ({...phoneBtn(on), padding: '0 10px'})
 const SWIPE: CSSProperties = {overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch'}
 
 export function PhoneTop({title, onPages, onTitle, view, setView, zoomedIn, setZoomedIn}: {title: string; onPages: () => void; onTitle: () => void; view: 'phone' | 'computer'; setView: (v: 'phone' | 'computer') => void; zoomedIn: boolean; setZoomedIn: (b: boolean) => void}) {
   return (
-    <div data-phone-top style={{display: 'flex', alignItems: 'center', gap: 8, height: 56, flex: '0 0 56px', padding: '0 8px', boxSizing: 'border-box', borderBottom: `1px solid ${INK}`, background: '#fff'}}>
-      <button type="button" data-back style={phoneBtn()} onClick={onPages}>Pages</button>
+    <div data-phone-top style={{display: 'flex', alignItems: 'center', gap: 6, height: 56, flex: '0 0 56px', padding: '0 6px', boxSizing: 'border-box', borderBottom: `1px solid ${INK}`, background: '#fff'}}>
+      <button type="button" data-back style={top()} onClick={onPages}>Pages</button>
       <button type="button" data-phone-title onClick={onTitle} style={{flex: '1 1 0', minWidth: 0, height: FINGER, padding: 0, border: 0, background: 'none', textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', font: '700 16px "Inter Tight", sans-serif', color: NAVY, cursor: 'pointer'}}>{title || 'Untitled'}</button>
-      {view === 'computer' && <button type="button" data-zoom-in aria-pressed={zoomedIn} style={phoneBtn(zoomedIn)} onClick={() => setZoomedIn(!zoomedIn)}>{zoomedIn ? 'Zoom out' : 'Zoom in'}</button>}
-      <button type="button" data-view="computer" aria-pressed={view === 'computer'} style={phoneBtn(view === 'computer')} onClick={() => setView('computer')}>Computer</button>
-      <button type="button" data-view="phone" aria-pressed={view === 'phone'} style={phoneBtn(view === 'phone')} onClick={() => setView('phone')}>Phone</button>
+      {view === 'computer' && <button type="button" data-zoom-in aria-pressed={zoomedIn} style={top(zoomedIn)} onClick={() => setZoomedIn(!zoomedIn)}>{zoomedIn ? 'Zoom out' : 'Zoom in'}</button>}
+      <button type="button" data-view="computer" aria-pressed={view === 'computer'} style={top(view === 'computer')} onClick={() => setView('computer')}>Computer</button>
+      <button type="button" data-view="phone" aria-pressed={view === 'phone'} style={top(view === 'phone')} onClick={() => setView('phone')}>Phone</button>
     </div>
   )
 }

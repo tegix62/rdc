@@ -29,7 +29,7 @@ function fittedTop(layout: Layout, boxes: Box[], id: string): number {
  * The layout with this section's box moved so it sits where the page would show it at `at` (x and y in units, y as the
  * page fits it, from the top of the first box): left edge on the nearest column line, never overlapping.
  */
-export function moveLoose(layout: Layout, key: string, at: {x: number; y: number}): Layout {
+export function moveLoose(layout: Layout, key: string, at: {x: number; y: number}, opts: {free?: boolean} = {}): Layout {
   const lat = LATTICES[layout.latticeId]
   const W = lat?.widthUnits ?? 58
   const box = boxOf(layout, key)
@@ -37,7 +37,8 @@ export function moveLoose(layout: Layout, key: string, at: {x: number; y: number
   const others = layout.boxes.filter((b) => b !== box)
   const starts = (lat?.starts ?? [0]).filter((s) => s + box.w <= W)
   const pool = starts.length ? starts : [Math.max(0, Math.min(W - box.w, Math.round(at.x)))]
-  const x = pool.reduce((best, s) => (Math.abs(s - at.x) < Math.abs(best - at.x) ? s : best), pool[0])
+  /* Free: any whole unit, ignoring the column lines */
+  const x = opts.free ? Math.max(0, Math.min(W - box.w, Math.round(at.x))) : pool.reduce((best, s) => (Math.abs(s - at.x) < Math.abs(best - at.x) ? s : best), pool[0])
   /* the stored y whose fitted place is nearest where it was dropped */
   const top = layout.headerUnits
   let y = top

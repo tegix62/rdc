@@ -13,8 +13,8 @@ const OFF = {...BTN, color: INK, cursor: 'default', background: '#f4f4f4'} as co
 
 export const btnStyle = (on = false, off = false) => (off ? OFF : on ? SEL : BTN)
 
-export function Bar({grid, setGrid, gridOn, setGridOn, zoom, setZoom, canUndo, undo, canRedo, redo, left, middle, right}: {
-  grid: GridId; setGrid: (g: GridId) => void; gridOn: boolean; setGridOn: (b: boolean) => void
+export function Bar({grid, setGrid, gridOn, setGridOn, free, setFree, zoom, setZoom, canUndo, undo, canRedo, redo, left, middle, right}: {
+  grid: GridId; setGrid: (g: GridId) => void; gridOn: boolean; setGridOn: (b: boolean) => void; free: boolean; setFree: (b: boolean) => void
   zoom: boolean; setZoom: (b: boolean) => void; canUndo: boolean; undo: () => void; canRedo: boolean; redo: () => void
   left?: ReactNode; middle?: ReactNode; right?: ReactNode
 }) {
@@ -29,6 +29,7 @@ export function Bar({grid, setGrid, gridOn, setGridOn, zoom, setZoom, canUndo, u
         <button key={g} type="button" data-grid-choice={g} aria-pressed={grid === g} style={btnStyle(grid === g)} onClick={() => setGrid(g)}>{g[0].toUpperCase() + g.slice(1)}</button>
       ))}
       <button type="button" data-grid-toggle aria-pressed={gridOn} style={btnStyle(gridOn)} onClick={() => setGridOn(!gridOn)}>Grid</button>
+      <button type="button" data-free aria-pressed={free} title="Boxes and loose pieces ignore the column lines while this is on" style={btnStyle(free)} onClick={() => setFree(!free)}>Free</button>
       <button type="button" data-zoom aria-pressed={zoom} style={btnStyle(zoom)} onClick={() => setZoom(!zoom)}>Zoom out</button>
       <div style={{flex: '1 1 0'}} />
       <button type="button" data-undo disabled={!canUndo} style={btnStyle(false, !canUndo)} onClick={undo}>Undo</button>

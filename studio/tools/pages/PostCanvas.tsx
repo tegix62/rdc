@@ -221,10 +221,10 @@ function Wireframe({layout, selected, w}: {layout: Layout; selected: number | nu
 export interface PostState {picks: number; hasContent: boolean; hasLayout: boolean; holds: boolean}
 export interface PostCtl {deal: () => void; shuffle: () => void; selectAll: () => void; regrid: (g: GridId) => void}
 
-export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, dataset, ctlRef, onState, onEdit}: {
+export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, projectId, dataset, ctlRef, onState, onEdit}: {
   doc: any
   write: (fields: Record<string, any>, before?: Record<string, any>) => unknown
-  grid: GridId; gridOn: boolean; zoomOut: boolean; projectId: string; dataset: string
+  grid: GridId; gridOn: boolean; free?: boolean; zoomOut: boolean; projectId: string; dataset: string
   ctlRef: MutableRefObject<PostCtl | null>
   onState: (s: PostState) => void
   onEdit: (key: string, itemKey?: string) => void
@@ -534,7 +534,7 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
       d.moved = true
       const dx = (ev.clientX - d.x) / unit
       const dy = (ev.clientY - d.y) / unit
-      const opts = {free: false}
+      const opts = {free}
       d.next =
         d.mode === 'move' ? moveBox(d.base, lattice, d.index, dx, dy, opts)
         : d.mode === 'left' || d.mode === 'right' ? resizeBox(d.base, lattice, d.index, d.mode, dx, opts)

@@ -615,6 +615,30 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   }
   const wAfter = S.parseLayout((await pdr()).layoutSpec)
   check('dragging an edge resizes the box, one patch, nothing overlapping', (await tx()) === t2 + 1 && wAfter.boxes.every((a, i) => wAfter.boxes.every((b, j) => i === j || !overlapB(a, b))) && JSON.stringify(wAfter.boxes[idxR]) !== JSON.stringify(wBefore))
+  /* Free: a dragged box ignores the column lines while it is on; off, it snaps again */
+  {
+    const starts = new Set(S.parseLayout((await pdr()).layoutSpec).boxes.length ? [0, 10, 20, 30, 40, 50] : [])
+    const latId = S.parseLayout((await pdr()).layoutSpec).latticeId
+    const onLines = (x) => (latId === 'six' ? starts.has(x) : true)
+    check('(the post is on Six for the Free check)', latId === 'six', latId)
+    const dragText = async (dx) => {
+      await page.mouse.click(250, 500); await settle(60)
+      const tc = page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first()
+      const idx = Number(await tc.getAttribute('data-index'))
+      const bb = await tc.boundingBox()
+      await page.mouse.move(bb.x + 20, bb.y + 20); await page.mouse.down(); await page.mouse.move(bb.x + 20 + dx, bb.y + 20, {steps: 8}); await page.mouse.up(); await settle(250)
+      return S.parseLayout((await pdr()).layoutSpec).boxes[idx].x
+    }
+    check('Free is in the bar, off', (await page.locator('[data-free]').getAttribute('aria-pressed')) === 'false')
+    await page.locator('[data-free]').click(); await settle(50)
+    let off = false
+    for (const dx of [33, 47, 71, 101]) if (!off) { const x = await dragText(dx); if (!onLines(x)) off = true }
+    check('Free on: dragging a box leaves it off the column lines', off)
+    await page.locator('[data-free]').click(); await settle(50)
+    let allOn = true
+    for (const dx of [33, 47, 71]) { const x = await dragText(dx); if (!onLines(x)) allOn = false }
+    check('Free off: dragging snaps to the column lines again', allOn)
+  }
   /* swap two pictures: dragged from inside a picture */
   const pics = page.locator('[data-cell]').filter({has: page.locator('img')})
   if ((await pics.count()) >= 2) {

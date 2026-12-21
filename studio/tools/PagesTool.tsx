@@ -53,6 +53,7 @@ function PagesTool() {
   const [settings, setSettings] = useState(false)
   const [grid, setGrid] = useState<GridId>('six')
   const [gridOn, setGridOn] = useState(true)
+  const [free, setFree] = useState(false) // not saved: it lasts while the page is open
   const [zoom, setZoom] = useState(false)
   const sections = validSections(doc)
   const now = useRef<any[]>(sections)
@@ -131,7 +132,7 @@ function PagesTool() {
     onMoveLoose: (key, x, y) => {
       const l = layoutNow.current
       if (!l) return
-      const nl = moveLoose(l, key, {x, y})
+      const nl = moveLoose(l, key, {x, y}, {free})
       if (nl !== l) void write({layoutSpec: serializeLayout(nl)}, {layoutSpec: specNow.current})
     },
     onJoin: (key, toRow, index) => {
@@ -173,7 +174,7 @@ function PagesTool() {
         {narrow && doc && !isPost && <div style={{padding: 16}}><PhoneStack sections={sections} draw={(piece) => <Content piece={piece} opening={false} src={(i: any) => imageSrc(i, projectId as string, dataset as string)} inline />} onMove={move} onSet={(key, f, v) => apply(sections.map((x: any) => (x._key === key ? {...x, [f]: v} : x)))} /></div>}
         {!narrow && openId && (
           <>
-            <Bar grid={grid} setGrid={(g) => { setGrid(g); if (isPost) postCtl.current?.regrid(g) }} gridOn={gridOn} setGridOn={setGridOn} zoom={zoom} setZoom={setZoom} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo}
+            <Bar grid={grid} setGrid={(g) => { setGrid(g); if (isPost) postCtl.current?.regrid(g) }} gridOn={gridOn} setGridOn={setGridOn} free={free} setFree={setFree} zoom={zoom} setZoom={setZoom} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo}
               left={<button type="button" data-settings-open aria-pressed={settings} style={btnStyle(settings)} onClick={() => setSettings(!settings)}>Page settings</button>}
               middle={isPost ? <>
                 <button type="button" data-deal-all disabled={!post.hasContent} style={post.hasContent ? {...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700} : btnStyle(false, true)} onClick={() => postCtl.current?.deal()}>Deal</button>
@@ -198,7 +199,7 @@ function PagesTool() {
             ) : null}
             <div style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
               {doc && <PageSettings doc={doc} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={isPost ? () => (router as any).navigateIntent('edit', {id: openId, type: doc._type}) : undefined} />}
-              {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} zoomOut={zoom} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
+              {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={zoom} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
               {doc && !isPost && <PageCanvas sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} zoomOut={zoom} api={api} layout={layout} picks={picks} onPicks={setPicks} />}
               {doc && !isPost && deals.length > 0 && <DealsStrip deals={deals.map((d, i) => (i === curDeal ? {sections, layout} : d))} current={curDeal} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
             </div>

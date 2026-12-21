@@ -85,6 +85,8 @@ export interface CanvasApi {
   onMoveItem: (fromRow: string, itemKey: string, toRow: string, index: number) => void
   onMoveItemToNewRow: (fromRow: string, itemKey: string, at: number) => void
   onEditBlock: (rowKey: string) => void
+  /** Opens the form in Structure at a paragraph of words (no paragraph: at the box). `itemKey` is the text item in a row, null for a text section. */
+  onEditWords: (rowKey: string, itemKey: string | null, paraKey: string | null) => void
   onZoomIn: (y: number, scroller: HTMLElement | null) => void
   /** A loose piece dropped at x (units, from the grid's left) and y (units, as the page shows it, from the top of the page). */
   onMoveLoose?: (key: string, x: number, y: number) => void
@@ -310,13 +312,14 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     else if (drop!.kind === 'row') api.onMoveItem(d.rowKey, d.itemKey, (drop as any).rowKey, (drop as any).index)
     else api.onMoveItemToNewRow(d.rowKey, d.itemKey, (drop as any).at)
   }
-  /* Double click on a box of words: typing, in the paragraph under the pointer (or the first that can be typed). */
+  /* Double click on a box of words: typing, in the paragraph under the pointer (or the first that can be typed). Bold,
+     italic and links are not typed here: Structure opens at that paragraph, as on a post. */
   const typeAt = (e: React.MouseEvent, r: RowBox, it: RowItem) => {
     if (!live || it.kind !== 'text' || (e.target as HTMLElement).closest('[contenteditable], [data-title-area]')) return
     const paras = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[data-para]')]
     const under = paras.find((p) => { const b = p.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom })
     const para = under ?? paras.find((p) => p.dataset.plain === 'true')
-    if (!para || para.dataset.plain !== 'true') return // bold, italic and links are not typed here
+    if (!para || para.dataset.plain !== 'true') { api!.onEditWords(r.key, r.kind === 'text' ? null : it.key, para?.dataset.para ?? null); return }
     setPicked({rowKey: r.key, itemKey: it.key})
     setEditing({rowKey: r.key, itemKey: it.key, para: para.dataset.para!})
   }

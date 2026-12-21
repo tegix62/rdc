@@ -270,6 +270,10 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     check('Backspace while typing rubs out a letter and removes nothing', (await page.locator('[data-para="p1"]').innerText()) === 'Typed word' && (await tx()) === t2 && (await page.locator('[data-row="tx"]').count()) === 1)
     await page.keyboard.type('s'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
     check('nothing changed, nothing removed', (await draft()).sections.length === n2 && (await tx()) === t2)
+    const n = await page.evaluate(() => (window.__intents ?? []).length)
+    await page.locator('[data-para="p2"]').dblclick(); await settle()
+    const got = await page.evaluate(() => window.__intents?.at(-1))
+    check('double click on a paragraph with bold, italic or a link opens Structure at it, writing nothing', (await page.evaluate(() => (window.__intents ?? []).length)) === n + 1 && got[0] === 'edit' && got[1].id === 'cs1' && got[1].path === 'sections[_key=="tx"].body[_key=="p2"]' && (await page.locator('[contenteditable]').count()) === 0 && (await tx()) === t2, JSON.stringify(got))
   }
   await page.locator('[data-row="tx"] [data-item]').click(); await settle()
   await page.locator('[data-para="p2"]').click(); await settle()

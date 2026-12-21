@@ -153,6 +153,7 @@ function PagesTool() {
     onMoveItem: (from, itemKey, toRow, index) => apply(moveItem(now.current, from, itemKey, toRow, index)),
     onMoveItemToNewRow: (from, itemKey, at) => apply(moveItemToNewRow(now.current, from, itemKey, at)),
     onEditBlock: (rowKey) => (router as any).navigateIntent('edit', {id: openId, type: doc?._type, path: `sections[_key=="${rowKey}"]`}),
+    onEditWords: (rowKey, itemKey, paraKey) => (router as any).navigateIntent('edit', {id: openId, type: doc?._type, path: `sections[_key=="${rowKey}"]${itemKey ? `.items[_key=="${itemKey}"]` : ''}${paraKey ? `.body[_key=="${paraKey}"]` : ''}`}),
     onMoveLoose: (key, x, y) => {
       const l = layoutNow.current
       if (!l) return

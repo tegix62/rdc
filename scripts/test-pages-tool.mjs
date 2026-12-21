@@ -273,16 +273,50 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('a click zooms back in', (await page.locator('[data-zoom-back]').count()) === 0)
   check('zooming writes nothing', (await tx()) === before)
 }
-/* the grids */
+/* the grids: the site's own lattices, scaled to the measure; the baseline is the site's text line height */
 {
-  const n = () => page.locator('[data-grid-column]').count()
-  await page.locator('[data-grid-choice="tufte"]').click(); await settle()
-  const tufte = await n()
+  await build({
+    stdin: {contents: `export {LATTICES, layerEdges} from '${root}/src/lib/layout/lattices.ts'; export {roomAt} from '${root}/src/lib/measure.ts'`, resolveDir: root, loader: 'ts'},
+    outfile: path.join(outdir, 'lat.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
+  })
+  const L = await import(path.join(outdir, 'lat.mjs'))
+  const pg = await box(page.locator('[data-page]'))
+  const width = Math.round(pg.width)
+  const room = L.roomAt(width)
+  const left = Math.round((width - room) / 2)
+  const drawn = () => page.locator('[data-grid-column]').evaluateAll((els) => els.map((e) => parseFloat(e.style.left)).sort((a, b) => a - b))
+  const within = (xs, want) => xs.length === want.length && xs.every((x, i) => Math.abs(x - want[i]) <= 1)
+  for (const [choice, id] of [['six', 'six'], ['gerstner', 'mobile'], ['tufte', 'rail']]) {
+    await page.locator(`[data-grid-choice="${choice}"]`).click(); await settle()
+    const lat = L.LATTICES[id]
+    const unit = room / lat.widthUnits
+    const starts = new Set(); const ends = new Set()
+    for (const layer of lat.layers) { const e = L.layerEdges(layer); e.starts.forEach((p) => starts.add(p)); e.ends.forEach((p) => ends.add(p)) }
+    /* each position once; a right edge's line is drawn in the pixel inside it */
+    const wantXs = [...new Set([...starts, ...ends])].sort((a, b) => a - b).map((p) => left + p * unit - (starts.has(p) ? 0 : 1))
+    const xs = await drawn()
+    check(`${choice}: column lines sit at the layerEdges positions scaled to the measure (within 1px)`, within(xs, wantXs), `${xs.length} vs ${wantXs.length}`)
+  }
+  await page.locator('[data-grid-choice="six"]').click(); await settle()
+  check('Six: 12 lines, the gutters as pairs', (await drawn()).length === 12)
   await page.locator('[data-grid-choice="gerstner"]').click(); await settle()
-  const gerstner = await n()
-  check('Tufte draws more columns than Six than Gerstner', tufte === 13 && gerstner === 5, `${tufte} ${gerstner}`)
+  const gers = await drawn()
+  check('Gerstner: every layer drawn, each position once', gers.length === new Set(gers).size && gers.length > 12, String(gers.length))
+  await page.locator('[data-grid-choice="tufte"]').click(); await settle()
+  check('Tufte: its six unequal columns, 12 lines', (await drawn()).length === 12)
+  check('lines are 1px, grid blue, behind everything, take no clicks', await page.locator('[data-grid-column]').first().evaluate((e) => { const c = getComputedStyle(e); return c.width === '1px' && c.backgroundColor === 'rgb(143, 165, 230)' && c.zIndex === '0' && c.pointerEvents === 'none' }))
+  /* the site's text line height at this width, from its own stylesheet */
+  const sp = await browser.newPage({viewport: {width, height: 900}})
+  const global = await readFile(path.join(root, 'src/styles/global.css'), 'utf8')
+  const parts = [...global.matchAll(/@import '\.\/(parts\/[^']+)';/g)].map((m) => m[1])
+  const css = (await Promise.all(parts.map((p) => readFile(path.join(root, 'src/styles', p), 'utf8')))).join('\n') + global.replace(/@import[^;]+;/g, '')
+  await sp.setContent(`<style>${css}</style><body><div class="work-section work-section--text"><div><p>Words of a text section</p></div></div></body>`)
+  const siteLh = await sp.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.work-section--text p')).lineHeight))
+  await sp.close()
+  const step = await page.locator('[data-baseline]').evaluate((e) => ({step: parseFloat(e.dataset.step), tile: parseFloat(getComputedStyle(e).backgroundSize.split(' ')[1])}))
+  check('baseline spacing equals the site text line height at this width', Math.abs(step.step - siteLh) < 0.01 && Math.abs(step.tile - siteLh) < 0.01, `${step.step} ${step.tile} ${siteLh}`)
   await page.locator('[data-grid-toggle]').click(); await settle()
-  check('Grid off hides the grid', (await n()) === 0)
+  check('Grid off hides the grid', (await page.locator('[data-grid-column]').count()) === 0)
 }
 /* a blank page opens and takes a first row */
 {

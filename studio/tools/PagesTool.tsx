@@ -12,7 +12,7 @@ import {route, useRouter} from 'sanity/router'
 import {PhoneStack} from '../components/PhoneStack'
 import {Content, imageSrc, PostCanvas} from './pages/PostCanvas'
 import type {PostCtl, PostState} from './pages/PostCanvas'
-import {addToRow, moveItem, moveItemToNewRow, moveRow, placeRow, removeItem, setImage, setRow, setText} from '../../src/lib/builder/edit'
+import {addToRow, setItemField, moveItem, moveItemToNewRow, moveRow, placeRow, removeItem, setImage, setRow, setText} from '../../src/lib/builder/edit'
 import {parsePostLayout} from '../../src/lib/layout/postFlow'
 import {serializeLayout} from '../../src/lib/layout/spec'
 import {typeStyles} from '../../src/lib/layout/render'
@@ -119,6 +119,11 @@ function PagesTool() {
     onFile: (rowKey, itemKey, file) => {
       Promise.resolve((client as any).assets.upload('image', file, {filename: file.name})).then((asset: any) => apply(setImage(now.current, rowKey, itemKey, asset._id))).catch(() => {})
     },
+    onSetItem: (rowKey, itemKey, field, value) => apply(setItemField(now.current, rowKey, itemKey, field, value)),
+    onPoster: (rowKey, itemKey, file) => {
+      Promise.resolve((client as any).assets.upload('image', file, {filename: file.name})).then((asset: any) => apply(setItemField(now.current, rowKey, itemKey, 'videoPoster', {_type: 'image', asset: {_type: 'reference', _ref: asset._id}}))).catch(() => {})
+    },
+    onEditItem: (rowKey, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc?._type, path: `sections[_key=="${rowKey}"].items[_key=="${itemKey}"]`}),
     onMoveRow: (rowKey, to) => apply(moveRow(now.current, rowKey, to)),
     onMoveItem: (from, itemKey, toRow, index) => apply(moveItem(now.current, from, itemKey, toRow, index)),
     onMoveItemToNewRow: (from, itemKey, at) => apply(moveItemToNewRow(now.current, from, itemKey, at)),
@@ -193,7 +198,7 @@ function PagesTool() {
             ) : null}
             <div style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
               {doc && <PageSettings doc={doc} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={isPost ? () => (router as any).navigateIntent('edit', {id: openId, type: doc._type}) : undefined} />}
-              {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} zoomOut={zoom} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onEdit={(key) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: `body[_key=="${key}"]`})} />}
+              {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} zoomOut={zoom} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
               {doc && !isPost && <PageCanvas sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} zoomOut={zoom} api={api} layout={layout} picks={picks} onPicks={setPicks} />}
               {doc && !isPost && deals.length > 0 && <DealsStrip deals={deals.map((d, i) => (i === curDeal ? {sections, layout} : d))} current={curDeal} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
             </div>

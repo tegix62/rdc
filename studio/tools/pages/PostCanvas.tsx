@@ -34,6 +34,8 @@ import {addContent, textPatch} from '../../../src/lib/layout/pageBody'
 import type {NewKind} from '../../../src/lib/layout/pageBody'
 import {Chooser} from './Chooser'
 import {Plus} from './Plus'
+import {VideoSettings} from './VideoSettings'
+import {setItemField} from '../../../src/lib/builder/edit'
 import {PAPER, btn, label} from '../ui'
 import {DealsStrip} from './DealsStrip'
 import {pageSize} from './PageCanvas'
@@ -225,7 +227,7 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
   grid: GridId; gridOn: boolean; zoomOut: boolean; projectId: string; dataset: string
   ctlRef: MutableRefObject<PostCtl | null>
   onState: (s: PostState) => void
-  onEdit: (key: string) => void
+  onEdit: (key: string, itemKey?: string) => void
 }) {
   const client = useClient({apiVersion: '2024-01-01'})
   const content = doc.body
@@ -494,10 +496,25 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
     const below = el.getBoundingClientRect().top - page.getBoundingClientRect().top < 52
     if (below !== barBelow) setBarBelow(below)
   })
+  const setVideo = (field: string, value: unknown) => {
+    const rowKey = pickedFirst?._key
+    if (typeof rowKey !== 'string' || !pickedVideo) return
+    const next = setItemField(list, rowKey, pickedVideo._key, field, value)
+    if (next !== list) write({body: next}, {body: list})
+  }
+  const changePoster = async (file: File, rowKey: string) => {
+    try {
+      const asset: any = await (client as any).assets.upload('image', file, {filename: file.name})
+      if (pickedVideo) { const next = setItemField(list, rowKey, pickedVideo._key, 'videoPoster', {_type: 'image', asset: {_type: 'reference', _ref: asset._id}}); if (next !== list) write({body: next}, {body: list}) }
+    } catch { /* the picture could not be added */ }
+  }
   const pickedCell = selected !== null ? model?.cells.find((c) => c.index === selected) : undefined
   const pickedFirst = pickedCell?.piece.items[0]
   const pickedIsText = pickedFirst?._type === 'block'
   const pickedIsImage = pickedFirst?._type === 'image'
+  /* a video in a row: its settings go in the bar */
+  const pickedVideo = pickedFirst?._type === 'mediaRowSection' ? (pickedFirst.items ?? []).find((i: any) => i?._type === 'mediaVideo') : undefined
+  const posterMode = useRef(false)
 
   /* ---- hand editing ---- */
   const drag = useRef<boolean>(false)
@@ -612,7 +629,7 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
   return (
     <EditContext.Provider value={edit}>
     <div style={{position: 'absolute', inset: 0}}>
-      <input ref={fileEl} data-file type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; const k = pickedFirst?._key; e.target.value = ''; if (f && typeof k === 'string') void changeImage(f, k) }} />
+      <input ref={fileEl} data-file type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; const k = pickedFirst?._key; e.target.value = ''; if (f && typeof k === 'string') void (posterMode.current ? changePoster(f, k) : changeImage(f, k)) }} />
       <div ref={scroller} data-canvas data-post style={{position: 'absolute', inset: 0, overflowX: 'hidden', overflowY: 'auto', background: '#f4f4f4'}} onPointerDown={(e) => { if (e.target === e.currentTarget) setPicked([]) }}>
         <div data-page-wrap style={{position: 'relative', width: dw, margin: '24px auto 96px', background: '#fff', outline: `1px solid ${INK}`}}>
           <div data-page ref={type} onPointerDown={() => setPicked([])} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`, padding: '24px 0'}}>
@@ -642,8 +659,9 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
                       ))}
                       {selected === c.index && !live && (
                         <div data-bar onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', left: 4, ...(barBelow ? {top: 'calc(100% + 4px)'} : {bottom: 'calc(100% + 4px)'}), zIndex: 70, display: 'flex', alignItems: 'center', background: NAVY, height: 40, border: `2px solid ${NAVY}`, boxSizing: 'content-box'}}>
+                          {pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings item={pickedVideo} onSet={setVideo} onPoster={() => { posterMode.current = true; fileEl.current?.click() }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
                           {pickedIsText && typeof pickedFirst?._key === 'string' && <button type="button" data-bar-edit style={barBtn} onClick={() => onEdit(pickedFirst._key)}>Edit</button>}
-                          {pickedIsImage && <button type="button" data-change-image style={barBtn} onClick={() => fileEl.current?.click()}>Change image</button>}
+                          {pickedIsImage && <button type="button" data-change-image style={barBtn} onClick={() => { posterMode.current = false; fileEl.current?.click() }}>Change image</button>}
                           <button type="button" data-bar-remove style={{...barBtn, borderRight: 0}} onClick={remove}>Remove</button>
                         </div>
                       )}

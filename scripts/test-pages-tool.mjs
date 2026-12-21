@@ -685,6 +685,54 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('Undo puts the layout back', typeof (await pdr()).layoutSpec === 'string')
   check('Zoom out draws the post whole', await (async () => { await page.locator('[data-zoom]').click(); await settle(300); const wrap = await box(page.locator('[data-post] [data-page-wrap]')); await page.locator('[data-zoom]').click(); await settle(200); return wrap.height > 0 })())
 }
+/* Video settings in the bar: each one click, one patch, that item only */
+{
+  const vid = (k) => ({_type: 'mediaVideo', _key: k, url: 'https://youtu.be/abc', videoPoster: asset('vp' + k, 1600, 900)})
+  await page.evaluate(([v, b]) => {
+    window.__docs.cs6 = {_id: 'cs6', _type: 'caseStudy', pageType: 'Case Study', title: 'Video', slug: {current: 'video'}, sections: [{_type: 'mediaRowSection', _key: 'rv', items: [v]}], orderRank: 'f'}
+    window.__docs.bp3 = {_id: 'bp3', _type: 'blogPost', title: 'Clip', slug: {current: 'clip'}, publishedAt: '2023-01-01T00:00:00Z', body: [b, {_type: 'mediaRowSection', _key: 'pv', items: [v]}]}
+    window.__route = {docId: 'cs6'}; window.__rerender()
+  }, [vid('v1'), {...blk('pb1', 'A few words before the clip')}])
+  await settle(250)
+  const cdoc = () => page.evaluate(() => window.__docs['drafts.cs6'])
+  const item = () => cdoc().then((d) => d.sections[0].items[0])
+  const t0 = await tx()
+  await page.locator('[data-row="rv"] [data-item]').click(); await settle()
+  const barText = (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ')
+  check('a picked video shows its settings in the bar, in Structure\'s words shortened', barText.includes('Click to play') && barText.includes('Poster with play button') && barText.includes('Autoplay') && barText.includes('Mute audio') && barText.includes('Change poster') && barText.includes('Edit'), barText)
+  check('Poster background is not shown until the playback is Poster with play button', (await page.locator('[data-video-bg]').count()) === 0)
+  const orig = JSON.stringify({url: 'https://youtu.be/abc', videoPoster: asset('vpv1', 1600, 900)})
+  await page.locator('[data-video-playback="poster"]').click(); await settle()
+  let it = await item()
+  check('Poster with play button: one patch, that item only', (await tx()) === t0 + 1 && it.videoPlayback === 'poster' && JSON.stringify({url: it.url, videoPoster: it.videoPoster}) === orig && (await cdoc()).sections.length === 1)
+  check('Poster background None, Black, White now show', (await page.locator('[data-video-bg]').count()) === 3)
+  await page.locator('[data-video-bg="black"]').click(); await settle()
+  check('Black: one patch', (await item()).videoPosterBackground === 'black' && (await tx()) === t0 + 2)
+  await page.locator('[data-video-playback="autoplay"]').click(); await settle()
+  check('Autoplay: one patch', (await item()).videoPlayback === 'autoplay' && (await tx()) === t0 + 3)
+  await page.locator('[data-video-muted]').click(); await settle()
+  check('Mute audio on: one patch', (await item()).videoMuted === true && (await tx()) === t0 + 4)
+  await page.locator('[data-video-muted]').click(); await settle()
+  check('Mute audio off: one patch', (await item()).videoMuted === false && (await tx()) === t0 + 5)
+  await page.locator('[data-video-poster]').click()
+  await page.setInputFiles('[data-file]', {name: 'poster.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('xx')}); await settle(150)
+  check('Change poster: one patch, the poster is the new picture', (await item()).videoPoster.asset._ref === 'image-new123-800x1000-jpg' && (await tx()) === t0 + 6)
+  await page.locator('[data-bar-edit]').click(); await settle(100)
+  const vi = await page.evaluate(() => window.__intents?.at(-1))
+  check('Edit opens that item in Structure', vi && vi[1].path === 'sections[_key=="rv"].items[_key=="v1"]', JSON.stringify(vi))
+  /* on a post */
+  await page.evaluate(() => { window.__route = {docId: 'bp3'}; window.__rerender() }); await settle(300)
+  const bdoc = () => page.evaluate(() => window.__docs['drafts.bp3'])
+  const tp = await tx()
+  const vcell = page.locator('[data-cell]').filter({has: page.locator('[data-block-pictures], div')}).last()
+  const cells = await page.locator('[data-cell]').count()
+  await page.locator('[data-cell]').nth(cells - 1).click({position: {x: 20, y: 20}}); await settle(100)
+  check('on a post a picked video shows the same settings', (await page.locator('[data-video-playback]').count()) === 3 && (await page.locator('[data-video-muted]').count()) === 1)
+  await page.locator('[data-video-playback="autoplay"]').click(); await settle(200)
+  const bd = await bdoc()
+  check('a post: one patch to the body, that item only', (await tx()) === tp + 1 && bd.body[1].items[0].videoPlayback === 'autoplay' && JSON.stringify(bd.body[0]) === JSON.stringify(blk('pb1', 'A few words before the clip')) && !('layoutSpec' in bd))
+  void vcell
+}
 /* a narrow screen: the list, then the page stacked as a phone draws it, with Move up and Move down */
 {
   const phone = await browser.newPage({viewport: {width: 390, height: 900}})

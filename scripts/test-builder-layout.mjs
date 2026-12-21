@@ -18,7 +18,7 @@ const outdir = path.join(root, 'node_modules', '.cache', 'builder-layout')
 await mkdir(outdir, {recursive: true})
 await build({
   stdin: {
-    contents: `export * from '${root}/src/lib/builder/toLayout.ts'; export * from '${root}/src/lib/builder/shuffle.ts'; export * from '${root}/src/lib/builder/edit.ts'; export * from '${root}/src/lib/builder/rows.ts'
+    contents: `export * from '${root}/src/lib/builder/toLayout.ts'; export * from '${root}/src/lib/builder/shuffle.ts'; export * from '${root}/src/lib/builder/loose.ts'; export * from '${root}/src/lib/builder/place.ts'; export * from '${root}/src/lib/builder/edit.ts'; export * from '${root}/src/lib/builder/rows.ts'
 export {LATTICES} from '${root}/src/lib/layout/lattices.ts'; export {parseLayout, serializeLayout} from '${root}/src/lib/layout/spec.ts'; export {postCells} from '${root}/src/lib/layout/postFlow.ts'
 `,
     resolveDir: root, loader: 'ts',
@@ -126,6 +126,58 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
     if (r.layout.boxes.some((a, i) => r.layout.boxes.some((b, j) => i !== j && overlap(a, b)))) { check('no overlap, seed ' + seed, false); break }
   }
   check('beside narrow rows: loose pieces land next to them', beside > 0, `${beside} of 30`)
+}
+// ---- Task 3: loose pieces ----
+{
+  const secs = [row('a', [pic('a1')]), row('b', [pic('b1')]), row('c', [pic('c1')]), row('z', [pic('z1', 1600, 900)], {edgeToEdge: true})]
+  const lay = L.shufflePicked(secs, null, [{rowKey: 'c'}], 'six', 4, measure).layout
+  const lat = L.LATTICES.six
+  let ok = true, onCols = true, whole = true, clear = true
+  for (let i = 0; i < 40; i++) {
+    const at = {x: (i * 7) % 60 - 3, y: (i * 11) % 90}
+    const m = L.moveLoose(lay, 'c', at)
+    const b = L.boxOf(m, 'c')
+    if (!lat.starts.includes(b.x)) onCols = false
+    if (!Number.isInteger(b.y)) whole = false
+    if (b.x + b.w > 58) ok = false
+    if (m.boxes.some((o, j) => m.boxes.some((p, k) => j !== k && overlap(o, p)))) clear = false
+  }
+  check('a dragged loose piece lands with its left edge on a column line', onCols)
+  check('it lands on a whole unit and inside the grid', whole && ok)
+  check('it never overlaps anything, so never sits beside or across an Edge to edge row', clear)
+  const edge = L.boxOf(lay, 'z')
+  const hit = L.moveLoose(lay, 'c', {x: 4, y: edge.y})
+  const hb = L.boxOf(hit, 'c')
+  check('dropped onto an Edge to edge row it is pushed below it', hb.y >= edge.y + edge.h)
+  const free = L.moveLoose(lay, 'c', {x: 0, y: 2})
+  check('moving it does not touch the other boxes', secs.filter((s) => s._key !== 'c').every((s) => sameBox(L.boxOf(free, s._key), L.boxOf(lay, s._key))))
+}
+{
+  /* joining a row: Review Focus 3 - out and back leaves the sections exactly as they were */
+  const secs = fixture()
+  const out = L.shufflePicked(secs, null, [{rowKey: 'pair', itemKey: 'a2'}], 'six', 9, measure)
+  check('(setup) one loose piece on the page', L.hasLoose(out.layout))
+  const newKey = out.picked[0].rowKey
+  check('a loose picture can join a row with room, not an Edge to edge row or a full one', L.canJoin(out.sections, newKey, 'pair') && !L.canJoin(out.sections, newKey, 'edge') && !L.canJoin(out.sections, newKey, newKey))
+  const back = L.joinLoose(out.sections, out.layout, newKey, 'pair', 1)
+  check('joined back at its place: the sections are exactly as before (same keys, same order)', JSON.stringify(back.sections) === JSON.stringify(secs))
+  check('when the last loose piece joins a row the layout is cleared', back.layout === null)
+  /* a second loose piece keeps the layout */
+  const two = L.shufflePicked(secs, null, [{rowKey: 'pair', itemKey: 'a2'}, {rowKey: 'narrow'}], 'six', 9, measure)
+  const nk = two.picked[0].rowKey
+  const half = L.joinLoose(two.sections, two.layout, nk, 'pair', 1)
+  check('with another loose piece left, the layout stays and loses the box that joined', half.layout && half.layout.boxes.length === two.layout.boxes.length - 1 && half.layout.boxes.every((b) => half.layout.pins && Object.values(half.layout.pins).includes(b.id)))
+  const full = [row('f', [pic('f1'), pic('f2'), pic('f3'), pic('f4')]), row('g', [pic('g1')])]
+  check('a row with four is full', !L.canJoin(full, 'g', 'f') && L.joinLoose(full, L.rowsToLayout(full, 'six'), 'g', 'f', 0) === null)
+  /* words join as a text item */
+  const tsecs = [row('p', [pic('p1')]), {_type: 'textSection', _key: 'tt', body: [blk('tb', 'Some words')]}]
+  const tl = L.shufflePicked(tsecs, null, [{rowKey: 'tt', itemKey: 'tt'}], 'six', 3, measure)
+  const tj = L.joinLoose(tl.sections, tl.layout, 'tt', 'p', 1)
+  check('words dropped on a row join it as a text item', tj.sections.length === 1 && tj.sections[0].items.length === 2 && tj.sections[0].items[1]._type === 'mediaTextItem' && tj.sections[0].items[1].body[0]._key === 'tb' && tj.layout === null)
+  /* the tool draws each section in its box, spaced as the site spaces it */
+  const rowsNow = L.pageRows(two.sections, 1344, {width: 1344, height: 800})
+  const placed = L.placeRows(rowsNow, two.layout, 1344)
+  check('placeRows gives every section its box and marks loose ones', placed.every((r) => r.box) && placed.filter((r) => r.loose).length === 2)
 }
 console.log(failures ? `\n${failures} failed` : '\nall passed')
 process.exit(failures ? 1 : 0)

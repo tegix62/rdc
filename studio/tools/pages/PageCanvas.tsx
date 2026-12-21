@@ -12,6 +12,8 @@ import type {CSSProperties, ReactNode} from 'react'
 import {roomAt} from '../../../src/lib/measure'
 import {pageRows, ROW_GAP, TOP} from '../../../src/lib/builder/rows'
 import {placeRows} from '../../../src/lib/builder/place'
+import {canJoin} from '../../../src/lib/builder/loose'
+import {LATTICES} from '../../../src/lib/layout/lattices'
 import type {Layout} from '../../../src/lib/layout/types'
 import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
 import {Chooser} from './Chooser'
@@ -70,6 +72,10 @@ export interface CanvasApi {
   onMoveItemToNewRow: (fromRow: string, itemKey: string, at: number) => void
   onEditBlock: (rowKey: string) => void
   onZoomIn: (y: number, scroller: HTMLElement | null) => void
+  /** A loose piece dropped at x (units, from the grid's left) and y (units, as the page shows it, from the top of the page). */
+  onMoveLoose?: (key: string, x: number, y: number) => void
+  /** A loose piece dropped on a row with room: it joins it. */
+  onJoin?: (key: string, toRow: string, index: number) => void
 }
 
 export interface CanvasProps {
@@ -87,7 +93,7 @@ export interface CanvasProps {
 }
 
 type Target = {at: number; x: number; y: number; w: number; h: number}
-type Drag = {kind: 'row' | 'item'; rowKey: string; itemKey: string; sx: number; sy: number; dx: number; dy: number; moved: boolean; drop: Drop | null}
+type Drag = {kind: 'row' | 'item' | 'loose'; rowKey: string; itemKey: string; sx: number; sy: number; dx: number; dy: number; moved: boolean; drop: Drop | null}
 type Drop = {kind: 'row'; rowKey: string; index: number} | {kind: 'new'; at: number}
 
 function itemOf(sec: any, key: string): any {
@@ -125,7 +131,9 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const {width, viewport} = pageSize(area.w)
   const room = roomAt(width)
   const rows = useMemo(() => {
-    const flat = pageRows(sections, width, viewport)
+    const unitPx = layout ? roomAt(width) / (LATTICES[layout.latticeId]?.widthUnits ?? 58) : 0
+    const boxW = (key: string) => { const id = layout?.pins?.[key]; const b = id === undefined ? undefined : layout!.boxes.find((x) => x.id === id); return b ? Math.floor(b.w * unitPx) : undefined }
+    const flat = pageRows(sections, width, viewport, layout ? boxW : undefined)
     return layout ? placeRows(flat, layout, width) : flat
   }, [sections, width, viewport.height, layout])
   const lastEnd = rows.reduce((m, r) => Math.max(m, r.y + r.h), 0)
@@ -200,6 +208,12 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     setPicks(has ? picks.filter((p) => !(p.rowKey === r.key && p.itemKey === it.key)) : [...picks, {rowKey: r.key, itemKey: it.key}])
   }
   const dropFor = (d: Drag, p: {x: number; y: number}): Drop | null => {
+    if (d.kind === 'loose') {
+      const over = rows.find((r) => !(r as any).loose && p.y >= r.y && p.y < r.y + r.h && r.kind === 'pictures' && !r.edge && canJoin(sections, d.rowKey, r.key))
+      if (!over) return null
+      const index = over.items.findIndex((i) => p.x < i.x + i.w / 2)
+      return {kind: 'row', rowKey: over.key, index: index < 0 ? over.items.length : index}
+    }
     if (d.kind === 'row') {
       const others = rows.filter((r) => r.key !== d.rowKey)
       let at = others.findIndex((r) => p.y < r.y + r.h / 2)
@@ -220,7 +234,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     if (at < 0) at = rest.length
     return {kind: 'new', at}
   }
-  const startDrag = (e: React.PointerEvent, kind: 'row' | 'item', rowKey: string, itemKey: string) => {
+  const startDrag = (e: React.PointerEvent, kind: 'row' | 'item' | 'loose', rowKey: string, itemKey: string) => {
     if (!live) return
     ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
     const d: Drag = {kind, rowKey, itemKey, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null}
@@ -254,11 +268,21 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
       return
     }
     const drop = d.drop
-    if (!api || !drop) return
+    if (!api || (!drop && d.kind !== 'loose')) return
     setPicked({rowKey: d.rowKey, itemKey: d.itemKey})
+    if (d.kind === 'loose') {
+      const box = (rowOf(d.rowKey) as any)?.box as {x: number; y: number} | null
+      if (drop?.kind === 'row') api.onJoin?.(d.rowKey, drop.rowKey, drop.index)
+      else if (box && layout) {
+        const W = LATTICES[layout.latticeId]?.widthUnits ?? 58
+        const unit = room / W
+        api.onMoveLoose?.(d.rowKey, (box.x + d.dx - left) / unit, (box.y + d.dy - TOP) / unit)
+      }
+      return
+    }
     if (d.kind === 'row') api.onMoveRow(d.rowKey, (drop as any).at)
-    else if (drop.kind === 'row') api.onMoveItem(d.rowKey, d.itemKey, drop.rowKey, drop.index)
-    else api.onMoveItemToNewRow(d.rowKey, d.itemKey, drop.at)
+    else if (drop!.kind === 'row') api.onMoveItem(d.rowKey, d.itemKey, (drop as any).rowKey, (drop as any).index)
+    else api.onMoveItemToNewRow(d.rowKey, d.itemKey, (drop as any).at)
   }
   const askFile = (rowKey: string, itemKey: string) => { fileFor.current = {rowKey, itemKey}; fileEl.current?.click() }
 
@@ -328,13 +352,13 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                   const dy = dragging || rowDrag ? drag!.dy : 0
                   return (
                     <div key={it.key} data-item={it.key} data-kind={it.kind}
-                      onPointerDown={(e) => { if (!live) return; if (it.kind === 'image' || it.kind === 'video') startDrag(e, 'item', r.key, it.key); else dragRef.current = {kind: 'item', rowKey: r.key, itemKey: it.key, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null} }}
-                      onPointerMove={(e) => { if (it.kind === 'image' || it.kind === 'video') moveDrag(e) }}
+                      onPointerDown={(e) => { if (!live) return; if ((r as any).loose) startDrag(e, 'loose', r.key, it.key); else if (it.kind === 'image' || it.kind === 'video') startDrag(e, 'item', r.key, it.key); else dragRef.current = {kind: 'item', rowKey: r.key, itemKey: it.key, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null} }}
+                      onPointerMove={(e) => { if (it.kind === 'image' || it.kind === 'video' || (r as any).loose) moveDrag(e) }}
                       onPointerUp={(e) => { if (live) endDrag(e, r, it) }}
                       onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                       onDragOver={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => e.preventDefault() : undefined}
                       onDrop={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) api.onFile(r.key, it.key, f) } : undefined}
-                      style={{position: 'absolute', left: it.x, top: pad, width: it.w, height: it.h, zIndex: dragging || rowDrag ? 60 : 2, overflow: 'hidden', pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && (it.kind === 'image' || it.kind === 'video') ? 'grab' : undefined, touchAction: 'none'}}>
+                      style={{position: 'absolute', left: it.x, top: pad, width: it.w, height: it.h, zIndex: dragging || rowDrag ? 60 : 2, overflow: 'hidden', pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && (it.kind === 'image' || it.kind === 'video' || (r as any).loose) ? 'grab' : undefined, touchAction: 'none'}}>
                       {face(r, it, sec)}
                     </div>
                   )

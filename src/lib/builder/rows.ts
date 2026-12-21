@@ -75,14 +75,14 @@ export function textHeight(text: string, width: number, px = TEXT_PX, lh = TEXT_
 
 const setting = (v: unknown): string => (typeof v === 'string' ? v : (v as any)?.value ?? '')
 
-function mediaRow(sec: any, width: number, viewport: {width: number; height: number}): Omit<RowBox, 'y'> {
+function mediaRow(sec: any, width: number, viewport: {width: number; height: number}, roomIn?: number): Omit<RowBox, 'y'> {
   const items: any[] = (Array.isArray(sec.items) ? sec.items : []).filter((i: any) => i && typeof i._type === 'string')
   const n = items.length
   const edge = sec.edgeToEdge === true
   const panelSet = setting(sec.panel)
   const panel: RowBox['panel'] = panelSet === 'light' || panelSet === 'dark' ? panelSet : 'none'
   const pad = panel === 'none' ? 0 : PANEL_PAD
-  const room = edge ? width : roomAt(width)
+  const room = edge ? width : Math.min(roomIn ?? Infinity, roomAt(width))
   const inner = panel === 'none' ? room : room - 2 * pad
   /* The shapes: a picture's or video's own; a text item takes the average of the rest (src/lib/rowText.ts). */
   const known = items.map(itemAspect).filter((a): a is number => a !== null)
@@ -111,11 +111,11 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
   return {key: String(sec._key), kind: 'pictures', type: sec._type, h: h + 2 * pad, edge, panel, items: out.map((o) => ({...o, h: h}))}
 }
 
-function box(sec: any, width: number, viewport: {width: number; height: number}): Omit<RowBox, 'y'> {
+function box(sec: any, width: number, viewport: {width: number; height: number}, roomIn?: number): Omit<RowBox, 'y'> {
   const key = String(sec._key)
   const none = {edge: false, panel: 'none' as const}
   const room = roomAt(width)
-  if (sec._type === 'mediaRowSection') return mediaRow(sec, width, viewport)
+  if (sec._type === 'mediaRowSection') return mediaRow(sec, width, viewport, roomIn)
   if (sec._type === 'textSection') {
     const w = Math.min(TEXT_MAX, room)
     const head = sec.heading ? 48 : 0
@@ -139,11 +139,12 @@ function box(sec: any, width: number, viewport: {width: number; height: number})
 }
 
 /** Each section as a box, tops in whole pixels, one below the next. Items sit inside the box (a Panel's padding is above them). */
-export function pageRows(sections: unknown[], width: number, viewport: {width: number; height: number}): RowBox[] {
+/** `roomFor`: a section's own width when it sits in a box narrower than the measure (a loose piece); the row is then drawn inside it, as the site draws it. */
+export function pageRows(sections: unknown[], width: number, viewport: {width: number; height: number}, roomFor?: (key: string) => number | undefined): RowBox[] {
   const list = (Array.isArray(sections) ? sections : []).filter((s: any) => s && typeof s._type === 'string' && s._key)
   let y = TOP
   return list.map((sec: any) => {
-    const b = box(sec, width, viewport)
+    const b = box(sec, width, viewport, roomFor?.(String(sec._key)))
     const h = Math.ceil(b.h)
     const out: RowBox = {...b, y, h}
     y += h + ROW_GAP

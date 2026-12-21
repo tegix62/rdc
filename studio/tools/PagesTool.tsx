@@ -15,6 +15,7 @@ import {addToRow, moveItem, moveItemToNewRow, moveRow, placeRow, removeItem, set
 import {parsePostLayout} from '../../src/lib/layout/postFlow'
 import {serializeLayout} from '../../src/lib/layout/spec'
 import {typeStyles} from '../../src/lib/layout/render'
+import {joinLoose, moveLoose} from '../../src/lib/builder/loose'
 import {pagesLayout, reconcile, shufflePicked} from '../../src/lib/builder/shuffle'
 import {measureFromDom} from '../lib/measureDom'
 import {LATTICE_OF} from './pages/gridLines'
@@ -102,6 +103,20 @@ function PagesTool() {
     onMoveItem: (from, itemKey, toRow, index) => apply(moveItem(now.current, from, itemKey, toRow, index)),
     onMoveItemToNewRow: (from, itemKey, at) => apply(moveItemToNewRow(now.current, from, itemKey, at)),
     onEditBlock: (rowKey) => (router as any).navigateIntent('edit', {id: openId, type: doc?._type, path: `sections[_key=="${rowKey}"]`}),
+    onMoveLoose: (key, x, y) => {
+      const l = layoutNow.current
+      if (!l) return
+      const nl = moveLoose(l, key, {x, y})
+      if (nl !== l) void write({layoutSpec: serializeLayout(nl)}, {layoutSpec: specNow.current})
+    },
+    onJoin: (key, toRow, index) => {
+      const l = layoutNow.current
+      const before = now.current
+      const r = l ? joinLoose(before, l, key, toRow, index) : null
+      if (!r) return
+      now.current = r.sections
+      void write({sections: r.sections, layoutSpec: r.layout ? serializeLayout(r.layout) : undefined}, {sections: before, layoutSpec: specNow.current})
+    },
     onZoomIn: (y, scroller) => { setZoom(false); setTimeout(() => { if (scroller) scroller.scrollTop = Math.max(0, y - 280) }, 60) },
   }
 

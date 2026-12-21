@@ -9,8 +9,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {useClient, useDocumentOperation} from 'sanity'
 import {route, useRouter} from 'sanity/router'
-import {PhoneStack} from '../components/PhoneStack'
-import {Content, imageSrc, PostCanvas} from './pages/PostCanvas'
+import {PostCanvas} from './pages/PostCanvas'
 import type {PostCtl, PostState} from './pages/PostCanvas'
 import {addToRow, setItemField, moveItem, moveItemToNewRow, moveRow, placeRow, removeItem, setImage, setRow, setText} from '../../src/lib/builder/edit'
 import {parsePostLayout} from '../../src/lib/layout/postFlow'
@@ -26,6 +25,7 @@ import {Bar} from './pages/Bar'
 import {PageCanvas} from './pages/PageCanvas'
 import type {CanvasApi, GridId, Pick} from './pages/PageCanvas'
 import {PageList} from './pages/PageList'
+import {PhoneTools, PhoneTop, phoneBtn} from './pages/PhoneChrome'
 import {PageSettings} from './pages/PageSettings'
 import {usePageDoc} from './pages/usePageDoc'
 import {useNarrow} from './rooms/narrow'
@@ -36,10 +36,11 @@ const NAVY = '#002885'
 const validSections = (doc: any): any[] => (Array.isArray(doc?.sections) ? doc.sections.filter((x: any) => x && typeof x._type === 'string') : [])
 
 /* Publish: the document's own publish operation (what Structure's Publish runs), after any change still being written. */
-function PublishButton({id, type, hasDraft, idle}: {id: string; type: string; hasDraft: boolean; idle: () => Promise<unknown>}) {
+function PublishButton({id, type, hasDraft, idle, phone = false}: {id: string; type: string; hasDraft: boolean; idle: () => Promise<unknown>; phone?: boolean}) {
   const {publish} = useDocumentOperation(id, type)
   const off = !hasDraft || !!publish.disabled
-  return <button type="button" data-publish disabled={off} style={off ? btnStyle(false, true) : {...btnStyle(), background: '#002885', color: '#fff', border: '2px solid #002885', fontWeight: 700}} onClick={() => { void idle().then(() => publish.execute()) }}>Publish</button>
+  const look = phone ? phoneBtn(false, off, !off) : off ? btnStyle(false, true) : {...btnStyle(), background: '#002885', color: '#fff', border: '2px solid #002885', fontWeight: 700}
+  return <button type="button" data-publish disabled={off} style={look} onClick={() => { void idle().then(() => publish.execute()) }}>Publish</button>
 }
 
 function PagesTool() {
@@ -55,6 +56,11 @@ function PagesTool() {
   const [gridOn, setGridOn] = useState(true)
   const [free, setFree] = useState(false) // not saved: it lasts while the page is open
   const [zoom, setZoom] = useState(false)
+  /* a phone: Phone draws the page as a phone sees it, Computer the computer page at the phone's width; Zoom in shows it full size */
+  const [view, setView] = useState<'phone' | 'computer'>('phone')
+  const [zoomIn, setZoomIn] = useState(false)
+  const [listOpen, setListOpen] = useState(false)
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
   const sections = validSections(doc)
   const now = useRef<any[]>(sections)
   now.current = sections
@@ -64,7 +70,7 @@ function PagesTool() {
   layoutNow.current = layout
   const isPost = doc?._type === 'blogPost'
   const postCtl = useRef<PostCtl | null>(null)
-  const [post, setPost] = useState<PostState>({hasContent: false})
+  const [post, setPost] = useState<PostState>({hasContent: false, picked: 0})
   const [picks, setPicks] = useState<Pick[]>([])
   const [deals, setDeals] = useState<DealShot[]>([])
   const [curDeal, setCurDeal] = useState(0)
@@ -171,34 +177,47 @@ function PagesTool() {
     onZoomIn: (y, scroller) => { setZoom(false); setTimeout(() => { if (scroller) scroller.scrollTop = Math.max(0, y - 280) }, 60) },
   }
 
-  const move = (index: number, by: -1 | 1) => {
-    const to = index + by
-    if (to < 0 || to >= sections.length) return
-    const next = [...sections]
-    ;[next[index], next[to]] = [next[to], next[index]]
-    apply(next)
-  }
-  const moveBody = (index: number, by: -1 | 1) => {
-    const list: any[] = Array.isArray(doc?.body) ? doc.body : []
-    const to = index + by
-    if (to < 0 || to >= list.length) return
-    const next = [...list]
-    ;[next[index], next[to]] = [next[to], next[index]]
-    void write({body: next}, {body: list})
-  }
   /* the open page's name again opens its Page settings, the way in for a page with no heading */
   const open = (id: string) => (id === openId ? setSettings(true) : router.navigate({docId: id}))
-  useEffect(() => { setZoom(false); setSettings(false); setPicks([]); setDeals([]); setCurDeal(0) }, [openId])
+  useEffect(() => { setZoom(false); setZoomIn(false); setSettings(false); setListOpen(false); setPicks([]); setDeals([]); setCurDeal(0) }, [openId])
 
   if (narrow && !openId) return <div data-pages-tool style={{height: '100%', background: PAPER}}><PageList openId={null} onOpen={open} width="100%" /></div>
+  if (narrow) {
+    const picked = isPost ? post.picked > 0 : live.length > 0
+    const name = doc?.title || 'Untitled'
+    const tool = (label: string, on: boolean, go: () => void, attrs: Record<string, string> = {}, main = false) => <button type="button" key={label} aria-pressed={on} style={phoneBtn(on, false, main)} onClick={go} {...attrs}>{label}</button>
+    return (
+      <div data-pages-tool data-phone-shell style={{display: 'flex', flexDirection: 'column', height: '100%', background: PAPER, position: 'relative'}}>
+        <PhoneTop title={name} onPages={() => setListOpen((o) => !o)} onTitle={() => setSettings(true)} view={view} setView={setView} zoomedIn={zoomIn} setZoomedIn={setZoomIn} />
+        <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
+          {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={false} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onTitle={() => setSettings(true)} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
+          {doc && !isPost && <PageCanvas sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} onTitle={() => setSettings(true)} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}
+          {doc && <PageSettings phone doc={doc} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={isPost ? () => (router as any).navigateIntent('edit', {id: openId, type: doc._type}) : undefined} />}
+        </div>
+        {doc && !isPost && (sections.length > 0 || !!doc.layoutSpec) && <DealsStrip bar rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
+        <PhoneTools picked={picked} slotRef={setSlot}>
+          {isPost && tool('Deal', false, () => postCtl.current?.deal(), {'data-deal-all': '', ...(post.hasContent ? {} : {disabled: ''})}, true)}
+          {tool('Shuffle', false, () => (isPost ? postCtl.current?.shuffle() : shuffle()), {'data-shuffle': ''}, true)}
+          {(['gerstner', 'six', 'tufte'] as GridId[]).map((g) => tool(g[0].toUpperCase() + g.slice(1), gridOn && grid === g, () => pickGrid(g), {'data-grid-choice': g}))}
+          {tool('Free', free, () => setFree(!free), {'data-free': ''})}
+          <button type="button" data-undo disabled={!canUndo} style={phoneBtn(false, !canUndo)} onClick={undo}>Undo</button>
+          <button type="button" data-redo disabled={!canRedo} style={phoneBtn(false, !canRedo)} onClick={redo}>Redo</button>
+          {doc && <PublishButton phone id={openId!} type={doc._type} hasDraft={hasDraft} idle={idle} />}
+        </PhoneTools>
+        {listOpen && (
+          <div data-phone-list style={{position: 'absolute', inset: 0, zIndex: 100, background: PAPER, display: 'flex', flexDirection: 'column'}}>
+            <button type="button" data-back-list onClick={() => setListOpen(false)} style={{height: 56, flex: '0 0 56px', width: '100%', textAlign: 'left', padding: '0 16px', border: 0, borderBottom: '1px solid #1a1a1a', background: PAPER, font: '700 16px "Inter Tight", sans-serif', color: NAVY, cursor: 'pointer'}}>Pages</button>
+            <div style={{flex: '1 1 0', minHeight: 0, overflowY: 'auto'}}><PageList openId={openId} onOpen={(id) => { setListOpen(false); open(id) }} width="100%" /></div>
+          </div>
+        )}
+      </div>
+    )
+  }
   return (
     <div data-pages-tool style={{display: 'flex', height: '100%', background: PAPER}}>
-      {!narrow && <PageList openId={openId} onOpen={open} />}
-      <div data-page-area style={{flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: narrow ? 'auto' : 'hidden'}}>
-        {narrow && <button data-back onClick={() => router.navigate({})} style={{height: 48, width: '100%', textAlign: 'left', padding: '0 16px', border: 0, borderBottom: '1px solid #1a1a1a', background: PAPER, font: '700 14px "Inter Tight", sans-serif', color: '#002885'}}>Pages</button>}
-        {narrow && doc && isPost && <div style={{padding: 16}}><PhoneStack sections={Array.isArray(doc.body) ? doc.body : []} draw={(piece) => <Content piece={piece} opening={false} src={(i: any) => imageSrc(i, projectId as string, dataset as string)} inline />} onMove={moveBody} onSet={() => undefined} /></div>}
-        {narrow && doc && !isPost && <div style={{padding: 16}}><PhoneStack sections={sections} draw={(piece) => <Content piece={piece} opening={false} src={(i: any) => imageSrc(i, projectId as string, dataset as string)} inline />} onMove={move} onSet={(key, f, v) => apply(sections.map((x: any) => (x._key === key ? {...x, [f]: v} : x)))} /></div>}
-        {!narrow && openId && (
+      <PageList openId={openId} onOpen={open} />
+      <div data-page-area style={{flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden'}}>
+        {openId && (
           <>
             <Bar grid={grid} onGrid={pickGrid} gridOn={gridOn} free={free} setFree={setFree} zoom={zoom} setZoom={setZoom} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo}
               middle={<>

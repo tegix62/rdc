@@ -39,6 +39,7 @@ import {setItemField} from '../../../src/lib/builder/edit'
 import {PAPER, btn, label} from '../ui'
 import {DealsStrip} from './DealsStrip'
 import {pageSize} from './PageCanvas'
+import {useDeleteKey} from './useDeleteKey'
 import type {GridId} from './gridLines'
 import {LATTICE_OF} from './gridLines'
 
@@ -447,6 +448,29 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     setPicked([])
     save(next)
   }
+  /* Delete or Backspace: every picked box goes, in one change (from the last, so the others keep their places). */
+  const removePicked = () => {
+    if (!layout || !picked.length) return
+    let next = layout
+    for (const index of [...picked].sort((a, b) => b - a)) {
+      const cell = model?.cells.find((c) => c.index === index)
+      next = deleteBox(next, index)
+      for (const i of cell?.piece.items ?? []) if (typeof i?._key === 'string') next = unpinItem(next, i._key)
+    }
+    setPicked([])
+    save(next)
+  }
+  useDeleteKey(!zoomOut && !editing && picked.length ? removePicked : null)
+  /* Double click on a box of words: typing, as far as words are typed here; else what Edit does. */
+  const typeAt = (e: React.MouseEvent, c: Cell) => {
+    if (out || (e.target as HTMLElement).closest('[contenteditable]') || !c.piece.items.every((i: any) => i?._type === 'block')) return
+    const paras = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('p[data-key]')]
+    const under = paras.find((p) => { const b = p.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom })
+    const key = (under ?? paras[0])?.dataset.key
+    if (!key) return
+    if (edit.canType(key)) setEditing(key)
+    else onEdit(key)
+  }
   const changeImage = async (file: File, key: string) => {
     try {
       const asset: any = await (client as any).assets.upload('image', file, {filename: file.name})
@@ -652,6 +676,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                   {model?.cells.map((c: Cell, i: number) => (
                     <div key={i} data-cell data-index={c.index} data-style={c.style} data-selected={picked.includes(c.index) ? '' : undefined}
                       onPointerDown={(e) => cellDown(e, c)}
+                      onDoubleClick={(e) => typeAt(e, c)}
                       style={{...css(c.style), position: 'relative', minWidth: 0, background: c.piece.items.every((i: any) => i?._type === 'block') ? '#fff' : undefined, cursor: 'move', userSelect: 'none', pointerEvents: out ? 'none' : undefined, touchAction: selected === c.index ? 'none' : undefined, outline: picked.includes(c.index) ? `3px solid ${NAVY}` : ghost && ghost.over === c.index ? `3px solid ${NAVY}` : `1px solid ${GREY}`, outlineOffset: -1}}
                       {...(ghost && ghost.over === c.index ? {'data-drop': ''} : {})}>
                       <Content piece={c.piece} opening={c === firstText} src={src} set={c.set} cellIndex={c.index} />

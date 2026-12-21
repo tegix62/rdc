@@ -120,6 +120,10 @@ function PagesTool() {
     onAddToRow: (rowKey, end) => apply(addToRow(now.current, rowKey, end)),
     onSetRow: (rowKey, field, value) => apply(setRow(now.current, rowKey, field, value)),
     onRemove: (rowKey, itemKey) => apply(itemKey ? removeItem(now.current, rowKey, itemKey) : removeItem(now.current, rowKey)),
+    onRemovePicks: (list) => apply(list.reduce((all, p) => {
+      const sec = all.find((s: any) => s._key === p.rowKey)
+      return !sec ? all : removeItem(all, p.rowKey, sec._type === 'mediaRowSection' ? p.itemKey : undefined)
+    }, now.current)),
     onType: (rowKey, itemKey, paraKey, text) => apply(setText(now.current, rowKey, itemKey, paraKey, text)),
     onFile: (rowKey, itemKey, file) => {
       Promise.resolve((client as any).assets.upload('image', file, {filename: file.name})).then((asset: any) => apply(setImage(now.current, rowKey, itemKey, asset._id))).catch(() => {})

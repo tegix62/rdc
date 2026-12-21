@@ -20,6 +20,7 @@ import type {Layout} from '../../../src/lib/layout/types'
 import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
 import {Chooser} from './Chooser'
 import {Plus} from './Plus'
+import {useDeleteKey} from './useDeleteKey'
 import {VideoSettings} from './VideoSettings'
 import {measureBaseline} from '../../../src/lib/layout/postBaseline'
 import {baselinePhase, BASELINE_STEP, columnLines, TEXT_HEAD} from './gridLines'
@@ -70,6 +71,8 @@ export interface CanvasApi {
   onAddToRow: (rowKey: string, end: 'start' | 'end') => void
   onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel' | 'snap', value: boolean | string) => void
   onRemove: (rowKey: string, itemKey: string | null) => void
+  /** Delete or Backspace: every picked piece goes, in one change. */
+  onRemovePicks: (picks: Pick[]) => void
   onType: (rowKey: string, itemKey: string | null, paraKey: string, text: string) => void
   onFile: (rowKey: string, itemKey: string, file: File) => void
   /** A picture for a video's poster. */
@@ -180,6 +183,8 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const pickedRow = pick ? rowOf(pick.rowKey)! : null
   const pickedItem = pick && pickedRow ? pickedRow.items.find((i) => i.key === pick.itemKey)! : null
   const padOf = (r: RowBox) => (r.panel === 'none' ? 0 : 32)
+  const present = picks.filter((p) => rowOf(p.rowKey)?.items.some((i) => i.key === p.itemKey))
+  useDeleteKey(live && !editing && !drag && present.length ? () => { api!.onRemovePicks(present); setPicks([]) } : null)
   const left = Math.round((width - room) / 2)
 
   const toPage = (e: {clientX: number; clientY: number}) => {
@@ -301,6 +306,16 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     else if (drop!.kind === 'row') api.onMoveItem(d.rowKey, d.itemKey, (drop as any).rowKey, (drop as any).index)
     else api.onMoveItemToNewRow(d.rowKey, d.itemKey, (drop as any).at)
   }
+  /* Double click on a box of words: typing, in the paragraph under the pointer (or the first that can be typed). */
+  const typeAt = (e: React.MouseEvent, r: RowBox, it: RowItem) => {
+    if (!live || it.kind !== 'text' || (e.target as HTMLElement).closest('[contenteditable], [data-title-area]')) return
+    const paras = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[data-para]')]
+    const under = paras.find((p) => { const b = p.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom })
+    const para = under ?? paras.find((p) => p.dataset.plain === 'true')
+    if (!para || para.dataset.plain !== 'true') return // bold, italic and links are not typed here
+    setPicked({rowKey: r.key, itemKey: it.key})
+    setEditing({rowKey: r.key, itemKey: it.key, para: para.dataset.para!})
+  }
   const fileKind = useRef<'image' | 'poster'>('image')
   const askFile = (rowKey: string, itemKey: string, kind: 'image' | 'poster' = 'image') => { fileKind.current = kind; fileFor.current = {rowKey, itemKey}; fileEl.current?.click() }
 
@@ -375,6 +390,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                       onPointerDown={(e) => { if (!live) return; if ((r as any).loose) startDrag(e, 'loose', r.key, it.key); else if (it.kind === 'image' || it.kind === 'video') startDrag(e, 'item', r.key, it.key); else dragRef.current = {kind: 'item', rowKey: r.key, itemKey: it.key, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null} }}
                       onPointerMove={(e) => { if (it.kind === 'image' || it.kind === 'video' || (r as any).loose) moveDrag(e) }}
                       onPointerUp={(e) => { if (live) endDrag(e, r, it) }}
+                      onDoubleClick={(e) => typeAt(e, r, it)}
                       onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                       onDragOver={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => e.preventDefault() : undefined}
                       onDrop={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) api.onFile(r.key, it.key, f) } : undefined}

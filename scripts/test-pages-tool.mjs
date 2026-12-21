@@ -212,6 +212,27 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-bar-remove]').click(); await settle()
   check('Remove: the picture goes, one patch', (await tx()) === before + 1 && (await draft()).sections.find((s) => s._key === 'r3').items.length === 2)
   check('a click on empty space clears the pick', await (async () => { await page.locator('[data-row="r1"] [data-item]').first().click(); await settle(); const b = await box(page.locator('[data-page]')); await page.mouse.click(b.x + 10, b.y + b.height - 400); await settle(); return (await page.locator('[data-pick]').count()) === 0 })())
+  /* Delete and Backspace remove what is picked, one change; not while typing or in a field */
+  {
+    before = await tx()
+    const n = () => draft().then((d) => d.sections.find((s) => s._key === 'r3').items.length)
+    const had = await n()
+    await page.locator('[data-row="r3"] [data-item]').first().click(); await settle()
+    await page.keyboard.press('Delete'); await settle()
+    check('Delete removes the picked piece, one patch', (await n()) === had - 1 && (await tx()) === before + 1 && (await page.locator('[data-pick]').count()) === 0)
+    await page.locator('[data-undo]').click(); await settle()
+    await page.locator('[data-row="r3"] [data-item]').first().click(); await settle()
+    await page.locator('[data-row="r4"] [data-item]').first().click({modifiers: ['Shift']}); await settle()
+    const t4 = await tx()
+    const n4 = (await draft()).sections.find((s) => s._key === 'r4').items.length
+    await page.keyboard.press('Backspace'); await settle()
+    check('Backspace removes every picked piece, in one patch', (await tx()) === t4 + 1 && (await n()) === had - 1 && (await draft()).sections.find((s) => s._key === 'r4').items.length === n4 - 1)
+    await page.locator('[data-undo]').click(); await settle()
+    check('one Undo brings them all back', (await n()) === had && (await draft()).sections.find((s) => s._key === 'r4').items.length === n4)
+    const t5 = await tx()
+    await page.keyboard.press('Delete'); await settle()
+    check('Delete with nothing picked does nothing', (await tx()) === t5)
+  }
   /* Edit on a block */
   await page.locator('[data-row="st"] [data-item]').click(); await settle()
   check('another block: Edit and Remove', (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ') === 'Edit Remove')
@@ -233,6 +254,18 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('typing saves on blur, one patch', (await tx()) === before + 1 && d.sections.find((s) => s._key === 'tx').body[0].children[0].text === 'Typed words')
   const keepMarks = d.sections.find((s) => s._key === 'tx').body[1]
   check('the paragraph with a mark is untouched', keepMarks.children[0].marks.join() === 'strong')
+  {
+    await page.locator('[data-row="tx"] [data-item]').click(); await settle()
+    await page.locator('[data-page-wrap]').click({position: {x: 5, y: 5}}); await settle()
+    await page.locator('[data-para="p1"]').dblclick(); await settle()
+    check('double click on a box of words starts typing', (await page.locator('[data-para="p1"][contenteditable]').count()) === 1)
+    const t2 = await tx()
+    const n2 = (await draft()).sections.length
+    await page.keyboard.press('End'); await page.keyboard.press('Backspace'); await settle()
+    check('Backspace while typing rubs out a letter and removes nothing', (await page.locator('[data-para="p1"]').innerText()) === 'Typed word' && (await tx()) === t2 && (await page.locator('[data-row="tx"]').count()) === 1)
+    await page.keyboard.type('s'); await page.locator('[data-page-wrap]').click({position: {x: 5, y: 5}}); await settle()
+    check('nothing changed, nothing removed', (await draft()).sections.length === n2 && (await tx()) === t2)
+  }
   await page.locator('[data-row="tx"] [data-item]').click(); await settle()
   await page.locator('[data-para="p2"]').click(); await settle()
   check('a paragraph with a mark is not typed in place', (await page.locator('[contenteditable]').count()) === 0)
@@ -693,6 +726,22 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const after = (await pdr()).body
     const changed = after.filter((b, i) => JSON.stringify(b) !== JSON.stringify(before[i]))
     check('typing writes one patch when it stops, to that paragraph only', (await tx()) === tt + 1 && changed.length === 1 && changed[0]._key === key && /TYPED$/.test(changed[0].children[0].text), String(changed.length))
+  }
+  /* Delete on a post, and double click into typing */
+  {
+    await page.mouse.click(250, 500); await settle(100)
+    const tcell = page.locator('[data-cell]').filter({has: page.locator('p[data-key]')}).first()
+    const pEl = tcell.locator('p[data-key]').first()
+    await pEl.dblclick(); await settle(200)
+    check('post: double click on a box of words starts typing', (await page.locator('p[data-key][contenteditable="true"]').count()) === 1)
+    await page.mouse.click(250, 500); await settle(100)
+    const n0 = S.parseLayout((await pdr()).layoutSpec).boxes.length
+    await page.locator('[data-cell]').nth(0).click({position: {x: 30, y: 30}}); await settle(100)
+    await page.locator('[data-cell]').nth(1).click({position: {x: 30, y: 30}, modifiers: ['Shift']}); await settle(100)
+    const tt = await tx()
+    await page.keyboard.press('Delete'); await settle(250)
+    check('post: Delete removes the picked boxes, one patch', S.parseLayout((await pdr()).layoutSpec).boxes.length === n0 - 2 && (await tx()) === tt + 1)
+    await page.locator('[data-undo]').click(); await settle(250)
   }
   /* add a box: the layout and the post's new block in one patch; Undo takes both back; Redo gives them again */
   {

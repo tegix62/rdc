@@ -316,6 +316,41 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
     setDeals(three); setPicked([])
     save(three[0], true)
   }
+  /* The tallest band of the page that no box covers, across its whole width, in units. A layout the dealer draws has only its gaps. */
+  const tallestHole = (l: Layout): number => {
+    const boxes = l.boxes.filter((b) => b.kind !== 'head').sort((a, b) => a.y - b.y)
+    let reach = boxes.length ? boxes[0].y : 0
+    let hole = 0
+    for (const b of boxes) { hole = Math.max(hole, b.y - reach); reach = Math.max(reach, b.y + b.h) }
+    return hole
+  }
+  const MAX_GAP = 4
+  /* A dealt box goes up into any free space above it (the band its old place left), at the nearest edge of another box; boxes held are never moved. */
+  const settleUp = (l: Layout, ids: string[]): Layout => {
+    let boxes = l.boxes
+    const hit = (a: Layout['boxes'][number], b: Layout['boxes'][number]) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+    for (const id of boxes.filter((b) => b.id && ids.includes(b.id)).sort((a, b) => a.y - b.y).map((b) => b.id)) {
+      const me = boxes.find((b) => b.id === id)!
+      const others = boxes.filter((b) => b !== me)
+      const ys = [...new Set([l.headerUnits, ...others.map((o) => o.y + o.h + 2), ...others.map((o) => o.y)])].filter((y) => y >= l.headerUnits && y < me.y).sort((a, b) => a - b)
+      const y = ys.find((c) => !others.some((o) => hit({...me, y: c}, o)))
+      if (y !== undefined) boxes = boxes.map((b) => (b === me ? {...b, y} : b))
+    }
+    return {...l, boxes, heightUnits: Math.max(l.headerUnits, ...boxes.map((b) => b.y + b.h)) + 2}
+  }
+  /* Deals again (a new seed each round) until one fits with no band left empty; failing that, the one with the smallest hole. */
+  const dealWithoutHoles = (deal: (seed: number) => {layout: Layout; fits: boolean}[], allowed = MAX_GAP, ids: string[] = []): Layout | null => {
+    let best: {layout: Layout; hole: number; fits: boolean} | null = null
+    for (let round = 0; round < 24; round++) {
+      for (const raw of deal(Math.floor(Math.random() * 1e9))) {
+        const c = {...raw, layout: ids.length ? settleUp(raw.layout, ids) : raw.layout}
+        const hole = tallestHole(c.layout)
+        if (c.fits && hole <= allowed) return c.layout
+        if (!best || (c.fits && !best.fits) || (c.fits === best.fits && hole < best.hole)) best = {layout: c.layout, hole, fits: c.fits}
+      }
+    }
+    return best?.layout ?? null
+  }
   const shuffle = () => {
     if (!layout || !picked.length) return
     const base = ensureIds(bakeView(layout))
@@ -326,8 +361,7 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
     const m = measureFromDom(lat.unitPx, typeStyles('site'), {textChars: textCharsPerBox(dealBody, counts.inventory.text, counts.amount)})
     let next: Layout | null = null
     try {
-      const cands = dealCandidates(base, dealBody, lat, m, Math.floor(Math.random() * 1e9), {inventory: counts.inventory, amount: counts.amount, loose: 0, picked: ids})
-      next = (cands.find((c) => c.fits) ?? cands[0])?.layout ?? null
+      next = dealWithoutHoles((seed) => dealCandidates(base, dealBody, lat, m, seed, {inventory: counts.inventory, amount: counts.amount, loose: 0, picked: ids}), Math.max(MAX_GAP, tallestHole(base)), ids)
     } finally {
       ;(m as typeof m & {dispose?: () => void}).dispose?.()
     }
@@ -509,7 +543,7 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
                   {model?.cells.map((c: Cell, i: number) => (
                     <div key={i} data-cell data-index={c.index} data-style={c.style} data-selected={picked.includes(c.index) ? '' : undefined}
                       onPointerDown={(e) => cellDown(e, c)}
-                      style={{...css(c.style), position: 'relative', minWidth: 0, cursor: 'move', userSelect: 'none', pointerEvents: out ? 'none' : undefined, touchAction: selected === c.index ? 'none' : undefined, outline: picked.includes(c.index) ? `3px solid ${NAVY}` : ghost && ghost.over === c.index ? `3px solid ${NAVY}` : `1px solid ${GREY}`, outlineOffset: -1}}
+                      style={{...css(c.style), position: 'relative', minWidth: 0, background: c.piece.items.every((i: any) => i?._type === 'block') ? '#fff' : undefined, cursor: 'move', userSelect: 'none', pointerEvents: out ? 'none' : undefined, touchAction: selected === c.index ? 'none' : undefined, outline: picked.includes(c.index) ? `3px solid ${NAVY}` : ghost && ghost.over === c.index ? `3px solid ${NAVY}` : `1px solid ${GREY}`, outlineOffset: -1}}
                       {...(ghost && ghost.over === c.index ? {'data-drop': ''} : {})}>
                       <Content piece={c.piece} opening={c === firstText} src={src} set={c.set} cellIndex={c.index} />
                       {selected === c.index && EDGES.map((h) => (

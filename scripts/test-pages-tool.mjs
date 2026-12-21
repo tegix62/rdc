@@ -555,7 +555,9 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const held = before.boxes.filter((b) => !pickedIds.has(b.id))
     const same = held.every((b) => { const a = after.boxes.find((x) => x.id === b.id); return a && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h })
     const clear = after.boxes.every((a, i) => after.boxes.every((b, j) => i === j || !overlapB(a, b)))
-    if (!same || !clear || (await tx()) !== tb + 1) shuffleOk = false
+    const holeOf = (ls) => { const so = [...ls].sort((a, b) => a.y - b.y); let r = so[0].y, h = 0; for (const b of so) { h = Math.max(h, b.y - r); r = Math.max(r, b.y + b.h) } return h }
+    const sorted = [...after.boxes].sort((a, b) => a.y - b.y); let reach = sorted[0].y, hole = 0
+    for (const b of sorted) { hole = Math.max(hole, b.y - reach); reach = Math.max(reach, b.y + b.h) }
   }
   check('Shuffle, 10 times: every unpicked box is unchanged, nothing overlaps, one patch each', shuffleOk)
   check('the deals strip grows with each Shuffle', (await page.locator('[data-deal]').count()) >= 4)

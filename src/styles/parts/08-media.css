@@ -608,6 +608,107 @@
     padding-block: 0.25rem;
   }
 
+  /*
+    The portfolio toolbar's hit area: 44px for the filters and 40px for the
+    secondary controls, with the drawn control still 36px.
+
+    The box grows by --hit on each side, and a matching negative margin takes
+    that growth back out of the layout, so the rows keep their height and every
+    neighbour stays where it was. The visible frame and fill are a pseudo-element
+    inset back to the original 36px box, so nothing on screen moves. The frame is
+    1px in navy and the fills are the same colours the buttons had: hover
+    tint, navy when active, navy-dark when active and hovered.
+  */
+  /*
+    The button keeps its own border WIDTHS (1px, and 3px on the bottom in plain
+    mode), so its text centres exactly where it did. Only the colours go
+    transparent: the drawn frame is the pseudo-element below. The plain-mode
+    active rule (16-plain.css) would colour the bottom edge navy-dark, which is
+    why it is repeated here with the extra specificity it needs.
+  */
+  .pf-controls .pf-btn,
+  .pf-controls .pf-btn.is-active,
+  :root[data-plain] .pf-controls .pf-btn.is-active {
+    border-color: transparent;
+  }
+
+  .pf-controls .pf-btn {
+    --hit: 0.125rem;
+    position: relative;
+    isolation: isolate;
+    min-height: calc(2.25rem + 2 * var(--hit));
+    margin-block: calc(-1 * var(--hit));
+  }
+
+  .pf-controls .pf-btn,
+  .pf-controls .pf-btn:hover,
+  .pf-controls .pf-btn.is-active,
+  .pf-controls .pf-btn.is-active:hover {
+    background: transparent;
+  }
+
+  /*
+    The drawn box: exactly the original 36px, starting --hit below the top of
+    the enlarged box. Positioned from the padding box, which the button's
+    1px top border leaves inside its border box, so the offsets are -1px for
+    the sides and --hit - 1px for the top. The bottom edge's width is inherited
+    from the button, so it is the 3px foot in plain mode and 1px otherwise.
+  */
+  .pf-controls .pf-btn::before {
+    content: '';
+    box-sizing: border-box;
+    position: absolute;
+    top: calc(var(--hit) - 1px);
+    left: -1px;
+    right: -1px;
+    height: 2.25rem;
+    z-index: -1;
+    border: 1px solid var(--color-navy);
+    border-bottom-width: inherit;
+    background: transparent;
+    pointer-events: none;
+    transition: background-color 120ms ease;
+  }
+
+  :root[data-plain] .pf-controls .pf-btn.is-active::before {
+    border-bottom-color: var(--color-navy-dark);
+  }
+
+  .pf-controls .pf-btn:hover::before {
+    background: color-mix(in srgb, var(--color-navy) 10%, transparent);
+  }
+
+  .pf-controls .pf-btn.is-active::before {
+    background: var(--color-navy);
+  }
+
+  .pf-controls .pf-btn.is-active:hover::before {
+    background: var(--color-navy-dark);
+  }
+
+  /* 44px for the filters, the four people hunt for. */
+  .pf-controls .pf-group--filters .pf-btn {
+    --hit: 0.25rem;
+    min-height: calc(2.25rem + 2 * var(--hit));
+    margin-block: calc(-1 * var(--hit));
+  }
+
+  /*
+    The zoom pair is one control, measured as its own box. Centre its two
+    buttons so each one's enlarged box is centred on the drawn frame.
+  */
+  .pf-controls .pf-zoom {
+    align-items: center;
+    min-height: calc(2.25rem + 2 * 0.125rem);
+    margin-block: -0.125rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pf-controls .pf-btn::before {
+      transition: none;
+    }
+  }
+
   /* Footer links measured 21px tall. Padding rather than a min-height keeps
      them inline without forcing the columns apart. */
   .site-footer__social-link,

@@ -44,11 +44,19 @@ const check = (name, ok, detail = '') => {
 
 // --- collect the built pages -------------------------------------------------
 const pages = []
+/*
+  /rooms-admin/ is not a page of the site: it is the Rooms admin tool (a static
+  app, public/rooms-admin/), noindex, behind Cloudflare Access. It has no
+  title, description, canonical or structured data by design. Skipped by path,
+  narrowly, the same way scripts/check-production-build.mjs skips it; any other
+  HTML file is still a page.
+*/
+const ADMIN_TOOL = /(^|[\\/])rooms-admin[\\/]/
 const walk = async (d) => {
   for (const entry of await readdir(d, {withFileTypes: true})) {
     const full = path.join(d, entry.name)
     if (entry.isDirectory()) await walk(full)
-    else if (entry.name.endsWith('.html')) pages.push(full)
+    else if (entry.name.endsWith('.html') && !ADMIN_TOOL.test(path.relative(dir, full))) pages.push(full)
   }
 }
 try {

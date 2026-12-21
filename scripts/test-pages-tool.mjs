@@ -344,7 +344,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const left = Math.round((width - room) / 2)
   const drawn = () => page.locator('[data-grid-column]').evaluateAll((els) => els.map((e) => parseFloat(e.style.left)).sort((a, b) => a - b))
   const within = (xs, want) => xs.length === want.length && xs.every((x, i) => Math.abs(x - want[i]) <= 1)
-  for (const [choice, id] of [['six', 'six'], ['gerstner', 'mobile'], ['tufte', 'rail']]) {
+  for (const [choice, id] of [['gerstner', 'mobile'], ['six', 'six'], ['tufte', 'rail']]) {
     await page.locator(`[data-grid-choice="${choice}"]`).click(); await settle()
     const lat = L.LATTICES[id]
     const unit = room / lat.widthUnits
@@ -373,15 +373,22 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await sp.close()
   const step = await page.locator('[data-baseline]').evaluate((e) => ({step: parseFloat(e.dataset.step), tile: parseFloat(getComputedStyle(e).backgroundSize.split(' ')[1])}))
   check('baseline spacing equals the site text line height at this width', Math.abs(step.step - siteLh) < 0.01 && Math.abs(step.tile - siteLh) < 0.01, `${step.step} ${step.tile} ${siteLh}`)
-  await page.locator('[data-grid-toggle]').click(); await settle()
-  check('Grid off hides the grid', (await page.locator('[data-grid-column]').count()) === 0)
+  check('Grid is gone from the bar', (await page.locator('[data-grid-toggle]').count()) === 0)
+  await page.locator('[data-grid-choice="tufte"]').click(); await settle()
+  check('the lit grid clicked again hides the lines, and none is lit', (await page.locator('[data-grid-column]').count()) === 0 && (await page.locator('[data-baseline]').count()) === 0 && (await page.locator('[data-grid-choice][aria-pressed="true"]').count()) === 0)
+  await page.locator('[data-grid-choice="tufte"]').click(); await settle()
+  check('clicking it again shows them', (await drawn()).length === 12 && (await page.locator('[data-grid-choice="tufte"]').getAttribute('aria-pressed')) === 'true')
+  await page.locator('[data-grid-choice="tufte"]').click(); await settle()
+  await page.locator('[data-grid-choice="six"]').click(); await settle()
+  check('with the lines hidden, another grid shows its lines', (await drawn()).length === 12 && (await page.locator('[data-grid-choice="six"]').getAttribute('aria-pressed')) === 'true')
+  await page.locator('[data-grid-choice="six"]').click(); await settle()
 }
 /* a blank page opens and takes a first row */
 {
   const before = await tx()
   await page.evaluate(() => { window.__route = {docId: 'pg1-empty'}; window.__rerender() }); await settle(150)
   check('a blank page opens (no sections) and writes nothing', (await tx()) === before && (await page.locator('[data-row]').count()) === 0)
-  await page.locator('[data-grid-toggle]').click()
+  await page.locator('[data-grid-choice="six"]').click()
   const pg = await box(page.locator('[data-page]'))
   await page.mouse.move(pg.x + 200, pg.y + 80); await settle()
   await page.mouse.click(pg.x + 200, pg.y + 80); await settle()
@@ -455,7 +462,6 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   ]
   await page.evaluate((s) => { window.__docs.cs5 = {_id: 'cs5', _type: 'caseStudy', pageType: 'Case Study', title: 'Loose', slug: {current: 'loose'}, sections: s, orderRank: 'e'}; window.__route = {docId: 'cs5'}; window.__rerender() }, rowsFix)
   await settle(200)
-  await page.locator('[data-grid-choice="six"]').click(); await settle()
   const dr = () => page.evaluate(() => window.__docs['drafts.cs5'] ?? null)
   const t0 = await tx()
   const t1a = await tx()

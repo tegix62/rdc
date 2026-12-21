@@ -101,6 +101,12 @@ function PagesTool() {
       setDeals((d) => { const list = d.slice(); if (list.length) list[curDeal] = {sections: before, layout: prev}; list.push({sections: r.sections, layout: r.layout}); setCurDeal(list.length - 1); return list })
     } finally { m.dispose?.() }
   }
+  /* the lit grid again hides the lines; any grid shows them (another one also becomes the grid) */
+  const pickGrid = (g: GridId) => {
+    if (g === grid && gridOn) { setGridOn(false); return }
+    setGridOn(true)
+    if (g !== grid) { setGrid(g); if (isPost) postCtl.current?.regrid(g) }
+  }
   const takeDeal = (i: number) => {
     if (i === curDeal || !deals[i]) return
     const before = now.current
@@ -184,7 +190,7 @@ function PagesTool() {
         {narrow && doc && !isPost && <div style={{padding: 16}}><PhoneStack sections={sections} draw={(piece) => <Content piece={piece} opening={false} src={(i: any) => imageSrc(i, projectId as string, dataset as string)} inline />} onMove={move} onSet={(key, f, v) => apply(sections.map((x: any) => (x._key === key ? {...x, [f]: v} : x)))} /></div>}
         {!narrow && openId && (
           <>
-            <Bar grid={grid} setGrid={(g) => { setGrid(g); if (isPost) postCtl.current?.regrid(g) }} gridOn={gridOn} setGridOn={setGridOn} free={free} setFree={setFree} zoom={zoom} setZoom={setZoom} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo}
+            <Bar grid={grid} onGrid={pickGrid} gridOn={gridOn} free={free} setFree={setFree} zoom={zoom} setZoom={setZoom} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo}
               left={<button type="button" data-settings-open aria-pressed={settings} style={btnStyle(settings)} onClick={() => setSettings(!settings)}>Page settings</button>}
               middle={<>
                 {isPost && <button type="button" data-deal-all disabled={!post.hasContent} style={post.hasContent ? {...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700} : btnStyle(false, true)} onClick={() => postCtl.current?.deal()}>Deal</button>}

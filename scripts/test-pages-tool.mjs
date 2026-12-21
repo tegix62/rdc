@@ -212,6 +212,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('first click picks, does not edit', (await page.locator('[contenteditable]').count()) === 0)
   await page.locator('[data-para="p1"]').click(); await settle()
   check('a second click on a paragraph without marks edits it', (await page.locator('[data-para="p1"][contenteditable]').count()) === 1)
+  { const bb = await box(page.locator('[data-bar]')); const ib = await box(item); check('typing in a case study: the bar sits above the box, not over its first line', bb.y + bb.height <= ib.y + 1, `${bb.y + bb.height} vs ${ib.y}`) }
   await page.keyboard.press('Control+A'); await page.keyboard.type('Typed words'); await page.locator('[data-page-wrap]').click({position: {x: 5, y: 5}}); await settle()
   const d = await draft()
   check('typing saves on blur, one patch', (await tx()) === before + 1 && d.sections.find((s) => s._key === 'tx').body[0].children[0].text === 'Typed words')
@@ -646,6 +647,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const tt = await tx()
     await pEl.click(); await settle(100)
     check('a second click on a plain paragraph of the picked box starts typing', (await pEl.getAttribute('contenteditable')) === 'true')
+    { const bb = await box(page.locator('[data-bar]')); const cb = await box(tcell); check('typing in a post: the bar sits above the box, not over its first line', bb.y + bb.height <= cb.y + 1, `${bb.y + bb.height} vs ${cb.y}`) }
     await page.keyboard.press('End'); await page.keyboard.type(' TYPED'); await settle(50)
     check('nothing is written while typing', (await tx()) === tt)
     await page.mouse.click(250, 500); await settle(200)

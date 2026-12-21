@@ -331,7 +331,8 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
 
   const pageStyle: CSSProperties = {position: 'absolute', left: 0, top: 0, width, height: pageH, overflow: 'hidden', background: '#fff', transform: `scale(${scale})`, transformOrigin: '0 0'}
   const shownHint = asking ?? hover
-  const barTop = pickedItem && pickedRow ? Math.max(4, pickedRow.y + padOf(pickedRow) - 48 - (pickedRow.panel !== 'none' ? 0 : 0)) : 0
+  /* above the box (never over its words); with no room above, below it */
+  const barTop = pickedItem && pickedRow ? (pickedRow.y + padOf(pickedRow) - 48 >= 0 ? pickedRow.y + padOf(pickedRow) - 48 : pickedRow.y + padOf(pickedRow) + pickedItem.h + 4) : 0
   const dropRow = drag?.drop && drag.drop.kind === 'row' ? rowOf(drag.drop.rowKey) : null
 
   const barBtn: CSSProperties = {height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: 0, borderRight: `1px solid ${GRID_BLUE}`, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', whiteSpace: 'nowrap', cursor: 'pointer'}

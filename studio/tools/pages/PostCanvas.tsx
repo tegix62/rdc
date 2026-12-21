@@ -484,6 +484,16 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
       ;(m as typeof m & {dispose?: () => void}).dispose?.()
     }
   }
+  /* the bar sits above the box, below it when there is no room above (the top of the page) */
+  const [barBelow, setBarBelow] = useState(false)
+  useLayoutEffect(() => {
+    if (selected === null) return
+    const el = scroller.current?.querySelector(`[data-cell][data-index="${selected}"]`) as HTMLElement | null
+    const page = scroller.current?.querySelector('[data-page]') as HTMLElement | null
+    if (!el || !page) return
+    const below = el.getBoundingClientRect().top - page.getBoundingClientRect().top < 52
+    if (below !== barBelow) setBarBelow(below)
+  })
   const pickedCell = selected !== null ? model?.cells.find((c) => c.index === selected) : undefined
   const pickedFirst = pickedCell?.piece.items[0]
   const pickedIsText = pickedFirst?._type === 'block'
@@ -631,7 +641,7 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
                         <div key={h.mode} data-handle={h.mode} onPointerDown={(e) => begin(e, c.index, h.mode)} style={{position: 'absolute', cursor: h.cursor, touchAction: 'none', zIndex: 2, background: PAPER, border: h.mode.length === 2 ? `1px solid ${INK}` : undefined, boxSizing: 'border-box', ...(fingers ? fat(h.style) : h.style)}} />
                       ))}
                       {selected === c.index && !live && (
-                        <div data-bar onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', left: 4, top: 4, zIndex: 70, display: 'flex', alignItems: 'center', background: NAVY, height: 40, border: `2px solid ${NAVY}`, boxSizing: 'content-box'}}>
+                        <div data-bar onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', left: 4, ...(barBelow ? {top: 'calc(100% + 4px)'} : {bottom: 'calc(100% + 4px)'}), zIndex: 70, display: 'flex', alignItems: 'center', background: NAVY, height: 40, border: `2px solid ${NAVY}`, boxSizing: 'content-box'}}>
                           {pickedIsText && typeof pickedFirst?._key === 'string' && <button type="button" data-bar-edit style={barBtn} onClick={() => onEdit(pickedFirst._key)}>Edit</button>}
                           {pickedIsImage && <button type="button" data-change-image style={barBtn} onClick={() => fileEl.current?.click()}>Change image</button>}
                           <button type="button" data-bar-remove style={{...barBtn, borderRight: 0}} onClick={remove}>Remove</button>

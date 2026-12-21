@@ -66,5 +66,7 @@ export function usePageDoc(id: string | null) {
     })
   }, [write])
 
-  return {doc, hasDraft, write, undo: undoOnce, canUndo: undo.length > 0, error}
+  /** Resolves when every change made so far has been written. */
+  const idle = useCallback(() => busy.current, [])
+  return {doc, hasDraft, write, undo: undoOnce, canUndo: undo.length > 0, error, idle}
 }

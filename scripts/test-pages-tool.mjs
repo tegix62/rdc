@@ -54,7 +54,7 @@ const client = {
   },
 }
 export const useClient = () => client
-export const useDocumentOperation = () => ({patch: {disabled: false, execute: () => {}}, publish: {disabled: false, execute: () => {}}})`,
+export const useDocumentOperation = (id, type) => ({patch: {disabled: false, execute: () => {}}, publish: {disabled: false, execute: () => { (window.__publishes ||= []).push([id, type]) }}})`,
       loader: 'js',
     }))
   },
@@ -93,7 +93,8 @@ await page.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 
 await page.setContent('<body style="margin:0"><div id=app style="height:3600px"></div>')
 await page.evaluate((s) => {
   window.__docs = {
-    cs1: {_id: 'cs1', _type: 'caseStudy', pageType: 'Case Study', title: 'Chateau Seven', sections: s, orderRank: 'a'},
+    cs1: {_id: 'cs1', _type: 'caseStudy', pageType: 'Case Study', title: 'Chateau Seven', slug: {_type: 'slug', current: 'chateau-seven'}, sections: s, orderRank: 'a'},
+    cs3: {_id: 'cs3', _type: 'caseStudy', pageType: 'Case Study', title: 'Dealt', slug: {_type: 'slug', current: 'dealt'}, layoutSpec: '{"v":1}', sections: [{_type: 'textSection', _key: 'dx', body: []}], orderRank: 'c'},
     cs2: {_id: 'cs2', _type: 'caseStudy', pageType: 'Case Study', title: 'Two Point Oh', sections: [], orderRank: 'b'},
     pg1: {_id: 'pg1', _type: 'page', title: 'About', slug: {current: 'about'}, sections: []},
     home: {_id: 'home', _type: 'page', title: 'Home', slug: {current: 'home'}, sections: []},
@@ -118,7 +119,7 @@ await settle(200)
 /* opening writes nothing; the list is there */
 check('opening writes nothing', (await tx()) === 0 && (await draft()) === null)
 check('the list has Home, Work and Pages headings', (await page.locator('[data-page-list]').innerText()).includes('Home') && (await page.locator('[data-page-list]').innerText()).includes('Work') && (await page.locator('[data-page-list]').innerText()).includes('Pages'))
-check('case studies in their order (orderRank)', (await page.locator('[data-page-entry]').allInnerTexts()).join('|') === 'Home|Chateau Seven|Two Point Oh|About|Blank', (await page.locator('[data-page-entry]').allInnerTexts()).join('|'))
+check('case studies in their order (orderRank)', (await page.locator('[data-page-entry]').allInnerTexts()).join('|') === 'Home|Chateau Seven|Two Point Oh|Dealt|About|Blank', (await page.locator('[data-page-entry]').allInnerTexts()).join('|'))
 check('the open one is navy with white text', await page.locator('[data-page-entry="cs1"]').evaluate((e) => getComputedStyle(e).backgroundColor === 'rgb(0, 40, 133)' && getComputedStyle(e).color === 'rgb(255, 255, 255)'))
 check('six rows drawn as rows', (await page.locator('[data-row]').count()) === 5)
 check('the grid is behind the pieces', await page.evaluate(() => getComputedStyle(document.querySelector('[data-baseline]')).zIndex === '0' && !!document.querySelector('[data-grid-column]')))
@@ -295,6 +296,46 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-choose="image"]').click(); await settle()
   const doc = await page.evaluate(() => window.__docs['drafts.pg1-empty'])
   check('Place here on a blank page makes its first row', (await tx()) === before + 1 && doc.sections.length === 1)
+}
+/* Page settings, Publish, a dealt layout */
+{
+  const before = await tx()
+  await page.evaluate(() => { window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(150)
+  check('Page settings is closed until asked for', await page.locator('[data-page-settings]').evaluate((e) => getComputedStyle(e).visibility === 'hidden'))
+  await page.locator('[data-settings-open]').click(); await settle(250)
+  check('Page settings slides over the right 360px', await page.locator('[data-page-settings]').evaluate((e) => e.getBoundingClientRect().width === 360 && getComputedStyle(e).visibility === 'visible'))
+  check('Address starts as the page path', (await page.locator('[data-path]').innerText()) === '/work/chateau-seven')
+  const t0 = await tx()
+  await page.locator('[data-field="title"]').fill('New Name'); await page.locator('[data-field="address"]').focus(); await settle()
+  check('Address follows Title: one patch holds both', (await tx()) === t0 + 1 && (await draft()).title === 'New Name' && (await draft()).slug.current === 'new-name' && (await page.locator('[data-path]').innerText()) === '/work/new-name')
+  await page.locator('[data-field="address"]').fill('my-path'); await page.locator('[data-field="title"]').focus(); await settle()
+  check('editing Address writes the slug', (await draft()).slug.current === 'my-path' && (await tx()) === t0 + 2)
+  await page.locator('[data-field="title"]').fill('Third Name'); await page.locator('[data-field="description"]').focus(); await settle()
+  check('after Address was edited, Title no longer moves it', (await draft()).title === 'Third Name' && (await draft()).slug.current === 'my-path')
+  await page.locator('[data-field="description"]').fill('About this page'); await page.locator('[data-field="title"]').focus(); await settle()
+  check('Description writes seoDescription', (await draft()).seoDescription === 'About this page')
+  check('Page settings writes only title, slug, seoDescription', await page.evaluate(() => (window.__tx ?? []).flat().filter((o) => o[0] === 'set').every((o) => o[1].every((k) => ['sections', 'title', 'slug', 'seoDescription', 'layoutSpec'].includes(k)))))
+  await page.locator('[data-settings-close]').click(); await settle(250)
+  check('Close closes it', await page.locator('[data-page-settings]').evaluate((e) => getComputedStyle(e).visibility === 'hidden'))
+  /* Publish: off with no draft, then one publish of the draft */
+  await page.evaluate(() => { window.__route = {docId: 'cs2'}; window.__rerender() }); await settle(150)
+  check('Publish is off when there is no draft', await page.locator('[data-publish]').isDisabled())
+  await page.evaluate(() => { window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(150)
+  check('Publish is on when there is a draft', !(await page.locator('[data-publish]').isDisabled()))
+  const pubs = await page.evaluate(() => (window.__publishes ?? []).length)
+  await page.locator('[data-publish]').click(); await settle()
+  check('Publish sends one publish, of this document', (await page.evaluate(() => window.__publishes)).length === pubs + 1 && (await page.evaluate(() => window.__publishes.at(-1))).join() === 'cs1,caseStudy')
+  check('Publish writes nothing itself', (await tx()) === t0 + 4)
+  /* a dealt layout */
+  const bOpen = await tx()
+  await page.evaluate(() => { window.__route = {docId: 'cs3'}; window.__rerender() }); await settle(150)
+  check('opening a dealt page writes nothing', (await tx()) === bOpen)
+  check('a page with a dealt layout says so, and still draws its rows', (await page.locator('[data-dealt]').innerText()).includes('This page has a dealt layout') && (await page.locator('[data-row]').count()) === 1)
+  const b4 = await tx()
+  await page.locator('[data-use-rows]').click(); await settle()
+  check('Use the rows unsets layoutSpec, one patch', (await tx()) === b4 + 1 && (await page.evaluate(() => 'layoutSpec' in window.__docs['drafts.cs3'])) === false && (await page.locator('[data-dealt]').count()) === 0)
+  await page.locator('[data-undo]').click(); await settle()
+  check('Undo puts the dealt layout back', (await page.evaluate(() => window.__docs['drafts.cs3'].layoutSpec)) === '{"v":1}' && (await page.locator('[data-dealt]').count()) === 1)
 }
 /* a narrow screen: the list, then the page stacked as a phone draws it, with Move up and Move down */
 {

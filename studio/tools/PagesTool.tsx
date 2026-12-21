@@ -63,9 +63,8 @@ function PagesTool() {
   const layoutNow = useRef(layout)
   layoutNow.current = layout
   const isPost = doc?._type === 'blogPost'
-  const dealt = !isPost && !!doc?.layoutSpec && !layout
   const postCtl = useRef<PostCtl | null>(null)
-  const [post, setPost] = useState<PostState>({picks: 0, hasContent: false, hasLayout: false, holds: false})
+  const [post, setPost] = useState<PostState>({hasContent: false})
   const [picks, setPicks] = useState<Pick[]>([])
   const [deals, setDeals] = useState<DealShot[]>([])
   const [curDeal, setCurDeal] = useState(0)
@@ -84,17 +83,21 @@ function PagesTool() {
     else void write({sections: next}, {sections: before})
   }, [write])
 
+  /* every piece on the page, each as a pick */
+  const allPieces = (): Pick[] => sections.flatMap((s: any) => (s._type === 'mediaRowSection' ? (s.items ?? []).map((i: any) => ({rowKey: s._key, itemKey: i._key})) : [{rowKey: s._key, itemKey: s._key}]))
+  /* Shuffle with nothing picked shuffles every piece, and leaves nothing picked */
   const shuffle = () => {
-    if (!live.length || dealt) return
+    const chosen = live.length ? live : allPieces()
+    if (!chosen.length) return
     const before = now.current
     const prev = layoutNow.current
     const latticeId = layoutNow.current?.latticeId ?? LATTICE_OF[grid]
     const m: any = measureFromDom(24, typeStyles('site'))
     try {
-      const r = shufflePicked(before, layoutNow.current, live, latticeId, Math.floor(Math.random() * 1e9), m)
+      const r = shufflePicked(before, layoutNow.current, chosen, latticeId, Math.floor(Math.random() * 1e9), m)
       now.current = r.sections
       void write({sections: r.sections, layoutSpec: serializeLayout(r.layout)}, {sections: before, layoutSpec: specNow.current})
-      setPicks(r.picked as Pick[])
+      setPicks(live.length ? (r.picked as Pick[]) : [])
       setDeals((d) => { const list = d.slice(); if (list.length) list[curDeal] = {sections: before, layout: prev}; list.push({sections: r.sections, layout: r.layout}); setCurDeal(list.length - 1); return list })
     } finally { m.dispose?.() }
   }
@@ -108,7 +111,6 @@ function PagesTool() {
     void write({sections: list[i].sections, layoutSpec: list[i].layout ? serializeLayout(list[i].layout!) : undefined}, {sections: before, layoutSpec: specNow.current})
     setPicks([])
   }
-  const selectAll = () => setPicks(sections.flatMap((s: any) => (s._type === 'mediaRowSection' ? (s.items ?? []).map((i: any) => ({rowKey: s._key, itemKey: i._key})) : [{rowKey: s._key, itemKey: s._key}])))
 
 
   const api: CanvasApi = {
@@ -184,13 +186,9 @@ function PagesTool() {
           <>
             <Bar grid={grid} setGrid={(g) => { setGrid(g); if (isPost) postCtl.current?.regrid(g) }} gridOn={gridOn} setGridOn={setGridOn} free={free} setFree={setFree} zoom={zoom} setZoom={setZoom} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo}
               left={<button type="button" data-settings-open aria-pressed={settings} style={btnStyle(settings)} onClick={() => setSettings(!settings)}>Page settings</button>}
-              middle={isPost ? <>
-                <button type="button" data-deal-all disabled={!post.hasContent} style={post.hasContent ? {...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700} : btnStyle(false, true)} onClick={() => postCtl.current?.deal()}>Deal</button>
-                <button type="button" data-shuffle disabled={!post.picks} style={post.picks ? {...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700} : btnStyle(false, true)} onClick={() => postCtl.current?.shuffle()}>Shuffle</button>
-                <button type="button" data-select-all disabled={!post.hasContent} style={post.hasContent ? btnStyle() : btnStyle(false, true)} onClick={() => postCtl.current?.selectAll()}>Select all</button>
-              </> : <>
-                <button type="button" data-shuffle disabled={!live.length || dealt} style={live.length && !dealt ? {...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700} : btnStyle(false, true)} onClick={shuffle}>Shuffle</button>
-                <button type="button" data-select-all style={btnStyle()} onClick={selectAll}>Select all</button>
+              middle={<>
+                {isPost && <button type="button" data-deal-all disabled={!post.hasContent} style={post.hasContent ? {...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700} : btnStyle(false, true)} onClick={() => postCtl.current?.deal()}>Deal</button>}
+                <button type="button" data-shuffle style={{...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700}} onClick={() => (isPost ? postCtl.current?.shuffle() : shuffle())}>Shuffle</button>
               </>}
               right={doc ? <PublishButton id={openId} type={doc._type} hasDraft={hasDraft} idle={idle} /> : null} />
             {isPost && doc?.layoutSpec ? (
@@ -200,8 +198,8 @@ function PagesTool() {
               </div>
             ) : null}
             {!isPost && doc?.layoutSpec ? (
-              <div data-dealt={dealt ? '' : undefined} data-loose-line={dealt ? undefined : ''} style={{display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, padding: '0 16px', borderBottom: '1px solid #1a1a1a', background: '#e6e6e6', font: '400 15px "Gothic A1", sans-serif', color: '#1a1a1a'}}>
-                {dealt ? 'This page has a dealt layout' : 'This page has loose pieces'}
+              <div data-dealt={!layout ? '' : undefined} data-loose-line={!layout ? undefined : ''} style={{display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, padding: '0 16px', borderBottom: '1px solid #1a1a1a', background: '#e6e6e6', font: '400 15px "Gothic A1", sans-serif', color: '#1a1a1a'}}>
+                {!layout ? 'This page has a dealt layout' : 'This page has loose pieces'}
                 <button type="button" data-use-rows style={btnStyle()} onClick={() => { void write({layoutSpec: undefined}, {layoutSpec: specNow.current}); setPicks([]) }}>Use the rows</button>
               </div>
             ) : null}

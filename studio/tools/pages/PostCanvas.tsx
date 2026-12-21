@@ -4,8 +4,8 @@
   behind it. A post with no layout is drawn as the site draws it, one running column (stackLayout); looking writes
   nothing. Moved here from the Layout view in Structure, which this tool replaces.
 
-  Pick: click a box, shift-click for more, Select all. Deal deals the whole post (three deals in the strip); Shuffle deals only
-  the picked boxes again and holds the rest (dealCandidates with `picked`). Drag a box to move it, an edge or corner to
+  Pick: click a box, shift-click for more. Deal deals the whole post (three deals in the strip); Shuffle deals only
+  the picked boxes again and holds the rest (dealCandidates with `picked`), or every box when none is picked. Drag a box to move it, an edge or corner to
   resize it, snapped to the grid (src/lib/layout/edit.ts); drag from inside a picture to put it on another picture. Every
   change is one patch to the draft's layoutSpec, made through `write`, so Undo takes it back in one step. Words are not
   typed here: Edit opens the post's form in Structure at that paragraph.
@@ -219,8 +219,8 @@ function Wireframe({layout, selected, w}: {layout: Layout; selected: number | nu
 }
 
 
-export interface PostState {picks: number; hasContent: boolean; hasLayout: boolean; holds: boolean}
-export interface PostCtl {deal: () => void; shuffle: () => void; selectAll: () => void; regrid: (g: GridId) => void}
+export interface PostState {hasContent: boolean}
+export interface PostCtl {deal: () => void; shuffle: () => void; regrid: (g: GridId) => void}
 
 export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, projectId, dataset, ctlRef, onState, onEdit}: {
   doc: any
@@ -403,10 +403,12 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     }
     return best?.layout ?? null
   }
+  /* Shuffle deals the picked boxes again; with nothing picked, every box */
   const shuffle = () => {
-    if (!layout || !picked.length) return
+    if (!layout || !hasContent) return
+    const chosen = picked.length ? picked : layout.boxes.map((_, i) => i)
     const base = ensureIds(bakeView(layout))
-    const ids = picked.flatMap((i) => (base.boxes[i]?.id ? [base.boxes[i].id as string] : []))
+    const ids = chosen.flatMap((i) => (base.boxes[i]?.id ? [base.boxes[i].id as string] : []))
     if (!ids.length) return
     const lat = layoutLattice(base)
     const counts = startCounts(dealBody)
@@ -421,7 +423,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const keys = (model?.cells ?? []).filter((c) => picked.includes(c.index)).flatMap((c) => c.piece.items.map((i: any) => String(i?._key)))
     const ready = closeHoles(ensureIds(next))
     setDeals((d) => [...(d.length ? d : saved ? [saved] : []), ready])
-    setFollow({keys, from: spec})
+    if (picked.length) setFollow({keys, from: spec})
     save(ready, true)
   }
   /* the picks stay on the same pieces after a deal, so Shuffle can be pressed again */
@@ -436,9 +438,8 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const one = dealOn(LATTICE_OF[g], 1)
     if (one[0]) { setDeals([one[0]]); setPicked([]); save(one[0], true) }
   }
-  ctlRef.current = {deal: dealAll, shuffle, selectAll: () => setPicked(layout ? layout.boxes.map((_, i) => i) : []), regrid}
-  const stateKey = `${picked.length}|${hasContent}|${!!saved}|${holds}`
-  useEffect(() => { onState({picks: picked.length, hasContent, hasLayout: !!saved, holds}) }, [stateKey])
+  ctlRef.current = {deal: dealAll, shuffle, regrid}
+  useEffect(() => { onState({hasContent}) }, [hasContent])
 
   const remove = () => {
     if (!layout || selected === null) return

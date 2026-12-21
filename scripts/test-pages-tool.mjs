@@ -429,6 +429,22 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-undo]').click(); await settle()
   check('Undo puts the dealt layout back', (await page.evaluate(() => window.__docs['drafts.cs3'].layoutSpec)) === '{"v":1}' && (await page.locator('[data-dealt]').count()) === 1)
 }
+/* Shuffle with nothing picked: every piece (on its own page, so the strip below starts fresh) */
+{
+  await page.evaluate((s) => { window.__docs.cs4 = {_id: 'cs4', _type: 'caseStudy', pageType: 'Case Study', title: 'All', slug: {current: 'all'}, sections: s, orderRank: 'd'}; window.__route = {docId: 'cs4'}; window.__rerender() }, [
+    {_type: 'mediaRowSection', _key: 'ra', items: pics('ra', 1, 800, 1000)},
+    {_type: 'mediaRowSection', _key: 'rb', items: pics('rb', 2, 800, 1000)},
+    {_type: 'mediaRowSection', _key: 'rc', items: pics('rc', 1, 800, 1000)},
+    {_type: 'mediaRowSection', _key: 'rd', edgeToEdge: true, items: pics('rd', 1, 1600, 900)},
+  ])
+  await settle(200)
+  check('Shuffle is navy with nothing picked, and Select all is gone from the bar', !(await page.locator('[data-shuffle]').isDisabled()) && (await page.locator('[data-shuffle]').evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(0, 40, 133)' && (await page.locator('[data-select-all]').count()) === 0)
+  const t0 = await tx()
+  await page.locator('[data-shuffle]').click(); await settle(150)
+  const d = await page.evaluate(() => window.__docs['drafts.cs4'])
+  const all = JSON.parse(d.layoutSpec)
+  check('Shuffle with nothing picked shuffles every piece: one patch, every picture its own loose box unless a break, nothing picked after', (await tx()) === t0 + 1 && d.sections.length === 5 && Object.values(all.pins).filter((id) => id.startsWith('l')).length === 4 && (await page.locator('[data-pick]').count()) === 0, JSON.stringify(all.pins))
+}
 /* Shuffle: picks, one patch with the sections and the layout, loose pieces, the rows around them untouched */
 {
   const rowsFix = [
@@ -442,15 +458,15 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-grid-choice="six"]').click(); await settle()
   const dr = () => page.evaluate(() => window.__docs['drafts.cs5'] ?? null)
   const t0 = await tx()
-  check('Shuffle is off with nothing picked', await page.locator('[data-shuffle]').isDisabled())
+  const t1a = await tx()
   await page.locator('[data-row="ra"] [data-item]').click(); await settle()
-  check('Shuffle is on (navy) with a pick; looking and picking wrote nothing', !(await page.locator('[data-shuffle]').isDisabled()) && (await page.locator('[data-shuffle]').evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(0, 40, 133)' && (await tx()) === t0 && (await dr()) === null)
+  check('picking writes nothing', (await tx()) === t1a)
   await page.locator('[data-row="rb"] [data-item]').first().click({modifiers: ['Shift']}); await settle()
   check('shift-click picks more', (await page.locator('[data-pick]').count()) === 2)
   await page.locator('[data-shuffle]').click(); await settle(150)
   const d = await dr()
   const lay = JSON.parse(d.layoutSpec)
-  check('Shuffle: one patch holding the sections and the layout', (await tx()) === t0 + 1 && d.sections.length === 5 && lay.boxes.length === 5 && lay.boxes.every((b) => b.from === 'pages'))
+  check('Shuffle: one patch holding the sections and the layout', (await tx()) === t1a + 1 && d.sections.length === 5 && lay.boxes.length === 5 && lay.boxes.every((b) => b.from === 'pages'))
   check('the picture picked out of the pair is a row of its own after it', d.sections[2]._type === 'mediaRowSection' && d.sections[2].items.length === 1 && d.sections[1].items.length === 1)
   check('the picks stay on the same pieces', (await page.locator('[data-pick]').count()) === 2)
   check('the page says it has loose pieces, with Use the rows', (await page.locator('[data-loose-line]').innerText()).includes('loose pieces') && (await page.locator('[data-dealt]').count()) === 0)
@@ -468,7 +484,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-shuffle]').click(); await settle(150)
   const lay2 = JSON.parse((await dr()).layoutSpec)
   const spec2 = (await dr()).layoutSpec
-  check('Shuffle again holds every box that is not picked', lay2.boxes.filter((b) => b.id.startsWith('r')).map((b) => JSON.stringify([b.id, b.x, b.y, b.w, b.h])).sort().join() === held && (await tx()) === t0 + 2)
+  check('Shuffle again holds every box that is not picked', lay2.boxes.filter((b) => b.id.startsWith('r')).map((b) => JSON.stringify([b.id, b.x, b.y, b.w, b.h])).sort().join() === held && (await tx()) === t1a + 2)
   /* the deals strip: a thumbnail for each deal of this session; a click makes one the page */
   {
     check('the deals strip is floating bottom-left with the word Deal and two thumbnails', (await page.locator('[data-deals]').innerText()).startsWith('Deal') && (await page.locator('[data-deal]').count()) === 2 && await page.locator('[data-deals]').evaluate((e) => { const c = getComputedStyle(e); return c.position === 'absolute' && c.left === '16px' && c.bottom === '16px' }))
@@ -483,7 +499,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     check('the page is the first deal again', (await dr()).layoutSpec === d.layoutSpec && (await tx()) === bd + 3)
   }
   await page.locator('[data-undo]').click(); await settle()
-  check('Undo puts the last deal back, in one step', (await dr()).layoutSpec === spec2 && (await tx()) === t0 + 6)
+  check('Undo puts the last deal back, in one step', (await dr()).layoutSpec === spec2 && (await tx()) === t1a + 6)
   /* dragging loose pieces, and joining a row */
   {
     const spec0 = (await dr()).layoutSpec
@@ -526,9 +542,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle()
     await page.locator('[data-undo]').click(); await settle()
   }
-  /* Select all, then Use the rows */
-  await page.locator('[data-select-all]').click(); await settle()
-  check('Select all picks every piece', (await page.locator('[data-pick]').count()) === 5, String(await page.locator('[data-pick]').count()))
+  /* Use the rows */
   await page.locator('[data-use-rows]').click(); await settle()
   check('Use the rows clears the layout; the sections are as Shuffle left them', !('layoutSpec' in (await dr())) && (await dr()).sections.length === 5)
   /* a page of rows only never gets a layout from looking, picking or editing */
@@ -569,7 +583,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const list = await page.locator('[data-page-list]').innerText()
   check('the list has a Blog heading with posts, newest first', /Blog/.test(list) && list.indexOf('New Post') < list.indexOf('Old Post') && list.indexOf('Pages') < list.indexOf('Blog'))
   check('a post opens on the canvas: its title, a grid behind it, boxes, nothing written', (await page.locator('[data-post]').count()) === 1 && (await page.locator('[data-post-title]').innerText()) === 'Old Post' && (await page.locator('[data-columns]').count()) === 1 && (await page.locator('[data-cell]').count()) > 0 && (await tx()) === t0 && (await pdr()) === null)
-  check('Deal and Shuffle and Select all are in the bar; Shuffle is off without a pick', (await page.locator('[data-deal-all]').count()) === 1 && await page.locator('[data-shuffle]').isDisabled() && (await page.locator('[data-select-all]').count()) === 1)
+  check('Deal and Shuffle are in the bar, no Select all; Shuffle is on without a pick', (await page.locator('[data-deal-all]').count()) === 1 && !(await page.locator('[data-shuffle]').isDisabled()) && (await page.locator('[data-select-all]').count()) === 0)
   await page.locator('[data-page-entry="bp2"]').click(); await settle(200)
   check('a post with nothing in it opens, Deal is off', await page.locator('[data-deal-all]').isDisabled() && (await tx()) === t0)
   await page.locator('[data-page-entry="bp1"]').click(); await settle(200)
@@ -602,7 +616,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const cellCount = await page.locator('[data-cell]').count()
   await page.locator('[data-cell]').nth(0).click({position: {x: 30, y: 30}}); await settle(100)
   await page.locator('[data-cell]').nth(1).click({position: {x: 30, y: 30}, modifiers: ['Shift']}); await settle(100)
-  check('click picks a box, shift-click another', (await page.locator('[data-cell][data-selected]').count()) === 2 && !(await page.locator('[data-shuffle]').isDisabled()))
+  check('click picks a box, shift-click another', (await page.locator('[data-cell][data-selected]').count()) === 2)
   let shuffleOk = true
   const overlapB = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
   for (let k = 0; k < 10; k++) {
@@ -621,8 +635,14 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   }
   check('Shuffle, 10 times: every unpicked box keeps its size and place across (a hole closes up), nothing overlaps, no empty band, one patch each', shuffleOk)
   check('the deals strip grows with each Shuffle', (await page.locator('[data-deal]').count()) >= 4)
-  await page.locator('[data-select-all]').click(); await settle(100)
-  check('Select all picks every box', (await page.locator('[data-cell][data-selected]').count()) === (await page.locator('[data-cell]').count()))
+  {
+    await page.mouse.click(250, 500); await settle(100)
+    const was = (await pdr()).layoutSpec
+    const tn = await tx()
+    await page.locator('[data-shuffle]').click(); await settle(300)
+    const l = S.parseLayout((await pdr()).layoutSpec)
+    check('post: Shuffle with nothing picked deals every box again, one patch, nothing overlapping', (await tx()) === tn + 1 && (await pdr()).layoutSpec !== was && (await page.locator('[data-cell][data-selected]').count()) === 0 && l.boxes.every((a, i) => l.boxes.every((b, j) => i === j || !overlapB(a, b))))
+  }
   /* one picked text box, 10 seeds: no full-width empty band taller than the layout's own gap, nothing overlapping */
   {
     let ok = true

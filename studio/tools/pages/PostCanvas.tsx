@@ -243,6 +243,8 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const hasContent = useMemo(() => { const i = postInventory(dealBody).inventory; return i.text + i.image + i.video > 0 }, [dealBody])
   const stacked = useMemo(() => (saved || spec ? null : hasContent ? stackLayout(dealBody, gridId) : blankLayout(gridId)), [saved, spec, hasContent, dealBody, gridId])
   const layout = saved ?? stacked
+  /* the post with no layout, one running column: the strip's first thumbnail */
+  const column = useMemo(() => (hasContent ? stackLayout(dealBody, gridId) : blankLayout(gridId)), [hasContent, dealBody, gridId])
   const body = useMemo(() => withHeader(content, headerImage, doc.title, layout), [content, headerImage, doc.title, layout])
   const holds = heldBoxes(saved, dealBody).length > 0
 
@@ -712,7 +714,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       </div>
       {ghost && <div data-ghost style={{position: 'fixed', left: ghost.x + 8, top: ghost.y + 8, border: `1px solid ${INK}`, background: PAPER, font: '12px/18px sans-serif', color: INK, padding: '0 6px', pointerEvents: 'none', zIndex: 10}}>{ghost.label}</div>}
       {chooser && <div style={{position: 'absolute', left: 0, top: 0}}><Chooser x={chooser.x} y={chooser.y} onCancel={() => setChooser(null)} onChoose={(k) => addBox(k as NewKind)} /></div>}
-      {layout && deals.length > 0 && <DealsStrip deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={current < 0 ? deals.length : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true) }} latticeId={layout.latticeId} />}
+      {(hasContent || !!spec) && <DealsStrip rows={{sections: Array.isArray(body) ? body : [], layout: column}} rowsOn={!spec} onRows={() => { if (spec) { setPicked([]); save(undefined) } }} deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={!spec || current < 0 ? -1 : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true) }} latticeId={layout?.latticeId ?? gridId} />}
     </div>
     </EditContext.Provider>
   )

@@ -98,7 +98,7 @@ function PagesTool() {
       now.current = r.sections
       void write({sections: r.sections, layoutSpec: serializeLayout(r.layout)}, {sections: before, layoutSpec: specNow.current})
       setPicks(live.length ? (r.picked as Pick[]) : [])
-      setDeals((d) => { const list = d.slice(); if (list.length) list[curDeal] = {sections: before, layout: prev}; list.push({sections: r.sections, layout: r.layout}); setCurDeal(list.length - 1); return list })
+      setDeals((d) => { const list = d.slice(); if (prev && list[curDeal]) list[curDeal] = {sections: before, layout: prev}; list.push({sections: r.sections, layout: r.layout}); setCurDeal(list.length - 1); return list })
     } finally { m.dispose?.() }
   }
   /* the lit grid again hides the lines; any grid shows them (another one also becomes the grid) */
@@ -108,16 +108,24 @@ function PagesTool() {
     if (g !== grid) { setGrid(g); if (isPost) postCtl.current?.regrid(g) }
   }
   const takeDeal = (i: number) => {
-    if (i === curDeal || !deals[i]) return
+    if (!deals[i] || (i === curDeal && specNow.current)) return
     const before = now.current
     const list = deals.slice()
-    list[curDeal] = {sections: before, layout: layoutNow.current}
+    if (i !== curDeal && layoutNow.current && list[curDeal]) list[curDeal] = {sections: before, layout: layoutNow.current}
     setDeals(list); setCurDeal(i)
     now.current = list[i].sections
     void write({sections: list[i].sections, layoutSpec: list[i].layout ? serializeLayout(list[i].layout!) : undefined}, {sections: before, layoutSpec: specNow.current})
     setPicks([])
   }
 
+
+  /* the first thumbnail: the tidy rows. It takes the saved layout off the page, one Undo step. */
+  const takeRows = () => {
+    if (!specNow.current) return
+    if (layoutNow.current && deals[curDeal]) setDeals(deals.map((d, i) => (i === curDeal ? {sections: now.current, layout: layoutNow.current} : d)))
+    void write({layoutSpec: undefined}, {layoutSpec: specNow.current})
+    setPicks([])
+  }
 
   const api: CanvasApi = {
     onPlace: (at, kind) => {
@@ -197,23 +205,11 @@ function PagesTool() {
                 <button type="button" data-shuffle style={{...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700}} onClick={() => (isPost ? postCtl.current?.shuffle() : shuffle())}>Shuffle</button>
               </>}
               right={doc ? <PublishButton id={openId} type={doc._type} hasDraft={hasDraft} idle={idle} /> : null} />
-            {isPost && doc?.layoutSpec ? (
-              <div data-post-layout-line style={{display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, padding: '0 16px', borderBottom: '1px solid #1a1a1a', background: '#e6e6e6', font: '400 15px "Gothic A1", sans-serif', color: '#1a1a1a'}}>
-                This post has a layout
-                <button type="button" data-clear-layout style={btnStyle()} onClick={() => { void write({layoutSpec: undefined}, {layoutSpec: specNow.current}) }}>Clear the layout</button>
-              </div>
-            ) : null}
-            {!isPost && doc?.layoutSpec ? (
-              <div data-dealt={!layout ? '' : undefined} data-loose-line={!layout ? undefined : ''} style={{display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, padding: '0 16px', borderBottom: '1px solid #1a1a1a', background: '#e6e6e6', font: '400 15px "Gothic A1", sans-serif', color: '#1a1a1a'}}>
-                {!layout ? 'This page has a dealt layout' : 'This page has loose pieces'}
-                <button type="button" data-use-rows style={btnStyle()} onClick={() => { void write({layoutSpec: undefined}, {layoutSpec: specNow.current}); setPicks([]) }}>Use the rows</button>
-              </div>
-            ) : null}
             <div style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
               {doc && <PageSettings doc={doc} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={isPost ? () => (router as any).navigateIntent('edit', {id: openId, type: doc._type}) : undefined} />}
               {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={zoom} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onTitle={() => setSettings(true)} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
               {doc && !isPost && <PageCanvas sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} zoomOut={zoom} api={api} layout={layout} picks={picks} onPicks={setPicks} onTitle={() => setSettings(true)} />}
-              {doc && !isPost && deals.length > 0 && <DealsStrip deals={deals.map((d, i) => (i === curDeal ? {sections, layout} : d))} current={curDeal} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
+              {doc && !isPost && (sections.length > 0 || !!doc.layoutSpec) && <DealsStrip rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
             </div>
           </>
         )}

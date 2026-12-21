@@ -430,12 +430,12 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const bOpen = await tx()
   await page.evaluate(() => { window.__route = {docId: 'cs3'}; window.__rerender() }); await settle(150)
   check('opening a dealt page writes nothing', (await tx()) === bOpen)
-  check('a page with a dealt layout says so, and still draws its rows', (await page.locator('[data-dealt]').innerText()).includes('This page has a dealt layout') && (await page.locator('[data-row]').count()) === 1)
+  check('a page with a dealt layout has no banner, still draws its rows, and the rows thumbnail is not lit', (await page.locator('[data-use-rows]').count()) === 0 && !(await page.locator('[data-page-area]').innerText()).includes('dealt layout') && (await page.locator('[data-row]').count()) === 1 && (await page.locator('[data-deal-rows][aria-pressed="false"]').count()) === 1)
   const b4 = await tx()
-  await page.locator('[data-use-rows]').click(); await settle()
-  check('Use the rows unsets layoutSpec, one patch', (await tx()) === b4 + 1 && (await page.evaluate(() => 'layoutSpec' in window.__docs['drafts.cs3'])) === false && (await page.locator('[data-dealt]').count()) === 0)
+  await page.locator('[data-deal-rows]').click(); await settle()
+  check('the rows thumbnail unsets layoutSpec, one patch', (await tx()) === b4 + 1 && (await page.evaluate(() => 'layoutSpec' in window.__docs['drafts.cs3'])) === false && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 1)
   await page.locator('[data-undo]').click(); await settle()
-  check('Undo puts the dealt layout back', (await page.evaluate(() => window.__docs['drafts.cs3'].layoutSpec)) === '{"v":1}' && (await page.locator('[data-dealt]').count()) === 1)
+  check('Undo puts the dealt layout back', (await page.evaluate(() => window.__docs['drafts.cs3'].layoutSpec)) === '{"v":1}' && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 0)
 }
 /* the page's heading opens Page settings; not while typing */
 {
@@ -497,7 +497,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('Shuffle: one patch holding the sections and the layout', (await tx()) === t1a + 1 && d.sections.length === 5 && lay.boxes.length === 5 && lay.boxes.every((b) => b.from === 'pages'))
   check('the picture picked out of the pair is a row of its own after it', d.sections[2]._type === 'mediaRowSection' && d.sections[2].items.length === 1 && d.sections[1].items.length === 1)
   check('the picks stay on the same pieces', (await page.locator('[data-pick]').count()) === 2)
-  check('the page says it has loose pieces, with Use the rows', (await page.locator('[data-loose-line]').innerText()).includes('loose pieces') && (await page.locator('[data-dealt]').count()) === 0)
+  check('no banner for loose pieces; the rows thumbnail is first in the strip and not lit', !(await page.locator('[data-page-area]').innerText()).includes('loose pieces') && (await page.locator('[data-deals] button').first().getAttribute('data-deal-rows')) === '' && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 0)
   const boxesNow = await page.locator('[data-row]').evaluateAll((els) => els.map((e) => { const it = e.querySelector('[data-item]').getBoundingClientRect(); return [e.dataset.row, it.x, it.y, it.width, it.height] }))
   const ov = boxesNow.some((a, i) => boxesNow.some((b, j) => i < j && a[1] < b[1] + b[3] - 1 && b[1] < a[1] + a[3] - 1 && a[2] < b[2] + b[4] - 1 && b[2] < a[2] + a[4] - 1))
   check('loose pieces and rows are drawn without overlapping', !ov, JSON.stringify(boxesNow.map((b) => b.map((n) => typeof n === 'number' ? Math.round(n) : n))))
@@ -570,9 +570,18 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle()
     await page.locator('[data-undo]').click(); await settle()
   }
-  /* Use the rows */
-  await page.locator('[data-use-rows]').click(); await settle()
-  check('Use the rows clears the layout; the sections are as Shuffle left them', !('layoutSpec' in (await dr())) && (await dr()).sections.length === 5)
+  /* The rows thumbnail, then back to a deal */
+  {
+    const kept = (await dr()).layoutSpec
+    const n = await page.locator('[data-deal]').count()
+    const at = Number(await page.locator('[data-deal-current]').getAttribute('data-deal'))
+    await page.locator('[data-deal-rows]').click(); await settle(150)
+    check('the rows thumbnail draws the tidy rows: no layout, it is the lit one', !('layoutSpec' in (await dr())) && (await page.locator('[data-deal-current]').getAttribute('data-deal-rows')) === '' && (await page.locator('[data-deal]').count()) === n)
+    await page.locator(`[data-deal="${at}"]`).click(); await settle(150)
+    check('and the deal comes back as it was', (await dr()).layoutSpec === kept)
+  }
+  await page.locator('[data-deal-rows]').click(); await settle()
+  check('the rows thumbnail clears the layout; the sections are as Shuffle left them', !('layoutSpec' in (await dr())) && (await dr()).sections.length === 5)
   /* a page of rows only never gets a layout from looking, picking or editing */
   await page.evaluate(() => { window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(150)
   await page.locator('[data-row="r4"] [data-item]').first().click(); await settle()
@@ -623,9 +632,9 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const P = await import(path.join(outdir, 'lat.mjs'))
   void P
   check('three deals in the strip, the first on the page', (await page.locator('[data-deal]').count()) === 3 && (await page.locator('[data-deal-current]').getAttribute('data-deal')) === '0')
-  check('the line says so, with Clear the layout', (await page.locator('[data-post-layout-line]').innerText()).includes('This post has a layout') && (await page.locator('[data-clear-layout]').innerText()) === 'Clear the layout')
+  check('post: no banner; the running column is the first thumbnail, not lit', (await page.locator('[data-clear-layout]').count()) === 0 && !(await page.locator('[data-page-area]').innerText()).includes('has a layout') && (await page.locator('[data-deals] button').first().getAttribute('data-deal-rows')) === '' && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 0)
   await page.locator('[data-undo]').click(); await settle(200)
-  check('Undo restores the earlier value (no layout) in one step', !('layoutSpec' in (await pdr())) && (await page.locator('[data-post-layout-line]').count()) === 0)
+  check('Undo restores the earlier value (no layout) in one step', !('layoutSpec' in (await pdr())) && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 1)
   await page.locator('[data-deal-all]').click(); await settle(300)
   const spec1 = (await pdr()).layoutSpec
   await page.locator('[data-deal="1"]').click(); await settle(300)
@@ -826,8 +835,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-post-title]').click(); await settle(250)
   check('Page settings of a post: Title, Address under /blog, Description, Edit', (await page.locator('[data-path]').innerText()) === '/blog/old-post' && (await page.locator('[data-settings-edit]').count()) === 1)
   await page.locator('[data-settings-close]').click(); await settle(250)
-  await page.locator('[data-clear-layout]').click(); await settle(200)
-  check('Clear the layout unsets layoutSpec', !('layoutSpec' in (await pdr())))
+  await page.locator('[data-deal-rows]').click(); await settle(200)
+  check('the first thumbnail unsets layoutSpec', !('layoutSpec' in (await pdr())))
   await page.locator('[data-undo]').click(); await settle(200)
   check('Undo puts the layout back', typeof (await pdr()).layoutSpec === 'string')
   check('Zoom out draws the post whole', await (async () => { await page.locator('[data-zoom]').click(); await settle(300); const wrap = await box(page.locator('[data-post] [data-page-wrap]')); await page.locator('[data-zoom]').click(); await settle(200); return wrap.height > 0 })())

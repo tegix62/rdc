@@ -13,7 +13,8 @@ import {textItemAspect, TEXT_ITEM} from '../rowText'
 import {gatherLayout} from '../gather'
 import {aspectNumber, cellAspect, hasSlots} from '../slotShape'
 
-export interface RowItem {key: string; x: number; w: number; h: number; kind: 'image' | 'video' | 'text'}
+/* `y` is the item's top inside its row's content when it is not the row's top (a pair stacked on a phone). */
+export interface RowItem {key: string; x: number; y?: number; w: number; h: number; kind: 'image' | 'video' | 'text'}
 export interface RowBox {
   key: string
   kind: 'pictures' | 'text' | 'block'
@@ -24,6 +25,8 @@ export interface RowBox {
   snap?: boolean
   panel: 'none' | 'light' | 'dark'
   items: RowItem[]
+  /* A strip on a phone (three or more in a row): its items run past the screen to this width and scroll sideways. */
+  strip?: number
 }
 
 /* Between one row and the next: the site's --space-5. */
@@ -44,18 +47,18 @@ function refAspect(ref: unknown): number | null {
   return m && +m[2] > 0 ? +m[1] / +m[2] : null
 }
 
-function itemKind(it: any): 'image' | 'video' | 'text' {
+export function itemKind(it: any): 'image' | 'video' | 'text' {
   return it?._type === TEXT_ITEM ? 'text' : it?._type === 'mediaVideo' ? 'video' : 'image'
 }
 
 /* A picture's shape from its asset; a video's from its poster; else 16:9 (the shape a video has). */
-function itemAspect(it: any): number | null {
+export function itemAspect(it: any): number | null {
   if (it?._type === TEXT_ITEM) return null
   if (it?._type === 'mediaVideo') return refAspect(it.videoPoster?.asset?._ref) ?? 16 / 9
   return refAspect(it?.image?.asset?._ref) ?? 4 / 5
 }
 
-const plainText = (body: unknown): string =>
+export const plainText = (body: unknown): string =>
   (Array.isArray(body) ? body : []).map((b: any) => (Array.isArray(b?.children) ? b.children.map((c: any) => (typeof c?.text === 'string' ? c.text : '')).join('') : '')).join('\n')
 
 /* Lines that words take in a column of this width: a greedy wrap at half the type size per letter. */
@@ -75,7 +78,7 @@ export function textHeight(text: string, width: number, px = TEXT_PX, lh = TEXT_
   return Math.max(1, lines) * lh
 }
 
-const setting = (v: unknown): string => (typeof v === 'string' ? v : (v as any)?.value ?? '')
+export const setting = (v: unknown): string => (typeof v === 'string' ? v : (v as any)?.value ?? '')
 
 function mediaRow(sec: any, width: number, viewport: {width: number; height: number}, roomIn?: number): Omit<RowBox, 'y'> {
   const items: any[] = (Array.isArray(sec.items) ? sec.items : []).filter((i: any) => i && typeof i._type === 'string')

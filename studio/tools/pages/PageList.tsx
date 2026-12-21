@@ -47,13 +47,13 @@ function usePageList(): PageGroups {
 export function PageList({openId, onOpen, width = 240}: {openId: string | null; onOpen: (id: string) => void; width?: number | string}) {
   const g = usePageList()
   const heading = (t: string) => (
-    <div style={{font: '700 13px/40px "Inter Tight", sans-serif', color: NAVY, padding: '0 16px'}}>{t}</div>
+    <div style={{font: '700 13px/16px "Inter Tight", sans-serif', color: NAVY, padding: '16px 16px 6px'}}>{t}</div>
   )
   const item = (e: PageEntry) => {
     const on = e.id === openId
     return (
       <button key={e.id} data-page-entry={e.id} aria-current={on} onClick={() => onOpen(e.id)}
-        style={{display: 'block', width: '100%', minHeight: 40, height: 40, textAlign: 'left', padding: '0 16px', border: 0, borderRadius: 0, cursor: 'pointer', background: on ? NAVY : PAPER, color: on ? '#fff' : INK, font: '400 14px/40px "Gothic A1", sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>
+        style={{display: 'block', width: '100%', minHeight: 40, height: 40, textAlign: 'left', padding: '0 16px', border: 0, borderRadius: 0, cursor: 'pointer', background: on ? NAVY : PAPER, color: on ? '#fff' : INK, font: '400 15px/40px "Gothic A1", sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>
         {e.title}
       </button>
     )

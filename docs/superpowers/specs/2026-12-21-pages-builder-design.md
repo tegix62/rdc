@@ -69,3 +69,24 @@ Never lattice, Rail, stretch or break on screen (stretch and break are words for
 - Publish publishes; Structure shows the same content.
 - Every built page of the site is identical to the build before part 1, apart from hashed file names. The goldens
   pass unchanged.
+
+## Built (part 1, 21 Dec)
+
+Pages is in the top bar after Structure: `studio/tools/PagesTool.tsx` and `studio/tools/pages/` (list, tray, canvas, chooser,
+Page settings). Storage is unchanged: the tool reads the draft (else the published copy) and writes one patch per change
+to the draft. The editing is `src/lib/builder/edit.ts`, the sizes `src/lib/builder/rows.ts` (the site's arithmetic from
+`src/lib/measure.ts` at the canvas width; `measure.ts` gained exports only).
+
+Built: the list (Home, Work in Structure's order, Pages by title; the open id is in the address); the page on the grid
+(Gerstner, Six, Tufte, Grid, Zoom out); Place here and the chooser (Image, Text, then Video, Mosaic, Gather, Stat callout,
+Achievements, Icon tray, Video hero); Add to the row (never past 4, never on Edge to edge); picking with the bar (Edge to
+edge, Panel, Remove; Edit and Remove for other blocks, Edit opens Structure at that block); typing in place (paragraphs
+without marks only); Image and Change image by file picker or drop; dragging a row by its left strip and a picture into a
+row, a full row (new row below it) or empty space; Undo; Page settings; Publish; the dealt-layout line with Use the rows;
+the phone list and stack. Checks: `scripts/test-builder-rows.mjs`, `test-builder-edit.mjs`, `test-pages-tool.mjs`.
+`scripts/screenshot-pages-tool.mjs` writes `tool-1440x900.png`, `r4-01-1440x900.png` and `side-by-side.png` here.
+
+Where the tool differs from R4-01, on purpose: Shuffle, Select all, loose pieces and the deals strip are part 2; the page
+is as wide as the canvas allows (R4-01's is a fixed 1040); heading and text are the site's own text section (R4-01 draws a
+64px heading and two text columns); an Edge to edge picture is as wide as the site makes it, which is capped by the
+plate height (R4-01 always runs it the whole width).

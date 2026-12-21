@@ -33,6 +33,9 @@ import {addBoxAt, bakeView, deleteBox, ensureIds, pinItem, pinsKeepTaking, unpin
 import {addContent, textPatch} from '../../../src/lib/layout/pageBody'
 import type {NewKind} from '../../../src/lib/layout/pageBody'
 import {Chooser} from './Chooser'
+import {Plus} from './Plus'
+import {VideoSettings} from './VideoSettings'
+import {setItemField} from '../../../src/lib/builder/edit'
 import {PAPER, btn, label} from '../ui'
 import {DealsStrip} from './DealsStrip'
 import {pageSize} from './PageCanvas'
@@ -218,13 +221,13 @@ function Wireframe({layout, selected, w}: {layout: Layout; selected: number | nu
 export interface PostState {picks: number; hasContent: boolean; hasLayout: boolean; holds: boolean}
 export interface PostCtl {deal: () => void; shuffle: () => void; selectAll: () => void; regrid: (g: GridId) => void}
 
-export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, dataset, ctlRef, onState, onEdit}: {
+export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, projectId, dataset, ctlRef, onState, onEdit}: {
   doc: any
   write: (fields: Record<string, any>, before?: Record<string, any>) => unknown
-  grid: GridId; gridOn: boolean; zoomOut: boolean; projectId: string; dataset: string
+  grid: GridId; gridOn: boolean; free?: boolean; zoomOut: boolean; projectId: string; dataset: string
   ctlRef: MutableRefObject<PostCtl | null>
   onState: (s: PostState) => void
-  onEdit: (key: string) => void
+  onEdit: (key: string, itemKey?: string) => void
 }) {
   const client = useClient({apiVersion: '2024-01-01'})
   const content = doc.body
@@ -483,10 +486,35 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
       ;(m as typeof m & {dispose?: () => void}).dispose?.()
     }
   }
+  /* the bar sits above the box, below it when there is no room above (the top of the page) */
+  const [barBelow, setBarBelow] = useState(false)
+  useLayoutEffect(() => {
+    if (selected === null) return
+    const el = scroller.current?.querySelector(`[data-cell][data-index="${selected}"]`) as HTMLElement | null
+    const page = scroller.current?.querySelector('[data-page]') as HTMLElement | null
+    if (!el || !page) return
+    const below = el.getBoundingClientRect().top - page.getBoundingClientRect().top < 52
+    if (below !== barBelow) setBarBelow(below)
+  })
+  const setVideo = (field: string, value: unknown) => {
+    const rowKey = pickedFirst?._key
+    if (typeof rowKey !== 'string' || !pickedVideo) return
+    const next = setItemField(list, rowKey, pickedVideo._key, field, value)
+    if (next !== list) write({body: next}, {body: list})
+  }
+  const changePoster = async (file: File, rowKey: string) => {
+    try {
+      const asset: any = await (client as any).assets.upload('image', file, {filename: file.name})
+      if (pickedVideo) { const next = setItemField(list, rowKey, pickedVideo._key, 'videoPoster', {_type: 'image', asset: {_type: 'reference', _ref: asset._id}}); if (next !== list) write({body: next}, {body: list}) }
+    } catch { /* the picture could not be added */ }
+  }
   const pickedCell = selected !== null ? model?.cells.find((c) => c.index === selected) : undefined
   const pickedFirst = pickedCell?.piece.items[0]
   const pickedIsText = pickedFirst?._type === 'block'
   const pickedIsImage = pickedFirst?._type === 'image'
+  /* a video in a row: its settings go in the bar */
+  const pickedVideo = pickedFirst?._type === 'mediaRowSection' ? (pickedFirst.items ?? []).find((i: any) => i?._type === 'mediaVideo') : undefined
+  const posterMode = useRef(false)
 
   /* ---- hand editing ---- */
   const drag = useRef<boolean>(false)
@@ -506,7 +534,7 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
       d.moved = true
       const dx = (ev.clientX - d.x) / unit
       const dy = (ev.clientY - d.y) / unit
-      const opts = {free: false}
+      const opts = {free}
       d.next =
         d.mode === 'move' ? moveBox(d.base, lattice, d.index, dx, dy, opts)
         : d.mode === 'left' || d.mode === 'right' ? resizeBox(d.base, lattice, d.index, d.mode, dx, opts)
@@ -601,7 +629,7 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
   return (
     <EditContext.Provider value={edit}>
     <div style={{position: 'absolute', inset: 0}}>
-      <input ref={fileEl} data-file type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; const k = pickedFirst?._key; e.target.value = ''; if (f && typeof k === 'string') void changeImage(f, k) }} />
+      <input ref={fileEl} data-file type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; const k = pickedFirst?._key; e.target.value = ''; if (f && typeof k === 'string') void (posterMode.current ? changePoster(f, k) : changeImage(f, k)) }} />
       <div ref={scroller} data-canvas data-post style={{position: 'absolute', inset: 0, overflowX: 'hidden', overflowY: 'auto', background: '#f4f4f4'}} onPointerDown={(e) => { if (e.target === e.currentTarget) setPicked([]) }}>
         <div data-page-wrap style={{position: 'relative', width: dw, margin: '24px auto 96px', background: '#fff', outline: `1px solid ${INK}`}}>
           <div data-page ref={type} onPointerDown={() => setPicked([])} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`, padding: '24px 0'}}>
@@ -630,9 +658,10 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
                         <div key={h.mode} data-handle={h.mode} onPointerDown={(e) => begin(e, c.index, h.mode)} style={{position: 'absolute', cursor: h.cursor, touchAction: 'none', zIndex: 2, background: PAPER, border: h.mode.length === 2 ? `1px solid ${INK}` : undefined, boxSizing: 'border-box', ...(fingers ? fat(h.style) : h.style)}} />
                       ))}
                       {selected === c.index && !live && (
-                        <div data-bar onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', left: 4, top: 4, zIndex: 70, display: 'flex', alignItems: 'center', background: NAVY, height: 40, border: `2px solid ${NAVY}`, boxSizing: 'content-box'}}>
+                        <div data-bar onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', left: 4, ...(barBelow ? {top: 'calc(100% + 4px)'} : {bottom: 'calc(100% + 4px)'}), zIndex: 70, display: 'flex', alignItems: 'center', background: NAVY, height: 40, border: `2px solid ${NAVY}`, boxSizing: 'content-box'}}>
+                          {pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings item={pickedVideo} onSet={setVideo} onPoster={() => { posterMode.current = true; fileEl.current?.click() }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
                           {pickedIsText && typeof pickedFirst?._key === 'string' && <button type="button" data-bar-edit style={barBtn} onClick={() => onEdit(pickedFirst._key)}>Edit</button>}
-                          {pickedIsImage && <button type="button" data-change-image style={barBtn} onClick={() => fileEl.current?.click()}>Change image</button>}
+                          {pickedIsImage && <button type="button" data-change-image style={barBtn} onClick={() => { posterMode.current = false; fileEl.current?.click() }}>Change image</button>}
                           <button type="button" data-bar-remove style={{...barBtn, borderRight: 0}} onClick={remove}>Remove</button>
                         </div>
                       )}
@@ -641,7 +670,7 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
                 </div>
               )}
               {saved && !out && (
-                <div data-add-zone onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { const r = scroller.current!.getBoundingClientRect(); setChooser({x: Math.max(8, Math.min(e.clientX - r.left, r.width - 316)), y: Math.max(8, e.clientY - r.top - 120)}) }} style={{marginTop: 16, height: 48, border: `2px dashed #8fa5e6`, color: NAVY, font: '700 13px "Inter Tight", sans-serif', display: 'flex', alignItems: 'center', paddingLeft: 12, cursor: 'pointer', background: '#fff'}}>Place here</div>
+                <div data-add-zone onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { const r = scroller.current!.getBoundingClientRect(); setChooser({x: Math.max(8, Math.min(e.clientX - r.left, r.width - 316)), y: Math.max(8, e.clientY - r.top - 120)}) }} style={{marginTop: 16, height: 48, border: `2px dashed #8fa5e6`, color: NAVY, font: '700 13px "Inter Tight", sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: '#fff'}} aria-label="Place here"><Plus /></div>
               )}
               {model && model.rest.length > 0 && (
                 <div data-rest {...(ghost?.over === 'rest' ? {'data-drop': ''} : {})} style={{marginTop: 24, borderTop: `1px solid ${INK}`, paddingTop: 12, fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`}}>

@@ -137,7 +137,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 {
   const b = await box(row('r1').locator('[data-item]'))
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
-  check('Place here shows over empty space between rows', (await page.locator('[data-place-here]').count()) === 1 && (await page.locator('[data-place-here]').innerText()).includes('Place here'))
+  check('Place here shows over empty space between rows: a plus, no words, still labelled', (await page.locator('[data-place-here]').count()) === 1 && (await page.locator('[data-place-here]').innerText()).trim() === '' && (await page.locator('[data-place-here] [data-plus]').count()) === 1 && (await page.locator('[data-place-here]').getAttribute('aria-label')) === 'Place here')
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
   check('a click opens the chooser: Image, Text, the block words, Cancel', (await page.locator('[data-chooser]').count()) === 1 && (await page.locator('[data-chooser]').innerText()).replace(/\s+/g, ' ').includes('Image Text Video Mosaic Gather Stat callout Achievements Icon tray Video hero Cancel'))
   await page.locator('[data-choose="image"]').click(); await settle()
@@ -165,6 +165,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 {
   check('no Add to the row on a row with 4', (await page.locator('[data-add-to-row^="r4:"]').count()) === 0)
   check('Add to the row on a row with room', (await page.locator('[data-add-to-row="r1:end"]').count()) === 1)
+  check('the strips show a plus, not words, and keep their label', (await page.locator('[data-add-to-row="r1:end"]').innerText()).trim() === '' && (await page.locator('[data-add-to-row="r1:end"] [data-plus]').count()) === 1 && (await page.locator('[data-add-to-row="r1:end"]').getAttribute('aria-label')) === 'Add to the row' && await page.locator('[data-add-to-row="r1:end"] [data-plus]').evaluate((e) => { const b = e.getBoundingClientRect(); return b.width === 16 && b.height === 16 && [...e.children].every((c) => getComputedStyle(c).backgroundColor === 'rgb(0, 40, 133)') }))
   const before = await tx()
   await page.locator('[data-add-to-row="r1:end"]').click(); await settle()
   const d = await draft()
@@ -211,6 +212,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('first click picks, does not edit', (await page.locator('[contenteditable]').count()) === 0)
   await page.locator('[data-para="p1"]').click(); await settle()
   check('a second click on a paragraph without marks edits it', (await page.locator('[data-para="p1"][contenteditable]').count()) === 1)
+  { const bb = await box(page.locator('[data-bar]')); const ib = await box(item); check('typing in a case study: the bar sits above the box, not over its first line', bb.y + bb.height <= ib.y + 1, `${bb.y + bb.height} vs ${ib.y}`) }
   await page.keyboard.press('Control+A'); await page.keyboard.type('Typed words'); await page.locator('[data-page-wrap]').click({position: {x: 5, y: 5}}); await settle()
   const d = await draft()
   check('typing saves on blur, one patch', (await tx()) === before + 1 && d.sections.find((s) => s._key === 'tx').body[0].children[0].text === 'Typed words')
@@ -613,6 +615,30 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   }
   const wAfter = S.parseLayout((await pdr()).layoutSpec)
   check('dragging an edge resizes the box, one patch, nothing overlapping', (await tx()) === t2 + 1 && wAfter.boxes.every((a, i) => wAfter.boxes.every((b, j) => i === j || !overlapB(a, b))) && JSON.stringify(wAfter.boxes[idxR]) !== JSON.stringify(wBefore))
+  /* Free: a dragged box ignores the column lines while it is on; off, it snaps again */
+  {
+    const starts = new Set(S.parseLayout((await pdr()).layoutSpec).boxes.length ? [0, 10, 20, 30, 40, 50] : [])
+    const latId = S.parseLayout((await pdr()).layoutSpec).latticeId
+    const onLines = (x) => (latId === 'six' ? starts.has(x) : true)
+    check('(the post is on Six for the Free check)', latId === 'six', latId)
+    const dragText = async (dx) => {
+      await page.mouse.click(250, 500); await settle(60)
+      const tc = page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first()
+      const idx = Number(await tc.getAttribute('data-index'))
+      const bb = await tc.boundingBox()
+      await page.mouse.move(bb.x + 20, bb.y + 20); await page.mouse.down(); await page.mouse.move(bb.x + 20 + dx, bb.y + 20, {steps: 8}); await page.mouse.up(); await settle(250)
+      return S.parseLayout((await pdr()).layoutSpec).boxes[idx].x
+    }
+    check('Free is in the bar, off', (await page.locator('[data-free]').getAttribute('aria-pressed')) === 'false')
+    await page.locator('[data-free]').click(); await settle(50)
+    let off = false
+    for (const dx of [33, 47, 71, 101]) if (!off) { const x = await dragText(dx); if (!onLines(x)) off = true }
+    check('Free on: dragging a box leaves it off the column lines', off)
+    await page.locator('[data-free]').click(); await settle(50)
+    let allOn = true
+    for (const dx of [33, 47, 71]) { const x = await dragText(dx); if (!onLines(x)) allOn = false }
+    check('Free off: dragging snaps to the column lines again', allOn)
+  }
   /* swap two pictures: dragged from inside a picture */
   const pics = page.locator('[data-cell]').filter({has: page.locator('img')})
   if ((await pics.count()) >= 2) {
@@ -645,6 +671,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const tt = await tx()
     await pEl.click(); await settle(100)
     check('a second click on a plain paragraph of the picked box starts typing', (await pEl.getAttribute('contenteditable')) === 'true')
+    { const bb = await box(page.locator('[data-bar]')); const cb = await box(tcell); check('typing in a post: the bar sits above the box, not over its first line', bb.y + bb.height <= cb.y + 1, `${bb.y + bb.height} vs ${cb.y}`) }
     await page.keyboard.press('End'); await page.keyboard.type(' TYPED'); await settle(50)
     check('nothing is written while typing', (await tx()) === tt)
     await page.mouse.click(250, 500); await settle(200)
@@ -658,6 +685,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const nBoxes = S.parseLayout(before.layoutSpec).boxes.length
     const tt = await tx()
     await page.locator('[data-add-zone]').click(); await settle(100)
+    check('the zone under a post is a plus, no words, labelled Place here', (await page.locator('[data-add-zone]').innerText()).trim() === '' && (await page.locator('[data-add-zone] [data-plus]').count()) === 1 && (await page.locator('[data-add-zone]').getAttribute('aria-label')) === 'Place here')
     check('Place here under the post offers Image and Text and nothing else of the kind', (await page.locator('[data-chooser]').count()) === 1 && (await page.locator('[data-choose="image"]').count()) === 1 && (await page.locator('[data-choose="text"]').count()) === 1 && (await page.locator('[data-choose="mosaic"]').count()) === 0)
     await page.locator('[data-choose="image"]').click(); await settle(300)
     const added = await pdr()
@@ -680,6 +708,54 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-undo]').click(); await settle(200)
   check('Undo puts the layout back', typeof (await pdr()).layoutSpec === 'string')
   check('Zoom out draws the post whole', await (async () => { await page.locator('[data-zoom]').click(); await settle(300); const wrap = await box(page.locator('[data-post] [data-page-wrap]')); await page.locator('[data-zoom]').click(); await settle(200); return wrap.height > 0 })())
+}
+/* Video settings in the bar: each one click, one patch, that item only */
+{
+  const vid = (k) => ({_type: 'mediaVideo', _key: k, url: 'https://youtu.be/abc', videoPoster: asset('vp' + k, 1600, 900)})
+  await page.evaluate(([v, b]) => {
+    window.__docs.cs6 = {_id: 'cs6', _type: 'caseStudy', pageType: 'Case Study', title: 'Video', slug: {current: 'video'}, sections: [{_type: 'mediaRowSection', _key: 'rv', items: [v]}], orderRank: 'f'}
+    window.__docs.bp3 = {_id: 'bp3', _type: 'blogPost', title: 'Clip', slug: {current: 'clip'}, publishedAt: '2023-01-01T00:00:00Z', body: [b, {_type: 'mediaRowSection', _key: 'pv', items: [v]}]}
+    window.__route = {docId: 'cs6'}; window.__rerender()
+  }, [vid('v1'), {...blk('pb1', 'A few words before the clip')}])
+  await settle(250)
+  const cdoc = () => page.evaluate(() => window.__docs['drafts.cs6'])
+  const item = () => cdoc().then((d) => d.sections[0].items[0])
+  const t0 = await tx()
+  await page.locator('[data-row="rv"] [data-item]').click(); await settle()
+  const barText = (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ')
+  check('a picked video shows its settings in the bar, in Structure\'s words shortened', barText.includes('Click to play') && barText.includes('Poster with play button') && barText.includes('Autoplay') && barText.includes('Mute audio') && barText.includes('Change poster') && barText.includes('Edit'), barText)
+  check('Poster background is not shown until the playback is Poster with play button', (await page.locator('[data-video-bg]').count()) === 0)
+  const orig = JSON.stringify({url: 'https://youtu.be/abc', videoPoster: asset('vpv1', 1600, 900)})
+  await page.locator('[data-video-playback="poster"]').click(); await settle()
+  let it = await item()
+  check('Poster with play button: one patch, that item only', (await tx()) === t0 + 1 && it.videoPlayback === 'poster' && JSON.stringify({url: it.url, videoPoster: it.videoPoster}) === orig && (await cdoc()).sections.length === 1)
+  check('Poster background None, Black, White now show', (await page.locator('[data-video-bg]').count()) === 3)
+  await page.locator('[data-video-bg="black"]').click(); await settle()
+  check('Black: one patch', (await item()).videoPosterBackground === 'black' && (await tx()) === t0 + 2)
+  await page.locator('[data-video-playback="autoplay"]').click(); await settle()
+  check('Autoplay: one patch', (await item()).videoPlayback === 'autoplay' && (await tx()) === t0 + 3)
+  await page.locator('[data-video-muted]').click(); await settle()
+  check('Mute audio on: one patch', (await item()).videoMuted === true && (await tx()) === t0 + 4)
+  await page.locator('[data-video-muted]').click(); await settle()
+  check('Mute audio off: one patch', (await item()).videoMuted === false && (await tx()) === t0 + 5)
+  await page.locator('[data-video-poster]').click()
+  await page.setInputFiles('[data-file]', {name: 'poster.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('xx')}); await settle(150)
+  check('Change poster: one patch, the poster is the new picture', (await item()).videoPoster.asset._ref === 'image-new123-800x1000-jpg' && (await tx()) === t0 + 6)
+  await page.locator('[data-bar-edit]').click(); await settle(100)
+  const vi = await page.evaluate(() => window.__intents?.at(-1))
+  check('Edit opens that item in Structure', vi && vi[1].path === 'sections[_key=="rv"].items[_key=="v1"]', JSON.stringify(vi))
+  /* on a post */
+  await page.evaluate(() => { window.__route = {docId: 'bp3'}; window.__rerender() }); await settle(300)
+  const bdoc = () => page.evaluate(() => window.__docs['drafts.bp3'])
+  const tp = await tx()
+  const vcell = page.locator('[data-cell]').filter({has: page.locator('[data-block-pictures], div')}).last()
+  const cells = await page.locator('[data-cell]').count()
+  await page.locator('[data-cell]').nth(cells - 1).click({position: {x: 20, y: 20}}); await settle(100)
+  check('on a post a picked video shows the same settings', (await page.locator('[data-video-playback]').count()) === 3 && (await page.locator('[data-video-muted]').count()) === 1)
+  await page.locator('[data-video-playback="autoplay"]').click(); await settle(200)
+  const bd = await bdoc()
+  check('a post: one patch to the body, that item only', (await tx()) === tp + 1 && bd.body[1].items[0].videoPlayback === 'autoplay' && JSON.stringify(bd.body[0]) === JSON.stringify(blk('pb1', 'A few words before the clip')) && !('layoutSpec' in bd))
+  void vcell
 }
 /* a narrow screen: the list, then the page stacked as a phone draws it, with Move up and Move down */
 {

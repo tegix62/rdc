@@ -19,6 +19,8 @@ import {LATTICES} from '../../../src/lib/layout/lattices'
 import type {Layout} from '../../../src/lib/layout/types'
 import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
 import {Chooser} from './Chooser'
+import {Plus} from './Plus'
+import {VideoSettings} from './VideoSettings'
 import {measureBaseline} from '../../../src/lib/layout/postBaseline'
 import {baselinePhase, BASELINE_STEP, columnLines, TEXT_HEAD} from './gridLines'
 export type {GridId} from './gridLines'
@@ -69,6 +71,12 @@ export interface CanvasApi {
   onRemove: (rowKey: string, itemKey: string | null) => void
   onType: (rowKey: string, itemKey: string | null, paraKey: string, text: string) => void
   onFile: (rowKey: string, itemKey: string, file: File) => void
+  /** A picture for a video's poster. */
+  onPoster?: (rowKey: string, itemKey: string, file: File) => void
+  /** One field of one item of a row (a video's settings). */
+  onSetItem?: (rowKey: string, itemKey: string, field: string, value: unknown) => void
+  /** Edit opens the item's form in Structure. */
+  onEditItem?: (rowKey: string, itemKey: string) => void
   onMoveRow: (rowKey: string, to: number) => void
   onMoveItem: (fromRow: string, itemKey: string, toRow: string, index: number) => void
   onMoveItemToNewRow: (fromRow: string, itemKey: string, at: number) => void
@@ -292,7 +300,8 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     else if (drop!.kind === 'row') api.onMoveItem(d.rowKey, d.itemKey, (drop as any).rowKey, (drop as any).index)
     else api.onMoveItemToNewRow(d.rowKey, d.itemKey, (drop as any).at)
   }
-  const askFile = (rowKey: string, itemKey: string) => { fileFor.current = {rowKey, itemKey}; fileEl.current?.click() }
+  const fileKind = useRef<'image' | 'poster'>('image')
+  const askFile = (rowKey: string, itemKey: string, kind: 'image' | 'poster' = 'image') => { fileKind.current = kind; fileFor.current = {rowKey, itemKey}; fileEl.current?.click() }
 
   const face = (r: RowBox, it: RowItem, sec: any): ReactNode => {
     const item = itemOf(sec, it.key)
@@ -330,14 +339,15 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
 
   const pageStyle: CSSProperties = {position: 'absolute', left: 0, top: 0, width, height: pageH, overflow: 'hidden', background: '#fff', transform: `scale(${scale})`, transformOrigin: '0 0'}
   const shownHint = asking ?? hover
-  const barTop = pickedItem && pickedRow ? Math.max(4, pickedRow.y + padOf(pickedRow) - 48 - (pickedRow.panel !== 'none' ? 0 : 0)) : 0
+  /* above the box (never over its words); with no room above, below it */
+  const barTop = pickedItem && pickedRow ? (pickedRow.y + padOf(pickedRow) - 48 >= 0 ? pickedRow.y + padOf(pickedRow) - 48 : pickedRow.y + padOf(pickedRow) + pickedItem.h + 4) : 0
   const dropRow = drag?.drop && drag.drop.kind === 'row' ? rowOf(drag.drop.rowKey) : null
 
   const barBtn: CSSProperties = {height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: 0, borderRight: `1px solid ${GRID_BLUE}`, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', whiteSpace: 'nowrap', cursor: 'pointer'}
 
   return (
     <div ref={scroller} data-canvas style={{position: 'absolute', inset: 0, overflowX: 'hidden', overflowY: 'auto', background: '#f4f4f4'}} onPointerDown={(e) => { if (e.target === e.currentTarget && live) clearAll() }}>
-      <input ref={fileEl} data-file type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; const t = fileFor.current; e.target.value = ''; if (f && t) api?.onFile(t.rowKey, t.itemKey, f) }} />
+      <input ref={fileEl} data-file type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; const t = fileFor.current; e.target.value = ''; if (f && t) { if (fileKind.current === 'poster') api?.onPoster?.(t.rowKey, t.itemKey, f); else api?.onFile(t.rowKey, t.itemKey, f) } }} />
       <div data-page-wrap style={{position: 'relative', width: width * scale, height: pageH * scale, margin: '24px auto 96px', background: '#fff', outline: `1px solid ${INK}`}}>
         <div ref={pageEl} data-page style={pageStyle}>
           {gridOn && (
@@ -380,11 +390,11 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
             (['start', 'end'] as const).map((end) => (
               <button key={`${r.key}-${end}`} type="button" data-add-to-row={`${r.key}:${end}`} aria-label="Add to the row" onClick={() => api!.onAddToRow(r.key, end)}
                 style={{position: 'absolute', left: end === 'start' ? 4 : width - 4 - STRIP, top: r.y + padOf(r), width: STRIP, height: r.h - 2 * padOf(r), zIndex: 20, margin: 0, padding: 0, border: 0, borderRadius: 0, background: '#e6e6e6', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', cursor: 'pointer'}}>
-                <span style={{display: r.h < 160 ? 'none' : 'block', writingMode: 'vertical-rl', transform: end === 'start' ? 'rotate(180deg)' : undefined, background: BASE_BLUE, color: NAVY, padding: '8px 3px', font: '700 13px "Inter Tight", sans-serif', whiteSpace: 'nowrap'}}>Add to the row</span>
+                <Plus />
               </button>
             )))}
 
-          {live && shownHint && !drag && !asking && <div data-place-here style={{position: 'absolute', left: shownHint.x, top: shownHint.y, width: shownHint.w, height: shownHint.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${GRID_BLUE}`, pointerEvents: 'none'}}><span style={{position: 'absolute', left: 8, top: 8, background: BASE_BLUE, color: NAVY, padding: '4px 8px', font: '700 13px "Inter Tight", sans-serif'}}>Place here</span></div>}
+          {live && shownHint && !drag && !asking && <div data-place-here aria-label="Place here" style={{position: 'absolute', left: shownHint.x, top: shownHint.y, width: shownHint.w, height: shownHint.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${GRID_BLUE}`, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Plus /></div>}
           {live && asking && <div data-place-here style={{position: 'absolute', left: asking.x, top: asking.y, width: asking.w, height: asking.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${GRID_BLUE}`, pointerEvents: 'none'}} />}
           {live && asking && <Chooser x={asking.x + 12} y={asking.y + 12} onCancel={() => setAsking(null)} onChoose={(k) => { const at = asking.at; setAsking(null); api!.onPlace(at, k) }} />}
 
@@ -399,7 +409,9 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                 <button type="button" data-change-image onClick={() => askFile(pickedRow.key, pickedItem.key)} style={{position: 'absolute', left: pickedItem.x + HANDLE + 12, top: pickedRow.y + padOf(pickedRow) + pickedItem.h - 52, zIndex: 8, height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: '2px solid #fff', borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Change image</button>
               )}
               {!drag?.moved && <div data-bar onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', left: Math.max(4, Math.min(pickedItem.x, width - 420)), top: barTop, zIndex: 70, display: 'flex', alignItems: 'center', background: NAVY, height: 40, border: `2px solid ${NAVY}`, boxSizing: 'content-box'}}>
-                {pickedRow.kind === 'pictures' ? (
+                {pickedRow.kind === 'pictures' && pickedItem.kind === 'video' ? (
+                  <VideoSettings item={itemOf(secOf(pickedRow.key), pickedItem.key)} onSet={(f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v)} onPoster={() => askFile(pickedRow.key, pickedItem.key, 'poster')} onEdit={() => api!.onEditItem?.(pickedRow.key, pickedItem.key)} />
+                ) : pickedRow.kind === 'pictures' ? (
                   <>
                     <button type="button" data-bar-edge aria-pressed={pickedRow.edge} style={pickedRow.edge ? {...barBtn, background: '#fff', color: NAVY} : barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'edgeToEdge', !pickedRow.edge)}>Edge to edge</button>
                     {!pickedRow.edge && <button type="button" data-bar-snap aria-pressed={pickedRow.snap} title="Row edges on the grid's columns. A page of rows only shows it here; the site draws it once the page has loose pieces" style={pickedRow.snap ? {...barBtn, background: '#fff', color: NAVY} : barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'snap', !pickedRow.snap)}>Snap to grid</button>}

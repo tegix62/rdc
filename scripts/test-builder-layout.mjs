@@ -241,5 +241,15 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   const b = L.boxOf(next, 'pair')
   check('Snap to grid on a row of a page with a loose piece: its box takes whole columns, the loose piece stays', next && L.LATTICES.six.starts.includes(b.x) && L.LATTICES.six.ends.includes(b.x + b.w) && JSON.stringify(L.boxOf(next, 'narrow')) === JSON.stringify(L.boxOf(r.layout, 'narrow')))
 }
+// ---- Part 3: Free ----
+{
+  const secs = [row('a', [pic('a1')]), row('c', [pic('c1')])]
+  const lay = L.shufflePicked(secs, null, [{rowKey: 'c'}], 'six', 4, measure).layout
+  const lat = L.LATTICES.six
+  const snapped = L.boxOf(L.moveLoose(lay, 'c', {x: 13.4, y: 5}), 'c')
+  const free = L.boxOf(L.moveLoose(lay, 'c', {x: 13.4, y: 5}, {free: true}), 'c')
+  check('moveLoose snaps to a column line by default', lat.starts.includes(snapped.x), String(snapped.x))
+  check('moveLoose with free ignores the column lines (a whole unit)', !lat.starts.includes(free.x) && Number.isInteger(free.x), String(free.x))
+}
 console.log(failures ? `\n${failures} failed` : '\nall passed')
 process.exit(failures ? 1 : 0)

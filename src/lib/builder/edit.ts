@@ -144,3 +144,11 @@ export function moveItemToNewRow(sections: Sections, fromRow: string, itemKey: s
   const i = Math.max(0, Math.min(without.length, Math.floor(at)))
   return [...without.slice(0, i), {_type: 'mediaRowSection', _key: newKey(), items: [item]}, ...without.slice(i)]
 }
+
+/** One field of one item of a row (a video's Playback, Mute audio, Poster background, Poster): that item only, the rest as it was. */
+export function setItemField(sections: Sections, rowKey: string, itemKey: string, field: string, value: unknown): Sections {
+  const i = indexOf(sections, rowKey)
+  if (i < 0 || !isRow(sections[i])) return sections
+  if (!(sections[i].items ?? []).some((it: any) => it?._key === itemKey)) return sections
+  return sections.map((s, j) => (j === i ? {...s, items: s.items.map((it: any) => (it._key === itemKey ? {...it, [field]: value} : it))} : s))
+}

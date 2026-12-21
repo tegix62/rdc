@@ -139,13 +139,23 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
   check('Place here shows over empty space between rows: a plus, no words, still labelled', (await page.locator('[data-place-here]').count()) === 1 && (await page.locator('[data-place-here]').innerText()).trim() === '' && (await page.locator('[data-place-here] [data-plus]').count()) === 1 && (await page.locator('[data-place-here]').getAttribute('aria-label')) === 'Place here')
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
-  check('a click opens the chooser: Image, Text, the block words, Cancel', (await page.locator('[data-chooser]').count()) === 1 && (await page.locator('[data-chooser]').innerText()).replace(/\s+/g, ' ').includes('Image Text Video Mosaic Gather Stat callout Achievements Icon tray Video hero Cancel'))
+  check('a click opens the chooser: Image and Text side by side and nothing else', (await page.locator('[data-chooser]').count()) === 1 && (await page.locator('[data-chooser]').innerText()).replace(/\s+/g, ' ').trim() === 'Image Text' && (await page.locator('[data-chooser] button').count()) === 2 && await page.locator('[data-chooser] button').evaluateAll((els) => els[0].getBoundingClientRect().top === els[1].getBoundingClientRect().top))
+  await page.keyboard.press('Escape'); await settle()
+  check('Escape closes the chooser and places nothing', (await page.locator('[data-chooser]').count()) === 0 && (await tx()) === 0)
+  await page.mouse.click(b.x + 100, b.y - 20); await settle()
+  await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
+  check('a click outside the page closes it', (await page.locator('[data-chooser]').count()) === 0 && (await tx()) === 0)
+  await page.mouse.click(b.x + 100, b.y - 20); await settle()
+  await page.mouse.click(b.x + b.width - 5, b.y - 20); await settle()
+  check('a click on empty page outside it closes it and does not open another', (await page.locator('[data-chooser]').count()) === 0 && (await tx()) === 0)
+  await page.mouse.move(b.x + 100, b.y - 20); await settle()
+  await page.mouse.click(b.x + 100, b.y - 20); await settle()
   await page.locator('[data-choose="image"]').click(); await settle()
   const d = await draft()
-  check('Image: one patch, the draft made from the published copy', (await tx()) === 1 && d && d.title === 'Chateau Seven' && d.sections.length === 6 && d.sections[1]._type === 'mediaRowSection' && d.sections[1].items.length === 1)
+  check('Image: one patch, the draft made from the published copy', (await tx()) === 1 && d && d.title === 'Chateau Seven' && d.sections.length === 6 && d.sections[1]._type === 'mediaRowSection' && d.sections[1].items.length === 1, JSON.stringify([await tx(), d?.sections.map((s) => s._key)]))
   check('the published copy is untouched', await page.evaluate(() => window.__docs.cs1.sections.length === 5))
 }
-/* Text at the bottom, a block word */
+/* Text at the bottom, and Text again */
 {
   await settle()
   const last = await box(row('st'))
@@ -157,9 +167,10 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const b = await box(row('r1').locator('[data-item]'))
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
-  await page.locator('[data-choose="mosaic"]').click(); await settle()
+  await page.locator('[data-choose="text"]').click(); await settle()
   d = await draft()
-  check('a block word: that block, one more patch', (await tx()) === 3 && d.sections.length === 8 && d.sections.some((s) => s._type === 'gridSection'))
+  check('Text between rows: a text section there, one more patch', (await tx()) === 3 && d.sections.length === 8 && d.sections.filter((s) => s._type === 'textSection').length === 3)
+  await page.locator('[data-page-wrap]').click({position: {x: 5, y: 5}}); await settle()
 }
 /* Add to the row; the fifth is refused */
 {

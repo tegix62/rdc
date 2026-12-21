@@ -70,6 +70,18 @@ Never lattice, Rail, stretch or break on screen (stretch and break are words for
 - Every built page of the site is identical to the build before part 1, apart from hashed file names. The goldens
   pass unchanged.
 
+## Decided after part 1 (Chris, 21 Dec)
+
+- **The grid drawn is the real grid.** Six, Gerstner and Tufte are drawn from `src/lib/layout/lattices.ts` with their
+  gutters, over the imagery measure, and the baseline is the site's text baseline. Part 1 drew the mockup's stand-in
+  (twelve equal columns, an 8px baseline); a follow-up fixes it.
+- **Rows are centered, as the site does today.** Snapping is optional: a row may be set to snap to the grid (its
+  edges on column lines, the gaps between its pictures in gutters, the media row rules still deciding its height).
+  Off by default, so no live page moves. Part 2 builds it.
+- **Full bleed** is still open: Edge to edge is capped by the plate height today, so a 3:2 at full bleed is about two
+  thirds of the screen wide. Options put to Chris: always fill the width (recommended), fill and crop to one screen, or
+  keep as is.
+
 ## Built (part 1, 21 Dec)
 
 Pages is in the top bar after Structure: `studio/tools/PagesTool.tsx` and `studio/tools/pages/` (list, tray, canvas, chooser,

@@ -245,7 +245,8 @@ export default defineType({
       description:
         'The row of case studies right under the homepage heading, above the mosaic. ' +
         'Pick 3 to 5 and drag to reorder. Each shows its Main Project Image. Empty, there is no row.',
-      of: [{type: 'reference', to: [{type: 'caseStudy'}]}],
+      // Only the projects themselves, not their pieces: the list is short, so it can be browsed as well as searched.
+      of: [{type: 'reference', to: [{type: 'caseStudy'}], options: {filter: 'pageType == "Case Study"'}}],
       validation: (Rule) => Rule.max(5).warning('Past 5 the row gets too small to read.'),
     }),
     defineField({

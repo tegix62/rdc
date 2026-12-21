@@ -184,5 +184,5 @@ Computer / Phone, and Zoom in with Computer; the row of tools at the bottom), `P
   because it is the same list of sections.
 - **Posts on a phone:** Phone stacks the post's boxes in reading order (tap picks, two taps type, Edit, Change image, video
   settings and Remove in the row); Computer is the post at the phone's width. No dragging of boxes on a phone yet.
-- **Not matched:** equal slots on Phone are drawn as an ordinary row; the grid is not drawn behind a post on Phone; the keyboard
+- **Not matched:** the grid is not drawn behind a post on Phone; the keyboard
   handling is written from the visual viewport and not tried on a real phone.

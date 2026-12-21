@@ -137,7 +137,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 {
   const b = await box(row('r1').locator('[data-item]'))
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
-  check('Place here shows over empty space between rows', (await page.locator('[data-place-here]').count()) === 1 && (await page.locator('[data-place-here]').innerText()).includes('Place here'))
+  check('Place here shows over empty space between rows: a plus, no words, still labelled', (await page.locator('[data-place-here]').count()) === 1 && (await page.locator('[data-place-here]').innerText()).trim() === '' && (await page.locator('[data-place-here] [data-plus]').count()) === 1 && (await page.locator('[data-place-here]').getAttribute('aria-label')) === 'Place here')
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
   check('a click opens the chooser: Image, Text, the block words, Cancel', (await page.locator('[data-chooser]').count()) === 1 && (await page.locator('[data-chooser]').innerText()).replace(/\s+/g, ' ').includes('Image Text Video Mosaic Gather Stat callout Achievements Icon tray Video hero Cancel'))
   await page.locator('[data-choose="image"]').click(); await settle()
@@ -165,6 +165,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 {
   check('no Add to the row on a row with 4', (await page.locator('[data-add-to-row^="r4:"]').count()) === 0)
   check('Add to the row on a row with room', (await page.locator('[data-add-to-row="r1:end"]').count()) === 1)
+  check('the strips show a plus, not words, and keep their label', (await page.locator('[data-add-to-row="r1:end"]').innerText()).trim() === '' && (await page.locator('[data-add-to-row="r1:end"] [data-plus]').count()) === 1 && (await page.locator('[data-add-to-row="r1:end"]').getAttribute('aria-label')) === 'Add to the row' && await page.locator('[data-add-to-row="r1:end"] [data-plus]').evaluate((e) => { const b = e.getBoundingClientRect(); return b.width === 16 && b.height === 16 && [...e.children].every((c) => getComputedStyle(c).backgroundColor === 'rgb(0, 40, 133)') }))
   const before = await tx()
   await page.locator('[data-add-to-row="r1:end"]').click(); await settle()
   const d = await draft()
@@ -658,6 +659,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const nBoxes = S.parseLayout(before.layoutSpec).boxes.length
     const tt = await tx()
     await page.locator('[data-add-zone]').click(); await settle(100)
+    check('the zone under a post is a plus, no words, labelled Place here', (await page.locator('[data-add-zone]').innerText()).trim() === '' && (await page.locator('[data-add-zone] [data-plus]').count()) === 1 && (await page.locator('[data-add-zone]').getAttribute('aria-label')) === 'Place here')
     check('Place here under the post offers Image and Text and nothing else of the kind', (await page.locator('[data-chooser]').count()) === 1 && (await page.locator('[data-choose="image"]').count()) === 1 && (await page.locator('[data-choose="text"]').count()) === 1 && (await page.locator('[data-choose="mosaic"]').count()) === 0)
     await page.locator('[data-choose="image"]').click(); await settle(300)
     const added = await pdr()

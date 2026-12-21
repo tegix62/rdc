@@ -19,6 +19,7 @@ import {LATTICES} from '../../../src/lib/layout/lattices'
 import type {Layout} from '../../../src/lib/layout/types'
 import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
 import {Chooser} from './Chooser'
+import {Plus} from './Plus'
 import {measureBaseline} from '../../../src/lib/layout/postBaseline'
 import {baselinePhase, BASELINE_STEP, columnLines, TEXT_HEAD} from './gridLines'
 export type {GridId} from './gridLines'
@@ -380,11 +381,11 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
             (['start', 'end'] as const).map((end) => (
               <button key={`${r.key}-${end}`} type="button" data-add-to-row={`${r.key}:${end}`} aria-label="Add to the row" onClick={() => api!.onAddToRow(r.key, end)}
                 style={{position: 'absolute', left: end === 'start' ? 4 : width - 4 - STRIP, top: r.y + padOf(r), width: STRIP, height: r.h - 2 * padOf(r), zIndex: 20, margin: 0, padding: 0, border: 0, borderRadius: 0, background: '#e6e6e6', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', cursor: 'pointer'}}>
-                <span style={{display: r.h < 160 ? 'none' : 'block', writingMode: 'vertical-rl', transform: end === 'start' ? 'rotate(180deg)' : undefined, background: BASE_BLUE, color: NAVY, padding: '8px 3px', font: '700 13px "Inter Tight", sans-serif', whiteSpace: 'nowrap'}}>Add to the row</span>
+                <Plus />
               </button>
             )))}
 
-          {live && shownHint && !drag && !asking && <div data-place-here style={{position: 'absolute', left: shownHint.x, top: shownHint.y, width: shownHint.w, height: shownHint.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${GRID_BLUE}`, pointerEvents: 'none'}}><span style={{position: 'absolute', left: 8, top: 8, background: BASE_BLUE, color: NAVY, padding: '4px 8px', font: '700 13px "Inter Tight", sans-serif'}}>Place here</span></div>}
+          {live && shownHint && !drag && !asking && <div data-place-here aria-label="Place here" style={{position: 'absolute', left: shownHint.x, top: shownHint.y, width: shownHint.w, height: shownHint.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${GRID_BLUE}`, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Plus /></div>}
           {live && asking && <div data-place-here style={{position: 'absolute', left: asking.x, top: asking.y, width: asking.w, height: asking.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${GRID_BLUE}`, pointerEvents: 'none'}} />}
           {live && asking && <Chooser x={asking.x + 12} y={asking.y + 12} onCancel={() => setAsking(null)} onChoose={(k) => { const at = asking.at; setAsking(null); api!.onPlace(at, k) }} />}
 

@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The builder, settings on the piece</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;700&family=Inter+Tight:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:'Gothic A1',sans-serif;cursor:pointer}
+input,textarea{font-family:'Gothic A1',sans-serif}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;overflow:hidden;background:#fff;font-family:'Gothic A1',sans-serif;color:#1a1a1a;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;height:48px;flex:0 0 48px;border-bottom:1px solid #1a1a1a;box-sizing:border-box;background:#fff">
+    <span style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:16px;padding:0 24px 0 16px;white-space:nowrap">Rumeau Design Co</span>
+    <sc-for list="{{ tools }}" as="t" hint-placeholder-count="4"><span style="{{ t.style }}">{{ t.label }}</span></sc-for>
+  </div>
+
+  <div style="display:flex;flex:1 1 0;min-height:0">
+    <div style="width:240px;flex:0 0 240px;box-sizing:border-box;border-right:1px solid #1a1a1a;background:#fff;overflow:hidden">
+      <sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+        <div style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:13px;color:#002885;padding:16px 16px 6px">{{ g.name }}</div>
+        <sc-for list="{{ g.entries }}" as="e" hint-placeholder-count="2">
+          <button type="button" onPointerEnter="{{ e.enter }}" onPointerLeave="{{ e.leave }}" onPointerUp="{{ e.drop }}" style="{{ e.style }}">{{ e.label }}</button>
+        </sc-for>
+      </sc-for>
+    </div>
+
+    <div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:8px;height:56px;flex:0 0 56px;padding:0 16px;box-sizing:border-box;border-bottom:1px solid #1a1a1a;background:#fff">
+        <button type="button" onClick="{{ shuffle }}" style="{{ shuffleStyle }}">Shuffle</button>
+        <div style="width:1px;height:32px;background:#1a1a1a"></div>
+        <sc-for list="{{ gridBtns }}" as="g" hint-placeholder-count="3"><button type="button" aria-pressed="{{ g.on }}" onClick="{{ g.pick }}" style="{{ g.style }}">{{ g.label }}</button></sc-for>
+        <button type="button" aria-pressed="{{ free }}" onClick="{{ toggleFree }}" style="{{ freeStyle }}">Free</button>
+        <div style="flex:1 1 0"></div>
+        <sc-if value="{{ altOn }}" hint-placeholder-val="{{ false }}">
+          <label for="alt" style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:14px;color:#002885">Alt text</label>
+          <input id="alt" type="text" value="{{ altText }}" onInput="{{ setAlt }}" onChange="{{ setAlt }}" style="{{ fieldStyle }};width:200px">
+          <label for="lnk" style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:14px;color:#002885">Links to</label>
+          <input id="lnk" type="text" value="{{ linkText }}" onInput="{{ setLink }}" onChange="{{ setLink }}" style="{{ fieldStyle }};width:180px">
+          <div style="width:1px;height:32px;background:#1a1a1a"></div>
+        </sc-if>
+        <button type="button" onClick="{{ undo }}" style="{{ btnStyle }}">Undo</button>
+        <button type="button" onClick="{{ redo }}" style="{{ btnStyle }}">Redo</button>
+        <button type="button" style="{{ primaryStyle }}">Publish</button>
+      </div>
+
+      <div style="position:relative;flex:1 1 0;min-height:0;overflow:hidden">
+        <div onClick="{{ clearAll }}" onPointerUp="{{ marginUp }}" style="position:absolute;left:0;top:0;right:0;bottom:0;overflow-x:hidden;overflow-y:auto;background:#f4f4f4">
+          <div style="{{ wrapStyle }}">
+            <sc-if value="{{ gridOn }}" hint-placeholder-val="{{ true }}">
+              <div style="{{ baseStyle }}"></div>
+              <sc-for list="{{ cols }}" as="c" hint-placeholder-count="7"><div style="{{ c.style }}"></div></sc-for>
+            </sc-if>
+            <sc-for list="{{ bands }}" as="b" hint-placeholder-count="2"><div style="{{ b.style }}"></div></sc-for>
+            <div onClick="{{ clearAll }}" style="{{ bgStyle }}"></div>
+
+            <button type="button" onClick="{{ openSettings }}" style="{{ titleStyle }}">{{ title }}</button>
+            <sc-if value="{{ settings }}" hint-placeholder-val="{{ false }}">
+              <div style="{{ settingsStyle }}">
+                <label for="ps-title" style="{{ labelStyle }}">Title</label>
+                <input id="ps-title" type="text" value="{{ title }}" onInput="{{ setTitle }}" onChange="{{ setTitle }}" style="{{ fieldStyle }}">
+                <label for="ps-addr" style="{{ labelStyle }};margin-top:10px">Address</label>
+                <input id="ps-addr" type="text" value="{{ addr }}" onInput="{{ setAddr }}" onChange="{{ setAddr }}" style="{{ fieldStyle }}">
+                <label for="ps-desc" style="{{ labelStyle }};margin-top:10px">Description</label>
+                <textarea id="ps-desc" value="{{ desc }}" onInput="{{ setDesc }}" onChange="{{ setDesc }}" style="{{ fieldStyle }};height:96px;padding:8px 10px;resize:none"></textarea>
+              </div>
+            </sc-if>
+
+            <sc-for list="{{ pics }}" as="p" hint-placeholder-count="8">
+              <div style="{{ p.wrap }}">
+                <button type="button" aria-label="{{ p.aria }}" onPointerDown="{{ p.down }}" onPointerMove="{{ p.move }}" onPointerUp="{{ p.up }}" onDoubleClick="{{ p.dbl }}" style="{{ p.face }}">
+                  <span style="{{ p.inner }}"><span style="{{ p.subj }}"></span></span>
+                  <sc-if value="{{ p.hasPad }}" hint-placeholder-val="{{ false }}"><span style="{{ p.pad }}"></span></sc-if>
+                </button>
+              </div>
+            </sc-for>
+
+            <sc-for list="{{ texts }}" as="t" hint-placeholder-count="2">
+              <div style="{{ t.wrap }}">
+                <button type="button" aria-label="Text" onPointerDown="{{ t.down }}" onPointerUp="{{ t.up }}" onDoubleClick="{{ t.dbl }}" style="{{ t.face }}">
+                  <span style="{{ t.style }}"><span style="{{ t.selStyle }}">{{ t.copyA }}</span>{{ t.copyB }}</span>
+                </button>
+                <sc-if value="{{ t.editing }}" hint-placeholder-val="{{ false }}">
+                  <textarea aria-label="The words" autoFocus="{{ true }}" defaultValue="{{ t.copy }}" onBlur="{{ t.save }}" style="{{ t.taStyle }}"></textarea>
+                </sc-if>
+              </div>
+            </sc-for>
+
+            <sc-for list="{{ caps }}" as="c" hint-placeholder-count="4">
+              <sc-if value="{{ c.zone }}" hint-placeholder-val="{{ true }}"><button type="button" aria-label="Caption" onClick="{{ c.open }}" style="{{ c.style }}"></button></sc-if>
+              <sc-if value="{{ c.shown }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ c.open }}" style="{{ c.style }}">{{ c.text }}</button></sc-if>
+              <sc-if value="{{ c.editing }}" hint-placeholder-val="{{ false }}"><textarea aria-label="Caption" autoFocus="{{ true }}" defaultValue="{{ c.text }}" onBlur="{{ c.save }}" style="{{ c.style }}"></textarea></sc-if>
+            </sc-for>
+
+            <sc-for list="{{ marks }}" as="m" hint-placeholder-count="3">
+              <button type="button" aria-label="{{ m.aria }}" onClick="{{ m.go }}" style="{{ m.style }}">
+                <sc-if value="{{ m.isPlay }}" hint-placeholder-val="{{ true }}"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M7 4 L20 12 L7 20 Z" fill="{{ m.fill }}" stroke="{{ m.ink }}" stroke-width="2"></path></svg></sc-if>
+                <sc-if value="{{ m.isLoop }}" hint-placeholder-val="{{ false }}"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M4 12 H18 M13 7 L18 12 L13 17" fill="none" stroke="{{ m.ink }}" stroke-width="2"></path></svg></sc-if>
+                <sc-if value="{{ m.isSpeaker }}" hint-placeholder-val="{{ false }}"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z" fill="none" stroke="#1a1a1a" stroke-width="2"></path><path d="{{ m.waves }}" fill="none" stroke="#1a1a1a" stroke-width="2"></path></svg></sc-if>
+              </button>
+            </sc-for>
+
+            <sc-for list="{{ squares }}" as="q" hint-placeholder-count="2"><button type="button" aria-label="{{ q.aria }}" onClick="{{ q.go }}" style="{{ q.style }}"></button></sc-for>
+            <sc-for list="{{ tags }}" as="g" hint-placeholder-count="1"><div style="{{ g.style }}">{{ g.label }}</div></sc-for>
+
+            <sc-if value="{{ selOn }}" hint-placeholder-val="{{ false }}">
+              <div style="{{ selBarStyle }}">
+                <sc-for list="{{ selBtns }}" as="b" hint-placeholder-count="6"><button type="button" aria-pressed="{{ b.on }}" onClick="{{ b.go }}" style="{{ b.style }}">{{ b.label }}</button></sc-for>
+              </div>
+            </sc-if>
+
+            <sc-for list="{{ handles }}" as="h" hint-placeholder-count="3">
+              <div aria-label="{{ h.aria }}" onPointerDown="{{ h.down }}" onPointerMove="{{ h.move }}" onPointerUp="{{ h.up }}" onPointerCancel="{{ h.up }}" style="{{ h.style }}"><div style="{{ h.grip }}"></div></div>
+            </sc-for>
+            <sc-if value="{{ previewOn }}" hint-placeholder-val="{{ false }}"><div style="{{ previewStyle }}"></div></sc-if>
+            <sc-if value="{{ labelOn }}" hint-placeholder-val="{{ false }}"><div style="{{ labelStyle2 }}">{{ labelText }}</div></sc-if>
+
+            <sc-for list="{{ pluses }}" as="s" hint-placeholder-count="8">
+              <button type="button" aria-label="{{ s.aria }}" onClick="{{ s.add }}" style="{{ s.style }}">
+                <span style="position:absolute;left:50%;top:50%;width:16px;height:2px;margin:-1px 0 0 -8px;background:#002885"></span><span style="position:absolute;left:50%;top:50%;width:2px;height:16px;margin:-8px 0 0 -1px;background:#002885"></span>
+              </button>
+            </sc-for>
+            <sc-if value="{{ asking }}" hint-placeholder-val="{{ false }}">
+              <div style="{{ chooserStyle }}">
+                <button type="button" onClick="{{ pickImage }}" style="{{ bigStyle }}">Image</button>
+                <button type="button" onClick="{{ pickText }}" style="{{ bigStyle }}">Text</button>
+              </div>
+            </sc-if>
+          </div>
+        </div>
+
+        <div style="position:absolute;left:16px;bottom:16px;z-index:60;display:flex;align-items:flex-end;gap:8px;background:#fff;border:2px solid #002885;padding:6px 8px;box-sizing:border-box">
+          <span style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:14px;color:#002885;padding:0 4px 4px">Deal</span>
+          <sc-for list="{{ hist }}" as="h" hint-placeholder-count="3">
+            <button type="button" aria-label="{{ h.aria }}" aria-pressed="{{ h.on }}" onClick="{{ h.pick }}" style="{{ h.style }}">
+              <span style="{{ h.boxStyle }}"><sc-for list="{{ h.minis }}" as="m" hint-placeholder-count="10"><span style="{{ m.style }}"></span></sc-for></span>
+              <span style="{{ h.numStyle }}">{{ h.num }}</span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:8px;height:48px;flex:0 0 48px;padding:0 16px;box-sizing:border-box;border-top:1px solid #1a1a1a;background:#e6e6e6">
+        <span style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:13px;color:#002885;padding-right:8px">Board</span>
+        <button type="button" onClick="{{ dropFiles }}" style="{{ btnStyle }}">Drop two files here</button>
+        <button type="button" onClick="{{ pasteLink }}" style="{{ btnStyle }}">Paste a link</button>
+        <span style="font-size:14px;color:#1a1a1a">Pinch zooms out. Delete removes the picked piece; here, drag it off the page onto the grey</span>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  base() {
+    const P = {};
+    const img = (id, ar, fill) => { P[id] = { id, t: 'img', ar, fill, alt: '', link: '', cap: null, ed: false, crop: { x: 0, y: 0 }, whole: false }; };
+    const txt = (id, copy) => { P[id] = { id, t: 'text', copy, fmt: { h: 0, b: 0, i: 0, bul: 0, lnk: 0 }, note: null }; };
+    txt('t1', 'Two or three paragraphs about the project sit here, set in one column on the baseline of the grid and kept short enough to read in a glance');
+    txt('t2', 'A second paragraph follows beside the first, with the same margins and the same line height, so the two read as one block');
+    img('p1', 0.8, 0); img('p2', 0.8, 1); img('p3', 1.5, 2); img('p5', 0.8, 0); img('p6', 16 / 9, 1);
+    P.v1 = { id: 'v1', t: 'vid', ar: 16 / 9, fill: 1, alt: '', link: '', cap: null, ed: false, play: 0, muted: false, pbg: 0, poster: 0 };
+    const R = (id, items, o) => ({ id, items, edge: 0, panel: 0, shape: null, arr: 'row', ...o });
+    return { pieces: P, n: 1, rows: [R('r1', ['t1', 't2']), R('r2', ['p1', 'p2']), R('r3', ['p3']), R('r4', ['v1']), R('r5', ['p5']), R('r6', ['p6'])] };
+  }
+  renderVals() {
+    const st = this.state || {};
+    const PW = 1040, M = 944, GAP = 24, CAPH = 28, TOP = 168, C = PW / 12;
+    const SH = [[2, 'Wide 2:1'], [1.5, 'Landscape 3:2'], [1.25, '5:4'], [1, 'Square'], [0.8, '4:5'], [2 / 3, '2:3']];
+    const PAL = ['#002885', '#1a1a1a', '#c3cde8', '#e6e6e6'], SUBJ = ['#c3cde8', '#e6e6e6', '#002885', '#8fa5e6'];
+    const doc = st.doc ?? this.base();
+    const deals = st.deals ?? [this.base()], cur = st.cur ?? 0;
+    const pick = doc.pieces[st.pick] ? st.pick : null;
+    const grid = st.grid ?? 'six', gridOn = st.gridOn ?? true, free = st.free ?? false;
+    const title = st.title ?? 'Chateau Seven', addr = st.addr ?? '/work/chateau-seven', desc = st.desc ?? '';
+    const drag = st.drag ?? null, ask = st.ask ?? null;
+    const past = st.past ?? [], future = st.future ?? [];
+    const commit = (next, extra) => this.setState({ doc: next, past: past.concat([doc]).slice(-60), future: [], ...(extra || {}) });
+    const setP = (id, patch, extra) => commit({ ...doc, pieces: { ...doc.pieces, [id]: { ...doc.pieces[id], ...patch } } }, extra);
+    const setRow = (rid, patch, extra) => commit({ ...doc, rows: doc.rows.map((r) => (r.id === rid ? { ...r, ...patch } : r)) }, extra);
+    const clear = { pick: null, edit: null, capEd: null, ask: null, settings: false, drag: null };
+    const textH = (p, w) => { const per = Math.max(2, Math.floor(w / 9)); let l = 0; (p.copy || '').split('\n').forEach((par) => { let cur2 = 0, k = 1; par.split(' ').forEach((wd) => { if (cur2 === 0) cur2 = wd.length; else if (cur2 + 1 + wd.length <= per) cur2 += 1 + wd.length; else { k++; cur2 = wd.length; } }); l += k; }); const f = p.fmt || {}; return l * (f.h === 1 ? 48 : f.h === 2 ? 32 : 28); };
+    const nearest = (ratio) => SH.reduce((a, s) => (Math.abs(Math.log(s[0] / ratio)) < Math.abs(Math.log(a[0] / ratio)) ? s : a), SH[0]);
+
+    // The media row rules, plus the four ways a row's pictures can be dealt.
+    const layRow = (d, row, y, shapeOv) => {
+      const ps = row.items.map((i) => d.pieces[i]), n = ps.length, edge = !!row.edge, meas = edge ? PW : M, gap = edge ? 0 : GAP;
+      const shape = shapeOv !== undefined ? shapeOv : row.shape;
+      let rects = [], w = meas, h;
+      if (ps.every((p) => p.t === 'text')) {
+        const cw = Math.floor((meas - gap * (n - 1)) / n);
+        h = Math.max(...ps.map((p) => textH(p, cw)));
+        rects = ps.map((p, i) => ({ id: p.id, x: i * (cw + gap), y: 0, w: cw, h }));
+      } else if (row.arr === 'grid' && n > 1) {
+        const cols = n === 3 ? 3 : 2, cw = Math.floor((meas - gap * (cols - 1)) / cols), ch = Math.round(cw / (shape || 1.25)), nr = Math.ceil(n / cols);
+        rects = ps.map((p, i) => ({ id: p.id, x: (i % cols) * (cw + gap), y: Math.floor(i / cols) * (ch + gap), w: cw, h: ch }));
+        h = nr * ch + (nr - 1) * gap;
+      } else if ((row.arr === 'cluster' || row.arr === 'gather') && n > 1) {
+        const big = row.arr === 'gather' ? 0.66 : 0.58, w0 = Math.round(meas * big), h0 = Math.round(w0 / ps[0].ar), w1 = meas - w0 - gap;
+        const rest = ps.slice(1).map((p) => Math.round(w1 / (shape || p.ar)));
+        const sum = rest.reduce((a, b) => a + b, 0) + gap * (n - 2);
+        h = Math.max(h0, sum);
+        const left = row.arr === 'cluster';
+        rects = [{ id: ps[0].id, x: left ? w1 + gap : 0, y: left ? h - h0 : 0, w: w0, h: h0 }];
+        let yy = 0;
+        ps.slice(1).forEach((p, i) => { rects.push({ id: p.id, x: left ? 0 : w0 + gap, y: yy, w: w1, h: rest[i] }); yy += rest[i] + gap; });
+      } else if (shape) {
+        const cw = Math.floor((meas - gap * (n - 1)) / n), ch = Math.round(cw / shape);
+        rects = ps.map((p, i) => ({ id: p.id, x: i * (cw + gap), y: 0, w: cw, h: ch }));
+        h = ch;
+      } else {
+        const sum = ps.reduce((a, p) => a + p.ar, 0);
+        h = Math.floor(Math.min((meas - gap * (n - 1)) / sum, n === 1 ? 560 : 440));
+        let x = 0;
+        rects = ps.map((p) => { const r = { id: p.id, x, y: 0, w: Math.round(p.ar * h), h }; x += r.w + gap; return r; });
+        w = x - gap;
+      }
+      const x0 = Math.round((PW - w) / 2), pad = row.panel ? 32 : 0;
+      return { row, y, pad, h, w, left: x0, right: x0 + w, end: y + h + 2 * pad + CAPH, rects: rects.map((r) => ({ ...r, x: r.x + x0, y: r.y + y + pad })) };
+    };
+    const flow = (ov) => { let y = TOP; return doc.rows.map((r) => { const l = layRow(doc, r, y, ov && ov.rowId === r.id ? ov.shape : undefined); y = l.end + 48; return l; }); };
+    const rl = flow(drag && drag.k === 'shape' ? drag : null);
+    const rect = {}, rowOfId = {};
+    rl.forEach((r) => r.rects.forEach((q) => { rect[q.id] = q; rowOfId[q.id] = r; }));
+    const ph = Math.max(900, rl.length ? rl[rl.length - 1].end : 0) + 160;
+    const pRow = pick ? rowOfId[pick] : null;
+
+    // Pictures and videos.
+    const pics = [], caps = [], marks = [], squares = [], tags = [], handles = [], bands = [], pluses = [];
+    const PLAYN = ['Click to play', 'Poster with play button', 'Autoplay'];
+    rl.forEach((r) => {
+      if (r.row.panel) bands.push({ style: 'position:absolute;left:0;top:' + r.y + 'px;width:' + PW + 'px;height:' + (r.end - CAPH - r.y) + 'px;z-index:1;background:' + (r.row.panel === 2 ? '#1a1a1a' : '#f4f4f4') });
+    });
+    Object.keys(rect).forEach((id) => {
+      const p = doc.pieces[id], q = rect[id], r = rowOfId[id];
+      if (p.t === 'text') return;
+      const on = pick === id, slots = !!(r.row.shape || (drag && drag.k === 'shape' && drag.rowId === r.row.id && drag.shape)) || r.row.arr !== 'row';
+      const vid = p.t === 'vid';
+      const poster = vid && p.play === 1;
+      const bgc = poster && p.pbg ? (p.pbg === 1 ? '#1a1a1a' : '#ffffff') : null;
+      const pw = bgc ? Math.round(q.w * 0.7) : q.w, phh = bgc ? Math.round(q.h * 0.7) : q.h;
+      const ratio = vid ? 16 / 9 : p.ar;
+      let iw, ih, ix, iy;
+      if (p.whole && !vid) { if (ratio >= q.w / q.h) { iw = q.w; ih = Math.round(q.w / ratio); } else { ih = q.h; iw = Math.round(q.h * ratio); } ix = Math.round((q.w - iw) / 2); iy = Math.round((q.h - ih) / 2); }
+      else {
+        if (ratio >= pw / phh) { ih = phh; iw = Math.round(phh * ratio); } else { iw = pw; ih = Math.round(pw / ratio); }
+        const cr = p.crop || { x: 0, y: 0 };
+        ix = Math.round(-(iw - pw) / 2 - cr.x * (iw - pw) / 2) + Math.round((q.w - pw) / 2);
+        iy = Math.round(-(ih - phh) / 2 - cr.y * (ih - phh) / 2) + Math.round((q.h - phh) / 2);
+        if (bgc) { ix = Math.round((q.w - iw) / 2); iy = Math.round((q.h - ih) / 2); }
+      }
+      const fillc = vid ? (p.poster ? '#c3cde8' : PAL[p.fill]) : PAL[p.fill % 4];
+      const lit = fillc === '#002885' || fillc === '#1a1a1a';
+      pics.push({
+        aria: vid ? 'Video' : 'Image', hasPad: false, pad: '',
+        wrap: 'position:absolute;left:' + q.x + 'px;top:' + q.y + 'px;width:' + q.w + 'px;height:' + q.h + 'px;z-index:' + (on ? 6 : 4),
+        face: 'position:absolute;left:0;top:0;width:100%;height:100%;padding:0;margin:0;border:0;overflow:hidden;background:' + (bgc || (p.whole ? '#e6e6e6' : fillc)) + ';outline:' + (on ? '3px solid #002885' : (drag && drag.id === id ? '3px solid #8fa5e6' : '0')) + ';outline-offset:3px;cursor:' + (on && slots ? 'move' : 'pointer'),
+        inner: 'position:absolute;left:' + ix + 'px;top:' + iy + 'px;width:' + iw + 'px;height:' + ih + 'px;background:' + fillc + ';overflow:hidden',
+        subj: 'position:absolute;left:58%;top:30%;width:' + Math.round(Math.min(iw, ih) * 0.3) + 'px;height:' + Math.round(Math.min(iw, ih) * 0.3) + 'px;background:' + (lit ? SUBJ[(p.fill + 1) % 4] : '#002885'),
+        down: (e) => {
+          if (e.currentTarget.setPointerCapture && on && slots) { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* none */ } }
+          this._d = { id, sx: e.clientX, sy: e.clientY, moved: false, crop: { ...(p.crop || { x: 0, y: 0 }) }, w: q.w, h: q.h, iw, ih, pw, phh };
+        },
+        move: (e) => {
+          const d = this._d;
+          if (!d || d.id !== id) return;
+          const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+          if (!d.moved && Math.hypot(dx, dy) < 6) return;
+          d.moved = true;
+          if (on && slots && !vid) {
+            const mx = Math.max(1, d.iw - d.pw), my = Math.max(1, d.ih - d.phh);
+            const nx = Math.max(-1, Math.min(1, d.crop.x - (dx * 2) / mx)), ny = Math.max(-1, Math.min(1, d.crop.y - (dy * 2) / my));
+            this.setState({ doc: { ...doc, pieces: { ...doc.pieces, [id]: { ...p, crop: { x: nx, y: ny } } } } });
+          } else if ((this.state || {}).drag == null) this.setState({ drag: { k: 'carry', id } });
+        },
+        up: (e) => {
+          const d = this._d;
+          this._d = null;
+          if (!d || d.id !== id) return;
+          if (!d.moved) { this.setState({ ...clear, pick: id }); return; }
+          if (on && slots && !vid) { const before = { ...doc, pieces: { ...doc.pieces, [id]: { ...p, crop: d.crop } } }; this.setState({ past: past.concat([before]).slice(-60), future: [], drag: null }); return; }
+          this.setState({ drag: null });
+        },
+        dbl: () => { if (!vid && slots) setP(id, { whole: !p.whole, crop: { x: 0, y: 0 } }); },
+      });
+      // caption zone under the picture
+      const cy = q.y + q.h + (r.pad ? r.pad : 0) + 2;
+      const capText = p.cap, capEd = st.capEd === id;
+      caps.push({ zone: capText === null && !capEd, shown: capText !== null && !capEd && capText !== '', editing: capEd, text: capText || '',
+        style: capEd ? 'position:absolute;left:' + q.x + 'px;top:' + cy + 'px;width:' + q.w + 'px;height:26px;z-index:30;box-sizing:border-box;border:0;outline:2px solid #002885;padding:2px 4px;font-size:14px;line-height:20px;resize:none;background:#fff;color:#1a1a1a' : 'position:absolute;left:' + q.x + 'px;top:' + cy + 'px;width:' + q.w + 'px;height:26px;z-index:8;box-sizing:border-box;border:0;padding:' + (capText === null ? 0 : '2px 4px') + ';text-align:left;background:' + (capText === null && pRow === r ? '#c3cde8' : 'none') + ';font-size:14px;line-height:20px;color:#1a1a1a;cursor:text;overflow:hidden',
+        open: () => this.setState({ capEd: id, pick: id, edit: null, ask: null }),
+        save: (e) => { const v = e.target.value.trim(); setP(id, { cap: v === '' ? null : v }, { capEd: null }); } });
+      if (vid) {
+        const cx = q.x + Math.round(q.w / 2), cyy = q.y + Math.round(q.h / 2);
+        const step = () => setP(id, { play: (p.play + 1) % 3 });
+        if (p.play === 0) marks.push({ aria: PLAYN[0], isPlay: true, isLoop: false, isSpeaker: false, fill: '#ffffff', ink: '#ffffff', waves: '', go: step, style: 'position:absolute;z-index:9;left:' + (cx - 40) + 'px;top:' + (cyy - 40) + 'px;width:80px;height:80px;background:#002885;border:0;padding:0;display:flex;align-items:center;justify-content:center' });
+        if (p.play === 1) marks.push({ aria: PLAYN[1], isPlay: true, isLoop: false, isSpeaker: false, fill: '#ffffff', ink: '#ffffff', waves: '', go: step, style: 'position:absolute;z-index:9;left:' + (q.x + q.w - 60) + 'px;top:' + (q.y + q.h - 60) + 'px;width:48px;height:48px;background:#002885;border:0;padding:0;display:flex;align-items:center;justify-content:center' });
+        if (p.play === 2) marks.push({ aria: PLAYN[2], isPlay: false, isLoop: true, isSpeaker: false, fill: '', ink: '#ffffff', waves: '', go: step, style: 'position:absolute;z-index:9;left:' + (q.x + q.w - 60) + 'px;top:' + (q.y + q.h - 60) + 'px;width:48px;height:48px;background:#002885;border:0;padding:0;display:flex;align-items:center;justify-content:center' });
+        marks.push({ aria: 'Mute audio', isPlay: false, isLoop: false, isSpeaker: true, fill: '', ink: '', waves: p.muted ? 'M3 21 L21 3' : 'M16 9 Q19 12 16 15 M18 6 Q23 12 18 18', go: () => setP(id, { muted: !p.muted }), style: 'position:absolute;z-index:9;left:' + (q.x + 12) + 'px;top:' + (q.y + q.h - 60) + 'px;width:48px;height:48px;background:#ffffff;border:0;padding:0;display:flex;align-items:center;justify-content:center' });
+        if (on) {
+          if (p.play === 1) squares.push({ aria: 'Poster background', go: () => setP(id, { pbg: (p.pbg + 1) % 3 }), style: 'position:absolute;z-index:12;left:' + (q.x - 40) + 'px;top:' + (q.y + 56) + 'px;width:32px;height:32px;box-sizing:border-box;border:2px solid #002885;cursor:pointer;background:' + ['#ffffff', '#1a1a1a', '#ffffff'][p.pbg] + (p.pbg === 2 ? ';outline:2px solid #1a1a1a;outline-offset:-6px' : '') });
+        }
+      }
+      if (p.link) tags.push({ label: p.link, style: 'position:absolute;z-index:11;left:' + (q.x + q.w - 8) + 'px;top:' + (q.y + 8) + 'px;transform:translateX(-100%);background:#002885;color:#fff;font-family:\'Inter Tight\',sans-serif;font-weight:700;font-size:13px;padding:6px 10px;white-space:nowrap' });
+    });
+
+    // Words.
+    const texts = [];
+    const FMT = [['Heading', 'h', 1], ['Small heading', 'h', 2], ['Bullets', 'bul', 1], ['Bold', 'b', 1], ['Italic', 'i', 1], ['Link', 'lnk', 1]];
+    let selBarStyle = '', selBtns = [];
+    Object.keys(rect).forEach((id) => {
+      const p = doc.pieces[id], q = rect[id], r = rowOfId[id];
+      if (p.t !== 'text') return;
+      const f = p.fmt, on = pick === id, editing = st.edit === id, dark = r.row.panel === 2;
+      const fs = f.h === 1 ? 40 : f.h === 2 ? 22 : 18, lh = f.h === 1 ? 48 : f.h === 2 ? 32 : 28;
+      const words = (p.copy || '').split(' ');
+      const selOn = on && !editing && words.length > 0 && p.copy !== '';
+      const k6 = Math.min(6, words.length);
+      const A = selOn ? words.slice(0, k6).join(' ') + (words.length > k6 ? ' ' : '') : '', B = (f.bul ? '– ' : '') + (selOn ? words.slice(k6).join(' ') : p.copy);
+      texts.push({
+        wrap: 'position:absolute;left:' + q.x + 'px;top:' + q.y + 'px;width:' + q.w + 'px;height:' + q.h + 'px;z-index:' + (on ? 6 : 4),
+        face: 'position:absolute;left:0;top:0;width:100%;height:100%;padding:0;margin:0;border:0;text-align:left;overflow:hidden;background:' + (dark ? '#1a1a1a' : r.row.panel === 1 ? '#f4f4f4' : '#ffffff') + ';outline:' + (on ? '3px solid #002885' : '0') + ';outline-offset:3px',
+        style: 'display:block;font-family:' + (f.h ? "'Inter Tight',sans-serif" : "'Gothic A1',sans-serif") + ';font-weight:' + (f.h || f.b ? 700 : 400) + ';font-style:' + (f.i ? 'italic' : 'normal') + ';font-size:' + fs + 'px;line-height:' + lh + 'px;color:' + (dark ? '#ffffff' : f.lnk ? '#002885' : '#1a1a1a') + ';text-decoration:' + (f.lnk ? 'underline' : 'none'),
+        selStyle: 'background:#002885;color:#ffffff', copyA: A, copyB: B, copy: p.copy, editing,
+        taStyle: 'position:absolute;left:0;top:0;width:100%;height:100%;box-sizing:border-box;margin:0;padding:0;border:0;outline:3px solid #002885;resize:none;background:#ffffff;color:#1a1a1a;font-size:' + fs + 'px;line-height:' + lh + 'px',
+        save: (e) => setP(id, { copy: e.target.value }, { edit: null }),
+        down: () => { this._d = null; },
+        up: () => this.setState({ ...clear, pick: id }),
+        dbl: () => this.setState({ edit: id, pick: id, ask: null }),
+      });
+      const cy = q.y + q.h + 2, capEd = st.capEd === id;
+      caps.push({ zone: p.note === null && !capEd, shown: p.note !== null && !capEd && p.note !== '', editing: capEd, text: p.note || '',
+        style: capEd ? 'position:absolute;left:' + q.x + 'px;top:' + cy + 'px;width:' + q.w + 'px;height:26px;z-index:30;box-sizing:border-box;border:0;outline:2px solid #002885;padding:2px 4px;font-size:14px;line-height:20px;resize:none;background:#fff;color:#1a1a1a' : 'position:absolute;left:' + q.x + 'px;top:' + cy + 'px;width:' + q.w + 'px;height:26px;z-index:8;box-sizing:border-box;border:0;padding:' + (p.note === null ? 0 : '2px 4px') + ';text-align:left;background:' + (p.note === null && on ? '#c3cde8' : 'none') + ';font-size:14px;line-height:20px;color:#1a1a1a;cursor:text;overflow:hidden',
+        open: () => this.setState({ capEd: id, pick: id, edit: null, ask: null }),
+        save: (e) => { const v = e.target.value.trim(); setP(id, { note: v === '' ? null : v }, { capEd: null }); } });
+      if (selOn) {
+        const bw = 6 * 100;
+        selBarStyle = 'position:absolute;z-index:75;left:' + Math.max(4, Math.min(q.x, PW - bw - 8)) + 'px;top:' + (q.y - 48 < 4 ? q.y + q.h + 34 : q.y - 48) + 'px;display:flex;background:#002885;height:40px;border:2px solid #002885;box-sizing:content-box';
+        selBtns = FMT.map(([label, k, v]) => {
+          const isOn = k === 'h' ? f.h === v : !!f[k];
+          return { label, on: isOn, style: 'height:40px;padding:0 12px;border:0;border-right:1px solid #8fa5e6;font-size:14px;font-weight:700;font-family:\'Inter Tight\',sans-serif;white-space:nowrap;background:' + (isOn ? '#ffffff' : '#002885') + ';color:' + (isOn ? '#002885' : '#ffffff'),
+            go: () => setP(id, { fmt: { ...f, [k]: k === 'h' ? (f.h === v ? 0 : v) : f[k] ? 0 : 1 } }) };
+        });
+      }
+    });
+
+    // Handles on the picked piece's row: bottom edge (shape), sides (edge to edge); the square beside it (panel).
+    const previewOn = !!(drag && drag.k === 'edge'), labelOn = !!(drag && drag.k === 'shape');
+    let previewStyle = '';
+    if (pRow && doc.pieces[pick].t !== 'text') {
+      const r = pRow, n = r.row.items.length, meas = r.row.edge ? PW : M, gp = r.row.edge ? 0 : GAP, slotW = Math.floor((meas - gp * (n - 1)) / n);
+      const by = r.y + 2 * r.pad + r.h - 12;
+      handles.push({ aria: 'Row bottom edge', style: 'position:absolute;z-index:40;left:' + r.left + 'px;top:' + by + 'px;width:' + r.w + 'px;height:16px;cursor:ns-resize;touch-action:none', grip: 'position:absolute;left:50%;top:3px;width:96px;height:6px;margin-left:-48px;background:#002885;outline:2px solid #ffffff',
+        down: (e) => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* none */ } const b = e.currentTarget.getBoundingClientRect(); this._h = { k: 'shape', rowId: r.row.id, sy: e.clientY, h0: r.h, slotW, ox: b.left - r.left, oy: b.top - by }; },
+        move: (e) => {
+          const h = this._h;
+          if (!h || h.k !== 'shape') return;
+          const dy = e.clientY - h.sy;
+          let shape = null, label = 'Own shape';
+          if (Math.abs(dy) >= 14) { const ratio = h.slotW / Math.max(60, h.h0 + dy); if ((this.state || {}).free) { shape = Math.max(0.5, Math.min(2.5, ratio)); label = 'Free'; } else { const s = nearest(ratio); shape = s[0]; label = s[1]; } }
+          this.setState({ drag: { k: 'shape', rowId: h.rowId, shape, label, px: e.clientX - h.ox, py: e.clientY - h.oy } });
+        },
+        up: () => { const h = this._h; this._h = null; const d = (this.state || {}).drag; if (h && d && d.k === 'shape') setRow(h.rowId, { shape: d.shape }, { drag: null }); else this.setState({ drag: null }); } });
+      [['l', r.left], ['r', r.right - 16]].forEach(([side, hx]) => {
+        handles.push({ aria: 'Row side', style: 'position:absolute;z-index:40;left:' + hx + 'px;top:' + (r.y + r.pad) + 'px;width:16px;height:' + r.h + 'px;cursor:ew-resize;touch-action:none', grip: 'position:absolute;left:5px;top:50%;width:6px;height:64px;margin-top:-32px;background:#002885;outline:2px solid #ffffff',
+          down: (e) => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* none */ } this._h = { k: 'edge', rowId: r.row.id, sx: e.clientX, side }; },
+          move: (e) => {
+            const h = this._h;
+            if (!h || h.k !== 'edge') return;
+            const out = h.side === 'l' ? h.sx - e.clientX : e.clientX - h.sx;
+            const want = !r.row.edge && out >= 40 ? { k: 'edge', rowId: h.rowId, on: true } : r.row.edge && out <= -40 ? { k: 'edge', rowId: h.rowId, on: false } : null;
+            if (JSON.stringify(want) !== JSON.stringify((this.state || {}).drag ?? null)) this.setState({ drag: want });
+          },
+          up: () => { this._h = null; const d = (this.state || {}).drag; if (d && d.k === 'edge') setRow(d.rowId, { edge: d.on ? 1 : 0 }, { drag: null }); else this.setState({ drag: null }); } });
+      });
+      if (previewOn) previewStyle = 'position:absolute;z-index:55;pointer-events:none;box-sizing:border-box;border:3px solid #002885;left:' + (drag.on ? 0 : 48) + 'px;top:' + r.y + 'px;width:' + (drag.on ? PW : M) + 'px;height:' + (r.h + 2 * r.pad) + 'px';
+    }
+    if (pRow) {
+      const r = pRow, pc = r.row.panel;
+      squares.push({ aria: 'Panel', go: () => setRow(r.row.id, { panel: (pc + 1) % 3 }), style: 'position:absolute;z-index:12;left:8px;top:' + (r.y + 8) + 'px;width:32px;height:32px;box-sizing:border-box;border:2px solid #002885;cursor:pointer;background:' + ['#ffffff', '#f4f4f4', '#1a1a1a'][pc] + (pc === 1 ? ';outline:1px solid #1a1a1a;outline-offset:-5px' : '') });
+    }
+
+    // Pluses: in the gaps between rows and at the ends of a row.
+    const openAsk = (a) => this.setState({ ask: a, pick: null, edit: null, capEd: null, settings: false });
+    const plusStyle = (x, y) => 'position:absolute;z-index:20;left:' + x + 'px;top:' + y + 'px;width:32px;height:32px;margin:0;padding:0;border:0;background:#e6e6e6';
+    for (let i = 0; i <= rl.length; i++) {
+      const y = i === 0 ? TOP - 40 : rl[i - 1].end + 8;
+      pluses.push({ aria: 'Add', style: plusStyle(PW / 2 - 16, y), add: () => openAsk({ k: 'gap', at: i, x: PW / 2 + 24, y }) });
+    }
+    rl.forEach((r) => {
+      if (r.row.edge || r.row.items.length >= 4 || r.row.items.some((i) => doc.pieces[i].t !== 'img')) return;
+      const y = r.y + r.pad + Math.round(r.h / 2) - 16;
+      pluses.push({ aria: 'Add to the row', style: plusStyle(8, y + 40), add: () => openAsk({ k: 'end', rowId: r.row.id, front: true, x: 56, y: y + 40 }) });
+      pluses.push({ aria: 'Add to the row', style: plusStyle(PW - 40, y), add: () => openAsk({ k: 'end', rowId: r.row.id, front: false, x: PW - 380, y }) });
+    });
+    const newPiece = (kind) => { const id = 'n' + doc.n; return [id, kind === 'img' ? { id, t: 'img', ar: 0.8, fill: doc.n % 4, alt: '', link: '', cap: null, ed: false, crop: { x: 0, y: 0 }, whole: false } : { id, t: 'text', copy: 'New text', fmt: { h: 0, b: 0, i: 0, bul: 0, lnk: 0 }, note: null }]; };
+    const insert = (pieces, at, extra) => {
+      const P = { ...doc.pieces }, ids = [];
+      pieces.forEach((pc) => { P[pc.id] = pc; ids.push(pc.id); });
+      const rows = doc.rows.slice();
+      rows.splice(at, 0, { id: 'r' + ids[0], items: ids, edge: 0, panel: 0, shape: null, arr: 'row' });
+      commit({ ...doc, n: doc.n + 1, pieces: P, rows }, extra);
+    };
+    const place = (kind) => {
+      if (!ask) return;
+      const [id, np] = newPiece(kind);
+      const extra = { ask: null, pick: id, edit: kind === 'text' ? id : null, capEd: null };
+      if (ask.k === 'gap') insert([np], ask.at, extra);
+      else commit({ ...doc, n: doc.n + 1, pieces: { ...doc.pieces, [id]: np }, rows: doc.rows.map((z) => (z.id === ask.rowId ? { ...z, items: ask.front ? [id].concat(z.items) : z.items.concat([id]), shape: null } : z)) }, extra);
+    };
+    const afterPick = pRow ? doc.rows.findIndex((z) => z.id === pRow.row.id) + 1 : doc.rows.length;
+    const dropFiles = () => { const a = { ...newPiece('img')[1], id: 'n' + doc.n, ar: 0.8 }, b = { ...newPiece('img')[1], id: 'm' + doc.n, ar: 1.5, fill: (doc.n + 1) % 4 }; insert([a, b], afterPick, { pick: a.id, ask: null }); };
+    const pasteLink = () => { const id = 'n' + doc.n; insert([{ id, t: 'vid', ar: 16 / 9, fill: doc.n % 4, alt: '', link: '', cap: null, ed: false, play: 0, muted: false, pbg: 0, poster: 0 }], afterPick, { pick: id, ask: null }); };
+    const removePiece = (id) => {
+      const P = { ...doc.pieces }; delete P[id];
+      commit({ ...doc, pieces: P, rows: doc.rows.map((z) => ({ ...z, items: z.items.filter((i) => i !== id) })).filter((z) => z.items.length) }, { ...clear });
+    };
+
+    // Shuffle: a picked row deals its pictures inside it; with nothing picked, the whole page.
+    const shuffle = () => {
+      let s = st.seed ?? 20261221;
+      const rnd = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+      let next;
+      if (pRow && pRow.row.items.length > 1 && doc.pieces[pick].t !== 'text') {
+        const A = ['row', 'grid', 'cluster', 'gather'], k = (A.indexOf(pRow.row.arr) + 1) % 4;
+        next = { ...doc, rows: doc.rows.map((z) => (z.id === pRow.row.id ? { ...z, arr: A[k], shape: k === 0 ? z.shape : null } : z)) };
+      } else {
+        const fixed = doc.rows.filter((z) => z.items.some((i) => doc.pieces[i].t === 'text')), mov = doc.rows.filter((z) => !fixed.includes(z));
+        for (let i = mov.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = mov[i]; mov[i] = mov[j]; mov[j] = t; }
+        next = { ...doc, rows: fixed.concat(mov.map((z) => ({ ...z, shape: z.items.length > 1 && rnd() < 0.5 ? SH[Math.floor(rnd() * 6)][0] : z.shape }))) };
+      }
+      const dl = deals.slice(); dl[cur] = doc;
+      this.setState({ deals: dl.concat([next]), cur: dl.length, doc: next, seed: s, past: past.concat([doc]).slice(-60), future: [], ...clear });
+    };
+
+    // Deal thumbnails: pictures navy, words light. The first deal is always the tidy rows.
+    const thumb = (d) => {
+      const sc = 60 / PW, out = [];
+      let y = TOP;
+      d.rows.forEach((row) => {
+        const L2 = layRow(d, row, y);
+        if (row.panel) out.push({ style: 'position:absolute;left:0;top:' + L2.y * sc + 'px;width:60px;height:' + Math.max(1, (L2.end - CAPH - L2.y) * sc) + 'px;background:' + (row.panel === 2 ? '#1a1a1a' : '#f4f4f4') });
+        L2.rects.forEach((q) => out.push({ style: 'position:absolute;left:' + q.x * sc + 'px;top:' + q.y * sc + 'px;width:' + Math.max(1, q.w * sc) + 'px;height:' + Math.max(1, q.h * sc) + 'px;background:' + (d.pieces[q.id].t === 'text' ? '#c3cde8' : '#002885') }));
+        y = L2.end + 48;
+      });
+      return { minis: out, h: Math.min(120, Math.max(40, Math.round((y + 40) * sc))) };
+    };
+    const hist = deals.map((d, i) => {
+      const on = i === cur, m = thumb(i === cur ? doc : d);
+      return { num: i + 1, on, aria: 'Deal ' + (i + 1), minis: m.minis,
+        style: 'position:relative;display:block;padding:0;background:#ffffff;border:2px solid ' + (on ? '#002885' : '#c3cde8') + ';box-sizing:border-box;width:68px;height:' + (m.h + 4) + 'px',
+        boxStyle: 'position:relative;display:block;width:60px;height:' + m.h + 'px;background:#fff;overflow:hidden',
+        numStyle: 'position:absolute;left:0;bottom:0;background:' + (on ? '#002885' : '#ffffff') + ';color:' + (on ? '#ffffff' : '#1a1a1a') + ";font-family:'Inter Tight',sans-serif;font-weight:700;font-size:14px;padding:2px 7px",
+        pick: () => { const dl = deals.slice(); dl[cur] = doc; this.setState({ deals: dl, doc: dl[i], cur: i, past: past.concat([doc]).slice(-60), future: [], ...clear }); } };
+    }).filter((h, i) => deals.length <= 6 || i === 0 || i >= deals.length - 5);
+
+    // The bar, the page list, the page.
+    const BTN = 'height:40px;padding:0 14px;background:#ffffff;color:#1a1a1a;border:1px solid #1a1a1a;font-size:14px;box-sizing:border-box';
+    const SEL = 'height:40px;padding:0 14px;background:#e6e6e6;color:#002885;border:2px solid #002885;font-size:14px;font-weight:700;box-sizing:border-box';
+    const PRI = 'height:40px;padding:0 16px;background:#002885;color:#ffffff;border:2px solid #002885;font-size:14px;font-weight:700;box-sizing:border-box';
+    const FIELD = 'height:40px;width:100%;box-sizing:border-box;padding:0 10px;border:1px solid #1a1a1a;background:#ffffff;color:#1a1a1a;font-size:16px;border-radius:0';
+    const gridBtns = [['gerstner', 'Gerstner'], ['six', 'Six'], ['tufte', 'Tufte']].map(([k, label]) => {
+      const lit = grid === k && gridOn;
+      return { label, on: lit, style: lit ? SEL : BTN, pick: () => (grid === k ? this.setState({ gridOn: !gridOn }) : this.setState({ grid: k, gridOn: true })) };
+    });
+    const step = grid === 'gerstner' ? 3 : grid === 'tufte' ? 1 : 2, cols = [];
+    for (let c = 0; c <= 12; c += step) cols.push({ style: 'position:absolute;top:0;width:1px;height:' + ph + 'px;z-index:0;background:#8fa5e6;left:' + Math.min(Math.round(c * C), PW - 1) + 'px' });
+    const TOOL = "display:flex;align-items:center;height:48px;padding:0 16px;font-family:'Inter Tight',sans-serif;font-size:15px;white-space:nowrap;box-sizing:border-box;";
+    const tools = ['Structure', 'Rooms', 'Sketches', 'Pages'].map((label) => ({ label, style: TOOL + (label === 'Pages' ? 'background:#e6e6e6;color:#002885;font-weight:700' : 'color:#1a1a1a;font-weight:500') }));
+    const ENT = "display:block;width:100%;height:40px;box-sizing:border-box;text-align:left;border:0;padding:0 16px;font-family:'Gothic A1',sans-serif;font-size:15px;line-height:40px;";
+    const hov = st.hov ?? null;
+    const mk = (label) => {
+      const here = label === 'Chateau Seven';
+      return { label, style: ENT + (here ? 'background:#002885;color:#ffffff' : 'background:#ffffff;color:#1a1a1a') + (hov === label ? ';outline:3px solid #002885;outline-offset:-3px' : ''),
+        enter: () => { if ((this.state || {}).drag && (this.state.drag.k === 'carry')) this.setState({ hov: label }); },
+        leave: () => { if ((this.state || {}).hov) this.setState({ hov: null }); },
+        drop: () => { const d = this._d; this._d = null; if (d && d.moved && !here) setP(d.id, { link: label }, { drag: null, hov: null }); } };
+    };
+    const groups = [{ name: 'Home', entries: [mk('Home')] }, { name: 'Work', entries: [mk('Two Point Oh'), mk('Chateau Seven'), mk('Adelante Barbell Club'), mk('Hug a Mug')] }, { name: 'Pages', entries: [mk('About'), mk('Contact')] }];
+    const pp = pick ? doc.pieces[pick] : null;
+    const altOn = !!pp && pp.t !== 'text';
+    const wrapStyle = 'position:relative;width:' + PW + 'px;height:' + ph + 'px;margin:24px auto 96px;background:#fff;outline:1px solid #1a1a1a';
+    const LAB = "font-family:'Inter Tight',sans-serif;font-weight:700;font-size:14px;color:#002885";
+
+    return {
+      tools, groups, gridBtns, gridOn, free, cols, bands, hist, pics, texts, caps, marks, squares, tags, handles, pluses, previewOn, previewStyle, labelOn,
+      labelText: labelOn ? drag.label : '', labelStyle2: labelOn ? 'position:absolute;z-index:80;pointer-events:none;background:#002885;color:#ffffff;font-family:\'Inter Tight\',sans-serif;font-weight:700;font-size:14px;padding:6px 10px;white-space:nowrap;left:' + (drag.px + 18) + 'px;top:' + (drag.py - 36) + 'px' : '',
+      selOn: selBtns.length > 0, selBarStyle, selBtns,
+      baseStyle: 'position:absolute;left:0;top:0;width:' + PW + 'px;height:' + ph + 'px;z-index:0;background-image:repeating-linear-gradient(to bottom,#c3cde8 0px,#c3cde8 1px,#ffffff 1px,#ffffff 8px)',
+      wrapStyle, bgStyle: 'position:absolute;left:0;top:0;width:' + PW + 'px;height:' + ph + 'px;z-index:1;margin:0;padding:0;background:none',
+      title, addr, desc, settings: st.settings ?? false,
+      titleStyle: "position:absolute;z-index:5;left:48px;top:56px;width:944px;height:72px;margin:0;padding:0;border:0;background:#ffffff;text-align:left;font-family:'Inter Tight',sans-serif;font-weight:700;font-size:56px;line-height:72px;letter-spacing:-0.02em;color:#1a1a1a;cursor:text",
+      settingsStyle: 'position:absolute;z-index:85;left:48px;top:120px;width:360px;box-sizing:border-box;background:#ffffff;outline:2px solid #002885;padding:16px;display:flex;flex-direction:column;gap:4px',
+      labelStyle: LAB, fieldStyle: FIELD,
+      openSettings: () => this.setState({ ...clear, settings: true }),
+      setTitle: (e) => this.setState({ title: e.target.value }), setAddr: (e) => this.setState({ addr: e.target.value }), setDesc: (e) => this.setState({ desc: e.target.value }),
+      asking: !!ask, chooserStyle: ask ? 'position:absolute;z-index:90;left:' + Math.max(8, ask.x) + 'px;top:' + ask.y + 'px;background:#fff;outline:2px solid #002885;padding:8px;display:flex;gap:8px' : '',
+      bigStyle: 'height:56px;min-width:140px;padding:0 20px;background:#002885;color:#ffffff;border:2px solid #002885;font-family:\'Inter Tight\',sans-serif;font-size:16px;font-weight:700',
+      pickImage: () => place('img'), pickText: () => place('text'),
+      shuffle, shuffleStyle: PRI, toggleFree: () => this.setState({ free: !free }), freeStyle: free ? SEL : BTN,
+      altOn, altText: pp ? pp.alt || '' : '', linkText: pp ? pp.link || '' : '',
+      setAlt: (e) => { if (pp) this.setState({ doc: { ...doc, pieces: { ...doc.pieces, [pick]: { ...pp, alt: e.target.value } } } }); },
+      setLink: (e) => { if (pp) this.setState({ doc: { ...doc, pieces: { ...doc.pieces, [pick]: { ...pp, link: e.target.value } } } }); },
+      clearAll: (e) => { if (e.target === e.currentTarget) this.setState(clear); },
+      marginUp: (e) => { const d = this._d; this._d = null; if (d && d.moved && e.target === e.currentTarget) removePiece(d.id); else if (d) this.setState({ drag: null, hov: null }); },
+      undo: () => { if (!past.length) return; this.setState({ doc: past[past.length - 1], past: past.slice(0, -1), future: future.concat([doc]), ...clear }); },
+      redo: () => { if (!future.length) return; this.setState({ doc: future[future.length - 1], future: future.slice(0, -1), past: past.concat([doc]), ...clear }); },
+      btnStyle: BTN, primaryStyle: PRI, dropFiles, pasteLink,
+    };
+  }
+}
+</script>
+</body>
+</html>

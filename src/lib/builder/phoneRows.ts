@@ -15,8 +15,10 @@
     - a Panel keeps 24px of padding above and below (the sides do not count: a strip's items start at 16 either way);
     - Edge to edge runs the whole screen width, each picture at its own shape.
 
-  Not matched, and said so: equal slots (`hasSlots`) are drawn as an ordinary row; the site gives a strip of slots a
-  width of its own that this does not copy. An Edge to edge pair or strip is drawn by the same rules as any pair or
+  Equal slots need nothing of their own here: the site takes the slot shape off on a phone, so a pair or strip of slots is
+  drawn as any other (checked against the five case studies at 390x844).
+
+  Not matched, and said so: a caption's height under a picture is not counted. An Edge to edge pair or strip is drawn by the same rules as any pair or
   strip (no sample on the site to read it from).
 */
 import {gatherLayout} from '../gather'

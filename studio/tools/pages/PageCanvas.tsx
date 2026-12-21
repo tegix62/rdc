@@ -215,7 +215,9 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   }
   const dropFor = (d: Drag, p: {x: number; y: number}): Drop | null => {
     if (d.kind === 'loose') {
-      const over = rows.find((r) => !(r as any).loose && p.y >= r.y && p.y < r.y + r.h && r.kind === 'pictures' && !r.edge && canJoin(sections, d.rowKey, r.key))
+      /* only over the row's own pictures: a loose piece now sits beside rows, so level with a row is not on it */
+      const onRow = (r: RowBox) => r.items.length > 0 && p.x >= Math.min(...r.items.map((i) => i.x)) && p.x < Math.max(...r.items.map((i) => i.x + i.w))
+      const over = rows.find((r) => !(r as any).loose && p.y >= r.y && p.y < r.y + r.h && r.kind === 'pictures' && !r.edge && onRow(r) && canJoin(sections, d.rowKey, r.key))
       if (!over) return null
       const index = over.items.findIndex((i) => p.x < i.x + i.w / 2)
       return {kind: 'row', rowKey: over.key, index: index < 0 ? over.items.length : index}

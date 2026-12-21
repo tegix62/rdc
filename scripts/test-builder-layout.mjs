@@ -79,6 +79,8 @@ const measure = {textRows: () => 8, headRows: () => 4, captionRows: () => 2}
 const parse = (spec) => { try { return L.parseLayout(spec) } catch { return null } }
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 const sameBox = (a, b) => a && b && ['kind', 'x', 'y', 'w', 'h', 'id'].every((k) => a[k] === b[k])
+/* the rows close up where a picked piece left, so an unpicked row may move up or down; it keeps everything else */
+const sameRow = (a, b) => a && b && ['kind', 'x', 'w', 'h', 'id'].every((k) => a[k] === b[k])
 const keyOf = (lay, key) => L.boxOf(lay, key)
 {
   const secs = fixture()
@@ -86,7 +88,8 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   const r = L.shufflePicked(secs, null, [{rowKey: 'narrow'}, {rowKey: 'tx'}], 'six', 7, measure)
   const unit = (k) => keyOf(r.layout, k)
   check('Shuffle deals the picks and keeps the sections as they were', JSON.stringify(r.sections) === JSON.stringify(secs))
-  check('every unpicked box is identical to the unit', secs.filter((s) => !['narrow', 'tx'].includes(s._key)).every((s) => sameBox(keyOf(before, s._key), unit(s._key))))
+  const kept = secs.filter((s) => !['narrow', 'tx'].includes(s._key))
+  check('every unpicked row keeps its box (only its height on the page may change) and its order', kept.every((s) => sameRow(keyOf(before, s._key), unit(s._key))) && kept.every((s, i) => i === 0 || unit(kept[i - 1]._key).y < unit(s._key).y))
   check('the picks are dealt loose, and every section has one box', r.layout.boxes.length === 6 && secs.every((s) => unit(s._key)) && r.dealt.length === 2)
   check('nothing overlaps', r.layout.boxes.every((a, i) => r.layout.boxes.every((b, j) => i === j || !overlap(a, b))))
   const edge = unit('edge')
@@ -95,7 +98,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   const r2 = L.shufflePicked(secs, null, [{rowKey: 'narrow'}, {rowKey: 'tx'}], 'six', 7, measure)
   check('the same seed deals the same', JSON.stringify(r.layout) === JSON.stringify(r2.layout))
   const r3 = L.shufflePicked(secs, r.layout, [{rowKey: 'narrow'}, {rowKey: 'tx'}], 'six', 99, measure)
-  check('shuffling again with a new seed holds the unpicked and deals the picks again', secs.filter((s) => !['narrow', 'tx'].includes(s._key)).every((s) => sameBox(unit(s._key), keyOf(r3.layout, s._key))))
+  check('shuffling again with a new seed holds the unpicked and deals the picks again', secs.filter((s) => !['narrow', 'tx'].includes(s._key)).every((s) => sameRow(unit(s._key), keyOf(r3.layout, s._key))))
   const cells = L.postCells(r.layout, secs)
   check('the site puts each section in its own box (none left below)', cells.rest.length === 0 && cells.cells.length === 6)
   const none = L.shufflePicked(secs, null, [{rowKey: 'edge'}], 'six', 3, measure)
@@ -179,6 +182,42 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   const placed = L.placeRows(rowsNow, two.layout, 1344)
   check('placeRows gives every section its box and marks loose ones', placed.every((r) => r.box) && placed.filter((r) => r.loose).length === 2)
 }
+// ---- Shuffle puts loose pieces beside narrow rows (R4-02), never at the end of the page ----
+{
+  const chateau = () => [
+    {_type: 'textSection', _key: 'h', heading: 'Chateau Seven', body: []},
+    {_type: 'textSection', _key: 't1', body: [blk('a', 'Two or three paragraphs about the project')]},
+    row('r1', [pic('p1')]), row('r2', [pic('p2')]), row('r3', [pic('p3'), pic('p4')]),
+    row('r4', [pic('p5', 1200, 800)]), row('r5', [pic('p6', 1600, 900)], {edgeToEdge: true}),
+  ]
+  const places = new Set()
+  let beside = true, above = true, clear = true, closed = true
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const secs = chateau()
+    const before = L.rowsToLayout(secs, 'six')
+    const r = L.shufflePicked(secs, null, [{rowKey: 'r2'}, {rowKey: 'r3', itemKey: 'p4'}], 'six', seed, measure)
+    const edge = L.boxOf(r.layout, 'r5')
+    const rows = ['r1', 'r3', 'r4'].map((k) => L.boxOf(r.layout, k))
+    for (const k of r.dealt) {
+      const b = L.boxOf(r.layout, k)
+      places.add(`${k}:${b.x},${b.y}`)
+      if (!rows.some((o) => b.y < o.y + o.h && o.y < b.y + b.h && (b.x + b.w <= o.x || o.x + o.w <= b.x))) beside = false
+      if (b.y >= edge.y) above = false
+    }
+    if (r.layout.boxes.some((a, i) => r.layout.boxes.some((c, j) => i !== j && overlap(a, c)))) clear = false
+    /* r2's band is gone: r3 starts where r2 did, unless something taller beside r1 pushed it */
+    const r1 = L.boxOf(r.layout, 'r1')
+    const besideR1 = r.dealt.map((k) => L.boxOf(r.layout, k)).filter((b) => b.y === r1.y)
+    const want = r1.y + Math.max(r1.h, ...besideR1.map((b) => b.h)) + 2
+    if (L.boxOf(r.layout, 'r3').y !== want) closed = false
+  }
+  check('each loose piece sits beside a narrow row, level with it (6 seeds)', beside)
+  check('no loose piece goes below the Edge to edge row', above)
+  check('nothing overlaps', clear)
+  check('the rows close up where a picked piece left', closed)
+  check('new seeds put the pieces in different places', places.size >= 4, [...places].join(' '))
+}
+
 // ---- Task 4: dealt boxes as tall as their pieces; Snap to grid on a page with loose pieces ----
 {
   let tall = true, clear = true

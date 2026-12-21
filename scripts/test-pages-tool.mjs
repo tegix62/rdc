@@ -139,14 +139,19 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
   check('Place here shows over empty space between rows: a plus, no words, still labelled', (await page.locator('[data-place-here]').count()) === 1 && (await page.locator('[data-place-here]').innerText()).trim() === '' && (await page.locator('[data-place-here] [data-plus]').count()) === 1 && (await page.locator('[data-place-here]').getAttribute('aria-label')) === 'Place here')
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
-  check('a click opens the chooser: Image and Text side by side and nothing else', (await page.locator('[data-chooser]').count()) === 1 && (await page.locator('[data-chooser]').innerText()).replace(/\s+/g, ' ').trim() === 'Image Text' && (await page.locator('[data-chooser] button').count()) === 2 && await page.locator('[data-chooser] button').evaluateAll((els) => els[0].getBoundingClientRect().top === els[1].getBoundingClientRect().top))
+  check('a plus offers all nine: Image and Text side by side, the seven other blocks on one line under them, no heading, no Cancel', await page.locator('[data-chooser]').evaluate((e) => {
+    const bs = [...e.querySelectorAll('button')]
+    const top = (b) => b.getBoundingClientRect().top
+    return bs.map((b) => b.innerText).join('|') === 'Image|Text|Video|Mosaic|Gather|Stat callout|Achievements|Icon tray|Video hero' && e.innerText.split(/\n+|\t/).join(' ').trim() === bs.map((b) => b.innerText).join(' ')
+      && top(bs[0]) === top(bs[1]) && bs.slice(2).every((b) => top(b) === top(bs[2]) && top(b) > top(bs[0]) && b.getBoundingClientRect().height === 40 && getComputedStyle(b).backgroundColor === 'rgb(255, 255, 255)' && getComputedStyle(b).borderTopColor === 'rgb(26, 26, 26)')
+  }))
   await page.keyboard.press('Escape'); await settle()
   check('Escape closes the chooser and places nothing', (await page.locator('[data-chooser]').count()) === 0 && (await tx()) === 0)
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
   await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
   check('a click outside the page closes it', (await page.locator('[data-chooser]').count()) === 0 && (await tx()) === 0)
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
-  await page.mouse.click(b.x + b.width - 5, b.y - 20); await settle()
+  { const pg = await box(page.locator('[data-page]')); await page.mouse.click(pg.x + pg.width - 60, b.y - 20); await settle() }
   check('a click on empty page outside it closes it and does not open another', (await page.locator('[data-chooser]').count()) === 0 && (await tx()) === 0)
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
@@ -174,7 +179,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-choose="text"]').click(); await settle()
   d = await draft()
   check('Text between rows: a text section there, one more patch', (await tx()) === 4 && d.sections.length === 8 && d.sections.filter((s) => s._type === 'textSection').length === 3)
-  await page.locator('[data-page-wrap]').click({position: {x: 5, y: 5}}); await settle()
+  await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
 }
 /* Add to the row; the fifth is refused */
 {
@@ -249,21 +254,21 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-para="p1"]').click(); await settle()
   check('a second click on a paragraph without marks edits it', (await page.locator('[data-para="p1"][contenteditable]').count()) === 1)
   { const bb = await box(page.locator('[data-bar]')); const ib = await box(item); check('typing in a case study: the bar sits above the box, not over its first line', bb.y + bb.height <= ib.y + 1, `${bb.y + bb.height} vs ${ib.y}`) }
-  await page.keyboard.press('Control+A'); await page.keyboard.type('Typed words'); await page.locator('[data-page-wrap]').click({position: {x: 5, y: 5}}); await settle()
+  await page.keyboard.press('Control+A'); await page.keyboard.type('Typed words'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
   const d = await draft()
   check('typing saves on blur, one patch', (await tx()) === before + 1 && d.sections.find((s) => s._key === 'tx').body[0].children[0].text === 'Typed words')
   const keepMarks = d.sections.find((s) => s._key === 'tx').body[1]
   check('the paragraph with a mark is untouched', keepMarks.children[0].marks.join() === 'strong')
   {
     await page.locator('[data-row="tx"] [data-item]').click(); await settle()
-    await page.locator('[data-page-wrap]').click({position: {x: 5, y: 5}}); await settle()
+    await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
     await page.locator('[data-para="p1"]').dblclick(); await settle()
     check('double click on a box of words starts typing', (await page.locator('[data-para="p1"][contenteditable]').count()) === 1)
     const t2 = await tx()
     const n2 = (await draft()).sections.length
     await page.keyboard.press('End'); await page.keyboard.press('Backspace'); await settle()
     check('Backspace while typing rubs out a letter and removes nothing', (await page.locator('[data-para="p1"]').innerText()) === 'Typed word' && (await tx()) === t2 && (await page.locator('[data-row="tx"]').count()) === 1)
-    await page.keyboard.type('s'); await page.locator('[data-page-wrap]').click({position: {x: 5, y: 5}}); await settle()
+    await page.keyboard.type('s'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
     check('nothing changed, nothing removed', (await draft()).sections.length === n2 && (await tx()) === t2)
   }
   await page.locator('[data-row="tx"] [data-item]').click(); await settle()
@@ -457,6 +462,22 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-title-area]').click(); await settle(250)
   check('the next click opens it', await shown())
   await page.locator('[data-settings-close]').click(); await settle(250)
+}
+/* each of the seven other blocks, chosen from a plus, adds that block */
+{
+  const kinds = [['video', 'mediaRowSection'], ['mosaic', 'gridSection'], ['gather', 'gatherSection'], ['statCalloutSection', 'statCalloutSection'], ['achievementsSection', 'achievementsSection'], ['aestheticRangeSection', 'aestheticRangeSection'], ['videoHeroSection', 'videoHeroSection']]
+  for (const [id, type] of kinds) {
+    await page.evaluate((id) => { window.__docs[`add-${id}`] = {_id: `add-${id}`, _type: 'page', title: id, slug: {current: id}, sections: []}; window.__route = {docId: `add-${id}`}; window.__rerender() }, id)
+    await settle(150)
+    const pg = await box(page.locator('[data-page]'))
+    await page.mouse.move(pg.x + pg.width / 2, pg.y + 80); await settle()
+    await page.mouse.click(pg.x + pg.width / 2, pg.y + 80); await settle()
+    const t0 = await tx()
+    await page.locator(`[data-choose="${id}"]`).click(); await settle()
+    const got = await page.evaluate((id) => window.__docs[`drafts.add-${id}`]?.sections, id)
+    check(`choosing ${id} adds that block, one patch`, (await tx()) === t0 + 1 && got?.length === 1 && got[0]._type === type && (id !== 'video' || got[0].items[0]._type === 'mediaVideo'), JSON.stringify(got))
+  }
+  await page.evaluate((ids) => { for (const [id] of ids) { delete window.__docs[`add-${id}`]; delete window.__docs[`drafts.add-${id}`] } }, kinds)
 }
 /* Shuffle with nothing picked: every piece (on its own page, so the strip below starts fresh) */
 {

@@ -159,11 +159,9 @@ Looks, Free, the Boxes and Content modes, the grids from the old Layouts tool, t
 ## Built (part 3b, 21 Dec)
 
 Fewer words, same tool (plan `docs/superpowers/plans/2026-12-21-pages-builder-part-3b.md`). A plus opens Image and Text
-only, closed by a click elsewhere or Escape, and Text starts typing. Delete or Backspace removes what is picked; double
+with the other blocks as words under them, closed by a click elsewhere or Escape, and Text starts typing. Delete or Backspace removes what is picked; double
 click types. The bar lost Select all (Shuffle with nothing picked shuffles everything), Grid (the lit grid again hides
 the lines) and Page settings (click the page's heading, or the open page's name in the list). The two banners went: the
 deals strip's first thumbnail is the tidy rows.
 
-- **Video, Mosaic, Gather, Stat callout, Achievements, Icon tray and Video hero can no longer be added in Pages.** They
-  are still added in Structure.
 - Shuffle now works on a page with a dealt layout too (it replaces that layout; Undo brings it back).

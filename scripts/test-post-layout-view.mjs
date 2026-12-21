@@ -92,12 +92,19 @@ const cellInfo = () => page.evaluate(() => [...document.querySelectorAll('[data-
 
 const remount = async (d) => { await page.evaluate(() => { window.__patches = [] }); await page.evaluate(() => window.__unmount()); await render(d); await frame(); await frame(); await frame() }
 
-/* no layout: a dealt preview */
+/* no layout: the post as it reads, its blocks in order, and nothing written by looking */
+await page.evaluate(() => { window.__patches = [] })
 await render({_id: 'drafts.post1', body})
 await frame()
-check('a post with nothing laid out yet opens on a dealt preview, not a picker', /Not on the page yet/.test(await page.locator('#app').innerText()) && (await page.locator('[data-picker], [data-deal]').count()) === 0)
 await page.waitForFunction(() => document.querySelectorAll('[data-cell]').length > 0, null, {timeout: 5000}).catch(() => undefined)
+check('a post with nothing laid out yet opens drawn as it reads, with nothing to opt into', (await page.locator('[data-use-layout], [data-picker]').count()) === 0 && !/Not on the page yet/.test(await page.locator('#app').innerText()))
 check('and draws it', (await page.locator('[data-cell]').count()) > 0)
+check('nothing was written by looking', (await page.evaluate(() => (window.__patches ?? []).length)) === 0)
+{
+  const kinds = await page.evaluate(() => [...document.querySelectorAll('[data-cell]')].map((c) => (c.querySelector('p[data-key]') ? 'text' : 'other')))
+  const want = body.filter((x, i) => x._type !== 'block' || body[i - 1]?._type !== 'block').map((x) => (x._type === 'block' ? 'text' : 'other'))
+  check('one box to each run of paragraphs and each picture, in the order written', kinds.join() === want.join(), `${kinds.join()} vs ${want.join()}`)
+}
 
 /* a layout (Studio mounts a new view for a document; the preview above goes with the old one) */
 await page.evaluate(() => window.__unmount()); await frame()
@@ -123,7 +130,7 @@ const viewBase = await page.evaluate(() => {
   return {b, n: out.length, worst: Math.max(...out)}
 })
 check('the view\'s text sits on the baseline (half a lattice unit), as on the page: every paragraph and heading within 0.5px', viewBase.n > 3 && viewBase.worst <= 0.5, JSON.stringify(viewBase))
-await page.getByRole('button', {name: 'Lines', exact: true}).click(); await frame()
+await page.getByRole('button', {name: 'Grid', exact: true}).click(); await frame()
 const vov = await page.evaluate(() => {
   const g = document.querySelector('[data-grid]'); const gr = g.getBoundingClientRect()
   const b = parseFloat(getComputedStyle(g).getPropertyValue('--b'))
@@ -132,7 +139,7 @@ const vov = await page.evaluate(() => {
 })
 check('Lines draws the baseline in the view', vov.on && /repeating-linear-gradient/.test(vov.bg))
 check('and every line\'s baseline is on a drawn line (a whole number of baselines down)', vov.ys.every((y) => { const r = y / vov.b; return Math.abs(r - Math.round(r)) * vov.b <= 0.5 }))
-await page.getByRole('button', {name: 'Lines', exact: true}).click(); await frame()
+await page.getByRole('button', {name: 'Grid', exact: true}).click(); await frame()
 const restCount = await page.locator('[data-rest] [data-piece]').count()
 check('pieces past the last box are listed below, as on the page', restCount === expected.rest.length, `${restCount} vs ${expected.rest.length}`)
 const restPics = await page.evaluate(() => [...document.querySelectorAll('[data-rest] [data-piece]')].filter((p) => p.querySelector('img, [data-picture]')).map((p) => { const r = p.getBoundingClientRect(); return r.height / r.width }))
@@ -393,33 +400,31 @@ const gridW = async () => (await page.locator('[data-grid]').boundingBox()).widt
 const rowFits = await page.evaluate(() => { const r = document.querySelector('[data-controls]'); return [...r.children].every((c) => c.getBoundingClientRect().right <= r.getBoundingClientRect().right + 1) })
 check('on a phone every control is on screen (the row wraps)', rowFits)
 check('a phone-width pane opens zoomed', Math.round(await gridW()) === 780, `${await gridW()}`)
-await more(); await page.getByRole('button', {name: 'Zoom', exact: true}).click(); await frame(); await frame()
-check('Zoom off fits the pane', Math.round(await gridW()) === 390, `${await gridW()}`)
+await page.locator('[data-zoom-out]').click(); await frame(); await frame()
+check('Zoom out fits the pane', Math.round(await gridW()) === 390, `${await gridW()}`)
 await page.evaluate(() => { document.getElementById('app').style.width = '1100px' })
 await remount({_id: 'drafts.post1', body, layoutSpec: spec})
-check('a wide pane opens unzoomed', Math.round(await gridW()) === 1100, `${await gridW()}`)
+check('a wide pane opens at the pane\'s width', Math.round(await gridW()) === 1100, `${await gridW()}`)
 
 /* the Studio's own Editor and Layout tabs switch views, phones included: no Form button */
 check('no Form button', (await page.getByRole('button', {name: 'Form', exact: true}).count()) === 0)
 
-/* fit: on a wide pane the whole layout fits the window's height; Zoom shows it at the pane's width */
+/* fit: a wide pane opens at its width; Zoom out draws the whole layout small enough for the window's height */
 await page.setViewportSize({width: 1300, height: 700})
 await remount({_id: 'drafts.post1', body, layoutSpec: spec})
 await frame(); await frame()
+check('it opens at the pane\'s width', Math.round((await page.locator('[data-grid]').boundingBox()).width) === 1100)
+await page.locator('[data-zoom-out]').click(); await frame(); await frame()
 const fitBox = await page.locator('[data-grid]').boundingBox()
-check('the whole layout fits the window', fitBox.y + fitBox.height <= 700 + 1 && fitBox.width < 1100, JSON.stringify(fitBox))
-await more(); await page.getByRole('button', {name: 'Zoom', exact: true}).click(); await frame(); await frame()
-check('Zoom shows it at the pane\'s width', Math.round((await page.locator('[data-grid]').boundingBox()).width) === 1100)
-await more(); await page.getByRole('button', {name: 'Zoom', exact: true}).click(); await frame(); await frame()
-await toBoxes()
-const fitBox2 = await page.locator('[data-grid]').boundingBox()
-const tc = cellOf(layout, 'text')
-const fitUnit = fitBox2.width / 52
-await page.mouse.click(...Object.values(await centre(`[data-cell][data-index="${tc.index}"]`)))
+check('Zoom out: the whole layout fits the window', fitBox.y + fitBox.height <= 700 + 1 && fitBox.width < 1100, JSON.stringify(fitBox))
+check('zoomed out, the boxes are for looking: nothing there takes a drag', await page.locator('[data-cell]').evaluateAll((els) => els.every((e) => getComputedStyle(e).pointerEvents === 'none')))
 await page.evaluate(() => { window.__patches = [] })
-const h2 = await centre(`[data-cell][data-index="${tc.index}"] [data-handle="${pick.edge}"]`)
-await drag(h2, horizontal ? pick.d * fitUnit : 0, horizontal ? 0 : pick.d * fitUnit)
-check('a drag at the fitted size moves by the fitted unit', (await patches()) === 1 && sameBoxes((await saved()).boxes, L.resizeBox(L.bakeView(layout), lat, tc.index, pick.edge, pick.d, {free: false}).boxes))
+await page.mouse.click(fitBox.x + fitBox.width / 2, fitBox.y + fitBox.height - 10); await frame(); await frame(); await frame()
+check('a click on the small page turns Zoom out off', (await page.locator('[data-zoom-out][aria-pressed="false"]').count()) === 1 && Math.round((await page.locator('[data-grid]').boundingBox()).width) === 1100)
+check('and scrolls to the spot clicked, near the bottom of the page', (await page.evaluate(() => window.scrollY)) > 100, String(await page.evaluate(() => window.scrollY)))
+check('zooming writes nothing', (await patches()) === 0)
+await page.evaluate(() => window.scrollTo(0, 0))
+await toBoxes()
 check('in Boxes mode every box is outlined', (await page.locator('[data-cell]').evaluateAll((els) => els.every((e) => getComputedStyle(e).outlineStyle === 'solid'))))
 await page.setViewportSize({width: 1300, height: 2600})
 

@@ -15,7 +15,7 @@ import {phoneRows} from './gatherSet.ts';
 import {compose, coverWords, decisionItems, noteParts, tilesFor, wordParts} from './compose.ts';
 import {labelsFor, wordsOnCover, type BlockType} from './blocks.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
-import {BROWSE_PAGE, browseRanges, rangeLabel as rangeText} from './browse.ts';
+import {BROWSE_PAGE} from './browse.ts';
 import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
 
 export type Ctx = {
@@ -474,18 +474,6 @@ export function renderPhone(ctx: Ctx): string {
 }
 
 // ---- overlays ----------------------------------------------------------------------------
-
-/** The Browse navigation of a big set: its ranges and Go to sketch. In the page flow, not pinned to the screen. '' unless this update's set is Browse. */
-export function renderBrowseBar(ctx: Ctx, u: DeckUpdate | undefined, ui: {msg: string; sent: boolean; sending: boolean}): string {
-  if (!u || u.settings.inside !== 'browse') return '';
-  const tiles = tilesFor(u, ctx.room).filter((t) => t.source === 'item');
-  if (!tiles.length) return '';
-  const ranges = browseRanges(tiles.map((t) => t.number));
-  return `<div class="browse-bar" data-browse-bar data-update="${u.number}">
-<nav class="browse-strip" data-browse-strip>${ranges.map((r) => `<button type="button" data-range-from="${r.from}">${rangeText(r)}</button>`).join('')}</nav>
-<form class="browse-go" data-bgo-form><label>${L(ctx, 'goToSketch')} <input name="n" data-bgo-input inputmode="numeric" autocomplete="off" aria-label="${L(ctx, 'goToSketch')}"></label><button type="submit" data-bgo>${L(ctx, 'go')}</button><span class="browse-msg" data-bgo-msg role="status">${ui.msg ? esc(ui.msg) : ''}</span></form>
-</div>`;
-}
 
 /** One slim line pinned to the foot of the screen: what this person has picked so far, and Send. '' until something is picked. */
 export function renderPicksBar(ctx: Ctx, u: DeckUpdate | undefined, ui: {sent: boolean; sending: boolean}): string {

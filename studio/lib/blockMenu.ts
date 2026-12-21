@@ -12,11 +12,13 @@
   scripts/test-schema-shape.mjs (which also holds that no block in a page
   builder is left unclassified).
 */
-export const ADDABLE_BLOCKS = ['mediaRowSection', 'textSection', 'gridSection', 'gatherSection', 'layoutSection']
+// One list with the Layout view's Add a box (src/lib/blocks.ts): the page builder offers the same blocks.
+import {ADD_CHOICES} from '../../src/lib/blocks'
+export const ADDABLE_BLOCKS: string[] = [...new Set(ADD_CHOICES.map((c) => c.type))]
 export const RARELY_USED_BLOCKS = ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
-// Empty since stage 4: every retired block was converted to a media row and
-// its type removed (DEAD.md). Kept so the classification test stays meaningful.
-export const RETIRED_BLOCKS: string[] = []
+// The Layout view is how a page is arranged now, so a layout block is no longer offered for new content; pages that
+// already hold one still render it.
+export const RETIRED_BLOCKS: string[] = ['layoutSection']
 
 export function splitBlockTypes<T extends {name: string}>(of: T[]): {addable: T[]; rare: T[]} {
   return {

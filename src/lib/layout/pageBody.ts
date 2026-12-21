@@ -7,8 +7,12 @@
   layout's text boxes. A text section that carries anything else keeps whole, like every other block (a media row, a
   gather, the Mosaic block): it takes a box of its own and draws as it does on the page.
 */
-import type {Layout} from './types'
+import type {Lattice, Layout} from './types'
 import {LATTICES} from './lattices'
+import {postPieces, textRows} from './postFlow'
+import type {Piece} from './postFlow'
+import {newBlock} from '../blocks'
+import type {AddId} from '../blocks'
 const TEXT_KEYS = new Set(['_type', '_key', 'body', 'heading', 'label'])
 
 export function sectionsToBody(sections: unknown): any[] {
@@ -33,22 +37,8 @@ export function sectionsToBody(sections: unknown): any[] {
   removes it, and typing in a box changes its words. These work on the list the view shows (a page's sections, a
   post's body) and return the new list or the one patch to send; they never change what they are given.
 */
-export type NewKind = 'text' | 'image' | 'video' | 'mosaic'
-
-let counter = 0
-const newKey = (): string => `n${Date.now().toString(36)}${(counter++).toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`
-
-/** A new empty block of that kind. A post's body holds paragraphs and the page builder's blocks; a page holds sections. */
-export function newItem(kind: NewKind, isPost: boolean): {item: any; key: string} {
-  const key = newKey()
-  if (kind === 'text') {
-    const block = {_type: 'block', _key: key, style: 'normal', markDefs: [], children: [{_type: 'span', _key: `${key}s`, text: '', marks: []}]}
-    return isPost ? {item: block, key} : {item: {_type: 'textSection', _key: newKey(), body: [block]}, key}
-  }
-  if (kind === 'image') return {item: {_type: 'mediaRowSection', _key: key, items: [{_type: 'mediaImage', _key: `${key}i`}]}, key}
-  if (kind === 'video') return {item: {_type: 'mediaRowSection', _key: key, items: [{_type: 'mediaVideo', _key: `${key}v`}]}, key}
-  return {item: {_type: 'gridSection', _key: key, tiles: []}, key}
-}
+export type NewKind = AddId
+export const newItem = newBlock
 
 /** The list with a new block at the end, and the key the layout pins to the new box (a paragraph's own key for text). */
 export function addContent(list: unknown, kind: NewKind, isPost: boolean): {list: any[]; key: string} {
@@ -108,4 +98,67 @@ export function blankLayout(latticeId: string): Layout {
     v: 1, latticeId, amount: 'some', seed: 1, loose: 0, headerUnits: LATTICES[latticeId]?.headerUnits ?? 10, heightUnits: 40,
     inventory: {head: 0, text: 0, image: 0, video: 0, sketches: 0}, boxes: [], unplaced: {},
   }
+}
+
+/*
+  A page with no saved layout, drawn as the site draws it: one box to a piece of the page, in order, each the grid's full
+  width, stacked from the header strip down with the grid's gap between them. This is what the Layout view shows on a
+  page that has never been arranged, so it opens looking like the page; the first change saves it as the layout.
+
+  Text is as tall as its words need at that width. A picture block is as tall as its row of pictures at that width,
+  side by side with the row's gap, each at its real shape (its asset reference gives the size; with none, 3:2; a video
+  is 16:9). Any other block (Mosaic, Gather, the stat callout) takes 3:2 of the width. No pins: reading order puts each piece in its own box.
+*/
+const ASSET_SHAPE = /-(\d+)x(\d+)-[a-z0-9]+$/i
+const shapeOf = (source: any): number | null => {
+  const ref = source?.asset?._ref
+  const m = typeof ref === 'string' ? ASSET_SHAPE.exec(ref) : null
+  return m && Number(m[2]) > 0 ? Number(m[1]) / Number(m[2]) : null
+}
+function pictureShapes(item: any): number[] | null {
+  if (item?._type === 'image') return [shapeOf(item) ?? 3 / 2]
+  if (item?._type === 'embed') return [16 / 9]
+  if (item?._type === 'mediaRowSection') {
+    const shapes = (Array.isArray(item.items) ? item.items : []).flatMap((i: any) =>
+      i?._type === 'mediaImage' ? [shapeOf(i.image) ?? 3 / 2] : i?._type === 'mediaVideo' ? [shapeOf(i.videoPoster) ?? 16 / 9] : [])
+    return shapes.length ? shapes : [3 / 2]
+  }
+  return null
+}
+
+/** `own`: a grid Chris built (its working lattice); the layout then carries its definition, as every layout on such a grid does. */
+export function stackLayout(body: unknown, latticeId: string, own?: Lattice): Layout {
+  const lat = own && own.id === latticeId ? own : LATTICES[latticeId] ?? LATTICES.six
+  const width = lat.widthUnits
+  const gap = lat.layers[0]?.gapUnits ?? 2
+  const cols = lat.layers[0]?.count ?? 1
+  const boxes: Layout['boxes'] = []
+  let y = lat.headerUnits
+  const pieces: Piece[] = postPieces(body)
+  pieces.forEach((piece, n) => {
+    const first = piece.items[0]
+    const text = piece.items.every((i) => i?._type === 'block')
+    let h: number
+    let kind: 'text' | 'image' | 'video' = 'image'
+    if (text) { kind = 'text'; h = textRows(piece, width, width) }
+    else {
+      const shapes = pictureShapes(first)
+      if (shapes) {
+        const room = width - gap * (shapes.length - 1)
+        h = Math.max(2, Math.round(room / shapes.reduce((a, b) => a + b, 0)))
+        if (first?._type === 'embed' || (first?._type === 'mediaRowSection' && (first.items ?? []).every((i: any) => i?._type === 'mediaVideo'))) kind = 'video'
+      } else h = Math.round((width * 2) / 3)
+    }
+    const id = `s${n + 1}`
+    boxes.push({kind, x: 0, y, w: width, h, layer: 0, cols, id})
+    y += h + gap
+  })
+  const count = (k: string) => boxes.filter((b) => b.kind === k).length
+  const layout: Layout = {
+    v: 1, latticeId: lat.id, ...(lat.def ? {latticeDef: lat.def} : {}), amount: 'some', seed: 0, loose: 0, headerUnits: lat.headerUnits,
+    heightUnits: Math.max(y - gap, lat.headerUnits) + 2,
+    inventory: {head: 0, text: count('text'), image: count('image'), video: count('video'), sketches: 0},
+    boxes, unplaced: {},
+  }
+  return layout
 }

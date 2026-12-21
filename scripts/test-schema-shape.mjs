@@ -368,10 +368,9 @@ check('no empty fieldset is left behind', !(csType?.fieldsets ?? []).some((f) =>
   change to them is a change to this test too.
 */
 {
-  const ADDABLE = ['mediaRowSection', 'textSection', 'gridSection', 'gatherSection', 'layoutSection']
+  const ADDABLE = ['textSection', 'mediaRowSection', 'gridSection', 'gatherSection']
   const RARE = ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
-  // Stage 4 converted every use and removed the retired block types.
-  const RETIRED = []
+  const RETIRED = ['layoutSection']
   const GONE = ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']
   check('the retired block types are gone from the schema', GONE.every((t) => !byName.has(t)), GONE.filter((t) => byName.has(t)).join(', ') || 'all six')
   const blogBody = (byName.get('blogPost')?.fields ?? []).find((f) => f.name === 'body')

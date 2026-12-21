@@ -135,6 +135,7 @@ export default defineType({
         {type: 'statCalloutSection'},
         {type: 'achievementsSection'},
         {type: 'aestheticRangeSection'},
+        {type: 'gridSection'},
         {type: 'gatherSection'},
         {type: 'layoutSection'},
       ],

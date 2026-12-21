@@ -23,14 +23,14 @@ import {map} from 'rxjs'
   Tags are not listed. Nothing on the site reads them and no field points at
   them; the type stays in the schema, so nothing stored is lost.
 
-  Every document opens on its form. The Preview view that used to sit beside
-  it went in stage 1: "Click to edit" in the top bar shows the same preview
-  site. A blog post has one second view, Layout (the post placed on its layout,
-  components/PostLayoutView.tsx); it is a tab he opens, never the default.
+  A page, a project and a blog post open on their Layout view (the page placed on its layout, as it looks on the
+  site; components/PostLayoutView.tsx): the way a page opens (Chris, 20 Dec). The Page tab beside it is the form,
+  which keeps the title, slug, SEO and the block list. Every other document opens on its form. The Preview view that
+  used to sit beside it went in stage 1: "Click to edit" in the top bar shows the same preview site.
 */
 export const defaultDocumentNode: DefaultDocumentNodeResolver = (S, {schemaType}) =>
   schemaType === 'blogPost' || schemaType === 'caseStudy' || schemaType === 'page'
-    ? S.document().views([S.view.form(), S.view.component(PostLayoutView).id('layout').title('Layout')])
+    ? S.document().views([S.view.component(PostLayoutView).id('layout').title('Layout'), S.view.form().title('Page')])
     : S.document()
 
 /*

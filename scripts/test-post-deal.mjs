@@ -205,5 +205,31 @@ check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).e
   check('fix: Text amount changes the box text length (Little < the post\'s own < Lots), the post\'s own is unchanged', little < some && some < lots && Math.abs(some - L.postTextChars(plain) / 2) < 1e-9, [little, some, lots].join(','))
 }
 
+// ---- Shuffle deals what you pick: every box not picked is held, to the unit ----
+{
+  const body5 = [blk('t1', words(110)), img('a'), img('b'), blk('t2', words(110)), img('c')]
+  const base = L.ensureIds(deal4(body5)[0].layout)
+  const same = (a, b) => ['x', 'y', 'w', 'h', 'kind', 'id'].every((k) => a[k] === b[k])
+  const pickIds = base.boxes.filter((b) => b.kind === 'image').slice(0, 2).map((b) => b.id)
+  check('picked: the layout has boxes to pick', pickIds.length === 2 && base.boxes.length >= 4, base.boxes.map((b) => b.kind).join())
+  const cs = L.dealCandidates(base, body5, lattice, measure, 7, {picked: pickIds})
+  const others = base.boxes.filter((b) => !pickIds.includes(b.id))
+  check('picked: every other box is identical in every candidate', cs.length === 4 && cs.every((c) => others.every((o) => c.layout.boxes.some((b) => same(b, o)))))
+  check('picked: the post still has a cell for every item', cs.filter((c) => c.fits).every((c) => L.postCells(c.layout, body5).rest.length === 0))
+  const all = base.boxes.map((b) => b.id)
+  const everything = L.dealCandidates(base, body5, lattice, measure, 7, {picked: all})
+  const none = L.dealCandidates(null, body5, lattice, measure, 7)
+  check('picked: with every box picked the candidates are those of a call with nothing held', JSON.stringify(everything.map((c) => c.layout.boxes)) === JSON.stringify(none.map((c) => c.layout.boxes)))
+  const plainCalls = JSON.stringify(L.dealCandidates(base, body5, lattice, measure, 7).map((c) => c.layout.boxes))
+  const sameAgain = JSON.stringify(L.dealCandidates(base, body5, lattice, measure, 7, {}).map((c) => c.layout.boxes))
+  check('picked: without it the result is as before', plainCalls === sameAgain)
+  // a pin on an unpicked box survives, a pin on a picked box is gone
+  const unpicked = others.find((b) => b.kind === 'image') ?? others[0]
+  const withPins = {...base, pins: {a: pickIds[0], c: unpicked.id}}
+  const kept = L.dealCandidates(withPins, body5, lattice, measure, 7, {picked: pickIds})
+  check('picked: a pin on an unpicked box keeps its pin', kept.every((c) => c.layout.pins?.c === unpicked.id))
+  check('picked: a pin on a picked box is dropped', kept.every((c) => !c.layout.pins || !('a' in c.layout.pins)))
+}
+
 console.log(failures ? `\n${failures} failed` : '\nall passed')
 process.exit(failures ? 1 : 0)

@@ -78,9 +78,10 @@ Never lattice, Rail, stretch or break on screen (stretch and break are words for
 - **Rows are centered, as the site does today.** Snapping is optional: a row may be set to snap to the grid (its
   edges on column lines, the gaps between its pictures in gutters, the media row rules still deciding its height).
   Off by default, so no live page moves. Part 2 builds it.
-- **Full bleed** is still open: Edge to edge is capped by the plate height today, so a 3:2 at full bleed is about two
-  thirds of the screen wide. Options put to Chris: always fill the width (recommended), fill and crop to one screen, or
-  keep as is.
+- **Full bleed stays as it is** (Chris, 21 Dec): Edge to edge keeps the plate-height cap, so a 3:2 is about two thirds
+  of the screen wide. An Edge to edge row is still a break: nothing is ever placed beside it or across it.
+- **The grid** was fixed on 21 Dec (`claude/pages-real-grids`, merged): Six, Gerstner and Tufte from `lattices.ts` with
+  gutters, the 24px text baseline.
 
 ## Built (part 1, 21 Dec)
 
@@ -102,3 +103,18 @@ Where the tool differs from R4-01, on purpose: Shuffle, Select all, loose pieces
 is as wide as the canvas allows (R4-01's is a fixed 1040); heading and text are the site's own text section (R4-01 draws a
 64px heading and two text columns); an Edge to edge picture is as wide as the site makes it, which is capped by the
 plate height (R4-01 always runs it the whole width).
+
+## Part 2: how it is stored and drawn (written 21 Dec)
+
+Nothing new is stored and the site's layout drawing is reused:
+
+- **A page with only rows has no `layoutSpec`** and is drawn by `Sections.astro` exactly as today.
+- **The first Shuffle saves a `layoutSpec`**, the box-list the Layout view already saves and the site already draws
+  (`SectionsOrLayout.astro`, `LayoutPost`). Each row is a box as wide as the columns it takes (its centred width, or
+  its snapped columns) and as tall as its row; an Edge to edge row is a box the full width. The dealer (`deal`, through
+  `dealForPost` with `fixed`) deals the picked pieces around every other box, unchanged.
+- **Picking a picture out of a row** splits it: the picture becomes a media row of one (its own section, right after
+  its old row), and that is what is dealt. The old row re-balances by the media row rules.
+- **Joining a row** puts the picture back into that row's section and removes its box.
+- **Use the rows** (part 1) clears `layoutSpec`, so every loose piece goes back to being a row in reading order.
+- **The phone** already stacks a layout page in reading order; loose pieces follow the section order.

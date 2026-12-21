@@ -133,3 +133,14 @@ export function setImage(sections: Sections, rowKey: string, itemKey: string, as
   const image = {_type: 'image', asset: {_type: 'reference', _ref: assetId}}
   return sections.map((s, j) => (j === i ? {...s, items: s.items.map((it: any) => (it._key === itemKey ? {...it, image} : it)).map((it: any) => it)} : s))
 }
+
+/** An item taken out of its row and made a row of its own at index `at` of what is left (the empty space of the page). */
+export function moveItemToNewRow(sections: Sections, fromRow: string, itemKey: string, at: number): Sections {
+  const fi = indexOf(sections, fromRow)
+  if (fi < 0 || !isRow(sections[fi])) return sections
+  const item = (sections[fi].items ?? []).find((it: any) => it?._key === itemKey)
+  if (!item) return sections
+  const without = removeItem(sections, fromRow, itemKey)
+  const i = Math.max(0, Math.min(without.length, Math.floor(at)))
+  return [...without.slice(0, i), {_type: 'mediaRowSection', _key: newKey(), items: [item]}, ...without.slice(i)]
+}

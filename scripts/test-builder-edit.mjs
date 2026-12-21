@@ -132,6 +132,16 @@ const keysOf = (s) => s.map((x) => x._key).join()
   check('moveItem onto a text section: a new row right below it', e[1]._type === 'mediaRowSection' && e[1].items[0]._key === 'r1i0' && e[2]._key === 'r1')
   check('moveItem: never more than 4 in any row', [a, b, c, d, e].every((r) => r.every((x) => x._type !== 'mediaRowSection' || x.items.length <= 4)))
 }
+// moveItemToNewRow
+{
+  const s = base()
+  const a = E.moveItemToNewRow(s, 'r1', 'r1i0', 0)
+  check('moveItemToNewRow: the picture becomes a row of its own at that index', a.length === 5 && a[0]._type === 'mediaRowSection' && a[0].items.length === 1 && a[0].items[0]._key === 'r1i0' && a[2].items.length === 1)
+  clean('moveItemToNewRow', a)
+  const b = E.moveItemToNewRow(frozen([row('a', 1), row('b', 1)]), 'a', 'ai0', 99)
+  check('moveItemToNewRow: a row it leaves empty goes, and the index counts what is left', keysOf(b).split(',').length === 2 && b[0]._key === 'b' && b[1].items[0]._key === 'ai0')
+  check('moveItemToNewRow: unknown item changes nothing', E.moveItemToNewRow(s, 'r1', 'zzz', 0) === s)
+}
 // setText
 {
   const s = base()

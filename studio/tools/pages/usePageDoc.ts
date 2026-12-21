@@ -47,7 +47,8 @@ export function usePageDoc(id: string | null) {
       const draftId = `drafts.${id}`
       const unset = Object.keys(fields).filter((k) => fields[k] === undefined)
       const set = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined))
-      const tx = (client as any).transaction().createIfNotExists({...cur, _id: draftId})
+      const {_rev, _createdAt, _updatedAt, ...body} = cur as any
+      const tx = (client as any).transaction().createIfNotExists({...body, _id: draftId})
       tx.patch(draftId, (p: any) => { let q = p; if (Object.keys(set).length) q = q.set(set); if (unset.length) q = q.unset(unset); return q })
       try { await tx.commit(); setError('') } catch (e: any) { setError(e?.message ?? 'Not saved') }
     }

@@ -17,6 +17,7 @@ import { imageUrl, hotspotPosition, imageDimensions, buildSrcSet } from '../lib/
 interface Props { layout: Layout; body: unknown; where: string }
 const { layout, body, where } = Astro.props;
 const { cells, rest, units } = postCells(layout, body);
+const pages = layout.boxes.some((b) => b.from === 'pages'); // written by the Pages tool (03-blog.css, .layout-post--pages)
 const after = bodyRuns(rest.flatMap((p) => p.items));
 /*
   A photo fills its box, cropped from the hotspot set in Studio; a logo or
@@ -45,13 +46,13 @@ const spanOf = (c: { style: string }) => Number(/span (\d+)/.exec(c.style)?.[1])
 const firstPicture = cells.find((c) => c.piece.kind !== 'set' && c.piece.items[0]?._type === 'image');
 ---
 
-<div class="layout-post">
+<div class:list={['layout-post', pages && 'layout-post--pages']}>
   <div class="layout-post__grid" style={`--units:${units}`}>
     {cells.map((c) => (
       c.piece.kind === 'set' && c.set ? (
         <Fragment set:html={setCellHtml(c.style, c.set.mode, c.piece.items.map((i) => { const p = picture(i, spanOf(c)); return { src: p?.src ?? '', alt: p?.alt ?? '', srcset: p?.srcset, ratio: p?.width && p?.height ? p.width / p.height : 1 }; }), c.set.w, c.set.h, (spanOf(c) / units) * LAYOUT_PX, units)} />
       ) : (
-      <div class:list={['layout-post__cell', c.piece.items.some((i) => i._type === 'image') && 'layout-post__cell--picture', c.piece.items[0]?._type === 'image' && pictureFit(c.piece.items[0]) === 'whole' && 'layout-post__cell--whole']} style={c.style}>
+      <div class:list={['layout-post__cell', c.piece.items.some((i) => i._type === 'image') && 'layout-post__cell--picture', c.piece.items[0]?._type === 'image' && pictureFit(c.piece.items[0]) === 'whole' && 'layout-post__cell--whole', layout.boxes[c.index]?.from === 'pages' && 'layout-post__cell--pages']} style={c.style}>
         {c.piece.items[0]?._type === 'image'
           ? (() => { const p = picture(c.piece.items[0], spanOf(c)); const first = c === firstPicture; return p && <img src={p.src} srcset={p.srcset} sizes={p.srcset ? p.sizes : undefined} alt={p.alt} width={p.width} height={p.height} loading={first ? 'eager' : 'lazy'} fetchpriority={first ? 'high' : undefined} decoding="async" style={`object-position:${p.position}`} />; })()
           : c.piece.kind === 'prose'

@@ -77,6 +77,7 @@ export function parseLayout(s: string): Layout {
     if (b.rows !== undefined && !num(b.rows)) throw new Error('a box has bad rows')
     if (b.set !== undefined && !SET_MODES.some((m) => m.id === b.set)) throw new Error('a box has a bad set')
     if (b.tcols !== undefined && !num(b.tcols)) throw new Error('a box has a bad column count')
+    if (b.from !== undefined && b.from !== 'pages') throw new Error('a box has a bad source')
   }
   const seen = new Set<string>()
   for (const b of o.boxes) {

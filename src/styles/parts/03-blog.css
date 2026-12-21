@@ -960,7 +960,9 @@ main {
   font-size: var(--t-base);
 }
 
+/* --wide-room is the imagery measure the rows are allowed; inside a box the room is the box */
 .layout-post__cell--pages {
+  --wide-room: 100%;
   --row-room: 100%;
   min-width: 0;
 }

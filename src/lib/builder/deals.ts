@@ -21,7 +21,7 @@ export function dealMini(sections: any[], layout: Layout | null, latticeId: stri
   const keyOf = new Map(Object.entries(lay.pins ?? {}).map(([k, id]) => [id, k]))
   const minis: Mini[] = boxes.map((b, i) => {
     const sec = sections.find((s) => s?._key === keyOf.get(b.id!))
-    return {x: b.x * sc, y: fitted[i].y * sc, w: Math.max(1, b.w * sc), h: Math.max(1, fitted[i].h * sc), color: sec?._type === 'textSection' ? WORDS : NAVY}
+    return {x: b.x * sc, y: fitted[i].y * sc, w: Math.max(1, b.w * sc), h: Math.max(1, fitted[i].h * sc), color: (sec ? sec._type === 'textSection' || sec._type === 'block' : b.kind === 'text') ? WORDS : NAVY}
   })
   const bottom = Math.max(0, ...minis.map((m) => m.y + m.h))
   return {minis: minis.length ? minis : [{x: 0, y: 0, w: 60, h: 24, color: WORDS}], h: Math.min(120, Math.max(24, Math.round(bottom + 4)))}

@@ -240,7 +240,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   check('the query also reads the piece\'s video', /"videoUrl":\s*heroVideo/.test(PIECES_QUERY) && /"videoSrc":\s*heroVideoSrc/.test(PIECES_QUERY))
 }
 
-// A page opens on its Layout view; the form is the Page tab (Chris, 20 Dec).
+// A page, a project and a post open on their form only: the Layout view went when posts opened in Pages.
 {
   // structure.ts imports whole panes; their code is not under test, so they are stood in for by a marker.
   const {build} = await import('esbuild')
@@ -250,8 +250,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   await build({
     entryPoints: [path.join(root, 'studio/structure.ts')], outfile: out, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
     plugins: [{name: 'panes', setup(b) {
-      b.onResolve({filter: /(\/(FontsTool|PiecesPane|PostLayoutView)|^@sanity\/orderable-document-list|^rxjs)$/}, (a) => ({path: a.path, namespace: 'pane'}))
-      b.onLoad({filter: /.*/, namespace: 'pane'}, () => ({contents: 'export const FontsPane = () => null; export const PiecesPane = () => null; export const PostLayoutView = () => null; export const orderableDocumentListDeskItem = () => null; export const map = () => null', loader: 'js'}))
+      b.onResolve({filter: /(\/(FontsTool|PiecesPane)|^@sanity\/orderable-document-list|^rxjs)$/}, (a) => ({path: a.path, namespace: 'pane'}))
+      b.onLoad({filter: /.*/, namespace: 'pane'}, () => ({contents: 'export const FontsPane = () => null; export const PiecesPane = () => null; export const orderableDocumentListDeskItem = () => null; export const map = () => null', loader: 'js'}))
     }}],
   })
   const {defaultDocumentNode} = await import(out)
@@ -262,9 +262,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   }
   for (const type of ['caseStudy', 'page', 'blogPost']) {
     const views = defaultDocumentNode(S, {schemaType: type}).views
-    check(`${type}: two views`, views?.length === 2)
-    check(`${type}: the Layout view comes first`, views?.[0]?.vid === 'layout' && views?.[0]?.vtitle === 'Layout' && views?.[0]?.kind === 'component')
-    check(`${type}: the form is the Page tab`, views?.[1]?.kind === 'form' && views?.[1]?.vtitle === 'Page')
+    check(`${type}: opens on its form, no views and no Layout tab`, defaultDocumentNode(S, {schemaType: type}).unchanged === true)
   }
   for (const type of ['siteSettings', 'contactForm', 'layout']) {
     check(`${type}: no views set`, defaultDocumentNode(S, {schemaType: type}).unchanged === true)

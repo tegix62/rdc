@@ -10,7 +10,7 @@
   change is one patch to the draft's layoutSpec, made through `write`, so Undo takes it back in one step. Words are not
   typed here: Edit opens the post's form in Structure at that paragraph.
 */
-import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import {createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import type {CSSProperties, MutableRefObject} from 'react'
 import {useClient} from 'sanity'
 import {fitPostBaselines} from '../../../src/lib/layout/postBaseline'
@@ -29,7 +29,10 @@ import {dealCandidates, heldBoxes} from '../../lib/postDeal'
 import {startCounts, textCharsPerBox} from '../../lib/dealDefaults'
 import {layoutLattice} from '../../lib/layoutsModel'
 import {measureFromDom} from '../../lib/measureDom'
-import {bakeView, deleteBox, ensureIds, pinItem, pinsKeepTaking, unpinItem} from '../../lib/postLayoutOps'
+import {addBoxAt, bakeView, deleteBox, ensureIds, pinItem, pinsKeepTaking, unpinItem} from '../../lib/postLayoutOps'
+import {addContent, textPatch} from '../../../src/lib/layout/pageBody'
+import type {NewKind} from '../../../src/lib/layout/pageBody'
+import {Chooser} from './Chooser'
 import {PAPER, btn, label} from '../ui'
 import {DealsStrip} from './DealsStrip'
 import {pageSize} from './PageCanvas'
@@ -38,6 +41,16 @@ import {LATTICE_OF} from './gridLines'
 
 const GREY_FILL = '#f4f4f4'
 const NAVY = '#002885'
+
+/* Typing in a paragraph: the canvas provides it; a box drawn without it (the list below) only shows. */
+interface EditApi {
+  selected: number | null            // the selected box (a second click on a paragraph in it starts typing)
+  editing: string | null             // the paragraph being typed in
+  setEditing: (key: string | null) => void
+  canType: (key: string) => boolean  // plain words only: bold, italic and links are left to Edit
+  commit: (key: string, text: string) => void
+}
+const EditContext = createContext<EditApi | null>(null)
 
 const HEADING = /^h[1-6]$/
 /* The page's faces (src/styles/parts/01-base.css): Gothic A1 for reading, Inter Tight for headings; loaded in sanity.config.ts */
@@ -94,7 +107,9 @@ const PROSE: CSSProperties = {position: 'relative', lineHeight: 'calc(3 * var(--
 const HEAD_LINE: CSSProperties = {fontSize: 'inherit', lineHeight: 'calc(3 * var(--b))', fontWeight: 700, fontFamily: HEADING_FACE}
 
 
-function Words({items}: {items: any[]; opening: boolean; cellIndex?: number}) {
+function Words({items, cellIndex}: {items: any[]; opening: boolean; cellIndex?: number}) {
+  const edit = useContext(EditContext)
+  const was = useRef(false) // was the box already selected when this press began? The press that selects it does not start typing.
   return (
     <div data-prose style={PROSE}>
       {items.map((b, i) => {
@@ -103,12 +118,20 @@ function Words({items}: {items: any[]; opening: boolean; cellIndex?: number}) {
         const style: CSSProperties = heading
           ? {...HEAD_LINE, margin: `${i > 0 ? 'calc(6 * var(--b))' : '0'} 0 0`, position: 'relative', top: 'calc(var(--bb) - var(--base-head, calc(1.5 * var(--b) + 0.36em)))', textWrap: 'balance'} as CSSProperties
           : {margin: last || (b.listItem && items[i + 1]?.listItem) ? 0 : '0 0 calc(4 * var(--b))', paddingLeft: b.listItem ? '1.25em' : 0, hyphens: 'auto', textWrap: 'pretty'} as CSSProperties // as the page's .prose p
+        const typing = !!edit && edit.editing === b._key
         const text = plain(b)
         return (
           <p
             key={b._key ?? i} data-key={b._key}
-            style={style}
-          >{b.listItem ? '– ' : ''}{text}</p>
+            {...(typing ? {contentEditable: true, suppressContentEditableWarning: true, 'data-typing': ''} : {})}
+            ref={typing ? (el) => { if (el && document.activeElement !== el) { el.focus(); const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const sel = window.getSelection(); sel?.removeAllRanges(); sel?.addRange(r) } } : undefined}
+            onPointerDownCapture={() => { was.current = !!edit && cellIndex !== undefined && edit.selected === cellIndex }}
+            onPointerDown={typing ? (e) => e.stopPropagation() : undefined}
+            onClick={() => { if (edit && !typing && was.current && typeof b._key === 'string' && edit.canType(b._key)) edit.setEditing(b._key) }}
+            onBlur={typing ? (e) => { edit!.commit(b._key, e.currentTarget.textContent ?? ''); edit!.setEditing(null) } : undefined}
+            onKeyDown={typing ? (e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } else if (e.key === 'Escape') { e.currentTarget.textContent = text; e.currentTarget.blur() } } : undefined}
+            style={{...style, ...(typing ? {userSelect: 'text', cursor: 'text', outline: `2px solid ${INK}`, outlineOffset: 2} : {})}}
+          >{b.listItem ? '– ' : ''}{text || (edit && !typing ? <span style={{borderBottom: `1px solid ${INK}`}}>Type here</span> : '')}</p>
         )
       })}
     </div>
@@ -288,6 +311,8 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
   const [follow, setFollow] = useState<{keys: string[]; from: unknown} | null>(null) // the pieces that were picked, found again in the next deal
   const [ghost, setGhost] = useState<{x: number; y: number; label: string; over: number | 'rest' | null} | null>(null)
   const fileEl = useRef<HTMLInputElement>(null)
+  const [editing, setEditing] = useState<string | null>(null) // the paragraph being typed in
+  const [chooser, setChooser] = useState<{x: number; y: number} | null>(null)
   const docId = String(doc._id ?? '').replace(/^drafts\./, '')
   useEffect(() => { setPicked([]); setDeals([]) }, [docId])
   const fingers = useMemo(coarse, [])
@@ -304,7 +329,7 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
     try {
       const cands = dealCandidates(saved, dealBody, lat, m, Math.floor(Math.random() * 1e9), {inventory: counts.inventory, amount: counts.amount, loose: 0})
       const good = cands.filter((c) => c.fits)
-      return (good.length ? good : cands).slice(0, count).map((c) => ensureIds(c.layout))
+      return (good.length ? good : cands).slice(0, count).map((c) => closeHoles(ensureIds(c.layout)))
     } finally {
       ;(m as typeof m & {dispose?: () => void}).dispose?.()
     }
@@ -325,6 +350,29 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
     return hole
   }
   const MAX_GAP = 4
+  /* A band of the page no box covers, across its whole width, is closed up: everything below it moves up, leaving the layout's own gap. */
+  const closeHoles = (l: Layout): Layout => {
+    const GAP = 2
+    let boxes = l.boxes
+    for (let n = 0; n < 100; n++) {
+      const sorted = boxes.filter((b) => b.kind !== 'head').sort((a, b) => a.y - b.y)
+      if (!sorted.length) break
+      let reach = sorted[0].y
+      let moved = false
+      for (const b of sorted) {
+        if (b.y - reach > GAP) {
+          const d = b.y - reach - GAP
+          const from = b.y
+          boxes = boxes.map((x) => (x.kind !== 'head' && x.y >= from ? {...x, y: x.y - d} : x))
+          moved = true
+          break
+        }
+        reach = Math.max(reach, b.y + b.h)
+      }
+      if (!moved) break
+    }
+    return boxes === l.boxes ? l : {...l, boxes, heightUnits: Math.max(l.headerUnits, ...boxes.map((b) => b.y + b.h)) + 2}
+  }
   /* A dealt box goes up into any free space above it (the band its old place left), at the nearest edge of another box; boxes held are never moved. */
   const settleUp = (l: Layout, ids: string[]): Layout => {
     let boxes = l.boxes
@@ -367,7 +415,7 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
     }
     if (!next) return
     const keys = (model?.cells ?? []).filter((c) => picked.includes(c.index)).flatMap((c) => c.piece.items.map((i: any) => String(i?._key)))
-    const ready = ensureIds(next)
+    const ready = closeHoles(ensureIds(next))
     setDeals((d) => [...(d.length ? d : saved ? [saved] : []), ready])
     setFollow({keys, from: spec})
     save(ready, true)
@@ -403,6 +451,37 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
       if (key === 'header') write({mainImage: {...(headerImage ?? {_type: 'image'}), asset: ref}}, {mainImage: headerImage})
       else write({body: list.map((i: any) => (i?._key === key ? {...i, asset: ref} : i))}, {body: list})
     } catch { /* the picture could not be added */ }
+  }
+  /* Typing: one patch when the typing stops. Only plain words: a paragraph with bold, italic or a link is left to Edit. */
+  const edit: EditApi = {
+    selected, editing, setEditing,
+    canType: (key) => textPatch(list, 'body', key, '') !== null,
+    commit: (key, text) => {
+      const was = list.find((b: any) => b?._key === key)
+      const old = (Array.isArray(was?.children) ? was.children : []).map((c: any) => c?.text ?? '').join('')
+      if (!was || old === text || textPatch(list, 'body', key, text) === null) return
+      write({body: list.map((b: any) => (b?._key === key ? {...b, children: [{...b.children[0], text}]} : b))}, {body: list})
+    },
+  }
+  /* Add a box: a box in the layout and the block that fills it in the post, in one patch (so one Undo) */
+  const addBox = (kind: NewKind) => {
+    setChooser(null)
+    if (!saved) return
+    const m = measureFromDom(layoutLattice(saved).unitPx, typeStyles('site'))
+    try {
+      const base = ensureIds(bakeView(saved))
+      const grown = addBoxAt(base, kind === 'text' ? 'text' : 'image', m, Math.floor(Math.random() * 1e9))
+      if (!grown) return
+      const next = ensureIds(grown)
+      const had = new Set(base.boxes.map((b) => b.id))
+      const box = next.boxes.find((b) => b.id && !had.has(b.id)) ?? next.boxes[next.boxes.length - 1]
+      const added = addContent(list, kind, true)
+      const done = closeHoles(pinItem(next, added.key, box.id as string))
+      write({layoutSpec: serializeLayout(done.forPost ? {...done, forPost: undefined} : done), body: added.list}, {layoutSpec: spec, body: list})
+      setPicked([])
+    } finally {
+      ;(m as typeof m & {dispose?: () => void}).dispose?.()
+    }
   }
   const pickedCell = selected !== null ? model?.cells.find((c) => c.index === selected) : undefined
   const pickedFirst = pickedCell?.piece.items[0]
@@ -520,6 +599,7 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
   const current = deals.findIndex((d) => !!layout && JSON.stringify(d.boxes) === JSON.stringify(layout.boxes))
   const baseline = gridOn
   return (
+    <EditContext.Provider value={edit}>
     <div style={{position: 'absolute', inset: 0}}>
       <input ref={fileEl} data-file type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; const k = pickedFirst?._key; e.target.value = ''; if (f && typeof k === 'string') void changeImage(f, k) }} />
       <div ref={scroller} data-canvas data-post style={{position: 'absolute', inset: 0, overflowX: 'hidden', overflowY: 'auto', background: '#f4f4f4'}} onPointerDown={(e) => { if (e.target === e.currentTarget) setPicked([]) }}>
@@ -560,6 +640,9 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
                   ))}
                 </div>
               )}
+              {saved && !out && (
+                <div data-add-zone onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { const r = scroller.current!.getBoundingClientRect(); setChooser({x: Math.max(8, Math.min(e.clientX - r.left, r.width - 316)), y: Math.max(8, e.clientY - r.top - 120)}) }} style={{marginTop: 16, height: 48, border: `2px dashed #8fa5e6`, color: NAVY, font: '700 13px "Inter Tight", sans-serif', display: 'flex', alignItems: 'center', paddingLeft: 12, cursor: 'pointer', background: '#fff'}}>Place here</div>
+              )}
               {model && model.rest.length > 0 && (
                 <div data-rest {...(ghost?.over === 'rest' ? {'data-drop': ''} : {})} style={{marginTop: 24, borderTop: `1px solid ${INK}`, paddingTop: 12, fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`}}>
                   {model.rest.map((p, i) => <div key={i} data-piece><Content piece={p} opening={false} src={src} inline /></div>)}
@@ -570,8 +653,10 @@ export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, datase
         </div>
       </div>
       {ghost && <div data-ghost style={{position: 'fixed', left: ghost.x + 8, top: ghost.y + 8, border: `1px solid ${INK}`, background: PAPER, font: '12px/18px sans-serif', color: INK, padding: '0 6px', pointerEvents: 'none', zIndex: 10}}>{ghost.label}</div>}
+      {chooser && <div style={{position: 'absolute', left: 0, top: 0}}><Chooser x={chooser.x} y={chooser.y} only onCancel={() => setChooser(null)} onChoose={(k) => addBox(k as NewKind)} /></div>}
       {layout && deals.length > 0 && <DealsStrip deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={current < 0 ? deals.length : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true) }} latticeId={layout.latticeId} />}
     </div>
+    </EditContext.Provider>
   )
 }
 

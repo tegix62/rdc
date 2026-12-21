@@ -498,6 +498,16 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     check('the button shows pressed, and rows that are not snapped have not moved', (await page.locator('[data-bar-snap]').getAttribute('aria-pressed')) === 'true' && (await page.locator('[data-row="r4"] [data-item]').first().boundingBox()).x === xs0.x)
     await page.locator('[data-bar-snap]').click(); await settle()
     check('pressing it again turns it off', (await page.evaluate(() => window.__docs['drafts.cs1'].sections.find((x) => x._key === 'r1').snap)) === false)
+    /* Redo on a page: Undo then Redo gives back the same sections, one patch each */
+    await page.locator('[data-row="r4"] [data-item]').first().click(); await settle()
+    await page.locator('[data-bar-edge]').click(); await settle()
+    const afterEdit = JSON.stringify((await page.evaluate(() => window.__docs['drafts.cs1'])).sections)
+    const tr = await tx()
+    await page.locator('[data-undo]').click(); await settle()
+    const afterUndo = JSON.stringify((await page.evaluate(() => window.__docs['drafts.cs1'])).sections)
+    await page.locator('[data-redo]').click(); await settle()
+    check('Redo on a page: Undo then Redo gives back the same sections, one patch each', afterUndo !== afterEdit && JSON.stringify((await page.evaluate(() => window.__docs['drafts.cs1'])).sections) === afterEdit && (await tx()) === tr + 2)
+    check('Redo is spent after something new is done', await (async () => { await page.locator('[data-undo]').click(); await settle(); await page.locator('[data-row="r4"] [data-item]').first().click(); await settle(); await page.locator('[data-bar-panel]').click(); await settle(); return await page.locator('[data-redo]').isDisabled() })())
   }
 }
 /* Posts: Blog in the list, a post on the canvas, Deal, Shuffle, hand editing, Remove */
@@ -553,16 +563,30 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     await page.locator('[data-shuffle]').click(); await settle(250)
     const after = S.parseLayout((await pdr()).layoutSpec)
     const held = before.boxes.filter((b) => !pickedIds.has(b.id))
-    const same = held.every((b) => { const a = after.boxes.find((x) => x.id === b.id); return a && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h })
+    const same = held.every((b) => { const a = after.boxes.find((x) => x.id === b.id); return a && a.x === b.x && a.w === b.w && a.h === b.h })  // a hole below is closed up, so a held box may move up
     const clear = after.boxes.every((a, i) => after.boxes.every((b, j) => i === j || !overlapB(a, b)))
     const holeOf = (ls) => { const so = [...ls].sort((a, b) => a.y - b.y); let r = so[0].y, h = 0; for (const b of so) { h = Math.max(h, b.y - r); r = Math.max(r, b.y + b.h) } return h }
     const sorted = [...after.boxes].sort((a, b) => a.y - b.y); let reach = sorted[0].y, hole = 0
     for (const b of sorted) { hole = Math.max(hole, b.y - reach); reach = Math.max(reach, b.y + b.h) }
   }
-  check('Shuffle, 10 times: every unpicked box is unchanged, nothing overlaps, one patch each', shuffleOk)
+  check('Shuffle, 10 times: every unpicked box keeps its size and place across (a hole closes up), nothing overlaps, no empty band, one patch each', shuffleOk)
   check('the deals strip grows with each Shuffle', (await page.locator('[data-deal]').count()) >= 4)
   await page.locator('[data-select-all]').click(); await settle(100)
   check('Select all picks every box', (await page.locator('[data-cell][data-selected]').count()) === (await page.locator('[data-cell]').count()))
+  /* one picked text box, 10 seeds: no full-width empty band taller than the layout's own gap, nothing overlapping */
+  {
+    let ok = true
+    for (let k = 0; k < 10; k++) {
+      await page.mouse.click(250, 500); await settle(60)
+      await page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).nth(k % 2).click({position: {x: 30, y: 30}}); await settle(80)
+      await page.locator('[data-shuffle]').click(); await settle(250)
+      const l = S.parseLayout((await pdr()).layoutSpec)
+      const so = [...l.boxes].sort((a, b) => a.y - b.y); let r = so[0].y, h = 0
+      for (const b of so) { h = Math.max(h, b.y - r); r = Math.max(r, b.y + b.h) }
+      if (h > 2 || l.boxes.some((a, i) => l.boxes.some((b, j) => i !== j && overlapB(a, b)))) ok = false
+    }
+    check('Shuffle one picked text box, 10 times: no empty band taller than the layout\'s gap, nothing overlapping', ok)
+  }
   /* hand editing: drag a text box, one patch, nothing overlapping */
   await page.mouse.click(250, 500); await settle(100)
   const textCell = page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first()
@@ -610,6 +634,43 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-bar-edit]').click(); await settle(100)
   const intent2 = await page.evaluate(() => window.__intents?.at(-1))
   check('Edit opens the post in Structure at that paragraph', intent2 && intent2[0] === 'edit' && intent2[1].id === 'bp1' && /^body\[_key=="/.test(intent2[1].path), JSON.stringify(intent2))
+  /* typing words in a box: one patch when the typing stops, that paragraph only */
+  {
+    const tcell = page.locator('[data-cell]').filter({has: page.locator('p[data-key]')}).first()
+    await page.mouse.click(250, 500); await settle(60)
+    await tcell.click({position: {x: 30, y: 30}}); await settle(100)
+    const pEl = tcell.locator('p[data-key]').first()
+    const key = await pEl.getAttribute('data-key')
+    const before = (await pdr()).body
+    const tt = await tx()
+    await pEl.click(); await settle(100)
+    check('a second click on a plain paragraph of the picked box starts typing', (await pEl.getAttribute('contenteditable')) === 'true')
+    await page.keyboard.press('End'); await page.keyboard.type(' TYPED'); await settle(50)
+    check('nothing is written while typing', (await tx()) === tt)
+    await page.mouse.click(250, 500); await settle(200)
+    const after = (await pdr()).body
+    const changed = after.filter((b, i) => JSON.stringify(b) !== JSON.stringify(before[i]))
+    check('typing writes one patch when it stops, to that paragraph only', (await tx()) === tt + 1 && changed.length === 1 && changed[0]._key === key && /TYPED$/.test(changed[0].children[0].text), String(changed.length))
+  }
+  /* add a box: the layout and the post's new block in one patch; Undo takes both back; Redo gives them again */
+  {
+    const before = await pdr()
+    const nBoxes = S.parseLayout(before.layoutSpec).boxes.length
+    const tt = await tx()
+    await page.locator('[data-add-zone]').click(); await settle(100)
+    check('Place here under the post offers Image and Text and nothing else of the kind', (await page.locator('[data-chooser]').count()) === 1 && (await page.locator('[data-choose="image"]').count()) === 1 && (await page.locator('[data-choose="text"]').count()) === 1 && (await page.locator('[data-choose="mosaic"]').count()) === 0)
+    await page.locator('[data-choose="image"]').click(); await settle(300)
+    const added = await pdr()
+    const ops = await page.evaluate(() => window.__tx.at(-1).filter((o) => o[0] === 'set').map((o) => o[1].slice().sort().join()).join())
+    check('Add a box writes the layout and the new block together, one patch', (await tx()) === tt + 1 && ops === 'body,layoutSpec' && S.parseLayout(added.layoutSpec).boxes.length === nBoxes + 1 && added.body.length === before.body.length + 1)
+    await page.locator('[data-undo]').click(); await settle(250)
+    const undone = await pdr()
+    check('Undo removes both: the same layout and body as before', undone.layoutSpec === before.layoutSpec && JSON.stringify(undone.body) === JSON.stringify(before.body))
+    await page.locator('[data-redo]').click(); await settle(250)
+    const redone = await pdr()
+    check('Redo gives back the same document, one patch each way', redone.layoutSpec === added.layoutSpec && JSON.stringify(redone.body) === JSON.stringify(added.body) && (await tx()) === tt + 3)
+    await page.locator('[data-undo]').click(); await settle(250)
+  }
   /* Page settings of a post, and Clear the layout */
   await page.locator('[data-settings-open]').click(); await settle(250)
   check('Page settings of a post: Title, Address under /blog, Description, Edit', (await page.locator('[data-path]').innerText()) === '/blog/old-post' && (await page.locator('[data-settings-edit]').count()) === 1)

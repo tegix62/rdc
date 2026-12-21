@@ -13,12 +13,16 @@ export function usePageDoc(id: string | null) {
   const [doc, setDoc] = useState<PageDoc | null>(null)
   const [hasDraft, setHasDraft] = useState(false)
   const [undo, setUndo] = useState<Record<string, any>[]>([])
+  const undoStack = useRef<Record<string, any>[]>([])
+  const redoStack = useRef<Record<string, any>[]>([]) // what Undo took back, until something new is done
+  const [redoCount, setRedoCount] = useState(0)
   const busy = useRef<Promise<unknown>>(Promise.resolve())
   const latest = useRef<PageDoc | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
     latest.current = null
+    undoStack.current = []; redoStack.current = []; setRedoCount(0)
     setDoc(null); setUndo([]); setHasDraft(false)
     if (!id) return
     let live = true
@@ -39,7 +43,7 @@ export function usePageDoc(id: string | null) {
     const cur = latest.current
     if (!id || !cur) return Promise.resolve()
     const prev = before ?? Object.fromEntries(Object.keys(fields).map((k) => [k, cur[k]]))
-    if (remember) setUndo((u) => [...u, prev])
+    if (remember) { undoStack.current = [...undoStack.current, prev]; setUndo(undoStack.current); redoStack.current = []; setRedoCount(0) }
     const next = {...cur, ...fields, _id: `drafts.${id}`}
     latest.current = next as PageDoc
     setDoc(next as PageDoc); setHasDraft(true)
@@ -56,17 +60,25 @@ export function usePageDoc(id: string | null) {
     return busy.current
   }, [client, id])
 
+  /* Undo puts back the fields the last change replaced, and keeps what they were so Redo can take them again; each is one patch. */
   const undoOnce = useCallback(() => {
-    setUndo((u) => {
-      if (!u.length) return u
-      const last = u[u.length - 1]
-      const fields = Object.fromEntries(Object.entries(last).map(([k, v]) => [k, v]))
-      void write(fields, undefined, false)
-      return u.slice(0, -1)
-    })
+    const last = undoStack.current[undoStack.current.length - 1]
+    const cur = latest.current
+    if (!last || !cur) return
+    undoStack.current = undoStack.current.slice(0, -1); setUndo(undoStack.current)
+    redoStack.current = [...redoStack.current, Object.fromEntries(Object.keys(last).map((k) => [k, (cur as any)[k]]))]; setRedoCount(redoStack.current.length)
+    void write({...last}, undefined, false)
+  }, [write])
+  const redoOnce = useCallback(() => {
+    const next = redoStack.current[redoStack.current.length - 1]
+    const cur = latest.current
+    if (!next || !cur) return
+    redoStack.current = redoStack.current.slice(0, -1); setRedoCount(redoStack.current.length)
+    undoStack.current = [...undoStack.current, Object.fromEntries(Object.keys(next).map((k) => [k, (cur as any)[k]]))]; setUndo(undoStack.current)
+    void write({...next}, undefined, false)
   }, [write])
 
   /** Resolves when every change made so far has been written. */
   const idle = useCallback(() => busy.current, [])
-  return {doc, hasDraft, write, undo: undoOnce, canUndo: undo.length > 0, error, idle}
+  return {doc, hasDraft, write, undo: undoOnce, canUndo: undo.length > 0, redo: redoOnce, canRedo: redoCount > 0, error, idle}
 }

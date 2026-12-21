@@ -17,7 +17,7 @@ const OTHER: {id: string; label: string}[] = [
   {id: 'videoHeroSection', label: 'Video hero'},
 ]
 
-export function Chooser({x, y, onChoose, onCancel}: {x: number; y: number; onChoose: (kind: string) => void; onCancel: () => void}) {
+export function Chooser({x, y, onChoose, onCancel, only = false}: {x: number; y: number; onChoose: (kind: string) => void; onCancel: () => void; only?: boolean}) {
   const primary = {height: 56, minWidth: 140, padding: '0 20px', background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, borderRadius: 0, font: '700 16px "Inter Tight", sans-serif', cursor: 'pointer'} as const
   const word = {display: 'block', width: '100%', height: 40, textAlign: 'left', padding: '0 12px', background: PAPER, color: INK, border: 0, borderTop: `1px solid ${INK}`, borderRadius: 0, font: '400 15px "Gothic A1", sans-serif', cursor: 'pointer'} as const
   return (
@@ -26,7 +26,7 @@ export function Chooser({x, y, onChoose, onCancel}: {x: number; y: number; onCho
         <button type="button" data-choose="image" style={primary} onClick={() => onChoose('image')}>Image</button>
         <button type="button" data-choose="text" style={primary} onClick={() => onChoose('text')}>Text</button>
       </div>
-      {OTHER.map((o) => <button key={o.id} type="button" data-choose={o.id} style={word} onClick={() => onChoose(o.id)}>{o.label}</button>)}
+      {!only && OTHER.map((o) => <button key={o.id} type="button" data-choose={o.id} style={word} onClick={() => onChoose(o.id)}>{o.label}</button>)}
       <button type="button" data-choose-cancel style={{...word, fontWeight: 700}} onClick={onCancel}>Cancel</button>
     </div>
   )

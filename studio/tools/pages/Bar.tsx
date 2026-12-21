@@ -13,9 +13,9 @@ const OFF = {...BTN, color: INK, cursor: 'default', background: '#f4f4f4'} as co
 
 export const btnStyle = (on = false, off = false) => (off ? OFF : on ? SEL : BTN)
 
-export function Bar({grid, setGrid, gridOn, setGridOn, zoom, setZoom, canUndo, undo, left, middle, right}: {
+export function Bar({grid, setGrid, gridOn, setGridOn, zoom, setZoom, canUndo, undo, canRedo, redo, left, middle, right}: {
   grid: GridId; setGrid: (g: GridId) => void; gridOn: boolean; setGridOn: (b: boolean) => void
-  zoom: boolean; setZoom: (b: boolean) => void; canUndo: boolean; undo: () => void
+  zoom: boolean; setZoom: (b: boolean) => void; canUndo: boolean; undo: () => void; canRedo: boolean; redo: () => void
   left?: ReactNode; middle?: ReactNode; right?: ReactNode
 }) {
   const sep = <div style={{width: 1, height: 32, background: INK}} />
@@ -32,6 +32,7 @@ export function Bar({grid, setGrid, gridOn, setGridOn, zoom, setZoom, canUndo, u
       <button type="button" data-zoom aria-pressed={zoom} style={btnStyle(zoom)} onClick={() => setZoom(!zoom)}>Zoom out</button>
       <div style={{flex: '1 1 0'}} />
       <button type="button" data-undo disabled={!canUndo} style={btnStyle(false, !canUndo)} onClick={undo}>Undo</button>
+      <button type="button" data-redo disabled={!canRedo} style={btnStyle(false, !canRedo)} onClick={redo}>Redo</button>
       {right}
     </div>
   )

@@ -49,7 +49,7 @@ function PagesTool() {
   const narrow = useNarrow()
   const client = useClient({apiVersion: '2024-01-01'})
   const {projectId, dataset} = client.config()
-  const {doc, hasDraft, write, undo, canUndo, idle} = usePageDoc(openId)
+  const {doc, hasDraft, write, undo, canUndo, redo, canRedo, idle} = usePageDoc(openId)
   const [settings, setSettings] = useState(false)
   const [grid, setGrid] = useState<GridId>('six')
   const [gridOn, setGridOn] = useState(true)
@@ -168,7 +168,7 @@ function PagesTool() {
         {narrow && doc && !isPost && <div style={{padding: 16}}><PhoneStack sections={sections} draw={(piece) => <Content piece={piece} opening={false} src={(i: any) => imageSrc(i, projectId as string, dataset as string)} inline />} onMove={move} onSet={(key, f, v) => apply(sections.map((x: any) => (x._key === key ? {...x, [f]: v} : x)))} /></div>}
         {!narrow && openId && (
           <>
-            <Bar grid={grid} setGrid={(g) => { setGrid(g); if (isPost) postCtl.current?.regrid(g) }} gridOn={gridOn} setGridOn={setGridOn} zoom={zoom} setZoom={setZoom} canUndo={canUndo} undo={undo}
+            <Bar grid={grid} setGrid={(g) => { setGrid(g); if (isPost) postCtl.current?.regrid(g) }} gridOn={gridOn} setGridOn={setGridOn} zoom={zoom} setZoom={setZoom} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo}
               left={<button type="button" data-settings-open aria-pressed={settings} style={btnStyle(settings)} onClick={() => setSettings(!settings)}>Page settings</button>}
               middle={isPost ? <>
                 <button type="button" data-deal-all disabled={!post.hasContent} style={post.hasContent ? {...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700} : btnStyle(false, true)} onClick={() => postCtl.current?.deal()}>Deal</button>

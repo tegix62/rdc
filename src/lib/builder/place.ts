@@ -16,23 +16,29 @@ export type PlacedRow = RowBox & {loose: boolean; box: {x: number; y: number; w:
 /** A box dealt loose by Shuffle (ids `l1`, `l2`...), not one of the page's rows (ids `r1`...). */
 export const isLooseId = (id: string | undefined): boolean => !!id && id.startsWith('l')
 
-export function placeRows(rows: RowBox[], layout: Layout, width: number): PlacedRow[] {
+/**
+ * `only`: with it, just those rows are moved, and only sideways (a page of rows with a snapped row on it: the rows stay
+ * where they are, the snapped one takes its columns).
+ */
+export function placeRows(rows: RowBox[], layout: Layout, width: number, only?: (key: string) => boolean): PlacedRow[] {
   const W = LATTICES[layout.latticeId]?.widthUnits ?? 58
   const room = roomAt(width)
   const unit = room / W
   const left = (width - room) / 2
   const {boxes} = placedBoxes(layout)
   const top = boxes.length ? Math.min(...boxes.map((b) => b.y)) : 0
-  const fitted = fitHeights(boxes, (b) => b.h, top)
+  /* a row taller than its box (another window's height ceilings, a picture of another shape) makes the box as tall as the row, as the site's grid rows grow to fit */
+  const rowH = new Map(rows.map((r) => [layout.pins?.[r.key], r.h]))
+  const fitted = fitHeights(boxes, (b) => Math.max(b.h, Math.ceil((rowH.get(b.id) ?? 0) / unit)), top)
   const byId = new Map(boxes.map((b, i) => [b.id, {b, f: fitted[i]}]))
   return rows.map((r) => {
     const id = layout.pins?.[r.key]
     const hit = id === undefined ? undefined : byId.get(id)
-    if (!hit) return {...r, loose: false, box: null}
+    if (!hit || (only && !only(r.key))) return {...r, loose: false, box: null}
     const {b, f} = hit
     const edge = r.edge
     const dx = edge ? 0 : Math.round(left + (b.x + b.w / 2) * unit - width / 2)
-    const y = Math.round(TOP + f.y * unit)
+    const y = only ? r.y : Math.round(TOP + f.y * unit)
     return {...r, y, items: r.items.map((it) => ({...it, x: it.x + dx})), loose: isLooseId(id), box: {x: Math.round(left + b.x * unit), y, w: Math.round(b.w * unit), h: Math.round(f.h * unit)}}
   })
 }

@@ -19,6 +19,8 @@ import {joinLoose, moveLoose} from '../../src/lib/builder/loose'
 import {pagesLayout, reconcile, shufflePicked} from '../../src/lib/builder/shuffle'
 import {measureFromDom} from '../lib/measureDom'
 import {LATTICE_OF} from './pages/gridLines'
+import {DealsStrip} from './pages/DealsStrip'
+import type {DealShot} from './pages/DealsStrip'
 import {Bar} from './pages/Bar'
 import {PageCanvas} from './pages/PageCanvas'
 import type {CanvasApi, GridId, Pick} from './pages/PageCanvas'
@@ -60,6 +62,8 @@ function PagesTool() {
   layoutNow.current = layout
   const dealt = !!doc?.layoutSpec && !layout
   const [picks, setPicks] = useState<Pick[]>([])
+  const [deals, setDeals] = useState<DealShot[]>([])
+  const [curDeal, setCurDeal] = useState(0)
   const live = picks.filter((p) => sections.some((s) => s._key === p.rowKey))
 
   /* one change, one patch; nothing when the edit changed nothing */
@@ -78,6 +82,7 @@ function PagesTool() {
   const shuffle = () => {
     if (!live.length || dealt) return
     const before = now.current
+    const prev = layoutNow.current
     const latticeId = layoutNow.current?.latticeId ?? LATTICE_OF[grid]
     const m: any = measureFromDom(24, typeStyles('site'))
     try {
@@ -85,7 +90,18 @@ function PagesTool() {
       now.current = r.sections
       void write({sections: r.sections, layoutSpec: serializeLayout(r.layout)}, {sections: before, layoutSpec: specNow.current})
       setPicks(r.picked as Pick[])
+      setDeals((d) => { const list = d.slice(); if (list.length) list[curDeal] = {sections: before, layout: prev}; list.push({sections: r.sections, layout: r.layout}); setCurDeal(list.length - 1); return list })
     } finally { m.dispose?.() }
+  }
+  const takeDeal = (i: number) => {
+    if (i === curDeal || !deals[i]) return
+    const before = now.current
+    const list = deals.slice()
+    list[curDeal] = {sections: before, layout: layoutNow.current}
+    setDeals(list); setCurDeal(i)
+    now.current = list[i].sections
+    void write({sections: list[i].sections, layoutSpec: list[i].layout ? serializeLayout(list[i].layout!) : undefined}, {sections: before, layoutSpec: specNow.current})
+    setPicks([])
   }
   const selectAll = () => setPicks(sections.flatMap((s: any) => (s._type === 'mediaRowSection' ? (s.items ?? []).map((i: any) => ({rowKey: s._key, itemKey: i._key})) : [{rowKey: s._key, itemKey: s._key}])))
 
@@ -128,7 +144,7 @@ function PagesTool() {
     apply(next)
   }
   const open = (id: string) => router.navigate({docId: id})
-  useEffect(() => { setZoom(false); setSettings(false); setPicks([]) }, [openId])
+  useEffect(() => { setZoom(false); setSettings(false); setPicks([]); setDeals([]); setCurDeal(0) }, [openId])
 
   if (narrow && !openId) return <div data-pages-tool style={{height: '100%', background: PAPER}}><PageList openId={null} onOpen={open} width="100%" /></div>
   return (
@@ -155,6 +171,7 @@ function PagesTool() {
             <div style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
               {doc && <PageSettings doc={doc} open={settings} write={write} onClose={() => setSettings(false)} />}
               {doc && <PageCanvas sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} zoomOut={zoom} api={api} layout={layout} picks={picks} onPicks={setPicks} />}
+              {doc && deals.length > 0 && <DealsStrip deals={deals.map((d, i) => (i === curDeal ? {sections, layout} : d))} current={curDeal} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
             </div>
           </>
         )}

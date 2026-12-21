@@ -179,5 +179,28 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   const placed = L.placeRows(rowsNow, two.layout, 1344)
   check('placeRows gives every section its box and marks loose ones', placed.every((r) => r.box) && placed.filter((r) => r.loose).length === 2)
 }
+// ---- Task 4: dealt boxes as tall as their pieces; Snap to grid on a page with loose pieces ----
+{
+  let tall = true, clear = true
+  const unit = L.unitPxAt(58)
+  for (let seed = 1; seed <= 25; seed++) {
+    const secs = fixture()
+    const r = L.shufflePicked(secs, null, [{rowKey: 'narrow'}, {rowKey: 'tx'}, {rowKey: 'st'}], 'six', seed, measure)
+    for (const k of r.dealt) {
+      const b = L.boxOf(r.layout, k)
+      const drawn = L.pageRows([secs.find((x) => x._key === k)], 1512, {width: 1512, height: 900}, () => Math.floor(b.w * unit))[0]
+      if (b.h * unit < drawn.h - 1) tall = false
+    }
+    if (r.layout.boxes.some((a, i) => r.layout.boxes.some((b, j) => i !== j && overlap(a, b)))) clear = false
+  }
+  check('a dealt box is as tall as its piece drawn inside it, so rows never overlap in the tool', tall)
+  check('after that nothing overlaps (25 deals, three picks each)', clear)
+  const secs = fixture()
+  const r = L.shufflePicked(secs, null, [{rowKey: 'narrow'}], 'six', 3, measure)
+  const snapped = secs.map((x) => (x._key === 'pair' ? {...x, snap: true} : x))
+  const next = L.reconcile(secs, snapped, r.layout, 'six')
+  const b = L.boxOf(next, 'pair')
+  check('Snap to grid on a row of a page with a loose piece: its box takes whole columns, the loose piece stays', next && L.LATTICES.six.starts.includes(b.x) && L.LATTICES.six.ends.includes(b.x + b.w) && JSON.stringify(L.boxOf(next, 'narrow')) === JSON.stringify(L.boxOf(r.layout, 'narrow')))
+}
 console.log(failures ? `\n${failures} failed` : '\nall passed')
 process.exit(failures ? 1 : 0)

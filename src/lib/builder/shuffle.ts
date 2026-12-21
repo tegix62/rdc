@@ -14,8 +14,10 @@ import {dealForPost} from '../layout/dealForPost'
 import {LATTICES} from '../layout/lattices'
 import {assertNoAssetRefs} from '../layout/spec'
 import {moveItemToNewRow} from './edit'
-import {rowsToLayout} from './toLayout'
-import {hasLoose} from './place'
+import {rowsToLayout, unitPxAt} from './toLayout'
+import {pageRows} from './rows'
+import {REFERENCE} from '../measure'
+import {hasLoose, isLooseId} from './place'
 import type {Box, Layout, Measure} from '../layout/types'
 
 export type Pick = {rowKey: string; itemKey?: string}
@@ -48,7 +50,7 @@ export function boxesFor(sections: any[], layout: Layout | null, latticeId: stri
     const e = layout.boxes.find((b) => b.id !== undefined && b.id === idOf(s._key))
     let box: Box
     if (!e) { box = {...f, y: bottom + 2}; bottom = box.y + box.h } // a new section goes below everything
-    else if (changed.has(s._key)) box = {...f, x: Math.max(0, Math.min(e.x, W - f.w)), y: e.y}
+    else if (changed.has(s._key)) box = {...f, x: isLooseId(e.id) ? Math.max(0, Math.min(e.x, W - f.w)) : f.x, y: e.y} // a row keeps its place in the page (centred, or on its columns); a loose piece keeps where it was put
     else box = {...e}
     boxes.push(box)
   })
@@ -132,6 +134,24 @@ export function shufflePicked(
   }
   textKeys.forEach((k, i) => place(k, wantText[i]))
   picKeys.forEach((k, i) => place(k, wantImage[i]))
+  /* A dealt box is as tall as its piece is when drawn in it (the site draws a row at the media row rules inside the box,
+     so the box's own shape does not decide): then push each down clear of anything it now overlaps. */
+  const unit = unitPxAt(lat.widthUnits)
+  const dealtBoxes = boxes.filter((b) => !held.includes(b)).sort((a, b) => a.y - b.y || a.x - b.x)
+  for (const b of dealtBoxes) {
+    const key = Object.keys(pins).find((k) => pins[k] === b.id)!
+    const drawn = pageRows([secOf(key)], REFERENCE.width, REFERENCE, () => Math.floor(b.w * unit))[0]
+    if (drawn) b.h = Math.max(2, Math.ceil(drawn.h / unit))
+  }
+  const clash = (a: Box, o: Box) => a.x < o.x + o.w && o.x < a.x + a.w && a.y < o.y + o.h && o.y < a.y + a.h
+  for (const b of dealtBoxes) {
+    for (let n = 0; n < 200; n++) {
+      const hit = boxes.filter((o) => o !== b && clash(b, o) && (held.includes(o) || dealtBoxes.indexOf(o) < dealtBoxes.indexOf(b)))
+      if (!hit.length) break
+      b.y = Math.max(...hit.map((o) => o.y + o.h)) + 2
+    }
+    bottom = Math.max(bottom, b.y + b.h)
+  }
   const out: Layout = {
     ...base, seed, boxes, pins, loose: 0,
     heightUnits: Math.max(bottom, cand.layout.heightUnits),

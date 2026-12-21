@@ -13,6 +13,8 @@ import {roomAt} from '../../../src/lib/measure'
 import {pageRows, ROW_GAP, TOP} from '../../../src/lib/builder/rows'
 import {placeRows} from '../../../src/lib/builder/place'
 import {canJoin} from '../../../src/lib/builder/loose'
+import {rowsToLayout} from '../../../src/lib/builder/toLayout'
+import {LATTICE_OF} from './gridLines'
 import {LATTICES} from '../../../src/lib/layout/lattices'
 import type {Layout} from '../../../src/lib/layout/types'
 import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
@@ -63,7 +65,7 @@ const paragraphs = (body: any): Para[] =>
 export interface CanvasApi {
   onPlace: (at: number, kind: string) => void
   onAddToRow: (rowKey: string, end: 'start' | 'end') => void
-  onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel', value: boolean | string) => void
+  onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel' | 'snap', value: boolean | string) => void
   onRemove: (rowKey: string, itemKey: string | null) => void
   onType: (rowKey: string, itemKey: string | null, paraKey: string, text: string) => void
   onFile: (rowKey: string, itemKey: string, file: File) => void
@@ -131,11 +133,15 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const {width, viewport} = pageSize(area.w)
   const room = roomAt(width)
   const rows = useMemo(() => {
-    const unitPx = layout ? roomAt(width) / (LATTICES[layout.latticeId]?.widthUnits ?? 58) : 0
-    const boxW = (key: string) => { const id = layout?.pins?.[key]; const b = id === undefined ? undefined : layout!.boxes.find((x) => x.id === id); return b ? Math.floor(b.w * unitPx) : undefined }
-    const flat = pageRows(sections, width, viewport, layout ? boxW : undefined)
-    return layout ? placeRows(flat, layout, width) : flat
-  }, [sections, width, viewport.height, layout])
+    /* a page of rows with a snapped row on it: rows stay where they are, the snapped one takes its columns (on this grid) */
+    const snapped = !layout && sections.some((s: any) => s?.snap === true && s._type === 'mediaRowSection')
+    const lay = layout ?? (snapped ? rowsToLayout(sections, LATTICE_OF[grid]) : null)
+    const only = layout ? undefined : (key: string) => sections.some((s: any) => s._key === key && s.snap === true)
+    const unitPx = lay ? roomAt(width) / (LATTICES[lay.latticeId]?.widthUnits ?? 58) : 0
+    const boxW = (key: string) => { const id = lay?.pins?.[key]; const b = id === undefined ? undefined : lay!.boxes.find((x) => x.id === id); return b && (layout || only!(key)) ? Math.floor(b.w * unitPx) : undefined }
+    const flat = pageRows(sections, width, viewport, lay ? boxW : undefined)
+    return lay ? placeRows(flat, lay, width, only) : flat
+  }, [sections, width, viewport.height, layout, grid])
   const lastEnd = rows.reduce((m, r) => Math.max(m, r.y + r.h), 0)
   const pageH = Math.max(viewport.height, lastEnd) + 320
   const scale = zoomOut ? Math.min(1, (area.h - 48) / pageH) : 1
@@ -394,6 +400,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                 {pickedRow.kind === 'pictures' ? (
                   <>
                     <button type="button" data-bar-edge aria-pressed={pickedRow.edge} style={pickedRow.edge ? {...barBtn, background: '#fff', color: NAVY} : barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'edgeToEdge', !pickedRow.edge)}>Edge to edge</button>
+                    {!pickedRow.edge && <button type="button" data-bar-snap aria-pressed={pickedRow.snap} title="Row edges on the grid's columns. A page of rows only shows it here; the site draws it once the page has loose pieces" style={pickedRow.snap ? {...barBtn, background: '#fff', color: NAVY} : barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'snap', !pickedRow.snap)}>Snap to grid</button>}
                     <button type="button" data-bar-panel style={barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'panel', PANELS[(PANELS.indexOf(pickedRow.panel) + 1) % 3])}>Panel {pickedRow.panel[0].toUpperCase() + pickedRow.panel.slice(1)}</button>
                   </>
                 ) : pickedRow.kind === 'block' ? (

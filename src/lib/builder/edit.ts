@@ -48,8 +48,8 @@ export function removeItem(sections: Sections, rowKey: string, itemKey?: string)
   return left.length ? sections.map((s, j) => (j === i ? {...s, items: left} : s)) : sections.filter((_, j) => j !== i)
 }
 
-/** Edge to edge or Panel on a media row. */
-export function setRow(sections: Sections, rowKey: string, field: 'edgeToEdge' | 'panel', value: boolean | string): Sections {
+/** Edge to edge, Panel or Snap to grid on a media row. */
+export function setRow(sections: Sections, rowKey: string, field: 'edgeToEdge' | 'panel' | 'snap', value: boolean | string): Sections {
   const i = indexOf(sections, rowKey)
   if (i < 0 || !isRow(sections[i])) return sections
   return sections.map((s, j) => (j === i ? {...s, [field]: value} : s))

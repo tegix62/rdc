@@ -171,7 +171,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 {
   let before = await tx()
   await page.locator('[data-row="r3"] [data-item]').first().click(); await settle()
-  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ').includes('Edge to edge Panel None Remove'))
+  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ').includes('Edge to edge Snap to grid Panel None Remove'))
   check('picking writes nothing', (await tx()) === before)
   await page.locator('[data-bar-edge]').click(); await settle()
   check('Edge to edge patches the row', (await tx()) === before + 1 && (await draft()).sections.find((s) => s._key === 'r3').edgeToEdge === true)
@@ -409,9 +409,23 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const held = lay.boxes.filter((b) => b.id.startsWith('r')).map((b) => JSON.stringify([b.id, b.x, b.y, b.w, b.h])).sort().join()
   await page.locator('[data-shuffle]').click(); await settle(150)
   const lay2 = JSON.parse((await dr()).layoutSpec)
+  const spec2 = (await dr()).layoutSpec
   check('Shuffle again holds every box that is not picked', lay2.boxes.filter((b) => b.id.startsWith('r')).map((b) => JSON.stringify([b.id, b.x, b.y, b.w, b.h])).sort().join() === held && (await tx()) === t0 + 2)
+  /* the deals strip: a thumbnail for each deal of this session; a click makes one the page */
+  {
+    check('the deals strip is floating bottom-left with the word Deal and two thumbnails', (await page.locator('[data-deals]').innerText()).startsWith('Deal') && (await page.locator('[data-deal]').count()) === 2 && await page.locator('[data-deals]').evaluate((e) => { const c = getComputedStyle(e); return c.position === 'absolute' && c.left === '16px' && c.bottom === '16px' }))
+    check('the deal on the page is outlined navy, the other is not', await page.locator('[data-deal]').evaluateAll((els) => els.map((e) => getComputedStyle(e).borderTopColor).join() === 'rgb(195, 205, 232),rgb(0, 40, 133)'))
+    check('a thumbnail is never blank: navy pictures, light words, 60px wide', await page.locator('[data-deal]').evaluateAll((els) => els.every((e) => { const box = e.firstElementChild; return box.getBoundingClientRect().width === 60 && [...box.children].some((c) => getComputedStyle(c).backgroundColor === 'rgb(0, 40, 133)' || getComputedStyle(c).backgroundColor === 'rgb(195, 205, 232)') })))
+    const bd = await tx()
+    await page.locator('[data-deal="0"]').click(); await settle(150)
+    check('a click makes that deal the page, in one Undo step', (await tx()) === bd + 1 && (await dr()).layoutSpec === d.layoutSpec && (await page.locator('[data-deal-current]').getAttribute('data-deal')) === '0')
+    await page.locator('[data-deal="1"]').click(); await settle(150)
+    check('and back to the other', (await dr()).layoutSpec === spec2 && (await tx()) === bd + 2)
+    await page.locator('[data-deal="0"]').click(); await settle(150)
+    check('the page is the first deal again', (await dr()).layoutSpec === d.layoutSpec && (await tx()) === bd + 3)
+  }
   await page.locator('[data-undo]').click(); await settle()
-  check('Undo puts the last deal back, in one step', (await dr()).layoutSpec === d.layoutSpec && (await tx()) === t0 + 3)
+  check('Undo puts the last deal back, in one step', (await dr()).layoutSpec === spec2 && (await tx()) === t0 + 6)
   /* dragging loose pieces, and joining a row */
   {
     const spec0 = (await dr()).layoutSpec
@@ -460,6 +474,19 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-row="r4"] [data-item]').first().click(); await settle()
   await page.locator('[data-bar-edge]').click(); await settle()
   check('editing a page of rows writes no layout', !(await page.evaluate(() => 'layoutSpec' in window.__docs['drafts.cs1'])))
+  /* Snap to grid on a page of rows only: drawn snapped here, no layout written */
+  {
+    const t1 = await tx()
+    await page.locator('[data-row="r1"] [data-item]').first().click(); await settle()
+    const xs0 = await page.locator('[data-row="r4"] [data-item]').first().boundingBox()
+    check('Snap to grid is in the bar of a row and says what the site does', (await page.locator('[data-bar-snap]').count()) === 1 && /once the page has loose pieces/.test(await page.locator('[data-bar-snap]').getAttribute('title')))
+    await page.locator('[data-bar-snap]').click(); await settle()
+    const dd = await page.evaluate(() => window.__docs['drafts.cs1'])
+    check('Snap to grid sets snap on that row, one patch, and writes no layout', (await tx()) === t1 + 1 && dd.sections.find((x) => x._key === 'r1').snap === true && !('layoutSpec' in dd))
+    check('the button shows pressed, and rows that are not snapped have not moved', (await page.locator('[data-bar-snap]').getAttribute('aria-pressed')) === 'true' && (await page.locator('[data-row="r4"] [data-item]').first().boundingBox()).x === xs0.x)
+    await page.locator('[data-bar-snap]').click(); await settle()
+    check('pressing it again turns it off', (await page.evaluate(() => window.__docs['drafts.cs1'].sections.find((x) => x._key === 'r1').snap)) === false)
+  }
 }
 /* a narrow screen: the list, then the page stacked as a phone draws it, with Move up and Move down */
 {

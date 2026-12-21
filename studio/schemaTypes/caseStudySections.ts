@@ -531,6 +531,8 @@ export const mediaRowSection = defineType({
       initialValue: false,
       description: 'Breaks the group out to the full width of the window.',
     }),
+    // Set by Studio's Pages tool (its bar's Snap to grid); the form does not show it.
+    defineField({name: 'snap', title: 'Snap to grid', type: 'boolean', hidden: true}),
     labelField(),
   ],
   /*

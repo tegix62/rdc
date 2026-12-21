@@ -20,6 +20,7 @@ export interface RowBox {
   y: number
   h: number
   edge: boolean
+  snap?: boolean
   panel: 'none' | 'light' | 'dark'
   items: RowItem[]
 }
@@ -108,13 +109,13 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
   })
   if (n === 0) h = 160
   out.forEach((o) => { o.h = h })
-  return {key: String(sec._key), kind: 'pictures', type: sec._type, h: h + 2 * pad, edge, panel, items: out.map((o) => ({...o, h: h}))}
+  return {key: String(sec._key), kind: 'pictures', type: sec._type, h: h + 2 * pad, edge, panel, snap: sec.snap === true, items: out.map((o) => ({...o, h: h}))}
 }
 
 function box(sec: any, width: number, viewport: {width: number; height: number}, roomIn?: number): Omit<RowBox, 'y'> {
   const key = String(sec._key)
   const none = {edge: false, panel: 'none' as const}
-  const room = roomAt(width)
+  const room = Math.min(roomIn ?? Infinity, roomAt(width))
   if (sec._type === 'mediaRowSection') return mediaRow(sec, width, viewport, roomIn)
   if (sec._type === 'textSection') {
     const w = Math.min(TEXT_MAX, room)

@@ -37,7 +37,7 @@ const client = {
   config: () => ({projectId: 'p', dataset: 'd'}),
   fetch: async (q, params) => {
     if (/_id in \\[\\$d, \\$p\\]/.test(q)) return [docs()[params.d], docs()[params.p]].filter(Boolean).map(clone)
-    if (/_type == "page"/.test(q)) return Object.values(docs()).map((d) => ({_id: d._id, _type: d._type, title: d.title, slug: d.slug?.current, orderRank: d.orderRank}))
+    if (/_type == "page"/.test(q)) return Object.values(docs()).map((d) => ({_id: d._id, _type: d._type, title: d.title, slug: d.slug?.current, orderRank: d.orderRank, publishedAt: d.publishedAt, _createdAt: d._createdAt}))
     return []
   },
   listen: () => ({subscribe: () => ({unsubscribe() {}})}),
@@ -91,6 +91,8 @@ page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
 await page.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#8fa5e6"/></svg>'}))
 await page.setContent('<body style="margin:0"><div id=app style="height:3600px"></div>')
+/* chance in the tool (deals, new keys) is seeded here, so a run is the same run every time */
+await page.evaluate((seed) => { let s = seed; Math.random = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296) }, Number(process.env.SEED ?? 7))
 await page.evaluate((s) => {
   window.__docs = {
     cs1: {_id: 'cs1', _type: 'caseStudy', pageType: 'Case Study', title: 'Chateau Seven', slug: {_type: 'slug', current: 'chateau-seven'}, sections: s, orderRank: 'a'},
@@ -102,6 +104,12 @@ await page.evaluate((s) => {
   }
   window.__route = {docId: 'cs1'}
 }, sectionsFixture())
+const word = (n) => Array.from({length: n}, (_, i) => `word${i}`).join(' ')
+const postBody = [{...blk('h1', 'A heading'), style: 'h2'}, blk('b1', word(60)), {...asset('pa', 800, 600), _key: 'ia'}, blk('b2', word(90)), {...asset('pb', 600, 800), _key: 'ib'}, blk('b3', word(70)), {...asset('pc', 800, 600), _key: 'ic'}, blk('b4', word(40))]
+await page.evaluate((b) => {
+  window.__docs.bp1 = {_id: 'bp1', _type: 'blogPost', title: 'Old Post', slug: {current: 'old-post'}, publishedAt: '2024-01-01T00:00:00Z', body: b, mainImage: {_type: 'image', asset: {_type: 'reference', _ref: 'image-hdr-1200x800-jpg'}}}
+  window.__docs.bp2 = {_id: 'bp2', _type: 'blogPost', title: 'New Post', slug: {current: 'new-post'}, publishedAt: '2025-06-01T00:00:00Z', body: []}
+}, postBody)
 await page.addScriptTag({content: bundle})
 const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
 const settle = async (ms = 60) => { await frame(); await page.waitForTimeout(ms); await frame() }
@@ -119,7 +127,7 @@ await settle(200)
 /* opening writes nothing; the list is there */
 check('opening writes nothing', (await tx()) === 0 && (await draft()) === null)
 check('the list has Home, Work and Pages headings', (await page.locator('[data-page-list]').innerText()).includes('Home') && (await page.locator('[data-page-list]').innerText()).includes('Work') && (await page.locator('[data-page-list]').innerText()).includes('Pages'))
-check('case studies in their order (orderRank)', (await page.locator('[data-page-entry]').allInnerTexts()).join('|') === 'Home|Chateau Seven|Two Point Oh|Dealt|About|Blank', (await page.locator('[data-page-entry]').allInnerTexts()).join('|'))
+check('case studies in their order (orderRank)', (await page.locator('[data-page-entry]').allInnerTexts()).join('|') === 'Home|Chateau Seven|Two Point Oh|Dealt|About|Blank|New Post|Old Post', (await page.locator('[data-page-entry]').allInnerTexts()).join('|'))
 check('the open one is navy with white text', await page.locator('[data-page-entry="cs1"]').evaluate((e) => getComputedStyle(e).backgroundColor === 'rgb(0, 40, 133)' && getComputedStyle(e).color === 'rgb(255, 255, 255)'))
 check('six rows drawn as rows', (await page.locator('[data-row]').count()) === 5)
 check('the grid is behind the pieces', await page.evaluate(() => getComputedStyle(document.querySelector('[data-baseline]')).zIndex === '0' && !!document.querySelector('[data-grid-column]')))
@@ -455,8 +463,12 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     /* the last loose piece joining clears the layout */
     const rest = Object.entries(JSON.parse(joined.layoutSpec).pins).filter(([, id]) => id.startsWith('l')).map(([k]) => k)
     check('one loose piece is left', rest.length === loose0.length - 1)
-    for (const k of rest) {
-      const s2 = await centre(k); const t2 = await box(page.locator('[data-row="rc"] [data-item]'))
+    for (let pass = 0; pass < 4; pass++) {
+      const cur = await dr()
+      if (!cur.layoutSpec) break
+      const left = Object.entries(JSON.parse(cur.layoutSpec).pins).filter(([, id]) => id.startsWith('l')).map(([k]) => k)
+      if (!left.length) break
+      const s2 = await centre(left[0]); const t2 = await box(page.locator('[data-row="rc"] [data-item]').first())
       await page.mouse.move(s2.x, s2.y); await page.mouse.down(); await page.mouse.move(t2.x + 20, t2.y + t2.height / 2, {steps: 10}); await page.mouse.up(); await settle(150)
     }
     const rows2 = await dr()
@@ -487,6 +499,124 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     await page.locator('[data-bar-snap]').click(); await settle()
     check('pressing it again turns it off', (await page.evaluate(() => window.__docs['drafts.cs1'].sections.find((x) => x._key === 'r1').snap)) === false)
   }
+}
+/* Posts: Blog in the list, a post on the canvas, Deal, Shuffle, hand editing, Remove */
+{
+  await page.evaluate(() => { window.__route = {docId: 'bp1'}; window.__rerender() })
+  await settle(300)
+  const pdr = () => page.evaluate(() => window.__docs['drafts.bp1'] ?? null)
+  const t0 = await tx()
+  const list = await page.locator('[data-page-list]').innerText()
+  check('the list has a Blog heading with posts, newest first', /Blog/.test(list) && list.indexOf('New Post') < list.indexOf('Old Post') && list.indexOf('Pages') < list.indexOf('Blog'))
+  check('a post opens on the canvas: its title, a grid behind it, boxes, nothing written', (await page.locator('[data-post]').count()) === 1 && (await page.locator('[data-post-title]').innerText()) === 'Old Post' && (await page.locator('[data-columns]').count()) === 1 && (await page.locator('[data-cell]').count()) > 0 && (await tx()) === t0 && (await pdr()) === null)
+  check('Deal and Shuffle and Select all are in the bar; Shuffle is off without a pick', (await page.locator('[data-deal-all]').count()) === 1 && await page.locator('[data-shuffle]').isDisabled() && (await page.locator('[data-select-all]').count()) === 1)
+  await page.locator('[data-page-entry="bp2"]').click(); await settle(200)
+  check('a post with nothing in it opens, Deal is off', await page.locator('[data-deal-all]').isDisabled() && (await tx()) === t0)
+  await page.locator('[data-page-entry="bp1"]').click(); await settle(200)
+  /* Deal */
+  await page.locator('[data-deal-all]').click(); await settle(300)
+  const d1 = await pdr()
+  const keysSet = await page.evaluate(() => window.__tx.at(-1).filter((o) => o[0] === 'set').map((o) => o[1].join()).join())
+  check('Deal writes one patch holding only the layoutSpec', (await tx()) === t0 + 1 && keysSet === 'layoutSpec' && typeof d1.layoutSpec === 'string')
+  const P = await import(path.join(outdir, 'lat.mjs'))
+  void P
+  check('three deals in the strip, the first on the page', (await page.locator('[data-deal]').count()) === 3 && (await page.locator('[data-deal-current]').getAttribute('data-deal')) === '0')
+  check('the line says so, with Clear the layout', (await page.locator('[data-post-layout-line]').innerText()).includes('This post has a layout') && (await page.locator('[data-clear-layout]').innerText()) === 'Clear the layout')
+  await page.locator('[data-undo]').click(); await settle(200)
+  check('Undo restores the earlier value (no layout) in one step', !('layoutSpec' in (await pdr())) && (await page.locator('[data-post-layout-line]').count()) === 0)
+  await page.locator('[data-deal-all]').click(); await settle(300)
+  const spec1 = (await pdr()).layoutSpec
+  await page.locator('[data-deal="1"]').click(); await settle(300)
+  check('a click on another deal puts it on the page, one patch', (await pdr()).layoutSpec !== spec1 && (await tx()) === t0 + 4)
+  await page.locator('[data-grid-choice="tufte"]').click(); await settle(400)
+  check('with a layout, a new grid deals again on it, one patch', JSON.parse((await pdr()).layoutSpec).latticeId === 'rail' && (await tx()) === t0 + 5)
+  await page.locator('[data-grid-choice="six"]').click(); await settle(400)
+  /* the saved layout reads back and holds nothing private */
+  await build({stdin: {contents: `export {parseLayout, assertNoAssetRefs} from '${root}/src/lib/layout/spec.ts'`, resolveDir: root, loader: 'ts'}, outfile: path.join(outdir, 'spec.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
+  const S = await import(path.join(outdir, 'spec.mjs'))
+  const lay = S.parseLayout((await pdr()).layoutSpec)
+  let clean = true
+  try { S.assertNoAssetRefs(lay) } catch { clean = false }
+  check('the saved layout reads back (parseLayout) and has no asset reference', lay.boxes.length > 0 && clean)
+  /* pick and Shuffle */
+  const cellCount = await page.locator('[data-cell]').count()
+  await page.locator('[data-cell]').nth(0).click({position: {x: 30, y: 30}}); await settle(100)
+  await page.locator('[data-cell]').nth(1).click({position: {x: 30, y: 30}, modifiers: ['Shift']}); await settle(100)
+  check('click picks a box, shift-click another', (await page.locator('[data-cell][data-selected]').count()) === 2 && !(await page.locator('[data-shuffle]').isDisabled()))
+  let shuffleOk = true
+  const overlapB = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+  for (let k = 0; k < 10; k++) {
+    const before = S.parseLayout((await pdr()).layoutSpec)
+    const pickedIdx = await page.locator('[data-cell][data-selected]').evaluateAll((els) => els.map((e) => Number(e.dataset.index)))
+    const pickedIds = new Set(pickedIdx.map((i) => before.boxes[i].id))
+    const tb = await tx()
+    await page.locator('[data-shuffle]').click(); await settle(250)
+    const after = S.parseLayout((await pdr()).layoutSpec)
+    const held = before.boxes.filter((b) => !pickedIds.has(b.id))
+    const same = held.every((b) => { const a = after.boxes.find((x) => x.id === b.id); return a && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h })
+    const clear = after.boxes.every((a, i) => after.boxes.every((b, j) => i === j || !overlapB(a, b)))
+    if (!same || !clear || (await tx()) !== tb + 1) shuffleOk = false
+  }
+  check('Shuffle, 10 times: every unpicked box is unchanged, nothing overlaps, one patch each', shuffleOk)
+  check('the deals strip grows with each Shuffle', (await page.locator('[data-deal]').count()) >= 4)
+  await page.locator('[data-select-all]').click(); await settle(100)
+  check('Select all picks every box', (await page.locator('[data-cell][data-selected]').count()) === (await page.locator('[data-cell]').count()))
+  /* hand editing: drag a text box, one patch, nothing overlapping */
+  await page.mouse.click(250, 500); await settle(100)
+  const textCell = page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first()
+  const tb0 = await textCell.boundingBox()
+  const idxT = Number(await textCell.getAttribute('data-index'))
+  const lb = S.parseLayout((await pdr()).layoutSpec)
+  const t1 = await tx()
+  await page.mouse.move(tb0.x + 20, tb0.y + 20); await page.mouse.down(); await page.mouse.move(tb0.x + 20 + 140, tb0.y + 20 + 60, {steps: 8}); await page.mouse.up(); await settle(250)
+  const la = S.parseLayout((await pdr()).layoutSpec)
+  check('dragging a box writes one patch, the layout only', (await tx()) === t1 + 1 && JSON.stringify(la.boxes[idxT]) !== JSON.stringify(lb.boxes[idxT]))
+  check('and nothing overlaps after', la.boxes.every((a, i) => la.boxes.every((b, j) => i === j || !overlapB(a, b))))
+  /* resize by a handle */
+  const rcell = page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first()
+  const idxR = Number(await rcell.getAttribute('data-index'))
+  await rcell.click({position: {x: 30, y: 30}}); await settle(100)
+  const h = page.locator('[data-handle="right"]').first()
+  const hb = await h.boundingBox()
+  const t2 = await tx()
+  const wBefore = S.parseLayout((await pdr()).layoutSpec).boxes[idxR]
+  for (const dx of [-260, 200, -120]) {
+    if ((await tx()) !== t2) break
+    const hh = await page.locator('[data-handle="right"]').first().boundingBox()
+    await page.mouse.move(hh.x + 3, hh.y + hh.height / 2); await page.mouse.down(); await page.mouse.move(hh.x + 3 + dx, hh.y + hh.height / 2, {steps: 8}); await page.mouse.up(); await settle(250)
+  }
+  const wAfter = S.parseLayout((await pdr()).layoutSpec)
+  check('dragging an edge resizes the box, one patch, nothing overlapping', (await tx()) === t2 + 1 && wAfter.boxes.every((a, i) => wAfter.boxes.every((b, j) => i === j || !overlapB(a, b))) && JSON.stringify(wAfter.boxes[idxR]) !== JSON.stringify(wBefore))
+  /* swap two pictures: dragged from inside a picture */
+  const pics = page.locator('[data-cell]').filter({has: page.locator('img')})
+  if ((await pics.count()) >= 2) {
+    const a = await pics.nth(0).boundingBox(), b2 = await pics.nth(1).boundingBox()
+    const before = S.parseLayout((await pdr()).layoutSpec)
+    const t3 = await tx()
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down(); await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2, {steps: 10}); await page.mouse.up(); await settle(250)
+    const after = S.parseLayout((await pdr()).layoutSpec)
+    check('a picture dropped on another swaps the two: one patch, both pinned', (await tx()) === t3 + 1 && Object.keys(after.pins ?? {}).length === 2 && JSON.stringify(after.boxes) === JSON.stringify(before.boxes), JSON.stringify(after.pins))
+  } else check('(two pictures in boxes to swap)', false)
+  /* Remove */
+  const n0 = S.parseLayout((await pdr()).layoutSpec).boxes.length
+  await page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first().click({position: {x: 30, y: 30}}); await settle(100)
+  check('picking text offers Edit and Remove', (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ') === 'Edit Remove')
+  const t4 = await tx()
+  await page.locator('[data-bar-remove]').click(); await settle(250)
+  check('Remove takes the box away, one patch', S.parseLayout((await pdr()).layoutSpec).boxes.length === n0 - 1 && (await tx()) === t4 + 1)
+  await page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first().click({position: {x: 30, y: 30}}); await settle(100)
+  await page.locator('[data-bar-edit]').click(); await settle(100)
+  const intent2 = await page.evaluate(() => window.__intents?.at(-1))
+  check('Edit opens the post in Structure at that paragraph', intent2 && intent2[0] === 'edit' && intent2[1].id === 'bp1' && /^body\[_key=="/.test(intent2[1].path), JSON.stringify(intent2))
+  /* Page settings of a post, and Clear the layout */
+  await page.locator('[data-settings-open]').click(); await settle(250)
+  check('Page settings of a post: Title, Address under /blog, Description, Edit', (await page.locator('[data-path]').innerText()) === '/blog/old-post' && (await page.locator('[data-settings-edit]').count()) === 1)
+  await page.locator('[data-settings-close]').click(); await settle(250)
+  await page.locator('[data-clear-layout]').click(); await settle(200)
+  check('Clear the layout unsets layoutSpec', !('layoutSpec' in (await pdr())))
+  await page.locator('[data-undo]').click(); await settle(200)
+  check('Undo puts the layout back', typeof (await pdr()).layoutSpec === 'string')
+  check('Zoom out draws the post whole', await (async () => { await page.locator('[data-zoom]').click(); await settle(300); const wrap = await box(page.locator('[data-post] [data-page-wrap]')); await page.locator('[data-zoom]').click(); await settle(200); return wrap.height > 0 })())
 }
 /* a narrow screen: the list, then the page stacked as a phone draws it, with Move up and Move down */
 {

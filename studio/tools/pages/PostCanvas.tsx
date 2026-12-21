@@ -1,0 +1,544 @@
+/*
+  PAGES: a blog post on the canvas. The post's real words and pictures on its layout, placed by the same function the
+  site uses (postCells in src/lib/layout/postFlow.ts) and drawn on the page at the width a case study has, with the grid
+  behind it. A post with no layout is drawn as the site draws it, one running column (stackLayout); looking writes
+  nothing. Moved here from the Layout view in Structure, which this tool replaces.
+
+  Pick: click a box, shift-click for more, Select all. Deal deals the whole post (three deals in the strip); Shuffle deals only
+  the picked boxes again and holds the rest (dealCandidates with `picked`). Drag a box to move it, an edge or corner to
+  resize it, snapped to the grid (src/lib/layout/edit.ts); drag from inside a picture to put it on another picture. Every
+  change is one patch to the draft's layoutSpec, made through `write`, so Undo takes it back in one step. Words are not
+  typed here: Edit opens the post's form in Structure at that paragraph.
+*/
+import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import type {CSSProperties, MutableRefObject} from 'react'
+import {useClient} from 'sanity'
+import {fitPostBaselines} from '../../../src/lib/layout/postBaseline'
+import {setSpots, gridSpots} from '../../../src/lib/layout/postSet'
+import {LAYOUT_PX, LAYOUT_TEXT_PX, parsePostLayout, pictureFit, pinTakes, placedBoxes, postCells, withHeader} from '../../../src/lib/layout/postFlow'
+import type {Cell, Piece} from '../../../src/lib/layout/postFlow'
+import {moveBox, resizeBox, resizeCorner} from '../../../src/lib/layout/edit'
+import type {Corner, Edge} from '../../../src/lib/layout/edit'
+import {serializeLayout} from '../../../src/lib/layout/spec'
+import type {Layout} from '../../../src/lib/layout/types'
+import {GREY, INK, typeStyles} from '../../../src/lib/layout/render'
+import {LATTICES} from '../../../src/lib/layout/lattices'
+import {postInventory} from '../../../src/lib/layout/postInventory'
+import {blankLayout, stackLayout} from '../../../src/lib/layout/pageBody'
+import {dealCandidates, heldBoxes} from '../../lib/postDeal'
+import {startCounts, textCharsPerBox} from '../../lib/dealDefaults'
+import {layoutLattice} from '../../lib/layoutsModel'
+import {measureFromDom} from '../../lib/measureDom'
+import {bakeView, deleteBox, ensureIds, pinItem, pinsKeepTaking, unpinItem} from '../../lib/postLayoutOps'
+import {PAPER, btn, label} from '../ui'
+import {DealsStrip} from './DealsStrip'
+import {pageSize} from './PageCanvas'
+import type {GridId} from './gridLines'
+import {LATTICE_OF} from './gridLines'
+
+const GREY_FILL = '#f4f4f4'
+const NAVY = '#002885'
+
+const HEADING = /^h[1-6]$/
+/* The page's faces (src/styles/parts/01-base.css): Gothic A1 for reading, Inter Tight for headings; loaded in sanity.config.ts */
+const BODY_FACE = "'Gothic A1', sans-serif"
+const HEADING_FACE = "'Inter Tight Variable', 'Inter Tight', sans-serif"
+const plain = (b: any): string => (Array.isArray(b?.children) ? b.children : []).map((c: any) => (typeof c?.text === 'string' ? c.text : '')).join('')
+
+/* image-<id>-<W>x<H>-<ext> to a CDN address, by hand: no dependency, nothing stored. */
+export function imageSrc(item: any, projectId: string, dataset: string): string | null {
+  const ref = item?.asset?._ref
+  const m = typeof ref === 'string' ? /^image-([A-Za-z0-9]+)-(\d+x\d+)-([a-z0-9]+)$/.exec(ref) : null
+  return m ? `https://cdn.sanity.io/images/${projectId}/${dataset}/${m[1]}-${m[2]}.${m[3]}?w=800&auto=format` : null
+}
+
+const css = (s: string): CSSProperties =>
+  Object.fromEntries(s.split(';').filter(Boolean).map((d) => {
+    const [k, v] = d.split(':')
+    return [k.trim().replace(/-([a-z])/g, (_, c) => c.toUpperCase()), v.trim()]
+  }))
+
+type Mode = 'move' | Edge | Corner
+interface Drag {mode: Mode; x: number; y: number; base: Layout; index: number; moved: boolean; next: Layout}
+
+const EDGES: {mode: Edge | Corner; style: CSSProperties; cursor: string}[] = [
+  {mode: 'left', style: {left: -3, top: 10, bottom: 10, width: 6}, cursor: 'ew-resize'},
+  {mode: 'right', style: {right: -3, top: 10, bottom: 10, width: 6}, cursor: 'ew-resize'},
+  {mode: 'top', style: {top: -3, left: 10, right: 10, height: 6}, cursor: 'ns-resize'},
+  {mode: 'bottom', style: {bottom: -3, left: 10, right: 10, height: 6}, cursor: 'ns-resize'},
+  {mode: 'tl', style: {left: -4, top: -4, width: 10, height: 10}, cursor: 'nwse-resize'},
+  {mode: 'tr', style: {right: -4, top: -4, width: 10, height: 10}, cursor: 'nesw-resize'},
+  {mode: 'bl', style: {left: -4, bottom: -4, width: 10, height: 10}, cursor: 'nesw-resize'},
+  {mode: 'br', style: {right: -4, bottom: -4, width: 10, height: 10}, cursor: 'nwse-resize'},
+]
+
+/* A finger needs more to hold than a pointer does */
+const coarse = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
+const fat = (style: CSSProperties): CSSProperties => {
+  const out: Record<string, any> = {...style}
+  for (const k of ['left', 'right', 'top', 'bottom'] as const) if (typeof out[k] === 'number' && out[k] < 0) out[k] = out[k] - 8
+  if (typeof out.width === 'number') out.width += 16
+  if (typeof out.height === 'number') out.height += 16
+  return out
+}
+
+const boxLabel: CSSProperties = {border: `1px solid ${INK}`, font: '12px/18px sans-serif', color: INK, padding: '2px 6px', boxSizing: 'border-box', height: '100%'}
+
+/*
+  The page's baseline (03-blog.css, THE BASELINE), with the same numbers: --b is half a lattice unit; a line is 3
+  baselines, a paragraph's space 4, a heading 6 above and none below; the first line is moved to land on a baseline,
+  using where the fonts' baselines fall in their lines as measured at run time (--base-body, --base-head; see
+  lib/layout/postBaseline.ts), or the large-size fractions until then.
+*/
+const PROSE: CSSProperties = {position: 'relative', lineHeight: 'calc(3 * var(--b))', top: 'calc(round(nearest, var(--bb), var(--b)) - var(--bb))', ['--bb' as any]: 'var(--base-body, calc(1.5 * var(--b) + 0.3em))'}
+const HEAD_LINE: CSSProperties = {fontSize: 'inherit', lineHeight: 'calc(3 * var(--b))', fontWeight: 700, fontFamily: HEADING_FACE}
+
+
+function Words({items}: {items: any[]; opening: boolean; cellIndex?: number}) {
+  return (
+    <div data-prose style={PROSE}>
+      {items.map((b, i) => {
+        const heading = HEADING.test(b.style ?? '')
+        const last = i === items.length - 1
+        const style: CSSProperties = heading
+          ? {...HEAD_LINE, margin: `${i > 0 ? 'calc(6 * var(--b))' : '0'} 0 0`, position: 'relative', top: 'calc(var(--bb) - var(--base-head, calc(1.5 * var(--b) + 0.36em)))', textWrap: 'balance'} as CSSProperties
+          : {margin: last || (b.listItem && items[i + 1]?.listItem) ? 0 : '0 0 calc(4 * var(--b))', paddingLeft: b.listItem ? '1.25em' : 0, hyphens: 'auto', textWrap: 'pretty'} as CSSProperties // as the page's .prose p
+        const text = plain(b)
+        return (
+          <p
+            key={b._key ?? i} data-key={b._key}
+            style={style}
+          >{b.listItem ? '– ' : ''}{text}</p>
+        )
+      })}
+    </div>
+  )
+}
+
+function Picture({item, src, inline = false}: {item: any; src: string | null; inline?: boolean}) {
+  const whole = pictureFit(item) === 'whole'
+  const dims = typeof item?.asset?._ref === 'string' ? /-(\d+)x(\d+)-[a-z0-9]+$/.exec(item.asset._ref) : null
+  const wrap: CSSProperties = {position: 'relative', ...(inline ? {aspectRatio: dims ? `${dims[1]} / ${dims[2]}` : '4 / 3'} : {height: '100%'}), background: src ? undefined : GREY, border: whole ? `1px solid ${GREY}` : undefined, boxSizing: 'border-box'}
+  const fill: CSSProperties = {position: 'absolute', inset: whole ? 'calc(16px * var(--s))' : 0, width: '100%', height: '100%', objectFit: whole ? 'contain' : 'cover', display: 'block'}
+  if (whole) { fill.width = 'calc(100% - 2 * 16px * var(--s))'; fill.height = 'calc(100% - 2 * 16px * var(--s))' }
+  return <div style={wrap}>{src && <img src={src} alt="" style={fill} />}</div>
+}
+
+/* A sketches box's pictures at their own shapes, as the page draws them (setSpots), or the plain grid. */
+function SetTiles({piece, set, src}: {piece: Piece; set: NonNullable<Cell['set']>; src: (i: any) => string | null}) {
+  const ratio = (i: any) => { const d = typeof i?.asset?._ref === 'string' ? /-(\d+)x(\d+)-[a-z0-9]+$/.exec(i.asset._ref) : null; return d ? Number(d[1]) / Number(d[2]) : 1 }
+  const spots = setSpots(set.mode, piece.items.map(ratio), set.w, set.h)
+  const tile = (i: any, k: number, pos: CSSProperties) => (
+    <div key={k} data-tile style={{background: GREY, boxSizing: 'border-box', ...pos}}>
+      {src(i) && <img src={src(i)!} alt="" style={{display: 'block', width: '100%', height: '100%', objectFit: 'contain'}} />}
+    </div>
+  )
+  const where = spots?.pct ?? gridSpots(piece.items.length)
+  return <div data-set-tiles style={{position: 'relative', height: '100%'}}>{piece.items.map((i, k) => { const q = where.find((x) => x.i === k)!; return tile(i, k, {position: 'absolute', left: `${q.x}%`, top: `${q.y}%`, width: `${q.w}%`, height: `${q.h}%`}) })}</div>
+}
+
+
+/* A page-builder block drawn in its box: a media row's pictures, the Mosaic's pictures, or an empty one asking for its first. */
+function Block({item, src}: {item: any; src: (i: any) => string | null}) {
+  const frame: CSSProperties = {position: 'relative', height: '100%', boxSizing: 'border-box', padding: 8, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', justifyContent: 'center', background: GREY_FILL}
+  if (item._type === 'mediaRowSection') {
+    const parts: any[] = Array.isArray(item.items) ? item.items : []
+    const pics = parts.filter((x) => x?._type === 'mediaImage' && src(x.image))
+    if (pics.length) {
+      return <div data-block-pictures style={{display: 'flex', gap: 4, height: '100%'}}>{pics.map((x) => <img key={x._key} src={src(x.image)!} alt="" style={{flex: `${1} 1 0`, minWidth: 0, height: '100%', objectFit: 'cover', display: 'block'}} />)}</div>
+    }
+    const first = parts.find((x) => x?._type === 'mediaImage' || x?._type === 'mediaVideo')
+    if (first?._type === 'mediaVideo') return <div style={boxLabel}>video{typeof first.url === 'string' ? ` ${first.url}` : ''}</div>
+  }
+  if (item._type === 'gridSection') {
+    const tiles: any[] = (Array.isArray(item.tiles) ? item.tiles : []).filter((t: any) => src(t?.image))
+    return (
+      <div style={{...frame, justifyContent: 'flex-start', padding: 0}}>
+        {tiles.length > 0 && <div style={{display: 'flex', flexWrap: 'wrap', gap: 4, width: '100%', height: '100%', overflow: 'hidden'}}>{tiles.map((t) => <img key={t._key} src={src(t.image)!} alt="" style={{height: '45%', minWidth: 0, flex: '1 1 20%', objectFit: 'cover'}} />)}</div>}
+        {!tiles.length && <div style={boxLabel}>Mosaic</div>}
+      </div>
+    )
+  }
+  return <div style={boxLabel}>{item._type ?? 'block'}</div>
+}
+
+
+export function Content({piece, opening, src, inline = false, set, cellIndex}: {piece: Piece; opening: boolean; src: (i: any) => string | null; inline?: boolean; set?: Cell['set']; cellIndex?: number}) {
+  const first = piece.items[0]
+  if (piece.kind === 'set' && set) return <SetTiles piece={piece} set={set} src={src} />
+  if (first?._type === 'image') return <Picture item={first} src={src(first)} inline={inline} />
+  if (piece.items.every((i) => i?._type === 'block')) return <Words items={piece.items} opening={opening} cellIndex={cellIndex} />
+  return <Block item={first} src={src} />
+}
+
+/* The boxes as the layout drew them, while a drag is going: exact, so what is dragged is what is saved. */
+function Wireframe({layout, selected, w}: {layout: Layout; selected: number | null; w: number}) {
+  const {boxes, units, indexes} = placedBoxes(layout)
+  const unit = w / units
+  const top = boxes.length ? Math.min(...boxes.map((b) => b.y)) : 0
+  const bottom = boxes.length ? Math.max(...boxes.map((b) => b.y + b.h)) : 0
+  return (
+    <div style={{position: 'relative', height: (bottom - top) * unit}}>
+      {boxes.map((b, i) => (
+        <div
+          key={indexes[i]} data-wire
+          style={{position: 'absolute', left: b.x * unit, top: (b.y - top) * unit, width: b.w * unit, height: b.h * unit, boxSizing: 'border-box', border: `1px solid ${indexes[i] === selected ? INK : GREY}`, background: PAPER, font: '12px/18px sans-serif', color: indexes[i] === selected ? INK : GREY, padding: '2px 6px'}}
+        >
+          {b.kind}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+
+export interface PostState {picks: number; hasContent: boolean; hasLayout: boolean; holds: boolean}
+export interface PostCtl {deal: () => void; shuffle: () => void; selectAll: () => void; regrid: (g: GridId) => void}
+
+export function PostCanvas({doc, write, grid, gridOn, zoomOut, projectId, dataset, ctlRef, onState, onEdit}: {
+  doc: any
+  write: (fields: Record<string, any>, before?: Record<string, any>) => unknown
+  grid: GridId; gridOn: boolean; zoomOut: boolean; projectId: string; dataset: string
+  ctlRef: MutableRefObject<PostCtl | null>
+  onState: (s: PostState) => void
+  onEdit: (key: string) => void
+}) {
+  const client = useClient({apiVersion: '2024-01-01'})
+  const content = doc.body
+  const list: any[] = Array.isArray(doc.body) ? doc.body : []
+  const headerImage = doc.mainImage
+  const spec: unknown = doc.layoutSpec
+  const saved = useMemo(() => parsePostLayout(spec), [spec])
+  const gridId = LATTICE_OF[grid]
+  /* The header image is the post's first picture (withHeader): the deal counts it whatever the layout is. */
+  const dealBody = useMemo(() => withHeader(content, headerImage, doc.title), [content, headerImage, doc.title])
+  const hasContent = useMemo(() => { const i = postInventory(dealBody).inventory; return i.text + i.image + i.video > 0 }, [dealBody])
+  const stacked = useMemo(() => (saved || spec ? null : hasContent ? stackLayout(dealBody, gridId) : blankLayout(gridId)), [saved, spec, hasContent, dealBody, gridId])
+  const layout = saved ?? stacked
+  const body = useMemo(() => withHeader(content, headerImage, doc.title, layout), [content, headerImage, doc.title, layout])
+  const holds = heldBoxes(saved, dealBody).length > 0
+
+  /* how wide the area is, and the page in it (the width a case study has) */
+  const scroller = useRef<HTMLDivElement>(null)
+  const [area, setArea] = useState({w: 1200, h: 800})
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const read = () => setArea({w: el.clientWidth, h: el.clientHeight})
+    read()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null
+    ro?.observe(el)
+    return () => ro?.disconnect()
+  }, [])
+  const full = pageSize(area.w).width
+  const [ratio, setRatio] = useState(0) // grid height / drawn width, measured
+  const dw = zoomOut && ratio > 0 ? Math.max(240, Math.min(full, (area.h - 48) / ratio)) : full
+  const out = zoomOut
+
+  /* Which pictures have transparency, so the page crops and shows whole as the site does (pictureFit) */
+  const refs = useMemo(() => (Array.isArray(body) ? [...new Set(body.flatMap((i: any) => (i?._type === 'image' && typeof i.asset?._ref === 'string' ? [i.asset._ref as string] : [])))].sort() : []), [body])
+  const refKey = refs.join('|')
+  const [alpha, setAlpha] = useState<Record<string, boolean>>({})
+  useEffect(() => {
+    if (!refs.length) return
+    let live = true
+    Promise.resolve(client.fetch<{_id: string; hasAlpha?: boolean}[]>('*[_id in $refs]{_id, "hasAlpha": metadata.hasAlpha}', {refs}))
+      .then((rows) => { if (live) setAlpha(Object.fromEntries((rows ?? []).map((r) => [r._id, r.hasAlpha === true]))) })
+      .catch(() => undefined)
+    return () => { live = false }
+  }, [refKey, client])
+
+  /* Placement: at most once a frame */
+  const [model, setModel] = useState<ReturnType<typeof postCells> | null>(null)
+  useEffect(() => {
+    if (!layout) { setModel(null); return }
+    const id = requestAnimationFrame(() => {
+      const withAlpha = Array.isArray(body) ? body.map((i: any) => (i?._type === 'image' ? {...i, hasAlpha: alpha[i.asset?._ref] === true} : i)) : body
+      setModel(postCells(layout, withAlpha))
+    })
+    return () => cancelAnimationFrame(id)
+  }, [layout, body, alpha])
+  useLayoutEffect(() => {
+    const g = scroller.current?.querySelector('[data-grid]') as HTMLElement | null
+    if (!g) return
+    const r = g.getBoundingClientRect()
+    if (r.width > 0) { const q = r.height / r.width; if (Math.abs(q - ratio) > 0.01 * Math.max(q, 0.01)) setRatio(q) }
+  })
+
+  /* where the fonts' baselines fall in their lines, as the site measures it, at the size drawn */
+  const type = useRef<HTMLDivElement>(null)
+  const [fontsIn, setFontsIn] = useState(0)
+  const [live, setLive] = useState<Layout | null>(null) // the layout while a drag is going
+  useEffect(() => { let on = true; document.fonts?.ready.then(() => { if (on) setFontsIn((n) => n + 1) }); return () => { on = false } }, [])
+  useLayoutEffect(() => {
+    const wrap = type.current
+    const host = wrap?.querySelector<HTMLElement>('[data-prose]')
+    if (!wrap || !host) return
+    fitPostBaselines(wrap, host, (kind) => {
+      const e = document.createElement('p')
+      if (kind === 'head') Object.assign(e.style, {fontFamily: HEADING_FACE, fontWeight: '700', lineHeight: 'calc(3 * var(--b))'})
+      return e
+    })
+  }, [model, dw, live, fontsIn])
+
+  /* ---- picks, deals, saving ---- */
+  const [picked, setPicked] = useState<number[]>([])
+  const selected: number | null = picked.length === 1 ? picked[0] : null
+  const [deals, setDeals] = useState<Layout[]>([])
+  const [follow, setFollow] = useState<{keys: string[]; from: unknown} | null>(null) // the pieces that were picked, found again in the next deal
+  const [ghost, setGhost] = useState<{x: number; y: number; label: string; over: number | 'rest' | null} | null>(null)
+  const fileEl = useRef<HTMLInputElement>(null)
+  const docId = String(doc._id ?? '').replace(/^drafts\./, '')
+  useEffect(() => { setPicked([]); setDeals([]) }, [docId])
+  const fingers = useMemo(coarse, [])
+
+  /* one change, one patch: the layout as the draft's layoutSpec; Undo (the tool's) puts the earlier one back */
+  const save = (next: Layout | undefined, dealt = false) => {
+    if (next) write({layoutSpec: serializeLayout(dealt || !next.forPost ? next : {...next, forPost: undefined})}, {layoutSpec: spec})
+    else write({layoutSpec: undefined}, {layoutSpec: spec})
+  }
+  const dealOn = (id: string, count: number): Layout[] => {
+    const lat = holds && saved ? layoutLattice(saved) : LATTICES[id] ?? LATTICES.six
+    const counts = startCounts(dealBody)
+    const m = measureFromDom(lat.unitPx, typeStyles('site'), {textChars: textCharsPerBox(dealBody, counts.inventory.text, counts.amount)})
+    try {
+      const cands = dealCandidates(saved, dealBody, lat, m, Math.floor(Math.random() * 1e9), {inventory: counts.inventory, amount: counts.amount, loose: 0})
+      const good = cands.filter((c) => c.fits)
+      return (good.length ? good : cands).slice(0, count).map((c) => ensureIds(c.layout))
+    } finally {
+      ;(m as typeof m & {dispose?: () => void}).dispose?.()
+    }
+  }
+  const dealAll = () => {
+    if (!hasContent) return
+    const three = dealOn(saved?.latticeId ?? gridId, 3)
+    if (!three.length) return
+    setDeals(three); setPicked([])
+    save(three[0], true)
+  }
+  const shuffle = () => {
+    if (!layout || !picked.length) return
+    const base = ensureIds(bakeView(layout))
+    const ids = picked.flatMap((i) => (base.boxes[i]?.id ? [base.boxes[i].id as string] : []))
+    if (!ids.length) return
+    const lat = layoutLattice(base)
+    const counts = startCounts(dealBody)
+    const m = measureFromDom(lat.unitPx, typeStyles('site'), {textChars: textCharsPerBox(dealBody, counts.inventory.text, counts.amount)})
+    let next: Layout | null = null
+    try {
+      const cands = dealCandidates(base, dealBody, lat, m, Math.floor(Math.random() * 1e9), {inventory: counts.inventory, amount: counts.amount, loose: 0, picked: ids})
+      next = (cands.find((c) => c.fits) ?? cands[0])?.layout ?? null
+    } finally {
+      ;(m as typeof m & {dispose?: () => void}).dispose?.()
+    }
+    if (!next) return
+    const keys = (model?.cells ?? []).filter((c) => picked.includes(c.index)).flatMap((c) => c.piece.items.map((i: any) => String(i?._key)))
+    const ready = ensureIds(next)
+    setDeals((d) => [...(d.length ? d : saved ? [saved] : []), ready])
+    setFollow({keys, from: spec})
+    save(ready, true)
+  }
+  /* the picks stay on the same pieces after a deal, so Shuffle can be pressed again */
+  useEffect(() => {
+    if (!follow || !model || spec === follow.from) return
+    const keys = new Set(follow.keys)
+    setPicked(model.cells.filter((c) => c.piece.items.some((i: any) => keys.has(String(i?._key)))).map((c) => c.index))
+    setFollow(null)
+  }, [model, follow, spec])
+  const regrid = (g: GridId) => {
+    if (!saved || holds || !hasContent) return // before a layout is saved the grid only changes how the page is drawn
+    const one = dealOn(LATTICE_OF[g], 1)
+    if (one[0]) { setDeals([one[0]]); setPicked([]); save(one[0], true) }
+  }
+  ctlRef.current = {deal: dealAll, shuffle, selectAll: () => setPicked(layout ? layout.boxes.map((_, i) => i) : []), regrid}
+  const stateKey = `${picked.length}|${hasContent}|${!!saved}|${holds}`
+  useEffect(() => { onState({picks: picked.length, hasContent, hasLayout: !!saved, holds}) }, [stateKey])
+
+  const remove = () => {
+    if (!layout || selected === null) return
+    const cell = model?.cells.find((c) => c.index === selected)
+    let next = deleteBox(layout, selected)
+    for (const i of cell?.piece.items ?? []) if (typeof i?._key === 'string') next = unpinItem(next, i._key)
+    setPicked([])
+    save(next)
+  }
+  const changeImage = async (file: File, key: string) => {
+    try {
+      const asset: any = await (client as any).assets.upload('image', file, {filename: file.name})
+      const ref = {_type: 'reference', _ref: asset._id}
+      if (key === 'header') write({mainImage: {...(headerImage ?? {_type: 'image'}), asset: ref}}, {mainImage: headerImage})
+      else write({body: list.map((i: any) => (i?._key === key ? {...i, asset: ref} : i))}, {body: list})
+    } catch { /* the picture could not be added */ }
+  }
+  const pickedCell = selected !== null ? model?.cells.find((c) => c.index === selected) : undefined
+  const pickedFirst = pickedCell?.piece.items[0]
+  const pickedIsText = pickedFirst?._type === 'block'
+  const pickedIsImage = pickedFirst?._type === 'image'
+
+  /* ---- hand editing ---- */
+  const drag = useRef<boolean>(false)
+  const begin = (e: React.PointerEvent, index: number, mode: Mode) => {
+    if (!layout) return
+    e.preventDefault(); e.stopPropagation()
+    if (e.shiftKey && !fingers && mode === 'move') { setPicked((p) => (p.includes(index) ? p.filter((x) => x !== index) : [...p, index])); return }
+    const base = bakeView(layout)
+    setPicked([index])
+    const d: Drag = {mode, x: e.clientX, y: e.clientY, base, index, moved: false, next: base}
+    drag.current = true
+    const unit = dw / (model?.units ?? 52)
+    const lattice = layoutLattice(base)
+    const move = (ev: PointerEvent) => {
+      if (ev.buttons === 0) { finish(false); return }
+      if (!d.moved && Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 3) return
+      d.moved = true
+      const dx = (ev.clientX - d.x) / unit
+      const dy = (ev.clientY - d.y) / unit
+      const opts = {free: false}
+      d.next =
+        d.mode === 'move' ? moveBox(d.base, lattice, d.index, dx, dy, opts)
+        : d.mode === 'left' || d.mode === 'right' ? resizeBox(d.base, lattice, d.index, d.mode, dx, opts)
+        : d.mode === 'top' || d.mode === 'bottom' ? resizeBox(d.base, lattice, d.index, d.mode, dy, opts)
+        : resizeCorner(d.base, lattice, d.index, d.mode, dx, dy, opts)
+      setLive(d.next)
+    }
+    const up = () => finish(true)
+    const cancel = () => finish(false)
+    const finish = (commit: boolean) => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel)
+      drag.current = false
+      setLive(null)
+      if (!commit || !d.moved) return
+      const next = clearOfOthers(d.next, d.index, d.mode === 'move')
+      if (next && JSON.stringify(next) !== JSON.stringify(d.base)) save(ensureIds(next)) // a drag that ends where it began writes nothing
+    }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel)
+  }
+  /* The box where it was dropped, never over another: a moved box is pushed down to the first free spot, a resize that would cover another is refused (null). */
+  function clearOfOthers(next: Layout, index: number, push: boolean): Layout | null {
+    const hit = (b: Layout['boxes'][number], o: Layout['boxes'][number]) => b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h
+    let box = next.boxes[index]
+    for (let n = 0; n < 200; n++) {
+      const over = next.boxes.filter((o, i) => i !== index && hit(box, o))
+      if (!over.length) break
+      if (!push) return null
+      box = {...box, y: Math.max(...over.map((o) => o.y + o.h)) + 2}
+    }
+    return {...next, boxes: next.boxes.map((b, i) => (i === index ? box : b)), heightUnits: Math.max(next.heightUnits, box.y + box.h + 2)}
+  }
+  /* A picture dragged from inside it: dropped on another picture's box they swap; a click picks it. */
+  const beginPicture = (e: React.PointerEvent, c: Cell) => {
+    if (!layout) return
+    e.preventDefault(); e.stopPropagation()
+    const key = c.piece.items[0]?._key
+    if (typeof key !== 'string') return
+    const start = {x: e.clientX, y: e.clientY}
+    let moved = false
+    const find = (x: number, y: number) => {
+      const stack = document.elementsFromPoint(x, y)
+      const el = stack.map((n) => n.closest('[data-cell]')).find(Boolean) as HTMLElement | undefined
+      const idx = el ? Number(el.dataset.index) : -1
+      return {cell: model?.cells.find((k) => k.index === idx) ?? null, rest: stack.some((n) => n.closest('[data-rest]'))}
+    }
+    const label = String(c.piece.items[0]?._type ?? 'block')
+    const move = (ev: PointerEvent) => {
+      if (ev.buttons === 0) { stop(); return }
+      if (!moved && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 3) return
+      moved = true
+      const hit = find(ev.clientX, ev.clientY)
+      setGhost({x: ev.clientX, y: ev.clientY, label, over: hit.rest ? 'rest' : hit.cell && hit.cell !== c ? hit.cell.index : null})
+    }
+    const up = (ev: PointerEvent) => {
+      const hit = find(ev.clientX, ev.clientY)
+      stop()
+      if (!moved) { setPicked((p) => (e.shiftKey ? (p.includes(c.index) ? p.filter((x) => x !== c.index) : [...p, c.index]) : [c.index])); return }
+      if (hit.rest) { if (layout.pins && key in layout.pins) save(unpinItem(bakeView(layout), key)); return }
+      const target = hit.cell
+      if (!target || target === c || target.piece.kind === 'set' || target.piece.items[0]?._type === 'block') return
+      const base = ensureIds(bakeView(layout))
+      const idOf = (i: number) => base.boxes[i].id as string
+      let next = pinItem(base, key, idOf(target.index))
+      const swapKey = target.piece.items[0]?._key
+      if (typeof swapKey === 'string' && swapKey !== key) next = pinItem(next, swapKey, idOf(c.index))
+      if (!pinTakes(next, body, key) || (typeof swapKey === 'string' && swapKey !== key && !pinTakes(next, body, swapKey))) return // the site would not show it there
+      if (!pinsKeepTaking(layout, next, body)) return
+      save(next)
+    }
+    const stop = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', stop)
+      setGhost(null)
+    }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', stop)
+  }
+  /* inside a picture the picture moves; on its edge the box does */
+  const cellDown = (e: React.PointerEvent, c: Cell) => {
+    if (out) return
+    const first = c.piece.items[0]
+    const isPicture = c.piece.kind !== 'set' && first?._type !== 'block'
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const edge = 10
+    const onEdge = e.clientX - r.left < edge || r.right - e.clientX < edge || e.clientY - r.top < edge || r.bottom - e.clientY < edge
+    if (isPicture && !onEdge) beginPicture(e, c)
+    else begin(e, c.index, 'move')
+  }
+
+  const src = (i: any) => imageSrc(i, projectId, dataset)
+  const firstText = model?.cells.find((c) => c.piece.items.some((i: any) => i?._type === 'block'))
+  const current = deals.findIndex((d) => !!layout && JSON.stringify(d.boxes) === JSON.stringify(layout.boxes))
+  const baseline = gridOn
+  return (
+    <div style={{position: 'absolute', inset: 0}}>
+      <input ref={fileEl} data-file type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; const k = pickedFirst?._key; e.target.value = ''; if (f && typeof k === 'string') void changeImage(f, k) }} />
+      <div ref={scroller} data-canvas data-post style={{position: 'absolute', inset: 0, overflowX: 'hidden', overflowY: 'auto', background: '#f4f4f4'}} onPointerDown={(e) => { if (e.target === e.currentTarget) setPicked([]) }}>
+        <div data-page-wrap style={{position: 'relative', width: dw, margin: '24px auto 96px', background: '#fff', outline: `1px solid ${INK}`}}>
+          <div data-page ref={type} onPointerDown={() => setPicked([])} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: dw / LAYOUT_PX, ['--b' as any]: `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`, padding: '24px 0'}}>
+            <div data-post-title style={{font: `700 calc(36px * var(--s)) / 1.1 ${HEADING_FACE}`, color: INK, padding: '0 0 calc(24px * var(--s))', margin: 0}}>{doc.title || 'Untitled'}</div>
+            <div style={{position: 'relative'}}>
+              {gridOn && layout && (() => {
+                const lat = layoutLattice(layout)
+                const u = lat.widthUnits
+                const edges = [...new Set([...lat.starts, ...lat.ends])].sort((a, b) => a - b)
+                return (
+                  <div data-columns aria-hidden="true" style={{position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'none', zIndex: 0}}>
+                    {edges.map((e) => <div key={e} style={{position: 'absolute', top: 0, bottom: 0, left: `${(e / u) * 100}%`, width: 1, background: '#8fa5e6'}} />)}
+                  </div>
+                )
+              })()}
+              {!layout ? <div style={{...label, width: 'auto'}}>This layout could not be read.</div> : live ? <Wireframe layout={live} selected={selected} w={dw} /> : (
+                <div data-grid lang="en" {...(baseline ? {'data-baseline': ''} : {})}
+                  style={{position: 'relative', zIndex: 1, display: 'grid', gridTemplateColumns: `repeat(${model?.units ?? 52}, 1fr)`, gridAutoRows: 'minmax(calc(2 * var(--b)), auto)', fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`, color: INK, columnGap: 0, background: baseline ? `repeating-linear-gradient(to bottom, transparent 0 calc(var(--b) - 1px), #c3cde8 calc(var(--b) - 1px) var(--b))` : undefined, fontFamily: BODY_FACE, fontVariantLigatures: 'common-ligatures contextual', fontVariantNumeric: 'oldstyle-nums', fontKerning: 'normal'}}>
+                  {model?.cells.map((c: Cell, i: number) => (
+                    <div key={i} data-cell data-index={c.index} data-style={c.style} data-selected={picked.includes(c.index) ? '' : undefined}
+                      onPointerDown={(e) => cellDown(e, c)}
+                      style={{...css(c.style), position: 'relative', minWidth: 0, cursor: 'move', userSelect: 'none', pointerEvents: out ? 'none' : undefined, touchAction: selected === c.index ? 'none' : undefined, outline: picked.includes(c.index) ? `3px solid ${NAVY}` : ghost && ghost.over === c.index ? `3px solid ${NAVY}` : `1px solid ${GREY}`, outlineOffset: -1}}
+                      {...(ghost && ghost.over === c.index ? {'data-drop': ''} : {})}>
+                      <Content piece={c.piece} opening={c === firstText} src={src} set={c.set} cellIndex={c.index} />
+                      {selected === c.index && EDGES.map((h) => (
+                        <div key={h.mode} data-handle={h.mode} onPointerDown={(e) => begin(e, c.index, h.mode)} style={{position: 'absolute', cursor: h.cursor, touchAction: 'none', zIndex: 2, background: PAPER, border: h.mode.length === 2 ? `1px solid ${INK}` : undefined, boxSizing: 'border-box', ...(fingers ? fat(h.style) : h.style)}} />
+                      ))}
+                      {selected === c.index && !live && (
+                        <div data-bar onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', left: 4, top: 4, zIndex: 70, display: 'flex', alignItems: 'center', background: NAVY, height: 40, border: `2px solid ${NAVY}`, boxSizing: 'content-box'}}>
+                          {pickedIsText && typeof pickedFirst?._key === 'string' && <button type="button" data-bar-edit style={barBtn} onClick={() => onEdit(pickedFirst._key)}>Edit</button>}
+                          {pickedIsImage && <button type="button" data-change-image style={barBtn} onClick={() => fileEl.current?.click()}>Change image</button>}
+                          <button type="button" data-bar-remove style={{...barBtn, borderRight: 0}} onClick={remove}>Remove</button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {model && model.rest.length > 0 && (
+                <div data-rest {...(ghost?.over === 'rest' ? {'data-drop': ''} : {})} style={{marginTop: 24, borderTop: `1px solid ${INK}`, paddingTop: 12, fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`}}>
+                  {model.rest.map((p, i) => <div key={i} data-piece><Content piece={p} opening={false} src={src} inline /></div>)}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+      {ghost && <div data-ghost style={{position: 'fixed', left: ghost.x + 8, top: ghost.y + 8, border: `1px solid ${INK}`, background: PAPER, font: '12px/18px sans-serif', color: INK, padding: '0 6px', pointerEvents: 'none', zIndex: 10}}>{ghost.label}</div>}
+      {layout && deals.length > 0 && <DealsStrip deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={current < 0 ? deals.length : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true) }} latticeId={layout.latticeId} />}
+    </div>
+  )
+}
+
+const barBtn: CSSProperties = {height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: 0, borderRight: '1px solid #8fa5e6', borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', whiteSpace: 'nowrap', cursor: 'pointer'}

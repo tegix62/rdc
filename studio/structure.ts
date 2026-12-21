@@ -3,7 +3,6 @@ import type {ConfigContext} from 'sanity'
 import {orderableDocumentListDeskItem} from '@sanity/orderable-document-list'
 import {FontsPane} from './tools/FontsTool'
 import {PiecesPane} from './components/pieces/PiecesPane'
-import {PostLayoutView} from './components/PostLayoutView'
 import {map} from 'rxjs'
 
 /*
@@ -23,15 +22,11 @@ import {map} from 'rxjs'
   Tags are not listed. Nothing on the site reads them and no field points at
   them; the type stays in the schema, so nothing stored is lost.
 
-  A page, a project and a blog post open on their Layout view (the page placed on its layout, as it looks on the
-  site; components/PostLayoutView.tsx): the way a page opens (Chris, 20 Dec). The Page tab beside it is the form,
-  which keeps the title, slug, SEO and the block list. Every other document opens on its form. The Preview view that
-  used to sit beside it went in stage 1: "Click to edit" in the top bar shows the same preview site.
+  A page, a project and a blog post open on their form, like every other document. Placing them on a grid is the Pages tool's job
+  (tools/PagesTool.tsx). The Preview view that used to sit beside the form went in stage 1: "Click to edit" in the top
+  bar shows the same preview site.
 */
-export const defaultDocumentNode: DefaultDocumentNodeResolver = (S, {schemaType}) =>
-  schemaType === 'blogPost' || schemaType === 'caseStudy' || schemaType === 'page'
-    ? S.document().views([S.view.component(PostLayoutView).id('layout').title('Layout'), S.view.form().title('Page')])
-    : S.document()
+export const defaultDocumentNode: DefaultDocumentNodeResolver = (S) => S.document()
 
 /*
   A one-of-a-kind document (Site settings, the contact form), opened

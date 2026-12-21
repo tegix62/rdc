@@ -14,7 +14,7 @@ export const slugify = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]
 const FIELD = {display: 'block', width: '100%', height: 40, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${INK}`, background: '#fff', color: INK, fontFamily: '"Gothic A1", sans-serif', fontSize: 16, borderRadius: 0} as const
 const LABEL = {display: 'block', margin: '16px 0 6px', font: '700 13px "Inter Tight", sans-serif', color: NAVY} as const
 
-export function PageSettings({doc, open, write, onClose}: {doc: any; open: boolean; write: (fields: Record<string, any>) => unknown; onClose: () => void}) {
+export function PageSettings({doc, open, write, onClose, onEditForm}: {doc: any; open: boolean; write: (fields: Record<string, any>) => unknown; onClose: () => void; onEditForm?: () => void}) {
   const slugNow: string = doc?.slug?.current ?? ''
   const [title, setTitle] = useState<string>(doc?.title ?? '')
   const [addr, setAddr] = useState<string>(slugNow)
@@ -49,6 +49,7 @@ export function PageSettings({doc, open, write, onClose}: {doc: any; open: boole
       <div data-path style={{marginTop: 6, font: '400 14px/20px "Gothic A1", sans-serif', color: INK}}>{prefix}{slugify(shownAddr)}</div>
       <label style={LABEL} htmlFor="ps-desc">Description</label>
       <textarea id="ps-desc" data-field="description" style={{...FIELD, height: 160, padding: '8px 10px', lineHeight: '24px', resize: 'none'}} value={desc} onChange={(e) => setDesc(e.target.value)} onBlur={commitDesc} />
+      {onEditForm && <button type="button" data-settings-edit onClick={onEditForm} style={{display: 'block', marginTop: 16, height: 40, padding: '0 16px', background: '#fff', color: INK, border: `1px solid ${INK}`, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Edit</button>}
       <button type="button" data-settings-close onClick={onClose} style={{marginTop: 16, height: 40, padding: '0 16px', background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Close</button>
     </div>
   )

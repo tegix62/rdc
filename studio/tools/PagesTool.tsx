@@ -209,7 +209,8 @@ function PagesTool() {
 
   /* the open page's name again opens its Page settings, the way in for a page with no heading */
   const open = (e: PageEntry) => {
-    if (e.id === openId) setSettings(true)
+    if (e.form) (router as any).navigateIntent('edit', {id: e.id, type: e.type})
+    else if (e.id === openId) setSettings(true)
     else router.navigate({docId: e.id})
   }
   /* a plus: a new page on the canvas with Page settings open; nothing is written until something is typed or added */

@@ -1032,6 +1032,19 @@ for (const size of SIZES) {
   check(`${name}: About, which has its own file, still publishes`, (await published()).length === 3 && (await published())[2].join() === 'pg1,page', JSON.stringify(await published()))
   await t.ctx.close()
 }
+/* the pages whose own files draw no blocks open their form in Structure */
+for (const size of SIZES) {
+  const t = await mount(size, someDocs())
+  const {p, name} = t
+  const listed = await p.locator('[data-page-list] [data-page-entry]').evaluateAll((els) => els.map((e) => e.dataset.pageEntry))
+  check(`${name}: ms-paint is not listed; home, blog, contact, licence and privacy are`, !listed.includes('paint') && ['home', 'blog', 'contact', 'lic', 'priv'].every((id) => listed.includes(id)), listed.join())
+  for (const id of ['home', 'blog', 'contact', 'lic', 'priv']) await t.tap(`[data-page-list] [data-page-entry="${id}"]`)
+  const got = await p.evaluate(() => (window.__intents ?? []).map((i) => `${i[0]} ${i[1].id} ${i[1].type}`).join())
+  check(`${name}: each opens its form in Structure, not the canvas, writing nothing`, got === 'edit home page,edit blog page,edit contact page,edit lic page,edit priv page' && (await p.locator('[data-page]').count()) === 0 && (await t.tx()) === 0, got)
+  await t.openPage('pg1')
+  check(`${name}: About still opens on the canvas`, (await p.locator('[data-page]').count()) === 1)
+  await t.ctx.close()
+}
 /* a phone (part 4): 390x844, a finger. Phone is the page as a phone sees it; Computer the computer page at that width. */
 {
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, deviceScaleFactor: 2})

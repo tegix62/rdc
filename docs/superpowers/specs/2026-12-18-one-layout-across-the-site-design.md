@@ -287,8 +287,9 @@ content; the content boards are playable). These are for reacting to, not final.
   than it was made for.
 - **Every box of a page's layout runs from column line to column line** (Chris: "some of your boxes also don't completely
   reach their sides onto the grid"), and its picture fills it. `gridSpan` in `src/lib/builder/toLayout.ts` picks the
-  columns; Shuffle only uses spaces a piece can fill. A page that was never shuffled is still drawn as the site always
-  drew it, each row centred at its own width, so it can sit a few pixels off the lines. OPEN: whether to put those on
-  the lines too, which would move rows on published pages.
+  columns; Shuffle only uses spaces a piece can fill. A page that was never shuffled is on
+  the lines of Six too (decided 22 Dec: "four in the middle, but let me pick six per picture"): a row of pictures takes
+  the middle columns (`rowSpan`, `onLines` in `Sections.astro`), and Full width in the picture's bar (`wide`, saved on
+  the row) gives it all six. It replaced Snap to grid. Desktop only; panels, Edge to edge and slot rows are as they were.
 - A lone picture taller than wide used to take only its ratio's share of its row (a 4:5, 80%). Fixed at the source; no
   published page had one.

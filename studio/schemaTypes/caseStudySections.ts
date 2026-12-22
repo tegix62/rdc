@@ -532,8 +532,8 @@ export const mediaRowSection = defineType({
       initialValue: false,
       description: 'Breaks the group out to the full width of the window.',
     }),
-    // Set by Studio's Pages tool (its bar's Snap to grid); the form does not show it.
-    defineField({name: 'snap', title: 'Snap to grid', type: 'boolean', hidden: true}),
+    // All six columns instead of the middle four. Set in Studio's Pages tool, on the picture; the form does not show it.
+    defineField({name: 'wide', title: 'Full width', type: 'boolean', hidden: true}),
     labelField(),
   ],
   /*

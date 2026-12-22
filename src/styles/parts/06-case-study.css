@@ -1745,6 +1745,33 @@
 }
 
 /*
+  ON THE LINES (Sections.astro, onLines): a page with no layout, on the grid the Pages tool shows. A row of pictures is
+  the middle columns, and its own margins centre it; words, a button and a player start on the line it starts on.
+*/
+@media (min-width: 64rem) {
+  .media-row__items.on-lines {
+    --row-w: calc(var(--row-room) * var(--line-w));
+  }
+  .media-row__items.on-lines > .media-row__item--video:only-child {
+    flex: 1 1 0;
+  }
+  /* The columns decide a lone clip's size, so the height limit (--video-fit) is off, for YouTube and for his own files. */
+  .media-row__items.on-lines > .media-row__item:only-child :is(.work-video-frame, .video, .video__el, .video__poster-wrap img) {
+    width: 100%;
+    max-width: none;
+    max-height: none;
+  }
+  .work-section--text.on-lines,
+  .work-section__words.on-lines,
+  .work-section--button.on-lines,
+  .work-section--embed.on-lines {
+    width: min(42rem, var(--wide-room, 100%) * var(--line-w));
+    margin-left: calc(50% + var(--wide-room, 100%) * (var(--line-x) - 0.5));
+    margin-right: auto;
+  }
+}
+
+/*
   Two images side by side, which is a plate row - so it shares the two-up
   rule above rather than keeping the equal-width columns that were wrong
   there and in Media Row. Only the height ceiling is its own.

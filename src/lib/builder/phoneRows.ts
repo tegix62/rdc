@@ -54,7 +54,7 @@ function mediaRow(sec: any, width: number, height: number): Box {
   const aspectOf = (it: any) => itemAspect(it) ?? avg
   const isText = (it: any) => it._type === TEXT_ITEM
   const wordsH = (it: any, w: number) => textHeight(plainText(it.body), w, ROW_TEXT_PX, ROW_TEXT_LH)
-  const base = {key: String(sec._key), kind: 'pictures' as const, type: sec._type, edge, panel, snap: sec.snap === true}
+  const base = {key: String(sec._key), kind: 'pictures' as const, type: sec._type, edge, panel, wide: sec.wide === true}
   const x0 = Math.round((width - inner) / 2)
   if (n === 0) return {...base, h: 160, items: []}
 

@@ -9,7 +9,7 @@
   `rowsToLayout`. The dealer is not used here: it fills columns from their floors down, so it could only deal below the
   rows.
 
-  Edge to edge rows are breaks: they are held whatever is picked, and nothing goes beside or across them. Each placed
+  Edge to edge and Full width rows are breaks: they are held whatever is picked, and nothing goes beside or across them. Each placed
   box is pinned to its section by key, so the site (LayoutPost, through SectionsOrLayout) puts the right piece in it.
 */
 import {mulberry32} from '../layout/rng'
@@ -36,8 +36,8 @@ export function pagesLayout(spec: unknown, parse: (s: unknown) => Layout | null)
   return l && l.boxes.length > 0 && l.boxes.every((b) => b.from === 'pages') ? l : null
 }
 
-/** A section's pieces that make it a break: an Edge to edge row. */
-export const isBreak = (sec: any): boolean => sec?._type === 'mediaRowSection' && sec.edgeToEdge === true
+/** A section's pieces that make it a break: an Edge to edge row, or one at Full width. */
+export const isBreak = (sec: any): boolean => sec?._type === 'mediaRowSection' && (sec.edgeToEdge === true || sec.wide === true)
 
 /**
  * The box of every section, in order: the saved layout's where it has one (a row that changed shape takes its new size

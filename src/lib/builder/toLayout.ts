@@ -54,12 +54,25 @@ export function gridSpan(lat: Lattice, need: number): {x: number; w: number} {
 }
 export const GROW = 1.1
 
+/**
+ * The columns a row of pictures takes: centred on the page (Chris: "four in the middle"), growing by up to 15% to reach a
+ * line. On Six a picture nearly five columns wide takes the middle four; Full width gives it all six. Where the middle
+ * would cost it a third of its size (a square picture on Six), or the grid has no middle (Tufte), gridSpan decides.
+ */
+export function rowSpan(lat: Lattice, need: number): {x: number; w: number} {
+  const W = lat.widthUnits
+  const mid = lat.starts.filter((s) => lat.ends.includes(W - s) && W - 2 * s > 0 && W - 2 * s <= need * 1.15).map((s) => ({x: s, w: W - 2 * s}))
+  const best = mid.reduce<{x: number; w: number} | null>((a, b) => (!a || b.w > a.w ? b : a), null)
+  return best && best.w >= need * 0.7 ? best : gridSpan(lat, need)
+}
+
 /** How wide a section is at the reference window, in units: its row of pictures, or the words' column. Null for one that takes the whole width. */
 export function needUnits(sec: any, unit: number): number | null {
   const r = pageRows([sec], REFERENCE.width, REFERENCE)[0]
   if (!r) return null
   if (r.kind === 'text' || r.type === 'buttonSection' || r.type === 'embed') return Math.min(TEXT_MAX, roomAt(REFERENCE.width)) / unit
   if (r.kind !== 'pictures' || r.edge || r.panel !== 'none' || !r.items.length) return null
+  if (sec.wide === true) return roomAt(REFERENCE.width) / unit
   return (Math.max(...r.items.map((i) => i.x + i.w)) - Math.min(...r.items.map((i) => i.x))) / unit
 }
 
@@ -80,7 +93,7 @@ export function rowsToLayout(sections: unknown, latticeId: string): Layout {
     /* a button and a player are a line of the words' column: the same box, so they stay under the words they follow */
     const need = needUnits(sec, unit)
     if (need !== null) {
-      ({x, w} = gridSpan(lat, need))
+      ({x, w} = r.kind === 'pictures' ? rowSpan(lat, need) : gridSpan(lat, need))
       if (r.kind === 'pictures') h = Math.max(2, Math.floor(pageRows([sec], REFERENCE.width, REFERENCE, () => Math.floor(w * unit))[0].h / unit)) // its height at that width
     }
     const id = `r${n + 1}`

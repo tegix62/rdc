@@ -77,7 +77,7 @@ export interface CanvasApi {
   /** Places it, and gives back the new section. */
   onPlace: (at: number, kind: string) => any
   onAddToRow: (rowKey: string, end: 'start' | 'end') => void
-  onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel' | 'snap', value: boolean | string) => void
+  onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel' | 'wide', value: boolean | string) => void
   onRemove: (rowKey: string, itemKey: string | null) => void
   /** Delete or Backspace: every picked piece goes, in one change. */
   onRemovePicks: (picks: Pick[]) => void
@@ -186,15 +186,13 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const room = phoneView ? width - 2 * PHONE_MARGIN : roomAt(width)
   const rows = useMemo(() => {
     if (phoneView) return pageRowsPhone(sections, width, PHONE_H)
-    /* a page of rows with a snapped row on it: rows stay where they are, the snapped one takes its columns (on this grid) */
-    const snapped = !layout && sections.some((s: any) => s?.snap === true && s._type === 'mediaRowSection')
-    const lay = layout ?? (snapped ? rowsToLayout(sections, LATTICE_OF[grid]) : null)
-    const only = layout ? undefined : (key: string) => sections.some((s: any) => s._key === key && s.snap === true)
-    const unitPx = lay ? roomAt(width) / (LATTICES[lay.latticeId]?.widthUnits ?? 58) : 0
-    const boxW = (key: string) => { const id = lay?.pins?.[key]; const b = id === undefined ? undefined : lay!.boxes.find((x) => x.id === id); return b && (layout || only!(key)) ? Math.floor(b.w * unitPx) : undefined }
-    const flat = pageRows(sections, width, viewport, lay ? boxW : undefined)
-    return lay ? placeRows(flat, lay, width, only) : flat
-  }, [sections, width, viewport.height, layout, grid, phoneView])
+    /* a page with no layout: rows one below the next, each on its columns of Six, as the site draws them (SectionsOrLayout) */
+    const lay = layout ?? rowsToLayout(sections, 'six')
+    const only = layout ? undefined : () => true
+    const unitPx = roomAt(width) / (LATTICES[lay.latticeId]?.widthUnits ?? 58)
+    const boxW = (key: string) => { const id = lay.pins?.[key]; const b = id === undefined ? undefined : lay.boxes.find((x) => x.id === id); return b ? Math.floor(b.w * unitPx) : undefined }
+    return placeRows(pageRows(sections, width, viewport, boxW), lay, width, only)
+  }, [sections, width, viewport.height, layout, phoneView])
   const lastEnd = rows.reduce((m, r) => Math.max(m, r.y + r.h), 0)
   const pageH = onPhone ? lastEnd + 96 + END_BAR : Math.max(viewport.height, lastEnd) + 320
   const scale = onPhone ? (phoneView || zoomedIn ? 1 : Math.min(1, area.w / WIDE_W)) : zoomOut ? Math.min(1, (area.h - 48) / pageH) : 1
@@ -222,6 +220,9 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   /* a pick that no longer exists is no pick */
   const pick = picked && rowOf(picked.rowKey)?.items.some((i) => i.key === picked.itemKey) ? picked : null
   const pickedRow = pick ? rowOf(pick.rowKey)! : null
+  /* Full width: only where it changes something, so not on a phone's one column, nor on a row that spans the grid already */
+  const canWide = !!pickedRow && !phoneView && pickedRow.kind === 'pictures' && !pickedRow.edge && pickedRow.panel === 'none' && !(pickedRow as any).loose
+    && (!!pickedRow.wide || (pickedRow.items.length > 0 && Math.max(...pickedRow.items.map((i) => i.x + i.w)) - Math.min(...pickedRow.items.map((i) => i.x)) < room - 8))
   const pickedItem = pick && pickedRow ? pickedRow.items.find((i) => i.key === pick.itemKey)! : null
   const padOf = (r: RowBox) => (r.panel === 'none' ? 0 : 32)
   const present = picks.filter((p) => rowOf(p.rowKey)?.items.some((i) => i.key === p.itemKey))
@@ -478,7 +479,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
         <>
           {pickedItem.kind === 'image' && <button type="button" data-change-image style={phoneBtn} onClick={() => askPicture(pickedRow.key, pickedItem.key)}>Change image</button>}
           <button type="button" data-bar-edge aria-pressed={pickedRow.edge} style={pb(pickedRow.edge)} onClick={() => api!.onSetRow(pickedRow.key, 'edgeToEdge', !pickedRow.edge)}>Edge to edge</button>
-          {!pickedRow.edge && <button type="button" data-bar-snap aria-pressed={!!pickedRow.snap} style={pb(!!pickedRow.snap)} onClick={() => api!.onSetRow(pickedRow.key, 'snap', !pickedRow.snap)}>Snap to grid</button>}
+          {canWide && <button type="button" data-bar-wide aria-pressed={!!pickedRow.wide} style={pb(!!pickedRow.wide)} onClick={() => api!.onSetRow(pickedRow.key, 'wide', !pickedRow.wide)}>Full width</button>}
           <span style={{flex: '0 0 auto', font: '700 14px "Inter Tight", sans-serif', color: NAVY, padding: '0 2px 0 4px'}}>Panel</span>
           {PANELS.map((v) => <button key={v} type="button" data-bar-panel data-panel-value={v} aria-pressed={pickedRow.panel === v} style={pb(pickedRow.panel === v)} onClick={() => api!.onSetRow(pickedRow.key, 'panel', v)}>{v[0].toUpperCase() + v.slice(1)}</button>)}
         </>
@@ -578,7 +579,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                 ) : pickedRow.kind === 'pictures' ? (
                   <>
                     <button type="button" data-bar-edge aria-pressed={pickedRow.edge} style={pickedRow.edge ? {...barBtn, background: '#fff', color: NAVY} : barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'edgeToEdge', !pickedRow.edge)}>Edge to edge</button>
-                    {!pickedRow.edge && <button type="button" data-bar-snap aria-pressed={pickedRow.snap} title="Row edges on the grid's columns. A page of rows only shows it here; the site draws it once the page has loose pieces" style={pickedRow.snap ? {...barBtn, background: '#fff', color: NAVY} : barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'snap', !pickedRow.snap)}>Snap to grid</button>}
+                    {canWide && <button type="button" data-bar-wide aria-pressed={!!pickedRow.wide} style={pickedRow.wide ? {...barBtn, background: '#fff', color: NAVY} : barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'wide', !pickedRow.wide)}>Full width</button>}
                     <button type="button" data-bar-panel style={barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'panel', PANELS[(PANELS.indexOf(pickedRow.panel) + 1) % 3])}>Panel {pickedRow.panel[0].toUpperCase() + pickedRow.panel.slice(1)}</button>
                   </>
                 ) : pickedRow.kind === 'block' && !hasFields(pickedRow.type) ? (

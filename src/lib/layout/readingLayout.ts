@@ -181,7 +181,8 @@ export function readingLayout(body: unknown, lat: Lattice, seed: number, from?: 
   /* down the page, a line at a time: words with what is beside them, or one piece */
   const used = new Set(was.flatMap((b) => (b ? [b.id!] : [])))
   let n = 0
-  const id = (i: number) => { if (was[i]) return was[i]!.id!; do n++; while (used.has(`p${n}`)); return `p${n}` }
+  const given = new Set<string>() // words cut in two by a picture were one box: the first part keeps its name
+  const id = (i: number) => { const old = was[i]?.id; if (old && !given.has(old)) { given.add(old); return old } do n++; while (used.has(`p${n}`)); return `p${n}` }
   const boxes: Box[] = []
   const pins: Record<string, string> = {}
   const few = pieces.reduce((t, p) => t + p.items.length, 0) <= 200 // a layout holds 200 pins (spec.ts); past that a box is pinned by its first paragraph

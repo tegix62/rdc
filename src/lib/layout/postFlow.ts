@@ -194,7 +194,7 @@ export const hasWords = (b: any): boolean => visibleText(b).trim() !== ''
 /*
   A post in reading order: every paragraph stays in the box it is pinned to, and one with no pin (written since) goes
   with the paragraph before it. Blank paragraphs are left out, as the page shows nothing for them, unless they are all
-  a box has (a new box, waiting for its words). Null when no paragraph is pinned: shared out like any other layout.
+  a box has (a new box, waiting for its words) or it is being typed in (`typing`: the Pages tool's, never the site's). Null when no paragraph is pinned: shared out like any other layout.
 */
 function pinnedWords(texts: Piece[], boxes: Box[], pins: Record<string, string>): Map<Box, Piece> | null {
   const blocks = texts.flatMap((t) => t.items)
@@ -207,7 +207,7 @@ function pinnedWords(texts: Piece[], boxes: Box[], pins: Record<string, string>)
     if (!out.has(box)) out.set(box, {kind: 'prose', items: []})
     out.get(box)!.items.push(b)
   }
-  out.forEach((p) => { const said = p.items.filter(hasWords); if (said.length) p.items = said })
+  out.forEach((p) => { const said = p.items.filter((b) => hasWords(b) || b.typing === true); if (said.length) p.items = said })
   return out
 }
 

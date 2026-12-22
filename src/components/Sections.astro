@@ -21,6 +21,7 @@ import { fillSet, type SetMode } from '../lib/layout/sets';
 import { plateRowFill, singlePlateFill, fullPlateFill, fillWarning, FILLS, type Fill } from '../lib/measure';
 import { stripStega, stripStegaKey } from '../lib/stega';
 import { buttonLink, buttonWords } from '../lib/button';
+import { rowsToLayout } from '../lib/builder/toLayout';
 import { embedHtml, embedWidth, parseEmbed } from '../lib/embed';
 
 /*
@@ -71,9 +72,19 @@ interface Props {
     page sets it (Chris, 18 Dec: there the shelf is off).
   */
   stackRows?: boolean;
+  /*
+    A page or case study with no layout: pictures take the middle columns of the grid (all of them at Full width) and
+    words, buttons and players start on the same line. The columns are the Pages tool's own (rowsToLayout), so the tool
+    and the page agree. Desktop only; a phone keeps its one column.
+  */
+  onLines?: boolean;
 }
 
-const { sections, where: pageLabel, stackRows = false } = Astro.props;
+const { sections, where: pageLabel, stackRows = false, onLines = false } = Astro.props;
+const lines = onLines ? rowsToLayout(sections, 'six') : null;
+/* --line-x and --line-w: where a section starts and how wide it is, as shares of the grid. */
+const lineOf = (b?: {x: number; w: number}) => (b ? `--line-x:${(b.x / 58).toFixed(5)};--line-w:${(b.w / 58).toFixed(5)}` : undefined);
+const lineStyle = (section: any) => lineOf(lines?.boxes.find((x) => x.id === lines.pins?.[section._key]));
 // Named once so every warning can say "block 4 of 6" - see blockLabel.
 const blockCount = sections?.length ?? 0;
 
@@ -581,7 +592,7 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
       );
     case 'textSection':
       return (
-        <div class="work-section work-section--text">
+        <div class:list={['work-section', 'work-section--text', lines && 'on-lines']} style={lineStyle(section)}>
           {/* h2 - see the comment on imageTextSection's heading above. */}
           {section.heading && <h2 class="t-h3">{section.heading}</h2>}
           {section.body?.length > 0 && <div set:html={renderPortableText(section.body)} />}
@@ -592,7 +603,7 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
       const words = buttonWords(section.label);
       const href = buttonLink(section.link);
       return words && href ? (
-        <div class="work-section work-section--button">
+        <div class:list={['work-section', 'work-section--button', lines && 'on-lines']} style={lineStyle(section)}>
           <a class:list={['button', section.outline === true && 'button--outline']} href={href}>{words}</a>
         </div>
       ) : null;
@@ -604,7 +615,7 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
       const player = parseEmbed(code);
       const made = embedWidth(code);
       return player ? (
-        <div class="work-section work-section--embed" style={made ? `--made: ${made}px` : undefined} set:html={embedHtml(player)} />
+        <div class:list={['work-section', 'work-section--embed', lines && 'on-lines']} style={[made && `--made: ${made}px`, lineStyle(section)].filter(Boolean).join(';') || undefined} set:html={embedHtml(player)} />
       ) : null;
     }
     case 'achievementsSection':
@@ -626,7 +637,7 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
                 ),
             )}
           </div>
-          {section.items?.length > 0 && <div set:html={renderPortableText(section.items)} />}
+          {section.items?.length > 0 && <div class:list={[lines && 'work-section__words on-lines']} style={lines ? lineOf(rowsToLayout([{_type: 'textSection', _key: 'words'}], 'six').boxes[0]) : undefined} set:html={renderPortableText(section.items)} />}
         </div>
       );
     case 'videoHeroSection':
@@ -846,9 +857,10 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
                 different questions and CSS reads them in different places.
               */
               rowLayout && rowLayout !== 'shape' && 'has-slots',
+              lines && !edge && (!panel || panel === 'none') && !(rowLayout && rowLayout !== 'shape') && 'on-lines',
             ]}
             data-fit={!fill && (rowLayout === 'fill' || rowLayout === 'fit') ? rowLayout : undefined}
-            style={fill ? `--fill-ar:${(FILL_W / fill.h).toFixed(4)}` : `${mediaRowStyle(items)};--cell-ar:${cellAspect(section, items)}`}
+            style={fill ? `--fill-ar:${(FILL_W / fill.h).toFixed(4)}` : [mediaRowStyle(items), `--cell-ar:${cellAspect(section, items)}`, lineStyle(section)].filter(Boolean).join(';')}
           >
             {items.map((item: any, i: number) => (
               <figure

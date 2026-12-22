@@ -25,7 +25,7 @@ export interface RowBox {
   y: number
   h: number
   edge: boolean
-  snap?: boolean
+  wide?: boolean
   panel: 'none' | 'light' | 'dark'
   items: RowItem[]
   /* A strip on a phone (three or more in a row): its items run past the screen to this width and scroll sideways. */
@@ -135,7 +135,7 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
   })
   if (n === 0) h = 160
   out.forEach((o) => { o.h = h })
-  return {key: String(sec._key), kind: 'pictures', type: sec._type, h: h + 2 * pad, edge, panel, snap: sec.snap === true, items: out.map((o) => ({...o, h: h}))}
+  return {key: String(sec._key), kind: 'pictures', type: sec._type, h: h + 2 * pad, edge, panel, wide: sec.wide === true, items: out.map((o) => ({...o, h: h}))}
 }
 
 /** A Button's, an Embed's or the Contact form's size in a column this wide, as the site draws it (.button: 12px and 24px around a 24px line, its edges included). */

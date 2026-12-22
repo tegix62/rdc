@@ -207,7 +207,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 {
   let before = await tx()
   await page.locator('[data-row="r3"] [data-item]').first().click(); await settle()
-  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ').includes('Edge to edge Snap to grid Panel None Remove'))
+  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ').includes('Edge to edge Panel None Remove'))
   check('picking writes nothing', (await tx()) === before)
   await page.locator('[data-bar-edge]').click(); await settle()
   check('Edge to edge patches the row', (await tx()) === before + 1 && (await draft()).sections.find((s) => s._key === 'r3').edgeToEdge === true)
@@ -620,18 +620,26 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-row="r4"] [data-item]').first().click(); await settle()
   await page.locator('[data-bar-edge]').click(); await settle()
   check('editing a page of rows writes no layout', !(await page.evaluate(() => 'layoutSpec' in window.__docs['drafts.cs1'])))
-  /* Snap to grid on a page of rows only: drawn snapped here, no layout written */
+  /* Full width: on a row that takes the middle columns, all six on a press; not offered where the row spans the grid already */
   {
+    await page.evaluate(() => { const [a, b] = ['r1', 'r4'].map((k) => window.__docs.cs1.sections.find((x) => x._key === k)); window.__docs.cs9 = {_id: 'cs9', _type: 'caseStudy', pageType: 'Case Study', title: 'Wide', slug: {current: 'wide'}, orderRank: 'z', sections: [{...a, items: a.items.slice(0, 1)}, b]}; window.__route = {docId: 'cs9'}; window.__rerender() }); await settle(300)
+    const spans = async (key) => { const all = await page.locator(`[data-row="${key}"] [data-item]`).evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return [b.left, b.right] })); return [Math.min(...all.map((b) => b[0])), Math.max(...all.map((b) => b[1]))] }
     const t1 = await tx()
     await page.locator('[data-row="r1"] [data-item]').first().click(); await settle()
-    const xs0 = await page.locator('[data-row="r4"] [data-item]').first().boundingBox()
-    check('Snap to grid is in the bar of a row and says what the site does', (await page.locator('[data-bar-snap]').count()) === 1 && /once the page has loose pieces/.test(await page.locator('[data-bar-snap]').getAttribute('title')))
-    await page.locator('[data-bar-snap]').click(); await settle()
-    const dd = await page.evaluate(() => window.__docs['drafts.cs1'])
-    check('Snap to grid sets snap on that row, one patch, and writes no layout', (await tx()) === t1 + 1 && dd.sections.find((x) => x._key === 'r1').snap === true && !('layoutSpec' in dd))
-    check('the button shows pressed, and rows that are not snapped have not moved', (await page.locator('[data-bar-snap]').getAttribute('aria-pressed')) === 'true' && (await page.locator('[data-row="r4"] [data-item]').first().boundingBox()).x === xs0.x)
-    await page.locator('[data-bar-snap]').click(); await settle()
-    check('pressing it again turns it off', (await page.evaluate(() => window.__docs['drafts.cs1'].sections.find((x) => x._key === 'r1').snap)) === false)
+    const mid = await spans('r1'), full = await spans('r4')
+    const col = (full[1] - full[0]) / 58
+    check('a lone picture takes the middle four columns', Math.abs(mid[0] - full[0] - 10 * col) < 2 && Math.abs(full[1] - mid[1] - 10 * col) < 2, JSON.stringify([mid, full]))
+    check('Full width is in its bar, and Snap to grid is gone', (await page.locator('[data-bar-wide]').count()) === 1 && (await page.locator('[data-bar-snap]').count()) === 0)
+    await page.locator('[data-bar-wide]').click(); await settle()
+    const dd = await page.evaluate(() => window.__docs['drafts.cs9'])
+    check('Full width sets wide on that row, one patch, and writes no layout', (await tx()) === t1 + 1 && dd.sections.find((x) => x._key === 'r1').wide === true && !('layoutSpec' in dd))
+    const wide = await spans('r1')
+    check('it now spans all six columns, and shows pressed', Math.abs(wide[0] - full[0]) < 2 && Math.abs(wide[1] - full[1]) < 2 && (await page.locator('[data-bar-wide]').getAttribute('aria-pressed')) === 'true', JSON.stringify([wide, full]))
+    await page.locator('[data-bar-wide]').click(); await settle()
+    check('pressing it again puts it back in the middle', Math.abs((await spans('r1'))[0] - mid[0]) < 1)
+    await page.locator('[data-row="r4"] [data-item]').first().click(); await settle()
+    check('a row that spans the grid already does not offer it', (await page.locator('[data-bar-wide]').count()) === 0)
+    await page.evaluate(() => { delete window.__docs.cs9; delete window.__docs['drafts.cs9']; window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(300)
     /* Redo on a page: Undo then Redo gives back the same sections, one patch each */
     await page.locator('[data-row="r4"] [data-item]').first().click(); await settle()
     await page.locator('[data-bar-edge]').click(); await settle()
@@ -1313,7 +1321,7 @@ for (const size of SIZES) {
   check('phone: a tap picks', (await picksNow()) === 1)
   check('phone: the picked piece\'s actions replace the tools', (await phone.locator('[data-picked-actions]').isVisible()) && !(await phone.locator('[data-tools-row]').isVisible()) && (await phone.locator('[data-picked-actions] [data-bar-remove]').count()) === 1)
   const names = (await phone.locator('[data-picked-actions] button').allInnerTexts()).join(',')
-  check('phone: a picture offers Change image, Edge to edge, Snap to grid, Panel None Light Dark, Remove', names === 'Change image,Edge to edge,Snap to grid,None,Light,Dark,Remove', names)
+  check('phone: a picture offers Change image, Edge to edge, Panel None Light Dark, Remove', names === 'Change image,Edge to edge,None,Light,Dark,Remove', names)
   check('phone: Remove is in reach without swiping the actions', await inReach('[data-picked-actions] [data-bar-remove]'))
   await phone.locator('[data-picked-actions]').evaluate((e) => { e.scrollLeft = e.scrollWidth })
   check('phone: swiped to the end, Remove covers no other action', !(await covered('[data-picked-actions]')))

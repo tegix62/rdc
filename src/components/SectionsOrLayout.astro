@@ -1,7 +1,8 @@
 ---
 /*
   A page's pictures and text, either as the page builder draws them (Sections) or, when the page has a layout saved
-  from its Layout view, placed on that grid (LayoutPost). A page with no layout is drawn exactly as before.
+  from its Layout view, placed on that grid (LayoutPost). With no layout the sections go one below the next, each on
+  the columns of Six (onLines).
 */
 import Sections from './Sections.astro';
 import LayoutPost from './LayoutPost.astro';
@@ -26,5 +27,5 @@ const pages = !!layout && layout.boxes.some((b) => b.from === 'pages');
     <LayoutPost layout={layout} body={pages ? sections : sectionsToBody(sections)} where={where ?? ''} />
   </div>
 ) : (
-  <Sections sections={sections} where={where} stackRows={stackRows} />
+  <Sections sections={sections} where={where} stackRows={stackRows} onLines />
 )}

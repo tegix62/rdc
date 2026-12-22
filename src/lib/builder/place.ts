@@ -18,8 +18,8 @@ export type PlacedRow = RowBox & {loose: boolean; box: {x: number; y: number; w:
 export const isLooseId = (id: string | undefined): boolean => !!id && id.startsWith('l')
 
 /**
- * `only`: with it, just those rows are moved, and only sideways (a page of rows with a snapped row on it: the rows stay
- * where they are, the snapped one takes its columns).
+ * `only`: with it, just those rows are moved, and only sideways (a page with no layout: the rows stay where they are, one
+ * below the next, on their columns).
  */
 export function placeRows(rows: RowBox[], layout: Layout, width: number, only?: (key: string) => boolean): PlacedRow[] {
   const W = LATTICES[layout.latticeId]?.widthUnits ?? 58

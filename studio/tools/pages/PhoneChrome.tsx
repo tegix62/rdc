@@ -110,7 +110,7 @@ export function PhoneTools({picked, slotRef, children}: {picked: boolean; slotRe
 }
 
 /* a grid: its lines, and its name under them */
-export function GridButton({grid, on, onPress, ...data}: {grid: 'gerstner' | 'six' | 'tufte' | 'free'; on: boolean; onPress: () => void} & Data) {
+export function GridButton({grid, on, onPress, ...data}: {grid: 'gerstner' | 'six' | 'times' | 'tufte' | 'free'; on: boolean; onPress: () => void} & Data) {
   return (
     <button type="button" aria-pressed={on} onClick={onPress} style={{...phoneBtn(on), flex: '1 1 0', maxWidth: 72, height: 52, padding: 0, flexDirection: 'column', gap: 2, fontSize: 13}} {...data}>
       <Icon name={grid} />{grid[0].toUpperCase() + grid.slice(1)}

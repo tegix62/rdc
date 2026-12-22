@@ -51,7 +51,7 @@ const fixture = () => [
   check('ids are unique and short', new Set(lay.boxes.map((b) => b.id)).size === 6 && lay.boxes.every((b) => /^[a-z0-9]{1,12}$/.test(b.id)))
   const by = (k) => lay.boxes[secs.findIndex((s) => s._key === k)]
   check('a narrow row is a box narrower than the page', by('narrow').w < W, JSON.stringify(by('narrow')))
-  for (const id of ['mobile', 'six', 'rail']) {
+  for (const id of ['mobile', 'six', 'rail', 'times', 'tufte']) {
     const g = L.LATTICES[id]
     const on = (b) => g.starts.includes(b.x) && g.ends.includes(b.x + b.w)
     check(`${id}: every box runs from column line to column line`, L.rowsToLayout(secs, id).boxes.every(on), JSON.stringify(L.rowsToLayout(secs, id).boxes.map((b) => [b.x, b.w])))
@@ -86,7 +86,7 @@ const fixture = () => [
   {
     const at = (need, id = 'six') => { const b = L.rowSpan(L.LATTICES[id], need); return [b.x, b.w].join() }
     check('rowSpan: five columns wide goes to the middle four, a full row to all six', at(47.4) === '10,38' && at(45) === '10,38' && at(58) === '0,58', [at(47.4), at(45), at(58)].join(' '))
-    check('rowSpan: never less than 0.7 of what it was', [12, 18, 23, 28, 33, 38, 45, 50].every((n) => ['mobile', 'six', 'rail'].every((id) => L.rowSpan(L.LATTICES[id], n).w >= Math.min(n * 0.7, L.gridSpan(L.LATTICES[id], n).w))))
+    check('rowSpan: never less than 0.7 of what it was', [12, 18, 23, 28, 33, 38, 45, 50].every((n) => ['mobile', 'six', 'rail', 'times', 'tufte'].every((id) => L.rowSpan(L.LATTICES[id], n).w >= Math.min(n * 0.7, L.gridSpan(L.LATTICES[id], n).w))))
   }
   /* Rows sit on column lines; Full width takes them all */
   const lat = L.LATTICES.six
@@ -273,7 +273,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   /* a picture so tall and narrow that it hangs below the row it lands beside, and pushes the next one down */
   const wide = (k) => row(k, [pic(k + '1', 1500, 1000)])
   const secs = [wide('a'), row('tall', [pic('t1', 500, 2000)]), wide('b'), wide('c')]
-  for (const id of ['mobile', 'six', 'rail']) {
+  for (const id of ['mobile', 'six', 'rail', 'times', 'tufte']) {
     let worst = 0, over = 0
     for (let seed = 1; seed <= 6; seed++) {
       let sections = secs, layout = null, picked = [{rowKey: 'tall'}]
@@ -352,10 +352,27 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   const g = L.spansOf(L.LATTICES.mobile)
   check('Gerstner: its widths are runs of 2, 3, 4, 5 or 6 equal columns', g.every(({x, w}) => [28, 18, 13, 10, 8].some((c) => x % (c + 2) === 0 && (w + 2) % (c + 2) === 0)) && !g.some((s) => s.x === 12 && s.x + s.w === 28))
 }
+{ /* Times and Tufte (lattices.ts) */
+  const {times, tufte, rail, six} = L.LATTICES
+  check('Times: twelfths, 1-3-2-2-2-2', JSON.stringify([times.starts, times.ends]) === JSON.stringify([[0, 5, 20, 30, 40, 50], [3, 18, 28, 38, 48, 58]]))
+  check('Tufte: 38 and 18, on the lines of Six', JSON.stringify([tufte.starts, tufte.ends]) === JSON.stringify([[0, 40], [38, 58]]) && [...tufte.starts].every((x) => six.starts.includes(x)) && [...tufte.ends].every((x) => six.ends.includes(x)))
+  check('the first Times (rail) has not moved', JSON.stringify([rail.starts, rail.ends]) === JSON.stringify([[0, 6, 20, 30, 40, 50], [4, 18, 28, 38, 48, 58]]))
+  const saved = (id) => { const l = L.shufflePicked([row('a', [pic('a1')]), row('c', [pic('c1')])], null, [{rowKey: 'c'}], id, 3, measure).layout; return L.parseLayout(L.serializeLayout(l)).latticeId }
+  check('a layout on either saves and opens', saved('times') === 'times' && saved('tufte') === 'tufte')
+  const text = {_type: 'textSection', _key: 't', body: [{_type: 'block', _key: 'tb', children: [{_type: 'span', text: 'Words about the work, enough of them to run to a few lines beside a picture. '.repeat(20)}]}]}
+  const at = (secs, seed) => { const r = L.shufflePage(secs, 'tufte', seed * 7919); return (k) => L.boxOf(r.layout, k) }
+  const seeds = Array.from({length: 60}, (_, i) => i + 1)
+  check('Tufte: words keep the wide column', seeds.every((s) => { const b = at([row('w', [pic('w1', 3000, 2000)]), text, row('u', [pic('u1', 1000, 1500)])], s)('t'); return b.x === 0 && b.w === 38 }))
+  check('Tufte: an upright picture stands in the margin, level with its words', seeds.every((s) => { const g = at([text, row('u', [pic('u1', 1000, 1500)])], s); return g('u').x === 40 && g('u').w === 18 && g('u').y === g('t').y }))
+  check('Tufte: a small file is not blown up to the wide column', seeds.every((s) => at([row('w', [pic('w1', 500, 333)]), text], s)('w').w === 18))
+  const wide = new Set(seeds.map((s) => at([row('w', [pic('w1', 3000, 1600)]), text], s)('w').w))
+  check('Tufte: a wide picture takes the margin, the wide column or the whole page', [18, 38, 58].every((w) => wide.has(w)), [...wide].join())
+}
 { /* Shuffle with nothing picked: shufflePage */
   const words = (k) => ({_type: 'textSection', _key: k, body: [{_type: 'block', _key: `${k}b`, children: [{_type: 'span', text: 'Words about the work, enough of them to run to a few lines beside a picture. '.repeat(6)}]}]})
-  const secs = [row('a', [pic('a1')]), words('t'), row('b', [pic('b1'), pic('b2')]), {_type: 'buttonSection', _key: 'go', label: 'Go', link: '/'}, row('c', [pic('c1')]), row('d', [pic('d1')]), row('e', [pic('e1')], {edgeToEdge: true})]
-  for (const id of ['mobile', 'six', 'rail']) {
+  /* wide and upright pictures, as pages have: on Tufte an upright one has only the margin */
+  const secs = [row('a', [pic('a1', 3000, 2000)]), words('t'), row('b', [pic('b1'), pic('b2')]), {_type: 'buttonSection', _key: 'go', label: 'Go', link: '/'}, row('c', [pic('c1')]), row('d', [pic('d1', 3000, 2000)]), row('e', [pic('e1')], {edgeToEdge: true})]
+  for (const id of ['mobile', 'six', 'rail', 'times', 'tufte']) {
     const spans = new Set(L.spansOf(L.LATTICES[id]).map((s) => `${s.x}:${s.w}`))
     const seen = new Set()
     let beside = 0, ok = true
@@ -365,11 +382,11 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
       seen.add(b.map((q) => [q.x, q.y, q.w].join()).join('|'))
       if (b.some((q, i) => i && b[i - 1].y === q.y)) beside++
       const clear = b.every((q, i) => b.every((o, j) => j <= i || q.x + q.w + 2 <= o.x || o.x + o.w + 2 <= q.x || q.y + q.h <= o.y || o.y + o.h <= q.y))
-      const reading = b.every((q, i) => i === 0 || q.y > b[i - 1].y || (q.y === b[i - 1].y && q.x > b[i - 1].x) || b[i - 1].x === q.x)
+      const reading = b.every((q, i) => i === 0 || q.y > b[i - 1].y || (q.y === b[i - 1].y && (q.x > b[i - 1].x || id === 'tufte')) /* the margin is level with either neighbour */ || b[i - 1].x === q.x)
       if (!(r.sections === secs && b.length === secs.length && b.every((q) => spans.has(`${q.x}:${q.w}`)) && clear && reading)) { ok = false; console.log('  ', id, seed, JSON.stringify({clear, reading, b: b.map((q) => [q.id, q.x, q.y, q.w, q.h])})) }
     }
     check(`shufflePage on ${id}: true widths, in reading order, nothing overlapping, the sections untouched, 40 times`, ok)
-    check(`shufflePage on ${id}: it varies, with and without pieces side by side`, seen.size >= 20 && beside > 5 && beside < 40, `${seen.size} different, ${beside} side by side`)
+    check(`shufflePage on ${id}: it varies, with and without pieces side by side`, seen.size >= (id === 'tufte' ? 6 : 20) /* two columns: fewer ways */ && beside > 5 && beside < (id === 'tufte' ? 41 : 40), `${seen.size} different, ${beside} side by side`)
   }
 }
 console.log(failures ? `\n${failures} failed` : '\nall passed')

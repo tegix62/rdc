@@ -6,9 +6,12 @@
 import {LATTICES, guideLines, guidePx, layerEdges} from '../../../src/lib/layout/lattices'
 import {roomAt} from '../../../src/lib/measure'
 
-export type GridId = 'gerstner' | 'six' | 'tufte'
+export type GridId = 'gerstner' | 'six' | 'times' | 'tufte'
+export const GRID_IDS: GridId[] = ['gerstner', 'six', 'times', 'tufte']
 /** The tool's names for the grids, and the lattice ids behind them. */
-export const LATTICE_OF: Record<GridId, string> = {gerstner: 'mobile', six: 'six', tufte: 'rail'}
+export const LATTICE_OF: Record<GridId, string> = {gerstner: 'mobile', six: 'six', times: 'times', tufte: 'tufte'}
+/** The grid a saved layout is on. One saved before Times was corrected is on `rail`. */
+export const gridOf = (latticeId: unknown): GridId | undefined => (latticeId === 'rail' ? 'times' : GRID_IDS.find((k) => LATTICE_OF[k] === latticeId))
 /** Body text of a text section: 1rem on --lh-prose 1.5, at any width (global.css). */
 export const BASELINE_STEP = 24
 /** A text section's heading (t-h3 line) above its words, as rows.ts draws it. */

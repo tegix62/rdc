@@ -1,4 +1,4 @@
-import {BUILT_IN, cleanLatticeSpec} from './lattices'
+import {KNOWN, cleanLatticeSpec} from './lattices'
 import type {Layout} from './types'
 import {SET_MODES} from './sets'
 import {SCREEN_FORMATS} from './formats'
@@ -48,7 +48,7 @@ export function parseLayout(s: string): Layout {
   try { o = JSON.parse(s) } catch { throw new Error('layout is not valid JSON') }
   if (!o || o.v !== 1) throw new Error('unknown layout version')
   if (typeof o.latticeId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(o.latticeId)) throw new Error('layout has no lattice')
-  if (!(BUILT_IN as readonly string[]).includes(o.latticeId)) {
+  if (!KNOWN.includes(o.latticeId)) {
     if (!o.latticeDef) throw new Error('layout has a lattice it does not carry')
     o.latticeDef = cleanLatticeSpec(o.latticeDef) // throws if it is not a whole lattice
     if (o.latticeDef.id !== o.latticeId) throw new Error('layout lattice does not match its copy')

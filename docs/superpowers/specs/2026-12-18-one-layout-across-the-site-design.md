@@ -15,9 +15,12 @@ code comments use his:
 - **the grids**, named so the name says the system:
   - **Gerstner**: Karl Gerstner's Capital grid, 2 to 6 equal columns laid over each other (code id `mobile`).
   - **Six**: six equal columns, the newspaper grid.
-  - **Tufte**: a thin column for notes and captions, then a wide one and four equal ones (4, 12, 8, 8, 8, 8 units),
-    named after Edward Tufte's sidenote layouts. Was shown as Rail; renamed by Chris 18 Dec. Code id stays `rail` so
-    saved layouts still read.
+  - **Times** (22 Dec): a newspaper front page in twelfths, 1-3-2-2-2-2 (3, 13, 8, 8, 8, 8 units), from the Beaver County
+    Times on `layout-references/newspaper-grids-page.jpg`. Code id `times`. Its first reading (4, 12, 8, 8, 8, 8) was shown as
+    Rail, then as Tufte from 18 Dec; it stays as `rail`, unchanged, for Rooms and for layouts saved on it, and shows as Times.
+  - **Tufte** (22 Dec): one wide column for words and main pictures and a margin for notes and small or upright pictures,
+    level with what they explain (38 and 18 units, from the 26 and 12 picas of the Tufte-LaTeX book page). Code id `tufte`.
+    A picture takes the wide column or the whole page only if it stays about a screen tall there. Pages and posts only.
   - **Room**: the client room's own columns.
   In code these are "lattices"; never say lattice to Chris.
 - **Shuffle, Try another, Keep, Arrange by hand**: as in Rooms.

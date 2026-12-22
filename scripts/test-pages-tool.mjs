@@ -379,7 +379,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 /* the grids: the site's own lattices, scaled to the measure; the baseline is the site's text line height */
 {
   await build({
-    stdin: {contents: `export {LATTICES, layerEdges} from '${root}/src/lib/layout/lattices.ts'; export {roomAt} from '${root}/src/lib/measure.ts'`, resolveDir: root, loader: 'ts'},
+    stdin: {contents: `export {LATTICES, layerEdges} from '${root}/src/lib/layout/lattices.ts'; export {roomAt} from '${root}/src/lib/measure.ts'; export {GRID_IDS, LATTICE_OF, gridOf} from '${root}/studio/tools/pages/gridLines.ts'`, resolveDir: root, loader: 'ts'},
     outfile: path.join(outdir, 'lat.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
   })
   const L = await import(path.join(outdir, 'lat.mjs'))
@@ -390,7 +390,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const drawn = () => page.locator('[data-grid-column]').evaluateAll((els) => els.map((e) => parseFloat(e.style.left)).sort((a, b) => a - b))
   const within = (xs, want) => xs.length === want.length && xs.every((x, i) => Math.abs(x - want[i]) <= 1)
   await page.locator('[data-grid-choice="gerstner"]').click(); await settle()
-  for (const [choice, id] of [['six', 'six'], ['tufte', 'rail']]) {
+  for (const [choice, id] of [['six', 'six'], ['times', 'times'], ['tufte', 'tufte']]) {
     await page.locator(`[data-grid-choice="${choice}"]`).click(); await settle()
     const lat = L.LATTICES[id]
     const unit = room / lat.widthUnits
@@ -415,7 +415,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('Gerstner: 90 fields, each as many lines tall as it is units wide', sq.fields.length === 90 && (await drawn()).length === 0 && sq.fields.every((f, i) => f.every((v, k) => Math.abs(v - wantFields[i][k]) <= 1.01)), String(sq.fields.length))
   check('Gerstner: the squares start on a text line at the measure, and come again after 60 lines', Math.abs(sq.left - left) <= 1 && sq.tile === 60 * 24 && (((sq.top - sq.line) % 24) + 24) % 24 === 0, JSON.stringify([sq.left, sq.top, sq.line]))
   await page.locator('[data-grid-choice="tufte"]').click(); await settle()
-  check('Tufte: its six unequal columns, 12 lines', (await drawn()).length === 12)
+  check('Tufte: a wide column and a margin, 4 lines', (await drawn()).length === 4)
+  check('a layout saved before Times was corrected lights Times', L.gridOf('rail') === 'times' && L.GRID_IDS.every((g) => L.gridOf(L.LATTICE_OF[g]) === g) && L.gridOf('room') === undefined)
   check('lines are 1px, grid blue, behind everything, take no clicks', await page.locator('[data-grid-column]').first().evaluate((e) => { const c = getComputedStyle(e); return c.width === '1px' && c.backgroundColor === 'rgb(143, 165, 230)' && c.zIndex === '0' && c.pointerEvents === 'none' }))
   /* the site's text line height at this width, from its own stylesheet */
   const sp = await browser.newPage({viewport: {width, height: 900}})
@@ -441,7 +442,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-grid-choice="tufte"]').click(); await settle()
   check('the lit grid clicked again hides the lines, and none is lit', (await page.locator('[data-grid-column]').count()) === 0 && (await page.locator('[data-baseline]').count()) === 0 && (await page.locator('[data-grid-choice][aria-pressed="true"]').count()) === 0)
   await page.locator('[data-grid-choice="tufte"]').click(); await settle()
-  check('clicking it again shows them', (await drawn()).length === 12 && (await page.locator('[data-grid-choice="tufte"]').getAttribute('aria-pressed')) === 'true')
+  check('clicking it again shows them', (await drawn()).length === 4 && (await page.locator('[data-grid-choice="tufte"]').getAttribute('aria-pressed')) === 'true')
   await page.locator('[data-grid-choice="tufte"]').click(); await settle()
   await page.locator('[data-grid-choice="six"]').click(); await settle()
   check('with the lines hidden, another grid shows its lines', (await drawn()).length === 12 && (await page.locator('[data-grid-choice="six"]').getAttribute('aria-pressed')) === 'true')
@@ -730,7 +731,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const g3 = await gridNow()
     await page.locator('[data-redo]').click(); await settle()
     const g4 = await gridNow()
-    check('Shuffle uses the lit grid, and the lit grid follows Undo and Redo', [g1, g2, g3, g4].join() === 'rail tufte,mobile gerstner,rail tufte,mobile gerstner', [g1, g2, g3, g4].join())
+    check('Shuffle uses the lit grid, and the lit grid follows Undo and Redo', [g1, g2, g3, g4].join() === 'tufte tufte,mobile gerstner,tufte tufte,mobile gerstner', [g1, g2, g3, g4].join())
     await page.locator('[data-undo]').click(); await settle(); await page.locator('[data-undo]').click(); await settle()
     check('and Undo takes the page back to how it was', (await page.evaluate(() => window.__docs['drafts.cs1'].layoutSpec ?? null)) === at0)
     await page.locator('[data-grid-choice="six"]').click(); await settle()
@@ -775,7 +776,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const pinsWere = JSON.stringify(JSON.parse((await pdr()).layoutSpec).pins)
   await page.locator('[data-grid-choice="tufte"]').click(); await settle(400)
   check('a new grid adds no thumbnail, and the lit one is the one on the page', (await page.locator('[data-deal]').count()) === stripWas && (await page.locator('[data-deal][data-deal-current]').count()) === 1)
-  check('with a layout, a new grid keeps the arrangement on its own columns, one patch', JSON.parse((await pdr()).layoutSpec).latticeId === 'rail' && JSON.stringify(JSON.parse((await pdr()).layoutSpec).pins) === pinsWere && (await tx()) === t0 + 5)
+  check('with a layout, a new grid keeps the arrangement on its own columns, one patch', JSON.parse((await pdr()).layoutSpec).latticeId === 'tufte' && JSON.stringify(JSON.parse((await pdr()).layoutSpec).pins) === pinsWere && (await tx()) === t0 + 5)
   await page.locator('[data-grid-choice="six"]').click(); await settle(400)
   /* the saved layout reads back and holds nothing private */
   await build({stdin: {contents: `export {parseLayout, assertNoAssetRefs} from '${root}/src/lib/layout/spec.ts'`, resolveDir: root, loader: 'ts'}, outfile: path.join(outdir, 'spec.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
@@ -1446,7 +1447,7 @@ for (const size of SIZES) {
   const reachable = (sel) => phone.locator(sel).evaluateAll((all) => { const bs = all.filter((b) => b.offsetParent); return bs.length > 0 && bs.every((b) => { const r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.left >= 0 && r.right <= document.documentElement.clientWidth && r.top >= 0 && r.bottom <= 844 && r.width >= 44 && r.height >= 44 && (hit === b || b.contains(hit)) }) })
   check('phone: every button in the top bar is whole, in reach and at least 44px', await reachable('[data-phone-top] button'))
   await phone.locator('[data-view="computer"]').tap(); await psettle(150)
-  check('phone: in Computer view the tools are Shuffle, Gerstner, Six, Tufte, Free', (await labels('[data-tools-row] button')) === 'Shuffle,Gerstner,Six,Tufte,Free', await labels('[data-tools-row] button'))
+  check('phone: in Computer view the tools are Shuffle, Gerstner, Six, Times, Tufte, Free', (await labels('[data-tools-row] button')) === 'Shuffle,Gerstner,Six,Times,Tufte,Free', await labels('[data-tools-row] button'))
   check('phone: every tool is whole, in reach and at least 44px, with nothing to swipe', (await reachable('[data-tools-row] button')) && (await phone.locator('[data-tools-row]').evaluate((e) => e.scrollWidth <= e.clientWidth)))
   await phone.locator('[data-view="phone"]').tap(); await psettle(150)
 

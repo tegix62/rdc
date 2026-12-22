@@ -21,7 +21,7 @@ import {typeStyles} from '../../src/lib/layout/render'
 import {joinLoose, moveLoose} from '../../src/lib/builder/loose'
 import {pagesLayout, reconcile, shufflePage, shufflePicked} from '../../src/lib/builder/shuffle'
 import {measureFromDom} from '../lib/measureDom'
-import {LATTICE_OF} from './pages/gridLines'
+import {GRID_IDS, LATTICE_OF, gridOf} from './pages/gridLines'
 import {DealsStrip} from './pages/DealsStrip'
 import type {DealShot} from './pages/DealsStrip'
 import {Bar} from './pages/Bar'
@@ -113,7 +113,7 @@ function PagesTool() {
   /* the lit grid is the grid the saved layout is on, also after Undo, Redo, a thumbnail or opening another page */
   const savedLattice = useMemo(() => (parsePostLayout(doc?.layoutSpec) as any)?.latticeId, [doc?.layoutSpec])
   useEffect(() => {
-    const g = (Object.keys(LATTICE_OF) as GridId[]).find((k) => LATTICE_OF[k] === savedLattice)
+    const g = gridOf(savedLattice)
     if (g) setGrid(g)
   }, [openId, savedLattice])
   const isPost = doc?._type === 'blogPost'
@@ -259,7 +259,7 @@ function PagesTool() {
           {view === 'computer' && doc ? (
             <>
               <button type="button" data-shuffle style={{...phoneBtn(false, false, true), height: 52, padding: '0 12px', marginRight: 'auto'}} onClick={() => (isPost ? postCtl.current?.shuffle() : shuffle())}>Shuffle</button>
-              {(['gerstner', 'six', 'tufte'] as GridId[]).map((g) => <GridButton key={g} grid={g} on={gridOn && grid === g} onPress={() => pickGrid(g)} data-grid-choice={g} />)}
+              {GRID_IDS.map((g) => <GridButton key={g} grid={g} on={gridOn && grid === g} onPress={() => pickGrid(g)} data-grid-choice={g} />)}
               <GridButton grid="free" on={free} onPress={() => setFree(!free)} data-free="" />
             </>
           ) : null}

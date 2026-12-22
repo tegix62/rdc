@@ -13,7 +13,7 @@
   box is pinned to its section by key, so the site (LayoutPost, through SectionsOrLayout) puts the right piece in it.
 */
 import {mulberry32} from '../layout/rng'
-import {LATTICES, spansOf} from '../layout/lattices'
+import {LATTICES, marginOf, spansOf} from '../layout/lattices'
 import {assertNoAssetRefs} from '../layout/spec'
 import {moveItemToNewRow} from './edit'
 import {GROW, gridSpan, needUnits, rowsToLayout, unitPxAt} from './toLayout'
@@ -28,6 +28,8 @@ export type Pick = {rowKey: string; itemKey?: string}
 const GAP_UNITS = 2
 /* The narrowest space a loose piece is put in: about 180px at the reference window. */
 const MIN_UNITS = 8
+/* about a screen tall, in units */
+const SCREEN_UNITS = 40
 /* the contact form is no use narrower than this (px at the reference window) */
 const FORM_MIN_PX = 360
 
@@ -242,6 +244,7 @@ export function shufflePicked(
  * right and top to bottom, and rows of pictures stay together (nothing is taken out of the sections). A picture and the
  * words next to it, or two single pictures, go side by side or each on a line of its own; the seed picks among the
  * widths that suit the piece (`needUnits`). Words with no picture beside them keep one column down the whole page.
+ * On Tufte words keep the wide column, and a picture, or words short enough to be its note, stands in the margin beside them.
  */
 export function shufflePage(sections: any[], latticeId: string, seed: number): ShuffleResult {
   type Span = {x: number; w: number}
@@ -271,7 +274,15 @@ export function shufflePage(sections: any[], latticeId: string, seed: number): S
     return list.length ? list : [gridSpan(lat, p.need)]
   }
   const heightOf = (p: Part, w: number) => p.keys.reduce((t, k) => t + tall(k, w), 0) + GAP_UNITS * (p.keys.length - 1)
-  const reading = (p: Part) => { const all = fit(p, 0.7), side = all.filter((s) => s.x === 0 || s.x + s.w === W || s.x === W - s.x - s.w); return side.length ? side : all }
+  const margin = marginOf(lat)
+  /* Tufte: the wide column or the whole page, for a picture that stays about a screen tall there and whose file is not blown up */
+  const main = (p: Part): Span[] => (margin ? [margin.words, {x: 0, w: W}] : []).filter((s) => {
+    if (p.kind === 'words') return s.w < W
+    const items: any[] = secs.find((x: any) => x._key === p.keys[0])?.items ?? []
+    const file = Math.min(...items.map((it) => Number(/-(\d+)x\d+-[a-z0-9]+$/.exec(it?.image?.asset?._ref ?? '')?.[1] ?? Infinity)))
+    return heightOf(p, s.w) <= SCREEN_UNITS && (s.w * unit) / Math.max(1, items.length) <= file * GROW
+  })
+  const reading = (p: Part) => { if (margin) return [margin.words]; const all = fit(p, 0.7), side = all.filter((s) => s.x === 0 || s.x + s.w === W || s.x === W - s.x - s.w); return side.length ? side : all }
   const words = parts.find((p) => p.kind === 'words')
   const column = words ? one(reading(words)) : null
 
@@ -292,9 +303,16 @@ export function shufflePage(sections: any[], latticeId: string, seed: number): S
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i], q = parts[i + 1]
     const pair = q && ((p.kind === 'picture' && q.kind !== 'full' && q.kind !== 'row') || (p.kind === 'words' && q.kind === 'picture'))
-    if (pair && rand() < 0.7) {
+    /* on Tufte a picture too upright for the wide column always looks for something to stand beside */
+    const likely = margin && [p, q].some((t) => t?.kind === 'picture' && !main(t).length) ? 1 : 0.7
+    if (pair && rand() < likely) {
       /* left to right is the order they were made in; neither runs on alone for more than half a screen */
-      const both = fit(p, 0.45).flatMap((a) => fit(q, 0.45).filter((b) => b.x >= a.x + a.w + GAP_UNITS).map((b) => [a, b]))
+      const beside = margin ? [[margin.words, margin.side], [margin.side, margin.words]].filter(([a, b]) => {
+        const [sideP, mainP] = a === margin.side ? [p, q] : [q, p]
+        if (!main(mainP).some((s) => s.w < W)) return false
+        return heightOf(sideP, margin.side.w) - heightOf(mainP, margin.words.w) <= (sideP.kind === 'words' ? 0 : 18)
+      }) : null
+      const both = beside ?? fit(p, 0.45).flatMap((a) => fit(q, 0.45).filter((b) => b.x >= a.x + a.w + GAP_UNITS).map((b) => [a, b]))
         .filter(([a, b]) => [[p, a], [q, b]].every(([t, s]) => (t as Part).kind !== 'words' || (s as Span).w >= (t as Part).need * 0.65))
         .filter(([a, b]) => Math.abs(heightOf(p, a.w) - heightOf(q, b.w)) <= 18)
       const full = both.filter(([a, b]) => a.w + b.w >= W * 0.72)
@@ -307,9 +325,9 @@ export function shufflePage(sections: any[], latticeId: string, seed: number): S
     }
     if (p.kind === 'full') { const b = base.boxes.find((x) => x.id === base.pins![p.keys[0]])!; y += put(p, b) }
     else if (p.kind === 'words') y += put(p, column!)
-    else if (p.kind === 'row') y += put(p, one(fit(p, 0.7)))
+    else if (p.kind === 'row') y += put(p, one(main(p).length ? main(p) : margin ? [{x: 0, w: W}] : fit(p, 0.7)))
     else {
-      const all = fit(p, 0.6), side = all.filter((s) => s.x === 0 || s.x + s.w === W || s.x === column?.x || s.x === W - s.x - s.w)
+      const all = main(p).length ? main(p) : margin ? [margin.side] : fit(p, 0.6), side = all.filter((s) => s.x === 0 || s.x + s.w === W || s.x === column?.x || s.x === W - s.x - s.w)
       y += put(p, one(side.length ? side : all))
     }
   }

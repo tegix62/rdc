@@ -6,7 +6,8 @@
 import type {ReactNode} from 'react'
 import {Icon} from './icons'
 import {FINGER, Group, IconButton, phoneBtn} from './PhoneChrome'
-import type {GridId} from './PageCanvas'
+import {GRID_IDS} from './gridLines'
+import type {GridId} from './gridLines'
 
 const NAVY = '#002885'
 
@@ -29,7 +30,7 @@ export function Bar({title, onPages, listOpen, onTitle, onShuffle, deals, grid, 
       <button type="button" data-shuffle style={{...phoneBtn(false, false, true), padding: '0 14px'}} onClick={onShuffle}>Shuffle</button>
       {deals}
       <Group>
-        {(['gerstner', 'six', 'tufte'] as GridId[]).map((g) => choice(g, gridOn && grid === g, () => onGrid(g), {'data-grid-choice': g}))}
+        {GRID_IDS.map((g) => choice(g, gridOn && grid === g, () => onGrid(g), {'data-grid-choice': g}))}
         {choice('free', free, () => setFree(!free), {'data-free': ''})}
       </Group>
       <div style={{flex: '1 1 0'}} />

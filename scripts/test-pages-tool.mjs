@@ -1383,43 +1383,36 @@ for (const size of SIZES) {
   check('phone: the list first, no canvas', (await phone.locator('[data-page]').count()) === 0)
   await phone.locator('[data-page-entry="cs1"]').tap()
   await phone.waitForSelector('[data-page]')
-  check('phone: a tap on a page opens it; Phone is on; nothing written', (await phone.locator('[data-view="phone"][aria-pressed="true"]').count()) === 1 && (await ptx()) === 0)
+  check('phone: a tap on a page opens it, as a phone sees it; nothing written', (await phone.locator('[data-canvas][data-phone="phone"]').count()) === 1 && (await ptx()) === 0)
   check('phone: no old stack, no Move up or Move down', (await phone.locator('[data-phone-stack], [data-move-up], [data-move-down]').count()) === 0)
   check('phone: the page is the site\'s phone page - one column 358 wide', Math.round((await pbox(item('r1', 0))).width) === 358, String((await pbox(item('r1', 0))).width))
   check('phone: a strip scrolls sideways (3 pictures run past the screen)', await phone.locator('[data-strip="r3"]').evaluate((e) => e.scrollWidth > e.clientWidth))
 
-  /* the tools row: one row, buttons at least 44px, the last one not cut off */
-  const toolNames = await phone.locator('[data-tools-row] button').allInnerTexts()
-  check('phone: the tools are Shuffle, Gerstner, Six, Tufte, Free, Undo, Redo, Publish', toolNames.join(',') === 'Shuffle,Gerstner,Six,Tufte,Free,Undo,Redo,Publish', toolNames.join(','))
-  const tallest = await phone.locator('[data-phone-tools] button, [data-phone-top] button').evaluateAll((bs) => Math.min(...bs.filter((b) => b.offsetParent).map((b) => b.getBoundingClientRect().height)))
-  check('phone: every button is at least 44px tall', tallest >= 44, String(tallest))
-  /* whole on screen, and on top: what a thumb would hit in the middle of it is the button itself */
-  const inReach = (sel) => phone.locator(sel).evaluate((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b })
-  const covered = (row) => phone.locator(`${row} button`).evaluateAll((bs) => bs.some((b, i) => i > 0 && b.getBoundingClientRect().left < bs[i - 1].getBoundingClientRect().right))
-  check('phone: Undo is in reach without swiping the tools', await inReach('[data-tools-row] [data-undo]'))
-  await phone.locator('[data-tools-row]').evaluate((e) => { e.scrollLeft = e.scrollWidth })
-  check('phone: swiped to the end, no tool covers another', !(await covered('[data-tools-row]')))
-  const gap = await phone.evaluate(() => { const r = document.querySelector('[data-tools-row]').getBoundingClientRect(); const b = document.querySelector('[data-publish]').getBoundingClientRect(); return r.right - b.right })
-  check('phone: scrolled to the end, the last button ends short of the edge', gap >= 8, String(gap))
-  await phone.locator('[data-tools-row]').evaluate((e) => { e.scrollLeft = 0 })
+  /* the bar at the top is always the same; in Phone view with nothing picked there is no bar at the bottom */
+  const labels = (sel) => phone.locator(sel).evaluateAll((bs) => bs.filter((b) => b.offsetParent).map((b) => b.getAttribute('aria-label') || b.innerText.trim()).join())
+  check('phone: the top bar is Pages, the name, the other view, Undo, Redo, Publish', (await labels('[data-phone-top] button')) === 'Pages,Chateau Seven,Computer,Undo,Redo,Publish', await labels('[data-phone-top] button'))
+  check('phone: nothing picked in Phone view, no bar at the bottom and no deals', !(await phone.locator('[data-phone-tools]').isVisible()) && (await phone.locator('[data-deals], [data-shuffle]').count()) === 0)
+  /* whole on screen, big enough for a finger, on top of everything, and none over another */
+  const reachable = (sel) => phone.locator(sel).evaluateAll((all) => { const bs = all.filter((b) => b.offsetParent); return bs.length > 0 && bs.every((b) => { const r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.left >= 0 && r.right <= document.documentElement.clientWidth && r.top >= 0 && r.bottom <= 844 && r.width >= 44 && r.height >= 44 && (hit === b || b.contains(hit)) }) })
+  check('phone: every button in the top bar is whole, in reach and at least 44px', await reachable('[data-phone-top] button'))
+  await phone.locator('[data-view="computer"]').tap(); await psettle(150)
+  check('phone: in Computer view the tools are Shuffle, Gerstner, Six, Tufte, Free', (await labels('[data-tools-row] button')) === 'Shuffle,Gerstner,Six,Tufte,Free', await labels('[data-tools-row] button'))
+  check('phone: every tool is whole, in reach and at least 44px, with nothing to swipe', (await reachable('[data-tools-row] button')) && (await phone.locator('[data-tools-row]').evaluate((e) => e.scrollWidth <= e.clientWidth)))
+  await phone.locator('[data-view="phone"]').tap(); await psettle(150)
 
   /* picking: a tap picks, a second tap adds, a tap on a picked one drops it, an empty tap drops all */
   await item('r1', 0).tap(); await psettle(80)
   check('phone: a tap picks', (await picksNow()) === 1)
-  check('phone: the picked piece\'s actions replace the tools', (await phone.locator('[data-picked-actions]').isVisible()) && !(await phone.locator('[data-tools-row]').isVisible()) && (await phone.locator('[data-picked-actions] [data-bar-remove]').count()) === 1)
-  const names = (await phone.locator('[data-picked-actions] button').allInnerTexts()).join(',')
-  check('phone: a picture offers Change image, Edge to edge, Panel None Light Dark, Remove', names === 'Change image,Edge to edge,None,Light,Dark,Remove', names)
-  check('phone: Remove is in reach without swiping the actions', await inReach('[data-picked-actions] [data-bar-remove]'))
-  await phone.locator('[data-picked-actions]').evaluate((e) => { e.scrollLeft = e.scrollWidth })
-  check('phone: swiped to the end, Remove covers no other action', !(await covered('[data-picked-actions]')))
-  await phone.locator('[data-picked-actions]').evaluate((e) => { e.scrollLeft = 0 })
+  const picture = 'Change image,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove'
+  check('phone: a picked picture has its own bar: its image, its width, its panel, Remove', (await labels('[data-picked-actions] button')) === picture && !(await phone.locator('[data-tools-row]').isVisible()), await labels('[data-picked-actions] button'))
+  check('phone: every one is whole, in reach and at least 44px, with nothing to swipe', (await reachable('[data-picked-actions] button')) && (await phone.locator('[data-picked-actions]').evaluate((e) => e.scrollWidth <= e.clientWidth)))
   await item('r1', 1).tap(); await psettle(80)
   check('phone: a second tap adds it (no shift key)', (await picksNow()) === 2)
-  check('phone: with two picked, the row offers Remove', (await phone.locator('[data-picked-actions] button').allInnerTexts()).join() === 'Remove')
+  check('phone: with two picked, the row offers Remove', (await labels('[data-picked-actions] button')) === 'Remove')
   await item('r1', 1).tap(); await psettle(80)
   check('phone: a tap on a picked piece drops it from the pick', (await picksNow()) === 1)
   await phone.touchscreen.tap(8, 700); await psettle(80)
-  check('phone: a tap on empty page drops the pick and brings the tools back', (await picksNow()) === 0 && (await phone.locator('[data-tools-row]').isVisible()))
+  check('phone: a tap on empty page drops the pick, and its bar goes', (await picksNow()) === 0 && !(await phone.locator('[data-phone-tools]').isVisible()))
   check('phone: picking wrote nothing', (await ptx()) === 0)
 
   /* an unpicked piece lets the page scroll */
@@ -1431,6 +1424,8 @@ for (const size of SIZES) {
 
   /* a picked piece drags: one patch, a new order */
   await item('tx', 0).tap(); await psettle(60)
+  if (await phone.locator('[contenteditable="true"]').count()) { await phone.locator('[data-keyboard-down]').tap(); await psettle(80) }
+  check('phone: with the keyboard away the words are still picked', (await picksNow()) === 1 && (await phone.locator('[contenteditable="true"]').count()) === 0)
   const tb = await pbox(item('tx', 0))
   const target = await pbox(phone.locator('[data-row="r1"]'))
   await finger([tb.x + tb.width / 2, tb.y + 12], [tb.x + tb.width / 2, target.y + target.height - 40])
@@ -1448,7 +1443,8 @@ for (const size of SIZES) {
   check('phone: a plus opens the chooser (Image, Text, the other blocks, no Cancel)', (await phone.locator('[data-chooser] [data-choose="image"]').count()) === 1 && (await phone.locator('[data-chooser] [data-choose="text"]').count()) === 1 && (await phone.locator('[data-chooser] [data-choose="mosaic"]').count()) === 1 && !/Cancel/.test(await phone.locator('[data-chooser]').innerText()))
   const chooserBox = await pbox(phone.locator('[data-chooser]'))
   const canvasBox = await pbox(phone.locator('[data-canvas]'))
-  check('phone: the chooser is on the screen, inside the page area', chooserBox.y >= canvasBox.y && chooserBox.y + chooserBox.height <= canvasBox.y + canvasBox.height + 1 && chooserBox.x >= 0 && chooserBox.x + chooserBox.width <= 390, JSON.stringify({chooserBox, canvasBox}))
+  const spotBox = await pbox(phone.locator('[data-plus-open]'))
+  check('phone: it is nine drawings across the bottom of the screen, and the plus shows above it', (await labels('[data-chooser] button')) === 'Image,Text,Video,Button,Embed,Contact form,Mosaic,Gather,Work' && (await phone.locator('[data-chooser] button svg').count()) === 9 && (await reachable('[data-chooser] button')) && chooserBox.width === 390 && chooserBox.y >= canvasBox.y && spotBox.y + spotBox.height <= chooserBox.y, JSON.stringify({chooserBox, canvasBox, spotBox}))
   await phone.locator('[data-choose="image"]').tap(); await psettle(150)
   check('phone: choosing Image places a row, one patch', (await ptx()) === before + 1 && (await psecs()).split(',').length === 6)
   check('phone: and shows the pictures at once', (await phone.locator('[data-pictures]').count()) === 1)
@@ -1460,14 +1456,20 @@ for (const size of SIZES) {
   const countsAfter = await phone.evaluate(() => window.__docs['drafts.cs1'].sections.map((x) => (x.items ?? []).length).join())
   check('phone: Add to the row puts one more in a row with room, one patch', countsAfter !== countsBefore && (await ptx()) === before + 2, `${countsBefore} -> ${countsAfter}`)
 
-  /* typing: two taps on words */
+  /* typing: one tap on words, the cursor where the finger was */
   await toTop()
   const wordsAt = await phone.evaluate(() => { const els = [...document.querySelectorAll('[data-kind="text"][data-item] [data-para][data-plain="true"]')]; const r = els[0].getBoundingClientRect(); return [r.x + 20, r.y + 8] })
-  await phone.touchscreen.tap(wordsAt[0], wordsAt[1]); await phone.waitForTimeout(80)
-  await phone.touchscreen.tap(wordsAt[0], wordsAt[1]); await psettle(150)
-  check('phone: two taps on words type in them', (await phone.locator('[contenteditable="true"]').count()) === 1 && (await phone.evaluate(() => document.activeElement?.isContentEditable === true)))
+  await phone.touchscreen.tap(wordsAt[0] + 60, wordsAt[1]); await psettle(150)
+  check('phone: the cursor is where the finger was', await phone.evaluate(() => { const s = getSelection(); return s.anchorOffset > 0 && s.anchorOffset < s.anchorNode.textContent.length }))
+  check('phone: typing has two buttons, keyboard away and Remove, in reach', (await labels('[data-picked-actions] button')) === 'Close the keyboard,Remove' && (await reachable('[data-picked-actions] button')), await labels('[data-picked-actions] button'))
+  check('phone: one tap on words types in them', (await phone.locator('[contenteditable="true"]').count()) === 1 && (await phone.evaluate(() => document.activeElement?.isContentEditable === true)))
   const cbox = await pbox(phone.locator('[contenteditable="true"]'))
   check('phone: the line being typed is on the screen', cbox.y >= 56 && cbox.y + cbox.height <= 844, JSON.stringify(cbox))
+  /* the keyboard takes the bottom 336px, as iOS reports it: the bar stands on it, the line is above the bar */
+  await phone.evaluate(() => { Object.defineProperty(window.visualViewport, 'height', {configurable: true, get: () => 508}); window.visualViewport.dispatchEvent(new Event('resize')) }); await psettle(500)
+  { const bar = await pbox(phone.locator('[data-phone-tools]')); const line = await pbox(phone.locator('[contenteditable="true"]'))
+    check('phone: with the keyboard up the bar stands on it, and what is typed shows above the bar', Math.abs(bar.y + bar.height - 508) <= 1 && line.y >= 56 && line.y + line.height <= bar.y, JSON.stringify({bar, line})) }
+  await phone.evaluate(() => { delete window.visualViewport.height }); await psettle()
   const t1 = await ptx()
   await phone.keyboard.type(' more'); await phone.evaluate(() => document.activeElement.blur()); await psettle(150)
   check('phone: typing is one patch', (await ptx()) === t1 + 1)
@@ -1497,7 +1499,7 @@ for (const size of SIZES) {
   await phone.evaluate(() => { window.__route = {docId: 'bp1'}; window.__rerender() }); await psettle(500)
   const pt0 = await ptx()
   check('phone: a post is its boxes stacked, as a phone sees them, nothing written', (await phone.locator('[data-phone-post] [data-cell]').count()) >= 4 && (await ptx()) === pt0)
-  await phone.locator('[data-phone-post] [data-cell]').nth(1).tap(); await psettle(100)
+  await phone.locator('[data-phone-post] [data-cell]:has(img)').first().tap(); await psettle(100)
   check('phone: on a post a tap picks and the actions take the row', (await phone.locator('[data-phone-post] [data-pick]').count()) === 1 && (await phone.locator('[data-picked-actions] [data-bar-remove]').count()) === 1)
   await phone.locator('[data-picked-actions] [data-bar-remove]').tap(); await psettle(200)
   check('phone: Remove on a post is one patch', (await ptx()) === pt0 + 1)
@@ -1511,8 +1513,9 @@ for (const size of SIZES) {
   const pic = (n) => phone.locator('[data-phone-post] [data-cell]:has(img)').nth(n)
   const lineUp = async () => phone.evaluate(() => [...document.querySelectorAll('[data-phone-post] [data-cell]')].map((e) => e.querySelector('p[data-key]')?.dataset.key ?? 'pic').join())
   let k0 = await ptx()
+  await phone.locator('[data-view="computer"]').tap(); await psettle(200)
   await phone.locator('[data-shuffle]').tap(); await psettle(400)
-  check('phone: Shuffle on a post turns to Computer, where it shows; one patch', (await phone.locator('[data-canvas]').getAttribute('data-phone')) === 'wide' && (await ptx()) === k0 + 1)
+  check('phone: Shuffle on a post is in Computer view, where it shows; one patch', (await phone.locator('[data-canvas]').getAttribute('data-phone')) === 'wide' && (await ptx()) === k0 + 1)
   /* a box's width, by its side */
   const wide0 = S.parseLayout((await post()).layoutSpec).boxes
   await phone.locator('[data-grid] [data-cell]:has(p)').first().tap({position: {x: 60, y: 20}}); await psettle(120)
@@ -1542,7 +1545,7 @@ for (const size of SIZES) {
   { const l = S.parseLayout((await post()).layoutSpec); const id = (k) => l.boxes.find((b) => b.id === l.pins[k])
     check('phone: the computer layout follows: cut words keep their column, every box its own name, nothing over another', id('h1').id !== id('b1').id && id('b1').id === id('b2').id && id('h1').x === id('b2').x && new Set(l.boxes.map((b) => b.id)).size === l.boxes.length && l.boxes.every((a, i) => l.boxes.every((b, j) => j <= i || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)) && boxesBefore.latticeId === l.latticeId, JSON.stringify(l.boxes)) }
   check('phone: and Phone shows the new order', (await lineUp()) === 'h1,pic,b1,pic,b3,pic,b4', await lineUp())
-  check('phone: the pick is dropped, so Undo is there', await phone.locator('[data-undo]').isVisible())
+  check('phone: Undo is there', await phone.locator('[data-undo]').isVisible())
   await phone.locator('[data-undo]').tap(); await psettle(250)
   check('phone: Undo puts the order and the layout back', (await order()) === 'h1,b1,ia,b2,ib,b3,ic,b4' && (await post()).layoutSpec === specBefore)
   /* back on its own place: nothing */

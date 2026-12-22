@@ -39,7 +39,8 @@ import type {NewKind} from '../../../src/lib/layout/pageBody'
 import {Chooser} from './Chooser'
 import {createPortal} from 'react-dom'
 import {useKeepTyping} from './useKeepTyping'
-import {Pinned, phoneBtn} from './PhoneChrome'
+import {IconButton, KeyboardDown, RemoveButton} from './PhoneChrome'
+import {caretToTap, tappedAt} from './caret'
 import {Pictures} from './Pictures'
 import {Plus} from './Plus'
 import {VideoSettings} from './VideoSettings'
@@ -139,7 +140,7 @@ function Words({items, cellIndex}: {items: any[]; opening: boolean; cellIndex?: 
           <p
             key={`${b._key ?? i}${typing ? ' typing' : ''}`} data-key={b._key} /* drawn anew after typing: the browser's own text would stay beside it */
             {...(typing ? {contentEditable: true, suppressContentEditableWarning: true, 'data-typing': ''} : {})}
-            ref={typing ? (el) => { if (el && document.activeElement !== el) { el.focus(); const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const sel = window.getSelection(); sel?.removeAllRanges(); sel?.addRange(r) } } : undefined}
+            ref={typing ? (el) => { if (el && document.activeElement !== el) { el.focus(); const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const sel = window.getSelection(); sel?.removeAllRanges(); sel?.addRange(r); caretToTap(el) } } : undefined}
             onPointerDownCapture={() => { was.current = !!edit && cellIndex !== undefined && edit.selected === cellIndex }}
             onPointerDown={typing ? (e) => e.stopPropagation() : undefined}
             onClick={() => { if (edit && !typing && was.current && !edit.phone && typeof b._key === 'string' && edit.canType(b._key)) edit.setEditing(b._key) }}
@@ -489,6 +490,14 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const now = Date.now()
     const before = lastTap.current
     lastTap.current = {index: c.index, t: now}
+    /* in Phone view one tap on words types there; words with bold, italic or links are only picked, for Edit */
+    if (phone === 'phone' && c.piece.items.every((i: any) => i?._type === 'block')) {
+      const paras = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('p[data-key]')]
+      const key = (paras.find((p) => { const b = p.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom }) ?? paras[0])?.dataset.key
+      setPicked([c.index])
+      if (key && edit.canType(key)) { tappedAt(e.clientX, e.clientY); typeAt(e, c) }
+      return
+    }
     if (before && before.index === c.index && now - before.t < 380 && c.piece.items.every((i: any) => i?._type === 'block')) { lastTap.current = null; setPicked([c.index]); typeAt(e, c); return }
     if (!picked.length) askEmpty(c)
     setPicked((p) => (p.includes(c.index) ? p.filter((x) => x !== c.index) : [...p, c.index]))
@@ -796,9 +805,9 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const phoneActions = !(phone && picked.length) ? null : (
     <>
       {picked.length === 1 && pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings variant="row" item={pickedVideo} onSet={setVideo} onPoster={() => { askPicture(true) }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
-      {picked.length === 1 && pickedIsText && typeof pickedFirst?._key === 'string' && <button type="button" data-bar-edit style={phoneBtn()} onClick={() => onEdit(pickedFirst._key)}>Edit</button>}
-      {picked.length === 1 && pickedPicture && <button type="button" data-change-image style={phoneBtn()} onClick={() => { askPicture() }}>Change image</button>}
-      <Pinned><button type="button" data-bar-remove style={phoneBtn()} onClick={removePicked}>Remove</button></Pinned>
+      {picked.length === 1 && pickedIsText && typeof pickedFirst?._key === 'string' && (editing ? <KeyboardDown /> : <IconButton icon="edit" label="Edit" onPress={() => onEdit(pickedFirst._key)} data-bar-edit="" />)}
+      {picked.length === 1 && pickedPicture && <IconButton icon="picture" label="Change image" onPress={() => { askPicture() }} data-change-image="" />}
+      <RemoveButton onPress={() => { setEditing(null); removePicked() }} />
     </>
   )
   const kbPad = useKeepTyping(!!phone && (!!editing || typingField), scroller, () => scroller.current?.querySelector<HTMLElement>('p[contenteditable], [data-block-fields] :focus') ?? null, [editing, typingField])
@@ -818,7 +827,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   return (
     <EditContext.Provider value={edit}>
     <div style={{position: 'absolute', inset: 0, ...(phone ? {display: 'flex', flexDirection: 'column'} : {})}}>
-      <div ref={scroller} data-canvas data-post data-phone={phone} onPointerDownCapture={closePictures} style={{...(phone ? {position: 'relative', flex: '1 1 0', minHeight: 0} : {position: 'absolute', inset: 0}), overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#f4f4f4', paddingBottom: kbPad || undefined, boxSizing: 'border-box', overscrollBehavior: phone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget) setPicked([]) }}>
+      <div ref={scroller} data-canvas data-post data-phone={phone} onPointerDownCapture={closePictures} style={{...(phone ? {position: 'relative', flex: '1 1 0', minHeight: 0} : {position: 'absolute', inset: 0}), overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#f4f4f4', paddingBottom: kbPad || (phone && chooser ? 320 : undefined), boxSizing: 'border-box', overscrollBehavior: phone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget) setPicked([]) }}>
         <div data-page-wrap style={{position: 'relative', width: dw, margin: phone ? '0 auto 140px' : '24px auto 176px' /* the plus at the end scrolls clear of the deals strip */, background: '#fff', outline: phone ? 'none' : `1px solid ${INK}`}}>
           <div data-page ref={type} onPointerDown={() => setPicked([])} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: phone === 'phone' ? 1 : dw / LAYOUT_PX, ['--b' as any]: phone === 'phone' ? '8px' : `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`, padding: '24px 0'}}>
             <div data-post-title onPointerDown={() => { titleDown.current = editing === null }} onClick={() => { if (titleDown.current && !out) onTitle() }} style={{cursor: out ? undefined : 'pointer', font: phone === 'phone' ? `700 28px / 1.1 ${HEADING_FACE}` : `700 calc(36px * var(--s)) / 1.1 ${HEADING_FACE}`, color: INK, padding: phone === 'phone' ? '0 16px 24px' : '0 0 calc(24px * var(--s))', margin: 0}}>{doc.title || 'Untitled'}</div>
@@ -834,17 +843,17 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                 )
               })()}
               {!layout ? <div style={{...label, width: 'auto'}}>This layout could not be read.</div> : phone === 'phone' ? (
-                /* the boxes as a phone stacks them, in reading order, a column wide; a tap picks, two taps type */
+                /* the boxes as a phone stacks them, in reading order, a column wide; a tap picks, or types in words */
                 <div data-phone-post style={{position: 'relative', display: 'grid', gap: 24, padding: '0 16px', fontSize: 16, color: INK, fontFamily: BODY_FACE}}>
                   {gridOn && <div data-columns aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>{columnLines(grid, area.w, area.w - 32).map((x) => <div key={x} style={{position: 'absolute', top: 0, bottom: 0, left: x, width: 1, background: '#8fa5e6'}} />)}</div>}
                   {model?.cells.map((c: Cell, i: number) => (
                     <div key={c.index} data-cell data-index={c.index} data-selected={picked.includes(c.index) ? '' : undefined} onPointerDown={(e) => cellDown(e, c)} onClick={(e) => tapCell(e, c)}
                       style={{position: 'relative', minWidth: 0, background: '#fff', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: picked.includes(c.index) && editing === null ? 'none' : 'pan-y', ...(lift?.index === c.index ? {zIndex: 60, transform: `translate(${lift.dx}px, ${lift.dy}px) scale(${lift.scale})`, transformOrigin: lift.at} : {}), ...(c.set ? {aspectRatio: `${c.set.w} / ${c.set.h}`} : {})}}>
                       <Content piece={c.piece} opening={false} src={src} set={c.set} cellIndex={c.index} inline={!c.set} />
-                      {picked.includes(c.index) && <span data-pick style={{position: 'absolute', inset: 0, border: `3px solid ${NAVY}`, boxSizing: 'border-box', pointerEvents: 'none'}} />}
+                      {picked.includes(c.index) && !editing && <span data-pick style={{position: 'absolute', inset: c.piece.items.every((i: any) => i?._type === 'block') ? -8 : 0, border: `3px solid ${NAVY}`, boxSizing: 'border-box', pointerEvents: 'none'}} />}
                       {/* the plus between this piece and the one before it */}
                       {i > 0 && !lift && !editing && (!saved || inReadingOrder(saved)) && typeof c.piece.items[0]?._key === 'string' && list.some((b) => b?._key === c.piece.items[0]._key) && (
-                        <button type="button" data-add-zone data-plus-spot="gap" aria-label="Place here" onPointerDown={(e) => e.stopPropagation()}
+                        <button type="button" data-add-zone data-plus-spot="gap" data-plus-open={chooser?.before === c.piece.items[0]._key ? '' : undefined} aria-label="Place here" onPointerDown={(e) => e.stopPropagation()}
                           onClick={(e) => { e.stopPropagation(); const r = scroller.current!.getBoundingClientRect(); setPicked([]); setChooser({x: 8, y: Math.max(8, e.currentTarget.getBoundingClientRect().bottom - r.top), before: c.piece.items[0]._key}) }}
                           style={{position: 'absolute', left: 'calc(50% - 28px)', top: -34, width: 56, height: 44, zIndex: 5, margin: 0, padding: 0, border: 0, borderRadius: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation'}}>
                           <span style={{display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff', width: 32, height: 20}}><Plus /></span>
@@ -901,7 +910,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       {phoneActions && slot && createPortal(phoneActions, slot)}
       {asked && <Pictures phone={!!phone} onClose={closePictures} onPick={(id) => (asked.poster ? changePoster(id, asked.key) : changeImage(id, asked.key, asked.item))} />}
       {chooser && <div style={{position: 'absolute', left: 0, top: 0}}><Chooser reveal={!!phone} x={chooser.x} y={chooser.y} only onCancel={() => setChooser(null)} onChoose={(k) => addBox(k as NewKind)} /></div>}
-      {(hasContent || !!spec) && <DealsStrip bar={!!phone} rows={{sections: Array.isArray(body) ? body : [], layout: column}} rowsOn={!spec} onRows={() => { if (spec) { setPicked([]); save(undefined) } }} deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={!spec || current < 0 ? -1 : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true); onLaid?.() }} latticeId={layout?.latticeId ?? gridId} />}
+      {(hasContent || !!spec) && phone !== 'phone' && <DealsStrip bar={!!phone} rows={{sections: Array.isArray(body) ? body : [], layout: column}} rowsOn={!spec} onRows={() => { if (spec) { setPicked([]); save(undefined) } }} deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={!spec || current < 0 ? -1 : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true); onLaid?.() }} latticeId={layout?.latticeId ?? gridId} />}
     </div>
     </EditContext.Provider>
   )

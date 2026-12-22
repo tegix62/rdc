@@ -1,8 +1,11 @@
 /*
   PAGES: what to place. Image and Text as two large buttons, then every other block the page can hold as plain words
   on one line under them. No heading, no Cancel: a click or tap anywhere outside, or Escape, closes it.
+  On a phone (`reveal`) it is AddSheet, across the bottom of the screen; the page scrolls so the place it adds to shows above it.
 */
-import {useEffect, useRef} from 'react'
+import {useEffect, useLayoutEffect, useRef} from 'react'
+import {createPortal} from 'react-dom'
+import {AddSheet} from './AddSheet'
 import {ADD_CHOICES} from '../../../src/lib/blocks'
 import {PAPER} from '../ui'
 
@@ -40,8 +43,16 @@ export function Chooser({x, y, onChoose, onCancel, only = false, reveal = false,
     document.addEventListener('keydown', key)
     return () => { document.removeEventListener('pointerdown', down, true); document.removeEventListener('keydown', key) }
   }, [])
-  /* on a phone it opens under a finger near the bottom of the screen: bring it into view */
-  useEffect(() => { if (reveal) el.current?.scrollIntoView?.({block: 'nearest'}) }, [reveal])
+  const shell = reveal ? document.querySelector<HTMLElement>('[data-phone-shell]') : null
+  useLayoutEffect(() => {
+    const canvas = shell?.querySelector<HTMLElement>('[data-canvas]')
+    const place = canvas?.querySelector('[data-plus-open]')
+    if (!canvas || !place || !el.current) return
+    const over = place.getBoundingClientRect().bottom + 16 - el.current.getBoundingClientRect().top
+    if (over > 0) canvas.scrollTop += over
+  }, [shell])
+  if (shell) return createPortal(
+    <div ref={el} data-chooser onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} style={{position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 90, background: PAPER, borderTop: `2px solid ${NAVY}`}}><AddSheet only={only} hasForm={hasForm} onChoose={onChoose} /></div>, shell)
   const primary = {height: 56, minWidth: 140, padding: '0 20px', background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, borderRadius: 0, font: '700 16px "Inter Tight", sans-serif', cursor: 'pointer'} as const
   const word = {height: 40, padding: '0 12px', background: '#fff', color: INK, border: `1px solid ${INK}`, borderRadius: 0, font: '400 15px "Gothic A1", sans-serif', whiteSpace: 'nowrap', cursor: 'pointer'} as const
   return (

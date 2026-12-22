@@ -5,6 +5,7 @@
   and let the last line be scrolled up.
 */
 import {useEffect, useState} from 'react'
+import {TOOLS_H} from './PhoneChrome'
 import type {RefObject} from 'react'
 
 export function useKeepTyping(on: boolean, scroller: RefObject<HTMLElement | null>, find: () => HTMLElement | null, deps: unknown[]): number {
@@ -17,10 +18,12 @@ export function useKeepTyping(on: boolean, scroller: RefObject<HTMLElement | nul
       const el = find()
       if (!sc || !el) return
       const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight
-      setPad(Math.max(0, Math.round(window.innerHeight - bottom)))
+      const covered = Math.max(0, Math.round((sc.closest('[data-pages-tool]') ?? sc).getBoundingClientRect().bottom - bottom))
+      setPad(covered)
+      const low = Math.min(covered ? bottom - TOOLS_H : bottom, sc.getBoundingClientRect().bottom) - 24 // the tools stand on the keyboard
       const r = el.getBoundingClientRect()
       const top = sc.getBoundingClientRect().top
-      if (r.bottom > bottom - 24) sc.scrollTop += r.bottom - (bottom - 24)
+      if (r.bottom > low) sc.scrollTop += Math.min(r.bottom - low, Math.max(0, r.top - top - 8))
       else if (r.top < top + 8) sc.scrollTop -= top + 8 - r.top
     }
     run()

@@ -30,7 +30,7 @@ import {PageList} from './pages/PageList'
 import type {PageEntry} from './pages/PageList'
 import {newPage, publishProblem} from './pages/newPage'
 import type {NewType, Problem} from './pages/newPage'
-import {PhoneTools, PhoneTop, Pinned, phoneBtn} from './pages/PhoneChrome'
+import {GridButton, IconButton, PhoneTools, PhoneTop, phoneBtn} from './pages/PhoneChrome'
 import {PageSettings} from './pages/PageSettings'
 import {usePageDoc} from './pages/usePageDoc'
 import {useNarrow} from './rooms/narrow'
@@ -231,24 +231,27 @@ function PagesTool() {
   if (narrow && !openId) return <div data-pages-tool style={{height: '100%', background: PAPER}}><PageList openId={null} onOpen={open} onNew={create} width="100%" /></div>
   if (narrow) {
     const picked = isPost ? post.picked > 0 : live.length > 0
-    const name = doc?.title || 'Untitled'
-    const tool = (label: string, on: boolean, go: () => void, attrs: Record<string, string> = {}, main = false) => <button type="button" key={label} aria-pressed={on} style={phoneBtn(on, false, main)} onClick={go} {...attrs}>{label}</button>
+    /* a page goes by its address (About, Video): its title is written for search and too long for the bar */
+    const words = doc?._type === 'page' ? String(doc.slug?.current ?? '').replace(/-/g, ' ') : ''
+    const name = words ? words[0].toUpperCase() + words.slice(1) : doc?.title || 'Untitled'
     return (
       <div data-pages-tool data-phone-shell style={{display: 'flex', flexDirection: 'column', height: '100%', background: PAPER, position: 'relative'}}>
-        <PhoneTop title={name} onPages={() => setListOpen((o) => !o)} onTitle={() => setSettings(true)} view={view} setView={setView} zoomedIn={zoomIn} setZoomedIn={setZoomIn} />
+        <PhoneTop title={name} onPages={() => setListOpen((o) => !o)} onTitle={() => setSettings(true)} view={view} setView={(v) => { setView(v); setZoomIn(false) }} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo} publish={publishButton(true)} />
         <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
           {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={false} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} onLaid={() => setView('computer')} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onTitle={() => setSettings(true)} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
           {doc && !isPost && <PageCanvas key={`canvas-${doc._id.replace(/^drafts\./, '')}`} sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} onTitle={() => setSettings(true)} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}
+          {doc && view === 'computer' && <div style={{position: 'absolute', right: 8, bottom: isPost ? 72 : 8, zIndex: 50}}><IconButton icon={zoomIn ? 'zoomOut' : 'zoomIn'} label={zoomIn ? 'Zoom out' : 'Zoom in'} onPress={() => setZoomIn(!zoomIn)} data-zoom-in="" /></div>}
           {doc && <PageSettings key={`settings-${doc._id.replace(/^drafts\./, '')}`} phone doc={doc} bad={bad} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={isPost ? () => (router as any).navigateIntent('edit', {id: openId, type: doc._type}) : undefined} />}
         </div>
-        {doc && !isPost && (sections.length > 0 || !!doc.layoutSpec) && <DealsStrip bar rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
+        {doc && !isPost && view === 'computer' && (sections.length > 0 || !!doc.layoutSpec) && <DealsStrip bar rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
         <PhoneTools picked={picked} slotRef={setSlot}>
-          {tool('Shuffle', false, () => (isPost ? postCtl.current?.shuffle() : shuffle()), {'data-shuffle': ''}, true)}
-          {(['gerstner', 'six', 'tufte'] as GridId[]).map((g) => tool(g[0].toUpperCase() + g.slice(1), gridOn && grid === g, () => pickGrid(g), {'data-grid-choice': g}))}
-          {tool('Free', free, () => setFree(!free), {'data-free': ''})}
-          <Pinned><button type="button" data-undo disabled={!canUndo} style={phoneBtn(false, !canUndo)} onClick={undo}>Undo</button></Pinned>
-          <button type="button" data-redo disabled={!canRedo} style={phoneBtn(false, !canRedo)} onClick={redo}>Redo</button>
-          {publishButton(true)}
+          {view === 'computer' && doc ? (
+            <>
+              <button type="button" data-shuffle style={{...phoneBtn(false, false, true), height: 52, padding: '0 12px', marginRight: 'auto'}} onClick={() => (isPost ? postCtl.current?.shuffle() : shuffle())}>Shuffle</button>
+              {(['gerstner', 'six', 'tufte'] as GridId[]).map((g) => <GridButton key={g} grid={g} on={gridOn && grid === g} onPress={() => pickGrid(g)} data-grid-choice={g} />)}
+              <GridButton grid="free" on={free} onPress={() => setFree(!free)} data-free="" />
+            </>
+          ) : null}
         </PhoneTools>
         {listOpen && (
           <div data-phone-list style={{position: 'absolute', inset: 0, zIndex: 100, background: PAPER, display: 'flex', flexDirection: 'column'}}>

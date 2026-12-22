@@ -25,11 +25,11 @@ export function DealsStrip({rows, rowsOn, onRows, deals, current, onPick, lattic
       </button>
     )
   }
-  /* on a phone the strip is a row of its own above the tools, scrolling sideways */
+  /* on a phone the strip is a row of its own above the tools, once there is something to choose between */
   if (bar) {
+    if (!deals.length && rowsOn) return null
     return (
       <div data-deals data-deals-bar style={{display: 'flex', alignItems: 'center', gap: 8, height: 64, flex: '0 0 64px', padding: '0 8px', boxSizing: 'border-box', borderTop: '1px solid #1a1a1a', background: '#fff', overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none'}}>
-        <span style={{flex: '0 0 auto', font: '700 14px "Inter Tight", sans-serif', color: NAVY}}>Deal</span>
         {thumb(rows, rowsOn, null, onRows)}
         {shown.map((i) => thumb(deals[i], i === current, i + 1, () => onPick(i)))}
         <span aria-hidden="true" style={{flex: '0 0 4px', height: 1}} />

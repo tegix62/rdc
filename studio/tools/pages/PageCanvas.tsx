@@ -25,7 +25,8 @@ import {useKeepTyping} from './useKeepTyping'
 import {Plus} from './Plus'
 import {Pictures} from './Pictures'
 import {useDeleteKey} from './useDeleteKey'
-import {Pinned} from './PhoneChrome'
+import {Group, IconButton, KeyboardDown, PanelChoice, RemoveButton} from './PhoneChrome'
+import {caretToTap, tappedAt} from './caret'
 import {HEADING} from '../../../src/lib/builder/edit'
 import {WorkFace} from './WorkFace'
 import {BlockFace, BlockFields, hasFields} from './BlockFace'
@@ -375,13 +376,21 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   }
   /*
     A tap on a phone: it picks the piece, a second piece adds to the pick, and a picked piece taps off again (there is
-    no shift key). Two taps in a row on a box of words type in it, as a double click does on a computer.
+    no shift key). Words are typed in at once in Phone view; in Computer view, where they are small, two taps in a row do it.
   */
   const phoneTap = (e: React.PointerEvent, r: RowBox, it: RowItem) => {
     const key = `${r.key}:${it.key}`
     const now = Date.now()
     const before = lastTap.current
     lastTap.current = {key, t: now}
+    /* in Phone view one tap on words types there; bold, italic and links are Edit's, so those words are only picked */
+    if (phoneView && it.kind === 'text') {
+      const paras = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[data-para]')]
+      const under = paras.find((p) => { const b = p.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom }) ?? paras.find((p) => p.dataset.plain === 'true')
+      if (editing) (document.activeElement as HTMLElement | null)?.blur?.()
+      if (under?.dataset.plain === 'true') { tappedAt(e.clientX, e.clientY); typeAt(e as unknown as React.MouseEvent, r, it) } else setPicked({rowKey: r.key, itemKey: it.key})
+      return
+    }
     if (before && before.key === key && now - before.t < 380 && it.kind === 'text') { lastTap.current = null; typeAt(e as unknown as React.MouseEvent, r, it); return }
     pickItem(r, it, true)
   }
@@ -412,7 +421,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
             return (
               <p key={p.key} data-para={p.key} data-plain={p.plain} contentEditable={on || undefined} suppressContentEditableWarning
                 onPointerDown={on ? (e) => e.stopPropagation() : undefined}
-                ref={on ? (el) => { if (el && document.activeElement !== el) { el.focus() } } : undefined}
+                ref={on ? (el) => { if (el && document.activeElement !== el) { el.focus(); caretToTap(el) } } : undefined}
                 onBlur={on ? (e) => { const text = (e.currentTarget.textContent ?? ''); setEditing(null); if (text !== p.text) api?.onType(r.key, r.kind === 'text' ? null : it.key, p.key, text) } : undefined}
                 onKeyDown={on ? (e) => { if (e.key === 'Escape') (e.currentTarget as HTMLElement).blur() } : undefined}
                 style={{margin: 0, minHeight: 24, ...(p.key === HEADING ? {font: HEAD_FONT, color: NAVY} : {}), outline: on ? `3px solid ${NAVY}` : undefined, cursor: p.plain ? 'text' : 'default', whiteSpace: 'pre-wrap'}}>{p.text}</p>
@@ -461,7 +470,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   )
 
   /* ---- a phone: the pluses, always drawn at finger size; a pick's actions in the tools row; typing above the keyboard ---- */
-  type Spot = {key: string; kind: 'gap' | 'row' | 'end'; aria: string; cx: number; cy: number; w: number; h: number; bar?: boolean; go: () => void}
+  type Spot = {key: string; kind: 'gap' | 'row' | 'end'; aria: string; cx: number; cy: number; w: number; h: number; bar?: boolean; at?: number; go: () => void}
   const spots: Spot[] = []
   if (live && onPhone && !drag?.moved) {
     const loose = !!layout && !phoneView
@@ -469,33 +478,39 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
       if (i === 0) return
       const prevEnd = rows[i - 1].y + rows[i - 1].h
       const mid = (prevEnd + r.y) / 2
-      spots.push({key: `gap${i}`, kind: 'gap', aria: 'Place here', cx: (width * scale) / 2, cy: mid * scale, w: 56, h: FINGER, go: () => setAsking({at: i, x: left, y: prevEnd, w: room, h: r.y - prevEnd})})
+      spots.push({key: `gap${i}`, at: i, kind: 'gap', aria: 'Place here', cx: (width * scale) / 2, cy: mid * scale, w: 56, h: FINGER, go: () => setAsking({at: i, x: left, y: prevEnd, w: room, h: r.y - prevEnd})})
     })
     rows.filter((r) => r.kind === 'pictures' && !r.edge && r.items.length < 4 && r.items.some((i) => i.kind !== 'text')).forEach((r) => {
       const right = phoneView ? width - 22 : (Math.max(...r.items.map((i) => i.x + i.w)) + 28) * scale
       spots.push({key: `row${r.key}`, kind: 'row', aria: 'Add to the row', cx: Math.min(right, width * scale - 22), cy: (r.y + r.h / 2) * scale, w: FINGER, h: 48, go: () => api!.onAddToRow(r.key, 'end')})
     })
-    spots.push({key: 'end', kind: 'end', aria: 'Place here', cx: (width * scale) / 2, cy: (lastEnd + PHONE_GAP) * scale + END_BAR / 2, w: width * scale - 24, h: END_BAR, bar: true, go: () => setAsking({at: rows.length, x: left, y: rows.length ? lastEnd + PHONE_GAP : PHONE_TOP, w: room, h: 160})})
+    spots.push({key: 'end', at: rows.length, kind: 'end', aria: 'Place here', cx: (width * scale) / 2, cy: (lastEnd + PHONE_GAP) * scale + END_BAR / 2, w: width * scale - 24, h: END_BAR, bar: true, go: () => setAsking({at: rows.length, x: left, y: rows.length ? lastEnd + PHONE_GAP : PHONE_TOP, w: room, h: 160})})
   }
-  const phoneBtn: CSSProperties = {flex: '0 0 auto', height: FINGER, padding: '0 14px', background: '#fff', color: INK, border: `1px solid ${INK}`, borderRadius: 0, fontFamily: '"Gothic A1", sans-serif', fontSize: 15, fontWeight: 400, whiteSpace: 'nowrap', cursor: 'pointer', boxSizing: 'border-box'}
-  const phoneOn: CSSProperties = {...phoneBtn, background: '#e6e6e6', color: NAVY, border: `2px solid ${NAVY}`, fontWeight: 700}
-  const pb = (on: boolean) => (on ? phoneOn : phoneBtn)
+  const words = present.length === 1 && pickedItem?.kind === 'text'
+  const setWidth = (r: RowBox, to: 'normal' | 'wide' | 'edge') => {
+    if (to === 'edge') { if (!r.edge) api!.onSetRow(r.key, 'edgeToEdge', true) }
+    else api!.onSetRow(r.key, r.edge ? 'edgeToEdge' : 'wide', r.edge ? false : to === 'wide')
+  }
   const actions: ReactNode = !(live && onPhone && present.length) ? null : present.length > 1 ? (
-    <button type="button" data-bar-remove style={phoneBtn} onClick={() => { api!.onRemovePicks(present); setPicks([]) }}>Remove</button>
+    <RemoveButton onPress={() => { api!.onRemovePicks(present); setPicks([]) }} />
   ) : pickedRow && pickedItem ? (
     <>
       {pickedRow.kind === 'pictures' && pickedItem.kind === 'video' ? (
         <VideoSettings variant="row" item={itemOf(secOf(pickedRow.key), pickedItem.key)} onSet={(f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v)} onPoster={() => askPicture(pickedRow.key, pickedItem.key, true)} onEdit={() => api!.onEditItem?.(pickedRow.key, pickedItem.key)} />
-      ) : pickedRow.kind === 'pictures' ? (
+      ) : pickedRow.kind === 'pictures' && !editing ? (
         <>
-          {pickedItem.kind === 'image' && <button type="button" data-change-image style={phoneBtn} onClick={() => askPicture(pickedRow.key, pickedItem.key)}>Change image</button>}
-          <button type="button" data-bar-edge aria-pressed={pickedRow.edge} style={pb(pickedRow.edge)} onClick={() => api!.onSetRow(pickedRow.key, 'edgeToEdge', !pickedRow.edge)}>Edge to edge</button>
-          {canWide && <button type="button" data-bar-wide aria-pressed={!!pickedRow.wide} style={pb(!!pickedRow.wide)} onClick={() => api!.onSetRow(pickedRow.key, 'wide', !pickedRow.wide)}>Full width</button>}
-          <span style={{flex: '0 0 auto', font: '700 14px "Inter Tight", sans-serif', color: NAVY, padding: '0 2px 0 4px'}}>Panel</span>
-          {PANELS.map((v) => <button key={v} type="button" data-bar-panel data-panel-value={v} aria-pressed={pickedRow.panel === v} style={pb(pickedRow.panel === v)} onClick={() => api!.onSetRow(pickedRow.key, 'panel', v)}>{v[0].toUpperCase() + v.slice(1)}</button>)}
+          {pickedItem.kind === 'image' && <IconButton icon="picture" label="Change image" onPress={() => askPicture(pickedRow.key, pickedItem.key)} data-change-image="" />}
+          <Group>
+            <IconButton icon="normal" label="Normal width" on={!pickedRow.edge && !(canWide && pickedRow.wide)} onPress={() => setWidth(pickedRow, 'normal')} data-bar-normal="" />
+            {canWide && <IconButton icon="wide" label="Full width" on={!!pickedRow.wide} onPress={() => setWidth(pickedRow, 'wide')} data-bar-wide="" />}
+            <IconButton icon="edge" label="Edge to edge" on={pickedRow.edge} onPress={() => setWidth(pickedRow, 'edge')} data-bar-edge="" />
+          </Group>
+          <PanelChoice value={pickedRow.panel} onSet={(v) => api!.onSetRow(pickedRow.key, 'panel', v)} />
         </>
-      ) : pickedRow.kind === 'block' && hasEdit(pickedRow.type) ? <button type="button" data-bar-edit style={phoneBtn} onClick={() => api!.onEditBlock(pickedRow.key)}>Edit</button> : null}
-      <Pinned><button type="button" data-bar-remove style={phoneBtn} onClick={() => { api!.onRemove(pickedRow.key, pickedRow.kind === 'pictures' ? pickedItem.key : null); setPicked(null) }}>Remove</button></Pinned>
+      ) : pickedRow.kind === 'block' && hasEdit(pickedRow.type) ? <IconButton icon="edit" label="Edit" onPress={() => api!.onEditBlock(pickedRow.key)} data-bar-edit="" /> : null}
+      {words && !editing && <IconButton icon="edit" label="Edit" onPress={() => api!.onEditWords(pickedRow.key, pickedRow.kind === 'text' ? null : pickedItem.key, null)} data-bar-edit="" />}
+      {editing && <KeyboardDown />}
+      <RemoveButton onPress={() => { setEditing(null); api!.onRemove(pickedRow.key, pickedRow.kind === 'pictures' ? pickedItem.key : null); setPicked(null) }} />
     </>
   ) : null
   /* the keyboard must not cover the line being typed: scroll it into the part of the screen the keyboard leaves */
@@ -505,7 +520,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
 
   return (
     <>
-    <div ref={scroller} data-canvas data-phone={phone} onPointerDownCapture={closePictures} style={{position: 'absolute', inset: 0, overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#f4f4f4', paddingBottom: kbPad || undefined, boxSizing: 'border-box', overscrollBehavior: onPhone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget && live) clearAll() }}>
+    <div ref={scroller} data-canvas data-phone={phone} onPointerDownCapture={closePictures} style={{position: 'absolute', inset: 0, overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#f4f4f4', paddingBottom: kbPad || (onPhone && asking ? 320 : undefined), boxSizing: 'border-box', overscrollBehavior: onPhone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget && live) clearAll() }}>
       <div data-page-wrap style={{position: 'relative', width: width * scale, height: pageH * scale, margin: onPhone ? '0 auto 140px' : '24px auto 96px', background: '#fff', outline: onPhone ? 'none' : `1px solid ${INK}`}}>
         <div ref={pageEl} data-page style={pageStyle}>
           {gridOn && (
@@ -551,9 +566,9 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                       onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                       onDragOver={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => e.preventDefault() : undefined}
                       onDrop={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) api.onFile(r.key, it.key, f) } : undefined}
-                      style={{position: 'absolute', left: it.x, top: pad + (it.y ?? 0), width: it.w, ...(typingIn(r, it) ? {minHeight: it.h} : {height: it.h, overflow: 'hidden' as const}), zIndex: dragging || rowDrag ? 60 : typingIn(r, it) ? 8 : 2, pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && !onPhone && (it.kind === 'image' || it.kind === 'video' || (r as any).loose) ? 'grab' : undefined, touchAction: onPhone && !isPicked ? 'pan-x pan-y' : 'none', userSelect: onPhone && !typingIn(r, it) ? 'none' : undefined, WebkitUserSelect: onPhone && !typingIn(r, it) ? 'none' : undefined, WebkitTouchCallout: onPhone ? 'none' : undefined}}>
+                      style={{position: 'absolute', left: it.x, top: pad + (it.y ?? 0), width: it.w, ...(typingIn(r, it) ? {minHeight: it.h} : {height: it.h, overflow: onPhone && isPicked && it.kind === 'text' ? 'visible' as const : 'hidden' as const}), zIndex: dragging || rowDrag ? 60 : typingIn(r, it) ? 8 : 2, pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && !onPhone && (it.kind === 'image' || it.kind === 'video' || (r as any).loose) ? 'grab' : undefined, touchAction: onPhone && !isPicked ? 'pan-x pan-y' : 'none', userSelect: onPhone && !typingIn(r, it) ? 'none' : undefined, WebkitUserSelect: onPhone && !typingIn(r, it) ? 'none' : undefined, WebkitTouchCallout: onPhone ? 'none' : undefined}}>
                       {face(r, it, sec)}
-                      {onPhone && isPicked && !(drag?.moved && !dragging && !rowDrag) && <span data-pick style={{position: 'absolute', inset: 0, boxSizing: 'border-box', border: `3px solid ${r.panel === 'dark' ? '#c3cde8' : NAVY}`, pointerEvents: 'none', zIndex: 3}} />}
+                      {onPhone && isPicked && !editing && !(drag?.moved && !dragging && !rowDrag) && <span data-pick style={{position: 'absolute', inset: it.kind === 'text' ? -8 : 0, boxSizing: 'border-box', border: `3px solid ${r.panel === 'dark' ? '#c3cde8' : NAVY}`, pointerEvents: 'none', zIndex: 3}} />}
                     </div>
                   )
                 }))}
@@ -609,7 +624,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
         {live && onPhone && (
           <div data-pluses style={{position: 'absolute', left: 0, top: 0, width: width * scale, height: pageH * scale, zIndex: 40, pointerEvents: 'none'}}>
             {spots.map((sp) => (
-              <button key={sp.key} type="button" data-add-zone data-plus-spot={sp.kind} aria-label={sp.aria} onPointerDown={(e) => e.stopPropagation()} onClick={sp.go}
+              <button key={sp.key} type="button" data-add-zone data-plus-spot={sp.kind} data-plus-open={asking && sp.at === asking.at ? '' : undefined} aria-label={sp.aria} onPointerDown={(e) => e.stopPropagation()} onClick={sp.go}
                 style={{position: 'absolute', left: Math.round(sp.cx - sp.w / 2), top: Math.round(sp.cy - sp.h / 2), width: sp.w, height: sp.h, margin: 0, padding: 0, border: sp.bar ? `2px dashed ${GRID_BLUE}` : 0, borderRadius: 0, background: sp.bar ? '#fff' : 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'auto', cursor: 'pointer', touchAction: 'manipulation'}}>
                 <span style={{display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff', width: sp.bar ? 24 : 32, height: sp.bar ? 24 : sp.key.startsWith('row') ? 28 : 20}}><Plus /></span>
               </button>

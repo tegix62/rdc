@@ -27,6 +27,8 @@ export type Pick = {rowKey: string; itemKey?: string}
 const GAP_UNITS = 2
 /* The narrowest space a loose piece is put in: about 180px at the reference window. */
 const MIN_UNITS = 8
+/* the contact form is no use narrower than this (px at the reference window) */
+const FORM_MIN_PX = 360
 
 const indexOf = (sections: any[], key: string): number => sections.findIndex((s) => s?._key === key)
 
@@ -174,7 +176,8 @@ export function shufflePicked(
   for (const key of order) {
     /* only spaces it can fill: a tall picture in a wide space would stop short of its sides */
     const need = needUnits(secOf(key), unit) ?? Infinity
-    const all = spaces().filter((q) => q.w <= Math.max(need * GROW, MIN_UNITS))
+    const least = secOf(key)._type === 'contactFormSection' ? FORM_MIN_PX / unit : 0
+    const all = spaces().filter((q) => q.w >= least && q.w <= Math.max(need * GROW, MIN_UNITS))
     const pick = all.length ? all[Math.floor(rand() * all.length)] : null
     let b: Box
     if (pick) {

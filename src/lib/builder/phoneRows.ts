@@ -23,6 +23,7 @@
 */
 import {gatherLayout} from '../gather'
 import {textItemAspect, TEXT_ITEM} from '../rowText'
+import {isLine} from '../blocks'
 import {itemAspect, itemKind, plainText, setting, textHeight, lineSize} from './rows'
 import type {RowBox, RowItem} from './rows'
 
@@ -103,7 +104,7 @@ function box(sec: any, width: number, height: number): Box {
     const h = head + textHeight(plainText(sec.body), w)
     return {key, kind: 'text', type: sec._type, h, ...none, items: [{key, x: PHONE_MARGIN, w, h, kind: 'text'}]}
   }
-  if (sec._type === 'buttonSection' || sec._type === 'embed') {
+  if (isLine(sec._type)) {
     // a line of the words' own column: a button as wide as its words, a player as wide as it was made for
     const w = Math.min(TEXT_MAX, column)
     const own = lineSize(sec, w)

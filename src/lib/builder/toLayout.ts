@@ -12,6 +12,7 @@
 import {LATTICES} from '../layout/lattices'
 import {assertNoAssetRefs} from '../layout/spec'
 import {roomAt, REFERENCE} from '../measure'
+import {isLine} from '../blocks'
 import {TEXT_MAX, pageRows} from './rows'
 import type {Box, Lattice, Layout} from '../layout/types'
 
@@ -58,7 +59,7 @@ export const GROW = 1.1
 export function needUnits(sec: any, unit: number): number | null {
   const r = pageRows([sec], REFERENCE.width, REFERENCE)[0]
   if (!r) return null
-  if (r.kind === 'text' || r.type === 'buttonSection' || r.type === 'embed') return Math.min(TEXT_MAX, roomAt(REFERENCE.width)) / unit
+  if (r.kind === 'text' || isLine(r.type)) return Math.min(TEXT_MAX, roomAt(REFERENCE.width)) / unit
   if (r.kind !== 'pictures' || r.edge || r.panel !== 'none' || !r.items.length) return null
   return (Math.max(...r.items.map((i) => i.x + i.w)) - Math.min(...r.items.map((i) => i.x))) / unit
 }
@@ -77,7 +78,7 @@ export function rowsToLayout(sections: unknown, latticeId: string): Layout {
     let h = Math.max(2, Math.floor(r.h / unit)) /* rounded down: the row's own height then decides the grid row, so rows add up as on the page */
     let x = 0
     let w = W
-    /* a button and a player are a line of the words' column: the same box, so they stay under the words they follow */
+    /* a button, a player and the contact form are a line of the words' column: the same box, so they stay under the words they follow */
     const need = needUnits(sec, unit)
     if (need !== null) {
       ({x, w} = gridSpan(lat, need))

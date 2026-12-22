@@ -5,7 +5,7 @@
 
   PROGRESSIVE ENHANCEMENT, STATED PRECISELY
 
-  contact.astro renders every fieldset visible, with a plain <form
+  components/ContactForm.astro renders every fieldset visible, with a plain <form
   method="POST" action="/api/contact">. That already works with no JavaScript
   at all - one long form, real submission, real redirect on success (the
   Function 303s to /contact?done on a no-JS POST - see there for why).
@@ -17,7 +17,7 @@
   purely nicer, which is the point of calling it enhancement rather than the
   form's foundation.
 
-  Exported as a function called from an inline <script> in contact.astro,
+  Exported as a function called from an inline <script> (ContactFormScript.astro),
   rather than running at module scope, so scripts/test-contact-form.mjs can
   import it against a JSDOM document without it trying to touch a page.
 */
@@ -57,6 +57,8 @@ export function initContactForm(doc: Document = document): void {
   const doneBox = doc.querySelector<HTMLElement>('.contact-form__done');
 
   let current = 0;
+  /* As a block, further down a page: focusing its first heading on load would scroll the page to it. */
+  let loading = !!form.closest('.work-section--contact');
 
   /*
     hidden rather than a CSS class, deliberately. The `hidden` attribute is
@@ -80,8 +82,9 @@ export function initContactForm(doc: Document = document): void {
     const heading = steps[current]?.querySelector<HTMLElement>('.contact-form__step-heading');
     if (heading) {
       heading.setAttribute('tabindex', '-1');
-      heading.focus();
+      if (!loading) heading.focus();
     }
+    loading = false;
   };
 
   /*

@@ -1734,6 +1734,32 @@
   max-width: 42rem;
   margin: 0 auto;
 }
+.work-section--contact {
+  width: 100%;
+  max-width: 42rem;
+  margin: 0 auto;
+  container-type: inline-size;
+}
+/* in a narrow box of a layout the 0 to 10 scale takes two lines, whatever the screen (09-contact.css) */
+@container (max-width: 30rem) {
+  .work-section--contact .contact-form__scale {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+/* the steps reach both sides of the column, without a fieldset's own 2px */
+.work-section--contact .contact-form__step {
+  margin-inline: 0;
+}
+.work-section--contact .contact-form__done {
+  max-width: none;
+  text-align: left;
+}
+/* On a case study's accent colour the form keeps its own white ground: its navy labels and boxes are drawn for it. */
+.work-band[style*='--work-accent'] .work-section--contact {
+  padding: var(--space-3);
+  background: var(--color-white);
+  color: var(--color-ink);
+}
 .work-section--embed .embed {
   margin: 0;
   max-width: var(--made, none);

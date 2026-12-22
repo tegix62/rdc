@@ -13,6 +13,7 @@ import {textItemAspect, TEXT_ITEM} from '../rowText'
 import {gatherLayout} from '../gather'
 import {aspectNumber, cellAspect, hasSlots} from '../slotShape'
 import {buttonWords} from '../button'
+import {isLine} from '../blocks'
 import {embedWidth, parseEmbed} from '../embed'
 
 /* `y` is the item's top inside its row's content when it is not the row's top (a pair stacked on a phone). */
@@ -137,8 +138,10 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
   return {key: String(sec._key), kind: 'pictures', type: sec._type, h: h + 2 * pad, edge, panel, snap: sec.snap === true, items: out.map((o) => ({...o, h: h}))}
 }
 
-/** A Button's or an Embed's size in a column this wide, as the site draws it (.button: 12px and 24px around a 24px line, its edges included). */
+/** A Button's, an Embed's or the Contact form's size in a column this wide, as the site draws it (.button: 12px and 24px around a 24px line, its edges included). */
 export function lineSize(sec: any, column: number): {w: number; h: number} {
+  // The form's first step, read off the built site: its opening words take a third line in a narrow column.
+  if (sec._type === 'contactFormSection') return {w: column, h: column < 440 ? 528 : 504}
   if (sec._type === 'embed') {
     const e = parseEmbed(sec.code)
     return {w: Math.min(column, (e && embedWidth(sec.code)) || column), h: e?.height ?? 152}
@@ -159,9 +162,10 @@ function box(sec: any, width: number, viewport: {width: number; height: number},
     const h = head + textHeight(plainText(sec.body), w)
     return {key, kind: 'text', type: sec._type, h, ...none, items: [{key, x: Math.round((width - w) / 2), w, h, kind: 'text'}]}
   }
-  if (sec._type === 'buttonSection' || sec._type === 'embed') {
+  if (isLine(sec._type)) {
     // a line of the words' own column: a button as wide as its words, a player as wide as it was made for
-    const w = Math.min(TEXT_MAX, room)
+    // the form fills a layout's box from side to side (03-blog.css)
+    const w = sec._type === 'contactFormSection' && roomIn !== undefined ? room : Math.min(TEXT_MAX, room)
     const own = lineSize(sec, w)
     return {key, kind: 'block', type: sec._type, h: own.h, ...none, items: [{key, x: Math.round((width - w) / 2), w: own.w, h: own.h, kind: 'image'}]}
   }

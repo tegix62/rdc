@@ -292,3 +292,11 @@ content; the content boards are playable). These are for reacting to, not final.
   the lines too, which would move rows on published pages.
 - A lone picture taller than wide used to take only its ratio's share of its row (a 4:5, 80%). Fixed at the source; no
   published page had one.
+
+## Contact form (22 Dec)
+
+- **Contact form** (`contactFormSection`, nothing to set) is on the plus on pages and case studies, not posts. It is the
+  form of /contact (`src/components/ContactForm.astro`); its words are Studio's Contact Form document.
+- A page holds it once: the plus stops offering it, and of two the site draws the first (`src/lib/oneContactForm.ts`).
+- It takes the words' column, and in a layout it fills its box. Shuffle never puts it in a column narrower than 360px.
+- The Pages tool draws its first step with the default labels, not Studio's words.

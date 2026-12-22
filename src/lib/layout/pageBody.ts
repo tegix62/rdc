@@ -12,7 +12,7 @@ import {LATTICES} from './lattices'
 import {LAYOUT_PX, postPieces, textRows} from './postFlow'
 import type {Piece} from './postFlow'
 import {lineSize} from '../builder/rows'
-import {newBlock} from '../blocks'
+import {isLine, newBlock} from '../blocks'
 import type {AddId} from '../blocks'
 const TEXT_KEYS = new Set(['_type', '_key', 'body', 'heading', 'label'])
 
@@ -149,7 +149,7 @@ export function stackLayout(body: unknown, latticeId: string, own?: Lattice): La
         h = Math.max(2, Math.round(room / shapes.reduce((a, b) => a + b, 0)))
         if (first?._type === 'embed' || (first?._type === 'mediaRowSection' && (first.items ?? []).every((i: any) => i?._type === 'mediaVideo'))) kind = 'video'
       } else h = Math.round((width * 2) / 3)
-      if (first?._type === 'embed' || first?._type === 'buttonSection') h = Math.max(2, Math.ceil((lineSize(first, LAYOUT_PX).h * width) / LAYOUT_PX))
+      if (isLine(first?._type)) h = Math.max(2, Math.ceil((lineSize(first, LAYOUT_PX).h * width) / LAYOUT_PX))
     }
     const id = `s${n + 1}`
     boxes.push({kind, x: 0, y, w: width, h, layer: 0, cols, id})

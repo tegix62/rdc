@@ -984,8 +984,13 @@ main {
 }
 .layout-post__cell--pages .work-section--text,
 .layout-post__cell .work-section--button,
+.layout-post__cell .work-section--contact,
 .layout-post__cell .work-section--embed {
   margin-inline: 0;
+}
+/* the form's boxes reach both sides of its own */
+.layout-post__cell .work-section--contact {
+  max-width: none;
 }
 
 /* a button in a post with no layout: under the words it follows, spaced like a paragraph */

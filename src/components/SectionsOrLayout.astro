@@ -7,6 +7,7 @@ import Sections from './Sections.astro';
 import LayoutPost from './LayoutPost.astro';
 import { parsePostLayout } from '../lib/layout/postFlow';
 import { sectionsToBody } from '../lib/layout/pageBody';
+import { oneContactForm } from '../lib/oneContactForm';
 
 interface Props {
   sections: any[];
@@ -14,7 +15,8 @@ interface Props {
   layoutSpec?: unknown;
   stackRows?: boolean;
 }
-const { sections, where, layoutSpec, stackRows } = Astro.props;
+const { where, layoutSpec, stackRows } = Astro.props;
+const sections = oneContactForm(Astro.props.sections);
 const layout = parsePostLayout(layoutSpec);
 // A layout written by the Pages tool has a box for each whole section: they are drawn as they are, not split into words and pictures.
 const pages = !!layout && layout.boxes.some((b) => b.from === 'pages');

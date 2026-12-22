@@ -6,6 +6,7 @@
 */
 import Img from './Img.astro';
 import GatherBlock from './GatherBlock.astro';
+import ContactForm from './ContactForm.astro';
 import Mosaic from './Mosaic.astro';
 import { renderPortableText } from '../lib/portableText';
 import { TEXT_ITEM, hasText, textItemAspect } from '../lib/rowText';
@@ -596,6 +597,8 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
         </div>
       ) : null;
     }
+    case 'contactFormSection':
+      return <ContactForm class="work-section work-section--contact" />;
     case 'embed': {
       const code = stripStega(section.code);
       const player = parseEmbed(code);

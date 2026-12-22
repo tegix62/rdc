@@ -722,10 +722,21 @@ export const buttonSection = defineType({
   },
 })
 
+/* The contact form of /contact, on any page. Nothing to set: its words are the Contact Form document. One to a page. */
+export const contactFormSection = defineType({
+  name: 'contactFormSection',
+  title: 'Contact form',
+  type: 'object',
+  // An object needs at least one field.
+  fields: [defineField({name: 'note', type: 'string', hidden: true})],
+  preview: {prepare: () => ({title: 'Contact form'})},
+})
+
 export const caseStudySectionTypes = [
   statCalloutSection,
   textSection,
   buttonSection,
+  contactFormSection,
   achievementsSection,
   videoHeroSection,
   aestheticRangeSection,

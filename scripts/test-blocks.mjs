@@ -14,14 +14,14 @@ const outdir = path.join(root, 'node_modules', '.cache', 'blocks')
 await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'blocks.mjs')
 await build({
-  stdin: {contents: `export * from './src/lib/blocks.ts'; export {newItem} from './src/lib/layout/pageBody.ts'; export * from './src/lib/button.ts'; export {embedWidth} from './src/lib/embed.ts'; export {pageRows} from './src/lib/builder/rows.ts'; export {rowsToLayout} from './src/lib/builder/toLayout.ts'; export {pageRowsPhone} from './src/lib/builder/phoneRows.ts';`, resolveDir: root, loader: 'ts'},
+  stdin: {contents: `export * from './src/lib/blocks.ts'; export {newItem} from './src/lib/layout/pageBody.ts'; export * from './src/lib/button.ts'; export {embedWidth} from './src/lib/embed.ts'; export {pageRows} from './src/lib/builder/rows.ts'; export {rowsToLayout} from './src/lib/builder/toLayout.ts'; export {pageRowsPhone} from './src/lib/builder/phoneRows.ts'; export {oneContactForm} from './src/lib/oneContactForm.ts'; export {shufflePicked} from './src/lib/builder/shuffle.ts'; export {LATTICES} from './src/lib/layout/lattices.ts';`, resolveDir: root, loader: 'ts'},
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
-const {ADD_CHOICES, PAGE_BLOCK_TYPES, newBlock, newItem, buttonLink, buttonProblem, embedWidth, pageRows, rowsToLayout, pageRowsPhone} = await import(outfile)
+const {ADD_CHOICES, PAGE_BLOCK_TYPES, newBlock, newItem, buttonLink, buttonProblem, embedWidth, pageRows, rowsToLayout, pageRowsPhone, oneContactForm, shufflePicked, LATTICES} = await import(outfile)
 const read = (f) => readFile(path.join(root, f), 'utf8')
 const [page, caseStudy, sections] = await Promise.all([read('studio/schemaTypes/page.ts'), read('studio/schemaTypes/caseStudy.ts'), read('src/components/Sections.astro')])
 
-check('the choices are Text, Image, Button, Embed, Video, Mosaic, Gather', JSON.stringify(ADD_CHOICES.map((c) => c.label)) === JSON.stringify(['Text', 'Image', 'Button', 'Embed', 'Video', 'Mosaic', 'Gather']))
+check('the choices are Text, Image, Button, Embed, Contact form, Video, Mosaic, Gather', JSON.stringify(ADD_CHOICES.map((c) => c.label)) === JSON.stringify(['Text', 'Image', 'Button', 'Embed', 'Contact form', 'Video', 'Mosaic', 'Gather']))
 check('every choice is a type a page can hold', ADD_CHOICES.every((c) => PAGE_BLOCK_TYPES.includes(c.type)))
 for (const t of PAGE_BLOCK_TYPES) {
   check(`${t}: in the page's sections list`, page.includes(`{type: '${t}'}`))
@@ -53,4 +53,26 @@ for (const g of ['mobile', 'six', 'rail']) {
   check(`${g}: words, a button and a player get the same box, so Shuffle keeps them lined up`, bs.every((b) => b.x === bs[0].x && b.w === bs[0].w), JSON.stringify(bs.map((b) => [b.x, b.w])))
 }
 check('a player that names no width takes the column', embedWidth('<iframe style="width: 100%; height: 42px" src="x"></iframe>') === null)
+/* the contact form: a line of the words' column too, once to a page */
+check('the contact form is a new block with nothing in it', (() => { const b = newBlock('contact', false).item; return b._type === 'contactFormSection' && Object.keys(b).join() === '_type,_key' })())
+const withForm = [two[0], {_type: 'contactFormSection', _key: 'f'}]
+for (const [name, rows, w, h] of [['a computer', pageRows(withForm, 1440, {width: 1440, height: 900}), 672, 504], ['a phone', pageRowsPhone(withForm, 390), 358, 528]]) {
+  const [t, f] = rows.map((r) => r.items[0])
+  check(`${name}: the form starts where words start and takes their column`, f.x === t.x && f.w === w && f.h === h, JSON.stringify([t, f]))
+}
+for (const g of ['mobile', 'six', 'rail']) {
+  const bs = rowsToLayout(withForm, g).boxes
+  const lat = LATTICES[g]
+  check(`${g}: the form gets the words' box, on the column lines`, bs[0].x === bs[1].x && bs[0].w === bs[1].w && lat.starts.includes(bs[1].x) && lat.ends.includes(bs[1].x + bs[1].w), JSON.stringify(bs.map((b) => [b.x, b.w])))
+  const pic = (k) => ({_type: 'mediaRowSection', _key: k, items: [{_type: 'mediaImage', _key: `${k}i`}]})
+  let narrow = 0
+  for (let seed = 1; seed <= 40; seed++) {
+    const r = shufflePicked([pic('p'), pic('q'), withForm[1]], null, [{rowKey: 'f', itemKey: 'f'}], g, seed, {textRows: () => 8, headRows: () => 4, captionRows: () => 2})
+    const b = r.layout.boxes.find((x) => x.id === r.layout.pins.f)
+    if (b.w < 14) narrow++
+  }
+  check(`${g}: Shuffle never squeezes the form into a narrow column`, narrow === 0, `${narrow} narrow`)
+}
+const f = (k) => ({_type: 'contactFormSection', _key: k})
+check('of two forms on a page the first is drawn, everything else stays', JSON.stringify(oneContactForm([two[0], f('a'), two[1], f('b')]).map((s) => s._key)) === '["t","a","b"]' && oneContactForm(undefined).length === 0)
 done()

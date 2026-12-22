@@ -13,6 +13,7 @@ import * as selectors from '@portabletext/editor/selectors'
     /split   Media + Text - a picture beside a paragraph
     /video   Video
     /embed   Embed - a Bandcamp, Spotify, SoundCloud or Apple Music player
+    /button  Button
     /next    Next box - in a post on a layout, the words below go in the next box
 
   Chris asked for posts that are "supremely easy to write in" with the page
@@ -33,6 +34,7 @@ export const SLASH_COMMANDS: Record<string, string> = {
   split: 'mediaRowSection',
   video: 'mediaRowSection',
   embed: 'embed',
+  button: 'buttonSection',
   next: 'boxBreak',
 }
 

@@ -23,7 +23,7 @@
 */
 import {gatherLayout} from '../gather'
 import {textItemAspect, TEXT_ITEM} from '../rowText'
-import {itemAspect, itemKind, plainText, setting, textHeight} from './rows'
+import {itemAspect, itemKind, plainText, setting, textHeight, lineSize} from './rows'
 import type {RowBox, RowItem} from './rows'
 
 export const PHONE_MARGIN = 16
@@ -102,6 +102,12 @@ function box(sec: any, width: number, height: number): Box {
     const head = sec.heading ? 48 : 0
     const h = head + textHeight(plainText(sec.body), w)
     return {key, kind: 'text', type: sec._type, h, ...none, items: [{key, x: PHONE_MARGIN, w, h, kind: 'text'}]}
+  }
+  if (sec._type === 'buttonSection' || sec._type === 'embed') {
+    // a line of the words' own column: a button as wide as its words, a player as wide as it was made for
+    const w = Math.min(TEXT_MAX, column)
+    const own = lineSize(sec, w)
+    return {key, kind: 'block', type: sec._type, h: own.h, ...none, items: [{key, x: PHONE_MARGIN, w: own.w, h: own.h, kind: 'image'}]}
   }
   let h: number
   if (sec._type === 'gridSection') h = height

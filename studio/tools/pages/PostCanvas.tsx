@@ -28,7 +28,7 @@ import {postInventory} from '../../../src/lib/layout/postInventory'
 import {blankLayout, stackLayout} from '../../../src/lib/layout/pageBody'
 import {ADD_CHOICES} from '../../../src/lib/blocks'
 import {readingLayout} from '../../../src/lib/layout/readingLayout'
-import {embedHtml, parseEmbed} from '../../../src/lib/embed'
+import {embedWidth, parseEmbed} from '../../../src/lib/embed'
 import {itemAspect, itemKind, plainText} from '../../../src/lib/builder/rows'
 import {aspectNumber, cellAspect, hasSlots} from '../../../src/lib/slotShape'
 import {layoutLattice} from '../../lib/layoutsModel'
@@ -43,6 +43,7 @@ import {Pinned, phoneBtn} from './PhoneChrome'
 import {Pictures} from './Pictures'
 import {Plus} from './Plus'
 import {VideoSettings} from './VideoSettings'
+import {BlockFace, BlockFields, hasFields} from './BlockFace'
 import {setImage, setItemField} from '../../../src/lib/builder/edit'
 import {PAPER, btn, label} from '../ui'
 import {DealsStrip} from './DealsStrip'
@@ -199,11 +200,7 @@ function Block({item, src}: {item: any; src: (i: any) => string | null}) {
     }
     return <div data-block-empty style={{...frame, alignItems: 'center', minHeight: 96}}><Plus /></div>
   }
-  if (item._type === 'embed') {
-    /* the player itself, as the site draws it; it is not played here, so a click picks its box */
-    const e = parseEmbed(item.code)
-    if (e) return <div data-embed style={{pointerEvents: 'none', overflow: 'hidden'}} dangerouslySetInnerHTML={{__html: embedHtml(e).replace('<figure ', '<figure style="margin:0" ').replace('style="height', 'style="display:block;width:100%;border:0;height')}} />
-  }
+  if (hasFields(item._type)) return <BlockFace item={item} s="var(--s, 1)" />
   if (item._type === 'gridSection') {
     const tiles: any[] = (Array.isArray(item.tiles) ? item.tiles : []).filter((t: any) => src(t?.image))
     return (
@@ -213,11 +210,12 @@ function Block({item, src}: {item: any; src: (i: any) => string | null}) {
       </div>
     )
   }
-  return <div style={boxLabel}>{ADD_CHOICES.find((b) => b.type === item._type)?.label ?? (item._type === 'embed' ? 'Embed' : 'Block')}</div>
+  return <div style={boxLabel}>{ADD_CHOICES.find((b) => b.type === item._type)?.label ?? 'Block'}</div>
 }
 
 
 /* The one picture a box holds (an image in the text, or a media row of one, which is what Place here makes), if it holds one. */
+const ANY = {} // no layout is this: what follows does not wait for a new one
 const NEW_ITEM = '+' // a row with nothing in it: the picture picked becomes its first
 const pictureIn = (i: any): {key: string; item?: string; asset?: unknown} | null => {
   if (typeof i?._key !== 'string') return null
@@ -321,6 +319,9 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   }, [refKey, client])
 
   const [editing, setEditing] = useState<string | null>(null) // the paragraph being typed in
+  const [fieldsAt, setFieldsAt] = useState<{x: number; y: number; width: number} | null>(null) // under a picked Button or Embed
+  const [fresh, setFresh] = useState<string | null>(null) // the one just placed: its first field takes the cursor
+  const [typingField, setTypingField] = useState(false)
   /* Placement: at most once a frame */
   const [model, setModel] = useState<ReturnType<typeof postCells> | null>(null)
   useEffect(() => {
@@ -424,7 +425,9 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   useEffect(() => {
     if (!follow || !model || spec === follow.from) return
     const keys = new Set(follow.keys)
-    setPicked(model.cells.filter((c) => c.piece.items.some((i: any) => keys.has(String(i?._key)))).map((c) => c.index))
+    const there = model.cells.filter((c) => c.piece.items.some((i: any) => keys.has(String(i?._key))))
+    if (!there.length) return // not drawn yet
+    setPicked(there.map((c) => c.index))
     setFollow(null)
   }, [model, follow, spec])
   const regrid = (g: GridId) => {
@@ -510,11 +513,24 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const boxes = l.boxes.map((b) => (b.id === id ? {...b, y, from: 'post' as const} : b))
     return {...l, boxes, heightUnits: Math.max(...boxes.map((b) => b.y + b.h)) + 2}
   }
+  /* a Button or an Embed just placed is picked as soon as it is drawn, with the cursor in its first field */
+  const showFields = (key: string) => { setFresh(key); setFollow({keys: [key], from: ANY}) }
   /* The post in a new order, and its layout made again for it (the other boxes keep their columns), in one patch. */
   const reorder = (next: any[], moved: string[]) => {
     if (!saved) { write({body: next}, {body: list}); return }
     const laid = layoutForOrder(withHeader(next, headerImage, doc.title), layoutLattice(saved), Math.floor(Math.random() * 1e9), bakeView(saved), moved)
     write({layoutSpec: serializeLayout(laid), body: next}, {layoutSpec: spec, body: list})
+  }
+  /* A Button or an Embed as its fields now make it. In a post in reading order an embed that has just become a player
+     (or a Video) gets a place that suits it. */
+  const setBlock = (next: any) => {
+    const was = list.find((b) => b?._key === next._key)
+    if (!was) return
+    const body = list.map((b) => (b === was ? next : b))
+    if (next._type !== was._type) setPicked([])
+    const shape = (b: any) => (b._type === 'embed' ? JSON.stringify([embedWidth(b.code), parseEmbed(b.code)?.height]) : b._type)
+    if (inReadingOrder(saved) && shape(next) !== shape(was)) { setFollow({keys: [next._key], from: spec}); reorder(body, [next._key]) }
+    else write({body}, {body: list})
   }
   const askAdded = (added: {list: any[]; key: string}) => { const at = pictureIn(added.list[added.list.length - 1]); if (at) setAsked(at) }
   /* Add a box: a box in the layout and the block that fills it in the post, in one patch (so one Undo). A post with no
@@ -526,9 +542,14 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       const {list: [item], key} = addContent([], kind, true)
       reorder(insertInPost(list, item, before), [key])
       setPicked([])
+      if (hasFields(item._type)) { showFields(key); return }
       if (kind === 'image') askAdded({list: [item], key})
       else setEditing(key)
       return
+    }
+    if (kind === 'button' || kind === 'embed') {
+      const {list: [item], key} = addContent([], kind, true)
+      if (!saved || inReadingOrder(saved)) { reorder(insertInPost(list, item, null), [key]); showFields(key); return }
     }
     if (!saved) {
       const added = addContent(list, kind, true)
@@ -551,6 +572,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       write({layoutSpec: serializeLayout(done.forPost ? {...done, forPost: undefined} : done), body: added.list}, {layoutSpec: spec, body: list})
       setPicked([])
       if (kind === 'image') askAdded(added)
+      if (hasFields(added.list[added.list.length - 1]?._type)) showFields(added.key)
       if (kind === 'text') setEditing(added.key) // the cursor is in the new box at once
     } finally {
       ;(m as typeof m & {dispose?: () => void}).dispose?.()
@@ -583,6 +605,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const pickedPicture = pictureIn(pickedFirst)
   /* a video in a row: its settings go in the bar */
   const pickedVideo = pickedFirst?._type === 'mediaRowSection' ? (pickedFirst.items ?? []).find((i: any) => i?._type === 'mediaVideo') : undefined
+  const pickedFields = picked.length === 1 && hasFields(pickedFirst?._type)
   const askPicture = (poster = false) => { const at = poster ? {key: pickedFirst?._key} : pickedPicture; if (typeof at?.key === 'string') setAsked({...(at as {key: string; item?: string}), poster}) }
   /* an empty picture shows the pictures at once */
   const askEmpty = (c: Cell) => { const at = pictureIn(c.piece.items[0]); if (at && !at.asset) setAsked(at) }
@@ -770,7 +793,17 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       <Pinned><button type="button" data-bar-remove style={phoneBtn()} onClick={removePicked}>Remove</button></Pinned>
     </>
   )
-  const kbPad = useKeepTyping(!!phone && !!editing, scroller, () => scroller.current?.querySelector<HTMLElement>('p[contenteditable]') ?? null, [editing])
+  const kbPad = useKeepTyping(!!phone && (!!editing || typingField), scroller, () => scroller.current?.querySelector<HTMLElement>('p[contenteditable], [data-block-fields] :focus') ?? null, [editing, typingField])
+  /* a picked Button or Embed shows what it is made of under it: where that is, measured on the page */
+  useLayoutEffect(() => {
+    const cell = pickedFields && !out && !live && !lift ? scroller.current?.querySelector<HTMLElement>(`[data-cell][data-index="${picked[0]}"]`) : null
+    const wrap = scroller.current?.querySelector<HTMLElement>('[data-page-wrap]')
+    if (!cell || !wrap) { if (fieldsAt) setFieldsAt(null); return }
+    const c = cell.getBoundingClientRect(), w = wrap.getBoundingClientRect()
+    const width = Math.min(360, w.width - 16)
+    const next = {x: Math.round(Math.max(8, Math.min(c.left - w.left, w.width - width - 8))), y: Math.round(c.bottom - w.top + 8 + (barBelow && !phone ? 48 : 0)), width}
+    if (JSON.stringify(next) !== JSON.stringify(fieldsAt)) setFieldsAt(next)
+  })
   const src = (i: any) => imageSrc(i, projectId, dataset)
   const firstText = model?.cells.find((c) => c.piece.items.some((i: any) => i?._type === 'block'))
   const baseline = gridOn
@@ -853,6 +886,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
               )}
             </div>
           </div>
+          {fieldsAt && pickedFields && pickedFirst && <BlockFields key={pickedFirst._key} item={list.find((b) => b?._key === pickedFirst._key) ?? pickedFirst} {...fieldsAt} focus={fresh === pickedFirst._key} onChange={setBlock} onTyping={setTypingField} />}
         </div>
       </div>
       {ghost && <div data-ghost style={{position: 'fixed', left: ghost.x + 8, top: ghost.y + 8, border: `1px solid ${INK}`, background: PAPER, font: '12px/18px sans-serif', color: INK, padding: '0 6px', pointerEvents: 'none', zIndex: 10}}>{ghost.label}</div>}

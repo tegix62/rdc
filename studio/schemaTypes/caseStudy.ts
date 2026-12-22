@@ -767,6 +767,8 @@ export default defineType({
       of: [
         {type: 'mediaRowSection'},
         {type: 'textSection'},
+        {type: 'buttonSection'},
+        {type: 'embed'},
         {type: 'statCalloutSection'},
         {type: 'achievementsSection'},
         {type: 'videoHeroSection'},

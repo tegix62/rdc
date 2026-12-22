@@ -18,7 +18,9 @@ import LayoutPost from './LayoutPost.astro';
 import { sectionLayout } from '../lib/layout/postFlow';
 import { fillSet, type SetMode } from '../lib/layout/sets';
 import { plateRowFill, singlePlateFill, fullPlateFill, fillWarning, FILLS, type Fill } from '../lib/measure';
-import { stripStegaKey } from '../lib/stega';
+import { stripStega, stripStegaKey } from '../lib/stega';
+import { buttonLink, buttonWords } from '../lib/button';
+import { embedHtml, embedWidth, parseEmbed } from '../lib/embed';
 
 /*
   EVERY SETTING READ FROM SANITY GOES THROUGH HERE FIRST.
@@ -584,6 +586,24 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
           {section.body?.length > 0 && <div set:html={renderPortableText(section.body)} />}
         </div>
       );
+    case 'buttonSection': {
+      // No words or no link: nothing to press, so nothing is drawn.
+      const words = buttonWords(section.label);
+      const href = buttonLink(section.link);
+      return words && href ? (
+        <div class="work-section work-section--button">
+          <a class:list={['button', section.outline === true && 'button--outline']} href={href}>{words}</a>
+        </div>
+      ) : null;
+    }
+    case 'embed': {
+      const code = stripStega(section.code);
+      const player = parseEmbed(code);
+      const made = embedWidth(code);
+      return player ? (
+        <div class="work-section work-section--embed" style={made ? `--made: ${made}px` : undefined} set:html={embedHtml(player)} />
+      ) : null;
+    }
     case 'achievementsSection':
       return (
         <div class="work-section work-section--achievements">

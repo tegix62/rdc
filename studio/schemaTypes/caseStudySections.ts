@@ -1,3 +1,4 @@
+import {buttonProblem} from '../../src/lib/button'
 import {defineField, defineType} from 'sanity'
 import {imageSpec} from './imageFields'
 import {VIDEO_FIELDSET, videoBehaviourFields, videoFieldsets} from './videoFields'
@@ -699,9 +700,32 @@ export const layoutSection = defineType({
   },
 })
 
+/* A button: words and where it goes. Made and changed on the page itself in the Pages tool (tools/pages/BlockFace.tsx). */
+export const buttonSection = defineType({
+  name: 'buttonSection',
+  title: 'Button',
+  type: 'object',
+  fields: [
+    defineField({name: 'label', title: 'Words', type: 'string'}),
+    defineField({
+      name: 'link',
+      title: 'Link',
+      type: 'string',
+      description: 'A page here starts with / (like /contact). Anywhere else, paste the full address.',
+      validation: (Rule) => Rule.custom((link) => buttonProblem(link) ?? true),
+    }),
+    defineField({name: 'outline', title: 'Outlined', type: 'boolean'}),
+  ],
+  preview: {
+    select: {title: 'label', subtitle: 'link'},
+    prepare: ({title, subtitle}) => ({title: title || 'Button', subtitle}),
+  },
+})
+
 export const caseStudySectionTypes = [
   statCalloutSection,
   textSection,
+  buttonSection,
   achievementsSection,
   videoHeroSection,
   aestheticRangeSection,

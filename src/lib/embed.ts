@@ -1,5 +1,5 @@
 /*
-  Embeds in a blog post - a Bandcamp player, a Spotify track, a SoundCloud set.
+  Embeds in a blog post or on a page - a Bandcamp player, a Spotify track, a SoundCloud set.
 
   Chris pastes the embed code a service gives him (or just its link) into an
   Embed block, added with /embed. That code is NEVER put on the page as-is.
@@ -64,6 +64,13 @@ export function embedProblem(code: unknown): string | null {
     return `Embeds can come from ${Object.values(EMBED_HOSTS).join(', ')}. This one is from ${url.hostname}.`;
   }
   return null;
+}
+
+/** The width a pasted player was made for, in px (its iframe's own), or null when it says none. */
+export function embedWidth(code: unknown): number | null {
+  const tag = /<iframe\b[^>]*>/i.exec(typeof code === 'string' ? code : '')?.[0] ?? '';
+  const m = /[\s;"']width\s*:\s*(\d+)px/i.exec(tag) ?? /\swidth\s*=\s*["']?(\d+)(?![\d%])/i.exec(tag);
+  return m ? Number(m[1]) : null;
 }
 
 /** A paste turned into what the page renders, or null if it will not render. */

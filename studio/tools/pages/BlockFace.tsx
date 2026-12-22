@@ -1,0 +1,110 @@
+/*
+  PAGES: a Button and an Embed on the page. BlockFace draws the piece as the site does. BlockFields is what a picked one
+  is made of, right under it: a button's words, its link and its look; an embed's code. There is no form to open.
+
+  Every change gives back the whole piece (`onChange`), one change at a time: when a field is left, on Enter, or for an
+  embed the moment what is pasted is a player. A YouTube or Vimeo link pasted into an Embed makes it a Video, which is
+  what plays those.
+*/
+import {useEffect, useRef, useState} from 'react'
+import type {CSSProperties} from 'react'
+import {buttonLink, buttonProblem, buttonWords} from '../../../src/lib/button'
+import {VIDEO_HOSTS, embedHtml, embedProblem, embedSrc, parseEmbed} from '../../../src/lib/embed'
+import {embedUrl} from '../../../src/lib/video'
+import {Plus} from './Plus'
+
+const NAVY = '#002885'
+const NAVY_DARK = '#001c5e'
+const INK = '#1a1a1a'
+const RED = '#a31515'
+export const hasFields = (type: unknown): boolean => type === 'buttonSection' || type === 'embed'
+
+/** The button is the live site's (.button in 16-plain.css: square, 2px round, 5px under). `s`: how big a pixel of the site is drawn here. */
+export function BlockFace({item, s = '1'}: {item: any; s?: string}) {
+  if (item._type === 'buttonSection') {
+    const words = buttonWords(item.label)
+    const line = item.outline === true || !words
+    return (
+      <span data-button-face style={{display: 'inline-block', boxSizing: 'border-box', maxWidth: '100%', padding: `calc(10px * ${s}) calc(22px * ${s}) calc(7px * ${s})`, background: line ? '#fff' : NAVY, color: line ? NAVY : '#fff', border: `calc(2px * ${s}) ${words ? 'solid' : 'dashed'} ${NAVY}`, borderBottom: `calc(5px * ${s}) ${words ? 'solid' : 'dashed'} ${line ? NAVY : NAVY_DARK}`, font: `700 calc(16px * ${s}) / 1.5 "Inter Tight Variable", "Inter Tight", sans-serif`}}>{words || 'Button'}</span>
+    )
+  }
+  const e = parseEmbed(item.code)
+  /* the player itself, as the site draws it; it is not played here, so a click picks its box */
+  if (e) return <div data-embed style={{pointerEvents: 'none', overflow: 'hidden'}} dangerouslySetInnerHTML={{__html: embedHtml(e).replace('<figure ', '<figure style="margin:0" ').replace('style="height', 'style="display:block;width:100%;border:0;height')}} />
+  return <div data-embed-empty style={{boxSizing: 'border-box', height: '100%', minHeight: `calc(96px * ${s})`, background: '#f4f4f4', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Plus /></div>
+}
+
+/** What a paste into an Embed makes of it: a Video for YouTube and Vimeo, else the embed with that code. */
+export function withCode(item: any, code: string): any {
+  const src = embedSrc(code)
+  let host = ''
+  try { host = src ? new URL(src).hostname : '' } catch { /* not an address yet */ }
+  if (src && VIDEO_HOSTS.includes(host)) {
+    const id = /\/(?:embed|shorts|live)\/([\w-]+)/.exec(src)?.[1]
+    const url = id && host.includes('youtube') ? `https://www.youtube.com/watch?v=${id}` : src
+    if (embedUrl(url)) return {_type: 'mediaRowSection', _key: item._key, items: [{_type: 'mediaVideo', _key: `${item._key}v`, url}]}
+  }
+  return {...item, code}
+}
+
+/* 16px: any smaller and an iPhone zooms the page in when the field is tapped */
+const FIELD: CSSProperties = {display: 'block', width: '100%', height: 44, padding: '0 10px', boxSizing: 'border-box', background: '#fff', color: INK, border: `1px solid ${INK}`, borderRadius: 0, font: '400 16px "Gothic A1", sans-serif', userSelect: 'text', WebkitUserSelect: 'text', appearance: 'none'}
+
+/* A field that keeps what is typed until it is left; leaving the piece while typing keeps it too. */
+function Field({name, value, say, onDone, problem, focus, area, now, onFocus}: {name: string; value: string; say: string; onDone: (v: string) => void; problem: (v: string) => string | null; focus?: boolean; area?: boolean; now?: (v: string) => boolean; onFocus: (on: boolean) => void}) {
+  const [text, setText] = useState(value)
+  const [left, setLeft] = useState(!!value)
+  const kept = useRef(value)
+  const latest = useRef({text, onDone})
+  latest.current = {text, onDone}
+  useEffect(() => { kept.current = value; setText(value) }, [value])
+  const keep = (v: string) => { if (v !== kept.current) { kept.current = v; latest.current.onDone(v) } }
+  useEffect(() => () => keep(latest.current.text), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const wrong = left ? problem(text) : null
+  const props = {
+    'data-field': name, 'aria-label': say, placeholder: say, value: text, autoFocus: focus, autoCapitalize: name === 'label' ? undefined : 'none', autoCorrect: name === 'label' ? undefined : 'off', spellCheck: name === 'label', autoComplete: 'off',
+    onChange: (e: any) => { const v = e.target.value; latest.current = {...latest.current, text: v}; setText(v); if (now?.(v)) keep(v) },
+    onFocus: () => onFocus(true),
+    onBlur: () => { onFocus(false); setLeft(true); keep(latest.current.text) },
+    onKeyDown: (e: any) => { if (e.key === 'Enter' && !area) e.currentTarget.blur(); if (e.key === 'Escape') { latest.current = {...latest.current, text: kept.current}; setText(kept.current); e.currentTarget.blur() } },
+  }
+  return (
+    <div style={{marginTop: name === 'link' ? 8 : 0}}>
+      {area ? <textarea {...props} rows={3} style={{...FIELD, height: 88, padding: '8px 10px', resize: 'none'}} /> : <input type="text" inputMode={name === 'link' ? 'url' : undefined} {...props} style={{...FIELD, border: `1px solid ${wrong ? RED : INK}`}} />}
+      {wrong && <div data-field-problem style={{font: '400 14px/20px "Gothic A1", sans-serif', color: RED, padding: '6px 0 0'}}>{wrong}</div>}
+    </div>
+  )
+}
+
+export function BlockFields({item, x, y, width, focus, onChange, onTyping}: {item: any; x: number; y: number; width: number; focus?: boolean; onChange: (next: any) => void; onTyping: (on: boolean) => void}) {
+  /* the last piece given back, until it comes round again: two fields left at once must not undo each other */
+  const latest = useRef(item)
+  useEffect(() => { latest.current = item }, [item])
+  const give = (next: any) => { latest.current = next; onChange(next) }
+  /* opened under a piece low on the screen: brought up into view */
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => { box.current?.scrollIntoView({block: 'nearest'}) }, [])
+  const stop = (e: {stopPropagation: () => void}) => e.stopPropagation()
+  const look = (outline: boolean) => {
+    const on = (item.outline === true) === outline
+    return (
+      <button key={String(outline)} type="button" data-look={outline ? 'outline' : 'solid'} aria-label={outline ? 'Outlined' : 'Solid'} aria-pressed={on} onClick={() => { if (!on) give({...latest.current, outline}) }}
+        style={{flex: '1 1 0', height: 44, padding: 0, background: '#fff', border: on ? `3px solid ${NAVY}` : `1px solid ${INK}`, borderRadius: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxSizing: 'border-box'}}>
+        <span aria-hidden="true" style={{width: 56, height: 18, boxSizing: 'border-box', background: outline ? '#fff' : NAVY, border: `2px solid ${NAVY}`}} />
+      </button>
+    )
+  }
+  return (
+    <div ref={box} data-block-fields onPointerDown={stop} onClick={stop} onDoubleClick={stop} style={{position: 'absolute', left: x, top: y, width, zIndex: 75, scrollMargin: 12, boxSizing: 'border-box', padding: 8, background: '#fff', outline: `2px solid ${NAVY}`, pointerEvents: 'auto', cursor: 'default'}}>
+      {item._type === 'buttonSection' ? (
+        <>
+          <Field name="label" say="Words" value={item.label ?? ''} focus={focus} problem={() => null} onDone={(label) => give({...latest.current, label})} onFocus={onTyping} />
+          <Field name="link" say="Link" value={item.link ?? ''} problem={buttonProblem} onDone={(link) => give({...latest.current, link: buttonLink(link) ?? link})} onFocus={onTyping} />
+          <div style={{display: 'flex', gap: 8, marginTop: 8}}>{look(false)}{look(true)}</div>
+        </>
+      ) : (
+        <Field name="code" area say="Paste the embed code or link" value={item.code ?? ''} focus={focus} problem={(v) => (v.trim() ? embedProblem(v) : null)} now={(v) => !!parseEmbed(v) || withCode(item, v)._type !== 'embed'} onDone={(code) => give(withCode(latest.current, code))} onFocus={onTyping} />
+      )}
+    </div>
+  )
+}

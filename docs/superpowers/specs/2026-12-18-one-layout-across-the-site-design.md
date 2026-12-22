@@ -275,3 +275,20 @@ content; the content boards are playable). These are for reacting to, not final.
 - Other blocks take a box of their own on a laid-out page rather than being refused.
 - Edge to edge on a laid-out page is its own band, nothing beside it.
 - On the home page the sideways phone shelf is off.
+
+## Button and Embed, and boxes on the lines (22 Dec)
+
+- **Button** (`buttonSection`: words, link, outlined) and **Embed** (`embed`: a Bandcamp, Spotify, SoundCloud or Apple Music
+  code or link) are on the plus, on pages, case studies and posts. Picking one shows what it is made of right under it
+  (`studio/tools/pages/BlockFace.tsx`); there is no form to open. The link is read in one place, `src/lib/button.ts`:
+  a page here (`/contact`), a full address, a bare address or an email; anything else is refused, and a button with no
+  words or no link is not drawn on the site. A YouTube or Vimeo paste into an Embed becomes a Video.
+- Both are a line of the words' own column, so they stay under the words they follow; on a page a player is never wider
+  than it was made for.
+- **Every box of a page's layout runs from column line to column line** (Chris: "some of your boxes also don't completely
+  reach their sides onto the grid"), and its picture fills it. `gridSpan` in `src/lib/builder/toLayout.ts` picks the
+  columns; Shuffle only uses spaces a piece can fill. A page that was never shuffled is still drawn as the site always
+  drew it, each row centred at its own width, so it can sit a few pixels off the lines. OPEN: whether to put those on
+  the lines too, which would move rows on published pages.
+- A lone picture taller than wide used to take only its ratio's share of its row (a 4:5, 80%). Fixed at the source; no
+  published page had one.

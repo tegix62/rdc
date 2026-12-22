@@ -50,9 +50,9 @@ export function Chooser({x, y, onChoose, onCancel, only = false, reveal = false}
         <button type="button" data-choose="image" style={primary} onClick={() => onChoose('image')}>Image</button>
         <button type="button" data-choose="text" style={primary} onClick={() => onChoose('text')}>Text</button>
       </div>
-      {!only && (
+      {(
         <div style={{display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8}}>
-          {OTHER.map((o) => <button key={o.id} type="button" data-choose={o.id} style={word} onClick={() => onChoose(o.id)}>{o.label}</button>)}
+          {(only ? OTHER.filter((o) => o.id === 'button' || o.id === 'embed') : OTHER).map((o) => <button key={o.id} type="button" data-choose={o.id} style={word} onClick={() => onChoose(o.id)}>{o.label}</button>)}
         </div>
       )}
     </div>

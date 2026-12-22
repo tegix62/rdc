@@ -2,7 +2,7 @@ import {LAYOUT_PX, hasWords, inReadingOrder, textRows} from './postFlow'
 import {layerEdges} from './lattices'
 import {mulberry32} from './rng'
 import {assertNoAssetRefs} from './spec'
-import {parseEmbed} from '../embed'
+import {embedWidth, parseEmbed} from '../embed'
 import {itemAspect, pageRows} from '../builder/rows'
 import {REFERENCE} from '../measure'
 import type {Box, Lattice, Layout} from './types'
@@ -12,8 +12,8 @@ import type {Box, Lattice, Layout} from './types'
   pictures in ribbons). Pure. The words run down the page in one column, never two side by side. A picture stays with
   its words: beside the paragraph before it (on the right) or after it (on the left), so left to right and top to
   bottom is always the order it was written in, or on a line of its own between them. Pictures and rows keep their
-  own shapes. Chance picks only among the places that suit the piece (natureOf): a slim player is a line of the words'
-  own column; a wide picture, a video or a row of pictures gets a line at least as wide as the words; an upright picture
+  own shapes. Chance picks only among the places that suit the piece (natureOf): a slim player or a button is a line of the
+  words' own column; a wide picture, a video or a row of pictures gets a line at least as wide as the words; an upright picture
   goes beside them; a small file is never blown up. The words' column leaves room for what goes beside it.
 
   Every paragraph and picture is pinned to its box, and every box is `from: 'post'` (postCells and fitHeights).
@@ -68,22 +68,16 @@ function heightAt(item: any, w: number, unit: number): number {
 /** The narrowest a piece may be, in units: a picture in a row never gets less room than a small picture alone. */
 const narrowest = (item: any): number => {
   if (item._type === 'image') return 10
-  if (item._type === 'embed') return 16
+  if (item._type === 'embed' || item._type === 'buttonSection') return 16
   return item._type === 'mediaRowSection' && item.edgeToEdge !== true ? Math.min(40, 12 * Math.max(1, item.items?.length ?? 1)) : 40
-}
-
-/** The width a pasted player was made for, in px (its iframe's own), or null when it says none: the site stretches a player to its box. */
-const playerWidth = (code: unknown): number | null => {
-  const tag = /<iframe\b[^>]*>/i.exec(typeof code === 'string' ? code : '')?.[0] ?? ''
-  const m = /[\s;"']width\s*:\s*(\d+)px/i.exec(tag) ?? /\swidth\s*=\s*["']?(\d+)(?![\d%])/i.exec(tag)
-  return m ? Number(m[1]) : null
 }
 
 /** What a piece that is not words asks for. `beside`: how likely it goes beside the words; `most`: the widest it may be, px. */
 function natureOf(item: any): {bar: boolean; wide: boolean; many: boolean; beside: number; most: number} {
   const plain = {bar: false, wide: true, many: false, beside: 0, most: Infinity}
+  if (item._type === 'buttonSection') return {...plain, bar: true}
   if (item._type === 'embed') {
-    const made = playerWidth(item.code)
+    const made = embedWidth(item.code)
     return (parseEmbed(item.code)?.height ?? 152) <= 180 ? {...plain, bar: true} : {...plain, wide: false, beside: 0.8, most: made ?? 500}
   }
   const items: any[] = item._type === 'image' ? [item] : item._type === 'mediaRowSection' && item.edgeToEdge !== true ? item.items ?? [] : []

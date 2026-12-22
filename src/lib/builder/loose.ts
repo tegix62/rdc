@@ -32,20 +32,27 @@ function fittedTop(layout: Layout, boxes: Box[], id: string): number {
 export function moveLoose(layout: Layout, key: string, at: {x: number; y: number}, opts: {free?: boolean} = {}): Layout {
   const lat = LATTICES[layout.latticeId]
   const W = lat?.widthUnits ?? 58
-  const box = boxOf(layout, key)
-  if (!box) return layout
-  const others = layout.boxes.filter((b) => b !== box)
+  const was = boxOf(layout, key)
+  if (!was) return layout
+  let box = was
+  const others = layout.boxes.filter((b) => b !== was)
   const starts = (lat?.starts ?? [0]).filter((s) => s + box.w <= W)
   const pool = starts.length ? starts : [Math.max(0, Math.min(W - box.w, Math.round(at.x)))]
   /* Free: any whole unit, ignoring the column lines */
   const x = opts.free ? Math.max(0, Math.min(W - box.w, Math.round(at.x))) : pool.reduce((best, s) => (Math.abs(s - at.x) < Math.abs(best - at.x) ? s : best), pool[0])
+  /* its right edge too, where the columns are not all one width */
+  if (!opts.free && lat && !lat.ends.includes(x + box.w)) {
+    const ends = lat.ends.filter((e) => e > x)
+    const end = ends.reduce((a, e) => (Math.abs(e - x - box.w) < Math.abs(a - x - box.w) ? e : a), ends[0])
+    if (end) box = {...box, w: end - x, h: Math.max(2, Math.round((box.h * (end - x)) / box.w))}
+  }
   /* the stored y whose fitted place is nearest where it was dropped */
   const top = layout.headerUnits
   let y = top
   let best = Infinity
   const last = Math.max(layout.heightUnits, ...layout.boxes.map((b) => b.y + b.h)) + 40
   for (let c = top; c <= last; c++) {
-    const probe = layout.boxes.map((b) => (b === box ? {...b, x, y: c} : b))
+    const probe = layout.boxes.map((b) => (b === was ? {...box, x, y: c} : b))
     const d = Math.abs(fittedTop(layout, probe, box.id!) - at.y)
     if (d < best) { best = d; y = c }
   }
@@ -56,7 +63,7 @@ export function moveLoose(layout: Layout, key: string, at: {x: number; y: number
     y = Math.max(...hit.map((o) => o.y + o.h)) + GAP
   }
   const moved = {...box, x, y}
-  return {...layout, boxes: layout.boxes.map((b) => (b === box ? moved : b)), heightUnits: Math.max(layout.heightUnits, y + box.h + 2)}
+  return {...layout, boxes: layout.boxes.map((b) => (b === was ? moved : b)), heightUnits: Math.max(layout.heightUnits, y + box.h + 2)}
 }
 
 /** Can this loose section join that row? It must be a single piece (a picture, a clip, words) and the row a media row with room, not Edge to edge. */

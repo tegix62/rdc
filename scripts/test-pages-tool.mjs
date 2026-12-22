@@ -145,10 +145,10 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
   check('Place here shows over empty space between rows: a plus, no words, still labelled', (await page.locator('[data-place-here]').count()) === 1 && (await page.locator('[data-place-here]').innerText()).trim() === '' && (await page.locator('[data-place-here] [data-plus]').count()) === 1 && (await page.locator('[data-place-here]').getAttribute('aria-label')) === 'Place here')
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
-  check('a plus offers all nine: Image and Text side by side, the seven other blocks on one line under them, no heading, no Cancel', await page.locator('[data-chooser]').evaluate((e) => {
+  check('a plus offers all eleven: Image and Text side by side, the nine other blocks on one line under them, no heading, no Cancel', await page.locator('[data-chooser]').evaluate((e) => {
     const bs = [...e.querySelectorAll('button')]
     const top = (b) => b.getBoundingClientRect().top
-    return bs.map((b) => b.innerText).join('|') === 'Image|Text|Video|Mosaic|Gather|Stat callout|Achievements|Icon tray|Video hero' && e.innerText.split(/\n+|\t/).join(' ').trim() === bs.map((b) => b.innerText).join(' ')
+    return bs.map((b) => b.innerText).join('|') === 'Image|Text|Button|Embed|Video|Mosaic|Gather|Stat callout|Achievements|Icon tray|Video hero' && e.innerText.split(/\n+|\t/).join(' ').trim() === bs.map((b) => b.innerText).join(' ')
       && top(bs[0]) === top(bs[1]) && bs.slice(2).every((b) => top(b) === top(bs[2]) && top(b) > top(bs[0]) && b.getBoundingClientRect().height === 40 && getComputedStyle(b).backgroundColor === 'rgb(255, 255, 255)' && getComputedStyle(b).borderTopColor === 'rgb(26, 26, 26)')
   }))
   await page.keyboard.press('Escape'); await settle()
@@ -474,9 +474,9 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('the next click opens it', await shown())
   await page.locator('[data-settings-close]').click(); await settle(250)
 }
-/* each of the seven other blocks, chosen from a plus, adds that block */
+/* each of the nine other blocks, chosen from a plus, adds that block */
 {
-  const kinds = [['video', 'mediaRowSection'], ['mosaic', 'gridSection'], ['gather', 'gatherSection'], ['statCalloutSection', 'statCalloutSection'], ['achievementsSection', 'achievementsSection'], ['aestheticRangeSection', 'aestheticRangeSection'], ['videoHeroSection', 'videoHeroSection']]
+  const kinds = [['button', 'buttonSection'], ['embed', 'embed'], ['video', 'mediaRowSection'], ['mosaic', 'gridSection'], ['gather', 'gatherSection'], ['statCalloutSection', 'statCalloutSection'], ['achievementsSection', 'achievementsSection'], ['aestheticRangeSection', 'aestheticRangeSection'], ['videoHeroSection', 'videoHeroSection']]
   for (const [id, type] of kinds) {
     await page.evaluate((id) => { window.__docs[`add-${id}`] = {_id: `add-${id}`, _type: 'page', title: id, slug: {current: id}, sections: []}; window.__route = {docId: `add-${id}`}; window.__rerender() }, id)
     await settle(150)
@@ -1152,6 +1152,61 @@ for (const size of SIZES) {
   check(`${name}: picking fills it, one patch`, (await t.tx()) === n + 1 && (await body()).at(-1).items[0].image?.asset._ref === 'image-new-1200x800-jpg', JSON.stringify((await body()).at(-1)))
   await t.tap('[data-change-image]')
   check(`${name}: and it offers Change image like any other picture`, (await panel().count()) === 1)
+  await t.ctx.close()
+}
+/* Button and Embed: what they are made of is on the piece; on a page and on a post, on a computer and a phone */
+for (const size of SIZES) {
+  const t = await mount(size, {pg1: {_id: 'pg1', _type: 'page', title: 'About', slug: {current: 'about'}, sections: [{_type: 'textSection', _key: 'w', body: [blk('w1', word(30))]}]}, bp1: {_id: 'bp1', _type: 'blogPost', title: 'Post', slug: {current: 'post'}, body: postBody}})
+  const {p, name} = t
+  const last = (id, f) => p.evaluate(([id, f]) => (window.__docs[`drafts.${id}`] ?? window.__docs[id])[f].at(-1), [id, f])
+  const field = (n) => p.locator(`[data-block-fields] [data-field="${n}"]`)
+  const PLAYER = '<iframe style="border: 0; width: 100%; height: 42px;" src="https://bandcamp.com/EmbeddedPlayer/album=3930746620/size=small/" seamless></iframe>'
+  await p.route(/bandcamp|youtube|ytimg/, (r) => r.fulfill({status: 200, contentType: 'text/html', body: ''}))
+  for (const [id, f] of [['pg1', 'sections'], ['bp1', 'body']]) {
+    const what = `${name}: ${f === 'body' ? 'a post' : 'a page'}:`
+    await t.openPage(id)
+    const place = async (kind) => {
+      if (f === 'body') await t.tap('[data-add-zone]:not([data-plus-spot])')
+      else if (t.phone) await t.tap('[data-plus-spot="end"]')
+      else { const b = await p.locator('[data-row]').last().boundingBox(); await p.mouse.move(b.x + 200, b.y + b.height + 60); await t.wait(); await p.mouse.click(b.x + 200, b.y + b.height + 60); await t.wait() }
+      await t.tap(`[data-choose="${kind}"]`); await t.wait(250)
+    }
+    let n = await t.tx()
+    await place('button')
+    check(`${what} a new Button shows its words, link and look, the cursor in the words; one patch`, (await t.tx()) === n + 1 && (await field('label').count()) === 1 && (await field('link').count()) === 1 && (await p.locator('[data-look]').count()) === 2 && (await p.evaluate(() => document.activeElement?.dataset.field)) === 'label')
+    check(`${what} its fields are on the screen, clear of the tools`, await p.evaluate(() => { const a = document.querySelector('[data-block-fields]').getBoundingClientRect(); const c = document.querySelector('[data-canvas]').getBoundingClientRect(); return a.top >= c.top && a.bottom <= c.bottom + 1 && a.left >= c.left && a.right <= c.right }))
+    n = await t.tx()
+    await p.keyboard.type('See the work'); await field('link').focus(); await t.wait(100)
+    check(`${what} the words are on the button when the field is left; one patch`, (await t.tx()) === n + 1 && (await last(id, f)).label === 'See the work' && (await p.locator('[data-button-face]').innerText()) === 'See the work')
+    await p.keyboard.type('contact'); await field('label').focus(); await t.wait(100)
+    check(`${what} a link that goes nowhere says so`, (await p.locator('[data-field-problem]').count()) === 1)
+    await field('link').fill('rumeaudesign.co/contact'); await field('link').press('Enter'); await t.wait(100)
+    check(`${what} an address gets its https://`, (await last(id, f)).link === 'https://rumeaudesign.co/contact' && (await p.locator('[data-field-problem]').count()) === 0, JSON.stringify(await last(id, f)))
+    await t.tap('[data-look="outline"]')
+    check(`${what} an outlined button is drawn whole`, await p.evaluate(() => { const e = document.querySelector('[data-button-face]'); const a = e.getBoundingClientRect(), b = (e.closest('[data-cell]') ?? e.closest('[data-item]')).getBoundingClientRect(); return a.bottom <= b.bottom + 0.6 && a.right <= b.right + 0.6 }))
+    check(`${what} outlined`, (await last(id, f)).outline === true && (await last(id, f)).label === 'See the work')
+    /* left by picking something else while typing: kept */
+    await field('label').fill('Still here'); { const c = await p.locator('[data-canvas]').boundingBox(); if (t.phone) await p.touchscreen.tap(c.x + 3, c.y + 200); else await p.mouse.click(c.x + 6, c.y + 300) } await t.wait(150)
+    check(`${what} words typed when the piece is left are kept`, (await last(id, f)).label === 'Still here' && (await p.locator('[data-block-fields]').count()) === 0, JSON.stringify(await last(id, f)))
+    /* a button low on the screen: its fields come up into view, not under the edge */
+    await p.evaluate(() => { const c = document.querySelector('[data-canvas]'); const b = document.querySelector('[data-button-face]').getBoundingClientRect(); c.scrollTop -= Math.min(c.getBoundingClientRect().bottom, innerHeight - 160) - 60 - b.top }); await t.wait()
+    { const b = await p.locator('[data-button-face]').boundingBox(); if (t.phone) await p.touchscreen.tap(b.x + 30, b.y + 20); else await p.mouse.click(b.x + 30, b.y + 20) } await t.wait(250)
+    check(`${what} picked low on the screen, its fields are all in view`, await p.evaluate(() => { const a = document.querySelector('[data-block-fields]').getBoundingClientRect(); const c = document.querySelector('[data-canvas]').getBoundingClientRect(); const top = document.elementFromPoint(a.left + 4, a.bottom - 4); return a.top >= c.top && a.bottom <= c.bottom + 1 && !!top?.closest('[data-block-fields]') }))
+    { const c = await p.locator('[data-canvas]').boundingBox(); if (t.phone) await p.touchscreen.tap(c.x + 3, c.y + 200); else await p.mouse.click(c.x + 6, c.y + 300) } await t.wait(150)
+    n = await t.tx()
+    await place('embed')
+    check(`${what} a new Embed asks for its code`, (await t.tx()) === n + 1 && (await field('code').count()) === 1 && (await p.evaluate(() => document.activeElement?.dataset.field)) === 'code')
+    n = await t.tx()
+    await field('code').fill(PLAYER); await t.wait(200)
+    check(`${what} pasted, the player shows at once; one patch`, (await t.tx()) === n + 1 && (await last(id, f)).code === PLAYER && (await p.locator('[data-embed] iframe').count()) === 1)
+    if (f === 'body' && t.phone) { /* taken off the pick: the last piece is tapped again below */ }
+    { const c = await p.locator('[data-canvas]').boundingBox(); if (t.phone) await p.touchscreen.tap(c.x + 3, c.y + 200); else await p.mouse.click(c.x + 6, c.y + 300) } await t.wait(150)
+    await place('embed'); await field('code').fill('https://evil.example/x'); await field('code').blur(); await t.wait(100)
+    check(`${what} an embed from anywhere else says why`, /evil\.example/.test(await p.locator('[data-field-problem]').innerText()) && (await p.locator('[data-embed] iframe').count()) === 1)
+    await field('code').fill('<iframe width="560" height="315" src="https://www.youtube.com/embed/abcdefghijk?si=x"></iframe>'); await t.wait(250)
+    { const v = await last(id, f); check(`${what} a YouTube paste becomes a Video`, v._type === 'mediaRowSection' && v.items[0]._type === 'mediaVideo' && v.items[0].url === 'https://www.youtube.com/watch?v=abcdefghijk', JSON.stringify(v)) }
+    if (process.env.SHOTS) await p.screenshot({path: `${process.env.SHOTS}/be-${name}-${id}.png`})
+  }
   await t.ctx.close()
 }
 /* a phone (part 4): 390x844, a finger. Phone is the page as a phone sees it; Computer the computer page at that width. */

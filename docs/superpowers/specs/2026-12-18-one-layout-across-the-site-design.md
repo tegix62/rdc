@@ -290,6 +290,8 @@ content; the content boards are playable). These are for reacting to, not final.
   columns; Shuffle only uses spaces a piece can fill. A page that was never shuffled is on
   the lines of Six too (decided 22 Dec: "four in the middle, but let me pick six per picture"): a row of pictures takes
   the middle columns (`rowSpan`, `onLines` in `Sections.astro`), and Full width in the picture's bar (`wide`, saved on
-  the row) gives it all six. It replaced Snap to grid. Desktop only; panels, Edge to edge and slot rows are as they were.
+  the row) gives it all six. It replaced Snap to grid. Pictures in a row stand as far apart as the columns (`--gutter`), so equal
+  ones end on lines inside the row too; four across, and pictures of different shapes side by side, cannot on six
+  columns without a crop. Desktop only; panels, Edge to edge and slot rows are as they were.
 - A lone picture taller than wide used to take only its ratio's share of its row (a 4:5, 80%). Fixed at the source; no
   published page had one.

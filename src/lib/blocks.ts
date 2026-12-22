@@ -3,7 +3,7 @@
   of block is added in one place. A new kind of block is three things: an entry here, its type in the page and case
   study `sections` lists, and a case in `Sections.astro`; `scripts/test-blocks.mjs` checks all three.
 */
-export type AddId = 'text' | 'image' | 'button' | 'embed' | 'contact' | 'video' | 'mosaic' | 'gather'
+export type AddId = 'text' | 'image' | 'button' | 'embed' | 'contact' | 'video' | 'mosaic' | 'gather' | 'work'
 export interface AddChoice {id: AddId; label: string; type: string}
 
 export const ADD_CHOICES: AddChoice[] = [
@@ -15,6 +15,7 @@ export const ADD_CHOICES: AddChoice[] = [
   {id: 'video', label: 'Video', type: 'mediaRowSection'},
   {id: 'mosaic', label: 'Mosaic', type: 'gridSection'},
   {id: 'gather', label: 'Gather', type: 'gatherSection'},
+  {id: 'work', label: 'Work', type: 'workSection'},
 ]
 
 /** A line of the words' own column, sized by what it is and not by pictures: a button, a player, the contact form. */
@@ -23,7 +24,7 @@ export const isLine = (type: unknown): boolean => type === 'buttonSection' || ty
 /** Every type a page's or case study's `sections` may hold. */
 export const PAGE_BLOCK_TYPES: string[] = [
   'videoHeroSection', 'mediaRowSection', 'textSection', 'buttonSection', 'embed', 'contactFormSection', 'statCalloutSection', 'achievementsSection',
-  'aestheticRangeSection', 'gridSection', 'gatherSection', 'layoutSection',
+  'aestheticRangeSection', 'gridSection', 'gatherSection', 'workSection', 'layoutSection',
 ]
 
 let counter = 0
@@ -41,6 +42,7 @@ export function newBlock(id: AddId, isPost: boolean): {item: any; key: string} {
   if (id === 'button') return {item: {_type: 'buttonSection', _key: key}, key}
   if (id === 'embed') return {item: {_type: 'embed', _key: key}, key}
   if (id === 'contact') return {item: {_type: 'contactFormSection', _key: key}, key}
+  if (id === 'work') return {item: {_type: 'workSection', _key: key}, key}
   if (id === 'gather') return {item: {_type: 'gatherSection', _key: key, pieces: [], openFirst: true, side: 'left'}, key}
   return {item: {_type: 'gridSection', _key: key, tiles: []}, key}
 }

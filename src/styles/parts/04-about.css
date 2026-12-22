@@ -169,3 +169,14 @@
   flex-wrap: wrap;
   gap: var(--space-4);
 }
+
+/* About made of blocks (Pages): the blocks are the whole page, and the room its old arrangement had above. */
+.page-sections--whole {
+  margin-top: var(--space-5);
+  margin-bottom: var(--space-6);
+}
+
+/* The Work block: the spacing between blocks is the page's own. */
+.work-section--work .peek {
+  margin: 0;
+}

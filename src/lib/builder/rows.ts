@@ -15,6 +15,7 @@ import {aspectNumber, cellAspect, hasSlots} from '../slotShape'
 import {buttonWords} from '../button'
 import {isLine} from '../blocks'
 import {embedWidth, parseEmbed} from '../embed'
+import {workHeight} from '../workRow'
 
 /* `y` is the item's top inside its row's content when it is not the row's top (a pair stacked on a phone). */
 export interface RowItem {key: string; x: number; y?: number; w: number; h: number; kind: 'image' | 'video' | 'text'}
@@ -184,6 +185,7 @@ function box(sec: any, width: number, viewport: {width: number; height: number},
     const h = pieces.length ? Math.round(gatherLayout(pieces, {width: room, phone: false, viewportH: viewport.height}).height) : Math.round(room / 3)
     return {key, kind: 'block', type: sec._type, h, ...none, items: [{key, x, w: room, h, kind: 'image'}]}
   }
+  if (sec._type === 'workSection') return {key, kind: 'block', type: sec._type, h: workHeight(room), ...none, items: [{key, x, w: room, h: workHeight(room), kind: 'image'}]}
   // Every other block (stat callout, achievements, icon tray, video hero): the site gives no height that does not
   // depend on its words, so it is drawn 3:2 of the measure.
   const h = Math.round(room / 1.5)

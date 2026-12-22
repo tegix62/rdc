@@ -2,10 +2,13 @@
   The open document, as the builder sees it: its draft if it has one, else the published copy.
   Reading writes nothing. A change is one transaction on the draft (created from the published copy if there is none),
   and only one is in flight at a time. The sections before each change are kept for Undo.
+  About, until it is first changed here, is shown as the blocks it becomes (lib/builder/fixedPage.ts): `turned` holds
+  those fields, written with the first change to its blocks and not with its title or address.
   `unsaved` is a page a plus has just opened (newPage.ts): nowhere in the dataset until its first change.
 */
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {useClient} from 'sanity'
+import {aboutAsBlocks} from '../../../src/lib/builder/fixedPage'
 
 export type PageDoc = Record<string, any> & {_id: string; _type: string}
 
@@ -19,6 +22,7 @@ export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
   const [redoCount, setRedoCount] = useState(0)
   const busy = useRef<Promise<unknown>>(Promise.resolve())
   const latest = useRef<PageDoc | null>(null)
+  const turned = useRef<{doc: PageDoc; fields: Record<string, any>} | null>(null)
   const [error, setError] = useState('')
   const fresh = useRef(unsaved)
   fresh.current = unsaved
@@ -33,8 +37,10 @@ export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
       if (!live) return
       const draft = rows.find((r) => r._id === `drafts.${id}`)
       const d = draft ?? rows.find((r) => r._id === id) ?? (fresh.current?._id === id ? fresh.current : null)
-      latest.current = d
-      setDoc(d); setHasDraft(!!draft)
+      const fields = aboutAsBlocks(d)
+      turned.current = d && fields ? {doc: d, fields} : null
+      latest.current = d && fields ? {...d, ...fields} : d
+      setDoc(latest.current); setHasDraft(!!draft)
     }).catch(() => {})
     load()
     const sub = (client as any).listen?.(`*[_id in ["drafts.${id}", "${id}"]]`, {}, {visibility: 'query', includeResult: false})?.subscribe?.(() => { load() })
@@ -42,10 +48,14 @@ export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
   }, [client, id])
 
   /* Write fields to the draft: one transaction. `before` is what Undo puts back. */
-  const write = useCallback((fields: Record<string, any>, before?: Record<string, any>, remember = true) => {
+  const write = useCallback((change: Record<string, any>, before?: Record<string, any>, remember = true) => {
     const cur = latest.current
     if (!id || !cur) return Promise.resolve()
-    const prev = before ?? Object.fromEntries(Object.keys(fields).map((k) => [k, cur[k]]))
+    const turn = turned.current
+    const blocks = !!turn && ('sections' in change || 'layoutSpec' in change)
+    const fields = blocks ? {...turn!.fields, ...change} : change
+    if (blocks) turned.current = null
+    const prev = before ?? Object.fromEntries(Object.keys(change).map((k) => [k, cur[k]]))
     if (remember) { undoStack.current = [...undoStack.current, prev]; setUndo(undoStack.current); redoStack.current = []; setRedoCount(0) }
     const next = {...cur, ...fields, _id: `drafts.${id}`}
     latest.current = next as PageDoc
@@ -54,7 +64,7 @@ export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
       const draftId = `drafts.${id}`
       const unset = Object.keys(fields).filter((k) => fields[k] === undefined)
       const set = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined))
-      const {_rev, _createdAt, _updatedAt, ...body} = cur as any
+      const {_rev, _createdAt, _updatedAt, ...body} = (turn ? turn.doc : cur) as any
       const tx = (client as any).transaction().createIfNotExists({...body, _id: draftId})
       tx.patch(draftId, (p: any) => { let q = p; if (Object.keys(set).length) q = q.set(set); if (unset.length) q = q.unset(unset); return q })
       try { await tx.commit(); setError('') } catch (e: any) { setError(e?.message ?? 'Not saved') }

@@ -24,6 +24,7 @@
 import {gatherLayout} from '../gather'
 import {textItemAspect, TEXT_ITEM} from '../rowText'
 import {isLine} from '../blocks'
+import {workHeight} from '../workRow'
 import {itemAspect, itemKind, plainText, setting, textHeight, lineSize} from './rows'
 import type {RowBox, RowItem} from './rows'
 
@@ -112,6 +113,7 @@ function box(sec: any, width: number, height: number): Box {
   }
   let h: number
   if (sec._type === 'gridSection') h = height
+  else if (sec._type === 'workSection') h = workHeight(column, 2)
   else if (sec._type === 'gatherSection') {
     const pieces = (Array.isArray(sec.pieces) ? sec.pieces : []).map((p: any, i: number) => ({id: String(p?._key ?? i), aspect: itemAspect(p?.image ? p : {image: p?.image ?? p}) ?? 1, kind: 'other' as const}))
     h = pieces.length ? Math.round(gatherLayout(pieces, {width: column, phone: true, viewportH: height}).height) : Math.round(column / 3)

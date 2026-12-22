@@ -26,6 +26,8 @@ import {Plus} from './Plus'
 import {Pictures} from './Pictures'
 import {useDeleteKey} from './useDeleteKey'
 import {Pinned} from './PhoneChrome'
+import {HEADING} from '../../../src/lib/builder/edit'
+import {WorkFace} from './WorkFace'
 import {BlockFace, BlockFields, hasFields} from './BlockFace'
 import {FormFace} from './FormFace'
 import {VideoSettings} from './VideoSettings'
@@ -59,11 +61,14 @@ export function cdnSrc(ref: unknown, projectId: string, dataset: string, w = 800
 
 const BLOCK_NAMES: Record<string, string> = {
   videoHeroSection: 'Video hero', statCalloutSection: 'Stat callout', achievementsSection: 'Achievements', aestheticRangeSection: 'Icon tray',
-  gridSection: 'Mosaic', gatherSection: 'Gather', buttonSection: 'Button', embed: 'Embed', contactFormSection: 'Contact form', layoutSection: 'Layout',
+  gridSection: 'Mosaic', gatherSection: 'Gather', workSection: 'Work', buttonSection: 'Button', embed: 'Embed', contactFormSection: 'Contact form', layoutSection: 'Layout',
 }
 export const blockName = (type: string) => BLOCK_NAMES[type] ?? type
 /* Edit opens a block's form in Structure; a Button and an Embed have their fields here, the contact form has none. */
 const hasEdit = (type: string) => !hasFields(type) && type !== 'contactFormSection'
+
+/* a text section's heading: typed in place like a paragraph, except the page's first, which opens Page settings */
+const HEAD_FONT = '700 28px/48px "Inter Tight", sans-serif'
 
 type Para = {key: string; text: string; plain: boolean}
 const paragraphs = (body: any): Para[] =>
@@ -401,8 +406,8 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
       const inRow = r.kind === 'pictures'
       return (
         <div style={{width: '100%', ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: `400 ${inRow ? 18 : 16}px/${inRow ? 28 : 24}px "Gothic A1", sans-serif`}}>
-          {r.kind === 'text' && sec.heading ? <div data-title-area={sec === sections[0] && live && onTitle ? '' : undefined} style={{font: '700 28px/48px "Inter Tight", sans-serif', cursor: sec === sections[0] && live && onTitle ? 'pointer' : undefined}}>{sec.heading}</div> : null}
-          {paras.map((p) => {
+          {r.kind === 'text' && sec.heading && sec === sections[0] ? <div data-title-area={live && onTitle ? '' : undefined} style={{font: HEAD_FONT, color: NAVY, cursor: live && onTitle ? 'pointer' : undefined}}>{sec.heading}</div> : null}
+          {[...(r.kind === 'text' && sec.heading && sec !== sections[0] ? [{key: HEADING, text: String(sec.heading), plain: true}] : []), ...paras].map((p) => {
             const on = editing && editing.rowKey === r.key && editing.itemKey === it.key && editing.para === p.key
             return (
               <p key={p.key} data-para={p.key} data-plain={p.plain} contentEditable={on || undefined} suppressContentEditableWarning
@@ -410,14 +415,15 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                 ref={on ? (el) => { if (el && document.activeElement !== el) { el.focus() } } : undefined}
                 onBlur={on ? (e) => { const text = (e.currentTarget.textContent ?? ''); setEditing(null); if (text !== p.text) api?.onType(r.key, r.kind === 'text' ? null : it.key, p.key, text) } : undefined}
                 onKeyDown={on ? (e) => { if (e.key === 'Escape') (e.currentTarget as HTMLElement).blur() } : undefined}
-                style={{margin: 0, minHeight: 24, outline: on ? `3px solid ${NAVY}` : undefined, cursor: p.plain ? 'text' : 'default', whiteSpace: 'pre-wrap'}}>{p.text}</p>
+                style={{margin: 0, minHeight: 24, ...(p.key === HEADING ? {font: HEAD_FONT, color: NAVY} : {}), outline: on ? `3px solid ${NAVY}` : undefined, cursor: p.plain ? 'text' : 'default', whiteSpace: 'pre-wrap'}}>{p.text}</p>
             )
           })}
         </div>
       )
     }
-    if (hasFields(sec?._type)) return <BlockFace item={sec} />
+    if (sec?._type === 'buttonSection' || sec?._type === 'embed') return <BlockFace item={sec} />
     if (sec?._type === 'contactFormSection') return <FormFace />
+    if (sec?._type === 'workSection') return <WorkFace item={sec} columns={phoneView ? 2 : 4} src={(ref) => cdnSrc(ref, projectId, dataset, 600)} />
     const ref = it.kind === 'image' ? item?.image?.asset?._ref : item?.videoPoster?.asset?._ref
     const src = r.kind === 'pictures' ? cdnSrc(ref, projectId, dataset) : null
     if (src) return <img src={src} alt="" draggable={false} style={{display: 'block', width: '100%', height: '100%', objectFit: 'cover'}} />

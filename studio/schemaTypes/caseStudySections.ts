@@ -732,11 +732,21 @@ export const contactFormSection = defineType({
   preview: {prepare: () => ({title: 'Contact form'})},
 })
 
+/* One row of the Homepage picks under a heading, on any page. Which pieces: siteSettings.featuredWork, picked once for all. */
+export const workSection = defineType({
+  name: 'workSection',
+  title: 'Work',
+  type: 'object',
+  fields: [defineField({name: 'heading', title: 'Heading', type: 'string', description: 'Empty shows Recent work. The pieces are the Homepage picks in Site settings.'})],
+  preview: {select: {title: 'heading'}, prepare: ({title}) => ({title: title || 'Recent work', subtitle: 'Work'})},
+})
+
 export const caseStudySectionTypes = [
   statCalloutSection,
   textSection,
   buttonSection,
   contactFormSection,
+  workSection,
   achievementsSection,
   videoHeroSection,
   aestheticRangeSection,

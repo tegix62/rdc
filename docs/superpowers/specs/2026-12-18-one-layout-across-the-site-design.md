@@ -303,3 +303,14 @@ content; the content boards are playable). These are for reacting to, not final.
 - A page holds it once: the plus stops offering it, and of two the site draws the first (`src/lib/oneContactForm.ts`).
 - It takes the words' column, and in a layout it fills its box. Shuffle never puts it in a column narrower than 360px.
 - The Pages tool draws its first step with the default labels, not Studio's words.
+
+## About made of blocks (22 Dec)
+
+- Pages opens About as blocks that look like it: the picture, the words beside it, Recent work, two buttons
+  (`src/lib/builder/fixedPage.ts`). Opening writes nothing. The first change to a block writes them all and empties
+  `body` and `heroImage` in the same patch; `about.astro` draws the old arrangement while `body` has words. So the
+  live page changes only when Chris publishes it from Pages.
+- Work is a new block (`workSection`): one row of the Homepage picks under a heading that is typed on the page.
+- A text section's heading is typed in place (not the page's first section, whose heading opens Page settings).
+- A box in a layout keeps its size when its words change (`boxesFor` in `shuffle.ts`).
+- The collage under the magnifier has no block; it still shows on About when one is picked.

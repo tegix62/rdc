@@ -206,3 +206,20 @@ Plan: `docs/superpowers/plans/2026-12-22-pages-new-page-and-pictures.md`.
 - **Not tried on a real phone:** whether the keyboard comes up by itself when a new page opens with the cursor in Title.
 - **Not done:** an uploaded picture that no document uses (71 on 22 Dec, a few of them process sketches by their file
   names) is offered; only pictures a Sketch uses are left out.
+
+## Posts in reading order (2026-12-22)
+
+Chris tried Gerstner and Six on a real post: text out of order, two texts side by side, rows of pictures in ribbons.
+The dealer counts pieces and scatters boxes, so posts no longer use it. `src/lib/layout/readingLayout.ts` replaces it:
+
+- The words run down the page in one column, 26 to 40 of 58 units wide. Two texts are never side by side.
+- A picture sits beside the words before it (on the right) or after it (on the left), or on its own line between them,
+  at its own shape. So left to right and top to bottom is always the order it was written in, on a phone too.
+- Shuffle changes where the words sit, how wide they are, and where each picture goes. With boxes picked, only those.
+- Gerstner, Six and Tufte keep the arrangement and move each box to that grid's nearest columns.
+- No Deal button on posts. Blank paragraphs are not drawn (the site shows nothing for them), an embed shows its player,
+  an empty row shows a plus.
+- Every paragraph is pinned to its box and every box is `from: 'post'`, so layouts saved before this draw as they did.
+
+Checks: `scripts/test-reading-layout.mjs`. `postDeal.ts`, `dealDefaults.ts` and `dealForPost.ts` are now used only by
+their own tests.

@@ -19,7 +19,7 @@ await mkdir(outdir, {recursive: true})
 await build({
   stdin: {
     contents: `export * from '${root}/src/lib/builder/toLayout.ts'; export * from '${root}/src/lib/builder/shuffle.ts'; export * from '${root}/src/lib/builder/loose.ts'; export * from '${root}/src/lib/builder/place.ts'; export * from '${root}/src/lib/builder/edit.ts'; export * from '${root}/src/lib/builder/rows.ts'
-export {roomAt} from '${root}/src/lib/measure.ts'; export {LATTICES} from '${root}/src/lib/layout/lattices.ts'; export {parseLayout, serializeLayout} from '${root}/src/lib/layout/spec.ts'; export {postCells} from '${root}/src/lib/layout/postFlow.ts'
+export {roomAt} from '${root}/src/lib/measure.ts'; export {lineAt, lineShifts} from '${root}/src/lib/layout/tops.ts'; export {LATTICES} from '${root}/src/lib/layout/lattices.ts'; export {parseLayout, serializeLayout} from '${root}/src/lib/layout/spec.ts'; export {postCells} from '${root}/src/lib/layout/postFlow.ts'
 `,
     resolveDir: root, loader: 'ts',
   },
@@ -298,6 +298,19 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   const free = L.boxOf(L.moveLoose(lay, 'c', {x: 13.4, y: 5}, {free: true}), 'c')
   check('moveLoose snaps to a column line by default', lat.starts.includes(snapped.x), String(snapped.x))
   check('moveLoose with free ignores the column lines (a whole unit)', !lat.starts.includes(free.x) && Number.isInteger(free.x), String(free.x))
+}
+{ /* tops on the lines (src/lib/layout/tops.ts) */
+  const pic = (y) => ({y, first: null}), words = (y, first = 17) => ({y, first})
+  const off = (list, at) => list.map((p, i) => ((p.y + at[i] + (p.first ?? 0) - L.lineAt(list)) % 24 + 24) % 24)
+  const page = [pic(48), words(521), pic(700), pic(1213), words(1500, 65)]
+  const at = L.lineShifts(page)
+  check('tops: the first piece stays put, every other lands on a line', at[0] === 0 && off(page, at).every((x) => x === 0), JSON.stringify(at))
+  check('tops: only the gaps grow, each by under a line', at.every((s, i) => i === 0 || (s >= at[i - 1] && s - at[i - 1] < 24)))
+  const level = [pic(48), pic(300), words(300), pic(777)]
+  const lv = L.lineShifts(level)
+  check('tops: a picture and words side by side stay level, the picture on the line', lv[1] === lv[2] && off(level, lv)[1] === 0, JSON.stringify(lv))
+  check('tops: the order the pieces come in changes nothing', JSON.stringify(L.lineShifts([...page].reverse()).reverse()) === JSON.stringify(at))
+  check('tops: a page already on the lines is left alone', L.lineShifts([pic(0), pic(240), pic(480.2)]).every((s) => s === 0) && L.lineShifts([]).length === 0)
 }
 console.log(failures ? `\n${failures} failed` : '\nall passed')
 process.exit(failures ? 1 : 0)

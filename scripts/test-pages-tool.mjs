@@ -389,6 +389,11 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await sp.close()
   const step = await page.locator('[data-baseline]').evaluate((e) => ({step: parseFloat(e.dataset.step), tile: parseFloat(getComputedStyle(e).backgroundSize.split(' ')[1])}))
   check('baseline spacing equals the site text line height at this width', Math.abs(step.step - siteLh) < 0.01 && Math.abs(step.tile - siteLh) < 0.01, `${step.step} ${step.tile} ${siteLh}`)
+  const offLine = await page.evaluate(() => {
+    const g = document.querySelector('[data-baseline]'), top = g.getBoundingClientRect().top, line = parseFloat(g.style.backgroundPosition.split(' ')[1])
+    return [...document.querySelectorAll('[data-row]')].map((r) => { const t = r.querySelector('[data-item]') ?? r; const y = t.getBoundingClientRect().top - top - line; return {words: t.dataset.kind === 'text' && r.querySelectorAll('[data-item]').length === 1, off: ((y % 24) + 24) % 24} })
+  })
+  check('every picture and block starts on a line of the grid', offLine.filter((r) => !r.words).length >= 3 && offLine.filter((r) => !r.words).every((r) => r.off < 0.6 || r.off > 23.4), JSON.stringify(offLine))
   check('Grid is gone from the bar', (await page.locator('[data-grid-toggle]').count()) === 0)
   await page.locator('[data-grid-choice="tufte"]').click(); await settle()
   check('the lit grid clicked again hides the lines, and none is lit', (await page.locator('[data-grid-column]').count()) === 0 && (await page.locator('[data-baseline]').count()) === 0 && (await page.locator('[data-grid-choice][aria-pressed="true"]').count()) === 0)

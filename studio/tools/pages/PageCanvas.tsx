@@ -14,6 +14,7 @@ import {roomAt} from '../../../src/lib/measure'
 import {pageRows, ROW_GAP, TOP} from '../../../src/lib/builder/rows'
 import {pageRowsPhone, PHONE_GAP, PHONE_MARGIN, PHONE_TOP} from '../../../src/lib/builder/phoneRows'
 import {placeRows} from '../../../src/lib/builder/place'
+import {lineAt, lineShifts} from '../../../src/lib/layout/tops'
 import {canJoin} from '../../../src/lib/builder/loose'
 import {rowsToLayout} from '../../../src/lib/builder/toLayout'
 import {LATTICE_OF} from './gridLines'
@@ -193,20 +194,6 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const phoneView = phone === 'phone'
   const {width, viewport} = phoneView ? {width: area.w, viewport: {width: area.w, height: PHONE_H}} : phone === 'wide' ? {width: WIDE_W, viewport: {width: WIDE_W, height: 750}} : pageSize(area.w)
   const room = phoneView ? width - 2 * PHONE_MARGIN : roomAt(width)
-  const rows = useMemo(() => {
-    if (phoneView) return pageRowsPhone(sections, width, PHONE_H)
-    /* a page with no layout: rows one below the next, each on its columns of Six, as the site draws them (SectionsOrLayout) */
-    const lay = layout ?? rowsToLayout(sections, 'six')
-    const only = layout ? undefined : () => true
-    const unitPx = roomAt(width) / (LATTICES[lay.latticeId]?.widthUnits ?? 58)
-    const boxW = (key: string) => { const id = lay.pins?.[key]; const b = id === undefined ? undefined : lay.boxes.find((x) => x.id === id); return b ? Math.floor(b.w * unitPx) : undefined }
-    return placeRows(pageRows(sections, width, viewport, boxW), lay, width, only)
-  }, [sections, width, viewport.height, layout, phoneView])
-  const lastEnd = rows.reduce((m, r) => Math.max(m, r.y + r.h), 0)
-  const pageH = onPhone ? lastEnd + 96 + END_BAR : Math.max(viewport.height, lastEnd) + 320
-  const scale = onPhone ? (phoneView || zoomedIn ? 1 : Math.min(1, area.w / WIDE_W)) : zoomOut ? Math.min(1, (area.h - 48) / pageH) : 1
-  const live = !!api && (onPhone || !zoomOut)
-  const cols = useMemo(() => columnLines(grid, width, phoneView ? room : undefined), [grid, width, room, phoneView])
   /* where inside a text line the first baseline falls, measured on a probe set like the site's body text */
   const [baseOff, setBaseOff] = useState(17)
   useLayoutEffect(() => {
@@ -220,9 +207,29 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     read()
     ;(document as any).fonts?.ready?.then(read)
   }, [])
+  /* from a text section's top to its first line of body text; null for everything else, whose top edge is what lands on a line */
+  const wordsFirst = (r: {kind: string; key: string}) => (r.kind === 'text' ? (secOfKey(sections, r.key)?.heading ? TEXT_HEAD : 0) + Math.round(baseOff) : null)
+  const rows = useMemo(() => {
+    if (phoneView) return pageRowsPhone(sections, width, PHONE_H)
+    /* a page with no layout: rows one below the next, each on its columns of Six, as the site draws them (SectionsOrLayout) */
+    const lay = layout ?? rowsToLayout(sections, 'six')
+    const only = layout ? undefined : () => true
+    const unitPx = roomAt(width) / (LATTICES[lay.latticeId]?.widthUnits ?? 58)
+    const boxW = (key: string) => { const id = lay.pins?.[key]; const b = id === undefined ? undefined : lay.boxes.find((x) => x.id === id); return b ? Math.floor(b.w * unitPx) : undefined }
+    const placed = placeRows(pageRows(sections, width, viewport, boxW), lay, width, only)
+    /* every piece starts on a line, as the site nudges it (tops.ts); `nudge` is how far, for a drop to be read back */
+    const by = lineShifts(placed.map((r) => ({y: r.y, first: wordsFirst(r)})))
+    return placed.map((r, i) => { const n = Math.round(by[i]); return {...r, y: r.y + n, nudge: n, box: r.box && {...r.box, y: r.box.y + n}} })
+  }, [sections, width, viewport.height, layout, phoneView, baseOff])
+  const lastEnd = rows.reduce((m, r) => Math.max(m, r.y + r.h), 0)
+  const pageH = onPhone ? lastEnd + 96 + END_BAR : Math.max(viewport.height, lastEnd) + 320
+  const scale = onPhone ? (phoneView || zoomedIn ? 1 : Math.min(1, area.w / WIDE_W)) : zoomOut ? Math.min(1, (area.h - 48) / pageH) : 1
+  const live = !!api && (onPhone || !zoomOut)
+  const cols = useMemo(() => columnLines(grid, width, phoneView ? room : undefined), [grid, width, room, phoneView])
   const hasForm = sections.some((s: any) => s?._type === 'contactFormSection')
+  /* the lines: through the first line of the first text, or under the first piece's top edge (both the same, computers); in Phone view through the words alone */
   const firstText = rows.find((r) => r.kind === 'text')
-  const firstBase = (firstText ? firstText.y + (secOfKey(sections, firstText.key)?.heading ? TEXT_HEAD : 0) : TOP) + baseOff
+  const firstBase = phoneView ? (firstText ? firstText.y + wordsFirst(firstText)! : TOP + baseOff) : rows.length ? lineAt(rows.map((r) => ({y: r.y, first: wordsFirst(r)}))) : TOP + baseOff
   const phase = baselinePhase(firstBase)
   const secOf = (key: string) => sections.find((s: any) => s._key === key)
   const rowOf = (key: string) => rows.find((r) => r.key === key)
@@ -366,7 +373,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
       else if (box && layout) {
         const W = LATTICES[layout.latticeId]?.widthUnits ?? 58
         const unit = room / W
-        api.onMoveLoose?.(d.rowKey, (box.x + d.dx - left) / unit, (box.y + d.dy - TOP) / unit)
+        api.onMoveLoose?.(d.rowKey, (box.x + d.dx - left) / unit, (box.y - ((rowOf(d.rowKey) as any).nudge ?? 0) + d.dy - TOP) / unit)
       }
       return
     }

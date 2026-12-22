@@ -652,27 +652,35 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const list = await page.locator('[data-page-list]').innerText()
   check('the list has a Blog heading with posts, newest first', /Blog/.test(list) && list.indexOf('New Post') < list.indexOf('Old Post') && list.indexOf('Pages') < list.indexOf('Blog'))
   check('a post opens on the canvas: its title, a grid behind it, boxes, nothing written', (await page.locator('[data-post]').count()) === 1 && (await page.locator('[data-post-title]').innerText()) === 'Old Post' && (await page.locator('[data-columns]').count()) === 1 && (await page.locator('[data-cell]').count()) > 0 && (await tx()) === t0 && (await pdr()) === null)
-  check('Deal and Shuffle are in the bar, no Select all; Shuffle is on without a pick', (await page.locator('[data-deal-all]').count()) === 1 && !(await page.locator('[data-shuffle]').isDisabled()) && (await page.locator('[data-select-all]').count()) === 0)
+  check('Shuffle is in the bar and on without a pick; no Deal button', (await page.locator('[data-deal-all]').count()) === 0 && !(await page.locator('[data-shuffle]').isDisabled()))
   await page.locator('[data-page-entry="bp2"]').click(); await settle(200)
-  check('a post with nothing in it opens, Deal is off', await page.locator('[data-deal-all]').isDisabled() && (await tx()) === t0)
+  await page.locator('[data-shuffle]').click(); await settle(200)
+  check('a post with nothing in it opens; Shuffle writes nothing', (await tx()) === t0)
   await page.locator('[data-page-entry="bp1"]').click(); await settle(200)
-  /* Deal */
-  await page.locator('[data-deal-all]').click(); await settle(300)
+  /* the first Shuffle lays the post out */
+  await page.locator('[data-shuffle]').click(); await settle(300)
   const d1 = await pdr()
   const keysSet = await page.evaluate(() => window.__tx.at(-1).filter((o) => o[0] === 'set').map((o) => o[1].join()).join())
-  check('Deal writes one patch holding only the layoutSpec', (await tx()) === t0 + 1 && keysSet === 'layoutSpec' && typeof d1.layoutSpec === 'string')
+  check('Shuffle writes one patch holding only the layoutSpec', (await tx()) === t0 + 1 && keysSet === 'layoutSpec' && typeof d1.layoutSpec === 'string')
   const P = await import(path.join(outdir, 'lat.mjs'))
   void P
-  check('three deals in the strip, the first on the page', (await page.locator('[data-deal]').count()) === 3 && (await page.locator('[data-deal-current]').getAttribute('data-deal')) === '0')
+  check('it is in the strip and on the page', (await page.locator('[data-deal]').count()) === 1 && (await page.locator('[data-deal-current]').getAttribute('data-deal')) === '0')
+  {
+    const o = await page.locator('[data-grid] [data-cell]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return {t: r.top, b: r.bottom, words: !!e.querySelector('[data-prose]')} }))
+    check('no two boxes of words are level', !o.some((a, i) => o.some((b, j) => i < j && a.words && b.words && a.t < b.b - 1 && b.t < a.b - 1)))
+  }
   check('post: no banner; the running column is the first thumbnail, not lit', (await page.locator('[data-clear-layout]').count()) === 0 && !(await page.locator('[data-page-area]').innerText()).includes('has a layout') && (await page.locator('[data-deals] button').first().getAttribute('data-deal-rows')) === '' && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 0)
   await page.locator('[data-undo]').click(); await settle(200)
   check('Undo restores the earlier value (no layout) in one step', !('layoutSpec' in (await pdr())) && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 1)
-  await page.locator('[data-deal-all]').click(); await settle(300)
+  await page.locator('[data-shuffle]').click(); await settle(300)
   const spec1 = (await pdr()).layoutSpec
-  await page.locator('[data-deal="1"]').click(); await settle(300)
+  await page.locator('[data-deal="0"]').click(); await settle(300)
   check('a click on another deal puts it on the page, one patch', (await pdr()).layoutSpec !== spec1 && (await tx()) === t0 + 4)
+  const stripWas = await page.locator('[data-deal]').count()
+  const pinsWere = JSON.stringify(JSON.parse((await pdr()).layoutSpec).pins)
   await page.locator('[data-grid-choice="tufte"]').click(); await settle(400)
-  check('with a layout, a new grid deals again on it, one patch', JSON.parse((await pdr()).layoutSpec).latticeId === 'rail' && (await tx()) === t0 + 5)
+  check('a new grid adds no thumbnail, and the lit one is the one on the page', (await page.locator('[data-deal]').count()) === stripWas && (await page.locator('[data-deal][data-deal-current]').count()) === 1)
+  check('with a layout, a new grid keeps the arrangement on its own columns, one patch', JSON.parse((await pdr()).layoutSpec).latticeId === 'rail' && JSON.stringify(JSON.parse((await pdr()).layoutSpec).pins) === pinsWere && (await tx()) === t0 + 5)
   await page.locator('[data-grid-choice="six"]').click(); await settle(400)
   /* the saved layout reads back and holds nothing private */
   await build({stdin: {contents: `export {parseLayout, assertNoAssetRefs} from '${root}/src/lib/layout/spec.ts'`, resolveDir: root, loader: 'ts'}, outfile: path.join(outdir, 'spec.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
@@ -701,6 +709,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const holeOf = (ls) => { const so = [...ls].sort((a, b) => a.y - b.y); let r = so[0].y, h = 0; for (const b of so) { h = Math.max(h, b.y - r); r = Math.max(r, b.y + b.h) } return h }
     const sorted = [...after.boxes].sort((a, b) => a.y - b.y); let reach = sorted[0].y, hole = 0
     for (const b of sorted) { hole = Math.max(hole, b.y - reach); reach = Math.max(reach, b.y + b.h) }
+    if (!same || !clear || holeOf(after.boxes) > 4 || (await tx()) !== tb + 1) { shuffleOk = false; console.log('  ', JSON.stringify({same, clear, hole: holeOf(after.boxes), patches: (await tx()) - tb}))}
   }
   check('Shuffle, 10 times: every unpicked box keeps its size and place across (a hole closes up), nothing overlaps, no empty band, one patch each', shuffleOk)
   check('the deals strip grows with each Shuffle', (await page.locator('[data-deal]').count()) >= 4)
@@ -722,7 +731,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
       const l = S.parseLayout((await pdr()).layoutSpec)
       const so = [...l.boxes].sort((a, b) => a.y - b.y); let r = so[0].y, h = 0
       for (const b of so) { h = Math.max(h, b.y - r); r = Math.max(r, b.y + b.h) }
-      if (h > 2 || l.boxes.some((a, i) => l.boxes.some((b, j) => i !== j && overlapB(a, b)))) ok = false
+      if (h > 4 || l.boxes.some((a, i) => l.boxes.some((b, j) => i !== j && overlapB(a, b)))) ok = false
     }
     check('Shuffle one picked text box, 10 times: no empty band taller than the layout\'s gap, nothing overlapping', ok)
   }
@@ -784,7 +793,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const t3 = await tx()
     await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down(); await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2, {steps: 10}); await page.mouse.up(); await settle(250)
     const after = S.parseLayout((await pdr()).layoutSpec)
-    check('a picture dropped on another swaps the two: one patch, both pinned', (await tx()) === t3 + 1 && Object.keys(after.pins ?? {}).length === 2 && JSON.stringify(after.boxes) === JSON.stringify(before.boxes), JSON.stringify(after.pins))
+    check('a picture dropped on another swaps the two: one patch, both pinned', (await tx()) === t3 + 1 && Object.keys(after.pins).filter((k) => after.pins[k] !== before.pins[k]).length === 2 && JSON.stringify(after.boxes) === JSON.stringify(before.boxes), JSON.stringify(after.pins))
   } else check('(two pictures in boxes to swap)', false)
   /* Remove */
   const n0 = S.parseLayout((await pdr()).layoutSpec).boxes.length

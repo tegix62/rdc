@@ -9,10 +9,10 @@
   jsdom is the one dependency that lets this run the real function against a
   real document, headless, in CI.
 
-  Loads contact.astro's form markup directly - a copy of the relevant HTML
+  Loads ContactForm.astro's form markup directly - a copy of the relevant HTML
   lives in TEST_HTML below, not a full Astro render (which needs Sanity data
   and a bundler this script does not have). Kept in sync BY EYE with
-  contact.astro; if the two drift, this suite is testing a form that no longer
+  ContactForm.astro; if the two drift, this suite is testing a form that no longer
   exists, which is the risk of any duplicated fixture. Flagged here so it is a
   known trade-off rather than a silent one.
 
@@ -48,7 +48,7 @@ await build({
 })
 const {initContactForm} = await import(outfile)
 
-// A trimmed copy of contact.astro's five fieldsets - real field names, real
+// A trimmed copy of ContactForm.astro's five fieldsets - real field names, real
 // `required`s, real budget slider markup - without the Layout chrome around it.
 const TEST_HTML = `
 <form id="contact-form" class="contact-form" method="POST" action="/api/contact" novalidate>

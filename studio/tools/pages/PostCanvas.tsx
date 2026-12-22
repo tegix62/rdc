@@ -302,6 +302,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   }, [])
   const full = pageSize(area.w).width
   const [ratio, setRatio] = useState(0) // grid height / drawn width, measured
+  const sized = useRef<{model: unknown; area: unknown; out: boolean} | null>(null) // what `ratio` was last measured for
   const dw = phone === 'phone' ? area.w : phone === 'wide' ? (zoomedIn ? 1200 : area.w) : zoomOut && ratio > 0 ? Math.max(240, Math.min(full, (area.h - 48) / ratio)) : full
   const out = zoomOut && !phone
 
@@ -336,7 +337,14 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const g = scroller.current?.querySelector('[data-grid]') as HTMLElement | null
     if (!g) return
     const r = g.getBoundingClientRect()
-    if (r.width > 0) { const q = r.height / r.width; if (Math.abs(q - ratio) > 0.01 * Math.max(q, 0.01)) setRatio(q) }
+    if (!(r.width > 0)) return
+    const q = r.height / r.width
+    /* Zoomed out, the size follows the ratio and, as lines round to a third of a pixel, the ratio follows the size: two
+       sizes could ask for each other for ever. So for one post in one window it only ever gets smaller. */
+    const same = sized.current
+    const settled = out && same?.model === model && same.area === area && same.out === out
+    if (settled ? q > ratio * 1.01 : Math.abs(q - ratio) > 0.01 * Math.max(q, 0.01)) setRatio(q)
+    sized.current = {model, area, out}
   })
 
   /* where the fonts' baselines fall in their lines, as the site measures it, at the size drawn */

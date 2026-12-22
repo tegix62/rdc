@@ -532,8 +532,8 @@ export const mediaRowSection = defineType({
       initialValue: false,
       description: 'Breaks the group out to the full width of the window.',
     }),
-    // Set by Studio's Pages tool (its bar's Snap to grid); the form does not show it.
-    defineField({name: 'snap', title: 'Snap to grid', type: 'boolean', hidden: true}),
+    // All six columns instead of the middle four. Set in Studio's Pages tool, on the picture; the form does not show it.
+    defineField({name: 'wide', title: 'Full width', type: 'boolean', hidden: true}),
     labelField(),
   ],
   /*
@@ -722,10 +722,21 @@ export const buttonSection = defineType({
   },
 })
 
+/* The contact form of /contact, on any page. Nothing to set: its words are the Contact Form document. One to a page. */
+export const contactFormSection = defineType({
+  name: 'contactFormSection',
+  title: 'Contact form',
+  type: 'object',
+  // An object needs at least one field.
+  fields: [defineField({name: 'note', type: 'string', hidden: true})],
+  preview: {prepare: () => ({title: 'Contact form'})},
+})
+
 export const caseStudySectionTypes = [
   statCalloutSection,
   textSection,
   buttonSection,
+  contactFormSection,
   achievementsSection,
   videoHeroSection,
   aestheticRangeSection,

@@ -145,10 +145,10 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
   check('Place here shows over empty space between rows: a plus, no words, still labelled', (await page.locator('[data-place-here]').count()) === 1 && (await page.locator('[data-place-here]').innerText()).trim() === '' && (await page.locator('[data-place-here] [data-plus]').count()) === 1 && (await page.locator('[data-place-here]').getAttribute('aria-label')) === 'Place here')
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
-  check('a plus offers all eleven: Image and Text side by side, the nine other blocks on one line under them, no heading, no Cancel', await page.locator('[data-chooser]').evaluate((e) => {
+  check('a plus offers all twelve: Image and Text side by side, the ten other blocks on one line under them, no heading, no Cancel', await page.locator('[data-chooser]').evaluate((e) => {
     const bs = [...e.querySelectorAll('button')]
     const top = (b) => b.getBoundingClientRect().top
-    return bs.map((b) => b.innerText).join('|') === 'Image|Text|Button|Embed|Video|Mosaic|Gather|Stat callout|Achievements|Icon tray|Video hero' && e.innerText.split(/\n+|\t/).join(' ').trim() === bs.map((b) => b.innerText).join(' ')
+    return bs.map((b) => b.innerText).join('|') === 'Image|Text|Button|Embed|Contact form|Video|Mosaic|Gather|Stat callout|Achievements|Icon tray|Video hero' && e.innerText.split(/\n+|\t/).join(' ').trim() === bs.map((b) => b.innerText).join(' ')
       && top(bs[0]) === top(bs[1]) && bs.slice(2).every((b) => top(b) === top(bs[2]) && top(b) > top(bs[0]) && b.getBoundingClientRect().height === 40 && getComputedStyle(b).backgroundColor === 'rgb(255, 255, 255)' && getComputedStyle(b).borderTopColor === 'rgb(26, 26, 26)')
   }))
   await page.keyboard.press('Escape'); await settle()
@@ -207,7 +207,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 {
   let before = await tx()
   await page.locator('[data-row="r3"] [data-item]').first().click(); await settle()
-  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ').includes('Edge to edge Snap to grid Panel None Remove'))
+  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ').includes('Edge to edge Panel None Remove'))
   check('picking writes nothing', (await tx()) === before)
   await page.locator('[data-bar-edge]').click(); await settle()
   check('Edge to edge patches the row', (await tx()) === before + 1 && (await draft()).sections.find((s) => s._key === 'r3').edgeToEdge === true)
@@ -474,7 +474,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('the next click opens it', await shown())
   await page.locator('[data-settings-close]').click(); await settle(250)
 }
-/* each of the nine other blocks, chosen from a plus, adds that block */
+/* each of the ten other blocks, chosen from a plus, adds that block (the Contact form's turn is with its own checks, below:
+   one more placement here would change the chance the Shuffles after it are dealt with) */
 {
   const kinds = [['button', 'buttonSection'], ['embed', 'embed'], ['video', 'mediaRowSection'], ['mosaic', 'gridSection'], ['gather', 'gatherSection'], ['statCalloutSection', 'statCalloutSection'], ['achievementsSection', 'achievementsSection'], ['aestheticRangeSection', 'aestheticRangeSection'], ['videoHeroSection', 'videoHeroSection']]
   for (const [id, type] of kinds) {
@@ -540,11 +541,12 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   /* the rows around the loose pieces are the ones that were held */
   const beforeBoxes = JSON.parse(d.layoutSpec).boxes.filter((b) => b.id.startsWith('r')).map((b) => b.id)
   /* Shuffle again: the unpicked boxes do not move */
-  const held = lay.boxes.filter((b) => b.id.startsWith('r')).map((b) => JSON.stringify([b.id, b.x, b.y, b.w, b.h])).sort().join()
+  const still = (l) => l.boxes.filter((b) => b.id.startsWith('r')).sort((a, b) => a.y - b.y).map((b) => JSON.stringify([b.id, b.x, b.w, b.h])).join() // a tall piece beside a row may push the rows under it down
+  const held = still(lay)
   await page.locator('[data-shuffle]').click(); await settle(150)
   const lay2 = JSON.parse((await dr()).layoutSpec)
   const spec2 = (await dr()).layoutSpec
-  check('Shuffle again holds every box that is not picked', lay2.boxes.filter((b) => b.id.startsWith('r')).map((b) => JSON.stringify([b.id, b.x, b.y, b.w, b.h])).sort().join() === held && (await tx()) === t1a + 2)
+  check('Shuffle again keeps every box that is not picked in its columns, at its size, in order', still(lay2) === held && (await tx()) === t1a + 2)
   /* the deals strip: a thumbnail for each deal of this session; a click makes one the page */
   {
     check('the deals strip is floating bottom-left with the word Deal and two thumbnails', (await page.locator('[data-deals]').innerText()).startsWith('Deal') && (await page.locator('[data-deal]').count()) === 2 && await page.locator('[data-deals]').evaluate((e) => { const c = getComputedStyle(e); return c.position === 'absolute' && c.left === '16px' && c.bottom === '16px' }))
@@ -619,18 +621,26 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-row="r4"] [data-item]').first().click(); await settle()
   await page.locator('[data-bar-edge]').click(); await settle()
   check('editing a page of rows writes no layout', !(await page.evaluate(() => 'layoutSpec' in window.__docs['drafts.cs1'])))
-  /* Snap to grid on a page of rows only: drawn snapped here, no layout written */
+  /* Full width: on a row that takes the middle columns, all six on a press; not offered where the row spans the grid already */
   {
+    await page.evaluate(() => { const [a, b] = ['r1', 'r4'].map((k) => window.__docs.cs1.sections.find((x) => x._key === k)); window.__docs.cs9 = {_id: 'cs9', _type: 'caseStudy', pageType: 'Case Study', title: 'Wide', slug: {current: 'wide'}, orderRank: 'z', sections: [{...a, items: a.items.slice(0, 1)}, b]}; window.__route = {docId: 'cs9'}; window.__rerender() }); await settle(300)
+    const spans = async (key) => { const all = await page.locator(`[data-row="${key}"] [data-item]`).evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return [b.left, b.right] })); return [Math.min(...all.map((b) => b[0])), Math.max(...all.map((b) => b[1]))] }
     const t1 = await tx()
     await page.locator('[data-row="r1"] [data-item]').first().click(); await settle()
-    const xs0 = await page.locator('[data-row="r4"] [data-item]').first().boundingBox()
-    check('Snap to grid is in the bar of a row and says what the site does', (await page.locator('[data-bar-snap]').count()) === 1 && /once the page has loose pieces/.test(await page.locator('[data-bar-snap]').getAttribute('title')))
-    await page.locator('[data-bar-snap]').click(); await settle()
-    const dd = await page.evaluate(() => window.__docs['drafts.cs1'])
-    check('Snap to grid sets snap on that row, one patch, and writes no layout', (await tx()) === t1 + 1 && dd.sections.find((x) => x._key === 'r1').snap === true && !('layoutSpec' in dd))
-    check('the button shows pressed, and rows that are not snapped have not moved', (await page.locator('[data-bar-snap]').getAttribute('aria-pressed')) === 'true' && (await page.locator('[data-row="r4"] [data-item]').first().boundingBox()).x === xs0.x)
-    await page.locator('[data-bar-snap]').click(); await settle()
-    check('pressing it again turns it off', (await page.evaluate(() => window.__docs['drafts.cs1'].sections.find((x) => x._key === 'r1').snap)) === false)
+    const mid = await spans('r1'), full = await spans('r4')
+    const col = (full[1] - full[0]) / 58
+    check('a lone picture takes the middle four columns', Math.abs(mid[0] - full[0] - 10 * col) < 2 && Math.abs(full[1] - mid[1] - 10 * col) < 2, JSON.stringify([mid, full]))
+    check('Full width is in its bar, and Snap to grid is gone', (await page.locator('[data-bar-wide]').count()) === 1 && (await page.locator('[data-bar-snap]').count()) === 0)
+    await page.locator('[data-bar-wide]').click(); await settle()
+    const dd = await page.evaluate(() => window.__docs['drafts.cs9'])
+    check('Full width sets wide on that row, one patch, and writes no layout', (await tx()) === t1 + 1 && dd.sections.find((x) => x._key === 'r1').wide === true && !('layoutSpec' in dd))
+    const wide = await spans('r1')
+    check('it now spans all six columns, and shows pressed', Math.abs(wide[0] - full[0]) < 2 && Math.abs(wide[1] - full[1]) < 2 && (await page.locator('[data-bar-wide]').getAttribute('aria-pressed')) === 'true', JSON.stringify([wide, full]))
+    await page.locator('[data-bar-wide]').click(); await settle()
+    check('pressing it again puts it back in the middle', Math.abs((await spans('r1'))[0] - mid[0]) < 1)
+    await page.locator('[data-row="r4"] [data-item]').first().click(); await settle()
+    check('a row that spans the grid already does not offer it', (await page.locator('[data-bar-wide]').count()) === 0)
+    await page.evaluate(() => { delete window.__docs.cs9; delete window.__docs['drafts.cs9']; window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(300)
     /* Redo on a page: Undo then Redo gives back the same sections, one patch each */
     await page.locator('[data-row="r4"] [data-item]').first().click(); await settle()
     await page.locator('[data-bar-edge]').click(); await settle()
@@ -881,6 +891,19 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-undo]').click(); await settle(200)
   check('Undo puts the layout back', typeof (await pdr()).layoutSpec === 'string')
   check('Zoom out draws the post whole', await (async () => { await page.locator('[data-zoom]').click(); await settle(300); const wrap = await box(page.locator('[data-post] [data-page-wrap]')); await page.locator('[data-zoom]').click(); await settle(200); return wrap.height > 0 })())
+  /* the drawn size and the measured height feed each other: on some deals that used to go round for ever and blank the tool */
+  check('Zoom out never blanks a post, on 12 more deals', await (async () => {
+    const n0 = errors.length
+    for (let i = 0; i < 12; i++) {
+      await page.locator('[data-shuffle]').click(); await settle(80)
+      await page.locator('[data-zoom]').click(); await settle(80)
+      if (errors.length > n0 || !(await page.locator('[data-post] [data-page-wrap]').count())) return false
+      const g = await box(page.locator('[data-post] [data-grid]')), a = await box(page.locator('[data-canvas]'))
+      if (g.height > a.height + 2 && g.width > 242) return false
+      await page.locator('[data-zoom]').click(); await settle(80)
+    }
+    return true
+  })())
 }
 /* Video settings in the bar: each one click, one patch, that item only */
 {
@@ -1209,6 +1232,46 @@ for (const size of SIZES) {
   }
   await t.ctx.close()
 }
+/* the Contact form: one to a page, offered nowhere on a post, nothing to set; on a computer and a phone */
+for (const size of SIZES) {
+  const t = await mount(size, {pg1: {_id: 'pg1', _type: 'page', title: 'About', slug: {current: 'about'}, sections: [{_type: 'textSection', _key: 'w', body: [blk('w1', word(30))]}]}, bp1: {_id: 'bp1', _type: 'blogPost', title: 'Post', slug: {current: 'post'}, body: postBody}})
+  const {p, name} = t
+  const offered = async () => p.locator('[data-chooser] [data-choose="contact"]').count()
+  const openPlus = async (post) => {
+    if (post) await t.tap('[data-add-zone]:not([data-plus-spot])')
+    else if (t.phone) await t.tap('[data-plus-spot="end"]')
+    else { const b = await p.locator('[data-row]').last().boundingBox(); await p.mouse.move(b.x + 200, b.y + b.height + 60); await t.wait(); await p.mouse.click(b.x + 200, b.y + b.height + 60); await t.wait() }
+  }
+  await t.openPage('pg1')
+  await openPlus()
+  check(`${name}: a page with no form is offered one`, (await offered()) === 1)
+  const n = await t.tx()
+  await t.tap('[data-choose="contact"]'); await t.wait(250)
+  const made = await p.evaluate(() => window.__docs['drafts.pg1'].sections)
+  check(`${name}: choosing it adds one block, one patch`, (await t.tx()) === n + 1 && made.length === 2 && made[1]._type === 'contactFormSection', JSON.stringify(made))
+  const face = p.locator('[data-form-face]')
+  const fits = await face.evaluate((e) => {
+    const a = e.getBoundingClientRect(), cell = e.parentElement.getBoundingClientRect()
+    const parts = [...e.querySelectorAll('span, div')].map((x) => x.getBoundingClientRect())
+    return {words: e.innerText, fills: Math.abs(a.width - cell.width) < 1 && Math.abs(a.height - cell.height) < 1, inside: parts.every((r) => r.left >= a.left - 1 && r.right <= a.right + 1 && r.bottom <= a.bottom + 0.6), boxes: e.querySelectorAll('[data-form-box]').length, live: e.querySelectorAll('input, button, textarea').length}
+  })
+  check(`${name}: it is drawn filling its box, the default labels and boxes, nothing cut off, no live fields`, fits.fills && fits.inside && fits.boxes === 3 && fits.live === 0 && ['Welcome!', 'Full name *', 'Email address *', 'Company / organisation', 'Next'].every((w) => fits.words.includes(w)), JSON.stringify(fits))
+  const line = await p.evaluate(() => [...document.querySelectorAll('[data-row] [data-item]')].map((e) => Math.round(e.getBoundingClientRect().left)))
+  check(`${name}: it starts where the words start`, line.length === 2 && Math.abs(line[0] - line[1]) <= 1, JSON.stringify(line))
+  if (process.env.SHOTS) { await face.evaluate((e) => e.scrollIntoView({block: 'center'})); await t.wait(); await p.screenshot({path: `${process.env.SHOTS}/form-${name}.png`}) }
+  await face.evaluate((e) => e.scrollIntoView({block: 'center'})); await t.wait()
+  { const b = await face.boundingBox(); if (t.phone) await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); else await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2) } await t.wait(250)
+  check(`${name}: picked, it offers Remove and no Edit, and has no fields`, (await p.locator('[data-bar-remove]').count()) === 1 && (await p.locator('[data-bar-edit]').count()) === 0 && (await p.locator('[data-block-fields]').count()) === 0)
+  if (process.env.SHOTS) await p.screenshot({path: `${process.env.SHOTS}/form-picked-${name}.png`})
+  { const c = await p.locator('[data-canvas]').boundingBox(); if (t.phone) await p.touchscreen.tap(c.x + 3, c.y + 200); else await p.mouse.click(c.x + 6, c.y + 300) } await t.wait(150)
+  await openPlus()
+  check(`${name}: a page that has one is not offered another`, (await p.locator('[data-chooser]').count()) === 1 && (await offered()) === 0)
+  await p.keyboard.press('Escape'); await t.wait()
+  await t.openPage('bp1')
+  await openPlus(true)
+  check(`${name}: a post is not offered it`, (await p.locator('[data-chooser]').count()) === 1 && (await offered()) === 0)
+  await t.ctx.close()
+}
 /* a phone (part 4): 390x844, a finger. Phone is the page as a phone sees it; Computer the computer page at that width. */
 {
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, deviceScaleFactor: 2})
@@ -1272,7 +1335,7 @@ for (const size of SIZES) {
   check('phone: a tap picks', (await picksNow()) === 1)
   check('phone: the picked piece\'s actions replace the tools', (await phone.locator('[data-picked-actions]').isVisible()) && !(await phone.locator('[data-tools-row]').isVisible()) && (await phone.locator('[data-picked-actions] [data-bar-remove]').count()) === 1)
   const names = (await phone.locator('[data-picked-actions] button').allInnerTexts()).join(',')
-  check('phone: a picture offers Change image, Edge to edge, Snap to grid, Panel None Light Dark, Remove', names === 'Change image,Edge to edge,Snap to grid,None,Light,Dark,Remove', names)
+  check('phone: a picture offers Change image, Edge to edge, Panel None Light Dark, Remove', names === 'Change image,Edge to edge,None,Light,Dark,Remove', names)
   check('phone: Remove is in reach without swiping the actions', await inReach('[data-picked-actions] [data-bar-remove]'))
   await phone.locator('[data-picked-actions]').evaluate((e) => { e.scrollLeft = e.scrollWidth })
   check('phone: swiped to the end, Remove covers no other action', !(await covered('[data-picked-actions]')))

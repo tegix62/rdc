@@ -82,17 +82,23 @@ const fixture = () => [
   check('postCells puts each section in its own box and leaves none below', cells.cells.length === 6 && cells.rest.length === 0 && cells.cells.every((c, i) => c.piece.items[0]._key === secs[lay.boxes.findIndex((b) => b.id === lay.pins[c.piece.items[0]._key])]._key))
 }
 {
-  /* Snap to grid: edges on column lines */
+  /* The middle four of Six for a picture nearly five columns wide, all six at Full width, gridSpan where there is no middle */
+  {
+    const at = (need, id = 'six') => { const b = L.rowSpan(L.LATTICES[id], need); return [b.x, b.w].join() }
+    check('rowSpan: five columns wide goes to the middle four, a full row to all six', at(47.4) === '10,38' && at(45) === '10,38' && at(58) === '0,58', [at(47.4), at(45), at(58)].join(' '))
+    check('rowSpan: never less than 0.7 of what it was', [12, 18, 23, 28, 33, 38, 45, 50].every((n) => ['mobile', 'six', 'rail'].every((id) => L.rowSpan(L.LATTICES[id], n).w >= Math.min(n * 0.7, L.gridSpan(L.LATTICES[id], n).w))))
+  }
+  /* Rows sit on column lines; Full width takes them all */
   const lat = L.LATTICES.six
-  const lay = L.rowsToLayout([row('s', [pic('s1'), pic('s2')], {snap: true})], 'six')
+  const lay = L.rowsToLayout([row('s', [pic('s1'), pic('s2')], {wide: true})], 'six')
   const b = lay.boxes[0]
-  check('a snapped row takes whole grid columns (edges on column lines)', lat.starts.includes(b.x) && lat.ends.includes(b.x + b.w), JSON.stringify(b))
+  check('a Full width row takes all the columns', lat.starts.includes(b.x) && lat.ends.includes(b.x + b.w), JSON.stringify(b))
   const un = L.rowsToLayout([row('s', [pic('s1'), pic('s2')])], 'six').boxes[0]
-  check('a row not set to snap is on the lines too', lat.starts.includes(un.x) && lat.ends.includes(un.x + un.w))
+  check('a row not at Full width is on the lines too', lat.starts.includes(un.x) && lat.ends.includes(un.x + un.w))
   for (const id of ['mobile', 'rail']) {
     const l2 = L.LATTICES[id]
-    const bb = L.rowsToLayout([row('s', [pic('s1')], {snap: true})], id).boxes[0]
-    check(`snap on ${id}: edges on its column lines`, l2.starts.includes(bb.x) && l2.ends.includes(bb.x + bb.w), JSON.stringify(bb))
+    const bb = L.rowsToLayout([row('s', [pic('s1')], {wide: true})], id).boxes[0]
+    check(`Full width on ${id}: edges on its column lines`, l2.starts.includes(bb.x) && l2.ends.includes(bb.x + bb.w), JSON.stringify(bb))
   }
 }
 
@@ -239,7 +245,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   check('new seeds put the pieces in different places', places.size >= 4, [...places].join(' '))
 }
 
-// ---- Task 4: dealt boxes as tall as their pieces; Snap to grid on a page with loose pieces ----
+// ---- Task 4: dealt boxes as tall as their pieces; Full width on a page with loose pieces ----
 {
   let tall = true, clear = true
   const unit = L.unitPxAt(58)
@@ -257,10 +263,31 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   check('after that nothing overlaps (25 deals, three picks each)', clear)
   const secs = fixture()
   const r = L.shufflePicked(secs, null, [{rowKey: 'narrow'}], 'six', 3, measure)
-  const snapped = secs.map((x) => (x._key === 'pair' ? {...x, snap: true} : x))
+  const snapped = secs.map((x) => (x._key === 'pair' ? {...x, wide: true} : x))
   const next = L.reconcile(secs, snapped, r.layout, 'six')
   const b = L.boxOf(next, 'pair')
-  check('Snap to grid on a row of a page with a loose piece: its box takes whole columns, the loose piece stays', next && L.LATTICES.six.starts.includes(b.x) && L.LATTICES.six.ends.includes(b.x + b.w) && JSON.stringify(L.boxOf(next, 'narrow')) === JSON.stringify(L.boxOf(r.layout, 'narrow')))
+  check('Full width on a row of a page with a loose piece: its box takes whole columns, the loose piece stays', next && L.LATTICES.six.starts.includes(b.x) && L.LATTICES.six.ends.includes(b.x + b.w) && JSON.stringify(L.boxOf(next, 'narrow')) === JSON.stringify(L.boxOf(r.layout, 'narrow')))
+}
+// ---- Shuffle over and over: no hole opens up in the page ----
+{
+  /* a picture so tall and narrow that it hangs below the row it lands beside, and pushes the next one down */
+  const wide = (k) => row(k, [pic(k + '1', 1500, 1000)])
+  const secs = [wide('a'), row('tall', [pic('t1', 500, 2000)]), wide('b'), wide('c')]
+  for (const id of ['mobile', 'six', 'rail']) {
+    let worst = 0, over = 0
+    for (let seed = 1; seed <= 6; seed++) {
+      let sections = secs, layout = null, picked = [{rowKey: 'tall'}]
+      for (let n = 0; n < 15; n++) {
+        const r = L.shufflePicked(sections, layout, picked, id, seed * 100 + n, measure)
+        ;({sections, layout, picked} = r)
+        const bs = [...layout.boxes].sort((a, b) => a.y - b.y)
+        let end = bs[0].y
+        for (const b of bs) { worst = Math.max(worst, b.y - end - 2); end = Math.max(end, b.y + b.h) }
+        if (bs.some((a, i) => bs.some((b, j) => i < j && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h))) over++
+      }
+    }
+    check(`${id}: 15 Shuffles in a row, 6 seeds: rows stay 2 units apart and nothing overlaps`, worst <= 0 && over === 0, `widest extra gap ${worst}, overlaps ${over}`)
+  }
 }
 // ---- Part 3: Free ----
 {

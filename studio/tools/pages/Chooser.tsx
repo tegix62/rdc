@@ -19,7 +19,7 @@ const OTHER: {id: string; label: string}[] = [
 /* Where a click would open a chooser again: the click that closes this one stops there. */
 const REOPENS = '[data-page-bg], [data-add-zone]'
 
-export function Chooser({x, y, onChoose, onCancel, only = false, reveal = false}: {x: number; y: number; onChoose: (kind: string) => void; onCancel: () => void; only?: boolean; reveal?: boolean}) {
+export function Chooser({x, y, onChoose, onCancel, only = false, reveal = false, hasForm = false}: {x: number; y: number; onChoose: (kind: string) => void; onCancel: () => void; only?: boolean; reveal?: boolean; /** the page holds the contact form already: a page takes one */ hasForm?: boolean}) {
   const el = useRef<HTMLDivElement>(null)
   const cancel = useRef(onCancel)
   cancel.current = onCancel
@@ -52,7 +52,7 @@ export function Chooser({x, y, onChoose, onCancel, only = false, reveal = false}
       </div>
       {(
         <div style={{display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8}}>
-          {(only ? OTHER.filter((o) => o.id === 'button' || o.id === 'embed') : OTHER).map((o) => <button key={o.id} type="button" data-choose={o.id} style={word} onClick={() => onChoose(o.id)}>{o.label}</button>)}
+          {(only ? OTHER.filter((o) => o.id === 'button' || o.id === 'embed') : OTHER.filter((o) => !(hasForm && o.id === 'contact'))).map((o) => <button key={o.id} type="button" data-choose={o.id} style={word} onClick={() => onChoose(o.id)}>{o.label}</button>)}
         </div>
       )}
     </div>

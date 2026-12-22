@@ -738,6 +738,8 @@
   .work-band__inner,
   .page-sections {
     --wide-room: min(100vw - 2 * var(--space-4), 100rem);
+    /* the space between two of the grid's columns: 2 of its 58 units (src/lib/layout/lattices.ts) */
+    --gutter: calc(min(100vw - 2 * var(--space-4), 100rem) * 2 / 58);
   }
 }
 
@@ -1734,6 +1736,32 @@
   max-width: 42rem;
   margin: 0 auto;
 }
+.work-section--contact {
+  width: 100%;
+  max-width: 42rem;
+  margin: 0 auto;
+  container-type: inline-size;
+}
+/* in a narrow box of a layout the 0 to 10 scale takes two lines, whatever the screen (09-contact.css) */
+@container (max-width: 30rem) {
+  .work-section--contact .contact-form__scale {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+/* the steps reach both sides of the column, without a fieldset's own 2px */
+.work-section--contact .contact-form__step {
+  margin-inline: 0;
+}
+.work-section--contact .contact-form__done {
+  max-width: none;
+  text-align: left;
+}
+/* On a case study's accent colour the form keeps its own white ground: its navy labels and boxes are drawn for it. */
+.work-band[style*='--work-accent'] .work-section--contact {
+  padding: var(--space-3);
+  background: var(--color-white);
+  color: var(--color-ink);
+}
 .work-section--embed .embed {
   margin: 0;
   max-width: var(--made, none);
@@ -1742,6 +1770,39 @@
   display: block;
   width: 100%;
   border: 0;
+}
+
+/*
+  ON THE LINES (Sections.astro, onLines): a page with no layout, on the grid the Pages tool shows. A row of pictures is
+  the middle columns, and its own margins centre it; words, a button and a player start on the line it starts on.
+*/
+@media (min-width: 64rem) {
+  /* the pictures of a row stand as far apart as the columns do, so equal ones end on lines too; also in a layout's box */
+  :is(.work-band__inner, .page-sections) .media-row:not(.media-row--bleed) .media-row__items:not(.media-row__panel *),
+  .work-section--achievements__images {
+    gap: var(--gutter);
+  }
+  .media-row__items.on-lines {
+    --row-w: calc(var(--row-room) * var(--line-w));
+  }
+  .media-row__items.on-lines > .media-row__item--video:only-child {
+    flex: 1 1 0;
+  }
+  /* The columns decide a lone clip's size, so the height limit (--video-fit) is off, for YouTube and for his own files. */
+  .media-row__items.on-lines > .media-row__item:only-child :is(.work-video-frame, .video, .video__el, .video__poster-wrap img) {
+    width: 100%;
+    max-width: none;
+    max-height: none;
+  }
+  .work-section--text.on-lines,
+  .work-section__words.on-lines,
+  .work-section--contact.on-lines,
+  .work-section--button.on-lines,
+  .work-section--embed.on-lines {
+    width: min(42rem, var(--wide-room, 100%) * var(--line-w));
+    margin-left: calc(50% + var(--wide-room, 100%) * (var(--line-x) - 0.5));
+    margin-right: auto;
+  }
 }
 
 /*

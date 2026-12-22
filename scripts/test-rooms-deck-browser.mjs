@@ -19,11 +19,15 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const engine = process.env.BROWSER || 'chromium'
 const shots = process.env.SHOTS
 if (shots) mkdirSync(shots, {recursive: true})
-const browser = await pw[engine].launch()
+let browser = null
 const tag = (s) => `${s} [${engine}]`
 const url = 'file://' + path.join(root, 'dist-demo/rooms-demo.html')
 
 async function open(viewport, slug) {
+  // A browser of its own for each part. In one WebKit kept for the whole run, the load after the long desktop part
+  // stalled for two minutes (21 and 22 Dec) or took the browser down (22 Dec); each load brings the demo's whole database.
+  await browser?.close()
+  browser = await pw[engine].launch()
   const page = await browser.newPage({viewport})
   const errors = []
   // WebKit announces 'ResizeObserver loop completed with undelivered notifications' as a page error. It is a notice that a

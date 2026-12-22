@@ -769,6 +769,7 @@ export default defineType({
         {type: 'textSection'},
         {type: 'buttonSection'},
         {type: 'embed'},
+        {type: 'contactFormSection'},
         {type: 'statCalloutSection'},
         {type: 'achievementsSection'},
         {type: 'videoHeroSection'},

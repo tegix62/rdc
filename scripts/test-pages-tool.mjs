@@ -1142,7 +1142,7 @@ for (const size of SIZES) {
   await p.evaluate(() => { window.__route = {}; window.__rerender() }); await t.wait(150)
   await t.openPage('bp1')
   const before = (await body()).length
-  await t.tap('[data-add-zone]'); await t.tap('[data-choose="image"]'); await t.wait(250)
+  await t.tap('[data-add-zone]:not([data-plus-spot])'); await t.tap('[data-choose="image"]'); await t.wait(250)
   check(`${name}: a new Image on a post shows the pictures at once`, (await panel().count()) === 1 && (await body()).length === before + 1)
   await t.tap('[data-pictures-close]')
   n = await t.tx()
@@ -1175,13 +1175,13 @@ for (const size of SIZES) {
   const psecs = async () => ((await pdraft())?.sections ?? []).map((x) => x._key).join()
   const cdp = await ctx.newCDPSession(phone)
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]})
-  const finger = async (from, to, steps = 10) => {
+  const finger = async (from, to, steps = 10, spend = [2, 812]) => {
     await touch('touchStart', from[0], from[1])
     for (let i = 1; i <= steps; i++) await touch('touchMove', from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps)
     await touch('touchEnd')
     /* the first tap after a scripted gesture is taken as stopping a fling, and makes no click: spend it on nothing */
     await phone.waitForTimeout(100)
-    await phone.touchscreen.tap(2, 812)
+    await phone.touchscreen.tap(...spend)
     await phone.waitForTimeout(100)
   }
   const item = (rowKey, n = 0) => phone.locator(`[data-row="${rowKey}"] [data-item]`).nth(n)
@@ -1310,6 +1310,79 @@ for (const size of SIZES) {
   check('phone: on a post a tap picks and the actions take the row', (await phone.locator('[data-phone-post] [data-pick]').count()) === 1 && (await phone.locator('[data-picked-actions] [data-bar-remove]').count()) === 1)
   await phone.locator('[data-picked-actions] [data-bar-remove]').tap(); await psettle(200)
   check('phone: Remove on a post is one patch', (await ptx()) === pt0 + 1)
+  /* a post on a phone: the order, the plus between, widths, and Shuffle turning to Computer */
+  {
+  const S = await import(path.join(outdir, 'spec.mjs'))
+  await phone.evaluate((b) => { window.__docs.bp3 = {_id: 'bp3', _type: 'blogPost', title: 'Third', slug: {current: 'third'}, body: b}; window.__route = {docId: 'bp3'}; window.__rerender() }, postBody); await psettle(500)
+  const post = () => phone.evaluate(() => window.__docs['drafts.bp3'] ?? window.__docs.bp3)
+  const order = async () => (await post()).body.map((b) => b._key).join()
+  const cellOf = (key) => phone.locator(`[data-phone-post] [data-cell]:has(p[data-key="${key}"])`)
+  const pic = (n) => phone.locator('[data-phone-post] [data-cell]:has(img)').nth(n)
+  const lineUp = async () => phone.evaluate(() => [...document.querySelectorAll('[data-phone-post] [data-cell]')].map((e) => e.querySelector('p[data-key]')?.dataset.key ?? 'pic').join())
+  let k0 = await ptx()
+  await phone.locator('[data-shuffle]').tap(); await psettle(400)
+  check('phone: Shuffle on a post turns to Computer, where it shows; one patch', (await phone.locator('[data-canvas]').getAttribute('data-phone')) === 'wide' && (await ptx()) === k0 + 1)
+  /* a box's width, by its side */
+  const wide0 = S.parseLayout((await post()).layoutSpec).boxes
+  await phone.locator('[data-grid] [data-cell]:has(p)').first().tap({position: {x: 60, y: 20}}); await psettle(120)
+  check('phone: on Computer a picked box has its two sides to hold', (await phone.locator('[data-handle]').count()) === 2)
+  { k0 = await ptx(); const h = await pbox(phone.locator('[data-handle="right"]')); const y = Math.max(h.y, 80) + 30; await finger([h.x + 14, y], [h.x - 56, y], 10, [388, 812]); await psettle(200)
+    const now = S.parseLayout((await post()).layoutSpec).boxes
+    check('phone: a side dragged changes how wide the box is; one patch', (await ptx()) === k0 + 1 && now.filter((b, i) => b.w !== wide0[i].w).length === 1, JSON.stringify([await ptx() - k0])) }
+  await phone.locator('[data-grid] [data-selected]').first().tap({position: {x: 40, y: 20}}); await psettle(120)
+  check('phone: a picked box taps off again', (await phone.locator('[data-grid] [data-selected]').count()) === 0)
+  await phone.locator('[data-view="phone"]').tap(); await psettle(300)
+  check('phone: Phone shows the post in the order it is written', (await lineUp()) === 'h1,pic,b2,pic,b3,pic,b4', await lineUp())
+  /* an unpicked piece lets the page scroll */
+  k0 = await ptx()
+  await toTop(); { const b = await pbox(cellOf('b1')); await finger([b.x + 100, 600], [b.x + 100, 300], 10, [3, 400]); await psettle(200) }
+  check('phone: a post scrolls under the finger when nothing is picked', (await scrollTop()) > 50 && (await ptx()) === k0)
+  /* a picture up, into the words above it */
+  await pic(0).scrollIntoViewIfNeeded(); await pic(0).tap(); await psettle(120)
+  const specBefore = (await post()).layoutSpec
+  const boxesBefore = S.parseLayout(specBefore)
+  { const b = await pbox(pic(0)); const to = await pbox(phone.locator('p[data-key="b1"]')); const sx = b.x + 80, sy = b.y + 60
+    await touch('touchStart', sx, sy); for (let i = 1; i <= 8; i++) await touch('touchMove', sx, sy + ((Math.max(to.y - 14, 70) - sy) * i) / 8); await psettle(60)
+    const l = phone.locator('[data-drop-line]')
+    check('phone: while it is dragged a line shows where it would land', (await l.count()) === 1)
+    if (process.env.SHOTS) await phone.screenshot({path: `${process.env.SHOTS}/lift.png`})
+    await touch('touchEnd'); await phone.waitForTimeout(100); await phone.touchscreen.tap(3, 400); await psettle(250) }
+  check('phone: a picture dragged up lands between two paragraphs, in the post itself; one patch', (await order()) === 'h1,ia,b1,b2,ib,b3,ic,b4' && (await ptx()) === k0 + 1, await order())
+  { const l = S.parseLayout((await post()).layoutSpec); const id = (k) => l.boxes.find((b) => b.id === l.pins[k])
+    check('phone: the computer layout follows: cut words keep their column, every box its own name, nothing over another', id('h1').id !== id('b1').id && id('b1').id === id('b2').id && id('h1').x === id('b2').x && new Set(l.boxes.map((b) => b.id)).size === l.boxes.length && l.boxes.every((a, i) => l.boxes.every((b, j) => j <= i || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)) && boxesBefore.latticeId === l.latticeId, JSON.stringify(l.boxes)) }
+  check('phone: and Phone shows the new order', (await lineUp()) === 'h1,pic,b1,pic,b3,pic,b4', await lineUp())
+  check('phone: the pick is dropped, so Undo is there', await phone.locator('[data-undo]').isVisible())
+  await phone.locator('[data-undo]').tap(); await psettle(250)
+  check('phone: Undo puts the order and the layout back', (await order()) === 'h1,b1,ia,b2,ib,b3,ic,b4' && (await post()).layoutSpec === specBefore)
+  /* back on its own place: nothing */
+  await pic(0).scrollIntoViewIfNeeded(); await pic(0).tap(); await psettle(120)
+  k0 = await ptx()
+  { const b = await pbox(pic(0)); await finger([b.x + 80, b.y + 60], [b.x + 80, b.y + 85], 10, [3, 400]); await psettle(150) }
+  check('phone: a piece let go over its own place writes nothing', (await ptx()) === k0)
+  if (await phone.locator('[data-phone-post] [data-pick]').count()) { await pic(0).tap(); await psettle(100) }
+  /* the plus between two pieces */
+  const gaps = phone.locator('[data-phone-post] [data-plus-spot="gap"]')
+  check('phone: a plus between every two pieces of a post, a finger tall', (await gaps.count()) === 6 && (await gaps.evaluateAll((l) => l.every((e) => e.getBoundingClientRect().height >= 44))))
+  k0 = await ptx()
+  await gaps.nth(1).scrollIntoViewIfNeeded(); await gaps.nth(1).tap(); await psettle(120); await phone.locator('[data-choose="image"]').tap(); await psettle(300)
+  { const b = (await post()).body; const at = b.findIndex((x) => x._key === 'ia')
+    check('phone: Image goes where the plus was, the pictures show; one patch', b.length === 9 && b[at + 1]._type === 'mediaRowSection' && b[at + 2]._key === 'b2' && (await phone.locator('[data-pictures]').count()) === 1 && (await ptx()) === k0 + 1, await order()) }
+  await phone.locator('[data-pictures-close]').tap(); await psettle(150)
+  await gaps.nth(1).tap(); await psettle(120); await phone.locator('[data-choose="text"]').tap(); await psettle(400)
+  check('phone: Text goes where the plus was, with the cursor in it', (await phone.locator('[data-phone-post] p[data-typing]').count()) === 1)
+  await phone.keyboard.type('Between two pictures'); await phone.evaluate(() => document.activeElement.blur()); await psettle(300)
+  { const b = (await post()).body; const at = b.findIndex((x) => x._key === 'ia'); check('phone: what is typed is in the post, in its place', b[at + 1].children?.[0].text === 'Between two pictures' && b[at + 2]._type === 'mediaRowSection' && (await phone.locator(`p[data-key="${b[at + 1]._key}"]`).innerText()) === 'Between two pictures', await order()) }
+  /* next to words: the new paragraph shows while it is typed in, and goes with those words */
+  await gaps.first().scrollIntoViewIfNeeded(); await gaps.first().tap(); await psettle(120); await phone.locator('[data-choose="text"]').tap(); await psettle(400)
+  check('phone: a new paragraph beside words shows with them', (await phone.locator('[data-cell]:has(p[data-key="b1"]) p[data-typing]').count()) === 1)
+  await phone.keyboard.type('After the words'); await phone.evaluate(() => document.activeElement.blur()); await psettle(300)
+  check('phone: and stays there', /^h1,b1,[^,]+,ia/.test(await order()) && (await phone.locator('[data-cell]:has(p[data-key="b1"]) p').last().innerText()) === 'After the words', JSON.stringify([await order(), await phone.locator('[data-cell]:has(p[data-key="b1"]) p').allInnerTexts(), (await post()).body[2].children]))
+  /* a post never shuffled keeps having no layout */
+  await phone.evaluate((b) => { window.__docs.bp4 = {_id: 'bp4', _type: 'blogPost', title: 'Fourth', slug: {current: 'fourth'}, body: b}; window.__route = {docId: 'bp4'}; window.__rerender() }, postBody); await psettle(500)
+  await pic(0).scrollIntoViewIfNeeded(); await pic(0).tap(); await psettle(120)
+  { const b = await pbox(pic(0)); await finger([b.x + 80, b.y + 60], [b.x + 80, b.y + b.height + 300], 10, [3, 400]); await psettle(250) }
+  { const d = await phone.evaluate(() => window.__docs['drafts.bp4']); check('phone: dragged on a post with no layout, only the order changes', !!d && !d.layoutSpec && d.body.map((b) => b._key).join() !== 'h1,b1,ia,b2,ib,b3,ic,b4' && d.body.length === 8, d && d.body.map((b) => b._key).join()) }
+  }
   await ctx.close()
 }
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))

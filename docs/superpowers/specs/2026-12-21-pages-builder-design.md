@@ -183,8 +183,12 @@ Computer / Phone, and Zoom in with Computer; the row of tools at the bottom), `P
 - **Dragging on Phone** moves the section in page order (a row up or down, or a picture into a row); the computer page follows,
   because it is the same list of sections.
 - **Posts on a phone:** Phone stacks the post's boxes in reading order (tap picks, two taps type, Edit, Change image, video
-  settings and Remove in the row); Computer is the post at the phone's width. No dragging of boxes on a phone yet.
-- **Not matched:** the grid is not drawn behind a post on Phone; the keyboard
+  settings and Remove in the row). A picked piece drags to any place between two pieces or two paragraphs; it moves in the post
+  itself (`src/lib/layout/postOrder.ts`) and the layout is made again for the new order, the other boxes keeping their columns.
+  A plus sits between every two pieces. Computer is the post at the phone's width: a picked box drags, and its two sides change
+  how wide it is. Shuffle, a grid and a thumbnail turn a post to Computer, where the change shows. On a layout made before
+  posts were in reading order there are no pluses between, and a drag puts the whole post in reading order, as Shuffle does.
+- **Not matched:** the keyboard
   handling is written from the visual viewport and not tried on a real phone.
 
 ## Built (a new page, and pictures already uploaded, 22 Dec)

@@ -9,8 +9,8 @@ import {build} from 'esbuild'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const outfile = path.join(root, 'node_modules', '.cache', 'reading-layout.mjs')
-await build({stdin: {contents: "export * from './src/lib/layout/readingLayout'; export * from './src/lib/layout/postFlow'; export * from './src/lib/layout/spec'; export {LATTICES} from './src/lib/layout/lattices'", resolveDir: root, loader: 'ts'}, outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
-const {readingLayout, readingPieces, postCells, inReadingOrder, headerInGrid, withHeader, serializeLayout, parseLayout, LATTICES} = await import(outfile)
+await build({stdin: {contents: "export * from './src/lib/layout/readingLayout'; export * from './src/lib/layout/postFlow'; export * from './src/lib/layout/postOrder'; export * from './src/lib/layout/spec'; export {LATTICES} from './src/lib/layout/lattices'", resolveDir: root, loader: 'ts'}, outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
+const {moveInPost, insertInPost, layoutForOrder, readingLayout, readingPieces, postCells, inReadingOrder, headerInGrid, withHeader, serializeLayout, parseLayout, LATTICES} = await import(outfile)
 let failures = 0
 const check = (name, ok, detail = '') => { if (!ok) failures++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`) }
 
@@ -140,6 +140,32 @@ check('another grid moves each box only to its nearest columns', kept / total > 
   check('the header image is in the layout, first', headerInGrid(h, mixed, head) && place(h, body).list[0].first._key === 'header')
   check('a post past 200 paragraphs still saves', (() => { const long = Array.from({length: 260}, (_, i) => p(`q${i}`, 5)); try { parseLayout(serializeLayout(readingLayout(long, LATTICES.six, 1))); return true } catch { return false } })())
   check('an empty post is an empty layout', readingLayout([], LATTICES.six, 1).boxes.length === 0 && !inReadingOrder(readingLayout([], LATTICES.six, 1)))
+}
+/* the order changed by hand on a phone: any piece to any place, on every grid */
+{
+  const post = [p('a', 60), p('e', 0), p('b', 40), pic('u', 900, 1200), p('c', 70), p('d', 30), {_type: 'embed', _key: 'em', code: BAR}, p('f', 50), pic('w', 1600, 900), p('g', 20)]
+  let bad = 0, side = 0, over = 0, twice = 0, column = 0, n = 0
+  for (const id of ['mobile', 'six', 'rail']) for (let seed = 1; seed <= 12; seed++) {
+    const was = readingLayout(post, LATTICES[id], seed)
+    for (const k of ['a', 'b', 'u', 'c', 'em', 'w', 'g']) for (const before of ['a', 'b', 'u', 'd', 'f', 'w', null]) {
+      const next = moveInPost(post, [k], before)
+      if (next === post) continue
+      n++
+      const l = layoutForOrder(next, LATTICES[id], seed + 50, was, [k])
+      const {cells, rest} = postCells(l, next)
+      const list = [...cells].sort((x, y) => l.boxes[x.index].y - l.boxes[y.index].y || l.boxes[x.index].x - l.boxes[y.index].x)
+      if (rest.length || list.flatMap((c) => c.piece.items.map((i) => i._key)).join() !== next.map((i) => i._key).filter((x) => x !== 'e').join()) bad++
+      const hits = (q, r) => q.y < r.y + r.h && r.y < q.y + q.h
+      l.boxes.forEach((q, i) => l.boxes.slice(i + 1).forEach((r) => { if (hits(q, r) && q.kind === 'text' && r.kind === 'text') side++; if (hits(q, r) && q.x < r.x + r.w && r.x < q.x + q.w) over++ }))
+      if (new Set(l.boxes.map((q) => q.id)).size !== l.boxes.length) twice++
+      const x0 = was.boxes.find((q) => q.kind === 'text')
+      if (l.boxes.some((q) => q.kind === 'text' && (q.x !== x0.x || q.w !== x0.w))) column++
+    }
+  }
+  check('a piece moved anywhere: the post is met in its new order, words in their one column, nothing over another, every box its own name', n > 1000 && !bad && !side && !over && !twice && !column, JSON.stringify({n, bad, side, over, twice, column}))
+  check('a blank paragraph goes with the words before it', moveInPost(post, ['a'], 'u').map((b) => b._key).join() === 'b,a,e,u,c,d,em,f,w,g')
+  check('moved to where it is, or in front of nothing known: the same post', moveInPost(post, ['u'], 'c') === post && moveInPost(post, ['g'], null) === post && moveInPost(post, ['u'], 'zz') === post)
+  check('a new block goes in front of the one named, or at the end', insertInPost(post, p('n', 3), 'u')[3]._key === 'n' && insertInPost(post, p('n', 3), null).at(-1)._key === 'n')
 }
 console.log(failures ? `${failures} FAILED` : 'all passed')
 process.exit(failures ? 1 : 0)

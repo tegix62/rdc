@@ -116,7 +116,7 @@ const boxLabel: CSSProperties = {border: `1px solid ${INK}`, font: '12px/18px sa
   using where the fonts' baselines fall in their lines as measured at run time (--base-body, --base-head; see
   lib/layout/postBaseline.ts), or the large-size fractions until then.
 */
-const PROSE: CSSProperties = {position: 'relative', lineHeight: 'calc(3 * var(--b))', top: 'calc(round(nearest, var(--bb), var(--b)) - var(--bb))', ['--bb' as any]: 'var(--base-body, calc(1.5 * var(--b) + 0.3em))'}
+const PROSE: CSSProperties = {position: 'relative', maxWidth: '62ch', lineHeight: 'calc(3 * var(--b))', top: 'calc(round(nearest, var(--bb), var(--b)) - var(--bb))', ['--bb' as any]: 'var(--base-body, calc(1.5 * var(--b) + 0.3em))'}
 const HEAD_LINE: CSSProperties = {fontSize: 'inherit', lineHeight: 'calc(3 * var(--b))', fontWeight: 700, fontFamily: HEADING_FACE}
 
 
@@ -692,7 +692,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     <EditContext.Provider value={edit}>
     <div style={{position: 'absolute', inset: 0, ...(phone ? {display: 'flex', flexDirection: 'column'} : {})}}>
       <div ref={scroller} data-canvas data-post data-phone={phone} onPointerDownCapture={closePictures} style={{...(phone ? {position: 'relative', flex: '1 1 0', minHeight: 0} : {position: 'absolute', inset: 0}), overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#f4f4f4', paddingBottom: kbPad || undefined, boxSizing: 'border-box', overscrollBehavior: phone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget) setPicked([]) }}>
-        <div data-page-wrap style={{position: 'relative', width: dw, margin: phone ? '0 auto 140px' : '24px auto 96px', background: '#fff', outline: phone ? 'none' : `1px solid ${INK}`}}>
+        <div data-page-wrap style={{position: 'relative', width: dw, margin: phone ? '0 auto 140px' : '24px auto 176px' /* the plus at the end scrolls clear of the deals strip */, background: '#fff', outline: phone ? 'none' : `1px solid ${INK}`}}>
           <div data-page ref={type} onPointerDown={() => setPicked([])} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: phone === 'phone' ? 1 : dw / LAYOUT_PX, ['--b' as any]: phone === 'phone' ? '8px' : `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`, padding: '24px 0'}}>
             <div data-post-title onPointerDown={() => { titleDown.current = editing === null }} onClick={() => { if (titleDown.current && !out) onTitle() }} style={{cursor: out ? undefined : 'pointer', font: phone === 'phone' ? `700 28px / 1.1 ${HEADING_FACE}` : `700 calc(36px * var(--s)) / 1.1 ${HEADING_FACE}`, color: INK, padding: phone === 'phone' ? '0 16px 24px' : '0 0 calc(24px * var(--s))', margin: 0}}>{doc.title || 'Untitled'}</div>
             <div style={{position: 'relative'}}>

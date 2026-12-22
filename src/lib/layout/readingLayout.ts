@@ -3,7 +3,7 @@ import {layerEdges} from './lattices'
 import {mulberry32} from './rng'
 import {assertNoAssetRefs} from './spec'
 import {parseEmbed} from '../embed'
-import {pageRows} from '../builder/rows'
+import {itemAspect, pageRows} from '../builder/rows'
 import {REFERENCE} from '../measure'
 import type {Box, Lattice, Layout} from './types'
 
@@ -12,7 +12,9 @@ import type {Box, Lattice, Layout} from './types'
   pictures in ribbons). Pure. The words run down the page in one column, never two side by side. A picture stays with
   its words: beside the paragraph before it (on the right) or after it (on the left), so left to right and top to
   bottom is always the order it was written in, or on a line of its own between them. Pictures and rows keep their
-  own shapes. Chance picks only where the words sit, how wide they are, and where each picture goes.
+  own shapes. Chance picks only among the places that suit the piece (natureOf): a slim player is a line of the words'
+  own column; a wide picture, a video or a row of pictures gets a line at least as wide as the words; an upright picture
+  goes beside them; a small file is never blown up. The words' column leaves room for what goes beside it.
 
   Every paragraph and picture is pinned to its box, and every box is `from: 'post'` (postCells and fitHeights).
 */
@@ -77,6 +79,21 @@ const playerWidth = (code: unknown): number | null => {
   return m ? Number(m[1]) : null
 }
 
+/** What a piece that is not words asks for. `beside`: how likely it goes beside the words; `most`: the widest it may be, px. */
+function natureOf(item: any): {bar: boolean; wide: boolean; many: boolean; beside: number; most: number} {
+  const plain = {bar: false, wide: true, many: false, beside: 0, most: Infinity}
+  if (item._type === 'embed') {
+    const made = playerWidth(item.code)
+    return (parseEmbed(item.code)?.height ?? 152) <= 180 ? {...plain, bar: true} : {...plain, wide: false, beside: 0.8, most: made ?? 500}
+  }
+  const items: any[] = item._type === 'image' ? [item] : item._type === 'mediaRowSection' && item.edgeToEdge !== true ? item.items ?? [] : []
+  if (items.length !== 1) return {...plain, many: items.length > 1}
+  const ref = String((item._type === 'image' ? item : items[0].image)?.asset?._ref ?? '')
+  const size = /-(\d+)x(\d+)-[a-z0-9]+$/.exec(ref)
+  const shape = item._type === 'image' ? (size ? Number(size[1]) / Number(size[2]) : 4 / 3) : itemAspect(items[0]) ?? 1
+  return {...plain, wide: shape >= 1.3, beside: shape >= 1.3 ? 0.25 : shape < 0.9 ? 0.85 : 0.6, most: size ? Number(size[1]) : Infinity}
+}
+
 /**
  * The post on this grid. With `from` (a layout this made), boxes in `picked` get a new place and every other box keeps
  * its columns; with nothing picked and `from` on another grid, each box goes to the nearest columns of this one.
@@ -97,9 +114,16 @@ export function readingLayout(body: unknown, lat: Lattice, seed: number, from?: 
   const nearest = (list: Span[], to: Span): Span => list.reduce((a, b) => (near(b, to) < near(a, to) ? b : a))
 
   /* the words: one column for the whole post; a picked box of words moves on its own */
-  const readable = spans.filter((s) => s.w >= 26 * scale && s.w <= 40 * scale)
-  const columns = readable.length ? readable : [spans.reduce((a, b) => (Math.abs(b.w - 34 * scale) < Math.abs(a.w - 34 * scale) ? b : a))]
-  const column = one(columns)
+  const readable = spans.filter((s) => s.w >= 26 * scale && s.w <= 34 * scale) // the site ends a line at 62 characters, about 33 units: a wider column would only be air
+  const columns = readable.length ? readable : [spans.reduce((a, b) => (Math.abs(b.w - 30 * scale) < Math.abs(a.w - 30 * scale) ? b : a))]
+  /* the words leave room beside them, on the side it goes, for what most suits being there */
+  const nature = pieces.map((p) => (p.text ? null : natureOf(p.items[0])))
+  const asks = nature.flatMap((t, i) => (t && t.beside >= 0.6 && (pieces[i - 1]?.text || pieces[i + 1]?.text) ? [i] : []))
+  const ROOM = 18 * scale
+  const roomy = columns.filter((c) => asks.some((i) => (!!pieces[i - 1]?.text && W - c.x - c.w > ROOM) || (!!pieces[i + 1]?.text && c.x > ROOM)))
+  /* with nothing to go beside them they are not pushed to the right of an empty page */
+  const calm = columns.filter((c) => c.x <= W - c.x - c.w + 2)
+  const column = one(asks.length && roomy.length ? roomy : calm.length ? calm : columns)
   const at: (Span | null)[] = pieces.map((p, i) => {
     if (!p.text) return null
     const b = was[i]
@@ -114,13 +138,13 @@ export function readingLayout(body: unknown, lat: Lattice, seed: number, from?: 
   pieces.forEach((p, i) => {
     if (p.text) return
     const min = narrowest(p.items[0]) * scale
-    /* a player is never stretched: about the width it was made for, and never wider than the words */
-    const made = p.items[0]._type === 'embed' ? playerWidth(p.items[0].code) : null
-    const max = p.items[0]._type !== 'embed' ? W : Math.max(min + 2, Math.min(column.w, made ? made / unit + 4 : column.w))
-    const sides = [i - 1, i + 1].filter((t) => pieces[t]?.text).map((t) => {
+    const {bar, wide, many, beside: likely, most} = nature[i]!
+    const max = Math.max(min + 2, Math.min(W, most / unit + (p.items[0]._type === 'embed' ? 4 : 0)))
+    const by = pieces[i + 1]?.text ? at[i + 1]! : pieces[i - 1]?.text ? at[i - 1]! : column
+    const sides = [i - 1, i + 1].filter((t) => !bar && pieces[t]?.text).map((t) => {
       const s = at[t]!
       const free = spans.filter((c) => c.w >= min && c.w <= max && apart(c, s) && (t < i ? c.x > s.x : c.x < s.x))
-      return {t, free: free.filter((c) => tall(i, c) <= tall(t, s) + 2)}
+      return {t, free: free.filter((c) => tall(i, c) <= tall(t, s) + 8 * scale)} // it may run a little past its words, never far
     }).filter((s) => s.free.length)
     const b = was[i]
     if (b && keeps[i]) {
@@ -130,23 +154,28 @@ export function readingLayout(body: unknown, lat: Lattice, seed: number, from?: 
         if (side && apart(b, at[side.t]!)) beside.set(i, side.t)
         return
       }
+      if (bar) { at[i] = {...by}; return }
       at[i] = nearest(side ? side.free : spans.filter((s) => s.w >= min && s.w <= max), b)
       if (side) beside.set(i, side.t)
       return
     }
-    if (sides.length && rng() < 0.6) {
+    if (bar) { at[i] = {...by}; return }
+    if (sides.length && rng() < likely) {
       const side = one(sides)
       const big = Math.max(...side.free.map((c) => c.w))
       at[i] = one(side.free.filter((c) => c.w >= big * 0.6))
       beside.set(i, side.t)
       return
     }
-    /* on its own line it shares an edge with the words, or runs the whole width */
-    const by = at[i - 1] && pieces[i - 1]?.text ? at[i - 1]! : pieces[i + 1]?.text ? at[i + 1]! : column
-    const wide = spans.filter((s) => s.w >= Math.min(max, Math.max(min, 18 * scale)) && s.w <= max)
-    const fits = wide.filter((s) => tall(i, s) <= TALLEST * scale)
-    const lined = fits.filter((s) => s.x === by.x || s.x + s.w === by.x + by.w || s.w === W)
-    at[i] = p.items[0].edgeToEdge === true ? {x: 0, w: W} : lined.length ? one(lined) : fits.length ? one(fits) : wide.reduce((a, s) => (tall(i, s) < tall(i, a) ? s : a))
+    if (p.items[0].edgeToEdge === true) { at[i] = {x: 0, w: W}; return }
+    /* a line of its own. No wider than the words, it starts where they start; wider, it shares either edge or runs the
+       whole width. What is wide or many is at least as wide as the words; what is upright is no wider than them. */
+    const least = Math.min(max, many ? Math.max(by.w, 40 * scale) : wide ? by.w : Math.max(min, ROOM))
+    const room = spans.filter((s) => s.w >= Math.min(least, max - 2) && s.w <= (wide ? max : Math.min(max, by.w)))
+    const pool = room.length ? room : spans.filter((s) => s.w >= min)
+    const fits = pool.filter((s) => tall(i, s) <= TALLEST * scale)
+    const lined = fits.filter((s) => s.x === by.x || (s.w > by.w && (s.x + s.w === by.x + by.w || s.w === W)))
+    at[i] = lined.length ? one(lined) : fits.length ? one(fits) : pool.reduce((a, s) => (tall(i, s) < tall(i, a) ? s : a))
   })
 
   /* down the page, a line at a time: words with what is beside them, or one piece */

@@ -17,9 +17,11 @@ const check = (name, ok, detail = '') => { if (!ok) failures++; console.log(`${o
 const p = (k, n, style = 'normal') => ({_type: 'block', _key: k, style, children: [{_type: 'span', text: Array(n).fill('words').join(' ')}]})
 const pic = (k, w, h) => ({_type: 'image', _key: k, asset: {_ref: `image-${k}-${w}x${h}-jpg`}})
 const row = (k, shapes) => ({_type: 'mediaRowSection', _key: k, items: shapes.map(([w, h], i) => ({_type: 'mediaImage', _key: `${k}${i}`, image: {asset: {_ref: `image-${k}${i}-${w}x${h}-jpg`}}}))})
+/* the player as Bandcamp gives it: a bar 42px tall */
+const BAR = '<iframe style="border: 0; width: 100%; height: 42px;" src="https://bandcamp.com/EmbeddedPlayer/album=3930746620/size=small/" seamless></iframe>'
 /* the shape of the post Chris tried: an embed first, blank paragraphs all through it, two rows, blanks at the end */
 const mug = [
-  {_type: 'embed', _key: 'em', code: 'https://bandcamp.com/EmbeddedPlayer/album=1'}, p('a', 65), p('e1', 0), p('e2', 0), p('b', 40), p('e3', 0), p('c', 75), p('e4', 0), p('d', 45), p('e5', 0), p('f', 16), p('g', 70), p('e6', 0),
+  {_type: 'embed', _key: 'em', code: BAR}, p('a', 65), p('e1', 0), p('e2', 0), p('b', 40), p('e3', 0), p('c', 75), p('e4', 0), p('d', 45), p('e5', 0), p('f', 16), p('g', 70), p('e6', 0),
   row('r1', []), row('r2', [[800, 1000], [800, 1000], [800, 1000]]), p('e7', 0), p('h', 28), p('e8', 0), p('i', 8), p('e9', 0), p('j', 60), p('k', 35), p('e10', 0), p('e11', 0),
 ]
 const mixed = [p('h1', 3, 'h2'), p('a', 60), pic('wide', 1600, 900), p('b', 90), pic('tall', 600, 900), pic('sq', 800, 800), p('c', 20), row('two', [[1200, 800], [800, 1200]]), p('h2', 3, 'h2'), {_type: 'boxBreak', _key: 'bb'}, p('d', 120), {...row('edge', [[1600, 900]]), edgeToEdge: true}, p('e', 30)]
@@ -53,7 +55,7 @@ for (const [name, body] of Object.entries(posts)) for (const id of ['mobile', 's
     for (const c of list) {
       if (c.first._type === 'image' && Math.abs(c.w / c.h / shapeOf(c.first) - 1) > 0.08) bad.shape++
       if (c.first._type === 'mediaRowSection' && c.first.items.length && c.w / c.first.items.length < 11) bad.thin++
-      if (c.text && (c.w < 26 || c.w > 40)) bad.size++
+      if (c.text && (c.w < 26 || c.w > 34)) bad.size++
     }
     /* what was written next to it is next to it: no more than a gap away */
     list.forEach((c, i) => { const prev = list[i - 1]; if (prev && !level(prev, c) && c.y - Math.max(...list.slice(0, i).map((q) => q.y + q.h)) > 4) bad.far++ })
@@ -70,23 +72,34 @@ check('no picture in a row is a ribbon', !bad.thin, String(bad.thin))
 check('text is a width that reads', !bad.size, String(bad.size))
 check('no hole between one piece and the next', !bad.far, String(bad.far))
 check('a layout saves and reads back, with no picture in it', !bad.spec, String(bad.spec))
-check('Shuffle has many looks', ['mug', 'mixed'].every((n) => ['mobile', 'six', 'rail'].every((g) => looks[`${n} ${g}`] >= 20)), JSON.stringify(looks))
+check('Shuffle has many looks', ['mug', 'mixed'].every((n) => ['mobile', 'six', 'rail'].every((g) => looks[`${n} ${g}`] >= 12)), JSON.stringify(looks))
 
 /* players and videos: nothing stretched into a strip */
 {
   const player = (style) => [p('a', 80), {_type: 'embed', _key: 'em', code: `<iframe style="border: 0; ${style}" src="https://bandcamp.com/EmbeddedPlayer/album=1"></iframe>`}, p('b', 80)]
   const video = [p('a', 80), {_type: 'mediaRowSection', _key: 'v', items: [{_type: 'mediaVideo', _key: 'v1', url: 'https://vimeo.com/1'}]}, p('b', 80)]
-  let strip = 0, square = 0, shape = 0
+  let strip = 0, square = 0, shape = 0, narrow = 0, small = 0, many = 0, upright = 0, n = 0
+  const words = (body, id, seed) => { const {list} = place(readingLayout(body, LATTICES[id], seed), body); return {list, it: list.find((c) => !c.text), text: list.find((c) => c.text)} }
   for (const id of ['mobile', 'six', 'rail']) for (let seed = 1; seed <= 200; seed++) {
     const at = (body) => { const {list} = place(readingLayout(body, LATTICES[id], seed), body); return [list.find((c) => !c.text), Math.max(...list.filter((c) => c.text).map((c) => c.w))] }
-    const [wide, words] = at(player('width: 100%; height: 120px;'))
-    if (wide.w > words) strip++
+    n++
+    for (const h of [42, 120]) { const b = words(player(`width: 100%; height: ${h}px;`), id, seed); if (b.it.x !== b.text.x || b.it.w !== b.text.w) strip++ }
+    const level2 = (q) => q.list.some((c) => c.text && level(c, q.it))
+    const w = words([p('a', 80), pic('w', 2400, 1200), p('b', 80)], id, seed); if (!level2(w) && w.it.w < w.text.w) narrow++
+    const t = words([p('a', 120), pic('t', 1200, 1600), p('b', 120)], id, seed); if (level2(t)) upright++
+    const s = words([p('a', 80), pic('s', 420, 420), p('b', 80)], id, seed); if (s.it.w * 1104 / 58 > 421) small++
+    const r = words([p('a', 80), row('r', [[800, 1000], [800, 1000], [800, 1000]]), p('b', 80)], id, seed); if (r.it.w < 40) many++
     const [tall] = at(player('width: 350px; height: 470px;'))
     if (tall.w * 1104 / 58 > 350 + 80 || tall.w * 1104 / 58 < 300) square++
     const [v] = at(video)
     if (Math.abs(v.w / v.h / (16 / 9) - 1) > 0.12) shape++
   }
-  check('a player is never wider than the words', !strip, String(strip))
+  check('a slim player is a line of the words\' own column', !strip, String(strip))
+  check('a wide picture on its own line is at least as wide as the words', !narrow, String(narrow))
+  check('an upright picture is usually beside its words', upright / n > 0.7, `${upright}/${n}`)
+  check('words with nothing beside them do not sit at the right of an empty page', ['mobile', 'six', 'rail'].every((id) => Array.from({length: 100}, (_, k) => words([p('a', 200)], id, k + 1).text).every((c) => c.x - 1 <= 58 - (c.x - 1) - c.w + 2)))
+  check('a small file is not blown up', !small, String(small))
+  check('a row of three is given a wide line', !many, String(many))
   check('a player made for a width gets about that width', !square, String(square))
   check('a video is 16:9', !shape, String(shape))
 }

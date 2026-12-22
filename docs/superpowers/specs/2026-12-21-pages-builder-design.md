@@ -212,9 +212,12 @@ Plan: `docs/superpowers/plans/2026-12-22-pages-new-page-and-pictures.md`.
 Chris tried Gerstner and Six on a real post: text out of order, two texts side by side, rows of pictures in ribbons.
 The dealer counts pieces and scatters boxes, so posts no longer use it. `src/lib/layout/readingLayout.ts` replaces it:
 
-- The words run down the page in one column, 26 to 40 of 58 units wide. Two texts are never side by side.
+- The words run down the page in one column, 26 to 34 of 58 units wide (the site ends a line at 62 characters). Two texts are never side by side.
 - A picture sits beside the words before it (on the right) or after it (on the left), or on its own line between them,
   at its own shape. So left to right and top to bottom is always the order it was written in, on a phone too.
+- What a piece is decides where it may go (`natureOf`): a slim player is a line of the words' own column, a wide picture,
+  video or row gets a line at least as wide as the words, an upright picture goes beside them, a small file is never
+  blown up, and the words' column leaves room for what goes beside it.
 - Shuffle changes where the words sit, how wide they are, and where each picture goes. With boxes picked, only those.
 - Gerstner, Six and Tufte keep the arrangement and move each box to that grid's nearest columns.
 - No Deal button on posts. Blank paragraphs are not drawn (the site shows nothing for them), an embed shows its player,

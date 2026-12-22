@@ -889,6 +889,19 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-undo]').click(); await settle(200)
   check('Undo puts the layout back', typeof (await pdr()).layoutSpec === 'string')
   check('Zoom out draws the post whole', await (async () => { await page.locator('[data-zoom]').click(); await settle(300); const wrap = await box(page.locator('[data-post] [data-page-wrap]')); await page.locator('[data-zoom]').click(); await settle(200); return wrap.height > 0 })())
+  /* the drawn size and the measured height feed each other: on some deals that used to go round for ever and blank the tool */
+  check('Zoom out never blanks a post, on 12 more deals', await (async () => {
+    const n0 = errors.length
+    for (let i = 0; i < 12; i++) {
+      await page.locator('[data-shuffle]').click(); await settle(80)
+      await page.locator('[data-zoom]').click(); await settle(80)
+      if (errors.length > n0 || !(await page.locator('[data-post] [data-page-wrap]').count())) return false
+      const g = await box(page.locator('[data-post] [data-grid]')), a = await box(page.locator('[data-canvas]'))
+      if (g.height > a.height + 2 && g.width > 242) return false
+      await page.locator('[data-zoom]').click(); await settle(80)
+    }
+    return true
+  })())
 }
 /* Video settings in the bar: each one click, one patch, that item only */
 {

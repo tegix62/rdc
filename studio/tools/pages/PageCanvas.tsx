@@ -11,7 +11,7 @@ import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
 import type {CSSProperties, ReactNode} from 'react'
 import {roomAt} from '../../../src/lib/measure'
-import {pageRows, ROW_GAP, TOP} from '../../../src/lib/builder/rows'
+import {pageRows, PARA_GAP, PARA_GAP_PHONE, ROW_GAP, ROW_TEXT_TOP, TEXT_MAX, TOP} from '../../../src/lib/builder/rows'
 import {pageRowsPhone, PHONE_GAP, PHONE_MARGIN, PHONE_TOP} from '../../../src/lib/builder/phoneRows'
 import {placeRows} from '../../../src/lib/builder/place'
 import {lineAt, lineShifts} from '../../../src/lib/layout/tops'
@@ -421,9 +421,9 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
       const paras = paragraphs(r.kind === 'text' ? sec.body : item?.body)
       const inRow = r.kind === 'pictures'
       return (
-        <div style={{width: '100%', ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: `400 ${inRow ? 18 : 16}px/${inRow ? 28 : 24}px "Gothic A1", sans-serif`}}>
+        <div style={{width: '100%', ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: '400 16px/24px "Gothic A1", sans-serif', boxSizing: 'border-box', paddingTop: inRow && !phoneView ? ROW_TEXT_TOP : undefined, paddingRight: inRow && !phoneView ? Math.max(0, it.w - TEXT_MAX) : undefined}}>
           {r.kind === 'text' && sec.heading && sec === sections[0] ? <div data-title-area={live && onTitle ? '' : undefined} style={{font: HEAD_FONT, color: NAVY, cursor: live && onTitle ? 'pointer' : undefined}}>{sec.heading}</div> : null}
-          {[...(r.kind === 'text' && sec.heading && sec !== sections[0] ? [{key: HEADING, text: String(sec.heading), plain: true}] : []), ...paras].map((p) => {
+          {[...(r.kind === 'text' && sec.heading && sec !== sections[0] ? [{key: HEADING, text: String(sec.heading), plain: true}] : []), ...paras].map((p, i, all) => {
             const on = editing && editing.rowKey === r.key && editing.itemKey === it.key && editing.para === p.key
             return (
               <p key={p.key} data-para={p.key} data-plain={p.plain} contentEditable={on || undefined} suppressContentEditableWarning
@@ -431,7 +431,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                 ref={on ? (el) => { if (el && document.activeElement !== el) { el.focus(); caretToTap(el) } } : undefined}
                 onBlur={on ? (e) => { const text = (e.currentTarget.textContent ?? ''); setEditing(null); if (text !== p.text) api?.onType(r.key, r.kind === 'text' ? null : it.key, p.key, text) } : undefined}
                 onKeyDown={on ? (e) => { if (e.key === 'Escape') (e.currentTarget as HTMLElement).blur() } : undefined}
-                style={{margin: 0, minHeight: 24, ...(p.key === HEADING ? {font: HEAD_FONT, color: NAVY} : {}), outline: on ? `3px solid ${NAVY}` : undefined, cursor: p.plain ? 'text' : 'default', whiteSpace: 'pre-wrap'}}>{p.text}</p>
+                style={{margin: 0, marginTop: i > 0 && all[i - 1].key !== HEADING ? (phoneView ? PARA_GAP_PHONE : PARA_GAP) : 0, minHeight: 24, ...(p.key === HEADING ? {font: HEAD_FONT, color: NAVY} : {}), outline: on ? `3px solid ${NAVY}` : undefined, cursor: p.plain ? 'text' : 'default', whiteSpace: 'pre-wrap'}}>{p.text}</p>
             )
           })}
         </div>
@@ -573,7 +573,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                       onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                       onDragOver={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => e.preventDefault() : undefined}
                       onDrop={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) api.onFile(r.key, it.key, f) } : undefined}
-                      style={{position: 'absolute', left: it.x, top: pad + (it.y ?? 0), width: it.w, ...(typingIn(r, it) ? {minHeight: it.h} : {height: it.h, overflow: onPhone && isPicked && it.kind === 'text' ? 'visible' as const : 'hidden' as const}), zIndex: dragging || rowDrag ? 60 : typingIn(r, it) ? 8 : 2, pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && !onPhone && (it.kind === 'image' || it.kind === 'video' || (r as any).loose) ? 'grab' : undefined, touchAction: onPhone && !isPicked ? 'pan-x pan-y' : 'none', userSelect: onPhone && !typingIn(r, it) ? 'none' : undefined, WebkitUserSelect: onPhone && !typingIn(r, it) ? 'none' : undefined, WebkitTouchCallout: onPhone ? 'none' : undefined}}>
+                      style={{position: 'absolute', left: it.x, top: pad + (it.y ?? 0), width: it.w, ...(typingIn(r, it) ? {minHeight: it.h} : {height: it.h, overflow: r.type === 'buttonSection' || (onPhone && isPicked && it.kind === 'text') ? 'visible' as const : 'hidden' as const}), zIndex: dragging || rowDrag ? 60 : typingIn(r, it) ? 8 : 2, pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && !onPhone && (it.kind === 'image' || it.kind === 'video' || (r as any).loose) ? 'grab' : undefined, touchAction: onPhone && !isPicked ? 'pan-x pan-y' : 'none', userSelect: onPhone && !typingIn(r, it) ? 'none' : undefined, WebkitUserSelect: onPhone && !typingIn(r, it) ? 'none' : undefined, WebkitTouchCallout: onPhone ? 'none' : undefined}}>
                       {face(r, it, sec)}
                       {onPhone && isPicked && !editing && !(drag?.moved && !dragging && !rowDrag) && <span data-pick style={{position: 'absolute', inset: it.kind === 'text' ? -8 : 0, boxSizing: 'border-box', border: `3px solid ${r.panel === 'dark' ? '#c3cde8' : NAVY}`, pointerEvents: 'none', zIndex: 3}} />}
                     </div>

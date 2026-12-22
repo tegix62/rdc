@@ -1803,6 +1803,29 @@
     margin-left: calc(50% + var(--wide-room, 100%) * (var(--line-x) - 0.5));
     margin-right: auto;
   }
+  /*
+    THE WORDS ON THE LINES (lib/layout/tops.ts puts the pieces there): lines are 24px, so a paragraph is a whole line
+    from the next one, a heading inside the words takes whole lines, and words beside a picture start 7px under its top,
+    which puts their first baseline (17px down in Gothic A1) on the line under it. The Pages tool draws the same (rows.ts).
+  */
+  :is(.page-sections, .work-band__inner) .media-row__text {
+    padding-top: 7px;
+  }
+  :is(.page-sections, .work-band__inner) :is(.work-section--text > div, .media-row__text) > * {
+    margin-block: 0;
+  }
+  :is(.page-sections, .work-band__inner) .work-section--text > :is(h1, h2) + div > :first-child {
+    margin-top: var(--space-2);
+  }
+  :is(.page-sections, .work-band__inner) :is(.work-section--text > div, .media-row__text) > * + * {
+    margin-top: 1.5rem;
+  }
+  :is(.page-sections, .work-band__inner) :is(.work-section--text > div, .media-row__text) > :is(h2, h3, h4) {
+    line-height: round(up, 1.2em, 1.5rem);
+  }
+  :is(.page-sections, .work-band__inner) :is(.work-section--text > div, .media-row__text) li {
+    margin-block: 0;
+  }
 }
 
 /*

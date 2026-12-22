@@ -10,7 +10,7 @@ import ContactForm from './ContactForm.astro';
 import WorkGrid from './WorkGrid.astro';
 import Mosaic from './Mosaic.astro';
 import { renderPortableText } from '../lib/portableText';
-import { TEXT_ITEM, hasText, textItemAspect } from '../lib/rowText';
+import { TEXT_ITEM, hasText, onlyText, textItemAspect } from '../lib/rowText';
 import { captionHtml, captionText } from '../lib/caption';
 import Video from './Video.astro';
 import { imageDimensions, hasAsset } from '../lib/image';
@@ -694,7 +694,7 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
         about cannot happen there. It is the aspect-driven row that is bounded
         by its own shapes, and only that one is worth saying anything about.
       */
-      const rowLayout = setting(section.rowLayout);
+      const rowLayout = onlyText(items) ? '' : setting(section.rowLayout);
       /*
         A panelled row is not trying to fill the measure - the panel does
         that, and the picture sitting inside at its own shape is the point.

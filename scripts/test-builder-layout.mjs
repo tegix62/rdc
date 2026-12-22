@@ -299,6 +299,10 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   check('moveLoose snaps to a column line by default', lat.starts.includes(snapped.x), String(snapped.x))
   check('moveLoose with free ignores the column lines (a whole unit)', !lat.starts.includes(free.x) && Number.isInteger(free.x), String(free.x))
 }
+{ /* words split from their picture (Shuffle) keep no box shaped for it, whatever the row was set to */
+  const words = (rowLayout) => L.pageRows([{_type: 'mediaRowSection', _key: 'w', rowLayout, items: [{_type: 'mediaTextItem', _key: 't', body: [{_type: 'block', children: [{text: 'A few words about the work.'}]}]}]}], 1512, {width: 1512, height: 900})[0]
+  check('a row of only words is as tall as its words', ['fit', 'fill', 'shape', undefined].every((l) => words(l).h === 24 + L.ROW_TEXT_TOP), ['fit', 'fill', 'shape'].map((l) => words(l).h).join())
+}
 { /* tops on the lines (src/lib/layout/tops.ts) */
   const pic = (y) => ({y, first: null}), words = (y, first = 17) => ({y, first})
   const off = (list, at) => list.map((p, i) => ((p.y + at[i] + (p.first ?? 0) - L.lineAt(list)) % 24 + 24) % 24)
@@ -308,7 +312,8 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   check('tops: only the gaps grow, each by under a line', at.every((s, i) => i === 0 || (s >= at[i - 1] && s - at[i - 1] < 24)))
   const level = [pic(48), pic(300), words(300), pic(777)]
   const lv = L.lineShifts(level)
-  check('tops: a picture and words side by side stay level, the picture on the line', lv[1] === lv[2] && off(level, lv)[1] === 0, JSON.stringify(lv))
+  check('tops: a picture and words side by side, the picture\'s edge on a line and the words\' first line on the next', off(level, lv).every((x) => x === 0) && level[2].y + lv[2] + 17 - (level[1].y + lv[1]) === 24, JSON.stringify(lv))
+  check('tops: words moved down beside a picture move nothing below', lv[3] >= lv[1] && lv[3] - lv[1] < 24, JSON.stringify(lv))
   check('tops: the order the pieces come in changes nothing', JSON.stringify(L.lineShifts([...page].reverse()).reverse()) === JSON.stringify(at))
   check('tops: a page already on the lines is left alone', L.lineShifts([pic(0), pic(240), pic(480.2)]).every((s) => s === 0) && L.lineShifts([]).length === 0)
 }

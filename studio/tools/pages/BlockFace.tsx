@@ -25,7 +25,7 @@ export function BlockFace({item, s = '1'}: {item: any; s?: string}) {
     const words = buttonWords(item.label)
     const line = item.outline === true || !words
     return (
-      <span data-button-face style={{display: 'inline-block', boxSizing: 'border-box', maxWidth: '100%', padding: `calc(10px * ${s}) calc(22px * ${s}) calc(7px * ${s})`, background: line ? '#fff' : NAVY, color: line ? NAVY : '#fff', border: `calc(2px * ${s}) ${words ? 'solid' : 'dashed'} ${NAVY}`, borderBottom: `calc(5px * ${s}) ${words ? 'solid' : 'dashed'} ${line ? NAVY : NAVY_DARK}`, font: `700 calc(16px * ${s}) / 1.5 "Inter Tight Variable", "Inter Tight", sans-serif`}}>{words || 'Button'}</span>
+      <span data-button-face style={{display: 'inline-block', boxSizing: 'border-box', whiteSpace: 'nowrap', padding: `calc(10px * ${s}) calc(22px * ${s}) calc(7px * ${s})`, background: line ? '#fff' : NAVY, color: line ? NAVY : '#fff', border: `calc(2px * ${s}) ${words ? 'solid' : 'dashed'} ${NAVY}`, borderBottom: `calc(5px * ${s}) ${words ? 'solid' : 'dashed'} ${line ? NAVY : NAVY_DARK}`, font: `700 calc(16px * ${s}) / 1.5 "Inter Tight Variable", "Inter Tight", sans-serif`}}>{words || 'Button'}</span>
     )
   }
   const e = parseEmbed(item.code)

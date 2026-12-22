@@ -394,6 +394,11 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     return [...document.querySelectorAll('[data-row]')].map((r) => { const t = r.querySelector('[data-item]') ?? r; const y = t.getBoundingClientRect().top - top - line; return {words: t.dataset.kind === 'text' && r.querySelectorAll('[data-item]').length === 1, off: ((y % 24) + 24) % 24} })
   })
   check('every picture and block starts on a line of the grid', offLine.filter((r) => !r.words).length >= 3 && offLine.filter((r) => !r.words).every((r) => r.off < 0.6 || r.off > 23.4), JSON.stringify(offLine))
+  const words = await page.evaluate(() => {
+    const g = document.querySelector('[data-baseline]'), top = g.getBoundingClientRect().top, line = parseFloat(g.style.backgroundPosition.split(' ')[1])
+    return [...document.querySelectorAll('[data-row] [data-para]')].filter((t) => t.textContent).map((t) => { const i = document.createElement('i'); i.style.cssText = 'display:inline-block;width:0;height:0'; t.prepend(i); const y = i.getBoundingClientRect().bottom - top - line; i.remove(); return {row: t.closest('[data-row]').dataset.row, size: getComputedStyle(t).font.slice(0, 20), off: +((((y % 24) + 24) % 24).toFixed(1))} })
+  })
+  check('words stand on the lines, beside a picture too, at the size of the site', words.length >= 2 && words.every((w) => /16px/.test(w.size) && (w.off <= 1 || w.off >= 23)), JSON.stringify(words))
   check('Grid is gone from the bar', (await page.locator('[data-grid-toggle]').count()) === 0)
   await page.locator('[data-grid-choice="tufte"]').click(); await settle()
   check('the lit grid clicked again hides the lines, and none is lit', (await page.locator('[data-grid-column]').count()) === 0 && (await page.locator('[data-baseline]').count()) === 0 && (await page.locator('[data-grid-choice][aria-pressed="true"]').count()) === 0)
@@ -1322,7 +1327,7 @@ for (const size of SIZES) {
   check(`${name}: the work is under its heading`, (await p.locator('[data-work-face]').innerText()).includes('Recent work'))
   if (!t.phone) {
     const sides = await p.evaluate(() => ['about-picture', 'about-words'].map((k) => document.querySelector(`[data-item="${k === 'about-picture' ? 'about-picture-1' : k}"]`).getBoundingClientRect()).map((r) => [Math.round(r.left), Math.round(r.right), Math.round(r.top)]))
-    check(`${name}: the words are beside the picture`, sides[1][0] > sides[0][1] && Math.abs(sides[0][2] - sides[1][2]) <= 1, JSON.stringify(sides))
+    check(`${name}: the words are beside the picture`, sides[1][0] > sides[0][1] && sides[1][2] >= sides[0][2] && sides[1][2] - sides[0][2] < 24 /* down to their line (tops.ts) */, JSON.stringify(sides))
     const tops = () => p.locator('[data-row]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)).join())
     const before = await tops()
     await p.locator('[data-para="heading"]').dblclick(); await t.wait()

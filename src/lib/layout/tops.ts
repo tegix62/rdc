@@ -2,7 +2,8 @@
   TOPS ON THE LINES. On a computer the pieces of a page start on the lines of its baseline grid (24px, the body text's
   line): a picture's top edge lands on a line, and so do the words of a text section. Pictures are as tall as their
   shape makes them, so without this what follows starts wherever the last one ended. Only the space between pieces
-  grows, by under a line each; columns, widths and pictures are as they were. Pieces that start level stay level.
+  grows, by under a line each; columns, widths and pictures are as they were. Pieces that start level stay together: beside a picture, words come
+  down the few pixels that put their first line on the next line under its top edge.
 
   The first piece of the page stays put and decides where the lines are. The Pages tool places its rows with the same
   arithmetic (`lineShifts`), and the site nudges its sections with `alignTops` (browser only, SectionsOrLayout.astro).
@@ -23,7 +24,10 @@ export function lineAt(pieces: Piece[]): number {
   return edgeOf(pieces.filter((p) => p.y - top <= LEVEL))
 }
 
-/** How far down each piece moves (in the order given): 0 for the first, never less than for a piece above it. */
+/* What is missing to a whole number of lines. */
+const short = (by: number): number => { const over = ((by % LINE) + LINE) % LINE; return over > 0.5 && over < LINE - 0.5 ? over : 0 }
+
+/** How far down each piece moves, in the order given; the first piece not at all. */
 export function lineShifts(pieces: Piece[]): number[] {
   const out = pieces.map(() => 0)
   const order = pieces.map((_, i) => i).sort((a, b) => pieces[a].y - pieces[b].y)
@@ -33,9 +37,8 @@ export function lineShifts(pieces: Piece[]): number[] {
     let j = i + 1
     while (j < order.length && pieces[order[j]].y - pieces[order[i]].y <= LEVEL) j++
     const level = order.slice(i, j)
-    const over = (((line - edgeOf(level.map((n) => pieces[n])) - shift) % LINE) + LINE) % LINE
-    if (over > 0.5 && over < LINE - 0.5) shift += over
-    for (const n of level) out[n] = shift
+    shift += short(line - edgeOf(level.map((n) => pieces[n])) - shift)
+    for (const n of level) out[n] = shift + short(line - pieces[n].y - (pieces[n].first ?? 0) - shift)
     i = j
   }
   return out

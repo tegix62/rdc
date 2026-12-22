@@ -72,6 +72,25 @@ check('no hole between one piece and the next', !bad.far, String(bad.far))
 check('a layout saves and reads back, with no picture in it', !bad.spec, String(bad.spec))
 check('Shuffle has many looks', ['mug', 'mixed'].every((n) => ['mobile', 'six', 'rail'].every((g) => looks[`${n} ${g}`] >= 20)), JSON.stringify(looks))
 
+/* players and videos: nothing stretched into a strip */
+{
+  const player = (style) => [p('a', 80), {_type: 'embed', _key: 'em', code: `<iframe style="border: 0; ${style}" src="https://bandcamp.com/EmbeddedPlayer/album=1"></iframe>`}, p('b', 80)]
+  const video = [p('a', 80), {_type: 'mediaRowSection', _key: 'v', items: [{_type: 'mediaVideo', _key: 'v1', url: 'https://vimeo.com/1'}]}, p('b', 80)]
+  let strip = 0, square = 0, shape = 0
+  for (const id of ['mobile', 'six', 'rail']) for (let seed = 1; seed <= 200; seed++) {
+    const at = (body) => { const {list} = place(readingLayout(body, LATTICES[id], seed), body); return [list.find((c) => !c.text), Math.max(...list.filter((c) => c.text).map((c) => c.w))] }
+    const [wide, words] = at(player('width: 100%; height: 120px;'))
+    if (wide.w > words) strip++
+    const [tall] = at(player('width: 350px; height: 470px;'))
+    if (tall.w * 1104 / 58 > 350 + 80 || tall.w * 1104 / 58 < 300) square++
+    const [v] = at(video)
+    if (Math.abs(v.w / v.h / (16 / 9) - 1) > 0.12) shape++
+  }
+  check('a player is never wider than the words', !strip, String(strip))
+  check('a player made for a width gets about that width', !square, String(square))
+  check('a video is 16:9', !shape, String(shape))
+}
+
 /* a picked box moves, the others keep their columns */
 let held = 0, moved = 0
 for (let seed = 1; seed <= 100; seed++) {

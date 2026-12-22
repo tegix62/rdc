@@ -70,6 +70,13 @@ const narrowest = (item: any): number => {
   return item._type === 'mediaRowSection' && item.edgeToEdge !== true ? Math.min(40, 12 * Math.max(1, item.items?.length ?? 1)) : 40
 }
 
+/** The width a pasted player was made for, in px (its iframe's own), or null when it says none: the site stretches a player to its box. */
+const playerWidth = (code: unknown): number | null => {
+  const tag = /<iframe\b[^>]*>/i.exec(typeof code === 'string' ? code : '')?.[0] ?? ''
+  const m = /[\s;"']width\s*:\s*(\d+)px/i.exec(tag) ?? /\swidth\s*=\s*["']?(\d+)(?![\d%])/i.exec(tag)
+  return m ? Number(m[1]) : null
+}
+
 /**
  * The post on this grid. With `from` (a layout this made), boxes in `picked` get a new place and every other box keeps
  * its columns; with nothing picked and `from` on another grid, each box goes to the nearest columns of this one.
@@ -107,9 +114,12 @@ export function readingLayout(body: unknown, lat: Lattice, seed: number, from?: 
   pieces.forEach((p, i) => {
     if (p.text) return
     const min = narrowest(p.items[0]) * scale
+    /* a player is never stretched: about the width it was made for, and never wider than the words */
+    const made = p.items[0]._type === 'embed' ? playerWidth(p.items[0].code) : null
+    const max = p.items[0]._type !== 'embed' ? W : Math.max(min + 2, Math.min(column.w, made ? made / unit + 4 : column.w))
     const sides = [i - 1, i + 1].filter((t) => pieces[t]?.text).map((t) => {
       const s = at[t]!
-      const free = spans.filter((c) => c.w >= min && apart(c, s) && (t < i ? c.x > s.x : c.x < s.x))
+      const free = spans.filter((c) => c.w >= min && c.w <= max && apart(c, s) && (t < i ? c.x > s.x : c.x < s.x))
       return {t, free: free.filter((c) => tall(i, c) <= tall(t, s) + 2)}
     }).filter((s) => s.free.length)
     const b = was[i]
@@ -120,7 +130,7 @@ export function readingLayout(body: unknown, lat: Lattice, seed: number, from?: 
         if (side && apart(b, at[side.t]!)) beside.set(i, side.t)
         return
       }
-      at[i] = nearest(side ? side.free : spans.filter((s) => s.w >= min), b)
+      at[i] = nearest(side ? side.free : spans.filter((s) => s.w >= min && s.w <= max), b)
       if (side) beside.set(i, side.t)
       return
     }
@@ -133,7 +143,7 @@ export function readingLayout(body: unknown, lat: Lattice, seed: number, from?: 
     }
     /* on its own line it shares an edge with the words, or runs the whole width */
     const by = at[i - 1] && pieces[i - 1]?.text ? at[i - 1]! : pieces[i + 1]?.text ? at[i + 1]! : column
-    const wide = spans.filter((s) => s.w >= Math.max(min, 18 * scale))
+    const wide = spans.filter((s) => s.w >= Math.min(max, Math.max(min, 18 * scale)) && s.w <= max)
     const fits = wide.filter((s) => tall(i, s) <= TALLEST * scale)
     const lined = fits.filter((s) => s.x === by.x || s.x + s.w === by.x + by.w || s.w === W)
     at[i] = p.items[0].edgeToEdge === true ? {x: 0, w: W} : lined.length ? one(lined) : fits.length ? one(fits) : wide.reduce((a, s) => (tall(i, s) < tall(i, a) ? s : a))

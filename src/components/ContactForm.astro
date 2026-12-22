@@ -12,10 +12,11 @@ import ContactFormScript from './ContactFormScript.astro';
 
 interface Props {
   class?: string;
+  style?: string;
   /* false: the page places ContactFormScript itself. */
   script?: boolean;
 }
-const { class: wrapper, script = true } = Astro.props;
+const { class: wrapper, style, script = true } = Astro.props;
 
 const form = await getContactForm();
 
@@ -34,7 +35,7 @@ const form = await getContactForm();
 const TURNSTILE_SITE_KEY = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string | undefined;
 ---
 
-<div class={wrapper}>
+<div class={wrapper} style={style}>
   <slot />
 
   {/*

@@ -1789,6 +1789,7 @@
   }
   .work-section--text.on-lines,
   .work-section__words.on-lines,
+  .work-section--contact.on-lines,
   .work-section--button.on-lines,
   .work-section--embed.on-lines {
     width: min(42rem, var(--wide-room, 100%) * var(--line-w));

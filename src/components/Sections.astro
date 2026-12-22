@@ -609,7 +609,7 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
       ) : null;
     }
     case 'contactFormSection':
-      return <ContactForm class="work-section work-section--contact" />;
+      return <ContactForm class={['work-section work-section--contact', lines && 'on-lines'].filter(Boolean).join(' ')} style={lineStyle(section)} />;
     case 'embed': {
       const code = stripStega(section.code);
       const player = parseEmbed(code);

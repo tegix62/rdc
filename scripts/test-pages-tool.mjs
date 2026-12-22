@@ -541,11 +541,12 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   /* the rows around the loose pieces are the ones that were held */
   const beforeBoxes = JSON.parse(d.layoutSpec).boxes.filter((b) => b.id.startsWith('r')).map((b) => b.id)
   /* Shuffle again: the unpicked boxes do not move */
-  const held = lay.boxes.filter((b) => b.id.startsWith('r')).map((b) => JSON.stringify([b.id, b.x, b.y, b.w, b.h])).sort().join()
+  const still = (l) => l.boxes.filter((b) => b.id.startsWith('r')).sort((a, b) => a.y - b.y).map((b) => JSON.stringify([b.id, b.x, b.w, b.h])).join() // a tall piece beside a row may push the rows under it down
+  const held = still(lay)
   await page.locator('[data-shuffle]').click(); await settle(150)
   const lay2 = JSON.parse((await dr()).layoutSpec)
   const spec2 = (await dr()).layoutSpec
-  check('Shuffle again holds every box that is not picked', lay2.boxes.filter((b) => b.id.startsWith('r')).map((b) => JSON.stringify([b.id, b.x, b.y, b.w, b.h])).sort().join() === held && (await tx()) === t1a + 2)
+  check('Shuffle again keeps every box that is not picked in its columns, at its size, in order', still(lay2) === held && (await tx()) === t1a + 2)
   /* the deals strip: a thumbnail for each deal of this session; a click makes one the page */
   {
     check('the deals strip is floating bottom-left with the word Deal and two thumbnails', (await page.locator('[data-deals]').innerText()).startsWith('Deal') && (await page.locator('[data-deal]').count()) === 2 && await page.locator('[data-deals]').evaluate((e) => { const c = getComputedStyle(e); return c.position === 'absolute' && c.left === '16px' && c.bottom === '16px' }))

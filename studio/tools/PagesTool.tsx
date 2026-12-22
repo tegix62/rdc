@@ -234,7 +234,6 @@ function PagesTool() {
         </div>
         {doc && !isPost && (sections.length > 0 || !!doc.layoutSpec) && <DealsStrip bar rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
         <PhoneTools picked={picked} slotRef={setSlot}>
-          {isPost && tool('Deal', false, () => postCtl.current?.deal(), {'data-deal-all': '', ...(post.hasContent ? {} : {disabled: ''})}, true)}
           {tool('Shuffle', false, () => (isPost ? postCtl.current?.shuffle() : shuffle()), {'data-shuffle': ''}, true)}
           {(['gerstner', 'six', 'tufte'] as GridId[]).map((g) => tool(g[0].toUpperCase() + g.slice(1), gridOn && grid === g, () => pickGrid(g), {'data-grid-choice': g}))}
           {tool('Free', free, () => setFree(!free), {'data-free': ''})}
@@ -259,7 +258,6 @@ function PagesTool() {
           <>
             <Bar grid={grid} onGrid={pickGrid} gridOn={gridOn} free={free} setFree={setFree} zoom={zoom} setZoom={setZoom} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo}
               middle={<>
-                {isPost && <button type="button" data-deal-all disabled={!post.hasContent} style={post.hasContent ? {...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700} : btnStyle(false, true)} onClick={() => postCtl.current?.deal()}>Deal</button>}
                 <button type="button" data-shuffle style={{...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700}} onClick={() => (isPost ? postCtl.current?.shuffle() : shuffle())}>Shuffle</button>
               </>}
               right={publishButton()} />

@@ -1,0 +1,113 @@
+/*
+  A post in reading order (src/lib/layout/readingLayout.ts): on every grid, over many shuffles, the words are never two
+  side by side, everything is met in the order it was written, pictures keep their shapes and stay with their words.
+  Usage: node scripts/test-reading-layout.mjs
+*/
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {build} from 'esbuild'
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+const outfile = path.join(root, 'node_modules', '.cache', 'reading-layout.mjs')
+await build({stdin: {contents: "export * from './src/lib/layout/readingLayout'; export * from './src/lib/layout/postFlow'; export * from './src/lib/layout/spec'; export {LATTICES} from './src/lib/layout/lattices'", resolveDir: root, loader: 'ts'}, outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
+const {readingLayout, readingPieces, postCells, inReadingOrder, headerInGrid, withHeader, serializeLayout, parseLayout, LATTICES} = await import(outfile)
+let failures = 0
+const check = (name, ok, detail = '') => { if (!ok) failures++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`) }
+
+const p = (k, n, style = 'normal') => ({_type: 'block', _key: k, style, children: [{_type: 'span', text: Array(n).fill('words').join(' ')}]})
+const pic = (k, w, h) => ({_type: 'image', _key: k, asset: {_ref: `image-${k}-${w}x${h}-jpg`}})
+const row = (k, shapes) => ({_type: 'mediaRowSection', _key: k, items: shapes.map(([w, h], i) => ({_type: 'mediaImage', _key: `${k}${i}`, image: {asset: {_ref: `image-${k}${i}-${w}x${h}-jpg`}}}))})
+/* the shape of the post Chris tried: an embed first, blank paragraphs all through it, two rows, blanks at the end */
+const mug = [
+  {_type: 'embed', _key: 'em', code: 'https://bandcamp.com/EmbeddedPlayer/album=1'}, p('a', 65), p('e1', 0), p('e2', 0), p('b', 40), p('e3', 0), p('c', 75), p('e4', 0), p('d', 45), p('e5', 0), p('f', 16), p('g', 70), p('e6', 0),
+  row('r1', []), row('r2', [[800, 1000], [800, 1000], [800, 1000]]), p('e7', 0), p('h', 28), p('e8', 0), p('i', 8), p('e9', 0), p('j', 60), p('k', 35), p('e10', 0), p('e11', 0),
+]
+const mixed = [p('h1', 3, 'h2'), p('a', 60), pic('wide', 1600, 900), p('b', 90), pic('tall', 600, 900), pic('sq', 800, 800), p('c', 20), row('two', [[1200, 800], [800, 1200]]), p('h2', 3, 'h2'), {_type: 'boxBreak', _key: 'bb'}, p('d', 120), {...row('edge', [[1600, 900]]), edgeToEdge: true}, p('e', 30)]
+const posts = {mug, mixed, words: [p('a', 300)], picture: [pic('one', 800, 600)]}
+
+const place = (layout, body) => {
+  const {cells, rest} = postCells(layout, body)
+  return {rest, list: cells.map((c) => {
+    const [x, w, y, h] = /grid-column:(\d+)\/span (\d+);grid-row:(\d+)\/span (\d+)/.exec(c.style).slice(1).map(Number)
+    return {x, w, y, h, first: c.piece.items[0], items: c.piece.items, text: c.piece.items[0]._type === 'block', box: layout.boxes[c.index]}
+  })}
+}
+const level = (a, b) => a.y < b.y + b.h && b.y < a.y + a.h
+const crosses = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w
+const shapeOf = (i) => { const m = /-(\d+)x(\d+)-/.exec(i.asset._ref); return m[1] / m[2] }
+
+const bad = {side: 0, over: 0, order: 0, lost: 0, shape: 0, thin: 0, far: 0, size: 0, spec: 0, wide: 0}
+const looks = {}
+for (const [name, body] of Object.entries(posts)) for (const id of ['mobile', 'six', 'rail']) {
+  const seen = new Set()
+  for (let seed = 1; seed <= 200; seed++) {
+    const layout = readingLayout(body, LATTICES[id], seed)
+    seen.add(JSON.stringify(layout.boxes.map((b) => [b.x, b.w])))
+    const {list, rest} = place(layout, body)
+    if (list.some((a, i) => list.some((b, j) => i < j && a.text && b.text && level(a, b)))) bad.side++
+    if (list.some((a, i) => list.some((b, j) => i < j && level(a, b) && crosses(a, b)))) bad.over++
+    if (list.some((a) => a.x < 1 || a.x + a.w > 59)) bad.wide++
+    /* the cells come in the order a phone stacks them, and the order they are read in */
+    if (list.flatMap((c) => c.items.map((i) => i._key)).join() !== readingPieces(body).flatMap((q) => q.items.map((i) => i._key)).join()) bad.order++
+    if (rest.length || list.length !== layout.boxes.length) bad.lost++
+    for (const c of list) {
+      if (c.first._type === 'image' && Math.abs(c.w / c.h / shapeOf(c.first) - 1) > 0.08) bad.shape++
+      if (c.first._type === 'mediaRowSection' && c.first.items.length && c.w / c.first.items.length < 11) bad.thin++
+      if (c.text && (c.w < 26 || c.w > 40)) bad.size++
+    }
+    /* what was written next to it is next to it: no more than a gap away */
+    list.forEach((c, i) => { const prev = list[i - 1]; if (prev && !level(prev, c) && c.y - Math.max(...list.slice(0, i).map((q) => q.y + q.h)) > 4) bad.far++ })
+    try { const back = parseLayout(serializeLayout(layout)); if (JSON.stringify(back.boxes) !== JSON.stringify(layout.boxes)) bad.spec++ } catch { bad.spec++ }
+  }
+  looks[`${name} ${id}`] = seen.size
+}
+check('two pieces of text are never side by side', !bad.side, String(bad.side))
+check('nothing overlaps, nothing leaves the page', !bad.over && !bad.wide, `${bad.over} ${bad.wide}`)
+check('everything is met in the order it was written, on a computer and stacked on a phone', !bad.order, String(bad.order))
+check('nothing is left out', !bad.lost, String(bad.lost))
+check('a picture keeps its shape', !bad.shape, String(bad.shape))
+check('no picture in a row is a ribbon', !bad.thin, String(bad.thin))
+check('text is a width that reads', !bad.size, String(bad.size))
+check('no hole between one piece and the next', !bad.far, String(bad.far))
+check('a layout saves and reads back, with no picture in it', !bad.spec, String(bad.spec))
+check('Shuffle has many looks', ['mug', 'mixed'].every((n) => ['mobile', 'six', 'rail'].every((g) => looks[`${n} ${g}`] >= 20)), JSON.stringify(looks))
+
+/* a picked box moves, the others keep their columns */
+let held = 0, moved = 0
+for (let seed = 1; seed <= 100; seed++) {
+  const was = readingLayout(mixed, LATTICES.six, seed)
+  const id = was.boxes[seed % was.boxes.length].id
+  const now = readingLayout(mixed, LATTICES.six, seed + 999, was, new Set([id]))
+  const by = (l, i) => { const b = l.boxes.find((q) => q.id === i); return [b.x, b.w, b.h].join() }
+  if (was.boxes.every((b) => b.id === id || by(was, b.id) === by(now, b.id))) held++
+  if (by(was, id) !== by(now, id)) moved++
+}
+check('Shuffle on a picked box keeps the columns of every other', held === 100, String(held))
+check('and the picked box usually moves', moved > 60, String(moved))
+
+/* another grid keeps the arrangement */
+let kept = 0, total = 0
+for (let seed = 1; seed <= 100; seed++) {
+  const was = readingLayout(mixed, LATTICES.six, seed)
+  for (const g of ['mobile', 'rail']) {
+    const now = readingLayout(mixed, LATTICES[g], 5, was)
+    for (const b of was.boxes) { const c = now.boxes.find((q) => q.id === b.id); total++; if (c && Math.abs(c.x - b.x) + Math.abs(c.x + c.w - b.x - b.w) <= 16) kept++ }
+  }
+}
+check('another grid moves each box only to its nearest columns', kept / total > 0.9, `${kept}/${total}`)
+
+/* writing goes on: a new paragraph joins the one before it, and a header image is the first picture */
+{
+  const l = readingLayout(mixed, LATTICES.six, 3)
+  const longer = mixed.flatMap((i) => (i._key === 'b' ? [i, p('new', 12)] : [i]))
+  const {list, rest} = place(l, longer)
+  check('a paragraph written later goes with the one before it', !rest.length && list.some((c) => c.items.map((i) => i._key).join() === 'b,new'))
+  const head = {asset: {_ref: 'image-head-1200x800-jpg'}}
+  const body = withHeader(mixed, head, 'Title')
+  const h = readingLayout(body, LATTICES.six, 3)
+  check('the header image is in the layout, first', headerInGrid(h, mixed, head) && place(h, body).list[0].first._key === 'header')
+  check('a post past 200 paragraphs still saves', (() => { const long = Array.from({length: 260}, (_, i) => p(`q${i}`, 5)); try { parseLayout(serializeLayout(readingLayout(long, LATTICES.six, 1))); return true } catch { return false } })())
+  check('an empty post is an empty layout', readingLayout([], LATTICES.six, 1).boxes.length === 0 && !inReadingOrder(readingLayout([], LATTICES.six, 1)))
+}
+console.log(failures ? `${failures} FAILED` : 'all passed')
+process.exit(failures ? 1 : 0)

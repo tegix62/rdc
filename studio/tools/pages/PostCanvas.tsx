@@ -4,8 +4,9 @@
   behind it. A post with no layout is drawn as the site draws it, one running column (stackLayout); looking writes
   nothing. Moved here from the Layout view in Structure, which this tool replaces.
 
-  Pick: click a box, shift-click for more. Deal deals the whole post (three deals in the strip); Shuffle deals only
-  the picked boxes again and holds the rest (dealCandidates with `picked`), or every box when none is picked. Drag a box to move it, an edge or corner to
+  Pick: click a box, shift-click for more. Shuffle lays the post out again in reading order (readingLayout.ts): only
+  the picked boxes get a new place, or every box when none is picked. A grid keeps the layout and moves each box to
+  that grid's nearest columns. Drag a box to move it, an edge or corner to
   resize it, snapped to the grid (src/lib/layout/edit.ts); drag from inside a picture to put it on another picture. Every
   change is one patch to the draft's layoutSpec, made through `write`, so Undo takes it back in one step. Words are not
   typed here: Edit opens the post's form in Structure at that paragraph.
@@ -15,7 +16,7 @@ import type {CSSProperties, MutableRefObject} from 'react'
 import {useClient} from 'sanity'
 import {fitPostBaselines} from '../../../src/lib/layout/postBaseline'
 import {setSpots, gridSpots} from '../../../src/lib/layout/postSet'
-import {LAYOUT_PX, LAYOUT_TEXT_PX, parsePostLayout, pictureFit, pinTakes, placedBoxes, postCells, withHeader} from '../../../src/lib/layout/postFlow'
+import {LAYOUT_PX, LAYOUT_TEXT_PX, hasWords, inReadingOrder, parsePostLayout, pictureFit, pinTakes, placedBoxes, postCells, withHeader} from '../../../src/lib/layout/postFlow'
 import type {Cell, Piece} from '../../../src/lib/layout/postFlow'
 import {moveBox, resizeBox, resizeCorner} from '../../../src/lib/layout/edit'
 import type {Corner, Edge} from '../../../src/lib/layout/edit'
@@ -25,8 +26,11 @@ import {GREY, INK, typeStyles} from '../../../src/lib/layout/render'
 import {LATTICES} from '../../../src/lib/layout/lattices'
 import {postInventory} from '../../../src/lib/layout/postInventory'
 import {blankLayout, stackLayout} from '../../../src/lib/layout/pageBody'
-import {dealCandidates, heldBoxes} from '../../lib/postDeal'
-import {startCounts, textCharsPerBox} from '../../lib/dealDefaults'
+import {ADD_CHOICES} from '../../../src/lib/blocks'
+import {readingLayout} from '../../../src/lib/layout/readingLayout'
+import {embedHtml, parseEmbed} from '../../../src/lib/embed'
+import {itemAspect, itemKind, plainText} from '../../../src/lib/builder/rows'
+import {aspectNumber, cellAspect, hasSlots} from '../../../src/lib/slotShape'
 import {layoutLattice} from '../../lib/layoutsModel'
 import {measureFromDom} from '../../lib/measureDom'
 import {addBoxAt, bakeView, deleteBox, ensureIds, pinItem, pinsKeepTaking, unpinItem} from '../../lib/postLayoutOps'
@@ -140,7 +144,7 @@ function Words({items, cellIndex}: {items: any[]; opening: boolean; cellIndex?: 
             onBlur={typing ? (e) => { edit!.commit(b._key, e.currentTarget.textContent ?? ''); edit!.setEditing(null) } : undefined}
             onKeyDown={typing ? (e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } else if (e.key === 'Escape') { e.currentTarget.textContent = text; e.currentTarget.blur() } } : undefined}
             style={{...style, ...(typing ? {userSelect: 'text', cursor: 'text', outline: `2px solid ${INK}`, outlineOffset: 2} : {})}}
-          >{b.listItem ? '– ' : ''}{text || (edit && !typing ? <span style={{borderBottom: `1px solid ${INK}`}}>Type here</span> : '')}</p>
+          >{b.listItem ? '– ' : ''}{text || (edit && !typing && i === 0 && !items.some(hasWords) ? <span style={{borderBottom: `1px solid ${INK}`}}>Type here</span> : '')}</p>
         )
       })}
     </div>
@@ -174,14 +178,30 @@ function SetTiles({piece, set, src}: {piece: Piece; set: NonNullable<Cell['set']
 function Block({item, src}: {item: any; src: (i: any) => string | null}) {
   const frame: CSSProperties = {position: 'relative', height: '100%', boxSizing: 'border-box', padding: 8, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', justifyContent: 'center', background: GREY_FILL}
   if (item._type === 'mediaRowSection') {
-    const parts: any[] = Array.isArray(item.items) ? item.items : []
-    const pics = parts.filter((x) => x?._type === 'mediaImage' && src(x.image))
-    if (pics.length) {
-      return <div data-block-pictures style={{display: 'flex', gap: 4, height: '100%'}}>{pics.map((x) => <img key={x._key} src={src(x.image)!} alt="" style={{flex: `${1} 1 0`, minWidth: 0, height: '100%', objectFit: 'cover', display: 'block'}} />)}</div>
+    /* the row's pictures at the shapes the site gives them (pageRows): their own, or the row's one shape in equal slots */
+    const parts: any[] = (Array.isArray(item.items) ? item.items : []).filter((x: any) => x && typeof x._type === 'string')
+    const fileOf = (x: any) => src(itemKind(x) === 'video' ? x.videoPoster : x.image)
+    if (parts.some((x) => fileOf(x) || itemKind(x) !== 'image')) {
+      const slot = hasSlots(item) ? aspectNumber(cellAspect(item, parts)) : null
+      return (
+        <div data-block-pictures style={{display: 'flex', gap: 8}}>
+          {parts.map((x, i) => {
+            const a = slot ?? itemAspect(x) ?? 1
+            const file = fileOf(x)
+            const shape: CSSProperties = {flex: `${a} 1 0`, minWidth: 0, aspectRatio: String(a), boxSizing: 'border-box'}
+            if (file) return <img key={x._key ?? i} src={file} alt="" style={{...shape, objectFit: item.rowLayout === 'fit' ? 'contain' : 'cover', display: 'block'}} />
+            if (itemKind(x) === 'text') return <div key={x._key ?? i} style={{...shape, aspectRatio: undefined}}>{plainText(x.body)}</div>
+            return <div key={x._key ?? i} style={{...shape, background: GREY_FILL, font: '12px/18px sans-serif', padding: 8}}>{itemKind(x) === 'video' ? 'Video' : ''}</div>
+          })}
+        </div>
+      )
     }
-    const first = parts.find((x) => x?._type === 'mediaImage' || x?._type === 'mediaVideo')
-    if (first?._type === 'mediaImage') return <div style={boxLabel}>Image</div>
-    if (first?._type === 'mediaVideo') return <div style={boxLabel}>video{typeof first.url === 'string' ? ` ${first.url}` : ''}</div>
+    return <div data-block-empty style={{...frame, alignItems: 'center', minHeight: 96}}><Plus /></div>
+  }
+  if (item._type === 'embed') {
+    /* the player itself, as the site draws it; it is not played here, so a click picks its box */
+    const e = parseEmbed(item.code)
+    if (e) return <div data-embed style={{pointerEvents: 'none', overflow: 'hidden'}} dangerouslySetInnerHTML={{__html: embedHtml(e).replace('<figure ', '<figure style="margin:0" ').replace('style="height', 'style="display:block;width:100%;border:0;height')}} />
   }
   if (item._type === 'gridSection') {
     const tiles: any[] = (Array.isArray(item.tiles) ? item.tiles : []).filter((t: any) => src(t?.image))
@@ -192,14 +212,16 @@ function Block({item, src}: {item: any; src: (i: any) => string | null}) {
       </div>
     )
   }
-  return <div style={boxLabel}>{item._type ?? 'block'}</div>
+  return <div style={boxLabel}>{ADD_CHOICES.find((b) => b.type === item._type)?.label ?? (item._type === 'embed' ? 'Embed' : 'Block')}</div>
 }
 
 
 /* The one picture a box holds (an image in the text, or a media row of one, which is what Place here makes), if it holds one. */
+const NEW_ITEM = '+' // a row with nothing in it: the picture picked becomes its first
 const pictureIn = (i: any): {key: string; item?: string; asset?: unknown} | null => {
   if (typeof i?._key !== 'string') return null
   if (i._type === 'image') return {key: i._key, asset: i.asset}
+  if (i._type === 'mediaRowSection' && !i.items?.length) return {key: i._key, item: NEW_ITEM}
   const only = i._type === 'mediaRowSection' && i.items?.length === 1 ? i.items[0] : null
   return only?._type === 'mediaImage' ? {key: i._key, item: only._key, asset: only.image?.asset} : null
 }
@@ -234,7 +256,7 @@ function Wireframe({layout, selected, w}: {layout: Layout; selected: number | nu
 
 
 export interface PostState {hasContent: boolean; picked: number}
-export interface PostCtl {deal: () => void; shuffle: () => void; regrid: (g: GridId) => void}
+export interface PostCtl {shuffle: () => void; regrid: (g: GridId) => void}
 
 export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, projectId, dataset, ctlRef, onState, onEdit, onTitle, phone, zoomedIn, slot}: {
   doc: any
@@ -264,7 +286,6 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   /* the post with no layout, one running column: the strip's first thumbnail */
   const column = useMemo(() => (hasContent ? stackLayout(dealBody, gridId) : blankLayout(gridId)), [hasContent, dealBody, gridId])
   const body = useMemo(() => withHeader(content, headerImage, doc.title, layout), [content, headerImage, doc.title, layout])
-  const holds = heldBoxes(saved, dealBody).length > 0
 
   /* how wide the area is, and the page in it (the width a case study has) */
   const scroller = useRef<HTMLDivElement>(null)
@@ -351,34 +372,6 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     if (next) write({layoutSpec: serializeLayout(dealt || !next.forPost ? next : {...next, forPost: undefined})}, {layoutSpec: spec})
     else write({layoutSpec: undefined}, {layoutSpec: spec})
   }
-  const dealOn = (id: string, count: number): Layout[] => {
-    const lat = holds && saved ? layoutLattice(saved) : LATTICES[id] ?? LATTICES.six
-    const counts = startCounts(dealBody)
-    const m = measureFromDom(lat.unitPx, typeStyles('site'), {textChars: textCharsPerBox(dealBody, counts.inventory.text, counts.amount)})
-    try {
-      const cands = dealCandidates(saved, dealBody, lat, m, Math.floor(Math.random() * 1e9), {inventory: counts.inventory, amount: counts.amount, loose: 0})
-      const good = cands.filter((c) => c.fits)
-      return (good.length ? good : cands).slice(0, count).map((c) => closeHoles(ensureIds(c.layout)))
-    } finally {
-      ;(m as typeof m & {dispose?: () => void}).dispose?.()
-    }
-  }
-  const dealAll = () => {
-    if (!hasContent) return
-    const three = dealOn(saved?.latticeId ?? gridId, 3)
-    if (!three.length) return
-    setDeals(three); setPicked([])
-    save(three[0], true)
-  }
-  /* The tallest band of the page that no box covers, across its whole width, in units. A layout the dealer draws has only its gaps. */
-  const tallestHole = (l: Layout): number => {
-    const boxes = l.boxes.filter((b) => b.kind !== 'head').sort((a, b) => a.y - b.y)
-    let reach = boxes.length ? boxes[0].y : 0
-    let hole = 0
-    for (const b of boxes) { hole = Math.max(hole, b.y - reach); reach = Math.max(reach, b.y + b.h) }
-    return hole
-  }
-  const MAX_GAP = 4
   /* A band of the page no box covers, across its whole width, is closed up: everything below it moves up, leaving the layout's own gap. */
   const closeHoles = (l: Layout): Layout => {
     const GAP = 2
@@ -402,54 +395,25 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     }
     return boxes === l.boxes ? l : {...l, boxes, heightUnits: Math.max(l.headerUnits, ...boxes.map((b) => b.y + b.h)) + 2}
   }
-  /* A dealt box goes up into any free space above it (the band its old place left), at the nearest edge of another box; boxes held are never moved. */
-  const settleUp = (l: Layout, ids: string[]): Layout => {
-    let boxes = l.boxes
-    const hit = (a: Layout['boxes'][number], b: Layout['boxes'][number]) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
-    for (const id of boxes.filter((b) => b.id && ids.includes(b.id)).sort((a, b) => a.y - b.y).map((b) => b.id)) {
-      const me = boxes.find((b) => b.id === id)!
-      const others = boxes.filter((b) => b !== me)
-      const ys = [...new Set([l.headerUnits, ...others.map((o) => o.y + o.h + 2), ...others.map((o) => o.y)])].filter((y) => y >= l.headerUnits && y < me.y).sort((a, b) => a - b)
-      const y = ys.find((c) => !others.some((o) => hit({...me, y: c}, o)))
-      if (y !== undefined) boxes = boxes.map((b) => (b === me ? {...b, y} : b))
-    }
-    return {...l, boxes, heightUnits: Math.max(l.headerUnits, ...boxes.map((b) => b.y + b.h)) + 2}
+  const current = deals.findIndex((d) => !!layout && d.latticeId === layout.latticeId && JSON.stringify(d.boxes) === JSON.stringify(layout.boxes))
+  /* a new layout goes on the page and into the strip */
+  const take = (next: Layout) => {
+    setDeals((d) => [...(d.length ? d : saved ? [saved] : []), next])
+    save(next, true)
   }
-  /* Deals again (a new seed each round) until one fits with no band left empty; failing that, the one with the smallest hole. */
-  const dealWithoutHoles = (deal: (seed: number) => {layout: Layout; fits: boolean}[], allowed = MAX_GAP, ids: string[] = []): Layout | null => {
-    let best: {layout: Layout; hole: number; fits: boolean} | null = null
-    for (let round = 0; round < 24; round++) {
-      for (const raw of deal(Math.floor(Math.random() * 1e9))) {
-        const c = {...raw, layout: ids.length ? settleUp(raw.layout, ids) : raw.layout}
-        const hole = tallestHole(c.layout)
-        if (c.fits && hole <= allowed) return c.layout
-        if (!best || (c.fits && !best.fits) || (c.fits === best.fits && hole < best.hole)) best = {layout: c.layout, hole, fits: c.fits}
-      }
-    }
-    return best?.layout ?? null
-  }
-  /* Shuffle deals the picked boxes again; with nothing picked, every box */
+  /* Shuffle gives the picked boxes a new place; with nothing picked, or on a layout not in reading order yet, every box */
   const shuffle = () => {
     if (!layout || !hasContent) return
-    const chosen = picked.length ? picked : layout.boxes.map((_, i) => i)
-    const base = ensureIds(bakeView(layout))
-    const ids = chosen.flatMap((i) => (base.boxes[i]?.id ? [base.boxes[i].id as string] : []))
-    if (!ids.length) return
-    const lat = layoutLattice(base)
-    const counts = startCounts(dealBody)
-    const m = measureFromDom(lat.unitPx, typeStyles('site'), {textChars: textCharsPerBox(dealBody, counts.inventory.text, counts.amount)})
+    const base = inReadingOrder(saved) ? bakeView(saved!) : null
+    const ids = new Set(picked.flatMap((i) => (base?.boxes[i]?.id ? [base.boxes[i].id as string] : [])))
+    const now = JSON.stringify(layout.boxes)
     let next: Layout | null = null
-    try {
-      next = dealWithoutHoles((seed) => dealCandidates(base, dealBody, lat, m, seed, {inventory: counts.inventory, amount: counts.amount, loose: 0, picked: ids}), Math.max(MAX_GAP, tallestHole(base)), ids)
-    } finally {
-      ;(m as typeof m & {dispose?: () => void}).dispose?.()
+    for (let n = 0; n < 12; n++) { // never the layout it already has, when there is another
+      next = readingLayout(dealBody, layoutLattice(layout), Math.floor(Math.random() * 1e9), ids.size ? base : null, ids)
+      if (JSON.stringify(next.boxes) !== now) break
     }
-    if (!next) return
-    const keys = (model?.cells ?? []).filter((c) => picked.includes(c.index)).flatMap((c) => c.piece.items.map((i: any) => String(i?._key)))
-    const ready = closeHoles(ensureIds(next))
-    setDeals((d) => [...(d.length ? d : saved ? [saved] : []), ready])
-    if (picked.length) setFollow({keys, from: spec})
-    save(ready, true)
+    if (picked.length) setFollow({keys: (model?.cells ?? []).filter((c) => picked.includes(c.index)).flatMap((c) => c.piece.items.map((i: any) => String(i?._key))), from: spec})
+    take(next!)
   }
   /* the picks stay on the same pieces after a deal, so Shuffle can be pressed again */
   useEffect(() => {
@@ -459,11 +423,14 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     setFollow(null)
   }, [model, follow, spec])
   const regrid = (g: GridId) => {
-    if (!saved || holds || !hasContent) return // before a layout is saved the grid only changes how the page is drawn
-    const one = dealOn(LATTICE_OF[g], 1)
-    if (one[0]) { setDeals([one[0]]); setPicked([]); save(one[0], true) }
+    if (!saved || !hasContent || saved.latticeId === LATTICE_OF[g]) return // before a layout is saved the grid only changes how the page is drawn
+    setPicked([])
+    const next = readingLayout(dealBody, LATTICES[LATTICE_OF[g]], Math.floor(Math.random() * 1e9), bakeView(saved))
+    if (current < 0) { take(next); return }
+    setDeals((d) => d.map((l, i) => (i === current ? next : l))) // the same layout on another grid: its thumbnail stays where it is
+    save(next, true)
   }
-  ctlRef.current = {deal: dealAll, shuffle, regrid}
+  ctlRef.current = {shuffle, regrid}
   useEffect(() => { onState({hasContent, picked: picked.length}) }, [hasContent, picked.length])
 
   const remove = () => {
@@ -510,6 +477,11 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     setPicked((p) => (p.includes(c.index) ? p.filter((x) => x !== c.index) : [...p, c.index]))
   }
   const changeImage = (assetId: string, key: string, itemKey?: string) => {
+    if (itemKey === NEW_ITEM) {
+      const item = {_type: 'mediaImage', _key: `${key}i`, image: {_type: 'image', asset: {_type: 'reference', _ref: assetId}}}
+      write({body: list.map((i: any) => (i?._key === key ? {...i, items: [item]} : i))}, {body: list})
+      return
+    }
     if (itemKey) { const next = setImage(list, key, itemKey, assetId); if (next !== list) write({body: next}, {body: list}); return }
     const ref = {_type: 'reference', _ref: assetId}
     if (key === 'header') write({mainImage: {...(headerImage ?? {_type: 'image'}), asset: ref}}, {mainImage: headerImage})
@@ -525,6 +497,12 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       if (!was || old === text || textPatch(list, 'body', key, text) === null) return
       write({body: list.map((b: any) => (b?._key === key ? {...b, children: [{...b.children[0], text}]} : b))}, {body: list})
     },
+  }
+  /* a post in reading order takes a new box below everything, where its words come */
+  const atTheEnd = (l: Layout, id: string): Layout => {
+    const y = Math.max(l.headerUnits, ...l.boxes.filter((b) => b.id !== id).map((b) => b.y + b.h)) + 4
+    const boxes = l.boxes.map((b) => (b.id === id ? {...b, y, from: 'post' as const} : b))
+    return {...l, boxes, heightUnits: Math.max(...boxes.map((b) => b.y + b.h)) + 2}
   }
   const askAdded = (added: {list: any[]; key: string}) => { const at = pictureIn(added.list[added.list.length - 1]); if (at) setAsked(at) }
   /* Add a box: a box in the layout and the block that fills it in the post, in one patch (so one Undo). A post with no
@@ -547,7 +525,8 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       const had = new Set(base.boxes.map((b) => b.id))
       const box = next.boxes.find((b) => b.id && !had.has(b.id)) ?? next.boxes[next.boxes.length - 1]
       const added = addContent(list, kind, true)
-      const done = closeHoles(pinItem(next, added.key, box.id as string))
+      const pinned = pinItem(next, added.key, box.id as string)
+      const done = inReadingOrder(base) ? atTheEnd(pinned, box.id as string) : closeHoles(pinned)
       write({layoutSpec: serializeLayout(done.forPost ? {...done, forPost: undefined} : done), body: added.list}, {layoutSpec: spec, body: list})
       setPicked([])
       if (kind === 'image') askAdded(added)
@@ -652,7 +631,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       const idx = el ? Number(el.dataset.index) : -1
       return {cell: model?.cells.find((k) => k.index === idx) ?? null, rest: stack.some((n) => n.closest('[data-rest]'))}
     }
-    const label = String(c.piece.items[0]?._type ?? 'block')
+    const label = 'Image'
     const move = (ev: PointerEvent) => {
       if (ev.buttons === 0) { stop(); return }
       if (!moved && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 3) return
@@ -708,7 +687,6 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const kbPad = useKeepTyping(!!phone && !!editing, scroller, () => scroller.current?.querySelector<HTMLElement>('p[contenteditable]') ?? null, [editing])
   const src = (i: any) => imageSrc(i, projectId, dataset)
   const firstText = model?.cells.find((c) => c.piece.items.some((i: any) => i?._type === 'block'))
-  const current = deals.findIndex((d) => !!layout && JSON.stringify(d.boxes) === JSON.stringify(layout.boxes))
   const baseline = gridOn
   return (
     <EditContext.Provider value={edit}>

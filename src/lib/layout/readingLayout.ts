@@ -107,7 +107,9 @@ export function readingLayout(body: unknown, lat: Lattice, seed: number, from?: 
   const roomy = columns.filter((c) => asks.some((i) => (!!pieces[i - 1]?.text && W - c.x - c.w > ROOM) || (!!pieces[i + 1]?.text && c.x > ROOM)))
   /* with nothing to go beside them they are not pushed to the right of an empty page */
   const calm = columns.filter((c) => c.x <= W - c.x - c.w + 2)
-  const column = one(asks.length && roomy.length ? roomy : calm.length ? calm : columns)
+  /* Times is a front page: the story runs right of a side column, which takes what comes before its words */
+  const story = lat.id === 'times' && pieces.some((p, i) => !p.text && !nature[i]!.bar && !nature[i]!.many && pieces[i + 1]?.text) ? columns.filter((c) => c.x === 20) : []
+  const column = story.length ? story[0] : one(asks.length && roomy.length ? roomy : calm.length ? calm : columns)
   const at: (Span | null)[] = pieces.map((p, i) => {
     if (!p.text) return null
     const b = was[i]
@@ -144,7 +146,7 @@ export function readingLayout(body: unknown, lat: Lattice, seed: number, from?: 
       return
     }
     if (bar) { at[i] = {...by}; return }
-    if (sides.length && rng() < likely) {
+    if (sides.length && rng() < (story.length ? 0.85 : likely)) {
       const side = one(sides)
       const big = Math.max(...side.free.map((c) => c.w))
       at[i] = one(side.free.filter((c) => c.w >= big * 0.6))

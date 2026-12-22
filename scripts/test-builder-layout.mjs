@@ -368,6 +368,25 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   const wide = new Set(seeds.map((s) => at([row('w', [pic('w1', 3000, 1600)]), text], s)('w').w))
   check('Tufte: a wide picture takes the margin, the wide column or the whole page', [18, 38, 58].every((w) => wide.has(w)), [...wide].join())
 }
+{ /* each grid has its own way: told apart without its lines */
+  const one = (k, w = 3000, h = 2000) => row(k, [pic(k + '1', w, h)]), many = (k, n) => row(k, Array.from({length: n}, (_, j) => pic(k + j, 3000, 2000)))
+  const text = {_type: 'textSection', _key: 't', body: [{_type: 'block', _key: 'tb', children: [{_type: 'span', text: 'Words about the work, enough of them to run to a few lines beside a picture. '.repeat(5)}]}]}
+  const secs = [one('a'), text, one('b'), one('c'), many('d', 3), one('e'), many('f', 2)]
+  const lay = (id, seed) => L.shufflePage(secs, id, seed * 7919).layout
+  const seeds = Array.from({length: 60}, (_, i) => i + 1)
+  const lines = (l) => { const m = new Map(); for (const b of l.boxes) m.set(b.y, [...(m.get(b.y) ?? []), b]); return [...m.values()] }
+  check('Six: a line of pieces fills the page; a picture on its own is in the middle or right across', seeds.every((s) => lines(lay('six', s)).every((bs) => {
+    if (bs.length > 1) return bs[0].x === 0 && bs.at(-1).x + bs.at(-1).w === 58
+    return bs[0].id === lay('six', s).pins.t || bs[0].x === 58 - bs[0].x - bs[0].w
+  })))
+  const show = (l) => l.boxes.map((b) => [b.x, b.y, b.w].join()).join('|')
+  check('Shuffle never gives the page it already shows, and shows every new one before any again', ['mobile', 'six', 'times', 'tufte'].every((id) => { const list = []; for (let k = 0; k < 5; k++) { const r = L.freshPage(secs, id, k * 31 + 1, list, list.at(-1) ?? null); if (!r) return false; list.push(r.layout) } return new Set(list.map(show)).size === 5 }))
+  check('a page with one arrangement only is left as it is', (() => { const s = [row('a', [pic('a1', 500, 333)])]; const first = L.freshPage(s, 'tufte', 1, [], null).layout; return L.freshPage(s, 'tufte', 9, [first], first) === null })())
+  let fronts = 0
+  const page = (l) => { const lead = l.boxes.filter((b) => b.x === 20 && b.w === 38), side = l.boxes.filter((b) => b.x + b.w === 18); if (lead.length && side.length) fronts++; return l.boxes.every((b) => lead.includes(b) || side.includes(b) || b.w === 58) && side.every((b) => lead.some((q) => b.y >= q.y && b.y + b.h <= q.y + q.h + 6)) }
+  check('Times: a lead on the right, a stack no longer than it on the left, or right across', seeds.every((s) => page(lay('times', s))) && fronts > 50, String(fronts))
+  check('Times: words in the stack keep the wider column', seeds.every((s) => { const b = L.boxOf(lay('times', s), 't'); return b.w >= 18 }))
+}
 { /* Shuffle with nothing picked: shufflePage */
   const words = (k) => ({_type: 'textSection', _key: k, body: [{_type: 'block', _key: `${k}b`, children: [{_type: 'span', text: 'Words about the work, enough of them to run to a few lines beside a picture. '.repeat(6)}]}]})
   /* wide and upright pictures, as pages have: on Tufte an upright one has only the margin */
@@ -382,11 +401,12 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
       seen.add(b.map((q) => [q.x, q.y, q.w].join()).join('|'))
       if (b.some((q, i) => i && b[i - 1].y === q.y)) beside++
       const clear = b.every((q, i) => b.every((o, j) => j <= i || q.x + q.w + 2 <= o.x || o.x + o.w + 2 <= q.x || q.y + q.h <= o.y || o.y + o.h <= q.y))
-      const reading = b.every((q, i) => i === 0 || q.y > b[i - 1].y || (q.y === b[i - 1].y && (q.x > b[i - 1].x || id === 'tufte')) /* the margin is level with either neighbour */ || b[i - 1].x === q.x)
+      /* Six, Times and Tufte put pieces level with one another in their own way: none ever stands wholly above one written before it */
+      const reading = id !== 'mobile' && id !== 'rail' ? b.every((q, i) => b.every((o, j) => j >= i || q.y + q.h > o.y)) : b.every((q, i) => i === 0 || q.y > b[i - 1].y || (q.y === b[i - 1].y && q.x > b[i - 1].x) || b[i - 1].x === q.x)
       if (!(r.sections === secs && b.length === secs.length && b.every((q) => spans.has(`${q.x}:${q.w}`)) && clear && reading)) { ok = false; console.log('  ', id, seed, JSON.stringify({clear, reading, b: b.map((q) => [q.id, q.x, q.y, q.w, q.h])})) }
     }
     check(`shufflePage on ${id}: true widths, in reading order, nothing overlapping, the sections untouched, 40 times`, ok)
-    check(`shufflePage on ${id}: it varies, with and without pieces side by side`, seen.size >= (id === 'tufte' ? 6 : 20) /* two columns: fewer ways */ && beside > 5 && beside < (id === 'tufte' ? 41 : 40), `${seen.size} different, ${beside} side by side`)
+    check(`shufflePage on ${id}: it varies, with and without pieces side by side`, seen.size >= ({six: 10, times: 6, tufte: 6}[id] ?? 20) /* each keeps to its own way: fewer of them */ && beside > 5 && (beside < 40 || id === 'times' || id === 'tufte'), `${seen.size} different, ${beside} side by side`)
   }
 }
 console.log(failures ? `\n${failures} failed` : '\nall passed')

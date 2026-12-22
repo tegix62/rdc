@@ -19,7 +19,7 @@ import {parsePostLayout} from '../../src/lib/layout/postFlow'
 import {serializeLayout} from '../../src/lib/layout/spec'
 import {typeStyles} from '../../src/lib/layout/render'
 import {joinLoose, moveLoose} from '../../src/lib/builder/loose'
-import {pagesLayout, reconcile, shufflePage, shufflePicked} from '../../src/lib/builder/shuffle'
+import {freshPage, pagesLayout, reconcile, shufflePicked} from '../../src/lib/builder/shuffle'
 import {measureFromDom} from '../lib/measureDom'
 import {GRID_IDS, LATTICE_OF, gridOf} from './pages/gridLines'
 import {DealsStrip} from './pages/DealsStrip'
@@ -151,7 +151,8 @@ function PagesTool() {
     const m: any = measureFromDom(24, typeStyles('site'))
     try {
       const seed = Math.floor(Math.random() * 1e9)
-      const r = live.length ? shufflePicked(before, from, chosen, latticeId, seed, m) : shufflePage(before, latticeId, seed)
+      const r = live.length ? shufflePicked(before, from, chosen, latticeId, seed, m) : freshPage(before, latticeId, seed, deals.map((d) => d.layout), prev)
+      if (!r) return // the only way this grid has for the page is the one on show
       now.current = r.sections
       void write({sections: r.sections, layoutSpec: serializeLayout(r.layout)}, {sections: before, layoutSpec: specNow.current})
       setPicks(live.length ? (r.picked as Pick[]) : [])

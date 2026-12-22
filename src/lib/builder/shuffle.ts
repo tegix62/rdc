@@ -244,6 +244,8 @@ export function shufflePicked(
  * right and top to bottom, and rows of pictures stay together (nothing is taken out of the sections). A picture and the
  * words next to it, or two single pictures, go side by side or each on a line of its own; the seed picks among the
  * widths that suit the piece (`needUnits`). Words with no picture beside them keep one column down the whole page.
+ * Each grid has its own way, so a page is told apart without its lines: Gerstner's many sizes at the tops of squares (below),
+ * Six's even lines (`even`), Times's front page (`front`), and Tufte's margin.
  * On Tufte words keep the wide column, and a picture, or words short enough to be its note, stands in the margin beside them.
  */
 export function shufflePage(sections: any[], latticeId: string, seed: number): ShuffleResult {
@@ -275,22 +277,23 @@ export function shufflePage(sections: any[], latticeId: string, seed: number): S
   }
   const heightOf = (p: Part, w: number) => p.keys.reduce((t, k) => t + tall(k, w), 0) + GAP_UNITS * (p.keys.length - 1)
   const margin = marginOf(lat)
-  /* Tufte: the wide column or the whole page, for a picture that stays about a screen tall there and whose file is not blown up */
-  const main = (p: Part): Span[] => (margin ? [margin.words, {x: 0, w: W}] : []).filter((s) => {
-    if (p.kind === 'words') return s.w < W
+  /* a picture `suits` a width when it stays about a screen tall there and its file is not blown up. Tufte: the wide column or the whole page */
+  const main = (p: Part): Span[] => (margin ? [margin.words, {x: 0, w: W}] : []).filter((s) => (p.kind === 'words' ? s.w < W : suits(p, s.w)))
+  const suits = (p: Part, w: number): boolean => {
     const items: any[] = secs.find((x: any) => x._key === p.keys[0])?.items ?? []
     const file = Math.min(...items.map((it) => Number(/-(\d+)x\d+-[a-z0-9]+$/.exec(it?.image?.asset?._ref ?? '')?.[1] ?? Infinity)))
-    return heightOf(p, s.w) <= SCREEN_UNITS && (s.w * unit) / Math.max(1, items.length) <= file * GROW
-  })
-  const reading = (p: Part) => { if (margin) return [margin.words]; const all = fit(p, 0.7), side = all.filter((s) => s.x === 0 || s.x + s.w === W || s.x === W - s.x - s.w); return side.length ? side : all }
+    return heightOf(p, w) <= SCREEN_UNITS && (w * unit) / Math.max(1, items.length) <= file * GROW
+  }
+  const shots = (p: Part): number => secs.find((x: any) => x._key === p.keys[0])?.items?.length ?? 0
+  const reading = (p: Part) => { if (margin) return [margin.words]; if (lat.id === 'six') return [{x: 0, w: 28}, {x: 10, w: 38}]; const all = fit(p, 0.7), side = all.filter((s) => s.x === 0 || s.x + s.w === W || s.x === W - s.x - s.w); return side.length ? side : all }
   const words = parts.find((p) => p.kind === 'words')
   const column = words ? one(reading(words)) : null
 
   const boxes: Box[] = []
   const pins: Record<string, string> = {}
   let y = base.headerUnits
-  const put = (p: Part, s: Span): number => {
-    let at = y
+  const put = (p: Part, s: Span, top = y): number => {
+    let at = top
     for (const key of p.keys) {
       const h = tall(key, s.w)
       const id = `${p.kind === 'full' || p.kind === 'row' ? 'r' : 'l'}${boxes.length + 1}`
@@ -298,10 +301,59 @@ export function shufflePage(sections: any[], latticeId: string, seed: number): S
       pins[key] = id
       at += h + GAP_UNITS
     }
-    return at - y
+    return at - top
+  }
+  const own = lat.id === 'six' ? even : lat.id === 'times' ? front : null
+  /*
+    Six is even: a line of it always fills the page, in halves, thirds, or two thirds and one; a piece on its own is in the
+    middle or the whole width. Returns how many parts it placed.
+  */
+  function even(i: number): number {
+    const [p, q, r] = parts.slice(i, i + 3)
+    const small = (t?: Part) => t?.kind === 'picture' || t?.kind === 'words'
+    const ways: Span[][] = []
+    const lines: number[][] = small(p) && small(q) ? [[28, 28], [38, 18], [18, 38], ...(small(r) ? [[18, 18, 18], [18, 18, 18]] : [])] : []
+    for (const ws of lines) {
+      const ps = parts.slice(i, i + ws.length)
+      const hs = ps.map((t, k) => heightOf(t, ws[k]))
+      if (ps.filter((t) => t.kind === 'words').length > 1 || ps.some((t, k) => t.kind === 'picture' ? !suits(t, ws[k]) : ws[k] > 28)) continue
+      if (Math.max(...hs) - Math.min(...hs) > (ps.some((t) => t.kind === 'words') ? 18 : 12)) continue
+      let x = 0
+      ways.push(ws.map((w) => { const at = {x, w}; x += w + GAP_UNITS; return at }))
+    }
+    if (ways.length && rand() < 0.85) { const way = one(ways); y += Math.max(...way.map((at, k) => put(parts[i + k], at))); return way.length }
+    const middle = [{x: 0, w: W}, {x: 10, w: 38}].filter((at) => suits(p, at.w))
+    y += put(p, p.kind === 'words' ? column! : one(middle.length ? middle : [p.kind === 'row' ? {x: 0, w: W} : {x: 20, w: 18}]))
+    return 1
+  }
+  /*
+    Times is a front page: a lead takes the wide right side, and what stands around it in the page is stacked small in the
+    column on its left, level with its top and no longer than it. With nothing to stack, a lead runs right across.
+  */
+  function front(i: number): number {
+    const [col, brief, lead] = [{x: 0, w: lat.ends.filter((e) => e < 20).at(-1)!}, {x: lat.starts[1], w: lat.ends[1] - lat.starts[1]}, {x: 20, w: 38}]
+    const ways: {n: number; k: number; side: Span}[] = []
+    for (let n = 2; n <= 4 && i + n <= parts.length && parts[i + n - 1].kind !== 'full'; n++) for (let k = 0; k < n; k++) for (const side of [col, brief]) {
+      const group = parts.slice(i, i + n), rest = group.filter((_, j) => j !== k)
+      if (group[k].kind === 'words' || !suits(group[k], lead.w) || rest.some((t) => (t.kind === 'words' ? side !== col : shots(t) > (side === col ? 2 : 1)))) continue // words need the wider one
+      const tallest = heightOf(group[k], lead.w), stack = rest.reduce((t, x) => t + heightOf(x, side.w) + GAP_UNITS, -GAP_UNITS)
+      if (stack <= tallest + 3 && stack >= tallest * (rest.every((t) => t.kind === 'words') ? 0 : 0.5)) ways.push({n, k, side})
+    }
+    const across = parts[i].kind !== 'words' && suits(parts[i], W)
+    if (ways.length && !(across && rand() < 0.3)) {
+      const {n, k, side} = one(ways)
+      let at = y, end = y
+      parts.slice(i, i + n).forEach((t, j) => { if (j === k) end = Math.max(end, y + put(t, lead)); else at += put(t, side, at) })
+      y = Math.max(at, end)
+      return n
+    }
+    const p = parts[i]
+    y += put(p, p.kind === 'words' ? lead : across || p.kind === 'row' ? {x: 0, w: W} : suits(p, lead.w) ? lead : col)
+    return 1
   }
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i], q = parts[i + 1]
+    if (own && p.kind !== 'full') { i += own(i) - 1; continue }
     const pair = q && ((p.kind === 'picture' && q.kind !== 'full' && q.kind !== 'row') || (p.kind === 'words' && q.kind === 'picture'))
     /* on Tufte a picture too upright for the wide column always looks for something to stand beside */
     const likely = margin && [p, q].some((t) => t?.kind === 'picture' && !main(t).length) ? 1 : 0.7
@@ -334,6 +386,20 @@ export function shufflePage(sections: any[], latticeId: string, seed: number): S
   const layout: Layout = {...base, seed, boxes, pins, heightUnits: y + 2, inventory: {...base.inventory, image: boxes.length}}
   assertNoAssetRefs(layout)
   return {sections, layout, picked: [], dealt: secs.map((s: any) => s._key)}
+}
+
+/** shufflePage, but one not among the thumbnails yet if there is one, else any but the one on show; null when that is the only one. */
+export function freshPage(sections: any[], latticeId: string, seed: number, seen: (Layout | null)[], now: Layout | null): ShuffleResult | null {
+  const look = (l: Layout) => [l.latticeId, ...l.boxes.map((b) => [b.x, b.y, b.w])].join()
+  const had = new Set(seen.flatMap((l) => (l ? [look(l)] : [])))
+  let other: ShuffleResult | null = null
+  for (let i = 0; i < 24; i++) {
+    const r = shufflePage(sections, latticeId, seed + i * 7919)
+    if (now && look(r.layout) === look(now)) continue
+    if (!had.has(look(r.layout))) return r
+    other ??= r
+  }
+  return other
 }
 
 /** The box each section has in a saved layout, by key. */

@@ -21,6 +21,12 @@ code comments use his:
   - **Tufte** (22 Dec): one wide column for words and main pictures and a margin for notes and small or upright pictures,
     level with what they explain (38 and 18 units, from the 26 and 12 picas of the Tufte-LaTeX book page). Code id `tufte`.
     A picture takes the wide column or the whole page only if it stays about a screen tall there. Pages and posts only.
+  - **Each grid has its own way of arranging a page** (22 Dec, Chris: "make each grid worthwhile"), so it is told apart without
+    its lines. Gerstner: many sizes at the tops of squares, with room around them. Six: even lines that fill the page in halves,
+    thirds or two thirds and one, and a piece on its own in the middle or right across. Times: a lead on the right with small
+    pieces stacked beside it, or right across; in posts the story runs right of a side column. Tufte: a main column and a
+    margin. In code: `shufflePage` in `src/lib/builder/shuffle.ts` (`even`, `front`, `main`). Shuffle never gives the page
+    already on show (`freshPage`).
   - **Room**: the client room's own columns.
   In code these are "lattices"; never say lattice to Chris.
 - **Shuffle, Try another, Keep, Arrange by hand**: as in Rooms.

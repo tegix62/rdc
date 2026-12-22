@@ -83,7 +83,8 @@ export function alignTops(list: HTMLElement): void {
   list.style.paddingBottom = ''
   if (!win.matchMedia('(min-width: 64rem)').matches) return
   const pieces = parts.map((e): Piece => {
-    const top = (e.classList.contains('layout-post__cell') && e.firstElementChild ? e.firstElementChild : e).getBoundingClientRect().top
+    /* the build may put a script first in a cell: it has no place on the page */
+    const top = ((e.classList.contains('layout-post__cell') && e.querySelector(':scope > :not(script)')) || e).getBoundingClientRect().top
     const words = (e.matches('.work-section--text') ? e : e.querySelector(':scope > .work-section--text'))?.querySelector('p')
     if (!words) return {y: top, first: null, under: !!(e.matches(UNDER) || e.querySelector(`:scope > :is(${UNDER})`))}
     const probe = list.ownerDocument.createElement('i')

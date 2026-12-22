@@ -72,6 +72,7 @@ check('no picture in a row is a ribbon', !bad.thin, String(bad.thin))
 check('text is a width that reads', !bad.size, String(bad.size))
 check('no hole between one piece and the next', !bad.far, String(bad.far))
 check('a layout saves and reads back, with no picture in it', !bad.spec, String(bad.spec))
+check('Times: the story runs right of its side column, and pictures stand in it', (() => { let side = 0; for (let k = 1; k <= 50; k++) { const l = readingLayout(posts.mixed, LATTICES.times, k); if (l.boxes.some((b) => b.kind === 'text' && b.x !== 20)) return false; if (l.boxes.some((b) => b.kind !== 'text' && b.x + b.w <= 18)) side++ } return side > 30 })())
 check('Shuffle has many looks', ['mug', 'mixed'].every((n) => ['mobile', 'six', 'rail', 'times', 'tufte'].every((g) => looks[`${n} ${g}`] >= (g === 'tufte' ? 2 : 12))), JSON.stringify(looks)) // Tufte has two columns, and words have only one of them
 
 /* players and videos: nothing stretched into a strip */

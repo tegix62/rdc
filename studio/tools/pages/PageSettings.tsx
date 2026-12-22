@@ -2,9 +2,9 @@
   PAGES: Page settings. Slides over the right 360px of the page area: Title, Address, Description, Close.
   Plain boxes (no Sanity UI fields), sized as R4-01 draws them. Each field writes to the draft when you leave it,
   one patch (Title and the Address that follows it go in the same patch). Address is the slug, filled from the title
-  until Chris edits it, and shown as the page's path.
+  until Chris edits it, and shown as the page's path. An untitled page opens with the cursor in Title.
 */
-import {useEffect, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {pathFor} from '../../components/PagePreview'
 
 const NAVY = '#002885'
@@ -25,6 +25,9 @@ export function PageSettings({doc, open, write, onClose, onEditForm, phone = fal
   useEffect(() => { setAddr(slugNow) }, [slugNow])
   useEffect(() => { setDesc(doc?.seoDescription ?? '') }, [doc?.seoDescription])
 
+  const titleBox = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (open && !doc?.title) titleBox.current?.focus({preventScroll: true}) }, [open])
+
   const shownAddr = follows ? slugify(title) : addr
   const prefix = (pathFor({...doc, slug: {current: 'x'}})?.path ?? '/x').replace(/x$/, '')
   const commitTitle = () => {
@@ -43,7 +46,7 @@ export function PageSettings({doc, open, write, onClose, onEditForm, phone = fal
   return (
     <div data-page-settings data-phone-settings={phone || undefined} aria-hidden={!open} style={{position: 'absolute', top: 0, right: 0, bottom: 0, width: phone ? '100%' : 360, zIndex: 80, background: '#fff', borderLeft: phone ? 0 : `1px solid ${INK}`, boxSizing: 'border-box', padding: '8px 16px 16px', transform: `translateX(${open ? 0 : phone ? '101%' : '361px'})`, transition: 'transform 180ms ease', overflowY: 'auto', visibility: open ? 'visible' : 'hidden'}}>
       <label style={LABEL} htmlFor="ps-title">Title</label>
-      <input id="ps-title" data-field="title" style={FIELD} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle} />
+      <input id="ps-title" ref={titleBox} data-field="title" style={FIELD} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle} />
       <label style={LABEL} htmlFor="ps-addr">Address</label>
       <input id="ps-addr" data-field="address" style={FIELD} value={shownAddr} onChange={(e) => { setFollows(false); setAddr(e.target.value) }} onBlur={commitAddr} />
       <div data-path style={{marginTop: 6, font: '400 14px/20px "Gothic A1", sans-serif', color: INK}}>{prefix}{slugify(shownAddr)}</div>

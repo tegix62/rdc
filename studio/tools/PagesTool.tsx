@@ -3,6 +3,8 @@
   Full height under the top bar: the list on the left, the tray and the page on the right.
   The open document's id is in the tool's address, so a reload returns to it.
 
+  A plus in the list opens a page that is nowhere yet (pages/newPage.ts).
+
   Opening writes nothing. Every change is one patch to the draft (usePageDoc), made by the pure functions in
   src/lib/builder/edit.ts.
 */
@@ -25,6 +27,9 @@ import {Bar} from './pages/Bar'
 import {PageCanvas} from './pages/PageCanvas'
 import type {CanvasApi, GridId, Pick} from './pages/PageCanvas'
 import {PageList} from './pages/PageList'
+import type {PageEntry} from './pages/PageList'
+import {newPage} from './pages/newPage'
+import type {NewType} from './pages/newPage'
 import {PhoneTools, PhoneTop, Pinned, phoneBtn} from './pages/PhoneChrome'
 import {PageSettings} from './pages/PageSettings'
 import {usePageDoc} from './pages/usePageDoc'
@@ -50,7 +55,9 @@ function PagesTool() {
   const narrow = useNarrow()
   const client = useClient({apiVersion: '2024-01-01'})
   const {projectId, dataset} = client.config()
-  const {doc, hasDraft, write, undo, canUndo, redo, canRedo, idle} = usePageDoc(openId)
+  const [unsaved, setUnsaved] = useState<any>(null) // what the last plus opened
+  const born = useRef<string | null>(null)
+  const {doc, hasDraft, write, undo, canUndo, redo, canRedo, idle} = usePageDoc(openId, unsaved)
   const [settings, setSettings] = useState(false)
   const [grid, setGrid] = useState<GridId>('six')
   const [gridOn, setGridOn] = useState(true)
@@ -178,10 +185,18 @@ function PagesTool() {
   }
 
   /* the open page's name again opens its Page settings, the way in for a page with no heading */
-  const open = (id: string) => (id === openId ? setSettings(true) : router.navigate({docId: id}))
-  useEffect(() => { setZoom(false); setZoomIn(false); setSettings(false); setListOpen(false); setPicks([]); setDeals([]); setCurDeal(0) }, [openId])
+  const open = (e: PageEntry) => {
+    if (e.id === openId) setSettings(true)
+    else router.navigate({docId: e.id})
+  }
+  /* a plus: a new page on the canvas with Page settings open; nothing is written until something is typed or added */
+  const create = (type: NewType) => {
+    void newPage(client, type).then((made) => { born.current = made._id; setUnsaved(made); setListOpen(false); router.navigate({docId: made._id}) })
+  }
+  useEffect(() => { setZoom(false); setZoomIn(false); setSettings(born.current === openId && !!openId); born.current = null; setListOpen(false); setPicks([]); setDeals([]); setCurDeal(0) }, [openId])
+  const publishButton = (phone = false) => (doc ? <PublishButton phone={phone} id={openId!} type={doc._type} hasDraft={hasDraft} idle={idle} /> : null)
 
-  if (narrow && !openId) return <div data-pages-tool style={{height: '100%', background: PAPER}}><PageList openId={null} onOpen={open} width="100%" /></div>
+  if (narrow && !openId) return <div data-pages-tool style={{height: '100%', background: PAPER}}><PageList openId={null} onOpen={open} onNew={create} width="100%" /></div>
   if (narrow) {
     const picked = isPost ? post.picked > 0 : live.length > 0
     const name = doc?.title || 'Untitled'
@@ -202,12 +217,12 @@ function PagesTool() {
           {tool('Free', free, () => setFree(!free), {'data-free': ''})}
           <Pinned><button type="button" data-undo disabled={!canUndo} style={phoneBtn(false, !canUndo)} onClick={undo}>Undo</button></Pinned>
           <button type="button" data-redo disabled={!canRedo} style={phoneBtn(false, !canRedo)} onClick={redo}>Redo</button>
-          {doc && <PublishButton phone id={openId!} type={doc._type} hasDraft={hasDraft} idle={idle} />}
+          {publishButton(true)}
         </PhoneTools>
         {listOpen && (
           <div data-phone-list style={{position: 'absolute', inset: 0, zIndex: 100, background: PAPER, display: 'flex', flexDirection: 'column'}}>
             <button type="button" data-back-list onClick={() => setListOpen(false)} style={{height: 56, flex: '0 0 56px', width: '100%', textAlign: 'left', padding: '0 16px', border: 0, borderBottom: '1px solid #1a1a1a', background: PAPER, font: '700 16px "Inter Tight", sans-serif', color: NAVY, cursor: 'pointer'}}>Pages</button>
-            <div style={{flex: '1 1 0', minHeight: 0, overflowY: 'auto'}}><PageList openId={openId} onOpen={(id) => { setListOpen(false); open(id) }} width="100%" /></div>
+            <div style={{flex: '1 1 0', minHeight: 0, overflowY: 'auto'}}><PageList openId={openId} onOpen={(e) => { setListOpen(false); open(e) }} onNew={create} width="100%" /></div>
           </div>
         )}
       </div>
@@ -215,7 +230,7 @@ function PagesTool() {
   }
   return (
     <div data-pages-tool style={{display: 'flex', height: '100%', background: PAPER}}>
-      <PageList openId={openId} onOpen={open} />
+      <PageList openId={openId} onOpen={open} onNew={create} />
       <div data-page-area style={{flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden'}}>
         {openId && (
           <>
@@ -224,7 +239,7 @@ function PagesTool() {
                 {isPost && <button type="button" data-deal-all disabled={!post.hasContent} style={post.hasContent ? {...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700} : btnStyle(false, true)} onClick={() => postCtl.current?.deal()}>Deal</button>}
                 <button type="button" data-shuffle style={{...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700}} onClick={() => (isPost ? postCtl.current?.shuffle() : shuffle())}>Shuffle</button>
               </>}
-              right={doc ? <PublishButton id={openId} type={doc._type} hasDraft={hasDraft} idle={idle} /> : null} />
+              right={publishButton()} />
             <div style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
               {doc && <PageSettings doc={doc} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={isPost ? () => (router as any).navigateIntent('edit', {id: openId, type: doc._type}) : undefined} />}
               {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={zoom} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onTitle={() => setSettings(true)} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}

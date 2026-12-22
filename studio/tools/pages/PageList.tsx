@@ -1,12 +1,15 @@
 /*
-  PAGES: the list on the left. Home, Work (case studies in Structure's order), Pages (by title).
-  One query when the tool opens, and again when a listed document changes.
+  PAGES: the list on the left. Home, Work (case studies in Structure's order), Pages (by title), Blog (newest first).
+  One query when the tool opens, and again when a listed document changes. A plus beside Work, Pages and Blog opens a
+  new one.
 */
 import {useEffect, useState} from 'react'
 import {useClient} from 'sanity'
 import {PAPER} from '../ui'
+import {Plus} from './Plus'
+import type {NewType} from './newPage'
 
-export type PageEntry = {id: string; type: 'page' | 'caseStudy' | 'blogPost'; title: string}
+export type PageEntry = {id: string; type: NewType; title: string}
 export type PageGroups = {home: PageEntry[]; work: PageEntry[]; pages: PageEntry[]; blog: PageEntry[]}
 
 const NAVY = '#002885'
@@ -47,15 +50,18 @@ function usePageList(): PageGroups {
   return groups
 }
 
-export function PageList({openId, onOpen, width = 240}: {openId: string | null; onOpen: (id: string) => void; width?: number | string}) {
+export function PageList({openId, onOpen, onNew, width = 240}: {openId: string | null; onOpen: (entry: PageEntry) => void; onNew: (type: NewType) => void; width?: number | string}) {
   const g = usePageList()
-  const heading = (t: string) => (
-    <div style={{font: '700 13px/16px "Inter Tight", sans-serif', color: NAVY, padding: '16px 16px 6px'}}>{t}</div>
+  const heading = (t: string, type?: NewType, name?: string) => (
+    <div style={{display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', font: '700 13px/16px "Inter Tight", sans-serif', color: NAVY, padding: type ? '0 0 0 16px' : '16px 16px 6px'}}>
+      <span style={{paddingBottom: type ? 14 : 0}}>{t}</span>
+      {type && <button type="button" data-new={type} aria-label={name} onClick={() => onNew(type)} style={{width: 44, height: 44, padding: 0, border: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'}}><Plus /></button>}
+    </div>
   )
   const item = (e: PageEntry) => {
     const on = e.id === openId
     return (
-      <button key={e.id} data-page-entry={e.id} aria-current={on} onClick={() => onOpen(e.id)}
+      <button key={e.id} data-page-entry={e.id} aria-current={on} onClick={() => onOpen(e)}
         style={{display: 'block', width: '100%', minHeight: 40, height: 40, textAlign: 'left', padding: '0 16px', border: 0, borderRadius: 0, cursor: 'pointer', background: on ? NAVY : PAPER, color: on ? '#fff' : INK, font: '400 15px/40px "Gothic A1", sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>
         {e.title}
       </button>
@@ -64,9 +70,9 @@ export function PageList({openId, onOpen, width = 240}: {openId: string | null; 
   return (
     <nav data-page-list style={{width, flex: 'none', background: PAPER, borderRight: `1px solid ${INK}`, overflowY: 'auto'}}>
       {g.home.length > 0 && <>{heading('Home')}{g.home.map(item)}</>}
-      {g.work.length > 0 && <>{heading('Work')}{g.work.map(item)}</>}
-      {g.pages.length > 0 && <>{heading('Pages')}{g.pages.map(item)}</>}
-      {g.blog.length > 0 && <>{heading('Blog')}{g.blog.map(item)}</>}
+      {heading('Work', 'caseStudy', 'New case study')}{g.work.map(item)}
+      {heading('Pages', 'page', 'New page')}{g.pages.map(item)}
+      {heading('Blog', 'blogPost', 'New post')}{g.blog.map(item)}
     </nav>
   )
 }

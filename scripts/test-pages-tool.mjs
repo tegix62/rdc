@@ -36,6 +36,8 @@ const clone = (o) => JSON.parse(JSON.stringify(o))
 const client = {
   config: () => ({projectId: 'p', dataset: 'd'}),
   fetch: async (q, params) => {
+    if (/order\\(orderRank desc\\)/.test(q)) return Object.values(docs()).map((d) => d.orderRank).filter(Boolean).sort().pop() ?? null
+    if (/"other": count/.test(q)) return {other: Object.values(docs()).filter((d) => d._type === params.type && d.slug?.current === params.slug && d._id !== params.id && d._id !== params.draft).length, live: docs()[params.id]?.slug?.current ?? null}
     if (/_id in \\[\\$d, \\$p\\]/.test(q)) return [docs()[params.d], docs()[params.p]].filter(Boolean).map(clone)
     if (/_type == "page"/.test(q)) return Object.values(docs()).map((d) => ({_id: d._id, _type: d._type, title: d.title, slug: d.slug?.current, orderRank: d.orderRank, publishedAt: d.publishedAt, _createdAt: d._createdAt}))
     return []
@@ -913,6 +915,88 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const bd = await bdoc()
   check('a post: one patch to the body, that item only', (await tx()) === tp + 1 && bd.body[1].items[0].videoPlayback === 'autoplay' && JSON.stringify(bd.body[0]) === JSON.stringify(blk('pb1', 'A few words before the clip')) && !('layoutSpec' in bd))
   void vcell
+}
+/*
+  A new page, what stops Publish, and the pages that do not draw blocks: at 1440x900 with a pointer and at 390x844 with
+  a finger, each on a tool of its own.
+*/
+const RANK = '0|hzzzzz:'
+const SIZES = [{name: '1440x900', viewport: {width: 1440, height: 900}}, {name: '390x844', viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true}]
+async function mount({name, ...size}, docs, assets = []) {
+  const ctx = await browser.newContext(size)
+  const p = await ctx.newPage()
+  p.on('pageerror', (e) => errors.push(`${name}: ${e}`))
+  p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`${name}: ${m.text()}`) })
+  await p.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#8fa5e6"/></svg>'}))
+  await p.route('https://tool.test/', (r) => r.fulfill({status: 200, contentType: 'text/html', body: `<meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><div id=app style="height:${size.viewport.height}px"></div>`}))
+  await p.goto('https://tool.test/')
+  await p.evaluate(([d, a]) => { window.__docs = d; window.__assets = a; window.__route = {} }, [docs, assets])
+  await p.addScriptTag({content: bundle})
+  await p.waitForSelector('[data-page-entry]')
+  const phone = !!size.hasTouch
+  const wait = async (ms = 80) => { await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.waitForTimeout(ms) }
+  const tap = async (sel) => { const l = p.locator(sel).first(); if (phone) await l.tap(); else await l.click(); await wait() }
+  const tx = () => p.evaluate(() => (window.__tx ?? []).length)
+  const all = () => p.evaluate(() => JSON.stringify(window.__docs))
+  /* to the list: on a phone it opens over the page */
+  const list = async () => { if (phone && (await p.locator('[data-page-list]').count()) === 0) await tap('[data-back]') }
+  const plus = async (type) => { await list(); await tap(`[data-page-list] [data-new="${type}"]`); await p.waitForSelector('[data-page]'); await wait(250) }
+  const openPage = async (id) => { await list(); await tap(`[data-page-list] [data-page-entry="${id}"]`); await wait(250) }
+  const settings = () => p.locator('[data-page-settings]')
+  const settingsOpen = () => settings().evaluate((e) => getComputedStyle(e).visibility === 'visible')
+  const focused = () => p.evaluate(() => document.activeElement?.getAttribute('data-field') ?? null)
+  const newDraft = (known) => p.evaluate((k) => Object.values(window.__docs).find((d) => d._id.startsWith('drafts.') && !k.includes(d._id)) ?? null, known)
+  return {name, phone, p, ctx, wait, tap, tx, all, list, plus, openPage, settings, settingsOpen, focused, newDraft}
+}
+const someDocs = () => ({
+  cs1: {_id: 'cs1', _type: 'caseStudy', pageType: 'Case Study', title: 'Chateau Seven', slug: {current: 'chateau-seven'}, sections: sectionsFixture(), orderRank: RANK},
+  pg1: {_id: 'pg1', _type: 'page', title: 'About', slug: {current: 'about'}, sections: []},
+  home: {_id: 'home', _type: 'page', title: 'Home', slug: {current: 'home'}},
+  blog: {_id: 'blog', _type: 'page', title: 'Blog page', slug: {current: 'blog'}},
+  contact: {_id: 'contact', _type: 'page', title: 'Contact', slug: {current: 'contact'}},
+  lic: {_id: 'lic', _type: 'page', title: 'Licence', slug: {current: 'image-license-info'}},
+  priv: {_id: 'priv', _type: 'page', title: 'Privacy', slug: {current: 'privacy-policy'}},
+  paint: {_id: 'paint', _type: 'page', title: 'MS Paint', slug: {current: 'ms-paint'}},
+  bp1: {_id: 'bp1', _type: 'blogPost', title: 'Old Post', slug: {current: 'old-post'}, publishedAt: '2024-01-01T00:00:00Z', body: postBody},
+})
+
+/* a plus in the list */
+for (const size of SIZES) {
+  const t = await mount(size, someDocs())
+  const {p, name} = t
+  const sizes = await p.locator('[data-page-list] [data-new]').evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [b.dataset.new, r.width, r.height, !!b.querySelector('[data-plus]'), b.innerText.trim()] }))
+  check(`${name}: a plus beside Work, Pages and Blog, 44px to tap, no words`, sizes.map((x) => x[0]).join() === 'caseStudy,page,blogPost' && sizes.every((x) => x[1] >= 44 && x[2] >= 44 && x[3] && x[4] === ''), JSON.stringify(sizes))
+  const before = await t.all()
+  await t.plus('page')
+  check(`${name}: the plus beside Pages opens an empty page, Page settings open, the cursor in Title`, (await t.settingsOpen()) && (await t.focused()) === 'title' && (await p.locator('[data-row]').count()) === 0 && (await p.locator('[data-field="title"]').inputValue()) === '')
+  await t.tap('[data-settings-close]')
+  await t.openPage('pg1')
+  check(`${name}: a plus pressed and left writes nothing`, (await t.tx()) === 0 && (await t.all()) === before)
+  check(`${name}: a page opened after that has Page settings closed`, !(await t.settingsOpen()))
+  /* a case study: typed, saved, last in Work */
+  await t.plus('caseStudy')
+  await p.keyboard.type('Kettle & Co'); await p.locator('[data-field="description"]').focus(); await t.wait(150)
+  const study = await t.newDraft([])
+  check(`${name}: typing a title is the first write: a case study, its address following the title, one patch`, (await t.tx()) === 1 && study?._type === 'caseStudy' && study.pageType === 'Case Study' && study.title === 'Kettle & Co' && study.slug.current === 'kettle-co', JSON.stringify(study))
+  check(`${name}: and it goes last in Work`, typeof study?.orderRank === 'string' && study.orderRank > RANK && study.orderRank.startsWith('0|'), study?.orderRank)
+  await t.tap('[data-settings-close]')
+  /* a page: something added before it has a title is also the first write */
+  await t.plus('page')
+  await t.tap('[data-settings-close]')
+  const n0 = await t.tx()
+  if (t.phone) await t.tap('[data-plus-spot="end"]')
+  else { const b = await p.locator('[data-page]').boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + 60); await t.wait() }
+  await t.tap('[data-choose="text"]')
+  const pg = await t.newDraft([study._id])
+  check(`${name}: adding a block is a first write too: a page with that block`, (await t.tx()) === n0 + 1 && pg?._type === 'page' && pg.sections.length === 1 && pg.sections[0]._type === 'textSection', JSON.stringify(pg))
+  await p.evaluate(() => document.activeElement?.blur()); await t.wait()
+  /* a post */
+  await t.plus('blogPost')
+  check(`${name}: the plus beside Blog opens an empty post with the cursor in Title`, (await t.settingsOpen()) && (await t.focused()) === 'title' && (await p.locator('[data-post]').count()) === 1 && (await t.tx()) === n0 + 1)
+  await p.keyboard.type('Fresh news'); await t.tap('[data-settings-close]')
+  const post = await t.newDraft([study._id, pg._id])
+  check(`${name}: a typed post has a date, as Studio's own new post would`, post?._type === 'blogPost' && post.slug.current === 'fresh-news' && !Number.isNaN(Date.parse(post.publishedAt)) && Array.isArray(post.body), JSON.stringify(post))
+  await t.ctx.close()
 }
 /* a phone (part 4): 390x844, a finger. Phone is the page as a phone sees it; Computer the computer page at that width. */
 {

@@ -2,13 +2,14 @@
   The open document, as the builder sees it: its draft if it has one, else the published copy.
   Reading writes nothing. A change is one transaction on the draft (created from the published copy if there is none),
   and only one is in flight at a time. The sections before each change are kept for Undo.
+  `unsaved` is a page a plus has just opened (newPage.ts): nowhere in the dataset until its first change.
 */
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {useClient} from 'sanity'
 
 export type PageDoc = Record<string, any> & {_id: string; _type: string}
 
-export function usePageDoc(id: string | null) {
+export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
   const client = useClient({apiVersion: '2024-01-01'})
   const [doc, setDoc] = useState<PageDoc | null>(null)
   const [hasDraft, setHasDraft] = useState(false)
@@ -19,6 +20,8 @@ export function usePageDoc(id: string | null) {
   const busy = useRef<Promise<unknown>>(Promise.resolve())
   const latest = useRef<PageDoc | null>(null)
   const [error, setError] = useState('')
+  const fresh = useRef(unsaved)
+  fresh.current = unsaved
 
   useEffect(() => {
     latest.current = null
@@ -29,7 +32,7 @@ export function usePageDoc(id: string | null) {
     const load = () => Promise.resolve(client.fetch(`*[_id in [$d, $p]]`, {d: `drafts.${id}`, p: id})).then((rows: any[]) => {
       if (!live) return
       const draft = rows.find((r) => r._id === `drafts.${id}`)
-      const d = draft ?? rows.find((r) => r._id === id) ?? null
+      const d = draft ?? rows.find((r) => r._id === id) ?? (fresh.current?._id === id ? fresh.current : null)
       latest.current = d
       setDoc(d); setHasDraft(!!draft)
     }).catch(() => {})

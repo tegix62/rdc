@@ -30,12 +30,18 @@ const stub = {
       contents: `export const route = {create: (p) => ({path: p})}
 export const useRouter = () => ({state: window.__route ?? {}, navigate: (s) => { window.__route = s; window.__rerender?.() }, navigateIntent: (name, params) => { (window.__intents ||= []).push([name, params]) }})`, loader: 'js',
     }) : ({
+      resolveDir: root,
       contents: `
+import {parse, evaluate} from '${root}/studio/node_modules/groq-js/dist/index.js'
 const docs = () => (window.__docs ||= {})
 const clone = (o) => JSON.parse(JSON.stringify(o))
 const client = {
   config: () => ({projectId: 'p', dataset: 'd'}),
   fetch: async (q, params) => {
+    /* the pictures query is run for real, so a Sketch's picture is left out by the query itself */
+    if (/sanity\\.imageAsset" && count/.test(q)) return clone(await (await evaluate(parse(q), {dataset: [...(window.__assets ?? []), ...Object.values(docs())]})).get())
+    if (/order\\(orderRank desc\\)/.test(q)) return Object.values(docs()).map((d) => d.orderRank).filter(Boolean).sort().pop() ?? null
+    if (/"other": count/.test(q)) return {other: Object.values(docs()).filter((d) => d._type === params.type && d.slug?.current === params.slug && d._id !== params.id && d._id !== params.draft).length, live: docs()[params.id]?.slug?.current ?? null}
     if (/_id in \\[\\$d, \\$p\\]/.test(q)) return [docs()[params.d], docs()[params.p]].filter(Boolean).map(clone)
     if (/_type == "page"/.test(q)) return Object.values(docs()).map((d) => ({_id: d._id, _type: d._type, title: d.title, slug: d.slug?.current, orderRank: d.orderRank, publishedAt: d.publishedAt, _createdAt: d._createdAt}))
     return []
@@ -157,6 +163,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
   await page.locator('[data-choose="image"]').click(); await settle()
   const d = await draft()
+  check('Image: the pictures show at once', (await page.locator('[data-pictures]').count()) === 1)
   check('Image: one patch, the draft made from the published copy', (await tx()) === 1 && d && d.title === 'Chateau Seven' && d.sections.length === 6 && d.sections[1]._type === 'mediaRowSection' && d.sections[1].items.length === 1, JSON.stringify([await tx(), d?.sections.map((s) => s._key)]))
   check('the published copy is untouched', await page.evaluate(() => window.__docs.cs1.sections.length === 5))
 }
@@ -428,7 +435,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('Close closes it', await page.locator('[data-page-settings]').evaluate((e) => getComputedStyle(e).visibility === 'hidden'))
   /* Publish: off with no draft, then one publish of the draft */
   await page.evaluate(() => { window.__route = {docId: 'cs2'}; window.__rerender() }); await settle(150)
-  check('Publish is off when there is no draft', await page.locator('[data-publish]').isDisabled())
+  check('Publish is off when there is no draft', await page.locator('[data-publish]').evaluate((e) => e.hasAttribute('data-off')))
   await page.evaluate(() => { window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(150)
   check('Publish is on when there is a draft', !(await page.locator('[data-publish]').isDisabled()))
   const pubs = await page.evaluate(() => (window.__publishes ?? []).length)
@@ -914,6 +921,230 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('a post: one patch to the body, that item only', (await tx()) === tp + 1 && bd.body[1].items[0].videoPlayback === 'autoplay' && JSON.stringify(bd.body[0]) === JSON.stringify(blk('pb1', 'A few words before the clip')) && !('layoutSpec' in bd))
   void vcell
 }
+/*
+  A new page, what stops Publish, and the pages that do not draw blocks: at 1440x900 with a pointer and at 390x844 with
+  a finger, each on a tool of its own.
+*/
+const RANK = '0|hzzzzz:'
+const SIZES = [{name: '1440x900', viewport: {width: 1440, height: 900}}, {name: '390x844', viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true}]
+async function mount({name, ...size}, docs, assets = []) {
+  const ctx = await browser.newContext(size)
+  const p = await ctx.newPage()
+  p.on('pageerror', (e) => errors.push(`${name}: ${e}`))
+  p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`${name}: ${m.text()}`) })
+  await p.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#8fa5e6"/></svg>'}))
+  await p.route('https://tool.test/', (r) => r.fulfill({status: 200, contentType: 'text/html', body: `<meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><div id=app style="height:${size.viewport.height}px"></div>`}))
+  await p.goto('https://tool.test/')
+  await p.evaluate(([d, a]) => { window.__docs = d; window.__assets = a; window.__route = {} }, [docs, assets])
+  await p.addScriptTag({content: bundle})
+  await p.waitForSelector('[data-page-entry]')
+  const phone = !!size.hasTouch
+  const wait = async (ms = 80) => { await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.waitForTimeout(ms) }
+  const tap = async (sel) => { const l = p.locator(sel).first(); if (phone) await l.tap(); else await l.click(); await wait() }
+  const tx = () => p.evaluate(() => (window.__tx ?? []).length)
+  const all = () => p.evaluate(() => JSON.stringify(window.__docs))
+  /* to the list: on a phone it opens over the page */
+  const list = async () => { if (phone && (await p.locator('[data-page-list]').count()) === 0) await tap('[data-back]') }
+  const plus = async (type) => { await list(); await tap(`[data-page-list] [data-new="${type}"]`); await p.waitForSelector('[data-page]'); await wait(250) }
+  const openPage = async (id) => { await list(); await tap(`[data-page-list] [data-page-entry="${id}"]`); await wait(250) }
+  const settings = () => p.locator('[data-page-settings]')
+  const settingsOpen = () => settings().evaluate((e) => getComputedStyle(e).visibility === 'visible')
+  const focused = () => p.evaluate(() => document.activeElement?.getAttribute('data-field') ?? null)
+  const newDraft = (known) => p.evaluate((k) => Object.values(window.__docs).find((d) => d._id.startsWith('drafts.') && !k.includes(d._id)) ?? null, known)
+  return {name, phone, p, ctx, wait, tap, tx, all, list, plus, openPage, settings, settingsOpen, focused, newDraft}
+}
+const someDocs = () => ({
+  cs1: {_id: 'cs1', _type: 'caseStudy', pageType: 'Case Study', title: 'Chateau Seven', slug: {current: 'chateau-seven'}, sections: sectionsFixture(), orderRank: RANK},
+  pg1: {_id: 'pg1', _type: 'page', title: 'About', slug: {current: 'about'}, sections: []},
+  home: {_id: 'home', _type: 'page', title: 'Home', slug: {current: 'home'}},
+  blog: {_id: 'blog', _type: 'page', title: 'Blog page', slug: {current: 'blog'}},
+  contact: {_id: 'contact', _type: 'page', title: 'Contact', slug: {current: 'contact'}},
+  lic: {_id: 'lic', _type: 'page', title: 'Licence', slug: {current: 'image-license-info'}},
+  priv: {_id: 'priv', _type: 'page', title: 'Privacy', slug: {current: 'privacy-policy'}},
+  paint: {_id: 'paint', _type: 'page', title: 'MS Paint', slug: {current: 'ms-paint'}},
+  bp1: {_id: 'bp1', _type: 'blogPost', title: 'Old Post', slug: {current: 'old-post'}, publishedAt: '2024-01-01T00:00:00Z', body: postBody},
+})
+
+/* a plus in the list */
+for (const size of SIZES) {
+  const t = await mount(size, someDocs())
+  const {p, name} = t
+  const sizes = await p.locator('[data-page-list] [data-new]').evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [b.dataset.new, r.width, r.height, !!b.querySelector('[data-plus]'), b.innerText.trim()] }))
+  check(`${name}: a plus beside Work, Pages and Blog, 44px to tap, no words`, sizes.map((x) => x[0]).join() === 'caseStudy,page,blogPost' && sizes.every((x) => x[1] >= 44 && x[2] >= 44 && x[3] && x[4] === ''), JSON.stringify(sizes))
+  const before = await t.all()
+  await t.plus('page')
+  check(`${name}: the plus beside Pages opens an empty page, Page settings open, the cursor in Title`, (await t.settingsOpen()) && (await t.focused()) === 'title' && (await p.locator('[data-row]').count()) === 0 && (await p.locator('[data-field="title"]').inputValue()) === '')
+  await t.tap('[data-settings-close]')
+  await t.openPage('pg1')
+  check(`${name}: a plus pressed and left writes nothing`, (await t.tx()) === 0 && (await t.all()) === before)
+  check(`${name}: a page opened after that has Page settings closed`, !(await t.settingsOpen()))
+  /* a case study: typed, saved, last in Work */
+  await t.plus('caseStudy')
+  await p.keyboard.type('Kettle & Co'); await p.locator('[data-field="description"]').focus(); await t.wait(150)
+  const study = await t.newDraft([])
+  check(`${name}: typing a title is the first write: a case study, its address following the title, one patch`, (await t.tx()) === 1 && study?._type === 'caseStudy' && study.pageType === 'Case Study' && study.title === 'Kettle & Co' && study.slug.current === 'kettle-co', JSON.stringify(study))
+  check(`${name}: and it goes last in Work`, typeof study?.orderRank === 'string' && study.orderRank > RANK && study.orderRank.startsWith('0|'), study?.orderRank)
+  await t.tap('[data-settings-close]')
+  /* a page: something added before it has a title is also the first write */
+  await t.plus('page')
+  await t.tap('[data-settings-close]')
+  const n0 = await t.tx()
+  if (t.phone) await t.tap('[data-plus-spot="end"]')
+  else { const b = await p.locator('[data-page]').boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + 60); await t.wait() }
+  await t.tap('[data-choose="text"]')
+  const pg = await t.newDraft([study._id])
+  check(`${name}: adding a block is a first write too: a page with that block`, (await t.tx()) === n0 + 1 && pg?._type === 'page' && pg.sections.length === 1 && pg.sections[0]._type === 'textSection', JSON.stringify(pg))
+  await p.evaluate(() => document.activeElement?.blur()); await t.wait()
+  /* a post */
+  await t.plus('blogPost')
+  check(`${name}: the plus beside Blog opens an empty post with the cursor in Title`, (await t.settingsOpen()) && (await t.focused()) === 'title' && (await p.locator('[data-post]').count()) === 1 && (await t.tx()) === n0 + 1 && (await p.locator('[data-add-zone]').count()) === 1)
+  await p.keyboard.type('Fresh news'); await t.tap('[data-settings-close]')
+  await t.tap('[data-add-zone]'); await t.tap('[data-choose="text"]'); await t.wait(200)
+  await p.keyboard.type('First line'); await p.evaluate(() => document.activeElement?.blur()); await t.wait(150)
+  check(`${name}: a new post takes words at once: Text, typed in place, no layout written`, await p.evaluate(() => { const d = Object.values(window.__docs).find((x) => x._id.startsWith('drafts.') && x.title === 'Fresh news'); return d?.body.length === 1 && d.body[0].children[0].text === 'First line' && !d.layoutSpec }))
+  const post = await t.newDraft([study._id, pg._id])
+  check(`${name}: a typed post has a date, as Studio's own new post would`, post?._type === 'blogPost' && post.slug.current === 'fresh-news' && !Number.isNaN(Date.parse(post.publishedAt)) && Array.isArray(post.body), JSON.stringify(post))
+  await t.ctx.close()
+}
+/* Publish waits for a title and a free address */
+for (const size of SIZES) {
+  const t = await mount(size, someDocs())
+  const {p, name} = t
+  const published = () => p.evaluate(() => window.__publishes ?? [])
+  const red = () => p.locator('[data-page-settings] input').evaluateAll((els) => els.filter((e) => getComputedStyle(e).borderTopColor === 'rgb(208, 2, 27)').map((e) => e.dataset.field).join())
+  const off = () => p.locator('[data-publish]').evaluate((e) => String(e.hasAttribute('data-off')))
+  const type = async (field, text) => { await p.locator(`[data-field="${field}"]`).fill(text) }
+  await t.plus('page')
+  await t.tap('[data-settings-close]')
+  await t.tap('[data-publish]'); await t.wait(150)
+  check(`${name}: Publish is off with no title; pressing it opens Page settings with Title outlined in red`, (await off()) === 'true' && (await published()).length === 0 && (await t.settingsOpen()) && (await red()) === 'title' && (await t.focused()) === 'title' && (await t.tx()) === 0, `${await off()} ${await red()}`)
+  await type('title', 'Portfolio'); await t.tap('[data-publish]'); await t.wait(150)
+  check(`${name}: an address the site's own files hold: off, Address outlined`, (await off()) === 'true' && (await published()).length === 0 && (await red()) === 'address', await red())
+  await t.tap('[data-settings-close]'); await t.tap('[data-publish]'); await t.wait(150)
+  check(`${name}: pressed again with Page settings shut, it opens again`, (await t.settingsOpen()) && (await published()).length === 0)
+  await type('title', 'About'); await t.tap('[data-publish]'); await t.wait(150)
+  check(`${name}: an address another page has: off, Address outlined`, (await published()).length === 0 && (await red()) === 'address')
+  await type('title', 'Fine Words'); await type('address', ''); await t.tap('[data-publish]'); await t.wait(150)
+  check(`${name}: an empty address: off, Address outlined`, (await published()).length === 0 && (await red()) === 'address')
+  await type('address', 'fine-words'); await t.tap('[data-publish]'); await t.wait(200)
+  check(`${name}: a title and a free address: Publish is on and publishes, no outline`, (await off()) === 'false' && (await published()).length === 1 && (await red()) === '', JSON.stringify([await off(), await published(), await red()]))
+  /* a case study only shares /work with case studies: a name the site's root holds is fine there */
+  await t.plus('caseStudy'); await type('title', 'Chateau Seven'); await t.tap('[data-publish]'); await t.wait(150)
+  check(`${name}: an address another case study has: off`, (await published()).length === 1 && (await red()) === 'address')
+  await type('title', 'Video'); await t.tap('[data-publish]'); await t.wait(200)
+  check(`${name}: a case study may be at /work/video`, (await published()).length === 2)
+  /* a page with a file of its own keeps the address it is published at */
+  await t.tap('[data-settings-close]'); await t.openPage('pg1')
+  await t.list(); await t.tap('[data-page-list] [data-page-entry="pg1"]')
+  await type('description', 'New words'); await t.tap('[data-settings-close]'); await t.tap('[data-publish]'); await t.wait(200)
+  check(`${name}: About, which has its own file, still publishes`, (await published()).length === 3 && (await published())[2].join() === 'pg1,page', JSON.stringify(await published()))
+  await t.ctx.close()
+}
+/* the pages whose own files draw no blocks open their form in Structure */
+for (const size of SIZES) {
+  const t = await mount(size, someDocs())
+  const {p, name} = t
+  const listed = await p.locator('[data-page-list] [data-page-entry]').evaluateAll((els) => els.map((e) => e.dataset.pageEntry))
+  check(`${name}: ms-paint is not listed; home, blog, contact, licence and privacy are`, !listed.includes('paint') && ['home', 'blog', 'contact', 'lic', 'priv'].every((id) => listed.includes(id)), listed.join())
+  for (const id of ['home', 'blog', 'contact', 'lic', 'priv']) await t.tap(`[data-page-list] [data-page-entry="${id}"]`)
+  const got = await p.evaluate(() => (window.__intents ?? []).map((i) => `${i[0]} ${i[1].id} ${i[1].type}`).join())
+  check(`${name}: each opens its form in Structure, not the canvas, writing nothing`, got === 'edit home page,edit blog page,edit contact page,edit lic page,edit priv page' && (await p.locator('[data-page]').count()) === 0 && (await t.tx()) === 0, got)
+  await t.openPage('pg1')
+  check(`${name}: About still opens on the canvas`, (await p.locator('[data-page]').count()) === 1)
+  await t.ctx.close()
+}
+/* a picture already uploaded, wherever Pages asks for one */
+const ASSETS = [['old', 'red-kettle.jpg', '2024-01-01'], ['new', 'blue-poster.png', '2025-01-01'], ['mid', 'IMG_0042.jpg', '2024-06-01', 'A hand drawn pegasus'], ['sketch', 'sketch-one.jpg', '2025-02-01'], ['draftsketch', 'sketch-two.jpg', '2025-03-01']]
+  .map(([n, originalFilename, at, altText]) => ({_id: `image-${n}-1200x800-jpg`, _type: 'sanity.imageAsset', _createdAt: `${at}T00:00:00Z`, originalFilename, ...(altText ? {altText} : {})}))
+const ref = (n) => ({_type: 'image', asset: {_type: 'reference', _ref: `image-${n}-1200x800-jpg`}})
+const pictureDocs = () => ({
+  cs1: {_id: 'cs1', _type: 'caseStudy', pageType: 'Case Study', title: 'Chateau Seven', slug: {current: 'chateau-seven'}, sections: [
+    {_type: 'mediaRowSection', _key: 'r1', items: [{_type: 'mediaImage', _key: 'full', image: ref('old')}, {_type: 'mediaImage', _key: 'none'}]},
+    {_type: 'mediaRowSection', _key: 'rv', items: [{_type: 'mediaVideo', _key: 'v1', url: 'https://youtu.be/abc'}]},
+  ]},
+  sk1: {_id: 'sk1', _type: 'caseStudy', pageType: 'Grid Item', category: 'Sketch', title: 'A sketch', thumbnail: ref('sketch')},
+  'drafts.sk2': {_id: 'drafts.sk2', _type: 'caseStudy', pageType: 'Grid Item', category: 'Sketch', title: 'Another', thumbnail: ref('draftsketch')},
+  bp1: {_id: 'bp1', _type: 'blogPost', title: 'Old Post', slug: {current: 'old-post'}, publishedAt: '2024-01-01T00:00:00Z', body: postBody},
+})
+for (const size of SIZES) {
+  const t = await mount(size, pictureDocs(), ASSETS)
+  const {p, name} = t
+  const panel = () => p.locator('[data-pictures]')
+  const shown = () => p.locator('[data-pictures] [data-picture]').evaluateAll((els) => els.map((e) => e.dataset.picture.split('-')[1]).join())
+  const items = (row) => p.evaluate((r) => window.__docs['drafts.cs1']?.sections.find((s) => s._key === r).items, row)
+  const slot = () => p.locator('[data-row="r1"] [data-item="none"]')
+  await t.openPage('cs1')
+  /* the empty picture itself, not only its button */
+  { const b = await slot().boundingBox(); if (t.phone) await p.touchscreen.tap(b.x + b.width - 60, b.y + 100); else await p.mouse.click(b.x + b.width - 20, b.y + b.height - 20); await t.wait(150) }
+  check(`${name}: a click on an empty picture shows the uploaded pictures at once, writing nothing`, (await panel().count()) === 1 && (await t.tx()) === 0)
+  const where = await panel().evaluate((e) => { const b = e.getBoundingClientRect(); const a = document.querySelector('[data-page-settings]').parentElement.getBoundingClientRect(); return {w: b.width, right: Math.round(a.right - b.right), top: Math.round(b.top - a.top), h: Math.round(a.height - b.height), aw: a.width} })
+  check(`${name}: where Page settings is, and its size`, where.w === (t.phone ? 390 : 360) && where.right === 0 && where.top === 0 && where.h === 0, JSON.stringify(where))
+  check(`${name}: a plus first, then newest first, and never a Sketch's picture (published or draft)`, (await p.locator('[data-pictures] button[data-picture-upload] ~ [data-picture]').count()) === 3 && (await shown()) === 'new,mid,old', await shown())
+  check(`${name}: small versions only, loaded as they scroll into view`, await p.locator('[data-pictures] img').evaluateAll((els) => els.every((e) => /[?]w=240&/.test(e.src) && e.loading === 'lazy')))
+  const box = await p.locator('[data-pictures-search]').evaluate((e) => ({tag: e.tagName, size: parseFloat(getComputedStyle(e).fontSize), h: e.getBoundingClientRect().height, ui: !!e.closest('[data-ui]')}))
+  check(`${name}: one plain search box`, box.tag === 'INPUT' && box.size >= 16 && box.h >= 44 && !box.ui, JSON.stringify(box))
+  await p.locator('[data-pictures-search]').fill('KETTLE'); await t.wait()
+  const byName = await shown()
+  await p.locator('[data-pictures-search]').fill('pegasus'); await t.wait()
+  check(`${name}: it finds by file name and by alt text`, byName === 'old' && (await shown()) === 'mid', `${byName} ${await shown()}`)
+  await p.locator('[data-pictures-search]').press('Backspace'); await t.wait()
+  check(`${name}: Backspace in the search box removes nothing`, (await t.tx()) === 0)
+  await p.locator('[data-pictures-search]').fill('')
+  await t.tap(`[data-pictures] [data-picture="image-new-1200x800-jpg"]`)
+  check(`${name}: picking one writes the reference in one patch and closes`, (await t.tx()) === 1 && (await items('r1'))[1].image.asset._ref === 'image-new-1200x800-jpg' && (await panel().count()) === 0 && (await p.evaluate(() => window.__uploads ?? [])).length === 0)
+  if (t.phone) { await p.evaluate(() => { window.__keep = window.__route }); const b = await p.locator('[data-page]').boundingBox(); await p.touchscreen.tap(b.x + 6, b.y + 4); await t.wait() } // an empty tap drops the pick, and the tools are back
+  await t.tap('[data-undo]')
+  check(`${name}: Undo takes it back`, !(await items('r1'))[1]?.image, JSON.stringify(await items('r1')))
+  /* Change image on a picture that has one; a dropped file still works */
+  await p.evaluate(() => { window.__route = {}; window.__rerender() }); await t.wait(150)
+  await t.openPage('cs1')
+  await t.tap('[data-row="r1"] [data-item="full"]')
+  check(`${name}: a click on a picture that has one only picks it`, (await panel().count()) === 0)
+  let n = await t.tx()
+  await t.tap('[data-change-image]')
+  await t.tap('[data-pictures] [data-picture="image-mid-1200x800-jpg"]')
+  check(`${name}: Change image shows the pictures; one patch`, (await t.tx()) === n + 1 && (await items('r1'))[0].image.asset._ref === 'image-mid-1200x800-jpg')
+  n = await t.tx()
+  await t.tap('[data-change-image]'); await t.tap('[data-pictures-close]')
+  check(`${name}: Close writes nothing`, (await panel().count()) === 0 && (await t.tx()) === n)
+  await t.tap('[data-change-image]')
+  await p.setInputFiles('[data-pictures] [data-file]', {name: 'fresh.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('xx')}); await t.wait(150)
+  check(`${name}: the plus square uploads, one patch`, (await t.tx()) === n + 1 && (await items('r1'))[0].image.asset._ref === 'image-new123-800x1000-jpg' && (await p.evaluate(() => window.__uploads.length)) === 1)
+  n = await t.tx()
+  await p.locator('[data-row="r1"] [data-item="full"]').evaluate((e) => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'dropped.jpg', {type: 'image/jpeg'})); e.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dt})) }); await t.wait(150)
+  check(`${name}: a dropped file still uploads and is set`, (await t.tx()) === n + 1 && (await p.evaluate(() => window.__uploads.at(-1)[1])) === 'dropped.jpg')
+  /* a video's poster */
+  await p.evaluate(() => { window.__route = {}; window.__rerender() }); await t.wait(150)
+  await t.openPage('cs1')
+  await t.tap('[data-row="rv"] [data-item]')
+  n = await t.tx()
+  await t.tap('[data-video-poster]')
+  await t.tap('[data-pictures] [data-picture="image-old-1200x800-jpg"]')
+  check(`${name}: Change poster shows the pictures; one patch`, (await t.tx()) === n + 1 && (await items('rv'))[0].videoPoster.asset._ref === 'image-old-1200x800-jpg')
+  /* a post: Change image, and a new Image box */
+  await t.openPage('bp1')
+  const body = () => p.evaluate(() => (window.__docs['drafts.bp1'] ?? window.__docs.bp1).body)
+  const cell = t.phone ? '[data-phone-post] [data-cell]:has(img)' : '[data-grid] [data-cell]:has(img)'
+  await t.tap(cell)
+  n = await t.tx()
+  await t.tap('[data-change-image]')
+  await t.tap('[data-pictures] [data-picture="image-mid-1200x800-jpg"]')
+  check(`${name}: a post's Change image shows the pictures; one patch`, (await t.tx()) === n + 1 && (await p.evaluate(() => JSON.stringify(window.__docs['drafts.bp1']).includes('image-mid-1200x800-jpg'))))
+  await p.evaluate(() => { window.__route = {}; window.__rerender() }); await t.wait(150)
+  await t.openPage('bp1')
+  const before = (await body()).length
+  await t.tap('[data-add-zone]'); await t.tap('[data-choose="image"]'); await t.wait(250)
+  check(`${name}: a new Image on a post shows the pictures at once`, (await panel().count()) === 1 && (await body()).length === before + 1)
+  await t.tap('[data-pictures-close]')
+  n = await t.tx()
+  await t.tap(t.phone ? '[data-phone-post] [data-cell] >> nth=-1' : `[data-grid] [data-cell][data-index="${await p.locator('[data-grid] [data-cell]').evaluateAll((els) => Math.max(...els.map((e) => Number(e.dataset.index))))}"]`)
+  check(`${name}: and its empty box, clicked again, shows them`, (await panel().count()) === 1 && (await t.tx()) === n)
+  await t.tap('[data-pictures] [data-picture="image-new-1200x800-jpg"]')
+  check(`${name}: picking fills it, one patch`, (await t.tx()) === n + 1 && (await body()).at(-1).items[0].image?.asset._ref === 'image-new-1200x800-jpg', JSON.stringify((await body()).at(-1)))
+  await t.tap('[data-change-image]')
+  check(`${name}: and it offers Change image like any other picture`, (await panel().count()) === 1)
+  await t.ctx.close()
+}
 /* a phone (part 4): 390x844, a finger. Phone is the page as a phone sees it; Computer the computer page at that width. */
 {
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, deviceScaleFactor: 2})
@@ -1020,6 +1251,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('phone: the chooser is on the screen, inside the page area', chooserBox.y >= canvasBox.y && chooserBox.y + chooserBox.height <= canvasBox.y + canvasBox.height + 1 && chooserBox.x >= 0 && chooserBox.x + chooserBox.width <= 390, JSON.stringify({chooserBox, canvasBox}))
   await phone.locator('[data-choose="image"]').tap(); await psettle(150)
   check('phone: choosing Image places a row, one patch', (await ptx()) === before + 1 && (await psecs()).split(',').length === 6)
+  check('phone: and shows the pictures at once', (await phone.locator('[data-pictures]').count()) === 1)
+  await phone.locator('[data-pictures-close]').tap(); await psettle(100)
   await toTop()
   const countsBefore = await phone.evaluate(() => window.__docs['drafts.cs1'].sections.map((x) => (x.items ?? []).length).join())
   await phone.locator('[data-plus-spot="row"]').first().scrollIntoViewIfNeeded()

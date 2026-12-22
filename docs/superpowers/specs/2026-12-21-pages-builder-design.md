@@ -186,3 +186,23 @@ Computer / Phone, and Zoom in with Computer; the row of tools at the bottom), `P
   settings and Remove in the row); Computer is the post at the phone's width. No dragging of boxes on a phone yet.
 - **Not matched:** the grid is not drawn behind a post on Phone; the keyboard
   handling is written from the visual viewport and not tried on a real phone.
+
+## Built (a new page, and pictures already uploaded, 22 Dec)
+
+Plan: `docs/superpowers/plans/2026-12-22-pages-new-page-and-pictures.md`.
+
+- **Any page at its address.** `src/pages/[slug].astro` draws a published `page` document whose address no file holds,
+  as `/video` is drawn. The taken addresses are `src/lib/pageAddresses.ts` (top level of `src/pages`, `public`,
+  `functions`, the sources in `_redirects`, `home`, `ms-paint`); `scripts/test-page-addresses.mjs` checks the list and
+  builds the site with made-up documents. New pages are in the sitemap.
+- **A plus beside Work, Pages and Blog** (`pages/newPage.ts`): a page held in the tool, written by its first change,
+  Page settings open with the cursor in Title. A case study goes last in Work; a post gets today's date.
+- **Publish** looks off with no title or address, or a taken one; pressing it opens Page settings with that box
+  outlined in red. A published page keeps its own address (About is at `/about`).
+- **Home, blog, contact, image licence and privacy** open their form in Structure; ms-paint is not listed.
+- **Pictures** (`pages/Pictures.tsx`): wherever a picture is asked for, the uploaded ones, never a Sketch's. An empty
+  picture, or a new Image, shows them at once. A post with no layout now takes Image and Text at its end, so a new post
+  can be written; the box Place here makes on a post now takes a picture.
+- **Not tried on a real phone:** whether the keyboard comes up by itself when a new page opens with the cursor in Title.
+- **Not done:** an uploaded picture that no document uses (71 on 22 Dec, a few of them process sketches by their file
+  names) is offered; only pictures a Sketch uses are left out.

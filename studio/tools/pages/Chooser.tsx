@@ -19,7 +19,7 @@ const OTHER: {id: string; label: string}[] = [
 /* Where a click would open a chooser again: the click that closes this one stops there. */
 const REOPENS = '[data-page-bg], [data-add-zone]'
 
-export function Chooser({x, y, onChoose, onCancel, only = false}: {x: number; y: number; onChoose: (kind: string) => void; onCancel: () => void; only?: boolean}) {
+export function Chooser({x, y, onChoose, onCancel, only = false, reveal = false}: {x: number; y: number; onChoose: (kind: string) => void; onCancel: () => void; only?: boolean; reveal?: boolean}) {
   const el = useRef<HTMLDivElement>(null)
   const cancel = useRef(onCancel)
   cancel.current = onCancel
@@ -40,6 +40,8 @@ export function Chooser({x, y, onChoose, onCancel, only = false}: {x: number; y:
     document.addEventListener('keydown', key)
     return () => { document.removeEventListener('pointerdown', down, true); document.removeEventListener('keydown', key) }
   }, [])
+  /* on a phone it opens under a finger near the bottom of the screen: bring it into view */
+  useEffect(() => { if (reveal) el.current?.scrollIntoView?.({block: 'nearest'}) }, [reveal])
   const primary = {height: 56, minWidth: 140, padding: '0 20px', background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, borderRadius: 0, font: '700 16px "Inter Tight", sans-serif', cursor: 'pointer'} as const
   const word = {height: 40, padding: '0 12px', background: '#fff', color: INK, border: `1px solid ${INK}`, borderRadius: 0, font: '400 15px "Gothic A1", sans-serif', whiteSpace: 'nowrap', cursor: 'pointer'} as const
   return (

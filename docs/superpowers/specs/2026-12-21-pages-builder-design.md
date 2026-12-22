@@ -165,3 +165,24 @@ the lines) and Page settings (click the page's heading, or the open page's name 
 deals strip's first thumbnail is the tidy rows.
 
 - Shuffle now works on a page with a dealt layout too (it replaces that layout; Undo brings it back).
+
+## Built (part 4, 22 Dec): the phone
+
+A narrow screen gets the builder, not a stack: `studio/tools/pages/PhoneChrome.tsx` (the bar at the top: Pages, the page's name,
+Computer / Phone, and Zoom in with Computer; the row of tools at the bottom), `PageCanvas` and `PostCanvas` with a `phone` prop.
+`PhoneStack` and its Move up / Move down are gone.
+
+- **Phone** draws the page by the site's own phone rules (`src/lib/builder/phoneRows.ts`, numbers read off the built site at
+  390x844 and checked in `scripts/test-builder-phone.mjs`): a 358 column, 24 between sections, a pair stacks, three or more are a
+  strip that scrolls sideways. **Computer** draws the computer page at the phone's width (Zoom in: full size, scrolled sideways).
+  Switching writes nothing.
+- **Touch.** A tap picks, a second tap adds, a tap on a picked piece drops it, an empty tap drops all. Only a picked piece takes
+  the finger; any other lets the page scroll. Two taps on words type; the typed line is kept above the keyboard
+  (`useKeepTyping.ts`, from the visual viewport). The pluses are drawn at finger size (between rows, beside a row with room, at
+  the end); a plus opens the same chooser. A pick's actions replace the tools in the bottom row.
+- **Dragging on Phone** moves the section in page order (a row up or down, or a picture into a row); the computer page follows,
+  because it is the same list of sections.
+- **Posts on a phone:** Phone stacks the post's boxes in reading order (tap picks, two taps type, Edit, Change image, video
+  settings and Remove in the row); Computer is the post at the phone's width. No dragging of boxes on a phone yet.
+- **Not matched:** the grid is not drawn behind a post on Phone; the keyboard
+  handling is written from the visual viewport and not tried on a real phone.

@@ -15,9 +15,9 @@ export const BASELINE_STEP = 24
 export const TEXT_HEAD = 48
 
 /** x of every column line on a page `width` wide, whole pixels, each position once. */
-export function columnLines(grid: GridId, width: number): number[] {
+export function columnLines(grid: GridId, width: number, roomIn?: number): number[] {
   const lat = LATTICES[LATTICE_OF[grid]]
-  const room = roomAt(width)
+  const room = roomIn ?? roomAt(width)
   const left = Math.round((width - room) / 2)
   const unit = room / lat.widthUnits
   const xs = guideLines(lat).map((g) => left + Math.round(guidePx(g, unit)))

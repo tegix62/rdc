@@ -10,19 +10,30 @@ import type {Layout} from '../../../src/lib/layout/types'
 const NAVY = '#002885'
 export type DealShot = {sections: any[]; layout: Layout | null}
 
-export function DealsStrip({rows, rowsOn, onRows, deals, current, onPick, latticeId}: {rows: DealShot; rowsOn: boolean; onRows: () => void; deals: DealShot[]; current: number; onPick: (i: number) => void; latticeId: string}) {
+export function DealsStrip({rows, rowsOn, onRows, deals, current, onPick, latticeId, bar = false}: {rows: DealShot; rowsOn: boolean; onRows: () => void; deals: DealShot[]; current: number; onPick: (i: number) => void; latticeId: string; bar?: boolean}) {
   const shown = deals.map((_, i) => i).filter((i) => deals.length <= 6 || i === 0 || i >= deals.length - 5)
   /* one thumbnail; `n` is the deal's number, none for the rows */
   const thumb = (shot: DealShot, on: boolean, n: number | null, pick: () => void) => {
     const m = dealMini(shot.sections, shot.layout, latticeId)
     return (
       <button key={n ?? 'rows'} type="button" data-deal={n === null ? undefined : n - 1} data-deal-rows={n === null ? '' : undefined} data-deal-current={on || undefined} aria-label={n === null ? 'Use the rows' : `Deal ${n}`} aria-pressed={on} onClick={pick}
-        style={{position: 'relative', display: 'block', padding: 0, margin: 0, background: '#fff', border: `2px solid ${on ? NAVY : '#c3cde8'}`, borderRadius: 0, boxSizing: 'border-box', width: 68, height: m.h + 4, cursor: 'pointer'}}>
-        <span style={{position: 'relative', display: 'block', width: 60, height: m.h, background: '#fff', overflow: 'hidden'}}>
+        style={{position: 'relative', display: 'block', flex: '0 0 auto', padding: 0, margin: 0, background: '#fff', border: `2px solid ${on ? NAVY : '#c3cde8'}`, borderRadius: 0, boxSizing: 'border-box', width: 68, height: (bar ? Math.min(m.h, 52) : m.h) + 4, cursor: 'pointer'}}>
+        <span style={{position: 'relative', display: 'block', width: 60, height: bar ? Math.min(m.h, 52) : m.h, background: '#fff', overflow: 'hidden'}}>
           {m.minis.map((q, k) => <span key={k} style={{position: 'absolute', left: q.x, top: q.y, width: q.w, height: q.h, background: q.color}} />)}
         </span>
         {n !== null && <span style={{position: 'absolute', left: 0, bottom: 0, background: on ? NAVY : '#fff', color: on ? '#fff' : '#1a1a1a', font: '700 14px "Inter Tight", sans-serif', padding: '2px 7px'}}>{n}</span>}
       </button>
+    )
+  }
+  /* on a phone the strip is a row of its own above the tools, scrolling sideways */
+  if (bar) {
+    return (
+      <div data-deals data-deals-bar style={{display: 'flex', alignItems: 'center', gap: 8, height: 64, flex: '0 0 64px', padding: '0 8px', boxSizing: 'border-box', borderTop: '1px solid #1a1a1a', background: '#fff', overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none'}}>
+        <span style={{flex: '0 0 auto', font: '700 14px "Inter Tight", sans-serif', color: NAVY}}>Deal</span>
+        {thumb(rows, rowsOn, null, onRows)}
+        {shown.map((i) => thumb(deals[i], i === current, i + 1, () => onPick(i)))}
+        <span aria-hidden="true" style={{flex: '0 0 4px', height: 1}} />
+      </div>
     )
   }
   return (

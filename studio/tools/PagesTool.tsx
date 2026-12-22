@@ -98,6 +98,12 @@ function PagesTool() {
   const layout = useMemo(() => pagesLayout(doc?.layoutSpec, parsePostLayout), [doc?.layoutSpec])
   const layoutNow = useRef(layout)
   layoutNow.current = layout
+  /* the lit grid is the grid the saved layout is on, also after Undo, Redo, a thumbnail or opening another page */
+  const savedLattice = useMemo(() => (parsePostLayout(doc?.layoutSpec) as any)?.latticeId, [doc?.layoutSpec])
+  useEffect(() => {
+    const g = (Object.keys(LATTICE_OF) as GridId[]).find((k) => LATTICE_OF[k] === savedLattice)
+    if (g) setGrid(g)
+  }, [openId, savedLattice])
   const isPost = doc?._type === 'blogPost'
   const postCtl = useRef<PostCtl | null>(null)
   const [post, setPost] = useState<PostState>({hasContent: false, picked: 0})
@@ -127,10 +133,12 @@ function PagesTool() {
     if (!chosen.length) return
     const before = now.current
     const prev = layoutNow.current
-    const latticeId = layoutNow.current?.latticeId ?? LATTICE_OF[grid]
+    /* the whole page is laid out afresh on the lit grid; a few picked pieces stay on the grid the rest is on */
+    const from = !live.length && prev?.latticeId !== LATTICE_OF[grid] ? null : prev
+    const latticeId = from?.latticeId ?? LATTICE_OF[grid]
     const m: any = measureFromDom(24, typeStyles('site'))
     try {
-      const r = shufflePicked(before, layoutNow.current, chosen, latticeId, Math.floor(Math.random() * 1e9), m)
+      const r = shufflePicked(before, from, chosen, latticeId, Math.floor(Math.random() * 1e9), m)
       now.current = r.sections
       void write({sections: r.sections, layoutSpec: serializeLayout(r.layout)}, {sections: before, layoutSpec: specNow.current})
       setPicks(live.length ? (r.picked as Pick[]) : [])

@@ -4,6 +4,8 @@
   and only one is in flight at a time. The sections before each change are kept for Undo.
   About, until it is first changed here, is shown as the blocks it becomes (lib/builder/fixedPage.ts): `turned` holds
   those fields, written with the first change to its blocks and not with its title or address.
+  Undo and Redo last for the visit to Studio: leaving a page keeps its steps (`kept`), and coming back gives them again
+  unless the page was changed somewhere else meanwhile, when an old step would overwrite that change.
   `unsaved` is a page a plus has just opened (newPage.ts): nowhere in the dataset until its first change.
 */
 import {useCallback, useEffect, useRef, useState} from 'react'
@@ -11,6 +13,14 @@ import {useClient} from 'sanity'
 import {aboutAsBlocks} from '../../../src/lib/builder/fixedPage'
 
 export type PageDoc = Record<string, any> & {_id: string; _type: string}
+
+type Steps = Record<string, any>[]
+type Kept = {undo: Steps; redo: Steps; was: string; busy: Promise<unknown>}
+const kept = new Map<string, Kept>()
+
+/* the page's own fields as one string, whatever order its keys come in */
+const sorted = (v: any): any => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v)
+const contentOf = (d: PageDoc) => JSON.stringify(sorted(Object.fromEntries(Object.entries(d).filter(([k]) => !k.startsWith('_')))))
 
 export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
   const client = useClient({apiVersion: '2024-01-01'})
@@ -33,7 +43,10 @@ export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
     setDoc(null); setUndo([]); setHasDraft(false)
     if (!id) return
     let live = true
-    const load = () => Promise.resolve(client.fetch(`*[_id in [$d, $p]]`, {d: `drafts.${id}`, p: id})).then((rows: any[]) => {
+    let back = kept.get(id)
+    kept.delete(id)
+    /* the first read waits for changes still being written when the page was left */
+    const load = () => Promise.resolve(back?.busy).then(() => client.fetch(`*[_id in [$d, $p]]`, {d: `drafts.${id}`, p: id})).then((rows: any[]) => {
       if (!live) return
       const draft = rows.find((r) => r._id === `drafts.${id}`)
       const d = draft ?? rows.find((r) => r._id === id) ?? (fresh.current?._id === id ? fresh.current : null)
@@ -41,10 +54,18 @@ export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
       turned.current = d && fields ? {doc: d, fields} : null
       latest.current = d && fields ? {...d, ...fields} : d
       setDoc(latest.current); setHasDraft(!!draft)
+      if (back && latest.current && !undoStack.current.length && !redoStack.current.length && contentOf(latest.current) === back.was) {
+        undoStack.current = back.undo; redoStack.current = back.redo; setUndo(back.undo); setRedoCount(back.redo.length)
+      }
+      back = undefined
     }).catch(() => {})
     load()
     const sub = (client as any).listen?.(`*[_id in ["drafts.${id}", "${id}"]]`, {}, {visibility: 'query', includeResult: false})?.subscribe?.(() => { load() })
-    return () => { live = false; sub?.unsubscribe?.() }
+    return () => {
+      live = false; sub?.unsubscribe?.()
+      if (back) kept.set(id, back) // left before it had loaded
+      else if (latest.current && (undoStack.current.length || redoStack.current.length)) kept.set(id, {undo: undoStack.current, redo: redoStack.current, was: contentOf(latest.current), busy: busy.current})
+    }
   }, [client, id])
 
   /* Write fields to the draft: one transaction. `before` is what Undo puts back. */

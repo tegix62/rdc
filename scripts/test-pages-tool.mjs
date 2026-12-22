@@ -145,10 +145,10 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
   check('Place here shows over empty space between rows: a plus, no words, still labelled', (await page.locator('[data-place-here]').count()) === 1 && (await page.locator('[data-place-here]').innerText()).trim() === '' && (await page.locator('[data-place-here] [data-plus]').count()) === 1 && (await page.locator('[data-place-here]').getAttribute('aria-label')) === 'Place here')
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
-  check('a plus offers all twelve: Image and Text side by side, the ten other blocks on one line under them, no heading, no Cancel', await page.locator('[data-chooser]').evaluate((e) => {
+  check('a plus offers all thirteen: Image and Text side by side, the eleven other blocks on one line under them, no heading, no Cancel', await page.locator('[data-chooser]').evaluate((e) => {
     const bs = [...e.querySelectorAll('button')]
     const top = (b) => b.getBoundingClientRect().top
-    return bs.map((b) => b.innerText).join('|') === 'Image|Text|Button|Embed|Contact form|Video|Mosaic|Gather|Stat callout|Achievements|Icon tray|Video hero' && e.innerText.split(/\n+|\t/).join(' ').trim() === bs.map((b) => b.innerText).join(' ')
+    return bs.map((b) => b.innerText).join('|') === 'Image|Text|Button|Embed|Contact form|Video|Mosaic|Gather|Work|Stat callout|Achievements|Icon tray|Video hero' && e.innerText.split(/\n+|\t/).join(' ').trim() === bs.map((b) => b.innerText).join(' ')
       && top(bs[0]) === top(bs[1]) && bs.slice(2).every((b) => top(b) === top(bs[2]) && top(b) > top(bs[0]) && b.getBoundingClientRect().height === 40 && getComputedStyle(b).backgroundColor === 'rgb(255, 255, 255)' && getComputedStyle(b).borderTopColor === 'rgb(26, 26, 26)')
   }))
   await page.keyboard.press('Escape'); await settle()
@@ -157,7 +157,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
   check('a click outside the page closes it', (await page.locator('[data-chooser]').count()) === 0 && (await tx()) === 0)
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
-  { const pg = await box(page.locator('[data-page]')); await page.mouse.click(pg.x + pg.width - 60, b.y - 20); await settle() }
+  { const pg = await box(page.locator('[data-page]')); await page.mouse.click(pg.x + 6, b.y - 20); await settle() }
   check('a click on empty page outside it closes it and does not open another', (await page.locator('[data-chooser]').count()) === 0 && (await tx()) === 0)
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
@@ -477,7 +477,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 /* each of the ten other blocks, chosen from a plus, adds that block (the Contact form's turn is with its own checks, below:
    one more placement here would change the chance the Shuffles after it are dealt with) */
 {
-  const kinds = [['button', 'buttonSection'], ['embed', 'embed'], ['video', 'mediaRowSection'], ['mosaic', 'gridSection'], ['gather', 'gatherSection'], ['statCalloutSection', 'statCalloutSection'], ['achievementsSection', 'achievementsSection'], ['aestheticRangeSection', 'aestheticRangeSection'], ['videoHeroSection', 'videoHeroSection']]
+  const kinds = [['button', 'buttonSection'], ['embed', 'embed'], ['video', 'mediaRowSection'], ['mosaic', 'gridSection'], ['gather', 'gatherSection'], ['work', 'workSection'], ['statCalloutSection', 'statCalloutSection'], ['achievementsSection', 'achievementsSection'], ['aestheticRangeSection', 'aestheticRangeSection'], ['videoHeroSection', 'videoHeroSection']]
   for (const [id, type] of kinds) {
     await page.evaluate((id) => { window.__docs[`add-${id}`] = {_id: `add-${id}`, _type: 'page', title: id, slug: {current: id}, sections: []}; window.__route = {docId: `add-${id}`}; window.__rerender() }, id)
     await settle(150)
@@ -1270,6 +1270,45 @@ for (const size of SIZES) {
   await t.openPage('bp1')
   await openPlus(true)
   check(`${name}: a post is not offered it`, (await p.locator('[data-chooser]').count()) === 1 && (await offered()) === 0)
+  await t.ctx.close()
+}
+/* About: opened as the blocks it becomes, written only by a change to them; a heading is typed in place */
+for (const size of SIZES) {
+  const about = {_id: 'pg2', _type: 'page', title: 'About', heading: 'Chris Rumeau', slug: {current: 'about'}, heroImage: asset('me', 1900, 1900), body: [blk('a1', word(40)), blk('a2', word(40))]}
+  const t = await mount(size, {pg2: about})
+  const {p, name} = t
+  await t.openPage('pg2')
+  const saved = () => p.evaluate(() => window.__docs['drafts.pg2'])
+  check(`${name}: About shows its picture, words, work and buttons, and nothing is written`, (await p.locator('[data-row]').evaluateAll((els) => els.map((e) => e.dataset.row).join())) === 'about-picture,about-words,about-work,about-contact,about-portfolio' && (await t.tx()) === 0)
+  check(`${name}: the work is under its heading`, (await p.locator('[data-work-face]').innerText()).includes('Recent work'))
+  if (!t.phone) {
+    const sides = await p.evaluate(() => ['about-picture', 'about-words'].map((k) => document.querySelector(`[data-item="${k === 'about-picture' ? 'about-picture-1' : k}"]`).getBoundingClientRect()).map((r) => [Math.round(r.left), Math.round(r.right), Math.round(r.top)]))
+    check(`${name}: the words are beside the picture`, sides[1][0] > sides[0][1] && Math.abs(sides[0][2] - sides[1][2]) <= 1, JSON.stringify(sides))
+    const tops = () => p.locator('[data-row]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)).join())
+    const before = await tops()
+    await p.locator('[data-para="heading"]').dblclick(); await t.wait()
+    await p.keyboard.press('Control+A'); await p.keyboard.type('Chris'); await p.keyboard.press('Escape'); await t.wait(200)
+    const d = await saved()
+    check(`${name}: typing in the heading writes the blocks and takes the words out of their old field, one patch`, (await t.tx()) === 1 && d.sections.find((x) => x._key === 'about-words').heading === 'Chris' && !('body' in d) && !('heroImage' in d) && !!d.layoutSpec, JSON.stringify(Object.keys(d)))
+    check(`${name}: the published page is as it was`, await p.evaluate(() => 'body' in window.__docs.pg2 && !window.__docs.pg2.sections))
+    check(`${name}: nothing on the page moved`, (await tops()) === before, `${before} ${await tops()}`)
+    await t.tap('[data-undo]'); await t.wait(200)
+    check(`${name}: Undo puts the heading back`, (await saved()).sections.find((x) => x._key === 'about-words').heading === 'Chris Rumeau')
+    await p.locator('[data-item="about-work"]').click(); await t.wait(200)
+    await p.locator('[data-field="heading"]').fill('Selected work'); await p.keyboard.press('Enter'); await t.wait(200)
+    check(`${name}: the work's heading is typed under it`, (await saved()).sections.find((x) => x._key === 'about-work').heading === 'Selected work' && (await p.locator('[data-work-face]').innerText()).includes('Selected work'))
+  }
+  await t.ctx.close()
+}
+{
+  const t = await mount(SIZES[0], {pg2: {_id: 'pg2', _type: 'page', title: 'About', heading: 'Chris Rumeau', slug: {current: 'about'}, body: [blk('a1', word(40))]}})
+  await t.openPage('pg2')
+  await t.p.evaluate(() => { const el = document.querySelector('[data-openid], [data-page-id="pg2"], [data-open="pg2"]'); el?.click() })
+  await t.openPage('pg2'); await t.wait(250)
+  const f = t.p.locator('[data-field="description"]')
+  if (await f.isVisible()) { await f.fill('New'); await f.blur(); await t.wait(200) }
+  const d = await t.p.evaluate(() => window.__docs['drafts.pg2'])
+  check('a new description for About leaves the page as it is drawn now', d?.seoDescription === 'New' && Array.isArray(d.body) && !d.sections, JSON.stringify(d && Object.keys(d)))
   await t.ctx.close()
 }
 /* a phone (part 4): 390x844, a finger. Phone is the page as a phone sees it; Computer the computer page at that width. */

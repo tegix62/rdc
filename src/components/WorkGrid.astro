@@ -30,9 +30,11 @@ interface Props {
   heading?: string;
   /** Where the "see everything" link goes. */
   moreHref?: string;
+  /** The heading's id, for a page that holds more than one. */
+  id?: string;
 }
 
-const { items = [], heading = 'Selected work', moreHref = '/portfolio' } = Astro.props;
+const { items = [], heading = 'Selected work', moreHref = '/portfolio', id = 'peek-heading' } = Astro.props;
 
 // Shipped with gather. This points at a Portfolio behaviour, so the two
 // have to agree: a door into a gather that is switched off is a link to
@@ -41,9 +43,9 @@ const GATHER_LINKS = true;
 ---
 
 {items.length > 0 && (
-  <section class="peek" aria-labelledby="peek-heading">
+  <section class="peek" aria-labelledby={id}>
     <div class="peek__head">
-      <h2 class="peek__label" id="peek-heading">{heading}</h2>
+      <h2 class="peek__label" id={id}>{heading}</h2>
       <a class="peek__more" href={moreHref}>
         All work <span aria-hidden="true">&rarr;</span>
       </a>

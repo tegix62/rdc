@@ -17,7 +17,7 @@ const NAVY = '#002885'
 const NAVY_DARK = '#001c5e'
 const INK = '#1a1a1a'
 const RED = '#a31515'
-export const hasFields = (type: unknown): boolean => type === 'buttonSection' || type === 'embed'
+export const hasFields = (type: unknown): boolean => type === 'buttonSection' || type === 'embed' || type === 'workSection'
 
 /** The button is the live site's (.button in 16-plain.css: square, 2px round, 5px under). `s`: how big a pixel of the site is drawn here. */
 export function BlockFace({item, s = '1'}: {item: any; s?: string}) {
@@ -61,8 +61,9 @@ function Field({name, value, say, onDone, problem, focus, area, now, onFocus}: {
   const keep = (v: string) => { if (v !== kept.current) { kept.current = v; latest.current.onDone(v) } }
   useEffect(() => () => keep(latest.current.text), []) // eslint-disable-line react-hooks/exhaustive-deps
   const wrong = left ? problem(text) : null
+  const plain = name === 'label' || name === 'heading' // words, not an address or code
   const props = {
-    'data-field': name, 'aria-label': say, placeholder: say, value: text, autoFocus: focus, autoCapitalize: name === 'label' ? undefined : 'none', autoCorrect: name === 'label' ? undefined : 'off', spellCheck: name === 'label', autoComplete: 'off',
+    'data-field': name, 'aria-label': say, placeholder: say, value: text, autoFocus: focus, autoCapitalize: plain ? undefined : 'none', autoCorrect: plain ? undefined : 'off', spellCheck: plain, autoComplete: 'off',
     onChange: (e: any) => { const v = e.target.value; latest.current = {...latest.current, text: v}; setText(v); if (now?.(v)) keep(v) },
     onFocus: () => onFocus(true),
     onBlur: () => { onFocus(false); setLeft(true); keep(latest.current.text) },
@@ -96,7 +97,9 @@ export function BlockFields({item, x, y, width, focus, onChange, onTyping}: {ite
   }
   return (
     <div ref={box} data-block-fields onPointerDown={stop} onClick={stop} onDoubleClick={stop} style={{position: 'absolute', left: x, top: y, width, zIndex: 75, scrollMargin: 12, boxSizing: 'border-box', padding: 8, background: '#fff', outline: `2px solid ${NAVY}`, pointerEvents: 'auto', cursor: 'default'}}>
-      {item._type === 'buttonSection' ? (
+      {item._type === 'workSection' ? (
+        <Field name="heading" say="Heading" value={item.heading ?? ''} focus={focus} problem={() => null} onDone={(heading) => give({...latest.current, heading})} onFocus={onTyping} />
+      ) : item._type === 'buttonSection' ? (
         <>
           <Field name="label" say="Words" value={item.label ?? ''} focus={focus} problem={() => null} onDone={(label) => give({...latest.current, label})} onFocus={onTyping} />
           <Field name="link" say="Link" value={item.link ?? ''} problem={buttonProblem} onDone={(link) => give({...latest.current, link: buttonLink(link) ?? link})} onFocus={onTyping} />

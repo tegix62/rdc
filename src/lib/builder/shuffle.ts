@@ -58,6 +58,7 @@ export function boxesFor(sections: any[], layout: Layout | null, latticeId: stri
     const e = layout.boxes.find((b) => b.id !== undefined && b.id === idOf(s._key))
     let box: Box
     if (!e) { box = {...f, y: bottom + 2}; bottom = box.y + box.h } // a new section goes below everything
+    else if (changed.has(s._key) && isLooseId(e.id) && s._type !== 'mediaRowSection') box = {...e} // words typed in, a button renamed: its box keeps its size, and the page grows if the words need it
     else if (changed.has(s._key)) box = {...f, x: isLooseId(e.id) ? Math.max(0, Math.min(e.x, W - f.w)) : f.x, y: e.y} // a row keeps its place in the page (centred, or on its columns); a loose piece keeps where it was put
     else box = {...e}
     boxes.push(box)

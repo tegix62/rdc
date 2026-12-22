@@ -993,6 +993,12 @@ main {
 .layout-post__cell .work-section--embed {
   margin-inline: 0;
 }
+/* a button in a narrow box stays on one line, over the space beside it */
+@media (min-width: 64rem) {
+  .layout-post__cell .work-section--button .button {
+    white-space: nowrap;
+  }
+}
 /* the form's boxes reach both sides of its own */
 .layout-post__cell .work-section--contact {
   max-width: none;

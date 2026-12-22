@@ -27,6 +27,12 @@ code comments use his:
     pieces stacked beside it, or right across; in posts the story runs right of a side column. Tufte: a main column and a
     margin. In code: `shufflePage` in `src/lib/builder/shuffle.ts` (`even`, `front`, `main`). Shuffle never gives the page
     already on show (`freshPage`).
+  - **How the editor feels** (22 Dec, Chris picked "Steps" from the mockups; `studio/tools/pages/feel.ts`). A dragged piece is
+    always at a place on the grid, leans toward the hand, and pops out when pressed. What it lands on goes down to make room, but holds
+    until pulled 34px further. Over a row with room it goes with the hand and joins on letting go. No landing outline over
+    blocks. Lines are one pixel, a pick 1.5; a frame stands 12px off words. The text lines show only while something moves,
+    and typing hides the grid. Moves take 120ms, none under reduced motion. Posts have the lines and frames; their drag is still
+    the older one. Phones share it in Computer view.
   - **Room**: the client room's own columns.
   In code these are "lattices"; never say lattice to Chris.
 - **Shuffle, Try another, Keep, Arrange by hand**: as in Rooms.

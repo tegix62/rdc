@@ -2,8 +2,8 @@
   LOOSE PIECES (Pages builder, part 2). Pure; only Studio uses it.
 
   A piece dealt loose by Shuffle is a section with a box of its own (ids `l1`, `l2`...). Dragging one moves its box: its left
-  edge snaps to a column line of the grid, its top to a whole unit (two baselines), and it never overlaps another box,
-  which also keeps it clear of an Edge to edge row (a box the full width): it is pushed down to the first free spot.
+  edge snaps to a column line of the grid, its top to a whole unit, and what it lands on makes room: it goes down under the
+  piece, an Edge to edge row (a box the full width) too. Nothing ever overlaps.
   Dropped on a row with room it joins that row instead (the same editing the builder does for any picture).
 */
 import {fitHeights, placedBoxes} from '../layout/postFlow'
@@ -25,17 +25,31 @@ function fittedTop(layout: Layout, boxes: Box[], id: string): number {
   return i < 0 ? 0 : fitted[i].y
 }
 
+/** The others out of the way of the box `id`: each one it covers goes down to just under it, and so on down the page. */
+function makeRoom(boxes: Box[], id: string): Box[] {
+  const me = boxes.find((b) => b.id === id)!
+  const done = [me]
+  const at = new Map<Box, Box>([[me, me]])
+  for (const b of boxes.filter((o) => o !== me).sort((p, q) => p.y - q.y)) {
+    let c = b
+    for (let hit = done.filter((o) => overlaps(c, o)); hit.length; hit = done.filter((o) => overlaps(c, o))) c = {...c, y: Math.max(...hit.map((o) => o.y + o.h)) + GAP}
+    done.push(c)
+    at.set(b, c)
+  }
+  return boxes.map((b) => at.get(b)!)
+}
+
 /**
- * The layout with this section's box moved so it sits where the page would show it at `at` (x and y in units, y as the
- * page fits it, from the top of the first box): left edge on the nearest column line, never overlapping.
+ * The layout with this section's box moved so the page shows it nearest `at`: its left edge on the nearest column line
+ * (x in units), its top at y. `top` says where a layout shows the box, in the unit of `at.y`; without it, units as the page
+ * fits them, from the top of the first box. What it lands on makes room; nothing overlaps.
  */
-export function moveLoose(layout: Layout, key: string, at: {x: number; y: number}, opts: {free?: boolean} = {}): Layout {
+export function moveLoose(layout: Layout, key: string, at: {x: number; y: number}, opts: {free?: boolean; top?: (l: Layout) => number} = {}): Layout {
   const lat = LATTICES[layout.latticeId]
   const W = lat?.widthUnits ?? 58
   const was = boxOf(layout, key)
   if (!was) return layout
   let box = was
-  const others = layout.boxes.filter((b) => b !== was)
   const starts = (lat?.starts ?? [0]).filter((s) => s + box.w <= W)
   const pool = starts.length ? starts : [Math.max(0, Math.min(W - box.w, Math.round(at.x)))]
   /* Free: any whole unit, ignoring the column lines */
@@ -46,24 +60,18 @@ export function moveLoose(layout: Layout, key: string, at: {x: number; y: number
     const end = ends.reduce((a, e) => (Math.abs(e - x - box.w) < Math.abs(a - x - box.w) ? e : a), ends[0])
     if (end) box = {...box, w: end - x, h: Math.max(2, Math.round((box.h * (end - x)) / box.w))}
   }
-  /* the stored y whose fitted place is nearest where it was dropped */
-  const top = layout.headerUnits
-  let y = top
-  let best = Infinity
+  const seen = opts.top ?? ((l: Layout) => fittedTop(l, l.boxes, box.id!))
   const last = Math.max(layout.heightUnits, ...layout.boxes.map((b) => b.y + b.h)) + 40
-  for (let c = top; c <= last; c++) {
-    const probe = layout.boxes.map((b) => (b === was ? {...box, x, y: c} : b))
-    const d = Math.abs(fittedTop(layout, probe, box.id!) - at.y)
-    if (d < best) { best = d; y = c }
+  /* the stored y shown nearest; of those shown at one place, the one that moves the fewest others */
+  let best = layout
+  let least = Infinity
+  for (let y = layout.headerUnits; y <= last; y++) {
+    const boxes = makeRoom(layout.boxes.map((b) => (b === was ? {...box, x, y} : b)), box.id!)
+    const next = {...layout, boxes, heightUnits: Math.max(layout.heightUnits, ...boxes.map((b) => b.y + b.h + 2))}
+    const cost = Math.abs(seen(next) - at.y) * 1000 + boxes.filter((b, i) => b.y !== layout.boxes[i].y).length
+    if (cost < least) { least = cost; best = next }
   }
-  /* pushed down to the first free spot */
-  for (let n = 0; n < 200; n++) {
-    const hit = others.filter((o) => overlaps({...box, x, y}, o))
-    if (!hit.length) break
-    y = Math.max(...hit.map((o) => o.y + o.h)) + GAP
-  }
-  const moved = {...box, x, y}
-  return {...layout, boxes: layout.boxes.map((b) => (b === was ? moved : b)), heightUnits: Math.max(layout.heightUnits, y + box.h + 2)}
+  return best
 }
 
 /** Can this loose section join that row? It must be a single piece (a picture, a clip, words) and the row a media row with room, not Edge to edge. */

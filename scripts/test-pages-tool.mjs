@@ -117,7 +117,9 @@ await page.evaluate((b) => {
   window.__docs.bp2 = {_id: 'bp2', _type: 'blogPost', title: 'New Post', slug: {current: 'new-post'}, publishedAt: '2025-06-01T00:00:00Z', body: []}
 }, postBody)
 await page.addScriptTag({content: bundle})
-const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+/* a frame drawn, and every piece that slides (120ms) come to rest */
+const atRest = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)).then(() => requestAnimationFrame(r)))))
+const frame = () => page.evaluate(atRest)
 const settle = async (ms = 60) => { await frame(); await page.waitForTimeout(ms); await frame() }
 const tx = () => page.evaluate(() => (window.__tx ?? []).length)
 const draft = () => page.evaluate(() => window.__docs['drafts.cs1'] ?? null)
@@ -621,12 +623,32 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const centre = async (k) => { const b = await box(page.locator(`[data-row="${k}"] [data-item]`)); return {x: b.x + b.width / 2, y: b.y + b.height / 2} }
     const b1 = await tx()
     const c0 = await centre(loose0[0])
+    { /* the feel: always on the grid while it moves, and nothing jumps on letting go */
+      const all = () => page.locator('[data-page] [data-row] [data-item]').evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)] }))
+      const lit = () => page.locator('[data-baseline]').evaluateAll((els) => els.length > 0 && els.every((e) => getComputedStyle(e).visibility === 'visible'))
+      check('the text lines are hidden while nothing moves', !(await lit()))
+      const was = await all(), spec = (await dr()).layoutSpec
+      await page.mouse.move(c0.x, c0.y); await page.mouse.down(); await page.mouse.move(c0.x + 9, c0.y, {steps: 3}); await settle(200)
+      const leant = (await centre(loose0[0])).x - c0.x
+      check('a small pull only leans the piece toward the hand', leant > -4 && leant < 9 && (await lit()), String(leant))
+      await page.mouse.move(c0.x + 260, c0.y + 420, {steps: 24}); await settle(250)
+      const held = await all()
+      check('a longer pull steps it along the grid before it is let go', JSON.stringify(held) !== JSON.stringify(was) && (await dr()).layoutSpec === spec)
+      await page.mouse.up(); await settle(250)
+      const now = await all()
+      check('letting go moves nothing by more than the lean', now.every((p, i) => Math.abs(p[0] - held[i][0]) <= 42 && Math.abs(p[1] - held[i][1]) <= 43) && (await dr()).layoutSpec !== spec, JSON.stringify([held, now]))
+      await page.locator('[data-undo]').click(); await settle(250)
+      check('and Undo puts every piece back', JSON.stringify(await all()) === JSON.stringify(was) && (await dr()).layoutSpec === spec)
+      await page.mouse.move(c0.x, c0.y); await page.mouse.down(); await page.mouse.move(c0.x + 200, c0.y + 200, {steps: 9}); await page.mouse.move(c0.x, c0.y, {steps: 9}); await page.mouse.up(); await settle(250)
+      check('brought back to where it began, it writes nothing', (await dr()).layoutSpec === spec)
+    }
+    const b1b = await tx()
     await dragTo(c0, {x: c0.x + 90, y: c0.y + 30})
     const after = await dr()
     const lay1 = JSON.parse(after.layoutSpec)
     const lat = [0, 10, 20, 30, 40, 50]  // Six's column starts
     const bx = lay1.boxes.find((b) => b.id === lay1.pins[loose0[0]])
-    check('dragging a loose piece writes one patch: the layout only', (await tx()) === b1 + 1 && JSON.stringify(after.sections) === JSON.stringify((await dr()).sections) && after.layoutSpec !== spec0 && (await page.evaluate(() => window.__tx.at(-1).flat().filter((o) => o[0] === 'set').every((o) => o[1].length === 1 && o[1][0] === 'layoutSpec'))))
+    check('dragging a loose piece writes one patch: the layout only', (await tx()) === b1b + 1 && JSON.stringify(after.sections) === JSON.stringify((await dr()).sections) && after.layoutSpec !== spec0 && (await page.evaluate(() => window.__tx.at(-1).flat().filter((o) => o[0] === 'set').every((o) => o[1].length === 1 && o[1][0] === 'layoutSpec'))))
     check('it lands with its left edge on a column line and on a whole unit', lat.includes(bx.x) && Number.isInteger(bx.y), JSON.stringify(bx))
     check('it overlaps nothing', lay1.boxes.every((a, i) => lay1.boxes.every((b, j) => i === j || !(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h))))
     /* join: a loose picture dropped on a row with room (rc) goes into it */
@@ -1056,7 +1078,7 @@ async function mount({name, ...size}, docs, assets = []) {
   await p.addScriptTag({content: bundle})
   await p.waitForSelector('[data-page-entry]')
   const phone = !!size.hasTouch
-  const wait = async (ms = 80) => { await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.waitForTimeout(ms) }
+  const wait = async (ms = 80) => { await p.evaluate(atRest); await p.waitForTimeout(ms) }
   const tap = async (sel) => { const l = p.locator(sel).first(); if (phone) await l.tap(); else await l.click(); await wait() }
   const tx = () => p.evaluate(() => (window.__tx ?? []).length)
   const all = () => p.evaluate(() => JSON.stringify(window.__docs))
@@ -1409,7 +1431,7 @@ for (const size of SIZES) {
   await phone.evaluate((b) => { window.__docs.bp1 = {_id: 'bp1', _type: 'blogPost', title: 'Old Post', slug: {current: 'old-post'}, body: b} }, postBody)
   await phone.addScriptTag({content: bundle})
   await phone.waitForSelector('[data-page-entry]')
-  const pframe = () => phone.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  const pframe = () => phone.evaluate(atRest)
   const psettle = async (ms = 60) => { await pframe(); await phone.waitForTimeout(ms); await pframe() }
   const pbox = async (loc) => { const b = await loc.first().boundingBox(); if (!b) throw new Error('no box for ' + loc); return b }
   const ptx = () => phone.evaluate(() => (window.__tx ?? []).length)

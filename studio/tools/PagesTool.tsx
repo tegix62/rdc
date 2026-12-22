@@ -18,7 +18,7 @@ import {addToRow, setItemField, moveItem, moveItemToNewRow, moveRow, placeRow, r
 import {parsePostLayout} from '../../src/lib/layout/postFlow'
 import {serializeLayout} from '../../src/lib/layout/spec'
 import {typeStyles} from '../../src/lib/layout/render'
-import {joinLoose, moveLoose} from '../../src/lib/builder/loose'
+import {joinLoose} from '../../src/lib/builder/loose'
 import {freshPage, pagesLayout, reconcile, shufflePicked} from '../../src/lib/builder/shuffle'
 import {measureFromDom} from '../lib/measureDom'
 import {GRID_IDS, LATTICE_OF, gridOf} from './pages/gridLines'
@@ -212,12 +212,7 @@ function PagesTool() {
     onEditBlock: (rowKey) => (router as any).navigateIntent('edit', {id: openId, type: doc?._type, path: `sections[_key=="${rowKey}"]`}),
     onSetBlock: (rowKey, next) => apply(now.current.map((s: any) => (s._key === rowKey ? next : s))),
     onEditWords: (rowKey, itemKey, paraKey) => (router as any).navigateIntent('edit', {id: openId, type: doc?._type, path: `sections[_key=="${rowKey}"]${itemKey ? `.items[_key=="${itemKey}"]` : ''}${paraKey ? `.body[_key=="${paraKey}"]` : ''}`}),
-    onMoveLoose: (key, x, y) => {
-      const l = layoutNow.current
-      if (!l) return
-      const nl = moveLoose(l, key, {x, y}, {free})
-      if (nl !== l) void write({layoutSpec: serializeLayout(nl)}, {layoutSpec: specNow.current})
-    },
+    onMoveLoose: (next) => { void write({layoutSpec: serializeLayout(next)}, {layoutSpec: specNow.current}) },
     onJoin: (key, toRow, index) => {
       const l = layoutNow.current
       const before = now.current
@@ -251,7 +246,7 @@ function PagesTool() {
         <PhoneTop title={name} onPages={() => setListOpen((o) => !o)} onTitle={() => setSettings(true)} view={view} setView={(v) => { setView(v); setZoomIn(false) }} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo} publish={publishButton} />
         <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
           {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={false} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} onLaid={() => setView('computer')} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onTitle={() => setSettings(true)} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
-          {doc && !isPost && <PageCanvas key={`canvas-${doc._id.replace(/^drafts\./, '')}`} sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} onTitle={() => setSettings(true)} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}
+          {doc && !isPost && <PageCanvas free={free} key={`canvas-${doc._id.replace(/^drafts\./, '')}`} sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} onTitle={() => setSettings(true)} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}
           {doc && view === 'computer' && <div style={{position: 'absolute', right: 8, bottom: isPost ? 72 : 8, zIndex: 50}}><IconButton icon={zoomIn ? 'zoomOut' : 'zoomIn'} label={zoomIn ? 'Zoom out' : 'Zoom in'} onPress={() => setZoomIn(!zoomIn)} data-zoom-in="" /></div>}
           {doc && <PageSettings key={`settings-${doc._id.replace(/^drafts\./, '')}`} phone doc={doc} bad={bad} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={isPost ? () => (router as any).navigateIntent('edit', {id: openId, type: doc._type}) : undefined} />}
         </div>
@@ -284,7 +279,7 @@ function PagesTool() {
     const side = !beside ? undefined : hand === on ? 'hand' as const : 'other' as const
     return !doc ? null : isPost
       ? <PostCanvas {...both} key={`${on}-${id}`} doc={doc} write={write} free={free} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} strip={phone ? null : strip} beside={side} ctlRef={phone ? phoneCtl : postCtl} onState={phone ? setPhonePost : setPost} onEdit={editPost} />
-      : <PageCanvas {...both} key={`${on}-${id}`} sections={sections} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} beside={side} api={api} layout={layout} picks={picks} onPicks={setPicks} />
+      : <PageCanvas {...both} free={free} key={`${on}-${id}`} sections={sections} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} beside={side} api={api} layout={layout} picks={picks} onPicks={setPicks} />
   }
   if (!openId) return <div data-pages-tool style={{display: 'flex', height: '100%', background: PAPER}}><PageList openId={null} onOpen={open} onNew={create} /></div>
   const thumbs = !isPost && doc && (sections.length > 0 || !!doc.layoutSpec) ? <DealsStrip readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} /> : null

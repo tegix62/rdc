@@ -178,9 +178,12 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   const edge = L.boxOf(lay, 'z')
   const hit = L.moveLoose(lay, 'c', {x: 4, y: edge.y})
   const hb = L.boxOf(hit, 'c')
-  check('dropped onto an Edge to edge row it is pushed below it', hb.y >= edge.y + edge.h)
+  const ez = L.boxOf(hit, 'z')
+  check('dropped onto an Edge to edge row, one of them stands clear under the other', hb.y >= ez.y + ez.h || ez.y >= hb.y + hb.h)
   const free = L.moveLoose(lay, 'c', {x: 0, y: 2})
-  check('moving it does not touch the other boxes', secs.filter((s) => s._key !== 'c').every((s) => sameBox(L.boxOf(free, s._key), L.boxOf(lay, s._key))))
+  check('the others only ever go down to make room, never sideways', secs.filter((s) => s._key !== 'c').every((s) => { const a = L.boxOf(free, s._key), b = L.boxOf(lay, s._key); return a.x === b.x && a.w === b.w && a.h === b.h && a.y >= b.y }))
+  const home = L.boxOf(lay, 'c')
+  check('it lands where it was put: what stood there made room', L.boxOf(free, 'c').y <= home.y)
 }
 {
   /* joining a row: Review Focus 3 - out and back leaves the sections exactly as they were */

@@ -16,7 +16,7 @@ import {mulberry32} from '../layout/rng'
 import {LATTICES} from '../layout/lattices'
 import {assertNoAssetRefs} from '../layout/spec'
 import {moveItemToNewRow} from './edit'
-import {rowsToLayout, unitPxAt} from './toLayout'
+import {GROW, needUnits, rowsToLayout, unitPxAt} from './toLayout'
 import {pageRows} from './rows'
 import {REFERENCE} from '../measure'
 import {hasLoose, isLooseId} from './place'
@@ -150,10 +150,9 @@ export function shufflePicked(
       const busy = boxes.filter((o) => o !== r && overlapsY(o, r.y, r.y + r.h))
       const sides: [number, number][] = [[0, r.x - GAP_UNITS], [r.x + r.w + GAP_UNITS, W]]
       for (const [lo, hi] of sides) {
-        /* on the column lines, and at the space's own edges too: a centred row is not on the columns, and the
-           space beside it runs to its gap */
-        for (const st of [...new Set([lo, ...lat.starts])]) {
-          for (const en of [...new Set([hi, ...lat.ends])]) {
+        /* from column line to column line, always */
+        for (const st of lat.starts) {
+          for (const en of lat.ends) {
             const w = en - st
             if (st < lo || en > hi || w < MIN_UNITS) continue
             if (busy.some((o) => st < o.x + o.w + GAP_UNITS && o.x - GAP_UNITS < en)) continue
@@ -173,7 +172,9 @@ export function shufflePicked(
   }
   const order = [...dealKeys].sort((a, b) => indexOf(secs, a) - indexOf(secs, b))
   for (const key of order) {
-    const all = spaces()
+    /* only spaces it can fill: a tall picture in a wide space would stop short of its sides */
+    const need = needUnits(secOf(key), unit) ?? Infinity
+    const all = spaces().filter((q) => q.w <= Math.max(need * GROW, MIN_UNITS))
     const pick = all.length ? all[Math.floor(rand() * all.length)] : null
     let b: Box
     if (pick) {
@@ -182,7 +183,9 @@ export function shufflePicked(
       if (h > pick.row.h) shift(pick.row.y + pick.row.h, h - pick.row.h)
     } else {
       /* where it stood: just above the next section, in page order, that still has a row of its own */
-      const old = base.boxes.find((x) => x.id === base.pins![key])!
+      const stood = base.boxes.find((x) => x.id === base.pins![key])!
+      const onLines = lat.starts.includes(stood.x) && lat.ends.includes(stood.x + stood.w)
+      const old = onLines ? stood : {...stood, ...(({x, w}) => ({x, w}))(rowsToLayout([secOf(key)], latticeId).boxes[0])}
       const next = secs.slice(indexOf(secs, key) + 1).map((x: any) => boxes.find((o) => o.id === pins[x._key] && !isLooseId(o.id))).find(Boolean)
       const y = next ? next.y : Math.max(base.headerUnits, ...boxes.map((x) => x.y + x.h + GAP_UNITS))
       const h = drawnH(key, old.w)

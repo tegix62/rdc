@@ -799,8 +799,9 @@
   flex-basis: 0;
   /* --ar is written inline per plate: its aspect ratio. Read here rather than
      set as flex-grow directly, so a media query can take it back - see the
-     note in Sections.astro. */
-  flex-grow: var(--ar, 1);
+     note in Sections.astro. Times ten because grow factors that add up to less
+     than 1 leave room over: a lone 4:5 picture took only 80% of its row. */
+  flex-grow: calc(var(--ar, 1) * 10);
   min-width: 0;
 }
 
@@ -1724,6 +1725,23 @@
 /* h2, not h3 - same fix, same reasoning as .work-section__text h2 above. */
 .work-section--text h2 {
   margin-bottom: var(--space-2);
+}
+
+/* A button and a player: a line of the words' own column. A player is never wider than it was made for. */
+.work-section--button,
+.work-section--embed {
+  width: 100%;
+  max-width: 42rem;
+  margin: 0 auto;
+}
+.work-section--embed .embed {
+  margin: 0;
+  max-width: var(--made, none);
+}
+.work-section--embed .embed iframe {
+  display: block;
+  width: 100%;
+  border: 0;
 }
 
 /*

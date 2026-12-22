@@ -2,7 +2,7 @@ import {defineField, defineType} from 'sanity'
 import {embedProblem, parseEmbed, EMBED_HOSTS} from '../../src/lib/embed'
 
 /*
-  An embed in a blog post - a Bandcamp, Spotify, SoundCloud or Apple Music
+  An embed in a blog post or on a page - a Bandcamp, Spotify, SoundCloud or Apple Music
   player. Added with /embed, or from the + menu.
 
   The field takes whatever the service's "Share / Embed" button gives you.

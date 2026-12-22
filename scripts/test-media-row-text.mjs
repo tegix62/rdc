@@ -76,7 +76,13 @@ const measure = (heading) =>
       notesAfterWords: Boolean(words && notes && words.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING),
       clipped: text ? text.scrollHeight > text.clientHeight + 1 : null,
       rowHeight: Math.round(box(row.querySelector('.media-row__items')).height),
-      textGrow: text ? Number(getComputedStyle(text).flexGrow) : null,
+      // the shape the words take: their share of the row against a picture's share, times that picture's own shape
+      textGrow: (() => {
+        const pic = [...row.querySelectorAll('.media-row__item')].find((i) => i.querySelector('img') && i !== text && !i.contains(text) && getComputedStyle(i).getPropertyValue('--ar'))
+        if (!text || !pic) return null
+        const g = (e) => Number(getComputedStyle(e).flexGrow)
+        return (g(text) / g(pic)) * Number(getComputedStyle(pic).getPropertyValue('--ar'))
+      })(),
     }
   }, heading)
 

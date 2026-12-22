@@ -14,14 +14,14 @@ const outdir = path.join(root, 'node_modules', '.cache', 'blocks')
 await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'blocks.mjs')
 await build({
-  stdin: {contents: `export * from './src/lib/blocks.ts'; export {newItem} from './src/lib/layout/pageBody.ts';`, resolveDir: root, loader: 'ts'},
+  stdin: {contents: `export * from './src/lib/blocks.ts'; export {newItem} from './src/lib/layout/pageBody.ts'; export * from './src/lib/button.ts'; export {embedWidth} from './src/lib/embed.ts'; export {pageRows} from './src/lib/builder/rows.ts'; export {rowsToLayout} from './src/lib/builder/toLayout.ts'; export {pageRowsPhone} from './src/lib/builder/phoneRows.ts';`, resolveDir: root, loader: 'ts'},
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
-const {ADD_CHOICES, PAGE_BLOCK_TYPES, newBlock, newItem} = await import(outfile)
+const {ADD_CHOICES, PAGE_BLOCK_TYPES, newBlock, newItem, buttonLink, buttonProblem, embedWidth, pageRows, rowsToLayout, pageRowsPhone} = await import(outfile)
 const read = (f) => readFile(path.join(root, f), 'utf8')
 const [page, caseStudy, sections] = await Promise.all([read('studio/schemaTypes/page.ts'), read('studio/schemaTypes/caseStudy.ts'), read('src/components/Sections.astro')])
 
-check('the choices are Text, Image, Video, Mosaic, Gather', JSON.stringify(ADD_CHOICES.map((c) => c.label)) === JSON.stringify(['Text', 'Image', 'Video', 'Mosaic', 'Gather']))
+check('the choices are Text, Image, Button, Embed, Video, Mosaic, Gather', JSON.stringify(ADD_CHOICES.map((c) => c.label)) === JSON.stringify(['Text', 'Image', 'Button', 'Embed', 'Video', 'Mosaic', 'Gather']))
 check('every choice is a type a page can hold', ADD_CHOICES.every((c) => PAGE_BLOCK_TYPES.includes(c.type)))
 for (const t of PAGE_BLOCK_TYPES) {
   check(`${t}: in the page's sections list`, page.includes(`{type: '${t}'}`))
@@ -35,4 +35,22 @@ check('Gather is an empty gather', (() => { const g = newBlock('gather', false).
 check('Text in a post is a paragraph', newBlock('text', true).item._type === 'block')
 check('two calls give different keys', newBlock('text', false).key !== newBlock('text', false).key)
 check('pageBody still exports newItem as newBlock', newItem === newBlock)
+/* a button's link, as people type them */
+const links = {'/contact': '/contact', '#work': '#work', 'https://a.co/x?y=1': 'https://a.co/x?y=1', ' /about ': '/about', '/about\u200b\u200c': '/about', 'mailto:me@a.co': 'mailto:me@a.co', 'me@a.co': 'mailto:me@a.co', 'instagram.com/x': 'https://instagram.com/x', 'tel:+15550100': 'tel:+15550100'}
+check('a link typed any usual way works', Object.entries(links).every(([a, b]) => buttonLink(a) === b), JSON.stringify(Object.keys(links).map(buttonLink)))
+const bad = ['javascript:alert(1)', 'JaVaScript:alert(1)', 'java\u200bscript:alert(1)', 'data:text/html,x', '//evil.example', '/\\evil.example', 'contact', 'a b.co', 'vbscript:x', 'https://', '', null, 7]
+check('anything else is no link', bad.every((b) => buttonLink(b) === null), JSON.stringify(bad.map(buttonLink)))
+check('a wrong link says why, an empty one says nothing', !!buttonProblem('contact') && buttonProblem('') === null && buttonProblem('/x') === null)
+/* their size on the page: a line of the words' column */
+const player = '<iframe style="border: 0; width: 350px; height: 470px;" src="https://bandcamp.com/EmbeddedPlayer/album=1/"></iframe>'
+const two = [{_type: 'textSection', _key: 't', body: []}, {_type: 'buttonSection', _key: 'b', label: 'See the work', link: '/x'}, {_type: 'embed', _key: 'e', code: player}, {_type: 'embed', _key: 'n'}]
+for (const [name, rows] of [['a computer', pageRows(two, 1440, {width: 1440, height: 900})], ['a phone', pageRowsPhone(two, 390)]]) {
+  const [t, b, e, n] = rows.map((r) => r.items[0])
+  check(`${name}: a button and a player start where words start; a player is as wide as it was made for`, b.x === t.x && e.x === t.x && b.h === 48 && b.w < 200 && e.w === 350 && e.h === 470 && n.w === t.w, JSON.stringify([t, b, e, n]))
+}
+for (const g of ['mobile', 'six', 'rail']) {
+  const bs = rowsToLayout(two, g).boxes
+  check(`${g}: words, a button and a player get the same box, so Shuffle keeps them lined up`, bs.every((b) => b.x === bs[0].x && b.w === bs[0].w), JSON.stringify(bs.map((b) => [b.x, b.w])))
+}
+check('a player that names no width takes the column', embedWidth('<iframe style="width: 100%; height: 42px" src="x"></iframe>') === null)
 done()

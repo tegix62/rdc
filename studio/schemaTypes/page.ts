@@ -132,6 +132,8 @@ export default defineType({
         {type: 'videoHeroSection'},
         {type: 'mediaRowSection'},
         {type: 'textSection'},
+        {type: 'buttonSection'},
+        {type: 'embed'},
         {type: 'statCalloutSection'},
         {type: 'achievementsSection'},
         {type: 'aestheticRangeSection'},

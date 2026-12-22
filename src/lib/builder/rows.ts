@@ -12,6 +12,8 @@ import {GAP, PANEL_PAD, plateFitAt, roomAt, rowFill, rowMaxAt} from '../measure'
 import {textItemAspect, TEXT_ITEM} from '../rowText'
 import {gatherLayout} from '../gather'
 import {aspectNumber, cellAspect, hasSlots} from '../slotShape'
+import {buttonWords} from '../button'
+import {embedWidth, parseEmbed} from '../embed'
 
 /* `y` is the item's top inside its row's content when it is not the row's top (a pair stacked on a phone). */
 export interface RowItem {key: string; x: number; y?: number; w: number; h: number; kind: 'image' | 'video' | 'text'}
@@ -33,7 +35,7 @@ export interface RowBox {
 export const ROW_GAP = 48
 /* The page starts this far down, as the mockup does. */
 export const TOP = 48
-const TEXT_MAX = 672 // .work-section--text: max-width 42rem
+export const TEXT_MAX = 672 // .work-section--text: max-width 42rem
 const TEXT_PX = 16
 const TEXT_LH = 24
 const ROW_TEXT_PX = 18
@@ -105,12 +107,18 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
     k = Math.round(w / aspectNumber(cellAspect(sec, items)))
   } else {
     const ratios = items.map((i) => itemAspect(i) ?? avg)
-    const ceiling = n <= 1 ? plateFitAt(viewport.height) : rowMaxAt(n, viewport.height)
+    /* in a box of a layout the box says how wide the row is, so it fills it (03-blog.css, .layout-post__cell--pages); on a panel it keeps its ceiling */
+    const boxed = roomIn !== undefined && !edge && panel === 'none'
+    const ceiling = boxed ? Infinity : n <= 1 ? plateFitAt(viewport.height) : rowMaxAt(n, viewport.height)
     const fill = rowFill(ratios, ceiling, GAP, inner)
     const sum = ratios.reduce((a, b) => a + b, 0)
     const unit = sum > 0 ? Math.floor((fill.width - gaps) / sum) : 0
     widths = ratios.map((r) => Math.round(r * unit))
     k = unit
+    if (boxed && sum > 0) { // to the pixel: the last piece takes what rounding leaves
+      k = Math.round((room - gaps) / sum)
+      widths[n - 1] = Math.round(room - gaps) - widths.slice(0, -1).reduce((a, b) => a + b, 0)
+    }
   }
   const total = widths.reduce((a, b) => a + b, 0) + gaps
   let x = Math.round((width - total) / 2)
@@ -129,6 +137,17 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
   return {key: String(sec._key), kind: 'pictures', type: sec._type, h: h + 2 * pad, edge, panel, snap: sec.snap === true, items: out.map((o) => ({...o, h: h}))}
 }
 
+/** A Button's or an Embed's size in a column this wide, as the site draws it (.button: 12px and 24px around a 24px line, its edges included). */
+export function lineSize(sec: any, column: number): {w: number; h: number} {
+  if (sec._type === 'embed') {
+    const e = parseEmbed(sec.code)
+    return {w: Math.min(column, (e && embedWidth(sec.code)) || column), h: e?.height ?? 152}
+  }
+  const words = buttonWords(sec.label) || 'Button'
+  const w = Math.min(column, Math.round(words.length * 8.6) + 48)
+  return {w, h: textHeight(words, w - 47, 16, 24) + 24}
+}
+
 function box(sec: any, width: number, viewport: {width: number; height: number}, roomIn?: number): Omit<RowBox, 'y'> {
   const key = String(sec._key)
   const none = {edge: false, panel: 'none' as const}
@@ -139,6 +158,12 @@ function box(sec: any, width: number, viewport: {width: number; height: number},
     const head = sec.heading ? 48 : 0
     const h = head + textHeight(plainText(sec.body), w)
     return {key, kind: 'text', type: sec._type, h, ...none, items: [{key, x: Math.round((width - w) / 2), w, h, kind: 'text'}]}
+  }
+  if (sec._type === 'buttonSection' || sec._type === 'embed') {
+    // a line of the words' own column: a button as wide as its words, a player as wide as it was made for
+    const w = Math.min(TEXT_MAX, room)
+    const own = lineSize(sec, w)
+    return {key, kind: 'block', type: sec._type, h: own.h, ...none, items: [{key, x: Math.round((width - w) / 2), w: own.w, h: own.h, kind: 'image'}]}
   }
   const x = Math.round((width - room) / 2)
   if (sec._type === 'gridSection') {

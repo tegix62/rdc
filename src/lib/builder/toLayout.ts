@@ -2,8 +2,8 @@
   A PAGE'S ROWS AS BOXES (Pages builder, part 2). Pure; only Studio uses it to write, the site reads what it writes.
 
   `rowsToLayout(sections, latticeId)` gives the box-list the site already draws (LayoutPost): one box to a section, in
-  order, stacked as stackLayout does, except that a media row's box is only as wide as its row (its centred width at the
-  lattice's width, rounded out to whole units, or whole grid columns when the section says `snap`) and centred, and
+  order, stacked as stackLayout does, except that a media row's box and the words' box are the columns nearest their own
+  width (gridSpan), as near the middle as the columns allow, so every box runs from column line to column line, and
   an Edge to edge row's box is the full width. A row with a Panel takes the full width too, as the panel does.
   Every box is `from: 'pages'`, kind 'image' (a box for a whole section, never for words), and pinned to its section key.
   Sizes are the site's arithmetic at the reference window (src/lib/builder/rows.ts); the site draws each row inside its
@@ -12,7 +12,7 @@
 import {LATTICES} from '../layout/lattices'
 import {assertNoAssetRefs} from '../layout/spec'
 import {roomAt, REFERENCE} from '../measure'
-import {pageRows} from './rows'
+import {TEXT_MAX, pageRows} from './rows'
 import type {Box, Lattice, Layout} from '../layout/types'
 
 const GAP_UNITS = 2
@@ -35,6 +35,34 @@ export function snapSpan(lat: Lattice, need: number): {x: number; w: number} {
 /** Pixels of one lattice unit when the layout spans the imagery measure at the reference window. */
 export const unitPxAt = (widthUnits: number): number => roomAt(REFERENCE.width) / widthUnits
 
+/**
+ * The columns a piece `need` units wide takes: the widest span of column lines it can fill (a picture may grow by up to
+ * a tenth to reach the next line), nearest the middle. Both its edges are then on lines, never just short of one.
+ */
+export function gridSpan(lat: Lattice, need: number): {x: number; w: number} {
+  const mid = lat.widthUnits / 2
+  let best: {x: number; w: number; off: number} | null = null
+  for (const s of lat.starts) {
+    for (const e of lat.ends) {
+      const w = e - s
+      if (w <= 0 || w > need * GROW) continue
+      const off = Math.abs((s + e) / 2 - mid)
+      if (!best || w > best.w || (w === best.w && off < best.off)) best = {x: s, w, off}
+    }
+  }
+  return best ? {x: best.x, w: best.w} : snapSpan(lat, need)
+}
+export const GROW = 1.1
+
+/** How wide a section is at the reference window, in units: its row of pictures, or the words' column. Null for one that takes the whole width. */
+export function needUnits(sec: any, unit: number): number | null {
+  const r = pageRows([sec], REFERENCE.width, REFERENCE)[0]
+  if (!r) return null
+  if (r.kind === 'text' || r.type === 'buttonSection' || r.type === 'embed') return Math.min(TEXT_MAX, roomAt(REFERENCE.width)) / unit
+  if (r.kind !== 'pictures' || r.edge || r.panel !== 'none' || !r.items.length) return null
+  return (Math.max(...r.items.map((i) => i.x + i.w)) - Math.min(...r.items.map((i) => i.x))) / unit
+}
+
 export function rowsToLayout(sections: unknown, latticeId: string): Layout {
   const lat = LATTICES[latticeId] ?? LATTICES.six
   const W = lat.widthUnits
@@ -46,19 +74,14 @@ export function rowsToLayout(sections: unknown, latticeId: string): Layout {
   let y = lat.headerUnits
   rows.forEach((r, n) => {
     const sec: any = list.find((s: any) => String(s._key) === r.key)
-    const h = Math.max(2, Math.floor(r.h / unit)) /* rounded down: the row's own height then decides the grid row, so rows add up as on the page */
+    let h = Math.max(2, Math.floor(r.h / unit)) /* rounded down: the row's own height then decides the grid row, so rows add up as on the page */
     let x = 0
     let w = W
-    if (r.kind === 'pictures' && !r.edge && r.panel === 'none' && r.items.length) {
-      const left = Math.min(...r.items.map((i) => i.x))
-      const right = Math.max(...r.items.map((i) => i.x + i.w))
-      const need = Math.min(W, Math.ceil((right - left) / unit))
-      if (sec?.snap === true) ({x, w} = snapSpan(lat, need))
-      else { w = Math.min(W, need + (need % 2)); x = (W - w) / 2 }
-    } else if (r.kind === 'text') {
-      const item = r.items[0]
-      const need = Math.min(W, Math.ceil(item.w / unit))
-      w = Math.min(W, need + (need % 2)); x = (W - w) / 2
+    /* a button and a player are a line of the words' column: the same box, so they stay under the words they follow */
+    const need = needUnits(sec, unit)
+    if (need !== null) {
+      ({x, w} = gridSpan(lat, need))
+      if (r.kind === 'pictures') h = Math.max(2, Math.floor(pageRows([sec], REFERENCE.width, REFERENCE, () => Math.floor(w * unit))[0].h / unit)) // its height at that width
     }
     const id = `r${n + 1}`
     boxes.push({kind: 'image', x, y, w, h, layer: 0, cols: lat.layers[0]?.count ?? 1, id, from: 'pages'})

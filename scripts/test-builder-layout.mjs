@@ -19,7 +19,7 @@ await mkdir(outdir, {recursive: true})
 await build({
   stdin: {
     contents: `export * from '${root}/src/lib/builder/toLayout.ts'; export * from '${root}/src/lib/builder/shuffle.ts'; export * from '${root}/src/lib/builder/loose.ts'; export * from '${root}/src/lib/builder/place.ts'; export * from '${root}/src/lib/builder/edit.ts'; export * from '${root}/src/lib/builder/rows.ts'
-export {LATTICES} from '${root}/src/lib/layout/lattices.ts'; export {parseLayout, serializeLayout} from '${root}/src/lib/layout/spec.ts'; export {postCells} from '${root}/src/lib/layout/postFlow.ts'
+export {roomAt} from '${root}/src/lib/measure.ts'; export {LATTICES} from '${root}/src/lib/layout/lattices.ts'; export {parseLayout, serializeLayout} from '${root}/src/lib/layout/spec.ts'; export {postCells} from '${root}/src/lib/layout/postFlow.ts'
 `,
     resolveDir: root, loader: 'ts',
   },
@@ -27,6 +27,7 @@ export {LATTICES} from '${root}/src/lib/layout/lattices.ts'; export {parseLayout
 }).catch((e) => { console.log('FAIL  bundle - ' + String(e.message).split('\n')[0]); process.exit(1) })
 const L = await import(path.join(outdir, 'core.mjs'))
 
+const measure = {textRows: () => 8, headRows: () => 4, captionRows: () => 2}
 const blk = (key, text) => ({_type: 'block', _key: key, style: 'normal', markDefs: [], children: [{_type: 'span', _key: key + 's', text, marks: []}]})
 const asset = (n, w, h) => ({_type: 'image', asset: {_type: 'reference', _ref: `image-${n}abc-${w}x${h}-jpg`}})
 const pic = (k, w = 800, h = 1000) => ({_type: 'mediaImage', _key: k, image: asset(k, w, h)})
@@ -49,7 +50,28 @@ const fixture = () => [
   check('every box is from pages, a box for a whole section', lay.boxes.every((b) => b.from === 'pages' && b.kind === 'image'))
   check('ids are unique and short', new Set(lay.boxes.map((b) => b.id)).size === 6 && lay.boxes.every((b) => /^[a-z0-9]{1,12}$/.test(b.id)))
   const by = (k) => lay.boxes[secs.findIndex((s) => s._key === k)]
-  check('a narrow row is a centred box narrower than the page', by('narrow').w < W && by('narrow').x * 2 + by('narrow').w === W, JSON.stringify(by('narrow')))
+  check('a narrow row is a box narrower than the page', by('narrow').w < W, JSON.stringify(by('narrow')))
+  for (const id of ['mobile', 'six', 'rail']) {
+    const g = L.LATTICES[id]
+    const on = (b) => g.starts.includes(b.x) && g.ends.includes(b.x + b.w)
+    check(`${id}: every box runs from column line to column line`, L.rowsToLayout(secs, id).boxes.every(on), JSON.stringify(L.rowsToLayout(secs, id).boxes.map((b) => [b.x, b.w])))
+    let off = 0, short = 0
+    for (let seed = 1; seed <= 40; seed++) {
+      const all = secs.flatMap((s) => (s.items ? s.items.map((i) => ({rowKey: s._key, itemKey: i._key})) : [{rowKey: s._key}]))
+      const r = L.shufflePicked(secs, null, seed % 2 ? all : [{rowKey: 'narrow', itemKey: 'n1'}, {rowKey: 'tx'}], id, seed, measure)
+      off += r.layout.boxes.filter((b) => !on(b)).length
+      for (const width of [1104, 1440, 1900]) {
+        const u = L.roomAt(width) / 58
+        const flat = L.pageRows(r.sections, width, {width, height: 800}, (k) => Math.floor(L.boxOf(r.layout, k).w * u))
+        for (const p of L.placeRows(flat, r.layout, width)) {
+          if (p.kind !== 'pictures' || p.edge || p.panel !== 'none') continue
+          const x0 = Math.min(...p.items.map((i) => i.x)), x1 = Math.max(...p.items.map((i) => i.x + i.w))
+          if (Math.abs(x0 - p.box.x) > 1 || Math.abs(x1 - p.box.x - p.box.w) > 2) short++
+        }
+      }
+    }
+    check(`${id}: after 40 Shuffles every box is still on the lines, and every picture row reaches both its sides`, off === 0 && short === 0, `${off} off, ${short} short`)
+  }
   check('an Edge to edge row is the full width', by('edge').x === 0 && by('edge').w === W)
   check('a row on a Panel is the full width (the panel spans the measure)', by('panel').w === W)
   check('every box stays inside the grid and has a height', lay.boxes.every((b) => b.x >= 0 && b.x + b.w <= W && b.h >= 2))
@@ -66,7 +88,7 @@ const fixture = () => [
   const b = lay.boxes[0]
   check('a snapped row takes whole grid columns (edges on column lines)', lat.starts.includes(b.x) && lat.ends.includes(b.x + b.w), JSON.stringify(b))
   const un = L.rowsToLayout([row('s', [pic('s1'), pic('s2')])], 'six').boxes[0]
-  check('a snapped box is at least as wide as the unsnapped one', b.w >= un.w)
+  check('a row not set to snap is on the lines too', lat.starts.includes(un.x) && lat.ends.includes(un.x + un.w))
   for (const id of ['mobile', 'rail']) {
     const l2 = L.LATTICES[id]
     const bb = L.rowsToLayout([row('s', [pic('s1')], {snap: true})], id).boxes[0]
@@ -75,7 +97,6 @@ const fixture = () => [
 }
 
 // ---- Task 2: Shuffle ----
-const measure = {textRows: () => 8, headRows: () => 4, captionRows: () => 2}
 const parse = (spec) => { try { return L.parseLayout(spec) } catch { return null } }
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 const sameBox = (a, b) => a && b && ['kind', 'x', 'y', 'w', 'h', 'id'].every((k) => a[k] === b[k])

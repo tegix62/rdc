@@ -58,7 +58,7 @@ const firstPicture = cells.find((c) => c.piece.kind !== 'set' && c.piece.items[0
       <div class:list={['layout-post__cell', c.piece.items.some((i) => i._type === 'image') && 'layout-post__cell--picture', c.piece.items[0]?._type === 'image' && pictureFit(c.piece.items[0]) === 'whole' && 'layout-post__cell--whole', layout.boxes[c.index]?.from && 'layout-post__cell--pages']} style={c.style}>
         {c.piece.items[0]?._type === 'image'
           ? (() => { const p = picture(c.piece.items[0], spanOf(c)); const first = c === firstPicture; return p && <img src={p.src} srcset={p.srcset} sizes={p.srcset ? p.sizes : undefined} alt={p.alt} width={p.width} height={p.height} loading={first ? 'eager' : 'lazy'} fetchpriority={first ? 'high' : undefined} decoding="async" style={`object-position:${p.position}`} />; })()
-          : c.piece.kind === 'prose'
+          : c.piece.kind === 'prose' && !pages
             ? <div class="prose" set:html={renderPortableText(c.piece.items)} />
             : <Sections sections={c.piece.items} where={where} />}
       </div>

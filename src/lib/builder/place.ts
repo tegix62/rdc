@@ -37,7 +37,8 @@ export function placeRows(rows: RowBox[], layout: Layout, width: number, only?: 
     if (!hit || (only && !only(r.key))) return {...r, loose: false, box: null}
     const {b, f} = hit
     const edge = r.edge
-    const dx = edge ? 0 : Math.round(left + (b.x + b.w / 2) * unit - width / 2)
+    /* a piece starts on its box's left line (words, a button and a player may end before the right one); a panel or a block is centred */
+    const dx = edge ? 0 : r.panel === 'none' && r.items.length && (r.kind !== 'block' || r.type === 'buttonSection' || r.type === 'embed') ? Math.round(left + b.x * unit) - Math.min(...r.items.map((i) => i.x)) : Math.round(left + (b.x + b.w / 2) * unit - width / 2)
     const y = only ? r.y : Math.round(TOP + f.y * unit)
     return {...r, y, items: r.items.map((it) => ({...it, x: it.x + dx})), loose: isLooseId(id), box: {x: Math.round(left + b.x * unit), y, w: Math.round(b.w * unit), h: Math.round(f.h * unit)}}
   })

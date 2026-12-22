@@ -30,12 +30,16 @@ const stub = {
       contents: `export const route = {create: (p) => ({path: p})}
 export const useRouter = () => ({state: window.__route ?? {}, navigate: (s) => { window.__route = s; window.__rerender?.() }, navigateIntent: (name, params) => { (window.__intents ||= []).push([name, params]) }})`, loader: 'js',
     }) : ({
+      resolveDir: root,
       contents: `
+import {parse, evaluate} from '${root}/studio/node_modules/groq-js/dist/index.js'
 const docs = () => (window.__docs ||= {})
 const clone = (o) => JSON.parse(JSON.stringify(o))
 const client = {
   config: () => ({projectId: 'p', dataset: 'd'}),
   fetch: async (q, params) => {
+    /* the pictures query is run for real, so a Sketch's picture is left out by the query itself */
+    if (/sanity\\.imageAsset" && count/.test(q)) return clone(await (await evaluate(parse(q), {dataset: [...(window.__assets ?? []), ...Object.values(docs())]})).get())
     if (/order\\(orderRank desc\\)/.test(q)) return Object.values(docs()).map((d) => d.orderRank).filter(Boolean).sort().pop() ?? null
     if (/"other": count/.test(q)) return {other: Object.values(docs()).filter((d) => d._type === params.type && d.slug?.current === params.slug && d._id !== params.id && d._id !== params.draft).length, live: docs()[params.id]?.slug?.current ?? null}
     if (/_id in \\[\\$d, \\$p\\]/.test(q)) return [docs()[params.d], docs()[params.p]].filter(Boolean).map(clone)
@@ -159,6 +163,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
   await page.locator('[data-choose="image"]').click(); await settle()
   const d = await draft()
+  check('Image: the pictures show at once', (await page.locator('[data-pictures]').count()) === 1)
   check('Image: one patch, the draft made from the published copy', (await tx()) === 1 && d && d.title === 'Chateau Seven' && d.sections.length === 6 && d.sections[1]._type === 'mediaRowSection' && d.sections[1].items.length === 1, JSON.stringify([await tx(), d?.sections.map((s) => s._key)]))
   check('the published copy is untouched', await page.evaluate(() => window.__docs.cs1.sections.length === 5))
 }
@@ -992,8 +997,11 @@ for (const size of SIZES) {
   await p.evaluate(() => document.activeElement?.blur()); await t.wait()
   /* a post */
   await t.plus('blogPost')
-  check(`${name}: the plus beside Blog opens an empty post with the cursor in Title`, (await t.settingsOpen()) && (await t.focused()) === 'title' && (await p.locator('[data-post]').count()) === 1 && (await t.tx()) === n0 + 1)
+  check(`${name}: the plus beside Blog opens an empty post with the cursor in Title`, (await t.settingsOpen()) && (await t.focused()) === 'title' && (await p.locator('[data-post]').count()) === 1 && (await t.tx()) === n0 + 1 && (await p.locator('[data-add-zone]').count()) === 1)
   await p.keyboard.type('Fresh news'); await t.tap('[data-settings-close]')
+  await t.tap('[data-add-zone]'); await t.tap('[data-choose="text"]'); await t.wait(200)
+  await p.keyboard.type('First line'); await p.evaluate(() => document.activeElement?.blur()); await t.wait(150)
+  check(`${name}: a new post takes words at once: Text, typed in place, no layout written`, await p.evaluate(() => { const d = Object.values(window.__docs).find((x) => x._id.startsWith('drafts.') && x.title === 'Fresh news'); return d?.body.length === 1 && d.body[0].children[0].text === 'First line' && !d.layoutSpec }))
   const post = await t.newDraft([study._id, pg._id])
   check(`${name}: a typed post has a date, as Studio's own new post would`, post?._type === 'blogPost' && post.slug.current === 'fresh-news' && !Number.isNaN(Date.parse(post.publishedAt)) && Array.isArray(post.body), JSON.stringify(post))
   await t.ctx.close()
@@ -1043,6 +1051,98 @@ for (const size of SIZES) {
   check(`${name}: each opens its form in Structure, not the canvas, writing nothing`, got === 'edit home page,edit blog page,edit contact page,edit lic page,edit priv page' && (await p.locator('[data-page]').count()) === 0 && (await t.tx()) === 0, got)
   await t.openPage('pg1')
   check(`${name}: About still opens on the canvas`, (await p.locator('[data-page]').count()) === 1)
+  await t.ctx.close()
+}
+/* a picture already uploaded, wherever Pages asks for one */
+const ASSETS = [['old', 'red-kettle.jpg', '2024-01-01'], ['new', 'blue-poster.png', '2025-01-01'], ['mid', 'IMG_0042.jpg', '2024-06-01', 'A hand drawn pegasus'], ['sketch', 'sketch-one.jpg', '2025-02-01'], ['draftsketch', 'sketch-two.jpg', '2025-03-01']]
+  .map(([n, originalFilename, at, altText]) => ({_id: `image-${n}-1200x800-jpg`, _type: 'sanity.imageAsset', _createdAt: `${at}T00:00:00Z`, originalFilename, ...(altText ? {altText} : {})}))
+const ref = (n) => ({_type: 'image', asset: {_type: 'reference', _ref: `image-${n}-1200x800-jpg`}})
+const pictureDocs = () => ({
+  cs1: {_id: 'cs1', _type: 'caseStudy', pageType: 'Case Study', title: 'Chateau Seven', slug: {current: 'chateau-seven'}, sections: [
+    {_type: 'mediaRowSection', _key: 'r1', items: [{_type: 'mediaImage', _key: 'full', image: ref('old')}, {_type: 'mediaImage', _key: 'none'}]},
+    {_type: 'mediaRowSection', _key: 'rv', items: [{_type: 'mediaVideo', _key: 'v1', url: 'https://youtu.be/abc'}]},
+  ]},
+  sk1: {_id: 'sk1', _type: 'caseStudy', pageType: 'Grid Item', category: 'Sketch', title: 'A sketch', thumbnail: ref('sketch')},
+  'drafts.sk2': {_id: 'drafts.sk2', _type: 'caseStudy', pageType: 'Grid Item', category: 'Sketch', title: 'Another', thumbnail: ref('draftsketch')},
+  bp1: {_id: 'bp1', _type: 'blogPost', title: 'Old Post', slug: {current: 'old-post'}, publishedAt: '2024-01-01T00:00:00Z', body: postBody},
+})
+for (const size of SIZES) {
+  const t = await mount(size, pictureDocs(), ASSETS)
+  const {p, name} = t
+  const panel = () => p.locator('[data-pictures]')
+  const shown = () => p.locator('[data-pictures] [data-picture]').evaluateAll((els) => els.map((e) => e.dataset.picture.split('-')[1]).join())
+  const items = (row) => p.evaluate((r) => window.__docs['drafts.cs1']?.sections.find((s) => s._key === r).items, row)
+  const slot = () => p.locator('[data-row="r1"] [data-item="none"]')
+  await t.openPage('cs1')
+  /* the empty picture itself, not only its button */
+  { const b = await slot().boundingBox(); if (t.phone) await p.touchscreen.tap(b.x + b.width - 60, b.y + 100); else await p.mouse.click(b.x + b.width - 20, b.y + b.height - 20); await t.wait(150) }
+  check(`${name}: a click on an empty picture shows the uploaded pictures at once, writing nothing`, (await panel().count()) === 1 && (await t.tx()) === 0)
+  const where = await panel().evaluate((e) => { const b = e.getBoundingClientRect(); const a = document.querySelector('[data-page-settings]').parentElement.getBoundingClientRect(); return {w: b.width, right: Math.round(a.right - b.right), top: Math.round(b.top - a.top), h: Math.round(a.height - b.height), aw: a.width} })
+  check(`${name}: where Page settings is, and its size`, where.w === (t.phone ? 390 : 360) && where.right === 0 && where.top === 0 && where.h === 0, JSON.stringify(where))
+  check(`${name}: a plus first, then newest first, and never a Sketch's picture (published or draft)`, (await p.locator('[data-pictures] button[data-picture-upload] ~ [data-picture]').count()) === 3 && (await shown()) === 'new,mid,old', await shown())
+  check(`${name}: small versions only, loaded as they scroll into view`, await p.locator('[data-pictures] img').evaluateAll((els) => els.every((e) => /[?]w=240&/.test(e.src) && e.loading === 'lazy')))
+  const box = await p.locator('[data-pictures-search]').evaluate((e) => ({tag: e.tagName, size: parseFloat(getComputedStyle(e).fontSize), h: e.getBoundingClientRect().height, ui: !!e.closest('[data-ui]')}))
+  check(`${name}: one plain search box`, box.tag === 'INPUT' && box.size >= 16 && box.h >= 44 && !box.ui, JSON.stringify(box))
+  await p.locator('[data-pictures-search]').fill('KETTLE'); await t.wait()
+  const byName = await shown()
+  await p.locator('[data-pictures-search]').fill('pegasus'); await t.wait()
+  check(`${name}: it finds by file name and by alt text`, byName === 'old' && (await shown()) === 'mid', `${byName} ${await shown()}`)
+  await p.locator('[data-pictures-search]').press('Backspace'); await t.wait()
+  check(`${name}: Backspace in the search box removes nothing`, (await t.tx()) === 0)
+  await p.locator('[data-pictures-search]').fill('')
+  await t.tap(`[data-pictures] [data-picture="image-new-1200x800-jpg"]`)
+  check(`${name}: picking one writes the reference in one patch and closes`, (await t.tx()) === 1 && (await items('r1'))[1].image.asset._ref === 'image-new-1200x800-jpg' && (await panel().count()) === 0 && (await p.evaluate(() => window.__uploads ?? [])).length === 0)
+  if (t.phone) { await p.evaluate(() => { window.__keep = window.__route }); const b = await p.locator('[data-page]').boundingBox(); await p.touchscreen.tap(b.x + 6, b.y + 4); await t.wait() } // an empty tap drops the pick, and the tools are back
+  await t.tap('[data-undo]')
+  check(`${name}: Undo takes it back`, !(await items('r1'))[1]?.image, JSON.stringify(await items('r1')))
+  /* Change image on a picture that has one; a dropped file still works */
+  await p.evaluate(() => { window.__route = {}; window.__rerender() }); await t.wait(150)
+  await t.openPage('cs1')
+  await t.tap('[data-row="r1"] [data-item="full"]')
+  check(`${name}: a click on a picture that has one only picks it`, (await panel().count()) === 0)
+  let n = await t.tx()
+  await t.tap('[data-change-image]')
+  await t.tap('[data-pictures] [data-picture="image-mid-1200x800-jpg"]')
+  check(`${name}: Change image shows the pictures; one patch`, (await t.tx()) === n + 1 && (await items('r1'))[0].image.asset._ref === 'image-mid-1200x800-jpg')
+  n = await t.tx()
+  await t.tap('[data-change-image]'); await t.tap('[data-pictures-close]')
+  check(`${name}: Close writes nothing`, (await panel().count()) === 0 && (await t.tx()) === n)
+  await t.tap('[data-change-image]')
+  await p.setInputFiles('[data-pictures] [data-file]', {name: 'fresh.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('xx')}); await t.wait(150)
+  check(`${name}: the plus square uploads, one patch`, (await t.tx()) === n + 1 && (await items('r1'))[0].image.asset._ref === 'image-new123-800x1000-jpg' && (await p.evaluate(() => window.__uploads.length)) === 1)
+  n = await t.tx()
+  await p.locator('[data-row="r1"] [data-item="full"]').evaluate((e) => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'dropped.jpg', {type: 'image/jpeg'})); e.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dt})) }); await t.wait(150)
+  check(`${name}: a dropped file still uploads and is set`, (await t.tx()) === n + 1 && (await p.evaluate(() => window.__uploads.at(-1)[1])) === 'dropped.jpg')
+  /* a video's poster */
+  await p.evaluate(() => { window.__route = {}; window.__rerender() }); await t.wait(150)
+  await t.openPage('cs1')
+  await t.tap('[data-row="rv"] [data-item]')
+  n = await t.tx()
+  await t.tap('[data-video-poster]')
+  await t.tap('[data-pictures] [data-picture="image-old-1200x800-jpg"]')
+  check(`${name}: Change poster shows the pictures; one patch`, (await t.tx()) === n + 1 && (await items('rv'))[0].videoPoster.asset._ref === 'image-old-1200x800-jpg')
+  /* a post: Change image, and a new Image box */
+  await t.openPage('bp1')
+  const body = () => p.evaluate(() => (window.__docs['drafts.bp1'] ?? window.__docs.bp1).body)
+  const cell = t.phone ? '[data-phone-post] [data-cell]:has(img)' : '[data-grid] [data-cell]:has(img)'
+  await t.tap(cell)
+  n = await t.tx()
+  await t.tap('[data-change-image]')
+  await t.tap('[data-pictures] [data-picture="image-mid-1200x800-jpg"]')
+  check(`${name}: a post's Change image shows the pictures; one patch`, (await t.tx()) === n + 1 && (await p.evaluate(() => JSON.stringify(window.__docs['drafts.bp1']).includes('image-mid-1200x800-jpg'))))
+  await p.evaluate(() => { window.__route = {}; window.__rerender() }); await t.wait(150)
+  await t.openPage('bp1')
+  const before = (await body()).length
+  await t.tap('[data-add-zone]'); await t.tap('[data-choose="image"]'); await t.wait(250)
+  check(`${name}: a new Image on a post shows the pictures at once`, (await panel().count()) === 1 && (await body()).length === before + 1)
+  await t.tap('[data-pictures-close]')
+  n = await t.tx()
+  await t.tap(t.phone ? '[data-phone-post] [data-cell] >> nth=-1' : `[data-grid] [data-cell][data-index="${await p.locator('[data-grid] [data-cell]').evaluateAll((els) => Math.max(...els.map((e) => Number(e.dataset.index))))}"]`)
+  check(`${name}: and its empty box, clicked again, shows them`, (await panel().count()) === 1 && (await t.tx()) === n)
+  await t.tap('[data-pictures] [data-picture="image-new-1200x800-jpg"]')
+  check(`${name}: picking fills it, one patch`, (await t.tx()) === n + 1 && (await body()).at(-1).items[0].image?.asset._ref === 'image-new-1200x800-jpg', JSON.stringify((await body()).at(-1)))
+  await t.tap('[data-change-image]')
+  check(`${name}: and it offers Change image like any other picture`, (await panel().count()) === 1)
   await t.ctx.close()
 }
 /* a phone (part 4): 390x844, a finger. Phone is the page as a phone sees it; Computer the computer page at that width. */
@@ -1151,6 +1251,8 @@ for (const size of SIZES) {
   check('phone: the chooser is on the screen, inside the page area', chooserBox.y >= canvasBox.y && chooserBox.y + chooserBox.height <= canvasBox.y + canvasBox.height + 1 && chooserBox.x >= 0 && chooserBox.x + chooserBox.width <= 390, JSON.stringify({chooserBox, canvasBox}))
   await phone.locator('[data-choose="image"]').tap(); await psettle(150)
   check('phone: choosing Image places a row, one patch', (await ptx()) === before + 1 && (await psecs()).split(',').length === 6)
+  check('phone: and shows the pictures at once', (await phone.locator('[data-pictures]').count()) === 1)
+  await phone.locator('[data-pictures-close]').tap(); await psettle(100)
   await toTop()
   const countsBefore = await phone.evaluate(() => window.__docs['drafts.cs1'].sections.map((x) => (x.items ?? []).length).join())
   await phone.locator('[data-plus-spot="row"]').first().scrollIntoViewIfNeeded()

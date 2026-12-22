@@ -7,7 +7,7 @@
   bands; 2 the pieces; 6 the pick outline; 20 the Add to the row strips; 55 a drop outline; 60 a piece being dragged;
   70 the chooser and the bar. Nothing here writes: every change goes out through `api`.
 */
-import {useLayoutEffect, useMemo, useRef, useState} from 'react'
+import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
 import type {CSSProperties, ReactNode} from 'react'
 import {roomAt} from '../../../src/lib/measure'
@@ -23,6 +23,7 @@ import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
 import {Chooser} from './Chooser'
 import {useKeepTyping} from './useKeepTyping'
 import {Plus} from './Plus'
+import {Pictures} from './Pictures'
 import {useDeleteKey} from './useDeleteKey'
 import {Pinned} from './PhoneChrome'
 import {VideoSettings} from './VideoSettings'
@@ -80,9 +81,12 @@ export interface CanvasApi {
   /** Delete or Backspace: every picked piece goes, in one change. */
   onRemovePicks: (picks: Pick[]) => void
   onType: (rowKey: string, itemKey: string | null, paraKey: string, text: string) => void
+  /** A picture picked for an item. */
+  onImage: (rowKey: string, itemKey: string, assetId: string) => void
+  /** A file dropped on an empty or full picture. */
   onFile: (rowKey: string, itemKey: string, file: File) => void
   /** A picture for a video's poster. */
-  onPoster?: (rowKey: string, itemKey: string, file: File) => void
+  onPoster?: (rowKey: string, itemKey: string, assetId: string) => void
   /** One field of one item of a row (a video's settings). */
   onSetItem?: (rowKey: string, itemKey: string, field: string, value: unknown) => void
   /** Edit opens the item's form in Structure. */
@@ -143,8 +147,8 @@ const TAP_PX = 6
 export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut, api, layout = null, picks: picksIn, onPicks, onTitle, phone, zoomedIn, slot}: CanvasProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const pageEl = useRef<HTMLDivElement>(null)
-  const fileEl = useRef<HTMLInputElement>(null)
-  const fileFor = useRef<Pick | null>(null)
+  const [asked, setAsked] = useState<(Pick & {poster?: boolean}) | null>(null) // the box the pictures are shown for
+  const closePictures = useCallback(() => setAsked(null), [])
   const [area, setArea] = useState({w: 1200, h: 800})
   const [ownPicks, setOwnPicks] = useState<Pick[]>([])
   const picks = picksIn ?? ownPicks
@@ -159,6 +163,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const stripLeft = useRef<Record<string, number>>({}) // how far each strip is scrolled sideways
   const tap = useRef<{key: string; x: number; y: number; moved: boolean} | null>(null) // a finger down on a piece that is not picked
   const lastTap = useRef<{key: string; t: number} | null>(null)
+  const emptyTapped = useRef<Pick | null>(null)
   const titleDown = useRef(false) // the press began on the page's heading while nothing was being typed
 
   useLayoutEffect(() => {
@@ -215,7 +220,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const pickedItem = pick && pickedRow ? pickedRow.items.find((i) => i.key === pick.itemKey)! : null
   const padOf = (r: RowBox) => (r.panel === 'none' ? 0 : 32)
   const present = picks.filter((p) => rowOf(p.rowKey)?.items.some((i) => i.key === p.itemKey))
-  useDeleteKey(live && !editing && !drag && present.length ? () => { api!.onRemovePicks(present); setPicks([]) } : null)
+  useDeleteKey(live && !editing && !drag && !asked && present.length ? () => { api!.onRemovePicks(present); setPicks([]) } : null)
   const left = Math.round((width - room) / 2)
 
   const toPage = (e: {clientX: number; clientY: number}) => {
@@ -322,6 +327,10 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     if (!d) return
     if (!d.moved) {
       if (titleDown.current && !e.shiftKey) { setPicks([]); setAsking(null); onTitle?.(); return }
+      /* an empty picture shows the pictures at once (and is picked, so it can still be removed) */
+      const empty = r.kind === 'pictures' && it.kind === 'image' && !itemOf(secOf(r.key), it.key)?.image?.asset && !e.shiftKey
+      /* opened by the click that follows, not here: under a finger that click would land on the pictures */
+      emptyTapped.current = empty && !(onPhone && picks.length) ? {rowKey: r.key, itemKey: it.key} : null
       if (onPhone) { phoneTap(e, r, it); return }
       const same = pick && pick.rowKey === r.key && pick.itemKey === it.key
       const paraEl = (e.target as HTMLElement).closest?.('[data-para]') as HTMLElement | null
@@ -372,8 +381,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     setPicked({rowKey: r.key, itemKey: it.key})
     setEditing({rowKey: r.key, itemKey: it.key, para: para.dataset.para!})
   }
-  const fileKind = useRef<'image' | 'poster'>('image')
-  const askFile = (rowKey: string, itemKey: string, kind: 'image' | 'poster' = 'image') => { fileKind.current = kind; fileFor.current = {rowKey, itemKey}; fileEl.current?.click() }
+  const askPicture = (rowKey: string, itemKey: string, poster = false) => setAsked({rowKey, itemKey, poster})
 
   const typingIn = (r: RowBox, it: RowItem) => !!editing && editing.rowKey === r.key && editing.itemKey === it.key
   const face = (r: RowBox, it: RowItem, sec: any): ReactNode => {
@@ -405,7 +413,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     const slot = r.kind === 'pictures' && it.kind === 'image'
     return (
       <div data-empty-slot={slot || undefined} style={{width: '100%', height: '100%', background: BASE_BLUE, color: NAVY, font: '700 14px "Inter Tight", sans-serif', padding: '10px 12px', boxSizing: 'border-box'}}>
-        {slot && api ? <button type="button" data-slot-image onPointerDown={(e) => e.stopPropagation()} onClick={() => askFile(r.key, it.key)} style={{height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: 0, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Image</button> : label}
+        {slot && api ? <button type="button" data-slot-image onPointerDown={(e) => e.stopPropagation()} onClick={() => { setPicked({rowKey: r.key, itemKey: it.key}); askPicture(r.key, it.key) }} style={{height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: 0, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Image</button> : label}
       </div>
     )
   }
@@ -422,6 +430,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     const at = asking.at
     setAsking(null)
     const made = api!.onPlace(at, k)
+    if (k === 'image' && made?.items?.[0]) { setPicked({rowKey: made._key, itemKey: made.items[0]._key}); askPicture(made._key, made.items[0]._key) }
     if (k === 'text' && made?.body?.[0]) { setPicked({rowKey: made._key, itemKey: made._key}); setEditing({rowKey: made._key, itemKey: made._key, para: made.body[0]._key}) }
   }
   /* a strip (three or more in a row on a phone) scrolls sideways on its own; while one of its pieces is dragged it does not clip it */
@@ -457,10 +466,10 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   ) : pickedRow && pickedItem ? (
     <>
       {pickedRow.kind === 'pictures' && pickedItem.kind === 'video' ? (
-        <VideoSettings variant="row" item={itemOf(secOf(pickedRow.key), pickedItem.key)} onSet={(f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v)} onPoster={() => askFile(pickedRow.key, pickedItem.key, 'poster')} onEdit={() => api!.onEditItem?.(pickedRow.key, pickedItem.key)} />
+        <VideoSettings variant="row" item={itemOf(secOf(pickedRow.key), pickedItem.key)} onSet={(f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v)} onPoster={() => askPicture(pickedRow.key, pickedItem.key, true)} onEdit={() => api!.onEditItem?.(pickedRow.key, pickedItem.key)} />
       ) : pickedRow.kind === 'pictures' ? (
         <>
-          {pickedItem.kind === 'image' && <button type="button" data-change-image style={phoneBtn} onClick={() => askFile(pickedRow.key, pickedItem.key)}>Change image</button>}
+          {pickedItem.kind === 'image' && <button type="button" data-change-image style={phoneBtn} onClick={() => askPicture(pickedRow.key, pickedItem.key)}>Change image</button>}
           <button type="button" data-bar-edge aria-pressed={pickedRow.edge} style={pb(pickedRow.edge)} onClick={() => api!.onSetRow(pickedRow.key, 'edgeToEdge', !pickedRow.edge)}>Edge to edge</button>
           {!pickedRow.edge && <button type="button" data-bar-snap aria-pressed={!!pickedRow.snap} style={pb(!!pickedRow.snap)} onClick={() => api!.onSetRow(pickedRow.key, 'snap', !pickedRow.snap)}>Snap to grid</button>}
           <span style={{flex: '0 0 auto', font: '700 14px "Inter Tight", sans-serif', color: NAVY, padding: '0 2px 0 4px'}}>Panel</span>
@@ -476,8 +485,8 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const barBtn: CSSProperties = {height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: 0, borderRight: `1px solid ${GRID_BLUE}`, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', whiteSpace: 'nowrap', cursor: 'pointer'}
 
   return (
-    <div ref={scroller} data-canvas data-phone={phone} style={{position: 'absolute', inset: 0, overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#f4f4f4', paddingBottom: kbPad || undefined, boxSizing: 'border-box', overscrollBehavior: onPhone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget && live) clearAll() }}>
-      <input ref={fileEl} data-file type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; const t = fileFor.current; e.target.value = ''; if (f && t) { if (fileKind.current === 'poster') api?.onPoster?.(t.rowKey, t.itemKey, f); else api?.onFile(t.rowKey, t.itemKey, f) } }} />
+    <>
+    <div ref={scroller} data-canvas data-phone={phone} onPointerDownCapture={closePictures} style={{position: 'absolute', inset: 0, overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#f4f4f4', paddingBottom: kbPad || undefined, boxSizing: 'border-box', overscrollBehavior: onPhone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget && live) clearAll() }}>
       <div data-page-wrap style={{position: 'relative', width: width * scale, height: pageH * scale, margin: onPhone ? '0 auto 140px' : '24px auto 96px', background: '#fff', outline: onPhone ? 'none' : `1px solid ${INK}`}}>
         <div ref={pageEl} data-page style={pageStyle}>
           {gridOn && (
@@ -517,6 +526,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                         if (it.kind === 'image' || it.kind === 'video' || (r as any).loose || onPhone) moveDrag(e)
                       }}
                       onPointerUp={(e) => { if (live) endDrag(e, r, it) }}
+                      onClick={() => { const t = emptyTapped.current; emptyTapped.current = null; if (t) askPicture(t.rowKey, t.itemKey) }}
                       onDoubleClick={(e) => typeAt(e, r, it)}
                       onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                       onDragOver={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => e.preventDefault() : undefined}
@@ -552,11 +562,11 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
               <div data-row-handle title="Move" onPointerDown={(e) => startDrag(e, 'row', pickedRow.key, pickedItem.key)} onPointerMove={moveDrag} onPointerUp={(e) => endDrag(e, pickedRow, pickedItem)} onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                 style={{position: 'absolute', left: pickedItem.x, top: pickedRow.y + padOf(pickedRow), width: HANDLE, height: pickedItem.h, background: NAVY, zIndex: 7, cursor: 'grab', touchAction: 'none'}} />
               {!drag?.moved && pickedItem.kind === 'image' && pickedRow.kind === 'pictures' && (
-                <button type="button" data-change-image onClick={() => askFile(pickedRow.key, pickedItem.key)} style={{position: 'absolute', left: pickedItem.x + HANDLE + 12, top: pickedRow.y + padOf(pickedRow) + pickedItem.h - 52, zIndex: 8, height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: '2px solid #fff', borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Change image</button>
+                <button type="button" data-change-image onClick={() => askPicture(pickedRow.key, pickedItem.key)} style={{position: 'absolute', left: pickedItem.x + HANDLE + 12, top: pickedRow.y + padOf(pickedRow) + pickedItem.h - 52, zIndex: 8, height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: '2px solid #fff', borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Change image</button>
               )}
               {!drag?.moved && <div data-bar onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', left: Math.max(4, Math.min(pickedItem.x, width - 420)), top: barTop, zIndex: 70, display: 'flex', alignItems: 'center', background: NAVY, height: 40, border: `2px solid ${NAVY}`, boxSizing: 'content-box'}}>
                 {pickedRow.kind === 'pictures' && pickedItem.kind === 'video' ? (
-                  <VideoSettings item={itemOf(secOf(pickedRow.key), pickedItem.key)} onSet={(f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v)} onPoster={() => askFile(pickedRow.key, pickedItem.key, 'poster')} onEdit={() => api!.onEditItem?.(pickedRow.key, pickedItem.key)} />
+                  <VideoSettings item={itemOf(secOf(pickedRow.key), pickedItem.key)} onSet={(f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v)} onPoster={() => askPicture(pickedRow.key, pickedItem.key, true)} onEdit={() => api!.onEditItem?.(pickedRow.key, pickedItem.key)} />
                 ) : pickedRow.kind === 'pictures' ? (
                   <>
                     <button type="button" data-bar-edge aria-pressed={pickedRow.edge} style={pickedRow.edge ? {...barBtn, background: '#fff', color: NAVY} : barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'edgeToEdge', !pickedRow.edge)}>Edge to edge</button>
@@ -591,6 +601,8 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
         {zoomOut && !onPhone && api && <button type="button" data-zoom-back aria-label="Zoom back in here" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); api.onZoomIn((e.clientY - b.top) / scale, scroller.current) }} style={{position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 90, margin: 0, padding: 0, border: 0, background: 'none', cursor: 'zoom-in'}} />}
       </div>
     </div>
+    {asked && api && <Pictures phone={onPhone} onClose={closePictures} onPick={(id) => (asked.poster ? api.onPoster?.(asked.rowKey, asked.itemKey, id) : api.onImage(asked.rowKey, asked.itemKey, id))} />}
+    </>
   )
 }
 

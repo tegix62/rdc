@@ -10,7 +10,7 @@
   change is one patch to the draft's layoutSpec, made through `write`, so Undo takes it back in one step. Words are not
   typed here: Edit opens the post's form in Structure at that paragraph.
 */
-import {createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import type {CSSProperties, MutableRefObject} from 'react'
 import {useClient} from 'sanity'
 import {fitPostBaselines} from '../../../src/lib/layout/postBaseline'
@@ -36,9 +36,10 @@ import {Chooser} from './Chooser'
 import {createPortal} from 'react-dom'
 import {useKeepTyping} from './useKeepTyping'
 import {Pinned, phoneBtn} from './PhoneChrome'
+import {Pictures} from './Pictures'
 import {Plus} from './Plus'
 import {VideoSettings} from './VideoSettings'
-import {setItemField} from '../../../src/lib/builder/edit'
+import {setImage, setItemField} from '../../../src/lib/builder/edit'
 import {PAPER, btn, label} from '../ui'
 import {DealsStrip} from './DealsStrip'
 import {pageSize} from './PageCanvas'
@@ -179,6 +180,7 @@ function Block({item, src}: {item: any; src: (i: any) => string | null}) {
       return <div data-block-pictures style={{display: 'flex', gap: 4, height: '100%'}}>{pics.map((x) => <img key={x._key} src={src(x.image)!} alt="" style={{flex: `${1} 1 0`, minWidth: 0, height: '100%', objectFit: 'cover', display: 'block'}} />)}</div>
     }
     const first = parts.find((x) => x?._type === 'mediaImage' || x?._type === 'mediaVideo')
+    if (first?._type === 'mediaImage') return <div style={boxLabel}>Image</div>
     if (first?._type === 'mediaVideo') return <div style={boxLabel}>video{typeof first.url === 'string' ? ` ${first.url}` : ''}</div>
   }
   if (item._type === 'gridSection') {
@@ -193,6 +195,14 @@ function Block({item, src}: {item: any; src: (i: any) => string | null}) {
   return <div style={boxLabel}>{item._type ?? 'block'}</div>
 }
 
+
+/* The one picture a box holds (an image in the text, or a media row of one, which is what Place here makes), if it holds one. */
+const pictureIn = (i: any): {key: string; item?: string; asset?: unknown} | null => {
+  if (typeof i?._key !== 'string') return null
+  if (i._type === 'image') return {key: i._key, asset: i.asset}
+  const only = i._type === 'mediaRowSection' && i.items?.length === 1 ? i.items[0] : null
+  return only?._type === 'mediaImage' ? {key: i._key, item: only._key, asset: only.image?.asset} : null
+}
 
 export function Content({piece, opening, src, inline = false, set, cellIndex}: {piece: Piece; opening: boolean; src: (i: any) => string | null; inline?: boolean; set?: Cell['set']; cellIndex?: number}) {
   const first = piece.items[0]
@@ -325,11 +335,12 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const [deals, setDeals] = useState<Layout[]>([])
   const [follow, setFollow] = useState<{keys: string[]; from: unknown} | null>(null) // the pieces that were picked, found again in the next deal
   const [ghost, setGhost] = useState<{x: number; y: number; label: string; over: number | 'rest' | null} | null>(null)
-  const fileEl = useRef<HTMLInputElement>(null)
+  const [asked, setAsked] = useState<{key: string; item?: string; poster?: boolean} | null>(null) // the box the pictures are shown for
+  const closePictures = useCallback(() => setAsked(null), [])
   const [editing, setEditing] = useState<string | null>(null) // the paragraph being typed in
   const [chooser, setChooser] = useState<{x: number; y: number} | null>(null)
   const docId = String(doc._id ?? '').replace(/^drafts\./, '')
-  useEffect(() => { setPicked([]); setDeals([]) }, [docId])
+  useEffect(() => { setPicked([]); setDeals([]); setAsked(null) }, [docId])
   const fingers = useMemo(coarse, [])
   const justDragged = useRef(false) // a drag just ended: the tap it ends with is not a pick
   const lastTap = useRef<{index: number; t: number} | null>(null)
@@ -475,7 +486,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     setPicked([])
     save(next)
   }
-  useDeleteKey(!zoomOut && !editing && picked.length ? removePicked : null)
+  useDeleteKey(!zoomOut && !editing && !asked && picked.length ? removePicked : null)
   /* Double click on a box of words: typing, as far as words are typed here; else what Edit does. */
   const typeAt = (e: React.MouseEvent, c: Cell) => {
     if (out || (e.target as HTMLElement).closest('[contenteditable]') || !c.piece.items.every((i: any) => i?._type === 'block')) return
@@ -488,20 +499,21 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   }
   /* A tap on a phone adds the box to the pick, or drops it from the pick if it is in it. Two taps in a row on words type in them. */
   const tapCell = (e: React.MouseEvent, c: Cell) => {
-    if (!phone || justDragged.current || (e.target as HTMLElement).closest('[contenteditable]')) return
+    if (justDragged.current || (e.target as HTMLElement).closest('[contenteditable]')) return
+    /* on the click, not the press: under a finger the click would land on the pictures */
+    if (!phone) { if (!e.shiftKey && !out) askEmpty(c); return }
     const now = Date.now()
     const before = lastTap.current
     lastTap.current = {index: c.index, t: now}
     if (before && before.index === c.index && now - before.t < 380 && c.piece.items.every((i: any) => i?._type === 'block')) { lastTap.current = null; setPicked([c.index]); typeAt(e, c); return }
+    if (!picked.length) askEmpty(c)
     setPicked((p) => (p.includes(c.index) ? p.filter((x) => x !== c.index) : [...p, c.index]))
   }
-  const changeImage = async (file: File, key: string) => {
-    try {
-      const asset: any = await (client as any).assets.upload('image', file, {filename: file.name})
-      const ref = {_type: 'reference', _ref: asset._id}
-      if (key === 'header') write({mainImage: {...(headerImage ?? {_type: 'image'}), asset: ref}}, {mainImage: headerImage})
-      else write({body: list.map((i: any) => (i?._key === key ? {...i, asset: ref} : i))}, {body: list})
-    } catch { /* the picture could not be added */ }
+  const changeImage = (assetId: string, key: string, itemKey?: string) => {
+    if (itemKey) { const next = setImage(list, key, itemKey, assetId); if (next !== list) write({body: next}, {body: list}); return }
+    const ref = {_type: 'reference', _ref: assetId}
+    if (key === 'header') write({mainImage: {...(headerImage ?? {_type: 'image'}), asset: ref}}, {mainImage: headerImage})
+    else write({body: list.map((i: any) => (i?._key === key ? {...i, asset: ref} : i))}, {body: list})
   }
   /* Typing: one patch when the typing stops. Only plain words: a paragraph with bold, italic or a link is left to Edit. */
   const edit: EditApi = {
@@ -514,10 +526,18 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       write({body: list.map((b: any) => (b?._key === key ? {...b, children: [{...b.children[0], text}]} : b))}, {body: list})
     },
   }
-  /* Add a box: a box in the layout and the block that fills it in the post, in one patch (so one Undo) */
+  const askAdded = (added: {list: any[]; key: string}) => { const at = pictureIn(added.list[added.list.length - 1]); if (at) setAsked(at) }
+  /* Add a box: a box in the layout and the block that fills it in the post, in one patch (so one Undo). A post with no
+     layout is one running column (a new post is): the block goes at its end. */
   const addBox = (kind: NewKind) => {
     setChooser(null)
-    if (!saved) return
+    if (!saved) {
+      const added = addContent(list, kind, true)
+      write({body: added.list}, {body: list})
+      if (kind === 'image') askAdded(added)
+      else setEditing(added.key)
+      return
+    }
     const m = measureFromDom(layoutLattice(saved).unitPx, typeStyles('site'))
     try {
       const base = ensureIds(bakeView(saved))
@@ -530,6 +550,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       const done = closeHoles(pinItem(next, added.key, box.id as string))
       write({layoutSpec: serializeLayout(done.forPost ? {...done, forPost: undefined} : done), body: added.list}, {layoutSpec: spec, body: list})
       setPicked([])
+      if (kind === 'image') askAdded(added)
       if (kind === 'text') setEditing(added.key) // the cursor is in the new box at once
     } finally {
       ;(m as typeof m & {dispose?: () => void}).dispose?.()
@@ -551,19 +572,20 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const next = setItemField(list, rowKey, pickedVideo._key, field, value)
     if (next !== list) write({body: next}, {body: list})
   }
-  const changePoster = async (file: File, rowKey: string) => {
-    try {
-      const asset: any = await (client as any).assets.upload('image', file, {filename: file.name})
-      if (pickedVideo) { const next = setItemField(list, rowKey, pickedVideo._key, 'videoPoster', {_type: 'image', asset: {_type: 'reference', _ref: asset._id}}); if (next !== list) write({body: next}, {body: list}) }
-    } catch { /* the picture could not be added */ }
+  const changePoster = (assetId: string, rowKey: string) => {
+    if (!pickedVideo) return
+    const next = setItemField(list, rowKey, pickedVideo._key, 'videoPoster', {_type: 'image', asset: {_type: 'reference', _ref: assetId}})
+    if (next !== list) write({body: next}, {body: list})
   }
   const pickedCell = selected !== null ? model?.cells.find((c) => c.index === selected) : undefined
   const pickedFirst = pickedCell?.piece.items[0]
   const pickedIsText = pickedFirst?._type === 'block'
-  const pickedIsImage = pickedFirst?._type === 'image'
+  const pickedPicture = pictureIn(pickedFirst)
   /* a video in a row: its settings go in the bar */
   const pickedVideo = pickedFirst?._type === 'mediaRowSection' ? (pickedFirst.items ?? []).find((i: any) => i?._type === 'mediaVideo') : undefined
-  const posterMode = useRef(false)
+  const askPicture = (poster = false) => { const at = poster ? {key: pickedFirst?._key} : pickedPicture; if (typeof at?.key === 'string') setAsked({...(at as {key: string; item?: string}), poster}) }
+  /* an empty picture shows the pictures at once */
+  const askEmpty = (c: Cell) => { const at = pictureIn(c.piece.items[0]); if (at && !at.asset) setAsked(at) }
 
   /* ---- hand editing ---- */
   const drag = useRef<boolean>(false)
@@ -677,9 +699,9 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   /* a phone: what a pick can do, in the tools row (the computer shows the same over the box) */
   const phoneActions = !(phone && picked.length) ? null : (
     <>
-      {picked.length === 1 && pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings variant="row" item={pickedVideo} onSet={setVideo} onPoster={() => { posterMode.current = true; fileEl.current?.click() }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
+      {picked.length === 1 && pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings variant="row" item={pickedVideo} onSet={setVideo} onPoster={() => { askPicture(true) }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
       {picked.length === 1 && pickedIsText && typeof pickedFirst?._key === 'string' && <button type="button" data-bar-edit style={phoneBtn()} onClick={() => onEdit(pickedFirst._key)}>Edit</button>}
-      {picked.length === 1 && pickedIsImage && <button type="button" data-change-image style={phoneBtn()} onClick={() => { posterMode.current = false; fileEl.current?.click() }}>Change image</button>}
+      {picked.length === 1 && pickedPicture && <button type="button" data-change-image style={phoneBtn()} onClick={() => { askPicture() }}>Change image</button>}
       <Pinned><button type="button" data-bar-remove style={phoneBtn()} onClick={removePicked}>Remove</button></Pinned>
     </>
   )
@@ -691,8 +713,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   return (
     <EditContext.Provider value={edit}>
     <div style={{position: 'absolute', inset: 0, ...(phone ? {display: 'flex', flexDirection: 'column'} : {})}}>
-      <input ref={fileEl} data-file type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; const k = pickedFirst?._key; e.target.value = ''; if (f && typeof k === 'string') void (posterMode.current ? changePoster(f, k) : changeImage(f, k)) }} />
-      <div ref={scroller} data-canvas data-post data-phone={phone} style={{...(phone ? {position: 'relative', flex: '1 1 0', minHeight: 0} : {position: 'absolute', inset: 0}), overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#f4f4f4', paddingBottom: kbPad || undefined, boxSizing: 'border-box', overscrollBehavior: phone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget) setPicked([]) }}>
+      <div ref={scroller} data-canvas data-post data-phone={phone} onPointerDownCapture={closePictures} style={{...(phone ? {position: 'relative', flex: '1 1 0', minHeight: 0} : {position: 'absolute', inset: 0}), overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#f4f4f4', paddingBottom: kbPad || undefined, boxSizing: 'border-box', overscrollBehavior: phone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget) setPicked([]) }}>
         <div data-page-wrap style={{position: 'relative', width: dw, margin: phone ? '0 auto 140px' : '24px auto 96px', background: '#fff', outline: phone ? 'none' : `1px solid ${INK}`}}>
           <div data-page ref={type} onPointerDown={() => setPicked([])} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: phone === 'phone' ? 1 : dw / LAYOUT_PX, ['--b' as any]: phone === 'phone' ? '8px' : `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`, padding: '24px 0'}}>
             <div data-post-title onPointerDown={() => { titleDown.current = editing === null }} onClick={() => { if (titleDown.current && !out) onTitle() }} style={{cursor: out ? undefined : 'pointer', font: phone === 'phone' ? `700 28px / 1.1 ${HEADING_FACE}` : `700 calc(36px * var(--s)) / 1.1 ${HEADING_FACE}`, color: INK, padding: phone === 'phone' ? '0 16px 24px' : '0 0 calc(24px * var(--s))', margin: 0}}>{doc.title || 'Untitled'}</div>
@@ -734,9 +755,9 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                       ))}
                       {selected === c.index && !live && !phone && (
                         <div data-bar onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', left: 4, ...(barBelow ? {top: 'calc(100% + 4px)'} : {bottom: 'calc(100% + 4px)'}), zIndex: 70, display: 'flex', alignItems: 'center', background: NAVY, height: 40, border: `2px solid ${NAVY}`, boxSizing: 'content-box'}}>
-                          {pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings item={pickedVideo} onSet={setVideo} onPoster={() => { posterMode.current = true; fileEl.current?.click() }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
+                          {pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings item={pickedVideo} onSet={setVideo} onPoster={() => { askPicture(true) }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
                           {pickedIsText && typeof pickedFirst?._key === 'string' && <button type="button" data-bar-edit style={barBtn} onClick={() => onEdit(pickedFirst._key)}>Edit</button>}
-                          {pickedIsImage && <button type="button" data-change-image style={barBtn} onClick={() => { posterMode.current = false; fileEl.current?.click() }}>Change image</button>}
+                          {pickedPicture && <button type="button" data-change-image style={barBtn} onClick={() => { askPicture() }}>Change image</button>}
                           <button type="button" data-bar-remove style={{...barBtn, borderRight: 0}} onClick={remove}>Remove</button>
                         </div>
                       )}
@@ -744,7 +765,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                   ))}
                 </div>
               )}
-              {saved && !out && (
+              {(saved || !spec) && !out && (
                 <div data-add-zone onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { const r = scroller.current!.getBoundingClientRect(); setChooser({x: Math.max(8, Math.min(e.clientX - r.left, r.width - 316)), y: Math.max(8, e.clientY - r.top - 120)}) }} style={{marginTop: 16, height: 48, border: `2px dashed #8fa5e6`, color: NAVY, font: '700 13px "Inter Tight", sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: '#fff'}} aria-label="Place here"><Plus /></div>
               )}
               {model && model.rest.length > 0 && (
@@ -758,6 +779,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       </div>
       {ghost && <div data-ghost style={{position: 'fixed', left: ghost.x + 8, top: ghost.y + 8, border: `1px solid ${INK}`, background: PAPER, font: '12px/18px sans-serif', color: INK, padding: '0 6px', pointerEvents: 'none', zIndex: 10}}>{ghost.label}</div>}
       {phoneActions && slot && createPortal(phoneActions, slot)}
+      {asked && <Pictures phone={!!phone} onClose={closePictures} onPick={(id) => (asked.poster ? changePoster(id, asked.key) : changeImage(id, asked.key, asked.item))} />}
       {chooser && <div style={{position: 'absolute', left: 0, top: 0}}><Chooser reveal={!!phone} x={chooser.x} y={chooser.y} only onCancel={() => setChooser(null)} onChoose={(k) => addBox(k as NewKind)} /></div>}
       {(hasContent || !!spec) && <DealsStrip bar={!!phone} rows={{sections: Array.isArray(body) ? body : [], layout: column}} rowsOn={!spec} onRows={() => { if (spec) { setPicked([]); save(undefined) } }} deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={!spec || current < 0 ? -1 : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true) }} latticeId={layout?.latticeId ?? gridId} />}
     </div>

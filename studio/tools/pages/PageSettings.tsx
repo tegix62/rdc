@@ -2,10 +2,12 @@
   PAGES: Page settings. Slides over the right 360px of the page area: Title, Address, Description, Close.
   Plain boxes (no Sanity UI fields), sized as R4-01 draws them. Each field writes to the draft when you leave it,
   one patch (Title and the Address that follows it go in the same patch). Address is the slug, filled from the title
-  until Chris edits it, and shown as the page's path. An untitled page opens with the cursor in Title.
+  until Chris edits it, and shown as the page's path. An untitled page opens with the cursor in Title. `bad` is the box
+  that stopped Publish: outlined in red.
 */
 import {useEffect, useRef, useState} from 'react'
 import {pathFor} from '../../components/PagePreview'
+import type {Problem} from './newPage'
 
 const NAVY = '#002885'
 const INK = '#1a1a1a'
@@ -14,7 +16,7 @@ export const slugify = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]
 const FIELD = {display: 'block', width: '100%', height: 40, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${INK}`, background: '#fff', color: INK, fontFamily: '"Gothic A1", sans-serif', fontSize: 16, borderRadius: 0} as const
 const LABEL = {display: 'block', margin: '16px 0 6px', font: '700 13px "Inter Tight", sans-serif', color: NAVY} as const
 
-export function PageSettings({doc, open, write, onClose, onEditForm, phone = false}: {doc: any; open: boolean; write: (fields: Record<string, any>) => unknown; onClose: () => void; onEditForm?: () => void; phone?: boolean}) {
+export function PageSettings({doc, open, write, onClose, onEditForm, phone = false, bad = null}: {doc: any; open: boolean; write: (fields: Record<string, any>) => unknown; onClose: () => void; onEditForm?: () => void; phone?: boolean; bad?: Problem}) {
   const slugNow: string = doc?.slug?.current ?? ''
   const [title, setTitle] = useState<string>(doc?.title ?? '')
   const [addr, setAddr] = useState<string>(slugNow)
@@ -25,8 +27,12 @@ export function PageSettings({doc, open, write, onClose, onEditForm, phone = fal
   useEffect(() => { setAddr(slugNow) }, [slugNow])
   useEffect(() => { setDesc(doc?.seoDescription ?? '') }, [doc?.seoDescription])
 
-  const titleBox = useRef<HTMLInputElement>(null)
-  useEffect(() => { if (open && !doc?.title) titleBox.current?.focus({preventScroll: true}) }, [open])
+  const boxes = {title: useRef<HTMLInputElement>(null), address: useRef<HTMLInputElement>(null)}
+  useEffect(() => {
+    const at = bad ?? (doc?.title ? null : 'title')
+    if (open && at) boxes[at].current?.focus({preventScroll: true})
+  }, [open, bad])
+  const field = (name: Problem) => (bad === name ? {...FIELD, border: '2px solid #d0021b'} : FIELD)
 
   const shownAddr = follows ? slugify(title) : addr
   const prefix = (pathFor({...doc, slug: {current: 'x'}})?.path ?? '/x').replace(/x$/, '')
@@ -46,9 +52,9 @@ export function PageSettings({doc, open, write, onClose, onEditForm, phone = fal
   return (
     <div data-page-settings data-phone-settings={phone || undefined} aria-hidden={!open} style={{position: 'absolute', top: 0, right: 0, bottom: 0, width: phone ? '100%' : 360, zIndex: 80, background: '#fff', borderLeft: phone ? 0 : `1px solid ${INK}`, boxSizing: 'border-box', padding: '8px 16px 16px', transform: `translateX(${open ? 0 : phone ? '101%' : '361px'})`, transition: 'transform 180ms ease', overflowY: 'auto', visibility: open ? 'visible' : 'hidden'}}>
       <label style={LABEL} htmlFor="ps-title">Title</label>
-      <input id="ps-title" ref={titleBox} data-field="title" style={FIELD} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle} />
+      <input id="ps-title" ref={boxes.title} data-field="title" aria-invalid={bad === 'title' || undefined} style={field('title')} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle} />
       <label style={LABEL} htmlFor="ps-addr">Address</label>
-      <input id="ps-addr" data-field="address" style={FIELD} value={shownAddr} onChange={(e) => { setFollows(false); setAddr(e.target.value) }} onBlur={commitAddr} />
+      <input id="ps-addr" ref={boxes.address} data-field="address" aria-invalid={bad === 'address' || undefined} style={field('address')} value={shownAddr} onChange={(e) => { setFollows(false); setAddr(e.target.value) }} onBlur={commitAddr} />
       <div data-path style={{marginTop: 6, font: '400 14px/20px "Gothic A1", sans-serif', color: INK}}>{prefix}{slugify(shownAddr)}</div>
       <label style={LABEL} htmlFor="ps-desc">Description</label>
       <textarea id="ps-desc" data-field="description" style={{...FIELD, height: 160, padding: '8px 10px', lineHeight: '24px', resize: 'none'}} value={desc} onChange={(e) => setDesc(e.target.value)} onBlur={commitDesc} />

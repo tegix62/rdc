@@ -3,6 +3,7 @@
   the first write creates the draft. It carries what Studio's own "new" would have set and the site reads.
 */
 import {LexoRank} from 'lexorank'
+import {addressFree} from '../../../src/lib/pageAddresses'
 import type {PageDoc} from './usePageDoc'
 
 export type NewType = 'caseStudy' | 'page' | 'blogPost'
@@ -16,4 +17,20 @@ export async function newPage(client: any, type: NewType): Promise<PageDoc> {
   let rank = LexoRank.min()
   try { if (last) rank = LexoRank.parse(last) } catch { /* a rank this cannot read: start from the bottom */ }
   return {...base, pageType: 'Case Study', sections: [], orderRank: rank.genNext().genNext().toString()}
+}
+
+export type Problem = 'title' | 'address' | null
+
+/* What stops Publish: no title, no address, or an address another document of this kind (or the site itself) holds. */
+export async function publishProblem(client: any, doc: any): Promise<Problem> {
+  if (!String(doc?.title ?? '').trim()) return 'title'
+  const slug = doc.slug?.current
+  if (!slug) return 'address'
+  const id = String(doc._id).replace(/^drafts\./, '')
+  const found = await client.fetch(
+    `{"other": count(*[_type == $type && slug.current == $slug && !(_id in [$id, $draft]) && !(_id in path("versions.**"))]), "live": *[_id == $id][0].slug.current}`,
+    {type: doc._type, slug, id, draft: `drafts.${id}`},
+  )
+  /* a page with a file of its own (About, Video) keeps the address it is published at */
+  return found?.other || (doc._type === 'page' && slug !== found?.live && !addressFree(slug)) ? 'address' : null
 }

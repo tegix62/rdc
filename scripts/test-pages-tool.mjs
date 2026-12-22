@@ -430,7 +430,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('Close closes it', await page.locator('[data-page-settings]').evaluate((e) => getComputedStyle(e).visibility === 'hidden'))
   /* Publish: off with no draft, then one publish of the draft */
   await page.evaluate(() => { window.__route = {docId: 'cs2'}; window.__rerender() }); await settle(150)
-  check('Publish is off when there is no draft', await page.locator('[data-publish]').isDisabled())
+  check('Publish is off when there is no draft', await page.locator('[data-publish]').evaluate((e) => e.hasAttribute('data-off')))
   await page.evaluate(() => { window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(150)
   check('Publish is on when there is a draft', !(await page.locator('[data-publish]').isDisabled()))
   const pubs = await page.evaluate(() => (window.__publishes ?? []).length)
@@ -996,6 +996,40 @@ for (const size of SIZES) {
   await p.keyboard.type('Fresh news'); await t.tap('[data-settings-close]')
   const post = await t.newDraft([study._id, pg._id])
   check(`${name}: a typed post has a date, as Studio's own new post would`, post?._type === 'blogPost' && post.slug.current === 'fresh-news' && !Number.isNaN(Date.parse(post.publishedAt)) && Array.isArray(post.body), JSON.stringify(post))
+  await t.ctx.close()
+}
+/* Publish waits for a title and a free address */
+for (const size of SIZES) {
+  const t = await mount(size, someDocs())
+  const {p, name} = t
+  const published = () => p.evaluate(() => window.__publishes ?? [])
+  const red = () => p.locator('[data-page-settings] input').evaluateAll((els) => els.filter((e) => getComputedStyle(e).borderTopColor === 'rgb(208, 2, 27)').map((e) => e.dataset.field).join())
+  const off = () => p.locator('[data-publish]').evaluate((e) => String(e.hasAttribute('data-off')))
+  const type = async (field, text) => { await p.locator(`[data-field="${field}"]`).fill(text) }
+  await t.plus('page')
+  await t.tap('[data-settings-close]')
+  await t.tap('[data-publish]'); await t.wait(150)
+  check(`${name}: Publish is off with no title; pressing it opens Page settings with Title outlined in red`, (await off()) === 'true' && (await published()).length === 0 && (await t.settingsOpen()) && (await red()) === 'title' && (await t.focused()) === 'title' && (await t.tx()) === 0, `${await off()} ${await red()}`)
+  await type('title', 'Portfolio'); await t.tap('[data-publish]'); await t.wait(150)
+  check(`${name}: an address the site's own files hold: off, Address outlined`, (await off()) === 'true' && (await published()).length === 0 && (await red()) === 'address', await red())
+  await t.tap('[data-settings-close]'); await t.tap('[data-publish]'); await t.wait(150)
+  check(`${name}: pressed again with Page settings shut, it opens again`, (await t.settingsOpen()) && (await published()).length === 0)
+  await type('title', 'About'); await t.tap('[data-publish]'); await t.wait(150)
+  check(`${name}: an address another page has: off, Address outlined`, (await published()).length === 0 && (await red()) === 'address')
+  await type('title', 'Fine Words'); await type('address', ''); await t.tap('[data-publish]'); await t.wait(150)
+  check(`${name}: an empty address: off, Address outlined`, (await published()).length === 0 && (await red()) === 'address')
+  await type('address', 'fine-words'); await t.tap('[data-publish]'); await t.wait(200)
+  check(`${name}: a title and a free address: Publish is on and publishes, no outline`, (await off()) === 'false' && (await published()).length === 1 && (await red()) === '', JSON.stringify([await off(), await published(), await red()]))
+  /* a case study only shares /work with case studies: a name the site's root holds is fine there */
+  await t.plus('caseStudy'); await type('title', 'Chateau Seven'); await t.tap('[data-publish]'); await t.wait(150)
+  check(`${name}: an address another case study has: off`, (await published()).length === 1 && (await red()) === 'address')
+  await type('title', 'Video'); await t.tap('[data-publish]'); await t.wait(200)
+  check(`${name}: a case study may be at /work/video`, (await published()).length === 2)
+  /* a page with a file of its own keeps the address it is published at */
+  await t.tap('[data-settings-close]'); await t.openPage('pg1')
+  await t.list(); await t.tap('[data-page-list] [data-page-entry="pg1"]')
+  await type('description', 'New words'); await t.tap('[data-settings-close]'); await t.tap('[data-publish]'); await t.wait(200)
+  check(`${name}: About, which has its own file, still publishes`, (await published()).length === 3 && (await published())[2].join() === 'pg1,page', JSON.stringify(await published()))
   await t.ctx.close()
 }
 /* a phone (part 4): 390x844, a finger. Phone is the page as a phone sees it; Computer the computer page at that width. */

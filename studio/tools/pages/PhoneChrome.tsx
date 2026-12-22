@@ -56,6 +56,22 @@ export function PhoneTop({title, onPages, onTitle, view, setView, canUndo, undo,
   )
 }
 
+/* On a computer: the picked piece's controls, standing on its top edge (`x` is that edge's left, in the box `room` finds), and never past the right end of the page. */
+export function OnPiece({x, place, room, children}: {x: number; place: CSSProperties; room: string; children: ReactNode}) {
+  const fit = (el: HTMLDivElement | null) => {
+    const page = el?.closest(room)
+    if (!el || !page) return
+    el.style.left = `${x}px`
+    const over = el.getBoundingClientRect().right + 4 - page.getBoundingClientRect().right
+    if (over > 0) el.style.left = `${x - Math.ceil(over)}px`
+  }
+  return <div ref={fit} data-bar onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} style={{position: 'absolute', ...place, zIndex: 70, display: 'flex', alignItems: 'center', gap: 6, width: 'max-content', height: FINGER, background: '#fff', cursor: 'default'}}>{children}</div>
+}
+/* the phone's page beside the computer's: how wide it is, its line included */
+export const BESIDE_W = 391
+/** Two canvases side by side: 'hand' was pressed last, and has the controls and the Delete key; 'other' only shows. */
+export type Beside = 'hand' | 'other'
+
 /* how much of the bottom of `box` the keyboard covers, while something is being typed */
 function useKeyboard(box: RefObject<HTMLElement | null>): number {
   const [covered, setCovered] = useState(0)

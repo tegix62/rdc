@@ -132,9 +132,17 @@ await settle(200)
 
 /* opening writes nothing; the list is there */
 check('opening writes nothing', (await tx()) === 0 && (await draft()) === null)
+check('the list is folded: the page has the room, and the bar has its name', (await page.locator('[data-page-list]').count()) === 0 && (await page.locator('[data-page-name]').innerText()) === 'Chateau Seven' && (await box(page.locator('[data-computer-page]'))).x === 0)
+const list = async () => { if (!(await page.locator('[data-page-list]').count())) { await page.locator('[data-back]').click(); await settle() } }
+const labels = (sel) => page.locator(`${sel} button`).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? b.innerText).join())
+await list()
 check('the list has Home, Work and Pages headings', (await page.locator('[data-page-list]').innerText()).includes('Home') && (await page.locator('[data-page-list]').innerText()).includes('Work') && (await page.locator('[data-page-list]').innerText()).includes('Pages'))
 check('case studies in their order (orderRank)', (await page.locator('[data-page-entry]').allInnerTexts()).join('|') === 'Home|Chateau Seven|Two Point Oh|Dealt|About|Blank|New Post|Old Post', (await page.locator('[data-page-entry]').allInnerTexts()).join('|'))
 check('the open one is navy with white text', await page.locator('[data-page-entry="cs1"]').evaluate((e) => getComputedStyle(e).backgroundColor === 'rgb(0, 40, 133)' && getComputedStyle(e).color === 'rgb(255, 255, 255)'))
+await page.keyboard.press('Escape'); await settle()
+check('Escape puts the list away', (await page.locator('[data-page-list]').count()) === 0)
+await list(); await page.locator('[data-list-away]').click({position: {x: 900, y: 300}}); await settle()
+check('a click beside the list puts it away, and nothing else happens', (await page.locator('[data-page-list]').count()) === 0 && (await page.locator('[data-chooser], [data-pick]').count()) === 0)
 check('six rows drawn as rows', (await page.locator('[data-row]').count()) === 5)
 check('the grid is behind the pieces', await page.evaluate(() => getComputedStyle(document.querySelector('[data-baseline]')).zIndex === '0' && !!document.querySelector('[data-grid-column]')))
 check('looking (moving over the page) writes nothing', await (async () => { const b = await box(row('r1').locator('[data-item]')); await page.mouse.move(b.x + 100, b.y - 20); await settle(); return (await tx()) === 0 })())
@@ -145,12 +153,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
   check('Place here shows over empty space between rows: a plus, no words, still labelled', (await page.locator('[data-place-here]').count()) === 1 && (await page.locator('[data-place-here]').innerText()).trim() === '' && (await page.locator('[data-place-here] [data-plus]').count()) === 1 && (await page.locator('[data-place-here]').getAttribute('aria-label')) === 'Place here')
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
-  check('a plus offers all thirteen: Image and Text side by side, the eleven other blocks on one line under them, no heading, no Cancel', await page.locator('[data-chooser]').evaluate((e) => {
-    const bs = [...e.querySelectorAll('button')]
-    const top = (b) => b.getBoundingClientRect().top
-    return bs.map((b) => b.innerText).join('|') === 'Image|Text|Button|Embed|Contact form|Video|Mosaic|Gather|Work|Stat callout|Achievements|Icon tray|Video hero' && e.innerText.split(/\n+|\t/).join(' ').trim() === bs.map((b) => b.innerText).join(' ')
-      && top(bs[0]) === top(bs[1]) && bs.slice(2).every((b) => top(b) === top(bs[2]) && top(b) > top(bs[0]) && b.getBoundingClientRect().height === 40 && getComputedStyle(b).backgroundColor === 'rgb(255, 255, 255)' && getComputedStyle(b).borderTopColor === 'rgb(26, 26, 26)')
-  }))
+  check('a plus offers nine drawings, on the page, no heading, no Cancel', (await labels('[data-chooser]')) === 'Image,Text,Video,Button,Embed,Contact form,Mosaic,Gather,Work' && (await page.locator('[data-chooser] button svg').count()) === 9 && await (async () => { const c = await box(page.locator('[data-chooser]')), w = await box(page.locator('[data-page-wrap]')); return c.x >= w.x && c.x + c.width <= w.x + w.width })())
   await page.keyboard.press('Escape'); await settle()
   check('Escape closes the chooser and places nothing', (await page.locator('[data-chooser]').count()) === 0 && (await tx()) === 0)
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
@@ -207,17 +210,19 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 {
   let before = await tx()
   await page.locator('[data-row="r3"] [data-item]').first().click(); await settle()
-  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ').includes('Edge to edge Panel None Remove'))
+  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await labels('[data-bar]')) === 'Change image,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove', await labels('[data-bar]'))
+  check('the picture has no second Change image on it', (await page.locator('[data-change-image]').count()) === 1)
+  { const b = await box(page.locator('[data-bar]')), p = await box(page.locator('[data-pick]')); check('the controls stand on its top edge', Math.abs(b.x - p.x) <= 1 && p.y - b.y - b.height >= 2 && p.y - b.y - b.height <= 6, JSON.stringify([b, p])) }
   check('picking writes nothing', (await tx()) === before)
   await page.locator('[data-bar-edge]').click(); await settle()
   check('Edge to edge patches the row', (await tx()) === before + 1 && (await draft()).sections.find((s) => s._key === 'r3').edgeToEdge === true)
   check('no Add to the row beside an Edge to edge row', (await page.locator('[data-add-to-row^="r3:"]').count()) === 0)
   const edgeBox = await box(row('r3').locator('[data-item]').first())
   check('an Edge to edge row reaches the left edge of the page far beyond the measure', edgeBox.x < (await box(page.locator('[data-page]'))).x + 60)
-  await page.locator('[data-bar-panel]').click(); await settle()
-  check('Panel cycles to Light, one patch', (await tx()) === before + 2 && (await draft()).sections.find((s) => s._key === 'r3').panel === 'light' && (await page.locator('[data-bar-panel]').innerText()).includes('Light'))
-  await page.locator('[data-bar-panel]').click(); await page.locator('[data-bar-panel]').click(); await settle()
-  check('Panel cycles Dark then None', (await draft()).sections.find((s) => s._key === 'r3').panel === 'none')
+  await page.locator('[data-panel-value="light"]').click(); await settle()
+  check('Panel Light, one patch', (await tx()) === before + 2 && (await draft()).sections.find((s) => s._key === 'r3').panel === 'light' && (await page.locator('[data-panel-value="light"]').getAttribute('aria-pressed')) === 'true')
+  await page.locator('[data-panel-value="dark"]').click(); await page.locator('[data-panel-value="none"]').click(); await settle()
+  check('Panel Dark, then None', (await draft()).sections.find((s) => s._key === 'r3').panel === 'none')
   /* Remove */
   before = await tx()
   await page.locator('[data-row="r3"] [data-item]').nth(1).click(); await settle()
@@ -247,10 +252,34 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   }
   /* Edit on a block */
   await page.locator('[data-row="st"] [data-item]').click(); await settle()
-  check('another block: Edit and Remove', (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ') === 'Edit Remove')
+  check('another block: Edit and Remove', (await labels('[data-bar]')) === 'Edit,Remove', await labels('[data-bar]'))
   await page.locator('[data-bar-edit]').click(); await settle()
   const intent = await page.evaluate(() => window.__intents?.[0])
   check('Edit opens the document in Structure at that block', intent && intent[0] === 'edit' && intent[1].id === 'cs1' && intent[1].path === 'sections[_key=="st"]', JSON.stringify(intent))
+}
+/* the phone's page beside the computer's: both live, one set of controls, on the page pressed last */
+{
+  await page.evaluate(() => { window.__docs.csb = {_id: 'csb', _type: 'caseStudy', pageType: 'Case Study', title: 'Both', slug: {current: 'both'}, orderRank: 'z', sections: window.__docs.cs1.sections}; window.__route = {docId: 'csb'}; window.__rerender() }); await settle(250)
+  const bd = () => page.evaluate(() => window.__docs['drafts.csb'] ?? null)
+  const cw = (await box(page.locator('[data-computer-page] [data-page-wrap]'))).width
+  await page.locator('[data-beside]').click(); await settle(250)
+  const cp = await box(page.locator('[data-computer-page] [data-page-wrap]')), ph = await box(page.locator('[data-phone-beside]'))
+  check('Phone puts the phone page beside this one, which draws smaller', Math.round(ph.width) === 391 && cp.width < cw && cp.x + cp.width <= ph.x && (await page.locator('[data-phone-beside] [data-row]').count()) === (await page.locator('[data-computer-page] [data-row]').count()))
+  const n = (sec) => sec.items.length
+  await page.locator('[data-computer-page] [data-row="r3"] [data-item]').first().click(); await settle()
+  check('picked on the computer page: its controls there at full size, and it shows picked on the phone page', (await page.locator('[data-computer-page] [data-bar]').count()) === 1 && (await box(page.locator('[data-bar] button').first())).height === 44 && (await page.locator('[data-phone-beside] [data-pick]').count()) === 1 && !(await page.locator('[data-phone-tools]').isVisible()))
+  { const b = await box(page.locator('[data-bar]')), p = await box(page.locator('[data-computer-page] [data-pick]')); check('the controls stay on the piece when the page is smaller', Math.abs(b.x - p.x) <= 1.5 && (Math.abs(p.y - b.y - b.height - 4) <= 1.5 || Math.abs(b.y - p.y - p.height - 4) <= 1.5), JSON.stringify([b, p])) }
+  await page.locator('[data-phone-beside] [data-row="r1"] [data-item]').first().click(); await settle()
+  check('pressed on the phone page: the controls move under it, none on the computer page', (await page.locator('[data-bar]').count()) === 0 && (await page.locator('[data-phone-tools]').isVisible()) && (await labels('[data-picked-actions]')).endsWith('Remove'))
+  const was = (await bd())?.sections ?? (await page.evaluate(() => window.__docs.csb.sections)), t = await tx()
+  await page.keyboard.press('Delete'); await settle()
+  { const now = (await bd()).sections, picked = was.reduce((m, sec) => m + (sec.items ? n(sec) : 1), 0) - now.reduce((m, sec) => m + (sec.items ? n(sec) : 1), 0); check('Delete is done once, in one patch, though two pages show', (await tx()) === t + 1 && picked >= 1 && picked <= 2, String(picked)) }
+  await page.locator('[data-phone-beside] [data-para="p1"]').click(); await settle()
+  await page.keyboard.press('Control+A'); await page.keyboard.type('Both see it'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
+  check('words typed on the phone page are on the computer page', (await page.locator('[data-computer-page] [data-para="p1"]').innerText()) === 'Both see it')
+  await page.locator('[data-beside]').click(); await settle()
+  check('Phone again puts it away', (await page.locator('[data-phone-beside]').count()) === 0 && Math.abs((await box(page.locator('[data-page-wrap]'))).width - cw) < 1)
+  await page.evaluate(() => { delete window.__docs.csb; delete window.__docs['drafts.csb']; window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(250)
 }
 /* type in place */
 {
@@ -428,7 +457,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.evaluate(() => { window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(150)
   check('Page settings is closed until asked for', await page.locator('[data-page-settings]').evaluate((e) => getComputedStyle(e).visibility === 'hidden'))
   check('Page settings is gone from the bar', (await page.locator('[data-settings-open]').count()) === 0)
-  await page.locator('[data-page-entry="cs1"]').click(); await settle(250)
+  await page.locator('[data-page-name]').click(); await settle(250)
   check('Page settings slides over the right 360px', await page.locator('[data-page-settings]').evaluate((e) => e.getBoundingClientRect().width === 360 && getComputedStyle(e).visibility === 'visible'))
   check('Address starts as the page path', (await page.locator('[data-path]').innerText()) === '/work/chateau-seven')
   const t0 = await tx()
@@ -459,7 +488,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('a page with a dealt layout has no banner, still draws its rows, and the rows thumbnail is not lit', (await page.locator('[data-use-rows]').count()) === 0 && !(await page.locator('[data-page-area]').innerText()).includes('dealt layout') && (await page.locator('[data-row]').count()) === 1 && (await page.locator('[data-deal-rows][aria-pressed="false"]').count()) === 1)
   const b4 = await tx()
   await page.locator('[data-deal-rows]').click(); await settle()
-  check('the rows thumbnail unsets layoutSpec, one patch', (await tx()) === b4 + 1 && (await page.evaluate(() => 'layoutSpec' in window.__docs['drafts.cs3'])) === false && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 1)
+  check('the rows thumbnail unsets layoutSpec, one patch', (await tx()) === b4 + 1 && (await page.evaluate(() => 'layoutSpec' in window.__docs['drafts.cs3'])) === false && (await page.locator('[data-deals]').count()) === 0)
   await page.locator('[data-undo]').click(); await settle()
   check('Undo puts the dealt layout back', (await page.evaluate(() => window.__docs['drafts.cs3'].layoutSpec)) === '{"v":1}' && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 0)
 }
@@ -487,7 +516,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 /* each of the ten other blocks, chosen from a plus, adds that block (the Contact form's turn is with its own checks, below:
    one more placement here would change the chance the Shuffles after it are dealt with) */
 {
-  const kinds = [['button', 'buttonSection'], ['embed', 'embed'], ['video', 'mediaRowSection'], ['mosaic', 'gridSection'], ['gather', 'gatherSection'], ['work', 'workSection'], ['statCalloutSection', 'statCalloutSection'], ['achievementsSection', 'achievementsSection'], ['aestheticRangeSection', 'aestheticRangeSection'], ['videoHeroSection', 'videoHeroSection']]
+  const kinds = [['button', 'buttonSection'], ['embed', 'embed'], ['video', 'mediaRowSection'], ['mosaic', 'gridSection'], ['gather', 'gatherSection'], ['work', 'workSection']]
   for (const [id, type] of kinds) {
     await page.evaluate((id) => { window.__docs[`add-${id}`] = {_id: `add-${id}`, _type: 'page', title: id, slug: {current: id}, sections: []}; window.__route = {docId: `add-${id}`}; window.__rerender() }, id)
     await settle(150)
@@ -559,7 +588,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('Shuffle again keeps every box that is not picked in its columns, at its size, in order', still(lay2) === held && (await tx()) === t1a + 2)
   /* the deals strip: a thumbnail for each deal of this session; a click makes one the page */
   {
-    check('the deals strip is floating bottom-left with the word Deal and two thumbnails', (await page.locator('[data-deals]').innerText()).startsWith('Deal') && (await page.locator('[data-deal]').count()) === 2 && await page.locator('[data-deals]').evaluate((e) => { const c = getComputedStyle(e); return c.position === 'absolute' && c.left === '16px' && c.bottom === '16px' }))
+    check('the shuffles stand beside Shuffle in the bar, no words, two of them after the rows', (await page.locator('[data-tray] [data-deals]').innerText()).trim() === '' && (await page.locator('[data-deal]').count()) === 2 && await page.locator('[data-deals]').evaluate((e) => { const a = e.getBoundingClientRect(), b = document.querySelector('[data-shuffle]').getBoundingClientRect(); return a.left - b.right === 8 && a.top > 0 && a.bottom < 56 }))
+    check('two shuffles do not look alike', await page.locator('[data-deal]').evaluateAll((els) => new Set(els.map((e) => e.firstElementChild.innerHTML)).size === els.length))
     check('the deal on the page is outlined navy, the other is not', await page.locator('[data-deal]').evaluateAll((els) => els.map((e) => getComputedStyle(e).borderTopColor).join() === 'rgb(195, 205, 232),rgb(0, 40, 133)'))
     check('a thumbnail is never blank: navy pictures, light words, 60px wide', await page.locator('[data-deal]').evaluateAll((els) => els.every((e) => { const box = e.firstElementChild; return box.getBoundingClientRect().width === 60 && [...box.children].some((c) => getComputedStyle(c).backgroundColor === 'rgb(0, 40, 133)' || getComputedStyle(c).backgroundColor === 'rgb(195, 205, 232)') })))
     const bd = await tx()
@@ -646,8 +676,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     check('Full width sets wide on that row, one patch, and writes no layout', (await tx()) === t1 + 1 && dd.sections.find((x) => x._key === 'r1').wide === true && !('layoutSpec' in dd))
     const wide = await spans('r1')
     check('it now spans all six columns, and shows pressed', Math.abs(wide[0] - full[0]) < 2 && Math.abs(wide[1] - full[1]) < 2 && (await page.locator('[data-bar-wide]').getAttribute('aria-pressed')) === 'true', JSON.stringify([wide, full]))
-    await page.locator('[data-bar-wide]').click(); await settle()
-    check('pressing it again puts it back in the middle', Math.abs((await spans('r1'))[0] - mid[0]) < 1)
+    await page.locator('[data-bar-normal]').click(); await settle()
+    check('Normal width puts it back in the middle', Math.abs((await spans('r1'))[0] - mid[0]) < 1)
     await page.locator('[data-row="r4"] [data-item]').first().click(); await settle()
     check('a row that spans the grid already does not offer it', (await page.locator('[data-bar-wide]').count()) === 0)
     await page.evaluate(() => { delete window.__docs.cs9; delete window.__docs['drafts.cs9']; window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(300)
@@ -660,7 +690,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const afterUndo = JSON.stringify((await page.evaluate(() => window.__docs['drafts.cs1'])).sections)
     await page.locator('[data-redo]').click(); await settle()
     check('Redo on a page: Undo then Redo gives back the same sections, one patch each', afterUndo !== afterEdit && JSON.stringify((await page.evaluate(() => window.__docs['drafts.cs1'])).sections) === afterEdit && (await tx()) === tr + 2)
-    check('Redo is spent after something new is done', await (async () => { await page.locator('[data-undo]').click(); await settle(); await page.locator('[data-row="r4"] [data-item]').first().click(); await settle(); await page.locator('[data-bar-panel]').click(); await settle(); return await page.locator('[data-redo]').isDisabled() })())
+    check('Redo is spent after something new is done', await (async () => { await page.locator('[data-undo]').click(); await settle(); await page.locator('[data-row="r4"] [data-item]').first().click(); await settle(); await page.locator('[data-panel-value="light"]').click(); await settle(); return await page.locator('[data-redo]').isDisabled() })())
     /* leaving a page keeps its steps; a change made somewhere else meanwhile drops them */
     const visit = async (id) => { await page.evaluate((d) => { window.__route = {docId: d}; window.__rerender() }, id); await settle(300) }
     const secs = () => page.evaluate(() => JSON.stringify(window.__docs['drafts.cs1'].sections))
@@ -703,14 +733,16 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await settle(300)
   const pdr = () => page.evaluate(() => window.__docs['drafts.bp1'] ?? null)
   const t0 = await tx()
-  const list = await page.locator('[data-page-list]').innerText()
-  check('the list has a Blog heading with posts, newest first', /Blog/.test(list) && list.indexOf('New Post') < list.indexOf('Old Post') && list.indexOf('Pages') < list.indexOf('Blog'))
+  await list()
+  const names = await page.locator('[data-page-list]').innerText()
+  check('the list has a Blog heading with posts, newest first', /Blog/.test(names) && names.indexOf('New Post') < names.indexOf('Old Post') && names.indexOf('Pages') < names.indexOf('Blog'))
+  await page.keyboard.press('Escape'); await settle()
   check('a post opens on the canvas: its title, a grid behind it, boxes, nothing written', (await page.locator('[data-post]').count()) === 1 && (await page.locator('[data-post-title]').innerText()) === 'Old Post' && (await page.locator('[data-columns]').count()) === 1 && (await page.locator('[data-cell]').count()) > 0 && (await tx()) === t0 && (await pdr()) === null)
   check('Shuffle is in the bar and on without a pick; no Deal button', (await page.locator('[data-deal-all]').count()) === 0 && !(await page.locator('[data-shuffle]').isDisabled()))
-  await page.locator('[data-page-entry="bp2"]').click(); await settle(200)
+  await list(); await page.locator('[data-page-entry="bp2"]').click(); await settle(200)
   await page.locator('[data-shuffle]').click(); await settle(200)
   check('a post with nothing in it opens; Shuffle writes nothing', (await tx()) === t0)
-  await page.locator('[data-page-entry="bp1"]').click(); await settle(200)
+  await list(); await page.locator('[data-page-entry="bp1"]').click(); await settle(200)
   /* the first Shuffle lays the post out */
   await page.locator('[data-shuffle]').click(); await settle(300)
   const d1 = await pdr()
@@ -768,7 +800,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('Shuffle, 10 times: every unpicked box keeps its size and place across (a hole closes up), nothing overlaps, no empty band, one patch each', shuffleOk)
   check('the deals strip grows with each Shuffle', (await page.locator('[data-deal]').count()) >= 4)
   {
-    await page.mouse.click(250, 500); await settle(100)
+    await page.mouse.click(10, 500); await settle(100)
     const was = (await pdr()).layoutSpec
     const tn = await tx()
     await page.locator('[data-shuffle]').click(); await settle(300)
@@ -779,7 +811,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   {
     let ok = true
     for (let k = 0; k < 10; k++) {
-      await page.mouse.click(250, 500); await settle(60)
+      await page.mouse.click(10, 500); await settle(60)
       await page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).nth(k % 2).click({position: {x: 30, y: 30}}); await settle(80)
       await page.locator('[data-shuffle]').click(); await settle(250)
       const l = S.parseLayout((await pdr()).layoutSpec)
@@ -790,7 +822,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     check('Shuffle one picked text box, 10 times: no empty band taller than the layout\'s gap, nothing overlapping', ok)
   }
   /* hand editing: drag a text box, one patch, nothing overlapping */
-  await page.mouse.click(250, 500); await settle(100)
+  await page.mouse.click(10, 500); await settle(100)
   const textCell = page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first()
   const tb0 = await textCell.boundingBox()
   const idxT = Number(await textCell.getAttribute('data-index'))
@@ -822,7 +854,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const onLines = (x) => (latId === 'six' ? starts.has(x) : true)
     check('(the post is on Six for the Free check)', latId === 'six', latId)
     const dragText = async (dx) => {
-      await page.mouse.click(250, 500); await settle(60)
+      await page.mouse.click(10, 500); await settle(60)
       const tc = page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first()
       const idx = Number(await tc.getAttribute('data-index'))
       const bb = await tc.boundingBox()
@@ -852,7 +884,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   /* Remove */
   const n0 = S.parseLayout((await pdr()).layoutSpec).boxes.length
   await page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first().click({position: {x: 30, y: 30}}); await settle(100)
-  check('picking text offers Edit and Remove', (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ') === 'Edit Remove')
+  check('picking text offers Edit and Remove', (await labels('[data-bar]')) === 'Edit,Remove', await labels('[data-bar]'))
   const t4 = await tx()
   await page.locator('[data-bar-remove]').click(); await settle(250)
   check('Remove takes the box away, one patch', S.parseLayout((await pdr()).layoutSpec).boxes.length === n0 - 1 && (await tx()) === t4 + 1)
@@ -863,7 +895,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   /* typing words in a box: one patch when the typing stops, that paragraph only */
   {
     const tcell = page.locator('[data-cell]').filter({has: page.locator('p[data-key]')}).first()
-    await page.mouse.click(250, 500); await settle(60)
+    await page.mouse.click(10, 500); await settle(60)
     await tcell.click({position: {x: 30, y: 30}}); await settle(100)
     const pEl = tcell.locator('p[data-key]').first()
     const key = await pEl.getAttribute('data-key')
@@ -874,19 +906,19 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     { const bb = await box(page.locator('[data-bar]')); const cb = await box(tcell); check('typing in a post: the bar sits above the box, not over its first line', bb.y + bb.height <= cb.y + 1, `${bb.y + bb.height} vs ${cb.y}`) }
     await page.keyboard.press('End'); await page.keyboard.type(' TYPED'); await settle(50)
     check('nothing is written while typing', (await tx()) === tt)
-    await page.mouse.click(250, 500); await settle(200)
+    await page.mouse.click(10, 500); await settle(200)
     const after = (await pdr()).body
     const changed = after.filter((b, i) => JSON.stringify(b) !== JSON.stringify(before[i]))
     check('typing writes one patch when it stops, to that paragraph only', (await tx()) === tt + 1 && changed.length === 1 && changed[0]._key === key && /TYPED$/.test(changed[0].children[0].text), String(changed.length))
   }
   /* Delete on a post, and double click into typing */
   {
-    await page.mouse.click(250, 500); await settle(100)
+    await page.mouse.click(10, 500); await settle(100)
     const tcell = page.locator('[data-cell]').filter({has: page.locator('p[data-key]')}).first()
     const pEl = tcell.locator('p[data-key]').first()
     await pEl.dblclick(); await settle(200)
     check('post: double click on a box of words starts typing', (await page.locator('p[data-key][contenteditable="true"]').count()) === 1)
-    await page.mouse.click(250, 500); await settle(100)
+    await page.mouse.click(10, 500); await settle(100)
     const n0 = S.parseLayout((await pdr()).layoutSpec).boxes.length
     await page.locator('[data-cell]').nth(0).click({position: {x: 30, y: 30}}); await settle(100)
     await page.locator('[data-cell]').nth(1).click({position: {x: 30, y: 30}, modifiers: ['Shift']}); await settle(100)
@@ -962,8 +994,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const item = () => cdoc().then((d) => d.sections[0].items[0])
   const t0 = await tx()
   await page.locator('[data-row="rv"] [data-item]').click(); await settle()
-  const barText = (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ')
-  check('a picked video shows its settings in the bar, in Structure\'s words shortened', barText.includes('Click to play') && barText.includes('Poster with play button') && barText.includes('Autoplay') && barText.includes('Mute audio') && barText.includes('Change poster') && barText.includes('Edit'), barText)
+  check('a picked video shows its settings on it', (await labels('[data-bar]')).startsWith('Click to play,Poster with play button,Autoplay,') && (await labels('[data-bar]')).endsWith('Mute audio,Change poster,Edit,Remove'), await labels('[data-bar]'))
   check('Poster background is not shown until the playback is Poster with play button', (await page.locator('[data-video-bg]').count()) === 0)
   const orig = JSON.stringify({url: 'https://youtu.be/abc', videoPoster: asset('vpv1', 1600, 900)})
   await page.locator('[data-video-playback="poster"]').click(); await settle()
@@ -1020,7 +1051,7 @@ async function mount({name, ...size}, docs, assets = []) {
   const tx = () => p.evaluate(() => (window.__tx ?? []).length)
   const all = () => p.evaluate(() => JSON.stringify(window.__docs))
   /* to the list: on a phone it opens over the page */
-  const list = async () => { if (phone && (await p.locator('[data-page-list]').count()) === 0) await tap('[data-back]') }
+  const list = async () => { if ((await p.locator('[data-page-list]').count()) === 0) await tap('[data-back]') }
   const plus = async (type) => { await list(); await tap(`[data-page-list] [data-new="${type}"]`); await p.waitForSelector('[data-page]'); await wait(250) }
   const openPage = async (id) => { await list(); await tap(`[data-page-list] [data-page-entry="${id}"]`); await wait(250) }
   const settings = () => p.locator('[data-page-settings]')

@@ -39,7 +39,8 @@ import type {NewKind} from '../../../src/lib/layout/pageBody'
 import {Chooser} from './Chooser'
 import {createPortal} from 'react-dom'
 import {useKeepTyping} from './useKeepTyping'
-import {IconButton, KeyboardDown, RemoveButton} from './PhoneChrome'
+import {IconButton, KeyboardDown, OnPiece, RemoveButton} from './PhoneChrome'
+import type {Beside} from './PhoneChrome'
 import {caretToTap, tappedAt} from './caret'
 import {Pictures} from './Pictures'
 import {Plus} from './Plus'
@@ -258,7 +259,7 @@ function Wireframe({layout, selected, w}: {layout: Layout; selected: number | nu
 export interface PostState {hasContent: boolean; picked: number}
 export interface PostCtl {shuffle: () => void; regrid: (g: GridId) => void}
 
-export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, projectId, dataset, ctlRef, onState, onEdit, onTitle, phone, zoomedIn, slot, onLaid}: {
+export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, projectId, dataset, ctlRef, onState, onEdit, onTitle, phone, zoomedIn, slot, onLaid, beside, strip}: {
   doc: any
   write: (fields: Record<string, any>, before?: Record<string, any>) => unknown
   grid: GridId; gridOn: boolean; free?: boolean; zoomOut: boolean; projectId: string; dataset: string
@@ -272,6 +273,10 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   slot?: HTMLElement | null
   /** Shuffle, a grid or a thumbnail changed the layout: on Phone that does not show, so the tool turns to Computer. */
   onLaid?: () => void
+  /** The computer's page and the phone's stand side by side. */
+  beside?: Beside
+  /** On a computer: where in the bar the thumbnails go. */
+  strip?: HTMLElement | null
 }) {
   const client = useClient({apiVersion: '2024-01-01'})
   const content = doc.body
@@ -471,7 +476,9 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     setPicked([])
     save(next)
   }
-  useDeleteKey(!zoomOut && !editing && !asked && picked.length ? removePicked : null)
+  const quiet = beside === 'other'
+  useEffect(() => { if (quiet) setPicked([]) }, [quiet])
+  useDeleteKey(!zoomOut && !quiet && !editing && !asked && picked.length ? removePicked : null)
   /* Double click on a box of words: typing, as far as words are typed here; else what Edit does. */
   const typeAt = (e: React.MouseEvent, c: Cell) => {
     if (out || (e.target as HTMLElement).closest('[contenteditable]') || !c.piece.items.every((i: any) => i?._type === 'block')) return
@@ -801,16 +808,16 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     else begin(e, c.index, 'move')
   }
 
-  /* a phone: what a pick can do, in the tools row (the computer shows the same over the box) */
-  const phoneActions = !(phone && picked.length) ? null : (
+  /* what a pick can do: in the tools row on a phone, on the box on a computer */
+  const actions = !(picked.length && !quiet && !out) ? null : (
     <>
-      {picked.length === 1 && pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings variant="row" item={pickedVideo} onSet={setVideo} onPoster={() => { askPicture(true) }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
-      {picked.length === 1 && pickedIsText && typeof pickedFirst?._key === 'string' && (editing ? <KeyboardDown /> : <IconButton icon="edit" label="Edit" onPress={() => onEdit(pickedFirst._key)} data-bar-edit="" />)}
+      {picked.length === 1 && pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings phone={!!phone} item={pickedVideo} onSet={setVideo} onPoster={() => { askPicture(true) }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
+      {picked.length === 1 && pickedIsText && typeof pickedFirst?._key === 'string' && (editing && phone ? (beside ? null : <KeyboardDown />) : <IconButton icon="edit" label="Edit" onPress={() => onEdit(pickedFirst._key)} data-bar-edit="" />)}
       {picked.length === 1 && pickedPicture && <IconButton icon="picture" label="Change image" onPress={() => { askPicture() }} data-change-image="" />}
       <RemoveButton onPress={() => { setEditing(null); removePicked() }} />
     </>
   )
-  const kbPad = useKeepTyping(!!phone && (!!editing || typingField), scroller, () => scroller.current?.querySelector<HTMLElement>('p[contenteditable], [data-block-fields] :focus') ?? null, [editing, typingField])
+  const kbPad = useKeepTyping(!!phone && !beside && (!!editing || typingField), scroller, () => scroller.current?.querySelector<HTMLElement>('p[contenteditable], [data-block-fields] :focus') ?? null, [editing, typingField])
   /* a picked Button or Embed shows what it is made of under it: where that is, measured on the page */
   useLayoutEffect(() => {
     const cell = pickedFields && !out && !live && !lift ? scroller.current?.querySelector<HTMLElement>(`[data-cell][data-index="${picked[0]}"]`) : null
@@ -822,13 +829,14 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     if (JSON.stringify(next) !== JSON.stringify(fieldsAt)) setFieldsAt(next)
   })
   const src = (i: any) => imageSrc(i, projectId, dataset)
+  const thumbs = <DealsStrip bar={!!phone} readable={!!saved} rows={{sections: Array.isArray(body) ? body : [], layout: column}} rowsOn={!spec} onRows={() => { if (spec) { setPicked([]); save(undefined) } }} deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={!spec || current < 0 ? -1 : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true); onLaid?.() }} latticeId={layout?.latticeId ?? gridId} />
   const firstText = model?.cells.find((c) => c.piece.items.some((i: any) => i?._type === 'block'))
   const baseline = gridOn
   return (
     <EditContext.Provider value={edit}>
     <div style={{position: 'absolute', inset: 0, ...(phone ? {display: 'flex', flexDirection: 'column'} : {})}}>
       <div ref={scroller} data-canvas data-post data-phone={phone} onPointerDownCapture={closePictures} style={{...(phone ? {position: 'relative', flex: '1 1 0', minHeight: 0} : {position: 'absolute', inset: 0}), overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#f4f4f4', paddingBottom: kbPad || (phone && chooser ? 320 : undefined), boxSizing: 'border-box', overscrollBehavior: phone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget) setPicked([]) }}>
-        <div data-page-wrap style={{position: 'relative', width: dw, margin: phone ? '0 auto 140px' : '24px auto 176px' /* the plus at the end scrolls clear of the deals strip */, background: '#fff', outline: phone ? 'none' : `1px solid ${INK}`}}>
+        <div data-page-wrap style={{position: 'relative', width: dw, margin: phone ? '0 auto 140px' : '24px auto 96px', background: '#fff', outline: phone ? 'none' : `1px solid ${INK}`}}>
           <div data-page ref={type} onPointerDown={() => setPicked([])} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: phone === 'phone' ? 1 : dw / LAYOUT_PX, ['--b' as any]: phone === 'phone' ? '8px' : `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`, padding: '24px 0'}}>
             <div data-post-title onPointerDown={() => { titleDown.current = editing === null }} onClick={() => { if (titleDown.current && !out) onTitle() }} style={{cursor: out ? undefined : 'pointer', font: phone === 'phone' ? `700 28px / 1.1 ${HEADING_FACE}` : `700 calc(36px * var(--s)) / 1.1 ${HEADING_FACE}`, color: INK, padding: phone === 'phone' ? '0 16px 24px' : '0 0 calc(24px * var(--s))', margin: 0}}>{doc.title || 'Untitled'}</div>
             <div style={{position: 'relative'}}>
@@ -881,20 +889,13 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                       {selected === c.index && phone && !editing && (['left', 'right'] as const).map((side) => (
                         <div key={side} data-handle={side} onPointerDown={(e) => begin(e, c.index, side)} style={{position: 'absolute', [side]: 0, top: 0, bottom: 0, width: 28, zIndex: 3, touchAction: 'none', display: 'flex', alignItems: 'center', justifyContent: side === 'left' ? 'flex-start' : 'flex-end'}}><span style={{width: 8, height: 32, background: NAVY}} /></div>
                       ))}
-                      {selected === c.index && !live && !phone && (
-                        <div data-bar onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', left: 4, ...(barBelow ? {top: 'calc(100% + 4px)'} : {bottom: 'calc(100% + 4px)'}), zIndex: 70, display: 'flex', alignItems: 'center', background: NAVY, height: 40, border: `2px solid ${NAVY}`, boxSizing: 'content-box'}}>
-                          {pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings item={pickedVideo} onSet={setVideo} onPoster={() => { askPicture(true) }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
-                          {pickedIsText && typeof pickedFirst?._key === 'string' && <button type="button" data-bar-edit style={barBtn} onClick={() => onEdit(pickedFirst._key)}>Edit</button>}
-                          {pickedPicture && <button type="button" data-change-image style={barBtn} onClick={() => { askPicture() }}>Change image</button>}
-                          <button type="button" data-bar-remove style={{...barBtn, borderRight: 0}} onClick={remove}>Remove</button>
-                        </div>
-                      )}
+                      {actions && picked[picked.length - 1] === c.index && !live && !phone && <OnPiece x={0} place={barBelow ? {top: 'calc(100% + 4px)'} : {bottom: 'calc(100% + 4px)'}} room="[data-page]">{actions}</OnPiece>}
                     </div>
                   ))}
                 </div>
               )}
               {(saved || !spec) && !out && (
-                <div data-add-zone onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { const r = scroller.current!.getBoundingClientRect(); setChooser({x: Math.max(8, Math.min(e.clientX - r.left, r.width - 316)), y: Math.max(8, e.clientY - r.top - 120)}) }} style={{marginTop: 16, height: 48, border: `2px dashed #8fa5e6`, color: NAVY, font: '700 13px "Inter Tight", sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: '#fff'}} aria-label="Place here"><Plus /></div>
+                <div data-add-zone onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { const r = e.currentTarget.closest('[data-page-wrap]')!.getBoundingClientRect(); setPicked([]); setChooser({x: r.width / 2, y: Math.round(e.currentTarget.getBoundingClientRect().bottom - r.top) + 4}) }} style={{marginTop: 16, height: 48, border: `2px dashed #8fa5e6`, color: NAVY, font: '700 13px "Inter Tight", sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: '#fff'}} aria-label="Place here"><Plus /></div>
               )}
               {model && model.rest.length > 0 && (
                 <div data-rest {...(ghost?.over === 'rest' ? {'data-drop': ''} : {})} style={{marginTop: 24, borderTop: `1px solid ${INK}`, paddingTop: 12, fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`}}>
@@ -903,17 +904,16 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
               )}
             </div>
           </div>
+          {chooser && <Chooser reveal={!!phone} x={chooser.x} y={chooser.y} only onCancel={() => setChooser(null)} onChoose={(k) => addBox(k as NewKind)} />}
           {fieldsAt && pickedFields && pickedFirst && <BlockFields key={pickedFirst._key} item={list.find((b) => b?._key === pickedFirst._key) ?? pickedFirst} {...fieldsAt} focus={fresh === pickedFirst._key} onChange={setBlock} onTyping={setTypingField} />}
         </div>
       </div>
       {ghost && <div data-ghost style={{position: 'fixed', left: ghost.x + 8, top: ghost.y + 8, border: `1px solid ${INK}`, background: PAPER, font: '12px/18px sans-serif', color: INK, padding: '0 6px', pointerEvents: 'none', zIndex: 10}}>{ghost.label}</div>}
-      {phoneActions && slot && createPortal(phoneActions, slot)}
+      {phone && actions && slot && createPortal(actions, slot)}
       {asked && <Pictures phone={!!phone} onClose={closePictures} onPick={(id) => (asked.poster ? changePoster(id, asked.key) : changeImage(id, asked.key, asked.item))} />}
-      {chooser && <div style={{position: 'absolute', left: 0, top: 0}}><Chooser reveal={!!phone} x={chooser.x} y={chooser.y} only onCancel={() => setChooser(null)} onChoose={(k) => addBox(k as NewKind)} /></div>}
-      {(hasContent || !!spec) && phone !== 'phone' && <DealsStrip bar={!!phone} rows={{sections: Array.isArray(body) ? body : [], layout: column}} rowsOn={!spec} onRows={() => { if (spec) { setPicked([]); save(undefined) } }} deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={!spec || current < 0 ? -1 : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true); onLaid?.() }} latticeId={layout?.latticeId ?? gridId} />}
+      {(hasContent || !!spec) && (phone === 'wide' ? thumbs : !phone && strip ? createPortal(thumbs, strip) : null)}
     </div>
     </EditContext.Provider>
   )
 }
 
-const barBtn: CSSProperties = {height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: 0, borderRight: '1px solid #8fa5e6', borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', whiteSpace: 'nowrap', cursor: 'pointer'}

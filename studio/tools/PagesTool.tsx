@@ -1,6 +1,7 @@
 /*
   PAGES: a case study, a page or the home page built by clicking onto the page itself (spec 2026-12-21).
-  Full height under the top bar: the list on the left, the tray and the page on the right.
+  One bar (pages/Bar.tsx) and the page has the rest; the list opens over it from the bar's arrow, and the phone's page can
+  stand beside the computer's, both live.
   The open document's id is in the tool's address, so a reload returns to it.
 
   A plus in the list opens a page that is nowhere yet (pages/newPage.ts); Publish waits for a title and a free address.
@@ -26,22 +27,21 @@ import type {DealShot} from './pages/DealsStrip'
 import {Bar} from './pages/Bar'
 import {PageCanvas} from './pages/PageCanvas'
 import type {CanvasApi, GridId, Pick} from './pages/PageCanvas'
-import {PageList} from './pages/PageList'
+import {PageList, pageName} from './pages/PageList'
 import type {PageEntry} from './pages/PageList'
 import {newPage, publishProblem} from './pages/newPage'
 import type {NewType, Problem} from './pages/newPage'
-import {GridButton, IconButton, PhoneTools, PhoneTop, phoneBtn} from './pages/PhoneChrome'
+import {BESIDE_W, GridButton, IconButton, PhoneTools, PhoneTop, phoneBtn} from './pages/PhoneChrome'
 import {PageSettings} from './pages/PageSettings'
 import {usePageDoc} from './pages/usePageDoc'
 import {useNarrow} from './rooms/narrow'
 import {PAPER} from './ui'
-import {btnStyle} from './pages/Bar'
 
 const NAVY = '#002885'
 const validSections = (doc: any): any[] => (Array.isArray(doc?.sections) ? doc.sections.filter((x: any) => x && typeof x._type === 'string') : [])
 
 /* Publish: the document's own publish operation (what Structure's Publish runs), after any change still being written. */
-function PublishButton({id, doc, problem, hasDraft, idle, onBlocked, phone = false}: {id: string; doc: any; problem: Problem; hasDraft: boolean; idle: () => Promise<unknown>; onBlocked: () => void; phone?: boolean}) {
+function PublishButton({id, doc, problem, hasDraft, idle, onBlocked}: {id: string; doc: any; problem: Problem; hasDraft: boolean; idle: () => Promise<unknown>; onBlocked: () => void}) {
   const {publish} = useDocumentOperation(id, doc._type)
   const client = useClient({apiVersion: '2024-01-01'})
   const latest = useRef(doc)
@@ -53,7 +53,7 @@ function PublishButton({id, doc, problem, hasDraft, idle, onBlocked, phone = fal
     if (await publishProblem(client, latest.current)) onBlocked()
     else if (hasDraft && !publish.disabled) publish.execute()
   }
-  const look = phone ? phoneBtn(false, off, !off) : off ? btnStyle(false, true) : {...btnStyle(), background: '#002885', color: '#fff', border: '2px solid #002885', fontWeight: 700}
+  const look = phoneBtn(false, off, !off)
   return <button type="button" data-publish disabled={off && !problem} data-off={off || undefined} style={{...look, cursor: off && !problem ? 'default' : 'pointer'}} onClick={() => { void press() }}>Publish</button>
 }
 
@@ -91,9 +91,21 @@ function PagesTool() {
   const [zoomIn, setZoomIn] = useState(false)
   const [listOpen, setListOpen] = useState(false)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
+  /* a computer: the phone's page beside the computer's, and which of the two was pressed last */
+  const [beside, setBeside] = useState(false)
+  const [hand, setHand] = useState<'phone' | 'computer'>('computer')
+  const [strip, setStrip] = useState<HTMLElement | null>(null) // where a post puts its thumbnails
+  const phoneCtl = useRef<PostCtl | null>(null)
+  const [phonePost, setPhonePost] = useState<PostState>({hasContent: false, picked: 0})
   const sections = validSections(doc)
   const now = useRef<any[]>(sections)
   now.current = sections
+  useEffect(() => {
+    if (!listOpen) return
+    const down = (e: KeyboardEvent) => { if (e.key === 'Escape') setListOpen(false) }
+    window.addEventListener('keydown', down)
+    return () => window.removeEventListener('keydown', down)
+  }, [listOpen])
   /* the layout Shuffle made (a box for each section), if the page has one; any other saved layout is a dealt one */
   const layout = useMemo(() => pagesLayout(doc?.layoutSpec, parsePostLayout), [doc?.layoutSpec])
   const layoutNow = useRef(layout)
@@ -142,7 +154,7 @@ function PagesTool() {
       now.current = r.sections
       void write({sections: r.sections, layoutSpec: serializeLayout(r.layout)}, {sections: before, layoutSpec: specNow.current})
       setPicks(live.length ? (r.picked as Pick[]) : [])
-      setDeals((d) => { const list = d.slice(); if (prev && list[curDeal]) list[curDeal] = {sections: before, layout: prev}; list.push({sections: r.sections, layout: r.layout}); setCurDeal(list.length - 1); return list })
+      setDeals((d) => { const list = d.slice(); if (prev && (list[curDeal] || !list.length)) list[list.length ? curDeal : 0] = {sections: before, layout: prev}; list.push({sections: r.sections, layout: r.layout}); setCurDeal(list.length - 1); return list })
     } finally { m.dispose?.() }
   }
   /* the lit grid again hides the lines; any grid shows them (another one also becomes the grid) */
@@ -226,24 +238,22 @@ function PagesTool() {
     void newPage(client, type).then((made) => { born.current = made._id; setUnsaved(made); setListOpen(false); router.navigate({docId: made._id}) })
   }
   useEffect(() => { setZoom(false); setZoomIn(false); setSettings(born.current === openId && !!openId); born.current = null; setBlocked(false); setListOpen(false); setPicks([]); setDeals([]); setCurDeal(0) }, [openId])
-  const publishButton = (phone = false) => (doc ? <PublishButton phone={phone} id={openId!} doc={doc} problem={problem} hasDraft={hasDraft} idle={idle} onBlocked={() => { setBlocked(true); setSettings(true) }} /> : null)
+  const publishButton = doc ? <PublishButton id={openId!} doc={doc} problem={problem} hasDraft={hasDraft} idle={idle} onBlocked={() => { setBlocked(true); setSettings(true) }} /> : null
 
+  const name = pageName(doc)
   if (narrow && !openId) return <div data-pages-tool style={{height: '100%', background: PAPER}}><PageList openId={null} onOpen={open} onNew={create} width="100%" /></div>
   if (narrow) {
     const picked = isPost ? post.picked > 0 : live.length > 0
-    /* a page goes by its address (About, Video): its title is written for search and too long for the bar */
-    const words = doc?._type === 'page' ? String(doc.slug?.current ?? '').replace(/-/g, ' ') : ''
-    const name = words ? words[0].toUpperCase() + words.slice(1) : doc?.title || 'Untitled'
     return (
       <div data-pages-tool data-phone-shell style={{display: 'flex', flexDirection: 'column', height: '100%', background: PAPER, position: 'relative'}}>
-        <PhoneTop title={name} onPages={() => setListOpen((o) => !o)} onTitle={() => setSettings(true)} view={view} setView={(v) => { setView(v); setZoomIn(false) }} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo} publish={publishButton(true)} />
+        <PhoneTop title={name} onPages={() => setListOpen((o) => !o)} onTitle={() => setSettings(true)} view={view} setView={(v) => { setView(v); setZoomIn(false) }} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo} publish={publishButton} />
         <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
           {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={false} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} onLaid={() => setView('computer')} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onTitle={() => setSettings(true)} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
           {doc && !isPost && <PageCanvas key={`canvas-${doc._id.replace(/^drafts\./, '')}`} sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} onTitle={() => setSettings(true)} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}
           {doc && view === 'computer' && <div style={{position: 'absolute', right: 8, bottom: isPost ? 72 : 8, zIndex: 50}}><IconButton icon={zoomIn ? 'zoomOut' : 'zoomIn'} label={zoomIn ? 'Zoom out' : 'Zoom in'} onPress={() => setZoomIn(!zoomIn)} data-zoom-in="" /></div>}
           {doc && <PageSettings key={`settings-${doc._id.replace(/^drafts\./, '')}`} phone doc={doc} bad={bad} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={isPost ? () => (router as any).navigateIntent('edit', {id: openId, type: doc._type}) : undefined} />}
         </div>
-        {doc && !isPost && view === 'computer' && (sections.length > 0 || !!doc.layoutSpec) && <DealsStrip bar rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
+        {doc && !isPost && view === 'computer' && (sections.length > 0 || !!doc.layoutSpec) && <DealsStrip bar readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
         <PhoneTools picked={picked} slotRef={setSlot}>
           {view === 'computer' && doc ? (
             <>
@@ -262,24 +272,41 @@ function PagesTool() {
       </div>
     )
   }
+  const id = doc?._id.replace(/^drafts\./, '')
+  const toForm = (path?: string) => (router as any).navigateIntent('edit', {id: openId, type: doc?._type, ...(path ? {path} : {})})
+  const editPost = (key: string, itemKey?: string) => toForm(itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`)
+  const both = {grid, gridOn, projectId: projectId as string, dataset: dataset as string, onTitle: () => setSettings(true)}
+  /* one of the two pages; side by side they know which of them is in hand */
+  const canvas = (on: 'phone' | 'computer') => {
+    const phone = on === 'phone' ? 'phone' as const : undefined
+    const side = !beside ? undefined : hand === on ? 'hand' as const : 'other' as const
+    return !doc ? null : isPost
+      ? <PostCanvas {...both} key={`${on}-${id}`} doc={doc} write={write} free={free} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} strip={phone ? null : strip} beside={side} ctlRef={phone ? phoneCtl : postCtl} onState={phone ? setPhonePost : setPost} onEdit={editPost} />
+      : <PageCanvas {...both} key={`${on}-${id}`} sections={sections} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} beside={side} api={api} layout={layout} picks={picks} onPicks={setPicks} />
+  }
+  if (!openId) return <div data-pages-tool style={{display: 'flex', height: '100%', background: PAPER}}><PageList openId={null} onOpen={open} onNew={create} /></div>
+  const thumbs = !isPost && doc && (sections.length > 0 || !!doc.layoutSpec) ? <DealsStrip readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} /> : null
   return (
-    <div data-pages-tool style={{display: 'flex', height: '100%', background: PAPER}}>
-      <PageList openId={openId} onOpen={open} onNew={create} />
-      <div data-page-area style={{flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden'}}>
-        {openId && (
-          <>
-            <Bar grid={grid} onGrid={pickGrid} gridOn={gridOn} free={free} setFree={setFree} zoom={zoom} setZoom={setZoom} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo}
-              middle={<>
-                <button type="button" data-shuffle style={{...btnStyle(), background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, fontWeight: 700}} onClick={() => (isPost ? postCtl.current?.shuffle() : shuffle())}>Shuffle</button>
-              </>}
-              right={publishButton()} />
-            <div style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
-              {doc && <PageSettings key={`settings-${doc._id.replace(/^drafts\./, '')}`} doc={doc} bad={bad} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={isPost ? () => (router as any).navigateIntent('edit', {id: openId, type: doc._type}) : undefined} />}
-              {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={zoom} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onTitle={() => setSettings(true)} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
-              {doc && !isPost && <PageCanvas key={`canvas-${doc._id.replace(/^drafts\./, '')}`} sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} zoomOut={zoom} api={api} layout={layout} picks={picks} onPicks={setPicks} onTitle={() => setSettings(true)} />}
-              {doc && !isPost && (sections.length > 0 || !!doc.layoutSpec) && <DealsStrip rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
-            </div>
-          </>
+    <div data-pages-tool style={{display: 'flex', flexDirection: 'column', height: '100%', background: PAPER}}>
+      <Bar title={name} onPages={() => setListOpen(!listOpen)} listOpen={listOpen} onTitle={() => setSettings(true)} onShuffle={() => (isPost ? postCtl.current?.shuffle() : shuffle())}
+        deals={isPost ? <div ref={setStrip} style={{display: 'flex', flex: '0 1 auto', minWidth: 0}} /> : thumbs}
+        grid={grid} onGrid={pickGrid} gridOn={gridOn} free={free} setFree={setFree} beside={beside} setBeside={(b) => { setBeside(b); setHand('computer') }} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo} publish={publishButton} />
+      <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0, display: 'flex', overflow: 'hidden'}}>
+        <div data-computer-page onPointerDownCapture={() => setHand('computer')} style={{position: 'relative', flex: '1 1 0', minWidth: 0}}>
+          {canvas('computer')}
+          {doc && <div style={{position: 'absolute', right: 16, bottom: 16, zIndex: zoom ? 95 : 75}}><IconButton icon={zoom ? 'zoomIn' : 'zoomOut'} label={zoom ? 'Zoom in' : 'Zoom out'} onPress={() => setZoom(!zoom)} data-zoom="" /></div>}
+        </div>
+        {beside && doc && (
+          <div data-phone-shell data-phone-beside onPointerDownCapture={() => setHand('phone')} style={{position: 'relative', flex: `0 0 ${BESIDE_W}px`, boxSizing: 'border-box', borderLeft: '1px solid #1a1a1a', display: 'flex', flexDirection: 'column', overflow: 'hidden'}}>
+            <div style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>{canvas('phone')}</div>
+            <PhoneTools picked={hand === 'phone' && (isPost ? phonePost.picked > 0 : live.length > 0)} slotRef={setSlot}>{null}</PhoneTools>
+          </div>
+        )}
+        {doc && <PageSettings key={`settings-${id}`} doc={doc} bad={bad} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={isPost ? () => toForm() : undefined} />}
+        {listOpen && (
+          <div data-list-away onPointerDown={(e) => { if (e.target === e.currentTarget) setListOpen(false) }} style={{position: 'absolute', inset: 0, zIndex: 100, display: 'flex'}}>
+            <PageList openId={openId} onOpen={(e) => { setListOpen(false); open(e) }} onNew={create} />
+          </div>
         )}
       </div>
     </div>

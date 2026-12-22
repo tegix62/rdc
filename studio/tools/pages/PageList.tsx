@@ -1,5 +1,5 @@
 /*
-  PAGES: the list on the left. Home, Work (case studies in Structure's order), Pages (by title), Blog (newest first).
+  PAGES: the list on the left. Home, Work (case studies in Structure's order), Pages (by name), Blog (newest first).
   One query when the tool opens, and again when a listed document changes. A plus beside Work, Pages and Blog opens a
   new one. The pages that do not draw blocks open their form in Structure; ms-paint is not listed (the site has no page).
 */
@@ -27,12 +27,12 @@ export function groupPages(rows: any[]): PageGroups {
     if (!had || String(r._id).startsWith('drafts.')) byId.set(id, {...r, _id: id})
   }
   const out: PageGroups = {home: [], work: [], pages: [], blog: []}
-  const entry = (r: any): PageEntry => ({id: r._id, type: r._type, title: r.title || 'Untitled', form: r._type === 'page' && FORM_ONLY.includes(r.slug)})
+  const entry = (r: any): PageEntry => ({id: r._id, type: r._type, title: pageName(r), form: r._type === 'page' && FORM_ONLY.includes(r.slug)})
   const all = [...byId.values()]
   for (const r of all.filter((x) => x._type === 'page' && x.slug === 'home')) out.home.push(entry(r))
   const rank = (r: any) => (typeof r.orderRank === 'string' ? r.orderRank : '')
   for (const r of all.filter((x) => x._type === 'caseStudy').sort((a, b) => (rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : 0))) out.work.push(entry(r))
-  for (const r of all.filter((x) => x._type === 'page' && x.slug !== 'home' && x.slug !== 'ms-paint').sort((a, b) => String(a.title ?? '').localeCompare(String(b.title ?? '')))) out.pages.push(entry(r))
+  for (const r of all.filter((x) => x._type === 'page' && x.slug !== 'home' && x.slug !== 'ms-paint').sort((a, b) => pageName(a).localeCompare(pageName(b)))) out.pages.push(entry(r))
   /* posts, newest first (published date, else created), drafts included */
   const when = (r: any) => String(r.publishedAt ?? r._createdAt ?? '')
   for (const r of all.filter((x) => x._type === 'blogPost').sort((a, b) => (when(a) < when(b) ? 1 : when(a) > when(b) ? -1 : 0))) out.blog.push(entry(r))
@@ -52,7 +52,14 @@ function usePageList(): PageGroups {
   return groups
 }
 
-export function PageList({openId, onOpen, onNew, width = 240}: {openId: string | null; onOpen: (entry: PageEntry) => void; onNew: (type: NewType) => void; width?: number | string}) {
+/** What the tool calls a page: a case study or post by its title; a page by its address (About, Video), since its title is written for search and too long for a bar. */
+export function pageName(d: {_type?: string; title?: string; slug?: any} | null | undefined): string {
+  const slug = typeof d?.slug === 'string' ? d.slug : d?.slug?.current
+  const words = d?._type === 'page' ? String(slug ?? '').replace(/-/g, ' ') : ''
+  return words ? words[0].toUpperCase() + words.slice(1) : d?.title || 'Untitled'
+}
+
+export function PageList({openId, onOpen, onNew, width = 280}: {openId: string | null; onOpen: (entry: PageEntry) => void; onNew: (type: NewType) => void; width?: number | string}) {
   const g = usePageList()
   const heading = (t: string, type?: NewType, name?: string) => (
     <div style={{display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', font: '700 13px/16px "Inter Tight", sans-serif', color: NAVY, padding: type ? '0 0 0 16px' : '16px 16px 6px'}}>

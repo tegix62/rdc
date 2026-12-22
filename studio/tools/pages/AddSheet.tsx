@@ -1,6 +1,6 @@
 /*
-  PAGES, on a phone: what a plus can add, each as a small drawing of itself. It stands at the bottom of the screen under
-  the place the plus was; a tap anywhere else closes it (Chooser.tsx).
+  PAGES: what a plus can add, each as a small drawing of itself, for a phone and a computer. Chooser.tsx puts it on the
+  page and closes it.
 */
 import {ADD_CHOICES} from '../../../src/lib/blocks'
 import type {AddId} from '../../../src/lib/blocks'

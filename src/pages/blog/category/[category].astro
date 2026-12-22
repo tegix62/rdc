@@ -13,6 +13,7 @@
 */
 import Layout from '../../../layouts/Layout.astro';
 import Img from '../../../components/Img.astro';
+import InkFilters from '../../../components/InkFilters.astro';
 import EmailCapture from '../../../components/EmailCapture.astro';
 import PostCard from '../../../components/PostCard.astro';
 import { sanityClient } from '../../../lib/sanity';
@@ -91,4 +92,5 @@ const relatedWork = await getRelatedWork(categoryName, 4);
   <EmailCapture source={`blog/category/${slug}`} />
 
   <a class="blog-back" href="/blog">&larr; All posts</a>
+  <InkFilters />
 </Layout>

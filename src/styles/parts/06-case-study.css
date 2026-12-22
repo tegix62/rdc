@@ -130,7 +130,7 @@
 .work-identity__mark img {
   max-height: calc(7rem * var(--mark-scale, 1));
   width: auto;
-  filter: brightness(200%) grayscale(100%);
+  filter: url(#mark-light); /* InkFilters.astro */
   mix-blend-mode: screen;
 }
 

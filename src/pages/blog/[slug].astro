@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import Img from '../../components/Img.astro';
+import InkFilters from '../../components/InkFilters.astro';
 import EmailCapture from '../../components/EmailCapture.astro';
 import ReadingBar from '../../components/ReadingBar.astro';
 import PostCard from '../../components/PostCard.astro';
@@ -152,4 +153,5 @@ const IS_PREVIEW = import.meta.env.PUBLIC_IS_PREVIEW === 'true';
   <EmailCapture source={`blog/${slug}`} />
 
   <a class="blog-back" href="/blog">&larr; All posts</a>
+  <InkFilters />
 </Layout>

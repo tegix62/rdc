@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import Img from '../../components/Img.astro';
+import InkFilters from '../../components/InkFilters.astro';
 import SectionsOrLayout from '../../components/SectionsOrLayout.astro';
 import { sanityClient } from '../../lib/sanity';
 import { getCaseStudy, getGridItems, getOtherCaseStudies, getSiteSettings } from '../../lib/queries';
@@ -507,6 +508,7 @@ const markStyle =
       </div>
     </div>
   )}
+  <InkFilters />
 </Layout>
 
 {gated && (

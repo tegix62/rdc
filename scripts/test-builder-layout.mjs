@@ -268,6 +268,27 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   const b = L.boxOf(next, 'pair')
   check('Full width on a row of a page with a loose piece: its box takes whole columns, the loose piece stays', next && L.LATTICES.six.starts.includes(b.x) && L.LATTICES.six.ends.includes(b.x + b.w) && JSON.stringify(L.boxOf(next, 'narrow')) === JSON.stringify(L.boxOf(r.layout, 'narrow')))
 }
+// ---- Shuffle over and over: no hole opens up in the page ----
+{
+  /* a picture so tall and narrow that it hangs below the row it lands beside, and pushes the next one down */
+  const wide = (k) => row(k, [pic(k + '1', 1500, 1000)])
+  const secs = [wide('a'), row('tall', [pic('t1', 500, 2000)]), wide('b'), wide('c')]
+  for (const id of ['mobile', 'six', 'rail']) {
+    let worst = 0, over = 0
+    for (let seed = 1; seed <= 6; seed++) {
+      let sections = secs, layout = null, picked = [{rowKey: 'tall'}]
+      for (let n = 0; n < 15; n++) {
+        const r = L.shufflePicked(sections, layout, picked, id, seed * 100 + n, measure)
+        ;({sections, layout, picked} = r)
+        const bs = [...layout.boxes].sort((a, b) => a.y - b.y)
+        let end = bs[0].y
+        for (const b of bs) { worst = Math.max(worst, b.y - end - 2); end = Math.max(end, b.y + b.h) }
+        if (bs.some((a, i) => bs.some((b, j) => i < j && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h))) over++
+      }
+    }
+    check(`${id}: 15 Shuffles in a row, 6 seeds: rows stay 2 units apart and nothing overlaps`, worst <= 0 && over === 0, `widest extra gap ${worst}, overlaps ${over}`)
+  }
+}
 // ---- Part 3: Free ----
 {
   const secs = [row('a', [pic('a1')]), row('c', [pic('c1')])]

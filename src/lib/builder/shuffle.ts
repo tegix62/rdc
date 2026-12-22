@@ -138,6 +138,17 @@ export function shufflePicked(
   for (const b of gone) {
     if (!boxes.some((o) => overlapsY(o, b.y, b.y + b.h + GAP_UNITS))) shift(b.y + b.h, -(b.h + GAP_UNITS))
   }
+  /* A picked loose piece that hung below its row had pushed the rows under it down: they come back up. */
+  const hung = dealKeys
+    .map((k) => base.boxes.find((b) => b.id === base.pins![k]))
+    .filter((b): b is Box => !!b && isLooseId(b.id))
+    .sort((a, b) => b.y + b.h - a.y - a.h)
+  for (const b of hung) {
+    const end = b.y + b.h
+    const next = Math.min(...boxes.filter((o) => o.y >= end).map((o) => o.y))
+    const above = Math.max(...boxes.filter((o) => o.y < end).map((o) => o.y + o.h))
+    if (Number.isFinite(next) && Number.isFinite(above) && next - end === GAP_UNITS && above < end) shift(next, above + GAP_UNITS - next)
+  }
 
   /* 2. The free spaces: beside each picture row that is not Edge to edge and not loose, the columns left and right of it
      over its height, on the grid's column lines (or the space's own edges), clear of every other box over that height. */
@@ -180,7 +191,8 @@ export function shufflePicked(
     if (pick) {
       const h = drawnH(key, pick.w)
       b = {kind: 'image', x: pick.x, y: pick.row.y, w: pick.w, h, layer: 0, cols: lat.layers[0]?.count ?? 1, from: 'pages', id: nextId()}
-      if (h > pick.row.h) shift(pick.row.y + pick.row.h, h - pick.row.h)
+      const under = Math.min(...boxes.filter((o) => o.y >= pick.row.y + pick.row.h).map((o) => o.y)) // only as far as it needs: there may be room already
+      if (Number.isFinite(under)) shift(under, Math.max(0, pick.row.y + h + GAP_UNITS - under))
     } else {
       /* where it stood: just above the next section, in page order, that still has a row of its own */
       const stood = base.boxes.find((x) => x.id === base.pins![key])!

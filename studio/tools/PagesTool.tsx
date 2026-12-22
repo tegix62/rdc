@@ -19,7 +19,7 @@ import {parsePostLayout} from '../../src/lib/layout/postFlow'
 import {serializeLayout} from '../../src/lib/layout/spec'
 import {typeStyles} from '../../src/lib/layout/render'
 import {joinLoose, moveLoose} from '../../src/lib/builder/loose'
-import {pagesLayout, reconcile, shufflePicked} from '../../src/lib/builder/shuffle'
+import {pagesLayout, reconcile, shufflePage, shufflePicked} from '../../src/lib/builder/shuffle'
 import {measureFromDom} from '../lib/measureDom'
 import {LATTICE_OF} from './pages/gridLines'
 import {DealsStrip} from './pages/DealsStrip'
@@ -145,12 +145,13 @@ function PagesTool() {
     if (!chosen.length) return
     const before = now.current
     const prev = layoutNow.current
-    /* the whole page is laid out afresh on the lit grid; a few picked pieces stay on the grid the rest is on */
+    /* with nothing picked the whole page is laid out afresh on the lit grid; a few picked pieces stay on the grid the rest is on */
     const from = !live.length && prev?.latticeId !== LATTICE_OF[grid] ? null : prev
     const latticeId = from?.latticeId ?? LATTICE_OF[grid]
     const m: any = measureFromDom(24, typeStyles('site'))
     try {
-      const r = shufflePicked(before, from, chosen, latticeId, Math.floor(Math.random() * 1e9), m)
+      const seed = Math.floor(Math.random() * 1e9)
+      const r = live.length ? shufflePicked(before, from, chosen, latticeId, seed, m) : shufflePage(before, latticeId, seed)
       now.current = r.sections
       void write({sections: r.sections, layoutSpec: serializeLayout(r.layout)}, {sections: before, layoutSpec: specNow.current})
       setPicks(live.length ? (r.picked as Pick[]) : [])
@@ -265,7 +266,7 @@ function PagesTool() {
         </PhoneTools>
         {listOpen && (
           <div data-phone-list style={{position: 'absolute', inset: 0, zIndex: 100, background: PAPER, display: 'flex', flexDirection: 'column'}}>
-            <button type="button" data-back-list onClick={() => setListOpen(false)} style={{height: 56, flex: '0 0 56px', width: '100%', textAlign: 'left', padding: '0 16px', border: 0, borderBottom: '1px solid #1a1a1a', background: PAPER, font: '700 16px "Inter Tight", sans-serif', color: NAVY, cursor: 'pointer'}}>Pages</button>
+            <button type="button" data-back-list onClick={() => setListOpen(false)} style={{height: 56, flex: '0 0 56px', width: '100%', textAlign: 'left', padding: '0 16px', border: 0, borderBottom: '1px solid #002885', background: PAPER, font: '700 16px "Inter Tight", sans-serif', color: NAVY, cursor: 'pointer'}}>Pages</button>
             <div style={{flex: '1 1 0', minHeight: 0, overflowY: 'auto'}}><PageList openId={openId} onOpen={(e) => { setListOpen(false); open(e) }} onNew={create} width="100%" /></div>
           </div>
         )}
@@ -297,7 +298,7 @@ function PagesTool() {
           {doc && <div style={{position: 'absolute', right: 16, bottom: 16, zIndex: zoom ? 95 : 75}}><IconButton icon={zoom ? 'zoomIn' : 'zoomOut'} label={zoom ? 'Zoom in' : 'Zoom out'} onPress={() => setZoom(!zoom)} data-zoom="" /></div>}
         </div>
         {beside && doc && (
-          <div data-phone-shell data-phone-beside onPointerDownCapture={() => setHand('phone')} style={{position: 'relative', flex: `0 0 ${BESIDE_W}px`, boxSizing: 'border-box', borderLeft: '1px solid #1a1a1a', display: 'flex', flexDirection: 'column', overflow: 'hidden'}}>
+          <div data-phone-shell data-phone-beside onPointerDownCapture={() => setHand('phone')} style={{position: 'relative', flex: `0 0 ${BESIDE_W}px`, boxSizing: 'border-box', borderLeft: '1px solid #002885', display: 'flex', flexDirection: 'column', overflow: 'hidden'}}>
             <div style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>{canvas('phone')}</div>
             <PhoneTools picked={hand === 'phone' && (isPost ? phonePost.picked > 0 : live.length > 0)} slotRef={setSlot}>{null}</PhoneTools>
           </div>

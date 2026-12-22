@@ -389,7 +389,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const left = Math.round((width - room) / 2)
   const drawn = () => page.locator('[data-grid-column]').evaluateAll((els) => els.map((e) => parseFloat(e.style.left)).sort((a, b) => a - b))
   const within = (xs, want) => xs.length === want.length && xs.every((x, i) => Math.abs(x - want[i]) <= 1)
-  for (const [choice, id] of [['gerstner', 'mobile'], ['six', 'six'], ['tufte', 'rail']]) {
+  await page.locator('[data-grid-choice="gerstner"]').click(); await settle()
+  for (const [choice, id] of [['six', 'six'], ['tufte', 'rail']]) {
     await page.locator(`[data-grid-choice="${choice}"]`).click(); await settle()
     const lat = L.LATTICES[id]
     const unit = room / lat.widthUnits
@@ -403,8 +404,16 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-grid-choice="six"]').click(); await settle()
   check('Six: 12 lines, the gutters as pairs', (await drawn()).length === 12)
   await page.locator('[data-grid-choice="gerstner"]').click(); await settle()
-  const gers = await drawn()
-  check('Gerstner: every layer drawn, each position once', gers.length === new Set(gers).size && gers.length > 12, String(gers.length))
+  /* Gerstner is squares: 2, 3, 4, 5 and 6 fields each way, a unit across the measure's 58th and a unit down a line of text */
+  const sq = await page.evaluate(() => {
+    const s = document.querySelector('[data-squares]'), p = s.querySelector('path'), base = document.querySelector('[data-baseline]')
+    return {left: parseFloat(s.style.left), top: parseFloat(s.style.top), tile: parseFloat(s.querySelector('pattern').getAttribute('height')), line: parseFloat(base.style.backgroundPosition.split(' ')[1]),
+      fields: p.getAttribute('d').split('Z').filter(Boolean).map((f) => f.match(/M([\d.]+) ([\d.]+)H([\d.]+)V([\d.]+)/).slice(1).map(Number))}
+  })
+  const gl = L.LATTICES.mobile
+  const wantFields = gl.layers.flatMap((l) => { const e = L.layerEdges(l); return e.starts.flatMap((x, i) => e.starts.map((y, j) => [x * room / 58, y * 24, e.ends[i] * room / 58, e.ends[j] * 24])) })
+  check('Gerstner: 90 fields, each as many lines tall as it is units wide', sq.fields.length === 90 && (await drawn()).length === 0 && sq.fields.every((f, i) => f.every((v, k) => Math.abs(v - wantFields[i][k]) <= 1.01)), String(sq.fields.length))
+  check('Gerstner: the squares start on a text line at the measure, and come again after 60 lines', Math.abs(sq.left - left) <= 1 && sq.tile === 60 * 24 && (((sq.top - sq.line) % 24) + 24) % 24 === 0, JSON.stringify([sq.left, sq.top, sq.line]))
   await page.locator('[data-grid-choice="tufte"]').click(); await settle()
   check('Tufte: its six unequal columns, 12 lines', (await drawn()).length === 12)
   check('lines are 1px, grid blue, behind everything, take no clicks', await page.locator('[data-grid-column]').first().evaluate((e) => { const c = getComputedStyle(e); return c.width === '1px' && c.backgroundColor === 'rgb(143, 165, 230)' && c.zIndex === '0' && c.pointerEvents === 'none' }))
@@ -544,7 +553,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-shuffle]').click(); await settle(150)
   const d = await page.evaluate(() => window.__docs['drafts.cs4'])
   const all = JSON.parse(d.layoutSpec)
-  check('Shuffle with nothing picked shuffles every piece: one patch, every picture its own loose box unless a break, nothing picked after', (await tx()) === t0 + 1 && d.sections.length === 5 && Object.values(all.pins).filter((id) => id.startsWith('l')).length === 4 && (await page.locator('[data-pick]').count()) === 0, JSON.stringify(all.pins))
+  check('Shuffle with nothing picked shuffles every piece: one patch, rows of pictures stay together, single ones are loose, nothing picked after', (await tx()) === t0 + 1 && d.sections.length === 4 && d.sections[1].items.length === 2 && ['ra', 'rb', 'rc', 'rd'].map((k) => all.pins[k][0]).join('') === 'lrlr' && (await page.locator('[data-pick]').count()) === 0, JSON.stringify(all.pins))
 }
 /* Shuffle: picks, one patch with the sections and the layout, loose pieces, the rows around them untouched */
 {

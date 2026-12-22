@@ -1,5 +1,5 @@
 /*
-  PAGES: the page drawn as its rows on the grid, and clicked on. Gray canvas, the page white and centred, the grid
+  PAGES: the page drawn as its rows on the grid, and clicked on. White all round, the page centred, the grid
   behind everything (z-index 0), real pictures in the boxes, words in Gothic A1 on an opaque fill so grid lines never
   run through them. Sizes come from src/lib/builder/rows.ts, the site's own arithmetic at this width.
 
@@ -7,14 +7,14 @@
   bands; 2 the pieces; 6 the pick outline; 20 the Add to the row strips; 55 a drop outline; 60 a piece being dragged;
   70 the chooser and the bar. Nothing here writes: every change goes out through `api`.
 */
-import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import {useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
 import type {CSSProperties, ReactNode} from 'react'
 import {roomAt} from '../../../src/lib/measure'
 import {pageRows, PARA_GAP, PARA_GAP_PHONE, ROW_GAP, ROW_TEXT_TOP, TEXT_MAX, TOP} from '../../../src/lib/builder/rows'
 import {pageRowsPhone, PHONE_GAP, PHONE_MARGIN, PHONE_TOP} from '../../../src/lib/builder/phoneRows'
 import {placeRows} from '../../../src/lib/builder/place'
-import {lineAt, lineShifts} from '../../../src/lib/layout/tops'
+import {SQUARE, lineAt, lineShifts, squareAt} from '../../../src/lib/layout/tops'
 import {canJoin} from '../../../src/lib/builder/loose'
 import {rowsToLayout} from '../../../src/lib/builder/toLayout'
 import {LATTICE_OF} from './gridLines'
@@ -30,12 +30,13 @@ import {BESIDE_W, Group, IconButton, KeyboardDown, OnPiece, PanelChoice, RemoveB
 import type {Beside} from './PhoneChrome'
 import {caretToTap, tappedAt} from './caret'
 import {HEADING} from '../../../src/lib/builder/edit'
+import {isLine} from '../../../src/lib/blocks'
 import {WorkFace} from './WorkFace'
 import {BlockFace, BlockFields, hasFields} from './BlockFace'
 import {FormFace} from './FormFace'
 import {VideoSettings} from './VideoSettings'
 import {measureBaseline} from '../../../src/lib/layout/postBaseline'
-import {baselinePhase, BASELINE_STEP, columnLines, TEXT_HEAD} from './gridLines'
+import {baselinePhase, BASELINE_STEP, columnLines, squaresPath, TEXT_HEAD} from './gridLines'
 export type {GridId} from './gridLines'
 
 import type {GridId} from './gridLines'
@@ -211,6 +212,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   }, [])
   /* from a text section's top to its first line of body text; null for everything else, whose top edge is what lands on a line */
   const wordsFirst = (r: {kind: string; key: string}) => (r.kind === 'text' ? (secOfKey(sections, r.key)?.heading ? TEXT_HEAD : 0) + Math.round(baseOff) : null)
+  const standing = (r: {kind: string; key: string; type: string; y: number}) => ({y: r.y, first: wordsFirst(r), under: isLine(r.type) && r.type !== 'contactFormSection'})
   const rows = useMemo(() => {
     if (phoneView) return pageRowsPhone(sections, width, PHONE_H)
     /* a page with no layout: rows one below the next, each on its columns of Six, as the site draws them (SectionsOrLayout) */
@@ -220,7 +222,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     const boxW = (key: string) => { const id = lay.pins?.[key]; const b = id === undefined ? undefined : lay.boxes.find((x) => x.id === id); return b ? Math.floor(b.w * unitPx) : undefined }
     const placed = placeRows(pageRows(sections, width, viewport, boxW), lay, width, only)
     /* every piece starts on a line, as the site nudges it (tops.ts); `nudge` is how far, for a drop to be read back */
-    const by = lineShifts(placed.map((r) => ({y: r.y, first: wordsFirst(r)})))
+    const by = lineShifts(placed.map(standing), layout?.latticeId === 'mobile')
     return placed.map((r, i) => { const n = Math.round(by[i]); return {...r, y: r.y + n, nudge: n, box: r.box && {...r.box, y: r.box.y + n}} })
   }, [sections, width, viewport.height, layout, phoneView, baseOff])
   const lastEnd = rows.reduce((m, r) => Math.max(m, r.y + r.h), 0)
@@ -232,8 +234,13 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const hasForm = sections.some((s: any) => s?._type === 'contactFormSection')
   /* the lines: through the first line of the first text, or under the first piece's top edge (both the same, computers); in Phone view through the words alone */
   const firstText = rows.find((r) => r.kind === 'text')
-  const firstBase = phoneView ? (firstText ? firstText.y + wordsFirst(firstText)! : TOP + baseOff) : rows.length ? lineAt(rows.map((r) => ({y: r.y, first: wordsFirst(r)}))) : TOP + baseOff
+  const firstBase = phoneView ? (firstText ? firstText.y + wordsFirst(firstText)! : TOP + baseOff) : rows.length ? lineAt(rows.map(standing)) : TOP + baseOff
   const phase = baselinePhase(firstBase)
+  /* Gerstner is squares, on a computer's page; a phone keeps to one column on the lines */
+  const squares = grid === 'gerstner' && !phoneView
+  const baseBlue = squares ? '#e6ecfa' : BASE_BLUE // the squares are what is read; the text lines stay behind them
+  const squaresId = `squares-${useId().replace(/[^a-z0-9]/gi, '')}`
+  const squaresTop = Math.round(rows.length ? squareAt(rows.map(standing)) : TOP)
   const secOf = (key: string) => sections.find((s: any) => s._key === key)
   const rowOf = (key: string) => rows.find((r) => r.key === key)
 
@@ -534,13 +541,19 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
 
   return (
     <>
-    <div ref={scroller} data-canvas data-phone={phone} onPointerDownCapture={closePictures} style={{position: 'absolute', inset: 0, overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#f4f4f4', paddingBottom: kbPad || (onPhone && asking ? 320 : undefined), boxSizing: 'border-box', overscrollBehavior: onPhone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget && live) clearAll() }}>
-      <div data-page-wrap style={{position: 'relative', width: width * scale, height: pageH * scale, margin: onPhone ? '0 auto 140px' : '24px auto 96px', background: '#fff', outline: onPhone ? 'none' : `1px solid ${INK}`}}>
+    <div ref={scroller} data-canvas data-phone={phone} onPointerDownCapture={closePictures} style={{position: 'absolute', inset: 0, overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#fff', paddingBottom: kbPad || (onPhone && asking ? 320 : undefined), boxSizing: 'border-box', overscrollBehavior: onPhone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget && live) clearAll() }}>
+      <div data-page-wrap style={{position: 'relative', width: width * scale, height: pageH * scale, margin: onPhone ? '0 auto 140px' : '24px auto 96px', background: '#fff'}}>
         <div ref={pageEl} data-page style={pageStyle}>
           {gridOn && (
             <>
-              <div data-baseline data-step={BASELINE_STEP} data-first={Math.round(firstBase)} style={{position: 'absolute', left: 0, top: 0, width, height: pageH, zIndex: 0, backgroundImage: `linear-gradient(to bottom, #ffffff 0px, #ffffff ${BASELINE_STEP - 1}px, ${BASE_BLUE} ${BASELINE_STEP - 1}px, ${BASE_BLUE} ${BASELINE_STEP}px)`, backgroundSize: `100% ${BASELINE_STEP}px`, backgroundPosition: `0 ${phase}px`, pointerEvents: 'none'}} />
-              {cols.map((x) => <div key={x} data-grid-column={x} style={{position: 'absolute', top: 0, left: x, width: 1, height: pageH, zIndex: 0, background: GRID_BLUE, pointerEvents: 'none'}} />)}
+              <div data-baseline data-step={BASELINE_STEP} data-first={Math.round(firstBase)} style={{position: 'absolute', left: 0, top: 0, width, height: pageH, zIndex: 0, backgroundImage: `linear-gradient(to bottom, #ffffff 0px, #ffffff ${BASELINE_STEP - 1}px, ${baseBlue} ${BASELINE_STEP - 1}px, ${baseBlue} ${BASELINE_STEP}px)`, backgroundSize: `100% ${BASELINE_STEP}px`, backgroundPosition: `0 ${phase}px`, pointerEvents: 'none'}} />
+              {squares && (
+                <svg data-squares={squaresTop} aria-hidden="true" width={room} height={Math.max(0, pageH - squaresTop)} style={{position: 'absolute', left, top: squaresTop, zIndex: 0, display: 'block', pointerEvents: 'none'}}>
+                  <defs><pattern id={squaresId} width={room + 1} height={SQUARE * BASELINE_STEP} patternUnits="userSpaceOnUse"><path d={squaresPath(room)} fill="none" stroke={GRID_BLUE} shapeRendering="crispEdges" /></pattern></defs>
+                  <rect width="100%" height="100%" fill={`url(#${squaresId})`} />
+                </svg>
+              )}
+              {!squares && cols.map((x) => <div key={x} data-grid-column={x} style={{position: 'absolute', top: 0, left: x, width: 1, height: pageH, zIndex: 0, background: GRID_BLUE, pointerEvents: 'none'}} />)}
             </>
           )}
           {live && <div data-page-bg onPointerMove={bgMove} onPointerLeave={() => setHover(null)} onClick={bgClick} style={{position: 'absolute', left: 0, top: 0, width, height: pageH, zIndex: 1, background: 'none'}} />}
@@ -594,7 +607,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
           {live && !drag && !onPhone && rows.filter((r) => r.kind === 'pictures' && !r.edge && r.items.length < 4 && r.items.some((i) => i.kind !== 'text')).flatMap((r) =>
             (['start', 'end'] as const).map((end) => (
               <button key={`${r.key}-${end}`} type="button" data-add-to-row={`${r.key}:${end}`} aria-label="Add to the row" onClick={() => api!.onAddToRow(r.key, end)}
-                style={{position: 'absolute', left: end === 'start' ? 4 : width - 4 - STRIP, top: r.y + padOf(r), width: STRIP, height: r.h - 2 * padOf(r), zIndex: 20, margin: 0, padding: 0, border: 0, borderRadius: 0, background: '#e6e6e6', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', cursor: 'pointer'}}>
+                style={{position: 'absolute', left: end === 'start' ? 4 : width - 4 - STRIP, top: r.y + padOf(r), width: STRIP, height: r.h - 2 * padOf(r), zIndex: 20, margin: 0, padding: 0, border: 0, borderRadius: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', cursor: 'pointer'}}>
                 <Plus />
               </button>
             )))}

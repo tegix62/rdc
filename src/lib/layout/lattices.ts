@@ -89,6 +89,19 @@ export const LATTICES: Record<string, Lattice> = {
 /** The lattices that ship with the tool; the rest are Chris's own. */
 export const BUILT_IN = ['mobile', 'six', 'rail', 'room', 'post'] as const
 
+/**
+ * Every run of whole columns, once. A piece belongs to one layer: on Gerstner two of five columns, never a start of one
+ * set and an end of another, which would be a width the grid does not have.
+ */
+export function spansOf(lat: Lattice): {x: number; w: number}[] {
+  const seen = new Map<string, {x: number; w: number}>()
+  for (const l of lat.layers) {
+    const {starts, ends} = layerEdges(l)
+    starts.forEach((x, i) => ends.slice(i).forEach((e) => seen.set(`${x}:${e}`, {x, w: e - x})))
+  }
+  return [...seen.values()]
+}
+
 export type Guide = {pos: number; mark: 'start' | 'end' | 'both'}
 
 /** One guide per distinct position; `both` where a start and an end coincide. */

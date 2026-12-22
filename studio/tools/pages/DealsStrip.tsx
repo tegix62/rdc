@@ -39,7 +39,7 @@ export function DealsStrip({rows, rowsOn, onRows, deals, current, onPick, lattic
     )
   }
   return (
-    <div ref={strip} data-deals data-deals-bar={bar ? '' : undefined} style={{display: 'flex', alignItems: 'center', gap: bar ? 8 : 4, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none', ...(bar ? {height: 64, flex: '0 0 64px', padding: '0 8px', boxSizing: 'border-box', borderTop: '1px solid #1a1a1a', background: '#fff'} : {flex: '0 1 auto', minWidth: 64})}}>
+    <div ref={strip} data-deals data-deals-bar={bar ? '' : undefined} style={{display: 'flex', alignItems: 'center', gap: bar ? 8 : 4, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none', ...(bar ? {height: 64, flex: '0 0 64px', padding: '0 8px', boxSizing: 'border-box', borderTop: '1px solid #002885', background: '#fff'} : {flex: '0 1 auto', minWidth: 64})}}>
       {thumb(rows, rowsOn, null, onRows)}
       {shown.map((i) => thumb(deals[i], i === current, i + 1, () => onPick(i)))}
       {bar && <span aria-hidden="true" style={{flex: '0 0 4px', height: 1}} />}

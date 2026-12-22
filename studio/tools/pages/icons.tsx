@@ -19,7 +19,7 @@ const ICONS = {
   normal: <><path d="M3 4v16M21 4v16" /><rect x="8" y="8" width="8" height="8" style={block} /></>,
   wide: <><path d="M3 4v16M21 4v16" /><rect x="6" y="8" width="12" height="8" style={block} /></>,
   edge: <><path d="M3 4v3M21 4v3M3 17v3M21 17v3" /><rect x="2" y="9" width="20" height="6" style={block} /></>,
-  gerstner: <path d="M3 4v16M9 4v16M15 4v16M21 4v16" />,
+  gerstner: <path strokeWidth="1.5" d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8zM9 3v18M15 3v18M3 9h18M3 15h18" />,
   six: <path strokeWidth="1.6" d="M2 4v16M6 4v16M10 4v16M14 4v16M18 4v16M22 4v16" />,
   tufte: <path d="M3 4v16M15 4v16M21 4v16" />,
   free: <rect x="3" y="4" width="18" height="16" strokeDasharray="2 4" />,

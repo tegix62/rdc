@@ -1,10 +1,10 @@
 import {LAYOUT_PX, hasWords, inReadingOrder, textRows} from './postFlow'
-import {layerEdges} from './lattices'
+import {spansOf} from './lattices'
 import {mulberry32} from './rng'
 import {assertNoAssetRefs} from './spec'
 import {embedWidth, parseEmbed} from '../embed'
 import {itemAspect, pageRows} from '../builder/rows'
-import {GAP, REFERENCE} from '../measure'
+import {GAP as PICTURE_GAP, REFERENCE} from '../measure'
 import type {Box, Lattice, Layout} from './types'
 
 /*
@@ -42,16 +42,6 @@ export function readingPieces(body: unknown): Piece[] {
   return out
 }
 
-/** Every run of whole columns, once. */
-function spansOf(lat: Lattice): Span[] {
-  const seen = new Map<string, Span>()
-  for (const l of lat.layers) {
-    const {starts, ends} = layerEdges(l)
-    starts.forEach((x, i) => ends.slice(i).forEach((e) => seen.set(`${x}:${e}`, {x, w: e - x})))
-  }
-  return [...seen.values()]
-}
-
 /** How tall a piece that is not words is at this width, in units, at its own shape. */
 function heightAt(item: any, w: number, unit: number): number {
   const px = w * unit
@@ -61,7 +51,7 @@ function heightAt(item: any, w: number, unit: number): number {
     return Math.max(2, Math.round(w * (m ? Number(m[2]) / Number(m[1]) : 3 / 4)))
   }
   if (item._type === 'embed') return up(parseEmbed(item.code)?.height ?? 152)
-  const row = pageRows([{...item, _key: item._key ?? 'row', edgeToEdge: false}], REFERENCE.width, REFERENCE, () => px, GAP)[0]
+  const row = pageRows([{...item, _key: item._key ?? 'row', edgeToEdge: false}], REFERENCE.width, REFERENCE, () => px, PICTURE_GAP)[0]
   return up(row?.h ?? px / 1.5)
 }
 

@@ -19,7 +19,7 @@ await mkdir(outdir, {recursive: true})
 await build({
   stdin: {
     contents: `export * from '${root}/src/lib/builder/toLayout.ts'; export * from '${root}/src/lib/builder/shuffle.ts'; export * from '${root}/src/lib/builder/loose.ts'; export * from '${root}/src/lib/builder/place.ts'; export * from '${root}/src/lib/builder/edit.ts'; export * from '${root}/src/lib/builder/rows.ts'
-export {roomAt} from '${root}/src/lib/measure.ts'; export {lineAt, lineShifts} from '${root}/src/lib/layout/tops.ts'; export {LATTICES} from '${root}/src/lib/layout/lattices.ts'; export {parseLayout, serializeLayout} from '${root}/src/lib/layout/spec.ts'; export {postCells} from '${root}/src/lib/layout/postFlow.ts'
+export {roomAt} from '${root}/src/lib/measure.ts'; export {SQUARE, lineAt, lineShifts, squareAt} from '${root}/src/lib/layout/tops.ts'; export {LATTICES, spansOf} from '${root}/src/lib/layout/lattices.ts'; export {parseLayout, serializeLayout} from '${root}/src/lib/layout/spec.ts'; export {postCells} from '${root}/src/lib/layout/postFlow.ts'
 `,
     resolveDir: root, loader: 'ts',
   },
@@ -266,7 +266,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   const snapped = secs.map((x) => (x._key === 'pair' ? {...x, wide: true} : x))
   const next = L.reconcile(secs, snapped, r.layout, 'six')
   const b = L.boxOf(next, 'pair')
-  check('Full width on a row of a page with a loose piece: its box takes whole columns, the loose piece stays', next && L.LATTICES.six.starts.includes(b.x) && L.LATTICES.six.ends.includes(b.x + b.w) && JSON.stringify(L.boxOf(next, 'narrow')) === JSON.stringify(L.boxOf(r.layout, 'narrow')))
+  check('Full width on a row of a page with a loose piece: its box takes whole columns, the loose piece keeps its columns and size and is not covered', next && L.LATTICES.six.starts.includes(b.x) && L.LATTICES.six.ends.includes(b.x + b.w) && ['x', 'w', 'h', 'id'].every((k) => L.boxOf(next, 'narrow')[k] === L.boxOf(r.layout, 'narrow')[k]) && !overlap(b, L.boxOf(next, 'narrow')))
 }
 // ---- Shuffle over and over: no hole opens up in the page ----
 {
@@ -316,6 +316,61 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   check('tops: words moved down beside a picture move nothing below', lv[3] >= lv[1] && lv[3] - lv[1] < 24, JSON.stringify(lv))
   check('tops: the order the pieces come in changes nothing', JSON.stringify(L.lineShifts([...page].reverse()).reverse()) === JSON.stringify(at))
   check('tops: a page already on the lines is left alone', L.lineShifts([pic(0), pic(240), pic(480.2)]).every((s) => s === 0) && L.lineShifts([]).length === 0)
+}
+{ /* a row that grows over a loose piece never hides it */
+  const secs = [row('a', [pic('a1')]), row('c', [pic('c1')]), row('d', [pic('d1')]), row('e', [pic('e1')], {edgeToEdge: true})]
+  let grew = 0, ok = true
+  for (let seed = 1; seed <= 40; seed++) {
+    const r = L.shufflePicked(secs, null, [{rowKey: 'a'}], 'six', seed, measure)
+    for (const wider of ['c', 'd']) {
+      const after = r.sections.map((s) => (s._key === wider ? {...s, items: [...s.items, pic('x1'), pic('x2')]} : s))
+      const l = L.reconcile(r.sections, after, r.layout, 'six')
+      const a = L.boxOf(l, 'a'), others = ['c', 'd', 'e'].map((k) => L.boxOf(l, k))
+      if (L.boxOf(l, 'a').y !== L.boxOf(r.layout, 'a').y) grew++
+      const apart = (p, q) => p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y
+      if (!others.every((o) => apart(a, o)) || !others.every((o, i) => others.every((q, j) => i === j || apart(o, q)))) { ok = false; console.log('  ', seed, wider, JSON.stringify(l.boxes.map((b) => [b.id, b.x, b.y, b.w, b.h]))) }
+    }
+  }
+  check('a row that grew wider hides no loose piece: it steps down under the row', ok && grew > 0, `${grew} stepped down`)
+}
+{ /* Gerstner's squares: a unit down the page is a line of text */
+  const pic = (y) => ({y, first: null}), words = (y, first = 17) => ({y, first}), button = (y) => ({y, first: null, under: true})
+  const starts = L.LATTICES.mobile.starts
+  const page = [pic(48), pic(48), words(700), button(780), pic(900), words(900), pic(1700), words(2500, 65), pic(3900)]
+  const at = L.lineShifts(page, true), from = L.squareAt(page)
+  const line = (i, extra = 0) => (page[i].y + at[i] + extra - from) / 24
+  const field = (n) => Math.abs(n - Math.round(n)) < 0.01 && starts.includes(Math.round(n) % L.SQUARE)
+  check('squares: 58 lines and a gap of two', L.SQUARE === 60)
+  check('squares: every picture starts at the top of a field', [0, 1, 4, 6, 8].every((i) => field(line(i))), JSON.stringify(at))
+  check('squares: words begin on the first line of a field', field(line(2, 17) - 1) && field(line(7, 65) - 3), JSON.stringify([line(2, 17), line(7, 65)]))
+  check('squares: a button stays on the text lines, close under its words', at[3] - at[2] < 24 && Number.isInteger(+line(3).toFixed(3)))
+  check('squares: words beside a picture put their first line on the next line', Math.abs(line(5, 17) - line(4) - 1) < 0.01)
+  check('squares: nothing moves up, and nothing passes what was above it', page.every((p, i) => i === 0 || at[i] >= 0) && at[8] >= at[7] && at[7] >= at[6])
+  check('squares: a page already on them is left alone', L.lineShifts([pic(0), pic(240), pic(60 * 24)], true).every((s) => s === 0) && L.lineShifts([], true).length === 0)
+}
+{ /* widths: from one set of columns, never a start of one and an end of another */
+  const g = L.spansOf(L.LATTICES.mobile)
+  check('Gerstner: its widths are runs of 2, 3, 4, 5 or 6 equal columns', g.every(({x, w}) => [28, 18, 13, 10, 8].some((c) => x % (c + 2) === 0 && (w + 2) % (c + 2) === 0)) && !g.some((s) => s.x === 12 && s.x + s.w === 28))
+}
+{ /* Shuffle with nothing picked: shufflePage */
+  const words = (k) => ({_type: 'textSection', _key: k, body: [{_type: 'block', _key: `${k}b`, children: [{_type: 'span', text: 'Words about the work, enough of them to run to a few lines beside a picture. '.repeat(6)}]}]})
+  const secs = [row('a', [pic('a1')]), words('t'), row('b', [pic('b1'), pic('b2')]), {_type: 'buttonSection', _key: 'go', label: 'Go', link: '/'}, row('c', [pic('c1')]), row('d', [pic('d1')]), row('e', [pic('e1')], {edgeToEdge: true})]
+  for (const id of ['mobile', 'six', 'rail']) {
+    const spans = new Set(L.spansOf(L.LATTICES[id]).map((s) => `${s.x}:${s.w}`))
+    const seen = new Set()
+    let beside = 0, ok = true
+    for (let seed = 1; seed <= 40; seed++) {
+      const r = L.shufflePage(secs, id, seed * 7919)
+      const b = r.layout.boxes
+      seen.add(b.map((q) => [q.x, q.y, q.w].join()).join('|'))
+      if (b.some((q, i) => i && b[i - 1].y === q.y)) beside++
+      const clear = b.every((q, i) => b.every((o, j) => j <= i || q.x + q.w + 2 <= o.x || o.x + o.w + 2 <= q.x || q.y + q.h <= o.y || o.y + o.h <= q.y))
+      const reading = b.every((q, i) => i === 0 || q.y > b[i - 1].y || (q.y === b[i - 1].y && q.x > b[i - 1].x) || b[i - 1].x === q.x)
+      if (!(r.sections === secs && b.length === secs.length && b.every((q) => spans.has(`${q.x}:${q.w}`)) && clear && reading)) { ok = false; console.log('  ', id, seed, JSON.stringify({clear, reading, b: b.map((q) => [q.id, q.x, q.y, q.w, q.h])})) }
+    }
+    check(`shufflePage on ${id}: true widths, in reading order, nothing overlapping, the sections untouched, 40 times`, ok)
+    check(`shufflePage on ${id}: it varies, with and without pieces side by side`, seen.size >= 20 && beside > 5 && beside < 40, `${seen.size} different, ${beside} side by side`)
+  }
 }
 console.log(failures ? `\n${failures} failed` : '\nall passed')
 process.exit(failures ? 1 : 0)

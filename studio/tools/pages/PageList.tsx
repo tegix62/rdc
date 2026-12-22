@@ -77,7 +77,7 @@ export function PageList({openId, onOpen, onNew, width = 280}: {openId: string |
     )
   }
   return (
-    <nav data-page-list style={{width, flex: 'none', background: PAPER, borderRight: `1px solid ${INK}`, overflowY: 'auto'}}>
+    <nav data-page-list style={{width, flex: 'none', background: PAPER, borderRight: `1px solid ${NAVY}`, overflowY: 'auto'}}>
       {g.home.length > 0 && <>{heading('Home')}{g.home.map(item)}</>}
       {heading('Work', 'caseStudy', 'New case study')}{g.work.map(item)}
       {heading('Pages', 'page', 'New page')}{g.pages.map(item)}

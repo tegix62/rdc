@@ -13,10 +13,11 @@
   box is pinned to its section by key, so the site (LayoutPost, through SectionsOrLayout) puts the right piece in it.
 */
 import {mulberry32} from '../layout/rng'
-import {LATTICES} from '../layout/lattices'
+import {LATTICES, spansOf} from '../layout/lattices'
 import {assertNoAssetRefs} from '../layout/spec'
 import {moveItemToNewRow} from './edit'
-import {GROW, needUnits, rowsToLayout, unitPxAt} from './toLayout'
+import {GROW, gridSpan, needUnits, rowsToLayout, unitPxAt} from './toLayout'
+import {isLine} from '../blocks'
 import {pageRows} from './rows'
 import {REFERENCE} from '../measure'
 import {hasLoose, isLooseId} from './place'
@@ -62,6 +63,22 @@ export function boxesFor(sections: any[], layout: Layout | null, latticeId: stri
     else if (changed.has(s._key)) box = {...f, x: isLooseId(e.id) ? Math.max(0, Math.min(e.x, W - f.w)) : f.x, y: e.y} // a row keeps its place in the page (centred, or on its columns); a loose piece keeps where it was put
     else box = {...e}
     boxes.push(box)
+  })
+  /* a row that grew over a loose piece beside it would hide it: the piece steps down under the row, and what is below makes room */
+  sections.forEach((sec, i) => {
+    const row = boxes[i]
+    const was = layout.boxes.find((b) => b.id !== undefined && b.id === idOf(sec._key))
+    if (!was || !changed.has(sec._key) || isLooseId(was.id) || (row.x >= was.x && row.x + row.w <= was.x + was.w)) return
+    const end = row.y + row.h
+    const hidden = boxes.filter((b) => b !== row && isLooseId(b.id) && b.x < row.x + row.w && row.x < b.x + b.w && b.y < end && row.y < b.y + b.h)
+    if (!hidden.length) return
+    const top = Math.min(...hidden.map((b) => b.y))
+    const low = Math.max(...hidden.map((b) => b.y + b.h))
+    const under = boxes.filter((b) => b !== row && !hidden.includes(b) && b.y >= end)
+    const next = Math.min(...under.map((b) => b.y))
+    const room = end + GAP_UNITS + (low - top) + GAP_UNITS
+    if (next < room) for (const b of under) b.y += room - next
+    for (const b of hidden) b.y += end + GAP_UNITS - top
   })
   /* ids: keep a box's own, give new boxes the next free one */
   const used = new Set(boxes.flatMap((b, i) => (layout.boxes.some((x) => x.id === b.id) && b.id === idOf(sections[i]._key) ? [b.id!] : [])))
@@ -155,6 +172,7 @@ export function shufflePicked(
 
   /* 2. The free spaces: beside each picture row that is not Edge to edge and not loose, the columns left and right of it
      over its height, on the grid's column lines (or the space's own edges), clear of every other box over that height. */
+  const columns = spansOf(lat)
   type Space = {x: number; w: number; row: Box}
   const spaces = (): Space[] => {
     const out: Space[] = []
@@ -165,13 +183,10 @@ export function shufflePicked(
       const sides: [number, number][] = [[0, r.x - GAP_UNITS], [r.x + r.w + GAP_UNITS, W]]
       for (const [lo, hi] of sides) {
         /* from column line to column line, always */
-        for (const st of lat.starts) {
-          for (const en of lat.ends) {
-            const w = en - st
-            if (st < lo || en > hi || w < MIN_UNITS) continue
-            if (busy.some((o) => st < o.x + o.w + GAP_UNITS && o.x - GAP_UNITS < en)) continue
-            out.push({x: st, w, row: r})
-          }
+        for (const {x, w} of columns) {
+          if (x < lo || x + w > hi || w < MIN_UNITS) continue
+          if (busy.some((o) => x < o.x + o.w + GAP_UNITS && o.x - GAP_UNITS < x + w)) continue
+          out.push({x, w, row: r})
         }
       }
     }
@@ -220,6 +235,87 @@ export function shufflePicked(
   }
   assertNoAssetRefs(out)
   return {sections: secs, layout: out, picked: s.picks, dealt: dealKeys}
+}
+
+/**
+ * Shuffle with nothing picked: the whole page laid out afresh. The pieces keep the order they were made in, left to
+ * right and top to bottom, and rows of pictures stay together (nothing is taken out of the sections). A picture and the
+ * words next to it, or two single pictures, go side by side or each on a line of its own; the seed picks among the
+ * widths that suit the piece (`needUnits`). Words with no picture beside them keep one column down the whole page.
+ */
+export function shufflePage(sections: any[], latticeId: string, seed: number): ShuffleResult {
+  type Span = {x: number; w: number}
+  type Part = {kind: 'words' | 'picture' | 'row' | 'full'; keys: string[]; need: number}
+  const lat = LATTICES[latticeId] ?? LATTICES.six
+  const W = lat.widthUnits
+  const unit = unitPxAt(W)
+  const rand = mulberry32(seed >>> 0)
+  const one = <T,>(list: T[]): T => list[Math.floor(rand() * list.length)]
+  const spans = spansOf(lat)
+  const base = rowsToLayout(sections, latticeId)
+  const secs = sections.filter((s: any) => base.pins?.[s?._key])
+  const tall = (key: string, w: number) => { const r = pageRows([secs.find((s: any) => s._key === key)], REFERENCE.width, REFERENCE, () => Math.floor(w * unit))[0]; return r ? Math.max(2, Math.ceil(r.h / unit)) : 2 }
+
+  /* the page in parts: words with the buttons and players under them, a single picture, a row of them, and what takes the whole width */
+  const parts: Part[] = []
+  for (const s of secs) {
+    const need = needUnits(s, unit)
+    const under = isLine(s._type) && s._type !== 'contactFormSection'
+    const last = parts[parts.length - 1]
+    if (under && last?.kind === 'words') { last.keys.push(s._key); continue }
+    const kind = need === null || isBreak(s) || s._type === 'contactFormSection' ? 'full' : s._type === 'mediaRowSection' ? ((s.items ?? []).length > 1 ? 'row' : 'picture') : 'words'
+    parts.push({kind, keys: [s._key], need: need ?? W})
+  }
+  const fit = (p: Part, least: number): Span[] => {
+    const list = spans.filter((s) => s.w >= Math.max(MIN_UNITS, Math.min(W, p.need) * least) && s.w <= p.need * GROW)
+    return list.length ? list : [gridSpan(lat, p.need)]
+  }
+  const heightOf = (p: Part, w: number) => p.keys.reduce((t, k) => t + tall(k, w), 0) + GAP_UNITS * (p.keys.length - 1)
+  const reading = (p: Part) => { const all = fit(p, 0.7), side = all.filter((s) => s.x === 0 || s.x + s.w === W || s.x === W - s.x - s.w); return side.length ? side : all }
+  const words = parts.find((p) => p.kind === 'words')
+  const column = words ? one(reading(words)) : null
+
+  const boxes: Box[] = []
+  const pins: Record<string, string> = {}
+  let y = base.headerUnits
+  const put = (p: Part, s: Span): number => {
+    let at = y
+    for (const key of p.keys) {
+      const h = tall(key, s.w)
+      const id = `${p.kind === 'full' || p.kind === 'row' ? 'r' : 'l'}${boxes.length + 1}`
+      boxes.push({kind: 'image', x: s.x, y: at, w: s.w, h, layer: 0, cols: 1, from: 'pages', id})
+      pins[key] = id
+      at += h + GAP_UNITS
+    }
+    return at - y
+  }
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i], q = parts[i + 1]
+    const pair = q && ((p.kind === 'picture' && q.kind !== 'full' && q.kind !== 'row') || (p.kind === 'words' && q.kind === 'picture'))
+    if (pair && rand() < 0.7) {
+      /* left to right is the order they were made in; neither runs on alone for more than half a screen */
+      const both = fit(p, 0.45).flatMap((a) => fit(q, 0.45).filter((b) => b.x >= a.x + a.w + GAP_UNITS).map((b) => [a, b]))
+        .filter(([a, b]) => [[p, a], [q, b]].every(([t, s]) => (t as Part).kind !== 'words' || (s as Span).w >= (t as Part).need * 0.65))
+        .filter(([a, b]) => Math.abs(heightOf(p, a.w) - heightOf(q, b.w)) <= 18)
+      const full = both.filter(([a, b]) => a.w + b.w >= W * 0.72)
+      if (both.length) {
+        const [a, b] = one(full.length ? full : both)
+        y += Math.max(put(p, a), put(q, b))
+        i++
+        continue
+      }
+    }
+    if (p.kind === 'full') { const b = base.boxes.find((x) => x.id === base.pins![p.keys[0]])!; y += put(p, b) }
+    else if (p.kind === 'words') y += put(p, column!)
+    else if (p.kind === 'row') y += put(p, one(fit(p, 0.7)))
+    else {
+      const all = fit(p, 0.6), side = all.filter((s) => s.x === 0 || s.x + s.w === W || s.x === column?.x || s.x === W - s.x - s.w)
+      y += put(p, one(side.length ? side : all))
+    }
+  }
+  const layout: Layout = {...base, seed, boxes, pins, heightUnits: y + 2, inventory: {...base.inventory, image: boxes.length}}
+  assertNoAssetRefs(layout)
+  return {sections, layout, picked: [], dealt: secs.map((s: any) => s._key)}
 }
 
 /** The box each section has in a saved layout, by key. */

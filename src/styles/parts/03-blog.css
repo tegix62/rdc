@@ -993,6 +993,13 @@ main {
 .layout-post__cell .work-section--embed {
   margin-inline: 0;
 }
+/* stacked on a tablet, a picture is no bigger than its box is on a computer */
+@media (min-width: 40.0625rem) and (max-width: 63.99rem) {
+  .layout-post__cell--pages {
+    max-width: var(--box-w, none);
+  }
+}
+
 /* a button in a narrow box stays on one line, over the space beside it */
 @media (min-width: 64rem) {
   .layout-post__cell .work-section--button .button {

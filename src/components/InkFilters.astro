@@ -1,0 +1,46 @@
+---
+/*
+  The ink pass on archive cards, and the lightening of a client's mark on the case study band.
+
+  SVG tables, not CSS brightness() and contrast(). Those two are not capped at white: on an iPhone's HDR screen Safari
+  showed the Chateau Seven card (900% contrast, white pushed to about 6 times white) brighter than white, so the page
+  around it looked gray, and no screenshot could show it (Chris, 22 Dec). A table's highest value is 1, so this cannot.
+  The look is the same: each table is the old brightness and contrast, with the ends cut at black and white.
+*/
+const STEPS = 100;
+const curve = (bright: number, contrast: number) =>
+  Array.from({ length: STEPS + 1 }, (_, i) =>
+    +Math.min(1, Math.max(0, contrast * ((bright * i) / STEPS - 0.5) + 0.5)).toFixed(4),
+  ).join(' ');
+/* Set per image in Studio (Ink Mode); most work needs the first. Photographs lose everything to a hard cut: soft. */
+/* The 5% round each picture keeps its edge pixels: at exactly its own size the last row and column were cut. */
+const INKS = [
+  { id: 'ink-auto', table: curve(1.08, 2.6) },
+  { id: 'ink-soft', table: curve(1.02, 1.25) },
+  { id: 'ink-hard', table: curve(1.12, 9) },
+];
+---
+
+<svg aria-hidden="true" width="0" height="0" style="position: absolute">
+  <defs>
+    {INKS.map((ink) => (
+      <filter id={ink.id} x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+        <feColorMatrix type="saturate" values="0" />
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues={ink.table} />
+          <feFuncG type="table" tableValues={ink.table} />
+          <feFuncB type="table" tableValues={ink.table} />
+        </feComponentTransfer>
+      </filter>
+    ))}
+    {/* twice as bright, stopping at white, then gray */}
+    <filter id="mark-light" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="0 1 1" />
+        <feFuncG type="table" tableValues="0 1 1" />
+        <feFuncB type="table" tableValues="0 1 1" />
+      </feComponentTransfer>
+      <feColorMatrix type="saturate" values="0" />
+    </filter>
+  </defs>
+</svg>

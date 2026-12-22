@@ -17,28 +17,7 @@
   follows without a parallel stylesheet to keep in sync. The brand navy becomes
   ink; every white surface becomes the paper stock.
 */
-/*
-  The ink pass, as shared NUMBERS.
-
-  Two things apply it - the dormant print mode, and the archive cards in the
-  related-work grids - and they must not drift, because they are meant to be
-  the same treatment. So the two knobs live here and each consumer writes the
-  filter itself.
-
-  IT CANNOT BE SHARED AS ONE --ink-filter PROPERTY, which is what this was
-  first written as. A var() inside a custom property is substituted where that
-  property is DECLARED, not where it is used: --ink-filter would resolve
-  against :root's 260% and inherit down already baked, so an image asking for
-  `soft` would keep the default. Measured - every soft image came back at
-  contrast 260%. The var()s have to sit in the `filter` declaration itself,
-  where they resolve against the element being filtered.
-
-  Inert on their own: these are just numbers until something filters.
-*/
 :root {
-  --ink-contrast: 260%;
-  --ink-bright: 108%;
-
   /*
     ONE tracking value for every small uppercase label on the site.
 
@@ -60,20 +39,6 @@
     a future pass for looking like the thing that was removed.
   */
   --label-track: 0.08em;
-}
-
-/* Photographic and low-contrast work loses everything to a hard cut, so these
-   opt down. Set per image in Studio; Img.astro emits the attribute. */
-[data-ink-mode='soft'],
-img[data-ink-mode='soft'] {
-  --ink-contrast: 125%;
-  --ink-bright: 102%;
-}
-
-[data-ink-mode='hard'],
-img[data-ink-mode='hard'] {
-  --ink-contrast: 900%;
-  --ink-bright: 112%;
 }
 
 /*

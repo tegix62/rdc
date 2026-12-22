@@ -222,14 +222,19 @@
   No drawn mark, so the tile that IS there gets the ink pass - see
   archiveCard() for why that is the common case rather than a shortfall.
 
-  Same treatment print mode gives every image, sharing its two numbers with
-  it, and honouring the same per-image soft/hard/skip set in Studio.
-  It cannot reuse print mode's rule directly: that one is scoped to the whole
-  document being in print mode, and no page here is.
+  Honours the per-image soft/hard/skip set in Studio.
 */
 .card img[data-mark='inked'] {
-  filter: grayscale(1) brightness(var(--ink-bright)) contrast(var(--ink-contrast));
+  filter: url(#ink-auto); /* InkFilters.astro: never brighter than white, unlike CSS contrast() */
   mix-blend-mode: multiply;
+}
+
+.card img[data-mark='inked'][data-ink-mode='soft'] {
+  filter: url(#ink-soft);
+}
+
+.card img[data-mark='inked'][data-ink-mode='hard'] {
+  filter: url(#ink-hard);
 }
 
 /* Has to outrank the rule above, which is why it repeats both selectors. */

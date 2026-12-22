@@ -36,6 +36,8 @@ export interface RowBox {
 export const ROW_GAP = 48
 /* The page starts this far down, as the mockup does. */
 export const TOP = 48
+/* The space between two columns of the grid, of its 58 units. */
+const GUTTER_UNITS = 2
 export const TEXT_MAX = 672 // .work-section--text: max-width 42rem
 const TEXT_PX = 16
 const TEXT_LH = 24
@@ -83,7 +85,7 @@ export function textHeight(text: string, width: number, px = TEXT_PX, lh = TEXT_
 
 export const setting = (v: unknown): string => (typeof v === 'string' ? v : (v as any)?.value ?? '')
 
-function mediaRow(sec: any, width: number, viewport: {width: number; height: number}, roomIn?: number): Omit<RowBox, 'y'> {
+function mediaRow(sec: any, width: number, viewport: {width: number; height: number}, roomIn?: number, pageGap?: number): Omit<RowBox, 'y'> {
   const items: any[] = (Array.isArray(sec.items) ? sec.items : []).filter((i: any) => i && typeof i._type === 'string')
   const n = items.length
   const edge = sec.edgeToEdge === true
@@ -95,7 +97,10 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
   /* The shapes: a picture's or video's own; a text item takes the average of the rest (src/lib/rowText.ts). */
   const known = items.map(itemAspect).filter((a): a is number => a !== null)
   const avg = textItemAspect(known)
-  const gaps = Math.max(0, n - 1) * GAP
+  /* On a page the space between pictures is the grid's own (06-case-study.css, --gutter), so equal pictures end on lines;
+     on a panel or Edge to edge it is the row's 24px. */
+  const gap = edge || panel !== 'none' ? GAP : pageGap ?? Math.round((roomAt(width) * GUTTER_UNITS) / 58)
+  const gaps = Math.max(0, n - 1) * gap
   let widths: number[]
   let k: number
   if (hasSlots(sec) && n > 0) {
@@ -111,7 +116,7 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
     /* in a box of a layout the box says how wide the row is, so it fills it (03-blog.css, .layout-post__cell--pages); on a panel it keeps its ceiling */
     const boxed = roomIn !== undefined && !edge && panel === 'none'
     const ceiling = boxed ? Infinity : n <= 1 ? plateFitAt(viewport.height) : rowMaxAt(n, viewport.height)
-    const fill = rowFill(ratios, ceiling, GAP, inner)
+    const fill = rowFill(ratios, ceiling, gap, inner)
     const sum = ratios.reduce((a, b) => a + b, 0)
     const unit = sum > 0 ? Math.floor((fill.width - gaps) / sum) : 0
     widths = ratios.map((r) => Math.round(r * unit))
@@ -125,7 +130,7 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
   let x = Math.round((width - total) / 2)
   const out: RowItem[] = items.map((it, i) => {
     const box = {key: String(it._key ?? i), x, w: widths[i], h: k, kind: itemKind(it)}
-    x += widths[i] + GAP
+    x += widths[i] + gap
     return box
   })
   /* Words that outgrow their slot make the row taller (08-media.css). */
@@ -151,11 +156,11 @@ export function lineSize(sec: any, column: number): {w: number; h: number} {
   return {w, h: textHeight(words, w - 47, 16, 24) + 24}
 }
 
-function box(sec: any, width: number, viewport: {width: number; height: number}, roomIn?: number): Omit<RowBox, 'y'> {
+function box(sec: any, width: number, viewport: {width: number; height: number}, roomIn?: number, pageGap?: number): Omit<RowBox, 'y'> {
   const key = String(sec._key)
   const none = {edge: false, panel: 'none' as const}
   const room = Math.min(roomIn ?? Infinity, roomAt(width))
-  if (sec._type === 'mediaRowSection') return mediaRow(sec, width, viewport, roomIn)
+  if (sec._type === 'mediaRowSection') return mediaRow(sec, width, viewport, roomIn, pageGap)
   if (sec._type === 'textSection') {
     const w = Math.min(TEXT_MAX, room)
     const head = sec.heading ? 48 : 0
@@ -187,11 +192,12 @@ function box(sec: any, width: number, viewport: {width: number; height: number},
 
 /** Each section as a box, tops in whole pixels, one below the next. Items sit inside the box (a Panel's padding is above them). */
 /** `roomFor`: a section's own width when it sits in a box narrower than the measure (a loose piece); the row is then drawn inside it, as the site draws it. */
-export function pageRows(sections: unknown[], width: number, viewport: {width: number; height: number}, roomFor?: (key: string) => number | undefined): RowBox[] {
+/** `pageGap`: the space between a row's pictures where it is not the grid's own (a post: 24px). */
+export function pageRows(sections: unknown[], width: number, viewport: {width: number; height: number}, roomFor?: (key: string) => number | undefined, pageGap?: number): RowBox[] {
   const list = (Array.isArray(sections) ? sections : []).filter((s: any) => s && typeof s._type === 'string' && s._key)
   let y = TOP
   return list.map((sec: any) => {
-    const b = box(sec, width, viewport, roomFor?.(String(sec._key)))
+    const b = box(sec, width, viewport, roomFor?.(String(sec._key)), pageGap)
     const h = Math.ceil(b.h)
     const out: RowBox = {...b, y, h}
     y += h + ROW_GAP

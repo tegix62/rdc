@@ -4,7 +4,7 @@ import {mulberry32} from './rng'
 import {assertNoAssetRefs} from './spec'
 import {embedWidth, parseEmbed} from '../embed'
 import {itemAspect, pageRows} from '../builder/rows'
-import {REFERENCE} from '../measure'
+import {GAP, REFERENCE} from '../measure'
 import type {Box, Lattice, Layout} from './types'
 
 /*
@@ -61,7 +61,7 @@ function heightAt(item: any, w: number, unit: number): number {
     return Math.max(2, Math.round(w * (m ? Number(m[2]) / Number(m[1]) : 3 / 4)))
   }
   if (item._type === 'embed') return up(parseEmbed(item.code)?.height ?? 152)
-  const row = pageRows([{...item, _key: item._key ?? 'row', edgeToEdge: false}], REFERENCE.width, REFERENCE, () => px)[0]
+  const row = pageRows([{...item, _key: item._key ?? 'row', edgeToEdge: false}], REFERENCE.width, REFERENCE, () => px, GAP)[0]
   return up(row?.h ?? px / 1.5)
 }
 

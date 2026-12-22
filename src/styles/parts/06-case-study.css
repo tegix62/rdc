@@ -738,6 +738,8 @@
   .work-band__inner,
   .page-sections {
     --wide-room: min(100vw - 2 * var(--space-4), 100rem);
+    /* the space between two of the grid's columns: 2 of its 58 units (src/lib/layout/lattices.ts) */
+    --gutter: calc(min(100vw - 2 * var(--space-4), 100rem) * 2 / 58);
   }
 }
 
@@ -1775,6 +1777,11 @@
   the middle columns, and its own margins centre it; words, a button and a player start on the line it starts on.
 */
 @media (min-width: 64rem) {
+  /* the pictures of a row stand as far apart as the columns do, so equal ones end on lines too; also in a layout's box */
+  :is(.work-band__inner, .page-sections) .media-row:not(.media-row--bleed) .media-row__items:not(.media-row__panel *),
+  .work-section--achievements__images {
+    gap: var(--gutter);
+  }
   .media-row__items.on-lines {
     --row-w: calc(var(--row-room) * var(--line-w));
   }

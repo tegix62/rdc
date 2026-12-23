@@ -143,8 +143,8 @@ const noRecompressField = defineField({
   description:
     'Leave off and your file gets phone-sized versions and crops. ' +
     'Turn it on only for a still image you have compressed yourself and want ' +
-    'shipped byte-for-byte - it disables both. Animations are detected and ' +
-    'left alone either way, and the hotspot always works.',
+    'shipped byte-for-byte, up to 1 MB - it disables both. Animations are ' +
+    'detected and left alone either way, and the hotspot always works.',
   initialValue: false,
 })
 

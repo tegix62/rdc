@@ -128,3 +128,22 @@ export function isAnimatedSource(source: any): Promise<boolean> {
   cache.set(url, pending);
   return pending;
 }
+
+/*
+  "Serve exactly as uploaded" has a limit for stills. One 7152px picture marked that way was 14.6 MB in a tile 195px wide
+  (December 2026). Over this weight a still is sized like every other picture; an animation never is, whatever it weighs.
+  Weighed as a browser would be sent it. If it cannot be weighed it stays as uploaded.
+*/
+const HEAVY = 1_000_000;
+const weighed = new Map<string, Promise<boolean>>();
+
+export function tooHeavy(source: any): Promise<boolean> {
+  const url = source?.noRecompress === true ? originalUrl(source) : null;
+  if (!url) return Promise.resolve(false);
+  if (!weighed.has(url)) {
+    weighed.set(url, fetch(url, {method: 'HEAD', headers: {Accept: BROWSER_ACCEPT}})
+      .then((r) => r.ok && Number(r.headers.get('content-length')) > HEAVY)
+      .catch(() => false));
+  }
+  return weighed.get(url)!;
+}

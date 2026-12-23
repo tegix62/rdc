@@ -157,11 +157,12 @@ export function mayBeAnimated(source: any): boolean {
 }
 
 /**
- * Whether this image ships untouched: either marked "serve exactly as
- * uploaded" in Studio, or confirmed animated by reading its bytes.
+ * Whether this image ships untouched: confirmed animated by reading its bytes,
+ * or marked "serve exactly as uploaded" in Studio - unless it is a still too
+ * heavy to send whole (tooHeavy in ./animated), which is sized like any other.
  */
-export function isPassThrough(source: any, animated = false): boolean {
-  return source?.noRecompress === true || animated;
+export function isPassThrough(source: any, animated = false, heavy = false): boolean {
+  return animated || (source?.noRecompress === true && !heavy);
 }
 
 /*
@@ -318,9 +319,8 @@ export async function backgroundUrl(source: any, width: number): Promise<string 
   // `!source` waved it through and the builder threw on it. This is the
   // homepage hero and the proof band, so the whole page went with it.
   if (!hasAsset(source)) return null;
-  const {isAnimatedSource} = await import('./animated');
-  const animated = await isAnimatedSource(source);
-  if (isPassThrough(source, animated)) {
+  const {isAnimatedSource, tooHeavy} = await import('./animated');
+  if (isPassThrough(source, await isAnimatedSource(source), await tooHeavy(source))) {
     const original = originalUrl(source);
     if (original) return original;
   }

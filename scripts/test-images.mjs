@@ -20,7 +20,7 @@ const outfile = path.join(root, '.image-test.build.mjs')
 
 await build({
   stdin: {
-    contents: `export * from './src/lib/image.ts'`,
+    contents: `export * from './src/lib/image.ts'; export {tooHeavy} from './src/lib/animated.ts'`,
     resolveDir: root,
     sourcefile: 'image-test-entry.js',
     loader: 'js',
@@ -35,7 +35,7 @@ await build({
   logLevel: 'error',
 })
 
-const {imageDimensions, buildSrcSet, imageUrl, originalUrl, isPassThrough, mayBeAnimated, sourceExtension, socialCardUrl} = await import(
+const {imageDimensions, buildSrcSet, imageUrl, originalUrl, isPassThrough, mayBeAnimated, sourceExtension, socialCardUrl, tooHeavy} = await import(
   `file://${outfile}`
 )
 await rm(outfile)
@@ -109,6 +109,22 @@ const kept = {...plain, noRecompress: true}
 check('flag detected', isPassThrough(kept), true)
 check('absent flag is not pass-through', isPassThrough(plain), false)
 check('explicit false is not pass-through', isPassThrough({...plain, noRecompress: false}), false)
+// A still over 1 MB is sized like any other, flag or not; an animation never is. One such still was 14.6 MB (December 2026).
+check('a flagged still that is too heavy is sized', isPassThrough(kept, false, true), false)
+check('a heavy animation still ships untouched', isPassThrough(kept, true, true), true)
+{
+  const real = globalThis.fetch
+  const sizes = {big: '14632446', small: '349000'}
+  const asked = []
+  globalThis.fetch = async (url, init) => { asked.push(init?.method); if (url.includes('/down-')) throw new Error('offline'); return new Response(null, {headers: {'content-length': sizes[url.match(/production\/([a-z]+)-/)[1]]}}) }
+  const flagged = (id) => ({...img(`image-${id}-7152x7167-jpg`), noRecompress: true})
+  check('14.6 MB is too heavy', await tooHeavy(flagged('big')), true)
+  check('349 KB is not', await tooHeavy(flagged('small')), false)
+  check('one that cannot be weighed stays as uploaded', await tooHeavy(flagged('down')), false)
+  check('one without the flag is never weighed', await tooHeavy(img('image-big-7152x7167-jpg')), false)
+  check('weighing downloads nothing', asked.every((m) => m === 'HEAD'), true)
+  globalThis.fetch = real
+}
 
 const orig = originalUrl(kept)
 check('url points at the asset', orig.endsWith('/abc123-1200x800.png'), true)

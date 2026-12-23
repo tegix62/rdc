@@ -15,7 +15,7 @@
   alone to keep the source's own aspect.
 */
 import { imageUrl, imageDimensions, buildSrcSet, originalUrl, isPassThrough, cappedWidth, hasAsset, hotspotPosition } from '../lib/image';
-import { isAnimatedSource } from '../lib/animated';
+import { isAnimatedSource, tooHeavy } from '../lib/animated';
 import { assetAlt } from '../lib/assetText';
 
 interface Props {
@@ -187,7 +187,10 @@ if (!imageOk) {
 }
 
 
-const cropped = typeof height === 'number';
+// Marked "serve exactly as uploaded" but too heavy to send whole: sized like any other picture, in the uncropped shape
+// it has always been shown in.
+const heavy = await tooHeavy(image);
+const cropped = typeof height === 'number' && !heavy;
 const aspect = cropped ? {width, height: height!} : undefined;
 
 // Fall back to the requested box if the reference carries no dimensions, so
@@ -205,7 +208,7 @@ const intrinsic = imageDimensions(image);
 // holding static PNG and `-webp` references holding JPEG, and believing them
 // disabled responsive sizing on dozens of ordinary images.
 const animated = await isAnimatedSource(image);
-const passThrough = isPassThrough(image, animated);
+const passThrough = isPassThrough(image, animated, heavy);
 const original = passThrough ? originalUrl(image) : null;
 
 /*
@@ -328,7 +331,7 @@ const upgradeSrcset =
 // A pass-through file is delivered at its full size to every device, so an
 // oversized one is a cost the CDN can no longer absorb. Flag it at build
 // time rather than letting it quietly land on phones.
-const manualPassThrough = image?.noRecompress === true;
+const manualPassThrough = passThrough && image?.noRecompress === true;
 if (manualPassThrough && intrinsic && intrinsic.width > width * 2) {
   console.warn(
     `[Img] ${where} is set to "serve exactly as uploaded" and is ` +

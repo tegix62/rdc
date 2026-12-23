@@ -1635,17 +1635,18 @@ for (const size of SIZES) {
   check('phone: every tool is whole, in reach and at least 44px, with nothing to swipe', (await reachable('[data-tools-row] button')) && (await phone.locator('[data-tools-row]').evaluate((e) => e.scrollWidth <= e.clientWidth)))
   await phone.locator('[data-view="phone"]').tap(); await psettle(150)
 
-  /* picking: a tap picks, a second tap adds, a tap on a picked one drops it, an empty tap drops all */
+  /* picking: a tap picks one, a tap on another picks that one instead, a tap on a picked one drops it, an empty tap drops it */
   await item('r1', 0).tap(); await psettle(80)
   check('phone: a tap picks', (await picksNow()) === 1)
   const picture = 'Change image,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove'
   check('phone: a picked picture has its own bar: its image, its width, its panel, Remove', (await labels('[data-picked-actions] button')) === picture && !(await phone.locator('[data-tools-row]').isVisible()), await labels('[data-picked-actions] button'))
   check('phone: every one is whole, in reach and at least 44px, with nothing to swipe', (await reachable('[data-picked-actions] button')) && (await phone.locator('[data-picked-actions]').evaluate((e) => e.scrollWidth <= e.clientWidth)))
   await item('r1', 1).tap(); await psettle(80)
-  check('phone: a second tap adds it (no shift key)', (await picksNow()) === 2)
-  check('phone: with two picked, the row offers Remove', (await labels('[data-picked-actions] button')) === 'Remove')
+  check('phone: a tap on another picks that one and no other', (await picksNow()) === 1 && (await item('r1', 1).getAttribute('data-picked')) !== null)
+  check('phone: with all it offers', (await labels('[data-picked-actions] button')) === picture)
   await item('r1', 1).tap(); await psettle(80)
-  check('phone: a tap on a picked piece drops it from the pick', (await picksNow()) === 1)
+  check('phone: a tap on a picked piece lets go of it', (await picksNow()) === 0)
+  await item('r1', 1).tap(); await psettle(80)
   await phone.touchscreen.tap(8, 700); await psettle(80)
   check('phone: a tap on empty page drops the pick, and its bar goes', (await picksNow()) === 0 && !(await phone.locator('[data-phone-tools]').isVisible()))
   check('phone: picking wrote nothing', (await ptx()) === 0)

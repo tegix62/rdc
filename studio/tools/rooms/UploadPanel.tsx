@@ -20,9 +20,11 @@ const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w
 type Phase = 'preflight' | 'running' | 'paused' | 'done'
 type Verified = {inRoom: number; originals: number; numbers: number[]; checked: boolean}
 
-export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, resume, onDone, onClose}: {
+export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, resume, removed = 0, onDone, onClose}: {
   env: Env; roomId: number; phaseId: number; updateId?: number; disclaimer: string
   files: File[]; resume?: QueueRecord
+  /** Goes up when sketches are removed: a finished count is then wrong, so it goes. */
+  removed?: number
   onDone: (added: {id: number; number: number}[]) => Promise<unknown>; onClose: () => void
 }) {
   const [phase, setPhase] = useState<Phase>(resume ? 'running' : 'preflight')
@@ -164,6 +166,11 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
   const copies = rows.filter((r) => r.id != null).length
   const originals = rows.filter((r) => r.originalSaved).length
   const failed = rows.filter((r) => r.state === 'failed')
+  const over = phase === 'done' && !failed.length // never while something is uploading or can be tried again
+  const closeIt = useRef(onClose)
+  closeIt.current = onClose
+  const seenRemoved = useRef(removed)
+  useEffect(() => { if (removed !== seenRemoved.current && over) closeIt.current(); seenRemoved.current = removed }, [removed]) // eslint-disable-line react-hooks/exhaustive-deps
   const waitingOriginals = total - originals
 
   const box = {fontFamily: FONT.body, color: COLOR.ink, background: COLOR.white, padding: 12, display: 'flex', flexDirection: 'column', gap: 12} as const

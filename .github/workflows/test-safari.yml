@@ -1,7 +1,7 @@
 name: Test Pages in Safari's engine
 
 # The Pages tool in WebKit, the engine of Safari on a Mac and an iPhone, on a
-# Mac: every check of test-pages-tool.mjs, and random use (stress-pages.mjs)
+# Mac and on Linux (which starts sooner): every check of test-pages-tool.mjs, and random use (stress-pages.mjs)
 # on a copy of the published documents. It writes nothing to Sanity. It is not
 # an iPhone: its keyboard and a real finger still need one.
 
@@ -21,12 +21,13 @@ permissions:
 
 jobs:
   pages:
-    runs-on: macos-15
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         run: [checks, random-1, random-2]
+        on: [ubuntu-24.04, macos-15]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -36,7 +37,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
         working-directory: studio
       - run: npm install --no-save playwright@1.56.0
-      - run: npx playwright install webkit
+      - run: npx playwright install --with-deps webkit
       - name: Every check
         if: matrix.run == 'checks'
         run: node scripts/test-pages-tool.mjs
@@ -55,6 +56,6 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: safari-${{ matrix.run }}
+          name: safari-${{ matrix.run }}-${{ matrix.on }}
           path: shots
           if-no-files-found: ignore

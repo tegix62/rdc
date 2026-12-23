@@ -474,13 +474,9 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       return
     }
     if (before && before.key === key && now - before.t < 380 && it.kind === 'text') { lastTap.current = null; typeAt(e as unknown as React.MouseEvent, r, it); return }
-    /* Home's own pieces are taken one at a time: what they offer shows at the first tap, whatever was picked before */
-    if (isHomeBlock(r.type) || picks.some((p) => isHomeBlock(secOf(p.rowKey)?._type))) {
-      if (picks.length === 1 && picks[0].itemKey === it.key) setPicked(null)
-      else pickItem(r, it)
-      return
-    }
-    pickItem(r, it, true)
+    /* a tap picks this piece and no other: one picked before may be off the screen, and Remove would take it too */
+    if (picks.some((p) => p.rowKey === r.key && p.itemKey === it.key)) setPicked(null)
+    else pickItem(r, it)
   }
   /* Double click on a box of words: typing, in the paragraph under the pointer (or the first that can be typed). Bold,
      italic and links are not typed here: Structure opens at that paragraph, as on a post. */

@@ -477,7 +477,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     if (canType(piece.items)) { tappedAt(e.clientX, e.clientY); setEditing(key) }
     else onEdit(key)
   }
-  /* A tap on a phone adds the box to the pick, or drops it from the pick if it is in it. Two taps in a row on words type in them. */
+  /* A tap on a phone picks the box and no other, or lets go of it if it was picked. Two taps in a row on words type in them. */
   const tapCell = (e: React.MouseEvent, c: Cell) => {
     if (justDragged.current || (e.target as HTMLElement).closest('[contenteditable]')) return
     /* on the click, not the press: under a finger the click would land on the pictures */
@@ -489,7 +489,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     if (phone === 'phone' && allWords(c.piece.items)) { setPicked([c.index]); typeAt(e, c.piece); return }
     if (before && before.index === c.index && now - before.t < 380 && allWords(c.piece.items)) { lastTap.current = null; setPicked([c.index]); typeAt(e, c.piece); return }
     if (!picked.length) askEmpty(c)
-    setPicked((p) => (p.includes(c.index) ? p.filter((x) => x !== c.index) : [...p, c.index]))
+    setPicked((p) => (p.includes(c.index) ? [] : [c.index])) // one at a time: another may be off the screen
   }
   const changeImage = (assetId: string, key: string, itemKey?: string) => {
     /* on the post as it is when the picture is there: an upload takes a while, and words may have been typed meanwhile */

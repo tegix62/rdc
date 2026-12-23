@@ -6,6 +6,7 @@
 import type {ReactNode} from 'react'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
+import {ToolBar} from '../ToolBar'
 import {COLOR, FONT} from '../look'
 
 type Screen = 'said' | 'people' | 'settings'
@@ -22,11 +23,7 @@ export function PhoneManage({noteCount, peopleCount, onOpen, onDone, closeRoom}:
   )
   return (
     <div data-phone-manage style={{display: 'flex', flexDirection: 'column', background: COLOR.white}}>
-      <div style={{display: 'flex', alignItems: 'center', minHeight: 56, padding: '0 12px'}}>
-        <div style={{width: 96}} />
-        <div style={{flex: 1, textAlign: 'center', fontFamily: FONT.head, fontSize: 17, fontWeight: 600, color: COLOR.ink}}>{M.title}</div>
-        <button type="button" data-rfocus onClick={onDone} style={{all: 'unset', boxSizing: 'border-box', width: 96, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', cursor: 'pointer', fontFamily: FONT.head, fontSize: 16, fontWeight: 500, color: COLOR.ink}}>{M.done}</button>
-      </div>
+      <ToolBar back={{label: M.done, onPress: onDone}} name={M.title} />
       <div style={{padding: '4px 12px 0'}}>
         {row('said', M.said, `${noteCount} ${noteCount === 1 ? M.note : M.notes}`)}
         {row('people', M.people, `${peopleCount} ${peopleCount === 1 ? M.person : M.persons}`)}

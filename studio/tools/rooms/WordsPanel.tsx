@@ -15,7 +15,7 @@ import {WordingField} from './WordingField'
 import {SUGGESTIONS, suggestionsFor} from '../../../src/lib/rooms/deck/suggestions'
 import {newBlock} from './blocksUi'
 import type {Env} from './Composer'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 import {Icon} from '../icons'
 
 type Room = Record<string, any> & {id: number; status: string}

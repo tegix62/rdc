@@ -14,7 +14,8 @@ import type {Env} from './Composer'
 import {WordsPanel} from './WordsPanel'
 import {PasteScope} from './PasteScope'
 import {parseLooseDate} from '../../../src/lib/rooms/looseDate'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
+import {SELECTED} from '../buttonStyle'
 import {Icon} from '../icons'
 
 type Person = {id: number; name: string; email: string | null; revoked: number; first_opened_at: string | null; contract_url?: string | null; contract_signed_at?: string | null}
@@ -71,8 +72,7 @@ export function Field({label, value, onSave, multiline, placeholder}: {label: st
 type Tab = 'people' | 'said' | 'details' | 'words' | 'close'
 const SETTINGS: [Tab, string][] = [['details', 'Room details'], ['words', 'Words and look'], ['close', 'Close / turn off']]
 
-const trayBtn = (on: boolean) => ({all: 'unset' as const, cursor: 'pointer', boxSizing: 'border-box' as const, padding: '0 16px', minHeight: 40, display: 'inline-flex', alignItems: 'center', fontFamily: FONT.head, fontSize: 15, fontWeight: 600,
-  background: on ? COLOR.gray : COLOR.white, color: on ? COLOR.navy : COLOR.ink, border: on ? '2px solid ' + COLOR.navy : '1px solid ' + COLOR.ink, margin: '8px 0 8px 8px'})
+const trayBtn = (on: boolean) => ({padding: '0 16px', margin: '8px 0 8px 8px', ...(on && SELECTED)})
 
 /**
  * Manage, on desktop: What they said, People and Room settings as one row of tabs under the room header, shown only
@@ -93,11 +93,11 @@ export function Drawer({env, full, updateId, reload, onChanged, people, open: ma
   return (
     <div data-drawer style={{borderBottom: '1px solid #1a1a1a'}}>
       <Flex data-manage-strip align="stretch" wrap="wrap" style={{borderBottom: '1px solid #1a1a1a'}}>
-        <button type="button" data-rfocus aria-expanded={tab === 'said'} onClick={() => { pick('said'); setOpen(false) }} style={trayBtn(tab === 'said')}>What they said</button>
-        <button type="button" data-rfocus aria-expanded={tab === 'people'} onClick={() => { pick('people'); setOpen(false) }} style={trayBtn(tab === 'people')}>People ({full.people.filter((p) => !p.revoked).length})</button>
-        <button type="button" data-rfocus aria-expanded={open} onClick={() => { setOpen(!open); if (open) setTab(null); else setTab('details') }} style={trayBtn(open)}>
+        <RButton data-rfocus aria-expanded={tab === 'said'} onClick={() => { pick('said'); setOpen(false) }} style={trayBtn(tab === 'said')}>What they said</RButton>
+        <RButton data-rfocus aria-expanded={tab === 'people'} onClick={() => { pick('people'); setOpen(false) }} style={trayBtn(tab === 'people')}>People ({full.people.filter((p) => !p.revoked).length})</RButton>
+        <RButton data-rfocus aria-expanded={open} onClick={() => { setOpen(!open); if (open) setTab(null); else setTab('details') }} style={trayBtn(open)}>
           Room settings
-        </button>
+        </RButton>
       </Flex>
       {open && (
         <Flex style={{borderBottom: '1px solid #1a1a1a'}}>

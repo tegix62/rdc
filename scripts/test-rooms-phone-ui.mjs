@@ -56,10 +56,11 @@ await page.click('#bar [data-view="studio"]')
 await page.getByRole('button', {name: /Halfmoon Coffee/}).first().waitFor()
 const liveRooms = await S.call('/rooms') // read again: the demo is still seeding when the list first has every room
 const wantGroups = ['active', 'pitch', 'closed'].filter((s) => liveRooms.some((r) => r.status === s || (s === 'active' && !['active', 'pitch', 'closed'].includes(r.status)))).map((s) => ({active: 'Active', pitch: 'Pitches', closed: 'Closed'}[s]))
-const gotGroups = await page.locator('[data-home-group]').allInnerTexts()
+const gotGroups = await page.locator('[data-list-group]').allInnerTexts()
 check('Home groups the rooms under Active, Pitches and Closed (empty groups left out)', JSON.stringify(gotGroups.map((t) => t.trim())) === JSON.stringify(wantGroups), `${gotGroups} vs ${wantGroups}`)
-const nw = await page.locator('[data-home-new]').evaluate((e) => ({bg: getComputedStyle(e).backgroundColor, h: e.getBoundingClientRect().height, w: e.getBoundingClientRect().width}))
-check('New room is a navy button, at least 52px tall and the full width', nw.bg === 'rgb(0, 40, 133)' && nw.h >= 52 && nw.w > 300, JSON.stringify(nw))
+const nw = await page.locator('[data-room-list] [data-new="room"]').evaluate((e) => ({label: e.getAttribute('aria-label'), plus: !!e.querySelector('[data-plus]'), words: e.innerText.trim(), by: e.parentElement.innerText.trim(), h: e.getBoundingClientRect().height, w: e.getBoundingClientRect().width}))
+check('New room is the plus by Active, 44px, no words, still labelled', nw.label === 'New room' && nw.plus && nw.words === '' && nw.by === 'Active' && nw.h >= 44 && nw.w >= 44, JSON.stringify(nw))
+check('every room row is at least 44px', await page.locator('[data-list-room]').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)))
 check('Home has no sideways scroll', (await overflow(page)) <= 0)
 // keyboard focus must be visible on the new buttons (spec section 3: the site's 2px ring)
 const ringOf = async (sel) => {
@@ -70,11 +71,11 @@ const ringOf = async (sel) => {
   }
   return page.evaluate(() => { const cs = getComputedStyle(document.activeElement); return `${cs.outlineStyle} ${cs.outlineWidth}` })
 }
-check('keyboard focus shows a 2px outline on New room', (await ringOf('[data-home-new]')) === 'solid 2px', await ringOf('[data-home-new]'))
-check('and on a room row', (await ringOf('[data-home-room]')) === 'solid 2px', await ringOf('[data-home-room]'))
+check('keyboard focus shows a 2px outline on New room', (await ringOf('[data-room-list] [data-new="room"]')) === 'solid 2px', await ringOf('[data-room-list] [data-new="room"]'))
+check('and on a room row', (await ringOf('[data-list-room]')) === 'solid 2px', await ringOf('[data-list-room]'))
 check('Settings & templates is still on Home', (await page.getByRole('button', {name: 'Settings & templates'}).count()) === 1)
 await openDraft(S)
-check('tapping a room opened it, with the back bar', (await page.locator('[data-back-bar]').count()) === 1)
+check('tapping a room opened it, with one bar: back, then the name', (await page.locator('[data-tool-bar]').count()) === 1 && (await page.locator('[data-tool-bar] [data-back]').getAttribute('aria-label')) === 'Rooms' && (await page.locator('[data-tool-bar] [data-room-name]').innerText()).replace(/\s+/g, ' ') === 'Halfmoon Coffee')
 
 const rows = await page.locator('[data-phone-blocks] [data-block]').count()
 check('the phone form lists its blocks as rows in [data-phone-blocks]', rows >= 3, `rows=${rows}`)
@@ -162,7 +163,7 @@ check('a block brought in with Add opens at once', (await rowOf(page, 'note').ge
 await rowOf(page, 'note').getByRole('button', {name: 'Remove', exact: true}).click()
 await page.waitForTimeout(500)
 check('one tap on Remove takes the block away', !(await order(page)).includes('note'), String(await order(page)))
-const bar = await page.locator('[data-back-bar] [data-undo]').boundingBox()
+const bar = await page.locator('[data-tool-bar] [data-undo]').boundingBox()
 check('Undo is in the bar at the top, 44px', !!bar && bar.width >= 44 && bar.height >= 44 && bar.y >= 0 && bar.y < 120, JSON.stringify(bar))
 await page.locator('[data-undo]').click(); await page.waitForTimeout(500)
 check('and Undo brings it back', (await order(page)).includes('note'), String(await order(page)))
@@ -182,11 +183,11 @@ check('the decision checkbox is a plain native box, 20 to 44px, in the flow, ful
 const decChecked = () => dec.locator('input[type=checkbox]').isChecked()
 await page.locator('textarea[aria-label="What they said"]').tap()
 const startChecked = await decChecked()
-for (const target of [page.locator('textarea[aria-label="What they said"]'), page.locator('[data-sheet-title]'), page.locator('[data-back-bar]')]) {
+for (const target of [page.locator('textarea[aria-label="What they said"]'), page.locator('[data-sheet-title]'), page.locator('[data-tool-bar]')]) {
   await target.tap()
   await page.waitForTimeout(200)
 }
-check('tapping the box, the screen title and the back bar leaves the decision as it was', (await decChecked()) === startChecked)
+check('tapping the box, the screen title and the bar leaves the decision as it was', (await decChecked()) === startChecked)
 await dec.locator('span, p, div').filter({hasText: 'This is a decision'}).last().tap()
 check('tapping its own label toggles it', (await decChecked()) === !startChecked)
 // back to the room: Manage is a screen of its own now
@@ -201,10 +202,12 @@ await page.setViewportSize({width: 1500, height: 1000})
 await page.waitForTimeout(800)
 check('wide again: the desktop block list is back and the phone rows are gone', (await page.locator('[data-composer] [data-bar]').count()) > 0 && (await page.locator('[data-phone-blocks]').count()) === 0)
 
-// ---- desktop guard: the old list, untouched
+// ---- desktop guard: the same list, over the room from the bar's back arrow
 const D = await boot({width: 1500, height: 1000}, false)
 await openDraft(D)
-check('desktop keeps the old room list (no phone Home)', (await D.page.locator('[data-home-group]').count()) === 0 && (await D.page.getByRole('button', {name: 'Settings & templates'}).count()) === 1)
+await D.page.locator('[data-tool-bar] [data-back]').click()
+check('on a computer the same list opens over the room, with New room and Settings & templates', (await D.page.locator('[data-list-away] [data-room-list] [data-new="room"]').count()) === 1 && (await D.page.getByRole('button', {name: 'Settings & templates'}).count()) === 1 && (await D.page.locator('[data-composer]').count()) === 1)
+await D.page.keyboard.press('Escape')
 check('desktop keeps the old block list (data-bar rows) and no phone rows', (await D.page.locator('[data-composer] [data-bar]').count()) > 0 && (await D.page.locator('[data-phone-blocks]').count()) === 0)
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))

@@ -10,7 +10,7 @@ import {preflight, rangeText, sizeText, type Preflight} from './preflight'
 import {loadSeen, memoryStore, newBatchId, safeStore, saveSeen, type QueueRecord, type QueueStore} from './deviceQueue'
 import {uploadBatch, type BatchFile, type BatchRow} from './uploadBatch'
 import {keepAwake} from './wakeLock'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 import {COPY} from './ui/copy'
 import {COLOR, FONT} from '../look'
 
@@ -209,15 +209,15 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
             <b style={{fontFamily: FONT.head}}>{fill(U.repeatHead, {name: r.file.name})}</b>
             <p style={p}>{U.repeatBody}</p>
             <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
-              <RButton data-upload-skip variant={skip.has(r.file) ? 'primary' : 'secondary'} onClick={() => setSkip(new Set([...skip, r.file]))} style={{minHeight: 44}}>{U.skipIt}</RButton>
-              <RButton data-upload-anyway variant={skip.has(r.file) ? 'secondary' : 'primary'} onClick={() => { const s = new Set(skip); s.delete(r.file); setSkip(s) }} style={{minHeight: 44}}>{U.addAnyway}</RButton>
+              <RButton data-upload-skip aria-pressed={skip.has(r.file)} onClick={() => setSkip(new Set([...skip, r.file]))} style={{minHeight: 44}}>{U.skipIt}</RButton>
+              <RButton data-upload-anyway aria-pressed={!skip.has(r.file)} onClick={() => { const s = new Set(skip); s.delete(r.file); setSkip(s) }} style={{minHeight: 44}}>{U.addAnyway}</RButton>
             </div>
           </div>
         ))}
         <p style={p}>{U.keepOpen}</p>
         <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
           <RButton data-upload-go variant="primary" onClick={start} disabled={n < 1} style={{minHeight: 44}}>{n === 1 ? U.addOne : fill(U.addN, {n})}</RButton>
-          <RButton data-upload-cancel variant="secondary" onClick={onClose} style={{minHeight: 44}}>{U.cancel}</RButton>
+          <RButton data-upload-cancel onClick={onClose} style={{minHeight: 44}}>{U.cancel}</RButton>
         </div>
       </div>
     )
@@ -245,7 +245,7 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
         )}
         <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
           <RButton data-upload-see variant="primary" onClick={onClose} style={{minHeight: 44}}>{U.seeSketches}</RButton>
-          <RButton data-upload-more variant="secondary" onClick={onClose} style={{minHeight: 44}}>{U.addMore}</RButton>
+          <RButton data-upload-more onClick={onClose} style={{minHeight: 44}}>{U.addMore}</RButton>
         </div>
       </div>
     )
@@ -261,7 +261,7 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
         {durable === false && <p data-upload-notresumable style={p}>{U.notResumable}</p>}
         <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
           <RButton data-upload-resume variant="primary" onClick={() => { awayRef.current = false; setAway(false); void run(remaining()) }} style={{minHeight: 44}}>{U.resume}</RButton>
-          <RButton data-upload-later variant="secondary" onClick={onClose} style={{minHeight: 44}}>{U.finishLater}</RButton>
+          <RButton data-upload-later onClick={onClose} style={{minHeight: 44}}>{U.finishLater}</RButton>
         </div>
       </div>
     )
@@ -275,7 +275,7 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
       {list}
       {held != null && <p data-upload-awake={held ? 'on' : 'off'} style={p}>{held ? U.awakeOn : U.awakeOff}</p>}
       {durable === false && <p data-upload-notresumable style={p}>{U.notResumable}</p>}
-      <div><RButton data-upload-pause variant="secondary" onClick={pause} style={{minHeight: 44}}>{U.pause}</RButton></div>
+      <div><RButton data-upload-pause onClick={pause} style={{minHeight: 44}}>{U.pause}</RButton></div>
     </div>
   )
 }

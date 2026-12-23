@@ -30,10 +30,10 @@ export function Typed({label, value, onCommit, multiline, rows = 4, placeholder,
 
 export function NoteFields({block, onChange}: {block: BlockSpec; onChange: (patch: Partial<BlockSpec>) => void}) {
   return (
-    <>
+    <Stack gap={4}>
       <Typed label="Heading" value={block.heading ?? ''} onCommit={(v) => onChange({heading: v})} />
       <Typed label="Text" multiline value={block.text ?? ''} onCommit={(v) => onChange({text: v})} />
-    </>
+    </Stack>
   )
 }
 

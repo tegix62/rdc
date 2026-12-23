@@ -12,7 +12,7 @@ import {ADDABLE, BLOCK_NAME, moveBlock} from './blocksUi'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
 import {TIGHT, useNarrow} from './narrow'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 
 /* The row's own controls (new page, up, down, Wording) show on the row under the pointer, the open row and the row with focus; a touch screen has no pointer, so there they always show. They stay in the page either way. */
 const ROW_CSS = `[data-block] [data-row-controls]{opacity:0}[data-block]:hover [data-row-controls],[data-block]:focus-within [data-row-controls],[data-block][data-row-open] [data-row-controls]{opacity:1}@media (hover:none){[data-block] [data-row-controls]{opacity:1}}`
@@ -32,7 +32,7 @@ export type Props = {
   inline?: (b: BlockSpec) => ReactNode
   /** the block's bar was clicked (not one of its buttons): the page it is on should be shown */
   onSelect?: (id: string) => void
-  /** wording, the page it starts, and Remove: behind Wording */
+  /** wording, and the page it starts: behind Wording */
   body: (b: BlockSpec) => ReactNode
   /** blocks kept in the order but not listed (nothing to show) */
   hidden?: Set<string>
@@ -92,11 +92,12 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
               {!tight && newPage}
               {!cover && (
                 <span data-row-controls style={{display: 'flex'}}>
-                  <RButton small variant="quiet" aria-label="Move up" disabled={!prevShown || prevShown.type === 'cover'} onClick={() => prevShown && move(b.id, blocks.indexOf(prevShown))}><Icon name="up" size={18} /></RButton>
-                  <RButton small variant="quiet" aria-label="Move down" disabled={!nextShown} onClick={() => nextShown && move(b.id, blocks.indexOf(nextShown))}><Icon name="down" size={18} /></RButton>
+                  <RButton small variant="quiet" aria-label="Move up" title="Move up" disabled={!prevShown || prevShown.type === 'cover'} onClick={() => prevShown && move(b.id, blocks.indexOf(prevShown))}><Icon name="up" size={18} /></RButton>
+                  <RButton small variant="quiet" aria-label="Move down" title="Move down" disabled={!nextShown} onClick={() => nextShown && move(b.id, blocks.indexOf(nextShown))}><Icon name="down" size={18} /></RButton>
                 </span>
               )}
-              <span data-row-controls style={{display: 'flex'}}><RButton small variant="quiet" data-open aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : b.id)}>{isOpen ? 'Close' : 'Wording'}</RButton></span>
+              <span data-row-controls style={{display: 'flex'}}><RButton small variant="quiet" data-open aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : b.id)}>{isOpen ? 'Close' : 'Wording'}</RButton>
+                {!cover && <RButton small variant="quiet" aria-label="Remove" title={`Remove ${BLOCK_NAME[b.type]}`} data-remove-block onClick={() => onRemove(b)}><Icon name="remove" size={18} /></RButton>}</span>
             </Flex>
             {inline?.(b) && <Box padding={3} data-inline style={{borderTop: '1px solid var(--card-border-color)'}}>{inline(b)}</Box>}
             {isOpen && (
@@ -104,7 +105,6 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
                 {tight && newPage}
                 <Stack gap={3}>
                   {body(b)}
-                  {!cover && <Flex><RButton small takesAway onClick={() => onRemove(b)}>Remove</RButton></Flex>}
                 </Stack>
               </Box>
             )}

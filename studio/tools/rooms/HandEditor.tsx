@@ -11,7 +11,7 @@ import {pullBlock, pushBlock, setFree} from '../../../src/lib/rooms/deck/hand'
 import type {HandPage} from '../../../src/lib/rooms/deck/types'
 import {PopMenu, type PopItem} from './PopMenu'
 import {BLOCK_NAME} from './blocksUi'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 
 const HAND_TYPES = ['words', 'note', 'video', 'set', 'quote', 'questions', 'asked', 'agreed', 'progress', 'next', 'files', 'ask']
 const PARTED = ['words', 'set']

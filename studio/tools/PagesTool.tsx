@@ -31,7 +31,11 @@ import {PageList, pageName} from './pages/PageList'
 import type {PageEntry} from './pages/PageList'
 import {newPage, publishProblem} from './pages/newPage'
 import type {NewType, Problem} from './pages/newPage'
-import {BESIDE_W, GridButton, IconButton, PhoneTools, PhoneTop, phoneBtn} from './pages/PhoneChrome'
+import {BESIDE_W, GridButton, PhoneTools} from './pages/PhoneChrome'
+import {IconButton, RButton, R_CSS} from './button'
+import {FAINT} from './buttonStyle'
+import {ListOver} from './DocList'
+import {ToolBar} from './ToolBar'
 import {PageSettings} from './pages/PageSettings'
 import {say} from './pages/saving'
 import {useUndoKeys} from './undo'
@@ -61,10 +65,11 @@ function PublishButton({id, doc, problem, hasDraft, idle, onBlocked}: {id: strin
     if (wrong) { onBlocked(); return }
     /* Studio hears of the draft a moment after it is saved */
     for (let i = 0; i < 30 && op.current.disabled; i++) await new Promise((r) => setTimeout(r, 100))
-    if (!op.current.disabled) op.current.execute()
+    if (op.current.disabled) { say('Not published yet: try again in a moment'); return }
+    op.current.execute()
   }
-  const look = phoneBtn(false, off, !off)
-  return <button type="button" data-publish disabled={off && !problem} data-off={off || undefined} style={{...look, cursor: off && !problem ? 'default' : 'pointer'}} onClick={() => { void press() }}>Publish</button>
+  /* faint when there is nothing to publish; with something missing it is still pressed, to say what */
+  return <RButton variant="primary" data-publish disabled={off && !problem} data-off={off || undefined} style={off && problem ? {background: 'none', color: FAINT} : undefined} onClick={() => { void press() }}>Publish</RButton>
 }
 
 function useProblem(client: any, doc: any): Problem {
@@ -102,6 +107,7 @@ function PagesTool() {
   const [view, setView] = useState<'phone' | 'computer'>('phone')
   const [zoomIn, setZoomIn] = useState(false)
   const [listOpen, setListOpen] = useState(false)
+  const closeList = useCallback(() => setListOpen(false), [])
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   /* a computer: the phone's page beside the computer's, and which of the two was pressed last */
   const [beside, setBeside] = useState(false)
@@ -112,12 +118,6 @@ function PagesTool() {
   const sections = validSections(doc)
   const now = useRef<any[]>(sections)
   if (doc) now.current = sections // in the moment between two pages, still those of the one being left
-  useEffect(() => {
-    if (!listOpen) return
-    const down = (e: KeyboardEvent) => { if (e.key === 'Escape') setListOpen(false) }
-    window.addEventListener('keydown', down)
-    return () => window.removeEventListener('keydown', down)
-  }, [listOpen])
   /* the layout Shuffle made (a box for each section), if the page has one; any other saved layout is a dealt one */
   const layout = useMemo(() => pagesLayout(doc?.layoutSpec, parsePostLayout), [doc?.layoutSpec])
   const layoutNow = useRef(layout)
@@ -263,15 +263,20 @@ function PagesTool() {
   const publishButton = doc ? <PublishButton id={openId!} doc={doc} problem={problem} hasDraft={hasDraft} idle={idle} onBlocked={() => { setBlocked(true); setSettings(true) }} /> : null
 
   const name = pageName(doc)
-  if (narrow && !openId) return <div data-pages-tool style={{isolation: 'isolate', height: '100%', background: COLOR.white}}><PageList openId={null} onOpen={open} onNew={create} width="100%" /></div>
+  if (narrow && !openId) return <div data-pages-tool style={{isolation: 'isolate', height: '100%', background: COLOR.white}}><PageList title="Pages" openId={null} onOpen={open} onNew={create} width="100%" /></div>
   const line = error ? <div data-not-saved role="alert" style={{flex: 'none', padding: '6px 16px', background: ALERT, color: '#fff', font: '700 14px/20px "Inter Tight", sans-serif'}}>{error}</div> : null
   if (narrow) {
     const picked = isPost ? post.picked > 0 : live.length > 0
     return (
       <div data-pages-tool data-phone-shell style={{isolation: 'isolate', display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.white, position: 'relative'}}>
-        <PhoneTop title={name} onPages={() => setListOpen((o) => !o)} onTitle={() => setSettings(true)} view={view} setView={(v) => { setView(v); setZoomIn(false) }} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo} publish={publishButton} />
+        <style>{R_CSS}</style>
+        <ToolBar data-phone-top="" back={{label: 'Pages', onPress: () => setListOpen((o) => !o)}} name={name} onName={() => setSettings(true)} nameData={{'data-phone-title': ''}} history={{canUndo, undo, canRedo, redo}}
+          actions={<>
+            <IconButton icon={view === 'phone' ? 'computer' : 'phone'} label={view === 'phone' ? 'Computer' : 'Phone'} onPress={() => { setView(view === 'phone' ? 'computer' : 'phone'); setZoomIn(false) }} data-view={view === 'phone' ? 'computer' : 'phone'} />
+            {publishButton}
+          </>} />
         {line}
-        <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
+        <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0, overflowX: 'clip' /* the settings wait beside the page: unclipped they made the whole tool wider than the phone */}}>
           {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={false} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} onLaid={() => setView('computer')} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onTitle={() => setSettings(true)} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
           {doc && !isPost && <PageCanvas free={free} key={`canvas-${doc._id.replace(/^drafts\./, '')}`} sections={sections} grid={grid} gridOn={gridOn && !home} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} onTitle={() => setSettings(true)} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}
           {doc && view === 'computer' && <div style={{position: 'absolute', right: 8, bottom: isPost ? 72 : 8, zIndex: 50}}><IconButton icon={zoomIn ? 'zoomOut' : 'zoomIn'} label={zoomIn ? 'Zoom out' : 'Zoom in'} onPress={() => setZoomIn(!zoomIn)} data-zoom-in="" /></div>}
@@ -281,16 +286,15 @@ function PagesTool() {
         <PhoneTools picked={picked} slotRef={setSlot}>
           {view === 'computer' && doc ? (
             <>
-              {!home && <button type="button" data-shuffle style={{...phoneBtn(false, false, true), height: 52, padding: '0 12px', marginRight: 'auto'}} onClick={() => (isPost ? postCtl.current?.shuffle() : shuffle())}>Shuffle</button>}
+              {!home && <RButton data-shuffle style={{flex: 'none', height: 52, marginRight: 'auto', padding: '0 10px'}} onClick={() => (isPost ? postCtl.current?.shuffle() : shuffle())}>Shuffle</RButton>}
               {!home && GRID_IDS.map((g) => <GridButton key={g} grid={g} on={gridOn && grid === g} onPress={() => pickGrid(g)} data-grid-choice={g} />)}
               {!home && <GridButton grid="free" on={free} onPress={() => setFree(!free)} data-free="" />}
             </>
           ) : null}
         </PhoneTools>
         {listOpen && (
-          <div data-phone-list style={{position: 'absolute', inset: 0, zIndex: 100, background: COLOR.white, display: 'flex', flexDirection: 'column'}}>
-            <button type="button" data-back-list onClick={() => setListOpen(false)} style={{height: 56, flex: '0 0 56px', width: '100%', textAlign: 'left', padding: '0 16px', border: 0, borderBottom: '1px solid #002885', background: COLOR.white, font: '700 16px "Inter Tight", sans-serif', color: NAVY, cursor: 'pointer'}}>Pages</button>
-            <div style={{flex: '1 1 0', minHeight: 0, overflowY: 'auto'}}><PageList openId={openId} onOpen={(e) => { setListOpen(false); open(e) }} onNew={create} width="100%" /></div>
+          <div data-phone-list style={{position: 'absolute', inset: 0, zIndex: 100, display: 'flex'}}>
+            <PageList title="Pages" onBack={closeList} openId={openId} onOpen={(e) => { closeList(); open(e) }} onNew={create} width="100%" />
           </div>
         )}
       </div>
@@ -308,30 +312,31 @@ function PagesTool() {
       ? <PostCanvas {...both} key={`${on}-${id}`} doc={doc} write={write} free={free} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} strip={phone ? null : strip} beside={side} ctlRef={phone ? phoneCtl : postCtl} onState={phone ? setPhonePost : setPost} onEdit={editPost} />
       : <PageCanvas {...both} free={free} key={`${on}-${id}`} sections={sections} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} beside={side} api={api} layout={layout} picks={picks} onPicks={setPicks} />
   }
-  if (!openId) return <div data-pages-tool style={{isolation: 'isolate', display: 'flex', height: '100%', background: COLOR.white}}><PageList openId={null} onOpen={open} onNew={create} /></div>
+  if (!openId) return <div data-pages-tool style={{isolation: 'isolate', display: 'flex', height: '100%', background: COLOR.white}}><PageList title="Pages" openId={null} onOpen={open} onNew={create} /></div>
   const thumbs = !isPost && !home && doc && (sections.length > 0 || !!doc.layoutSpec) ? <DealsStrip readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} /> : null
   return (
     <div data-pages-tool style={{isolation: 'isolate', display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.white}}>
+      <style>{R_CSS}</style>
       <Bar title={name} onPages={() => setListOpen(!listOpen)} listOpen={listOpen} onTitle={() => setSettings(true)} onShuffle={home ? undefined : () => (isPost ? postCtl.current?.shuffle() : shuffle())}
         deals={isPost ? <div ref={setStrip} style={{display: 'flex', flex: '0 1 auto', minWidth: 0}} /> : thumbs}
         grid={grid} onGrid={home ? undefined : pickGrid} gridOn={gridOn} free={free} setFree={setFree} beside={beside} setBeside={(b) => { setBeside(b); setHand('computer') }} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo} publish={publishButton} />
       {line}
       <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0, display: 'flex', overflow: 'hidden'}}>
-        <div data-computer-page onPointerDownCapture={() => setHand('computer')} style={{position: 'relative', flex: '1 1 0', minWidth: 0}}>
+        <div data-computer-page onPointerDownCapture={() => { setHand('computer'); setSettings(false) }} /* the settings lie over the page: a press on it puts them away */ style={{position: 'relative', flex: '1 1 0', minWidth: 0}}>
           {canvas('computer')}
           {doc && <div style={{position: 'absolute', right: 16, bottom: 16, zIndex: zoom ? 95 : 75}}><IconButton icon={zoom ? 'zoomIn' : 'zoomOut'} label={zoom ? 'Zoom in' : 'Zoom out'} onPress={() => setZoom(!zoom)} data-zoom="" /></div>}
         </div>
         {beside && doc && (
-          <div data-phone-shell data-phone-beside onPointerDownCapture={() => setHand('phone')} style={{position: 'relative', flex: `0 0 ${BESIDE_W}px`, boxSizing: 'border-box', borderLeft: '1px solid #002885', display: 'flex', flexDirection: 'column', overflow: 'hidden'}}>
+          <div data-phone-shell data-phone-beside onPointerDownCapture={() => { setHand('phone'); setSettings(false) }} style={{position: 'relative', flex: `0 0 ${BESIDE_W}px`, boxSizing: 'border-box', borderLeft: '1px solid #002885', display: 'flex', flexDirection: 'column', overflow: 'hidden'}}>
             <div style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>{canvas('phone')}</div>
             <PhoneTools picked={hand === 'phone' && (isPost ? phonePost.picked > 0 : live.length > 0)} slotRef={setSlot}>{null}</PhoneTools>
           </div>
         )}
         {doc && <PageSettings key={`settings-${id}`} doc={doc} published={published} bad={bad} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={() => toForm()} />}
         {listOpen && (
-          <div data-list-away onPointerDown={(e) => { if (e.target === e.currentTarget) setListOpen(false) }} style={{position: 'absolute', inset: 0, zIndex: 100, display: 'flex'}}>
-            <PageList openId={openId} onOpen={(e) => { setListOpen(false); open(e) }} onNew={create} />
-          </div>
+          <ListOver onClose={closeList}>
+            <PageList openId={openId} onOpen={(e) => { closeList(); open(e) }} onNew={create} />
+          </ListOver>
         )}
       </div>
     </div>

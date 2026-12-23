@@ -10,7 +10,7 @@
 */
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {createPortal} from 'react-dom'
-import {IconButton} from '../pages/PhoneChrome'
+import {IconButton} from '../button'
 import {useSteps, useUndoKeys} from '../undo'
 import {isNarrow, useNarrow} from './narrow'
 import {Box, Flex, Select, Stack, Text} from '@sanity/ui'
@@ -42,9 +42,10 @@ import {moveRelative, visibleBlockIds} from './phoneEdit'
 import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 import {FONT} from '../look'
 import {Preview, type HandEdit} from './Preview'
+import type {WordsAt} from './previewWords'
 import {HandEditor, blockLabel} from './HandEditor'
 import {BlockWording, NoteFields, Typed} from './BlockWording'
 import {ALWAYS, BLOCK_NAME, isEmpty, newBlock, summary, withSketchesBlock} from './blocksUi'
@@ -104,6 +105,7 @@ const rand = () => crypto.getRandomValues(new Uint32Array(1))[0]
 export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; roomId: number; updateId: number; onBack?: () => void; onChanged?: () => void}) {
   const {api, sure, ask, onFail} = env
   const [full, setFull] = useState<Full | null>(null)
+  const begin = useRef<{at: `note:${string}:heading` | null}>({at: null}) // the text just added, to type in
   const [addNote, setAddNote] = useState('') // why the last add did nothing
   const [chooser, setChooser] = useState<{at: {left: number; top: number}; rect?: Rect; cell?: boolean} | null>(null) // what to put in a drawn area, or from the plus
   const [imageFiles, setImageFiles] = useState<{files: File[]; rect?: Rect; before: number} | null>(null) // pictures going up to become an image on the page
@@ -113,13 +115,15 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const [upd, setUpd] = useState<UpdateRow | null>(null)
   const [view, setView] = useState<View | null>(null)
   const [d, setD] = useState<Fields | null>(null)
+  /** words as they are being typed on the preview: the panel shows them too */
+  const [typedNow, setTypedNow] = useState<{at: WordsAt; value: string} | null>(null)
   const dRef = useRef<Fields | null>(null)
   const [tpl, setTpl] = useState<string | null>(null)
   const [saved, setSaved] = useState<Record<string, string[]>>({})
   const [setups, setSetups] = useState<Setup[]>([])
   const [open, setOpen] = useState<string | null>(null)
   /** a block just brought in with Add: shown even while it is still empty */
-  const [fresh, setFresh] = useState<string | null>(null)
+  const [fresh, setFresh] = useState<string[]>([]) // blocks brought in here: they stay in the list while they are empty
   const narrow = useNarrow()
   /** on a phone: one pane at a time, the form or the preview */
   const [pane, setPane] = useState<'form' | 'preview'>('form')
@@ -289,10 +293,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const addBlock = (type: BlockType): string => {
     // a block already in the order but with nothing to show is brought into the list, not added twice
     const there = blocks.find((x) => x.type === type && !REPEATABLE.includes(type))
-    if (there) { setFresh(there.id); return there.id }
+    if (there) { setFresh((f) => [...f, there.id]); return there.id }
     const b = newBlock(blocks, type)
     setBlocks([...blocks, b])
-    setFresh(b.id)
+    setFresh((f) => [...f, b.id])
     return b.id
   }
   // Sketches dropped in must show on the page with nothing more to do: bring in a Sketches block if the order has none,
@@ -317,13 +321,27 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     } catch (e) { onFail(e) }
   }
 
+  /* typing on the preview: one change, through commit, when it stops (Undo, saving and Send changes as for the panel) */
+  const stored = (at: WordsAt, f: Fields = dRef.current!): string => {
+    if (at === 'words' || at === 'next') return f[at]
+    const [, id, key] = at.split(':')
+    return f.blocks.find((b) => b.id === id)?.[key as 'heading' | 'text'] ?? ''
+  }
+  const shown = (at: WordsAt) => (typedNow?.at === at ? typedNow.value : stored(at, d))
+  const typedOnPage = (at: WordsAt, value: string) => {
+    if (value === stored(at)) return
+    if (at === 'words' || at === 'next') return void commit({[at]: value})
+    const [, id, key] = at.split(':')
+    void commit({blocks: dRef.current!.blocks.map((b) => (b.id === id ? {...b, [key]: value} : b))})
+  }
+
   /** Each block's own editor, right under its row: what you drop or type here is what the page shows. */
   const inline = (b: BlockSpec): ReactNode => {
     switch (b.type) {
       case 'words':
-        return <Typed label="Your words" hideLabel multiline rows={6} value={d.words} onCommit={(v) => commit({words: v})} placeholder="What this update is, in your words. A blank line starts a new paragraph." />
+        return <Typed label="Your words" hideLabel multiline rows={6} value={shown('words')} onCommit={(v) => commit({words: v})} placeholder="What this update is, in your words. A blank line starts a new paragraph." />
       case 'next':
-        return <Typed label="What happens next" hideLabel multiline value={d.next} onCommit={(v) => commit({next: v})} placeholder="What happens next, in your words." />
+        return <Typed label="What happens next" hideLabel multiline value={shown('next')} onCommit={(v) => commit({next: v})} placeholder="What happens next, in your words." />
       case 'video':
         return (
           <LoomField url={loom?.url ?? null} onFail={onFail}
@@ -386,7 +404,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Stack>
         )
       case 'note':
-        return <NoteFields block={b} onChange={(patch) => setBlock(b.id, patch)} />
+        return <NoteFields block={{...b, heading: shown(`note:${b.id}:heading`), text: shown(`note:${b.id}:text`)}} onChange={(patch) => setBlock(b.id, patch)} />
       case 'quote':
         return (
           <Select aria-label="Quote from the client" value={String(upd.quote_note_id ?? '')} onChange={(e) => patchRow({quote_note_id: e.currentTarget.value ? Number(e.currentTarget.value) : null})}>
@@ -462,7 +480,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const questions = full.notes.filter((n) => n.update_id === upd.id && n.kind === 'decision' && !!n.is_question && !n.supersededBy)
   let picksOf: Pick[] = []
   try { picksOf = JSON.parse(upd.board_json || '[]') } catch { /* unreadable: nothing picked */ }
-  const hidden = new Set(blocks.filter((b) => b.id !== open && b.id !== fresh && !ALWAYS.includes(b.type) && isEmpty(b, me, ctx.room)).map((b) => b.id))
+  const hidden = new Set(blocks.filter((b) => b.id !== open && !fresh.includes(b.id) && !ALWAYS.includes(b.type) && isEmpty(b, me, ctx.room)).map((b) => b.id))
   const liveOk = () => sure('This update is already with the client. This change shows to them at once. Go ahead?', 'Change it now')
 
   const layout = layoutOf({number: upd.number, layout: d.layout})
@@ -510,9 +528,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   /** Page earlier / later can act only when movePage would move it (the cover stays first; a page may share its blocks with the next) */
   const canMovePage = (delta: -1 | 1) => !!cur && movePage(pages, at, delta < 0 ? at - 1 : at + 2, blocks, layout) !== null
   // Add a page or a text box: the new note block and the hand page that holds it are saved together, then its words open to write
-  const applyAdded = (r: Added | null) => {
+  const applyAdded = (r: Added | null, type = false) => {
     if (!r) { setAddNote(COPY.layout.noRoom); return }
     setAddNote('')
+    if (type) begin.current.at = `note:${r.noteId}:heading`
     commit({blocks: r.blocks, layout: r.layout})
     setArrange(false)
     focusBlock(r.noteId)
@@ -524,7 +543,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     const r = addElement({kind, page: cur, pages, blocks, layout, lattice, rand, rowH, rect, sketchCount: sketches.length, part, cell})
     // sketches put on the page must show: the mood board is not this update's set
     if (r && kind === 'sketches' && d.setSource === 'board') commit({blocks: r.blocks, layout: r.layout, setSource: 'items'}).then(() => focusBlock(r.noteId))
-    else applyAdded(r)
+    else applyAdded(r, kind === 'text')
   }
   const choose = (c: ElementKind) => {
     const rect = chooser?.rect
@@ -650,7 +669,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             </Text>
           </Box>
           {(!published || dirty) && (
-            <RButton small variant="primary" onClick={publish} style={{borderBottom: '4px solid #001c5e'}}>{published ? 'Send changes' : 'Send to client'}</RButton>
+            <RButton small variant="primary" onClick={publish}>{published ? 'Send changes' : 'Send to client'}</RButton>
           )}
         </Flex>}
       </Box>
@@ -694,7 +713,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             setImageFiles({files, rect: imageRect.current, before: sketches.length})
           }} />
         <Box padding={2}>
-        <Preview phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} lattice={lattice} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onAddAfter={(i) => addPage(i)} />
+        <Preview words={{source: stored, type: (at, value) => setTypedNow(value === null ? null : {at, value}), done: typedOnPage, begin: begin.current}} phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} lattice={lattice} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onAddAfter={(i) => addPage(i)} />
         </Box>
         {phone && phoneSel && selSpec && selAt >= 0 && (
           <PhoneBlockBar stickyBottom={narrow ? 72 : 0} name={blockLabel(selSpec)} canMove={selSpec.type !== 'cover'} canUp={phoneIds.slice(0, selAt).some((id) => blocks.find((b) => b.id === id)?.type !== 'cover')} canDown={selAt < phoneIds.length - 1}
@@ -721,10 +740,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         <Flex data-phone-bar data-send align="center" gap={3} style={{position: 'sticky', bottom: 0, zIndex: 4, flex: 'none', marginTop: 'auto', background: '#fff', padding: '8px 12px 14px'}}>
           <Flex data-pane-tabs flex="none">
             {(['form', 'preview'] as const).map((k) => (
-              <button key={k} type="button" data-rfocus aria-pressed={pane === k} onClick={() => { setWordsFor(null); setPane(k) }}
-                style={{all: 'unset', boxSizing: 'border-box', height: 48, padding: '0 18px', display: 'flex', alignItems: 'center', cursor: 'pointer', font: `600 15px ${FONT.head}`, border: '1px solid #1a1a1a', borderLeftWidth: k === 'preview' ? 0 : 1, background: pane === k ? '#1a1a1a' : '#fff', color: pane === k ? '#fff' : '#1a1a1a'}}>
+              <RButton key={k} aria-pressed={pane === k} onClick={() => { setWordsFor(null); setPane(k) }} style={{height: 48}}>
                 {k === 'form' ? COPY.bar.edit : COPY.bar.preview}
-              </button>
+              </RButton>
             ))}
           </Flex>
           {(!published || dirty) ? (

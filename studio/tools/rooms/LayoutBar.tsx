@@ -6,16 +6,17 @@
 import type {ReactNode} from 'react'
 import {COPY} from './ui/copy'
 import {useState} from 'react'
-import {Icon} from '../icons'
-import {RButton} from './ui/RButton'
-import {SELECTED} from './ui/states'
-import {COLOR, FONT} from '../look'
+import {Icon, type IconName} from '../icons'
+import {RButton} from '../button'
+import {SELECTED} from '../buttonStyle'
+import {COLOR, FONT, LABEL} from '../look'
 import {SwatchPicture, type Swatch} from './LayoutSwatches'
 
 const L = COPY.layout
 
-type Choice = {value: string; text: string; swatch: Swatch}
-const GRIDS: Choice[] = [{value: 'six', text: L.gridSix, swatch: 'six'}, {value: 'rail', text: L.gridRail, swatch: 'rail'}, {value: 'gerstner', text: L.gridGerstner, swatch: 'gerstner'}, {value: 'room', text: L.gridRoom, swatch: 'room'}]
+type Choice = {value: string; text: string; swatch?: Swatch; grid?: IconName}
+/* `rail` is Rooms' Times */
+const GRIDS: Choice[] = [{value: 'six', text: L.gridSix, grid: 'six'}, {value: 'rail', text: L.gridRail, grid: 'times'}, {value: 'gerstner', text: L.gridGerstner, grid: 'gerstner'}, {value: 'room', text: L.gridRoom, grid: 'room'}]
 const SETS: Choice[] = [
   {value: 'dealt', text: L.setsDealt, swatch: 'dealt'}, {value: 'grid', text: L.setsGrid, swatch: 'grid'}, {value: 'cluster', text: L.setsCluster, swatch: 'cluster'},
   {value: 'gather', text: L.setsGather, swatch: 'gather'}, {value: 'gatherL', text: L.setsGatherL, swatch: 'gatherL'}, {value: 'gatherR', text: L.setsGatherR, swatch: 'gatherR'},
@@ -35,12 +36,12 @@ function Group({label, choices, value, onChange}: {label: string; choices: Choic
   }
   return (
     <div style={{display: 'flex', flexDirection: 'column', gap: 4}}>
-      <span style={{fontFamily: FONT.head, fontSize: 13, fontWeight: 600, color: COLOR.ink}}>{label}</span>
+      <span style={LABEL}>{label}</span>
       <div role="radiogroup" aria-label={label} style={{display: 'flex', gap: 4, flexWrap: 'wrap', maxWidth: '100%'}}>
         {choices.map((c, i) => (
           <button key={c.value} type="button" role="radio" aria-checked={value === c.value} aria-label={c.text} title={c.text} data-rfocus tabIndex={value === c.value ? 0 : -1} onClick={() => onChange(c.value)} onKeyDown={(e) => move(e, i)}
-            style={{all: 'unset', boxSizing: 'border-box', cursor: 'pointer', width: 52, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', background: COLOR.white, border: '1px solid ' + COLOR.ink, color: COLOR.ink, ...(value === c.value ? SELECTED : {})}}>
-            <SwatchPicture name={c.swatch} scale={0.8} />
+            style={{all: 'unset', boxSizing: 'border-box', cursor: 'pointer', width: 48, height: 44, paddingBottom: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', color: COLOR.ink, ...(value === c.value ? SELECTED : {})}}>
+            {c.grid ? <Icon name={c.grid} /> : <SwatchPicture name={c.swatch!} scale={0.8} />}
           </button>
         ))}
       </div>
@@ -75,18 +76,18 @@ export function LayoutBar({phone, format, onFormat, lines, onLines, wide, onWide
   return (
     <div data-layout-bar data-phone-layout={!desktop ? '' : undefined} style={{width: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 10, padding: '8px 12px', background: COLOR.white, color: COLOR.ink, borderBottom: '1px solid ' + COLOR.ink}}>
       <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center'}}>
-        {/* the format is one choice of three, joined; Lines and Wide pages are switches and sit apart */}
+        {/* the format is one choice of three; Lines and Wide pages are switches and sit apart */}
         <div role="group" aria-label="Format" style={{display: 'flex'}}>
-          {formats.map(([id, label], k) => (
-            <RButton key={id} aria-pressed={format === id} onClick={() => onFormat(id)} style={{height: 44, marginLeft: k ? -1 : 0, ...(format === id ? {...SELECTED, position: 'relative'} : {})}}>{label}</RButton>
+          {formats.map(([id, label]) => (
+            <RButton key={id} aria-pressed={format === id} onClick={() => onFormat(id)} >{label}</RButton>
           ))}
         </div>
-        {desktop && <RButton aria-pressed={lines} onClick={onLines} style={{height: 44, ...(lines ? SELECTED : {})}}>{L.lines}</RButton>}
-        {desktop && <RButton data-wide aria-pressed={wide} title={L.widePagesTitle} onClick={onWide} style={{height: 44, ...(wide ? SELECTED : {})}}>{wide ? L.showForm : L.widePages}</RButton>}
+        {desktop && <RButton aria-pressed={lines} onClick={onLines}>{L.lines}</RButton>}
+        {desktop && <RButton data-wide aria-pressed={wide} title={L.widePagesTitle} onClick={onWide}>{wide ? L.showForm : L.widePages}</RButton>}
         <div style={{flex: 1}} />
         {send}
-        <RButton data-shuffle aria-label={L.shuffle} title={L.shuffle} onClick={onShuffle} style={{height: 44, width: 48, padding: 0}}><Icon name="shuffle" size={20} /></RButton>
-        {!desktop && <RButton data-layout-more aria-label={L.options} title={L.options} aria-expanded={open} onClick={() => setOpen(!open)} style={{height: 44, width: 48, padding: 0, ...(open ? SELECTED : {})}}><Icon name="options" size={20} /></RButton>}
+        <RButton data-shuffle aria-label={L.shuffle} title={L.shuffle} onClick={onShuffle} style={{width: 48, padding: 0}}><Icon name="shuffleAll" /></RButton>
+        {!desktop && <RButton data-layout-more aria-label={L.options} title={L.options} aria-expanded={open} onClick={() => setOpen(!open)} style={{width: 48, padding: 0, ...(open ? SELECTED : {})}}><Icon name="options" size={20} /></RButton>}
       </div>
       {hint && <p style={{margin: 0, fontFamily: FONT.body, fontSize: 14}}>{hint}</p>}
       {showMore && (
@@ -95,7 +96,7 @@ export function LayoutBar({phone, format, onFormat, lines, onLines, wide, onWide
           <Group label={L.sets} choices={SETS} value={inside} onChange={onInside} />
         </div>
       )}
-      {!desktop && open && <div><RButton aria-pressed={lines} onClick={onLines} style={{height: 44, ...(lines ? SELECTED : {})}}>{L.lines}</RButton></div>}
+      {!desktop && open && <div><RButton aria-pressed={lines} onClick={onLines}>{L.lines}</RButton></div>}
       {showMore && more}
     </div>
   )

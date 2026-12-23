@@ -5,6 +5,7 @@
   Never a sketch: any picture a Sketch uses, draft or published, is left out, because a public page would show the
   original. A client room's pictures are not in Sanity at all (Rooms keeps them in its own private bucket).
 */
+import {RButton} from '../button'
 import {useEffect, useRef, useState} from 'react'
 import {useClient} from 'sanity'
 import {cdnSrc} from './PageCanvas'
@@ -45,7 +46,7 @@ export function Pictures({onPick, onClose, phone = false}: {onPick: (assetId: st
         <label style={{flex: 1, minWidth: 0, font: '700 13px "Inter Tight", sans-serif', color: NAVY}}>Search
           <input data-pictures-search value={search} onChange={(e) => setSearch(e.target.value)} style={{display: 'block', width: '100%', height: 44, marginTop: 6, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${NAVY}`, borderRadius: 0, background: '#fff', color: INK, font: '400 16px "Gothic A1", sans-serif'}} />
         </label>
-        <button type="button" data-pictures-close onClick={onClose} style={{height: 44, padding: '0 16px', background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Close</button>
+        <RButton data-pictures-close onClick={onClose}>Close</RButton>
       </div>
       <div style={{flex: '1 1 0', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 16px 16px'}}>
         <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4}}>

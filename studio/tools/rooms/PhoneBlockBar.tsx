@@ -5,8 +5,8 @@
 import {useState} from 'react'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
-import {RButton} from './ui/RButton'
-import {SELECTED} from './ui/states'
+import {RButton} from '../button'
+import {SELECTED} from '../buttonStyle'
 import {COLOR, FONT} from '../look'
 
 const K = COPY.looks
@@ -41,8 +41,8 @@ export function PhoneBlockBar({stickyBottom, name, canMove, canUp, canDown, onUp
       {!canMove && <p style={{margin: 0, fontSize: 14}}>{COPY.looks.coverStays}</p>}
       {lookKind && looksOpen && (lookKind === 'set' && browseOn ? <p style={{margin: 0, fontSize: 15}}>{K.browseOn}</p> : (
         <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
-          <RButton aria-pressed={look === undefined} onClick={() => onLook(null)} style={{minHeight: 44, ...(look === undefined ? SELECTED : {})}}>{K.dealt}</RButton>
-          {CHOICES[lookKind].map((n, i) => <RButton key={n} aria-pressed={look === i} onClick={() => onLook(i)} style={{minHeight: 44, ...(look === i ? SELECTED : {})}}>{n}</RButton>)}
+          <RButton aria-pressed={look === undefined} onClick={() => onLook(null)}>{K.dealt}</RButton>
+          {CHOICES[lookKind].map((n, i) => <RButton key={n} aria-pressed={look === i} onClick={() => onLook(i)}>{n}</RButton>)}
         </div>
       ))}
     </div>

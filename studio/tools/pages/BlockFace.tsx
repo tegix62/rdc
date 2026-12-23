@@ -11,6 +11,7 @@ import type {CSSProperties} from 'react'
 import {buttonLink, buttonProblem, buttonWords} from '../../../src/lib/button'
 import {VIDEO_HOSTS, embedHtml, embedProblem, embedSrc, parseEmbed} from '../../../src/lib/embed'
 import {embedUrl} from '../../../src/lib/video'
+import {RButton} from '../button'
 import {ProjectPicks} from './HomeFace'
 import {Plus} from './Plus'
 import {ALERT, INK, NAVY, NAVY_DARK} from '../look'
@@ -87,10 +88,10 @@ export function BlockFields({item, src, x, y, width, focus, onChange, onTyping}:
   const look = (outline: boolean) => {
     const on = (item.outline === true) === outline
     return (
-      <button key={String(outline)} type="button" data-look={outline ? 'outline' : 'solid'} aria-label={outline ? 'Outlined' : 'Solid'} aria-pressed={on} onClick={() => { if (!on) give({...latest.current, outline}) }}
-        style={{flex: '1 1 0', height: 44, padding: 0, background: '#fff', border: on ? `3px solid ${NAVY}` : `1px solid ${INK}`, borderRadius: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxSizing: 'border-box'}}>
+      <RButton key={String(outline)} data-look={outline ? 'outline' : 'solid'} aria-label={outline ? 'Outlined' : 'Solid'} aria-pressed={on} onClick={() => { if (!on) give({...latest.current, outline}) }}
+        style={{flex: '1 1 0'}}>
         <span aria-hidden="true" style={{width: 56, height: 18, boxSizing: 'border-box', background: outline ? '#fff' : NAVY, border: `2px solid ${NAVY}`}} />
-      </button>
+      </RButton>
     )
   }
   return (

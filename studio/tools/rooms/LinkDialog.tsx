@@ -7,7 +7,7 @@ import {useState} from 'react'
 import {Box, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {Dialog} from './ui/Dialog'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 
 export function LinkDialog({title, hint, action, onSubmit, onClose}: {
   title: string; hint?: string; action: string

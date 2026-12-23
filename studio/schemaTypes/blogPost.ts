@@ -1,6 +1,7 @@
 import {POST_CATEGORIES} from '../lib/categories'
 import {defineField, defineType} from 'sanity'
 import {imageSpec} from './imageFields'
+import {wordsLink} from './wordsLink'
 import {SlashCommandsPlugin} from '../components/SlashCommandsPlugin'
 import {BlogPostPreviewBar} from '../components/BlogPostPreviewBar'
 
@@ -86,7 +87,7 @@ export default defineType({
       },
       components: {portableText: {plugins: SlashCommandsPlugin}},
       of: [
-        {type: 'block'},
+        {type: 'block', marks: {annotations: [wordsLink]}},
         imageSpec({blog: true}),
         {type: 'gridSection'},
         {type: 'mediaRowSection'},

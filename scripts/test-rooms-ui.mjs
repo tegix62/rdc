@@ -4,15 +4,15 @@
   Usage: node --experimental-strip-types scripts/test-rooms-ui.mjs
 */
 import {COLOR, FONT} from '../studio/tools/look.ts'
-import {buttonStyle} from '../studio/tools/rooms/ui/states.ts'
+import {buttonStyle, SELECTED, FAINT, FINGER} from '../studio/tools/buttonStyle.ts'
 import {COPY} from '../studio/tools/rooms/ui/copy.ts'
 import {moveBlock} from '../studio/tools/rooms/blocksUi.ts'
 import {groupRooms} from '../studio/tools/rooms/homeGroups.ts'
 import {checker} from './lib/fake-d1.mjs'
 const {check, done} = checker()
 
-const VARIANTS = ['primary', 'secondary', 'quiet']
-const STATES = ['rest', 'pressed', 'focus', 'disabled', 'busy', 'done', 'confirm']
+const VARIANTS = ['primary', 'quiet']
+const STATES = ['rest', 'pressed', 'disabled', 'busy', 'confirm']
 
 check('the palette is exactly ink, navy, navy dark, light gray, white and alert',
   JSON.stringify(COLOR) === JSON.stringify({ink: '#1a1a1a', navy: '#002885', navyDark: '#001c5e', gray: '#f4f4f4', white: '#ffffff', alert: '#a31515'}))
@@ -25,16 +25,18 @@ for (const v of VARIANTS) for (const s of STATES) {
   const json = JSON.stringify(st)
   if (/opacity|rgba/i.test(json)) bad = `${v}/${s} is transparent`
   if (st.borderRadius !== 0) bad = `${v}/${s} has rounded corners`
+  if (st.all !== 'unset' || 'border' in st) bad = `${v}/${s} draws a box`
 }
-check('no button state uses transparency, and every corner is square', bad === '', bad)
+check('no button state uses transparency or draws a box, and every corner is square', bad === '', bad)
 
 check('primary rests navy and presses navy dark', buttonStyle('primary', 'rest').background === COLOR.navy && buttonStyle('primary', 'pressed').background === COLOR.navyDark)
-check('secondary presses ink', buttonStyle('secondary', 'pressed').background === COLOR.ink)
-check('secondary asks again in alert', buttonStyle('secondary', 'confirm').background === COLOR.alert)
-check('disabled is a dashed ink outline on light gray (primary and secondary)',
-  ['primary', 'secondary'].every((v) => buttonStyle(v, 'disabled').background === COLOR.gray && buttonStyle(v, 'disabled').border === `1px dashed ${COLOR.ink}`))
-check('primary and secondary are 48px tall, quiet 40px', buttonStyle('primary', 'rest').height === 48 && buttonStyle('secondary', 'rest').height === 48 && buttonStyle('quiet', 'rest').height === 40)
+check('quiet is navy words on nothing, light gray while pressed', buttonStyle('quiet', 'rest').background === 'none' && buttonStyle('quiet', 'rest').color === COLOR.navy && buttonStyle('quiet', 'pressed').background === COLOR.gray)
+check('the second tap of a removal is solid alert', VARIANTS.every((v) => buttonStyle(v, 'confirm').background === COLOR.alert && buttonStyle(v, 'confirm').color === COLOR.white))
+check('what does nothing now is light navy words with no fill', VARIANTS.every((v) => buttonStyle(v, 'disabled').color === FAINT && buttonStyle(v, 'disabled').background === 'none' && buttonStyle(v, 'disabled').cursor === 'default'))
+check('every button is a finger tall', VARIANTS.every((v) => buttonStyle(v, 'rest').height === FINGER) && FINGER === 44)
 check('a busy button keeps its label colour readable (white on navy for primary)', buttonStyle('primary', 'busy').color === COLOR.white)
+check('what is chosen is a navy line under it and bold, with no box and no fill', SELECTED.boxShadow === `inset 0 -3px 0 ${COLOR.navy}` && SELECTED.fontWeight === 700 && !('background' in SELECTED) && !('border' in SELECTED))
+check('and Safari draws it: all: unset turns -webkit-box-shadow off there, over box-shadow', SELECTED.WebkitBoxShadow === SELECTED.boxShadow)
 
 const strings = []
 const walk = (o, path = 'COPY') => { for (const [k, v] of Object.entries(o)) typeof v === 'string' ? strings.push([`${path}.${k}`, v]) : walk(v, `${path}.${k}`) }

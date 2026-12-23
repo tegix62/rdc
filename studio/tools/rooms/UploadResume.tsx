@@ -5,7 +5,7 @@
 import {useEffect, useState} from 'react'
 import type {Env} from './Composer'
 import {safeStore, type QueueRecord, type QueueStore} from './deviceQueue'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 import {COPY} from './ui/copy'
 import {COLOR, FONT} from '../look'
 
@@ -43,7 +43,7 @@ export function UploadResume({env, roomId, updateId, onResume}: {env: Env; roomI
       <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
         <RButton data-upload-return-resume variant="primary" onClick={() => onResume(rec.r)} style={{minHeight: 44}}>{U.resume}</RButton>
         <RButton data-upload-return-discard variant="quiet" onClick={async () => { if (await env.sure(U.discardAsk, U.discard)) { try { await rec.store.remove(rec.r.id) } catch { /* already gone */ } setHidden(true) } }} style={{minHeight: 44}}>{U.discard}</RButton>
-        <RButton data-upload-return-later variant="secondary" onClick={() => setHidden(true)} style={{minHeight: 44}}>{U.notNow}</RButton>
+        <RButton data-upload-return-later onClick={() => setHidden(true)} style={{minHeight: 44}}>{U.notNow}</RButton>
       </div>
     </div>
   )

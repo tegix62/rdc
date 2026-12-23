@@ -1,39 +1,16 @@
 /*
-  PAGES, on a phone. The bar at the top is always the same: back to the list, the page's name (its settings), the other
-  view, Undo, Redo, Publish. The bar at the bottom holds only what applies now: a picked piece's own controls (the
+  PAGES, on a phone. The top bar is the tools' own (tools/ToolBar.tsx). The bar at the bottom holds only what applies now: a picked piece's own controls (the
   canvas puts them in `slotRef`), or Shuffle and the grids in Computer view; with nothing picked in Phone view there is
   none, and the page has the room. Nothing scrolls sideways; every button is at least 44px.
 */
 import {useEffect, useRef, useState} from 'react'
 import type {CSSProperties, ReactNode, RefObject} from 'react'
 import {Icon} from '../icons'
-import type {IconName} from '../icons'
+import {Group, IconButton, RButton} from '../button'
+import {FINGER} from '../buttonStyle'
 import {INK, NAVY} from '../look'
 
-const FAINT = '#8fa5e6' // a button that does nothing now
-export const FINGER = 44
 export const TOOLS_H = 64
-
-const BTN: CSSProperties = {flex: '0 0 auto', height: FINGER, minWidth: FINGER, padding: '0 9px', background: '#fff', color: NAVY, border: 0, borderRadius: 0, fontFamily: '"Gothic A1", sans-serif', fontSize: 15, fontWeight: 400, whiteSpace: 'nowrap', cursor: 'pointer', boxSizing: 'border-box', touchAction: 'manipulation', display: 'flex', alignItems: 'center', justifyContent: 'center'}
-/* White and navy, and a box only around what is chosen: a named choice that is taken is bold with a line under it, a taken
-   icon is navy, the main thing to press is navy. Nothing else has a border or a fill. */
-const SEL: CSSProperties = {...BTN, boxShadow: `inset 0 -3px 0 ${NAVY}`, fontWeight: 700}
-const FULL: CSSProperties = {...BTN, background: NAVY, color: '#fff'}
-const OFF: CSSProperties = {...BTN, color: FAINT, cursor: 'default'}
-const MAIN: CSSProperties = {...FULL, fontWeight: 700}
-export const phoneBtn = (on = false, off = false, main = false): CSSProperties => (off ? OFF : main ? MAIN : on ? SEL : BTN)
-
-type Data = {[k: `data-${string}`]: string | undefined}
-/* one button with an icon; `on` is a choice that is taken */
-export function IconButton({icon, label, on, off = false, onPress, children, ...data}: {icon?: IconName; label: string; on?: boolean; off?: boolean; onPress: () => void; children?: ReactNode} & Data) {
-  const look = {...(on ? FULL : off ? OFF : BTN), width: FINGER, padding: 0}
-  return <button type="button" aria-label={label} title={label} aria-pressed={on} disabled={off} style={look} onClick={onPress} {...data}>{icon ? <Icon name={icon} /> : children}</button>
-}
-
-/* choices of one thing, side by side */
-export function Group({children}: {children: ReactNode}) {
-  return <span data-group style={{display: 'flex', flex: '0 0 auto'}}>{children}</span>
-}
 
 const PANEL = {none: '#fff', light: '#f4f4f4', dark: INK} as const
 export const Swatch = ({color}: {color: string}) => <span aria-hidden="true" style={{display: 'block', width: 22, height: 22, background: color, border: `1px solid ${NAVY}`, outline: '1px solid #fff', boxSizing: 'border-box'}} />
@@ -46,20 +23,6 @@ export function PanelChoice({value, onSet}: {value: string; onSet: (v: 'none' | 
 export const RemoveButton = ({onPress}: {onPress: () => void}) => <span style={{marginLeft: 'auto'}} onMouseDown={(e) => e.preventDefault()}><IconButton icon="remove" label="Remove" onPress={() => { (document.activeElement as HTMLElement | null)?.blur?.(); onPress() }} data-bar-remove="" /></span>
 /* while words are typed: puts the keyboard away */
 export const KeyboardDown = () => <IconButton icon="chevron-down" label="Close the keyboard" onPress={() => (document.activeElement as HTMLElement | null)?.blur?.()} data-keyboard-down="" />
-
-export function PhoneTop({title, onPages, onTitle, view, setView, canUndo, undo, canRedo, redo, publish}: {title: string; onPages: () => void; onTitle: () => void; view: 'phone' | 'computer'; setView: (v: 'phone' | 'computer') => void; canUndo: boolean; undo: () => void; canRedo: boolean; redo: () => void; publish: ReactNode}) {
-  const other = view === 'phone' ? 'computer' : 'phone'
-  return (
-    <div data-phone-top style={{display: 'flex', alignItems: 'center', height: 56, flex: '0 0 56px', padding: '0 8px 0 0', boxSizing: 'border-box', borderBottom: `1px solid ${NAVY}`, background: '#fff'}}>
-      <IconButton icon="back" label="Pages" onPress={onPages} data-back="" />
-      <button type="button" data-phone-title onClick={onTitle} style={{flex: '1 1 0', minWidth: 0, height: FINGER, padding: 0, border: 0, background: 'none', textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', font: '700 16px "Inter Tight", sans-serif', color: NAVY, cursor: 'pointer'}}>{title}</button>
-      <IconButton icon={other} label={other === 'phone' ? 'Phone' : 'Computer'} onPress={() => setView(other)} data-view={other} />
-      <IconButton icon="undo" label="Undo" off={!canUndo} onPress={undo} data-undo="" />
-      <IconButton icon="redo" label="Redo" off={!canRedo} onPress={redo} data-redo="" />
-      {publish}
-    </div>
-  )
-}
 
 /* On a computer: the picked piece's controls, standing on its top edge (`x` is that edge's left, in the box `room` finds), and never past the right end of the page. */
 export function OnPiece({x, place, room, children}: {x: number; place: CSSProperties; room: string; children: ReactNode}) {
@@ -110,11 +73,11 @@ export function PhoneTools({picked, slotRef, children}: {picked: boolean; slotRe
   )
 }
 
-/* a grid: its lines, and its name under them */
-export function GridButton({grid, on, onPress, ...data}: {grid: 'gerstner' | 'six' | 'times' | 'tufte' | 'free'; on: boolean; onPress: () => void} & Data) {
+/* a grid: its picture, and its name under it */
+export function GridButton({grid, on, onPress, ...data}: {grid: 'gerstner' | 'six' | 'times' | 'tufte' | 'free'; on: boolean; onPress: () => void} & {[k: `data-${string}`]: string | undefined}) {
   return (
-    <button type="button" aria-pressed={on} onClick={onPress} style={{...phoneBtn(on), flex: '1 1 0', maxWidth: 72, height: 52, padding: 0, flexDirection: 'column', gap: 2, fontSize: 13}} {...data}>
-      <Icon name={grid} />{grid[0].toUpperCase() + grid.slice(1)}
-    </button>
+    <RButton aria-pressed={on} onClick={onPress} style={{flex: '1 1 0', minWidth: 0, maxWidth: 72, height: 52, padding: 0, flexDirection: 'column', gap: 2, fontSize: 13}} {...data}>
+      <Icon name={grid} size={grid === 'free' ? 29 : undefined} />{grid[0].toUpperCase() + grid.slice(1)}
+    </RButton>
   )
 }

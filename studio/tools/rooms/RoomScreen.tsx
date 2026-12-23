@@ -8,7 +8,7 @@ import {useNarrow} from './narrow'
 import {RoomHeader} from './RoomHeader'
 import {ToolBar} from '../ToolBar'
 import {useCallback, useEffect, useState} from 'react'
-import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
+import {Box, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {Composer, type Env} from './Composer'
 import {CloseRoom, Drawer, Field, Said, type RoomFull} from './Drawer'
@@ -17,7 +17,7 @@ import {PhoneManage} from './PhoneManage'
 import {PhoneSheet} from './PhoneSheet'
 import {COPY} from './ui/copy'
 import {IconButton, RButton} from '../button'
-import {FONT} from '../look'
+import {COLOR, FONT, NAVY} from '../look'
 import {LinkDialog} from './LinkDialog'
 import {PopMenu} from './PopMenu'
 
@@ -117,7 +117,7 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
   const people = (
     <Stack gap={2}>
       {newLink && (
-        <Card tone="positive" padding={3} border>
+        <div data-new-link style={{border: `1px solid ${NAVY}`, padding: 12}}>
           <Stack gap={2}>
             <Text size={1}>{newLink.name}&rsquo;s personal link. It is shown once only; copy it now and text it to them.</Text>
             <Flex gap={2}>
@@ -126,29 +126,31 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
               <RButton small variant="quiet" onClick={() => setNewLink(null)}>Done</RButton>
             </Flex>
           </Stack>
-        </Card>
+        </div>
       )}
       {narrow && copied && <Text size={1}>{COPY.room.copied} {copied}</Text>}
       {full.people.length === 0 && <Text size={1} muted>No one invited yet. Add a person to get their link.</Text>}
       {full.people.map((p) => (
-        <Flex key={p.id} align="center" gap={3}>
-          <Text size={1} weight="medium" style={{textDecoration: p.revoked ? 'line-through' : undefined}}>{p.name}</Text>
-          <Text size={1} muted>{p.email || ''}</Text>
-          <Text size={1} muted>{p.revoked ? 'revoked' : p.first_opened_at ? `opened ${day(p.first_opened_at)}` : 'hasn’t opened yet'}</Text>
-          <Box flex={1} />
-          {narrow && !p.revoked && <RButton small variant="quiet" onClick={() => copyFor(p)}>Copy link</RButton>}
-          {!p.revoked && <RButton small variant="quiet" title="Replace their link; the old one stops working" onClick={() => copyFor(p, true)}>New link</RButton>}
-          {!p.revoked && <RButton small variant="quiet" takesAway onClick={async () => {
-            if (!(await sure(`Revoke ${p.name}'s link? It stops working at once.`, 'Revoke'))) return
-            try { await api(`/people/${p.id}/revoke`, {method: 'POST', json: {}}); await reload() } catch (e) { onFail(e) }
-          }}>Revoke</RButton>}
-        </Flex>
-      ))}
-      {full.people.filter((p) => !p.revoked).map((p) => (
-        <Stack key={'c' + p.id} gap={2}>
-          <Field label={`Contract link for ${p.name}`} value={p.contract_url ?? ''} placeholder="Their own link only; nobody else sees it"
-            onSave={async (v) => { try { await api(`/people/${p.id}`, {method: 'PATCH', json: {contractUrl: v.trim() || null}}); await reload() } catch (e) { onFail(e) } }} />
-          {p.contract_url && (
+        <div key={p.id} data-person style={{display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 0', borderBottom: `1px solid ${COLOR.ink}`, fontFamily: FONT.body, fontSize: 14, lineHeight: '20px', color: COLOR.ink}}>
+          <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: narrow ? 0 : 12, flexDirection: narrow ? 'column' : 'row', ...(narrow && {alignItems: 'stretch'})}}>
+            <div style={{display: 'flex', flexWrap: 'wrap', columnGap: 12, overflowWrap: 'anywhere'}}>
+              <b style={{textDecoration: p.revoked ? 'line-through' : undefined}}>{p.name}</b>
+              {p.email && <span>{p.email}</span>}
+              <span>{p.revoked ? 'revoked' : p.first_opened_at ? `opened ${day(p.first_opened_at)}` : 'hasn’t opened yet'}</span>
+            </div>
+            {/* the words of a button, not its edge, stand under the name */}
+            {!p.revoked && <div style={{display: 'flex', flex: 'none', gap: 8, marginLeft: narrow ? -6 : 0}}>
+              {narrow && <RButton small onClick={() => copyFor(p)}>Copy link</RButton>}
+              <RButton small title="Replace their link; the old one stops working" onClick={() => copyFor(p, true)}>New link</RButton>
+              <RButton small takesAway onClick={async () => {
+                if (!(await sure(`Revoke ${p.name}'s link? It stops working at once.`, 'Revoke'))) return
+                try { await api(`/people/${p.id}/revoke`, {method: 'POST', json: {}}); await reload() } catch (e) { onFail(e) }
+              }}>Revoke</RButton>
+            </div>}
+          </div>
+          {!p.revoked && <Field label={`Contract link for ${p.name}`} value={p.contract_url ?? ''} placeholder="Their own link only; nobody else sees it"
+            onSave={async (v) => { try { await api(`/people/${p.id}`, {method: 'PATCH', json: {contractUrl: v.trim() || null}}); await reload() } catch (e) { onFail(e) } }} />}
+          {!p.revoked && p.contract_url && (
             <div data-contract-row style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontFamily: FONT.body, fontSize: 15}}>
               <span>{p.contract_signed_at ? COPY.contract.signed.replace('{date}', new Date(p.contract_signed_at).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'})) : COPY.contract.waiting}</span>
               <RButton style={{minHeight: 44}}
@@ -157,7 +159,7 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
               </RButton>
             </div>
           )}
-        </Stack>
+        </div>
       ))}
       <AddPerson onAdd={async (name, email) => {
         try {

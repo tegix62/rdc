@@ -58,16 +58,19 @@ export function holds(b: BlockSpec, u: DeckUpdate, room: DeckRoom): number {
 
 export const isEmpty = (b: BlockSpec, u: DeckUpdate, room: DeckRoom) => !STRUCTURE.includes(b.type) && holds(b, u, room) === 0
 
+/** The first words, whole ones only. */
+const start = (s?: string | null) => !s ? '' : s.length <= 60 ? s : s.slice(0, 61).replace(/\s+\S*$/, '').slice(0, 60)
+
 export function summary(b: BlockSpec, u: DeckUpdate, room: DeckRoom): string {
   switch (b.type) {
-    case 'words': return u.words[0]?.slice(0, 60) ?? ''
-    case 'note': return b.heading?.trim() || b.text?.trim().slice(0, 60) || ''
-    case 'next': return u.next?.slice(0, 60) ?? ''
+    case 'words': return start(u.words[0])
+    case 'note': return b.heading?.trim() || start(b.text?.trim())
+    case 'next': return start(u.next)
     case 'video': return u.loom?.caption ?? (u.loom ? 'a video' : '')
     case 'set': return u.setSource === 'board' ? plural(room.board.length, 'moodboard piece') : plural(holds(b, u, room), 'sketch', 'sketches')
     case 'board': return plural(holds(b, u, room), 'piece')
     case 'media': return 'a few'
-    case 'quote': return u.quote?.body.slice(0, 60) ?? ''
+    case 'quote': return start(u.quote?.body)
     case 'questions': return plural(u.questions.length, 'question')
     case 'asked': return plural(u.asked.length, 'request')
     case 'agreed': return plural(u.agreed.length, 'decision')

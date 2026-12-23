@@ -103,6 +103,7 @@ await page.waitForTimeout(700)
 const peopleNames = (await full()).people.filter((p) => !p.revoked).map((p) => p.name)
 const sheetText = await page.locator('[data-phone-sheet]').innerText()
 check('People lists each active person with Copy link, New link and Revoke', peopleNames.every((n) => sheetText.includes(n)) && (await page.getByRole('button', {name: 'Copy link', exact: true}).count()) >= peopleNames.length && (await page.getByRole('button', {name: 'New link'}).count()) >= peopleNames.length && (await page.getByRole('button', {name: 'Revoke'}).count()) >= peopleNames.length)
+check('People: every button is whole on the screen, nothing sideways', await page.locator('[data-person] button').evaluateAll((els) => els.length > 0 && els.every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth })) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 {
   const who = peopleNames[0]
   await page.getByLabel(`Contract link for ${who}`).fill('https://sign.example.com/phone')

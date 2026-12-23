@@ -23,6 +23,3 @@ export function useNarrow(query = QUERY): boolean {
   }, [])
   return narrow
 }
-
-/** Height of the "← Rooms" bar that sticks to the top on a phone; the Edit/Preview tabs stick just under it. */
-export const BAR_H = 48

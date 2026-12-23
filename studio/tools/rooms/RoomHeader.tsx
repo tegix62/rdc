@@ -1,0 +1,55 @@
+/*
+  The top of a room, on a computer and a phone: the tools' bar (tools/ToolBar.tsx) with Copy link, Open as client and
+  Manage, and under it the room's status, its address and its updates as chips. Every word from ui/copy.ts.
+*/
+import type {ReactNode} from 'react'
+import {COPY} from './ui/copy'
+import {RButton} from './ui/RButton'
+import {SELECTED} from './ui/states'
+import {IconButton, phoneBtn} from '../pages/PhoneChrome'
+import {ToolBar} from '../ToolBar'
+import {useNarrow} from './narrow'
+import {COLOR, FONT, NAVY} from '../look'
+
+export type HeaderUpdate = {id: number; number: number; label: string}
+
+const R = COPY.room
+const STATUS: Record<string, string> = {active: R.statusActive, pitch: R.statusPitch, closed: R.statusClosed, off: R.statusOff}
+
+export function RoomHeader({company, address, status, updates, selected, copied, manageOpen, copyLink, onBack, listOpen, onSelect, onNewUpdate, onOpenAsClient, onManage}: {
+  company: string; address: string; status: string; updates: HeaderUpdate[]; selected: number | null
+  copied: string; manageOpen: boolean; copyLink: ReactNode; onBack: () => void; listOpen: boolean
+  onSelect: (id: number) => void; onNewUpdate: () => void; onOpenAsClient: () => void; onManage: () => void
+}) {
+  const narrow = useNarrow()
+  const n = updates.length
+  const shut = status === 'closed' || status === 'off'
+  const chip = {height: narrow ? 44 : 40, flex: 'none'} as const
+  return (
+    <>
+      <ToolBar {...(narrow ? {'data-phone-room-header': ''} : {'data-room-header': ''})}
+        back={{label: COPY.common.rooms, onPress: onBack, open: listOpen}} name={company} onName={onManage} nameData={{'data-room-name': ''}} history="slot"
+        actions={<>
+          {copyLink}
+          <IconButton icon="open" label={R.openAsClient} onPress={onOpenAsClient} data-open-client="" />
+          <button type="button" data-manage aria-expanded={manageOpen} onClick={onManage} style={phoneBtn(manageOpen)}>{R.manage}</button>
+        </>} />
+      <div data-room-updates style={{display: 'flex', flex: 'none', flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'stretch' : 'center', flexWrap: narrow ? 'nowrap' : 'wrap', gap: 8, padding: narrow ? '8px 12px' : '8px 16px', borderBottom: '1px solid ' + NAVY, background: COLOR.white, fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>
+        <div data-room-status style={{order: narrow ? 0 : 1, marginLeft: narrow ? 0 : 'auto', color: shut ? COLOR.alert : COLOR.ink, fontWeight: shut ? 600 : 400}}>
+          {STATUS[status] ?? status}, {n} {n === 1 ? R.update : R.updates}
+          {/* opens the room the way a client sees it (a fresh personal link); the bare address alone would not let anyone in */}
+          {!narrow && <>, <a data-room-address href={`https://${address}`} target="_blank" rel="noopener" title={R.addressTitle} style={{color: COLOR.ink, textDecoration: 'underline'}}
+            onClick={(e) => { e.preventDefault(); onOpenAsClient() }}>{address}</a></>}
+          {copied && <span style={{display: narrow ? 'block' : 'inline', marginLeft: narrow ? 0 : 16}}>{R.copied} {copied}</span>}
+        </div>
+        <div data-strip={narrow ? undefined : true} data-update-chips style={{display: 'flex', gap: 8, ...(narrow ? {overflowX: 'auto', margin: '0 -12px', padding: '0 12px'} : {flexWrap: 'wrap'})}}>
+          {updates.map((u) => (
+            <RButton key={u.id} aria-label={`Open update ${u.number}`} aria-current={u.id === selected ? 'page' : undefined}
+              style={{...chip, ...(u.id === selected ? SELECTED : {})}} onClick={() => onSelect(u.id)}>{u.label}</RButton>
+          ))}
+          <RButton style={{...chip, border: '1px dashed ' + COLOR.ink}} onClick={onNewUpdate}>{R.newUpdate}</RButton>
+        </div>
+      </div>
+    </>
+  )
+}

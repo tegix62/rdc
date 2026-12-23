@@ -50,7 +50,7 @@ await openRoom(S)
 const head = page.locator('[data-phone-room-header]')
 const ups = await call(`/rooms/${hm.id}/updates`)
 check('the phone room has its own header', (await head.count()) === 1)
-check('it names the room and gives its status and update count', (await head.innerText()).includes('Halfmoon Coffee') && new RegExp(`Active, ${ups.length} updates`).test(await head.innerText()), (await head.innerText()).replace(/\s+/g, ' ').slice(0, 120))
+check('it names the room and gives its status and update count', (await head.innerText()).includes('Halfmoon Coffee') && new RegExp(`Active, ${ups.length} updates`).test(await page.locator('[data-room-status]').innerText()), (await head.innerText()).replace(/\s+/g, ' ').slice(0, 120))
 check('with Copy link, Open as client and Manage', (await head.getByRole('button', {name: 'Copy link'}).count()) === 1 && (await head.getByRole('button', {name: 'Open as client'}).count()) === 1 && (await head.getByRole('button', {name: 'Manage'}).count()) === 1)
 const chips = page.locator('[data-update-chips]')
 const box = await chips.evaluate((e) => ({h: e.getBoundingClientRect().height, scrolls: e.scrollWidth >= e.clientWidth}))
@@ -64,6 +64,11 @@ check('no sideways scroll and no dot-like character in the header', (await overf
 const [popup] = await Promise.all([page.waitForEvent('popup', {timeout: 6000}).catch(() => null), head.getByRole('button', {name: 'Open as client'}).click()])
 check('Open as client opens the room as the client sees it', !!popup)
 if (popup) await popup.close()
+
+/* the same place as in Pages (test-pages-tool.mjs) */
+await page.locator('[data-tool-bar] [data-undo]').waitFor()
+check('Undo stands where Pages has it', Math.round((await page.locator('[data-tool-bar] [data-undo]').boundingBox()).x) === 130, String((await page.locator('[data-tool-bar] [data-undo]').boundingBox()).x))
+check('a long name is cut with no dots', await page.locator('[data-room-name] span').evaluate((e) => getComputedStyle(e).textOverflow !== 'ellipsis' && getComputedStyle(e).webkitLineClamp === 'none'))
 
 // ---- Task 2: Manage
 const full = async () => call(`/rooms/${hm.id}`)

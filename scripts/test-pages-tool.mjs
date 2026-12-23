@@ -1633,7 +1633,9 @@ for (const size of SIZES) {
 
   /* the bar at the top is always the same; in Phone view with nothing picked there is no bar at the bottom */
   const labels = (sel) => phone.locator(sel).evaluateAll((bs) => bs.filter((b) => b.offsetParent).map((b) => b.getAttribute('aria-label') || b.innerText.trim()).join())
-  check('phone: the top bar is Pages, the name, the other view, Undo, Redo, Publish', (await labels('[data-phone-top] button')) === 'Pages,Chateau Seven,Computer,Undo,Redo,Publish', await labels('[data-phone-top] button'))
+  check('phone: the top bar is Pages, the name, Undo, Redo, then the other view and Publish', (await labels('[data-phone-top] button')) === 'Pages,Chateau Seven,Undo,Redo,Computer,Publish', await labels('[data-phone-top] button'))
+  /* the same place as in Rooms (test-rooms-phone-room.mjs) */
+  check('phone: Undo stands where Rooms has it', Math.round((await phone.locator('[data-phone-top] [data-undo]').boundingBox()).x) === 130, String((await phone.locator('[data-phone-top] [data-undo]').boundingBox()).x))
   check('phone: nothing picked in Phone view, no bar at the bottom and no deals', !(await phone.locator('[data-phone-tools]').isVisible()) && (await phone.locator('[data-deals], [data-shuffle]').count()) === 0)
   /* whole on screen, big enough for a finger, on top of everything, and none over another */
   const reachable = (sel) => phone.locator(sel).evaluateAll((all) => { const bs = all.filter((b) => b.offsetParent); return bs.length > 0 && bs.every((b) => { const r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.left >= 0 && r.right <= document.documentElement.clientWidth && r.top >= 0 && r.bottom <= 844 && r.width >= 44 && r.height >= 44 && (hit === b || b.contains(hit)) }) })

@@ -1,6 +1,5 @@
 /*
-  PAGES, on a phone. The bar at the top is always the same: back to the list, the page's name (its settings), the other
-  view, Undo, Redo, Publish. The bar at the bottom holds only what applies now: a picked piece's own controls (the
+  PAGES, on a phone. The top bar is the tools' own (tools/ToolBar.tsx). The bar at the bottom holds only what applies now: a picked piece's own controls (the
   canvas puts them in `slotRef`), or Shuffle and the grids in Computer view; with nothing picked in Phone view there is
   none, and the page has the room. Nothing scrolls sideways; every button is at least 44px.
 */
@@ -46,20 +45,6 @@ export function PanelChoice({value, onSet}: {value: string; onSet: (v: 'none' | 
 export const RemoveButton = ({onPress}: {onPress: () => void}) => <span style={{marginLeft: 'auto'}} onMouseDown={(e) => e.preventDefault()}><IconButton icon="remove" label="Remove" onPress={() => { (document.activeElement as HTMLElement | null)?.blur?.(); onPress() }} data-bar-remove="" /></span>
 /* while words are typed: puts the keyboard away */
 export const KeyboardDown = () => <IconButton icon="chevron-down" label="Close the keyboard" onPress={() => (document.activeElement as HTMLElement | null)?.blur?.()} data-keyboard-down="" />
-
-export function PhoneTop({title, onPages, onTitle, view, setView, canUndo, undo, canRedo, redo, publish}: {title: string; onPages: () => void; onTitle: () => void; view: 'phone' | 'computer'; setView: (v: 'phone' | 'computer') => void; canUndo: boolean; undo: () => void; canRedo: boolean; redo: () => void; publish: ReactNode}) {
-  const other = view === 'phone' ? 'computer' : 'phone'
-  return (
-    <div data-phone-top style={{display: 'flex', alignItems: 'center', height: 56, flex: '0 0 56px', padding: '0 8px 0 0', boxSizing: 'border-box', borderBottom: `1px solid ${NAVY}`, background: '#fff'}}>
-      <IconButton icon="back" label="Pages" onPress={onPages} data-back="" />
-      <button type="button" data-phone-title onClick={onTitle} style={{flex: '1 1 0', minWidth: 0, height: FINGER, padding: 0, border: 0, background: 'none', textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', font: '700 16px "Inter Tight", sans-serif', color: NAVY, cursor: 'pointer'}}>{title}</button>
-      <IconButton icon={other} label={other === 'phone' ? 'Phone' : 'Computer'} onPress={() => setView(other)} data-view={other} />
-      <IconButton icon="undo" label="Undo" off={!canUndo} onPress={undo} data-undo="" />
-      <IconButton icon="redo" label="Redo" off={!canRedo} onPress={redo} data-redo="" />
-      {publish}
-    </div>
-  )
-}
 
 /* On a computer: the picked piece's controls, standing on its top edge (`x` is that edge's left, in the box `room` finds), and never past the right end of the page. */
 export function OnPiece({x, place, room, children}: {x: number; place: CSSProperties; room: string; children: ReactNode}) {

@@ -40,6 +40,8 @@ const textOf = async () => (await rail.locator('.room').first().innerText()).rep
 const settle = (ms = 600) => page.waitForTimeout(ms)
 /** Brings a block into the form with Add a block, as Chris would, unless it is already there */
 const addBlockUi = async (type, label) => { if (await page.locator(`[data-composer] [data-block][data-type="${type}"]`).count()) return; await page.getByRole('button', {name: 'Add a block'}).click(); await page.getByRole('menuitem', {name: label, exact: true}).click(); await page.waitForTimeout(500) }
+/** New room is the plus in the rooms list, which the bar's back arrow opens */
+const newRoom = async () => { if (!(await page.locator('[data-room-list]').count())) await page.locator('[data-tool-bar] [data-back]').click(); await page.locator('[data-room-list] [data-new="room"]').click() }
 const manage = async () => { if (!(await page.locator('[data-drawer]').count())) await page.locator('[data-room-header]').getByRole('button', {name: 'Manage', exact: true}).click() }
 const dtab = async (name) => { await manage(); const D = page.locator('[data-drawer]'); if (!(await D.getByRole('button', {name}).count())) await D.getByRole('button', {name: /^Room settings/}).click(); const b = D.getByRole('button', {name}).first(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
 
@@ -292,7 +294,7 @@ check('Close room is in the bottom row, not the header', (await page.locator('[d
 await dtab('Close / turn off')
 check('and the bottom row has it', await page.locator('[data-drawer]').getByRole('button', {name: 'Close room'}).isVisible())
 
-await page.getByRole('button', {name: 'New room'}).click()
+await newRoom()
 check('new room form has no status choice', (await page.getByText('Starts as').count()) === 0)
 await page.getByPlaceholder('Halfmoon Coffee').fill('Test Bakery')
 await page.getByRole('button', {name: 'Create room', exact: true}).click()
@@ -325,7 +327,7 @@ await page.locator('[data-new-link]').getByRole('button', {name: 'Done'}).click(
 
 // the address in the header is a link that opens the room as a client (a working, tokened link; never the bare address)
 {
-  const addr = page.locator('[data-room-header] a[data-room-address]')
+  const addr = page.locator('[data-room-status] a[data-room-address]')
   check('the room address is a link', (await addr.count()) === 1 && /\/for\//.test((await addr.getAttribute('href')) || ''))
   const [tab] = await Promise.all([page.context().waitForEvent('page', {timeout: 15000}).catch(() => null), addr.click()])
   const url = tab ? await tab.waitForURL(/\?k=/, {timeout: 15000}).then(() => tab.url(), () => tab.url()) : ''
@@ -337,11 +339,11 @@ check('without a link secret, Copy link says the old link stops', await page.get
 await page.getByRole('button', {name: 'Make a new link'}).click()
 await page.waitForFunction((old) => window.__copied && window.__copied !== old, firstLink, {timeout: 10000})
 const copied = await page.evaluate(() => window.__copied)
-check('Copy link copies a working link', await opens(copied) && await page.locator('[data-room-header]').getByText('Copied').isVisible(), copied)
+check('Copy link copies a working link', await opens(copied) && await page.locator('[data-room-status]').getByText('Copied').isVisible(), copied)
 check('and the old one stops working', !(await opens(firstLink)))
 
 // someone added under People first: Send names them, it doesn't ask who it's for (final review)
-await page.getByRole('button', {name: 'New room'}).click()
+await newRoom()
 await page.getByPlaceholder('Halfmoon Coffee').fill('Pie Shop')
 await page.getByRole('button', {name: 'Create room', exact: true}).click()
 await page.waitForSelector('[data-composer]', {timeout: 20000})
@@ -488,7 +490,7 @@ check('removing a sketch from a sent update says the client sees it at once', aw
 await page.getByRole('button', {name: 'Cancel'}).click()
 
 // adding the person works but sending fails: trying again must not add them twice (final review)
-await page.getByRole('button', {name: 'New room'}).click()
+await newRoom()
 await page.getByPlaceholder('Halfmoon Coffee').fill('Tart Co')
 await page.getByRole('button', {name: 'Create room', exact: true}).click()
 await page.waitForSelector('[data-composer]', {timeout: 20000})

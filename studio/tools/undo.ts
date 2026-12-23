@@ -29,20 +29,37 @@ export function useSteps(now: () => Step | null, put: (step: Step) => void) {
   return {steps, set, clear, remember, undo, redo, canUndo: steps.current.undo.length > 0, canRedo: steps.current.redo.length > 0}
 }
 
+/** A page drawn in a frame of its own (a room's preview) has the keys after a press on it: Undo and Redo go on to the tool. */
+export function passUndoKeys(doc: Document, frame: HTMLElement) {
+  const pass = (e: KeyboardEvent) => {
+    if (!(e.metaKey || e.ctrlKey) || !/^[zy]$/i.test(e.key) || (e.target as HTMLElement).isContentEditable) return
+    e.preventDefault()
+    frame.dispatchEvent(new KeyboardEvent('keydown', {key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey, bubbles: true, cancelable: true}))
+  }
+  doc.addEventListener('keydown', pass)
+  return () => doc.removeEventListener('keydown', pass)
+}
+
 export function useUndoKeys(undo: () => void, redo: () => void) {
   const now = useRef({undo, redo})
   now.current = {undo, redo}
   useEffect(() => {
+    // a box being typed in has its own undo, once something is typed in it; one only opened, a tick or a choice has none
+    let typed: EventTarget | null = null
+    const input = (e: Event) => { typed = e.target }
+    const focus = () => { typed = null }
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase()
       if (e.defaultPrevented || e.altKey || !(e.metaKey || e.ctrlKey) || (k !== 'z' && k !== 'y')) return
       const t = e.target as HTMLElement
-      if (t.isContentEditable || t.closest?.('input, textarea, select, [contenteditable]')) return
+      if (t.isContentEditable || (t === typed && t.matches('textarea, input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range])'))) return
       e.preventDefault()
       if (k === 'y' || e.shiftKey) now.current.redo()
       else now.current.undo()
     }
     window.addEventListener('keydown', down)
-    return () => window.removeEventListener('keydown', down)
+    window.addEventListener('input', input, true)
+    window.addEventListener('focusin', focus)
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('input', input, true); window.removeEventListener('focusin', focus) }
   }, [])
 }

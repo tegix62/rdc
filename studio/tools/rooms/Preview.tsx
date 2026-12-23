@@ -12,6 +12,7 @@ import type {BlockSpec} from '../../../src/lib/rooms/deck/blocks'
 import {moveHandBox, resizeHandBox, resizeHandCorner, overlaps} from '../../../src/lib/rooms/deck/hand'
 import {stretchWith, unstretchWith, LATTICES, M, type LatticeName} from '../../../src/lib/rooms/deck/grid'
 import roomCss from '../../../src/styles/room.css?raw'
+import {passUndoKeys} from '../undo'
 import {markPageWords, markPhoneWords, useTypeOnPreview, wordsAt, WORDS_CSS, type Aim, type PreviewWords} from './previewWords'
 
 const TOKENS = `:root{--color-navy:#002885;--color-navy-dark:#001c5e;--color-white:#fff;--color-gray-light:#f4f4f4;--color-gray:#666;--color-border:#e5e5e5;--color-ink:#1a1a1a;
@@ -299,6 +300,8 @@ function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug,
     doc.addEventListener('keydown', onKey)
     return () => doc.removeEventListener('keydown', onKey)
   }, [ready, onKey])
+
+  useEffect(() => { const f = frame.current; if (ready && f?.contentDocument) return passUndoKeys(f.contentDocument, f) }, [ready])
 
   // a click on a piece of the page goes to the block behind it
   const pieceRef = useRef(onPiece)

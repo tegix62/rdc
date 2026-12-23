@@ -184,7 +184,8 @@ function PagesTool() {
   }
   /* the lit grid again hides the lines; any grid shows them (another one also becomes the grid) */
   const pickGrid = (g: GridId) => {
-    if (g === grid && gridOn) { setGridOn(false); return }
+    if (free) setFree(false) // a grid is one of the five: Free goes off
+    else if (g === grid && gridOn) { setGridOn(false); return }
     setGridOn(true)
     if (g !== grid) { setGrid(g); if (isPost) postCtl.current?.regrid(g) }
   }
@@ -259,7 +260,7 @@ function PagesTool() {
   const create = (type: NewType) => {
     void newPage(client, type).then((made) => { born.current = made._id; setUnsaved(made); setListOpen(false); router.navigate({docId: made._id}) })
   }
-  useEffect(() => { setZoom(false); setZoomIn(false); setSettings(born.current === openId && !!openId); born.current = null; setBlocked(false); setListOpen(false); setPicks([]); setDeals([]); setCurDeal(0) }, [openId])
+  useEffect(() => { setZoom(false); setZoomIn(false); setFree(false); setSettings(born.current === openId && !!openId); born.current = null; setBlocked(false); setListOpen(false); setPicks([]); setDeals([]); setCurDeal(0) }, [openId])
   const publishButton = doc ? <PublishButton id={openId!} doc={doc} problem={problem} hasDraft={hasDraft} idle={idle} onBlocked={() => { setBlocked(true); setSettings(true) }} /> : null
 
   const name = pageName(doc)

@@ -761,7 +761,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
         ? <><WordTools onLink={(p) => onEdit(p ?? pickedFirst._key)} />{phone && !beside && <KeyboardDown />}</>
         : <IconButton icon="edit" label="Edit" onPress={() => { const items = pickedCell?.piece.items ?? []; if (canType(items)) setEditing(items[items.length - 1]._key); else onEdit(pickedFirst._key) }} data-bar-edit="" />)}
       {picked.length === 1 && pickedPicture && <IconButton icon="picture" label="Change image" onPress={() => { askPicture() }} data-change-image="" />}
-      <RemoveButton onPress={() => { (document.activeElement as HTMLElement | null)?.blur?.(); setEditing(null); removePicked() }} />
+      <RemoveButton onPress={() => { setEditing(null); removePicked() }} />
     </>
   )
   const kbPad = useKeepTyping(!!phone && !beside && (!!editing || typingField), scroller, () => caretLine() ?? scroller.current?.querySelector<HTMLElement>('[data-typing], [data-block-fields] :focus') ?? null, [editing, typingField])

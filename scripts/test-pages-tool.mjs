@@ -874,6 +874,9 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     for (const dx of [33, 47, 71, 101]) if (!off) { const x = await dragText(dx); if (!onLines(x)) off = true }
     check('Free on: dragging a box leaves it off the column lines', off)
     await page.locator('[data-free]').click(); await settle(50)
+    { const lit = () => page.locator('[data-grid-choice][aria-pressed="true"], [data-free][aria-pressed="true"]').evaluateAll((l) => l.map((e) => e.dataset.gridChoice ?? 'free').join())
+      const was = await lit(); await page.locator('[data-free]').click(); await settle(50); await page.locator(`[data-grid-choice="${was}"]`).click(); await settle(50)
+      check('the grid the page is on turns Free off, and stays lit', was !== '' && (await lit()) === was, `${was} then ${await lit()}`) }
     let allOn = true
     for (const dx of [33, 47, 71]) { const x = await dragText(dx); if (!onLines(x)) allOn = false }
     check('Free off: dragging snaps to the column lines again', allOn)
@@ -1199,6 +1202,18 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.setViewportSize({width: 1440, height: 3600})
 }
 
+{
+  /* Remove while the cursor is in the words: one press, on a post and on a case study; Undo gives back what was typed too */
+  for (const [id, doc] of [['rmp', {_type: 'blogPost', title: 'Rm', slug: {current: 'rm'}, body: [blk('w1', 'Words to go'), {...asset('w2'), _key: 'w2'}]}], ['rmc', {_type: 'caseStudy', pageType: 'Case Study', title: 'Rc', slug: {current: 'rc'}, sections: [{_type: 'textSection', _key: 'w1', body: [blk('w1p', 'Words to go')]}, {_type: 'mediaRowSection', _key: 'w2', items: pics('w2', 1, 800, 600)}]}]]) {
+    const back = await page.evaluate(([id, doc]) => { const was = window.__route; window.__docs = {...window.__docs, [id]: {_id: id, ...doc}}; window.__route = {docId: id}; window.__rerender(); return was }, [id, doc]); await settle(400)
+    const held = () => page.evaluate((id) => { const d = window.__docs[`drafts.${id}`] ?? window.__docs[id]; return JSON.stringify(d.body ?? d.sections) }, id)
+    await page.locator('[data-page], [data-post]').first().getByText('Words to go').click(); await settle(150); await page.keyboard.type('QQ'); await page.locator('[data-bar-remove]').click(); await settle(300)
+    check(`${doc._type}: Remove while typing removes it at the first press`, !/Words to go|QQ/.test(await held()) && /w2/.test(await held()), (await held()).slice(0, 200))
+    await page.locator('[data-undo]').click(); await settle(200)
+    check(`${doc._type}: and Undo gives it back with what was typed`, /QQ/.test(await held()))
+    await page.evaluate((r) => { window.__route = r; window.__rerender() }, back); await settle(400)
+  }
+}
 const RANK = '0|hzzzzz:'
 const SIZES = [{name: '1440x900', viewport: {width: 1440, height: 900}}, {name: '390x844', viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true}]
 async function mount({name, ...size}, docs, assets = []) {

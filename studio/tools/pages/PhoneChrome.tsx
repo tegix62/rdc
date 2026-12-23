@@ -42,7 +42,9 @@ export function PanelChoice({value, onSet}: {value: string; onSet: (v: 'none' | 
   return <Group>{(['none', 'light', 'dark'] as const).map((v) => <IconButton key={v} label={`Panel ${v[0].toUpperCase()}${v.slice(1)}`} on={value === v} onPress={() => onSet(v)} data-bar-panel="" data-panel-value={v}><Swatch color={PANEL[v]} /></IconButton>)}</Group>
 }
 
-export const RemoveButton = ({onPress}: {onPress: () => void}) => <span style={{marginLeft: 'auto'}}><IconButton icon="remove" label="Remove" onPress={onPress} data-bar-remove="" /></span>
+/* The press leaves the cursor where it is: a typing that ended on the press would redraw the bar and move the button from
+   under it. What is typed goes in first, so Undo gives it back with the rest. */
+export const RemoveButton = ({onPress}: {onPress: () => void}) => <span style={{marginLeft: 'auto'}} onMouseDown={(e) => e.preventDefault()}><IconButton icon="remove" label="Remove" onPress={() => { (document.activeElement as HTMLElement | null)?.blur?.(); onPress() }} data-bar-remove="" /></span>
 /* while words are typed: puts the keyboard away */
 export const KeyboardDown = () => <IconButton icon="down" label="Close the keyboard" onPress={() => (document.activeElement as HTMLElement | null)?.blur?.()} data-keyboard-down="" />
 

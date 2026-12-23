@@ -22,6 +22,9 @@ import type {Env} from './rooms/Composer'
 import {RoomScreen} from './rooms/RoomScreen'
 import {BAR_H, useNarrow} from './rooms/narrow'
 import {PasteScope} from './rooms/PasteScope'
+import {Icon} from './rooms/ui/Icon'
+import {RButton} from './rooms/ui/RButton'
+import {FONT} from './rooms/ui/tokens'
 import {NewRoomForm} from './rooms/NewRoomForm'
 import {DesktopRoomList} from './rooms/DesktopRoomList'
 import {PhoneHome} from './rooms/PhoneHome'
@@ -56,6 +59,7 @@ async function api<T = any>(path: string, init: RequestInit & {json?: unknown} =
 
 /** "Saved" for a moment after any change went through, so a click that worked can be told from one that did nothing. */
 function SavedToast() {
+  const narrow = useNarrow()
   const [on, setOn] = useState(false)
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>
@@ -63,7 +67,7 @@ function SavedToast() {
     window.addEventListener('rooms-saved', show)
     return () => { window.removeEventListener('rooms-saved', show); clearTimeout(t) }
   }, [])
-  return <div data-saved aria-live="polite" style={{position: 'fixed', right: 16, bottom: 16, zIndex: 900, pointerEvents: 'none', background: '#1a1a1a', color: '#fff', font: '600 13px system-ui, sans-serif', padding: '8px 12px', opacity: on ? 1 : 0, transition: 'opacity .15s'}}>{on ? 'Saved ✓' : ''}</div>
+  return <div data-saved aria-live="polite" style={{position: 'fixed', right: narrow ? 12 : 16, bottom: narrow ? BAR_H + 24 : 16, zIndex: 900, pointerEvents: 'none', background: '#1a1a1a', color: '#fff', font: `600 14px/18px ${FONT.head}`, padding: '8px 12px', display: on ? 'flex' : 'none', alignItems: 'center', gap: 6}}>{on && <>Saved<Icon name="check" /></>}</div>
 }
 
 /** Every button answers the pointer: a hover edge, a press, a visible keyboard focus. */
@@ -124,6 +128,8 @@ type AskReq =
 let pushAsk: ((r: AskReq | null) => void) | null = null
 const ask = (title: string, initial = '', long = false) =>
   new Promise<string | null>((resolve) => (pushAsk ? pushAsk({kind: 'ask', title, initial, long, resolve}) : resolve(null)))
+/** what takes something away: the only answers in alert red */
+const TAKES_AWAY = /^(Remove|Delete|Discard|Revoke|Replace|Turn off)/
 const sure = (title: string, ok = 'Yes') => new Promise<boolean>((resolve) => (pushAsk ? pushAsk({kind: 'sure', title, ok, resolve}) : resolve(false)))
 
 function AskHost() {
@@ -161,8 +167,8 @@ function AskHost() {
           )}
           {req.kind === 'sure' && (
             <Flex gap={2} justify="flex-end">
-              <Button mode="bleed" text="Cancel" onClick={() => close(false)} autoFocus />
-              <Button tone="critical" text={req.ok} onClick={() => close(true)} />
+              <RButton onClick={() => close(false)} autoFocus>Cancel</RButton>
+              <RButton variant="primary" confirm={TAKES_AWAY.test(req.ok)} onClick={() => close(true)}>{req.ok}</RButton>
             </Flex>
           )}
           {req.kind === 'file' && (

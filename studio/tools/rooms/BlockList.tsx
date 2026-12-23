@@ -9,6 +9,7 @@ import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import {REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {PopMenu} from './PopMenu'
 import {ADDABLE, BLOCK_NAME, moveBlock} from './blocksUi'
+import {COPY} from './ui/copy'
 import {Icon} from './ui/Icon'
 
 /* The row's own controls (new page, up, down, Wording) show on the row under the pointer, the open row and the row with focus; a touch screen has no pointer, so there they always show. They stay in the page either way. */
@@ -75,8 +76,8 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
                 <Flex gap={2} align="baseline">
                   <Box flex="none"><Text size={1} weight="medium">{BLOCK_NAME[b.type]}</Text></Box>
                   {/* a block whose editor is on show under the row already says what it holds there */}
-                  {summary && !inline?.(b) && <Box flex={1} style={{minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap'}} data-summary><Text size={1}>{summary}</Text></Box>}
-                  {empty && <Text size={0} style={{color: '#a15c00'}}>empty, not shown</Text>}
+                  {summary && !inline?.(b) && <Box flex={1} style={{minWidth: 0, overflowWrap: 'anywhere'}} data-summary><Text size={1}>{summary}</Text></Box>}
+                  {empty && <Text size={1}>{COPY.blocks.emptyNotShown}</Text>}
                 </Flex>
               </Box>
               {!cover && b.type !== 'newpage' && (

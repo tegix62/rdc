@@ -14,6 +14,7 @@ import {COPY} from './ui/copy'
 import {SketchSelectBar} from './SketchSelectBar'
 import {moveTo, parseNumbers, reverseSelected} from './rangeOps'
 import {RButton} from './ui/RButton'
+import {useNarrow} from './narrow'
 
 type Item = {id: number; number: number; kind: string; caption: string | null; originalSaved?: boolean}
 
@@ -41,11 +42,12 @@ export function Thumb({env, path, label}: {env: Env; path: string; label: string
 }
 
 /** A dashed zone that takes dropped or chosen files and sends them up in order. */
-export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, accept, idle, onDone, before, attr, removed}: {
-  env: Env; roomId: number; phaseId: number; updateId?: number; kind: UploadKind; disclaimer: string; accept?: string; idle: string
+export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, accept, idle, button, onDone, before, attr, removed}: {
+  env: Env; roomId: number; phaseId: number; updateId?: number; kind: UploadKind; disclaimer: string; accept?: string; idle: string; /** on a phone, where nothing is dropped: a button with these words */ button?: string
   onDone: (added: {id: number; number: number}[]) => Promise<unknown>; before?: () => Promise<boolean>; attr: Record<string, string>; removed?: number
 }) {
   const input = useRef<HTMLInputElement>(null)
+  const narrow = useNarrow()
   const [progress, setProgress] = useState('')
   const [failed, setFailed] = useState<{name: string; error: string}[]>([])
   const [notSent, setNotSent] = useState<string[]>([])
@@ -93,10 +95,10 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
   }, [])
   return (
     <Stack gap={2}>
-      <Card {...attr} as="button" type="button" border padding={3} onClick={() => input.current?.click()} style={{width: '100%', borderStyle: 'dashed'}}
+      {narrow && button ? <div><RButton {...attr} disabled={!!progress} onClick={() => input.current?.click()} style={{minHeight: 44}}>{progress || button}</RButton></div> : <Card {...attr} as="button" type="button" border padding={3} onClick={() => input.current?.click()} style={{width: '100%', borderStyle: 'dashed'}}
         >
         <Text size={1} muted align="center">{progress || idle}</Text>
-      </Card>
+      </Card>}
       {busy && <div data-upload-problem style={{background: '#f4f4f4', color: '#1a1a1a', padding: 12, fontSize: 15}}>{COPY.upload.busy}</div>}
       {kind === 'sketch' && !panel && !resumeRec && <UploadResume env={env} roomId={roomId} updateId={updateId} onResume={setResumeRec} />}
       {(panel || resumeRec) && <UploadPanel env={env} roomId={roomId} phaseId={resumeRec?.phaseId ?? phaseId} updateId={resumeRec ? resumeRec.updateId : updateId} disclaimer={disclaimer} files={panel ?? []} resume={resumeRec ?? undefined} removed={removed} onDone={onDone} onClose={() => { setPanel(null); setResumeRec(null); setBusy(false) }} />}
@@ -194,6 +196,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
   return (
     <Stack gap={2}>
       <DropZone env={env} roomId={roomId} phaseId={phaseId} updateId={updateId} kind="sketch" removed={removed} disclaimer={disclaimer} accept="image/*" attr={{'data-sketch-drop': ''}}
+        button={list.length ? 'Add more sketches' : 'Add sketches'}
         idle={list.length ? 'Drop more sketches, or click to choose' : 'Drop sketches here, or click to choose. Numbered in filename order; the client gets a smaller, watermarked copy.'}
         before={sent ? confirmLive : undefined} onDone={async (added) => { await onChanged(); if (added.length) await onAdded?.() }} />
       {list.length > 0 && (

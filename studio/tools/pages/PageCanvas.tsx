@@ -290,6 +290,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const canWide = !!pickedRow && !phoneView && pickedRow.kind === 'pictures' && !pickedRow.edge && pickedRow.panel === 'none' && !(pickedRow as any).loose
     && (!!pickedRow.wide || (pickedRow.items.length > 0 && Math.max(...pickedRow.items.map((i) => i.x + i.w)) - Math.min(...pickedRow.items.map((i) => i.x)) < room - 8))
   const pickedItem = pick && pickedRow ? pickedRow.items.find((i) => i.key === pick.itemKey)! : null
+  /** the bar that moves a picked row of several together */
+  const barOf = (r: (typeof rows)[number]) => !onPhone && !!pickedItem && pickedRow?.key === r.key && r.items.length > 1 && !(r as any).loose
   const padOf = (r: RowBox) => (r.panel === 'none' ? 0 : 32)
   const present = picks.filter((p) => rowOf(p.rowKey)?.items.some((i) => i.key === p.itemKey))
   useDeleteKey(live && !quiet && !editing && !line && !drag && !asked && present.length ? () => { api!.onRemovePicks(present); setPicks([]) } : null)
@@ -728,9 +730,9 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
             )
           })}
 
-          {/* Add to the row: strips in the margin beside rows with a picture and fewer than 4 items, never Edge to edge */}
+          {/* Add to the row (the bar that moves a picked row stands where its first plus was): strips in the margin beside rows with a picture and fewer than 4 items, never Edge to edge */}
           {live && !drag && !onPhone && rows.filter((r) => r.kind === 'pictures' && !r.edge && r.items.length < 4 && r.items.some((i) => i.kind !== 'text')).flatMap((r) =>
-            (['start', 'end'] as const).map((end) => (
+            (['start', 'end'] as const).filter((end) => end === 'end' || !barOf(r)).map((end) => (
               <button key={`${r.key}-${end}`} type="button" data-add-to-row={`${r.key}:${end}`} aria-label="Add to the row" onClick={() => api!.onAddToRow(r.key, end)}
                 style={{position: 'absolute', left: end === 'start' ? 4 : width - 4 - STRIP, top: r.y + padOf(r), width: STRIP, height: r.h - 2 * padOf(r), zIndex: 20, margin: 0, padding: 0, border: 0, borderRadius: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', cursor: 'pointer'}}>
                 <Plus />
@@ -747,7 +749,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
             <>
               {!moving && <div data-pick={onLines(pickedRow, pickedItem) ? 'words' : ''} style={{position: 'absolute', ...frame(pickedRow, pickedItem), boxSizing: 'border-box', border: `1.5px solid ${NAVY}`, zIndex: 6, pointerEvents: 'none'}} />}
               {/* several in a row: a bar beside them moves them together; anything else moves by itself, from anywhere on it */}
-              {pickedRow.items.length > 1 && !(pickedRow as any).loose && <div data-row-handle title="Move" onPointerDown={(e) => startDrag(e, 'row', pickedRow.key, pickedItem.key)} onPointerMove={(e) => { heard.current = e.nativeEvent; moveDrag(e) }} onPointerUp={(e) => { heard.current = e.nativeEvent; endDrag(e, pickedRow, pickedItem) }} onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
+              {barOf(pickedRow) && <div data-row-handle title="Move" onPointerDown={(e) => startDrag(e, 'row', pickedRow.key, pickedItem.key)} onPointerMove={(e) => { heard.current = e.nativeEvent; moveDrag(e) }} onPointerUp={(e) => { heard.current = e.nativeEvent; endDrag(e, pickedRow, pickedItem) }} onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                 style={{position: 'absolute', left: Math.max(0, Math.min(...pickedRow.items.map((i) => i.x)) - HANDLE - 6), top: pickedRow.y + padOf(pickedRow), width: HANDLE, height: pickedRow.h - 2 * padOf(pickedRow), background: NAVY, zIndex: 7, cursor: 'grab', touchAction: 'none'}} />}
             </>
           )}

@@ -5,13 +5,14 @@
     moving things loses no word and no picture, and words typed are saved.
   At the end: what is reopened looks as it was left, Undo all the way is the start, Redo all the way is the end.
   A run is its seed: the same seed does the same things. Nothing here touches Sanity.
+  BROWSER=webkit runs it in Safari's engine.
   Usage: node scripts/stress-pages.mjs --data docs.json [--seeds 1-12] [--steps 40] [--only home] [--size phone] [--at 3]
   docs.json: the dataset's page, siteSettings, caseStudy and blogPost documents (an array, or {result: [...]}).
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {readFile} from 'node:fs/promises'
-import {chromium} from 'playwright'
+import * as playwright from 'playwright'
 import {buildPagesTool} from './lib/pages-tool.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
@@ -24,7 +25,7 @@ const only = arg('only', ''), onlySize = arg('size', '')
 const docs = all.filter((d) => !d._id.startsWith('drafts.') && ((d._type === 'page' && ['home', 'about'].includes(d.slug?.current)) || d._type === 'blogPost' || (d._type === 'caseStudy' && d.pageType === 'Case Study')))
   .filter((d) => !only || d._id === only || d.slug?.current?.includes(only))
 const js = arg('tool') ? await readFile(arg('tool'), 'utf8') : await buildPagesTool(root, 'pages-tool-stress')
-const browser = await chromium.launch()
+const browser = await playwright[process.env.BROWSER ?? 'chromium'].launch() // or webkit, Safari's engine
 
 const sort = (v) => (Array.isArray(v) ? v.map(sort) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sort(v[k])])) : v)
 const canon = (d) => JSON.stringify(sort(Object.fromEntries(Object.entries(d ?? {}).filter(([k]) => !k.startsWith('_')))))
@@ -99,8 +100,8 @@ async function run(seed) {
     type: ['types', 5, async () => { const s = await spot(WORDS); if (!s) return null; await press(s); await wait(60); if (!(await p.evaluate(() => document.activeElement?.isContentEditable))) return null; const w = `zq${++token}x`; did.push(await p.evaluate(() => document.activeElement.dataset.line ?? document.activeElement.dataset.para ?? 'words')); await p.keyboard.press(pick(['End', 'Home'])); await p.keyboard.type(` ${w} `); if (rnd() < 0.3) { await p.keyboard.press('Enter'); await p.keyboard.type('more') } const how = pick(['leave', 'margin', 'away']); did.push(how); if (how === 'leave') await leave(); else if (how === 'margin') await press({x: phone ? 3 : 10, y: 500}); else { await go(other); await go(doc._id) } return w }],
     add: ['free', 2, async () => { if (await button('[data-add-zone], [data-pluses] button, [data-plus-open]')) { await wait(80); await button('[data-choose]') } }],
     remove: ['free', 1, async () => { await button(PIECE); await wait(50); await leave(); await p.keyboard.press('Delete') }],
-    undo: ['free', 3, async () => (phone || rnd() < 0.5 ? button('[data-undo]') : p.keyboard.press('Control+z'))],
-    redo: ['free', 2, async () => (phone || rnd() < 0.5 ? button('[data-redo]') : p.keyboard.press('Control+Shift+z'))],
+    undo: ['free', 3, async () => (phone || rnd() < 0.5 ? button('[data-undo]') : p.keyboard.press('ControlOrMeta+z'))],
+    redo: ['free', 2, async () => (phone || rnd() < 0.5 ? button('[data-redo]') : p.keyboard.press('ControlOrMeta+Shift+z'))],
     failing: ['keeps', 1, async () => { await p.evaluate(() => { window.__fail = !window.__fail }) }],
   }
   const bag = Object.entries(DO).flatMap(([n, [, w]]) => Array(w).fill(n))

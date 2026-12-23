@@ -1,0 +1,41 @@
+name: Check the content backup
+
+# Opens the newest weekly backup, compares it with what is published, and
+# builds the site from it alone (scripts/check-backup.mjs). It only reads:
+# nothing is written to Sanity, nothing is deployed, and only counts are
+# printed.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/check-backup.mjs'
+      - 'scripts/lib/site-from-file.mjs'
+      - '.github/workflows/check-backup.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: studio
+      - name: Fetch the newest backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --workflow backup-sanity.yml --status success --limit 1 --json databaseId,createdAt -q '.[0] | "\(.databaseId) \(.createdAt)"')
+          echo "backup of ${run#* }"
+          mkdir -p "$RUNNER_TEMP/backup" && gh run download "${run%% *}" --dir "$RUNNER_TEMP/backup"
+          tar -xzOf "$RUNNER_TEMP"/backup/*/sanity-backup.tar.gz --wildcards '*data.ndjson' > "$RUNNER_TEMP/data.ndjson"
+      - run: node scripts/fetch-fonts.mjs && node scripts/build-overlay.mjs
+      - run: node scripts/check-backup.mjs "$RUNNER_TEMP/data.ndjson" --build

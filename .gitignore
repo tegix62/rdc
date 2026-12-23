@@ -23,3 +23,4 @@ public/fonts/licensed/
 # Plan-execution scratch (ledgers, logs) - local only
 .superpowers/
 dist-demo/
+dist-backup/

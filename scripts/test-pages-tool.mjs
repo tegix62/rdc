@@ -7,7 +7,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {readFile} from 'node:fs/promises'
 import {build} from 'esbuild'
-import {chromium} from 'playwright'
+import * as playwright from 'playwright'
 import {buildPagesTool} from './lib/pages-tool.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
@@ -30,7 +30,8 @@ const sectionsFixture = () => [
   {_type: 'statCalloutSection', _key: 'st'},
 ]
 
-const browser = await chromium.launch()
+const engine = process.env.BROWSER ?? 'chromium' // or webkit, Safari's engine
+const browser = await playwright[engine].launch()
 const page = await browser.newPage({viewport: {width: 1440, height: 3600}})
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
@@ -217,7 +218,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.keyboard.press('Delete'); await settle()
   { const now = (await bd()).sections, picked = was.reduce((m, sec) => m + (sec.items ? n(sec) : 1), 0) - now.reduce((m, sec) => m + (sec.items ? n(sec) : 1), 0); check('Delete is done once, in one patch, though two pages show', (await tx()) === t + 1 && picked >= 1 && picked <= 2, String(picked)) }
   await page.locator('[data-phone-beside] [data-para="p1"]').click(); await settle()
-  await page.keyboard.press('Control+A'); await page.keyboard.type('Both see it'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
+  await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type('Both see it'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
   check('words typed on the phone page are on the computer page', (await page.locator('[data-computer-page] [data-para="p1"]').innerText()) === 'Both see it')
   await page.locator('[data-beside]').click(); await settle()
   check('Phone again puts it away', (await page.locator('[data-phone-beside]').count()) === 0 && Math.abs((await box(page.locator('[data-page-wrap]'))).width - cw) < 1)
@@ -1119,12 +1120,12 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('words being typed when the page is left are saved, on their own page', (await words()) === 'First words kept|Second words left' && await page.evaluate(() => !window.__docs['drafts.sx']))
   await go('sv'); await type('p1', ' closing'); const asked = await asks(); await settle(100)
   check('words being typed when the tab is closed are saved', asked && /kept closing/.test(await words()))
-  await page.keyboard.press('Control+z'); await settle(100)
+  await page.keyboard.press('ControlOrMeta+z'); await settle(100)
   check('Ctrl+Z is Undo', !/closing/.test(await words()))
-  await page.keyboard.press('Control+Shift+z'); await settle(100)
+  await page.keyboard.press('ControlOrMeta+Shift+z'); await settle(100)
   check('Ctrl+Shift+Z is Redo', /closing/.test(await words()))
   await page.evaluate(() => { window.__docs['drafts.sv'].sections[1].body[0].children[0].text = 'From the phone'; window.__subs.forEach((o) => o.next({})) }); await settle(200)
-  await page.keyboard.press('Control+z'); await settle(100)
+  await page.keyboard.press('ControlOrMeta+z'); await settle(100)
   check('after a change made somewhere else, Undo does not take it back', /From the phone/.test(await words()) && /closing/.test(await words()))
 }
 
@@ -1180,7 +1181,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   let s = await secsOf()
   check('one click types in the headline, one change', s?.[0].heading === 'The headline typed' && s.length === 4 && (await tx()) === n0 + 1, JSON.stringify(s?.[0]))
   check('the field of work begins with the projects Chris named', keys((s?.[2].projects ?? []).map((p) => p._ref)) === 'chat,dump')
-  await page.keyboard.press('Control+z'); await settle(150); s = await secsOf()
+  await page.keyboard.press('ControlOrMeta+z'); await settle(150); s = await secsOf()
   check('Undo puts the headline back', s?.[0].heading === 'The headline')
   await page.evaluate(() => { window.__docs = {...window.__docs, ot: {_id: 'ot', _type: 'page', title: 'Another', slug: {current: 'another'}, sections: []}}; delete window.__docs['drafts.hm'] })
   const goTo = async (id) => { await page.evaluate((id) => { window.__route = {docId: id}; window.__rerender() }, id); await settle(250) }
@@ -1546,7 +1547,7 @@ for (const size of SIZES) {
     const tops = () => p.locator('[data-row]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)).join())
     const before = await tops()
     await p.locator('[data-para="heading"]').dblclick(); await t.wait()
-    await p.keyboard.press('Control+A'); await p.keyboard.type('Chris'); await p.keyboard.press('Escape'); await t.wait(200)
+    await p.keyboard.press('ControlOrMeta+A'); await p.keyboard.type('Chris'); await p.keyboard.press('Escape'); await t.wait(200)
     const d = await saved()
     check(`${name}: typing in the heading writes the blocks and takes the words out of their old field, one patch`, (await t.tx()) === 1 && d.sections.find((x) => x._key === 'about-words').heading === 'Chris' && !('body' in d) && !('heroImage' in d) && !!d.layoutSpec, JSON.stringify(Object.keys(d)))
     check(`${name}: the published page is as it was`, await p.evaluate(() => 'body' in window.__docs.pg2 && !window.__docs.pg2.sections))
@@ -1589,14 +1590,23 @@ for (const size of SIZES) {
   const ptx = () => phone.evaluate(() => (window.__tx ?? []).length)
   const pdraft = () => phone.evaluate(() => window.__docs['drafts.cs1'] ?? null)
   const psecs = async () => ((await pdraft())?.sections ?? []).map((x) => x._key).join()
-  const cdp = await ctx.newCDPSession(phone)
-  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]})
+  /* a real finger is Chromium's alone here; elsewhere the page is told the same events (it cannot scroll by them) */
+  const cdp = engine === 'chromium' ? await ctx.newCDPSession(phone) : null
+  const told = (type, x, y) => phone.evaluate(([type, x, y]) => {
+    const name = {touchStart: 'pointerdown', touchMove: 'pointermove', touchEnd: 'pointerup'}[type]
+    if (type === 'touchStart') window.__finger = {el: document.elementFromPoint(x, y), x, y}
+    const f = window.__finger
+    if (type !== 'touchEnd') Object.assign(f, {x, y})
+    f.el.dispatchEvent(new PointerEvent(name, {bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: name === 'pointermove' ? -1 : 0, buttons: name === 'pointerup' ? 0 : 1, clientX: f.x, clientY: f.y}))
+  }, [type, x, y])
+  const touch = (type, x, y) => !cdp ? told(type, x, y) : cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]})
   const finger = async (from, to, steps = 10, spend = [2, 812]) => {
     await touch('touchStart', from[0], from[1])
     for (let i = 1; i <= steps; i++) await touch('touchMove', from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps)
     await touch('touchEnd')
     /* the first tap after a scripted gesture is taken as stopping a fling, and makes no click: spend it on nothing */
     await phone.waitForTimeout(100)
+    if (!cdp) return
     await phone.touchscreen.tap(...spend)
     await phone.waitForTimeout(100)
   }
@@ -1811,7 +1821,7 @@ for (const size of SIZES) {
   const home = () => phone.evaluate(() => window.__docs['drafts.hm']?.sections)
   const headline = phone.locator('[data-home-face="homeTopSection"] [data-line="heading"]')
   const ends = async () => { await phone.keyboard.press('Enter'); await psettle(150) }
-  await headline.tap(); await psettle(120); await phone.keyboard.press('Control+a'); await phone.keyboard.press('Backspace')
+  await headline.tap(); await psettle(120); await phone.keyboard.press('ControlOrMeta+a'); await phone.keyboard.press('Backspace')
   check('phone: an emptied headline still has its width', (await headline.boundingBox()).width > 150)
   await ends(); await headline.tap(); await psettle(120); await phone.keyboard.type('Typed again'); await ends()
   check('phone: an emptied headline can be typed again', (await home())?.[0].heading === 'Typed again', (await home())?.[0].heading)

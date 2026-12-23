@@ -1281,6 +1281,14 @@ const someDocs = () => ({
   bp1: {_id: 'bp1', _type: 'blogPost', title: 'Old Post', slug: {current: 'old-post'}, publishedAt: '2024-01-01T00:00:00Z', body: postBody},
 })
 
+/* Page settings lie over the page on a computer */
+for (const size of SIZES.filter((x) => !x.hasTouch)) {
+  const t = await mount(size, someDocs()), {p, name} = t
+  await t.plus('page'); await p.keyboard.type('Kept'); await p.mouse.click(200, 600); await t.wait(200)
+  check(`${name}: a press on the page puts Page settings away and keeps what was typed`, !(await t.settingsOpen()) && (await t.newDraft([]))?.title === 'Kept')
+  await t.ctx.close()
+}
+
 /* a plus in the list */
 for (const size of SIZES) {
   const t = await mount(size, someDocs())

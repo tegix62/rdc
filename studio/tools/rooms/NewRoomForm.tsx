@@ -7,7 +7,7 @@
 import {useEffect, useState} from 'react'
 import {COPY} from './ui/copy'
 import {RButton} from '../button'
-import {COLOR, FONT} from '../look'
+import {COLOR, FONT, LABEL} from '../look'
 
 type Api = <T = any>(path: string, init?: RequestInit & {json?: unknown}) => Promise<T>
 const N = COPY.newRoom
@@ -55,28 +55,27 @@ export function NewRoomForm({api, onCreated, onFail}: {api: Api; onCreated: (id:
     onCreated(made.id)
   }
 
-  const label = {fontFamily: FONT.head, fontSize: 15, fontWeight: 600, color: COLOR.ink} as const
   const hint = {fontFamily: FONT.body, fontSize: 14, color: COLOR.ink, margin: 0} as const
   const input = {boxSizing: 'border-box', width: '100%', minHeight: 44, padding: '8px 10px', border: '1px solid ' + COLOR.ink, borderRadius: 0, background: COLOR.white, color: COLOR.ink, fontFamily: FONT.body, fontSize: 16} as const
   return (
     <form data-new-room onSubmit={(e) => { e.preventDefault(); void make() }} style={{padding: 16, background: COLOR.white, display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 520, color: COLOR.ink}}>
       <div style={{display: 'flex', flexDirection: 'column', gap: 4}}>
         <label style={{display: 'flex', flexDirection: 'column', gap: 4}}>
-          <span style={label}>{N.company}</span>
+          <span style={LABEL}>{N.company}</span>
           <input aria-label={N.company} autoFocus value={company} autoCapitalize="off" autoCorrect="off" onChange={(e) => setCompany(e.currentTarget.value)} style={input} />
         </label>
         {!showAddress && !!s && <button type="button" data-rfocus data-room-slug aria-label={N.address} onClick={() => setEditing(true)} style={{...hint, alignSelf: 'flex-start', minHeight: 44, padding: 0, border: 0, background: 'none', textDecoration: 'underline', cursor: 'pointer', textAlign: 'left', overflowWrap: 'anywhere'}}>rumeaudesign.co/for/{s}</button>}
       </div>
       {showAddress && (
         <label style={{display: 'flex', flexDirection: 'column', gap: 4}}>
-          <span style={label}>{N.address}</span>
+          <span style={LABEL}>{N.address}</span>
           <input aria-label={N.address} value={s} autoCapitalize="off" autoCorrect="off" onChange={(e) => { setTouched(true); setEditing(true); setSlug(slugify(e.currentTarget.value)) }} style={input} />
           <span style={hint}>/for/{s}</span>
         </label>
       )}
       {taken && <p data-new-room-error role="alert" style={{...hint, color: COLOR.alert, fontWeight: 600}}>{N.taken}</p>}
       <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
-        <span style={label}>{N.kind}</span>
+        <span style={LABEL}>{N.kind}</span>
         <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
           {kits.map((k, i) => (
             <RButton key={k} edge={i === 0} data-kit aria-pressed={k === kit} onClick={() => setKit(k)} style={{minHeight: 44}}>{k}</RButton>

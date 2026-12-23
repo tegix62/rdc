@@ -16,6 +16,9 @@ export const FONT = {
   body: "'Gothic A1', system-ui, -apple-system, 'Segoe UI', sans-serif",
 } as const
 
+/** The name over a field or a choice, in both tools: ink, for navy is what can be pressed. */
+export const LABEL = {fontFamily: FONT.head, fontSize: 13, fontWeight: 600, lineHeight: '18px', color: COLOR.ink} as const
+
 /* the ones a style line names most */
 export const NAVY = COLOR.navy
 export const NAVY_DARK = COLOR.navyDark

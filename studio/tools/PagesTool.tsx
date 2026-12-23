@@ -322,12 +322,12 @@ function PagesTool() {
         grid={grid} onGrid={home ? undefined : pickGrid} gridOn={gridOn} free={free} setFree={setFree} beside={beside} setBeside={(b) => { setBeside(b); setHand('computer') }} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo} publish={publishButton} />
       {line}
       <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0, display: 'flex', overflow: 'hidden'}}>
-        <div data-computer-page onPointerDownCapture={() => setHand('computer')} style={{position: 'relative', flex: '1 1 0', minWidth: 0}}>
+        <div data-computer-page onPointerDownCapture={() => { setHand('computer'); setSettings(false) }} /* the settings lie over the page: a press on it puts them away */ style={{position: 'relative', flex: '1 1 0', minWidth: 0}}>
           {canvas('computer')}
           {doc && <div style={{position: 'absolute', right: 16, bottom: 16, zIndex: zoom ? 95 : 75}}><IconButton icon={zoom ? 'zoomIn' : 'zoomOut'} label={zoom ? 'Zoom in' : 'Zoom out'} onPress={() => setZoom(!zoom)} data-zoom="" /></div>}
         </div>
         {beside && doc && (
-          <div data-phone-shell data-phone-beside onPointerDownCapture={() => setHand('phone')} style={{position: 'relative', flex: `0 0 ${BESIDE_W}px`, boxSizing: 'border-box', borderLeft: '1px solid #002885', display: 'flex', flexDirection: 'column', overflow: 'hidden'}}>
+          <div data-phone-shell data-phone-beside onPointerDownCapture={() => { setHand('phone'); setSettings(false) }} style={{position: 'relative', flex: `0 0 ${BESIDE_W}px`, boxSizing: 'border-box', borderLeft: '1px solid #002885', display: 'flex', flexDirection: 'column', overflow: 'hidden'}}>
             <div style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>{canvas('phone')}</div>
             <PhoneTools picked={hand === 'phone' && (isPost ? phonePost.picked > 0 : live.length > 0)} slotRef={setSlot}>{null}</PhoneTools>
           </div>

@@ -32,7 +32,7 @@ export type Props = {
   inline?: (b: BlockSpec) => ReactNode
   /** the block's bar was clicked (not one of its buttons): the page it is on should be shown */
   onSelect?: (id: string) => void
-  /** wording, the page it starts, and Remove: behind Wording */
+  /** wording, and the page it starts: behind Wording */
   body: (b: BlockSpec) => ReactNode
   /** blocks kept in the order but not listed (nothing to show) */
   hidden?: Set<string>
@@ -92,11 +92,12 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
               {!tight && newPage}
               {!cover && (
                 <span data-row-controls style={{display: 'flex'}}>
-                  <RButton small variant="quiet" aria-label="Move up" disabled={!prevShown || prevShown.type === 'cover'} onClick={() => prevShown && move(b.id, blocks.indexOf(prevShown))}><Icon name="up" size={18} /></RButton>
-                  <RButton small variant="quiet" aria-label="Move down" disabled={!nextShown} onClick={() => nextShown && move(b.id, blocks.indexOf(nextShown))}><Icon name="down" size={18} /></RButton>
+                  <RButton small variant="quiet" aria-label="Move up" title="Move up" disabled={!prevShown || prevShown.type === 'cover'} onClick={() => prevShown && move(b.id, blocks.indexOf(prevShown))}><Icon name="up" size={18} /></RButton>
+                  <RButton small variant="quiet" aria-label="Move down" title="Move down" disabled={!nextShown} onClick={() => nextShown && move(b.id, blocks.indexOf(nextShown))}><Icon name="down" size={18} /></RButton>
                 </span>
               )}
-              <span data-row-controls style={{display: 'flex'}}><RButton small variant="quiet" data-open aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : b.id)}>{isOpen ? 'Close' : 'Wording'}</RButton></span>
+              <span data-row-controls style={{display: 'flex'}}><RButton small variant="quiet" data-open aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : b.id)}>{isOpen ? 'Close' : 'Wording'}</RButton>
+                {!cover && <RButton small variant="quiet" aria-label="Remove" title={`Remove ${BLOCK_NAME[b.type]}`} data-remove-block onClick={() => onRemove(b)}><Icon name="remove" size={18} /></RButton>}</span>
             </Flex>
             {inline?.(b) && <Box padding={3} data-inline style={{borderTop: '1px solid var(--card-border-color)'}}>{inline(b)}</Box>}
             {isOpen && (
@@ -104,7 +105,6 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
                 {tight && newPage}
                 <Stack gap={3}>
                   {body(b)}
-                  {!cover && <Flex><RButton small takesAway onClick={() => onRemove(b)}>Remove</RButton></Flex>}
                 </Stack>
               </Box>
             )}

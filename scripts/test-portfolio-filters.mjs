@@ -24,6 +24,8 @@ const page = await browser.newPage({viewport: {width: 1440, height: 900}})
 const failedRequests = []
 page.on('requestfailed', (r) => failedRequests.push(`${r.url()} - ${r.failure()?.errorText}`))
 const consoleErrors = []
+const asked = new Set()
+page.on('request', (r) => { if (r.resourceType() === 'image') asked.add(r.url()) })
 page.on('console', (m) => {
   if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 160))
 })
@@ -47,10 +49,15 @@ console.log(`\n${URL}\n`)
 console.log('dependencies')
 const deps = await page.evaluate(() => ({
   isotope: typeof window.Isotope,
-  imagesLoaded: typeof window.imagesLoaded,
 }))
 check('Isotope loaded', deps.isotope, 'function')
-check('imagesLoaded loaded', deps.imagesLoaded, 'function')
+
+/* A picture is downloaded once, when its tile comes near. A script that waited for every picture fetched each a second time
+   and far too early: 45 MB before anyone scrolled (December 2026). */
+const shown = await page.evaluate(() => [...document.images].flatMap((i) => (i.currentSrc ? [i.currentSrc] : [])))
+const srcs = await page.evaluate(() => [...document.querySelectorAll('#pf-grid .pf-item__img')].map((i) => i.src))
+const early = srcs.filter((u) => asked.has(u) && !shown.includes(u)).length
+check('no picture is downloaded that no tile is showing yet', early, 0, `${early} of ${srcs.length}, ${asked.size} downloaded in all`)
 
 console.log('\nmarkup')
 const markup = await page.evaluate(() => {

@@ -334,24 +334,22 @@ if (emptyFilters.length > 0) {
 {/*
   Self-hosted rather than pulled from cdnjs/unpkg at request time.
 
-  These were the only two avoidable third parties on the site - every visitor
-  to this page had their IP seen by two more companies just to load a layout
-  library. The files are the exact same builds (isotope-layout 3.0.6,
-  imagesloaded 5.0.0, both pulled from npm and diffed against the CDN's own
-  version string), copied into public/vendor rather than imported, because
-  they set globals (`Isotope`, `imagesLoaded`) that the script below already
-  expects - bundling them through Vite would mean rewriting that contract for
-  no behavioural gain.
+  It was an avoidable third party - every visitor to this page had their IP
+  seen by another company just to load a layout library. The file is the exact
+  same build (isotope-layout 3.0.6, pulled from npm and diffed against the
+  CDN's own version string), copied into public/vendor rather than imported,
+  because it sets a global (`Isotope`) that the script below already expects -
+  bundling it through Vite would mean rewriting that contract for no
+  behavioural gain.
 
-  is:inline on both: without it Astro tries to process the src as a module to
+  is:inline: without it Astro tries to process the src as a module to
   bundle, which fails outright for a plain public/ path - "references an
   asset in the public/ directory... add is:inline". A CDN URL never hit this
   path because it's not a local file for Astro to try to load. Missed it
-  testing the two files in a plain HTML harness instead of through the real
+  testing the file in a plain HTML harness instead of through the real
   Astro build, which is exactly the gap a local build check exists to close.
 */}
 <script src="/vendor/isotope-3.0.6.min.js" is:inline></script>
-<script src="/vendor/imagesloaded-5.0.0.min.js" is:inline></script>
 <script>
   import {startTypeCluster} from '../lib/typeCluster';
   import {MERCH_FILTER, TYPE_FILTER} from '../scripts/portfolio/constants';
@@ -363,7 +361,6 @@ if (emptyFilters.length > 0) {
     if (g?.hasAttribute('data-type-cluster')) startTypeCluster(g);
   }
   declare const Isotope: any;
-  declare const imagesLoaded: any;
 
   document.addEventListener('DOMContentLoaded', () => {
     const grid = document.querySelector<HTMLElement>('#pf-grid');
@@ -614,21 +611,6 @@ if (emptyFilters.length > 0) {
     grid.classList.remove('is-laying-out');
 
     /*
-      One relayout when every image has finished, not one per image.
-
-      This used to be `.on('progress', ...)`, which relaid the whole grid 68
-      times on a cold load - each one moving every tile. It was there to cope
-      with images whose height was unknown until they arrived, and that stopped
-      being true when Img started emitting width and height on every image: the
-      browser now reserves each tile's box from the markup, so Isotope's first
-      layout is already measuring the final heights.
-
-      The `always` pass stays as a safety net for anything whose intrinsic size
-      the CDN did not report.
-    */
-    imagesLoaded(grid).on('always', () => iso.layout());
-
-    /*
       EVERY PICTURE'S SHAPE, AVAILABLE TO CSS. The width and height attributes
       are each file's intrinsic shape; the merch view draws some pictures in
       their own proportions and needs that shape as a value it can use while
@@ -650,26 +632,27 @@ if (emptyFilters.length > 0) {
     }
 
     /*
-      AND A SAFETY NET FOR A GATHER'S LATE ARRIVALS. A gather reveals lazy
-      pictures that had never been on screen; if any of them still changes
-      size as it lands, one relayout per frame puts its neighbours right
-      instead of leaving them overlapped. With the shapes reserved above it
-      normally finds nothing to move.
+      A PICTURE THAT LANDS AT ANOTHER SIZE THAN ITS TILE WAS LAID OUT AT (one
+      that failed, or whose shape the CDN did not report): one relayout per
+      frame puts its neighbours right instead of leaving them overlapped. With
+      the shapes reserved above it normally finds nothing to move. Pictures
+      are heard as they arrive, never fetched for this: a library that waited
+      for all of them downloaded the whole portfolio before anyone scrolled.
     */
     let lateLayout = false;
-    grid.addEventListener(
-      'load',
-      (e) => {
-        const img = e.target as HTMLElement;
-        if (!(img instanceof HTMLImageElement) || !grid.classList.contains('has-focus') || lateLayout) return;
-        lateLayout = true;
-        requestAnimationFrame(() => {
-          lateLayout = false;
-          iso.layout();
-        });
-      },
-      true,
-    );
+    const landed = (e: Event) => {
+      const tile = (e.target as HTMLElement).closest?.<HTMLElement>('.pf-item');
+      if (!(e.target instanceof HTMLImageElement) || !tile || lateLayout) return;
+      const laid = iso.getItem(tile)?.size?.height;
+      if (!grid.classList.contains('has-focus') && Math.abs(tile.offsetHeight - (laid ?? 0)) < 1.5) return;
+      lateLayout = true;
+      requestAnimationFrame(() => {
+        lateLayout = false;
+        iso.layout();
+      });
+    };
+    grid.addEventListener('load', landed, true);
+    grid.addEventListener('error', landed, true);
 
     /*
       Re-layout when coming BACK to this page, which is the mobile bug where

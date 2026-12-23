@@ -12,8 +12,8 @@
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
 
-# The two vendor scripts (isotope, imagesloaded) are not content-hashed, but
-# their version is IN the filename (isotope-3.0.6.min.js) - the same safety
+# The vendor script (isotope) is not content-hashed, but
+# its version is IN the filename (isotope-3.0.6.min.js) - the same safety
 # property as a content hash, as long as an upgrade always means a new
 # filename, which it does here since there is only ever one committed copy.
 /vendor/*

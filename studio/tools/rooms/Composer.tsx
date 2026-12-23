@@ -45,6 +45,7 @@ import {COPY} from './ui/copy'
 import {RButton} from './ui/RButton'
 import {FONT} from '../look'
 import {Preview, type HandEdit} from './Preview'
+import type {WordsAt} from './previewWords'
 import {HandEditor, blockLabel} from './HandEditor'
 import {BlockWording, NoteFields, Typed} from './BlockWording'
 import {ALWAYS, BLOCK_NAME, isEmpty, newBlock, summary, withSketchesBlock} from './blocksUi'
@@ -113,6 +114,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const [upd, setUpd] = useState<UpdateRow | null>(null)
   const [view, setView] = useState<View | null>(null)
   const [d, setD] = useState<Fields | null>(null)
+  /** words as they are being typed on the preview: the panel shows them too */
+  const [typedNow, setTypedNow] = useState<{at: WordsAt; value: string} | null>(null)
   const dRef = useRef<Fields | null>(null)
   const [tpl, setTpl] = useState<string | null>(null)
   const [saved, setSaved] = useState<Record<string, string[]>>({})
@@ -317,13 +320,27 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     } catch (e) { onFail(e) }
   }
 
+  /* typing on the preview: one change, through commit, when it stops (Undo, saving and Send changes as for the panel) */
+  const stored = (at: WordsAt, f: Fields = dRef.current!): string => {
+    if (at === 'words' || at === 'next') return f[at]
+    const [, id, key] = at.split(':')
+    return f.blocks.find((b) => b.id === id)?.[key as 'heading' | 'text'] ?? ''
+  }
+  const shown = (at: WordsAt) => (typedNow?.at === at ? typedNow.value : stored(at, d))
+  const typedOnPage = (at: WordsAt, value: string) => {
+    if (value === stored(at)) return
+    if (at === 'words' || at === 'next') return void commit({[at]: value})
+    const [, id, key] = at.split(':')
+    void commit({blocks: dRef.current!.blocks.map((b) => (b.id === id ? {...b, [key]: value} : b))})
+  }
+
   /** Each block's own editor, right under its row: what you drop or type here is what the page shows. */
   const inline = (b: BlockSpec): ReactNode => {
     switch (b.type) {
       case 'words':
-        return <Typed label="Your words" hideLabel multiline rows={6} value={d.words} onCommit={(v) => commit({words: v})} placeholder="What this update is, in your words. A blank line starts a new paragraph." />
+        return <Typed label="Your words" hideLabel multiline rows={6} value={shown('words')} onCommit={(v) => commit({words: v})} placeholder="What this update is, in your words. A blank line starts a new paragraph." />
       case 'next':
-        return <Typed label="What happens next" hideLabel multiline value={d.next} onCommit={(v) => commit({next: v})} placeholder="What happens next, in your words." />
+        return <Typed label="What happens next" hideLabel multiline value={shown('next')} onCommit={(v) => commit({next: v})} placeholder="What happens next, in your words." />
       case 'video':
         return (
           <LoomField url={loom?.url ?? null} onFail={onFail}
@@ -386,7 +403,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Stack>
         )
       case 'note':
-        return <NoteFields block={b} onChange={(patch) => setBlock(b.id, patch)} />
+        return <NoteFields block={{...b, heading: shown(`note:${b.id}:heading`), text: shown(`note:${b.id}:text`)}} onChange={(patch) => setBlock(b.id, patch)} />
       case 'quote':
         return (
           <Select aria-label="Quote from the client" value={String(upd.quote_note_id ?? '')} onChange={(e) => patchRow({quote_note_id: e.currentTarget.value ? Number(e.currentTarget.value) : null})}>
@@ -694,7 +711,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             setImageFiles({files, rect: imageRect.current, before: sketches.length})
           }} />
         <Box padding={2}>
-        <Preview phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} lattice={lattice} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onAddAfter={(i) => addPage(i)} />
+        <Preview words={{source: stored, type: (at, value) => setTypedNow(value === null ? null : {at, value}), done: typedOnPage}} phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} lattice={lattice} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onAddAfter={(i) => addPage(i)} />
         </Box>
         {phone && phoneSel && selSpec && selAt >= 0 && (
           <PhoneBlockBar stickyBottom={narrow ? 72 : 0} name={blockLabel(selSpec)} canMove={selSpec.type !== 'cover'} canUp={phoneIds.slice(0, selAt).some((id) => blocks.find((b) => b.id === id)?.type !== 'cover')} canDown={selAt < phoneIds.length - 1}

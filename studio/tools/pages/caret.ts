@@ -4,9 +4,10 @@ export const tappedAt = (x: number, y: number): void => { at = {x, y} }
 export function caretToTap(el: HTMLElement): void {
   const p = at
   at = null
-  const r = p && (document as any).caretRangeFromPoint?.(p.x, p.y)
+  const doc = el.ownerDocument
+  const r = p && (doc as any).caretRangeFromPoint?.(p.x, p.y)
   if (!r || !el.contains(r.startContainer)) return
-  const sel = window.getSelection()
+  const sel = doc.getSelection()
   sel?.removeAllRanges()
   sel?.addRange(r)
 }

@@ -1,0 +1,222 @@
+/*
+  WORDS TYPED ON A ROOM'S PREVIEW, the way Pages does it (pages/TypeWords.tsx is the typing). Only what Chris wrote in
+  this update can be typed: Your words (on their page or on the cover), a note's heading and text, the next steps. The
+  client's words, labels, counts and dates give no sign of it. Everything here is done to the preview's own document in
+  the Studio; the client's drawing code (deck/render.ts) is not told anything. The words are stored as plain strings, and
+  what is typed replaces only the paragraphs the piece shows.
+*/
+import {useCallback, useRef, useState} from 'react'
+import {createPortal, flushSync} from 'react-dom'
+import {TypeWords, caretLine} from '../pages/TypeWords'
+import {tappedAt} from '../pages/caret'
+import {useKeepTyping} from '../pages/useKeepTyping'
+import {plainBody, plainText} from '../../../src/lib/builder/words'
+import {noteParts, wordParts} from '../../../src/lib/rooms/deck/compose'
+import {wordsOnCover} from '../../../src/lib/rooms/deck/blocks'
+import type {Ctx} from '../../../src/lib/rooms/deck/render'
+import type {Page} from '../../../src/lib/rooms/deck/types'
+import {isNarrow} from './narrow'
+
+export type WordsAt = 'words' | 'next' | `note:${string}:heading` | `note:${string}:text`
+export type PreviewWords = {
+  /** the string as it is stored */
+  source: (at: WordsAt) => string
+  /** while typing: what the panel shows too; null when the typing stops */
+  type: (at: WordsAt, value: string | null) => void
+  /** the typing has stopped with other words: one change */
+  done: (at: WordsAt, value: string) => void
+}
+
+/** One element of the preview that shows words Chris wrote: `from`, `to` say which of the drawn paragraphs (`parts`) it holds. */
+type Target = {el: HTMLElement; at: WordsAt; parts?: string[]; from?: number; to?: number; line?: boolean}
+type Doc = Document & {__words?: Target[]; __ended?: boolean}
+
+const all = <T extends Element = HTMLElement>(el: ParentNode, q: string) => [...el.querySelectorAll<T>(q)]
+/** The element holding just these paragraphs; where other things stand beside them, a box of their own. */
+function holding(ps: HTMLElement[]): HTMLElement | null {
+  const up = ps[0]?.parentElement
+  if (!up || up.children.length === ps.length) return up ?? null
+  const box = up.ownerDocument.createElement('div')
+  up.insertBefore(box, ps[0])
+  box.append(...ps)
+  return box
+}
+
+function marked(doc: Doc, targets: (Target | null | false)[]) {
+  doc.__words = targets.filter((t): t is Target => !!t && !!t.el)
+  for (const t of doc.__words) t.el.setAttribute('data-words-at', t.at)
+  // a link or a button in the preview is for the client, not for pressing here
+  if (!(doc as any).__held) {
+    ;(doc as any).__held = true
+    doc.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest?.('a, button')) e.preventDefault() }, true)
+    doc.addEventListener('submit', (e) => e.preventDefault(), true)
+  }
+}
+
+/** The computer's pages, as drawn: each piece is found by its place in the page's own list. */
+export function markPageWords(doc: Document, pages: Page[], ctx: Ctx): void {
+  const found: (Target | null | false)[] = []
+  for (const p of pages) {
+    const sec = doc.querySelector<HTMLElement>(`section.fr[data-key="${CSS.escape(p.key)}"]`)
+    const u = ctx.updates.find((x) => x.number === p.update)
+    if (!sec || !u) continue
+    // inert keeps a client's page from being pressed; here it would also keep the cursor out of the words
+    sec.removeAttribute('inert')
+    if (p.type === 'cover') {
+      const el = sec.querySelector<HTMLElement>(':scope > [data-piece="cover-words"]')
+      if (el && p.cover!.words && u.words.length) found.push({el, at: 'words'})
+      continue
+    }
+    const drawn = all(sec, ':scope > .pz')
+    p.lay.forEach((l, i) => {
+      const piece = drawn[i]
+      if (!piece) return
+      const [from, to] = l.para ?? [0, 0]
+      if (l.kind === 'words') found.push({el: piece.querySelector<HTMLElement>(':scope > .t')!, at: 'words', parts: wordParts(u), from, to})
+      if (l.kind === 'next') found.push({el: piece.querySelector<HTMLElement>('.panel > p')!, at: 'next', line: true})
+      if (l.kind === 'note') {
+        const b = u.blocks?.find((x) => x.id === l.block)
+        if (!b) return
+        found.push({el: piece.querySelector<HTMLElement>(':scope > h2')!, at: `note:${b.id}:heading`, line: true})
+        found.push({el: piece.querySelector<HTMLElement>(':scope > .t')!, at: `note:${b.id}:text`, parts: noteParts(b), from, to})
+      }
+    })
+  }
+  marked(doc as Doc, found)
+}
+
+/** The phone page, whose blocks carry their ids in the Studio (Ctx.tagBlocks). */
+export function markPhoneWords(doc: Document, ctx: Ctx): void {
+  const u = ctx.updates[ctx.updates.length - 1]
+  const found: (Target | null | false)[] = []
+  for (const w of all(doc, '[data-bid]')) {
+    const b = u?.blocks?.find((x) => x.id === w.dataset.bid)
+    const at = (q: string, field: WordsAt, line?: boolean) => { const el = w.querySelector<HTMLElement>(q); if (el) found.push({el, at: field, line}) }
+    const ps = (q: string, field: WordsAt) => { const el = holding(all(w, q)); if (el) found.push({el, at: field}) }
+    if (b?.type === 'words') ps(':scope > .c6 > p', 'words')
+    if (b?.type === 'next') at('.pnext > p', 'next', true)
+    if (b?.type === 'note') { at('.ph2', `note:${b.id}:heading`, true); ps(':scope > .c6 > p', `note:${b.id}:text`) }
+    if (b?.type === 'cover' && u!.words.length && wordsOnCover(u!.blocks!)) ps('.pcover > div:last-child > p', 'words')
+  }
+  marked(doc as Doc, found)
+}
+
+/** His words under this point of the preview, if any: what stands there yields to the typing. */
+export const wordsAt = (doc: Document, x: number, y: number) =>
+  (doc as Doc).__words?.find((w) => { const r = w.el.getBoundingClientRect(); return r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom })
+
+/** Where the piece's paragraphs begin and end in the stored string. */
+function sliceOf(source: string, t: Target): [number, number] | null {
+  if (!t.parts || (t.from === 0 && t.to! >= t.parts.length)) return [0, source.length]
+  let pos = 0, start = -1, end = 0
+  t.parts.forEach((part, i) => {
+    const at = source.indexOf(part, pos)
+    if (at < 0) return
+    pos = at + part.length
+    if (i === t.from) start = at
+    if (i < t.to!) end = pos
+  })
+  return start < 0 || end < start ? null : [start, end]
+}
+const putSlice = (before: string, after: string, typed: string) => (typed ? before + typed + after : [before.trimEnd(), after.trimStart()].filter(Boolean).join('\n\n'))
+
+/** The nearest ground behind an element, so words that outgrow their piece stay readable over what is under it. */
+function groundOf(el: HTMLElement): string {
+  for (let x: HTMLElement | null = el; x; x = x.parentElement) {
+    const c = x.ownerDocument.defaultView!.getComputedStyle(x).backgroundColor
+    if (c !== 'transparent' && c !== 'rgba(0, 0, 0, 0)') return c
+  }
+  return '#fff'
+}
+const dark = (rgb: string) => { const [r, g, b] = (rgb.match(/\d+/g) ?? ['255', '255', '255']).map(Number); return r * 0.3 + g * 0.6 + b * 0.1 < 128 }
+
+function scrollerOf(el: HTMLElement | null): HTMLElement {
+  for (let x = el?.parentElement ?? null; x; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowY) && x.scrollHeight > x.clientHeight) return x
+  return (document.scrollingElement ?? document.documentElement) as HTMLElement
+}
+
+type Typing = {at: WordsAt; line?: boolean; text: string; before: string; after: string; host: HTMLElement; ground: string; moved: string[]; n: number}
+
+/**
+ * The typing in one preview frame. `hold` is true while words are typed: the frame must not be drawn again then, or the
+ * cursor would be lost; `drawn` changes when it stops, which draws it afresh.
+ */
+export function useTypeOnPreview(words: PreviewWords | undefined, frame: {current: HTMLIFrameElement | null}, hold?: {current: boolean}) {
+  const [typing, setTyping] = useState<Typing | null>(null)
+  const [drawn, setDrawn] = useState(0)
+  const n = useRef(0)
+  const scroller = useRef<HTMLElement | null>(null)
+  const api = useRef(words)
+  api.current = words
+  const after = useRef<(() => void) | undefined>(undefined)
+
+  /** A click or a tap: types there if the words under it are his. Gives back true if it did; `then` runs when the typing stops. */
+  const start = useCallback((x: number, y: number, then?: () => void): boolean => {
+    const doc = frame.current?.contentDocument as Doc | null | undefined
+    if (!doc || !api.current || hold?.current) return false
+    const t = wordsAt(doc, x, y)
+    if (!t) return false
+    const source = api.current.source(t.at)
+    const slice = sliceOf(source, t)
+    if (!slice) return false
+    if (hold) hold.current = true
+    after.current = then
+    const moved = all(t.el, ':scope > p').map((p) => p.style.translate) // the lines stay on the baselines they stood on
+    const host = doc.createElement('div')
+    host.style.display = 'contents'
+    const ground = groundOf(t.el)
+    t.el.textContent = ''
+    t.el.append(host)
+    // words that grow past the page are seen while they are typed; the pages are dealt again when the typing stops
+    for (let up: HTMLElement | null = t.el; up && !up.matches('.room-deck, .room'); up = up.parentElement) up.style.overflow = 'visible'
+    const overlay = doc.querySelector<HTMLElement>('[data-hand-ov]')
+    if (overlay) overlay.style.display = 'none'
+    doc.querySelectorAll('[data-grip]').forEach((g) => g.remove())
+    tappedAt(x, y)
+    scroller.current = scrollerOf(frame.current)
+    // at once, inside the tap: a phone only brings its keyboard up for that
+    flushSync(() => setTyping({at: t.at, line: t.line, text: source.slice(...slice), before: source.slice(0, slice[0]), after: source.slice(slice[1]), host, ground, moved, n: ++n.current}))
+    all(host, '[data-para]').forEach((p, i) => { p.style.translate = moved[i] ?? moved[moved.length - 1] ?? '' })
+    return true
+  }, [frame, hold])
+
+  const stop = () => {
+    if (hold) hold.current = false
+    if (typing) api.current?.type(typing.at, null)
+    setTyping(null)
+    setDrawn((d) => d + 1)
+    after.current?.()
+  }
+  /** the frame grows with the words, so it never scrolls inside itself */
+  const grow = (el: HTMLElement) => {
+    const f = frame.current
+    if (!f) return
+    const need = Math.ceil(el.getBoundingClientRect().bottom + 8)
+    if (need > f.clientHeight) f.style.height = `${need}px`
+  }
+
+  const kbPad = useKeepTyping(!!typing && isNarrow(), scroller, () => {
+    const line = caretLine(frame.current?.contentDocument ?? undefined)
+    if (!line) return null
+    return {getBoundingClientRect: () => { const r = line.getBoundingClientRect(), top = frame.current!.getBoundingClientRect().top; return {top: r.top + top, bottom: r.bottom + top} }} as HTMLElement
+  }, [typing?.n])
+
+  const editor = typing && createPortal(
+    <TypeWords key={typing.n} plain line={typing.line} body={plainBody(typing.text)} at={`p${plainBody(typing.text).length - 1}`}
+      look={{position: 'relative', zIndex: 6, minHeight: '1em', background: typing.ground, outline: `1.5px solid ${dark(typing.ground) ? '#c3cde8' : '#002885'}`}}
+      onType={(body) => {
+        api.current?.type(typing.at, putSlice(typing.before, typing.after, plainText(body)))
+        const box = typing.host.firstElementChild as HTMLElement | null
+        if (box) grow(box)
+      }}
+      onDone={(body) => api.current?.done(typing.at, putSlice(typing.before, typing.after, plainText(body)))}
+      onStop={stop} />,
+    typing.host)
+
+  return {start, editor, drawn, kbPad}
+}
+
+/** The look of what can be typed in: the cursor says so, nothing is drawn until it is. */
+export const WORDS_CSS = `[data-words-at]{cursor:text}
+.hand-ov .hb.wd{cursor:text}.hand-ov .hb.wd:hover{background:none}.hand-ov .hb.wd:hover:not(.ov):not(.sel) .nm{opacity:0}
+[data-typing],[data-typing] *{-webkit-user-select:text!important;user-select:text!important;cursor:text!important;pointer-events:auto!important}`

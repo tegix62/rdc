@@ -61,7 +61,7 @@ Where it stands:
 
 | | Pages, case studies | Blog posts | Rooms |
 |---|---|---|---|
-| Typing on the page, the box round words, Bold, Italic, Link | `TypeWords.tsx`, `words.ts` | the same | its own panels |
+| Typing on the page, the box round words, Bold, Italic, Link | `TypeWords.tsx`, `words.ts` | the same | the same typing, on the preview (`previewWords.tsx`), without Bold, Italic, Link: the words are stored plain. A question is still typed only when it is added |
 | Dragging: Steps, and what a piece lands on makes room | `feel.ts`, `builder/loose.ts` | the same, through `builder/postMove.ts` | its own (`Preview.tsx`) |
 | Buttons | `PhoneChrome.tsx` (no box, icons) | the same | one of its own, `rooms/ui/RButton.tsx` (boxed); none of Sanity's are left |
 | Icons | `studio/tools/icons.tsx` | the same | the same |

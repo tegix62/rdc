@@ -20,11 +20,13 @@ const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w
 type Phase = 'preflight' | 'running' | 'paused' | 'done'
 type Verified = {inRoom: number; originals: number; numbers: number[]; checked: boolean}
 
-export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, resume, removed = 0, onDone, onClose}: {
+export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, resume, removed = 0, onOver, onDone, onClose}: {
   env: Env; roomId: number; phaseId: number; updateId?: number; disclaimer: string
   files: File[]; resume?: QueueRecord
   /** Goes up when sketches are removed: a finished count is then wrong, so it goes. */
   removed?: number
+  /** nothing is uploading any more, and nothing can be tried again: more files may take its place */
+  onOver?: (over: boolean) => void
   onDone: (added: {id: number; number: number}[]) => Promise<unknown>; onClose: () => void
 }) {
   const [phase, setPhase] = useState<Phase>(resume ? 'running' : 'preflight')
@@ -167,6 +169,7 @@ export function UploadPanel({env, roomId, phaseId, updateId, disclaimer, files, 
   const originals = rows.filter((r) => r.originalSaved).length
   const failed = rows.filter((r) => r.state === 'failed')
   const over = phase === 'done' && !failed.length // never while something is uploading or can be tried again
+  useEffect(() => onOver?.(over), [over]) // eslint-disable-line react-hooks/exhaustive-deps
   const closeIt = useRef(onClose)
   closeIt.current = onClose
   const seenRemoved = useRef(removed)

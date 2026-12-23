@@ -45,5 +45,5 @@ export function placeRows(rows: RowBox[], layout: Layout, width: number, only?: 
   })
 }
 
-/** Does this saved layout have any piece loose on it? A page with none is rows only again. */
-export const hasLoose = (layout: Layout | null | undefined): boolean => !!layout && layout.boxes.some((b) => isLooseId(b.id))
+/** Does this saved layout have any piece loose on it, or was one dragged? A page with none is rows only again. */
+export const hasLoose = (layout: Layout | null | undefined): boolean => !!layout && layout.boxes.some((b) => isLooseId(b.id) || b.exact)

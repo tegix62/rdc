@@ -72,6 +72,9 @@ export function itemAspect(it: any): number | null {
 export const plainText = (body: unknown): string =>
   (Array.isArray(body) ? body : []).map((b: any) => (Array.isArray(b?.children) ? b.children.map((c: any) => (typeof c?.text === 'string' ? c.text : '')).join('') : '')).join('\n')
 
+/* How wide a word is, in type sizes, a little over what Gothic A1 and Arial take. */
+const letters = (w: string): number => [...w].reduce((n, c) => n + (/[MWmw@%\u2014]/.test(c) ? 0.98 : /[A-Z&#]/.test(c) ? 0.76 : /[ijltfrI.,:;'|!()\[\]\/-]/.test(c) ? 0.4 : c > '\u2e7f' ? 1.05 : 0.6), 0)
+
 /* How tall words are in a column of this width: a greedy wrap at half the type size per letter, and `gap` between paragraphs. */
 export function textHeight(text: string, width: number, gap = PARA_GAP, px = TEXT_PX, lh = TEXT_LH): number {
   const per = Math.max(2, Math.floor(width / (px * 0.5)))
@@ -80,7 +83,10 @@ export function textHeight(text: string, width: number, gap = PARA_GAP, px = TEX
     let cur = 0
     let l = 1
     for (const w of para.split(' ')) {
-      if (cur === 0) cur = w.length
+      /* a word longer than the line goes on over the next ones, as the browser breaks it. With no spaces or short words to
+         even it out its letters are counted one by one, on the wide side: a line too many is air, one too few covers what is below. */
+      if (w.length > per) { const long = letters(w) * 2, whole = Math.ceil(long / Math.max(1, per - 2)), n = whole + (/[-\/?]/.test(w) ? Math.ceil(whole / 5) : 0) /* an address breaks early, at a dash or a slash */; l += (cur ? 1 : 0) + n - 1; cur = Math.max(0, Math.ceil(long) - (whole - 1) * (per - 2)) }
+      else if (cur === 0) cur = w.length
       else if (cur + 1 + w.length <= per) cur += 1 + w.length
       else { l++; cur = w.length }
     }

@@ -7,6 +7,7 @@
   bands; 2 the pieces; 6 the pick outline; 20 the Add to the row strips; 55 a drop outline; 60 a piece being dragged;
   70 the chooser and the bar. How a drag feels is in feel.ts. Nothing here writes: every change goes out through `api`.
 */
+import {FAINT} from '../buttonStyle'
 import {useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
 import type {CSSProperties, ReactNode} from 'react'
@@ -15,9 +16,9 @@ import {pageRows, PARA_GAP, PARA_GAP_PHONE, ROW_GAP, ROW_TEXT_TOP, TEXT_MAX, TOP
 import {pageRowsPhone, PHONE_GAP, PHONE_MARGIN, PHONE_TOP} from '../../../src/lib/builder/phoneRows'
 import {placeRows} from '../../../src/lib/builder/place'
 import {SQUARE, lineAt, lineShifts, squareAt} from '../../../src/lib/layout/tops'
-import {canJoin, moveLoose} from '../../../src/lib/builder/loose'
+import {canJoin, letGo, moveLoose} from '../../../src/lib/builder/loose'
 import {rowsToLayout} from '../../../src/lib/builder/toLayout'
-import {LATTICE_OF} from './gridLines'
+import {LATTICE_OF, gridOf} from './gridLines'
 import {LATTICES} from '../../../src/lib/layout/lattices'
 import type {Layout} from '../../../src/lib/layout/types'
 import {boxOf} from '../../../src/lib/builder/shuffle'
@@ -29,6 +30,8 @@ import type {Run} from '../../../src/lib/builder/words'
 import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
 import {Chooser} from './Chooser'
 import {useKeepTyping} from './useKeepTyping'
+import {edgeScroll} from './edgeScroll'
+import {useHold, type Press} from './hold'
 import {Plus} from './Plus'
 import {Pictures} from './Pictures'
 import {useDeleteKey} from './useDeleteKey'
@@ -99,7 +102,7 @@ const paragraphs = (body: any): Para[] =>
 export interface CanvasApi {
   /** Places it, and gives back the new section. */
   onPlace: (at: number, kind: string) => any
-  onAddToRow: (rowKey: string, end: 'start' | 'end') => void
+  onAddToRow: (rowKey: string, end: 'start' | 'end', kind: 'image' | 'text') => any
   onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel' | 'wide', value: boolean | string) => void
   onRemove: (rowKey: string, itemKey: string | null) => void
   /** Delete or Backspace: every picked piece goes, in one change. */
@@ -128,10 +131,10 @@ export interface CanvasApi {
   /** Opens the form in Structure at a paragraph of words (no paragraph: at the box). `itemKey` is the text item in a row, null for a text section. */
   onEditWords: (rowKey: string, itemKey: string | null, paraKey: string | null) => void
   onZoomIn: (y: number, scroller: HTMLElement | null) => void
-  /** A loose piece dropped: the page's layout with it there. */
-  onMoveLoose?: (next: Layout) => void
-  /** A loose piece dropped on a row with room: it joins it. */
-  onJoin?: (key: string, toRow: string, index: number) => void
+  /** A piece dropped somewhere: the page's layout with it there, and its sections (a picture out of a row has become one). */
+  onMoveLoose?: (next: Layout, sections: any[], key: string) => void
+  /** A piece dropped on a row with room: it joins it. */
+  onJoin?: (key: string, toRow: string, index: number, lift: Lift) => void
 }
 
 export interface CanvasProps {
@@ -164,7 +167,9 @@ export interface CanvasProps {
 }
 
 type Target = {at: number; x: number; y: number; w: number; h: number}
-type Drag = {kind: 'row' | 'item' | 'loose'; rowKey: string; itemKey: string; sx: number; sy: number; dx: number; dy: number; moved: boolean; drop: Drop | null; hold?: Hold<Laid>; start?: Spot; base?: Layout; scroll?: number; hand?: boolean; /** holds the pointer to the piece */ catch?: () => void}
+/* a piece picked up: the page with it in a box of its own (loose.ts, letGo) */
+export type Lift = {sections: any[]; layout: Layout; key: string}
+type Drag = {/** made once it moves */ lift?: Lift; /** the whole row, by the bar beside it */ whole?: boolean; kind: 'row' | 'item' | 'loose'; rowKey: string; itemKey: string; sx: number; sy: number; dx: number; dy: number; moved: boolean; drop: Drop | null; hold?: Hold<Laid>; start?: Spot; base?: Layout; scroll?: number; hand?: boolean; /** picked up by a finger held on it */ held?: boolean; /** holds the pointer to the piece */ catch?: () => void}
 /* a loose piece at a spot, and the layout that puts it there */
 type Laid = Spot & {lay: Layout}
 type Drop = {kind: 'row'; rowKey: string; index: number} | {kind: 'new'; at: number}
@@ -194,17 +199,20 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const [editing, setEditing] = useState<{rowKey: string; itemKey: string; para: string} | null>(null)
   /* what is being typed, not saved yet: the box grows with it and the page below moves down */
   const [typedBody, setTypedBody] = useState<{rowKey: string; itemKey: string | null; body: any[]} | null>(null)
-  const sections = useMemo(() => (typedBody ? setBody(saved, typedBody.rowKey, typedBody.itemKey, typedBody.body) : saved), [saved, typedBody])
+  const [hover, setHover] = useState<Target | null>(null)
+  const [asking, setAsking] = useState<Target | null>(null)
+  const [rowAsk, setRowAsk] = useState<{rowKey: string; end: 'start' | 'end'; x: number; y: number} | null>(null) // the plus beside a row: a picture or words
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const dragRef = useRef<Drag | null>(null)
+  const [dropped, setDropped] = useState<{from: Layout | null; to: Layout; was: any[]; sections: any[]} | null>(null) // a drop not yet back from the document: shown at once, so nothing jumps
+  useEffect(() => setDropped(null), [layout, saved]) // it is back (or something else is, by Undo)
+  useEffect(() => { if (!dropped) return; const t = setTimeout(() => setDropped(null), 3000); return () => clearTimeout(t) }, [dropped])
+  const inHand = drag?.lift?.sections ?? (dropped && dropped.from === layout && dropped.was === saved ? dropped.sections : saved)
+  const sections = useMemo(() => (typedBody ? setBody(inHand, typedBody.rowKey, typedBody.itemKey, typedBody.body) : inHand), [inHand, typedBody])
   /* Home's own pieces: how tall each is drawn, and the line of one being typed */
   const [tall, setTall] = useState<Record<string, number>>({})
   const [line, setLine] = useState<{rowKey: string; name: string} | null>(null)
   const sized = useMemo(() => (sections.some((s: any) => isHomeBlock(s._type)) ? sections.map((s: any) => (isHomeBlock(s._type) ? {...s, tall: tall[s._key]} : s)) : sections), [sections, tall])
-  const [hover, setHover] = useState<Target | null>(null)
-  const [asking, setAsking] = useState<Target | null>(null)
-  const [drag, setDrag] = useState<Drag | null>(null)
-  const dragRef = useRef<Drag | null>(null)
-  const [dropped, setDropped] = useState<{from: Layout | null; to: Layout} | null>(null) // a drop not yet back from the document: shown at once, so nothing jumps
-  useEffect(() => { if (!dropped) return; const t = setTimeout(() => setDropped(null), 3000); return () => clearTimeout(t) }, [dropped])
   const stripLeft = useRef<Record<string, number>>({}) // how far each strip is scrolled sideways
   const tap = useRef<{key: string; x: number; y: number; moved: boolean} | null>(null) // a finger down on a piece that is not picked
   const lastTap = useRef<{key: string; t: number} | null>(null)
@@ -234,11 +242,11 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     ;(document as any).fonts?.ready?.then(read)
   }, [])
   /* from a text section's top to its first line of body text; null for everything else, whose top edge is what lands on a line */
-  const wordsFirst = (r: {kind: string; key: string}) => (r.kind === 'text' ? (secOfKey(sections, r.key)?.heading ? TEXT_HEAD : 0) + Math.round(baseOff) : null)
-  const standing = (r: {kind: string; key: string; type: string; y: number}) => ({y: r.y, first: wordsFirst(r), under: isLine(r.type) && r.type !== 'contactFormSection'})
+  const wordsFirst = (r: {kind: string; key: string}, all: any[] = sections) => (r.kind === 'text' ? (secOfKey(all, r.key)?.heading ? TEXT_HEAD : 0) + Math.round(baseOff) : null)
+  const standing = (r: {kind: string; key: string; type: string; y: number}, all: any[] = sections) => ({y: r.y, first: wordsFirst(r, all), under: isLine(r.type) && r.type !== 'contactFormSection'})
   const clips = useClips()
   const raw = useRef<{for: unknown[]; by: Map<string, RowBox[]>}>({for: [], by: new Map()}) // the rows before they are placed, by the widths they were made for: a drag asks many times
-  const rowsOn = (layout: Layout | null) => {
+  const rowsOn = (layout: Layout | null, sized: any[]) => {
     /* a page with no layout: rows one below the next, each on its columns of Six, as the site draws them (SectionsOrLayout) */
     const lay = layout ?? rowsToLayout(sized, 'six')
     const only = layout ? undefined : () => true
@@ -251,11 +259,11 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     raw.current.by.set(widths, made)
     const placed = placeRows(made, lay, width, only)
     /* every piece starts on a line, as the site nudges it (tops.ts); `nudge` is how far, for a drop to be read back */
-    const by = lineShifts(placed.map(standing), layout?.latticeId === 'mobile')
+    const by = lineShifts(placed.map((r) => standing(r, sized)), layout?.latticeId === 'mobile')
     return placed.map((r, i) => { const n = Math.round(by[i]); return {...r, y: r.y + n, nudge: n, box: r.box && {...r.box, y: r.box.y + n}} })
   }
   const shown = drag?.hold?.now.lay ?? (dropped && dropped.from === layout ? dropped.to : layout)
-  const rows = useMemo(() => (phoneView ? pageRowsPhone(sized, width, PHONE_H) : rowsOn(shown)), [sized, width, viewport.height, shown, phoneView, baseOff, clips])
+  const rows = useMemo(() => (phoneView ? pageRowsPhone(sized, width, PHONE_H) : rowsOn(shown, sized)), [sized, width, viewport.height, shown, phoneView, baseOff, clips])
   const lastEnd = rows.reduce((m, r) => Math.max(m, r.y + r.h), 0)
   const pageH = onPhone ? lastEnd + 96 + END_BAR : Math.max(viewport.height, lastEnd) + 320
   const scale = onPhone ? (phoneView || zoomedIn ? 1 : Math.min(1, area.w / WIDE_W)) : Math.min(1, beside ? (area.w - 48) / width : 1, zoomOut ? (area.h - 48) / pageH : 1)
@@ -265,13 +273,13 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const hasForm = sections.some((s: any) => s?._type === 'contactFormSection')
   /* the lines: through the first line of the first text, or under the first piece's top edge (both the same, computers); in Phone view through the words alone */
   const firstText = rows.find((r) => r.kind === 'text')
-  const firstBase = phoneView ? (firstText ? firstText.y + wordsFirst(firstText)! : TOP + baseOff) : rows.length ? lineAt(rows.map(standing)) : TOP + baseOff
+  const firstBase = phoneView ? (firstText ? firstText.y + wordsFirst(firstText)! : TOP + baseOff) : rows.length ? lineAt(rows.map((r) => standing(r))) : TOP + baseOff
   const phase = baselinePhase(firstBase)
   /* Gerstner is squares, on a computer's page; a phone keeps to one column on the lines */
   const squares = grid === 'gerstner' && !phoneView
   const baseBlue = squares ? '#e6ecfa' : BASE_BLUE // the squares are what is read; the text lines stay behind them
   const squaresId = `squares-${useId().replace(/[^a-z0-9]/gi, '')}`
-  const squaresTop = Math.round(rows.length ? squareAt(rows.map(standing)) : TOP)
+  const squaresTop = Math.round(rows.length ? squareAt(rows.map((r) => standing(r))) : TOP)
   const secOf = (key: string) => sections.find((s: any) => s._key === key)
   const rowOf = (key: string) => rows.find((r) => r.key === key)
 
@@ -295,8 +303,11 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   }
   /* What empty space at this height would make: a gap between rows, above the first, or below the last. */
   const targetAt = (y: number): Target | null => {
-    if (layout) { // loose pieces make the gaps between rows meaningless: only the end of the page takes a new row
+    if (layout) {
       if (rows.some((r) => y >= r.y && y < r.y + r.h)) return null
+      /* between two, clear of every piece across the page */
+      const above = Math.max(0, ...rows.filter((r) => r.y <= y).map((r) => r.y + r.h)), under = rows.filter((r) => r.y > y).sort((a, b) => a.y - b.y)[0]
+      if (under) return {at: rows.indexOf(under), x: left, y: above, w: room, h: under.y - above}
       return y >= lastEnd && y < lastEnd + ROW_GAP + 400 ? {at: rows.length, x: left, y: rows.length ? lastEnd + ROW_GAP : TOP, w: room, h: 160} : null
     }
     for (let i = 0; i < rows.length; i++) {
@@ -337,7 +348,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     if (d.kind === 'loose') {
       /* only over the row's own pictures: a loose piece now sits beside rows, so level with a row is not on it */
       const onRow = (r: RowBox) => r.items.length > 0 && p.x >= Math.min(...r.items.map((i) => i.x)) && p.x < Math.max(...r.items.map((i) => i.x + i.w))
-      const over = rowsOn(layout).find((r) => !(r as any).loose && p.y >= r.y && p.y < r.y + r.h && r.kind === 'pictures' && !r.edge && onRow(r) && canJoin(sections, d.rowKey, r.key))
+      const over = rowsOn(d.base!, d.lift!.sections).find((r) => r.key !== d.rowKey && !(r as any).loose && p.y >= r.y && p.y < r.y + r.h && r.kind === 'pictures' && !r.edge && onRow(r) && canJoin(d.lift!.sections, d.rowKey, r.key))
       if (!over) return null
       const index = over.items.findIndex((i) => p.x < i.x + i.w / 2)
       return {kind: 'row', rowKey: over.key, index: index < 0 ? over.items.length : index}
@@ -364,46 +375,57 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     return {kind: 'new', at}
   }
   /* where a layout shows a loose piece, and whom it pushed down to be there */
-  const spotOf = (base: Layout, lay: Layout, key: string): Laid | null => {
-    const r = rowsOn(lay).find((x) => x.key === key)
+  const spotOf = (base: Layout, lay: Layout, key: string, all: any[]): Laid | null => {
+    const r = rowsOn(lay, all).find((x) => x.key === key)
     const it = r?.items[0]
-    return it ? {x: it.x, y: r!.y, w: it.w, pushed: lay.boxes.filter((b, i) => b.id !== boxOf(lay, key)?.id && b.y > base.boxes[i].y).map((b) => b.id!), lay} : null
+    return it ? {x: Math.min(...r!.items.map((i) => i.x)), y: r!.y, w: it.w, pushed: lay.boxes.filter((b, i) => b.id !== boxOf(lay, key)?.id && b.y > base.boxes[i].y).map((b) => b.id!), lay} : null
   }
-  const startDrag = (e: React.PointerEvent, kind: 'row' | 'item' | 'loose', rowKey: string, itemKey: string) => {
+  const hold = useHold()
+  /* the piece out of its row, the page round it where it is */
+  const lift = (rowKey: string, itemKey: string, whole?: boolean): Lift | null => {
+    const u = room / 58, row = rowOf(rowKey), it = row?.items.find((i) => i.key === itemKey)
+    if (!row) return null
+    const topOf = (r: RowBox) => r.y - ((r as any).nudge ?? 0)
+    const first = Math.min(...rows.map(topOf))
+    const seen = new Map(rows.map((r) => [r.key, {x: 0, y: (topOf(r) - first) / u, w: 0, h: r.h / u}]))
+    const others = row.items.filter((i) => i !== it)
+    const x0 = Math.min(...others.map((i) => i.x)), x1 = Math.max(...others.map((i) => i.x + i.w))
+    /* one taken from between two: what is left closes up to the left */
+    const between = !!it && others.some((i) => i.x < it.x) && others.some((i) => i.x > it.x)
+    const out = whole || !it || !others.length ? null : {key: itemKey, seen: {x: (it.x - left) / u, y: 0, w: it.w / u, h: 0}, left: row.panel !== 'none' || row.edge ? null : {x: (x0 - left) / u, w: (x1 - x0 - (between ? it.w : 0)) / u}}
+    return letGo(sections, shown, rowKey, out, shown && gridOf(shown.latticeId) === grid ? shown.latticeId : LATTICE_OF[grid], seen, (sec, w) => (pageRows([sec], width, viewport, () => Math.floor(w * u))[0]?.h ?? 0) / u)
+  }
+  const startDrag = (e: React.PointerEvent | Press, kind: 'row' | 'item' | 'loose', rowKey: string, itemKey: string, held = false, whole = false) => {
     if (!live) return
     /* the edge of a box being typed in goes as soon as the typing stops: the press is held from the start */
     if ((e.target as HTMLElement).closest('[data-pad]')) (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
-    const d: Drag = {kind, rowKey, itemKey, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null, scroll: scroller.current?.scrollTop ?? 0, hand: true}
-    if (kind === 'loose' && shown) {
-      const now = spotOf(shown, shown, rowKey)
-      if (now) { d.start = now; d.base = shown; d.hold = {now, held: null} }
-    }
+    const d: Drag = {kind, rowKey, itemKey, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null, scroll: scroller.current?.scrollTop ?? 0, hand: true, held, whole}
     const el = e.currentTarget as HTMLElement, id = e.pointerId
     d.catch = () => { try { el.setPointerCapture?.(id) } catch { /* let go already */ } }
     dragRef.current = d
   }
-  const moveDrag = (e: React.PointerEvent) => {
+  const handAt = useRef<{clientX: number; clientY: number} | null>(null)
+  const moveDrag = (e: {clientX: number; clientY: number}) => {
     const d = dragRef.current
     if (!d) return
+    handAt.current = {clientX: e.clientX, clientY: e.clientY}
     const dx = (e.clientX - d.sx) / scale
     const dy = (e.clientY - d.sy + (scroller.current?.scrollTop ?? 0) - (d.scroll ?? 0)) / scale // the page may have scrolled under it
     if (!d.moved && Math.hypot(dx * scale, dy * scale) < (onPhone ? TAP_PX : 4)) return
     /* only once it moves: until then the press belongs to what is under it, and a click on a paragraph types there */
     if (!d.moved) d.catch?.()
-    /* near the top or bottom of the screen the page scrolls under the finger */
-    const sc = scroller.current
-    if (sc) {
-      const b = sc.getBoundingClientRect()
-      if (e.clientY > b.bottom - 56) sc.scrollTop += 14
-      else if (e.clientY < b.top + 56) sc.scrollTop -= 14
+    if (!d.moved && d.kind === 'loose') {
+      const l = lift(d.rowKey, d.itemKey, d.whole), at = l && spotOf(l.layout, l.layout, l.key, l.sections)
+      if (!l || !at) return
+      Object.assign(d, {lift: l, rowKey: l.key, start: at, base: l.layout, hold: {now: at, held: null}})
     }
     const next: Drag = {...d, dx, dy, moved: true, drop: dropFor(d, toPage(e))}
     if (d.hold && d.start) {
       const base = d.base!
       const unit = room / (LATTICES[base.latticeId]?.widthUnits ?? 58)
-      const aim = (x: number, y: number): Laid => spotOf(base, moveLoose(base, d.rowKey, {x: (x - left) / unit, y}, {free, top: (l) => rowsOn(l).find((r) => r.key === d.rowKey)!.y}), d.rowKey)!
+      const aim = (x: number, y: number): Laid => spotOf(base, moveLoose(base, d.rowKey, {x: (x - left) / unit, y}, {free, top: (l) => rowsOn(l, d.lift!.sections).find((r) => r.key === d.rowKey)!.y}), d.rowKey, d.lift!.sections)!
       /* over a row it can join, nobody moves: it goes in there; off it again, it is where the hand is */
-      next.hold = next.drop ? {now: d.drop ? d.hold.now : spotOf(base, base, d.rowKey)!, held: null} : d.drop ? {now: aim(d.start.x + dx, d.start.y + dy), held: null} : step(d.hold, d.start, {dx, dy}, aim, scale)
+      next.hold = next.drop ? {now: d.drop ? d.hold.now : spotOf(base, base, d.rowKey, d.lift!.sections)!, held: null} : d.drop ? {now: aim(d.start.x + dx, d.start.y + dy), held: null} : step(d.hold, d.start, {dx, dy}, aim, scale, {dx: d.dx, dy: d.dy})
     }
     dragRef.current = next
     setDrag(next)
@@ -415,6 +437,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     setDrag(null)
     try { (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId) } catch { /* not held any more */ }
     if (!d) return
+    if (!d.moved && d.held) return // held and let go: it is picked, and stays so
     if (!d.moved) {
       if (titleDown.current && !e.shiftKey) { setPicks([]); setAsking(null); onTitle?.(); return }
       /* an empty picture shows the pictures at once (and is picked, so it can still be removed) */
@@ -442,8 +465,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     setPicked({rowKey: d.rowKey, itemKey: d.itemKey})
     if (d.kind === 'loose') {
       const to = d.hold?.now.lay
-      if (drop?.kind === 'row') api.onJoin?.(d.rowKey, drop.rowKey, drop.index)
-      else if (to && to !== d.base) { setDropped({from: layout, to}); api.onMoveLoose?.(to) } // let go where it began, it writes nothing
+      if (drop?.kind === 'row') api.onJoin?.(d.rowKey, drop.rowKey, drop.index, d.lift!)
+      else if (to && JSON.stringify(to.boxes) !== JSON.stringify(d.base!.boxes)) { setDropped({from: layout, to, was: saved, sections: d.lift!.sections}); api.onMoveLoose?.(to, d.lift!.sections, d.rowKey) } // let go where it began, it writes nothing
       return
     }
     if (d.kind === 'row') api.onMoveRow(d.rowKey, (drop as any).at)
@@ -488,6 +511,12 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const heard = useRef<Event | null>(null)
   const follow = useRef({move: moveDrag, end: endDrag, rowOf})
   follow.current = {move: moveDrag, end: endDrag, rowOf}
+  const dragging = !!drag
+  useEffect(() => {
+    const sc = scroller.current
+    if (!dragging || !sc) return
+    return edgeScroll(sc, () => handAt.current && {x: handAt.current.clientX, y: handAt.current.clientY}, () => { if (handAt.current) follow.current.move(handAt.current) })
+  }, [dragging])
   useEffect(() => {
     const lost = (e: PointerEvent) => {
       const d = dragRef.current
@@ -514,6 +543,11 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const boxOfWords = (r: RowBox, it: RowItem) => ruled(firstOf(r), it.h)
   /* round a piece: a picture's edge; words by their column, its top and bottom on lines */
   const frame = (r: RowBox, it: RowItem) => { const f = onLines(r, it) ? boxOfWords(r, it) : {top: 0, height: it.h}; return {left: it.x, top: r.y + padOf(r) + (it.y ?? 0) + f.top, width: it.w, height: f.height} }
+  /* with loose pieces two rows can stand side by side: the plus in a margin is for the one nearest it */
+  const nearest = (r: RowBox, end: 'start' | 'end') => {
+    const edge = (o: RowBox) => (end === 'start' ? Math.min(...o.items.map((i) => i.x)) : -Math.max(...o.items.map((i) => i.x + i.w)))
+    return !rows.some((o) => o !== r && o.items.length > 0 && o.y < r.y + r.h && r.y < o.y + o.h && edge(o) < edge(r))
+  }
   /* a row's own pictures, and nothing beside them */
   const around = (r: RowBox) => { const x = Math.max(0, Math.min(...r.items.map((i) => i.x)) - 6); return {left: x, width: Math.min(width, Math.max(...r.items.map((i) => i.x + i.w)) + 6) - x} }
   const typingIn = (r: RowBox, it: RowItem) => !!editing && editing.rowKey === r.key && editing.itemKey === it.key
@@ -524,8 +558,10 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       const paras = paragraphs(body)
       const typesBody = typingIn(r, it) && editing!.para !== HEADING
       const inRow = r.kind === 'pictures'
+      /* white on white: an empty text shows where it is while it is not being typed */
+      const noWords = live && !typingIn(r, it) && !(r.kind === 'text' && sec.heading) && !paras.some((p) => p.text.trim())
       return (
-        <div style={{width: '100%', ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: '400 16px/24px "Gothic A1", sans-serif', boxSizing: 'border-box', paddingTop: inRow && !phoneView ? ROW_TEXT_TOP : undefined, paddingRight: inRow && !phoneView ? Math.max(0, it.w - TEXT_MAX) : undefined}}>
+        <div data-no-words={noWords || undefined} style={{width: '100%', ...(noWords ? {outline: `2px dashed ${FAINT}`, outlineOffset: -2} : {}), ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: '400 16px/24px "Gothic A1", sans-serif', boxSizing: 'border-box', paddingTop: inRow && !phoneView ? ROW_TEXT_TOP : undefined, paddingRight: inRow && !phoneView ? Math.max(0, it.w - TEXT_MAX) : undefined}}>
           <div data-words-lines>
           {r.kind === 'text' && sec.heading && sec === sections[0] ? <div data-title-area={live && onTitle ? '' : undefined} style={{font: HEAD_FONT, color: NAVY, cursor: live && onTitle ? 'pointer' : undefined}}>{sec.heading}</div> : null}
           {[...(r.kind === 'text' && sec.heading && sec !== sections[0] ? [{key: HEADING, text: String(sec.heading), plain: true} as Para] : []), ...(typesBody ? [] : paras)].map((p, i, all) => {
@@ -591,8 +627,19 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     setAsking(null)
     const made = api!.onPlace(at, k)
     if (hasFields(made?._type)) { setPicked({rowKey: made._key, itemKey: made._key}); setFresh(made._key) }
+    if (k === 'video' && made?.items?.[0]) { setPicked({rowKey: made._key, itemKey: made.items[0]._key}); setFresh(made.items[0]._key) }
     if (k === 'image' && made?.items?.[0]) { setPicked({rowKey: made._key, itemKey: made.items[0]._key}); askPicture(made._key, made.items[0]._key) }
     if (k === 'text' && made?.body?.[0]) { setPicked({rowKey: made._key, itemKey: made._key}); setEditing({rowKey: made._key, itemKey: made._key, para: made.body[0]._key}) }
+  }
+  const chooseInRow = (k: string) => {
+    if (!rowAsk) return
+    const {rowKey, end} = rowAsk
+    setRowAsk(null)
+    const made = api!.onAddToRow(rowKey, end, k as 'image' | 'text')
+    if (!made) return
+    setPicked({rowKey, itemKey: made._key})
+    if (k === 'text') setEditing({rowKey, itemKey: made._key, para: made.body[0]._key})
+    else askPicture(rowKey, made._key)
   }
   /* a strip (three or more in a row on a phone) scrolls sideways on its own; while one of its pieces is dragged it does not clip it */
   const stripped = (r: RowBox, dragging: boolean, kids: ReactNode): ReactNode => !r.strip ? kids : (
@@ -615,7 +662,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     })
     rows.filter((r) => r.kind === 'pictures' && !r.edge && r.items.length < 4 && r.items.some((i) => i.kind !== 'text')).forEach((r) => {
       const right = phoneView ? width - 22 : (Math.max(...r.items.map((i) => i.x + i.w)) + 28) * scale
-      spots.push({key: `row${r.key}`, kind: 'row', aria: 'Add to the row', cx: Math.min(right, width * scale - 22), cy: (r.y + r.h / 2) * scale, w: FINGER, h: 48, go: () => api!.onAddToRow(r.key, 'end')})
+      spots.push({key: `row${r.key}`, kind: 'row', aria: 'Add to the row', cx: Math.min(right, width * scale - 22), cy: (r.y + r.h / 2) * scale, w: FINGER, h: 48, go: () => setRowAsk({rowKey: r.key, end: 'end', x: 8, y: Math.round((r.y + r.h / 2) * scale) + 28})})
     })
     spots.push({key: 'end', at: rows.length, kind: 'end', aria: 'Place here', cx: (width * scale) / 2, cy: (lastEnd + PHONE_GAP) * scale + END_BAR / 2, w: width * scale - 24, h: END_BAR, bar: true, go: () => setAsking({at: rows.length, x: left, y: rows.length ? lastEnd + PHONE_GAP : PHONE_TOP, w: room, h: 160})})
   }
@@ -695,15 +742,13 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
                         if (!live) return
                         titleDown.current = !editing && !!(e.target as HTMLElement).closest('[data-title-area]')
                         const idle = {kind: 'item' as const, rowKey: r.key, itemKey: it.key, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null}
-                        /* on a phone only a picked piece takes the finger; any other lets the page scroll */
-                        if (onPhone && !isPicked) { dragRef.current = idle; return }
+                        const kind = (r as any).loose || (!onPhone && !isHomeBlock(r.type)) ? 'loose' : r.kind !== 'pictures' || (onPhone && it.kind === 'text') ? 'row' : 'item' // a block, or words with a row to themselves, go as a row
                         if (typingIn(r, it) && !(e.target as HTMLElement).closest('[data-pad]')) dragRef.current = idle
-                        else if ((r as any).loose) startDrag(e, 'loose', r.key, it.key)
-                        else if (r.kind !== 'pictures' || (onPhone && it.kind === 'text')) startDrag(e, 'row', r.key, it.key) // a block, or words with a row to themselves
-                        else startDrag(e, 'item', r.key, it.key)
+                        else if (!onPhone) startDrag(e, kind, r.key, it.key)
+                        else { dragRef.current = idle; hold(e, (press) => { if (!isPicked) { setAsking(null); setPicked({rowKey: r.key, itemKey: it.key}) } startDrag(press, kind, r.key, it.key, true) }) }
                       }}
                       onPointerMove={(e) => {
-                        if (onPhone && !isPicked) { const d = dragRef.current; if (d && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > TAP_PX) dragRef.current = null; return }
+                        if (onPhone && !dragRef.current?.hand) { const d = dragRef.current; if (d && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > TAP_PX) dragRef.current = null; return }
                         if (dragRef.current?.hand && e.buttons !== 0) { heard.current = e.nativeEvent; moveDrag(e) }
                       }}
                       onPointerUp={(e) => { heard.current = e.nativeEvent; if (live) endDrag(e, r, it) }}
@@ -712,7 +757,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
                       onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                       onDragOver={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => e.preventDefault() : undefined}
                       onDrop={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) api.onFile(r.key, it.key, f) } : undefined}
-                      style={{['--first' as any]: `${Math.round(baseOff)}px`, ...(onLines(r, it) && {['--rule-top' as any]: `${boxOfWords(r, it).top}px`, ['--rule-h' as any]: `${boxOfWords(r, it).height}px`}), position: 'absolute', left: it.x, top: pad + (it.y ?? 0), width: it.w, ...(typingIn(r, it) ? {minHeight: it.h} : {height: it.h, overflow: r.type === 'buttonSection' || (onPhone && isPicked && it.kind === 'text') ? 'visible' as const : 'hidden' as const}), zIndex: dragging || rowDrag ? 60 : typingIn(r, it) ? 8 : 2, ...((dragging || rowDrag) && {transition: 'none'}), pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && !onPhone && !typingIn(r, it) ? 'grab' : undefined, touchAction: onPhone && !isPicked ? 'pan-x pan-y' : 'none', userSelect: live && !typingIn(r, it) ? 'none' : undefined, WebkitUserSelect: live && !typingIn(r, it) ? 'none' : undefined, WebkitTouchCallout: onPhone ? 'none' : undefined}}>
+                      style={{['--first' as any]: `${Math.round(baseOff)}px`, ...(onLines(r, it) && {['--rule-top' as any]: `${boxOfWords(r, it).top}px`, ['--rule-h' as any]: `${boxOfWords(r, it).height}px`}), position: 'absolute', left: it.x, top: pad + (it.y ?? 0), width: it.w, ...(typingIn(r, it) ? {minHeight: it.h} : {height: it.h, overflow: r.type === 'buttonSection' || (onPhone && isPicked && it.kind === 'text') ? 'visible' as const : 'hidden' as const}), zIndex: dragging || rowDrag ? 60 : typingIn(r, it) ? 8 : 2, ...((dragging || rowDrag) && {transition: 'none'}), pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && !onPhone && !typingIn(r, it) ? 'grab' : undefined, touchAction: onPhone ? 'pan-x pan-y' : 'none', userSelect: live && !typingIn(r, it) ? 'none' : undefined, WebkitUserSelect: live && !typingIn(r, it) ? 'none' : undefined, WebkitTouchCallout: onPhone ? 'none' : undefined}}>
                       {/* while its words are typed in, a text moves by the edge of its box */}
                       {typingIn(r, it) && !onPhone && onLines(r, it) && <div data-pad style={{position: 'absolute', left: -PAD, right: -PAD, top: boxOfWords(r, it).top - PAD, height: boxOfWords(r, it).height + 2 * PAD, zIndex: -1, cursor: 'grab'}} />}
                       {face(r, it, sec)}
@@ -726,8 +771,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
 
           {/* Add to the row (the bar that moves a picked row stands where its first plus was): strips in the margin beside rows with a picture and fewer than 4 items, never Edge to edge */}
           {live && !drag && !onPhone && rows.filter((r) => r.kind === 'pictures' && !r.edge && r.items.length < 4 && r.items.some((i) => i.kind !== 'text')).flatMap((r) =>
-            (['start', 'end'] as const).filter((end) => end === 'end' || !barOf(r)).map((end) => (
-              <button key={`${r.key}-${end}`} type="button" data-add-to-row={`${r.key}:${end}`} aria-label="Add to the row" onClick={() => api!.onAddToRow(r.key, end)}
+            (['start', 'end'] as const).filter((end) => (end === 'end' || !barOf(r)) && nearest(r, end)).map((end) => (
+              <button key={`${r.key}-${end}`} type="button" data-add-to-row={`${r.key}:${end}`} aria-label="Add to the row" data-plus-open={rowAsk?.rowKey === r.key && rowAsk.end === end ? '' : undefined} onClick={() => setRowAsk({rowKey: r.key, end, x: (end === 'start' ? 4 + STRIP / 2 : width - 4 - STRIP / 2) * scale, y: Math.round((r.y + r.h / 2) * scale) + 20})}
                 style={{position: 'absolute', left: end === 'start' ? 4 : width - 4 - STRIP, top: r.y + padOf(r), width: STRIP, height: r.h - 2 * padOf(r), zIndex: 20, margin: 0, padding: 0, border: 0, borderRadius: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', cursor: 'pointer'}}>
                 <Plus />
               </button>
@@ -743,7 +788,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
             <>
               {!moving && <div data-pick={onLines(pickedRow, pickedItem) ? 'words' : ''} style={{position: 'absolute', ...frame(pickedRow, pickedItem), boxSizing: 'border-box', border: `1.5px solid ${NAVY}`, zIndex: 6, pointerEvents: 'none'}} />}
               {/* several in a row: a bar beside them moves them together; anything else moves by itself, from anywhere on it */}
-              {barOf(pickedRow) && <div data-row-handle title="Move" onPointerDown={(e) => startDrag(e, 'row', pickedRow.key, pickedItem.key)} onPointerMove={(e) => { heard.current = e.nativeEvent; moveDrag(e) }} onPointerUp={(e) => { heard.current = e.nativeEvent; endDrag(e, pickedRow, pickedItem) }} onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
+              {barOf(pickedRow) && <div data-row-handle title="Move" onPointerDown={(e) => startDrag(e, 'loose', pickedRow.key, pickedItem.key, false, true)} onPointerMove={(e) => { heard.current = e.nativeEvent; moveDrag(e) }} onPointerUp={(e) => { heard.current = e.nativeEvent; endDrag(e, pickedRow, pickedItem) }} onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                 style={{position: 'absolute', left: Math.max(0, Math.min(...pickedRow.items.map((i) => i.x)) - HANDLE - 6), top: pickedRow.y + padOf(pickedRow), width: HANDLE, height: pickedRow.h - 2 * padOf(pickedRow), background: NAVY, zIndex: 7, cursor: 'grab', touchAction: 'none'}} />}
             </>
           )}
@@ -753,12 +798,13 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
           {drag?.moved && drag.drop?.kind === 'new' && <div data-drop-line style={{position: 'absolute', left, width: room, height: 2, top: dropLineY(rows, drag), background: NAVY, zIndex: 55, pointerEvents: 'none'}} />}
         </div>
         {live && !onPhone && asking && <Chooser hasForm={hasForm} x={(asking.x + asking.w / 2) * scale} y={Math.round((asking.y + asking.h / 2) * scale) + 20} onCancel={() => setAsking(null)} onChoose={choose} />}
+        {live && rowAsk && <Chooser only={['image', 'text']} reveal={onPhone} x={rowAsk.x} y={rowAsk.y} onCancel={() => setRowAsk(null)} onChoose={chooseInRow} />}
         {!onPhone && actions && anchor && !drag?.moved && <OnPiece x={Math.round(Math.max(4, anchor.it.x * scale))} place={{top: barTop}} room="[data-page-wrap]">{actions}</OnPiece>}
         {/* a phone: the pluses at finger size, whatever the page's scale; the chooser opens under the one tapped */}
         {live && onPhone && (
           <div data-pluses style={{position: 'absolute', left: 0, top: 0, width: width * scale, height: pageH * scale, zIndex: 40, pointerEvents: 'none'}}>
             {spots.map((sp) => (
-              <button key={sp.key} type="button" data-add-zone data-plus-spot={sp.kind} data-plus-open={asking && sp.at === asking.at ? '' : undefined} aria-label={sp.aria} onPointerDown={(e) => e.stopPropagation()} onClick={sp.go}
+              <button key={sp.key} type="button" data-add-zone data-plus-spot={sp.kind} data-plus-open={(asking && sp.at === asking.at) || (rowAsk && sp.key === `row${rowAsk.rowKey}`) ? '' : undefined} aria-label={sp.aria} onPointerDown={(e) => e.stopPropagation()} onClick={sp.go}
                 style={{position: 'absolute', left: Math.round(sp.cx - sp.w / 2), top: Math.round(sp.cy - sp.h / 2), width: sp.w, height: sp.h, margin: 0, padding: 0, border: sp.bar ? `2px dashed ${GRID_BLUE}` : 0, borderRadius: 0, background: sp.bar ? '#fff' : 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'auto', cursor: 'pointer', touchAction: 'manipulation'}}>
                 <span style={{display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff', width: sp.bar ? 24 : 32, height: sp.bar ? 24 : sp.key.startsWith('row') ? 28 : 20}}><Plus /></span>
               </button>
@@ -767,10 +813,13 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
           </div>
         )}
         {/* a picked Button or Embed: what it is made of, under it, at its own size whatever the page's scale */}
-        {live && !quiet && !drag?.moved && picks.length === 1 && pickedRow && pickedItem && hasFields(pickedRow.type) && api?.onSetBlock && (() => {
+        {live && !quiet && !drag?.moved && picks.length === 1 && pickedRow && pickedItem && (hasFields(pickedRow.type) || pickedItem.kind === 'video') && api?.onSetBlock && (() => {
+          const sec = secOf(pickedRow.key), video = pickedItem.kind === 'video' ? itemOf(sec, pickedItem.key) : null, key = video ? pickedItem.key : pickedRow.key
           const w = Math.min(360, width * scale - 16)
-          const under = (pickedRow.y + pickedItem.h) * scale + 8 + (!onPhone && !barAbove ? 48 : 0)
-          return <BlockFields key={pickedRow.key} item={secOf(pickedRow.key)} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} x={Math.max(8, Math.min(pickedItem.x * scale, width * scale - w - 8))} y={Math.round(under)} width={w} focus={fresh === pickedRow.key} onTyping={setTypingField} onChange={(next) => { if (next._type !== pickedRow.type) setPicks([]); api.onSetBlock!(pickedRow.key, next) }} />
+          const under = (pickedRow.y + padOf(pickedRow) + (pickedItem.y ?? 0) + pickedItem.h) * scale + 8 + (!onPhone && !barAbove ? 48 : 0)
+          return <BlockFields key={key} item={video ?? sec} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} x={Math.max(8, Math.min(pickedItem.x * scale, width * scale - w - 8))} y={Math.round(under)} width={w} focus={fresh === key} onTyping={setTypingField} onChange={(next) => {
+            if (video) { api.onSetBlock!(pickedRow.key, {...sec, items: sec.items.map((i: any) => (i._key === next._key ? next : i))}); return }
+            if (next._type !== pickedRow.type) setPicks([]); api.onSetBlock!(pickedRow.key, next) }} />
         })()}
         {onPhone && actions && slot && createPortal(actions, slot)}
         {zoomOut && !onPhone && api && <button type="button" data-zoom-back aria-label="Zoom back in here" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); api.onZoomIn((e.clientY - b.top) / scale, scroller.current) }} style={{position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 90, margin: 0, padding: 0, border: 0, background: 'none', cursor: 'zoom-in'}} />}

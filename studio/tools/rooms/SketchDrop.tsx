@@ -55,13 +55,18 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
   const [skipped, setSkipped] = useState<string[]>([])
   // sketches go through the two-phase panel (pre-flight, two bars, device queue); pictures and files keep the plain queue
   const [panel, setPanel] = useState<File[] | null>(null)
+  const [batch, setBatch] = useState(0)
+  const over = useRef(false) // the panel only says what went up: more files start a new one
   const [busy, setBusy] = useState(false)
   const [resumeRec, setResumeRec] = useState<QueueRecord | null>(null)
   const go = async (list: File[]) => {
     if (kind === 'sketch') {
-      if (panel || resumeRec) { setBusy(true); return }
+      if ((panel || resumeRec) && !over.current) { setBusy(true); return }
       if (!list.length || (before && !(await before()))) return
       setBusy(false)
+      over.current = false
+      setResumeRec(null)
+      setBatch((n) => n + 1)
       setPanel(list)
       return
     }
@@ -102,7 +107,7 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
       </Card>}
       {busy && <div data-upload-problem style={{background: '#f4f4f4', color: '#1a1a1a', padding: 12, fontSize: 15}}>{COPY.upload.busy}</div>}
       {kind === 'sketch' && !panel && !resumeRec && <UploadResume env={env} roomId={roomId} updateId={updateId} onResume={setResumeRec} />}
-      {(panel || resumeRec) && <UploadPanel env={env} roomId={roomId} phaseId={resumeRec?.phaseId ?? phaseId} updateId={resumeRec ? resumeRec.updateId : updateId} disclaimer={disclaimer} files={panel ?? []} resume={resumeRec ?? undefined} removed={removed} onDone={onDone} onClose={() => { setPanel(null); setResumeRec(null); setBusy(false) }} />}
+      {(panel || resumeRec) && <UploadPanel key={batch} onOver={(v) => { over.current = v }} env={env} roomId={roomId} phaseId={resumeRec?.phaseId ?? phaseId} updateId={resumeRec ? resumeRec.updateId : updateId} disclaimer={disclaimer} files={panel ?? []} resume={resumeRec ?? undefined} removed={removed} onDone={onDone} onClose={() => { setPanel(null); setResumeRec(null); setBusy(false) }} />}
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => { go([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} />
       {skipped.length > 0 && (
         <Card data-upload-problem tone="caution" padding={2} border>

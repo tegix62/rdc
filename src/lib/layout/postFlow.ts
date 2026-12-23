@@ -427,6 +427,16 @@ export function textRows(piece: Piece, widthUnits: number, units: number, _openi
 */
 export const GAP_SCALE = 0.5
 
+/** The layout with every box where the page draws it (`height`: as given to fitHeights): it looks the same, and a box can now be put anywhere. */
+export function exactly(layout: Layout, height: (b: Box) => number): Layout {
+  const {boxes} = placedBoxes(layout)
+  if (!boxes.length) return layout
+  const top = Math.min(...boxes.map((b) => b.y))
+  const at = new Map(fitHeights(boxes, height, top).map((f, i) => [boxes[i].id, f]))
+  const next = layout.boxes.map((b) => { const f = at.get(b.id); return f ? {...b, y: top + f.y, h: f.h, exact: true} : b })
+  return {...layout, boxes: next, heightUnits: Math.max(...next.map((b) => b.y + b.h)) + 2}
+}
+
 export function fitHeights(boxes: Box[], height: (b: Box) => number, top: number): {y: number; h: number}[] {
   if (boxes.length > 0 && boxes.every((b) => b.from === 'pages' || b.from === 'post')) return fitPagesHeights(boxes, height, top)
   const out = boxes.map((b) => ({y: b.y - top, h: height(b)}))
@@ -450,21 +460,24 @@ export function fitHeights(boxes: Box[], height: (b: Box) => number, top: number
   them, so it is spaced as bands, not as columns: a box clears every box that ends above it, whatever its columns, and
   boxes that start level stay level (a loose piece beside a row is drawn beside it, not lower or higher). A post in
   reading order (`from: 'post'`) is spaced the same way. Dealt layouts never take this path.
+  Halved, a box could only stand beside the upper half of a taller one. Once a piece is dragged the boxes are kept where
+  they are drawn (`exact`), and nothing is halved: it can stand anywhere beside it.
 */
 function fitPagesHeights(boxes: Box[], height: (b: Box) => number, top: number): {y: number; h: number}[] {
   const out = boxes.map((b) => ({y: b.y - top, h: height(b)}))
   const order = boxes.map((_, i) => i).sort((i, j) => boxes[i].y - boxes[j].y || boxes[i].x - boxes[j].x)
+  const kept = boxes.some((b) => b.exact) ? 1 : GAP_SCALE
   const done: number[] = []
   for (const i of order) {
     const b = boxes[i]
     const level = done.find((j) => boxes[j].y === b.y)
     if (level !== undefined) { out[i].y = out[level].y; done.push(i); continue }
-    let y = Math.round((b.y - top) * GAP_SCALE)
+    let y = Math.round((b.y - top) * kept)
     let found = false
     for (const j of done) {
       const a = boxes[j]
       if (a.y + a.h > b.y) continue
-      const wanted = out[j].y + out[j].h + Math.round((b.y - (a.y + a.h)) * GAP_SCALE)
+      const wanted = out[j].y + out[j].h + Math.round((b.y - (a.y + a.h)) * kept)
       y = found ? Math.max(y, wanted) : wanted
       found = true
     }

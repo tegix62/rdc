@@ -3,6 +3,7 @@
   has made, the grids and Free; then the phone's page beside this one, Undo, Redo, Publish. A lit grid has its lines
   showing; clicking it again hides them. Everything about a piece stands on the piece (PageCanvas, PostCanvas).
 */
+import {useNarrow} from '../rooms/narrow'
 import type {ReactNode} from 'react'
 import {Icon} from '../icons'
 import {Group, IconButton, RButton} from '../button'
@@ -19,8 +20,10 @@ export function Bar({title, onPages, listOpen, onTitle, onShuffle, deals, grid, 
   beside: boolean; setBeside: (b: boolean) => void
   canUndo: boolean; undo: () => void; canRedo: boolean; redo: () => void; publish: ReactNode
 }) {
+  /* a window too narrow for the words shows the grids' pictures alone */
+  const tight = useNarrow('(max-width: 999px)')
   const choice = (g: GridId | 'free', on: boolean, press: () => void, data: Record<string, string>) => (
-    <RButton key={g} aria-pressed={on} title={g === 'free' ? 'Boxes and loose pieces ignore the column lines while this is on' : undefined} onClick={press} style={{gap: 6, padding: '0 10px'}} {...data}><Icon name={g} />{g[0].toUpperCase() + g.slice(1)}</RButton>
+    <RButton key={g} aria-pressed={on} aria-label={tight ? g[0].toUpperCase() + g.slice(1) : undefined} title={g === 'free' ? 'Boxes and loose pieces ignore the column lines while this is on' : tight ? g[0].toUpperCase() + g.slice(1) : undefined} onClick={press} style={{gap: 6, padding: tight ? '0 6px' : '0 10px'}} {...data}><Icon name={g} />{!tight && g[0].toUpperCase() + g.slice(1)}</RButton>
   )
   return (
     <ToolBar data-tray="" back={{label: 'Pages', onPress: onPages, open: listOpen}} name={title} onName={onTitle} nameData={{'data-page-name': ''}}

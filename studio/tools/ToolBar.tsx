@@ -26,7 +26,7 @@ export function ToolBar({back, name, onName, nameData, middle, history, actions,
   actions?: ReactNode
 } & Data) {
   const narrow = useNarrow()
-  const look = {minWidth: 0, minHeight: 44, padding: 0, border: 0, background: 'none', textAlign: 'left', fontFamily: FONT.head, fontSize: narrow ? 15 : 16, fontWeight: 700, lineHeight: '18px', color: NAVY} as const
+  const look = {minWidth: 0, minHeight: 44, padding: 0, border: 0, background: 'none', textAlign: 'left', fontFamily: FONT.head, /* on a phone a long word is set smaller, not broken */ fontSize: narrow ? (history && /\S{9}/.test(name) ? 13 : 15) : 16, fontWeight: 700, lineHeight: '18px', color: NAVY} as const
   /* whole lines only, and no dots: what does not fit is not there */
   const words = <span data-name-words style={{display: 'block', maxHeight: 36, overflow: 'hidden', overflowWrap: 'break-word'}}>{name}</span>
   return (
@@ -45,7 +45,7 @@ export function ToolBar({back, name, onName, nameData, middle, history, actions,
           </>}
         </div>
       )}
-      {(actions || history) && <div data-actions style={{display: 'flex', flex: 'none', alignItems: 'center', justifyContent: 'flex-end', gap: narrow ? 0 : 8, ...(history ? {minWidth: narrow ? 164 : 176} : {})}}>{actions}</div>}
+      {(actions || history) && <div data-actions style={{display: 'flex', flex: 'none', alignItems: 'center', justifyContent: 'flex-end', gap: narrow ? 0 : 8, ...(history ? {minWidth: narrow ? 164 : 'min(176px, 18vw)' /* a narrow window gives this room to the name */} : {})}}>{actions}</div>}
     </div>
   )
 }

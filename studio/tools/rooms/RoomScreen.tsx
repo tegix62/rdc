@@ -214,7 +214,7 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
       {!narrow && <Drawer env={env} full={full} updateId={selected} reload={reload} onChanged={onChanged} people={people} open={manageOpen} />}
 
       {/* on a phone the composer fills what is left of the screen, so its bottom bar sits at the foot of the screen even when the form is short */}
-      <Box flex={1} style={narrow ? {display: 'flex', flexDirection: 'column'} : undefined}>
+      <Box flex={1} style={narrow ? {display: 'flex', flexDirection: 'column'} : {['--manage' as any]: manageOpen ? '70px' : '0px'}}>
         {selected != null && <Composer key={selected} env={env} roomId={id} updateId={selected} onChanged={() => { reload() }} />}
       </Box>
       </Flex>
@@ -231,11 +231,12 @@ function CopyLink({people, onCopy, onNone}: {people: {id: number; name: string}[
 function AddPerson({onAdd}: {onAdd: (name: string, email: string) => void}) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const add = () => { if (!name.trim()) return; onAdd(name.trim(), email.trim()); setName(''); setEmail('') }
   return (
-    <Flex gap={1} align="center">
+    <Flex gap={1} align="center" onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); add() } }}>
       <RoomsTextInput fontSize={1} padding={2} placeholder="Name" aria-label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} />
       <RoomsTextInput fontSize={1} padding={2} placeholder="Email (optional)" aria-label="Email" value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
-      <RButton small disabled={!name.trim()} onClick={() => { onAdd(name.trim(), email.trim()); setName(''); setEmail('') }}>Add person</RButton>
+      <RButton small disabled={!name.trim()} onClick={add}>Add person</RButton>
     </Flex>
   )
 }

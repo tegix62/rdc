@@ -61,8 +61,8 @@ export function boxesFor(sections: any[], layout: Layout | null, latticeId: stri
     const e = layout.boxes.find((b) => b.id !== undefined && b.id === idOf(s._key))
     let box: Box
     if (!e) { box = {...f, y: bottom + 2}; bottom = box.y + box.h } // a new section goes below everything
-    else if (changed.has(s._key) && isLooseId(e.id) && s._type !== 'mediaRowSection') box = {...e} // words typed in, a button renamed: its box keeps its size, and the page grows if the words need it
-    else if (changed.has(s._key)) box = {...f, x: isLooseId(e.id) ? Math.max(0, Math.min(e.x, W - f.w)) : f.x, y: e.y} // a row keeps its place in the page (centred, or on its columns); a loose piece keeps where it was put
+    else if (changed.has(s._key) && (isLooseId(e.id) || e.exact) && s._type !== 'mediaRowSection') box = {...e} // words typed in, a button renamed: its box keeps its size, and the page grows if the words need it
+    else if (changed.has(s._key)) box = {...f, ...(e.exact && {exact: true}), x: isLooseId(e.id) || e.exact ? Math.max(0, Math.min(e.x, W - f.w)) : f.x, y: e.y} // a row keeps its place in the page (centred, or on its columns); a loose piece keeps where it was put
     else box = {...e}
     boxes.push(box)
   })
@@ -414,10 +414,11 @@ const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y <
 export function makeRoom(boxes: Box[], id: string): Box[] {
   const me = boxes.find((b) => b.id === id)!
   const done = [me]
+  const gap = me.exact ? 1 : GAP_UNITS // the same on the page: one that is not exact is drawn at half
   const at = new Map<Box, Box>([[me, me]])
   for (const b of boxes.filter((o) => o !== me).sort((p, q) => p.y - q.y)) {
     let c = b
-    for (let hit = done.filter((o) => overlaps(c, o)); hit.length; hit = done.filter((o) => overlaps(c, o))) c = {...c, y: Math.max(...hit.map((o) => o.y + o.h)) + GAP_UNITS}
+    for (let hit = done.filter((o) => overlaps(c, o)); hit.length; hit = done.filter((o) => overlaps(c, o))) c = {...c, y: Math.max(...hit.map((o) => o.y + o.h)) + gap}
     done.push(c)
     at.set(b, c)
   }

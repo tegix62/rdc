@@ -54,14 +54,14 @@ export function DateField({label, value, onSave, placeholder}: {label: string; v
   )
 }
 
-export function Field({label, value, onSave, multiline, placeholder}: {label: string; value: string; onSave: (v: string) => void; multiline?: boolean; placeholder?: string}) {
+export function Field({label, value, onSave, multiline, rows = 3, placeholder}: {label: string; value: string; onSave: (v: string) => void; multiline?: boolean; rows?: number; placeholder?: string}) {
   const [v, setV] = useState(value)
   useEffect(() => setV(value), [value])
   return (
     <Stack gap={2}>
       <Text size={1} weight="medium">{label}</Text>
       {multiline ? (
-        <RoomsTextArea fontSize={1} rows={3} aria-label={label} value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onSave(v)} />
+        <RoomsTextArea fontSize={1} rows={rows} aria-label={label} value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onSave(v)} />
       ) : (
         <RoomsTextInput fontSize={1} aria-label={label} value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onSave(v)} />
       )}

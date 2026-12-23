@@ -70,6 +70,13 @@ check('Next steps to the following sketch', (await label()).includes(String(t14 
 await page.locator('.room-viewer [data-pick]').first().click()
 await page.waitForTimeout(700)
 await page.locator('.room-viewer [data-pick-note]').fill('love the lettering')
+await page.locator('.room-viewer [data-pick]').click(); await page.waitForTimeout(500)
+check('unpicked: no note to write', (await page.locator('.room-viewer [data-pick-note]').count()) === 0)
+check('the keyboard stays on Pick', await page.evaluate(() => document.activeElement?.matches('[data-pick]')))
+await page.locator('.room-viewer [data-pick]').click(); await page.waitForTimeout(500)
+check('picked again: the note is still there', (await page.locator('.room-viewer [data-pick-note]').inputValue()) === 'love the lettering')
+{ let out = 0; for (let i = 0; i < 12; i++) { await page.keyboard.press(i < 7 ? 'Tab' : 'Shift+Tab'); if (!(await page.evaluate(() => !!document.activeElement?.closest('.room-viewer')))) out++ }
+  check('Tab stays in the large view', out === 0, String(out)) }
 await page.locator('.room-viewer [data-close-stage] img').click()
 await page.waitForTimeout(500)
 check('tapping the picture closes the viewer', (await page.locator('.room-viewer').count()) === 0)

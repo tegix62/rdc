@@ -256,6 +256,26 @@ async function start(phone) {
   await ctx.close()
 }
 
+// ---- an update with no words of its own: the room's note at the top stands on the cover ----
+for (const phone of [false, true]) {
+  const {page, ctx, call, hm, draft, stored, prev, wait} = await start(phone), how = phone ? 'phone' : 'computer'
+  await call(`/updates/${draft.id}`, 'PATCH', {words: '', blocks_json: JSON.stringify([{id: 'b1', type: 'cover'}, {id: 'b2', type: 'words'}])})
+  const intro = (await call(`/rooms/${hm.id}`)).room.intro
+  await page.locator('[data-back]').first().click(); await wait()
+  await page.locator('[data-list-away], [data-rooms-root]').getByRole('button', {name: /Gristmill/}).first().click(); await wait(1200); await page.locator('[data-back]').first().click(); await wait()
+  await page.locator('[data-list-away], [data-rooms-root]').getByRole('button', {name: /Halfmoon Coffee/}).first().click(); await wait(800); await page.getByRole('button', {name: `Open update ${draft.number}`}).click(); await wait(1500)
+  if (phone) { await page.locator('[data-pane-tabs] button:has-text("Layout")').click(); await wait(1500) }
+  const at = prev.locator('[data-words-at="words"]').first()
+  check(`${how}: the room's note on the cover can be typed over`, !!intro && (await at.innerText()).includes(intro))
+  const press = async () => { const b = await at.boundingBox(); if (phone) await page.touchscreen.tap(b.x + 20, b.y + 6); else await page.mouse.click(b.x + 20, b.y + 6); await wait(500) }
+  await press(); await page.keyboard.press('Escape'); await wait()
+  check(`${how}: looking changes nothing`, !(await stored()).words && (await call(`/rooms/${hm.id}`)).room.intro === intro)
+  if (phone) { await page.getByRole('button', {name: 'Done'}).click(); await wait() } // what is picked after the typing has its sheet open
+  await press(); await page.keyboard.type('Round three.'); await page.keyboard.press('Escape'); await wait(900)
+  check(`${how}: the first letter takes its place, in this update alone`, (await stored()).words === 'Round three.' && (await call(`/rooms/${hm.id}`)).room.intro === intro, JSON.stringify((await stored()).words))
+  await ctx.close()
+}
+
 check('no page errors', errors.length === 0, errors.join(' | '))
 await browser.close()
 done()

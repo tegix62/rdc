@@ -33,7 +33,7 @@ export function RoomHeader({company, address, status, updates, selected, copied,
           <IconButton icon="open" label={R.openAsClient} onPress={onOpenAsClient} data-open-client="" />
           <RButton data-manage style={{padding: '0 10px'}} aria-expanded={manageOpen} aria-pressed={narrow ? undefined : manageOpen} onClick={onManage}>{R.manage}</RButton>
         </>} />
-      <div data-room-updates style={{display: 'flex', flex: 'none', flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'stretch' : 'center', flexWrap: narrow ? 'nowrap' : 'wrap', gap: 8, padding: narrow ? '8px 12px' : '8px 16px', borderBottom: '1px solid ' + NAVY, background: COLOR.white, fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>
+      <div data-room-updates style={{display: 'flex', flex: 'none', flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'stretch' : 'center', flexWrap: narrow ? 'nowrap' : 'wrap', gap: 8, padding: '8px 16px', borderBottom: '1px solid ' + NAVY, background: COLOR.white, fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>
         <div data-room-status style={{order: narrow ? 0 : 1, marginLeft: narrow ? 0 : 'auto', color: shut ? COLOR.alert : COLOR.ink, fontWeight: shut ? 600 : 400}}>
           {STATUS[status] ?? status}, {n} {n === 1 ? R.update : R.updates}
           {/* opens the room the way a client sees it (a fresh personal link); the bare address alone would not let anyone in */}
@@ -42,7 +42,7 @@ export function RoomHeader({company, address, status, updates, selected, copied,
           {copied && <span style={{display: narrow ? 'block' : 'inline', marginLeft: narrow ? 0 : 16}}>{R.copied} {copied}</span>}
         </div>
         {/* a chip's words, not its edge, stand under the status and the name's margin */}
-        <div data-strip={narrow ? undefined : true} data-update-chips style={{display: 'flex', gap: 8, ...(narrow ? {overflowX: 'auto', margin: '0 -12px'} : {flexWrap: 'wrap', marginLeft: -12})}}>
+        <div data-strip={narrow ? undefined : true} data-update-chips style={{display: 'flex', gap: 8, ...(narrow ? {overflowX: 'auto', margin: '0 -16px 0 -12px'} : {flexWrap: 'wrap', marginLeft: -12})}}>
           {updates.map((u) => (
             <RButton key={u.id} aria-label={`Open update ${u.number}`} aria-current={u.id === selected ? 'page' : undefined}
               style={chip} onClick={() => onSelect(u.id)}>{u.label}</RButton>

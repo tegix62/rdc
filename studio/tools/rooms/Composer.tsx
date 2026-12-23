@@ -31,7 +31,7 @@ import {BlockList} from './BlockList'
 import {PhoneBlockList} from './PhoneBlockList'
 import {BrowseHint} from './BrowseHint'
 import {PhonePageBar} from './PhonePageBar'
-import {addElement, addPageAfter, withoutBlock, type Added, type Rect} from '../../../src/lib/rooms/deck/elements'
+import {NEW_NOTE, addElement, addPageAfter, withoutBlock, type Added, type Rect} from '../../../src/lib/rooms/deck/elements'
 import {ElementChooser, type ElementKind} from './ElementChooser'
 import {UploadPanel} from './UploadPanel'
 import {FORMATS} from '../../../src/lib/rooms/deck/grid'
@@ -43,7 +43,7 @@ import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
 import {RButton} from '../button'
-import {FONT} from '../look'
+import {COLOR, FONT} from '../look'
 import {Preview, type HandEdit} from './Preview'
 import type {WordsAt} from './previewWords'
 import {HandEditor, blockLabel} from './HandEditor'
@@ -288,7 +288,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const setBlock = (id: string, patch: Partial<BlockSpec>) => setBlocks(blocks.map((b) => (b.id === id ? {...b, ...patch} : b)))
   const published = upd.status === 'published'
   const phase = full.phases.find((p) => p.id === upd.phase_id)
-  const info = (b: BlockSpec) => ({summary: summary(b, me, ctx.room), empty: isEmpty(b, me, ctx.room)})
+  const info = (b: BlockSpec) => ({summary: summary(b, me, ctx.room), empty: isEmpty(b, me, ctx.room) && !(b.type === 'words' && typedNow?.at === 'words' && typedNow.value.trim())})
 
   const addBlock = (type: BlockType): string => {
     // a block already in the order but with nothing to show is brought into the list, not added twice
@@ -465,7 +465,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         if (!people.length) return setWhoFor(true)
         const names = people.map((p) => p.name)
         const to = names.length > 2 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names.join(' and ')
-        if (!(await sure(`Send Update ${upd.number} to ${to}? They see it at once.`, 'Send'))) return
+        /* a new text nobody wrote in would go to them as it stands: say so where it can still be stopped */
+        const unwritten = blocks.some((b) => b.type === 'note' && !hidden.has(b.id) && Object.values(NEW_NOTE).some((w) => w === b.heading || w === b.text)) ? ' One text still says “Write here.” or “New text”.' : ''
+        if (!(await sure(`Send Update ${upd.number} to ${to}? They see it at once.${unwritten}`, 'Send'))) return
         setUpd(await api<UpdateRow>(`/updates/${upd.id}/publish`, {method: 'POST', json: {}}))
         asSent.current = steps.current.undo.length
       }
@@ -508,6 +510,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   /** open a block's editor in the form, scroll to it and flash it */
   const focusBlock = (id: string) => {
     setOpen(id)
+    showBlock(id)
+  }
+  const showBlock = (id: string) => {
     setTimeout(() => { const el = document.querySelector<HTMLElement>(`[data-block-id="${id}"]`); el?.scrollIntoView({block: 'nearest', behavior: 'smooth'}); el?.animate([{outline: '2px solid #1e3a8a'}, {outline: '2px solid transparent'}], {duration: 1200}) }, 50)
   }
   /** a click on a block's bar: show the first page it appears on */
@@ -601,8 +606,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       <Box data-form style={narrow
         // one column: the Rooms pane scrolls, so Send sticks to its edge
         ? {display: 'flex', width: '100%', flex: 'none', flexDirection: 'column', scrollPaddingBottom: 90}
-        : {display: wide ? 'none' : 'flex', width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px)', scrollPaddingBottom: 90}}>
-        <Stack gap={4} padding={3} style={{flex: '1 0 auto'}}>
+        : {display: wide ? 'none' : 'flex', width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px - var(--manage, 0px))', scrollPaddingBottom: 90}}>
+        <Stack gap={4} style={{flex: '1 0 auto', padding: 16}}>
           <Flex align="center" gap={2} wrap="wrap">
             {onBack && <RButton small variant="quiet" onClick={onBack}>Back to room</RButton>}
             <Text size={2} weight="semibold">Update {upd.number}</Text>
@@ -619,7 +624,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           {/* a phone gets one tidy row per block, one open at a time; desktop keeps the full list */}
           {(() => {
             const List = narrow ? PhoneBlockList : BlockList
-            return <List {...(narrow ? {startOpen: wordsFor} : {})} blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock}
+            return <List {...(narrow ? {startOpen: wordsFor} : {})} blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={(t) => { const id = addBlock(t); if (!narrow) showBlock(id); return id }} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock}
               body={(b) => <BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} />} />
           })()}
 
@@ -646,23 +651,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </details>
         </Stack>
 
-        {whoFor && (
-          <LinkDialog title="Who is this for?" hint={`Update ${upd.number} goes to them, with their own link to the room.`} action="Add and send" onClose={() => { added.current = null; setWhoFor(false) }}
-            onSubmit={async (name, email) => {
-              try {
-                // added, then the send failed: trying again sends to the person already added, not a second one
-                const r = added.current?.name === name ? added.current : {...(await api<{link: string}>(`${roomUrl}/people`, {method: 'POST', json: {name, email: email || undefined}})), name}
-                added.current = r
-                setUpd(await api<UpdateRow>(`/updates/${upd.id}/publish`, {method: 'POST', json: {}}))
-                asSent.current = steps.current.undo.length
-                await loadFull()
-                onChanged?.()
-                return {name, link: r.link}
-              } catch (e) { onFail(e); return null }
-            }} />
-        )}
         {/* the footer: what sending does, always in view */}
-        {!narrow && <Flex data-send align="center" gap={3} padding={3} style={{position: 'sticky', bottom: 0, flex: 'none', zIndex: 3, background: published && dirty ? '#fff8e1' : '#fff', borderTop: '1px solid #1a1a1a'}}>
+        {!narrow && <Flex data-send align="center" gap={3} padding={3} style={{position: 'sticky', bottom: 0, flex: 'none', zIndex: 3, background: published && dirty ? COLOR.gray : '#fff', borderTop: '1px solid #1a1a1a'}}>
           <Box flex={1}>
             <Text size={1}>
               {published ? (dirty ? 'Sent. Your changes show only here until you send them.' : `Sent ${upd.date_label ?? ''}`.trim()) : 'A draft. The client can’t see it yet.'}
@@ -735,9 +725,26 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       </Box>
       )}
 
+      {/* outside the panes: Send is pressed from either */}
+      {whoFor && (
+        <LinkDialog title="Who is this for?" hint={`Update ${upd.number} goes to them, with their own link to the room.`} action="Add and send" onClose={() => { added.current = null; setWhoFor(false) }}
+          onSubmit={async (name, email) => {
+            try {
+              // added, then the send failed: trying again sends to the person already added, not a second one
+              const r = added.current?.name === name ? added.current : {...(await api<{link: string}>(`${roomUrl}/people`, {method: 'POST', json: {name, email: email || undefined}})), name}
+              added.current = r
+              setUpd(await api<UpdateRow>(`/updates/${upd.id}/publish`, {method: 'POST', json: {}}))
+              asSent.current = steps.current.undo.length
+              await loadFull()
+              onChanged?.()
+              return {name, link: r.link}
+            } catch (e) { onFail(e); return null }
+          }} />
+      )}
+
       {/* On a phone the bar is at the foot of the screen in both panes: Edit | Preview, and Send. It is data-send too, as the desktop footer is. */}
       {narrow && (
-        <Flex data-phone-bar data-send align="center" gap={3} style={{position: 'sticky', bottom: 0, zIndex: 4, flex: 'none', marginTop: 'auto', background: '#fff', padding: '8px 12px 14px'}}>
+        <Flex data-phone-bar data-send align="center" gap={3} style={{position: 'sticky', bottom: 0, zIndex: 4, flex: 'none', marginTop: 'auto', background: '#fff', padding: '8px 16px 14px 4px'}}>
           <Flex data-pane-tabs flex="none">
             {(['form', 'preview'] as const).map((k) => (
               <RButton key={k} aria-pressed={pane === k} onClick={() => { setWordsFor(null); setPane(k) }} style={{height: 48}}>
@@ -748,7 +755,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           {(!published || dirty) ? (
             <RButton variant="primary" style={{flex: 1}} onClick={publish}>{published ? COPY.bar.sendChanges : COPY.bar.send}</RButton>
           ) : (
-            <Box flex={1}><span style={{fontFamily: FONT.body, fontSize: 14, color: '#1a1a1a'}}>{`${COPY.bar.sent} ${upd.date_label ?? ''}`.trim()}</span></Box>
+            <Box flex={1}><span style={{fontFamily: FONT.head, fontSize: 15, lineHeight: '20px', color: '#1a1a1a'}}>{`${COPY.bar.sent} ${upd.date_label ?? ''}`.trim()}</span></Box>
           )}
         </Flex>
       )}

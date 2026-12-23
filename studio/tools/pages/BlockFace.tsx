@@ -1,5 +1,5 @@
 /*
-  PAGES: a Button and an Embed on the page. BlockFace draws the piece as the site does. BlockFields is what a picked one
+  PAGES: a Button, an Embed and a Video's link on the page. BlockFace draws the piece as the site does. BlockFields is what a picked one
   is made of, right under it: a button's words, its link and its look; an embed's code. There is no form to open.
 
   Every change gives back the whole piece (`onChange`), one change at a time: when a field is left, on Enter, or for an
@@ -11,6 +11,7 @@ import type {CSSProperties} from 'react'
 import {buttonLink, buttonProblem, buttonWords} from '../../../src/lib/button'
 import {VIDEO_HOSTS, embedHtml, embedProblem, embedSrc, parseEmbed} from '../../../src/lib/embed'
 import {embedUrl} from '../../../src/lib/video'
+import {stripStegaKey} from '../../../src/lib/stega'
 import {RButton} from '../button'
 import {ProjectPicks} from './HomeFace'
 import {Plus} from './Plus'
@@ -46,11 +47,23 @@ export function withCode(item: any, code: string): any {
   return {...item, code}
 }
 
+/* a YouTube or Vimeo address, or that of a video file */
+const videoAddress = (v: string) => { const t = v.trim(); return t && !/^https?:/i.test(t) ? `https://${t}` : t }
+const isFile = (v: string) => /^https:\/\/[^\s?#]+\.(mp4|webm|mov|m4v)([?#]\S*)?$/i.test(v)
+const videoProblem = (v: string) => { const a = videoAddress(v); return !a || embedUrl(a) || isFile(a) ? null : 'A YouTube or Vimeo link, or a link to a video file (.mp4)' }
+/** The video with this address and no other: one video, so an upload it had gives way. An address that cannot play changes nothing. */
+export function withVideo(item: any, v: string): any {
+  if (videoProblem(v)) return item
+  const a = videoAddress(v), {url: _u, videoSrc: _s, videoFile, videoWebm, ...rest} = item
+  if (!a) return {...rest, ...(videoFile && {videoFile}), ...(videoWebm && {videoWebm})}
+  return {...rest, ...(embedUrl(a) ? {url: a} : {videoSrc: a})}
+}
+
 /* 16px: any smaller and an iPhone zooms the page in when the field is tapped */
 const FIELD: CSSProperties = {display: 'block', width: '100%', height: 44, padding: '0 10px', boxSizing: 'border-box', background: '#fff', color: INK, border: `1px solid ${INK}`, borderRadius: 0, font: '400 16px "Gothic A1", sans-serif', userSelect: 'text', WebkitUserSelect: 'text', appearance: 'none'}
 
 /* A field that keeps what is typed until it is left; leaving the piece while typing keeps it too. */
-function Field({name, value, say, onDone, problem, focus, area, now, onFocus}: {name: string; value: string; say: string; onDone: (v: string) => void; problem: (v: string) => string | null; focus?: boolean; area?: boolean; now?: (v: string) => boolean; onFocus: (on: boolean) => void}) {
+function Field({name, value, say, onDone, problem, focus, area, now, paste, onFocus}: {/** what is pasted counts at once */ paste?: boolean; name: string; value: string; say: string; onDone: (v: string) => void; problem: (v: string) => string | null; focus?: boolean; area?: boolean; now?: (v: string) => boolean; onFocus: (on: boolean) => void}) {
   const [text, setText] = useState(value)
   const [left, setLeft] = useState(!!value)
   const kept = useRef(value)
@@ -63,14 +76,14 @@ function Field({name, value, say, onDone, problem, focus, area, now, onFocus}: {
   const plain = name === 'label' || name === 'heading' // words, not an address or code
   const props = {
     'data-field': name, 'aria-label': say, placeholder: say, value: text, autoFocus: focus, autoCapitalize: plain ? undefined : 'none', autoCorrect: plain ? undefined : 'off', spellCheck: plain, autoComplete: 'off',
-    onChange: (e: any) => { const v = e.target.value; latest.current = {...latest.current, text: v}; setText(v); if (now?.(v)) keep(v) },
+    onChange: (e: any) => { const v = e.target.value; latest.current = {...latest.current, text: v}; setText(v); if (now?.(v) || (paste && e.nativeEvent?.inputType === 'insertFromPaste' && !problem(v))) keep(v) },
     onFocus: () => onFocus(true),
     onBlur: () => { onFocus(false); setLeft(true); keep(latest.current.text) },
     onKeyDown: (e: any) => { if (e.key === 'Enter' && !area) e.currentTarget.blur(); if (e.key === 'Escape') { latest.current = {...latest.current, text: kept.current}; setText(kept.current); e.currentTarget.blur() } },
   }
   return (
     <div style={{marginTop: name === 'link' ? 8 : 0}}>
-      {area ? <textarea {...props} rows={3} style={{...FIELD, height: 88, padding: '8px 10px', resize: 'none'}} /> : <input type="text" inputMode={name === 'link' ? 'url' : undefined} {...props} style={{...FIELD, border: `1px solid ${wrong ? ALERT : INK}`}} />}
+      {area ? <textarea {...props} rows={3} style={{...FIELD, height: 88, padding: '8px 10px', resize: 'none'}} /> : <input type="text" inputMode={name === 'link' || name === 'video' ? 'url' : undefined} {...props} style={{...FIELD, border: `1px solid ${wrong ? ALERT : INK}`}} />}
       {wrong && <div data-field-problem style={{font: '400 14px/20px "Gothic A1", sans-serif', color: ALERT, padding: '6px 0 0'}}>{wrong}</div>}
     </div>
   )
@@ -98,6 +111,8 @@ export function BlockFields({item, src, x, y, width, focus, onChange, onTyping}:
     <div ref={box} data-block-fields onPointerDown={stop} onClick={stop} onDoubleClick={stop} style={{position: 'absolute', left: x, top: y, width, zIndex: 75, scrollMargin: 12, boxSizing: 'border-box', padding: 8, background: '#fff', outline: `2px solid ${NAVY}`, pointerEvents: 'auto', cursor: 'default'}}>
       {item._type === 'homeRowSection' || item._type === 'homeWorkSection' ? <ProjectPicks item={item} src={src} onChange={give} /> : item._type === 'workSection' ? (
         <Field name="heading" say="Heading" value={item.heading ?? ''} focus={focus} problem={() => null} onDone={(heading) => give({...latest.current, heading})} onFocus={onTyping} />
+      ) : item._type === 'mediaVideo' ? (
+        <Field name="video" say="YouTube, Vimeo or video file link" value={stripStegaKey(item.url ?? item.videoSrc) ?? ''} focus={focus} problem={videoProblem} paste onDone={(v) => { const next = withVideo(latest.current, v); if (next !== latest.current) give(next) }} onFocus={onTyping} />
       ) : item._type === 'buttonSection' ? (
         <>
           <Field name="label" say="Words" value={item.label ?? ''} focus={focus} problem={() => null} onDone={(label) => give({...latest.current, label})} onFocus={onTyping} />

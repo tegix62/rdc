@@ -411,3 +411,14 @@ GitHub runs all of them, and the Pages checks in Safari's engine too.
 
 Known gap: Pages does not know the shape of a video file that has no poster, and draws it wide. The site shows it in its
 own shape, so what is published is right and only Pages is off.
+
+## A piece goes where it is put, on pages as on posts (Chris, 23 Dec)
+
+- On a computer every piece of a page or case study is dragged as a post's is: to any place on the lit grid, what it lands on
+  makes room. Before, only a piece Shuffle had set loose could be placed; the rest could only change order. Over a row with
+  room it joins that row. The bar beside a row moves the row. Home, and Phone view, stay rows.
+- `letGo` (`src/lib/builder/loose.ts`) gives every section a box where it is drawn. Those boxes are marked `exact`: their gaps are
+  kept whole. Layouts saved before are still drawn with halved gaps, and turn exact when a piece is first dragged. Halved, a piece
+  could stand only beside the upper half of a taller one.
+- The site must have this code before a page dragged this way is published, or its gaps are drawn at half.
+- Typed on the page: a heading in a post (the button, or "# "), and a video's link (under the picked video).

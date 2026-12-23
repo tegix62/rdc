@@ -80,7 +80,7 @@ export function PhoneBlockList({startOpen = null, blocks, open: wordingOpen, onO
         )
       })}
       <button type="button" data-rfocus data-add-toggle aria-expanded={adding} onClick={() => setAdding(!adding)}
-        style={{all: 'unset', boxSizing: 'border-box', minHeight: 44, display: 'flex', alignItems: 'center', padding: '0 2px', fontFamily: FONT.head, fontSize: 15, fontWeight: 600, color: COLOR.navy, cursor: 'pointer'}}>
+        style={{all: 'unset', boxSizing: 'border-box', minHeight: 44, display: 'flex', alignItems: 'center', padding: 0, fontFamily: FONT.head, fontSize: 15, fontWeight: 600, color: COLOR.navy, cursor: 'pointer'}}>
         + {COPY.blocks.add}
       </button>
       {adding && (

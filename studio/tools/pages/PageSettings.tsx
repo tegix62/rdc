@@ -8,6 +8,7 @@
 */
 import {RButton} from '../button'
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
+import type {KeyboardEvent} from 'react'
 import {useClient} from 'sanity'
 import {POST_CATEGORIES, WORK_CATEGORIES} from '../../lib/categories'
 import {pathFor} from '../../components/PagePreview'
@@ -16,6 +17,7 @@ import type {Change} from './usePageDoc'
 import {cdnSrc} from './PageCanvas'
 import {Pictures} from './Pictures'
 import {Plus} from './Plus'
+import {useKeyboard} from './PhoneChrome'
 import {ALERT, INK, LABEL as NAME, NAVY} from '../look'
 
 export const slugify = (s: string): string => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
@@ -67,13 +69,19 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
   commit.current = () => { commitTitle(); commitAddr(); commitDesc() }
   useLayoutEffect(() => () => commit.current(), [])
 
+  /* Enter in a one-line box: done here, on to the page */
+  const enter = (e: KeyboardEvent<HTMLInputElement>) => { if (e.key !== 'Enter' || e.nativeEvent.isComposing) return; e.preventDefault(); e.currentTarget.blur(); onClose() }
+  /* a keyboard covers the end of the form: it can be scrolled up over it */
+  const panel = useRef<HTMLDivElement>(null)
+  const covered = useKeyboard(panel)
+
   return (
     <>
-    <div data-page-settings data-phone-settings={phone || undefined} aria-hidden={!open} style={{position: 'absolute', top: 0, right: 0, bottom: 0, width: phone ? '100%' : 360, zIndex: 80, background: '#fff', borderLeft: phone ? 0 : `1px solid ${NAVY}`, boxSizing: 'border-box', padding: '8px 16px 16px', transform: `translateX(${open ? 0 : phone ? '101%' : '361px'})`, transition: 'transform 180ms ease', overflowY: 'auto', visibility: open ? 'visible' : 'hidden'}}>
+    <div ref={panel} data-page-settings data-phone-settings={phone || undefined} aria-hidden={!open} style={{position: 'absolute', top: 0, right: 0, bottom: 0, width: phone ? '100%' : 360, zIndex: 80, background: '#fff', borderLeft: phone ? 0 : `1px solid ${NAVY}`, boxSizing: 'border-box', padding: `8px 16px ${16 + (phone ? covered : 0)}px`, transform: `translateX(${open ? 0 : phone ? '101%' : '361px'})`, transition: 'transform 180ms ease', overflowY: 'auto', visibility: open ? 'visible' : 'hidden'}}>
       <label style={LABEL} htmlFor="ps-title">Title</label>
-      <input id="ps-title" ref={boxes.title} data-field="title" aria-invalid={bad === 'title' || undefined} style={field('title')} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle} />
+      <input id="ps-title" ref={boxes.title} data-field="title" aria-invalid={bad === 'title' || undefined} style={field('title')} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle} onKeyDown={enter} />
       <label style={LABEL} htmlFor="ps-addr">Address</label>
-      <input id="ps-addr" ref={boxes.address} data-field="address" aria-invalid={bad === 'address' || undefined} style={field('address')} value={shownAddr} onChange={(e) => { setFollows(false); setAddr(e.target.value) }} onBlur={commitAddr} />
+      <input id="ps-addr" ref={boxes.address} data-field="address" aria-invalid={bad === 'address' || undefined} style={field('address')} value={shownAddr} onChange={(e) => { setFollows(false); setAddr(e.target.value) }} onFocus={(e) => { if (follows) e.currentTarget.select() }} onBlur={commitAddr} onKeyDown={enter} />
       <div data-path style={{marginTop: 6, font: '400 14px/20px "Gothic A1", sans-serif', color: INK, minHeight: 20}}>{slugify(shownAddr) && path?.path /* a grid item has no page: the grid it is in */}</div>
       {bad === 'address' && slugNow && slugify(shownAddr) === slugNow && <div data-address-taken role="alert" style={{marginTop: 2, font: '700 14px/20px "Gothic A1", sans-serif', color: ALERT}}>Already used by another page</div>}
       <label style={LABEL} htmlFor="ps-desc">Description</label>

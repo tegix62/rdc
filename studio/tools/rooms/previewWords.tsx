@@ -31,7 +31,7 @@ export type PreviewWords = {
 }
 
 /** One element of the preview that shows words Chris wrote: `from`, `to` say which of the drawn paragraphs (`parts`) it holds. */
-type Target = {el: HTMLElement; at: WordsAt; parts?: string[]; from?: number; to?: number; line?: boolean}
+type Target = {el: HTMLElement; at: WordsAt; parts?: string[]; from?: number; to?: number; line?: boolean; /** what stands there while the update has no words of its own: the room's note at the top. It goes with the first letter. */ standIn?: string}
 type Doc = Document & {__words?: Target[]; __ended?: boolean}
 
 const all = <T extends Element = HTMLElement>(el: ParentNode, q: string) => [...el.querySelectorAll<T>(q)]
@@ -67,7 +67,7 @@ export function markPageWords(doc: Document, pages: Page[], ctx: Ctx): void {
     sec.removeAttribute('inert')
     if (p.type === 'cover') {
       const el = sec.querySelector<HTMLElement>(':scope > [data-piece="cover-words"]')
-      if (el && p.cover!.words && u.words.length) found.push({el, at: 'words'})
+      if (el && p.cover!.words && (u.words.length || ctx.room.intro)) found.push({el, at: 'words', ...(u.words.length ? {} : {standIn: ctx.room.intro!})})
       continue
     }
     const drawn = all(sec, ':scope > .pz')
@@ -95,11 +95,11 @@ export function markPhoneWords(doc: Document, ctx: Ctx): void {
   for (const w of all(doc, '[data-bid]')) {
     const b = u?.blocks?.find((x) => x.id === w.dataset.bid)
     const at = (q: string, field: WordsAt, line?: boolean) => { const el = w.querySelector<HTMLElement>(q); if (el) found.push({el, at: field, line}) }
-    const ps = (q: string, field: WordsAt) => { const el = holding(all(w, q)); if (el) found.push({el, at: field}) }
+    const ps = (q: string, field: WordsAt, standIn?: string) => { const el = holding(all(w, q)); if (el) found.push({el, at: field, standIn}) }
     if (b?.type === 'words') ps(':scope > .c6 > p', 'words')
     if (b?.type === 'next') at('.pnext > p', 'next', true)
     if (b?.type === 'note') { at('.ph2', `note:${b.id}:heading`, true); ps(':scope > .c6 > p', `note:${b.id}:text`) }
-    if (b?.type === 'cover' && u!.words.length && wordsOnCover(u!.blocks!)) ps('.pcover > div:last-child > p', 'words')
+    if (b?.type === 'cover' && wordsOnCover(u!.blocks!) && (u!.words.length || ctx.room.intro)) ps('.pcover > div:last-child > p', 'words', u!.words.length ? undefined : ctx.room.intro!)
   }
   marked(doc as Doc, found)
 }
@@ -160,7 +160,7 @@ export function useTypeOnPreview(words: PreviewWords | undefined, frame: {curren
     if (!doc || !api.current || hold?.current) return false
     const t = wordsAt(doc, x, y)
     if (!t) return false
-    const source = api.current.source(t.at)
+    const own = api.current.source(t.at), source = own || t.standIn || ''
     const slice = sliceOf(source, t)
     if (!slice) return false
     if (hold) hold.current = true
@@ -181,7 +181,7 @@ export function useTypeOnPreview(words: PreviewWords | undefined, frame: {curren
     // at once, inside the tap: a phone only brings its keyboard up for that
     flushSync(() => setTyping({at: t.at, line: t.line, text: source.slice(...slice), before: source.slice(0, slice[0]), after: source.slice(slice[1]), host, ground, moved, n: ++n.current}))
     const typed = host.firstElementChild
-    if (typed && Object.values(NEW_NOTE).includes(source)) doc.getSelection()?.selectAllChildren(typed) // what a new text says goes with the first letter
+    if (typed && (Object.values(NEW_NOTE).includes(source) || (!own && t.standIn))) doc.getSelection()?.selectAllChildren(typed) // what a new text says goes with the first letter
     all(host, '[data-para]').forEach((p, i) => { p.style.translate = moved[i] ?? moved[moved.length - 1] ?? '' })
     return true
   }, [frame, hold])

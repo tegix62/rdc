@@ -4,6 +4,7 @@
   left out of the list (hidden); Add brings one in. A row opens in place to
   its wording. The cover stays first.
 */
+import {eatSecondPress} from '../secondPress'
 import {useState, type ReactNode} from 'react'
 import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
 import {REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
@@ -86,7 +87,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
                   <Box flex={tight ? undefined : 'none'}><Text size={1} weight="medium">{BLOCK_NAME[b.type]}</Text></Box>
                   {/* a block whose editor is on show under the row already says what it holds there */}
                   {summary && !inline?.(b) && <Box flex={1} style={{minWidth: 0, overflowWrap: 'anywhere'}} data-summary><Text size={1}>{summary}</Text></Box>}
-                  {empty && <Text size={1}>{COPY.blocks.emptyNotShown}</Text>}
+                  {empty && <Box flex={tight ? undefined : 'none'}><Text size={1}>{COPY.blocks.emptyNotShown}</Text></Box>}
                 </Flex>
               </Box>
               {!tight && newPage}
@@ -97,7 +98,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
                 </span>
               )}
               <span data-row-controls style={{display: 'flex'}}><RButton small variant="quiet" data-open aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : b.id)}>{isOpen ? 'Close' : 'Wording'}</RButton>
-                {!cover && <RButton small variant="quiet" aria-label="Remove" title={`Remove ${BLOCK_NAME[b.type]}`} data-remove-block onClick={() => onRemove(b)}><Icon name="remove" size={18} /></RButton>}</span>
+                {!cover && <RButton small variant="quiet" aria-label="Remove" title={`Remove ${BLOCK_NAME[b.type]}`} data-remove-block onClick={() => { eatSecondPress(); onRemove(b) }}><Icon name="remove" size={18} /></RButton>}</span>
             </Flex>
             {inline?.(b) && <Box padding={3} data-inline style={{borderTop: '1px solid var(--card-border-color)'}}>{inline(b)}</Box>}
             {isOpen && (

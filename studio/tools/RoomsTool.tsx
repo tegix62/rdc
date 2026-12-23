@@ -19,6 +19,7 @@ import {RoomsTextInput} from './rooms/RoomsTextInput'
 import {RoomsTextArea} from './rooms/RoomsTextArea'
 import {DEFAULT_DISCLAIMER} from '../lib/roomsWatermark'
 import type {Env} from './rooms/Composer'
+import {Field} from './rooms/Drawer'
 import {RoomScreen} from './rooms/RoomScreen'
 import {useNarrow} from './rooms/narrow'
 import {BAR_H, ToolBar} from './ToolBar'
@@ -104,23 +105,6 @@ const LOOK = `
 `
 
 /* ---------- small pieces ---------- */
-
-function Field({label, value, onSave, multiline, placeholder}: {label: string; value: string; onSave: (v: string) => void; multiline?: boolean; placeholder?: string}) {
-  const [v, setV] = useState(value)
-  useEffect(() => setV(value), [value])
-  const dirty = v !== value
-  return (
-    <Stack gap={2}>
-      <Text size={1} weight="medium">{label}</Text>
-      {multiline ? (
-        <RoomsTextArea rows={3} value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => dirty && onSave(v)} />
-      ) : (
-        <RoomsTextInput value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => dirty && onSave(v)} />
-      )}
-    </Stack>
-  )
-}
-
 
 /* ---------- in-page questions (no browser pop-ups: they are blocked in some places and off-style everywhere) ---------- */
 
@@ -321,11 +305,11 @@ function StoragePanel({onFail}: {onFail: (e: unknown) => void}) {
       <Text size={1} weight="medium">Storage</Text>
       <Text size={1}>{rep.removed.count ? `${rep.removed.count} removed ${rep.removed.count === 1 ? 'item still has its' : 'items still have their'} files stored (${mb(rep.removed.bytes)}). Nothing shows them.` : 'No removed items have files left in storage.'}</Text>
       <Flex gap={2}>
-        <RButton small disabled={!rep.removed.count} data-clear-removed onClick={async () => { if (!(await sure(`Delete the stored files of ${rep.removed.count} removed item${rep.removed.count === 1 ? '' : 's'}? This can’t be undone. Their numbers stay retired.`, 'Delete files'))) return; try { const r = await api<{cleared: number}>('/storage/clear-removed', {method: 'POST', json: {}}); setNote(`Cleared the files of ${r.cleared} item${r.cleared === 1 ? '' : 's'}.`); await load() } catch (e) { onFail(e) } }}>Clear out removed files</RButton>
+        <RButton small edge disabled={!rep.removed.count} data-clear-removed onClick={async () => { if (!(await sure(`Delete the stored files of ${rep.removed.count} removed item${rep.removed.count === 1 ? '' : 's'}? This can’t be undone. Their numbers stay retired.`, 'Delete files'))) return; try { const r = await api<{cleared: number}>('/storage/clear-removed', {method: 'POST', json: {}}); setNote(`Cleared the files of ${r.cleared} item${r.cleared === 1 ? '' : 's'}.`); await load() } catch (e) { onFail(e) } }}>Clear out removed files</RButton>
       </Flex>
       <Text size={1}>{rep.unusedPictures.count ? `${rep.unusedPictures.count} mood-board ${rep.unusedPictures.count === 1 ? 'picture is' : 'pictures are'} on no update’s board, draft or sent.` : 'Every mood-board picture is on some update’s board.'}</Text>
       <Flex gap={2}>
-        <RButton small disabled={!rep.unusedPictures.count} data-remove-unused onClick={async () => { if (!(await sure(`Remove ${rep.unusedPictures.count} picture${rep.unusedPictures.count === 1 ? '' : 's'} that are on no update’s board? Any you meant for a later update would need dropping again. Their files stay until you clear out removed files.`, 'Remove'))) return; try { const r = await api<{removed: number}>('/storage/remove-unused-pictures', {method: 'POST', json: {}}); setNote(`Removed ${r.removed} picture${r.removed === 1 ? '' : 's'}.`); await load() } catch (e) { onFail(e) } }}>Remove pictures no update uses</RButton>
+        <RButton small edge disabled={!rep.unusedPictures.count} data-remove-unused onClick={async () => { if (!(await sure(`Remove ${rep.unusedPictures.count} picture${rep.unusedPictures.count === 1 ? '' : 's'} that are on no update’s board? Any you meant for a later update would need dropping again. Their files stay until you clear out removed files.`, 'Remove'))) return; try { const r = await api<{removed: number}>('/storage/remove-unused-pictures', {method: 'POST', json: {}}); setNote(`Removed ${r.removed} picture${r.removed === 1 ? '' : 's'}.`); await load() } catch (e) { onFail(e) } }}>Remove pictures no update uses</RButton>
       </Flex>
       {note && <Text size={1} muted>{note}</Text>}
     </Stack>
@@ -346,7 +330,7 @@ function SettingsPanel({onFail}: {onFail: (e: unknown) => void}) {
   }, [onFail])
   const phasesOf = (t: {phases_json?: string; phases?: string[]}) => t.phases ?? JSON.parse(t.phases_json || '[]')
   return (
-    <Box padding={4}>
+    <Box style={{padding: 16}}>
       <Stack gap={4} style={{maxWidth: 560}}>
         {disclaimer !== null && (
           <Field label="Disclaimer under every sketch (applies to new uploads)" multiline value={disclaimer}
@@ -365,10 +349,10 @@ function SettingsPanel({onFail}: {onFail: (e: unknown) => void}) {
         <Stack gap={3}>
           <Text size={1} weight="medium">Job templates, one phase per line</Text>
           {templates.map((t) => (
-            <Field key={t.name} label={t.name} multiline value={phasesOf(t).join('\n')}
+            <Field key={t.name} label={t.name} multiline rows={phasesOf(t).length + 1} value={phasesOf(t).join('\n')}
               onSave={(v) => api('/templates', {method: 'POST', json: {name: t.name, phases: v.split('\n').map((x) => x.trim()).filter(Boolean)}}).then((ts) => { setTemplates(ts); setSaved(`${t.name} saved. New rooms use it; existing rooms keep their phases.`) }).catch(onFail)} />
           ))}
-          <Flex><RButton small onClick={async () => {
+          <Flex><RButton small edge onClick={async () => {
             const name = (await ask('Template name (e.g. Merch drop)'))?.trim()
             if (name) api('/templates', {method: 'POST', json: {name, phases: ['Moodboard & discovery', 'Delivery']}}).then(setTemplates).catch(onFail)
           }}>New template</RButton></Flex>

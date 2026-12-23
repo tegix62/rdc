@@ -241,6 +241,17 @@ check('Use this layout for future updates saves the room’s order', JSON.parse(
   check('Remove on the row takes just that block', (await has('words')) === 0 && (await page.locator('[data-composer] [data-block]').count()) === n - 1)
   await page.locator('[data-undo]').click(); await page.waitForTimeout(500)
   check('and Undo brings it back', (await has('words')) === 1)
+  { const rows = await page.locator('[data-composer] [data-block]').count(), at = await row.locator('[data-remove-block]').boundingBox()
+    await page.mouse.dblclick(at.x + 6, at.y + 6, {delay: 20}); await page.waitForTimeout(500)
+    check('a double press on Remove takes one block, not the next one too', (await page.locator('[data-composer] [data-block]').count()) === rows - 1)
+    await page.locator('[data-undo]').click(); await page.waitForTimeout(500) }
+}
+
+{ // with Manage open the foot of the panel, where Send is, stays on the screen
+  await page.locator('[data-manage]').click(); await page.waitForTimeout(400)
+  const f = await page.locator('[data-send]').boundingBox(), h = page.viewportSize().height
+  check('Send stays on the screen with Manage open', !!f && f.y + f.height <= h + 1, JSON.stringify([f, h]))
+  await page.locator('[data-manage]').click(); await page.waitForTimeout(300)
 }
 
 // a published update waits for "Publish changes"

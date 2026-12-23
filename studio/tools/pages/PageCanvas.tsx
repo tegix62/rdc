@@ -7,6 +7,7 @@
   bands; 2 the pieces; 6 the pick outline; 20 the Add to the row strips; 55 a drop outline; 60 a piece being dragged;
   70 the chooser and the bar. How a drag feels is in feel.ts. Nothing here writes: every change goes out through `api`.
 */
+import {FAINT} from '../buttonStyle'
 import {useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
 import type {CSSProperties, ReactNode} from 'react'
@@ -29,6 +30,8 @@ import type {Run} from '../../../src/lib/builder/words'
 import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
 import {Chooser} from './Chooser'
 import {useKeepTyping} from './useKeepTyping'
+import {edgeScroll} from './edgeScroll'
+import {useHold, type Press} from './hold'
 import {Plus} from './Plus'
 import {Pictures} from './Pictures'
 import {useDeleteKey} from './useDeleteKey'
@@ -164,7 +167,7 @@ export interface CanvasProps {
 }
 
 type Target = {at: number; x: number; y: number; w: number; h: number}
-type Drag = {kind: 'row' | 'item' | 'loose'; rowKey: string; itemKey: string; sx: number; sy: number; dx: number; dy: number; moved: boolean; drop: Drop | null; hold?: Hold<Laid>; start?: Spot; base?: Layout; scroll?: number; hand?: boolean; /** holds the pointer to the piece */ catch?: () => void}
+type Drag = {kind: 'row' | 'item' | 'loose'; rowKey: string; itemKey: string; sx: number; sy: number; dx: number; dy: number; moved: boolean; drop: Drop | null; hold?: Hold<Laid>; start?: Spot; base?: Layout; scroll?: number; hand?: boolean; /** picked up by a finger held on it */ held?: boolean; /** holds the pointer to the piece */ catch?: () => void}
 /* a loose piece at a spot, and the layout that puts it there */
 type Laid = Spot & {lay: Layout}
 type Drop = {kind: 'row'; rowKey: string; index: number} | {kind: 'new'; at: number}
@@ -369,11 +372,12 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     const it = r?.items[0]
     return it ? {x: it.x, y: r!.y, w: it.w, pushed: lay.boxes.filter((b, i) => b.id !== boxOf(lay, key)?.id && b.y > base.boxes[i].y).map((b) => b.id!), lay} : null
   }
-  const startDrag = (e: React.PointerEvent, kind: 'row' | 'item' | 'loose', rowKey: string, itemKey: string) => {
+  const hold = useHold()
+  const startDrag = (e: React.PointerEvent | Press, kind: 'row' | 'item' | 'loose', rowKey: string, itemKey: string, held = false) => {
     if (!live) return
     /* the edge of a box being typed in goes as soon as the typing stops: the press is held from the start */
     if ((e.target as HTMLElement).closest('[data-pad]')) (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
-    const d: Drag = {kind, rowKey, itemKey, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null, scroll: scroller.current?.scrollTop ?? 0, hand: true}
+    const d: Drag = {kind, rowKey, itemKey, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null, scroll: scroller.current?.scrollTop ?? 0, hand: true, held}
     if (kind === 'loose' && shown) {
       const now = spotOf(shown, shown, rowKey)
       if (now) { d.start = now; d.base = shown; d.hold = {now, held: null} }
@@ -382,21 +386,16 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     d.catch = () => { try { el.setPointerCapture?.(id) } catch { /* let go already */ } }
     dragRef.current = d
   }
-  const moveDrag = (e: React.PointerEvent) => {
+  const handAt = useRef<{clientX: number; clientY: number} | null>(null)
+  const moveDrag = (e: {clientX: number; clientY: number}) => {
     const d = dragRef.current
     if (!d) return
+    handAt.current = {clientX: e.clientX, clientY: e.clientY}
     const dx = (e.clientX - d.sx) / scale
     const dy = (e.clientY - d.sy + (scroller.current?.scrollTop ?? 0) - (d.scroll ?? 0)) / scale // the page may have scrolled under it
     if (!d.moved && Math.hypot(dx * scale, dy * scale) < (onPhone ? TAP_PX : 4)) return
     /* only once it moves: until then the press belongs to what is under it, and a click on a paragraph types there */
     if (!d.moved) d.catch?.()
-    /* near the top or bottom of the screen the page scrolls under the finger */
-    const sc = scroller.current
-    if (sc) {
-      const b = sc.getBoundingClientRect()
-      if (e.clientY > b.bottom - 56) sc.scrollTop += 14
-      else if (e.clientY < b.top + 56) sc.scrollTop -= 14
-    }
     const next: Drag = {...d, dx, dy, moved: true, drop: dropFor(d, toPage(e))}
     if (d.hold && d.start) {
       const base = d.base!
@@ -415,6 +414,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     setDrag(null)
     try { (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId) } catch { /* not held any more */ }
     if (!d) return
+    if (!d.moved && d.held) return // held and let go: it is picked, and stays so
     if (!d.moved) {
       if (titleDown.current && !e.shiftKey) { setPicks([]); setAsking(null); onTitle?.(); return }
       /* an empty picture shows the pictures at once (and is picked, so it can still be removed) */
@@ -488,6 +488,12 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const heard = useRef<Event | null>(null)
   const follow = useRef({move: moveDrag, end: endDrag, rowOf})
   follow.current = {move: moveDrag, end: endDrag, rowOf}
+  const dragging = !!drag
+  useEffect(() => {
+    const sc = scroller.current
+    if (!dragging || !sc) return
+    return edgeScroll(sc, () => handAt.current && {x: handAt.current.clientX, y: handAt.current.clientY}, () => { if (handAt.current) follow.current.move(handAt.current) })
+  }, [dragging])
   useEffect(() => {
     const lost = (e: PointerEvent) => {
       const d = dragRef.current
@@ -524,8 +530,10 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       const paras = paragraphs(body)
       const typesBody = typingIn(r, it) && editing!.para !== HEADING
       const inRow = r.kind === 'pictures'
+      /* white on white: an empty text shows where it is while it is not being typed */
+      const noWords = live && !typingIn(r, it) && !(r.kind === 'text' && sec.heading) && !paras.some((p) => p.text.trim())
       return (
-        <div style={{width: '100%', ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: '400 16px/24px "Gothic A1", sans-serif', boxSizing: 'border-box', paddingTop: inRow && !phoneView ? ROW_TEXT_TOP : undefined, paddingRight: inRow && !phoneView ? Math.max(0, it.w - TEXT_MAX) : undefined}}>
+        <div data-no-words={noWords || undefined} style={{width: '100%', ...(noWords ? {outline: `2px dashed ${FAINT}`, outlineOffset: -2} : {}), ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: '400 16px/24px "Gothic A1", sans-serif', boxSizing: 'border-box', paddingTop: inRow && !phoneView ? ROW_TEXT_TOP : undefined, paddingRight: inRow && !phoneView ? Math.max(0, it.w - TEXT_MAX) : undefined}}>
           <div data-words-lines>
           {r.kind === 'text' && sec.heading && sec === sections[0] ? <div data-title-area={live && onTitle ? '' : undefined} style={{font: HEAD_FONT, color: NAVY, cursor: live && onTitle ? 'pointer' : undefined}}>{sec.heading}</div> : null}
           {[...(r.kind === 'text' && sec.heading && sec !== sections[0] ? [{key: HEADING, text: String(sec.heading), plain: true} as Para] : []), ...(typesBody ? [] : paras)].map((p, i, all) => {
@@ -695,15 +703,13 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
                         if (!live) return
                         titleDown.current = !editing && !!(e.target as HTMLElement).closest('[data-title-area]')
                         const idle = {kind: 'item' as const, rowKey: r.key, itemKey: it.key, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, drop: null}
-                        /* on a phone only a picked piece takes the finger; any other lets the page scroll */
-                        if (onPhone && !isPicked) { dragRef.current = idle; return }
+                        const kind = (r as any).loose ? 'loose' : r.kind !== 'pictures' || (onPhone && it.kind === 'text') ? 'row' : 'item' // a block, or words with a row to themselves, go as a row
                         if (typingIn(r, it) && !(e.target as HTMLElement).closest('[data-pad]')) dragRef.current = idle
-                        else if ((r as any).loose) startDrag(e, 'loose', r.key, it.key)
-                        else if (r.kind !== 'pictures' || (onPhone && it.kind === 'text')) startDrag(e, 'row', r.key, it.key) // a block, or words with a row to themselves
-                        else startDrag(e, 'item', r.key, it.key)
+                        else if (!onPhone) startDrag(e, kind, r.key, it.key)
+                        else { dragRef.current = idle; hold(e, (press) => { if (!isPicked) { setAsking(null); setPicked({rowKey: r.key, itemKey: it.key}) } startDrag(press, kind, r.key, it.key, true) }) }
                       }}
                       onPointerMove={(e) => {
-                        if (onPhone && !isPicked) { const d = dragRef.current; if (d && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > TAP_PX) dragRef.current = null; return }
+                        if (onPhone && !dragRef.current?.hand) { const d = dragRef.current; if (d && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > TAP_PX) dragRef.current = null; return }
                         if (dragRef.current?.hand && e.buttons !== 0) { heard.current = e.nativeEvent; moveDrag(e) }
                       }}
                       onPointerUp={(e) => { heard.current = e.nativeEvent; if (live) endDrag(e, r, it) }}
@@ -712,7 +718,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
                       onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                       onDragOver={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => e.preventDefault() : undefined}
                       onDrop={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) api.onFile(r.key, it.key, f) } : undefined}
-                      style={{['--first' as any]: `${Math.round(baseOff)}px`, ...(onLines(r, it) && {['--rule-top' as any]: `${boxOfWords(r, it).top}px`, ['--rule-h' as any]: `${boxOfWords(r, it).height}px`}), position: 'absolute', left: it.x, top: pad + (it.y ?? 0), width: it.w, ...(typingIn(r, it) ? {minHeight: it.h} : {height: it.h, overflow: r.type === 'buttonSection' || (onPhone && isPicked && it.kind === 'text') ? 'visible' as const : 'hidden' as const}), zIndex: dragging || rowDrag ? 60 : typingIn(r, it) ? 8 : 2, ...((dragging || rowDrag) && {transition: 'none'}), pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && !onPhone && !typingIn(r, it) ? 'grab' : undefined, touchAction: onPhone && !isPicked ? 'pan-x pan-y' : 'none', userSelect: live && !typingIn(r, it) ? 'none' : undefined, WebkitUserSelect: live && !typingIn(r, it) ? 'none' : undefined, WebkitTouchCallout: onPhone ? 'none' : undefined}}>
+                      style={{['--first' as any]: `${Math.round(baseOff)}px`, ...(onLines(r, it) && {['--rule-top' as any]: `${boxOfWords(r, it).top}px`, ['--rule-h' as any]: `${boxOfWords(r, it).height}px`}), position: 'absolute', left: it.x, top: pad + (it.y ?? 0), width: it.w, ...(typingIn(r, it) ? {minHeight: it.h} : {height: it.h, overflow: r.type === 'buttonSection' || (onPhone && isPicked && it.kind === 'text') ? 'visible' as const : 'hidden' as const}), zIndex: dragging || rowDrag ? 60 : typingIn(r, it) ? 8 : 2, ...((dragging || rowDrag) && {transition: 'none'}), pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && !onPhone && !typingIn(r, it) ? 'grab' : undefined, touchAction: onPhone ? 'pan-x pan-y' : 'none', userSelect: live && !typingIn(r, it) ? 'none' : undefined, WebkitUserSelect: live && !typingIn(r, it) ? 'none' : undefined, WebkitTouchCallout: onPhone ? 'none' : undefined}}>
                       {/* while its words are typed in, a text moves by the edge of its box */}
                       {typingIn(r, it) && !onPhone && onLines(r, it) && <div data-pad style={{position: 'absolute', left: -PAD, right: -PAD, top: boxOfWords(r, it).top - PAD, height: boxOfWords(r, it).height + 2 * PAD, zIndex: -1, cursor: 'grab'}} />}
                       {face(r, it, sec)}

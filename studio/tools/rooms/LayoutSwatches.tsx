@@ -2,7 +2,7 @@
   Small drawn pictures of the grids and of the ways a set of sketches can sit on a page, so a layout is chosen by what it
   looks like. Drawn with plain SVG rectangles (no third font), in ink on white.
 */
-import {COLOR} from './ui/tokens'
+import {COLOR} from '../look'
 
 /** x, y, w, h and how it is filled: ink (default), a white box with an ink edge, or white on an ink page */
 type Rect = [number, number, number, number, ('ink' | 'edge' | 'white')?]

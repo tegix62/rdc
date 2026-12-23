@@ -4,9 +4,9 @@
   numbers, so it only offers Remove. Plain elements; every word from ui/copy.ts.
 */
 import {useState} from 'react'
-import {RButton, R_CSS} from './ui/RButton'
+import {RButton} from './ui/RButton'
 import {COPY} from './ui/copy'
-import {COLOR, FONT} from './ui/tokens'
+import {COLOR, FONT} from '../look'
 
 const T = COPY.sketchTools
 const fill = (s: string, n: number) => s.replace('{n}', String(n))
@@ -33,7 +33,6 @@ export function SketchSelectBar({count, sent, onSelectText, onSelectAll, onClear
   const posNum = Number(pos.trim())
   return (
     <div data-select-bar style={{background: COLOR.gray, padding: 12, display: 'flex', flexDirection: 'column', gap: 12, color: COLOR.ink, fontFamily: FONT.body}}>
-      <style>{R_CSS}</style>
       <div style={row}>
         {field(T.byNumber, text, setText, {hint: T.byNumberHint, submit: () => onSelectText(text)})}
         <RButton variant="primary" onClick={() => onSelectText(text)} style={{minHeight: 44}}>{T.selectBtn}</RButton>

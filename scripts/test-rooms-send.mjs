@@ -44,7 +44,7 @@ for (const phone of [false, true]) {
   /* its content, made in the tool */
   const WORDS = 'Week one: the front desk sketches are below.'
   const png = Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 600; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 900, 600); g.fillStyle = '#002885'; g.fillRect(200, 150, 500, 300); return c.toDataURL('image/png').split(',')[1] }), 'base64')
-  const add = async (what) => { await page.locator('button:visible', {hasText: 'Add a block'}).first().click(); await page.getByText(what, {exact: true}).last().click(); await page.waitForTimeout(700) }
+  const add = async (what) => { await page.locator('button:visible', {hasText: 'Add a block'}).first().click(); const item = page.getByRole('menuitem', {name: what, exact: true}); if (await item.count()) await item.click(); else { await page.keyboard.press('Escape'); await page.getByText(what, {exact: true}).last().click() } await page.waitForTimeout(700) }
   const shot = async (n) => { if (process.env.SHOTS) await page.screenshot({path: path.join(process.env.SHOTS, `send-${at}-${n}.png`)}) }
   await shot('room')
   await add('Your words')

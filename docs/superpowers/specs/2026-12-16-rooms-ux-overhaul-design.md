@@ -48,6 +48,9 @@ Merged to main and deployed (PRs up to #104):
   grouping on Home (needs cadence data), per-row status tags, desktop restyle, and Undo after a removal
   (section 3 asks for it; on phone the second tap of Remove is the confirmation and a tap within 400ms of
   arming is ignored as a double tap, so for now a removed note's words are gone).
+  SINCE 2026-12-23: Undo and Redo (`studio/tools/undo.ts`, shared with Pages) sit in the room's header and the phone's top bar and
+  cover an open update; Remove is one tap and asks nothing. What a sent update shows at once (stage, video, quote, mood board) still asks.
+  The line across the top of a client's page: company, each update, You picked, Page n of m, the question; every item goes somewhere.
 - SLICE 2 (built 2026-12-17 on branch claude/affectionate-newton-747g7b, plan
   docs/superpowers/plans/2026-12-17-rooms-phone-layout-slice-2.md; NOT verified on iOS Safari): layout from a
   phone. Phone format shows only Shuffle all layouts and Sets (Shuffle reseeds the phone layout; Grid, Try

@@ -12,7 +12,7 @@ import {uploadBatch, type BatchFile, type BatchRow} from './uploadBatch'
 import {keepAwake} from './wakeLock'
 import {RButton} from './ui/RButton'
 import {COPY} from './ui/copy'
-import {COLOR, FONT} from './ui/tokens'
+import {COLOR, FONT} from '../look'
 
 const U = COPY.upload
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''))

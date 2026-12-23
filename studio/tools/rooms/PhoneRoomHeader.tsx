@@ -4,9 +4,10 @@
   keeps its header and Drawer. Plain elements, every word from ui/copy.ts.
 */
 import {COPY} from './ui/copy'
-import {Icon} from './ui/Icon'
-import {RButton, R_CSS} from './ui/RButton'
-import {COLOR, FONT} from './ui/tokens'
+import {Icon} from '../icons'
+import {RButton} from './ui/RButton'
+import {SELECTED} from './ui/states'
+import {COLOR, FONT} from '../look'
 
 export type HeaderUpdate = {id: number; number: number; label: string}
 
@@ -25,14 +26,12 @@ type Props = {
 
 const R = COPY.room
 const STATUS: Record<string, string> = {active: R.statusActive, pitch: R.statusPitch, closed: R.statusClosed, off: R.statusOff}
-const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
 export function PhoneRoomHeader({company, status, updates, selected, copied, onSelect, onNewUpdate, onCopyLink, onOpenAsClient, onManage}: Props) {
   const n = updates.length
   const shut = status === 'closed' || status === 'off'
   return (
     <div data-phone-room-header style={{padding: '8px 12px 12px', display: 'flex', flexDirection: 'column', gap: 12, background: COLOR.white}}>
-      <style>{R_CSS}</style>
       <div style={{display: 'flex', alignItems: 'flex-start', gap: 8}}>
         <div style={{flex: 1, minWidth: 0}}>
           <div style={{fontFamily: FONT.head, fontSize: 28, fontWeight: 700, lineHeight: '32px', letterSpacing: '-0.02em', color: COLOR.ink, overflowWrap: 'anywhere'}}>{company}</div>

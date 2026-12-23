@@ -5,11 +5,11 @@
 */
 import {groupRooms, type HomeRoom} from './homeGroups'
 import {COPY} from './ui/copy'
-import {RButton, R_CSS} from './ui/RButton'
-import {COLOR, FONT} from './ui/tokens'
+import {RButton} from './ui/RButton'
+import {SELECTED} from './ui/states'
+import {COLOR, FONT} from '../look'
 import {dueText} from '../../../src/lib/rooms/cadence'
 
-const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
 export function DesktopRoomList({rooms, selected, settingsOpen, onOpen, onNew, onSettings}: {
   rooms: HomeRoom[] | null; selected: number | null; settingsOpen: boolean; onOpen: (id: number) => void; onNew: () => void; onSettings: () => void
@@ -17,7 +17,6 @@ export function DesktopRoomList({rooms, selected, settingsOpen, onOpen, onNew, o
   const row = {all: 'unset' as const, boxSizing: 'border-box' as const, display: 'flex', alignItems: 'center', width: '100%', minHeight: 40, padding: '0 10px', fontFamily: FONT.head, fontSize: 15, fontWeight: 600, color: COLOR.ink, cursor: 'pointer', overflowWrap: 'anywhere' as const, border: '2px solid ' + COLOR.white, background: COLOR.white}
   return (
     <nav data-room-list style={{width: 240, flex: 'none', overflow: 'auto', background: COLOR.white, borderRight: '1px solid ' + COLOR.ink, padding: 12, display: 'flex', flexDirection: 'column', gap: 4, boxSizing: 'border-box'}}>
-      <style>{R_CSS}</style>
       <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8}}>
         <span style={{fontFamily: FONT.head, fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em', color: COLOR.ink}}>{COPY.common.rooms}</span>
         <RButton variant="primary" onClick={onNew} style={{height: 36}}>{COPY.home.newRoom}</RButton>

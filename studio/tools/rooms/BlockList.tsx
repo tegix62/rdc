@@ -5,11 +5,14 @@
   its wording. The cover stays first.
 */
 import {useState, type ReactNode} from 'react'
-import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
 import {REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {PopMenu} from './PopMenu'
 import {ADDABLE, BLOCK_NAME, moveBlock} from './blocksUi'
-import {Icon} from './ui/Icon'
+import {COPY} from './ui/copy'
+import {Icon} from '../icons'
+import {TIGHT, useNarrow} from './narrow'
+import {RButton} from './ui/RButton'
 
 /* The row's own controls (new page, up, down, Wording) show on the row under the pointer, the open row and the row with focus; a touch screen has no pointer, so there they always show. They stay in the page either way. */
 const ROW_CSS = `[data-block] [data-row-controls]{opacity:0}[data-block]:hover [data-row-controls],[data-block]:focus-within [data-row-controls],[data-block][data-row-open] [data-row-controls]{opacity:1}@media (hover:none){[data-block] [data-row-controls]{opacity:1}}`
@@ -24,8 +27,7 @@ export type Props = {
   onChange: (next: BlockSpec[]) => void
   /** returns the id of the block that is now in the list (new, or one that was in the order but hidden) */
   onAdd: (type: BlockType) => string | void
-  /** `confirmed`: the caller already asked (the phone's second tap), so do not ask again */
-  onRemove: (b: BlockSpec, confirmed?: boolean) => void
+  onRemove: (b: BlockSpec) => void
   /** the block's own editor, always on show under its row (words, sketches, questions...) */
   inline?: (b: BlockSpec) => ReactNode
   /** the block's bar was clicked (not one of its buttons): the page it is on should be shown */
@@ -37,6 +39,7 @@ export type Props = {
 }
 
 export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove, inline, onSelect, body, hidden = new Set()}: Props) {
+  const tight = useNarrow(TIGHT)
   const [dragging, setDragging] = useState<string | null>(null)
 
   const move = (id: string, to: number) => {
@@ -60,45 +63,48 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
         const nextShown = blocks.slice(i + 1).find((x) => !hidden.has(x.id))
         const isOpen = open === b.id
         const cover = b.type === 'cover'
+        /* where it is tight it is inside the opened row: beside the buttons it lay over the block's name */
+        const newPage = !cover && b.type !== 'newpage' && (
+          <label data-row-controls style={{display: 'flex', flex: 'none', gap: 6, alignItems: 'center', cursor: 'pointer', padding: '14px 4px', margin: tight ? 0 : '-14px 0'}}>
+            <input type="checkbox" aria-label="Starts a new page" checked={!!b.own} onChange={(e) => onChange(blocks.map((x) => (x.id === b.id ? {...x, own: e.currentTarget.checked || undefined} : x)))} />
+            <Text size={0} muted>Starts a new page</Text>
+          </label>
+        )
         return (
           <Card key={b.id} border data-block data-block-id={b.id} data-type={b.type} {...(isOpen ? {'data-row-open': ''} : {})} tone={dragging === b.id ? 'primary' : 'default'}
             onDragOver={(e) => { if (dragging) e.preventDefault() }} onDrop={(e) => { e.preventDefault(); drop(b.id); setDragging(null) }}>
-            <Flex align="center" gap={2} padding={2} data-bar style={{cursor: onSelect ? 'pointer' : undefined}}
+            <Flex align="center" gap={2} paddingX={2} paddingY={1} data-bar style={{cursor: onSelect ? 'pointer' : undefined}}
               onClick={(e) => { if (onSelect && !(e.target as HTMLElement).closest('button, input, label, [data-drag]')) onSelect(b.id) }}>
               {cover ? (
                 <Box style={{width: 18}} />
               ) : (
                 <span data-drag draggable aria-label="Drag to move" title="Drag to move" style={{cursor: 'grab', width: 18, textAlign: 'center', color: '#1a1a1a', userSelect: 'none', display: 'flex', justifyContent: 'center'}}
-                  onDragStart={(e) => { setDragging(b.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.id) }} onDragEnd={() => setDragging(null)}><Icon name="grip" /></span>
+                  onDragStart={(e) => { setDragging(b.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.id) }} onDragEnd={() => setDragging(null)}><Icon name="grip" size={18} /></span>
               )}
               <Box flex={1} style={{minWidth: 0}}>
                 <Flex gap={2} align="baseline">
-                  <Box flex="none"><Text size={1} weight="medium">{BLOCK_NAME[b.type]}</Text></Box>
+                  <Box flex={tight ? undefined : 'none'}><Text size={1} weight="medium">{BLOCK_NAME[b.type]}</Text></Box>
                   {/* a block whose editor is on show under the row already says what it holds there */}
-                  {summary && !inline?.(b) && <Box flex={1} style={{minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap'}} data-summary><Text size={1}>{summary}</Text></Box>}
-                  {empty && <Text size={0} style={{color: '#a15c00'}}>empty, not shown</Text>}
+                  {summary && !inline?.(b) && <Box flex={1} style={{minWidth: 0, overflowWrap: 'anywhere'}} data-summary><Text size={1}>{summary}</Text></Box>}
+                  {empty && <Text size={1}>{COPY.blocks.emptyNotShown}</Text>}
                 </Flex>
               </Box>
-              {!cover && b.type !== 'newpage' && (
-                <label data-row-controls style={{display: 'flex', flex: 'none', gap: 6, alignItems: 'center', cursor: 'pointer', padding: '14px 4px', margin: '-14px 0'}}>
-                  <input type="checkbox" aria-label="Starts a new page" checked={!!b.own} onChange={(e) => onChange(blocks.map((x) => (x.id === b.id ? {...x, own: e.currentTarget.checked || undefined} : x)))} />
-                  <Text size={0} muted>Starts a new page</Text>
-                </label>
-              )}
+              {!tight && newPage}
               {!cover && (
                 <span data-row-controls style={{display: 'flex'}}>
-                  <Button fontSize={1} padding={2} mode="bleed" icon={<Icon name="up" />} aria-label="Move up" disabled={!prevShown || prevShown.type === 'cover'} onClick={() => prevShown && move(b.id, blocks.indexOf(prevShown))} />
-                  <Button fontSize={1} padding={2} mode="bleed" icon={<Icon name="down" />} aria-label="Move down" disabled={!nextShown} onClick={() => nextShown && move(b.id, blocks.indexOf(nextShown))} />
+                  <RButton small variant="quiet" aria-label="Move up" disabled={!prevShown || prevShown.type === 'cover'} onClick={() => prevShown && move(b.id, blocks.indexOf(prevShown))}><Icon name="up" size={18} /></RButton>
+                  <RButton small variant="quiet" aria-label="Move down" disabled={!nextShown} onClick={() => nextShown && move(b.id, blocks.indexOf(nextShown))}><Icon name="down" size={18} /></RButton>
                 </span>
               )}
-              <span data-row-controls style={{display: 'flex'}}><Button data-open fontSize={1} padding={1} mode="bleed" text={isOpen ? 'Close' : 'Wording'} aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : b.id)} /></span>
+              <span data-row-controls style={{display: 'flex'}}><RButton small variant="quiet" data-open aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : b.id)}>{isOpen ? 'Close' : 'Wording'}</RButton></span>
             </Flex>
             {inline?.(b) && <Box padding={3} data-inline style={{borderTop: '1px solid var(--card-border-color)'}}>{inline(b)}</Box>}
             {isOpen && (
               <Box padding={3} style={{borderTop: '1px solid var(--card-border-color)'}}>
+                {tight && newPage}
                 <Stack gap={3}>
                   {body(b)}
-                  {!cover && <Flex><Button fontSize={1} padding={2} mode="ghost" tone="critical" text="Remove" onClick={() => onRemove(b)} /></Flex>}
+                  {!cover && <Flex><RButton small takesAway onClick={() => onRemove(b)}>Remove</RButton></Flex>}
                 </Stack>
               </Box>
             )}

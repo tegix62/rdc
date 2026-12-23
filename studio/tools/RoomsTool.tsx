@@ -14,7 +14,7 @@
   fails the same way; the tool says so and offers the sign-in link.
 */
 import {useCallback, useEffect, useState} from 'react'
-import {Box, Button, Card, Flex, Label, Select, Stack, Text} from '@sanity/ui'
+import {Box, Card, Flex, Label, Select, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './rooms/RoomsTextInput'
 import {RoomsTextArea} from './rooms/RoomsTextArea'
 import {DEFAULT_DISCLAIMER} from '../lib/roomsWatermark'
@@ -22,6 +22,11 @@ import type {Env} from './rooms/Composer'
 import {RoomScreen} from './rooms/RoomScreen'
 import {BAR_H, useNarrow} from './rooms/narrow'
 import {PasteScope} from './rooms/PasteScope'
+import {Icon} from './icons'
+import {RButton, R_CSS} from './rooms/ui/RButton'
+import {Dialog} from './rooms/ui/Dialog'
+import {buttonStyle} from './rooms/ui/states'
+import {FONT} from './look'
 import {NewRoomForm} from './rooms/NewRoomForm'
 import {DesktopRoomList} from './rooms/DesktopRoomList'
 import {PhoneHome} from './rooms/PhoneHome'
@@ -56,6 +61,7 @@ async function api<T = any>(path: string, init: RequestInit & {json?: unknown} =
 
 /** "Saved" for a moment after any change went through, so a click that worked can be told from one that did nothing. */
 function SavedToast() {
+  const narrow = useNarrow()
   const [on, setOn] = useState(false)
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>
@@ -63,7 +69,7 @@ function SavedToast() {
     window.addEventListener('rooms-saved', show)
     return () => { window.removeEventListener('rooms-saved', show); clearTimeout(t) }
   }, [])
-  return <div data-saved aria-live="polite" style={{position: 'fixed', right: 16, bottom: 16, zIndex: 900, pointerEvents: 'none', background: '#1a1a1a', color: '#fff', font: '600 13px system-ui, sans-serif', padding: '8px 12px', opacity: on ? 1 : 0, transition: 'opacity .15s'}}>{on ? 'Saved ✓' : ''}</div>
+  return <div data-saved aria-live="polite" style={{position: 'fixed', right: narrow ? 12 : 16, bottom: narrow ? BAR_H + 24 : 16, zIndex: 900, pointerEvents: 'none', background: '#1a1a1a', color: '#fff', font: `600 14px/18px ${FONT.head}`, padding: '8px 12px', display: on ? 'flex' : 'none', alignItems: 'center', gap: 6}}>{on && <>Saved<Icon name="check" size={18} /></>}</div>
 }
 
 /** Every button answers the pointer: a hover edge, a press, a visible keyboard focus. */
@@ -91,9 +97,8 @@ const LOOK = `
   --card-shadow-outline-color: #1a1a1a !important; --card-shadow-umbra-color: transparent !important; --card-shadow-penumbra-color: transparent !important; --card-shadow-ambient-color: transparent !important;
 }
 [data-rooms-root] [data-ui="Text"], [data-rooms-root] [data-ui="TextArea__input"], [data-rooms-root] [data-ui="TextInput__input"], [data-rooms-root] [data-ui="Select"] select { font-family: 'Gothic A1', system-ui, -apple-system, 'Segoe UI', sans-serif !important; }
-[data-rooms-root] [data-ui="Label"], [data-rooms-root] [data-ui="Heading"], [data-rooms-root] [data-ui="Button"] { font-family: 'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif !important; }
-[data-rooms-root] [data-ui="Button"], [data-rooms-root] [data-ui="Card"], [data-rooms-root] [data-ui="TextArea__input"], [data-rooms-root] [data-ui="TextInput__input"], [data-rooms-root] [data-ui="Select"] select { border-radius: 0 !important; }
-[data-rooms-root] [data-ui="Button"] { font-weight: 600 !important; }
+[data-rooms-root] [data-ui="Label"], [data-rooms-root] [data-ui="Heading"] { font-family: 'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif !important; }
+[data-rooms-root] [data-ui="Card"], [data-rooms-root] [data-ui="TextArea__input"], [data-rooms-root] [data-ui="TextInput__input"], [data-rooms-root] [data-ui="Select"] select { border-radius: 0 !important; }
 `
 
 /* ---------- small pieces ---------- */
@@ -124,6 +129,8 @@ type AskReq =
 let pushAsk: ((r: AskReq | null) => void) | null = null
 const ask = (title: string, initial = '', long = false) =>
   new Promise<string | null>((resolve) => (pushAsk ? pushAsk({kind: 'ask', title, initial, long, resolve}) : resolve(null)))
+/** what takes something away: the only answers in alert red */
+const TAKES_AWAY = /^(Remove|Delete|Discard|Revoke|Replace|Turn off)/
 const sure = (title: string, ok = 'Yes') => new Promise<boolean>((resolve) => (pushAsk ? pushAsk({kind: 'sure', title, ok, resolve}) : resolve(false)))
 
 function AskHost() {
@@ -143,9 +150,7 @@ function AskHost() {
     setReq(null)
   }
   return (
-    <div style={{position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,.35)', display: 'grid', placeItems: 'center', padding: 16}}
-      onClick={(e) => e.target === e.currentTarget && close(null)} onKeyDown={(e) => e.key === 'Escape' && close(null)}>
-      <Card padding={3} border shadow={2} style={{width: req.kind === 'file' ? 'min(900px, 100%)' : 'min(460px, 100%)'}}>
+    <Dialog label={req.title} width={req.kind === 'file' ? 900 : 460} onClose={() => close(null)}>
         <Stack gap={3}>
           <Text size={1} weight="medium">{req.title}</Text>
           {req.kind === 'ask' && (
@@ -153,16 +158,16 @@ function AskHost() {
               <Stack gap={3}>
                 {req.long ? <RoomsTextArea rows={4} autoFocus value={value} onChange={(e) => setValue(e.currentTarget.value)} /> : <RoomsTextInput autoFocus value={value} onChange={(e) => setValue(e.currentTarget.value)} />}
                 <Flex gap={2} justify="flex-end">
-                  <Button mode="bleed" text="Cancel" onClick={() => close(null)} />
-                  <Button type="submit" tone="primary" text="OK" />
+                  <RButton small variant="quiet" onClick={() => close(null)}>Cancel</RButton>
+                  <RButton small variant="primary" type="submit">OK</RButton>
                 </Flex>
               </Stack>
             </form>
           )}
           {req.kind === 'sure' && (
             <Flex gap={2} justify="flex-end">
-              <Button mode="bleed" text="Cancel" onClick={() => close(false)} autoFocus />
-              <Button tone="critical" text={req.ok} onClick={() => close(true)} />
+              <RButton onClick={() => close(false)} autoFocus>Cancel</RButton>
+              <RButton variant="primary" confirm={TAKES_AWAY.test(req.ok)} onClick={() => close(true)}>{req.ok}</RButton>
             </Flex>
           )}
           {req.kind === 'file' && (
@@ -173,14 +178,13 @@ function AskHost() {
                 <Text size={1} muted>{req.name} ({req.type || 'file'})</Text>
               )}
               <Flex gap={2} justify="flex-end">
-                <Button as="a" href={req.url} download={req.name} mode="ghost" text="Download" />
-                <Button text="Close" onClick={() => close(null)} />
+                <a data-rbutton href={req.url} download={req.name} style={buttonStyle('primary', 'rest')}>Download</a>
+                <RButton small onClick={() => close(null)}>Close</RButton>
               </Flex>
             </>
           )}
         </Stack>
-      </Card>
-    </div>
+    </Dialog>
   )
 }
 
@@ -225,8 +229,8 @@ function RoomsTool() {
           </Text>
           <Flex gap={2}>
             {/* target _top: when the Studio is shown inside Sanity's dashboard frame, Cloudflare's login page refuses to load in a frame and the screen goes blank */}
-            <Button as="a" target="_top" href={`${API}/signed-in?to=${encodeURIComponent(window.location.origin)}`} text="Sign in" tone="primary" />
-            <Button mode="ghost" text="Retry" onClick={loadRooms} />
+            <a target="_top" href={`${API}/signed-in?to=${encodeURIComponent(window.location.origin)}`} data-rbutton style={buttonStyle('primary', 'rest')}>Sign in</a>
+            <RButton small onClick={loadRooms}>Retry</RButton>
           </Flex>
         </Stack>
       </Box>
@@ -237,7 +241,7 @@ function RoomsTool() {
     // Narrow: no scroll box inside the page. The whole page scrolls, so the sticky bars stick to the window (iOS Safari
     // mispaints sticky bars inside a nested scroller: blank bands, missing borders).
     <Flex data-rooms-root style={narrow ? {minHeight: '100%'} : {height: '100%', minHeight: 0}}>
-      <style>{FEEL}{LOOK}</style>
+      <style>{FEEL}{LOOK}{R_CSS}</style>
       <SavedToast />
       {scopeFor && selected === scopeFor.room.id && <PasteScope env={composerEnv(scopeFor.room.id, fail)} room={scopeFor.room} initialText={scopeFor.text} reload={async () => { setRoomNonce((n) => n + 1) }} onClose={() => setScopeFor(null)} />}
       <AskHost />
@@ -252,8 +256,9 @@ function RoomsTool() {
         onOpen={(id) => { setSelected(id); setCreating(false); setShowSettings(false) }} onSettings={() => { setShowSettings(true); setCreating(false) }} />}
       {(!narrow || inRoom) && <Box flex={1} style={{overflow: narrow ? 'visible' : 'auto', minWidth: 0}}>
         {narrow && (
-          <Card data-back-bar borderBottom padding={1} style={{position: 'sticky', top: 0, zIndex: 5, height: BAR_H, boxSizing: 'border-box'}}>
-            <Button fontSize={1} padding={2} mode="bleed" text="← Rooms" onClick={() => { setSelected(null); setCreating(false); setShowSettings(false) }} />
+          <Card data-back-bar borderBottom paddingX={1} style={{position: 'sticky', top: 0, zIndex: 5, height: BAR_H, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
+            <RButton small variant="quiet" onClick={() => { setSelected(null); setCreating(false); setShowSettings(false) }}><Icon name="back" size={18} />Rooms</RButton>
+            <span data-undo-slot />
           </Card>
         )}
         {notice && (
@@ -264,7 +269,7 @@ function RoomsTool() {
         )}
         {error && (
           <Card tone="critical" padding={3}>
-            <Flex justify="space-between" gap={2}><Text size={1}>{error}</Text><Button fontSize={1} padding={1} mode="bleed" text="Dismiss" onClick={() => setError(null)} /></Flex>
+            <Flex justify="space-between" gap={2}><Text size={1}>{error}</Text><RButton small variant="quiet" onClick={() => setError(null)}>Dismiss</RButton></Flex>
           </Card>
         )}
         {creating ? (
@@ -327,13 +332,11 @@ function StoragePanel({onFail}: {onFail: (e: unknown) => void}) {
       <Text size={1} weight="medium">Storage</Text>
       <Text size={1}>{rep.removed.count ? `${rep.removed.count} removed ${rep.removed.count === 1 ? 'item still has its' : 'items still have their'} files stored (${mb(rep.removed.bytes)}). Nothing shows them.` : 'No removed items have files left in storage.'}</Text>
       <Flex gap={2}>
-        <Button fontSize={1} padding={2} mode="ghost" text="Clear out removed files" disabled={!rep.removed.count} data-clear-removed
-          onClick={async () => { if (!(await sure(`Delete the stored files of ${rep.removed.count} removed item${rep.removed.count === 1 ? '' : 's'}? This can’t be undone. Their numbers stay retired.`, 'Delete files'))) return; try { const r = await api<{cleared: number}>('/storage/clear-removed', {method: 'POST', json: {}}); setNote(`Cleared the files of ${r.cleared} item${r.cleared === 1 ? '' : 's'}.`); await load() } catch (e) { onFail(e) } }} />
+        <RButton small disabled={!rep.removed.count} data-clear-removed onClick={async () => { if (!(await sure(`Delete the stored files of ${rep.removed.count} removed item${rep.removed.count === 1 ? '' : 's'}? This can’t be undone. Their numbers stay retired.`, 'Delete files'))) return; try { const r = await api<{cleared: number}>('/storage/clear-removed', {method: 'POST', json: {}}); setNote(`Cleared the files of ${r.cleared} item${r.cleared === 1 ? '' : 's'}.`); await load() } catch (e) { onFail(e) } }}>Clear out removed files</RButton>
       </Flex>
       <Text size={1}>{rep.unusedPictures.count ? `${rep.unusedPictures.count} mood-board ${rep.unusedPictures.count === 1 ? 'picture is' : 'pictures are'} on no update’s board, draft or sent.` : 'Every mood-board picture is on some update’s board.'}</Text>
       <Flex gap={2}>
-        <Button fontSize={1} padding={2} mode="ghost" text="Remove pictures no update uses" disabled={!rep.unusedPictures.count} data-remove-unused
-          onClick={async () => { if (!(await sure(`Remove ${rep.unusedPictures.count} picture${rep.unusedPictures.count === 1 ? '' : 's'} that are on no update’s board? Any you meant for a later update would need dropping again. Their files stay until you clear out removed files.`, 'Remove'))) return; try { const r = await api<{removed: number}>('/storage/remove-unused-pictures', {method: 'POST', json: {}}); setNote(`Removed ${r.removed} picture${r.removed === 1 ? '' : 's'}.`); await load() } catch (e) { onFail(e) } }} />
+        <RButton small disabled={!rep.unusedPictures.count} data-remove-unused onClick={async () => { if (!(await sure(`Remove ${rep.unusedPictures.count} picture${rep.unusedPictures.count === 1 ? '' : 's'} that are on no update’s board? Any you meant for a later update would need dropping again. Their files stay until you clear out removed files.`, 'Remove'))) return; try { const r = await api<{removed: number}>('/storage/remove-unused-pictures', {method: 'POST', json: {}}); setNote(`Removed ${r.removed} picture${r.removed === 1 ? '' : 's'}.`); await load() } catch (e) { onFail(e) } }}>Remove pictures no update uses</RButton>
       </Flex>
       {note && <Text size={1} muted>{note}</Text>}
     </Stack>
@@ -372,15 +375,15 @@ function SettingsPanel({onFail}: {onFail: (e: unknown) => void}) {
         <StoragePanel onFail={onFail} />
         <Text size={1} muted>Watermark: a stand-in (your company name, tiled faintly) until you send your mark.</Text>
         <Stack gap={3}>
-          <Text size={1} weight="medium">Job templates · one phase per line</Text>
+          <Text size={1} weight="medium">Job templates, one phase per line</Text>
           {templates.map((t) => (
             <Field key={t.name} label={t.name} multiline value={phasesOf(t).join('\n')}
               onSave={(v) => api('/templates', {method: 'POST', json: {name: t.name, phases: v.split('\n').map((x) => x.trim()).filter(Boolean)}}).then((ts) => { setTemplates(ts); setSaved(`${t.name} saved. New rooms use it; existing rooms keep their phases.`) }).catch(onFail)} />
           ))}
-          <Flex><Button fontSize={1} padding={2} mode="ghost" text="New template" onClick={async () => {
+          <Flex><RButton small onClick={async () => {
             const name = (await ask('Template name (e.g. Merch drop)'))?.trim()
             if (name) api('/templates', {method: 'POST', json: {name, phases: ['Moodboard & discovery', 'Delivery']}}).then(setTemplates).catch(onFail)
-          }} /></Flex>
+          }}>New template</RButton></Flex>
         </Stack>
         {saved && <Text size={1} muted>{saved}</Text>}
       </Stack>

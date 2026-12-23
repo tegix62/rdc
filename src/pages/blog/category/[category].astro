@@ -12,13 +12,12 @@
   the work in one place.
 */
 import Layout from '../../../layouts/Layout.astro';
-import Img from '../../../components/Img.astro';
 import InkFilters from '../../../components/InkFilters.astro';
+import WorkCards from '../../../components/WorkCards.astro';
 import EmailCapture from '../../../components/EmailCapture.astro';
 import PostCard from '../../../components/PostCard.astro';
 import { sanityClient } from '../../../lib/sanity';
 import { getRelatedWork } from '../../../lib/queries';
-import { archiveCard } from '../../../lib/image';
 import { BLOG_CATEGORIES, categorySlug } from '../../../lib/blogCategories';
 
 export async function getStaticPaths() {
@@ -65,27 +64,7 @@ const relatedWork = await getRelatedWork(categoryName, 4);
   {relatedWork.length > 0 && (
     <section class="blog-related">
       <h2>{meta.title} work</h2>
-      <div class="grid">
-        {relatedWork.map((item: any) => {
-          // Same archive card as "More Work" on a case study - see archiveCard().
-          const card = archiveCard(item);
-          return (
-            <a class="card" href={`/work/${item.slug.current}`}>
-              {card.image && (
-                <Img
-                  image={card.image}
-                  markMode={card.mode}
-                  field={card.mode === 'drawn' ? 'archiveMark (Archive Mark)' : 'thumbnail'}
-                  alt={item.title}
-                  width={600}
-                  sizes="(max-width: 40rem) 100vw, (max-width: 60rem) 50vw, 25vw"
-                />
-              )}
-              <p class="card__title">{item.title}</p>
-            </a>
-          );
-        })}
-      </div>
+      <WorkCards items={relatedWork} />
     </section>
   )}
 

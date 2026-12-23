@@ -44,14 +44,14 @@ import {tappedAt} from './caret'
 import {Pictures} from './Pictures'
 import {Plus} from './Plus'
 import {VideoSettings} from './VideoSettings'
+import {Clip, useClips} from './Clip'
 import {BlockFace, BlockFields, hasFields} from './BlockFace'
 import {setImage, setItemField} from '../../../src/lib/builder/edit'
-import {PAPER, label} from '../ui'
 import {DealsStrip} from './DealsStrip'
 import {cdnSrc, pageSize} from './PageCanvas'
 import {useDeleteKey} from './useDeleteKey'
 import type {GridId} from './gridLines'
-import {FEEL_CSS, give, lean, step, useSlide} from './feel'
+import {FEEL_CSS, give, lean, step, useSlide, useArea} from './feel'
 import type {Hold, Spot} from './feel'
 import {makeRoom, moveLoose} from '../../../src/lib/builder/loose'
 import {keyOf, tied, topsOf} from '../../../src/lib/builder/postMove'
@@ -59,9 +59,9 @@ import {TypeWords, WordTools, caretLine, drawnRuns} from './TypeWords'
 import {canType, isHead, putWords, runsOf} from '../../../src/lib/builder/words'
 import {LATTICE_OF, columnLines} from './gridLines'
 import {insertInPost, layoutForOrder, moveInPost, removeFromPost} from '../../../src/lib/layout/postOrder'
+import {COLOR, NAVY} from '../look'
 
 const GREY_FILL = '#f4f4f4'
-const NAVY = '#002885'
 
 /* Typing in a box of words (TypeWords, as on every page): the canvas provides it; a box drawn without it only shows. */
 interface EditApi {
@@ -185,6 +185,7 @@ function SetTiles({piece, set, src}: {piece: Piece; set: NonNullable<Cell['set']
 
 /* A page-builder block drawn in its box: a media row's pictures, the Mosaic's pictures, or an empty one asking for its first. */
 function Block({item, src}: {item: any; src: (i: any) => string | null}) {
+  useClips()
   const frame: CSSProperties = {position: 'relative', height: '100%', boxSizing: 'border-box', padding: 8, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', justifyContent: 'center', background: GREY_FILL}
   if (item._type === 'mediaRowSection') {
     /* the row's pictures at the shapes the site gives them (pageRows): their own, or the row's one shape in equal slots */
@@ -200,7 +201,7 @@ function Block({item, src}: {item: any; src: (i: any) => string | null}) {
             const shape: CSSProperties = {flex: `${a} 1 0`, minWidth: 0, aspectRatio: String(a), boxSizing: 'border-box'}
             if (file) return <img key={x._key ?? i} src={file} alt="" style={{...shape, objectFit: item.rowLayout === 'fit' ? 'contain' : 'cover', display: 'block'}} />
             if (itemKind(x) === 'text') return <div key={x._key ?? i} style={{...shape, aspectRatio: undefined}}>{plainText(x.body)}</div>
-            return <div key={x._key ?? i} style={{...shape, background: GREY_FILL, font: '12px/18px sans-serif', padding: 8}}>{itemKind(x) === 'video' ? 'Video' : ''}</div>
+            return <div key={x._key ?? i} style={{...shape, background: GREY_FILL, font: '12px/18px sans-serif', padding: x.videoSrc ? 0 : 8}}>{itemKind(x) === 'video' ? <Clip src={x.videoSrc}>Video</Clip> : ''}</div>
           })}
         </div>
       )
@@ -279,17 +280,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const body = useMemo(() => withHeader(content, headerImage, doc.title, layout), [content, headerImage, doc.title, layout])
 
   /* how wide the area is, and the page in it (the width a case study has) */
-  const scroller = useRef<HTMLDivElement>(null)
-  const [area, setArea] = useState({w: 1200, h: 800})
-  useLayoutEffect(() => {
-    const el = scroller.current
-    if (!el) return
-    const read = () => setArea({w: el.clientWidth, h: el.clientHeight})
-    read()
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null
-    ro?.observe(el)
-    return () => ro?.disconnect()
-  }, [])
+  const {scroller, area} = useArea()
   const full = pageSize(area.w).width
   const [ratio, setRatio] = useState(0) // grid height / drawn width, measured
   const sized = useRef<{model: unknown; area: unknown; out: boolean} | null>(null) // what `ratio` was last measured for
@@ -798,7 +789,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                   </div>
                 )
               })()}
-              {!layout ? <div style={{...label, width: 'auto'}}>This layout could not be read.</div> : phone === 'phone' ? (
+              {!layout ? <div style={{font: '14px/20px "Gothic A1", sans-serif', color: INK}}>This layout could not be read.</div> : phone === 'phone' ? (
                 /* the boxes as a phone stacks them, in reading order, a column wide; a tap picks, or types in words */
                 <div data-phone-post style={{position: 'relative', display: 'grid', gap: 24, padding: '0 16px', fontSize: 16, color: INK, fontFamily: BODY_FACE}}>
                   {gridOn && <div data-columns aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>{columnLines(grid, area.w, area.w - 32).map((x) => <div key={x} style={{position: 'absolute', top: 0, bottom: 0, left: x, width: 1, background: '#8fa5e6'}} />)}</div>}
@@ -834,7 +825,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                       {/* while its words are typed in, a box moves by its edge, as on every page */}
                       {selected === c.index && !phone && editing !== null && allWords(c.piece.items) && <div data-pad style={{position: 'absolute', inset: -12, zIndex: -1, cursor: 'grab'}} />}
                       {selected === c.index && !phone && !moving && EDGES.map((h) => (
-                        <div key={h.mode} data-handle={h.mode} onPointerDown={(e) => begin(e, c.index, h.mode)} style={{position: 'absolute', cursor: h.cursor, touchAction: 'none', zIndex: 2, background: h.mode.length === 2 ? PAPER : undefined /* a side is only taken hold of, never drawn over what is in the box */, border: h.mode.length === 2 ? `1px solid ${INK}` : undefined, boxSizing: 'border-box', ...(fingers ? fat(h.style) : h.style)}} />
+                        <div key={h.mode} data-handle={h.mode} onPointerDown={(e) => begin(e, c.index, h.mode)} style={{position: 'absolute', cursor: h.cursor, touchAction: 'none', zIndex: 2, background: h.mode.length === 2 ? COLOR.white : undefined /* a side is only taken hold of, never drawn over what is in the box */, border: h.mode.length === 2 ? `1px solid ${INK}` : undefined, boxSizing: 'border-box', ...(fingers ? fat(h.style) : h.style)}} />
                       ))}
                       {/* a phone: the two sides, at finger size, for how wide the box is */}
                       {selected === c.index && phone && !editing && (['left', 'right'] as const).map((side) => (

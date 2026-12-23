@@ -4,9 +4,10 @@
   shown once with Copy. Hard edges, one panel over the page.
 */
 import {useState} from 'react'
-import {createPortal} from 'react-dom'
-import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import {Box, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
+import {Dialog} from './ui/Dialog'
+import {RButton} from './ui/RButton'
 
 export function LinkDialog({title, hint, action, onSubmit, onClose}: {
   title: string; hint?: string; action: string
@@ -24,20 +25,18 @@ export function LinkDialog({title, hint, action, onSubmit, onClose}: {
     setBusy(true)
     try { setDone(await onSubmit(name.trim(), email.trim())) } finally { setBusy(false) }
   }
-  // drawn at the top of the page: inside the sticky form column it would sit under the preview
-  return createPortal(
-    <div role="dialog" aria-label={title} style={{position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,.35)', display: 'grid', placeItems: 'center', padding: 16}}
-      onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <Card padding={3} border style={{width: 'min(480px, 100%)', borderRadius: 0}}>
+  /* the link is shown once: only Done closes it then */
+  return (
+    <Dialog label={title} width={480} onClose={busy || done ? undefined : onClose}>
         {done ? (
           <Stack gap={3} data-new-link>
             <Text size={1} weight="semibold">{done.name}&rsquo;s link</Text>
             <Text size={1} muted>Shown once. Copy it and text or email it to them; it opens the room without a password.</Text>
             <Flex gap={2}>
               <Box flex={1}><RoomsTextInput fontSize={1} readOnly value={done.link} onFocus={(e) => e.currentTarget.select()} /></Box>
-              <Button fontSize={1} text={copied ? 'Copied' : 'Copy'} onClick={async () => { await navigator.clipboard.writeText(done.link); setCopied(true) }} />
+              <RButton small onClick={async () => { await navigator.clipboard.writeText(done.link); setCopied(true) }}>{copied ? 'Copied' : 'Copy'}</RButton>
             </Flex>
-            <Flex justify="flex-end"><Button fontSize={1} mode="ghost" text="Done" onClick={onClose} /></Flex>
+            <Flex justify="flex-end"><RButton small onClick={onClose}>Done</RButton></Flex>
           </Stack>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); submit() }}>
@@ -47,14 +46,12 @@ export function LinkDialog({title, hint, action, onSubmit, onClose}: {
               <RoomsTextInput fontSize={1} autoFocus aria-label="Their name" placeholder="Their name" value={name} onChange={(e) => setName(e.currentTarget.value)} />
               <RoomsTextInput fontSize={1} aria-label="Their email" placeholder="Their email (optional)" value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
               <Flex gap={2} justify="flex-end">
-                <Button fontSize={1} mode="bleed" text="Cancel" disabled={busy} onClick={onClose} />
-                <Button fontSize={1} type="submit" tone="primary" text={busy ? 'One moment…' : action} disabled={busy || !name.trim()} />
+                <RButton small variant="quiet" disabled={busy} onClick={onClose}>Cancel</RButton>
+                <RButton small variant="primary" type="submit" disabled={busy || !name.trim()}>{busy ? 'One moment' : action}</RButton>
               </Flex>
             </Stack>
           </form>
         )}
-      </Card>
-    </div>,
-    document.body,
+    </Dialog>
   )
 }

@@ -7,8 +7,8 @@
 import {useEffect, useRef} from 'react'
 import {dealMini} from '../../../src/lib/builder/deals'
 import type {Layout} from '../../../src/lib/layout/types'
+import {NAVY} from '../look'
 
-const NAVY = '#002885'
 export type DealShot = {sections: any[]; layout: Layout | null}
 
 export function DealsStrip({rows, rowsOn, onRows, deals, current, onPick, latticeId, readable, bar = false}: {rows: DealShot; rowsOn: boolean; onRows: () => void; deals: DealShot[]; current: number; onPick: (i: number) => void; latticeId: string; /** the saved layout can be drawn; one that cannot has only the rows to go to */ readable: boolean; bar?: boolean}) {

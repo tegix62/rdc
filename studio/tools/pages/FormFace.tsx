@@ -3,10 +3,8 @@
   heights are the site's (src/components/ContactForm.astro); what is typed there is not, and there is nothing to set.
 */
 import type {CSSProperties} from 'react'
+import {INK, NAVY, NAVY_DARK} from '../look'
 
-const NAVY = '#002885'
-const NAVY_DARK = '#001c5e'
-const INK = '#1a1a1a'
 const RULE = '#e5e5e5'
 const HEAD = '"Inter Tight Variable", "Inter Tight", sans-serif'
 const LABELS = ['Full name *', 'Email address *', 'Company / organisation']

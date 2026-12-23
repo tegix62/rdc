@@ -4,7 +4,7 @@
   can be changed by dragging; once sent, the numbers the client has seen stay.
 */
 import {useEffect, useRef, useState} from 'react'
-import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
 import type {Env} from './Composer'
 import {uploadQueue, type UploadKind} from './upload'
 import {UploadPanel} from './UploadPanel'
@@ -14,6 +14,8 @@ import {COPY} from './ui/copy'
 import {SketchSelectBar} from './SketchSelectBar'
 import {moveTo, parseNumbers, reverseSelected} from './rangeOps'
 import {RButton} from './ui/RButton'
+import {useNarrow} from './narrow'
+import {Icon} from '../icons'
 
 type Item = {id: number; number: number; kind: string; caption: string | null; originalSaved?: boolean}
 
@@ -36,16 +38,17 @@ export function Thumb({env, path, label}: {env: Env; path: string; label: string
     env.blob(path).then((u) => live && setSrc(u), () => {})
     return () => { live = false }
   }, [env, path, near])
-  return src ? <img src={src} alt={label} draggable={false} style={{width: '100%', aspectRatio: '1', objectFit: 'cover', display: 'block', background: '#eee'}} />
-    : <div ref={box} style={{width: '100%', aspectRatio: '1', background: '#eee'}} />
+  return src ? <img src={src} alt={label} draggable={false} style={{width: '100%', aspectRatio: '1', objectFit: 'cover', display: 'block', background: '#f4f4f4'}} />
+    : <div ref={box} style={{width: '100%', aspectRatio: '1', background: '#f4f4f4'}} />
 }
 
 /** A dashed zone that takes dropped or chosen files and sends them up in order. */
-export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, accept, idle, onDone, before, attr, removed}: {
-  env: Env; roomId: number; phaseId: number; updateId?: number; kind: UploadKind; disclaimer: string; accept?: string; idle: string
+export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, accept, idle, button, onDone, before, attr, removed}: {
+  env: Env; roomId: number; phaseId: number; updateId?: number; kind: UploadKind; disclaimer: string; accept?: string; idle: string; /** on a phone, where nothing is dropped: a button with these words */ button?: string
   onDone: (added: {id: number; number: number}[]) => Promise<unknown>; before?: () => Promise<boolean>; attr: Record<string, string>; removed?: number
 }) {
   const input = useRef<HTMLInputElement>(null)
+  const narrow = useNarrow()
   const [progress, setProgress] = useState('')
   const [failed, setFailed] = useState<{name: string; error: string}[]>([])
   const [notSent, setNotSent] = useState<string[]>([])
@@ -93,10 +96,10 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
   }, [])
   return (
     <Stack gap={2}>
-      <Card {...attr} as="button" type="button" border padding={3} onClick={() => input.current?.click()} style={{width: '100%', borderStyle: 'dashed'}}
+      {narrow && button ? <div><RButton {...attr} disabled={!!progress} onClick={() => input.current?.click()} style={{minHeight: 44}}>{progress || button}</RButton></div> : <Card {...attr} as="button" type="button" border padding={3} onClick={() => input.current?.click()} style={{width: '100%', borderStyle: 'dashed'}}
         >
         <Text size={1} muted align="center">{progress || idle}</Text>
-      </Card>
+      </Card>}
       {busy && <div data-upload-problem style={{background: '#f4f4f4', color: '#1a1a1a', padding: 12, fontSize: 15}}>{COPY.upload.busy}</div>}
       {kind === 'sketch' && !panel && !resumeRec && <UploadResume env={env} roomId={roomId} updateId={updateId} onResume={setResumeRec} />}
       {(panel || resumeRec) && <UploadPanel env={env} roomId={roomId} phaseId={resumeRec?.phaseId ?? phaseId} updateId={resumeRec ? resumeRec.updateId : updateId} disclaimer={disclaimer} files={panel ?? []} resume={resumeRec ?? undefined} removed={removed} onDone={onDone} onClose={() => { setPanel(null); setResumeRec(null); setBusy(false) }} />}
@@ -131,6 +134,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
   env: Env; roomId: number; phaseId: number; updateId: number; sent: boolean; items: Item[]; disclaimer: string
   onChanged: () => Promise<unknown>; /** after new sketches went up: the page must show them */ onAdded?: () => Promise<unknown>; confirmLive: () => Promise<boolean>
 }) {
+  const narrow = useNarrow()
   const [dragging, setDragging] = useState<number | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [picked, setPicked] = useState<Set<number>>(new Set())
@@ -194,6 +198,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
   return (
     <Stack gap={2}>
       <DropZone env={env} roomId={roomId} phaseId={phaseId} updateId={updateId} kind="sketch" removed={removed} disclaimer={disclaimer} accept="image/*" attr={{'data-sketch-drop': ''}}
+        button={list.length ? 'Add more sketches' : 'Add sketches'}
         idle={list.length ? 'Drop more sketches, or click to choose' : 'Drop sketches here, or click to choose. Numbered in filename order; the client gets a smaller, watermarked copy.'}
         before={sent ? confirmLive : undefined} onDone={async (added) => { await onChanged(); if (added.length) await onAdded?.() }} />
       {list.length > 0 && (
@@ -201,7 +206,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
           <div><RButton data-select-toggle aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setFound(null); if (selecting) setPicked(new Set()) }} style={{minHeight: 44}}>{selecting ? COPY.sketchTools.done : COPY.sketchTools.select}</RButton></div>
           {selecting && <SketchSelectBar count={pickedIds().length} sent={sent} onSelectText={selectText} onSelectAll={() => setPicked(new Set(order))} onClear={() => setPicked(new Set())}
             onMove={(to) => reorderTo(moveTo(order, pickedIds(), to))} onReverse={() => reorderTo(reverseSelected(order, pickedIds()))} onRemove={removeSelected} onJump={jumpTo} />}
-          <div data-sketch-grid style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(64px, 1fr))', gap: 6}}>
+          <div data-sketch-grid style={{display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${narrow ? 96 : 64}px, 1fr))`, gap: 6}}>
             {list.map((i) => (
               <div key={i.id} data-sketch data-number={i.number} draggable={!sent && !selecting} title={sent ? `Sketch ${i.number}` : `Sketch ${i.number}: drag to reorder`} {...(picked.has(i.id) ? {'data-selected': ''} : {})} {...(found === i.number ? {'data-found': ''} : {})}
                 onClick={selecting ? () => setPicked((p) => { const n = new Set(p); if (n.has(i.id)) n.delete(i.id); else n.add(i.id); return n }) : undefined}
@@ -212,12 +217,12 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
                 {i.originalSaved === false && <span data-original-waiting style={{position: 'absolute', left: 0, top: 0, right: 0, background: '#fff', color: '#1a1a1a', border: '1px solid #1a1a1a', fontFamily: "'Inter Tight', system-ui, sans-serif", fontWeight: 600, fontSize: 11, lineHeight: 1.2, padding: '2px 4px'}}>{COPY.upload.waitingTag}</span>}
                 <Flex align="center" style={{position: 'absolute', left: 0, right: 0, bottom: 0, background: '#fff'}}>
                   <Box flex={1} paddingX={1}><Text size={0} weight="semibold">{i.number}</Text></Box>
-                  <Button fontSize={1} padding={2} mode="bleed" text="×" aria-label={`Remove sketch ${i.number}`} onClick={(e) => { e.stopPropagation(); remove(i) }} />
+                  <RButton small variant="quiet" aria-label={`Remove sketch ${i.number}`} onClick={(e) => { e.stopPropagation(); remove(i) }}><Icon name="close" size={16} /></RButton>
                 </Flex>
               </div>
             ))}
           </div>
-          <Text size={0} muted>{sent ? 'Sent: the client has seen these numbers, so their order stays.' : selecting ? 'Tap sketches to select them.' : 'Drag to change the order; the numbers follow.'}</Text>
+          <Text size={0} muted>{sent ? 'Sent: the client has seen these numbers, so their order stays.' : selecting ? 'Tap sketches to select them.' : narrow ? 'To change the order, select sketches and move them. The numbers follow.' : 'Drag to change the order; the numbers follow.'}</Text>
         </>
       )}
     </Stack>

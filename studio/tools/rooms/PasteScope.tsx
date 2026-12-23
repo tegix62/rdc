@@ -6,13 +6,14 @@
   Spec: docs/superpowers/specs/2026-12-09-room-scope-and-timeline-design.md
 */
 import {useEffect, useState} from 'react'
-import {createPortal} from 'react-dom'
-import {Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import {Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {RoomsTextArea} from './RoomsTextArea'
 import type {Env} from './Composer'
 import {parseLooseDate} from '../../../src/lib/rooms/looseDate'
 import {splitScope, type ScopeDraft} from '../../../src/lib/rooms/scopePaste'
+import {Dialog} from './ui/Dialog'
+import {RButton} from './ui/RButton'
 
 type StageRow = {on: boolean; name: string; from: string; to: string; note: string}
 
@@ -58,18 +59,17 @@ export function PasteScope({env, room, onClose, reload, initialText}: {env: Env;
     </Stack>
   )
 
-  return createPortal(
-    <div role="dialog" aria-label="Paste scope from contract" style={{position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,.35)', display: 'grid', placeItems: 'center', padding: 16}}
-      onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <Card padding={3} border style={{width: 'min(720px, 100%)', maxHeight: '90vh', overflow: 'auto', borderRadius: 0}}>
+  /* what was pasted does not go with a stray click */
+  return (
+    <Dialog label="Paste scope from contract" width={720} onClose={busy || text.trim() ? undefined : onClose}>
         {!draft ? (
           <Stack gap={3}>
             <Text size={1} weight="semibold">Paste scope from contract</Text>
             <Text size={1} muted>Paste the scope section. You’ll see what it found and can change anything before it goes in the room. Prices and fees are kept out.</Text>
             <RoomsTextArea fontSize={1} rows={10} aria-label="Contract scope" value={text} onChange={(e) => setText(e.currentTarget.value)} />
             <Flex gap={2} justify="flex-end">
-              <Button fontSize={1} mode="ghost" text="Cancel" onClick={onClose} />
-              <Button fontSize={1} tone="primary" text="Read it" disabled={!text.trim()} onClick={read} />
+              <RButton small onClick={onClose}>Cancel</RButton>
+              <RButton small variant="primary" disabled={!text.trim()} onClick={read}>Read it</RButton>
             </Flex>
           </Stack>
         ) : (
@@ -110,13 +110,11 @@ export function PasteScope({env, room, onClose, reload, initialText}: {env: Env;
               <RoomsTextArea fontSize={1} rows={3} aria-label="Other notes" value={fields.other} onChange={(e) => { const v = e.currentTarget.value; setFields((f) => ({...f, other: v})) }} />
             </Stack>
             <Flex gap={2} justify="flex-end">
-              <Button fontSize={1} mode="ghost" text="Cancel" onClick={onClose} disabled={busy} />
-              <Button fontSize={1} tone="primary" text="Use this" onClick={use} disabled={busy} />
+              <RButton small onClick={onClose} disabled={busy}>Cancel</RButton>
+              <RButton small variant="primary" onClick={use} disabled={busy}>Use this</RButton>
             </Flex>
           </Stack>
         )}
-      </Card>
-    </div>,
-    document.body,
+    </Dialog>
   )
 }

@@ -9,11 +9,13 @@
   it wait, shown in the preview, until "Publish changes".
 */
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
+import {createPortal} from 'react-dom'
+import {IconButton} from '../pages/PhoneChrome'
+import {useSteps, useUndoKeys} from '../undo'
 import {isNarrow, useNarrow} from './narrow'
-import {Box, Button, Flex, Select, Stack, Text} from '@sanity/ui'
+import {Box, Flex, Select, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {defaultOrder, parseBlocks, REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
-import {Choice} from '../ControlStrip'
 import {fromDeckFormat, toDeckFormat} from '../../../src/lib/layout/formats'
 import type {ScreenFormat} from '../../../src/lib/layout/formats'
 import {tryAnother as dealAnother} from '../../../src/lib/layout/tryAnother'
@@ -40,12 +42,12 @@ import {moveRelative, visibleBlockIds} from './phoneEdit'
 import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
-import {RButton, R_CSS} from './ui/RButton'
-import {FONT} from './ui/tokens'
+import {RButton} from './ui/RButton'
+import {FONT} from '../look'
 import {Preview, type HandEdit} from './Preview'
 import {HandEditor, blockLabel} from './HandEditor'
 import {BlockWording, NoteFields, Typed} from './BlockWording'
-import {ALWAYS, BLOCK_NAME, holds, isEmpty, newBlock, summary, withSketchesBlock} from './blocksUi'
+import {ALWAYS, BLOCK_NAME, isEmpty, newBlock, summary, withSketchesBlock} from './blocksUi'
 import {DEFAULT_DISCLAIMER} from '../../lib/roomsWatermark'
 import {LoomField, Section} from './UpdateForm'
 import {DropZone, SketchDrop} from './SketchDrop'
@@ -132,6 +134,20 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const [busy, setBusy] = useState('')
   const [dirty, setDirty] = useState(false)
   const [sel, setSel] = useState(0)
+  // Undo and Redo: every change to this update, while it is open. What they cannot bring back asks first
+  const {steps, remember, undo, redo, canUndo, canRedo} = useSteps(() => (upd && dRef.current ? {...upd, ...dRef.current} : null), (step) => {
+    if (!upd) return
+    if (Object.keys(step).some((k) => !(k in dRef.current!))) return void patchRow(step, false)
+    void commit(step, false)
+    // a sent update back as the client has it: nothing is waiting to be sent
+    if (steps.current.undo.length === asSent.current) { waiting.delete(upd.id); setDirty(false) }
+  })
+  useUndoKeys(undo, redo)
+  /** how many steps deep a sent update is what the client has (-1: changes from an earlier visit are waiting) */
+  const asSent = useRef(0)
+  const saving = useRef<Promise<unknown>>(Promise.resolve())
+  const [undoAt, setUndoAt] = useState<Element | null>(null)
+  useEffect(() => setUndoAt(document.querySelector('[data-undo-slot]')), [narrow])
   /** the page key that has no other layout to try (shown instead of a button that seems to do nothing) */
   const [onlyOne, setOnlyOne] = useState<string | null>(null)
   // the phone's Arrange panel: open or not, and the box it has selected
@@ -187,7 +203,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         const init = fields(u, f.room)
         dRef.current = init
         setFull(f); setUpd(u); setView(v); setD(init); setTpl(name); setSaved(sg); setSetups(su)
-        setDirty(u.status === 'published' && waiting.has(u.id))
+        const held = u.status === 'published' && waiting.has(u.id)
+        asSent.current = held ? -1 : 0
+        setDirty(held)
       } catch (e) { onFail(e) }
     })()
     return () => { live = false }
@@ -195,8 +213,12 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   }, [updateId])
 
   /** Change fields: a draft saves now; a published update holds the change until "Publish changes". */
-  const commit = useCallback(async (patch: Partial<Fields>) => {
+  const commit = useCallback(async (patch: Partial<Fields>, keep = true) => {
     if (!upd) return
+    if (keep) {
+      if (steps.current.undo.length < asSent.current) asSent.current = -1
+      remember(Object.fromEntries(Object.keys(patch).map((k) => [k, dRef.current![k as keyof Fields]])))
+    }
     const next = {...dRef.current!, ...patch}
     dRef.current = next
     setD(next)
@@ -207,9 +229,12 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     }
     setBusy('Saving')
     try {
-      setUpd(await api<UpdateRow>(`/updates/${upd.id}`, {method: 'PATCH', json: toRow(patch)}))
+      // one after another: an Undo pressed quickly must not arrive before the change it takes back
+      const mine = saving.current.then(() => api<UpdateRow>(`/updates/${upd.id}`, {method: 'PATCH', json: toRow(patch)}))
+      saving.current = mine.catch(() => {})
+      setUpd(await mine)
     } catch (e) { onFail(e) } finally { setBusy('') }
-  }, [api, onFail, upd])
+  }, [api, onFail, remember, steps, upd])
 
   const reload = useCallback(async () => {
     await Promise.all([loadFull(), loadView(), api<UpdateRow[]>(`${roomUrl}/updates`).then((l) => setUpd(l.find((x) => x.id === updateId) ?? null))])
@@ -224,6 +249,15 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       await reload()
     } catch (e) { onFail(e) } finally { setBusy('') }
   }, [onFail, reload, sure, upd])
+
+  /** the update's stage, video, quote and mood board. In a sent update these show to the client at once (it asks), so Undo does not reach them */
+  const patchRow = (json: Record<string, unknown>, keep = true) => {
+    const before = upd && Object.fromEntries(Object.keys(json).map((k) => [k, upd[k] ?? (k === 'board_json' ? '[]' : null)]))
+    return direct(async () => {
+      await api(`/updates/${updateId}`, {method: 'PATCH', json})
+      if (keep && before && upd?.status === 'draft') remember(before)
+    })
+  }
 
   const deckDraft = useMemo(() => {
     if (!d || !upd) return null
@@ -243,7 +277,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const pages = useMemo(() => (ctx && upd ? composeRoom(ctx.room, ctx.updates, fmt).filter((p) => p.update === upd.number) : []), [ctx, upd, fmt])
   const me = ctx?.updates.find((u) => u.number === upd?.number) ?? null
 
-  if (!full || !upd || !d || !view || !ctx || !me) return <Box padding={4}><Text size={1} muted>Loading…</Text></Box>
+  if (!full || !upd || !d || !view || !ctx || !me) return <Box padding={4}><Text size={1} muted>Loading</Text></Box>
 
   const blocks = d.blocks
   const setBlocks = (next: BlockSpec[]) => commit({blocks: next})
@@ -269,10 +303,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     if (d.setSource === 'board') patch.setSource = 'items'
     if (Object.keys(patch).length) await commit(patch)
   }
-  const removeBlock = async (b: BlockSpec, confirmed = false) => {
-    const n = holds(b, me, ctx.room)
-    const what = b.type === 'note' ? 'This note’s words are deleted with it.' : n ? `${summary(b, me, ctx.room) || BLOCK_NAME[b.type]} will not be shown to the client.` : ''
-    if (what && !confirmed && !(await sure(`Remove “${BLOCK_NAME[b.type]}”? ${what}`, 'Remove'))) return
+  const removeBlock = (b: BlockSpec) => {
     // hand pages that followed it or held it are re-pointed, so none jumps to the front or lingers empty
     const r = withoutBlock(blocks, layout, b.id)
     commit(r.layout === layout ? {blocks: r.blocks} : {blocks: r.blocks, layout: r.layout})
@@ -304,8 +335,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
               form.set('updateId', String(upd.id))
               const it = await api<{id: number}>(`${roomUrl}/items`, {method: 'POST', body: form})
               await api(`/updates/${upd.id}`, {method: 'PATCH', json: {loom_item_id: it.id}})
+              if (!published) remember({loom_item_id: upd.loom_item_id ?? null})
             })}
-            onRemove={() => direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {loom_item_id: null}}))} />
+            onRemove={() => patchRow({loom_item_id: null})} />
         )
       case 'set':
         return (
@@ -316,7 +348,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         return (
           <MoodBoardPicker env={env} roomId={roomId} phaseId={upd.phase_id} channel={full.room.arena_channel ?? ''} arena={full.board ?? []}
             images={full.items.filter((i) => !i.deleted && i.kind === 'image')} picks={picksOf}
-            onPicks={(next) => direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {board_json: JSON.stringify(next)}}))}
+            onPicks={(next) => patchRow({board_json: JSON.stringify(next)})}
             onChannel={async (url) => { try { await api(roomUrl, {method: 'PATCH', json: {arena_channel: url || null}}); await reload() } catch (e) { onFail(e) } }}
             onRefresh={async () => {
               setBusy('Reading Are.na')
@@ -338,17 +370,17 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           <ForYou questions={questions} sent={published}
             onAdd={(body) => direct(() => api(`${roomUrl}/notes`, {method: 'POST', json: {kind: 'decision', source: 'call', body, phaseId: upd.phase_id, updateId: upd.id, isQuestion: true}}))}
             onAnswer={async (id, answer) => { try { await api(`/notes/${id}/answer`, {method: 'POST', json: {answer}}); await reload() } catch (e) { onFail(e) } }}
-            onRemove={(id) => direct(() => api(`/notes/${id}`, {method: 'DELETE'}))} />
+            onRemove={async (id) => { if (await sure('Remove this question?', 'Remove')) await direct(() => api(`/notes/${id}`, {method: 'DELETE'})) }} />
         )
       case 'files':
         return (
           <Stack gap={2}>
             <DropZone env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} kind="file" disclaimer="" attr={{'data-files-drop': ''}}
-              idle="Drop final files here, or click to choose. The client downloads them as they are." before={published ? liveOk : undefined} onDone={reload} />
+              button="Add final files" idle="Drop final files here, or click to choose. The client downloads them as they are." before={published ? liveOk : undefined} onDone={reload} />
             {files.map((f) => (
               <Flex key={f.id} gap={2} align="center">
                 <Box flex={1}><Text size={1}>{f.caption || `File ${f.number}`}</Text></Box>
-                <Button fontSize={1} padding={1} mode="bleed" tone="critical" text="Remove" onClick={() => direct(() => api(`/items/${f.id}`, {method: 'DELETE'}))} />
+                <RButton small variant="quiet" takesAway onClick={async () => { if (published || (await sure(`Remove “${f.caption || `File ${f.number}`}”?`, 'Remove'))) direct(() => api(`/items/${f.id}`, {method: 'DELETE'})) }}>Remove</RButton>
               </Flex>
             ))}
           </Stack>
@@ -357,7 +389,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         return <NoteFields block={b} onChange={(patch) => setBlock(b.id, patch)} />
       case 'quote':
         return (
-          <Select aria-label="Quote from the client" value={String(upd.quote_note_id ?? '')} onChange={(e) => direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {quote_note_id: e.currentTarget.value ? Number(e.currentTarget.value) : null}}))}>
+          <Select aria-label="Quote from the client" value={String(upd.quote_note_id ?? '')} onChange={(e) => patchRow({quote_note_id: e.currentTarget.value ? Number(e.currentTarget.value) : null})}>
             <option value="">No quote</option>
             {full.notes.filter((n) => !n.supersededBy && !n.is_question).map((n) => <option key={n.id} value={n.id}>{n.body.slice(0, 80)}</option>)}
           </Select>
@@ -370,7 +402,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const startFrom = async (id: string) => {
     const setup = id === 'room' ? undefined : setups.find((s) => s.id === id)
     const list = id === 'room' ? parseBlocks(full.room.order_json) ?? defaultOrder(full.room.status === 'closed' ? 'closed' : 'active') : setup?.blocks
-    if (!list || !(await sure('Replace this update’s running order? Your wording on its blocks, and the pages you made by hand, go with it. Content (words, sketches, questions) stays.', 'Replace'))) return
+    if (!list) return
     // hand pages name blocks by id, so the old ones cannot follow a new order; the setup's come in their place
     const {hand: _old, ...rest} = layoutOf({number: upd.number, layout: d.layout})
     await commit({blocks: list.map((b) => ({...b})), layout: setup?.hand ? {...rest, hand: setup.hand} : d.layout?.hand ? rest : d.layout})
@@ -403,6 +435,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         const w = waiting.get(upd.id) ?? {}
         if (Object.keys(w).length) await api(`/updates/${upd.id}`, {method: 'PATCH', json: toRow(w)})
         waiting.delete(upd.id)
+        asSent.current = steps.current.undo.length
         setDirty(false)
         setUpd(await api<UpdateRow>(`/updates/${upd.id}`, {method: 'PATCH', json: {}}))
       } else {
@@ -416,6 +449,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         const to = names.length > 2 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names.join(' and ')
         if (!(await sure(`Send Update ${upd.number} to ${to}? They see it at once.`, 'Send'))) return
         setUpd(await api<UpdateRow>(`/updates/${upd.id}/publish`, {method: 'POST', json: {}}))
+        asSent.current = steps.current.undo.length
       }
       onChanged?.()
     } catch (e) { onFail(e) }
@@ -536,6 +570,11 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
 
   return (
     <Flex data-composer direction={narrow ? 'column' : 'row'} style={narrow ? {flex: '1 0 auto'} : {minHeight: '100%'}} align="stretch">
+      {undoAt && createPortal(
+        <span style={{display: 'flex'}}>
+          <IconButton icon="undo" label="Undo" off={!canUndo} onPress={undo} data-undo="" />
+          <IconButton icon="redo" label="Redo" off={!canRedo} onPress={redo} data-redo="" />
+        </span>, undoAt)}
       {/* the form */}
       {/* the form scrolls on its own, so Send stays at its foot */}
       {/* On a phone only the open pane is on the page: a hidden Preview (its frames and all) left the Edit pane's top unpainted in iOS Safari. */}
@@ -546,14 +585,14 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         : {display: wide ? 'none' : 'flex', width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px)', scrollPaddingBottom: 90}}>
         <Stack gap={4} padding={3} style={{flex: '1 0 auto'}}>
           <Flex align="center" gap={2} wrap="wrap">
-            {onBack && <Button fontSize={1} padding={2} mode="bleed" text="Back to room" onClick={onBack} />}
+            {onBack && <RButton small variant="quiet" onClick={onBack}>Back to room</RButton>}
             <Text size={2} weight="semibold">Update {upd.number}</Text>
             <Box flex={1} />
-            {busy && <Text size={1} muted>{busy}…</Text>}
+            {busy && <Text size={1} muted>{busy}</Text>}
           </Flex>
 
           <Section title="Stage">
-            <Select aria-label="Stage" value={String(upd.phase_id)} onChange={(e) => { const v = Number(e.currentTarget.value); direct(() => api(`/updates/${upd.id}`, {method: 'PATCH', json: {phase_id: v}})) }}>
+            <Select aria-label="Stage" value={String(upd.phase_id)} onChange={(e) => patchRow({phase_id: Number(e.currentTarget.value)})}>
               {full.phases.map((ph) => <option key={ph.id} value={ph.id}>{ph.name}</option>)}
             </Select>
           </Section>
@@ -575,15 +614,15 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Section>
 
           <details data-setups style={{borderTop: '1px solid #1a1a1a', paddingTop: 10}}>
-            <summary data-plain style={{cursor: 'pointer', listStyle: 'none'}}><Text as="span" size={1} style={{display: 'inline'}}><b style={{fontWeight: 600}}>Setups</b> <span style={{color: '#666'}}>start over, or keep this order for later</span></Text></summary>
+            <summary data-plain style={{cursor: 'pointer', listStyle: 'none'}}><Text as="span" size={1} style={{display: 'inline'}}><b style={{fontWeight: 600}}>Setups</b> <span>start over, or keep this order for later</span></Text></summary>
             <Flex gap={2} wrap="wrap" align="center" marginTop={3}>
               <Select fontSize={1} padding={2} aria-label="Start from" value="" onChange={(e) => e.currentTarget.value && startFrom(e.currentTarget.value)} style={{maxWidth: 240}}>
-                <option value="">Start over from…</option>
+                <option value="">Start over from</option>
                 <option value="room">The room’s usual order</option>
                 {setups.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </Select>
-              <Button fontSize={1} padding={2} mode="ghost" text="Save as setup" disabled={!tpl} onClick={saveAsSetup} />
-              <Button fontSize={1} padding={2} mode="ghost" text="Use this layout for future updates" onClick={makeRoomOrder} />
+              <RButton small disabled={!tpl} onClick={saveAsSetup}>Save as setup</RButton>
+              <RButton small onClick={makeRoomOrder}>Use this layout for future updates</RButton>
             </Flex>
           </details>
         </Stack>
@@ -596,6 +635,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
                 const r = added.current?.name === name ? added.current : {...(await api<{link: string}>(`${roomUrl}/people`, {method: 'POST', json: {name, email: email || undefined}})), name}
                 added.current = r
                 setUpd(await api<UpdateRow>(`/updates/${upd.id}/publish`, {method: 'POST', json: {}}))
+                asSent.current = steps.current.undo.length
                 await loadFull()
                 onChanged?.()
                 return {name, link: r.link}
@@ -610,7 +650,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             </Text>
           </Box>
           {(!published || dirty) && (
-            <Button tone="primary" text={published ? 'Send changes' : 'Send to client'} onClick={publish} style={{borderBottom: '4px solid #001c5e'}} />
+            <RButton small variant="primary" onClick={publish} style={{borderBottom: '4px solid #001c5e'}}>{published ? 'Send changes' : 'Send to client'}</RButton>
           )}
         </Flex>}
       </Box>
@@ -679,7 +719,6 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       {/* On a phone the bar is at the foot of the screen in both panes: Edit | Preview, and Send. It is data-send too, as the desktop footer is. */}
       {narrow && (
         <Flex data-phone-bar data-send align="center" gap={3} style={{position: 'sticky', bottom: 0, zIndex: 4, flex: 'none', marginTop: 'auto', background: '#fff', padding: '8px 12px 14px'}}>
-          <style>{R_CSS}</style>
           <Flex data-pane-tabs flex="none">
             {(['form', 'preview'] as const).map((k) => (
               <button key={k} type="button" data-rfocus aria-pressed={pane === k} onClick={() => { setWordsFor(null); setPane(k) }}

@@ -1306,7 +1306,7 @@ for (const size of SIZES) {
   const t = await mount(size, someDocs())
   const {p, name} = t
   const published = () => p.evaluate(() => window.__publishes ?? [])
-  const red = () => p.locator('[data-page-settings] input').evaluateAll((els) => els.filter((e) => getComputedStyle(e).borderTopColor === 'rgb(208, 2, 27)').map((e) => e.dataset.field).join())
+  const red = () => p.locator('[data-page-settings] input').evaluateAll((els) => els.filter((e) => getComputedStyle(e).borderTopColor === 'rgb(163, 21, 21)').map((e) => e.dataset.field).join())
   const off = () => p.locator('[data-publish]').evaluate((e) => String(e.hasAttribute('data-off')))
   const type = async (field, text) => { await p.locator(`[data-field="${field}"]`).fill(text) }
   await t.plus('page')
@@ -1736,6 +1736,8 @@ for (const size of SIZES) {
   /* the list: Pages opens it, a tap on a page opens it and closes the list */
   await phone.locator('[data-back]').tap(); await psettle(100)
   check('phone: Pages opens the page list full screen', (await phone.locator('[data-phone-list] [data-page-entry]').count()) >= 2)
+  /* Sanity's own menu is at layer 100, before the tool in the page: the list used to be drawn over it, and the menu looked blank */
+  check("phone: Sanity's menu opens over the page list", await phone.evaluate(() => { const m = document.createElement('div'); m.style.cssText = 'position:fixed;inset:0;z-index:100'; document.body.prepend(m); const top = document.elementFromPoint(100, 300) === m; m.remove(); return top }))
   await phone.locator('[data-phone-list] [data-page-entry="pg1"]').tap(); await psettle(200)
   check('phone: a tap on a page opens it and closes the list', (await phone.locator('[data-phone-list]').count()) === 0 && (await phone.locator('[data-phone-title]').innerText()) === 'About')
 
@@ -1832,11 +1834,13 @@ for (const size of SIZES) {
   const ends = async () => { await phone.keyboard.press('Enter'); await psettle(150) }
   await headline.tap(); await psettle(120); await phone.keyboard.press('ControlOrMeta+a'); await phone.keyboard.press('Backspace')
   check('phone: an emptied headline still has its width', (await headline.boundingBox()).width > 150)
-  await ends(); await headline.tap(); await psettle(120)
+  await phone.evaluate(() => { window.__l = []; for (const k of ['pointerdown', 'pointerup', 'pointercancel', 'touchend', 'click', 'focusin', 'focusout', 'scroll']) window.addEventListener(k, (e) => window.__l.push(k + ':' + (e.target?.dataset?.line ?? e.target?.tagName ?? 'page') + (e.target?.isContentEditable ? '*' : '')), true) })
+  await ends(); const emptied = (await headline.boundingBox()).height; await headline.tap(); await psettle(120)
+  check('phone: an emptied headline keeps its height under the finger', (await headline.boundingBox()).height >= emptied - 1, `${emptied} ${(await headline.boundingBox()).height}`)
   if (engine === 'webkit' && !(await phone.evaluate(() => document.activeElement?.isContentEditable))) { console.log('note: in webkit a second tap was needed, so soon after the last'); await psettle(500); await headline.tap(); await psettle(120) }
   const under = await headline.evaluate((e) => { const r = e.getBoundingClientRect(), h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return `${[r.x, r.y, r.width, r.height].map(Math.round)} under it ${h?.outerHTML.slice(0, 90)}` })
   const focused = await phone.evaluate(() => document.activeElement?.tagName + (document.activeElement?.isContentEditable ? ' typed in' : '')); await phone.keyboard.type('Typed again'); await ends()
-  check('phone: an emptied headline can be typed again', (await home())?.[0].heading === 'Typed again', JSON.stringify([(await home())?.[0].heading, await headline.innerText(), focused, under]))
+  check('phone: an emptied headline can be typed again', (await home())?.[0].heading === 'Typed again', JSON.stringify([(await home())?.[0].heading, await headline.innerText(), focused, under, (await phone.evaluate(() => window.__l)).join(' ')]))
   await phone.evaluate(() => { window.__fail = true }); await headline.tap(); await psettle(120); await phone.keyboard.press(END); await phone.keyboard.type(' x'); await ends()
   check('phone: a change that is not saved is said', (await phone.locator('[data-not-saved]').count()) === 1)
   await phone.evaluate(() => { window.__fail = false }); await phone.waitForTimeout(3300)

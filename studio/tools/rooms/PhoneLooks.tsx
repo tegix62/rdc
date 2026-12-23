@@ -4,14 +4,13 @@
   choice is saved in the update's layout and survives Shuffle all layouts. Plain elements; words from ui/copy.ts.
 */
 import {COPY} from './ui/copy'
-import {R_CSS} from './ui/RButton'
 import {SwatchPicture, type Swatch} from './LayoutSwatches'
-import {COLOR, FONT} from './ui/tokens'
+import {COLOR, FONT} from '../look'
+import {SELECTED} from './ui/states'
 
 const K = COPY.looks
 export type LookKind = 'cover' | 'set' | 'board' | 'next'
 const CHOICES: Record<LookKind, readonly string[]> = {cover: K.coverLooks, set: K.setLooks, board: K.boardLooks, next: K.nextLooks}
-const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
 /** The swatch for each look, in the order of CHOICES (the first is always Dealt, which has its own picture). */
 const PICTURE: Record<LookKind, Swatch[]> = {cover: ['white', 'ink', 'whiteTitle', 'inkTitle'], set: ['grid', 'cluster', 'gather', 'gatherL'], board: ['grid', 'cluster'], next: ['white', 'ink']}
@@ -29,7 +28,6 @@ export function PhoneLooks({kinds, looks, onLook, browseOn}: {kinds: LookKind[];
   if (!kinds.length) return null
   return (
     <div data-phone-looks style={{display: 'flex', flexDirection: 'column', gap: 8, color: COLOR.ink, fontFamily: FONT.body}}>
-      <style>{R_CSS}</style>
       <span style={{fontFamily: FONT.head, fontSize: 14, fontWeight: 600}} title={K.note}>{K.title}</span>
       {kinds.map((kind) => (
         <div key={kind} data-look-block={kind} role="group" aria-labelledby={`look-${kind}`} style={{display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap'}}>

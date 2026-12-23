@@ -11,9 +11,8 @@ import type {CSSProperties, ReactNode} from 'react'
 import {useClient} from 'sanity'
 import {HOME_HEADLINE, HOME_ROW_MAX} from '../../../src/lib/homeBlocks'
 import {caretToTap} from './caret'
+import {INK, NAVY} from '../look'
 
-const NAVY = '#002885'
-const INK = '#1a1a1a'
 const HEAD = '"Inter Tight Variable", "Inter Tight", sans-serif'
 const BODY = '"Gothic A1", sans-serif'
 const PER = 7 // HomeField.astro: how many of a project's pieces show beside its own picture
@@ -42,6 +41,8 @@ const idsOf = (item: any): string[] => (Array.isArray(item?.projects) ? item.pro
 /** One line of words, typed where it stands. Enter or a click elsewhere ends it; Escape puts it back. */
 function Line({name, value, say, on, style, onDone}: {name: string; value: string; say: string; on: boolean; style: CSSProperties; onDone: (text: string | null) => void}) {
   const el = useRef<HTMLDivElement>(null)
+  /* an empty line keeps the height of what it says until something is typed: shrunk under the finger, the end of the same tap fell on the page and ended the typing */
+  const tall = useRef(0)
   const done = useRef(onDone)
   done.current = onDone
   useEffect(() => {
@@ -60,8 +61,8 @@ function Line({name, value, say, on, style, onDone}: {name: string; value: strin
     return () => { e.removeEventListener('blur', blur); e.removeEventListener('keydown', key); e.removeEventListener('paste', paste); end(true) } // the page left while typing keeps the words
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on])
-  if (on) return <div key="on" ref={el} data-line={name} data-line-on="" contentEditable suppressContentEditableWarning aria-label={say} onPointerDown={(e) => e.stopPropagation()} style={{...style, minHeight: '1em', outline: 'none', cursor: 'text', userSelect: 'text', WebkitUserSelect: 'text', background: '#dfe7fa'}} />
-  return <div key="off" data-line={name} style={{...style, cursor: 'text', ...(value ? {} : {color: '#8fa5e6'})}}>{value || say}</div>
+  if (on) return <div key="on" ref={el} data-line={name} data-line-on="" contentEditable suppressContentEditableWarning aria-label={say} onPointerDown={(e) => e.stopPropagation()} style={{...style, minHeight: value ? '1em' : tall.current || '1em', outline: 'none', cursor: 'text', userSelect: 'text', WebkitUserSelect: 'text', background: '#dfe7fa'}} />
+  return <div key="off" ref={(e) => { if (e) tall.current = e.offsetHeight }} data-line={name} style={{...style, cursor: 'text', ...(value ? {} : {color: '#8fa5e6'})}}>{value || say}</div>
 }
 
 const button = (words: string, line = false): ReactNode => (

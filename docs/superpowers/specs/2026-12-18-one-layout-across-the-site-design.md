@@ -63,9 +63,10 @@ Where it stands:
 |---|---|---|---|
 | Typing on the page, the box round words, Bold, Italic, Link | `TypeWords.tsx`, `words.ts` | the same | its own panels |
 | Dragging: Steps, and what a piece lands on makes room | `feel.ts`, `builder/loose.ts` | the same, through `builder/postMove.ts` | its own (`Preview.tsx`) |
-| Buttons | `PhoneChrome.tsx` | the same | its own (`rooms/ui`), and Sanity's in places |
-| Icons | `pages/icons.tsx` | the same | its own (`rooms/ui/Icon.tsx`) |
-| Colours and type | written out in each file | the same | `rooms/ui/tokens.ts` |
+| Buttons | `PhoneChrome.tsx` (no box, icons) | the same | one of its own, `rooms/ui/RButton.tsx` (boxed); none of Sanity's are left |
+| Icons | `studio/tools/icons.tsx` | the same | the same |
+| Colours and type | `studio/tools/look.ts` | the same | the same |
+| Undo and Redo, their keys and buttons | `studio/tools/undo.ts` | the same | the same, for an open update (`Composer.tsx`); a question, a file and a sketch cannot be brought back and ask first |
 
 Order: words on posts (done); dragging on posts (done); then one set of buttons, icons and colours for Pages and Rooms;
 then what is alike in how a room is edited. Each Rooms step is Chris's to approve first, with a picture of before and after.

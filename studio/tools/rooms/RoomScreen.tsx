@@ -8,7 +8,7 @@ import {useNarrow} from './narrow'
 import {PhoneRoomHeader} from './PhoneRoomHeader'
 import {DesktopRoomHeader} from './DesktopRoomHeader'
 import {useCallback, useEffect, useState} from 'react'
-import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {Composer, type Env} from './Composer'
 import {CloseRoom, Drawer, Field, Said, type RoomFull} from './Drawer'
@@ -16,9 +16,9 @@ import {PhoneSettings} from './PhoneSettings'
 import {PhoneManage} from './PhoneManage'
 import {PhoneSheet} from './PhoneSheet'
 import {COPY} from './ui/copy'
-import {Icon} from './ui/Icon'
+import {Icon} from '../icons'
 import {RButton} from './ui/RButton'
-import {FONT} from './ui/tokens'
+import {FONT} from '../look'
 import {LinkDialog} from './LinkDialog'
 import {PopMenu} from './PopMenu'
 
@@ -111,7 +111,7 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
     }
   }
 
-  if (!full) return <Box padding={4}><Text size={1} muted>Loading…</Text></Box>
+  if (!full) return <Box padding={4}><Text size={1} muted>Loading</Text></Box>
   const {room} = full
   const sorted = [...ups].sort((a, b) => a.number - b.number)
 
@@ -123,8 +123,8 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
             <Text size={1}>{newLink.name}&rsquo;s personal link. It is shown once only; copy it now and text it to them.</Text>
             <Flex gap={2}>
               <Box flex={1}><RoomsTextInput readOnly value={newLink.link} onFocus={(e) => e.currentTarget.select()} /></Box>
-              <Button text="Copy" onClick={() => navigator.clipboard.writeText(newLink.link)} />
-              <Button mode="bleed" text="Done" onClick={() => setNewLink(null)} />
+              <RButton small onClick={() => navigator.clipboard.writeText(newLink.link)}>Copy</RButton>
+              <RButton small variant="quiet" onClick={() => setNewLink(null)}>Done</RButton>
             </Flex>
           </Stack>
         </Card>
@@ -137,12 +137,12 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
           <Text size={1} muted>{p.email || ''}</Text>
           <Text size={1} muted>{p.revoked ? 'revoked' : p.first_opened_at ? `opened ${day(p.first_opened_at)}` : 'hasn’t opened yet'}</Text>
           <Box flex={1} />
-          {narrow && !p.revoked && <Button fontSize={1} padding={1} mode="bleed" text="Copy link" onClick={() => copyFor(p)} />}
-          {!p.revoked && <Button fontSize={1} padding={1} mode="bleed" text="New link" title="Replace their link; the old one stops working" onClick={() => copyFor(p, true)} />}
-          {!p.revoked && <Button fontSize={1} padding={1} mode="bleed" text="Revoke" onClick={async () => {
+          {narrow && !p.revoked && <RButton small variant="quiet" onClick={() => copyFor(p)}>Copy link</RButton>}
+          {!p.revoked && <RButton small variant="quiet" title="Replace their link; the old one stops working" onClick={() => copyFor(p, true)}>New link</RButton>}
+          {!p.revoked && <RButton small variant="quiet" takesAway onClick={async () => {
             if (!(await sure(`Revoke ${p.name}'s link? It stops working at once.`, 'Revoke'))) return
             try { await api(`/people/${p.id}/revoke`, {method: 'POST', json: {}}); await reload() } catch (e) { onFail(e) }
-          }} />}
+          }}>Revoke</RButton>}
         </Flex>
       ))}
       {full.people.filter((p) => !p.revoked).map((p) => (
@@ -239,7 +239,7 @@ function AddPerson({onAdd}: {onAdd: (name: string, email: string) => void}) {
     <Flex gap={1} align="center">
       <RoomsTextInput fontSize={1} padding={2} placeholder="Name" aria-label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} />
       <RoomsTextInput fontSize={1} padding={2} placeholder="Email (optional)" aria-label="Email" value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
-      <Button fontSize={1} padding={2} text="Add person" disabled={!name.trim()} onClick={() => { onAdd(name.trim(), email.trim()); setName(''); setEmail('') }} />
+      <RButton small disabled={!name.trim()} onClick={() => { onAdd(name.trim(), email.trim()); setName(''); setEmail('') }}>Add person</RButton>
     </Flex>
   )
 }

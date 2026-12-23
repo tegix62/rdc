@@ -66,7 +66,7 @@ export function summary(b: BlockSpec, u: DeckUpdate, room: DeckRoom): string {
     case 'video': return u.loom?.caption ?? (u.loom ? 'a video' : '')
     case 'set': return u.setSource === 'board' ? plural(room.board.length, 'moodboard piece') : plural(holds(b, u, room), 'sketch', 'sketches')
     case 'board': return plural(holds(b, u, room), 'piece')
-    case 'media': return 'a few, each large, after the sketches'
+    case 'media': return 'a few'
     case 'quote': return u.quote?.body.slice(0, 60) ?? ''
     case 'questions': return plural(u.questions.length, 'question')
     case 'asked': return plural(u.asked.length, 'request')

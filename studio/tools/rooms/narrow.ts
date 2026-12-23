@@ -7,13 +7,15 @@ import {useEffect, useState} from 'react'
 
 export const NARROW_PX = 700
 const QUERY = `(max-width: ${NARROW_PX}px)`
+/** no room beside a block's name for more than its buttons: under 1280px, or any screen used with a finger, where they are 44px */
+export const TIGHT = '(max-width: 1279px), (pointer: coarse)'
 
 export const isNarrow = () => typeof window !== 'undefined' && window.matchMedia(QUERY).matches
 
-export function useNarrow(): boolean {
-  const [narrow, setNarrow] = useState(isNarrow)
+export function useNarrow(query = QUERY): boolean {
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches)
   useEffect(() => {
-    const mq = window.matchMedia(QUERY)
+    const mq = window.matchMedia(query)
     const on = () => setNarrow(mq.matches)
     on()
     mq.addEventListener('change', on)

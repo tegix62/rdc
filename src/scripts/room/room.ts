@@ -262,6 +262,8 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
       show(Number(ds.go));
       render();
       bring(phoneQ.matches ? root.querySelector(`#u${ds.go}`) : root.querySelector(`.fr[data-update="${ds.go}"]`));
+    } else if (ds.picked) {
+      bring(root.querySelector(`.fr[data-update="${ds.picked}"] [data-tile].pick`), 'center');
     } else if (ds.wait !== undefined) {
       viewer = null;
       overlay = null;

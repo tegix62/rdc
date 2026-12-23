@@ -350,7 +350,7 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
     el.setAttribute('data-hbox', String(i))
     el.style.cssText = `left:${((b.x + 2) / 62) * 100}%;top:${((toFrame(b.y) + 5) / frameH) * 100}%;width:${(b.w / 62) * 100}%;height:${((toFrame(b.y + b.h) - toFrame(b.y)) / frameH) * 100}%`
     const spec = e.blocks.find((x) => x.id === b.block)
-    el.innerHTML = `<span class="nm">${(e.name(b.block) || '').replace(/</g, '&lt;')}${piece?.continues ? ' · continues' : ''}</span>` +
+    el.innerHTML = `<span class="nm">${(e.name(b.block) || '').replace(/</g, '&lt;')}${piece?.continues ? ', continues' : ''}</span>` +
       ['left', 'right', 'top', 'bottom', 'tl', 'tr', 'bl', 'br'].map((h) => `<i class="hd" data-h="${h}"></i>`).join('')
     el.dataset.type = spec?.type ?? ''
     if (b.block) el.dataset.block = b.block

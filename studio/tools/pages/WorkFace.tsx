@@ -6,8 +6,8 @@ import {useEffect, useState} from 'react'
 import {useClient} from 'sanity'
 import {treatmentOf} from '../../../src/lib/tiles'
 import {WORK_GAP, WORK_HEADING, workRow} from '../../../src/lib/workRow'
+import {NAVY} from '../look'
 
-const NAVY = '#002885'
 const SIZE = /-(\d+)x(\d+)-[a-z0-9]+$/
 
 export function WorkFace({item, columns, src}: {item: any; columns: number; src: (ref: unknown) => string | null}) {

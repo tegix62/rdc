@@ -153,29 +153,21 @@ check('Add on a hidden block type (What happens next) shows it and opens its row
 const openRows = await page.locator('[data-phone-blocks] [data-row-open]').count()
 check('and only that row is open', openRows === 1, `open=${openRows}`)
 
-// Remove: two taps, and the first arms it (Review Focus 5)
+// Remove: one tap, and Undo
 await page.getByRole('button', {name: 'Add a block'}).click()
 await page.getByRole('button', {name: 'A note'}).click()
 await page.waitForTimeout(500)
 check('a note block was added as a row', (await order(page)).includes('note'))
 check('a block brought in with Add opens at once', (await rowOf(page, 'note').getAttribute('data-row-open')) !== null)
-const n = rowOf(page, 'note')
-await n.getByRole('button', {name: 'Remove', exact: true}).click()
-check('the first tap on Remove only arms it ("Tap again to remove")', (await n.getByRole('button', {name: 'Tap again to remove'}).count()) === 1 && (await order(page)).includes('note'))
-await head(page, 'set').click()
-await head(page, 'note').click()
-check('opening another row disarms it (Remove again, nothing was deleted)', (await rowOf(page, 'note').getByRole('button', {name: 'Remove', exact: true}).count()) === 1 && (await order(page)).includes('note'))
 await rowOf(page, 'note').getByRole('button', {name: 'Remove', exact: true}).click()
-await page.waitForTimeout(4700)
-check('an armed Remove disarms itself after 4 seconds', (await rowOf(page, 'note').getByRole('button', {name: 'Remove', exact: true}).count()) === 1)
-await rowOf(page, 'note').getByRole('button', {name: 'Remove', exact: true}).click()
-await rowOf(page, 'note').getByRole('button', {name: 'Tap again to remove'}).click() // straight away: a double tap, not a decision
-await page.waitForTimeout(300)
-check('a second tap right after arming (a double tap) does not remove', (await order(page)).includes('note') && (await rowOf(page, 'note').getByRole('button', {name: 'Tap again to remove'}).count()) === 1, String(await order(page)))
-await page.waitForTimeout(450)
-await rowOf(page, 'note').getByRole('button', {name: 'Tap again to remove'}).click()
 await page.waitForTimeout(500)
-check('a deliberate second tap removes the block', !(await order(page)).includes('note'), String(await order(page)))
+check('one tap on Remove takes the block away', !(await order(page)).includes('note'), String(await order(page)))
+const bar = await page.locator('[data-back-bar] [data-undo]').boundingBox()
+check('Undo is in the bar at the top, 44px', !!bar && bar.width >= 44 && bar.height >= 44 && bar.y >= 0 && bar.y < 120, JSON.stringify(bar))
+await page.locator('[data-undo]').click(); await page.waitForTimeout(500)
+check('and Undo brings it back', (await order(page)).includes('note'), String(await order(page)))
+await page.locator('[data-redo]').click(); await page.waitForTimeout(500)
+check('Redo takes it away again', !(await order(page)).includes('note'))
 
 // "What they said": the decision checkbox is a plain, small native box (a Sanity UI one sat in an invisible full-size input on a real iPhone,
 // where taps anywhere kept toggling it), and only the box and its own label toggle it

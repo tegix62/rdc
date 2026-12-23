@@ -21,7 +21,7 @@ import {LATTICE_OF} from './gridLines'
 import {LATTICES} from '../../../src/lib/layout/lattices'
 import type {Layout} from '../../../src/lib/layout/types'
 import {boxOf} from '../../../src/lib/builder/shuffle'
-import {FEEL_CSS, give, lean, onLine, ruled, step} from './feel'
+import {FEEL_CSS, give, lean, onLine, ruled, step, useArea} from './feel'
 import {TypeWords, WordTools, caretLine, drawnRuns} from './TypeWords'
 import {canType, runsOf} from '../../../src/lib/builder/words'
 import type {Hold, Spot} from './feel'
@@ -43,14 +43,14 @@ import {FormFace} from './FormFace'
 import {HomeFace} from './HomeFace'
 import {isHomeBlock} from '../../../src/lib/homeBlocks'
 import {VideoSettings} from './VideoSettings'
+import {Clip, useClips} from './Clip'
 import {measureBaseline} from '../../../src/lib/layout/postBaseline'
 import {baselinePhase, BASELINE_STEP, columnLines, squaresPath, TEXT_HEAD} from './gridLines'
 export type {GridId} from './gridLines'
 
 import type {GridId} from './gridLines'
+import {INK, NAVY} from '../look'
 export type Pick = {rowKey: string; itemKey: string}
-const NAVY = '#002885'
-const INK = '#1a1a1a'
 const GRID_BLUE = '#8fa5e6'
 const BASE_BLUE = '#c3cde8'
 const PAD = 12 // round words being typed in: where they are taken hold of to move, nothing drawn
@@ -179,13 +179,12 @@ const PHONE_H = 844
 const TAP_PX = 6
 
 export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, zoomOut, api, layout = null, free, picks: picksIn, onPicks, onTitle, phone, zoomedIn, slot, beside}: CanvasProps) {
-  const scroller = useRef<HTMLDivElement>(null)
+  const {scroller, area} = useArea()
   const pageEl = useRef<HTMLDivElement>(null)
   const [asked, setAsked] = useState<(Pick & {poster?: boolean}) | null>(null) // the box the pictures are shown for
   const [fresh, setFresh] = useState<string | null>(null) // the Button or Embed just placed: its first field takes the cursor
   const [typingField, setTypingField] = useState(false)
   const closePictures = useCallback(() => setAsked(null), [])
-  const [area, setArea] = useState({w: 1200, h: 800})
   const [ownPicks, setOwnPicks] = useState<Pick[]>([])
   const picks = picksIn ?? ownPicks
   const setPicks = onPicks ?? setOwnPicks
@@ -212,15 +211,6 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const typed = useRef(false) // the press on empty page began while words were being typed
   const titleDown = useRef(false) // the press began on the page's heading while nothing was being typed
 
-  useLayoutEffect(() => {
-    const el = scroller.current
-    if (!el) return
-    const read = () => setArea({w: el.clientWidth, h: el.clientHeight})
-    read()
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null
-    ro?.observe(el)
-    return () => ro?.disconnect()
-  }, [])
   const onPhone = !!phone
   const phoneView = phone === 'phone'
   const {width, viewport} = phoneView ? {width: area.w, viewport: {width: area.w, height: PHONE_H}} : phone === 'wide' ? {width: WIDE_W, viewport: {width: WIDE_W, height: 750}} : pageSize(area.w + (beside ? BESIDE_W : 0))
@@ -245,6 +235,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   /* from a text section's top to its first line of body text; null for everything else, whose top edge is what lands on a line */
   const wordsFirst = (r: {kind: string; key: string}) => (r.kind === 'text' ? (secOfKey(sections, r.key)?.heading ? TEXT_HEAD : 0) + Math.round(baseOff) : null)
   const standing = (r: {kind: string; key: string; type: string; y: number}) => ({y: r.y, first: wordsFirst(r), under: isLine(r.type) && r.type !== 'contactFormSection'})
+  const clips = useClips()
   const raw = useRef<{for: unknown[]; by: Map<string, RowBox[]>}>({for: [], by: new Map()}) // the rows before they are placed, by the widths they were made for: a drag asks many times
   const rowsOn = (layout: Layout | null) => {
     /* a page with no layout: rows one below the next, each on its columns of Six, as the site draws them (SectionsOrLayout) */
@@ -252,7 +243,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     const only = layout ? undefined : () => true
     const unitPx = roomAt(width) / (LATTICES[lay.latticeId]?.widthUnits ?? 58)
     const boxW = (key: string) => { const id = lay.pins?.[key]; const b = id === undefined ? undefined : lay.boxes.find((x) => x.id === id); return b ? Math.floor(b.w * unitPx) : undefined }
-    const from = [sized, width, viewport.height]
+    const from = [sized, width, viewport.height, clips]
     if (from.some((v, i) => v !== raw.current.for[i])) raw.current = {for: from, by: new Map()}
     const widths = JSON.stringify([lay.pins, lay.boxes.map((b) => b.w)])
     const made = raw.current.by.get(widths) ?? pageRows(sized, width, viewport, boxW)
@@ -263,7 +254,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     return placed.map((r, i) => { const n = Math.round(by[i]); return {...r, y: r.y + n, nudge: n, box: r.box && {...r.box, y: r.box.y + n}} })
   }
   const shown = drag?.hold?.now.lay ?? (dropped && dropped.from === layout ? dropped.to : layout)
-  const rows = useMemo(() => (phoneView ? pageRowsPhone(sized, width, PHONE_H) : rowsOn(shown)), [sized, width, viewport.height, shown, phoneView, baseOff])
+  const rows = useMemo(() => (phoneView ? pageRowsPhone(sized, width, PHONE_H) : rowsOn(shown)), [sized, width, viewport.height, shown, phoneView, baseOff, clips])
   const lastEnd = rows.reduce((m, r) => Math.max(m, r.y + r.h), 0)
   const pageH = onPhone ? lastEnd + 96 + END_BAR : Math.max(viewport.height, lastEnd) + 320
   const scale = onPhone ? (phoneView || zoomedIn ? 1 : Math.min(1, area.w / WIDE_W)) : Math.min(1, beside ? (area.w - 48) / width : 1, zoomOut ? (area.h - 48) / pageH : 1)
@@ -290,6 +281,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const canWide = !!pickedRow && !phoneView && pickedRow.kind === 'pictures' && !pickedRow.edge && pickedRow.panel === 'none' && !(pickedRow as any).loose
     && (!!pickedRow.wide || (pickedRow.items.length > 0 && Math.max(...pickedRow.items.map((i) => i.x + i.w)) - Math.min(...pickedRow.items.map((i) => i.x)) < room - 8))
   const pickedItem = pick && pickedRow ? pickedRow.items.find((i) => i.key === pick.itemKey)! : null
+  /** the bar that moves a picked row of several together */
+  const barOf = (r: (typeof rows)[number]) => !onPhone && !!pickedItem && pickedRow?.key === r.key && r.items.length > 1 && !(r as any).loose
   const padOf = (r: RowBox) => (r.panel === 'none' ? 0 : 32)
   const present = picks.filter((p) => rowOf(p.rowKey)?.items.some((i) => i.key === p.itemKey))
   useDeleteKey(live && !quiet && !editing && !line && !drag && !asked && present.length ? () => { api!.onRemovePicks(present); setPicks([]) } : null)
@@ -563,11 +556,12 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     if (src) return <img src={src} alt="" draggable={false} style={{display: 'block', width: '100%', height: '100%', objectFit: 'cover'}} />
     const label = r.kind === 'block' ? blockName(r.type) : it.kind === 'video' ? 'Video' : 'Image'
     const slot = r.kind === 'pictures' && it.kind === 'image'
-    return (
+    const blank = (
       <div data-empty-slot={slot || undefined} style={{width: '100%', height: '100%', background: BASE_BLUE, color: NAVY, font: '700 14px "Inter Tight", sans-serif', padding: '10px 12px', boxSizing: 'border-box'}}>
         {slot && api ? <button type="button" data-slot-image onPointerDown={(e) => e.stopPropagation()} onClick={() => { setPicked({rowKey: r.key, itemKey: it.key}); askPicture(r.key, it.key) }} style={{height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: 0, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Image</button> : label}
       </div>
     )
+    return it.kind === 'video' ? <Clip src={item?.videoSrc}>{blank}</Clip> : blank
   }
 
   const pageStyle: CSSProperties = {overflowWrap: 'break-word', position: 'absolute', left: 0, top: 0, width, height: pageH, overflow: 'hidden', background: '#fff', transform: `scale(${scale})`, transformOrigin: '0 0', ['--px' as any]: `${1 / scale}px`}
@@ -728,9 +722,9 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
             )
           })}
 
-          {/* Add to the row: strips in the margin beside rows with a picture and fewer than 4 items, never Edge to edge */}
+          {/* Add to the row (the bar that moves a picked row stands where its first plus was): strips in the margin beside rows with a picture and fewer than 4 items, never Edge to edge */}
           {live && !drag && !onPhone && rows.filter((r) => r.kind === 'pictures' && !r.edge && r.items.length < 4 && r.items.some((i) => i.kind !== 'text')).flatMap((r) =>
-            (['start', 'end'] as const).map((end) => (
+            (['start', 'end'] as const).filter((end) => end === 'end' || !barOf(r)).map((end) => (
               <button key={`${r.key}-${end}`} type="button" data-add-to-row={`${r.key}:${end}`} aria-label="Add to the row" onClick={() => api!.onAddToRow(r.key, end)}
                 style={{position: 'absolute', left: end === 'start' ? 4 : width - 4 - STRIP, top: r.y + padOf(r), width: STRIP, height: r.h - 2 * padOf(r), zIndex: 20, margin: 0, padding: 0, border: 0, borderRadius: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', cursor: 'pointer'}}>
                 <Plus />
@@ -747,7 +741,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
             <>
               {!moving && <div data-pick={onLines(pickedRow, pickedItem) ? 'words' : ''} style={{position: 'absolute', ...frame(pickedRow, pickedItem), boxSizing: 'border-box', border: `1.5px solid ${NAVY}`, zIndex: 6, pointerEvents: 'none'}} />}
               {/* several in a row: a bar beside them moves them together; anything else moves by itself, from anywhere on it */}
-              {pickedRow.items.length > 1 && !(pickedRow as any).loose && <div data-row-handle title="Move" onPointerDown={(e) => startDrag(e, 'row', pickedRow.key, pickedItem.key)} onPointerMove={(e) => { heard.current = e.nativeEvent; moveDrag(e) }} onPointerUp={(e) => { heard.current = e.nativeEvent; endDrag(e, pickedRow, pickedItem) }} onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
+              {barOf(pickedRow) && <div data-row-handle title="Move" onPointerDown={(e) => startDrag(e, 'row', pickedRow.key, pickedItem.key)} onPointerMove={(e) => { heard.current = e.nativeEvent; moveDrag(e) }} onPointerUp={(e) => { heard.current = e.nativeEvent; endDrag(e, pickedRow, pickedItem) }} onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                 style={{position: 'absolute', left: Math.max(0, Math.min(...pickedRow.items.map((i) => i.x)) - HANDLE - 6), top: pickedRow.y + padOf(pickedRow), width: HANDLE, height: pickedRow.h - 2 * padOf(pickedRow), background: NAVY, zIndex: 7, cursor: 'grab', touchAction: 'none'}} />}
             </>
           )}

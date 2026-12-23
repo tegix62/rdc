@@ -141,7 +141,7 @@ function Row({asset, onSaved}: {asset: Asset; onSaved: (id: string, v: string) =
           </Inline>
           {asset.usedBy?.filter(Boolean).length > 0 && (
             <Text size={0} muted>
-              {asset.usedBy.filter(Boolean).join(' · ')}
+              {asset.usedBy.filter(Boolean).join(', ')}
             </Text>
           )}
           <TextInput

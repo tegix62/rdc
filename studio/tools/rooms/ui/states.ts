@@ -4,10 +4,13 @@
   its label (the part draws the 4px bar); confirm is the second tap of a removal.
 */
 import type {CSSProperties} from 'react'
-import {COLOR, FONT} from './tokens.ts'
+import {COLOR, FONT} from '../../look.ts'
 
 export type Variant = 'primary' | 'secondary' | 'quiet'
 export type BtnState = 'rest' | 'pressed' | 'focus' | 'disabled' | 'busy' | 'done' | 'confirm'
+
+/** what is chosen: light gray with a navy edge, so solid navy stays for the one main button */
+export const SELECTED: CSSProperties = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
 export function buttonStyle(variant: Variant, state: BtnState): CSSProperties {
   const base: CSSProperties = {
@@ -44,6 +47,3 @@ export function buttonStyle(variant: Variant, state: BtnState): CSSProperties {
   if (state === 'pressed') return look(COLOR.ink, COLOR.white, '1px solid ' + COLOR.ink)
   return look(COLOR.white, COLOR.ink, '1px solid ' + COLOR.ink)
 }
-
-/** The keyboard focus ring the site already uses (room.css): 2px navy, offset 2. */
-export const FOCUS_RING: CSSProperties = {outline: '2px solid ' + COLOR.navy, outlineOffset: 2}

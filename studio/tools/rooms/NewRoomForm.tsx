@@ -5,15 +5,15 @@
 */
 import {useEffect, useState} from 'react'
 import {COPY} from './ui/copy'
-import {RButton, R_CSS} from './ui/RButton'
-import {COLOR, FONT} from './ui/tokens'
+import {RButton} from './ui/RButton'
+import {SELECTED} from './ui/states'
+import {COLOR, FONT} from '../look'
 
 type Api = <T = any>(path: string, init?: RequestInit & {json?: unknown}) => Promise<T>
 const N = COPY.newRoom
 const KIT_ORDER = ['Pitch', 'Weekly', 'Brand identity']
 /** How often a room made from this kit expects an update (days); kits not listed have no schedule. */
 const KIT_CADENCE: Record<string, number> = {Weekly: 7}
-const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 // an address starts and ends with a letter or digit (the server refuses a leading or trailing hyphen)
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 60).replace(/^-+|-+$/g, '')
 
@@ -98,7 +98,6 @@ export function NewRoomForm({api, onCreated, onFail, onCancel}: {api: Api; onCre
   )
   return (
     <div data-new-room style={{padding: 16, background: COLOR.white, display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 520, color: COLOR.ink}}>
-      <style>{R_CSS}</style>
       <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
         <h2 style={{margin: 0, fontFamily: FONT.head, fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em'}}>{N.title}</h2>
         <RButton onClick={onCancel} style={{minHeight: 44}}>{N.cancel}</RButton>

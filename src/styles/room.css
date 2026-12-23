@@ -53,6 +53,7 @@ html.room-locked { overflow: hidden; }
 .fr .strip { display: contents; }
 .fr .strip > * { position: absolute; top: var(--u); overflow: hidden; text-overflow: ellipsis; }
 .fr .strip button { border: 0; background: none; padding: 0; font: 500 var(--S) / var(--u) var(--font-heading); color: inherit; }
+.fr .strip button + button { margin-left: 0.6em; }
 .fr .strip .now { border-bottom: 1px solid currentColor; }
 .fr .strip .wait { color: var(--color-navy); }
 .fr.loud .strip .wait { color: #fff; }

@@ -5,9 +5,8 @@
 */
 import type {ReactNode} from 'react'
 import {COPY} from './ui/copy'
-import {Icon} from './ui/Icon'
-import {R_CSS} from './ui/RButton'
-import {COLOR, FONT} from './ui/tokens'
+import {Icon} from '../icons'
+import {COLOR, FONT} from '../look'
 
 type Screen = 'said' | 'people' | 'settings'
 const M = COPY.manage
@@ -18,12 +17,11 @@ export function PhoneManage({noteCount, peopleCount, onOpen, onDone, closeRoom}:
       style={{all: 'unset', boxSizing: 'border-box', width: '100%', display: 'flex', alignItems: 'center', gap: 10, minHeight: 56, padding: '0 12px', background: COLOR.gray, cursor: 'pointer', marginBottom: 6}}>
       <span style={{flex: 1, fontFamily: FONT.head, fontSize: 17, fontWeight: 600, color: COLOR.ink}}>{name}</span>
       <span style={{fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>{hint}</span>
-      <Icon name="chevron-right" />
+      <Icon name="chevron-right" size={18} />
     </button>
   )
   return (
     <div data-phone-manage style={{display: 'flex', flexDirection: 'column', background: COLOR.white}}>
-      <style>{R_CSS}</style>
       <div style={{display: 'flex', alignItems: 'center', minHeight: 56, padding: '0 12px'}}>
         <div style={{width: 96}} />
         <div style={{flex: 1, textAlign: 'center', fontFamily: FONT.head, fontSize: 17, fontWeight: 600, color: COLOR.ink}}>{M.title}</div>

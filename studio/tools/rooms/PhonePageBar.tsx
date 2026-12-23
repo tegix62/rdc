@@ -4,9 +4,10 @@
   plus. The words are the buttons' names for screen readers and tooltips, never printed. Plain elements, copy from ui/copy.ts.
 */
 import {COPY} from './ui/copy'
-import {Icon} from './ui/Icon'
+import {Icon} from '../icons'
 import {RButton} from './ui/RButton'
-import {COLOR, FONT} from './ui/tokens'
+import {SELECTED} from './ui/states'
+import {COLOR, FONT} from '../look'
 
 type Props = {
   at: number
@@ -34,7 +35,6 @@ type Props = {
 }
 
 const L = COPY.layout
-const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
 const IB = {width: 48, minHeight: 48, padding: 0} as const
 /** the plus is the way to add, so it carries the navy edge the rest do not */
@@ -46,23 +46,23 @@ export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, on
       {/* one row when there is room (previous, page, next, the icons, the plus), two on a phone */}
       <div style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap'}}>
       <div style={{display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 200px'}}>
-        <RButton aria-label={L.previous} title={L.previous} style={IB} disabled={at <= 0} onClick={onPrev}><Icon name="back" /></RButton>
+        <RButton aria-label={L.previous} title={L.previous} style={IB} disabled={at <= 0} onClick={onPrev}><Icon name="back" size={18} /></RButton>
         <div data-page-of style={{flex: 1, textAlign: 'center', fontFamily: FONT.head, fontSize: 16, fontWeight: 600, color: COLOR.ink}}>{L.page} {at + 1} {L.of} {count}</div>
-        <RButton aria-label={L.next} title={L.next} style={IB} disabled={at >= count - 1} onClick={onNext}><Icon name="chevron-right" /></RButton>
+        <RButton aria-label={L.next} title={L.next} style={IB} disabled={at >= count - 1} onClick={onNext}><Icon name="chevron-right" size={18} /></RButton>
       </div>
       <div data-icon-row style={{display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 auto', justifyContent: 'flex-end'}}>
         {hand ? (
           <>
-            <RButton aria-label={L.backToAuto} title={L.backToAuto} style={IB} onClick={onBack}><Icon name="undo" /></RButton>
+            <RButton aria-label={L.backToAuto} title={L.backToAuto} style={IB} onClick={onBack}><Icon name="undo" size={18} /></RButton>
             <span style={{fontFamily: FONT.body, fontSize: 15, color: COLOR.ink}}>{L.madeByHand}</span>
           </>
         ) : canTry && (
           <>
-            <RButton aria-label={L.tryAnother} title={L.tryAnother} style={IB} disabled={kept} onClick={onTry}><Icon name="shuffle" /></RButton>
-            <RButton aria-label={L.keep} title={L.keep} aria-pressed={kept} style={{...IB, ...(kept ? SELECTED : {})}} onClick={onKeep}><Icon name="lock" /></RButton>
+            <RButton aria-label={L.tryAnother} title={L.tryAnother} style={IB} disabled={kept} onClick={onTry}><Icon name="shuffle" size={18} /></RButton>
+            <RButton aria-label={L.keep} title={L.keep} aria-pressed={kept} style={{...IB, ...(kept ? SELECTED : {})}} onClick={onKeep}><Icon name="lock" size={18} /></RButton>
           </>
         )}
-        {onArrange && <RButton aria-label={L.arrange} title={L.arrange} style={IB} onClick={onArrange}><Icon name="move" /></RButton>}
+        {onArrange && <RButton aria-label={L.arrange} title={L.arrange} style={IB} onClick={onArrange}><Icon name="move" size={18} /></RButton>}
         {onAdd && <RButton data-add aria-label={L.add} title={L.add} style={{...IB, ...ADD}} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onAdd({left: r.left + r.width / 2, top: r.bottom}) }}><Icon name="plus" size={22} /></RButton>}
       </div>
       </div>

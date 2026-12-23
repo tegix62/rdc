@@ -7,7 +7,7 @@ import type {Env} from './Composer'
 import {safeStore, type QueueRecord, type QueueStore} from './deviceQueue'
 import {RButton} from './ui/RButton'
 import {COPY} from './ui/copy'
-import {COLOR, FONT} from './ui/tokens'
+import {COLOR, FONT} from '../look'
 
 const U = COPY.upload
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''))

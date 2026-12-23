@@ -3,7 +3,7 @@
   section 3; plan 2026-12-16-rooms-phone-shell-slice-1, task 1).
   Usage: node --experimental-strip-types scripts/test-rooms-ui.mjs
 */
-import {COLOR, FONT} from '../studio/tools/rooms/ui/tokens.ts'
+import {COLOR, FONT} from '../studio/tools/look.ts'
 import {buttonStyle} from '../studio/tools/rooms/ui/states.ts'
 import {COPY} from '../studio/tools/rooms/ui/copy.ts'
 import {moveBlock} from '../studio/tools/rooms/blocksUi.ts'

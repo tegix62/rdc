@@ -4,12 +4,12 @@
   showing; clicking it again hides them. Everything about a piece stands on the piece (PageCanvas, PostCanvas).
 */
 import type {ReactNode} from 'react'
-import {Icon} from './icons'
+import {Icon} from '../icons'
 import {FINGER, Group, IconButton, phoneBtn} from './PhoneChrome'
 import {GRID_IDS} from './gridLines'
 import type {GridId} from './gridLines'
+import {NAVY} from '../look'
 
-const NAVY = '#002885'
 
 export function Bar({title, onPages, listOpen, onTitle, onShuffle, deals, grid, onGrid, gridOn, free, setFree, beside, setBeside, canUndo, undo, canRedo, redo, publish}: {
   title: string; onPages: () => void; listOpen: boolean; onTitle: () => void; /** none: the page is not one to shuffle (Home) */ onShuffle?: () => void

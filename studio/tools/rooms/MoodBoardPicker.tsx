@@ -6,10 +6,14 @@
 */
 import {useState} from 'react'
 import {pictureLabel} from '../../../src/lib/rooms/numbers'
-import {Box, Button, Flex, Stack, Text} from '@sanity/ui'
+import {Box, Flex, Stack, Text} from '@sanity/ui'
 import type {Env} from './Composer'
 import {DropZone, Thumb} from './SketchDrop'
 import {Typed} from './BlockWording'
+import {COLOR, FONT} from '../look'
+import {RButton} from './ui/RButton'
+import {SELECTED} from './ui/states'
+import {Icon} from '../icons'
 
 export type Pick = {a?: number; i?: number; big?: true}
 type Piece = {key: string; label: string; path: string; title: string}
@@ -82,10 +86,10 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
     <Stack gap={3}>
       <Flex gap={2} align="flex-end">
         <Box flex={1}><Typed label="Are.na channel link" value={channel} onCommit={(v) => onChannel(v.trim())} /></Box>
-        <Button fontSize={1} padding={2} mode="ghost" text="Refresh from Are.na" disabled={!channel} onClick={onRefresh} />
+        <RButton small disabled={!channel} onClick={onRefresh}>Refresh from Are.na</RButton>
       </Flex>
       <DropZone env={env} roomId={roomId} phaseId={phaseId} kind="image" disclaimer="" accept="image/*" attr={{'data-board-drop': ''}}
-        idle="Drop pictures for this update’s mood board, or click to choose. They go on the board as you drop them."
+        button="Add pictures" idle="Drop pictures for this update’s mood board, or click to choose. They go on the board as you drop them."
         onDone={async (added) => {
           // whatever is dropped during an update is meant for it: pick it now, the × on a picked piece takes it off
           if (added.length) await onPicks([...picks, ...added.map((a) => ({i: a.number}))])
@@ -94,8 +98,8 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
 
       <Stack gap={2} data-picked>
         <Text size={1} weight="medium">{picks.length ? `On the mood board, in this order (${picks.length})` : 'Nothing picked yet. Click pieces below to put them on the mood board.'}</Text>
-        {msg && <Text size={1} style={{color: '#b3261e'}}>{msg}</Text>}
-        <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))', gap: 6}}>
+        {msg && <Text size={1} style={{color: COLOR.alert}}>{msg}</Text>}
+        <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 6}}>
           {picks.map((p) => {
             const k = keyOf(p)
             const piece = byKey.get(k)
@@ -103,12 +107,12 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
               <div key={k} data-pick={k} draggable onDragStart={() => setDragging(k)} onDragEnd={() => setDragging(null)}
                 onDragOver={(e) => { if (dragging) e.preventDefault() }} onDrop={(e) => { e.preventDefault(); drop(k); setDragging(null) }}
                 style={{border: p.big ? '3px solid #002885' : '1px solid #1a1a1a', cursor: 'grab', background: '#fff'}} title={piece?.title}>
-                {piece ? <Thumb env={env} path={piece.path} label={piece.title} /> : <div style={{aspectRatio: '1', background: '#eee'}} />}
-                <Flex align="center" gap={1} padding={1}>
+                {piece ? <Thumb env={env} path={piece.path} label={piece.title} /> : <div style={{aspectRatio: '1', background: COLOR.gray}} />}
+                <Flex align="center" paddingLeft={1}>
                   <Text size={0} weight="semibold">{piece?.label ?? '?'}</Text>
                   <Box flex={1} />
-                  <Button data-unpick fontSize={0} padding={1} mode="bleed" text="×" aria-label={`Take ${piece?.label ?? 'this'} off the board`} onClick={() => toggle(k)} />
-                  <Button data-large fontSize={0} padding={1} mode={p.big ? 'default' : 'bleed'} text="Show large" aria-pressed={!!p.big} onClick={() => large(k)} />
+                  <RButton small variant="quiet" data-unpick aria-label={`Take ${piece?.label ?? 'this'} off the board`} onClick={() => toggle(k)}><Icon name="close" size={18} /></RButton>
+                  <RButton small variant="quiet" data-large aria-label="Show large" title="Show large" aria-pressed={!!p.big} style={p.big ? SELECTED : undefined} onClick={() => large(k)}><Icon name="zoomIn" size={18} /></RButton>
                 </Flex>
               </div>
             )
@@ -120,7 +124,7 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
         <Flex gap={2} align="center" wrap="wrap">
           <Text size={1} weight="medium">To choose from{pool.length ? ` (${pool.length})` : ''}</Text>
           <Box flex={1} />
-          {pool.some((p) => p.key[0] === 'a' && !order.includes(p.key)) && <Button data-newest fontSize={1} padding={2} mode="ghost" text="Pick the newest 12" title="Puts the 12 newest Are.na pieces you haven’t picked on the board" onClick={() => newest(12)} />}
+          {pool.some((p) => p.key[0] === 'a' && !order.includes(p.key)) && <RButton small data-newest title="Puts the 12 newest Are.na pieces you haven’t picked on the board" onClick={() => newest(12)}>Pick the newest 12</RButton>}
         </Flex>
         {pool.length > 1 && <Text size={0} muted>Click to pick. Shift-click picks everything from your last click to this one.</Text>}
         {pool.length === 0 && <Text size={1} muted>{channel ? 'Nothing read from Are.na yet: Refresh, or drop pictures above.' : 'Paste an Are.na channel link, or drop pictures above.'}</Text>}
@@ -129,16 +133,16 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
             const at = order.indexOf(p.key)
             return (
               <button key={p.key} type="button" data-piece-key={p.key} aria-pressed={at >= 0} title={`${p.title}${at >= 0 ? ' (picked: click to take off)' : ' (click to pick)'}`} onClick={(e) => click(p.key, e.shiftKey)}
-                style={{position: 'relative', padding: 0, border: at >= 0 ? '3px solid #0066ff' : '1px solid #ccc', background: '#fff', cursor: 'pointer', opacity: at >= 0 ? 1 : 0.85}}>
+                style={{position: 'relative', padding: 0, border: at >= 0 ? '3px solid ' + COLOR.navy : '1px solid ' + COLOR.ink, background: '#fff', cursor: 'pointer'}}>
                 <Thumb env={env} path={p.path} label={p.title} />
-                <span style={{position: 'absolute', left: 0, top: 0, font: '600 10px system-ui', background: at >= 0 ? '#0066ff' : 'rgba(255,255,255,.85)', color: at >= 0 ? '#fff' : '#1a1a1a', padding: '0 3px'}}>
-                  {at >= 0 ? `${at + 1} · ${p.label}` : p.label}
+                <span style={{position: 'absolute', left: 0, top: 0, font: `600 11px/16px ${FONT.head}`, background: at >= 0 ? COLOR.navy : COLOR.white, color: at >= 0 ? '#fff' : '#1a1a1a', padding: '0 3px'}}>
+                  {at >= 0 ? `${at + 1}, ${p.label}` : p.label}
                 </span>
               </button>
             )
           })}
         </div>
-        {pool.length > shown && <Flex><Button data-more fontSize={1} padding={2} mode="ghost" text={`Show ${Math.min(PAGE, pool.length - shown)} more (${pool.length - shown} left)`} onClick={() => setShown(shown + PAGE)} /></Flex>}
+        {pool.length > shown && <Flex><RButton small data-more onClick={() => setShown(shown + PAGE)}>{`Show ${Math.min(PAGE, pool.length - shown)} more (${pool.length - shown} left)`}</RButton></Flex>}
       </Stack>
     </Stack>
   )

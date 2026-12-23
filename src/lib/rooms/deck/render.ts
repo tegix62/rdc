@@ -186,24 +186,19 @@ function strip(p: Page, ctx: Ctx, u: DeckUpdate | null, ofPages: [number, number
   const stops = u ? [M, x(lat === 'rail' ? 2 : 1), x(c.length - 3), x(c.length - 2), x(c.length - 1), 62] : [M, x(c.length - 1), 62];
   const room = (k: number) => stops[k + 1] - stops[k] - (k + 1 < stops.length - 1 ? 1 : 0);
   const at = (k: number) => `style="left:${U(stops[k])};max-width:${U(room(k))}"`;
-  let h = `<div class="strip"><span class="s" ${at(0)}>${esc(ctx.room.company)}</span>`;
-  if (!u) return h + `<a class="s" href="/contact" ${at(1)}>${L(ctx, 'letsWork')}</a></div>`;
-  const here = phaseIndex(ctx, u.phase);
-  const label = (k: number) => (k === here ? `${nn(k + 1)} ${ctx.room.phases[k].name}` : nn(k + 1));
-  // every phase when they fit their room, else only the one the update is in
-  const fits = ctx.room.phases.reduce((a, _, k) => a + label(k).length + 1, 0) * CHAR_EM * 0.75 <= room(1);
-  const phases = ctx.room.phases
-    .map((ph, k) => {
-      if (!fits && k !== here) return '';
-      const has = [...ctx.updates].reverse().find((x) => x.phase === ph.name);
-      return has ? `<button data-go="${has.number}"${k === here ? ' class="now"' : ''}>${esc(label(k))}</button>` : `<span class="dim">${esc(label(k))}</span>`;
-    })
-    .filter(Boolean)
-    .join(' ');
+  if (!u) return `<div class="strip"><span class="s" ${at(0)}>${esc(ctx.room.company)}</span><a class="s" href="/contact" ${at(1)}>${L(ctx, 'letsWork')}</a></div>`;
+  // every item goes somewhere: the start of this update, each update, the first sketch picked, all the pages, the question
+  let h = `<div class="strip"><button class="s" data-go="${u.number}" ${at(0)}>${esc(ctx.room.company)}</button>`;
+  // each update by its name when they fit their room, else the others by their number, else only the latest that fit
+  const name = (n: number, short: boolean) => (short && n !== u.number ? String(n) : L(ctx, 'update', {n}));
+  const fits = (ns: number[], short: boolean) => ns.reduce((sum, n) => sum + name(n, short).length + 2, 0) * CHAR_EM * 0.75 <= room(1);
+  let shown = ctx.updates.map((x) => x.number);
+  const short = !fits(shown, false);
+  while (short && shown.length > 1 && !fits(shown, true)) shown = shown.slice(shown[0] === u.number ? 0 : 1, shown[0] === u.number ? -1 : undefined);
+  h += `<span class="s" ${at(1)}>${shown.map((n) => `<button data-go="${n}"${n === u.number ? ' class="now"' : ''}>${name(n, short)}</button>`).join(' ')}</span>`;
   const mine = tilesFor(u, ctx.room).filter((t) => t.source === 'item' && ctx.picks.has(t.number)).length;
-  h += `<span class="s" ${at(1)}>${phases}</span>`;
-  h += `<span class="s" ${at(2)}>${L(ctx, 'youPicked', {n: mine})}</span>`;
-  h += `<button class="s" data-sheet ${at(3)}>${L(ctx, 'update', {n: u.number})} · ${L(ctx, 'pageOf', {i: ofPages[0], n: ofPages[1]})}</button>`;
+  if (mine) h += `<button class="s" data-picked="${u.number}" ${at(2)}>${L(ctx, 'youPicked', {n: mine})}</button>`;
+  h += `<button class="s" data-sheet ${at(3)}>${L(ctx, 'pageOf', {i: ofPages[0], n: ofPages[1]}).replace(/^\p{L}/u, (c) => c.toUpperCase())}</button>`;
   h += `<span class="s" ${at(4)}>${waitingHtml(ctx)}</span>`;
   return h + '</div>';
 }

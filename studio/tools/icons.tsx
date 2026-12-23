@@ -1,4 +1,8 @@
-/* PAGES: the line icons on the phone's buttons, 24px, square ends, in the button's own colour. The word is the button's label for a screen reader. */
+/*
+  The line icons of the Studio's tools, Pages and Rooms alike, on a 24px square, square ends, in the button's own colour.
+  Drawn, never typed (a typed arrow or cross falls back to a third font). The line stays 2px at every size. The word is
+  the button's label for a screen reader.
+*/
 import type {ReactNode} from 'react'
 
 const block = {fill: 'currentColor'} as const
@@ -18,7 +22,10 @@ const ICONS = {
   bold: <path strokeWidth="3" d="M7 5v14M7 5h6a3.4 3.4 0 010 7H7M7 12h7a3.5 3.5 0 010 7H7" />,
   italic: <path d="M10 5h8M6 19h8M14 5l-4 14" />,
   link: <path d="M9 8H6a4 4 0 000 8h3M15 8h3a4 4 0 010 8h-3M8 12h8" />,
-  down: <path d="M5 9l7 7 7-7" />,
+  'chevron-down': <path d="M5 9l7 7 7-7" />,
+  'chevron-up': <path d="M5 16l7-7 7 7" />,
+  'chevron-right': <path d="M9 5l7 7-7 7" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
   normal: <><path d="M3 4v16M21 4v16" /><rect x="8" y="8" width="8" height="8" style={block} /></>,
   wide: <><path d="M3 4v16M21 4v16" /><rect x="6" y="8" width="12" height="8" style={block} /></>,
   edge: <><path d="M3 4v3M21 4v3M3 17v3M21 17v3" /><rect x="2" y="9" width="20" height="6" style={block} /></>,
@@ -27,9 +34,24 @@ const ICONS = {
   times: <path strokeWidth="1.6" d="M2 4v16M4.5 4v16M10 4v16M14 4v16M18 4v16M22 4v16" />,
   tufte: <><path d="M14 4v16" /><path strokeWidth="1.6" d="M3 6h7M3 10h7M3 14h7M3 18h7M18 6h3M18 10h3" /></>,
   free: <rect x="3" y="4" width="18" height="16" strokeDasharray="2 4" />,
+  up: <path d="M12 19.5V4.5M5.25 11.25L12 4.5l6.75 6.75" />,
+  down: <path d="M12 4.5v15M5.25 12.75L12 19.5l6.75 -6.75" />,
+  left: <path d="M19.5 12H4.5M11.25 5.25L4.5 12l6.75 6.75" />,
+  right: <path d="M4.5 12h15M12.75 5.25L19.5 12l-6.75 6.75" />,
+  check: <path d="M4.5 12.75l4.8 4.5L19.5 6.75" />,
+  lock: <path d="M4.5 10.5h15v10.5H4.5zM7.5 10.5V7.5a4.5 4.5 0 0 1 9 0v3" />,
+  plus: <path d="M12 4.5v15M4.5 12h15" />,
+  text: <path d="M4.5 6h15M12 6v13.5M9 19.5h6" />,
+  grid: <path d="M3.75 3.75h6.75v6.75H3.75zM13.5 3.75h6.75v6.75H13.5zM3.75 13.5h6.75v6.75H3.75zM13.5 13.5h6.75v6.75H13.5z" />,
+  page: <path d="M6 3.75h8.25L18.75 8.25v12H6zM14.25 3.75v4.5h4.5" />,
+  shuffle: <path d="M3 6.75h3.75c4.5 0 6 10.5 10.5 10.5H21M3 17.25h3.75c1.8 0 3 -2.1 4.05 -4.2M13.5 9.3c1.05 -1.5 2.25 -2.55 3.75 -2.55H21M18 3.75l3 3 -3 3M18 14.25l3 3 -3 3" />,
+  move: <path d="M12 3v18M3 12h18M12 3L9 6M12 3l3 3M12 21l-3 -3M12 21l3 -3M3 12l3 -3M3 12l3 3M21 12l-3 -3M21 12l-3 3" />,
+  options: <path d="M4.5 6.75h15M4.5 12h15M4.5 17.25h15M9 4.5v4.5M15 9.75v4.5M9 15v4.5" />,
+  grip: <path d="M4.5 8.25h15M4.5 15.75h15" />,
+  open: <path d="M13.5 4.5h6v6M19.5 4.5L11.25 12.75M16.5 14.25V19.5H4.5V7.5h5.25" />,
 } satisfies Record<string, ReactNode>
 export type IconName = keyof typeof ICONS
 
-export function Icon({name}: {name: IconName}) {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" style={{display: 'block', flex: 'none', pointerEvents: 'none'}}>{ICONS[name]}</svg>
+export function Icon({name, size = 24}: {name: IconName; size?: number}) {
+  return <svg data-icon={name} aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={48 / size} strokeLinecap="square" style={{display: 'block', flex: 'none', pointerEvents: 'none'}}>{ICONS[name]}</svg>
 }

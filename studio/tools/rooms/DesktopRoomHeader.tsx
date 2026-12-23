@@ -5,14 +5,14 @@
 */
 import type {ReactNode} from 'react'
 import {COPY} from './ui/copy'
-import {Icon} from './ui/Icon'
-import {RButton, R_CSS} from './ui/RButton'
-import {COLOR, FONT} from './ui/tokens'
+import {Icon} from '../icons'
+import {RButton} from './ui/RButton'
+import {SELECTED} from './ui/states'
+import {COLOR, FONT} from '../look'
 import type {HeaderUpdate} from './PhoneRoomHeader'
 
 const R = COPY.room
 const STATUS: Record<string, string> = {active: R.statusActive, pitch: R.statusPitch, closed: R.statusClosed, off: R.statusOff}
-const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
 export function DesktopRoomHeader({company, address, onAddressClick, status, updates, selected, copied, manageOpen, copyLink, onSelect, onNewUpdate, onOpenAsClient, onManage}: {
   company: string; address: string; onAddressClick: () => void; status: string; updates: HeaderUpdate[]; selected: number | null
@@ -23,7 +23,6 @@ export function DesktopRoomHeader({company, address, onAddressClick, status, upd
   const shut = status === 'closed' || status === 'off'
   return (
     <div data-room-header style={{background: COLOR.white, borderBottom: '1px solid ' + COLOR.ink, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 12}}>
-      <style>{R_CSS}</style>
       <div style={{display: 'flex', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap'}}>
         <div style={{flex: 1, minWidth: 240}}>
           <div style={{fontFamily: FONT.head, fontSize: 28, fontWeight: 700, lineHeight: '32px', letterSpacing: '-0.02em', color: COLOR.ink}}>{company}</div>
@@ -36,6 +35,7 @@ export function DesktopRoomHeader({company, address, onAddressClick, status, upd
         </div>
         <div style={{display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap'}}>
           {copied && <span style={{fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>{R.copied} {copied}</span>}
+          <span data-undo-slot />
           {copyLink}
           <RButton data-open-client aria-label={R.openAsClient} title={R.openAsClientTitle} onClick={onOpenAsClient} style={{height: 40, width: 44, padding: 0}}><Icon name="open" size={20} /></RButton>
           <RButton aria-expanded={manageOpen} onClick={onManage} style={{height: 40, ...(manageOpen ? SELECTED : {})}}>{R.manage}</RButton>

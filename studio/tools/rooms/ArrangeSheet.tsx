@@ -11,9 +11,10 @@ import type {HandPage} from '../../../src/lib/rooms/deck/types'
 import {nudgeBox, sizeBox, swapBoxes, type Dir} from './arrangeSteps'
 import {RoomsCheckbox} from './RoomsCheckbox'
 import {COPY} from './ui/copy'
-import {Icon, type IconName} from './ui/Icon'
+import {Icon, type IconName} from '../icons'
 import {RButton} from './ui/RButton'
-import {COLOR, FONT} from './ui/tokens'
+import {SELECTED} from './ui/states'
+import {COLOR, FONT} from '../look'
 
 type Props = {
   hand: HandPage
@@ -30,11 +31,10 @@ type Props = {
 }
 
 const L = COPY.layout
-const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 const PAD: {dir: Dir; icon: IconName; label: string; col: number; row: number}[] = [
   {dir: 'up', icon: 'up', label: COPY.blocks.moveUp, col: 2, row: 1},
-  {dir: 'left', icon: 'back', label: L.moveLeft, col: 1, row: 2},
-  {dir: 'right', icon: 'forward', label: L.moveRight, col: 3, row: 2},
+  {dir: 'left', icon: 'left', label: L.moveLeft, col: 1, row: 2},
+  {dir: 'right', icon: 'right', label: L.moveRight, col: 3, row: 2},
   {dir: 'down', icon: 'down', label: COPY.blocks.moveDown, col: 2, row: 3},
 ]
 
@@ -59,7 +59,7 @@ export function ArrangeSheet({hand, blocks, lattice, name, selected, onSelect, o
         <div style={{display: 'flex', gap: 16, alignItems: 'flex-start'}}>
           <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, 48px)', gridTemplateRows: 'repeat(3, 48px)', gap: 4, flex: 'none'}}>
             {PAD.map((p) => (
-              <RButton key={p.dir} aria-label={p.label} style={{gridColumn: p.col, gridRow: p.row, width: 48, padding: 0}} onClick={() => onChange(nudgeBox(hand, blocks, i, p.dir, lattice))}><Icon name={p.icon} /></RButton>
+              <RButton key={p.dir} aria-label={p.label} style={{gridColumn: p.col, gridRow: p.row, width: 48, padding: 0}} onClick={() => onChange(nudgeBox(hand, blocks, i, p.dir, lattice))}><Icon name={p.icon} size={18} /></RButton>
             ))}
           </div>
           <div style={{flex: 1, display: 'flex', flexDirection: 'column', gap: 8}}>

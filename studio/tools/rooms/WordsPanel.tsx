@@ -5,7 +5,7 @@
   Menu button and the rest, in one group), and the look.
 */
 import {useCallback, useEffect, useState} from 'react'
-import {Box, Button, Flex, Select, Stack, Text} from '@sanity/ui'
+import {Box, Flex, Select, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {defaultOrder, parseBlocks, WORDING, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {DEFAULT_LABELS, parseDeck, type DeckSettings, type LabelKey} from '../../../src/lib/rooms/deckData'
@@ -15,6 +15,8 @@ import {WordingField} from './WordingField'
 import {SUGGESTIONS, suggestionsFor} from '../../../src/lib/rooms/deck/suggestions'
 import {newBlock} from './blocksUi'
 import type {Env} from './Composer'
+import {RButton} from './ui/RButton'
+import {Icon} from '../icons'
 
 type Room = Record<string, any> & {id: number; status: string}
 type Phase = {id: number; name: string; status: string}
@@ -70,7 +72,7 @@ export function WordsPanel({env, roomId, onChanged, noStages}: {env: Env; roomId
   }, [api, roomId, onFail])
   useEffect(() => void load(), [load])
 
-  if (!room) return <Text size={1} muted>Loading…</Text>
+  if (!room) return <Text size={1} muted>Loading</Text>
 
   const status = room.status === 'closed' ? 'closed' : 'active'
   const roomOrder = parseBlocks(room.order_json) ?? defaultOrder(status)
@@ -138,20 +140,20 @@ export function WordsPanel({env, roomId, onChanged, noStages}: {env: Env; roomId
                 <Text size={1} weight="medium">{s.name}</Text>
                 <Text size={0} muted>{s.blocks.length} blocks</Text>
                 <Box flex={1} />
-                <Button fontSize={1} padding={1} mode="bleed" text={openSetup === s.id ? 'Close' : 'Edit'} onClick={() => setOpenSetup(openSetup === s.id ? null : s.id)} />
-                <Button fontSize={1} padding={1} mode="bleed" text="Rename" onClick={async () => {
+                <RButton small variant="quiet" onClick={() => setOpenSetup(openSetup === s.id ? null : s.id)}>{openSetup === s.id ? 'Close' : 'Edit'}</RButton>
+                <RButton small variant="quiet" onClick={async () => {
                   const name = (await ask('Setup name', s.name))?.trim()
                   if (name && name !== s.name) putSetups(setups.map((x) => (x.id === s.id ? {...x, name} : x)))
-                }} />
-                <Button fontSize={1} padding={1} mode="bleed" tone="critical" text="Delete" onClick={async () => (await sure(`Delete the setup “${s.name}”? Updates already made from it keep their order.`, 'Delete')) && putSetups(setups.filter((x) => x.id !== s.id))} />
+                }}>Rename</RButton>
+                <RButton small variant="quiet" takesAway onClick={async () => (await sure(`Delete the setup “${s.name}”? Updates already made from it keep their order.`, 'Delete')) && putSetups(setups.filter((x) => x.id !== s.id))}>Delete</RButton>
               </Flex>
               {openSetup === s.id && listFor(s.blocks, (b) => putSetups(setups.map((x) => (x.id === s.id ? {...x, blocks: b} : x))), openBlock, setOpenBlock)}
             </Stack>
           ))}
-          <Flex><Button fontSize={1} padding={2} mode="ghost" text="New setup" disabled={!tpl} onClick={async () => {
+          <Flex><RButton small disabled={!tpl} onClick={async () => {
             const name = (await ask('Name this setup'))?.trim()
             if (name) putSetups([...setups, {id: `s${Date.now().toString(36)}`, name, blocks: roomOrder.map((b) => ({...b}))}])
-          }} /></Flex>
+          }}>New setup</RButton></Flex>
         </Stack>
       </Group>
 
@@ -162,22 +164,22 @@ export function WordsPanel({env, roomId, onChanged, noStages}: {env: Env; roomId
               <Text size={1} weight={p.status === 'current' ? 'semibold' : 'regular'}>{p.name}</Text>
               <Text size={0} muted>{p.status === 'current' ? 'current' : p.status === 'done' ? 'done' : ''}</Text>
               <Box flex={1} />
-              <Button fontSize={1} padding={1} mode="bleed" text="↑" aria-label={`Move ${p.name} up`} disabled={i === 0} onClick={() => phaseMove(i, i - 1)} />
-              <Button fontSize={1} padding={1} mode="bleed" text="↓" aria-label={`Move ${p.name} down`} disabled={i === phases.length - 1} onClick={() => phaseMove(i, i + 1)} />
-              <Button fontSize={1} padding={1} mode="bleed" text="Rename" onClick={async () => {
+              <RButton small variant="quiet" aria-label={`Move ${p.name} up`} disabled={i === 0} onClick={() => phaseMove(i, i - 1)}><Icon name="up" size={18} /></RButton>
+              <RButton small variant="quiet" aria-label={`Move ${p.name} down`} disabled={i === phases.length - 1} onClick={() => phaseMove(i, i + 1)}><Icon name="down" size={18} /></RButton>
+              <RButton small variant="quiet" onClick={async () => {
                 const name = (await ask('Phase name', p.name))?.trim()
                 if (name && name !== p.name) try { await api(`/phases/${p.id}`, {method: 'PATCH', json: {name}}); await load(); onChanged() } catch (e) { onFail(e) }
-              }} />
-              <Button fontSize={1} padding={1} mode="bleed" tone="critical" text="Remove" onClick={async () => {
+              }}>Rename</RButton>
+              <RButton small variant="quiet" takesAway onClick={async () => {
                 if (!(await sure(`Remove the phase “${p.name}”?`, 'Remove'))) return
                 try { await api(`/phases/${p.id}`, {method: 'DELETE'}); await load(); onChanged() } catch (e) { onFail(e) }
-              }} />
+              }}>Remove</RButton>
             </Flex>
           ))}
-          <Flex><Button fontSize={1} padding={2} mode="ghost" text="Add phase" onClick={async () => {
+          <Flex><RButton small onClick={async () => {
             const name = (await ask('New phase name'))?.trim()
             if (name) try { await api(`/rooms/${roomId}/phases`, {method: 'POST', json: {name}}); await load(); onChanged() } catch (e) { onFail(e) }
-          }} /></Flex>
+          }}>Add phase</RButton></Flex>
         </Stack>
       </Group>}
 

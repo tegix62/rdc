@@ -51,9 +51,16 @@ check('a sent referral says thanks', text(renderPhone({...closedCtx, forms: {ref
 check('an open referral shows its form', renderPhone({...closedCtx, forms: {referral: 'open', feedback: 'closed'}}).includes('data-form="referral"'))
 
 const u2pages = pages.filter((p) => p.update === 2)
-check('strip: You picked counts this update only', text(renderPages(u2pages, ctx)).includes('You picked 2') && text(renderPages(pages.filter((p) => p.update === 1), ctx)).includes('You picked 0'))
-check('strip: update and page count', text(desk).includes(`Update 2 · page 1 of ${u2pages.length}`))
-check('strip: phases with an update go there', desk.includes('data-go="1"') && desk.includes('data-go="2"'))
+check('strip: You picked counts this update only', text(renderPages(u2pages, ctx)).includes('You picked 2') && !text(renderPages(pages.filter((p) => p.update === 1), ctx)).includes('You picked'))
+const strips = [...renderPages(u2pages, ctx).matchAll(/<div class="strip">(.*?)<\/div>/g)].map((m) => m[1])
+check('strip: the page count opens all the pages', strips.length === u2pages.length && /<button class="s" data-sheet[^>]*>Page 1 of \d+<\/button>/.test(strips[0]))
+check('strip: each update goes there, the one shown is marked', strips.every((s) => /<button data-go="1">Update 1<\/button> <button data-go="2" class="now">Update 2<\/button>/.test(s)), strips[0])
+check('strip: every word in it is a button', strips.every((s) => text(s.replace(/<button[^>]*>.*?<\/button>/g, '')).trim() === ''), strips[0])
+{
+  const many = deckCtx({updates: Array.from({length: 14}, (_, i) => ({...update2(), number: i + 1}))})
+  const line = (n) => [...renderPages(composeRoom(many.room, many.updates).filter((p) => p.update === n), many).matchAll(/<div class="strip">(.*?)<\/div>/g)][0][1].match(/<span class="s"[^>]*>(.*?)<\/span>/)[1]
+  check('strip: many updates stay short, and the one shown is always there', [1, 7, 14].every((n) => text(line(n)).length <= 40 && line(n).includes(`class="now">Update ${n}<`)), [1, 7, 14].map((n) => text(line(n))).join(' | '))
+}
 check('waiting count, room-wide', text(phone).includes('1 question for you') && waitingCount(ctx.updates, new Map()) === 1 && waitingCount(ctx.updates, new Map([[QID, 'yes']])) === 0)
 check('nothing needed once answered: no pill', !text(renderPages(pages, {...ctx, answers: new Map([[QID, 'yes']])})).includes('Nothing needed from you'))
 check('phone: newest first, End of update', phone.indexOf('id="u2"') < phone.indexOf('id="u1"') && text(phone).includes('End of update 2') && text(phone).includes('End of update 1'))
@@ -80,11 +87,7 @@ check('type one: class on frames and phone', /class="fr[^"]* one"/.test(renderPa
 {
   const railCtx = deckCtx({updates: deckCtx().updates.map((u) => ({...u, phase: 'Choosing a direction', settings: {...u.settings, lattice: 'rail'}}))})
   const railStrip = renderPages(composeRoom(railCtx.room, railCtx.updates), railCtx).match(/<div class="strip">.*?<\/div>/)[0]
-  check('strip: every item has a max width', (railStrip.match(/max-width:/g) || []).length === (railStrip.match(/class="s"/g) || []).length)
-  const ph = text(railStrip.match(/<span class="s"[^>]*>(?:(?!<\/span><span class="s").)*<\/span>/g)[1])
-  check('strip, rail: phases too wide for their room show only the current one', ph.trim() === '03 Choosing a direction', ph)
-  const sixStrip = desk.match(/<div class="strip">.*?<\/div>/)[0]
-  check('strip, six: phases that fit all show', /01.*02.*07/.test(text(sixStrip)))
+  check('strip: every item has a max width', (railStrip.match(/max-width:/g) || []).length === (railStrip.match(/class="s[" ]/g) || []).length)
 }
 
 /* Gather sets on the phone (plan 2026-12-08 gather sets, Task 2) */

@@ -3,15 +3,26 @@
   small one the composer needs: it closes when you choose, press Escape or
   click elsewhere, and its rows are real menu items for keyboards and readers.
 */
-import {useEffect, useRef, useState} from 'react'
-import {RButton, R_CSS} from './ui/RButton'
-import {COLOR, FONT} from './ui/tokens'
+import {useEffect, useLayoutEffect, useRef, useState} from 'react'
+import {RButton} from './ui/RButton'
+import {COLOR, FONT} from '../look'
+import {Icon} from '../icons'
 
 export type PopItem = {text: string; onClick: () => void; disabled?: boolean; pressed?: boolean; divider?: boolean}
 
 export function PopMenu({text, items}: {text: string; items: PopItem[]}) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  /** it opens upward when it would run past the end of its pane (or under the pane's own foot) and there is more room above */
+  const [up, setUp] = useState(false)
+  useLayoutEffect(() => {
+    if (!open || !box.current || !list.current) return setUp(false)
+    const at = box.current.getBoundingClientRect(), pane = box.current.closest('[data-form]')
+    const foot = pane?.querySelector('[data-send]')?.getBoundingClientRect().top ?? pane?.getBoundingClientRect().bottom ?? innerHeight
+    const below = Math.min(foot, innerHeight) - at.bottom, above = at.top - Math.max(0, pane?.getBoundingClientRect().top ?? 0)
+    setUp(list.current.offsetHeight + 4 > below && above > below)
+  }, [open])
   useEffect(() => {
     if (!open) return
     const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
@@ -22,10 +33,9 @@ export function PopMenu({text, items}: {text: string; items: PopItem[]}) {
   }, [open])
   return (
     <div ref={box} style={{position: 'relative', display: 'inline-block'}}>
-      <style>{R_CSS}</style>
-      <RButton aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} style={{height: 40}}>{text}</RButton>
+      <RButton aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} style={{height: 40}}>{text}<Icon name="chevron-down" size={16} /></RButton>
       {open && (
-        <div role="menu" style={{position: 'absolute', zIndex: 20, top: '100%', left: 0, minWidth: 200, maxHeight: 320, overflow: 'auto', marginTop: 4, background: COLOR.white, border: '1px solid ' + COLOR.ink, borderRadius: 0, boxShadow: 'none', padding: 0}}>
+        <div ref={list} role="menu" style={{position: 'absolute', zIndex: 20, [up ? 'bottom' : 'top']: '100%', left: 0, minWidth: 200, maxHeight: 320, overflow: 'auto', margin: '4px 0', background: COLOR.white, border: '1px solid ' + COLOR.ink, borderRadius: 0, boxShadow: 'none', padding: 0}}>
           {items.map((it, i) => (
             <div key={i}>
               {it.divider && <div style={{borderTop: '1px solid ' + COLOR.ink}} />}

@@ -271,15 +271,33 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('pasted words come in plain, a line a paragraph', now.length === was.length + 2 && now[0].children.map((c) => c.text).join('') === 'Typed wordsone' && now[1].children[0].text === 'two' && !JSON.stringify(now).includes('red'), JSON.stringify(now.slice(0, 2)))
   await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle(200)
   check('Undo takes the typing back a sitting at a time', (await words()).length === was.length && (await page.locator('[data-row="tx"] [data-para]').count()) === was.length)
-  /* the pencil types; the link button is for the form; Escape stops typing and keeps the pick */
+  /* the pencil types; Escape stops typing and keeps the pick */
   await page.locator('[data-para="p1"]').click(); await settle(); await page.keyboard.press('Escape'); await settle()
   check('Escape stops typing and keeps it picked', (await typing()) === 0 && (await page.locator('[data-pick]').count()) === 1)
   const n = await page.evaluate(() => (window.__intents ?? []).length)
   await page.locator('[data-bar-edit]').click(); await settle()
   check('Edit types on the page, it does not leave it', (await typing()) === 1 && (await page.evaluate(() => (window.__intents ?? []).length)) === n)
-  await page.locator('[data-para="p2"]').click(); await page.locator('[data-link-form]').click(); await settle()
-  const got = await page.evaluate(() => window.__intents?.at(-1))
-  check('Link opens the form at that paragraph', got[0] === 'edit' && got[1].id === 'cs1' && got[1].path === 'sections[_key=="tx"].body[_key=="p2"]', JSON.stringify(got))
+  /* Link: where it goes is typed in the bar, and the words stay where they are */
+  { const linkTo = page.locator('[data-link-to]'), p2 = async () => (await words()).find((b) => b._key === 'p2'), first = await p2(), t = await tx()
+    const pick = async () => { await page.locator('[data-para="p2"]').click(); await settle(); await page.keyboard.press(END); await page.keyboard.press('Shift+Control+ArrowLeft') }
+    await pick(); await page.locator('[data-bar] [data-link]').click(); await settle(100)
+    check('Link asks in the bar where it goes, with the cursor there, still typing', (await linkTo.count()) === 1 && (await linkTo.evaluate((e) => e === document.activeElement)) && (await typing()) === 1)
+    await page.keyboard.type('javascript:alert(1)'); await page.keyboard.press('Enter'); await settle(100)
+    check('an address that will not work says so and stays', (await page.locator('[data-link-box] [role=alert]').count()) === 1 && (await linkTo.count()) === 1)
+    await linkTo.fill('example.com/shop'); await page.keyboard.press('Enter'); await settle(100)
+    check('Enter gives the words back the cursor, nothing written yet', (await linkTo.count()) === 0 && (await page.evaluate(() => !!document.activeElement?.closest('[data-typing]'))) && (await tx()) === t)
+    await away(); let b = await p2()
+    check('the link is on the chosen words, whole address, in one patch; the words are the same', (await tx()) === t + 1 && b.markDefs.length === (first.markDefs?.length ?? 0) + 1 && b.markDefs.at(-1).href === 'https://example.com/shop' && b.markDefs.at(-1)._type === 'link' && b.children.at(-1).marks.includes(b.markDefs.at(-1)._key) && b.children.map((c) => c.text).join('') === first.children.map((c) => c.text).join(''), JSON.stringify(b))
+    await pick(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft'); await page.locator('[data-bar] [data-link]').click(); await settle(100)
+    check('a link pressed again shows where it goes', (await linkTo.inputValue()) === 'https://example.com/shop', await linkTo.inputValue())
+    await linkTo.fill('/about'); await away(); b = await p2()
+    check('changed, and kept by a press elsewhere on the page', b.markDefs.at(-1).href === '/about', JSON.stringify(b.markDefs))
+    await pick(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft'); await page.locator('[data-bar] [data-link]').click(); await linkTo.fill(''); await page.keyboard.press('Enter'); await away(); b = await p2()
+    check('emptied, the link goes and the words stay', b.markDefs.length === (first.markDefs?.length ?? 0) && b.children.map((c) => c.text).join('') === first.children.map((c) => c.text).join(''), JSON.stringify(b))
+    await pick(); await page.locator('[data-bar] [data-link]').click(); await page.keyboard.press('Escape'); await away()
+    check('Escape leaves no link', JSON.stringify((await p2()).markDefs) === JSON.stringify(b.markDefs))
+    const back = (await tx()) - t; for (let i = 0; i < 3; i++) { await page.locator('[data-undo]').click(); await settle(100) }
+    check('and Undo takes each back', back === 3 && JSON.stringify(await p2()) === JSON.stringify(first), `${back} ${JSON.stringify(await p2())}`) }
   await away()
   /* moving it while typing: from just outside its box */
   await page.locator('[data-para="p1"]').click(); await settle()
@@ -937,9 +955,12 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const after = (await pdr()).body
     const changed = after.filter((b, i) => JSON.stringify(b) !== JSON.stringify(before[i]))
     check('typing writes one patch when it stops, to that paragraph only', (await tx()) === tt + 1 && after.length === before.length && changed.length === 1 && changed[0]._key === key && /TYPED/.test(changed[0].children.map((c) => c.text).join('')), JSON.stringify(changed))
-    await pEl.click(); await settle(100); await page.locator('[data-link-form]').click(); await settle(100)
-    const got = await page.evaluate(() => window.__intents?.at(-1))
-    check('Link opens the post in Structure at that paragraph', got && got[0] === 'edit' && got[1].id === 'bp1' && got[1].path === `body[_key=="${key}"]`, JSON.stringify(got))
+    { const t0 = await tx(); await pEl.click(); await settle(100); await page.keyboard.press(END); await page.keyboard.press('Shift+Control+ArrowLeft'); await page.locator('[data-bar] [data-link]').click(); await page.keyboard.type('not one'); await page.keyboard.press('Enter'); await settle(100)
+      check('post: an address that will not work says so', (await page.locator('[data-link-box] [role=alert]').count()) === 1)
+      await page.locator('[data-link-to]').fill('https://example.com'); await page.locator('[data-link-done]').click(); await settle(100); await page.mouse.click(10, 500); await settle(200)
+      const b = (await pdr()).body.find((x) => x._key === key)
+      check('post: the link is typed in the bar, one patch', (await tx()) === t0 + 1 && b.markDefs?.at(-1)?.href === 'https://example.com', JSON.stringify(b))
+      await page.locator('[data-undo]').click(); await settle(150) }
     await page.mouse.click(10, 500); await settle(100)
     /* moved by its edge while it is typed in; what was typed is kept, and so is what was typed before clicking another box */
     await pEl.click(); await settle(100); await page.keyboard.press(END); await page.keyboard.type(' KEPT')

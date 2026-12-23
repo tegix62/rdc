@@ -240,7 +240,7 @@ function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug,
   syncRef.current = sync
   const markRef = useRef(mark)
   markRef.current = mark
-  const {start, aim, onTo, editor, drawn, kbPad} = useTypeOnPreview(words, frame, hold)
+  const {start, aim, onTo, begin, editor, drawn, kbPad} = useTypeOnPreview(words, frame, hold)
   /* a press on the frame that ends the typing elsewhere: drawing it again before the press is over would lose the click */
   const press = useRef({down: false, owed: false})
   const [again, setAgain] = useState(0)
@@ -274,6 +274,7 @@ function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug,
     markRef.current?.(doc)
     drawRef.current?.(doc)
     syncRef.current?.(doc)
+    queueMicrotask(begin) // not inside the drawing itself: React would put the typing off
     ;(doc as any).fonts?.ready.then(() => { if (hold?.current) return; fit(); syncRef.current?.(doc) })
     const prefix = `/for/${roomSlug}`
     for (const img of root.querySelectorAll<HTMLImageElement>('img')) {
@@ -316,6 +317,8 @@ function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug,
       doc.__ended = !!hold?.current && !(e.target as HTMLElement).closest?.('[data-typing]')
       next = doc.__ended ? aim(e.clientX, e.clientY) : null
     }
+    // the typing ends with the click, not before: the page drawn afresh under a press would lose the click
+    const hold1 = (e: MouseEvent) => { if (next) e.preventDefault() }
     const click = (e: MouseEvent) => {
       if ((e.target as HTMLElement).closest?.('[data-typing]')) return
       if (doc.__ended) { if (!next || !onTo(next)) (doc.activeElement as HTMLElement | null)?.blur(); return }
@@ -330,8 +333,9 @@ function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug,
       else if (piece && fr) pieceRef.current?.(piece.dataset.piece!, fr.dataset.key!)
     }
     doc.addEventListener('pointerdown', down, true)
+    doc.addEventListener('mousedown', hold1)
     doc.addEventListener('click', click)
-    return () => { doc.removeEventListener('pointerdown', down, true); doc.removeEventListener('click', click) }
+    return () => { doc.removeEventListener('pointerdown', down, true); doc.removeEventListener('mousedown', hold1); doc.removeEventListener('click', click) }
   }, [ready, !!onPiece])
 
   // the room's width decides its type size: fit again whenever it changes

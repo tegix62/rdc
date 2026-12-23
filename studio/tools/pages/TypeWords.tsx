@@ -3,11 +3,15 @@
   what is pasted comes in as plain words, bold, italic and links stay (Cmd or Ctrl B and I, or the buttons). While it is
   typed in the browser owns what is inside, so React is given the same words every time and leaves them alone; what was typed is read back when the typing stops.
 */
-import {useLayoutEffect, useRef} from 'react'
+import {useLayoutEffect, useRef, useState} from 'react'
+import {flushSync} from 'react-dom'
 import type {ClipboardEvent, CSSProperties, FormEvent, KeyboardEvent, ReactNode} from 'react'
 import {IconButton} from '../button'
 import {fromTyped, toHtml} from '../../../src/lib/builder/words'
 import type {Run, Typed} from '../../../src/lib/builder/words'
+import {buttonLink} from '../../../src/lib/button'
+import {FINGER} from '../buttonStyle'
+import {ALERT, INK, NAVY} from '../look'
 import {caretToTap} from './caret'
 
 const MARK: Record<string, string> = {B: 'strong', STRONG: 'strong', I: 'em', EM: 'em'}
@@ -31,6 +35,7 @@ export function readTyped(root: HTMLElement): Typed[] {
     /* a line break inside a paragraph; the one the browser keeps at the end of an empty line is nothing */
     if (el.tagName === 'BR') { if (el.nextSibling && open) (open as Typed).runs.push({text: '\n', marks}); return }
     const m = el.dataset.link ?? MARK[el.tagName]
+    if (el.dataset.link && el.dataset.to && open) ((open as Typed).links ??= {})[el.dataset.link] = el.dataset.to
     el.childNodes.forEach((c) => walk(c, m && !marks.includes(m) ? [...marks, m] : marks))
   }
   root.childNodes.forEach((c) => walk(c, []))
@@ -47,13 +52,69 @@ const lineOf = (n: Node | null | undefined) => (n?.nodeType === 1 ? (n as HTMLEl
 /** The paragraph with the cursor in it: what the keyboard must not cover (a whole text can be taller than the screen). `doc`: the document typed in (a room's preview is its own). */
 export const caretLine = (doc: Document = document) => lineOf(doc.getSelection()?.anchorNode)
 
-/** Bold, Italic and Link, while words are typed. Pressed without taking the cursor out of the words; a link is made in the form, at the paragraph. */
-export function WordTools({onLink}: {onLink: (para: string | null) => void}) {
+/* the link the cursor is in or stands at the edge of, or that the chosen words have some of */
+function linkHere(s: Selection | null): HTMLElement | undefined {
+  const p = lineOf(s?.anchorNode)
+  if (!s?.rangeCount || !p) return
+  const r = s.getRangeAt(0), upTo = (n: Node, i: number) => { const b = document.createRange(); b.selectNodeContents(p); b.setEnd(n, i); return b.toString().length }
+  const from = upTo(r.startContainer, r.startOffset), to = p.contains(r.endContainer) ? upTo(r.endContainer, r.endOffset) : Infinity
+  return [...p.querySelectorAll<HTMLElement>('a[data-link]')].find((a) => { const x = upTo(a, 0), y = upTo(a, a.childNodes.length); return from === to ? from >= x && from <= y : from < y && to > x })
+}
+
+/** Bold, Italic and Link, while words are typed. Pressed without taking the cursor out of the words. Link: the words chosen, or
+    the one the cursor is in, and where they go, typed in the bar; empty takes the link away. */
+export function WordTools() {
+  const [link, setLink] = useState<{key: string; fresh: boolean; href: string} | null>(null)
+  const [bad, setBad] = useState(false)
+  const field = useRef<HTMLInputElement>(null)
+  const words = () => document.querySelector<HTMLElement>('[data-typing]')
+  const drawn = (key: string) => [...(words()?.querySelectorAll<HTMLElement>('a[data-link]') ?? [])].filter((a) => a.dataset.link === key)
+  const open = () => {
+    const s = document.getSelection(), old = linkHere(s)
+    const next = {key: old?.dataset.link ?? newKey(), fresh: !old, href: old?.dataset.to ?? ''}
+    if (!old) {
+      if (s?.isCollapsed) { s.modify('move', 'backward', 'word'); s.modify('extend', 'forward', 'word') }
+      if (!s?.toString().trim()) return
+      document.execCommand('createLink', false, '#')
+      words()?.querySelectorAll<HTMLElement>('a[href]').forEach((a) => { a.removeAttribute('href'); a.dataset.link = next.key; a.style.textDecoration = 'underline' })
+    }
+    setBad(false)
+    flushSync(() => setLink(next)) // at once, inside the press: a phone keeps its keyboard up only for that
+    field.current?.focus()
+  }
+  /* `on`: the cursor goes back into the words; otherwise the typing is over too */
+  const close = (value: string | null, on: boolean) => {
+    if (!link) return
+    const to = value?.trim() ? buttonLink(value) : null
+    const good = !!to && /^(https?:|mailto:|\/)/i.test(to)
+    if (value?.trim() && !good && on) { setBad(true); return }
+    const as = drawn(link.key), box = words(), last = as[as.length - 1]
+    if (good) as.forEach((a) => { a.dataset.to = to! })
+    else if (link.fresh || value?.trim() === '') as.forEach((a) => a.replaceWith(...a.childNodes))
+    setLink(null)
+    if (!box) return
+    if (on) {
+      box.focus({preventScroll: true})
+      if (last?.isConnected) { const r = document.createRange(); r.setStartAfter(last); r.collapse(true); const s = document.getSelection(); s?.removeAllRanges(); s?.addRange(r) }
+      box.dispatchEvent(new InputEvent('input', {bubbles: true}))
+    } else box.dispatchEvent(new FocusEvent('focusout', {bubbles: true}))
+  }
+  if (link) return (
+    <span data-link-box style={{display: 'flex', flex: '1 1 auto', alignItems: 'center', position: 'relative'}}>
+      <input ref={field} data-link-to aria-label="Link to" defaultValue={link.href} placeholder="Paste an address, or /about" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="url"
+        onInput={() => setBad(false)}
+        onKeyDown={(e) => { if (e.key !== 'Enter' && e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); close(e.key === 'Enter' ? e.currentTarget.value : null, true) }}
+        onBlur={(e) => { if (!(e.relatedTarget as HTMLElement | null)?.closest?.('[data-typing], [data-link-box]')) close(e.currentTarget.value, false) }}
+        style={{flex: '1 1 260px', minWidth: 0, width: 260, height: FINGER, boxSizing: 'border-box', padding: '0 12px', border: 0, borderRadius: 0, outline: 'none', background: '#fff', color: bad ? ALERT : INK, font: '400 16px/20px "Gothic A1", sans-serif'}} />
+      {bad && <span role="alert" style={{position: 'absolute', left: 0, bottom: '100%', marginBottom: 4, padding: '4px 12px', background: '#fff', boxShadow: `0 0 0 1px ${NAVY}`, color: ALERT, font: '700 13px/18px "Inter Tight", sans-serif', whiteSpace: 'nowrap'}}>Paste a full address, or start with /</span>}
+      <span onMouseDown={(e) => e.preventDefault()}><IconButton icon="check" label="Done" onPress={() => close(field.current?.value ?? '', true)} data-link-done="" /></span>
+    </span>
+  )
   return (
     <span style={{display: 'flex'}} onMouseDown={(e) => e.preventDefault()}>
       <IconButton icon="bold" label="Bold" onPress={() => document.execCommand('bold')} data-bold="" />
       <IconButton icon="italic" label="Italic" onPress={() => document.execCommand('italic')} data-italic="" />
-      <IconButton icon="link" label="Link" onPress={() => { const p = caretLine()?.dataset.para ?? null; (document.activeElement as HTMLElement | null)?.blur?.(); onLink(p) }} data-link-form="" />
+      <IconButton icon="link" label="Link" onPress={open} data-link="" />
     </span>
   )
 }
@@ -101,7 +162,7 @@ export function TypeWords({body, at, gap, plain, line, look, onDone, onType, onS
         if (p) window.getSelection()?.selectAllChildren(p)
       }}
       onInput={typed}
-      onBlur={(e) => { const box = e.currentTarget; onStop(); finish(box) }}
+      onBlur={(e) => { if ((e.relatedTarget as HTMLElement | null)?.closest?.('[data-link-box]')) return; const box = e.currentTarget; onStop(); finish(box) }}
       onPaste={(e: ClipboardEvent<HTMLDivElement>) => { e.preventDefault(); const doc = e.currentTarget.ownerDocument; const t = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n').replace(/\n{2,}/g, '\n').trim(); (line ? [t.replace(/\n/g, ' ')] : t.split('\n')).forEach((words, i) => { if (i) doc.execCommand('insertParagraph'); if (words) doc.execCommand('insertText', false, words) }) }}
       onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
         if (e.key === 'Escape' || (line && e.key === 'Enter')) { e.preventDefault(); e.currentTarget.blur(); return }

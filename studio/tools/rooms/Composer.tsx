@@ -105,6 +105,7 @@ const rand = () => crypto.getRandomValues(new Uint32Array(1))[0]
 export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; roomId: number; updateId: number; onBack?: () => void; onChanged?: () => void}) {
   const {api, sure, ask, onFail} = env
   const [full, setFull] = useState<Full | null>(null)
+  const begin = useRef<{at: `note:${string}:heading` | null}>({at: null}) // the text just added, to type in
   const [addNote, setAddNote] = useState('') // why the last add did nothing
   const [chooser, setChooser] = useState<{at: {left: number; top: number}; rect?: Rect; cell?: boolean} | null>(null) // what to put in a drawn area, or from the plus
   const [imageFiles, setImageFiles] = useState<{files: File[]; rect?: Rect; before: number} | null>(null) // pictures going up to become an image on the page
@@ -527,9 +528,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   /** Page earlier / later can act only when movePage would move it (the cover stays first; a page may share its blocks with the next) */
   const canMovePage = (delta: -1 | 1) => !!cur && movePage(pages, at, delta < 0 ? at - 1 : at + 2, blocks, layout) !== null
   // Add a page or a text box: the new note block and the hand page that holds it are saved together, then its words open to write
-  const applyAdded = (r: Added | null) => {
+  const applyAdded = (r: Added | null, type = false) => {
     if (!r) { setAddNote(COPY.layout.noRoom); return }
     setAddNote('')
+    if (type) begin.current.at = `note:${r.noteId}:heading`
     commit({blocks: r.blocks, layout: r.layout})
     setArrange(false)
     focusBlock(r.noteId)
@@ -541,7 +543,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     const r = addElement({kind, page: cur, pages, blocks, layout, lattice, rand, rowH, rect, sketchCount: sketches.length, part, cell})
     // sketches put on the page must show: the mood board is not this update's set
     if (r && kind === 'sketches' && d.setSource === 'board') commit({blocks: r.blocks, layout: r.layout, setSource: 'items'}).then(() => focusBlock(r.noteId))
-    else applyAdded(r)
+    else applyAdded(r, kind === 'text')
   }
   const choose = (c: ElementKind) => {
     const rect = chooser?.rect
@@ -711,7 +713,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             setImageFiles({files, rect: imageRect.current, before: sketches.length})
           }} />
         <Box padding={2}>
-        <Preview words={{source: stored, type: (at, value) => setTypedNow(value === null ? null : {at, value}), done: typedOnPage}} phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} lattice={lattice} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onAddAfter={(i) => addPage(i)} />
+        <Preview words={{source: stored, type: (at, value) => setTypedNow(value === null ? null : {at, value}), done: typedOnPage, begin: begin.current}} phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} lattice={lattice} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onAddAfter={(i) => addPage(i)} />
         </Box>
         {phone && phoneSel && selSpec && selAt >= 0 && (
           <PhoneBlockBar stickyBottom={narrow ? 72 : 0} name={blockLabel(selSpec)} canMove={selSpec.type !== 'cover'} canUp={phoneIds.slice(0, selAt).some((id) => blocks.find((b) => b.id === id)?.type !== 'cover')} canDown={selAt < phoneIds.length - 1}

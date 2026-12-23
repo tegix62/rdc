@@ -5,6 +5,7 @@
   the Studio; the client's drawing code (deck/render.ts) is not told anything. The words are stored as plain strings, and
   what is typed replaces only the paragraphs the piece shows.
 */
+import {NEW_NOTE} from '../../../src/lib/rooms/deck/elements'
 import {useCallback, useRef, useState} from 'react'
 import {createPortal, flushSync} from 'react-dom'
 import {TypeWords, caretLine} from '../pages/TypeWords'
@@ -25,6 +26,8 @@ export type PreviewWords = {
   type: (at: WordsAt, value: string | null) => void
   /** the typing has stopped with other words: one change */
   done: (at: WordsAt, value: string) => void
+  /** a text just put on the page: the cursor goes into it once it is drawn */
+  begin?: {at: WordsAt | null}
 }
 
 /** One element of the preview that shows words Chris wrote: `from`, `to` say which of the drawn paragraphs (`parts`) it holds. */
@@ -177,6 +180,8 @@ export function useTypeOnPreview(words: PreviewWords | undefined, frame: {curren
     scroller.current = scrollerOf(frame.current)
     // at once, inside the tap: a phone only brings its keyboard up for that
     flushSync(() => setTyping({at: t.at, line: t.line, text: source.slice(...slice), before: source.slice(0, slice[0]), after: source.slice(slice[1]), host, ground, moved, n: ++n.current}))
+    const typed = host.firstElementChild
+    if (typed && Object.values(NEW_NOTE).includes(source)) doc.getSelection()?.selectAllChildren(typed) // what a new text says goes with the first letter
     all(host, '[data-para]').forEach((p, i) => { p.style.translate = moved[i] ?? moved[moved.length - 1] ?? '' })
     return true
   }, [frame, hold])
@@ -200,6 +205,15 @@ export function useTypeOnPreview(words: PreviewWords | undefined, frame: {curren
     const r = t.el.getBoundingClientRect()
     return start(r.left + Math.min(a.dx, r.width - 1), r.top + Math.min(a.dy, r.height - 1), then)
   }, [frame, start])
+
+  /** After a drawing: into the text that was just added. */
+  const begin = () => {
+    const want = api.current?.begin, doc = frame.current?.contentDocument as Doc | null | undefined
+    const r = want?.at && doc?.__words?.find((w) => w.at === want.at)?.el.getBoundingClientRect()
+    if (!want || !r || !r.height) return
+    want.at = null
+    start(r.left + r.width / 2, r.top + r.height / 2)
+  }
 
   const stop = () => {
     if (hold) hold.current = false
@@ -234,7 +248,7 @@ export function useTypeOnPreview(words: PreviewWords | undefined, frame: {curren
       onStop={stop} />,
     typing.host)
 
-  return {start, aim, onTo, editor, drawn, kbPad}
+  return {start, aim, onTo, begin, editor, drawn, kbPad}
 }
 
 /** The look of what can be typed in: the cursor says so, nothing is drawn until it is. */

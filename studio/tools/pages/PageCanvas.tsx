@@ -644,7 +644,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
         </>
       ) : pickedRow.kind === 'block' && hasEdit(pickedRow.type) ? <IconButton icon="edit" label="Edit" onPress={() => api!.onEditBlock(pickedRow.key)} data-bar-edit="" /> : null}
       {words && !editing && <IconButton icon="edit" label="Edit" onPress={() => { const key = pickedRow.kind === 'text' ? null : pickedItem.key; const body = key ? itemOf(secOf(pickedRow.key), key)?.body : secOf(pickedRow.key)?.body; if (canType(body)) setEditing({rowKey: pickedRow.key, itemKey: pickedItem.key, para: String(body[body.length - 1]._key ?? body.length - 1)}); else api!.onEditWords(pickedRow.key, key, null) }} data-bar-edit="" />}
-      {words && editing && editing.para !== HEADING && <WordTools onLink={(p) => api!.onEditWords(pickedRow.key, pickedRow.kind === 'text' ? null : pickedItem.key, p)} />}
+      {words && editing && editing.para !== HEADING && <WordTools />}
       {editing && onPhone && !beside && <KeyboardDown />}
       {(pickedRow.type === 'homeTopSection' || pickedRow.type === 'homeEndSection') && <IconButton icon="picture" label="Change image" onPress={() => askPicture(pickedRow.key, pickedItem.key)} data-change-image="" />}
       {!isHomeBlock(pickedRow.type) && <RemoveButton onPress={() => { setEditing(null); api!.onRemove(pickedRow.key, pickedRow.kind === 'pictures' ? pickedItem.key : null); setPicked(null) }} />}

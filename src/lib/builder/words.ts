@@ -4,7 +4,7 @@
   typing; these turn one into the other. A paragraph nobody touched comes back as the very same object.
 */
 export interface Run {text: string; marks: string[]}
-export interface Typed {key: string | null; runs: Run[]; head?: boolean; list?: boolean} // head, list: what the paragraph still is, after typing
+export interface Typed {key: string | null; runs: Run[]; head?: boolean; list?: boolean; /** where the links typed in it go, by their key */ links?: Record<string, string>} // head, list: what the paragraph still is, after typing
 
 /** Can these be typed on the page? Paragraphs of words only (a picture or a note inside them is for the form). */
 export const canType = (body: any): boolean =>
@@ -27,7 +27,7 @@ export const isHead = (b: any): boolean => HEAD.test(b?.style ?? '')
 const TAG: Record<string, string> = {strong: 'b', em: 'i'}
 /** The paragraphs as HTML. A link is `<a data-link>`: it goes nowhere while typing. */
 export const toHtml = (body: any[]): string =>
-  body.map((b, i) => `<p data-para="${esc(String(b._key ?? i))}"${isHead(b) ? ' data-h=""' : ''}${b.listItem ? ' data-list=""' : ''}>${runsOf(b).map((r) => r.marks.reduce((h, m) => (TAG[m] ? `<${TAG[m]}>${h}</${TAG[m]}>` : `<a data-link="${esc(m)}" style="text-decoration:underline">${h}</a>`), esc(r.text))).join('') || '<br>'}</p>`).join('')
+  body.map((b, i) => `<p data-para="${esc(String(b._key ?? i))}"${isHead(b) ? ' data-h=""' : ''}${b.listItem ? ' data-list=""' : ''}>${runsOf(b).map((r) => r.marks.reduce((h, m) => (TAG[m] ? `<${TAG[m]}>${h}</${TAG[m]}>` : `<a data-link="${esc(m)}" data-to="${esc(String(b.markDefs?.find((d: any) => d._key === m)?.href ?? ''))}" style="text-decoration:underline">${h}</a>`), esc(r.text))).join('') || '<br>'}</p>`).join('')
 
 /** What was typed, put back into the paragraphs. One split in two gives its style to both; a new one gets `newKey()`. */
 export function fromTyped(body: any[], typed: Typed[], newKey: () => string): any[] {
@@ -39,12 +39,13 @@ export function fromTyped(body: any[], typed: Typed[], newKey: () => string): an
     const fresh = !was || used.has(t.key!)
     if (was) used.add(t.key!)
     const kept = from.children.some((c: any) => String(c.text ?? '').includes('\u00a0'))
-    const defs: any[] = from.markDefs ?? []
+    const had: any[] = from.markDefs ?? [], moved = Object.entries(t.links ?? {}).filter(([k, href]) => href && had.find((d) => d._key === k)?.href !== href)
+    const defs = had.map((d) => { const to = moved.find(([k]) => k === d._key); return to ? {...d, href: to[1]} : d }).concat(moved.filter(([k]) => !had.some((d) => d._key === k)).map(([k, href]) => ({_type: 'link', _key: k, href})))
     const runs = tidy(t.runs.map((r) => ({text: kept ? r.text : r.text.replace(/\u00a0/g, ' '), marks: r.marks.filter((m) => TAG[m] || defs.some((d) => d._key === m))})))
     const old = runsOf(from)
     const unhead = isHead(from) && t.head === false
     const unlist = !!from.listItem && t.list === false
-    if (!fresh && !unhead && !unlist && runs.length === old.length && runs.every((r, i) => r.text === old[i].text && same(r.marks, old[i].marks))) return from
+    if (!fresh && !unhead && !unlist && !moved.length && runs.length === old.length && runs.every((r, i) => r.text === old[i].text && same(r.marks, old[i].marks))) return from
     const key = fresh ? newKey() : from._key
     const {listItem, level, ...plain} = from
     return {...(unlist ? plain : from), ...(unhead && {style: 'normal'}), _key: key, children: (runs.length ? runs : [{text: '', marks: []}]).map((r, i) => ({_type: 'span', _key: (!fresh && from.children[i]?._key) || `${key}s${i}`, text: r.text, marks: r.marks})), markDefs: defs.filter((d) => runs.some((r) => r.marks.includes(d._key)))}

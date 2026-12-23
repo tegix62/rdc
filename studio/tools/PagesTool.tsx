@@ -65,7 +65,8 @@ function PublishButton({id, doc, problem, hasDraft, idle, onBlocked}: {id: strin
     if (wrong) { onBlocked(); return }
     /* Studio hears of the draft a moment after it is saved */
     for (let i = 0; i < 30 && op.current.disabled; i++) await new Promise((r) => setTimeout(r, 100))
-    if (!op.current.disabled) op.current.execute()
+    if (op.current.disabled) { say('Not published yet: try again in a moment'); return }
+    op.current.execute()
   }
   /* faint when there is nothing to publish; with something missing it is still pressed, to say what */
   return <RButton variant="primary" data-publish disabled={off && !problem} data-off={off || undefined} style={off && problem ? {background: 'none', color: FAINT} : undefined} onClick={() => { void press() }}>Publish</RButton>

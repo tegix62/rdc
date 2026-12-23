@@ -48,7 +48,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
   const field = (name: Problem) => (bad === name ? {...FIELD, border: `2px solid ${ALERT}`} : FIELD)
 
   const shownAddr = follows ? slugify(title) : addr
-  const prefix = (pathFor({...doc, slug: {current: 'x'}})?.path ?? '/x').replace(/x$/, '')
+  const path = pathFor({...doc, slug: {current: slugify(shownAddr)}})
   const commitTitle = () => {
     if (title === (doc?.title ?? '')) return
     const fields: Record<string, any> = {title}
@@ -74,7 +74,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
       <input id="ps-title" ref={boxes.title} data-field="title" aria-invalid={bad === 'title' || undefined} style={field('title')} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle} />
       <label style={LABEL} htmlFor="ps-addr">Address</label>
       <input id="ps-addr" ref={boxes.address} data-field="address" aria-invalid={bad === 'address' || undefined} style={field('address')} value={shownAddr} onChange={(e) => { setFollows(false); setAddr(e.target.value) }} onBlur={commitAddr} />
-      <div data-path style={{marginTop: 6, font: '400 14px/20px "Gothic A1", sans-serif', color: INK, minHeight: 20}}>{slugify(shownAddr) && prefix + slugify(shownAddr)}</div>
+      <div data-path style={{marginTop: 6, font: '400 14px/20px "Gothic A1", sans-serif', color: INK, minHeight: 20}}>{slugify(shownAddr) && path?.path /* a grid item has no page: the grid it is in */}</div>
       {bad === 'address' && slugNow && slugify(shownAddr) === slugNow && <div data-address-taken role="alert" style={{marginTop: 2, font: '700 14px/20px "Gothic A1", sans-serif', color: ALERT}}>Already used by another page</div>}
       <label style={LABEL} htmlFor="ps-desc">Description</label>
       <textarea id="ps-desc" data-field="description" style={{...FIELD, height: 160, padding: '8px 10px', lineHeight: '24px', resize: 'none'}} value={desc} onChange={(e) => setDesc(e.target.value)} onBlur={commitDesc} />

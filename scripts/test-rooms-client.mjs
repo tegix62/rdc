@@ -328,7 +328,17 @@ check('download name: valid as a header value', (() => { try { new Headers({'Con
   await S.revokePerson(db, (await S.listPeople(db, R.id)).find((x) => x.name === 'Revoked').id)
   const send = (slug, email) => call(`/for/${slug}/send-link`, {method: 'POST', body: {email}})
   const page = await call('/for/relink-co')
-  check('no cookie: the page offers to email the link', page.status === 404 && (await page.text()).includes('Email me my link'))
+  const html = await page.text()
+  check('no cookie: the page offers to email the link', page.status === 404 && html.includes('Email me my link'))
+  /* The page's own script, run as the browser gets it: a lost backslash once left the button doing nothing (December 2026). */
+  const pressed = []
+  try {
+    let submit
+    const el = {addEventListener: (_, fn) => { submit = fn }}
+    new Function('document', 'location', 'fetch', html.match(/<script>([\s\S]*)<\/script>/)[1])({getElementById: () => el}, {pathname: '/for/relink-co/'}, (url, init) => { pressed.push([url, init.method, init.body]); return new Promise(() => {}) })
+    submit({preventDefault() {}, target: {email: {value: 'casey@example.com'}}})
+  } catch (e) { pressed.push(e.message) }
+  check('pressing the button on it asks for the link', JSON.stringify(pressed) === JSON.stringify([['/for/relink-co/send-link', 'POST', '{"email":"casey@example.com"}']]), JSON.stringify(pressed))
 
   emails.length = 0
   const hit = await send('relink-co', 'casey@example.com')

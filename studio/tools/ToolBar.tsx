@@ -1,7 +1,7 @@
 /*
   The top bar of the Studio's tools, Pages and Rooms alike (Chris: one set of parts), on a computer and a phone: back and
   the name on the left, then Undo and Redo, then what this screen alone can do. Undo and Redo stand in the same place in both
-  tools, because what follows them is always as wide. A long name takes more lines.
+  tools, because what follows them is always as wide. A long name takes two lines.
 */
 import type {ReactNode} from 'react'
 import {IconButton} from './button'
@@ -28,7 +28,7 @@ export function ToolBar({back, name, onName, nameData, middle, history, actions,
   const narrow = useNarrow()
   const look = {minWidth: 0, minHeight: 44, padding: 0, border: 0, background: 'none', textAlign: 'left', fontFamily: FONT.head, fontSize: narrow ? 15 : 16, fontWeight: 700, lineHeight: '18px', color: NAVY} as const
   /* whole lines only, and no dots: what does not fit is not there */
-  const words = <span style={{display: 'block', maxHeight: narrow ? 54 : 36, overflow: 'hidden', overflowWrap: 'break-word'}}>{name}</span>
+  const words = <span data-name-words style={{display: 'block', maxHeight: 36, overflow: 'hidden', overflowWrap: 'break-word'}}>{name}</span>
   return (
     <div data-tool-bar {...data} style={{position: 'sticky', top: 0, zIndex: 5, display: 'flex', alignItems: 'center', gap: narrow ? 0 : 8, height: BAR_H, flex: `0 0 ${BAR_H}px`, padding: narrow ? '0 8px 0 0' : '0 8px', boxSizing: 'border-box', borderBottom: `1px solid ${NAVY}`, background: COLOR.white}}>
       {back ? <IconButton icon="back" label={back.label} onPress={back.onPress} data-back="" data-list-open={back.open ? '' : undefined} {...back.data} /> : <span style={{width: narrow ? 16 : 8, flex: 'none'}} />}

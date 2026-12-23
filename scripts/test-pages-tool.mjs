@@ -1765,6 +1765,8 @@ for (const size of SIZES) {
   check('phone: switching Computer and Phone writes nothing', (await ptx()) === w0)
 
   /* Page settings: plain inputs */
+  { const lines = await phone.locator('[data-phone-title] [data-name-words]').evaluate((e) => { const was = e.textContent; e.textContent = 'Hug a Mug - Tarot Taurus Tee and a longer name still'; const b = e.closest('[data-phone-top]').getBoundingClientRect(), r = e.getBoundingClientRect(), n = r.height / parseFloat(getComputedStyle(e).lineHeight); e.textContent = was; return [n, r.top >= b.top, r.bottom <= b.bottom] })
+    check('phone: a long name takes two lines, inside the bar', Math.round(lines[0]) === 2 && lines[1] && lines[2], JSON.stringify(lines)) }
   await phone.locator('[data-phone-title]').tap(); await psettle(300)
   const plain = await phone.evaluate(() => { const el = document.querySelector('[data-phone-settings]'); return {inputs: el.querySelectorAll('input').length, area: el.querySelectorAll('textarea').length, ui: el.querySelectorAll('[data-ui]').length, w: Math.round(el.getBoundingClientRect().width)} })
   check('phone: Page settings is full width; Title and Address are plain <input>, Description a plain <textarea>', plain.inputs === 2 && plain.area === 1 && plain.ui === 0 && plain.w === 390, JSON.stringify(plain))

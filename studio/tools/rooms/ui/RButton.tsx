@@ -22,7 +22,7 @@ type Props = {
   progress?: number
   /** disables the button and says why, under it */
   disabledReason?: string
-  /** the second tap of a removal: draws the alert look */
+  /** draws the alert look (a question that removes something) */
   confirm?: boolean
   children: ReactNode
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>

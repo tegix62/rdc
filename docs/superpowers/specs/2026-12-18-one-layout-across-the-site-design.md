@@ -66,6 +66,7 @@ Where it stands:
 | Buttons | `PhoneChrome.tsx` (no box, icons) | the same | one of its own, `rooms/ui/RButton.tsx` (boxed); none of Sanity's are left |
 | Icons | `studio/tools/icons.tsx` | the same | the same |
 | Colours and type | `studio/tools/look.ts` | the same | the same |
+| Undo and Redo, their keys and buttons | `studio/tools/undo.ts` | the same | the same, for an open update (`Composer.tsx`); a question, a file and a sketch cannot be brought back and ask first |
 
 Order: words on posts (done); dragging on posts (done); then one set of buttons, icons and colours for Pages and Rooms;
 then what is alike in how a room is edited. Each Rooms step is Chris's to approve first, with a picture of before and after.

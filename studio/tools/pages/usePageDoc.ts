@@ -15,12 +15,12 @@ import {useCallback, useEffect, useReducer, useRef, useState} from 'react'
 import {useClient} from 'sanity'
 import {aboutAsBlocks} from '../../../src/lib/builder/fixedPage'
 import {homeAsBlocks, homeIsBlocks, isHome} from '../../../src/lib/homeBlocks'
+import {useSteps, type Step, type Steps} from '../undo'
 import {AGAIN, anyFailed, lineSaid, listen, save, saveNow, savedCount, say, waiting, withWaiting} from './saving'
 
 export type PageDoc = Record<string, any> & {_id: string; _type: string}
 
-type Steps = Record<string, any>[]
-type Kept = {undo: Steps; redo: Steps; was: string}
+type Kept = Steps & {was: string}
 type Fields = Record<string, any>
 /** What a change writes, or a function of the document giving it (null: nothing to change). */
 export type Change = Fields | ((doc: PageDoc) => Fields | null)
@@ -45,12 +45,10 @@ export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
   const [doc, setDoc] = useState<PageDoc | null>(null)
   const [hasDraft, setHasDraft] = useState(false)
   const [published, setPublished] = useState(false)
-  const [undo, setUndo] = useState<Record<string, any>[]>([])
-  const undoStack = useRef<Record<string, any>[]>([])
-  const redoStack = useRef<Record<string, any>[]>([]) // what Undo took back, until something new is done
-  const [redoCount, setRedoCount] = useState(0)
   const latest = useRef<PageDoc | null>(null)
   const turned = useRef<{doc: PageDoc; fields: Record<string, any>} | null>(null)
+  const writing = useRef<(step: Step) => void>(() => {})
+  const {steps, set: setSteps, clear, remember: keep, undo, redo, canUndo, canRedo} = useSteps(() => latest.current, (step) => writing.current(step))
   const [lost, setLost] = useState(false) // the page could not be read
   const [, redraw] = useReducer((n: number) => n + 1, 0)
   useEffect(() => listen(redraw), [])
@@ -60,10 +58,11 @@ export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
 
   useEffect(() => {
     latest.current = null
-    undoStack.current = []; redoStack.current = []; setRedoCount(0)
-    setDoc(null); setUndo([]); setHasDraft(false); setPublished(false); setLost(false)
+    clear()
+    setDoc(null); setHasDraft(false); setPublished(false); setLost(false)
     if (!id) return
     let live = true
+    const any = () => steps.current.undo.length + steps.current.redo.length > 0
     let back = kept.get(id)
     kept.delete(id)
     let again: ReturnType<typeof setTimeout> | undefined
@@ -80,15 +79,11 @@ export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
       const next = d && fields ? {...d, ...fields} : d
       const was = latest.current
       turned.current = d && fields ? {doc: d, fields} : null
-      if (was && next && (undoStack.current.length || redoStack.current.length) && contentOf(was) !== contentOf(next)) {
-        undoStack.current = []; redoStack.current = []; setUndo([]); setRedoCount(0)
-      }
+      if (was && next && any() && contentOf(was) !== contentOf(next)) clear()
       latest.current = next
       setLost(false)
       setDoc(next); setHasDraft(!!draft || waiting(id)); setPublished(rows.some((r) => r._id === id))
-      if (back && next && !undoStack.current.length && !redoStack.current.length && contentOf(next) === back.was) {
-        undoStack.current = back.undo; redoStack.current = back.redo; setUndo(back.undo); setRedoCount(back.redo.length)
-      }
+      if (back && next && !any() && contentOf(next) === back.was) setSteps({undo: back.undo, redo: back.redo})
       back = undefined
     }
     let seen = changes.current
@@ -105,9 +100,9 @@ export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
     return () => {
       live = false; clearTimeout(again); document.removeEventListener('visibilitychange', seenAgain); sub?.unsubscribe?.()
       if (back) kept.set(id, back) // left before it had loaded
-      else if (latest.current && (undoStack.current.length || redoStack.current.length)) kept.set(id, {undo: undoStack.current, redo: redoStack.current, was: contentOf(latest.current)})
+      else if (latest.current && any()) kept.set(id, {...steps.current, was: contentOf(latest.current)})
     }
-  }, [client, id])
+  }, [client, id, clear, setSteps, steps])
 
   /* Write fields to the draft: one transaction. `before` is what Undo puts back. */
   const write = useCallback((change: Change, before?: Fields, remember = true): Promise<unknown> => {
@@ -133,36 +128,19 @@ export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
     const fields = blocks ? {...turn!.fields, ...wanted} : wanted
     if (blocks) turned.current = null
     const prev = before ?? Object.fromEntries(Object.keys(wanted).map((k) => [k, cur[k]]))
-    if (remember) { undoStack.current = [...undoStack.current, prev]; setUndo(undoStack.current); redoStack.current = []; setRedoCount(0) }
+    if (remember) keep(prev)
     const next = {...cur, ...fields, _id: `drafts.${id}`} as PageDoc
     latest.current = next
     changes.current++
     setDoc(next); setHasDraft(true)
     return save(client, id, {body: bodyOf(turn ? turn.doc : cur), ...split(fields)})
-  }, [client, id])
-
-  /* Undo puts back the fields the last change replaced, and keeps what they were so Redo can take them again; each is one patch. */
-  const undoOnce = useCallback(() => {
-    const last = undoStack.current[undoStack.current.length - 1]
-    const cur = latest.current
-    if (!last || !cur) return
-    undoStack.current = undoStack.current.slice(0, -1); setUndo(undoStack.current)
-    redoStack.current = [...redoStack.current, Object.fromEntries(Object.keys(last).map((k) => [k, (cur as any)[k]]))]; setRedoCount(redoStack.current.length)
-    void write({...last}, undefined, false)
-  }, [write])
-  const redoOnce = useCallback(() => {
-    const next = redoStack.current[redoStack.current.length - 1]
-    const cur = latest.current
-    if (!next || !cur) return
-    redoStack.current = redoStack.current.slice(0, -1); setRedoCount(redoStack.current.length)
-    undoStack.current = [...undoStack.current, Object.fromEntries(Object.keys(next).map((k) => [k, (cur as any)[k]]))]; setUndo(undoStack.current)
-    void write({...next}, undefined, false)
-  }, [write])
+  }, [client, id, keep])
+  writing.current = (step) => void write(step, undefined, false)
 
   /** Resolves when every change made so far has been written: false if one could not be. */
   const idle = useCallback(() => (id ? saveNow(id) : Promise.resolve(true)), [id])
   /* never the page before, in the moment after another is opened */
   const shown = doc && idOf(doc) === id ? doc : null
   const error = anyFailed() ? 'Not saved yet. Trying again' : lost ? 'This page did not open. Trying again' : lineSaid()
-  return {doc: shown, hasDraft, published, write, undo: undoOnce, canUndo: undo.length > 0, redo: redoOnce, canRedo: redoCount > 0, error, idle}
+  return {doc: shown, hasDraft, published, write, undo, canUndo, redo, canRedo, error, idle}
 }

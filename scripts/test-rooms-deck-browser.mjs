@@ -164,6 +164,14 @@ for (const vp of [{width: 1280, height: 900}, {width: 390, height: 844}]) {
   await page.keyboard.press('Escape')
   check(tag('You picked goes up'), (await picked()) === before + 1, `${before} -> ${await picked()}`)
 
+  // the line across the top: every item goes somewhere
+  const topOf = (sel) => page.$eval(sel, (e) => Math.round(e.getBoundingClientRect().top))
+  await page.click('#room .fr[data-update="2"] [data-picked]')
+  check(tag('You picked goes to the first picked sketch'), await page.waitForFunction(() => { const r = document.querySelector('#room .fr[data-update="2"] [data-tile].pick').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight }, null, {timeout: 4000}).then(() => true, () => false))
+  await page.locator('#room .fr[data-update="2"] .strip > [data-go="2"]').nth(1).click()
+  await page.waitForTimeout(900)
+  check(tag('the company name goes to the start of the update'), Math.abs(await topOf('#room .fr[data-update="2"]')) < 80, String(await topOf('#room .fr[data-update="2"]')))
+
   // Yes / No
   await page.click('#room .room-deck [data-answer][data-v="yes"]')
   await page.waitForFunction(() => document.querySelector('#room .room-deck')?.textContent.includes('You said yes.'), null, {timeout: 5000}).catch(() => {})

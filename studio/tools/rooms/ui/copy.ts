@@ -61,7 +61,6 @@ export const COPY = {
     wording: 'Wording',
     closeWording: 'Close',
     remove: 'Remove',
-    removeAgain: 'Tap again to remove',
     add: 'Add a block',
     emptyNotShown: 'Empty, not shown',
   },

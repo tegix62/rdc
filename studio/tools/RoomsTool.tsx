@@ -256,8 +256,9 @@ function RoomsTool() {
         onOpen={(id) => { setSelected(id); setCreating(false); setShowSettings(false) }} onSettings={() => { setShowSettings(true); setCreating(false) }} />}
       {(!narrow || inRoom) && <Box flex={1} style={{overflow: narrow ? 'visible' : 'auto', minWidth: 0}}>
         {narrow && (
-          <Card data-back-bar borderBottom paddingX={1} style={{position: 'sticky', top: 0, zIndex: 5, height: BAR_H, boxSizing: 'border-box'}}>
+          <Card data-back-bar borderBottom paddingX={1} style={{position: 'sticky', top: 0, zIndex: 5, height: BAR_H, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
             <RButton small variant="quiet" onClick={() => { setSelected(null); setCreating(false); setShowSettings(false) }}><Icon name="back" size={18} />Rooms</RButton>
+            <span data-undo-slot />
           </Card>
         )}
         {notice && (

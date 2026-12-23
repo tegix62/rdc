@@ -93,11 +93,33 @@ await page.locator('[data-block][data-type="questions"]').getByRole('checkbox', 
 await page.waitForTimeout(500)
 check('turning on Starts a new page adds a page', (await pagesOf()) > pagesBefore, `${pagesBefore} -> ${await pagesOf()}`)
 
-// removing a block that holds content warns first
+// removing a block asks nothing: Undo brings it back, with its place and its words
 await page.locator('[data-block][data-type="words"] [data-open]').click()
 await page.locator('[data-block][data-type="words"]').getByRole('button', {name: 'Remove'}).click()
-check('removing a block with content says what will not show', await page.getByText(/will not be shown/i).first().isVisible())
-await page.getByRole('button', {name: 'Cancel'}).click()
+await page.waitForTimeout(400)
+const orderNow = () => page.locator('[data-composer] [data-block]').evaluateAll((els) => els.map((e) => e.dataset.type).join())
+const savedOrder = async () => JSON.parse((await call(`/updates/${draft.id}`, 'PATCH', {})).blocks_json).map((b) => b.type).join()
+const without = await orderNow()
+check('removing a block takes it away at once, with no question', !without.includes('words') && (await page.getByRole('dialog').count()) === 0, without)
+await page.locator('[data-undo]').click(); await page.waitForTimeout(500)
+check('Undo brings it back, on the page and in what is saved', (await orderNow()).includes('words') && (await savedOrder()).includes('words'), await orderNow())
+await page.locator('[data-redo]').click(); await page.waitForTimeout(400)
+check('Redo takes it away again', (await orderNow()) === without)
+await page.locator('[data-room-header]').click({position: {x: 5, y: 5}})
+await page.keyboard.press('Control+z'); await page.waitForTimeout(500)
+check('Ctrl+Z is Undo too', (await orderNow()).includes('words') && (await savedOrder()).includes('words'))
+{ // pressed quickly: what is saved ends as what is shown
+  const start = await orderNow()
+  await page.evaluate(async () => { for (let i = 0; i < 6; i++) { document.querySelector(i % 2 ? '[data-undo]' : '[data-redo]').click(); await new Promise((r) => setTimeout(r, 15)) } })
+  await page.waitForTimeout(700)
+  check('Undo and Redo pressed quickly save what is shown', (await orderNow()) === start && (await savedOrder()).split(',').includes('words'), await orderNow())
+}
+// the menu at the foot of the form is whole on the screen
+await page.getByRole('button', {name: 'Add a block'}).scrollIntoViewIfNeeded()
+await page.getByRole('button', {name: 'Add a block'}).click(); await page.waitForTimeout(200)
+{ const m = await page.locator('[role="menu"]').evaluate((e) => { const r = e.getBoundingClientRect(), foot = document.querySelector('[data-form] [data-send]').getBoundingClientRect(); return {top: r.top, bottom: r.bottom, foot: foot.top} })
+  check('Add a block opens where all of it can be seen', m.top >= 0 && m.bottom <= m.foot + 1, JSON.stringify(m)) }
+await page.keyboard.press('Escape')
 
 // phone
 await page.getByRole('button', {name: 'Phone'}).click()
@@ -205,6 +227,11 @@ await words.fill('Changed after publishing.')
 await words.blur()
 await page.waitForTimeout(500)
 check('a sent update does not change until Send changes', (await call(`/updates/${draft.id}`, 'PATCH', {})).words === 'Typed and walked away.' && (await textOf()).includes('Changed after publishing.'))
+
+await page.locator('[data-undo]').click(); await page.waitForTimeout(300)
+check('Undo on a sent update: back as the client has it, with nothing to send', (await words.inputValue()) === 'Typed and walked away.' && (await page.getByRole('button', {name: 'Send changes'}).count()) === 0 && (await page.evaluate((id) => localStorage.getItem(`rooms.waiting.${id}`), draft.id)) === null)
+await page.locator('[data-redo]').click(); await page.waitForTimeout(300)
+check('and Redo makes it wait again', (await words.inputValue()) === 'Changed after publishing.' && (await page.getByRole('button', {name: 'Send changes'}).count()) === 1)
 
 // final review: held edits survive a reload of the Studio; a change that reaches the client at once asks first; one block of each kind
 check('held changes to a published update are kept in the browser', await page.evaluate((id) => (JSON.parse(localStorage.getItem(`rooms.waiting.${id}`) || '{}').words || '').includes('Changed after publishing'), draft.id))

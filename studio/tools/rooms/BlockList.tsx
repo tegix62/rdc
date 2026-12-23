@@ -27,8 +27,7 @@ export type Props = {
   onChange: (next: BlockSpec[]) => void
   /** returns the id of the block that is now in the list (new, or one that was in the order but hidden) */
   onAdd: (type: BlockType) => string | void
-  /** `confirmed`: the caller already asked (the phone's second tap), so do not ask again */
-  onRemove: (b: BlockSpec, confirmed?: boolean) => void
+  onRemove: (b: BlockSpec) => void
   /** the block's own editor, always on show under its row (words, sketches, questions...) */
   inline?: (b: BlockSpec) => ReactNode
   /** the block's bar was clicked (not one of its buttons): the page it is on should be shown */

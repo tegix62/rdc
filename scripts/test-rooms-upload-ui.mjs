@@ -69,7 +69,10 @@ check('no dot-like character in the finish', !DOTS.test(dn), dn)
 let list = await items(S)
 check('the room holds 5 sketches, every original saved', list.length === 5 && list.every((i) => i.originalSaved === true), JSON.stringify(list.map((i) => i.originalSaved)))
 check('numbered in filename order', list.sort((a, b) => a.number - b.number).every((x, i) => i === 0 || x.number === list[i - 1].number + 1))
-await page.locator('[data-upload-see]').click()
+await choose(page, ['z1.png'])
+await panel(page, 'preflight')
+check('more sketches can be chosen under a finished upload', !(await page.getByText('An upload is already running').count()) && /Add 1 photo/.test(await sees(page, '[data-upload="preflight"]')))
+await page.locator('[data-upload-cancel]').click()
 
 // ---- a repeat from this device is flagged; Skip it leaves it out
 await choose(page, ['a1.png', 'b1.png'])

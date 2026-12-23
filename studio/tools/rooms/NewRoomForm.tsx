@@ -64,7 +64,8 @@ export function NewRoomForm({api, onCreated, onFail}: {api: Api; onCreated: (id:
           <span style={LABEL}>{N.company}</span>
           <input aria-label={N.company} autoFocus value={company} autoCapitalize="off" autoCorrect="off" onChange={(e) => setCompany(e.currentTarget.value)} style={input} />
         </label>
-        {!showAddress && !!s && <button type="button" data-rfocus data-room-slug aria-label={N.address} onClick={() => setEditing(true)} style={{...hint, alignSelf: 'flex-start', minHeight: 44, padding: 0, border: 0, background: 'none', textDecoration: 'underline', cursor: 'pointer', textAlign: 'left', overflowWrap: 'anywhere'}}>rumeaudesign.co/for/{s}</button>}
+        {/* its line is there before it has words, so nothing under it moves while the name is typed */}
+        {!showAddress && <button type="button" data-rfocus data-room-slug aria-label={N.address} onClick={() => setEditing(true)} style={{...hint, visibility: s ? 'visible' : 'hidden', alignSelf: 'flex-start', minHeight: 44, padding: 0, border: 0, background: 'none', textDecoration: 'underline', cursor: 'pointer', textAlign: 'left', overflowWrap: 'anywhere'}}>rumeaudesign.co/for/{s}</button>}
       </div>
       {showAddress && (
         <label style={{display: 'flex', flexDirection: 'column', gap: 4}}>

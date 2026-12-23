@@ -602,7 +602,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         // one column: the Rooms pane scrolls, so Send sticks to its edge
         ? {display: 'flex', width: '100%', flex: 'none', flexDirection: 'column', scrollPaddingBottom: 90}
         : {display: wide ? 'none' : 'flex', width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px - var(--manage, 0px))', scrollPaddingBottom: 90}}>
-        <Stack gap={4} padding={3} style={{flex: '1 0 auto'}}>
+        <Stack gap={4} style={{flex: '1 0 auto', padding: 16}}>
           <Flex align="center" gap={2} wrap="wrap">
             {onBack && <RButton small variant="quiet" onClick={onBack}>Back to room</RButton>}
             <Text size={2} weight="semibold">Update {upd.number}</Text>
@@ -646,21 +646,6 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </details>
         </Stack>
 
-        {whoFor && (
-          <LinkDialog title="Who is this for?" hint={`Update ${upd.number} goes to them, with their own link to the room.`} action="Add and send" onClose={() => { added.current = null; setWhoFor(false) }}
-            onSubmit={async (name, email) => {
-              try {
-                // added, then the send failed: trying again sends to the person already added, not a second one
-                const r = added.current?.name === name ? added.current : {...(await api<{link: string}>(`${roomUrl}/people`, {method: 'POST', json: {name, email: email || undefined}})), name}
-                added.current = r
-                setUpd(await api<UpdateRow>(`/updates/${upd.id}/publish`, {method: 'POST', json: {}}))
-                asSent.current = steps.current.undo.length
-                await loadFull()
-                onChanged?.()
-                return {name, link: r.link}
-              } catch (e) { onFail(e); return null }
-            }} />
-        )}
         {/* the footer: what sending does, always in view */}
         {!narrow && <Flex data-send align="center" gap={3} padding={3} style={{position: 'sticky', bottom: 0, flex: 'none', zIndex: 3, background: published && dirty ? COLOR.gray : '#fff', borderTop: '1px solid #1a1a1a'}}>
           <Box flex={1}>
@@ -735,9 +720,26 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       </Box>
       )}
 
+      {/* outside the panes: Send is pressed from either */}
+      {whoFor && (
+        <LinkDialog title="Who is this for?" hint={`Update ${upd.number} goes to them, with their own link to the room.`} action="Add and send" onClose={() => { added.current = null; setWhoFor(false) }}
+          onSubmit={async (name, email) => {
+            try {
+              // added, then the send failed: trying again sends to the person already added, not a second one
+              const r = added.current?.name === name ? added.current : {...(await api<{link: string}>(`${roomUrl}/people`, {method: 'POST', json: {name, email: email || undefined}})), name}
+              added.current = r
+              setUpd(await api<UpdateRow>(`/updates/${upd.id}/publish`, {method: 'POST', json: {}}))
+              asSent.current = steps.current.undo.length
+              await loadFull()
+              onChanged?.()
+              return {name, link: r.link}
+            } catch (e) { onFail(e); return null }
+          }} />
+      )}
+
       {/* On a phone the bar is at the foot of the screen in both panes: Edit | Preview, and Send. It is data-send too, as the desktop footer is. */}
       {narrow && (
-        <Flex data-phone-bar data-send align="center" gap={3} style={{position: 'sticky', bottom: 0, zIndex: 4, flex: 'none', marginTop: 'auto', background: '#fff', padding: '8px 12px 14px'}}>
+        <Flex data-phone-bar data-send align="center" gap={3} style={{position: 'sticky', bottom: 0, zIndex: 4, flex: 'none', marginTop: 'auto', background: '#fff', padding: '8px 16px 14px 4px'}}>
           <Flex data-pane-tabs flex="none">
             {(['form', 'preview'] as const).map((k) => (
               <RButton key={k} aria-pressed={pane === k} onClick={() => { setWordsFor(null); setPane(k) }} style={{height: 48}}>
@@ -748,7 +750,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           {(!published || dirty) ? (
             <RButton variant="primary" style={{flex: 1}} onClick={publish}>{published ? COPY.bar.sendChanges : COPY.bar.send}</RButton>
           ) : (
-            <Box flex={1}><span style={{fontFamily: FONT.body, fontSize: 14, color: '#1a1a1a'}}>{`${COPY.bar.sent} ${upd.date_label ?? ''}`.trim()}</span></Box>
+            <Box flex={1}><span style={{fontFamily: FONT.head, fontSize: 15, lineHeight: '20px', color: '#1a1a1a'}}>{`${COPY.bar.sent} ${upd.date_label ?? ''}`.trim()}</span></Box>
           )}
         </Flex>
       )}

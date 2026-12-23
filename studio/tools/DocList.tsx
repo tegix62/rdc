@@ -1,17 +1,20 @@
 /*
   The list of what a tool holds, Pages and Rooms alike (Chris: one set of parts): groups with a plus that makes a new one,
   rows, the open one chosen the way everything is. A row may carry one fact of its own under its name (a room: when its next update is due). On a
-  computer the list opens over the work from the bar's back arrow; on a phone it is a screen of its own.
+  computer the list opens over the work from the bar's back arrow; on a phone it is a screen of its own. However long the
+  list, every group's heading and plus stay on the screen, stacked at the top or the foot; a heading pressed goes to its rows.
 */
-import {useEffect} from 'react'
+import {useEffect, useRef} from 'react'
 import type {ReactNode} from 'react'
 import {Plus} from './pages/Plus'
-import {ToolBar} from './ToolBar'
+import {BAR_H, ToolBar} from './ToolBar'
 import {SELECTED} from './buttonStyle'
 import {ALERT, COLOR, FONT, INK, NAVY} from './look'
 
 type Data = {[k: `data-${string}`]: string | undefined}
 export type DocRow = {key: string; name: string; note?: string; alert?: boolean; on?: boolean; onPress: () => void; data?: Data}
+/** a heading, at a finger's height */
+const HEAD_H = 45
 export type DocGroup = {title?: string; add?: {type: string; label: string; onPress: () => void}; rows: DocRow[]}
 
 export function DocList({title, onBack, groups, status, foot, width = 280, ...data}: {
@@ -28,21 +31,33 @@ export function DocList({title, onBack, groups, status, foot, width = 280, ...da
       {r.note && <span data-due style={{fontSize: 13, fontWeight: r.alert ? 700 : 400, color: r.alert ? ALERT : INK}}>{r.note}</span>}
     </button>
   )
+  const nav = useRef<HTMLElement>(null)
+  const titled = groups.filter((g) => g.title), above = title ? BAR_H : 0
+  const goTo = (i: number) => {
+    const at = nav.current?.querySelector<HTMLElement>(`[data-group-start="${i}"]`)
+    if (at) nav.current!.scrollTop += at.getBoundingClientRect().top - nav.current!.getBoundingClientRect().top - above - (i + 1) * HEAD_H
+  }
   return (
-    <nav data-doc-list {...data} style={{width, flex: 'none', display: 'flex', flexDirection: 'column', background: COLOR.white, borderRight: `1px solid ${NAVY}`, overflowY: 'auto'}}>
+    <nav ref={nav} data-doc-list {...data} style={{width, flex: 'none', maxHeight: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: COLOR.white, borderRight: `1px solid ${NAVY}`, overflowY: 'auto'}}>
       {title && <ToolBar name={title} back={onBack && {label: 'Back', onPress: onBack}} />}
       {status && <p style={{margin: 0, padding: '12px 16px', fontFamily: FONT.body, fontSize: 15, color: INK}}>{status}</p>}
-      {groups.map((g, i) => (
-        <section key={g.title ?? i} style={{display: 'flex', flexDirection: 'column', flex: 'none'}}>
-          {g.title && (
-            <div style={{display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flex: 'none', fontFamily: FONT.head, fontSize: 13, fontWeight: 700, lineHeight: '16px', color: NAVY, padding: g.add ? '0 0 0 16px' : '16px 16px 6px'}}>
-              <h2 data-list-group style={{margin: 0, font: 'inherit', paddingBottom: g.add ? 14 : 0}}>{g.title}</h2>
-              {g.add && <button type="button" data-rfocus data-new={g.add.type} aria-label={g.add.label} title={g.add.label} onClick={g.add.onPress} style={{width: 44, height: 44, padding: 0, border: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontFamily: FONT.head}}><Plus /></button>}
-            </div>
-          )}
-          {g.rows.map(row)}
-        </section>
-      ))}
+      {groups.map((g, k) => {
+        const i = titled.indexOf(g)
+        return (
+          <section key={g.title ?? k} style={{display: 'contents'}}>
+            {g.title && (
+              <div data-list-head style={{position: 'sticky', top: above + i * HEAD_H - 1 /* its line and the bar's are one */, marginTop: k ? 0 : -1, bottom: (titled.length - 1 - i) * HEAD_H, zIndex: 1, display: 'flex', flex: 'none', height: HEAD_H, boxSizing: 'border-box', background: COLOR.white, borderTop: `1px solid ${NAVY}`}}>
+                <h2 data-list-group style={{margin: 0, flex: '1 1 0', display: 'flex'}}>
+                  <button type="button" data-rfocus onClick={() => goTo(i)} style={{flex: 1, border: 0, padding: '0 16px', background: 'none', textAlign: 'left', cursor: 'pointer', fontFamily: FONT.head, fontSize: 13, fontWeight: 700, lineHeight: '16px', color: NAVY}}>{g.title}</button>
+                </h2>
+                {g.add && <button type="button" data-rfocus data-new={g.add.type} aria-label={g.add.label} title={g.add.label} onClick={g.add.onPress} style={{width: 44, padding: 0, border: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontFamily: FONT.head}}><Plus /></button>}
+              </div>
+            )}
+            {g.title && <span data-group-start={i} style={{flex: 'none', height: 0}} />}
+            {g.rows.map(row)}
+          </section>
+        )
+      })}
       {foot && <button type="button" data-rfocus aria-current={foot.on} onClick={foot.onPress} {...foot.data}
         style={{flex: 'none', marginTop: 16, width: '100%', minHeight: 44, textAlign: 'left', padding: '0 16px', boxSizing: 'border-box', border: 0, borderRadius: 0, cursor: 'pointer', background: COLOR.white, color: NAVY, fontFamily: FONT.head, fontSize: 15, fontWeight: 600, ...(foot.on && SELECTED)}}>{foot.label}</button>}
     </nav>

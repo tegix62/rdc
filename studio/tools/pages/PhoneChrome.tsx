@@ -42,7 +42,7 @@ export const BESIDE_W = 391
 export type Beside = 'hand' | 'other'
 
 /* how much of the bottom of `box` the keyboard covers, while something is being typed */
-function useKeyboard(box: RefObject<HTMLElement | null>): number {
+export function useKeyboard(box: RefObject<HTMLElement | null>): number {
   const [covered, setCovered] = useState(0)
   useEffect(() => {
     const vv = window.visualViewport

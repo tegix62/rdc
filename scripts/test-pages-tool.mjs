@@ -1290,7 +1290,14 @@ const someDocs = () => ({
 for (const size of SIZES) {
   const t = await mount(size, someDocs()), {p, name} = t
   await t.plus('blogPost')
-  if (await t.settingsOpen()) { await t.settings().getByRole('button', {name: 'Close', exact: true}).click(); await t.wait(300) }
+  await p.locator('[data-field="title"]').fill('Spring')
+  if (t.phone) {
+    await p.evaluate(() => { Object.defineProperty(window.visualViewport, 'height', {configurable: true, get: () => 508}); window.visualViewport.dispatchEvent(new Event('resize')) }); await t.wait(200)
+    check(`${name}: the end of the settings can be scrolled up over the keyboard`, await t.settings().evaluate((e) => { e.scrollTop = 9999; return e.querySelector('[data-settings-close]').getBoundingClientRect().bottom <= 508 }))
+    await p.evaluate(() => { delete window.visualViewport.height }); await t.wait()
+  }
+  await p.keyboard.press('Enter'); await t.wait(300)
+  check(`${name}: Enter after the title goes on to the page`, !(await t.settingsOpen()) && (await p.locator('[data-page-name], [data-phone-title]').first().innerText()).trim() === 'Spring')
   await t.tap('[data-add-zone]'); await t.tap('[data-chooser] [data-choose="text"]'); await t.wait(200)
   await p.keyboard.type('First words')
   check(`${name}: a new post's first text has its typeface`, /Gothic A1/.test(await p.locator('[data-typing]').evaluate((e) => getComputedStyle(e).fontFamily)))
@@ -1319,12 +1326,35 @@ for (const size of SIZES.filter((x) => !x.hasTouch)) {
   await t.ctx.close()
 }
 
+/* a piece held at the foot of the screen: the page goes on scrolling under it, with the hand still */
+for (const size of SIZES) for (const [id, piece] of [['cs1', '[data-item]'], ['bp1', '[data-phone-post] [data-cell], [data-canvas] [data-cell]']]) {
+  const t = await mount(size, someDocs()), {p, name} = t
+  await t.openPage(id)
+  const it = p.locator(piece).filter({has: p.locator('img')}).first()
+  if (t.phone) { await it.tap(); await t.wait(200) }
+  const b = await it.boundingBox(), x = b.x + b.width / 2, at = () => p.evaluate(() => document.querySelector('[data-canvas]').scrollTop)
+  await p.mouse.move(x, Math.max(b.y + 30, 90)); await p.mouse.down(); if (t.phone) await p.waitForTimeout(400)
+  const foot = await p.locator('[data-canvas]').evaluate((e) => e.getBoundingClientRect().bottom)
+  await p.mouse.move(x, foot - 20, {steps: 6}); await p.waitForTimeout(60)
+  const one = await at(); await p.waitForTimeout(350); const two = await at()
+  check(`${name}: ${id}: a piece held at the screen's edge keeps the page scrolling`, two > one + 60, `${one} to ${two}`)
+  await p.mouse.up(); await t.ctx.close()
+}
+
 /* a plus in the list */
 for (const size of SIZES) {
   const t = await mount(size, someDocs())
   const {p, name} = t
   const sizes = await p.locator('[data-page-list] [data-new]').evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [b.dataset.new, r.width, r.height, !!b.querySelector('[data-plus]'), b.innerText.trim()] }))
   check(`${name}: a plus beside Work, Pages and Blog, 44px to tap, no words`, sizes.map((x) => x[0]).join() === 'caseStudy,page,blogPost' && sizes.every((x) => x[1] >= 44 && x[2] >= 44 && x[3] && x[4] === ''), JSON.stringify(sizes))
+  { const many = await mount(size, Object.fromEntries(Array.from({length: 60}, (_, i) => [`m${i}`, {_id: `m${i}`, _type: ['caseStudy', 'page', 'blogPost'][i % 3], title: `Piece ${i}`, slug: {current: `m-${i}`}, sections: []}])))
+    await many.list()
+    const seen = () => many.p.locator('[data-page-list]').evaluate((l) => { const b = l.getBoundingClientRect(), low = Math.min(b.bottom, innerHeight); return [...l.querySelectorAll('[data-list-head]')].map((h) => { const r = h.getBoundingClientRect(); return r.top >= b.top - 1 && r.bottom <= low + 1 }) })
+    const a = await seen()
+    check(`${name}: however long the list, every heading and its plus stay on the screen`, a.length === 3 && a.every(Boolean), JSON.stringify(a))
+    await many.p.locator('[data-page-list] [data-list-group] button', {hasText: 'Blog'}).click(); await many.wait(200)
+    check(`${name}: a heading pressed goes to its rows`, await many.p.evaluate(() => { const l = document.querySelector('[data-page-list]'), h = [...l.querySelectorAll('[data-list-head]')].at(-1).getBoundingClientRect(), r = l.querySelector('[data-group-start="2"]').nextElementSibling.getBoundingClientRect(); return l.scrollTop > 100 && r.top >= h.bottom - 2 && r.top < innerHeight - 44 }) && (await seen()).every(Boolean))
+    await many.ctx.close() }
   const before = await t.all()
   await t.plus('page')
   check(`${name}: the plus beside Pages opens an empty page, Page settings open, the cursor in Title`, (await t.settingsOpen()) && (await t.focused()) === 'title' && (await p.locator('[data-row]').count()) === 0 && (await p.locator('[data-field="title"]').inputValue()) === '')
@@ -1672,8 +1702,9 @@ for (const size of SIZES) {
   const touch = (type, x, y) => !cdp ? told(type, x, y) : cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]})
   /* outside Chromium the finger is made of the events the tool hears, and the page itself does not scroll by it */
   const scrolls = (name, ok, detail) => (engine === 'chromium' ? check(name, ok, detail) : console.log(`not tried in ${engine}: ${name}`))
-  const finger = async (from, to, steps = 10, spend = [2, 812]) => {
+  const finger = async (from, to, steps = 10, spend = [2, 812], hold = 0) => {
     await touch('touchStart', from[0], from[1])
+    if (hold) await phone.waitForTimeout(hold)
     for (let i = 1; i <= steps; i++) await touch('touchMove', from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps)
     await touch('touchEnd')
     /* the first tap after a scripted gesture is taken as stopping a fling, and makes no click: spend it on nothing */
@@ -1733,13 +1764,25 @@ for (const size of SIZES) {
   scrolls('phone: a finger on a piece that is not picked scrolls the page', (await scrollTop()) > t0 + 100 && (await ptx()) === 0 && (await picksNow()) === 0, `${t0} -> ${await scrollTop()}`)
   await toTop()
 
-  /* a picked piece drags: one patch, a new order */
+  /* a picked one lets it scroll too: a swipe never moves a piece */
+  await item('r1', 0).tap(); await psettle(80)
+  { const t1 = await scrollTop(), b = await pbox(item('r1', 0)), was = await psecs()
+    await finger([b.x + 100, b.y + 300], [b.x + 100, b.y + 60])
+    scrolls('phone: a swipe over a picked piece scrolls the page, and moves nothing', (await scrollTop()) > t1 + 100 && (await ptx()) === 0 && (await psecs()) === was, `${t1} -> ${await scrollTop()} tx=${await ptx()}`) }
+  await toTop()
+  /* held and let go, it is picked, and nothing else */
+  if (await picksNow()) { await phone.touchscreen.tap(8, 700); await psettle(80) }
+  { const b = await pbox(item('r1', 0)); await touch('touchStart', b.x + 100, b.y + 100); await phone.waitForTimeout(400); await touch('touchEnd'); await psettle(120)
+    check('phone: a finger held on a piece picks it; letting go writes nothing', (await item('r1', 0).getAttribute('data-picked')) !== null && (await ptx()) === 0)
+    for (let i = 0; i < 2; i++) { await phone.touchscreen.tap(8, 700); await psettle(80) } }
+
+  /* a piece held and dragged: one patch, a new order */
   await item('tx', 0).tap(); await psettle(60)
   if (await phone.locator('[contenteditable="true"]').count()) { await phone.locator('[data-keyboard-down]').tap(); await psettle(80) }
   check('phone: with the keyboard away the words are still picked', (await picksNow()) === 1 && (await phone.locator('[contenteditable="true"]').count()) === 0)
   const tb = await pbox(item('tx', 0))
   const target = await pbox(phone.locator('[data-row="r1"]'))
-  await finger([tb.x + tb.width / 2, tb.y + 12], [tb.x + tb.width / 2, target.y + target.height - 40])
+  await finger([tb.x + tb.width / 2, tb.y + 12], [tb.x + tb.width / 2, target.y + target.height - 40], 10, [2, 812], 400)
   const order = await psecs()
   check('phone: a picked piece drags, and writes one patch', (await ptx()) === 1 && order !== 'tx,r1,r3,r4,st' && order.split(',').length === 5, `${order} tx=${await ptx()}`)
 
@@ -1851,7 +1894,7 @@ for (const size of SIZES) {
   const specBefore = (await post()).layoutSpec
   const boxesBefore = S.parseLayout(specBefore)
   { const b = await pbox(pic(0)); const to = await pbox(phone.locator('p[data-key="b1"]')); const sx = b.x + 80, sy = b.y + 60
-    await touch('touchStart', sx, sy); for (let i = 1; i <= 8; i++) await touch('touchMove', sx, sy + ((Math.max(to.y - 14, 70) - sy) * i) / 8); await psettle(60)
+    await touch('touchStart', sx, sy); await phone.waitForTimeout(400); for (let i = 1; i <= 8; i++) await touch('touchMove', sx, sy + ((Math.max(to.y - 14, 70) - sy) * i) / 8); await psettle(60)
     const l = phone.locator('[data-drop-line]')
     check('phone: while it is dragged a line shows where it would land', (await l.count()) === 1)
     if (process.env.SHOTS) await phone.screenshot({path: `${process.env.SHOTS}/lift.png`})
@@ -1866,7 +1909,7 @@ for (const size of SIZES) {
   /* back on its own place: nothing */
   await pic(0).scrollIntoViewIfNeeded(); await pic(0).tap(); await psettle(120)
   k0 = await ptx()
-  { const b = await pbox(pic(0)); await finger([b.x + 80, b.y + 60], [b.x + 80, b.y + 85], 10, [3, 400]); await psettle(150) }
+  { const b = await pbox(pic(0)); await finger([b.x + 80, b.y + 60], [b.x + 80, b.y + 85], 10, [3, 400], 400); await psettle(150) }
   check('phone: a piece let go over its own place writes nothing', (await ptx()) === k0)
   if (await phone.locator('[data-phone-post] [data-pick]').count()) { await pic(0).tap(); await psettle(100) }
   /* the plus between two pieces */
@@ -1889,7 +1932,7 @@ for (const size of SIZES) {
   /* a post never shuffled keeps having no layout */
   await phone.evaluate((b) => { window.__docs.bp4 = {_id: 'bp4', _type: 'blogPost', title: 'Fourth', slug: {current: 'fourth'}, body: b}; window.__route = {docId: 'bp4'}; window.__rerender() }, postBody); await psettle(500)
   await pic(0).scrollIntoViewIfNeeded(); await pic(0).tap(); await psettle(120)
-  { const b = await pbox(pic(0)); await finger([b.x + 80, b.y + 60], [b.x + 80, b.y + b.height + 300], 10, [3, 400]); await psettle(250) }
+  { const b = await pbox(pic(0)); await finger([b.x + 80, b.y + 60], [b.x + 80, b.y + b.height + 300], 10, [3, 400], 400); await psettle(250) }
   { const d = await phone.evaluate(() => window.__docs['drafts.bp4']); check('phone: dragged on a post with no layout, only the order changes', !!d && !d.layoutSpec && d.body.map((b) => b._key).join() !== 'h1,b1,ia,b2,ib,b3,ic,b4' && d.body.length === 8, d && d.body.map((b) => b._key).join()) }
   }
   /* Home on a phone */

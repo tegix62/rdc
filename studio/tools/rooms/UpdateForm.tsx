@@ -20,7 +20,7 @@ export function Section({title, summary, fold, startOpen, children, attr}: {titl
       <Stack gap={3}>
         {fold ? (
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
-            style={{all: 'unset', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'baseline'}}>
+            style={{all: 'unset', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'center'}}>
             <Text size={1} weight="semibold">{title}</Text>
             {summary && <Text size={1} muted>{summary}</Text>}
             <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} />

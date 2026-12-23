@@ -32,6 +32,14 @@ const kept = new Map<string, Kept>()
 const sorted = (v: any): any => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v)
 const contentOf = (d: PageDoc) => JSON.stringify(sorted(Object.fromEntries(Object.entries(d).filter(([k]) => !k.startsWith('_')))))
 
+/* About and Home before their first change here: the fields they become. Home was drawn from Site Settings: they are read
+   with it, and if they cannot be, Home does not open half filled. */
+async function asBlocks(client: any, d: PageDoc | null): Promise<Fields | null> {
+  if (!isHome(d) || homeIsBlocks(d!.sections)) return aboutAsBlocks(d)
+  const from = await client.fetch(`{"settings": *[_type == "siteSettings" && !(_id in path("drafts.**")) && !(_id in path("versions.**"))][0], "projects": *[_type == "caseStudy" && pageType == "Case Study" && !(_id in path("drafts.**")) && !(_id in path("versions.**"))]{_id, title, client}}`)
+  return homeAsBlocks(d, from?.settings, from?.projects ?? [])
+}
+
 export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
   const client = useClient({apiVersion: '2024-01-01'})
   const [doc, setDoc] = useState<PageDoc | null>(null)
@@ -66,12 +74,7 @@ export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
       const rows: any[] = await client.fetch(READ, {d: `drafts.${id}`, p: id})
       const draft = rows.find((r) => r._id === `drafts.${id}`)
       const d: PageDoc | null = withWaiting(id, draft ?? rows.find((r) => r._id === id) ?? (fresh.current?._id === id ? fresh.current : null))
-      /* Home was drawn from Site Settings: they are read with it, once, and if they cannot be, Home does not open half filled */
-      let fields = aboutAsBlocks(d)
-      if (isHome(d) && !homeIsBlocks(d!.sections)) {
-        const from = await client.fetch(`{"settings": *[_type == "siteSettings" && !(_id in path("drafts.**")) && !(_id in path("versions.**"))][0], "projects": *[_type == "caseStudy" && pageType == "Case Study" && !(_id in path("drafts.**")) && !(_id in path("versions.**"))]{_id, title, client}}`)
-        fields = homeAsBlocks(d, from?.settings, from?.projects ?? [])
-      }
+      const fields = await asBlocks(client, d)
       if (!live || mine !== turn) return // a later read answers
       if (savedCount(id) !== before || changes.current !== seen) { seen = changes.current; return read() } // changed here while it was read
       const next = d && fields ? {...d, ...fields} : d
@@ -114,10 +117,12 @@ export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
     const bodyOf = ({_rev, _createdAt, _updatedAt, ...body}: any) => body
     if (!cur || idOf(cur) !== id) {
       /* its page was left: read it, and change it there */
-      return Promise.resolve(client.fetch(READ, {d: `drafts.${id}`, p: id})).then((rows: any[]) => {
+      return Promise.resolve(client.fetch(READ, {d: `drafts.${id}`, p: id})).then(async (rows: any[]) => {
         const d = withWaiting(id, rows.find((r) => r._id === `drafts.${id}`) ?? rows.find((r) => r._id === id) ?? null)
-        const fields = d && (typeof change === 'function' ? change(d) : change)
-        if (!fields) throw new Error('nothing to change')
+        const turn = await asBlocks(client, d)
+        const wanted = d && (typeof change === 'function' ? change({...d, ...turn}) : change)
+        if (!wanted) throw new Error('nothing to change')
+        const fields = turn && 'sections' in wanted ? {...turn, ...wanted} : wanted
         return save(client, id, {body: bodyOf(d), ...split(fields)})
       }).catch(() => say('A change to the page you left was not saved'))
     }

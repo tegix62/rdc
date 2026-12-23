@@ -428,7 +428,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       /* opened by the click that follows, not here: under a finger that click would land on the pictures */
       emptyTapped.current = empty && !(onPhone && picks.length) ? {rowKey: r.key, itemKey: it.key} : null
       /* one click on a line of Home's own words types there, as on any words */
-      const spot = isHomeBlock(r.type) && !e.shiftKey && phone !== 'wide' ? (e.target as HTMLElement).closest<HTMLElement>('[data-line]') : null
+      const spot = isHomeBlock(r.type) && !e.shiftKey && (phone !== 'wide' || (lastTap.current?.key === `${r.key}:${it.key}` && Date.now() - lastTap.current.t < 380)) ? (e.target as HTMLElement).closest<HTMLElement>('[data-line]') : null
       if (spot) { tappedAt(e.clientX, e.clientY); setAsking(null); setPicked({rowKey: r.key, itemKey: it.key}); setLine({rowKey: r.key, name: spot.dataset.line!}); return }
       if (onPhone) { phoneTap(e, r, it); return }
       const same = pick && pick.rowKey === r.key && pick.itemKey === it.key
@@ -474,6 +474,12 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       return
     }
     if (before && before.key === key && now - before.t < 380 && it.kind === 'text') { lastTap.current = null; typeAt(e as unknown as React.MouseEvent, r, it); return }
+    /* Home's own pieces are taken one at a time: what they offer shows at the first tap, whatever was picked before */
+    if (isHomeBlock(r.type) || picks.some((p) => isHomeBlock(secOf(p.rowKey)?._type))) {
+      if (picks.length === 1 && picks[0].itemKey === it.key) setPicked(null)
+      else pickItem(r, it)
+      return
+    }
     pickItem(r, it, true)
   }
   /* Double click on a box of words: typing, in the paragraph under the pointer (or the first that can be typed). Bold,
@@ -629,7 +635,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     if (to === 'edge') { if (!r.edge) api!.onSetRow(r.key, 'edgeToEdge', true) }
     else api!.onSetRow(r.key, r.edge ? 'edgeToEdge' : 'wide', r.edge ? false : to === 'wide')
   }
-  const actions: ReactNode = !(live && !quiet && present.length) ? null : present.length > 1 ? (
+  const actions: ReactNode = !(live && !quiet && present.length) ? null : present.length > 1 ? (present.every((p) => isHomeBlock(secOf(p.rowKey)?._type)) ? null :
     <RemoveButton onPress={() => { api!.onRemovePicks(present); setPicks([]) }} />
   ) : pickedRow && pickedItem ? (
     <>

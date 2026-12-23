@@ -68,6 +68,8 @@ export function TypeWords({body, at, gap, onDone, onType, onStop}: Props) {
   const over = useRef(false)
   const done = useRef(onDone)
   done.current = onDone
+  const stop = useRef(onStop)
+  stop.current = onStop
   const finish = (box: HTMLElement) => { if (over.current) return; over.current = true; const next = fromTyped(was.current, readTyped(box), newKey); if (next !== was.current) done.current(next) }
   useLayoutEffect(() => {
     const box = el.current!
@@ -77,7 +79,7 @@ export function TypeWords({body, at, gap, onDone, onType, onStop}: Props) {
     const r = document.createRange(); r.selectNodeContents(p); r.collapse(false)
     const s = window.getSelection(); s?.removeAllRanges(); s?.addRange(r)
     caretToTap(box)
-    return () => finish(box)
+    return () => { if (!over.current) stop.current(); finish(box) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const style: CSSProperties = {outline: 'none', cursor: 'text', whiteSpace: 'pre-wrap', minHeight: 24, ...(gap !== undefined && {['--gap' as any]: `${gap}px`})}

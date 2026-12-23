@@ -387,3 +387,14 @@ change special pages like Home. Then one merge, and two weeks of fixes only. Eve
 - A change made somewhere else drops this page's Undo steps, since a step puts back a whole page's blocks.
 - A published address stays when the title changes. Page settings holds the main image and category of a case study or
   post: without a main image a case study is on neither the Portfolio nor Home.
+
+## Before every merge that touches Pages: random use
+
+`node scripts/stress-pages.mjs --data docs.json --seeds 1-30` uses the Pages tool at random (clicks, typing, drags, Shuffle,
+Undo, failed saves, leaving and coming back) on a copy of the real documents, at a computer's and a phone's size, and checks
+after every step that nothing is covered, lost or stuck, and at the end that Undo all the way is the start. `docs.json` holds
+the published page, siteSettings, caseStudy and blogPost documents; it is not kept in the repo. A failure names its seed, and
+the same seed does the same things again. Nothing reaches Sanity.
+
+A button only counts as pressed when the press began on a button (`useOwnPress.ts`): on a phone, a tap that opens something
+under the finger must not also press it.

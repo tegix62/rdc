@@ -5,9 +5,10 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir, readFile} from 'node:fs/promises'
+import {readFile} from 'node:fs/promises'
 import {build} from 'esbuild'
 import {chromium} from 'playwright'
+import {buildPagesTool} from './lib/pages-tool.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 let failures = 0
@@ -16,70 +17,7 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
 }
 const outdir = path.join(root, 'node_modules', '.cache', 'pages-tool')
-await mkdir(outdir, {recursive: true})
-
-const stub = {
-  name: 'sanity-stub',
-  setup(b) {
-    b.onResolve({filter: /^sanity$/}, () => ({path: 'sanity', namespace: 'stub'}))
-    b.onResolve({filter: /^sanity\/structure$/}, () => ({path: 'structure', namespace: 'stub'}))
-    b.onResolve({filter: /^sanity\/router$/}, () => ({path: 'router', namespace: 'stub'}))
-    b.onLoad({filter: /.*/, namespace: 'stub'}, (a) => a.path === 'structure' ? ({
-      contents: `export const usePaneRouter = () => ({params: {}, setParams: () => {}})`, loader: 'js',
-    }) : a.path === 'router' ? ({
-      contents: `export const route = {create: (p) => ({path: p})}
-export const useRouter = () => ({state: window.__route ?? {}, navigate: (s) => { window.__route = s; window.__rerender?.() }, navigateIntent: (name, params) => { (window.__intents ||= []).push([name, params]) }})`, loader: 'js',
-    }) : ({
-      resolveDir: root,
-      contents: `
-import {parse, evaluate} from '${root}/studio/node_modules/groq-js/dist/index.js'
-const docs = () => (window.__docs ||= {})
-const clone = (o) => JSON.parse(JSON.stringify(o))
-const client = {
-  config: () => ({projectId: 'p', dataset: 'd'}),
-  fetch: async (q, params) => {
-    /* the pictures query is run for real, so a Sketch's picture is left out by the query itself */
-    if (/sanity\\.imageAsset" && count/.test(q)) return clone(await (await evaluate(parse(q), {dataset: [...(window.__assets ?? []), ...Object.values(docs())]})).get())
-    /* Home: what it was drawn from, and the work its pieces show, are asked for for real too */
-    if (/"projects": |"own": pageType/.test(q)) return clone(await (await evaluate(parse(q), {dataset: Object.values(docs())})).get())
-    if (/order\\(orderRank desc\\)/.test(q)) return Object.values(docs()).map((d) => d.orderRank).filter(Boolean).sort().pop() ?? null
-    if (/"other": count/.test(q)) return {other: Object.values(docs()).filter((d) => d._type === params.type && d.slug?.current === params.slug && d._id !== params.id && d._id !== params.draft).length, live: docs()[params.id]?.slug?.current ?? null}
-    if (/_id in \\[\\$d, \\$p\\]/.test(q)) return [docs()[params.d], docs()[params.p]].filter(Boolean).map(clone)
-    if (/_type == "page"/.test(q)) return Object.values(docs()).map((d) => ({_id: d._id, _type: d._type, title: d.title, slug: d.slug?.current, orderRank: d.orderRank, publishedAt: d.publishedAt, _createdAt: d._createdAt}))
-    return []
-  },
-  listen: () => ({subscribe: (o) => { (window.__subs ||= new Set()).add(o); return {unsubscribe() { window.__subs.delete(o) }} }}),
-  assets: {upload: async (kind, file) => { (window.__uploads ||= []).push([kind, file.name]); return {_id: 'image-new123-800x1000-jpg'} }},
-  transaction: () => {
-    const ops = []
-    const t = {
-      createIfNotExists: (d) => { if (window.__fail) return t; ops.push(['create', d._id]); if (!docs()[d._id]) docs()[d._id] = clone(d); return t },
-      patch: (id, fn) => { if (window.__fail) return t; const p = {set: (o) => { Object.assign(docs()[id], clone(o)); ops.push(['set', Object.keys(o)]); return p }, unset: (ks) => { ks.forEach((k) => delete docs()[id][k]); ops.push(['unset', ks]); return p }}; fn(p); return t },
-      publish: () => t,
-      commit: async () => { if (window.__fail) throw new Error('no connection'); (window.__tx ||= []).push(ops); return {} },
-    }
-    return t
-  },
-}
-export const useClient = () => client
-export const useDocumentOperation = (id, type) => ({patch: {disabled: false, execute: () => {}}, publish: {disabled: false, execute: () => { (window.__publishes ||= []).push([id, type]) }}})`,
-      loader: 'js',
-    }))
-  },
-}
-const outfile = path.join(outdir, 'tool.js')
-await build({
-  stdin: {
-    contents: `import {createRoot} from 'react-dom/client'; import {createElement} from 'react'; import {pagesTool} from '${root}/studio/tools/PagesTool.tsx'
-const root = createRoot(document.getElementById('app'))
-window.__rerender = () => root.render(createElement(pagesTool.component, {tool: pagesTool}))
-window.__rerender()`,
-    resolveDir: root, loader: 'tsx',
-  },
-  outfile, bundle: true, format: 'iife', platform: 'browser', logLevel: 'error', plugins: [stub],
-  alias: {react: path.join(root, 'studio/node_modules/react'), 'react-dom': path.join(root, 'studio/node_modules/react-dom')}, define: {'process.env.NODE_ENV': '"development"'},
-})
-const bundle = await readFile(outfile, 'utf8')
+const bundle = await buildPagesTool(root, 'pages-tool')
 
 const blk = (key, text, marks = [], markDefs = []) => ({_type: 'block', _key: key, style: 'normal', markDefs, children: [{_type: 'span', _key: key + 's', text, marks}]})
 const asset = (n, w = 800, h = 1000) => ({_type: 'image', asset: {_type: 'reference', _ref: `image-${n}abc-${w}x${h}-jpg`}})
@@ -1194,6 +1132,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     await page.mouse.click(12, 400); await settle(150)
     check(`typing ${name}, then a click beside the page: saved`, (JSON.stringify(await secsOf()).match(/QQQ/g) ?? []).length === (name === 'words' ? 1 : 2))
   }
+  await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle(150)
+  check('and Undo after it takes the words off the page too', !/QQQ/.test(await page.locator('[data-page]').first().innerText()) && !/QQQ/.test(JSON.stringify(await secsOf())))
   const b = await box(page.locator('[data-item="i2"]')); const n0 = await tx()
   await page.mouse.move(b.x + 40, b.y + 40); await page.mouse.down(); await page.mouse.move(b.x + 60, 120); await page.mouse.up(); await settle(200)
   check('a piece flicked in one move is dropped where it was let go', (await tx()) === n0 + 1 && (await page.locator('[data-moving]').count()) === 0 && (await secsOf()).findIndex((x) => x._key === 'm3' || x.items?.[0]._key === 'i2') < 3, keys((await secsOf()).map((x) => x._key)))
@@ -1234,6 +1174,15 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('the field of work begins with the projects Chris named', keys((s?.[2].projects ?? []).map((p) => p._ref)) === 'chat,dump')
   await page.keyboard.press('Control+z'); await settle(150); s = await secsOf()
   check('Undo puts the headline back', s?.[0].heading === 'The headline')
+  await page.evaluate(() => { window.__docs = {...window.__docs, ot: {_id: 'ot', _type: 'page', title: 'Another', slug: {current: 'another'}, sections: []}}; delete window.__docs['drafts.hm'] })
+  const goTo = async (id) => { await page.evaluate((id) => { window.__route = {docId: id}; window.__rerender() }, id); await settle(250) }
+  await goTo('ot'); await goTo('hm')
+  await page.evaluate(() => { window.__slow = true })
+  const pt = await box(face('homeTopSection').locator('img, [data-line]').last()); await page.mouse.click(pt.x + pt.width / 2, pt.y + pt.height / 2); await settle(100); await page.locator('[data-change-image]').click(); await settle(150)
+  await page.locator('[data-file]').last().setInputFiles({name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('x')}); await goTo('ot')
+  await page.evaluate(() => { window.__slow = false }); await page.waitForTimeout(400); await settle(100)
+  check('a picture that is there after Home was left still goes on Home, with the rest of its pieces', (await secsOf())?.length === 4 && (await secsOf())[0].image.asset._ref === 'image-new123-800x1000-jpg')
+  await goTo('hm')
   await page.keyboard.press('Escape'); const e = await box(face('homeRowSection')); await page.mouse.click(e.x + e.width / 2, e.y + 30); await settle(250)
   for (const id of ['mug', 'chat']) { await page.locator(`[data-project="${id}"]`).click(); await settle(80) }
   s = await secsOf()
@@ -1833,6 +1782,36 @@ for (const size of SIZES) {
   { const b = await pbox(pic(0)); await finger([b.x + 80, b.y + 60], [b.x + 80, b.y + b.height + 300], 10, [3, 400]); await psettle(250) }
   { const d = await phone.evaluate(() => window.__docs['drafts.bp4']); check('phone: dragged on a post with no layout, only the order changes', !!d && !d.layoutSpec && d.body.map((b) => b._key).join() !== 'h1,b1,ia,b2,ib,b3,ic,b4' && d.body.length === 8, d && d.body.map((b) => b._key).join()) }
   }
+  /* Home on a phone */
+  await phone.evaluate(() => {
+    const cs = (id, title) => ({_id: id, _type: 'caseStudy', pageType: 'Case Study', title, slug: {current: id}, mainImage: {_type: 'image', asset: {_type: 'reference', _ref: `image-${id}-800x600-jpg`}}})
+    window.__docs = {hm: {_id: 'hm', _type: 'page', title: 'Home', slug: {current: 'home'}, sections: []}, set: {_id: 'set', _type: 'siteSettings', tagline: 'The headline', bioText: 'The bio', finalCtaHeading: 'The end:'}, chat: cs('chat', 'Chateau Seven'), mug: cs('mug', 'Hug a Mug')}
+    window.__route = {docId: 'hm'}; window.__rerender()
+  }); await psettle(500)
+  const home = () => phone.evaluate(() => window.__docs['drafts.hm']?.sections)
+  const headline = phone.locator('[data-home-face="homeTopSection"] [data-line="heading"]')
+  const ends = async () => { await phone.keyboard.press('Enter'); await psettle(150) }
+  await headline.tap(); await psettle(120); await phone.keyboard.press('Control+a'); await phone.keyboard.press('Backspace')
+  check('phone: an emptied headline still has its width', (await headline.boundingBox()).width > 150)
+  await ends(); await headline.tap(); await psettle(120); await phone.keyboard.type('Typed again'); await ends()
+  check('phone: an emptied headline can be typed again', (await home())?.[0].heading === 'Typed again', (await home())?.[0].heading)
+  await phone.evaluate(() => { window.__fail = true }); await headline.tap(); await psettle(120); await phone.keyboard.press('End'); await phone.keyboard.type(' x'); await ends()
+  check('phone: a change that is not saved is said', (await phone.locator('[data-not-saved]').count()) === 1)
+  await phone.evaluate(() => { window.__fail = false }); await phone.waitForTimeout(3300)
+  check('phone: and is written when it can be', (await home())[0].heading === 'Typed again x' && (await phone.locator('[data-not-saved]').count()) === 0)
+  const row = phone.locator('[data-home-face="homeRowSection"]'); await row.scrollIntoViewIfNeeded(); await row.tap(); await psettle(300); await phone.locator('[data-project="mug"]').tap(); await psettle(100)
+  check('phone: the row is chosen by pictures', (await home())[1].projects[0]._ref === 'mug')
+  await phone.evaluate(() => { const s = document.querySelector('[data-canvas]'); s.scrollTop += document.querySelector('[data-home-face="homeWorkSection"]').getBoundingClientRect().top - 60 }); await psettle(100); await phone.touchscreen.tap(200, 300); await psettle(500)
+  check('phone: what the field begins with is chosen on the screen, not under it', await phone.locator('[data-project-picks]').evaluate((e) => e.getBoundingClientRect().bottom <= document.querySelector('[data-canvas]').getBoundingClientRect().bottom + 1))
+  /* the projects open under the finger: the tap that opens them does not choose one */
+  { const kept = JSON.stringify(await home()); let opened = 0
+    for (const y of [420, 500, 580, 640]) {
+      await phone.evaluate(() => { window.__route = {}; window.__rerender() }); await psettle(100)
+      await phone.evaluate(() => { window.__route = {docId: 'hm'}; window.__rerender() }); await psettle(400)
+      await phone.evaluate((y) => { const s = document.querySelector('[data-canvas]'); s.scrollTop += document.querySelector('[data-home-face="homeRowSection"]').getBoundingClientRect().top - y + 40 }, y); await psettle(80)
+      await phone.touchscreen.tap(120, y); await psettle(300); opened += await phone.locator('[data-project-picks]').count()
+    }
+    check('phone: the tap that opens the projects does not choose one', opened > 0 && JSON.stringify(await home()) === kept, String(opened)) }
   await ctx.close()
 }
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))

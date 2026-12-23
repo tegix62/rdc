@@ -35,6 +35,7 @@ import {BESIDE_W, GridButton, IconButton, PhoneTools, PhoneTop, phoneBtn} from '
 import {PageSettings} from './pages/PageSettings'
 import {say} from './pages/saving'
 import {useUndoKeys} from './pages/useUndoKeys'
+import {useOwnPress} from './pages/useOwnPress'
 import {usePageDoc} from './pages/usePageDoc'
 import {isHome, isHomeBlock} from '../../src/lib/homeBlocks'
 import {useNarrow} from './rooms/narrow'
@@ -88,6 +89,7 @@ function PagesTool() {
   const [unsaved, setUnsaved] = useState<any>(null) // what the last plus opened
   const born = useRef<string | null>(null)
   const {doc, hasDraft, published, write, undo, canUndo, redo, canRedo, error, idle} = usePageDoc(openId, unsaved)
+  useOwnPress()
   useUndoKeys(undo, redo)
   const [settings, setSettings] = useState(false)
   const [blocked, setBlocked] = useState(false) // Publish was pressed with something missing
@@ -262,14 +264,16 @@ function PagesTool() {
 
   const name = pageName(doc)
   if (narrow && !openId) return <div data-pages-tool style={{height: '100%', background: PAPER}}><PageList openId={null} onOpen={open} onNew={create} width="100%" /></div>
+  const line = error ? <div data-not-saved role="alert" style={{flex: 'none', padding: '6px 16px', background: '#d0021b', color: '#fff', font: '700 14px/20px "Inter Tight", sans-serif'}}>{error}</div> : null
   if (narrow) {
     const picked = isPost ? post.picked > 0 : live.length > 0
     return (
       <div data-pages-tool data-phone-shell style={{display: 'flex', flexDirection: 'column', height: '100%', background: PAPER, position: 'relative'}}>
         <PhoneTop title={name} onPages={() => setListOpen((o) => !o)} onTitle={() => setSettings(true)} view={view} setView={(v) => { setView(v); setZoomIn(false) }} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo} publish={publishButton} />
+        {line}
         <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
           {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={false} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} onLaid={() => setView('computer')} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onTitle={() => setSettings(true)} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
-          {doc && !isPost && <PageCanvas free={free} key={`canvas-${doc._id.replace(/^drafts\./, '')}`} sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} onTitle={() => setSettings(true)} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}
+          {doc && !isPost && <PageCanvas free={free} key={`canvas-${doc._id.replace(/^drafts\./, '')}`} sections={sections} grid={grid} gridOn={gridOn && !home} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} onTitle={() => setSettings(true)} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}
           {doc && view === 'computer' && <div style={{position: 'absolute', right: 8, bottom: isPost ? 72 : 8, zIndex: 50}}><IconButton icon={zoomIn ? 'zoomOut' : 'zoomIn'} label={zoomIn ? 'Zoom out' : 'Zoom in'} onPress={() => setZoomIn(!zoomIn)} data-zoom-in="" /></div>}
           {doc && <PageSettings key={`settings-${doc._id.replace(/^drafts\./, '')}`} phone doc={doc} published={published} bad={bad} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={() => (router as any).navigateIntent('edit', {id: openId, type: doc._type})} />}
         </div>
@@ -304,7 +308,6 @@ function PagesTool() {
       ? <PostCanvas {...both} key={`${on}-${id}`} doc={doc} write={write} free={free} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} strip={phone ? null : strip} beside={side} ctlRef={phone ? phoneCtl : postCtl} onState={phone ? setPhonePost : setPost} onEdit={editPost} />
       : <PageCanvas {...both} free={free} key={`${on}-${id}`} sections={sections} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} beside={side} api={api} layout={layout} picks={picks} onPicks={setPicks} />
   }
-  const line = error ? <div data-not-saved role="alert" style={{flex: 'none', padding: '6px 16px', background: '#d0021b', color: '#fff', font: '700 14px/20px "Inter Tight", sans-serif'}}>{error}</div> : null
   if (!openId) return <div data-pages-tool style={{display: 'flex', height: '100%', background: PAPER}}><PageList openId={null} onOpen={open} onNew={create} /></div>
   const thumbs = !isPost && !home && doc && (sections.length > 0 || !!doc.layoutSpec) ? <DealsStrip readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} /> : null
   return (

@@ -30,8 +30,10 @@ function useWork(): Piece[] {
   const [work, setWork] = useState<Piece[]>([])
   useEffect(() => {
     let live = true
-    Promise.resolve(client.fetch(WORK_QUERY)).then((rows: any) => { if (live && Array.isArray(rows)) setWork(rows.filter((r) => r?.ref)) }).catch(() => {})
-    return () => { live = false }
+    let again: ReturnType<typeof setTimeout> | undefined
+    const get = () => { Promise.resolve(client.fetch(WORK_QUERY)).then((rows: any) => { if (live && Array.isArray(rows)) setWork(rows.filter((r) => r?.ref)) }).catch(() => { if (live) again = setTimeout(get, 3000) }) }
+    get()
+    return () => { live = false; clearTimeout(again) }
   }, [client])
   return work
 }
@@ -97,7 +99,7 @@ export function HomeFace({item, phone, width, src, typing, onWords, onTall}: {
     const side = phone ? Math.max(104, Math.min(160, width - 16 - 8.1 * (28))) : Math.max(160, Math.min(240, (width + 96) * 0.17))
     const words = line('text', 'Words', {maxWidth: '46ch', marginTop: 16, font: `400 16px/24px ${BODY}`, color: INK})
     const go = <div style={{display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 24}}>{button("Let's Work")}{button('Portfolio', true)}</div>
-    const title = line('heading', HOME_HEADLINE, {maxWidth: '20ch', font: `700 28px/28px ${HEAD}`, letterSpacing: '-0.02em', color: NAVY})
+    const title = line('heading', HOME_HEADLINE, {flex: phone ? '1 1 0' : undefined, minWidth: phone ? 0 : 240, maxWidth: '20ch', font: `700 28px/28px ${HEAD}`, letterSpacing: '-0.02em', color: NAVY})
     const portrait = img(face, {width: side, height: side, objectFit: 'cover', flex: 'none', alignSelf: 'center'})
     body = phone
       ? <div style={{padding: '24px 0 16px'}}><div style={{display: 'flex', gap: 16, alignItems: 'center', justifyContent: 'space-between'}}>{title}{portrait}</div>{words}{go}</div>
@@ -120,7 +122,7 @@ export function HomeFace({item, phone, width, src, typing, onWords, onTall}: {
       </div>
     )
   } else {
-    const card = <div style={{position: 'relative', boxSizing: 'border-box', maxWidth: 480, padding: 24, background: '#fff', border: `2px solid ${NAVY}`, borderBottomWidth: 8, ...(phone ? {margin: '-72px 0 0 32px'} : {marginLeft: face ? -80 : 0})}}>{line('heading', 'Closing words', {maxWidth: '24ch', marginBottom: 24, font: `700 16px/19px ${HEAD}`, color: NAVY})}{button("Let's Work")}</div>
+    const card = <div style={{position: 'relative', boxSizing: 'border-box', maxWidth: 480, padding: 24, background: '#fff', border: `2px solid ${NAVY}`, borderBottomWidth: 8, ...(phone ? {margin: '-72px 0 0 32px'} : {marginLeft: face ? -80 : 0})}}>{line('heading', 'Closing words', {maxWidth: '24ch', ...(phone ? {padding: '12px 0', margin: '-12px 0 12px'} : {marginBottom: 24}), font: `700 16px/19px ${HEAD}`, color: NAVY})}{button("Let's Work")}</div>
     body = <div style={{padding: phone ? '48px 0 64px' : '64px 0 72px', ...(phone ? {} : {display: 'flex', alignItems: 'flex-end'})}}>{img(face, {width: phone ? 272 : 340, maxWidth: '100%', height: 'auto'})}{card}</div>
   }
   return <div ref={box} data-home-face={item._type} style={{display: 'flow-root', background: '#fff'}}>{body}</div>
@@ -129,14 +131,18 @@ export function HomeFace({item, phone, width, src, typing, onWords, onTall}: {
 /** The projects as pictures: a press puts one on the end, a second press takes it off. The number is its place. */
 export function ProjectPicks({item, src, onChange}: {item: any; src: (ref: unknown, w: number) => string | null; onChange: (next: any) => void}) {
   const work = useWork().filter((w) => w.own)
-  const picked = idsOf(item)
+  /* one that is not on the site any more is not counted, and goes when another is pressed */
+  const picked = idsOf(item).filter((id) => !work.length || work.some((w) => w._id === id))
+  /* taller once the projects are there: brought up into view again */
+  const el = useRef<HTMLDivElement>(null)
+  useEffect(() => { el.current?.closest('[data-block-fields]')?.scrollIntoView({block: 'nearest'}) }, [work.length])
   const full = item._type === 'homeRowSection' && picked.length >= HOME_ROW_MAX
   const press = (id: string) => {
     if (picked.includes(id)) onChange({...item, projects: item.projects.filter((p: any) => p?._ref !== id)})
-    else if (!full) onChange({...item, projects: [...(item.projects ?? []), {_type: 'reference', _key: `p${Date.now().toString(36)}${picked.length}`, _ref: id}]})
+    else if (!full) onChange({...item, projects: [...(item.projects ?? []).filter((p: any) => picked.includes(p?._ref)), {_type: 'reference', _key: `p${Date.now().toString(36)}${picked.length}`, _ref: id}]})
   }
   return (
-    <div data-project-picks style={{display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', alignItems: 'start', gap: 8, padding: 2, maxHeight: 336, overflowY: 'auto', overscrollBehavior: 'contain'}}>
+    <div ref={el} data-project-picks style={{display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', alignItems: 'start', gap: 8, padding: 2, maxHeight: 336, overflowY: 'auto', overscrollBehavior: 'contain'}}>
       {work.map((w) => {
         const at = picked.indexOf(w._id)
         return (

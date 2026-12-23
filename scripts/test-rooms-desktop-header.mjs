@@ -101,6 +101,15 @@ await closed.close()
 const phone = await open({width: 390, height: 844}, true, 'Halfmoon Coffee')
 check('on a phone the phone header shows and the desktop one does not', (await phone.locator('[data-phone-room-header]').count()) === 1 && (await phone.locator('[data-room-header]').count()) === 0)
 
+/* an iPad, with a finger's buttons, and a small laptop */
+for (const [name, width, touch] of [['iPad', 1024, true], ['small laptop', 1024, false], ['laptop', 1280, false]]) {
+  const pad = await open({width, height: 1000}, touch, 'Halfmoon Coffee')
+  const over = await pad.locator('[data-composer] [data-block]').evaluateAll((els) => els.filter((e) => { const words = document.createRange(); words.selectNodeContents(e.querySelector('[data-bar] [data-ui="Text"]')); const r = words.getBoundingClientRect(); return [...e.querySelectorAll('[data-bar] [data-row-controls]')].some((c) => c.getBoundingClientRect().left < r.right - 1) }).map((e) => e.dataset.type))
+  check(`${name}: nothing in a row lies over the name of its block`, over.length === 0, over.join())
+  if (width < 1280) { await pad.locator('[data-block][data-type="words"]').hover(); await pad.locator('[data-block][data-type="words"] [data-open]').click() }
+  check(`${name}: Starts a new page can be reached`, await pad.locator('[data-block][data-type="words"]').getByRole('checkbox', {name: 'Starts a new page'}).isVisible())
+  await pad.close()
+}
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 await browser.close()
 done()

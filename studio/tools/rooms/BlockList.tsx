@@ -11,7 +11,7 @@ import {PopMenu} from './PopMenu'
 import {ADDABLE, BLOCK_NAME, moveBlock} from './blocksUi'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
-import {useNarrow} from './narrow'
+import {TIGHT, useNarrow} from './narrow'
 import {RButton} from './ui/RButton'
 
 /* The row's own controls (new page, up, down, Wording) show on the row under the pointer, the open row and the row with focus; a touch screen has no pointer, so there they always show. They stay in the page either way. */
@@ -40,7 +40,7 @@ export type Props = {
 }
 
 export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove, inline, onSelect, body, hidden = new Set()}: Props) {
-  const narrow = useNarrow()
+  const tight = useNarrow(TIGHT)
   const [dragging, setDragging] = useState<string | null>(null)
 
   const move = (id: string, to: number) => {
@@ -64,9 +64,9 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
         const nextShown = blocks.slice(i + 1).find((x) => !hidden.has(x.id))
         const isOpen = open === b.id
         const cover = b.type === 'cover'
-        /* on a phone it is inside the opened row: beside the buttons it lay over the block's name */
+        /* where it is tight it is inside the opened row: beside the buttons it lay over the block's name */
         const newPage = !cover && b.type !== 'newpage' && (
-          <label data-row-controls style={{display: 'flex', flex: 'none', gap: 6, alignItems: 'center', cursor: 'pointer', padding: '14px 4px', margin: narrow ? 0 : '-14px 0'}}>
+          <label data-row-controls style={{display: 'flex', flex: 'none', gap: 6, alignItems: 'center', cursor: 'pointer', padding: '14px 4px', margin: tight ? 0 : '-14px 0'}}>
             <input type="checkbox" aria-label="Starts a new page" checked={!!b.own} onChange={(e) => onChange(blocks.map((x) => (x.id === b.id ? {...x, own: e.currentTarget.checked || undefined} : x)))} />
             <Text size={0} muted>Starts a new page</Text>
           </label>
@@ -84,13 +84,13 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
               )}
               <Box flex={1} style={{minWidth: 0}}>
                 <Flex gap={2} align="baseline">
-                  <Box flex={narrow ? undefined : 'none'}><Text size={1} weight="medium">{BLOCK_NAME[b.type]}</Text></Box>
+                  <Box flex={tight ? undefined : 'none'}><Text size={1} weight="medium">{BLOCK_NAME[b.type]}</Text></Box>
                   {/* a block whose editor is on show under the row already says what it holds there */}
                   {summary && !inline?.(b) && <Box flex={1} style={{minWidth: 0, overflowWrap: 'anywhere'}} data-summary><Text size={1}>{summary}</Text></Box>}
                   {empty && <Text size={1}>{COPY.blocks.emptyNotShown}</Text>}
                 </Flex>
               </Box>
-              {!narrow && newPage}
+              {!tight && newPage}
               {!cover && (
                 <span data-row-controls style={{display: 'flex'}}>
                   <RButton small variant="quiet" aria-label="Move up" disabled={!prevShown || prevShown.type === 'cover'} onClick={() => prevShown && move(b.id, blocks.indexOf(prevShown))}><Icon name="up" size={18} /></RButton>
@@ -102,7 +102,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
             {inline?.(b) && <Box padding={3} data-inline style={{borderTop: '1px solid var(--card-border-color)'}}>{inline(b)}</Box>}
             {isOpen && (
               <Box padding={3} style={{borderTop: '1px solid var(--card-border-color)'}}>
-                {narrow && newPage}
+                {tight && newPage}
                 <Stack gap={3}>
                   {body(b)}
                   {!cover && <Flex><RButton small takesAway onClick={() => onRemove(b)}>Remove</RButton></Flex>}

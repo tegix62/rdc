@@ -21,10 +21,10 @@ const DRAWN: Record<AddId, React.ReactNode> = {
   work: [r(0, 4, 30, 2, true), r(0, 14, 14, 20), r(17, 14, 14, 20), r(34, 14, 14, 20), r(51, 14, 13, 20)],
 }
 
-export function AddSheet({only, hasForm, onChoose}: {only: boolean; hasForm: boolean; onChoose: (kind: string) => void}) {
-  const ids = ORDER.filter((id) => (only ? ['image', 'text', 'button', 'embed'].includes(id) : !(hasForm && id === 'contact')))
+export function AddSheet({only, hasForm, onChoose}: {only?: AddId[]; hasForm: boolean; onChoose: (kind: string) => void}) {
+  const ids = ORDER.filter((id) => (only ? only.includes(id) : !(hasForm && id === 'contact')))
   return (
-    <div data-add-sheet style={{display: 'grid', gridTemplateColumns: `repeat(${only ? 2 : 3}, minmax(0, 1fr))`, gap: 0, padding: 8}}>
+    <div data-add-sheet style={{display: 'grid', gridTemplateColumns: `repeat(${only ? (only.length === 3 ? 3 : 2) : 3}, minmax(0, 1fr))`, gap: 0, padding: 8}}>
       <style>{`[data-add-sheet] button:is(:hover, :focus-visible){box-shadow:inset 0 0 0 2px ${NAVY}}`}</style>
       {ids.map((id) => (
         <button key={id} type="button" data-choose={id} onClick={() => onChoose(id)} style={{height: 84, minWidth: 0, padding: 0, background: '#fff', color: NAVY, border: 0, borderRadius: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, font: '400 15px "Gothic A1", sans-serif', cursor: 'pointer', touchAction: 'manipulation'}}>

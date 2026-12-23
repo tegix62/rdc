@@ -102,7 +102,7 @@ const paragraphs = (body: any): Para[] =>
 export interface CanvasApi {
   /** Places it, and gives back the new section. */
   onPlace: (at: number, kind: string) => any
-  onAddToRow: (rowKey: string, end: 'start' | 'end') => void
+  onAddToRow: (rowKey: string, end: 'start' | 'end', kind: 'image' | 'text') => any
   onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel' | 'wide', value: boolean | string) => void
   onRemove: (rowKey: string, itemKey: string | null) => void
   /** Delete or Backspace: every picked piece goes, in one change. */
@@ -204,6 +204,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const sized = useMemo(() => (sections.some((s: any) => isHomeBlock(s._type)) ? sections.map((s: any) => (isHomeBlock(s._type) ? {...s, tall: tall[s._key]} : s)) : sections), [sections, tall])
   const [hover, setHover] = useState<Target | null>(null)
   const [asking, setAsking] = useState<Target | null>(null)
+  const [rowAsk, setRowAsk] = useState<{rowKey: string; end: 'start' | 'end'; x: number; y: number} | null>(null) // the plus beside a row: a picture or words
   const [drag, setDrag] = useState<Drag | null>(null)
   const dragRef = useRef<Drag | null>(null)
   const [dropped, setDropped] = useState<{from: Layout | null; to: Layout} | null>(null) // a drop not yet back from the document: shown at once, so nothing jumps
@@ -520,6 +521,11 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const boxOfWords = (r: RowBox, it: RowItem) => ruled(firstOf(r), it.h)
   /* round a piece: a picture's edge; words by their column, its top and bottom on lines */
   const frame = (r: RowBox, it: RowItem) => { const f = onLines(r, it) ? boxOfWords(r, it) : {top: 0, height: it.h}; return {left: it.x, top: r.y + padOf(r) + (it.y ?? 0) + f.top, width: it.w, height: f.height} }
+  /* with loose pieces two rows can stand side by side: the plus in a margin is for the one nearest it */
+  const nearest = (r: RowBox, end: 'start' | 'end') => {
+    const edge = (o: RowBox) => (end === 'start' ? Math.min(...o.items.map((i) => i.x)) : -Math.max(...o.items.map((i) => i.x + i.w)))
+    return !rows.some((o) => o !== r && o.items.length > 0 && o.y < r.y + r.h && r.y < o.y + o.h && edge(o) < edge(r))
+  }
   /* a row's own pictures, and nothing beside them */
   const around = (r: RowBox) => { const x = Math.max(0, Math.min(...r.items.map((i) => i.x)) - 6); return {left: x, width: Math.min(width, Math.max(...r.items.map((i) => i.x + i.w)) + 6) - x} }
   const typingIn = (r: RowBox, it: RowItem) => !!editing && editing.rowKey === r.key && editing.itemKey === it.key
@@ -602,6 +608,16 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     if (k === 'image' && made?.items?.[0]) { setPicked({rowKey: made._key, itemKey: made.items[0]._key}); askPicture(made._key, made.items[0]._key) }
     if (k === 'text' && made?.body?.[0]) { setPicked({rowKey: made._key, itemKey: made._key}); setEditing({rowKey: made._key, itemKey: made._key, para: made.body[0]._key}) }
   }
+  const chooseInRow = (k: string) => {
+    if (!rowAsk) return
+    const {rowKey, end} = rowAsk
+    setRowAsk(null)
+    const made = api!.onAddToRow(rowKey, end, k as 'image' | 'text')
+    if (!made) return
+    setPicked({rowKey, itemKey: made._key})
+    if (k === 'text') setEditing({rowKey, itemKey: made._key, para: made.body[0]._key})
+    else askPicture(rowKey, made._key)
+  }
   /* a strip (three or more in a row on a phone) scrolls sideways on its own; while one of its pieces is dragged it does not clip it */
   const stripped = (r: RowBox, dragging: boolean, kids: ReactNode): ReactNode => !r.strip ? kids : (
     <div data-strip={r.key} onScroll={(e) => { stripLeft.current[r.key] = e.currentTarget.scrollLeft }} onPointerDown={(e) => { if (live && (e.target === e.currentTarget || (e.target as HTMLElement).hasAttribute('data-strip-inner'))) clearAll() }}
@@ -623,7 +639,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     })
     rows.filter((r) => r.kind === 'pictures' && !r.edge && r.items.length < 4 && r.items.some((i) => i.kind !== 'text')).forEach((r) => {
       const right = phoneView ? width - 22 : (Math.max(...r.items.map((i) => i.x + i.w)) + 28) * scale
-      spots.push({key: `row${r.key}`, kind: 'row', aria: 'Add to the row', cx: Math.min(right, width * scale - 22), cy: (r.y + r.h / 2) * scale, w: FINGER, h: 48, go: () => api!.onAddToRow(r.key, 'end')})
+      spots.push({key: `row${r.key}`, kind: 'row', aria: 'Add to the row', cx: Math.min(right, width * scale - 22), cy: (r.y + r.h / 2) * scale, w: FINGER, h: 48, go: () => setRowAsk({rowKey: r.key, end: 'end', x: 8, y: Math.round((r.y + r.h / 2) * scale) + 28})})
     })
     spots.push({key: 'end', at: rows.length, kind: 'end', aria: 'Place here', cx: (width * scale) / 2, cy: (lastEnd + PHONE_GAP) * scale + END_BAR / 2, w: width * scale - 24, h: END_BAR, bar: true, go: () => setAsking({at: rows.length, x: left, y: rows.length ? lastEnd + PHONE_GAP : PHONE_TOP, w: room, h: 160})})
   }
@@ -732,8 +748,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
 
           {/* Add to the row (the bar that moves a picked row stands where its first plus was): strips in the margin beside rows with a picture and fewer than 4 items, never Edge to edge */}
           {live && !drag && !onPhone && rows.filter((r) => r.kind === 'pictures' && !r.edge && r.items.length < 4 && r.items.some((i) => i.kind !== 'text')).flatMap((r) =>
-            (['start', 'end'] as const).filter((end) => end === 'end' || !barOf(r)).map((end) => (
-              <button key={`${r.key}-${end}`} type="button" data-add-to-row={`${r.key}:${end}`} aria-label="Add to the row" onClick={() => api!.onAddToRow(r.key, end)}
+            (['start', 'end'] as const).filter((end) => (end === 'end' || !barOf(r)) && nearest(r, end)).map((end) => (
+              <button key={`${r.key}-${end}`} type="button" data-add-to-row={`${r.key}:${end}`} aria-label="Add to the row" data-plus-open={rowAsk?.rowKey === r.key && rowAsk.end === end ? '' : undefined} onClick={() => setRowAsk({rowKey: r.key, end, x: (end === 'start' ? 4 + STRIP / 2 : width - 4 - STRIP / 2) * scale, y: Math.round((r.y + r.h / 2) * scale) + 20})}
                 style={{position: 'absolute', left: end === 'start' ? 4 : width - 4 - STRIP, top: r.y + padOf(r), width: STRIP, height: r.h - 2 * padOf(r), zIndex: 20, margin: 0, padding: 0, border: 0, borderRadius: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', cursor: 'pointer'}}>
                 <Plus />
               </button>
@@ -759,12 +775,13 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
           {drag?.moved && drag.drop?.kind === 'new' && <div data-drop-line style={{position: 'absolute', left, width: room, height: 2, top: dropLineY(rows, drag), background: NAVY, zIndex: 55, pointerEvents: 'none'}} />}
         </div>
         {live && !onPhone && asking && <Chooser hasForm={hasForm} x={(asking.x + asking.w / 2) * scale} y={Math.round((asking.y + asking.h / 2) * scale) + 20} onCancel={() => setAsking(null)} onChoose={choose} />}
+        {live && rowAsk && <Chooser only={['image', 'text']} reveal={onPhone} x={rowAsk.x} y={rowAsk.y} onCancel={() => setRowAsk(null)} onChoose={chooseInRow} />}
         {!onPhone && actions && anchor && !drag?.moved && <OnPiece x={Math.round(Math.max(4, anchor.it.x * scale))} place={{top: barTop}} room="[data-page-wrap]">{actions}</OnPiece>}
         {/* a phone: the pluses at finger size, whatever the page's scale; the chooser opens under the one tapped */}
         {live && onPhone && (
           <div data-pluses style={{position: 'absolute', left: 0, top: 0, width: width * scale, height: pageH * scale, zIndex: 40, pointerEvents: 'none'}}>
             {spots.map((sp) => (
-              <button key={sp.key} type="button" data-add-zone data-plus-spot={sp.kind} data-plus-open={asking && sp.at === asking.at ? '' : undefined} aria-label={sp.aria} onPointerDown={(e) => e.stopPropagation()} onClick={sp.go}
+              <button key={sp.key} type="button" data-add-zone data-plus-spot={sp.kind} data-plus-open={(asking && sp.at === asking.at) || (rowAsk && sp.key === `row${rowAsk.rowKey}`) ? '' : undefined} aria-label={sp.aria} onPointerDown={(e) => e.stopPropagation()} onClick={sp.go}
                 style={{position: 'absolute', left: Math.round(sp.cx - sp.w / 2), top: Math.round(sp.cy - sp.h / 2), width: sp.w, height: sp.h, margin: 0, padding: 0, border: sp.bar ? `2px dashed ${GRID_BLUE}` : 0, borderRadius: 0, background: sp.bar ? '#fff' : 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'auto', cursor: 'pointer', touchAction: 'manipulation'}}>
                 <span style={{display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff', width: sp.bar ? 24 : 32, height: sp.bar ? 24 : sp.key.startsWith('row') ? 28 : 20}}><Plus /></span>
               </button>

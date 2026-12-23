@@ -142,13 +142,25 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('the strips show a plus, not words, and keep their label', (await page.locator('[data-add-to-row="r1:end"]').innerText()).trim() === '' && (await page.locator('[data-add-to-row="r1:end"] [data-plus]').count()) === 1 && (await page.locator('[data-add-to-row="r1:end"]').getAttribute('aria-label')) === 'Add to the row' && await page.locator('[data-add-to-row="r1:end"] [data-plus]').evaluate((e) => { const b = e.getBoundingClientRect(); return b.width === 16 && b.height === 16 && [...e.children].every((c) => getComputedStyle(c).backgroundColor === 'rgb(0, 40, 133)') }))
   const before = await tx()
   await page.locator('[data-add-to-row="r1:end"]').click(); await settle()
+  check('the plus beside a row asks picture or words, and nothing is written yet', (await labels('[data-chooser]')) === 'Image,Text' && (await tx()) === before)
+  await page.locator('[data-choose="text"]').click(); await settle()
+  { const it = (await draft()).sections.find((s) => s._key === 'r1').items; check('Text beside a picture: words in the row, one patch, the cursor in them', it.length === 3 && it[2]._type === 'mediaTextItem' && (await tx()) === before + 1 && (await page.locator('[data-typing]').count()) === 1, JSON.stringify(it[2])) }
+  await page.keyboard.type('Beside'); await page.keyboard.press('Escape'); await settle()
+  check('and they are the row\'s own words', JSON.stringify((await draft()).sections.find((s) => s._key === 'r1').items[2].body).includes('Beside'))
+  await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle(150)
+  check('Undo takes the words, then the piece, back', (await draft()).sections.find((s) => s._key === 'r1').items.length === 2)
+  const pre = await tx()
+  await page.locator('[data-add-to-row="r1:end"]').click(); await settle()
+  await page.locator('[data-choose="image"]').click(); await settle()
+  check('Image beside a picture shows the pictures at once', (await page.locator('[data-pictures]').count()) === 1)
+  await page.locator('[data-pictures-close]').click(); await settle()
   const d = await draft()
-  check('Add to the row: an item, one patch', (await tx()) === before + 1 && d.sections.find((s) => s._key === 'r1').items.length === 3)
+  check('Add to the row: an item, one patch', (await tx()) === pre + 1 && d.sections.find((s) => s._key === 'r1').items.length === 3)
   check('an empty slot shows Image (the new one and the row placed earlier)', (await page.locator('[data-slot-image]').count()) === 2)
   await page.locator('[data-slot-image]').last().click()
   await page.setInputFiles('[data-file]', {name: 'new.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('xx')}); await settle(120)
   const d2 = await draft()
-  check('a picture chosen for the slot is uploaded and set, one patch', (await tx()) === before + 2 && d2.sections.find((s) => s._key === 'r1').items[2].image.asset._ref === 'image-new123-800x1000-jpg' && (await page.evaluate(() => window.__uploads.length)) === 1)
+  check('a picture chosen for the slot is uploaded and set, one patch', (await tx()) === pre + 2 && d2.sections.find((s) => s._key === 'r1').items[2].image.asset._ref === 'image-new123-800x1000-jpg' && (await page.evaluate(() => window.__uploads.length)) === 1)
 }
 /* pick: Edge to edge and Panel */
 {
@@ -797,10 +809,11 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-deal="0"]').click(); await settle(300)
   check('a click on another deal puts it on the page, one patch', (await pdr()).layoutSpec !== spec1 && (await tx()) === t0 + 4)
   const stripWas = await page.locator('[data-deal]').count()
-  const pinsWere = JSON.stringify(JSON.parse((await pdr()).layoutSpec).pins)
+  const byKey = (pins) => JSON.stringify(Object.entries(pins).sort()) // which piece is in which box; the order they are written in says nothing
+  const pinsWere = byKey(JSON.parse((await pdr()).layoutSpec).pins)
   await page.locator('[data-grid-choice="tufte"]').click(); await settle(400)
   check('a new grid adds no thumbnail, and the lit one is the one on the page', (await page.locator('[data-deal]').count()) === stripWas && (await page.locator('[data-deal][data-deal-current]').count()) === 1)
-  check('with a layout, a new grid keeps the arrangement on its own columns, one patch', JSON.parse((await pdr()).layoutSpec).latticeId === 'tufte' && JSON.stringify(JSON.parse((await pdr()).layoutSpec).pins) === pinsWere && (await tx()) === t0 + 5)
+  check('with a layout, a new grid keeps the arrangement on its own columns, one patch', JSON.parse((await pdr()).layoutSpec).latticeId === 'tufte' && byKey(JSON.parse((await pdr()).layoutSpec).pins) === pinsWere && (await tx()) === t0 + 5, JSON.stringify([JSON.parse((await pdr()).layoutSpec).latticeId, pinsWere, JSON.parse((await pdr()).layoutSpec).pins, (await tx()) - t0]))
   await page.locator('[data-grid-choice="six"]').click(); await settle(400)
   /* the saved layout reads back and holds nothing private */
   await build({stdin: {contents: `export {parseLayout, assertNoAssetRefs} from '${root}/src/lib/layout/spec.ts'`, resolveDir: root, loader: 'ts'}, outfile: path.join(outdir, 'spec.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
@@ -952,7 +965,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     await pEl.click(); await settle(100)
     check('post: one click on words puts the cursor there, in the same filled box', (await typing()) === 1 && (await tcell.evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(223, 231, 250)' && Math.abs((await box(tcell)).height - cw.height) < 1, JSON.stringify([cw, await box(tcell)]))
     check('post: nothing white over the edges of the box', await tcell.evaluate((e) => [...e.querySelectorAll('[data-handle]')].filter((h) => h.dataset.handle.length > 2).every((h) => getComputedStyle(h).backgroundColor === 'rgba(0, 0, 0, 0)')))
-    check('post: Bold, Italic, Link and Remove, as on a page', (await labels('[data-bar]')) === 'Bold,Italic,Link,Remove', await labels('[data-bar]'))
+    check('post: Bold, Italic, Link and Remove, as on a page', (await labels('[data-bar]')) === 'Bold,Italic,Link,Add here,Remove', await labels('[data-bar]'))
     { const bb = await box(page.locator('[data-bar]')); const cb = await box(tcell); check('typing in a post: the bar sits above the box, not over its first line', bb.y + bb.height <= cb.y + 1, `${bb.y + bb.height} vs ${cb.y}`) }
     await page.keyboard.press(END); await page.keyboard.type(' TYPED'); await settle(50)
     check('nothing is written while typing', (await tx()) === tt)
@@ -965,7 +978,21 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
       await page.locator('[data-link-to]').fill('https://example.com'); await page.locator('[data-link-done]').click(); await settle(100); await page.mouse.click(10, 500); await settle(200)
       const b = (await pdr()).body.find((x) => x._key === key)
       check('post: the link is typed in the bar, one patch', (await tx()) === t0 + 1 && b.markDefs?.at(-1)?.href === 'https://example.com', JSON.stringify(b))
+      { await pEl.click(); await settle(100); await page.keyboard.press(END); await page.evaluate(() => { const a = [...document.querySelectorAll('[data-typing] a[data-link]')].at(-1), r = document.createRange(); r.selectNodeContents(a); r.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(r) }); await page.locator('[data-bar] [data-link]').click(); await settle(80)
+        const words0 = await page.locator('[data-typing]').innerText()
+        check('post: beside the link field there is no bin for the words, one for the link', (await page.locator('[data-bar-remove]:visible').count()) === 0 && (await page.locator('[data-link-remove]').count()) === 1)
+        await page.locator('[data-link-remove]').click(); await settle(100)
+        check('post: it takes the link away and leaves the words', (await page.locator('[data-typing] a').count()) === 0 && (await page.locator('[data-typing]').innerText()) === words0)
+        await page.keyboard.press('Escape'); await settle(150); await page.locator('[data-undo]').click(); await settle(150) }
       await page.locator('[data-undo]').click(); await settle(150) }
+    await page.mouse.click(10, 500); await settle(100)
+    /* the plus of the words, in a post with a layout: the words are cut there, every other box keeps its columns */
+    { const was = await pdr(), t0 = await tx(); await pEl.click(); await settle(100); await page.locator('[data-bar] [data-add-here]').click(); await settle(150); await page.locator('[data-choose="image"]').click(); await settle(250)
+      const now = await pdr(), i = now.body.findIndex((b) => b._key === key), pic = now.body[i + 1], cols = (d) => Object.fromEntries(Object.entries(S.parseLayout(d.layoutSpec).pins ?? {}).map(([k, id]) => { const b = S.parseLayout(d.layoutSpec).boxes.find((x) => x.id === id); return [k, b && `${b.x},${b.w}`] })), a = cols(was), z = cols(now)
+      check('post: a picture from the plus of the words stands behind that paragraph and has a box, one patch', pic?._type === 'mediaRowSection' && !!z[pic._key] && now.body.length === was.body.length + 1 && (await tx()) === t0 + 1, JSON.stringify([i, pic]))
+      check('post: and every other box keeps its columns', Object.keys(a).filter((k) => a[k]).every((k) => a[k] === z[k]), JSON.stringify([a, z]))
+      await page.locator('[data-pictures-close]').click(); await page.locator('[data-undo]').click(); await settle(200)
+      check('post: Undo puts the post back as it was', JSON.stringify((await pdr()).body) === JSON.stringify(was.body) && (await pdr()).layoutSpec === was.layoutSpec) }
     await page.mouse.click(10, 500); await settle(100)
     /* moved by its edge while it is typed in; what was typed is kept, and so is what was typed before clicking another box */
     await pEl.click(); await settle(100); await page.keyboard.press(END); await page.keyboard.type(' KEPT')
@@ -1302,6 +1329,15 @@ for (const size of SIZES) {
   await p.keyboard.type('First words')
   check(`${name}: a new post's first text has its typeface`, /Gothic A1/.test(await p.locator('[data-typing]').evaluate((e) => getComputedStyle(e).fontFamily)))
   check(`${name}: and bold, italic and link at once`, await p.locator('[data-bold]:visible, [aria-label="Bold"]:visible').count() === 1 && await p.locator('[aria-label*="ink"]:visible').count() >= 1)
+  /* the plus of the words: a picture behind the paragraph the cursor is in, and the words typed are kept */
+  const inBody = async () => ((await t.newDraft([]))?.body ?? []).map((b) => (b._type === 'block' ? b.children.map((c) => c.text).join('') : b._type)).join('|')
+  await p.keyboard.press('Enter'); await p.keyboard.type('Second words'); await p.keyboard.press('ArrowUp'); await t.wait()
+  await t.tap('[data-add-here]:visible'); await t.wait(200)
+  check(`${name}: the plus of the words offers what is not words`, (await p.locator('[data-chooser] button').allInnerTexts()).map((x) => x.trim()).join() === 'Image,Button,Embed' && (await inBody()) === 'First words|Second words', await inBody())
+  await t.tap('[data-chooser] [data-choose="image"]'); await t.wait(200)
+  check(`${name}: a picture goes between the two paragraphs, and the pictures show at once`, (await inBody()) === 'First words|mediaRowSection|Second words' && (await p.locator('[data-pictures]').count()) === 1, await inBody())
+  await t.tap('[data-pictures-close]'); await t.tap('[data-undo]:visible'); await t.wait(200)
+  check(`${name}: Undo takes the picture back and leaves the words`, (await inBody()) === 'First words|Second words', await inBody())
   await t.ctx.close()
 }
 /* a double press: its second half does nothing to what has taken the button's place */
@@ -1807,6 +1843,8 @@ for (const size of SIZES) {
   const countsBefore = await phone.evaluate(() => window.__docs['drafts.cs1'].sections.map((x) => (x.items ?? []).length).join())
   await phone.locator('[data-plus-spot="row"]').first().scrollIntoViewIfNeeded()
   await phone.locator('[data-plus-spot="row"]').first().tap(); await psettle(150)
+  check('phone: the plus beside a row asks picture or words', (await labels('[data-chooser] button')) === 'Image,Text')
+  await phone.locator('[data-choose="image"]').tap(); await psettle(150); await phone.locator('[data-pictures-close]').tap(); await psettle(100)
   const countsAfter = await phone.evaluate(() => window.__docs['drafts.cs1'].sections.map((x) => (x.items ?? []).length).join())
   check('phone: Add to the row puts one more in a row with room, one patch', countsAfter !== countsBefore && (await ptx()) === before + 2, `${countsBefore} -> ${countsAfter}`)
 

@@ -63,7 +63,7 @@ function linkHere(s: Selection | null): HTMLElement | undefined {
 
 /** Bold, Italic and Link, while words are typed. Pressed without taking the cursor out of the words. Link: the words chosen, or
     the one the cursor is in, and where they go, typed in the bar; empty takes the link away. */
-export function WordTools() {
+export function WordTools({onAdd}: {/** a plus: something between these paragraphs */ onAdd?: () => void}) {
   const [link, setLink] = useState<{key: string; fresh: boolean; href: string} | null>(null)
   const [bad, setBad] = useState(false)
   const field = useRef<HTMLInputElement>(null)
@@ -107,6 +107,9 @@ export function WordTools() {
         onBlur={(e) => { if (!(e.relatedTarget as HTMLElement | null)?.closest?.('[data-typing], [data-link-box]')) close(e.currentTarget.value, false) }}
         style={{flex: '1 1 260px', minWidth: 0, width: 260, height: FINGER, boxSizing: 'border-box', padding: '0 12px', border: 0, borderRadius: 0, outline: 'none', background: '#fff', color: bad ? ALERT : INK, font: '400 16px/20px "Gothic A1", sans-serif'}} />
       {bad && <span role="alert" style={{position: 'absolute', left: 0, bottom: '100%', marginBottom: 4, padding: '4px 12px', background: '#fff', boxShadow: `0 0 0 1px ${NAVY}`, color: ALERT, font: '700 13px/18px "Inter Tight", sans-serif', whiteSpace: 'nowrap'}}>Paste a full address, or start with /</span>}
+      {!link.fresh && <span onMouseDown={(e) => e.preventDefault()}><IconButton icon="remove" label="Remove the link" onPress={() => close('', true)} data-link-remove="" /></span>}
+      {/* what else the piece's buttons do waits: its bin beside this field took the words, not the link */}
+      <style>{'[data-link-box] ~ *{display:none!important}'}</style>
       <span onMouseDown={(e) => e.preventDefault()}><IconButton icon="check" label="Done" onPress={() => close(field.current?.value ?? '', true)} data-link-done="" /></span>
     </span>
   )
@@ -115,6 +118,7 @@ export function WordTools() {
       <IconButton icon="bold" label="Bold" onPress={() => document.execCommand('bold')} data-bold="" />
       <IconButton icon="italic" label="Italic" onPress={() => document.execCommand('italic')} data-italic="" />
       <IconButton icon="link" label="Link" onPress={open} data-link="" />
+      {onAdd && <IconButton icon="plus" label="Add here" onPress={onAdd} data-add-here="" />}
     </span>
   )
 }

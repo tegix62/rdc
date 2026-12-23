@@ -86,7 +86,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
                 <Flex gap={2} align="baseline">
                   <Box flex={tight ? undefined : 'none'}><Text size={1} weight="medium">{BLOCK_NAME[b.type]}</Text></Box>
                   {/* a block whose editor is on show under the row already says what it holds there */}
-                  {summary && !inline?.(b) && <Box flex={1} style={{minWidth: 0, overflowWrap: 'anywhere'}} data-summary><Text size={1}>{summary}</Text></Box>}
+                  {summary && !inline?.(b) && <Box flex={1} style={{minWidth: 0}} data-summary><Text size={1} textOverflow="ellipsis">{summary}</Text></Box>}
                   {empty && <Box flex={tight ? undefined : 'none'}><Text size={1}>{COPY.blocks.emptyNotShown}</Text></Box>}
                 </Flex>
               </Box>

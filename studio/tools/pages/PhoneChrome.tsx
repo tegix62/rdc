@@ -3,6 +3,7 @@
   canvas puts them in `slotRef`), or Shuffle and the grids in Computer view; with nothing picked in Phone view there is
   none, and the page has the room. Nothing scrolls sideways; every button is at least 44px.
 */
+import {eatSecondPress} from '../secondPress'
 import {useEffect, useRef, useState} from 'react'
 import type {CSSProperties, ReactNode, RefObject} from 'react'
 import {Icon} from '../icons'
@@ -20,7 +21,7 @@ export function PanelChoice({value, onSet}: {value: string; onSet: (v: 'none' | 
 
 /* The press leaves the cursor where it is: a typing that ended on the press would redraw the bar and move the button from
    under it. What is typed goes in first, so Undo gives it back with the rest. */
-export const RemoveButton = ({onPress}: {onPress: () => void}) => <span style={{marginLeft: 'auto'}} onMouseDown={(e) => e.preventDefault()}><IconButton icon="remove" label="Remove" onPress={() => { (document.activeElement as HTMLElement | null)?.blur?.(); onPress() }} data-bar-remove="" /></span>
+export const RemoveButton = ({onPress}: {onPress: () => void}) => <span style={{marginLeft: 'auto'}} onMouseDown={(e) => e.preventDefault()}><IconButton icon="remove" label="Remove" onPress={() => { eatSecondPress(); (document.activeElement as HTMLElement | null)?.blur?.(); onPress() }} data-bar-remove="" /></span>
 /* while words are typed: puts the keyboard away */
 export const KeyboardDown = () => <IconButton icon="chevron-down" label="Close the keyboard" onPress={() => (document.activeElement as HTMLElement | null)?.blur?.()} data-keyboard-down="" />
 

@@ -362,6 +362,11 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const [lift, setLift] = useState<{index: number; dx: number; dy: number; at: string; scale: number; line: number | null} | null>(null) // Phone: the piece under the finger, and where it would land
   const docId = String(doc._id ?? '').replace(/^drafts\./, '')
   useEffect(() => { setPicked([]); setDeals([]); setAsked(null) }, [docId])
+  /* the box that is typed in is the picked one, however the typing began (a new text's does by itself) */
+  useEffect(() => {
+    const at = editing === null || picked.length ? undefined : model?.cells.find((c) => c.piece.items.some((i) => i?._key === editing))
+    if (at) setPicked([at.index])
+  }, [editing, model])
   const fingers = useMemo(coarse, [])
   const justDragged = useRef(false) // a drag just ended: the tap it ends with is not a pick
   const lastTap = useRef<{index: number; t: number} | null>(null)
@@ -435,7 +440,6 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     onLaid?.()
   }
   ctlRef.current = {shuffle, regrid}
-  useEffect(() => { onState({hasContent, picked: picked.length}) }, [hasContent, picked.length])
 
   /* Delete or Backspace: every picked box goes, and what it held goes from the post, in one change (from the last, so the
      others keep their places). Off the layout alone, it would be back with the next Shuffle. */
@@ -746,7 +750,11 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   }
 
   /* what a pick can do: in the tools row on a phone, on the box on a computer */
-  const actions = !(picked.length && !quiet && !out) ? null : (
+  /* a text with no words yet is no piece of the post, so nothing can be picked: it still has what words can have */
+  const newWords = editing !== null && !picked.length && !!model?.rest.some((p) => p.items.some((i) => i?._key === editing))
+  const picks = newWords ? 1 : picked.length // a phone shows the tools of a pick for it
+  useEffect(() => { onState({hasContent, picked: picks}) }, [hasContent, picks])
+  const actions = newWords && !quiet && !out ? <><WordTools />{phone && !beside && <KeyboardDown />}</> : !(picked.length && !quiet && !out) ? null : (
     <>
       {picked.length === 1 && pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings phone={!!phone} item={pickedVideo} onSet={setVideo} onPoster={() => { askPicture(true) }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
       {picked.length === 1 && pickedIsText && typeof pickedFirst?._key === 'string' && (editing
@@ -839,11 +847,11 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                 </div>
               )}
               {(saved || !spec) && !out && (
-                <div data-add-zone onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { const r = e.currentTarget.closest('[data-page-wrap]')!.getBoundingClientRect(); setPicked([]); setChooser({x: r.width / 2, y: Math.round(e.currentTarget.getBoundingClientRect().bottom - r.top) + 4}) }} style={{marginTop: 16, height: 48, border: `2px dashed #8fa5e6`, color: NAVY, font: '700 13px "Inter Tight", sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: '#fff'}} aria-label="Place here"><Plus /></div>
+                <div data-add-zone onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { const r = e.currentTarget.closest('[data-page-wrap]')!.getBoundingClientRect(); setPicked([]); setChooser({x: r.width / 2, y: Math.round(e.currentTarget.getBoundingClientRect().bottom - r.top) + 4}) }} style={{margin: phone === 'phone' ? '16px 16px 0' : '16px 0 0', height: 48, border: `2px dashed #8fa5e6`, color: NAVY, font: '700 13px "Inter Tight", sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: '#fff'}} aria-label="Place here"><Plus /></div>
               )}
               {model && model.rest.length > 0 && (
-                <div data-rest style={{marginTop: 24, borderTop: `1px solid ${INK}`, paddingTop: 12, fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`}}>
-                  {model.rest.map((p, i) => <div key={i} data-piece onClick={(e) => typeAt(e, p)}><Content piece={p} opening={false} src={src} inline /></div>)}
+                <div data-rest style={{marginTop: 24, borderTop: newWords ? undefined : `1px solid ${INK}`, padding: phone === 'phone' ? '12px 16px 0' : '12px 0 0', color: INK, fontFamily: BODY_FACE, fontSize: phone === 'phone' ? 16 : `calc(${LAYOUT_TEXT_PX}px * var(--s))`}}>
+                  {model.rest.map((p, i) => <div key={i} data-piece onClick={(e) => typeAt(e, p)} style={{position: 'relative', background: '#fff'}}>{newWords && !phone && p.items.some((x) => x?._key === editing) && <OnPiece x={0} place={{bottom: 'calc(100% + 4px)'}} room="[data-page]">{actions}</OnPiece>}<Content piece={p} opening={false} src={src} inline /></div>)}
                 </div>
               )}
             </div>

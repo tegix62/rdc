@@ -7,6 +7,7 @@
   bands; 2 the pieces; 6 the pick outline; 20 the Add to the row strips; 55 a drop outline; 60 a piece being dragged;
   70 the chooser and the bar. How a drag feels is in feel.ts. Nothing here writes: every change goes out through `api`.
 */
+import {FAINT} from '../buttonStyle'
 import {useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
 import type {CSSProperties, ReactNode} from 'react'
@@ -524,8 +525,10 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       const paras = paragraphs(body)
       const typesBody = typingIn(r, it) && editing!.para !== HEADING
       const inRow = r.kind === 'pictures'
+      /* white on white: an empty text shows where it is while it is not being typed */
+      const noWords = live && !typingIn(r, it) && !(r.kind === 'text' && sec.heading) && !paras.some((p) => p.text.trim())
       return (
-        <div style={{width: '100%', ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: '400 16px/24px "Gothic A1", sans-serif', boxSizing: 'border-box', paddingTop: inRow && !phoneView ? ROW_TEXT_TOP : undefined, paddingRight: inRow && !phoneView ? Math.max(0, it.w - TEXT_MAX) : undefined}}>
+        <div data-no-words={noWords || undefined} style={{width: '100%', ...(noWords ? {outline: `2px dashed ${FAINT}`, outlineOffset: -2} : {}), ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: '400 16px/24px "Gothic A1", sans-serif', boxSizing: 'border-box', paddingTop: inRow && !phoneView ? ROW_TEXT_TOP : undefined, paddingRight: inRow && !phoneView ? Math.max(0, it.w - TEXT_MAX) : undefined}}>
           <div data-words-lines>
           {r.kind === 'text' && sec.heading && sec === sections[0] ? <div data-title-area={live && onTitle ? '' : undefined} style={{font: HEAD_FONT, color: NAVY, cursor: live && onTitle ? 'pointer' : undefined}}>{sec.heading}</div> : null}
           {[...(r.kind === 'text' && sec.heading && sec !== sections[0] ? [{key: HEADING, text: String(sec.heading), plain: true} as Para] : []), ...(typesBody ? [] : paras)].map((p, i, all) => {

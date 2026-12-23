@@ -388,6 +388,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('the four grids and Free have five different pictures', new Set(await page.locator('[data-grid-choice] svg, [data-free] svg').evaluateAll((els) => els.map((e) => e.innerHTML))).size === 5)
   { const size = page.viewportSize(); await page.setViewportSize({width: 1024, height: size.height}); await settle(150)
     check('a narrower window: no word in the bar is cut', await page.locator('[data-tool-bar] button').evaluateAll((els) => els.filter((e) => !e.querySelector('[data-name-words]') && e.scrollWidth > e.clientWidth + 1).map((e) => e.innerText).join()) === '')
+    for (const w of [900, 820, 720]) { await page.setViewportSize({width: w, height: size.height}); await settle(150)
+      check(`a window ${w} wide: everything in the bar is on the screen, each grid with its name for a reader`, await page.locator('[data-tool-bar]').evaluate((b) => [...b.querySelectorAll('button')].every((e) => e.getBoundingClientRect().right <= innerWidth) && [...b.querySelectorAll('[data-grid-choice]')].every((e) => (e.getAttribute('aria-label') ?? '').length > 2))) }
     await page.setViewportSize(size); await settle(150) }
   check('the lit grid has the chosen look, and no box', await page.locator('[data-grid-choice][aria-pressed="true"]').evaluate((e) => { const c = getComputedStyle(e); return c.boxShadow === 'rgb(0, 40, 133) 0px -3px 0px 0px inset' && c.fontWeight === '700' && c.borderTopStyle === 'none' }))
   await page.locator('[data-grid-choice="gerstner"]').click(); await settle()
@@ -1283,6 +1285,31 @@ const someDocs = () => ({
   paint: {_id: 'paint', _type: 'page', title: 'MS Paint', slug: {current: 'ms-paint'}},
   bp1: {_id: 'bp1', _type: 'blogPost', title: 'Old Post', slug: {current: 'old-post'}, publishedAt: '2024-01-01T00:00:00Z', body: postBody},
 })
+
+/* the first text of a new post: the post's typeface, and what words can have, from the first letter */
+for (const size of SIZES) {
+  const t = await mount(size, someDocs()), {p, name} = t
+  await t.plus('blogPost')
+  if (await t.settingsOpen()) { await t.settings().getByRole('button', {name: 'Close', exact: true}).click(); await t.wait(300) }
+  await t.tap('[data-add-zone]'); await t.tap('[data-chooser] [data-choose="text"]'); await t.wait(200)
+  await p.keyboard.type('First words')
+  check(`${name}: a new post's first text has its typeface`, /Gothic A1/.test(await p.locator('[data-typing]').evaluate((e) => getComputedStyle(e).fontFamily)))
+  check(`${name}: and bold, italic and link at once`, await p.locator('[data-bold]:visible, [aria-label="Bold"]:visible').count() === 1 && await p.locator('[aria-label*="ink"]:visible').count() >= 1)
+  await t.ctx.close()
+}
+/* a double press: its second half does nothing to what has taken the button's place */
+{
+  const t = await mount(SIZES.find((x) => !x.hasTouch), someDocs()), {p} = t
+  await t.openPage('pg1')
+  { const b = await p.locator('[data-place-here]').boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2) } await t.wait(200)
+  const b = await p.locator('[data-chooser] [data-choose="text"]').boundingBox()
+  await p.mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2, {delay: 20}); await p.waitForTimeout(500)
+  await p.keyboard.type('Kept')
+  check('Text pressed twice: one text, with the cursor in it', (await p.locator('[data-typing]').count()) === 1 && (await p.locator('[data-typing]').innerText()).trim() === 'Kept')
+  await p.keyboard.press('Control+a'); await p.keyboard.press('Backspace'); await p.keyboard.press('Escape'); await t.wait(200)
+  check('an empty text shows where it is', (await p.locator('[data-no-words]').count()) === 1)
+  await t.ctx.close()
+}
 
 /* Page settings lie over the page on a computer */
 for (const size of SIZES.filter((x) => !x.hasTouch)) {

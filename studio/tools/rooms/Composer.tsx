@@ -43,7 +43,7 @@ import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
 import {RButton} from '../button'
-import {FONT} from '../look'
+import {COLOR, FONT} from '../look'
 import {Preview, type HandEdit} from './Preview'
 import type {WordsAt} from './previewWords'
 import {HandEditor, blockLabel} from './HandEditor'
@@ -288,7 +288,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const setBlock = (id: string, patch: Partial<BlockSpec>) => setBlocks(blocks.map((b) => (b.id === id ? {...b, ...patch} : b)))
   const published = upd.status === 'published'
   const phase = full.phases.find((p) => p.id === upd.phase_id)
-  const info = (b: BlockSpec) => ({summary: summary(b, me, ctx.room), empty: isEmpty(b, me, ctx.room)})
+  const info = (b: BlockSpec) => ({summary: summary(b, me, ctx.room), empty: isEmpty(b, me, ctx.room) && !(b.type === 'words' && typedNow?.at === 'words' && typedNow.value.trim())})
 
   const addBlock = (type: BlockType): string => {
     // a block already in the order but with nothing to show is brought into the list, not added twice
@@ -601,7 +601,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       <Box data-form style={narrow
         // one column: the Rooms pane scrolls, so Send sticks to its edge
         ? {display: 'flex', width: '100%', flex: 'none', flexDirection: 'column', scrollPaddingBottom: 90}
-        : {display: wide ? 'none' : 'flex', width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px)', scrollPaddingBottom: 90}}>
+        : {display: wide ? 'none' : 'flex', width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px - var(--manage, 0px))', scrollPaddingBottom: 90}}>
         <Stack gap={4} padding={3} style={{flex: '1 0 auto'}}>
           <Flex align="center" gap={2} wrap="wrap">
             {onBack && <RButton small variant="quiet" onClick={onBack}>Back to room</RButton>}
@@ -662,7 +662,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             }} />
         )}
         {/* the footer: what sending does, always in view */}
-        {!narrow && <Flex data-send align="center" gap={3} padding={3} style={{position: 'sticky', bottom: 0, flex: 'none', zIndex: 3, background: published && dirty ? '#fff8e1' : '#fff', borderTop: '1px solid #1a1a1a'}}>
+        {!narrow && <Flex data-send align="center" gap={3} padding={3} style={{position: 'sticky', bottom: 0, flex: 'none', zIndex: 3, background: published && dirty ? COLOR.gray : '#fff', borderTop: '1px solid #1a1a1a'}}>
           <Box flex={1}>
             <Text size={1}>
               {published ? (dirty ? 'Sent. Your changes show only here until you send them.' : `Sent ${upd.date_label ?? ''}`.trim()) : 'A draft. The client can’t see it yet.'}

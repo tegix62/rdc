@@ -5,8 +5,10 @@
   For you, Files, More, Rearrange.
 */
 import {useEffect, useState, type ReactNode} from 'react'
-import {Box, Button, Flex, Stack, Text} from '@sanity/ui'
+import {Box, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
+import {RButton} from './ui/RButton'
+import {Icon} from '../icons'
 
 /** A form section. Folding ones open on a click of their one-line heading; the others always show. */
 export function Section({title, summary, fold, startOpen, children, attr}: {title: string; summary?: string; fold?: boolean; startOpen?: boolean; children: ReactNode; attr?: Record<string, string>}) {
@@ -20,7 +22,7 @@ export function Section({title, summary, fold, startOpen, children, attr}: {titl
             style={{all: 'unset', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'baseline'}}>
             <Text size={1} weight="semibold">{title}</Text>
             {summary && <Text size={1} muted>{summary}</Text>}
-            <Text size={1} muted>{open ? '▴' : '▾'}</Text>
+            <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} />
           </button>
         ) : (
           <Flex gap={2} align="baseline">
@@ -50,7 +52,7 @@ export function LoomField({url, onSet, onRemove, onFail}: {url: string | null; o
     return (
       <Flex gap={2} align="center">
         <Box flex={1} style={{minWidth: 0}}><Text size={1} textOverflow="ellipsis"><a href={url} target="_blank" rel="noreferrer">{url}</a></Text></Box>
-        <Button fontSize={1} padding={2} mode="bleed" tone="critical" text="Remove" onClick={onRemove} />
+        <RButton small variant="quiet" takesAway onClick={onRemove}>Remove</RButton>
       </Flex>
     )
   }

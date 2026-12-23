@@ -9,6 +9,9 @@ import {COLOR, FONT} from '../../look.ts'
 export type Variant = 'primary' | 'secondary' | 'quiet'
 export type BtnState = 'rest' | 'pressed' | 'focus' | 'disabled' | 'busy' | 'done' | 'confirm'
 
+/** what is chosen: light gray with a navy edge, so solid navy stays for the one main button */
+export const SELECTED: CSSProperties = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
+
 export function buttonStyle(variant: Variant, state: BtnState): CSSProperties {
   const base: CSSProperties = {
     all: 'unset',

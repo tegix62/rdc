@@ -4,7 +4,7 @@
   can be changed by dragging; once sent, the numbers the client has seen stay.
 */
 import {useEffect, useRef, useState} from 'react'
-import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
 import type {Env} from './Composer'
 import {uploadQueue, type UploadKind} from './upload'
 import {UploadPanel} from './UploadPanel'
@@ -15,6 +15,7 @@ import {SketchSelectBar} from './SketchSelectBar'
 import {moveTo, parseNumbers, reverseSelected} from './rangeOps'
 import {RButton} from './ui/RButton'
 import {useNarrow} from './narrow'
+import {Icon} from '../icons'
 
 type Item = {id: number; number: number; kind: string; caption: string | null; originalSaved?: boolean}
 
@@ -133,6 +134,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
   env: Env; roomId: number; phaseId: number; updateId: number; sent: boolean; items: Item[]; disclaimer: string
   onChanged: () => Promise<unknown>; /** after new sketches went up: the page must show them */ onAdded?: () => Promise<unknown>; confirmLive: () => Promise<boolean>
 }) {
+  const narrow = useNarrow()
   const [dragging, setDragging] = useState<number | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [picked, setPicked] = useState<Set<number>>(new Set())
@@ -204,7 +206,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
           <div><RButton data-select-toggle aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setFound(null); if (selecting) setPicked(new Set()) }} style={{minHeight: 44}}>{selecting ? COPY.sketchTools.done : COPY.sketchTools.select}</RButton></div>
           {selecting && <SketchSelectBar count={pickedIds().length} sent={sent} onSelectText={selectText} onSelectAll={() => setPicked(new Set(order))} onClear={() => setPicked(new Set())}
             onMove={(to) => reorderTo(moveTo(order, pickedIds(), to))} onReverse={() => reorderTo(reverseSelected(order, pickedIds()))} onRemove={removeSelected} onJump={jumpTo} />}
-          <div data-sketch-grid style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(64px, 1fr))', gap: 6}}>
+          <div data-sketch-grid style={{display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${narrow ? 96 : 64}px, 1fr))`, gap: 6}}>
             {list.map((i) => (
               <div key={i.id} data-sketch data-number={i.number} draggable={!sent && !selecting} title={sent ? `Sketch ${i.number}` : `Sketch ${i.number}: drag to reorder`} {...(picked.has(i.id) ? {'data-selected': ''} : {})} {...(found === i.number ? {'data-found': ''} : {})}
                 onClick={selecting ? () => setPicked((p) => { const n = new Set(p); if (n.has(i.id)) n.delete(i.id); else n.add(i.id); return n }) : undefined}
@@ -215,7 +217,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
                 {i.originalSaved === false && <span data-original-waiting style={{position: 'absolute', left: 0, top: 0, right: 0, background: '#fff', color: '#1a1a1a', border: '1px solid #1a1a1a', fontFamily: "'Inter Tight', system-ui, sans-serif", fontWeight: 600, fontSize: 11, lineHeight: 1.2, padding: '2px 4px'}}>{COPY.upload.waitingTag}</span>}
                 <Flex align="center" style={{position: 'absolute', left: 0, right: 0, bottom: 0, background: '#fff'}}>
                   <Box flex={1} paddingX={1}><Text size={0} weight="semibold">{i.number}</Text></Box>
-                  <Button fontSize={1} padding={2} mode="bleed" text="×" aria-label={`Remove sketch ${i.number}`} onClick={(e) => { e.stopPropagation(); remove(i) }} />
+                  <RButton small variant="quiet" aria-label={`Remove sketch ${i.number}`} onClick={(e) => { e.stopPropagation(); remove(i) }}><Icon name="close" size={16} /></RButton>
                 </Flex>
               </div>
             ))}

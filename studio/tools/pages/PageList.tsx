@@ -5,10 +5,9 @@
 */
 import {useEffect, useState} from 'react'
 import {useClient} from 'sanity'
-import {PAPER} from '../ui'
 import {Plus} from './Plus'
 import type {NewType} from './newPage'
-import {INK, NAVY} from '../look'
+import {COLOR, INK, NAVY} from '../look'
 
 export type PageEntry = {id: string; type: NewType; title: string; form?: boolean}
 export type PageGroups = {home: PageEntry[]; work: PageEntry[]; pages: PageEntry[]; blog: PageEntry[]}
@@ -70,13 +69,13 @@ export function PageList({openId, onOpen, onNew, width = 280}: {openId: string |
     const on = e.id === openId
     return (
       <button key={e.id} data-page-entry={e.id} aria-current={on} onClick={() => onOpen(e)}
-        style={{display: 'block', width: '100%', minHeight: 40, height: 40, textAlign: 'left', padding: '0 16px', border: 0, borderRadius: 0, cursor: 'pointer', background: on ? NAVY : PAPER, color: on ? '#fff' : INK, font: '400 15px/40px "Gothic A1", sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>
+        style={{display: 'block', width: '100%', minHeight: 40, height: 40, textAlign: 'left', padding: '0 16px', border: 0, borderRadius: 0, cursor: 'pointer', background: on ? NAVY : COLOR.white, color: on ? '#fff' : INK, font: '400 15px/40px "Gothic A1", sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>
         {e.title}
       </button>
     )
   }
   return (
-    <nav data-page-list style={{width, flex: 'none', background: PAPER, borderRight: `1px solid ${NAVY}`, overflowY: 'auto'}}>
+    <nav data-page-list style={{width, flex: 'none', background: COLOR.white, borderRight: `1px solid ${NAVY}`, overflowY: 'auto'}}>
       {g.home.map(item)}
       {heading('Work', 'caseStudy', 'New case study')}{g.work.map(item)}
       {heading('Pages', 'page', 'New page')}{g.pages.map(item)}

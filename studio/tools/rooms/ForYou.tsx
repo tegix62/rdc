@@ -4,8 +4,9 @@
   the room shows the question answered.
 */
 import {useState} from 'react'
-import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
+import {RButton} from './ui/RButton'
 
 export type Question = {id: number; body: string; answer?: 'yes' | 'no' | null; answered_by_person_id?: number | null}
 
@@ -29,7 +30,7 @@ export function ForYou({questions, sent, onAdd, onAnswer, onRemove}: {
           <RoomsTextInput fontSize={1} padding={2} aria-label="New question" placeholder="A yes / no question, e.g. Keep the half-moon inside the name?" value={text}
             onChange={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') add() }} />
         </Box>
-        <Button fontSize={1} padding={2} mode="ghost" text="Add question" disabled={!text.trim()} onClick={add} />
+        <RButton small disabled={!text.trim()} onClick={add}>Add question</RButton>
       </Flex>
       {questions.map((q) => (
         <Card key={q.id} data-question={q.id} padding={2} border>
@@ -39,14 +40,14 @@ export function ForYou({questions, sent, onAdd, onAnswer, onRemove}: {
               {q.answer ? (
                 <>
                   <Text size={1} weight="medium">Answered: {q.answer === 'yes' ? 'Yes' : 'No'}{q.answered_by_person_id ? ', in the room' : ', logged by you'}</Text>
-                  {!q.answered_by_person_id && <Button fontSize={1} padding={1} mode="bleed" text="Clear" onClick={() => onAnswer(q.id, null)} />}
+                  {!q.answered_by_person_id && <RButton small variant="quiet" onClick={() => onAnswer(q.id, null)}>Clear</RButton>}
                 </>
               ) : (
                 <>
                   <Text size={1} muted>Waiting.</Text>
-                  <Button fontSize={1} padding={1} mode="ghost" text="They answered: Yes" onClick={() => onAnswer(q.id, 'yes')} />
-                  <Button fontSize={1} padding={1} mode="ghost" text="They answered: No" onClick={() => onAnswer(q.id, 'no')} />
-                  {!sent && <Button fontSize={1} padding={1} mode="bleed" tone="critical" text="Remove" onClick={() => onRemove(q.id)} />}
+                  <RButton small onClick={() => onAnswer(q.id, 'yes')}>They answered: Yes</RButton>
+                  <RButton small onClick={() => onAnswer(q.id, 'no')}>They answered: No</RButton>
+                  {!sent && <RButton small variant="quiet" takesAway onClick={() => onRemove(q.id)}>Remove</RButton>}
                 </>
               )}
             </Flex>

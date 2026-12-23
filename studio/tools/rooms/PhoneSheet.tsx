@@ -4,13 +4,11 @@
 */
 import type {ReactNode} from 'react'
 import {Icon} from '../icons'
-import {R_CSS} from './ui/RButton'
 import {COLOR, FONT} from '../look'
 
 export function PhoneSheet({title, backLabel, onBack, children}: {title: string; backLabel: string; onBack: () => void; children: ReactNode}) {
   return (
     <div data-phone-sheet style={{display: 'flex', flexDirection: 'column', background: COLOR.white}}>
-      <style>{R_CSS}</style>
       <div style={{display: 'flex', alignItems: 'center', minHeight: 56, padding: '0 12px'}}>
         <button type="button" data-sheet-back data-rfocus onClick={onBack}
           style={{all: 'unset', boxSizing: 'border-box', width: 96, minHeight: 44, display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: FONT.head, fontSize: 16, fontWeight: 500, color: COLOR.ink}}>

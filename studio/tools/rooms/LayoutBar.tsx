@@ -7,12 +7,12 @@ import type {ReactNode} from 'react'
 import {COPY} from './ui/copy'
 import {useState} from 'react'
 import {Icon} from '../icons'
-import {RButton, R_CSS} from './ui/RButton'
+import {RButton} from './ui/RButton'
+import {SELECTED} from './ui/states'
 import {COLOR, FONT} from '../look'
 import {SwatchPicture, type Swatch} from './LayoutSwatches'
 
 const L = COPY.layout
-const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
 type Choice = {value: string; text: string; swatch: Swatch}
 const GRIDS: Choice[] = [{value: 'six', text: L.gridSix, swatch: 'six'}, {value: 'rail', text: L.gridRail, swatch: 'rail'}, {value: 'gerstner', text: L.gridGerstner, swatch: 'gerstner'}, {value: 'room', text: L.gridRoom, swatch: 'room'}]
@@ -74,7 +74,6 @@ export function LayoutBar({phone, format, onFormat, lines, onLines, wide, onWide
   const formats = [['16:9', '16:9'], ['3:2', '3:2'], ['phone', 'Phone']]
   return (
     <div data-layout-bar data-phone-layout={!desktop ? '' : undefined} style={{width: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 10, padding: '8px 12px', background: COLOR.white, color: COLOR.ink, borderBottom: '1px solid ' + COLOR.ink}}>
-      <style>{R_CSS}</style>
       <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center'}}>
         {/* the format is one choice of three, joined; Lines and Wide pages are switches and sit apart */}
         <div role="group" aria-label="Format" style={{display: 'flex'}}>

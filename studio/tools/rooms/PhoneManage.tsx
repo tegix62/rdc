@@ -6,7 +6,6 @@
 import type {ReactNode} from 'react'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
-import {R_CSS} from './ui/RButton'
 import {COLOR, FONT} from '../look'
 
 type Screen = 'said' | 'people' | 'settings'
@@ -23,7 +22,6 @@ export function PhoneManage({noteCount, peopleCount, onOpen, onDone, closeRoom}:
   )
   return (
     <div data-phone-manage style={{display: 'flex', flexDirection: 'column', background: COLOR.white}}>
-      <style>{R_CSS}</style>
       <div style={{display: 'flex', alignItems: 'center', minHeight: 56, padding: '0 12px'}}>
         <div style={{width: 96}} />
         <div style={{flex: 1, textAlign: 'center', fontFamily: FONT.head, fontSize: 17, fontWeight: 600, color: COLOR.ink}}>{M.title}</div>

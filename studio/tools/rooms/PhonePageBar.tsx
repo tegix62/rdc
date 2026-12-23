@@ -6,6 +6,7 @@
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
 import {RButton} from './ui/RButton'
+import {SELECTED} from './ui/states'
 import {COLOR, FONT} from '../look'
 
 type Props = {
@@ -34,7 +35,6 @@ type Props = {
 }
 
 const L = COPY.layout
-const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 
 const IB = {width: 48, minHeight: 48, padding: 0} as const
 /** the plus is the way to add, so it carries the navy edge the rest do not */

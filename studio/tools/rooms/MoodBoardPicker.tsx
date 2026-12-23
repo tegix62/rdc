@@ -6,11 +6,14 @@
 */
 import {useState} from 'react'
 import {pictureLabel} from '../../../src/lib/rooms/numbers'
-import {Box, Button, Flex, Stack, Text} from '@sanity/ui'
+import {Box, Flex, Stack, Text} from '@sanity/ui'
 import type {Env} from './Composer'
 import {DropZone, Thumb} from './SketchDrop'
 import {Typed} from './BlockWording'
 import {COLOR} from '../look'
+import {RButton} from './ui/RButton'
+import {SELECTED} from './ui/states'
+import {Icon} from '../icons'
 
 export type Pick = {a?: number; i?: number; big?: true}
 type Piece = {key: string; label: string; path: string; title: string}
@@ -83,7 +86,7 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
     <Stack gap={3}>
       <Flex gap={2} align="flex-end">
         <Box flex={1}><Typed label="Are.na channel link" value={channel} onCommit={(v) => onChannel(v.trim())} /></Box>
-        <Button fontSize={1} padding={2} mode="ghost" text="Refresh from Are.na" disabled={!channel} onClick={onRefresh} />
+        <RButton small disabled={!channel} onClick={onRefresh}>Refresh from Are.na</RButton>
       </Flex>
       <DropZone env={env} roomId={roomId} phaseId={phaseId} kind="image" disclaimer="" accept="image/*" attr={{'data-board-drop': ''}}
         idle="Drop pictures for this update’s mood board, or click to choose. They go on the board as you drop them."
@@ -108,8 +111,8 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
                 <Flex align="center" gap={1} padding={1}>
                   <Text size={0} weight="semibold">{piece?.label ?? '?'}</Text>
                   <Box flex={1} />
-                  <Button data-unpick fontSize={0} padding={1} mode="bleed" text="×" aria-label={`Take ${piece?.label ?? 'this'} off the board`} onClick={() => toggle(k)} />
-                  <Button data-large fontSize={0} padding={1} mode={p.big ? 'default' : 'bleed'} text="Show large" aria-pressed={!!p.big} onClick={() => large(k)} />
+                  <RButton small variant="quiet" data-unpick aria-label={`Take ${piece?.label ?? 'this'} off the board`} onClick={() => toggle(k)}><Icon name="close" size={18} /></RButton>
+                  <RButton small data-large aria-pressed={!!p.big} style={p.big ? SELECTED : undefined} onClick={() => large(k)}>Show large</RButton>
                 </Flex>
               </div>
             )
@@ -121,7 +124,7 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
         <Flex gap={2} align="center" wrap="wrap">
           <Text size={1} weight="medium">To choose from{pool.length ? ` (${pool.length})` : ''}</Text>
           <Box flex={1} />
-          {pool.some((p) => p.key[0] === 'a' && !order.includes(p.key)) && <Button data-newest fontSize={1} padding={2} mode="ghost" text="Pick the newest 12" title="Puts the 12 newest Are.na pieces you haven’t picked on the board" onClick={() => newest(12)} />}
+          {pool.some((p) => p.key[0] === 'a' && !order.includes(p.key)) && <RButton small data-newest title="Puts the 12 newest Are.na pieces you haven’t picked on the board" onClick={() => newest(12)}>Pick the newest 12</RButton>}
         </Flex>
         {pool.length > 1 && <Text size={0} muted>Click to pick. Shift-click picks everything from your last click to this one.</Text>}
         {pool.length === 0 && <Text size={1} muted>{channel ? 'Nothing read from Are.na yet: Refresh, or drop pictures above.' : 'Paste an Are.na channel link, or drop pictures above.'}</Text>}
@@ -139,7 +142,7 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
             )
           })}
         </div>
-        {pool.length > shown && <Flex><Button data-more fontSize={1} padding={2} mode="ghost" text={`Show ${Math.min(PAGE, pool.length - shown)} more (${pool.length - shown} left)`} onClick={() => setShown(shown + PAGE)} /></Flex>}
+        {pool.length > shown && <Flex><RButton small data-more onClick={() => setShown(shown + PAGE)}>{`Show ${Math.min(PAGE, pool.length - shown)} more (${pool.length - shown} left)`}</RButton></Flex>}
       </Stack>
     </Stack>
   )

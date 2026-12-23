@@ -11,7 +11,7 @@ import type {Props} from './BlockList'
 import {ADDABLE, BLOCK_NAME, moveBlock as moveTo} from './blocksUi'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
-import {RButton, R_CSS} from './ui/RButton'
+import {RButton} from './ui/RButton'
 import {COLOR, FONT} from '../look'
 
 const ARMED_MS = 4000
@@ -46,7 +46,6 @@ export function PhoneBlockList({startOpen = null, blocks, open: wordingOpen, onO
 
   return (
     <div data-phone-blocks style={{display: 'flex', flexDirection: 'column', gap: 6}}>
-      <style>{R_CSS}</style>
       {blocks.map((b, i) => {
         if (hidden.has(b.id)) return null
         const {summary, empty} = info(b)

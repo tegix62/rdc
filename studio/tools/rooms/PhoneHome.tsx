@@ -4,7 +4,7 @@
 */
 import {groupRooms, type HomeRoom} from './homeGroups'
 import {COPY} from './ui/copy'
-import {RButton, R_CSS} from './ui/RButton'
+import {RButton} from './ui/RButton'
 import {COLOR, FONT} from '../look'
 import {dueText} from '../../../src/lib/rooms/cadence'
 
@@ -18,7 +18,6 @@ type Props = {
 export function PhoneHome({rooms, onOpen, onNew, onSettings}: Props) {
   return (
     <div data-phone-home style={{display: 'flex', flexDirection: 'column', padding: '24px 12px 24px', background: COLOR.white}}>
-      <style>{R_CSS}</style>
       <div style={{fontFamily: FONT.head, fontSize: 34, fontWeight: 700, lineHeight: '38px', letterSpacing: '-0.02em', color: COLOR.ink, marginBottom: 12}}>{COPY.common.rooms}</div>
       <RButton variant="primary" data-home-new style={{width: '100%', height: 52, fontSize: 16}} onClick={onNew}>{COPY.home.newRoom}</RButton>
       {rooms === null && <p style={{fontFamily: FONT.body, fontSize: 15, color: COLOR.ink}}>{COPY.common.loading}</p>}

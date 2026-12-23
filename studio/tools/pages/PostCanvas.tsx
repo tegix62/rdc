@@ -47,7 +47,6 @@ import {VideoSettings} from './VideoSettings'
 import {Clip, useClips} from './Clip'
 import {BlockFace, BlockFields, hasFields} from './BlockFace'
 import {setImage, setItemField} from '../../../src/lib/builder/edit'
-import {PAPER, label} from '../ui'
 import {DealsStrip} from './DealsStrip'
 import {cdnSrc, pageSize} from './PageCanvas'
 import {useDeleteKey} from './useDeleteKey'
@@ -60,7 +59,7 @@ import {TypeWords, WordTools, caretLine, drawnRuns} from './TypeWords'
 import {canType, isHead, putWords, runsOf} from '../../../src/lib/builder/words'
 import {LATTICE_OF, columnLines} from './gridLines'
 import {insertInPost, layoutForOrder, moveInPost, removeFromPost} from '../../../src/lib/layout/postOrder'
-import {NAVY} from '../look'
+import {COLOR, NAVY} from '../look'
 
 const GREY_FILL = '#f4f4f4'
 
@@ -800,7 +799,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                   </div>
                 )
               })()}
-              {!layout ? <div style={{...label, width: 'auto'}}>This layout could not be read.</div> : phone === 'phone' ? (
+              {!layout ? <div style={{font: '14px/20px "Gothic A1", sans-serif', color: INK}}>This layout could not be read.</div> : phone === 'phone' ? (
                 /* the boxes as a phone stacks them, in reading order, a column wide; a tap picks, or types in words */
                 <div data-phone-post style={{position: 'relative', display: 'grid', gap: 24, padding: '0 16px', fontSize: 16, color: INK, fontFamily: BODY_FACE}}>
                   {gridOn && <div data-columns aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>{columnLines(grid, area.w, area.w - 32).map((x) => <div key={x} style={{position: 'absolute', top: 0, bottom: 0, left: x, width: 1, background: '#8fa5e6'}} />)}</div>}
@@ -836,7 +835,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                       {/* while its words are typed in, a box moves by its edge, as on every page */}
                       {selected === c.index && !phone && editing !== null && allWords(c.piece.items) && <div data-pad style={{position: 'absolute', inset: -12, zIndex: -1, cursor: 'grab'}} />}
                       {selected === c.index && !phone && !moving && EDGES.map((h) => (
-                        <div key={h.mode} data-handle={h.mode} onPointerDown={(e) => begin(e, c.index, h.mode)} style={{position: 'absolute', cursor: h.cursor, touchAction: 'none', zIndex: 2, background: h.mode.length === 2 ? PAPER : undefined /* a side is only taken hold of, never drawn over what is in the box */, border: h.mode.length === 2 ? `1px solid ${INK}` : undefined, boxSizing: 'border-box', ...(fingers ? fat(h.style) : h.style)}} />
+                        <div key={h.mode} data-handle={h.mode} onPointerDown={(e) => begin(e, c.index, h.mode)} style={{position: 'absolute', cursor: h.cursor, touchAction: 'none', zIndex: 2, background: h.mode.length === 2 ? COLOR.white : undefined /* a side is only taken hold of, never drawn over what is in the box */, border: h.mode.length === 2 ? `1px solid ${INK}` : undefined, boxSizing: 'border-box', ...(fingers ? fat(h.style) : h.style)}} />
                       ))}
                       {/* a phone: the two sides, at finger size, for how wide the box is */}
                       {selected === c.index && phone && !editing && (['left', 'right'] as const).map((side) => (

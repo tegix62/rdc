@@ -4,13 +4,14 @@
   Snap to grid, which turns snapping on and off. The boxes themselves are moved on the preview (Preview.tsx);
   both change the same HandPage through the rules in deck/hand.ts.
 */
-import {Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import {Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsCheckbox} from './RoomsCheckbox'
 import type {BlockSpec} from '../../../src/lib/rooms/deck/blocks'
 import {pullBlock, pushBlock, setFree} from '../../../src/lib/rooms/deck/hand'
 import type {HandPage} from '../../../src/lib/rooms/deck/types'
 import {PopMenu, type PopItem} from './PopMenu'
 import {BLOCK_NAME} from './blocksUi'
+import {RButton} from './ui/RButton'
 
 const HAND_TYPES = ['words', 'note', 'video', 'set', 'quote', 'questions', 'asked', 'agreed', 'progress', 'next', 'files', 'ask']
 const PARTED = ['words', 'set']
@@ -50,7 +51,7 @@ export function HandEditor({hand, blocks, onChange, ask}: {hand: HandPage; block
             <RoomsCheckbox aria-label="Snap to grid" checked={!hand.free} onChange={(e) => onChange(setFree(hand, !e.currentTarget.checked))} />
             <Text size={1}>Snap to grid</Text>
           </Flex>
-          <PopMenu text="Add to this page ▾" items={items.length ? items : [{text: 'Everything is on this page', onClick: () => {}, disabled: true}]} />
+          <PopMenu text="Add to this page" items={items.length ? items : [{text: 'Everything is on this page', onClick: () => {}, disabled: true}]} />
         </Flex>
         {hand.boxes.length === 0 && <Text size={1} muted>Nothing is on this page.</Text>}
         {hand.boxes.map((b, i) => {
@@ -58,7 +59,7 @@ export function HandEditor({hand, blocks, onChange, ask}: {hand: HandPage; block
           return (
             <Flex key={i} gap={2} align="center" data-hand-row={i}>
               <Text size={1}>{spec ? blockLabel(spec) : 'Missing block'}{partText(b.part)}</Text>
-              <Button fontSize={0} padding={1} mode="bleed" text="Move off this page" aria-label={`Move ${spec ? blockLabel(spec) : 'block'} off this page`} onClick={() => onChange(pushBlock(hand, i))} />
+              <RButton small variant="quiet" aria-label={`Move ${spec ? blockLabel(spec) : 'block'} off this page`} onClick={() => onChange(pushBlock(hand, i))}>Move off this page</RButton>
             </Flex>
           )
         })}

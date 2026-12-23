@@ -13,6 +13,7 @@ import {RoomsCheckbox} from './RoomsCheckbox'
 import {COPY} from './ui/copy'
 import {Icon, type IconName} from '../icons'
 import {RButton} from './ui/RButton'
+import {SELECTED} from './ui/states'
 import {COLOR, FONT} from '../look'
 
 type Props = {
@@ -30,7 +31,6 @@ type Props = {
 }
 
 const L = COPY.layout
-const SELECTED = {background: COLOR.gray, border: '2px solid ' + COLOR.navy, color: COLOR.navy}
 const PAD: {dir: Dir; icon: IconName; label: string; col: number; row: number}[] = [
   {dir: 'up', icon: 'up', label: COPY.blocks.moveUp, col: 2, row: 1},
   {dir: 'left', icon: 'left', label: L.moveLeft, col: 1, row: 2},

@@ -6,7 +6,7 @@
 */
 import {useCallback, useEffect, useState, type ReactNode} from 'react'
 import {COLOR, FONT} from '../look'
-import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {RoomsTextArea} from './RoomsTextArea'
 import {RoomsCheckbox} from './RoomsCheckbox'
@@ -14,6 +14,8 @@ import type {Env} from './Composer'
 import {WordsPanel} from './WordsPanel'
 import {PasteScope} from './PasteScope'
 import {parseLooseDate} from '../../../src/lib/rooms/looseDate'
+import {RButton} from './ui/RButton'
+import {Icon} from '../icons'
 
 type Person = {id: number; name: string; email: string | null; revoked: number; first_opened_at: string | null; contract_url?: string | null; contract_signed_at?: string | null}
 type Phase = {id: number; name: string; status: string; plan_from_week?: number | null; plan_to_week?: number | null; plan_note?: string | null}
@@ -151,7 +153,7 @@ export function Said({env, full, updateId, reload}: {env: Env; full: RoomFull; u
           <Text size={1}>This is a decision</Text>
         </Flex>
         <Box flex={1} />
-        <Button fontSize={1} padding={2} tone="primary" text="Save" disabled={busy || !body.trim()} onClick={save} />
+        <RButton small variant="primary" disabled={busy || !body.trim()} onClick={save}>Save</RButton>
       </Flex>
       {list.length === 0 && <Text size={1} muted>Nothing logged yet.</Text>}
       <Stack gap={2}>
@@ -226,23 +228,23 @@ export function Stages({env, roomId, phases, reload}: {env: Env; roomId: number;
           <Text size={1} weight={p.status === 'current' ? 'semibold' : 'regular'}>{p.name}</Text>
           <Text size={0} muted>{p.status === 'current' ? 'now' : p.status === 'done' ? 'done' : ''}</Text>
           <Box flex={1} />
-          <Button fontSize={1} padding={1} mode="bleed" text="↑" aria-label={`Move ${p.name} up`} disabled={i === 0} onClick={() => move(i, i - 1)} />
-          <Button fontSize={1} padding={1} mode="bleed" text="↓" aria-label={`Move ${p.name} down`} disabled={i === phases.length - 1} onClick={() => move(i, i + 1)} />
-          <Button fontSize={1} padding={1} mode="bleed" text="Rename" onClick={async () => {
+          <RButton small variant="quiet" aria-label={`Move ${p.name} up`} disabled={i === 0} onClick={() => move(i, i - 1)}><Icon name="up" size={18} /></RButton>
+          <RButton small variant="quiet" aria-label={`Move ${p.name} down`} disabled={i === phases.length - 1} onClick={() => move(i, i + 1)}><Icon name="down" size={18} /></RButton>
+          <RButton small variant="quiet" onClick={async () => {
             const name = (await ask('Stage name', p.name))?.trim()
             if (name && name !== p.name) act(() => api(`/phases/${p.id}`, {method: 'PATCH', json: {name}}))
-          }} />
-          <Button fontSize={1} padding={1} mode="bleed" tone="critical" text="Remove" onClick={async () => {
+          }}>Rename</RButton>
+          <RButton small variant="quiet" takesAway onClick={async () => {
             if (await sure(`Remove the stage “${p.name}”?`, 'Remove')) act(() => api(`/phases/${p.id}`, {method: 'DELETE'}))
-          }} />
+          }}>Remove</RButton>
         </Flex>
         <PlanRow env={env} phase={p} onSave={(plan) => act(() => api(`/phases/${p.id}`, {method: 'PATCH', json: {plan}}))} />
         </Stack>
       ))}
-      <Flex><Button fontSize={1} padding={2} mode="ghost" text="Add stage" onClick={async () => {
+      <Flex><RButton small onClick={async () => {
         const name = (await ask('New stage name'))?.trim()
         if (name) act(() => api(`/rooms/${roomId}/phases`, {method: 'POST', json: {name}}))
-      }} /></Flex>
+      }}>Add stage</RButton></Flex>
     </Stack>
   )
 }
@@ -270,7 +272,7 @@ export function Details({env, full, reload, onChanged}: {env: Env; full: RoomFul
         <Stages env={env} roomId={room.id} phases={full.phases} reload={reload} />
       </Stack>
       <Stack gap={3}>
-        <Button fontSize={1} padding={2} mode="ghost" text="Paste scope from contract" onClick={() => setPasting(true)} />
+        <RButton small onClick={() => setPasting(true)}>Paste scope from contract</RButton>
         {pasting && <PasteScope env={env} room={room} reload={reload} onClose={() => setPasting(false)} />}
         <Field label="Scope: final deliverables" multiline value={room.scope_deliverables ?? ''} onSave={(v) => patch({scope_deliverables: v || null})} />
         <Field label="Scope: revisions included" multiline value={room.scope_revisions ?? ''} onSave={(v) => patch({scope_revisions: v || null})} />
@@ -305,10 +307,10 @@ export function CloseRoom({env, full, reload, onChanged}: {env: Env; full: RoomF
     <Card padding={1}>
       <Flex gap={2} align="center" wrap="wrap">
         <Text size={1} muted>The room is {room.status === 'active' ? 'open' : room.status}.</Text>
-        {room.status === 'active' && <Button fontSize={1} padding={2} mode="ghost" text="Close room" onClick={async () => (await env.sure('Close the room? Clients keep the final files, the updates as a memento and what was agreed. Looms, the mood board and answering go.', 'Close room')) && set('closed')} />}
-        {room.status === 'closed' && <Button fontSize={1} padding={2} mode="ghost" text="Reopen" onClick={() => set('active')} />}
-        {room.status !== 'off' && <Button fontSize={1} padding={2} mode="ghost" tone="critical" text="Turn off" onClick={async () => (await env.sure('Turn the room off? Every link shows only “This room is closed.”', 'Turn off')) && set('off')} />}
-        {room.status === 'off' && <Button fontSize={1} padding={2} mode="ghost" text="Turn back on (closed)" onClick={() => set('closed')} />}
+        {room.status === 'active' && <RButton small onClick={async () => (await env.sure('Close the room? Clients keep the final files, the updates as a memento and what was agreed. Looms, the mood board and answering go.', 'Close room')) && set('closed')}>Close room</RButton>}
+        {room.status === 'closed' && <RButton small onClick={() => set('active')}>Reopen</RButton>}
+        {room.status !== 'off' && <RButton small takesAway onClick={async () => (await env.sure('Turn the room off? Every link shows only “This room is closed.”', 'Turn off')) && set('off')}>Turn off</RButton>}
+        {room.status === 'off' && <RButton small onClick={() => set('closed')}>Turn back on (closed)</RButton>}
       </Flex>
     </Card>
   )

@@ -160,7 +160,7 @@ check('text dragged at text stops at its edge, never over it', !lies(tt[0], tt[1
 await page.getByRole('button', {name: /Move (Next|What happens next) off this page/}).click()
 await settle()
 check('Move off this page leaves the other box in place', (await saved()).hand.hq1.boxes.length === 1 && JSON.stringify((await saved()).hand.hq1.boxes[0]) === JSON.stringify(b0))
-await page.getByRole('button', {name: 'Add to this page ▾'}).click()
+await page.getByRole('button', {name: 'Add to this page'}).click()
 await page.getByRole('menuitem', {name: /What happens next|^Next/}).first().click()
 await settle()
 check('Add to this page puts it back on free space', (await saved()).hand.hq1.boxes.length === 2 && (await saved()).hand.hq1.boxes[1].block === id('next'))

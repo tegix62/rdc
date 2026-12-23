@@ -10,10 +10,9 @@
 */
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {isNarrow, useNarrow} from './narrow'
-import {Box, Button, Flex, Select, Stack, Text} from '@sanity/ui'
+import {Box, Flex, Select, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {defaultOrder, parseBlocks, REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
-import {Choice} from '../ControlStrip'
 import {fromDeckFormat, toDeckFormat} from '../../../src/lib/layout/formats'
 import type {ScreenFormat} from '../../../src/lib/layout/formats'
 import {tryAnother as dealAnother} from '../../../src/lib/layout/tryAnother'
@@ -40,7 +39,7 @@ import {moveRelative, visibleBlockIds} from './phoneEdit'
 import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
-import {RButton, R_CSS} from './ui/RButton'
+import {RButton} from './ui/RButton'
 import {FONT} from '../look'
 import {Preview, type HandEdit} from './Preview'
 import {HandEditor, blockLabel} from './HandEditor'
@@ -348,7 +347,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             {files.map((f) => (
               <Flex key={f.id} gap={2} align="center">
                 <Box flex={1}><Text size={1}>{f.caption || `File ${f.number}`}</Text></Box>
-                <Button fontSize={1} padding={1} mode="bleed" tone="critical" text="Remove" onClick={() => direct(() => api(`/items/${f.id}`, {method: 'DELETE'}))} />
+                <RButton small variant="quiet" takesAway onClick={() => direct(() => api(`/items/${f.id}`, {method: 'DELETE'}))}>Remove</RButton>
               </Flex>
             ))}
           </Stack>
@@ -546,7 +545,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         : {display: wide ? 'none' : 'flex', width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px)', scrollPaddingBottom: 90}}>
         <Stack gap={4} padding={3} style={{flex: '1 0 auto'}}>
           <Flex align="center" gap={2} wrap="wrap">
-            {onBack && <Button fontSize={1} padding={2} mode="bleed" text="Back to room" onClick={onBack} />}
+            {onBack && <RButton small variant="quiet" onClick={onBack}>Back to room</RButton>}
             <Text size={2} weight="semibold">Update {upd.number}</Text>
             <Box flex={1} />
             {busy && <Text size={1} muted>{busy}…</Text>}
@@ -582,8 +581,8 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
                 <option value="room">The room’s usual order</option>
                 {setups.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </Select>
-              <Button fontSize={1} padding={2} mode="ghost" text="Save as setup" disabled={!tpl} onClick={saveAsSetup} />
-              <Button fontSize={1} padding={2} mode="ghost" text="Use this layout for future updates" onClick={makeRoomOrder} />
+              <RButton small disabled={!tpl} onClick={saveAsSetup}>Save as setup</RButton>
+              <RButton small onClick={makeRoomOrder}>Use this layout for future updates</RButton>
             </Flex>
           </details>
         </Stack>
@@ -610,7 +609,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             </Text>
           </Box>
           {(!published || dirty) && (
-            <Button tone="primary" text={published ? 'Send changes' : 'Send to client'} onClick={publish} style={{borderBottom: '4px solid #001c5e'}} />
+            <RButton small variant="primary" onClick={publish} style={{borderBottom: '4px solid #001c5e'}}>{published ? 'Send changes' : 'Send to client'}</RButton>
           )}
         </Flex>}
       </Box>
@@ -679,7 +678,6 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       {/* On a phone the bar is at the foot of the screen in both panes: Edit | Preview, and Send. It is data-send too, as the desktop footer is. */}
       {narrow && (
         <Flex data-phone-bar data-send align="center" gap={3} style={{position: 'sticky', bottom: 0, zIndex: 4, flex: 'none', marginTop: 'auto', background: '#fff', padding: '8px 12px 14px'}}>
-          <style>{R_CSS}</style>
           <Flex data-pane-tabs flex="none">
             {(['form', 'preview'] as const).map((k) => (
               <button key={k} type="button" data-rfocus aria-pressed={pane === k} onClick={() => { setWordsFor(null); setPane(k) }}

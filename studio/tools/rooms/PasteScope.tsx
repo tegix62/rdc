@@ -7,12 +7,13 @@
 */
 import {useEffect, useState} from 'react'
 import {createPortal} from 'react-dom'
-import {Button, Card, Flex, Stack, Text} from '@sanity/ui'
+import {Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {RoomsTextArea} from './RoomsTextArea'
 import type {Env} from './Composer'
 import {parseLooseDate} from '../../../src/lib/rooms/looseDate'
 import {splitScope, type ScopeDraft} from '../../../src/lib/rooms/scopePaste'
+import {RButton} from './ui/RButton'
 
 type StageRow = {on: boolean; name: string; from: string; to: string; note: string}
 
@@ -68,8 +69,8 @@ export function PasteScope({env, room, onClose, reload, initialText}: {env: Env;
             <Text size={1} muted>Paste the scope section. You’ll see what it found and can change anything before it goes in the room. Prices and fees are kept out.</Text>
             <RoomsTextArea fontSize={1} rows={10} aria-label="Contract scope" value={text} onChange={(e) => setText(e.currentTarget.value)} />
             <Flex gap={2} justify="flex-end">
-              <Button fontSize={1} mode="ghost" text="Cancel" onClick={onClose} />
-              <Button fontSize={1} tone="primary" text="Read it" disabled={!text.trim()} onClick={read} />
+              <RButton small onClick={onClose}>Cancel</RButton>
+              <RButton small variant="primary" disabled={!text.trim()} onClick={read}>Read it</RButton>
             </Flex>
           </Stack>
         ) : (
@@ -110,8 +111,8 @@ export function PasteScope({env, room, onClose, reload, initialText}: {env: Env;
               <RoomsTextArea fontSize={1} rows={3} aria-label="Other notes" value={fields.other} onChange={(e) => { const v = e.currentTarget.value; setFields((f) => ({...f, other: v})) }} />
             </Stack>
             <Flex gap={2} justify="flex-end">
-              <Button fontSize={1} mode="ghost" text="Cancel" onClick={onClose} disabled={busy} />
-              <Button fontSize={1} tone="primary" text="Use this" onClick={use} disabled={busy} />
+              <RButton small onClick={onClose} disabled={busy}>Cancel</RButton>
+              <RButton small variant="primary" onClick={use} disabled={busy}>Use this</RButton>
             </Flex>
           </Stack>
         )}

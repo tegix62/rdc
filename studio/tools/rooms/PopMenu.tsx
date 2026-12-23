@@ -4,8 +4,9 @@
   click elsewhere, and its rows are real menu items for keyboards and readers.
 */
 import {useEffect, useRef, useState} from 'react'
-import {RButton, R_CSS} from './ui/RButton'
+import {RButton} from './ui/RButton'
 import {COLOR, FONT} from '../look'
+import {Icon} from '../icons'
 
 export type PopItem = {text: string; onClick: () => void; disabled?: boolean; pressed?: boolean; divider?: boolean}
 
@@ -22,8 +23,7 @@ export function PopMenu({text, items}: {text: string; items: PopItem[]}) {
   }, [open])
   return (
     <div ref={box} style={{position: 'relative', display: 'inline-block'}}>
-      <style>{R_CSS}</style>
-      <RButton aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} style={{height: 40}}>{text}</RButton>
+      <RButton aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} style={{height: 40}}>{text}<Icon name="chevron-down" size={16} /></RButton>
       {open && (
         <div role="menu" style={{position: 'absolute', zIndex: 20, top: '100%', left: 0, minWidth: 200, maxHeight: 320, overflow: 'auto', marginTop: 4, background: COLOR.white, border: '1px solid ' + COLOR.ink, borderRadius: 0, boxShadow: 'none', padding: 0}}>
           {items.map((it, i) => (

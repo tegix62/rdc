@@ -4,11 +4,12 @@
   suggestion for next time, and chips for the numbers a line can carry.
 */
 import {useEffect, useRef, useState} from 'react'
-import {Box, Button, Flex, Stack, Text} from '@sanity/ui'
+import {Box, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {DEFAULT_LABELS, type LabelKey} from '../../../src/lib/rooms/deckData'
 import {PopMenu} from './PopMenu'
 import {fieldName} from './blocksUi'
+import {RButton} from './ui/RButton'
 
 type Props = {
   labelKey: LabelKey
@@ -54,8 +55,8 @@ export function WordingField({labelKey, value, suggestions, onChange, onSaveSugg
       </Flex>
       {(chips.length > 0 || mine) && (
         <Flex gap={2} wrap="wrap" align="center">
-          {chips.map((c) => <Button key={c} fontSize={0} padding={1} mode="ghost" text={c} title="Put this number into the words" onClick={() => insert(c)} />)}
-          {mine && <Button fontSize={0} padding={1} mode="bleed" text="Save my wording as a suggestion" onClick={() => onSaveSuggestion?.(v.trim())} />}
+          {chips.map((c) => <RButton small key={c} title="Put this number into the words" onClick={() => insert(c)}>{c}</RButton>)}
+          {mine && <RButton small variant="quiet" onClick={() => onSaveSuggestion?.(v.trim())}>Save my wording as a suggestion</RButton>}
         </Flex>
       )}
     </Stack>

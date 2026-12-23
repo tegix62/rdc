@@ -9,7 +9,6 @@ import {Details, type RoomFull} from './Drawer'
 import {WordsPanel} from './WordsPanel'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
-import {R_CSS} from './ui/RButton'
 import {COLOR, FONT} from '../look'
 
 type Which = 'details' | 'words'
@@ -31,7 +30,6 @@ export function PhoneSettings({env, full, reload, onChanged}: {env: Env; full: R
   }
   return (
     <div data-phone-settings style={{display: 'flex', flexDirection: 'column', gap: 6}}>
-      <style>{R_CSS}</style>
       {row('details', COPY.manage.details, () => <Details env={env} full={full} reload={reload} onChanged={onChanged} />)}
       {row('words', COPY.manage.words, () => <WordsPanel env={env} roomId={full.room.id} onChanged={reload} noStages />)}
     </div>

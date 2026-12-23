@@ -55,6 +55,12 @@ export function fromTyped(body: any[], typed: Typed[], newKey: () => string): an
   return next.length === body.length && next.every((b, i) => b === body[i]) ? body : next
 }
 
+/** Words stored as a plain string (a room's), as paragraphs to type in; a blank line parts them. The string is not changed. */
+export const plainBody = (text: string): any[] =>
+  text.split(/\n[ \t]*\n\s*/).map((p, i) => ({_type: 'block', _key: `p${i}`, style: 'normal', markDefs: [], children: [{_type: 'span', _key: `p${i}s0`, text: p, marks: []}]}))
+/** And back to the string it is stored as: the words alone, a blank line between paragraphs. */
+export const plainText = (body: any[]): string => body.map((b) => runsOf(b).map((r) => r.text).join('')).filter((t) => t.trim()).join('\n\n')
+
 /** A post's body with the words of one box typed anew. What stands among them (a picture, a blank paragraph not shown) keeps its place. */
 export function putWords(list: any[], was: any[], next: any[]): any[] {
   const keys = new Set(was.map((b) => b._key))

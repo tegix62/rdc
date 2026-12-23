@@ -44,8 +44,8 @@ const newKey = () => `w${Date.now().toString(36)}${(made++).toString(36)}`
 export const drawnRuns = (runs: Run[]): ReactNode => runs.map((r, i) => (r.marks.length ? <span key={i} style={{fontWeight: r.marks.includes('strong') ? 700 : undefined, fontStyle: r.marks.includes('em') ? 'italic' : undefined, textDecoration: r.marks.some((m) => m !== 'strong' && m !== 'em') ? 'underline' : undefined}}>{r.text}</span> : r.text))
 
 const lineOf = (n: Node | null | undefined) => (n?.nodeType === 1 ? (n as HTMLElement) : n?.parentElement)?.closest<HTMLElement>('[data-typing] [data-para]') ?? null
-/** The paragraph with the cursor in it: what the keyboard must not cover (a whole text can be taller than the screen). */
-export const caretLine = () => lineOf(window.getSelection()?.anchorNode)
+/** The paragraph with the cursor in it: what the keyboard must not cover (a whole text can be taller than the screen). `doc`: the document typed in (a room's preview is its own). */
+export const caretLine = (doc: Document = document) => lineOf(doc.getSelection()?.anchorNode)
 
 /** Bold, Italic and Link, while words are typed. Pressed without taking the cursor out of the words; a link is made in the form, at the paragraph. */
 export function WordTools({onLink}: {onLink: (para: string | null) => void}) {
@@ -58,9 +58,10 @@ export function WordTools({onLink}: {onLink: (para: string | null) => void}) {
   )
 }
 
-/** `gap`: the space between paragraphs, px (none: the page's own styles say). */
-interface Props {body: any[]; at: string; gap?: number; onDone: (body: any[]) => void; onType?: (body: any[]) => void; onStop: () => void}
-export function TypeWords({body, at, gap, onDone, onType, onStop}: Props) {
+/** `gap`: the space between paragraphs, px (none: the page's own styles say). `plain`: words stored as a string, so no
+    bold, italic or link. `line`: one line of them, which Enter ends. */
+interface Props {body: any[]; at: string; gap?: number; plain?: boolean; line?: boolean; look?: CSSProperties; onDone: (body: any[]) => void; onType?: (body: any[]) => void; onStop: () => void}
+export function TypeWords({body, at, gap, plain, line, look, onDone, onType, onStop}: Props) {
   const el = useRef<HTMLDivElement>(null)
   const html = useRef({__html: toHtml(body)})
   const was = useRef(body)
@@ -73,19 +74,23 @@ export function TypeWords({body, at, gap, onDone, onType, onStop}: Props) {
   const finish = (box: HTMLElement) => { if (over.current) return; over.current = true; const next = fromTyped(was.current, readTyped(box), newKey); if (next !== was.current) done.current(next) }
   useLayoutEffect(() => {
     const box = el.current!
-    try { document.execCommand('defaultParagraphSeparator', false, 'p'); document.execCommand('styleWithCSS', false, 'false') } catch { /* the browser's own way */ }
+    const doc = box.ownerDocument
+    try { doc.execCommand('defaultParagraphSeparator', false, 'p'); doc.execCommand('styleWithCSS', false, 'false') } catch { /* the browser's own way */ }
+    const unmarked = (e: Event) => { if (plain && (e as InputEvent).inputType.startsWith('format')) e.preventDefault() }
+    box.addEventListener('beforeinput', unmarked)
+    doc.defaultView?.focus() // typed inside a frame (a room's preview): the frame takes the keys first
     box.focus({preventScroll: true})
     const p = [...box.querySelectorAll<HTMLElement>('[data-para]')].find((x) => x.dataset.para === at) ?? box
-    const r = document.createRange(); r.selectNodeContents(p); r.collapse(false)
-    const s = window.getSelection(); s?.removeAllRanges(); s?.addRange(r)
+    const r = doc.createRange(); r.selectNodeContents(p); r.collapse(false)
+    const s = doc.getSelection(); s?.removeAllRanges(); s?.addRange(r)
     caretToTap(box)
-    return () => { if (!over.current) stop.current(); finish(box) }
+    return () => { box.removeEventListener('beforeinput', unmarked); if (!over.current) stop.current(); finish(box) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const style: CSSProperties = {outline: 'none', cursor: 'text', whiteSpace: 'pre-wrap', minHeight: 24, ...(gap !== undefined && {['--gap' as any]: `${gap}px`})}
+  const style: CSSProperties = {outline: 'none', cursor: 'text', whiteSpace: 'pre-wrap', minHeight: 24, ...(gap !== undefined && {['--gap' as any]: `${gap}px`}), ...look}
   /* Enter after a heading begins a plain paragraph */
   const typed = (e: FormEvent<HTMLDivElement>) => {
-    if ((e.nativeEvent as InputEvent).inputType === 'insertParagraph') { const p = caretLine(); if (p && 'h' in p.dataset && !p.textContent) delete p.dataset.h }
+    if ((e.nativeEvent as InputEvent).inputType === 'insertParagraph') { const p = caretLine(e.currentTarget.ownerDocument); if (p && 'h' in p.dataset && !p.textContent) delete p.dataset.h }
     onType?.(fromTyped(was.current, readTyped(e.currentTarget), newKey))
   }
   return (
@@ -97,11 +102,12 @@ export function TypeWords({body, at, gap, onDone, onType, onStop}: Props) {
       }}
       onInput={typed}
       onBlur={(e) => { const box = e.currentTarget; onStop(); finish(box) }}
-      onPaste={(e: ClipboardEvent) => { e.preventDefault(); const t = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n').replace(/\n{2,}/g, '\n').trim(); t.split('\n').forEach((line, i) => { if (i) document.execCommand('insertParagraph'); if (line) document.execCommand('insertText', false, line) }) }}
+      onPaste={(e: ClipboardEvent<HTMLDivElement>) => { e.preventDefault(); const doc = e.currentTarget.ownerDocument; const t = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n').replace(/\n{2,}/g, '\n').trim(); (line ? [t.replace(/\n/g, ' ')] : t.split('\n')).forEach((words, i) => { if (i) doc.execCommand('insertParagraph'); if (words) doc.execCommand('insertText', false, words) }) }}
       onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
-        if (e.key === 'Escape') { e.currentTarget.blur(); return }
+        if (e.key === 'Escape' || (line && e.key === 'Enter')) { e.preventDefault(); e.currentTarget.blur(); return }
+        if (plain && (e.metaKey || e.ctrlKey) && /^[biu]$/i.test(e.key)) { e.preventDefault(); return }
         /* Enter in an empty line of a list ends the list */
-        const p = e.key === 'Enter' ? caretLine() : null
+        const p = e.key === 'Enter' ? caretLine(e.currentTarget.ownerDocument) : null
         if (p && 'list' in p.dataset && !p.textContent) { e.preventDefault(); delete p.dataset.list }
       }} />
   )

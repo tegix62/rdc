@@ -1781,7 +1781,7 @@
 
 /*
   ON THE LINES (Sections.astro, onLines): a page with no layout, on the grid the Pages tool shows. A row of pictures is
-  the middle columns, and its own margins centre it; words, a button and a player start on the line it starts on.
+  the middle columns; words, a button and a player start on the line it starts on.
 */
 @media (min-width: 64rem) {
   /* the pictures of a row stand as far apart as the columns do, so equal ones end on lines too; also in a layout's box */
@@ -1791,6 +1791,9 @@
   }
   .media-row__items.on-lines {
     --row-w: calc(var(--row-room) * var(--line-w));
+    /* it starts on its line, as in Pages: three columns of six have no middle */
+    margin-left: calc(50% + var(--row-room) * (var(--line-x) - 0.5));
+    margin-right: auto;
   }
   .media-row__items.on-lines > .media-row__item--video:only-child {
     flex: 1 1 0;

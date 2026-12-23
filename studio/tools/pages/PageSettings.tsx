@@ -16,12 +16,12 @@ import type {Change} from './usePageDoc'
 import {cdnSrc} from './PageCanvas'
 import {Pictures} from './Pictures'
 import {Plus} from './Plus'
-import {ALERT, INK, NAVY} from '../look'
+import {ALERT, INK, LABEL as NAME, NAVY} from '../look'
 
 export const slugify = (s: string): string => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
-const FIELD = {display: 'block', width: '100%', height: 40, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${NAVY}`, background: '#fff', color: INK, fontFamily: '"Gothic A1", sans-serif', fontSize: 16, borderRadius: 0} as const
-const LABEL = {display: 'block', margin: '16px 0 6px', font: '700 13px "Inter Tight", sans-serif', color: NAVY} as const
+const FIELD = {display: 'block', width: '100%', height: 40, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${INK}`, background: '#fff', color: INK, fontFamily: '"Gothic A1", sans-serif', fontSize: 16, borderRadius: 0} as const
+const LABEL = {...NAME, display: 'block', margin: '16px 0 4px'} as const
 
 export function PageSettings({doc, published = false, open, write, onClose, onEditForm, phone = false, bad = null}: {doc: any; /** it is on the site, so its address is one people have */ published?: boolean; open: boolean; write: (change: Change) => unknown; onClose: () => void; onEditForm?: () => void; phone?: boolean; bad?: Problem}) {
   const slugNow: string = doc?.slug?.current ?? ''

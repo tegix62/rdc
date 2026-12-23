@@ -9,7 +9,7 @@ import {useState} from 'react'
 import {Icon, type IconName} from '../icons'
 import {RButton} from '../button'
 import {SELECTED} from '../buttonStyle'
-import {COLOR, FONT} from '../look'
+import {COLOR, FONT, LABEL} from '../look'
 import {SwatchPicture, type Swatch} from './LayoutSwatches'
 
 const L = COPY.layout
@@ -36,7 +36,7 @@ function Group({label, choices, value, onChange}: {label: string; choices: Choic
   }
   return (
     <div style={{display: 'flex', flexDirection: 'column', gap: 4}}>
-      <span style={{fontFamily: FONT.head, fontSize: 13, fontWeight: 600, color: COLOR.ink}}>{label}</span>
+      <span style={LABEL}>{label}</span>
       <div role="radiogroup" aria-label={label} style={{display: 'flex', gap: 4, flexWrap: 'wrap', maxWidth: '100%'}}>
         {choices.map((c, i) => (
           <button key={c.value} type="button" role="radio" aria-checked={value === c.value} aria-label={c.text} title={c.text} data-rfocus tabIndex={value === c.value ? 0 : -1} onClick={() => onChange(c.value)} onKeyDown={(e) => move(e, i)}

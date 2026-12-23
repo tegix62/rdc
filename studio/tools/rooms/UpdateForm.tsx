@@ -4,6 +4,7 @@
   composer, top to bottom: Stage, Your words, Loom, Sketches, Mood board,
   For you, Files, More, Rearrange.
 */
+import {NAVY} from '../look'
 import {useEffect, useState, type ReactNode} from 'react'
 import {Box, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
@@ -51,7 +52,7 @@ export function LoomField({url, onSet, onRemove, onFail}: {url: string | null; o
   if (url) {
     return (
       <Flex gap={2} align="center">
-        <Box flex={1} style={{minWidth: 0}}><Text size={1} textOverflow="ellipsis"><a href={url} target="_blank" rel="noreferrer">{url}</a></Text></Box>
+        <Box flex={1} style={{minWidth: 0}}><Text size={1} textOverflow="ellipsis"><a href={url} target="_blank" rel="noreferrer" style={{color: NAVY}}>{url}</a></Text></Box>
         <RButton small variant="quiet" takesAway onClick={onRemove}>Remove</RButton>
       </Flex>
     )

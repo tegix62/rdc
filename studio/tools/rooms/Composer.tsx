@@ -123,7 +123,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const [setups, setSetups] = useState<Setup[]>([])
   const [open, setOpen] = useState<string | null>(null)
   /** a block just brought in with Add: shown even while it is still empty */
-  const [fresh, setFresh] = useState<string | null>(null)
+  const [fresh, setFresh] = useState<string[]>([]) // blocks brought in here: they stay in the list while they are empty
   const narrow = useNarrow()
   /** on a phone: one pane at a time, the form or the preview */
   const [pane, setPane] = useState<'form' | 'preview'>('form')
@@ -293,10 +293,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const addBlock = (type: BlockType): string => {
     // a block already in the order but with nothing to show is brought into the list, not added twice
     const there = blocks.find((x) => x.type === type && !REPEATABLE.includes(type))
-    if (there) { setFresh(there.id); return there.id }
+    if (there) { setFresh((f) => [...f, there.id]); return there.id }
     const b = newBlock(blocks, type)
     setBlocks([...blocks, b])
-    setFresh(b.id)
+    setFresh((f) => [...f, b.id])
     return b.id
   }
   // Sketches dropped in must show on the page with nothing more to do: bring in a Sketches block if the order has none,
@@ -480,7 +480,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const questions = full.notes.filter((n) => n.update_id === upd.id && n.kind === 'decision' && !!n.is_question && !n.supersededBy)
   let picksOf: Pick[] = []
   try { picksOf = JSON.parse(upd.board_json || '[]') } catch { /* unreadable: nothing picked */ }
-  const hidden = new Set(blocks.filter((b) => b.id !== open && b.id !== fresh && !ALWAYS.includes(b.type) && isEmpty(b, me, ctx.room)).map((b) => b.id))
+  const hidden = new Set(blocks.filter((b) => b.id !== open && !fresh.includes(b.id) && !ALWAYS.includes(b.type) && isEmpty(b, me, ctx.room)).map((b) => b.id))
   const liveOk = () => sure('This update is already with the client. This change shows to them at once. Go ahead?', 'Change it now')
 
   const layout = layoutOf({number: upd.number, layout: d.layout})

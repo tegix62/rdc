@@ -480,8 +480,6 @@ export const replaceClientKey = (db: D1Like, itemId: number, clientKey: string) 
 export const listItems = async (db: D1Like, roomId: number) =>
   (await db.prepare('SELECT * FROM room_items WHERE room_id = ? AND deleted = 0 ORDER BY number').bind(roomId).all<Item>()).results;
 export const getItem = (db: D1Like, itemId: number) => db.prepare('SELECT * FROM room_items WHERE id = ?').bind(itemId).first<Item>();
-export const getItemByNumber = (db: D1Like, roomId: number, number: number) =>
-  db.prepare('SELECT * FROM room_items WHERE room_id = ? AND number = ? AND deleted = 0').bind(roomId, number).first<Item>();
 
 // ---- Notes -----------------------------------------------------------------
 

@@ -44,6 +44,3 @@ export function buttonStyle(variant: Variant, state: BtnState): CSSProperties {
   if (state === 'pressed') return look(COLOR.ink, COLOR.white, '1px solid ' + COLOR.ink)
   return look(COLOR.white, COLOR.ink, '1px solid ' + COLOR.ink)
 }
-
-/** The keyboard focus ring the site already uses (room.css): 2px navy, offset 2. */
-export const FOCUS_RING: CSSProperties = {outline: '2px solid ' + COLOR.navy, outlineOffset: 2}

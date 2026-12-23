@@ -92,7 +92,6 @@ export const SORTS = [
   {value: 'edited', label: 'Recently edited'},
   {value: 'newest', label: 'Newest'},
 ] as const
-export type SortValue = (typeof SORTS)[number]['value']
 
 const byTitle = (a: Piece, b: Piece) => (a.title ?? '').localeCompare(b.title ?? '', undefined, {sensitivity: 'base'})
 const byDesc = (key: '_updatedAt' | '_createdAt') => (a: Piece, b: Piece) =>

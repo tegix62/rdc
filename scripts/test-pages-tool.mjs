@@ -182,7 +182,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   let d = await draft()
   check('Text: a text section, one more patch', (await tx()) === 2 && d.sections.length === 7 && d.sections[6]._type === 'textSection')
   const fresh = d.sections[6]
-  check('Text: the cursor is in the new box at once', await page.evaluate((k) => { const a = document.activeElement; return !!a && a.getAttribute('data-para') === k && a.isContentEditable }, fresh.body[0]._key))
+  check('Text: the cursor is in the new box at once', await page.evaluate((k) => { const a = document.activeElement; return !!a && a.hasAttribute('data-typing') && !!a.querySelector(`[data-para="${k}"]`) }, fresh.body[0]._key))
   await page.keyboard.type('Straight in'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
   check('Text: typing goes into it, one patch', (await tx()) === 3 && (await draft()).sections[6].body[0].children[0].text === 'Straight in')
   const b = await box(row('r1').locator('[data-item]'))
@@ -285,37 +285,63 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 }
 /* type in place */
 {
+  const typing = () => page.locator('[data-typing]').count()
+  const away = async () => { await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle() }
+  const words = async () => (await draft()).sections.find((s) => s._key === 'tx').body
   const before = await tx()
   const item = page.locator('[data-row="tx"] [data-item]')
-  await item.click(); await settle()
-  check('first click picks, does not edit', (await page.locator('[contenteditable]').count()) === 0)
   await page.locator('[data-para="p1"]').click(); await settle()
-  check('a second click on a paragraph without marks edits it', (await page.locator('[data-para="p1"][contenteditable]').count()) === 1)
+  check('one click on words picks them and puts the cursor there', (await typing()) === 1 && (await page.locator('[data-pick="words"]').count()) === 1 && await page.evaluate(() => document.activeElement?.hasAttribute('data-typing')))
   { const bb = await box(page.locator('[data-bar]')); const ib = await box(item); check('typing in a case study: the bar sits above the box, not over its first line', bb.y + bb.height <= ib.y + 1, `${bb.y + bb.height} vs ${ib.y}`) }
-  await page.keyboard.press('Control+A'); await page.keyboard.type('Typed words'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
-  const d = await draft()
-  check('typing saves on blur, one patch', (await tx()) === before + 1 && d.sections.find((s) => s._key === 'tx').body[0].children[0].text === 'Typed words')
-  const keepMarks = d.sections.find((s) => s._key === 'tx').body[1]
-  check('the paragraph with a mark is untouched', keepMarks.children[0].marks.join() === 'strong')
-  {
-    await page.locator('[data-row="tx"] [data-item]').click(); await settle()
-    await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
-    await page.locator('[data-para="p1"]').dblclick(); await settle()
-    check('double click on a box of words starts typing', (await page.locator('[data-para="p1"][contenteditable]').count()) === 1)
-    const t2 = await tx()
-    const n2 = (await draft()).sections.length
-    await page.keyboard.press('End'); await page.keyboard.press('Backspace'); await settle()
-    check('Backspace while typing rubs out a letter and removes nothing', (await page.locator('[data-para="p1"]').innerText()) === 'Typed word' && (await tx()) === t2 && (await page.locator('[data-row="tx"]').count()) === 1)
-    await page.keyboard.type('s'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
-    check('nothing changed, nothing removed', (await draft()).sections.length === n2 && (await tx()) === t2)
-    const n = await page.evaluate(() => (window.__intents ?? []).length)
-    await page.locator('[data-para="p2"]').dblclick(); await settle()
-    const got = await page.evaluate(() => window.__intents?.at(-1))
-    check('double click on a paragraph with bold, italic or a link opens Structure at it, writing nothing', (await page.evaluate(() => (window.__intents ?? []).length)) === n + 1 && got[0] === 'edit' && got[1].id === 'cs1' && got[1].path === 'sections[_key=="tx"].body[_key=="p2"]' && (await page.locator('[contenteditable]').count()) === 0 && (await tx()) === t2, JSON.stringify(got))
-  }
-  await page.locator('[data-row="tx"] [data-item]').click(); await settle()
-  await page.locator('[data-para="p2"]').click(); await settle()
-  check('a paragraph with a mark is not typed in place', (await page.locator('[contenteditable]').count()) === 0)
+  check('while typing it offers Bold, Italic, Link and Remove', (await labels('[data-bar]')) === 'Bold,Italic,Link,Remove', await labels('[data-bar]'))
+  const was = await words()
+  await page.locator('[data-para="p1"]').click({clickCount: 3}); await page.keyboard.type('Typed words'); await settle()
+  check('nothing is written while typing', (await tx()) === before)
+  await away()
+  let now = await words()
+  check('typing saves when it stops, one patch, that paragraph only', (await tx()) === before + 1 && now.length === was.length && now[0].children[0].text === 'Typed words' && JSON.stringify(now.slice(1)) === JSON.stringify(was.slice(1)), JSON.stringify(now))
+  check('its marks are untouched', now[1].children[0].marks.join() === 'strong')
+  /* a click and nothing typed */
+  await page.locator('[data-para="p1"]').click(); await settle(); await away()
+  check('a click and nothing typed writes nothing', (await tx()) === before + 1)
+  /* the paragraph with bold is typed in like any other, and stays bold */
+  await page.locator('[data-para="p2"]').click(); await settle(); await page.keyboard.press('End'); await page.keyboard.type('!'); await away()
+  now = await words()
+  check('a paragraph with bold is typed in too, and keeps it', now[1].children.some((c) => c.marks.includes('strong')) && now[1].children.map((c) => c.text).join('').endsWith('!'), JSON.stringify(now[1]))
+  /* Enter, Backspace, bold from the button */
+  await page.locator('[data-para="p1"]').click(); await settle(); await page.keyboard.press('End'); await page.keyboard.press('Enter'); await page.keyboard.type('A new one'); await page.keyboard.press('Backspace')
+  { const t = await tx(), below = () => page.evaluate(() => { const y = (k) => k.getBoundingClientRect().top, all = [...document.querySelectorAll('[data-page] [data-row]')], me = document.querySelector('[data-row="tx"]'); return Math.min(...all.filter((r) => r !== me && y(r) > y(me)).map(y)) - y(me) }), one = await below(), h = (await box(page.locator('[data-pick]'))).height
+    await page.keyboard.press('Enter'); await page.keyboard.type('More'); await settle(150)
+    check('while typing the box grows and what is below moves down, nothing written', (await below()) > one + 20 && (await box(page.locator('[data-pick]'))).height > h + 20 && (await tx()) === t, JSON.stringify([one, await below(), h]))
+    check('a new paragraph has the space above it that it will have on the page', await page.evaluate(() => { const p = [...document.querySelectorAll('[data-typing] > *')]; return p.length > 2 && p.slice(1).every((e, i) => Math.abs(e.getBoundingClientRect().top - p[i].getBoundingClientRect().bottom - 24) < 1) }))
+    for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace'); await settle(150) }
+  check('Backspace while typing rubs out a letter and removes nothing', (await page.locator('[data-row="tx"]').count()) === 1 && (await typing()) === 1)
+  await page.keyboard.press('Shift+Home'); await page.locator('[data-bold]').click(); await settle()
+  check('Bold keeps the cursor in the words', (await typing()) === 1)
+  await away()
+  now = await words()
+  check('Enter makes a paragraph, with a key of its own, and Bold makes it bold', now.length === was.length + 1 && now[1].children.map((c) => c.text).join('') === 'A new on' && now[1].children.every((c) => c.marks.includes('strong')) && new Set(now.map((b) => b._key)).size === now.length && now[0].children[0].text === 'Typed words', JSON.stringify(now.slice(0, 2)))
+  /* paste */
+  await page.locator('[data-para="p1"]').click(); await settle(); await page.keyboard.press('End')
+  await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', ' one\n\ntwo'); d.setData('text/html', '<h1 style="color:red">one</h1>'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true})) }); await away()
+  now = await words()
+  check('pasted words come in plain, a line a paragraph', now.length === was.length + 2 && now[0].children.map((c) => c.text).join('') === 'Typed wordsone' && now[1].children[0].text === 'two' && !JSON.stringify(now).includes('red'), JSON.stringify(now.slice(0, 2)))
+  await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle(200)
+  check('Undo takes the typing back a sitting at a time', (await words()).length === was.length && (await page.locator('[data-row="tx"] [data-para]').count()) === was.length)
+  /* the pencil types; the link button is for the form; Escape stops typing and keeps the pick */
+  await page.locator('[data-para="p1"]').click(); await settle(); await page.keyboard.press('Escape'); await settle()
+  check('Escape stops typing and keeps it picked', (await typing()) === 0 && (await page.locator('[data-pick]').count()) === 1)
+  const n = await page.evaluate(() => (window.__intents ?? []).length)
+  await page.locator('[data-bar-edit]').click(); await settle()
+  check('Edit types on the page, it does not leave it', (await typing()) === 1 && (await page.evaluate(() => (window.__intents ?? []).length)) === n)
+  await page.locator('[data-para="p2"]').click(); await page.locator('[data-link-form]').click(); await settle()
+  const got = await page.evaluate(() => window.__intents?.at(-1))
+  check('Link opens the form at that paragraph', got[0] === 'edit' && got[1].id === 'cs1' && got[1].path === 'sections[_key=="tx"].body[_key=="p2"]', JSON.stringify(got))
+  await away()
+  /* moving it while typing: by the edge of its box */
+  await page.locator('[data-para="p1"]').click(); await settle()
+  { const e = await box(page.locator('[data-pick]')); const t = await tx(); await page.mouse.move(e.x + 5, e.y + e.height / 2); await page.mouse.down(); await page.mouse.move(e.x + 5, e.y + e.height / 2 + 600, {steps: 10}); await settle(); check('the edge of the box moves it, also while typing', (await typing()) === 0 && (await page.locator('[data-drop-line]').count()) === 1); await page.mouse.up(); await settle(200); check('and it moved, in one patch', (await tx()) === t + 1); await page.locator('[data-undo]').click(); await settle(200) }
+  await away()
 }
 /* dragging */
 {
@@ -326,9 +352,9 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   { const one = page.locator('[data-row]').filter({hasNot: page.locator('[data-item] + [data-item]')}).locator('[data-item][data-kind="image"]').first(); if (await one.count()) { await one.click(); await settle() } }
   check('a picture by itself has no bar on it: it moves from anywhere', (await page.locator('[data-pick]').count()) === 1 && (await page.locator('[data-row-handle]').count()) === 0)
   /* words: shown by the lines they stand on, never by a box off the grid, and dragged from anywhere on them */
-  await row('tx').locator('[data-item]').click(); await settle()
+  await row('tx').locator('[data-item]').click(); await settle(); await page.keyboard.press('Escape'); await settle()
   { const m = await page.evaluate(() => { const a = document.querySelector('[data-row="tx"] [data-item]').getBoundingClientRect(), p = document.querySelector('[data-pick="words"]').getBoundingClientRect(), l = document.querySelector('[data-row="tx"] [data-words-lines]'), one = l.getBoundingClientRect().top + parseFloat(getComputedStyle(l).getPropertyValue('--first')); const off = (y) => { const o = (((y - one) % 24) + 24) % 24; return Math.min(o, 24 - o) }; return {side: Math.abs(p.left - a.left) + Math.abs(p.right - a.right), top: off(p.top), bottom: off(p.bottom)} })
-    check('picked words: a rule over and under them on their lines, as wide as their column, nothing over the words', m.side < 1 && m.top <= 1 && m.bottom <= 1 && (await page.locator('[data-row-handle]').count()) === 0, JSON.stringify(m)) }
+    check('picked words: a box with the same room at both sides, its top and bottom on their lines, nothing over the words', Math.abs(m.side - 24) < 1 && m.top <= 1 && m.bottom <= 1 && (await page.locator('[data-row-handle]').count()) === 0, JSON.stringify(m)) }
   const h = await box(row('tx').locator('[data-item]'))
   const below = await box(row('r1').locator('[data-item]'))
   let before = await tx()
@@ -521,7 +547,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const shown = () => page.locator('[data-page-settings]').evaluate((e) => getComputedStyle(e).visibility === 'visible')
   const t0 = await tx()
   await page.getByText('Second', {exact: true}).click(); await settle(250)
-  check('another heading does not open Page settings', !(await shown()))
+  check('another heading is typed in, it does not open Page settings', !(await shown()) && (await page.locator('[data-para="heading"][contenteditable]').count()) === 1)
+  await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
   await page.locator('[data-title-area]').click(); await settle(250)
   check('a click on the page heading opens Page settings, writing nothing', (await shown()) && (await tx()) === t0 && (await page.locator('[data-pick]').count()) === 0)
   await page.locator('[data-settings-close]').click(); await settle(250)
@@ -1541,7 +1568,7 @@ for (const size of SIZES) {
   const wordsAt = await phone.evaluate(() => { const els = [...document.querySelectorAll('[data-kind="text"][data-item] [data-para][data-plain="true"]')]; const r = els[0].getBoundingClientRect(); return [r.x + 20, r.y + 8] })
   await phone.touchscreen.tap(wordsAt[0] + 60, wordsAt[1]); await psettle(150)
   check('phone: the cursor is where the finger was', await phone.evaluate(() => { const s = getSelection(); return s.anchorOffset > 0 && s.anchorOffset < s.anchorNode.textContent.length }))
-  check('phone: typing has two buttons, keyboard away and Remove, in reach', (await labels('[data-picked-actions] button')) === 'Close the keyboard,Remove' && (await reachable('[data-picked-actions] button')), await labels('[data-picked-actions] button'))
+  check('phone: typing has its buttons, keyboard away and Remove among them, in reach', (await labels('[data-picked-actions] button')) === 'Bold,Italic,Link,Close the keyboard,Remove' && (await reachable('[data-picked-actions] button')), await labels('[data-picked-actions] button'))
   check('phone: one tap on words types in them', (await phone.locator('[contenteditable="true"]').count()) === 1 && (await phone.evaluate(() => document.activeElement?.isContentEditable === true)))
   const cbox = await pbox(phone.locator('[contenteditable="true"]'))
   check('phone: the line being typed is on the screen', cbox.y >= 56 && cbox.y + cbox.height <= 844, JSON.stringify(cbox))

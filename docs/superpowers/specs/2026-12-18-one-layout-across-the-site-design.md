@@ -30,11 +30,15 @@ code comments use his:
   - **How the editor feels** (22 Dec, Chris picked "Steps" from the mockups; `studio/tools/pages/feel.ts`). A dragged piece is
     always at a place on the grid, leans toward the hand, and pops out when pressed. What it lands on goes down to make room, but holds
     until pulled 34px further. Over a row with room it goes with the hand and joins on letting go. No landing outline over
-    blocks. Lines are one pixel, a pick 1.5. Words get no box (Chris: one off the grid makes them feel off it): they
-    show by the lines they stand on, with a rule over and under as wide as their column, the top one level with a picture beside
-    them, and they lean by whole lines only. Everything drags from anywhere on it; only a row of several has a bar, beside it. The text lines show only while something moves,
+    blocks. Lines are one pixel, a pick 1.5. Words get a box with 12px
+    at the sides (none looked odd, one hugging them too), its top and bottom on the text lines, the top level with a picture beside
+    them, and their own lines inside, as wide as the column; they lean by whole lines only. Everything drags from anywhere on it; only a row of several has a bar, beside it. The text lines show only while something moves,
     and typing hides the grid. Moves take 120ms, none under reduced motion. Posts have the lines and frames; their drag is still
     the older one. Phones share it in Computer view.
+  - **Words are typed on the page** (Chris: crucial; `TypeWords.tsx`, `src/lib/builder/words.ts`). One click puts the cursor
+    there; all the paragraphs of a text are one place to type, with Enter, plain paste, bold and italic; links are kept, and made in the
+    form. The page below moves down as it grows. One Undo a sitting. While typing, a text moves by the edge of its box. Pages only
+    so far: posts still type one plain paragraph at a time.
   - **Room**: the client room's own columns.
   In code these are "lattices"; never say lattice to Chris.
 - **Shuffle, Try another, Keep, Arrange by hand**: as in Rooms.

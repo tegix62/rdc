@@ -4,13 +4,15 @@
   click elsewhere, and its rows are real menu items for keyboards and readers.
 */
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 import {COLOR, FONT} from '../look'
 import {Icon} from '../icons'
+import type {IconName} from '../icons'
+import {IconButton} from '../button'
 
 export type PopItem = {text: string; onClick: () => void; disabled?: boolean; pressed?: boolean; divider?: boolean}
 
-export function PopMenu({text, items}: {text: string; items: PopItem[]}) {
+export function PopMenu({text, items, icon}: {text: string; items: PopItem[]; /** in a bar: the button is this icon, the words its name */ icon?: IconName}) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -33,9 +35,11 @@ export function PopMenu({text, items}: {text: string; items: PopItem[]}) {
   }, [open])
   return (
     <div ref={box} style={{position: 'relative', display: 'inline-block'}}>
-      <RButton aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} style={{height: 40}}>{text}<Icon name="chevron-down" size={16} /></RButton>
+      {icon
+        ? <IconButton icon={icon} label={text} onPress={() => setOpen(!open)} data-copy-link="" data-menu="" />
+        : <RButton aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} style={{height: 40}}>{text}<Icon name="chevron-down" size={16} /></RButton>}
       {open && (
-        <div ref={list} role="menu" style={{position: 'absolute', zIndex: 20, [up ? 'bottom' : 'top']: '100%', left: 0, minWidth: 200, maxHeight: 320, overflow: 'auto', margin: '4px 0', background: COLOR.white, border: '1px solid ' + COLOR.ink, borderRadius: 0, boxShadow: 'none', padding: 0}}>
+        <div ref={list} role="menu" style={{position: 'absolute', zIndex: 20, [up ? 'bottom' : 'top']: '100%', [icon ? 'right' : 'left']: 0, minWidth: 200, maxHeight: 320, overflow: 'auto', margin: '4px 0', background: COLOR.white, border: '1px solid ' + COLOR.ink, borderRadius: 0, boxShadow: 'none', padding: 0}}>
           {items.map((it, i) => (
             <div key={i}>
               {it.divider && <div style={{borderTop: '1px solid ' + COLOR.ink}} />}

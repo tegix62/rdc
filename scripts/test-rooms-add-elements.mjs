@@ -70,6 +70,15 @@ await bar.getByRole('button', {name: 'Next page'}).click(); await page.waitForTi
 await bar.locator('[data-add]').click()
 check('the plus opens four icons, no words', (await chooser.locator('button').count()) === 4 && (await chooser.innerText()).trim() === '')
 await chooser.locator('[data-element="text"]').click(); await page.waitForTimeout(2500)
+{ const prev = page.frameLocator('iframe[data-preview]'), typing = prev.locator('[data-typing]')
+  check('a new text has the cursor at once', (await typing.count()) === 1 && (await typing.innerText()).trim() === 'New text')
+  await page.keyboard.type('Colours'); await page.waitForTimeout(300)
+  check('and typing goes over what it said', (await typing.innerText()).trim() === 'Colours', await typing.innerText())
+  const body = await prev.getByText('Write here.').first().boundingBox()
+  await page.mouse.click(body.x + 10, body.y + body.height / 2); await page.waitForTimeout(400); await page.keyboard.type('Warm ones.'); await page.waitForTimeout(300)
+  check('one click goes on into its words', (await typing.innerText()).trim() === 'Warm ones.', await typing.innerText().catch(() => 'no typing'))
+  await page.keyboard.press('Escape'); await page.waitForTimeout(800)
+  check('and both are kept', await prev.getByText('Colours').first().isVisible() && await prev.getByText('Warm ones.').first().isVisible()) }
 check('the text icon adds a note to a page that is full (it says so) or to the page', (await blocksOf()).filter((b) => b.type === 'note').length >= 1)
 
 // rubber band: drag out an area on the same page and choose text

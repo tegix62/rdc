@@ -4,13 +4,13 @@
   new page, up, down, Wording, Remove). Undo brings a removed block back. Plain elements only (no Sanity UI text
   fields), every word from ui/copy.ts. The desktop list is BlockList; Composer picks one by useNarrow().
 */
-import {useEffect, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {REPEATABLE} from '../../../src/lib/rooms/deck/blocks'
 import type {Props} from './BlockList'
 import {ADDABLE, BLOCK_NAME, moveBlock as moveTo} from './blocksUi'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 import {COLOR, FONT} from '../look'
 
 export function PhoneBlockList({startOpen = null, blocks, open: wordingOpen, onOpen: setWordingOpen, info, onChange, onAdd, onRemove, inline, onSelect, body, hidden = new Set()}: Props & {startOpen?: string | null}) {
@@ -23,6 +23,10 @@ export function PhoneBlockList({startOpen = null, blocks, open: wordingOpen, onO
     const t = setTimeout(() => document.querySelector<HTMLElement>(`[data-block-id="${startOpen}"]`)?.scrollIntoView({block: 'start'}), 50)
     return () => clearTimeout(t)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the list opens at the foot of the page, where the bar with Send stands over it: bring all of it into view
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (adding) list.current?.scrollIntoView({block: 'end'}) }, [adding])
 
   const toggle = (id: string) => {
     setWordingOpen(null)
@@ -45,7 +49,7 @@ export function PhoneBlockList({startOpen = null, blocks, open: wordingOpen, onO
             style={{background: isOpen ? COLOR.white : COLOR.gray, border: `1px solid ${isOpen ? COLOR.ink : COLOR.gray}`, borderRadius: 0}}>
             <button type="button" data-rfocus data-row-head aria-expanded={isOpen} onClick={() => toggle(b.id)}
               style={{all: 'unset', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 48, padding: '8px 12px', cursor: 'pointer'}}>
-              <span style={{flex: 'none', width: 84, fontFamily: FONT.head, fontSize: 16, fontWeight: 600, lineHeight: '20px', color: COLOR.ink}}>{BLOCK_NAME[b.type]}</span>
+              <span style={{flex: 'none', width: 112, fontFamily: FONT.head, fontSize: 16, fontWeight: 600, lineHeight: '20px', color: COLOR.ink}}>{BLOCK_NAME[b.type]}</span>
               <span data-summary style={{flex: 1, minWidth: 0, fontFamily: FONT.body, fontSize: 14, lineHeight: '19px', color: COLOR.ink, overflowWrap: 'anywhere'}}>{empty ? COPY.blocks.emptyNotShown : summary}</span>
               <Icon name={isOpen ? 'chevron-up' : 'chevron-right'} size={18} />
             </button>
@@ -80,9 +84,9 @@ export function PhoneBlockList({startOpen = null, blocks, open: wordingOpen, onO
         + {COPY.blocks.add}
       </button>
       {adding && (
-        <div data-add-list style={{display: 'flex', flexDirection: 'column', gap: 6}}>
+        <div ref={list} data-add-list style={{display: 'flex', flexDirection: 'column', scrollMarginBottom: 80}}>
           {ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))).map((t) => (
-            <RButton key={t} onClick={() => { setAdding(false); const id = onAdd(t); if (typeof id === 'string') setRow(id) }}>{BLOCK_NAME[t]}</RButton>
+            <RButton key={t} style={{justifyContent: 'flex-start'}} onClick={() => { setAdding(false); const id = onAdd(t); if (typeof id === 'string') setRow(id) }}>{BLOCK_NAME[t]}</RButton>
           ))}
         </div>
       )}

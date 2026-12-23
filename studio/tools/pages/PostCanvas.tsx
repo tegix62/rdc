@@ -38,7 +38,8 @@ import type {NewKind} from '../../../src/lib/layout/pageBody'
 import {Chooser} from './Chooser'
 import {createPortal} from 'react-dom'
 import {useKeepTyping} from './useKeepTyping'
-import {IconButton, KeyboardDown, OnPiece, RemoveButton} from './PhoneChrome'
+import {KeyboardDown, OnPiece, RemoveButton} from './PhoneChrome'
+import {IconButton} from '../button'
 import type {Beside} from './PhoneChrome'
 import {tappedAt} from './caret'
 import {Pictures} from './Pictures'
@@ -749,7 +750,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     <>
       {picked.length === 1 && pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings phone={!!phone} item={pickedVideo} onSet={setVideo} onPoster={() => { askPicture(true) }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
       {picked.length === 1 && pickedIsText && typeof pickedFirst?._key === 'string' && (editing
-        ? <><WordTools onLink={(p) => onEdit(p ?? pickedFirst._key)} />{phone && !beside && <KeyboardDown />}</>
+        ? <><WordTools />{phone && !beside && <KeyboardDown />}</>
         : <IconButton icon="edit" label="Edit" onPress={() => { const items = pickedCell?.piece.items ?? []; if (canType(items)) setEditing(items[items.length - 1]._key); else onEdit(pickedFirst._key) }} data-bar-edit="" />)}
       {picked.length === 1 && pickedPicture && <IconButton icon="picture" label="Change image" onPress={() => { askPicture() }} data-change-image="" />}
       <RemoveButton onPress={() => { setEditing(null); removePicked() }} />

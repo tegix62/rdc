@@ -6,7 +6,7 @@
 import {useState} from 'react'
 import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 
 export type Question = {id: number; body: string; answer?: 'yes' | 'no' | null; answered_by_person_id?: number | null}
 

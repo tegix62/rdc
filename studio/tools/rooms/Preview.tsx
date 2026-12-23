@@ -12,6 +12,8 @@ import type {BlockSpec} from '../../../src/lib/rooms/deck/blocks'
 import {moveHandBox, resizeHandBox, resizeHandCorner, overlaps} from '../../../src/lib/rooms/deck/hand'
 import {stretchWith, unstretchWith, LATTICES, M, type LatticeName} from '../../../src/lib/rooms/deck/grid'
 import roomCss from '../../../src/styles/room.css?raw'
+import {passUndoKeys} from '../undo'
+import {markPageWords, markPhoneWords, useTypeOnPreview, wordsAt, WORDS_CSS, type Aim, type PreviewWords} from './previewWords'
 
 const TOKENS = `:root{--color-navy:#002885;--color-navy-dark:#001c5e;--color-white:#fff;--color-gray-light:#f4f4f4;--color-gray:#666;--color-border:#e5e5e5;--color-ink:#1a1a1a;
 --font-heading:'Inter Tight','Helvetica Neue',Arial,sans-serif;--font-body:'Gothic A1','Helvetica Neue',Arial,sans-serif;color-scheme:light}
@@ -44,7 +46,7 @@ const OVERLAY = `.hand-ov{position:absolute;z-index:5}
 
 const DOC = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Gothic+A1:wght@400;500;700&display=swap">
-<style>${TOKENS}\n${roomCss}\n${OVERLAY}</style></head><body><div class="room" id="r"></div></body></html>`
+<style>${TOKENS}\n${roomCss}\n${OVERLAY}\n${WORDS_CSS}</style></head><body><div class="room" id="r"></div></body></html>`
 
 /** A page being edited by hand: its boxes get handles on the preview. A dealt page gets them too: the first drag makes it hand-made. */
 export type HandEdit = {/** the frame's module row height: 8 (16:9) or 10 (3:2); boxes are kept in 16:9 units and drawn stretched */ rowH?: number; /** a drawn-out area (in 16:9 units) the page is asked to fill, and where on screen to ask what it is */ onDraw?: (rect: {x: number; y: number; w: number; h: number}, at: {left: number; top: number; cell?: boolean}) => void; key: string; hand: HandPage; blocks: BlockSpec[]; lattice: LatticeName; name: (blockId: string) => string; onChange: (h: HandPage) => void; /** the box the phone's Arrange panel has selected: drawn with its name and an outline */ selected?: number; /** a finger tapped a box that is not selected: make it the selected one (a phone) */ onSelectBox?: (i: number) => void}
@@ -59,6 +61,8 @@ export type PhoneEdit = {
 }
 
 type Props = {
+  /** typing on the page: where the words are read from and go to */
+  words?: PreviewWords
   phoneEdit?: PhoneEdit | null
   edit?: HandEdit | null
   ctx: Ctx
@@ -91,7 +95,8 @@ const RAIL = `.room-deck{padding-top:0!important}.room-deck .fr{cursor:pointer;m
 .room-deck .add-after{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;height:28px;margin:-2px 0 8px;background:#fff;border:2px solid #002885;color:#002885;cursor:pointer}.room-deck .add-after:hover{background:#002885;color:#fff}.room-deck .add-after:focus-visible{outline:2px solid #002885;outline-offset:2px}
 .room-deck .fr.drop-before{box-shadow:0 -7px 0 -1px #0066ff}.room-deck .fr.drop-after{box-shadow:0 7px 0 -1px #0066ff}`
 
-const typing = (t: EventTarget | null) => !!t && t instanceof Element && !!t.closest('input,textarea,select,[contenteditable="true"]')
+/* not instanceof: an element of a frame is not this window's Element */
+const typing = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('input,textarea,select,[contenteditable]')
 
 /* Lines: the columns of the grid in use, solid, over the pages (a page is 62 units wide: the 58 of the grid and a margin of 2 each side). */
 function columnsCss(name: LatticeName | undefined): string {
@@ -101,7 +106,9 @@ function columnsCss(name: LatticeName | undefined): string {
   return `.lines .fr{background-image:${edges.map(line).join(',')},repeating-linear-gradient(to bottom,rgba(0,102,255,.28) 0 1px,transparent 1px calc(100cqw / 62 / 2))}`
 }
 
-export function Preview({ctx, pages, phone, lines, lattice, blob, roomSlug, edit, selected, onSelect, onPiece, only, onMovePage, compact, onAddAfter, phoneEdit}: Props) {
+export function Preview({words, ctx, pages, phone, lines, lattice, blob, roomSlug, edit, selected, onSelect, onPiece, only, onMovePage, compact, onAddAfter, phoneEdit}: Props) {
+  // true while words are typed on the preview: neither frame is drawn again until it stops
+  const hold = useRef(false)
   const addRef = useRef(onAddAfter)
   addRef.current = onAddAfter
   const peRef = useRef<PhoneEdit | null | undefined>(phoneEdit)
@@ -132,10 +139,12 @@ export function Preview({ctx, pages, phone, lines, lattice, blob, roomSlug, edit
     return () => window.removeEventListener('keydown', onKey)
   }, [phone, onKey])
 
+  const shownCtx = phone && only != null ? {...ctx, updates: ctx.updates.filter((u) => u.number === only)} : ctx
+  const mark = (doc: Document) => (phone ? markPhoneWords(doc, shownCtx) : markPageWords(doc, pages, ctx))
   const deckHtml = phone ? null : renderPages(pages, ctx, {inert: true})
   if (phone) {
-    return <DeckFrame data="preview" html={`<div class="room-phone">${renderPhone(only == null ? ctx : {...ctx, updates: ctx.updates.filter((u) => u.number === only)})}</div>`} lines={lines} blob={blob} roomSlug={roomSlug} width={390}
-      css={`[data-bid]{-webkit-touch-callout:none}[data-bid] *{-webkit-user-select:none;user-select:none}[data-bid] img{-webkit-user-drag:none;user-drag:none}[data-bid]>*{cursor:pointer}${phoneEdit?.selected ? `[data-bid="${CSS.escape(phoneEdit.selected)}"]>*{outline:3px solid #002885;outline-offset:-3px}` : ''}`}
+    return <DeckFrame key="phone" data="preview" words={words} mark={mark} hold={hold} html={`<div class="room-phone">${renderPhone(shownCtx)}</div>`} lines={lines} blob={blob} roomSlug={roomSlug} width={390}
+      css={`[data-bid]>.c6:not(.pcover){outline-offset:0!important}[data-bid]>:has([data-typing]){outline:0!important}[data-bid]{-webkit-touch-callout:none}[data-bid] *{-webkit-user-select:none;user-select:none}[data-bid] img{-webkit-user-drag:none;user-drag:none}[data-bid]>*{cursor:pointer}${phoneEdit?.selected ? `[data-bid="${CSS.escape(phoneEdit.selected)}"]>*{outline:3px solid #002885;outline-offset:-3px}` : ''}`}
       draw={drawPhone} sync={syncPhone} />
   }
   return (
@@ -143,7 +152,7 @@ export function Preview({ctx, pages, phone, lines, lattice, blob, roomSlug, edit
       {/* compact (a phone): the large page only, no rail of thumbnails */}
       {!compact && (
       <div data-rail-col style={{width: 170, flex: 'none', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 120px)', overflow: 'auto'}}>
-        <DeckFrame data="rail" title="Pages" html={renderPages(pages, ctx)} lines={false} blob={blob} roomSlug={roomSlug} css={RAIL} width="100%" onKey={onKey}
+        <DeckFrame data="rail" title="Pages" hold={hold} html={renderPages(pages, ctx)} lines={false} blob={blob} roomSlug={roomSlug} css={RAIL} width="100%" onKey={onKey}
           draw={(doc) => {
             doc.querySelectorAll<HTMLElement>('section.fr').forEach((el, i) => {
               el.classList.toggle('sel', el.dataset.key === sel?.key)
@@ -201,12 +210,15 @@ export function Preview({ctx, pages, phone, lines, lattice, blob, roomSlug, edit
                 if (to >= 1) moveRef.current?.(from, to)
               })
             }
-            doc.querySelector<HTMLElement>('section.fr.sel')?.scrollIntoView({block: 'nearest'})
+            // the rail alone scrolls to the picked page: scrollIntoView would move the whole Studio under the pointer
+            const on = doc.querySelector<HTMLElement>('section.fr.sel')
+            const col = doc.defaultView?.frameElement?.closest<HTMLElement>('[data-rail-col]')
+            if (on && col) col.scrollTop = Math.min(on.offsetTop, Math.max(col.scrollTop, on.offsetTop + on.offsetHeight - col.clientHeight))
           }} />
       </div>
       )}
       <div style={{flex: 1, minWidth: 0}}>
-        <DeckFrame data="preview" html={deckHtml!} lines={lines} blob={blob} roomSlug={roomSlug} width="100%" onKey={onKey} onPiece={onPiece}
+        <DeckFrame key="pages" data="preview" words={words} mark={mark} hold={hold} html={deckHtml!} lines={lines} blob={blob} roomSlug={roomSlug} width="100%" onKey={onKey} onPiece={onPiece}
           css={`.room-deck .fr iframe{pointer-events:none}${columnsCss(lattice)}${sel ? `.room-deck .fr:not([data-key="${CSS.escape(sel.key)}"]){display:none}` : ''}`}
           draw={(doc) => { if (edit && sel && edit.key === sel.key) drawHandles(doc, sel, editRef) }} />
       </div>
@@ -215,7 +227,8 @@ export function Preview({ctx, pages, phone, lines, lattice, blob, roomSlug, edit
 }
 
 /** One iframe with the room's stylesheet, drawn with the given html; pictures behind the admin login are fetched as the Studio. */
-function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, draw, sync, onKey, onPiece}: {
+function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug, css = '', width, draw, sync, onKey, onPiece}: {
+  words?: PreviewWords; mark?: (doc: Document) => void; hold?: {current: boolean}
   data: 'preview' | 'rail'; title?: string; html: string; lines: boolean; blob: Props['blob']; roomSlug: string; css?: string; width: number | string
   draw?: (doc: Document) => void; sync?: (doc: Document) => void; onKey?: (e: KeyboardEvent) => void; onPiece?: (pieceKind: string, pageKey: string, blockId?: string) => void
 }) {
@@ -225,10 +238,26 @@ function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, d
   drawRef.current = draw
   const syncRef = useRef(sync)
   syncRef.current = sync
+  const markRef = useRef(mark)
+  markRef.current = mark
+  const {start, aim, onTo, begin, editor, drawn, kbPad} = useTypeOnPreview(words, frame, hold)
+  /* a press on the frame that ends the typing elsewhere: drawing it again before the press is over would lose the click */
+  const press = useRef({down: false, owed: false})
+  const [again, setAgain] = useState(0)
+  useEffect(() => {
+    const doc = frame.current?.contentDocument
+    if (!ready || !doc || data !== 'rail') return
+    const down = () => { press.current.down = true }
+    const up = () => setTimeout(() => { press.current.down = false; if (press.current.owed) { press.current.owed = false; setAgain((n) => n + 1) } })
+    doc.addEventListener('pointerdown', down, true)
+    for (const n of ['pointerup', 'pointercancel']) doc.addEventListener(n, up, true)
+    return () => { doc.removeEventListener('pointerdown', down, true); for (const n of ['pointerup', 'pointercancel']) doc.removeEventListener(n, up, true) }
+  }, [ready, data])
 
   useEffect(() => {
     const f = frame.current
-    if (!f || !ready) return
+    if (!f || !ready || hold?.current) return
+    if (press.current.down) { press.current.owed = true; return }
     const doc = f.contentDocument!
     const root = doc.getElementById('r')!
     let st = doc.getElementById('extra')
@@ -241,9 +270,12 @@ function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, d
       f.style.height = `${Math.ceil(root.getBoundingClientRect().bottom + 8)}px`
     }
     fit()
+    Object.assign(doc, {__type: start, __aim: aim, __onTo: onTo})
+    markRef.current?.(doc)
     drawRef.current?.(doc)
     syncRef.current?.(doc)
-    ;(doc as any).fonts?.ready.then(() => { fit(); syncRef.current?.(doc) })
+    queueMicrotask(begin) // not inside the drawing itself: React would put the typing off
+    ;(doc as any).fonts?.ready.then(() => { if (hold?.current) return; fit(); syncRef.current?.(doc) })
     const prefix = `/for/${roomSlug}`
     for (const img of root.querySelectorAll<HTMLImageElement>('img')) {
       const src = img.getAttribute('src') || ''
@@ -251,7 +283,7 @@ function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, d
       img.removeAttribute('src')
       blob(src.slice(prefix.length)).then((u) => (img.src = u), () => {})
     }
-  }, [html, lines, ready, blob, roomSlug, draw]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [html, lines, ready, blob, roomSlug, draw, drawn, again]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // the style changes without drawing the page again (choosing a block must not make every picture load afresh)
   useEffect(() => {
@@ -270,23 +302,40 @@ function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, d
     return () => doc.removeEventListener('keydown', onKey)
   }, [ready, onKey])
 
+  useEffect(() => { const f = frame.current; if (ready && f?.contentDocument) return passUndoKeys(f.contentDocument, f) }, [ready])
+
   // a click on a piece of the page goes to the block behind it
   const pieceRef = useRef(onPiece)
   pieceRef.current = onPiece
   useEffect(() => {
-    const doc = frame.current?.contentDocument
-    if (!ready || !doc || !onPiece) return
+    const doc = frame.current?.contentDocument as (Document & {__ended?: boolean}) | null | undefined
+    if (!ready || !doc) return
+    // a press that began while words were being typed ends the typing; on other words of his it goes on there
+    let from = {x: 0, y: 0}, next: Aim | null = null
+    const down = (e: PointerEvent) => {
+      from = {x: e.clientX, y: e.clientY}
+      doc.__ended = !!hold?.current && !(e.target as HTMLElement).closest?.('[data-typing]')
+      next = doc.__ended ? aim(e.clientX, e.clientY) : null
+    }
+    // the typing ends with the click, not before: the page drawn afresh under a press would lose the click
+    const hold1 = (e: MouseEvent) => { if (next) e.preventDefault() }
     const click = (e: MouseEvent) => {
+      if ((e.target as HTMLElement).closest?.('[data-typing]')) return
+      if (doc.__ended) { if (!next || !onTo(next)) (doc.activeElement as HTMLElement | null)?.blur(); return }
       // an overlay (the drag handles) may sit over the piece: look through to what is under the pointer
       const under = doc.elementsFromPoint(e.clientX, e.clientY) as HTMLElement[]
+      // a click on his own words types there (a drag that ends over them does not)
+      if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < 5 && start(e.clientX, e.clientY)) return
       const box = under.find((x) => x.dataset?.block) // a hand page's box already names its block
       const piece = under.find((x) => x.dataset?.piece)
       const fr = (piece ?? box)?.closest<HTMLElement>('section.fr') ?? under.find((x) => x.matches?.('section.fr'))
       if (box) pieceRef.current?.('', fr?.dataset.key ?? '', box.dataset.block)
       else if (piece && fr) pieceRef.current?.(piece.dataset.piece!, fr.dataset.key!)
     }
+    doc.addEventListener('pointerdown', down, true)
+    doc.addEventListener('mousedown', hold1)
     doc.addEventListener('click', click)
-    return () => doc.removeEventListener('click', click)
+    return () => { doc.removeEventListener('pointerdown', down, true); doc.removeEventListener('mousedown', hold1); doc.removeEventListener('click', click) }
   }, [ready, !!onPiece])
 
   // the room's width decides its type size: fit again whenever it changes
@@ -298,7 +347,7 @@ function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, d
     let raf = 0
     // refit on the next frame, not inside the observer: resizing the frame while it reports made WebKit warn of a resize loop
     const ro = new ResizeObserver(() => {
-      if (root.clientWidth === w) return
+      if (root.clientWidth === w || hold?.current) return
       w = root.clientWidth
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(() => {
@@ -312,14 +361,17 @@ function DeckFrame({data, title, html, lines, blob, roomSlug, css = '', width, d
 
   const attr = data === 'rail' ? {'data-rail': ''} : {'data-preview': ''}
   return (
+    <>
+    {editor}
     <iframe
       ref={frame}
       {...attr}
       title={title ?? 'Preview'}
       srcDoc={DOC}
       onLoad={() => setReady(true)}
-      style={{border: data === 'rail' ? 0 : '1px solid #1a1a1a', width, maxWidth: '100%', height: 300, display: 'block', margin: '0 auto', background: '#fff', boxSizing: 'border-box', minHeight: data === 'rail' ? 'calc(100vh - 160px)' : undefined}}
+      style={{border: data === 'rail' ? 0 : '1px solid #1a1a1a', width, maxWidth: '100%', height: 300, display: 'block', margin: '0 auto', background: '#fff', boxSizing: 'border-box', minHeight: data === 'rail' ? 'calc(100vh - 160px)' : undefined, marginBottom: kbPad || undefined}}
     />
+    </>
   )
 }
 
@@ -346,10 +398,10 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
   e.hand.boxes.forEach((b, i) => {
     const el = doc.createElement('div')
     const piece = page.lay.find((l) => l.R.x - 2 === b.x && l.R.y - 5 === b.y)
-    el.className = `hb${marked.has(i) ? ' ov' : ''}${e.selected === i ? ' sel' : ''}`
+    const spec = e.blocks.find((x) => x.id === b.block)
+    el.className = `hb${marked.has(i) ? ' ov' : ''}${e.selected === i ? ' sel' : ''}${['words', 'note', 'next'].includes(spec?.type ?? '') ? ' wd' : ''}`
     el.setAttribute('data-hbox', String(i))
     el.style.cssText = `left:${((b.x + 2) / 62) * 100}%;top:${((toFrame(b.y) + 5) / frameH) * 100}%;width:${(b.w / 62) * 100}%;height:${((toFrame(b.y + b.h) - toFrame(b.y)) / frameH) * 100}%`
-    const spec = e.blocks.find((x) => x.id === b.block)
     el.innerHTML = `<span class="nm">${(e.name(b.block) || '').replace(/</g, '&lt;')}${piece?.continues ? ', continues' : ''}</span>` +
       ['left', 'right', 'top', 'bottom', 'tl', 'tr', 'bl', 'br'].map((h) => `<i class="hd" data-h="${h}"></i>`).join('')
     el.dataset.type = spec?.type ?? ''
@@ -375,6 +427,7 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
         el.removeEventListener('pointerup', up)
         el.removeEventListener('pointercancel', cancel)
         el.style.transform = ''
+        if (Math.hypot(u.clientX - x0, u.clientY - y0) < 5) return // a click, not a drag
         const k = unit()
         const cur = ref.current!
         // pointer travel in frame units; a box's own heights are in 16:9 units, so each edge is mapped back through its own place
@@ -404,14 +457,16 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
   }
   // a finger drags the page, so on a touch screen a tap is the way in (the mouse and pen do it on pointer up, below)
   ov.addEventListener('click', (ev) => {
-    if (ev.target !== ov || !ref.current?.onDraw) return
+    if (ev.target !== ov || !ref.current?.onDraw || wordsAt(doc, ev.clientX, ev.clientY)) return
     const touch = (ev as PointerEvent).pointerType === 'touch' || !!doc.defaultView?.matchMedia('(hover: none)').matches
     if (touch) askAt(ev.clientX, ev.clientY)
   })
   // drag out an area on the empty page: a rubber band, then the page is asked what goes there (a mouse or pen; a finger scrolls)
   ov.style.cursor = 'crosshair'
+  // words he wrote that no box covers are typed in, not drawn over
+  ov.addEventListener('pointermove', (ev) => { ov.style.cursor = ev.target === ov && wordsAt(doc, ev.clientX, ev.clientY) ? 'text' : 'crosshair' })
   ov.addEventListener('pointerdown', (ev) => {
-    if (ev.target !== ov || ev.button || ev.pointerType === 'touch' || !ref.current?.onDraw) return
+    if (ev.target !== ov || ev.button || ev.pointerType === 'touch' || !ref.current?.onDraw || wordsAt(doc, ev.clientX, ev.clientY)) return
     ev.preventDefault()
     const r = ov.getBoundingClientRect()
     const x0 = ev.clientX - r.left, y0 = ev.clientY - r.top
@@ -462,13 +517,27 @@ function wirePhoneEdit(doc: Document, ref: {current: PhoneEdit | null | undefine
     const w = wrap(ev.target)
     if (!pe || !w) return
     const x0 = ev.clientX, y0 = ev.clientY, t0 = Date.now(), id = w.dataset.bid!
+    // a press that began while words were being typed ends the typing, and goes on in other words of his (one inside them is the cursor's)
+    const inWords = !!(ev.target as HTMLElement).closest('[data-typing]')
+    const busy = !!doc.querySelector('[data-typing]')
     const done = (u: PointerEvent) => {
       doc.removeEventListener('pointerup', done)
       doc.removeEventListener('pointercancel', gone)
       if (live.__dragged) return
       if (Math.hypot(u.clientX - x0, u.clientY - y0) > 10 || Date.now() - t0 > 600) return
-      const cur = ref.current
-      if (cur) cur.onSelect(cur.selected === id ? null : id)
+      if (inWords) return
+      const next: Aim | null = busy ? live.__aim?.(u.clientX, u.clientY) : null
+      if (busy && !next) { (doc.activeElement as HTMLElement | null)?.blur(); return }
+      const tapped = () => {
+        const cur = ref.current
+        if (next) { if (live.__onTo(next, () => ref.current?.onSelect(id))) cur?.onSelect(null); return }
+        // a tap on his own words types there, with nothing over them; the block is picked (to be moved) when the typing stops
+        if (live.__type?.(u.clientX, u.clientY, () => ref.current?.onSelect(id))) cur?.onSelect(null)
+        else cur?.onSelect(cur.selected === id ? null : id)
+      }
+      if (u.pointerType !== 'touch' || !wordsAt(doc, u.clientX, u.clientY)) return tapped()
+      // a finger on words: at the touch's own end, and no stand-in mouse press after it, which would take the cursor back out
+      doc.addEventListener('touchend', (t) => { t.preventDefault(); tapped() }, {once: true, passive: false})
     }
     const gone = () => { doc.removeEventListener('pointerup', done); doc.removeEventListener('pointercancel', gone) }
     doc.addEventListener('pointerup', done)
@@ -490,7 +559,7 @@ const GRIP_ICON = '<svg width="20" height="20" viewBox="0 0 16 16" fill="none" s
 function syncGrip(doc: Document, ref: {current: PhoneEdit | null | undefined}) {
   doc.querySelectorAll('[data-grip]').forEach((g) => g.remove())
   const pe = ref.current
-  if (!pe?.selected || !pe.canMove(pe.selected)) return
+  if (!pe?.selected || !pe.canMove(pe.selected) || doc.querySelector('[data-typing]')) return
   const id = pe.selected
   const w = doc.querySelector<HTMLElement>(`[data-bid="${CSS.escape(id)}"]`)
   if (!w || !doc.body) return

@@ -82,7 +82,7 @@ const labels = (sel) => page.locator(`${sel} button`).evaluateAll((bs) => bs.map
 await list()
 check('the list has Home, Work and Pages headings', (await page.locator('[data-page-list]').innerText()).includes('Home') && (await page.locator('[data-page-list]').innerText()).includes('Work') && (await page.locator('[data-page-list]').innerText()).includes('Pages'))
 check('case studies in their order (orderRank)', (await page.locator('[data-page-entry]').allInnerTexts()).join('|') === 'Home|Chateau Seven|Two Point Oh|Dealt|About|Blank|New Post|Old Post', (await page.locator('[data-page-entry]').allInnerTexts()).join('|'))
-check('the open one is navy with white text', await page.locator('[data-page-entry="cs1"]').evaluate((e) => getComputedStyle(e).backgroundColor === 'rgb(0, 40, 133)' && getComputedStyle(e).color === 'rgb(255, 255, 255)'))
+check('the open one has the chosen look: navy words, bold, a line under them', await page.locator('[data-page-entry="cs1"]').evaluate((e) => { const c = getComputedStyle(e); return c.boxShadow === 'rgb(0, 40, 133) 0px -3px 0px 0px inset' && c.fontWeight === '700' && c.color === 'rgb(0, 40, 133)' && c.backgroundColor === 'rgb(255, 255, 255)' }))
 await page.keyboard.press('Escape'); await settle()
 check('Escape puts the list away', (await page.locator('[data-page-list]').count()) === 0)
 await list(); await page.locator('[data-list-away]').click({position: {x: 900, y: 300}}); await settle()
@@ -271,15 +271,33 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('pasted words come in plain, a line a paragraph', now.length === was.length + 2 && now[0].children.map((c) => c.text).join('') === 'Typed wordsone' && now[1].children[0].text === 'two' && !JSON.stringify(now).includes('red'), JSON.stringify(now.slice(0, 2)))
   await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle(200)
   check('Undo takes the typing back a sitting at a time', (await words()).length === was.length && (await page.locator('[data-row="tx"] [data-para]').count()) === was.length)
-  /* the pencil types; the link button is for the form; Escape stops typing and keeps the pick */
+  /* the pencil types; Escape stops typing and keeps the pick */
   await page.locator('[data-para="p1"]').click(); await settle(); await page.keyboard.press('Escape'); await settle()
   check('Escape stops typing and keeps it picked', (await typing()) === 0 && (await page.locator('[data-pick]').count()) === 1)
   const n = await page.evaluate(() => (window.__intents ?? []).length)
   await page.locator('[data-bar-edit]').click(); await settle()
   check('Edit types on the page, it does not leave it', (await typing()) === 1 && (await page.evaluate(() => (window.__intents ?? []).length)) === n)
-  await page.locator('[data-para="p2"]').click(); await page.locator('[data-link-form]').click(); await settle()
-  const got = await page.evaluate(() => window.__intents?.at(-1))
-  check('Link opens the form at that paragraph', got[0] === 'edit' && got[1].id === 'cs1' && got[1].path === 'sections[_key=="tx"].body[_key=="p2"]', JSON.stringify(got))
+  /* Link: where it goes is typed in the bar, and the words stay where they are */
+  { const linkTo = page.locator('[data-link-to]'), p2 = async () => (await words()).find((b) => b._key === 'p2'), first = await p2(), t = await tx()
+    const pick = async () => { await page.locator('[data-para="p2"]').click(); await settle(); await page.keyboard.press(END); await page.keyboard.press('Shift+Control+ArrowLeft') }
+    await pick(); await page.locator('[data-bar] [data-link]').click(); await settle(100)
+    check('Link asks in the bar where it goes, with the cursor there, still typing', (await linkTo.count()) === 1 && (await linkTo.evaluate((e) => e === document.activeElement)) && (await typing()) === 1)
+    await page.keyboard.type('javascript:alert(1)'); await page.keyboard.press('Enter'); await settle(100)
+    check('an address that will not work says so and stays', (await page.locator('[data-link-box] [role=alert]').count()) === 1 && (await linkTo.count()) === 1)
+    await linkTo.fill('example.com/shop'); await page.keyboard.press('Enter'); await settle(100)
+    check('Enter gives the words back the cursor, nothing written yet', (await linkTo.count()) === 0 && (await page.evaluate(() => !!document.activeElement?.closest('[data-typing]'))) && (await tx()) === t)
+    await away(); let b = await p2()
+    check('the link is on the chosen words, whole address, in one patch; the words are the same', (await tx()) === t + 1 && b.markDefs.length === (first.markDefs?.length ?? 0) + 1 && b.markDefs.at(-1).href === 'https://example.com/shop' && b.markDefs.at(-1)._type === 'link' && b.children.at(-1).marks.includes(b.markDefs.at(-1)._key) && b.children.map((c) => c.text).join('') === first.children.map((c) => c.text).join(''), JSON.stringify(b))
+    await pick(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft'); await page.locator('[data-bar] [data-link]').click(); await settle(100)
+    check('a link pressed again shows where it goes', (await linkTo.inputValue()) === 'https://example.com/shop', await linkTo.inputValue())
+    await linkTo.fill('/about'); await away(); b = await p2()
+    check('changed, and kept by a press elsewhere on the page', b.markDefs.at(-1).href === '/about', JSON.stringify(b.markDefs))
+    await pick(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft'); await page.locator('[data-bar] [data-link]').click(); await linkTo.fill(''); await page.keyboard.press('Enter'); await away(); b = await p2()
+    check('emptied, the link goes and the words stay', b.markDefs.length === (first.markDefs?.length ?? 0) && b.children.map((c) => c.text).join('') === first.children.map((c) => c.text).join(''), JSON.stringify(b))
+    await pick(); await page.locator('[data-bar] [data-link]').click(); await page.keyboard.press('Escape'); await away()
+    check('Escape leaves no link', JSON.stringify((await p2()).markDefs) === JSON.stringify(b.markDefs))
+    const back = (await tx()) - t; for (let i = 0; i < 3; i++) { await page.locator('[data-undo]').click(); await settle(100) }
+    check('and Undo takes each back', back === 3 && JSON.stringify(await p2()) === JSON.stringify(first), `${back} ${JSON.stringify(await p2())}`) }
   await away()
   /* moving it while typing: from just outside its box */
   await page.locator('[data-para="p1"]').click(); await settle()
@@ -367,6 +385,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const left = Math.round((width - room) / 2)
   const drawn = () => page.locator('[data-grid-column]').evaluateAll((els) => els.map((e) => parseFloat(e.style.left)).sort((a, b) => a - b))
   const within = (xs, want) => xs.length === want.length && xs.every((x, i) => Math.abs(x - want[i]) <= 1)
+  check('the four grids and Free have five different pictures', new Set(await page.locator('[data-grid-choice] svg, [data-free] svg').evaluateAll((els) => els.map((e) => e.innerHTML))).size === 5)
+  check('the lit grid has the chosen look, and no box', await page.locator('[data-grid-choice][aria-pressed="true"]').evaluate((e) => { const c = getComputedStyle(e); return c.boxShadow === 'rgb(0, 40, 133) 0px -3px 0px 0px inset' && c.fontWeight === '700' && c.borderTopStyle === 'none' }))
   await page.locator('[data-grid-choice="gerstner"]').click(); await settle()
   for (const [choice, id] of [['six', 'six'], ['times', 'times'], ['tufte', 'tufte']]) {
     await page.locator(`[data-grid-choice="${choice}"]`).click(); await settle()
@@ -528,7 +548,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     {_type: 'mediaRowSection', _key: 'rd', edgeToEdge: true, items: pics('rd', 1, 1600, 900)},
   ])
   await settle(200)
-  check('Shuffle is navy with nothing picked, and Select all is gone from the bar', !(await page.locator('[data-shuffle]').isDisabled()) && (await page.locator('[data-shuffle]').evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(0, 40, 133)' && (await page.locator('[data-select-all]').count()) === 0)
+  check('Shuffle is on with nothing picked, navy words and not filled (Publish is the one filled button), and Select all is gone from the bar', !(await page.locator('[data-shuffle]').isDisabled()) && (await page.locator('[data-shuffle]').evaluate((e) => { const c = getComputedStyle(e); return c.color === 'rgb(0, 40, 133)' && c.backgroundColor === 'rgba(0, 0, 0, 0)' })) && (await page.locator('[data-select-all]').count()) === 0)
   const t0 = await tx()
   await page.locator('[data-shuffle]').click(); await settle(150)
   const d = await page.evaluate(() => window.__docs['drafts.cs4'])
@@ -935,9 +955,12 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const after = (await pdr()).body
     const changed = after.filter((b, i) => JSON.stringify(b) !== JSON.stringify(before[i]))
     check('typing writes one patch when it stops, to that paragraph only', (await tx()) === tt + 1 && after.length === before.length && changed.length === 1 && changed[0]._key === key && /TYPED/.test(changed[0].children.map((c) => c.text).join('')), JSON.stringify(changed))
-    await pEl.click(); await settle(100); await page.locator('[data-link-form]').click(); await settle(100)
-    const got = await page.evaluate(() => window.__intents?.at(-1))
-    check('Link opens the post in Structure at that paragraph', got && got[0] === 'edit' && got[1].id === 'bp1' && got[1].path === `body[_key=="${key}"]`, JSON.stringify(got))
+    { const t0 = await tx(); await pEl.click(); await settle(100); await page.keyboard.press(END); await page.keyboard.press('Shift+Control+ArrowLeft'); await page.locator('[data-bar] [data-link]').click(); await page.keyboard.type('not one'); await page.keyboard.press('Enter'); await settle(100)
+      check('post: an address that will not work says so', (await page.locator('[data-link-box] [role=alert]').count()) === 1)
+      await page.locator('[data-link-to]').fill('https://example.com'); await page.locator('[data-link-done]').click(); await settle(100); await page.mouse.click(10, 500); await settle(200)
+      const b = (await pdr()).body.find((x) => x._key === key)
+      check('post: the link is typed in the bar, one patch', (await tx()) === t0 + 1 && b.markDefs?.at(-1)?.href === 'https://example.com', JSON.stringify(b))
+      await page.locator('[data-undo]').click(); await settle(150) }
     await page.mouse.click(10, 500); await settle(100)
     /* moved by its edge while it is typed in; what was typed is kept, and so is what was typed before clicking another box */
     await pEl.click(); await settle(100); await page.keyboard.press(END); await page.keyboard.type(' KEPT')
@@ -1267,7 +1290,10 @@ for (const size of SIZES) {
   const before = await t.all()
   await t.plus('page')
   check(`${name}: the plus beside Pages opens an empty page, Page settings open, the cursor in Title`, (await t.settingsOpen()) && (await t.focused()) === 'title' && (await p.locator('[data-row]').count()) === 0 && (await p.locator('[data-field="title"]').inputValue()) === '')
+  { const left = (q) => p.locator(q).first().evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return (e.matches('input') ? e : r).getBoundingClientRect().left }), a = await left('[data-settings-close]'), b = await left('[data-field="title"]')
+    check(`${name}: the word Close stands on the left edge of the boxes above it`, Math.abs(a - b) <= 1, `${a} ${b}`) }
   await t.tap('[data-settings-close]')
+  check(`${name}: an empty page shows where its first piece goes, before anything is pressed`, (await p.locator('[data-place-here]:visible, [data-plus-spot]:visible').count()) === 1)
   await t.openPage('pg1')
   check(`${name}: a plus pressed and left writes nothing`, (await t.tx()) === 0 && (await t.all()) === before)
   check(`${name}: a page opened after that has Page settings closed`, !(await t.settingsOpen()))
@@ -1629,11 +1655,14 @@ for (const size of SIZES) {
   check('phone: a tap on a page opens it, as a phone sees it; nothing written', (await phone.locator('[data-canvas][data-phone="phone"]').count()) === 1 && (await ptx()) === 0)
   check('phone: no old stack, no Move up or Move down', (await phone.locator('[data-phone-stack], [data-move-up], [data-move-down]').count()) === 0)
   check('phone: the page is the site\'s phone page - one column 358 wide', Math.round((await pbox(item('r1', 0))).width) === 358, String((await pbox(item('r1', 0))).width))
+  check('phone: nothing makes the tool wider than the phone, the settings waiting beside it included', await phone.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
   check('phone: a strip scrolls sideways (3 pictures run past the screen)', await phone.locator('[data-strip="r3"]').evaluate((e) => e.scrollWidth > e.clientWidth))
 
   /* the bar at the top is always the same; in Phone view with nothing picked there is no bar at the bottom */
   const labels = (sel) => phone.locator(sel).evaluateAll((bs) => bs.filter((b) => b.offsetParent).map((b) => b.getAttribute('aria-label') || b.innerText.trim()).join())
-  check('phone: the top bar is Pages, the name, the other view, Undo, Redo, Publish', (await labels('[data-phone-top] button')) === 'Pages,Chateau Seven,Computer,Undo,Redo,Publish', await labels('[data-phone-top] button'))
+  check('phone: the top bar is Pages, the name, Undo, Redo, then the other view and Publish', (await labels('[data-phone-top] button')) === 'Pages,Chateau Seven,Undo,Redo,Computer,Publish', await labels('[data-phone-top] button'))
+  /* the same place as in Rooms (test-rooms-phone-room.mjs) */
+  check('phone: Undo stands where Rooms has it', Math.round((await phone.locator('[data-phone-top] [data-undo]').boundingBox()).x) === 130, String((await phone.locator('[data-phone-top] [data-undo]').boundingBox()).x))
   check('phone: nothing picked in Phone view, no bar at the bottom and no deals', !(await phone.locator('[data-phone-tools]').isVisible()) && (await phone.locator('[data-deals], [data-shuffle]').count()) === 0)
   /* whole on screen, big enough for a finger, on top of everything, and none over another */
   const reachable = (sel) => phone.locator(sel).evaluateAll((all) => { const bs = all.filter((b) => b.offsetParent); return bs.length > 0 && bs.every((b) => { const r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.left >= 0 && r.right <= document.documentElement.clientWidth && r.top >= 0 && r.bottom <= 844 && r.width >= 44 && r.height >= 44 && (hit === b || b.contains(hit)) }) })

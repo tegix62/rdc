@@ -6,6 +6,7 @@
   until Chris edits it or the page is published (a published address moves only when he types a new one), shown as the page's path. An untitled page opens with the cursor in Title. `bad` is the box
   that stopped Publish: outlined in red.
 */
+import {RButton} from '../button'
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {useClient} from 'sanity'
 import {POST_CATEGORIES, WORK_CATEGORIES} from '../../lib/categories'
@@ -20,7 +21,6 @@ import {ALERT, INK, NAVY} from '../look'
 export const slugify = (s: string): string => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
 const FIELD = {display: 'block', width: '100%', height: 40, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${NAVY}`, background: '#fff', color: INK, fontFamily: '"Gothic A1", sans-serif', fontSize: 16, borderRadius: 0} as const
-const SETTINGS_BTN = {height: 44, padding: '0 16px', border: `1px solid ${NAVY}`, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'} as const
 const LABEL = {display: 'block', margin: '16px 0 6px', font: '700 13px "Inter Tight", sans-serif', color: NAVY} as const
 
 export function PageSettings({doc, published = false, open, write, onClose, onEditForm, phone = false, bad = null}: {doc: any; /** it is on the site, so its address is one people have */ published?: boolean; open: boolean; write: (change: Change) => unknown; onClose: () => void; onEditForm?: () => void; phone?: boolean; bad?: Problem}) {
@@ -48,7 +48,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
   const field = (name: Problem) => (bad === name ? {...FIELD, border: `2px solid ${ALERT}`} : FIELD)
 
   const shownAddr = follows ? slugify(title) : addr
-  const prefix = (pathFor({...doc, slug: {current: 'x'}})?.path ?? '/x').replace(/x$/, '')
+  const path = pathFor({...doc, slug: {current: slugify(shownAddr)}})
   const commitTitle = () => {
     if (title === (doc?.title ?? '')) return
     const fields: Record<string, any> = {title}
@@ -74,7 +74,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
       <input id="ps-title" ref={boxes.title} data-field="title" aria-invalid={bad === 'title' || undefined} style={field('title')} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle} />
       <label style={LABEL} htmlFor="ps-addr">Address</label>
       <input id="ps-addr" ref={boxes.address} data-field="address" aria-invalid={bad === 'address' || undefined} style={field('address')} value={shownAddr} onChange={(e) => { setFollows(false); setAddr(e.target.value) }} onBlur={commitAddr} />
-      <div data-path style={{marginTop: 6, font: '400 14px/20px "Gothic A1", sans-serif', color: INK, minHeight: 20}}>{slugify(shownAddr) && prefix + slugify(shownAddr)}</div>
+      <div data-path style={{marginTop: 6, font: '400 14px/20px "Gothic A1", sans-serif', color: INK, minHeight: 20}}>{slugify(shownAddr) && path?.path /* a grid item has no page: the grid it is in */}</div>
       {bad === 'address' && slugNow && slugify(shownAddr) === slugNow && <div data-address-taken role="alert" style={{marginTop: 2, font: '700 14px/20px "Gothic A1", sans-serif', color: ALERT}}>Already used by another page</div>}
       <label style={LABEL} htmlFor="ps-desc">Description</label>
       <textarea id="ps-desc" data-field="description" style={{...FIELD, height: 160, padding: '8px 10px', lineHeight: '24px', resize: 'none'}} value={desc} onChange={(e) => setDesc(e.target.value)} onBlur={commitDesc} />
@@ -90,8 +90,8 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
         </select>
       </>}
       <div style={{display: 'flex', gap: 8, marginTop: 16}}>
-        <button type="button" data-settings-close onClick={onClose} style={{...SETTINGS_BTN, background: NAVY, color: '#fff'}}>Close</button>
-        {onEditForm && <button type="button" data-settings-edit onClick={onEditForm} style={{...SETTINGS_BTN, background: '#fff', color: INK}}>Edit</button>}
+        <RButton edge data-settings-close onClick={onClose}>Close</RButton>
+        {onEditForm && <RButton data-settings-edit onClick={onEditForm}>Edit</RButton>}
       </div>
     </div>
     {choosing && <Pictures phone={phone} onClose={() => setChoosing(false)} onPick={setPicture} />}

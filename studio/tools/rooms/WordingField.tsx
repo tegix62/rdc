@@ -9,7 +9,7 @@ import {RoomsTextInput} from './RoomsTextInput'
 import {DEFAULT_LABELS, type LabelKey} from '../../../src/lib/rooms/deckData'
 import {PopMenu} from './PopMenu'
 import {fieldName} from './blocksUi'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 
 type Props = {
   labelKey: LabelKey

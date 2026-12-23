@@ -12,8 +12,7 @@ import {nudgeBox, sizeBox, swapBoxes, type Dir} from './arrangeSteps'
 import {RoomsCheckbox} from './RoomsCheckbox'
 import {COPY} from './ui/copy'
 import {Icon, type IconName} from '../icons'
-import {RButton} from './ui/RButton'
-import {SELECTED} from './ui/states'
+import {RButton} from '../button'
 import {COLOR, FONT} from '../look'
 
 type Props = {
@@ -51,7 +50,7 @@ export function ArrangeSheet({hand, blocks, lattice, name, selected, onSelect, o
         <div style={{fontFamily: FONT.head, fontSize: 14, fontWeight: 600, color: COLOR.ink, marginBottom: 6}}>{L.pickBox}</div>
         <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
           {hand.boxes.map((b, k) => (
-            <RButton key={k} data-arrange-box aria-pressed={k === i} style={{height: 44, ...(k === i ? SELECTED : {})}} onClick={() => onSelect(k)}>{name(b.block) || `${k + 1}`}</RButton>
+            <RButton key={k} data-arrange-box aria-pressed={k === i} onClick={() => onSelect(k)}>{name(b.block) || `${k + 1}`}</RButton>
           ))}
         </div>
       </div>

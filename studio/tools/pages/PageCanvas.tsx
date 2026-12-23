@@ -32,7 +32,8 @@ import {useKeepTyping} from './useKeepTyping'
 import {Plus} from './Plus'
 import {Pictures} from './Pictures'
 import {useDeleteKey} from './useDeleteKey'
-import {BESIDE_W, Group, IconButton, KeyboardDown, OnPiece, PanelChoice, RemoveButton} from './PhoneChrome'
+import {BESIDE_W, KeyboardDown, OnPiece, PanelChoice, RemoveButton} from './PhoneChrome'
+import {Group, IconButton} from '../button'
 import type {Beside} from './PhoneChrome'
 import {caretToTap, tappedAt} from './caret'
 import {HEADING, setBody} from '../../../src/lib/builder/edit'
@@ -574,7 +575,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     const held = drag!.hold.held
     return held && shown && held.ids.includes(boxOf(shown, r.key)?.id ?? '') ? give(held, drag!, scale) : null
   }
-  const shownHint = asking ?? hover
+  /* an empty page shows where its first piece goes, as a phone does; elsewhere the place shows under the pointer */
+  const shownHint = asking ?? hover ?? (rows.length ? null : targetAt(TOP))
   /* the controls stand above the piece (never over its words), below it where there is no room; in the page's drawn size, so they stay their own */
   const anchor = pickedItem && pickedRow ? {r: pickedRow, it: pickedItem} : present.length > 1 ? {r: rowOf(present[present.length - 1].rowKey)!, it: rowOf(present[present.length - 1].rowKey)!.items.find((i) => i.key === present[present.length - 1].itemKey)!} : null
   const pieceTop = anchor ? (anchor.r.y + padOf(anchor.r)) * scale : 0
@@ -643,7 +645,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
         </>
       ) : pickedRow.kind === 'block' && hasEdit(pickedRow.type) ? <IconButton icon="edit" label="Edit" onPress={() => api!.onEditBlock(pickedRow.key)} data-bar-edit="" /> : null}
       {words && !editing && <IconButton icon="edit" label="Edit" onPress={() => { const key = pickedRow.kind === 'text' ? null : pickedItem.key; const body = key ? itemOf(secOf(pickedRow.key), key)?.body : secOf(pickedRow.key)?.body; if (canType(body)) setEditing({rowKey: pickedRow.key, itemKey: pickedItem.key, para: String(body[body.length - 1]._key ?? body.length - 1)}); else api!.onEditWords(pickedRow.key, key, null) }} data-bar-edit="" />}
-      {words && editing && editing.para !== HEADING && <WordTools onLink={(p) => api!.onEditWords(pickedRow.key, pickedRow.kind === 'text' ? null : pickedItem.key, p)} />}
+      {words && editing && editing.para !== HEADING && <WordTools />}
       {editing && onPhone && !beside && <KeyboardDown />}
       {(pickedRow.type === 'homeTopSection' || pickedRow.type === 'homeEndSection') && <IconButton icon="picture" label="Change image" onPress={() => askPicture(pickedRow.key, pickedItem.key)} data-change-image="" />}
       {!isHomeBlock(pickedRow.type) && <RemoveButton onPress={() => { setEditing(null); api!.onRemove(pickedRow.key, pickedRow.kind === 'pictures' ? pickedItem.key : null); setPicked(null) }} />}

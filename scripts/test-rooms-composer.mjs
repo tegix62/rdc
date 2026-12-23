@@ -108,6 +108,20 @@ check('Redo takes it away again', (await orderNow()) === without)
 await page.locator('[data-room-header]').click({position: {x: 5, y: 5}})
 await page.keyboard.press('Control+z'); await page.waitForTimeout(500)
 check('Ctrl+Z is Undo too', (await orderNow()).includes('words') && (await savedOrder()).includes('words'))
+{ // the keys work wherever the last press was: on the pages, on a tick, in a box nothing was typed in
+  const start = await orderNow(), move = async () => { await page.locator('[data-composer] [data-block][data-type="words"]').getByRole('button', {name: 'Move down'}).click(); await page.waitForTimeout(350) }
+  const back = async () => { await page.keyboard.press('Control+z'); await page.waitForTimeout(400); return (await orderNow()) === start }
+  for (const [name, frame] of [['the list of pages', rail], ['the page', prev]]) {
+    await move()
+    await frame.locator('.fr:visible').first().click({position: {x: 5, y: 5}}); await page.waitForTimeout(200)
+    check(`Ctrl+Z works after a press on ${name}`, (await orderNow()) !== start && await back())
+  }
+  await move(); await page.getByLabel('Your words', {exact: true}).focus()
+  check('and with the cursor in a box nothing was typed in', await back())
+  const tick = page.getByRole('checkbox', {name: 'Starts a new page'}).first(), was = await tick.isChecked()
+  await tick.click(); await page.waitForTimeout(300); await page.keyboard.press('Control+z'); await page.waitForTimeout(400)
+  check('and after a tick', (await tick.isChecked()) === was)
+}
 { // pressed quickly: what is saved ends as what is shown
   const start = await orderNow()
   await page.evaluate(async () => { for (let i = 0; i < 6; i++) { document.querySelector(i % 2 ? '[data-undo]' : '[data-redo]').click(); await new Promise((r) => setTimeout(r, 15)) } })

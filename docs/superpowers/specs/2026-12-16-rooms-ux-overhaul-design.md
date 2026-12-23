@@ -78,6 +78,20 @@ Merged to main and deployed (PRs up to #104):
   person) and Payment link (docs/rooms-setup.md), blocks, sets, Shuffle / Try another layout /
   Keep this layout, hand-made pages, upload queue (`studio/tools/rooms/upload.ts`).
 
+### Dec 23: one shell with Pages, and typing on the page
+
+Built, not merged until Chris has seen it. Sending, signing, watermarks and what a client receives did not change.
+
+- One top bar (`tools/ToolBar.tsx`) and one list (`tools/DocList.tsx`), both shared with Pages. The list of rooms folds away; the
+  back arrow opens it over the work.
+- New room is a plus by Active. It asks for the name and the kind, nothing else. People and their contract links are under
+  Manage, People; the scope is under Room settings.
+- His own words are typed on the preview (`rooms/previewWords.tsx`): your words, a text's heading and words, what happens next. One
+  press goes from one text into another. A text just added has the cursor, and the first letter goes over "New text".
+- Undo and Redo work from the keys wherever the last press was, the preview's frames too (`passUndoKeys` in `tools/undo.ts`).
+- On a phone, People and Add a block are whole on the screen.
+- Not possible yet, each needs the server: changing a question's wording once it is added; unread marks in the list of rooms.
+
 ## 3. Design language (decided with Chris)
 
 Source of truth for the site: `src/styles/parts/01-base.css` tokens and the header of

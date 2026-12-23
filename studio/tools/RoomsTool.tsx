@@ -20,16 +20,17 @@ import {RoomsTextArea} from './rooms/RoomsTextArea'
 import {DEFAULT_DISCLAIMER} from '../lib/roomsWatermark'
 import type {Env} from './rooms/Composer'
 import {RoomScreen} from './rooms/RoomScreen'
-import {BAR_H, useNarrow} from './rooms/narrow'
-import {PasteScope} from './rooms/PasteScope'
+import {useNarrow} from './rooms/narrow'
+import {BAR_H, ToolBar} from './ToolBar'
+import {ListOver} from './DocList'
+import {RoomList} from './rooms/RoomList'
 import {Icon} from './icons'
-import {RButton, R_CSS} from './rooms/ui/RButton'
+import {COPY} from './rooms/ui/copy'
+import {RButton, R_CSS} from './button'
 import {Dialog} from './rooms/ui/Dialog'
-import {buttonStyle} from './rooms/ui/states'
+import {buttonStyle} from './buttonStyle'
 import {FONT} from './look'
 import {NewRoomForm} from './rooms/NewRoomForm'
-import {DesktopRoomList} from './rooms/DesktopRoomList'
-import {PhoneHome} from './rooms/PhoneHome'
 
 const SITE = 'https://rumeaudesign.co'
 // On rumeaudesign.co itself (the standalone page, studio/standalone/rooms-admin.tsx) the calls are same-site, so Safari sends the Access cookie.
@@ -69,14 +70,15 @@ function SavedToast() {
     window.addEventListener('rooms-saved', show)
     return () => { window.removeEventListener('rooms-saved', show); clearTimeout(t) }
   }, [])
-  return <div data-saved aria-live="polite" style={{position: 'fixed', right: narrow ? 12 : 16, bottom: narrow ? BAR_H + 24 : 16, zIndex: 900, pointerEvents: 'none', background: '#1a1a1a', color: '#fff', font: `600 14px/18px ${FONT.head}`, padding: '8px 12px', display: on ? 'flex' : 'none', alignItems: 'center', gap: 6}}>{on && <>Saved<Icon name="check" size={18} /></>}</div>
+  return <div data-saved aria-live="polite" style={{position: 'fixed', right: narrow ? 12 : 16, bottom: narrow ? 72 : 16, zIndex: 900, pointerEvents: 'none', background: '#1a1a1a', color: '#fff', font: `600 14px/18px ${FONT.head}`, padding: '8px 12px', display: on ? 'flex' : 'none', alignItems: 'center', gap: 6}}>{on && <>Saved<Icon name="check" size={18} /></>}</div>
 }
 
 /** Every button answers the pointer: a hover edge, a press, a visible keyboard focus. */
 const FEEL = `
 [data-rooms-root] summary[data-plain]::-webkit-details-marker{display:none}
 [data-rooms-root] button:not(:disabled) { cursor: pointer; }
-@media (hover: hover) { [data-rooms-root] button:not(:disabled):hover { box-shadow: inset 0 0 0 1px #1a1a1a !important; filter: brightness(.96) !important; } }
+@media (hover: hover) { [data-rooms-root] button:not(:disabled):not([data-rbutton]):not([data-rfocus]):hover { box-shadow: inset 0 0 0 1px #1a1a1a !important; filter: brightness(.96) !important; }
+[data-rooms-root] [data-rbutton]:not(:disabled):hover, [data-rooms-root] [data-rfocus]:not(:disabled):hover { filter: brightness(.93) !important; } }
 /* iOS zooms the page when a field under 16px gets focus */
 /* (not checkboxes and radios: WebKit sizes their box from the font size, and they swell over their labels) */
 @media (pointer: coarse) { [data-rooms-root] input:not([type=checkbox]):not([type=radio]), [data-rooms-root] textarea, [data-rooms-root] select { font-size: 16px !important; } }
@@ -194,13 +196,11 @@ function RoomsTool() {
   const [rooms, setRooms] = useState<Room[] | null>(null)
   const [selected, setSelected] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-  const [scopeFor, setScopeFor] = useState<{room: Record<string, any> & {id: number}; text: string} | null>(null)
-  const [roomNonce, setRoomNonce] = useState(0)
-  useEffect(() => { setScopeFor((s) => (s && s.room.id !== selected ? null : s)) }, [selected])
   const [signedOut, setSignedOut] = useState(false)
   const [creating, setCreating] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [listOpen, setListOpen] = useState(false)
+  const closeList = useCallback(() => setListOpen(false), [])
   const narrow = useNarrow()
 
   const fail = useCallback((e: unknown) => {
@@ -237,54 +237,43 @@ function RoomsTool() {
     )
 
   const inRoom = creating || showSettings || selected != null
+  const openRoom = (id: number) => { setSelected(id); setCreating(false); setShowSettings(false); setListOpen(false) }
+  const startNew = () => { setCreating(true); setShowSettings(false); setListOpen(false) }
+  const openSettings = () => { setShowSettings(true); setCreating(false); setListOpen(false) }
+  /* the bar's back: a phone goes to the list; a computer opens it over the room */
+  const back = () => { if (narrow) { setSelected(null); setCreating(false); setShowSettings(false) } else setListOpen((o) => !o) }
+  const list = {rooms, selected: creating ? null : selected, settingsOpen: showSettings, onOpen: openRoom, onNew: startNew, onSettings: openSettings}
   return (
     // Narrow: no scroll box inside the page. The whole page scrolls, so the sticky bars stick to the window (iOS Safari
     // mispaints sticky bars inside a nested scroller: blank bands, missing borders).
-    <Flex data-rooms-root style={narrow ? {minHeight: '100%'} : {height: '100%', minHeight: 0}}>
+    <Flex data-rooms-root style={narrow ? {minHeight: '100%'} : {height: '100%', minHeight: 0, position: 'relative', isolation: 'isolate'}}>
       <style>{FEEL}{LOOK}{R_CSS}</style>
       <SavedToast />
-      {scopeFor && selected === scopeFor.room.id && <PasteScope env={composerEnv(scopeFor.room.id, fail)} room={scopeFor.room} initialText={scopeFor.text} reload={async () => { setRoomNonce((n) => n + 1) }} onClose={() => setScopeFor(null)} />}
       <AskHost />
-      {/* On a phone the list and the room are two screens: the list until something is open, then the room with a way back. */}
-      {narrow && !inRoom && (
-        <Box flex={1} style={{minWidth: 0}}>
-          <PhoneHome rooms={rooms} onNew={() => setCreating(true)} onSettings={() => { setShowSettings(true); setCreating(false) }}
-            onOpen={(id) => { setSelected(id); setCreating(false); setShowSettings(false) }} />
-        </Box>
-      )}
-      {!narrow && <DesktopRoomList rooms={rooms} selected={creating ? null : selected} settingsOpen={showSettings} onNew={() => setCreating(true)}
-        onOpen={(id) => { setSelected(id); setCreating(false); setShowSettings(false) }} onSettings={() => { setShowSettings(true); setCreating(false) }} />}
-      {(!narrow || inRoom) && <Box flex={1} style={{overflow: narrow ? 'visible' : 'auto', minWidth: 0}}>
-        {narrow && (
-          <Card data-back-bar borderBottom paddingX={1} style={{position: 'sticky', top: 0, zIndex: 5, height: BAR_H, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
-            <RButton small variant="quiet" onClick={() => { setSelected(null); setCreating(false); setShowSettings(false) }}><Icon name="back" size={18} />Rooms</RButton>
-            <span data-undo-slot />
-          </Card>
-        )}
-        {notice && (
-          <div data-new-room-notice role="status" style={{display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', padding: '8px 12px', background: '#f4f4f4', color: '#1a1a1a', fontFamily: "'Gothic A1', system-ui, sans-serif", fontSize: 15}}>
-            <span>{notice}</span>
-            <button type="button" data-rfocus onClick={() => setNotice(null)} style={{all: 'unset', cursor: 'pointer', minHeight: 40, padding: '0 8px', fontFamily: "'Inter Tight', system-ui, sans-serif", fontWeight: 600, color: '#002885'}}>Dismiss</button>
-          </div>
-        )}
+      {/* On a phone the list and the room are two screens. On a computer the list stands alone until something is open. */}
+      {!inRoom && <RoomList {...list} title={COPY.common.rooms} width={narrow ? '100%' : 280} />}
+      {inRoom && <Box flex={1} style={{overflow: narrow ? 'visible' : 'auto', minWidth: 0}}>
         {error && (
           <Card tone="critical" padding={3}>
             <Flex justify="space-between" gap={2}><Text size={1}>{error}</Text><RButton small variant="quiet" onClick={() => setError(null)}>Dismiss</RButton></Flex>
           </Card>
         )}
         {creating ? (
-          <NewRoomForm api={api} onFail={fail} onCancel={() => setCreating(false)} onCreated={async (id, n, scope) => {
-          setCreating(false); setError(null); setNotice(n ?? null); await loadRooms(); setSelected(id)
-          if (scope) { try { setScopeFor({room: (await api<{room: Record<string, any> & {id: number}}>(`/rooms/${id}`)).room, text: scope}) } catch (e) { fail(e) } }
-        }} />
+          <>
+            <ToolBar back={{label: COPY.common.rooms, onPress: back}} name={COPY.newRoom.title} />
+            <NewRoomForm api={api} onFail={fail} onCreated={async (id) => { setCreating(false); setError(null); await loadRooms(); setSelected(id) }} />
+          </>
         ) : showSettings ? (
-          <SettingsPanel onFail={fail} />
+          <>
+            <ToolBar back={{label: COPY.common.rooms, onPress: back}} name={COPY.home.settings} />
+            <SettingsPanel onFail={fail} />
+          </>
         ) : selected ? (
-          <RoomScreen key={`${selected}:${roomNonce}`} id={selected} env={composerEnv(selected, fail)} onChanged={loadRooms} />
-        ) : (
-          <Box padding={4}><Text size={1} muted>Pick a room, or make a new one.</Text></Box>
-        )}
+          <RoomScreen key={selected} id={selected} env={composerEnv(selected, fail)} onChanged={loadRooms} onBack={back} listOpen={listOpen} />
+        ) : null}
       </Box>}
+      {!narrow && inRoom && listOpen && <ListOver onClose={closeList} top={BAR_H}><RoomList {...list} /></ListOver>}
+      {!inRoom && error && <Card tone="critical" padding={3}><Text size={1}>{error}</Text></Card>}
     </Flex>
   )
 }
@@ -359,7 +348,6 @@ function SettingsPanel({onFail}: {onFail: (e: unknown) => void}) {
   return (
     <Box padding={4}>
       <Stack gap={4} style={{maxWidth: 560}}>
-        <Text weight="semibold">Settings &amp; templates</Text>
         {disclaimer !== null && (
           <Field label="Disclaimer under every sketch (applies to new uploads)" multiline value={disclaimer}
             onSave={(v) => api('/settings/disclaimer', {method: 'PUT', json: {value: v}}).then(() => { setDisclaimer(v); setSaved('Disclaimer saved.') }).catch(onFail)} />

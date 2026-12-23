@@ -27,12 +27,15 @@ export function anchorOf(page: Page, blocks: BlockSpec[], layout: Layout): strin
   return null;
 }
 
+/** What a new text says until something is typed over it. */
+export const NEW_NOTE = {heading: 'New text', text: 'Write here.'};
+
 /** A new note block placed right after the anchor in the running order (at the end when there is none). */
 function withNote(blocks: BlockSpec[], anchor: string | null): {blocks: BlockSpec[]; id: string} | null {
   if (blocks.length >= MAX_BLOCKS) return null;
   const id = freshId(blocks);
   const at = anchor == null ? blocks.length : blocks.findIndex((b) => b.id === anchor) + 1 || blocks.length;
-  return {blocks: [...blocks.slice(0, at), {id, type: 'note', heading: 'New text', text: 'Write here.'}, ...blocks.slice(at)], id};
+  return {blocks: [...blocks.slice(0, at), {id, type: 'note', ...NEW_NOTE}, ...blocks.slice(at)], id};
 }
 
 export type Added = {blocks: BlockSpec[]; layout: Layout; noteId: string; key: string};

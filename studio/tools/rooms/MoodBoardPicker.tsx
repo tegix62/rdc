@@ -11,8 +11,7 @@ import type {Env} from './Composer'
 import {DropZone, Thumb} from './SketchDrop'
 import {Typed} from './BlockWording'
 import {COLOR, FONT} from '../look'
-import {RButton} from './ui/RButton'
-import {SELECTED} from './ui/states'
+import {RButton} from '../button'
 import {Icon} from '../icons'
 
 export type Pick = {a?: number; i?: number; big?: true}
@@ -112,7 +111,7 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
                   <Text size={0} weight="semibold">{piece?.label ?? '?'}</Text>
                   <Box flex={1} />
                   <RButton small variant="quiet" data-unpick aria-label={`Take ${piece?.label ?? 'this'} off the board`} onClick={() => toggle(k)}><Icon name="close" size={18} /></RButton>
-                  <RButton small variant="quiet" data-large aria-label="Show large" title="Show large" aria-pressed={!!p.big} style={p.big ? SELECTED : undefined} onClick={() => large(k)}><Icon name="zoomIn" size={18} /></RButton>
+                  <RButton small variant="quiet" data-large aria-label="Show large" title="Show large" aria-pressed={!!p.big} onClick={() => large(k)}><Icon name="zoomIn" size={18} /></RButton>
                 </Flex>
               </div>
             )

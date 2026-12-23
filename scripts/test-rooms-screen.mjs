@@ -296,7 +296,7 @@ check('and the bottom row has it', await page.locator('[data-drawer]').getByRole
 
 await newRoom()
 check('new room form has no status choice', (await page.getByText('Starts as').count()) === 0)
-await page.getByPlaceholder('Halfmoon Coffee').fill('Test Bakery')
+await page.getByRole('textbox', {name: 'Company'}).fill('Test Bakery')
 await page.getByRole('button', {name: 'Create room', exact: true}).click()
 await page.waitForSelector('[data-composer]', {timeout: 20000})
 check('and opens on Update 1', (await heading()) === 'Update 1')
@@ -344,7 +344,7 @@ check('and the old one stops working', !(await opens(firstLink)))
 
 // someone added under People first: Send names them, it doesn't ask who it's for (final review)
 await newRoom()
-await page.getByPlaceholder('Halfmoon Coffee').fill('Pie Shop')
+await page.getByRole('textbox', {name: 'Company'}).fill('Pie Shop')
 await page.getByRole('button', {name: 'Create room', exact: true}).click()
 await page.waitForSelector('[data-composer]', {timeout: 20000})
 await dtab(/^People/)
@@ -491,7 +491,7 @@ await page.getByRole('button', {name: 'Cancel'}).click()
 
 // adding the person works but sending fails: trying again must not add them twice (final review)
 await newRoom()
-await page.getByPlaceholder('Halfmoon Coffee').fill('Tart Co')
+await page.getByRole('textbox', {name: 'Company'}).fill('Tart Co')
 await page.getByRole('button', {name: 'Create room', exact: true}).click()
 await page.waitForSelector('[data-composer]', {timeout: 20000})
 await page.evaluate(() => {

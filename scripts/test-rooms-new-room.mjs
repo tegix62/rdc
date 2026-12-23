@@ -39,6 +39,8 @@ await openForm(D)
 const form = D.page.locator('[data-new-room]')
 const kinds = await form.locator('[data-kit]').evaluateAll((els) => els.map((e) => e.textContent.trim()))
 check('Kind lists Pitch, Weekly and the project kit among the templates', kinds.some((k) => /^Pitch/.test(k)) && kinds.some((k) => /^Weekly/.test(k)) && kinds.some((k) => /^Brand identity/.test(k)), kinds.join(' | '))
+{ const x = await form.locator('[data-kit]').evaluateAll((els) => els.map((e) => { const r = document.createRange(); r.selectNodeContents(e); const w = r.getBoundingClientRect(), b = e.getBoundingClientRect(); return [w.left - b.left, b.right - w.right] })), f = await form.locator('input').first().boundingBox(), k = await form.locator('[data-kit]').first().boundingBox()
+  check('the first kind stands on the left edge of the box above; the others keep their space', Math.abs(x[0][0]) <= 1 && Math.abs(k.x - f.x) <= 1 && x.slice(1).every(([l, r]) => l >= 11 && Math.abs(l - r) <= 1), JSON.stringify(x)) }
 check('exactly one kind is chosen at a time and its description shows', (await form.locator('[data-kit][aria-pressed="true"]').count()) === 1 && (await form.locator('[data-kit-note]').innerText()).length > 10)
 check('the form asks for the name and nothing else, with no dot-like character', (await form.locator('input, textarea, select').count()) === 1 && (await form.getByLabel('Company').evaluate((e) => e === document.activeElement)) && !DOTS.test(await form.innerText()))
 await form.getByRole('button', {name: /^Pitch/}).click()

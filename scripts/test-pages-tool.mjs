@@ -1290,7 +1290,10 @@ for (const size of SIZES) {
   const before = await t.all()
   await t.plus('page')
   check(`${name}: the plus beside Pages opens an empty page, Page settings open, the cursor in Title`, (await t.settingsOpen()) && (await t.focused()) === 'title' && (await p.locator('[data-row]').count()) === 0 && (await p.locator('[data-field="title"]').inputValue()) === '')
+  { const left = (q) => p.locator(q).first().evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return (e.matches('input') ? e : r).getBoundingClientRect().left }), a = await left('[data-settings-close]'), b = await left('[data-field="title"]')
+    check(`${name}: the word Close stands on the left edge of the boxes above it`, Math.abs(a - b) <= 1, `${a} ${b}`) }
   await t.tap('[data-settings-close]')
+  check(`${name}: an empty page shows where its first piece goes, before anything is pressed`, (await p.locator('[data-place-here]:visible, [data-plus-spot]:visible').count()) === 1)
   await t.openPage('pg1')
   check(`${name}: a plus pressed and left writes nothing`, (await t.tx()) === 0 && (await t.all()) === before)
   check(`${name}: a page opened after that has Page settings closed`, !(await t.settingsOpen()))

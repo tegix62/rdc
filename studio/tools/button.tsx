@@ -16,6 +16,8 @@ type Props = {
   variant?: Variant
   /** the size inside a panel or a row; a finger still gets 44px */
   small?: boolean
+  /** first in its row: its words stand on the left edge of what is above and below it (a filled one stands there by its box) */
+  edge?: boolean
   /** takes something away: the words are alert red (Remove, Delete, Turn off, Revoke) */
   takesAway?: boolean
   busy?: boolean
@@ -28,7 +30,7 @@ type Props = {
   children: ReactNode
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>
 
-export function RButton({variant = 'quiet', small, takesAway, busy, progress, disabledReason, confirm, children, style, disabled, ...rest}: Props) {
+export function RButton({variant = 'quiet', small, edge, takesAway, busy, progress, disabledReason, confirm, children, style, disabled, ...rest}: Props) {
   const [pressed, setPressed] = useState(false)
   const off = !!disabledReason || !!disabled
   const chosen = String(rest['aria-pressed']) === 'true' || (!!rest['aria-current'] && rest['aria-current'] !== 'false')
@@ -43,7 +45,7 @@ export function RButton({variant = 'quiet', small, takesAway, busy, progress, di
       onPointerDown={() => setPressed(true)}
       onPointerUp={() => setPressed(false)}
       onPointerLeave={() => setPressed(false)}
-      style={{...buttonStyle(variant, state), ...(small && {height: 24, padding: '0 6px', fontSize: 13, flex: 'none'}), ...(takesAway && state === 'rest' && {color: COLOR.alert}), ...(chosen && SELECTED), ...style}}
+      style={{...buttonStyle(variant, state), ...(small && {height: 24, padding: '0 6px', fontSize: 13, flex: 'none'}), ...(edge && !(variant === 'primary' && !off) && {padding: small ? '0 6px 0 0' : '0 12px 0 0'}), ...(takesAway && state === 'rest' && {color: COLOR.alert}), ...(chosen && SELECTED), ...style}}
     >
       {children}
       {busy && <span data-bar aria-hidden="true" style={{position: 'absolute', left: 0, bottom: 0, height: 4, width: `${Math.round((progress ?? 0.5) * 100)}%`, background: variant === 'primary' ? COLOR.white : COLOR.navy}} />}

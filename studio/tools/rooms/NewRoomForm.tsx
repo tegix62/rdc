@@ -63,7 +63,7 @@ export function NewRoomForm({api, onCreated, onFail}: {api: Api; onCreated: (id:
       <div style={{display: 'flex', flexDirection: 'column', gap: 4}}>
         <label style={{display: 'flex', flexDirection: 'column', gap: 4}}>
           <span style={label}>{N.company}</span>
-          <input aria-label={N.company} autoFocus value={company} placeholder="Halfmoon Coffee" autoCapitalize="off" autoCorrect="off" onChange={(e) => setCompany(e.currentTarget.value)} style={input} />
+          <input aria-label={N.company} autoFocus value={company} autoCapitalize="off" autoCorrect="off" onChange={(e) => setCompany(e.currentTarget.value)} style={input} />
         </label>
         {!showAddress && !!s && <button type="button" data-rfocus data-room-slug aria-label={N.address} onClick={() => setEditing(true)} style={{...hint, alignSelf: 'flex-start', minHeight: 44, padding: 0, border: 0, background: 'none', textDecoration: 'underline', cursor: 'pointer', textAlign: 'left', overflowWrap: 'anywhere'}}>rumeaudesign.co/for/{s}</button>}
       </div>
@@ -78,13 +78,13 @@ export function NewRoomForm({api, onCreated, onFail}: {api: Api; onCreated: (id:
       <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
         <span style={label}>{N.kind}</span>
         <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
-          {kits.map((k) => (
-            <RButton key={k} data-kit aria-pressed={k === kit} onClick={() => setKit(k)} style={{minHeight: 44}}>{k}</RButton>
+          {kits.map((k, i) => (
+            <RButton key={k} edge={i === 0} data-kit aria-pressed={k === kit} onClick={() => setKit(k)} style={{minHeight: 44}}>{k}</RButton>
           ))}
         </div>
         <p data-kit-note style={hint}>{N.kitNotes[kit] ?? N.kitOther}</p>
       </div>
-      <RButton type="submit" variant="primary" disabled={!ok || busy} busy={busy} style={{minHeight: 48, alignSelf: 'flex-start'}}>{busy ? N.making : N.create}</RButton>
+      <RButton edge type="submit" variant="primary" disabled={!ok || busy} busy={busy} style={{minHeight: 48, alignSelf: 'flex-start'}}>{busy ? N.making : N.create}</RButton>
     </form>
   )
 }

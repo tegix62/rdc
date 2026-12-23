@@ -90,7 +90,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
         </select>
       </>}
       <div style={{display: 'flex', gap: 8, marginTop: 16}}>
-        <RButton data-settings-close onClick={onClose}>Close</RButton>
+        <RButton edge data-settings-close onClick={onClose}>Close</RButton>
         {onEditForm && <RButton data-settings-edit onClick={onEditForm}>Edit</RButton>}
       </div>
     </div>

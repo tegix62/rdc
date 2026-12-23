@@ -353,8 +353,6 @@ export const mediaTextItem = defineType({
               {title: 'Italic', value: 'em'},
             ],
             annotations: [wordsLink],
-              },
-            ],
           },
         },
       ],

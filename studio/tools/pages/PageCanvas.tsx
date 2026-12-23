@@ -575,7 +575,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     const held = drag!.hold.held
     return held && shown && held.ids.includes(boxOf(shown, r.key)?.id ?? '') ? give(held, drag!, scale) : null
   }
-  const shownHint = asking ?? hover
+  /* an empty page shows where its first piece goes, as a phone does; elsewhere the place shows under the pointer */
+  const shownHint = asking ?? hover ?? (rows.length ? null : targetAt(TOP))
   /* the controls stand above the piece (never over its words), below it where there is no room; in the page's drawn size, so they stay their own */
   const anchor = pickedItem && pickedRow ? {r: pickedRow, it: pickedItem} : present.length > 1 ? {r: rowOf(present[present.length - 1].rowKey)!, it: rowOf(present[present.length - 1].rowKey)!.items.find((i) => i.key === present[present.length - 1].itemKey)!} : null
   const pieceTop = anchor ? (anchor.r.y + padOf(anchor.r)) * scale : 0

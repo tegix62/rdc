@@ -12,7 +12,7 @@ import type {BlockSpec} from '../../../src/lib/rooms/deck/blocks'
 import {moveHandBox, resizeHandBox, resizeHandCorner, overlaps} from '../../../src/lib/rooms/deck/hand'
 import {stretchWith, unstretchWith, LATTICES, M, type LatticeName} from '../../../src/lib/rooms/deck/grid'
 import roomCss from '../../../src/styles/room.css?raw'
-import {markPageWords, markPhoneWords, useTypeOnPreview, wordsAt, WORDS_CSS, type PreviewWords} from './previewWords'
+import {markPageWords, markPhoneWords, useTypeOnPreview, wordsAt, WORDS_CSS, type Aim, type PreviewWords} from './previewWords'
 
 const TOKENS = `:root{--color-navy:#002885;--color-navy-dark:#001c5e;--color-white:#fff;--color-gray-light:#f4f4f4;--color-gray:#666;--color-border:#e5e5e5;--color-ink:#1a1a1a;
 --font-heading:'Inter Tight','Helvetica Neue',Arial,sans-serif;--font-body:'Gothic A1','Helvetica Neue',Arial,sans-serif;color-scheme:light}
@@ -239,7 +239,7 @@ function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug,
   syncRef.current = sync
   const markRef = useRef(mark)
   markRef.current = mark
-  const {start, editor, drawn, kbPad} = useTypeOnPreview(words, frame, hold)
+  const {start, aim, onTo, editor, drawn, kbPad} = useTypeOnPreview(words, frame, hold)
   /* a press on the frame that ends the typing elsewhere: drawing it again before the press is over would lose the click */
   const press = useRef({down: false, owed: false})
   const [again, setAgain] = useState(0)
@@ -269,7 +269,7 @@ function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug,
       f.style.height = `${Math.ceil(root.getBoundingClientRect().bottom + 8)}px`
     }
     fit()
-    ;(doc as any).__type = start
+    Object.assign(doc, {__type: start, __aim: aim, __onTo: onTo})
     markRef.current?.(doc)
     drawRef.current?.(doc)
     syncRef.current?.(doc)
@@ -306,15 +306,16 @@ function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug,
   useEffect(() => {
     const doc = frame.current?.contentDocument as (Document & {__ended?: boolean}) | null | undefined
     if (!ready || !doc) return
-    // a press that began while words were being typed only ends the typing
-    let from = {x: 0, y: 0}
+    // a press that began while words were being typed ends the typing; on other words of his it goes on there
+    let from = {x: 0, y: 0}, next: Aim | null = null
     const down = (e: PointerEvent) => {
       from = {x: e.clientX, y: e.clientY}
       doc.__ended = !!hold?.current && !(e.target as HTMLElement).closest?.('[data-typing]')
+      next = doc.__ended ? aim(e.clientX, e.clientY) : null
     }
     const click = (e: MouseEvent) => {
       if ((e.target as HTMLElement).closest?.('[data-typing]')) return
-      if (doc.__ended) { (doc.activeElement as HTMLElement | null)?.blur(); return }
+      if (doc.__ended) { if (!next || !onTo(next)) (doc.activeElement as HTMLElement | null)?.blur(); return }
       // an overlay (the drag handles) may sit over the piece: look through to what is under the pointer
       const under = doc.elementsFromPoint(e.clientX, e.clientY) as HTMLElement[]
       // a click on his own words types there (a drag that ends over them does not)
@@ -509,7 +510,7 @@ function wirePhoneEdit(doc: Document, ref: {current: PhoneEdit | null | undefine
     const w = wrap(ev.target)
     if (!pe || !w) return
     const x0 = ev.clientX, y0 = ev.clientY, t0 = Date.now(), id = w.dataset.bid!
-    // a press that began while words were being typed only ends the typing (and one inside them is the cursor's)
+    // a press that began while words were being typed ends the typing, and goes on in other words of his (one inside them is the cursor's)
     const inWords = !!(ev.target as HTMLElement).closest('[data-typing]')
     const busy = !!doc.querySelector('[data-typing]')
     const done = (u: PointerEvent) => {
@@ -518,9 +519,11 @@ function wirePhoneEdit(doc: Document, ref: {current: PhoneEdit | null | undefine
       if (live.__dragged) return
       if (Math.hypot(u.clientX - x0, u.clientY - y0) > 10 || Date.now() - t0 > 600) return
       if (inWords) return
-      if (busy) { (doc.activeElement as HTMLElement | null)?.blur(); return }
+      const next: Aim | null = busy ? live.__aim?.(u.clientX, u.clientY) : null
+      if (busy && !next) { (doc.activeElement as HTMLElement | null)?.blur(); return }
       const tapped = () => {
         const cur = ref.current
+        if (next) { if (live.__onTo(next, () => ref.current?.onSelect(id))) cur?.onSelect(null); return }
         // a tap on his own words types there, with nothing over them; the block is picked (to be moved) when the typing stops
         if (live.__type?.(u.clientX, u.clientY, () => ref.current?.onSelect(id))) cur?.onSelect(null)
         else cur?.onSelect(cur.selected === id ? null : id)

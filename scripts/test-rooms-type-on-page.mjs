@@ -235,6 +235,14 @@ async function start(phone) {
   check('phone: one Undo', (await stored()).words === 'Round two: three of your picks.\n\nLook at the second one.')
   await tap(prev.locator('[data-bid="b3"] .ph2'))
   await page.keyboard.press('Control+End'); await page.keyboard.type('!')
+  // from one text straight into another: one tap, nothing opens over it, and both keep their words
+  await tap(prev.locator('[data-bid="b6"] .pnext > p'))
+  check('phone: one tap goes on in other words', (await typing.count()) === 1 && (await prev.locator('[data-bid="b6"] [data-typing]').count()) === 1 && (await page.getByRole('button', {name: 'Done'}).count()) === 0)
+  await page.keyboard.press('Control+End'); await page.keyboard.type(' Thanks.')
+  await tap(prev.locator('[data-bid="b3"] .ph2')); await wait()
+  check('phone: and both keep what was typed', (await stored()).next === 'Tell me your three by Friday. Thanks.' && (await note()).heading === 'About the colours!' && (await prev.locator('[data-bid="b3"] [data-typing]').count()) === 1, JSON.stringify([(await stored()).next, (await note()).heading]))
+  await page.keyboard.press('Escape'); await wait(); await page.locator('[data-undo]').first().click(); await wait()
+  await tap(prev.locator('[data-bid="b3"] .ph2'))
   // a tap elsewhere ends the typing and does nothing else
   await tap(prev.locator('[data-bid="b4"] .qb'))
   check('phone: a tap elsewhere keeps the words', (await note()).heading === 'About the colours!' && (await typing.count()) === 0, (await note()).heading)

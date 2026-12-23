@@ -135,6 +135,7 @@ function scrollerOf(el: HTMLElement | null): HTMLElement {
   return (document.scrollingElement ?? document.documentElement) as HTMLElement
 }
 
+export type Aim = {at: WordsAt; from?: number; dx: number; dy: number}
 type Typing = {at: WordsAt; line?: boolean; text: string; before: string; after: string; host: HTMLElement; ground: string; moved: string[]; n: number}
 
 /**
@@ -180,6 +181,26 @@ export function useTypeOnPreview(words: PreviewWords | undefined, frame: {curren
     return true
   }, [frame, hold])
 
+  /** A press on other words of his while some are typed: which, and where in them. Asked before the typing ends, for the page is drawn afresh then. */
+  const aim = useCallback((x: number, y: number): Aim | null => {
+    const doc = frame.current?.contentDocument as Doc | null | undefined
+    const t = doc && hold?.current ? wordsAt(doc, x, y) : undefined
+    if (!t || t.el.querySelector('[data-typing]')) return null
+    const r = t.el.getBoundingClientRect()
+    return {at: t.at, from: t.from, dx: x - r.left, dy: y - r.top}
+  }, [frame, hold])
+  /** Ends what is typed, keeping it, and goes on typing there. */
+  const onTo = useCallback((a: Aim, then?: () => void): boolean => {
+    const doc = frame.current?.contentDocument as Doc | null | undefined
+    if (!doc) return false
+    after.current = undefined
+    flushSync(() => (doc.activeElement as HTMLElement | null)?.blur())
+    const t = doc.__words?.find((w) => w.at === a.at && w.from === a.from) ?? doc.__words?.find((w) => w.at === a.at)
+    if (!t) return false
+    const r = t.el.getBoundingClientRect()
+    return start(r.left + Math.min(a.dx, r.width - 1), r.top + Math.min(a.dy, r.height - 1), then)
+  }, [frame, start])
+
   const stop = () => {
     if (hold) hold.current = false
     if (typing) api.current?.type(typing.at, null)
@@ -213,7 +234,7 @@ export function useTypeOnPreview(words: PreviewWords | undefined, frame: {curren
       onStop={stop} />,
     typing.host)
 
-  return {start, editor, drawn, kbPad}
+  return {start, aim, onTo, editor, drawn, kbPad}
 }
 
 /** The look of what can be typed in: the cursor says so, nothing is drawn until it is. */

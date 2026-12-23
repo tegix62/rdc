@@ -5,8 +5,8 @@
   drawer along the bottom. A room opens on its draft, else its latest update.
 */
 import {useNarrow} from './narrow'
-import {PhoneRoomHeader} from './PhoneRoomHeader'
-import {DesktopRoomHeader} from './DesktopRoomHeader'
+import {RoomHeader} from './RoomHeader'
+import {ToolBar} from '../ToolBar'
 import {useCallback, useEffect, useState} from 'react'
 import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
@@ -16,8 +16,7 @@ import {PhoneSettings} from './PhoneSettings'
 import {PhoneManage} from './PhoneManage'
 import {PhoneSheet} from './PhoneSheet'
 import {COPY} from './ui/copy'
-import {Icon} from '../icons'
-import {RButton} from '../button'
+import {IconButton, RButton} from '../button'
 import {FONT} from '../look'
 import {LinkDialog} from './LinkDialog'
 import {PopMenu} from './PopMenu'
@@ -35,7 +34,7 @@ export const landing = (ups: UpdateRow[]) => {
   return (by.find((u) => u.status === 'draft') ?? by[0])?.id ?? null
 }
 
-export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChanged: () => void}) {
+export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: number; env: Env; onChanged: () => void; /** the rooms list */ onBack: () => void; listOpen?: boolean}) {
   const {api, sure, onFail} = env
   const narrow = useNarrow()
   const [full, setFull] = useState<RoomFull | null>(null)
@@ -111,7 +110,7 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
     }
   }
 
-  if (!full) return <Box padding={4}><Text size={1} muted>Loading</Text></Box>
+  if (!full) return <><ToolBar back={{label: COPY.common.rooms, onPress: onBack}} name="" /><Box padding={4}><Text size={1} muted>Loading</Text></Box></>
   const {room} = full
   const sorted = [...ups].sort((a, b) => a.number - b.number)
 
@@ -198,38 +197,33 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
     )
   }
 
-  return (
-    <Flex direction="column" style={{minHeight: '100%'}}>
-      {narrow && (
-        <>
-          <PhoneRoomHeader company={room.company} status={room.status} copied={copied}
-            updates={sorted.map((u) => ({id: u.id, number: u.number, label: `Update ${u.number}, ${u.status === 'draft' ? 'draft' : u.date_label ?? 'sent'}`}))} selected={selected}
-            onSelect={(id) => { blurActive(); setSelected(id) }} onNewUpdate={() => { blurActive(); newUpdate() }} onOpenAsClient={openAsClient} onManage={() => { blurActive(); setScreen('manage') }}
-            onCopyLink={() => { const act = full.people.filter((p) => !p.revoked); if (act.length === 1) copyFor(act[0]); else if (act.length > 1) { blurActive(); setScreen('people') } else setFirstPerson(true) }} />
-          {whoDialog}
-        </>
-      )}
-      {!narrow && <DesktopRoomHeader company={room.company} address={`${SITE.replace('https://', '')}/for/${room.slug}`} onAddressClick={openAsClient} status={room.status}
-        updates={sorted.map((u) => ({id: u.id, number: u.number, label: `Update ${u.number}, ${u.status === 'draft' ? 'draft' : u.date_label ?? 'sent'}`}))} selected={selected} copied={copied} manageOpen={manageOpen}
-        copyLink={<CopyLink people={full.people.filter((p) => !p.revoked)} onCopy={copyFor} onNone={() => setFirstPerson(true)} />}
-        onSelect={setSelected} onNewUpdate={newUpdate} onOpenAsClient={openAsClient} onManage={() => setManageOpen(!manageOpen)} />}
-      {!narrow && whoDialog}
+  const copyHeader = () => { const act = full.people.filter((p) => !p.revoked); if (act.length === 1) copyFor(act[0]); else if (act.length > 1) { blurActive(); setScreen('people') } else setFirstPerson(true) }
+  const header = <RoomHeader company={room.company} address={`${SITE.replace('https://', '')}/for/${room.slug}`} status={room.status} copied={copied} manageOpen={!narrow && manageOpen} onBack={() => { blurActive(); onBack() }} listOpen={listOpen}
+    updates={sorted.map((u) => ({id: u.id, number: u.number, label: `Update ${u.number}, ${u.status === 'draft' ? 'draft' : u.date_label ?? 'sent'}`}))} selected={selected}
+    copyLink={narrow ? <IconButton icon="link" label={COPY.room.copyLink} onPress={copyHeader} data-copy-link="" /> : <CopyLink people={full.people.filter((p) => !p.revoked)} onCopy={copyFor} onNone={() => setFirstPerson(true)} />}
+    onSelect={(u) => { blurActive(); setSelected(u) }} onNewUpdate={() => { blurActive(); newUpdate() }} onOpenAsClient={openAsClient} onManage={() => { blurActive(); if (narrow) setScreen('manage'); else setManageOpen(!manageOpen) }} />
 
+  return (
+    /* on a computer the bar stays and the room scrolls under it; on a phone the whole page scrolls */
+    <Flex direction="column" style={narrow ? {minHeight: '100%'} : {height: '100%', minHeight: 0}}>
+      {header}
+      {whoDialog}
+      <Flex direction="column" data-room-scroll style={narrow ? {flex: '1 0 auto'} : {flex: '1 1 0', minHeight: 0, overflow: 'auto'}}>
       {!narrow && <Drawer env={env} full={full} updateId={selected} reload={reload} onChanged={onChanged} people={people} open={manageOpen} />}
 
       {/* on a phone the composer fills what is left of the screen, so its bottom bar sits at the foot of the screen even when the form is short */}
       <Box flex={1} style={narrow ? {display: 'flex', flexDirection: 'column'} : undefined}>
         {selected != null && <Composer key={selected} env={env} roomId={id} updateId={selected} onChanged={() => { reload() }} />}
       </Box>
-
+      </Flex>
     </Flex>
   )
 }
 
 /** Copy link: one person → their new link; several → pick a name; nobody yet → who is it for? */
 function CopyLink({people, onCopy, onNone}: {people: {id: number; name: string}[]; onCopy: (p: {id: number; name: string}) => void; onNone: () => void}) {
-  if (people.length > 1) return <PopMenu text="Copy link" items={people.map((p) => ({text: p.name, onClick: () => onCopy(p)}))} />
-  return <RButton data-copy-link aria-label={COPY.room.copyLink} title={COPY.room.copyLink} style={{height: 40, width: 44, padding: 0}} onClick={() => (people.length ? onCopy(people[0]) : onNone())}><Icon name="link" size={20} /></RButton>
+  if (people.length > 1) return <PopMenu icon="link" text={COPY.room.copyLink} items={people.map((p) => ({text: p.name, onClick: () => onCopy(p)}))} />
+  return <IconButton icon="link" label={COPY.room.copyLink} onPress={() => (people.length ? onCopy(people[0]) : onNone())} data-copy-link="" />
 }
 
 function AddPerson({onAdd}: {onAdd: (name: string, email: string) => void}) {

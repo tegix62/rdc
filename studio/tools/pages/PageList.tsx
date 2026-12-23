@@ -1,14 +1,12 @@
 /*
-  PAGES: the list on the left. Home, Work (case studies in Structure's order), Pages (by name), Blog (newest first).
+  PAGES: what the list holds (tools/DocList.tsx draws it). Home, Work (case studies in Structure's order), Pages (by name), Blog (newest first).
   One query when the tool opens, and again when a listed document changes. A plus beside Work, Pages and Blog opens a
   new one. The pages that do not draw blocks open their form in Structure; ms-paint is not listed (the site has no page).
 */
-import {SELECTED} from '../buttonStyle'
 import {useEffect, useState} from 'react'
 import {useClient} from 'sanity'
-import {Plus} from './Plus'
+import {DocList} from '../DocList'
 import type {NewType} from './newPage'
-import {COLOR, INK, NAVY} from '../look'
 
 export type PageEntry = {id: string; type: NewType; title: string; form?: boolean}
 export type PageGroups = {home: PageEntry[]; work: PageEntry[]; pages: PageEntry[]; blog: PageEntry[]}
@@ -58,29 +56,9 @@ export function pageName(d: {_type?: string; title?: string; slug?: any} | null 
   return words ? words[0].toUpperCase() + words.slice(1) : d?.title || 'Untitled'
 }
 
-export function PageList({openId, onOpen, onNew, width = 280}: {openId: string | null; onOpen: (entry: PageEntry) => void; onNew: (type: NewType) => void; width?: number | string}) {
+export function PageList({openId, onOpen, onNew, width, title, onBack}: {openId: string | null; onOpen: (entry: PageEntry) => void; onNew: (type: NewType) => void; width?: number | string; title?: string; onBack?: () => void}) {
   const g = usePageList()
-  const heading = (t: string, type?: NewType, name?: string) => (
-    <div style={{display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', font: '700 13px/16px "Inter Tight", sans-serif', color: NAVY, padding: type ? '0 0 0 16px' : '16px 16px 6px'}}>
-      <span style={{paddingBottom: type ? 14 : 0}}>{t}</span>
-      {type && <button type="button" data-new={type} aria-label={name} onClick={() => onNew(type)} style={{width: 44, height: 44, padding: 0, border: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'}}><Plus /></button>}
-    </div>
-  )
-  const item = (e: PageEntry) => {
-    const on = e.id === openId
-    return (
-      <button key={e.id} data-page-entry={e.id} aria-current={on} onClick={() => onOpen(e)}
-        style={{display: 'block', width: '100%', minHeight: 40, height: 40, textAlign: 'left', padding: '0 16px', border: 0, borderRadius: 0, cursor: 'pointer', background: COLOR.white, color: INK, font: '400 15px/40px "Gothic A1", sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', ...(on && SELECTED)}}>
-        {e.title}
-      </button>
-    )
-  }
-  return (
-    <nav data-page-list style={{width, flex: 'none', background: COLOR.white, borderRight: `1px solid ${NAVY}`, overflowY: 'auto'}}>
-      {g.home.map(item)}
-      {heading('Work', 'caseStudy', 'New case study')}{g.work.map(item)}
-      {heading('Pages', 'page', 'New page')}{g.pages.map(item)}
-      {heading('Blog', 'blogPost', 'New post')}{g.blog.map(item)}
-    </nav>
-  )
+  const rows = (entries: PageEntry[]) => entries.map((e) => ({key: e.id, name: e.title, on: e.id === openId, onPress: () => onOpen(e), data: {'data-page-entry': e.id}}))
+  const group = (title: string, type: NewType, label: string, entries: PageEntry[]) => ({title, add: {type, label, onPress: () => onNew(type)}, rows: rows(entries)})
+  return <DocList data-page-list="" width={width} title={title} onBack={onBack} groups={[{rows: rows(g.home)}, group('Work', 'caseStudy', 'New case study', g.work), group('Pages', 'page', 'New page', g.pages), group('Blog', 'blogPost', 'New post', g.blog)]} />
 }

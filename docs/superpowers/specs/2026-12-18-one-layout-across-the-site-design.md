@@ -65,6 +65,9 @@ Where it stands:
 | Dragging: Steps, and what a piece lands on makes room | `feel.ts`, `builder/loose.ts` | the same, through `builder/postMove.ts` | its own (`Preview.tsx`) |
 | Buttons, and how a chosen one looks | `studio/tools/button.tsx`, `buttonStyle.ts` (no box; one filled navy; chosen is a navy line under it and bold) | the same | the same |
 | Icons, and the grids' pictures | `studio/tools/icons.tsx` | the same | the same |
+| The top bar: back and name, Undo, Redo, the tool's own actions | `studio/tools/ToolBar.tsx` | the same | the same, also over the phone's Manage screens |
+| The list: groups, a plus, the open one with the line under it, over the work from the back arrow | `studio/tools/DocList.tsx` | the same | the same |
+| New: made at once, the rest filled in where it lives | the plus makes the page | the same | the name and the kind, then you are in the room |
 | Colours and type | `studio/tools/look.ts` | the same | the same |
 | Undo and Redo, their keys and buttons | `studio/tools/undo.ts` | the same | the same, for an open update (`Composer.tsx`); a question, a file and a sketch cannot be brought back and ask first |
 

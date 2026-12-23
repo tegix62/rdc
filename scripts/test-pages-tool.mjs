@@ -1736,6 +1736,8 @@ for (const size of SIZES) {
   /* the list: Pages opens it, a tap on a page opens it and closes the list */
   await phone.locator('[data-back]').tap(); await psettle(100)
   check('phone: Pages opens the page list full screen', (await phone.locator('[data-phone-list] [data-page-entry]').count()) >= 2)
+  /* Sanity's own menu is at layer 100, before the tool in the page: the list used to be drawn over it, and the menu looked blank */
+  check("phone: Sanity's menu opens over the page list", await phone.evaluate(() => { const m = document.createElement('div'); m.style.cssText = 'position:fixed;inset:0;z-index:100'; document.body.prepend(m); const top = document.elementFromPoint(100, 300) === m; m.remove(); return top }))
   await phone.locator('[data-phone-list] [data-page-entry="pg1"]').tap(); await psettle(200)
   check('phone: a tap on a page opens it and closes the list', (await phone.locator('[data-phone-list]').count()) === 0 && (await phone.locator('[data-phone-title]').innerText()) === 'About')
 

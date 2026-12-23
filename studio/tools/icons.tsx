@@ -51,26 +51,26 @@ const ICONS = {
   open: <path d="M13.5 4.5h6v6M19.5 4.5L11.25 12.75M16.5 14.25V19.5H4.5V7.5h5.25" />,
 } satisfies Record<string, ReactNode>
 /*
-  One picture per grid, the same in Pages and Rooms, drawn from the grid itself (src/lib/layout/lattices): a square 58
-  units across, a unit being the grid's own. Gerstner: its five column counts, one under the other. Six: six columns.
-  Times: the front page, a name across
-  the top of its narrow column, wide one and four. Tufte: the wide column and the notes in its margin. Room: three columns
-  over six.
+  One picture per grid, the same in Pages and Rooms: thin lines in a frame, a square 58 units across like the grids
+  (src/lib/layout/lattices), standing where the grid's columns stand. Gerstner: square fields, two by two and three by three over
+  each other. Six: six columns. Times: the front page, a name across the top of its columns. Tufte: the wide column and the notes
+  in its margin. Room: three columns over six.
 */
-const columns = (layer: ColumnLayer, y: number, h: number) => { const {starts, ends} = layerEdges(layer); return starts.map((x, i) => <rect key={`${x} ${y}`} x={x} y={y} width={ends[i] - x} height={h} />) }
-const MARGIN = LATTICES.tufte.layers[0]
+const lines = (layer: ColumnLayer, y1: number, y2: number) => { const {starts, ends} = layerEdges(layer); return starts.slice(1).map((x, i) => `M${(x + ends[i]) / 2} ${y1}V${y2}`).join('') }
+const across = (...ys: number[]) => ys.map((y) => `M0 ${y}H58`).join('')
+const note = (y: number) => `M${layerEdges(LATTICES.tufte.layers[0]).starts[1]} ${y}H50`
 const GRIDS = {
-  gerstner: () => LATTICES.mobile.layers.map((l, i) => columns(l, i * 12, 10)),
-  six: () => columns(LATTICES.six.layers[0], 0, 58),
-  times: () => [<rect key="name" width={LATTICES.times.widthUnits} height={12} />, columns(LATTICES.times.layers[0], 16, 42)],
-  tufte: () => { const [words, side] = layerEdges(MARGIN).starts.map((x, i) => ({x, width: MARGIN.tracks![i]})); return [<rect key="words" y={0} height={58} {...words} />, <rect key="a" y={0} height={14} {...side} />, <rect key="b" y={30} height={14} {...side} />] },
-  room: () => [columns(LATTICES.room.layers[0], 0, 36), columns(LATTICES.room.layers[1], 40, 18)],
-} satisfies Record<string, () => ReactNode>
+  gerstner: () => across(58 / 3, 29, 116 / 3) + `M${58 / 3} 0V58M29 0V58M${116 / 3} 0V58`,
+  six: () => lines(LATTICES.six.layers[0], 0, 58),
+  times: () => across(14) + lines(LATTICES.times.layers[0], 14, 58),
+  tufte: () => lines(LATTICES.tufte.layers[0], 0, 58) + note(12) + note(18) + note(36) + note(42),
+  room: () => across(35) + lines(LATTICES.room.layers[0], 0, 35) + lines(LATTICES.room.layers[1], 35, 58),
+} satisfies Record<string, () => string>
 export type IconName = keyof typeof ICONS | keyof typeof GRIDS
 
 export function Icon({name, size}: {name: IconName; size?: number}) {
   const box = {'data-icon': name, 'aria-hidden': true, style: {display: 'block', flex: 'none', pointerEvents: 'none'}} as const
-  if (name in GRIDS) return <svg {...box} viewBox="0 0 58 58" width={size ?? 29} height={size ?? 29} fill="currentColor" shapeRendering="crispEdges">{GRIDS[name as keyof typeof GRIDS]()}</svg>
+  if (name in GRIDS) return <svg {...box} viewBox="-2 -2 62 62" width={size ?? 31} height={size ?? 31} fill="none" stroke="currentColor" strokeWidth="3"><path d={`M0 0H58V58H0z${GRIDS[name as keyof typeof GRIDS]()}`} /></svg>
   return drawn(name as keyof typeof ICONS, box, size ?? 24)
 }
 function drawn(name: keyof typeof ICONS, box: object, size: number) {

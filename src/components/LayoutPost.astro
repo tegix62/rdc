@@ -55,10 +55,10 @@ const firstPicture = cells.find((c) => c.piece.kind !== 'set' && c.piece.items[0
       c.piece.kind === 'set' && c.set ? (
         <Fragment set:html={setCellHtml(c.style, c.set.mode, c.piece.items.map((i) => { const p = picture(i, spanOf(c)); return { src: p?.src ?? '', alt: p?.alt ?? '', srcset: p?.srcset, ratio: p?.width && p?.height ? p.width / p.height : 1 }; }), c.set.w, c.set.h, (spanOf(c) / units) * LAYOUT_PX, units)} />
       ) : (
-      <div class:list={['layout-post__cell', c.piece.items.some((i) => i._type === 'image') && 'layout-post__cell--picture', c.piece.items[0]?._type === 'image' && pictureFit(c.piece.items[0]) === 'whole' && 'layout-post__cell--whole', layout.boxes[c.index]?.from === 'pages' && 'layout-post__cell--pages']} style={c.style}>
+      <div class:list={['layout-post__cell', c.piece.items.some((i) => i._type === 'image') && 'layout-post__cell--picture', c.piece.items[0]?._type === 'image' && pictureFit(c.piece.items[0]) === 'whole' && 'layout-post__cell--whole', layout.boxes[c.index]?.from && 'layout-post__cell--pages']} style={c.style}>
         {c.piece.items[0]?._type === 'image'
           ? (() => { const p = picture(c.piece.items[0], spanOf(c)); const first = c === firstPicture; return p && <img src={p.src} srcset={p.srcset} sizes={p.srcset ? p.sizes : undefined} alt={p.alt} width={p.width} height={p.height} loading={first ? 'eager' : 'lazy'} fetchpriority={first ? 'high' : undefined} decoding="async" style={`object-position:${p.position}`} />; })()
-          : c.piece.kind === 'prose'
+          : c.piece.kind === 'prose' && !pages
             ? <div class="prose" set:html={renderPortableText(c.piece.items)} />
             : <Sections sections={c.piece.items} where={where} />}
       </div>

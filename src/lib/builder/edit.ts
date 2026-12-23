@@ -48,8 +48,8 @@ export function removeItem(sections: Sections, rowKey: string, itemKey?: string)
   return left.length ? sections.map((s, j) => (j === i ? {...s, items: left} : s)) : sections.filter((_, j) => j !== i)
 }
 
-/** Edge to edge, Panel or Snap to grid on a media row. */
-export function setRow(sections: Sections, rowKey: string, field: 'edgeToEdge' | 'panel' | 'snap', value: boolean | string): Sections {
+/** Edge to edge, Panel or Full width on a media row. */
+export function setRow(sections: Sections, rowKey: string, field: 'edgeToEdge' | 'panel' | 'wide', value: boolean | string): Sections {
   const i = indexOf(sections, rowKey)
   if (i < 0 || !isRow(sections[i])) return sections
   return sections.map((s, j) => (j === i ? {...s, [field]: value} : s))
@@ -104,6 +104,9 @@ const plainBlock = (b: any): boolean =>
  * The words of one paragraph, if it carries no marks (bold, italic, a link). One that does is left alone and the same
  * array comes back, so typing never flattens it. `itemKey` is the text item in a row, or null for a text section.
  */
+/** In place of a paragraph's key: the heading of a text section. */
+export const HEADING = 'heading'
+
 export function setText(sections: Sections, rowKey: string, itemKey: string | null, paragraphKey: string, text: string): Sections {
   const i = indexOf(sections, rowKey)
   if (i < 0) return sections
@@ -115,6 +118,7 @@ export function setText(sections: Sections, rowKey: string, itemKey: string | nu
   }
   const sec = sections[i]
   if (itemKey === null) {
+    if (paragraphKey === HEADING) return sections.map((s, j) => (j === i ? {...s, heading: text.trim()} : s))
     const body = retext(sec.body)
     return body ? sections.map((s, j) => (j === i ? {...s, body} : s)) : sections
   }

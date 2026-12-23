@@ -186,6 +186,31 @@ function sharePinned(texts: Piece[], boxes: Box[], pins: Record<string, string>)
   return out.length === boxes.length ? out : null
 }
 
+/** A post laid out in reading order (readingLayout.ts): every box was written by it. */
+export const inReadingOrder = (layout: Layout | null | undefined): boolean => !!layout && layout.boxes.length > 0 && layout.boxes.every((b) => b.from === 'post')
+
+export const hasWords = (b: any): boolean => visibleText(b).trim() !== ''
+
+/*
+  A post in reading order: every paragraph stays in the box it is pinned to, and one with no pin (written since) goes
+  with the paragraph before it. Blank paragraphs are left out, as the page shows nothing for them, unless they are all
+  a box has (a new box, waiting for its words) or it is being typed in (`typing`: the Pages tool's, never the site's). Null when no paragraph is pinned: shared out like any other layout.
+*/
+function pinnedWords(texts: Piece[], boxes: Box[], pins: Record<string, string>): Map<Box, Piece> | null {
+  const blocks = texts.flatMap((t) => t.items)
+  const own = (b: any) => boxes.find((x) => x.id !== undefined && x.id === pins[b?._key])
+  let box = blocks.map(own).find(Boolean)
+  if (!box) return null
+  const out = new Map<Box, Piece>()
+  for (const b of blocks) {
+    box = own(b) ?? box
+    if (!out.has(box)) out.set(box, {kind: 'prose', items: []})
+    out.get(box)!.items.push(b)
+  }
+  out.forEach((p) => { const said = p.items.filter((b) => hasWords(b) || b.typing === true); if (said.length) p.items = said })
+  return out
+}
+
 /*
   Which piece goes in which box is decided by kind, not by position: pictures
   (and embeds, and any other block) go to the layout's picture boxes in reading
@@ -280,8 +305,10 @@ export function postCells(layout: Layout, body: unknown): {cells: Cell[]; rest: 
   const blocks = texts.reduce((n, t) => n + t.items.length, 0)
   const k = Math.min(textBoxes.length, blocks)
   const use = textBoxes.slice(0, k)
-  const shared = k && texts.length <= k ? (sharePinned(texts, use, pins) ?? shareText(texts, use.map((b) => b.w * b.h))) : null
-  if (shared) shared.forEach((piece, i) => at.set(use[i], piece))
+  const reading = inReadingOrder(layout) ? pinnedWords(texts, textBoxes, pins) : null
+  const shared = reading ? null : k && texts.length <= k ? (sharePinned(texts, use, pins) ?? shareText(texts, use.map((b) => b.w * b.h))) : null
+  if (reading) reading.forEach((piece, b) => at.set(b, piece))
+  else if (shared) shared.forEach((piece, i) => at.set(use[i], piece))
   else {
     // More pieces than boxes (Next box lines): one piece to a box, the rest below.
     texts.slice(0, textBoxes.length).forEach((piece, i) => at.set(textBoxes[i], piece))
@@ -401,7 +428,7 @@ export function textRows(piece: Piece, widthUnits: number, units: number, _openi
 export const GAP_SCALE = 0.5
 
 export function fitHeights(boxes: Box[], height: (b: Box) => number, top: number): {y: number; h: number}[] {
-  if (boxes.length > 0 && boxes.every((b) => b.from === 'pages')) return fitPagesHeights(boxes, height, top)
+  if (boxes.length > 0 && boxes.every((b) => b.from === 'pages' || b.from === 'post')) return fitPagesHeights(boxes, height, top)
   const out = boxes.map((b) => ({y: b.y - top, h: height(b)}))
   boxes.forEach((b, i) => {
     let y = Math.round((b.y - top) * GAP_SCALE)
@@ -421,8 +448,8 @@ export function fitHeights(boxes: Box[], height: (b: Box) => number, top: number
 /*
   A PAGES LAYOUT (every box `from: 'pages'`, written by the Pages tool) is rows down the page with loose pieces beside
   them, so it is spaced as bands, not as columns: a box clears every box that ends above it, whatever its columns, and
-  boxes that start level stay level (a loose piece beside a row is drawn beside it, not lower or higher). Dealt layouts
-  never take this path.
+  boxes that start level stay level (a loose piece beside a row is drawn beside it, not lower or higher). A post in
+  reading order (`from: 'post'`) is spaced the same way. Dealt layouts never take this path.
 */
 function fitPagesHeights(boxes: Box[], height: (b: Box) => number, top: number): {y: number; h: number}[] {
   const out = boxes.map((b) => ({y: b.y - top, h: height(b)}))

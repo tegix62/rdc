@@ -67,7 +67,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     root,
     'studio/lib/blockMenu.ts',
   )
-  check('addable blocks', same(ADDABLE_BLOCKS, ['textSection', 'mediaRowSection', 'gridSection', 'gatherSection']))
+  check('addable blocks', same(ADDABLE_BLOCKS, ['textSection', 'mediaRowSection', 'buttonSection', 'embed', 'contactFormSection', 'gridSection', 'gatherSection', 'workSection']))
   check(
     'rarely used blocks',
     same(RARELY_USED_BLOCKS, ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']),

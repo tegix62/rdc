@@ -368,7 +368,7 @@ check('no empty fieldset is left behind', !(csType?.fieldsets ?? []).some((f) =>
   change to them is a change to this test too.
 */
 {
-  const ADDABLE = ['textSection', 'mediaRowSection', 'gridSection', 'gatherSection']
+  const ADDABLE = ['textSection', 'mediaRowSection', 'buttonSection', 'embed', 'contactFormSection', 'gridSection', 'gatherSection', 'workSection']
   const RARE = ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
   const RETIRED = ['layoutSection']
   const GONE = ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']

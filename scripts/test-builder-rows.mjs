@@ -26,13 +26,17 @@ const row = (k, items, extra = {}) => ({_type: 'mediaRowSection', _key: k, items
 const span = (r) => r.items[r.items.length - 1].x + r.items[r.items.length - 1].w - r.items[0].x
 const near = (a, b) => Math.abs(a - b) <= 2
 
+/* pictures in a row stand as far apart as the grid's columns: 2 of its 58 units */
+const GUTTER = Math.round((M.roomAt(VP.width) * 2) / 58)
+const upTo = (ratios) => M.rowFill(ratios, M.rowMaxAt(ratios.length, VP.height), GUTTER, M.roomAt(VP.width)).width
+
 const cases = [
   ['single 4:5', row('a', [P('a1')]), M.singlePlateFill(0.8).width],
   ['single 3:2', row('b', [L('b1')]), M.singlePlateFill(1.5).width],
-  ['two-up 4:5', row('c', [P('c1'), P('c2')]), M.plateRowFill([0.8, 0.8]).width],
-  ['two-up 3:2', row('d', [L('d1'), L('d2')]), M.plateRowFill([1.5, 1.5]).width],
-  ['three-up 4:5', row('e', [P('e1'), P('e2'), P('e3')]), M.plateRowFill([0.8, 0.8, 0.8]).width],
-  ['three-up 3:2', row('f', [L('f1'), L('f2'), L('f3')]), M.plateRowFill([1.5, 1.5, 1.5]).width],
+  ['two-up 4:5', row('c', [P('c1'), P('c2')]), upTo([0.8, 0.8])],
+  ['two-up 3:2', row('d', [L('d1'), L('d2')]), upTo([1.5, 1.5])],
+  ['three-up 4:5', row('e', [P('e1'), P('e2'), P('e3')]), upTo([0.8, 0.8, 0.8])],
+  ['three-up 3:2', row('f', [L('f1'), L('f2'), L('f3')]), upTo([1.5, 1.5, 1.5])],
 ]
 for (const [name, sec, want] of cases) {
   const [r] = pageRows([sec], VP.width, VP)
@@ -69,7 +73,7 @@ for (const [name, sec, want] of cases) {
   check('a narrower page scales: the single is narrower than at 1512', span(small[0]) < M.singlePlateFill(1.5).width)
 }
 /* Equal slots (Layout fit or fill) take the row's one slot shape, as the site does (src/lib/slotShape.ts). Two Point Oh's
-   five rows, sizes measured on the live page at 1440x900 (rumeaudesign.co/work/two-point-oh, Dec 21). */
+   five rows, sizes measured on the built page at 1440x900 (/work/two-point-oh, Dec 22, once the gaps were the grid's). */
 {
   const vid = (k, extra = {}) => ({_type: 'mediaVideo', _key: k, videoPlayback: 'click', videoSrc: `https://example.com/${k}.mp4`, ...extra})
   const pic = (k, ref) => ({_type: 'mediaImage', _key: k, image: {asset: {_ref: ref}}})
@@ -80,12 +84,15 @@ for (const [name, sec, want] of cases) {
     row('shirt', [pic('s1', 'image-ac133321f414-2000x2000-webp'), vid('s2', {videoPlayback: 'autoplay'})], {cellShape: 'auto', panel: 'none', rowLayout: 'fit'}),
     row('cole', [pic('c1', 'image-de828a5683c7-2880x3600-webp'), pic('c2', 'image-ff447f5ee7d1-2000x2500-webp')], {cellShape: 'auto', panel: 'none', rowLayout: 'fit'}),
   ]
-  const live = {social: [326, 580, 4], luke: [676, 541, 2], posters: [326, 408, 4], shirt: [676, 676, 2], cole: [676, 845, 2]}
+  const live = {social: [326, 580, 4], luke: [664, 531, 2], posters: [308, 386, 4], shirt: [664, 664, 2], cole: [664, 830, 2]}
   for (const r of pageRows(tpo, 1440, {width: 1440, height: 900})) {
     const [w, h, n] = live[r.key]
     const ok = r.items.length === n && r.items.every((i) => near(i.w, w) && near(i.h, h)) && near(r.items[0].x, 32)
     check(`Two Point Oh ${r.key}: ${r.items.map((i) => `${i.w}x${i.h}`).join(' ')} against the live ${n} x ${w}x${h}`, ok)
   }
+  const [two] = pageRows(tpo.slice(1, 2), 1512, VP)
+  const col = M.roomAt(1512) / 58
+  check('two equal pictures end on column lines: 28 units, a gap of 2, 28 units', near(two.items[0].x + two.items[0].w, 32 + 28 * col) && near(two.items[1].x, 32 + 30 * col), JSON.stringify(two.items.map((i) => [i.x, i.w])))
   const [shape] = pageRows([row('own', [P('o1'), L('o2')], {rowLayout: 'shape'})], 1440, {width: 1440, height: 900})
   check('Layout "shape" still keeps each picture at its own shape', !near(shape.items[0].w, shape.items[1].w))
 }

@@ -9,14 +9,14 @@
   `rowsToLayout`. The dealer is not used here: it fills columns from their floors down, so it could only deal below the
   rows.
 
-  Edge to edge rows are breaks: they are held whatever is picked, and nothing goes beside or across them. Each placed
+  Edge to edge and Full width rows are breaks: they are held whatever is picked, and nothing goes beside or across them. Each placed
   box is pinned to its section by key, so the site (LayoutPost, through SectionsOrLayout) puts the right piece in it.
 */
 import {mulberry32} from '../layout/rng'
 import {LATTICES} from '../layout/lattices'
 import {assertNoAssetRefs} from '../layout/spec'
 import {moveItemToNewRow} from './edit'
-import {rowsToLayout, unitPxAt} from './toLayout'
+import {GROW, needUnits, rowsToLayout, unitPxAt} from './toLayout'
 import {pageRows} from './rows'
 import {REFERENCE} from '../measure'
 import {hasLoose, isLooseId} from './place'
@@ -27,6 +27,8 @@ export type Pick = {rowKey: string; itemKey?: string}
 const GAP_UNITS = 2
 /* The narrowest space a loose piece is put in: about 180px at the reference window. */
 const MIN_UNITS = 8
+/* the contact form is no use narrower than this (px at the reference window) */
+const FORM_MIN_PX = 360
 
 const indexOf = (sections: any[], key: string): number => sections.findIndex((s) => s?._key === key)
 
@@ -36,8 +38,8 @@ export function pagesLayout(spec: unknown, parse: (s: unknown) => Layout | null)
   return l && l.boxes.length > 0 && l.boxes.every((b) => b.from === 'pages') ? l : null
 }
 
-/** A section's pieces that make it a break: an Edge to edge row. */
-export const isBreak = (sec: any): boolean => sec?._type === 'mediaRowSection' && sec.edgeToEdge === true
+/** A section's pieces that make it a break: an Edge to edge row, or one at Full width. */
+export const isBreak = (sec: any): boolean => sec?._type === 'mediaRowSection' && (sec.edgeToEdge === true || sec.wide === true)
 
 /**
  * The box of every section, in order: the saved layout's where it has one (a row that changed shape takes its new size
@@ -56,6 +58,7 @@ export function boxesFor(sections: any[], layout: Layout | null, latticeId: stri
     const e = layout.boxes.find((b) => b.id !== undefined && b.id === idOf(s._key))
     let box: Box
     if (!e) { box = {...f, y: bottom + 2}; bottom = box.y + box.h } // a new section goes below everything
+    else if (changed.has(s._key) && isLooseId(e.id) && s._type !== 'mediaRowSection') box = {...e} // words typed in, a button renamed: its box keeps its size, and the page grows if the words need it
     else if (changed.has(s._key)) box = {...f, x: isLooseId(e.id) ? Math.max(0, Math.min(e.x, W - f.w)) : f.x, y: e.y} // a row keeps its place in the page (centred, or on its columns); a loose piece keeps where it was put
     else box = {...e}
     boxes.push(box)
@@ -138,6 +141,17 @@ export function shufflePicked(
   for (const b of gone) {
     if (!boxes.some((o) => overlapsY(o, b.y, b.y + b.h + GAP_UNITS))) shift(b.y + b.h, -(b.h + GAP_UNITS))
   }
+  /* A picked loose piece that hung below its row had pushed the rows under it down: they come back up. */
+  const hung = dealKeys
+    .map((k) => base.boxes.find((b) => b.id === base.pins![k]))
+    .filter((b): b is Box => !!b && isLooseId(b.id))
+    .sort((a, b) => b.y + b.h - a.y - a.h)
+  for (const b of hung) {
+    const end = b.y + b.h
+    const next = Math.min(...boxes.filter((o) => o.y >= end).map((o) => o.y))
+    const above = Math.max(...boxes.filter((o) => o.y < end).map((o) => o.y + o.h))
+    if (Number.isFinite(next) && Number.isFinite(above) && next - end === GAP_UNITS && above < end) shift(next, above + GAP_UNITS - next)
+  }
 
   /* 2. The free spaces: beside each picture row that is not Edge to edge and not loose, the columns left and right of it
      over its height, on the grid's column lines (or the space's own edges), clear of every other box over that height. */
@@ -150,10 +164,9 @@ export function shufflePicked(
       const busy = boxes.filter((o) => o !== r && overlapsY(o, r.y, r.y + r.h))
       const sides: [number, number][] = [[0, r.x - GAP_UNITS], [r.x + r.w + GAP_UNITS, W]]
       for (const [lo, hi] of sides) {
-        /* on the column lines, and at the space's own edges too: a centred row is not on the columns, and the
-           space beside it runs to its gap */
-        for (const st of [...new Set([lo, ...lat.starts])]) {
-          for (const en of [...new Set([hi, ...lat.ends])]) {
+        /* from column line to column line, always */
+        for (const st of lat.starts) {
+          for (const en of lat.ends) {
             const w = en - st
             if (st < lo || en > hi || w < MIN_UNITS) continue
             if (busy.some((o) => st < o.x + o.w + GAP_UNITS && o.x - GAP_UNITS < en)) continue
@@ -173,16 +186,22 @@ export function shufflePicked(
   }
   const order = [...dealKeys].sort((a, b) => indexOf(secs, a) - indexOf(secs, b))
   for (const key of order) {
-    const all = spaces()
+    /* only spaces it can fill: a tall picture in a wide space would stop short of its sides */
+    const need = needUnits(secOf(key), unit) ?? Infinity
+    const least = secOf(key)._type === 'contactFormSection' ? FORM_MIN_PX / unit : 0
+    const all = spaces().filter((q) => q.w >= least && q.w <= Math.max(need * GROW, MIN_UNITS))
     const pick = all.length ? all[Math.floor(rand() * all.length)] : null
     let b: Box
     if (pick) {
       const h = drawnH(key, pick.w)
       b = {kind: 'image', x: pick.x, y: pick.row.y, w: pick.w, h, layer: 0, cols: lat.layers[0]?.count ?? 1, from: 'pages', id: nextId()}
-      if (h > pick.row.h) shift(pick.row.y + pick.row.h, h - pick.row.h)
+      const under = Math.min(...boxes.filter((o) => o.y >= pick.row.y + pick.row.h).map((o) => o.y)) // only as far as it needs: there may be room already
+      if (Number.isFinite(under)) shift(under, Math.max(0, pick.row.y + h + GAP_UNITS - under))
     } else {
       /* where it stood: just above the next section, in page order, that still has a row of its own */
-      const old = base.boxes.find((x) => x.id === base.pins![key])!
+      const stood = base.boxes.find((x) => x.id === base.pins![key])!
+      const onLines = lat.starts.includes(stood.x) && lat.ends.includes(stood.x + stood.w)
+      const old = onLines ? stood : {...stood, ...(({x, w}) => ({x, w}))(rowsToLayout([secOf(key)], latticeId).boxes[0])}
       const next = secs.slice(indexOf(secs, key) + 1).map((x: any) => boxes.find((o) => o.id === pins[x._key] && !isLooseId(o.id))).find(Boolean)
       const y = next ? next.y : Math.max(base.headerUnits, ...boxes.map((x) => x.y + x.h + GAP_UNITS))
       const h = drawnH(key, old.w)

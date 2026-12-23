@@ -7,7 +7,7 @@
   bands; 2 the pieces; 6 the pick outline; 20 the Add to the row strips; 55 a drop outline; 60 a piece being dragged;
   70 the chooser and the bar. Nothing here writes: every change goes out through `api`.
 */
-import {useLayoutEffect, useMemo, useRef, useState} from 'react'
+import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
 import type {CSSProperties, ReactNode} from 'react'
 import {roomAt} from '../../../src/lib/measure'
@@ -23,7 +23,13 @@ import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
 import {Chooser} from './Chooser'
 import {useKeepTyping} from './useKeepTyping'
 import {Plus} from './Plus'
+import {Pictures} from './Pictures'
 import {useDeleteKey} from './useDeleteKey'
+import {Pinned} from './PhoneChrome'
+import {HEADING} from '../../../src/lib/builder/edit'
+import {WorkFace} from './WorkFace'
+import {BlockFace, BlockFields, hasFields} from './BlockFace'
+import {FormFace} from './FormFace'
 import {VideoSettings} from './VideoSettings'
 import {measureBaseline} from '../../../src/lib/layout/postBaseline'
 import {baselinePhase, BASELINE_STEP, columnLines, TEXT_HEAD} from './gridLines'
@@ -55,9 +61,14 @@ export function cdnSrc(ref: unknown, projectId: string, dataset: string, w = 800
 
 const BLOCK_NAMES: Record<string, string> = {
   videoHeroSection: 'Video hero', statCalloutSection: 'Stat callout', achievementsSection: 'Achievements', aestheticRangeSection: 'Icon tray',
-  gridSection: 'Mosaic', gatherSection: 'Gather', layoutSection: 'Layout',
+  gridSection: 'Mosaic', gatherSection: 'Gather', workSection: 'Work', buttonSection: 'Button', embed: 'Embed', contactFormSection: 'Contact form', layoutSection: 'Layout',
 }
 export const blockName = (type: string) => BLOCK_NAMES[type] ?? type
+/* Edit opens a block's form in Structure; a Button and an Embed have their fields here, the contact form has none. */
+const hasEdit = (type: string) => !hasFields(type) && type !== 'contactFormSection'
+
+/* a text section's heading: typed in place like a paragraph, except the page's first, which opens Page settings */
+const HEAD_FONT = '700 28px/48px "Inter Tight", sans-serif'
 
 type Para = {key: string; text: string; plain: boolean}
 const paragraphs = (body: any): Para[] =>
@@ -74,14 +85,17 @@ export interface CanvasApi {
   /** Places it, and gives back the new section. */
   onPlace: (at: number, kind: string) => any
   onAddToRow: (rowKey: string, end: 'start' | 'end') => void
-  onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel' | 'snap', value: boolean | string) => void
+  onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel' | 'wide', value: boolean | string) => void
   onRemove: (rowKey: string, itemKey: string | null) => void
   /** Delete or Backspace: every picked piece goes, in one change. */
   onRemovePicks: (picks: Pick[]) => void
   onType: (rowKey: string, itemKey: string | null, paraKey: string, text: string) => void
+  /** A picture picked for an item. */
+  onImage: (rowKey: string, itemKey: string, assetId: string) => void
+  /** A file dropped on an empty or full picture. */
   onFile: (rowKey: string, itemKey: string, file: File) => void
   /** A picture for a video's poster. */
-  onPoster?: (rowKey: string, itemKey: string, file: File) => void
+  onPoster?: (rowKey: string, itemKey: string, assetId: string) => void
   /** One field of one item of a row (a video's settings). */
   onSetItem?: (rowKey: string, itemKey: string, field: string, value: unknown) => void
   /** Edit opens the item's form in Structure. */
@@ -90,6 +104,8 @@ export interface CanvasApi {
   onMoveItem: (fromRow: string, itemKey: string, toRow: string, index: number) => void
   onMoveItemToNewRow: (fromRow: string, itemKey: string, at: number) => void
   onEditBlock: (rowKey: string) => void
+  /** A Button or an Embed as its fields now make it (an Embed given a YouTube link comes back as a Video). */
+  onSetBlock?: (rowKey: string, next: any) => void
   /** Opens the form in Structure at a paragraph of words (no paragraph: at the box). `itemKey` is the text item in a row, null for a text section. */
   onEditWords: (rowKey: string, itemKey: string | null, paraKey: string | null) => void
   onZoomIn: (y: number, scroller: HTMLElement | null) => void
@@ -142,8 +158,10 @@ const TAP_PX = 6
 export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut, api, layout = null, picks: picksIn, onPicks, onTitle, phone, zoomedIn, slot}: CanvasProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const pageEl = useRef<HTMLDivElement>(null)
-  const fileEl = useRef<HTMLInputElement>(null)
-  const fileFor = useRef<Pick | null>(null)
+  const [asked, setAsked] = useState<(Pick & {poster?: boolean}) | null>(null) // the box the pictures are shown for
+  const [fresh, setFresh] = useState<string | null>(null) // the Button or Embed just placed: its first field takes the cursor
+  const [typingField, setTypingField] = useState(false)
+  const closePictures = useCallback(() => setAsked(null), [])
   const [area, setArea] = useState({w: 1200, h: 800})
   const [ownPicks, setOwnPicks] = useState<Pick[]>([])
   const picks = picksIn ?? ownPicks
@@ -158,6 +176,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const stripLeft = useRef<Record<string, number>>({}) // how far each strip is scrolled sideways
   const tap = useRef<{key: string; x: number; y: number; moved: boolean} | null>(null) // a finger down on a piece that is not picked
   const lastTap = useRef<{key: string; t: number} | null>(null)
+  const emptyTapped = useRef<Pick | null>(null)
   const titleDown = useRef(false) // the press began on the page's heading while nothing was being typed
 
   useLayoutEffect(() => {
@@ -175,15 +194,13 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   const room = phoneView ? width - 2 * PHONE_MARGIN : roomAt(width)
   const rows = useMemo(() => {
     if (phoneView) return pageRowsPhone(sections, width, PHONE_H)
-    /* a page of rows with a snapped row on it: rows stay where they are, the snapped one takes its columns (on this grid) */
-    const snapped = !layout && sections.some((s: any) => s?.snap === true && s._type === 'mediaRowSection')
-    const lay = layout ?? (snapped ? rowsToLayout(sections, LATTICE_OF[grid]) : null)
-    const only = layout ? undefined : (key: string) => sections.some((s: any) => s._key === key && s.snap === true)
-    const unitPx = lay ? roomAt(width) / (LATTICES[lay.latticeId]?.widthUnits ?? 58) : 0
-    const boxW = (key: string) => { const id = lay?.pins?.[key]; const b = id === undefined ? undefined : lay!.boxes.find((x) => x.id === id); return b && (layout || only!(key)) ? Math.floor(b.w * unitPx) : undefined }
-    const flat = pageRows(sections, width, viewport, lay ? boxW : undefined)
-    return lay ? placeRows(flat, lay, width, only) : flat
-  }, [sections, width, viewport.height, layout, grid, phoneView])
+    /* a page with no layout: rows one below the next, each on its columns of Six, as the site draws them (SectionsOrLayout) */
+    const lay = layout ?? rowsToLayout(sections, 'six')
+    const only = layout ? undefined : () => true
+    const unitPx = roomAt(width) / (LATTICES[lay.latticeId]?.widthUnits ?? 58)
+    const boxW = (key: string) => { const id = lay.pins?.[key]; const b = id === undefined ? undefined : lay.boxes.find((x) => x.id === id); return b ? Math.floor(b.w * unitPx) : undefined }
+    return placeRows(pageRows(sections, width, viewport, boxW), lay, width, only)
+  }, [sections, width, viewport.height, layout, phoneView])
   const lastEnd = rows.reduce((m, r) => Math.max(m, r.y + r.h), 0)
   const pageH = onPhone ? lastEnd + 96 + END_BAR : Math.max(viewport.height, lastEnd) + 320
   const scale = onPhone ? (phoneView || zoomedIn ? 1 : Math.min(1, area.w / WIDE_W)) : zoomOut ? Math.min(1, (area.h - 48) / pageH) : 1
@@ -202,6 +219,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     read()
     ;(document as any).fonts?.ready?.then(read)
   }, [])
+  const hasForm = sections.some((s: any) => s?._type === 'contactFormSection')
   const firstText = rows.find((r) => r.kind === 'text')
   const firstBase = (firstText ? firstText.y + (secOfKey(sections, firstText.key)?.heading ? TEXT_HEAD : 0) : TOP) + baseOff
   const phase = baselinePhase(firstBase)
@@ -211,10 +229,13 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   /* a pick that no longer exists is no pick */
   const pick = picked && rowOf(picked.rowKey)?.items.some((i) => i.key === picked.itemKey) ? picked : null
   const pickedRow = pick ? rowOf(pick.rowKey)! : null
+  /* Full width: only where it changes something, so not on a phone's one column, nor on a row that spans the grid already */
+  const canWide = !!pickedRow && !phoneView && pickedRow.kind === 'pictures' && !pickedRow.edge && pickedRow.panel === 'none' && !(pickedRow as any).loose
+    && (!!pickedRow.wide || (pickedRow.items.length > 0 && Math.max(...pickedRow.items.map((i) => i.x + i.w)) - Math.min(...pickedRow.items.map((i) => i.x)) < room - 8))
   const pickedItem = pick && pickedRow ? pickedRow.items.find((i) => i.key === pick.itemKey)! : null
   const padOf = (r: RowBox) => (r.panel === 'none' ? 0 : 32)
   const present = picks.filter((p) => rowOf(p.rowKey)?.items.some((i) => i.key === p.itemKey))
-  useDeleteKey(live && !editing && !drag && present.length ? () => { api!.onRemovePicks(present); setPicks([]) } : null)
+  useDeleteKey(live && !editing && !drag && !asked && present.length ? () => { api!.onRemovePicks(present); setPicks([]) } : null)
   const left = Math.round((width - room) / 2)
 
   const toPage = (e: {clientX: number; clientY: number}) => {
@@ -321,6 +342,10 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     if (!d) return
     if (!d.moved) {
       if (titleDown.current && !e.shiftKey) { setPicks([]); setAsking(null); onTitle?.(); return }
+      /* an empty picture shows the pictures at once (and is picked, so it can still be removed) */
+      const empty = r.kind === 'pictures' && it.kind === 'image' && !itemOf(secOf(r.key), it.key)?.image?.asset && !e.shiftKey
+      /* opened by the click that follows, not here: under a finger that click would land on the pictures */
+      emptyTapped.current = empty && !(onPhone && picks.length) ? {rowKey: r.key, itemKey: it.key} : null
       if (onPhone) { phoneTap(e, r, it); return }
       const same = pick && pick.rowKey === r.key && pick.itemKey === it.key
       const paraEl = (e.target as HTMLElement).closest?.('[data-para]') as HTMLElement | null
@@ -371,8 +396,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     setPicked({rowKey: r.key, itemKey: it.key})
     setEditing({rowKey: r.key, itemKey: it.key, para: para.dataset.para!})
   }
-  const fileKind = useRef<'image' | 'poster'>('image')
-  const askFile = (rowKey: string, itemKey: string, kind: 'image' | 'poster' = 'image') => { fileKind.current = kind; fileFor.current = {rowKey, itemKey}; fileEl.current?.click() }
+  const askPicture = (rowKey: string, itemKey: string, poster = false) => setAsked({rowKey, itemKey, poster})
 
   const typingIn = (r: RowBox, it: RowItem) => !!editing && editing.rowKey === r.key && editing.itemKey === it.key
   const face = (r: RowBox, it: RowItem, sec: any): ReactNode => {
@@ -382,8 +406,8 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
       const inRow = r.kind === 'pictures'
       return (
         <div style={{width: '100%', ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : '#fff', color: r.panel === 'dark' ? '#fff' : INK, font: `400 ${inRow ? 18 : 16}px/${inRow ? 28 : 24}px "Gothic A1", sans-serif`}}>
-          {r.kind === 'text' && sec.heading ? <div data-title-area={sec === sections[0] && live && onTitle ? '' : undefined} style={{font: '700 28px/48px "Inter Tight", sans-serif', cursor: sec === sections[0] && live && onTitle ? 'pointer' : undefined}}>{sec.heading}</div> : null}
-          {paras.map((p) => {
+          {r.kind === 'text' && sec.heading && sec === sections[0] ? <div data-title-area={live && onTitle ? '' : undefined} style={{font: HEAD_FONT, color: NAVY, cursor: live && onTitle ? 'pointer' : undefined}}>{sec.heading}</div> : null}
+          {[...(r.kind === 'text' && sec.heading && sec !== sections[0] ? [{key: HEADING, text: String(sec.heading), plain: true}] : []), ...paras].map((p) => {
             const on = editing && editing.rowKey === r.key && editing.itemKey === it.key && editing.para === p.key
             return (
               <p key={p.key} data-para={p.key} data-plain={p.plain} contentEditable={on || undefined} suppressContentEditableWarning
@@ -391,12 +415,15 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                 ref={on ? (el) => { if (el && document.activeElement !== el) { el.focus() } } : undefined}
                 onBlur={on ? (e) => { const text = (e.currentTarget.textContent ?? ''); setEditing(null); if (text !== p.text) api?.onType(r.key, r.kind === 'text' ? null : it.key, p.key, text) } : undefined}
                 onKeyDown={on ? (e) => { if (e.key === 'Escape') (e.currentTarget as HTMLElement).blur() } : undefined}
-                style={{margin: 0, minHeight: 24, outline: on ? `3px solid ${NAVY}` : undefined, cursor: p.plain ? 'text' : 'default', whiteSpace: 'pre-wrap'}}>{p.text}</p>
+                style={{margin: 0, minHeight: 24, ...(p.key === HEADING ? {font: HEAD_FONT, color: NAVY} : {}), outline: on ? `3px solid ${NAVY}` : undefined, cursor: p.plain ? 'text' : 'default', whiteSpace: 'pre-wrap'}}>{p.text}</p>
             )
           })}
         </div>
       )
     }
+    if (sec?._type === 'buttonSection' || sec?._type === 'embed') return <BlockFace item={sec} />
+    if (sec?._type === 'contactFormSection') return <FormFace />
+    if (sec?._type === 'workSection') return <WorkFace item={sec} columns={phoneView ? 2 : 4} src={(ref) => cdnSrc(ref, projectId, dataset, 600)} />
     const ref = it.kind === 'image' ? item?.image?.asset?._ref : item?.videoPoster?.asset?._ref
     const src = r.kind === 'pictures' ? cdnSrc(ref, projectId, dataset) : null
     if (src) return <img src={src} alt="" draggable={false} style={{display: 'block', width: '100%', height: '100%', objectFit: 'cover'}} />
@@ -404,7 +431,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     const slot = r.kind === 'pictures' && it.kind === 'image'
     return (
       <div data-empty-slot={slot || undefined} style={{width: '100%', height: '100%', background: BASE_BLUE, color: NAVY, font: '700 14px "Inter Tight", sans-serif', padding: '10px 12px', boxSizing: 'border-box'}}>
-        {slot && api ? <button type="button" data-slot-image onPointerDown={(e) => e.stopPropagation()} onClick={() => askFile(r.key, it.key)} style={{height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: 0, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Image</button> : label}
+        {slot && api ? <button type="button" data-slot-image onPointerDown={(e) => e.stopPropagation()} onClick={() => { setPicked({rowKey: r.key, itemKey: it.key}); askPicture(r.key, it.key) }} style={{height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: 0, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Image</button> : label}
       </div>
     )
   }
@@ -421,6 +448,8 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
     const at = asking.at
     setAsking(null)
     const made = api!.onPlace(at, k)
+    if (hasFields(made?._type)) { setPicked({rowKey: made._key, itemKey: made._key}); setFresh(made._key) }
+    if (k === 'image' && made?.items?.[0]) { setPicked({rowKey: made._key, itemKey: made.items[0]._key}); askPicture(made._key, made.items[0]._key) }
     if (k === 'text' && made?.body?.[0]) { setPicked({rowKey: made._key, itemKey: made._key}); setEditing({rowKey: made._key, itemKey: made._key, para: made.body[0]._key}) }
   }
   /* a strip (three or more in a row on a phone) scrolls sideways on its own; while one of its pieces is dragged it does not clip it */
@@ -456,27 +485,27 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
   ) : pickedRow && pickedItem ? (
     <>
       {pickedRow.kind === 'pictures' && pickedItem.kind === 'video' ? (
-        <VideoSettings variant="row" item={itemOf(secOf(pickedRow.key), pickedItem.key)} onSet={(f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v)} onPoster={() => askFile(pickedRow.key, pickedItem.key, 'poster')} onEdit={() => api!.onEditItem?.(pickedRow.key, pickedItem.key)} />
+        <VideoSettings variant="row" item={itemOf(secOf(pickedRow.key), pickedItem.key)} onSet={(f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v)} onPoster={() => askPicture(pickedRow.key, pickedItem.key, true)} onEdit={() => api!.onEditItem?.(pickedRow.key, pickedItem.key)} />
       ) : pickedRow.kind === 'pictures' ? (
         <>
-          {pickedItem.kind === 'image' && <button type="button" data-change-image style={phoneBtn} onClick={() => askFile(pickedRow.key, pickedItem.key)}>Change image</button>}
+          {pickedItem.kind === 'image' && <button type="button" data-change-image style={phoneBtn} onClick={() => askPicture(pickedRow.key, pickedItem.key)}>Change image</button>}
           <button type="button" data-bar-edge aria-pressed={pickedRow.edge} style={pb(pickedRow.edge)} onClick={() => api!.onSetRow(pickedRow.key, 'edgeToEdge', !pickedRow.edge)}>Edge to edge</button>
-          {!pickedRow.edge && <button type="button" data-bar-snap aria-pressed={!!pickedRow.snap} style={pb(!!pickedRow.snap)} onClick={() => api!.onSetRow(pickedRow.key, 'snap', !pickedRow.snap)}>Snap to grid</button>}
+          {canWide && <button type="button" data-bar-wide aria-pressed={!!pickedRow.wide} style={pb(!!pickedRow.wide)} onClick={() => api!.onSetRow(pickedRow.key, 'wide', !pickedRow.wide)}>Full width</button>}
           <span style={{flex: '0 0 auto', font: '700 14px "Inter Tight", sans-serif', color: NAVY, padding: '0 2px 0 4px'}}>Panel</span>
           {PANELS.map((v) => <button key={v} type="button" data-bar-panel data-panel-value={v} aria-pressed={pickedRow.panel === v} style={pb(pickedRow.panel === v)} onClick={() => api!.onSetRow(pickedRow.key, 'panel', v)}>{v[0].toUpperCase() + v.slice(1)}</button>)}
         </>
-      ) : pickedRow.kind === 'block' ? <button type="button" data-bar-edit style={phoneBtn} onClick={() => api!.onEditBlock(pickedRow.key)}>Edit</button> : null}
-      <button type="button" data-bar-remove style={phoneBtn} onClick={() => { api!.onRemove(pickedRow.key, pickedRow.kind === 'pictures' ? pickedItem.key : null); setPicked(null) }}>Remove</button>
+      ) : pickedRow.kind === 'block' && hasEdit(pickedRow.type) ? <button type="button" data-bar-edit style={phoneBtn} onClick={() => api!.onEditBlock(pickedRow.key)}>Edit</button> : null}
+      <Pinned><button type="button" data-bar-remove style={phoneBtn} onClick={() => { api!.onRemove(pickedRow.key, pickedRow.kind === 'pictures' ? pickedItem.key : null); setPicked(null) }}>Remove</button></Pinned>
     </>
   ) : null
   /* the keyboard must not cover the line being typed: scroll it into the part of the screen the keyboard leaves */
-  const kbPad = useKeepTyping(onPhone && !!editing, scroller, () => pageEl.current?.querySelector<HTMLElement>('[contenteditable]') ?? null, [editing?.rowKey, editing?.itemKey, editing?.para])
+  const kbPad = useKeepTyping(onPhone && (!!editing || typingField), scroller, () => pageEl.current?.querySelector<HTMLElement>('[contenteditable]') ?? scroller.current?.querySelector<HTMLElement>('[data-block-fields] :focus') ?? null, [editing?.rowKey, editing?.itemKey, editing?.para])
 
   const barBtn: CSSProperties = {height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: 0, borderRight: `1px solid ${GRID_BLUE}`, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', whiteSpace: 'nowrap', cursor: 'pointer'}
 
   return (
-    <div ref={scroller} data-canvas data-phone={phone} style={{position: 'absolute', inset: 0, overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#f4f4f4', paddingBottom: kbPad || undefined, boxSizing: 'border-box', overscrollBehavior: onPhone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget && live) clearAll() }}>
-      <input ref={fileEl} data-file type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; const t = fileFor.current; e.target.value = ''; if (f && t) { if (fileKind.current === 'poster') api?.onPoster?.(t.rowKey, t.itemKey, f); else api?.onFile(t.rowKey, t.itemKey, f) } }} />
+    <>
+    <div ref={scroller} data-canvas data-phone={phone} onPointerDownCapture={closePictures} style={{position: 'absolute', inset: 0, overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#f4f4f4', paddingBottom: kbPad || undefined, boxSizing: 'border-box', overscrollBehavior: onPhone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget && live) clearAll() }}>
       <div data-page-wrap style={{position: 'relative', width: width * scale, height: pageH * scale, margin: onPhone ? '0 auto 140px' : '24px auto 96px', background: '#fff', outline: onPhone ? 'none' : `1px solid ${INK}`}}>
         <div ref={pageEl} data-page style={pageStyle}>
           {gridOn && (
@@ -507,6 +536,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                         /* on a phone only a picked piece takes the finger; any other lets the page scroll */
                         if (onPhone && !isPicked) { dragRef.current = idle; return }
                         if ((r as any).loose) startDrag(e, 'loose', r.key, it.key)
+                        else if (r.kind === 'block') startDrag(e, 'row', r.key, it.key) // a block is its whole row
                         else if (it.kind === 'image' || it.kind === 'video') startDrag(e, 'item', r.key, it.key)
                         else if (onPhone) startDrag(e, 'row', r.key, it.key)
                         else dragRef.current = idle
@@ -516,6 +546,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                         if (it.kind === 'image' || it.kind === 'video' || (r as any).loose || onPhone) moveDrag(e)
                       }}
                       onPointerUp={(e) => { if (live) endDrag(e, r, it) }}
+                      onClick={() => { const t = emptyTapped.current; emptyTapped.current = null; if (t) askPicture(t.rowKey, t.itemKey) }}
                       onDoubleClick={(e) => typeAt(e, r, it)}
                       onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                       onDragOver={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => e.preventDefault() : undefined}
@@ -541,7 +572,7 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
 
           {live && !onPhone && shownHint && !drag && !asking && <div data-place-here aria-label="Place here" style={{position: 'absolute', left: shownHint.x, top: shownHint.y, width: shownHint.w, height: shownHint.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${GRID_BLUE}`, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Plus /></div>}
           {live && !onPhone && asking && <div data-place-here style={{position: 'absolute', left: asking.x, top: asking.y, width: asking.w, height: asking.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${GRID_BLUE}`, pointerEvents: 'none'}} />}
-          {live && !onPhone && asking && <Chooser x={asking.x + 12} y={asking.y + 12} onCancel={() => setAsking(null)} onChoose={choose} />}
+          {live && !onPhone && asking && <Chooser hasForm={hasForm} x={asking.x + 12} y={asking.y + 12} onCancel={() => setAsking(null)} onChoose={choose} />}
 
           {/* the pick: navy outline, its left strip to move a row, Change image, and the bar above it */}
           {live && !onPhone && !drag?.moved && picks.length > 1 && picks.map((p) => { const r = rowOf(p.rowKey); const it = r?.items.find((i) => i.key === p.itemKey); return r && it ? <div key={`${p.rowKey}:${p.itemKey}`} data-pick style={{position: 'absolute', left: it.x, top: r.y + padOf(r), width: it.w, height: it.h, boxSizing: 'border-box', border: `3px solid ${NAVY}`, zIndex: 6, pointerEvents: 'none'}} /> : null })}
@@ -551,18 +582,18 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
               <div data-row-handle title="Move" onPointerDown={(e) => startDrag(e, 'row', pickedRow.key, pickedItem.key)} onPointerMove={moveDrag} onPointerUp={(e) => endDrag(e, pickedRow, pickedItem)} onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                 style={{position: 'absolute', left: pickedItem.x, top: pickedRow.y + padOf(pickedRow), width: HANDLE, height: pickedItem.h, background: NAVY, zIndex: 7, cursor: 'grab', touchAction: 'none'}} />
               {!drag?.moved && pickedItem.kind === 'image' && pickedRow.kind === 'pictures' && (
-                <button type="button" data-change-image onClick={() => askFile(pickedRow.key, pickedItem.key)} style={{position: 'absolute', left: pickedItem.x + HANDLE + 12, top: pickedRow.y + padOf(pickedRow) + pickedItem.h - 52, zIndex: 8, height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: '2px solid #fff', borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Change image</button>
+                <button type="button" data-change-image onClick={() => askPicture(pickedRow.key, pickedItem.key)} style={{position: 'absolute', left: pickedItem.x + HANDLE + 12, top: pickedRow.y + padOf(pickedRow) + pickedItem.h - 52, zIndex: 8, height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: '2px solid #fff', borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Change image</button>
               )}
               {!drag?.moved && <div data-bar onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', left: Math.max(4, Math.min(pickedItem.x, width - 420)), top: barTop, zIndex: 70, display: 'flex', alignItems: 'center', background: NAVY, height: 40, border: `2px solid ${NAVY}`, boxSizing: 'content-box'}}>
                 {pickedRow.kind === 'pictures' && pickedItem.kind === 'video' ? (
-                  <VideoSettings item={itemOf(secOf(pickedRow.key), pickedItem.key)} onSet={(f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v)} onPoster={() => askFile(pickedRow.key, pickedItem.key, 'poster')} onEdit={() => api!.onEditItem?.(pickedRow.key, pickedItem.key)} />
+                  <VideoSettings item={itemOf(secOf(pickedRow.key), pickedItem.key)} onSet={(f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v)} onPoster={() => askPicture(pickedRow.key, pickedItem.key, true)} onEdit={() => api!.onEditItem?.(pickedRow.key, pickedItem.key)} />
                 ) : pickedRow.kind === 'pictures' ? (
                   <>
                     <button type="button" data-bar-edge aria-pressed={pickedRow.edge} style={pickedRow.edge ? {...barBtn, background: '#fff', color: NAVY} : barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'edgeToEdge', !pickedRow.edge)}>Edge to edge</button>
-                    {!pickedRow.edge && <button type="button" data-bar-snap aria-pressed={pickedRow.snap} title="Row edges on the grid's columns. A page of rows only shows it here; the site draws it once the page has loose pieces" style={pickedRow.snap ? {...barBtn, background: '#fff', color: NAVY} : barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'snap', !pickedRow.snap)}>Snap to grid</button>}
+                    {canWide && <button type="button" data-bar-wide aria-pressed={!!pickedRow.wide} style={pickedRow.wide ? {...barBtn, background: '#fff', color: NAVY} : barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'wide', !pickedRow.wide)}>Full width</button>}
                     <button type="button" data-bar-panel style={barBtn} onClick={() => api!.onSetRow(pickedRow.key, 'panel', PANELS[(PANELS.indexOf(pickedRow.panel) + 1) % 3])}>Panel {pickedRow.panel[0].toUpperCase() + pickedRow.panel.slice(1)}</button>
                   </>
-                ) : pickedRow.kind === 'block' ? (
+                ) : pickedRow.kind === 'block' && hasEdit(pickedRow.type) ? (
                   <button type="button" data-bar-edit style={barBtn} onClick={() => api!.onEditBlock(pickedRow.key)}>Edit</button>
                 ) : null}
                 <button type="button" data-bar-remove style={{...barBtn, borderRight: 0}} onClick={() => { api!.onRemove(pickedRow.key, pickedRow.kind === 'pictures' ? pickedItem.key : null); setPicked(null) }}>Remove</button>
@@ -583,13 +614,21 @@ export function PageCanvas({sections, grid, gridOn, projectId, dataset, zoomOut,
                 <span style={{display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff', width: sp.bar ? 24 : 32, height: sp.bar ? 24 : sp.key.startsWith('row') ? 28 : 20}}><Plus /></span>
               </button>
             ))}
-            {asking && <div style={{pointerEvents: 'auto'}}><Chooser reveal x={8} y={Math.round((asking.y + asking.h / 2) * scale) + 28} onCancel={() => setAsking(null)} onChoose={choose} /></div>}
+            {asking && <div style={{pointerEvents: 'auto'}}><Chooser hasForm={hasForm} reveal x={8} y={Math.round((asking.y + asking.h / 2) * scale) + 28} onCancel={() => setAsking(null)} onChoose={choose} /></div>}
           </div>
         )}
+        {/* a picked Button or Embed: what it is made of, under it, at its own size whatever the page's scale */}
+        {live && !drag?.moved && picks.length === 1 && pickedRow && pickedItem && hasFields(pickedRow.type) && api?.onSetBlock && (() => {
+          const w = Math.min(360, width * scale - 16)
+          const under = (pickedRow.y + pickedItem.h) * scale + 8 + (!onPhone && barTop > pickedRow.y ? 48 : 0)
+          return <BlockFields key={pickedRow.key} item={secOf(pickedRow.key)} x={Math.max(8, Math.min(pickedItem.x * scale, width * scale - w - 8))} y={Math.round(under)} width={w} focus={fresh === pickedRow.key} onTyping={setTypingField} onChange={(next) => { if (next._type !== pickedRow.type) setPicks([]); api.onSetBlock!(pickedRow.key, next) }} />
+        })()}
         {actions && slot && createPortal(actions, slot)}
         {zoomOut && !onPhone && api && <button type="button" data-zoom-back aria-label="Zoom back in here" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); api.onZoomIn((e.clientY - b.top) / scale, scroller.current) }} style={{position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 90, margin: 0, padding: 0, border: 0, background: 'none', cursor: 'zoom-in'}} />}
       </div>
     </div>
+    {asked && api && <Pictures phone={onPhone} onClose={closePictures} onPick={(id) => (asked.poster ? api.onPoster?.(asked.rowKey, asked.itemKey, id) : api.onImage(asked.rowKey, asked.itemKey, id))} />}
+    </>
   )
 }
 

@@ -31,6 +31,11 @@ export function PhoneTop({onPages, view, setView, zoomedIn, setZoomedIn}: {onPag
   )
 }
 
+/* Undo among the tools, Remove among a pick's actions: always in reach at the right edge, the rest scrolls under it. */
+export function Pinned({children}: {children: ReactNode}) {
+  return <span data-pinned style={{position: 'sticky', right: -8, zIndex: 1, flex: '0 0 auto', display: 'flex', alignItems: 'center', height: '100%', margin: '0 -8px', padding: '0 8px', background: '#fff'}}>{children}</span>
+}
+
 /* The row at the bottom: the tools, or (while something is picked) the picked piece's actions, which the canvas puts in `slotRef`. */
 export function PhoneTools({picked, slotRef, children}: {picked: boolean; slotRef: (el: HTMLDivElement | null) => void; children: ReactNode}) {
   const row: CSSProperties = {display: 'flex', alignItems: 'center', gap: 8, height: '100%', padding: '0 8px', ...SWIPE}

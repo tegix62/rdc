@@ -222,14 +222,19 @@
   No drawn mark, so the tile that IS there gets the ink pass - see
   archiveCard() for why that is the common case rather than a shortfall.
 
-  Same treatment print mode gives every image, sharing its two numbers with
-  it, and honouring the same per-image soft/hard/skip set in Studio.
-  It cannot reuse print mode's rule directly: that one is scoped to the whole
-  document being in print mode, and no page here is.
+  Honours the per-image soft/hard/skip set in Studio.
 */
 .card img[data-mark='inked'] {
-  filter: grayscale(1) brightness(var(--ink-bright)) contrast(var(--ink-contrast));
+  filter: url(#ink-auto); /* InkFilters.astro: never brighter than white, unlike CSS contrast() */
   mix-blend-mode: multiply;
+}
+
+.card img[data-mark='inked'][data-ink-mode='soft'] {
+  filter: url(#ink-soft);
+}
+
+.card img[data-mark='inked'][data-ink-mode='hard'] {
+  filter: url(#ink-hard);
 }
 
 /* Has to outrank the rule above, which is why it repeats both selectors. */
@@ -965,4 +970,42 @@ main {
   --wide-room: 100%;
   --row-room: 100%;
   min-width: 0;
+}
+
+/* A box runs from column line to column line, and its row fills it: the box says how wide, not the row's height limit.
+   On a panel the pictures keep their own size, as anywhere. Words, a button and a player start on the box's left line. */
+@media (min-width: 64rem) {
+  .layout-post__cell--pages .media-row__items:not(.media-row__panel *) {
+    --row-w: 100%;
+  }
+  .layout-post__cell--pages .media-row__items:not(.media-row__panel *) > .media-row__item--video:only-child {
+    flex: 1 1 0;
+  }
+  .layout-post__cell--pages .media-row__items:not(.media-row__panel *) > .media-row__item--video:only-child :is(.work-video-frame, .video, .video__el) {
+    width: 100%;
+    max-width: none;
+    max-height: none;
+  }
+}
+.layout-post__cell--pages .work-section--text,
+.layout-post__cell .work-section--button,
+.layout-post__cell .work-section--contact,
+.layout-post__cell .work-section--embed {
+  margin-inline: 0;
+}
+/* a button in a narrow box stays on one line, over the space beside it */
+@media (min-width: 64rem) {
+  .layout-post__cell .work-section--button .button {
+    white-space: nowrap;
+  }
+}
+/* the form's boxes reach both sides of its own */
+.layout-post__cell .work-section--contact {
+  max-width: none;
+}
+
+/* a button in a post with no layout: under the words it follows, spaced like a paragraph */
+.blog-article .blog-blocks > .work-section--button {
+  max-width: none;
+  margin: 0 0 calc(var(--prose-leading, 1.6) * 1.45em);
 }

@@ -1,3 +1,4 @@
+import {buttonProblem} from '../../src/lib/button'
 import {defineField, defineType} from 'sanity'
 import {imageSpec} from './imageFields'
 import {VIDEO_FIELDSET, videoBehaviourFields, videoFieldsets} from './videoFields'
@@ -531,8 +532,8 @@ export const mediaRowSection = defineType({
       initialValue: false,
       description: 'Breaks the group out to the full width of the window.',
     }),
-    // Set by Studio's Pages tool (its bar's Snap to grid); the form does not show it.
-    defineField({name: 'snap', title: 'Snap to grid', type: 'boolean', hidden: true}),
+    // All six columns instead of the middle four. Set in Studio's Pages tool, on the picture; the form does not show it.
+    defineField({name: 'wide', title: 'Full width', type: 'boolean', hidden: true}),
     labelField(),
   ],
   /*
@@ -699,9 +700,53 @@ export const layoutSection = defineType({
   },
 })
 
+/* A button: words and where it goes. Made and changed on the page itself in the Pages tool (tools/pages/BlockFace.tsx). */
+export const buttonSection = defineType({
+  name: 'buttonSection',
+  title: 'Button',
+  type: 'object',
+  fields: [
+    defineField({name: 'label', title: 'Words', type: 'string'}),
+    defineField({
+      name: 'link',
+      title: 'Link',
+      type: 'string',
+      description: 'A page here starts with / (like /contact). Anywhere else, paste the full address.',
+      validation: (Rule) => Rule.custom((link) => buttonProblem(link) ?? true),
+    }),
+    defineField({name: 'outline', title: 'Outlined', type: 'boolean'}),
+  ],
+  preview: {
+    select: {title: 'label', subtitle: 'link'},
+    prepare: ({title, subtitle}) => ({title: title || 'Button', subtitle}),
+  },
+})
+
+/* The contact form of /contact, on any page. Nothing to set: its words are the Contact Form document. One to a page. */
+export const contactFormSection = defineType({
+  name: 'contactFormSection',
+  title: 'Contact form',
+  type: 'object',
+  // An object needs at least one field.
+  fields: [defineField({name: 'note', type: 'string', hidden: true})],
+  preview: {prepare: () => ({title: 'Contact form'})},
+})
+
+/* One row of the Homepage picks under a heading, on any page. Which pieces: siteSettings.featuredWork, picked once for all. */
+export const workSection = defineType({
+  name: 'workSection',
+  title: 'Work',
+  type: 'object',
+  fields: [defineField({name: 'heading', title: 'Heading', type: 'string', description: 'Empty shows Recent work. The pieces are the Homepage picks in Site settings.'})],
+  preview: {select: {title: 'heading'}, prepare: ({title}) => ({title: title || 'Recent work', subtitle: 'Work'})},
+})
+
 export const caseStudySectionTypes = [
   statCalloutSection,
   textSection,
+  buttonSection,
+  contactFormSection,
+  workSection,
   achievementsSection,
   videoHeroSection,
   aestheticRangeSection,

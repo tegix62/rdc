@@ -1,0 +1,33 @@
+---
+/*
+  Any `page` document whose address no file of its own holds (lib/pageAddresses.ts), drawn as video.astro draws its
+  page: what Pages makes with the plus beside Pages.
+*/
+import Layout from '../layouts/Layout.astro';
+import { pageDescription } from '../lib/meta';
+import { freeAddresses } from '../lib/pageAddresses';
+import { getPage } from '../lib/queries';
+import { renderPortableText } from '../lib/portableText';
+import { sanityClient } from '../lib/sanity';
+import SectionsOrLayout from '../components/SectionsOrLayout.astro';
+
+export async function getStaticPaths() {
+  const rows = await sanityClient.fetch(`*[_type == "page" && defined(slug.current)]{"slug": slug.current}`);
+  return freeAddresses(rows).map((slug) => ({params: {slug}}));
+}
+
+const { slug } = Astro.params;
+const page = await getPage(slug!);
+---
+
+<Layout title={page?.title} description={pageDescription(page, '') || undefined}>
+  <div class="vp">
+    <h1 class="vp__title">{page?.heading ?? page?.title}</h1>
+    {page?.body?.length > 0 && <div class="prose" set:html={renderPortableText(page.body)} />}
+    {page?.sections?.length > 0 && (
+      <div class="page-sections">
+        <SectionsOrLayout sections={page.sections} where={`/${slug}`} layoutSpec={page.layoutSpec} />
+      </div>
+    )}
+  </div>
+</Layout>

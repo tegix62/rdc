@@ -15,13 +15,17 @@
     - a Panel keeps 24px of padding above and below (the sides do not count: a strip's items start at 16 either way);
     - Edge to edge runs the whole screen width, each picture at its own shape.
 
-  Not matched, and said so: equal slots (`hasSlots`) are drawn as an ordinary row; the site gives a strip of slots a
-  width of its own that this does not copy. An Edge to edge pair or strip is drawn by the same rules as any pair or
+  Equal slots need nothing of their own here: the site takes the slot shape off on a phone, so a pair or strip of slots is
+  drawn as any other (checked against the five case studies at 390x844).
+
+  Not matched, and said so: a caption's height under a picture is not counted. An Edge to edge pair or strip is drawn by the same rules as any pair or
   strip (no sample on the site to read it from).
 */
 import {gatherLayout} from '../gather'
 import {textItemAspect, TEXT_ITEM} from '../rowText'
-import {itemAspect, itemKind, plainText, setting, textHeight} from './rows'
+import {isLine} from '../blocks'
+import {workHeight} from '../workRow'
+import {itemAspect, itemKind, plainText, setting, textHeight, lineSize} from './rows'
 import type {RowBox, RowItem} from './rows'
 
 export const PHONE_MARGIN = 16
@@ -52,7 +56,7 @@ function mediaRow(sec: any, width: number, height: number): Box {
   const aspectOf = (it: any) => itemAspect(it) ?? avg
   const isText = (it: any) => it._type === TEXT_ITEM
   const wordsH = (it: any, w: number) => textHeight(plainText(it.body), w, ROW_TEXT_PX, ROW_TEXT_LH)
-  const base = {key: String(sec._key), kind: 'pictures' as const, type: sec._type, edge, panel, snap: sec.snap === true}
+  const base = {key: String(sec._key), kind: 'pictures' as const, type: sec._type, edge, panel, wide: sec.wide === true}
   const x0 = Math.round((width - inner) / 2)
   if (n === 0) return {...base, h: 160, items: []}
 
@@ -101,8 +105,15 @@ function box(sec: any, width: number, height: number): Box {
     const h = head + textHeight(plainText(sec.body), w)
     return {key, kind: 'text', type: sec._type, h, ...none, items: [{key, x: PHONE_MARGIN, w, h, kind: 'text'}]}
   }
+  if (isLine(sec._type)) {
+    // a line of the words' own column: a button as wide as its words, a player as wide as it was made for
+    const w = Math.min(TEXT_MAX, column)
+    const own = lineSize(sec, w)
+    return {key, kind: 'block', type: sec._type, h: own.h, ...none, items: [{key, x: PHONE_MARGIN, w: own.w, h: own.h, kind: 'image'}]}
+  }
   let h: number
   if (sec._type === 'gridSection') h = height
+  else if (sec._type === 'workSection') h = workHeight(column, 2)
   else if (sec._type === 'gatherSection') {
     const pieces = (Array.isArray(sec.pieces) ? sec.pieces : []).map((p: any, i: number) => ({id: String(p?._key ?? i), aspect: itemAspect(p?.image ? p : {image: p?.image ?? p}) ?? 1, kind: 'other' as const}))
     h = pieces.length ? Math.round(gatherLayout(pieces, {width: column, phone: true, viewportH: height}).height) : Math.round(column / 3)

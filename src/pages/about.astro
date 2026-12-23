@@ -12,6 +12,13 @@ import {collageName} from '../lib/collage';
 import { PLAIN, SEP } from '../lib/plain';
 
 const page = await getPage('about');
+/*
+  Once About is changed in Pages it is made of blocks, and its words leave `body` in that same change (lib/builder/fixedPage.ts).
+  While they are in `body` the page is drawn from its old fields, below. The first heading in the blocks is the page's h1.
+*/
+const fixed = !(page?.sections?.length > 0) || page?.body?.length > 0;
+const first = page?.sections?.find((s: any) => s._type === 'textSection' && s.heading);
+const sections = fixed ? page?.sections : page.sections.map((s: any) => (s === first ? { ...s, pageHeading: true } : s));
 
 /*
   ONE COLLAGE, UNDER THE BIO.
@@ -40,7 +47,8 @@ const work = await getFeaturedWork(4);
 ---
 
 <Layout title={page?.title ?? 'About'} description={pageDescription(page, 'Chris Rumeau is a brand identity and merch designer in New Jersey. Extensive sketching, pre-internet reference, and marks drawn by hand.')}>
-  <div class="about-layout">
+  {!fixed && !first && <h1 class="visually-hidden">{page.heading ?? page.title}</h1>}
+  {fixed && <div class="about-layout">
     {page?.heroImage && (
       <Img
         class="about-layout__portrait"
@@ -60,7 +68,7 @@ const work = await getFeaturedWork(4);
         <p>Content coming soon.</p>
       )}
     </div>
-  </div>
+  </div>}
 
   {collage && collageLabel && (
     <section class="about-collage" aria-labelledby="about-collage-heading">
@@ -72,18 +80,18 @@ const work = await getFeaturedWork(4);
     </section>
   )}
 
-  {page?.sections?.length > 0 && (
-    <div class="page-sections">
-      <SectionsOrLayout sections={page.sections} where="/about" layoutSpec={page.layoutSpec} />
+  {sections?.length > 0 && (
+    <div class:list={['page-sections', !fixed && 'page-sections--whole']}>
+      <SectionsOrLayout sections={sections} where="/about" layoutSpec={page.layoutSpec} />
     </div>
   )}
 
-  <WorkGrid items={work} heading="Recent work" />
+  {fixed && <WorkGrid items={work} heading="Recent work" />}
 
-  <div class="page-ask">
+  {fixed && <div class="page-ask">
     <div class="page-ask__buttons">
       <a class="button" href={CONTACT_URL}>Let's Work</a>
       <a class="button button--outline" href="/portfolio">See Portfolio</a>
     </div>
-  </div>
+  </div>}
 </Layout>

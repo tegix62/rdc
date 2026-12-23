@@ -25,6 +25,7 @@
 import type { APIRoute } from 'astro';
 import { sanityClient } from '../lib/sanity';
 import { imageUrl } from '../lib/image';
+import { freeAddresses } from '../lib/pageAddresses';
 import { servedPath } from '../lib/servedPath';
 
 const IS_PREVIEW = import.meta.env.PUBLIC_IS_PREVIEW === 'true';
@@ -161,6 +162,10 @@ export const GET: APIRoute = async ({ site }) => {
         path,
         lastmod: pageSlug ? lastmodOf(pageUpdatedAt.get(pageSlug)) : undefined,
       });
+    }
+    // The pages with no file of their own (src/pages/[slug].astro).
+    for (const slug of freeAddresses(pages)) {
+      entries.push({path: `/${slug}`, lastmod: lastmodOf(pageUpdatedAt.get(slug))});
     }
     for (const study of caseStudies) {
       entries.push({

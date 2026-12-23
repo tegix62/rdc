@@ -275,3 +275,42 @@ content; the content boards are playable). These are for reacting to, not final.
 - Other blocks take a box of their own on a laid-out page rather than being refused.
 - Edge to edge on a laid-out page is its own band, nothing beside it.
 - On the home page the sideways phone shelf is off.
+
+## Button and Embed, and boxes on the lines (22 Dec)
+
+- **Button** (`buttonSection`: words, link, outlined) and **Embed** (`embed`: a Bandcamp, Spotify, SoundCloud or Apple Music
+  code or link) are on the plus, on pages, case studies and posts. Picking one shows what it is made of right under it
+  (`studio/tools/pages/BlockFace.tsx`); there is no form to open. The link is read in one place, `src/lib/button.ts`:
+  a page here (`/contact`), a full address, a bare address or an email; anything else is refused, and a button with no
+  words or no link is not drawn on the site. A YouTube or Vimeo paste into an Embed becomes a Video.
+- Both are a line of the words' own column, so they stay under the words they follow; on a page a player is never wider
+  than it was made for.
+- **Every box of a page's layout runs from column line to column line** (Chris: "some of your boxes also don't completely
+  reach their sides onto the grid"), and its picture fills it. `gridSpan` in `src/lib/builder/toLayout.ts` picks the
+  columns; Shuffle only uses spaces a piece can fill. A page that was never shuffled is on
+  the lines of Six too (decided 22 Dec: "four in the middle, but let me pick six per picture"): a row of pictures takes
+  the middle columns (`rowSpan`, `onLines` in `Sections.astro`), and Full width in the picture's bar (`wide`, saved on
+  the row) gives it all six. It replaced Snap to grid. Pictures in a row stand as far apart as the columns (`--gutter`), so equal
+  ones end on lines inside the row too; four across, and pictures of different shapes side by side, cannot on six
+  columns without a crop. Desktop only; panels, Edge to edge and slot rows are as they were.
+- A lone picture taller than wide used to take only its ratio's share of its row (a 4:5, 80%). Fixed at the source; no
+  published page had one.
+
+## Contact form (22 Dec)
+
+- **Contact form** (`contactFormSection`, nothing to set) is on the plus on pages and case studies, not posts. It is the
+  form of /contact (`src/components/ContactForm.astro`); its words are Studio's Contact Form document.
+- A page holds it once: the plus stops offering it, and of two the site draws the first (`src/lib/oneContactForm.ts`).
+- It takes the words' column, and in a layout it fills its box. Shuffle never puts it in a column narrower than 360px.
+- The Pages tool draws its first step with the default labels, not Studio's words.
+
+## About made of blocks (22 Dec)
+
+- Pages opens About as blocks that look like it: the picture, the words beside it, Recent work, two buttons
+  (`src/lib/builder/fixedPage.ts`). Opening writes nothing. The first change to a block writes them all and empties
+  `body` and `heroImage` in the same patch; `about.astro` draws the old arrangement while `body` has words. So the
+  live page changes only when Chris publishes it from Pages.
+- Work is a new block (`workSection`): one row of the Homepage picks under a heading that is typed on the page.
+- A text section's heading is typed in place (not the page's first section, whose heading opens Page settings).
+- A box in a layout keeps its size when its words change (`boxesFor` in `shuffle.ts`).
+- The collage under the magnifier has no block; it still shows on About when one is picked.

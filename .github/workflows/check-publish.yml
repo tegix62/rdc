@@ -1,0 +1,41 @@
+name: Check that the site is what Pages showed
+
+# Publish, all the way through, without publishing: pages used at random and new ones made with the plus, the site built
+# from them, and every picture and paragraph held against where Pages had it (scripts/check-publish.mjs).
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'studio/tools/PagesTool.tsx'
+      - 'studio/tools/pages/**'
+      - 'src/lib/layout/**'
+      - 'src/lib/builder/**'
+      - 'src/components/Sections*.astro'
+      - 'src/styles/parts/**'
+      - 'scripts/check-publish.mjs'
+      - 'scripts/lib/site-from-file.mjs'
+      - '.github/workflows/check-publish.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: cd studio && npm ci
+      - run: npm install --no-save playwright@1.56.0
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          curl -sSf -G 'https://8337vjtf.api.sanity.io/v2024-01-01/data/query/production' --data-urlencode 'query=*[!(_id in path("drafts.**"))]' > all.json
+          mkdir -p used
+          node scripts/stress-pages.mjs --data all.json --size desk --seeds 10-19 --steps 35 --keep used
+          node scripts/check-publish.mjs --data all.json --used used
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs

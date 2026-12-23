@@ -10,7 +10,7 @@ import {build} from 'esbuild'
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const outfile = path.join(root, 'node_modules', '.cache', 'reading-layout.mjs')
 await build({stdin: {contents: "export * from './src/lib/layout/readingLayout'; export * from './src/lib/layout/postFlow'; export * from './src/lib/layout/postOrder'; export * from './src/lib/layout/spec'; export {LATTICES} from './src/lib/layout/lattices'", resolveDir: root, loader: 'ts'}, outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
-const {moveInPost, insertInPost, layoutForOrder, readingLayout, readingPieces, postCells, inReadingOrder, headerInGrid, withHeader, serializeLayout, parseLayout, LATTICES} = await import(outfile)
+const {moveInPost, removeFromPost, insertInPost, layoutForOrder, readingLayout, readingPieces, postCells, inReadingOrder, headerInGrid, withHeader, serializeLayout, parseLayout, LATTICES} = await import(outfile)
 let failures = 0
 const check = (name, ok, detail = '') => { if (!ok) failures++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`) }
 
@@ -40,7 +40,7 @@ const shapeOf = (i) => { const m = /-(\d+)x(\d+)-/.exec(i.asset._ref); return m[
 
 const bad = {side: 0, over: 0, order: 0, lost: 0, shape: 0, thin: 0, far: 0, size: 0, spec: 0, wide: 0}
 const looks = {}
-for (const [name, body] of Object.entries(posts)) for (const id of ['mobile', 'six', 'rail']) {
+for (const [name, body] of Object.entries(posts)) for (const id of ['mobile', 'six', 'rail', 'times', 'tufte']) {
   const seen = new Set()
   for (let seed = 1; seed <= 200; seed++) {
     const layout = readingLayout(body, LATTICES[id], seed)
@@ -55,7 +55,7 @@ for (const [name, body] of Object.entries(posts)) for (const id of ['mobile', 's
     for (const c of list) {
       if (c.first._type === 'image' && Math.abs(c.w / c.h / shapeOf(c.first) - 1) > 0.08) bad.shape++
       if (c.first._type === 'mediaRowSection' && c.first.items.length && c.w / c.first.items.length < 11) bad.thin++
-      if (c.text && (c.w < 26 || c.w > 34)) bad.size++
+      if (c.text && (id === 'tufte' ? c.x !== 1 || c.w !== 38 : c.w < 26 || c.w > 34)) bad.size++
     }
     /* what was written next to it is next to it: no more than a gap away */
     list.forEach((c, i) => { const prev = list[i - 1]; if (prev && !level(prev, c) && c.y - Math.max(...list.slice(0, i).map((q) => q.y + q.h)) > 4) bad.far++ })
@@ -72,7 +72,8 @@ check('no picture in a row is a ribbon', !bad.thin, String(bad.thin))
 check('text is a width that reads', !bad.size, String(bad.size))
 check('no hole between one piece and the next', !bad.far, String(bad.far))
 check('a layout saves and reads back, with no picture in it', !bad.spec, String(bad.spec))
-check('Shuffle has many looks', ['mug', 'mixed'].every((n) => ['mobile', 'six', 'rail'].every((g) => looks[`${n} ${g}`] >= 12)), JSON.stringify(looks))
+check('Times: the story runs right of its side column, and pictures stand in it', (() => { let side = 0; for (let k = 1; k <= 50; k++) { const l = readingLayout(posts.mixed, LATTICES.times, k); if (l.boxes.some((b) => b.kind === 'text' && b.x !== 20)) return false; if (l.boxes.some((b) => b.kind !== 'text' && b.x + b.w <= 18)) side++ } return side > 30 })())
+check('Shuffle has many looks', ['mug', 'mixed'].every((n) => ['mobile', 'six', 'rail', 'times', 'tufte'].every((g) => looks[`${n} ${g}`] >= (g === 'tufte' ? 2 : 12))), JSON.stringify(looks)) // Tufte has two columns, and words have only one of them
 
 /* players and videos: nothing stretched into a strip */
 {
@@ -80,7 +81,7 @@ check('Shuffle has many looks', ['mug', 'mixed'].every((n) => ['mobile', 'six', 
   const video = [p('a', 80), {_type: 'mediaRowSection', _key: 'v', items: [{_type: 'mediaVideo', _key: 'v1', url: 'https://vimeo.com/1'}]}, p('b', 80)]
   let strip = 0, square = 0, shape = 0, narrow = 0, small = 0, many = 0, upright = 0, n = 0
   const words = (body, id, seed) => { const {list} = place(readingLayout(body, LATTICES[id], seed), body); return {list, it: list.find((c) => !c.text), text: list.find((c) => c.text)} }
-  for (const id of ['mobile', 'six', 'rail']) for (let seed = 1; seed <= 200; seed++) {
+  for (const id of ['mobile', 'six', 'rail', 'times', 'tufte']) for (let seed = 1; seed <= 200; seed++) {
     const at = (body) => { const {list} = place(readingLayout(body, LATTICES[id], seed), body); return [list.find((c) => !c.text), Math.max(...list.filter((c) => c.text).map((c) => c.w))] }
     n++
     for (const h of [42, 120]) { const b = words(player(`width: 100%; height: ${h}px;`), id, seed); if (b.it.x !== b.text.x || b.it.w !== b.text.w) strip++ }
@@ -97,7 +98,7 @@ check('Shuffle has many looks', ['mug', 'mixed'].every((n) => ['mobile', 'six', 
   check('a slim player is a line of the words\' own column', !strip, String(strip))
   check('a wide picture on its own line is at least as wide as the words', !narrow, String(narrow))
   check('an upright picture is usually beside its words', upright / n > 0.7, `${upright}/${n}`)
-  check('words with nothing beside them do not sit at the right of an empty page', ['mobile', 'six', 'rail'].every((id) => Array.from({length: 100}, (_, k) => words([p('a', 200)], id, k + 1).text).every((c) => c.x - 1 <= 58 - (c.x - 1) - c.w + 2)))
+  check('words with nothing beside them do not sit at the right of an empty page', ['mobile', 'six', 'rail', 'times', 'tufte'].every((id) => Array.from({length: 100}, (_, k) => words([p('a', 200)], id, k + 1).text).every((c) => c.x - 1 <= 58 - (c.x - 1) - c.w + 2)))
   check('a small file is not blown up', !small, String(small))
   check('a row of three is given a wide line', !many, String(many))
   check('a player made for a width gets about that width', !square, String(square))
@@ -145,7 +146,7 @@ check('another grid moves each box only to its nearest columns', kept / total > 
 {
   const post = [p('a', 60), p('e', 0), p('b', 40), pic('u', 900, 1200), p('c', 70), p('d', 30), {_type: 'embed', _key: 'em', code: BAR}, p('f', 50), pic('w', 1600, 900), p('g', 20)]
   let bad = 0, side = 0, over = 0, twice = 0, column = 0, n = 0
-  for (const id of ['mobile', 'six', 'rail']) for (let seed = 1; seed <= 12; seed++) {
+  for (const id of ['mobile', 'six', 'rail', 'times', 'tufte']) for (let seed = 1; seed <= 12; seed++) {
     const was = readingLayout(post, LATTICES[id], seed)
     for (const k of ['a', 'b', 'u', 'c', 'em', 'w', 'g']) for (const before of ['a', 'b', 'u', 'd', 'f', 'w', null]) {
       const next = moveInPost(post, [k], before)
@@ -164,6 +165,7 @@ check('another grid moves each box only to its nearest columns', kept / total > 
   }
   check('a piece moved anywhere: the post is met in its new order, words in their one column, nothing over another, every box its own name', n > 1000 && !bad && !side && !over && !twice && !column, JSON.stringify({n, bad, side, over, twice, column}))
   check('a blank paragraph goes with the words before it', moveInPost(post, ['a'], 'u').map((b) => b._key).join() === 'b,a,e,u,c,d,em,f,w,g')
+  check('removed: the block and the blank paragraph after it, nothing else', removeFromPost(post, ['a']).map((b) => b._key).join() === 'b,u,c,d,em,f,w,g' && removeFromPost(post, ['zz']) === post)
   check('moved to where it is, or in front of nothing known: the same post', moveInPost(post, ['u'], 'c') === post && moveInPost(post, ['g'], null) === post && moveInPost(post, ['u'], 'zz') === post)
   check('a new block goes in front of the one named, or at the end', insertInPost(post, p('n', 3), 'u')[3]._key === 'n' && insertInPost(post, p('n', 3), null).at(-1)._key === 'n')
 }

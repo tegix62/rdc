@@ -741,7 +741,42 @@ export const workSection = defineType({
   preview: {select: {title: 'heading'}, prepare: ({title}) => ({title: title || 'Recent work', subtitle: 'Work'})},
 })
 
+/*
+  HOME'S OWN PARTS (src/lib/homeBlocks.ts), edited on Home in Pages. On no other page, and in no Add menu.
+*/
+const projectList = (title: string, description: string) => defineField({
+  name: 'projects', title, type: 'array', description,
+  of: [{type: 'reference', to: [{type: 'caseStudy'}], options: {filter: 'pageType == "Case Study"'}}],
+})
+export const homeSectionTypes = [
+  defineType({
+    name: 'homeTopSection', title: 'Home: headline', type: 'object',
+    fields: [
+      defineField({name: 'heading', title: 'Headline', type: 'string'}),
+      defineField({name: 'text', title: 'Words under it', type: 'text', rows: 3}),
+      image('image', 'Your face beside it'),
+    ],
+    preview: {select: {title: 'heading', media: 'image'}, prepare: ({title, media}) => ({title: title || 'Headline', subtitle: 'Home', media})},
+  }),
+  defineType({
+    name: 'homeRowSection', title: 'Home: case studies', type: 'object',
+    fields: [projectList('Which projects, in which order', '3 to 5 fill the row. None, there is no row.')],
+    preview: {prepare: () => ({title: 'Case studies', subtitle: 'Home'})},
+  }),
+  defineType({
+    name: 'homeWorkSection', title: 'Home: the field of work', type: 'object',
+    fields: [projectList('Which projects come first', 'The rest of the work follows them.')],
+    preview: {prepare: () => ({title: 'The field of work', subtitle: 'Home'})},
+  }),
+  defineType({
+    name: 'homeEndSection', title: 'Home: closing', type: 'object',
+    fields: [defineField({name: 'heading', title: 'Closing words', type: 'string'}), image('image', 'Portrait')],
+    preview: {select: {title: 'heading', media: 'image'}, prepare: ({title, media}) => ({title: title || 'Closing', subtitle: 'Home', media})},
+  }),
+]
+
 export const caseStudySectionTypes = [
+  ...homeSectionTypes,
   statCalloutSection,
   textSection,
   buttonSection,

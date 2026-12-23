@@ -50,6 +50,10 @@ jobs:
       - run: node scripts/test-rooms-demo.mjs
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+      - if: ${{ !cancelled() }}
+        run: node scripts/test-rooms-send.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-composer.mjs
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs

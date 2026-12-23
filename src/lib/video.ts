@@ -23,15 +23,16 @@ import {stripStegaKey} from './stega';
 export function embedUrl(url: unknown): string | null {
   if (typeof url !== 'string' || !url.trim()) return null;
   try {
-    const u = new URL(url);
-    if (u.hostname.includes('youtube.com') || u.hostname.includes('youtu.be')) {
+    /* the same addresses Studio shows a still for (rowEditor/media.ts): a video seen there is on the page */
+    const u = new URL(/^https?:/i.test(url.trim()) ? url : `https://${url.trim()}`);
+    if (u.hostname.includes('youtube.com') || u.hostname.includes('youtube-nocookie.com') || u.hostname.includes('youtu.be')) {
       // Take the path segment for youtu.be, else the v param. Webflow stored
       // at least one URL as `watch?v=ID?si=...` (a second `?` instead of `&`),
       // which makes the whole tail land in the `v` value — so trim at any
       // stray separator rather than trusting the param verbatim.
       const raw = u.hostname.includes('youtu.be')
         ? u.pathname.slice(1)
-        : (u.searchParams.get('v') ?? '');
+        : (u.searchParams.get('v') ?? /^\/(?:shorts|live|embed)\/([^/]+)/.exec(u.pathname)?.[1] ?? '');
       const id = raw.split(/[?&/]/)[0];
       return id ? `https://www.youtube.com/embed/${id}` : null;
     }
@@ -46,6 +47,10 @@ export function embedUrl(url: unknown): string | null {
     return null;
   }
 }
+
+/** The shape of a linked video that has no poster to say it: a YouTube Short is upright, anything else 16:9. */
+export const linkShape = (url: unknown): number =>
+  typeof url === 'string' && /youtube\.com\/shorts\//.test(url) ? 9 / 16 : 16 / 9;
 
 /*
   What a piece plays, from a grid item's video fields (Studio's "Video"

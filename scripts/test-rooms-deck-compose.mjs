@@ -140,7 +140,7 @@ check('chunks of 15', chunk15(Array(100).fill(0)).map((c) => c.length).join() ==
   const throws = (fn, re) => { try { fn(); return false } catch (e) { return re.test(e.message) } }
   const railLike = (widths) => ({...SHARED.rail, id: 'test', name: 'Test', layers: [{count: widths.length, colUnits: 8, gapUnits: 2, tracks: widths}], ...trackLayer(widths, 2)})
   check('Six from the shared lattice', JSON.stringify(deckLattice(SHARED.six)) === JSON.stringify({cols: [0, 10, 20, 30, 40, 50].map((s) => ({s, w: 8})), groups: [[0], [1], [2], [3], [4], [5]]}))
-  check('Tufte from the shared lattice', JSON.stringify(deckLattice(SHARED.rail)) === JSON.stringify({cols: [[0, 4], [6, 12], [20, 8], [30, 8], [40, 8], [50, 8]].map(([s, w]) => ({s, w})), groups: [[0, 1], [2], [3], [4], [5]]}))
+  check('Times from the shared lattice', JSON.stringify(deckLattice(SHARED.rail)) === JSON.stringify({cols: [[0, 4], [6, 12], [20, 8], [30, 8], [40, 8], [50, 8]].map(([s, w]) => ({s, w})), groups: [[0, 1], [2], [3], [4], [5]]}))
   check('a lattice of several layers is refused plainly', throws(() => deckLattice(SHARED.mobile), /not a room lattice yet/))
   check('a narrow track that is not first is not a hanging margin', JSON.stringify(deckLattice(railLike([8, 8, 4, 12, 8, 8])).groups) === JSON.stringify([[0], [1], [2], [3], [4], [5]]))
 }

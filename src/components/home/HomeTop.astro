@@ -1,0 +1,31 @@
+---
+/*
+  YOUR FACE BY THE HEADLINE (Site Settings > Homepage); empty, the
+  municipal selfie - Chris: "use the municipal selfie not that other one"
+  (chrisrumeau-municipalselfie-blue, the 1900px upload). Chris: "float my ... selfie somewhere next to where the
+  H1 heading is ... probably on the right side ... I already like where the
+  header is as is." So the headline does not move: on a wide screen the face
+  takes a column to its right; on a phone it floats at the right and the
+  headline sits beside it, the face taking the room the headline leaves.
+  SHIPPED (Chris: "live", 1 November 2026); false takes it off.
+*/
+import Img from '../Img.astro';
+
+interface Props {
+  heading: string;
+  text?: string;
+  image?: any;
+  contactUrl: string;
+}
+const {heading, text, image: face, contactUrl} = Astro.props;
+---
+
+<section class:list={['wf-band', face && 'wf-band--face']}>
+  {face && <Img class="wf-band__face" image={face} field="headFace (Your face by the headline)" alt="Chris Rumeau" width={640} sizes="(max-width: 40rem) 10rem, 16rem" loading="eager" />}
+  <h1 class="wf-band__line">{heading}</h1>
+  {text && <p class="wf-band__who">{text}</p>}
+  <div class="wf-band__go">
+    <a class="button" href={contactUrl}>Let's Work</a>
+    <a class="button button--outline" href="/portfolio?view=all">Portfolio</a>
+  </div>
+</section>

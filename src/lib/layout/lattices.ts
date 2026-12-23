@@ -53,6 +53,15 @@ const mobileLayers = [2, 3, 4, 5, 6].map((n) => columnLayer(n))
 const sixLayers = [columnLayer(6)]
 const railWidths = [4, 12, 8, 8, 8, 8]
 const rail = trackLayer(railWidths, 2)
+/* Times: a newspaper's front page in twelfths, 1-3-2-2-2-2 (the Beaver County Times, docs/superpowers/specs/layout-references/
+   newspaper-grids-page.jpg). A twelfth is 3 units with 2-unit gaps, so its columns are 3, 13 and 8. `rail` above is the
+   first reading of it, a unit off in two columns: Rooms and layouts saved on it keep it. */
+const timesWidths = [3, 13, 8, 8, 8, 8]
+const times = trackLayer(timesWidths, 2)
+/* Tufte: one wide column for words and main pictures, and a margin for notes and small pictures, level with what they
+   explain. 26 to 12 with a gap of 2 (picas, the Tufte-LaTeX book page) is 38 to 18 on 58 units: four and two columns of Six. */
+const tufteWidths = [38, 18]
+const tufte = trackLayer(tufteWidths, 2)
 /* The client room's columns: a 10rem rail, then 5fr and 7fr of what is left, on 58 units (16 + 16 + 22 with 2-unit gaps),
    with six equal columns as the finer layer for the words and thumbnails. */
 const roomTracks = [16, 16, 22]
@@ -72,9 +81,19 @@ export const LATTICES: Record<string, Lattice> = {
     layers: sixLayers, ...fromLayers(sixLayers),
   },
   rail: {
-    id: 'rail', name: 'Tufte', unitPx: 10, widthUnits: 58, headerUnits: 10, squareUnits: null,
+    id: 'rail', name: 'Times', unitPx: 10, widthUnits: 58, headerUnits: 10, squareUnits: null,
     layers: [{count: railWidths.length, colUnits: 8, gapUnits: 2, tracks: railWidths}],
     starts: rail.starts, ends: rail.ends,
+  },
+  times: {
+    id: 'times', name: 'Times', unitPx: 10, widthUnits: 58, headerUnits: 10, squareUnits: null,
+    layers: [{count: timesWidths.length, colUnits: 8, gapUnits: 2, tracks: timesWidths}],
+    starts: times.starts, ends: times.ends,
+  },
+  tufte: {
+    id: 'tufte', name: 'Tufte', unitPx: 10, widthUnits: 58, headerUnits: 10, squareUnits: null,
+    layers: [{count: tufteWidths.length, colUnits: 38, gapUnits: 2, tracks: tufteWidths}],
+    starts: tufte.starts, ends: tufte.ends,
   },
   room: {
     id: 'room', name: 'Room', unitPx: 10, widthUnits: 58, headerUnits: 10, squareUnits: null,
@@ -88,6 +107,24 @@ export const LATTICES: Record<string, Lattice> = {
 
 /** The lattices that ship with the tool; the rest are Chris's own. */
 export const BUILT_IN = ['mobile', 'six', 'rail', 'room', 'post'] as const
+/** Every lattice the code knows by its id, so a saved layout need not carry it. The dealer (deal.ts) only knows BUILT_IN; pages and posts are placed without it. */
+export const KNOWN: readonly string[] = [...BUILT_IN, 'times', 'tufte']
+/** Tufte's two columns: the words' and the margin. Null on every other grid. */
+export const marginOf = (lat: Lattice): {words: {x: number; w: number}; side: {x: number; w: number}} | null =>
+  lat.id === 'tufte' ? {words: {x: 0, w: tufteWidths[0]}, side: {x: tufte.starts[1], w: tufteWidths[1]}} : null
+
+/**
+ * Every run of whole columns, once. A piece belongs to one layer: on Gerstner two of five columns, never a start of one
+ * set and an end of another, which would be a width the grid does not have.
+ */
+export function spansOf(lat: Lattice): {x: number; w: number}[] {
+  const seen = new Map<string, {x: number; w: number}>()
+  for (const l of lat.layers) {
+    const {starts, ends} = layerEdges(l)
+    starts.forEach((x, i) => ends.slice(i).forEach((e) => seen.set(`${x}:${e}`, {x, w: e - x})))
+  }
+  return [...seen.values()]
+}
 
 export type Guide = {pos: number; mark: 'start' | 'end' | 'both'}
 

@@ -3,31 +3,25 @@
   Structure (schemaTypes/videoFields.ts), shortened. The address (url, file) stays in Structure: Edit opens it there.
   Each click is one change to that item only, made by the canvas that shows this.
 */
-import type {CSSProperties} from 'react'
+import {Group, IconButton, Swatch, phoneBtn} from './PhoneChrome'
 
-const NAVY = '#002885'
-const BTN: CSSProperties = {height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: 0, borderRight: '1px solid #8fa5e6', borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', whiteSpace: 'nowrap', cursor: 'pointer'}
-const ON: CSSProperties = {...BTN, background: '#fff', color: NAVY}
-/* in the phone's tools row: white buttons, 44px tall, as the rest of the row */
-const ROW_BTN: CSSProperties = {flex: '0 0 auto', height: 44, padding: '0 14px', background: '#fff', color: '#1a1a1a', border: '1px solid #1a1a1a', borderRadius: 0, fontFamily: '"Gothic A1", sans-serif', fontSize: 15, fontWeight: 400, whiteSpace: 'nowrap', cursor: 'pointer', boxSizing: 'border-box'}
-const ROW_ON: CSSProperties = {...ROW_BTN, background: '#e6e6e6', color: NAVY, border: `2px solid ${NAVY}`, fontWeight: 700}
-
-const PLAYBACK: {value: string; label: string}[] = [{value: 'click', label: 'Click to play'}, {value: 'poster', label: 'Poster with play button'}, {value: 'autoplay', label: 'Autoplay'}]
+const PLAYBACK: {value: string; label: string; short: string}[] = [{value: 'click', label: 'Click to play', short: 'Click'}, {value: 'poster', label: 'Poster with play button', short: 'Poster'}, {value: 'autoplay', label: 'Autoplay', short: 'Auto'}]
 const BACKGROUND: {value: string; label: string}[] = [{value: 'none', label: 'None'}, {value: 'black', label: 'Black'}, {value: 'white', label: 'White'}]
 
-export function VideoSettings({item, onSet, onPoster, onEdit, variant = 'bar'}: {item: any; onSet: (field: string, value: unknown) => void; onPoster: () => void; onEdit: () => void; variant?: 'bar' | 'row'}) {
-  const BTN_ = variant === 'row' ? ROW_BTN : BTN
-  const ON_ = variant === 'row' ? ROW_ON : ON
+export function VideoSettings({item, onSet, onPoster, onEdit, phone = false}: {item: any; onSet: (field: string, value: unknown) => void; onPoster: () => void; onEdit: () => void; phone?: boolean}) {
   const playback: string = item?.videoPlayback ?? 'click'
   const muted = item?.videoMuted === true
   const bg: string = item?.videoPosterBackground ?? 'none'
+  /* the poster's background, only with Poster: beside the choice it belongs to, or on a phone a row of its own */
+  const background = playback !== 'poster' ? null : <Group>{BACKGROUND.map((o) => <IconButton key={o.value} label={`Poster background ${o.label}`} on={bg === o.value} onPress={() => onSet('videoPosterBackground', o.value)} data-video-bg={o.value}>{o.value === 'none' ? 'None' : <Swatch color={o.value} />}</IconButton>)}</Group>
   return (
     <>
-      {PLAYBACK.map((o) => <button key={o.value} type="button" data-video-playback={o.value} aria-pressed={playback === o.value} style={playback === o.value ? ON_ : BTN_} onClick={() => onSet('videoPlayback', o.value)}>{o.label}</button>)}
-      <button type="button" data-video-muted aria-pressed={muted} style={muted ? ON_ : BTN_} onClick={() => onSet('videoMuted', !muted)}>Mute audio</button>
-      {playback === 'poster' && BACKGROUND.map((o) => <button key={o.value} type="button" data-video-bg={o.value} aria-pressed={bg === o.value} title="Poster background" style={bg === o.value ? ON_ : BTN_} onClick={() => onSet('videoPosterBackground', o.value)}>{o.label}</button>)}
-      <button type="button" data-video-poster style={BTN_} onClick={onPoster}>Change poster</button>
-      <button type="button" data-bar-edit style={BTN_} onClick={onEdit}>Edit</button>
+      {phone && background && <span style={{flex: '1 0 100%'}}>{background}</span>}
+      <Group>{PLAYBACK.map((o) => <button key={o.value} type="button" data-video-playback={o.value} aria-label={o.label} title={o.label} aria-pressed={playback === o.value} style={phoneBtn(playback === o.value)} onClick={() => onSet('videoPlayback', o.value)}>{o.short}</button>)}</Group>
+      {!phone && background}
+      <span style={{marginLeft: 'auto'}}><IconButton icon={muted ? 'muted' : 'sound'} label="Mute audio" on={muted} onPress={() => onSet('videoMuted', !muted)} data-video-muted="" /></span>
+      <IconButton icon="picture" label="Change poster" onPress={onPoster} data-video-poster="" />
+      <IconButton icon="edit" label="Edit" onPress={onEdit} data-bar-edit="" />
     </>
   )
 }

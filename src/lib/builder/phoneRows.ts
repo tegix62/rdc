@@ -24,8 +24,9 @@
 import {gatherLayout} from '../gather'
 import {textItemAspect, TEXT_ITEM} from '../rowText'
 import {isLine} from '../blocks'
+import {isHomeBlock} from '../homeBlocks'
 import {workHeight} from '../workRow'
-import {itemAspect, itemKind, plainText, setting, textHeight, lineSize} from './rows'
+import {itemAspect, itemKind, plainText, setting, textHeight, lineSize, PARA_GAP_PHONE} from './rows'
 import type {RowBox, RowItem} from './rows'
 
 export const PHONE_MARGIN = 16
@@ -36,8 +37,6 @@ const STRIP_GAP = 16
 const STRIP_RULE = 18
 const SHELF_MAX = 576 // 36rem
 const TEXT_MAX = 672
-const ROW_TEXT_PX = 18
-const ROW_TEXT_LH = 28
 
 type Box = Omit<RowBox, 'y'>
 
@@ -55,7 +54,7 @@ function mediaRow(sec: any, width: number, height: number): Box {
   const avg = textItemAspect(known)
   const aspectOf = (it: any) => itemAspect(it) ?? avg
   const isText = (it: any) => it._type === TEXT_ITEM
-  const wordsH = (it: any, w: number) => textHeight(plainText(it.body), w, ROW_TEXT_PX, ROW_TEXT_LH)
+  const wordsH = (it: any, w: number) => textHeight(plainText(it.body), w, PARA_GAP_PHONE)
   const base = {key: String(sec._key), kind: 'pictures' as const, type: sec._type, edge, panel, wide: sec.wide === true}
   const x0 = Math.round((width - inner) / 2)
   if (n === 0) return {...base, h: 160, items: []}
@@ -102,7 +101,7 @@ function box(sec: any, width: number, height: number): Box {
   if (sec._type === 'textSection') {
     const w = Math.min(TEXT_MAX, column)
     const head = sec.heading ? 48 : 0
-    const h = head + textHeight(plainText(sec.body), w)
+    const h = head + textHeight(plainText(sec.body), w, PARA_GAP_PHONE)
     return {key, kind: 'text', type: sec._type, h, ...none, items: [{key, x: PHONE_MARGIN, w, h, kind: 'text'}]}
   }
   if (isLine(sec._type)) {
@@ -110,6 +109,11 @@ function box(sec: any, width: number, height: number): Box {
     const w = Math.min(TEXT_MAX, column)
     const own = lineSize(sec, w)
     return {key, kind: 'block', type: sec._type, h: own.h, ...none, items: [{key, x: PHONE_MARGIN, w: own.w, h: own.h, kind: 'image'}]}
+  }
+  if (isHomeBlock(sec._type)) {
+    const across = sec._type === 'homeRowSection' || sec._type === 'homeWorkSection'
+    const tall = Math.max(1, sec.tall ?? 400)
+    return {key, kind: 'block', type: sec._type, h: tall, ...none, items: [{key, x: across ? 0 : PHONE_MARGIN, w: across ? width : column, h: tall, kind: 'image'}]}
   }
   let h: number
   if (sec._type === 'gridSection') h = height

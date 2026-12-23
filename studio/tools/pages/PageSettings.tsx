@@ -1,28 +1,41 @@
 /*
-  PAGES: Page settings. Slides over the right 360px of the page area: Title, Address, Description, Close.
+  PAGES: Page settings. Slides over the right 360px of the page area: Title, Address, Description, and for a case study
+  or a post its main picture and category, which the Portfolio, Home and the blog list it by.
   Plain boxes (no Sanity UI fields), sized as R4-01 draws them. Each field writes to the draft when you leave it,
   one patch (Title and the Address that follows it go in the same patch). Address is the slug, filled from the title
-  until Chris edits it, and shown as the page's path. An untitled page opens with the cursor in Title. `bad` is the box
+  until Chris edits it or the page is published (a published address moves only when he types a new one), shown as the page's path. An untitled page opens with the cursor in Title. `bad` is the box
   that stopped Publish: outlined in red.
 */
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useLayoutEffect, useRef, useState} from 'react'
+import {useClient} from 'sanity'
+import {POST_CATEGORIES, WORK_CATEGORIES} from '../../lib/categories'
 import {pathFor} from '../../components/PagePreview'
 import type {Problem} from './newPage'
+import type {Change} from './usePageDoc'
+import {cdnSrc} from './PageCanvas'
+import {Pictures} from './Pictures'
+import {Plus} from './Plus'
 
 const NAVY = '#002885'
 const INK = '#1a1a1a'
-export const slugify = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+export const slugify = (s: string): string => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
-const FIELD = {display: 'block', width: '100%', height: 40, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${INK}`, background: '#fff', color: INK, fontFamily: '"Gothic A1", sans-serif', fontSize: 16, borderRadius: 0} as const
+const FIELD = {display: 'block', width: '100%', height: 40, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${NAVY}`, background: '#fff', color: INK, fontFamily: '"Gothic A1", sans-serif', fontSize: 16, borderRadius: 0} as const
 const LABEL = {display: 'block', margin: '16px 0 6px', font: '700 13px "Inter Tight", sans-serif', color: NAVY} as const
 
-export function PageSettings({doc, open, write, onClose, onEditForm, phone = false, bad = null}: {doc: any; open: boolean; write: (fields: Record<string, any>) => unknown; onClose: () => void; onEditForm?: () => void; phone?: boolean; bad?: Problem}) {
+export function PageSettings({doc, published = false, open, write, onClose, onEditForm, phone = false, bad = null}: {doc: any; /** it is on the site, so its address is one people have */ published?: boolean; open: boolean; write: (change: Change) => unknown; onClose: () => void; onEditForm?: () => void; phone?: boolean; bad?: Problem}) {
   const slugNow: string = doc?.slug?.current ?? ''
   const [title, setTitle] = useState<string>(doc?.title ?? '')
   const [addr, setAddr] = useState<string>(slugNow)
   const [desc, setDesc] = useState<string>(doc?.seoDescription ?? '')
   /* follows the title until Chris edits the address (an address that already differs from its title is his) */
-  const [follows, setFollows] = useState<boolean>(!slugNow || slugNow === slugify(doc?.title ?? ''))
+  const [asIs, setFollows] = useState<boolean>(!slugNow || slugNow === slugify(doc?.title ?? ''))
+  const follows = asIs && !(published && slugNow)
+  const listed = doc?._type === 'caseStudy' || doc?._type === 'blogPost'
+  const {projectId, dataset} = useClient({apiVersion: '2024-01-01'}).config()
+  const [choosing, setChoosing] = useState(false)
+  const picture = cdnSrc(doc?.mainImage?.asset?._ref, projectId as string, dataset as string, 720)
+  const setPicture = (id: string) => write((d) => { const {asset: _a, hotspot: _h, crop: _c, ...rest} = d.mainImage ?? {}; return {mainImage: {...rest, _type: 'image', asset: {_type: 'reference', _ref: id}}} })
   useEffect(() => { setTitle(doc?.title ?? '') }, [doc?.title])
   useEffect(() => { setAddr(slugNow) }, [slugNow])
   useEffect(() => { setDesc(doc?.seoDescription ?? '') }, [doc?.seoDescription])
@@ -49,17 +62,37 @@ export function PageSettings({doc, open, write, onClose, onEditForm, phone = fal
   }
   const commitDesc = () => { if (desc !== (doc?.seoDescription ?? '')) write({seoDescription: desc}) }
 
+  /* the page left with the cursor still in a box: what is in it is kept */
+  const commit = useRef(() => {})
+  commit.current = () => { commitTitle(); commitAddr(); commitDesc() }
+  useLayoutEffect(() => () => commit.current(), [])
+
   return (
-    <div data-page-settings data-phone-settings={phone || undefined} aria-hidden={!open} style={{position: 'absolute', top: 0, right: 0, bottom: 0, width: phone ? '100%' : 360, zIndex: 80, background: '#fff', borderLeft: phone ? 0 : `1px solid ${INK}`, boxSizing: 'border-box', padding: '8px 16px 16px', transform: `translateX(${open ? 0 : phone ? '101%' : '361px'})`, transition: 'transform 180ms ease', overflowY: 'auto', visibility: open ? 'visible' : 'hidden'}}>
+    <>
+    <div data-page-settings data-phone-settings={phone || undefined} aria-hidden={!open} style={{position: 'absolute', top: 0, right: 0, bottom: 0, width: phone ? '100%' : 360, zIndex: 80, background: '#fff', borderLeft: phone ? 0 : `1px solid ${NAVY}`, boxSizing: 'border-box', padding: '8px 16px 16px', transform: `translateX(${open ? 0 : phone ? '101%' : '361px'})`, transition: 'transform 180ms ease', overflowY: 'auto', visibility: open ? 'visible' : 'hidden'}}>
       <label style={LABEL} htmlFor="ps-title">Title</label>
       <input id="ps-title" ref={boxes.title} data-field="title" aria-invalid={bad === 'title' || undefined} style={field('title')} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle} />
       <label style={LABEL} htmlFor="ps-addr">Address</label>
       <input id="ps-addr" ref={boxes.address} data-field="address" aria-invalid={bad === 'address' || undefined} style={field('address')} value={shownAddr} onChange={(e) => { setFollows(false); setAddr(e.target.value) }} onBlur={commitAddr} />
       <div data-path style={{marginTop: 6, font: '400 14px/20px "Gothic A1", sans-serif', color: INK}}>{prefix}{slugify(shownAddr)}</div>
+      {bad === 'address' && slugNow && slugify(shownAddr) === slugNow && <div data-address-taken role="alert" style={{marginTop: 2, font: '700 14px/20px "Gothic A1", sans-serif', color: '#d0021b'}}>Already used by another page</div>}
       <label style={LABEL} htmlFor="ps-desc">Description</label>
       <textarea id="ps-desc" data-field="description" style={{...FIELD, height: 160, padding: '8px 10px', lineHeight: '24px', resize: 'none'}} value={desc} onChange={(e) => setDesc(e.target.value)} onBlur={commitDesc} />
-      {onEditForm && <button type="button" data-settings-edit onClick={onEditForm} style={{display: 'block', marginTop: 16, height: 40, padding: '0 16px', background: '#fff', color: INK, border: `1px solid ${INK}`, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Edit</button>}
+      {listed && <>
+        <div style={LABEL}>{doc._type === 'blogPost' ? 'Header image' : 'Main image'}</div>
+        <button type="button" data-main-image aria-label={doc._type === 'blogPost' ? 'Header image' : 'Main image'} onClick={() => setChoosing(true)} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 160, padding: 0, boxSizing: 'border-box', background: '#fff', border: picture ? 0 : '2px dashed #8fa5e6', borderRadius: 0, cursor: 'pointer', overflow: 'hidden'}}>
+          {picture ? <img src={picture} alt="" style={{display: 'block', width: '100%', height: '100%', objectFit: 'cover'}} /> : <Plus />}
+        </button>
+        <label style={LABEL} htmlFor="ps-cat">Category</label>
+        <select id="ps-cat" data-field="category" style={FIELD} value={doc.category ?? ''} onChange={(e) => write({category: e.target.value || undefined})}>
+          <option value=""></option>
+          {[...new Set([...(doc._type === 'blogPost' ? POST_CATEGORIES : WORK_CATEGORIES), ...(doc.category ? [doc.category] : [])])].map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </>}
+      {onEditForm && <button type="button" data-settings-edit onClick={onEditForm} style={{display: 'block', marginTop: 16, height: 40, padding: '0 16px', background: '#fff', color: INK, border: `1px solid ${NAVY}`, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Edit</button>}
       <button type="button" data-settings-close onClick={onClose} style={{marginTop: 16, height: phone ? 44 : 40, padding: '0 16px', background: NAVY, color: '#fff', border: `2px solid ${NAVY}`, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Close</button>
     </div>
+    {choosing && <Pictures phone={phone} onClose={() => setChoosing(false)} onPick={setPicture} />}
+    </>
   )
 }

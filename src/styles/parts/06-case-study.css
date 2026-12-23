@@ -1360,6 +1360,13 @@
     max-width: none;
   }
 
+  /* a linked video's still fills the video's own box, cut to it, not its own shape */
+  .is-strip > .media-row__item .video__facade img {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+  }
+
   /*
     Videos ride in the strip like everything else.
 
@@ -1647,9 +1654,9 @@
 }
 
 .work-video-frame:has(.video--embed) {
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--video-ar, 16 / 9); /* a YouTube Short is upright */
   max-height: var(--video-fit);
-  max-width: min(100%, calc(var(--video-fit) * 16 / 9));
+  max-width: min(100%, calc(var(--video-fit) * var(--video-ar, 16 / 9)));
   margin-inline: auto;
 }
 
@@ -1774,7 +1781,7 @@
 
 /*
   ON THE LINES (Sections.astro, onLines): a page with no layout, on the grid the Pages tool shows. A row of pictures is
-  the middle columns, and its own margins centre it; words, a button and a player start on the line it starts on.
+  the middle columns; words, a button and a player start on the line it starts on.
 */
 @media (min-width: 64rem) {
   /* the pictures of a row stand as far apart as the columns do, so equal ones end on lines too; also in a layout's box */
@@ -1784,6 +1791,9 @@
   }
   .media-row__items.on-lines {
     --row-w: calc(var(--row-room) * var(--line-w));
+    /* it starts on its line, as in Pages: three columns of six have no middle */
+    margin-left: calc(50% + var(--row-room) * (var(--line-x) - 0.5));
+    margin-right: auto;
   }
   .media-row__items.on-lines > .media-row__item--video:only-child {
     flex: 1 1 0;
@@ -1802,6 +1812,29 @@
     width: min(42rem, var(--wide-room, 100%) * var(--line-w));
     margin-left: calc(50% + var(--wide-room, 100%) * (var(--line-x) - 0.5));
     margin-right: auto;
+  }
+  /*
+    THE WORDS ON THE LINES (lib/layout/tops.ts puts the pieces there): lines are 24px, so a paragraph is a whole line
+    from the next one, a heading inside the words takes whole lines, and words beside a picture start 7px under its top,
+    which puts their first baseline (17px down in Gothic A1) on the line under it. The Pages tool draws the same (rows.ts).
+  */
+  :is(.page-sections, .work-band__inner) .media-row__text {
+    padding-top: 7px;
+  }
+  :is(.page-sections, .work-band__inner) :is(.work-section--text > div, .media-row__text) > * {
+    margin-block: 0;
+  }
+  :is(.page-sections, .work-band__inner) .work-section--text > :is(h1, h2) + div > :first-child {
+    margin-top: var(--space-2);
+  }
+  :is(.page-sections, .work-band__inner) :is(.work-section--text > div, .media-row__text) > * + * {
+    margin-top: 1.5rem;
+  }
+  :is(.page-sections, .work-band__inner) :is(.work-section--text > div, .media-row__text) > :is(h2, h3, h4) {
+    line-height: round(up, 1.2em, 1.5rem);
+  }
+  :is(.page-sections, .work-band__inner) :is(.work-section--text > div, .media-row__text) li {
+    margin-block: 0;
   }
 }
 

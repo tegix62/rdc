@@ -25,6 +25,17 @@ export function moveInPost(list: any[], keys: string[], before: string | null): 
   return seen(next) === seen(list) ? list : next
 }
 
+/** The post without these blocks, and without the blank paragraphs straight after them. The same list when none of them is in it. */
+export function removeFromPost(list: any[], keys: string[]): any[] {
+  const going = new Set(keys)
+  let after = false
+  const next = list.filter((b) => {
+    after = going.has(b?._key) || (after && b?._type === 'block' && !hasWords(b))
+    return !after
+  })
+  return next.length === list.length ? list : next
+}
+
 /** The post with a new block in front of the block `before` (null: at the end). */
 export function insertInPost(list: any[], item: any, before: string | null): any[] {
   const at = before === null ? -1 : list.findIndex((b) => b?._key === before)

@@ -27,6 +27,9 @@ export function hasText(item: any): boolean {
   return words || notes
 }
 
+/** A row that holds only words. It has no picture to match, so it has no slots either: it is as tall as its words. */
+export const onlyText = (items: unknown): boolean => Array.isArray(items) && items.length > 0 && items.every((i: any) => i?._type === TEXT_ITEM)
+
 /** The shape a text item takes: the mean of the row's known shapes, or square. */
 export function textItemAspect(otherAspects: number[]): number {
   const known = otherAspects.filter((a) => Number.isFinite(a) && a > 0)

@@ -11,13 +11,14 @@ import type {CSSProperties} from 'react'
 import {buttonLink, buttonProblem, buttonWords} from '../../../src/lib/button'
 import {VIDEO_HOSTS, embedHtml, embedProblem, embedSrc, parseEmbed} from '../../../src/lib/embed'
 import {embedUrl} from '../../../src/lib/video'
+import {ProjectPicks} from './HomeFace'
 import {Plus} from './Plus'
 
 const NAVY = '#002885'
 const NAVY_DARK = '#001c5e'
 const INK = '#1a1a1a'
 const RED = '#a31515'
-export const hasFields = (type: unknown): boolean => type === 'buttonSection' || type === 'embed' || type === 'workSection'
+export const hasFields = (type: unknown): boolean => type === 'buttonSection' || type === 'embed' || type === 'workSection' || type === 'homeRowSection' || type === 'homeWorkSection'
 
 /** The button is the live site's (.button in 16-plain.css: square, 2px round, 5px under). `s`: how big a pixel of the site is drawn here. */
 export function BlockFace({item, s = '1'}: {item: any; s?: string}) {
@@ -25,7 +26,7 @@ export function BlockFace({item, s = '1'}: {item: any; s?: string}) {
     const words = buttonWords(item.label)
     const line = item.outline === true || !words
     return (
-      <span data-button-face style={{display: 'inline-block', boxSizing: 'border-box', maxWidth: '100%', padding: `calc(10px * ${s}) calc(22px * ${s}) calc(7px * ${s})`, background: line ? '#fff' : NAVY, color: line ? NAVY : '#fff', border: `calc(2px * ${s}) ${words ? 'solid' : 'dashed'} ${NAVY}`, borderBottom: `calc(5px * ${s}) ${words ? 'solid' : 'dashed'} ${line ? NAVY : NAVY_DARK}`, font: `700 calc(16px * ${s}) / 1.5 "Inter Tight Variable", "Inter Tight", sans-serif`}}>{words || 'Button'}</span>
+      <span data-button-face style={{display: 'inline-block', boxSizing: 'border-box', whiteSpace: 'nowrap', padding: `calc(10px * ${s}) calc(22px * ${s}) calc(7px * ${s})`, background: line ? '#fff' : NAVY, color: line ? NAVY : '#fff', border: `calc(2px * ${s}) ${words ? 'solid' : 'dashed'} ${NAVY}`, borderBottom: `calc(5px * ${s}) ${words ? 'solid' : 'dashed'} ${line ? NAVY : NAVY_DARK}`, font: `700 calc(16px * ${s}) / 1.5 "Inter Tight Variable", "Inter Tight", sans-serif`}}>{words || 'Button'}</span>
     )
   }
   const e = parseEmbed(item.code)
@@ -40,8 +41,8 @@ export function withCode(item: any, code: string): any {
   let host = ''
   try { host = src ? new URL(src).hostname : '' } catch { /* not an address yet */ }
   if (src && VIDEO_HOSTS.includes(host)) {
-    const id = /\/(?:embed|shorts|live)\/([\w-]+)/.exec(src)?.[1]
-    const url = id && host.includes('youtube') ? `https://www.youtube.com/watch?v=${id}` : src
+    const [, kind, id] = /\/(embed|shorts|live)\/([\w-]+)/.exec(src) ?? []
+    const url = id && host.includes('youtube') ? `https://www.youtube.com/${kind === 'shorts' ? 'shorts/' : 'watch?v='}${id}` : src
     if (embedUrl(url)) return {_type: 'mediaRowSection', _key: item._key, items: [{_type: 'mediaVideo', _key: `${item._key}v`, url}]}
   }
   return {...item, code}
@@ -77,7 +78,7 @@ function Field({name, value, say, onDone, problem, focus, area, now, onFocus}: {
   )
 }
 
-export function BlockFields({item, x, y, width, focus, onChange, onTyping}: {item: any; x: number; y: number; width: number; focus?: boolean; onChange: (next: any) => void; onTyping: (on: boolean) => void}) {
+export function BlockFields({item, src, x, y, width, focus, onChange, onTyping}: {item: any; src: (ref: unknown, w: number) => string | null; x: number; y: number; width: number; focus?: boolean; onChange: (next: any) => void; onTyping: (on: boolean) => void}) {
   /* the last piece given back, until it comes round again: two fields left at once must not undo each other */
   const latest = useRef(item)
   useEffect(() => { latest.current = item }, [item])
@@ -97,7 +98,7 @@ export function BlockFields({item, x, y, width, focus, onChange, onTyping}: {ite
   }
   return (
     <div ref={box} data-block-fields onPointerDown={stop} onClick={stop} onDoubleClick={stop} style={{position: 'absolute', left: x, top: y, width, zIndex: 75, scrollMargin: 12, boxSizing: 'border-box', padding: 8, background: '#fff', outline: `2px solid ${NAVY}`, pointerEvents: 'auto', cursor: 'default'}}>
-      {item._type === 'workSection' ? (
+      {item._type === 'homeRowSection' || item._type === 'homeWorkSection' ? <ProjectPicks item={item} src={src} onChange={give} /> : item._type === 'workSection' ? (
         <Field name="heading" say="Heading" value={item.heading ?? ''} focus={focus} problem={() => null} onDone={(heading) => give({...latest.current, heading})} onFocus={onTyping} />
       ) : item._type === 'buttonSection' ? (
         <>

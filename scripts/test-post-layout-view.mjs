@@ -139,13 +139,17 @@ const viewBase = await page.evaluate(() => {
 })
 check('the view\'s text sits on the baseline (half a lattice unit), as on the page: every paragraph and heading within 0.5px', viewBase.n > 3 && viewBase.worst <= 0.5, JSON.stringify(viewBase))
 await page.evaluate(() => { window.__lines = true; window.__render(window.__last) }); await frame()
+check('no text lines while nothing moves', (await page.locator('[data-grid][data-baseline]').count()) === 0)
+const grabbed = await page.locator('[data-grid] > [data-cell]').first().boundingBox()
+await page.mouse.move(grabbed.x + 30, grabbed.y + 30); await page.mouse.down(); await page.mouse.move(grabbed.x + 38, grabbed.y + 34, {steps: 3}); await frame(); await page.waitForTimeout(200)
 const vov = await page.evaluate(() => {
   const g = document.querySelector('[data-grid]'); const gr = g.getBoundingClientRect()
   const b = parseFloat(getComputedStyle(g).getPropertyValue('--b'))
   const ys = [...g.querySelectorAll('[data-cell] p[data-key]')].map((el) => { const s = document.createElement('i'); s.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'; el.prepend(s); const y = s.getBoundingClientRect().bottom - gr.top; s.remove(); return y })
   return {on: g.hasAttribute('data-baseline'), bg: getComputedStyle(g).backgroundImage, b, ys}
 })
-check('Lines draws the baseline in the view', vov.on && /repeating-linear-gradient/.test(vov.bg))
+await page.mouse.move(grabbed.x + 30, grabbed.y + 30, {steps: 2}); await page.mouse.up(); await frame()
+check('the text lines are drawn while a box moves', vov.on && /repeating-linear-gradient/.test(vov.bg))
 check('and every line\'s baseline is on a drawn line (a whole number of baselines down)', vov.ys.every((y) => { const r = y / vov.b; return Math.abs(r - Math.round(r)) * vov.b <= 0.5 }))
 await page.evaluate(() => { window.__lines = false; window.__render(window.__last) }); await frame()
 const restCount = await page.locator('[data-rest] [data-piece]').count()

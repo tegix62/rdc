@@ -29,3 +29,9 @@ const pages = !!layout && layout.boxes.some((b) => b.from === 'pages');
 ) : (
   <Sections sections={sections} where={where} stackRows={stackRows} onLines />
 )}
+
+<script>
+  // On a computer every piece starts on a line of the baseline grid, as in the Pages tool
+  import { alignPageTops } from '../lib/layout/tops';
+  alignPageTops();
+</script>

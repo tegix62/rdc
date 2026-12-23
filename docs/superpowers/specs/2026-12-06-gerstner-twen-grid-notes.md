@@ -83,3 +83,15 @@ search summaries and AGI's page (not primary sources):
   gives 22 edges of variety.
 - The text area is a 58 x 58 square; titles and running heads sit above it. The baseline unit is the line (10 pt in the original); gutters are two lines. Our trial uses
   16 px lines, so a 2-unit gutter is 32 px at that scale, not 12.
+
+## Gerstner on a web page (22 Dec 2026)
+
+His square is a fixed page; ours scrolls and changes width. What carries over, and how it is built:
+
+- Across: 58 units of the measure, so every column width keeps its proportion at any size. A piece takes a run of columns
+  of one set (`spansOf`), never a start from one set and an end from another.
+- Down: one unit is one line of text (24px), as his unit was. The square is 58 lines, two lines of gap, and again. It is
+  exactly square at about 1440px, 14% taller than wide at 1280, 15% wider than tall from about 1660 up.
+- Pictures and words start at the top of a field (`lineShifts(..., true)` in `src/lib/layout/tops.ts`, the same code for the
+  site and the Pages tool). Buttons and players stay on the text lines, close under what they follow.
+- What does not: pictures keep their own shape, so bottoms fall where they fall; phones keep one column.

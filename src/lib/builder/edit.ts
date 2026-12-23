@@ -129,6 +129,11 @@ export function setText(sections: Sections, rowKey: string, itemKey: string | nu
   return sections.map((s, j) => (j === i ? {...s, items: s.items.map((it: any) => (it._key === itemKey ? {...it, body} : it))} : s))
 }
 
+/** All the words of a text: a section's (`itemKey` null) or a text in a row's. */
+export function setBody(sections: Sections, rowKey: string, itemKey: string | null, body: any[]): Sections {
+  return sections.map((s) => (s?._key !== rowKey ? s : itemKey === null ? {...s, body} : {...s, items: (s.items ?? []).map((it: any) => (it?._key === itemKey ? {...it, body} : it))}))
+}
+
 /** A picture in an item of a row, by the id of its asset. */
 export function setImage(sections: Sections, rowKey: string, itemKey: string, assetId: string): Sections {
   const i = indexOf(sections, rowKey)

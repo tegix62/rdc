@@ -4,7 +4,7 @@
 
   A frame is 62 x 35 units: 2-unit margins, the strip at y = 1, a 58 x 28
   field in three module rows (tops 5, 15, 25; 8 high; 2-unit gutters).
-  Columns follow the site's lattices: Six, and Tufte (code id rail), whose narrow first track
+  Columns follow the site's lattices: Six, and Times (code id rail), whose narrow first track
   only ever hangs in front of what starts in the second.
 */
 import type {Layout} from '../deckData.ts';
@@ -55,7 +55,7 @@ export function unstretchWith(rh: number, y: number): number {
 /**
   The deck's column table, read from a shared lattice (src/lib/layout/): one
   group per column, except that a first track narrower than half the widest
-  hangs in front of the second (Tufte's margin). Lattices of several layers or
+  hangs in front of the second (Times's margin). Lattices of several layers or
   of squares (Gerstner) are not dealt into rooms yet.
 */
 export function deckLattice(l: Lattice): {cols: {s: number; w: number}[]; groups: number[][]} {
@@ -84,7 +84,7 @@ export function rect(lattice: LatticeName, g0: number, g1: number, r0: number, r
   return {x: M + c[a].s, w: c[b].s + c[b].w - c[a].s, y: ROWS[r0], h: ROWS[r1] + RH - ROWS[r0], g0, g1, r0, r1, rail: gs[g0].length > 1};
 }
 
-/** Text inside a region starts after Tufte's hanging margin. */
+/** Text inside a region starts after Times's hanging margin. */
 const HANG = LATTICES.rail.cols[1].s;
 export const bodyX = (R: Region) => (R.rail ? M + HANG : R.x);
 export const bodyW = (R: Region) => (R.rail ? R.w - HANG : R.w);

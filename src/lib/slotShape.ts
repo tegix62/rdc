@@ -5,6 +5,7 @@
   Under Layout "fit" or "fill" (Equal slots) every slot in a row takes one shape: the row's Slot shape when set, else the
   widest shape any item states, else a square.
 */
+import {onlyText} from './rowText'
 import {stripStegaKey} from './stega'
 
 /** Pixel size from an image asset reference (Sanity puts it in the id), or null. Same as imageDimensions in image.ts. */
@@ -45,5 +46,5 @@ export function aspectNumber(css: string): number {
 /** A row whose slots are equal: Layout set to anything but "shape". */
 export function hasSlots(section: any): boolean {
   const layout = stripStegaKey(section?.rowLayout)
-  return Boolean(layout) && layout !== 'shape'
+  return Boolean(layout) && layout !== 'shape' && !onlyText(section?.items)
 }

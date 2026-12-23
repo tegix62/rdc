@@ -13,6 +13,7 @@ import {LAYOUT_PX, postPieces, textRows} from './postFlow'
 import type {Piece} from './postFlow'
 import {lineSize} from '../builder/rows'
 import {isLine, newBlock} from '../blocks'
+import {linkShape} from '../video'
 import type {AddId} from '../blocks'
 const TEXT_KEYS = new Set(['_type', '_key', 'body', 'heading', 'label'])
 
@@ -121,7 +122,7 @@ function pictureShapes(item: any): number[] | null {
   if (item?._type === 'embed') return [16 / 9]
   if (item?._type === 'mediaRowSection') {
     const shapes = (Array.isArray(item.items) ? item.items : []).flatMap((i: any) =>
-      i?._type === 'mediaImage' ? [shapeOf(i.image) ?? 3 / 2] : i?._type === 'mediaVideo' ? [shapeOf(i.videoPoster) ?? 16 / 9] : [])
+      i?._type === 'mediaImage' ? [shapeOf(i.image) ?? 3 / 2] : i?._type === 'mediaVideo' ? [shapeOf(i.videoPoster) ?? linkShape(i.url)] : [])
     return shapes.length ? shapes : [3 / 2]
   }
   return null

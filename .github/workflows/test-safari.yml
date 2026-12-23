@@ -1,0 +1,66 @@
+name: Test Pages in Safari's engine
+
+# The Pages tool in WebKit, the engine of Safari on a Mac and an iPhone, on a
+# Mac and on Linux (which starts sooner): every check of test-pages-tool.mjs, and random use (stress-pages.mjs)
+# on a copy of the published documents. It writes nothing to Sanity. It is not
+# an iPhone: its keyboard and a real finger still need one.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'studio/tools/PagesTool.tsx'
+      - 'studio/tools/pages/**'
+      - 'scripts/test-pages-tool.mjs'
+      - 'scripts/stress-pages.mjs'
+      - 'scripts/lib/pages-tool.mjs'
+      - '.github/workflows/test-safari.yml'
+
+permissions:
+  contents: read
+
+# the Mac machines are few: a newer push takes the older one's place
+concurrency:
+  group: safari-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pages:
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [checks, random-1, random-2]
+        on: [ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: studio
+      - run: npm install --no-save playwright@1.56.0
+      - run: npx playwright install --with-deps webkit
+      - name: Every check
+        if: matrix.run == 'checks'
+        run: node scripts/test-pages-tool.mjs
+        env:
+          BROWSER: webkit
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+      - name: Random use
+        if: matrix.run != 'checks'
+        run: |
+          curl -sSf -G 'https://8337vjtf.api.sanity.io/v2024-01-01/data/query/production' \
+            --data-urlencode 'query=*[_type in ["page","siteSettings","caseStudy","blogPost"]]' > docs.json
+          node scripts/stress-pages.mjs --data docs.json --seeds ${{ matrix.run == 'random-1' && '1-30' || '31-60' }} --steps 35 --at 3 --shots shots
+        env:
+          BROWSER: webkit
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: safari-${{ matrix.run }}-${{ matrix.on }}
+          path: shots
+          if-no-files-found: ignore

@@ -1,10 +1,10 @@
 import {LAYOUT_PX, hasWords, inReadingOrder, textRows} from './postFlow'
-import {layerEdges} from './lattices'
+import {spansOf} from './lattices'
 import {mulberry32} from './rng'
 import {assertNoAssetRefs} from './spec'
 import {embedWidth, parseEmbed} from '../embed'
 import {itemAspect, pageRows} from '../builder/rows'
-import {GAP, REFERENCE} from '../measure'
+import {GAP as PICTURE_GAP, REFERENCE} from '../measure'
 import type {Box, Lattice, Layout} from './types'
 
 /*
@@ -42,16 +42,6 @@ export function readingPieces(body: unknown): Piece[] {
   return out
 }
 
-/** Every run of whole columns, once. */
-function spansOf(lat: Lattice): Span[] {
-  const seen = new Map<string, Span>()
-  for (const l of lat.layers) {
-    const {starts, ends} = layerEdges(l)
-    starts.forEach((x, i) => ends.slice(i).forEach((e) => seen.set(`${x}:${e}`, {x, w: e - x})))
-  }
-  return [...seen.values()]
-}
-
 /** How tall a piece that is not words is at this width, in units, at its own shape. */
 function heightAt(item: any, w: number, unit: number): number {
   const px = w * unit
@@ -61,7 +51,7 @@ function heightAt(item: any, w: number, unit: number): number {
     return Math.max(2, Math.round(w * (m ? Number(m[2]) / Number(m[1]) : 3 / 4)))
   }
   if (item._type === 'embed') return up(parseEmbed(item.code)?.height ?? 152)
-  const row = pageRows([{...item, _key: item._key ?? 'row', edgeToEdge: false}], REFERENCE.width, REFERENCE, () => px, GAP)[0]
+  const row = pageRows([{...item, _key: item._key ?? 'row', edgeToEdge: false}], REFERENCE.width, REFERENCE, () => px, PICTURE_GAP)[0]
   return up(row?.h ?? px / 1.5)
 }
 
@@ -117,7 +107,9 @@ export function readingLayout(body: unknown, lat: Lattice, seed: number, from?: 
   const roomy = columns.filter((c) => asks.some((i) => (!!pieces[i - 1]?.text && W - c.x - c.w > ROOM) || (!!pieces[i + 1]?.text && c.x > ROOM)))
   /* with nothing to go beside them they are not pushed to the right of an empty page */
   const calm = columns.filter((c) => c.x <= W - c.x - c.w + 2)
-  const column = one(asks.length && roomy.length ? roomy : calm.length ? calm : columns)
+  /* Times is a front page: the story runs right of a side column, which takes what comes before its words */
+  const story = lat.id === 'times' && pieces.some((p, i) => !p.text && !nature[i]!.bar && !nature[i]!.many && pieces[i + 1]?.text) ? columns.filter((c) => c.x === 20) : []
+  const column = story.length ? story[0] : one(asks.length && roomy.length ? roomy : calm.length ? calm : columns)
   const at: (Span | null)[] = pieces.map((p, i) => {
     if (!p.text) return null
     const b = was[i]
@@ -154,7 +146,7 @@ export function readingLayout(body: unknown, lat: Lattice, seed: number, from?: 
       return
     }
     if (bar) { at[i] = {...by}; return }
-    if (sides.length && rng() < likely) {
+    if (sides.length && rng() < (story.length ? 0.85 : likely)) {
       const side = one(sides)
       const big = Math.max(...side.free.map((c) => c.w))
       at[i] = one(side.free.filter((c) => c.w >= big * 0.6))

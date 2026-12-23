@@ -41,9 +41,9 @@ export function Thumb({env, path, label}: {env: Env; path: string; label: string
 }
 
 /** A dashed zone that takes dropped or chosen files and sends them up in order. */
-export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, accept, idle, onDone, before, attr}: {
+export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, accept, idle, onDone, before, attr, removed}: {
   env: Env; roomId: number; phaseId: number; updateId?: number; kind: UploadKind; disclaimer: string; accept?: string; idle: string
-  onDone: (added: {id: number; number: number}[]) => Promise<unknown>; before?: () => Promise<boolean>; attr: Record<string, string>
+  onDone: (added: {id: number; number: number}[]) => Promise<unknown>; before?: () => Promise<boolean>; attr: Record<string, string>; removed?: number
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState('')
@@ -99,7 +99,7 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
       </Card>
       {busy && <div data-upload-problem style={{background: '#f4f4f4', color: '#1a1a1a', padding: 12, fontSize: 15}}>{COPY.upload.busy}</div>}
       {kind === 'sketch' && !panel && !resumeRec && <UploadResume env={env} roomId={roomId} updateId={updateId} onResume={setResumeRec} />}
-      {(panel || resumeRec) && <UploadPanel env={env} roomId={roomId} phaseId={resumeRec?.phaseId ?? phaseId} updateId={resumeRec ? resumeRec.updateId : updateId} disclaimer={disclaimer} files={panel ?? []} resume={resumeRec ?? undefined} onDone={onDone} onClose={() => { setPanel(null); setResumeRec(null); setBusy(false) }} />}
+      {(panel || resumeRec) && <UploadPanel env={env} roomId={roomId} phaseId={resumeRec?.phaseId ?? phaseId} updateId={resumeRec ? resumeRec.updateId : updateId} disclaimer={disclaimer} files={panel ?? []} resume={resumeRec ?? undefined} removed={removed} onDone={onDone} onClose={() => { setPanel(null); setResumeRec(null); setBusy(false) }} />}
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => { go([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} />
       {skipped.length > 0 && (
         <Card data-upload-problem tone="caution" padding={2} border>
@@ -134,6 +134,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
   const [dragging, setDragging] = useState<number | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [picked, setPicked] = useState<Set<number>>(new Set())
+  const [removed, setRemoved] = useState(0) // how often sketches were removed: the count of the last upload goes with them
   const [found, setFound] = useState<number | null>(null)
   const list = [...items].sort((a, b) => a.number - b.number)
   const order = list.map((i) => i.id)
@@ -157,6 +158,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
     if (!(await env.sure(ask, 'Remove'))) return
     try {
       for (const id of ids) await env.api(`/items/${id}`, {method: 'DELETE'})
+      setRemoved((n) => n + 1)
       setPicked(new Set())
       await onChanged()
     } catch (e) { env.onFail(e); await onChanged() } // what was already removed drops out of the selection with the list
@@ -185,12 +187,13 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
     if (!(await env.sure(`Remove sketch ${i.number}? ${sent ? 'The client sees it at once. ' : ''}Its number is retired, never reused.`, 'Remove'))) return
     try {
       await env.api(`/items/${i.id}`, {method: 'DELETE'})
+      setRemoved((n) => n + 1)
       await onChanged()
     } catch (e) { env.onFail(e) }
   }
   return (
     <Stack gap={2}>
-      <DropZone env={env} roomId={roomId} phaseId={phaseId} updateId={updateId} kind="sketch" disclaimer={disclaimer} accept="image/*" attr={{'data-sketch-drop': ''}}
+      <DropZone env={env} roomId={roomId} phaseId={phaseId} updateId={updateId} kind="sketch" removed={removed} disclaimer={disclaimer} accept="image/*" attr={{'data-sketch-drop': ''}}
         idle={list.length ? 'Drop more sketches, or click to choose' : 'Drop sketches here, or click to choose. Numbered in filename order; the client gets a smaller, watermarked copy.'}
         before={sent ? confirmLive : undefined} onDone={async (added) => { await onChanged(); if (added.length) await onAdded?.() }} />
       {list.length > 0 && (

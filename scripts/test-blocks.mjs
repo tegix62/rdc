@@ -48,7 +48,7 @@ for (const [name, rows] of [['a computer', pageRows(two, 1440, {width: 1440, hei
   const [t, b, e, n] = rows.map((r) => r.items[0])
   check(`${name}: a button and a player start where words start; a player is as wide as it was made for`, b.x === t.x && e.x === t.x && b.h === 48 && b.w < 200 && e.w === 350 && e.h === 470 && n.w === t.w, JSON.stringify([t, b, e, n]))
 }
-for (const g of ['mobile', 'six', 'rail']) {
+for (const g of ['mobile', 'six', 'rail', 'times', 'tufte']) {
   const bs = rowsToLayout(two, g).boxes
   check(`${g}: words, a button and a player get the same box, so Shuffle keeps them lined up`, bs.every((b) => b.x === bs[0].x && b.w === bs[0].w), JSON.stringify(bs.map((b) => [b.x, b.w])))
 }
@@ -60,7 +60,7 @@ for (const [name, rows, w, h] of [['a computer', pageRows(withForm, 1440, {width
   const [t, f] = rows.map((r) => r.items[0])
   check(`${name}: the form starts where words start and takes their column`, f.x === t.x && f.w === w && f.h === h, JSON.stringify([t, f]))
 }
-for (const g of ['mobile', 'six', 'rail']) {
+for (const g of ['mobile', 'six', 'rail', 'times', 'tufte']) {
   const bs = rowsToLayout(withForm, g).boxes
   const lat = LATTICES[g]
   check(`${g}: the form gets the words' box, on the column lines`, bs[0].x === bs[1].x && bs[0].w === bs[1].w && lat.starts.includes(bs[1].x) && lat.ends.includes(bs[1].x + bs[1].w), JSON.stringify(bs.map((b) => [b.x, b.w])))

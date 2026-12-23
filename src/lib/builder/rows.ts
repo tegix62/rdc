@@ -9,13 +9,15 @@
   row runs the whole of `width`. `viewport` is that window's size, which decides the height ceilings (vh).
 */
 import {GAP, PANEL_PAD, plateFitAt, roomAt, rowFill, rowMaxAt} from '../measure'
-import {textItemAspect, TEXT_ITEM} from '../rowText'
+import {onlyText, textItemAspect, TEXT_ITEM} from '../rowText'
 import {gatherLayout} from '../gather'
 import {aspectNumber, cellAspect, hasSlots} from '../slotShape'
 import {buttonWords} from '../button'
 import {isLine} from '../blocks'
+import {isHomeBlock} from '../homeBlocks'
 import {embedWidth, parseEmbed} from '../embed'
 import {workHeight} from '../workRow'
+import {linkShape} from '../video'
 
 /* `y` is the item's top inside its row's content when it is not the row's top (a pair stacked on a phone). */
 export interface RowItem {key: string; x: number; y?: number; w: number; h: number; kind: 'image' | 'video' | 'text'}
@@ -42,8 +44,11 @@ const GUTTER_UNITS = 2
 export const TEXT_MAX = 672 // .work-section--text: max-width 42rem
 const TEXT_PX = 16
 const TEXT_LH = 24
-const ROW_TEXT_PX = 18
-const ROW_TEXT_LH = 28
+/* Words in a row beside pictures start this far under the pictures' top, so their first line stands on a line of the grid (06-case-study.css). */
+export const ROW_TEXT_TOP = 7
+/* Between two paragraphs: a whole line on a computer, so the words stay on the grid; the site's --space-2 on a phone. */
+export const PARA_GAP = 24
+export const PARA_GAP_PHONE = 16
 
 const ASSET = /^image-[A-Za-z0-9]+-(\d+)x(\d+)-[a-z0-9]+$/
 
@@ -57,18 +62,18 @@ export function itemKind(it: any): 'image' | 'video' | 'text' {
   return it?._type === TEXT_ITEM ? 'text' : it?._type === 'mediaVideo' ? 'video' : 'image'
 }
 
-/* A picture's shape from its asset; a video's from its poster; else 16:9 (the shape a video has). */
+/* A picture's shape from its asset; a video's from its poster, else from its link (a Short is upright, the rest 16:9). */
 export function itemAspect(it: any): number | null {
   if (it?._type === TEXT_ITEM) return null
-  if (it?._type === 'mediaVideo') return refAspect(it.videoPoster?.asset?._ref) ?? 16 / 9
+  if (it?._type === 'mediaVideo') return refAspect(it.videoPoster?.asset?._ref) ?? linkShape(it.url)
   return refAspect(it?.image?.asset?._ref) ?? 4 / 5
 }
 
 export const plainText = (body: unknown): string =>
   (Array.isArray(body) ? body : []).map((b: any) => (Array.isArray(b?.children) ? b.children.map((c: any) => (typeof c?.text === 'string' ? c.text : '')).join('') : '')).join('\n')
 
-/* Lines that words take in a column of this width: a greedy wrap at half the type size per letter. */
-export function textHeight(text: string, width: number, px = TEXT_PX, lh = TEXT_LH): number {
+/* How tall words are in a column of this width: a greedy wrap at half the type size per letter, and `gap` between paragraphs. */
+export function textHeight(text: string, width: number, gap = PARA_GAP, px = TEXT_PX, lh = TEXT_LH): number {
   const per = Math.max(2, Math.floor(width / (px * 0.5)))
   let lines = 0
   for (const para of text.split('\n')) {
@@ -81,7 +86,7 @@ export function textHeight(text: string, width: number, px = TEXT_PX, lh = TEXT_
     }
     lines += l
   }
-  return Math.max(1, lines) * lh
+  return Math.max(1, lines) * lh + (text.split('\n').length - 1) * gap
 }
 
 export const setting = (v: unknown): string => (typeof v === 'string' ? v : (v as any)?.value ?? '')
@@ -136,8 +141,9 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
   })
   /* Words that outgrow their slot make the row taller (08-media.css). */
   let h = k
+  if (onlyText(items)) h = 0 // words with no picture beside them are as tall as they are
   items.forEach((it, i) => {
-    if (it._type === TEXT_ITEM) h = Math.max(h, textHeight(plainText(it.body), widths[i], ROW_TEXT_PX, ROW_TEXT_LH))
+    if (it._type === TEXT_ITEM) h = Math.max(h, ROW_TEXT_TOP + textHeight(plainText(it.body), Math.min(TEXT_MAX, widths[i])))
   })
   if (n === 0) h = 160
   out.forEach((o) => { o.h = h })
@@ -154,7 +160,7 @@ export function lineSize(sec: any, column: number): {w: number; h: number} {
   }
   const words = buttonWords(sec.label) || 'Button'
   const w = Math.min(column, Math.round(words.length * 8.6) + 48)
-  return {w, h: textHeight(words, w - 47, 16, 24) + 24}
+  return {w, h: textHeight(words, w - 47) + 24}
 }
 
 function box(sec: any, width: number, viewport: {width: number; height: number}, roomIn?: number, pageGap?: number): Omit<RowBox, 'y'> {
@@ -176,6 +182,12 @@ function box(sec: any, width: number, viewport: {width: number; height: number},
     return {key, kind: 'block', type: sec._type, h: own.h, ...none, items: [{key, x: Math.round((width - w) / 2), w: own.w, h: own.h, kind: 'image'}]}
   }
   const x = Math.round((width - room) / 2)
+  if (isHomeBlock(sec._type)) {
+    // Home's own pieces are as tall as they are drawn (`tall`, from the page); the row and the field run edge to edge
+    const across = sec._type === 'homeRowSection' || sec._type === 'homeWorkSection'
+    const h = Math.max(1, sec.tall ?? 400)
+    return {key, kind: 'block', type: sec._type, h, ...none, items: [{key, x: across ? 0 : x, w: across ? width : room, h, kind: 'image'}]}
+  }
   if (sec._type === 'gridSection') {
     // Mosaic: one window tall (no other rule).
     return {key, kind: 'block', type: sec._type, h: viewport.height, ...none, items: [{key, x, w: room, h: viewport.height, kind: 'image'}]}

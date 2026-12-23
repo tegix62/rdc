@@ -1,9 +1,9 @@
+import {POST_CATEGORIES} from '../lib/categories'
 import {defineField, defineType} from 'sanity'
 import {imageSpec} from './imageFields'
 import {SlashCommandsPlugin} from '../components/SlashCommandsPlugin'
 import {BlogPostPreviewBar} from '../components/BlogPostPreviewBar'
 
-const CATEGORIES = ['Brand Identity', 'Merch & Apparel', 'Typography', 'Illustration', 'Process']
 
 export default defineType({
   name: 'blogPost',
@@ -103,7 +103,7 @@ export default defineType({
       description:
         'Matches the project categories. Posts with a category show related ' +
         'work from that category at the bottom.',
-      options: {list: CATEGORIES, layout: 'radio', direction: 'horizontal'},
+      options: {list: POST_CATEGORIES, layout: 'radio', direction: 'horizontal'},
     }),
     defineField({
       name: 'excerpt',

@@ -180,7 +180,12 @@ await page.locator('[data-upload-see]').click()
   await hide(false)
   await panel(page, 'done')
   check('a double tap on Add made one batch: no duplicates, all originals saved', (await items(S)).length === before + 3 && /3 of 3 originals saved/.test(await sees(page, '[data-upload="done"]')), `${(await items(S)).length - before}`)
-  await page.locator('[data-upload-see]').click()
+  // the count is of that upload: once a sketch is removed it no longer holds, so it goes, and the sketches stay
+  const had = (await items(S)).length
+  await page.locator('[data-sketch-grid] [aria-label^="Remove sketch"]').last().click()
+  await page.getByRole('button', {name: 'Remove', exact: true}).last().click()
+  await page.waitForTimeout(800)
+  check('removing a sketch takes the finished count away with it', (await page.locator('[data-upload]').count()) === 0 && (await items(S)).length === had - 1, `${await page.locator('[data-upload]').count()} shown, ${had} then ${(await items(S)).length}`)
 }
 
 // ---- the phone

@@ -15,14 +15,60 @@ code comments use his:
 - **the grids**, named so the name says the system:
   - **Gerstner**: Karl Gerstner's Capital grid, 2 to 6 equal columns laid over each other (code id `mobile`).
   - **Six**: six equal columns, the newspaper grid.
-  - **Tufte**: a thin column for notes and captions, then a wide one and four equal ones (4, 12, 8, 8, 8, 8 units),
-    named after Edward Tufte's sidenote layouts. Was shown as Rail; renamed by Chris 18 Dec. Code id stays `rail` so
-    saved layouts still read.
+  - **Times** (22 Dec): a newspaper front page in twelfths, 1-3-2-2-2-2 (3, 13, 8, 8, 8, 8 units), from the Beaver County
+    Times on `layout-references/newspaper-grids-page.jpg`. Code id `times`. Its first reading (4, 12, 8, 8, 8, 8) was shown as
+    Rail, then as Tufte from 18 Dec; it stays as `rail`, unchanged, for Rooms and for layouts saved on it, and shows as Times.
+  - **Tufte** (22 Dec): one wide column for words and main pictures and a margin for notes and small or upright pictures,
+    level with what they explain (38 and 18 units, from the 26 and 12 picas of the Tufte-LaTeX book page). Code id `tufte`.
+    A picture takes the wide column or the whole page only if it stays about a screen tall there. Pages and posts only.
+  - **Each grid has its own way of arranging a page** (22 Dec, Chris: "make each grid worthwhile"), so it is told apart without
+    its lines. Gerstner: many sizes at the tops of squares, with room around them. Six: even lines that fill the page in halves,
+    thirds or two thirds and one, and a piece on its own in the middle or right across. Times: a lead on the right with small
+    pieces stacked beside it, or right across; in posts the story runs right of a side column. Tufte: a main column and a
+    margin. In code: `shufflePage` in `src/lib/builder/shuffle.ts` (`even`, `front`, `main`). Shuffle never gives the page
+    already on show (`freshPage`).
+  - **How the editor feels** (22 Dec, Chris picked "Steps" from the mockups; `studio/tools/pages/feel.ts`). A dragged piece is
+    always at a place on the grid, leans toward the hand, and pops out when pressed. What it lands on goes down to make room, but holds
+    until pulled 34px further. Over a row with room it goes with the hand and joins on letting go. No landing outline over
+    blocks. Lines are one pixel, a pick 1.5. Words get a pale filled box exactly
+    as wide as their column, from the line above the first to the line the last stand on: never a margin (Chris, twice: it makes words
+    feel off the grid and out of line with pictures), and no line down the sides, which hugs the letters. Their own lines show inside; they lean by whole lines only. Everything drags from anywhere on it; only a row of several has a bar, beside it. The text lines show only while something moves,
+    and typing hides the grid. Moves take 120ms, none under reduced motion. Posts have all of it (23 Dec): a post's box is dragged
+    from anywhere, a picture too, so dropping one picture on another moves it there and no longer swaps the two; an older layout is
+    first tied (every box keeps what it holds). Phones share it in Computer view.
+  - **Words are typed on the page** (Chris: crucial; `TypeWords.tsx`, `src/lib/builder/words.ts`). One click puts the cursor
+    there; all the paragraphs of a text are one place to type, with Enter, plain paste, bold and italic; links are kept, and made in the
+    form. The page below moves down as it grows. One Undo a sitting. While typing, a text moves from just outside its box. The same
+    on blog posts (23 Dec), with their headings and lists: Enter after a heading begins a plain paragraph, Enter on an empty line ends a list.
   - **Room**: the client room's own columns.
   In code these are "lattices"; never say lattice to Chris.
 - **Shuffle, Try another, Keep, Arrange by hand**: as in Rooms.
 - **Mosaic block**: the Lands look from the portfolio's All view, filling one screen, a block of its own.
 - **Edge to edge**: full bleed.
+
+## One set of parts (Chris, 23 Dec)
+
+Chris: one piece of the site gets developed, the others that should work the same fall behind, then one of them is
+developed and gets better than the first. He wants pages, case studies, blog posts and Rooms to share one direction: the same
+buttons, icons and feel, each keeping the functions only it has. So:
+
+- **What each kind of page has of its own** is how its content is saved, what its pieces are, and functions no other has
+  (a room's sending, signing, watermarks and screens). Everything else is one part that all of them use.
+- **A better version replaces the shared part**, so every place gets it at once. A second version beside it is the failure.
+- **How saved content looks never changes for this.** Nothing is converted.
+
+Where it stands:
+
+| | Pages, case studies | Blog posts | Rooms |
+|---|---|---|---|
+| Typing on the page, the box round words, Bold, Italic, Link | `TypeWords.tsx`, `words.ts` | the same | its own panels |
+| Dragging: Steps, and what a piece lands on makes room | `feel.ts`, `builder/loose.ts` | the same, through `builder/postMove.ts` | its own (`Preview.tsx`) |
+| Buttons | `PhoneChrome.tsx` | the same | its own (`rooms/ui`), and Sanity's in places |
+| Icons | `pages/icons.tsx` | the same | its own (`rooms/ui/Icon.tsx`) |
+| Colours and type | written out in each file | the same | `rooms/ui/tokens.ts` |
+
+Order: words on posts (done); dragging on posts (done); then one set of buttons, icons and colours for Pages and Rooms;
+then what is alike in how a room is edited. Each Rooms step is Chris's to approve first, with a picture of before and after.
 
 ## Why
 
@@ -314,3 +360,49 @@ content; the content boards are playable). These are for reacting to, not final.
 - A text section's heading is typed in place (not the page's first section, whose heading opens Page settings).
 - A box in a layout keeps its size when its words change (`boxesFor` in `shuffle.ts`).
 - The collage under the magnifier has no block; it still shows on About when one is picked.
+
+## The finish line (Chris, 23 Dec)
+
+Chris: "I'm overdeveloping my site, so I want to reach a finish point". Done means he can do these alone, on a computer
+and a phone: write and publish a post; change and make case studies; build a page; undo a mistake; send a client a room;
+change special pages like Home. Then one merge, and two weeks of fixes only. Everything else is later.
+
+## Home made of blocks (23 Dec)
+
+- Pages opens Home as its own four pieces (`src/lib/homeBlocks.ts`): the headline with his face, the row of case studies,
+  the field of work, the closing. They are Home's alone: not in the Add menu, moved but never removed. Any other block
+  goes between them. The field stays when blocks are added (before, any block took its place).
+- As with About, nothing is written until the first change, which fills them from Site Settings. The site draws Home from
+  Site Settings until they are published. Both ways build the same page (checked 23 Dec: only spaces in the code differ).
+- Words: one click types. Face and portrait: Change image. The row, and which projects the field begins with: pressed as
+  pictures, numbered in the order pressed. No Shuffle and no grids on Home.
+- The field in Pages is a picture of itself, the same work in the same order in plain squares; the site fits the pieces
+  together when it is built.
+
+## Saving in Pages (23 Dec)
+
+- `studio/tools/pages/saving.ts` holds what is waiting to be saved, for each document. What fails is said in a red line,
+  tried again, and never published past. Leaving the page or closing the tab while typing keeps the words.
+- A change that ends late (a picture uploading) is written as a function of the document, to the page it was made on.
+- A change made somewhere else drops this page's Undo steps, since a step puts back a whole page's blocks.
+- A published address stays when the title changes. Page settings holds the main image and category of a case study or
+  post: without a main image a case study is on neither the Portfolio nor Home.
+
+## Before every merge that touches Pages: random use
+
+`node scripts/stress-pages.mjs --data docs.json --seeds 1-30` uses the Pages tool at random (clicks, typing, drags, Shuffle,
+Undo, failed saves, leaving and coming back) on a copy of the real documents, at a computer's and a phone's size, and checks
+after every step that nothing is covered, lost or stuck, and at the end that Undo all the way is the start. `docs.json` holds
+the published page, siteSettings, caseStudy and blogPost documents; it is not kept in the repo. A failure names its seed, and
+the same seed does the same things again. Nothing reaches Sanity.
+
+A button only counts as pressed when the press began on a button (`useOwnPress.ts`): on a phone, a tap that opens something
+under the finger must not also press it. The browser starts no drag of its own on a piece (same file): in Safari
+the piece then stayed on the pointer.
+
+`check-publish.mjs` builds the site from used and new pages and holds it against what Pages showed, at a computer's width.
+`check-backup.mjs` builds it from the weekly backup. `test-rooms-send.mjs` makes, sends and opens a room as the client.
+GitHub runs all of them, and the Pages checks in Safari's engine too.
+
+Known gap: Pages does not know the shape of a video file that has no poster, and draws it wide. The site shows it in its
+own shape, so what is published is right and only Pages is off.

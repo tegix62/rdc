@@ -65,5 +65,18 @@ check('the iframe is lazy-loaded', /loading="lazy"/.test(embedHtml(e)))
 check('the real paste renders as one iframe and nothing else',
   (embedHtml(e).match(/<iframe/g) ?? []).length === 1 && !/<a\b|seamless/.test(embedHtml(e)))
 
+/* every address Studio shows a still for plays on the page */
+{
+  const out = path.join(outdir, 'video.mjs')
+  await build({entryPoints: [path.join(root, 'src/lib/video.ts')], outfile: out, bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
+  const {embedUrl, linkShape} = await import(out)
+  const id = 'dQw4w9WgXcQ'
+  const missed = [`https://www.youtube.com/watch?v=${id}`, `https://www.youtube.com/watch?v=${id}?si=x`, `https://m.youtube.com/watch?v=${id}`, `https://youtu.be/${id}?si=xyz`, `https://www.youtube.com/shorts/${id}?feature=share`, `https://www.youtube.com/live/${id}?feature=share`, `https://www.youtube.com/embed/${id}`, `https://www.youtube-nocookie.com/embed/${id}`, `youtube.com/watch?v=${id}`]
+    .filter((u) => embedUrl(u) !== `https://www.youtube.com/embed/${id}`)
+  check('every YouTube address plays, a Short too', missed.length === 0, missed.join(' | '))
+  check('Vimeo plays; a channel, another site and no address do not', embedUrl('https://vimeo.com/76979871') === 'https://player.vimeo.com/video/76979871' && [`https://www.youtube.com/@chris`, 'https://example.com/x', '', null, {}, 'words'].every((u) => embedUrl(u) === null))
+  check('a Short is upright, the rest 16:9', linkShape(`https://www.youtube.com/shorts/${id}`) < 1 && linkShape(`https://youtu.be/${id}`) > 1 && linkShape(undefined) > 1)
+}
+
 console.log(failures ? `\n${failures} check(s) failed.` : '\nAll embed checks pass.')
 process.exit(failures ? 1 : 0)

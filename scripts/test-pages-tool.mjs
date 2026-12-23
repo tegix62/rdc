@@ -5,9 +5,10 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir, readFile} from 'node:fs/promises'
+import {readFile} from 'node:fs/promises'
 import {build} from 'esbuild'
-import {chromium} from 'playwright'
+import * as playwright from 'playwright'
+import {buildPagesTool} from './lib/pages-tool.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 let failures = 0
@@ -16,68 +17,7 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
 }
 const outdir = path.join(root, 'node_modules', '.cache', 'pages-tool')
-await mkdir(outdir, {recursive: true})
-
-const stub = {
-  name: 'sanity-stub',
-  setup(b) {
-    b.onResolve({filter: /^sanity$/}, () => ({path: 'sanity', namespace: 'stub'}))
-    b.onResolve({filter: /^sanity\/structure$/}, () => ({path: 'structure', namespace: 'stub'}))
-    b.onResolve({filter: /^sanity\/router$/}, () => ({path: 'router', namespace: 'stub'}))
-    b.onLoad({filter: /.*/, namespace: 'stub'}, (a) => a.path === 'structure' ? ({
-      contents: `export const usePaneRouter = () => ({params: {}, setParams: () => {}})`, loader: 'js',
-    }) : a.path === 'router' ? ({
-      contents: `export const route = {create: (p) => ({path: p})}
-export const useRouter = () => ({state: window.__route ?? {}, navigate: (s) => { window.__route = s; window.__rerender?.() }, navigateIntent: (name, params) => { (window.__intents ||= []).push([name, params]) }})`, loader: 'js',
-    }) : ({
-      resolveDir: root,
-      contents: `
-import {parse, evaluate} from '${root}/studio/node_modules/groq-js/dist/index.js'
-const docs = () => (window.__docs ||= {})
-const clone = (o) => JSON.parse(JSON.stringify(o))
-const client = {
-  config: () => ({projectId: 'p', dataset: 'd'}),
-  fetch: async (q, params) => {
-    /* the pictures query is run for real, so a Sketch's picture is left out by the query itself */
-    if (/sanity\\.imageAsset" && count/.test(q)) return clone(await (await evaluate(parse(q), {dataset: [...(window.__assets ?? []), ...Object.values(docs())]})).get())
-    if (/order\\(orderRank desc\\)/.test(q)) return Object.values(docs()).map((d) => d.orderRank).filter(Boolean).sort().pop() ?? null
-    if (/"other": count/.test(q)) return {other: Object.values(docs()).filter((d) => d._type === params.type && d.slug?.current === params.slug && d._id !== params.id && d._id !== params.draft).length, live: docs()[params.id]?.slug?.current ?? null}
-    if (/_id in \\[\\$d, \\$p\\]/.test(q)) return [docs()[params.d], docs()[params.p]].filter(Boolean).map(clone)
-    if (/_type == "page"/.test(q)) return Object.values(docs()).map((d) => ({_id: d._id, _type: d._type, title: d.title, slug: d.slug?.current, orderRank: d.orderRank, publishedAt: d.publishedAt, _createdAt: d._createdAt}))
-    return []
-  },
-  listen: () => ({subscribe: () => ({unsubscribe() {}})}),
-  assets: {upload: async (kind, file) => { (window.__uploads ||= []).push([kind, file.name]); return {_id: 'image-new123-800x1000-jpg'} }},
-  transaction: () => {
-    const ops = []
-    const t = {
-      createIfNotExists: (d) => { ops.push(['create', d._id]); if (!docs()[d._id]) docs()[d._id] = clone(d); return t },
-      patch: (id, fn) => { const p = {set: (o) => { Object.assign(docs()[id], clone(o)); ops.push(['set', Object.keys(o)]); return p }, unset: (ks) => { ks.forEach((k) => delete docs()[id][k]); ops.push(['unset', ks]); return p }}; fn(p); return t },
-      publish: () => t,
-      commit: async () => { (window.__tx ||= []).push(ops); return {} },
-    }
-    return t
-  },
-}
-export const useClient = () => client
-export const useDocumentOperation = (id, type) => ({patch: {disabled: false, execute: () => {}}, publish: {disabled: false, execute: () => { (window.__publishes ||= []).push([id, type]) }}})`,
-      loader: 'js',
-    }))
-  },
-}
-const outfile = path.join(outdir, 'tool.js')
-await build({
-  stdin: {
-    contents: `import {createRoot} from 'react-dom/client'; import {createElement} from 'react'; import {pagesTool} from '${root}/studio/tools/PagesTool.tsx'
-const root = createRoot(document.getElementById('app'))
-window.__rerender = () => root.render(createElement(pagesTool.component, {tool: pagesTool}))
-window.__rerender()`,
-    resolveDir: root, loader: 'tsx',
-  },
-  outfile, bundle: true, format: 'iife', platform: 'browser', logLevel: 'error', plugins: [stub],
-  alias: {react: path.join(root, 'studio/node_modules/react'), 'react-dom': path.join(root, 'studio/node_modules/react-dom')}, define: {'process.env.NODE_ENV': '"development"'},
-})
-const bundle = await readFile(outfile, 'utf8')
+const bundle = await buildPagesTool(root, 'pages-tool')
 
 const blk = (key, text, marks = [], markDefs = []) => ({_type: 'block', _key: key, style: 'normal', markDefs, children: [{_type: 'span', _key: key + 's', text, marks}]})
 const asset = (n, w = 800, h = 1000) => ({_type: 'image', asset: {_type: 'reference', _ref: `image-${n}abc-${w}x${h}-jpg`}})
@@ -90,7 +30,9 @@ const sectionsFixture = () => [
   {_type: 'statCalloutSection', _key: 'st'},
 ]
 
-const browser = await chromium.launch()
+const engine = process.env.BROWSER ?? 'chromium' // or webkit, Safari's engine
+const END = engine === 'webkit' && process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End' // on a Mac, End scrolls
+const browser = await playwright[engine].launch()
 const page = await browser.newPage({viewport: {width: 1440, height: 3600}})
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
@@ -117,7 +59,9 @@ await page.evaluate((b) => {
   window.__docs.bp2 = {_id: 'bp2', _type: 'blogPost', title: 'New Post', slug: {current: 'new-post'}, publishedAt: '2025-06-01T00:00:00Z', body: []}
 }, postBody)
 await page.addScriptTag({content: bundle})
-const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+/* a frame drawn, and every piece that slides (120ms) come to rest */
+const atRest = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)).then(() => requestAnimationFrame(r)))))
+const frame = () => page.evaluate(atRest)
 const settle = async (ms = 60) => { await frame(); await page.waitForTimeout(ms); await frame() }
 const tx = () => page.evaluate(() => (window.__tx ?? []).length)
 const draft = () => page.evaluate(() => window.__docs['drafts.cs1'] ?? null)
@@ -132,9 +76,17 @@ await settle(200)
 
 /* opening writes nothing; the list is there */
 check('opening writes nothing', (await tx()) === 0 && (await draft()) === null)
+check('the list is folded: the page has the room, and the bar has its name', (await page.locator('[data-page-list]').count()) === 0 && (await page.locator('[data-page-name]').innerText()) === 'Chateau Seven' && (await box(page.locator('[data-computer-page]'))).x === 0)
+const list = async () => { if (!(await page.locator('[data-page-list]').count())) { await page.locator('[data-back]').click(); await settle() } }
+const labels = (sel) => page.locator(`${sel} button`).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? b.innerText).join())
+await list()
 check('the list has Home, Work and Pages headings', (await page.locator('[data-page-list]').innerText()).includes('Home') && (await page.locator('[data-page-list]').innerText()).includes('Work') && (await page.locator('[data-page-list]').innerText()).includes('Pages'))
 check('case studies in their order (orderRank)', (await page.locator('[data-page-entry]').allInnerTexts()).join('|') === 'Home|Chateau Seven|Two Point Oh|Dealt|About|Blank|New Post|Old Post', (await page.locator('[data-page-entry]').allInnerTexts()).join('|'))
 check('the open one is navy with white text', await page.locator('[data-page-entry="cs1"]').evaluate((e) => getComputedStyle(e).backgroundColor === 'rgb(0, 40, 133)' && getComputedStyle(e).color === 'rgb(255, 255, 255)'))
+await page.keyboard.press('Escape'); await settle()
+check('Escape puts the list away', (await page.locator('[data-page-list]').count()) === 0)
+await list(); await page.locator('[data-list-away]').click({position: {x: 900, y: 300}}); await settle()
+check('a click beside the list puts it away, and nothing else happens', (await page.locator('[data-page-list]').count()) === 0 && (await page.locator('[data-chooser], [data-pick]').count()) === 0)
 check('six rows drawn as rows', (await page.locator('[data-row]').count()) === 5)
 check('the grid is behind the pieces', await page.evaluate(() => getComputedStyle(document.querySelector('[data-baseline]')).zIndex === '0' && !!document.querySelector('[data-grid-column]')))
 check('looking (moving over the page) writes nothing', await (async () => { const b = await box(row('r1').locator('[data-item]')); await page.mouse.move(b.x + 100, b.y - 20); await settle(); return (await tx()) === 0 })())
@@ -145,12 +97,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
   check('Place here shows over empty space between rows: a plus, no words, still labelled', (await page.locator('[data-place-here]').count()) === 1 && (await page.locator('[data-place-here]').innerText()).trim() === '' && (await page.locator('[data-place-here] [data-plus]').count()) === 1 && (await page.locator('[data-place-here]').getAttribute('aria-label')) === 'Place here')
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
-  check('a plus offers all thirteen: Image and Text side by side, the eleven other blocks on one line under them, no heading, no Cancel', await page.locator('[data-chooser]').evaluate((e) => {
-    const bs = [...e.querySelectorAll('button')]
-    const top = (b) => b.getBoundingClientRect().top
-    return bs.map((b) => b.innerText).join('|') === 'Image|Text|Button|Embed|Contact form|Video|Mosaic|Gather|Work|Stat callout|Achievements|Icon tray|Video hero' && e.innerText.split(/\n+|\t/).join(' ').trim() === bs.map((b) => b.innerText).join(' ')
-      && top(bs[0]) === top(bs[1]) && bs.slice(2).every((b) => top(b) === top(bs[2]) && top(b) > top(bs[0]) && b.getBoundingClientRect().height === 40 && getComputedStyle(b).backgroundColor === 'rgb(255, 255, 255)' && getComputedStyle(b).borderTopColor === 'rgb(26, 26, 26)')
-  }))
+  check('a plus offers nine drawings, on the page, no heading, no Cancel', (await labels('[data-chooser]')) === 'Image,Text,Video,Button,Embed,Contact form,Mosaic,Gather,Work' && (await page.locator('[data-chooser] button svg').count()) === 9 && await (async () => { const c = await box(page.locator('[data-chooser]')), w = await box(page.locator('[data-page-wrap]')); return c.x >= w.x && c.x + c.width <= w.x + w.width })())
   await page.keyboard.press('Escape'); await settle()
   check('Escape closes the chooser and places nothing', (await page.locator('[data-chooser]').count()) === 0 && (await tx()) === 0)
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
@@ -177,7 +124,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   let d = await draft()
   check('Text: a text section, one more patch', (await tx()) === 2 && d.sections.length === 7 && d.sections[6]._type === 'textSection')
   const fresh = d.sections[6]
-  check('Text: the cursor is in the new box at once', await page.evaluate((k) => { const a = document.activeElement; return !!a && a.getAttribute('data-para') === k && a.isContentEditable }, fresh.body[0]._key))
+  check('Text: the cursor is in the new box at once', await page.evaluate((k) => { const a = document.activeElement; return !!a && a.hasAttribute('data-typing') && !!a.querySelector(`[data-para="${k}"]`) }, fresh.body[0]._key))
   await page.keyboard.type('Straight in'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
   check('Text: typing goes into it, one patch', (await tx()) === 3 && (await draft()).sections[6].body[0].children[0].text === 'Straight in')
   const b = await box(row('r1').locator('[data-item]'))
@@ -207,17 +154,19 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 {
   let before = await tx()
   await page.locator('[data-row="r3"] [data-item]').first().click(); await settle()
-  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ').includes('Edge to edge Panel None Remove'))
+  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await labels('[data-bar]')) === 'Change image,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove', await labels('[data-bar]'))
+  check('the picture has no second Change image on it', (await page.locator('[data-change-image]').count()) === 1)
+  { const b = await box(page.locator('[data-bar]')), p = await box(page.locator('[data-pick]')); check('the controls stand on its top edge', Math.abs(b.x - p.x) <= 1 && p.y - b.y - b.height >= 2 && p.y - b.y - b.height <= 6, JSON.stringify([b, p])) }
   check('picking writes nothing', (await tx()) === before)
   await page.locator('[data-bar-edge]').click(); await settle()
   check('Edge to edge patches the row', (await tx()) === before + 1 && (await draft()).sections.find((s) => s._key === 'r3').edgeToEdge === true)
   check('no Add to the row beside an Edge to edge row', (await page.locator('[data-add-to-row^="r3:"]').count()) === 0)
   const edgeBox = await box(row('r3').locator('[data-item]').first())
   check('an Edge to edge row reaches the left edge of the page far beyond the measure', edgeBox.x < (await box(page.locator('[data-page]'))).x + 60)
-  await page.locator('[data-bar-panel]').click(); await settle()
-  check('Panel cycles to Light, one patch', (await tx()) === before + 2 && (await draft()).sections.find((s) => s._key === 'r3').panel === 'light' && (await page.locator('[data-bar-panel]').innerText()).includes('Light'))
-  await page.locator('[data-bar-panel]').click(); await page.locator('[data-bar-panel]').click(); await settle()
-  check('Panel cycles Dark then None', (await draft()).sections.find((s) => s._key === 'r3').panel === 'none')
+  await page.locator('[data-panel-value="light"]').click(); await settle()
+  check('Panel Light, one patch', (await tx()) === before + 2 && (await draft()).sections.find((s) => s._key === 'r3').panel === 'light' && (await page.locator('[data-panel-value="light"]').getAttribute('aria-pressed')) === 'true')
+  await page.locator('[data-panel-value="dark"]').click(); await page.locator('[data-panel-value="none"]').click(); await settle()
+  check('Panel Dark, then None', (await draft()).sections.find((s) => s._key === 'r3').panel === 'none')
   /* Remove */
   before = await tx()
   await page.locator('[data-row="r3"] [data-item]').nth(1).click(); await settle()
@@ -247,44 +196,95 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   }
   /* Edit on a block */
   await page.locator('[data-row="st"] [data-item]').click(); await settle()
-  check('another block: Edit and Remove', (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ') === 'Edit Remove')
+  check('another block: Edit and Remove', (await labels('[data-bar]')) === 'Edit,Remove', await labels('[data-bar]'))
   await page.locator('[data-bar-edit]').click(); await settle()
   const intent = await page.evaluate(() => window.__intents?.[0])
   check('Edit opens the document in Structure at that block', intent && intent[0] === 'edit' && intent[1].id === 'cs1' && intent[1].path === 'sections[_key=="st"]', JSON.stringify(intent))
 }
+/* the phone's page beside the computer's: both live, one set of controls, on the page pressed last */
+{
+  await page.evaluate(() => { window.__docs.csb = {_id: 'csb', _type: 'caseStudy', pageType: 'Case Study', title: 'Both', slug: {current: 'both'}, orderRank: 'z', sections: window.__docs.cs1.sections}; window.__route = {docId: 'csb'}; window.__rerender() }); await settle(250)
+  const bd = () => page.evaluate(() => window.__docs['drafts.csb'] ?? null)
+  const cw = (await box(page.locator('[data-computer-page] [data-page-wrap]'))).width
+  await page.locator('[data-beside]').click(); await settle(250)
+  const cp = await box(page.locator('[data-computer-page] [data-page-wrap]')), ph = await box(page.locator('[data-phone-beside]'))
+  check('Phone puts the phone page beside this one, which draws smaller', Math.round(ph.width) === 391 && cp.width < cw && cp.x + cp.width <= ph.x && (await page.locator('[data-phone-beside] [data-row]').count()) === (await page.locator('[data-computer-page] [data-row]').count()))
+  const n = (sec) => sec.items.length
+  await page.locator('[data-computer-page] [data-row="r3"] [data-item]').first().click(); await settle()
+  check('picked on the computer page: its controls there at full size, and it shows picked on the phone page', (await page.locator('[data-computer-page] [data-bar]').count()) === 1 && (await box(page.locator('[data-bar] button').first())).height === 44 && (await page.locator('[data-phone-beside] [data-pick]').count()) === 1 && !(await page.locator('[data-phone-tools]').isVisible()))
+  { const b = await box(page.locator('[data-bar]')), p = await box(page.locator('[data-computer-page] [data-pick]')); check('the controls stay on the piece when the page is smaller', Math.abs(b.x - p.x) <= 1.5 && (Math.abs(p.y - b.y - b.height - 4) <= 1.5 || Math.abs(b.y - p.y - p.height - 4) <= 1.5), JSON.stringify([b, p])) }
+  await page.locator('[data-phone-beside] [data-row="r1"] [data-item]').first().click(); await settle()
+  check('pressed on the phone page: the controls move under it, none on the computer page', (await page.locator('[data-bar]').count()) === 0 && (await page.locator('[data-phone-tools]').isVisible()) && (await labels('[data-picked-actions]')).endsWith('Remove'))
+  const was = (await bd())?.sections ?? (await page.evaluate(() => window.__docs.csb.sections)), t = await tx()
+  await page.keyboard.press('Delete'); await settle()
+  { const now = (await bd()).sections, picked = was.reduce((m, sec) => m + (sec.items ? n(sec) : 1), 0) - now.reduce((m, sec) => m + (sec.items ? n(sec) : 1), 0); check('Delete is done once, in one patch, though two pages show', (await tx()) === t + 1 && picked >= 1 && picked <= 2, String(picked)) }
+  await page.locator('[data-phone-beside] [data-para="p1"]').click(); await settle()
+  await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type('Both see it'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
+  check('words typed on the phone page are on the computer page', (await page.locator('[data-computer-page] [data-para="p1"]').innerText()) === 'Both see it')
+  await page.locator('[data-beside]').click(); await settle()
+  check('Phone again puts it away', (await page.locator('[data-phone-beside]').count()) === 0 && Math.abs((await box(page.locator('[data-page-wrap]'))).width - cw) < 1)
+  await page.evaluate(() => { delete window.__docs.csb; delete window.__docs['drafts.csb']; window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(250)
+}
 /* type in place */
 {
+  const typing = () => page.locator('[data-typing]').count()
+  const away = async () => { await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle() }
+  const words = async () => (await draft()).sections.find((s) => s._key === 'tx').body
   const before = await tx()
   const item = page.locator('[data-row="tx"] [data-item]')
-  await item.click(); await settle()
-  check('first click picks, does not edit', (await page.locator('[contenteditable]').count()) === 0)
   await page.locator('[data-para="p1"]').click(); await settle()
-  check('a second click on a paragraph without marks edits it', (await page.locator('[data-para="p1"][contenteditable]').count()) === 1)
+  check('one click on words picks them and puts the cursor there', (await typing()) === 1 && (await page.locator('[data-pick="words"]').count()) === 1 && await page.evaluate(() => document.activeElement?.hasAttribute('data-typing')))
   { const bb = await box(page.locator('[data-bar]')); const ib = await box(item); check('typing in a case study: the bar sits above the box, not over its first line', bb.y + bb.height <= ib.y + 1, `${bb.y + bb.height} vs ${ib.y}`) }
-  await page.keyboard.press('Control+A'); await page.keyboard.type('Typed words'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
-  const d = await draft()
-  check('typing saves on blur, one patch', (await tx()) === before + 1 && d.sections.find((s) => s._key === 'tx').body[0].children[0].text === 'Typed words')
-  const keepMarks = d.sections.find((s) => s._key === 'tx').body[1]
-  check('the paragraph with a mark is untouched', keepMarks.children[0].marks.join() === 'strong')
-  {
-    await page.locator('[data-row="tx"] [data-item]').click(); await settle()
-    await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
-    await page.locator('[data-para="p1"]').dblclick(); await settle()
-    check('double click on a box of words starts typing', (await page.locator('[data-para="p1"][contenteditable]').count()) === 1)
-    const t2 = await tx()
-    const n2 = (await draft()).sections.length
-    await page.keyboard.press('End'); await page.keyboard.press('Backspace'); await settle()
-    check('Backspace while typing rubs out a letter and removes nothing', (await page.locator('[data-para="p1"]').innerText()) === 'Typed word' && (await tx()) === t2 && (await page.locator('[data-row="tx"]').count()) === 1)
-    await page.keyboard.type('s'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
-    check('nothing changed, nothing removed', (await draft()).sections.length === n2 && (await tx()) === t2)
-    const n = await page.evaluate(() => (window.__intents ?? []).length)
-    await page.locator('[data-para="p2"]').dblclick(); await settle()
-    const got = await page.evaluate(() => window.__intents?.at(-1))
-    check('double click on a paragraph with bold, italic or a link opens Structure at it, writing nothing', (await page.evaluate(() => (window.__intents ?? []).length)) === n + 1 && got[0] === 'edit' && got[1].id === 'cs1' && got[1].path === 'sections[_key=="tx"].body[_key=="p2"]' && (await page.locator('[contenteditable]').count()) === 0 && (await tx()) === t2, JSON.stringify(got))
-  }
-  await page.locator('[data-row="tx"] [data-item]').click(); await settle()
-  await page.locator('[data-para="p2"]').click(); await settle()
-  check('a paragraph with a mark is not typed in place', (await page.locator('[contenteditable]').count()) === 0)
+  check('while typing the box is the same filled one: as wide as the column, no white over it', await page.evaluate(() => { const i = document.querySelector('[data-row="tx"] [data-typed]'), a = getComputedStyle(i, '::after'); return a.backgroundColor === 'rgb(223, 231, 250)' && Math.abs(parseFloat(a.width) - i.offsetWidth) < 1 && [...i.children].every((c) => getComputedStyle(c).backgroundColor === 'rgba(0, 0, 0, 0)') }))
+  check('while typing it offers Bold, Italic, Link and Remove', (await labels('[data-bar]')) === 'Bold,Italic,Link,Remove', await labels('[data-bar]'))
+  const was = await words()
+  await page.locator('[data-para="p1"]').click({clickCount: 3}); await page.keyboard.type('Typed words'); await settle()
+  check('nothing is written while typing', (await tx()) === before)
+  await away()
+  let now = await words()
+  check('typing saves when it stops, one patch, that paragraph only', (await tx()) === before + 1 && now.length === was.length && now[0].children[0].text === 'Typed words' && JSON.stringify(now.slice(1)) === JSON.stringify(was.slice(1)), JSON.stringify(now))
+  check('its marks are untouched', now[1].children[0].marks.join() === 'strong')
+  /* a click and nothing typed */
+  await page.locator('[data-para="p1"]').click(); await settle(); await away()
+  check('a click and nothing typed writes nothing', (await tx()) === before + 1)
+  /* the paragraph with bold is typed in like any other, and stays bold */
+  await page.locator('[data-para="p2"]').click(); await settle(); await page.keyboard.press(END); await page.keyboard.type('!'); await away()
+  now = await words()
+  check('a paragraph with bold is typed in too, and keeps it', now[1].children.some((c) => c.marks.includes('strong')) && now[1].children.map((c) => c.text).join('').endsWith('!'), JSON.stringify(now[1]))
+  /* Enter, Backspace, bold from the button */
+  await page.locator('[data-para="p1"]').click(); await settle(); await page.keyboard.press(END); await page.keyboard.press('Enter'); await page.keyboard.type('A new one'); await page.keyboard.press('Backspace')
+  { const t = await tx(), below = () => page.evaluate(() => { const y = (k) => k.getBoundingClientRect().top, all = [...document.querySelectorAll('[data-page] [data-row]')], me = document.querySelector('[data-row="tx"]'); return Math.min(...all.filter((r) => r !== me && y(r) > y(me)).map(y)) - y(me) }), one = await below(), h = (await box(page.locator('[data-pick]'))).height
+    await page.keyboard.press('Enter'); await page.keyboard.type('More'); await settle(150)
+    check('while typing the box grows and what is below moves down, nothing written', (await below()) > one + 20 && (await box(page.locator('[data-pick]'))).height > h + 20 && (await tx()) === t, JSON.stringify([one, await below(), h]))
+    check('a new paragraph has the space above it that it will have on the page', await page.evaluate(() => { const p = [...document.querySelectorAll('[data-typing] > *')]; return p.length > 2 && p.slice(1).every((e, i) => Math.abs(e.getBoundingClientRect().top - p[i].getBoundingClientRect().bottom - 24) < 1) }))
+    for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace'); await settle(150) }
+  check('Backspace while typing rubs out a letter and removes nothing', (await page.locator('[data-row="tx"]').count()) === 1 && (await typing()) === 1)
+  await page.keyboard.press('Shift+Home'); await page.locator('[data-bold]').click(); await settle()
+  check('Bold keeps the cursor in the words', (await typing()) === 1)
+  await away()
+  now = await words()
+  check('Enter makes a paragraph, with a key of its own, and Bold makes it bold', now.length === was.length + 1 && now[1].children.map((c) => c.text).join('') === 'A new on' && now[1].children.every((c) => c.marks.includes('strong')) && new Set(now.map((b) => b._key)).size === now.length && now[0].children[0].text === 'Typed words', JSON.stringify(now.slice(0, 2)))
+  /* paste */
+  await page.locator('[data-para="p1"]').click(); await settle(); await page.keyboard.press(END)
+  await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', ' one\n\ntwo'); d.setData('text/html', '<h1 style="color:red">one</h1>'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true})) }); await away()
+  now = await words()
+  check('pasted words come in plain, a line a paragraph', now.length === was.length + 2 && now[0].children.map((c) => c.text).join('') === 'Typed wordsone' && now[1].children[0].text === 'two' && !JSON.stringify(now).includes('red'), JSON.stringify(now.slice(0, 2)))
+  await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle(200)
+  check('Undo takes the typing back a sitting at a time', (await words()).length === was.length && (await page.locator('[data-row="tx"] [data-para]').count()) === was.length)
+  /* the pencil types; the link button is for the form; Escape stops typing and keeps the pick */
+  await page.locator('[data-para="p1"]').click(); await settle(); await page.keyboard.press('Escape'); await settle()
+  check('Escape stops typing and keeps it picked', (await typing()) === 0 && (await page.locator('[data-pick]').count()) === 1)
+  const n = await page.evaluate(() => (window.__intents ?? []).length)
+  await page.locator('[data-bar-edit]').click(); await settle()
+  check('Edit types on the page, it does not leave it', (await typing()) === 1 && (await page.evaluate(() => (window.__intents ?? []).length)) === n)
+  await page.locator('[data-para="p2"]').click(); await page.locator('[data-link-form]').click(); await settle()
+  const got = await page.evaluate(() => window.__intents?.at(-1))
+  check('Link opens the form at that paragraph', got[0] === 'edit' && got[1].id === 'cs1' && got[1].path === 'sections[_key=="tx"].body[_key=="p2"]', JSON.stringify(got))
+  await away()
+  /* moving it while typing: from just outside its box */
+  await page.locator('[data-para="p1"]').click(); await settle()
+  { const e = await box(page.locator('[data-pick]')); const t = await tx(); await page.mouse.move(e.x - 6, e.y + e.height / 2); await page.mouse.down(); await page.mouse.move(e.x - 6, e.y + e.height / 2 + 600, {steps: 10}); await settle(); check('just outside the box moves it, also while typing', (await typing()) === 0 && (await page.locator('[data-drop-line]').count()) === 1); await page.mouse.up(); await settle(200); check('and it moved, in one patch', (await tx()) === t + 1); await page.locator('[data-undo]').click(); await settle(200) }
+  await away()
 }
 /* dragging */
 {
@@ -292,19 +292,26 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const order = async () => keys(await secs())
   const startOrder = await order()
   await page.locator('[data-row="r1"] [data-item]').first().click(); await settle()
-  const h = await box(page.locator('[data-row-handle]'))
-  const top = await box(row('tx').locator('[data-item]'))
+  { const one = page.locator('[data-row]').filter({hasNot: page.locator('[data-item] + [data-item]')}).locator('[data-item][data-kind="image"]').first(); if (await one.count()) { await one.click(); await settle() } }
+  check('a picture by itself has no bar on it: it moves from anywhere', (await page.locator('[data-pick]').count()) === 1 && (await page.locator('[data-row-handle]').count()) === 0)
+  /* words: shown by the lines they stand on, never by a box off the grid, and dragged from anywhere on them */
+  await row('tx').locator('[data-item]').click(); await settle(); await page.keyboard.press('Escape'); await settle()
+  { const m = await page.evaluate(() => { const a = document.querySelector('[data-row="tx"] [data-item]').getBoundingClientRect(), p = document.querySelector('[data-pick="words"]').getBoundingClientRect(), l = document.querySelector('[data-row="tx"] [data-words-lines]'), one = l.getBoundingClientRect().top + parseFloat(getComputedStyle(l).getPropertyValue('--first')); const off = (y) => { const o = (((y - one) % 24) + 24) % 24; return Math.min(o, 24 - o) }; return {side: Math.abs(p.left - a.left) + Math.abs(p.right - a.right), top: off(p.top), bottom: off(p.bottom)} })
+    check('picked words: a box exactly as wide as their column, its top and bottom on their lines, nothing over the words', m.side < 1 && m.top <= 1 && m.bottom <= 1 && (await page.locator('[data-row-handle]').count()) === 0, JSON.stringify(m)) }
+  const h = await box(row('tx').locator('[data-item]'))
+  const below = await box(row('r1').locator('[data-item]'))
   let before = await tx()
-  await page.mouse.move(h.x + 5, h.y + 20); await page.mouse.down(); await page.mouse.move(h.x + 5, top.y - 10, {steps: 8}); await settle()
-  check('dragging a row shows where it lands', (await page.locator('[data-drop-line]').count()) === 1)
+  await page.mouse.move(h.x + h.width / 2, h.y + 12); await page.mouse.down(); await page.mouse.move(h.x + h.width / 2, below.y + below.height - 10, {steps: 8}); await settle()
+  check('dragging words shows where they land', (await page.locator('[data-drop-line]').count()) === 1)
   await page.mouse.up(); await settle()
   const after = await order()
-  check('dragging a row by its left strip moves it, one patch', (await tx()) === before + 1 && after !== startOrder && after.split(',').indexOf('r1') < after.split(',').indexOf('tx'), after)
+  check('words dragged from the middle of them move, one patch, and no typing starts', (await tx()) === before + 1 && after !== startOrder && after.split(',').indexOf('r1') < after.split(',').indexOf('tx') && (await page.locator('[contenteditable]').count()) === 0, after)
+  { const many = page.locator('[data-row]').filter({has: page.locator('[data-item] + [data-item]')}).first(); await many.locator('[data-item]').first().click(); await settle(); const bar = await box(page.locator('[data-row-handle]')), first = await box(many.locator('[data-item]').first()); check('several in a row: the bar that moves them together stands beside them, not on them', bar.x + bar.width <= first.x && Math.abs(bar.y - first.y) < 60, JSON.stringify([bar, first])) }
   /* a picture into a full row (r4) lands in a new row below it */
   before = await tx()
   const src = await box(page.locator('[data-row="r3"] [data-item]').first())
   const full = await box(row('r4').locator('[data-item]').first())
-  await page.mouse.move(src.x + 20, src.y + 20); await page.mouse.down(); await page.mouse.move(full.x + 40, full.y + 40, {steps: 10})
+  await page.mouse.move(src.x + 20, src.y + 20); await page.mouse.down(); await page.mouse.move(full.x + 40, full.y + 40, {steps: 10}); await settle()
   check('over a full row it outlines the row', (await page.locator('[data-drop-row]').count()) === 1)
   await page.mouse.up(); await settle()
   let d = await draft()
@@ -350,7 +357,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 /* the grids: the site's own lattices, scaled to the measure; the baseline is the site's text line height */
 {
   await build({
-    stdin: {contents: `export {LATTICES, layerEdges} from '${root}/src/lib/layout/lattices.ts'; export {roomAt} from '${root}/src/lib/measure.ts'`, resolveDir: root, loader: 'ts'},
+    stdin: {contents: `export {LATTICES, layerEdges} from '${root}/src/lib/layout/lattices.ts'; export {roomAt} from '${root}/src/lib/measure.ts'; export {GRID_IDS, LATTICE_OF, gridOf} from '${root}/studio/tools/pages/gridLines.ts'`, resolveDir: root, loader: 'ts'},
     outfile: path.join(outdir, 'lat.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
   })
   const L = await import(path.join(outdir, 'lat.mjs'))
@@ -360,7 +367,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const left = Math.round((width - room) / 2)
   const drawn = () => page.locator('[data-grid-column]').evaluateAll((els) => els.map((e) => parseFloat(e.style.left)).sort((a, b) => a - b))
   const within = (xs, want) => xs.length === want.length && xs.every((x, i) => Math.abs(x - want[i]) <= 1)
-  for (const [choice, id] of [['gerstner', 'mobile'], ['six', 'six'], ['tufte', 'rail']]) {
+  await page.locator('[data-grid-choice="gerstner"]').click(); await settle()
+  for (const [choice, id] of [['six', 'six'], ['times', 'times'], ['tufte', 'tufte']]) {
     await page.locator(`[data-grid-choice="${choice}"]`).click(); await settle()
     const lat = L.LATTICES[id]
     const unit = room / lat.widthUnits
@@ -374,10 +382,19 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-grid-choice="six"]').click(); await settle()
   check('Six: 12 lines, the gutters as pairs', (await drawn()).length === 12)
   await page.locator('[data-grid-choice="gerstner"]').click(); await settle()
-  const gers = await drawn()
-  check('Gerstner: every layer drawn, each position once', gers.length === new Set(gers).size && gers.length > 12, String(gers.length))
+  /* Gerstner is squares: 2, 3, 4, 5 and 6 fields each way, a unit across the measure's 58th and a unit down a line of text */
+  const sq = await page.evaluate(() => {
+    const s = document.querySelector('[data-squares]'), p = s.querySelector('path'), base = document.querySelector('[data-baseline]')
+    return {left: parseFloat(s.style.left), top: parseFloat(s.style.top), tile: parseFloat(s.querySelector('pattern').getAttribute('height')), line: parseFloat(base.style.backgroundPosition.split(' ')[1]),
+      fields: p.getAttribute('d').split('Z').filter(Boolean).map((f) => f.match(/M([\d.]+) ([\d.]+)H([\d.]+)V([\d.]+)/).slice(1).map(Number))}
+  })
+  const gl = L.LATTICES.mobile
+  const wantFields = gl.layers.flatMap((l) => { const e = L.layerEdges(l); return e.starts.flatMap((x, i) => e.starts.map((y, j) => [x * room / 58, y * 24, e.ends[i] * room / 58, e.ends[j] * 24])) })
+  check('Gerstner: 90 fields, each as many lines tall as it is units wide', sq.fields.length === 90 && (await drawn()).length === 0 && sq.fields.every((f, i) => f.every((v, k) => Math.abs(v - wantFields[i][k]) <= 1.01)), String(sq.fields.length))
+  check('Gerstner: the squares start on a text line at the measure, and come again after 60 lines', Math.abs(sq.left - left) <= 1 && sq.tile === 60 * 24 && (((sq.top - sq.line) % 24) + 24) % 24 === 0, JSON.stringify([sq.left, sq.top, sq.line]))
   await page.locator('[data-grid-choice="tufte"]').click(); await settle()
-  check('Tufte: its six unequal columns, 12 lines', (await drawn()).length === 12)
+  check('Tufte: a wide column and a margin, 4 lines', (await drawn()).length === 4)
+  check('a layout saved before Times was corrected lights Times', L.gridOf('rail') === 'times' && L.GRID_IDS.every((g) => L.gridOf(L.LATTICE_OF[g]) === g) && L.gridOf('room') === undefined)
   check('lines are 1px, grid blue, behind everything, take no clicks', await page.locator('[data-grid-column]').first().evaluate((e) => { const c = getComputedStyle(e); return c.width === '1px' && c.backgroundColor === 'rgb(143, 165, 230)' && c.zIndex === '0' && c.pointerEvents === 'none' }))
   /* the site's text line height at this width, from its own stylesheet */
   const sp = await browser.newPage({viewport: {width, height: 900}})
@@ -389,11 +406,21 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await sp.close()
   const step = await page.locator('[data-baseline]').evaluate((e) => ({step: parseFloat(e.dataset.step), tile: parseFloat(getComputedStyle(e).backgroundSize.split(' ')[1])}))
   check('baseline spacing equals the site text line height at this width', Math.abs(step.step - siteLh) < 0.01 && Math.abs(step.tile - siteLh) < 0.01, `${step.step} ${step.tile} ${siteLh}`)
+  const offLine = await page.evaluate(() => {
+    const g = document.querySelector('[data-baseline]'), top = g.getBoundingClientRect().top, line = parseFloat(g.style.backgroundPosition.split(' ')[1])
+    return [...document.querySelectorAll('[data-row]')].map((r) => { const t = r.querySelector('[data-item]') ?? r; const y = t.getBoundingClientRect().top - top - line; return {words: t.dataset.kind === 'text' && r.querySelectorAll('[data-item]').length === 1, off: ((y % 24) + 24) % 24} })
+  })
+  check('every picture and block starts on a line of the grid', offLine.filter((r) => !r.words).length >= 3 && offLine.filter((r) => !r.words).every((r) => r.off < 0.6 || r.off > 23.4), JSON.stringify(offLine))
+  const words = await page.evaluate(() => {
+    const g = document.querySelector('[data-baseline]'), top = g.getBoundingClientRect().top, line = parseFloat(g.style.backgroundPosition.split(' ')[1])
+    return [...document.querySelectorAll('[data-row] [data-para]')].filter((t) => t.textContent).map((t) => { const i = document.createElement('i'); i.style.cssText = 'display:inline-block;width:0;height:0'; t.prepend(i); const y = i.getBoundingClientRect().bottom - top - line; i.remove(); return {row: t.closest('[data-row]').dataset.row, size: getComputedStyle(t).font.slice(0, 20), off: +((((y % 24) + 24) % 24).toFixed(1))} })
+  })
+  check('words stand on the lines, beside a picture too, at the size of the site', words.length >= 2 && words.every((w) => /16px/.test(w.size) && (w.off <= 1 || w.off >= 23)), JSON.stringify(words))
   check('Grid is gone from the bar', (await page.locator('[data-grid-toggle]').count()) === 0)
   await page.locator('[data-grid-choice="tufte"]').click(); await settle()
   check('the lit grid clicked again hides the lines, and none is lit', (await page.locator('[data-grid-column]').count()) === 0 && (await page.locator('[data-baseline]').count()) === 0 && (await page.locator('[data-grid-choice][aria-pressed="true"]').count()) === 0)
   await page.locator('[data-grid-choice="tufte"]').click(); await settle()
-  check('clicking it again shows them', (await drawn()).length === 12 && (await page.locator('[data-grid-choice="tufte"]').getAttribute('aria-pressed')) === 'true')
+  check('clicking it again shows them', (await drawn()).length === 4 && (await page.locator('[data-grid-choice="tufte"]').getAttribute('aria-pressed')) === 'true')
   await page.locator('[data-grid-choice="tufte"]').click(); await settle()
   await page.locator('[data-grid-choice="six"]').click(); await settle()
   check('with the lines hidden, another grid shows its lines', (await drawn()).length === 12 && (await page.locator('[data-grid-choice="six"]').getAttribute('aria-pressed')) === 'true')
@@ -418,12 +445,12 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.evaluate(() => { window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(150)
   check('Page settings is closed until asked for', await page.locator('[data-page-settings]').evaluate((e) => getComputedStyle(e).visibility === 'hidden'))
   check('Page settings is gone from the bar', (await page.locator('[data-settings-open]').count()) === 0)
-  await page.locator('[data-page-entry="cs1"]').click(); await settle(250)
+  await page.locator('[data-page-name]').click(); await settle(250)
   check('Page settings slides over the right 360px', await page.locator('[data-page-settings]').evaluate((e) => e.getBoundingClientRect().width === 360 && getComputedStyle(e).visibility === 'visible'))
   check('Address starts as the page path', (await page.locator('[data-path]').innerText()) === '/work/chateau-seven')
   const t0 = await tx()
   await page.locator('[data-field="title"]').fill('New Name'); await page.locator('[data-field="address"]').focus(); await settle()
-  check('Address follows Title: one patch holds both', (await tx()) === t0 + 1 && (await draft()).title === 'New Name' && (await draft()).slug.current === 'new-name' && (await page.locator('[data-path]').innerText()) === '/work/new-name')
+  check('a published page keeps its address when its Title changes', (await tx()) === t0 + 1 && (await draft()).title === 'New Name' && (await draft()).slug.current === 'chateau-seven' && (await page.locator('[data-path]').innerText()) === '/work/chateau-seven')
   await page.locator('[data-field="address"]').fill('my-path'); await page.locator('[data-field="title"]').focus(); await settle()
   check('editing Address writes the slug', (await draft()).slug.current === 'my-path' && (await tx()) === t0 + 2)
   await page.locator('[data-field="title"]').fill('Third Name'); await page.locator('[data-field="description"]').focus(); await settle()
@@ -449,7 +476,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('a page with a dealt layout has no banner, still draws its rows, and the rows thumbnail is not lit', (await page.locator('[data-use-rows]').count()) === 0 && !(await page.locator('[data-page-area]').innerText()).includes('dealt layout') && (await page.locator('[data-row]').count()) === 1 && (await page.locator('[data-deal-rows][aria-pressed="false"]').count()) === 1)
   const b4 = await tx()
   await page.locator('[data-deal-rows]').click(); await settle()
-  check('the rows thumbnail unsets layoutSpec, one patch', (await tx()) === b4 + 1 && (await page.evaluate(() => 'layoutSpec' in window.__docs['drafts.cs3'])) === false && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 1)
+  check('the rows thumbnail unsets layoutSpec, one patch', (await tx()) === b4 + 1 && (await page.evaluate(() => 'layoutSpec' in window.__docs['drafts.cs3'])) === false && (await page.locator('[data-deals]').count()) === 0)
   await page.locator('[data-undo]').click(); await settle()
   check('Undo puts the dealt layout back', (await page.evaluate(() => window.__docs['drafts.cs3'].layoutSpec)) === '{"v":1}' && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 0)
 }
@@ -463,7 +490,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const shown = () => page.locator('[data-page-settings]').evaluate((e) => getComputedStyle(e).visibility === 'visible')
   const t0 = await tx()
   await page.getByText('Second', {exact: true}).click(); await settle(250)
-  check('another heading does not open Page settings', !(await shown()))
+  check('another heading is typed in, it does not open Page settings', !(await shown()) && (await page.locator('[data-para="heading"][contenteditable]').count()) === 1)
+  await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
   await page.locator('[data-title-area]').click(); await settle(250)
   check('a click on the page heading opens Page settings, writing nothing', (await shown()) && (await tx()) === t0 && (await page.locator('[data-pick]').count()) === 0)
   await page.locator('[data-settings-close]').click(); await settle(250)
@@ -477,7 +505,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 /* each of the ten other blocks, chosen from a plus, adds that block (the Contact form's turn is with its own checks, below:
    one more placement here would change the chance the Shuffles after it are dealt with) */
 {
-  const kinds = [['button', 'buttonSection'], ['embed', 'embed'], ['video', 'mediaRowSection'], ['mosaic', 'gridSection'], ['gather', 'gatherSection'], ['work', 'workSection'], ['statCalloutSection', 'statCalloutSection'], ['achievementsSection', 'achievementsSection'], ['aestheticRangeSection', 'aestheticRangeSection'], ['videoHeroSection', 'videoHeroSection']]
+  const kinds = [['button', 'buttonSection'], ['embed', 'embed'], ['video', 'mediaRowSection'], ['mosaic', 'gridSection'], ['gather', 'gatherSection'], ['work', 'workSection']]
   for (const [id, type] of kinds) {
     await page.evaluate((id) => { window.__docs[`add-${id}`] = {_id: `add-${id}`, _type: 'page', title: id, slug: {current: id}, sections: []}; window.__route = {docId: `add-${id}`}; window.__rerender() }, id)
     await settle(150)
@@ -505,7 +533,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-shuffle]').click(); await settle(150)
   const d = await page.evaluate(() => window.__docs['drafts.cs4'])
   const all = JSON.parse(d.layoutSpec)
-  check('Shuffle with nothing picked shuffles every piece: one patch, every picture its own loose box unless a break, nothing picked after', (await tx()) === t0 + 1 && d.sections.length === 5 && Object.values(all.pins).filter((id) => id.startsWith('l')).length === 4 && (await page.locator('[data-pick]').count()) === 0, JSON.stringify(all.pins))
+  check('Shuffle with nothing picked shuffles every piece: one patch, rows of pictures stay together, single ones are loose, nothing picked after', (await tx()) === t0 + 1 && d.sections.length === 4 && d.sections[1].items.length === 2 && ['ra', 'rb', 'rc', 'rd'].map((k) => all.pins[k][0]).join('') === 'lrlr' && (await page.locator('[data-pick]').count()) === 0, JSON.stringify(all.pins))
 }
 /* Shuffle: picks, one patch with the sections and the layout, loose pieces, the rows around them untouched */
 {
@@ -549,7 +577,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('Shuffle again keeps every box that is not picked in its columns, at its size, in order', still(lay2) === held && (await tx()) === t1a + 2)
   /* the deals strip: a thumbnail for each deal of this session; a click makes one the page */
   {
-    check('the deals strip is floating bottom-left with the word Deal and two thumbnails', (await page.locator('[data-deals]').innerText()).startsWith('Deal') && (await page.locator('[data-deal]').count()) === 2 && await page.locator('[data-deals]').evaluate((e) => { const c = getComputedStyle(e); return c.position === 'absolute' && c.left === '16px' && c.bottom === '16px' }))
+    check('the shuffles stand beside Shuffle in the bar, no words, two of them after the rows', (await page.locator('[data-tray] [data-deals]').innerText()).trim() === '' && (await page.locator('[data-deal]').count()) === 2 && await page.locator('[data-deals]').evaluate((e) => { const a = e.getBoundingClientRect(), b = document.querySelector('[data-shuffle]').getBoundingClientRect(); return a.left - b.right === 8 && a.top > 0 && a.bottom < 56 }))
+    check('two shuffles do not look alike', await page.locator('[data-deal]').evaluateAll((els) => new Set(els.map((e) => e.firstElementChild.innerHTML)).size === els.length))
     check('the deal on the page is outlined navy, the other is not', await page.locator('[data-deal]').evaluateAll((els) => els.map((e) => getComputedStyle(e).borderTopColor).join() === 'rgb(195, 205, 232),rgb(0, 40, 133)'))
     check('a thumbnail is never blank: navy pictures, light words, 60px wide', await page.locator('[data-deal]').evaluateAll((els) => els.every((e) => { const box = e.firstElementChild; return box.getBoundingClientRect().width === 60 && [...box.children].some((c) => getComputedStyle(c).backgroundColor === 'rgb(0, 40, 133)' || getComputedStyle(c).backgroundColor === 'rgb(195, 205, 232)') })))
     const bd = await tx()
@@ -571,12 +600,32 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const centre = async (k) => { const b = await box(page.locator(`[data-row="${k}"] [data-item]`)); return {x: b.x + b.width / 2, y: b.y + b.height / 2} }
     const b1 = await tx()
     const c0 = await centre(loose0[0])
+    { /* the feel: always on the grid while it moves, and nothing jumps on letting go */
+      const all = () => page.locator('[data-page] [data-row] [data-item]').evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)] }))
+      const lit = () => page.locator('[data-baseline]').evaluateAll((els) => els.length > 0 && els.every((e) => getComputedStyle(e).visibility === 'visible'))
+      check('the text lines are hidden while nothing moves', !(await lit()))
+      const was = await all(), spec = (await dr()).layoutSpec
+      await page.mouse.move(c0.x, c0.y); await page.mouse.down(); await page.mouse.move(c0.x + 9, c0.y, {steps: 3}); await settle(200)
+      const leant = (await centre(loose0[0])).x - c0.x
+      check('a small pull only leans the piece toward the hand', leant > -4 && leant < 9 && (await lit()), String(leant))
+      await page.mouse.move(c0.x + 260, c0.y + 420, {steps: 24}); await settle(250)
+      const held = await all()
+      check('a longer pull steps it along the grid before it is let go', JSON.stringify(held) !== JSON.stringify(was) && (await dr()).layoutSpec === spec)
+      await page.mouse.up(); await settle(250)
+      const now = await all()
+      check('letting go moves nothing by more than the lean', now.every((p, i) => Math.abs(p[0] - held[i][0]) <= 42 && Math.abs(p[1] - held[i][1]) <= 43) && (await dr()).layoutSpec !== spec, JSON.stringify([held, now]))
+      await page.locator('[data-undo]').click(); await settle(250)
+      check('and Undo puts every piece back', JSON.stringify(await all()) === JSON.stringify(was) && (await dr()).layoutSpec === spec)
+      await page.mouse.move(c0.x, c0.y); await page.mouse.down(); await page.mouse.move(c0.x + 200, c0.y + 200, {steps: 9}); await page.mouse.move(c0.x, c0.y, {steps: 9}); await page.mouse.up(); await settle(250)
+      check('brought back to where it began, it writes nothing', (await dr()).layoutSpec === spec)
+    }
+    const b1b = await tx()
     await dragTo(c0, {x: c0.x + 90, y: c0.y + 30})
     const after = await dr()
     const lay1 = JSON.parse(after.layoutSpec)
     const lat = [0, 10, 20, 30, 40, 50]  // Six's column starts
     const bx = lay1.boxes.find((b) => b.id === lay1.pins[loose0[0]])
-    check('dragging a loose piece writes one patch: the layout only', (await tx()) === b1 + 1 && JSON.stringify(after.sections) === JSON.stringify((await dr()).sections) && after.layoutSpec !== spec0 && (await page.evaluate(() => window.__tx.at(-1).flat().filter((o) => o[0] === 'set').every((o) => o[1].length === 1 && o[1][0] === 'layoutSpec'))))
+    check('dragging a loose piece writes one patch: the layout only', (await tx()) === b1b + 1 && JSON.stringify(after.sections) === JSON.stringify((await dr()).sections) && after.layoutSpec !== spec0 && (await page.evaluate(() => window.__tx.at(-1).flat().filter((o) => o[0] === 'set').every((o) => o[1].length === 1 && o[1][0] === 'layoutSpec'))))
     check('it lands with its left edge on a column line and on a whole unit', lat.includes(bx.x) && Number.isInteger(bx.y), JSON.stringify(bx))
     check('it overlaps nothing', lay1.boxes.every((a, i) => lay1.boxes.every((b, j) => i === j || !(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h))))
     /* join: a loose picture dropped on a row with room (rc) goes into it */
@@ -636,8 +685,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     check('Full width sets wide on that row, one patch, and writes no layout', (await tx()) === t1 + 1 && dd.sections.find((x) => x._key === 'r1').wide === true && !('layoutSpec' in dd))
     const wide = await spans('r1')
     check('it now spans all six columns, and shows pressed', Math.abs(wide[0] - full[0]) < 2 && Math.abs(wide[1] - full[1]) < 2 && (await page.locator('[data-bar-wide]').getAttribute('aria-pressed')) === 'true', JSON.stringify([wide, full]))
-    await page.locator('[data-bar-wide]').click(); await settle()
-    check('pressing it again puts it back in the middle', Math.abs((await spans('r1'))[0] - mid[0]) < 1)
+    await page.locator('[data-bar-normal]').click(); await settle()
+    check('Normal width puts it back in the middle', Math.abs((await spans('r1'))[0] - mid[0]) < 1)
     await page.locator('[data-row="r4"] [data-item]').first().click(); await settle()
     check('a row that spans the grid already does not offer it', (await page.locator('[data-bar-wide]').count()) === 0)
     await page.evaluate(() => { delete window.__docs.cs9; delete window.__docs['drafts.cs9']; window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(300)
@@ -650,7 +699,41 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const afterUndo = JSON.stringify((await page.evaluate(() => window.__docs['drafts.cs1'])).sections)
     await page.locator('[data-redo]').click(); await settle()
     check('Redo on a page: Undo then Redo gives back the same sections, one patch each', afterUndo !== afterEdit && JSON.stringify((await page.evaluate(() => window.__docs['drafts.cs1'])).sections) === afterEdit && (await tx()) === tr + 2)
-    check('Redo is spent after something new is done', await (async () => { await page.locator('[data-undo]').click(); await settle(); await page.locator('[data-row="r4"] [data-item]').first().click(); await settle(); await page.locator('[data-bar-panel]').click(); await settle(); return await page.locator('[data-redo]').isDisabled() })())
+    check('Redo is spent after something new is done', await (async () => { await page.locator('[data-undo]').click(); await settle(); await page.locator('[data-row="r4"] [data-item]').first().click(); await settle(); await page.locator('[data-panel-value="light"]').click(); await settle(); return await page.locator('[data-redo]').isDisabled() })())
+    /* leaving a page keeps its steps; a change made somewhere else meanwhile drops them */
+    const visit = async (id) => { await page.evaluate((d) => { window.__route = {docId: d}; window.__rerender() }, id); await settle(300) }
+    const secs = () => page.evaluate(() => JSON.stringify(window.__docs['drafts.cs1'].sections))
+    const left = await secs()
+    await visit('cs2')
+    check('another page has no steps of its own yet', await page.locator('[data-undo]').isDisabled())
+    await visit('cs1')
+    await page.locator('[data-undo]').click(); await settle()
+    const stepped = await secs()
+    await visit('cs2'); await visit('cs1')
+    await page.locator('[data-redo]').click(); await settle()
+    check('Undo and Redo are still there after leaving the page and coming back', stepped !== left && (await secs()) === left)
+    await visit('cs2')
+    const title = await page.evaluate(() => { const d = window.__docs['drafts.cs1']; const t = d.title; d.title = 'Changed elsewhere'; return t })
+    await visit('cs1')
+    check('a page changed somewhere else meanwhile starts without old steps', await page.locator('[data-undo]').isDisabled() && await page.locator('[data-redo]').isDisabled())
+    await page.evaluate((t) => { window.__docs['drafts.cs1'].title = t }, title); await visit('cs2'); await visit('cs1')
+    /* Shuffle with nothing picked uses the lit grid, and the lit grid follows Undo and Redo */
+    const gridNow = () => page.evaluate(() => { const l = window.__docs['drafts.cs1'].layoutSpec; return `${l ? JSON.parse(l).latticeId : 'none'} ${document.querySelector('[data-grid-choice][aria-pressed="true"]')?.dataset.gridChoice}` })
+    const at0 = await page.evaluate(() => window.__docs['drafts.cs1'].layoutSpec ?? null)
+    await page.locator('[data-grid-choice="tufte"]').click(); await settle()
+    await page.locator('[data-shuffle]').click(); await settle()
+    const g1 = await gridNow()
+    await page.locator('[data-grid-choice="gerstner"]').click(); await settle()
+    await page.locator('[data-shuffle]').click(); await settle()
+    const g2 = await gridNow()
+    await page.locator('[data-undo]').click(); await settle()
+    const g3 = await gridNow()
+    await page.locator('[data-redo]').click(); await settle()
+    const g4 = await gridNow()
+    check('Shuffle uses the lit grid, and the lit grid follows Undo and Redo', [g1, g2, g3, g4].join() === 'tufte tufte,mobile gerstner,tufte tufte,mobile gerstner', [g1, g2, g3, g4].join())
+    await page.locator('[data-undo]').click(); await settle(); await page.locator('[data-undo]').click(); await settle()
+    check('and Undo takes the page back to how it was', (await page.evaluate(() => window.__docs['drafts.cs1'].layoutSpec ?? null)) === at0)
+    await page.locator('[data-grid-choice="six"]').click(); await settle()
   }
 }
 /* Posts: Blog in the list, a post on the canvas, Deal, Shuffle, hand editing, Remove */
@@ -659,14 +742,16 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await settle(300)
   const pdr = () => page.evaluate(() => window.__docs['drafts.bp1'] ?? null)
   const t0 = await tx()
-  const list = await page.locator('[data-page-list]').innerText()
-  check('the list has a Blog heading with posts, newest first', /Blog/.test(list) && list.indexOf('New Post') < list.indexOf('Old Post') && list.indexOf('Pages') < list.indexOf('Blog'))
+  await list()
+  const names = await page.locator('[data-page-list]').innerText()
+  check('the list has a Blog heading with posts, newest first', /Blog/.test(names) && names.indexOf('New Post') < names.indexOf('Old Post') && names.indexOf('Pages') < names.indexOf('Blog'))
+  await page.keyboard.press('Escape'); await settle()
   check('a post opens on the canvas: its title, a grid behind it, boxes, nothing written', (await page.locator('[data-post]').count()) === 1 && (await page.locator('[data-post-title]').innerText()) === 'Old Post' && (await page.locator('[data-columns]').count()) === 1 && (await page.locator('[data-cell]').count()) > 0 && (await tx()) === t0 && (await pdr()) === null)
   check('Shuffle is in the bar and on without a pick; no Deal button', (await page.locator('[data-deal-all]').count()) === 0 && !(await page.locator('[data-shuffle]').isDisabled()))
-  await page.locator('[data-page-entry="bp2"]').click(); await settle(200)
+  await list(); await page.locator('[data-page-entry="bp2"]').click(); await settle(200)
   await page.locator('[data-shuffle]').click(); await settle(200)
   check('a post with nothing in it opens; Shuffle writes nothing', (await tx()) === t0)
-  await page.locator('[data-page-entry="bp1"]').click(); await settle(200)
+  await list(); await page.locator('[data-page-entry="bp1"]').click(); await settle(200)
   /* the first Shuffle lays the post out */
   await page.locator('[data-shuffle]').click(); await settle(300)
   const d1 = await pdr()
@@ -690,7 +775,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const pinsWere = JSON.stringify(JSON.parse((await pdr()).layoutSpec).pins)
   await page.locator('[data-grid-choice="tufte"]').click(); await settle(400)
   check('a new grid adds no thumbnail, and the lit one is the one on the page', (await page.locator('[data-deal]').count()) === stripWas && (await page.locator('[data-deal][data-deal-current]').count()) === 1)
-  check('with a layout, a new grid keeps the arrangement on its own columns, one patch', JSON.parse((await pdr()).layoutSpec).latticeId === 'rail' && JSON.stringify(JSON.parse((await pdr()).layoutSpec).pins) === pinsWere && (await tx()) === t0 + 5)
+  check('with a layout, a new grid keeps the arrangement on its own columns, one patch', JSON.parse((await pdr()).layoutSpec).latticeId === 'tufte' && JSON.stringify(JSON.parse((await pdr()).layoutSpec).pins) === pinsWere && (await tx()) === t0 + 5)
   await page.locator('[data-grid-choice="six"]').click(); await settle(400)
   /* the saved layout reads back and holds nothing private */
   await build({stdin: {contents: `export {parseLayout, assertNoAssetRefs} from '${root}/src/lib/layout/spec.ts'`, resolveDir: root, loader: 'ts'}, outfile: path.join(outdir, 'spec.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
@@ -724,7 +809,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('Shuffle, 10 times: every unpicked box keeps its size and place across (a hole closes up), nothing overlaps, no empty band, one patch each', shuffleOk)
   check('the deals strip grows with each Shuffle', (await page.locator('[data-deal]').count()) >= 4)
   {
-    await page.mouse.click(250, 500); await settle(100)
+    await page.mouse.click(10, 500); await settle(100)
     const was = (await pdr()).layoutSpec
     const tn = await tx()
     await page.locator('[data-shuffle]').click(); await settle(300)
@@ -735,7 +820,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   {
     let ok = true
     for (let k = 0; k < 10; k++) {
-      await page.mouse.click(250, 500); await settle(60)
+      await page.mouse.click(10, 500); await settle(60)
       await page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).nth(k % 2).click({position: {x: 30, y: 30}}); await settle(80)
       await page.locator('[data-shuffle]').click(); await settle(250)
       const l = S.parseLayout((await pdr()).layoutSpec)
@@ -746,7 +831,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     check('Shuffle one picked text box, 10 times: no empty band taller than the layout\'s gap, nothing overlapping', ok)
   }
   /* hand editing: drag a text box, one patch, nothing overlapping */
-  await page.mouse.click(250, 500); await settle(100)
+  await page.mouse.click(10, 500); await settle(100)
   const textCell = page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first()
   const tb0 = await textCell.boundingBox()
   const idxT = Number(await textCell.getAttribute('data-index'))
@@ -778,7 +863,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const onLines = (x) => (latId === 'six' ? starts.has(x) : true)
     check('(the post is on Six for the Free check)', latId === 'six', latId)
     const dragText = async (dx) => {
-      await page.mouse.click(250, 500); await settle(60)
+      await page.mouse.click(10, 500); await settle(60)
       const tc = page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first()
       const idx = Number(await tc.getAttribute('data-index'))
       const bb = await tc.boundingBox()
@@ -791,65 +876,97 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     for (const dx of [33, 47, 71, 101]) if (!off) { const x = await dragText(dx); if (!onLines(x)) off = true }
     check('Free on: dragging a box leaves it off the column lines', off)
     await page.locator('[data-free]').click(); await settle(50)
+    { const lit = () => page.locator('[data-grid-choice][aria-pressed="true"], [data-free][aria-pressed="true"]').evaluateAll((l) => l.map((e) => e.dataset.gridChoice ?? 'free').join())
+      const was = await lit(); await page.locator('[data-free]').click(); await settle(50); await page.locator(`[data-grid-choice="${was}"]`).click(); await settle(50)
+      check('the grid the page is on turns Free off, and stays lit', was !== '' && (await lit()) === was, `${was} then ${await lit()}`) }
     let allOn = true
     for (const dx of [33, 47, 71]) { const x = await dragText(dx); if (!onLines(x)) allOn = false }
     check('Free off: dragging snaps to the column lines again', allOn)
   }
-  /* swap two pictures: dragged from inside a picture */
-  const pics = page.locator('[data-cell]').filter({has: page.locator('img')})
-  if ((await pics.count()) >= 2) {
-    const a = await pics.nth(0).boundingBox(), b2 = await pics.nth(1).boundingBox()
-    const before = S.parseLayout((await pdr()).layoutSpec)
-    const t3 = await tx()
-    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down(); await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2, {steps: 10}); await page.mouse.up(); await settle(250)
-    const after = S.parseLayout((await pdr()).layoutSpec)
-    check('a picture dropped on another swaps the two: one patch, both pinned', (await tx()) === t3 + 1 && Object.keys(after.pins).filter((k) => after.pins[k] !== before.pins[k]).length === 2 && JSON.stringify(after.boxes) === JSON.stringify(before.boxes), JSON.stringify(after.pins))
-  } else check('(two pictures in boxes to swap)', false)
+  /* Steps on a post: the real page moves, from anywhere on a box, a picture too; what it lands on makes room */
+  {
+    await page.mouse.click(10, 500); await settle(100)
+    const cells = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-grid] > [data-cell]')].map((e) => { const r = e.getBoundingClientRect(), t = new DOMMatrix(getComputedStyle(e).transform); return [e.dataset.piece, {x: e.offsetLeft, y: e.offsetTop, w: Math.round(r.width), h: Math.round(r.height), lx: t.m41, ly: t.m42, words: e.textContent.slice(0, 40)}] })))
+    const pic = page.locator('[data-grid] > [data-cell]').filter({has: page.locator('img')}).first()
+    await pic.scrollIntoViewIfNeeded(); await settle(150)
+    const key = await pic.getAttribute('data-piece'), before = S.parseLayout((await pdr()).layoutSpec), body0 = JSON.stringify((await pdr()).body), t3 = await tx(), c0 = await cells()
+    const a = await box(pic), sx = a.x + Math.min(a.width / 2, 60), sy = a.y + Math.min(a.height / 2, 40)
+    await page.mouse.move(sx, sy); await page.mouse.down(); await page.mouse.move(sx + 14, sy + 6, {steps: 3}); await settle(200)
+    const c1 = await cells()
+    check('post: a little pull leans the picture toward the hand, nothing else moves', c1[key].lx > 1 && c1[key].lx < 14 && Object.keys(c0).every((k) => k === key || (Math.abs(c1[k].x - c0[k].x) <= 1 && Math.abs(c1[k].y - c0[k].y) <= 7)), JSON.stringify([c0[key], c1[key]]))
+    check('post: the text lines show only while something moves', (await page.locator('[data-grid][data-baseline]').count()) === 1)
+    let last = null, ok = true
+    for (const d of [60, 130, 200, 260]) { await page.mouse.move(sx - d / 3, sy + d, {steps: 5}); await settle(180); last = await cells(); const v = Object.values(last); ok = ok && v.every((p, i) => v.every((q, j) => i === j || p.x + p.w <= q.x + 2 || q.x + q.w <= p.x + 2 || p.y + p.h <= q.y + 2 || q.y + q.h <= p.y + 2)) }
+    check('post: all the way down the real pieces are drawn, none over another', ok && Object.keys(last).length === Object.keys(c0).length && Object.keys(c0).every((k) => last[k].words === c0[k].words), JSON.stringify(last))
+    check('post: nothing is written while it moves', (await tx()) === t3)
+    await page.mouse.up(); await settle(300)
+    const end = await cells(), after = S.parseLayout((await pdr()).layoutSpec)
+    check('post: let go, it stays where it was shown, one patch, the writing unchanged', (await tx()) === t3 + 1 && JSON.stringify((await pdr()).body) === body0 && Object.keys(end).every((k) => Math.abs(end[k].y - last[k].y) <= 1 && Math.abs(end[k].x - last[k].x) <= 1), JSON.stringify([last[key], end[key]]))
+    check('post: nothing overlaps in what is saved, every piece in its own box', after.boxes.every((p, i) => after.boxes.every((q, j) => i === j || !overlapB(p, q))) && JSON.stringify(after.boxes) !== JSON.stringify(before.boxes) && Object.keys(before.pins).every((k) => after.pins[k] === before.pins[k]))
+    check('post: the text lines are gone again', (await page.locator('[data-baseline][data-grid]').count()) === 0)
+    await page.locator('[data-undo]').click(); await settle(250)
+    check('post: one Undo puts it all back', JSON.stringify(S.parseLayout((await pdr()).layoutSpec).boxes) === JSON.stringify(before.boxes))
+    /* let go where it began */
+    const q = await box(pic), t4 = await tx(); await page.mouse.move(q.x + 30, q.y + 30); await page.mouse.down(); await page.mouse.move(q.x + 90, q.y + 90, {steps: 4}); await page.mouse.move(q.x + 30, q.y + 30, {steps: 6}); await page.mouse.up(); await settle(200)
+    check('post: brought back to where it began it writes nothing', (await tx()) === t4)
+  }
   /* Remove */
   const n0 = S.parseLayout((await pdr()).layoutSpec).boxes.length
-  await page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first().click({position: {x: 30, y: 30}}); await settle(100)
-  check('picking text offers Edit and Remove', (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ') === 'Edit Remove')
+  await page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first().click({position: {x: 30, y: 30}}); await settle(100); await page.keyboard.press('Escape'); await settle(60)
+  check('picking text offers Edit and Remove', (await labels('[data-bar]')) === 'Edit,Remove', await labels('[data-bar]'))
   const t4 = await tx()
   await page.locator('[data-bar-remove]').click(); await settle(250)
   check('Remove takes the box away, one patch', S.parseLayout((await pdr()).layoutSpec).boxes.length === n0 - 1 && (await tx()) === t4 + 1)
-  await page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first().click({position: {x: 30, y: 30}}); await settle(100)
-  await page.locator('[data-bar-edit]').click(); await settle(100)
-  const intent2 = await page.evaluate(() => window.__intents?.at(-1))
-  check('Edit opens the post in Structure at that paragraph', intent2 && intent2[0] === 'edit' && intent2[1].id === 'bp1' && /^body\[_key=="/.test(intent2[1].path), JSON.stringify(intent2))
-  /* typing words in a box: one patch when the typing stops, that paragraph only */
+  /* typing words in a box: the same typing as on a page */
   {
-    const tcell = page.locator('[data-cell]').filter({has: page.locator('p[data-key]')}).first()
-    await page.mouse.click(250, 500); await settle(60)
-    await tcell.click({position: {x: 30, y: 30}}); await settle(100)
-    const pEl = tcell.locator('p[data-key]').first()
-    const key = await pEl.getAttribute('data-key')
+    const tcell = page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first(), typing = () => page.locator('[data-cell] [data-typing]').count()
+    const pEl = tcell.locator('p[data-key]').first(), key = await pEl.getAttribute('data-key')
+    const cw = await box(tcell)
     const before = (await pdr()).body
     const tt = await tx()
     await pEl.click(); await settle(100)
-    check('a second click on a plain paragraph of the picked box starts typing', (await pEl.getAttribute('contenteditable')) === 'true')
+    check('post: one click on words puts the cursor there, in the same filled box', (await typing()) === 1 && (await tcell.evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(223, 231, 250)' && Math.abs((await box(tcell)).height - cw.height) < 1, JSON.stringify([cw, await box(tcell)]))
+    check('post: nothing white over the edges of the box', await tcell.evaluate((e) => [...e.querySelectorAll('[data-handle]')].filter((h) => h.dataset.handle.length > 2).every((h) => getComputedStyle(h).backgroundColor === 'rgba(0, 0, 0, 0)')))
+    check('post: Bold, Italic, Link and Remove, as on a page', (await labels('[data-bar]')) === 'Bold,Italic,Link,Remove', await labels('[data-bar]'))
     { const bb = await box(page.locator('[data-bar]')); const cb = await box(tcell); check('typing in a post: the bar sits above the box, not over its first line', bb.y + bb.height <= cb.y + 1, `${bb.y + bb.height} vs ${cb.y}`) }
-    await page.keyboard.press('End'); await page.keyboard.type(' TYPED'); await settle(50)
+    await page.keyboard.press(END); await page.keyboard.type(' TYPED'); await settle(50)
     check('nothing is written while typing', (await tx()) === tt)
-    await page.mouse.click(250, 500); await settle(200)
+    await page.mouse.click(10, 500); await settle(200)
     const after = (await pdr()).body
     const changed = after.filter((b, i) => JSON.stringify(b) !== JSON.stringify(before[i]))
-    check('typing writes one patch when it stops, to that paragraph only', (await tx()) === tt + 1 && changed.length === 1 && changed[0]._key === key && /TYPED$/.test(changed[0].children[0].text), String(changed.length))
+    check('typing writes one patch when it stops, to that paragraph only', (await tx()) === tt + 1 && after.length === before.length && changed.length === 1 && changed[0]._key === key && /TYPED/.test(changed[0].children.map((c) => c.text).join('')), JSON.stringify(changed))
+    await pEl.click(); await settle(100); await page.locator('[data-link-form]').click(); await settle(100)
+    const got = await page.evaluate(() => window.__intents?.at(-1))
+    check('Link opens the post in Structure at that paragraph', got && got[0] === 'edit' && got[1].id === 'bp1' && got[1].path === `body[_key=="${key}"]`, JSON.stringify(got))
+    await page.mouse.click(10, 500); await settle(100)
+    /* moved by its edge while it is typed in; what was typed is kept, and so is what was typed before clicking another box */
+    await pEl.click(); await settle(100); await page.keyboard.press(END); await page.keyboard.type(' KEPT')
+    const cb = await box(tcell), t5 = await tx(); await page.mouse.move(cb.x - 8, cb.y + cb.height / 2); await page.mouse.down(); await page.mouse.move(cb.x - 8, cb.y + cb.height / 2 + 160, {steps: 6}); const w = await tcell.evaluate((e) => (e.style.zIndex === '60' ? 1 : 0)); await page.mouse.up(); await settle(250)
+    check('post: just outside the box moves it, also while typing, and keeps what was typed', w > 0 && (await typing()) === 0 && (await tx()) === t5 + 2 && JSON.stringify((await pdr()).body).includes(' KEPT'), JSON.stringify([w, await typing(), (await tx()) - t5]))
+    await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle(200)
+    { const two = page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}), a = two.nth(0), b = two.nth(1); await a.locator('p[data-key]').first().click(); await settle(100); await page.keyboard.type('ALSO'); await b.locator('p[data-key]').first().click(); await settle(200)
+      check('post: from one box of words straight into another, the first keeps what was typed', (await typing()) === 1 && (await b.locator('[data-typing]').count()) === 1 && JSON.stringify((await pdr()).body).includes('ALSO')); await page.keyboard.press('Escape'); await page.locator('[data-undo]').click(); await settle(200) }
   }
-  /* Delete on a post, and double click into typing */
+  /* Delete on a post, and double click types too */
   {
-    await page.mouse.click(250, 500); await settle(100)
+    await page.mouse.click(10, 500); await settle(100)
     const tcell = page.locator('[data-cell]').filter({has: page.locator('p[data-key]')}).first()
     const pEl = tcell.locator('p[data-key]').first()
     await pEl.dblclick(); await settle(200)
-    check('post: double click on a box of words starts typing', (await page.locator('p[data-key][contenteditable="true"]').count()) === 1)
-    await page.mouse.click(250, 500); await settle(100)
+    check('post: double click on a box of words starts typing', (await page.locator('[data-cell] [data-typing]').count()) === 1)
+    await page.mouse.click(10, 500); await settle(100)
     const n0 = S.parseLayout((await pdr()).layoutSpec).boxes.length
     await page.locator('[data-cell]').nth(0).click({position: {x: 30, y: 30}}); await settle(100)
     await page.locator('[data-cell]').nth(1).click({position: {x: 30, y: 30}, modifiers: ['Shift']}); await settle(100)
-    const tt = await tx()
+    const tt = await tx(), was = (await pdr()).body
     await page.keyboard.press('Delete'); await settle(250)
+    const left = (await pdr()).body, held = await page.locator('[data-cell]').count()
+    check('post: what is removed goes from the post too', left.length < was.length && left.every((b) => was.some((w) => w._key === b._key)), `${was.length} then ${left.length}`)
     check('post: Delete removes the picked boxes, one patch', S.parseLayout((await pdr()).layoutSpec).boxes.length === n0 - 2 && (await tx()) === tt + 1)
-    await page.locator('[data-undo]').click(); await settle(250)
+    await page.locator('[data-shuffle]').click(); await settle(300)
+    check('post: Shuffle does not bring it back', JSON.stringify((await pdr()).body) === JSON.stringify(left) && (await page.locator('[data-cell]').count()) <= held + 1)
+    await page.locator('[data-undo]').click(); await settle(250); await page.locator('[data-undo]').click(); await settle(250)
+    check('post: and Undo brings it back whole', JSON.stringify((await pdr()).body) === JSON.stringify(was))
   }
   /* add a box: the layout and the post's new block in one patch; Undo takes both back; Redo gives them again */
   {
@@ -874,7 +991,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
       await page.locator('[data-add-zone]').click(); await settle(100)
       await page.locator('[data-choose="text"]').click(); await settle(300)
       const key = (await pdr()).body.at(-1)._key
-      const ok = await page.evaluate((k) => { const a = document.activeElement; return !!a && a.getAttribute('data-key') === k && a.isContentEditable }, key)
+      const ok = await page.evaluate((k) => { const a = document.activeElement; return !!a && a.hasAttribute('data-typing') && !!a.querySelector(`[data-para="${k}"]`) }, key)
       await page.keyboard.type('New words'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle(200)
       const typed = (await pdr()).body.at(-1).children[0].text === 'New words'
       await page.locator('[data-undo]').click(); await settle(200)
@@ -891,6 +1008,28 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-undo]').click(); await settle(200)
   check('Undo puts the layout back', typeof (await pdr()).layoutSpec === 'string')
   check('Zoom out draws the post whole', await (async () => { await page.locator('[data-zoom]').click(); await settle(300); const wrap = await box(page.locator('[data-post] [data-page-wrap]')); await page.locator('[data-zoom]').click(); await settle(200); return wrap.height > 0 })())
+  /* headings, bold, links and lists: typed in like anything else */
+  {
+    await page.evaluate(() => { const s = (t, m = []) => ({_type: 'span', _key: 's' + t.slice(0, 4), text: t, marks: m}), b = (k, c, x = {}) => ({_type: 'block', _key: k, style: 'normal', markDefs: [], children: c, ...x})
+      window.__docs.bpw = {_id: 'bpw', _type: 'blogPost', title: 'Words', slug: {current: 'words'}, body: [b('w1', [s('Plain and '), s('bold', ['strong']), s(' and '), s('linked', ['ln'])], {markDefs: [{_key: 'ln', _type: 'link', href: 'https://example.com'}]}), b('w2', [s('A heading')], {style: 'h2'}), b('w3', [s('First')], {listItem: 'bullet', level: 1}), b('w4', [s('Second')], {listItem: 'bullet', level: 1})]}
+      window.__route = {docId: 'bpw'}; window.__rerender() }); await settle(350)
+    const body = async () => (await page.evaluate(() => (window.__docs['drafts.bpw'] ?? window.__docs.bpw).body))
+    const say = (b) => b.map((x) => `${x.style === 'h2' ? '#' : x.listItem ? '-' : ''}${x.children.map((c) => c.text + (c.marks.length ? `[${c.marks}]` : '')).join('')}`).join(' / ')
+    const at = (k) => page.locator(`[data-cell] p[data-key="${k}"]`)
+    const tops = () => page.evaluate(() => [...document.querySelectorAll('[data-cell] [data-prose] p')].map((p) => Math.round(p.getBoundingClientRect().top)))
+    const still = await tops()
+    check('post: bold and links look it when not typed in', (await at('w1').evaluate((p) => [...p.querySelectorAll('span')].map((e) => getComputedStyle(e).fontWeight + getComputedStyle(e).textDecorationLine).join())) === '700none,400underline')
+    await at('w1').click(); await settle(100)
+    check('post: nothing jumps when typing starts', JSON.stringify(await tops()) === JSON.stringify(still), JSON.stringify([still, await tops()]))
+    await page.keyboard.press(END); await page.keyboard.type('!'); await page.keyboard.press('Escape'); await settle(200)
+    check('post: words with bold and a link are typed in, and keep both', /^Plain and bold\[strong\] and linked!?\[ln\]!? \/ #A heading/.test(say(await body())) && (await body())[0].markDefs[0].href === 'https://example.com', say(await body()))
+    await at('w2').click(); await settle(100); await page.keyboard.press(END); await page.keyboard.press('Enter'); await page.keyboard.type('Under it'); await page.keyboard.press('Escape'); await settle(200)
+    await at('w4').click(); await settle(100); await page.keyboard.press(END); await page.keyboard.press('Enter'); await page.keyboard.type('Third'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.keyboard.type('Out of the list'); await page.keyboard.press('Escape'); await settle(200)
+    check('post: Enter after a heading, in a list, and out of it', say(await body()).endsWith('#A heading / Under it / -First / -Second / -Third / Out of the list'), say(await body()))
+    await page.locator('[data-undo]').click(); await settle(200)
+    check('post: one Undo takes a sitting back', say(await body()).endsWith('Under it / -First / -Second'), say(await body()))
+    await page.evaluate(() => { delete window.__docs.bpw; delete window.__docs['drafts.bpw']; window.__route = {docId: 'bp1'}; window.__rerender() }); await settle(350)
+  }
   /* the drawn size and the measured height feed each other: on some deals that used to go round for ever and blank the tool */
   check('Zoom out never blanks a post, on 12 more deals', await (async () => {
     const n0 = errors.length
@@ -918,8 +1057,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const item = () => cdoc().then((d) => d.sections[0].items[0])
   const t0 = await tx()
   await page.locator('[data-row="rv"] [data-item]').click(); await settle()
-  const barText = (await page.locator('[data-bar]').innerText()).replace(/\s+/g, ' ')
-  check('a picked video shows its settings in the bar, in Structure\'s words shortened', barText.includes('Click to play') && barText.includes('Poster with play button') && barText.includes('Autoplay') && barText.includes('Mute audio') && barText.includes('Change poster') && barText.includes('Edit'), barText)
+  check('a picked video shows its settings on it', (await labels('[data-bar]')).startsWith('Click to play,Poster with play button,Autoplay,') && (await labels('[data-bar]')).endsWith('Mute audio,Change poster,Edit,Remove'), await labels('[data-bar]'))
   check('Poster background is not shown until the playback is Poster with play button', (await page.locator('[data-video-bg]').count()) === 0)
   const orig = JSON.stringify({url: 'https://youtu.be/abc', videoPoster: asset('vpv1', 1600, 900)})
   await page.locator('[data-video-playback="poster"]').click(); await settle()
@@ -957,6 +1095,129 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   A new page, what stops Publish, and the pages that do not draw blocks: at 1440x900 with a pointer and at 390x844 with
   a finger, each on a tool of its own.
 */
+/* Saving: a change that cannot be written is said, kept and tried again; never published past, never lost by leaving */
+{
+  const list = () => ({
+    sv: {_id: 'sv', _type: 'caseStudy', pageType: 'Case Study', title: 'Saved', slug: {current: 'saved'}, orderRank: 'a', sections: [{_type: 'textSection', _key: 's1', body: [blk('p1', 'First words')]}, {_type: 'textSection', _key: 's2', body: [blk('p2', 'Second words')]}]},
+    sx: {_id: 'sx', _type: 'caseStudy', pageType: 'Case Study', title: 'Other', slug: {current: 'other'}, orderRank: 'b', sections: []},
+  })
+  const go = async (id) => { await page.evaluate((id) => { window.__route = {docId: id}; window.__rerender() }, id); await settle(200) }
+  const words = async () => page.evaluate(() => (window.__docs['drafts.sv'] ?? window.__docs.sv).sections.map((s) => s.body.map((b) => b.children.map((c) => c.text).join('')).join('/')).join('|'))
+  const type = async (key, text) => { const b = await box(page.locator(`[data-page] [data-para="${key}"]`)); await page.mouse.click(b.x + 20, b.y + 10); await settle(80); await page.keyboard.press(END); await page.keyboard.type(text) }
+  const away = () => page.evaluate(() => document.activeElement?.blur?.())
+  const red = page.locator('[data-not-saved]')
+  await page.evaluate((d) => { window.__docs = d; window.__publishes = [] }, list()); await go('sv')
+  const browsersOwn = () => page.evaluate(() => { const e = new DragEvent('dragstart', {bubbles: true, cancelable: true}); document.querySelector('[data-page] [data-para="p1"]').dispatchEvent(e); return !e.defaultPrevented })
+  check('the browser starts no drag of its own on a piece (in Safari the piece stayed on the pointer)', !(await browsersOwn()))
+  await page.evaluate(() => { window.__fail = true }); await type('p1', ' kept'); await away(); await settle(100)
+  check('a change that is not saved is said, in a line of its own', (await red.count()) === 1 && /Not saved/.test(await red.innerText()) && (await words()) === 'First words|Second words')
+  await page.locator('[data-publish]').click(); await settle(200)
+  check('Publish does not run past a change that is not saved', await page.evaluate(() => !(window.__publishes ?? []).length))
+  const asks = () => page.evaluate(() => { const e = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(e); return e.defaultPrevented })
+  check('closing the tab asks first while a change is not saved', await asks())
+  await go('sx'); await go('sv')
+  check('left and come back to, the page still has the change', /First words kept/.test(await page.locator('[data-page]').first().innerText()))
+  await page.evaluate(() => { window.__fail = false }); await page.waitForTimeout(3300); await settle(100)
+  check('it is written when it can be, and the line goes', (await words()) === 'First words kept|Second words' && (await red.count()) === 0 && !(await asks()))
+  await type('p2', ' left'); await go('sx')
+  check('words being typed when the page is left are saved, on their own page', (await words()) === 'First words kept|Second words left' && await page.evaluate(() => !window.__docs['drafts.sx']))
+  await go('sv'); await type('p1', ' closing'); const asked = await asks(); await settle(100)
+  check('words being typed when the tab is closed are saved', asked && /kept closing/.test(await words()))
+  await page.keyboard.press('ControlOrMeta+z'); await settle(100)
+  check('Ctrl+Z is Undo', !/closing/.test(await words()))
+  await page.keyboard.press('ControlOrMeta+Shift+z'); await settle(100)
+  check('Ctrl+Shift+Z is Redo', /closing/.test(await words()))
+  await page.evaluate(() => { window.__docs['drafts.sv'].sections[1].body[0].children[0].text = 'From the phone'; window.__subs.forEach((o) => o.next({})) }); await settle(200)
+  await page.keyboard.press('ControlOrMeta+z'); await settle(100)
+  check('after a change made somewhere else, Undo does not take it back', /From the phone/.test(await words()) && /closing/.test(await words()))
+}
+
+/* Typing that ends by a click beside the page, and a hand quicker than the piece */
+{
+  const pic = (k) => ({_type: 'mediaImage', _key: k, image: {_type: 'image', asset: {_type: 'reference', _ref: `image-${k}-800x600-jpg`}}})
+  await page.evaluate((d) => { window.__docs = d; window.__route = {docId: 'md'}; window.__rerender() }, {md: {_id: 'md', _type: 'caseStudy', pageType: 'Case Study', title: 'Margin', slug: {current: 'margin'}, orderRank: 'a', sections: [
+    {_type: 'textSection', _key: 'm0', body: [blk('q0', 'Top words')]}, {_type: 'textSection', _key: 'm1', heading: 'A heading', body: [blk('q1', 'Some words')]},
+    {_type: 'mediaRowSection', _key: 'm2', items: [pic('i1')]}, {_type: 'mediaRowSection', _key: 'm3', items: [pic('i2')]}]}}); await settle(300)
+  const secsOf = () => page.evaluate(() => (window.__docs['drafts.md'] ?? window.__docs.md).sections)
+  for (const [name, sel] of [['words', '[data-para="q1"]'], ['a heading', '[data-para="heading"]']]) {
+    const b = await box(page.locator(`[data-page] ${sel}`)); await page.mouse.click(b.x + 20, b.y + 10); await settle(100); await page.keyboard.type('QQQ')
+    await page.mouse.click(12, 400); await settle(150)
+    check(`typing ${name}, then a click beside the page: saved`, (JSON.stringify(await secsOf()).match(/QQQ/g) ?? []).length === (name === 'words' ? 1 : 2))
+  }
+  await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle(150)
+  check('and Undo after it takes the words off the page too', !/QQQ/.test(await page.locator('[data-page]').first().innerText()) && !/QQQ/.test(JSON.stringify(await secsOf())))
+  const b = await box(page.locator('[data-item="i2"]')); const n0 = await tx()
+  await page.mouse.move(b.x + 40, b.y + 40); await page.mouse.down(); await page.mouse.move(b.x + 60, 120); await page.mouse.up(); await settle(200)
+  check('a piece flicked in one move is dropped where it was let go', (await tx()) === n0 + 1 && (await page.locator('[data-moving]').count()) === 0 && (await secsOf()).findIndex((x) => x._key === 'm3' || x.items?.[0]._key === 'i2') < 3, keys((await secsOf()).map((x) => x._key)))
+}
+
+/* Page settings of a case study: what the Portfolio and Home list it by */
+{
+  await page.evaluate(() => { window.__docs = {st: {_id: 'st', _type: 'caseStudy', pageType: 'Case Study', title: 'Listed', slug: {current: 'listed'}, orderRank: 'a', sections: []}, 'drafts.nw': {_id: 'drafts.nw', _type: 'caseStudy', pageType: 'Case Study', title: 'x', slug: {current: 'x'}, sections: []}}; window.__assets = [{_id: 'image-m1-800x600-jpg', _type: 'sanity.imageAsset', _createdAt: '2024-01-01'}]; window.__route = {docId: 'st'}; window.__rerender() }); await settle(200)
+  await page.locator('[data-page-name]').click(); await settle(300)
+  await page.locator('[data-main-image]').click(); await settle(200); await page.locator('[data-picture="image-m1-800x600-jpg"]').click(); await settle(100)
+  await page.locator('#ps-cat').selectOption('Merch & Apparel'); await settle(100)
+  const d = await page.evaluate(() => window.__docs['drafts.st'])
+  check('Page settings gives a case study its main image and its category', d.mainImage?.asset?._ref === 'image-m1-800x600-jpg' && d.category === 'Merch & Apparel')
+  await page.evaluate(() => { window.__route = {docId: 'nw'}; window.__rerender() }); await settle(200); await page.locator('[data-page-name]').click(); await settle(300)
+  await page.locator('[data-field="title"]').fill('Café Noël'); await page.locator('[data-field="description"]').focus(); await settle(100)
+  check('an address follows the title until the page is published, accents and all', await page.evaluate(() => window.__docs['drafts.nw'].slug.current === 'cafe-noel'))
+  await page.locator('[data-field="address"]').fill('listed'); await page.locator('[data-field="title"]').focus(); await settle(200); await page.locator('[data-publish]').click(); await settle(200)
+  check('Publish on an address in use says so', (await page.locator('[data-address-taken]').count()) === 1)
+  await page.locator('[data-settings-close]').click()
+}
+
+/* Home: its own pieces, from Site Settings until its first change */
+{
+  const cs = (id, title, rank) => ({_id: id, _type: 'caseStudy', pageType: 'Case Study', title, slug: {current: id}, orderRank: rank, mainImage: {_type: 'image', asset: {_type: 'reference', _ref: `image-${id}-800x600-jpg`}}})
+  await page.evaluate((d) => { window.__docs = d; window.__route = {docId: 'hm'}; window.__rerender() }, {
+    hm: {_id: 'hm', _type: 'page', title: 'Home', slug: {current: 'home'}, sections: []},
+    set: {_id: 'set', _type: 'siteSettings', tagline: 'The headline', bioText: 'The bio', finalCtaHeading: 'The end:'},
+    dump: cs('dump', 'DumpStat, a podcast', 'a'), chat: cs('chat', 'Chateau Seven', 'b'), mug: cs('mug', 'Hug a Mug', 'c'),
+  }); await settle(400)
+  const face = (t) => page.locator(`[data-home-face="${t}"]`)
+  const secsOf = () => page.evaluate(() => window.__docs['drafts.hm']?.sections ?? null)
+  const n0 = await tx()
+  check('Home opens as its four pieces, with the words of Site Settings, writing nothing', keys(await page.locator('[data-home-face]').evaluateAll((e) => e.map((x) => x.dataset.homeFace))) === 'homeTopSection,homeRowSection,homeWorkSection,homeEndSection' && /The headline/.test(await face('homeTopSection').innerText()) && (await secsOf()) === null)
+  check('Home has no Shuffle and no grids', (await page.locator('[data-shuffle], [data-grid-choice], [data-free]').count()) === 0)
+  const at = await box(face('homeTopSection').locator('[data-line="heading"]')); await page.mouse.click(at.x + 20, at.y + 8); await settle(100); await page.keyboard.press(END); await page.keyboard.type(' typed'); await page.keyboard.press('Enter'); await settle(150)
+  let s = await secsOf()
+  check('one click types in the headline, one change', s?.[0].heading === 'The headline typed' && s.length === 4 && (await tx()) === n0 + 1, JSON.stringify(s?.[0]))
+  check('the field of work begins with the projects Chris named', keys((s?.[2].projects ?? []).map((p) => p._ref)) === 'chat,dump')
+  await page.keyboard.press('ControlOrMeta+z'); await settle(150); s = await secsOf()
+  check('Undo puts the headline back', s?.[0].heading === 'The headline')
+  await page.evaluate(() => { window.__docs = {...window.__docs, ot: {_id: 'ot', _type: 'page', title: 'Another', slug: {current: 'another'}, sections: []}}; delete window.__docs['drafts.hm'] })
+  const goTo = async (id) => { await page.evaluate((id) => { window.__route = {docId: id}; window.__rerender() }, id); await settle(250) }
+  await goTo('ot'); await goTo('hm')
+  await page.evaluate(() => { window.__slow = true })
+  const pt = await box(face('homeTopSection').locator('img, [data-line]').last()); await page.mouse.click(pt.x + pt.width / 2, pt.y + pt.height / 2); await settle(100); await page.locator('[data-change-image]').click(); await settle(150)
+  await page.locator('[data-file]').last().setInputFiles({name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('x')}); await goTo('ot')
+  await page.evaluate(() => { window.__slow = false }); await page.waitForTimeout(400); await settle(100)
+  check('a picture that is there after Home was left still goes on Home, with the rest of its pieces', (await secsOf())?.length === 4 && (await secsOf())[0].image.asset._ref === 'image-new123-800x1000-jpg')
+  await goTo('hm')
+  await page.keyboard.press('Escape'); const e = await box(face('homeRowSection')); await page.mouse.click(e.x + e.width / 2, e.y + 30); await settle(250)
+  for (const id of ['mug', 'chat']) { await page.locator(`[data-project="${id}"]`).click(); await settle(80) }
+  s = await secsOf()
+  check('the row is chosen by pictures, in the order pressed', keys(s[1].projects.map((p) => p._ref)) === 'mug,chat' && (await page.locator('[data-project="chat"] [data-place]').innerText()) === '2' && (await page.locator('[data-home-tile]').count()) === 2)
+  await page.locator('[data-project="mug"]').click(); await settle(80)
+  check('pressed again, a project comes off', keys((await secsOf())[1].projects.map((p) => p._ref)) === 'chat')
+  await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement?.blur?.()); await page.keyboard.press('Delete'); await settle(100)
+  check('a piece of Home is never removed', (await secsOf()).length === 4 && (await page.locator('[data-remove]').count()) === 0)
+  await page.setViewportSize({width: 1440, height: 3600})
+}
+
+{
+  /* Remove while the cursor is in the words: one press, on a post and on a case study; Undo gives back what was typed too */
+  for (const [id, doc] of [['rmp', {_type: 'blogPost', title: 'Rm', slug: {current: 'rm'}, body: [blk('w1', 'Words to go'), {...asset('w2'), _key: 'w2'}]}], ['rmc', {_type: 'caseStudy', pageType: 'Case Study', title: 'Rc', slug: {current: 'rc'}, sections: [{_type: 'textSection', _key: 'w1', body: [blk('w1p', 'Words to go')]}, {_type: 'mediaRowSection', _key: 'w2', items: pics('w2', 1, 800, 600)}]}]]) {
+    const back = await page.evaluate(([id, doc]) => { const was = window.__route; window.__docs = {...window.__docs, [id]: {_id: id, ...doc}}; window.__route = {docId: id}; window.__rerender(); return was }, [id, doc]); await settle(400)
+    const held = () => page.evaluate((id) => { const d = window.__docs[`drafts.${id}`] ?? window.__docs[id]; return JSON.stringify(d.body ?? d.sections) }, id)
+    await page.locator('[data-page], [data-post]').first().getByText('Words to go').click(); await settle(150); await page.keyboard.type('QQ'); await page.locator('[data-bar-remove]').click(); await settle(300)
+    check(`${doc._type}: Remove while typing removes it at the first press`, !/Words to go|QQ/.test(await held()) && /w2/.test(await held()), (await held()).slice(0, 200))
+    await page.locator('[data-undo]').click(); await settle(200)
+    check(`${doc._type}: and Undo gives it back with what was typed`, /QQ/.test(await held()))
+    await page.evaluate((r) => { window.__route = r; window.__rerender() }, back); await settle(400)
+  }
+}
 const RANK = '0|hzzzzz:'
 const SIZES = [{name: '1440x900', viewport: {width: 1440, height: 900}}, {name: '390x844', viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true}]
 async function mount({name, ...size}, docs, assets = []) {
@@ -971,12 +1232,12 @@ async function mount({name, ...size}, docs, assets = []) {
   await p.addScriptTag({content: bundle})
   await p.waitForSelector('[data-page-entry]')
   const phone = !!size.hasTouch
-  const wait = async (ms = 80) => { await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.waitForTimeout(ms) }
+  const wait = async (ms = 80) => { await p.evaluate(atRest); await p.waitForTimeout(ms) }
   const tap = async (sel) => { const l = p.locator(sel).first(); if (phone) await l.tap(); else await l.click(); await wait() }
   const tx = () => p.evaluate(() => (window.__tx ?? []).length)
   const all = () => p.evaluate(() => JSON.stringify(window.__docs))
   /* to the list: on a phone it opens over the page */
-  const list = async () => { if (phone && (await p.locator('[data-page-list]').count()) === 0) await tap('[data-back]') }
+  const list = async () => { if ((await p.locator('[data-page-list]').count()) === 0) await tap('[data-back]') }
   const plus = async (type) => { await list(); await tap(`[data-page-list] [data-new="${type}"]`); await p.waitForSelector('[data-page]'); await wait(250) }
   const openPage = async (id) => { await list(); await tap(`[data-page-list] [data-page-entry="${id}"]`); await wait(250) }
   const settings = () => p.locator('[data-page-settings]')
@@ -1034,6 +1295,8 @@ for (const size of SIZES) {
   await t.tap('[data-add-zone]'); await t.tap('[data-choose="text"]'); await t.wait(200)
   await p.keyboard.type('First line'); await p.evaluate(() => document.activeElement?.blur()); await t.wait(150)
   check(`${name}: a new post takes words at once: Text, typed in place, no layout written`, await p.evaluate(() => { const d = Object.values(window.__docs).find((x) => x._id.startsWith('drafts.') && x.title === 'Fresh news'); return d?.body.length === 1 && d.body[0].children[0].text === 'First line' && !d.layoutSpec }))
+  await t.tap('[data-post] p[data-key]'); await p.keyboard.press(END); await p.keyboard.type(' goes on'); await p.evaluate(() => document.activeElement?.blur()); await t.wait(150)
+  check(`${name}: its words are typed in again with one click`, await p.evaluate(() => Object.values(window.__docs).find((x) => x._id.startsWith('drafts.') && x.title === 'Fresh news')?.body[0].children[0].text === 'First line goes on'))
   const post = await t.newDraft([study._id, pg._id])
   check(`${name}: a typed post has a date, as Studio's own new post would`, post?._type === 'blogPost' && post.slug.current === 'fresh-news' && !Number.isNaN(Date.parse(post.publishedAt)) && Array.isArray(post.body), JSON.stringify(post))
   await t.ctx.close()
@@ -1078,9 +1341,9 @@ for (const size of SIZES) {
   const {p, name} = t
   const listed = await p.locator('[data-page-list] [data-page-entry]').evaluateAll((els) => els.map((e) => e.dataset.pageEntry))
   check(`${name}: ms-paint is not listed; home, blog, contact, licence and privacy are`, !listed.includes('paint') && ['home', 'blog', 'contact', 'lic', 'priv'].every((id) => listed.includes(id)), listed.join())
-  for (const id of ['home', 'blog', 'contact', 'lic', 'priv']) await t.tap(`[data-page-list] [data-page-entry="${id}"]`)
+  for (const id of ['blog', 'contact', 'lic', 'priv']) await t.tap(`[data-page-list] [data-page-entry="${id}"]`)
   const got = await p.evaluate(() => (window.__intents ?? []).map((i) => `${i[0]} ${i[1].id} ${i[1].type}`).join())
-  check(`${name}: each opens its form in Structure, not the canvas, writing nothing`, got === 'edit home page,edit blog page,edit contact page,edit lic page,edit priv page' && (await p.locator('[data-page]').count()) === 0 && (await t.tx()) === 0, got)
+  check(`${name}: each opens its form in Structure, not the canvas, writing nothing`, got === 'edit blog page,edit contact page,edit lic page,edit priv page' && (await p.locator('[data-page]').count()) === 0 && (await t.tx()) === 0, got)
   await t.openPage('pg1')
   check(`${name}: About still opens on the canvas`, (await p.locator('[data-page]').count()) === 1)
   await t.ctx.close()
@@ -1206,7 +1469,10 @@ for (const size of SIZES) {
     await field('link').fill('rumeaudesign.co/contact'); await field('link').press('Enter'); await t.wait(100)
     check(`${what} an address gets its https://`, (await last(id, f)).link === 'https://rumeaudesign.co/contact' && (await p.locator('[data-field-problem]').count()) === 0, JSON.stringify(await last(id, f)))
     await t.tap('[data-look="outline"]')
-    check(`${what} an outlined button is drawn whole`, await p.evaluate(() => { const e = document.querySelector('[data-button-face]'); const a = e.getBoundingClientRect(), b = (e.closest('[data-cell]') ?? e.closest('[data-item]')).getBoundingClientRect(); return a.bottom <= b.bottom + 0.6 && a.right <= b.right + 0.6 }))
+    { const [a, b] = await p.evaluate(() => { const e = document.querySelector('[data-button-face]'); return [e, e.closest('[data-cell]') ?? e.closest('[data-item]')].map((x) => { const r = x.getBoundingClientRect(); return [r.right, r.bottom] }) })
+    /* Safari's engine on Linux has other letters, wider than the button is reckoned for; on a Mac it is held to it */
+    if (engine === 'webkit' && process.platform === 'linux') console.log(`not tried in webkit on Linux: ${what} an outlined button is drawn whole`)
+    else check(`${what} an outlined button is drawn whole`, a[1] <= b[1] + 0.6 && a[0] <= b[0] + 0.6, `button to ${a}, its box to ${b}`) }
     check(`${what} outlined`, (await last(id, f)).outline === true && (await last(id, f)).label === 'See the work')
     /* left by picking something else while typing: kept */
     await field('label').fill('Still here'); { const c = await p.locator('[data-canvas]').boundingBox(); if (t.phone) await p.touchscreen.tap(c.x + 3, c.y + 200); else await p.mouse.click(c.x + 6, c.y + 300) } await t.wait(150)
@@ -1283,11 +1549,11 @@ for (const size of SIZES) {
   check(`${name}: the work is under its heading`, (await p.locator('[data-work-face]').innerText()).includes('Recent work'))
   if (!t.phone) {
     const sides = await p.evaluate(() => ['about-picture', 'about-words'].map((k) => document.querySelector(`[data-item="${k === 'about-picture' ? 'about-picture-1' : k}"]`).getBoundingClientRect()).map((r) => [Math.round(r.left), Math.round(r.right), Math.round(r.top)]))
-    check(`${name}: the words are beside the picture`, sides[1][0] > sides[0][1] && Math.abs(sides[0][2] - sides[1][2]) <= 1, JSON.stringify(sides))
+    check(`${name}: the words are beside the picture`, sides[1][0] > sides[0][1] && sides[1][2] >= sides[0][2] && sides[1][2] - sides[0][2] < 24 /* down to their line (tops.ts) */, JSON.stringify(sides))
     const tops = () => p.locator('[data-row]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)).join())
     const before = await tops()
     await p.locator('[data-para="heading"]').dblclick(); await t.wait()
-    await p.keyboard.press('Control+A'); await p.keyboard.type('Chris'); await p.keyboard.press('Escape'); await t.wait(200)
+    await p.keyboard.press('ControlOrMeta+A'); await p.keyboard.type('Chris'); await p.keyboard.press('Escape'); await t.wait(200)
     const d = await saved()
     check(`${name}: typing in the heading writes the blocks and takes the words out of their old field, one patch`, (await t.tx()) === 1 && d.sections.find((x) => x._key === 'about-words').heading === 'Chris' && !('body' in d) && !('heroImage' in d) && !!d.layoutSpec, JSON.stringify(Object.keys(d)))
     check(`${name}: the published page is as it was`, await p.evaluate(() => 'body' in window.__docs.pg2 && !window.__docs.pg2.sections))
@@ -1324,20 +1590,31 @@ for (const size of SIZES) {
   await phone.evaluate((b) => { window.__docs.bp1 = {_id: 'bp1', _type: 'blogPost', title: 'Old Post', slug: {current: 'old-post'}, body: b} }, postBody)
   await phone.addScriptTag({content: bundle})
   await phone.waitForSelector('[data-page-entry]')
-  const pframe = () => phone.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  const pframe = () => phone.evaluate(atRest)
   const psettle = async (ms = 60) => { await pframe(); await phone.waitForTimeout(ms); await pframe() }
   const pbox = async (loc) => { const b = await loc.first().boundingBox(); if (!b) throw new Error('no box for ' + loc); return b }
   const ptx = () => phone.evaluate(() => (window.__tx ?? []).length)
   const pdraft = () => phone.evaluate(() => window.__docs['drafts.cs1'] ?? null)
   const psecs = async () => ((await pdraft())?.sections ?? []).map((x) => x._key).join()
-  const cdp = await ctx.newCDPSession(phone)
-  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]})
+  /* a real finger is Chromium's alone here; elsewhere the page is told the same events (it cannot scroll by them) */
+  const cdp = engine === 'chromium' ? await ctx.newCDPSession(phone) : null
+  const told = (type, x, y) => phone.evaluate(([type, x, y]) => {
+    const name = {touchStart: 'pointerdown', touchMove: 'pointermove', touchEnd: 'pointerup'}[type]
+    if (type === 'touchStart') window.__finger = {el: document.elementFromPoint(x, y), x, y}
+    const f = window.__finger
+    if (type !== 'touchEnd') Object.assign(f, {x, y})
+    f.el.dispatchEvent(new PointerEvent(name, {bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: name === 'pointermove' ? -1 : 0, buttons: name === 'pointerup' ? 0 : 1, clientX: f.x, clientY: f.y}))
+  }, [type, x, y])
+  const touch = (type, x, y) => !cdp ? told(type, x, y) : cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]})
+  /* outside Chromium the finger is made of the events the tool hears, and the page itself does not scroll by it */
+  const scrolls = (name, ok, detail) => (engine === 'chromium' ? check(name, ok, detail) : console.log(`not tried in ${engine}: ${name}`))
   const finger = async (from, to, steps = 10, spend = [2, 812]) => {
     await touch('touchStart', from[0], from[1])
     for (let i = 1; i <= steps; i++) await touch('touchMove', from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps)
     await touch('touchEnd')
     /* the first tap after a scripted gesture is taken as stopping a fling, and makes no click: spend it on nothing */
     await phone.waitForTimeout(100)
+    if (!cdp) return
     await phone.touchscreen.tap(...spend)
     await phone.waitForTimeout(100)
   }
@@ -1349,54 +1626,50 @@ for (const size of SIZES) {
   check('phone: the list first, no canvas', (await phone.locator('[data-page]').count()) === 0)
   await phone.locator('[data-page-entry="cs1"]').tap()
   await phone.waitForSelector('[data-page]')
-  check('phone: a tap on a page opens it; Phone is on; nothing written', (await phone.locator('[data-view="phone"][aria-pressed="true"]').count()) === 1 && (await ptx()) === 0)
+  check('phone: a tap on a page opens it, as a phone sees it; nothing written', (await phone.locator('[data-canvas][data-phone="phone"]').count()) === 1 && (await ptx()) === 0)
   check('phone: no old stack, no Move up or Move down', (await phone.locator('[data-phone-stack], [data-move-up], [data-move-down]').count()) === 0)
   check('phone: the page is the site\'s phone page - one column 358 wide', Math.round((await pbox(item('r1', 0))).width) === 358, String((await pbox(item('r1', 0))).width))
   check('phone: a strip scrolls sideways (3 pictures run past the screen)', await phone.locator('[data-strip="r3"]').evaluate((e) => e.scrollWidth > e.clientWidth))
 
-  /* the tools row: one row, buttons at least 44px, the last one not cut off */
-  const toolNames = await phone.locator('[data-tools-row] button').allInnerTexts()
-  check('phone: the tools are Shuffle, Gerstner, Six, Tufte, Free, Undo, Redo, Publish', toolNames.join(',') === 'Shuffle,Gerstner,Six,Tufte,Free,Undo,Redo,Publish', toolNames.join(','))
-  const tallest = await phone.locator('[data-phone-tools] button, [data-phone-top] button').evaluateAll((bs) => Math.min(...bs.filter((b) => b.offsetParent).map((b) => b.getBoundingClientRect().height)))
-  check('phone: every button is at least 44px tall', tallest >= 44, String(tallest))
-  /* whole on screen, and on top: what a thumb would hit in the middle of it is the button itself */
-  const inReach = (sel) => phone.locator(sel).evaluate((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b })
-  const covered = (row) => phone.locator(`${row} button`).evaluateAll((bs) => bs.some((b, i) => i > 0 && b.getBoundingClientRect().left < bs[i - 1].getBoundingClientRect().right))
-  check('phone: Undo is in reach without swiping the tools', await inReach('[data-tools-row] [data-undo]'))
-  await phone.locator('[data-tools-row]').evaluate((e) => { e.scrollLeft = e.scrollWidth })
-  check('phone: swiped to the end, no tool covers another', !(await covered('[data-tools-row]')))
-  const gap = await phone.evaluate(() => { const r = document.querySelector('[data-tools-row]').getBoundingClientRect(); const b = document.querySelector('[data-publish]').getBoundingClientRect(); return r.right - b.right })
-  check('phone: scrolled to the end, the last button ends short of the edge', gap >= 8, String(gap))
-  await phone.locator('[data-tools-row]').evaluate((e) => { e.scrollLeft = 0 })
+  /* the bar at the top is always the same; in Phone view with nothing picked there is no bar at the bottom */
+  const labels = (sel) => phone.locator(sel).evaluateAll((bs) => bs.filter((b) => b.offsetParent).map((b) => b.getAttribute('aria-label') || b.innerText.trim()).join())
+  check('phone: the top bar is Pages, the name, the other view, Undo, Redo, Publish', (await labels('[data-phone-top] button')) === 'Pages,Chateau Seven,Computer,Undo,Redo,Publish', await labels('[data-phone-top] button'))
+  check('phone: nothing picked in Phone view, no bar at the bottom and no deals', !(await phone.locator('[data-phone-tools]').isVisible()) && (await phone.locator('[data-deals], [data-shuffle]').count()) === 0)
+  /* whole on screen, big enough for a finger, on top of everything, and none over another */
+  const reachable = (sel) => phone.locator(sel).evaluateAll((all) => { const bs = all.filter((b) => b.offsetParent); return bs.length > 0 && bs.every((b) => { const r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.left >= 0 && r.right <= document.documentElement.clientWidth && r.top >= 0 && r.bottom <= 844 && r.width >= 44 && r.height >= 44 && (hit === b || b.contains(hit)) }) })
+  check('phone: every button in the top bar is whole, in reach and at least 44px', await reachable('[data-phone-top] button'))
+  await phone.locator('[data-view="computer"]').tap(); await psettle(150)
+  check('phone: in Computer view the tools are Shuffle, Gerstner, Six, Times, Tufte, Free', (await labels('[data-tools-row] button')) === 'Shuffle,Gerstner,Six,Times,Tufte,Free', await labels('[data-tools-row] button'))
+  check('phone: every tool is whole, in reach and at least 44px, with nothing to swipe', (await reachable('[data-tools-row] button')) && (await phone.locator('[data-tools-row]').evaluate((e) => e.scrollWidth <= e.clientWidth)))
+  await phone.locator('[data-view="phone"]').tap(); await psettle(150)
 
-  /* picking: a tap picks, a second tap adds, a tap on a picked one drops it, an empty tap drops all */
+  /* picking: a tap picks one, a tap on another picks that one instead, a tap on a picked one drops it, an empty tap drops it */
   await item('r1', 0).tap(); await psettle(80)
   check('phone: a tap picks', (await picksNow()) === 1)
-  check('phone: the picked piece\'s actions replace the tools', (await phone.locator('[data-picked-actions]').isVisible()) && !(await phone.locator('[data-tools-row]').isVisible()) && (await phone.locator('[data-picked-actions] [data-bar-remove]').count()) === 1)
-  const names = (await phone.locator('[data-picked-actions] button').allInnerTexts()).join(',')
-  check('phone: a picture offers Change image, Edge to edge, Panel None Light Dark, Remove', names === 'Change image,Edge to edge,None,Light,Dark,Remove', names)
-  check('phone: Remove is in reach without swiping the actions', await inReach('[data-picked-actions] [data-bar-remove]'))
-  await phone.locator('[data-picked-actions]').evaluate((e) => { e.scrollLeft = e.scrollWidth })
-  check('phone: swiped to the end, Remove covers no other action', !(await covered('[data-picked-actions]')))
-  await phone.locator('[data-picked-actions]').evaluate((e) => { e.scrollLeft = 0 })
+  const picture = 'Change image,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove'
+  check('phone: a picked picture has its own bar: its image, its width, its panel, Remove', (await labels('[data-picked-actions] button')) === picture && !(await phone.locator('[data-tools-row]').isVisible()), await labels('[data-picked-actions] button'))
+  check('phone: every one is whole, in reach and at least 44px, with nothing to swipe', (await reachable('[data-picked-actions] button')) && (await phone.locator('[data-picked-actions]').evaluate((e) => e.scrollWidth <= e.clientWidth)))
   await item('r1', 1).tap(); await psettle(80)
-  check('phone: a second tap adds it (no shift key)', (await picksNow()) === 2)
-  check('phone: with two picked, the row offers Remove', (await phone.locator('[data-picked-actions] button').allInnerTexts()).join() === 'Remove')
+  check('phone: a tap on another picks that one and no other', (await picksNow()) === 1 && (await item('r1', 1).getAttribute('data-picked')) !== null)
+  check('phone: with all it offers', (await labels('[data-picked-actions] button')) === picture)
   await item('r1', 1).tap(); await psettle(80)
-  check('phone: a tap on a picked piece drops it from the pick', (await picksNow()) === 1)
+  check('phone: a tap on a picked piece lets go of it', (await picksNow()) === 0)
+  await item('r1', 1).tap(); await psettle(80)
   await phone.touchscreen.tap(8, 700); await psettle(80)
-  check('phone: a tap on empty page drops the pick and brings the tools back', (await picksNow()) === 0 && (await phone.locator('[data-tools-row]').isVisible()))
+  check('phone: a tap on empty page drops the pick, and its bar goes', (await picksNow()) === 0 && !(await phone.locator('[data-phone-tools]').isVisible()))
   check('phone: picking wrote nothing', (await ptx()) === 0)
 
   /* an unpicked piece lets the page scroll */
   const t0 = await scrollTop()
   const b0 = await pbox(item('r1', 0))
   await finger([b0.x + 100, b0.y + 300], [b0.x + 100, b0.y + 60])
-  check('phone: a finger on a piece that is not picked scrolls the page', (await scrollTop()) > t0 + 100 && (await ptx()) === 0 && (await picksNow()) === 0, `${t0} -> ${await scrollTop()}`)
+  scrolls('phone: a finger on a piece that is not picked scrolls the page', (await scrollTop()) > t0 + 100 && (await ptx()) === 0 && (await picksNow()) === 0, `${t0} -> ${await scrollTop()}`)
   await toTop()
 
   /* a picked piece drags: one patch, a new order */
   await item('tx', 0).tap(); await psettle(60)
+  if (await phone.locator('[contenteditable="true"]').count()) { await phone.locator('[data-keyboard-down]').tap(); await psettle(80) }
+  check('phone: with the keyboard away the words are still picked', (await picksNow()) === 1 && (await phone.locator('[contenteditable="true"]').count()) === 0)
   const tb = await pbox(item('tx', 0))
   const target = await pbox(phone.locator('[data-row="r1"]'))
   await finger([tb.x + tb.width / 2, tb.y + 12], [tb.x + tb.width / 2, target.y + target.height - 40])
@@ -1414,7 +1687,8 @@ for (const size of SIZES) {
   check('phone: a plus opens the chooser (Image, Text, the other blocks, no Cancel)', (await phone.locator('[data-chooser] [data-choose="image"]').count()) === 1 && (await phone.locator('[data-chooser] [data-choose="text"]').count()) === 1 && (await phone.locator('[data-chooser] [data-choose="mosaic"]').count()) === 1 && !/Cancel/.test(await phone.locator('[data-chooser]').innerText()))
   const chooserBox = await pbox(phone.locator('[data-chooser]'))
   const canvasBox = await pbox(phone.locator('[data-canvas]'))
-  check('phone: the chooser is on the screen, inside the page area', chooserBox.y >= canvasBox.y && chooserBox.y + chooserBox.height <= canvasBox.y + canvasBox.height + 1 && chooserBox.x >= 0 && chooserBox.x + chooserBox.width <= 390, JSON.stringify({chooserBox, canvasBox}))
+  const spotBox = await pbox(phone.locator('[data-plus-open]'))
+  check('phone: it is nine drawings across the bottom of the screen, and the plus shows above it', (await labels('[data-chooser] button')) === 'Image,Text,Video,Button,Embed,Contact form,Mosaic,Gather,Work' && (await phone.locator('[data-chooser] button svg').count()) === 9 && (await reachable('[data-chooser] button')) && chooserBox.width === 390 && chooserBox.y >= canvasBox.y && spotBox.y + spotBox.height <= chooserBox.y, JSON.stringify({chooserBox, canvasBox, spotBox}))
   await phone.locator('[data-choose="image"]').tap(); await psettle(150)
   check('phone: choosing Image places a row, one patch', (await ptx()) === before + 1 && (await psecs()).split(',').length === 6)
   check('phone: and shows the pictures at once', (await phone.locator('[data-pictures]').count()) === 1)
@@ -1426,14 +1700,20 @@ for (const size of SIZES) {
   const countsAfter = await phone.evaluate(() => window.__docs['drafts.cs1'].sections.map((x) => (x.items ?? []).length).join())
   check('phone: Add to the row puts one more in a row with room, one patch', countsAfter !== countsBefore && (await ptx()) === before + 2, `${countsBefore} -> ${countsAfter}`)
 
-  /* typing: two taps on words */
+  /* typing: one tap on words, the cursor where the finger was */
   await toTop()
   const wordsAt = await phone.evaluate(() => { const els = [...document.querySelectorAll('[data-kind="text"][data-item] [data-para][data-plain="true"]')]; const r = els[0].getBoundingClientRect(); return [r.x + 20, r.y + 8] })
-  await phone.touchscreen.tap(wordsAt[0], wordsAt[1]); await phone.waitForTimeout(80)
-  await phone.touchscreen.tap(wordsAt[0], wordsAt[1]); await psettle(150)
-  check('phone: two taps on words type in them', (await phone.locator('[contenteditable="true"]').count()) === 1 && (await phone.evaluate(() => document.activeElement?.isContentEditable === true)))
+  await phone.touchscreen.tap(wordsAt[0] + 60, wordsAt[1]); await psettle(150)
+  check('phone: the cursor is where the finger was', await phone.evaluate(() => { const s = getSelection(); return s.anchorOffset > 0 && s.anchorOffset < s.anchorNode.textContent.length }))
+  check('phone: typing has its buttons, keyboard away and Remove among them, in reach', (await labels('[data-picked-actions] button')) === 'Bold,Italic,Link,Close the keyboard,Remove' && (await reachable('[data-picked-actions] button')), await labels('[data-picked-actions] button'))
+  check('phone: one tap on words types in them', (await phone.locator('[contenteditable="true"]').count()) === 1 && (await phone.evaluate(() => document.activeElement?.isContentEditable === true)))
   const cbox = await pbox(phone.locator('[contenteditable="true"]'))
   check('phone: the line being typed is on the screen', cbox.y >= 56 && cbox.y + cbox.height <= 844, JSON.stringify(cbox))
+  /* the keyboard takes the bottom 336px, as iOS reports it: the bar stands on it, the line is above the bar */
+  await phone.evaluate(() => { Object.defineProperty(window.visualViewport, 'height', {configurable: true, get: () => 508}); window.visualViewport.dispatchEvent(new Event('resize')) }); await psettle(500)
+  { const bar = await pbox(phone.locator('[data-phone-tools]')); const line = await phone.evaluate(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return {y: r.y, height: r.height} })
+    check('phone: with the keyboard up the bar stands on it, and what is typed shows above the bar', Math.abs(bar.y + bar.height - 508) <= 1 && line.y >= 56 && line.y + line.height <= bar.y, JSON.stringify({bar, line})) }
+  await phone.evaluate(() => { delete window.visualViewport.height }); await psettle()
   const t1 = await ptx()
   await phone.keyboard.type(' more'); await phone.evaluate(() => document.activeElement.blur()); await psettle(150)
   check('phone: typing is one patch', (await ptx()) === t1 + 1)
@@ -1463,7 +1743,7 @@ for (const size of SIZES) {
   await phone.evaluate(() => { window.__route = {docId: 'bp1'}; window.__rerender() }); await psettle(500)
   const pt0 = await ptx()
   check('phone: a post is its boxes stacked, as a phone sees them, nothing written', (await phone.locator('[data-phone-post] [data-cell]').count()) >= 4 && (await ptx()) === pt0)
-  await phone.locator('[data-phone-post] [data-cell]').nth(1).tap(); await psettle(100)
+  await phone.locator('[data-phone-post] [data-cell]:has(img)').first().tap(); await psettle(100)
   check('phone: on a post a tap picks and the actions take the row', (await phone.locator('[data-phone-post] [data-pick]').count()) === 1 && (await phone.locator('[data-picked-actions] [data-bar-remove]').count()) === 1)
   await phone.locator('[data-picked-actions] [data-bar-remove]').tap(); await psettle(200)
   check('phone: Remove on a post is one patch', (await ptx()) === pt0 + 1)
@@ -1477,8 +1757,9 @@ for (const size of SIZES) {
   const pic = (n) => phone.locator('[data-phone-post] [data-cell]:has(img)').nth(n)
   const lineUp = async () => phone.evaluate(() => [...document.querySelectorAll('[data-phone-post] [data-cell]')].map((e) => e.querySelector('p[data-key]')?.dataset.key ?? 'pic').join())
   let k0 = await ptx()
+  await phone.locator('[data-view="computer"]').tap(); await psettle(200)
   await phone.locator('[data-shuffle]').tap(); await psettle(400)
-  check('phone: Shuffle on a post turns to Computer, where it shows; one patch', (await phone.locator('[data-canvas]').getAttribute('data-phone')) === 'wide' && (await ptx()) === k0 + 1)
+  check('phone: Shuffle on a post is in Computer view, where it shows; one patch', (await phone.locator('[data-canvas]').getAttribute('data-phone')) === 'wide' && (await ptx()) === k0 + 1)
   /* a box's width, by its side */
   const wide0 = S.parseLayout((await post()).layoutSpec).boxes
   await phone.locator('[data-grid] [data-cell]:has(p)').first().tap({position: {x: 60, y: 20}}); await psettle(120)
@@ -1493,7 +1774,7 @@ for (const size of SIZES) {
   /* an unpicked piece lets the page scroll */
   k0 = await ptx()
   await toTop(); { const b = await pbox(cellOf('b1')); await finger([b.x + 100, 600], [b.x + 100, 300], 10, [3, 400]); await psettle(200) }
-  check('phone: a post scrolls under the finger when nothing is picked', (await scrollTop()) > 50 && (await ptx()) === k0)
+  scrolls('phone: a post scrolls under the finger when nothing is picked', (await scrollTop()) > 50 && (await ptx()) === k0)
   /* a picture up, into the words above it */
   await pic(0).scrollIntoViewIfNeeded(); await pic(0).tap(); await psettle(120)
   const specBefore = (await post()).layoutSpec
@@ -1508,7 +1789,7 @@ for (const size of SIZES) {
   { const l = S.parseLayout((await post()).layoutSpec); const id = (k) => l.boxes.find((b) => b.id === l.pins[k])
     check('phone: the computer layout follows: cut words keep their column, every box its own name, nothing over another', id('h1').id !== id('b1').id && id('b1').id === id('b2').id && id('h1').x === id('b2').x && new Set(l.boxes.map((b) => b.id)).size === l.boxes.length && l.boxes.every((a, i) => l.boxes.every((b, j) => j <= i || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)) && boxesBefore.latticeId === l.latticeId, JSON.stringify(l.boxes)) }
   check('phone: and Phone shows the new order', (await lineUp()) === 'h1,pic,b1,pic,b3,pic,b4', await lineUp())
-  check('phone: the pick is dropped, so Undo is there', await phone.locator('[data-undo]').isVisible())
+  check('phone: Undo is there', await phone.locator('[data-undo]').isVisible())
   await phone.locator('[data-undo]').tap(); await psettle(250)
   check('phone: Undo puts the order and the layout back', (await order()) === 'h1,b1,ia,b2,ib,b3,ic,b4' && (await post()).layoutSpec === specBefore)
   /* back on its own place: nothing */
@@ -1526,12 +1807,12 @@ for (const size of SIZES) {
     check('phone: Image goes where the plus was, the pictures show; one patch', b.length === 9 && b[at + 1]._type === 'mediaRowSection' && b[at + 2]._key === 'b2' && (await phone.locator('[data-pictures]').count()) === 1 && (await ptx()) === k0 + 1, await order()) }
   await phone.locator('[data-pictures-close]').tap(); await psettle(150)
   await gaps.nth(1).tap(); await psettle(120); await phone.locator('[data-choose="text"]').tap(); await psettle(400)
-  check('phone: Text goes where the plus was, with the cursor in it', (await phone.locator('[data-phone-post] p[data-typing]').count()) === 1)
+  check('phone: Text goes where the plus was, with the cursor in it', (await phone.locator('[data-phone-post] [data-typing]').count()) === 1)
   await phone.keyboard.type('Between two pictures'); await phone.evaluate(() => document.activeElement.blur()); await psettle(300)
   { const b = (await post()).body; const at = b.findIndex((x) => x._key === 'ia'); check('phone: what is typed is in the post, in its place', b[at + 1].children?.[0].text === 'Between two pictures' && b[at + 2]._type === 'mediaRowSection' && (await phone.locator(`p[data-key="${b[at + 1]._key}"]`).innerText()) === 'Between two pictures', await order()) }
   /* next to words: the new paragraph shows while it is typed in, and goes with those words */
   await gaps.first().scrollIntoViewIfNeeded(); await gaps.first().tap(); await psettle(120); await phone.locator('[data-choose="text"]').tap(); await psettle(400)
-  check('phone: a new paragraph beside words shows with them', (await phone.locator('[data-cell]:has(p[data-key="b1"]) p[data-typing]').count()) === 1)
+  check('phone: a new paragraph beside words shows with them', (await phone.locator('[data-cell]:has([data-para="b1"]) [data-typing]').count()) === 1)
   await phone.keyboard.type('After the words'); await phone.evaluate(() => document.activeElement.blur()); await psettle(300)
   check('phone: and stays there', /^h1,b1,[^,]+,ia/.test(await order()) && (await phone.locator('[data-cell]:has(p[data-key="b1"]) p').last().innerText()) === 'After the words', JSON.stringify([await order(), await phone.locator('[data-cell]:has(p[data-key="b1"]) p').allInnerTexts(), (await post()).body[2].children]))
   /* a post never shuffled keeps having no layout */
@@ -1540,6 +1821,39 @@ for (const size of SIZES) {
   { const b = await pbox(pic(0)); await finger([b.x + 80, b.y + 60], [b.x + 80, b.y + b.height + 300], 10, [3, 400]); await psettle(250) }
   { const d = await phone.evaluate(() => window.__docs['drafts.bp4']); check('phone: dragged on a post with no layout, only the order changes', !!d && !d.layoutSpec && d.body.map((b) => b._key).join() !== 'h1,b1,ia,b2,ib,b3,ic,b4' && d.body.length === 8, d && d.body.map((b) => b._key).join()) }
   }
+  /* Home on a phone */
+  await phone.evaluate(() => {
+    const cs = (id, title) => ({_id: id, _type: 'caseStudy', pageType: 'Case Study', title, slug: {current: id}, mainImage: {_type: 'image', asset: {_type: 'reference', _ref: `image-${id}-800x600-jpg`}}})
+    window.__docs = {hm: {_id: 'hm', _type: 'page', title: 'Home', slug: {current: 'home'}, sections: []}, set: {_id: 'set', _type: 'siteSettings', tagline: 'The headline', bioText: 'The bio', finalCtaHeading: 'The end:'}, chat: cs('chat', 'Chateau Seven'), mug: cs('mug', 'Hug a Mug')}
+    window.__route = {docId: 'hm'}; window.__rerender()
+  }); await psettle(500)
+  const home = () => phone.evaluate(() => window.__docs['drafts.hm']?.sections)
+  const headline = phone.locator('[data-home-face="homeTopSection"] [data-line="heading"]')
+  const ends = async () => { await phone.keyboard.press('Enter'); await psettle(150) }
+  await headline.tap(); await psettle(120); await phone.keyboard.press('ControlOrMeta+a'); await phone.keyboard.press('Backspace')
+  check('phone: an emptied headline still has its width', (await headline.boundingBox()).width > 150)
+  await ends(); await headline.tap(); await psettle(120)
+  if (engine === 'webkit' && !(await phone.evaluate(() => document.activeElement?.isContentEditable))) { console.log('note: in webkit a second tap was needed, so soon after the last'); await psettle(500); await headline.tap(); await psettle(120) }
+  const under = await headline.evaluate((e) => { const r = e.getBoundingClientRect(), h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return `${[r.x, r.y, r.width, r.height].map(Math.round)} under it ${h?.outerHTML.slice(0, 90)}` })
+  const focused = await phone.evaluate(() => document.activeElement?.tagName + (document.activeElement?.isContentEditable ? ' typed in' : '')); await phone.keyboard.type('Typed again'); await ends()
+  check('phone: an emptied headline can be typed again', (await home())?.[0].heading === 'Typed again', JSON.stringify([(await home())?.[0].heading, await headline.innerText(), focused, under]))
+  await phone.evaluate(() => { window.__fail = true }); await headline.tap(); await psettle(120); await phone.keyboard.press(END); await phone.keyboard.type(' x'); await ends()
+  check('phone: a change that is not saved is said', (await phone.locator('[data-not-saved]').count()) === 1)
+  await phone.evaluate(() => { window.__fail = false }); await phone.waitForTimeout(3300)
+  check('phone: and is written when it can be', (await home())[0].heading === 'Typed again x' && (await phone.locator('[data-not-saved]').count()) === 0)
+  const row = phone.locator('[data-home-face="homeRowSection"]'); await row.scrollIntoViewIfNeeded(); await row.tap(); await psettle(300); await phone.locator('[data-project="mug"]').tap(); await psettle(100)
+  check('phone: the row is chosen by pictures', (await home())[1].projects[0]._ref === 'mug')
+  await phone.evaluate(() => { const s = document.querySelector('[data-canvas]'); s.scrollTop += document.querySelector('[data-home-face="homeWorkSection"]').getBoundingClientRect().top - 60 }); await psettle(100); await phone.touchscreen.tap(200, 300); await psettle(500)
+  check('phone: what the field begins with is chosen on the screen, not under it', await phone.locator('[data-project-picks]').evaluate((e) => e.getBoundingClientRect().bottom <= document.querySelector('[data-canvas]').getBoundingClientRect().bottom + 1))
+  /* the projects open under the finger: the tap that opens them does not choose one */
+  { const kept = JSON.stringify(await home()); let opened = 0
+    for (const y of [420, 500, 580, 640]) {
+      await phone.evaluate(() => { window.__route = {}; window.__rerender() }); await psettle(100)
+      await phone.evaluate(() => { window.__route = {docId: 'hm'}; window.__rerender() }); await psettle(400)
+      await phone.evaluate((y) => { const s = document.querySelector('[data-canvas]'); s.scrollTop += document.querySelector('[data-home-face="homeRowSection"]').getBoundingClientRect().top - y + 40 }, y); await psettle(80)
+      await phone.touchscreen.tap(120, y); await psettle(300); opened += await phone.locator('[data-project-picks]').count()
+    }
+    check('phone: the tap that opens the projects does not choose one', opened > 0 && JSON.stringify(await home()) === kept, String(opened)) }
   await ctx.close()
 }
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))

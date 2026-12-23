@@ -72,7 +72,7 @@ export function WordsPanel({env, roomId, onChanged, noStages}: {env: Env; roomId
   }, [api, roomId, onFail])
   useEffect(() => void load(), [load])
 
-  if (!room) return <Text size={1} muted>Loading…</Text>
+  if (!room) return <Text size={1} muted>Loading</Text>
 
   const status = room.status === 'closed' ? 'closed' : 'active'
   const roomOrder = parseBlocks(room.order_json) ?? defaultOrder(status)

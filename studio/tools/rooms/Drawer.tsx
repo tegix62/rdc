@@ -158,8 +158,8 @@ export function Said({env, full, updateId, reload}: {env: Env; full: RoomFull; u
       {list.length === 0 && <Text size={1} muted>Nothing logged yet.</Text>}
       <Stack gap={2}>
         {list.map((n) => (
-          <Flex key={n.id} gap={2} style={{borderTop: '1px solid #e5e5e5', paddingTop: 6}}>
-            <Text size={0} muted style={{width: 110, flex: 'none'}}>{SOURCE_NAME[n.source] ?? n.source} · {day(n.created_at)}{n.kind === 'decision' ? ' · decision' : ''}</Text>
+          <Flex key={n.id} gap={2} style={{paddingTop: 6}}>
+            <Text size={0} muted style={{width: 110, flex: 'none'}}>{SOURCE_NAME[n.source] ?? n.source}, {day(n.created_at)}{n.kind === 'decision' ? ', decision' : ''}</Text>
             <Text size={1} style={{whiteSpace: 'pre-line'}}>{n.body}</Text>
           </Flex>
         ))}
@@ -180,7 +180,7 @@ function Referrals({env, roomId}: {env: Env; roomId: number}) {
   return (
     <Stack gap={2}>
       <Text size={1} weight="semibold">Referrals and private notes</Text>
-      {refs.map((r) => <Text key={'r' + r.id} size={1}>Referral: <b>{r.name}</b> · {r.contact} · {day(r.created_at)}</Text>)}
+      {refs.map((r) => <Text key={'r' + r.id} size={1}>Referral: <b>{r.name}</b>, {r.contact}, {day(r.created_at)}</Text>)}
       {fb.map((f) => <Text key={'f' + f.id} size={1} style={{whiteSpace: 'pre-line'}}>Private note ({day(f.created_at)}): {f.body}</Text>)}
     </Stack>
   )

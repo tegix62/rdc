@@ -111,7 +111,7 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
     }
   }
 
-  if (!full) return <Box padding={4}><Text size={1} muted>Loading…</Text></Box>
+  if (!full) return <Box padding={4}><Text size={1} muted>Loading</Text></Box>
   const {room} = full
   const sorted = [...ups].sort((a, b) => a.number - b.number)
 

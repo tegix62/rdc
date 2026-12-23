@@ -38,8 +38,8 @@ export function Thumb({env, path, label}: {env: Env; path: string; label: string
     env.blob(path).then((u) => live && setSrc(u), () => {})
     return () => { live = false }
   }, [env, path, near])
-  return src ? <img src={src} alt={label} draggable={false} style={{width: '100%', aspectRatio: '1', objectFit: 'cover', display: 'block', background: '#eee'}} />
-    : <div ref={box} style={{width: '100%', aspectRatio: '1', background: '#eee'}} />
+  return src ? <img src={src} alt={label} draggable={false} style={{width: '100%', aspectRatio: '1', objectFit: 'cover', display: 'block', background: '#f4f4f4'}} />
+    : <div ref={box} style={{width: '100%', aspectRatio: '1', background: '#f4f4f4'}} />
 }
 
 /** A dashed zone that takes dropped or chosen files and sends them up in order. */
@@ -222,7 +222,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
               </div>
             ))}
           </div>
-          <Text size={0} muted>{sent ? 'Sent: the client has seen these numbers, so their order stays.' : selecting ? 'Tap sketches to select them.' : 'Drag to change the order; the numbers follow.'}</Text>
+          <Text size={0} muted>{sent ? 'Sent: the client has seen these numbers, so their order stays.' : selecting ? 'Tap sketches to select them.' : narrow ? 'To change the order, select sketches and move them. The numbers follow.' : 'Drag to change the order; the numbers follow.'}</Text>
         </>
       )}
     </Stack>

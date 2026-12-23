@@ -242,7 +242,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   const pages = useMemo(() => (ctx && upd ? composeRoom(ctx.room, ctx.updates, fmt).filter((p) => p.update === upd.number) : []), [ctx, upd, fmt])
   const me = ctx?.updates.find((u) => u.number === upd?.number) ?? null
 
-  if (!full || !upd || !d || !view || !ctx || !me) return <Box padding={4}><Text size={1} muted>Loading…</Text></Box>
+  if (!full || !upd || !d || !view || !ctx || !me) return <Box padding={4}><Text size={1} muted>Loading</Text></Box>
 
   const blocks = d.blocks
   const setBlocks = (next: BlockSpec[]) => commit({blocks: next})
@@ -343,7 +343,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         return (
           <Stack gap={2}>
             <DropZone env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} kind="file" disclaimer="" attr={{'data-files-drop': ''}}
-              idle="Drop final files here, or click to choose. The client downloads them as they are." before={published ? liveOk : undefined} onDone={reload} />
+              button="Add final files" idle="Drop final files here, or click to choose. The client downloads them as they are." before={published ? liveOk : undefined} onDone={reload} />
             {files.map((f) => (
               <Flex key={f.id} gap={2} align="center">
                 <Box flex={1}><Text size={1}>{f.caption || `File ${f.number}`}</Text></Box>
@@ -548,7 +548,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             {onBack && <RButton small variant="quiet" onClick={onBack}>Back to room</RButton>}
             <Text size={2} weight="semibold">Update {upd.number}</Text>
             <Box flex={1} />
-            {busy && <Text size={1} muted>{busy}…</Text>}
+            {busy && <Text size={1} muted>{busy}</Text>}
           </Flex>
 
           <Section title="Stage">
@@ -574,10 +574,10 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           </Section>
 
           <details data-setups style={{borderTop: '1px solid #1a1a1a', paddingTop: 10}}>
-            <summary data-plain style={{cursor: 'pointer', listStyle: 'none'}}><Text as="span" size={1} style={{display: 'inline'}}><b style={{fontWeight: 600}}>Setups</b> <span style={{color: '#666'}}>start over, or keep this order for later</span></Text></summary>
+            <summary data-plain style={{cursor: 'pointer', listStyle: 'none'}}><Text as="span" size={1} style={{display: 'inline'}}><b style={{fontWeight: 600}}>Setups</b> <span>start over, or keep this order for later</span></Text></summary>
             <Flex gap={2} wrap="wrap" align="center" marginTop={3}>
               <Select fontSize={1} padding={2} aria-label="Start from" value="" onChange={(e) => e.currentTarget.value && startFrom(e.currentTarget.value)} style={{maxWidth: 240}}>
-                <option value="">Start over from…</option>
+                <option value="">Start over from</option>
                 <option value="room">The room’s usual order</option>
                 {setups.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </Select>

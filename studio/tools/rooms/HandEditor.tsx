@@ -35,7 +35,7 @@ export function HandEditor({hand, blocks, onChange, ask}: {hand: HandPage; block
   for (const b of blocks.filter((x) => HAND_TYPES.includes(x.type))) {
     if (!onPage.has(b.id)) items.push({text: blockLabel(b), onClick: () => onChange(pullBlock(hand, blocks, b.id))})
     if (PARTED.includes(b.type)) {
-      items.push({text: `${blockLabel(b)}, a part…`, onClick: async () => {
+      items.push({text: `${blockLabel(b)}, a part`, onClick: async () => {
         const r = await ask(`Which ${b.type === 'set' ? 'sketches' : 'paragraphs'}? Count from 1, like 3 or 2-4.`)
         const part = r ? parsePart(r) : null
         if (part) onChange(pullBlock(hand, blocks, b.id, part))

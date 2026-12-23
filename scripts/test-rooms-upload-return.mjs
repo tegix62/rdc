@@ -113,7 +113,7 @@ await page.getByRole('button', {name: 'Cancel'}).click()
   await page.locator('[data-upload-later]').click()
   await page.waitForSelector('[data-upload-return]')
   await page.locator('[data-upload-return-discard]').click()
-  await page.getByRole('button', {name: 'Discard', exact: true}).first().click() // the confirm dialog's button comes first
+  await page.getByRole('dialog').getByRole('button', {name: 'Discard', exact: true}).first().click()
   await page.waitForTimeout(500)
   check('Discard removes the waiting batch from the device and the banner goes', (await page.locator('[data-upload-return]').count()) === 0)
 }

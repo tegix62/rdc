@@ -24,6 +24,7 @@ import {BAR_H, useNarrow} from './rooms/narrow'
 import {PasteScope} from './rooms/PasteScope'
 import {Icon} from './icons'
 import {RButton, R_CSS} from './rooms/ui/RButton'
+import {Dialog} from './rooms/ui/Dialog'
 import {buttonStyle} from './rooms/ui/states'
 import {FONT} from './look'
 import {NewRoomForm} from './rooms/NewRoomForm'
@@ -149,9 +150,7 @@ function AskHost() {
     setReq(null)
   }
   return (
-    <div style={{position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,.35)', display: 'grid', placeItems: 'center', padding: 16}}
-      onClick={(e) => e.target === e.currentTarget && close(null)} onKeyDown={(e) => e.key === 'Escape' && close(null)}>
-      <Card padding={3} border shadow={2} style={{width: req.kind === 'file' ? 'min(900px, 100%)' : 'min(460px, 100%)'}}>
+    <Dialog label={req.title} width={req.kind === 'file' ? 900 : 460} onClose={() => close(null)}>
         <Stack gap={3}>
           <Text size={1} weight="medium">{req.title}</Text>
           {req.kind === 'ask' && (
@@ -185,8 +184,7 @@ function AskHost() {
             </>
           )}
         </Stack>
-      </Card>
-    </div>
+    </Dialog>
   )
 }
 
@@ -376,7 +374,7 @@ function SettingsPanel({onFail}: {onFail: (e: unknown) => void}) {
         <StoragePanel onFail={onFail} />
         <Text size={1} muted>Watermark: a stand-in (your company name, tiled faintly) until you send your mark.</Text>
         <Stack gap={3}>
-          <Text size={1} weight="medium">Job templates · one phase per line</Text>
+          <Text size={1} weight="medium">Job templates, one phase per line</Text>
           {templates.map((t) => (
             <Field key={t.name} label={t.name} multiline value={phasesOf(t).join('\n')}
               onSave={(v) => api('/templates', {method: 'POST', json: {name: t.name, phases: v.split('\n').map((x) => x.trim()).filter(Boolean)}}).then((ts) => { setTemplates(ts); setSaved(`${t.name} saved. New rooms use it; existing rooms keep their phases.`) }).catch(onFail)} />

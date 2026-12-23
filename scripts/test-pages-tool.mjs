@@ -1833,7 +1833,8 @@ for (const size of SIZES) {
   await headline.tap(); await psettle(120); await phone.keyboard.press('ControlOrMeta+a'); await phone.keyboard.press('Backspace')
   check('phone: an emptied headline still has its width', (await headline.boundingBox()).width > 150)
   await phone.evaluate(() => { window.__l = []; for (const k of ['pointerdown', 'pointerup', 'pointercancel', 'touchend', 'click', 'focusin', 'focusout', 'scroll']) window.addEventListener(k, (e) => window.__l.push(k + ':' + (e.target?.dataset?.line ?? e.target?.tagName ?? 'page') + (e.target?.isContentEditable ? '*' : '')), true) })
-  await ends(); await headline.tap(); await psettle(120)
+  await ends(); const emptied = (await headline.boundingBox()).height; await headline.tap(); await psettle(120)
+  check('phone: an emptied headline keeps its height under the finger', (await headline.boundingBox()).height >= emptied - 1, `${emptied} ${(await headline.boundingBox()).height}`)
   if (engine === 'webkit' && !(await phone.evaluate(() => document.activeElement?.isContentEditable))) { console.log('note: in webkit a second tap was needed, so soon after the last'); await psettle(500); await headline.tap(); await psettle(120) }
   const under = await headline.evaluate((e) => { const r = e.getBoundingClientRect(), h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return `${[r.x, r.y, r.width, r.height].map(Math.round)} under it ${h?.outerHTML.slice(0, 90)}` })
   const focused = await phone.evaluate(() => document.activeElement?.tagName + (document.activeElement?.isContentEditable ? ' typed in' : '')); await phone.keyboard.type('Typed again'); await ends()

@@ -25,6 +25,10 @@ Read `docs/superpowers/specs/2026-12-18-one-layout-across-the-site-design.md` be
 
 - Layout work that is not about fitting a screen goes in the shared layout code (`src/lib/layout`), never only in a
   Rooms or post folder. Shared features are switched on for pages or rooms only when Chris asks.
+- One set of parts (Chris): pages, case studies, blog posts and Rooms share one direction. Before building or improving a
+  button, icon, colour, or a way to pick, drag or type, look for the shared one and improve that, so every place gets it. Never make a
+  second version in one tool. If a place cannot use the shared one yet, say so to Chris and add it to the table under "One set of
+  parts" in the spec.
 - Before committing layout work run the goldens (`node scripts/test-goldens.mjs`); both room and layout cases must
   stay identical.
 - Use Chris's words, not new names. Pictures and text (code: `sections[]`, `mediaRowSection`); the layout; the

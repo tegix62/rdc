@@ -37,13 +37,37 @@ code comments use his:
     the older one. Phones share it in Computer view.
   - **Words are typed on the page** (Chris: crucial; `TypeWords.tsx`, `src/lib/builder/words.ts`). One click puts the cursor
     there; all the paragraphs of a text are one place to type, with Enter, plain paste, bold and italic; links are kept, and made in the
-    form. The page below moves down as it grows. One Undo a sitting. While typing, a text moves from just outside its box. Pages only
-    so far: posts still type one plain paragraph at a time.
+    form. The page below moves down as it grows. One Undo a sitting. While typing, a text moves from just outside its box. The same
+    on blog posts (23 Dec), with their headings and lists: Enter after a heading begins a plain paragraph, Enter on an empty line ends a list.
   - **Room**: the client room's own columns.
   In code these are "lattices"; never say lattice to Chris.
 - **Shuffle, Try another, Keep, Arrange by hand**: as in Rooms.
 - **Mosaic block**: the Lands look from the portfolio's All view, filling one screen, a block of its own.
 - **Edge to edge**: full bleed.
+
+## One set of parts (Chris, 23 Dec)
+
+Chris: one piece of the site gets developed, the others that should work the same fall behind, then one of them is
+developed and gets better than the first. He wants pages, case studies, blog posts and Rooms to share one direction: the same
+buttons, icons and feel, each keeping the functions only it has. So:
+
+- **What each kind of page has of its own** is how its content is saved, what its pieces are, and functions no other has
+  (a room's sending, signing, watermarks and screens). Everything else is one part that all of them use.
+- **A better version replaces the shared part**, so every place gets it at once. A second version beside it is the failure.
+- **How saved content looks never changes for this.** Nothing is converted.
+
+Where it stands:
+
+| | Pages, case studies | Blog posts | Rooms |
+|---|---|---|---|
+| Typing on the page, the box round words, Bold, Italic, Link | `TypeWords.tsx`, `words.ts` | the same | its own panels |
+| Picking and dragging | Steps (`feel.ts`, `PageCanvas.tsx`) | its own, older | its own (`Preview.tsx`) |
+| Buttons | `PhoneChrome.tsx` | the same | its own (`rooms/ui`), and Sanity's in places |
+| Icons | `pages/icons.tsx` | the same | its own (`rooms/ui/Icon.tsx`) |
+| Colours and type | written out in each file | the same | `rooms/ui/tokens.ts` |
+
+Order: words on posts (done); picking and dragging on posts; then one set of buttons, icons and colours for Pages and Rooms;
+then what is alike in how a room is edited. Each Rooms step is Chris's to approve first, with a picture of before and after.
 
 ## Why
 

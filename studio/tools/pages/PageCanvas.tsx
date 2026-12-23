@@ -22,7 +22,7 @@ import {LATTICES} from '../../../src/lib/layout/lattices'
 import type {Layout} from '../../../src/lib/layout/types'
 import {boxOf} from '../../../src/lib/builder/shuffle'
 import {FEEL_CSS, give, lean, onLine, ruled, step} from './feel'
-import {TypeWords, mark} from './TypeWords'
+import {TypeWords, WordTools, caretLine, drawnRuns} from './TypeWords'
 import {canType, runsOf} from '../../../src/lib/builder/words'
 import type {Hold, Spot} from './feel'
 import type {Run} from '../../../src/lib/builder/words'
@@ -82,7 +82,6 @@ const hasEdit = (type: string) => !hasFields(type) && type !== 'contactFormSecti
 const HEAD_FONT = '700 28px/48px "Inter Tight", sans-serif'
 
 type Para = {key: string; text: string; plain: boolean; runs?: Run[]}
-const drawn = (p: Para): ReactNode => (p.runs ?? []).some((r) => r.marks.length) ? p.runs!.map((r, i) => <span key={i} style={{fontWeight: r.marks.includes('strong') ? 700 : undefined, fontStyle: r.marks.includes('em') ? 'italic' : undefined, textDecoration: r.marks.some((m) => m !== 'strong' && m !== 'em') ? 'underline' : undefined}}>{r.text}</span>) : p.text
 const paragraphs = (body: any): Para[] =>
   (Array.isArray(body) ? body : []).map((b: any, i: number) => {
     const kids: any[] = Array.isArray(b?.children) ? b.children : []
@@ -505,7 +504,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
                 ref={on ? (el) => { if (el && document.activeElement !== el) { el.focus(); caretToTap(el) } } : undefined}
                 onBlur={on ? (e) => { const text = (e.currentTarget.textContent ?? ''); setEditing(null); if (text !== p.text) api?.onType(r.key, r.kind === 'text' ? null : it.key, p.key, text) } : undefined}
                 onKeyDown={on ? (e) => { if (e.key === 'Escape') (e.currentTarget as HTMLElement).blur() } : undefined}
-                style={{margin: 0, marginTop: i > 0 && all[i - 1].key !== HEADING ? (phoneView ? PARA_GAP_PHONE : PARA_GAP) : 0, minHeight: 24, ...(p.key === HEADING ? {font: HEAD_FONT, color: NAVY} : {}), outline: 'none', cursor: on ? 'text' : undefined, whiteSpace: 'pre-wrap'}}>{on ? p.text : drawn(p)}</p>
+                style={{margin: 0, marginTop: i > 0 && all[i - 1].key !== HEADING ? (phoneView ? PARA_GAP_PHONE : PARA_GAP) : 0, minHeight: 24, ...(p.key === HEADING ? {font: HEAD_FONT, color: NAVY} : {}), outline: 'none', cursor: on ? 'text' : undefined, whiteSpace: 'pre-wrap'}}>{on ? p.text : p.runs ? drawnRuns(p.runs) : p.text}</p>
             )
           })}
           {typesBody && <TypeWords key={`${r.key}:${it.key}`} body={body} at={editing!.para} gap={phoneView ? PARA_GAP_PHONE : PARA_GAP} onType={(next) => setTypedBody({rowKey: r.key, itemKey: r.kind === 'text' ? null : it.key, body: next})} onStop={() => { setTypedBody(null); setEditing(null) }} onDone={(next) => api!.onWords(r.key, r.kind === 'text' ? null : it.key, next)} />}
@@ -607,20 +606,13 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
         </>
       ) : pickedRow.kind === 'block' && hasEdit(pickedRow.type) ? <IconButton icon="edit" label="Edit" onPress={() => api!.onEditBlock(pickedRow.key)} data-bar-edit="" /> : null}
       {words && !editing && <IconButton icon="edit" label="Edit" onPress={() => { const key = pickedRow.kind === 'text' ? null : pickedItem.key; const body = key ? itemOf(secOf(pickedRow.key), key)?.body : secOf(pickedRow.key)?.body; if (canType(body)) setEditing({rowKey: pickedRow.key, itemKey: pickedItem.key, para: String(body[body.length - 1]._key ?? body.length - 1)}); else api!.onEditWords(pickedRow.key, key, null) }} data-bar-edit="" />}
-      {words && editing && editing.para !== HEADING && (
-        /* pressed without taking the cursor out of the words; a link is made in the form, at the paragraph */
-        <span style={{display: 'flex'}} onMouseDown={(e) => e.preventDefault()}>
-          <IconButton icon="bold" label="Bold" onPress={() => mark('bold')} data-bold="" />
-          <IconButton icon="italic" label="Italic" onPress={() => mark('italic')} data-italic="" />
-          <IconButton icon="link" label="Link" onPress={() => { const n = window.getSelection()?.anchorNode; const p = (n?.nodeType === 1 ? n as HTMLElement : n?.parentElement)?.closest<HTMLElement>('[data-para]')?.dataset.para ?? null; (document.activeElement as HTMLElement | null)?.blur?.(); api!.onEditWords(pickedRow.key, pickedRow.kind === 'text' ? null : pickedItem.key, p) }} data-link-form="" />
-        </span>
-      )}
+      {words && editing && editing.para !== HEADING && <WordTools onLink={(p) => api!.onEditWords(pickedRow.key, pickedRow.kind === 'text' ? null : pickedItem.key, p)} />}
       {editing && onPhone && !beside && <KeyboardDown />}
       <RemoveButton onPress={() => { setEditing(null); api!.onRemove(pickedRow.key, pickedRow.kind === 'pictures' ? pickedItem.key : null); setPicked(null) }} />
     </>
   ) : null
   /* the keyboard must not cover the line being typed: scroll it into the part of the screen the keyboard leaves */
-  const kbPad = useKeepTyping(onPhone && !beside && (!!editing || typingField), scroller, () => pageEl.current?.querySelector<HTMLElement>('[contenteditable]') ?? scroller.current?.querySelector<HTMLElement>('[data-block-fields] :focus') ?? null, [editing?.rowKey, editing?.itemKey, editing?.para])
+  const kbPad = useKeepTyping(onPhone && !beside && (!!editing || typingField), scroller, () => caretLine() ?? pageEl.current?.querySelector<HTMLElement>('[contenteditable]') ?? scroller.current?.querySelector<HTMLElement>('[data-block-fields] :focus') ?? null, [editing?.rowKey, editing?.itemKey, editing?.para])
 
   return (
     <>

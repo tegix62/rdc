@@ -71,10 +71,11 @@ export const FEEL_CSS = `
 [data-item][data-words][data-picked]::after,[data-item][data-typed]::after,[data-grab][data-words]:active::after{${FILL('#dfe7fa')}}
 [data-grab][data-words]:active::after{box-shadow:5px 6px 0 ${NAVY}}
 [data-item][data-words][data-picked]>:first-child,[data-item][data-typed]>*,[data-grab][data-words]:active>:first-child{background-color:transparent!important}
+[data-cell][data-words][data-selected]{background:#dfe7fa!important}
 [data-pick="words"]{border-left-width:0!important;border-right-width:0!important}
 [data-moving] [data-item][data-words] [data-words-lines]{${LINES('#c3cde8')}}
 [data-item][data-words][data-picked] [data-words-lines],[data-item][data-words][data-grab]:active [data-words-lines]{${LINES('#8fa5e6')}}
-@media(hover:hover){[data-hover] [data-item]:not([data-words]):hover,[data-hover] [data-cell]:not([data-words]):hover{outline:var(--px,1px) solid #8fa5e6}[data-hover] [data-item][data-words]:not(:active):not([data-picked]):hover::after{${FILL('#eef2fc')}}[data-hover] [data-item][data-words]:hover>:first-child{background-color:transparent!important}[data-hover] [data-item][data-words]:hover [data-words-lines]{${LINES('#8fa5e6')}}[data-hover] [data-cell][data-words]:hover{box-shadow:0 -1px 0 #8fa5e6,0 1px 0 #8fa5e6}}
+@media(hover:hover){[data-hover] [data-item]:not([data-words]):hover,[data-hover] [data-cell]:not([data-words]):hover{outline:var(--px,1px) solid #8fa5e6}[data-hover] [data-item][data-words]:not(:active):not([data-picked]):hover::after{${FILL('#eef2fc')}}[data-hover] [data-item][data-words]:hover>:first-child{background-color:transparent!important}[data-hover] [data-item][data-words]:hover [data-words-lines]{${LINES('#8fa5e6')}}[data-hover] [data-cell][data-words]:not([data-selected]):hover{background:#eef2fc!important}}
 [data-still] [data-item],[data-still] [data-row]{transition:none}
 @media(prefers-reduced-motion:reduce){[data-item],[data-row]{transition:none}}
 `

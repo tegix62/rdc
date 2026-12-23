@@ -1,10 +1,11 @@
 /*
   PAGES: words typed where they stand. All the paragraphs of a text are one place to type in: Enter makes a paragraph,
   what is pasted comes in as plain words, bold, italic and links stay (Cmd or Ctrl B and I, or the buttons). While it is
-  typed in the browser owns what is inside, so React draws it once; what was typed is read back when the typing stops.
+  typed in the browser owns what is inside, so React is given the same words every time and leaves them alone; what was typed is read back when the typing stops.
 */
-import {memo, useLayoutEffect, useRef} from 'react'
-import type {ClipboardEvent, CSSProperties, KeyboardEvent} from 'react'
+import {useLayoutEffect, useRef} from 'react'
+import type {ClipboardEvent, CSSProperties, FormEvent, KeyboardEvent, ReactNode} from 'react'
+import {IconButton} from './PhoneChrome'
 import {fromTyped, toHtml} from '../../../src/lib/builder/words'
 import type {Run, Typed} from '../../../src/lib/builder/words'
 import {caretToTap} from './caret'
@@ -21,7 +22,7 @@ export function readTyped(root: HTMLElement): Typed[] {
     if (n.nodeType !== 1) return
     const el = n as HTMLElement
     if (BLOCK.has(el.tagName)) {
-      open = {key: el.dataset.para ?? null, runs: []}
+      open = {key: el.dataset.para ?? null, runs: [], head: 'h' in el.dataset, list: 'list' in el.dataset}
       out.push(open)
       el.childNodes.forEach((c) => walk(c, []))
       open = null
@@ -39,11 +40,27 @@ export function readTyped(root: HTMLElement): Typed[] {
 let made = 0
 const newKey = () => `w${Date.now().toString(36)}${(made++).toString(36)}`
 
-/** Bold or italic for what is selected, from a button: pressed with the mouse down, so the words keep the cursor. */
-export const mark = (kind: 'bold' | 'italic') => document.execCommand(kind)
+/** A paragraph's words as they look, when it is not being typed in. */
+export const drawnRuns = (runs: Run[]): ReactNode => runs.map((r, i) => (r.marks.length ? <span key={i} style={{fontWeight: r.marks.includes('strong') ? 700 : undefined, fontStyle: r.marks.includes('em') ? 'italic' : undefined, textDecoration: r.marks.some((m) => m !== 'strong' && m !== 'em') ? 'underline' : undefined}}>{r.text}</span> : r.text))
 
-interface Props {body: any[]; at: string; gap: number; onDone: (body: any[]) => void; onType: (body: any[]) => void; onStop: () => void}
-export const TypeWords = memo(function TypeWords({body, at, gap, onDone, onType, onStop}: Props) {
+const lineOf = (n: Node | null | undefined) => (n?.nodeType === 1 ? (n as HTMLElement) : n?.parentElement)?.closest<HTMLElement>('[data-typing] [data-para]') ?? null
+/** The paragraph with the cursor in it: what the keyboard must not cover (a whole text can be taller than the screen). */
+export const caretLine = () => lineOf(window.getSelection()?.anchorNode)
+
+/** Bold, Italic and Link, while words are typed. Pressed without taking the cursor out of the words; a link is made in the form, at the paragraph. */
+export function WordTools({onLink}: {onLink: (para: string | null) => void}) {
+  return (
+    <span style={{display: 'flex'}} onMouseDown={(e) => e.preventDefault()}>
+      <IconButton icon="bold" label="Bold" onPress={() => document.execCommand('bold')} data-bold="" />
+      <IconButton icon="italic" label="Italic" onPress={() => document.execCommand('italic')} data-italic="" />
+      <IconButton icon="link" label="Link" onPress={() => { const p = caretLine()?.dataset.para ?? null; (document.activeElement as HTMLElement | null)?.blur?.(); onLink(p) }} data-link-form="" />
+    </span>
+  )
+}
+
+/** `gap`: the space between paragraphs, px (none: the page's own styles say). */
+interface Props {body: any[]; at: string; gap?: number; onDone: (body: any[]) => void; onType?: (body: any[]) => void; onStop: () => void}
+export function TypeWords({body, at, gap, onDone, onType, onStop}: Props) {
   const el = useRef<HTMLDivElement>(null)
   const html = useRef({__html: toHtml(body)})
   const was = useRef(body)
@@ -57,7 +74,12 @@ export const TypeWords = memo(function TypeWords({body, at, gap, onDone, onType,
     caretToTap(box)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const style: CSSProperties = {outline: 'none', cursor: 'text', whiteSpace: 'pre-wrap', minHeight: 24, ['--gap' as any]: `${gap}px`}
+  const style: CSSProperties = {outline: 'none', cursor: 'text', whiteSpace: 'pre-wrap', minHeight: 24, ...(gap !== undefined && {['--gap' as any]: `${gap}px`})}
+  /* Enter after a heading begins a plain paragraph */
+  const typed = (e: FormEvent<HTMLDivElement>) => {
+    if ((e.nativeEvent as InputEvent).inputType === 'insertParagraph') { const p = caretLine(); if (p && 'h' in p.dataset && !p.textContent) delete p.dataset.h }
+    onType?.(fromTyped(was.current, readTyped(e.currentTarget), newKey))
+  }
   return (
     <div ref={el} data-typing contentEditable suppressContentEditableWarning style={style} dangerouslySetInnerHTML={html.current}
       onPointerDown={(e) => e.stopPropagation()}
@@ -65,9 +87,14 @@ export const TypeWords = memo(function TypeWords({body, at, gap, onDone, onType,
         const p = e.detail === 3 && (e.target as HTMLElement).closest('[data-para]')
         if (p) window.getSelection()?.selectAllChildren(p)
       }}
-      onInput={(e) => onType(fromTyped(was.current, readTyped(e.currentTarget), newKey))}
+      onInput={typed}
       onBlur={(e) => { const next = fromTyped(was.current, readTyped(e.currentTarget), newKey); onStop(); if (next !== was.current) onDone(next) }}
       onPaste={(e: ClipboardEvent) => { e.preventDefault(); const t = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n').replace(/\n{2,}/g, '\n').trim(); t.split('\n').forEach((line, i) => { if (i) document.execCommand('insertParagraph'); if (line) document.execCommand('insertText', false, line) }) }}
-      onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => { if (e.key === 'Escape') e.currentTarget.blur() }} />
+      onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
+        if (e.key === 'Escape') { e.currentTarget.blur(); return }
+        /* Enter in an empty line of a list ends the list */
+        const p = e.key === 'Enter' ? caretLine() : null
+        if (p && 'list' in p.dataset && !p.textContent) { e.preventDefault(); delete p.dataset.list }
+      }} />
   )
-}, () => true)
+}

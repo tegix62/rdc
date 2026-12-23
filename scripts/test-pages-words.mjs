@@ -18,4 +18,13 @@ check('bold, links and odd letters go into the page as they should', html.includ
 check('the browser\'s own spaces come back as plain ones', W.fromTyped(body, [{key: 'b', runs: [{text: 'a\u00a0b', marks: []}]}], key)[0].children[0].text === 'a b')
 check('a mark that is no link of this text is dropped', W.fromTyped(body, [{key: 'b', runs: [{text: 'x', marks: ['zz', 'em']}]}], key)[0].children[0].marks.join() === 'em')
 check('words with a picture among them are for the form', !W.canType([...body, {_type: 'image', _key: 'i'}]) && W.canType(body) && !W.canType([]))
+/* posts: headings, lists, and a box of words among the rest of the body */
+const post = [p('h', [sp('Head')], {style: 'h2'}), p('q', [sp('Words')]), p('l', [sp('Item')], {listItem: 'bullet', level: 1})]
+{ const h = W.toHtml(post); check('headings and lists say so in the page', /data-para="h" data-h=""/.test(h) && /data-para="l" data-list=""/.test(h) && !/data-para="q" data/.test(h)) }
+{ const r = W.fromTyped(post, [{key: 'h', runs: [{text: 'Head', marks: []}], head: true}, {key: 'h', runs: [{text: 'after', marks: []}], head: false}], key); check('Enter after a heading begins a plain paragraph', r[0] === post[0] && r[1].style === 'normal' && r[1]._key !== 'h') }
+{ const r = W.fromTyped(post, [{key: 'l', runs: [{text: 'Item', marks: []}], list: true}, {key: 'l', runs: [{text: 'two', marks: []}], list: true}, {key: 'l', runs: [{text: 'out', marks: []}], list: false}], key); check('Enter in a list goes on with it; an empty line ends it', r[1].listItem === 'bullet' && !('listItem' in r[2]) && !('level' in r[2])) }
+{ const r = W.fromTyped(post, [{key: 'q', runs: [{text: 'Words', marks: []}]}], key); check('the first paragraph rubbed out: what is first keeps its key, by which a layout holds the box', r.length === 1 && r[0]._key === 'h' && r[0].children[0].text === 'Words') }
+{ const list = [post[0], {_type: 'image', _key: 'i'}, post[1], {_type: 'block', _key: 'blank', children: []}, post[2]], fresh = {...post[1], _key: 'new'}
+  const r = W.putWords(list, post, [post[0], post[1], fresh, post[2]]).map((b) => b._key).join()
+  check('words typed anew go back among the pictures and blanks where they were', r === 'h,i,q,new,blank,l' && W.putWords(list, post, [post[0]]).map((b) => b._key).join() === 'h,i,blank', r) }
 console.log(bad ? `\n${bad} failed` : '\nall passed'); process.exit(bad ? 1 : 0)

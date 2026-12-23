@@ -467,6 +467,9 @@ jobs:
       - run: node scripts/test-css-blocking.mjs
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+      - run: node scripts/test-loads-what-is-near.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
       # test-meta proves the composition functions are right; it cannot prove the
       # templates call them. Those are different failures, and the second is the

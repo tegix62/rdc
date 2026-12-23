@@ -1234,7 +1234,7 @@
     An equal-slots row takes --video-fit off, because in a slot the slot is
     the authority. Stacked there is no slot, so the ceiling that stops a
     video from being the whole screen comes back - and it is stated here
-    rather than left to .video--self, whose cap is written `:not([autoplay])`
+    rather than left to .video--self, whose cap is written `:not([data-autoplay])`
     and so misses exactly the looping clips this is most likely to hold.
 
     width:auto is what makes a height cap do anything to a <video>: at
@@ -1428,7 +1428,7 @@
       here are two different sizes.
 
       AND THE HEIGHT CEILING SPELLED OUT, because .video--self's own cap is
-      written `:not([autoplay])` - right for the full-bleed looping heroes
+      written `:not([data-autoplay])` - right for the full-bleed looping heroes
       it was written for, and wrong here, where it left a looping clip on a
       shelf with no height ceiling at all. Measured on Two Point Oh: two
       clips in the same row, one capped at 384px and one at `none`, and
@@ -1438,7 +1438,7 @@
       width:auto is what makes a height cap do anything to a <video>: with
       width:100% the box spans its container and object-fit letterboxes the
       picture inside it, so max-height shrinks the picture and leaves the
-      box. See the long note on .video--self .video__el:not([autoplay]).
+      box. See the long note on .video--self .video__el:not([data-autoplay]).
     */
     width: auto;
     max-width: 88vw;

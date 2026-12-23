@@ -293,6 +293,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-para="p1"]').click(); await settle()
   check('one click on words picks them and puts the cursor there', (await typing()) === 1 && (await page.locator('[data-pick="words"]').count()) === 1 && await page.evaluate(() => document.activeElement?.hasAttribute('data-typing')))
   { const bb = await box(page.locator('[data-bar]')); const ib = await box(item); check('typing in a case study: the bar sits above the box, not over its first line', bb.y + bb.height <= ib.y + 1, `${bb.y + bb.height} vs ${ib.y}`) }
+  check('while typing the box is the same filled one: as wide as the column, no white over it', await page.evaluate(() => { const i = document.querySelector('[data-row="tx"] [data-typed]'), a = getComputedStyle(i, '::after'); return a.backgroundColor === 'rgb(223, 231, 250)' && Math.abs(parseFloat(a.width) - i.offsetWidth) < 1 && [...i.children].every((c) => getComputedStyle(c).backgroundColor === 'rgba(0, 0, 0, 0)') }))
   check('while typing it offers Bold, Italic, Link and Remove', (await labels('[data-bar]')) === 'Bold,Italic,Link,Remove', await labels('[data-bar]'))
   const was = await words()
   await page.locator('[data-para="p1"]').click({clickCount: 3}); await page.keyboard.type('Typed words'); await settle()
@@ -338,9 +339,9 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const got = await page.evaluate(() => window.__intents?.at(-1))
   check('Link opens the form at that paragraph', got[0] === 'edit' && got[1].id === 'cs1' && got[1].path === 'sections[_key=="tx"].body[_key=="p2"]', JSON.stringify(got))
   await away()
-  /* moving it while typing: by the edge of its box */
+  /* moving it while typing: from just outside its box */
   await page.locator('[data-para="p1"]').click(); await settle()
-  { const e = await box(page.locator('[data-pick]')); const t = await tx(); await page.mouse.move(e.x + 5, e.y + e.height / 2); await page.mouse.down(); await page.mouse.move(e.x + 5, e.y + e.height / 2 + 600, {steps: 10}); await settle(); check('the edge of the box moves it, also while typing', (await typing()) === 0 && (await page.locator('[data-drop-line]').count()) === 1); await page.mouse.up(); await settle(200); check('and it moved, in one patch', (await tx()) === t + 1); await page.locator('[data-undo]').click(); await settle(200) }
+  { const e = await box(page.locator('[data-pick]')); const t = await tx(); await page.mouse.move(e.x - 6, e.y + e.height / 2); await page.mouse.down(); await page.mouse.move(e.x - 6, e.y + e.height / 2 + 600, {steps: 10}); await settle(); check('just outside the box moves it, also while typing', (await typing()) === 0 && (await page.locator('[data-drop-line]').count()) === 1); await page.mouse.up(); await settle(200); check('and it moved, in one patch', (await tx()) === t + 1); await page.locator('[data-undo]').click(); await settle(200) }
   await away()
 }
 /* dragging */
@@ -354,7 +355,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   /* words: shown by the lines they stand on, never by a box off the grid, and dragged from anywhere on them */
   await row('tx').locator('[data-item]').click(); await settle(); await page.keyboard.press('Escape'); await settle()
   { const m = await page.evaluate(() => { const a = document.querySelector('[data-row="tx"] [data-item]').getBoundingClientRect(), p = document.querySelector('[data-pick="words"]').getBoundingClientRect(), l = document.querySelector('[data-row="tx"] [data-words-lines]'), one = l.getBoundingClientRect().top + parseFloat(getComputedStyle(l).getPropertyValue('--first')); const off = (y) => { const o = (((y - one) % 24) + 24) % 24; return Math.min(o, 24 - o) }; return {side: Math.abs(p.left - a.left) + Math.abs(p.right - a.right), top: off(p.top), bottom: off(p.bottom)} })
-    check('picked words: a box with the same room at both sides, its top and bottom on their lines, nothing over the words', Math.abs(m.side - 24) < 1 && m.top <= 1 && m.bottom <= 1 && (await page.locator('[data-row-handle]').count()) === 0, JSON.stringify(m)) }
+    check('picked words: a box exactly as wide as their column, its top and bottom on their lines, nothing over the words', m.side < 1 && m.top <= 1 && m.bottom <= 1 && (await page.locator('[data-row-handle]').count()) === 0, JSON.stringify(m)) }
   const h = await box(row('tx').locator('[data-item]'))
   const below = await box(row('r1').locator('[data-item]'))
   let before = await tx()

@@ -21,7 +21,7 @@ import {LATTICE_OF} from './gridLines'
 import {LATTICES} from '../../../src/lib/layout/lattices'
 import type {Layout} from '../../../src/lib/layout/types'
 import {boxOf} from '../../../src/lib/builder/shuffle'
-import {FEEL_CSS, SIDE as PAD, give, lean, onLine, ruled, step} from './feel'
+import {FEEL_CSS, give, lean, onLine, ruled, step} from './feel'
 import {TypeWords, mark} from './TypeWords'
 import {canType, runsOf} from '../../../src/lib/builder/words'
 import type {Hold, Spot} from './feel'
@@ -51,6 +51,7 @@ const NAVY = '#002885'
 const INK = '#1a1a1a'
 const GRID_BLUE = '#8fa5e6'
 const BASE_BLUE = '#c3cde8'
+const PAD = 12 // round words being typed in: where they are taken hold of to move, nothing drawn
 const SIDE = 48 // never wider than the area less 48px each side
 const MAX_PAGE = 1512
 const STRIP = 24
@@ -479,9 +480,9 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   /* words on the page's own white, shown by the lines they stand on; where the first of those is, from the top of the piece */
   const onLines = (r: RowBox, it: RowItem) => it.kind === 'text' && r.panel === 'none'
   const firstOf = (r: RowBox) => Math.round(baseOff) + (r.kind === 'pictures' && !phoneView ? ROW_TEXT_TOP : 0)
-  const boxOfWords = (r: RowBox, it: RowItem) => ruled(firstOf(r), it.h, r.kind === 'text')
-  /* round a piece: a picture's edge; words in a box with room at the sides, its top and bottom on lines */
-  const frame = (r: RowBox, it: RowItem) => { const f = onLines(r, it) ? boxOfWords(r, it) : {top: 0, height: it.h}; const o = onLines(r, it) ? PAD : 0; return {left: it.x - o, top: r.y + padOf(r) + (it.y ?? 0) + f.top, width: it.w + 2 * o, height: f.height} }
+  const boxOfWords = (r: RowBox, it: RowItem) => ruled(firstOf(r), it.h)
+  /* round a piece: a picture's edge; words by their column, its top and bottom on lines */
+  const frame = (r: RowBox, it: RowItem) => { const f = onLines(r, it) ? boxOfWords(r, it) : {top: 0, height: it.h}; return {left: it.x, top: r.y + padOf(r) + (it.y ?? 0) + f.top, width: it.w, height: f.height} }
   /* a row's own pictures, and nothing beside them */
   const around = (r: RowBox) => { const x = Math.max(0, Math.min(...r.items.map((i) => i.x)) - 6); return {left: x, width: Math.min(width, Math.max(...r.items.map((i) => i.x + i.w)) + 6) - x} }
   const typingIn = (r: RowBox, it: RowItem) => !!editing && editing.rowKey === r.key && editing.itemKey === it.key
@@ -681,9 +682,9 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
                       onDrop={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) api.onFile(r.key, it.key, f) } : undefined}
                       style={{['--first' as any]: `${Math.round(baseOff)}px`, ...(onLines(r, it) && {['--rule-top' as any]: `${boxOfWords(r, it).top}px`, ['--rule-h' as any]: `${boxOfWords(r, it).height}px`}), position: 'absolute', left: it.x, top: pad + (it.y ?? 0), width: it.w, ...(typingIn(r, it) ? {minHeight: it.h} : {height: it.h, overflow: r.type === 'buttonSection' || (onPhone && isPicked && it.kind === 'text') ? 'visible' as const : 'hidden' as const}), zIndex: dragging || rowDrag ? 60 : typingIn(r, it) ? 8 : 2, ...((dragging || rowDrag) && {transition: 'none'}), pointerEvents: 'auto', transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, cursor: live && !onPhone && !typingIn(r, it) ? 'grab' : undefined, touchAction: onPhone && !isPicked ? 'pan-x pan-y' : 'none', userSelect: live && !typingIn(r, it) ? 'none' : undefined, WebkitUserSelect: live && !typingIn(r, it) ? 'none' : undefined, WebkitTouchCallout: onPhone ? 'none' : undefined}}>
                       {/* while its words are typed in, a text moves by the edge of its box */}
-                      {typingIn(r, it) && !onPhone && onLines(r, it) && <div data-pad style={{position: 'absolute', left: -PAD, right: -PAD, ...boxOfWords(r, it), zIndex: -1, cursor: 'grab', background: '#fff'}} />}
+                      {typingIn(r, it) && !onPhone && onLines(r, it) && <div data-pad style={{position: 'absolute', left: -PAD, right: -PAD, top: boxOfWords(r, it).top - PAD, height: boxOfWords(r, it).height + 2 * PAD, zIndex: -1, cursor: 'grab'}} />}
                       {face(r, it, sec)}
-                      {onPhone && isPicked && !editing && !(drag?.moved && !dragging && !rowDrag) && <span data-pick={onLines(r, it) ? 'words' : ''} style={{position: 'absolute', ...(onLines(r, it) ? {left: -PAD, right: -PAD, ...boxOfWords(r, it)} : {left: 0, right: 0, top: 0, bottom: 0}), boxSizing: 'border-box', border: `1.5px solid ${r.panel === 'dark' ? '#c3cde8' : NAVY}`, pointerEvents: 'none', zIndex: 3}} />}
+                      {onPhone && isPicked && !editing && !(drag?.moved && !dragging && !rowDrag) && <span data-pick={onLines(r, it) ? 'words' : ''} style={{position: 'absolute', ...(onLines(r, it) ? {left: 0, right: 0, ...boxOfWords(r, it)} : {left: 0, right: 0, top: 0, bottom: 0}), boxSizing: 'border-box', border: `1.5px solid ${r.panel === 'dark' ? '#c3cde8' : NAVY}`, pointerEvents: 'none', zIndex: 3}} />}
                     </div>
                   )
                 }))}

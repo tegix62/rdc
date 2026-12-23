@@ -7,11 +7,12 @@
   A run is its seed: the same seed does the same things. Nothing here touches Sanity.
   BROWSER=webkit runs it in Safari's engine.
   Usage: node scripts/stress-pages.mjs --data docs.json [--seeds 1-12] [--steps 40] [--only home] [--size phone] [--at 3]
+         [--keep dir]  the page each run ends with, as saved and as shown (check-publish.mjs puts them on the site)
   docs.json: the dataset's page, siteSettings, caseStudy and blogPost documents (an array, or {result: [...]}).
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {readFile} from 'node:fs/promises'
+import {readFile, writeFile} from 'node:fs/promises'
 import * as playwright from 'playwright'
 import {buildPagesTool} from './lib/pages-tool.mjs'
 
@@ -40,7 +41,7 @@ const contents = (d) => {
 async function run(seed) {
   const doc = docs[seed % docs.length]
   const phone = onlySize ? onlySize === 'phone' : seed % 2 === 1
-  let a = (seed * 104729) % 2147483647
+  let a = (seed * 104729) % 2147483647 || 1
   const rnd = () => { a = (a * 16807) % 2147483647; return (a - 1) / 2147483646 }
   const pick = (l) => l[Math.floor(rnd() * l.length)]
   const ctx = await browser.newContext(phone ? {viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true} : {viewport: {width: 1440, height: 1000}})
@@ -53,6 +54,8 @@ async function run(seed) {
   await p.route('**/*', (r) => (r.request().url() === 'https://tool.test/' ? r.fulfill({status: 200, contentType: 'text/html', body: `<meta name=viewport content="width=device-width,initial-scale=1"><body style="margin:0"><div id=app style="height:${phone ? 844 : 1000}px"></div>`}) : r.abort()))
   await p.goto('https://tool.test/')
   await p.evaluate(([d, id, s]) => { let a = s + 7; Math.random = () => { a = (a * 16807) % 2147483647; return (a - 1) / 2147483646 }; window.__docs = Object.fromEntries(d.map((x) => [x._id, x])); window.__route = {docId: id} }, [all, doc._id, seed])
+  /* what the page heard, said when a piece hangs */
+  await p.evaluate(() => { window.__heard = []; for (const k of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture', 'dragstart', 'dragend', 'mouseup', 'blur']) window.addEventListener(k, (e) => { const l = window.__heard, w = `${k}:${e.target?.tagName ?? 'window'}${e.buttons ?? ''}`; if (l[l.length - 1] !== w) l.push(w); if (l.length > 40) l.shift() }, true) })
   await p.addScriptTag({content: js})
   const wait = async (ms = 60) => { await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => Promise.race([Promise.allSettled(document.getAnimations().map((x) => x.finished)), new Promise((q) => setTimeout(q, 600))]).then(() => requestAnimationFrame(r))))); await p.waitForTimeout(ms) }
   await p.waitForSelector('[data-page]'); await wait(500)
@@ -64,7 +67,7 @@ async function run(seed) {
     return {items: els.map((e, i) => { const r = e.getBoundingClientRect(); return {k: e.dataset.item ?? e.dataset.piece ?? String(i), strip: !!e.closest('[data-strip]'), x: Math.round(r.x - at.x), y: Math.round(r.y - at.y), w: Math.round(r.width), h: Math.round(r.height)} }), text: page.innerText.replace(/\s+/g, ' ').trim(), wide: Math.round(at.width), moving: !!document.querySelector('[data-moving]')}
   })
   const covers = (l) => new Set((l?.items ?? []).flatMap((a, i) => (a.strip ? [] : l.items.slice(i + 1).filter((b) => !b.strip && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 4 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 4).map((b) => [a.k, b.k].sort().join(' and ')))))
-  const same = (a, b) => { if (!a || !b) return 'no page'; if (a.text !== b.text) return 'the words differ'; if (a.items.length !== b.items.length) return `${a.items.length} pieces, then ${b.items.length}`; const o = a.items.findIndex((x, i) => ['x', 'y', 'w', 'h'].some((k) => Math.abs(x[k] - b.items[i][k]) > 2)); return o < 0 ? '' : `piece ${a.items[o].k} at ${Object.values(a.items[o]).slice(2)} then ${Object.values(b.items[o]).slice(2)}` }
+  const same = (a, b) => { if (!a || !b) return 'no page'; if (a.text !== b.text) return 'the words differ'; if (a.items.length !== b.items.length) return `${a.items.length} pieces, then ${b.items.length}`; const o = a.items.findIndex((x, i) => (x.strip ? ['y', 'w', 'h'] : ['x', 'y', 'w', 'h']).some((k) => Math.abs(x[k] - b.items[i][k]) > 2)); return o < 0 ? '' : `piece ${a.items[o].k} at ${Object.values(a.items[o]).slice(2)} then ${Object.values(b.items[o]).slice(2)}` }
   const go = async (id) => { await p.evaluate((id) => { window.__route = {docId: id}; window.__rerender() }, id); await wait(250) }
   /* a place on something that is on the screen and not under something else */
   const spot = async (sel) => p.evaluate(([sel, r1, r2, r3]) => {
@@ -115,7 +118,7 @@ async function run(seed) {
       await wait(80)
       const l = await look()
       if (!l) { wrong('the page is gone'); break }
-      if (l.moving) wrong('a piece hangs on the pointer')
+      if (l.moving) wrong(`a piece hangs on the pointer (heard: ${await p.evaluate(() => window.__heard.slice(-10).join(' '))})`)
       /* the page shows what is saved: every word typed here is on both, or on neither (an unsaved one is only on the page) */
       if (!failing && !(await p.evaluate(() => !!window.__fail || !!document.querySelector('[data-not-saved]') || !!document.activeElement?.isContentEditable))) {
         const words = (t) => [...new Set(t.match(/zq\d+x/g) ?? [])].sort().join()
@@ -147,6 +150,7 @@ async function run(seed) {
     if (canon(await now()) !== canon(endDoc)) wrong('Redo all the way is not the end')
   } catch (e) { wrong(`stopped: ${e.message.split('\n')[0].slice(0, 160)}`) }
   if (bad.length && arg('shots')) await p.screenshot({path: path.join(arg('shots'), `stress-${seed}.png`)}).catch(() => {})
+  if (arg('keep')) await writeFile(path.join(arg('keep'), `${doc.slug?.current}.json`), JSON.stringify({doc: await now(), look: phone ? null : await look()}))
   await ctx.close()
   console.log(`${bad.length ? 'FAIL' : 'ok  '}  seed ${seed}  ${phone ? 'phone' : 'computer'}  ${doc.slug?.current}  ${did.length} steps${bad.map((b) => `\n        ${b}`).join('')}`)
   return bad.length

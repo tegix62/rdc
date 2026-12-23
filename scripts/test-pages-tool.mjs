@@ -31,6 +31,7 @@ const sectionsFixture = () => [
 ]
 
 const engine = process.env.BROWSER ?? 'chromium' // or webkit, Safari's engine
+const END = engine === 'webkit' && process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End' // on a Mac, End scrolls
 const browser = await playwright[engine].launch()
 const page = await browser.newPage({viewport: {width: 1440, height: 3600}})
 const errors = []
@@ -247,11 +248,11 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-para="p1"]').click(); await settle(); await away()
   check('a click and nothing typed writes nothing', (await tx()) === before + 1)
   /* the paragraph with bold is typed in like any other, and stays bold */
-  await page.locator('[data-para="p2"]').click(); await settle(); await page.keyboard.press('End'); await page.keyboard.type('!'); await away()
+  await page.locator('[data-para="p2"]').click(); await settle(); await page.keyboard.press(END); await page.keyboard.type('!'); await away()
   now = await words()
   check('a paragraph with bold is typed in too, and keeps it', now[1].children.some((c) => c.marks.includes('strong')) && now[1].children.map((c) => c.text).join('').endsWith('!'), JSON.stringify(now[1]))
   /* Enter, Backspace, bold from the button */
-  await page.locator('[data-para="p1"]').click(); await settle(); await page.keyboard.press('End'); await page.keyboard.press('Enter'); await page.keyboard.type('A new one'); await page.keyboard.press('Backspace')
+  await page.locator('[data-para="p1"]').click(); await settle(); await page.keyboard.press(END); await page.keyboard.press('Enter'); await page.keyboard.type('A new one'); await page.keyboard.press('Backspace')
   { const t = await tx(), below = () => page.evaluate(() => { const y = (k) => k.getBoundingClientRect().top, all = [...document.querySelectorAll('[data-page] [data-row]')], me = document.querySelector('[data-row="tx"]'); return Math.min(...all.filter((r) => r !== me && y(r) > y(me)).map(y)) - y(me) }), one = await below(), h = (await box(page.locator('[data-pick]'))).height
     await page.keyboard.press('Enter'); await page.keyboard.type('More'); await settle(150)
     check('while typing the box grows and what is below moves down, nothing written', (await below()) > one + 20 && (await box(page.locator('[data-pick]'))).height > h + 20 && (await tx()) === t, JSON.stringify([one, await below(), h]))
@@ -264,7 +265,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   now = await words()
   check('Enter makes a paragraph, with a key of its own, and Bold makes it bold', now.length === was.length + 1 && now[1].children.map((c) => c.text).join('') === 'A new on' && now[1].children.every((c) => c.marks.includes('strong')) && new Set(now.map((b) => b._key)).size === now.length && now[0].children[0].text === 'Typed words', JSON.stringify(now.slice(0, 2)))
   /* paste */
-  await page.locator('[data-para="p1"]').click(); await settle(); await page.keyboard.press('End')
+  await page.locator('[data-para="p1"]').click(); await settle(); await page.keyboard.press(END)
   await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', ' one\n\ntwo'); d.setData('text/html', '<h1 style="color:red">one</h1>'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true})) }); await away()
   now = await words()
   check('pasted words come in plain, a line a paragraph', now.length === was.length + 2 && now[0].children.map((c) => c.text).join('') === 'Typed wordsone' && now[1].children[0].text === 'two' && !JSON.stringify(now).includes('red'), JSON.stringify(now.slice(0, 2)))
@@ -928,7 +929,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     check('post: nothing white over the edges of the box', await tcell.evaluate((e) => [...e.querySelectorAll('[data-handle]')].filter((h) => h.dataset.handle.length > 2).every((h) => getComputedStyle(h).backgroundColor === 'rgba(0, 0, 0, 0)')))
     check('post: Bold, Italic, Link and Remove, as on a page', (await labels('[data-bar]')) === 'Bold,Italic,Link,Remove', await labels('[data-bar]'))
     { const bb = await box(page.locator('[data-bar]')); const cb = await box(tcell); check('typing in a post: the bar sits above the box, not over its first line', bb.y + bb.height <= cb.y + 1, `${bb.y + bb.height} vs ${cb.y}`) }
-    await page.keyboard.press('End'); await page.keyboard.type(' TYPED'); await settle(50)
+    await page.keyboard.press(END); await page.keyboard.type(' TYPED'); await settle(50)
     check('nothing is written while typing', (await tx()) === tt)
     await page.mouse.click(10, 500); await settle(200)
     const after = (await pdr()).body
@@ -939,7 +940,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     check('Link opens the post in Structure at that paragraph', got && got[0] === 'edit' && got[1].id === 'bp1' && got[1].path === `body[_key=="${key}"]`, JSON.stringify(got))
     await page.mouse.click(10, 500); await settle(100)
     /* moved by its edge while it is typed in; what was typed is kept, and so is what was typed before clicking another box */
-    await pEl.click(); await settle(100); await page.keyboard.press('End'); await page.keyboard.type(' KEPT')
+    await pEl.click(); await settle(100); await page.keyboard.press(END); await page.keyboard.type(' KEPT')
     const cb = await box(tcell), t5 = await tx(); await page.mouse.move(cb.x - 8, cb.y + cb.height / 2); await page.mouse.down(); await page.mouse.move(cb.x - 8, cb.y + cb.height / 2 + 160, {steps: 6}); const w = await tcell.evaluate((e) => (e.style.zIndex === '60' ? 1 : 0)); await page.mouse.up(); await settle(250)
     check('post: just outside the box moves it, also while typing, and keeps what was typed', w > 0 && (await typing()) === 0 && (await tx()) === t5 + 2 && JSON.stringify((await pdr()).body).includes(' KEPT'), JSON.stringify([w, await typing(), (await tx()) - t5]))
     await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle(200)
@@ -1020,10 +1021,10 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     check('post: bold and links look it when not typed in', (await at('w1').evaluate((p) => [...p.querySelectorAll('span')].map((e) => getComputedStyle(e).fontWeight + getComputedStyle(e).textDecorationLine).join())) === '700none,400underline')
     await at('w1').click(); await settle(100)
     check('post: nothing jumps when typing starts', JSON.stringify(await tops()) === JSON.stringify(still), JSON.stringify([still, await tops()]))
-    await page.keyboard.press('End'); await page.keyboard.type('!'); await page.keyboard.press('Escape'); await settle(200)
+    await page.keyboard.press(END); await page.keyboard.type('!'); await page.keyboard.press('Escape'); await settle(200)
     check('post: words with bold and a link are typed in, and keep both', /^Plain and bold\[strong\] and linked!?\[ln\]!? \/ #A heading/.test(say(await body())) && (await body())[0].markDefs[0].href === 'https://example.com', say(await body()))
-    await at('w2').click(); await settle(100); await page.keyboard.press('End'); await page.keyboard.press('Enter'); await page.keyboard.type('Under it'); await page.keyboard.press('Escape'); await settle(200)
-    await at('w4').click(); await settle(100); await page.keyboard.press('End'); await page.keyboard.press('Enter'); await page.keyboard.type('Third'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.keyboard.type('Out of the list'); await page.keyboard.press('Escape'); await settle(200)
+    await at('w2').click(); await settle(100); await page.keyboard.press(END); await page.keyboard.press('Enter'); await page.keyboard.type('Under it'); await page.keyboard.press('Escape'); await settle(200)
+    await at('w4').click(); await settle(100); await page.keyboard.press(END); await page.keyboard.press('Enter'); await page.keyboard.type('Third'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.keyboard.type('Out of the list'); await page.keyboard.press('Escape'); await settle(200)
     check('post: Enter after a heading, in a list, and out of it', say(await body()).endsWith('#A heading / Under it / -First / -Second / -Third / Out of the list'), say(await body()))
     await page.locator('[data-undo]').click(); await settle(200)
     check('post: one Undo takes a sitting back', say(await body()).endsWith('Under it / -First / -Second'), say(await body()))
@@ -1102,7 +1103,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   })
   const go = async (id) => { await page.evaluate((id) => { window.__route = {docId: id}; window.__rerender() }, id); await settle(200) }
   const words = async () => page.evaluate(() => (window.__docs['drafts.sv'] ?? window.__docs.sv).sections.map((s) => s.body.map((b) => b.children.map((c) => c.text).join('')).join('/')).join('|'))
-  const type = async (key, text) => { const b = await box(page.locator(`[data-page] [data-para="${key}"]`)); await page.mouse.click(b.x + 20, b.y + 10); await settle(80); await page.keyboard.press('End'); await page.keyboard.type(text) }
+  const type = async (key, text) => { const b = await box(page.locator(`[data-page] [data-para="${key}"]`)); await page.mouse.click(b.x + 20, b.y + 10); await settle(80); await page.keyboard.press(END); await page.keyboard.type(text) }
   const away = () => page.evaluate(() => document.activeElement?.blur?.())
   const red = page.locator('[data-not-saved]')
   await page.evaluate((d) => { window.__docs = d; window.__publishes = [] }, list()); await go('sv')
@@ -1177,7 +1178,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const n0 = await tx()
   check('Home opens as its four pieces, with the words of Site Settings, writing nothing', keys(await page.locator('[data-home-face]').evaluateAll((e) => e.map((x) => x.dataset.homeFace))) === 'homeTopSection,homeRowSection,homeWorkSection,homeEndSection' && /The headline/.test(await face('homeTopSection').innerText()) && (await secsOf()) === null)
   check('Home has no Shuffle and no grids', (await page.locator('[data-shuffle], [data-grid-choice], [data-free]').count()) === 0)
-  const at = await box(face('homeTopSection').locator('[data-line="heading"]')); await page.mouse.click(at.x + 20, at.y + 8); await settle(100); await page.keyboard.press('End'); await page.keyboard.type(' typed'); await page.keyboard.press('Enter'); await settle(150)
+  const at = await box(face('homeTopSection').locator('[data-line="heading"]')); await page.mouse.click(at.x + 20, at.y + 8); await settle(100); await page.keyboard.press(END); await page.keyboard.type(' typed'); await page.keyboard.press('Enter'); await settle(150)
   let s = await secsOf()
   check('one click types in the headline, one change', s?.[0].heading === 'The headline typed' && s.length === 4 && (await tx()) === n0 + 1, JSON.stringify(s?.[0]))
   check('the field of work begins with the projects Chris named', keys((s?.[2].projects ?? []).map((p) => p._ref)) === 'chat,dump')
@@ -1292,7 +1293,7 @@ for (const size of SIZES) {
   await t.tap('[data-add-zone]'); await t.tap('[data-choose="text"]'); await t.wait(200)
   await p.keyboard.type('First line'); await p.evaluate(() => document.activeElement?.blur()); await t.wait(150)
   check(`${name}: a new post takes words at once: Text, typed in place, no layout written`, await p.evaluate(() => { const d = Object.values(window.__docs).find((x) => x._id.startsWith('drafts.') && x.title === 'Fresh news'); return d?.body.length === 1 && d.body[0].children[0].text === 'First line' && !d.layoutSpec }))
-  await t.tap('[data-post] p[data-key]'); await p.keyboard.press('End'); await p.keyboard.type(' goes on'); await p.evaluate(() => document.activeElement?.blur()); await t.wait(150)
+  await t.tap('[data-post] p[data-key]'); await p.keyboard.press(END); await p.keyboard.type(' goes on'); await p.evaluate(() => document.activeElement?.blur()); await t.wait(150)
   check(`${name}: its words are typed in again with one click`, await p.evaluate(() => Object.values(window.__docs).find((x) => x._id.startsWith('drafts.') && x.title === 'Fresh news')?.body[0].children[0].text === 'First line goes on'))
   const post = await t.newDraft([study._id, pg._id])
   check(`${name}: a typed post has a date, as Studio's own new post would`, post?._type === 'blogPost' && post.slug.current === 'fresh-news' && !Number.isNaN(Date.parse(post.publishedAt)) && Array.isArray(post.body), JSON.stringify(post))
@@ -1466,7 +1467,8 @@ for (const size of SIZES) {
     await field('link').fill('rumeaudesign.co/contact'); await field('link').press('Enter'); await t.wait(100)
     check(`${what} an address gets its https://`, (await last(id, f)).link === 'https://rumeaudesign.co/contact' && (await p.locator('[data-field-problem]').count()) === 0, JSON.stringify(await last(id, f)))
     await t.tap('[data-look="outline"]')
-    check(`${what} an outlined button is drawn whole`, await p.evaluate(() => { const e = document.querySelector('[data-button-face]'); const a = e.getBoundingClientRect(), b = (e.closest('[data-cell]') ?? e.closest('[data-item]')).getBoundingClientRect(); return a.bottom <= b.bottom + 0.6 && a.right <= b.right + 0.6 }))
+    { const [a, b] = await p.evaluate(() => { const e = document.querySelector('[data-button-face]'); return [e, e.closest('[data-cell]') ?? e.closest('[data-item]')].map((x) => { const r = x.getBoundingClientRect(); return [r.right, r.bottom] }) })
+    check(`${what} an outlined button is drawn whole`, a[1] <= b[1] + 0.6 && a[0] <= b[0] + 0.6, `button to ${a}, its box to ${b}`) }
     check(`${what} outlined`, (await last(id, f)).outline === true && (await last(id, f)).label === 'See the work')
     /* left by picking something else while typing: kept */
     await field('label').fill('Still here'); { const c = await p.locator('[data-canvas]').boundingBox(); if (t.phone) await p.touchscreen.tap(c.x + 3, c.y + 200); else await p.mouse.click(c.x + 6, c.y + 300) } await t.wait(150)
@@ -1600,6 +1602,8 @@ for (const size of SIZES) {
     f.el.dispatchEvent(new PointerEvent(name, {bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: name === 'pointermove' ? -1 : 0, buttons: name === 'pointerup' ? 0 : 1, clientX: f.x, clientY: f.y}))
   }, [type, x, y])
   const touch = (type, x, y) => !cdp ? told(type, x, y) : cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]})
+  /* outside Chromium the finger is made of the events the tool hears, and the page itself does not scroll by it */
+  const scrolls = (name, ok, detail) => (engine === 'chromium' ? check(name, ok, detail) : console.log(`not tried in ${engine}: ${name}`))
   const finger = async (from, to, steps = 10, spend = [2, 812]) => {
     await touch('touchStart', from[0], from[1])
     for (let i = 1; i <= steps; i++) await touch('touchMove', from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps)
@@ -1655,7 +1659,7 @@ for (const size of SIZES) {
   const t0 = await scrollTop()
   const b0 = await pbox(item('r1', 0))
   await finger([b0.x + 100, b0.y + 300], [b0.x + 100, b0.y + 60])
-  check('phone: a finger on a piece that is not picked scrolls the page', (await scrollTop()) > t0 + 100 && (await ptx()) === 0 && (await picksNow()) === 0, `${t0} -> ${await scrollTop()}`)
+  scrolls('phone: a finger on a piece that is not picked scrolls the page', (await scrollTop()) > t0 + 100 && (await ptx()) === 0 && (await picksNow()) === 0, `${t0} -> ${await scrollTop()}`)
   await toTop()
 
   /* a picked piece drags: one patch, a new order */
@@ -1766,7 +1770,7 @@ for (const size of SIZES) {
   /* an unpicked piece lets the page scroll */
   k0 = await ptx()
   await toTop(); { const b = await pbox(cellOf('b1')); await finger([b.x + 100, 600], [b.x + 100, 300], 10, [3, 400]); await psettle(200) }
-  check('phone: a post scrolls under the finger when nothing is picked', (await scrollTop()) > 50 && (await ptx()) === k0)
+  scrolls('phone: a post scrolls under the finger when nothing is picked', (await scrollTop()) > 50 && (await ptx()) === k0)
   /* a picture up, into the words above it */
   await pic(0).scrollIntoViewIfNeeded(); await pic(0).tap(); await psettle(120)
   const specBefore = (await post()).layoutSpec
@@ -1824,9 +1828,9 @@ for (const size of SIZES) {
   const ends = async () => { await phone.keyboard.press('Enter'); await psettle(150) }
   await headline.tap(); await psettle(120); await phone.keyboard.press('ControlOrMeta+a'); await phone.keyboard.press('Backspace')
   check('phone: an emptied headline still has its width', (await headline.boundingBox()).width > 150)
-  await ends(); await headline.tap(); await psettle(120); await phone.keyboard.type('Typed again'); await ends()
-  check('phone: an emptied headline can be typed again', (await home())?.[0].heading === 'Typed again', (await home())?.[0].heading)
-  await phone.evaluate(() => { window.__fail = true }); await headline.tap(); await psettle(120); await phone.keyboard.press('End'); await phone.keyboard.type(' x'); await ends()
+  await ends(); await headline.tap(); await psettle(120); const focused = await phone.evaluate(() => document.activeElement?.outerHTML.slice(0, 160)); await phone.keyboard.type('Typed again'); await ends()
+  check('phone: an emptied headline can be typed again', (await home())?.[0].heading === 'Typed again', JSON.stringify([(await home())?.[0].heading, await headline.innerText(), focused]))
+  await phone.evaluate(() => { window.__fail = true }); await headline.tap(); await psettle(120); await phone.keyboard.press(END); await phone.keyboard.type(' x'); await ends()
   check('phone: a change that is not saved is said', (await phone.locator('[data-not-saved]').count()) === 1)
   await phone.evaluate(() => { window.__fail = false }); await phone.waitForTimeout(3300)
   check('phone: and is written when it can be', (await home())[0].heading === 'Typed again x' && (await phone.locator('[data-not-saved]').count()) === 0)

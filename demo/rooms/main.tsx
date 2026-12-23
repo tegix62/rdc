@@ -127,6 +127,16 @@ bar.addEventListener('click', (e) => {
   paint()
 })
 
+/* Opens any room, a new one too, as the person whose link was copied (test-rooms-send.mjs). */
+;(window as any).__openAsClient = (link: string) => {
+  const u = new URL(link, SITE)
+  slug = u.pathname.split('/')[2]
+  person = 'Client'
+  tokens[slug] = {[person]: u.searchParams.get('k') || ''}
+  view = 'client'
+  paint()
+}
+
 const theme = buildTheme()
 const Tool = roomsTool.component
 function Studio() {

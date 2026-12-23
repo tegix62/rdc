@@ -184,11 +184,10 @@ function PagesTool() {
   if (narrow && !openId) return <div data-pages-tool style={{height: '100%', background: PAPER}}><PageList openId={null} onOpen={open} width="100%" /></div>
   if (narrow) {
     const picked = isPost ? post.picked > 0 : live.length > 0
-    const name = doc?.title || 'Untitled'
     const tool = (label: string, on: boolean, go: () => void, attrs: Record<string, string> = {}, main = false) => <button type="button" key={label} aria-pressed={on} style={phoneBtn(on, false, main)} onClick={go} {...attrs}>{label}</button>
     return (
       <div data-pages-tool data-phone-shell style={{display: 'flex', flexDirection: 'column', height: '100%', background: PAPER, position: 'relative'}}>
-        <PhoneTop title={name} onPages={() => setListOpen((o) => !o)} onTitle={() => setSettings(true)} view={view} setView={setView} zoomedIn={zoomIn} setZoomedIn={setZoomIn} />
+        <PhoneTop onPages={() => setListOpen((o) => !o)} view={view} setView={setView} zoomedIn={zoomIn} setZoomedIn={setZoomIn} />
         <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
           {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={false} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onTitle={() => setSettings(true)} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
           {doc && !isPost && <PageCanvas sections={sections} grid={grid} gridOn={gridOn} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} onTitle={() => setSettings(true)} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}

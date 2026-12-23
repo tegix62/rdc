@@ -1040,7 +1040,10 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('phone: switching Computer and Phone writes nothing', (await ptx()) === w0)
 
   /* Page settings: plain inputs */
-  await phone.locator('[data-phone-title]').tap(); await psettle(300)
+  /* no title in the bar: Page settings opens from the open page's name in the list */
+  check('phone: the top bar has no title', (await phone.locator('[data-phone-title]').count()) === 0)
+  await phone.locator('[data-back]').tap(); await psettle(100)
+  await phone.locator('[data-phone-list] [data-page-entry="cs1"]').tap(); await psettle(300)
   const plain = await phone.evaluate(() => { const el = document.querySelector('[data-phone-settings]'); return {inputs: el.querySelectorAll('input').length, area: el.querySelectorAll('textarea').length, ui: el.querySelectorAll('[data-ui]').length, w: Math.round(el.getBoundingClientRect().width)} })
   check('phone: Page settings is full width; Title and Address are plain <input>, Description a plain <textarea>', plain.inputs === 2 && plain.area === 1 && plain.ui === 0 && plain.w === 390, JSON.stringify(plain))
   await phone.locator('[data-settings-close]').tap(); await psettle(150)
@@ -1049,7 +1052,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await phone.locator('[data-back]').tap(); await psettle(100)
   check('phone: Pages opens the page list full screen', (await phone.locator('[data-phone-list] [data-page-entry]').count()) >= 2)
   await phone.locator('[data-phone-list] [data-page-entry="pg1"]').tap(); await psettle(200)
-  check('phone: a tap on a page opens it and closes the list', (await phone.locator('[data-phone-list]').count()) === 0 && (await phone.locator('[data-phone-title]').innerText()) === 'About')
+  check('phone: a tap on a page opens it and closes the list', (await phone.locator('[data-phone-list]').count()) === 0 && (await phone.locator('[data-page]').count()) === 1 && (await phone.evaluate(() => window.__route.docId)) === 'pg1')
 
   /* a post: its boxes stacked, a tap picks, Remove in the row */
   await phone.evaluate(() => { window.__route = {docId: 'bp1'}; window.__rerender() }); await psettle(500)

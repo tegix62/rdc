@@ -1,5 +1,5 @@
 /*
-  PAGES, on a phone (R5-02): the bar at the top (Pages, the page's name, Computer / Phone) and the row of tools at the
+  PAGES, on a phone (R5-02): the bar at the top (Pages, then Computer / Phone, and Zoom in with Computer; no title: the page's heading opens Page settings) and the row of tools at the
   bottom where a thumb reaches. The tools scroll sideways in one row, never a menu inside a menu; every button is at
   least 44px tall; the row ends with space, so a button is never cut off without the row showing it scrolls. When
   something is picked its own actions take the row (the canvas puts them in `slotRef`).
@@ -19,11 +19,11 @@ export const phoneBtn = (on = false, off = false, main = false): CSSProperties =
 const top = (on = false): CSSProperties => ({...phoneBtn(on), padding: '0 10px'})
 const SWIPE: CSSProperties = {overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch'}
 
-export function PhoneTop({title, onPages, onTitle, view, setView, zoomedIn, setZoomedIn}: {title: string; onPages: () => void; onTitle: () => void; view: 'phone' | 'computer'; setView: (v: 'phone' | 'computer') => void; zoomedIn: boolean; setZoomedIn: (b: boolean) => void}) {
+export function PhoneTop({onPages, view, setView, zoomedIn, setZoomedIn}: {onPages: () => void; view: 'phone' | 'computer'; setView: (v: 'phone' | 'computer') => void; zoomedIn: boolean; setZoomedIn: (b: boolean) => void}) {
   return (
     <div data-phone-top style={{display: 'flex', alignItems: 'center', gap: 6, height: 56, flex: '0 0 56px', padding: '0 6px', boxSizing: 'border-box', borderBottom: `1px solid ${INK}`, background: '#fff'}}>
       <button type="button" data-back style={top()} onClick={onPages}>Pages</button>
-      <button type="button" data-phone-title onClick={onTitle} style={{flex: '1 1 0', minWidth: 0, height: FINGER, padding: 0, border: 0, background: 'none', textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', font: '700 16px "Inter Tight", sans-serif', color: NAVY, cursor: 'pointer'}}>{title || 'Untitled'}</button>
+      <div style={{flex: '1 1 0'}} />
       {view === 'computer' && <button type="button" data-zoom-in aria-pressed={zoomedIn} style={top(zoomedIn)} onClick={() => setZoomedIn(!zoomedIn)}>{zoomedIn ? 'Zoom out' : 'Zoom in'}</button>}
       <button type="button" data-view="computer" aria-pressed={view === 'computer'} style={top(view === 'computer')} onClick={() => setView('computer')}>Computer</button>
       <button type="button" data-view="phone" aria-pressed={view === 'phone'} style={top(view === 'phone')} onClick={() => setView('phone')}>Phone</button>

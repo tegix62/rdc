@@ -397,4 +397,12 @@ the published page, siteSettings, caseStudy and blogPost documents; it is not ke
 the same seed does the same things again. Nothing reaches Sanity.
 
 A button only counts as pressed when the press began on a button (`useOwnPress.ts`): on a phone, a tap that opens something
-under the finger must not also press it.
+under the finger must not also press it. The browser starts no drag of its own on a piece (same file): in Safari
+the piece then stayed on the pointer.
+
+`check-publish.mjs` builds the site from used and new pages and holds it against what Pages showed, at a computer's width.
+`check-backup.mjs` builds it from the weekly backup. `test-rooms-send.mjs` makes, sends and opens a room as the client.
+GitHub runs all of them, and the Pages checks in Safari's engine too.
+
+Known gap: Pages does not know the shape of a video file that has no poster, and draws it wide. The site shows it in its
+own shape, so what is published is right and only Pages is off.

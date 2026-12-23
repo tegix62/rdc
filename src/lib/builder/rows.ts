@@ -17,6 +17,7 @@ import {isLine} from '../blocks'
 import {isHomeBlock} from '../homeBlocks'
 import {embedWidth, parseEmbed} from '../embed'
 import {workHeight} from '../workRow'
+import {linkShape} from '../video'
 
 /* `y` is the item's top inside its row's content when it is not the row's top (a pair stacked on a phone). */
 export interface RowItem {key: string; x: number; y?: number; w: number; h: number; kind: 'image' | 'video' | 'text'}
@@ -61,10 +62,10 @@ export function itemKind(it: any): 'image' | 'video' | 'text' {
   return it?._type === TEXT_ITEM ? 'text' : it?._type === 'mediaVideo' ? 'video' : 'image'
 }
 
-/* A picture's shape from its asset; a video's from its poster; else 16:9 (the shape a video has). */
+/* A picture's shape from its asset; a video's from its poster, else from its link (a Short is upright, the rest 16:9). */
 export function itemAspect(it: any): number | null {
   if (it?._type === TEXT_ITEM) return null
-  if (it?._type === 'mediaVideo') return refAspect(it.videoPoster?.asset?._ref) ?? 16 / 9
+  if (it?._type === 'mediaVideo') return refAspect(it.videoPoster?.asset?._ref) ?? linkShape(it.url)
   return refAspect(it?.image?.asset?._ref) ?? 4 / 5
 }
 

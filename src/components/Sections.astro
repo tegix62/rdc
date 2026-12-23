@@ -15,6 +15,7 @@ import { captionHtml, captionText } from '../lib/caption';
 import Video from './Video.astro';
 import { imageDimensions, hasAsset } from '../lib/image';
 import { knownAspect, cellAspect } from '../lib/slotShape';
+import { linkShape } from '../lib/video';
 import StripRule from './StripRule.astro';
 import LayoutPost from './LayoutPost.astro';
 import { sectionLayout } from '../lib/layout/postFlow';
@@ -280,7 +281,7 @@ function mediaAspect(item: any): number {
   if (item?._type === TEXT_ITEM) return item.__aspect ?? 1;
   if (item?._type === 'mediaVideo') {
     const d = imageDimensions(item.videoPoster);
-    return d && d.height > 0 ? d.width / d.height : 16 / 9;
+    return d && d.height > 0 ? d.width / d.height : linkShape(item.url);
   }
   return aspect(item?.image);
 }
@@ -895,7 +896,7 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
                     )}
                   </>
                 ) : item._type === 'mediaVideo' ? (
-                  <div class="work-video-frame">
+                  <div class="work-video-frame" style={!isSelfHostedVideo(item) && linkShape(item.url) < 1 ? `--video-ar:${linkShape(item.url)}` : undefined}>
                     <Video
                       url={item.url}
                       file={item.videoFile}

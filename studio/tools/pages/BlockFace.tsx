@@ -41,8 +41,8 @@ export function withCode(item: any, code: string): any {
   let host = ''
   try { host = src ? new URL(src).hostname : '' } catch { /* not an address yet */ }
   if (src && VIDEO_HOSTS.includes(host)) {
-    const id = /\/(?:embed|shorts|live)\/([\w-]+)/.exec(src)?.[1]
-    const url = id && host.includes('youtube') ? `https://www.youtube.com/watch?v=${id}` : src
+    const [, kind, id] = /\/(embed|shorts|live)\/([\w-]+)/.exec(src) ?? []
+    const url = id && host.includes('youtube') ? `https://www.youtube.com/${kind === 'shorts' ? 'shorts/' : 'watch?v='}${id}` : src
     if (embedUrl(url)) return {_type: 'mediaRowSection', _key: item._key, items: [{_type: 'mediaVideo', _key: `${item._key}v`, url}]}
   }
   return {...item, code}

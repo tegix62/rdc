@@ -1360,6 +1360,13 @@
     max-width: none;
   }
 
+  /* a linked video's still fills the video's own box, cut to it, not its own shape */
+  .is-strip > .media-row__item .video__facade img {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+  }
+
   /*
     Videos ride in the strip like everything else.
 
@@ -1647,9 +1654,9 @@
 }
 
 .work-video-frame:has(.video--embed) {
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--video-ar, 16 / 9); /* a YouTube Short is upright */
   max-height: var(--video-fit);
-  max-width: min(100%, calc(var(--video-fit) * 16 / 9));
+  max-width: min(100%, calc(var(--video-fit) * var(--video-ar, 16 / 9)));
   margin-inline: auto;
 }
 

@@ -6,9 +6,9 @@
 import type {ReactNode} from 'react'
 import {COPY} from './ui/copy'
 import {useState} from 'react'
-import {Icon} from './ui/Icon'
+import {Icon} from '../icons'
 import {RButton, R_CSS} from './ui/RButton'
-import {COLOR, FONT} from './ui/tokens'
+import {COLOR, FONT} from '../look'
 import {SwatchPicture, type Swatch} from './LayoutSwatches'
 
 const L = COPY.layout

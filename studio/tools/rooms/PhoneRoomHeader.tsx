@@ -4,9 +4,9 @@
   keeps its header and Drawer. Plain elements, every word from ui/copy.ts.
 */
 import {COPY} from './ui/copy'
-import {Icon} from './ui/Icon'
+import {Icon} from '../icons'
 import {RButton, R_CSS} from './ui/RButton'
-import {COLOR, FONT} from './ui/tokens'
+import {COLOR, FONT} from '../look'
 
 export type HeaderUpdate = {id: number; number: number; label: string}
 

@@ -13,11 +13,8 @@ import {VIDEO_HOSTS, embedHtml, embedProblem, embedSrc, parseEmbed} from '../../
 import {embedUrl} from '../../../src/lib/video'
 import {ProjectPicks} from './HomeFace'
 import {Plus} from './Plus'
+import {ALERT, INK, NAVY, NAVY_DARK} from '../look'
 
-const NAVY = '#002885'
-const NAVY_DARK = '#001c5e'
-const INK = '#1a1a1a'
-const RED = '#a31515'
 export const hasFields = (type: unknown): boolean => type === 'buttonSection' || type === 'embed' || type === 'workSection' || type === 'homeRowSection' || type === 'homeWorkSection'
 
 /** The button is the live site's (.button in 16-plain.css: square, 2px round, 5px under). `s`: how big a pixel of the site is drawn here. */
@@ -72,8 +69,8 @@ function Field({name, value, say, onDone, problem, focus, area, now, onFocus}: {
   }
   return (
     <div style={{marginTop: name === 'link' ? 8 : 0}}>
-      {area ? <textarea {...props} rows={3} style={{...FIELD, height: 88, padding: '8px 10px', resize: 'none'}} /> : <input type="text" inputMode={name === 'link' ? 'url' : undefined} {...props} style={{...FIELD, border: `1px solid ${wrong ? RED : INK}`}} />}
-      {wrong && <div data-field-problem style={{font: '400 14px/20px "Gothic A1", sans-serif', color: RED, padding: '6px 0 0'}}>{wrong}</div>}
+      {area ? <textarea {...props} rows={3} style={{...FIELD, height: 88, padding: '8px 10px', resize: 'none'}} /> : <input type="text" inputMode={name === 'link' ? 'url' : undefined} {...props} style={{...FIELD, border: `1px solid ${wrong ? ALERT : INK}`}} />}
+      {wrong && <div data-field-problem style={{font: '400 14px/20px "Gothic A1", sans-serif', color: ALERT, padding: '6px 0 0'}}>{wrong}</div>}
     </div>
   )
 }

@@ -4,8 +4,8 @@
 */
 import {ADD_CHOICES} from '../../../src/lib/blocks'
 import type {AddId} from '../../../src/lib/blocks'
+import {NAVY} from '../look'
 
-const NAVY = '#002885'
 const ORDER: AddId[] = ['image', 'text', 'video', 'button', 'embed', 'contact', 'mosaic', 'gather', 'work']
 
 const r = (x: number, y: number, w: number, h: number, full = false) => <rect key={`${x},${y}`} x={x + (full ? 0 : 0.5)} y={y + (full ? 0 : 0.5)} width={full ? w : w - 1} height={full ? h : h - 1} fill={full ? NAVY : '#fff'} stroke={full ? undefined : NAVY} />

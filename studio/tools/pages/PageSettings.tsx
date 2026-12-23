@@ -15,9 +15,8 @@ import type {Change} from './usePageDoc'
 import {cdnSrc} from './PageCanvas'
 import {Pictures} from './Pictures'
 import {Plus} from './Plus'
+import {ALERT, INK, NAVY} from '../look'
 
-const NAVY = '#002885'
-const INK = '#1a1a1a'
 export const slugify = (s: string): string => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
 const FIELD = {display: 'block', width: '100%', height: 40, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${NAVY}`, background: '#fff', color: INK, fontFamily: '"Gothic A1", sans-serif', fontSize: 16, borderRadius: 0} as const
@@ -46,7 +45,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
     const at = bad ?? (doc?.title ? null : 'title')
     if (open && at) boxes[at].current?.focus({preventScroll: true})
   }, [open, bad])
-  const field = (name: Problem) => (bad === name ? {...FIELD, border: '2px solid #d0021b'} : FIELD)
+  const field = (name: Problem) => (bad === name ? {...FIELD, border: `2px solid ${ALERT}`} : FIELD)
 
   const shownAddr = follows ? slugify(title) : addr
   const prefix = (pathFor({...doc, slug: {current: 'x'}})?.path ?? '/x').replace(/x$/, '')
@@ -76,7 +75,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
       <label style={LABEL} htmlFor="ps-addr">Address</label>
       <input id="ps-addr" ref={boxes.address} data-field="address" aria-invalid={bad === 'address' || undefined} style={field('address')} value={shownAddr} onChange={(e) => { setFollows(false); setAddr(e.target.value) }} onBlur={commitAddr} />
       <div data-path style={{marginTop: 6, font: '400 14px/20px "Gothic A1", sans-serif', color: INK, minHeight: 20}}>{slugify(shownAddr) && prefix + slugify(shownAddr)}</div>
-      {bad === 'address' && slugNow && slugify(shownAddr) === slugNow && <div data-address-taken role="alert" style={{marginTop: 2, font: '700 14px/20px "Gothic A1", sans-serif', color: '#d0021b'}}>Already used by another page</div>}
+      {bad === 'address' && slugNow && slugify(shownAddr) === slugNow && <div data-address-taken role="alert" style={{marginTop: 2, font: '700 14px/20px "Gothic A1", sans-serif', color: ALERT}}>Already used by another page</div>}
       <label style={LABEL} htmlFor="ps-desc">Description</label>
       <textarea id="ps-desc" data-field="description" style={{...FIELD, height: 160, padding: '8px 10px', lineHeight: '24px', resize: 'none'}} value={desc} onChange={(e) => setDesc(e.target.value)} onBlur={commitDesc} />
       {listed && <>

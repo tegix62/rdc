@@ -6,7 +6,7 @@
 import {useState} from 'react'
 import {RButton, R_CSS} from './ui/RButton'
 import {COPY} from './ui/copy'
-import {COLOR, FONT} from './ui/tokens'
+import {COLOR, FONT} from '../look'
 
 const T = COPY.sketchTools
 const fill = (s: string, n: number) => s.replace('{n}', String(n))

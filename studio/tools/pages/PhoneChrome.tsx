@@ -6,11 +6,10 @@
 */
 import {useEffect, useRef, useState} from 'react'
 import type {CSSProperties, ReactNode, RefObject} from 'react'
-import {Icon} from './icons'
-import type {IconName} from './icons'
+import {Icon} from '../icons'
+import type {IconName} from '../icons'
+import {INK, NAVY} from '../look'
 
-const NAVY = '#002885'
-const INK = '#1a1a1a' // the page's own words and dark panels
 const FAINT = '#8fa5e6' // a button that does nothing now
 export const FINGER = 44
 export const TOOLS_H = 64
@@ -46,7 +45,7 @@ export function PanelChoice({value, onSet}: {value: string; onSet: (v: 'none' | 
    under it. What is typed goes in first, so Undo gives it back with the rest. */
 export const RemoveButton = ({onPress}: {onPress: () => void}) => <span style={{marginLeft: 'auto'}} onMouseDown={(e) => e.preventDefault()}><IconButton icon="remove" label="Remove" onPress={() => { (document.activeElement as HTMLElement | null)?.blur?.(); onPress() }} data-bar-remove="" /></span>
 /* while words are typed: puts the keyboard away */
-export const KeyboardDown = () => <IconButton icon="down" label="Close the keyboard" onPress={() => (document.activeElement as HTMLElement | null)?.blur?.()} data-keyboard-down="" />
+export const KeyboardDown = () => <IconButton icon="chevron-down" label="Close the keyboard" onPress={() => (document.activeElement as HTMLElement | null)?.blur?.()} data-keyboard-down="" />
 
 export function PhoneTop({title, onPages, onTitle, view, setView, canUndo, undo, canRedo, redo, publish}: {title: string; onPages: () => void; onTitle: () => void; view: 'phone' | 'computer'; setView: (v: 'phone' | 'computer') => void; canUndo: boolean; undo: () => void; canRedo: boolean; redo: () => void; publish: ReactNode}) {
   const other = view === 'phone' ? 'computer' : 'phone'

@@ -6,7 +6,7 @@
 import {useEffect, useState} from 'react'
 import {COPY} from './ui/copy'
 import {RButton, R_CSS} from './ui/RButton'
-import {COLOR, FONT} from './ui/tokens'
+import {COLOR, FONT} from '../look'
 
 type Api = <T = any>(path: string, init?: RequestInit & {json?: unknown}) => Promise<T>
 const N = COPY.newRoom

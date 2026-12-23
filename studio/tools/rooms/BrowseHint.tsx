@@ -4,7 +4,7 @@
 */
 import {RButton} from './ui/RButton'
 import {COPY} from './ui/copy'
-import {COLOR, FONT} from './ui/tokens'
+import {COLOR, FONT} from '../look'
 
 export const BROWSE_HINT_FROM = 60
 

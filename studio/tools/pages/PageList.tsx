@@ -8,12 +8,11 @@ import {useClient} from 'sanity'
 import {PAPER} from '../ui'
 import {Plus} from './Plus'
 import type {NewType} from './newPage'
+import {INK, NAVY} from '../look'
 
 export type PageEntry = {id: string; type: NewType; title: string; form?: boolean}
 export type PageGroups = {home: PageEntry[]; work: PageEntry[]; pages: PageEntry[]; blog: PageEntry[]}
 
-const NAVY = '#002885'
-const INK = '#1a1a1a'
 /* their files in src/pages draw no blocks, so a block added to one would never show */
 const FORM_ONLY = ['blog', 'contact', 'image-license-info', 'privacy-policy']
 const QUERY = `*[(_type == "page" || (_type == "caseStudy" && pageType == "Case Study") || _type == "blogPost") && !(_id in path("versions.**"))]{_id, _type, title, "slug": slug.current, orderRank, publishedAt, _createdAt}`

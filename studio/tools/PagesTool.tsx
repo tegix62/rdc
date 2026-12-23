@@ -40,8 +40,8 @@ import {usePageDoc} from './pages/usePageDoc'
 import {isHome, isHomeBlock} from '../../src/lib/homeBlocks'
 import {useNarrow} from './rooms/narrow'
 import {PAPER} from './ui'
+import {ALERT, NAVY} from './look'
 
-const NAVY = '#002885'
 const validSections = (doc: any): any[] => (Array.isArray(doc?.sections) ? doc.sections.filter((x: any) => x && typeof x._type === 'string') : [])
 
 /* Publish: the document's own publish operation (what Structure's Publish runs), after any change still being written. */
@@ -265,7 +265,7 @@ function PagesTool() {
 
   const name = pageName(doc)
   if (narrow && !openId) return <div data-pages-tool style={{height: '100%', background: PAPER}}><PageList openId={null} onOpen={open} onNew={create} width="100%" /></div>
-  const line = error ? <div data-not-saved role="alert" style={{flex: 'none', padding: '6px 16px', background: '#d0021b', color: '#fff', font: '700 14px/20px "Inter Tight", sans-serif'}}>{error}</div> : null
+  const line = error ? <div data-not-saved role="alert" style={{flex: 'none', padding: '6px 16px', background: ALERT, color: '#fff', font: '700 14px/20px "Inter Tight", sans-serif'}}>{error}</div> : null
   if (narrow) {
     const picked = isPost ? post.picked > 0 : live.length > 0
     return (

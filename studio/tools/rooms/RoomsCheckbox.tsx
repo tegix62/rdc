@@ -6,7 +6,7 @@
 import type {ChangeEvent} from 'react'
 import {Checkbox} from '@sanity/ui'
 import {useNarrow} from './narrow'
-import {COLOR} from './ui/tokens'
+import {COLOR} from '../look'
 
 type Props = {checked: boolean; onChange: (e: ChangeEvent<HTMLInputElement>) => void; disabled?: boolean; 'aria-label'?: string}
 

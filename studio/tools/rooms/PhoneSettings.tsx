@@ -8,9 +8,9 @@ import type {Env} from './Composer'
 import {Details, type RoomFull} from './Drawer'
 import {WordsPanel} from './WordsPanel'
 import {COPY} from './ui/copy'
-import {Icon} from './ui/Icon'
+import {Icon} from '../icons'
 import {R_CSS} from './ui/RButton'
-import {COLOR, FONT} from './ui/tokens'
+import {COLOR, FONT} from '../look'
 
 type Which = 'details' | 'words'
 
@@ -23,7 +23,7 @@ export function PhoneSettings({env, full, reload, onChanged}: {env: Env; full: R
         <button type="button" data-rfocus data-settings-row={k} aria-expanded={on} onClick={() => setOpen(on ? null : k)}
           style={{all: 'unset', boxSizing: 'border-box', width: '100%', minHeight: 56, padding: '0 12px', display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer'}}>
           <span style={{flex: 1, fontFamily: FONT.head, fontSize: 17, fontWeight: 600, color: COLOR.ink}}>{name}</span>
-          <Icon name={on ? 'chevron-up' : 'chevron-right'} />
+          <Icon name={on ? 'chevron-up' : 'chevron-right'} size={18} />
         </button>
         {on && <div data-settings-open={k} style={{padding: '0 12px 12px'}}>{body()}</div>}
       </div>

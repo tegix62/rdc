@@ -5,7 +5,7 @@
 */
 import {useEffect, useRef, useState} from 'react'
 import {RButton, R_CSS} from './ui/RButton'
-import {COLOR, FONT} from './ui/tokens'
+import {COLOR, FONT} from '../look'
 
 export type PopItem = {text: string; onClick: () => void; disabled?: boolean; pressed?: boolean; divider?: boolean}
 

@@ -1,5 +1,5 @@
 /* PAGES: the plus on the strips and the empty places. Drawn, not typed: two navy bars, 2px, square ends, 16px across. */
-const NAVY = '#002885'
+import {NAVY} from '../look'
 
 export function Plus() {
   return (

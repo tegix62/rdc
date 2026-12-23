@@ -60,9 +60,9 @@ import {TypeWords, WordTools, caretLine, drawnRuns} from './TypeWords'
 import {canType, isHead, putWords, runsOf} from '../../../src/lib/builder/words'
 import {LATTICE_OF, columnLines} from './gridLines'
 import {insertInPost, layoutForOrder, moveInPost, removeFromPost} from '../../../src/lib/layout/postOrder'
+import {NAVY} from '../look'
 
 const GREY_FILL = '#f4f4f4'
-const NAVY = '#002885'
 
 /* Typing in a box of words (TypeWords, as on every page): the canvas provides it; a box drawn without it only shows. */
 interface EditApi {

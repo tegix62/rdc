@@ -4,9 +4,9 @@
 */
 import {useState} from 'react'
 import {COPY} from './ui/copy'
-import {Icon} from './ui/Icon'
+import {Icon} from '../icons'
 import {RButton, R_CSS} from './ui/RButton'
-import {COLOR, FONT} from './ui/tokens'
+import {COLOR, FONT} from '../look'
 
 const K = COPY.looks
 export type BarLookKind = 'cover' | 'set' | 'board' | 'next'

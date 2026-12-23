@@ -7,8 +7,8 @@ import {useEffect, useLayoutEffect, useRef} from 'react'
 import {createPortal} from 'react-dom'
 import {AddSheet} from './AddSheet'
 import {PAPER} from '../ui'
+import {NAVY} from '../look'
 
-const NAVY = '#002885'
 /* Where a click would open a chooser again: the click that closes this one stops there. */
 const REOPENS = '[data-page-bg], [data-add-zone]'
 

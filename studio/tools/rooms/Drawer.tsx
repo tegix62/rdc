@@ -5,7 +5,7 @@
   look · Close / turn off.
 */
 import {useCallback, useEffect, useState, type ReactNode} from 'react'
-import {COLOR, FONT} from './ui/tokens'
+import {COLOR, FONT} from '../look'
 import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {RoomsTextArea} from './RoomsTextArea'
@@ -46,7 +46,7 @@ export function DateField({label, value, onSave, placeholder}: {label: string; v
         <Box flex={1}><RoomsTextInput fontSize={1} aria-label={label} value={v} placeholder={placeholder ?? 'Type a date any way, or pick one'} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => commit(v)} onKeyDown={(e) => e.key === 'Enter' && commit(v)} /></Box>
         <input type="date" aria-label={`${label}: calendar`} value={value} onChange={(e) => commit(e.currentTarget.value)} style={{width: 34, height: 32, border: '1px solid #1a1a1a', padding: 0, background: '#fff'}} />
       </Flex>
-      {bad && <Text size={1} style={{color: '#b3261e'}}>That doesn’t read as a date. Try “Dec 21”, “12/21/2026” or “tomorrow”.</Text>}
+      {bad && <Text size={1} style={{color: COLOR.alert}}>That doesn’t read as a date. Try “Dec 21”, “12/21/2026” or “tomorrow”.</Text>}
     </Stack>
   )
 }

@@ -1,0 +1,23 @@
+/*
+  The look of the Studio's tools, Pages and Rooms alike (Chris: one set of parts). Solid colours only: no transparency,
+  no gray text. Alert red is for errors, what is overdue and what takes something away, nothing else. Two typefaces.
+*/
+export const COLOR = {
+  ink: '#1a1a1a',
+  navy: '#002885',
+  navyDark: '#001c5e',
+  gray: '#f4f4f4',
+  white: '#ffffff',
+  alert: '#a31515',
+} as const
+
+export const FONT = {
+  head: "'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif",
+  body: "'Gothic A1', system-ui, -apple-system, 'Segoe UI', sans-serif",
+} as const
+
+/* the ones a style line names most */
+export const NAVY = COLOR.navy
+export const NAVY_DARK = COLOR.navyDark
+export const INK = COLOR.ink
+export const ALERT = COLOR.alert

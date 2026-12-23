@@ -22,9 +22,9 @@ import type {Env} from './rooms/Composer'
 import {RoomScreen} from './rooms/RoomScreen'
 import {BAR_H, useNarrow} from './rooms/narrow'
 import {PasteScope} from './rooms/PasteScope'
-import {Icon} from './rooms/ui/Icon'
+import {Icon} from './icons'
 import {RButton} from './rooms/ui/RButton'
-import {FONT} from './rooms/ui/tokens'
+import {FONT} from './look'
 import {NewRoomForm} from './rooms/NewRoomForm'
 import {DesktopRoomList} from './rooms/DesktopRoomList'
 import {PhoneHome} from './rooms/PhoneHome'
@@ -67,7 +67,7 @@ function SavedToast() {
     window.addEventListener('rooms-saved', show)
     return () => { window.removeEventListener('rooms-saved', show); clearTimeout(t) }
   }, [])
-  return <div data-saved aria-live="polite" style={{position: 'fixed', right: narrow ? 12 : 16, bottom: narrow ? BAR_H + 24 : 16, zIndex: 900, pointerEvents: 'none', background: '#1a1a1a', color: '#fff', font: `600 14px/18px ${FONT.head}`, padding: '8px 12px', display: on ? 'flex' : 'none', alignItems: 'center', gap: 6}}>{on && <>Saved<Icon name="check" /></>}</div>
+  return <div data-saved aria-live="polite" style={{position: 'fixed', right: narrow ? 12 : 16, bottom: narrow ? BAR_H + 24 : 16, zIndex: 900, pointerEvents: 'none', background: '#1a1a1a', color: '#fff', font: `600 14px/18px ${FONT.head}`, padding: '8px 12px', display: on ? 'flex' : 'none', alignItems: 'center', gap: 6}}>{on && <>Saved<Icon name="check" size={18} /></>}</div>
 }
 
 /** Every button answers the pointer: a hover edge, a press, a visible keyboard focus. */

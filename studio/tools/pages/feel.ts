@@ -6,6 +6,7 @@
 */
 import {useLayoutEffect, useRef} from 'react'
 import type {RefObject} from 'react'
+import {NAVY} from '../look'
 
 export const PULL = 34
 const LEAN = 40
@@ -47,7 +48,6 @@ export const lean = (now: Spot, start: Spot, hand: {dx: number; dy: number}, sca
 /** What is leaned on gives a little. */
 export const give = (held: {dx: number; dy: number}, hand: {dx: number; dy: number}, scale = 1) => ({x: lim((hand.dx - held.dx) * 0.12, 4 / scale), y: 6 / scale})
 
-const NAVY = '#002885'
 const LINE = 24
 /** Words lean only by whole lines: wherever they are, they stand on one. */
 export const onLine = (y: number) => Math.round(y / LINE) * LINE

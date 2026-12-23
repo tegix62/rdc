@@ -5,13 +5,13 @@
 */
 import {useEffect, useRef} from 'react'
 import {COPY} from './ui/copy'
-import {Icon, type IconName} from './ui/Icon'
-import {COLOR} from './ui/tokens'
+import {Icon, type IconName} from '../icons'
+import {COLOR} from '../look'
 
 export type ElementKind = 'text' | 'image' | 'sketches' | 'page'
 const E = COPY.elements
 const ITEMS: {id: ElementKind; icon: IconName; label: string}[] = [
-  {id: 'text', icon: 'text', label: E.text}, {id: 'image', icon: 'image', label: E.image}, {id: 'sketches', icon: 'grid', label: E.sketches}, {id: 'page', icon: 'page', label: E.page},
+  {id: 'text', icon: 'text', label: E.text}, {id: 'image', icon: 'picture', label: E.image}, {id: 'sketches', icon: 'grid', label: E.sketches}, {id: 'page', icon: 'page', label: E.page},
 ]
 
 export function ElementChooser({at, page, onChoose, onClose}: {at: {left: number; top: number}; /** offer a new page too (the plus, not a drawn area) */ page: boolean; onChoose: (c: ElementKind) => void; onClose: () => void}) {

@@ -11,9 +11,8 @@ import type {CSSProperties, ReactNode} from 'react'
 import {useClient} from 'sanity'
 import {HOME_HEADLINE, HOME_ROW_MAX} from '../../../src/lib/homeBlocks'
 import {caretToTap} from './caret'
+import {INK, NAVY} from '../look'
 
-const NAVY = '#002885'
-const INK = '#1a1a1a'
 const HEAD = '"Inter Tight Variable", "Inter Tight", sans-serif'
 const BODY = '"Gothic A1", sans-serif'
 const PER = 7 // HomeField.astro: how many of a project's pieces show beside its own picture

@@ -49,9 +49,8 @@ import {baselinePhase, BASELINE_STEP, columnLines, squaresPath, TEXT_HEAD} from 
 export type {GridId} from './gridLines'
 
 import type {GridId} from './gridLines'
+import {INK, NAVY} from '../look'
 export type Pick = {rowKey: string; itemKey: string}
-const NAVY = '#002885'
-const INK = '#1a1a1a'
 const GRID_BLUE = '#8fa5e6'
 const BASE_BLUE = '#c3cde8'
 const PAD = 12 // round words being typed in: where they are taken hold of to move, nothing drawn

@@ -10,7 +10,7 @@ import {REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms
 import {PopMenu} from './PopMenu'
 import {ADDABLE, BLOCK_NAME, moveBlock} from './blocksUi'
 import {COPY} from './ui/copy'
-import {Icon} from './ui/Icon'
+import {Icon} from '../icons'
 
 /* The row's own controls (new page, up, down, Wording) show on the row under the pointer, the open row and the row with focus; a touch screen has no pointer, so there they always show. They stay in the page either way. */
 const ROW_CSS = `[data-block] [data-row-controls]{opacity:0}[data-block]:hover [data-row-controls],[data-block]:focus-within [data-row-controls],[data-block][data-row-open] [data-row-controls]{opacity:1}@media (hover:none){[data-block] [data-row-controls]{opacity:1}}`
@@ -70,7 +70,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
                 <Box style={{width: 18}} />
               ) : (
                 <span data-drag draggable aria-label="Drag to move" title="Drag to move" style={{cursor: 'grab', width: 18, textAlign: 'center', color: '#1a1a1a', userSelect: 'none', display: 'flex', justifyContent: 'center'}}
-                  onDragStart={(e) => { setDragging(b.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.id) }} onDragEnd={() => setDragging(null)}><Icon name="grip" /></span>
+                  onDragStart={(e) => { setDragging(b.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.id) }} onDragEnd={() => setDragging(null)}><Icon name="grip" size={18} /></span>
               )}
               <Box flex={1} style={{minWidth: 0}}>
                 <Flex gap={2} align="baseline">
@@ -88,8 +88,8 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
               )}
               {!cover && (
                 <span data-row-controls style={{display: 'flex'}}>
-                  <Button fontSize={1} padding={2} mode="bleed" icon={<Icon name="up" />} aria-label="Move up" disabled={!prevShown || prevShown.type === 'cover'} onClick={() => prevShown && move(b.id, blocks.indexOf(prevShown))} />
-                  <Button fontSize={1} padding={2} mode="bleed" icon={<Icon name="down" />} aria-label="Move down" disabled={!nextShown} onClick={() => nextShown && move(b.id, blocks.indexOf(nextShown))} />
+                  <Button fontSize={1} padding={2} mode="bleed" icon={<Icon name="up" size={18} />} aria-label="Move up" disabled={!prevShown || prevShown.type === 'cover'} onClick={() => prevShown && move(b.id, blocks.indexOf(prevShown))} />
+                  <Button fontSize={1} padding={2} mode="bleed" icon={<Icon name="down" size={18} />} aria-label="Move down" disabled={!nextShown} onClick={() => nextShown && move(b.id, blocks.indexOf(nextShown))} />
                 </span>
               )}
               <span data-row-controls style={{display: 'flex'}}><Button data-open fontSize={1} padding={1} mode="bleed" text={isOpen ? 'Close' : 'Wording'} aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : b.id)} /></span>

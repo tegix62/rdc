@@ -1306,7 +1306,7 @@ for (const size of SIZES) {
   const t = await mount(size, someDocs())
   const {p, name} = t
   const published = () => p.evaluate(() => window.__publishes ?? [])
-  const red = () => p.locator('[data-page-settings] input').evaluateAll((els) => els.filter((e) => getComputedStyle(e).borderTopColor === 'rgb(208, 2, 27)').map((e) => e.dataset.field).join())
+  const red = () => p.locator('[data-page-settings] input').evaluateAll((els) => els.filter((e) => getComputedStyle(e).borderTopColor === 'rgb(163, 21, 21)').map((e) => e.dataset.field).join())
   const off = () => p.locator('[data-publish]').evaluate((e) => String(e.hasAttribute('data-off')))
   const type = async (field, text) => { await p.locator(`[data-field="${field}"]`).fill(text) }
   await t.plus('page')

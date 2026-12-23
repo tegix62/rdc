@@ -10,9 +10,8 @@ import {useClient} from 'sanity'
 import {cdnSrc} from './PageCanvas'
 import {Plus} from './Plus'
 import {say} from './saving'
+import {INK, NAVY} from '../look'
 
-const NAVY = '#002885'
-const INK = '#1a1a1a'
 const QUERY = `*[_type == "sanity.imageAsset" && count(*[category == "Sketch" && references(^._id)]) == 0] | order(_createdAt desc){_id, originalFilename, altText}`
 const SQUARE = {display: 'block', width: '100%', aspectRatio: '1 / 1', padding: 0, border: 0, borderRadius: 0, background: '#f4f4f4', cursor: 'pointer', overflow: 'hidden'} as const
 

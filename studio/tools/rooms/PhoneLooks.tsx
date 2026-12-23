@@ -6,7 +6,7 @@
 import {COPY} from './ui/copy'
 import {R_CSS} from './ui/RButton'
 import {SwatchPicture, type Swatch} from './LayoutSwatches'
-import {COLOR, FONT} from './ui/tokens'
+import {COLOR, FONT} from '../look'
 
 const K = COPY.looks
 export type LookKind = 'cover' | 'set' | 'board' | 'next'

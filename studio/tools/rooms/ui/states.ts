@@ -4,7 +4,7 @@
   its label (the part draws the 4px bar); confirm is the second tap of a removal.
 */
 import type {CSSProperties} from 'react'
-import {COLOR, FONT} from './tokens.ts'
+import {COLOR, FONT} from '../../look.ts'
 
 export type Variant = 'primary' | 'secondary' | 'quiet'
 export type BtnState = 'rest' | 'pressed' | 'focus' | 'disabled' | 'busy' | 'done' | 'confirm'

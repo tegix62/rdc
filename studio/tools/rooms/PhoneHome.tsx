@@ -5,7 +5,7 @@
 import {groupRooms, type HomeRoom} from './homeGroups'
 import {COPY} from './ui/copy'
 import {RButton, R_CSS} from './ui/RButton'
-import {COLOR, FONT} from './ui/tokens'
+import {COLOR, FONT} from '../look'
 import {dueText} from '../../../src/lib/rooms/cadence'
 
 type Props = {

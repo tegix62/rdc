@@ -5,7 +5,7 @@
 */
 import {useState, type ButtonHTMLAttributes, type ReactNode} from 'react'
 import {buttonStyle, type BtnState, type Variant} from './states.ts'
-import {COLOR, FONT} from './tokens.ts'
+import {COLOR, FONT} from '../../look.ts'
 
 /** Keyboard focus ring (the site's: 2px navy, offset 2). Added once, to the tool's stylesheet. */
 /** `!important`: the plain buttons reset themselves inline (`all: unset`), which would otherwise beat this rule. data-rfocus marks those. */

@@ -6,7 +6,7 @@
 import {COPY} from './ui/copy'
 import {SwatchPicture, type Swatch} from './LayoutSwatches'
 import {COLOR, FONT} from '../look'
-import {SELECTED} from './ui/states'
+import {SELECTED} from '../buttonStyle'
 
 const K = COPY.looks
 export type LookKind = 'cover' | 'set' | 'board' | 'next'
@@ -18,7 +18,7 @@ const PICTURE: Record<LookKind, Swatch[]> = {cover: ['white', 'ink', 'whiteTitle
 function Look({value, name, swatch, on, onClick}: {value: string; name: string; swatch: Swatch; on: boolean; onClick: () => void}) {
   return (
     <button type="button" data-look={value} data-rfocus aria-pressed={on} aria-label={name} title={name} onClick={onClick}
-      style={{all: 'unset', boxSizing: 'border-box', cursor: 'pointer', minWidth: 52, minHeight: 44, padding: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', background: COLOR.white, border: '1px solid ' + COLOR.ink, ...(on ? SELECTED : {})}}>
+      style={{all: 'unset', boxSizing: 'border-box', cursor: 'pointer', minWidth: 48, minHeight: 44, padding: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', ...(on ? SELECTED : {})}}>
       <SwatchPicture name={swatch} scale={0.9} />
     </button>
   )

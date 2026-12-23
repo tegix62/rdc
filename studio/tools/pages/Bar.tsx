@@ -5,7 +5,8 @@
 */
 import type {ReactNode} from 'react'
 import {Icon} from '../icons'
-import {FINGER, Group, IconButton, phoneBtn} from './PhoneChrome'
+import {Group, IconButton, RButton} from '../button'
+import {FINGER} from '../buttonStyle'
 import {GRID_IDS} from './gridLines'
 import type {GridId} from './gridLines'
 import {NAVY} from '../look'
@@ -21,13 +22,13 @@ export function Bar({title, onPages, listOpen, onTitle, onShuffle, deals, grid, 
   canUndo: boolean; undo: () => void; canRedo: boolean; redo: () => void; publish: ReactNode
 }) {
   const choice = (g: GridId | 'free', on: boolean, press: () => void, data: Record<string, string>) => (
-    <button key={g} type="button" aria-pressed={on} title={g === 'free' ? 'Boxes and loose pieces ignore the column lines while this is on' : undefined} onClick={press} style={{...phoneBtn(on), gap: 6, padding: '0 10px'}} {...data}><Icon name={g} />{g[0].toUpperCase() + g.slice(1)}</button>
+    <RButton key={g} aria-pressed={on} title={g === 'free' ? 'Boxes and loose pieces ignore the column lines while this is on' : undefined} onClick={press} style={{gap: 6, padding: '0 10px'}} {...data}><Icon name={g} />{g[0].toUpperCase() + g.slice(1)}</RButton>
   )
   return (
     <div data-tray style={{display: 'flex', alignItems: 'center', gap: 8, height: 56, flex: '0 0 56px', padding: '0 8px', boxSizing: 'border-box', borderBottom: `1px solid ${NAVY}`, background: '#fff'}}>
       <IconButton icon="back" label="Pages" on={undefined} onPress={onPages} data-back="" data-list-open={listOpen ? '' : undefined} />
       <button type="button" data-page-name title={title} onClick={onTitle} style={{flex: '0 1 auto', minWidth: 60, maxWidth: 240, height: FINGER, padding: '0 8px 0 0', border: 0, background: 'none', textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', font: '700 16px "Inter Tight", sans-serif', color: NAVY, cursor: 'pointer'}}>{title}</button>
-      {onShuffle && <button type="button" data-shuffle style={{...phoneBtn(false, false, true), padding: '0 14px'}} onClick={onShuffle}>Shuffle</button>}
+      {onShuffle && <RButton data-shuffle onClick={onShuffle}>Shuffle</RButton>}
       {deals}
       {onGrid && <Group>
         {GRID_IDS.map((g) => choice(g, gridOn && grid === g, () => onGrid(g), {'data-grid-choice': g}))}

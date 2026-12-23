@@ -5,7 +5,7 @@
 */
 import {useLayoutEffect, useRef} from 'react'
 import type {ClipboardEvent, CSSProperties, FormEvent, KeyboardEvent, ReactNode} from 'react'
-import {IconButton} from './PhoneChrome'
+import {IconButton} from '../button'
 import {fromTyped, toHtml} from '../../../src/lib/builder/words'
 import type {Run, Typed} from '../../../src/lib/builder/words'
 import {caretToTap} from './caret'

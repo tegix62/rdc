@@ -13,7 +13,7 @@ import type {QueueRecord} from './deviceQueue'
 import {COPY} from './ui/copy'
 import {SketchSelectBar} from './SketchSelectBar'
 import {moveTo, parseNumbers, reverseSelected} from './rangeOps'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 import {useNarrow} from './narrow'
 import {Icon} from '../icons'
 

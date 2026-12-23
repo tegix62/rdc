@@ -4,7 +4,7 @@
   numbers, so it only offers Remove. Plain elements; every word from ui/copy.ts.
 */
 import {useState} from 'react'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 import {COPY} from './ui/copy'
 import {COLOR, FONT} from '../look'
 

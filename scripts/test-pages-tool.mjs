@@ -82,7 +82,7 @@ const labels = (sel) => page.locator(`${sel} button`).evaluateAll((bs) => bs.map
 await list()
 check('the list has Home, Work and Pages headings', (await page.locator('[data-page-list]').innerText()).includes('Home') && (await page.locator('[data-page-list]').innerText()).includes('Work') && (await page.locator('[data-page-list]').innerText()).includes('Pages'))
 check('case studies in their order (orderRank)', (await page.locator('[data-page-entry]').allInnerTexts()).join('|') === 'Home|Chateau Seven|Two Point Oh|Dealt|About|Blank|New Post|Old Post', (await page.locator('[data-page-entry]').allInnerTexts()).join('|'))
-check('the open one is navy with white text', await page.locator('[data-page-entry="cs1"]').evaluate((e) => getComputedStyle(e).backgroundColor === 'rgb(0, 40, 133)' && getComputedStyle(e).color === 'rgb(255, 255, 255)'))
+check('the open one has the chosen look: navy words, bold, a line under them', await page.locator('[data-page-entry="cs1"]').evaluate((e) => { const c = getComputedStyle(e); return c.boxShadow === 'rgb(0, 40, 133) 0px -3px 0px 0px inset' && c.fontWeight === '700' && c.color === 'rgb(0, 40, 133)' && c.backgroundColor === 'rgb(255, 255, 255)' }))
 await page.keyboard.press('Escape'); await settle()
 check('Escape puts the list away', (await page.locator('[data-page-list]').count()) === 0)
 await list(); await page.locator('[data-list-away]').click({position: {x: 900, y: 300}}); await settle()
@@ -367,6 +367,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const left = Math.round((width - room) / 2)
   const drawn = () => page.locator('[data-grid-column]').evaluateAll((els) => els.map((e) => parseFloat(e.style.left)).sort((a, b) => a - b))
   const within = (xs, want) => xs.length === want.length && xs.every((x, i) => Math.abs(x - want[i]) <= 1)
+  check('the four grids and Free have five different pictures', new Set(await page.locator('[data-grid-choice] svg, [data-free] svg').evaluateAll((els) => els.map((e) => e.innerHTML))).size === 5)
+  check('the lit grid has the chosen look, and no box', await page.locator('[data-grid-choice][aria-pressed="true"]').evaluate((e) => { const c = getComputedStyle(e); return c.boxShadow === 'rgb(0, 40, 133) 0px -3px 0px 0px inset' && c.fontWeight === '700' && c.borderTopStyle === 'none' }))
   await page.locator('[data-grid-choice="gerstner"]').click(); await settle()
   for (const [choice, id] of [['six', 'six'], ['times', 'times'], ['tufte', 'tufte']]) {
     await page.locator(`[data-grid-choice="${choice}"]`).click(); await settle()
@@ -528,7 +530,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     {_type: 'mediaRowSection', _key: 'rd', edgeToEdge: true, items: pics('rd', 1, 1600, 900)},
   ])
   await settle(200)
-  check('Shuffle is navy with nothing picked, and Select all is gone from the bar', !(await page.locator('[data-shuffle]').isDisabled()) && (await page.locator('[data-shuffle]').evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(0, 40, 133)' && (await page.locator('[data-select-all]').count()) === 0)
+  check('Shuffle is on with nothing picked, navy words and not filled (Publish is the one filled button), and Select all is gone from the bar', !(await page.locator('[data-shuffle]').isDisabled()) && (await page.locator('[data-shuffle]').evaluate((e) => { const c = getComputedStyle(e); return c.color === 'rgb(0, 40, 133)' && c.backgroundColor === 'rgba(0, 0, 0, 0)' })) && (await page.locator('[data-select-all]').count()) === 0)
   const t0 = await tx()
   await page.locator('[data-shuffle]').click(); await settle(150)
   const d = await page.evaluate(() => window.__docs['drafts.cs4'])

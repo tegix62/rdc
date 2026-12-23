@@ -17,7 +17,7 @@ import {PhoneManage} from './PhoneManage'
 import {PhoneSheet} from './PhoneSheet'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 import {FONT} from '../look'
 import {LinkDialog} from './LinkDialog'
 import {PopMenu} from './PopMenu'
@@ -152,7 +152,7 @@ export function RoomScreen({id, env, onChanged}: {id: number; env: Env; onChange
           {p.contract_url && (
             <div data-contract-row style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontFamily: FONT.body, fontSize: 15}}>
               <span>{p.contract_signed_at ? COPY.contract.signed.replace('{date}', new Date(p.contract_signed_at).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'})) : COPY.contract.waiting}</span>
-              <RButton variant={p.contract_signed_at ? 'quiet' : 'secondary'} style={{minHeight: 44}}
+              <RButton style={{minHeight: 44}}
                 onClick={async () => { try { await api(`/people/${p.id}/signed`, {method: 'POST', json: {signed: !p.contract_signed_at}}); await reload() } catch (e) { onFail(e) } }}>
                 {p.contract_signed_at ? COPY.contract.undo : COPY.contract.markSigned}
               </RButton>

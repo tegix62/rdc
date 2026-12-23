@@ -13,7 +13,7 @@ import type {Env} from './Composer'
 import {parseLooseDate} from '../../../src/lib/rooms/looseDate'
 import {splitScope, type ScopeDraft} from '../../../src/lib/rooms/scopePaste'
 import {Dialog} from './ui/Dialog'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 
 type StageRow = {on: boolean; name: string; from: string; to: string; note: string}
 

@@ -4,7 +4,7 @@
 */
 import {groupRooms, type HomeRoom} from './homeGroups'
 import {COPY} from './ui/copy'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 import {COLOR, FONT} from '../look'
 import {dueText} from '../../../src/lib/rooms/cadence'
 

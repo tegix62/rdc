@@ -6,8 +6,8 @@
 import type {ReactNode} from 'react'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
-import {RButton} from './ui/RButton'
-import {SELECTED} from './ui/states'
+import {RButton} from '../button'
+import {SELECTED} from '../buttonStyle'
 import {COLOR, FONT} from '../look'
 import type {HeaderUpdate} from './PhoneRoomHeader'
 
@@ -46,7 +46,7 @@ export function DesktopRoomHeader({company, address, onAddressClick, status, upd
           <RButton key={u.id} aria-label={`Open update ${u.number}`} aria-current={u.id === selected ? 'page' : undefined}
             style={{height: 40, ...(u.id === selected ? SELECTED : {})}} onClick={() => onSelect(u.id)}>{u.label}</RButton>
         ))}
-        <RButton style={{height: 40, border: '1px dashed ' + COLOR.ink}} onClick={onNewUpdate}>{R.newUpdate}</RButton>
+        <RButton style={{height: 40}} onClick={onNewUpdate}>{R.newUpdate}</RButton>
       </div>
     </div>
   )

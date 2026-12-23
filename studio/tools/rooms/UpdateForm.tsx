@@ -7,7 +7,7 @@
 import {useEffect, useState, type ReactNode} from 'react'
 import {Box, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 import {Icon} from '../icons'
 
 /** A form section. Folding ones open on a click of their one-line heading; the others always show. */

@@ -10,7 +10,7 @@ import type {Props} from './BlockList'
 import {ADDABLE, BLOCK_NAME, moveBlock as moveTo} from './blocksUi'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 import {COLOR, FONT} from '../look'
 
 export function PhoneBlockList({startOpen = null, blocks, open: wordingOpen, onOpen: setWordingOpen, info, onChange, onAdd, onRemove, inline, onSelect, body, hidden = new Set()}: Props & {startOpen?: string | null}) {

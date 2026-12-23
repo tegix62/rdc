@@ -31,7 +31,9 @@ import {PageList, pageName} from './pages/PageList'
 import type {PageEntry} from './pages/PageList'
 import {newPage, publishProblem} from './pages/newPage'
 import type {NewType, Problem} from './pages/newPage'
-import {BESIDE_W, GridButton, IconButton, PhoneTools, PhoneTop, phoneBtn} from './pages/PhoneChrome'
+import {BESIDE_W, GridButton, PhoneTools, PhoneTop} from './pages/PhoneChrome'
+import {IconButton, RButton, R_CSS} from './button'
+import {FAINT} from './buttonStyle'
 import {PageSettings} from './pages/PageSettings'
 import {say} from './pages/saving'
 import {useUndoKeys} from './undo'
@@ -63,8 +65,8 @@ function PublishButton({id, doc, problem, hasDraft, idle, onBlocked}: {id: strin
     for (let i = 0; i < 30 && op.current.disabled; i++) await new Promise((r) => setTimeout(r, 100))
     if (!op.current.disabled) op.current.execute()
   }
-  const look = phoneBtn(false, off, !off)
-  return <button type="button" data-publish disabled={off && !problem} data-off={off || undefined} style={{...look, cursor: off && !problem ? 'default' : 'pointer'}} onClick={() => { void press() }}>Publish</button>
+  /* faint when there is nothing to publish; with something missing it is still pressed, to say what */
+  return <RButton variant="primary" data-publish disabled={off && !problem} data-off={off || undefined} style={off && problem ? {background: 'none', color: FAINT} : undefined} onClick={() => { void press() }}>Publish</RButton>
 }
 
 function useProblem(client: any, doc: any): Problem {
@@ -269,6 +271,7 @@ function PagesTool() {
     const picked = isPost ? post.picked > 0 : live.length > 0
     return (
       <div data-pages-tool data-phone-shell style={{isolation: 'isolate', display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.white, position: 'relative'}}>
+        <style>{R_CSS}</style>
         <PhoneTop title={name} onPages={() => setListOpen((o) => !o)} onTitle={() => setSettings(true)} view={view} setView={(v) => { setView(v); setZoomIn(false) }} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo} publish={publishButton} />
         {line}
         <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>
@@ -281,7 +284,7 @@ function PagesTool() {
         <PhoneTools picked={picked} slotRef={setSlot}>
           {view === 'computer' && doc ? (
             <>
-              {!home && <button type="button" data-shuffle style={{...phoneBtn(false, false, true), height: 52, padding: '0 12px', marginRight: 'auto'}} onClick={() => (isPost ? postCtl.current?.shuffle() : shuffle())}>Shuffle</button>}
+              {!home && <RButton data-shuffle style={{flex: 'none', height: 52, marginRight: 'auto', padding: '0 10px'}} onClick={() => (isPost ? postCtl.current?.shuffle() : shuffle())}>Shuffle</RButton>}
               {!home && GRID_IDS.map((g) => <GridButton key={g} grid={g} on={gridOn && grid === g} onPress={() => pickGrid(g)} data-grid-choice={g} />)}
               {!home && <GridButton grid="free" on={free} onPress={() => setFree(!free)} data-free="" />}
             </>
@@ -312,6 +315,7 @@ function PagesTool() {
   const thumbs = !isPost && !home && doc && (sections.length > 0 || !!doc.layoutSpec) ? <DealsStrip readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} /> : null
   return (
     <div data-pages-tool style={{isolation: 'isolate', display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.white}}>
+      <style>{R_CSS}</style>
       <Bar title={name} onPages={() => setListOpen(!listOpen)} listOpen={listOpen} onTitle={() => setSettings(true)} onShuffle={home ? undefined : () => (isPost ? postCtl.current?.shuffle() : shuffle())}
         deals={isPost ? <div ref={setStrip} style={{display: 'flex', flex: '0 1 auto', minWidth: 0}} /> : thumbs}
         grid={grid} onGrid={home ? undefined : pickGrid} gridOn={gridOn} free={free} setFree={setFree} beside={beside} setBeside={(b) => { setBeside(b); setHand('computer') }} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo} publish={publishButton} />

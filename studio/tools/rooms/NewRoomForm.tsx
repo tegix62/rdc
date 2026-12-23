@@ -5,8 +5,8 @@
 */
 import {useEffect, useState} from 'react'
 import {COPY} from './ui/copy'
-import {RButton} from './ui/RButton'
-import {SELECTED} from './ui/states'
+import {RButton} from '../button'
+import {SELECTED} from '../buttonStyle'
 import {COLOR, FONT} from '../look'
 
 type Api = <T = any>(path: string, init?: RequestInit & {json?: unknown}) => Promise<T>

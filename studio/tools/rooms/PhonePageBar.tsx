@@ -5,8 +5,7 @@
 */
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
-import {RButton} from './ui/RButton'
-import {SELECTED} from './ui/states'
+import {RButton} from '../button'
 import {COLOR, FONT} from '../look'
 
 type Props = {
@@ -36,9 +35,7 @@ type Props = {
 
 const L = COPY.layout
 
-const IB = {width: 48, minHeight: 48, padding: 0} as const
-/** the plus is the way to add, so it carries the navy edge the rest do not */
-const ADD = {border: '2px solid ' + COLOR.navy, color: COLOR.navy} as const
+const IB = {width: 48, height: 48, padding: 0} as const
 
 export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, onNext, onTry, onKeep, onBack, onArrange, media, note, onAdd, addNote}: Props) {
   return (
@@ -58,20 +55,20 @@ export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, on
           </>
         ) : canTry && (
           <>
-            <RButton aria-label={L.tryAnother} title={L.tryAnother} style={IB} disabled={kept} onClick={onTry}><Icon name="shuffle" size={18} /></RButton>
-            <RButton aria-label={L.keep} title={L.keep} aria-pressed={kept} style={{...IB, ...(kept ? SELECTED : {})}} onClick={onKeep}><Icon name="lock" size={18} /></RButton>
+            <RButton aria-label={L.tryAnother} title={L.tryAnother} style={IB} disabled={kept} onClick={onTry}><Icon name="shuffle" /></RButton>
+            <RButton aria-label={L.keep} title={L.keep} aria-pressed={kept} style={IB} onClick={onKeep}><Icon name="lock" size={18} /></RButton>
           </>
         )}
         {onArrange && <RButton aria-label={L.arrange} title={L.arrange} style={IB} onClick={onArrange}><Icon name="move" size={18} /></RButton>}
-        {onAdd && <RButton data-add aria-label={L.add} title={L.add} style={{...IB, ...ADD}} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onAdd({left: r.left + r.width / 2, top: r.bottom}) }}><Icon name="plus" size={22} /></RButton>}
+        {onAdd && <RButton data-add aria-label={L.add} title={L.add} style={IB} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onAdd({left: r.left + r.width / 2, top: r.bottom}) }}><Icon name="plus" size={22} /></RButton>}
       </div>
       </div>
       {media && (
         <div data-media-controls style={{display: 'flex', flexDirection: 'column', gap: 6}}>
           <span style={{fontFamily: FONT.head, fontSize: 14, fontWeight: 600, color: COLOR.ink}}>{L.mediaTitle}</span>
           <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
-            {[1, 2, 3, 4].map((n) => <RButton key={n} aria-pressed={media.value === n} onClick={() => media.onChange(n)} style={{minHeight: 44, minWidth: 48, ...(media.value === n ? SELECTED : {})}}>{n}</RButton>)}
-            <RButton aria-pressed={media.value < 0} onClick={() => media.onChange(-3)} style={{minHeight: 44, ...(media.value < 0 ? SELECTED : {})}}>{L.mediaBleed}</RButton>
+            {[1, 2, 3, 4].map((n) => <RButton key={n} aria-pressed={media.value === n} onClick={() => media.onChange(n)} style={{minWidth: 48}}>{n}</RButton>)}
+            <RButton aria-pressed={media.value < 0} onClick={() => media.onChange(-3)}>{L.mediaBleed}</RButton>
           </div>
         </div>
       )}

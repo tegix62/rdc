@@ -4,7 +4,7 @@
   click elsewhere, and its rows are real menu items for keyboards and readers.
 */
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 import {COLOR, FONT} from '../look'
 import {Icon} from '../icons'
 

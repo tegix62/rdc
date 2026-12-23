@@ -4,6 +4,8 @@
   the button's label for a screen reader.
 */
 import type {ReactNode} from 'react'
+import {LATTICES, layerEdges} from '../../src/lib/layout/lattices'
+import type {ColumnLayer} from '../../src/lib/layout/types'
 
 const block = {fill: 'currentColor'} as const
 const ICONS = {
@@ -29,10 +31,6 @@ const ICONS = {
   normal: <><path d="M3 4v16M21 4v16" /><rect x="8" y="8" width="8" height="8" style={block} /></>,
   wide: <><path d="M3 4v16M21 4v16" /><rect x="6" y="8" width="12" height="8" style={block} /></>,
   edge: <><path d="M3 4v3M21 4v3M3 17v3M21 17v3" /><rect x="2" y="9" width="20" height="6" style={block} /></>,
-  gerstner: <path strokeWidth="1.5" d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8zM9 3v18M15 3v18M3 9h18M3 15h18" />,
-  six: <path strokeWidth="1.6" d="M2 4v16M6 4v16M10 4v16M14 4v16M18 4v16M22 4v16" />,
-  times: <path strokeWidth="1.6" d="M2 4v16M4.5 4v16M10 4v16M14 4v16M18 4v16M22 4v16" />,
-  tufte: <><path d="M14 4v16" /><path strokeWidth="1.6" d="M3 6h7M3 10h7M3 14h7M3 18h7M18 6h3M18 10h3" /></>,
   free: <rect x="3" y="4" width="18" height="16" strokeDasharray="2 4" />,
   up: <path d="M12 19.5V4.5M5.25 11.25L12 4.5l6.75 6.75" />,
   down: <path d="M12 4.5v15M5.25 12.75L12 19.5l6.75 -6.75" />,
@@ -45,13 +43,36 @@ const ICONS = {
   grid: <path d="M3.75 3.75h6.75v6.75H3.75zM13.5 3.75h6.75v6.75H13.5zM3.75 13.5h6.75v6.75H3.75zM13.5 13.5h6.75v6.75H13.5z" />,
   page: <path d="M6 3.75h8.25L18.75 8.25v12H6zM14.25 3.75v4.5h4.5" />,
   shuffle: <path d="M3 6.75h3.75c4.5 0 6 10.5 10.5 10.5H21M3 17.25h3.75c1.8 0 3 -2.1 4.05 -4.2M13.5 9.3c1.05 -1.5 2.25 -2.55 3.75 -2.55H21M18 3.75l3 3 -3 3M18 14.25l3 3 -3 3" />,
+  /* every page at once: the shuffle over its pages. `shuffle` alone is this page only. */
+  shuffleAll: <><path d="M3 4h3.75c4.5 0 6 9 10.5 9H21M3 13h3.75c1.8 0 3 -1.8 4.05 -3.6M13.5 7.6C14.55 6.1 15.75 4 17.25 4H21M18 1.5l2.5 2.5 -2.5 2.5M18 10.5l2.5 2.5 -2.5 2.5" /><path style={block} strokeWidth="0" d="M3 17h4v6H3zM10 17h4v6h-4zM17 17h4v6h-4z" /></>,
   move: <path d="M12 3v18M3 12h18M12 3L9 6M12 3l3 3M12 21l-3 -3M12 21l3 -3M3 12l3 -3M3 12l3 3M21 12l-3 -3M21 12l-3 3" />,
   options: <path d="M4.5 6.75h15M4.5 12h15M4.5 17.25h15M9 4.5v4.5M15 9.75v4.5M9 15v4.5" />,
   grip: <path d="M4.5 8.25h15M4.5 15.75h15" />,
   open: <path d="M13.5 4.5h6v6M19.5 4.5L11.25 12.75M16.5 14.25V19.5H4.5V7.5h5.25" />,
 } satisfies Record<string, ReactNode>
-export type IconName = keyof typeof ICONS
+/*
+  One picture per grid, the same in Pages and Rooms, drawn from the grid itself (src/lib/layout/lattices): a square 58
+  units across, a unit being the grid's own. Gerstner: its five column counts, one under the other. Six: six columns.
+  Times: the front page, a name across
+  the top of its narrow column, wide one and four. Tufte: the wide column and the notes in its margin. Room: three columns
+  over six.
+*/
+const columns = (layer: ColumnLayer, y: number, h: number) => { const {starts, ends} = layerEdges(layer); return starts.map((x, i) => <rect key={`${x} ${y}`} x={x} y={y} width={ends[i] - x} height={h} />) }
+const MARGIN = LATTICES.tufte.layers[0]
+const GRIDS = {
+  gerstner: () => LATTICES.mobile.layers.map((l, i) => columns(l, i * 12, 10)),
+  six: () => columns(LATTICES.six.layers[0], 0, 58),
+  times: () => [<rect key="name" width={LATTICES.times.widthUnits} height={12} />, columns(LATTICES.times.layers[0], 16, 42)],
+  tufte: () => { const [words, side] = layerEdges(MARGIN).starts.map((x, i) => ({x, width: MARGIN.tracks![i]})); return [<rect key="words" y={0} height={58} {...words} />, <rect key="a" y={0} height={14} {...side} />, <rect key="b" y={30} height={14} {...side} />] },
+  room: () => [columns(LATTICES.room.layers[0], 0, 36), columns(LATTICES.room.layers[1], 40, 18)],
+} satisfies Record<string, () => ReactNode>
+export type IconName = keyof typeof ICONS | keyof typeof GRIDS
 
-export function Icon({name, size = 24}: {name: IconName; size?: number}) {
-  return <svg data-icon={name} aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={48 / size} strokeLinecap="square" style={{display: 'block', flex: 'none', pointerEvents: 'none'}}>{ICONS[name]}</svg>
+export function Icon({name, size}: {name: IconName; size?: number}) {
+  const box = {'data-icon': name, 'aria-hidden': true, style: {display: 'block', flex: 'none', pointerEvents: 'none'}} as const
+  if (name in GRIDS) return <svg {...box} viewBox="0 0 58 58" width={size ?? 29} height={size ?? 29} fill="currentColor" shapeRendering="crispEdges">{GRIDS[name as keyof typeof GRIDS]()}</svg>
+  return drawn(name as keyof typeof ICONS, box, size ?? 24)
+}
+function drawn(name: keyof typeof ICONS, box: object, size: number) {
+  return <svg {...box} viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={48 / size} strokeLinecap="square">{ICONS[name]}</svg>
 }

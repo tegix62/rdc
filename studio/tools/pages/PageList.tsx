@@ -3,6 +3,7 @@
   One query when the tool opens, and again when a listed document changes. A plus beside Work, Pages and Blog opens a
   new one. The pages that do not draw blocks open their form in Structure; ms-paint is not listed (the site has no page).
 */
+import {SELECTED} from '../buttonStyle'
 import {useEffect, useState} from 'react'
 import {useClient} from 'sanity'
 import {Plus} from './Plus'
@@ -69,7 +70,7 @@ export function PageList({openId, onOpen, onNew, width = 280}: {openId: string |
     const on = e.id === openId
     return (
       <button key={e.id} data-page-entry={e.id} aria-current={on} onClick={() => onOpen(e)}
-        style={{display: 'block', width: '100%', minHeight: 40, height: 40, textAlign: 'left', padding: '0 16px', border: 0, borderRadius: 0, cursor: 'pointer', background: on ? NAVY : COLOR.white, color: on ? '#fff' : INK, font: '400 15px/40px "Gothic A1", sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>
+        style={{display: 'block', width: '100%', minHeight: 40, height: 40, textAlign: 'left', padding: '0 16px', border: 0, borderRadius: 0, cursor: 'pointer', background: COLOR.white, color: INK, font: '400 15px/40px "Gothic A1", sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', ...(on && SELECTED)}}>
         {e.title}
       </button>
     )

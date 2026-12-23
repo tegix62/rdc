@@ -23,9 +23,9 @@ import {RoomScreen} from './rooms/RoomScreen'
 import {BAR_H, useNarrow} from './rooms/narrow'
 import {PasteScope} from './rooms/PasteScope'
 import {Icon} from './icons'
-import {RButton, R_CSS} from './rooms/ui/RButton'
+import {RButton, R_CSS} from './button'
 import {Dialog} from './rooms/ui/Dialog'
-import {buttonStyle} from './rooms/ui/states'
+import {buttonStyle} from './buttonStyle'
 import {FONT} from './look'
 import {NewRoomForm} from './rooms/NewRoomForm'
 import {DesktopRoomList} from './rooms/DesktopRoomList'
@@ -76,7 +76,8 @@ function SavedToast() {
 const FEEL = `
 [data-rooms-root] summary[data-plain]::-webkit-details-marker{display:none}
 [data-rooms-root] button:not(:disabled) { cursor: pointer; }
-@media (hover: hover) { [data-rooms-root] button:not(:disabled):hover { box-shadow: inset 0 0 0 1px #1a1a1a !important; filter: brightness(.96) !important; } }
+@media (hover: hover) { [data-rooms-root] button:not(:disabled):not([data-rbutton]):not([data-rfocus]):hover { box-shadow: inset 0 0 0 1px #1a1a1a !important; filter: brightness(.96) !important; }
+[data-rooms-root] [data-rbutton]:not(:disabled):hover, [data-rooms-root] [data-rfocus]:not(:disabled):hover { filter: brightness(.93) !important; } }
 /* iOS zooms the page when a field under 16px gets focus */
 /* (not checkboxes and radios: WebKit sizes their box from the font size, and they swell over their labels) */
 @media (pointer: coarse) { [data-rooms-root] input:not([type=checkbox]):not([type=radio]), [data-rooms-root] textarea, [data-rooms-root] select { font-size: 16px !important; } }

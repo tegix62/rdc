@@ -10,7 +10,7 @@
 */
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {createPortal} from 'react-dom'
-import {IconButton} from '../pages/PhoneChrome'
+import {IconButton} from '../button'
 import {useSteps, useUndoKeys} from '../undo'
 import {isNarrow, useNarrow} from './narrow'
 import {Box, Flex, Select, Stack, Text} from '@sanity/ui'
@@ -42,7 +42,7 @@ import {moveRelative, visibleBlockIds} from './phoneEdit'
 import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
-import {RButton} from './ui/RButton'
+import {RButton} from '../button'
 import {FONT} from '../look'
 import {Preview, type HandEdit} from './Preview'
 import {HandEditor, blockLabel} from './HandEditor'
@@ -650,7 +650,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
             </Text>
           </Box>
           {(!published || dirty) && (
-            <RButton small variant="primary" onClick={publish} style={{borderBottom: '4px solid #001c5e'}}>{published ? 'Send changes' : 'Send to client'}</RButton>
+            <RButton small variant="primary" onClick={publish}>{published ? 'Send changes' : 'Send to client'}</RButton>
           )}
         </Flex>}
       </Box>
@@ -721,10 +721,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         <Flex data-phone-bar data-send align="center" gap={3} style={{position: 'sticky', bottom: 0, zIndex: 4, flex: 'none', marginTop: 'auto', background: '#fff', padding: '8px 12px 14px'}}>
           <Flex data-pane-tabs flex="none">
             {(['form', 'preview'] as const).map((k) => (
-              <button key={k} type="button" data-rfocus aria-pressed={pane === k} onClick={() => { setWordsFor(null); setPane(k) }}
-                style={{all: 'unset', boxSizing: 'border-box', height: 48, padding: '0 18px', display: 'flex', alignItems: 'center', cursor: 'pointer', font: `600 15px ${FONT.head}`, border: '1px solid #1a1a1a', borderLeftWidth: k === 'preview' ? 0 : 1, background: pane === k ? '#1a1a1a' : '#fff', color: pane === k ? '#fff' : '#1a1a1a'}}>
+              <RButton key={k} aria-pressed={pane === k} onClick={() => { setWordsFor(null); setPane(k) }} style={{height: 48}}>
                 {k === 'form' ? COPY.bar.edit : COPY.bar.preview}
-              </button>
+              </RButton>
             ))}
           </Flex>
           {(!published || dirty) ? (

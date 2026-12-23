@@ -953,10 +953,15 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const n0 = S.parseLayout((await pdr()).layoutSpec).boxes.length
     await page.locator('[data-cell]').nth(0).click({position: {x: 30, y: 30}}); await settle(100)
     await page.locator('[data-cell]').nth(1).click({position: {x: 30, y: 30}, modifiers: ['Shift']}); await settle(100)
-    const tt = await tx()
+    const tt = await tx(), was = (await pdr()).body
     await page.keyboard.press('Delete'); await settle(250)
+    const left = (await pdr()).body, held = await page.locator('[data-cell]').count()
+    check('post: what is removed goes from the post too', left.length < was.length && left.every((b) => was.some((w) => w._key === b._key)), `${was.length} then ${left.length}`)
     check('post: Delete removes the picked boxes, one patch', S.parseLayout((await pdr()).layoutSpec).boxes.length === n0 - 2 && (await tx()) === tt + 1)
-    await page.locator('[data-undo]').click(); await settle(250)
+    await page.locator('[data-shuffle]').click(); await settle(300)
+    check('post: Shuffle does not bring it back', JSON.stringify((await pdr()).body) === JSON.stringify(left) && (await page.locator('[data-cell]').count()) <= held + 1)
+    await page.locator('[data-undo]').click(); await settle(250); await page.locator('[data-undo]').click(); await settle(250)
+    check('post: and Undo brings it back whole', JSON.stringify((await pdr()).body) === JSON.stringify(was))
   }
   /* add a box: the layout and the post's new block in one patch; Undo takes both back; Redo gives them again */
   {

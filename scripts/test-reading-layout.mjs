@@ -10,7 +10,7 @@ import {build} from 'esbuild'
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const outfile = path.join(root, 'node_modules', '.cache', 'reading-layout.mjs')
 await build({stdin: {contents: "export * from './src/lib/layout/readingLayout'; export * from './src/lib/layout/postFlow'; export * from './src/lib/layout/postOrder'; export * from './src/lib/layout/spec'; export {LATTICES} from './src/lib/layout/lattices'", resolveDir: root, loader: 'ts'}, outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
-const {moveInPost, insertInPost, layoutForOrder, readingLayout, readingPieces, postCells, inReadingOrder, headerInGrid, withHeader, serializeLayout, parseLayout, LATTICES} = await import(outfile)
+const {moveInPost, removeFromPost, insertInPost, layoutForOrder, readingLayout, readingPieces, postCells, inReadingOrder, headerInGrid, withHeader, serializeLayout, parseLayout, LATTICES} = await import(outfile)
 let failures = 0
 const check = (name, ok, detail = '') => { if (!ok) failures++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`) }
 
@@ -165,6 +165,7 @@ check('another grid moves each box only to its nearest columns', kept / total > 
   }
   check('a piece moved anywhere: the post is met in its new order, words in their one column, nothing over another, every box its own name', n > 1000 && !bad && !side && !over && !twice && !column, JSON.stringify({n, bad, side, over, twice, column}))
   check('a blank paragraph goes with the words before it', moveInPost(post, ['a'], 'u').map((b) => b._key).join() === 'b,a,e,u,c,d,em,f,w,g')
+  check('removed: the block and the blank paragraph after it, nothing else', removeFromPost(post, ['a']).map((b) => b._key).join() === 'b,u,c,d,em,f,w,g' && removeFromPost(post, ['zz']) === post)
   check('moved to where it is, or in front of nothing known: the same post', moveInPost(post, ['u'], 'c') === post && moveInPost(post, ['g'], null) === post && moveInPost(post, ['u'], 'zz') === post)
   check('a new block goes in front of the one named, or at the end', insertInPost(post, p('n', 3), 'u')[3]._key === 'n' && insertInPost(post, p('n', 3), null).at(-1)._key === 'n')
 }

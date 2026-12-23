@@ -58,7 +58,7 @@ import {keyOf, tied, topsOf} from '../../../src/lib/builder/postMove'
 import {TypeWords, WordTools, caretLine, drawnRuns} from './TypeWords'
 import {canType, isHead, putWords, runsOf} from '../../../src/lib/builder/words'
 import {LATTICE_OF, columnLines} from './gridLines'
-import {insertInPost, layoutForOrder, moveInPost} from '../../../src/lib/layout/postOrder'
+import {insertInPost, layoutForOrder, moveInPost, removeFromPost} from '../../../src/lib/layout/postOrder'
 
 const GREY_FILL = '#f4f4f4'
 const NAVY = '#002885'
@@ -445,17 +445,24 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   ctlRef.current = {shuffle, regrid}
   useEffect(() => { onState({hasContent, picked: picked.length}) }, [hasContent, picked.length])
 
-  /* Delete or Backspace: every picked box goes, in one change (from the last, so the others keep their places). */
+  /* Delete or Backspace: every picked box goes, and what it held goes from the post, in one change (from the last, so the
+     others keep their places). Off the layout alone, it would be back with the next Shuffle. */
   const removePicked = () => {
-    if (!layout || !picked.length) return
-    let next = layout
+    if (!layout || !model || !picked.length) return
+    const keys = model.cells.filter((c) => picked.includes(c.index)).flatMap((c) => c.piece.items.map((i: any) => String(i?._key)))
+    /* from the post as it is now: words being typed when Remove is pressed have just gone in */
+    const without = (d: any) => { const all: any[] = Array.isArray(d.body) ? d.body : []; const body = removeFromPost(all, keys); return body === all ? null : {body} }
+    setPicked([])
+    if (!saved && !keys.includes('header')) { write(without); return }
+    /* the words left stay in the boxes they are in */
+    let next = tied(ensureIds(bakeView(layout)), model.cells)
     for (const index of [...picked].sort((a, b) => b - a)) {
-      const cell = model?.cells.find((c) => c.index === index)
+      const cell = model.cells.find((c) => c.index === index)
       next = deleteBox(next, index)
       for (const i of cell?.piece.items ?? []) if (typeof i?._key === 'string') next = unpinItem(next, i._key)
     }
-    setPicked([])
-    save(next)
+    if (next.forPost) next = {...next, forPost: undefined}
+    write((d: any) => ({layoutSpec: next.boxes.length ? serializeLayout(next) : undefined, ...without(d)}))
   }
   const quiet = beside === 'other'
   useEffect(() => { if (quiet) setPicked([]) }, [quiet])
@@ -754,7 +761,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
         ? <><WordTools onLink={(p) => onEdit(p ?? pickedFirst._key)} />{phone && !beside && <KeyboardDown />}</>
         : <IconButton icon="edit" label="Edit" onPress={() => { const items = pickedCell?.piece.items ?? []; if (canType(items)) setEditing(items[items.length - 1]._key); else onEdit(pickedFirst._key) }} data-bar-edit="" />)}
       {picked.length === 1 && pickedPicture && <IconButton icon="picture" label="Change image" onPress={() => { askPicture() }} data-change-image="" />}
-      <RemoveButton onPress={() => { setEditing(null); removePicked() }} />
+      <RemoveButton onPress={() => { (document.activeElement as HTMLElement | null)?.blur?.(); setEditing(null); removePicked() }} />
     </>
   )
   const kbPad = useKeepTyping(!!phone && !beside && (!!editing || typingField), scroller, () => caretLine() ?? scroller.current?.querySelector<HTMLElement>('[data-typing], [data-block-fields] :focus') ?? null, [editing, typingField])

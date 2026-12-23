@@ -31,7 +31,7 @@ import {BlockList} from './BlockList'
 import {PhoneBlockList} from './PhoneBlockList'
 import {BrowseHint} from './BrowseHint'
 import {PhonePageBar} from './PhonePageBar'
-import {addElement, addPageAfter, withoutBlock, type Added, type Rect} from '../../../src/lib/rooms/deck/elements'
+import {NEW_NOTE, addElement, addPageAfter, withoutBlock, type Added, type Rect} from '../../../src/lib/rooms/deck/elements'
 import {ElementChooser, type ElementKind} from './ElementChooser'
 import {UploadPanel} from './UploadPanel'
 import {FORMATS} from '../../../src/lib/rooms/deck/grid'
@@ -465,7 +465,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         if (!people.length) return setWhoFor(true)
         const names = people.map((p) => p.name)
         const to = names.length > 2 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names.join(' and ')
-        if (!(await sure(`Send Update ${upd.number} to ${to}? They see it at once.`, 'Send'))) return
+        /* a new text nobody wrote in would go to them as it stands: say so where it can still be stopped */
+        const unwritten = blocks.some((b) => b.type === 'note' && !hidden.has(b.id) && Object.values(NEW_NOTE).some((w) => w === b.heading || w === b.text)) ? ' One text still says “Write here.” or “New text”.' : ''
+        if (!(await sure(`Send Update ${upd.number} to ${to}? They see it at once.${unwritten}`, 'Send'))) return
         setUpd(await api<UpdateRow>(`/updates/${upd.id}/publish`, {method: 'POST', json: {}}))
         asSent.current = steps.current.undo.length
       }
@@ -508,6 +510,9 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
   /** open a block's editor in the form, scroll to it and flash it */
   const focusBlock = (id: string) => {
     setOpen(id)
+    showBlock(id)
+  }
+  const showBlock = (id: string) => {
     setTimeout(() => { const el = document.querySelector<HTMLElement>(`[data-block-id="${id}"]`); el?.scrollIntoView({block: 'nearest', behavior: 'smooth'}); el?.animate([{outline: '2px solid #1e3a8a'}, {outline: '2px solid transparent'}], {duration: 1200}) }, 50)
   }
   /** a click on a block's bar: show the first page it appears on */
@@ -619,7 +624,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
           {/* a phone gets one tidy row per block, one open at a time; desktop keeps the full list */}
           {(() => {
             const List = narrow ? PhoneBlockList : BlockList
-            return <List {...(narrow ? {startOpen: wordsFor} : {})} blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock}
+            return <List {...(narrow ? {startOpen: wordsFor} : {})} blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={(t) => { const id = addBlock(t); if (!narrow) showBlock(id); return id }} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock}
               body={(b) => <BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} />} />
           })()}
 

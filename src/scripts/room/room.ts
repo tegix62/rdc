@@ -138,12 +138,14 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     else if (overlay === 'menu') h += renderMenu(c);
     // the page is rebuilt from scratch: hold its height for a moment so the browser cannot clamp the scroll position to the top
     root.style.minHeight = `${root.offsetHeight}px`;
+    const held = root.querySelector('.room-viewer, .room-sheet, .room-menu') ? (document.activeElement as HTMLElement | null) : null;
+    const key = !held || !root.contains(held) ? '' : held.dataset.step ? `[data-step="${held.dataset.step}"]:not([disabled])` : held.dataset.pick ? '[data-pick]' : '';
     root.innerHTML = h;
     fitRoomBaselines(root);
     html.classList.toggle('room-locked', !!(viewer || overlay));
     if (Math.abs(scrollY - y) > 1) window.scrollTo({top: y, behavior: 'instant'});
     requestAnimationFrame(() => requestAnimationFrame(() => { root.style.minHeight = ''; }));
-    if (viewer || overlay) (root.querySelector('.room-viewer [data-close], .room-sheet [data-close], .room-menu [data-close]') as HTMLElement | null)?.focus();
+    if (viewer || overlay) ((key && root.querySelector(`.room-viewer ${key}`) || root.querySelector('.room-viewer [data-close], .room-sheet [data-close], .room-menu [data-close]')) as HTMLElement | null)?.focus();
   }
 
   /** Scroll so el sits under the phone's sticky strip (or at the top on desktop). */
@@ -177,7 +179,7 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   async function togglePick(n: number) {
     try {
       const r = await post('picks', {number: n});
-      r.picked ? picks.add(n) : (picks.delete(n), pickNotes.delete(n), saveNotes());
+      r.picked ? picks.add(n) : picks.delete(n); // the note stays: picked again, it is there; only what is picked is ever sent
       browseUi.sent = false;
       render();
     } catch (err) {
@@ -301,6 +303,13 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && (viewer || overlay)) closeLayer();
+    /* Tab goes round inside the layer on top, never to the page behind it */
+    const layer = e.key === 'Tab' && (viewer || overlay) ? root.querySelector('.room-viewer, .room-sheet, .room-menu') : null;
+    if (layer) {
+      const all = [...layer.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, textarea, [tabindex="0"]')].filter((x) => x.getClientRects().length);
+      const i = all.indexOf(document.activeElement as HTMLElement);
+      if (all.length && (i < 0 || i === (e.shiftKey ? 0 : all.length - 1))) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
+    }
     if (viewer && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !(e.target as HTMLElement).closest?.('input, textarea')) {
       e.preventDefault();
       const at = viewer.at + (e.key === 'ArrowRight' ? 1 : -1);

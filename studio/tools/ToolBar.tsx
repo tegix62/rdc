@@ -45,7 +45,7 @@ export function ToolBar({back, name, onName, nameData, middle, history, actions,
           </>}
         </div>
       )}
-      {(actions || history) && <div data-actions style={{display: 'flex', flex: 'none', alignItems: 'center', justifyContent: 'flex-end', gap: narrow ? 0 : 8, ...(history ? {minWidth: narrow ? 164 : 176} : {})}}>{actions}</div>}
+      {(actions || history) && <div data-actions style={{display: 'flex', flex: 'none', alignItems: 'center', justifyContent: 'flex-end', gap: narrow ? 0 : 8, ...(history ? {minWidth: narrow ? 164 : 'min(176px, 18vw)' /* a narrow window gives this room to the name */} : {})}}>{actions}</div>}
     </div>
   )
 }

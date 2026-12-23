@@ -96,14 +96,15 @@ html.room-locked { overflow: hidden; }
 .fr .rail { white-space: normal; display: grid; }
 
 /* sketches: always contained in a 1px box, never cropped */
-.room :is(.cell, .pc, .slotm, .pmed) { position: absolute; border: 1px solid var(--color-ink); background: #fff; padding: 0; display: grid; place-items: center; cursor: zoom-in; color: var(--color-ink); text-decoration: none; overflow: hidden; }
+.room :is(.cell, .pc, .slotm, .pmed) { position: absolute; border: 1px solid var(--color-ink); background: #fff; padding: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; cursor: zoom-in; color: var(--color-ink); text-decoration: none; overflow: hidden; }
 .room :is(.cell, .slotm, .pmed) img { display: block; width: 86%; height: 86%; object-fit: contain; }
 .room .pc { background: var(--stand); }
 .room .pc img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .room .stand { display: block; height: 86%; max-width: 86%; background: var(--stand); }
 .room .pc .stand { height: 100%; max-width: 100%; }
 .room :is(.cell, .pc, .pmed) b { position: absolute; left: 0; top: 0; background: #fff; color: var(--color-ink); border-right: 1px solid var(--color-ink); border-bottom: 1px solid var(--color-ink); font: 600 var(--S) / 1 var(--font-heading); padding: calc(var(--u) * .15) calc(var(--u) * .25); }
-.room :is(.cell, .pc, .slotm, .pmed).pick b { background: var(--color-navy); color: #fff; }
+/* a large sketch is told picked in data-piece (deck/render.ts writes it there, and every saved page is compared with that) */
+.room :is(.cell, .pc, .slotm, .pmed):is(.pick, [data-piece~="pick"]) b { background: var(--color-navy); color: #fff; }
 .room :is(.cell, .pc, .slotm, .pmed):focus-visible { outline: 2px solid var(--color-navy); outline-offset: 1px; z-index: 2; }
 .fr .slotm img { width: 80%; height: 80%; }
 .fr .slotm.bleed { background: var(--stand); border: 0; }
@@ -227,7 +228,8 @@ html.room-locked { overflow: hidden; }
 .room-menu .tl-bar { background: var(--color-ink); border-bottom: 3px solid var(--color-navy); }
 .room-menu .tl-row[data-state="over"] .tl-bar { background: #fff; border: 1px dashed var(--color-ink); }
 .room-menu .tl-row[data-state="planned"] .tl-bar { background: #fff; border: 1px solid var(--color-ink); }
-.room-menu .links { display: flex; gap: var(--u); margin: var(--u) 0 0; padding: 0; list-style: none; }
+.room-menu .links { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * .5); margin: var(--u) 0 0; padding: 0; list-style: none; }
+.room-menu .links li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .room-menu .links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--color-ink); color: inherit; text-decoration: none; font-weight: 600; }
 .room-menu .scope { display: grid; gap: calc(var(--u) * .5); margin-top: var(--u); font: 400 var(--S) / calc(var(--u) * 1.5) var(--font-body); }
 .room-menu .scope p { margin: 0; }

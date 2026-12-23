@@ -214,7 +214,11 @@ function PagesTool() {
       apply(next)
       return next[Math.max(0, Math.min(next.length - 1, at))]
     },
-    onAddToRow: (rowKey, end) => apply(addToRow(now.current, rowKey, end)),
+    onAddToRow: (rowKey, end, kind) => {
+      apply(addToRow(now.current, rowKey, end, kind))
+      const items = now.current.find((s: any) => s._key === rowKey)?.items ?? []
+      return items[end === 'start' ? 0 : items.length - 1]
+    },
     onSetRow: (rowKey, field, value) => apply(setRow(now.current, rowKey, field, value)),
     onRemove: (rowKey, itemKey) => { if (!isHomeBlock(now.current.find((s: any) => s._key === rowKey)?._type)) apply(itemKey ? removeItem(now.current, rowKey, itemKey) : removeItem(now.current, rowKey)) },
     onRemovePicks: (list) => apply(list.reduce((all, p) => {

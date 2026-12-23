@@ -7,6 +7,7 @@
 */
 import {ADD_CHOICES, newBlock} from '../blocks'
 import type {AddId} from '../blocks'
+import {TEXT_ITEM} from '../rowText'
 
 export const MAX_ITEMS = 4
 
@@ -26,13 +27,14 @@ export function placeRow(sections: Sections, at: number, kind: AddId | string): 
   return [...sections.slice(0, i), item, ...sections.slice(i)]
 }
 
-/** An empty picture at that end of a row, only if the row has fewer than 4 items. */
-export function addToRow(sections: Sections, rowKey: string, end: 'start' | 'end'): Sections {
+/** An empty picture, or words, at that end of a row, only if the row has fewer than 4 items. */
+export function addToRow(sections: Sections, rowKey: string, end: 'start' | 'end', kind: 'image' | 'text' = 'image'): Sections {
   const i = indexOf(sections, rowKey)
   if (i < 0 || !isRow(sections[i])) return sections
   const items: any[] = sections[i].items ?? []
   if (items.length >= MAX_ITEMS) return sections
-  const next = end === 'start' ? [emptyPicture(), ...items] : [...items, emptyPicture()]
+  const item = kind === 'text' ? {_type: TEXT_ITEM, _key: newKey(), body: newBlock('text', false).item.body} : emptyPicture()
+  const next = end === 'start' ? [item, ...items] : [...items, item]
   return sections.map((s, j) => (j === i ? {...s, items: next} : s))
 }
 

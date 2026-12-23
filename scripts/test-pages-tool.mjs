@@ -1832,11 +1832,12 @@ for (const size of SIZES) {
   const ends = async () => { await phone.keyboard.press('Enter'); await psettle(150) }
   await headline.tap(); await psettle(120); await phone.keyboard.press('ControlOrMeta+a'); await phone.keyboard.press('Backspace')
   check('phone: an emptied headline still has its width', (await headline.boundingBox()).width > 150)
+  await phone.evaluate(() => { window.__l = []; for (const k of ['pointerdown', 'pointerup', 'pointercancel', 'touchend', 'click', 'focusin', 'focusout', 'scroll']) window.addEventListener(k, (e) => window.__l.push(k + ':' + (e.target?.dataset?.line ?? e.target?.tagName ?? 'page') + (e.target?.isContentEditable ? '*' : '')), true) })
   await ends(); await headline.tap(); await psettle(120)
   if (engine === 'webkit' && !(await phone.evaluate(() => document.activeElement?.isContentEditable))) { console.log('note: in webkit a second tap was needed, so soon after the last'); await psettle(500); await headline.tap(); await psettle(120) }
   const under = await headline.evaluate((e) => { const r = e.getBoundingClientRect(), h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return `${[r.x, r.y, r.width, r.height].map(Math.round)} under it ${h?.outerHTML.slice(0, 90)}` })
   const focused = await phone.evaluate(() => document.activeElement?.tagName + (document.activeElement?.isContentEditable ? ' typed in' : '')); await phone.keyboard.type('Typed again'); await ends()
-  check('phone: an emptied headline can be typed again', (await home())?.[0].heading === 'Typed again', JSON.stringify([(await home())?.[0].heading, await headline.innerText(), focused, under]))
+  check('phone: an emptied headline can be typed again', (await home())?.[0].heading === 'Typed again', JSON.stringify([(await home())?.[0].heading, await headline.innerText(), focused, under, (await phone.evaluate(() => window.__l)).join(' ')]))
   await phone.evaluate(() => { window.__fail = true }); await headline.tap(); await psettle(120); await phone.keyboard.press(END); await phone.keyboard.type(' x'); await ends()
   check('phone: a change that is not saved is said', (await phone.locator('[data-not-saved]').count()) === 1)
   await phone.evaluate(() => { window.__fail = false }); await phone.waitForTimeout(3300)

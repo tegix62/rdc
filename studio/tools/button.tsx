@@ -43,7 +43,7 @@ export function RButton({variant = 'quiet', small, takesAway, busy, progress, di
       onPointerDown={() => setPressed(true)}
       onPointerUp={() => setPressed(false)}
       onPointerLeave={() => setPressed(false)}
-      style={{...buttonStyle(variant, state), ...(small && {height: 28, padding: '0 6px', fontSize: 13, flex: 'none'}), ...(takesAway && state === 'rest' && {color: COLOR.alert}), ...(chosen && SELECTED), ...style}}
+      style={{...buttonStyle(variant, state), ...(small && {height: 24, padding: '0 6px', fontSize: 13, flex: 'none'}), ...(takesAway && state === 'rest' && {color: COLOR.alert}), ...(chosen && SELECTED), ...style}}
     >
       {children}
       {busy && <span data-bar aria-hidden="true" style={{position: 'absolute', left: 0, bottom: 0, height: 4, width: `${Math.round((progress ?? 0.5) * 100)}%`, background: variant === 'primary' ? COLOR.white : COLOR.navy}} />}

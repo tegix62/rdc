@@ -63,8 +63,8 @@ Where it stands:
 |---|---|---|---|
 | Typing on the page, the box round words, Bold, Italic, Link | `TypeWords.tsx`, `words.ts` | the same | its own panels |
 | Dragging: Steps, and what a piece lands on makes room | `feel.ts`, `builder/loose.ts` | the same, through `builder/postMove.ts` | its own (`Preview.tsx`) |
-| Buttons | `PhoneChrome.tsx` (no box, icons) | the same | one of its own, `rooms/ui/RButton.tsx` (boxed); none of Sanity's are left |
-| Icons | `studio/tools/icons.tsx` | the same | the same |
+| Buttons, and how a chosen one looks | `studio/tools/button.tsx`, `buttonStyle.ts` (no box; one filled navy; chosen is a navy line under it and bold) | the same | the same |
+| Icons, and the grids' pictures | `studio/tools/icons.tsx` | the same | the same |
 | Colours and type | `studio/tools/look.ts` | the same | the same |
 | Undo and Redo, their keys and buttons | `studio/tools/undo.ts` | the same | the same, for an open update (`Composer.tsx`); a question, a file and a sketch cannot be brought back and ask first |
 

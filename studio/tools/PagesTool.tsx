@@ -16,9 +16,10 @@ import {PostCanvas} from './pages/PostCanvas'
 import type {PostCtl, PostState} from './pages/PostCanvas'
 import {addToRow, setItemField, moveItem, moveItemToNewRow, moveRow, placeRow, removeItem, setImage, setRow, setBody, setText} from '../../src/lib/builder/edit'
 import {parsePostLayout} from '../../src/lib/layout/postFlow'
+import type {Layout} from '../../src/lib/layout/types'
 import {serializeLayout} from '../../src/lib/layout/spec'
 import {typeStyles} from '../../src/lib/layout/render'
-import {joinLoose} from '../../src/lib/builder/loose'
+import {boxesInOrder, inSight, joinLoose, putAbove} from '../../src/lib/builder/loose'
 import {freshPage, pagesLayout, reconcile, shufflePicked} from '../../src/lib/builder/shuffle'
 import {measureFromDom} from '../lib/measureDom'
 import {GRID_IDS, LATTICE_OF, gridOf} from './pages/gridLines'
@@ -151,6 +152,14 @@ function PagesTool() {
     else void write({sections: next}, {sections: before})
   }, [write])
 
+  /* sections and the layout that holds them, in one patch */
+  const keep = (next: any[], l: Layout) => {
+    const before = now.current, old = {layoutSpec: specNow.current}
+    now.current = next
+    if (next === before) void write({layoutSpec: serializeLayout(l)}, old)
+    else void write({sections: next, layoutSpec: serializeLayout(l)}, {sections: before, ...old})
+  }
+
   /* a change that can end after another page is opened (a picture uploading) goes to its own page */
   const openNow = useRef(openId)
   openNow.current = openId
@@ -210,8 +219,10 @@ function PagesTool() {
 
   const api: CanvasApi = {
     onPlace: (at, kind) => {
-      const next = placeRow(now.current, at, kind)
-      apply(next)
+      const next = placeRow(now.current, at, kind), l = layoutNow.current, under = now.current[at]?._key
+      const nl = l && under && next !== now.current ? reconcile(now.current, next, l, l.latticeId) : null
+      if (nl) keep(next, putAbove(nl, next[at]._key, under))
+      else apply(next)
       return next[Math.max(0, Math.min(next.length - 1, at))]
     },
     onAddToRow: (rowKey, end, kind) => {
@@ -241,14 +252,10 @@ function PagesTool() {
     onSetBlock: (rowKey, next) => apply(now.current.map((s: any) => (s._key === rowKey ? next : s))),
     onEditWords: (rowKey, itemKey, paraKey) => (router as any).navigateIntent('edit', {id: openId, type: doc?._type, path: `sections[_key=="${rowKey}"]${itemKey ? `.items[_key=="${itemKey}"]` : ''}${paraKey ? `.body[_key=="${paraKey}"]` : ''}`}),
     onSetHome: (rowKey, field, value) => later((all) => (all.some((s: any) => s._key === rowKey) ? all.map((s: any) => (s._key === rowKey ? {...s, [field]: value} : s)) : all)),
-    onMoveLoose: (next) => { void write({layoutSpec: serializeLayout(next)}, {layoutSpec: specNow.current}) },
-    onJoin: (key, toRow, index) => {
-      const l = layoutNow.current
-      const before = now.current
-      const r = l ? joinLoose(before, l, key, toRow, index) : null
-      if (!r) return
-      now.current = r.sections
-      void write({sections: r.sections, layoutSpec: r.layout ? serializeLayout(r.layout) : undefined}, {sections: before, layoutSpec: specNow.current})
+    onMoveLoose: (next, all, key) => { const read = inSight(all, next, key); keep(read, read === all ? next : boxesInOrder(next, read)) },
+    onJoin: (key, toRow, index, lift) => {
+      const r = joinLoose(lift.sections, lift.layout, key, toRow, index)
+      if (r && JSON.stringify(r.sections) !== JSON.stringify(now.current)) apply(r.sections)
     },
     onZoomIn: (y, scroller) => { setZoom(false); setTimeout(() => { if (scroller) scroller.scrollTop = Math.max(0, y - 280) }, 60) },
   }

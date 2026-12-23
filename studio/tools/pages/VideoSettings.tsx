@@ -1,6 +1,7 @@
 /*
   PAGES: a picked video's settings in the bar, one click each, no menu inside a menu. The words are the field titles in
-  Structure (schemaTypes/videoFields.ts), shortened. The address (url, file) stays in Structure: Edit opens it there.
+  Structure (schemaTypes/videoFields.ts), shortened. Its link is typed under it (BlockFace's
+  BlockFields); an upload and the caption stay in Structure: Edit opens it there.
   Each click is one change to that item only, made by the canvas that shows this.
 */
 import {Swatch} from './PhoneChrome'

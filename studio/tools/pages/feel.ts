@@ -19,15 +19,15 @@ export interface Hold<T extends Spot> {now: T; held: {dx: number; dy: number; id
 
 const same = (a: Spot, b: Spot) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.w - b.w) < 1
 
-/** The drag after the hand moved to `hand` (page px from where it began). `aim` gives the spot nearest a place; `scale` is the page's. */
-export function step<T extends Spot>(d: Hold<T>, start: Spot, hand: {dx: number; dy: number}, aim: (x: number, y: number) => T, scale = 1): Hold<T> {
+/** The drag after the hand moved to `hand` (page px from where it began). `aim` gives the spot nearest a place; `scale` is the page's; `was`: where the hand was before this move, so a quick flick counts whole. */
+export function step<T extends Spot>(d: Hold<T>, start: Spot, hand: {dx: number; dy: number}, aim: (x: number, y: number) => T, scale = 1, was: {dx: number; dy: number} = hand): Hold<T> {
   const {dx, dy} = hand
   const t = aim(start.x + dx, start.y + dy)
   if (same(t, d.now)) return {now: d.now, held: null}
   const fresh = (s: T) => s.pushed.filter((id) => !d.now.pushed.includes(id))
   const ids = fresh(t)
   if (!ids.length) return {now: t, held: null}
-  const from = d.held ?? {dx, dy}
+  const from = d.held ?? was
   /* held one way it still slides the other, and only the way it is held counts as pulling */
   const down = aim(d.now.x, start.y + dy)
   const freeDown = !fresh(down).length

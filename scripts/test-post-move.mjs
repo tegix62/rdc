@@ -28,4 +28,15 @@ for (const g of ['mobile', 'six', 'times', 'tufte']) for (let s = 1; s < 6; s++)
 check('a shuffled post is tied already and is left as it is', same)
 check('the place worked out for a box is the place the page draws it', right)
 check('one step of a drag is quick', ms < 40, `${ms.toFixed(1)} ms`)
+/* picked up, a post looks the same; and a piece can stand at any height beside a taller one, not only its upper half */
+{
+  const body = [words('a', 900), {_type: 'embed', _key: 'e', code: ''}, words('z', 200)]
+  const box = (id, kind, x, y, w, h) => ({id, kind, x, y, w, h, layer: 0, cols: 2, from: 'post'})
+  const l = {v: 1, latticeId: 'six', amount: 'some', seed: 1, loose: 0, headerUnits: 0, heightUnits: 80, inventory: {head: 0, text: 2, image: 1, video: 0, sketches: 0}, unplaced: {}, pins: {a: 'b1', e: 'b2', z: 'b3'}, boxes: [box('b1', 'text', 0, 0, 28, 40), box('b2', 'image', 30, 42, 28, 3), box('b3', 'text', 0, 48, 28, 14)]}
+  const cells = M.postCells(l, body).cells, on = M.drawnAt(l, cells), before = M.topsOf(cells, l), after = M.topsOf(cells, on)
+  check('picked up, every piece is where it was', ['b1', 'b2', 'b3'].every((id) => before(l, id) === after(on, id)))
+  const long = on.boxes[0].h, off = []
+  for (let y = 0; y < long; y++) { const n = M.moveLoose(on, 'e', {x: 30, y}, {top: (q) => after(q, 'b2')}); if (after(n, 'b2') !== y) off.push(y) }
+  check('beside long words a piece can stand at every height', long > 20 && !off.length, `${long}: ${off}`)
+}
 console.log(bad ? `\n${bad} failed` : '\nall passed'); process.exit(bad ? 1 : 0)

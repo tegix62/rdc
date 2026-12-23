@@ -44,11 +44,12 @@ export function fromTyped(body: any[], typed: Typed[], newKey: () => string): an
     const runs = tidy(t.runs.map((r) => ({text: kept ? r.text : r.text.replace(/\u00a0/g, ' '), marks: r.marks.filter((m) => TAG[m] || defs.some((d) => d._key === m))})))
     const old = runsOf(from)
     const unhead = isHead(from) && t.head === false
+    const tohead = !isHead(from) && t.head === true // made a heading while typing; posts write theirs as h2
     const unlist = !!from.listItem && t.list === false
-    if (!fresh && !unhead && !unlist && !moved.length && runs.length === old.length && runs.every((r, i) => r.text === old[i].text && same(r.marks, old[i].marks))) return from
+    if (!fresh && !unhead && !tohead && !unlist && !moved.length && runs.length === old.length && runs.every((r, i) => r.text === old[i].text && same(r.marks, old[i].marks))) return from
     const key = fresh ? newKey() : from._key
     const {listItem, level, ...plain} = from
-    return {...(unlist ? plain : from), ...(unhead && {style: 'normal'}), _key: key, children: (runs.length ? runs : [{text: '', marks: []}]).map((r, i) => ({_type: 'span', _key: (!fresh && from.children[i]?._key) || `${key}s${i}`, text: r.text, marks: r.marks})), markDefs: defs.filter((d) => runs.some((r) => r.marks.includes(d._key)))}
+    return {...(unlist ? plain : from), ...(unhead && {style: 'normal'}), ...(tohead && {style: 'h2'}), _key: key, children: (runs.length ? runs : [{text: '', marks: []}]).map((r, i) => ({_type: 'span', _key: (!fresh && from.children[i]?._key) || `${key}s${i}`, text: r.text, marks: r.marks})), markDefs: defs.filter((d) => runs.some((r) => r.marks.includes(d._key)))}
   })
   /* the first paragraph keeps the first one's key, also when that one was rubbed out: a post's layout holds the box by it */
   if (out.length && !used.has(String(body[0]._key ?? 0))) out[0] = {...out[0], _key: body[0]._key}

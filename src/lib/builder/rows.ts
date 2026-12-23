@@ -80,7 +80,9 @@ export function textHeight(text: string, width: number, gap = PARA_GAP, px = TEX
     let cur = 0
     let l = 1
     for (const w of para.split(' ')) {
-      if (cur === 0) cur = w.length
+      /* a word longer than the line goes on over the next ones, as the browser breaks it */
+      if (w.length > per) { l += (cur ? 1 : 0) + Math.ceil(w.length / per) - 1; cur = w.length % per || per }
+      else if (cur === 0) cur = w.length
       else if (cur + 1 + w.length <= per) cur += 1 + w.length
       else { l++; cur = w.length }
     }

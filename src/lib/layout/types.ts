@@ -27,6 +27,7 @@ export interface Box {
   locked?: boolean                                         // held in place while the rest is rerolled
   off?: boolean                                            // deliberately off the lattice (Loose >= 0.6)
   from?: 'pages' | 'post'                                  // 'post': written by readingLayout.ts, a post in reading order, every piece pinned to its box. 'pages': written by the Pages tool: the box holds a whole section of the page (a row, a block, a text section), drawn by Sections, not a picture or a share of words
+  exact?: boolean                                          // a page or post a piece was dragged on: every box is where it is drawn, its gaps kept whole (postFlow.ts, fitPagesHeights)
   id?: string                                              // a short name, given when something in a post is pinned to this box (a post's own layout)
 }
 export interface Layout {

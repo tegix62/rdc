@@ -45,16 +45,30 @@ export const lean = (now: Spot, start: Spot, hand: {dx: number; dy: number}, sca
 export const give = (held: {dx: number; dy: number}, hand: {dx: number; dy: number}, scale = 1) => ({x: lim((hand.dx - held.dx) * 0.12, 4 / scale), y: 6 / scale})
 
 const NAVY = '#002885'
-/** Words have no edge of their own: their frame stands this far off them. */
-export const OFF = 12
-/** `--px` is one pixel of the screen, whatever the page is scaled to. */
+const LINE = 24
+/** Words lean only by whole lines: wherever they are, they stand on one. */
+export const onLine = (y: number) => Math.round(y / LINE) * LINE
+/**
+ * Words have no edge of their own, and a box round them is never on the grid. So what shows them is the lines they stand
+ * on, as wide as their column. From the top of a piece to the line above its first one (level with the top of a picture
+ * beside it), and to the line its last one stands on; `first` is where the first line of body text stands.
+ */
+export const ruled = (first: number, h: number) => { const top = first - LINE; return {top, height: Math.floor((h - top + 1) / LINE) * LINE} }
+
+/** `--px` is one pixel of the screen, whatever the page is scaled to; `--first` where the first line of a piece's words stands. */
+const LINES = (color: string) => `background-image:repeating-linear-gradient(to bottom,transparent 0 calc(${LINE}px - var(--px,1px)),${color} calc(${LINE}px - var(--px,1px)) ${LINE}px)!important;background-position:0 var(--first,0px)!important;background-size:100% ${LINE}px!important`
 export const FEEL_CSS = `
 [data-pick]{border-width:calc(1.5*var(--px,1px))!important}
+[data-pick="words"]{border-left-width:0!important;border-right-width:0!important}
 [data-item]{transition:left .12s ease-out,top .12s ease-out,width .12s ease-out,height .12s ease-out,transform .09s ease-out,translate .07s ease-out}
 [data-row]{transition:top .12s ease-out,transform .12s ease-out}
 [data-grab]:active{translate:-3px -4px;box-shadow:5px 6px 0 ${NAVY}}
-[data-grab][data-words]:active{box-shadow:0 0 0 ${OFF}px #fff,0 0 0 calc(${OFF}px + var(--px,1px)) ${NAVY},5px 6px 0 calc(${OFF}px + var(--px,1px)) ${NAVY}}
-@media(hover:hover){[data-hover] [data-item]:hover,[data-hover] [data-cell]:hover{outline:var(--px,1px) solid #8fa5e6}[data-hover] [data-words]:hover{outline-offset:${OFF}px}}
+[data-grab][data-words]:active{translate:none;box-shadow:none;overflow:visible!important}
+[data-grab][data-words]:active::after{content:'';position:absolute;left:0;right:0;top:var(--rule-top);height:var(--rule-h);z-index:-1;box-sizing:border-box;background:#fff;border:solid ${NAVY};border-width:calc(1.5*var(--px,1px)) 0;box-shadow:5px 6px 0 ${NAVY}}
+[data-grab][data-words]:active>:first-child{background-color:transparent!important}
+[data-moving] [data-item][data-words] [data-words-lines]{${LINES('#c3cde8')}}
+[data-item][data-words][data-picked] [data-words-lines],[data-item][data-words][data-grab]:active [data-words-lines]{${LINES('#8fa5e6')}}
+@media(hover:hover){[data-hover] [data-item]:not([data-words]):hover,[data-hover] [data-cell]:not([data-words]):hover{outline:var(--px,1px) solid #8fa5e6}[data-hover] [data-item][data-words]:hover [data-words-lines]{${LINES('#8fa5e6')}}[data-hover] [data-cell][data-words]:hover{box-shadow:0 -1px 0 #8fa5e6,0 1px 0 #8fa5e6}}
 [data-still] [data-item],[data-still] [data-row]{transition:none}
 @media(prefers-reduced-motion:reduce){[data-item],[data-row]{transition:none}}
 `

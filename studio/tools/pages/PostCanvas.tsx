@@ -52,7 +52,7 @@ import {DealsStrip} from './DealsStrip'
 import {pageSize} from './PageCanvas'
 import {useDeleteKey} from './useDeleteKey'
 import type {GridId} from './gridLines'
-import {FEEL_CSS, OFF} from './feel'
+import {FEEL_CSS} from './feel'
 import {LATTICE_OF, columnLines} from './gridLines'
 import {insertInPost, layoutForOrder, moveInPost} from '../../../src/lib/layout/postOrder'
 
@@ -148,7 +148,7 @@ function Words({items, cellIndex}: {items: any[]; opening: boolean; cellIndex?: 
             onClick={() => { if (edit && !typing && was.current && !edit.phone && typeof b._key === 'string' && edit.canType(b._key)) edit.setEditing(b._key) }}
             onBlur={typing ? (e) => { edit!.commit(b._key, e.currentTarget.textContent ?? ''); edit!.setEditing(null) } : undefined}
             onKeyDown={typing ? (e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } else if (e.key === 'Escape') { e.currentTarget.textContent = text; e.currentTarget.blur() } } : undefined}
-            style={{...style, ...(typing ? {userSelect: 'text', cursor: 'text', outline: `1.5px solid ${NAVY}`, outlineOffset: 8} : {})}}
+            style={{...style, ...(typing ? {userSelect: 'text', cursor: 'text', outline: 'none'} : {})}}
           >{b.listItem ? '– ' : ''}{text || (edit && !typing && i === 0 && !items.some(hasWords) ? <span style={{borderBottom: `1px solid ${INK}`}}>Type here</span> : '')}</p>
         )
       })}
@@ -860,7 +860,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                     <div key={c.index} data-cell data-index={c.index} data-selected={picked.includes(c.index) ? '' : undefined} onPointerDown={(e) => cellDown(e, c)} onClick={(e) => tapCell(e, c)}
                       style={{position: 'relative', minWidth: 0, background: '#fff', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: picked.includes(c.index) && editing === null ? 'none' : 'pan-y', ...(lift?.index === c.index ? {zIndex: 60, transform: `translate(${lift.dx}px, ${lift.dy}px) scale(${lift.scale})`, transformOrigin: lift.at} : {}), ...(c.set ? {aspectRatio: `${c.set.w} / ${c.set.h}`} : {})}}>
                       <Content piece={c.piece} opening={false} src={src} set={c.set} cellIndex={c.index} inline={!c.set} />
-                      {picked.includes(c.index) && !editing && <span data-pick style={{position: 'absolute', inset: c.piece.items.every((i: any) => i?._type === 'block') ? -OFF : 0, border: `1.5px solid ${NAVY}`, boxSizing: 'border-box', pointerEvents: 'none'}} />}
+                      {picked.includes(c.index) && !editing && <span data-pick={c.piece.items.every((i: any) => i?._type === 'block') ? 'words' : ''} style={{position: 'absolute', inset: c.piece.items.every((i: any) => i?._type === 'block') ? '-7px 0' : 0, border: `1.5px solid ${NAVY}`, boxSizing: 'border-box', pointerEvents: 'none'}} />}
                       {/* the plus between this piece and the one before it */}
                       {i > 0 && !lift && !editing && (!saved || inReadingOrder(saved)) && typeof c.piece.items[0]?._key === 'string' && list.some((b) => b?._key === c.piece.items[0]._key) && (
                         <button type="button" data-add-zone data-plus-spot="gap" data-plus-open={chooser?.before === c.piece.items[0]._key ? '' : undefined} aria-label="Place here" onPointerDown={(e) => e.stopPropagation()}
@@ -881,7 +881,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                       onPointerDown={(e) => cellDown(e, c)}
                       onClick={(e) => tapCell(e, c)}
                       onDoubleClick={(e) => typeAt(e, c)}
-                      style={{...css(c.style), position: 'relative', minWidth: 0, background: c.piece.items.every((i: any) => i?._type === 'block') ? '#fff' : undefined, cursor: 'move', userSelect: 'none', pointerEvents: out ? 'none' : undefined, touchAction: picked.includes(c.index) ? 'none' : undefined, ...(picked.includes(c.index) || ghost?.over === c.index ? {outline: `1.5px solid ${NAVY}`, outlineOffset: c.piece.items.every((i: any) => i?._type === 'block') ? OFF : 0} : {})}}
+                      style={{...css(c.style), position: 'relative', minWidth: 0, background: c.piece.items.every((i: any) => i?._type === 'block') ? '#fff' : undefined, cursor: 'move', userSelect: 'none', pointerEvents: out ? 'none' : undefined, touchAction: picked.includes(c.index) ? 'none' : undefined, ...(picked.includes(c.index) || ghost?.over === c.index ? (c.piece.items.every((i: any) => i?._type === 'block') ? {boxShadow: `0 -1.5px 0 ${NAVY}, 0 1.5px 0 ${NAVY}`} : {outline: `1.5px solid ${NAVY}`}) : {})}}
                       data-words={c.piece.items.every((i: any) => i?._type === 'block') ? '' : undefined}
                       {...(ghost && ghost.over === c.index ? {'data-drop': ''} : {})}>
                       <Content piece={c.piece} opening={c === firstText} src={src} set={c.set} cellIndex={c.index} />

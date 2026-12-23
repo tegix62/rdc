@@ -323,14 +323,21 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const order = async () => keys(await secs())
   const startOrder = await order()
   await page.locator('[data-row="r1"] [data-item]').first().click(); await settle()
-  const h = await box(page.locator('[data-row-handle]'))
-  const top = await box(row('tx').locator('[data-item]'))
+  { const one = page.locator('[data-row]').filter({hasNot: page.locator('[data-item] + [data-item]')}).locator('[data-item][data-kind="image"]').first(); if (await one.count()) { await one.click(); await settle() } }
+  check('a picture by itself has no bar on it: it moves from anywhere', (await page.locator('[data-pick]').count()) === 1 && (await page.locator('[data-row-handle]').count()) === 0)
+  /* words: shown by the lines they stand on, never by a box off the grid, and dragged from anywhere on them */
+  await row('tx').locator('[data-item]').click(); await settle()
+  { const m = await page.evaluate(() => { const a = document.querySelector('[data-row="tx"] [data-item]').getBoundingClientRect(), p = document.querySelector('[data-pick="words"]').getBoundingClientRect(), l = document.querySelector('[data-row="tx"] [data-words-lines]'), one = l.getBoundingClientRect().top + parseFloat(getComputedStyle(l).getPropertyValue('--first')); const off = (y) => { const o = (((y - one) % 24) + 24) % 24; return Math.min(o, 24 - o) }; return {side: Math.abs(p.left - a.left) + Math.abs(p.right - a.right), top: off(p.top), bottom: off(p.bottom)} })
+    check('picked words: a rule over and under them on their lines, as wide as their column, nothing over the words', m.side < 1 && m.top <= 1 && m.bottom <= 1 && (await page.locator('[data-row-handle]').count()) === 0, JSON.stringify(m)) }
+  const h = await box(row('tx').locator('[data-item]'))
+  const below = await box(row('r1').locator('[data-item]'))
   let before = await tx()
-  await page.mouse.move(h.x + 5, h.y + 20); await page.mouse.down(); await page.mouse.move(h.x + 5, top.y - 10, {steps: 8}); await settle()
-  check('dragging a row shows where it lands', (await page.locator('[data-drop-line]').count()) === 1)
+  await page.mouse.move(h.x + h.width / 2, h.y + 12); await page.mouse.down(); await page.mouse.move(h.x + h.width / 2, below.y + below.height - 10, {steps: 8}); await settle()
+  check('dragging words shows where they land', (await page.locator('[data-drop-line]').count()) === 1)
   await page.mouse.up(); await settle()
   const after = await order()
-  check('dragging a row by its left strip moves it, one patch', (await tx()) === before + 1 && after !== startOrder && after.split(',').indexOf('r1') < after.split(',').indexOf('tx'), after)
+  check('words dragged from the middle of them move, one patch, and no typing starts', (await tx()) === before + 1 && after !== startOrder && after.split(',').indexOf('r1') < after.split(',').indexOf('tx') && (await page.locator('[contenteditable]').count()) === 0, after)
+  { const many = page.locator('[data-row]').filter({has: page.locator('[data-item] + [data-item]')}).first(); await many.locator('[data-item]').first().click(); await settle(); const bar = await box(page.locator('[data-row-handle]')), first = await box(many.locator('[data-item]').first()); check('several in a row: the bar that moves them together stands beside them, not on them', bar.x + bar.width <= first.x && Math.abs(bar.y - first.y) < 60, JSON.stringify([bar, first])) }
   /* a picture into a full row (r4) lands in a new row below it */
   before = await tx()
   const src = await box(page.locator('[data-row="r3"] [data-item]').first())

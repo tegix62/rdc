@@ -19,4 +19,7 @@ const far = F.lean(start, start, {dx: 900, dy: -900})
 const by = (dx) => F.lean(start, start, {dx, dy: 0}).x
 check('the lean is slight, always answers, and has an end', by(20) > 2 && by(20) < 8 && by(300) > by(200) + 1 && far.x < 40 && far.y > -40)
 check('on a page drawn at half size the pull is the same under the hand', F.step(F.step({now: aim(100, 0), held: null}, start, {dx: 155, dy: 0}, aim, 0.5), start, {dx: 155 + F.PULL + 4, dy: 0}, aim, 0.5).now.x === 100)
+check('words lean by whole lines only', [-40, -13, -3, 0, 9, 11, 30].every((y) => F.onLine(y) % 24 === 0) && Math.abs(F.onLine(11)) === 0 && F.onLine(30) === 24)
+const m = F.ruled(17, 96)
+check('the rule over words is one line above their first, and the one under is on a line', m.top === -7 && m.height % 24 === 0 && m.top + m.height <= 97)
 console.log(bad ? `\n${bad} failed` : '\nall passed'); process.exit(bad ? 1 : 0)

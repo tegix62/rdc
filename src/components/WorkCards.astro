@@ -1,0 +1,32 @@
+---
+/*
+  Cards of case studies: "More Work" on a case study, the related work on a post and on a category. An archive card, not a
+  thumbnail: the Archive Mark where one is drawn, the tile inked where one is not. See archiveCard().
+*/
+import Img from './Img.astro';
+import { archiveCard } from '../lib/image';
+
+interface Props { items: any[]; sizes?: string; clients?: boolean }
+const { items, sizes = '(max-width: 40rem) 100vw, (max-width: 60rem) 50vw, 25vw', clients = false } = Astro.props;
+---
+<div class="grid">
+  {items.map((item: any) => {
+    const card = archiveCard(item);
+    return (
+      <a class="card" href={`/work/${item.slug.current}`}>
+        {card.image && (
+          <Img
+            image={card.image}
+            markMode={card.mode}
+            field={card.mode === 'drawn' ? 'archiveMark (Archive Mark)' : 'thumbnail (Tile Image)'}
+            alt={item.title}
+            width={600}
+            sizes={sizes}
+          />
+        )}
+        <p class="card__title">{item.title}</p>
+        {clients && item.client && <p class="card__meta">{item.client}</p>}
+      </a>
+    );
+  })}
+</div>

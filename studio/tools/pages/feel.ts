@@ -4,7 +4,7 @@
   has pulled PULL px further, giving a little meanwhile. All of it is thin lines and short moves: 120ms, none for those who
   ask for reduced motion. Nothing is drawn over a block to say where a piece will land: it is already there.
 */
-import {useLayoutEffect, useRef} from 'react'
+import {useLayoutEffect, useRef, useState} from 'react'
 import type {RefObject} from 'react'
 import {NAVY} from '../look'
 
@@ -105,4 +105,20 @@ export function useSlide(root: RefObject<HTMLElement | null>, moved: unknown, fr
     was.current = {fresh, at}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moved, fresh])
+}
+
+/* the scrolling area the page is drawn in, and its size as it changes */
+export function useArea() {
+  const scroller = useRef<HTMLDivElement>(null)
+  const [area, setArea] = useState({w: 1200, h: 800})
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const read = () => setArea({w: el.clientWidth, h: el.clientHeight})
+    read()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null
+    ro?.observe(el)
+    return () => ro?.disconnect()
+  }, [])
+  return {scroller, area}
 }

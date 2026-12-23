@@ -51,7 +51,7 @@ import {DealsStrip} from './DealsStrip'
 import {cdnSrc, pageSize} from './PageCanvas'
 import {useDeleteKey} from './useDeleteKey'
 import type {GridId} from './gridLines'
-import {FEEL_CSS, give, lean, step, useSlide} from './feel'
+import {FEEL_CSS, give, lean, step, useSlide, useArea} from './feel'
 import type {Hold, Spot} from './feel'
 import {makeRoom, moveLoose} from '../../../src/lib/builder/loose'
 import {keyOf, tied, topsOf} from '../../../src/lib/builder/postMove'
@@ -280,17 +280,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const body = useMemo(() => withHeader(content, headerImage, doc.title, layout), [content, headerImage, doc.title, layout])
 
   /* how wide the area is, and the page in it (the width a case study has) */
-  const scroller = useRef<HTMLDivElement>(null)
-  const [area, setArea] = useState({w: 1200, h: 800})
-  useLayoutEffect(() => {
-    const el = scroller.current
-    if (!el) return
-    const read = () => setArea({w: el.clientWidth, h: el.clientHeight})
-    read()
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null
-    ro?.observe(el)
-    return () => ro?.disconnect()
-  }, [])
+  const {scroller, area} = useArea()
   const full = pageSize(area.w).width
   const [ratio, setRatio] = useState(0) // grid height / drawn width, measured
   const sized = useRef<{model: unknown; area: unknown; out: boolean} | null>(null) // what `ratio` was last measured for

@@ -16,7 +16,9 @@ export const FINGER = 44
 export const FAINT = '#8fa5e6'
 
 /** what is chosen, in both tools: a navy line under it, and bold. Never a box, never colour alone. */
-export const SELECTED: CSSProperties = {color: COLOR.navy, fontWeight: 700, boxShadow: `inset 0 -3px 0 ${COLOR.navy}`}
+const LINE = `inset 0 -3px 0 ${COLOR.navy}`
+/* both: `all: unset` also unsets Safari's -webkit-box-shadow, which there wins over box-shadow */
+export const SELECTED: CSSProperties = {color: COLOR.navy, fontWeight: 700, boxShadow: LINE, WebkitBoxShadow: LINE}
 
 export function buttonStyle(variant: Variant, state: BtnState): CSSProperties {
   const look = (background: string, color: string): CSSProperties => ({

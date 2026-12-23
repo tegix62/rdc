@@ -76,12 +76,12 @@ await settle(200)
 
 /* opening writes nothing; the list is there */
 check('opening writes nothing', (await tx()) === 0 && (await draft()) === null)
-check('the list is folded: the page has the room, and the bar has its name', (await page.locator('[data-page-list]').count()) === 0 && (await page.locator('[data-page-name]').innerText()) === 'Chateau Seven' && (await box(page.locator('[data-computer-page]'))).x === 0)
+check('the list is folded: the page has the room, and the bar has its name', (await page.locator('[data-page-list]').count()) === 0 && (await page.locator('[data-page-name]').innerText()).trim() === 'Chateau Seven' && (await box(page.locator('[data-computer-page]'))).x === 0)
 const list = async () => { if (!(await page.locator('[data-page-list]').count())) { await page.locator('[data-back]').click(); await settle() } }
 const labels = (sel) => page.locator(`${sel} button`).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? b.innerText).join())
 await list()
 check('the list has Home, Work and Pages headings', (await page.locator('[data-page-list]').innerText()).includes('Home') && (await page.locator('[data-page-list]').innerText()).includes('Work') && (await page.locator('[data-page-list]').innerText()).includes('Pages'))
-check('case studies in their order (orderRank)', (await page.locator('[data-page-entry]').allInnerTexts()).join('|') === 'Home|Chateau Seven|Two Point Oh|Dealt|About|Blank|New Post|Old Post', (await page.locator('[data-page-entry]').allInnerTexts()).join('|'))
+check('case studies in their order (orderRank)', (await page.locator('[data-page-entry]').allInnerTexts()).map((x) => x.trim()).join('|') === 'Home|Chateau Seven|Two Point Oh|Dealt|About|Blank|New Post|Old Post', (await page.locator('[data-page-entry]').allInnerTexts()).join('|'))
 check('the open one has the chosen look: navy words, bold, a line under them', await page.locator('[data-page-entry="cs1"]').evaluate((e) => { const c = getComputedStyle(e); return c.boxShadow === 'rgb(0, 40, 133) 0px -3px 0px 0px inset' && c.fontWeight === '700' && c.color === 'rgb(0, 40, 133)' && c.backgroundColor === 'rgb(255, 255, 255)' }))
 await page.keyboard.press('Escape'); await settle()
 check('Escape puts the list away', (await page.locator('[data-page-list]').count()) === 0)
@@ -386,6 +386,9 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const drawn = () => page.locator('[data-grid-column]').evaluateAll((els) => els.map((e) => parseFloat(e.style.left)).sort((a, b) => a - b))
   const within = (xs, want) => xs.length === want.length && xs.every((x, i) => Math.abs(x - want[i]) <= 1)
   check('the four grids and Free have five different pictures', new Set(await page.locator('[data-grid-choice] svg, [data-free] svg').evaluateAll((els) => els.map((e) => e.innerHTML))).size === 5)
+  { const size = page.viewportSize(); await page.setViewportSize({width: 1024, height: size.height}); await settle(150)
+    check('a narrower window: no word in the bar is cut', await page.locator('[data-tool-bar] button').evaluateAll((els) => els.filter((e) => !e.querySelector('[data-name-words]') && e.scrollWidth > e.clientWidth + 1).map((e) => e.innerText).join()) === '')
+    await page.setViewportSize(size); await settle(150) }
   check('the lit grid has the chosen look, and no box', await page.locator('[data-grid-choice][aria-pressed="true"]').evaluate((e) => { const c = getComputedStyle(e); return c.boxShadow === 'rgb(0, 40, 133) 0px -3px 0px 0px inset' && c.fontWeight === '700' && c.borderTopStyle === 'none' }))
   await page.locator('[data-grid-choice="gerstner"]').click(); await settle()
   for (const [choice, id] of [['six', 'six'], ['times', 'times'], ['tufte', 'tufte']]) {
@@ -1778,7 +1781,7 @@ for (const size of SIZES) {
   /* Sanity's own menu is at layer 100, before the tool in the page: the list used to be drawn over it, and the menu looked blank */
   check("phone: Sanity's menu opens over the page list", await phone.evaluate(() => { const m = document.createElement('div'); m.style.cssText = 'position:fixed;inset:0;z-index:100'; document.body.prepend(m); const top = document.elementFromPoint(100, 300) === m; m.remove(); return top }))
   await phone.locator('[data-phone-list] [data-page-entry="pg1"]').tap(); await psettle(200)
-  check('phone: a tap on a page opens it and closes the list', (await phone.locator('[data-phone-list]').count()) === 0 && (await phone.locator('[data-phone-title]').innerText()) === 'About')
+  check('phone: a tap on a page opens it and closes the list', (await phone.locator('[data-phone-list]').count()) === 0 && (await phone.locator('[data-phone-title]').innerText()).trim() === 'About')
 
   /* a post: its boxes stacked, a tap picks, Remove in the row */
   await phone.evaluate(() => { window.__route = {docId: 'bp1'}; window.__rerender() }); await psettle(500)

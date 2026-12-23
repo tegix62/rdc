@@ -26,7 +26,7 @@ export function Bar({title, onPages, listOpen, onTitle, onShuffle, deals, grid, 
     <ToolBar data-tray="" back={{label: 'Pages', onPress: onPages, open: listOpen}} name={title} onName={onTitle} nameData={{'data-page-name': ''}}
       history={{canUndo, undo, canRedo, redo}}
       middle={<>
-        {onShuffle && <RButton data-shuffle onClick={onShuffle}>Shuffle</RButton>}
+        {onShuffle && <RButton data-shuffle style={{flex: 'none'}} onClick={onShuffle}>Shuffle</RButton>}
         {deals}
         {onGrid && <Group>
           {GRID_IDS.map((g) => choice(g, gridOn && grid === g, () => onGrid(g), {'data-grid-choice': g}))}

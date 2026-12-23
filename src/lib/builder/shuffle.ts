@@ -408,9 +408,26 @@ export function boxOf(layout: Layout, key: string): Box | undefined {
   return id === undefined ? undefined : layout.boxes.find((b) => b.id === id)
 }
 
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+
+/** The others out of the way of the box `id`: each one it covers goes down to just under it, and so on down the page. */
+export function makeRoom(boxes: Box[], id: string): Box[] {
+  const me = boxes.find((b) => b.id === id)!
+  const done = [me]
+  const at = new Map<Box, Box>([[me, me]])
+  for (const b of boxes.filter((o) => o !== me).sort((p, q) => p.y - q.y)) {
+    let c = b
+    for (let hit = done.filter((o) => overlaps(c, o)); hit.length; hit = done.filter((o) => overlaps(c, o))) c = {...c, y: Math.max(...hit.map((o) => o.y + o.h)) + GAP_UNITS}
+    done.push(c)
+    at.set(b, c)
+  }
+  return boxes.map((b) => at.get(b)!)
+}
+
 /**
  * The layout after the sections changed (a row placed, removed, resized, moved in the list): every section keeps its box,
- * a row whose shape changed takes its new size where it stood, a new one goes below everything. Null when no piece is
+ * a row whose shape changed takes its new size where it stood (one a piece was taken out of keeps what is left at the size
+ * it had, on the columns) and what it then covers makes room, a new one goes below everything. Null when no piece is
  * loose any more: the page is rows only again and keeps no layout.
  */
 export function reconcile(before: any[], after: any[], layout: Layout, latticeId: string): Layout | null {
@@ -420,5 +437,24 @@ export function reconcile(before: any[], after: any[], layout: Layout, latticeId
     if (b && JSON.stringify(b) !== JSON.stringify(s)) changed.add(s._key)
   }
   const next = boxesFor(after, layout, latticeId, changed)
+  const lat = LATTICES[latticeId]
+  after.forEach((s, i) => {
+    const was = boxOf(layout, s._key)
+    if (!was || !changed.has(s._key)) return
+    let box = next.boxes[i]
+    const had = before.find((x) => x?._key === s._key)?.items?.length ?? 0
+    const has = s.items?.length ?? 0
+    if (lat && has && has < had && was.w < lat.widthUnits) {
+      const wide = (was.w * has) / had
+      const ends = lat.ends.filter((e) => e > was.x && e <= was.x + was.w)
+      const end = ends.reduce((a, e) => (Math.abs(e - was.x - wide) < Math.abs(a - was.x - wide) ? e : a), ends[0] ?? was.x + was.w)
+      const w = end - was.x
+      box = {...box, x: was.x, w, h: Math.max(2, Math.round((box.h * w) / box.w))}
+      next.boxes[i] = box
+    }
+    const grew = box.x < was.x || box.x + box.w > was.x + was.w || box.y + box.h > was.y + was.h
+    if (grew && next.boxes.some((b) => b !== box && overlaps(b, box))) next.boxes = makeRoom(next.boxes, box.id!)
+  })
+  next.heightUnits = Math.max(next.heightUnits, ...next.boxes.map((b) => b.y + b.h + 2))
   return hasLoose(next) ? next : null
 }

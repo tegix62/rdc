@@ -40,21 +40,23 @@ const client = {
   fetch: async (q, params) => {
     /* the pictures query is run for real, so a Sketch's picture is left out by the query itself */
     if (/sanity\\.imageAsset" && count/.test(q)) return clone(await (await evaluate(parse(q), {dataset: [...(window.__assets ?? []), ...Object.values(docs())]})).get())
+    /* Home: what it was drawn from, and the work its pieces show, are asked for for real too */
+    if (/"projects": |"own": pageType/.test(q)) return clone(await (await evaluate(parse(q), {dataset: Object.values(docs())})).get())
     if (/order\\(orderRank desc\\)/.test(q)) return Object.values(docs()).map((d) => d.orderRank).filter(Boolean).sort().pop() ?? null
     if (/"other": count/.test(q)) return {other: Object.values(docs()).filter((d) => d._type === params.type && d.slug?.current === params.slug && d._id !== params.id && d._id !== params.draft).length, live: docs()[params.id]?.slug?.current ?? null}
     if (/_id in \\[\\$d, \\$p\\]/.test(q)) return [docs()[params.d], docs()[params.p]].filter(Boolean).map(clone)
     if (/_type == "page"/.test(q)) return Object.values(docs()).map((d) => ({_id: d._id, _type: d._type, title: d.title, slug: d.slug?.current, orderRank: d.orderRank, publishedAt: d.publishedAt, _createdAt: d._createdAt}))
     return []
   },
-  listen: () => ({subscribe: () => ({unsubscribe() {}})}),
+  listen: () => ({subscribe: (o) => { (window.__subs ||= new Set()).add(o); return {unsubscribe() { window.__subs.delete(o) }} }}),
   assets: {upload: async (kind, file) => { (window.__uploads ||= []).push([kind, file.name]); return {_id: 'image-new123-800x1000-jpg'} }},
   transaction: () => {
     const ops = []
     const t = {
-      createIfNotExists: (d) => { ops.push(['create', d._id]); if (!docs()[d._id]) docs()[d._id] = clone(d); return t },
-      patch: (id, fn) => { const p = {set: (o) => { Object.assign(docs()[id], clone(o)); ops.push(['set', Object.keys(o)]); return p }, unset: (ks) => { ks.forEach((k) => delete docs()[id][k]); ops.push(['unset', ks]); return p }}; fn(p); return t },
+      createIfNotExists: (d) => { if (window.__fail) return t; ops.push(['create', d._id]); if (!docs()[d._id]) docs()[d._id] = clone(d); return t },
+      patch: (id, fn) => { if (window.__fail) return t; const p = {set: (o) => { Object.assign(docs()[id], clone(o)); ops.push(['set', Object.keys(o)]); return p }, unset: (ks) => { ks.forEach((k) => delete docs()[id][k]); ops.push(['unset', ks]); return p }}; fn(p); return t },
       publish: () => t,
-      commit: async () => { (window.__tx ||= []).push(ops); return {} },
+      commit: async () => { if (window.__fail) throw new Error('no connection'); (window.__tx ||= []).push(ops); return {} },
     }
     return t
   },
@@ -508,7 +510,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('Address starts as the page path', (await page.locator('[data-path]').innerText()) === '/work/chateau-seven')
   const t0 = await tx()
   await page.locator('[data-field="title"]').fill('New Name'); await page.locator('[data-field="address"]').focus(); await settle()
-  check('Address follows Title: one patch holds both', (await tx()) === t0 + 1 && (await draft()).title === 'New Name' && (await draft()).slug.current === 'new-name' && (await page.locator('[data-path]').innerText()) === '/work/new-name')
+  check('a published page keeps its address when its Title changes', (await tx()) === t0 + 1 && (await draft()).title === 'New Name' && (await draft()).slug.current === 'chateau-seven' && (await page.locator('[data-path]').innerText()) === '/work/chateau-seven')
   await page.locator('[data-field="address"]').fill('my-path'); await page.locator('[data-field="title"]').focus(); await settle()
   check('editing Address writes the slug', (await draft()).slug.current === 'my-path' && (await tx()) === t0 + 2)
   await page.locator('[data-field="title"]').fill('Third Name'); await page.locator('[data-field="description"]').focus(); await settle()
@@ -1145,6 +1147,104 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   A new page, what stops Publish, and the pages that do not draw blocks: at 1440x900 with a pointer and at 390x844 with
   a finger, each on a tool of its own.
 */
+/* Saving: a change that cannot be written is said, kept and tried again; never published past, never lost by leaving */
+{
+  const list = () => ({
+    sv: {_id: 'sv', _type: 'caseStudy', pageType: 'Case Study', title: 'Saved', slug: {current: 'saved'}, orderRank: 'a', sections: [{_type: 'textSection', _key: 's1', body: [blk('p1', 'First words')]}, {_type: 'textSection', _key: 's2', body: [blk('p2', 'Second words')]}]},
+    sx: {_id: 'sx', _type: 'caseStudy', pageType: 'Case Study', title: 'Other', slug: {current: 'other'}, orderRank: 'b', sections: []},
+  })
+  const go = async (id) => { await page.evaluate((id) => { window.__route = {docId: id}; window.__rerender() }, id); await settle(200) }
+  const words = async () => page.evaluate(() => (window.__docs['drafts.sv'] ?? window.__docs.sv).sections.map((s) => s.body.map((b) => b.children.map((c) => c.text).join('')).join('/')).join('|'))
+  const type = async (key, text) => { const b = await box(page.locator(`[data-page] [data-para="${key}"]`)); await page.mouse.click(b.x + 20, b.y + 10); await settle(80); await page.keyboard.press('End'); await page.keyboard.type(text) }
+  const away = () => page.evaluate(() => document.activeElement?.blur?.())
+  const red = page.locator('[data-not-saved]')
+  await page.evaluate((d) => { window.__docs = d; window.__publishes = [] }, list()); await go('sv')
+  await page.evaluate(() => { window.__fail = true }); await type('p1', ' kept'); await away(); await settle(100)
+  check('a change that is not saved is said, in a line of its own', (await red.count()) === 1 && /Not saved/.test(await red.innerText()) && (await words()) === 'First words|Second words')
+  await page.locator('[data-publish]').click(); await settle(200)
+  check('Publish does not run past a change that is not saved', await page.evaluate(() => !(window.__publishes ?? []).length))
+  const asks = () => page.evaluate(() => { const e = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(e); return e.defaultPrevented })
+  check('closing the tab asks first while a change is not saved', await asks())
+  await go('sx'); await go('sv')
+  check('left and come back to, the page still has the change', /First words kept/.test(await page.locator('[data-page]').first().innerText()))
+  await page.evaluate(() => { window.__fail = false }); await page.waitForTimeout(3300); await settle(100)
+  check('it is written when it can be, and the line goes', (await words()) === 'First words kept|Second words' && (await red.count()) === 0 && !(await asks()))
+  await type('p2', ' left'); await go('sx')
+  check('words being typed when the page is left are saved, on their own page', (await words()) === 'First words kept|Second words left' && await page.evaluate(() => !window.__docs['drafts.sx']))
+  await go('sv'); await type('p1', ' closing'); const asked = await asks(); await settle(100)
+  check('words being typed when the tab is closed are saved', asked && /kept closing/.test(await words()))
+  await page.keyboard.press('Control+z'); await settle(100)
+  check('Ctrl+Z is Undo', !/closing/.test(await words()))
+  await page.keyboard.press('Control+Shift+z'); await settle(100)
+  check('Ctrl+Shift+Z is Redo', /closing/.test(await words()))
+  await page.evaluate(() => { window.__docs['drafts.sv'].sections[1].body[0].children[0].text = 'From the phone'; window.__subs.forEach((o) => o.next({})) }); await settle(200)
+  await page.keyboard.press('Control+z'); await settle(100)
+  check('after a change made somewhere else, Undo does not take it back', /From the phone/.test(await words()) && /closing/.test(await words()))
+}
+
+/* Typing that ends by a click beside the page, and a hand quicker than the piece */
+{
+  const pic = (k) => ({_type: 'mediaImage', _key: k, image: {_type: 'image', asset: {_type: 'reference', _ref: `image-${k}-800x600-jpg`}}})
+  await page.evaluate((d) => { window.__docs = d; window.__route = {docId: 'md'}; window.__rerender() }, {md: {_id: 'md', _type: 'caseStudy', pageType: 'Case Study', title: 'Margin', slug: {current: 'margin'}, orderRank: 'a', sections: [
+    {_type: 'textSection', _key: 'm0', body: [blk('q0', 'Top words')]}, {_type: 'textSection', _key: 'm1', heading: 'A heading', body: [blk('q1', 'Some words')]},
+    {_type: 'mediaRowSection', _key: 'm2', items: [pic('i1')]}, {_type: 'mediaRowSection', _key: 'm3', items: [pic('i2')]}]}}); await settle(300)
+  const secsOf = () => page.evaluate(() => (window.__docs['drafts.md'] ?? window.__docs.md).sections)
+  for (const [name, sel] of [['words', '[data-para="q1"]'], ['a heading', '[data-para="heading"]']]) {
+    const b = await box(page.locator(`[data-page] ${sel}`)); await page.mouse.click(b.x + 20, b.y + 10); await settle(100); await page.keyboard.type('QQQ')
+    await page.mouse.click(12, 400); await settle(150)
+    check(`typing ${name}, then a click beside the page: saved`, (JSON.stringify(await secsOf()).match(/QQQ/g) ?? []).length === (name === 'words' ? 1 : 2))
+  }
+  const b = await box(page.locator('[data-item="i2"]')); const n0 = await tx()
+  await page.mouse.move(b.x + 40, b.y + 40); await page.mouse.down(); await page.mouse.move(b.x + 60, 120); await page.mouse.up(); await settle(200)
+  check('a piece flicked in one move is dropped where it was let go', (await tx()) === n0 + 1 && (await page.locator('[data-moving]').count()) === 0 && (await secsOf()).findIndex((x) => x._key === 'm3' || x.items?.[0]._key === 'i2') < 3, keys((await secsOf()).map((x) => x._key)))
+}
+
+/* Page settings of a case study: what the Portfolio and Home list it by */
+{
+  await page.evaluate(() => { window.__docs = {st: {_id: 'st', _type: 'caseStudy', pageType: 'Case Study', title: 'Listed', slug: {current: 'listed'}, orderRank: 'a', sections: []}, 'drafts.nw': {_id: 'drafts.nw', _type: 'caseStudy', pageType: 'Case Study', title: 'x', slug: {current: 'x'}, sections: []}}; window.__assets = [{_id: 'image-m1-800x600-jpg', _type: 'sanity.imageAsset', _createdAt: '2024-01-01'}]; window.__route = {docId: 'st'}; window.__rerender() }); await settle(200)
+  await page.locator('[data-page-name]').click(); await settle(300)
+  await page.locator('[data-main-image]').click(); await settle(200); await page.locator('[data-picture="image-m1-800x600-jpg"]').click(); await settle(100)
+  await page.locator('#ps-cat').selectOption('Merch & Apparel'); await settle(100)
+  const d = await page.evaluate(() => window.__docs['drafts.st'])
+  check('Page settings gives a case study its main image and its category', d.mainImage?.asset?._ref === 'image-m1-800x600-jpg' && d.category === 'Merch & Apparel')
+  await page.evaluate(() => { window.__route = {docId: 'nw'}; window.__rerender() }); await settle(200); await page.locator('[data-page-name]').click(); await settle(300)
+  await page.locator('[data-field="title"]').fill('Café Noël'); await page.locator('[data-field="description"]').focus(); await settle(100)
+  check('an address follows the title until the page is published, accents and all', await page.evaluate(() => window.__docs['drafts.nw'].slug.current === 'cafe-noel'))
+  await page.locator('[data-field="address"]').fill('listed'); await page.locator('[data-field="title"]').focus(); await settle(200); await page.locator('[data-publish]').click(); await settle(200)
+  check('Publish on an address in use says so', (await page.locator('[data-address-taken]').count()) === 1)
+  await page.locator('[data-settings-close]').click()
+}
+
+/* Home: its own pieces, from Site Settings until its first change */
+{
+  const cs = (id, title, rank) => ({_id: id, _type: 'caseStudy', pageType: 'Case Study', title, slug: {current: id}, orderRank: rank, mainImage: {_type: 'image', asset: {_type: 'reference', _ref: `image-${id}-800x600-jpg`}}})
+  await page.evaluate((d) => { window.__docs = d; window.__route = {docId: 'hm'}; window.__rerender() }, {
+    hm: {_id: 'hm', _type: 'page', title: 'Home', slug: {current: 'home'}, sections: []},
+    set: {_id: 'set', _type: 'siteSettings', tagline: 'The headline', bioText: 'The bio', finalCtaHeading: 'The end:'},
+    dump: cs('dump', 'DumpStat, a podcast', 'a'), chat: cs('chat', 'Chateau Seven', 'b'), mug: cs('mug', 'Hug a Mug', 'c'),
+  }); await settle(400)
+  const face = (t) => page.locator(`[data-home-face="${t}"]`)
+  const secsOf = () => page.evaluate(() => window.__docs['drafts.hm']?.sections ?? null)
+  const n0 = await tx()
+  check('Home opens as its four pieces, with the words of Site Settings, writing nothing', keys(await page.locator('[data-home-face]').evaluateAll((e) => e.map((x) => x.dataset.homeFace))) === 'homeTopSection,homeRowSection,homeWorkSection,homeEndSection' && /The headline/.test(await face('homeTopSection').innerText()) && (await secsOf()) === null)
+  check('Home has no Shuffle and no grids', (await page.locator('[data-shuffle], [data-grid-choice], [data-free]').count()) === 0)
+  const at = await box(face('homeTopSection').locator('[data-line="heading"]')); await page.mouse.click(at.x + 20, at.y + 8); await settle(100); await page.keyboard.press('End'); await page.keyboard.type(' typed'); await page.keyboard.press('Enter'); await settle(150)
+  let s = await secsOf()
+  check('one click types in the headline, one change', s?.[0].heading === 'The headline typed' && s.length === 4 && (await tx()) === n0 + 1, JSON.stringify(s?.[0]))
+  check('the field of work begins with the projects Chris named', keys((s?.[2].projects ?? []).map((p) => p._ref)) === 'chat,dump')
+  await page.keyboard.press('Control+z'); await settle(150); s = await secsOf()
+  check('Undo puts the headline back', s?.[0].heading === 'The headline')
+  await page.keyboard.press('Escape'); const e = await box(face('homeRowSection')); await page.mouse.click(e.x + e.width / 2, e.y + 30); await settle(250)
+  for (const id of ['mug', 'chat']) { await page.locator(`[data-project="${id}"]`).click(); await settle(80) }
+  s = await secsOf()
+  check('the row is chosen by pictures, in the order pressed', keys(s[1].projects.map((p) => p._ref)) === 'mug,chat' && (await page.locator('[data-project="chat"] [data-place]').innerText()) === '2' && (await page.locator('[data-home-tile]').count()) === 2)
+  await page.locator('[data-project="mug"]').click(); await settle(80)
+  check('pressed again, a project comes off', keys((await secsOf())[1].projects.map((p) => p._ref)) === 'chat')
+  await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement?.blur?.()); await page.keyboard.press('Delete'); await settle(100)
+  check('a piece of Home is never removed', (await secsOf()).length === 4 && (await page.locator('[data-remove]').count()) === 0)
+  await page.setViewportSize({width: 1440, height: 3600})
+}
+
 const RANK = '0|hzzzzz:'
 const SIZES = [{name: '1440x900', viewport: {width: 1440, height: 900}}, {name: '390x844', viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true}]
 async function mount({name, ...size}, docs, assets = []) {
@@ -1268,9 +1368,9 @@ for (const size of SIZES) {
   const {p, name} = t
   const listed = await p.locator('[data-page-list] [data-page-entry]').evaluateAll((els) => els.map((e) => e.dataset.pageEntry))
   check(`${name}: ms-paint is not listed; home, blog, contact, licence and privacy are`, !listed.includes('paint') && ['home', 'blog', 'contact', 'lic', 'priv'].every((id) => listed.includes(id)), listed.join())
-  for (const id of ['home', 'blog', 'contact', 'lic', 'priv']) await t.tap(`[data-page-list] [data-page-entry="${id}"]`)
+  for (const id of ['blog', 'contact', 'lic', 'priv']) await t.tap(`[data-page-list] [data-page-entry="${id}"]`)
   const got = await p.evaluate(() => (window.__intents ?? []).map((i) => `${i[0]} ${i[1].id} ${i[1].type}`).join())
-  check(`${name}: each opens its form in Structure, not the canvas, writing nothing`, got === 'edit home page,edit blog page,edit contact page,edit lic page,edit priv page' && (await p.locator('[data-page]').count()) === 0 && (await t.tx()) === 0, got)
+  check(`${name}: each opens its form in Structure, not the canvas, writing nothing`, got === 'edit blog page,edit contact page,edit lic page,edit priv page' && (await p.locator('[data-page]').count()) === 0 && (await t.tx()) === 0, got)
   await t.openPage('pg1')
   check(`${name}: About still opens on the canvas`, (await p.locator('[data-page]').count()) === 1)
   await t.ctx.close()

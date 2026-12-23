@@ -360,3 +360,30 @@ content; the content boards are playable). These are for reacting to, not final.
 - A text section's heading is typed in place (not the page's first section, whose heading opens Page settings).
 - A box in a layout keeps its size when its words change (`boxesFor` in `shuffle.ts`).
 - The collage under the magnifier has no block; it still shows on About when one is picked.
+
+## The finish line (Chris, 23 Dec)
+
+Chris: "I'm overdeveloping my site, so I want to reach a finish point". Done means he can do these alone, on a computer
+and a phone: write and publish a post; change and make case studies; build a page; undo a mistake; send a client a room;
+change special pages like Home. Then one merge, and two weeks of fixes only. Everything else is later.
+
+## Home made of blocks (23 Dec)
+
+- Pages opens Home as its own four pieces (`src/lib/homeBlocks.ts`): the headline with his face, the row of case studies,
+  the field of work, the closing. They are Home's alone: not in the Add menu, moved but never removed. Any other block
+  goes between them. The field stays when blocks are added (before, any block took its place).
+- As with About, nothing is written until the first change, which fills them from Site Settings. The site draws Home from
+  Site Settings until they are published. Both ways build the same page (checked 23 Dec: only spaces in the code differ).
+- Words: one click types. Face and portrait: Change image. The row, and which projects the field begins with: pressed as
+  pictures, numbered in the order pressed. No Shuffle and no grids on Home.
+- The field in Pages is a picture of itself, the same work in the same order in plain squares; the site fits the pieces
+  together when it is built.
+
+## Saving in Pages (23 Dec)
+
+- `studio/tools/pages/saving.ts` holds what is waiting to be saved, for each document. What fails is said in a red line,
+  tried again, and never published past. Leaving the page or closing the tab while typing keeps the words.
+- A change that ends late (a picture uploading) is written as a function of the document, to the page it was made on.
+- A change made somewhere else drops this page's Undo steps, since a step puts back a whole page's blocks.
+- A published address stays when the title changes. Page settings holds the main image and category of a case study or
+  post: without a main image a case study is on neither the Portfolio nor Home.

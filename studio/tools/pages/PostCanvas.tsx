@@ -48,7 +48,7 @@ import {BlockFace, BlockFields, hasFields} from './BlockFace'
 import {setImage, setItemField} from '../../../src/lib/builder/edit'
 import {PAPER, label} from '../ui'
 import {DealsStrip} from './DealsStrip'
-import {pageSize} from './PageCanvas'
+import {cdnSrc, pageSize} from './PageCanvas'
 import {useDeleteKey} from './useDeleteKey'
 import type {GridId} from './gridLines'
 import {FEEL_CSS, give, lean, step, useSlide} from './feel'
@@ -122,7 +122,7 @@ const boxLabel: CSSProperties = {border: `1px solid ${INK}`, font: '12px/18px sa
   using where the fonts' baselines fall in their lines as measured at run time (--base-body, --base-head; see
   lib/layout/postBaseline.ts), or the large-size fractions until then.
 */
-const PROSE: CSSProperties = {position: 'relative', maxWidth: '62ch', lineHeight: 'calc(3 * var(--b))', top: 'calc(round(nearest, var(--bb), var(--b)) - var(--bb))', ['--bb' as any]: 'var(--base-body, calc(1.5 * var(--b) + 0.3em))'}
+const PROSE: CSSProperties = {overflowWrap: 'break-word', position: 'relative', maxWidth: '62ch', lineHeight: 'calc(3 * var(--b))', top: 'calc(round(nearest, var(--bb), var(--b)) - var(--bb))', ['--bb' as any]: 'var(--base-body, calc(1.5 * var(--b) + 0.3em))'}
 const HEAD_LINE: CSSProperties = {fontSize: 'inherit', lineHeight: 'calc(3 * var(--b))', fontWeight: 700, fontFamily: HEADING_FACE}
 
 
@@ -485,15 +485,16 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     setPicked((p) => (p.includes(c.index) ? p.filter((x) => x !== c.index) : [...p, c.index]))
   }
   const changeImage = (assetId: string, key: string, itemKey?: string) => {
-    if (itemKey === NEW_ITEM) {
-      const item = {_type: 'mediaImage', _key: `${key}i`, image: {_type: 'image', asset: {_type: 'reference', _ref: assetId}}}
-      write({body: list.map((i: any) => (i?._key === key ? {...i, items: [item]} : i))}, {body: list})
-      return
-    }
-    if (itemKey) { const next = setImage(list, key, itemKey, assetId); if (next !== list) write({body: next}, {body: list}); return }
+    /* on the post as it is when the picture is there: an upload takes a while, and words may have been typed meanwhile */
     const ref = {_type: 'reference', _ref: assetId}
-    if (key === 'header') write({mainImage: {...(headerImage ?? {_type: 'image'}), asset: ref}}, {mainImage: headerImage})
-    else write({body: list.map((i: any) => (i?._key === key ? {...i, asset: ref} : i))}, {body: list})
+    write((d: any) => {
+      if (key === 'header') return {mainImage: {...(d.mainImage ?? {_type: 'image'}), asset: ref}}
+      const all: any[] = Array.isArray(d.body) ? d.body : []
+      if (!all.some((i) => i?._key === key)) return null
+      if (itemKey === NEW_ITEM) return {body: all.map((i) => (i?._key === key ? {...i, items: [{_type: 'mediaImage', _key: `${key}i`, image: {_type: 'image', asset: ref}}]} : i))}
+      if (itemKey) { const next = setImage(all, key, itemKey, assetId); return next === all ? null : {body: next} }
+      return {body: all.map((i) => (i?._key === key ? {...i, asset: ref} : i))}
+    })
   }
   /* Typing: one patch when the typing stops. */
   const edit: EditApi = {editing, setEditing, commit: (was, next) => write({body: putWords(list, was, next)}, {body: list})}
@@ -849,7 +850,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
             </div>
           </div>
           {chooser && <Chooser reveal={!!phone} x={chooser.x} y={chooser.y} only onCancel={() => setChooser(null)} onChoose={(k) => addBox(k as NewKind)} />}
-          {fieldsAt && pickedFields && pickedFirst && <BlockFields key={pickedFirst._key} item={list.find((b) => b?._key === pickedFirst._key) ?? pickedFirst} {...fieldsAt} focus={fresh === pickedFirst._key} onChange={setBlock} onTyping={setTypingField} />}
+          {fieldsAt && pickedFields && pickedFirst && <BlockFields key={pickedFirst._key} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} item={list.find((b) => b?._key === pickedFirst._key) ?? pickedFirst} {...fieldsAt} focus={fresh === pickedFirst._key} onChange={setBlock} onTyping={setTypingField} />}
         </div>
       </div>
       {phone && actions && slot && createPortal(actions, slot)}

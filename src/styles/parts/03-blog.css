@@ -369,6 +369,7 @@
   large and stay exactly as they are.
 */
 .blog-article .prose {
+  overflow-wrap: break-word;
   --prose-leading: 1.75;
   font-size: var(--t-base);
   line-height: var(--prose-leading);

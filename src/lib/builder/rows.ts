@@ -14,6 +14,7 @@ import {gatherLayout} from '../gather'
 import {aspectNumber, cellAspect, hasSlots} from '../slotShape'
 import {buttonWords} from '../button'
 import {isLine} from '../blocks'
+import {isHomeBlock} from '../homeBlocks'
 import {embedWidth, parseEmbed} from '../embed'
 import {workHeight} from '../workRow'
 
@@ -180,6 +181,12 @@ function box(sec: any, width: number, viewport: {width: number; height: number},
     return {key, kind: 'block', type: sec._type, h: own.h, ...none, items: [{key, x: Math.round((width - w) / 2), w: own.w, h: own.h, kind: 'image'}]}
   }
   const x = Math.round((width - room) / 2)
+  if (isHomeBlock(sec._type)) {
+    // Home's own pieces are as tall as they are drawn (`tall`, from the page); the row and the field run edge to edge
+    const across = sec._type === 'homeRowSection' || sec._type === 'homeWorkSection'
+    const h = Math.max(1, sec.tall ?? 400)
+    return {key, kind: 'block', type: sec._type, h, ...none, items: [{key, x: across ? 0 : x, w: across ? width : room, h, kind: 'image'}]}
+  }
   if (sec._type === 'gridSection') {
     // Mosaic: one window tall (no other rule).
     return {key, kind: 'block', type: sec._type, h: viewport.height, ...none, items: [{key, x, w: room, h: viewport.height, kind: 'image'}]}

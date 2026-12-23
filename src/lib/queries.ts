@@ -73,7 +73,7 @@ export function getCaseStudy(slug: string) {
 
 export function getOtherCaseStudies(excludeId: string) {
   return sanityClient.fetch(
-    `*[_type == "caseStudy" && pageType == "Case Study" && _id != $excludeId]{
+    `*[_type == "caseStudy" && pageType == "Case Study" && _id != $excludeId && defined(coalesce(thumbnail.asset, mainImage.asset))]{
       title, slug, thumbnail, mainImage, client, archiveMark
     } | order(title asc)[0...4]`,
     { excludeId },
@@ -456,6 +456,13 @@ export async function getHomeCaseStudies() {
     `*[_type == "siteSettings"][0].homeCaseStudies[]->{${TILE}}`,
   );
   return (picked ?? []).filter((item) => item && (item.mainImage || tileImage(item))).slice(0, 5);
+}
+
+/** Projects by id, in the order asked (Home's row of case studies, picked on Home in Pages). */
+export async function getWorkByIds(ids: string[]) {
+  if (!ids.length) return [];
+  const found: any[] = (await sanityClient.fetch(`*[_type == "caseStudy" && _id in $ids]{${TILE}}`, {ids})) ?? [];
+  return ids.map((id) => found.find((f) => f._id.replace(/^drafts\./, '') === id)).filter((f) => f && (f.mainImage || tileImage(f)));
 }
 
 export async function getFeaturedWork(limit = 8) {

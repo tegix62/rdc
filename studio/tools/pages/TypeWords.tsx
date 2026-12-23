@@ -64,6 +64,11 @@ export function TypeWords({body, at, gap, onDone, onType, onStop}: Props) {
   const el = useRef<HTMLDivElement>(null)
   const html = useRef({__html: toHtml(body)})
   const was = useRef(body)
+  /* the page left while typing keeps the words, as a click elsewhere does */
+  const over = useRef(false)
+  const done = useRef(onDone)
+  done.current = onDone
+  const finish = (box: HTMLElement) => { if (over.current) return; over.current = true; const next = fromTyped(was.current, readTyped(box), newKey); if (next !== was.current) done.current(next) }
   useLayoutEffect(() => {
     const box = el.current!
     try { document.execCommand('defaultParagraphSeparator', false, 'p'); document.execCommand('styleWithCSS', false, 'false') } catch { /* the browser's own way */ }
@@ -72,6 +77,7 @@ export function TypeWords({body, at, gap, onDone, onType, onStop}: Props) {
     const r = document.createRange(); r.selectNodeContents(p); r.collapse(false)
     const s = window.getSelection(); s?.removeAllRanges(); s?.addRange(r)
     caretToTap(box)
+    return () => finish(box)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const style: CSSProperties = {outline: 'none', cursor: 'text', whiteSpace: 'pre-wrap', minHeight: 24, ...(gap !== undefined && {['--gap' as any]: `${gap}px`})}
@@ -88,7 +94,7 @@ export function TypeWords({body, at, gap, onDone, onType, onStop}: Props) {
         if (p) window.getSelection()?.selectAllChildren(p)
       }}
       onInput={typed}
-      onBlur={(e) => { const next = fromTyped(was.current, readTyped(e.currentTarget), newKey); onStop(); if (next !== was.current) onDone(next) }}
+      onBlur={(e) => { const box = e.currentTarget; onStop(); finish(box) }}
       onPaste={(e: ClipboardEvent) => { e.preventDefault(); const t = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n').replace(/\n{2,}/g, '\n').trim(); t.split('\n').forEach((line, i) => { if (i) document.execCommand('insertParagraph'); if (line) document.execCommand('insertText', false, line) }) }}
       onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
         if (e.key === 'Escape') { e.currentTarget.blur(); return }

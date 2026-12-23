@@ -9,6 +9,7 @@ import {useEffect, useRef, useState} from 'react'
 import {useClient} from 'sanity'
 import {cdnSrc} from './PageCanvas'
 import {Plus} from './Plus'
+import {say} from './saving'
 
 const NAVY = '#002885'
 const INK = '#1a1a1a'
@@ -34,7 +35,7 @@ export function Pictures({onPick, onClose, phone = false}: {onPick: (assetId: st
   const take = (id: string) => { onClose(); onPick(id) }
   const upload = (f: File) => {
     onClose()
-    Promise.resolve((client as any).assets.upload('image', f, {filename: f.name})).then((asset: any) => onPick(asset._id)).catch(() => { /* the picture could not be added */ })
+    Promise.resolve((client as any).assets.upload('image', f, {filename: f.name})).then((asset: any) => onPick(asset._id)).catch(() => say('The picture was not added. Try it again'))
   }
   const q = search.trim().toLowerCase()
   const shown = q ? all.filter((a) => `${a.originalFilename ?? ''} ${a.altText ?? ''}`.toLowerCase().includes(q)) : all

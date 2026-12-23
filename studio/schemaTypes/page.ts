@@ -142,6 +142,11 @@ export default defineType({
         {type: 'gatherSection'},
         {type: 'workSection'},
         {type: 'layoutSection'},
+        // Home's own parts, made by Pages (src/lib/homeBlocks.ts)
+        {type: 'homeTopSection'},
+        {type: 'homeRowSection'},
+        {type: 'homeWorkSection'},
+        {type: 'homeEndSection'},
       ],
     }),
   ],

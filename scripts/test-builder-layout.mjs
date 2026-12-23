@@ -264,6 +264,25 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   }
   check('a dealt box is as tall as its piece drawn inside it, so rows never overlap in the tool', tall)
   check('after that nothing overlaps (25 deals, three picks each)', clear)
+  /* a picture taken out of a dealt row: what is left keeps to the row's own place, and covers nothing */
+  {
+    let within = true, free = true, n = 0
+    for (const lat of ['six', 'times', 'tufte']) for (let seed = 1; seed <= 15; seed++) {
+      const secs = fixture()
+      const r = L.shufflePage(secs, lat, seed, measure)
+      for (const row of r.sections.filter((x) => x._type === 'mediaRowSection' && x.items?.length > 1)) {
+        const after = r.sections.flatMap((x) => (x._key === row._key ? [{...x, items: x.items.slice(1)}, {_type: 'mediaRowSection', _key: 'out', items: [x.items[0]]}] : [x]))
+        const l = L.reconcile(r.sections, after, r.layout, lat)
+        if (!l) continue
+        n++
+        const was = L.boxOf(r.layout, row._key), now = L.boxOf(l, row._key)
+        if (was.w < 58 && (now.x < was.x || now.x + now.w > was.x + was.w)) within = false
+        if (l.boxes.some((a, i) => l.boxes.some((b, j) => i < j && overlap(a, b)))) free = false
+      }
+    }
+    check('a picture taken out of a row: the rest stays within the place it had', within && n > 20, `${n} rows`)
+    check('and nothing is covered', free)
+  }
   const secs = fixture()
   const r = L.shufflePicked(secs, null, [{rowKey: 'narrow'}], 'six', 3, measure)
   const snapped = secs.map((x) => (x._key === 'pair' ? {...x, wide: true} : x))

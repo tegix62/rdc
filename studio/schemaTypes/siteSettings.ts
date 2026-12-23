@@ -58,6 +58,7 @@ export default defineType({
     imageSpec({
       name: 'portrait',
       title: 'Portrait of you - bottom of the homepage',
+      description: 'Home is changed in Pages now. This is what Home is drawn from until its first change there is published.',
       group: 'brand',
     }),
     /*
@@ -244,6 +245,7 @@ export default defineType({
       type: 'array',
       group: 'homepage',
       description:
+        'Home is changed in Pages now. This is what Home is drawn from until its first change there is published. ' +
         'The row of case studies right under the homepage heading, above the mosaic. ' +
         'Pick 3 to 5 and drag to reorder. Each shows its Main Project Image. Empty, there is no row.',
       // Only the projects themselves, not their pieces: the list is short, so it can be browsed as well as searched.
@@ -285,6 +287,7 @@ export default defineType({
       title: 'Homepage - your face by the headline',
       group: 'homepage',
       description:
+        'Home is changed in Pages now. This is what Home is drawn from until its first change there is published. ' +
         'Beside the big headline at the top, on the right. ' +
         'Left empty, your municipal selfie is used.',
     }),
@@ -298,6 +301,7 @@ export default defineType({
     defineField({
       name: 'bioText',
       title: 'Bio - the big navy sentence mid-page',
+      description: 'Home is changed in Pages now. This is what Home is drawn from until its first change there is published.',
       type: 'text',
       rows: 3,
       group: 'homepage',
@@ -493,7 +497,9 @@ export default defineType({
       title: 'Last CTA heading - beside your portrait',
       type: 'string',
       group: 'homepage',
-      description: 'e.g. "DTC Brands and Apparel Companies:"',
+      description:
+        'Home is changed in Pages now. This is what Home is drawn from until its first change there is published. ' +
+        'e.g. "DTC Brands and Apparel Companies:"',
     }),
     defineField({
       name: 'finalCtaLine',
@@ -502,6 +508,7 @@ export default defineType({
       rows: 2,
       group: 'homepage',
       description:
+        'Home is changed in Pages now. This is what Home is drawn from until its first change there is published. ' +
         'The heading above reads as half a sentence on its own ("DTC Brands ' +
         'and Apparel Companies:"). This is the other half. Left empty, a ' +
         'trailing colon on the heading is dropped so it does not dangle.',

@@ -22,14 +22,16 @@
   their work), the testimonial cards (their numbers are tiles here), the
   checklist and the process video - About is the place for them.
 */
-import Img from '../Img.astro';
+import HomeTop from './HomeTop.astro';
+import HomeField from './HomeField.astro';
+import HomeEnd from './HomeEnd.astro';
 import CaseStudyRow from './CaseStudyRow.astro';
-import LandsView from '../portfolio/LandsView.astro';
 import SectionsOrLayout from '../SectionsOrLayout.astro';
-import {getAllGridItems} from '../../lib/queries';
-import {cleanKey, tileHref} from '../../lib/tiles';
-import {tileImage, backgroundUrl, hasAsset} from '../../lib/image';
+import {hasAsset} from '../../lib/image';
 import {stripStegaKey} from '../../lib/stega';
+import {getWorkByIds} from '../../lib/queries';
+import {oneContactForm} from '../../lib/oneContactForm';
+import {HOME_FACE, HOME_HEADLINE, homeIsBlocks, homeRuns} from '../../lib/homeBlocks';
 
 interface Props {
   settings: any;
@@ -38,122 +40,38 @@ interface Props {
   featured: any[];
   /** The case study row's projects (Site Settings > Homepage); none, no row. */
   caseStudies?: any[];
-  /** The home page document's pictures and text; while empty, the Lands field below stays. */
+  /** The home page document's blocks. With Home's own among them (lib/homeBlocks.ts) they are the whole page; else they take the field's place. */
   sections?: any[];
   layoutSpec?: unknown;
 }
 const {settings, contactUrl, bioText, featured, caseStudies, sections, layoutSpec} = Astro.props;
-const built = (sections ?? []).length > 0;
 const clean = (s: unknown) => stripStegaKey(s).replace(/\s+/g, ' ').trim();
-const idOf = (it: any) => cleanKey(it?._id).replace(/^drafts\./, '');
-
-/*
-  THE APPAREL MIX - the projects Chris named for professional clients, first.
-  Chris: "Chateau Seven is my best apparel job to date. I'm also working with
-  BalloonShop/Star Cadet currently ... Two Point Oh is a band but that shirt
-  sold really well. DumpStat ran a merch line briefly that was profitable."
-*/
-// Adelante second - Chris: "the Adelante Barbell Club thing was largely apparel project, so that could go up there as well" (and its $3,500 first day).
-const LEAD = ['Chateau Seven', 'Adelante Barbell Club', 'Two Point Oh', 'DumpStat', 'BalloonShop', 'Star Cadet'];
-const squash = (s: unknown) => clean(s).toLowerCase().replace(/[^a-z0-9]/g, '');
-const leadOf = (it: any) => {
-  const names = [it.parentTitle, it.title, it.client].map(squash).filter(Boolean);
-  return LEAD.findIndex((n) => names.some((s) => s.startsWith(squash(n))));
-};
-const isMerch = (it: any) => cleanKey(it.category) === 'Merch & Apparel';
-
-/*
-  The curation, as live: every project's own piece and up to PER more of
-  its pieces, in the portfolio's order, plus the Homepage Work Grid picks -
-  that many pieces is what lets the field read as a mosaic. Chris, after a
-  week of shorter clusters and size rules on the preview: "this mosaic is
-  looking as clunky as the several past tries". With two dozen pieces there
-  was nothing small to fill round the big ones, whatever the sizes.
-
-  THE APPAREL MIX (live since November 2026 - Chris: "Number 4, yes") changes the order only: the projects Chris named
-  first, in LEAD's order (LandsView, lead), and each one's merch first among
-  its pieces - so its PER are its garments before its posters.
-*/
-const APPAREL_MIX = true as boolean;
-const PER = 7;
-const items: any[] = (await getAllGridItems()).filter((it: any) => tileImage(it));
-const only = new Set<string>(featured.map(idOf).filter(Boolean));
-const lead: Record<string, number> = {};
-const sets = new Map<string, any[]>();
-for (const it of items) {
-  const href = tileHref(it);
-  if (href) sets.set(href, [...(sets.get(href) ?? []), it]);
-}
-for (const list of sets.values()) {
-  const at = APPAREL_MIX ? Math.max(-1, ...list.map(leadOf)) : -1;
-  const own = list.filter((it) => cleanKey(it.pageType) === 'Case Study');
-  const rest = list.filter((it) => cleanKey(it.pageType) !== 'Case Study');
-  const ordered = at >= 0 ? [...rest.filter(isMerch), ...rest.filter((it) => !isMerch(it))] : rest;
-  for (const it of [...own, ...ordered.slice(0, PER)]) {
-    only.add(idOf(it));
-    if (at >= 0) lead[idOf(it)] = at;
-  }
-}
-/*
-  The blue sheet of logo sketches behind the foot - Site Settings' Proof
-  Band Background, the way the original homepage used it behind its cards:
-  tiled at 420px under a white wash. Chris: "use the original blue logo
-  flash sheet WebP ... similar to how I used it on the original homepage",
-  then, of it behind the opening band: "Drop the flashy background on the
-  top. Maybe it will work better on the bottom." So it fades in from the
-  white the field ends in. 840 wide for a 420px tile on a sharp screen.
-*/
-const sheet = await backgroundUrl(settings?.proofBandBackground, 840);
-const tagline = clean(settings?.tagline) || 'Brand identity & merch design for heritage apparel brands.';
-/*
-  YOUR FACE BY THE HEADLINE (Site Settings > Homepage); empty, the
-  municipal selfie - Chris: "use the municipal selfie not that other one"
-  (chrisrumeau-municipalselfie-blue, the 1900px upload). Chris: "float my ... selfie somewhere next to where the
-  H1 heading is ... probably on the right side ... I already like where the
-  header is as is." So the headline does not move: on a wide screen the face
-  takes a column to its right; on a phone it floats at the right and the
-  headline sits beside it, the face taking the room the headline leaves.
-  SHIPPED (Chris: "live", 1 November 2026); false takes it off.
-*/
-const FACE = true;
-const MUNICIPAL_SELFIE = {_type: 'image', asset: {_type: 'reference', _ref: 'image-c74769e63b77e501e3b7bd233664d25e36508d80-1900x1900-webp'}};
-const face = FACE ? (hasAsset(settings?.headFace) ? settings.headFace : MUNICIPAL_SELFIE) : null;
+const own = homeIsBlocks(sections);
+const runs = own ? homeRuns(oneContactForm(sections!)) : [];
+const picked = (s: any): string[] => (s?.projects ?? []).map((r: any) => stripStegaKey(r?._ref)).filter(Boolean);
+const row = own ? await getWorkByIds(picked(runs.find((r) => r.own?._type === 'homeRowSection')?.own)) : caseStudies ?? [];
+const built = (sections ?? []).length > 0;
 // His own closing words from Site Settings, or none - no sentence written for him.
 const finalLine = clean(settings?.finalCtaLine) || clean(settings?.finalCtaHeading).replace(/:\s*$/, '');
 ---
 
-<section class:list={['wf-band', face && 'wf-band--face']}>
-  {face && <Img class="wf-band__face" image={face} field="headFace (Your face by the headline)" alt="Chris Rumeau" width={640} sizes="(max-width: 40rem) 10rem, 16rem" loading="eager" />}
-  <h1 class="wf-band__line">{tagline}</h1>
-  <p class="wf-band__who">{bioText}</p>
-  <div class="wf-band__go">
-    <a class="button" href={contactUrl}>Let's Work</a>
-    <a class="button button--outline" href="/portfolio?view=all">Portfolio</a>
-  </div>
-</section>
-
-<CaseStudyRow items={caseStudies ?? []} />
-
-{built ? (
-  <div class="page-sections">
-    <SectionsOrLayout sections={sections} where="/ (home)" layoutSpec={layoutSpec} stackRows />
-  </div>
-) : (
-  <section class="pf-section wf-field" aria-label="The work">
-    {/* The field asks which pane is shown; here it is the only one. */}
-    <script is:inline>document.documentElement.dataset.pfPane = 'all';</script>
-    <LandsView only={[...only]} lead={APPAREL_MIX ? lead : undefined} home />
-    {/* The field fades out under this, so it reads as going on - and the way on is a button. */}
-    <p class="wf-field__more"><a class="button" href="/portfolio?view=all">See all the work</a></p>
-  </section>
+{own ? runs.map(({own: s, blocks}) => (
+  <Fragment>
+    {blocks && <div class="page-sections"><SectionsOrLayout sections={blocks} where="/ (home)" stackRows /></div>}
+    {s?._type === 'homeTopSection' && <HomeTop heading={clean(s.heading) || HOME_HEADLINE} text={clean(s.text)} image={hasAsset(s.image) ? s.image : null} contactUrl={contactUrl} />}
+    {s?._type === 'homeRowSection' && <CaseStudyRow items={row} />}
+    {s?._type === 'homeWorkSection' && <HomeField featured={featured} first={picked(s)} />}
+    {s?._type === 'homeEndSection' && <HomeEnd heading={clean(s.heading)} image={hasAsset(s.image) ? s.image : null} background={settings?.proofBandBackground} contactUrl={contactUrl} />}
+  </Fragment>
+)) : (
+  <Fragment>
+    <HomeTop heading={clean(settings?.tagline) || HOME_HEADLINE} text={bioText} image={hasAsset(settings?.headFace) ? settings.headFace : HOME_FACE} contactUrl={contactUrl} />
+    <CaseStudyRow items={row} />
+    {built ? (
+      <div class="page-sections">
+        <SectionsOrLayout sections={sections!} where="/ (home)" layoutSpec={layoutSpec} stackRows />
+      </div>
+    ) : <HomeField featured={featured} />}
+    <HomeEnd heading={finalLine} image={settings?.portrait} background={settings?.proofBandBackground} contactUrl={contactUrl} />
+  </Fragment>
 )}
-
-<section class="wf-foot" style={sheet ? `--wf-sheet: url(${sheet})` : undefined}>
-  {settings?.portrait && (
-    <Img class="wf-foot__portrait" image={settings.portrait} field="portrait (Portrait of you)" alt="Chris Rumeau, founder of Rumeau Design Co" width={700} sizes="(max-width: 40rem) 272px, 340px" loading="lazy" />
-  )}
-  <div class="wf-foot__words">
-    {finalLine && <p class="wf-foot__line">{finalLine}</p>}
-    <a class="button" href={contactUrl}>Let's Work</a>
-  </div>
-</section>

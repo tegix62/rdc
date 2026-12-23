@@ -15,7 +15,7 @@ export type PageGroups = {home: PageEntry[]; work: PageEntry[]; pages: PageEntry
 const NAVY = '#002885'
 const INK = '#1a1a1a'
 /* their files in src/pages draw no blocks, so a block added to one would never show */
-const FORM_ONLY = ['home', 'blog', 'contact', 'image-license-info', 'privacy-policy']
+const FORM_ONLY = ['blog', 'contact', 'image-license-info', 'privacy-policy']
 const QUERY = `*[(_type == "page" || (_type == "caseStudy" && pageType == "Case Study") || _type == "blogPost") && !(_id in path("versions.**"))]{_id, _type, title, "slug": slug.current, orderRank, publishedAt, _createdAt}`
 
 /** One entry per document: the draft's title if there is a draft, else the published one. Home is the page whose address is home. */

@@ -9,12 +9,11 @@
 import {fitHeights, placedBoxes} from '../layout/postFlow'
 import {LATTICES} from '../layout/lattices'
 import {moveItem, MAX_ITEMS} from './edit'
-import {boxOf, reconcile} from './shuffle'
+import {boxOf, makeRoom, reconcile} from './shuffle'
+export {makeRoom} from './shuffle'
 import {TEXT_ITEM} from '../rowText'
 import type {Box, Layout} from '../layout/types'
 
-const GAP = 2
-const overlaps = (a: Box, b: {x: number; y: number; w: number; h: number}) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
 /** Where (in units, as the site fits it) a box with this stored y sits on the page. */
 function fittedTop(layout: Layout, boxes: Box[], id: string): number {
@@ -23,20 +22,6 @@ function fittedTop(layout: Layout, boxes: Box[], id: string): number {
   const fitted = fitHeights(seen, (b) => b.h, top)
   const i = seen.findIndex((b) => b.id === id)
   return i < 0 ? 0 : fitted[i].y
-}
-
-/** The others out of the way of the box `id`: each one it covers goes down to just under it, and so on down the page. */
-export function makeRoom(boxes: Box[], id: string): Box[] {
-  const me = boxes.find((b) => b.id === id)!
-  const done = [me]
-  const at = new Map<Box, Box>([[me, me]])
-  for (const b of boxes.filter((o) => o !== me).sort((p, q) => p.y - q.y)) {
-    let c = b
-    for (let hit = done.filter((o) => overlaps(c, o)); hit.length; hit = done.filter((o) => overlaps(c, o))) c = {...c, y: Math.max(...hit.map((o) => o.y + o.h)) + GAP}
-    done.push(c)
-    at.set(b, c)
-  }
-  return boxes.map((b) => at.get(b)!)
 }
 
 /**

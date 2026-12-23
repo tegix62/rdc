@@ -1,3 +1,4 @@
+import {WORK_CATEGORIES} from '../lib/categories'
 import {defineField, defineType} from 'sanity'
 import {BlockMenuInput} from '../components/BlockMenu'
 import {blockPreviewUrl} from '../lib/blockMenu'
@@ -8,7 +9,6 @@ import {imageSpec} from './imageFields'
 import {VideoUpload} from '../components/VideoUpload'
 import {SearchLengthInput} from '../components/CharacterCount'
 
-const CATEGORIES = ['Brand Identity', 'Merch & Apparel', 'Typography', 'Illustration', 'Photography']
 const ASSET_TYPES = [
   'Identity / Brand Sheet',
   'Apparel',
@@ -193,7 +193,7 @@ export default defineType({
         a place for them (NOT_SKETCH in src/lib/queries.ts). No new fields.
       */
       options: {
-        list: [...CATEGORIES, {title: 'Sketch - kept off the site for now', value: 'Sketch'}],
+        list: [...WORK_CATEGORIES, {title: 'Sketch - kept off the site for now', value: 'Sketch'}],
         layout: 'radio',
         direction: 'horizontal',
       },

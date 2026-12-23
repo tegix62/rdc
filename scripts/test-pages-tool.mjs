@@ -938,16 +938,33 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     for (const dx of [33, 47, 71]) { const x = await dragText(dx); if (!onLines(x)) allOn = false }
     check('Free off: dragging snaps to the column lines again', allOn)
   }
-  /* swap two pictures: dragged from inside a picture */
-  const pics = page.locator('[data-cell]').filter({has: page.locator('img')})
-  if ((await pics.count()) >= 2) {
-    const a = await pics.nth(0).boundingBox(), b2 = await pics.nth(1).boundingBox()
-    const before = S.parseLayout((await pdr()).layoutSpec)
-    const t3 = await tx()
-    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down(); await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2, {steps: 10}); await page.mouse.up(); await settle(250)
-    const after = S.parseLayout((await pdr()).layoutSpec)
-    check('a picture dropped on another swaps the two: one patch, both pinned', (await tx()) === t3 + 1 && Object.keys(after.pins).filter((k) => after.pins[k] !== before.pins[k]).length === 2 && JSON.stringify(after.boxes) === JSON.stringify(before.boxes), JSON.stringify(after.pins))
-  } else check('(two pictures in boxes to swap)', false)
+  /* Steps on a post: the real page moves, from anywhere on a box, a picture too; what it lands on makes room */
+  {
+    await page.mouse.click(10, 500); await settle(100)
+    const cells = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-grid] > [data-cell]')].map((e) => { const r = e.getBoundingClientRect(), t = new DOMMatrix(getComputedStyle(e).transform); return [e.dataset.piece, {x: e.offsetLeft, y: e.offsetTop, w: Math.round(r.width), h: Math.round(r.height), lx: t.m41, ly: t.m42, words: e.textContent.slice(0, 40)}] })))
+    const pic = page.locator('[data-grid] > [data-cell]').filter({has: page.locator('img')}).first()
+    await pic.scrollIntoViewIfNeeded(); await settle(150)
+    const key = await pic.getAttribute('data-piece'), before = S.parseLayout((await pdr()).layoutSpec), body0 = JSON.stringify((await pdr()).body), t3 = await tx(), c0 = await cells()
+    const a = await box(pic), sx = a.x + Math.min(a.width / 2, 60), sy = a.y + Math.min(a.height / 2, 40)
+    await page.mouse.move(sx, sy); await page.mouse.down(); await page.mouse.move(sx + 14, sy + 6, {steps: 3}); await settle(200)
+    const c1 = await cells()
+    check('post: a little pull leans the picture toward the hand, nothing else moves', c1[key].lx > 1 && c1[key].lx < 14 && Object.keys(c0).every((k) => k === key || (Math.abs(c1[k].x - c0[k].x) <= 1 && Math.abs(c1[k].y - c0[k].y) <= 7)), JSON.stringify([c0[key], c1[key]]))
+    check('post: the text lines show only while something moves', (await page.locator('[data-grid][data-baseline]').count()) === 1)
+    let last = null, ok = true
+    for (const d of [60, 130, 200, 260]) { await page.mouse.move(sx - d / 3, sy + d, {steps: 5}); await settle(180); last = await cells(); const v = Object.values(last); ok = ok && v.every((p, i) => v.every((q, j) => i === j || p.x + p.w <= q.x + 2 || q.x + q.w <= p.x + 2 || p.y + p.h <= q.y + 2 || q.y + q.h <= p.y + 2)) }
+    check('post: all the way down the real pieces are drawn, none over another', ok && Object.keys(last).length === Object.keys(c0).length && Object.keys(c0).every((k) => last[k].words === c0[k].words), JSON.stringify(last))
+    check('post: nothing is written while it moves', (await tx()) === t3)
+    await page.mouse.up(); await settle(300)
+    const end = await cells(), after = S.parseLayout((await pdr()).layoutSpec)
+    check('post: let go, it stays where it was shown, one patch, the writing unchanged', (await tx()) === t3 + 1 && JSON.stringify((await pdr()).body) === body0 && Object.keys(end).every((k) => Math.abs(end[k].y - last[k].y) <= 1 && Math.abs(end[k].x - last[k].x) <= 1), JSON.stringify([last[key], end[key]]))
+    check('post: nothing overlaps in what is saved, every piece in its own box', after.boxes.every((p, i) => after.boxes.every((q, j) => i === j || !overlapB(p, q))) && JSON.stringify(after.boxes) !== JSON.stringify(before.boxes) && Object.keys(before.pins).every((k) => after.pins[k] === before.pins[k]))
+    check('post: the text lines are gone again', (await page.locator('[data-baseline][data-grid]').count()) === 0)
+    await page.locator('[data-undo]').click(); await settle(250)
+    check('post: one Undo puts it all back', JSON.stringify(S.parseLayout((await pdr()).layoutSpec).boxes) === JSON.stringify(before.boxes))
+    /* let go where it began */
+    const q = await box(pic), t4 = await tx(); await page.mouse.move(q.x + 30, q.y + 30); await page.mouse.down(); await page.mouse.move(q.x + 90, q.y + 90, {steps: 4}); await page.mouse.move(q.x + 30, q.y + 30, {steps: 6}); await page.mouse.up(); await settle(200)
+    check('post: brought back to where it began it writes nothing', (await tx()) === t4)
+  }
   /* Remove */
   const n0 = S.parseLayout((await pdr()).layoutSpec).boxes.length
   await page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}).first().click({position: {x: 30, y: 30}}); await settle(100); await page.keyboard.press('Escape'); await settle(60)
@@ -979,7 +996,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     await page.mouse.click(10, 500); await settle(100)
     /* moved by its edge while it is typed in; what was typed is kept, and so is what was typed before clicking another box */
     await pEl.click(); await settle(100); await page.keyboard.press('End'); await page.keyboard.type(' KEPT')
-    const cb = await box(tcell), t5 = await tx(); await page.mouse.move(cb.x - 8, cb.y + cb.height / 2); await page.mouse.down(); await page.mouse.move(cb.x - 8, cb.y + cb.height / 2 + 160, {steps: 6}); const w = await page.locator('[data-wire]').count(); await page.mouse.up(); await settle(250)
+    const cb = await box(tcell), t5 = await tx(); await page.mouse.move(cb.x - 8, cb.y + cb.height / 2); await page.mouse.down(); await page.mouse.move(cb.x - 8, cb.y + cb.height / 2 + 160, {steps: 6}); const w = await tcell.evaluate((e) => (e.style.zIndex === '60' ? 1 : 0)); await page.mouse.up(); await settle(250)
     check('post: just outside the box moves it, also while typing, and keeps what was typed', w > 0 && (await typing()) === 0 && (await tx()) === t5 + 2 && JSON.stringify((await pdr()).body).includes(' KEPT'), JSON.stringify([w, await typing(), (await tx()) - t5]))
     await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle(200)
     { const two = page.locator('[data-cell]').filter({has: page.locator('[data-prose]')}), a = two.nth(0), b = two.nth(1); await a.locator('p[data-key]').first().click(); await settle(100); await page.keyboard.type('ALSO'); await b.locator('p[data-key]').first().click(); await settle(200)

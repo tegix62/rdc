@@ -4,6 +4,9 @@
   has pulled PULL px further, giving a little meanwhile. All of it is thin lines and short moves: 120ms, none for those who
   ask for reduced motion. Nothing is drawn over a block to say where a piece will land: it is already there.
 */
+import {useLayoutEffect, useRef} from 'react'
+import type {RefObject} from 'react'
+
 export const PULL = 34
 const LEAN = 40
 const lim = (v: number, m: number) => Math.max(-m, Math.min(m, v))
@@ -72,6 +75,9 @@ export const FEEL_CSS = `
 [data-grab][data-words]:active::after{box-shadow:5px 6px 0 ${NAVY}}
 [data-item][data-words][data-picked]>:first-child,[data-item][data-typed]>*,[data-grab][data-words]:active>:first-child{background-color:transparent!important}
 [data-cell][data-words][data-selected]{background:#dfe7fa!important}
+[data-grid]>[data-cell]{transition:transform .09s ease-out,translate .07s ease-out}
+[data-cell][data-grab]:active{box-shadow:5px 6px 0 ${NAVY}!important}
+[data-cell][data-grab][data-words]:active::after{content:none}
 [data-pick="words"]{border-left-width:0!important;border-right-width:0!important}
 [data-moving] [data-item][data-words] [data-words-lines]{${LINES('#c3cde8')}}
 [data-item][data-words][data-picked] [data-words-lines],[data-item][data-words][data-grab]:active [data-words-lines]{${LINES('#8fa5e6')}}
@@ -79,3 +85,24 @@ export const FEEL_CSS = `
 [data-still] [data-item],[data-still] [data-row]{transition:none}
 @media(prefers-reduced-motion:reduce){[data-item],[data-row]{transition:none}}
 `
+
+/**
+ * Pieces placed by a CSS grid (a post's) slide to their new places as the others do by themselves: each child with a
+ * `data-index` is drawn from where it was. `fresh` changing (another page, another width) places them with no slide.
+ */
+export function useSlide(root: RefObject<HTMLElement | null>, moved: unknown, fresh: string): void {
+  const was = useRef<{fresh: string; at: Map<string, {x: number; y: number}>}>({fresh: '', at: new Map()})
+  useLayoutEffect(() => {
+    const at = new Map<string, {x: number; y: number}>()
+    const still = was.current.fresh !== fresh || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    root.current?.querySelectorAll<HTMLElement>('[data-grid] > [data-index]').forEach((el) => {
+      const now = {x: el.offsetLeft, y: el.offsetTop}
+      const old = was.current.at.get(el.dataset.piece ?? '')
+      at.set(el.dataset.piece ?? '', now)
+      /* added to a slide still going, so one that is overtaken goes on from where it is */
+      if (!still && old && (old.x !== now.x || old.y !== now.y)) el.animate?.([{translate: `${old.x - now.x}px ${old.y - now.y}px`}, {translate: '0px 0px'}], {duration: 120, easing: 'ease-out', composite: 'add'})
+    })
+    was.current = {fresh, at}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moved, fresh])
+}

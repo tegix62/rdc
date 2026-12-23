@@ -26,7 +26,7 @@ function fittedTop(layout: Layout, boxes: Box[], id: string): number {
 }
 
 /** The others out of the way of the box `id`: each one it covers goes down to just under it, and so on down the page. */
-function makeRoom(boxes: Box[], id: string): Box[] {
+export function makeRoom(boxes: Box[], id: string): Box[] {
   const me = boxes.find((b) => b.id === id)!
   const done = [me]
   const at = new Map<Box, Box>([[me, me]])

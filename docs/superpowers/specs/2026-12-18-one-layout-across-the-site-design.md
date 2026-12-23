@@ -33,8 +33,9 @@ code comments use his:
     blocks. Lines are one pixel, a pick 1.5. Words get a pale filled box exactly
     as wide as their column, from the line above the first to the line the last stand on: never a margin (Chris, twice: it makes words
     feel off the grid and out of line with pictures), and no line down the sides, which hugs the letters. Their own lines show inside; they lean by whole lines only. Everything drags from anywhere on it; only a row of several has a bar, beside it. The text lines show only while something moves,
-    and typing hides the grid. Moves take 120ms, none under reduced motion. Posts have the lines and frames; their drag is still
-    the older one. Phones share it in Computer view.
+    and typing hides the grid. Moves take 120ms, none under reduced motion. Posts have all of it (23 Dec): a post's box is dragged
+    from anywhere, a picture too, so dropping one picture on another moves it there and no longer swaps the two; an older layout is
+    first tied (every box keeps what it holds). Phones share it in Computer view.
   - **Words are typed on the page** (Chris: crucial; `TypeWords.tsx`, `src/lib/builder/words.ts`). One click puts the cursor
     there; all the paragraphs of a text are one place to type, with Enter, plain paste, bold and italic; links are kept, and made in the
     form. The page below moves down as it grows. One Undo a sitting. While typing, a text moves from just outside its box. The same
@@ -61,12 +62,12 @@ Where it stands:
 | | Pages, case studies | Blog posts | Rooms |
 |---|---|---|---|
 | Typing on the page, the box round words, Bold, Italic, Link | `TypeWords.tsx`, `words.ts` | the same | its own panels |
-| Picking and dragging | Steps (`feel.ts`, `PageCanvas.tsx`) | its own, older | its own (`Preview.tsx`) |
+| Dragging: Steps, and what a piece lands on makes room | `feel.ts`, `builder/loose.ts` | the same, through `builder/postMove.ts` | its own (`Preview.tsx`) |
 | Buttons | `PhoneChrome.tsx` | the same | its own (`rooms/ui`), and Sanity's in places |
 | Icons | `pages/icons.tsx` | the same | its own (`rooms/ui/Icon.tsx`) |
 | Colours and type | written out in each file | the same | `rooms/ui/tokens.ts` |
 
-Order: words on posts (done); picking and dragging on posts; then one set of buttons, icons and colours for Pages and Rooms;
+Order: words on posts (done); dragging on posts (done); then one set of buttons, icons and colours for Pages and Rooms;
 then what is alike in how a room is edited. Each Rooms step is Chris's to approve first, with a picture of before and after.
 
 ## Why

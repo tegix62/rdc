@@ -3,7 +3,7 @@
   what is pasted comes in as plain words, bold, italic and links stay (Cmd or Ctrl B and I, or the buttons). While it is
   typed in the browser owns what is inside, so React is given the same words every time and leaves them alone; what was typed is read back when the typing stops.
 */
-import {useLayoutEffect, useRef, useState} from 'react'
+import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {flushSync} from 'react-dom'
 import type {ClipboardEvent, CSSProperties, FormEvent, KeyboardEvent, ReactNode} from 'react'
 import {IconButton} from '../button'
@@ -61,11 +61,34 @@ function linkHere(s: Selection | null): HTMLElement | undefined {
   return [...p.querySelectorAll<HTMLElement>('a[data-link]')].find((a) => { const x = upTo(a, 0), y = upTo(a, a.childNodes.length); return from === to ? from >= x && from <= y : from < y && to > x })
 }
 
+/** The paragraph a heading, or words again. A heading is no line of a list. */
+const setHead = (p: HTMLElement, on: boolean) => { if (on) { p.dataset.h = ''; delete p.dataset.list } else delete p.dataset.h }
+/** The paragraphs the cursor or the chosen words are in. */
+const linesHere = (): HTMLElement[] => {
+  const s = document.getSelection(), box = caretLine()?.closest('[data-typing]')
+  return !s?.rangeCount || !box ? [] : [...box.querySelectorAll<HTMLElement>('[data-para]')].filter((p) => p === caretLine() || (!s.isCollapsed && s.getRangeAt(0).intersectsNode(p)))
+}
+
 /** Bold, Italic and Link, while words are typed. Pressed without taking the cursor out of the words. Link: the words chosen, or
     the one the cursor is in, and where they go, typed in the bar; empty takes the link away. */
-export function WordTools({onAdd}: {/** a plus: something between these paragraphs */ onAdd?: () => void}) {
+export function WordTools({onAdd, heads}: {/** a paragraph can be made a heading */ heads?: boolean; /** a plus: something between these paragraphs */ onAdd?: () => void}) {
   const [link, setLink] = useState<{key: string; fresh: boolean; href: string} | null>(null)
   const [bad, setBad] = useState(false)
+  const [head, setHeadOn] = useState(false)
+  useEffect(() => {
+    if (!heads) return
+    const look = () => { const p = caretLine(); if (p) setHeadOn('h' in p.dataset) }
+    look()
+    document.addEventListener('selectionchange', look)
+    return () => document.removeEventListener('selectionchange', look)
+  }, [heads])
+  const toggleHead = () => {
+    const lines = linesHere()
+    lines.forEach((p) => setHead(p, !head))
+    if (!lines.length) return
+    setHeadOn(!head)
+    words()?.dispatchEvent(new InputEvent('input', {bubbles: true}))
+  }
   const field = useRef<HTMLInputElement>(null)
   const words = () => document.querySelector<HTMLElement>('[data-typing]')
   const drawn = (key: string) => [...(words()?.querySelectorAll<HTMLElement>('a[data-link]') ?? [])].filter((a) => a.dataset.link === key)
@@ -117,6 +140,7 @@ export function WordTools({onAdd}: {/** a plus: something between these paragrap
     <span style={{display: 'flex'}} onMouseDown={(e) => e.preventDefault()}>
       <IconButton icon="bold" label="Bold" onPress={() => document.execCommand('bold')} data-bold="" />
       <IconButton icon="italic" label="Italic" onPress={() => document.execCommand('italic')} data-italic="" />
+      {heads && <IconButton icon="heading" label="Heading" on={head} onPress={toggleHead} data-heading="" />}
       <IconButton icon="link" label="Link" onPress={open} data-link="" />
       {onAdd && <IconButton icon="plus" label="Add here" onPress={onAdd} data-add-here="" />}
     </span>
@@ -125,8 +149,8 @@ export function WordTools({onAdd}: {/** a plus: something between these paragrap
 
 /** `gap`: the space between paragraphs, px (none: the page's own styles say). `plain`: words stored as a string, so no
     bold, italic or link. `line`: one line of them, which Enter ends. */
-interface Props {body: any[]; at: string; gap?: number; plain?: boolean; line?: boolean; look?: CSSProperties; onDone: (body: any[]) => void; onType?: (body: any[]) => void; onStop: () => void}
-export function TypeWords({body, at, gap, plain, line, look, onDone, onType, onStop}: Props) {
+interface Props {body: any[]; at: string; gap?: number; plain?: boolean; line?: boolean; /** `# ` at the start of a line makes it a heading, as in the form */ heads?: boolean; look?: CSSProperties; onDone: (body: any[]) => void; onType?: (body: any[]) => void; onStop: () => void}
+export function TypeWords({body, at, gap, plain, line, heads, look, onDone, onType, onStop}: Props) {
   const el = useRef<HTMLDivElement>(null)
   const html = useRef({__html: toHtml(body)})
   const was = useRef(body)
@@ -155,6 +179,13 @@ export function TypeWords({body, at, gap, plain, line, look, onDone, onType, onS
   const style: CSSProperties = {outline: 'none', cursor: 'text', whiteSpace: 'pre-wrap', minHeight: 24, ...(gap !== undefined && {['--gap' as any]: `${gap}px`}), ...look}
   /* Enter after a heading begins a plain paragraph */
   const typed = (e: FormEvent<HTMLDivElement>) => {
+    const here = heads ? caretLine(e.currentTarget.ownerDocument) : null
+    if (here && /^#{1,3}[ \u00a0]$/.test(here.textContent ?? '')) {
+      setHead(here, true)
+      here.replaceChildren(document.createElement('br'))
+      document.getSelection()?.collapse(here, 0)
+      document.dispatchEvent(new Event('selectionchange'))
+    }
     if ((e.nativeEvent as InputEvent).inputType === 'insertParagraph') { const p = caretLine(e.currentTarget.ownerDocument); if (p && 'h' in p.dataset && !p.textContent) delete p.dataset.h }
     onType?.(fromTyped(was.current, readTyped(e.currentTarget), newKey))
   }

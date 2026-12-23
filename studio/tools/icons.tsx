@@ -23,6 +23,7 @@ const ICONS = {
   edit: <path d="M4 20l1-4L16 5l3 3L8 19z" />,
   bold: <path strokeWidth="3" d="M7 5v14M7 5h6a3.4 3.4 0 010 7H7M7 12h7a3.5 3.5 0 010 7H7" />,
   italic: <path d="M10 5h8M6 19h8M14 5l-4 14" />,
+  heading: <path strokeWidth="3" d="M6 5v14M18 5v14M6 12h12" />,
   link: <path d="M9 8H6a4 4 0 000 8h3M15 8h3a4 4 0 010 8h-3M8 12h8" />,
   'chevron-down': <path d="M5 9l7 7 7-7" />,
   'chevron-up': <path d="M5 16l7-7 7 7" />,

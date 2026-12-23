@@ -32,6 +32,7 @@ const sectionsFixture = () => [
 
 const engine = process.env.BROWSER ?? 'chromium' // or webkit, Safari's engine
 const END = engine === 'webkit' && process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End' // on a Mac, End scrolls
+const [TOP_KEY, LAST_KEY] = process.platform === 'darwin' ? ['Meta+ArrowUp', 'Meta+ArrowDown'] : ['Control+Home', 'Control+End']
 const browser = await playwright[engine].launch()
 const page = await browser.newPage({viewport: {width: 1440, height: 3600}})
 const errors = []
@@ -313,7 +314,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await away()
   /* moving it while typing: from just outside its box */
   await page.locator('[data-para="p1"]').click(); await settle()
-  { const e = await box(page.locator('[data-pick]')); const t = await tx(); await page.mouse.move(e.x - 6, e.y + e.height / 2); await page.mouse.down(); await page.mouse.move(e.x - 6, e.y + e.height / 2 + 600, {steps: 10}); await settle(); check('just outside the box moves it, also while typing', (await typing()) === 0 && (await page.locator('[data-drop-line]').count()) === 1); await page.mouse.up(); await settle(200); check('and it moved, in one patch', (await tx()) === t + 1); await page.locator('[data-undo]').click(); await settle(200) }
+  { const e = await box(page.locator('[data-pick]')); const t = await tx(); await page.mouse.move(e.x - 6, e.y + e.height / 2); await page.mouse.down(); await page.mouse.move(e.x - 6, e.y + e.height / 2 + 600, {steps: 10}); await settle(); check('just outside the box moves it, also while typing', (await typing()) === 0 && (await box(row('tx').locator('[data-item]'))).y > e.y + 100); await page.mouse.up(); await settle(200); check('and it moved, in one patch', (await tx()) === t + 1); await page.locator('[data-undo]').click(); await settle(200) }
   await away()
 }
 /* dragging */
@@ -332,21 +333,21 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const below = await box(row('r1').locator('[data-item]'))
   let before = await tx()
   await page.mouse.move(h.x + h.width / 2, h.y + 12); await page.mouse.down(); await page.mouse.move(h.x + h.width / 2, below.y + below.height - 10, {steps: 8}); await settle()
-  check('dragging words shows where they land', (await page.locator('[data-drop-line]').count()) === 1)
+  check('dragging words: they are where they would land, on the grid, while they are held', (await box(row('tx').locator('[data-item]'))).y > h.y + 100)
   await page.mouse.up(); await settle()
   const after = await order()
   check('words dragged from the middle of them move, one patch, and no typing starts', (await tx()) === before + 1 && after !== startOrder && after.split(',').indexOf('r1') < after.split(',').indexOf('tx') && (await page.locator('[contenteditable]').count()) === 0, after)
   { const many = page.locator('[data-row]').filter({has: page.locator('[data-item] + [data-item]')}).first(); await many.locator('[data-item]').first().click(); await settle(); const bar = await box(page.locator('[data-row-handle]')), first = await box(many.locator('[data-item]').first()); check('several in a row: the bar that moves them together stands beside them, not on them', bar.x + bar.width <= first.x && Math.abs(bar.y - first.y) < 60, JSON.stringify([bar, first])) }
-  /* a picture into a full row (r4) lands in a new row below it */
+  /* a picture over a full row (r4) does not go in: it stands where it is let go and the row makes room */
   before = await tx()
   const src = await box(page.locator('[data-row="r3"] [data-item]').first())
   const full = await box(row('r4').locator('[data-item]').first())
   await page.mouse.move(src.x + 20, src.y + 20); await page.mouse.down(); await page.mouse.move(full.x + 40, full.y + 40, {steps: 10}); await settle()
-  check('over a full row it outlines the row', (await page.locator('[data-drop-row]').count()) === 1)
+  check('over a full row nothing is outlined', (await page.locator('[data-drop-row]').count()) === 0)
   await page.mouse.up(); await settle()
   let d = await draft()
-  const i4 = d.sections.findIndex((s) => s._key === 'r4')
-  check('a picture dropped on a full row lands in a new row below it, one patch', (await tx()) === before + 1 && d.sections[i4].items.length === 4 && d.sections[i4 + 1]._type === 'mediaRowSection' && d.sections[i4 + 1].items.length === 1 && d.sections[i4 + 1].items[0]._key === 'r3i0')
+  const clear = (l) => l.boxes.every((a, i) => l.boxes.every((b, j) => i === j || !(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h)))
+  { const own = d.sections.find((s) => s.items?.length === 1 && s.items[0]._key === 'r3i0'); check('a picture dropped there is by itself, the full row keeps its four, nothing overlaps, one patch', (await tx()) === before + 1 && !!own && d.sections.find((s) => s._key === 'r4').items.length === 4 && clear(JSON.parse(d.layoutSpec)), keys(d.sections)) }
   /* a picture into a row with room joins it */
   before = await tx()
   const s2 = await box(page.locator('[data-row="r3"] [data-item]').first())
@@ -638,7 +639,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     const b1 = await tx()
     const c0 = await centre(loose0[0])
     { /* the feel: always on the grid while it moves, and nothing jumps on letting go */
-      const all = () => page.locator('[data-page] [data-row] [data-item]').evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)] }))
+      const all = () => page.locator('[data-page] [data-row] [data-item]').evaluateAll((els) => els.sort((a, b) => (a.dataset.item < b.dataset.item ? -1 : 1)).map((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)] }))
       const lit = () => page.locator('[data-baseline]').evaluateAll((els) => els.length > 0 && els.every((e) => getComputedStyle(e).visibility === 'visible'))
       check('the text lines are hidden while nothing moves', !(await lit()))
       const was = await all(), spec = (await dr()).layoutSpec
@@ -674,7 +675,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     await page.mouse.up(); await settle(150)
     const joined = await dr()
     check('dropped on the row it joins: one patch, the row has two pictures, its box is gone', (await tx()) === b2 + 1 && joined.sections.find((x) => x._key === 'rc').items.length === 2 && !joined.sections.some((x) => x._key === loose0[1]) && JSON.parse(joined.layoutSpec).boxes.length === joined.sections.length)
-    /* the last loose piece joining clears the layout */
+    /* a page where something was dragged keeps its places when the last loose piece joins a row; the rows thumbnail makes it tidy rows again */
     const rest = Object.entries(JSON.parse(joined.layoutSpec).pins).filter(([, id]) => id.startsWith('l')).map(([k]) => k)
     check('one loose piece is left', rest.length === loose0.length - 1)
     for (let pass = 0; pass < 4; pass++) {
@@ -686,7 +687,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
       await page.mouse.move(s2.x, s2.y); await page.mouse.down(); await page.mouse.move(t2.x + 20, t2.y + t2.height / 2, {steps: 10}); await page.mouse.up(); await settle(150)
     }
     const rows2 = await dr()
-    check('when the last loose piece joins a row the page is rows only again: no layout', !('layoutSpec' in rows2) && !rows2.sections.some((x) => loose0.includes(x._key)), JSON.stringify(rows2.sections.map((x) => [x._key, (x.items ?? []).length])))
+    check('when the last loose piece joins a row the others stay where they are', JSON.parse(rows2.layoutSpec).boxes.length === rows2.sections.length && !rows2.sections.some((x) => loose0.includes(x._key)), JSON.stringify(rows2.sections.map((x) => [x._key, (x.items ?? []).length])))
     await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle()
     await page.locator('[data-undo]').click(); await settle()
   }
@@ -703,6 +704,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-deal-rows]').click(); await settle()
   check('the rows thumbnail clears the layout; the sections are as Shuffle left them', !('layoutSpec' in (await dr())) && (await dr()).sections.length === 5)
   /* a page of rows only never gets a layout from looking, picking or editing */
+  await page.evaluate(() => { window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(150)
+  await page.evaluate(() => { delete window.__docs['drafts.cs1'].layoutSpec; window.__route = {docId: 'cs2'}; window.__rerender() }); await settle(150) // it was dragged on above
   await page.evaluate(() => { window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(150)
   await page.locator('[data-row="r4"] [data-item]').first().click(); await settle()
   await page.locator('[data-bar-edge]').click(); await settle()
@@ -770,7 +773,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     check('Shuffle uses the lit grid, and the lit grid follows Undo and Redo', [g1, g2, g3, g4].join() === 'tufte tufte,mobile gerstner,tufte tufte,mobile gerstner', [g1, g2, g3, g4].join())
     await page.locator('[data-undo]').click(); await settle(); await page.locator('[data-undo]').click(); await settle()
     check('and Undo takes the page back to how it was', (await page.evaluate(() => window.__docs['drafts.cs1'].layoutSpec ?? null)) === at0)
-    await page.locator('[data-grid-choice="six"]').click(); await settle()
+    if ((await page.locator('[data-grid-choice="six"]').getAttribute('aria-pressed')) !== 'true') await page.locator('[data-grid-choice="six"]').click(); await settle()
   }
 }
 /* Posts: Blog in the list, a post on the canvas, Deal, Shuffle, hand editing, Remove */
@@ -965,7 +968,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     await pEl.click(); await settle(100)
     check('post: one click on words puts the cursor there, in the same filled box', (await typing()) === 1 && (await tcell.evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(223, 231, 250)' && Math.abs((await box(tcell)).height - cw.height) < 1, JSON.stringify([cw, await box(tcell)]))
     check('post: nothing white over the edges of the box', await tcell.evaluate((e) => [...e.querySelectorAll('[data-handle]')].filter((h) => h.dataset.handle.length > 2).every((h) => getComputedStyle(h).backgroundColor === 'rgba(0, 0, 0, 0)')))
-    check('post: Bold, Italic, Link and Remove, as on a page', (await labels('[data-bar]')) === 'Bold,Italic,Link,Add here,Remove', await labels('[data-bar]'))
+    check('post: Bold, Italic, Link and Remove, as on a page', (await labels('[data-bar]')) === 'Bold,Italic,Heading,Link,Add here,Remove', await labels('[data-bar]'))
     { const bb = await box(page.locator('[data-bar]')); const cb = await box(tcell); check('typing in a post: the bar sits above the box, not over its first line', bb.y + bb.height <= cb.y + 1, `${bb.y + bb.height} vs ${cb.y}`) }
     await page.keyboard.press(END); await page.keyboard.type(' TYPED'); await settle(50)
     check('nothing is written while typing', (await tx()) === tt)
@@ -1201,6 +1204,18 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   }
   await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle(150)
   check('and Undo after it takes the words off the page too', !/QQQ/.test(await page.locator('[data-page]').first().innerText()) && !/QQQ/.test(JSON.stringify(await secsOf())))
+  /* Chris, 23 Dec: a piece of a case study goes where it is put, on the lit grid; Undo gives the page back; words in bulk are all shown */
+  { const at = async (k) => { const e = page.locator(`[data-item="${k}"]`); await e.scrollIntoViewIfNeeded(); return box(e) }
+    const was = JSON.stringify(await page.evaluate(() => window.__docs['drafts.md'])), n = await tx(), a = await at('i2')
+    await page.mouse.move(a.x + 60, a.y + 60); await page.mouse.down(); await page.mouse.move(a.x - 140, a.y + 260, {steps: 12}); await settle(150); await page.mouse.up(); await settle(200)
+    const c = await at('i2'), d = await page.evaluate(() => window.__docs['drafts.md']), l = JSON.parse(d.layoutSpec), bx = l.boxes.find((q) => q.id === l.pins.m3)
+    check('a lone picture dragged aside and down stays there, on the columns, one patch', (await tx()) === n + 1 && c.x < a.x - 60 && [0, 10, 20, 30, 40, 50].includes(bx.x), JSON.stringify([a, c, bx]))
+    await page.locator('[data-undo]').click(); await settle(200)
+    check('and Undo puts the page back as it was', JSON.stringify((await page.evaluate(() => window.__docs['drafts.md'])).sections) === JSON.stringify(JSON.parse(was).sections) && !(await page.evaluate(() => window.__docs['drafts.md'].layoutSpec)))
+    const p = await box(page.locator('[data-page] [data-para="q0"]')); await page.mouse.click(p.x + 5, p.y + 8); await settle(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('dgfeq'.repeat(90)); await page.mouse.click(12, 400); await settle(200)
+    const h = await page.locator('[data-row="m0"] [data-item]').evaluate((e) => [e.offsetHeight, e.querySelector('[data-words-lines]').scrollHeight])
+    check('one long word is shown whole after typing', h[1] > 60 && h[0] >= h[1], JSON.stringify(h))
+    await page.locator('[data-undo]').click(); await settle(200) }
   const b = await box(page.locator('[data-item="i2"]')); const n0 = await tx()
   await page.mouse.move(b.x + 40, b.y + 40); await page.mouse.down(); await page.mouse.move(b.x + 60, 120); await page.mouse.up(); await settle(200)
   check('a piece flicked in one move is dropped where it was let go', (await tx()) === n0 + 1 && (await page.locator('[data-moving]').count()) === 0 && (await secsOf()).findIndex((x) => x._key === 'm3' || x.items?.[0]._key === 'i2') < 3, keys((await secsOf()).map((x) => x._key)))
@@ -1338,6 +1353,16 @@ for (const size of SIZES) {
   check(`${name}: a picture goes between the two paragraphs, and the pictures show at once`, (await inBody()) === 'First words|mediaRowSection|Second words' && (await p.locator('[data-pictures]').count()) === 1, await inBody())
   await t.tap('[data-pictures-close]'); await t.tap('[data-undo]:visible'); await t.wait(200)
   check(`${name}: Undo takes the picture back and leaves the words`, (await inBody()) === 'First words|Second words', await inBody())
+  /* a heading: the button on the line the cursor is in, and "# " as in the form; Enter after one goes back to words */
+  const styles = async () => ((await t.newDraft([]))?.body ?? []).map((b) => `${b.style}:${b.children.map((c) => c.text).join('')}`).join('|')
+  const intoWords = async () => { await t.tap('p[data-key]:has-text("First words")'); if (!(await p.locator('[data-typing]').count())) await t.tap('[data-bar-edit]:visible'); await t.wait() }
+  await intoWords(); await p.keyboard.press(TOP_KEY); await t.wait()
+  await t.tap('[data-heading]:visible'); await t.wait()
+  check(`${name}: Heading makes the line a heading while it is typed, and shows it is on`, (await p.locator('[data-typing] [data-h]').count()) === 1 && (await p.locator('[data-heading]:visible').getAttribute('aria-pressed')) === 'true')
+  await p.keyboard.press(LAST_KEY); await p.keyboard.press('Enter'); await p.keyboard.type('# Third'); await p.keyboard.press('Enter'); await p.keyboard.type('Fourth'); await p.keyboard.press('Escape'); await t.wait(200)
+  check(`${name}: headings are written as headings, words as words`, (await styles()) === 'h2:First words|normal:Second words|h2:Third|normal:Fourth', await styles())
+  await intoWords(); await p.keyboard.press(TOP_KEY); await t.wait(); await t.tap('[data-heading]:visible'); await p.keyboard.press('Escape'); await t.wait(200)
+  check(`${name}: Heading again makes it words`, (await styles()) === 'normal:First words|normal:Second words|h2:Third|normal:Fourth', await styles())
   await t.ctx.close()
 }
 /* a double press: its second half does nothing to what has taken the button's place */
@@ -1349,7 +1374,7 @@ for (const size of SIZES) {
   await p.mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2, {delay: 20}); await p.waitForTimeout(500)
   await p.keyboard.type('Kept')
   check('Text pressed twice: one text, with the cursor in it', (await p.locator('[data-typing]').count()) === 1 && (await p.locator('[data-typing]').innerText()).trim() === 'Kept')
-  await p.keyboard.press('Control+a'); await p.keyboard.press('Backspace'); await p.keyboard.press('Escape'); await t.wait(200)
+  await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.press('Backspace'); await p.keyboard.press('Escape'); await t.wait(200)
   check('an empty text shows where it is', (await p.locator('[data-no-words]').count()) === 1)
   await t.ctx.close()
 }
@@ -1546,6 +1571,20 @@ for (const size of SIZES) {
   await t.tap('[data-video-poster]')
   await t.tap('[data-pictures] [data-picture="image-old-1200x800-jpg"]')
   check(`${name}: Change poster shows the pictures; one patch`, (await t.tx()) === n + 1 && (await items('rv'))[0].videoPoster.asset._ref === 'image-old-1200x800-jpg')
+  /* a video's link is typed under it; what cannot play is said and not kept */
+  const vid = async () => (await items('rv'))[0], link = p.locator('[data-block-fields] [data-field="video"]')
+  if (!(await p.locator('[data-video-poster]:visible').count())) await t.tap('[data-row="rv"] [data-item]')
+  await t.wait()
+  check(`${name}: a picked video has its link under it`, (await link.count()) === 1)
+  n = await t.tx(); const src0 = await vid()
+  await link.fill('https://example.com/page'); await link.press('Enter'); await t.wait(150)
+  check(`${name}: a link that is no video says so and changes nothing`, (await p.locator('[data-field-problem]').count()) === 1 && (await t.tx()) === n)
+  await link.fill('vimeo.com/76979871'); await link.press('Enter'); await t.wait(150)
+  check(`${name}: a Vimeo link is the video's, one patch`, (await vid()).url === 'https://vimeo.com/76979871' && !(await vid()).videoSrc && (await t.tx()) === n + 1, JSON.stringify(await vid()))
+  await link.fill('https://video.example.com/v/clip.mp4'); await link.press('Enter'); await t.wait(150)
+  check(`${name}: a file's link takes its place, and the poster stays`, (await vid()).videoSrc === 'https://video.example.com/v/clip.mp4' && !(await vid()).url && !!(await vid()).videoPoster, JSON.stringify(await vid()))
+  await t.tap('[data-undo]:visible'); await t.tap('[data-undo]:visible'); await t.wait(150)
+  check(`${name}: Undo gives the old one back`, JSON.stringify([(await vid()).url, (await vid()).videoSrc]) === JSON.stringify([src0.url, src0.videoSrc]))
   /* a post: Change image, and a new Image box */
   await t.openPage('bp1')
   const body = () => p.evaluate(() => (window.__docs['drafts.bp1'] ?? window.__docs.bp1).body)

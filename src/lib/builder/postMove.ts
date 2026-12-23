@@ -2,7 +2,7 @@
   MOVING A PIECE OF A BLOG POST (Pages builder). Pure; only Studio uses it. A post's piece is moved by the same code as a
   loose piece of a page (loose.ts); this is only what a post has of its own: which box holds what, and how tall it is.
 */
-import {inReadingOrder, fitHeights, placedBoxes, textRows} from '../layout/postFlow'
+import {exactly, inReadingOrder, fitHeights, placedBoxes, textRows} from '../layout/postFlow'
 import type {Cell} from '../layout/postFlow'
 import type {Box, Layout} from '../layout/types'
 
@@ -22,6 +22,13 @@ export function tied(layout: Layout, cells: Cell[]): Layout {
   const pins: Record<string, string> = {}
   for (const h of held) for (const k of all ? h.keys : h.keys.slice(0, 1)) pins[k] = h.id
   return {...layout, pins, boxes: layout.boxes.map((b) => ({...b, from: 'post' as const}))}
+}
+
+/** The layout as a drag starts from it: every box where the page draws it, tied to its piece. It looks the same, and a piece can then stand anywhere. */
+export function drawnAt(layout: Layout, cells: Cell[]): Layout {
+  const {units} = placedBoxes(layout)
+  const by = new Map(cells.map((c) => [layout.boxes[c.index].id!, c]))
+  return tied(exactly(layout, (b) => { const c = by.get(b.id!); return !c ? 0 : b.kind === 'text' ? textRows(c.piece, b.w, units) : b.h }), cells)
 }
 
 /** Where a layout of this post shows a box, in units from the top. Heights are worked out once per width: a drag asks hundreds of times. */

@@ -57,7 +57,7 @@ import type {GridId} from './gridLines'
 import {FEEL_CSS, give, lean, step, useSlide, useArea} from './feel'
 import type {Hold, Spot} from './feel'
 import {makeRoom, moveLoose} from '../../../src/lib/builder/loose'
-import {keyOf, tied, topsOf} from '../../../src/lib/builder/postMove'
+import {keyOf, drawnAt, tied, topsOf} from '../../../src/lib/builder/postMove'
 import {TypeWords, WordTools, caretLine, drawnRuns} from './TypeWords'
 import {canType, isHead, putWords, runsOf} from '../../../src/lib/builder/words'
 import {LATTICE_OF, columnLines} from './gridLines'
@@ -144,7 +144,7 @@ function Words({items}: {items: any[]}) {
   const edit = useContext(EditContext)
   if (edit && edit.editing !== null && items.some((b) => b._key === edit.editing) && canType(items)) {
     const body = items.map(({typing: _t, ...b}) => b)
-    return <div data-prose style={PROSE}><TypeWords key={`typing ${items[0]._key}`} body={body} at={edit.editing} onStop={() => edit.setEditing(null)} onDone={(next) => edit.commit(body, next)} /></div>
+    return <div data-prose style={PROSE}><TypeWords key={`typing ${items[0]._key}`} body={body} heads at={edit.editing} onStop={() => edit.setEditing(null)} onDone={(next) => edit.commit(body, next)} /></div>
   }
   return (
     <div data-prose style={PROSE}>
@@ -619,7 +619,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const pickedPicture = pictureIn(pickedFirst)
   /* a video in a row: its settings go in the bar */
   const pickedVideo = pickedFirst?._type === 'mediaRowSection' ? (pickedFirst.items ?? []).find((i: any) => i?._type === 'mediaVideo') : undefined
-  const pickedFields = picked.length === 1 && hasFields(pickedFirst?._type)
+  const pickedFields = picked.length === 1 && (hasFields(pickedFirst?._type) || !!pickedVideo)
   const askPicture = (poster = false) => { const at = poster ? {key: pickedFirst?._key} : pickedPicture; if (typeof at?.key === 'string') setAsked({...(at as {key: string; item?: string}), poster}) }
   /* an empty picture shows the pictures at once */
   const askEmpty = (c: Cell) => { const at = pictureIn(c.piece.items[0]); if (at && !at.asset) setAsked(at) }
@@ -636,7 +636,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const sc = scroller.current
     if (!cell || !sc) return
     const from = {x: e.clientX, y: e.clientY, left: sc.scrollLeft, top: sc.scrollTop}
-    const base = tied(ensureIds(bakeView(held ?? layout)), model.cells)
+    const base = drawnAt(ensureIds(bakeView(held ?? layout)), model.cells)
     const id = base.boxes[index].id!
     const key = keyOf(cell)
     const unit = dw / model.units
@@ -646,6 +646,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const aim = (x: number, y: number) => laid({...moveLoose({...base, pins: {[key]: id}}, key, {x: x / unit, y: y / line}, {free, top: (l) => tops(l, id)}), pins: base.pins})
     const start = laid(base)
     let hold: Hold<Laid> = {now: start, held: null}
+    let last = {dx: 0, dy: 0}
     let next = base
     let moved = false
     let now = {x: from.x, y: from.y}
@@ -661,7 +662,8 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       const dx = now.x - from.x + sc.scrollLeft - from.left
       const dy = now.y - from.y + sc.scrollTop - from.top
       if (mode === 'move') {
-        hold = step(hold, start, {dx, dy}, aim)
+        hold = step(hold, start, {dx, dy}, aim, 1, last)
+        last = {dx, dy}
         next = hold.now.lay
         setHand({index, start, hold, dx, dy})
       } else {
@@ -781,11 +783,11 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const newWords = editing !== null && !picked.length && !!model?.rest.some((p) => p.items.some((i) => i?._key === editing))
   const picks = newWords ? 1 : picked.length // a phone shows the tools of a pick for it
   useEffect(() => { onState({hasContent, picked: picks}) }, [hasContent, picks])
-  const actions = newWords && !quiet && !out ? <><WordTools onAdd={plusInWords} />{phone && !beside && <KeyboardDown />}</> : !(picked.length && !quiet && !out) ? null : (
+  const actions = newWords && !quiet && !out ? <><WordTools heads onAdd={plusInWords} />{phone && !beside && <KeyboardDown />}</> : !(picked.length && !quiet && !out) ? null : (
     <>
       {picked.length === 1 && pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings phone={!!phone} item={pickedVideo} onSet={setVideo} onPoster={() => { askPicture(true) }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
       {picked.length === 1 && pickedIsText && typeof pickedFirst?._key === 'string' && (editing
-        ? <><WordTools onAdd={plusInWords} />{phone && !beside && <KeyboardDown />}</>
+        ? <><WordTools heads onAdd={plusInWords} />{phone && !beside && <KeyboardDown />}</>
         : <IconButton icon="edit" label="Edit" onPress={() => { const items = pickedCell?.piece.items ?? []; if (canType(items)) setEditing(items[items.length - 1]._key); else onEdit(pickedFirst._key) }} data-bar-edit="" />)}
       {picked.length === 1 && pickedPicture && <IconButton icon="picture" label="Change image" onPress={() => { askPicture() }} data-change-image="" />}
       <RemoveButton onPress={() => { setEditing(null); removePicked() }} />
@@ -884,7 +886,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
             </div>
           </div>
           {chooser && <Chooser reveal={!!phone} x={chooser.x} y={chooser.y} only={chooser.after ? ['image', 'button', 'embed'] : ['image', 'text', 'button', 'embed']} onCancel={() => setChooser(null)} onChoose={(k) => addBox(k as NewKind)} />}
-          {fieldsAt && pickedFields && pickedFirst && <BlockFields key={pickedFirst._key} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} item={list.find((b) => b?._key === pickedFirst._key) ?? pickedFirst} {...fieldsAt} focus={fresh === pickedFirst._key} onChange={setBlock} onTyping={setTypingField} />}
+          {fieldsAt && pickedFields && pickedFirst && <BlockFields key={pickedVideo?._key ?? pickedFirst._key} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} item={pickedVideo ?? list.find((b) => b?._key === pickedFirst._key) ?? pickedFirst} {...fieldsAt} focus={fresh === pickedFirst._key} onChange={(next) => { const row = pickedVideo && list.find((b) => b?._key === pickedFirst._key); setBlock(row ? {...row, items: row.items.map((i: any) => (i._key === next._key ? next : i))} : next) }} onTyping={setTypingField} />}
         </div>
       </div>
       {phone && actions && slot && createPortal(actions, slot)}

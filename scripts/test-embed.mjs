@@ -69,13 +69,16 @@ check('the real paste renders as one iframe and nothing else',
 {
   const out = path.join(outdir, 'video.mjs')
   await build({entryPoints: [path.join(root, 'src/lib/video.ts')], outfile: out, bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
-  const {embedUrl, linkShape} = await import(out)
+  const {embedUrl, linkShape, videoShape, clipShapes} = await import(out)
   const id = 'dQw4w9WgXcQ'
   const missed = [`https://www.youtube.com/watch?v=${id}`, `https://www.youtube.com/watch?v=${id}?si=x`, `https://m.youtube.com/watch?v=${id}`, `https://youtu.be/${id}?si=xyz`, `https://www.youtube.com/shorts/${id}?feature=share`, `https://www.youtube.com/live/${id}?feature=share`, `https://www.youtube.com/embed/${id}`, `https://www.youtube-nocookie.com/embed/${id}`, `youtube.com/watch?v=${id}`]
     .filter((u) => embedUrl(u) !== `https://www.youtube.com/embed/${id}`)
   check('every YouTube address plays, a Short too', missed.length === 0, missed.join(' | '))
   check('Vimeo plays; a channel, another site and no address do not', embedUrl('https://vimeo.com/76979871') === 'https://player.vimeo.com/video/76979871' && [`https://www.youtube.com/@chris`, 'https://example.com/x', '', null, {}, 'words'].every((u) => embedUrl(u) === null))
   check('a Short is upright, the rest 16:9', linkShape(`https://www.youtube.com/shorts/${id}`) < 1 && linkShape(`https://youtu.be/${id}`) > 1 && linkShape(undefined) > 1)
+  const file = {videoSrc: 'https://video.example.com/a.mp4'}, poster = {videoPoster: {asset: {_ref: 'image-ab12-800x1000-jpg'}}}
+  check('a video file is 16:9 until its shape is read, then its own', videoShape(file) === 16 / 9 && !!clipShapes.set(file.videoSrc, 9 / 16) && videoShape(file) === 9 / 16)
+  check('a poster says the shape before the file does', videoShape({...file, ...poster}) === 0.8)
 }
 
 console.log(failures ? `\n${failures} check(s) failed.` : '\nAll embed checks pass.')

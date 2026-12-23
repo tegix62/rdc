@@ -52,6 +52,15 @@ export function embedUrl(url: unknown): string | null {
 export const linkShape = (url: unknown): number =>
   typeof url === 'string' && /youtube\.com\/shorts\//.test(url) ? 9 / 16 : 16 / 9;
 
+/** The shapes of video files, by address, as far as they have been read: only the file knows. Pages fills this in; the site's build never does. */
+export const clipShapes = new Map<string, number>();
+
+/** width / height of a video in a row: its poster's, else its file's once read, else its link's. */
+export function videoShape(item: any): number {
+  const size = /-(\d+)x(\d+)-[a-z0-9]+$/i.exec(item?.videoPoster?.asset?._ref ?? '');
+  return size && +size[2] > 0 ? +size[1] / +size[2] : (clipShapes.get(item?.videoSrc) ?? linkShape(item?.url));
+}
+
 /*
   What a piece plays, from a grid item's video fields (Studio's "Video"
   group, shown on Grid Items): a YouTube or Vimeo link, played through the

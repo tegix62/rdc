@@ -44,6 +44,7 @@ import {tappedAt} from './caret'
 import {Pictures} from './Pictures'
 import {Plus} from './Plus'
 import {VideoSettings} from './VideoSettings'
+import {Clip, useClips} from './Clip'
 import {BlockFace, BlockFields, hasFields} from './BlockFace'
 import {setImage, setItemField} from '../../../src/lib/builder/edit'
 import {PAPER, label} from '../ui'
@@ -185,6 +186,7 @@ function SetTiles({piece, set, src}: {piece: Piece; set: NonNullable<Cell['set']
 
 /* A page-builder block drawn in its box: a media row's pictures, the Mosaic's pictures, or an empty one asking for its first. */
 function Block({item, src}: {item: any; src: (i: any) => string | null}) {
+  useClips()
   const frame: CSSProperties = {position: 'relative', height: '100%', boxSizing: 'border-box', padding: 8, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', justifyContent: 'center', background: GREY_FILL}
   if (item._type === 'mediaRowSection') {
     /* the row's pictures at the shapes the site gives them (pageRows): their own, or the row's one shape in equal slots */
@@ -200,7 +202,7 @@ function Block({item, src}: {item: any; src: (i: any) => string | null}) {
             const shape: CSSProperties = {flex: `${a} 1 0`, minWidth: 0, aspectRatio: String(a), boxSizing: 'border-box'}
             if (file) return <img key={x._key ?? i} src={file} alt="" style={{...shape, objectFit: item.rowLayout === 'fit' ? 'contain' : 'cover', display: 'block'}} />
             if (itemKind(x) === 'text') return <div key={x._key ?? i} style={{...shape, aspectRatio: undefined}}>{plainText(x.body)}</div>
-            return <div key={x._key ?? i} style={{...shape, background: GREY_FILL, font: '12px/18px sans-serif', padding: 8}}>{itemKind(x) === 'video' ? 'Video' : ''}</div>
+            return <div key={x._key ?? i} style={{...shape, background: GREY_FILL, font: '12px/18px sans-serif', padding: x.videoSrc ? 0 : 8}}>{itemKind(x) === 'video' ? <Clip src={x.videoSrc}>Video</Clip> : ''}</div>
           })}
         </div>
       )

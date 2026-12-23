@@ -36,6 +36,7 @@ check('what does nothing now is light navy words with no fill', VARIANTS.every((
 check('every button is a finger tall', VARIANTS.every((v) => buttonStyle(v, 'rest').height === FINGER) && FINGER === 44)
 check('a busy button keeps its label colour readable (white on navy for primary)', buttonStyle('primary', 'busy').color === COLOR.white)
 check('what is chosen is a navy line under it and bold, with no box and no fill', SELECTED.boxShadow === `inset 0 -3px 0 ${COLOR.navy}` && SELECTED.fontWeight === 700 && !('background' in SELECTED) && !('border' in SELECTED))
+check('and Safari draws it: all: unset turns -webkit-box-shadow off there, over box-shadow', SELECTED.WebkitBoxShadow === SELECTED.boxShadow)
 
 const strings = []
 const walk = (o, path = 'COPY') => { for (const [k, v] of Object.entries(o)) typeof v === 'string' ? strings.push([`${path}.${k}`, v]) : walk(v, `${path}.${k}`) }

@@ -19,6 +19,11 @@ on:
 permissions:
   contents: read
 
+# the Mac machines are few: a newer push takes the older one's place
+concurrency:
+  group: safari-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   pages:
     runs-on: ${{ matrix.on }}

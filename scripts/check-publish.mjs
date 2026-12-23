@@ -33,8 +33,8 @@ const PIC = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rec
 /* every picture and every paragraph under one element: what it is, and where, as parts of the width */
 const SEE = (sel) => {
   const page = document.querySelector(sel), at = page.getBoundingClientRect(), out = []
-  const put = (what, r, dash = false) => { if (r.width > 1 && r.height > 1) out.push({what, dash, x: (r.x - at.x) / at.width, w: r.width / at.width, y: (r.y - at.y) / at.width}) }
-  for (const i of page.querySelectorAll('img')) { const h = (i.currentSrc || i.src).match(/([0-9a-f]{40})-/)?.[1]; if (h && !i.closest('[data-home-face="homeWorkSection"]') && getComputedStyle(i).visibility !== 'hidden') put(`picture ${h.slice(0, 10)}`, i.getBoundingClientRect()) }
+  const put = (what, r, dash = false, clip = false) => { if (r.width > 1 && r.height > 1) out.push({what, dash, clip, x: (r.x - at.x) / at.width, w: r.width / at.width, y: (r.y - at.y) / at.width}) }
+  for (const i of page.querySelectorAll('img')) { const h = (i.currentSrc || i.src).match(/([0-9a-f]{40})-/)?.[1]; if (h && !i.closest('[data-home-face="homeWorkSection"]') && getComputedStyle(i).visibility !== 'hidden') put(`picture ${h.slice(0, 10)}`, i.getBoundingClientRect(), false, !!i.closest('[data-row]')?.querySelector('[data-kind="video"]')) }
   for (const v of page.querySelectorAll('video[poster]')) { const h = v.poster.match(/([0-9a-f]{40})-/)?.[1]; if (h) put(`picture ${h.slice(0, 10)}`, v.getBoundingClientRect()) }
   const words = new Map(), walk = document.createTreeWalker(page, NodeFilter.SHOW_TEXT)
   while (walk.nextNode()) {
@@ -113,7 +113,7 @@ if (arg('shots')) await writeFile(path.join(arg('shots'), 'report.json'), JSON.s
 const NAMES = new Set(['“Video”', '“Achievements”', '“Case studies”']) // Pages says what a piece is where it does not draw it
 const middle = (l) => l.sort((a, b) => a - b)[Math.floor(l.length / 2)]
 for (const [n, r] of Object.entries(report)) {
-  const px = (l, w) => l.map((v) => ({what: v.what, dash: v.dash, x: v.x * w, y: v.y * w, w: v.w * w}))
+  const px = (l, w) => l.map((v) => ({what: v.what, dash: v.dash, clip: v.clip, x: v.x * w, y: v.y * w, w: v.w * w}))
   const mine = px(r.pages.seen, r.pages.wide).filter((v) => !NAMES.has(v.what)).sort((a, b) => a.y - b.y || a.x - b.x), site = px(r.site.seen, r.site.wide)
   const gone = mine.filter((a) => !site.some((b) => b.what === a.what))
   check(`${n}: all ${mine.length} pieces of it are on the site`, mine.length > 0 && !gone.length, `${gone.length} are not: ${gone.slice(0, 5).map((g) => g.what).join(', ')}`)
@@ -127,7 +127,9 @@ for (const [n, r] of Object.entries(report)) {
   const taken = new Set()
   const pairs = mine.flatMap((a) => { const far = (b) => (Math.abs(b.x - start - a.x * k) > 8 ? 1 : 0), b = site.filter((b) => b.what === a.what && !taken.has(b)).sort((b, c) => far(b) - far(c) || b.y - c.y)[0]; if (b) taken.add(b); return b ? [[a, b]] : [] })
   /* a list's dash is part of the words in Pages and hangs beside them on the site: the words then start later */
-  const off = pairs.filter(([a, b]) => (!a.dash && Math.abs(b.x - start - a.x * k) > 8) || (/^picture/.test(a.what) && Math.abs(b.w - a.w * k) > 10))
+  const clips = pairs.filter(([a]) => a.clip).length
+  if (clips) console.log(`      ${n}: ${clips} picture(s) beside a video are held to being there and in order only: a video file sizes itself on the site`)
+  const off = pairs.filter(([a, b]) => !a.clip && ((!a.dash && Math.abs(b.x - start - a.x * k) > 8) || (/^picture/.test(a.what) && Math.abs(b.w - a.w * k) > 10)))
   if (n !== 'home') check(`${n}: each in its place across the page, as wide as it was`, !off.length, `${off.length} of ${pairs.length} (scale ${k.toFixed(3)}): ${off.slice(0, 5).map(([a, b]) => `${a.what.slice(0, 34)} ${Math.round(a.x * k + start)} wide ${Math.round(a.w * k)}, on the site ${Math.round(b.x)} wide ${Math.round(b.w)}`).join('; ')}`)
   const late = pairs.flatMap(([a, b], i) => pairs.slice(i + 1).filter(([c, d]) => c.y - a.y > 30 && d.y < b.y - 4).map(([c]) => `${c.what.slice(0, 30)} above ${a.what.slice(0, 30)}`))
   check(`${n}: in the same order down the page`, !late.length, late.slice(0, 4).join('; '))

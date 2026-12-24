@@ -34,6 +34,11 @@ const PEOPLE = {
   7: {scene: 'sketches', company: 'Halfmoon Coffee', device: 'large', name: 'Jordan'},
   8: {scene: 'sketches', company: 'Bluebird Coffee', device: 'small', name: 'Jordan'},
   9: {scene: 'studio', device: 'desk', name: 'Chris'},
+  // One whole project in one Room, made from nothing by the person playing Chris. Run each pair in its own rig: PRETEND_PEOPLE=11,12
+  11: {scene: 'story', device: 'phone', name: 'Sam', with: 12},
+  12: {scene: 'studio', device: 'desk', name: 'Chris', with: 11},
+  13: {scene: 'story', device: 'laptop', name: 'Morgan', with: 14},
+  14: {scene: 'studio', device: 'phone', name: 'Chris', with: 13},
 }
 const DEVICE = {
   phone: {viewport: {width: 390, height: 664}, isMobile: true, hasTouch: true},
@@ -55,6 +60,7 @@ const {handleClient, handleAdmin} = await import(need(path.join(OUT, 'private/ro
 const db = fakeD1(fs.readFileSync(path.join(SRC, 'db/rooms.sql'), 'utf8'))
 const bucket = memBucket()
 const mail = []
+const texts = []
 const deps = (days = 0) => ({
   db, bucket,
   fetch: async (u, i) => {
@@ -82,6 +88,18 @@ fs.copyFileSync(path.join(HERE, 'art.html'), path.join(OUT, 'private/art.html'))
 await artPage.goto(need(path.join(OUT, 'private/art.html')))
 const sketches = (name) => artPage.evaluate(async (n) => { const o = []; for (let i = 1; i <= 20; i++) o.push(await make(idea(i, n), 's' + i, true)); return o }, name)
 const moods = await artPage.evaluate(async () => { const o = []; for (let i = 1; i <= 6; i++) o.push(await make(mood(i), 'm' + i, false)); return o })
+
+/* What Chris has on his own computer or phone, for the story: choose pictures | sketches | files */
+const SHELF = {pictures: [], sketches: [], files: []}
+async function stock(word) {
+  const dir = path.join(OUT, 'private/shelf')
+  fs.mkdirSync(dir, {recursive: true})
+  const put = (kind, name, body) => { const f = path.join(dir, name); fs.writeFileSync(f, body); SHELF[kind].push(f) }
+  moods.slice(0, 5).forEach((m, i) => put('pictures', `mood ${i + 1}.jpg`, Buffer.from(m.client, 'base64')))
+  const drawn = await artPage.evaluate(async (n) => { const o = []; for (let i = 1; i <= 12; i++) o.push(await make(idea(i, n), 's' + i, false)); return o }, word)
+  drawn.forEach((m, i) => put('sketches', `sketch ${String(i + 1).padStart(2, '0')}.jpg`, Buffer.from(m.client, 'base64')))
+  for (const n of ['logo.svg', 'logo.pdf', 'logo.png', 'logo reversed.svg']) put('files', `${word.toLowerCase()} ${n}`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><text x="20" y="120" font-size="60">${word}</text></svg>`)
+}
 
 /* ---------- the rooms, made through the real admin routes. Welcome words never say what to press. ---------- */
 const P = {}
@@ -144,8 +162,9 @@ const plain = (h, words) => ({contentType: 'text/html', body: `<meta name="viewp
 async function answer(p, q) {
   const u = new URL(q.url())
   const h = u.hostname
-  if (h === 'sign.example.com') return plain(h, `<h1>Agreement</h1><p>Design services agreement between Rumeau Design Co and ${p.company}.</p><button style="font:inherit;padding:12px 20px" onclick="document.body.innerHTML='<h1>You have signed</h1><p>Everyone gets a copy by email. You can close this page.</p>'">Click to sign</button>`)
-  if (h === 'pay.example.com') return plain(h, `<h1>Deposit</h1><p>Rumeau Design Co. $1,500.</p><button style="font:inherit;padding:12px 20px" onclick="document.body.innerHTML='<h1>Payment received</h1><p>Thank you. You can close this page.</p>'">Pay now</button>`)
+  if (u.pathname === '/done') { mail.push({to: 'chris@example.com', subject: h.startsWith('sign') ? `Signing service: ${p.name} signed the agreement` : `Bank: $1,500 received from ${p.name}`, text: ''}); return {body: 'ok'} }
+  if (h === 'sign.example.com') return plain(h, `<h1>Agreement</h1><p>Design services agreement between Rumeau Design Co and ${p.company || 'you'}.</p><p>One logo, as described in our emails. Two rounds of changes. $3,000 in all: $1,500 now, the rest at the end. About eight weeks.</p><button style="font:inherit;padding:12px 20px" onclick="fetch('/done');document.body.innerHTML='<h1>You have signed</h1><p>Everyone gets a copy by email. You can close this page.</p>'">Click to sign</button>`)
+  if (h === 'pay.example.com') return plain(h, `<h1>Deposit</h1><p>Rumeau Design Co. $1,500.</p><button style="font:inherit;padding:12px 20px" onclick="fetch('/done');document.body.innerHTML='<h1>Payment received</h1><p>Thank you. You can close this page.</p>'">Pay now</button>`)
   if (h === 'review.example.com') return plain(h, '<h1>Leave a review</h1><p>A review page for Rumeau Design Co would open here. (Stand-in. Go back.)</p>')
   if (h !== 'rumeaudesign.co') return h.endsWith('sanity.io') ? {json: {result: []}} : {status: 404, body: ''}
   const api = u.pathname.startsWith('/api/rooms-admin')
@@ -185,6 +204,8 @@ async function context(p, device) {
   p.ctx = await browser.newContext({...p.dev, ignoreHTTPSErrors: true, serviceWorkers: 'block', acceptDownloads: true})
   p.page = null
   await p.ctx.route('**/*', async (r) => { try { await r.fulfill(await answer(p, r.request())) } catch (e) { p.log.push({error: String(e).slice(0, 200)}); await r.abort().catch(() => {}) } })
+  await p.ctx.exposeBinding('__copied', (_, t) => { p.clip = String(t) })
+  await p.ctx.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', {value: {writeText: async (t) => { window.__copied(t) }, write: async (items) => { for (const i of items) if (i.types.includes('text/plain')) window.__copied(await (await i.getType('text/plain')).text()) }}}) })
   p.ctx.on('page', (x) => {
     if (p.page && !p.page.isClosed()) (p.older ??= []).push(p.page)
     p.page = x
@@ -195,6 +216,7 @@ async function context(p, device) {
       const r = await handleClient(new Request(u.href, {headers: {cookie: (await p.ctx.cookies(u.href)).map((c) => `${c.name}=${c.value}`).join('; ')}}), deps(p.shift))
       p.news = `Your browser says: downloaded "${r.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1] || d.suggestedFilename()}".\n`
     })
+    x.on('filechooser', (c) => { p.chooser = c; p.news = 'A window for choosing files opened. Use: choose pictures, choose sketches or choose files.\n' })
     x.on('dialog', (d) => { p.news = `A box popped up saying: "${d.message()}". You pressed OK.\n`; d.accept().catch(() => {}) })
   })
 }
@@ -225,6 +247,24 @@ const TEXT = {
 async function act(p, [c, ...a]) {
   const rec = {t: Date.now(), c, a}
   p.log.push(rec)
+  if (c === 'text') {
+    if (!p.with) return 'You cannot text anyone here.'
+    texts.push({from: p.name, to: p.with, words: a.join(' '), link: p.scene === 'studio' && /https?:/.test(p.clip || '') ? p.clip : ''})
+    const l = texts[texts.length - 1].link
+    if (p.scene === 'studio') p.clip = ''
+    return `Text sent.${p.scene === 'studio' ? (l ? ' The link you had copied went with it.' : ' No link went with it: nothing was copied.') : ''}`
+  }
+  if (c === 'inbox' && p.with) {
+    const t = texts.filter((x) => x.to === Number(p.n)).map((x) => `Text from ${x.from}: "${x.words}"${x.link ? ` ${x.link.replace(/\?k=.*/, '...')}` : ''}`)
+    const m = mail.filter((x) => x.to.includes('chris@') === (p.scene === 'studio')).map((x) => `Email: ${x.subject}\n   ${x.text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 400)}`)
+    return [...t, ...m].join('\n') || 'Nothing new.'
+  }
+  if (c === 'open' && p.scene === 'story') {
+    const l = texts.filter((x) => x.to === Number(p.n) && x.link).pop()?.link.match(/https:\/\/\S+/)?.[0] || mail.filter((x) => !x.to.includes('chris@')).pop()?.text.match(/https:\/\/rumeaudesign\.co\/for\/[^\s"<]+/)?.[0]
+    if (!l) return 'Nobody has sent you a link.'
+    p.slug = new URL(l).pathname.split('/')[2]
+    return go(p, l)
+  }
   if (c === 'inbox') {
     const mine = mail.filter((m) => (p.scene === 'studio' ? m.to.includes('chris@') : m.to.includes(`@${p.slug}.`)))
     const emails = mine.map((m) => `Email: ${m.subject}${p.scene === 'studio' ? `\n   ${m.text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 400)}` : ''}`).join('\n') || 'No emails.'
@@ -250,8 +290,25 @@ async function act(p, [c, ...a]) {
     rec.step = p.step
     if (p.dev.hasTouch) await pg.touchscreen.tap(x, y); else await pg.mouse.click(x, y)
     await pg.waitForTimeout(600)
-    return shot(p, p.page !== pg ? 'A new tab opened.\n' : '')
+    const list = p.page === pg ? await pg.evaluate(() => { const e = document.activeElement; return e?.tagName === 'SELECT' ? [...e.options].map((o) => o.text.trim()) : null }).catch(() => null) : null
+    return shot(p, p.page !== pg ? 'A new tab opened.\n' : list ? `A list opened with: ${list.join(' | ')}\nUse pick and the exact words, or go on.\n` : '')
   }
+  if (c === 'choose') {
+    if (!p.chooser) return 'No window for choosing files is open.'
+    const f = SHELF[a[0]]
+    if (!f) return 'You have: pictures, sketches, files.'
+    const ch = p.chooser; p.chooser = null
+    await ch.setFiles(ch.isMultiple() ? f : f.slice(0, 1))
+    await pg.waitForTimeout(6000)
+    return shot(p)
+  }
+  if (c === 'pick') { // a closed list on the page cannot be photographed open, so its choices are read out instead
+    const ok = await pg.evaluate((w) => { const e = document.activeElement; const o = e?.tagName === 'SELECT' && [...e.options].find((x) => x.text.trim().toLowerCase() === w.toLowerCase()); return o ? o.value : null }, a.join(' '))
+    if (ok === null) return 'Tap a list first, then: pick and the exact words of one choice.'
+    await pg.locator('select:focus').selectOption(ok)
+    return shot(p)
+  }
+  if (c === 'clear') { await pg.keyboard.press('Control+A'); await pg.keyboard.press('Backspace'); return shot(p) }
   if (c === 'type') { await pg.keyboard.type(a.join(' '), {delay: 8}); return shot(p) }
   if (c === 'key') { await pg.keyboard.press(a[0]); return shot(p) }
   if (c === 'scroll') {
@@ -272,7 +329,8 @@ const only = (process.env.PRETEND_PEOPLE || Object.keys(PEOPLE).join()).split(',
 for (const n of only) {
   const p = (P[n] = {n, step: 0, shift: 0, log: [], ...PEOPLE[n], dir: path.join(OUT, `p${n}`)})
   fs.mkdirSync(p.dir, {recursive: true})
-  if (p.scene !== 'studio') await makeRoom(p)
+  if (p.scene === 'story') await stock(process.env.PRETEND_WORD || 'MARIGOLD')
+  else if (p.scene !== 'studio') await makeRoom(p)
   await context(p, p.device)
 }
 mail.length = 0
@@ -288,6 +346,8 @@ http.createServer(async (q, s) => {
     // for whoever checks the run: what the person did, and what reached Chris
     if (args[0] === '__state') return s.end(JSON.stringify({log: p.log, mail: mail.filter((m) => !p.company || m.subject.includes(p.company)), notes: p.room ? db.raw.prepare('SELECT * FROM room_notes WHERE room_id = ? AND author_person_id IS NOT NULL').all(p.room) : []}, null, 1))
     if (args[0] === '__eval') return s.end(JSON.stringify(await p.page.evaluate(args[1])) ?? '')
+    if (args[0] === '__days') { for (const x of Object.values(P)) x.shift += Number(args[1]); return s.end('ok') }
+    if (args[0] === '__all') return s.end(JSON.stringify({texts, mail, notes: db.raw.prepare('SELECT * FROM room_notes').all()}, null, 1))
     if (args[0] === '__size') { await p.page.setViewportSize({width: +args[1], height: +args[2]}); await p.page.reload(); await p.page.waitForTimeout(1200); return s.end('ok') }
     p.busy = (p.busy || Promise.resolve()).then(() => act(p, args)).catch((e) => 'That did not work: ' + e.message.split('\n')[0])
     s.end((await p.busy) + '\n')

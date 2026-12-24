@@ -23,7 +23,9 @@ for (const [size, viewport] of [['computer', {width: 1440, height: 900}], ['phon
     page.setDefaultTimeout(10000)
     page.on('pageerror', (e) => errors.push(e.message))
     await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
-    await page.waitForFunction(async (a) => { try { return (await (await fetch(a + '/rooms')).json()).some((r) => r.slug === 'gristmill-bakery') } catch { return false } }, A, {timeout: 120000, polling: 500})
+    // the demo answers the admin API only once it has swapped in its fetch, and is ready when its last room is closed
+    await page.waitForFunction(() => !String(window.fetch).includes('[native code]'), null, {polling: 250, timeout: 120000})
+    await page.evaluate(async (a) => { for (let i = 0; i < 240; i++) { const rooms = await (await fetch(a + '/rooms')).json().catch(() => []); if (rooms.some?.((r) => r.slug === 'gristmill-bakery' && r.status === 'closed')) return; await new Promise((ok) => setTimeout(ok, 500)) } }, A)
     await page.waitForTimeout(1000)
     await page.click('#bar [data-view="client"]')
     await page.click('#bar [data-room="halfmoon-coffee"]')

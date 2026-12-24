@@ -41,6 +41,8 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   let kept = {get: () => null as string | null, set: (_v: string) => {}};
   const pickNotes = new Map<number, string>();
   let sentFrom: Record<string, string> = {};
+  /** the message box in the Menu; half-written words are kept like a note */
+  const message = {text: '', sent: false};
   function readKept(you = '') {
     const key = `room-notes:${base}:${you}`;
     kept = {get: () => localStorage.getItem(key), set: (v) => localStorage.setItem(key, v)};
@@ -48,9 +50,10 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
       const k = JSON.parse(kept.get() || '{}');
       for (const [n, v] of Object.entries(k.notes ?? {})) if (typeof v === 'string') pickNotes.set(Number(n), v);
       sentFrom = k.sent ?? {};
+      if (typeof k.message === 'string') message.text = k.message;
     } catch { /* nothing kept, or storage is off */ }
   }
-  const keep = () => { try { kept.set(JSON.stringify({notes: Object.fromEntries(pickNotes), sent: sentFrom})); } catch { /* storage is off: notes live until the page closes */ } };
+  const keep = () => { try { kept.set(JSON.stringify({notes: Object.fromEntries(pickNotes), sent: sentFrom, message: message.text})); } catch { /* storage is off: notes live until the page closes */ } };
   // where the page was scrolled before a layer opened: rebuilding the page must never move the reader
   let keepY = 0;
   let answers = new Map<number, 'yes' | 'no' | null>();
@@ -130,6 +133,8 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     canWrite: !!view?.canWrite && room?.status === 'active',
     base,
     forms,
+    menu: true,
+    message,
   });
 
   function render() {
@@ -158,12 +163,16 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     root.style.minHeight = `${root.offsetHeight}px`;
     const held = root.querySelector('.room-viewer, .room-sheet, .room-menu') ? (document.activeElement as HTMLElement | null) : null;
     const key = !held || !root.contains(held) ? '' : held.dataset.step ? `[data-step="${held.dataset.step}"]:not([disabled])` : held.dataset.pick ? '[data-pick]' : '';
+    // the layer on top keeps its own place too: a message sent from the foot of the Menu must not throw the reader to its top
+    const layerY = root.querySelector('.room-menu, .room-sheet')?.scrollTop ?? 0;
     root.innerHTML = h;
+    const layer = root.querySelector('.room-menu, .room-sheet');
+    if (layer && layerY) layer.scrollTop = layerY;
     fitRoomBaselines(root);
     html.classList.toggle('room-locked', !!(viewer || overlay));
     if (Math.abs(scrollY - y) > 1) window.scrollTo({top: y, behavior: 'instant'});
     requestAnimationFrame(() => requestAnimationFrame(() => { root.style.minHeight = ''; }));
-    if (viewer || overlay) ((key && root.querySelector(`.room-viewer ${key}`) || root.querySelector('.room-viewer [data-close], .room-sheet [data-close], .room-menu [data-close]')) as HTMLElement | null)?.focus();
+    if (viewer || overlay) ((key && root.querySelector(`.room-viewer ${key}`) || root.querySelector('.room-viewer [data-close], .room-sheet [data-close], .room-menu [data-close]')) as HTMLElement | null)?.focus({preventScroll: !!layerY});
   }
 
   /** Scroll so el sits under the phone's sticky strip (or at the top on desktop). */
@@ -247,6 +256,7 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
 
   root.addEventListener('input', (e) => {
     const f = e.target as HTMLInputElement;
+    if (f.dataset?.message !== undefined) { message.text = f.value; keep(); return; }
     if (f.dataset?.pickNote === undefined) return;
     const t = f.value.slice(0, MAX_PICK_NOTE);
     t.trim() ? pickNotes.set(Number(f.dataset.pickNote), t) : pickNotes.delete(Number(f.dataset.pickNote));
@@ -299,6 +309,7 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
       render();
       bring(root.querySelector(`.fr[data-key="${CSS.escape(ds.goto)}"]`));
     } else if (ds.menu !== undefined) {
+      message.sent = false;
       overlay = 'menu';
       render();
     } else if (ds.open === 'referral' || ds.open === 'feedback') {
@@ -348,6 +359,11 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
       } else if (form.dataset.form === 'feedback') {
         await post('feedback', {body: f.body});
         forms = {...forms, feedback: 'sent'};
+      } else if (form.dataset.form === 'message') {
+        await post('notes', {body: f.body});
+        message.text = '';
+        message.sent = true;
+        keep();
       }
       render();
     } catch (err) {

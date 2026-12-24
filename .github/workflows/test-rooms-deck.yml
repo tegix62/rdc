@@ -71,6 +71,13 @@ jobs:
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - if: ${{ !cancelled() }}
+        run: node scripts/test-rooms-menu.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+      # The Rooms tool on its own page, as it ships.
+      - if: ${{ !cancelled() }}
+        run: node scripts/test-rooms-admin-page.mjs
+      - if: ${{ !cancelled() }}
         run: node scripts/test-rooms-phone.mjs
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs

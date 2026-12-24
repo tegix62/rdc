@@ -58,6 +58,8 @@ html.room-locked { overflow: hidden; }
 .fr .strip .wait { color: var(--color-navy); }
 .fr.loud .strip .wait { color: #fff; }
 .fr .strip a { color: inherit; }
+.fr .strip a.wait { color: var(--color-navy); font: 500 var(--S) / var(--u) var(--font-heading); }
+.fr.loud .strip a.wait { color: #fff; }
 
 /* the cover */
 .fr .cv-t { display: flex; align-items: flex-start; }
@@ -209,8 +211,22 @@ html.room-locked { overflow: hidden; }
 .room-sheet .scope { margin-top: 24px; display: grid; gap: 8px; max-width: 40rem; font: 400 14px / 1.45 var(--font-body); }
 .room-sheet .scope p { margin: 0; }
 .room-menu { overflow-y: auto; container-type: inline-size; }
-.room-menu .in { --u: calc(100cqw / 32); --S: calc(var(--u) * 1.15); --L: calc(var(--u) * 2); padding: calc(var(--u) * 2); display: grid; gap: calc(var(--u) * 1); font: 500 var(--S) / calc(var(--u) * 1.5) var(--font-heading); }
+.room-menu .in { --u: calc(min(100cqw, 512px) / 32); --S: calc(var(--u) * 1.15); --L: calc(var(--u) * 2); padding: calc(var(--u) * 2); display: grid; gap: calc(var(--u) * 1); font: 500 var(--S) / calc(var(--u) * 1.5) var(--font-heading); }
 .room-menu .x { justify-self: end; }
+.room-menu .mc { display: grid; gap: var(--u); align-content: start; }
+.room-menu .rform { display: grid; gap: calc(var(--u) * .5); margin: var(--u) 0 0; }
+.room-menu .rform p { margin: 0; }
+.room-menu .rform textarea { border: 1px solid var(--color-ink); border-radius: 0; background: #fff; color: var(--color-ink); font: 400 16px / 22px var(--font-body); padding: 8px 12px; resize: none; }
+.room-menu .rform .btn { justify-self: start; min-height: 44px; }
+/* an empty part takes no room on a phone; on a computer it keeps its place, so the rest stay in their columns */
+@container (max-width: 899.98px) { .room-menu .mc:empty { display: none; } }
+/* a computer: where things stand on the left, what to do on the right */
+@container (min-width: 900px) {
+  .room-menu .in { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: calc(var(--u) * 5); max-width: 1120px; margin: 0 auto; }
+  .room-menu .in > .x { grid-column: 2; grid-row: 1; }
+  .room-menu .in > .ph2 { grid-column: 1; grid-row: 1; }
+  .room-menu .mc > :first-child { margin-top: 0; }
+}
 .room-menu .ph2 { font: 700 var(--L) / calc(var(--u) * 2.5) var(--font-heading); margin: 0; }
 .room-menu .rp { border: 0; background: none; text-align: left; padding: calc(var(--u) * .5) 0; display: grid; grid-template-columns: calc(var(--u) * 3) 1fr auto; gap: var(--u); font: inherit; color: inherit; }
 .room-menu .rp.up { color: var(--color-gray); }

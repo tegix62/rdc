@@ -109,6 +109,10 @@ export const FIELD_NAME: Record<string, string> = {
   downloadAll: 'Download-everything button',
   review: 'Review button',
   refer: 'Referral button',
+  referName: 'Referral, first box',
+  referContact: 'Referral, second box',
+  message: 'Message box in the Menu',
+  messageSent: 'After they send a message',
 }
 
 /** A new block of this type for the end of a running order, with an id no other block there uses. */

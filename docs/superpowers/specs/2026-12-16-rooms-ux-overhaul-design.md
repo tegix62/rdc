@@ -51,6 +51,11 @@ Merged to main and deployed (PRs up to #104):
   SINCE 2026-12-23: Undo and Redo (`studio/tools/undo.ts`, shared with Pages) sit in the room's header and the phone's top bar and
   cover an open update; Remove is one tap and asks nothing. What a sent update shows at once (stage, video, quote, mood board) still asks.
   The line across the top of a client's page: company, each update, You picked, Page n of m, the question; every item goes somewhere.
+  MENU, 2026-12-24 (Chris, after the second round of pretend clients): the Menu opens on a computer too, from the top line beside Page n of m.
+  It holds the contract, Pay, a message box to Chris (kept in What they said and emailed; not in a closed room), the timeline and What's
+  included, none of which a computer showed before. While a contract is unsigned, Review and sign also stands in the top line (before a waiting
+  question, which is on the page and in the Menu). Beside it: "I'll mark this signed when it reaches me". Check: `test-rooms-menu.mjs`.
+  `/rooms-admin/` needs a height of its own on a computer (build-rooms-admin.mjs); without it every room is blank. Check: `test-rooms-admin-page.mjs`.
   PICKS AND NOTES, 2026-12-24 (Chris, after AI-played clients tried a made-up room): the picks line with Send my picks is in EVERY room, not
   only Browse (before this, picks in other rooms never reached Chris). A note can be written on any sketch, picked or not, so "too busy" needs
   no pick; the words stay when a pick is dropped. Notes and Sent are kept in that browser (localStorage, one set per person); another device

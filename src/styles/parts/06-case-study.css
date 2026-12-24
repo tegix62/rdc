@@ -1727,7 +1727,7 @@
 }
 
 .work-section--text {
-  max-width: 42rem;
+  max-width: min(42rem, 100%); /* never wider than the page, however long a word is */
   margin: 0 auto;
 }
 

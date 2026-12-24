@@ -115,6 +115,15 @@ const HouseStyle = createGlobalStyle`
     }
   }
 
+  /*
+    Phones, Structure: the Publish bar stays at the foot of the screen. Sanity (6.25) makes every box around it one screen
+    tall while the form runs on below, so the bar scrolled away with the first screen and lay over the fields. The boxes
+    grow with the form instead. data-collapsed is Sanity's one-pane layout; a computer's panes scroll by themselves.
+  */
+  [data-ui="PaneLayout"][data-collapsed] :has([data-testid="pane-footer"]) {
+    min-height: max-content !important;
+  }
+
   /* Under a finger: room to tap, same look. */
   @media (pointer: coarse) {
     [data-ui="Button"],

@@ -13,8 +13,8 @@
   If Access isn't signed in (or set up - docs/rooms-setup.md), every call
   fails the same way; the tool says so and offers the sign-in link.
 */
-import {useCallback, useEffect, useState} from 'react'
-import {Box, Card, Flex, Label, Select, Stack, Text} from '@sanity/ui'
+import {useCallback, useEffect, useRef, useState} from 'react'
+import {Box, Flex, Label, Select, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './rooms/RoomsTextInput'
 import {RoomsTextArea} from './rooms/RoomsTextArea'
 import {DEFAULT_DISCLAIMER} from '../lib/roomsWatermark'
@@ -30,7 +30,8 @@ import {COPY} from './rooms/ui/copy'
 import {RButton, R_CSS} from './button'
 import {Dialog} from './rooms/ui/Dialog'
 import {buttonStyle} from './buttonStyle'
-import {FONT} from './look'
+import {COLOR, FONT} from './look'
+import {sayRetry, useRetry} from './rooms/retry'
 import {NewRoomForm} from './rooms/NewRoomForm'
 
 const SITE = 'https://rumeaudesign.co'
@@ -40,6 +41,11 @@ const API = typeof window !== 'undefined' && window.location.origin === SITE ? '
 type Room = Record<string, any> & {id: number; slug: string; company: string; status: string; rounds?: number}
 
 class AccessError extends Error {}
+class OfflineError extends Error {}
+
+/** A signed-out call and a lost connection fail alike (Access answers with a redirect the browser blocks). A public file tells them apart. */
+const reachable = async () => navigator.onLine !== false
+  && fetch(`${SITE}/robots.txt?${Date.now()}`, {mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(8000)}).then(() => true, () => false)
 
 async function api<T = any>(path: string, init: RequestInit & {json?: unknown} = {}): Promise<T> {
   const {json, ...rest} = init
@@ -51,18 +57,19 @@ async function api<T = any>(path: string, init: RequestInit & {json?: unknown} =
       ...(json !== undefined ? {body: JSON.stringify(json), headers: {'Content-Type': 'application/json'}} : {}),
     })
   } catch {
-    // Access answers a signed-out call with a redirect the browser blocks (CORS): looks like a network error.
-    throw new AccessError('Not signed in to Cloudflare Access.')
+    throw (await reachable()) ? new AccessError(COPY.common.signedOut) : new OfflineError(COPY.common.offline)
   }
-  if (r.status === 401 || r.status === 403) throw new AccessError('Not signed in to Cloudflare Access.')
+  if (r.status === 401 || r.status === 403) throw new AccessError(COPY.common.signedOut)
   const body = await r.json().catch(() => ({}))
   if (!r.ok) throw Object.assign(new Error(body.error || `Failed (${r.status})`), {needsFresh: body.needsFresh === true})
   if ((rest.method ?? 'GET') !== 'GET') window.dispatchEvent(new Event('rooms-saved'))
   return body as T
 }
 
+const signInUrl = () => `${API}/signed-in?to=${encodeURIComponent(window.location.origin)}`
+
 /** "Saved" for a moment after any change went through, so a click that worked can be told from one that did nothing. */
-function SavedToast() {
+function SavedToast({top}: {/** a message has its place at the foot */ top: boolean}) {
   const narrow = useNarrow()
   const [on, setOn] = useState(false)
   useEffect(() => {
@@ -71,7 +78,7 @@ function SavedToast() {
     window.addEventListener('rooms-saved', show)
     return () => { window.removeEventListener('rooms-saved', show); clearTimeout(t) }
   }, [])
-  return <div data-saved aria-live="polite" style={{position: 'fixed', right: narrow ? 12 : 16, bottom: narrow ? 72 : 16, zIndex: 900, pointerEvents: 'none', background: '#1a1a1a', color: '#fff', font: `600 14px/18px ${FONT.head}`, padding: '8px 12px', display: on ? 'flex' : 'none', alignItems: 'center', gap: 6}}>{on && <>Saved<Icon name="check" size={18} /></>}</div>
+  return <div data-saved aria-live="polite" style={{position: 'fixed', right: narrow ? 12 : 16, ...(top ? {top: 16} : {bottom: narrow ? 72 : 16}), zIndex: 900, pointerEvents: 'none', background: '#1a1a1a', color: '#fff', font: `600 14px/18px ${FONT.head}`, padding: '8px 12px', display: on ? 'flex' : 'none', alignItems: 'center', gap: 6}}>{on && <>Saved<Icon name="check" size={18} /></>}</div>
 }
 
 /** Every button answers the pointer: a hover edge, a press, a visible keyboard focus. */
@@ -179,30 +186,39 @@ function AskHost() {
 function RoomsTool() {
   const [rooms, setRooms] = useState<Room[] | null>(null)
   const [selected, setSelected] = useState<number | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [signedOut, setSignedOut] = useState(false)
+  /** what went wrong, over what he was doing: it never takes the place of his work */
+  const [error, setError] = useState<{text: string; signIn?: boolean; retry?: boolean} | null>(null)
   const [creating, setCreating] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [listOpen, setListOpen] = useState(false)
   const closeList = useCallback(() => setListOpen(false), [])
   const narrow = useNarrow()
 
+  const lost = useRef(false)
   const fail = useCallback((e: unknown) => {
-    if (e instanceof AccessError) setSignedOut(true)
-    else setError(e instanceof Error ? e.message : String(e))
+    const signIn = e instanceof AccessError
+    if (signIn || e instanceof OfflineError) lost.current = true
+    setError({text: e instanceof Error ? e.message : String(e), signIn, retry: signIn || e instanceof OfflineError})
   }, [])
 
   const loadRooms = useCallback(async () => {
     try {
       setRooms(await api<Room[]>('/rooms'))
-      setSignedOut(false)
+      setError((e) => (e?.retry ? null : e))
+      if (lost.current) { lost.current = false; sayRetry() }
     } catch (e) {
       fail(e)
     }
   }, [fail])
   useEffect(() => void loadRooms(), [loadRooms])
+  useEffect(() => {
+    if (!error?.retry) return
+    window.addEventListener('online', loadRooms)
+    return () => window.removeEventListener('online', loadRooms)
+  }, [error, loadRooms])
 
-  if (signedOut)
+  // nothing has loaded yet: signing in is all there is to do
+  if (error?.signIn && !rooms)
     return (
       <Box padding={4}>
         <Stack gap={3} style={{maxWidth: 520}}>
@@ -213,7 +229,7 @@ function RoomsTool() {
           </Text>
           <Flex gap={2}>
             {/* target _top: when the Studio is shown inside Sanity's dashboard frame, Cloudflare's login page refuses to load in a frame and the screen goes blank */}
-            <a target="_top" href={`${API}/signed-in?to=${encodeURIComponent(window.location.origin)}`} data-rbutton style={buttonStyle('primary', 'rest')}>Sign in</a>
+            <a target="_top" href={signInUrl()} data-rbutton style={buttonStyle('primary', 'rest')}>Sign in</a>
             <RButton small onClick={loadRooms}>Retry</RButton>
           </Flex>
         </Stack>
@@ -232,16 +248,11 @@ function RoomsTool() {
     // mispaints sticky bars inside a nested scroller: blank bands, missing borders).
     <Flex data-rooms-root style={narrow ? {minHeight: '100%'} : {height: '100%', minHeight: 0, position: 'relative', isolation: 'isolate'}}>
       <style>{FEEL}{LOOK}{R_CSS}</style>
-      <SavedToast />
+      <SavedToast top={!!error} />
       <AskHost />
       {/* On a phone the list and the room are two screens. On a computer the list stands alone until something is open. */}
       {!inRoom && <RoomList {...list} title={COPY.common.rooms} width={narrow ? '100%' : 280} />}
       {inRoom && <Box flex={1} style={{overflow: narrow ? 'visible' : 'auto', minWidth: 0}}>
-        {error && (
-          <Card tone="critical" padding={3}>
-            <Flex justify="space-between" gap={2}><Text size={1}>{error}</Text><RButton small variant="quiet" onClick={() => setError(null)}>Dismiss</RButton></Flex>
-          </Card>
-        )}
         {creating ? (
           <>
             <ToolBar back={{label: COPY.common.rooms, onPress: back}} name={COPY.newRoom.title} />
@@ -257,7 +268,18 @@ function RoomsTool() {
         ) : null}
       </Box>}
       {!narrow && inRoom && listOpen && <ListOver onClose={closeList} top={BAR_H}><RoomList {...list} /></ListOver>}
-      {!inRoom && error && <Card tone="critical" padding={3}><Text size={1}>{error}</Text></Card>}
+      {/* always in sight, over a dialog too, wherever the page is scrolled: above Send on a phone */}
+      {error && (
+        <div role="alert" data-problem style={{position: 'fixed', zIndex: 1010, ...(narrow ? {left: 0, right: 0, bottom: selected != null ? 70 : 0} : {right: 16, bottom: 72, width: 420}), boxSizing: 'border-box', background: COLOR.white, border: `1px solid ${COLOR.alert}`, padding: 12, display: 'flex', flexDirection: 'column', gap: 8}}>
+          <span style={{font: `400 16px/24px ${FONT.body}`, color: COLOR.alert}}>{error.text}</span>
+          <Flex gap={2} align="center" justify="flex-end">
+            <RButton small={!narrow} variant="quiet" onClick={() => setError(null)}>Dismiss</RButton>
+            {error.retry && <RButton small={!narrow} edge onClick={loadRooms}>{COPY.common.retry}</RButton>}
+            {/* a new tab, so what is typed here stays */}
+            {error.signIn && <a target="_blank" rel="noopener" href={signInUrl()} data-rbutton style={buttonStyle('primary', 'rest')}>{COPY.common.signIn}</a>}
+          </Flex>
+        </div>
+      )}
     </Flex>
   )
 }
@@ -322,12 +344,14 @@ function SettingsPanel({onFail}: {onFail: (e: unknown) => void}) {
   const [saved, setSaved] = useState('')
   const [review, setReview] = useState<string | null>(null)
   const [pay, setPay] = useState<string | null>(null)
-  useEffect(() => {
+  const load = useCallback(() => {
     api<{value: string | null}>('/settings/review_url').then((r) => setReview(r.value ?? '')).catch(onFail)
     api<{value: string | null}>('/settings/pay_url').then((r) => setPay(r.value ?? '')).catch(onFail)
     api<{value: string | null}>('/settings/disclaimer').then((r) => setDisclaimer(r.value || DEFAULT_DISCLAIMER)).catch(onFail)
     api('/templates').then(setTemplates).catch(onFail)
   }, [onFail])
+  useEffect(load, [load])
+  useRetry(() => { if (disclaimer === null) load() })
   const phasesOf = (t: {phases_json?: string; phases?: string[]}) => t.phases ?? JSON.parse(t.phases_json || '[]')
   return (
     <Box style={{padding: 16}}>

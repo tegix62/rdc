@@ -22,6 +22,7 @@ on:
       - 'scripts/test-rooms-demo.mjs'
       - 'scripts/test-rooms-composer.mjs'
       - 'scripts/test-rooms-screen.mjs'
+      - 'scripts/test-rooms-connection.mjs'
       - 'scripts/test-rooms-phone.mjs'
       - 'scripts/test-rooms-words.mjs'
       - 'scripts/test-rooms-hand.mjs'
@@ -59,6 +60,10 @@ jobs:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - if: ${{ !cancelled() }}
         run: node scripts/test-rooms-screen.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+      - if: ${{ !cancelled() }}
+        run: node scripts/test-rooms-connection.mjs
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - if: ${{ !cancelled() }}

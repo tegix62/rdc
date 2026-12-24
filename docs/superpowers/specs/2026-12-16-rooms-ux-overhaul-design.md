@@ -51,6 +51,9 @@ Merged to main and deployed (PRs up to #104):
   SINCE 2026-12-23: Undo and Redo (`studio/tools/undo.ts`, shared with Pages) sit in the room's header and the phone's top bar and
   cover an open update; Remove is one tap and asks nothing. What a sent update shows at once (stage, video, quote, mood board) still asks.
   The line across the top of a client's page: company, each update, You picked, Page n of m, the question; every item goes somewhere.
+  SINCE 2026-12-24: Send saves what is on the screen first and sends nothing if that fails; a failed save goes along with the next one.
+  A dropped connection or being signed out is a message over the work with Retry (it also retries by itself when back online), never a
+  screen in its place. A public file tells the two apart (`reachable`, RoomsTool). Checks: `scripts/test-rooms-connection.mjs`.
 - SLICE 2 (built 2026-12-17 on branch claude/affectionate-newton-747g7b, plan
   docs/superpowers/plans/2026-12-17-rooms-phone-layout-slice-2.md; NOT verified on iOS Safari): layout from a
   phone. Phone format shows only Shuffle all layouts and Sets (Shuffle reseeds the phone layout; Grid, Try

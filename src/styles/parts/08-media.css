@@ -167,10 +167,10 @@
   max-height genuinely shrinks the BOX and max-width:100% keeps it inside a
   narrow column. margin-inline centres what is now a shrunk block.
 
-  Scoped off [autoplay]: those are the full-bleed looping heroes, which are
+  Scoped off [data-autoplay]: those are the full-bleed looping heroes, which are
   meant to fill their frame and crop.
 */
-.video--self .video__el:not([autoplay]) {
+.video--self .video__el:not([data-autoplay]) {
   width: auto;
   max-width: 100%;
   height: auto;

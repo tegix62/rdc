@@ -76,7 +76,7 @@ for (const path of PATHS) {
   await page.waitForTimeout(2000)
 
   const survey = await page.evaluate(() => {
-    const vids = [...document.querySelectorAll('video[autoplay]')]
+    const vids = [...document.querySelectorAll('video[data-autoplay]')]
     const scrollerOf = (el) => {
       let p = el.parentElement
       while (p && p !== document.body) {
@@ -102,7 +102,7 @@ for (const path of PATHS) {
 
   /* ---------- vertical: a clip far below the fold ---------- */
   const vertical = await page.evaluate(async () => {
-    const vids = [...document.querySelectorAll('video[autoplay]')]
+    const vids = [...document.querySelectorAll('video[data-autoplay]')]
     const below = vids.find((v) => v.getBoundingClientRect().top > innerHeight * 1.5)
     if (!below) return null
     const id = (below.__vid ??= 'probe')
@@ -125,7 +125,7 @@ for (const path of PATHS) {
 
   /* ---------- the one Chris asked about: sideways ---------- */
   const sideways = await page.evaluate(async () => {
-    const vids = [...document.querySelectorAll('video[autoplay]')]
+    const vids = [...document.querySelectorAll('video[data-autoplay]')]
     const scrollerOf = (el) => {
       let p = el.parentElement
       while (p && p !== document.body) {

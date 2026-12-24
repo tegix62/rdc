@@ -22,7 +22,7 @@ check('duplicate token hash rejected', await throws(person))
 const t = await db.prepare(`SELECT phases_json FROM room_templates WHERE name='Brand identity'`).first()
 check('Brand identity template seeded with 7 phases', JSON.parse(t.phases_json).length === 7)
 const d = await db.prepare(`SELECT value FROM room_settings WHERE key='disclaimer'`).first('value')
-check('disclaimer seeded verbatim', d === 'Internal deliverable. Property of Rumeau Design Co. For internal process review only; not a final deliverable.')
+check('disclaimer seeded verbatim, the same line the upload uses', d === 'Work in progress. Property of Rumeau Design Co. For internal process review only; not a final deliverable.' && readFileSync(new URL('../studio/lib/roomsWatermark.ts', import.meta.url), 'utf8').includes(`'${d}'`))
 // ---- Room decks (2026-12-08): updates, answers, labels, deck settings ----
 const colNames = async (db, table) => (await db.prepare(`SELECT name FROM pragma_table_info('${table}') ORDER BY name`).all()).results.map((r) => r.name)
 const has = async (table, names) => { const c = await colNames(db, table); return names.every((n) => c.includes(n)) }

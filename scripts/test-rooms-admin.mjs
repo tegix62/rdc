@@ -219,7 +219,7 @@ check('PATCH room scope', patched.status === 200 && (await S.getRoom(db, room.id
 check('PATCH unknown field -> 400', (await call(`/rooms/${room.id}`, {token: T, method: 'PATCH', body: {next_number: 1}})).status === 400)
 check('revoke person', (await call(`/people/${pr.person.id}/revoke`, {token: T, method: 'POST'})).status === 200 && (await S.listPeople(db, room.id)).find((x) => x.id === pr.person.id).revoked === 1)
 check('templates list', (await (await call('/templates', {token: T})).json()).some((t) => t.name === 'Video'))
-check('settings disclaimer', (await (await call('/settings/disclaimer', {token: T})).json()).value.startsWith('Internal deliverable.'))
+check('settings disclaimer', (await (await call('/settings/disclaimer', {token: T})).json()).value.startsWith('Work in progress.'))
 const r2 = await S.createRoom(db, {slug: 'csrf-co', company: 'C', templateName: 'Brand identity', status: 'active'}, new Date().toISOString())
 const {person: victim} = await S.addPerson(db, r2.id, {name: 'V'}, new Date().toISOString())
 check('POST with no Origin -> 403', (await call(`/people/${victim.id}/revoke`, {token: T, method: 'POST', origin: null})).status === 403)

@@ -603,6 +603,18 @@ export const listPicks = async (db: D1Like, personId: number) =>
     .bind(personId)
     .all<{number: number}>()).results.map((r) => r.number);
 
+/** Every person's picks as they stand, for the Rooms tool. sent: it went with a Send my picks since it was picked. Never the "Open as client" person's. */
+export const listRoomPicks = async (db: D1Like, roomId: number): Promise<{personId: number; name: string; number: number; sent: boolean}[]> =>
+  (await db
+    .prepare(
+      `SELECT p.person_id, pe.name, i.number, EXISTS (
+         SELECT 1 FROM room_notes n JOIN room_note_items ni ON ni.note_id = n.id
+         WHERE n.author_person_id = p.person_id AND n.body LIKE 'Picks:%' AND ni.item_number = i.number AND n.created_at >= p.created_at) AS sent
+       FROM room_picks p JOIN room_people pe ON pe.id = p.person_id JOIN room_items i ON i.id = p.item_id AND i.deleted = 0
+       WHERE pe.room_id = ? AND pe.name <> ? ORDER BY pe.id, i.number`)
+    .bind(roomId, PREVIEW_PERSON)
+    .all<{person_id: number; name: string; number: number; sent: number}>()).results.map((r) => ({personId: r.person_id, name: r.name, number: r.number, sent: !!r.sent}));
+
 export async function recordRoomOpen(db: D1Like, personId: number, now: string): Promise<boolean> {
   const r = await db.prepare('UPDATE room_people SET first_opened_at = ? WHERE id = ? AND first_opened_at IS NULL').bind(now, personId).run();
   return !!r.meta?.changes;

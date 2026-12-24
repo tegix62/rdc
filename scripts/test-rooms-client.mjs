@@ -259,11 +259,28 @@ check('download name: valid as a header value', (() => { try { new Headers({'Con
   check('and keeps a note of the picks for Chris', (await S.listNotes(db, R.id)).some((n) => /Picks:/.test(n.body)))
   const withNote = await call('/for/send-picks-co/send-picks', {cookie: ck, method: 'POST', body: {itemNumbers: [it.number], notes: {[it.number]: '  love   the\nlettering  ', 999: 'stray'}}})
   check('a short note on a pick rides along in the note for Chris, tidied, and stray numbers are ignored', withNote.status === 200 && (await S.listNotes(db, R.id)).some((n) => n.body === `Picks: #${it.number} (love the lettering)`))
+  check('and the words are in the email', JSON.stringify(emails.at(-1)).includes('love the lettering'))
+  // a note on a sketch that is not picked
+  await bucket.put('rooms/7/c/p2.png', 'P2')
+  const it2 = await S.addItem(db, R.id, {phaseId: P[0].id, kind: 'sketch', originalKey: 'rooms/7/o/p2.png', clientKey: 'rooms/7/c/p2.png', updateId: u.id}, now)
+  await call('/for/send-picks-co/send-picks', {cookie: ck, method: 'POST', body: {itemNumbers: [it.number], notes: {[it2.number]: 'too busy'}}})
+  check('a note on a sketch that is not picked goes too, apart from the picks', (await S.listNotes(db, R.id)).some((n) => n.body === `Picks: #${it.number}\nNotes: #${it2.number} (too busy)`))
+  const long = 'x'.repeat(480)
+  await call('/for/send-picks-co/send-picks', {cookie: ck, method: 'POST', body: {itemNumbers: [], notes: {[it2.number]: long}}})
+  check('notes go without any pick, in full', (await S.listNotes(db, R.id)).some((n) => n.body === `Notes: #${it2.number} (${long})`))
+  check('and the email says it is a note', /new note from Sam/.test(emails.at(-1).subject), emails.at(-1).subject)
+  // what Chris sees
+  const roomPicks = async () => JSON.stringify((await S.listRoomPicks(db, R.id)).map((p) => [p.name, p.number, p.sent]))
+  check('a sent pick reads as sent', (await roomPicks()) === JSON.stringify([['Sam', it.number, true]]), await roomPicks())
+  await call('/for/send-picks-co/picks', {cookie: ck, method: 'POST', body: {number: it2.number}})
+  check('a pick never sent reads as not sent, though its number had a note sent', (await roomPicks()) === JSON.stringify([['Sam', it.number, true], ['Sam', it2.number, false]]), await roomPicks())
   const pv = await S.previewToken(db, R.id, now)
   const e = await call(`/for/send-picks-co?k=${pv}`)
   const c = e.headers.get('set-cookie')?.split(';')[0]
   emails.length = 0
   const pr = await call('/for/send-picks-co/send-picks', {cookie: c, method: 'POST', body: {}})
+  await call('/for/send-picks-co/picks', {cookie: c, method: 'POST', body: {number: it.number}})
+  check('and picks made while looking as a client are not shown to Chris', (await S.listRoomPicks(db, R.id)).every((p) => p.name === 'Sam'))
   check('from the preview it sends nothing and says so', pr.status === 200 && JSON.stringify((await pr.json()).sent) === '[]' && emails.length === 0)
 }
 

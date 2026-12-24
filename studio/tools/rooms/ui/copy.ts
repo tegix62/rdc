@@ -69,6 +69,10 @@ export const COPY = {
     add: 'Add a block',
     emptyNotShown: 'Empty, not shown',
   },
+  said: {
+    picked: '{name} picked',
+    notSent: 'not sent yet',
+  },
   manage: {
     title: 'Manage',
     done: 'Done',

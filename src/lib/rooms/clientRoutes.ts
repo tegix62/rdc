@@ -15,6 +15,7 @@ import {resolveVisitor, effectiveStatus} from './access.ts';
 import {listBoard, syncArena, type BucketLike} from './arena.ts';
 import {notifyChris, sendLinkEmail, type NotifyEnv, type RoomEvent} from './notify.ts';
 import {derivedToken, hashToken} from './tokens.ts';
+import {MAX_PICK_NOTE} from './deckData.ts';
 import * as S from './store.ts';
 import {roomView} from './view.ts';
 import {zipStored} from './zip.ts';
@@ -372,17 +373,20 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
     // only what the tray showed: the client names the numbers, and each must be one of their own picks on a visible sketch
     const shown = Array.isArray(body.itemNumbers) ? new Set<unknown>(body.itemNumbers) : null;
     const nums = (await S.listPicks(db, person.id)).filter((n) => visibleNums.has(n) && (!shown || shown.has(n))).sort((a, b) => a - b);
-    if (!nums.length) return json(400, {error: 'Pick a sketch first.'});
     // kept as a note too: Chris has the record in What they said, and the hourly limit on writes covers a forwarded link pressing Send again and again
     const current = (await S.listPhases(db, room.id)).find((p) => p.status === 'current');
-    // a short note per pick may ride along: "Picks: #9 (love the lettering), #14"
+    // a note may ride along with any sketch, picked or not: "Picks: #9 (love the lettering), #14" and under it "Notes: #3 (too busy)"
     const said = body.notes && typeof body.notes === 'object' ? (body.notes as Record<string, unknown>) : {};
     const line = (n: number) => {
-      const t = typeof said[n] === 'string' ? (said[n] as string).replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+      const t = typeof said[n] === 'string' ? (said[n] as string).replace(/\s+/g, ' ').trim().slice(0, MAX_PICK_NOTE) : '';
       return t ? `#${n} (${t})` : `#${n}`;
     };
-    await S.addNote(db, room.id, {kind: 'note', source: 'page', body: `Picks: ${nums.map(line).join(', ')}`, authorPersonId: person.id, itemNumbers: nums, phaseId: current?.id}, now);
-    notify({type: 'picks', itemNumbers: nums});
+    const noted = [...visibleNums].filter((n) => !nums.includes(n) && line(n) !== `#${n}`).sort((a, b) => a - b).slice(0, 50);
+    if (!nums.length && !noted.length) return json(400, {error: 'Pick a sketch first.'});
+    const text = [nums.length ? `Picks: ${nums.map(line).join(', ')}` : '', noted.length ? `Notes: ${noted.map(line).join(', ')}` : ''].filter(Boolean).join('\n');
+    // the numbers kept with it are the picks alone: that is how Rooms tells a sent pick from one still waiting
+    await S.addNote(db, room.id, {kind: 'note', source: 'page', body: text, authorPersonId: person.id, itemNumbers: nums, phaseId: current?.id}, now);
+    notify({type: nums.length ? 'picks' : 'note', body: text});
     return json(200, {sent: nums});
   }
   if (route === 'confirm') {

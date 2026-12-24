@@ -67,6 +67,10 @@ jobs:
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - if: ${{ !cancelled() }}
+        run: node scripts/test-rooms-picks-client.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+      - if: ${{ !cancelled() }}
         run: node scripts/test-rooms-phone.mjs
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs

@@ -125,10 +125,10 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       const sub = p[2];
       if (!sub) {
         if (m === 'GET') {
-          const [people, phases, items, notes, board] = await Promise.all([
-            S.listPeople(db, room.id), S.listPhases(db, room.id), S.listItems(db, room.id), S.listNotes(db, room.id), listBoard(db, room.id),
+          const [people, phases, items, notes, board, picks] = await Promise.all([
+            S.listPeople(db, room.id), S.listPhases(db, room.id), S.listItems(db, room.id), S.listNotes(db, room.id), listBoard(db, room.id), S.listRoomPicks(db, room.id),
           ]);
-          return json(200, {room, people: people.filter((x) => x.name !== S.PREVIEW_PERSON).map(({token_hash, ...x}) => x), phases, items: items.map(stripKeys), notes, board});
+          return json(200, {room, people: people.filter((x) => x.name !== S.PREVIEW_PERSON).map(({token_hash, ...x}) => x), phases, items: items.map(stripKeys), notes, board, picks});
         }
         if (m === 'PATCH') {
           await S.updateRoom(db, room.id, await body());

@@ -10,7 +10,7 @@
 */
 
 export const DEFAULT_DISCLAIMER =
-  'Internal deliverable. Property of Rumeau Design Co. For internal process review only; not a final deliverable.'
+  'Work in progress. Property of Rumeau Design Co. For internal process review only; not a final deliverable.'
 export const MAX_SIDE = 1600
 
 function drawMark(ctx: CanvasRenderingContext2D, w: number, h: number, text: string) {

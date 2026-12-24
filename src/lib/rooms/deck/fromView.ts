@@ -23,6 +23,8 @@ export type View = {
   labels?: Ctx['labels'];
   updates?: DeckUpdate[];
   picks?: number[];
+  /** the person whose link this is, so one browser keeps each person's notes apart */
+  you?: string;
   canWrite?: boolean;
 };
 

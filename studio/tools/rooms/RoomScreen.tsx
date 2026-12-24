@@ -233,7 +233,7 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
 
       {/* on a phone the composer fills what is left of the screen, so its bottom bar sits at the foot of the screen even when the form is short */}
       <Box flex={1} style={narrow ? {display: 'flex', flexDirection: 'column'} : {['--manage' as any]: manageOpen ? '70px' : '0px'}}>
-        {selected != null && <Composer key={selected} env={env} roomId={id} updateId={selected} onChanged={() => { reload() }} />}
+        {selected != null && <Composer key={selected} env={env} roomId={id} updateId={selected} clientState={JSON.stringify([full.room.pay_url, full.payment, full.people.map((p) => [p.contract_url, p.contract_signed_at])])} onChanged={() => { reload() }} />}
       </Box>
       </Flex>
     </Flex>

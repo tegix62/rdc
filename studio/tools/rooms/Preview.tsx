@@ -510,7 +510,7 @@ function wirePhoneEdit(doc: Document, ref: {current: PhoneEdit | null | undefine
   live.__pe = true
   const wrap = (t: EventTarget | null) => (t as HTMLElement | null)?.closest?.('[data-bid]') as HTMLElement | null
   // iOS sends no click for a tap on text or a picture, so a tap is read from the finger itself: down and up in the same place, quickly
-  doc.addEventListener('click', (ev) => { if (wrap(ev.target)) ev.preventDefault() }, true) // a link or a button in the preview is not for pressing while editing
+  doc.addEventListener('click', (ev) => { if (wrap(ev.target) || (ev.target as HTMLElement | null)?.closest?.('a')) ev.preventDefault() }, true) // a link or a button in the preview is not for pressing while editing
   doc.addEventListener('dragstart', (ev) => { if (wrap(ev.target)) ev.preventDefault() }) // not the browser's own picture drag
   doc.addEventListener('pointerdown', (ev) => {
     const pe = ref.current

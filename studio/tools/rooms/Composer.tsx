@@ -106,7 +106,7 @@ const toRow = (p: Partial<Fields>): Record<string, unknown> => {
 
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0]
 
-export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; roomId: number; updateId: number; onBack?: () => void; onChanged?: () => void}) {
+export function Composer({env, roomId, updateId, clientState, onBack, onChanged}: {env: Env; roomId: number; updateId: number; /** the contract and payment as they stand: a change in People redraws the preview */ clientState?: string; onBack?: () => void; onChanged?: () => void}) {
   const {api, sure, ask, onFail} = env
   const [full, setFull] = useState<Full | null>(null)
   const begin = useRef<{at: `note:${string}:heading` | null}>({at: null}) // the text just added, to type in
@@ -239,6 +239,14 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [updateId, tries])
+
+  const shownState = useRef(clientState)
+  useEffect(() => {
+    if (shownState.current === clientState) return
+    shownState.current = clientState
+    loadView().catch(onFail)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientState])
 
   /** Change fields: a draft saves now; a published update holds the change until "Publish changes". */
   const commit = useCallback(async (patch: Partial<Fields>, keep = true) => {

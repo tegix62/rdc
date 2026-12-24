@@ -118,6 +118,9 @@ Built, not merged until Chris has seen it. Sending, signing, watermarks and what
   payment. Pay is in the client's top line once their contract is signed and until it is marked paid; a question goes before it.
 - Final files stay a plain list of names. Headings by file type were built and taken out the same day: Chris does not want to be locked
   into them.
+- The Studio's preview of a draft shows the Menu, Review and sign, Pay and Paid as the client's page will (Chris asked). It is only told
+  that a contract waits or is signed (the one still to sign first), never the link itself. "Open as client" still shows sent updates only,
+  with no contract.
 
 ## 3. Design language (decided with Chris)
 

@@ -26,11 +26,11 @@ fs.mkdirSync(path.join(OUT, 'private'), {recursive: true})
 /* The people: which made-up room each one is in, and what they hold. Company names are invented. */
 const PEOPLE = {
   1: {scene: 'pitch', company: 'Juniper Dental', device: 'phone', name: 'Alex'},
-  2: {scene: 'pitch', company: 'Lantern Books', device: 'phone', name: 'Alex'},
+  2: {scene: 'pitch', company: 'Lantern Books', device: 'laptop', name: 'Alex'},
   3: {scene: 'contract', company: 'Tidewater Boats', device: 'large', name: 'Pat'},
   4: {scene: 'contract', company: 'Copperline Cycles', device: 'phone', name: 'Pat'},
   5: {scene: 'files', company: 'Gristmill Bakery', device: 'laptop', name: 'Robin'},
-  6: {scene: 'files', company: 'Fernwood Florist', device: 'laptop', name: 'Robin'},
+  6: {scene: 'files', company: 'Fernwood Florist', device: 'phone', name: 'Robin'},
   7: {scene: 'sketches', company: 'Halfmoon Coffee', device: 'large', name: 'Jordan'},
   8: {scene: 'sketches', company: 'Bluebird Coffee', device: 'small', name: 'Jordan'},
   9: {scene: 'studio', device: 'desk', name: 'Chris'},
@@ -248,13 +248,12 @@ async function act(p, [c, ...a]) {
   const rec = {t: Date.now(), c, a}
   p.log.push(rec)
   if (c === 'text') {
-    if (!p.with) return 'You cannot text anyone here.'
-    texts.push({from: p.name, to: p.with, words: a.join(' '), link: p.scene === 'studio' && /https?:/.test(p.clip || '') ? p.clip : ''})
+    texts.push({from: p.name + (p.company ? `, ${p.company}` : ''), to: p.with || 9, words: a.join(' '), link: p.scene === 'studio' && /https?:/.test(p.clip || '') ? p.clip : ''})
     const l = texts[texts.length - 1].link
     if (p.scene === 'studio') p.clip = ''
     return `Text sent.${p.scene === 'studio' ? (l ? ' The link you had copied went with it.' : ' No link went with it: nothing was copied.') : ''}`
   }
-  if (c === 'inbox' && p.with) {
+  if (c === 'inbox' && (p.with || p.scene === 'studio')) {
     const t = texts.filter((x) => x.to === Number(p.n)).map((x) => `Text from ${x.from}: "${x.words}"${x.link ? ` ${x.link.replace(/\?k=.*/, '...')}` : ''}`)
     const m = mail.filter((x) => x.to.includes('chris@') === (p.scene === 'studio')).map((x) => `Email: ${x.subject}\n   ${x.text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 400)}`)
     return [...t, ...m].join('\n') || 'Nothing new.'

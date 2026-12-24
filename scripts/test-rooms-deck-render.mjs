@@ -174,13 +174,10 @@ check('type one: class on frames and phone', /class="fr[^"]* one"/.test(renderPa
   const menu = text(renderMenu(deckCtx({room: deckRoom({links: {...L, contractSigned: 'Dec 24', paid: 'Dec 25'}})})))
   check('the Menu says Paid with its day, and no Pay', menu.includes('Paid Dec 25') && !/\bPay\b/.test(menu), menu)
 
-  const F = ['logo.png', 'logo.svg', 'guide.pdf', 'logo.ai', 'notes.xyz', 'Logo.JPG'].map((caption, i) => ({number: i + 1, caption, src: `/f/${i + 1}`}))
+  const F = ['logo.png', 'logo.svg', 'guide.pdf'].map((caption, i) => ({number: i + 1, caption, src: `/f/${i + 1}`}))
   const c = deckCtx({room: deckRoom({files: F})})
-  for (const [size, h] of [['desktop', renderPages(composeRoom(c.room, c.updates), c)], ['phone', renderPhone(c)]]) {
-    const t = text(h)
-    const at = ['For sign makers and printers', 'logo.svg', 'logo.ai', 'To open, print or send', 'guide.pdf', 'For websites and documents', 'logo.png', 'For email and social media', 'Logo.JPG', 'notes.xyz', 'Everything (.zip)'].map((w) => t.indexOf(w))
-    check(`${size}: files stand under what they are for, each once`, at.every((x, i) => x > (at[i - 1] ?? -1)) && F.every((f) => h.split(`href="${f.src}"`).length === 2), at.join())
-  }
+  for (const [size, h] of [['desktop', renderPages(composeRoom(c.room, c.updates), c)], ['phone', renderPhone(c)]])
+    check(`${size}: final files are one plain list, in Chris's order, with nothing said about their types`, /<ul class="links"><li><a href="\/f\/1" download>logo\.png<\/a><\/li><li><a href="\/f\/2" download>logo\.svg<\/a><\/li><li><a href="\/f\/3" download>guide\.pdf<\/a><\/li><li>/.test(h))
 
   const board = [1, 2, 3, 4, 5, 6].map((n) => ({label: `P${n}`, number: n, src: `/p/${n}`, ratio: 1, big: false}))
   for (const lattice of ['six', 'rail']) {

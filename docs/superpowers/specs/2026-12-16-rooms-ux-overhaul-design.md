@@ -116,7 +116,8 @@ Built, not merged until Chris has seen it. Sending, signing, watermarks and what
   saved with the board as their set, because the goldens hold it.
 - Mark paid beside Mark signed: one per room, kept in `room_settings` as `paid:<room id>` with the room's link; a new link is a new
   payment. Pay is in the client's top line once their contract is signed and until it is marked paid; a question goes before it.
-- Final files stand under what they are for, by file type (`deck/fileUse.ts`); each heading can be reworded. Unknown types come last with none.
+- Final files stay a plain list of names. Headings by file type were built and taken out the same day: Chris does not want to be locked
+  into them.
 
 ## 3. Design language (decided with Chris)
 

@@ -16,7 +16,6 @@ import {compose, coverWords, decisionItems, noteParts, tilesFor, wordParts} from
 import {labelsFor, wordsOnCover, type BlockType} from './blocks.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
 import {BROWSE_PAGE} from './browse.ts';
-import {filesByUse} from './fileUse.ts';
 import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
 
 export type Ctx = {
@@ -113,9 +112,9 @@ function progressRows(u: DeckUpdate, ctx: Ctx) {
 }
 function filesHtml(ctx: Ctx, hc: string) {
   const fs = ctx.room.files;
-  return `<h3 class="${hc}">${L(ctx, 'files')}</h3>${filesByUse(fs).map((g) => `${g.use ? `<p class="use">${L(ctx, g.use)}</p>` : ''}<ul class="links">${g.files.map((f) => `<li><a href="${esc(f.src)}" download>${esc(f.caption || String(f.number))}</a></li>`).join('')}</ul>`).join('')}${
-    fs.length > 1 ? `<ul class="links all"><li><a href="${esc(ctx.base)}/files.zip" download><b>${L(ctx, 'downloadAll')}</b></a></li></ul>` : ''
-  }`;
+  return `<h3 class="${hc}">${L(ctx, 'files')}</h3><ul class="links">${fs.map((f) => `<li><a href="${esc(f.src)}" download>${esc(f.caption || String(f.number))}</a></li>`).join('')}${
+    fs.length > 1 ? `<li><a href="${esc(ctx.base)}/files.zip" download><b>${L(ctx, 'downloadAll')}</b></a></li>` : ''
+  }</ul>`;
 }
 function askHtml(ctx: Ctx) {
   const f = ctx.forms ?? {referral: 'closed', feedback: 'closed'};

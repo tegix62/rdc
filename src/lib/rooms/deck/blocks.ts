@@ -39,7 +39,7 @@ export const WORDING: Record<BlockType, LabelKey[]> = {
   agreed: ['agreed'],
   progress: ['whereWeAre', 'stepOf', 'done', 'now'],
   next: ['next'],
-  files: ['files', 'filesPrint', 'filesPdf', 'filesWeb', 'filesPhoto', 'filesFont', 'filesVideo', 'downloadAll'],
+  files: ['files', 'downloadAll'],
   ask: ['review', 'refer'],
   newpage: [],
 };

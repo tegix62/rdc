@@ -9,7 +9,6 @@
 */
 import type {DeckSettings, HandPage, Layout} from '../deckData.ts';
 import {BROWSE_PAGE} from './browse.ts';
-import {filesByUse} from './fileUse.ts';
 import {M, FIELD, FORMAT, setFormat, stretchY, type FormatName, LATTICES, rect, bodyW, bodyX, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
 import {gatherFit, gatherLeadFit} from './gatherSet.ts';
 
@@ -154,7 +153,7 @@ function need(e: Entry, R: Region, c: Ctx): Fit | null {
       return {h: R.h, big, ink: rng(seedFor(u.layout, u.number, `${u.number}:nx`))() < 0.4};
     }
     case 'files': {
-      const h = filesH(room, bw);
+      const h = 3 + room.files.reduce((a, f) => a + linesOf(f.caption || 'File 00', bw), 0) + (room.files.length > 1 ? 1 : 0);
       return h <= R.h ? {h} : null;
     }
     case 'ask': {
@@ -164,14 +163,6 @@ function need(e: Entry, R: Region, c: Ctx): Fit | null {
     default:
       return null;
   }
-}
-
-/** The final files: the heading, then each use's own line with its files under it (a line between uses), then everything in one. */
-function filesH(room: DeckRoom, bw: number): number {
-  const groups = filesByUse(room.files);
-  const all = room.files.length > 1 ? 1 : 0;
-  return 3 + groups.reduce((a, g) => a + (g.use ? 1 : 0) + g.files.reduce((b, f) => b + linesOf(f.caption || 'File 00', bw), 0), 0)
-    + Math.max(0, groups.length - 1) + 2 * all;
 }
 
 /* A sketch set in a region: lattice cells (one, two or three a column, 4:3), or a cluster. */
@@ -732,7 +723,7 @@ function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeNam
       const needH = kind === 'next' ? 1 + headH(HEAD_ALLOW, R.w - 2) + 1 + linesOf(u.next!, R.w - 2) + 1
         : kind === 'quote' ? Math.ceil(u.quote!.body.length / Math.max(1, Math.floor(R.w / 1.12))) * 2.5 + 2.5
         : kind === 'progress' ? 3 + 2 * c.room.phases.length
-        : kind === 'files' ? filesH(c.room, bodyW(R))
+        : kind === 'files' ? 3 + c.room.files.reduce((a, f) => a + linesOf(f.caption || 'File 00', bodyW(R)), 0) + (c.room.files.length > 1 ? 1 : 0)
         : kind === 'ask' ? 13 : 0;
       if (needH > R.h) {
         const grown = {x: box.x, y: box.y, w: box.w, h: halfUp(needH)};
@@ -752,7 +743,7 @@ function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeNam
         const tl = linesOf(u.next!, R.w - 2);
         const dl = Math.ceil((HEAD_ALLOW.length * 0.55 * 6.5) / Math.max(1, R.w - 2));
         fit = {h: R.h, big: settings.type === 'display' && R.h >= 18 && R.w >= 28 && 1 + dl * 6 + 1 + tl + 1 <= R.h, ink: rng(seedFor(u.layout, n, `${n}:nx`))() < 0.4};
-      } else if (kind === 'files') fit = {h: Math.min(R.h, filesH(c.room, bodyW(R)))};
+      } else if (kind === 'files') fit = {h: Math.min(R.h, 3 + c.room.files.reduce((a, f) => a + linesOf(f.caption || 'File 00', bodyW(R)), 0) + (c.room.files.length > 1 ? 1 : 0))};
       else fit = {h: Math.min(R.h, 13)};
       lay.push({kind, R: kind === 'video' || kind === 'next' ? R : {...R, h: fit.h!}, fit});
     }

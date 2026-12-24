@@ -64,13 +64,6 @@ export const DEFAULT_LABELS = Object.freeze({
   pageOf: 'page {i} of {n}',
   files: 'Your files',
   downloadAll: 'Everything (.zip)',
-  // what each kind of final file is for: the heading its files stand under (deck/fileUse.ts)
-  filesPrint: 'For sign makers and printers',
-  filesPdf: 'To open, print or send',
-  filesWeb: 'For websites and documents',
-  filesPhoto: 'For email and social media',
-  filesFont: 'Fonts to install',
-  filesVideo: 'Videos',
   review: 'Leave a Google review',
   refer: 'Refer someone',
   referName: 'Their name',

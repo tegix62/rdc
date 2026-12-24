@@ -5,6 +5,7 @@
   drawer along the bottom. A room opens on its draft, else its latest update.
 */
 import {useNarrow} from './narrow'
+import {useRetry} from './retry'
 import {RoomHeader} from './RoomHeader'
 import {ToolBar} from '../ToolBar'
 import {useCallback, useEffect, useState} from 'react'
@@ -58,6 +59,8 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
     } catch (e) { onFail(e); return null }
   }, [api, id, onFail])
 
+  const [tries, setTries] = useState(0)
+  useRetry(() => { if (!full || selected == null) setTries((n) => n + 1) })
   useEffect(() => {
     let live = true
     ;(async () => {
@@ -73,7 +76,7 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
       if (live) setSelected(pick)
     })()
     return () => { live = false }
-  }, [api, id, onFail, reload])
+  }, [api, id, onFail, reload, tries])
 
   const newUpdate = async () => {
     try {

@@ -13,6 +13,7 @@ import {createPortal} from 'react-dom'
 import {IconButton} from '../button'
 import {useSteps, useUndoKeys} from '../undo'
 import {isNarrow, useNarrow} from './narrow'
+import {useRetry} from './retry'
 import {Box, Flex, Select, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {defaultOrder, parseBlocks, REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
@@ -87,6 +88,9 @@ const waiting = {
   set: (id: number, v: Partial<Fields>) => { try { localStorage.setItem(KEY(id), JSON.stringify(v)) } catch { /* no storage: held for this visit only */ } },
   delete: (id: number) => { try { localStorage.removeItem(KEY(id)) } catch { /* nothing held */ } },
 }
+
+/** What was changed in a draft and is not saved yet, for this visit. A save that failed leaves it here, and the next one takes it along. */
+const unsaved = new Map<number, Partial<Fields>>()
 
 const toRow = (p: Partial<Fields>): Record<string, unknown> => {
   const o: Record<string, unknown> = {}
@@ -184,11 +188,30 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
     try {
       base.layout = u.layout_json && u.layout_json !== '{}' ? JSON.parse(u.layout_json) : null
     } catch { /* an unreadable layout deals afresh */ }
-    return {...base, ...(waiting.get(u.id) ?? {})}
+    return {...base, ...(waiting.get(u.id) ?? {}), ...(unsaved.get(u.id) ?? {})}
   }
 
   const loadView = useCallback(async () => setView(await api<View>(`${roomUrl}/preview?update=${updateId}`)), [api, roomUrl, updateId])
   const loadFull = useCallback(async () => setFull(await api<Full>(roomUrl)), [api, roomUrl])
+
+  /** Saves what is unsaved in this draft, one save after another: an Undo pressed quickly must not arrive before the change it takes back. */
+  const save = useCallback(() => {
+    const mine = saving.current.then(async () => {
+      const left = unsaved.get(updateId)
+      if (!left) return
+      setUpd(await api<UpdateRow>(`/updates/${updateId}`, {method: 'PATCH', json: toRow(left)}))
+      const rest = Object.entries(unsaved.get(updateId) ?? {}).filter(([k, v]) => v !== left[k as keyof Fields])
+      if (rest.length) unsaved.set(updateId, Object.fromEntries(rest))
+      else unsaved.delete(updateId)
+    })
+    saving.current = mine.catch(() => {})
+    return mine
+  }, [api, updateId])
+  /** Send delivers what is saved, so what is on the screen is saved first. If it cannot be, nothing goes. */
+  const sendDraft = async () => { await saveFirst(); return api<UpdateRow>(`/updates/${updateId}/publish`, {method: 'POST', json: {}}) }
+  const saveFirst = () => save().catch((e) => { if (e instanceof Error) e.message = `${COPY.common.notSent} ${e.message}`; throw e })
+  const [tries, setTries] = useState(0)
+  useRetry(() => { if (!full) setTries((n) => n + 1); else save().catch(onFail) })
 
   useEffect(() => {
     let live = true
@@ -210,11 +233,12 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         const held = u.status === 'published' && waiting.has(u.id)
         asSent.current = held ? -1 : 0
         setDirty(held)
+        await save()
       } catch (e) { onFail(e) }
     })()
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [updateId])
+  }, [updateId, tries])
 
   /** Change fields: a draft saves now; a published update holds the change until "Publish changes". */
   const commit = useCallback(async (patch: Partial<Fields>, keep = true) => {
@@ -231,14 +255,12 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
       setDirty(true)
       return
     }
+    unsaved.set(upd.id, {...unsaved.get(upd.id), ...patch})
     setBusy('Saving')
     try {
-      // one after another: an Undo pressed quickly must not arrive before the change it takes back
-      const mine = saving.current.then(() => api<UpdateRow>(`/updates/${upd.id}`, {method: 'PATCH', json: toRow(patch)}))
-      saving.current = mine.catch(() => {})
-      setUpd(await mine)
+      await save()
     } catch (e) { onFail(e) } finally { setBusy('') }
-  }, [api, onFail, remember, steps, upd])
+  }, [onFail, remember, save, steps, upd])
 
   const reload = useCallback(async () => {
     await Promise.all([loadFull(), loadView(), api<UpdateRow[]>(`${roomUrl}/updates`).then((l) => setUpd(l.find((x) => x.id === updateId) ?? null))])
@@ -444,6 +466,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
 
   const publish = async () => {
     try {
+      if (!published) await saveFirst()
       // sketches whose full original has not arrived are complete for the client, but Chris should know before sending
       // read afresh: a batch may be running, and the page's copy is only as new as the last stop
       const nowItems = (await api<Full>(roomUrl)).items
@@ -468,7 +491,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
         /* a new text nobody wrote in would go to them as it stands: say so where it can still be stopped */
         const unwritten = blocks.some((b) => b.type === 'note' && !hidden.has(b.id) && Object.values(NEW_NOTE).some((w) => w === b.heading || w === b.text)) ? ' One text still says “Write here.” or “New text”.' : ''
         if (!(await sure(`Send Update ${upd.number} to ${to}? They see it at once.${unwritten}`, 'Send'))) return
-        setUpd(await api<UpdateRow>(`/updates/${upd.id}/publish`, {method: 'POST', json: {}}))
+        setUpd(await sendDraft())
         asSent.current = steps.current.undo.length
       }
       onChanged?.()
@@ -733,7 +756,7 @@ export function Composer({env, roomId, updateId, onBack, onChanged}: {env: Env; 
               // added, then the send failed: trying again sends to the person already added, not a second one
               const r = added.current?.name === name ? added.current : {...(await api<{link: string}>(`${roomUrl}/people`, {method: 'POST', json: {name, email: email || undefined}})), name}
               added.current = r
-              setUpd(await api<UpdateRow>(`/updates/${upd.id}/publish`, {method: 'POST', json: {}}))
+              setUpd(await sendDraft())
               asSent.current = steps.current.undo.length
               await loadFull()
               onChanged?.()

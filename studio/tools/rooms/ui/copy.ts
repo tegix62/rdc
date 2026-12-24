@@ -9,6 +9,11 @@ export const COPY = {
     loading: 'Loading',
     noRooms: 'No rooms yet',
     pickRoom: 'Pick a room, or make a new one',
+    offline: 'No connection. What you typed is still here.',
+    signedOut: 'You are signed out. What you typed is still here. Sign in in the new tab, then come back and press Retry.',
+    notSent: 'Nothing was sent.',
+    signIn: 'Sign in',
+    retry: 'Retry',
   },
   home: {
     newRoom: 'New room',

@@ -9,9 +9,9 @@
 */
 import {composeRoom, tilesFor} from '../../lib/rooms/deck/compose.ts';
 import {watchRoomBaselines, fitRoomBaselines} from '../../lib/rooms/deck/baseline.ts';
-import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, renderEarlier, renderPicksBar, waitingCount, type Ctx} from '../../lib/rooms/deck/render.ts';
+import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, renderEarlier, renderPicksBar, pickedAndNoted, waitingCount, type Ctx} from '../../lib/rooms/deck/render.ts';
 import type {DeckRoom, DeckUpdate, Page, Tile} from '../../lib/rooms/deck/types.ts';
-import {DEFAULT_LABELS} from '../../lib/rooms/deckData.ts';
+import {DEFAULT_LABELS, MAX_PICK_NOTE} from '../../lib/rooms/deckData.ts';
 import {toDeckRoom, type View} from '../../lib/rooms/deck/fromView.ts';
 
 export {waitingCount};
@@ -37,11 +37,20 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   let updates: DeckUpdate[] = [];
   let pages: Page[] = [];
   let picks = new Set<number>();
-  // a short note per picked sketch: kept on this device (so a reload keeps it) and sent with Send my picks
-  const notesKey = `room-pick-notes:${base}`;
+  // a note per sketch, picked or not, and what was last sent from each update: kept in this browser, for this person, and sent with Send my picks
+  let kept = {get: () => null as string | null, set: (_v: string) => {}};
   const pickNotes = new Map<number, string>();
-  try { for (const [k, v] of Object.entries(JSON.parse(sessionStorage.getItem(notesKey) || '{}'))) if (typeof v === 'string') pickNotes.set(Number(k), v); } catch { /* no saved notes */ }
-  const saveNotes = () => { try { sessionStorage.setItem(notesKey, JSON.stringify(Object.fromEntries(pickNotes))); } catch { /* private mode: notes live until the page closes */ } };
+  let sentFrom: Record<string, string> = {};
+  function readKept(you = '') {
+    const key = `room-notes:${base}:${you}`;
+    kept = {get: () => localStorage.getItem(key), set: (v) => localStorage.setItem(key, v)};
+    try {
+      const k = JSON.parse(kept.get() || '{}');
+      for (const [n, v] of Object.entries(k.notes ?? {})) if (typeof v === 'string') pickNotes.set(Number(n), v);
+      sentFrom = k.sent ?? {};
+    } catch { /* nothing kept, or storage is off */ }
+  }
+  const keep = () => { try { kept.set(JSON.stringify({notes: Object.fromEntries(pickNotes), sent: sentFrom})); } catch { /* storage is off: notes live until the page closes */ } };
   // where the page was scrolled before a layer opened: rebuilding the page must never move the reader
   let keepY = 0;
   let answers = new Map<number, 'yes' | 'no' | null>();
@@ -51,8 +60,15 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   // the update on screen: the latest unless the client tapped an earlier one (?u=<number>)
   let shown: number | null = Number(new URLSearchParams(location.search).get('u')) || null;
   const busy = new Set<number>();
-  // the Browse bar's own state: a message under Go to sketch, and whether the picks were sent
-  const browseUi = {sent: false, sending: false};
+  let sending = false;
+  /** What Send would send from the update on screen. */
+  function toSend() {
+    const u = updates.find((x) => x.number === current());
+    const {picked, noted} = u && room ? pickedAndNoted(ctx(), u) : {picked: [], noted: []};
+    const notes: Record<string, string> = {};
+    for (const n of [...picked, ...noted]) { const t = pickNotes.get(n)?.trim(); if (t) notes[n] = t; }
+    return {itemNumbers: picked, notes};
+  }
 
   watchRoomBaselines(root);
 
@@ -80,7 +96,9 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   async function load() {
     const r = await fetch(`${base}/room.json`, {credentials: 'same-origin', cache: 'no-store'});
     if (!r.ok) return deadend(r.status === 410 ? 'This room is closed.' : "This link isn't valid.");
+    const first = !view;
     view = (await r.json()) as View;
+    if (first) readKept(view.you);
     if (view.status === 'off') return deadend('This room is closed.');
     room = toDeckRoom(view);
     updates = view.updates ?? [];
@@ -131,8 +149,8 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
       h = (phone ? `<div class="room-phone">${renderPhone({...c, updates: updates.filter((u) => u.number === n)})}</div>` : `<div class="room-deck">${renderPages(pages.filter((p) => p.update === n), c)}</div>`) +
         renderEarlier(updates, n, c);
     const shownUpdate = updates.find((u) => u.number === n);
-    // Browse: ranges and Go to sketch sit in the flow above the sketches; the slim picks line is pinned to the foot
-    h = h + renderPicksBar(c, shownUpdate, browseUi);
+    // the slim picks line is pinned to the foot
+    h = h + renderPicksBar(c, shownUpdate, {sending, sent: sentFrom[n] === JSON.stringify(toSend())});
     if (viewer) h += renderViewer(viewer.tiles, viewer.at, c, phone);
     else if (overlay === 'sheet') h += renderSheet(pages.filter((p) => p.update === n), c);
     else if (overlay === 'menu') h += renderMenu(c);
@@ -179,29 +197,27 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   async function togglePick(n: number) {
     try {
       const r = await post('picks', {number: n});
-      r.picked ? picks.add(n) : picks.delete(n); // the note stays: picked again, it is there; only what is picked is ever sent
-      browseUi.sent = false;
+      r.picked ? picks.add(n) : picks.delete(n);
       render();
     } catch (err) {
       toast((err as Error).message);
     }
   }
 
-  /** Browse: bring the page that holds a range or a sketch into view. */
   async function sendPicks() {
-    if (browseUi.sending) return;
-    browseUi.sending = true;
+    if (sending) return;
+    sending = true;
     render();
     try {
-      const nums = (root.querySelector<HTMLElement>('[data-send-picks]')?.dataset.picks ?? '').split(',').filter(Boolean).map(Number);
-      const notes: Record<string, string> = {};
-      for (const n of nums) { const t = pickNotes.get(n)?.trim(); if (t) notes[n] = t; }
-      await post('send-picks', {itemNumbers: nums, notes});
-      browseUi.sent = true;
+      const from = current();
+      const what = toSend();
+      await post('send-picks', what);
+      sentFrom[from] = JSON.stringify(what);
+      keep();
     } catch (err) {
       toast((err as Error).message);
     } finally {
-      browseUi.sending = false;
+      sending = false;
       render();
     }
   }
@@ -232,10 +248,9 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   root.addEventListener('input', (e) => {
     const f = e.target as HTMLInputElement;
     if (f.dataset?.pickNote === undefined) return;
-    const t = f.value.slice(0, 200);
+    const t = f.value.slice(0, MAX_PICK_NOTE);
     t.trim() ? pickNotes.set(Number(f.dataset.pickNote), t) : pickNotes.delete(Number(f.dataset.pickNote));
-    browseUi.sent = false;
-    saveNotes();
+    keep();
   });
 
   root.addEventListener('click', (e) => {

@@ -17,11 +17,12 @@ import {parseLooseDate} from '../../../src/lib/rooms/looseDate'
 import {RButton} from '../button'
 import {SELECTED} from '../buttonStyle'
 import {Icon} from '../icons'
+import {COPY} from './ui/copy'
 
 type Person = {id: number; name: string; email: string | null; revoked: number; first_opened_at: string | null; contract_url?: string | null; contract_signed_at?: string | null}
 type Phase = {id: number; name: string; status: string; plan_from_week?: number | null; plan_to_week?: number | null; plan_note?: string | null}
 type Note = {id: number; kind: string; source: string; body: string; created_at: string; is_question?: number; supersededBy?: number | null; author_person_id?: number | null}
-export type RoomFull = {room: Record<string, any> & {id: number; slug: string; company: string; status: string}; people: Person[]; phases: Phase[]; notes: Note[]}
+export type RoomFull = {room: Record<string, any> & {id: number; slug: string; company: string; status: string}; people: Person[]; phases: Phase[]; notes: Note[]; picks?: {personId: number; name: string; number: number; sent: boolean}[]}
 
 const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '')
 const SOURCES = [['text', 'Text'], ['email', 'Email'], ['call', 'Call or in person']] as const
@@ -155,6 +156,7 @@ export function Said({env, full, updateId, reload}: {env: Env; full: RoomFull; u
         <Box flex={1} />
         <RButton small variant="primary" disabled={busy || !body.trim()} onClick={save}>Save</RButton>
       </Flex>
+      <Picks picks={full.picks ?? []} />
       {list.length === 0 && <Text size={1} muted>Nothing logged yet.</Text>}
       <Stack gap={2}>
         {list.map((n) => (
@@ -165,6 +167,26 @@ export function Said({env, full, updateId, reload}: {env: Env; full: RoomFull; u
         ))}
       </Stack>
       <Referrals env={env} roomId={full.room.id} />
+    </Stack>
+  )
+}
+
+/** Each person's picks as they stand now, sent or not. */
+function Picks({picks}: {picks: NonNullable<RoomFull['picks']>}) {
+  const people = [...new Set(picks.map((p) => p.personId))].map((id) => picks.filter((p) => p.personId === id))
+  if (!people.length) return null
+  const nums = (all: typeof picks) => all.map((p) => `#${p.number}`).join(', ')
+  return (
+    <Stack gap={2} data-room-picks>
+      {people.map((mine) => {
+        const waiting = mine.filter((p) => !p.sent)
+        return (
+          <Text key={mine[0].personId} size={1}>
+            <b>{COPY.said.picked.replace('{name}', mine[0].name)}</b> {nums(mine)}
+            {waiting.length > 0 && ` (${waiting.length === mine.length ? '' : `${nums(waiting)} `}${COPY.said.notSent})`}
+          </Text>
+        )
+      })}
     </Stack>
   )
 }

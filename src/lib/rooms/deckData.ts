@@ -15,6 +15,9 @@
   blank a client's room.
 */
 
+/** The longest note a client can write on one sketch. */
+export const MAX_PICK_NOTE = 500;
+
 export const DEFAULT_LABELS = Object.freeze({
   questionsOne: 'A question for you',
   questionsMany: 'Questions for you',
@@ -38,7 +41,9 @@ export const DEFAULT_LABELS = Object.freeze({
   youPicked: 'You picked {n}',
   tapToEnlarge: 'Tap one to see it bigger.',
   yourPicks: 'Your picks',
+  yourNotes: 'Your notes',
   sendPicks: 'Send my picks',
+  sendNotes: 'Send my notes',
   picksSent: 'Sent',
   noteOnPick: 'Add a note on this one',
   update: 'Update {n}',

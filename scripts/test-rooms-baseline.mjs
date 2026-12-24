@@ -91,5 +91,35 @@ for (const [name, vp, sel, cols] of [['desktop', {width: 1280, height: 900}, '#r
   await page.close()
 }
 
+/* two lines one under the other, each moved to its nearest baseline, never run into each other (24 Dec: a question and its answer, the update and its date) */
+{
+  const page = await open({width: 1440, height: 900}, 'halfmoon-coffee')
+  for (const [width, height] of [[1280, 720], [1440, 900], [1728, 1117], [1920, 1080], [1024, 768], [390, 844]]) {
+    await page.setViewportSize({width, height}); await page.waitForTimeout(700)
+    const {pairs, bad} = await page.evaluate(() => {
+      const own = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+      const bad = []; let pairs = 0
+      for (const e of document.querySelectorAll('#room :is(.fr, .ph) *')) {
+        const q = e.nextElementSibling
+        if (!q || !own(e) || !own(q) || !e.getClientRects().length || !q.getClientRects().length || /inline/.test(getComputedStyle(e).display + getComputedStyle(q).display)) continue
+        // the lines of letters themselves, not the boxes: a paragraph split over two columns has one box round both in Safari
+        const lines = (x) => { const r = document.createRange(); r.selectNodeContents(x); return [...r.getClientRects()].filter((c) => c.width > 1) }
+        const B = q.getBoundingClientRect()
+        const lh = parseFloat(getComputedStyle(q).lineHeight)
+        const gaps = lines(e).flatMap((a) => lines(q).filter((c) => c.left < a.right && a.left < c.right).map((c) => Math.abs((c.top + c.bottom - a.top - a.bottom) / 2)))
+        if (!gaps.length) continue
+        pairs++
+        const over = 1 - Math.min(...gaps) / lh
+        if (over > 0.26) bad.push(`${over.toFixed(2)} of a line: ${e.textContent.slice(0, 24)} / ${q.textContent.slice(0, 24)}`)
+        const piece = q.closest('[data-piece]')
+        if (piece && B.bottom > piece.getBoundingClientRect().bottom + 1) bad.push(`out of its piece: ${q.textContent.slice(0, 24)}`)
+      }
+      return {pairs, bad}
+    })
+    check(tag(`${width}x${height}: no line runs into the next`), pairs > 1 && bad.length === 0, `${pairs} pairs; ${bad.join('; ')}`)
+  }
+  await page.close()
+}
+
 await browser.close()
 done()

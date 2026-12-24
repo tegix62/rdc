@@ -51,6 +51,13 @@ Merged to main and deployed (PRs up to #104):
   SINCE 2026-12-23: Undo and Redo (`studio/tools/undo.ts`, shared with Pages) sit in the room's header and the phone's top bar and
   cover an open update; Remove is one tap and asks nothing. What a sent update shows at once (stage, video, quote, mood board) still asks.
   The line across the top of a client's page: company, each update, You picked, Page n of m, the question; every item goes somewhere.
+  PICKS AND NOTES, 2026-12-24 (Chris, after AI-played clients tried a made-up room): the picks line with Send my picks is in EVERY room, not
+  only Browse (before this, picks in other rooms never reached Chris). A note can be written on any sketch, picked or not, so "too busy" needs
+  no pick; the words stay when a pick is dropped. Notes and Sent are kept in that browser (localStorage, one set per person); another device
+  starts empty. Send emails CHRIS the numbers and the words, never pictures (Chris: the pictures stay in the room), and logs it in What they
+  said, where each person's picks also show as they stand, marked when not sent yet. Yes and No look alike until answered. New sketches say
+  "Work in progress. Property of Rumeau Design Co. For internal process review only; not a final deliverable." INTERNAL stays in the mark (Chris).
+  Not built: "none of these", two sketches side by side, how long each sketch was looked at. Check: `scripts/test-rooms-picks-client.mjs`.
   SINCE 2026-12-24: Send saves what is on the screen first and sends nothing if that fails; a failed save goes along with the next one.
   A dropped connection or being signed out is a message over the work with Retry (it also retries by itself when back online), never a
   screen in its place. A public file tells the two apart (`reachable`, RoomsTool). Checks: `scripts/test-rooms-connection.mjs`.

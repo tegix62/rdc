@@ -8,7 +8,7 @@
   nothing in here writes English of its own. Every string is escaped.
   Hairline rules are off for good: nothing here draws one.
 */
-import {DEFAULT_DECK, fillLabel, type DeckSettings, type LabelKey} from '../deckData.ts';
+import {DEFAULT_DECK, MAX_PICK_NOTE, fillLabel, type DeckSettings, type LabelKey} from '../deckData.ts';
 import {CHAR_EM, LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
 import {cluster} from './cluster.ts';
 import {phoneRows} from './gatherSet.ts';
@@ -470,13 +470,21 @@ export function renderPhone(ctx: Ctx): string {
 
 // ---- overlays ----------------------------------------------------------------------------
 
-/** One slim line pinned to the foot of the screen: what this person has picked so far, and Send. '' until something is picked. */
+/** The sketches of one update this person picked, and the ones they only wrote a note on. */
+export function pickedAndNoted(ctx: Ctx, u: DeckUpdate): {picked: number[]; noted: number[]} {
+  const all = tilesFor(u, ctx.room).filter((t) => t.source === 'item').map((t) => t.number);
+  return {picked: all.filter((n) => ctx.picks.has(n)), noted: all.filter((n) => !ctx.picks.has(n) && !!ctx.pickNotes?.get(n)?.trim())};
+}
+
+/** One slim line pinned to the foot of the screen: what this person has picked and noted so far, and Send. '' until there is something to send. */
 export function renderPicksBar(ctx: Ctx, u: DeckUpdate | undefined, ui: {sent: boolean; sending: boolean}): string {
-  if (!u || u.settings.inside !== 'browse') return '';
-  const mine = tilesFor(u, ctx.room).filter((t) => t.source === 'item').map((t) => t.number).filter((n) => ctx.picks.has(n));
-  if (!mine.length) return '';
-  const send = ctx.canWrite && ctx.room.status === 'active' ? `<button type="button" data-send-picks data-picks="${mine.join(',')}" class="btn on"${ui.sending || ui.sent ? ' disabled' : ''}>${ui.sent ? L(ctx, 'picksSent') : L(ctx, 'sendPicks')}</button>` : '';
-  return `<div class="picks-bar" data-picks-tray><b>${L(ctx, 'yourPicks')}</b><span class="browse-picks">${mine.map((n) => `<button type="button" data-tile="${u.number}:${n}" aria-label="${L(ctx, 'sketch')} ${n}">${n}${ctx.pickNotes?.get(n) ? '<i aria-hidden="true"></i>' : ''}</button>`).join('')}</span>${send}</div>`;
+  if (!u) return '';
+  const open = ctx.canWrite && ctx.room.status === 'active';
+  const {picked, noted} = pickedAndNoted(ctx, u);
+  if (!picked.length && !noted.length) return '';
+  const chip = (n: number, only = false) => `<button type="button" data-tile="${u.number}:${n}"${only ? ' data-noted' : ''} aria-label="${L(ctx, 'sketch')} ${n}">${n}${ctx.pickNotes?.get(n) ? '<i aria-hidden="true"></i>' : ''}</button>`;
+  const group = (label: 'yourPicks' | 'yourNotes', chips: string) => (chips ? `<b>${L(ctx, label)}</b>${chips}` : '');
+  return `<div class="picks-bar" data-picks-tray><span class="browse-picks">${group('yourPicks', picked.map((n) => chip(n)).join(''))}${group('yourNotes', noted.map((n) => chip(n, true)).join(''))}</span>${open ? `<button type="button" data-send-picks class="btn on"${ui.sending || ui.sent ? ' disabled' : ''}>${L(ctx, ui.sent ? 'picksSent' : picked.length ? 'sendPicks' : 'sendNotes')}</button>` : ''}</div>`;
 }
 
 export function renderViewer(tiles: Tile[], at: number, ctx: Ctx, phone: boolean): string {
@@ -487,7 +495,7 @@ export function renderViewer(tiles: Tile[], at: number, ctx: Ctx, phone: boolean
   const canPick = t.source === 'item' && ctx.canWrite && ctx.room.status !== 'closed';
   return `<div class="room-viewer${phone ? ' on-phone' : ''}" role="dialog" aria-modal="true" aria-label="${word} ${esc(t.label)}"><div class="vbar"><b class="vn">${esc(t.label)}</b><span class="dim">${word} ${esc(t.label)} · ${at + 1} / ${tiles.length}${picked ? ` · ${L(ctx, 'youPickedThis')}` : ''}</span><button class="btn" data-close>${L(ctx, 'close')}</button></div><div class="vstage" data-close-stage>${
     t.src ? `<img src="${esc(t.src)}" alt="${word} ${esc(t.label)}" decoding="async">` : `<i class="stand" style="aspect-ratio:${r3(t.ratio)}"></i>`
-  }</div>${picked && canPick ? `<div class="vnotebox"><input data-pick-note="${t.number}" maxlength="200" autocomplete="off" aria-label="${L(ctx, 'noteOnPick')}" placeholder="${L(ctx, 'noteOnPick')}" value="${esc(ctx.pickNotes?.get(t.number) ?? '')}"></div>` : ''}<div class="vacts"><button class="btn" data-step="-1" aria-label="${L(ctx, 'previous')}"${at <= 0 ? ' disabled' : ''}>←</button>${
+  }</div>${canPick ? `<div class="vnotebox"><textarea data-pick-note="${t.number}" rows="2" maxlength="${MAX_PICK_NOTE}" aria-label="${L(ctx, 'noteOnPick')}" placeholder="${L(ctx, 'noteOnPick')}">${esc(ctx.pickNotes?.get(t.number) ?? '')}</textarea></div>` : ''}<div class="vacts"><button class="btn" data-step="-1" aria-label="${L(ctx, 'previous')}"${at <= 0 ? ' disabled' : ''}>←</button>${
     canPick ? `<button class="btn${picked ? ' on' : ''}" data-pick="${t.number}" aria-pressed="${picked}">${L(ctx, picked ? 'picked' : 'pick')}</button>` : ''
   }<button class="btn" data-step="1" aria-label="${L(ctx, 'nextOne')}"${at >= tiles.length - 1 ? ' disabled' : ''}>→</button></div>${t.source === 'item' ? `<p class="dim vnote">${L(ctx, 'notFinal')}</p>` : ''}</div>`;
 }

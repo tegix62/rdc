@@ -44,6 +44,21 @@ export function fitRoomBaselines(root: HTMLElement): void {
     };
     const moves = new Map<HTMLElement, number>();
     for (const el of els) moves.set(el, moveOf(el));
+    /* Two lines one under the other can each go to their nearest baseline and meet: the lower one then takes the baseline below,
+       or, with no room left in its piece, the upper one the baseline above. */
+    for (const el of els) {
+      const up = el.previousElementSibling as HTMLElement | null;
+      if (!up || !moves.has(up) || /^inline/.test(getComputedStyle(up).display + getComputedStyle(el).display) || !el.getClientRects().length) continue;
+      const u = up.getBoundingClientRect();
+      const e = el.getBoundingClientRect();
+      if (e.left >= u.right || u.left >= e.right) continue;
+      if (u.bottom - e.top > b / 2) continue; // words in columns: a paragraph split over two has one box round both in Safari
+      const closer = Math.min(u.bottom - e.top, 0) + moves.get(up)! - moves.get(el)!;
+      if (closer <= b / 2) continue;
+      const piece = el.closest<HTMLElement>('[data-piece]');
+      if (piece && e.bottom + moves.get(el)! + b > piece.getBoundingClientRect().bottom + 0.5) moves.set(up, moves.get(up)! - b);
+      else moves.set(el, moves.get(el)! + b);
+    }
     for (const st of strips) {
       const first = [...st.querySelectorAll<HTMLElement>('*')].find((el) => ownText(el) && !/^inline/.test(getComputedStyle(el).display));
       if (first) { const d = moveOf(first); for (const k of st.children) moves.set(k as HTMLElement, d); }

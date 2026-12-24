@@ -52,6 +52,7 @@ export function fitRoomBaselines(root: HTMLElement): void {
       const u = up.getBoundingClientRect();
       const e = el.getBoundingClientRect();
       if (e.left >= u.right || u.left >= e.right) continue;
+      if (u.bottom - e.top > b / 2) continue; // words in columns: a paragraph split over two has one box round both in Safari
       const closer = Math.min(u.bottom - e.top, 0) + moves.get(up)! - moves.get(el)!;
       if (closer <= b / 2) continue;
       const piece = el.closest<HTMLElement>('[data-piece]');

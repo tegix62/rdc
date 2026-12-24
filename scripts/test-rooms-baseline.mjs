@@ -102,10 +102,14 @@ for (const [name, vp, sel, cols] of [['desktop', {width: 1280, height: 900}, '#r
       for (const e of document.querySelectorAll('#room :is(.fr, .ph) *')) {
         const q = e.nextElementSibling
         if (!q || !own(e) || !own(q) || !e.getClientRects().length || !q.getClientRects().length || /inline/.test(getComputedStyle(e).display + getComputedStyle(q).display)) continue
-        const A = e.getBoundingClientRect(), B = q.getBoundingClientRect()
-        if (B.left >= A.right || A.left >= B.right) continue
+        // the lines of letters themselves, not the boxes: a paragraph split over two columns has one box round both in Safari
+        const lines = (x) => { const r = document.createRange(); r.selectNodeContents(x); return [...r.getClientRects()].filter((c) => c.width > 1) }
+        const B = q.getBoundingClientRect()
+        const lh = parseFloat(getComputedStyle(q).lineHeight)
+        const gaps = lines(e).flatMap((a) => lines(q).filter((c) => c.left < a.right && a.left < c.right).map((c) => Math.abs((c.top + c.bottom - a.top - a.bottom) / 2)))
+        if (!gaps.length) continue
         pairs++
-        const over = (A.bottom - B.top) / parseFloat(getComputedStyle(q).lineHeight)
+        const over = 1 - Math.min(...gaps) / lh
         if (over > 0.26) bad.push(`${over.toFixed(2)} of a line: ${e.textContent.slice(0, 24)} / ${q.textContent.slice(0, 24)}`)
         const piece = q.closest('[data-piece]')
         if (piece && B.bottom > piece.getBoundingClientRect().bottom + 1) bad.push(`out of its piece: ${q.textContent.slice(0, 24)}`)

@@ -1,0 +1,23 @@
+<!doctype html><meta charset=utf-8><body><script src="wm.js"></script><script>
+// 48 pencil-ish coffee logo ideas, drawn as SVG with a wobble filter
+const F=['Caladea','Bitstream Charter','Courier 10 Pitch','Carlito','DejaVu Serif','FreeSans'];
+function idea(i,NAME='HALFMOON'){const A=NAME.slice(0,4),B=NAME.slice(4),low=NAME.toLowerCase(),cap=NAME[0]+low.slice(1);const f=F[i%6],k=i%8,s='fill="none" stroke="#2a2a2a" stroke-width="'+(7+i%3*3)+'"';
+const T=(t,x,y,z,e='')=>`<text x="${x}" y="${y}" font-family="${f}" font-weight="${i%2?700:400}" font-size="${z}" text-anchor="middle" fill="#2a2a2a" ${e}>${t}</text>`;
+const v=Math.floor(i/8);
+const moon=(x,y,r)=>`<path d="M${x} ${y-r}a${r} ${r} 0 1 0 0 ${2*r}z" fill="${v%2?'#2a2a2a':'none'}" stroke="#2a2a2a" stroke-width="8"/>`;
+let g='';
+if(k==0)g=T(A,450,430,190)+T(B,450,600,190);
+if(k==1)g=`<circle cx="450" cy="450" r="${270+v*8}" ${s}/>`+T(cap,450,440,120)+T('COFFEE',450,540,70,'letter-spacing="14"');
+if(k==2)g=moon(480,340,150)+T(low,450,650,140);
+if(k==3)g=`<path d="M270 330h320v190a130 130 0 0 1-130 130h-60a130 130 0 0 1-130-130zM590 380h50a65 65 0 0 1 0 130h-50" ${s}/>`+moon(440,470,70)+T(NAME,450,770,86,'letter-spacing="8"');
+if(k==4)g=T(A[0],300,560,340)+moon(470,440,110)+T(B[0],650,560,340);
+if(k==5)g=`<rect x="170" y="280" width="560" height="330" ${s}/><path d="M170 370h560M170 520h560" ${s}/>`+T(NAME,450,475,98)+T('COFFEE CO',450,585,52);
+if(k==6)g=T(cap.slice(0,4),380,420,220,'font-style="italic"')+T(low.slice(4),520,590,220,'font-style="italic"')+`<path d="M210 660q240 60 480-20" ${s}/>`;
+if(k==7)g=`<path d="M150 560a300 300 0 0 1 600 0z" ${s}/>`+T(NAME,450,500,96)+T('COFFEE',450,670,80,'letter-spacing="20"');
+return `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><filter id="w"><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="3" seed="${i}"/><feDisplacementMap in="SourceGraphic" scale="${14+v*3}"/></filter><rect width="900" height="900" fill="#fbfbf8"/><g filter="url(#w)" transform="rotate(${(i*7)%5-2} 450 450)">${g}</g></svg>`}
+const COL=['#7a2e1f','#c9a24a','#2f4a3a','#b5b0a1','#1f2c4c','#d36c3b','#8c6f4e','#e4d9bf','#40302a'];
+function mood(i){const a=COL[i%9],b=COL[(i*3+2)%9],t=['COFFEE','OPEN','1952','DINER','FRESH','ROAST'][i%6];return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${i%3?800:560}"><rect width="800" height="800" fill="${a}"/>${i%2?`<circle cx="400" cy="300" r="190" fill="${b}"/>`:`<path d="M0 60h800v60H0zM0 440h800v60H0z" fill="${b}"/>`}<text x="400" y="330" font-family="${F[i%6]}" font-weight="700" font-size="140" text-anchor="middle" fill="${COL[(i+7)%9]}">${t}</text></svg>`}
+async function make(svg,name,wm){const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);const b=await new Promise(r=>c.toBlob(r,'image/png'));
+const o=wm?await WM.makeClientVersion(new File([b],name+'.png',{type:'image/png'})):null;const cl=o?o.file:await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+const d=x=>new Promise(r=>{const q=new FileReader();q.onload=()=>r(q.result.split(',')[1]);q.readAsDataURL(x)});return {client:await d(cl),w:o?o.width:c.width,h:o?o.height:c.height}}
+</script>

@@ -1,0 +1,3 @@
+#!/bin/sh
+# One action by one pretend person: person <number> <what they do>
+exec node -e 'const [n, ...args] = process.argv.slice(1); fetch("http://127.0.0.1:" + (process.env.PRETEND_PORT || 4500), {method: "POST", body: JSON.stringify({n, args})}).then((r) => r.text()).then((t) => console.log(t))' "$@"

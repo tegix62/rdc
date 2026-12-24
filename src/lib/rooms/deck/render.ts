@@ -29,6 +29,10 @@ export type Ctx = {
   canWrite: boolean;
   base: string; // the room's address, e.g. /for/halfmoon
   forms?: {referral: 'closed' | 'open' | 'sent'; feedback: 'closed' | 'open' | 'sent'};
+  /** the client's own page: the top line of a page has the Menu and an unsigned contract (the Studio preview and the page thumbnails have neither) */
+  menu?: boolean;
+  /** the message box in the Menu: what is written in it, and whether one was just sent */
+  message?: {text: string; sent: boolean};
   /** the Studio preview of the phone marks each block with its id, so a block can be touched and moved (the client room never sets this) */
   tagBlocks?: boolean;
 };
@@ -117,7 +121,7 @@ function askHtml(ctx: Ctx) {
   let h = `<ul class="links"><li><a href="${esc(ctx.room.ask!.reviewUrl)}" target="_blank" rel="noopener">${L(ctx, 'review')}</a></li><li><button class="lnk" data-open="referral">${L(ctx, 'refer')}</button></li><li><button class="lnk" data-open="feedback">${L(ctx, 'tellMe')}</button></li></ul>`;
   if (f.referral === 'sent') h += `<p class="dim">${L(ctx, 'thanksReferral')}</p>`;
   else if (f.referral === 'open')
-    h += `<form class="rform" data-form="referral"><input name="name" maxlength="200" required aria-label="${L(ctx, 'refer')}"><input name="contact" maxlength="300" required aria-label="${L(ctx, 'refer')}"><button class="ok" type="submit">${L(ctx, 'send')}</button></form>`;
+    h += `<form class="rform" data-form="referral"><input name="name" maxlength="200" required placeholder="${L(ctx, 'referName')}" aria-label="${L(ctx, 'referName')}"><input name="contact" maxlength="300" required placeholder="${L(ctx, 'referContact')}" aria-label="${L(ctx, 'referContact')}"><button class="ok" type="submit">${L(ctx, 'send')}</button></form>`;
   if (f.feedback === 'sent') h += `<p class="dim">${L(ctx, 'thanksFeedback')}</p>`;
   else if (f.feedback === 'open')
     h += `<form class="rform" data-form="feedback"><textarea name="body" maxlength="4000" required aria-label="${L(ctx, 'tellMe')}"></textarea><button class="ok" type="submit">${L(ctx, 'send')}</button></form>`;
@@ -149,6 +153,17 @@ export function renderLinks(ctx: Ctx): string {
     ? `<li data-contract="signed">${L(ctx, 'contractSigned', {date: signed})}</li>`
     : contract ? `<li data-contract="waiting"><a href="${esc(contract)}" target="_blank" rel="noopener">${L(ctx, 'contractSign')}</a> <span>${L(ctx, 'contractWaiting')}</span></li>` : '';
   return `<ul class="links">${contractLi}${pay ? a(pay, 'pay') : ''}</ul>`;
+}
+/** The contract, in the top line for as long as it waits to be signed. One thing at a time: it goes before a question, which is on the page and in the Menu too. */
+function signHtml(ctx: Ctx): string {
+  const href = ctx.room.links?.contractSigned ? null : webHref(ctx.room.links?.contract);
+  return href ? `<a class="wait" href="${esc(href)}" target="_blank" rel="noopener">${L(ctx, 'contractSign')}</a>` : '';
+}
+/** A message to Chris, from the Menu: the one place to ask or say something about the whole room. */
+function messageHtml(ctx: Ctx): string {
+  if (!ctx.canWrite || ctx.room.status === 'closed') return '';
+  const m = ctx.message ?? {text: '', sent: false};
+  return `<form class="rform" data-form="message">${m.sent ? `<p role="status">${L(ctx, 'messageSent')}</p>` : ''}<textarea name="body" rows="3" maxlength="4000" required data-message placeholder="${L(ctx, 'message')}" aria-label="${L(ctx, 'message')}">${esc(m.text)}</textarea><button class="btn" type="submit">${L(ctx, 'send')}</button></form>`;
 }
 function scopeHtml(ctx: Ctx, hc: string) {
   const s = ctx.room.scope;
@@ -198,8 +213,11 @@ function strip(p: Page, ctx: Ctx, u: DeckUpdate | null, ofPages: [number, number
   h += `<span class="s" ${at(1)}>${shown.map((n) => `<button data-go="${n}"${n === u.number ? ' class="now"' : ''}>${name(n, short)}</button>`).join(' ')}</span>`;
   const mine = tilesFor(u, ctx.room).filter((t) => t.source === 'item' && ctx.picks.has(t.number)).length;
   if (mine) h += `<button class="s" data-picked="${u.number}" ${at(2)}>${L(ctx, 'youPicked', {n: mine})}</button>`;
-  h += `<button class="s" data-sheet ${at(3)}>${L(ctx, 'pageOf', {i: ofPages[0], n: ofPages[1]}).replace(/^\p{L}/u, (c) => c.toUpperCase())}</button>`;
-  h += `<span class="s" ${at(4)}>${waitingHtml(ctx)}</span>`;
+  const page = L(ctx, 'pageOf', {i: ofPages[0], n: ofPages[1]}).replace(/^\p{L}/u, (c) => c.toUpperCase());
+  h += ctx.menu
+    ? `<span class="s" ${at(3)}><button data-sheet>${page}</button> <button data-menu>${L(ctx, 'menu')}</button></span>`
+    : `<button class="s" data-sheet ${at(3)}>${page}</button>`;
+  h += `<span class="s" ${at(4)}>${(ctx.menu && signHtml(ctx)) || waitingHtml(ctx)}</span>`;
   return h + '</div>';
 }
 
@@ -463,7 +481,7 @@ export function renderPhone(ctx: Ctx): string {
   const newest = ctx.updates[ctx.updates.length - 1];
   const s = newest?.settings ?? DEFAULT_DECK;
   const step = newest ? `${L(ctx, 'stepOf', {n: phaseIndex(ctx, newest.phase) + 1, total: ctx.room.phases.length})}: ${esc(newest.phase)}` : '';
-  const bar = `<div class="pbar"><span>${esc(ctx.room.company)}<br><span class="dim">${step}</span></span><span class="pbar-r">${waitingCount(ctx.updates, ctx.answers) ? waitingHtml(ctx) : ''}<button class="menu" data-menu>${L(ctx, 'menu')}</button></span></div>`;
+  const bar = `<div class="pbar"><span>${esc(ctx.room.company)}<br><span class="dim">${step}</span></span><span class="pbar-r">${signHtml(ctx) || waitingHtml(ctx)}<button class="menu" data-menu>${L(ctx, 'menu')}</button></span></div>`;
   const ups = [...ctx.updates].reverse().map((u, i) => phoneUpdate(u, ctx, i === 0));
   return `<div class="ph${typeCls(s)}">${bar}${ups.join('')}</div>`;
 }
@@ -522,7 +540,7 @@ export function renderMenu(ctx: Ctx): string {
     })
     .join('');
   const wait = waitingCount(ctx.updates, ctx.answers) ? `<button class="rp" data-wait><span></span>${waitingHtml(ctx, 'span')}<span></span></button>` : '';
-  return `<div class="room-menu" role="dialog" aria-modal="true" aria-label="${L(ctx, 'menu')}"><div class="in"><button class="btn x" data-close>${L(ctx, 'close')}</button><h2 class="ph2">${esc(ctx.room.company)}</h2>${rows}${wait}${renderTimeline(ctx)}${renderLinks(ctx)}${scopeHtml(ctx, 'ph2')}</div></div>`;
+  return `<div class="room-menu" role="dialog" aria-modal="true" aria-label="${L(ctx, 'menu')}"><div class="in"><button class="btn x" data-close>${L(ctx, 'close')}</button><h2 class="ph2">${esc(ctx.room.company)}</h2><div class="mc">${rows}${wait}</div><div class="mc">${renderLinks(ctx)}${messageHtml(ctx)}</div><div class="mc">${renderTimeline(ctx)}</div><div class="mc">${scopeHtml(ctx, 'ph2')}</div></div></div>`;
 }
 
 /* The latest update leads; the earlier ones are a plain list after it, one tap each (spec 2026-12-09). */

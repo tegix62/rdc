@@ -54,6 +54,10 @@ const u2pages = pages.filter((p) => p.update === 2)
 check('strip: You picked counts this update only', text(renderPages(u2pages, ctx)).includes('You picked 2') && !text(renderPages(pages.filter((p) => p.update === 1), ctx)).includes('You picked'))
 const strips = [...renderPages(u2pages, ctx).matchAll(/<div class="strip">(.*?)<\/div>/g)].map((m) => m[1])
 check('strip: the page count opens all the pages', strips.length === u2pages.length && /<button class="s" data-sheet[^>]*>Page 1 of \d+<\/button>/.test(strips[0]))
+{
+  const own = [...renderPages(u2pages, {...ctx, menu: true}).matchAll(/<div class="strip">(.*?)<\/div>/g)].map((m) => m[1])
+  check('strip: on the client page the Menu is on every page, beside the page count', own.length === u2pages.length && own.every((s) => /<button data-sheet>Page \d+ of \d+<\/button> <button data-menu>Menu<\/button>/.test(s)))
+}
 check('strip: each update goes there, the one shown is marked', strips.every((s) => /<button data-go="1">Update 1<\/button> <button data-go="2" class="now">Update 2<\/button>/.test(s)), strips[0])
 check('strip: every word in it is a button', strips.every((s) => text(s.replace(/<button[^>]*>.*?<\/button>/g, '')).trim() === ''), strips[0])
 {
@@ -149,8 +153,8 @@ check('type one: class on frames and phone', /class="fr[^"]* one"/.test(renderPa
   check('links: a Pay button opens in a new tab safely', /<a href="https:\/\/pay\.example\.com\/x" target="_blank" rel="noopener">/.test(m))
   check('links: a non-web contract link is not drawn', !m.includes('javascript:') && !text(m).includes('Review and sign'))
   const withC = renderMenu(deckCtx({room: deckRoom({links: {pay: null, contract: 'https://sign.example.com/a'}})}))
-  check('links: a web contract link is drawn as Review and sign, with Waiting for signature beside it', text(withC).includes('Review and sign') && text(withC).includes('Waiting for signature') && /data-contract="waiting"/.test(withC) && withC.includes('https://sign.example.com/a') && !text(withC).includes('Pay'))
-  check('links: Waiting for signature is not drawn in the gray dim style (no gray text)', !/class="dim"[^>]*>Waiting/.test(withC))
+  check('links: a web contract link is drawn as Review and sign, with when it will read as signed beside it', text(withC).includes('Review and sign') && text(withC).includes('I’ll mark this signed when it reaches me') && /data-contract="waiting"/.test(withC) && withC.includes('https://sign.example.com/a') && !text(withC).includes('Pay'))
+  check('links: those words are not drawn in the gray dim style (no gray text)', !/class="dim"[^>]*>I’ll mark/.test(withC))
   const signed = renderMenu(deckCtx({room: deckRoom({links: {pay: null, contract: 'https://sign.example.com/a', contractSigned: 'Dec 17'}})}))
   check('links: once signed it says Signed with the date and no link to sign', text(signed).includes('Signed Dec 17') && /data-contract="signed"/.test(signed) && !signed.includes('sign.example.com') && !text(signed).includes('Review and sign'))
   const none = renderMenu(deckCtx({room: deckRoom({timeline: null, links: {pay: null, contract: null}})}))

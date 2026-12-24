@@ -107,6 +107,17 @@ Built, not merged until Chris has seen it. Sending, signing, watermarks and what
 - On a phone, People and Add a block are whole on the screen.
 - Not possible yet, each needs the server: changing a question's wording once it is added; unread marks in the list of rooms.
 
+### Dec 24: round three of pretend clients
+
+- Sketches 6 to a page (Chris picked it from pictures): `inside: 'large'`, "Sets: 6 to a page". Each sketch once, in number order, on
+  pages of their own; no page of larger ones. `createUpdate` writes it on new updates only, so updates already sent do not change, and a
+  way Chris chose (on the last update or the room) is kept. A phone deals as before. A mood board keeps its scatter.
+- A mood board says "Mood board", nothing longer (`boardTitle`). The older `moodboard` word stays in picture names and in updates
+  saved with the board as their set, because the goldens hold it.
+- Mark paid beside Mark signed: one per room, kept in `room_settings` as `paid:<room id>` with the room's link; a new link is a new
+  payment. Pay is in the client's top line once their contract is signed and until it is marked paid; a question goes before it.
+- Final files stand under what they are for, by file type (`deck/fileUse.ts`); each heading can be reworded. Unknown types come last with none.
+
 ## 3. Design language (decided with Chris)
 
 Source of truth for the site: `src/styles/parts/01-base.css` tokens and the header of

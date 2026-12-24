@@ -31,4 +31,32 @@ await S.setContractSigned(db, b.id, true, now)
 await S.setContractUrl(db, b.id, null)
 check('removing the link clears it too', (await row(b)).contract_signed_at == null)
 check('a missing person is refused', await throws(() => S.setContractSigned(db, 9999, true, now), /no such person/))
+// ---- Mark paid (Chris, 2026-12-24): one for the room, and a new link is a new payment
+{
+  const r = await S.createRoom(db, {slug: 'pay-co', company: 'Pay Co', templateName: 'Brand identity'}, now)
+  const at = async () => S.getPaid(db, await S.getRoom(db, r.id))
+  const mark = async (paid) => S.setPaid(db, await S.getRoom(db, r.id), paid, now)
+  check('Mark paid with no link anywhere is refused, with a reason', await throws(() => mark(true), /Add a payment link first/))
+  await S.putSetting(db, 'pay_url', 'https://pay.example.com/all')
+  await mark(true)
+  check('Mark paid stamps the day, on the link in Settings too', (await at()) === now)
+  await S.updateRoom(db, r.id, {pay_url: 'https://pay.example.com/final'})
+  check('a new link for the room is a new payment', (await at()) === null)
+  await mark(true)
+  check('and can be marked paid', (await at()) === now)
+  await mark(false)
+  check('Undo clears it', (await at()) === null)
+}
+// ---- 6 to a page: written on new updates, never on one already there, and never over a choice Chris made
+{
+  const r = await S.createRoom(db, {slug: 'six-co', company: 'Six Co', templateName: 'Brand identity'}, now)
+  const inside = async (u) => JSON.parse((await db.prepare('SELECT settings_json FROM room_updates WHERE id = ?').bind(u.id).first('settings_json'))).inside
+  const a = await S.createUpdate(db, r.id, {}, now)
+  check('a new update shows sketches 6 to a page', (await inside(a)) === 'large')
+  await S.editUpdate(db, a.id, {settings_json: '{"inside":"dealt"}'})
+  check('the next one keeps the way Chris chose', (await inside(await S.createUpdate(db, r.id, {}, now))) === 'dealt')
+  const q = await S.createRoom(db, {slug: 'grid-co', company: 'Grid Co', templateName: 'Brand identity'}, now)
+  await S.updateRoom(db, q.id, {deck_json: '{"lattice":"six","type":"display","inside":"cluster","media":2}'})
+  check('a room with its own way keeps it', (await inside(await S.createUpdate(db, q.id, {}, now))) === undefined)
+}
 done()

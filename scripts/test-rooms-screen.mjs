@@ -148,7 +148,7 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
     }, [last])
     await settle(1200)
     const blocks = JSON.parse((await upd()).blocks_json || '[]')
-    const lastKind = await rail.locator('section.fr').nth(last).evaluate((e) => e.getAttribute('data-key'))
+    const lastKind = before[last].match(/^\d+:[^:]*/)[0] // the page that was dragged; there may be fewer pages now
     check('dragging the last thumbnail up behind the cover moves its block right after the cover, which stays first', blocks[0]?.type === 'cover' && (lastKind.endsWith(':m') ? blocks[1]?.type === 'media' : blocks.length > 3), JSON.stringify(blocks.slice(0, 3).map((b) => b.type)))
   }
 }
@@ -163,7 +163,7 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
     const rects = await secs.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height} }))
     await page.locator('iframe[data-rail]').scrollIntoViewIfNeeded()
     const ib2 = await page.locator('iframe[data-rail]').boundingBox()
-    const from = rects[1], to = rects[n - 1]
+    const from = rects[1], to = rects.filter((r) => ib2.y + r.y + r.h < page.viewportSize().height).pop() // the last thumbnail in sight
     const sx = ib2.x + from.x + from.w / 2, sy = ib2.y + from.y + from.h / 2
     const hit = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? e.tagName + '.' + (e.getAttribute('data-rail') ?? '') : null }, [sx, sy])
     await secs.first().evaluate((e) => { const d = e.ownerDocument; d.__log = []; for (const t of ['dragstart', 'dragover', 'drop', 'dragend']) d.addEventListener(t, (ev) => { if (d.__log.length < 40 && d.__log[d.__log.length - 1] !== t) d.__log.push(t) }, true) })
@@ -428,6 +428,7 @@ await page.getByRole('button', {name: 'Cancel'}).click()
   await settle(700)
   check('pasting the same scope again adds no second copy of a stage', (await call(`/rooms/${pie.id}`)).phases.length === stagesBefore + 3)
 
+  await call(`/rooms/${pie.id}`, 'PATCH', {pay_url: 'https://pay.example.com/pie'})
   // one person's contract link
   await D.getByRole('button', {name: /^People/}).click()
   await D.getByLabel('Contract link for Sam').fill('https://sign.example.com/sam'); await D.getByLabel('Contract link for Sam').blur()
@@ -441,6 +442,15 @@ await page.getByRole('button', {name: 'Cancel'}).click()
   await D.getByRole('button', {name: 'Undo'}).first().click()
   await settle(700)
   check('Undo takes it back', !(await call(`/rooms/${pie.id}`)).people.find((x) => x.name === 'Sam').contract_signed_at && /Waiting for signature/.test(await D.locator('[data-contract-row]').first().innerText()))
+  // the room's payment, beside the signatures
+  const payRow = D.locator('[data-pay-row]'), paidAt = async () => (await call(`/rooms/${pie.id}`)).payment.paidAt
+  check('with a payment link the People list says Waiting for payment', /Waiting for payment/.test(await payRow.innerText()))
+  await payRow.getByRole('button', {name: 'Mark paid'}).click()
+  await settle(700)
+  check('Mark paid stamps the day and the row says Paid with it', !!(await paidAt()) && /Paid [A-Z][a-z]{2} \d+/.test(await payRow.innerText()))
+  await payRow.getByRole('button', {name: 'Undo'}).click()
+  await settle(700)
+  check('Undo takes the payment back', !(await paidAt()) && /Waiting for payment/.test(await payRow.innerText()))
 }
 
 // a 300-image Are.na channel (the size Chris keeps): Refresh copies it all, saying how far it has got; thumbnails load as they scroll into view

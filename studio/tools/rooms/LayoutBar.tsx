@@ -20,7 +20,7 @@ const GRIDS: Choice[] = [{value: 'six', text: L.gridSix, grid: 'six'}, {value: '
 const SETS: Choice[] = [
   {value: 'dealt', text: L.setsDealt, swatch: 'dealt'}, {value: 'grid', text: L.setsGrid, swatch: 'grid'}, {value: 'cluster', text: L.setsCluster, swatch: 'cluster'},
   {value: 'gather', text: L.setsGather, swatch: 'gather'}, {value: 'gatherL', text: L.setsGatherL, swatch: 'gatherL'}, {value: 'gatherR', text: L.setsGatherR, swatch: 'gatherR'},
-  {value: 'browse', text: L.setsBrowse, swatch: 'browse'},
+  {value: 'large', text: L.setsLarge, swatch: 'large'}, {value: 'browse', text: L.setsBrowse, swatch: 'browse'},
 ]
 
 function Group({label, choices, value, onChange}: {label: string; choices: Choice[]; value: string; onChange: (v: string) => void}) {

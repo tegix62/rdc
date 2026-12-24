@@ -162,4 +162,48 @@ check('type one: class on frames and phone', /class="fr[^"]* one"/.test(renderPa
   const labelled = renderMenu({...c, room: deckRoom({timeline, links: {pay: 'https://pay.example.com/x', contract: 'https://sign.example.com/a'}}), labels: all})
   check('timeline and link words come from the labels', ['«timeline»', '«week»', '«pastPlan»', '«finishedEarly»', '«contractSign»', '«contractWaiting»', '«pay»'].every((w) => text(labelled).includes(w)), text(labelled).slice(0, 300))
 }
+// ---- round three (Chris, 2026-12-24)
+{
+  const L = {contract: 'https://sign.example.com/a', pay: 'https://pay.example.com/a'}
+  const bar = (links, o = {}) => { const c = deckCtx({room: deckRoom({links}), updates: [{...update2(), questions: []}], menu: true, ...o}); return [renderPages(composeRoom(c.room, c.updates), c).match(/<div class="strip">.*?<\/div>/)[0], renderPhone(c).match(/<div class="pbar">.*?<\/div>/)[0]] }
+  check('unsigned: Review and sign in the top line, no Pay', bar(L).every((h) => h.includes('Review and sign') && !h.includes('>Pay<')))
+  check('signed: Pay in the top line', bar({...L, contractSigned: 'Dec 24'}).every((h) => h.includes('>Pay<') && !h.includes('Review and sign')))
+  check('a question goes before Pay', bar({...L, contractSigned: 'Dec 24'}, {updates: [update2()]}).every((h) => h.includes('1 question for you') && !h.includes('>Pay<')))
+  check('paid: gone from the top line', bar({...L, contractSigned: 'Dec 24', paid: 'Dec 24'}).every((h) => !h.includes('>Pay<')))
+  check('no contract: Pay stays in the Menu', bar({contract: null, pay: L.pay}).every((h) => !h.includes('>Pay<')))
+  const menu = text(renderMenu(deckCtx({room: deckRoom({links: {...L, contractSigned: 'Dec 24', paid: 'Dec 25'}})})))
+  check('the Menu says Paid with its day, and no Pay', menu.includes('Paid Dec 25') && !/\bPay\b/.test(menu), menu)
+
+  const F = ['logo.png', 'logo.svg', 'guide.pdf', 'logo.ai', 'notes.xyz', 'Logo.JPG'].map((caption, i) => ({number: i + 1, caption, src: `/f/${i + 1}`}))
+  const c = deckCtx({room: deckRoom({files: F})})
+  for (const [size, h] of [['desktop', renderPages(composeRoom(c.room, c.updates), c)], ['phone', renderPhone(c)]]) {
+    const t = text(h)
+    const at = ['For sign makers and printers', 'logo.svg', 'logo.ai', 'To open, print or send', 'guide.pdf', 'For websites and documents', 'logo.png', 'For email and social media', 'Logo.JPG', 'notes.xyz', 'Everything (.zip)'].map((w) => t.indexOf(w))
+    check(`${size}: files stand under what they are for, each once`, at.every((x, i) => x > (at[i - 1] ?? -1)) && F.every((f) => h.split(`href="${f.src}"`).length === 2), at.join())
+  }
+
+  const board = [1, 2, 3, 4, 5, 6].map((n) => ({label: `P${n}`, number: n, src: `/p/${n}`, ratio: 1, big: false}))
+  for (const lattice of ['six', 'rail']) {
+    const u = {...update2(), board, blocks: defaultOrder('active')}; u.settings = {...u.settings, lattice}
+    const b = deckCtx({updates: [u]})
+    check(`${lattice}: the mood board says Mood board, once on a desktop and once on a phone`, [renderPages(composeRoom(b.room, b.updates), b), renderPhone(b)].every((h) => (h.replace(/<[^>]*>/g, '|').match(/\|Mood board\|/g) || []).length === 1))
+  }
+}
+
+// ---- 6 to a page
+for (const lattice of ['six', 'rail', 'gerstner', 'room']) for (const format of ['wide', 'standard']) {
+  const bad = []
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 13, 20, 40]) {
+    const u = {...update2(), items: sketches(n), blocks: defaultOrder('active')}; u.settings = {...u.settings, lattice, inside: 'large'}
+    const c = deckCtx({updates: [u]})
+    const pages = composeRoom(c.room, [u], format)
+    const sets = pages.filter((p) => p.lay.some((l) => l.kind === 'set'))
+    const seen = [...renderPages(pages, c).matchAll(/data-tile="2:(\d+)" style="([^"]*)"/g)].map((m) => [Number(m[1]), ...['left', 'top', 'width', 'height'].map((k) => Number(m[2].match(new RegExp(`${k}:[^;]*?([\\d.]+)\\)`))?.[1]))])
+    if (seen.map((s) => s[0]).join() !== sketches(n).map((s) => s.number).join()) bad.push(`${n}: not each once in order (${seen.length})`)
+    if (sets.length !== Math.ceil(n / 6) || sets.some((p) => p.lay.length > 1)) bad.push(`${n}: ${sets.length} pages`)
+    if (pages.some((p) => p.type === 'media')) bad.push(`${n}: some twice`)
+    if (seen.some(([, x, y, w, h]) => w < 16 || h < 12 || x + w > 58.01 || y + h > (format === 'wide' ? 28 : 34) + 0.01)) bad.push(`${n}: small or over the edge ${JSON.stringify(seen[0])}`)
+  }
+  check(`6 to a page: ${lattice}, ${format}: every sketch once, in order, large, in the page`, !bad.length, bad.join('; '))
+}
 done()

@@ -92,6 +92,10 @@ html.room-locked { overflow: hidden; }
 .fr .pz-quote .by { position: absolute; left: 0; bottom: 0; }
 .fr .links { list-style: none; padding: 0; margin: 0; }
 .fr .links a { color: var(--color-navy); }
+.fr .t .use { font-weight: 600; margin: 0; }
+.fr .links + :is(.use, .links) { margin-top: var(--u); }
+.fr .pz:has(> .bname) { overflow: visible; } /* the heading stands above its piece */
+.fr .bname { position: absolute; left: 0; top: calc(var(--u) * -1.5); letter-spacing: 0; }
 .fr .rform { display: grid; gap: calc(var(--u) * .5); margin-top: var(--u); }
 .fr .rform :is(input, textarea) { border: 1px solid var(--color-ink); border-radius: 0; font: 400 var(--S) / var(--u) var(--font-body); padding: calc(var(--u) * .3); height: calc(var(--u) * 2); }
 .fr .rform textarea { height: calc(var(--u) * 4); resize: none; }
@@ -176,6 +180,8 @@ html.room-locked { overflow: hidden; }
 .ph .yn .ok { background: #fff; color: var(--color-navy); border-bottom-color: var(--color-navy); }
 .ph .links { list-style: none; padding: 0; display: grid; gap: calc(var(--u) * .5); }
 .ph .links a { color: var(--color-navy); }
+.ph .use { font-weight: 600; margin: 0 0 calc(var(--u) * .5); }
+.ph .links + :is(.use, .links) { margin-top: var(--u); }
 .ph .rform { display: grid; gap: var(--u); margin-top: var(--u); }
 .ph .rform :is(input, textarea) { border: 1px solid var(--color-ink); border-radius: 0; font: 400 16px / 1.4 var(--font-body); padding: 8px; min-height: 44px; }
 .ph .rform .ok { justify-self: start; }

@@ -169,6 +169,16 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
           )}
         </div>
       ))}
+      {/* the room's payment, beside the signatures: one for the room, whoever pays */}
+      {full.payment?.link && (
+        <div data-pay-row style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontFamily: FONT.body, fontSize: 15}}>
+          <span>{full.payment.paidAt ? COPY.contract.paid.replace('{date}', new Date(full.payment.paidAt).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'})) : COPY.contract.notPaid}</span>
+          <RButton style={{minHeight: 44}}
+            onClick={async () => { try { await api(`/rooms/${id}/paid`, {method: 'POST', json: {paid: !full.payment?.paidAt}}); await reload() } catch (e) { onFail(e) } }}>
+            {full.payment.paidAt ? COPY.contract.undo : COPY.contract.markPaid}
+          </RButton>
+        </div>
+      )}
       <AddPerson onAdd={async (name, email) => {
         try {
           const r = await api<{link: string}>(`/rooms/${id}/people`, {method: 'POST', json: {name, email: email || undefined}})

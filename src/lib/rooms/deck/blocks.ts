@@ -31,7 +31,7 @@ export const WORDING: Record<BlockType, LabelKey[]> = {
   note: [],
   video: ['startHere'],
   set: ['tapToEnlarge'],
-  board: ['tapToEnlarge'],
+  board: ['boardTitle', 'tapToEnlarge'],
   quote: [],
   media: [],
   questions: ['questionsOne', 'questionsMany', 'yes', 'no', 'youSaidYes', 'youSaidNo', 'change'],
@@ -39,7 +39,7 @@ export const WORDING: Record<BlockType, LabelKey[]> = {
   agreed: ['agreed'],
   progress: ['whereWeAre', 'stepOf', 'done', 'now'],
   next: ['next'],
-  files: ['files', 'downloadAll'],
+  files: ['files', 'filesPrint', 'filesPdf', 'filesWeb', 'filesPhoto', 'filesFont', 'filesVideo', 'downloadAll'],
   ask: ['review', 'refer'],
   newpage: [],
 };

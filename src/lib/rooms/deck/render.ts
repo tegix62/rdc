@@ -16,6 +16,7 @@ import {compose, coverWords, decisionItems, noteParts, tilesFor, wordParts} from
 import {labelsFor, wordsOnCover, type BlockType} from './blocks.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
 import {BROWSE_PAGE} from './browse.ts';
+import {filesByUse} from './fileUse.ts';
 import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
 
 export type Ctx = {
@@ -112,9 +113,9 @@ function progressRows(u: DeckUpdate, ctx: Ctx) {
 }
 function filesHtml(ctx: Ctx, hc: string) {
   const fs = ctx.room.files;
-  return `<h3 class="${hc}">${L(ctx, 'files')}</h3><ul class="links">${fs.map((f) => `<li><a href="${esc(f.src)}" download>${esc(f.caption || String(f.number))}</a></li>`).join('')}${
-    fs.length > 1 ? `<li><a href="${esc(ctx.base)}/files.zip" download><b>${L(ctx, 'downloadAll')}</b></a></li>` : ''
-  }</ul>`;
+  return `<h3 class="${hc}">${L(ctx, 'files')}</h3>${filesByUse(fs).map((g) => `${g.use ? `<p class="use">${L(ctx, g.use)}</p>` : ''}<ul class="links">${g.files.map((f) => `<li><a href="${esc(f.src)}" download>${esc(f.caption || String(f.number))}</a></li>`).join('')}</ul>`).join('')}${
+    fs.length > 1 ? `<ul class="links all"><li><a href="${esc(ctx.base)}/files.zip" download><b>${L(ctx, 'downloadAll')}</b></a></li></ul>` : ''
+  }`;
 }
 function askHtml(ctx: Ctx) {
   const f = ctx.forms ?? {referral: 'closed', feedback: 'closed'};
@@ -146,19 +147,27 @@ export function renderTimeline(ctx: Ctx): string {
 export function renderLinks(ctx: Ctx): string {
   const pay = webHref(ctx.room.links?.pay), contract = webHref(ctx.room.links?.contract);
   const signed = ctx.room.links?.contractSigned ?? null;
-  if (!pay && !contract && !signed) return '';
+  const paid = ctx.room.links?.paid ?? null;
+  if (!pay && !contract && !signed && !paid) return '';
   const a = (href: string, k: LabelKey) => `<li><a href="${esc(href)}" target="_blank" rel="noopener">${L(ctx, k)}</a></li>`;
   // Chris marked it signed: say so, with the day, and stop offering the link. Otherwise the link, worded as the next step.
   const contractLi = signed
     ? `<li data-contract="signed">${L(ctx, 'contractSigned', {date: signed})}</li>`
     : contract ? `<li data-contract="waiting"><a href="${esc(contract)}" target="_blank" rel="noopener">${L(ctx, 'contractSign')}</a> <span>${L(ctx, 'contractWaiting')}</span></li>` : '';
-  return `<ul class="links">${contractLi}${pay ? a(pay, 'pay') : ''}</ul>`;
+  return `<ul class="links">${contractLi}${paid ? `<li data-paid>${L(ctx, 'paid', {date: paid})}</li>` : pay ? a(pay, 'pay') : ''}</ul>`;
 }
 /** The contract, in the top line for as long as it waits to be signed. One thing at a time: it goes before a question, which is on the page and in the Menu too. */
 function signHtml(ctx: Ctx): string {
   const href = ctx.room.links?.contractSigned ? null : webHref(ctx.room.links?.contract);
   return href ? `<a class="wait" href="${esc(href)}" target="_blank" rel="noopener">${L(ctx, 'contractSign')}</a>` : '';
 }
+/** Pay, in the top line once this person's contract is signed and until Chris marks it paid. A question goes before it. */
+function payHtml(ctx: Ctx): string {
+  const l = ctx.room.links, href = l?.contractSigned && !l.paid ? webHref(l.pay) : null;
+  return href ? `<a class="wait" href="${esc(href)}" target="_blank" rel="noopener">${L(ctx, 'pay')}</a>` : '';
+}
+/** The one thing waiting for the client, for the top line: the contract, then a question, then Pay. */
+const dueHtml = (ctx: Ctx) => signHtml(ctx) || waitingHtml(ctx) || payHtml(ctx);
 /** A message to Chris, from the Menu: the one place to ask or say something about the whole room. */
 function messageHtml(ctx: Ctx): string {
   if (!ctx.canWrite || ctx.room.status === 'closed') return '';
@@ -217,7 +226,7 @@ function strip(p: Page, ctx: Ctx, u: DeckUpdate | null, ofPages: [number, number
   h += ctx.menu
     ? `<span class="s" ${at(3)}><button data-sheet>${page}</button> <button data-menu>${L(ctx, 'menu')}</button></span>`
     : `<button class="s" data-sheet ${at(3)}>${page}</button>`;
-  h += `<span class="s" ${at(4)}>${(ctx.menu && signHtml(ctx)) || waitingHtml(ctx)}</span>`;
+  h += `<span class="s" ${at(4)}>${ctx.menu ? dueHtml(ctx) : waitingHtml(ctx)}</span>`;
   return h + '</div>';
 }
 
@@ -239,8 +248,11 @@ function setHtml(l: Placed, p: Page, ctx: Ctx) {
   if (!ts.length) return '';
   const ox = bodyX(R) - R.x;
   let h = '';
+  // an update's own mood board says what it is, in the space over it (Times says it in its margin)
+  const ownBoard = ts[0].source === 'board' && !!ctx.updates.find((x) => x.number === p.update)?.board?.length;
+  if (!R.rail && l.from === 0 && ownBoard) h += `<h2 class="s bname">${L(ctx, 'boardTitle')}</h2>`;
   if (R.rail)
-    h += `<div class="s rail" style="${box(0, 0, 4)}"><span>${L(ctx, ts[0].source === 'board' ? 'moodboard' : 'sketch')}</span><span>${esc(ts[0].label)}–${esc(ts[ts.length - 1].label)}</span><span class="dim">/ ${p.tiles.length}</span></div>`;
+    h += `<div class="s rail" style="${box(0, 0, 4)}"><span>${L(ctx, ownBoard ? 'boardTitle' : ts[0].source === 'board' ? 'moodboard' : 'sketch')}</span><span>${esc(ts[0].label)}–${esc(ts[ts.length - 1].label)}</span><span class="dim">/ ${p.tiles.length}</span></div>`;
   if (f.mode === 'gather') {
     for (const q of f.spots!) h += tileHtml(ts[q.i], ctx, 'pc', box(ox + q.x, q.y, q.w, q.h));
     return h;
@@ -368,7 +380,7 @@ export function renderPages(pages: Page[], ctx: Ctx, opts: {inert?: boolean} = {
 const rangeLabel = (ch: Tile[]) => `<p class="pl pr">${esc(ch[0].label)}–${esc(ch[ch.length - 1].label)}</p>`;
 
 function phoneSet(u: DeckUpdate, tiles: Tile[], variant: number, ctx: Ctx) {
-  const head = `<p class="pl">${esc(tiles[0].label)}–${esc(tiles[tiles.length - 1].label)}<br><span class="dim">${L(ctx, 'tapToEnlarge')}</span></p>`;
+  const head = `${tiles[0].source === 'board' && u.board?.length ? `<h3 class="ph2">${L(ctx, 'boardTitle')}</h3>` : ''}<p class="pl">${esc(tiles[0].label)}–${esc(tiles[tiles.length - 1].label)}<br><span class="dim">${L(ctx, 'tapToEnlarge')}</span></p>`;
   if (variant === 1) {
     const W = 28;
     return `<div class="c6">${head}${chunk15(tiles)
@@ -481,7 +493,7 @@ export function renderPhone(ctx: Ctx): string {
   const newest = ctx.updates[ctx.updates.length - 1];
   const s = newest?.settings ?? DEFAULT_DECK;
   const step = newest ? `${L(ctx, 'stepOf', {n: phaseIndex(ctx, newest.phase) + 1, total: ctx.room.phases.length})}: ${esc(newest.phase)}` : '';
-  const bar = `<div class="pbar"><span>${esc(ctx.room.company)}<br><span class="dim">${step}</span></span><span class="pbar-r">${signHtml(ctx) || waitingHtml(ctx)}<button class="menu" data-menu>${L(ctx, 'menu')}</button></span></div>`;
+  const bar = `<div class="pbar"><span>${esc(ctx.room.company)}<br><span class="dim">${step}</span></span><span class="pbar-r">${dueHtml(ctx)}<button class="menu" data-menu>${L(ctx, 'menu')}</button></span></div>`;
   const ups = [...ctx.updates].reverse().map((u, i) => phoneUpdate(u, ctx, i === 0));
   return `<div class="ph${typeCls(s)}">${bar}${ups.join('')}</div>`;
 }
@@ -508,7 +520,7 @@ export function renderPicksBar(ctx: Ctx, u: DeckUpdate | undefined, ui: {sent: b
 export function renderViewer(tiles: Tile[], at: number, ctx: Ctx, phone: boolean): string {
   const t = tiles[at];
   if (!t) return '';
-  const word = L(ctx, t.source === 'board' ? 'moodboard' : 'sketch');
+  const word = L(ctx, t.source === 'board' ? 'boardTitle' : 'sketch');
   const picked = t.source === 'item' && ctx.picks.has(t.number);
   const canPick = t.source === 'item' && ctx.canWrite && ctx.room.status !== 'closed';
   return `<div class="room-viewer${phone ? ' on-phone' : ''}" role="dialog" aria-modal="true" aria-label="${word} ${esc(t.label)}"><div class="vbar"><b class="vn">${esc(t.label)}</b><span class="dim">${word} ${esc(t.label)} · ${at + 1} / ${tiles.length}${picked ? ` · ${L(ctx, 'youPickedThis')}` : ''}</span><button class="btn" data-close>${L(ctx, 'close')}</button></div><div class="vstage" data-close-stage>${

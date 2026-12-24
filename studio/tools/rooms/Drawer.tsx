@@ -22,7 +22,7 @@ import {COPY} from './ui/copy'
 type Person = {id: number; name: string; email: string | null; revoked: number; first_opened_at: string | null; contract_url?: string | null; contract_signed_at?: string | null}
 type Phase = {id: number; name: string; status: string; plan_from_week?: number | null; plan_to_week?: number | null; plan_note?: string | null}
 type Note = {id: number; kind: string; source: string; body: string; created_at: string; is_question?: number; supersededBy?: number | null; author_person_id?: number | null}
-export type RoomFull = {room: Record<string, any> & {id: number; slug: string; company: string; status: string}; people: Person[]; phases: Phase[]; notes: Note[]; picks?: {personId: number; name: string; number: number; sent: boolean}[]}
+export type RoomFull = {room: Record<string, any> & {id: number; slug: string; company: string; status: string}; people: Person[]; phases: Phase[]; notes: Note[]; picks?: {personId: number; name: string; number: number; sent: boolean}[]; payment?: {link: boolean; paidAt: string | null}}
 
 const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '')
 const SOURCES = [['text', 'Text'], ['email', 'Email'], ['call', 'Call or in person']] as const

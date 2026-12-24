@@ -208,14 +208,14 @@ const hasPoster = Boolean(posterUrl);
     <video
       class="video__el"
       poster={posterUrl ?? undefined}
-      autoplay={autoplay || undefined}
+      data-autoplay={autoplay || undefined}
       loop={autoplay || undefined}
       muted={autoplay || forceMuted || undefined}
       data-force-muted={forceMuted || undefined}
       playsinline={autoplay || undefined}
       controls={!autoplay || undefined}
       controlslist="nodownload"
-      preload={autoplay || !hasPoster ? 'auto' : 'none'}
+      preload={autoplay || !hasPoster ? 'metadata' : 'none'}
       aria-label={title}
     >
       {directUrl && <source src={directUrl} type={directType!} />}
@@ -389,27 +389,24 @@ const hasPoster = Boolean(posterUrl);
     things should not be handed a looping video that started on its own. The
     poster stays, and the pause button becomes the way to start it.
   */
-  // Force the browser to decode a first frame for posterless videos.
-  // Chrome ignores preload="auto" when there are several videos on one
-  // page; setting currentTime makes it seek and decode regardless.
-  for (const v of document.querySelectorAll<HTMLVideoElement>('video[preload="auto"]:not([autoplay])')) {
-    if (v.readyState < 2) {
-      v.addEventListener('loadeddata', () => { v.currentTime = 0.001; }, { once: true });
-      v.load();
-    }
+  /*
+    A clip with no poster shows its own first frame. Only its shape and that
+    frame are fetched (preload="metadata"): asking for the whole file here
+    made Two Point Oh download 49 MB of video before anyone scrolled. Setting
+    currentTime makes the browser fetch and draw the frame.
+  */
+  for (const v of document.querySelectorAll<HTMLVideoElement>('video[preload="metadata"]:not([poster])')) {
+    const first = () => { if (v.paused && !v.currentTime) v.currentTime = 0.001; };
+    if (v.readyState >= 1) first();
+    else v.addEventListener('loadedmetadata', first, { once: true });
   }
 
   /*
-    Autoplay follows the viewport instead of trusting the attribute.
-
-    Two reasons. Reliability: Chrome defers the autoplay attribute when
-    several videos compete on one page, so a clip can sit frozen even though
-    it is allowed to play - calling play() whenever it enters view covers
-    every such deferral, not just the one a fixed timer happens to catch.
-    And economy: a looping clip nobody can see is pure bandwidth, so leaving
-    the viewport pauses it and coming back resumes it - the observer fires
-    with the current state on observe(), so clips already on screen start
-    immediately.
+    Autoplay follows the viewport. The clips carry data-autoplay, not the
+    autoplay attribute, which would download every one of them at once: a
+    clip starts loading a screen before it is reached, plays when it comes
+    into view and pauses when it leaves. The observers fire with the current
+    state on observe(), so clips already on screen start immediately.
 
     A clip the visitor stopped with the pause button stays stopped
     (data-user-paused, set by the handler above).
@@ -426,7 +423,14 @@ const hasPoster = Boolean(posterUrl);
         }
       }
     }, { threshold: 0.25 });
-    for (const v of document.querySelectorAll('video[autoplay]')) inView.observe(v);
+    const near = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        (target as HTMLVideoElement).preload = 'auto';
+        near.unobserve(target);
+      }
+    }, { rootMargin: '100% 0px' });
+    for (const v of document.querySelectorAll('video[data-autoplay]')) { inView.observe(v); near.observe(v); }
 
     /*
       Last-resort unlock for profiles that refuse even muted scripted play.
@@ -447,7 +451,7 @@ const hasPoster = Boolean(posterUrl);
       would press Play and see the clip stop.
     */
     const unlock = (e: Event) => {
-      for (const v of document.querySelectorAll<HTMLVideoElement>('video[autoplay]')) {
+      for (const v of document.querySelectorAll<HTMLVideoElement>('video[data-autoplay]')) {
         if (e.target instanceof Node && v.parentElement?.contains(e.target)) continue;
         const r = v.getBoundingClientRect();
         const visible = r.bottom > 0 && r.top < innerHeight;
@@ -460,10 +464,8 @@ const hasPoster = Boolean(posterUrl);
   }
 
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    for (const v of document.querySelectorAll('video[autoplay]')) {
+    for (const v of document.querySelectorAll('video[data-autoplay]')) {
       if (v instanceof HTMLVideoElement) {
-        v.autoplay = false;
-        v.pause();
         const btn = v.parentElement?.querySelector('[data-video-pause]');
         btn?.setAttribute('aria-pressed', 'true');
         const label = btn?.querySelector('.video__pause-label');

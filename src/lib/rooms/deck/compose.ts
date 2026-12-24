@@ -9,11 +9,11 @@
 */
 import type {DeckSettings, HandPage, Layout} from '../deckData.ts';
 import {BROWSE_PAGE} from './browse.ts';
-import {FIELD, FORMAT, setFormat, stretchY, type FormatName, LATTICES, rect, bodyW, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
+import {M, FIELD, FORMAT, setFormat, stretchY, type FormatName, LATTICES, rect, bodyW, bodyX, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
 import {gatherFit, gatherLeadFit} from './gatherSet.ts';
 
 /** How a set is laid out: gatherL and gatherR are the gather with its first sketch large on that side (Fit.mode stays 'gather'). */
-type SetMode = 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse';
+type SetMode = 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse' | 'large';
 const isGather = (m: SetMode) => m === 'gather' || m === 'gatherL' || m === 'gatherR';
 const gatherOf = (m: SetMode, t: Tile[], w: number, h: number, strict: boolean) => (m === 'gatherL' ? gatherLeadFit(t, w, h, 0.8, 'left', strict) : m === 'gatherR' ? gatherLeadFit(t, w, h, 0.8, 'right', strict) : gatherFit(t, w, h, 0.8, strict));
 import {wordsOnCover, type BlockSpec} from './blocks.ts';
@@ -177,8 +177,29 @@ function browseFit(R: Region, left: number): Fit | null {
   return {k: 1, tw: 8, th, gap, cols, per: 6, cap: BROWSE_PAGE, take: Math.min(left, BROWSE_PAGE), mode: 'grid', browse: true};
 }
 
-function setFit(R: Region, left: number, mode: SetMode, lattice: LatticeName, rest: Tile[] = [], strict = true): Fit | null {
+/**
+  6 to a page (Chris, 2026-12-24): every sketch large enough to judge by scrolling alone. Three across and two down; a set
+  of up to four gets fewer, larger ones. The whole set decides, so the last page keeps the size of the pages before it.
+*/
+const LARGE_PAGE = 6;
+function largeFit(R: Region, left: number, total: number): Fit {
+  const gap = 2, W = bodyW(R), x0 = bodyX(R) - M;
+  const want = Math.min(total, LARGE_PAGE);
+  let best = {per: 3, rows: 2, size: -1};
+  for (const rows of [1, 2]) for (const per of [1, 2, 3]) {
+    if (per * rows < want) continue;
+    // how large a 4:3 sketch gets in such a box
+    const size = Math.min((W - gap * (per - 1)) / per, (((R.h - gap * (rows - 1)) / rows) * 4) / 3);
+    if (size > best.size) best = {per, rows, size};
+  }
+  const tw = (W - gap * (best.per - 1)) / best.per, th = (R.h - gap * (best.rows - 1)) / best.rows;
+  const cap = best.per * best.rows;
+  return {k: 1, tw, th, gap, cols: Array.from({length: best.per}, (_, i) => ({s: x0 + i * (tw + gap), w: tw})), per: best.per, cap, take: Math.min(left, cap), mode: 'grid'};
+}
+
+function setFit(R: Region, left: number, mode: SetMode, lattice: LatticeName, rest: Tile[] = [], strict = true, total = left): Fit | null {
   if (mode === 'browse') return browseFit(R, left);
+  if (mode === 'large') return R.w < 58 || R.h < 28 ? null : largeFit(R, left, total);
   if (R.w < 8) return null;
   if (isGather(mode)) {
     // the dealer tries the same region sizes many times over: one answer per size and place in the set
@@ -309,6 +330,7 @@ const halfUp = (v: number) => Math.ceil(v * 2) / 2;
 /** A sketch set in a hand box: whatever mode is chosen, as many as fit; take 0 when the box is too small for one. */
 function handSetFit(R: Region, tiles: Tile[], mode: SetMode, lattice: LatticeName): Fit {
   const left = tiles.length;
+  if (mode === 'large') return largeFit(R, left, left);
   if (mode === 'browse') mode = 'grid'; // a hand box is not a full page of 24: it shows as many as fit, as a grid
   if (isGather(mode)) {
     const g = gatherOf(mode, tiles, bodyW(R), R.h, false);
@@ -344,6 +366,11 @@ export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, l
 
 function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout: Layout | null, opts: {last?: boolean} = {}): Page[] {
   const last = opts.last ?? true;
+  // 6 to a page is for sketches: a mood board keeps its scatter
+  if (settings.inside === 'large' && u.setSource === 'board') settings = {...settings, inside: 'dealt'};
+  const large = settings.inside === 'large';
+  // every sketch is already large, so none is shown twice
+  if (large && settings.media) settings = {...settings, media: 0};
   gcache = new Map();
   const lat = settings.lattice;
   const ng = LATTICES[lat].groups.length;
@@ -410,7 +437,7 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
     if (u.loom) add('video');
     if (!cover.words && parts.length) packParas(parts, headH(u.phase, full.w), 'words');
     setOrd = ord;
-    const browseSet = settings.inside === 'browse' && tiles.length > 0;
+    const browseSet = (settings.inside === 'browse' || large) && tiles.length > 0;
     if (browseSet) grp++; // the set is its own pages, between the video and the quote
     setGrp = grp;
     if (tiles.length) add('set');
@@ -435,7 +462,7 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
       // what a hand page took leaves the flow: a whole block, or the paragraphs and sketches it holds
       const tk = hand?.taken.get(b.id);
       if (tk && (HAND_WHOLE.has(b.type) || freeRuns(counts(b), tk).length === 0)) continue;
-      const alone = b.own || (b.type === 'set' && settings.inside === 'browse');
+      const alone = b.own || (b.type === 'set' && (settings.inside === 'browse' || large));
       if (alone) grp++;
       const before = kinds.length;
       switch (b.type) {
@@ -532,7 +559,7 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
             const R = regions[pm[i]];
             const it = items[i];
             if (it === 'set') {
-              const f = setFit(R, left, mode, lat, dealtTiles.slice(from));
+              const f = setFit(R, left, mode, lat, dealtTiles.slice(from), true, dealtTiles.length);
               if (!f) ok = false;
               else lay.push({kind: 'set', R, fit: f, from});
             } else {
@@ -555,7 +582,7 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
       const R = rect(lat, 0, ng - 1, 0, 2);
       const head = pending[0];
       if (left > 0 && (!head || head.ord > setOrd)) {
-        placed = [{kind: 'set', R, fit: setFit(R, left, mode, lat, dealtTiles.slice(from)) || (isGather(mode) ? setFit(R, left, mode, lat, dealtTiles.slice(from), false) : null) || setFit(R, left, 'cluster', lat) || {cap: left, take: left, mode: 'cluster'}, from}];
+        placed = [{kind: 'set', R, fit: setFit(R, left, mode, lat, dealtTiles.slice(from), true, dealtTiles.length) || (isGather(mode) ? setFit(R, left, mode, lat, dealtTiles.slice(from), false) : null) || setFit(R, left, 'cluster', lat) || {cap: left, take: left, mode: 'cluster'}, from}];
       } else {
         const f = need(head, R, c) || {h: R.h, w: R.w};
         placed = [{kind: head.kind, R, fit: f, ...(head.para ? {para: head.para} : {}), ...(head.block ? {block: head.block} : {}), ...(head.groups ? {groups: head.groups} : {})}];
@@ -668,7 +695,7 @@ function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeNam
       let at = from + take;
       while (at < to) {
         const rest = tiles.slice(at, to);
-        const g = setFit(full, rest.length, mode, lat, rest, false) || setFit(full, rest.length, 'cluster', lat) || {cap: rest.length, take: rest.length, mode: 'cluster' as const};
+        const g = setFit(full, rest.length, mode, lat, rest, false, to - from) || setFit(full, rest.length, 'cluster', lat) || {cap: rest.length, take: rest.length, mode: 'cluster' as const};
         const t = Math.max(1, Math.min(g.take ?? rest.length, rest.length));
         spill.push([{kind: 'set', R: full, fit: {...g, take: t}, from: at}]);
         at += t;

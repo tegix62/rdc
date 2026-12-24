@@ -8,7 +8,7 @@ import {useNarrow} from './narrow'
 import {useRetry} from './retry'
 import {RoomHeader} from './RoomHeader'
 import {ToolBar} from '../ToolBar'
-import {useCallback, useEffect, useState} from 'react'
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {Box, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {Composer, type Env} from './Composer'
@@ -47,6 +47,11 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
   // on a phone the room's menu opens as screens that replace the room, never as an overlay
   const [screen, setScreen] = useState<'room' | 'manage' | 'said' | 'people' | 'settings'>('room')
   const [manageOpen, setManageOpen] = useState(false)
+  // Manage opens at the top of the room: half way down, the room goes up to show it, and closing it gives the place back
+  const scroller = useRef<HTMLDivElement>(null)
+  const place = useRef(0)
+  const toggleManage = () => { if (!manageOpen) place.current = scroller.current?.scrollTop ?? 0; setManageOpen(!manageOpen) }
+  useLayoutEffect(() => { if (!narrow && scroller.current) scroller.current.scrollTop = manageOpen ? 0 : place.current }, [manageOpen]) // eslint-disable-line react-hooks/exhaustive-deps
   // a wide window has no phone screens: back to the room, so rotating back does not bring a screen back by itself
   useEffect(() => { if (!narrow) setScreen('room') }, [narrow])
 
@@ -164,6 +169,16 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
           )}
         </div>
       ))}
+      {/* the room's payment, beside the signatures: one for the room, whoever pays */}
+      {full.payment?.link && (
+        <div data-pay-row style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontFamily: FONT.body, fontSize: 15}}>
+          <span>{full.payment.paidAt ? COPY.contract.paid.replace('{date}', new Date(full.payment.paidAt).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'})) : COPY.contract.notPaid}</span>
+          <RButton style={{minHeight: 44}}
+            onClick={async () => { try { await api(`/rooms/${id}/paid`, {method: 'POST', json: {paid: !full.payment?.paidAt}}); await reload() } catch (e) { onFail(e) } }}>
+            {full.payment.paidAt ? COPY.contract.undo : COPY.contract.markPaid}
+          </RButton>
+        </div>
+      )}
       <AddPerson onAdd={async (name, email) => {
         try {
           const r = await api<{link: string}>(`/rooms/${id}/people`, {method: 'POST', json: {name, email: email || undefined}})
@@ -206,14 +221,14 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
   const header = <RoomHeader company={room.company} address={`${SITE.replace('https://', '')}/for/${room.slug}`} status={room.status} copied={copied} manageOpen={!narrow && manageOpen} onBack={() => { blurActive(); onBack() }} listOpen={listOpen}
     updates={sorted.map((u) => ({id: u.id, number: u.number, label: `Update ${u.number}, ${u.status === 'draft' ? 'draft' : u.date_label ?? 'sent'}`}))} selected={selected}
     copyLink={narrow ? <IconButton icon="link" label={COPY.room.copyLink} onPress={copyHeader} data-copy-link="" /> : <CopyLink people={full.people.filter((p) => !p.revoked)} onCopy={copyFor} onNone={() => setFirstPerson(true)} />}
-    onSelect={(u) => { blurActive(); setSelected(u) }} onNewUpdate={() => { blurActive(); newUpdate() }} onOpenAsClient={openAsClient} onManage={() => { blurActive(); if (narrow) setScreen('manage'); else setManageOpen(!manageOpen) }} />
+    onSelect={(u) => { blurActive(); setSelected(u) }} onNewUpdate={() => { blurActive(); newUpdate() }} onOpenAsClient={openAsClient} onManage={() => { blurActive(); if (narrow) setScreen('manage'); else toggleManage() }} />
 
   return (
     /* on a computer the bar stays and the room scrolls under it; on a phone the whole page scrolls */
     <Flex direction="column" style={narrow ? {minHeight: '100%'} : {height: '100%', minHeight: 0}}>
       {header}
       {whoDialog}
-      <Flex direction="column" data-room-scroll style={narrow ? {flex: '1 0 auto'} : {flex: '1 1 0', minHeight: 0, overflow: 'auto'}}>
+      <Flex ref={scroller} direction="column" data-room-scroll style={narrow ? {flex: '1 0 auto'} : {flex: '1 1 0', minHeight: 0, overflow: 'auto'}}>
       {!narrow && <Drawer env={env} full={full} updateId={selected} reload={reload} onChanged={onChanged} people={people} open={manageOpen} />}
 
       {/* on a phone the composer fills what is left of the screen, so its bottom bar sits at the foot of the screen even when the form is short */}

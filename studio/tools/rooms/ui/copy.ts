@@ -105,6 +105,8 @@ export const COPY = {
     gridRoom: 'Grid: room',
     setsDealt: 'Sets: dealt',
     setsBrowse: 'Sets: browse',
+    setsLarge: 'Sets: 6 to a page',
+    browseHintLarge: '{n} sketches, 6 to a page, make {p} pages. Sets: browse shows them 24 to a page',
     browseHint: '{n} sketches are hard to see on one page. Sets: browse shows them 24 to a page',
     useBrowse: 'Use Browse',
     setsGrid: 'Sets: grid',
@@ -224,6 +226,9 @@ export const COPY = {
     signed: 'Signed {date}',
     markSigned: 'Mark signed',
     undo: 'Undo',
+    notPaid: 'Waiting for payment',
+    paid: 'Paid {date}',
+    markPaid: 'Mark paid',
   },
   newRoom: {
     title: 'New room',

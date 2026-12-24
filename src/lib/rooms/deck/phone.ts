@@ -44,7 +44,7 @@ function dealtOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layou
   // Always full width, caption beneath (beside it the caption was a ~100px column); the draw is still taken so later choices keep their values.
   if (u.loom) { r(); out.push({kind: 'video', variant: 0}); }
   if (tiles.length) {
-    const mode = settings.inside !== 'dealt' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
+    const mode = settings.inside !== 'dealt' && settings.inside !== 'large' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
     out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : mode === 'gatherL' || mode === 'gatherR' ? 3 : mode === 'browse' ? 4 : 0});
   }
   if (u.quote) out.push({kind: 'quote', variant: 0});
@@ -88,7 +88,7 @@ function listed(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, last: boo
         break;
       case 'set':
         if (ntiles) {
-          const mode = settings.inside !== 'dealt' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
+          const mode = settings.inside !== 'dealt' && settings.inside !== 'large' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
           out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : mode === 'gatherL' || mode === 'gatherR' ? 3 : mode === 'browse' ? 4 : 0});
         }
         break;

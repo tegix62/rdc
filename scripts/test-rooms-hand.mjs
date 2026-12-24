@@ -40,6 +40,8 @@ const id = (t) => ORDER.find((b) => b.type === t).id
 
 const para = (i) => `Paragraph ${i}. ` + 'This is a longer sentence that takes up some room on the page so the text needs real space. '.repeat(3)
 const draft = await call(`/rooms/${hm.id}/updates`, 'POST', {phaseId: p2.id, dateLabel: 'Dec 21'})
+// dealt: this checks pages where sketches share with words and questions (a new update has sketches on pages of their own)
+await call(`/updates/${draft.id}`, 'PATCH', {settings_json: '{"inside":"dealt"}'})
 const sketches = full.items.filter((i) => i.kind === 'sketch' && i.phase_id === p2.id).slice(0, 8)
 for (const it of sketches) await call(`/items/${it.id}/update`, 'POST', {updateId: draft.id})
 await call(`/updates/${draft.id}`, 'PATCH', {words: Array.from({length: 3}, (_, i) => para(i + 1)).join('\n\n'), next: 'Tell me your three by Friday.'})

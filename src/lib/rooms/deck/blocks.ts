@@ -31,7 +31,7 @@ export const WORDING: Record<BlockType, LabelKey[]> = {
   note: [],
   video: ['startHere'],
   set: ['tapToEnlarge'],
-  board: ['tapToEnlarge'],
+  board: ['boardTitle', 'tapToEnlarge'],
   quote: [],
   media: [],
   questions: ['questionsOne', 'questionsMany', 'yes', 'no', 'youSaidYes', 'youSaidNo', 'change'],

@@ -58,6 +58,8 @@ export const DEFAULT_LABELS = Object.freeze({
   // with these, no English is written into the drawing code.
   sketch: 'Sketch',
   moodboard: 'Moodboard',
+  // the heading over a mood board, and its name in the large view (Chris, 2026-12-24: "just mood board")
+  boardTitle: 'Mood board',
   video: 'Video',
   pageOf: 'page {i} of {n}',
   files: 'Your files',
@@ -82,6 +84,7 @@ export const DEFAULT_LABELS = Object.freeze({
   contractWaiting: 'I’ll mark this signed when it reaches me',
   contractSigned: 'Signed {date}',
   pay: 'Pay',
+  paid: 'Paid {date}',
   youGet: 'You get',
   rounds: 'Rounds',
   sketchesVsFinals: 'Sketches vs. finals',
@@ -145,7 +148,7 @@ export function fillLabel(text: string, vars: Record<string, number | string>): 
 export type DeckSettings = {
   lattice: 'six' | 'rail' | 'gerstner' | 'room';
   type: 'display' | 'two' | 'one';
-  inside: 'dealt' | 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse';
+  inside: 'dealt' | 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse' | 'large';
   media: 0 | 1 | 2 | 3 | 4 | -3;
 };
 
@@ -154,7 +157,7 @@ export const DEFAULT_DECK: Readonly<DeckSettings> = Object.freeze({lattice: 'six
 const DECK_VALUES: {[K in keyof DeckSettings]: readonly DeckSettings[K][]} = {
   lattice: ['six', 'rail', 'gerstner', 'room'],
   type: ['display', 'two', 'one'],
-  inside: ['dealt', 'grid', 'cluster', 'gather', 'gatherL', 'gatherR', 'browse'],
+  inside: ['dealt', 'grid', 'cluster', 'gather', 'gatherL', 'gatherR', 'browse', 'large'],
   media: [0, 1, 2, 3, 4, -3],
 };
 const isDeckKey = (k: string): k is keyof DeckSettings => Object.prototype.hasOwnProperty.call(DECK_VALUES, k);

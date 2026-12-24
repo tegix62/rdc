@@ -251,4 +251,4 @@ CREATE TABLE IF NOT EXISTS room_settings (
   value TEXT
 );
 INSERT OR IGNORE INTO room_settings (key, value) VALUES
-  ('disclaimer', 'Internal deliverable. Property of Rumeau Design Co. For internal process review only; not a final deliverable.');
+  ('disclaimer', 'Work in progress. Property of Rumeau Design Co. For internal process review only; not a final deliverable.');

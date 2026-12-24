@@ -52,7 +52,7 @@ export type DeckRoom = {
   intro: string | null;
   scope: {deliverables: string | null; revisions: string | null; processLine: string | null} | null;
   timeline?: Timeline | null;
-  links?: {pay: string | null; contract: string | null; contractSigned?: string | null} | null;
+  links?: {pay: string | null; contract: string | null; contractSigned?: string | null; paid?: string | null} | null;
 };
 
 export type Region = {x: number; y: number; w: number; h: number; g0: number; g1: number; r0: number; r1: number; rail: boolean};

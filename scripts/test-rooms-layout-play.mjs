@@ -58,7 +58,7 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   await page.waitForTimeout(1000)
   check(`${name}: tapping Times saves it`, (await settingsOf(S)).lattice === 'rail', JSON.stringify(await settingsOf(S)))
   const sets = bar.getByRole('radiogroup', {name: 'Sets'})
-  check(`${name}: Sets are pictures too: dealt, grid, cluster, gather, two leads, browse`, (await sets.getByRole('radio').count()) === 7)
+  check(`${name}: Sets are pictures too: dealt, grid, cluster, gather, two leads, 6 to a page, browse`, (await sets.getByRole('radio').count()) === 8)
   await sets.getByRole('radio', {name: /cluster/i}).click()
   await page.waitForTimeout(1000)
   check(`${name}: tapping cluster saves it`, (await settingsOf(S)).inside === 'cluster')
@@ -91,6 +91,8 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
 {
   const S = await boot({width: 1440, height: 900}, false)
   const {page} = S
+  await page.getByRole('radio', {name: 'Sets: dealt'}).click() // 6 to a page has no page of larger ones
+  await page.waitForTimeout(1000)
   let found = false
   for (let i = 0; i < 8 && !found; i++) {
     found = (await page.locator('[data-media-controls]').count()) > 0
@@ -184,7 +186,11 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
     check('only the selected box blocks scrolling, and its name shows without hovering', css.sel === 'none' && css.other === 'auto' && css.nm === '1', JSON.stringify(css))
     const handOf = async () => { const r = (await S.call(`/rooms/${S.hm.id}/updates`)).find((u) => u.id === S.draft.id); const l = JSON.parse(r.layout_json || '{}'); return Object.values(l.hand || {})[0]?.boxes ?? [] }
     const before = JSON.stringify(await handOf())
-    await touch('pointerdown', 1); await touch('pointermove', 1, 40, 0); await touch('pointerup', 1, 40, 0)
+    // down, into the empty part of the page: the box beside it is in the way to the right, and boxes never move onto each other
+    const dx = 0, dy = 50
+    const below = await page.evaluate(() => { const d = document.querySelector('iframe').contentDocument; return d.querySelector('.hand-ov').getBoundingClientRect().bottom - d.querySelector('.hand-ov .hb[data-hbox="1"]').getBoundingClientRect().bottom })
+    check('there is room under the box to drag it into', below > 60, String(below))
+    await touch('pointerdown', 1); await touch('pointermove', 1, dx, dy); await touch('pointerup', 1, dx, dy)
     await page.waitForTimeout(1200)
     check('dragging the selected box moves it and saves the page', JSON.stringify(await handOf()) !== before)
   }

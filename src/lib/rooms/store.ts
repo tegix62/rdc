@@ -9,7 +9,7 @@
   Spec: docs/superpowers/specs/2026-12-03-client-rooms-design.md
 */
 import {derivedToken, hashToken, newToken} from './tokens.ts';
-import {validateDeck, validateLabels, validateLayout} from './deckData.ts';
+import {parseDeck, validateDeck, validateLabels, validateLayout} from './deckData.ts';
 import {defaultOrder, parseBlocks, cleanHand, validateBlocks, validateSetups, type BlockSpec, type Setup} from './deck/blocks.ts';
 import {layoutOf} from './deck/steer.ts';
 import {validateSuggestions} from './deck/suggestions.ts';
@@ -225,6 +225,24 @@ export async function setContractSigned(db: D1Like, personId: number, signed: bo
   if (r.meta?.changes) return;
   if (!(await db.prepare('SELECT id FROM room_people WHERE id = ?').bind(personId).first())) fail('no such person');
   fail('Add a contract link first.');
+}
+
+/*
+  Mark paid (Chris, 2026-12-24), beside Mark signed: his word, nothing is checked. Payment belongs to the room, not to a
+  person. Kept in room_settings, with the room's own link it was marked for: a new link is a new payment (the final one
+  after a deposit), so an old Paid does not carry over.
+*/
+export async function getPaid(db: D1Like, room: {id: number; pay_url?: string | null}): Promise<string | null> {
+  try {
+    const p = JSON.parse((await getSetting(db, `paid:${room.id}`)) || 'null') as {at: string; url: string | null} | null;
+    return p?.at && (p.url ?? null) === (room.pay_url || null) ? p.at : null;
+  } catch {
+    return null;
+  }
+}
+export async function setPaid(db: D1Like, room: {id: number; pay_url?: string | null}, paid: boolean, now: string): Promise<void> {
+  if (paid && !room.pay_url && !(await getSetting(db, 'pay_url'))) fail('Add a payment link first.');
+  await putSetting(db, `paid:${room.id}`, paid ? JSON.stringify({at: now, url: room.pay_url || null}) : '');
 }
 
 /** The unrevoked person of this room with this email (any case), never Chris's preview person. */
@@ -764,13 +782,20 @@ export async function createUpdate(db: D1Like, roomId: number, input: {phaseId?:
   }
   const phase = await db.prepare('SELECT id FROM room_phases WHERE id = ? AND room_id = ?').bind(input.phaseId, roomId).first();
   if (!phase) fail('phase is not in this room');
+  // New updates show sketches 6 to a page (Chris, 2026-12-24) unless this room, or its last update, has a way of its own.
+  // Written on the update, not made the default, so an update already sent never changes.
+  let settings = prev?.settings_json ?? '{}';
+  try {
+    const own = JSON.parse(settings) ?? {};
+    if (own.inside === undefined && parseDeck((await getRoom(db, roomId))?.deck_json).inside === 'dealt') settings = JSON.stringify({...own, inside: 'large'});
+  } catch { /* unreadable: carried over as it is */ }
   const [ins] = await db.batch([
     db
       .prepare(
         `INSERT INTO room_updates (room_id, phase_id, number, date_label, created_at, blocks_json, settings_json, board_json)
          VALUES (?, ?, (SELECT next_update_number FROM rooms WHERE id = ?), ?, ?, ?, ?, ?) RETURNING *`,
       )
-      .bind(roomId, input.phaseId, roomId, input.dateLabel?.trim() || null, now, blocksJson!, prev?.settings_json ?? '{}', prev?.board_json ?? '[]'),
+      .bind(roomId, input.phaseId, roomId, input.dateLabel?.trim() || null, now, blocksJson!, settings, prev?.board_json ?? '[]'),
     db.prepare('UPDATE rooms SET next_update_number = next_update_number + 1 WHERE id = ?').bind(roomId),
   ]);
   const made = ins.results![0] as Update;

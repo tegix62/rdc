@@ -125,10 +125,11 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       const sub = p[2];
       if (!sub) {
         if (m === 'GET') {
-          const [people, phases, items, notes, board, picks] = await Promise.all([
+          const [people, phases, items, notes, board, picks, paidAt, payDefault] = await Promise.all([
             S.listPeople(db, room.id), S.listPhases(db, room.id), S.listItems(db, room.id), S.listNotes(db, room.id), listBoard(db, room.id), S.listRoomPicks(db, room.id),
+            S.getPaid(db, room), S.getSetting(db, 'pay_url'),
           ]);
-          return json(200, {room, people: people.filter((x) => x.name !== S.PREVIEW_PERSON).map(({token_hash, ...x}) => x), phases, items: items.map(stripKeys), notes, board, picks});
+          return json(200, {room, people: people.filter((x) => x.name !== S.PREVIEW_PERSON).map(({token_hash, ...x}) => x), phases, items: items.map(stripKeys), notes, board, picks, payment: {link: !!(room.pay_url || payDefault), paidAt}});
         }
         if (m === 'PATCH') {
           await S.updateRoom(db, room.id, await body());
@@ -138,6 +139,14 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       if (sub === 'status' && m === 'POST') {
         await S.setRoomStatus(db, room.id, (await body()).status, now);
         return json(200, await S.getRoom(db, room.id));
+      }
+      if (sub === 'paid' && m === 'POST') {
+        try {
+          await S.setPaid(db, room, !!(await body()).paid, now);
+          return json(200, {ok: true});
+        } catch (e) {
+          return json(400, {error: e instanceof Error ? e.message : 'Could not change that.'});
+        }
       }
       if (sub === 'preview-link' && m === 'POST') {
         return json(200, {link: `${SITE}/for/${room.slug}?k=${await S.previewToken(db, room.id, now)}`});

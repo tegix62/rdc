@@ -4,6 +4,7 @@
 */
 import {LexoRank} from 'lexorank'
 import {addressFree} from '../../../src/lib/pageAddresses'
+import {CONTACT_PAGE} from '../../../src/lib/builder/fixedPage'
 import type {PageDoc} from './usePageDoc'
 
 export type NewType = 'caseStudy' | 'page' | 'blogPost'
@@ -31,6 +32,7 @@ export async function publishProblem(client: any, doc: any): Promise<Problem> {
     `{"other": count(*[_type == $type && slug.current == $slug && !(_id in [$id, $draft]) && !(_id in path("versions.**"))]), "live": *[_id == $id][0].slug.current}`,
     {type: doc._type, slug, id, draft: `drafts.${id}`},
   )
-  /* a page with a file of its own (About, Video) keeps the address it is published at */
-  return found?.other || (doc._type === 'page' && slug !== found?.live && !addressFree(slug)) ? 'address' : null
+  /* a page with a file of its own (About, Video) keeps the address it is published at; Contact's is kept for it before it is */
+  const own = id === CONTACT_PAGE._id && slug === 'contact'
+  return found?.other || (!own && doc._type === 'page' && slug !== found?.live && !addressFree(slug)) ? 'address' : null
 }

@@ -33,8 +33,8 @@ const client = {
   fetch: async (q, params) => {
     /* the pictures query is run for real, so a Sketch's picture is left out by the query itself */
     if (/sanity\\.imageAsset" && count/.test(q)) return clone(await (await evaluate(parse(q), {dataset: [...(window.__assets ?? []), ...Object.values(docs())]})).get())
-    /* Home: what it was drawn from, and the work its pieces show, are asked for for real too */
-    if (/"projects": |"own": pageType/.test(q)) return clone(await (await evaluate(parse(q), {dataset: Object.values(docs())})).get())
+    /* Home: what it was drawn from, and the work its pieces show, are asked for for real too; and Blog's posts */
+    if (/"projects": |"own": pageType|coalesce\\(thumbnailImage/.test(q)) return clone(await (await evaluate(parse(q), {dataset: Object.values(docs())})).get())
     if (/order\\(orderRank desc\\)/.test(q)) return Object.values(docs()).map((d) => d.orderRank).filter(Boolean).sort().pop() ?? null
     if (/"other": count/.test(q)) return {other: Object.values(docs()).filter((d) => d._type === params.type && d.slug?.current === params.slug && d._id !== params.id && d._id !== params.draft).length, live: docs()[params.id]?.slug?.current ?? null}
     if (/_id in \\[\\$d, \\$p\\]/.test(q)) return [docs()[params.d], docs()[params.p]].filter(Boolean).map(clone)

@@ -44,7 +44,7 @@ import {say} from './pages/saving'
 import {useUndoKeys} from './undo'
 import {useOwnPress} from './pages/useOwnPress'
 import {usePageDoc} from './pages/usePageDoc'
-import {isHome, isHomeBlock} from '../../src/lib/homeBlocks'
+import {isOwnBlock, rowsOnly} from '../../src/lib/homeBlocks'
 import {useNarrow} from './rooms/narrow'
 import {ALERT, COLOR, NAVY} from './look'
 
@@ -134,8 +134,8 @@ function PagesTool() {
     if (g) setGrid(g)
   }, [openId, savedLattice])
   const isPost = doc?._type === 'blogPost'
-  /* Home is rows, one under the next: its own pieces run across the page, so there is nothing to shuffle */
-  const home = isHome(doc)
+  /* Home and Blog are rows, one under the next: there is nothing to shuffle */
+  const home = rowsOnly(doc)
   const postCtl = useRef<PostCtl | null>(null)
   const [post, setPost] = useState<PostState>({hasContent: false, picked: 0})
   const [picks, setPicks] = useState<Pick[]>([])
@@ -238,10 +238,10 @@ function PagesTool() {
       return items[end === 'start' ? 0 : items.length - 1]
     },
     onSetRow: (rowKey, field, value) => apply(setRow(now.current, rowKey, field, value)),
-    onRemove: (rowKey, itemKey) => { if (!isHomeBlock(now.current.find((s: any) => s._key === rowKey)?._type)) apply(itemKey ? removeItem(now.current, rowKey, itemKey) : removeItem(now.current, rowKey)) },
+    onRemove: (rowKey, itemKey) => { if (!isOwnBlock(now.current.find((s: any) => s._key === rowKey)?._type)) apply(itemKey ? removeItem(now.current, rowKey, itemKey) : removeItem(now.current, rowKey)) },
     onRemovePicks: (list) => apply(list.reduce((all, p) => {
       const sec = all.find((s: any) => s._key === p.rowKey)
-      return !sec || isHomeBlock(sec._type) ? all : removeItem(all, p.rowKey, sec._type === 'mediaRowSection' ? p.itemKey : undefined)
+      return !sec || isOwnBlock(sec._type) ? all : removeItem(all, p.rowKey, sec._type === 'mediaRowSection' ? p.itemKey : undefined)
     }, now.current)),
     onType: (rowKey, itemKey, paraKey, text) => apply(setText(now.current, rowKey, itemKey, paraKey, text)),
     onWords: (rowKey, itemKey, body) => apply(setBody(now.current, rowKey, itemKey, body)),
@@ -269,8 +269,7 @@ function PagesTool() {
 
   /* the open page's name again opens its Page settings, the way in for a page with no heading */
   const open = (e: PageEntry) => {
-    if (e.form) (router as any).navigateIntent('edit', {id: e.id, type: e.type})
-    else if (e.id === openId) setSettings(true)
+    if (e.id === openId) setSettings(true)
     else router.navigate({docId: e.id})
   }
   /* a plus: a new page on the canvas with Page settings open; nothing is written until something is typed or added */
@@ -296,7 +295,7 @@ function PagesTool() {
         {line}
         <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0, overflowX: 'clip' /* the settings wait beside the page: unclipped they made the whole tool wider than the phone */}}>
           {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={false} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} onLaid={() => setView('computer')} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onTitle={() => setSettings(true)} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
-          {doc && !isPost && <PageCanvas top={top} color={color} free={free} key={`canvas-${doc._id.replace(/^drafts\./, '')}`} sections={sections} grid={grid} gridOn={gridOn && !home} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} onTitle={() => setSettings(true)} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}
+          {doc && !isPost && <PageCanvas top={top} color={color} free={free} key={`canvas-${doc._id.replace(/^drafts\./, '')}`} sections={sections} grid={grid} gridOn={gridOn && !home} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}
           {doc && view === 'computer' && <div style={{position: 'absolute', right: 8, bottom: isPost ? 72 : 8, zIndex: 50}}><IconButton icon={zoomIn ? 'zoomOut' : 'zoomIn'} label={zoomIn ? 'Zoom out' : 'Zoom in'} onPress={() => setZoomIn(!zoomIn)} data-zoom-in="" /></div>}
           {doc && <PageSettings key={`settings-${doc._id.replace(/^drafts\./, '')}`} phone doc={doc} published={published} bad={bad} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={() => (router as any).navigateIntent('edit', {id: openId, type: doc._type})} />}
         </div>
@@ -321,13 +320,13 @@ function PagesTool() {
   const id = doc?._id.replace(/^drafts\./, '')
   const toForm = (path?: string) => (router as any).navigateIntent('edit', {id: openId, type: doc?._type, ...(path ? {path} : {})})
   const editPost = (key: string, itemKey?: string) => toForm(itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`)
-  const both = {grid, gridOn: gridOn && !home, projectId: projectId as string, dataset: dataset as string, onTitle: () => setSettings(true)}
+  const both = {grid, gridOn: gridOn && !home, projectId: projectId as string, dataset: dataset as string}
   /* one of the two pages; side by side they know which of them is in hand */
   const canvas = (on: 'phone' | 'computer') => {
     const phone = on === 'phone' ? 'phone' as const : undefined
     const side = !beside ? undefined : hand === on ? 'hand' as const : 'other' as const
     return !doc ? null : isPost
-      ? <PostCanvas {...both} key={`${on}-${id}`} doc={doc} write={write} free={free} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} strip={phone ? null : strip} beside={side} ctlRef={phone ? phoneCtl : postCtl} onState={phone ? setPhonePost : setPost} onEdit={editPost} />
+      ? <PostCanvas {...both} onTitle={() => setSettings(true)} key={`${on}-${id}`} doc={doc} write={write} free={free} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} strip={phone ? null : strip} beside={side} ctlRef={phone ? phoneCtl : postCtl} onState={phone ? setPhonePost : setPost} onEdit={editPost} />
       : <PageCanvas {...both} top={top} color={color} free={free} key={`${on}-${id}`} sections={sections} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} beside={side} api={api} layout={layout} picks={picks} onPicks={setPicks} />
   }
   if (!openId) return <div data-pages-tool style={{isolation: 'isolate', display: 'flex', height: '100%', background: COLOR.white}}><PageList title="Pages" openId={null} onOpen={open} onNew={create} /></div>

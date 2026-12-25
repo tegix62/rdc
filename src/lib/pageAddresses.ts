@@ -9,7 +9,7 @@ export const TAKEN_ADDRESSES: ReadonlySet<string> = new Set([
   '404', 'about', 'blog', 'collage', 'contact', 'image-license-info', 'index', 'merchfolio', 'portfolio', 'privacy-policy',
   'robots.txt', 'room-shell', 'rss.xml', 'sitemap.xml', 'style-guide', 'video', 'work',
   // public
-  '_headers', '_redirects', '_routes.json', 'parallax-demo', 'rooms-admin', 'sw.js', 'vendor',
+  '_headers', '_redirects', '_routes.json', 'parallax-demo', 'parts', 'rooms-admin', 'sw.js', 'vendor',
   // functions
   '_middleware', 'api', 'for', 'img',
   // public/_redirects

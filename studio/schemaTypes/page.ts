@@ -147,6 +147,8 @@ export default defineType({
         {type: 'homeRowSection'},
         {type: 'homeWorkSection'},
         {type: 'homeEndSection'},
+        // Blog's own part, made by Pages
+        {type: 'postListSection'},
       ],
     }),
   ],

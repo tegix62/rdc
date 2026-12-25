@@ -371,8 +371,8 @@ check('no empty fieldset is left behind', !(csType?.fieldsets ?? []).some((f) =>
   const ADDABLE = ['textSection', 'mediaRowSection', 'buttonSection', 'embed', 'contactFormSection', 'gridSection', 'gatherSection', 'workSection']
   const RARE = ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
   const RETIRED = ['layoutSection']
-  /* Home's own pieces (src/lib/homeBlocks.ts): on pages only, never offered in a menu */
-  const HOME = ['homeTopSection', 'homeRowSection', 'homeWorkSection', 'homeEndSection']
+  /* Home's and Blog's own pieces (src/lib/homeBlocks.ts): on pages only, never offered in a menu */
+  const HOME = ['homeTopSection', 'homeRowSection', 'homeWorkSection', 'homeEndSection', 'postListSection']
   const GONE = ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']
   check('the retired block types are gone from the schema', GONE.every((t) => !byName.has(t)), GONE.filter((t) => byName.has(t)).join(', ') || 'all six')
   const blogBody = (byName.get('blogPost')?.fields ?? []).find((f) => f.name === 'body')

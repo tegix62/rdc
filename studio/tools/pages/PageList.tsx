@@ -1,18 +1,17 @@
 /*
   PAGES: what the list holds (tools/DocList.tsx draws it). Home, Work (case studies in Structure's order), Pages (by name), Blog (newest first).
   One query when the tool opens, and again when a listed document changes. A plus beside Work, Pages and Blog opens a
-  new one. The pages that do not draw blocks open their form in Structure; ms-paint is not listed (the site has no page).
+  new one. Contact is listed before it has a document; ms-paint is not listed (the site has no page).
 */
 import {useEffect, useState} from 'react'
 import {useClient} from 'sanity'
 import {DocList} from '../DocList'
 import type {NewType} from './newPage'
+import {CONTACT_PAGE} from '../../../src/lib/builder/fixedPage'
 
-export type PageEntry = {id: string; type: NewType; title: string; form?: boolean}
+export type PageEntry = {id: string; type: NewType; title: string}
 export type PageGroups = {home: PageEntry[]; work: PageEntry[]; pages: PageEntry[]; blog: PageEntry[]}
 
-/* their files in src/pages draw no blocks, so a block added to one would never show */
-const FORM_ONLY = ['blog', 'contact', 'image-license-info', 'privacy-policy']
 const QUERY = `*[(_type == "page" || (_type == "caseStudy" && pageType == "Case Study") || _type == "blogPost") && !(_id in path("versions.**"))]{_id, _type, title, "slug": slug.current, orderRank, publishedAt, _createdAt}`
 
 /** One entry per document: the draft's title if there is a draft, else the published one. Home is the page whose address is home. */
@@ -24,8 +23,9 @@ export function groupPages(rows: any[]): PageGroups {
     if (!had || String(r._id).startsWith('drafts.')) byId.set(id, {...r, _id: id})
   }
   const out: PageGroups = {home: [], work: [], pages: [], blog: []}
-  const entry = (r: any): PageEntry => ({id: r._id, type: r._type, title: pageName(r), form: r._type === 'page' && FORM_ONLY.includes(r.slug)})
+  const entry = (r: any): PageEntry => ({id: r._id, type: r._type, title: pageName(r)})
   const all = [...byId.values()]
+  if (rows?.length && !all.some((r) => r._type === 'page' && r.slug === 'contact')) all.push({...CONTACT_PAGE, slug: 'contact'})
   for (const r of all.filter((x) => x._type === 'page' && x.slug === 'home')) out.home.push(entry(r))
   const rank = (r: any) => (typeof r.orderRank === 'string' ? r.orderRank : '')
   for (const r of all.filter((x) => x._type === 'caseStudy').sort((a, b) => (rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : 0))) out.work.push(entry(r))

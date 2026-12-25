@@ -762,8 +762,16 @@ export const homeSectionTypes = [
   }),
 ]
 
+/* Blog's own part: the posts, newest first. Nothing to set, so one hidden field, as the contact form has none to show. */
+export const postListSection = defineType({
+  name: 'postListSection', title: 'Posts', type: 'object',
+  fields: [defineField({name: 'note', type: 'string', hidden: true})],
+  preview: {prepare: () => ({title: 'Posts', subtitle: 'Blog'})},
+})
+
 export const caseStudySectionTypes = [
   ...homeSectionTypes,
+  postListSection,
   statCalloutSection,
   textSection,
   buttonSection,

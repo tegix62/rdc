@@ -24,9 +24,9 @@
 import {gatherLayout} from '../gather'
 import {textItemAspect, TEXT_ITEM} from '../rowText'
 import {isLine} from '../blocks'
-import {isHomeBlock} from '../homeBlocks'
+import {isOwnBlock} from '../homeBlocks'
 import {workHeight} from '../workRow'
-import {itemAspect, itemKind, plainText, setting, textHeight, lineSize, PARA_GAP_PHONE} from './rows'
+import {itemAspect, itemKind, plainText, setting, textHeight, wordsHeight, lineSize, PARA_GAP_PHONE} from './rows'
 import type {RowBox, RowItem} from './rows'
 
 export const PHONE_MARGIN = 16
@@ -101,7 +101,7 @@ function box(sec: any, width: number, height: number): Box {
   if (sec._type === 'textSection') {
     const w = Math.min(TEXT_MAX, column)
     const head = sec.heading ? 48 : 0
-    const h = head + textHeight(plainText(sec.body), w, PARA_GAP_PHONE)
+    const h = head + wordsHeight(sec.body, w, PARA_GAP_PHONE)
     return {key, kind: 'text', type: sec._type, h, ...none, items: [{key, x: PHONE_MARGIN, w, h, kind: 'text'}]}
   }
   if (isLine(sec._type)) {
@@ -110,7 +110,7 @@ function box(sec: any, width: number, height: number): Box {
     const own = lineSize(sec, w)
     return {key, kind: 'block', type: sec._type, h: own.h, ...none, items: [{key, x: PHONE_MARGIN, w: own.w, h: own.h, kind: 'image'}]}
   }
-  if (isHomeBlock(sec._type)) {
+  if (isOwnBlock(sec._type)) {
     const across = sec._type === 'homeRowSection' || sec._type === 'homeWorkSection'
     const tall = Math.max(1, sec.tall ?? 400)
     return {key, kind: 'block', type: sec._type, h: tall, ...none, items: [{key, x: across ? 0 : PHONE_MARGIN, w: across ? width : column, h: tall, kind: 'image'}]}

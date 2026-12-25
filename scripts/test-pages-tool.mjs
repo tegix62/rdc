@@ -82,7 +82,7 @@ const list = async () => { if (!(await page.locator('[data-page-list]').count())
 const labels = (sel) => page.locator(`${sel} button`).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? b.innerText).join())
 await list()
 check('the list has Home, Work and Pages headings', (await page.locator('[data-page-list]').innerText()).includes('Home') && (await page.locator('[data-page-list]').innerText()).includes('Work') && (await page.locator('[data-page-list]').innerText()).includes('Pages'))
-check('case studies in their order (orderRank)', (await page.locator('[data-page-entry]').allInnerTexts()).map((x) => x.trim()).join('|') === 'Home|Chateau Seven|Two Point Oh|Dealt|About|Blank|New Post|Old Post', (await page.locator('[data-page-entry]').allInnerTexts()).join('|'))
+check('case studies in their order (orderRank)', (await page.locator('[data-page-entry]').allInnerTexts()).map((x) => x.trim()).join('|') === 'Home|Chateau Seven|Two Point Oh|Dealt|About|Blank|Contact|New Post|Old Post', (await page.locator('[data-page-entry]').allInnerTexts()).join('|'))
 check('the open one has the chosen look: navy words, bold, a line under them', await page.locator('[data-page-entry="cs1"]').evaluate((e) => { const c = getComputedStyle(e); return c.boxShadow === 'rgb(0, 40, 133) 0px -3px 0px 0px inset' && c.fontWeight === '700' && c.color === 'rgb(0, 40, 133)' && c.backgroundColor === 'rgb(255, 255, 255)' }))
 await page.keyboard.press('Escape'); await settle()
 check('Escape puts the list away', (await page.locator('[data-page-list]').count()) === 0)
@@ -518,7 +518,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-undo]').click(); await settle()
   check('Undo puts the dealt layout back', (await page.evaluate(() => window.__docs['drafts.cs3'].layoutSpec)) === '{"v":1}' && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 0)
 }
-/* the page's heading opens Page settings; not while typing */
+/* every heading is typed where it stands, the page's first too; Page settings opens from the page's name in the bar */
 {
   await page.evaluate((s) => { window.__docs.cs7 = {_id: 'cs7', _type: 'caseStudy', pageType: 'Case Study', title: 'Headed', slug: {current: 'headed'}, sections: s, orderRank: 'g'}; window.__route = {docId: 'cs7'}; window.__rerender() }, [
     {_type: 'textSection', _key: 'h1', heading: 'Headed', body: [blk('hp', 'Words under the heading')]},
@@ -530,14 +530,12 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.getByText('Second', {exact: true}).click(); await settle(250)
   check('another heading is typed in, it does not open Page settings', !(await shown()) && (await page.locator('[data-para="heading"][contenteditable]').count()) === 1)
   await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
-  await page.locator('[data-title-area]').click(); await settle(250)
-  check('a click on the page heading opens Page settings, writing nothing', (await shown()) && (await tx()) === t0 && (await page.locator('[data-pick]').count()) === 0)
-  await page.locator('[data-settings-close]').click(); await settle(250)
-  await page.locator('[data-para="hp"]').dblclick(); await settle()
-  await page.locator('[data-title-area]').click(); await settle(250)
-  check('while typing, the click on the heading only ends the typing', !(await shown()) && (await page.locator('[contenteditable]').count()) === 0)
-  await page.locator('[data-title-area]').click(); await settle(250)
-  check('the next click opens it', await shown())
+  await page.getByText('Headed', {exact: true}).last().click(); await settle(250)
+  check('so is the first, writing nothing until something is typed', !(await shown()) && (await tx()) === t0 && (await page.locator('[data-row="h1"] [data-para="heading"][contenteditable]').count()) === 1)
+  await page.keyboard.press(END); await page.keyboard.type(' anew'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle(150)
+  check('and what is typed is that heading, not the page\'s name', await page.evaluate(() => { const d = window.__docs['drafts.cs7']; return d?.sections[0].heading === 'Headed anew' && d.title === 'Headed' }))
+  await page.locator('[data-page-name]').click(); await settle(250)
+  check('the name in the bar opens Page settings', await shown())
   await page.locator('[data-settings-close]').click(); await settle(250)
 }
 /* each of the ten other blocks, chosen from a plus, adds that block (the Contact form's turn is with its own checks, below:
@@ -1494,17 +1492,53 @@ for (const size of SIZES) {
   check(`${name}: About, which has its own file, still publishes`, (await published()).length === 3 && (await published())[2].join() === 'pg1,page', JSON.stringify(await published()))
   await t.ctx.close()
 }
-/* the pages whose own files draw no blocks open their form in Structure */
+/* Blog, Contact, Privacy and Image License: their words and parts as pieces, written with the first change */
 for (const size of SIZES) {
-  const t = await mount(size, someDocs())
+  const docs = someDocs(), key = (slug) => Object.values(docs).find((d) => d.slug?.current === slug)?._id
+  const [blog, contact, lic, priv] = ['blog', 'contact', 'image-license-info', 'privacy-policy'].map(key)
+  const body = [blk('p1', 'Browsing asks nothing of you.'), {...blk('p2', 'What is kept'), style: 'h2'}, blk('p3', 'Server logs.'), {...blk('l1', 'one thing'), listItem: 'bullet', level: 1}, {...blk('l2', 'another'), listItem: 'bullet', level: 1}, blk('gap', '')]
+  Object.assign(docs[priv], {heading: 'Privacy Policy', body})
+  delete docs[contact]
+  docs.bp1.publishedAt = '2024-01-01T00:00:00Z'
+  const t = await mount(size, docs)
   const {p, name} = t
   const listed = await p.locator('[data-page-list] [data-page-entry]').evaluateAll((els) => els.map((e) => e.dataset.pageEntry))
-  check(`${name}: ms-paint is not listed; home, blog, contact, licence and privacy are`, !listed.includes('paint') && ['home', 'blog', 'contact', 'lic', 'priv'].every((id) => listed.includes(id)), listed.join())
-  for (const id of ['blog', 'contact', 'lic', 'priv']) await t.tap(`[data-page-list] [data-page-entry="${id}"]`)
-  const got = await p.evaluate(() => (window.__intents ?? []).map((i) => `${i[0]} ${i[1].id} ${i[1].type}`).join())
-  check(`${name}: each opens its form in Structure, not the canvas, writing nothing`, got === 'edit blog page,edit contact page,edit lic page,edit priv page' && (await p.locator('[data-page]').count()) === 0 && (await t.tx()) === 0, got)
-  await t.openPage('pg1')
-  check(`${name}: About still opens on the canvas`, (await p.locator('[data-page]').count()) === 1)
+  check(`${name}: ms-paint is not listed; home, blog, licence, privacy and Contact, which has no document, are`, !listed.includes('paint') && ['home', blog, 'page-contact', lic, priv].every((id) => listed.includes(id)), listed.join())
+  const kinds = () => p.evaluate(() => [...document.querySelectorAll('[data-page] [data-row]')].map((e) => e.dataset.row).join())
+  const draft = (id) => p.evaluate((i) => window.__docs[`drafts.${i}`] ?? null, id)
+  for (const [id, want] of [[blog, 'page-words,blog-posts'], ['page-contact', 'page-words,contact-form'], [lic, 'page-words'], [priv, 'page-words']]) {
+    await t.openPage(id); await t.wait(150)
+    check(`${name}: ${id} opens on the canvas as its pieces`, (await kinds()) === want, await kinds())
+  }
+  check(`${name}: opening them writes nothing and leaves Pages for nothing`, (await t.tx()) === 0 && (await p.evaluate(() => (window.__intents ?? []).length)) === 0)
+  check(`${name}: every paragraph of the policy is there`, (await p.locator('[data-page]').innerText()).includes('Server logs.'))
+  const look = () => p.evaluate(() => { const at = (k) => { const e = document.querySelector(`[data-page] [data-para="${k}"]`), b = e.getBoundingClientRect(), c = getComputedStyle(e); return {top: b.top, bottom: b.bottom, left: b.left, disc: c.display + c.listStyleType, w: c.fontWeight} }; const [p1, p2, l1, l2] = ['p1', 'p2', 'l1', 'l2'].map(at); return {disc: l1.disc, close: Math.abs(l2.top - l1.bottom) < 1, inside: l1.left > p1.left + 10, head: p2.w} })
+  const seen = await look()
+  check(`${name}: a list has its dots and stands close, a heading in the words is bold, a blank line takes no room`, seen.disc === 'list-itemdisc' && seen.close && seen.inside && seen.head === '700' && (await p.locator('[data-page] [data-para="gap"]').count()) === 0, JSON.stringify(seen))
+  /* the first change writes the pieces and takes the words out of their old field, in one patch */
+  const word = p.locator('[data-row="page-words"] [data-para="p1"]').first()
+  await word.scrollIntoViewIfNeeded(); await (t.phone ? word.tap() : word.click()); await t.wait(120)
+  if (!(await p.locator('[contenteditable="true"]').count())) { await (t.phone ? word.tap() : word.click()); await t.wait(120) }
+  await p.keyboard.press('End'); await p.keyboard.type(' Really.'); await p.keyboard.press('Escape'); await t.wait(200)
+  const d = await draft(priv)
+  check(`${name}: words typed on Privacy are saved in its piece, the old field emptied, one patch`, (await t.tx()) === 1 && !!d && !('body' in d) && JSON.stringify(d.sections[0].body).includes('Really.') && d.sections[0].heading === 'Privacy Policy' && d.sections[0].body.length === 5 && d.sections[0].body.filter((x) => x.listItem === 'bullet').length === 2, JSON.stringify(d)?.slice(0, 300))
+  /* Blog: the list of posts stays, and there is nothing to shuffle */
+  await t.openPage(blog); await t.wait(200)
+  check(`${name}: Blog shows its posts and no grids`, (await p.locator('[data-posts-face] [data-post]').count()) >= 1 && (await p.locator('[data-shuffle], [data-grid-choice]').count()) === 0)
+  await t.tap('[data-posts-face]'); await t.wait(100)
+  check(`${name}: the list of posts cannot be taken off`, (await p.locator('[data-bar-remove]').count()) === 0)
+  await p.keyboard.press('Delete'); await t.wait(100)
+  check(`${name}: nor by the Delete key`, (await kinds()) === 'page-words,blog-posts' && (await draft(blog)) === null)
+  /* Contact: its first change makes its document */
+  await t.openPage('page-contact'); await t.wait(150)
+  const head = p.locator('[data-row="page-words"] [data-para]').last()
+  await (t.phone ? head.tap() : head.click()); await t.wait(120)
+  if (!(await p.locator('[contenteditable="true"]').count())) { await (t.phone ? head.tap() : head.click()); await t.wait(120) }
+  await p.keyboard.press('End'); await p.keyboard.type(' Hello.'); await p.keyboard.press('Escape'); await t.wait(200)
+  const c = await draft('page-contact')
+  check(`${name}: typing on Contact makes its document, form and all`, c?._type === 'page' && c.slug?.current === 'contact' && c.title === 'Contact' && c.sections.map((x) => x._type).join() === 'textSection,contactFormSection', JSON.stringify(c)?.slice(0, 200))
+  await t.tap('[data-publish]'); await t.wait(250)
+  check(`${name}: and it can be published at its address`, (await p.evaluate(() => (window.__publishes ?? []).map((x) => x[0]).join())).includes('page-contact'), JSON.stringify(await p.evaluate(() => window.__publishes)))
   await t.ctx.close()
 }
 /* a picture already uploaded, wherever Pages asks for one */
@@ -1837,7 +1871,7 @@ for (const size of SIZES) {
     const t = await mount(size, colorDocs({accentColor: hex})), {p, name} = t
     await t.openPage('cl'); await t.wait(250)
     check(`${name} ${hex}: a case study's page is drawn on its colour`, (await css(p, '[data-page]', 'backgroundColor')) === bg, await css(p, '[data-page]', 'backgroundColor'))
-    check(`${name} ${hex}: words on the page are readable on it, heading too`, (await boxOfText(p, 'tx')) === `${bg} ${fg}` && (await css(p, `${WORDS('tx')} [data-title-area]`, 'color')) === fg, await boxOfText(p, 'tx'))
+    check(`${name} ${hex}: words on the page are readable on it, heading too`, (await boxOfText(p, 'tx')) === `${bg} ${fg}` && (await css(p, `${WORDS('tx')} [data-para="heading"]`, 'color')) === fg, await boxOfText(p, 'tx'))
     check(`${name} ${hex}: words in a panel keep their own colours`, (await boxOfText(p, 'pl')) === `rgb(244, 244, 244) ${INKS}` && (await boxOfText(p, 'pd')) === `${INKS} ${WHITE}`, `${await boxOfText(p, 'pl')} | ${await boxOfText(p, 'pd')}`)
     check(`${name} ${hex}: the grid's lines show on it, solid`, (await css(p, '[data-grid-column]', 'backgroundColor')) === mark, await css(p, '[data-grid-column]', 'backgroundColor'))
     const base = await css(p, '[data-baseline]', 'backgroundImage')

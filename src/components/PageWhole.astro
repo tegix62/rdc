@@ -1,0 +1,16 @@
+---
+/*
+  A page with a file of its own once it is made of pieces (lib/builder/fixedPage.ts): the pieces, whole. The first heading
+  in them is the page's h1; with none, the page's name is there for a screen reader.
+*/
+import SectionsOrLayout from './SectionsOrLayout.astro';
+
+interface Props { page: any; where: string }
+const { page, where } = Astro.props;
+const first = page.sections.find((s: any) => s._type === 'textSection' && s.heading);
+const sections = page.sections.map((s: any) => (s === first ? { ...s, pageHeading: true } : s));
+---
+{!first && <h1 class="visually-hidden">{page.heading ?? page.title}</h1>}
+<div class="page-sections page-sections--whole">
+  <SectionsOrLayout sections={sections} where={where} layoutSpec={page.layoutSpec} />
+</div>

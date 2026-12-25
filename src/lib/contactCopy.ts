@@ -15,3 +15,7 @@
 */
 export const copy = (value: unknown, fallback: string) =>
   typeof value === 'string' && value.trim() ? value : fallback;
+
+/** The top of /contact until it is changed in Pages. */
+export const CONTACT_HEADING = "Let's Work Together";
+export const CONTACT_INTRO = 'This 1-minute form is designed to help understand your business, and its compatibility for logo and brand design.';

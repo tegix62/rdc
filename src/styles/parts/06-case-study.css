@@ -1736,7 +1736,9 @@
   color: var(--color-navy);
 }
 
+/* `width`: a heading with no words under it is as wide as one with */
 .work-section--text {
+  width: 100%;
   max-width: min(42rem, 100%); /* never wider than the page, however long a word is */
   margin: 0 auto;
 }
@@ -1748,6 +1750,7 @@
 
 /* A button and a player: a line of the words' own column. A player is never wider than it was made for. */
 .work-section--button,
+.work-section--posts,
 .work-section--embed {
   width: 100%;
   max-width: 42rem;
@@ -1818,6 +1821,7 @@
   .work-section__words.on-lines,
   .work-section--contact.on-lines,
   .work-section--button.on-lines,
+  .work-section--posts.on-lines,
   .work-section--embed.on-lines {
     width: min(42rem, var(--wide-room, 100%) * var(--line-w));
     margin-left: calc(50% + var(--wide-room, 100%) * (var(--line-x) - 0.5));

@@ -14,7 +14,7 @@ import {gatherLayout} from '../gather'
 import {aspectNumber, cellAspect, hasSlots} from '../slotShape'
 import {buttonWords} from '../button'
 import {isLine} from '../blocks'
-import {isHomeBlock} from '../homeBlocks'
+import {isOwnBlock, POST_LIST} from '../homeBlocks'
 import {embedWidth, parseEmbed} from '../embed'
 import {workHeight} from '../workRow'
 import {videoShape} from '../video'
@@ -95,6 +95,15 @@ export function textHeight(text: string, width: number, gap = PARA_GAP, px = TEX
   return Math.max(1, lines) * lh + (text.split('\n').length - 1) * gap
 }
 
+/** The same for paragraphs as they are stored: the lines of a list stand under each other with no space between, 40px in. */
+export function wordsHeight(body: unknown, width: number, gap = PARA_GAP): number {
+  const all: any[] = Array.isArray(body) ? body : []
+  if (!all.some((b) => b?.listItem)) return textHeight(plainText(all), width, gap)
+  return all.reduce((h, b, i) => h + (i && !(b?.listItem && all[i - 1]?.listItem) ? gap : 0) + textHeight(plainText([b]), width - (b?.listItem ? LIST_IN : 0), gap), 0)
+}
+/** How far in a list's lines stand (the browser's own, which the site keeps). */
+export const LIST_IN = 40
+
 export const setting = (v: unknown): string => (typeof v === 'string' ? v : (v as any)?.value ?? '')
 
 function mediaRow(sec: any, width: number, viewport: {width: number; height: number}, roomIn?: number, pageGap?: number): Omit<RowBox, 'y'> {
@@ -160,6 +169,7 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
 export function lineSize(sec: any, column: number): {w: number; h: number} {
   // The form's first step, read off the built site: its opening words take a third line in a narrow column.
   if (sec._type === 'contactFormSection') return {w: column, h: column < 440 ? 528 : 504}
+  if (sec._type === POST_LIST) return {w: column, h: Math.max(1, sec.tall ?? 400)} // as tall as it is drawn
   if (sec._type === 'embed') {
     const e = parseEmbed(sec.code)
     return {w: Math.min(column, (e && embedWidth(sec.code)) || column), h: e?.height ?? 152}
@@ -177,7 +187,7 @@ function box(sec: any, width: number, viewport: {width: number; height: number},
   if (sec._type === 'textSection') {
     const w = Math.min(TEXT_MAX, room)
     const head = sec.heading ? 48 : 0
-    const h = head + textHeight(plainText(sec.body), w)
+    const h = head + wordsHeight(sec.body, w)
     return {key, kind: 'text', type: sec._type, h, ...none, items: [{key, x: Math.round((width - w) / 2), w, h, kind: 'text'}]}
   }
   if (isLine(sec._type)) {
@@ -188,7 +198,7 @@ function box(sec: any, width: number, viewport: {width: number; height: number},
     return {key, kind: 'block', type: sec._type, h: own.h, ...none, items: [{key, x: Math.round((width - w) / 2), w: own.w, h: own.h, kind: 'image'}]}
   }
   const x = Math.round((width - room) / 2)
-  if (isHomeBlock(sec._type)) {
+  if (isOwnBlock(sec._type)) {
     // Home's own pieces are as tall as they are drawn (`tall`, from the page); the row and the field run edge to edge
     const across = sec._type === 'homeRowSection' || sec._type === 'homeWorkSection'
     const h = Math.max(1, sec.tall ?? 400)

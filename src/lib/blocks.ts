@@ -3,6 +3,8 @@
   of block is added in one place. A new kind of block is three things: an entry here, its type in the page and case
   study `sections` lists, and a case in `Sections.astro`; `scripts/test-blocks.mjs` checks all three.
 */
+import {POST_LIST} from './homeBlocks'
+
 export type AddId = 'text' | 'image' | 'button' | 'embed' | 'contact' | 'video' | 'mosaic' | 'gather' | 'work'
 export interface AddChoice {id: AddId; label: string; type: string}
 
@@ -18,8 +20,8 @@ export const ADD_CHOICES: AddChoice[] = [
   {id: 'work', label: 'Work', type: 'workSection'},
 ]
 
-/** A line of the words' own column, sized by what it is and not by pictures: a button, a player, the contact form. */
-export const isLine = (type: unknown): boolean => type === 'buttonSection' || type === 'embed' || type === 'contactFormSection'
+/** A line of the words' own column, sized by what it is and not by pictures: a button, a player, the contact form, Blog's posts. */
+export const isLine = (type: unknown): boolean => type === 'buttonSection' || type === 'embed' || type === 'contactFormSection' || type === POST_LIST
 
 /** Every type a page's or case study's `sections` may hold. */
 export const PAGE_BLOCK_TYPES: string[] = [

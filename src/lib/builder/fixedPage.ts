@@ -10,6 +10,8 @@
 import {LATTICES} from '../layout/lattices'
 import {serializeLayout} from '../layout/spec'
 import type {Box, Layout} from '../layout/types'
+import {POST_LIST} from '../homeBlocks'
+import {CONTACT_HEADING, CONTACT_INTRO} from '../contactCopy'
 
 const has = (a: unknown): boolean => Array.isArray(a) && a.length > 0
 
@@ -49,4 +51,32 @@ function aboutLayout(): Layout {
     inventory: {head: 0, text: 0, image: boxes.length, video: 0, sketches: 0},
     boxes, unplaced: {}, pins: Object.fromEntries(at.map(([key], i) => [key, `l${i + 1}`])),
   }
+}
+
+/*
+  THE OTHER PAGES WITH A FILE OF THEIR OWN. Blog, Contact, Privacy and Image License open the same way: as the words and
+  the parts they show, writing nothing. The first change writes them, and words that were in `body` leave it in that change.
+*/
+const para = (key: string, text: string) => ({_type: 'block', _key: key, style: 'normal', markDefs: [], children: [{_type: 'span', _key: `${key}s`, text, marks: []}]})
+export const BLOG_INTRO = 'Notes on heritage brand identity, hand lettering, merch design, and the process behind the work at Rumeau Design Co.'
+const NAMES: Record<string, string> = {blog: 'Blog', contact: CONTACT_HEADING, 'privacy-policy': 'Privacy Policy', 'image-license-info': 'Image License Info'}
+
+/** Contact had no document of its own: this is what Pages opens until its first change makes it. */
+export const CONTACT_PAGE = {_id: 'page-contact', _type: 'page', title: 'Contact', slug: {_type: 'slug', current: 'contact'}}
+
+/** The site draws the page from its pieces (and not from its old fields). */
+export const isPieces = (page: any): boolean => has(page?.sections) && !has(page?.body)
+
+/** The fields a page with a file of its own has as blocks, or null for any page made of blocks already. `form` is the contact form's document. */
+export function pageAsBlocks(doc: any, form?: any): Record<string, any> | null {
+  if (isFixedAbout(doc)) return aboutAsBlocks(doc)
+  const slug = doc?.slug?.current, name = doc?._type === 'page' && Object.hasOwn(NAMES, slug ?? '') ? NAMES[slug] : null
+  if (!name || isPieces(doc)) return null
+  /* blank lines take no room on the site: they stay behind */
+  const blank = (b: any) => b?._type === 'block' && !(b.children ?? []).some((c: any) => c?._type !== 'span' || String(c.text ?? '').trim())
+  const body = has(doc.body) ? doc.body.filter((b: any) => !blank(b)) : slug === 'blog' ? [para('blog-intro', BLOG_INTRO)] : slug === 'contact' ? [para('contact-intro', form?.intro || CONTACT_INTRO)] : [para('page-first', '')]
+  const heading = doc.heading || (slug === 'contact' ? form?.heading || name : doc.title || name)
+  const words = {_type: 'textSection', _key: 'page-words', heading, body}
+  const own = slug === 'blog' ? [{_type: POST_LIST, _key: 'blog-posts'}] : slug === 'contact' ? [{_type: 'contactFormSection', _key: 'contact-form'}] : []
+  return {sections: [words, ...(has(doc.sections) ? doc.sections : []), ...own], ...(has(doc.body) ? {body: undefined} : {})}
 }

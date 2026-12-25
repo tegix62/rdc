@@ -59,6 +59,7 @@ export const onLine = (y: number) => Math.round(y / LINE) * LINE
  */
 export const ruled = (first: number, h: number) => { const top = first - LINE; return {top, height: Math.floor((h - top + 1) / LINE) * LINE} }
 
+/* --page and --mark are set on a piece that stands on a case study's colour: pale fills would hide its words there */
 /** `--px` is one pixel of the screen, whatever the page is scaled to; `--first` where the first line of a piece's words stands. */
 const LINES = (color: string) => `background-image:repeating-linear-gradient(to bottom,transparent 0 calc(${LINE}px - var(--px,1px)),${color} calc(${LINE}px - var(--px,1px)) ${LINE}px)!important;background-position:0 var(--first,0px)!important;background-size:100% ${LINE}px!important`
 const FILL = (color: string) => `content:'';position:absolute;left:0;right:0;top:var(--rule-top);height:var(--rule-h);z-index:-1;background:${color}`
@@ -69,19 +70,20 @@ export const FEEL_CSS = `
 [data-item][data-words],[data-item][data-typed]{overflow:visible!important}
 [data-item]{transition:left .12s ease-out,top .12s ease-out,width .12s ease-out,height .12s ease-out,transform .09s ease-out,translate .07s ease-out}
 [data-row]{transition:top .12s ease-out,transform .12s ease-out}
-[data-grab]:active{translate:-3px -4px;box-shadow:5px 6px 0 ${NAVY}}
+[data-grab]:active{translate:-3px -4px;box-shadow:5px 6px 0 var(--mark,${NAVY})}
 [data-grab][data-words]:active{translate:none;box-shadow:none}
-[data-item][data-words][data-picked]::after,[data-item][data-typed]::after,[data-grab][data-words]:active::after{${FILL('#dfe7fa')}}
-[data-grab][data-words]:active::after{box-shadow:5px 6px 0 ${NAVY}}
+[data-item][data-words][data-picked]::after,[data-item][data-typed]::after,[data-grab][data-words]:active::after{${FILL('var(--page,#dfe7fa)')}}
+[data-grab][data-words]:active::after{box-shadow:5px 6px 0 var(--mark,${NAVY})}
 [data-item][data-words][data-picked]>:first-child,[data-item][data-typed]>*,[data-grab][data-words]:active>:first-child{background-color:transparent!important}
 [data-cell][data-words][data-selected]{background:#dfe7fa!important}
 [data-grid]>[data-cell]{transition:transform .09s ease-out,translate .07s ease-out}
 [data-cell][data-grab]:active{box-shadow:5px 6px 0 ${NAVY}!important}
 [data-cell][data-grab][data-words]:active::after{content:none}
 [data-pick="words"]{border-left-width:0!important;border-right-width:0!important}
-[data-moving] [data-item][data-words] [data-words-lines]{${LINES('#c3cde8')}}
-[data-item][data-words][data-picked] [data-words-lines],[data-item][data-words][data-grab]:active [data-words-lines]{${LINES('#8fa5e6')}}
-@media(hover:hover){[data-hover] [data-item]:not([data-words]):hover,[data-hover] [data-cell]:not([data-words]):hover{outline:var(--px,1px) solid #8fa5e6}[data-hover] [data-item][data-words]:not(:active):not([data-picked]):hover::after{${FILL('#eef2fc')}}[data-hover] [data-item][data-words]:hover>:first-child{background-color:transparent!important}[data-hover] [data-item][data-words]:hover [data-words-lines]{${LINES('#8fa5e6')}}[data-hover] [data-cell][data-words]:not([data-selected]):hover{background:#eef2fc!important}}
+[data-moving] [data-item][data-words] [data-words-lines]{${LINES('var(--mark,#c3cde8)')}}
+[data-item][data-words][data-picked] [data-words-lines],[data-item][data-words][data-grab]:active [data-words-lines]{${LINES('var(--mark,#8fa5e6)')}}
+[data-tint] [data-typing] a{color:inherit}
+@media(hover:hover){[data-hover] [data-item]:not([data-words]):hover,[data-hover] [data-cell]:not([data-words]):hover{outline:var(--px,1px) solid var(--mark,#8fa5e6)}[data-hover] [data-item][data-words]:not(:active):not([data-picked]):hover::after{${FILL('var(--page,#eef2fc)')}}[data-hover] [data-item][data-words]:hover>:first-child{background-color:transparent!important}[data-hover] [data-item][data-words]:hover [data-words-lines]{${LINES('var(--mark,#8fa5e6)')}}[data-hover] [data-cell][data-words]:not([data-selected]):hover{background:#eef2fc!important}}
 [data-still] [data-item],[data-still] [data-row]{transition:none}
 @media(prefers-reduced-motion:reduce){[data-item],[data-row]{transition:none}}
 `

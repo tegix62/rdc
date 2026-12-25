@@ -1,6 +1,7 @@
 /*
   PAGES: Page settings. Slides over the right 360px of the page area: Title, Address, Description, and for a case study
-  or a post its main picture and category, which the Portfolio, Home and the blog list it by.
+  or a post its main picture and category, which the Portfolio, Home and the blog list it by; a case study's client, colour
+  and password too.
   Plain boxes (no Sanity UI fields), sized as R4-01 draws them. Each field writes to the draft when you leave it,
   one patch (Title and the Address that follows it go in the same patch). Address is the slug, filled from the title
   until Chris edits it or the page is published (a published address moves only when he types a new one), shown as the page's path. An untitled page opens with the cursor in Title. `bad` is the box
@@ -24,6 +25,11 @@ export const slugify = (s: string): string => s.normalize('NFKD').replace(/[\u03
 
 const FIELD = {display: 'block', width: '100%', height: 40, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${INK}`, background: '#fff', color: INK, fontFamily: '"Gothic A1", sans-serif', fontSize: 16, borderRadius: 0} as const
 const LABEL = {...NAME, display: 'block', margin: '16px 0 4px'} as const
+/* a colour as typed, the way the site can read it: #rgb or #rrggbb, the # added; '' for none, null for what is no colour */
+const hexOf = (s: string): string | null => { const v = s.trim(); return !v ? '' : /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) ? `#${v.replace('#', '')}` : null }
+/* the computer's colour box takes six digits only */
+const sixOf = (s: string) => { const v = hexOf(s); return !v ? '#ffffff' : (v.length === 4 ? `#${[...v.slice(1)].map((c) => c + c).join('')}` : v).toLowerCase() }
+const SWATCH_CSS = '[data-field="color-pick"]::-webkit-color-swatch-wrapper{padding:0}[data-field="color-pick"]::-webkit-color-swatch{border:0;border-radius:0}[data-field="color-pick"]::-moz-color-swatch{border:0;border-radius:0}'
 
 export function PageSettings({doc, published = false, open, write, onClose, onEditForm, phone = false, bad = null}: {doc: any; /** it is on the site, so its address is one people have */ published?: boolean; open: boolean; write: (change: Change) => unknown; onClose: () => void; onEditForm?: () => void; phone?: boolean; bad?: Problem}) {
   const slugNow: string = doc?.slug?.current ?? ''
@@ -65,10 +71,39 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
     write({slug: {_type: 'slug', current: next}})
   }
   const commitDesc = () => { if (desc !== (doc?.[DESC] ?? '')) write({[DESC]: desc}) }
+  const study = doc?._type === 'caseStudy'
+  const [client, setClient] = useState<string>(doc?.client ?? '')
+  const [color, setColor] = useState<string>(doc?.accentColor ?? '')
+  const [password, setPassword] = useState<string>(doc?.accessPassword ?? '')
+  const [wrongColor, setWrongColor] = useState(false)
+  useEffect(() => { setClient(doc?.client ?? '') }, [doc?.client])
+  useEffect(() => { setColor(doc?.accentColor ?? ''); setWrongColor(false) }, [doc?.accentColor])
+  useEffect(() => { setPassword(doc?.accessPassword ?? '') }, [doc?.accessPassword])
+  /* an emptied box takes its field away */
+  const commitText = (field: string, value: string) => { if (value !== (doc?.[field] ?? '')) write({[field]: value || undefined}) }
+  const commitColor = (typed: string = color) => {
+    if (typed === (doc?.accentColor ?? '')) return
+    const hex = hexOf(typed)
+    setWrongColor(hex === null)
+    if (hex === null) return
+    setColor(hex)
+    commitText('accentColor', hex)
+  }
+  /* the picker says `change` once, when it closes; React's onChange is every move of it */
+  const picker = useRef<HTMLInputElement>(null)
+  const picked = useRef(commitColor)
+  picked.current = commitColor
+  useEffect(() => {
+    const el = picker.current
+    if (!el) return
+    const done = () => picked.current(el.value)
+    el.addEventListener('change', done)
+    return () => el.removeEventListener('change', done)
+  }, [])
 
   /* the page left with the cursor still in a box: what is in it is kept */
   const commit = useRef(() => {})
-  commit.current = () => { commitTitle(); commitAddr(); commitDesc() }
+  commit.current = () => { commitTitle(); commitAddr(); commitDesc(); if (study) { commitText('client', client); commitColor(); commitText('accessPassword', password) } }
   useLayoutEffect(() => () => commit.current(), [])
 
   /* Enter in a one-line box: done here, on to the page */
@@ -89,15 +124,29 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
       <label style={LABEL} htmlFor="ps-desc">Description</label>
       <textarea id="ps-desc" data-field="description" style={{...FIELD, height: 160, padding: '8px 10px', lineHeight: '24px', resize: 'none'}} value={desc} onChange={(e) => setDesc(e.target.value)} onBlur={commitDesc} />
       {listed && <>
-        <div style={LABEL}>{doc._type === 'blogPost' ? 'Header image' : 'Main image'}</div>
-        <button type="button" data-main-image aria-label={doc._type === 'blogPost' ? 'Header image' : 'Main image'} onClick={() => setChoosing(true)} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 160, padding: 0, boxSizing: 'border-box', background: '#fff', border: picture ? 0 : '2px dashed #8fa5e6', borderRadius: 0, cursor: 'pointer', overflow: 'hidden'}}>
+        {doc._type === 'blogPost' && <>
+        <div style={LABEL}>Header image</div>
+        <button type="button" data-main-image aria-label="Header image" onClick={() => setChoosing(true)} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 160, padding: 0, boxSizing: 'border-box', background: '#fff', border: picture ? 0 : '2px dashed #8fa5e6', borderRadius: 0, cursor: 'pointer', overflow: 'hidden'}}>
           {picture ? <img src={picture} alt="" style={{display: 'block', width: '100%', height: '100%', objectFit: 'cover'}} /> : <Plus />}
         </button>
+        </>}
         <label style={LABEL} htmlFor="ps-cat">Category</label>
         <select id="ps-cat" data-field="category" style={FIELD} value={doc.category ?? ''} onChange={(e) => write({category: e.target.value || undefined})}>
           <option value=""></option>
           {[...new Set([...(doc._type === 'blogPost' ? POST_CATEGORIES : WORK_CATEGORIES), ...(doc.category ? [doc.category] : [])])].map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
+      </>}
+      {study && <>
+        <label style={LABEL} htmlFor="ps-client">Client</label>
+        <input id="ps-client" data-field="client" style={FIELD} value={client} onChange={(e) => setClient(e.target.value)} onBlur={() => commitText('client', client)} onKeyDown={enter} />
+        <label style={LABEL} htmlFor="ps-color">Color</label>
+        <div style={{display: 'flex', gap: 8}}>
+          <style>{SWATCH_CSS}</style>
+          <input ref={picker} type="color" data-field="color-pick" aria-label="Choose a color" value={sixOf(color)} onChange={(e) => { setColor(e.target.value); setWrongColor(false) }} style={{flex: 'none', width: 40, height: 40, boxSizing: 'border-box', padding: 0, border: `1px solid ${INK}`, borderRadius: 0, background: '#fff', appearance: 'none', cursor: 'pointer'}} />
+          <input id="ps-color" data-field="color" aria-invalid={wrongColor || undefined} autoCapitalize="none" autoCorrect="off" spellCheck={false} style={wrongColor ? {...FIELD, border: `2px solid ${ALERT}`} : FIELD} value={color} onChange={(e) => { setColor(e.target.value); setWrongColor(false) }} onBlur={() => commitColor()} onKeyDown={enter} />
+        </div>
+        <label style={LABEL} htmlFor="ps-password">Password</label>
+        <input id="ps-password" data-field="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" style={FIELD} value={password} onChange={(e) => setPassword(e.target.value)} onBlur={() => commitText('accessPassword', password)} onKeyDown={enter} />
       </>}
       <div style={{display: 'flex', gap: 8, marginTop: 16}}>
         <RButton edge data-settings-close onClick={onClose}>Close</RButton>

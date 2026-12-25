@@ -1225,7 +1225,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 {
   await page.evaluate(() => { window.__docs = {st: {_id: 'st', _type: 'caseStudy', pageType: 'Case Study', title: 'Listed', slug: {current: 'listed'}, orderRank: 'a', sections: []}, 'drafts.nw': {_id: 'drafts.nw', _type: 'caseStudy', pageType: 'Case Study', title: 'x', slug: {current: 'x'}, sections: []}}; window.__assets = [{_id: 'image-m1-800x600-jpg', _type: 'sanity.imageAsset', _createdAt: '2024-01-01'}]; window.__route = {docId: 'st'}; window.__rerender() }); await settle(200)
   await page.locator('[data-page-name]').click(); await settle(300)
-  await page.locator('[data-main-image]').click(); await settle(200); await page.locator('[data-picture="image-m1-800x600-jpg"]').click(); await settle(100)
+  check('a case study\'s main image is on its page, not in Page settings', (await page.locator('[data-main-image]').count()) === 0)
+  await page.locator('[data-opening-add="picture"]').click(); await settle(200); await page.locator('[data-picture="image-m1-800x600-jpg"]').click(); await settle(100)
   await page.locator('#ps-cat').selectOption('Merch & Apparel'); await settle(100)
   const d = await page.evaluate(() => window.__docs['drafts.st'])
   check('Page settings gives a case study its main image and its category', d.mainImage?.asset?._ref === 'image-m1-800x600-jpg' && d.category === 'Merch & Apparel')
@@ -1816,6 +1817,95 @@ for (const size of SIZES) {
   check(`${name}: a new case study takes its name and address from its headline`, d?.title === 'Brand New Mug' && d.slug?.current === 'brand-new-mug' && !d.headline, JSON.stringify([d?.title, d?.slug]))
   await t.ctx.close()
 }
+/* a case study's colour: set in Page settings with Client and Password, and drawn behind its page as the site draws it */
+const colorDocs = (extra = {}) => ({
+  cl: {_id: 'cl', _type: 'caseStudy', pageType: 'Case Study', title: 'Coloured', slug: {current: 'coloured'}, ...extra, sections: [
+    {_type: 'textSection', _key: 'tx', heading: 'A head', body: [blk('p1', 'First words here')]},
+    {_type: 'mediaRowSection', _key: 'r1', items: pics('r1', 2, 1200, 800)},
+    {_type: 'mediaRowSection', _key: 'pl', panel: 'light', items: [{_type: 'mediaTextItem', _key: 'pli', body: [blk('l1', 'On light gray')]}]},
+    {_type: 'mediaRowSection', _key: 'pd', panel: 'dark', items: [{_type: 'mediaTextItem', _key: 'pdi', body: [blk('d1', 'On black')]}]},
+  ]},
+  pg: {_id: 'pg', _type: 'page', title: 'About', slug: {current: 'about'}, ...extra, sections: [{_type: 'textSection', _key: 'tx', body: [blk('p1', 'First words here')]}]},
+})
+const WHITE = 'rgb(255, 255, 255)', INKS = 'rgb(26, 26, 26)', NAVYS = 'rgb(0, 40, 133)'
+const css = (p, sel, prop) => p.locator(sel).first().evaluate((e, k) => getComputedStyle(e)[k], prop)
+const WORDS = (k) => `[data-row="${k}"] [data-item] [data-words-lines]`
+const boxOfText = (p, k) => p.locator(WORDS(k)).first().evaluate((e) => { const c = getComputedStyle(e.parentElement); return `${c.backgroundColor} ${c.color}` })
+for (const size of SIZES) {
+  for (const [hex, bg, fg, mark] of [['#db1e32', 'rgb(219, 30, 50)', WHITE, WHITE], ['#333333', 'rgb(51, 51, 51)', WHITE, WHITE], ['#f2e9d8', 'rgb(242, 233, 216)', INKS, NAVYS]]) {
+    const t = await mount(size, colorDocs({accentColor: hex})), {p, name} = t
+    await t.openPage('cl'); await t.wait(250)
+    check(`${name} ${hex}: a case study's page is drawn on its colour`, (await css(p, '[data-page]', 'backgroundColor')) === bg, await css(p, '[data-page]', 'backgroundColor'))
+    check(`${name} ${hex}: words on the page are readable on it, heading too`, (await boxOfText(p, 'tx')) === `${bg} ${fg}` && (await css(p, `${WORDS('tx')} [data-title-area]`, 'color')) === fg, await boxOfText(p, 'tx'))
+    check(`${name} ${hex}: words in a panel keep their own colours`, (await boxOfText(p, 'pl')) === `rgb(244, 244, 244) ${INKS}` && (await boxOfText(p, 'pd')) === `${INKS} ${WHITE}`, `${await boxOfText(p, 'pl')} | ${await boxOfText(p, 'pd')}`)
+    check(`${name} ${hex}: the grid's lines show on it, solid`, (await css(p, '[data-grid-column]', 'backgroundColor')) === mark, await css(p, '[data-grid-column]', 'backgroundColor'))
+    const base = await css(p, '[data-baseline]', 'backgroundImage')
+    check(`${name} ${hex}: the lines drawn while a piece moves stand on it`, base.includes(bg) && base.includes(mark) && (bg === WHITE || !base.includes(WHITE + ' 0px')), base)
+    await t.tap('[data-row="r1"] [data-item]')
+    check(`${name} ${hex}: the outline of what is picked shows on it`, (await css(p, '[data-pick]', 'borderTopColor')) === mark, await css(p, '[data-pick]', 'borderTopColor'))
+    if (!t.phone) check(`${name} ${hex}: the plus beside a row shows on it`, (await css(p, '[data-add-to-row] [data-plus] span', 'backgroundColor')) === mark)
+    await t.ctx.close()
+  }
+  /* no colour, and a page that is no case study: nothing changes */
+  for (const [what, id, extra] of [['a case study with no colour', 'cl', {}], ['a page', 'pg', {accentColor: '#db1e32'}], ['a colour that is none', 'cl', {accentColor: 'reddish'}]]) {
+    const t = await mount(size, colorDocs(extra)), {p, name} = t
+    await t.openPage(id); await t.wait(250)
+    const got = [await css(p, '[data-page]', 'backgroundColor'), await boxOfText(p, 'tx'), await css(p, '[data-grid-column]', 'backgroundColor'), await css(p, '[data-baseline]', 'backgroundImage'), await p.locator('[data-page] [style*="--mark"]').count()]
+    check(`${name}: ${what} is drawn on white as before`, got[0] === WHITE && got[1] === `${WHITE} ${INKS}` && got[2] === 'rgb(143, 165, 230)' && got[3].includes(`${WHITE} 0px`) && got[3].includes('rgb(195, 205, 232)') && got[4] === 0, JSON.stringify(got))
+    await t.ctx.close()
+  }
+  /* Client, Color and Password */
+  const t = await mount(size, colorDocs()), {p, name} = t
+  const f = (n) => p.locator(`[data-page-settings] [data-field="${n}"]`)
+  const d = () => p.evaluate(() => window.__docs['drafts.cl'] ?? null)
+  const openSettings = async () => { if (!(await t.settingsOpen())) { await t.tap('[data-page-name], [data-phone-title]'); await t.wait(250) } }
+  await t.openPage('pg'); await openSettings()
+  check(`${name}: a page has no Client, Color or Password`, (await f('client').count()) + (await f('color').count()) + (await f('color-pick').count()) + (await f('password').count()) === 0)
+  await t.openPage('cl'); await openSettings()
+  check(`${name}: a case study has them after Category`, (await p.locator('[data-page-settings] [data-field]').evaluateAll((es) => es.map((e) => e.dataset.field).join())) === 'title,address,description,category,client,color-pick,color,password')
+  if (!(await f('client').count())) { await t.ctx.close(); continue }
+  const swatch = await f('color-pick').boundingBox()
+  check(`${name}: the swatch is a 40px square`, swatch.width === 40 && swatch.height === 40 && (await f('color-pick').getAttribute('type')) === 'color' && (await f('password').getAttribute('type')) !== 'password', JSON.stringify(swatch))
+  for (const [n, key, v] of [['client', 'client', 'DumpStat'], ['password', 'accessPassword', 'open sesame']]) {
+    let n0 = await t.tx()
+    await f(n).fill(v); const early = (await t.tx()) - n0; await f(n).blur(); await t.wait(200)
+    check(`${name}: ${n} is saved on leaving it, one write`, early === 0 && (await t.tx()) === n0 + 1 && (await d())?.[key] === v, JSON.stringify([early, await t.tx() - n0]))
+    await f(n).fill(''); await f(n).blur(); await t.wait(200)
+    check(`${name}: an emptied ${n} takes the field away`, !(key in (await d())) && (await t.tx()) === n0 + 2)
+  }
+  let n0 = await t.tx()
+  await f('color').fill('db1e32'); await f('color').blur(); await t.wait(200)
+  check(`${name}: a colour typed without # is saved with it, one write`, (await d()).accentColor === '#db1e32' && (await t.tx()) === n0 + 1 && (await f('color').inputValue()) === '#db1e32' && (await f('color-pick').inputValue()) === '#db1e32')
+  check(`${name}: and the page behind takes it`, (await css(p, '[data-page]', 'backgroundColor')) === 'rgb(219, 30, 50)')
+  for (const wrong of ['#db1e3', 'red', '#db1e32ff']) {
+    await f('color').fill(wrong); await f('color').blur(); await t.wait(150)
+    check(`${name}: ${wrong} is not saved, and the box is outlined`, (await d()).accentColor === '#db1e32' && (await t.tx()) === n0 + 1 && (await css(p, '[data-field="color"]', 'borderTopColor')) === 'rgb(163, 21, 21)' && (await f('color').getAttribute('aria-invalid')) === 'true')
+  }
+  await f('color').fill('#abc'); await f('color').blur(); await t.wait(200)
+  check(`${name}: a short colour is saved, and the outline goes`, (await d()).accentColor === '#abc' && (await f('color-pick').inputValue()) === '#aabbcc' && (await f('color').getAttribute('aria-invalid')) === null)
+  /* the computer's picker: every move says input, closing it says change */
+  const pick = (type, v) => f('color-pick').evaluate((e, [type, v]) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event(type, {bubbles: true})) }, [type, v])
+  n0 = await t.tx()
+  await pick('input', '#111111'); await pick('input', '#222222'); await pick('input', '#336699'); await t.wait(150)
+  check(`${name}: moving in the picker writes nothing`, (await t.tx()) === n0 && (await f('color').inputValue()) === '#336699')
+  await pick('change', '#336699'); await t.wait(200)
+  check(`${name}: closing it writes once`, (await t.tx()) === n0 + 1 && (await d()).accentColor === '#336699')
+  await f('color').fill(''); await f('color').blur(); await t.wait(200)
+  check(`${name}: an emptied colour takes the field away, and the page is white`, !('accentColor' in (await d())) && (await css(p, '[data-page]', 'backgroundColor')) === WHITE)
+  await f('client').fill('Kept'); await f('client').press('Enter'); await t.wait(300)
+  check(`${name}: Enter in Client saves it and goes on to the page`, (await d()).client === 'Kept' && !(await t.settingsOpen()))
+  await p.locator('[data-undo]').first().click(); await t.wait(250)
+  check(`${name}: Undo takes it back, and the box follows`, !('client' in (await d())) && (await f('client').inputValue()) === '')
+  await p.locator('[data-redo]').first().click(); await t.wait(250)
+  check(`${name}: Redo brings it again`, (await d()).client === 'Kept' && (await f('client').inputValue()) === 'Kept')
+  await p.evaluate(() => { Object.assign(window.__docs['drafts.cl'], {client: 'Theirs', accentColor: '#00ff00', accessPassword: 'other'}); window.__subs.forEach((s) => s.next({})) }); await t.wait(300)
+  check(`${name}: the boxes follow a change made elsewhere`, (await f('client').inputValue()) === 'Theirs' && (await f('color').inputValue()) === '#00ff00' && (await f('color-pick').inputValue()) === '#00ff00' && (await f('password').inputValue()) === 'other')
+  /* left with the cursor still in a box */
+  await openSettings(); await f('password').fill('left behind')
+  await p.evaluate(() => { window.__route = {docId: 'pg'}; window.__rerender() }); await t.wait(400)
+  check(`${name}: a page left with the cursor in a box keeps what is in it`, (await d()).accessPassword === 'left behind', (await d()).accessPassword)
+  await t.ctx.close()
+}
 /* a phone (part 4): 390x844, a finger. Phone is the page as a phone sees it; Computer the computer page at that width. */
 {
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, deviceScaleFactor: 2})
@@ -1861,7 +1951,7 @@ for (const size of SIZES) {
   const item = (rowKey, n = 0) => phone.locator(`[data-row="${rowKey}"] [data-item]`).nth(n)
   const picksNow = () => phone.locator('[data-item][data-picked]').count()
   const scrollTop = () => phone.evaluate(() => document.querySelector('[data-canvas]').scrollTop)
-  const toTop = () => phone.locator('[data-canvas]').evaluate((e) => { e.scrollTop = 0 })
+  const toTop = async () => { await phone.locator('[data-canvas]').evaluate((e) => { e.scrollTop = 0 }); await toPieces(phone) }
 
   check('phone: the list first, no canvas', (await phone.locator('[data-page]').count()) === 0)
   await phone.locator('[data-page-entry="cs1"]').tap()
@@ -1989,7 +2079,7 @@ for (const size of SIZES) {
     check('phone: a long name takes two lines, inside the bar', Math.round(lines[0]) === 2 && lines[1] && lines[2], JSON.stringify(lines)) }
   await phone.locator('[data-phone-title]').tap(); await psettle(300)
   const plain = await phone.evaluate(() => { const el = document.querySelector('[data-phone-settings]'); return {inputs: el.querySelectorAll('input').length, area: el.querySelectorAll('textarea').length, ui: el.querySelectorAll('[data-ui]').length, w: Math.round(el.getBoundingClientRect().width)} })
-  check('phone: Page settings is full width; Title and Address are plain <input>, Description a plain <textarea>', plain.inputs === 2 && plain.area === 1 && plain.ui === 0 && plain.w === 390, JSON.stringify(plain))
+  check('phone: Page settings is full width; its boxes are plain <input>s (Title, Address, Client, Color and its swatch, Password), Description a plain <textarea>', plain.inputs === 6 && plain.area === 1 && plain.ui === 0 && plain.w === 390, JSON.stringify(plain))
   await phone.locator('[data-settings-close]').tap(); await psettle(150)
 
   /* the list: Pages opens it, a tap on a page opens it and closes the list */

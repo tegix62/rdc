@@ -9,7 +9,7 @@
   Opening writes nothing. Every change is one patch to the draft (usePageDoc), made by the pure functions in
   src/lib/builder/edit.ts.
 */
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {useClient, useDocumentOperation} from 'sanity'
 import {route, useRouter} from 'sanity/router'
 import {PostCanvas} from './pages/PostCanvas'
@@ -37,6 +37,7 @@ import type {NewType, Problem} from './pages/newPage'
 import {BESIDE_W, GridButton, PhoneTools} from './pages/PhoneChrome'
 import {IconButton, RButton, R_CSS} from './button'
 import {FAINT} from './buttonStyle'
+import {PicturesOf} from './pages/Pictures'
 import {copyPage, deletePage, heldBy, isFixed, orderWork, takeOff, type ListStep} from './pages/wholePage'
 import {ListOver} from './DocList'
 import {ToolBar} from './ToolBar'
@@ -314,11 +315,13 @@ function PagesTool() {
   const publishButton = doc ? <PublishButton id={openId!} doc={doc} problem={problem} hasDraft={hasDraft} idle={idle} onBlocked={() => { setBlocked(true); setSettings(true) }} /> : null
 
   const name = pageName(doc)
+  /* choosing a picture on a case study starts with that project's pieces */
+  const ofProject = (tool: ReactNode) => <PicturesOf.Provider value={doc?._type === 'caseStudy' ? openId : null}>{tool}</PicturesOf.Provider>
   if (narrow && !openId) return <div data-pages-tool style={{isolation: 'isolate', height: '100%', background: COLOR.white}}><PageList onOrder={order} title="Pages" history={listAny ? listHistory : undefined} openId={null} onOpen={open} onNew={create} width="100%" /></div>
   const line = error ? <div data-not-saved role="alert" style={{flex: 'none', padding: '6px 16px', background: ALERT, color: '#fff', font: '700 14px/20px "Inter Tight", sans-serif'}}>{error}</div> : null
   if (narrow) {
     const picked = isPost ? post.picked > 0 : live.length > 0 || topPicked
-    return (
+    return ofProject(
       <div data-pages-tool data-phone-shell style={{isolation: 'isolate', display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.white, position: 'relative'}}>
         <style>{R_CSS}</style>
         <ToolBar data-phone-top="" back={{label: 'Pages', onPress: () => setListOpen((o) => !o)}} name={name} onName={() => setSettings(true)} nameData={{'data-phone-title': ''}} history={history}
@@ -365,7 +368,7 @@ function PagesTool() {
   }
   if (!openId) return <div data-pages-tool style={{isolation: 'isolate', display: 'flex', height: '100%', background: COLOR.white}}><PageList onOrder={order} title="Pages" history={listAny ? listHistory : undefined} openId={null} onOpen={open} onNew={create} /></div>
   const thumbs = !isPost && !home && doc && (sections.length > 0 || !!doc.layoutSpec) ? <DealsStrip readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} /> : null
-  return (
+  return ofProject(
     <div data-pages-tool style={{isolation: 'isolate', display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.white}}>
       <style>{R_CSS}</style>
       <Bar title={name} onPages={() => setListOpen(!listOpen)} listOpen={listOpen} onTitle={() => setSettings(true)} onShuffle={home ? undefined : () => (isPost ? postCtl.current?.shuffle() : shuffle())}

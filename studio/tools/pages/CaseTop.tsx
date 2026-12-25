@@ -247,7 +247,7 @@ export function CaseTop({doc, write, src, width, scale, phoneView, onPhone, besi
       {tools && !onPhone && <OnPiece x={on === 'opening' ? spot.x + 12 : Math.max(4, spot.x - 8)} place={{top: on === 'opening' ? spot.y + 12 : on === 'logo' ? spot.y - 58 /* over it: under it are the credits */ : spot.low + 14}} room="[data-case-top]">{tools}</OnPiece>}
       {tools && onPhone && slot && createPortal(tools, slot)}
       {on === 'opening' && linking && <BlockFields item={film} src={src} x={onPhone ? 8 : spot.x + 12} y={onPhone ? 12 : spot.y + 68} width={fieldW} focus={!isFilm} onTyping={onTyping} onChange={setFilm} />}
-      {asking && box.current && createPortal(<Pictures phone={onPhone} onClose={() => setAsking(null)} onPick={(id) => setPicture(asking === 'logo' ? 'clientLogo' : 'mainImage', id)} />, box.current.closest('[data-canvas]')?.parentElement ?? document.body)}
+      {asking && box.current && createPortal(<Pictures now={(asking === 'logo' ? doc.clientLogo : doc.mainImage)?.asset?._ref} phone={onPhone} onClose={() => setAsking(null)} onPick={(id) => setPicture(asking === 'logo' ? 'clientLogo' : 'mainImage', id)} />, box.current.closest('[data-canvas]')?.parentElement ?? document.body)}
     </div>
   )
 }

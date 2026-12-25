@@ -32,7 +32,7 @@ const client = {
   config: () => ({projectId: 'p', dataset: 'd'}),
   fetch: async (q, params) => {
     /* the pictures query is run for real, so a Sketch's picture is left out by the query itself */
-    if (/sanity\\.imageAsset" && count/.test(q)) return clone(await (await evaluate(parse(q), {dataset: [...(window.__assets ?? []), ...Object.values(docs())]})).get())
+    if (/sanity\\.imageAsset" && count|\\.altText$|_ref == \\$of/.test(q)) return clone(await (await evaluate(parse(q), {params, dataset: [...(window.__assets ?? []), ...Object.values(docs())]})).get())
     /* Home: what it was drawn from, and the work its pieces show, are asked for for real too; and Blog's posts */
     if (/"projects": |"own": pageType|coalesce\\(thumbnailImage/.test(q)) return clone(await (await evaluate(parse(q), {dataset: Object.values(docs())})).get())
     if (/references\\(\\$id\\)|_id in \\$all|\\]\\.slug\\.current$/.test(q)) return clone(await (await evaluate(parse(q), {dataset: Object.values(docs()), params})).get())
@@ -43,6 +43,8 @@ const client = {
     return []
   },
   listen: () => ({subscribe: (o) => { (window.__subs ||= new Set()).add(o); return {unsubscribe() { window.__subs.delete(o) }} }}),
+  /* a picture's own words are written on the picture, at once */
+  patch: (id) => { const p = {set: (o) => { p.o = o; return p }, unset: (ks) => { p.ks = ks; return p }, commit: async () => { if (window.__fail) throw new Error('no connection'); const a = (window.__assets ?? []).find((x) => x._id === id); Object.assign(a, p.o); p.ks?.forEach((k) => delete a[k]); (window.__assetTx ||= []).push([id, p.o ?? p.ks]) }}; return p },
   assets: {upload: async (kind, file) => { while (window.__slow) await new Promise((r) => setTimeout(r, 50)); (window.__uploads ||= []).push([kind, file.name]); return {_id: 'image-new123-800x1000-jpg'} }},
   transaction: () => {
     const ops = []

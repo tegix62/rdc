@@ -228,6 +228,8 @@ function Block({item, src}: {item: any; src: (i: any) => string | null}) {
 /* The one picture a box holds (an image in the text, or a media row of one, which is what Place here makes), if it holds one. */
 const ANY = {} // no layout is this: what follows does not wait for a new one
 const NEW_ITEM = '+' // a row with nothing in it: the picture picked becomes its first
+/* a reference's id, or the id itself */
+const assetOf = (a: any): string | undefined => (typeof a === 'string' ? a : a?._ref ?? a?.asset?._ref)
 const pictureIn = (i: any): {key: string; item?: string; asset?: unknown} | null => {
   if (typeof i?._key !== 'string') return null
   if (i._type === 'image') return {key: i._key, asset: i.asset}
@@ -890,7 +892,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
         </div>
       </div>
       {phone && actions && slot && createPortal(actions, slot)}
-      {asked && <Pictures phone={!!phone} onClose={closePictures} onPick={(id) => (asked.poster ? changePoster(id, asked.key) : changeImage(id, asked.key, asked.item))} />}
+      {asked && <Pictures now={assetOf(asked.poster ? pickedVideo?.videoPoster?.asset : asked.key === 'header' ? doc.mainImage?.asset : asked.item ? list.find((b) => b?._key === asked.key)?.items?.find((i: any) => i._key === asked.item)?.image?.asset : pictureIn(list.find((b) => b?._key === asked.key))?.asset)} phone={!!phone} onClose={closePictures} onPick={(id) => (asked.poster ? changePoster(id, asked.key) : changeImage(id, asked.key, asked.item))} />}
       {(hasContent || !!spec) && (phone === 'wide' ? thumbs : !phone && strip ? createPortal(thumbs, strip) : null)}
     </div>
     </EditContext.Provider>

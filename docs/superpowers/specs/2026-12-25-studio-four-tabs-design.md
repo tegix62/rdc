@@ -44,7 +44,8 @@ removed in the same step that replaces it.
   and the other pages with a file of their own have none of the three. A case study that pieces belong to is not deleted or
   unpublished, and says how many: Sanity refuses it.
 
-Step 1 is built. Next: step 2, Pieces.
+Step 1 is built. Step 2 so far, in Pages: changing a picture shows its alt text (written on the picture, at once, so it is the same
+everywhere; it is not a step of the page's Undo), and on a case study that project's pieces come first.
 
 Fields: `headline`, `summary` (a string on some, rich text on others), `resultStat`, `clientLogo`, `client`, `creditsText`,
 `mainImage`, `heroVideo`, `heroVideoSrc`, `heroVideoPlayback`, `heroFit`, `accentColor`, `accessPassword`. Not placed yet:

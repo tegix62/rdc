@@ -1627,6 +1627,38 @@ const pictureDocs = () => ({
   'drafts.sk2': {_id: 'drafts.sk2', _type: 'caseStudy', pageType: 'Grid Item', category: 'Sketch', title: 'Another', thumbnail: ref('draftsketch')},
   bp1: {_id: 'bp1', _type: 'blogPost', title: 'Old Post', slug: {current: 'old-post'}, publishedAt: '2024-01-01T00:00:00Z', body: postBody},
 })
+/* a case study's pictures start with its project's pieces; the picture there now has its alt text beside it */
+for (const size of SIZES) {
+  const docs = {...pictureDocs(),
+    tee: {_id: 'tee', _type: 'caseStudy', pageType: 'Grid Item', title: 'Kettle tee', thumbnail: ref('old'), parentBrand: {_type: 'reference', _ref: 'cs1'}},
+    shot: {_id: 'shot', _type: 'caseStudy', pageType: 'Grid Item', title: 'Kettle tee back', mainImage: ref('mid'), parentBrand: {_type: 'reference', _ref: 'tee'}}}
+  docs.sk1.parentBrand = {_type: 'reference', _ref: 'cs1'}
+  const t = await mount(size, docs, structuredClone(ASSETS)), {p, name} = t
+  const order = () => p.locator('[data-pictures] [data-picture], [data-pictures] [data-pieces-end]').evaluateAll((els) => els.map((e) => e.dataset.picture?.split('-')[1] ?? '/').join())
+  const alt = () => p.locator('[data-alt-text]')
+  const change = async () => { if (!(await p.locator('[data-change-image]:visible').count())) await t.tap('[data-row="r1"] [data-item="full"]'); await t.tap('[data-change-image]:visible'); await t.wait(150) }
+  await t.openPage('cs1'); await change()
+  check(`${name}: the project's pieces first, one belonging to its shirt too, never a sketch; then the rest`, /^(old,mid|mid,old),\/,new$/.test(await order()), await order())
+  await p.locator('[data-pictures-search]').fill('tee back'); await t.wait()
+  check(`${name}: a piece is found by its name`, (await order()) === 'mid', await order())
+  await p.locator('[data-pictures-search]').fill('')
+  check(`${name}: the picture there now has its alt text, empty`, (await alt().inputValue()) === '' && !(await alt().isDisabled()))
+  const box = await alt().evaluate((e) => ({size: parseFloat(getComputedStyle(e).fontSize), right: e.getBoundingClientRect().right <= innerWidth - 8}))
+  check(`${name}: at 16px, inside the panel`, box.size === 16 && box.right, JSON.stringify(box))
+  await alt().fill('  A red kettle on a stove '); await p.locator('[data-pictures-search]').focus(); await t.wait(120)
+  const words = () => p.evaluate(() => window.__assets.find((a) => a._id.includes('-old-')).altText ?? null)
+  check(`${name}: left, it is written on the picture itself and not on the page`, (await words()) === 'A red kettle on a stove' && (await t.tx()) === 0, await words())
+  await alt().fill('Half a thought'); await t.tap('[data-pictures-close]'); await t.wait(150)
+  check(`${name}: closing with the cursor still in it keeps it too`, (await words()) === 'Half a thought', await words())
+  await change()
+  check(`${name}: and it is there the next time`, (await alt().inputValue()) === 'Half a thought')
+  await alt().fill(''); await p.keyboard.press('Enter'); await t.wait(120)
+  check(`${name}: emptied, it is gone`, (await words()) === null, await words())
+  await p.evaluate(() => { window.__fail = true }); await alt().fill('Not kept'); await p.keyboard.press('Enter'); await t.wait(150)
+  check(`${name}: what is not saved is said`, (await p.locator('[data-not-saved]').innerText()).includes('The alt text was not saved'))
+  await p.evaluate(() => { window.__fail = false }); await t.tap('[data-pictures-close]')
+  await t.ctx.close()
+}
 for (const size of SIZES) {
   const t = await mount(size, pictureDocs(), ASSETS)
   const {p, name} = t

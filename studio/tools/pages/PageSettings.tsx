@@ -158,7 +158,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
         {onDelete && <RButton takesAway data-page-delete onClick={onDelete}>Delete</RButton>}
       </div>}
     </div>
-    {choosing && <Pictures phone={phone} onClose={() => setChoosing(false)} onPick={setPicture} />}
+    {choosing && <Pictures now={doc?.mainImage?.asset?._ref} phone={phone} onClose={() => setChoosing(false)} onPick={setPicture} />}
     </>
   )
 }

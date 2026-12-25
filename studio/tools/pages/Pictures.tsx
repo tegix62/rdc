@@ -1,32 +1,71 @@
 /*
   PAGES: a picture for a box, wherever one is asked for. The uploaded pictures, newest first, where Page settings is
   (all of a phone's page area). The first square uploads a new one; the search box finds by file name and alt text.
+  Changing a picture shows the one there now, with its alt text: written on the picture itself, so it is the same everywhere it is used.
+  On a case study (`PicturesOf`) that project's pieces come first, with a line under them.
 
   Never a sketch: any picture a Sketch uses, draft or published, is left out, because a public page would show the
   original. A client room's pictures are not in Sanity at all (Rooms keeps them in its own private bucket).
 */
 import {RButton} from '../button'
-import {useEffect, useRef, useState} from 'react'
+import {createContext, useContext, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {useClient} from 'sanity'
 import {cdnSrc} from './PageCanvas'
 import {Plus} from './Plus'
 import {say} from './saving'
-import {INK, NAVY} from '../look'
+import {INK, LABEL, NAVY} from '../look'
 
 const QUERY = `*[_type == "sanity.imageAsset" && count(*[category == "Sketch" && references(^._id)]) == 0] | order(_createdAt desc){_id, originalFilename, altText}`
+/** the pictures of the pieces that belong to a case study, or to a piece of it */
+const PIECES = `*[_type == "caseStudy" && pageType != "Case Study" && category != "Sketch" && !(_id in path("drafts.**")) && (parentBrand._ref == $of || parentBrand->parentBrand._ref == $of)] | order(_createdAt desc){title, "id": select(defined(thumbnail.asset) => thumbnail.asset._ref, mainImage.asset._ref)}`
+/** The case study whose page is open: its id. */
+export const PicturesOf = createContext<string | null>(null)
+const FIELD = {display: 'block', width: '100%', boxSizing: 'border-box', border: `1px solid ${NAVY}`, borderRadius: 0, background: '#fff', color: INK, font: '400 16px/24px "Gothic A1", sans-serif'} as const
+
+/** What the picture shows, for who cannot see it. Saved when it is left. */
+export function AltText({id}: {id: string}) {
+  const client = useClient({apiVersion: '2024-01-01'})
+  const [text, setText] = useState<string | null>(null) // null until it is read
+  const saved = useRef('')
+  useEffect(() => {
+    let live = true
+    setText(null)
+    Promise.resolve(client.fetch(`*[_id == $id][0].altText`, {id})).then((t: any) => { if (live) { saved.current = t ?? ''; setText(t ?? '') } }).catch(() => {})
+    return () => { live = false }
+  }, [client, id])
+  const commit = useRef(() => {})
+  commit.current = () => {
+    const next = (text ?? '').trim(), was = saved.current
+    if (text === null || next === was) return
+    saved.current = next
+    const p = client.patch(id)
+    Promise.resolve((next ? p.set({altText: next}) : p.unset(['altText'])).commit()).catch(() => { saved.current = was; say('The alt text was not saved. Try it again') })
+  }
+  useLayoutEffect(() => () => commit.current(), [id])
+  return (
+    <label style={{...LABEL, display: 'block'}}>Alt text
+      <textarea data-alt-text rows={3} disabled={text === null} value={text ?? ''} onChange={(e) => setText(e.target.value)} onBlur={() => commit.current()} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur() } }}
+        style={{...FIELD, marginTop: 6, padding: '8px 10px', resize: 'none'}} />
+    </label>
+  )
+}
+
 const SQUARE = {display: 'block', width: '100%', aspectRatio: '1 / 1', padding: 0, border: 0, borderRadius: 0, background: '#f4f4f4', cursor: 'pointer', overflow: 'hidden'} as const
 
-export function Pictures({onPick, onClose, phone = false}: {onPick: (assetId: string) => void; onClose: () => void; phone?: boolean}) {
+export function Pictures({onPick, onClose, phone = false, now}: {/** the picture there now */ now?: string; onPick: (assetId: string) => void; onClose: () => void; phone?: boolean}) {
   const client = useClient({apiVersion: '2024-01-01'})
   const {projectId, dataset} = client.config()
   const [all, setAll] = useState<{_id: string; originalFilename?: string; altText?: string}[]>([])
+  const of = useContext(PicturesOf)
+  const [pieces, setPieces] = useState<{id: string; title?: string}[]>([])
   const [search, setSearch] = useState('')
   const file = useRef<HTMLInputElement>(null)
   useEffect(() => {
     let live = true
     Promise.resolve(client.fetch(QUERY)).then((rows: any) => { if (live) setAll(rows ?? []) }).catch(() => {})
+    if (of) Promise.resolve(client.fetch(PIECES, {of})).then((rows: any) => { if (live) setPieces((rows ?? []).filter((r: any, i: number) => r.id && rows.findIndex((x: any) => x.id === r.id) === i)) }).catch(() => {})
     return () => { live = false }
-  }, [client])
+  }, [client, of])
   useEffect(() => {
     const down = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', down)
@@ -38,7 +77,14 @@ export function Pictures({onPick, onClose, phone = false}: {onPick: (assetId: st
     Promise.resolve((client as any).assets.upload('image', f, {filename: f.name})).then((asset: any) => onPick(asset._id)).catch(() => say('The picture was not added. Try it again'))
   }
   const q = search.trim().toLowerCase()
-  const shown = q ? all.filter((a) => `${a.originalFilename ?? ''} ${a.altText ?? ''}`.toLowerCase().includes(q)) : all
+  const nameOf = new Map(pieces.map((p) => [p.id, p.title ?? '']))
+  const shown = q ? all.filter((a) => `${a.originalFilename ?? ''} ${a.altText ?? ''} ${nameOf.get(a._id) ?? ''}`.toLowerCase().includes(q)) : all
+  const first = pieces.map((p) => shown.find((a) => a._id === p.id)).filter((a) => !!a), rest = shown.filter((a) => !nameOf.has(a._id))
+  const square = (a: (typeof all)[number]) => (
+    <button key={a._id} type="button" data-picture={a._id} aria-label={a.altText || nameOf.get(a._id) || a.originalFilename || 'Picture'} onClick={() => take(a._id)} style={SQUARE}>
+      <img src={cdnSrc(a._id, projectId as string, dataset as string, 240) ?? undefined} alt="" loading="lazy" decoding="async" style={{display: 'block', width: '100%', height: '100%', objectFit: 'contain'}} />
+    </button>
+  )
 
   return (
     <div data-pictures onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', top: 0, right: 0, bottom: 0, width: phone ? '100%' : 360, zIndex: 90, display: 'flex', flexDirection: 'column', background: '#fff', borderLeft: phone ? 0 : `1px solid ${NAVY}`, boxSizing: 'border-box'}}>
@@ -48,14 +94,18 @@ export function Pictures({onPick, onClose, phone = false}: {onPick: (assetId: st
         </label>
         <RButton data-pictures-close onClick={onClose}>Close</RButton>
       </div>
+      {now && (
+        <div data-picture-now style={{display: 'flex', gap: 16, margin: '0 16px 12px', paddingBottom: 12, borderBottom: `1px solid ${NAVY}`}}>
+          <img src={cdnSrc(now, projectId as string, dataset as string, 240) ?? undefined} alt="" style={{flex: 'none', width: 107, height: 107, objectFit: 'contain', background: '#f4f4f4'}} />
+          <div style={{flex: 1, minWidth: 0}}><AltText id={now} /></div>
+        </div>
+      )}
       <div style={{flex: '1 1 0', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 16px 16px'}}>
         <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4}}>
           <button type="button" data-picture-upload aria-label="Upload" onClick={() => file.current?.click()} style={{...SQUARE, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${NAVY}`, background: '#fff'}}><Plus /></button>
-          {shown.map((a) => (
-            <button key={a._id} type="button" data-picture={a._id} aria-label={a.altText || a.originalFilename || 'Picture'} onClick={() => take(a._id)} style={SQUARE}>
-              <img src={cdnSrc(a._id, projectId as string, dataset as string, 240) ?? undefined} alt="" loading="lazy" decoding="async" style={{display: 'block', width: '100%', height: '100%', objectFit: 'contain'}} />
-            </button>
-          ))}
+          {first.map(square)}
+          {first.length > 0 && rest.length > 0 && <div data-pieces-end style={{gridColumn: '1 / -1', height: 1, margin: '8px 0', background: NAVY}} />}
+          {rest.map(square)}
         </div>
       </div>
       <input ref={file} data-file type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) upload(f) }} />

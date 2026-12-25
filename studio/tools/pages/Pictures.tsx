@@ -20,34 +20,39 @@ const QUERY = `*[_type == "sanity.imageAsset" && count(*[category == "Sketch" &&
 const PIECES = `*[_type == "caseStudy" && pageType != "Case Study" && category != "Sketch" && !(_id in path("drafts.**")) && (parentBrand._ref == $of || parentBrand->parentBrand._ref == $of)] | order(_createdAt desc){title, "id": select(defined(thumbnail.asset) => thumbnail.asset._ref, mainImage.asset._ref)}`
 /** The case study whose page is open: its id. */
 export const PicturesOf = createContext<string | null>(null)
-const FIELD = {display: 'block', width: '100%', boxSizing: 'border-box', border: `1px solid ${NAVY}`, borderRadius: 0, background: '#fff', color: INK, font: '400 16px/24px "Gothic A1", sans-serif'} as const
+const FIELD = {display: 'block', width: '100%', boxSizing: 'border-box', border: `1px solid ${INK}`, borderRadius: 0, background: '#fff', color: INK, font: '400 16px/24px "Gothic A1", sans-serif'} as const
 
-/** What the picture shows, for who cannot see it. Saved when it is left. */
+/** Alt text is the picture's own, so one description serves every place it is used. Kept when the box is left, or closed with the cursor still in it; Enter keeps it too. `value` null: not read yet. */
+export function AltBox({value, onSave, onEnter}: {value: string | null; onSave: (text: string) => void; onEnter?: () => void}) {
+  const [text, setText] = useState(value ?? '')
+  useEffect(() => { setText(value ?? '') }, [value])
+  const commit = useRef(() => {})
+  commit.current = () => { if (value !== null && text.trim() !== value) onSave(text.trim()) }
+  useLayoutEffect(() => () => commit.current(), [])
+  return (
+    <label style={{...LABEL, display: 'block'}}>Alt text
+      <textarea data-alt-text data-field="alt" rows={3} disabled={value === null} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => commit.current()} style={{...FIELD, marginTop: 4, padding: '8px 10px', resize: 'none'}}
+        onKeyDown={(e) => { if (e.key !== 'Enter' || e.nativeEvent.isComposing) return; e.preventDefault(); e.currentTarget.blur(); onEnter?.() }} />
+    </label>
+  )
+}
+
+/** The same box for a picture nothing else has read: it reads and writes the words itself. */
 export function AltText({id}: {id: string}) {
   const client = useClient({apiVersion: '2024-01-01'})
-  const [text, setText] = useState<string | null>(null) // null until it is read
-  const saved = useRef('')
+  const [text, setText] = useState<string | null>(null)
   useEffect(() => {
     let live = true
     setText(null)
-    Promise.resolve(client.fetch(`*[_id == $id][0].altText`, {id})).then((t: any) => { if (live) { saved.current = t ?? ''; setText(t ?? '') } }).catch(() => {})
+    Promise.resolve(client.fetch(`*[_id == $id][0].altText`, {id})).then((t: any) => { if (live) setText(t ?? '') }).catch(() => {})
     return () => { live = false }
   }, [client, id])
-  const commit = useRef(() => {})
-  commit.current = () => {
-    const next = (text ?? '').trim(), was = saved.current
-    if (text === null || next === was) return
-    saved.current = next
-    const p = client.patch(id)
-    Promise.resolve((next ? p.set({altText: next}) : p.unset(['altText'])).commit()).catch(() => { saved.current = was; say('The alt text was not saved. Try it again') })
+  const save = (next: string) => {
+    const was = text, p = client.patch(id)
+    setText(next)
+    Promise.resolve((next ? p.set({altText: next}) : p.unset(['altText'])).commit()).catch(() => { setText(was); say('The alt text was not saved. Try it again') })
   }
-  useLayoutEffect(() => () => commit.current(), [id])
-  return (
-    <label style={{...LABEL, display: 'block'}}>Alt text
-      <textarea data-alt-text rows={3} disabled={text === null} value={text ?? ''} onChange={(e) => setText(e.target.value)} onBlur={() => commit.current()} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur() } }}
-        style={{...FIELD, marginTop: 6, padding: '8px 10px', resize: 'none'}} />
-    </label>
-  )
+  return <AltBox key={id} value={text} onSave={save} />
 }
 
 const SQUARE = {display: 'block', width: '100%', aspectRatio: '1 / 1', padding: 0, border: 0, borderRadius: 0, background: '#f4f4f4', cursor: 'pointer', overflow: 'hidden'} as const
@@ -90,7 +95,7 @@ export function Pictures({onPick, onClose, phone = false, now}: {/** the picture
     <div data-pictures onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', top: 0, right: 0, bottom: 0, width: phone ? '100%' : 360, zIndex: 90, display: 'flex', flexDirection: 'column', background: '#fff', borderLeft: phone ? 0 : `1px solid ${NAVY}`, boxSizing: 'border-box'}}>
       <div style={{display: 'flex', alignItems: 'flex-end', gap: 8, padding: '8px 16px 12px'}}>
         <label style={{flex: 1, minWidth: 0, font: '700 13px "Inter Tight", sans-serif', color: NAVY}}>Search
-          <input data-pictures-search value={search} onChange={(e) => setSearch(e.target.value)} style={{display: 'block', width: '100%', height: 44, marginTop: 6, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${NAVY}`, borderRadius: 0, background: '#fff', color: INK, font: '400 16px "Gothic A1", sans-serif'}} />
+          <input data-pictures-search value={search} onChange={(e) => setSearch(e.target.value)} style={{display: 'block', width: '100%', height: 44, marginTop: 6, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${INK}`, borderRadius: 0, background: '#fff', color: INK, font: '400 16px "Gothic A1", sans-serif'}} />
         </label>
         <RButton data-pictures-close onClick={onClose}>Close</RButton>
       </div>

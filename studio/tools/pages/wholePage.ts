@@ -1,5 +1,5 @@
 /*
-  PAGES: what is done to a page as a whole: a copy of it, off the site, gone, its place in Work. Each writes at once.
+  PAGES and PIECES: what is done to a page or a piece as a whole: a copy of it, off the site, gone, its place in Work. Each writes at once.
   Deleting and moving give back a step, so Undo and Redo work on the list as they do on a page. Off the site is undone by Publish.
   A page the site has a file for (Home, About, Blog, Contact) is always there: it is not copied, taken off or deleted.
 */
@@ -8,8 +8,9 @@ import {CONTACT_PAGE} from '../../../src/lib/builder/fixedPage'
 import {TAKEN_ADDRESSES} from '../../../src/lib/pageAddresses'
 import {newPage} from './newPage'
 import type {PageDoc} from './usePageDoc'
+import type {ListStep} from '../undo'
 
-export type ListStep = {undo: () => Promise<unknown>; redo: () => Promise<unknown>}
+export type {ListStep}
 
 const idOf = (d: {_id: string}) => d._id.replace(/^drafts\./, '')
 const bare = ({_rev, _createdAt, _updatedAt, ...d}: any) => d
@@ -18,22 +19,29 @@ const both = (client: any, id: string): Promise<any[]> => client.fetch(`*[_id in
 export const isFixed = (doc: any, published: boolean): boolean =>
   !!doc && (idOf(doc) === CONTACT_PAGE._id || (doc._type === 'page' && published && TAKEN_ADDRESSES.has(String(doc.slug?.current ?? '').toLowerCase())))
 
-/** A copy, as a draft of its own: its name and address say so, and a case study stands last in Work. */
+/** A copy, as a draft of its own: its name and address say so, and a case study stands last in Work. A sketch has no address. */
 export async function copyPage(client: any, doc: PageDoc): Promise<string> {
-  const start = await newPage(client, doc._type as any)
-  const {publishedAt: _p, homePin: _h, ...body} = bare(doc)
-  const slugs: string[] = await client.fetch(`*[_type == $type && defined(slug.current)].slug.current`, {type: doc._type})
-  const from = `${doc.slug?.current || 'page'}-copy`
-  let slug = from
-  for (let n = 2; slugs.includes(slug); n++) slug = `${from}-${n}`
-  await client.transaction().create({...body, ...(start.orderRank ? {orderRank: start.orderRank} : {}), ...(start.publishedAt ? {publishedAt: start.publishedAt} : {}), _id: `drafts.${start._id}`, title: `${doc.title || 'Untitled'} copy`, slug: {_type: 'slug', current: slug}}).commit()
+  const piece = doc._type === 'caseStudy' && doc.pageType !== 'Case Study'
+  const start: Partial<PageDoc> & {_id: string} = piece ? {_id: crypto.randomUUID()} : await newPage(client, doc._type as any)
+  const {publishedAt: _p, homePin: _h, slug: _s, ...body} = bare(doc)
+  let address: {slug?: {_type: 'slug'; current: string}} = {}
+  if (!(piece && doc.category === 'Sketch')) {
+    const slugs: string[] = await client.fetch(`*[_type == $type && defined(slug.current)].slug.current`, {type: doc._type})
+    const from = `${doc.slug?.current || (piece ? 'piece' : 'page')}-copy`
+    let slug = from
+    for (let n = 2; slugs.includes(slug); n++) slug = `${from}-${n}`
+    address = {slug: {_type: 'slug', current: slug}}
+  }
+  await client.transaction().create({...body, ...(start.orderRank ? {orderRank: start.orderRank} : {}), ...(start.publishedAt ? {publishedAt: start.publishedAt} : {}), _id: `drafts.${start._id}`, title: `${doc.title || 'Untitled'} copy`, ...address}).commit()
   return start._id
 }
 
-/** What keeps a published page where it is: Sanity does not take away what something else points at. Null when nothing does. */
+/** What keeps a published page or piece where it is: Sanity does not take away what something else points at (a draft
+    too, unless its pointer is a weak one). Null when nothing does. */
 export async function heldBy(client: any, id: string): Promise<string | null> {
-  const held: {pieces: number; other: number} = await client.fetch(`{"pieces": count(*[references($id) && _type == "caseStudy" && !(_id in path("drafts.**"))]), "other": count(*[references($id) && _type != "caseStudy"])}`, {id})
-  if (held?.pieces) return held.pieces === 1 ? '1 piece belongs to it' : `${held.pieces} pieces belong to it`
+  const held: {pieces: string[]; other: number} = await client.fetch(`{"pieces": *[references($id) && _type == "caseStudy" && !coalesce(parentBrand._weak, false)]._id, "other": count(*[references($id) && _type != "caseStudy"])}`, {id})
+  const pieces = new Set((held?.pieces ?? []).map((x) => x.replace(/^drafts\./, '')).filter((x) => x !== id)).size
+  if (pieces) return pieces === 1 ? '1 piece belongs to it' : `${pieces} pieces belong to it`
   return held?.other ? 'another page shows it' : null
 }
 
@@ -48,6 +56,15 @@ export async function deletePage(client: any, id: string): Promise<ListStep> {
   const go = () => had.reduce((t, d) => t.delete(d._id), client.transaction()).commit()
   await go()
   return {undo: () => had.reduce((t, d) => t.createOrReplace(bare(d)), client.transaction()).commit(), redo: go}
+}
+
+/** The step for documents just made (a copy, a batch of added pieces): Undo deletes them, Redo puts them back. */
+export function madeStep(client: any, ids: string[]): ListStep {
+  let gone: ListStep[] = []
+  return {
+    undo: async () => { gone = []; for (const id of ids) gone.push(await deletePage(client, id)) },
+    redo: async () => { for (const step of gone) await step.undo() },
+  }
 }
 
 const parse = (r: unknown): LexoRank | null => { try { return typeof r === 'string' ? LexoRank.parse(r) : null } catch { return null } }

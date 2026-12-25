@@ -22,9 +22,11 @@ export async function newPage(client: any, type: NewType): Promise<PageDoc> {
 
 export type Problem = 'title' | 'address' | null
 
-/* What stops Publish: no title, no address, or an address another document of this kind (or the site itself) holds. */
+/* What stops Publish (a sketch needs only its title): no title, no address, or an address another document of this kind (or the site itself) holds. */
 export async function publishProblem(client: any, doc: any): Promise<Problem> {
   if (!String(doc?.title ?? '').trim()) return 'title'
+  /* a sketch is never on the site, so it has no address to need */
+  if (doc._type === 'caseStudy' && doc.pageType !== 'Case Study' && doc.category === 'Sketch') return null
   const slug = doc.slug?.current
   if (!slug) return 'address'
   const id = String(doc._id).replace(/^drafts\./, '')

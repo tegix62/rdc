@@ -51,9 +51,6 @@ jobs:
       - name: Row miniature renders
         working-directory: ${{ github.workspace }}
         run: node scripts/test-row-miniature.mjs
-      - name: Pieces gallery renders
-        working-directory: ${{ github.workspace }}
-        run: node scripts/test-pieces-view.mjs
       - name: Corner mark survives the sign-in screen
         working-directory: ${{ github.workspace }}
         run: node scripts/test-studio-logo.mjs
@@ -69,6 +66,12 @@ jobs:
           npm install --no-save playwright@1.56.0
           npx playwright install --with-deps chromium
           node scripts/test-row-drag.mjs
+      # The Pieces tool in a real browser: its walls, adding, the panel, Undo and Publish.
+      - name: Pieces tool works
+        working-directory: ${{ github.workspace }}
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+        run: node scripts/test-pieces-tool.mjs
       - run: npx sanity deploy --yes
         env:
           # NOT SANITY_API_TOKEN, which every other workflow here uses. That

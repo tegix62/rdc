@@ -1,4 +1,4 @@
-import {WORK_CATEGORIES} from '../lib/categories'
+import {ASSET_TYPES, WORK_CATEGORIES} from '../lib/categories'
 import {wordsLink} from './wordsLink'
 import {defineField, defineType} from 'sanity'
 import {BlockMenuInput} from '../components/BlockMenu'
@@ -9,15 +9,6 @@ import {orderRankField, orderRankOrdering} from '@sanity/orderable-document-list
 import {imageSpec} from './imageFields'
 import {VideoUpload} from '../components/VideoUpload'
 import {SearchLengthInput} from '../components/CharacterCount'
-
-const ASSET_TYPES = [
-  'Identity / Brand Sheet',
-  'Apparel',
-  'Social Card',
-  'Wide Video',
-  'Packaging',
-  'Vinyl / Record',
-]
 
 /*
   ONE DOCUMENT TYPE, TWO JOBS

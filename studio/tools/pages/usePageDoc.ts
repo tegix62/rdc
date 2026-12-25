@@ -30,7 +30,7 @@ const kept = new Map<string, Kept>()
 
 /* the page's own fields as one string, whatever order its keys come in */
 const sorted = (v: any): any => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v)
-const contentOf = (d: PageDoc) => JSON.stringify(sorted(Object.fromEntries(Object.entries(d)
+export const contentOf = (d: PageDoc) => JSON.stringify(sorted(Object.fromEntries(Object.entries(d)
   .filter(([k]) => !k.startsWith('_') && k !== 'orderRank' /* its place in the list has steps of its own */))))
 
 /* A page with a file of its own (Home, About, Blog, Contact, Privacy, Image License) before its first change here: the fields it becomes. Home was drawn from Site Settings: they are read

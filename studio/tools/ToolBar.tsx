@@ -34,7 +34,7 @@ export function ToolBar({back, name, onName, nameData, middle, history, actions,
       {back ? <IconButton icon="back" label={back.label} onPress={back.onPress} data-back="" data-list-open={back.open ? '' : undefined} {...back.data} /> : <span style={{width: narrow ? 16 : 0, flex: 'none'}} /> /* the name stands 16px in, as a list's rows do */}
       {onName
         ? <button type="button" title={name} onClick={onName} style={{...look, flex: middle ? '0 1 auto' : '1 1 0', ...(middle ? {minWidth: 60, maxWidth: 240} : {}), cursor: 'pointer'}} {...nameData}>{words}</button>
-        : <span title={name} style={{...look, flex: '1 1 0', display: 'flex', alignItems: 'center'}} {...nameData}>{words}</span>}
+        : name && <span title={name} style={{...look, flex: middle ? '0 0 auto' /* what follows stands beside it */ : '1 1 0', display: 'flex', alignItems: 'center'}} {...nameData}>{words}</span>}
       {middle}
       {middle && <div style={{flex: '1 1 0'}} />}
       {history && (

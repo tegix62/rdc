@@ -32,6 +32,20 @@ const sectionsFixture = () => [
 
 const engine = process.env.BROWSER ?? 'chromium' // or webkit, Safari's engine
 const END = engine === 'webkit' && process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End' // on a Mac, End scrolls
+/* a real finger is Chromium's alone here; elsewhere the page is told the same events (it cannot scroll by them) */
+async function fingerOn(ctx, page) {
+  if (engine === 'chromium' && !process.env.TOLD) {
+    const cdp = await ctx.newCDPSession(page)
+    return (type, x, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]})
+  }
+  return (type, x, y) => page.evaluate(([type, x, y]) => {
+    const name = {touchStart: 'pointerdown', touchMove: 'pointermove', touchEnd: 'pointerup'}[type]
+    if (type === 'touchStart') window.__finger = {el: document.elementFromPoint(x, y), x, y}
+    const f = window.__finger
+    if (type !== 'touchEnd') Object.assign(f, {x, y})
+    f.el.dispatchEvent(new PointerEvent(name, {bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: name === 'pointermove' ? -1 : 0, buttons: name === 'pointerup' ? 0 : 1, clientX: f.x, clientY: f.y}))
+  }, [type, x, y])
+}
 const [TOP_KEY, LAST_KEY] = process.platform === 'darwin' ? ['Meta+ArrowUp', 'Meta+ArrowDown'] : ['Control+Home', 'Control+End']
 const browser = await playwright[engine].launch()
 const page = await browser.newPage({viewport: {width: 1440, height: 4600}})
@@ -1514,7 +1528,7 @@ for (const size of SIZES) {
   const drag = async (a, b, end = true) => {
     const from = await row(a), to = await row(b), y = to.y + (b < a ? -6 : 6)
     if (t.phone) {
-      const c = await t.ctx.newCDPSession(p), touch = (type, yy) => c.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x: from.x, y: yy}]})
+      const finger = await fingerOn(t.ctx, p), touch = (type, yy) => finger(type, from.x, yy)
       await touch('touchStart', from.y); await t.wait(330)
       for (let k = 1; k <= 5; k++) await touch('touchMove', from.y + (y - from.y) * k / 5)
       const mid = await names(); await touch('touchEnd'); return mid
@@ -2065,16 +2079,7 @@ for (const size of SIZES) {
   const ptx = () => phone.evaluate(() => (window.__tx ?? []).length)
   const pdraft = () => phone.evaluate(() => window.__docs['drafts.cs1'] ?? null)
   const psecs = async () => ((await pdraft())?.sections ?? []).map((x) => x._key).join()
-  /* a real finger is Chromium's alone here; elsewhere the page is told the same events (it cannot scroll by them) */
-  const cdp = engine === 'chromium' ? await ctx.newCDPSession(phone) : null
-  const told = (type, x, y) => phone.evaluate(([type, x, y]) => {
-    const name = {touchStart: 'pointerdown', touchMove: 'pointermove', touchEnd: 'pointerup'}[type]
-    if (type === 'touchStart') window.__finger = {el: document.elementFromPoint(x, y), x, y}
-    const f = window.__finger
-    if (type !== 'touchEnd') Object.assign(f, {x, y})
-    f.el.dispatchEvent(new PointerEvent(name, {bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: name === 'pointermove' ? -1 : 0, buttons: name === 'pointerup' ? 0 : 1, clientX: f.x, clientY: f.y}))
-  }, [type, x, y])
-  const touch = (type, x, y) => !cdp ? told(type, x, y) : cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]})
+  const touch = await fingerOn(ctx, phone)
   /* outside Chromium the finger is made of the events the tool hears, and the page itself does not scroll by it */
   const scrolls = (name, ok, detail) => (engine === 'chromium' ? check(name, ok, detail) : console.log(`not tried in ${engine}: ${name}`))
   const finger = async (from, to, steps = 10, spend = [2, 812], hold = 0) => {
@@ -2084,7 +2089,7 @@ for (const size of SIZES) {
     await touch('touchEnd')
     /* the first tap after a scripted gesture is taken as stopping a fling, and makes no click: spend it on nothing */
     await phone.waitForTimeout(100)
-    if (!cdp) return
+    if (engine !== 'chromium') return
     await phone.touchscreen.tap(...spend)
     await phone.waitForTimeout(100)
   }

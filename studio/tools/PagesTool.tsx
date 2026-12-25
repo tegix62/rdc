@@ -10,7 +10,7 @@
   src/lib/builder/edit.ts.
 */
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
-import {useClient, useDocumentOperation} from 'sanity'
+import {useClient} from 'sanity'
 import {route, useRouter} from 'sanity/router'
 import {PostCanvas} from './pages/PostCanvas'
 import type {PostCtl, PostState} from './pages/PostCanvas'
@@ -32,18 +32,18 @@ import type {PageTop} from './pages/PageCanvas'
 import type {CanvasApi, GridId, Pick} from './pages/PageCanvas'
 import {PageList, pageName} from './pages/PageList'
 import type {PageEntry} from './pages/PageList'
-import {newPage, publishProblem} from './pages/newPage'
-import type {NewType, Problem} from './pages/newPage'
+import {newPage} from './pages/newPage'
+import type {NewType} from './pages/newPage'
+import {PublishButton, useProblem} from './pages/PublishButton'
 import {BESIDE_W, GridButton, PhoneTools} from './pages/PhoneChrome'
 import {IconButton, RButton, R_CSS} from './button'
-import {FAINT} from './buttonStyle'
 import {PicturesOf} from './pages/Pictures'
-import {copyPage, deletePage, heldBy, isFixed, orderWork, takeOff, type ListStep} from './pages/wholePage'
+import {copyPage, deletePage, heldBy, isFixed, orderWork, takeOff} from './pages/wholePage'
 import {ListOver} from './DocList'
 import {ToolBar} from './ToolBar'
 import {PageSettings} from './pages/PageSettings'
 import {say} from './pages/saving'
-import {useUndoKeys} from './undo'
+import {useListSteps, useUndoKeys, type ListSteps} from './undo'
 import {useOwnPress} from './pages/useOwnPress'
 import {usePageDoc} from './pages/usePageDoc'
 import {isOwnBlock, rowsOnly} from '../../src/lib/homeBlocks'
@@ -52,44 +52,8 @@ import {ALERT, COLOR, NAVY} from './look'
 
 const validSections = (doc: any): any[] => (Array.isArray(doc?.sections) ? doc.sections.filter((x: any) => x && typeof x._type === 'string') : [])
 
-/* Publish: the document's own publish operation (what Structure's Publish runs), after any change still being written. */
-function PublishButton({id, doc, problem, hasDraft, idle, onBlocked}: {id: string; doc: any; problem: Problem; hasDraft: boolean; idle: () => Promise<boolean>; onBlocked: () => void}) {
-  const {publish} = useDocumentOperation(id, doc._type)
-  const op = useRef(publish)
-  op.current = publish
-  const client = useClient({apiVersion: '2024-01-01'})
-  const latest = useRef(doc)
-  latest.current = doc
-  /* off with no title or address, but still pressable: the press shows which box needs changing */
-  const off = !!problem || !hasDraft || !!publish.disabled
-  const press = async () => {
-    /* what is on the page, never the words before a change that is not saved yet */
-    if (!(await idle())) return
-    const wrong = await publishProblem(client, latest.current).catch(() => { say('Not published: no connection'); return undefined })
-    if (wrong === undefined) return
-    if (wrong) { onBlocked(); return }
-    /* Studio hears of the draft a moment after it is saved */
-    for (let i = 0; i < 30 && op.current.disabled; i++) await new Promise((r) => setTimeout(r, 100))
-    if (op.current.disabled) { say('Not published yet: try again in a moment'); return }
-    op.current.execute()
-  }
-  /* faint when there is nothing to publish; with something missing it is still pressed, to say what */
-  return <RButton variant="primary" data-publish disabled={off && !problem} data-off={off || undefined} style={off && problem ? {background: 'none', color: FAINT} : undefined} onClick={() => { void press() }}>Publish</RButton>
-}
-
-function useProblem(client: any, doc: any): Problem {
-  const [problem, setProblem] = useState<Problem>(null)
-  useEffect(() => {
-    let live = true
-    if (doc) publishProblem(client, doc).then((p) => { if (live) setProblem(p) }).catch(() => {})
-    else setProblem(null)
-    return () => { live = false }
-  }, [client, doc?._id, doc?.title, doc?.slug?.current])
-  return problem
-}
-
 /* kept while Studio is open, as a page's own steps are */
-const listSteps: {undo: ListStep[]; redo: ListStep[]} = {undo: [], redo: []}
+const listSteps: ListSteps = {undo: [], redo: []}
 
 function PagesTool() {
   const router = useRouter()
@@ -103,15 +67,7 @@ function PagesTool() {
   const {doc, hasDraft, published, write, undo, canUndo, redo, canRedo, error, idle} = usePageDoc(openId, unsaved)
   useOwnPress()
   /* the list has steps of its own (a page deleted, Work put in order): Undo is theirs while the list is what is on the screen */
-  const [, listMoved] = useState(0)
-  const listDo = (from: 'undo' | 'redo', to: 'undo' | 'redo') => {
-    const step = listSteps[from].pop()
-    if (!step) return
-    listMoved((n) => n + 1)
-    step[from]().then(() => { listSteps[to].push(step) }, () => { listSteps[from].push(step); say('Not done: no connection') }).finally(() => listMoved((n) => n + 1))
-  }
-  const listStep = (step: ListStep) => { listSteps.undo.push(step); listSteps.redo = []; listMoved((n) => n + 1) }
-  const listHistory = {canUndo: listSteps.undo.length > 0, undo: () => listDo('undo', 'redo'), canRedo: listSteps.redo.length > 0, redo: () => listDo('redo', 'undo')}
+  const {push: listStep, history: listHistory} = useListSteps(listSteps, () => say('Not done: no connection'))
   const listAny = listHistory.canUndo || listHistory.canRedo
   const [settings, setSettings] = useState(false)
   const [blocked, setBlocked] = useState(false) // Publish was pressed with something missing

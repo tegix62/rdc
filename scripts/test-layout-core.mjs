@@ -836,12 +836,11 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('Crop chosen in Studio wins over transparency', L.pictureFit({_type: 'image', hasAlpha: true, boxFit: 'crop'}) === 'crop')
 }
 
-/* The preview build marks fetched strings for click-to-edit; a post's layout is parsed JSON, so it must be on the never-mark list */
+/* The preview used to hide markers in fetched strings, and a post's layout is parsed JSON: they must not come back */
 {
   const {readFile} = await import('node:fs/promises')
   const src = await readFile(path.join(root, 'src/lib/sanity.ts'), 'utf8')
-  const list = /const NON_TEXT_FIELDS = new Set\(\[([\s\S]*?)\]\)/.exec(src)?.[1] ?? ''
-  check('layoutSpec is never marked by the preview build (it is parsed as JSON)', /'layoutSpec'/.test(list))
+  check('the site asks Sanity for text with nothing hidden in it', !/\bstega\s*:|withConfig/.test(src))
 }
 
 /* Desktop scale (Chris, 2026-12-07: 18px): the estimate and the page's CSS must agree on the frame width and the text size */

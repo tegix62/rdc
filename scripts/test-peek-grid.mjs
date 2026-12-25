@@ -48,7 +48,6 @@ await build({
   platform: 'node',
   packages: 'external',
   define: {
-    'import.meta.env.PUBLIC_SANITY_VISUAL_EDITING': '"false"',
     // Off, so the client reads published content only - see sanity.ts.
     'import.meta.env.PUBLIC_IS_PREVIEW': '"false"',
     'import.meta.env.PUBLIC_SANITY_STUDIO_URL': '"https://example.sanity.studio"',

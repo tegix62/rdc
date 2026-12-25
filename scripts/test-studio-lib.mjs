@@ -31,7 +31,6 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const {arrangeTools, TOOL_ORDER} = await loadStudioModule(root, 'studio/lib/navTools.ts')
   const input = [
     {name: 'vision', title: 'Vision'},
-    {name: 'presentation', title: 'Presentation'},
     {name: 'fonts', title: 'Fonts'},
     {name: 'layouts', title: 'Layouts'},
     {name: 'mystery', title: 'Mystery'},
@@ -44,14 +43,14 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const out = arrangeTools(input)
   const names = out.map((t) => t.name)
 
-  check('TOOL_ORDER is the agreed five, Pages first', same(TOOL_ORDER, ['pages', 'pieces', 'rooms', 'structure', 'presentation']))
+  check('TOOL_ORDER is the agreed order, Pages first', same(TOOL_ORDER, ['pages', 'pieces', 'rooms', 'structure']))
   check('vision, fonts and layouts are dropped', !names.includes('vision') && !names.includes('fonts') && !names.includes('layouts'), names.join(', '))
-  check('known tools in TOOL_ORDER, unknown ones after', same(names, ['pages', 'pieces', 'rooms', 'structure', 'presentation', 'mystery']), names.join(', '))
-  check('presentation is called Click to edit', out.find((t) => t.name === 'presentation')?.title === 'Click to edit')
+  check('known tools in TOOL_ORDER, unknown ones after', same(names, ['pages', 'pieces', 'rooms', 'structure', 'mystery']), names.join(', '))
   check('input is not mutated', JSON.stringify(input) === before)
   /* Studio opens on the first tool of its config, not of the bar */
   const {readFileSync} = await import('node:fs')
   const config = readFileSync(path.join(root, 'studio/sanity.config.ts'), 'utf8')
+  check('Click to edit is gone (Pages types on the page itself)', !/presentationTool/.test(config))
   check('Studio opens on Pages: it is first in the config', /tools: \(prev\) => \[pagesTool, piecesTool, roomsTool, \.\.\.prev\]/.test(config))
 }
 

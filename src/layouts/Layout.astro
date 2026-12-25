@@ -6,7 +6,6 @@ import '../styles/global.css';
 import { getSiteSettings } from '../lib/queries';
 import Img from '../components/Img.astro';
 import { hasAsset, imageUrl, socialCardDimensions, socialCardUrl } from '../lib/image';
-import VisualEditing from '../components/VisualEditing.astro';
 import MetaPixel from '../components/MetaPixel.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import PageDeck from '../components/PageDeck.astro';
@@ -522,7 +521,6 @@ const COPIER = true;
         user-select: none;
       }
     </style>
-    <VisualEditing />
     <script>
       function bindNav() {
         const navToggle = document.querySelector<HTMLButtonElement>('#site-nav-toggle');

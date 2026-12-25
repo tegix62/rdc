@@ -36,9 +36,8 @@ export function readingTime(blocks: unknown): string | null {
       over a whole article - "96 min read" and "170 min read", which would be
       19,000 and 34,000 words.
 
-      It only bites on the preview build, since stega is off in production
-      (see VISUAL_EDITING in lib/sanity.ts) - so the numbers were wrong
-      exactly where they were being looked at.
+      It only bit on the preview build, which carried those markers until Click to
+      edit went (DEAD.md). Pasted text can still bring a few of its own.
 
       This is the hazard lib/stega.ts warns about in general terms: "the
       string is no longer the string, so a comparison fails, a lookup misses,

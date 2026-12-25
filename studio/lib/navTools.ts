@@ -1,19 +1,15 @@
 /*
   THE TOP BAR, decided as data so scripts/test-studio-lib.mjs can check it.
 
-  Five tools, in the order Chris reaches for them, under names that say what they do. Vision (a developer's query
+  Four tools, in the order Chris reaches for them, under names that say what they do. Vision (a developer's query
   console), Fonts (a deep setting, now inside Site settings) and Layouts (its grids are in the Layout view) are dropped
   even if something registers them. Rendered by components/NavToolMenu.tsx.
 */
 
-export const TOOL_ORDER = ['pages', 'pieces', 'rooms', 'structure', 'presentation']
+export const TOOL_ORDER = ['pages', 'pieces', 'rooms', 'structure']
 
 // 'layouts': the Layouts tool is gone (Pages part 3); no document used a grid of Chris's own.
 const DROPPED = new Set(['vision', 'fonts', 'layouts'])
-
-const TITLES: Record<string, string> = {
-  presentation: 'Click to edit',
-}
 
 export function arrangeTools<T extends {name: string; title: string}>(tools: T[]): T[] {
   const rank = (t: T) => {
@@ -24,5 +20,5 @@ export function arrangeTools<T extends {name: string; title: string}>(tools: T[]
     .filter((t) => !DROPPED.has(t.name))
     .map((t, i) => ({t, i}))
     .sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i)
-    .map(({t}) => ({...t, title: TITLES[t.name] ?? t.title}))
+    .map(({t}) => t)
 }

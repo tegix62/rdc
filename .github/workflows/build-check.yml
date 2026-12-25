@@ -14,7 +14,7 @@ on:
       # adds a workflow would otherwise never run it.
       - '.github/workflows/**'
       # scripts/ too, because this workflow RUNS scripts - test-images.mjs,
-      # test-image-guards.mjs, and build-overlay.mjs via `npm run build` - and
+      # test-image-guards.mjs, and everything `npm run build` calls - and
       # none of them were in this list. So a commit that changed only a test
       # script did not re-run the check that executes it: the fix for a red build
       # check silently never ran, and the branch sat looking unverified because

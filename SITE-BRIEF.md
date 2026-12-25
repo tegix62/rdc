@@ -160,7 +160,7 @@ Worth knowing so a proposal doesn't reinvent them.
 - **Images** — every image carries width/height and a srcset; per-image "serve
   exactly as uploaded" for work Chris compressed himself; animated sources
   bypass the CDN's re-encode and ship as-is; hotspot/crop from Studio is respected.
-- **Visual editing** — Sanity Presentation works against the preview build.
+- **Visual editing** — pages are typed and arranged in Studio's Pages tool; the preview build shows drafts.
   **Deliberately off in production.**
 - **SEO** — meta, OG, Twitter, canonicals, sitemap, robots, and JSON-LD
   (`Organization` / `WebSite` / `WebPage`, plus `CreativeWork` on case studies

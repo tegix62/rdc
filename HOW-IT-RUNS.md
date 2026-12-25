@@ -135,12 +135,9 @@ Cloudflare).
   done one step at a time, with the build checks and a screenshot comparison
   against the old build. Currently Astro 7, Sanity Studio 6 and React 19, on
   Node 22.23 or later (Astro 7's minimum; the workflows install the latest 22).
-- **Two settings the upgrades depend on.** `compressHTML: true` in
+- **One setting the upgrades depend on.** `compressHTML: true` in
   `astro.config.mjs`: Astro 7's default drops spaces where a template line
-  ends in a tag, so words run together. And since visual editing 6 the
-  editing overlay comes as two files, `sanity-visual-editing.js` and `.css`;
-  `scripts/build-overlay.mjs` makes or deletes both, and the production gate
-  fails if either ships.
+  ends in a tag, so words run together.
 - **Known open advisories:** the site's `npm audit` is clean. Studio's lists
   three (js-yaml, minimatch, smol-toml), all inside Sanity's own command-line
   tool (`@sanity/cli`). That runs on a developer machine or in CI, never in

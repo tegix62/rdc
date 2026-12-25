@@ -23,8 +23,8 @@ live" below.
   and the sketches are in the **Pieces** tool, along the top.
 - **Writing:** Pages, Blog.
 - **Site settings:** the settings themselves, the Contact form, and Fonts.
-- Along the top: **Pages** (Studio opens there), **Pieces**, **Rooms**,
-  **Structure** (these forms) and **Click to edit** (the site, clickable).
+- Along the top: **Pages** (Studio opens there), **Pieces**, **Rooms** and
+  **Structure** (these forms).
 
 A project opens on **Page**: a folded Intro, then the Page Builder. Its
 title and everything else are under **Tile & details**. A piece opens on its
@@ -73,47 +73,11 @@ it will look on the page.
 - **Add a block** from the picture menu; the four specialty blocks are under
   Rarely used.
 
-## The Webflow-ish way: Click to edit
+## Typing on the page itself
 
-Studio has a **Click to edit** tab that loads the site in a panel next to the
-editor. Click any bit of text on the page and it jumps straight to the field
-that produced it - no hunting through documents.
-
-There are two ways to run it.
-
-### Locally - the full experience
-
-Changes appear **as you type**, which is the closest thing to Webflow.
-
-In one terminal:
-
-```
-npm install
-npm run dev
-```
-
-In a second terminal:
-
-```
-cd studio
-npm install
-npm run dev
-```
-
-Open **http://localhost:3333**, go to the **Click to edit** tab. The site
-loads in the panel. Click text to edit it; the page updates instantly.
-
-### From any device - no setup
-
-Open **https://rumeau-design-co.sanity.studio** and use the Click to edit tab.
-Click-to-edit works the same, but the page only reflects your changes **after
-a rebuild** (a minute or two), not as you type - the deployed site is
-pre-built.
-
-This previews **https://preview.rumeau-design-co.pages.dev**, which is the
-stable address for the current build. Individual deploys also get their own
-throwaway URL with a random prefix; that one changes every push, so bookmark
-the `preview.` one.
+Open a page in **Pages** and press the words: they are typed where they stand, and saved as you go. Nothing is on the live
+site until **Publish**. The preview, **https://preview.rumeau-design-co.pages.dev**, shows it a minute or two later, drafts
+and all; it is the address to bookmark.
 
 ## Seeing changes live
 

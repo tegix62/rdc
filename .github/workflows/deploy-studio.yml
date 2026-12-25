@@ -83,8 +83,8 @@ jobs:
           # to satisfy this one job would hand all of them permissions they
           # have no use for.
           SANITY_AUTH_TOKEN: ${{ secrets.SANITY_DEPLOY_TOKEN }}
-          # Which site the Presentation tab previews. Defaults to the deployed
-          # preview (see sanity.config.ts); override with the PREVIEW_SITE_URL
+          # Which site Studio's preview links open. Defaults to the deployed
+          # preview (studio/components/PagePreview.tsx); override with the PREVIEW_SITE_URL
           # repository variable if that address ever changes.
           SANITY_STUDIO_PREVIEW_URL: ${{ vars.PREVIEW_SITE_URL }}
           SANITY_STUDIO_UPLOAD_URL: ${{ vars.SANITY_STUDIO_UPLOAD_URL }}

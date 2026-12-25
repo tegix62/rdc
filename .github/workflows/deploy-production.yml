@@ -23,11 +23,10 @@ name: Deploy to production
 # How this build differs from the preview one (deploy-pages.yml), which is the
 # whole reason the gate exists:
 #
-#   PUBLIC_SANITY_VISUAL_EDITING   preview: true    here: unset
 #   PUBLIC_IS_PREVIEW              preview: true    here: unset
 #
-# Two variables. Unset means false. Neither has any visible effect on a page,
-# which is exactly why they are checked by measurement rather than by reading
+# One variable. Unset means false. It has no visible effect on a page,
+# which is exactly why it is checked by measurement rather than by reading
 # this file and believing it.
 
 on:

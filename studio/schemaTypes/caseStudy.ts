@@ -1,4 +1,5 @@
 import {WORK_CATEGORIES} from '../lib/categories'
+import {wordsLink} from './wordsLink'
 import {defineField, defineType} from 'sanity'
 import {BlockMenuInput} from '../components/BlockMenu'
 import {blockPreviewUrl} from '../lib/blockMenu'
@@ -626,22 +627,7 @@ export default defineType({
               {title: 'Bold', value: 'strong'},
               {title: 'Italic', value: 'em'},
             ],
-            annotations: [
-              {
-                name: 'link',
-                type: 'object',
-                title: 'Link',
-                fields: [
-                  {
-                    name: 'href',
-                    type: 'url',
-                    title: 'URL',
-                    validation: (Rule: any) =>
-                      Rule.uri({scheme: ['http', 'https', 'mailto']}).required(),
-                  },
-                ],
-              },
-            ],
+            annotations: [wordsLink],
           },
         },
       ],
@@ -923,23 +909,11 @@ export default defineType({
           styles: [{title: 'Normal', value: 'normal'}],
           lists: [],
           marks: {
-            decorators: [{title: 'Bold', value: 'strong'}],
-            annotations: [
-              {
-                name: 'link',
-                type: 'object',
-                title: 'Link',
-                fields: [
-                  {
-                    name: 'href',
-                    type: 'url',
-                    title: 'URL',
-                    validation: (Rule: any) =>
-                      Rule.uri({scheme: ['http', 'https', 'mailto']}).required(),
-                  },
-                ],
-              },
+            decorators: [
+              {title: 'Bold', value: 'strong'},
+              {title: 'Italic', value: 'em'},
             ],
+            annotations: [wordsLink],
           },
         },
       ],

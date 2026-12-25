@@ -1,0 +1,80 @@
+# UI rules
+
+Read this before changing anything a person sees or presses in the Studio (Pages, Rooms, Pieces, Site) or in a client's room.
+Every shared part, in every state, is drawn from the live code at `/parts/` (`public/parts/`, built by `scripts/build-parts.mjs`).
+This page is the one copy of these rules. Specs say what a feature does; where one disagrees with this page about look or
+behavior, this page wins. Chris changes the rules; a session writes the change here in the same commit.
+
+## What it is for
+
+One simple building experience, like Cargo, as good on a phone as on a computer. Minimal but sophisticated. No part of the
+site gets a better version of a thing while the others keep the old one.
+
+## How things behave
+
+1. **If a thing shows what it does, it has no word, heading or explanation.** Icons and pictures first. Every button still
+   has a name for a screen reader and as a tooltip. A choice nobody could guess from its picture keeps its word.
+2. **Undo is the safety net.** Everything can be undone and redone, so there is no "are you sure?". Only what cannot be
+   brought back asks first (a file, a question, a sketch, a sent update), with a second press on the same button.
+3. **Settings are on the piece.** Pick it and its buttons are there. Page settings holds only what the page does not show.
+4. **Words are typed where they stand.** One press puts the cursor in. No form, no box that opens somewhere else.
+5. **A plus brings up a menu.** An empty place shows a dashed spot with the icon of what goes in it. Visitors never see one.
+6. **One change, one save, one Undo step.** It saves by itself. Looking at something never writes anything.
+7. **Layouts take the content into account.** Nothing is sliced, boxes reach their lines, everything stands on one shared
+   left edge.
+8. **What is drawn while editing is what the site draws.** If the site shows a color, a crop or a size, so does the editor.
+9. **The same on a phone.** Buttons are at least 44px and a picked piece's buttons are in the bar at the bottom, above the
+   keyboard while typing. Nothing scrolls sideways. The bar with Publish never leaves the screen. Buttons never cover the
+   words they are for.
+10. **What failed is said once, in plain words, with what happens next.** Nothing is said when all went well.
+
+## How it looks
+
+- **Type:** Inter Tight for names and buttons, Gothic A1 for what is read. Never a third font: arrows, crosses and checks are
+  drawn, not typed.
+- **Color:** navy is what can be pressed, ink is what is read, white is the page, light gray is a panel. Alert red is only for
+  an error, what is overdue, and taking something away. Light navy (#8fa5e6) is only for what does nothing now, and guide lines.
+- **Chosen:** bold, with a navy line under it. Never a box, never color alone. A filled button is never a choice.
+- **Filled navy:** the one main thing on a screen, once.
+- **Never:** gray text, transparency, shadows, round corners, middle dots or "..." in copy.
+- **Icons:** thin lines, 24px square, square ends.
+- **Words:** short, plain, Chris's own. American spelling. Never "lattice" or "Rail".
+- **iPhone:** no Sanity UI text fields or checkboxes on a narrow screen. Typing is 16px, or the phone zooms in.
+
+## Which part to use
+
+| For | Use |
+|---|---|
+| Colors, fonts, the name over a field | `studio/tools/look.ts` |
+| A button; an icon button; choices side by side | `RButton`, `IconButton`, `Group` in `studio/tools/button.tsx` |
+| An icon or a grid's picture | `studio/tools/icons.tsx` |
+| The top bar, with Undo and Redo | `studio/tools/ToolBar.tsx` |
+| The list of pages or rooms | `studio/tools/DocList.tsx` |
+| Undo and Redo | `studio/tools/undo.ts` |
+| Typing on the page; Bold, Italic, Link | `TypeWords`, `WordTools` in `studio/tools/pages/TypeWords.tsx` |
+| A picked piece's buttons: on it, or at the bottom of a phone | `OnPiece`, `PhoneTools` in `studio/tools/pages/PhoneChrome.tsx` |
+| Choosing or uploading a picture | `studio/tools/pages/Pictures.tsx` |
+| A link or video address under a piece | `BlockFields` in `studio/tools/pages/BlockFace.tsx` |
+| Fields in Rooms | `RoomsTextInput`, `RoomsTextArea`, `RoomsCheckbox` |
+
+Improve the part; never make a second version beside it. If a place cannot use it yet, tell Chris and add a line below.
+
+## Still in two versions
+
+| Part | Pages | Rooms |
+|---|---|---|
+| Text boxes | `pages/PageSettings.tsx` | `RoomsTextInput`, `RoomsTextArea` (Sanity's own on a computer) |
+| Adding a piece | `pages/Chooser.tsx`, `AddSheet.tsx` | `rooms/ElementChooser` |
+| Choosing a grid | `pages/Bar.tsx`, `PhoneChrome.tsx` | `rooms/LayoutBar` |
+| A picked piece's buttons on a phone | `pages/PhoneChrome.tsx` | `rooms/PhoneBlockBar`, `PhonePageBar` |
+| The panel of settings | `pages/PageSettings.tsx` | `rooms/Drawer` |
+| Dragging | `pages/feel.ts` | `rooms/Preview.tsx` |
+
+Not on the shared parts at all (Sanity's own look): Structure, Alt text, Bulk sketches, Fonts. The four tabs plan
+(`docs/superpowers/specs/2026-12-25-studio-four-tabs-design.md`) replaces them.
+
+## Before calling a UI change done
+
+- Pictures of it at 1440 and 390 wide, looked at, not only taken. Chris sees pictures before anything new is built.
+- Undo and Redo tried on it, and it works by finger.
+- `node scripts/build-parts.mjs` if a shared part changed, and commit `public/parts/`.

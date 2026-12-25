@@ -1,5 +1,11 @@
 # Notes for Claude sessions in this repo
 
+## UI rules
+
+Before changing anything a person sees or presses, read `docs/ui-rules.md`: how things behave, how they look, and which shared part to
+use. It is the one copy; the lines on look below point to it. After changing a shared part run `node scripts/build-parts.mjs` and
+commit `public/parts/`.
+
 ## Rooms (client rooms and the Rooms admin tool)
 
 Before doing ANY work on Rooms (the client room pages under `/for/`, the Studio Rooms
@@ -15,8 +21,7 @@ Short rules that are easy to get wrong:
   Sanity UI text fields or checkboxes (text fields leave the top of the page unpainted on iOS Safari; the
   Sanity checkbox is an invisible full-size input that kept toggling on taps elsewhere).
 - Clients must only ever receive the watermarked client copy of a sketch, never the original.
-- Look: two fonts (Inter Tight, Gothic A1), navy/ink/white/light gray plus one alert red,
-  square corners, no transparency, no gray text, no dots in copy.
+- Look: `docs/ui-rules.md`.
 - Do not merge, deploy or open PRs unless Chris asks.
 
 ## One layout across the site

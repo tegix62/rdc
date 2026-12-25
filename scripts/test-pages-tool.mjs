@@ -34,12 +34,12 @@ const engine = process.env.BROWSER ?? 'chromium' // or webkit, Safari's engine
 const END = engine === 'webkit' && process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End' // on a Mac, End scrolls
 const [TOP_KEY, LAST_KEY] = process.platform === 'darwin' ? ['Meta+ArrowUp', 'Meta+ArrowDown'] : ['Control+Home', 'Control+End']
 const browser = await playwright[engine].launch()
-const page = await browser.newPage({viewport: {width: 1440, height: 3600}})
+const page = await browser.newPage({viewport: {width: 1440, height: 4600}})
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
 await page.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#8fa5e6"/></svg>'}))
-await page.setContent('<body style="margin:0"><div id=app style="height:3600px"></div>')
+await page.setContent('<body style="margin:0"><div id=app style="height:4600px"></div>')
 /* chance in the tool (deals, new keys) is seeded here, so a run is the same run every time */
 await page.evaluate((seed) => { let s = seed; Math.random = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296) }, Number(process.env.SEED ?? 7))
 await page.evaluate((s) => {
@@ -1273,7 +1273,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('pressed again, a project comes off', keys((await secsOf())[1].projects.map((p) => p._ref)) === 'chat')
   await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement?.blur?.()); await page.keyboard.press('Delete'); await settle(100)
   check('a piece of Home is never removed', (await secsOf()).length === 4 && (await page.locator('[data-remove]').count()) === 0)
-  await page.setViewportSize({width: 1440, height: 3600})
+  await page.setViewportSize({width: 1440, height: 4600})
 }
 
 {
@@ -1290,6 +1290,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 }
 const RANK = '0|hzzzzz:'
 const SIZES = [{name: '1440x900', viewport: {width: 1440, height: 900}}, {name: '390x844', viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true}]
+/* a case study's pieces begin under its top: scrolled down to, as a person would, before a check presses a spot on the screen */
+const toPieces = (p) => p.evaluate(() => { const top = document.querySelector('[data-case-top]'); if (top) top.closest('[data-canvas]').scrollTop = top.offsetHeight })
 async function mount({name, ...size}, docs, assets = []) {
   const ctx = await browser.newContext(size)
   const p = await ctx.newPage()
@@ -1309,7 +1311,7 @@ async function mount({name, ...size}, docs, assets = []) {
   /* to the list: on a phone it opens over the page */
   const list = async () => { if ((await p.locator('[data-page-list]').count()) === 0) await tap('[data-back]') }
   const plus = async (type) => { await list(); await tap(`[data-page-list] [data-new="${type}"]`); await p.waitForSelector('[data-page]'); await wait(250) }
-  const openPage = async (id) => { await list(); await tap(`[data-page-list] [data-page-entry="${id}"]`); await wait(250) }
+  const openPage = async (id) => { await list(); await tap(`[data-page-list] [data-page-entry="${id}"]`); await wait(250); await toPieces(p) }
   const settings = () => p.locator('[data-page-settings]')
   const settingsOpen = () => settings().evaluate((e) => getComputedStyle(e).visibility === 'visible')
   const focused = () => p.evaluate(() => document.activeElement?.getAttribute('data-field') ?? null)
@@ -1755,6 +1757,63 @@ for (const size of SIZES) {
   await f.fill('For search'); await f.blur(); await t.wait(200)
   const d = await t.p.evaluate(() => window.__docs['drafts.bpd'])
   check('a post description is saved where the blog reads it', d?.metaDescription === 'For search' && !('seoDescription' in d), JSON.stringify(d && {m: d.metaDescription, s: d.seoDescription}))
+  await t.ctx.close()
+}
+/* the top of a case study (CaseTop.tsx): drawn over its pieces, changed where it stands */
+for (const size of SIZES) {
+  const full = {_id: 'ct', _type: 'caseStudy', pageType: 'Case Study', title: 'Kettle', slug: {current: 'kettle'}, mainImage: asset('hero', 1600, 1200), clientLogo: asset('logo', 400, 200), summary: [blk('s1', 'First words'), blk('s2', 'Second words')], creditsText: [blk('c1', 'Type by Ann')], sections: [{_type: 'textSection', _key: 'w', body: [blk('w1', 'A piece')]}]}
+  const t = await mount(size, {ct: full, cn: {_id: 'cn', _type: 'caseStudy', pageType: 'Case Study', title: '', sections: []}, pg: {_id: 'pg', _type: 'page', title: 'Plain', slug: {current: 'plain'}, sections: []}})
+  const {p, name} = t, top = (k) => `[data-top-part="${k}"]`
+  const saved = (id = 'ct') => p.evaluate((i) => window.__docs[`drafts.${i}`] ?? null, id)
+  const type = async (part, words, all = true) => { await t.tap(top(part)); if (all) await p.keyboard.press('Control+A'); await p.keyboard.type(words) }
+  const undo = async () => { await t.tap('[data-undo]'); await t.wait(150) }
+  await t.openPage('pg')
+  check(`${name}: a page has no case study top`, (await p.locator('[data-case-top]').count()) === 0)
+  await t.openPage('ct')
+  check(`${name}: a case study shows its top, and showing it writes nothing`, (await p.locator('[data-case-top]').innerText()).includes('Second words') && (await p.locator(top('headline')).innerText()) === 'Kettle' && (await p.locator('[data-client-logo]').count()) === 1 && (await saved()) === null)
+  const [a, b] = await p.evaluate(() => [document.querySelector('[data-case-top]').getBoundingClientRect().bottom, document.querySelector('[data-page]').getBoundingClientRect().top])
+  check(`${name}: the pieces begin where the top ends`, Math.abs(a - b) <= 1, `${a} ${b}`)
+
+  await type('headline', 'How a kettle sold out'); await p.keyboard.press('Enter'); await t.wait(150)
+  let d = await saved()
+  check(`${name}: a headline typed on the page is the page's own, the name stays`, d?.headline === 'How a kettle sold out' && d.title === 'Kettle', JSON.stringify([d?.headline, d?.title]))
+  await type('headline', 'Kettle'); await p.keyboard.press('Enter'); await t.wait(150)
+  check(`${name}: the name typed again is no headline of its own`, !('headline' in (await saved())))
+  await undo(); check(`${name}: Undo gives the headline back`, (await saved()).headline === 'How a kettle sold out')
+
+  await t.tap(`${top('summary')} p`); await p.keyboard.press('End'); await p.keyboard.type(' and more')
+  check(`${name}: Bold, Italic and Link while the summary is typed`, (await p.locator('[data-bold]').isVisible()) && (await p.locator('[data-link]').first().isVisible()))
+  await p.keyboard.press('Escape'); await t.wait(150)
+  d = await saved()
+  check(`${name}: the summary keeps what was typed, its other paragraph as it was`, d.summary.length === 2 && d.summary.some((x) => x.children[0].text.includes(' and more')) && d.summary.map((x) => x._key).join() === 's1,s2', JSON.stringify(d.summary.map((x) => x.children[0].text)))
+  await type('credits', 'Type by Bea'); await p.keyboard.press('Escape'); await t.wait(150)
+  check(`${name}: credits are typed there too`, (await saved()).creditsText[0].children[0].text === 'Type by Bea')
+  await t.tap(top('stat')); await p.keyboard.type('Sold out in 2 days'); await p.keyboard.press('Enter'); await t.wait(150)
+  check(`${name}: a result is typed into its empty spot`, (await saved()).resultStat === 'Sold out in 2 days')
+  await type('stat', ''); await p.keyboard.press('Delete'); await p.keyboard.press('Enter'); await t.wait(150)
+  check(`${name}: a result rubbed out is gone`, !('resultStat' in (await saved())), JSON.stringify((await saved()).resultStat))
+
+  await t.tap(top('opening')); await t.tap('[data-opening-fit="whole"]'); await t.wait(120)
+  check(`${name}: the opening picture is shown whole`, (await saved()).heroFit === 'whole' && (await p.locator('[data-opening-fit="whole"]').getAttribute('aria-pressed')) === 'true')
+  await t.tap('[data-opening-video]'); await p.locator('[data-block-fields] input').fill('https://youtu.be/9u9BV9wW9Ik'); await p.keyboard.press('Enter'); await t.wait(150)
+  check(`${name}: a link makes the opening a video, its picture kept`, (await saved()).heroVideo === 'https://youtu.be/9u9BV9wW9Ik' && !!(await saved()).mainImage)
+  await t.tap('[data-video-playback="click"]'); await t.wait(100)
+  check(`${name}: how the video starts`, (await saved()).heroVideoPlayback === 'click')
+  await t.tap('[data-bar-remove]'); await t.wait(150)
+  d = await saved()
+  check(`${name}: the bin takes the video and the picture is there again`, !d.heroVideo && !!d.mainImage)
+  await t.tap(top('logo')); await t.tap('[data-bar-remove]'); await t.wait(150)
+  check(`${name}: the logo is taken off, and Undo brings it back`, !('clientLogo' in (await saved())))
+  await undo(); check(`${name}: the logo is back`, !!(await saved()).clientLogo)
+
+  await t.tap(top('opening')); await p.locator('[data-item="w"]').scrollIntoViewIfNeeded(); await t.tap('[data-item="w"]')
+  check(`${name}: a piece picked, nothing at the top is`, (await p.locator('[data-top-part][data-on]').count()) === 0 && (await p.locator('[data-bar-remove]').count()) === 1)
+  check(`${name}: nothing is wider than the page area`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+
+  await t.openPage('cn'); if (await t.settingsOpen()) await t.tap('[data-settings-close]')
+  await t.tap(top('headline')); await p.keyboard.type('Brand New Mug'); await p.keyboard.press('Enter'); await t.wait(150)
+  d = await saved('cn')
+  check(`${name}: a new case study takes its name and address from its headline`, d?.title === 'Brand New Mug' && d.slug?.current === 'brand-new-mug' && !d.headline, JSON.stringify([d?.title, d?.slug]))
   await t.ctx.close()
 }
 /* a phone (part 4): 390x844, a finger. Phone is the page as a phone sees it; Computer the computer page at that width. */

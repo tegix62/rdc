@@ -164,7 +164,10 @@ export interface CanvasProps {
   slot?: HTMLElement | null
   /** The computer's page and the phone's stand side by side; the computer's is then drawn as in the whole window, smaller. */
   beside?: Beside
+  /** What stands above the page's pieces and is no piece (a case study's top), given how the page is drawn. */
+  top?: (t: PageTop) => ReactNode
 }
+export interface PageTop {width: number; scale: number; phoneView: boolean; onPhone: boolean; beside: boolean; quiet: boolean; slot?: HTMLElement | null; /** a piece below is picked */ away: boolean; src: (ref: unknown, w: number) => string | null; onTyping: (on: boolean) => void}
 
 type Target = {at: number; x: number; y: number; w: number; h: number}
 /* a piece picked up: the page with it in a box of its own (loose.ts, letGo) */
@@ -184,7 +187,7 @@ const WIDE_W = 1200
 const PHONE_H = 844
 const TAP_PX = 6
 
-export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, zoomOut, api, layout = null, free, picks: picksIn, onPicks, onTitle, phone, zoomedIn, slot, beside}: CanvasProps) {
+export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, zoomOut, api, layout = null, free, picks: picksIn, onPicks, onTitle, phone, zoomedIn, slot, beside, top}: CanvasProps) {
   const {scroller, area} = useArea()
   const pageEl = useRef<HTMLDivElement>(null)
   const [asked, setAsked] = useState<(Pick & {poster?: boolean}) | null>(null) // the box the pictures are shown for
@@ -704,7 +707,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   return (
     <>
     <div ref={scroller} data-canvas data-phone={phone} onPointerDownCapture={closePictures} style={{position: 'absolute', inset: 0, overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#fff', paddingBottom: kbPad || (onPhone && asking ? 320 : undefined), boxSizing: 'border-box', overscrollBehavior: onPhone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget && live) clearAll() }}>
-      <div data-page-wrap style={{position: 'relative', width: width * scale, height: pageH * scale, margin: onPhone ? '0 auto 140px' : '24px auto 96px', background: '#fff'}}>
+      {top?.({width, scale, phoneView, onPhone, beside: !!beside, quiet, slot, away: picks.length > 0 || !!asking || !!rowAsk, src: (ref, w) => cdnSrc(ref, projectId, dataset, w), onTyping: setTypingField})}
+      <div data-page-wrap style={{position: 'relative', width: width * scale, height: pageH * scale, margin: onPhone ? '0 auto 140px' : top ? '0 auto 96px' : '24px auto 96px', background: '#fff'}}>
         <div ref={pageEl} data-page data-moving={moving && gridOn ? '' : undefined} data-still={settledAt !== sizeKey ? '' : undefined} data-hover={live && !onPhone && !moving && !editing ? '' : undefined} style={pageStyle}>
           <style>{FEEL_CSS}</style>
           {/* the text lines are there only while a piece moves */}
@@ -822,7 +826,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
             if (next._type !== pickedRow.type) setPicks([]); api.onSetBlock!(pickedRow.key, next) }} />
         })()}
         {onPhone && actions && slot && createPortal(actions, slot)}
-        {zoomOut && !onPhone && api && <button type="button" data-zoom-back aria-label="Zoom back in here" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); api.onZoomIn((e.clientY - b.top) / scale, scroller.current) }} style={{position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 90, margin: 0, padding: 0, border: 0, background: 'none', cursor: 'zoom-in'}} />}
+        {zoomOut && !onPhone && api && <button type="button" data-zoom-back aria-label="Zoom back in here" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); api.onZoomIn((e.clientY - b.top + (b.top - (scroller.current?.querySelector('[data-case-top]')?.getBoundingClientRect().top ?? b.top))) / scale, scroller.current) }} style={{position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 90, margin: 0, padding: 0, border: 0, background: 'none', cursor: 'zoom-in'}} />}
       </div>
     </div>
     {asked && api && <Pictures phone={onPhone} onClose={closePictures} onPick={(id) => (asked.poster ? api.onPoster?.(asked.rowKey, asked.itemKey, id) : isHomeBlock(secOf(asked.rowKey)?._type) ? api.onSetHome?.(asked.rowKey, 'image', {_type: 'image', asset: {_type: 'reference', _ref: id}}) : api.onImage(asked.rowKey, asked.itemKey, id))} />}

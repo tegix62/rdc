@@ -1746,6 +1746,17 @@ for (const size of SIZES) {
   check('a new description for About leaves the page as it is drawn now', d?.seoDescription === 'New' && Array.isArray(d.body) && !d.sections, JSON.stringify(d && Object.keys(d)))
   await t.ctx.close()
 }
+/* a post keeps its description under its own name: typed under a page's, the blog never read it */
+{
+  const t = await mount(SIZES[0], {bpd: {_id: 'bpd', _type: 'blogPost', title: 'Described', slug: {current: 'described'}, metaDescription: 'As it was', body: [blk('a1', word(40))]}})
+  await t.openPage('bpd'); await t.openPage('bpd'); await t.wait(250)
+  const f = t.p.locator('[data-field="description"]')
+  check('Page settings shows a post the description it has', (await f.inputValue()) === 'As it was', await f.inputValue())
+  await f.fill('For search'); await f.blur(); await t.wait(200)
+  const d = await t.p.evaluate(() => window.__docs['drafts.bpd'])
+  check('a post description is saved where the blog reads it', d?.metaDescription === 'For search' && !('seoDescription' in d), JSON.stringify(d && {m: d.metaDescription, s: d.seoDescription}))
+  await t.ctx.close()
+}
 /* a phone (part 4): 390x844, a finger. Phone is the page as a phone sees it; Computer the computer page at that width. */
 {
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, deviceScaleFactor: 2})

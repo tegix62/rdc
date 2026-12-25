@@ -27,9 +27,11 @@ const LABEL = {...NAME, display: 'block', margin: '16px 0 4px'} as const
 
 export function PageSettings({doc, published = false, open, write, onClose, onEditForm, phone = false, bad = null}: {doc: any; /** it is on the site, so its address is one people have */ published?: boolean; open: boolean; write: (change: Change) => unknown; onClose: () => void; onEditForm?: () => void; phone?: boolean; bad?: Problem}) {
   const slugNow: string = doc?.slug?.current ?? ''
+  /* a post's is called something else: the site reads each by its own name (src/lib/meta.ts) */
+  const DESC = doc?._type === 'blogPost' ? 'metaDescription' : 'seoDescription'
   const [title, setTitle] = useState<string>(doc?.title ?? '')
   const [addr, setAddr] = useState<string>(slugNow)
-  const [desc, setDesc] = useState<string>(doc?.seoDescription ?? '')
+  const [desc, setDesc] = useState<string>(doc?.[DESC] ?? '')
   /* follows the title until Chris edits the address (an address that already differs from its title is his) */
   const [asIs, setFollows] = useState<boolean>(!slugNow || slugNow === slugify(doc?.title ?? ''))
   const follows = asIs && !(published && slugNow)
@@ -40,7 +42,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
   const setPicture = (id: string) => write((d) => { const {asset: _a, hotspot: _h, crop: _c, ...rest} = d.mainImage ?? {}; return {mainImage: {...rest, _type: 'image', asset: {_type: 'reference', _ref: id}}} })
   useEffect(() => { setTitle(doc?.title ?? '') }, [doc?.title])
   useEffect(() => { setAddr(slugNow) }, [slugNow])
-  useEffect(() => { setDesc(doc?.seoDescription ?? '') }, [doc?.seoDescription])
+  useEffect(() => { setDesc(doc?.[DESC] ?? '') }, [doc?.[DESC]])
 
   const boxes = {title: useRef<HTMLInputElement>(null), address: useRef<HTMLInputElement>(null)}
   useEffect(() => {
@@ -62,7 +64,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
     if (next === slugNow) return
     write({slug: {_type: 'slug', current: next}})
   }
-  const commitDesc = () => { if (desc !== (doc?.seoDescription ?? '')) write({seoDescription: desc}) }
+  const commitDesc = () => { if (desc !== (doc?.[DESC] ?? '')) write({[DESC]: desc}) }
 
   /* the page left with the cursor still in a box: what is in it is kept */
   const commit = useRef(() => {})

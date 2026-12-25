@@ -195,7 +195,7 @@ function Type() {
 
 const KINDS = [
   {id: 'quiet', name: 'Quiet', word: 'Edit', props: {}, note: 'The usual button: navy words, no box.'},
-  {id: 'primary', name: 'Primary', word: 'Publish', props: {variant: 'primary' as const}, note: 'The one main thing on a screen. If one is ever chosen its words cannot be read: navy on navy.'},
+  {id: 'primary', name: 'Primary', word: 'Publish', props: {variant: 'primary' as const}, note: 'The one main thing on a screen.'},
   {id: 'small', name: 'Small', word: 'Copy', props: {small: true}, note: 'Inside a panel or a row. A finger still gets the full height.'},
   {id: 'takes-away', name: 'Takes away', word: 'Remove', props: {takesAway: true}, note: 'Remove, Delete, Turn off.'},
 ]

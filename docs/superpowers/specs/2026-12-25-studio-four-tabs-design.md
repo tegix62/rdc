@@ -20,23 +20,21 @@ removed in the same step that replaces it.
 
 - A post's Description in Page settings is saved as `metaDescription`, the name the blog reads.
 - A blog category has a page, and a place in the sitemap, only while it has a post.
+- **Rules for the UI** (Chris approved 25 Dec): `docs/ui-rules.md`, which every session reads, and `/parts/`, every shared part in
+  every state, drawn from the live code (`scripts/build-parts.mjs`, checked by `scripts/test-parts.mjs`). `/parts/` has no sign-in; it
+  is not linked and search engines are told not to list it.
+- **The top of a case study** (Chris approved 25 Dec, as in `studio-four-tabs/case-study-top-computer.webp` and
+  `case-study-top-phone.webp`), in `studio/tools/pages/CaseTop.tsx`:
+  - Opening picture or video: the bar changes the picture, makes it a video, crops it to a band or shows it whole.
+  - Headline, summary, result and credits are typed where they stand; Bold, Italic, Link in the summary and credits.
+  - Logo: click to change or remove. A new case study shows icons where things go; visitors never see the empty spots.
+  - A headline typed there changes the page's heading, not the case study's name. On a new one with no name it gives it its name
+    and address.
+  - Page settings has Client, Color and Password, and no main image. The project's color is behind the page.
+  - On a phone the same, with the bar along the bottom.
+- Words in a light gray or dark box have the box's own color on the site; they took the project's, white on light gray.
 
-## Proposed, not approved, not built
-
-**Rules for the UI, first.** They are scattered today (CLAUDE.md under Rooms, `studio/tools/look.ts`, the "One set of parts"
-table in the 2026-12-18 spec, old specs, chats). Two things: one page of rules every session must read, with the scattered copies
-pointing to it; and one page that shows every shared part (button, icon, bar, list, field) in each state, computer and phone,
-drawn from the live code. The site's `/style-guide` shows only the site, and still lists a gray for text.
-
-**The top of a case study** (`studio-four-tabs/case-study-top-computer.webp`, `case-study-top-phone.webp`; the script that drew
-them is beside them, for reference). Drawn as the site draws it, blue band and project color included:
-
-- Opening picture or video: click it; the bar changes the picture, changes to a video, crops to a band or shows it whole.
-- Headline, summary, result and credits are typed where they stand; Bold, Italic, Link in the summary and credits.
-- Logo: click to change or remove.
-- A new case study shows icons, not words, where things go. Visitors never see the empty spots.
-- Page settings gets Client, Color and Password, and loses the main image, which is changed on the page.
-- On a phone the same, with the bar along the bottom.
+Next in step 1: the four form-only pages, then reorder, duplicate, delete, unpublish.
 
 Fields: `headline`, `summary` (a string on some, rich text on others), `resultStat`, `clientLogo`, `client`, `creditsText`,
 `mainImage`, `heroVideo`, `heroVideoSrc`, `heroVideoPlayback`, `heroFit`, `accentColor`, `accessPassword`. Not placed yet:

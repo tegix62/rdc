@@ -849,12 +849,22 @@
   are a pale neutral and a near-black - the two that read as STOCK, a sheet
   the work is presented on, at any accent behind them.
 */
+/*
+  Each carries its own words' colour. A box is its own ground: without this its
+  words took the project's (white, on a dark project) onto light gray, and the
+  page's ink onto the near-black.
+*/
 .media-row__panel[data-panel='light'] {
   background: var(--color-gray-light);
+  color: var(--color-ink);
 }
 
 .media-row__panel[data-panel='dark'] {
   background: var(--color-ink);
+  color: var(--color-white);
+}
+.media-row__panel[data-panel='dark'] .media-row__text :is(h2, h3, h4, p, li, a, blockquote) {
+  color: inherit;
 }
 
 /*

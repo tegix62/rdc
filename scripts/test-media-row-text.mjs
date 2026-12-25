@@ -158,6 +158,21 @@ for (const h of IMAGE_ROWS) {
   check(`unchanged: ${h}`, same(await rowHtml(h), baseline[h]))
 }
 
+/* 6. words in a light gray or a dark box are read on the box, whatever color the project's page is */
+const boxed = await page.evaluate(() => ['light', 'dark'].flatMap((panel) => ['#ffffff', '#1a1a1a'].map((fg) => {
+  const band = document.createElement('div')
+  band.className = 'work-band'; band.setAttribute('style', `--work-accent: ${fg === '#ffffff' ? '#333333' : '#f2e9d8'}; --work-accent-fg: ${fg}`)
+  band.innerHTML = `<div class="media-row__panel" data-panel="${panel}"><div class="media-row__text prose"><h3>Head</h3><p>Words</p></div></div>`
+  document.body.append(band)
+  const got = [...band.querySelectorAll('h3, p')].map((e) => getComputedStyle(e).color).join(' | ')
+  band.remove()
+  return {panel, fg, got}
+})))
+for (const {panel, fg, got} of boxed) {
+  const want = panel === 'light' ? 'rgb(26, 26, 26)' : 'rgb(255, 255, 255)'
+  check(`words in a ${panel} box are readable on a project whose words are ${fg}`, got === `${want} | ${want}`, got)
+}
+
 await browser.close()
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

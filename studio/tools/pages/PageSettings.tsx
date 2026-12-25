@@ -1,7 +1,7 @@
 /*
-  PAGES: Page settings. Slides over the right 360px of the page area: Title, Address, Description, and for a case study
-  or a post its main picture and category, which the Portfolio, Home and the blog list it by; a case study's client, colour
-  and password too.
+  PAGES: Page settings. Slides over the right 360px of the page area: Title, Address, Description, for a case study
+  or a post its category, which the Portfolio, Home and the blog list it by; a post's header image; a case study's client,
+  colour and password.
   Plain boxes (no Sanity UI fields), sized as R4-01 draws them. Each field writes to the draft when you leave it,
   one patch (Title and the Address that follows it go in the same patch). Address is the slug, filled from the title
   until Chris edits it or the page is published (a published address moves only when he types a new one), shown as the page's path. An untitled page opens with the cursor in Title. `bad` is the box

@@ -1227,9 +1227,10 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-page-name]').click(); await settle(300)
   check('a case study\'s main image is on its page, not in Page settings', (await page.locator('[data-main-image]').count()) === 0)
   await page.locator('[data-opening-add="picture"]').click(); await settle(200); await page.locator('[data-picture="image-m1-800x600-jpg"]').click(); await settle(100)
+  if (!(await page.locator('#ps-cat').isVisible())) { await page.locator('[data-page-name]').click(); await settle(300) }
   await page.locator('#ps-cat').selectOption('Merch & Apparel'); await settle(100)
   const d = await page.evaluate(() => window.__docs['drafts.st'])
-  check('Page settings gives a case study its main image and its category', d.mainImage?.asset?._ref === 'image-m1-800x600-jpg' && d.category === 'Merch & Apparel')
+  check('a case study gets its main image on its page and its category in Page settings', d.mainImage?.asset?._ref === 'image-m1-800x600-jpg' && d.category === 'Merch & Apparel')
   await page.evaluate(() => { window.__route = {docId: 'nw'}; window.__rerender() }); await settle(200); await page.locator('[data-page-name]').click(); await settle(300)
   await page.locator('[data-field="title"]').fill('Café Noël'); await page.locator('[data-field="description"]').focus(); await settle(100)
   check('an address follows the title until the page is published, accents and all', await page.evaluate(() => window.__docs['drafts.nw'].slug.current === 'cafe-noel'))

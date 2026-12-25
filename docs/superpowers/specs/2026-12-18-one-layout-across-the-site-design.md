@@ -72,6 +72,8 @@ Where it stands:
 | Colours and type | `studio/tools/look.ts` | the same | the same |
 | Undo and Redo, their keys and buttons | `studio/tools/undo.ts` | the same | the same, for an open update (`Composer.tsx`); a question, a file and a sketch cannot be brought back and ask first |
 
+How parts look and behave, which to use, and what is still in two versions: `docs/ui-rules.md`. New lines go there.
+
 Order: words on posts (done); dragging on posts (done); then one set of buttons, icons and colours for Pages and Rooms;
 then what is alike in how a room is edited. Each Rooms step is Chris's to approve first, with a picture of before and after.
 

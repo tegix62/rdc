@@ -1871,6 +1871,18 @@ for (const size of SIZES) {
   check(`${name}: a post is not offered it`, (await p.locator('[data-chooser]').count()) === 1 && (await offered()) === 0)
   await t.ctx.close()
 }
+/* the form's words can be any length (Site tab): its box is as tall as they make it, and what is under it moves down */
+for (const size of SIZES) {
+  const t = await mount(size, {contactForm: {_id: 'contactForm', _type: 'contactForm', step1Copy: word(90)}, pg1: {_id: 'pg1', _type: 'page', title: 'Contact', slug: {current: 'hello'}, sections: [{_type: 'contactFormSection', _key: 'f'}, {_type: 'textSection', _key: 'w', body: [blk('w1', word(30))]}]}})
+  const {p, name} = t
+  await t.openPage('pg1'); await t.wait(400)
+  const f = await p.evaluate(() => {
+    const e = document.querySelector('[data-form-face]'), a = e.getBoundingClientRect()
+    return {words: e.innerText.includes('word89'), over: Math.round(Math.max(...[...e.querySelectorAll('span, div')].map((x) => x.getBoundingClientRect().bottom)) - a.bottom), tall: Math.round(a.height), gap: Math.round(document.querySelector('[data-row="w"]').getBoundingClientRect().top - a.bottom)}
+  })
+  check(`${name}: a form with more words has a taller box, nothing cut off, the next piece under it`, f.words && f.over <= 0 && f.tall > 560 && f.gap >= 0, JSON.stringify(f))
+  await t.ctx.close()
+}
 /* About: opened as the blocks it becomes, written only by a change to them; a heading is typed in place */
 for (const size of SIZES) {
   const about = {_id: 'pg2', _type: 'page', title: 'About', heading: 'Chris Rumeau', slug: {current: 'about'}, heroImage: asset('me', 1900, 1900), body: [blk('a1', word(40)), blk('a2', word(40))]}

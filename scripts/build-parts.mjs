@@ -30,7 +30,7 @@ const plugin = {
       a.pluginData?.studio ? undefined : b.resolve(a.path, {resolveDir: studioMods, kind: a.kind, pluginData: {studio: true}}),
     )
     b.onResolve({filter: /\.css\?raw$/}, (a) => ({path: path.resolve(a.resolveDir, a.path.replace(/\?raw$/, '')), namespace: 'css-raw'}))
-    b.onLoad({filter: /.*/, namespace: 'css-raw'}, (a) => ({contents: `export default ${JSON.stringify(readFileSync(a.path, 'utf8'))}`, loader: 'js'}))
+    b.onLoad({filter: /.*/, namespace: 'css-raw'}, (a) => ({contents: `export default ${JSON.stringify(readFileSync(a.path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')) /* the notes stay in the source */}`, loader: 'js'}))
     // Lists and styles the page needs that the files keep to themselves: exported in what is bundled, the files are not touched.
     b.onLoad({filter: /studio[\\/]tools[\\/]icons\.tsx$/}, (a) => {
       const source = readFileSync(a.path, 'utf8')

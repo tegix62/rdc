@@ -84,6 +84,8 @@ const BLOCK_NAMES: Record<string, string> = {
 }
 export const blockName = (type: string) => BLOCK_NAMES[type] ?? type
 /* Edit opens a block's form in Structure; a Button and an Embed have their fields here, the contact form has none. */
+/* as tall as it is drawn, not worked out before */
+const isMeasured = (type: string) => isOwnBlock(type) || type === 'contactFormSection'
 const hasEdit = (type: string) => !hasFields(type) && !isOwnBlock(type) && type !== 'contactFormSection'
 
 /* a text section's heading: typed in place like a paragraph */
@@ -219,7 +221,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   /* Home's own pieces: how tall each is drawn, and the line of one being typed */
   const [tall, setTall] = useState<Record<string, number>>({})
   const [line, setLine] = useState<{rowKey: string; name: string} | null>(null)
-  const sized = useMemo(() => (sections.some((s: any) => isOwnBlock(s._type)) ? sections.map((s: any) => (isOwnBlock(s._type) ? {...s, tall: tall[s._key]} : s)) : sections), [sections, tall])
+  const sized = useMemo(() => (sections.some((s: any) => isMeasured(s._type)) ? sections.map((s: any) => (isMeasured(s._type) ? {...s, tall: tall[s._key]} : s)) : sections), [sections, tall])
   const stripLeft = useRef<Record<string, number>>({}) // how far each strip is scrolled sideways
   const tap = useRef<{key: string; x: number; y: number; moved: boolean} | null>(null) // a finger down on a piece that is not picked
   const lastTap = useRef<{key: string; t: number} | null>(null)
@@ -595,7 +597,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       )
     }
     if (sec?._type === 'buttonSection' || sec?._type === 'embed') return <BlockFace item={sec} />
-    if (sec?._type === 'contactFormSection') return <FormFace />
+    if (sec?._type === 'contactFormSection') return <FormFace onTall={(h) => setTall((t) => (h > 0 && t[r.key] !== h ? {...t, [r.key]: h} : t))} />
     if (sec?._type === POST_LIST) return <PostsFace width={it.w} phone={phoneView} src={(ref) => cdnSrc(ref, projectId, dataset, 400)} onTall={(h) => setTall((t) => (h > 0 && t[r.key] !== h ? {...t, [r.key]: h} : t))} />
     if (isOwnBlock(sec?._type)) return <HomeFace item={sec} phone={phoneView} width={it.w} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} typing={line?.rowKey === r.key ? line!.name : null}
       onTall={(h) => setTall((t) => (h > 0 && t[r.key] !== h ? {...t, [r.key]: h} : t))}

@@ -4,7 +4,7 @@
   Pages (no `word`): the first step and its button, filling the piece's box, with the words saved in the contactForm
   document. Site: one part of FORM_STEPS at a time (`part`), each word drawn by `word`, which may let it be typed.
 */
-import {useEffect, useState} from 'react'
+import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import type {ReactNode} from 'react'
 import {useClient} from 'sanity'
 import {formWords, type FormWord} from '../../../src/lib/contactCopy'
@@ -92,13 +92,13 @@ const PARTS: ((w: Words) => ReactNode)[] = [
   ),
 ]
 
-export function FormFace({word, part = 0}: {word?: Words; part?: number}) {
+export function FormFace({word, part = 0, onTall}: {word?: Words; part?: number; /** how tall it is drawn: its box on a page is at least that */ onTall?: (h: number) => void}) {
   if (word) return <>{PARTS[part](word)}</>
-  return <Saved />
+  return <Saved onTall={onTall} />
 }
 
 /* in a piece's box on a page: the draft's words, else the published ones */
-function Saved() {
+function Saved({onTall}: {onTall?: (h: number) => void}) {
   const client = useClient({apiVersion: '2024-01-01'})
   const [form, setForm] = useState<any>(null)
   useEffect(() => {
@@ -109,10 +109,24 @@ function Saved() {
     return () => { live = false }
   }, [client])
   const words = formWords(form)
+  const box = useRef<HTMLDivElement>(null)
+  const tall = useRef(onTall)
+  tall.current = onTall
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const read = () => tall.current?.(el.offsetHeight)
+    read()
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   return (
     <SiteDraw data-form-face="" className="work-section--contact" style={{width: '100%', height: '100%', overflow: 'hidden'}}>
-      {PARTS[0](words)}
-      <div className="contact-form__nav"><div data-form-next className="button contact-form__next">{bare(words('nextLabel'))}</div></div>
+      <div ref={box} style={{display: 'flow-root'}}>
+        {PARTS[0](words)}
+        <div className="contact-form__nav"><div data-form-next className="button contact-form__next">{bare(words('nextLabel'))}</div></div>
+      </div>
     </SiteDraw>
   )
 }

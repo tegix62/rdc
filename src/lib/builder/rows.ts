@@ -168,7 +168,7 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
 /** A Button's, an Embed's or the Contact form's size in a column this wide, as the site draws it (.button: 12px and 24px around a 24px line, its edges included). */
 export function lineSize(sec: any, column: number): {w: number; h: number} {
   // The form's first step, read off the built site: its opening words take a third line in a narrow column.
-  if (sec._type === 'contactFormSection') return {w: column, h: column < 440 ? 528 : 504}
+  if (sec._type === 'contactFormSection') return {w: column, h: Math.max(column < 440 ? 528 : 504, sec.tall ?? 0)} // taller when its words are (Pages measures it)
   if (sec._type === POST_LIST) return {w: column, h: Math.max(1, sec.tall ?? 400)} // as tall as it is drawn
   if (sec._type === 'embed') {
     const e = parseEmbed(sec.code)

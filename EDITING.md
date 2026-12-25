@@ -19,13 +19,12 @@ live" below.
 
 ### Where things are
 
-- **Work:** Projects (drag to set their order on the site), Pieces (the
-  single works in the portfolio grid), Sketches (kept off the site for now).
+- **Work:** Projects (drag to set their order on the site). The single works
+  and the sketches are in the **Pieces** tool, along the top.
 - **Writing:** Pages, Blog.
 - **Site settings:** the settings themselves, the Contact form, and Fonts.
-- Along the top: **Click to edit** (the site, clickable), **Alt text** (with
-  the number of pictures still missing a description), **Sketches** (upload
-  many at once).
+- Along the top: **Pages** (Studio opens there), **Pieces**, **Rooms**,
+  **Structure** (these forms) and **Click to edit** (the site, clickable).
 
 A project opens on **Page**: a folded Intro, then the Page Builder. Its
 title and everything else are under **Tile & details**. A piece opens on its
@@ -36,17 +35,22 @@ shows ten blocks before "Show all".
 
 ### Pieces
 
-**Pieces** opens as a wall of thumbnails. Filter by category with the chips,
-search by title, brand or asset type, or switch to **List** to scan names.
-**Sort** by A–Z (the default), Recently edited or Newest; Studio remembers
-your choice.
-Tap a piece to open it beside the gallery. A piece that shares its address
-with another is flagged under its thumbnail.
+**Pieces** is one wall of pictures, newest first. Choose **Pieces**,
+**Sketches** (kept off the site) or **Needs alt text** (every picture in use
+with no description, most used first). Narrow it to one project, or search.
+It opens on Pieces each time.
 
-To add pieces, press **+ New piece** and choose pictures, or drop pictures
-onto the gallery. Each becomes a draft piece with its title and address
-taken from the filename; the first one opens so you can set its category and
-what it belongs to, then publish.
+To add, press the plus and choose pictures, or drop them onto the wall. Under
+Pieces each becomes a draft, with its title and address from the filename, in
+the project you have picked. Under Sketches each is saved as a sketch at once.
+HEIC files are refused: export them as JPEG.
+
+Press a picture to open it. What you change saves by itself; **Undo** takes it
+back. **Publish** puts the open piece on the site, or, with none open, every
+unpublished piece showing. **Edit** opens the plain form for anything rare.
+
+Alt text belongs to the picture, so writing it once covers every place the
+picture is used.
 
 ### Media rows
 

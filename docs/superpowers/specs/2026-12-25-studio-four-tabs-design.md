@@ -44,7 +44,13 @@ removed in the same step that replaces it.
   and the other pages with a file of their own have none of the three. A case study that pieces belong to is not deleted or
   unpublished, and says how many: Sanity refuses it.
 
-Step 1 is built. Next: step 2, Pieces.
+Step 1 is built.
+
+- **Pieces** (`studio/tools/PiecesTool.tsx`, parts in `studio/tools/pieces/`, checked by `scripts/test-pieces-tool.mjs`): the wall,
+  its panel, adding by drop, Publish. Structure's Pieces and Sketches lists and the Alt text and Sketches tabs are gone. Pages is the
+  first tab. "Needs alt text" counts every picture in use, sketches too.
+
+Not built from step 2: in Pages, adding a picture to a case study shows that project's pieces first. Then step 3, Site.
 
 Fields: `headline`, `summary` (a string on some, rich text on others), `resultStat`, `clientLogo`, `client`, `creditsText`,
 `mainImage`, `heroVideo`, `heroVideoSrc`, `heroVideoPlayback`, `heroFit`, `accentColor`, `accessPassword`. Not placed yet:

@@ -1,36 +1,64 @@
 /*
-  THE PIECES GALLERY'S RULES (Studio stage 3), as data in and data out so
-  scripts/test-studio-lib.mjs can check them. Used by components/pieces/.
+  THE PIECES TOOL'S RULES, as data in and data out so scripts/test-studio-lib.mjs can check them. Used by
+  tools/PiecesTool.tsx. A piece is a caseStudy that is not a Case Study; a sketch is a piece filed under Sketch.
 */
 export type Piece = {
   _id: string
   title?: string
-  slug?: string
   category?: string
   assetType?: string
   brand?: string
-  image?: any
-  /* A piece that is a video: its YouTube/Vimeo link, or self-hosted file. */
-  videoUrl?: string
-  videoSrc?: string
-  _updatedAt?: string
-  _createdAt?: string
 }
 
-/* The portfolio's filters, in its order (caseStudy.ts CATEGORIES). */
-export const CATEGORY_CHIPS = ['Brand Identity', 'Merch & Apparel', 'Typography', 'Illustration', 'Photography']
+export const isSketch = (d: {category?: string} | null | undefined) => d?.category === 'Sketch'
 
-const baseId = (id: string) => id.replace(/^drafts\./, '')
+/* Every piece, and the case studies by name. Drafts and published copies both come: the tool shows the draft. */
+export const PIECES_QUERY = `{
+  "pieces": *[_type == "caseStudy" && pageType != "Case Study" && !(_id in path("versions.**"))],
+  "projects": *[_type == "caseStudy" && pageType == "Case Study" && !(_id in path("versions.**"))]{_id, title, pageType}
+}`
 
-/* One piece per document, the unpublished draft winning, A-Z by title. */
-export function mergeDrafts(rows: Piece[]): Piece[] {
-  const byId = new Map<string, Piece>()
+export type Pair = {id: string; draft?: any; published?: any}
+
+/* One entry per document, with its draft and its published copy. */
+export function pairDrafts(rows: {_id: string}[]): Map<string, Pair> {
+  const by = new Map<string, Pair>()
   for (const row of rows) {
-    const id = baseId(row._id)
-    const isDraft = row._id.startsWith('drafts.')
-    if (isDraft || !byId.has(id)) byId.set(id, {...row, _id: id})
+    const id = row._id.replace(/^drafts\./, '')
+    const pair = by.get(id) ?? {id}
+    pair[row._id.startsWith('drafts.') ? 'draft' : 'published'] = row
+    by.set(id, pair)
   }
-  return [...byId.values()].sort((a, b) => (a.title ?? '').localeCompare(b.title ?? '', undefined, {sensitivity: 'base'}))
+  return by
+}
+
+/*
+  The picture a piece shows is the one the site's tile does (src/lib/image.ts tileImage): the tile picture when it has an
+  asset, else the main image. An empty main image never hides a real tile picture (Chris: pieces filed with the old Grid
+  image showed blank). With neither, a new picture is the tile picture.
+*/
+export function pictureOf(d: any): {field: 'thumbnail' | 'mainImage'; ref: string | null} {
+  if (d?.thumbnail?.asset?._ref) return {field: 'thumbnail', ref: d.thumbnail.asset._ref}
+  if (d?.mainImage?.asset?._ref) return {field: 'mainImage', ref: d.mainImage.asset._ref}
+  return {field: 'thumbnail', ref: null}
+}
+
+export const isVideo = (d: any) => !!(d?.heroVideo || d?.heroVideoSrc || d?.heroVideoFile?.asset)
+
+/*
+  The project a piece belongs to: through parentBrand, straight or by way of another piece (a shot hangs off its shirt,
+  the shirt off its case study). `doc` gives a document by id. A loop ends it. A case study is its own project.
+*/
+export function projectOf(id: string, doc: (id: string) => any): string | null {
+  const seen = new Set<string>()
+  let at: string | undefined = id
+  while (at && !seen.has(at)) {
+    seen.add(at)
+    const d = doc(at)
+    if (d?.pageType === 'Case Study') return at
+    at = d?.parentBrand?._ref
+  }
+  return null
 }
 
 const fold = (s: string) =>
@@ -48,13 +76,6 @@ export function matchPieces(pieces: Piece[], {category, query}: {category?: stri
     const hay = fold([p.title, p.brand, p.assetType].filter(Boolean).join(' '))
     return words.every((w) => hay.includes(w))
   })
-}
-
-/* Addresses used by more than one piece (each such piece gets flagged). */
-export function duplicateSlugs(pieces: Piece[]): Set<string> {
-  const seen = new Map<string, number>()
-  for (const p of pieces) if (p.slug) seen.set(p.slug, (seen.get(p.slug) ?? 0) + 1)
-  return new Set([...seen].filter(([, n]) => n > 1).map(([s]) => s))
 }
 
 /* "Dark_Dominion-hoodie BACK (2).webp" -> "Dark Dominion hoodie back". */
@@ -77,38 +98,17 @@ export function slugify(text: string): string {
     .slice(0, 96)
 }
 
-/*
-  What to say after adding pieces from pictures (stage 3 review: a failure
-  part-way used to name only the failed file, and drop the rest silently).
-*/
-export function addSummary({added, total, failed, error}: {added: number; total: number; failed?: string; error?: string}): string {
-  if (failed) return `Added ${added} of ${total}. Could not add ${failed}${error ? ` (${error})` : ''}; the rest were not sent.`
-  return total > 1 ? `Added ${added} pieces as drafts.` : ''
+/* An address no other case study has: -2, -3 and so on. */
+export function freeSlug(title: string, taken: Set<string>): string {
+  const from = slugify(title) || 'piece'
+  let slug = from
+  for (let n = 2; taken.has(slug); n++) slug = `${from}-${n}`
+  return slug
 }
 
-/* How the gallery can be ordered (Chris: "A-Z, default, most recently edited"). */
-export const SORTS = [
-  {value: 'az', label: 'A–Z'},
-  {value: 'edited', label: 'Recently edited'},
-  {value: 'newest', label: 'Newest'},
-] as const
-
-const byTitle = (a: Piece, b: Piece) => (a.title ?? '').localeCompare(b.title ?? '', undefined, {sensitivity: 'base'})
-const byDesc = (key: '_updatedAt' | '_createdAt') => (a: Piece, b: Piece) =>
-  (b[key] ?? '').localeCompare(a[key] ?? '') || byTitle(a, b)
-
-/* A new, sorted list; anything unrecognised sorts A-Z. */
-export function sortPieces(pieces: Piece[], sort: string): Piece[] {
-  const cmp = sort === 'edited' ? byDesc('_updatedAt') : sort === 'newest' ? byDesc('_createdAt') : byTitle
-  return pieces.slice().sort(cmp)
+/* Why a file cannot be added, in plain words; null when it can. */
+export function refusal(file: {name: string; type: string}): string | null {
+  if (/\.hei[cf]$/i.test(file.name) || /^image\/hei[cf]/i.test(file.type)) return 'HEIC does not show on the web, export it as JPEG'
+  if (!file.type.startsWith('image/')) return 'not a picture'
+  return null
 }
-
-/*
-  What the Pieces pane reads. Its picture is the one the site's tile shows
-  (src/lib/image.ts tileImage): the tile picture when it has an asset, else
-  the main image. A coalesce picked an EMPTY main image over a real tile
-  picture, so pieces filed with the old Grid image showed blank (Chris).
-  With no picture at all, a piece that is a video shows its video's still.
-*/
-export const PIECES_FILTER = '_type == "caseStudy" && pageType != "Case Study" && !(category == "Sketch")'
-export const PIECES_QUERY = `*[${PIECES_FILTER}]{_id, title, "slug": slug.current, category, assetType, "brand": parentBrand->title, "image": select(defined(thumbnail.asset) => thumbnail, defined(mainImage.asset) => mainImage), "videoUrl": heroVideo, "videoSrc": heroVideoSrc, _updatedAt, _createdAt}`

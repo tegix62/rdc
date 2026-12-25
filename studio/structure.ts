@@ -2,14 +2,13 @@ import type {DefaultDocumentNodeResolver, StructureBuilder, StructureResolver} f
 import type {ConfigContext} from 'sanity'
 import {orderableDocumentListDeskItem} from '@sanity/orderable-document-list'
 import {FontsPane} from './tools/FontsTool'
-import {PiecesPane} from './components/pieces/PiecesPane'
 import {map} from 'rxjs'
 
 /*
   THE SIDE LIST, grouped by what Chris comes in to do (Studio stage 1, see
   docs/superpowers/specs/2026-12-01-studio-overhaul-design.md):
 
-    Work       each project by name, Pieces, Sketches   - most visits
+    Work       each project by name (pieces and sketches are in the Pieces tool)
     Writing    each page by name, Blog                  - now and then
     Site       Settings, Contact form, Fonts
 
@@ -104,36 +103,6 @@ const structure: StructureResolver = (S, context) =>
             S,
             context,
           }),
-          /*
-            "Pieces": the single works that fill the portfolio grid (Grid
-            Items), as a wall of thumbnails with filters, search and a List
-            view (components/pieces/, Studio stage 3).
-          */
-          S.listItem()
-            .id('pieces')
-            .title('Pieces')
-            .schemaType('caseStudy')
-            .child(
-              S.component(PiecesPane)
-                .id('pieces-gallery')
-                .title('Pieces')
-                /* Claims opening a piece so it opens beside the gallery (stage 3 review). */
-                .canHandleIntent((intent: string, params: any) => (intent === 'edit' || intent === 'create') && params?.type === 'caseStudy' && params?.template !== 'caseStudy-project')
-                .child((id: string) => S.document().documentId(id).schemaType('caseStudy')),
-            ),
-          /* The sketches, kept off the site for now (Category field in caseStudy.ts). */
-          S.listItem()
-            .id('sketches')
-            .title('Sketches')
-            .schemaType('caseStudy')
-            .child(
-              S.documentList()
-                .title('Sketches')
-                .schemaType('caseStudy')
-                .filter('_type == "caseStudy" && category == "Sketch"')
-                .defaultOrdering([{field: 'title', direction: 'asc'}])
-                .initialValueTemplates([S.initialValueTemplateItem('caseStudy-sketch')]),
-            ),
 
           S.divider().title('Writing'),
           ...dedupe(res?.pages || []).map((r) => docItem(S, 'page', r)),

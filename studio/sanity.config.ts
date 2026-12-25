@@ -9,8 +9,7 @@ import {defineLocations, presentationTool} from 'sanity/presentation'
 import {schemaTypes} from './schemaTypes'
 import structure, {defaultDocumentNode} from './structure'
 import {openLiveAction, passwordBadge} from './documentActions'
-import {altTextTool} from './tools/AltTextTool'
-import {bulkSketchTool} from './tools/BulkSketchTool'
+import {piecesTool} from './tools/PiecesTool'
 import {pagesTool} from './tools/PagesTool'
 import {roomsTool} from './tools/RoomsTool'
 import {NavToolMenu} from './components/NavToolMenu'
@@ -104,8 +103,8 @@ export default defineConfig({
       easy to forget: a tile left as a Case Study gets a page at /work/… with
       nothing on it.
 
-      These templates let the Structure lists create the thing they list. See
-      structure.ts, where each list names the one it uses.
+      These templates make the thing that is asked for, from Studio's own Create
+      menu and Structure's.
     */
     templates: (prev) => [
       ...prev,
@@ -144,13 +143,11 @@ export default defineConfig({
   },
 
   /*
-    A tab of its own for alt text, because it is a backlog rather than an
-    edit: 145 images in use with none described, and the media library edits
-    one asset at a time. Appended to the default tools - Structure
-    and Presentation (shown as "Click to edit") stay where they are.
+    Pages first: Studio opens on the first tool here, whatever order the bar draws them in. Then Pieces and Rooms; the
+    default tools - Structure and Presentation (shown as "Click to edit") - follow.
   */
-  tools: (prev) => [...prev, pagesTool, roomsTool, altTextTool, bulkSketchTool],
+  tools: (prev) => [pagesTool, piecesTool, roomsTool, ...prev],
 
-  // Order, names and the alt-text count: lib/navTools.ts.
+  // Order and names: lib/navTools.ts.
   studio: {components: {toolMenu: NavToolMenu, layout: StudioLook}},
 })

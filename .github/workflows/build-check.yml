@@ -164,6 +164,7 @@ jobs:
       # search engine has already indexed.
       - run: node scripts/test-site-index.mjs
       - run: node scripts/test-site-links.mjs
+      - run: node scripts/test-fonts.mjs
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 

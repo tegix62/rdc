@@ -524,3 +524,11 @@ jobs:
       - run: node scripts/test-redirects.mjs
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+
+      # The parts page (public/parts/) is committed and drawn from the Studio's
+      # own code, so this fails when a tool changed and the page was not rebuilt.
+      # It needs the Studio's packages, installed here, after the site's build.
+      - run: cd studio && npm ci
+      - run: node scripts/test-parts.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs

@@ -1,7 +1,5 @@
 import type {DefaultDocumentNodeResolver, StructureBuilder, StructureResolver} from 'sanity/structure'
-import type {ConfigContext} from 'sanity'
 import {orderableDocumentListDeskItem} from '@sanity/orderable-document-list'
-import {FontsPane} from './tools/FontsTool'
 import {PiecesPane} from './components/pieces/PiecesPane'
 import {map} from 'rxjs'
 
@@ -11,7 +9,7 @@ import {map} from 'rxjs'
 
     Work       each project by name, Pieces, Sketches   - most visits
     Writing    each page by name, Blog                  - now and then
-    Site       Settings, Contact form, Fonts
+    Site       Kept layouts, Lattices (the rest of the site's settings are in the Site tab)
 
   Flat on purpose (Chris: "everything is one or two columns deeper than it
   needs to be"). Projects and pages are few, so they sit in this list
@@ -27,32 +25,6 @@ import {map} from 'rxjs'
   bar shows the same preview site.
 */
 export const defaultDocumentNode: DefaultDocumentNodeResolver = (S) => S.document()
-
-/*
-  A one-of-a-kind document (Site settings, the contact form), opened
-  directly rather than as a list of one. Its id is looked up when it opens,
-  because these were created by hand and do not have fixed ids. Copies held
-  in a Release (versions.*) are skipped. A draft-only
-  document still opens (the drafts. prefix is dropped: Studio wants the
-  published id and shows the draft over it); with none at all, the plain
-  list appears so one can be created.
-*/
-function singleton(S: StructureBuilder, context: ConfigContext, type: string, title: string) {
-  return S.listItem()
-    .id(type)
-    .title(title)
-    .schemaType(type)
-    .child(async () => {
-      const id = await context
-        .getClient({apiVersion: '2024-01-01'})
-        .fetch<string | null>('*[_type == $type && !(_id in path("versions.**"))][0]._id', {type})
-      if (!id) return S.documentTypeList(type).title(title)
-      return S.document()
-        .schemaType(type)
-        .documentId(id.replace(/^drafts\./, ''))
-        .title(title)
-    })
-}
 
 type Row = {_id: string; title?: string}
 
@@ -140,11 +112,8 @@ const structure: StructureResolver = (S, context) =>
           S.documentTypeListItem('blogPost').title('Blog'),
 
           S.divider().title('Site'),
-          singleton(S, context, 'siteSettings', 'Settings'),
-          singleton(S, context, 'contactForm', 'Contact form'),
           S.documentTypeListItem('layout').title('Kept layouts'),
           S.documentTypeListItem('latticeDef').title('Lattices'),
-          S.listItem().id('fonts').title('Fonts').child(S.component(FontsPane).id('fonts-pane').title('Fonts')),
         ]),
     ),
   )

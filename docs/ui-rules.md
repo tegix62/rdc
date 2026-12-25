@@ -51,6 +51,8 @@ site gets a better version of a thing while the others keep the old one.
 | An icon or a grid's picture | `studio/tools/icons.tsx` |
 | The top bar, with Undo and Redo | `studio/tools/ToolBar.tsx` |
 | The list of pages or rooms; rows put in order by dragging | `studio/tools/DocList.tsx` (`onOrder`) |
+| Things put in order by dragging, down or side by side | `studio/tools/useDrag.ts` |
+| Words of the site typed where they stand, outside a page (the Site tab) | `studio/tools/site/Words.tsx` (over `pages/TypeWords.tsx`) |
 | A page as a whole: copy, unpublish, delete, its place | `studio/tools/pages/wholePage.ts` |
 | Undo and Redo | `studio/tools/undo.ts` |
 | Typing on the page; Bold, Italic, Link | `TypeWords`, `WordTools` in `studio/tools/pages/TypeWords.tsx` |
@@ -72,7 +74,7 @@ Improve the part; never make a second version beside it. If a place cannot use i
 | The panel of settings | `pages/PageSettings.tsx` | `rooms/Drawer` |
 | Dragging | `pages/feel.ts` | `rooms/Preview.tsx` |
 
-Not on the shared parts at all (Sanity's own look): Structure, Alt text, Bulk sketches, Fonts. The four tabs plan
+Not on the shared parts at all (Sanity's own look): Structure, Alt text, Bulk sketches. The four tabs plan
 (`docs/superpowers/specs/2026-12-25-studio-four-tabs-design.md`) replaces them.
 
 ## Before calling a UI change done

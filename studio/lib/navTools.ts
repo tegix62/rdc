@@ -1,13 +1,12 @@
 /*
   THE TOP BAR, decided as data so scripts/test-studio-lib.mjs can check it.
 
-  Six tools (Pages, 21 Dec; Rooms joined with client rooms stage 2), in the order Chris reaches for them, under names that say what
-  they do. Vision (a developer's query console), Fonts (a deep setting,
-  now inside Site settings) and Layouts (its grids are in the Layout view) are dropped even if something registers them.
+  Seven tools (Pages, 21 Dec; Rooms with client rooms stage 2; Site, 25 Dec), Chris's own first, under names that say what
+  they do. Vision (a developer's query console), Fonts (now in the Site tab) and Layouts (its grids are in the Layout view) are dropped even if something registers them.
   Rendered by components/NavToolMenu.tsx.
 */
 
-export const TOOL_ORDER = ['structure', 'pages', 'rooms', 'presentation', 'alt-text', 'bulk-sketches']
+export const TOOL_ORDER = ['pages', 'rooms', 'site', 'structure', 'presentation', 'alt-text', 'bulk-sketches']
 
 // 'layouts': the Layouts tool is gone (Pages part 3); no document used a grid of Chris's own.
 const DROPPED = new Set(['vision', 'fonts', 'layouts'])

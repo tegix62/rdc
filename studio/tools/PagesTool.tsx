@@ -10,7 +10,7 @@
   src/lib/builder/edit.ts.
 */
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
-import {useClient, useDocumentOperation} from 'sanity'
+import {useClient} from 'sanity'
 import {route, useRouter} from 'sanity/router'
 import {PostCanvas} from './pages/PostCanvas'
 import type {PostCtl, PostState} from './pages/PostCanvas'
@@ -36,7 +36,7 @@ import {newPage, publishProblem} from './pages/newPage'
 import type {NewType, Problem} from './pages/newPage'
 import {BESIDE_W, GridButton, PhoneTools} from './pages/PhoneChrome'
 import {IconButton, RButton, R_CSS} from './button'
-import {FAINT} from './buttonStyle'
+import {PublishButton} from './PublishButton'
 import {PicturesOf} from './pages/Pictures'
 import {copyPage, deletePage, heldBy, isFixed, orderWork, takeOff, type ListStep} from './pages/wholePage'
 import {ListOver} from './DocList'
@@ -51,31 +51,6 @@ import {useNarrow} from './rooms/narrow'
 import {ALERT, COLOR, NAVY} from './look'
 
 const validSections = (doc: any): any[] => (Array.isArray(doc?.sections) ? doc.sections.filter((x: any) => x && typeof x._type === 'string') : [])
-
-/* Publish: the document's own publish operation (what Structure's Publish runs), after any change still being written. */
-function PublishButton({id, doc, problem, hasDraft, idle, onBlocked}: {id: string; doc: any; problem: Problem; hasDraft: boolean; idle: () => Promise<boolean>; onBlocked: () => void}) {
-  const {publish} = useDocumentOperation(id, doc._type)
-  const op = useRef(publish)
-  op.current = publish
-  const client = useClient({apiVersion: '2024-01-01'})
-  const latest = useRef(doc)
-  latest.current = doc
-  /* off with no title or address, but still pressable: the press shows which box needs changing */
-  const off = !!problem || !hasDraft || !!publish.disabled
-  const press = async () => {
-    /* what is on the page, never the words before a change that is not saved yet */
-    if (!(await idle())) return
-    const wrong = await publishProblem(client, latest.current).catch(() => { say('Not published: no connection'); return undefined })
-    if (wrong === undefined) return
-    if (wrong) { onBlocked(); return }
-    /* Studio hears of the draft a moment after it is saved */
-    for (let i = 0; i < 30 && op.current.disabled; i++) await new Promise((r) => setTimeout(r, 100))
-    if (op.current.disabled) { say('Not published yet: try again in a moment'); return }
-    op.current.execute()
-  }
-  /* faint when there is nothing to publish; with something missing it is still pressed, to say what */
-  return <RButton variant="primary" data-publish disabled={off && !problem} data-off={off || undefined} style={off && problem ? {background: 'none', color: FAINT} : undefined} onClick={() => { void press() }}>Publish</RButton>
-}
 
 function useProblem(client: any, doc: any): Problem {
   const [problem, setProblem] = useState<Problem>(null)
@@ -312,7 +287,7 @@ function PagesTool() {
     } catch { say(`Not ${done}: no connection`) }
   }
   useEffect(() => { setZoom(false); setZoomIn(false); setFree(false); setTopPicked(false); setSettings(born.current === openId && !!openId); born.current = null; setBlocked(false); setListOpen(false); setPicks([]); setDeals([]); setCurDeal(0) }, [openId])
-  const publishButton = doc ? <PublishButton id={openId!} doc={doc} problem={problem} hasDraft={hasDraft} idle={idle} onBlocked={() => { setBlocked(true); setSettings(true) }} /> : null
+  const publishButton = doc ? <PublishButton id={openId!} type={doc._type} problem={problem} hasDraft={hasDraft} idle={idle} check={() => publishProblem(client, doc)} onBlocked={() => { setBlocked(true); setSettings(true) }} /> : null
 
   const name = pageName(doc)
   /* choosing a picture on a case study starts with that project's pieces */

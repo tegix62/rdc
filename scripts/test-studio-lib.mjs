@@ -39,19 +39,20 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     {name: 'mystery', title: 'Mystery'},
     {name: 'structure', title: 'Structure'},
     {name: 'pages', title: 'Pages'},
+    {name: 'site', title: 'Site'},
   ]
   const before = JSON.stringify(input)
   const out = arrangeTools(input, 145)
   const names = out.map((t) => t.name)
 
-  check('TOOL_ORDER is the agreed six', same(TOOL_ORDER, ['structure', 'pages', 'rooms', 'presentation', 'alt-text', 'bulk-sketches']))
+  check('TOOL_ORDER is the agreed seven', same(TOOL_ORDER, ['pages', 'rooms', 'site', 'structure', 'presentation', 'alt-text', 'bulk-sketches']))
   check('vision, fonts and layouts are dropped', !names.includes('vision') && !names.includes('fonts') && !names.includes('layouts'), names.join(', '))
   check(
     'known tools in TOOL_ORDER, unknown ones after',
-    same(names, ['structure', 'pages', 'presentation', 'alt-text', 'bulk-sketches', 'mystery']),
+    same(names, ['pages', 'site', 'structure', 'presentation', 'alt-text', 'bulk-sketches', 'mystery']),
     names.join(', '),
   )
-  check('pages is second and called Pages', names[1] === 'pages' && out[1].title === 'Pages', names.join(', '))
+  check('Pages is first, and Site before Structure', out[0].title === 'Pages' && names.indexOf('site') < names.indexOf('structure'), names.join(', '))
   const title = (n, list = out) => list.find((t) => t.name === n)?.title
   check('presentation is called Click to edit', title('presentation') === 'Click to edit')
   check('bulk sketch is called Sketches', title('bulk-sketches') === 'Sketches')
@@ -250,8 +251,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   await build({
     entryPoints: [path.join(root, 'studio/structure.ts')], outfile: out, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
     plugins: [{name: 'panes', setup(b) {
-      b.onResolve({filter: /(\/(FontsTool|PiecesPane)|^@sanity\/orderable-document-list|^rxjs)$/}, (a) => ({path: a.path, namespace: 'pane'}))
-      b.onLoad({filter: /.*/, namespace: 'pane'}, () => ({contents: 'export const FontsPane = () => null; export const PiecesPane = () => null; export const orderableDocumentListDeskItem = () => null; export const map = () => null', loader: 'js'}))
+      b.onResolve({filter: /(\/PiecesPane|^@sanity\/orderable-document-list|^rxjs)$/}, (a) => ({path: a.path, namespace: 'pane'}))
+      b.onLoad({filter: /.*/, namespace: 'pane'}, () => ({contents: 'export const PiecesPane = () => null; export const orderableDocumentListDeskItem = () => null; export const map = () => null', loader: 'js'}))
     }}],
   })
   const {defaultDocumentNode} = await import(out)

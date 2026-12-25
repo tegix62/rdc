@@ -13,6 +13,7 @@ import {altTextTool} from './tools/AltTextTool'
 import {bulkSketchTool} from './tools/BulkSketchTool'
 import {pagesTool} from './tools/PagesTool'
 import {roomsTool} from './tools/RoomsTool'
+import {siteTool} from './tools/SiteTool'
 import {NavToolMenu} from './components/NavToolMenu'
 import {StudioLook} from './components/StudioLook'
 import {StudioLogo} from './components/StudioLogo'
@@ -149,7 +150,7 @@ export default defineConfig({
     one asset at a time. Appended to the default tools - Structure
     and Presentation (shown as "Click to edit") stay where they are.
   */
-  tools: (prev) => [...prev, pagesTool, roomsTool, altTextTool, bulkSketchTool],
+  tools: (prev) => [...prev, pagesTool, roomsTool, siteTool, altTextTool, bulkSketchTool],
 
   // Order, names and the alt-text count: lib/navTools.ts.
   studio: {components: {toolMenu: NavToolMenu, layout: StudioLook}},

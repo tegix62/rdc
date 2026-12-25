@@ -1,19 +1,23 @@
 /*
   The Pages tool built for a browser with a stand-in for Sanity: an in-memory dataset (window.__docs) that keeps every
   transaction (window.__tx), refuses saves while window.__fail is set, and passes on changes made elsewhere (window.__subs).
-  Used by test-pages-tool.mjs and stress-pages.mjs. Returns the script to put on a page.
+  Used by test-pages-tool.mjs, stress-pages.mjs and test-site-tool.mjs. Returns the script to put on a page.
+  `entry`: another tool to mount, as its file and the name it exports. With window.__groq set, every query is run for
+  real (groq-js) over the documents and the assets.
 */
 import path from 'node:path'
 import {mkdir, readFile} from 'node:fs/promises'
 import {build} from 'esbuild'
 
-export async function buildPagesTool(root, name = 'pages-tool') {
+export async function buildPagesTool(root, name = 'pages-tool', {entry = ['studio/tools/PagesTool.tsx', 'pagesTool']} = {}) {
 const outdir = path.join(root, 'node_modules', '.cache', name)
 await mkdir(outdir, {recursive: true})
 
 const stub = {
   name: 'sanity-stub',
   setup(b) {
+    b.onResolve({filter: /\.css\?raw$/}, (a) => ({path: path.resolve(a.resolveDir, a.path.replace(/\?raw$/, '')), namespace: 'css-raw'}))
+    b.onLoad({filter: /.*/, namespace: 'css-raw'}, async (a) => ({contents: `export default ${JSON.stringify(await readFile(a.path, 'utf8'))}`, loader: 'js'}))
     b.onResolve({filter: /^sanity$/}, () => ({path: 'sanity', namespace: 'stub'}))
     b.onResolve({filter: /^sanity\/structure$/}, () => ({path: 'structure', namespace: 'stub'}))
     b.onResolve({filter: /^sanity\/router$/}, () => ({path: 'router', namespace: 'stub'}))
@@ -29,8 +33,9 @@ import {parse, evaluate} from '${root}/studio/node_modules/groq-js/dist/index.js
 const docs = () => (window.__docs ||= {})
 const clone = (o) => JSON.parse(JSON.stringify(o))
 const client = {
-  config: () => ({projectId: 'p', dataset: 'd'}),
+  config: () => window.__config ?? {projectId: 'p', dataset: 'd'},
   fetch: async (q, params) => {
+    if (window.__groq) return clone(await (await evaluate(parse(q), {params, dataset: [...(window.__assets ?? []), ...Object.values(docs())]})).get())
     /* the pictures query is run for real, so a Sketch's picture is left out by the query itself */
     if (/sanity\\.imageAsset" && count|\\.altText$|_ref == \\$of/.test(q)) return clone(await (await evaluate(parse(q), {params, dataset: [...(window.__assets ?? []), ...Object.values(docs())]})).get())
     /* Home: what it was drawn from, and the work its pieces show, are asked for for real too; and Blog's posts */
@@ -45,7 +50,8 @@ const client = {
   listen: () => ({subscribe: (o) => { (window.__subs ||= new Set()).add(o); return {unsubscribe() { window.__subs.delete(o) }} }}),
   /* a picture's own words are written on the picture, at once */
   patch: (id) => { const p = {set: (o) => { p.o = o; return p }, unset: (ks) => { p.ks = ks; return p }, commit: async () => { if (window.__fail) throw new Error('no connection'); const a = (window.__assets ?? []).find((x) => x._id === id); Object.assign(a, p.o); p.ks?.forEach((k) => delete a[k]); (window.__assetTx ||= []).push([id, p.o ?? p.ks]) }}; return p },
-  assets: {upload: async (kind, file) => { while (window.__slow) await new Promise((r) => setTimeout(r, 50)); (window.__uploads ||= []).push([kind, file.name]); return {_id: 'image-new123-800x1000-jpg'} }},
+  assets: {upload: async (kind, file, opts) => { while (window.__slow) await new Promise((r) => setTimeout(r, 50)); if (window.__fail) throw new Error('no connection'); (window.__uploads ||= []).push([kind, file.name]); if (kind === 'file') { const made = {_id: 'file-' + file.name, _type: 'sanity.fileAsset', originalFilename: file.name, label: opts?.label}; (window.__assets ||= []).push(made); return made } return {_id: 'image-new123-800x1000-jpg'} }},
+  delete: async (id) => { if (window.__fail) throw new Error('no connection'); window.__assets = (window.__assets ?? []).filter((a) => a._id !== id); delete docs()[id]; (window.__deleted ||= []).push(id) },
   transaction: () => {
     const ops = []
     const t = {
@@ -69,9 +75,9 @@ export const useDocumentOperation = (id, type) => ({patch: {disabled: false, exe
 const outfile = path.join(outdir, 'tool.js')
 await build({
   stdin: {
-    contents: `import {createRoot} from 'react-dom/client'; import {createElement} from 'react'; import {pagesTool} from '${root}/studio/tools/PagesTool.tsx'
+    contents: `import {createRoot} from 'react-dom/client'; import {createElement} from 'react'; import {${entry[1]} as tool} from '${root}/${entry[0]}'
 const root = createRoot(document.getElementById('app'))
-window.__rerender = () => root.render(createElement(pagesTool.component, {tool: pagesTool}))
+window.__rerender = () => root.render(createElement(tool.component, {tool}))
 window.__rerender()`,
     resolveDir: root, loader: 'tsx',
   },

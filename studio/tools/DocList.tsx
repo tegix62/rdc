@@ -9,7 +9,7 @@
 import {useEffect, useRef, useState} from 'react'
 import type {ReactNode} from 'react'
 import {Plus} from './pages/Plus'
-import {useHold} from './pages/hold'
+import {useDrag} from './useDrag'
 import {BAR_H, ToolBar, type History} from './ToolBar'
 import {SELECTED} from './buttonStyle'
 import {ALERT, COLOR, FONT, INK, NAVY} from './look'
@@ -66,65 +66,6 @@ export function DocList({title, onBack, history, groups, status, foot, width = 2
         style={{flex: 'none', marginTop: 16, width: '100%', minHeight: 44, textAlign: 'left', padding: '0 16px', boxSizing: 'border-box', border: 0, borderRadius: 0, cursor: 'pointer', background: COLOR.white, color: NAVY, fontFamily: FONT.head, fontSize: 15, fontWeight: 600, ...(foot.on && SELECTED)}}>{foot.label}</button>}
     </nav>
   )
-}
-
-/* a row being moved: it follows the pointer, and the rows it passes make room */
-function useDrag() {
-  const hold = useHold()
-  const [at, setAt] = useState<{key: string; keys: string[]; from: number; to: number; dy: number; h: number} | null>(null)
-  const just = useRef(false)
-  const lift = (el: HTMLElement, id: number, y0: number, key: string, keys: string[], drop: (keys: string[], moved: string) => void) => {
-    const rows = [...el.parentElement!.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.matches('[data-order-row]'))
-    const mids = rows.map((e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2 })
-    const from = keys.indexOf(key), scroller = el.closest<HTMLElement>('[data-doc-list]')!, s0 = scroller.scrollTop
-    let to = from
-    const move = (e: PointerEvent) => {
-      if (e.pointerId !== id) return
-      const dy = e.clientY - y0 + scroller.scrollTop - s0
-      const mid = mids[from] + dy
-      to = mids.filter((m, i) => i !== from && m < mid).length
-      setAt({key, keys, from, to, dy, h: el.offsetHeight})
-    }
-    const done = (e: Event) => {
-      if (e instanceof PointerEvent && e.pointerId !== id) return
-      if (e instanceof KeyboardEvent && e.key !== 'Escape') return
-      if (e instanceof KeyboardEvent) e.stopPropagation()
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', done); window.removeEventListener('pointercancel', done); window.removeEventListener('keydown', done, true)
-      setAt(null)
-      just.current = true; setTimeout(() => { just.current = false }, 50) // the press that ends a drag opens nothing
-      if (e.type === 'pointerup' && to !== from) { const next = keys.filter((k) => k !== key); next.splice(to, 0, key); drop(next, key) }
-    }
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', done); window.addEventListener('pointercancel', done); window.addEventListener('keydown', done, true)
-    setAt({key, keys, from, to: from, dy: 0, h: el.offsetHeight})
-  }
-  return {
-    ended: () => just.current,
-    on: (key: string, keys: string[], drop: (keys: string[], moved: string) => void) => ({
-      'data-order-row': '',
-      onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
-        if (e.button) return
-        if (e.pointerType !== 'mouse') return hold(e, (p) => lift(p.currentTarget, p.pointerId, p.clientY, key, keys, drop))
-        const el = e.currentTarget, id = e.pointerId, y0 = e.clientY
-        const far = (m: PointerEvent) => { if (Math.abs(m.clientY - y0) > 4) { stop(); lift(el, id, y0, key, keys, drop) } }
-        const stop = () => { window.removeEventListener('pointermove', far); window.removeEventListener('pointerup', stop) }
-        window.addEventListener('pointermove', far); window.addEventListener('pointerup', stop)
-      },
-      onKeyDown: (e: React.KeyboardEvent) => {
-        const i = keys.indexOf(key), to = i + (e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0)
-        if (!e.altKey || to === i || to < 0 || to >= keys.length) return
-        e.preventDefault()
-        const next = keys.filter((k) => k !== key); next.splice(to, 0, key); drop(next, key)
-      },
-    }),
-    look: (key: string) => {
-      if (!at) return {}
-      const i = at.keys.indexOf(key)
-      if (i < 0) return {}
-      if (key === at.key) return {position: 'relative', zIndex: 2, transform: `translateY(${at.dy}px)`, outline: `1px solid ${NAVY}`, cursor: 'grabbing', touchAction: 'none'} as const
-      const by = i > at.from && i <= at.to ? -at.h : i < at.from && i >= at.to ? at.h : 0
-      return {transform: `translateY(${by}px)`, transition: 'transform .12s ease-out'} as const
-    },
-  }
 }
 
 /** The list over the work: Escape or a press beside it puts it away. */

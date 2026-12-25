@@ -3,7 +3,7 @@
 
   The repository is public, so a licensed font cannot be committed to it:
   anyone could download it from GitHub, which a webfont licence does not
-  allow. It is uploaded in Studio's Fonts tool (studio/tools/FontsTool.tsx)
+  allow. It is uploaded in Studio's Fonts tool (studio/tools/site/Fonts.tsx)
   as a Sanity asset labelled "site-font", and this step copies every such
   asset into public/fonts/licensed/ (ignored by git) before a preview build.
   A production build gets none, so the live site is unchanged until Chris

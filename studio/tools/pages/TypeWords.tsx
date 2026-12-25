@@ -149,8 +149,8 @@ export function WordTools({onAdd, heads}: {/** a paragraph can be made a heading
 
 /** `gap`: the space between paragraphs, px (none: the page's own styles say). `plain`: words stored as a string, so no
     bold, italic or link. `line`: one line of them, which Enter ends. */
-interface Props {body: any[]; at: string; gap?: number; plain?: boolean; line?: boolean; /** `# ` at the start of a line makes it a heading, as in the form */ heads?: boolean; look?: CSSProperties; onDone: (body: any[]) => void; onType?: (body: any[]) => void; onStop: () => void}
-export function TypeWords({body, at, gap, plain, line, heads, look, onDone, onType, onStop}: Props) {
+interface Props {body: any[]; at: string; gap?: number; plain?: boolean; line?: boolean; /** `# ` at the start of a line makes it a heading, as in the form */ heads?: boolean; look?: CSSProperties; /** Escape leaves the words as they were, instead of keeping what was typed */ escapeDrops?: boolean; onDone: (body: any[]) => void; onType?: (body: any[]) => void; onStop: () => void}
+export function TypeWords({body, at, gap, plain, line, heads, look, escapeDrops, onDone, onType, onStop}: Props) {
   const el = useRef<HTMLDivElement>(null)
   const html = useRef({__html: toHtml(body)})
   const was = useRef(body)
@@ -200,6 +200,7 @@ export function TypeWords({body, at, gap, plain, line, heads, look, onDone, onTy
       onBlur={(e) => { if ((e.relatedTarget as HTMLElement | null)?.closest?.('[data-link-box]')) return; const box = e.currentTarget; onStop(); finish(box) }}
       onPaste={(e: ClipboardEvent<HTMLDivElement>) => { e.preventDefault(); const doc = e.currentTarget.ownerDocument; const t = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n').replace(/\n{2,}/g, '\n').trim(); (line ? [t.replace(/\n/g, ' ')] : t.split('\n')).forEach((words, i) => { if (i) doc.execCommand('insertParagraph'); if (words) doc.execCommand('insertText', false, words) }) }}
       onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
+        if (e.key === 'Escape' && escapeDrops) over.current = true
         if (e.key === 'Escape' || (line && e.key === 'Enter')) { e.preventDefault(); e.currentTarget.blur(); return }
         if (plain && (e.metaKey || e.ctrlKey) && /^[biu]$/i.test(e.key)) { e.preventDefault(); return }
         /* Enter in an empty line of a list ends the list */

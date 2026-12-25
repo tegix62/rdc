@@ -18,6 +18,10 @@ removed in the same step that replaces it.
 
 ## Done, on the branch and preview, not merged
 
+- **The Site tab** (step 3; on branch agent/site): `studio/tools/SiteTool.tsx`, parts in `tools/site/`. Header, footer, where Contact
+  goes, the form's words, search and sharing, results, fonts. It replaces Structure's Settings, Contact form and Fonts. Eleven Site
+  Settings fields nothing read are out of the schema (their data stays). Not in the tab: the public email, a result's quote, taking
+  a logo, share picture or icon away, and Home's old fields.
 - A post's Description in Page settings is saved as `metaDescription`, the name the blog reads.
 - A blog category has a page, and a place in the sitemap, only while it has a post.
 - **Rules for the UI** (Chris approved 25 Dec): `docs/ui-rules.md`, which every session reads, and `/parts/`, every shared part in

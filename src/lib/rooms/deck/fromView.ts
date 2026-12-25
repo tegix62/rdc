@@ -74,5 +74,6 @@ export function previewCtx(view: View, opts: PreviewOpts = {}): Ctx {
     base: opts.base ?? '',
     forms: {referral: 'closed', feedback: 'closed'},
     tagBlocks: opts.tagBlocks,
+    menu: true, // as on the client's page: the Menu, and the contract or Pay in the top line
   };
 }

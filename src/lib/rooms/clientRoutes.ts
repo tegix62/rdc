@@ -192,6 +192,10 @@ export async function previewData(db: S.D1Like, room: S.Room, updateId: number, 
     S.getSetting(db, 'pay_url'),
     S.getPaid(db, room),
   ]);
+  // Whose contract it shows: the one still to sign, else one that is signed. Only that there is one: a contract link is its
+  // own person's, so the preview gets this room's address in its place and never the link.
+  const theirs = people.filter((p) => p.contract_url && !p.revoked && p.name !== S.PREVIEW_PERSON);
+  const contract = theirs.find((p) => !p.contract_signed_at) ?? theirs[0];
   const draft = updates.find((u) => u.id === updateId);
   const shownUpdates = updates.filter((u) => u.status === 'published' || u.id === updateId);
   const published = new Set(shownUpdates.map((u) => u.id));
@@ -212,6 +216,8 @@ export async function previewData(db: S.D1Like, room: S.Room, updateId: number, 
     reviewDefault,
     payDefault,
     paidAt,
+    viewerContractUrl: contract ? `https://rumeaudesign.co/for/${room.slug}` : null,
+    viewerContractSignedAt: contract?.contract_signed_at ?? null,
   };
 }
 

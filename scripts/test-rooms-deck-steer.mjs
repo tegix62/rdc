@@ -66,11 +66,16 @@ const view = {
 // the client's context, built the way src/scripts/room/room.ts builds it
 const clientCtx = {
   labels: view.labels, room: toDeckRoom(view), updates: view.updates, picks: new Set(view.picks), answers: new Map(),
-  canWrite: true, base: '/for/halfmoon', forms: {referral: 'closed', feedback: 'closed'}, pitchCards: [],
+  canWrite: true, base: '/for/halfmoon', forms: {referral: 'closed', feedback: 'closed'}, menu: true, pitchCards: [],
 }
 const pc = previewCtx(view, {base: '/for/halfmoon'})
 const draw = (c) => renderPages(composeRoom(c.room, c.updates), c) + renderPhone(c)
 check('preview of a published update draws exactly what the client draws', draw(pc) === draw(clientCtx))
+{
+  const waits = previewCtx({...view, links: {pay: 'https://pay.example.com/x', contract: 'https://rumeaudesign.co/for/x'}})
+  const pages = renderPages(composeRoom(waits.room, waits.updates), waits)
+  check('the preview has the Menu and Review and sign, like the client page', pages.includes('data-menu') && pages.includes('Review and sign'))
+}
 const typed = previewCtx(view, {base: '/for/halfmoon', draft: {number: 2, words: ['Typed now'], next: 'Typed next'}})
 check('typed words show before saving', draw(typed).includes('Typed now') && draw(typed).includes('Typed next'))
 check('the typed draft leaves the other update alone', typed.updates[0] === view.updates[0])

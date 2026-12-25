@@ -7,7 +7,7 @@
   until Chris edits it or the page is published (a published address moves only when he types a new one), shown as the page's path. An untitled page opens with the cursor in Title. `bad` is the box
   that stopped Publish: outlined in red.
 */
-import {RButton} from '../button'
+import {Group, RButton} from '../button'
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import type {KeyboardEvent} from 'react'
 import {useClient} from 'sanity'
@@ -19,7 +19,7 @@ import {cdnSrc} from './PageCanvas'
 import {Pictures} from './Pictures'
 import {Plus} from './Plus'
 import {useKeyboard} from './PhoneChrome'
-import {ALERT, INK, LABEL as NAME, NAVY} from '../look'
+import {ALERT, COLOR, INK, LABEL as NAME, NAVY} from '../look'
 
 export const slugify = (s: string): string => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
@@ -30,6 +30,18 @@ const hexOf = (s: string): string | null => { const v = s.trim(); return !v ? ''
 /* the computer's colour box takes six digits only */
 const sixOf = (s: string) => { const v = hexOf(s); return !v ? '#ffffff' : (v.length === 4 ? `#${[...v.slice(1)].map((c) => c + c).join('')}` : v).toLowerCase() }
 const SWATCH_CSS = '[data-field="color-pick"]::-webkit-color-swatch-wrapper{padding:0}[data-field="color-pick"]::-webkit-color-swatch{border:0;border-radius:0}[data-field="color-pick"]::-moz-color-swatch{border:0;border-radius:0}'
+
+/* one of a few words, for a page and a piece alike */
+export function Choices({label, field, value, options, onPick}: {label: string; field: string; value: string | undefined; options: readonly (readonly [string, string])[]; onPick: (v: string) => void}) {
+  return <>
+    <div style={FIELD_LABEL} id={`ps-${field}`}>{label}</div>
+    <div role="group" aria-labelledby={`ps-${field}`} data-field={field} style={{display: 'flex', flexWrap: 'wrap', marginLeft: -12 /* the first word under its name */}}>
+      <Group>{options.map(([v, words]) => <RButton key={v} data-choice={v} aria-pressed={value === v} style={{minHeight: 44}} onClick={() => onPick(v)}>{words}</RButton>)}</Group>
+    </div>
+  </>
+}
+/** How a picture sits in the portfolio (`tileTreatment`). */
+export const SITS = [['mark', 'With room around it'], ['bleed', 'Edge to edge']] as const
 
 /*
   Title and Address, for a page and a piece alike: the address follows the title until it is edited, or the document is on
@@ -67,9 +79,12 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
   const [desc, setDesc] = useState<string>(doc?.[DESC] ?? '')
   const listed = doc?._type === 'caseStudy' || doc?._type === 'blogPost'
   const {projectId, dataset} = useClient({apiVersion: '2024-01-01'}).config()
+  /* a post's header image; a case study's picture in the portfolio, which is its main picture until another is chosen */
+  const PICTURE = doc?._type === 'blogPost' ? 'mainImage' : 'thumbnail'
   const [choosing, setChoosing] = useState(false)
-  const picture = cdnSrc(doc?.mainImage?.asset?._ref, projectId as string, dataset as string, 720)
-  const setPicture = (id: string) => write((d) => { const {asset: _a, hotspot: _h, crop: _c, ...rest} = d.mainImage ?? {}; return {mainImage: {...rest, _type: 'image', asset: {_type: 'reference', _ref: id}}} })
+  const pictureRef = doc?.[PICTURE]?.asset?._ref ?? doc?.mainImage?.asset?._ref
+  const picture = cdnSrc(pictureRef, projectId as string, dataset as string, 720)
+  const setPicture = (id: string) => write((d) => { const {asset: _a, hotspot: _h, crop: _c, ...rest} = d[PICTURE] ?? {}; return {[PICTURE]: {...rest, _type: 'image', asset: {_type: 'reference', _ref: id}}} })
   useEffect(() => { setDesc(doc?.[DESC] ?? '') }, [doc?.[DESC]])
 
   const boxes = {title: useRef<HTMLInputElement>(null), address: useRef<HTMLInputElement>(null)}
@@ -82,6 +97,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
   const path = pathFor({...doc, slug: {current: slugify(shownAddr)}})
   const commitDesc = () => { if (desc !== (doc?.[DESC] ?? '')) write({[DESC]: desc}) }
   const study = doc?._type === 'caseStudy'
+  const pictureName = study ? 'In the portfolio' : 'Header image'
   const [client, setClient] = useState<string>(doc?.client ?? '')
   const [color, setColor] = useState<string>(doc?.accentColor ?? '')
   const [password, setPassword] = useState<string>(doc?.accessPassword ?? '')
@@ -134,12 +150,11 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
       <label style={FIELD_LABEL} htmlFor="ps-desc">Description</label>
       <textarea id="ps-desc" data-field="description" style={{...FIELD, height: 160, padding: '8px 10px', lineHeight: '24px', resize: 'none'}} value={desc} onChange={(e) => setDesc(e.target.value)} onBlur={commitDesc} />
       {listed && <>
-        {doc._type === 'blogPost' && <>
-        <div style={FIELD_LABEL}>Header image</div>
-        <button type="button" data-main-image aria-label="Header image" onClick={() => setChoosing(true)} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 160, padding: 0, boxSizing: 'border-box', background: '#fff', border: picture ? 0 : '2px dashed #8fa5e6', borderRadius: 0, cursor: 'pointer', overflow: 'hidden'}}>
-          {picture ? <img src={picture} alt="" style={{display: 'block', width: '100%', height: '100%', objectFit: 'cover'}} /> : <Plus />}
+        <div style={FIELD_LABEL}>{pictureName}</div>
+        <button type="button" data-listed-picture={PICTURE} aria-label={pictureName} onClick={() => setChoosing(true)} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 160, padding: 0, boxSizing: 'border-box', background: study && picture ? COLOR.gray : '#fff', border: picture ? 0 : '2px dashed #8fa5e6', borderRadius: 0, cursor: 'pointer', overflow: 'hidden'}}>
+          {picture ? <img src={picture} alt="" style={{display: 'block', width: '100%', height: '100%', objectFit: study ? 'contain' : 'cover'}} /> : <Plus />}
         </button>
-        </>}
+        {study && <Choices label="How it sits" field="tileTreatment" value={doc.tileTreatment} options={SITS} onPick={(v) => write({tileTreatment: doc.tileTreatment === v ? undefined : v})} />}
         <label style={FIELD_LABEL} htmlFor="ps-cat">Category</label>
         <select id="ps-cat" data-field="category" style={FIELD} value={doc.category ?? ''} onChange={(e) => write({category: e.target.value || undefined})}>
           <option value=""></option>
@@ -168,7 +183,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
         {onDelete && <RButton takesAway data-page-delete onClick={onDelete}>Delete</RButton>}
       </div>}
     </div>
-    {choosing && <Pictures now={doc?.mainImage?.asset?._ref} phone={phone} onClose={() => setChoosing(false)} onPick={setPicture} />}
+    {choosing && <Pictures now={pictureRef} phone={phone} onClose={() => setChoosing(false)} onPick={setPicture} />}
     </>
   )
 }

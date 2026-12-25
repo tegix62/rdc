@@ -10,7 +10,7 @@ import {Icon} from '../icons'
 import {cdnSrc} from '../pages/PageCanvas'
 import {AltBox} from '../pages/Pictures'
 import type {Problem} from '../pages/newPage'
-import {FIELD, FIELD_LABEL, useTitleAddress} from '../pages/PageSettings'
+import {Choices, FIELD, FIELD_LABEL, SITS, useTitleAddress} from '../pages/PageSettings'
 import {useKeyboard} from '../pages/PhoneChrome'
 import type {Change} from '../pages/usePageDoc'
 import {ALERT, COLOR, FONT, INK, NAVY} from '../look'
@@ -33,15 +33,6 @@ function useKept(commit: () => void) {
   const now = useRef(commit)
   now.current = commit
   useLayoutEffect(() => () => now.current(), [])
-}
-
-function Choices({label, field, value, options, onPick}: {label: string; field: string; value: string | undefined; options: [string, string][]; onPick: (v: string) => void}) {
-  return <>
-    <div style={FIELD_LABEL} id={`pc-${field}`}>{label}</div>
-    <div role="group" aria-labelledby={`pc-${field}`} data-field={field} style={{display: 'flex', flexWrap: 'wrap', marginLeft: -12 /* the first word under its name */}}>
-      <Group>{options.map(([v, words]) => <RButton key={v} data-choice={v} aria-pressed={value === v} style={{minHeight: 44}} onClick={() => onPick(v)}>{words}</RButton>)}</Group>
-    </div>
-  </>
 }
 
 export function PiecePanel({doc, published, projects, others, parentName, picture, alt, bad, phone, onWrite, onAlt, onPicture, onParent, onClose, onEdit, onCopy, onTakeOff, onDelete}: {
@@ -148,7 +139,7 @@ export function PiecePanel({doc, published, projects, others, parentName, pictur
       </div>
       <Choices label="Size" field="tileSize" value={doc.tileSize ?? 'auto'} options={[['auto', 'Auto'], ['small', 'Small'], ['large', 'Large']]} onPick={(v) => onWrite({tileSize: v})} />
       {/* the chosen one pressed again lets the site decide */}
-      <Choices label="How it sits" field="tileTreatment" value={doc.tileTreatment} options={[['mark', 'With room around it'], ['bleed', 'Edge to edge']]} onPick={(v) => onWrite({tileTreatment: doc.tileTreatment === v ? undefined : v})} />
+      <Choices label="How it sits" field="tileTreatment" value={doc.tileTreatment} options={SITS} onPick={(v) => onWrite({tileTreatment: doc.tileTreatment === v ? undefined : v})} />
       {doc.category === 'Merch & Apparel' && <Choices label="Merch view" field="merchPlacement" value={doc.merchPlacement} options={[['lead', 'Front'], ['later', 'Back']]} onPick={(v) => onWrite({merchPlacement: doc.merchPlacement === v ? undefined : v})} />}
       {!sketch && <>
         <label style={FIELD_LABEL} htmlFor="pc-addr">Address</label>

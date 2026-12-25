@@ -1,4 +1,6 @@
 ---
+import PageWhole from '../components/PageWhole.astro';
+import { isPieces } from '../lib/builder/fixedPage';
 import Layout from '../layouts/Layout.astro';
 import { pageDescription } from '../lib/meta';
 import { getPage, getSiteSettings } from '../lib/queries';
@@ -32,6 +34,7 @@ const description = tracking
 ---
 
 <Layout title={page?.title ?? 'Privacy Policy'} description={pageDescription(page, description)}>
+  {isPieces(page) ? <PageWhole page={page} where="/privacy-policy" /> : <Fragment>
   <h1>{page?.heading ?? page?.title ?? 'Privacy Policy'}</h1>
   {page?.body?.length > 0 ? (
     <div class="prose" set:html={renderPortableText(page.body)} />
@@ -41,4 +44,5 @@ const description = tracking
       added in Studio before launch.
     </p>
   )}
+  </Fragment>}
 </Layout>

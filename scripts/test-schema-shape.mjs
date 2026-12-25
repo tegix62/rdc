@@ -137,14 +137,16 @@ const REMOVED = [
   ['blogPost', 'color'],
   ['blogPost', 'length'],
   ['siteSettings', 'navLinks'],
+  /* nothing on the site read these any more (the Site tab, 25 Dec) */
+  ...['heroVideo', 'heroBackground', 'featuredWorkHeading', 'processVideoSrc', 'processVideoPoster', 'processVideoPlayback', 'clientLogos', 'checklist', 'closerPrefix', 'closerBold', 'closerSuffix'].map((f) => ['siteSettings', f]),
 ]
 const stillPresent = REMOVED.filter(([t, f]) =>
   (byName.get(t)?.fields ?? []).some((x) => x.name === f),
 ).map(([t, f]) => `${t}.${f}`)
 check(
-  'the five dead fields are removed',
+  'the dead fields are removed',
   stillPresent.length === 0,
-  stillPresent.join(', ') || 'featured x2, color, length, navLinks',
+  stillPresent.join(', ') || 'featured x2, color, length, navLinks, eleven of Site Settings',
 )
 
 // --- conditional visibility on caseStudy -----------------------------------
@@ -371,8 +373,8 @@ check('no empty fieldset is left behind', !(csType?.fieldsets ?? []).some((f) =>
   const ADDABLE = ['textSection', 'mediaRowSection', 'buttonSection', 'embed', 'contactFormSection', 'gridSection', 'gatherSection', 'workSection']
   const RARE = ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
   const RETIRED = ['layoutSection']
-  /* Home's own pieces (src/lib/homeBlocks.ts): on pages only, never offered in a menu */
-  const HOME = ['homeTopSection', 'homeRowSection', 'homeWorkSection', 'homeEndSection']
+  /* Home's and Blog's own pieces (src/lib/homeBlocks.ts): on pages only, never offered in a menu */
+  const HOME = ['homeTopSection', 'homeRowSection', 'homeWorkSection', 'homeEndSection', 'postListSection']
   const GONE = ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']
   check('the retired block types are gone from the schema', GONE.every((t) => !byName.has(t)), GONE.filter((t) => byName.has(t)).join(', ') || 'all six')
   const blogBody = (byName.get('blogPost')?.fields ?? []).find((f) => f.name === 'body')

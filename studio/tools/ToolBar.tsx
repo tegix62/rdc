@@ -31,10 +31,10 @@ export function ToolBar({back, name, onName, nameData, middle, history, actions,
   const words = <span data-name-words style={{display: 'block', maxHeight: 36, overflow: 'hidden', overflowWrap: 'break-word'}}>{name}</span>
   return (
     <div data-tool-bar {...data} style={{position: 'sticky', top: 0, zIndex: 5, display: 'flex', alignItems: 'center', gap: narrow ? 0 : 8, height: BAR_H, flex: `0 0 ${BAR_H}px`, padding: narrow ? '0 8px 0 0' : '0 8px', boxSizing: 'border-box', borderBottom: `1px solid ${NAVY}`, background: COLOR.white}}>
-      {back ? <IconButton icon="back" label={back.label} onPress={back.onPress} data-back="" data-list-open={back.open ? '' : undefined} {...back.data} /> : <span style={{width: narrow ? 16 : 8, flex: 'none'}} />}
+      {back ? <IconButton icon="back" label={back.label} onPress={back.onPress} data-back="" data-list-open={back.open ? '' : undefined} {...back.data} /> : <span style={{width: narrow ? 16 : 0, flex: 'none'}} /> /* the name stands 16px in, as a list's rows do */}
       {onName
         ? <button type="button" title={name} onClick={onName} style={{...look, flex: middle ? '0 1 auto' : '1 1 0', ...(middle ? {minWidth: 60, maxWidth: 240} : {}), cursor: 'pointer'}} {...nameData}>{words}</button>
-        : <span title={name} style={{...look, flex: '1 1 0', display: 'flex', alignItems: 'center'}} {...nameData}>{words}</span>}
+        : name && <span title={name} style={{...look, flex: middle ? '0 0 auto' /* what follows stands beside it */ : '1 1 0', display: 'flex', alignItems: 'center'}} {...nameData}>{words}</span>}
       {middle}
       {middle && <div style={{flex: '1 1 0'}} />}
       {history && (

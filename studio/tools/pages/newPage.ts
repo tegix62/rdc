@@ -4,6 +4,7 @@
 */
 import {LexoRank} from 'lexorank'
 import {addressFree} from '../../../src/lib/pageAddresses'
+import {CONTACT_PAGE} from '../../../src/lib/builder/fixedPage'
 import type {PageDoc} from './usePageDoc'
 
 export type NewType = 'caseStudy' | 'page' | 'blogPost'
@@ -21,9 +22,11 @@ export async function newPage(client: any, type: NewType): Promise<PageDoc> {
 
 export type Problem = 'title' | 'address' | null
 
-/* What stops Publish: no title, no address, or an address another document of this kind (or the site itself) holds. */
+/* What stops Publish (a sketch needs only its title): no title, no address, or an address another document of this kind (or the site itself) holds. */
 export async function publishProblem(client: any, doc: any): Promise<Problem> {
   if (!String(doc?.title ?? '').trim()) return 'title'
+  /* a sketch is never on the site, so it has no address to need */
+  if (doc._type === 'caseStudy' && doc.pageType !== 'Case Study' && doc.category === 'Sketch') return null
   const slug = doc.slug?.current
   if (!slug) return 'address'
   const id = String(doc._id).replace(/^drafts\./, '')
@@ -31,6 +34,7 @@ export async function publishProblem(client: any, doc: any): Promise<Problem> {
     `{"other": count(*[_type == $type && slug.current == $slug && !(_id in [$id, $draft]) && !(_id in path("versions.**"))]), "live": *[_id == $id][0].slug.current}`,
     {type: doc._type, slug, id, draft: `drafts.${id}`},
   )
-  /* a page with a file of its own (About, Video) keeps the address it is published at */
-  return found?.other || (doc._type === 'page' && slug !== found?.live && !addressFree(slug)) ? 'address' : null
+  /* a page with a file of its own (About, Video) keeps the address it is published at; Contact's is kept for it before it is */
+  const own = id === CONTACT_PAGE._id && slug === 'contact'
+  return found?.other || (!own && doc._type === 'page' && slug !== found?.live && !addressFree(slug)) ? 'address' : null
 }

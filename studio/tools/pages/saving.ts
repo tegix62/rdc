@@ -84,7 +84,7 @@ export const listen = (f: () => void) => { heard.add(f); return () => { heard.de
 
 /* Words still being typed are saved when the tab is put away or closed, and closing it before they are written asks first. */
 if (typeof window !== 'undefined') {
-  const finish = () => { const el = document.activeElement as HTMLElement | null; if (el?.closest?.('[data-pages-tool]')) el.blur() }
+  const finish = () => { const el = document.activeElement as HTMLElement | null; if (el?.closest?.('[data-pages-tool], [data-pieces-tool], [data-site-tool]')) el.blur() }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') finish() })
   window.addEventListener('pagehide', finish)
   window.addEventListener('beforeunload', (e) => {

@@ -1,4 +1,6 @@
 ---
+import PageWhole from '../../components/PageWhole.astro';
+import { BLOG_INTRO, isPieces } from '../../lib/builder/fixedPage';
 import Layout from '../../layouts/Layout.astro';
 import { pageDescription } from '../../lib/meta';
 import PostCard from '../../components/PostCard.astro';
@@ -9,9 +11,10 @@ const posts = await getBlogPosts();
 ---
 
 <Layout title={page?.title ?? 'Blog'} description={pageDescription(page, 'Notes on brand identity, hand lettering and merch design, and the process behind the work.')}>
+  {isPieces(page) ? <PageWhole page={page} where="/blog" /> : <Fragment>
   <h1>{page?.heading ?? page?.title ?? 'Blog'}</h1>
   <p class="blog-intro">
-    {page?.description || 'Notes on heritage brand identity, hand lettering, merch design, and the process behind the work at Rumeau Design Co.'}
+    {page?.description || BLOG_INTRO}
   </p>
   <div class="post-list">
     {posts.map((post: any) => (
@@ -19,4 +22,5 @@ const posts = await getBlogPosts();
     ))}
   </div>
   {posts.length === 0 && <p>No posts yet.</p>}
+  </Fragment>}
 </Layout>

@@ -8,7 +8,11 @@
   from Site Settings until then.
 */
 export const HOME_BLOCK_TYPES = ['homeTopSection', 'homeRowSection', 'homeWorkSection', 'homeEndSection'] as const
-export const isHomeBlock = (type: unknown): boolean => (HOME_BLOCK_TYPES as readonly unknown[]).includes(type)
+/** The posts, newest first: the Blog page's own part, as Home's are Home's. */
+export const POST_LIST = 'postListSection'
+export const isOwnBlock = (type: unknown): boolean => type === POST_LIST || (HOME_BLOCK_TYPES as readonly unknown[]).includes(type)
+/** Pages made of rows only, one under the next: their own parts have nothing to shuffle. */
+export const rowsOnly = (doc: any): boolean => isHome(doc) || (doc?._type === 'page' && doc?.slug?.current === 'blog')
 export const isHome = (doc: any): boolean => doc?._type === 'page' && doc?.slug?.current === 'home'
 /** Home is drawn from its blocks: the headline is one of them. */
 export const homeIsBlocks = (sections: any): boolean => Array.isArray(sections) && sections.some((s: any) => s?._type === 'homeTopSection')
@@ -51,7 +55,7 @@ export function homeRuns(sections: any[]): {own?: any; blocks?: any[]}[] {
   const seen = new Set<string>()
   for (const s of sections) {
     if (!s) continue
-    if (isHomeBlock(s._type)) { if (!seen.has(s._type)) out.push({own: s}); seen.add(s._type) }
+    if (isOwnBlock(s._type)) { if (!seen.has(s._type)) out.push({own: s}); seen.add(s._type) }
     else if (out[out.length - 1]?.blocks) out[out.length - 1].blocks!.push(s)
     else out.push({blocks: [s]})
   }

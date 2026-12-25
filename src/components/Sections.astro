@@ -24,7 +24,8 @@ import { plateRowFill, singlePlateFill, fullPlateFill, fillWarning, FILLS, type 
 import { stripStega, stripStegaKey } from '../lib/stega';
 import { buttonLink, buttonWords } from '../lib/button';
 import { WORK_HEADING, workRow } from '../lib/workRow';
-import { getFeaturedWork } from '../lib/queries';
+import PostCard from './PostCard.astro';
+import { getBlogPosts, getFeaturedWork } from '../lib/queries';
 import { rowsToLayout } from '../lib/builder/toLayout';
 import { embedHtml, embedWidth, parseEmbed } from '../lib/embed';
 
@@ -56,6 +57,7 @@ import { embedHtml, embedWidth, parseEmbed } from '../lib/embed';
   used as keys, compared against literals, or written into CSS, where a single
   stray character is already fatal.
 */
+const posts = Astro.props.sections?.some((s: any) => s?._type === 'postListSection') ? await getBlogPosts() : [];
 const workPicks = Astro.props.sections?.some((s: any) => s?._type === 'workSection') ? workRow(await getFeaturedWork(4)) : [];
 const setting = (value: unknown): string => stripStegaKey(value);
 
@@ -615,6 +617,8 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
     }
     case 'workSection':
       return <div class="work-section work-section--work"><WorkGrid items={workPicks} heading={section.heading || WORK_HEADING} id={`work-${section._key}`} /></div>;
+    case 'postListSection':
+      return <div class:list={['work-section', 'work-section--posts', lines && 'on-lines']} style={lineStyle(section)}><div class="post-list">{posts.map((post: any) => <PostCard post={post} showCategory showExcerpt />)}{posts.length === 0 && <p>No posts yet.</p>}</div></div>;
     case 'contactFormSection':
       return <ContactForm class={['work-section work-section--contact', lines && 'on-lines'].filter(Boolean).join(' ')} style={lineStyle(section)} />;
     case 'embed': {

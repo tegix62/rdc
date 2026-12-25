@@ -63,3 +63,20 @@ export function useUndoKeys(undo: () => void, redo: () => void) {
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('input', input, true); window.removeEventListener('focusin', focus) }
   }, [])
 }
+
+/* Steps of a list's own (a page deleted, Work put in order, pieces added): each knows how to take itself back and do itself again. */
+export type ListStep = {undo: () => Promise<unknown>; redo: () => Promise<unknown>}
+export type ListSteps = {undo: ListStep[]; redo: ListStep[]}
+
+/** `store` is kept by the tool while Studio is open, as a page's own steps are. */
+export function useListSteps(store: ListSteps, failed: () => void) {
+  const [, moved] = useReducer((n: number) => n + 1, 0)
+  const take = (from: 'undo' | 'redo', to: 'undo' | 'redo') => {
+    const step = store[from].pop()
+    if (!step) return
+    moved()
+    step[from]().then(() => { store[to].push(step) }, () => { store[from].push(step); failed() }).finally(moved)
+  }
+  const push = (step: ListStep) => { store.undo.push(step); store.redo = []; moved() }
+  return {push, history: {canUndo: store.undo.length > 0, undo: () => take('undo', 'redo'), canRedo: store.redo.length > 0, redo: () => take('redo', 'undo')}}
+}

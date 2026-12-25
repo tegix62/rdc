@@ -45,7 +45,7 @@ export function RButton({variant = 'quiet', small, edge, takesAway, busy, progre
       onPointerDown={() => setPressed(true)}
       onPointerUp={() => setPressed(false)}
       onPointerLeave={() => setPressed(false)}
-      style={{...buttonStyle(variant, state), ...(small && {height: 24, padding: '0 6px', fontSize: 13, flex: 'none'}), ...(edge && !(variant === 'primary' && !off) && {padding: small ? '0 6px 0 0' : '0 12px 0 0'}), ...(takesAway && state === 'rest' && {color: COLOR.alert}), ...(chosen && SELECTED), ...style}}
+      style={{...buttonStyle(variant, state), ...(small && {height: 24, padding: '0 6px', fontSize: 13, flex: 'none'}), ...(edge && !(variant === 'primary' && !off) && {padding: small ? '0 6px 0 0' : '0 12px 0 0'}), ...(takesAway && state === 'rest' && {color: COLOR.alert}), ...(chosen && !(variant === 'primary' && !off) && SELECTED /* a filled button is never a choice: navy words on navy */), ...style}}
     >
       {children}
       {busy && <span data-bar aria-hidden="true" style={{position: 'absolute', left: 0, bottom: 0, height: 4, width: `${Math.round((progress ?? 0.5) * 100)}%`, background: variant === 'primary' ? COLOR.white : COLOR.navy}} />}

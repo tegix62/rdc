@@ -124,8 +124,10 @@ const allFiles = await walk(DIST)
   (canonical, structured data, title); it has none of those by design, and
   the first production deploy after it shipped was refused for exactly that.
   Skipped by path, narrowly: any other HTML file is still a page.
+  /parts/ (public/parts/) is the same kind of thing: the tools' shared parts
+  on one noindex page, for Chris, not for visitors.
 */
-const htmlFiles = allFiles.filter((f) => f.endsWith('.html') && !/(^|[\\/])rooms-admin[\\/]/.test(path.relative(DIST, f))).sort()
+const htmlFiles = allFiles.filter((f) => f.endsWith('.html') && !/(^|[\\/])(rooms-admin|parts)[\\/]/.test(path.relative(DIST, f))).sort()
 
 if (!htmlFiles.length) fail('build', `${DIST} contains no HTML at all`)
 

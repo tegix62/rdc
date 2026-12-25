@@ -31,34 +31,28 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const {arrangeTools, TOOL_ORDER} = await loadStudioModule(root, 'studio/lib/navTools.ts')
   const input = [
     {name: 'vision', title: 'Vision'},
-    {name: 'bulk-sketches', title: 'Bulk Sketch'},
-    {name: 'alt-text', title: 'Alt text'},
-    {name: 'presentation', title: 'Presentation'},
     {name: 'fonts', title: 'Fonts'},
     {name: 'layouts', title: 'Layouts'},
     {name: 'mystery', title: 'Mystery'},
     {name: 'structure', title: 'Structure'},
+    {name: 'rooms', title: 'Rooms'},
+    {name: 'pieces', title: 'Pieces'},
     {name: 'pages', title: 'Pages'},
+    {name: 'site', title: 'Site'},
   ]
   const before = JSON.stringify(input)
-  const out = arrangeTools(input, 145)
+  const out = arrangeTools(input)
   const names = out.map((t) => t.name)
 
-  check('TOOL_ORDER is the agreed six', same(TOOL_ORDER, ['structure', 'pages', 'rooms', 'presentation', 'alt-text', 'bulk-sketches']))
-  check('vision, fonts and layouts are dropped', !names.includes('vision') && !names.includes('fonts') && !names.includes('layouts'), names.join(', '))
-  check(
-    'known tools in TOOL_ORDER, unknown ones after',
-    same(names, ['structure', 'pages', 'presentation', 'alt-text', 'bulk-sketches', 'mystery']),
-    names.join(', '),
-  )
-  check('pages is second and called Pages', names[1] === 'pages' && out[1].title === 'Pages', names.join(', '))
-  const title = (n, list = out) => list.find((t) => t.name === n)?.title
-  check('presentation is called Click to edit', title('presentation') === 'Click to edit')
-  check('bulk sketch is called Sketches', title('bulk-sketches') === 'Sketches')
-  check('alt text shows its count', title('alt-text') === 'Alt text · 145', title('alt-text'))
-  check('no count at zero', title('alt-text', arrangeTools(input, 0)) === 'Alt text')
-  check('no count while unknown', title('alt-text', arrangeTools(input, null)) === 'Alt text')
+  check('TOOL_ORDER is the four tabs, Pages first', same(TOOL_ORDER, ['pages', 'pieces', 'rooms', 'site']))
+  check('vision, fonts and layouts are dropped, and Structure is reached by Edit, not from the bar', !['vision', 'fonts', 'layouts', 'structure'].some((n) => names.includes(n)), names.join(', '))
+  check('known tools in TOOL_ORDER, unknown ones after', same(names, ['pages', 'pieces', 'rooms', 'site', 'mystery']), names.join(', '))
   check('input is not mutated', JSON.stringify(input) === before)
+  /* Studio opens on the first tool of its config, not of the bar */
+  const {readFileSync} = await import('node:fs')
+  const config = readFileSync(path.join(root, 'studio/sanity.config.ts'), 'utf8')
+  check('Click to edit is gone (Pages types on the page itself)', !/presentationTool/.test(config))
+  check('Studio opens on Pages: it is first in the config', /tools: \(prev\) => \[pagesTool, piecesTool, roomsTool, siteTool, \.\.\.prev\]/.test(config))
 }
 
 // --- blockMenu ---------------------------------------------------------------
@@ -160,12 +154,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   check('a row takes four items at most', MAX_ROW_ITEMS === 4)
 }
 
-// --- stage 3: pieces ---------------------------------------------------------
+// --- pieces (the Pieces tool, studio/tools/PiecesTool.tsx) ---------------------
 {
   const P = await loadStudioModule(root, 'studio/lib/pieces.ts')
-  const merged = P.mergeDrafts([{_id: 'b', title: 'Bee'}, {_id: 'a', title: 'Old'}, {_id: 'drafts.a', title: 'New'}])
-  check('a draft wins over its published copy', merged.length === 2 && merged.find((p) => p._id === 'a')?.title === 'New')
-  check('pieces sort by title', same(merged.map((p) => p.title), ['Bee', 'New']))
+  const pairs = P.pairDrafts([{_id: 'b', title: 'Bee'}, {_id: 'a', title: 'Old'}, {_id: 'drafts.a', title: 'New'}])
+  check('a draft and its published copy are one piece', pairs.size === 2 && pairs.get('a').draft.title === 'New' && pairs.get('a').published.title === 'Old' && !pairs.get('b').draft)
   const pieces = [
     {_id: '1', title: 'Café sign', category: 'Brand Identity', assetType: 'Identity / Brand Sheet', brand: 'Hug a Mug'},
     {_id: '2', title: 'Skull tee', category: 'Merch & Apparel', assetType: 'Apparel', brand: 'Dumpstat'},
@@ -177,40 +170,27 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   check('search matches an asset type', ids(P.matchPieces(pieces, {query: 'brand sheet'})) === '1')
   check('search ignores accents', ids(P.matchPieces(pieces, {query: 'cafe'})) === '1')
   check('category and search combine', ids(P.matchPieces(pieces, {category: 'Merch & Apparel', query: 'hood'})) === '3')
-  const d = P.duplicateSlugs([{_id: 'a', slug: 'x'}, {_id: 'b', slug: 'x'}, {_id: 'c', slug: 'y'}, {_id: 'd'}, {_id: 'e'}])
-  check('duplicate addresses are found', d.has('x') && !d.has('y') && d.size === 1)
   check('a title from a filename', P.titleFromFilename('Dark_Dominion-hoodie BACK (2).webp') === 'Dark Dominion hoodie back', P.titleFromFilename('Dark_Dominion-hoodie BACK (2).webp'))
   check('an address from a title', P.slugify('Hug a Mug — Cup!') === 'hug-a-mug-cup' && P.slugify('Dark Dominion hoodie back') === 'dark-dominion-hoodie-back')
-  check('category chips', same(P.CATEGORY_CHIPS, ['Brand Identity', 'Merch & Apparel', 'Typography', 'Illustration', 'Photography']))
+  check('a taken address gets a number', P.freeSlug('Cup', new Set(['cup', 'cup-2'])) === 'cup-3' && P.freeSlug('Cup', new Set()) === 'cup' && P.freeSlug('!!', new Set()) === 'piece')
+  check('HEIC and what is no picture are refused', /HEIC/.test(P.refusal({name: 'a.HEIC', type: ''})) && P.refusal({name: 'a.pdf', type: 'application/pdf'}) === 'not a picture' && P.refusal({name: 'a.png', type: 'image/png'}) === null)
+  const docs = {cs: {pageType: 'Case Study'}, shirt: {parentBrand: {_ref: 'cs'}}, back: {parentBrand: {_ref: 'shirt'}}, x: {parentBrand: {_ref: 'y'}}, y: {parentBrand: {_ref: 'x'}}}
+  const of = (id) => P.projectOf(id, (i) => docs[i])
+  check('a project through a shirt; a loop ends', of('back') === 'cs' && of('shirt') === 'cs' && of('cs') === 'cs' && of('x') === null && of('gone') === null)
+  /* the same picture the site's tile shows (src/lib/image.ts tileImage): Chris's pieces with the old Grid image showed blank */
+  const a = {asset: {_ref: 'image-a'}}, b = {asset: {_ref: 'image-b'}}
+  check('its picture: the tile picture first, only if it has an asset', P.pictureOf({thumbnail: a, mainImage: b}).ref === 'image-a' && P.pictureOf({thumbnail: {}, mainImage: b}).ref === 'image-b' && P.pictureOf({}).ref === null)
+  check('a video is known', P.isVideo({heroVideo: 'u'}) && P.isVideo({heroVideoSrc: 'u'}) && !P.isVideo({}))
 }
 
-// Stage 3 review: a partly failed upload says what happened.
+// --- alt text ------------------------------------------------------------------
 {
-  const {addSummary} = await loadStudioModule(root, 'studio/lib/pieces.ts')
-  check('all added', addSummary({added: 3, total: 3}) === 'Added 3 pieces as drafts.')
-  check('one added says nothing', addSummary({added: 1, total: 1}) === '')
-  check(
-    'a failure part-way says how many and which',
-    addSummary({added: 1, total: 3, failed: 'b.jpg', error: 'Network'}) === 'Added 1 of 3. Could not add b.jpg (Network); the rest were not sent.',
-  )
-}
-
-// Sorting the gallery (Chris: "A-Z, default, most recently edited").
-{
-  const {sortPieces, SORTS} = await loadStudioModule(root, 'studio/lib/pieces.ts')
-  const ps = [
-    {_id: 'a', title: 'Bravo', _updatedAt: '2026-11-01T00:00:00Z', _createdAt: '2026-01-03T00:00:00Z'},
-    {_id: 'b', title: 'alpha', _updatedAt: '2026-12-01T00:00:00Z', _createdAt: '2026-01-01T00:00:00Z'},
-    {_id: 'c', title: 'Charlie', _updatedAt: '2026-10-01T00:00:00Z', _createdAt: '2026-01-02T00:00:00Z'},
-  ]
-  const before = JSON.stringify(ps)
-  const ids = (list) => list.map((p) => p._id).join('')
-  check('sorts offered: A-Z, recently edited, newest', same(SORTS.map((x) => x.value), ['az', 'edited', 'newest']) && SORTS[0].label === 'A–Z')
-  check('A-Z ignores capitals', ids(sortPieces(ps, 'az')) === 'bac')
-  check('recently edited first', ids(sortPieces(ps, 'edited')) === 'bac')
-  check('newest added first', ids(sortPieces(ps, 'newest')) === 'acb')
-  check('an unknown sort falls back to A-Z', ids(sortPieces(ps, 'zzz')) === 'bac')
-  check('sorting does not change the list it was given', JSON.stringify(ps) === before)
+  const A = await loadStudioModule(root, 'studio/lib/altText.ts')
+  check('needs alt text: none, or only spaces', A.needsAlt({}) && A.needsAlt({altText: '  '}) && !A.needsAlt({altText: 'A cup'}))
+  const three = {_id: 'b', usedBy: [{_id: 'p'}, {_id: 'drafts.p'}, {_id: 'q'}]}, two = {_id: 'a', usedBy: [{_id: 'p'}, {_id: 'drafts.p'}, {_id: 'versions.r.p'}]}
+  check('a draft and its published copy are one use', A.usersOf(three).length === 2 && A.usersOf(two).length === 1)
+  check('most used first', A.mostUsedFirst([two, three])[0] === three)
+  check('a readable name from a filename', A.readableName({_id: 'x', originalFilename: '0123456789abcdef0123_Adelante-Wordmark.webp'}) === 'Adelante Wordmark')
 }
 
 // Publish reads at a glance (Chris: "its all some shade of grey so i can't
@@ -229,17 +209,6 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   )
 }
 
-// The gallery shows the same picture the site's tile does (src/lib/image.ts
-// tileImage): the tile picture if it has an asset, else the main image. An
-// empty main image no longer hides a real tile picture (Chris: pieces that
-// used the old Grid image showed blank).
-{
-  const {PIECES_QUERY} = await loadStudioModule(root, 'studio/lib/pieces.ts')
-  check('gallery picture: tile picture first, only if it has an asset', /select\(\s*defined\(thumbnail\.asset\)\s*=>\s*thumbnail\s*,\s*defined\(mainImage\.asset\)\s*=>\s*mainImage\s*\)/.test(PIECES_QUERY), PIECES_QUERY)
-  check('no plain coalesce of the two', !/coalesce\(mainImage, thumbnail\)/.test(PIECES_QUERY))
-  check('the query also reads the piece\'s video', /"videoUrl":\s*heroVideo/.test(PIECES_QUERY) && /"videoSrc":\s*heroVideoSrc/.test(PIECES_QUERY))
-}
-
 // A page, a project and a post open on their form only: the Layout view went when posts opened in Pages.
 {
   // structure.ts imports whole panes; their code is not under test, so they are stood in for by a marker.
@@ -250,8 +219,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   await build({
     entryPoints: [path.join(root, 'studio/structure.ts')], outfile: out, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
     plugins: [{name: 'panes', setup(b) {
-      b.onResolve({filter: /(\/(FontsTool|PiecesPane)|^@sanity\/orderable-document-list|^rxjs)$/}, (a) => ({path: a.path, namespace: 'pane'}))
-      b.onLoad({filter: /.*/, namespace: 'pane'}, () => ({contents: 'export const FontsPane = () => null; export const PiecesPane = () => null; export const orderableDocumentListDeskItem = () => null; export const map = () => null', loader: 'js'}))
+      b.onResolve({filter: /(^@sanity\/orderable-document-list|^rxjs)$/}, (a) => ({path: a.path, namespace: 'pane'}))
+      b.onLoad({filter: /.*/, namespace: 'pane'}, () => ({contents: 'export const orderableDocumentListDeskItem = () => null; export const map = () => null', loader: 'js'}))
     }}],
   })
   const {defaultDocumentNode} = await import(out)

@@ -14,7 +14,7 @@ on:
       # adds a workflow would otherwise never run it.
       - '.github/workflows/**'
       # scripts/ too, because this workflow RUNS scripts - test-images.mjs,
-      # test-image-guards.mjs, and build-overlay.mjs via `npm run build` - and
+      # test-image-guards.mjs, and everything `npm run build` calls - and
       # none of them were in this list. So a commit that changed only a test
       # script did not re-run the check that executes it: the fix for a red build
       # check silently never ran, and the branch sat looking unverified because
@@ -163,6 +163,8 @@ jobs:
       # the category page builds, so a rename cannot quietly 404 links that a
       # search engine has already indexed.
       - run: node scripts/test-site-index.mjs
+      - run: node scripts/test-site-links.mjs
+      - run: node scripts/test-fonts.mjs
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
@@ -522,5 +524,13 @@ jobs:
       # ranking the redirect exists to pass on. The symptom would only appear
       # after DNS moves, on exactly the URLs that used to rank.
       - run: node scripts/test-redirects.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+
+      # The parts page (public/parts/) is committed and drawn from the Studio's
+      # own code, so this fails when a tool changed and the page was not rebuilt.
+      # It needs the Studio's packages, installed here, after the site's build.
+      - run: cd studio && npm ci
+      - run: node scripts/test-parts.mjs
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs

@@ -16,6 +16,12 @@ const ICONS = {
   redo: <path d="M16 5l4 4-4 4M20 9H9v9h6" />,
   remove: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />,
   picture: <><rect x="3" y="4" width="18" height="16" /><path d="M3 16l5-5 5 5 3-3 5 4" /></>,
+  film: <><rect x="3" y="4" width="18" height="16" /><path style={block} strokeWidth="0" d="M9.5 8.5v7l6-3.5z" /></>,
+  /* an opening picture: cropped to a band, or shown whole */
+  band: <><path d="M3 4h18M3 20h18" /><rect x="3" y="8" width="18" height="8" style={block} /></>,
+  whole: <><rect x="3" y="3" width="18" height="18" /><rect x="8" y="7" width="8" height="10" style={block} /></>,
+  /* a number to be proud of: a line that climbs */
+  stat: <path d="M4 18l5-6 4 3 7-9M15 6h5v5" />,
   zoomIn: <><circle cx="10" cy="10" r="6" /><path d="M15 15l5 5M10 8v4M8 10h4" /></>,
   zoomOut: <><circle cx="10" cy="10" r="6" /><path d="M15 15l5 5M8 10h4" /></>,
   sound: <><path d="M4 9v6h4l5 4V5L8 9z" /><path d="M17 9v6M20 7v10" /></>,

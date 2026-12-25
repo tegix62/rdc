@@ -1,8 +1,10 @@
 ---
+import PageWhole from '../components/PageWhole.astro';
+import { isPieces } from '../lib/builder/fixedPage';
 import Layout from '../layouts/Layout.astro';
 import ContactForm from '../components/ContactForm.astro';
 import ContactFormScript from '../components/ContactFormScript.astro';
-import { copy } from '../lib/contactCopy';
+import { copy, CONTACT_HEADING, CONTACT_INTRO } from '../lib/contactCopy';
 import { pageDescription } from '../lib/meta';
 import { getContactForm, getPage } from '../lib/queries';
 
@@ -22,15 +24,18 @@ const form = await getContactForm();
   title={page?.title ?? 'Contact'}
   description={pageDescription(page, "Tell me about your project - brand identity, merch, or something else. I'll get back to you soon.")}
 >
+  {isPieces(page) ? <PageWhole page={page} where="/contact" /> : <Fragment>
   <ContactForm class="contact" script={false}>
-    <h1 class="contact__heading">{copy(form?.heading, "Let's Work Together")}</h1>
+    <h1 class="contact__heading">{copy(form?.heading, CONTACT_HEADING)}</h1>
     <p class="contact__intro">
       {copy(
         form?.intro,
-        'This 1-minute form is designed to help understand your business, and its compatibility for logo and brand design.',
+        CONTACT_INTRO,
       )}
     </p>
   </ContactForm>
+  </Fragment>}
 </Layout>
 
-<ContactFormScript />
+{/* made of pieces, the form among them brings its own */}
+{!isPieces(page) && <ContactFormScript />}

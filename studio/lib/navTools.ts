@@ -1,24 +1,17 @@
 /*
   THE TOP BAR, decided as data so scripts/test-studio-lib.mjs can check it.
 
-  Six tools (Pages, 21 Dec; Rooms joined with client rooms stage 2), in the order Chris reaches for them, under names that say what
-  they do. Vision (a developer's query console), Fonts (a deep setting,
-  now inside Site settings) and Layouts (its grids are in the Layout view) are dropped even if something registers them.
-  Rendered by components/NavToolMenu.tsx.
+  Four tabs, in the order Chris reaches for them (Chris, 25 Dec). Structure (Sanity's own forms) is still registered, because
+  Edit in Pages and Pieces opens a form there; it is not in the bar. Vision, Fonts and Layouts are dropped even if something
+  registers them. Rendered by components/NavToolMenu.tsx.
 */
 
-export const TOOL_ORDER = ['structure', 'pages', 'rooms', 'presentation', 'alt-text', 'bulk-sketches']
+export const TOOL_ORDER = ['pages', 'pieces', 'rooms', 'site']
 
 // 'layouts': the Layouts tool is gone (Pages part 3); no document used a grid of Chris's own.
-const DROPPED = new Set(['vision', 'fonts', 'layouts'])
+const DROPPED = new Set(['structure', 'vision', 'fonts', 'layouts'])
 
-const TITLES: Record<string, string> = {
-  presentation: 'Click to edit',
-  'bulk-sketches': 'Sketches',
-  'alt-text': 'Alt text',
-}
-
-export function arrangeTools<T extends {name: string; title: string}>(tools: T[], missingAlt: number | null): T[] {
+export function arrangeTools<T extends {name: string; title: string}>(tools: T[]): T[] {
   const rank = (t: T) => {
     const i = TOOL_ORDER.indexOf(t.name)
     return i < 0 ? TOOL_ORDER.length : i
@@ -27,9 +20,5 @@ export function arrangeTools<T extends {name: string; title: string}>(tools: T[]
     .filter((t) => !DROPPED.has(t.name))
     .map((t, i) => ({t, i}))
     .sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i)
-    .map(({t}) => {
-      let title = TITLES[t.name] ?? t.title
-      if (t.name === 'alt-text' && missingAlt) title = `${title} · ${missingAlt}`
-      return {...t, title}
-    })
+    .map(({t}) => t)
 }

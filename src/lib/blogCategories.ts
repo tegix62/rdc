@@ -57,3 +57,11 @@ export function categorySlug(name: string): string {
     .replace(/\s*&\s*/g, '-')
     .replace(/\s+/g, '-');
 }
+
+/** What every published post is filed under, for categoriesInUse. */
+export const POST_CATEGORIES_QUERY = '*[_type == "blogPost" && defined(slug.current) && defined(category)].category';
+
+/** The categories that have a post, in the list's own order: only these get a page and a place in the sitemap. */
+export function categoriesInUse(used: unknown[]): string[] {
+  return Object.keys(BLOG_CATEGORIES).filter((name) => (used ?? []).includes(name));
+}

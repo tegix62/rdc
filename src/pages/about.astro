@@ -4,6 +4,8 @@ import { pageDescription } from '../lib/meta';
 import { getPage, getSiteSettings, getFeaturedWork } from '../lib/queries';
 import { renderPortableText } from '../lib/portableText';
 import Img from '../components/Img.astro';
+import PageWhole from '../components/PageWhole.astro';
+import { isPieces } from '../lib/builder/fixedPage';
 import SectionsOrLayout from '../components/SectionsOrLayout.astro';
 import WorkGrid from '../components/WorkGrid.astro';
 import Loupe from '../components/Loupe.astro';
@@ -14,11 +16,9 @@ import { PLAIN, SEP } from '../lib/plain';
 const page = await getPage('about');
 /*
   Once About is changed in Pages it is made of blocks, and its words leave `body` in that same change (lib/builder/fixedPage.ts).
-  While they are in `body` the page is drawn from its old fields, below. The first heading in the blocks is the page's h1.
+  While they are in `body` the page is drawn from its old fields, below.
 */
-const fixed = !(page?.sections?.length > 0) || page?.body?.length > 0;
-const first = page?.sections?.find((s: any) => s._type === 'textSection' && s.heading);
-const sections = fixed ? page?.sections : page.sections.map((s: any) => (s === first ? { ...s, pageHeading: true } : s));
+const fixed = !isPieces(page);
 
 /*
   ONE COLLAGE, UNDER THE BIO.
@@ -47,7 +47,6 @@ const work = await getFeaturedWork(4);
 ---
 
 <Layout title={page?.title ?? 'About'} description={pageDescription(page, 'Chris Rumeau is a brand identity and merch designer in New Jersey. Extensive sketching, pre-internet reference, and marks drawn by hand.')}>
-  {!fixed && !first && <h1 class="visually-hidden">{page.heading ?? page.title}</h1>}
   {fixed && <div class="about-layout">
     {page?.heroImage && (
       <Img
@@ -80,9 +79,10 @@ const work = await getFeaturedWork(4);
     </section>
   )}
 
-  {sections?.length > 0 && (
-    <div class:list={['page-sections', !fixed && 'page-sections--whole']}>
-      <SectionsOrLayout sections={sections} where="/about" layoutSpec={page.layoutSpec} />
+  {!fixed && <PageWhole page={page} where="/about" />}
+  {fixed && page?.sections?.length > 0 && (
+    <div class="page-sections">
+      <SectionsOrLayout sections={page.sections} where="/about" layoutSpec={page.layoutSpec} />
     </div>
   )}
 

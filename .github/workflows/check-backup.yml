@@ -37,5 +37,5 @@ jobs:
           echo "backup of ${run#* }"
           mkdir -p "$RUNNER_TEMP/backup" && gh run download "${run%% *}" --dir "$RUNNER_TEMP/backup"
           tar -xzOf "$RUNNER_TEMP"/backup/*/sanity-backup.tar.gz --wildcards '*data.ndjson' > "$RUNNER_TEMP/data.ndjson"
-      - run: node scripts/fetch-fonts.mjs && node scripts/build-overlay.mjs
+      - run: node scripts/fetch-fonts.mjs
       - run: node scripts/check-backup.mjs "$RUNNER_TEMP/data.ndjson" --build

@@ -1,5 +1,6 @@
 /*
-  Stripping the invisible characters visual editing adds to strings.
+  Stripping invisible characters from strings. Nothing adds them on purpose any more: Studio's Click to edit did, on the
+  preview, until the Pages tool replaced it (DEAD.md). Text pasted from elsewhere still can.
 
   Sanity's stega encoding hides zero-width characters inside string values so
   Studio can map text on the page back to the field that produced it. That is
@@ -8,10 +9,6 @@
   with nothing visible in the data, the markup, or the page. It is what silently
   broke the Portfolio filters, and it cost several rounds of debugging because
   there is nothing to see.
-
-  src/lib/sanity.ts keeps a list of fields that must never be marked in the
-  first place, which is the real fix. This is the second line of defence, for
-  anything that list misses.
 
   It lives in its own module because there were three near-copies of it - here,
   in structuredData.ts and in tiles.ts - with three slightly different character

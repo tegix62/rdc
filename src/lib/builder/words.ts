@@ -27,7 +27,7 @@ export const isHead = (b: any): boolean => HEAD.test(b?.style ?? '')
 const TAG: Record<string, string> = {strong: 'b', em: 'i'}
 /** The paragraphs as HTML. A link is `<a data-link>`: it goes nowhere while typing. */
 export const toHtml = (body: any[]): string =>
-  body.map((b, i) => `<p data-para="${esc(String(b._key ?? i))}"${isHead(b) ? ' data-h=""' : ''}${b.listItem ? ' data-list=""' : ''}>${runsOf(b).map((r) => r.marks.reduce((h, m) => (TAG[m] ? `<${TAG[m]}>${h}</${TAG[m]}>` : `<a data-link="${esc(m)}" data-to="${esc(String(b.markDefs?.find((d: any) => d._key === m)?.href ?? ''))}" style="text-decoration:underline">${h}</a>`), esc(r.text))).join('') || '<br>'}</p>`).join('')
+  body.map((b, i) => `<p data-para="${esc(String(b._key ?? i))}"${isHead(b) ? ' data-h=""' : ''}${b.listItem ? ` data-list="${b.listItem === 'number' ? 'number' : ''}"` : ''}>${runsOf(b).map((r) => r.marks.reduce((h, m) => (TAG[m] ? `<${TAG[m]}>${h}</${TAG[m]}>` : `<a data-link="${esc(m)}" data-to="${esc(String(b.markDefs?.find((d: any) => d._key === m)?.href ?? ''))}" style="text-decoration:underline">${h}</a>`), esc(r.text))).join('') || '<br>'}</p>`).join('')
 
 /** What was typed, put back into the paragraphs. One split in two gives its style to both; a new one gets `newKey()`. */
 export function fromTyped(body: any[], typed: Typed[], newKey: () => string): any[] {

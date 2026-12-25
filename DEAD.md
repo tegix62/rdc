@@ -118,6 +118,14 @@ exports, stylesheets) before cutting anything.
   mockups (`docs/superpowers/specs`), which are the one place to trim for
   repository size.
 
+### Click to edit (25 December 2026)
+
+Studio's tab that loaded the preview site and jumped from a word to its field. The Pages tool types on the page itself, so
+the tab, the overlay it put on the preview (`build-overlay.mjs`, `VisualEditing.astro`, `@sanity/visual-editing`) and its two
+checks are gone. So are the invisible markers it hid in the preview's text, which broke filters, dates, layouts and word
+counts there. The helpers that strip them (`src/lib/stega.ts`) stay for pasted text; the production gate still refuses the
+overlay's files.
+
 ### Studio stage 1 (1 December 2026)
 
 Chris's call, from the Studio overhaul design

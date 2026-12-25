@@ -32,14 +32,28 @@ const sectionsFixture = () => [
 
 const engine = process.env.BROWSER ?? 'chromium' // or webkit, Safari's engine
 const END = engine === 'webkit' && process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End' // on a Mac, End scrolls
+/* a real finger is Chromium's alone here; elsewhere the page is told the same events (it cannot scroll by them) */
+async function fingerOn(ctx, page) {
+  if (engine === 'chromium' && !process.env.TOLD) {
+    const cdp = await ctx.newCDPSession(page)
+    return (type, x, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]})
+  }
+  return (type, x, y) => page.evaluate(([type, x, y]) => {
+    const name = {touchStart: 'pointerdown', touchMove: 'pointermove', touchEnd: 'pointerup'}[type]
+    if (type === 'touchStart') window.__finger = {el: document.elementFromPoint(x, y), x, y}
+    const f = window.__finger
+    if (type !== 'touchEnd') Object.assign(f, {x, y})
+    f.el.dispatchEvent(new PointerEvent(name, {bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: name === 'pointermove' ? -1 : 0, buttons: name === 'pointerup' ? 0 : 1, clientX: f.x, clientY: f.y}))
+  }, [type, x, y])
+}
 const [TOP_KEY, LAST_KEY] = process.platform === 'darwin' ? ['Meta+ArrowUp', 'Meta+ArrowDown'] : ['Control+Home', 'Control+End']
 const browser = await playwright[engine].launch()
-const page = await browser.newPage({viewport: {width: 1440, height: 3600}})
+const page = await browser.newPage({viewport: {width: 1440, height: 4600}})
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
 await page.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#8fa5e6"/></svg>'}))
-await page.setContent('<body style="margin:0"><div id=app style="height:3600px"></div>')
+await page.setContent('<body style="margin:0"><div id=app style="height:4600px"></div>')
 /* chance in the tool (deals, new keys) is seeded here, so a run is the same run every time */
 await page.evaluate((seed) => { let s = seed; Math.random = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296) }, Number(process.env.SEED ?? 7))
 await page.evaluate((s) => {
@@ -82,7 +96,7 @@ const list = async () => { if (!(await page.locator('[data-page-list]').count())
 const labels = (sel) => page.locator(`${sel} button`).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? b.innerText).join())
 await list()
 check('the list has Home, Work and Pages headings', (await page.locator('[data-page-list]').innerText()).includes('Home') && (await page.locator('[data-page-list]').innerText()).includes('Work') && (await page.locator('[data-page-list]').innerText()).includes('Pages'))
-check('case studies in their order (orderRank)', (await page.locator('[data-page-entry]').allInnerTexts()).map((x) => x.trim()).join('|') === 'Home|Chateau Seven|Two Point Oh|Dealt|About|Blank|New Post|Old Post', (await page.locator('[data-page-entry]').allInnerTexts()).join('|'))
+check('case studies in their order (orderRank)', (await page.locator('[data-page-entry]').allInnerTexts()).map((x) => x.trim()).join('|') === 'Home|Chateau Seven|Two Point Oh|Dealt|About|Blank|Contact|New Post|Old Post', (await page.locator('[data-page-entry]').allInnerTexts()).join('|'))
 check('the open one has the chosen look: navy words, bold, a line under them', await page.locator('[data-page-entry="cs1"]').evaluate((e) => { const c = getComputedStyle(e); return c.boxShadow === 'rgb(0, 40, 133) 0px -3px 0px 0px inset' && c.fontWeight === '700' && c.color === 'rgb(0, 40, 133)' && c.backgroundColor === 'rgb(255, 255, 255)' }))
 await page.keyboard.press('Escape'); await settle()
 check('Escape puts the list away', (await page.locator('[data-page-list]').count()) === 0)
@@ -518,7 +532,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-undo]').click(); await settle()
   check('Undo puts the dealt layout back', (await page.evaluate(() => window.__docs['drafts.cs3'].layoutSpec)) === '{"v":1}' && (await page.locator('[data-deal-rows][data-deal-current]').count()) === 0)
 }
-/* the page's heading opens Page settings; not while typing */
+/* every heading is typed where it stands, the page's first too; Page settings opens from the page's name in the bar */
 {
   await page.evaluate((s) => { window.__docs.cs7 = {_id: 'cs7', _type: 'caseStudy', pageType: 'Case Study', title: 'Headed', slug: {current: 'headed'}, sections: s, orderRank: 'g'}; window.__route = {docId: 'cs7'}; window.__rerender() }, [
     {_type: 'textSection', _key: 'h1', heading: 'Headed', body: [blk('hp', 'Words under the heading')]},
@@ -530,14 +544,12 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.getByText('Second', {exact: true}).click(); await settle(250)
   check('another heading is typed in, it does not open Page settings', !(await shown()) && (await page.locator('[data-para="heading"][contenteditable]').count()) === 1)
   await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle()
-  await page.locator('[data-title-area]').click(); await settle(250)
-  check('a click on the page heading opens Page settings, writing nothing', (await shown()) && (await tx()) === t0 && (await page.locator('[data-pick]').count()) === 0)
-  await page.locator('[data-settings-close]').click(); await settle(250)
-  await page.locator('[data-para="hp"]').dblclick(); await settle()
-  await page.locator('[data-title-area]').click(); await settle(250)
-  check('while typing, the click on the heading only ends the typing', !(await shown()) && (await page.locator('[contenteditable]').count()) === 0)
-  await page.locator('[data-title-area]').click(); await settle(250)
-  check('the next click opens it', await shown())
+  await page.getByText('Headed', {exact: true}).last().click(); await settle(250)
+  check('so is the first, writing nothing until something is typed', !(await shown()) && (await tx()) === t0 && (await page.locator('[data-row="h1"] [data-para="heading"][contenteditable]').count()) === 1)
+  await page.keyboard.press(END); await page.keyboard.type(' anew'); await page.locator('[data-tray]').click({position: {x: 3, y: 3}}); await settle(150)
+  check('and what is typed is that heading, not the page\'s name', await page.evaluate(() => { const d = window.__docs['drafts.cs7']; return d?.sections[0].heading === 'Headed anew' && d.title === 'Headed' }))
+  await page.locator('[data-page-name]').click(); await settle(250)
+  check('the name in the bar opens Page settings', await shown())
   await page.locator('[data-settings-close]').click(); await settle(250)
 }
 /* each of the ten other blocks, chosen from a plus, adds that block (the Contact form's turn is with its own checks, below:
@@ -1225,10 +1237,19 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 {
   await page.evaluate(() => { window.__docs = {st: {_id: 'st', _type: 'caseStudy', pageType: 'Case Study', title: 'Listed', slug: {current: 'listed'}, orderRank: 'a', sections: []}, 'drafts.nw': {_id: 'drafts.nw', _type: 'caseStudy', pageType: 'Case Study', title: 'x', slug: {current: 'x'}, sections: []}}; window.__assets = [{_id: 'image-m1-800x600-jpg', _type: 'sanity.imageAsset', _createdAt: '2024-01-01'}]; window.__route = {docId: 'st'}; window.__rerender() }); await settle(200)
   await page.locator('[data-page-name]').click(); await settle(300)
-  await page.locator('[data-main-image]').click(); await settle(200); await page.locator('[data-picture="image-m1-800x600-jpg"]').click(); await settle(100)
+  check('a case study\'s main image is on its page, not in Page settings', (await page.locator('[data-listed-picture="mainImage"]').count()) === 0)
+  await page.locator('[data-opening-add="picture"]').click(); await settle(200); await page.locator('[data-picture="image-m1-800x600-jpg"]').click(); await settle(100)
+  if (!(await page.locator('#ps-cat').isVisible())) { await page.locator('[data-page-name]').click(); await settle(300) }
   await page.locator('#ps-cat').selectOption('Merch & Apparel'); await settle(100)
   const d = await page.evaluate(() => window.__docs['drafts.st'])
-  check('Page settings gives a case study its main image and its category', d.mainImage?.asset?._ref === 'image-m1-800x600-jpg' && d.category === 'Merch & Apparel')
+  check('a case study gets its main image on its page and its category in Page settings', d.mainImage?.asset?._ref === 'image-m1-800x600-jpg' && d.category === 'Merch & Apparel')
+  const listed = page.locator('[data-listed-picture="thumbnail"]')
+  check('until it has one of its own, its portfolio picture is its main image', /m1-800x600/.test(await listed.locator('img').getAttribute('src')))
+  await page.evaluate(() => window.__assets.push({_id: 'image-tile-800x600-jpg', _type: 'sanity.imageAsset', originalFilename: 'tile.jpg'})); await listed.click(); await settle(200); await page.locator('[data-picture="image-tile-800x600-jpg"]').click(); await settle(150)
+  await page.locator('[data-field="tileTreatment"] [data-choice="mark"]').click(); await settle(100)
+  const own = await page.evaluate(() => window.__docs['drafts.st'])
+  check('one chosen for the portfolio leaves the main image alone', own.thumbnail?.asset?._ref === 'image-tile-800x600-jpg' && own.mainImage.asset._ref === 'image-m1-800x600-jpg' && /tile-800x600/.test(await listed.locator('img').getAttribute('src')))
+  check('how it sits there is one press, and a second takes it off', own.tileTreatment === 'mark' && await (async () => { await page.locator('[data-field="tileTreatment"] [data-choice="mark"]').click(); await settle(100); return !(await page.evaluate(() => window.__docs['drafts.st'].tileTreatment)) })())
   await page.evaluate(() => { window.__route = {docId: 'nw'}; window.__rerender() }); await settle(200); await page.locator('[data-page-name]').click(); await settle(300)
   await page.locator('[data-field="title"]').fill('Café Noël'); await page.locator('[data-field="description"]').focus(); await settle(100)
   check('an address follows the title until the page is published, accents and all', await page.evaluate(() => window.__docs['drafts.nw'].slug.current === 'cafe-noel'))
@@ -1273,7 +1294,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('pressed again, a project comes off', keys((await secsOf())[1].projects.map((p) => p._ref)) === 'chat')
   await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement?.blur?.()); await page.keyboard.press('Delete'); await settle(100)
   check('a piece of Home is never removed', (await secsOf()).length === 4 && (await page.locator('[data-remove]').count()) === 0)
-  await page.setViewportSize({width: 1440, height: 3600})
+  await page.setViewportSize({width: 1440, height: 4600})
 }
 
 {
@@ -1290,6 +1311,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 }
 const RANK = '0|hzzzzz:'
 const SIZES = [{name: '1440x900', viewport: {width: 1440, height: 900}}, {name: '390x844', viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true}]
+/* a case study's pieces begin under its top: scrolled down to, as a person would, before a check presses a spot on the screen */
+const toPieces = (p) => p.evaluate(() => { const top = document.querySelector('[data-case-top]'); if (top) top.closest('[data-canvas]').scrollTop = top.offsetHeight })
 async function mount({name, ...size}, docs, assets = []) {
   const ctx = await browser.newContext(size)
   const p = await ctx.newPage()
@@ -1309,7 +1332,7 @@ async function mount({name, ...size}, docs, assets = []) {
   /* to the list: on a phone it opens over the page */
   const list = async () => { if ((await p.locator('[data-page-list]').count()) === 0) await tap('[data-back]') }
   const plus = async (type) => { await list(); await tap(`[data-page-list] [data-new="${type}"]`); await p.waitForSelector('[data-page]'); await wait(250) }
-  const openPage = async (id) => { await list(); await tap(`[data-page-list] [data-page-entry="${id}"]`); await wait(250) }
+  const openPage = async (id) => { await list(); await tap(`[data-page-list] [data-page-entry="${id}"]`); await wait(250); await toPieces(p) }
   const settings = () => p.locator('[data-page-settings]')
   const settingsOpen = () => settings().evaluate((e) => getComputedStyle(e).visibility === 'visible')
   const focused = () => p.evaluate(() => document.activeElement?.getAttribute('data-field') ?? null)
@@ -1490,17 +1513,126 @@ for (const size of SIZES) {
   check(`${name}: About, which has its own file, still publishes`, (await published()).length === 3 && (await published())[2].join() === 'pg1,page', JSON.stringify(await published()))
   await t.ctx.close()
 }
-/* the pages whose own files draw no blocks open their form in Structure */
+/* A page as a whole: its place in Work, a copy, off the site, gone; Undo and Redo on the list */
 for (const size of SIZES) {
-  const t = await mount(size, someDocs())
+  const docs = Object.fromEntries(['One', 'Two', 'Three'].map((title, i) => [`w${i + 1}`, {_id: `w${i + 1}`, _type: 'caseStudy', pageType: 'Case Study', title, slug: {current: title.toLowerCase()}, orderRank: `0|h0000${i + 1}:`, sections: [{_type: 'textSection', _key: 't', body: [blk('a', 'Words')]}]}]))
+  docs['drafts.w3'] = {...docs.w3, _id: 'drafts.w3', title: 'Three more'}
+  docs.about = {_id: 'about', _type: 'page', title: 'About', slug: {current: 'about'}, sections: [{_type: 'textSection', _key: 't', body: [blk('a', 'Words')]}]}
+  docs.piece = {_id: 'piece', _type: 'caseStudy', pageType: 'Grid Item', title: 'A tee', parentBrand: {_type: 'reference', _ref: 'w2'}}
+  docs['drafts.mine'] = {_id: 'drafts.mine', _type: 'page', title: 'Mine', slug: {current: 'mine'}, sections: []}
+  const t = await mount(size, docs), {p, name} = t
+  const press = (l) => (t.phone ? l.tap() : l.click())
+  const names = () => p.locator('[data-page-list] [data-order-row]').allInnerTexts().then((x) => x.map((y) => y.trim()).join())
+  const now = (id) => p.evaluate((i) => window.__docs[i] ?? null, id)
+  /* Sanity tells everyone listening of a save; the stand-in is told to */
+  const heard = async () => { await t.wait(150); await p.evaluate(() => (window.__subs ?? new Set()).forEach((o) => (typeof o === 'function' ? o : o.next)({}))); await t.wait(200) }
+  const say = () => p.locator('[data-not-saved]').allInnerTexts().then((x) => x.join())
+  await t.list()
+  const first = await names()
+  check(`${name}: only Work is put in order by hand`, first === 'One,Two,Three more', first)
+  /* the third row over the first: a mouse at once, a finger once it has been held still */
+  const row = async (i) => { const b = await p.locator('[data-page-list] [data-order-row]').nth(i).boundingBox(); return {x: b.x + 60, y: b.y + b.height / 2, h: b.height} }
+  const drag = async (a, b, end = true) => {
+    const from = await row(a), to = await row(b), y = to.y + (b < a ? -6 : 6)
+    if (t.phone) {
+      const finger = await fingerOn(t.ctx, p), touch = (type, yy) => finger(type, from.x, yy)
+      await touch('touchStart', from.y); await t.wait(330)
+      for (let k = 1; k <= 5; k++) await touch('touchMove', from.y + (y - from.y) * k / 5)
+      const mid = await names(); await touch('touchEnd'); return mid
+    }
+    await p.mouse.move(from.x, from.y); await p.mouse.down(); await p.mouse.move(from.x, y, {steps: 5})
+    if (!end) await p.keyboard.press('Escape')
+    await p.mouse.up()
+  }
+  if (!t.phone) { await drag(2, 0, false); await t.wait(120); check(`${name}: Escape puts a row back where it was`, (await names()) === first && (await t.tx()) === 0) }
+  await drag(2, 0); await t.wait(250)
+  check(`${name}: a row dragged takes its new place, one save, and opens nothing`, (await names()) === 'Three more,One,Two' && (await t.tx()) === 1 && (await p.locator('[data-page-list]').count()) === 1, `${await names()} ${await t.tx()}`)
+  check(`${name}: its draft and its published copy both have the place, and nothing else changed`, await p.evaluate(() => { const d = window.__docs; return d.w3.orderRank === d['drafts.w3'].orderRank && d.w3.orderRank < d.w1.orderRank && d.w3.title === 'Three' && !d['drafts.w1'] }))
+  const arrows = (id) => p.locator(`[data-${id}]:visible`).last()
+  await press(arrows('undo')); await heard()
+  check(`${name}: Undo on the list puts it back`, (await names()) === first, await names())
+  await press(arrows('redo')); await heard()
+  check(`${name}: Redo moves it again`, (await names()) === 'Three more,One,Two', await names())
+  if (!t.phone) {
+    await p.locator('[data-page-entry="w3"]').focus(); await p.keyboard.press('Alt+ArrowDown'); await t.wait(250)
+    check(`${name}: Alt and an arrow move a row too`, (await names()) === 'One,Three more,Two', await names())
+  }
+  /* the settings of a page: what is done to it as a whole */
+  const settings = async (id) => { await t.openPage(id); await t.wait(150); if (!(await t.settingsOpen())) { await press(p.locator('[data-page-name], [data-phone-title]').first()); await t.wait(300) } }
+  const has = () => p.evaluate(() => ['copy', 'off', 'delete'].filter((k) => document.querySelector(`[data-page-${k}]`)).join())
+  await settings('about')
+  check(`${name}: About is always there: not copied, taken off or deleted`, (await has()) === '', await has())
+  await settings('mine')
+  check(`${name}: a page not on the site has nothing to unpublish`, (await has()) === 'copy,delete', await has())
+  await settings('w2')
+  check(`${name}: a published case study has all three`, (await has()) === 'copy,off,delete', await has())
+  check(`${name}: they fit on one line and can be pressed`, await p.locator('[data-whole-page] button').evaluateAll((bs) => new Set(bs.map((b) => b.getBoundingClientRect().top)).size === 1 && bs.every((b) => b.getBoundingClientRect().right <= innerWidth && b.getBoundingClientRect().height >= 40)))
+  for (const k of ['off', 'delete']) {
+    await press(p.locator(`[data-page-${k}]`)); await t.wait(250)
+    check(`${name}: what a piece belongs to stays, and says why (${k})`, (await say()).includes('1 piece belongs to it') && !!(await now('w2')), await say())
+  }
+  await settings('w3')
+  await press(p.locator('[data-page-off]')); await heard()
+  check(`${name}: Unpublish keeps the page as its draft, still open`, !(await now('w3')) && (await now('drafts.w3'))?.title === 'Three more' && (await has()) === 'copy,delete', await has())
+  await press(p.locator('[data-page-copy]')); await t.wait(400)
+  const copy = await p.evaluate(() => Object.values(window.__docs).find((d) => d.title === 'Three more copy'))
+  check(`${name}: Duplicate opens the copy, a draft with its own address, last in Work`, copy?._id.startsWith('drafts.') && copy.slug.current === 'three-copy' && copy.sections.length === 1 && copy.orderRank > (await now('w2')).orderRank && (await t.settingsOpen()) && (await p.locator('[data-field="title"]').inputValue()) === 'Three more copy', JSON.stringify(copy))
+  const kept = await p.evaluate(() => JSON.stringify(Object.keys(window.__docs).sort()))
+  await press(p.locator('[data-page-delete]')); await t.wait(400)
+  check(`${name}: Delete takes it away and shows the list, asking nothing`, !(await now(copy._id)) && (await p.locator('[data-page-list]').isVisible()) && !(await names()).includes('copy'), await names())
+  await press(arrows('undo')); await heard()
+  check(`${name}: Undo brings it back whole`, (await names()).includes('Three more copy') && (await p.evaluate(() => JSON.stringify(Object.keys(window.__docs).sort()))) === kept && JSON.stringify((await now(copy._id)).sections) === JSON.stringify(copy.sections), await names())
+  await p.keyboard.press('ControlOrMeta+Shift+z'); await heard()
+  check(`${name}: and the keys take it away again`, !(await now(copy._id)), await names())
+  await t.ctx.close()
+}
+/* Blog, Contact, Privacy and Image License: their words and parts as pieces, written with the first change */
+for (const size of SIZES) {
+  const docs = someDocs(), key = (slug) => Object.values(docs).find((d) => d.slug?.current === slug)?._id
+  const [blog, contact, lic, priv] = ['blog', 'contact', 'image-license-info', 'privacy-policy'].map(key)
+  const body = [blk('p1', 'Browsing asks nothing of you.'), {...blk('p2', 'What is kept'), style: 'h2'}, blk('p3', 'Server logs.'), {...blk('l1', 'one thing'), listItem: 'bullet', level: 1}, {...blk('l2', 'another'), listItem: 'bullet', level: 1}, blk('gap', '')]
+  Object.assign(docs[priv], {heading: 'Privacy Policy', body})
+  delete docs[contact]
+  docs.bp1.publishedAt = '2024-01-01T00:00:00Z'
+  const t = await mount(size, docs)
   const {p, name} = t
   const listed = await p.locator('[data-page-list] [data-page-entry]').evaluateAll((els) => els.map((e) => e.dataset.pageEntry))
-  check(`${name}: ms-paint is not listed; home, blog, contact, licence and privacy are`, !listed.includes('paint') && ['home', 'blog', 'contact', 'lic', 'priv'].every((id) => listed.includes(id)), listed.join())
-  for (const id of ['blog', 'contact', 'lic', 'priv']) await t.tap(`[data-page-list] [data-page-entry="${id}"]`)
-  const got = await p.evaluate(() => (window.__intents ?? []).map((i) => `${i[0]} ${i[1].id} ${i[1].type}`).join())
-  check(`${name}: each opens its form in Structure, not the canvas, writing nothing`, got === 'edit blog page,edit contact page,edit lic page,edit priv page' && (await p.locator('[data-page]').count()) === 0 && (await t.tx()) === 0, got)
-  await t.openPage('pg1')
-  check(`${name}: About still opens on the canvas`, (await p.locator('[data-page]').count()) === 1)
+  check(`${name}: ms-paint is not listed; home, blog, licence, privacy and Contact, which has no document, are`, !listed.includes('paint') && ['home', blog, 'page-contact', lic, priv].every((id) => listed.includes(id)), listed.join())
+  const kinds = () => p.evaluate(() => [...document.querySelectorAll('[data-page] [data-row]')].map((e) => e.dataset.row).join())
+  const draft = (id) => p.evaluate((i) => window.__docs[`drafts.${i}`] ?? null, id)
+  for (const [id, want] of [[blog, 'page-words,blog-posts'], ['page-contact', 'page-words,contact-form'], [lic, 'page-words'], [priv, 'page-words']]) {
+    await t.openPage(id); await t.wait(150)
+    check(`${name}: ${id} opens on the canvas as its pieces`, (await kinds()) === want, await kinds())
+  }
+  check(`${name}: opening them writes nothing and leaves Pages for nothing`, (await t.tx()) === 0 && (await p.evaluate(() => (window.__intents ?? []).length)) === 0)
+  check(`${name}: every paragraph of the policy is there`, (await p.locator('[data-page]').innerText()).includes('Server logs.'))
+  const look = () => p.evaluate(() => { const at = (k) => { const e = document.querySelector(`[data-page] [data-para="${k}"]`), b = e.getBoundingClientRect(), c = getComputedStyle(e); return {top: b.top, bottom: b.bottom, left: b.left, disc: c.display + c.listStyleType, w: c.fontWeight} }; const [p1, p2, l1, l2] = ['p1', 'p2', 'l1', 'l2'].map(at); return {disc: l1.disc, close: Math.abs(l2.top - l1.bottom) < 1, inside: l1.left > p1.left + 10, head: p2.w} })
+  const seen = await look()
+  check(`${name}: a list has its dots and stands close, a heading in the words is bold, a blank line takes no room`, seen.disc === 'list-itemdisc' && seen.close && seen.inside && seen.head === '700' && (await p.locator('[data-page] [data-para="gap"]').count()) === 0, JSON.stringify(seen))
+  /* the first change writes the pieces and takes the words out of their old field, in one patch */
+  const word = p.locator('[data-row="page-words"] [data-para="p1"]').first()
+  await word.scrollIntoViewIfNeeded(); await (t.phone ? word.tap() : word.click()); await t.wait(120)
+  if (!(await p.locator('[contenteditable="true"]').count())) { await (t.phone ? word.tap() : word.click()); await t.wait(120) }
+  await p.keyboard.press(END); await p.keyboard.type(' Really.'); await p.keyboard.press('Escape'); await t.wait(200)
+  const d = await draft(priv)
+  check(`${name}: words typed on Privacy are saved in its piece, the old field emptied, one patch`, (await t.tx()) === 1 && !!d && !('body' in d) && JSON.stringify(d.sections[0].body).includes('Really.') && d.sections[0].heading === 'Privacy Policy' && d.sections[0].body.length === 5 && d.sections[0].body.filter((x) => x.listItem === 'bullet').length === 2, JSON.stringify(d)?.slice(0, 300))
+  /* Blog: the list of posts stays, and there is nothing to shuffle */
+  await t.openPage(blog); await t.wait(200)
+  check(`${name}: Blog shows its posts and no grids`, (await p.locator('[data-posts-face] [data-post]').count()) >= 1 && (await p.locator('[data-shuffle], [data-grid-choice]').count()) === 0)
+  await t.tap('[data-posts-face]'); await t.wait(100)
+  check(`${name}: the list of posts cannot be taken off`, (await p.locator('[data-bar-remove]').count()) === 0)
+  await p.keyboard.press('Delete'); await t.wait(100)
+  check(`${name}: nor by the Delete key`, (await kinds()) === 'page-words,blog-posts' && (await draft(blog)) === null)
+  /* Contact: its first change makes its document */
+  await t.openPage('page-contact'); await t.wait(150)
+  const head = p.locator('[data-row="page-words"] [data-para]').last()
+  await (t.phone ? head.tap() : head.click()); await t.wait(120)
+  if (!(await p.locator('[contenteditable="true"]').count())) { await (t.phone ? head.tap() : head.click()); await t.wait(120) }
+  await p.keyboard.press(END); await p.keyboard.type(' Hello.'); await p.keyboard.press('Escape'); await t.wait(200)
+  const c = await draft('page-contact')
+  check(`${name}: typing on Contact makes its document, form and all`, c?._type === 'page' && c.slug?.current === 'contact' && c.title === 'Contact' && c.sections.map((x) => x._type).join() === 'textSection,contactFormSection', JSON.stringify(c)?.slice(0, 200))
+  await t.tap('[data-publish]'); await t.wait(250)
+  check(`${name}: and it can be published at its address`, (await p.evaluate(() => (window.__publishes ?? []).map((x) => x[0]).join())).includes('page-contact'), JSON.stringify(await p.evaluate(() => window.__publishes)))
   await t.ctx.close()
 }
 /* a picture already uploaded, wherever Pages asks for one */
@@ -1516,6 +1648,38 @@ const pictureDocs = () => ({
   'drafts.sk2': {_id: 'drafts.sk2', _type: 'caseStudy', pageType: 'Grid Item', category: 'Sketch', title: 'Another', thumbnail: ref('draftsketch')},
   bp1: {_id: 'bp1', _type: 'blogPost', title: 'Old Post', slug: {current: 'old-post'}, publishedAt: '2024-01-01T00:00:00Z', body: postBody},
 })
+/* a case study's pictures start with its project's pieces; the picture there now has its alt text beside it */
+for (const size of SIZES) {
+  const docs = {...pictureDocs(),
+    tee: {_id: 'tee', _type: 'caseStudy', pageType: 'Grid Item', title: 'Kettle tee', thumbnail: ref('old'), parentBrand: {_type: 'reference', _ref: 'cs1'}},
+    shot: {_id: 'shot', _type: 'caseStudy', pageType: 'Grid Item', title: 'Kettle tee back', mainImage: ref('mid'), parentBrand: {_type: 'reference', _ref: 'tee'}}}
+  docs.sk1.parentBrand = {_type: 'reference', _ref: 'cs1'}
+  const t = await mount(size, docs, structuredClone(ASSETS)), {p, name} = t
+  const order = () => p.locator('[data-pictures] [data-picture], [data-pictures] [data-pieces-end]').evaluateAll((els) => els.map((e) => e.dataset.picture?.split('-')[1] ?? '/').join())
+  const alt = () => p.locator('[data-alt-text]')
+  const change = async () => { if (!(await p.locator('[data-change-image]:visible').count())) await t.tap('[data-row="r1"] [data-item="full"]'); await t.tap('[data-change-image]:visible'); await t.wait(150) }
+  await t.openPage('cs1'); await change()
+  check(`${name}: the project's pieces first, one belonging to its shirt too, never a sketch; then the rest`, /^(old,mid|mid,old),\/,new$/.test(await order()), await order())
+  await p.locator('[data-pictures-search]').fill('tee back'); await t.wait()
+  check(`${name}: a piece is found by its name`, (await order()) === 'mid', await order())
+  await p.locator('[data-pictures-search]').fill('')
+  check(`${name}: the picture there now has its alt text, empty`, (await alt().inputValue()) === '' && !(await alt().isDisabled()))
+  const box = await alt().evaluate((e) => ({size: parseFloat(getComputedStyle(e).fontSize), right: e.getBoundingClientRect().right <= innerWidth - 8}))
+  check(`${name}: at 16px, inside the panel`, box.size === 16 && box.right, JSON.stringify(box))
+  await alt().fill('  A red kettle on a stove '); await p.locator('[data-pictures-search]').focus(); await t.wait(120)
+  const words = () => p.evaluate(() => window.__assets.find((a) => a._id.includes('-old-')).altText ?? null)
+  check(`${name}: left, it is written on the picture itself and not on the page`, (await words()) === 'A red kettle on a stove' && (await t.tx()) === 0, await words())
+  await alt().fill('Half a thought'); await t.tap('[data-pictures-close]'); await t.wait(150)
+  check(`${name}: closing with the cursor still in it keeps it too`, (await words()) === 'Half a thought', await words())
+  await change()
+  check(`${name}: and it is there the next time`, (await alt().inputValue()) === 'Half a thought')
+  await alt().fill(''); await p.keyboard.press('Enter'); await t.wait(120)
+  check(`${name}: emptied, it is gone`, (await words()) === null, await words())
+  await p.evaluate(() => { window.__fail = true }); await alt().fill('Not kept'); await p.keyboard.press('Enter'); await t.wait(150)
+  check(`${name}: what is not saved is said`, (await p.locator('[data-not-saved]').innerText()).includes('The alt text was not saved'))
+  await p.evaluate(() => { window.__fail = false }); await t.tap('[data-pictures-close]')
+  await t.ctx.close()
+}
 for (const size of SIZES) {
   const t = await mount(size, pictureDocs(), ASSETS)
   const {p, name} = t
@@ -1707,6 +1871,18 @@ for (const size of SIZES) {
   check(`${name}: a post is not offered it`, (await p.locator('[data-chooser]').count()) === 1 && (await offered()) === 0)
   await t.ctx.close()
 }
+/* the form's words can be any length (Site tab): its box is as tall as they make it, and what is under it moves down */
+for (const size of SIZES) {
+  const t = await mount(size, {contactForm: {_id: 'contactForm', _type: 'contactForm', step1Copy: word(90)}, pg1: {_id: 'pg1', _type: 'page', title: 'Contact', slug: {current: 'hello'}, sections: [{_type: 'contactFormSection', _key: 'f'}, {_type: 'textSection', _key: 'w', body: [blk('w1', word(30))]}]}})
+  const {p, name} = t
+  await t.openPage('pg1'); await t.wait(400)
+  const f = await p.evaluate(() => {
+    const e = document.querySelector('[data-form-face]'), a = e.getBoundingClientRect()
+    return {words: e.innerText.includes('word89'), over: Math.round(Math.max(...[...e.querySelectorAll('span, div')].map((x) => x.getBoundingClientRect().bottom)) - a.bottom), tall: Math.round(a.height), gap: Math.round(document.querySelector('[data-row="w"]').getBoundingClientRect().top - a.bottom)}
+  })
+  check(`${name}: a form with more words has a taller box, nothing cut off, the next piece under it`, f.words && f.over <= 0 && f.tall > 560 && f.gap >= 0, JSON.stringify(f))
+  await t.ctx.close()
+}
 /* About: opened as the blocks it becomes, written only by a change to them; a heading is typed in place */
 for (const size of SIZES) {
   const about = {_id: 'pg2', _type: 'page', title: 'About', heading: 'Chris Rumeau', slug: {current: 'about'}, heroImage: asset('me', 1900, 1900), body: [blk('a1', word(40)), blk('a2', word(40))]}
@@ -1746,6 +1922,163 @@ for (const size of SIZES) {
   check('a new description for About leaves the page as it is drawn now', d?.seoDescription === 'New' && Array.isArray(d.body) && !d.sections, JSON.stringify(d && Object.keys(d)))
   await t.ctx.close()
 }
+/* a post keeps its description under its own name: typed under a page's, the blog never read it */
+{
+  const t = await mount(SIZES[0], {bpd: {_id: 'bpd', _type: 'blogPost', title: 'Described', slug: {current: 'described'}, metaDescription: 'As it was', body: [blk('a1', word(40))]}})
+  await t.openPage('bpd'); await t.openPage('bpd'); await t.wait(250)
+  const f = t.p.locator('[data-field="description"]')
+  check('Page settings shows a post the description it has', (await f.inputValue()) === 'As it was', await f.inputValue())
+  await f.fill('For search'); await f.blur(); await t.wait(200)
+  const d = await t.p.evaluate(() => window.__docs['drafts.bpd'])
+  check('a post description is saved where the blog reads it', d?.metaDescription === 'For search' && !('seoDescription' in d), JSON.stringify(d && {m: d.metaDescription, s: d.seoDescription}))
+  await t.ctx.close()
+}
+/* the top of a case study (CaseTop.tsx): drawn over its pieces, changed where it stands */
+for (const size of SIZES) {
+  const full = {_id: 'ct', _type: 'caseStudy', pageType: 'Case Study', title: 'Kettle', slug: {current: 'kettle'}, mainImage: asset('hero', 1600, 1200), clientLogo: asset('logo', 400, 200), summary: [blk('s1', 'First words'), blk('s2', 'Second words')], creditsText: [blk('c1', 'Type by Ann')], sections: [{_type: 'textSection', _key: 'w', body: [blk('w1', 'A piece')]}]}
+  const t = await mount(size, {ct: full, cn: {_id: 'cn', _type: 'caseStudy', pageType: 'Case Study', title: '', sections: []}, pg: {_id: 'pg', _type: 'page', title: 'Plain', slug: {current: 'plain'}, sections: []}})
+  const {p, name} = t, top = (k) => `[data-top-part="${k}"]`
+  const saved = (id = 'ct') => p.evaluate((i) => window.__docs[`drafts.${i}`] ?? null, id)
+  const type = async (part, words, all = true) => { await t.tap(top(part)); if (all) await p.keyboard.press('ControlOrMeta+A'); await p.keyboard.type(words) }
+  const undo = async () => { await t.tap('[data-undo]'); await t.wait(150) }
+  await t.openPage('pg')
+  check(`${name}: a page has no case study top`, (await p.locator('[data-case-top]').count()) === 0)
+  await t.openPage('ct')
+  check(`${name}: a case study shows its top, and showing it writes nothing`, (await p.locator('[data-case-top]').innerText()).includes('Second words') && (await p.locator(top('headline')).innerText()) === 'Kettle' && (await p.locator('[data-client-logo]').count()) === 1 && (await saved()) === null)
+  const [a, b] = await p.evaluate(() => [document.querySelector('[data-case-top]').getBoundingClientRect().bottom, document.querySelector('[data-page]').getBoundingClientRect().top])
+  check(`${name}: the pieces begin where the top ends`, Math.abs(a - b) <= 1, `${a} ${b}`)
+
+  await type('headline', 'How a kettle sold out'); await p.keyboard.press('Enter'); await t.wait(150)
+  let d = await saved()
+  check(`${name}: a headline typed on the page is the page's own, the name stays`, d?.headline === 'How a kettle sold out' && d.title === 'Kettle', JSON.stringify([d?.headline, d?.title]))
+  await type('headline', 'Kettle'); await p.keyboard.press('Enter'); await t.wait(150)
+  check(`${name}: the name typed again is no headline of its own`, !('headline' in (await saved())))
+  await undo(); check(`${name}: Undo gives the headline back`, (await saved()).headline === 'How a kettle sold out')
+
+  await t.tap(`${top('summary')} p`); await p.keyboard.press(END); await p.keyboard.type(' and more')
+  check(`${name}: Bold, Italic and Link while the summary is typed`, (await p.locator('[data-bold]').isVisible()) && (await p.locator('[data-link]').first().isVisible()))
+  await p.keyboard.press('Escape'); await t.wait(150)
+  d = await saved()
+  check(`${name}: the summary keeps what was typed, its other paragraph as it was`, d.summary.length === 2 && d.summary.some((x) => x.children[0].text.includes(' and more')) && d.summary.map((x) => x._key).join() === 's1,s2', JSON.stringify(d.summary.map((x) => x.children[0].text)))
+  await type('credits', 'Type by Bea'); await p.keyboard.press('Escape'); await t.wait(150)
+  check(`${name}: credits are typed there too`, (await saved()).creditsText[0].children[0].text === 'Type by Bea')
+  await t.tap(top('stat')); await p.keyboard.type('Sold out in 2 days'); await p.keyboard.press('Enter'); await t.wait(150)
+  check(`${name}: a result is typed into its empty spot`, (await saved()).resultStat === 'Sold out in 2 days')
+  await type('stat', ''); await p.keyboard.press('Delete'); await p.keyboard.press('Enter'); await t.wait(150)
+  check(`${name}: a result rubbed out is gone`, !('resultStat' in (await saved())), JSON.stringify((await saved()).resultStat))
+
+  await t.tap(top('opening')); await t.tap('[data-opening-fit="whole"]'); await t.wait(120)
+  check(`${name}: the opening picture is shown whole`, (await saved()).heroFit === 'whole' && (await p.locator('[data-opening-fit="whole"]').getAttribute('aria-pressed')) === 'true')
+  await t.tap('[data-opening-video]'); await p.locator('[data-block-fields] input').fill('https://youtu.be/9u9BV9wW9Ik'); await p.keyboard.press('Enter'); await t.wait(150)
+  check(`${name}: a link makes the opening a video, its picture kept`, (await saved()).heroVideo === 'https://youtu.be/9u9BV9wW9Ik' && !!(await saved()).mainImage)
+  await t.tap('[data-video-playback="click"]'); await t.wait(100)
+  check(`${name}: how the video starts`, (await saved()).heroVideoPlayback === 'click')
+  await t.tap('[data-bar-remove]'); await t.wait(150)
+  d = await saved()
+  check(`${name}: the bin takes the video and the picture is there again`, !d.heroVideo && !!d.mainImage)
+  await t.tap(top('logo')); await t.tap('[data-bar-remove]'); await t.wait(150)
+  check(`${name}: the logo is taken off, and Undo brings it back`, !('clientLogo' in (await saved())))
+  await undo(); check(`${name}: the logo is back`, !!(await saved()).clientLogo)
+
+  await t.tap(top('opening')); await p.locator('[data-item="w"]').scrollIntoViewIfNeeded(); await t.tap('[data-item="w"]')
+  check(`${name}: a piece picked, nothing at the top is`, (await p.locator('[data-top-part][data-on]').count()) === 0 && (await p.locator('[data-bar-remove]').count()) === 1)
+  check(`${name}: nothing is wider than the page area`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+
+  await t.openPage('cn'); if (await t.settingsOpen()) await t.tap('[data-settings-close]')
+  await t.tap(top('headline')); await p.keyboard.type('Brand New Mug'); await p.keyboard.press('Enter'); await t.wait(150)
+  d = await saved('cn')
+  check(`${name}: a new case study takes its name and address from its headline`, d?.title === 'Brand New Mug' && d.slug?.current === 'brand-new-mug' && !d.headline, JSON.stringify([d?.title, d?.slug]))
+  await t.ctx.close()
+}
+/* a case study's colour: set in Page settings with Client and Password, and drawn behind its page as the site draws it */
+const colorDocs = (extra = {}) => ({
+  cl: {_id: 'cl', _type: 'caseStudy', pageType: 'Case Study', title: 'Coloured', slug: {current: 'coloured'}, ...extra, sections: [
+    {_type: 'textSection', _key: 'tx', heading: 'A head', body: [blk('p1', 'First words here')]},
+    {_type: 'mediaRowSection', _key: 'r1', items: pics('r1', 2, 1200, 800)},
+    {_type: 'mediaRowSection', _key: 'pl', panel: 'light', items: [{_type: 'mediaTextItem', _key: 'pli', body: [blk('l1', 'On light gray')]}]},
+    {_type: 'mediaRowSection', _key: 'pd', panel: 'dark', items: [{_type: 'mediaTextItem', _key: 'pdi', body: [blk('d1', 'On black')]}]},
+  ]},
+  pg: {_id: 'pg', _type: 'page', title: 'About', slug: {current: 'about'}, ...extra, sections: [{_type: 'textSection', _key: 'tx', body: [blk('p1', 'First words here')]}]},
+})
+const WHITE = 'rgb(255, 255, 255)', INKS = 'rgb(26, 26, 26)', NAVYS = 'rgb(0, 40, 133)'
+const css = (p, sel, prop) => p.locator(sel).first().evaluate((e, k) => getComputedStyle(e)[k], prop)
+const WORDS = (k) => `[data-row="${k}"] [data-item] [data-words-lines]`
+const boxOfText = (p, k) => p.locator(WORDS(k)).first().evaluate((e) => { const c = getComputedStyle(e.parentElement); return `${c.backgroundColor} ${c.color}` })
+for (const size of SIZES) {
+  for (const [hex, bg, fg, mark] of [['#db1e32', 'rgb(219, 30, 50)', WHITE, WHITE], ['#333333', 'rgb(51, 51, 51)', WHITE, WHITE], ['#f2e9d8', 'rgb(242, 233, 216)', INKS, NAVYS]]) {
+    const t = await mount(size, colorDocs({accentColor: hex})), {p, name} = t
+    await t.openPage('cl'); await t.wait(250)
+    check(`${name} ${hex}: a case study's page is drawn on its colour`, (await css(p, '[data-page]', 'backgroundColor')) === bg, await css(p, '[data-page]', 'backgroundColor'))
+    check(`${name} ${hex}: words on the page are readable on it, heading too`, (await boxOfText(p, 'tx')) === `${bg} ${fg}` && (await css(p, `${WORDS('tx')} [data-para="heading"]`, 'color')) === fg, await boxOfText(p, 'tx'))
+    check(`${name} ${hex}: words in a panel keep their own colours`, (await boxOfText(p, 'pl')) === `rgb(244, 244, 244) ${INKS}` && (await boxOfText(p, 'pd')) === `${INKS} ${WHITE}`, `${await boxOfText(p, 'pl')} | ${await boxOfText(p, 'pd')}`)
+    check(`${name} ${hex}: the grid's lines show on it, solid`, (await css(p, '[data-grid-column]', 'backgroundColor')) === mark, await css(p, '[data-grid-column]', 'backgroundColor'))
+    const base = await css(p, '[data-baseline]', 'backgroundImage')
+    check(`${name} ${hex}: the lines drawn while a piece moves stand on it`, base.includes(bg) && base.includes(mark) && (bg === WHITE || !base.includes(WHITE + ' 0px')), base)
+    await t.tap('[data-row="r1"] [data-item]')
+    check(`${name} ${hex}: the outline of what is picked shows on it`, (await css(p, '[data-pick]', 'borderTopColor')) === mark, await css(p, '[data-pick]', 'borderTopColor'))
+    if (!t.phone) check(`${name} ${hex}: the plus beside a row shows on it`, (await css(p, '[data-add-to-row] [data-plus] span', 'backgroundColor')) === mark)
+    await t.ctx.close()
+  }
+  /* no colour, and a page that is no case study: nothing changes */
+  for (const [what, id, extra] of [['a case study with no colour', 'cl', {}], ['a page', 'pg', {accentColor: '#db1e32'}], ['a colour that is none', 'cl', {accentColor: 'reddish'}]]) {
+    const t = await mount(size, colorDocs(extra)), {p, name} = t
+    await t.openPage(id); await t.wait(250)
+    const got = [await css(p, '[data-page]', 'backgroundColor'), await boxOfText(p, 'tx'), await css(p, '[data-grid-column]', 'backgroundColor'), await css(p, '[data-baseline]', 'backgroundImage'), await p.locator('[data-page] [style*="--mark"]').count()]
+    check(`${name}: ${what} is drawn on white as before`, got[0] === WHITE && got[1] === `${WHITE} ${INKS}` && got[2] === 'rgb(143, 165, 230)' && got[3].includes(`${WHITE} 0px`) && got[3].includes('rgb(195, 205, 232)') && got[4] === 0, JSON.stringify(got))
+    await t.ctx.close()
+  }
+  /* Client, Color and Password */
+  const t = await mount(size, colorDocs()), {p, name} = t
+  const f = (n) => p.locator(`[data-page-settings] [data-field="${n}"]`)
+  const d = () => p.evaluate(() => window.__docs['drafts.cl'] ?? null)
+  const openSettings = async () => { if (!(await t.settingsOpen())) { await t.tap('[data-page-name], [data-phone-title]'); await t.wait(250) } }
+  await t.openPage('pg'); await openSettings()
+  check(`${name}: a page has no Client, Color or Password`, (await f('client').count()) + (await f('color').count()) + (await f('color-pick').count()) + (await f('password').count()) === 0)
+  await t.openPage('cl'); await openSettings()
+  check(`${name}: a case study has them after Category, and how it sits in the portfolio before it`, (await p.locator('[data-page-settings] [data-field]').evaluateAll((es) => es.map((e) => e.dataset.field).join())) === 'title,address,description,tileTreatment,category,client,color-pick,color,password')
+  if (!(await f('client').count())) { await t.ctx.close(); continue }
+  const swatch = await f('color-pick').boundingBox()
+  check(`${name}: the swatch is a 40px square`, swatch.width === 40 && swatch.height === 40 && (await f('color-pick').getAttribute('type')) === 'color' && (await f('password').getAttribute('type')) !== 'password', JSON.stringify(swatch))
+  for (const [n, key, v] of [['client', 'client', 'DumpStat'], ['password', 'accessPassword', 'open sesame']]) {
+    let n0 = await t.tx()
+    await f(n).fill(v); const early = (await t.tx()) - n0; await f(n).blur(); await t.wait(200)
+    check(`${name}: ${n} is saved on leaving it, one write`, early === 0 && (await t.tx()) === n0 + 1 && (await d())?.[key] === v, JSON.stringify([early, await t.tx() - n0]))
+    await f(n).fill(''); await f(n).blur(); await t.wait(200)
+    check(`${name}: an emptied ${n} takes the field away`, !(key in (await d())) && (await t.tx()) === n0 + 2)
+  }
+  let n0 = await t.tx()
+  await f('color').fill('db1e32'); await f('color').blur(); await t.wait(200)
+  check(`${name}: a colour typed without # is saved with it, one write`, (await d()).accentColor === '#db1e32' && (await t.tx()) === n0 + 1 && (await f('color').inputValue()) === '#db1e32' && (await f('color-pick').inputValue()) === '#db1e32')
+  check(`${name}: and the page behind takes it`, (await css(p, '[data-page]', 'backgroundColor')) === 'rgb(219, 30, 50)')
+  for (const wrong of ['#db1e3', 'red', '#db1e32ff']) {
+    await f('color').fill(wrong); await f('color').blur(); await t.wait(150)
+    check(`${name}: ${wrong} is not saved, and the box is outlined`, (await d()).accentColor === '#db1e32' && (await t.tx()) === n0 + 1 && (await css(p, '[data-field="color"]', 'borderTopColor')) === 'rgb(163, 21, 21)' && (await f('color').getAttribute('aria-invalid')) === 'true')
+  }
+  await f('color').fill('#abc'); await f('color').blur(); await t.wait(200)
+  check(`${name}: a short colour is saved, and the outline goes`, (await d()).accentColor === '#abc' && (await f('color-pick').inputValue()) === '#aabbcc' && (await f('color').getAttribute('aria-invalid')) === null)
+  /* the computer's picker: every move says input, closing it says change */
+  const pick = (type, v) => f('color-pick').evaluate((e, [type, v]) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event(type, {bubbles: true})) }, [type, v])
+  n0 = await t.tx()
+  await pick('input', '#111111'); await pick('input', '#222222'); await pick('input', '#336699'); await t.wait(150)
+  check(`${name}: moving in the picker writes nothing`, (await t.tx()) === n0 && (await f('color').inputValue()) === '#336699')
+  await pick('change', '#336699'); await t.wait(200)
+  check(`${name}: closing it writes once`, (await t.tx()) === n0 + 1 && (await d()).accentColor === '#336699')
+  await f('color').fill(''); await f('color').blur(); await t.wait(200)
+  check(`${name}: an emptied colour takes the field away, and the page is white`, !('accentColor' in (await d())) && (await css(p, '[data-page]', 'backgroundColor')) === WHITE)
+  await f('client').fill('Kept'); await f('client').press('Enter'); await t.wait(300)
+  check(`${name}: Enter in Client saves it and goes on to the page`, (await d()).client === 'Kept' && !(await t.settingsOpen()))
+  await p.locator('[data-undo]').first().click(); await t.wait(250)
+  check(`${name}: Undo takes it back, and the box follows`, !('client' in (await d())) && (await f('client').inputValue()) === '')
+  await p.locator('[data-redo]').first().click(); await t.wait(250)
+  check(`${name}: Redo brings it again`, (await d()).client === 'Kept' && (await f('client').inputValue()) === 'Kept')
+  await p.evaluate(() => { Object.assign(window.__docs['drafts.cl'], {client: 'Theirs', accentColor: '#00ff00', accessPassword: 'other'}); window.__subs.forEach((s) => s.next({})) }); await t.wait(300)
+  check(`${name}: the boxes follow a change made elsewhere`, (await f('client').inputValue()) === 'Theirs' && (await f('color').inputValue()) === '#00ff00' && (await f('color-pick').inputValue()) === '#00ff00' && (await f('password').inputValue()) === 'other')
+  /* left with the cursor still in a box */
+  await openSettings(); await f('password').fill('left behind')
+  await p.evaluate(() => { window.__route = {docId: 'pg'}; window.__rerender() }); await t.wait(400)
+  check(`${name}: a page left with the cursor in a box keeps what is in it`, (await d()).accessPassword === 'left behind', (await d()).accessPassword)
+  await t.ctx.close()
+}
 /* a phone (part 4): 390x844, a finger. Phone is the page as a phone sees it; Computer the computer page at that width. */
 {
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, deviceScaleFactor: 2})
@@ -1765,16 +2098,7 @@ for (const size of SIZES) {
   const ptx = () => phone.evaluate(() => (window.__tx ?? []).length)
   const pdraft = () => phone.evaluate(() => window.__docs['drafts.cs1'] ?? null)
   const psecs = async () => ((await pdraft())?.sections ?? []).map((x) => x._key).join()
-  /* a real finger is Chromium's alone here; elsewhere the page is told the same events (it cannot scroll by them) */
-  const cdp = engine === 'chromium' ? await ctx.newCDPSession(phone) : null
-  const told = (type, x, y) => phone.evaluate(([type, x, y]) => {
-    const name = {touchStart: 'pointerdown', touchMove: 'pointermove', touchEnd: 'pointerup'}[type]
-    if (type === 'touchStart') window.__finger = {el: document.elementFromPoint(x, y), x, y}
-    const f = window.__finger
-    if (type !== 'touchEnd') Object.assign(f, {x, y})
-    f.el.dispatchEvent(new PointerEvent(name, {bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: name === 'pointermove' ? -1 : 0, buttons: name === 'pointerup' ? 0 : 1, clientX: f.x, clientY: f.y}))
-  }, [type, x, y])
-  const touch = (type, x, y) => !cdp ? told(type, x, y) : cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]})
+  const touch = await fingerOn(ctx, phone)
   /* outside Chromium the finger is made of the events the tool hears, and the page itself does not scroll by it */
   const scrolls = (name, ok, detail) => (engine === 'chromium' ? check(name, ok, detail) : console.log(`not tried in ${engine}: ${name}`))
   const finger = async (from, to, steps = 10, spend = [2, 812], hold = 0) => {
@@ -1784,14 +2108,14 @@ for (const size of SIZES) {
     await touch('touchEnd')
     /* the first tap after a scripted gesture is taken as stopping a fling, and makes no click: spend it on nothing */
     await phone.waitForTimeout(100)
-    if (!cdp) return
+    if (engine !== 'chromium') return
     await phone.touchscreen.tap(...spend)
     await phone.waitForTimeout(100)
   }
   const item = (rowKey, n = 0) => phone.locator(`[data-row="${rowKey}"] [data-item]`).nth(n)
   const picksNow = () => phone.locator('[data-item][data-picked]').count()
   const scrollTop = () => phone.evaluate(() => document.querySelector('[data-canvas]').scrollTop)
-  const toTop = () => phone.locator('[data-canvas]').evaluate((e) => { e.scrollTop = 0 })
+  const toTop = async () => { await phone.locator('[data-canvas]').evaluate((e) => { e.scrollTop = 0 }); await toPieces(phone) }
 
   check('phone: the list first, no canvas', (await phone.locator('[data-page]').count()) === 0)
   await phone.locator('[data-page-entry="cs1"]').tap()
@@ -1919,7 +2243,7 @@ for (const size of SIZES) {
     check('phone: a long name takes two lines, inside the bar', Math.round(lines[0]) === 2 && lines[1] && lines[2], JSON.stringify(lines)) }
   await phone.locator('[data-phone-title]').tap(); await psettle(300)
   const plain = await phone.evaluate(() => { const el = document.querySelector('[data-phone-settings]'); return {inputs: el.querySelectorAll('input').length, area: el.querySelectorAll('textarea').length, ui: el.querySelectorAll('[data-ui]').length, w: Math.round(el.getBoundingClientRect().width)} })
-  check('phone: Page settings is full width; Title and Address are plain <input>, Description a plain <textarea>', plain.inputs === 2 && plain.area === 1 && plain.ui === 0 && plain.w === 390, JSON.stringify(plain))
+  check('phone: Page settings is full width; its boxes are plain <input>s (Title, Address, Client, Color and its swatch, Password), Description a plain <textarea>', plain.inputs === 6 && plain.area === 1 && plain.ui === 0 && plain.w === 390, JSON.stringify(plain))
   await phone.locator('[data-settings-close]').tap(); await psettle(150)
 
   /* the list: Pages opens it, a tap on a page opens it and closes the list */

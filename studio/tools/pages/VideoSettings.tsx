@@ -10,6 +10,11 @@ import {Group, IconButton, RButton} from '../button'
 const PLAYBACK: {value: string; label: string; short: string}[] = [{value: 'click', label: 'Click to play', short: 'Click'}, {value: 'poster', label: 'Poster with play button', short: 'Poster'}, {value: 'autoplay', label: 'Autoplay', short: 'Auto'}]
 const BACKGROUND: {value: string; label: string}[] = [{value: 'none', label: 'None'}, {value: 'black', label: 'Black'}, {value: 'white', label: 'White'}]
 
+/** How a video starts: a piece on the page, or the one a case study opens with. */
+export function PlaybackChoice({value, onSet}: {value: string; onSet: (v: string) => void}) {
+  return <Group>{PLAYBACK.map((o) => <RButton key={o.value} data-video-playback={o.value} aria-label={o.label} title={o.label} aria-pressed={value === o.value} onClick={() => onSet(o.value)}>{o.short}</RButton>)}</Group>
+}
+
 export function VideoSettings({item, onSet, onPoster, onEdit, phone = false}: {item: any; onSet: (field: string, value: unknown) => void; onPoster: () => void; onEdit: () => void; phone?: boolean}) {
   const playback: string = item?.videoPlayback ?? 'click'
   const muted = item?.videoMuted === true
@@ -19,7 +24,7 @@ export function VideoSettings({item, onSet, onPoster, onEdit, phone = false}: {i
   return (
     <>
       {phone && background && <span style={{flex: '1 0 100%'}}>{background}</span>}
-      <Group>{PLAYBACK.map((o) => <RButton key={o.value} data-video-playback={o.value} aria-label={o.label} title={o.label} aria-pressed={playback === o.value} onClick={() => onSet('videoPlayback', o.value)}>{o.short}</RButton>)}</Group>
+      <PlaybackChoice value={playback} onSet={(v) => onSet('videoPlayback', v)} />
       {!phone && background}
       <span style={{marginLeft: 'auto'}}><IconButton icon={muted ? 'muted' : 'sound'} label="Mute audio" on={muted} onPress={() => onSet('videoMuted', !muted)} data-video-muted="" /></span>
       <IconButton icon="picture" label="Change poster" onPress={onPoster} data-video-poster="" />

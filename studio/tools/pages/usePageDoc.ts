@@ -5,7 +5,7 @@
   always shown with the changes still waiting on top, so a slow save never puts old words back.
   A change belongs to the document it was made on: one that ends after another page is open (a picture uploading) is
   given as a function of the document, and goes to its own.
-  About and Home, until first changed here, are shown as the blocks they become (lib/builder/fixedPage.ts, lib/homeBlocks.ts): `turned` holds
+  Pages with a file of their own (About, Home, Contact), until first changed here, are shown as the blocks they become (lib/builder/fixedPage.ts, lib/homeBlocks.ts): `turned` holds
   those fields, written with the first change to its blocks and not with its title or address.
   Undo and Redo last for the visit to Studio: leaving a page keeps its steps (`kept`), and coming back gives them again.
   A page changed somewhere else drops them, there or here: an old step would overwrite that change.
@@ -13,7 +13,7 @@
 */
 import {useCallback, useEffect, useReducer, useRef, useState} from 'react'
 import {useClient} from 'sanity'
-import {aboutAsBlocks} from '../../../src/lib/builder/fixedPage'
+import {CONTACT_PAGE, pageAsBlocks} from '../../../src/lib/builder/fixedPage'
 import {homeAsBlocks, homeIsBlocks, isHome} from '../../../src/lib/homeBlocks'
 import {useSteps, type Step, type Steps} from '../undo'
 import {AGAIN, anyFailed, lineSaid, listen, save, saveNow, savedCount, say, waiting, withWaiting} from './saving'
@@ -30,12 +30,16 @@ const kept = new Map<string, Kept>()
 
 /* the page's own fields as one string, whatever order its keys come in */
 const sorted = (v: any): any => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v)
-const contentOf = (d: PageDoc) => JSON.stringify(sorted(Object.fromEntries(Object.entries(d).filter(([k]) => !k.startsWith('_')))))
+export const contentOf = (d: PageDoc) => JSON.stringify(sorted(Object.fromEntries(Object.entries(d)
+  .filter(([k]) => !k.startsWith('_') && k !== 'orderRank' /* its place in the list has steps of its own */))))
 
-/* About and Home before their first change here: the fields they become. Home was drawn from Site Settings: they are read
+/* A page with a file of its own (Home, About, Blog, Contact, Privacy, Image License) before its first change here: the fields it becomes. Home was drawn from Site Settings: they are read
    with it, and if they cannot be, Home does not open half filled. */
 async function asBlocks(client: any, d: PageDoc | null): Promise<Fields | null> {
-  if (!isHome(d) || homeIsBlocks(d!.sections)) return aboutAsBlocks(d)
+  if (!isHome(d) || homeIsBlocks(d!.sections)) {
+    const form = d?.slug?.current === 'contact' ? await client.fetch(`*[_id == "contactForm"][0]{heading, intro}`) : null
+    return pageAsBlocks(d, form)
+  }
   const from = await client.fetch(`{"settings": *[_type == "siteSettings" && !(_id in path("drafts.**")) && !(_id in path("versions.**"))][0], "projects": *[_type == "caseStudy" && pageType == "Case Study" && !(_id in path("drafts.**")) && !(_id in path("versions.**"))]{_id, title, client}}`)
   return homeAsBlocks(d, from?.settings, from?.projects ?? [])
 }
@@ -54,7 +58,7 @@ export function usePageDoc(id: string | null, unsaved: PageDoc | null = null) {
   useEffect(() => listen(redraw), [])
   const changes = useRef(0) // how many made here
   const fresh = useRef(unsaved)
-  fresh.current = unsaved
+  fresh.current = id === CONTACT_PAGE._id ? CONTACT_PAGE : unsaved // Contact is always there to open
 
   useEffect(() => {
     latest.current = null

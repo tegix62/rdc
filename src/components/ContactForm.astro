@@ -7,7 +7,7 @@
 */
 import { getContactForm } from '../lib/queries';
 import { bare } from '../lib/plain';
-import { copy } from '../lib/contactCopy';
+import { formWords } from '../lib/contactCopy';
 import ContactFormScript from './ContactFormScript.astro';
 
 interface Props {
@@ -18,7 +18,7 @@ interface Props {
 }
 const { class: wrapper, style, script = true } = Astro.props;
 
-const form = await getContactForm();
+const w = formWords(await getContactForm());
 
 /*
   Public, safe to ship in the HTML. Cloudflare Turnstile's design is a matched
@@ -76,67 +76,61 @@ const TURNSTILE_SITE_KEY = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string |
     </div>
 
     <fieldset class="contact-form__step" data-step="1">
-      <legend class="contact-form__step-heading">{copy(form?.step1Heading, 'Welcome!')}</legend>
+      <legend class="contact-form__step-heading">{w('step1Heading')}</legend>
       <p class="contact-form__step-copy">
-        {copy(
-          form?.step1Copy,
-          "This form is designed to help understand your business, and its compatibility for logo and brand design. Let's get started.",
-        )}
+        {w('step1Copy')}
       </p>
 
       <label class="contact-form__field">
-        <span>{copy(form?.nameLabel, 'Full name')} <span class="contact-form__required">*</span></span>
+        <span>{w('nameLabel')} <span class="contact-form__required">*</span></span>
         <input type="text" name="name" required autocomplete="name" />
       </label>
 
       <label class="contact-form__field">
-        <span>{copy(form?.emailLabel, 'Email address')} <span class="contact-form__required">*</span></span>
+        <span>{w('emailLabel')} <span class="contact-form__required">*</span></span>
         <input type="email" name="email" required autocomplete="email" />
       </label>
 
       <label class="contact-form__field">
-        <span>{copy(form?.companyLabel, 'Company / organisation')}</span>
+        <span>{w('companyLabel')}</span>
         <input type="text" name="company" autocomplete="organization" />
       </label>
     </fieldset>
 
     <fieldset class="contact-form__step" data-step="2">
-      <legend class="contact-form__step-heading">{copy(form?.step2Heading, 'Your business')}</legend>
+      <legend class="contact-form__step-heading">{w('step2Heading')}</legend>
 
       <label class="contact-form__field">
         <span>
-          {copy(form?.businessLabel, 'How would you describe your business?')}
+          {w('businessLabel')}
           <span class="contact-form__required">*</span>
-          <small>{copy(form?.businessHelp, 'Are you a startup, established business, getting ready, etc.')}</small>
+          <small>{w('businessHelp')}</small>
         </span>
         <textarea
           name="businessDescription"
           required
           rows="3"
-          placeholder={copy(form?.businessPlaceholder, 'The more detail, the better')}
+          placeholder={w('businessPlaceholder')}
         ></textarea>
       </label>
 
       <label class="contact-form__field">
         <span>
-          {copy(form?.goalsLabel, 'How can I help?')} <span class="contact-form__required">*</span>
-          <small>{copy(form?.goalsHelp, "What are some goals you'd like to achieve for this project?")}</small>
+          {w('goalsLabel')} <span class="contact-form__required">*</span>
+          <small>{w('goalsHelp')}</small>
         </span>
         <textarea
           name="goals"
           required
           rows="3"
-          placeholder={copy(form?.goalsPlaceholder, 'Describe the project')}
+          placeholder={w('goalsPlaceholder')}
         ></textarea>
       </label>
     </fieldset>
 
     <fieldset class="contact-form__step" data-step="3">
       <legend class="contact-form__step-heading">
-        {copy(
-          form?.step3Heading,
-          'On a scale of 1 to 10, how serious are you about reaching your goals?',
-        )}
+        {w('step3Heading')}
         <span class="contact-form__required">*</span>
       </legend>
 
@@ -158,13 +152,13 @@ const TURNSTILE_SITE_KEY = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string |
     </fieldset>
 
     <fieldset class="contact-form__step" data-step="4">
-      <legend class="contact-form__step-heading">{copy(form?.step4Heading, 'Logistics')}</legend>
+      <legend class="contact-form__step-heading">{w('step4Heading')}</legend>
 
       <label class="contact-form__field">
         <span>
-          {copy(form?.timeframeLabel, "What's your timeframe?")}
+          {w('timeframeLabel')}
           <span class="contact-form__required">*</span>
-          <small>{copy(form?.timeframeHelp, 'Do you have a hard-set date you need it by?')}</small>
+          <small>{w('timeframeHelp')}</small>
         </span>
         <input type="text" name="timeframe" required />
       </label>
@@ -189,8 +183,8 @@ const TURNSTILE_SITE_KEY = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string |
             sentence broke the line and left the asterisk stranded on its
             own row underneath, reading as a bullet rather than a marker.
           */}
-          {copy(form?.budgetLabel, "What's the budget?")} <span class="contact-form__required">*</span>
-          <small>{copy(form?.budgetHelp, '(Estimate)')}</small>
+          {w('budgetLabel')} <span class="contact-form__required">*</span>
+          <small>{w('budgetHelp')}</small>
         </span>
         <div
           class="budget-slider"
@@ -247,30 +241,27 @@ const TURNSTILE_SITE_KEY = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string |
         */}
         <label class="contact-form__checkbox">
           <input type="checkbox" name="budgetNotSure" value="true" id="budget-not-sure" />
-          <span>{copy(form?.budgetNotSureLabel, 'Not sure yet - want to discuss')}</span>
+          <span>{w('budgetNotSureLabel')}</span>
         </label>
       </div>
 
       <label class="contact-form__field">
-        <span>{copy(form?.foundViaLabel, "How'd you find me?")} <span class="contact-form__required">*</span></span>
+        <span>{w('foundViaLabel')} <span class="contact-form__required">*</span></span>
         <input
           type="text"
           name="foundVia"
           required
-          placeholder={copy(form?.foundViaPlaceholder, 'Instagram, press, referral, etc.')}
+          placeholder={w('foundViaPlaceholder')}
         />
       </label>
     </fieldset>
 
     <fieldset class="contact-form__step" data-step="5">
       <legend class="contact-form__step-heading">
-        {copy(form?.step5Heading, "What's the best phone number to reach you?")}
+        {w('step5Heading')}
       </legend>
       <p class="contact-form__step-copy">
-        {copy(
-          form?.step5Copy,
-          '(This will only be used for a Discovery Call between the two of us.)',
-        )}
+        {w('step5Copy')}
       </p>
 
       <label class="contact-form__field">
@@ -295,11 +286,11 @@ const TURNSTILE_SITE_KEY = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string |
 
     <div class="contact-form__nav">
       <button type="button" class="button button--outline contact-form__back" hidden>
-        {bare(copy(form?.backLabel, '← Back'))}
+        {bare(w('backLabel'))}
       </button>
-      <button type="button" class="button contact-form__next">{bare(copy(form?.nextLabel, 'Next →'))}</button>
+      <button type="button" class="button contact-form__next">{bare(w('nextLabel'))}</button>
       <button type="submit" class="button contact-form__submit" hidden>
-        {bare(copy(form?.submitLabel, 'Submit →'))}
+        {bare(w('submitLabel'))}
       </button>
     </div>
 
@@ -307,10 +298,10 @@ const TURNSTILE_SITE_KEY = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string |
   </form>
 
   <div class="contact-form__done" hidden>
-    <h2>{copy(form?.doneHeading, 'Thanks for filling this out!')}</h2>
-    <p><a href="/">{copy(form?.doneBody, "I'll get back to you soon.")}</a></p>
+    <h2>{w('doneHeading')}</h2>
+    <p><a href="/">{w('doneBody')}</a></p>
     <p class="contact-form__signature">
-      {copy(form?.doneSignature, '- Chris Rumeau, Rumeau Design Co')}
+      {w('doneSignature')}
     </p>
   </div>
 </div>

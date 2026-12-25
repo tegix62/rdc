@@ -1,0 +1,50 @@
+import {createRequire} from 'node:module'; import {readFileSync} from 'node:fs'
+const R='/tmp/claude-0/s/266065207625/scratchpad/build/all', out='/tmp/claude-0/s/266065207625/scratchpad/top'
+const js=readFileSync(out+'/tool.js','utf8'); const {chromium}=createRequire(R+'/x')('playwright')
+const docs=Object.fromEntries(JSON.parse(readFileSync(out+'/../cs.json')).result.map(d=>[d._id,d])); const id=Object.values(docs).find(d=>d.slug.current==='dumpstat')._id
+let html=await (await fetch('https://rumeaudesign.co/work/dumpstat/')).text()
+html=html.replace(/<script[\s\S]*?<\/script>/g,'').replace('<head>','<head><base href="https://rumeaudesign.co/work/dumpstat/">')
+const P={film:'<rect x="3" y="4" width="18" height="16"/><path d="M10 9v6l5-3z" fill="currentColor"/>',band:'<path d="M3 4h18M3 20h18"/><rect x="3" y="8" width="18" height="8" fill="currentColor"/>',whole:'<rect x="3" y="3" width="18" height="18"/><rect x="8" y="7" width="8" height="10" fill="currentColor"/>',bold:'<path stroke-width="3" d="M7 5v14M7 5h6a3.4 3.4 0 010 7H7M7 12h7a3.5 3.5 0 010 7H7"/>',italic:'<path d="M10 5h8M6 19h8M14 5l-4 14"/>',link:'<path d="M9 8H6a4 4 0 000 8h3M15 8h3a4 4 0 010 8h-3M8 12h8"/>',picture:'<rect x="3" y="4" width="18" height="16"/><path d="M3 16l5-5 5 5 3-3 5 4"/>',remove:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'}
+const svg=n=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">${P[n]}</svg>`
+const b=await chromium.launch()
+for(const [n,o,W] of [['desk',{viewport:{width:1440,height:852}},1344],['phone',{viewport:{width:390,height:760},hasTouch:true,isMobile:true},390]]){
+ const ctx=await b.newContext({...o,deviceScaleFactor:2}); const phone=n==='phone'
+ const open=async()=>{const p=await ctx.newPage()
+  await p.route('https://tool.test/',r=>r.fulfill({contentType:'text/html',body:`<meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><div id=app style="height:${o.viewport.height}px"></div>`})); await p.route('https://tool.test/site',r=>r.fulfill({contentType:'text/html',body:html}))
+  await p.goto('https://tool.test/'); await p.evaluate(([d,i])=>{window.__docs=d;window.__route={docId:i}},[docs,id]); await p.addScriptTag({content:js}); await p.waitForSelector('[data-page]')
+  await p.evaluate(async({W,phone,vh})=>{const w=document.querySelector('[data-page-wrap]'); w.style.marginTop='0'
+   const f=document.createElement('iframe'); f.id='top'; f.src='/site'; f.style.cssText=`display:block;border:0;width:${W}px;height:900px;margin:${phone?0:24}px auto 0`; w.before(f); await new Promise(r=>f.onload=r)
+   const d=f.contentDocument, st=d.createElement('style'); st.textContent=`html{overflow:hidden!important}body{margin:0!important;padding:0!important}.keep{margin-top:0!important}.work-hero,.work-hero img{max-height:${Math.round(vh*.8)}px!important}.on{outline:1.5px solid #002885;outline-offset:-1.5px}.work-identity .on{outline:1.5px solid #fff;outline-offset:8px}`; d.head.append(st)
+   const main=d.querySelector('main')??d.body; const hero=d.querySelector('.work-hero'),band=d.querySelector('.work-identity'); hero.classList.add('keep'); d.body.replaceChildren(...[main.cloneNode(false)]); const m=d.body.firstChild; m.style.cssText='padding:0;margin:0;max-width:none;width:100%'; m.append(hero,band); [hero,band].forEach(e=>{e.style.width='100%';e.style.margin='0';e.style.left='0';e.style.transform='none'})
+   await Promise.all([...d.images].map(i=>i.complete||new Promise(r=>{i.onload=i.onerror=r}))); await new Promise(r=>setTimeout(r,600)); f.style.height=band.getBoundingClientRect().bottom+'px'
+   const pg=document.querySelector('[data-page]'); pg.style.background='#db1e32'; pg.querySelectorAll('[data-grid-column]').forEach(e=>e.style.background='#f0a5ad')
+  },{W,phone,vh:o.viewport.height}); await p.waitForTimeout(700); return p}
+ const pick=async(p,sel,icons,on,scroll,caret)=>{await p.evaluate(({sel,icons,on,phone,scroll,caret})=>{const f=document.querySelector('#top'),d=f.contentDocument,e=d.querySelector(sel),sc=document.querySelector('[data-canvas]'); if(scroll!=null)sc.scrollTop=scroll; e.classList.add('on')
+   if(caret){const t=e.querySelector('p')??e; const c=d.createElement('span'); c.style.cssText='display:inline-block;width:2px;height:1em;background:#fff;vertical-align:-2px;margin:0 -1px'; t.append(c)}
+   const r=e.getBoundingClientRect(),F=f.getBoundingClientRect(); const bar=document.createElement('div'); const off=sel==='.work-hero'?0:10
+   bar.innerHTML=icons.map((h,i)=>`<span style="position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;${i===icons.length-1&&phone&&h.includes('M4 7h16')?'margin-left:auto':''}">${h}${on.includes(i)?'<i style="position:absolute;left:0;right:0;bottom:0;height:3px;background:#002885"></i>':''}</span>`).join('')
+   bar.style.cssText='position:fixed;z-index:500;display:flex;background:#fff;color:#002885;box-sizing:border-box;'+(phone?'left:0;right:0;bottom:0;height:64px;padding:10px 8px;border-top:1.5px solid #002885':`left:${F.left+r.left-off}px;top:${sel==='.work-hero'?F.top+12:caret?F.top+r.bottom+18:F.top+r.top-off-50}px;${sel==='.work-hero'?'margin-left:12px;':''}border:1.5px solid #002885`)
+   document.body.append(bar)},{sel,icons:icons.map(svg),on,phone,scroll,caret}); await p.waitForTimeout(300)}
+ let p=await open(); await pick(p,'.work-hero',['picture','film','band','whole'],[2],0); await p.screenshot({path:`${out}/m-${n}-1.png`})
+ const below=phone?250:560
+ p=await open(); await pick(p,'.work-identity__summary',['bold','italic','link'],[],below,true); await p.screenshot({path:`${out}/m-${n}-2.png`})
+ p=await open(); await pick(p,'.work-identity__mark',['picture','remove'],[],below); await p.screenshot({path:`${out}/m-${n}-3.png`})
+ p=await open(); await p.evaluate(({pi,fi,tx,phone,W})=>{const f=document.querySelector('#top'),d=f.contentDocument; document.querySelector('[data-canvas]').scrollTop=0
+   const h=d.querySelector('.work-hero'); h.innerHTML=`<div style="height:${phone?220:360}px;background:#eef0f5;color:#002885;display:flex;gap:24px;align-items:center;justify-content:center">${pi}${fi}</div>`; h.style.height='auto'
+   const dash='border:1.5px dashed #fff;color:#fff;display:flex;align-items:center;justify-content:center;box-sizing:border-box;'
+   const h1=d.querySelector('.work-identity h1'); h1.innerHTML='<span style="display:inline-block;width:2px;height:1em;background:#fff;vertical-align:-3px"></span>'; h1.style.minWidth=phone?'180px':'400px'; h1.classList.add('on')
+   const sm=d.querySelector('.work-identity__summary'); sm.innerHTML=tx; sm.style.cssText=dash+'height:96px;width:100%'
+   const mk=d.querySelector('.work-identity__mark'); mk.innerHTML=pi; mk.style.cssText=dash+`width:${phone?88:140}px;height:${phone?56:72}px`+(phone?'':';margin-left:auto')
+   const c=d.querySelector('.work-identity__credits'); c.innerHTML=tx; c.style.cssText=dash+`height:72px;width:${phone?'100%':'280px'}`+(phone?'':';margin-left:auto')
+   f.style.height=d.querySelector('.work-identity').getBoundingClientRect().bottom+'px'
+   const pg=document.querySelector('[data-page]'); pg.style.background='#fff'; pg.querySelectorAll('[data-item]').forEach(e=>e.remove()); pg.querySelectorAll('[data-grid-column]').forEach(e=>e.style.background='#8fa5e6'); pg.querySelectorAll('[data-pick],[data-add],[data-plus]').forEach(e=>e.remove())
+   const w=document.createTreeWalker(document.body,4); let t; while(t=w.nextNode()) if(t.data==='DumpStat, a D&D Podcast') t.data='New case study'
+  },{pi:svg('picture'),fi:svg('film'),tx:`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4.5 6h15M12 6v13.5M9 19.5h6"/></svg>`,phone,W}); await p.waitForTimeout(300); await p.screenshot({path:`${out}/m-${n}-5.png`})
+ if(!phone){p=await open(); await p.evaluate(()=>{document.querySelector('[data-canvas]').scrollTop=0})
+  await p.evaluate(()=>{const d=document.querySelector('#top').contentDocument}); const t=p.locator('[data-title],[data-bar-title]').first(); console.log('title',await t.count()); await p.getByText('DumpStat, a D&D Podcast').first().click(); await p.waitForTimeout(700)
+  await p.evaluate(()=>{const s=document.querySelector('[data-page-settings]'); const main=s.querySelector('[data-main-image]'); main.previousElementSibling.remove(); main.remove(); s.querySelector('#ps-desc').style.height='112px'; s.querySelector('#ps-desc').nextElementSibling.style.marginTop='16px'
+   const lab=s.querySelector('label'),inp=s.querySelector('input'); const last=s.querySelector('select'); const add=(l,v,sw)=>{const a=lab.cloneNode(),i=inp.cloneNode(); a.textContent=l; i.setAttribute('value',v); i.value=v; let box=i; if(sw){box=document.createElement('div'); box.style.cssText='display:flex;gap:8px'; const q=document.createElement('span'); q.style.cssText='flex:none;width:40px;height:40px;box-sizing:border-box;border:1px solid #1a1a1a;background:'+sw; box.append(q,i)} last.parentNode.insertBefore(a,cur.nextSibling); last.parentNode.insertBefore(box,a.nextSibling); cur=box}; let cur=last; add('Client','DumpStat'); add('Color','#db1e32','#db1e32'); add('Password','')
+   const e=[...s.querySelectorAll('button')].find(b=>b.textContent.trim()==='Edit'); e?.remove()})
+  await p.screenshot({path:`${out}/m-desk-4.png`}); }
+}
+await b.close()

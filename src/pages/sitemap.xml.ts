@@ -26,6 +26,7 @@ import type { APIRoute } from 'astro';
 import { sanityClient } from '../lib/sanity';
 import { imageUrl } from '../lib/image';
 import { freeAddresses } from '../lib/pageAddresses';
+import { POST_CATEGORIES_QUERY, categoriesInUse, categorySlug } from '../lib/blogCategories';
 import { servedPath } from '../lib/servedPath';
 
 const IS_PREVIEW = import.meta.env.PUBLIC_IS_PREVIEW === 'true';
@@ -52,11 +53,6 @@ const STATIC_PATHS: [path: string, pageSlug: string | null][] = [
   ['/collage', 'collage'],
   ['/merchfolio', 'merchfolio'],
   ['/blog', 'blog'],
-  ['/blog/category/brand-identity', null],
-  ['/blog/category/merch-apparel', null],
-  ['/blog/category/typography', null],
-  ['/blog/category/illustration', null],
-  ['/blog/category/process', null],
   ['/privacy-policy', 'privacy-policy'],
   ['/image-license-info', 'image-license-info'],
   ['/contact', 'contact'],
@@ -135,7 +131,7 @@ export const GET: APIRoute = async ({ site }) => {
     // the file exists only so its absence isn't mistaken for a broken route.
     entries.push(...STATIC_PATHS.map(([path]) => ({path})));
   } else {
-    const [pages, caseStudies, posts, contactUrl] = await Promise.all([
+    const [pages, caseStudies, posts, contactUrl, categories] = await Promise.all([
       sanityClient.fetch<{slug: string; _updatedAt: string}[]>(
         `*[_type == "page" && defined(slug.current)]{"slug": slug.current, _updatedAt}`,
       ),
@@ -148,6 +144,7 @@ export const GET: APIRoute = async ({ site }) => {
         `*[_type == "blogPost" && defined(slug.current)]{"slug": slug.current, _updatedAt}`,
       ),
       sanityClient.fetch<string | null>(`*[_type == "siteSettings"][0].contactUrl`),
+      sanityClient.fetch<unknown[]>(POST_CATEGORIES_QUERY),
     ]);
 
     const pageUpdatedAt = new Map(pages.map((p) => [p.slug, p._updatedAt]));
@@ -174,6 +171,8 @@ export const GET: APIRoute = async ({ site }) => {
         images: caseStudyImages(study),
       });
     }
+    // The same rule that decides which of them have a page (blog/category/[category].astro).
+    for (const name of categoriesInUse(categories)) entries.push({path: `/blog/category/${categorySlug(name)}`});
     for (const post of posts) {
       entries.push({path: `/blog/${post.slug}`, lastmod: lastmodOf(post._updatedAt)});
     }

@@ -4,8 +4,8 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "dev": "node scripts/build-overlay.mjs && astro dev",
-    "build": "node scripts/fetch-fonts.mjs && node scripts/build-overlay.mjs && astro build && node scripts/inline-critical-css.mjs && node scripts/contact-redirect.mjs && node scripts/proxy-images.mjs && node scripts/optical-margins.mjs && node scripts/hide-emails.mjs",
+    "dev": "astro dev",
+    "build": "node scripts/fetch-fonts.mjs && astro build && node scripts/inline-critical-css.mjs && node scripts/contact-redirect.mjs && node scripts/proxy-images.mjs && node scripts/optical-margins.mjs && node scripts/hide-emails.mjs",
     "preview": "astro preview",
     "test:images": "node scripts/test-images.mjs",
     "audit:cms": "node scripts/audit-cms.mjs",
@@ -23,7 +23,6 @@
     "hyphen": "^1.14.1"
   },
   "devDependencies": {
-    "@sanity/visual-editing": "^6.2.1",
     "aws4fetch": "^1.0.20",
     "critters": "^0.0.23",
     "esbuild": "^0.28.2",

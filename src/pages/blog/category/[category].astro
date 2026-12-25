@@ -18,12 +18,15 @@ import EmailCapture from '../../../components/EmailCapture.astro';
 import PostCard from '../../../components/PostCard.astro';
 import { sanityClient } from '../../../lib/sanity';
 import { getRelatedWork } from '../../../lib/queries';
-import { BLOG_CATEGORIES, categorySlug } from '../../../lib/blogCategories';
+import { stripStegaKey } from '../../../lib/stega';
+import { BLOG_CATEGORIES, POST_CATEGORIES_QUERY, categoriesInUse, categorySlug } from '../../../lib/blogCategories';
 
 export async function getStaticPaths() {
   // The names, descriptions and slug rule live in lib/blogCategories.ts, which
   // the footer index also reads - see the note there on why there is one copy.
-  return Object.keys(BLOG_CATEGORIES).map((cat) => ({
+  // A category gets its page with its first post: an empty one is a dead end for a reader and for Google.
+  const used = (await sanityClient.fetch<unknown[]>(POST_CATEGORIES_QUERY)).map(stripStegaKey);
+  return categoriesInUse(used).map((cat) => ({
     params: { category: categorySlug(cat) },
     props: { categoryName: cat, meta: BLOG_CATEGORIES[cat] },
   }));

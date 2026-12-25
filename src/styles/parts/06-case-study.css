@@ -849,12 +849,22 @@
   are a pale neutral and a near-black - the two that read as STOCK, a sheet
   the work is presented on, at any accent behind them.
 */
+/*
+  Each carries its own words' colour. A box is its own ground: without this its
+  words took the project's (white, on a dark project) onto light gray, and the
+  page's ink onto the near-black.
+*/
 .media-row__panel[data-panel='light'] {
   background: var(--color-gray-light);
+  color: var(--color-ink);
 }
 
 .media-row__panel[data-panel='dark'] {
   background: var(--color-ink);
+  color: var(--color-white);
+}
+.media-row__panel[data-panel='dark'] .media-row__text :is(h2, h3, h4, p, li, a, blockquote) {
+  color: inherit;
 }
 
 /*
@@ -1726,7 +1736,9 @@
   color: var(--color-navy);
 }
 
+/* `width`: a heading with no words under it is as wide as one with */
 .work-section--text {
+  width: 100%;
   max-width: min(42rem, 100%); /* never wider than the page, however long a word is */
   margin: 0 auto;
 }
@@ -1738,6 +1750,7 @@
 
 /* A button and a player: a line of the words' own column. A player is never wider than it was made for. */
 .work-section--button,
+.work-section--posts,
 .work-section--embed {
   width: 100%;
   max-width: 42rem;
@@ -1808,6 +1821,7 @@
   .work-section__words.on-lines,
   .work-section--contact.on-lines,
   .work-section--button.on-lines,
+  .work-section--posts.on-lines,
   .work-section--embed.on-lines {
     width: min(42rem, var(--wide-room, 100%) * var(--line-w));
     margin-left: calc(50% + var(--wide-room, 100%) * (var(--line-x) - 0.5));

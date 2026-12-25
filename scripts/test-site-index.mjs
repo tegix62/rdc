@@ -65,7 +65,7 @@ const {groupWorkByCategory, UNCATEGORISED} = await bundleOf(
   'src/lib/siteIndex.ts',
   'siteIndex.mjs',
 )
-const {BLOG_CATEGORIES, categorySlug} = await bundleOf(
+const {BLOG_CATEGORIES, categorySlug, categoriesInUse} = await bundleOf(
   'src/lib/blogCategories.ts',
   'blogCategories.mjs',
 )
@@ -152,6 +152,11 @@ check(
   slugs.every((s) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s)),
   slugs.join(', '),
 )
+
+// a category with no posts has no page and is not offered to Google (an empty page per category was, for all five)
+eq('no posts, no category pages', categoriesInUse([]), [])
+eq('only the categories a post uses, in their own order, each once', categoriesInUse(['Typography', 'Brand Identity', 'Typography', null, '']), ['Brand Identity', 'Typography'])
+eq('a category that is not on the list has no page', categoriesInUse(['Gossip']), [])
 
 console.log(`\n${failures ? `${failures} FAILED` : 'all passed'}`)
 process.exit(failures ? 1 : 0)

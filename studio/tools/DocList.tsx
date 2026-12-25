@@ -3,11 +3,14 @@
   rows, the open one chosen the way everything is. A row may carry one fact of its own under its name (a room: when its next update is due). On a
   computer the list opens over the work from the bar's back arrow; on a phone it is a screen of its own. However long the
   list, every group's heading and plus stay on the screen, stacked at the top or the foot; a heading pressed goes to its rows.
+  A group that can be put in order (`onOrder`) has its rows dragged: with a mouse at once, with a finger held still a moment;
+  Alt and an arrow key do the same.
 */
-import {useEffect, useRef} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import type {ReactNode} from 'react'
 import {Plus} from './pages/Plus'
-import {BAR_H, ToolBar} from './ToolBar'
+import {useDrag} from './useDrag'
+import {BAR_H, ToolBar, type History} from './ToolBar'
 import {SELECTED} from './buttonStyle'
 import {ALERT, COLOR, FONT, INK, NAVY} from './look'
 
@@ -15,18 +18,19 @@ type Data = {[k: `data-${string}`]: string | undefined}
 export type DocRow = {key: string; name: string; note?: string; alert?: boolean; on?: boolean; onPress: () => void; data?: Data}
 /** a heading, at a finger's height */
 const HEAD_H = 45
-export type DocGroup = {title?: string; add?: {type: string; label: string; onPress: () => void}; rows: DocRow[]}
+export type DocGroup = {title?: string; add?: {type: string; label: string; onPress: () => void}; rows: DocRow[]; onOrder?: (keys: string[], moved: string) => void}
 
-export function DocList({title, onBack, groups, status, foot, width = 280, ...data}: {
-  /** the list's own bar, when it is a screen by itself */ title?: string; onBack?: () => void
+export function DocList({title, onBack, history, groups, status, foot, width = 280, ...data}: {
+  /** the list's own bar, when it is a screen by itself */ title?: string; onBack?: () => void; history?: History
   groups: DocGroup[]
   /** said when there is nothing to list yet */ status?: string
   foot?: {label: string; on: boolean; onPress: () => void; data?: Data}
   width?: number | string
 } & Data) {
-  const row = (r: DocRow) => (
-    <button key={r.key} type="button" data-rfocus aria-current={!!r.on} onClick={r.onPress} {...r.data}
-      style={{display: 'flex', flexDirection: 'column', justifyContent: 'center', flex: 'none', width: '100%', minHeight: 44, textAlign: 'left', padding: '4px 16px', boxSizing: 'border-box', border: 0, borderRadius: 0, cursor: 'pointer', background: COLOR.white, color: INK, fontFamily: FONT.body, fontSize: 15, lineHeight: '20px', overflowWrap: 'anywhere', ...(r.on && SELECTED)}}>
+  const drag = useDrag()
+  const row = (r: DocRow, g: DocGroup) => (
+    <button key={r.key} type="button" data-rfocus aria-current={!!r.on} onClick={() => { if (!drag.ended()) r.onPress() }} {...r.data} {...(g.onOrder && g.rows.length > 1 ? drag.on(r.key, g.rows.map((x) => x.key), g.onOrder) : {})}
+      style={{display: 'flex', flexDirection: 'column', justifyContent: 'center', flex: 'none', width: '100%', minHeight: 44, textAlign: 'left', padding: '4px 16px', boxSizing: 'border-box', border: 0, borderRadius: 0, cursor: 'pointer', background: COLOR.white, color: INK, fontFamily: FONT.body, fontSize: 15, lineHeight: '20px', overflowWrap: 'anywhere', ...(r.on && SELECTED), ...drag.look(r.key)}}>
       <span>{r.name}</span>
       {r.note && <span data-due style={{fontSize: 13, fontWeight: r.alert ? 700 : 400, color: r.alert ? ALERT : INK}}>{r.note}</span>}
     </button>
@@ -39,7 +43,7 @@ export function DocList({title, onBack, groups, status, foot, width = 280, ...da
   }
   return (
     <nav ref={nav} data-doc-list {...data} style={{width, flex: 'none', maxHeight: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: COLOR.white, borderRight: `1px solid ${NAVY}`, overflowY: 'auto'}}>
-      {title && <ToolBar name={title} back={onBack && {label: 'Back', onPress: onBack}} />}
+      {title && <ToolBar name={title} back={onBack && {label: 'Back', onPress: onBack}} history={history} />}
       {status && <p style={{margin: 0, padding: '12px 16px', fontFamily: FONT.body, fontSize: 15, color: INK}}>{status}</p>}
       {groups.map((g, k) => {
         const i = titled.indexOf(g)
@@ -54,7 +58,7 @@ export function DocList({title, onBack, groups, status, foot, width = 280, ...da
               </div>
             )}
             {g.title && <span data-group-start={i} style={{flex: 'none', height: 0}} />}
-            {g.rows.map(row)}
+            {g.rows.map((r) => row(r, g))}
           </section>
         )
       })}

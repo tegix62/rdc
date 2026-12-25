@@ -18,7 +18,6 @@ on:
   push:
     paths:
       - 'scripts/audit-*.mjs'
-      - 'scripts/test-presentation-handshake.mjs'
       - '.github/workflows/audit.yml'
       # Styles and templates too. Without these, a typography or tap-target
       # change shipped to the preview without ever being measured - which is
@@ -190,17 +189,8 @@ jobs:
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
-      - name: Visual editing handshake
-        id: ve
-        continue-on-error: true
-        run: |
-          set -o pipefail
-          node scripts/test-presentation-handshake.mjs 2>&1 | tee audit/visual-editing.md
-        env:
-          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
-
       # Every audit step above is continue-on-error, deliberately: one broken
-      # audit should not cost the other three. What was missing is any sign
+      # audit should not cost the others. What was missing is any sign
       # that it happened. audit-cms crashed on an esbuild error for weeks - it
       # wrote its own stack trace into cms.md, `tee` returned 0, the step was
       # tolerated, and the workflow reported success the whole time. A
@@ -210,7 +200,7 @@ jobs:
         if: always()
         run: |
           broken=""
-          for f in audit/pages.md audit/cms.md audit/animated.md audit/visual-editing.md; do
+          for f in audit/pages.md audit/cms.md audit/animated.md; do
             [ -f "$f" ] || { broken="$broken $f(missing)"; continue; }
             if head -40 "$f" | grep -qE '^(Error|✘ \[ERROR\]|node:internal)|Build failed with'; then
               broken="$broken $f(crashed)"
@@ -221,12 +211,12 @@ jobs:
             { echo ""; echo "### ⚠️ Broken audits"; echo ""; echo "\`$broken\`"; } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          echo "all four reports look like reports"
+          echo "all three reports look like reports"
 
       - name: Publish to the run summary
         if: always()
         run: |
-          for f in audit/pages.md audit/cms.md audit/animated.md audit/visual-editing.md; do
+          for f in audit/pages.md audit/cms.md audit/animated.md; do
             [ -f "$f" ] || continue
             {
               echo ""
@@ -282,7 +272,6 @@ jobs:
             echo "git show origin/ci-reports:latest/pages.md"
             echo "git show origin/ci-reports:latest/cms.md"
             echo "git show origin/ci-reports:latest/animated.md"
-            echo "git show origin/ci-reports:latest/visual-editing.md"
             echo '```'
           } > README.md
 

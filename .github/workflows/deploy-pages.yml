@@ -22,10 +22,6 @@ on:
       - 'public/**'
       - 'package.json'
       - 'astro.config.mjs'
-      # Emits public/sanity-visual-editing.js during the build, so a change
-      # here changes what gets deployed - it was missing from this list, which
-      # meant overlay changes silently never shipped.
-      - 'scripts/build-overlay.mjs'
       # Fetches the licensed fonts uploaded in Studio's Fonts tool.
       - 'scripts/fetch-fonts.mjs'
       # Rewrites every page's CSS after the build.
@@ -66,12 +62,6 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          # This deployment is a preview/staging site, kept separate from the
-          # real rumeaudesign.co build (deploy-production.yml) precisely so it
-          # is the right place to turn click-to-edit on. Set this to false (or
-          # drop it) before pointing a real domain at this build: it embeds
-          # invisible markers in page text that visitors have no use for.
-          PUBLIC_SANITY_VISUAL_EDITING: 'true'
           # Marks the build as the preview deployment: pages emit noindex and
           # robots.txt disallows everything, so this public URL can't be
           # crawled and compete with rumeaudesign.co for the same copy.
@@ -159,8 +149,7 @@ jobs:
           url=$(grep -oE 'https://[a-z0-9-]+\.rumeau-design-co\.pages\.dev' deploy.log | tail -1)
           echo "url=$url" >> "$GITHUB_OUTPUT"
       # Every deploy gets a throwaway per-commit URL, but the branch alias is
-      # stable - that's the one to point Studio's Presentation tab at, and the
-      # one worth bookmarking. Surfaced in the summary so it isn't buried in
+      # stable - that's the one worth bookmarking. Surfaced in the summary so it isn't buried in
       # the log.
       - name: Report preview URLs
         run: |

@@ -1561,7 +1561,7 @@ for (const size of SIZES) {
   check(`${name}: Delete takes it away and shows the list, asking nothing`, !(await now(copy._id)) && (await p.locator('[data-page-list]').isVisible()) && !(await names()).includes('copy'), await names())
   await press(arrows('undo')); await heard()
   check(`${name}: Undo brings it back whole`, (await names()).includes('Three more copy') && (await p.evaluate(() => JSON.stringify(Object.keys(window.__docs).sort()))) === kept && JSON.stringify((await now(copy._id)).sections) === JSON.stringify(copy.sections), await names())
-  await p.keyboard.press('Control+Shift+z'); await heard()
+  await p.keyboard.press('ControlOrMeta+Shift+z'); await heard()
   check(`${name}: and the keys take it away again`, !(await now(copy._id)), await names())
   await t.ctx.close()
 }
@@ -1592,7 +1592,7 @@ for (const size of SIZES) {
   const word = p.locator('[data-row="page-words"] [data-para="p1"]').first()
   await word.scrollIntoViewIfNeeded(); await (t.phone ? word.tap() : word.click()); await t.wait(120)
   if (!(await p.locator('[contenteditable="true"]').count())) { await (t.phone ? word.tap() : word.click()); await t.wait(120) }
-  await p.keyboard.press('End'); await p.keyboard.type(' Really.'); await p.keyboard.press('Escape'); await t.wait(200)
+  await p.keyboard.press(END); await p.keyboard.type(' Really.'); await p.keyboard.press('Escape'); await t.wait(200)
   const d = await draft(priv)
   check(`${name}: words typed on Privacy are saved in its piece, the old field emptied, one patch`, (await t.tx()) === 1 && !!d && !('body' in d) && JSON.stringify(d.sections[0].body).includes('Really.') && d.sections[0].heading === 'Privacy Policy' && d.sections[0].body.length === 5 && d.sections[0].body.filter((x) => x.listItem === 'bullet').length === 2, JSON.stringify(d)?.slice(0, 300))
   /* Blog: the list of posts stays, and there is nothing to shuffle */
@@ -1607,7 +1607,7 @@ for (const size of SIZES) {
   const head = p.locator('[data-row="page-words"] [data-para]').last()
   await (t.phone ? head.tap() : head.click()); await t.wait(120)
   if (!(await p.locator('[contenteditable="true"]').count())) { await (t.phone ? head.tap() : head.click()); await t.wait(120) }
-  await p.keyboard.press('End'); await p.keyboard.type(' Hello.'); await p.keyboard.press('Escape'); await t.wait(200)
+  await p.keyboard.press(END); await p.keyboard.type(' Hello.'); await p.keyboard.press('Escape'); await t.wait(200)
   const c = await draft('page-contact')
   check(`${name}: typing on Contact makes its document, form and all`, c?._type === 'page' && c.slug?.current === 'contact' && c.title === 'Contact' && c.sections.map((x) => x._type).join() === 'textSection,contactFormSection', JSON.stringify(c)?.slice(0, 200))
   await t.tap('[data-publish]'); await t.wait(250)
@@ -1906,7 +1906,7 @@ for (const size of SIZES) {
   const t = await mount(size, {ct: full, cn: {_id: 'cn', _type: 'caseStudy', pageType: 'Case Study', title: '', sections: []}, pg: {_id: 'pg', _type: 'page', title: 'Plain', slug: {current: 'plain'}, sections: []}})
   const {p, name} = t, top = (k) => `[data-top-part="${k}"]`
   const saved = (id = 'ct') => p.evaluate((i) => window.__docs[`drafts.${i}`] ?? null, id)
-  const type = async (part, words, all = true) => { await t.tap(top(part)); if (all) await p.keyboard.press('Control+A'); await p.keyboard.type(words) }
+  const type = async (part, words, all = true) => { await t.tap(top(part)); if (all) await p.keyboard.press('ControlOrMeta+A'); await p.keyboard.type(words) }
   const undo = async () => { await t.tap('[data-undo]'); await t.wait(150) }
   await t.openPage('pg')
   check(`${name}: a page has no case study top`, (await p.locator('[data-case-top]').count()) === 0)
@@ -1922,7 +1922,7 @@ for (const size of SIZES) {
   check(`${name}: the name typed again is no headline of its own`, !('headline' in (await saved())))
   await undo(); check(`${name}: Undo gives the headline back`, (await saved()).headline === 'How a kettle sold out')
 
-  await t.tap(`${top('summary')} p`); await p.keyboard.press('End'); await p.keyboard.type(' and more')
+  await t.tap(`${top('summary')} p`); await p.keyboard.press(END); await p.keyboard.type(' and more')
   check(`${name}: Bold, Italic and Link while the summary is typed`, (await p.locator('[data-bold]').isVisible()) && (await p.locator('[data-link]').first().isVisible()))
   await p.keyboard.press('Escape'); await t.wait(150)
   d = await saved()

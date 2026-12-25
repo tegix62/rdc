@@ -7,8 +7,8 @@ removed in the same step that replaces it.
 
 ## The order (approved)
 
-1. **Finish Pages.** The top of case studies; then the four form-only pages (Blog, Contact, Privacy, Image License:
-   `FORM_ONLY` in `studio/tools/pages/PageList.tsx`); then reorder, duplicate, delete, unpublish.
+1. **Finish Pages.** The top of case studies; then the four form-only pages (Blog, Contact, Privacy, Image License); then
+   reorder, duplicate, delete, unpublish.
 2. **Pieces.** One wall of single pictures: Pieces / Sketches / Needs alt text, and by project. Opens on Pieces, sketches only
    when picked. Drop files to add, click to edit. Alt text stops being a tab: it is written wherever a picture is selected.
    Case studies are not in it. In Pages, adding a picture to a case study shows that project's pieces first.
@@ -34,7 +34,17 @@ removed in the same step that replaces it.
   - On a phone the same, with the bar along the bottom.
 - Words in a light gray or dark box have the box's own color on the site; they took the project's, white on light gray.
 
-Next in step 1: the four form-only pages, then reorder, duplicate, delete, unpublish.
+- **Blog, Contact, Privacy and Image License are pieces** (`src/lib/builder/fixedPage.ts`, `src/components/PageWhole.astro`). Opening
+  one writes nothing; its old words become pieces with the first change, and the site draws the pieces once that is published.
+  Blog's posts are a piece of its own that can be moved, not removed. Every heading, the page's first too, is typed where it stands.
+  Contact is only seen by visitors once the Tally link in Site Settings (`contactUrl`) is emptied. After Contact is published from
+  Pages, the heading and intro in the contactForm document are read by nothing: step 3 drops them.
+- **A page as a whole** (`studio/tools/pages/wholePage.ts`): Work is put in order by dragging in the list (on the site at once, as
+  Structure's list did); Page settings has Duplicate, Unpublish, Delete. Undo and Redo work on the list. Home, About, Blog, Contact
+  and the other pages with a file of their own have none of the three. A case study that pieces belong to is not deleted or
+  unpublished, and says how many: Sanity refuses it.
+
+Step 1 is built. Next: step 2, Pieces.
 
 Fields: `headline`, `summary` (a string on some, rich text on others), `resultStat`, `clientLogo`, `client`, `creditsText`,
 `mainImage`, `heroVideo`, `heroVideoSrc`, `heroVideoPlayback`, `heroFit`, `accentColor`, `accessPassword`. Not placed yet:

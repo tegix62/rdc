@@ -16,6 +16,7 @@ site gets a better version of a thing while the others keep the old one.
    has a name for a screen reader and as a tooltip. A choice nobody could guess from its picture keeps its word.
 2. **Undo is the safety net.** Everything can be undone and redone, so there is no "are you sure?". Only what cannot be
    brought back asks first (a file, a question, a sketch, a sent update), with a second press on the same button.
+   A list has steps of its own: a page deleted or moved comes back with the same two arrows while the list is on the screen.
 3. **Settings are on the piece.** Pick it and its buttons are there. Page settings holds only what the page does not show.
 4. **Words are typed where they stand.** One press puts the cursor in. No form, no box that opens somewhere else.
 5. **A plus brings up a menu.** An empty place shows a dashed spot with the icon of what goes in it. Visitors never see one.
@@ -49,7 +50,8 @@ site gets a better version of a thing while the others keep the old one.
 | A button; an icon button; choices side by side | `RButton`, `IconButton`, `Group` in `studio/tools/button.tsx` |
 | An icon or a grid's picture | `studio/tools/icons.tsx` |
 | The top bar, with Undo and Redo | `studio/tools/ToolBar.tsx` |
-| The list of pages or rooms | `studio/tools/DocList.tsx` |
+| The list of pages or rooms; rows put in order by dragging | `studio/tools/DocList.tsx` (`onOrder`) |
+| A page as a whole: copy, unpublish, delete, its place | `studio/tools/pages/wholePage.ts` |
 | Undo and Redo | `studio/tools/undo.ts` |
 | Typing on the page; Bold, Italic, Link | `TypeWords`, `WordTools` in `studio/tools/pages/TypeWords.tsx` |
 | A picked piece's buttons: on it, or at the bottom of a phone | `OnPiece`, `PhoneTools` in `studio/tools/pages/PhoneChrome.tsx` |

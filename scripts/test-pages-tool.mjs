@@ -1492,6 +1492,79 @@ for (const size of SIZES) {
   check(`${name}: About, which has its own file, still publishes`, (await published()).length === 3 && (await published())[2].join() === 'pg1,page', JSON.stringify(await published()))
   await t.ctx.close()
 }
+/* A page as a whole: its place in Work, a copy, off the site, gone; Undo and Redo on the list */
+for (const size of SIZES) {
+  const docs = Object.fromEntries(['One', 'Two', 'Three'].map((title, i) => [`w${i + 1}`, {_id: `w${i + 1}`, _type: 'caseStudy', pageType: 'Case Study', title, slug: {current: title.toLowerCase()}, orderRank: `0|h0000${i + 1}:`, sections: [{_type: 'textSection', _key: 't', body: [blk('a', 'Words')]}]}]))
+  docs['drafts.w3'] = {...docs.w3, _id: 'drafts.w3', title: 'Three more'}
+  docs.about = {_id: 'about', _type: 'page', title: 'About', slug: {current: 'about'}, sections: [{_type: 'textSection', _key: 't', body: [blk('a', 'Words')]}]}
+  docs.piece = {_id: 'piece', _type: 'caseStudy', pageType: 'Grid Item', title: 'A tee', parentBrand: {_type: 'reference', _ref: 'w2'}}
+  docs['drafts.mine'] = {_id: 'drafts.mine', _type: 'page', title: 'Mine', slug: {current: 'mine'}, sections: []}
+  const t = await mount(size, docs), {p, name} = t
+  const press = (l) => (t.phone ? l.tap() : l.click())
+  const names = () => p.locator('[data-page-list] [data-order-row]').allInnerTexts().then((x) => x.map((y) => y.trim()).join())
+  const now = (id) => p.evaluate((i) => window.__docs[i] ?? null, id)
+  /* Sanity tells everyone listening of a save; the stand-in is told to */
+  const heard = async () => { await t.wait(150); await p.evaluate(() => (window.__subs ?? new Set()).forEach((o) => (typeof o === 'function' ? o : o.next)({}))); await t.wait(200) }
+  const say = () => p.locator('[data-not-saved]').allInnerTexts().then((x) => x.join())
+  await t.list()
+  const first = await names()
+  check(`${name}: only Work is put in order by hand`, first === 'One,Two,Three more', first)
+  /* the third row over the first: a mouse at once, a finger once it has been held still */
+  const row = async (i) => { const b = await p.locator('[data-page-list] [data-order-row]').nth(i).boundingBox(); return {x: b.x + 60, y: b.y + b.height / 2, h: b.height} }
+  const drag = async (a, b, end = true) => {
+    const from = await row(a), to = await row(b), y = to.y + (b < a ? -6 : 6)
+    if (t.phone) {
+      const c = await t.ctx.newCDPSession(p), touch = (type, yy) => c.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x: from.x, y: yy}]})
+      await touch('touchStart', from.y); await t.wait(330)
+      for (let k = 1; k <= 5; k++) await touch('touchMove', from.y + (y - from.y) * k / 5)
+      const mid = await names(); await touch('touchEnd'); return mid
+    }
+    await p.mouse.move(from.x, from.y); await p.mouse.down(); await p.mouse.move(from.x, y, {steps: 5})
+    if (!end) await p.keyboard.press('Escape')
+    await p.mouse.up()
+  }
+  if (!t.phone) { await drag(2, 0, false); await t.wait(120); check(`${name}: Escape puts a row back where it was`, (await names()) === first && (await t.tx()) === 0) }
+  await drag(2, 0); await t.wait(250)
+  check(`${name}: a row dragged takes its new place, one save, and opens nothing`, (await names()) === 'Three more,One,Two' && (await t.tx()) === 1 && (await p.locator('[data-page-list]').count()) === 1, `${await names()} ${await t.tx()}`)
+  check(`${name}: its draft and its published copy both have the place, and nothing else changed`, await p.evaluate(() => { const d = window.__docs; return d.w3.orderRank === d['drafts.w3'].orderRank && d.w3.orderRank < d.w1.orderRank && d.w3.title === 'Three' && !d['drafts.w1'] }))
+  const arrows = (id) => p.locator(`[data-${id}]:visible`).last()
+  await press(arrows('undo')); await heard()
+  check(`${name}: Undo on the list puts it back`, (await names()) === first, await names())
+  await press(arrows('redo')); await heard()
+  check(`${name}: Redo moves it again`, (await names()) === 'Three more,One,Two', await names())
+  if (!t.phone) {
+    await p.locator('[data-page-entry="w3"]').focus(); await p.keyboard.press('Alt+ArrowDown'); await t.wait(250)
+    check(`${name}: Alt and an arrow move a row too`, (await names()) === 'One,Three more,Two', await names())
+  }
+  /* the settings of a page: what is done to it as a whole */
+  const settings = async (id) => { await t.openPage(id); await t.wait(150); if (!(await t.settingsOpen())) { await press(p.locator('[data-page-name], [data-phone-title]').first()); await t.wait(300) } }
+  const has = () => p.evaluate(() => ['copy', 'off', 'delete'].filter((k) => document.querySelector(`[data-page-${k}]`)).join())
+  await settings('about')
+  check(`${name}: About is always there: not copied, taken off or deleted`, (await has()) === '', await has())
+  await settings('mine')
+  check(`${name}: a page not on the site has nothing to unpublish`, (await has()) === 'copy,delete', await has())
+  await settings('w2')
+  check(`${name}: a published case study has all three`, (await has()) === 'copy,off,delete', await has())
+  check(`${name}: they fit on one line and can be pressed`, await p.locator('[data-whole-page] button').evaluateAll((bs) => new Set(bs.map((b) => b.getBoundingClientRect().top)).size === 1 && bs.every((b) => b.getBoundingClientRect().right <= innerWidth && b.getBoundingClientRect().height >= 40)))
+  for (const k of ['off', 'delete']) {
+    await press(p.locator(`[data-page-${k}]`)); await t.wait(250)
+    check(`${name}: what a piece belongs to stays, and says why (${k})`, (await say()).includes('1 piece belongs to it') && !!(await now('w2')), await say())
+  }
+  await settings('w3')
+  await press(p.locator('[data-page-off]')); await heard()
+  check(`${name}: Unpublish keeps the page as its draft, still open`, !(await now('w3')) && (await now('drafts.w3'))?.title === 'Three more' && (await has()) === 'copy,delete', await has())
+  await press(p.locator('[data-page-copy]')); await t.wait(400)
+  const copy = await p.evaluate(() => Object.values(window.__docs).find((d) => d.title === 'Three more copy'))
+  check(`${name}: Duplicate opens the copy, a draft with its own address, last in Work`, copy?._id.startsWith('drafts.') && copy.slug.current === 'three-copy' && copy.sections.length === 1 && copy.orderRank > (await now('w2')).orderRank && (await t.settingsOpen()) && (await p.locator('[data-field="title"]').inputValue()) === 'Three more copy', JSON.stringify(copy))
+  const kept = await p.evaluate(() => JSON.stringify(Object.keys(window.__docs).sort()))
+  await press(p.locator('[data-page-delete]')); await t.wait(400)
+  check(`${name}: Delete takes it away and shows the list, asking nothing`, !(await now(copy._id)) && (await p.locator('[data-page-list]').isVisible()) && !(await names()).includes('copy'), await names())
+  await press(arrows('undo')); await heard()
+  check(`${name}: Undo brings it back whole`, (await names()).includes('Three more copy') && (await p.evaluate(() => JSON.stringify(Object.keys(window.__docs).sort()))) === kept && JSON.stringify((await now(copy._id)).sections) === JSON.stringify(copy.sections), await names())
+  await p.keyboard.press('Control+Shift+z'); await heard()
+  check(`${name}: and the keys take it away again`, !(await now(copy._id)), await names())
+  await t.ctx.close()
+}
 /* Blog, Contact, Privacy and Image License: their words and parts as pieces, written with the first change */
 for (const size of SIZES) {
   const docs = someDocs(), key = (slug) => Object.values(docs).find((d) => d.slug?.current === slug)?._id

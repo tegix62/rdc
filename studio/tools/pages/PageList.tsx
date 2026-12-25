@@ -7,6 +7,7 @@ import {useEffect, useState} from 'react'
 import {useClient} from 'sanity'
 import {DocList} from '../DocList'
 import type {NewType} from './newPage'
+import type {History} from '../ToolBar'
 import {CONTACT_PAGE} from '../../../src/lib/builder/fixedPage'
 
 export type PageEntry = {id: string; type: NewType; title: string}
@@ -36,7 +37,7 @@ export function groupPages(rows: any[]): PageGroups {
   return out
 }
 
-function usePageList(): PageGroups {
+function usePageList() {
   const client = useClient({apiVersion: '2024-01-01'})
   const [groups, setGroups] = useState<PageGroups>({home: [], work: [], pages: [], blog: []})
   useEffect(() => {
@@ -46,7 +47,7 @@ function usePageList(): PageGroups {
     const sub = (client as any).listen?.(`*[_type == "page" || _type == "caseStudy" || _type == "blogPost"]`, {}, {visibility: 'query', includeResult: false})?.subscribe?.(() => { load() })
     return () => { live = false; sub?.unsubscribe?.() }
   }, [client])
-  return groups
+  return [groups, setGroups] as const
 }
 
 /** What the tool calls a page: a case study or post by its title; a page by its address (About, Video), since its title is written for search and too long for a bar. */
@@ -56,9 +57,10 @@ export function pageName(d: {_type?: string; title?: string; slug?: any} | null 
   return words ? words[0].toUpperCase() + words.slice(1) : d?.title || 'Untitled'
 }
 
-export function PageList({openId, onOpen, onNew, width, title, onBack}: {openId: string | null; onOpen: (entry: PageEntry) => void; onNew: (type: NewType) => void; width?: number | string; title?: string; onBack?: () => void}) {
-  const g = usePageList()
+export function PageList({openId, onOpen, onNew, width, title, onBack, history, onOrder}: {openId: string | null; onOpen: (entry: PageEntry) => void; onNew: (type: NewType) => void; width?: number | string; title?: string; onBack?: () => void; history?: History; /** Work in a new order */ onOrder: (ids: string[], moved: string) => void}) {
+  const [g, setG] = usePageList()
+  const order = (ids: string[], moved: string) => { setG({...g, work: ids.map((id) => g.work.find((e) => e.id === id)!)}); onOrder(ids, moved) }
   const rows = (entries: PageEntry[]) => entries.map((e) => ({key: e.id, name: e.title, on: e.id === openId, onPress: () => onOpen(e), data: {'data-page-entry': e.id}}))
   const group = (title: string, type: NewType, label: string, entries: PageEntry[]) => ({title, add: {type, label, onPress: () => onNew(type)}, rows: rows(entries)})
-  return <DocList data-page-list="" width={width} title={title} onBack={onBack} groups={[{rows: rows(g.home)}, group('Work', 'caseStudy', 'New case study', g.work), group('Pages', 'page', 'New page', g.pages), group('Blog', 'blogPost', 'New post', g.blog)]} />
+  return <DocList data-page-list="" width={width} title={title} onBack={onBack} history={history} groups={[{rows: rows(g.home)}, {...group('Work', 'caseStudy', 'New case study', g.work), onOrder: order}, group('Pages', 'page', 'New page', g.pages), group('Blog', 'blogPost', 'New post', g.blog)]} />
 }

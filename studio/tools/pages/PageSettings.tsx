@@ -31,7 +31,7 @@ const hexOf = (s: string): string | null => { const v = s.trim(); return !v ? ''
 const sixOf = (s: string) => { const v = hexOf(s); return !v ? '#ffffff' : (v.length === 4 ? `#${[...v.slice(1)].map((c) => c + c).join('')}` : v).toLowerCase() }
 const SWATCH_CSS = '[data-field="color-pick"]::-webkit-color-swatch-wrapper{padding:0}[data-field="color-pick"]::-webkit-color-swatch{border:0;border-radius:0}[data-field="color-pick"]::-moz-color-swatch{border:0;border-radius:0}'
 
-export function PageSettings({doc, published = false, open, write, onClose, onEditForm, phone = false, bad = null}: {doc: any; /** it is on the site, so its address is one people have */ published?: boolean; open: boolean; write: (change: Change) => unknown; onClose: () => void; onEditForm?: () => void; phone?: boolean; bad?: Problem}) {
+export function PageSettings({doc, published = false, open, write, onClose, onEditForm, onCopy, onTakeOff, onDelete, phone = false, bad = null}: {doc: any; /** it is on the site, so its address is one people have */ published?: boolean; open: boolean; write: (change: Change) => unknown; onClose: () => void; onEditForm?: () => void; onCopy?: () => void; onTakeOff?: () => void; onDelete?: () => void; phone?: boolean; bad?: Problem}) {
   const slugNow: string = doc?.slug?.current ?? ''
   /* a post's is called something else: the site reads each by its own name (src/lib/meta.ts) */
   const DESC = doc?._type === 'blogPost' ? 'metaDescription' : 'seoDescription'
@@ -152,6 +152,11 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
         <RButton edge data-settings-close onClick={onClose}>Close</RButton>
         {onEditForm && <RButton data-settings-edit onClick={onEditForm}>Edit</RButton>}
       </div>
+      {(onCopy || onTakeOff || onDelete) && <div data-whole-page style={{display: 'flex', gap: 8, marginTop: 8}}>
+        {onCopy && <RButton edge data-page-copy onClick={onCopy}>Duplicate</RButton>}
+        {onTakeOff && <RButton data-page-off onClick={onTakeOff}>Unpublish</RButton>}
+        {onDelete && <RButton takesAway data-page-delete onClick={onDelete}>Delete</RButton>}
+      </div>}
     </div>
     {choosing && <Pictures phone={phone} onClose={() => setChoosing(false)} onPick={setPicture} />}
     </>

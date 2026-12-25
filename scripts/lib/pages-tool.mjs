@@ -35,10 +35,11 @@ const client = {
     if (/sanity\\.imageAsset" && count/.test(q)) return clone(await (await evaluate(parse(q), {dataset: [...(window.__assets ?? []), ...Object.values(docs())]})).get())
     /* Home: what it was drawn from, and the work its pieces show, are asked for for real too; and Blog's posts */
     if (/"projects": |"own": pageType|coalesce\\(thumbnailImage/.test(q)) return clone(await (await evaluate(parse(q), {dataset: Object.values(docs())})).get())
+    if (/references\\(\\$id\\)|_id in \\$all|\\]\\.slug\\.current$/.test(q)) return clone(await (await evaluate(parse(q), {dataset: Object.values(docs()), params})).get())
     if (/order\\(orderRank desc\\)/.test(q)) return Object.values(docs()).map((d) => d.orderRank).filter(Boolean).sort().pop() ?? null
     if (/"other": count/.test(q)) return {other: Object.values(docs()).filter((d) => d._type === params.type && d.slug?.current === params.slug && d._id !== params.id && d._id !== params.draft).length, live: docs()[params.id]?.slug?.current ?? null}
     if (/_id in \\[\\$d, \\$p\\]/.test(q)) return [docs()[params.d], docs()[params.p]].filter(Boolean).map(clone)
-    if (/_type == "page"/.test(q)) return Object.values(docs()).map((d) => ({_id: d._id, _type: d._type, title: d.title, slug: d.slug?.current, orderRank: d.orderRank, publishedAt: d.publishedAt, _createdAt: d._createdAt}))
+    if (/_type == "page"/.test(q)) return Object.values(docs()).filter((d) => d.pageType !== 'Grid Item').map((d) => ({_id: d._id, _type: d._type, title: d.title, slug: d.slug?.current, orderRank: d.orderRank, publishedAt: d.publishedAt, _createdAt: d._createdAt}))
     return []
   },
   listen: () => ({subscribe: (o) => { (window.__subs ||= new Set()).add(o); return {unsubscribe() { window.__subs.delete(o) }} }}),
@@ -49,6 +50,9 @@ const client = {
       createIfNotExists: (d) => { if (window.__fail) return t; ops.push(['create', d._id]); if (!docs()[d._id]) docs()[d._id] = clone(d); return t },
       patch: (id, fn) => { if (window.__fail) return t; const p = {set: (o) => { Object.assign(docs()[id], clone(o)); ops.push(['set', Object.keys(o)]); return p }, unset: (ks) => { ks.forEach((k) => delete docs()[id][k]); ops.push(['unset', ks]); return p }}; fn(p); return t },
       publish: () => t,
+      create: (d) => { if (window.__fail) return t; if (docs()[d._id]) throw new Error('exists'); ops.push(['new', d._id]); docs()[d._id] = clone(d); return t },
+      createOrReplace: (d) => { if (window.__fail) return t; ops.push(['put', d._id]); docs()[d._id] = clone(d); return t },
+      delete: (id) => { if (window.__fail) return t; ops.push(['delete', id]); delete docs()[id]; return t },
       commit: async () => { if (window.__fail) throw new Error('no connection'); (window.__tx ||= []).push(ops); return {} },
     }
     return t

@@ -37,6 +37,7 @@ import type {NewType, Problem} from './pages/newPage'
 import {BESIDE_W, GridButton, PhoneTools} from './pages/PhoneChrome'
 import {IconButton, RButton, R_CSS} from './button'
 import {FAINT} from './buttonStyle'
+import {copyPage, deletePage, heldBy, isFixed, orderWork, takeOff, type ListStep} from './pages/wholePage'
 import {ListOver} from './DocList'
 import {ToolBar} from './ToolBar'
 import {PageSettings} from './pages/PageSettings'
@@ -86,6 +87,9 @@ function useProblem(client: any, doc: any): Problem {
   return problem
 }
 
+/* kept while Studio is open, as a page's own steps are */
+const listSteps: {undo: ListStep[]; redo: ListStep[]} = {undo: [], redo: []}
+
 function PagesTool() {
   const router = useRouter()
   const state = (router.state ?? {}) as {docId?: string}
@@ -97,7 +101,17 @@ function PagesTool() {
   const born = useRef<string | null>(null)
   const {doc, hasDraft, published, write, undo, canUndo, redo, canRedo, error, idle} = usePageDoc(openId, unsaved)
   useOwnPress()
-  useUndoKeys(undo, redo)
+  /* the list has steps of its own (a page deleted, Work put in order): Undo is theirs while the list is what is on the screen */
+  const [, listMoved] = useState(0)
+  const listDo = (from: 'undo' | 'redo', to: 'undo' | 'redo') => {
+    const step = listSteps[from].pop()
+    if (!step) return
+    listMoved((n) => n + 1)
+    step[from]().then(() => { listSteps[to].push(step) }, () => { listSteps[from].push(step); say('Not done: no connection') }).finally(() => listMoved((n) => n + 1))
+  }
+  const listStep = (step: ListStep) => { listSteps.undo.push(step); listSteps.redo = []; listMoved((n) => n + 1) }
+  const listHistory = {canUndo: listSteps.undo.length > 0, undo: () => listDo('undo', 'redo'), canRedo: listSteps.redo.length > 0, redo: () => listDo('redo', 'undo')}
+  const listAny = listHistory.canUndo || listHistory.canRedo
   const [settings, setSettings] = useState(false)
   const [blocked, setBlocked] = useState(false) // Publish was pressed with something missing
   const problem = useProblem(client, doc)
@@ -110,6 +124,10 @@ function PagesTool() {
   const [view, setView] = useState<'phone' | 'computer'>('phone')
   const [zoomIn, setZoomIn] = useState(false)
   const [listOpen, setListOpen] = useState(false)
+  const onList = !openId || (listOpen && listAny)
+  const history = onList ? listHistory : {canUndo, undo, canRedo, redo}
+  useUndoKeys(history.undo, history.redo)
+  const order = (ids: string[], moved: string) => { orderWork(client, ids, moved).then(listStep, () => { say('The order was not saved. Try it again') }) }
   const closeList = useCallback(() => setListOpen(false), [])
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   /* a computer: the phone's page beside the computer's, and which of the two was pressed last */
@@ -276,18 +294,34 @@ function PagesTool() {
   const create = (type: NewType) => {
     void newPage(client, type).then((made) => { born.current = made._id; setUnsaved(made); setListOpen(false); router.navigate({docId: made._id}) })
   }
+  /* the page as a whole, from Page settings */
+  const stored = hasDraft || published
+  const whole = !doc || !stored || isFixed(doc, published) ? {} : {
+    onCopy: () => { void idle().then((ok) => (ok ? copyPage(client, doc) : Promise.reject())).then((id) => { born.current = id; router.navigate({docId: id}) }).catch(() => say('Not duplicated: no connection')) },
+    onTakeOff: published ? () => { void away('unpublished', (id) => takeOff(client, id)) } : undefined,
+    onDelete: () => { void away('deleted', async (id) => { const step = await deletePage(client, id); listStep(step); setListOpen(false); if (openNow.current === id) router.navigate({}) }) },
+  }
+  const away = async (done: string, go: (id: string) => Promise<unknown>) => {
+    const id = openId!
+    try {
+      if (!(await idle())) throw new Error('not saved')
+      const why = published ? await heldBy(client, id) : null
+      if (why) { say(`Not ${done}: ${why}`); return }
+      await go(id)
+    } catch { say(`Not ${done}: no connection`) }
+  }
   useEffect(() => { setZoom(false); setZoomIn(false); setFree(false); setTopPicked(false); setSettings(born.current === openId && !!openId); born.current = null; setBlocked(false); setListOpen(false); setPicks([]); setDeals([]); setCurDeal(0) }, [openId])
   const publishButton = doc ? <PublishButton id={openId!} doc={doc} problem={problem} hasDraft={hasDraft} idle={idle} onBlocked={() => { setBlocked(true); setSettings(true) }} /> : null
 
   const name = pageName(doc)
-  if (narrow && !openId) return <div data-pages-tool style={{isolation: 'isolate', height: '100%', background: COLOR.white}}><PageList title="Pages" openId={null} onOpen={open} onNew={create} width="100%" /></div>
+  if (narrow && !openId) return <div data-pages-tool style={{isolation: 'isolate', height: '100%', background: COLOR.white}}><PageList onOrder={order} title="Pages" history={listAny ? listHistory : undefined} openId={null} onOpen={open} onNew={create} width="100%" /></div>
   const line = error ? <div data-not-saved role="alert" style={{flex: 'none', padding: '6px 16px', background: ALERT, color: '#fff', font: '700 14px/20px "Inter Tight", sans-serif'}}>{error}</div> : null
   if (narrow) {
     const picked = isPost ? post.picked > 0 : live.length > 0 || topPicked
     return (
       <div data-pages-tool data-phone-shell style={{isolation: 'isolate', display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.white, position: 'relative'}}>
         <style>{R_CSS}</style>
-        <ToolBar data-phone-top="" back={{label: 'Pages', onPress: () => setListOpen((o) => !o)}} name={name} onName={() => setSettings(true)} nameData={{'data-phone-title': ''}} history={{canUndo, undo, canRedo, redo}}
+        <ToolBar data-phone-top="" back={{label: 'Pages', onPress: () => setListOpen((o) => !o)}} name={name} onName={() => setSettings(true)} nameData={{'data-phone-title': ''}} history={history}
           actions={<>
             <IconButton icon={view === 'phone' ? 'computer' : 'phone'} label={view === 'phone' ? 'Computer' : 'Phone'} onPress={() => { setView(view === 'phone' ? 'computer' : 'phone'); setZoomIn(false) }} data-view={view === 'phone' ? 'computer' : 'phone'} />
             {publishButton}
@@ -297,7 +331,7 @@ function PagesTool() {
           {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={false} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} onLaid={() => setView('computer')} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onTitle={() => setSettings(true)} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
           {doc && !isPost && <PageCanvas top={top} color={color} free={free} key={`canvas-${doc._id.replace(/^drafts\./, '')}`} sections={sections} grid={grid} gridOn={gridOn && !home} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}
           {doc && view === 'computer' && <div style={{position: 'absolute', right: 8, bottom: isPost ? 72 : 8, zIndex: 50}}><IconButton icon={zoomIn ? 'zoomOut' : 'zoomIn'} label={zoomIn ? 'Zoom out' : 'Zoom in'} onPress={() => setZoomIn(!zoomIn)} data-zoom-in="" /></div>}
-          {doc && <PageSettings key={`settings-${doc._id.replace(/^drafts\./, '')}`} phone doc={doc} published={published} bad={bad} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={() => (router as any).navigateIntent('edit', {id: openId, type: doc._type})} />}
+          {doc && <PageSettings {...whole} key={`settings-${doc._id.replace(/^drafts\./, '')}`} phone doc={doc} published={published} bad={bad} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={() => (router as any).navigateIntent('edit', {id: openId, type: doc._type})} />}
         </div>
         {doc && !isPost && !home && view === 'computer' && (sections.length > 0 || !!doc.layoutSpec) && <DealsStrip bar readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
         <PhoneTools picked={picked} slotRef={setSlot}>
@@ -311,7 +345,7 @@ function PagesTool() {
         </PhoneTools>
         {listOpen && (
           <div data-phone-list style={{position: 'absolute', inset: 0, zIndex: 100, display: 'flex'}}>
-            <PageList title="Pages" onBack={closeList} openId={openId} onOpen={(e) => { closeList(); open(e) }} onNew={create} width="100%" />
+            <PageList onOrder={order} title="Pages" history={listAny ? listHistory : undefined} onBack={closeList} openId={openId} onOpen={(e) => { closeList(); open(e) }} onNew={create} width="100%" />
           </div>
         )}
       </div>
@@ -329,14 +363,14 @@ function PagesTool() {
       ? <PostCanvas {...both} onTitle={() => setSettings(true)} key={`${on}-${id}`} doc={doc} write={write} free={free} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} strip={phone ? null : strip} beside={side} ctlRef={phone ? phoneCtl : postCtl} onState={phone ? setPhonePost : setPost} onEdit={editPost} />
       : <PageCanvas {...both} top={top} color={color} free={free} key={`${on}-${id}`} sections={sections} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} beside={side} api={api} layout={layout} picks={picks} onPicks={setPicks} />
   }
-  if (!openId) return <div data-pages-tool style={{isolation: 'isolate', display: 'flex', height: '100%', background: COLOR.white}}><PageList title="Pages" openId={null} onOpen={open} onNew={create} /></div>
+  if (!openId) return <div data-pages-tool style={{isolation: 'isolate', display: 'flex', height: '100%', background: COLOR.white}}><PageList onOrder={order} title="Pages" history={listAny ? listHistory : undefined} openId={null} onOpen={open} onNew={create} /></div>
   const thumbs = !isPost && !home && doc && (sections.length > 0 || !!doc.layoutSpec) ? <DealsStrip readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} /> : null
   return (
     <div data-pages-tool style={{isolation: 'isolate', display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.white}}>
       <style>{R_CSS}</style>
       <Bar title={name} onPages={() => setListOpen(!listOpen)} listOpen={listOpen} onTitle={() => setSettings(true)} onShuffle={home ? undefined : () => (isPost ? postCtl.current?.shuffle() : shuffle())}
         deals={isPost ? <div ref={setStrip} style={{display: 'flex', flex: '0 1 auto', minWidth: 0}} /> : thumbs}
-        grid={grid} onGrid={home ? undefined : pickGrid} gridOn={gridOn} free={free} setFree={setFree} beside={beside} setBeside={(b) => { setBeside(b); setHand('computer') }} canUndo={canUndo} undo={undo} canRedo={canRedo} redo={redo} publish={publishButton} />
+        grid={grid} onGrid={home ? undefined : pickGrid} gridOn={gridOn} free={free} setFree={setFree} beside={beside} setBeside={(b) => { setBeside(b); setHand('computer') }} {...history} publish={publishButton} />
       {line}
       <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0, display: 'flex', overflow: 'hidden'}}>
         <div data-computer-page onPointerDownCapture={() => { setHand('computer'); setSettings(false) }} /* the settings lie over the page: a press on it puts them away */ style={{position: 'relative', flex: '1 1 0', minWidth: 0}}>
@@ -349,10 +383,10 @@ function PagesTool() {
             <PhoneTools picked={hand === 'phone' && (isPost ? phonePost.picked > 0 : live.length > 0 || topPicked)} slotRef={setSlot}>{null}</PhoneTools>
           </div>
         )}
-        {doc && <PageSettings key={`settings-${id}`} doc={doc} published={published} bad={bad} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={() => toForm()} />}
+        {doc && <PageSettings {...whole} key={`settings-${id}`} doc={doc} published={published} bad={bad} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={() => toForm()} />}
         {listOpen && (
           <ListOver onClose={closeList}>
-            <PageList openId={openId} onOpen={(e) => { closeList(); open(e) }} onNew={create} />
+            <PageList onOrder={order} openId={openId} onOpen={(e) => { closeList(); open(e) }} onNew={create} />
           </ListOver>
         )}
       </div>

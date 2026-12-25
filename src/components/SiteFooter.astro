@@ -54,19 +54,13 @@ interface Props {
   logo?: any;
   socialLinks?: any[];
   contactUrl: string;
+  /** The Site column, from Site Settings (src/lib/siteLinks.ts). */
+  links: {label: string; href: string}[];
+  /** The words on the contact button. */
+  button: string;
 }
 
-const { siteName, legalName, footerText, logo, socialLinks, contactUrl, copier = false } = Astro.props;
-
-const SECTIONS = [
-  { label: 'Portfolio', href: '/portfolio' },
-  { label: 'Merch', href: '/merchfolio' },
-  { label: 'Collage', href: '/collage' },
-  { label: 'Video', href: '/video' },
-  { label: 'Blog', href: '/blog' },
-  { label: 'About', href: '/about' },
-  { label: 'Contact', href: contactUrl },
-];
+const { siteName, legalName, footerText, logo, socialLinks, contactUrl, links, button, copier = false } = Astro.props;
 
 /*
   Projects grouped by category. The grouping itself lives in lib/siteIndex.ts
@@ -160,14 +154,14 @@ const idFor = (name: string) => 'site-index-' + categorySlug(name).replace(/[^a-
     tabbing the footer in an order that does not match the screen.
   */}
   <div class="wrap site-footer__tray">
-    <a class="button site-footer__cta" href={contactUrl}>Get in Touch</a>
+    <a class="button site-footer__cta" href={contactUrl}>{button}</a>
   </div>
 
   <nav class="wrap site-index" aria-label="Site index">
     <div class="site-index__group">
       <p class="site-index__heading" id="site-index-sections">Site</p>
       <ul class="site-index__list" aria-labelledby="site-index-sections">
-        {SECTIONS.map((s) => (
+        {links.map((s) => (
           <li><a href={s.href}>{s.label}</a></li>
         ))}
       </ul>

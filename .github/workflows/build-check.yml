@@ -163,6 +163,7 @@ jobs:
       # the category page builds, so a rename cannot quietly 404 links that a
       # search engine has already indexed.
       - run: node scripts/test-site-index.mjs
+      - run: node scripts/test-site-links.mjs
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 

@@ -1,4 +1,5 @@
 ---
+import { footerButton, headerButton, isHere, linksOf } from '../lib/siteLinks';
 import '@fontsource-variable/inter-tight';
 import '@fontsource/gothic-a1/400.css';
 import '@fontsource/gothic-a1/500.css';
@@ -170,20 +171,6 @@ const twitterAccount = twitterHandle(settings?.socialLinks);
 // duplicated copy. Webflow's staging is noindexed for the same reason.
 const IS_PREVIEW = import.meta.env.PUBLIC_IS_PREVIEW === 'true';
 
-// The real site's nav: only 4 links are shown, not every page in the
-// project (Merch/Collage/Blog still exist, just aren't nav-linked).
-const navLinks = [
-  // The portfolio opens on Lands, its All view (Chris: "Make OLD version of
-  // All now Brand Identity, Lands will be All").
-  {
-    label: 'Portfolio',
-    href: '/portfolio?view=all',
-    // Every view of the portfolio is the Portfolio page, for the marker.
-    also: ['/portfolio', '/portfolio/up-close'],
-  },
-  { label: 'About', href: '/about', also: [] as string[] },
-  { label: 'Video', href: '/video', also: [] as string[] },
-];
 /*
   Every "Contact" / "Get in Touch" button on the site, in one place.
 
@@ -198,6 +185,8 @@ const navLinks = [
   at Tally or anywhere else stays a Studio edit rather than a code change.
 */
 const CONTACT_URL = settings?.contactUrl || '/contact';
+// The header's links: Site Settings' own, in its order (src/lib/siteLinks.ts).
+const navLinks = linksOf(settings, 'headerLinks', CONTACT_URL);
 
 /*
   THE SWIPEABLE DECK, in order. See components/PageDeck.astro.
@@ -215,8 +204,8 @@ const CONTACT_URL = settings?.contactUrl || '/contact';
 */
 const PAGE_DECK = [
   {label: 'Home', href: '/'},
-  ...navLinks,
-  ...(CONTACT_URL.startsWith('/') ? [{label: 'Contact', href: CONTACT_URL}] : []),
+  ...navLinks.filter((l) => l.href.startsWith('/')),
+  ...(CONTACT_URL.startsWith('/') && !navLinks.some((l) => l.href === CONTACT_URL) ? [{label: 'Contact', href: CONTACT_URL}] : []),
 ];
 
 /*
@@ -237,13 +226,6 @@ const PAGE_DECK = [
 */
 const DECK_ON = true;
 const herePath = Astro.url.pathname;
-
-/*
-  Trailing slashes differ between the built file and the served URL, so both
-  ends are normalised before comparing. Getting this wrong marks no page as
-  current, everywhere, and looks exactly like the feature not being built.
-*/
-const norm = (p: string) => (p === '/' ? '/' : p.replace(/\/+$/, ''));
 
 /*
   Structured data. The live Webflow site emits a JSON-LD block and this one
@@ -465,7 +447,7 @@ const COPIER = true;
         */}
         <div class="site-nav__links" id="site-nav-links">
           {navLinks.map((link) => {
-            const current = [link.href, ...link.also].some((h) => norm(h) === norm(herePath));
+            const current = isHere(link.href, herePath);
             return (
               <a href={link.href} aria-current={current ? 'page' : undefined}>
                 {link.label}
@@ -473,7 +455,7 @@ const COPIER = true;
               </a>
             );
           })}
-          <a class="site-nav__contact" href={CONTACT_URL}>Contact</a>
+          <a class="site-nav__contact" href={CONTACT_URL}>{headerButton(settings)}</a>
         </div>
       </nav>
     </header>
@@ -495,6 +477,8 @@ const COPIER = true;
       logo={settings?.logo}
       socialLinks={settings?.socialLinks}
       contactUrl={CONTACT_URL}
+      links={linksOf(settings, 'footerLinks', CONTACT_URL)}
+      button={footerButton(settings)}
       copier={COPIER}
     />
     )}

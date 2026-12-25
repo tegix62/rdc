@@ -1,3 +1,4 @@
+import {buttonProblem} from '../../src/lib/button'
 import {defineField, defineType} from 'sanity'
 import {CaseStudyRowInput, WorkGridInput} from '../components/CaseStudyRowInput'
 import {imageSpec} from './imageFields'
@@ -9,6 +10,23 @@ import {VideoUpload} from '../components/VideoUpload'
   says which surface it affects - "Homepage Closer - Prefix" meant nothing
   without already knowing what the closer was.
 */
+const siteLinks = (name: string, title: string, group: string) =>
+  defineField({
+    name,
+    title,
+    type: 'array',
+    group,
+    of: [{
+      type: 'object',
+      name: 'siteLink',
+      fields: [
+        {name: 'label', title: 'Words', type: 'string'},
+        {name: 'link', title: 'Link: a page here starts with /, or paste a full address', type: 'string', validation: (Rule: any) => Rule.custom((v: unknown) => buttonProblem(v) ?? true)},
+      ],
+      preview: {select: {title: 'label', subtitle: 'link'}},
+    }],
+  })
+
 export default defineType({
   name: 'siteSettings',
   title: 'Site Settings',
@@ -514,6 +532,12 @@ export default defineType({
         'trailing colon on the heading is dropped so it does not dangle.',
     }),
 
+    // --- The links in the header and the footer (src/lib/siteLinks.ts: today's until a list is changed) ---
+    siteLinks('headerLinks', 'Header links', 'brand'),
+    defineField({name: 'headerButton', title: 'Header button', type: 'string', group: 'brand', description: 'Goes to the contact page. Empty: "Contact".'}),
+    siteLinks('footerLinks', 'Footer links', 'footer'),
+    defineField({name: 'footerButton', title: 'Footer button', type: 'string', group: 'footer', description: 'Goes to the contact page. Empty: "Get in Touch".'}),
+
     // --- Footer ------------------------------------------------------------
     defineField({
       name: 'footerText',
@@ -581,13 +605,6 @@ export default defineType({
       ],
     }),
   ],
-  /*
-    `navLinks` used to sit here: an array of label + url that nothing has ever
-    read. The nav is a hardcoded list in src/layouts/Layout.astro, so editing
-    this changed nothing - a control that looks like it works and does not,
-    which is worse than its absence. Removed. If the nav should become editable
-    that is a real change in Layout.astro, not a field sitting here in hope.
-  */
   preview: {
     prepare() {
       return {title: 'Site Settings'}

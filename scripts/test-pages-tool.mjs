@@ -1245,7 +1245,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('a case study gets its main image on its page and its category in Page settings', d.mainImage?.asset?._ref === 'image-m1-800x600-jpg' && d.category === 'Merch & Apparel')
   const listed = page.locator('[data-listed-picture="thumbnail"]')
   check('until it has one of its own, its portfolio picture is its main image', /m1-800x600/.test(await listed.locator('img').getAttribute('src')))
-  await page.evaluate(() => window.__assets.push({_id: 'image-tile-800x600-jpg', originalFilename: 'tile.jpg'})); await listed.click(); await settle(200); await page.locator('[data-picture="image-tile-800x600-jpg"]').click(); await settle(150)
+  await page.evaluate(() => window.__assets.push({_id: 'image-tile-800x600-jpg', _type: 'sanity.imageAsset', originalFilename: 'tile.jpg'})); await listed.click(); await settle(200); await page.locator('[data-picture="image-tile-800x600-jpg"]').click(); await settle(150)
   await page.locator('[data-field="tileTreatment"] [data-choice="mark"]').click(); await settle(100)
   const own = await page.evaluate(() => window.__docs['drafts.st'])
   check('one chosen for the portfolio leaves the main image alone', own.thumbnail?.asset?._ref === 'image-tile-800x600-jpg' && own.mainImage.asset._ref === 'image-m1-800x600-jpg' && /tile-800x600/.test(await listed.locator('img').getAttribute('src')))
@@ -2023,7 +2023,7 @@ for (const size of SIZES) {
   await t.openPage('pg'); await openSettings()
   check(`${name}: a page has no Client, Color or Password`, (await f('client').count()) + (await f('color').count()) + (await f('color-pick').count()) + (await f('password').count()) === 0)
   await t.openPage('cl'); await openSettings()
-  check(`${name}: a case study has them after Category`, (await p.locator('[data-page-settings] [data-field]').evaluateAll((es) => es.map((e) => e.dataset.field).join())) === 'title,address,description,category,client,color-pick,color,password')
+  check(`${name}: a case study has them after Category, and how it sits in the portfolio before it`, (await p.locator('[data-page-settings] [data-field]').evaluateAll((es) => es.map((e) => e.dataset.field).join())) === 'title,address,description,tileTreatment,category,client,color-pick,color,password')
   if (!(await f('client').count())) { await t.ctx.close(); continue }
   const swatch = await f('color-pick').boundingBox()
   check(`${name}: the swatch is a 40px square`, swatch.width === 40 && swatch.height === 40 && (await f('color-pick').getAttribute('type')) === 'color' && (await f('password').getAttribute('type')) !== 'password', JSON.stringify(swatch))

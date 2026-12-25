@@ -52,9 +52,11 @@ site gets a better version of a thing while the others keep the old one.
 | The top bar, with Undo and Redo | `studio/tools/ToolBar.tsx` |
 | The list of pages or rooms; rows put in order by dragging | `studio/tools/DocList.tsx` (`onOrder`) |
 | A page or piece as a whole: copy, unpublish, delete, its place | `studio/tools/pages/wholePage.ts` |
-| Publish one document | `studio/tools/pages/PublishButton.tsx` |
+| Publish, for one document or a tab's two | `studio/tools/PublishButton.tsx` |
 | Undo and Redo; a list's own steps | `studio/tools/undo.ts` |
 | Title and the address that follows it | `useTitleAddress` in `studio/tools/pages/PageSettings.tsx` |
+| Things put in order by dragging, down or side by side | `studio/tools/useDrag.ts` |
+| Words of the site typed where they stand, outside a page (the Site tab) | `studio/tools/site/Words.tsx` (over `pages/TypeWords.tsx`) |
 | Typing on the page; Bold, Italic, Link | `TypeWords`, `WordTools` in `studio/tools/pages/TypeWords.tsx` |
 | A picked piece's buttons: on it, or at the bottom of a phone | `OnPiece`, `PhoneTools` in `studio/tools/pages/PhoneChrome.tsx` |
 | Choosing or uploading a picture; its alt text | `Pictures`, `AltText` in `studio/tools/pages/Pictures.tsx` |
@@ -74,7 +76,7 @@ Improve the part; never make a second version beside it. If a place cannot use i
 | The panel of settings | `pages/PageSettings.tsx` | `rooms/Drawer` |
 | Dragging | `pages/feel.ts` | `rooms/Preview.tsx` |
 
-Not on the shared parts at all (Sanity's own look): Structure, Fonts. The four tabs plan
+Not on the shared parts at all (Sanity's own look): the plain form. The four tabs plan
 (`docs/superpowers/specs/2026-12-25-studio-four-tabs-design.md`) replaces them.
 
 ## Before calling a UI change done

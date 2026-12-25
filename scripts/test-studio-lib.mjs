@@ -38,20 +38,21 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     {name: 'rooms', title: 'Rooms'},
     {name: 'pieces', title: 'Pieces'},
     {name: 'pages', title: 'Pages'},
+    {name: 'site', title: 'Site'},
   ]
   const before = JSON.stringify(input)
   const out = arrangeTools(input)
   const names = out.map((t) => t.name)
 
-  check('TOOL_ORDER is the agreed order, Pages first', same(TOOL_ORDER, ['pages', 'pieces', 'rooms', 'structure']))
-  check('vision, fonts and layouts are dropped', !names.includes('vision') && !names.includes('fonts') && !names.includes('layouts'), names.join(', '))
-  check('known tools in TOOL_ORDER, unknown ones after', same(names, ['pages', 'pieces', 'rooms', 'structure', 'mystery']), names.join(', '))
+  check('TOOL_ORDER is the four tabs, Pages first', same(TOOL_ORDER, ['pages', 'pieces', 'rooms', 'site']))
+  check('vision, fonts and layouts are dropped, and Structure is reached by Edit, not from the bar', !['vision', 'fonts', 'layouts', 'structure'].some((n) => names.includes(n)), names.join(', '))
+  check('known tools in TOOL_ORDER, unknown ones after', same(names, ['pages', 'pieces', 'rooms', 'site', 'mystery']), names.join(', '))
   check('input is not mutated', JSON.stringify(input) === before)
   /* Studio opens on the first tool of its config, not of the bar */
   const {readFileSync} = await import('node:fs')
   const config = readFileSync(path.join(root, 'studio/sanity.config.ts'), 'utf8')
   check('Click to edit is gone (Pages types on the page itself)', !/presentationTool/.test(config))
-  check('Studio opens on Pages: it is first in the config', /tools: \(prev\) => \[pagesTool, piecesTool, roomsTool, \.\.\.prev\]/.test(config))
+  check('Studio opens on Pages: it is first in the config', /tools: \(prev\) => \[pagesTool, piecesTool, roomsTool, siteTool, \.\.\.prev\]/.test(config))
 }
 
 // --- blockMenu ---------------------------------------------------------------
@@ -218,8 +219,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   await build({
     entryPoints: [path.join(root, 'studio/structure.ts')], outfile: out, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
     plugins: [{name: 'panes', setup(b) {
-      b.onResolve({filter: /(\/FontsTool|^@sanity\/orderable-document-list|^rxjs)$/}, (a) => ({path: a.path, namespace: 'pane'}))
-      b.onLoad({filter: /.*/, namespace: 'pane'}, () => ({contents: 'export const FontsPane = () => null; export const orderableDocumentListDeskItem = () => null; export const map = () => null', loader: 'js'}))
+      b.onResolve({filter: /(^@sanity\/orderable-document-list|^rxjs)$/}, (a) => ({path: a.path, namespace: 'pane'}))
+      b.onLoad({filter: /.*/, namespace: 'pane'}, () => ({contents: 'export const orderableDocumentListDeskItem = () => null; export const map = () => null', loader: 'js'}))
     }}],
   })
   const {defaultDocumentNode} = await import(out)

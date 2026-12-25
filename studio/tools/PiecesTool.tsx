@@ -18,7 +18,8 @@ import {ToolBar} from './ToolBar'
 import {useListSteps, useUndoKeys, type ListStep, type ListSteps} from './undo'
 import {cdnSrc} from './pages/PageCanvas'
 import {Pictures} from './pages/Pictures'
-import {PublishButton, useProblem} from './pages/PublishButton'
+import {PublishButton, useProblem} from './PublishButton'
+import {publishProblem} from './pages/newPage'
 import {say, saveNow, withWaiting} from './pages/saving'
 import {useOwnPress} from './pages/useOwnPress'
 import {contentOf, usePageDoc, type Change} from './pages/usePageDoc'
@@ -279,7 +280,7 @@ function PiecesTool() {
     setPublishing(false)
   }
   const publishButton = view !== 'alt' && openId && doc
-    ? <PublishButton key={openId} id={openId} doc={doc} problem={problem} hasDraft={hasDraft} idle={idle} onBlocked={() => setBlocked(true)} />
+    ? <PublishButton key={openId} id={openId} type={doc._type} check={() => publishProblem(client, doc)} problem={problem} hasDraft={hasDraft} idle={idle} onBlocked={() => setBlocked(true)} />
     : <RButton variant="primary" data-publish disabled={!toPublish.length || publishing} busy={publishing} onClick={() => { void publishMany() }}>{toPublish.length ? `Publish ${toPublish.length}` : 'Publish'}</RButton>
 
   const choices = (

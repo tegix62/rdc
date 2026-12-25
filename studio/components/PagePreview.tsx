@@ -1,14 +1,8 @@
 /*
   WHERE A DOCUMENT LIVES ON THE PREVIEW SITE.
 
-  This file used to hold a Preview view docked beside every form. It went in
-  Studio stage 1 (DEAD.md): "Click to edit" shows the same preview site and
-  lets you click into it, and the docked copy only ever showed the page as of
-  the last rebuild. What stays is the address logic, used by the blog's
-  "Open preview" button and the "Open the live page" action.
-
-  The preview site is the deployment with drafts and visual editing on. It is
-  statically built, so it shows a draft only after it rebuilds.
+  The address logic: Page settings' line under Address, the blog form's "Open preview" and "Open the live page".
+  The preview site shows drafts. It is statically built, so it shows one only after it rebuilds.
 */
 export const PREVIEW_URL =
   (import.meta as any).env?.SANITY_STUDIO_PREVIEW_URL ||

@@ -2,7 +2,6 @@ import {buttonProblem} from '../../src/lib/button'
 import {defineField, defineType} from 'sanity'
 import {CaseStudyRowInput, WorkGridInput} from '../components/CaseStudyRowInput'
 import {imageSpec} from './imageFields'
-import {VideoUpload} from '../components/VideoUpload'
 
 /*
   21 fields in one flat scroll, covering three unrelated jobs: the brand marks,
@@ -177,23 +176,6 @@ export default defineType({
       description: 'E.g. "Designer" or "Founder & Designer". Skip it if it feels odd.',
     }),
     defineField({
-      name: 'email',
-      title: 'Public email (optional)',
-      type: 'string',
-      group: 'seo',
-      description:
-        'Only fill this in if you are happy for it to be machine-readable in ' +
-        'the page source. Every button on the site points at the contact form ' +
-        'instead, so this changes nothing a visitor sees - and scrapers do ' +
-        'read it. Left empty, no email is published anywhere.',
-      validation: (Rule: any) =>
-        Rule.custom((value: string | undefined) =>
-          !value || /^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(value.trim())
-            ? true
-            : 'That does not look like an email address.',
-        ),
-    }),
-    defineField({
       name: 'locality',
       title: 'City or region you work from',
       type: 'string',
@@ -216,27 +198,6 @@ export default defineType({
     }),
 
     // --- Homepage ----------------------------------------------------------
-    defineField({
-      name: 'heroVideo',
-      title: 'Hero video - replaces the background image when set',
-      type: 'file',
-      group: 'homepage',
-      options: {accept: 'video/webm,video/mp4'},
-      description:
-        'A looping background video behind the RUMEAU DESIGN COMPANY type. ' +
-        'WebM is preferred (smaller files, better quality). Autoplays muted ' +
-        'and loops. The image below becomes the poster frame shown while the ' +
-        'video loads. Clear this to fall back to the image.',
-    }),
-    imageSpec({
-      name: 'heroBackground',
-      title: 'Hero background / video poster - behind the big type',
-      group: 'homepage',
-      description:
-        'Full-bleed, with a navy wash over it. When a hero video is set, this ' +
-        'is the poster frame shown while the video loads. Without a video, this ' +
-        'is the background itself.',
-    }),
     /*
       The homepage work grid.
 
@@ -310,126 +271,12 @@ export default defineType({
         'Left empty, your municipal selfie is used.',
     }),
     defineField({
-      name: 'featuredWorkHeading',
-      title: 'Work grid - small label above it',
-      type: 'string',
-      group: 'homepage',
-      description: 'Defaults to "Selected work".',
-    }),
-    defineField({
       name: 'bioText',
       title: 'Bio - the big navy sentence mid-page',
       description: 'Home is changed in Pages now. This is what Home is drawn from until its first change there is published.',
       type: 'text',
       rows: 3,
       group: 'homepage',
-    }),
-    /*
-      The process video beside the bio.
-
-      The homepage shipped with a grey placeholder box here - "Process video
-      coming soon" - and it stayed live for months, because the clip Chris
-      meant for it lives on R2 and the only video field on this document
-      (heroVideo, above) is a Sanity file upload: an R2 link cannot go in it,
-      and a file that size stalls. Same shape as a case study's heroVideoSrc,
-      which is how the Hug a Mug hero already plays this very clip.
-
-      With no video set, the bio runs the full width and no box is drawn.
-    */
-    defineField({
-      name: 'processVideoSrc',
-      title: 'Process video beside the bio (R2)',
-      type: 'url',
-      group: 'homepage',
-      components: {input: VideoUpload},
-      description:
-        'Drop a video or paste its R2 URL - the same link the Hug a Mug hero ' +
-        'uses works here. Left empty, the bio runs the full width and nothing ' +
-        'is drawn beside it.',
-    }),
-    imageSpec({
-      name: 'processVideoPoster',
-      title: 'Process video - poster frame',
-      group: 'homepage',
-      description:
-        'The still shown while the clip loads, and instead of it for visitors ' +
-        'who have turned motion off.',
-    }),
-    defineField({
-      name: 'processVideoPlayback',
-      title: 'Process video - playback',
-      type: 'string',
-      group: 'homepage',
-      options: {
-        list: [
-          {title: 'Autoplay, silent, looping (default)', value: 'autoplay'},
-          {title: 'Click to play, with controls', value: 'click'},
-        ],
-        layout: 'radio',
-      },
-      initialValue: 'autoplay',
-    }),
-    defineField({
-      name: 'clientLogos',
-      title: 'Client logo strip - the navy band',
-      type: 'array',
-      group: 'homepage',
-      description: 'Logos shown in the dark navy strip on the homepage.',
-      of: [
-        {
-          type: 'object',
-          fields: [
-            imageSpec({name: 'logo'}),
-            /*
-              A warning, not a requirement. Three of the five logos currently
-              have no alt, and because the logo is the link's only content that
-              makes them links a screen reader announces as "link" and nothing
-              else. Requiring it would block saving a half-finished entry;
-              warning puts it in front of you at the moment it matters.
-            */
-            {
-              name: 'alt',
-              title: "Client name - this is the link's only label",
-              type: 'string',
-              description:
-                'Required in practice: the logo image is all this link ' +
-                'contains, so without this a screen reader announces it as ' +
-                '"link" with no indication of whose logo it is.',
-              validation: (Rule: any) =>
-                Rule.warning('Without this the logo is a link with no accessible name.'),
-            },
-            /*
-              Relative paths allowed, and that is the point of the override.
-
-              Sanity's url type rejects anything without a scheme, so
-              "/work/dumpstat" failed validation - and a failing field disables
-              the Publish button for the WHOLE document, whatever else you were
-              trying to change. Chris hit exactly that: he could not publish the
-              Meta Pixel ID until he emptied these, so a wrong rule here cost
-              real content elsewhere.
-
-              And the content was right. Half of these logos point at that
-              client's own case study rather than at their website, which is a
-              better link - it keeps the visitor on the site and shows the work.
-              The field was typed as if only external URLs were ever intended.
-
-              http and https only for the absolute case: a javascript: or data:
-              URL here would be an injection straight into an href.
-            */
-            {
-              name: 'href',
-              title: 'Link (optional) - their site, or /work/their-project',
-              type: 'url',
-              description:
-                'Either a full https:// address or an internal path starting ' +
-                'with / , e.g. /work/dumpstat to link the logo to that project.',
-              validation: (Rule: any) =>
-                Rule.uri({allowRelative: true, scheme: ['http', 'https']}),
-            },
-          ],
-          preview: {select: {title: 'alt', media: 'logo'}},
-        },
-      ],
     }),
     defineField({
       name: 'proofStats',
@@ -468,47 +315,12 @@ export default defineType({
         },
       ],
     }),
-    defineField({
-      name: 'checklist',
-      title: 'Checkmark list - the three ticks under the cards',
-      type: 'array',
-      group: 'homepage',
-      of: [{type: 'string'}],
-    }),
     imageSpec({
       name: 'proofBandBackground',
       title: 'Texture behind the cards',
       group: 'homepage',
       options: {hotspot: false},
-      description: 'Faint tiled sketch texture behind the cards and checklist.',
-    }),
-    /*
-      Three fields that are one sentence. Named for their position in it, with
-      the example spelled out, because "Prefix" and "Suffix" on their own give
-      no clue what sentence they belong to.
-    */
-    defineField({
-      name: 'closerPrefix',
-      title: 'Closing line - part 1, before the bold bit',
-      type: 'text',
-      rows: 2,
-      group: 'homepage',
-      description: 'e.g. "Hand-drawn brand identity and merch design, "',
-    }),
-    defineField({
-      name: 'closerBold',
-      title: 'Closing line - part 2, the bold bit',
-      type: 'string',
-      group: 'homepage',
-      description: 'e.g. "rooted in heritage craft"',
-    }),
-    defineField({
-      name: 'closerSuffix',
-      title: 'Closing line - part 3, after the bold bit',
-      type: 'text',
-      rows: 2,
-      group: 'homepage',
-      description: 'e.g. " and built to perform on fabric."',
+      description: 'Faint tiled sketch texture behind the cards.',
     }),
     defineField({
       name: 'finalCtaHeading',

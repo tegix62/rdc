@@ -72,6 +72,12 @@ jobs:
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
         run: node scripts/test-pieces-tool.mjs
+      # The Site tool the same way: header, footer, contact, sharing, results and fonts.
+      - name: Site tool works
+        working-directory: ${{ github.workspace }}
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+        run: node scripts/test-site-tool.mjs
       - run: npx sanity deploy --yes
         env:
           # NOT SANITY_API_TOKEN, which every other workflow here uses. That

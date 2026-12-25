@@ -1,8 +1,9 @@
 /*
   The Pages tool built for a browser with a stand-in for Sanity: an in-memory dataset (window.__docs) that keeps every
   transaction (window.__tx), refuses saves while window.__fail is set, and passes on changes made elsewhere (window.__subs).
-  Used by test-pages-tool.mjs and stress-pages.mjs, and with the Pieces tool (`entry`) by test-pieces-tool.mjs.
-  window.__groq runs every query for real; window.__stamp dates what is made, as Sanity does. Returns the script.
+  Used by test-pages-tool.mjs and stress-pages.mjs; with another tool (`entry`: its file and the name it exports) by
+  test-pieces-tool.mjs and test-site-tool.mjs. window.__groq runs every query for real, over the documents and the assets;
+  window.__stamp dates what is made, as Sanity does. Returns the script.
 */
 import path from 'node:path'
 import {mkdir, readFile} from 'node:fs/promises'
@@ -15,6 +16,8 @@ await mkdir(outdir, {recursive: true})
 const stub = {
   name: 'sanity-stub',
   setup(b) {
+    b.onResolve({filter: /\.css\?raw$/}, (a) => ({path: path.resolve(a.resolveDir, a.path.replace(/\?raw$/, '')), namespace: 'css-raw'}))
+    b.onLoad({filter: /.*/, namespace: 'css-raw'}, async (a) => ({contents: `export default ${JSON.stringify(await readFile(a.path, 'utf8'))}`, loader: 'js'}))
     b.onResolve({filter: /^sanity$/}, () => ({path: 'sanity', namespace: 'stub'}))
     b.onResolve({filter: /^sanity\/structure$/}, () => ({path: 'structure', namespace: 'stub'}))
     b.onResolve({filter: /^sanity\/router$/}, () => ({path: 'router', namespace: 'stub'}))
@@ -30,7 +33,7 @@ import {parse, evaluate} from '${root}/studio/node_modules/groq-js/dist/index.js
 const docs = () => (window.__docs ||= {})
 const clone = (o) => JSON.parse(JSON.stringify(o))
 const client = {
-  config: () => ({projectId: 'p', dataset: 'd'}),
+  config: () => window.__config ?? {projectId: 'p', dataset: 'd'},
   fetch: async (q, params) => {
     if (window.__groq) { if (window.__offline) throw new Error('no connection'); return clone(await (await evaluate(parse(q), {dataset: [...(window.__assets ?? []), ...Object.values(docs())], params})).get()) }
     /* the pictures query is run for real, so a Sketch's picture is left out by the query itself */
@@ -45,10 +48,11 @@ const client = {
     return []
   },
   listen: () => ({subscribe: (o) => { (window.__subs ||= new Set()).add(o); return {unsubscribe() { window.__subs.delete(o) }} }}),
-  assets: {upload: async (kind, file) => {
+  assets: {upload: async (kind, file, opts) => {
     while (window.__slow) await new Promise((r) => setTimeout(r, 50))
-    if (window.__failFile === file.name) throw new Error('no connection')
+    if (window.__fail || window.__failFile === file.name) throw new Error('no connection')
     ;(window.__uploads ||= []).push([kind, file.name])
+    if (kind === 'file') { const made = {_id: 'file-' + file.name, _type: 'sanity.fileAsset', originalFilename: file.name, label: opts?.label}; (window.__assets ||= []).push(made); return made }
     const asset = window.__stamp ? {_id: 'image-new' + window.__uploads.length + '-800x1000-jpg', _type: 'sanity.imageAsset', originalFilename: file.name} : {_id: 'image-new123-800x1000-jpg'}
     if (window.__stamp) (window.__assets ||= []).push(asset)
     return asset
@@ -59,6 +63,7 @@ const client = {
     const p = {set: (o) => { changes.push((a) => Object.assign(a, clone(o))); return p }, unset: (ks) => { changes.push((a) => ks.forEach((k) => delete a[k])); return p }, commit: async () => { if (window.__fail) throw new Error('no connection'); const a = window.__assets.find((x) => x._id === id); changes.forEach((f) => f(a)); return {} }}
     return p
   },
+  delete: async (id) => { if (window.__fail) throw new Error('no connection'); window.__assets = (window.__assets ?? []).filter((a) => a._id !== id); delete docs()[id]; (window.__deleted ||= []).push(id) },
   transaction: () => {
     const ops = []
     const t = {

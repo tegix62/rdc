@@ -18,6 +18,10 @@ removed in the same step that replaces it.
 
 ## Done, on the branch and preview, not merged
 
+- **The Site tab** (step 3): `studio/tools/SiteTool.tsx`, parts in `tools/site/`. Header, footer, where Contact
+  goes, the form's words, search and sharing, results, fonts. It replaces Structure's Settings, Contact form and Fonts. Twelve Site
+  Settings fields nothing read are out of the schema (their data stays). Not in the tab: a result's quote, taking
+  a logo, share picture or icon away, and Home's old fields.
 - A post's Description in Page settings is saved as `metaDescription`, the name the blog reads.
 - A blog category has a page, and a place in the sitemap, only while it has a post.
 - **Rules for the UI** (Chris approved 25 Dec): `docs/ui-rules.md`, which every session reads, and `/parts/`, every shared part in
@@ -44,19 +48,26 @@ removed in the same step that replaces it.
   and the other pages with a file of their own have none of the three. A case study that pieces belong to is not deleted or
   unpublished, and says how many: Sanity refuses it.
 
-Steps 1 and 2 are built.
+Steps 1 to 4 are built.
+
+- **Structure and Click to edit are out of the top bar** (step 4): Pages, Pieces, Rooms, Site. Edit in Page settings and in a piece's
+  panel opens the plain form, for the blocks drawn but not typed in place. Click to edit's half in the site went with it
+  (`DEAD.md`): the preview's text no longer has hidden markers in it. The five layouts kept on 6 December are used by nothing and
+  stay, under Kept layouts beside the form.
+- Page settings of a case study has its picture in the portfolio and how it sits there.
+- Every page's stylesheet is a quarter of its size (`src/styles/fonts.css`); a page fetches three font files, not 22.
 
 - **Pieces** (`studio/tools/PiecesTool.tsx`, parts in `studio/tools/pieces/`, checked by `scripts/test-pieces-tool.mjs`): the wall,
   its panel, adding by drop, Publish. Structure's Pieces and Sketches lists and the Alt text and Sketches tabs are gone. Pages is the
   first tab. "Needs alt text" counts the pictures a visitor can meet: one only a sketch uses is left out.
 - In Pages, changing a picture shows its alt text (written on the picture, at once, so it is the same everywhere; it is not a step of
   the page's Undo), and on a case study that project's pieces come first.
-- Ready for step 3: the header's and footer's links and buttons are read from Site Settings (`src/lib/siteLinks.ts`), and the contact
+- The header's and footer's links and buttons are read from Site Settings (`src/lib/siteLinks.ts`), and the contact
   form's words are one list (`src/lib/contactCopy.ts`).
 
 Fields: `headline`, `summary` (a string on some, rich text on others), `resultStat`, `clientLogo`, `client`, `creditsText`,
-`mainImage`, `heroVideo`, `heroVideoSrc`, `heroVideoPlayback`, `heroFit`, `accentColor`, `accessPassword`. Not placed yet:
-`oneLineSummary`, `filmEmbed`. The site draws them in `src/pages/work/[slug].astro`.
+`mainImage`, `heroVideo`, `heroVideoSrc`, `heroVideoPlayback`, `heroFit`, `accentColor`, `accessPassword`. Only in the
+form: `oneLineSummary` (stands in for an empty Description) and `filmEmbed` (used by none). The site draws them in `src/pages/work/[slug].astro`.
 
 **Known:** the case study password is readable in the page's code and the work loads behind the box. Carry it over as it is; a
 real lock is its own job.

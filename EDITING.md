@@ -3,35 +3,23 @@
 All the site's content lives in Sanity, not in the code. You never need to
 touch a file to change words or swap an image.
 
-## The plain way: Sanity Studio
+## Studio
 
-**https://rumeau-design-co.sanity.studio**
+**https://rumeau-design-co.sanity.studio**, on a computer or a phone. Four tabs along the top:
 
-A form-based editor: pick a document on the left, edit fields on the right,
-hit Publish. Everything is here - case studies, blog posts, page copy, and
-the homepage text under **Site Settings**.
+- **Pages**: every page, case study and post, drawn as it looks. Press words to type them, drag things where they go, press
+  the plus to add. Drag **Work** in the list to put it in order. Press a page's name for its settings: title, address,
+  description, category, its picture in the portfolio, and Duplicate, Unpublish and Delete.
+- **Pieces**: single pictures, sketches and alt text (below).
+- **Rooms**: client rooms.
+- **Site**: the header, the footer, where Contact goes, the contact form's words, how the site shows in search and when
+  shared, the client results, and fonts.
 
-You need a Sanity account invited to the project (`8337vjtf`). If you can't
-get in, sign up at sanity.io/manage with your email and ask to be added.
+What you change saves by itself and **Undo** takes it back. It is on the live site after **Publish**, about two minutes later.
+The order of Work and a picture's alt text need no Publish.
 
-Publishing does **not** update the live site by itself - see "Seeing changes
-live" below.
-
-### Where things are
-
-- **Work:** Projects (drag to set their order on the site). The single works
-  and the sketches are in the **Pieces** tool, along the top.
-- **Writing:** Pages, Blog.
-- **Site settings:** the settings themselves, the Contact form, and Fonts.
-- Along the top: **Pages** (Studio opens there), **Pieces**, **Rooms** and
-  **Structure** (these forms).
-
-A project opens on **Page**: a folded Intro, then the Page Builder. Its
-title and everything else are under **Tile & details**. A piece opens on its
-six fields, with the rest folded under **More**. A blog post opens on
-**Write**, straight onto the text: the title and header image are folded at
-the top. Pages fold their title and intro the same way. The page builder
-shows ten blocks before "Show all".
+You need a Sanity account invited to the project (`8337vjtf`). If you can't get in, sign up at sanity.io/manage with your
+email and ask to be added.
 
 ### Pieces
 
@@ -52,9 +40,10 @@ unpublished piece showing. **Edit** opens the plain form for anything rare.
 Alt text belongs to the picture, so writing it once covers every place the
 picture is used.
 
-### Media rows
+### The plain form
 
-Most of a project page is media rows. Open one and you see the row drawn as
+**Edit** in a page's settings opens its form, for the few blocks that are drawn on the page but not typed there. Most of a
+project page is media rows. Open one and you see the row drawn as
 it will look on the page.
 
 - **Add** with + Image, + Video or + Text. Text has headings, bold, italic,

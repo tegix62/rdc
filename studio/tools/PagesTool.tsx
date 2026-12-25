@@ -32,9 +32,9 @@ import type {PageTop} from './pages/PageCanvas'
 import type {CanvasApi, GridId, Pick} from './pages/PageCanvas'
 import {PageList, pageName} from './pages/PageList'
 import type {PageEntry} from './pages/PageList'
-import {newPage} from './pages/newPage'
+import {newPage, publishProblem} from './pages/newPage'
 import type {NewType} from './pages/newPage'
-import {PublishButton, useProblem} from './pages/PublishButton'
+import {PublishButton, useProblem} from './PublishButton'
 import {BESIDE_W, GridButton, PhoneTools} from './pages/PhoneChrome'
 import {IconButton, RButton, R_CSS} from './button'
 import {PicturesOf} from './pages/Pictures'
@@ -268,7 +268,7 @@ function PagesTool() {
     } catch { say(`Not ${done}: no connection`) }
   }
   useEffect(() => { setZoom(false); setZoomIn(false); setFree(false); setTopPicked(false); setSettings(born.current === openId && !!openId); born.current = null; setBlocked(false); setListOpen(false); setPicks([]); setDeals([]); setCurDeal(0) }, [openId])
-  const publishButton = doc ? <PublishButton id={openId!} doc={doc} problem={problem} hasDraft={hasDraft} idle={idle} onBlocked={() => { setBlocked(true); setSettings(true) }} /> : null
+  const publishButton = doc ? <PublishButton id={openId!} type={doc._type} problem={problem} hasDraft={hasDraft} idle={idle} check={() => publishProblem(client, doc)} onBlocked={() => { setBlocked(true); setSettings(true) }} /> : null
 
   const name = pageName(doc)
   /* choosing a picture on a case study starts with that project's pieces */

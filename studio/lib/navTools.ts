@@ -1,15 +1,15 @@
 /*
   THE TOP BAR, decided as data so scripts/test-studio-lib.mjs can check it.
 
-  Four tools, in the order Chris reaches for them, under names that say what they do. Vision (a developer's query
-  console), Fonts (a deep setting, now inside Site settings) and Layouts (its grids are in the Layout view) are dropped
-  even if something registers them. Rendered by components/NavToolMenu.tsx.
+  Four tabs, in the order Chris reaches for them (Chris, 25 Dec). Structure (Sanity's own forms) is still registered, because
+  Edit in Pages and Pieces opens a form there; it is not in the bar. Vision, Fonts and Layouts are dropped even if something
+  registers them. Rendered by components/NavToolMenu.tsx.
 */
 
-export const TOOL_ORDER = ['pages', 'pieces', 'rooms', 'structure']
+export const TOOL_ORDER = ['pages', 'pieces', 'rooms', 'site']
 
 // 'layouts': the Layouts tool is gone (Pages part 3); no document used a grid of Chris's own.
-const DROPPED = new Set(['vision', 'fonts', 'layouts'])
+const DROPPED = new Set(['structure', 'vision', 'fonts', 'layouts'])
 
 export function arrangeTools<T extends {name: string; title: string}>(tools: T[]): T[] {
   const rank = (t: T) => {

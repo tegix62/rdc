@@ -11,6 +11,7 @@ import {openLiveAction, passwordBadge} from './documentActions'
 import {piecesTool} from './tools/PiecesTool'
 import {pagesTool} from './tools/PagesTool'
 import {roomsTool} from './tools/RoomsTool'
+import {siteTool} from './tools/SiteTool'
 import {NavToolMenu} from './components/NavToolMenu'
 import {StudioLook} from './components/StudioLook'
 import {StudioLogo} from './components/StudioLogo'
@@ -81,10 +82,10 @@ export default defineConfig({
   },
 
   /*
-    Pages first: Studio opens on the first tool here, whatever order the bar draws them in. Then Pieces and Rooms;
-    Sanity's own Structure follows.
+    Pages first: Studio opens on the first tool here, whatever order the bar draws them in. Sanity's own Structure
+    follows: it opens the plain form behind Edit, and is not in the bar.
   */
-  tools: (prev) => [pagesTool, piecesTool, roomsTool, ...prev],
+  tools: (prev) => [pagesTool, piecesTool, roomsTool, siteTool, ...prev],
 
   // Order and names: lib/navTools.ts.
   studio: {components: {toolMenu: NavToolMenu, layout: StudioLook}},

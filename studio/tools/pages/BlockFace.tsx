@@ -63,7 +63,7 @@ export function withVideo(item: any, v: string): any {
 const FIELD: CSSProperties = {display: 'block', width: '100%', height: 44, padding: '0 10px', boxSizing: 'border-box', background: '#fff', color: INK, border: `1px solid ${INK}`, borderRadius: 0, font: '400 16px "Gothic A1", sans-serif', userSelect: 'text', WebkitUserSelect: 'text', appearance: 'none'}
 
 /* A field that keeps what is typed until it is left; leaving the piece while typing keeps it too. */
-function Field({name, value, say, onDone, problem, focus, area, now, paste, onFocus}: {/** what is pasted counts at once */ paste?: boolean; name: string; value: string; say: string; onDone: (v: string) => void; problem: (v: string) => string | null; focus?: boolean; area?: boolean; now?: (v: string) => boolean; onFocus: (on: boolean) => void}) {
+export function Field({name, value, say, onDone, problem, focus, area, now, paste, onFocus, list, words, named}: {/** its name stands over it, so the box is left empty */ named?: boolean; /** a datalist's id */ list?: string; /** words, not an address or code */ words?: boolean; /** what is pasted counts at once */ paste?: boolean; name: string; value: string; say: string; onDone: (v: string) => void; problem: (v: string) => string | null; focus?: boolean; area?: boolean; now?: (v: string) => boolean; onFocus: (on: boolean) => void}) {
   const [text, setText] = useState(value)
   const [left, setLeft] = useState(!!value)
   const kept = useRef(value)
@@ -73,9 +73,9 @@ function Field({name, value, say, onDone, problem, focus, area, now, paste, onFo
   const keep = (v: string) => { if (v !== kept.current) { kept.current = v; latest.current.onDone(v) } }
   useEffect(() => () => keep(latest.current.text), []) // eslint-disable-line react-hooks/exhaustive-deps
   const wrong = left ? problem(text) : null
-  const plain = name === 'label' || name === 'heading' // words, not an address or code
+  const plain = words || name === 'label' || name === 'heading' // words, not an address or code
   const props = {
-    'data-field': name, 'aria-label': say, placeholder: say, value: text, autoFocus: focus, autoCapitalize: plain ? undefined : 'none', autoCorrect: plain ? undefined : 'off', spellCheck: plain, autoComplete: 'off',
+    'data-field': name, list, 'aria-label': say, placeholder: named ? undefined : say, value: text, autoFocus: focus, autoCapitalize: plain ? undefined : 'none', autoCorrect: plain ? undefined : 'off', spellCheck: plain, autoComplete: 'off',
     onChange: (e: any) => { const v = e.target.value; latest.current = {...latest.current, text: v}; setText(v); if (now?.(v) || (paste && e.nativeEvent?.inputType === 'insertFromPaste' && !problem(v))) keep(v) },
     onFocus: () => onFocus(true),
     onBlur: () => { onFocus(false); setLeft(true); keep(latest.current.text) },

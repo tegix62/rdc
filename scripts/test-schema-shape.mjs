@@ -137,14 +137,16 @@ const REMOVED = [
   ['blogPost', 'color'],
   ['blogPost', 'length'],
   ['siteSettings', 'navLinks'],
+  /* nothing on the site read these any more (the Site tab, 25 Dec) */
+  ...['heroVideo', 'heroBackground', 'featuredWorkHeading', 'processVideoSrc', 'processVideoPoster', 'processVideoPlayback', 'clientLogos', 'checklist', 'closerPrefix', 'closerBold', 'closerSuffix'].map((f) => ['siteSettings', f]),
 ]
 const stillPresent = REMOVED.filter(([t, f]) =>
   (byName.get(t)?.fields ?? []).some((x) => x.name === f),
 ).map(([t, f]) => `${t}.${f}`)
 check(
-  'the five dead fields are removed',
+  'the dead fields are removed',
   stillPresent.length === 0,
-  stillPresent.join(', ') || 'featured x2, color, length, navLinks',
+  stillPresent.join(', ') || 'featured x2, color, length, navLinks, eleven of Site Settings',
 )
 
 // --- conditional visibility on caseStudy -----------------------------------

@@ -51,7 +51,8 @@ const pages = []
   narrowly, the same way scripts/check-production-build.mjs skips it; any other
   HTML file is still a page.
 */
-const ADMIN_TOOL = /(^|[\\/])rooms-admin[\\/]/
+/* /parts/ (public/parts/, the tools' shared parts on one noindex page) is treated the same */
+const ADMIN_TOOL = /(^|[\\/])(rooms-admin|parts)[\\/]/
 const walk = async (d) => {
   for (const entry of await readdir(d, {withFileTypes: true})) {
     const full = path.join(d, entry.name)

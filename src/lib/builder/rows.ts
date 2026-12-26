@@ -136,8 +136,11 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
     const ratios = items.map((i) => itemAspect(i) ?? avg)
     /* in a box of a layout the box says how wide the row is, so it fills it (03-blog.css, .layout-post__cell--pages); on a panel it keeps its ceiling */
     const boxed = roomIn !== undefined && !edge && panel === 'none'
-    const ceiling = boxed ? Infinity : n <= 1 ? plateFitAt(viewport.height) : rowMaxAt(n, viewport.height)
-    const fill = rowFill(ratios, ceiling, gap, inner)
+    /* clips that play by themselves have no height limit on the site (Video.astro, data-autoplay), so a row of nothing
+       but those shares its whole width; one alone stays as it was, since it is no wider than its own file */
+    const playing = n > 1 && items.every((i) => i._type === 'mediaVideo' && i.videoPlayback === 'autoplay' && (i.videoSrc || i.videoFile || i.videoWebm))
+    const ceiling = boxed || playing ? Infinity : n <= 1 ? plateFitAt(viewport.height) : rowMaxAt(n, viewport.height)
+    const fill = rowFill(ratios, ceiling, gap, playing ? room : inner) // on a panel too, as equal slots do below
     const sum = ratios.reduce((a, b) => a + b, 0)
     const unit = sum > 0 ? Math.floor((fill.width - gaps) / sum) : 0
     widths = ratios.map((r) => Math.round(r * unit))

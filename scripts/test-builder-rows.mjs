@@ -13,10 +13,10 @@ const outdir = path.join(root, 'node_modules', '.cache', 'builder')
 await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'rows.mjs')
 await build({
-  stdin: {contents: `export {pageRows} from './src/lib/builder/rows.ts'; export * as M from './src/lib/measure.ts';`, resolveDir: root, loader: 'ts'},
+  stdin: {contents: `export {pageRows} from './src/lib/builder/rows.ts'; export * as M from './src/lib/measure.ts'; export {clipShapes} from './src/lib/video.ts';`, resolveDir: root, loader: 'ts'},
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
-const {pageRows, M} = await import(outfile)
+const {pageRows, M, clipShapes} = await import(outfile)
 
 const VP = {width: 1512, height: 900}
 const img = (k, w, h) => ({_type: 'mediaImage', _key: k, image: {asset: {_ref: `image-${k}abc-${w}x${h}-jpg`}}})
@@ -95,6 +95,18 @@ for (const [name, sec, want] of cases) {
   check('two equal pictures end on column lines: 28 units, a gap of 2, 28 units', near(two.items[0].x + two.items[0].w, 32 + 28 * col) && near(two.items[1].x, 32 + 30 * col), JSON.stringify(two.items.map((i) => [i.x, i.w])))
   const [shape] = pageRows([row('own', [P('o1'), L('o2')], {rowLayout: 'shape'})], 1440, {width: 1440, height: 900})
   check('Layout "shape" still keeps each picture at its own shape', !near(shape.items[0].w, shape.items[1].w))
+}
+
+/* Clips that play by themselves have no height limit on the site: a row of them shares its whole width. Hug a Mug's
+   three, measured on the live page (27 Dec). */
+{
+  const clip = (name, playback = 'autoplay') => ({_type: 'mediaVideo', _key: name, videoPlayback: playback, videoSrc: `https://video.rumeaudesign.co/v/${name}`})
+  const names = ['hugamug-lattevideography-01-chrisrumeau-murao76o.webm', 'hugamug-socialmedia-january-chrisrumeau-muraohr8.webm', 'hugamug-socialmedia-logoandlatte-chrisrumeau-muraox5h.mp4']
+  for (const n of names) clipShapes.set(`https://video.rumeaudesign.co/v/${n}`, 9 / 16) // read from the file in the browser
+  const at = (items, extra = {panel: 'light', rowLayout: 'shape'}) => pageRows([row('clips', items, extra)], 1440, {width: 1440, height: 900})[0]
+  const r = at(names.map((n) => clip(n)))
+  check(`three clips on a panel fill it: ${r.items.map((i) => `${i.w}x${i.h}`).join(' ')} against the live 3 x 443x787`, r.items.every((i) => near(i.w, 443) && near(i.h, 787)) && near(r.items[0].x, 32))
+  check('clips that wait to be pressed keep the picture limit', at(names.map((n) => clip(n, 'click'))).items[0].h < 600)
 }
 
 done()

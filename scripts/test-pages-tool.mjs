@@ -1883,6 +1883,20 @@ for (const size of SIZES) {
   check(`${name}: a form with more words has a taller box, nothing cut off, the next piece under it`, f.words && f.over <= 0 && f.tall > 560 && f.gap >= 0, JSON.stringify(f))
   await t.ctx.close()
 }
+/* Home on a phone: the words about him are set as the site sets them, so no word ends up on a line of its own */
+{
+  const t = await mount(SIZES[1], {home: {_id: 'home', _type: 'page', title: 'Home', slug: {current: 'home'}, sections: [{_type: 'homeTopSection', _key: 't', heading: 'A heading', text: "I'm a graphic designer with 7 years of experience growing E-Commerce startups and local businesses, either as solo freelancer or art director. I'm currently helping apparel brands and bands with sellable visual identity and brand design."}]}})
+  const {p, name} = t
+  await t.openPage('home'); await t.wait(600)
+  const last = await p.evaluate(() => {
+    const el = document.querySelector('[data-line="text"]'), r = document.createRange(), lines = new Map()
+    const walk = document.createTreeWalker(el, 4); let n
+    while ((n = walk.nextNode())) for (const m of n.data.matchAll(/[^ \u00a0]+/g)) { r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const top = Math.round(r.getClientRects()[0].top); lines.set(top, [...(lines.get(top) ?? []), m[0]]) }
+    return [...lines.values()].at(-1)
+  })
+  check(`${name}: Home's words do not end on one word alone`, last.length > 1, JSON.stringify(last))
+  await t.ctx.close()
+}
 /* About: opened as the blocks it becomes, written only by a change to them; a heading is typed in place */
 for (const size of SIZES) {
   const about = {_id: 'pg2', _type: 'page', title: 'About', heading: 'Chris Rumeau', slug: {current: 'about'}, heroImage: asset('me', 1900, 1900), body: [blk('a1', word(40)), blk('a2', word(40))]}

@@ -9,21 +9,26 @@ import {COLOR, FONT} from '../look'
 import {Icon} from '../icons'
 import type {IconName} from '../icons'
 import {IconButton} from '../button'
+import {AddGrid, type AddItem} from '../AddGrid'
 
 export type PopItem = {text: string; onClick: () => void; disabled?: boolean; pressed?: boolean; divider?: boolean}
 
-export function PopMenu({text, items, icon}: {text: string; items: PopItem[]; /** in a bar: the button is this icon, the words its name */ icon?: IconName}) {
+export function PopMenu({text, items = [], icon, grid, onChoose}: {text: string; items?: PopItem[]; /** drawings to choose from, in place of a list */ grid?: AddItem[]; onChoose?: (id: string) => void; /** in a bar: the button is this icon, the words its name */ icon?: IconName}) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   /** it opens upward when it would run past the end of its pane (or under the pane's own foot) and there is more room above */
   const [up, setUp] = useState(false)
+  /** the room a grid has that way: it scrolls inside it */
+  const [room, setRoom] = useState(420)
   useLayoutEffect(() => {
     if (!open || !box.current || !list.current) return setUp(false)
     const at = box.current.getBoundingClientRect(), pane = box.current.closest('[data-form]')
     const foot = pane?.querySelector('[data-send]')?.getBoundingClientRect().top ?? pane?.getBoundingClientRect().bottom ?? innerHeight
     const below = Math.min(foot, innerHeight) - at.bottom, above = at.top - Math.max(0, pane?.getBoundingClientRect().top ?? 0)
-    setUp(list.current.offsetHeight + 4 > below && above > below)
+    const upward = list.current.offsetHeight + 4 > below && above > below
+    setUp(upward)
+    setRoom(Math.max(180, Math.min(520, (upward ? above : below) - 12)))
   }, [open])
   useEffect(() => {
     if (!open) return
@@ -39,7 +44,8 @@ export function PopMenu({text, items, icon}: {text: string; items: PopItem[]; /*
         ? <IconButton icon={icon} label={text} onPress={() => setOpen(!open)} data-copy-link="" data-menu="" />
         : <RButton aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} style={{height: 40}}>{text}<Icon name="chevron-down" size={16} /></RButton>}
       {open && (
-        <div ref={list} role="menu" style={{position: 'absolute', zIndex: 20, [up ? 'bottom' : 'top']: '100%', [icon ? 'right' : 'left']: 0, minWidth: 200, maxHeight: 320, overflow: 'auto', margin: '4px 0', background: COLOR.white, border: '1px solid ' + COLOR.ink, borderRadius: 0, boxShadow: 'none', padding: 0}}>
+        <div ref={list} role="menu" style={{position: 'absolute', zIndex: 20, [up ? 'bottom' : 'top']: '100%', [icon ? 'right' : 'left']: 0, minWidth: 200, ...(grid ? {width: 'min(432px, calc(100vw - 32px))'} : {}), maxHeight: grid ? room : 320, overflow: 'auto', margin: '4px 0', background: COLOR.white, border: '1px solid ' + COLOR.ink, borderRadius: 0, boxShadow: 'none', padding: 0}}>
+          {grid && <AddGrid menu items={grid} onChoose={(id) => { setOpen(false); onChoose?.(id) }} />}
           {items.map((it, i) => (
             <div key={i}>
               {it.divider && <div style={{borderTop: '1px solid ' + COLOR.ink}} />}

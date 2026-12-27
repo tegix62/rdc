@@ -5,9 +5,11 @@
   fields), every word from ui/copy.ts. The desktop list is BlockList; Composer picks one by useNarrow().
 */
 import {useEffect, useRef, useState} from 'react'
-import {REPEATABLE} from '../../../src/lib/rooms/deck/blocks'
+import {REPEATABLE, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import type {Props} from './BlockList'
 import {ADDABLE, BLOCK_NAME, moveBlock as moveTo} from './blocksUi'
+import {blockItems} from './BlockArt'
+import {AddGrid} from '../AddGrid'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
 import {RButton} from '../button'
@@ -84,10 +86,9 @@ export function PhoneBlockList({startOpen = null, blocks, open: wordingOpen, onO
         + {COPY.blocks.add}
       </button>
       {adding && (
-        <div ref={list} data-add-list style={{display: 'flex', flexDirection: 'column', scrollMarginBottom: 80}}>
-          {ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))).map((t) => (
-            <RButton key={t} style={{justifyContent: 'flex-start'}} onClick={() => { setAdding(false); const id = onAdd(t); if (typeof id === 'string') setRow(id) }}>{BLOCK_NAME[t]}</RButton>
-          ))}
+        <div ref={list} data-add-list style={{scrollMarginBottom: 80, margin: '0 -8px'}}>
+          <AddGrid items={blockItems(ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))))}
+            onChoose={(t) => { setAdding(false); const id = onAdd(t as BlockType); if (typeof id === 'string') setRow(id) }} />
         </div>
       )}
     </div>

@@ -4,11 +4,11 @@
 */
 import {ADD_CHOICES} from '../../../src/lib/blocks'
 import type {AddId} from '../../../src/lib/blocks'
+import {AddGrid, r} from '../AddGrid'
 import {NAVY} from '../look'
 
 const ORDER: AddId[] = ['image', 'text', 'video', 'button', 'embed', 'contact', 'mosaic', 'gather', 'work']
 
-const r = (x: number, y: number, w: number, h: number, full = false) => <rect key={`${x},${y}`} x={x + (full ? 0 : 0.5)} y={y + (full ? 0 : 0.5)} width={full ? w : w - 1} height={full ? h : h - 1} fill={full ? NAVY : '#fff'} stroke={full ? undefined : NAVY} />
 const DRAWN: Record<AddId, React.ReactNode> = {
   image: <>{r(0, 0, 64, 44)}<path d="M1 34l18-16 16 14 10-9 18 14" fill="none" stroke={NAVY} /></>,
   text: [r(2, 6, 60, 2, true), r(2, 14, 60, 2, true), r(2, 22, 60, 2, true), r(2, 30, 44, 2, true)],
@@ -23,15 +23,5 @@ const DRAWN: Record<AddId, React.ReactNode> = {
 
 export function AddSheet({only, hasForm, onChoose}: {only?: AddId[]; hasForm: boolean; onChoose: (kind: string) => void}) {
   const ids = ORDER.filter((id) => (only ? only.includes(id) : !(hasForm && id === 'contact')))
-  return (
-    <div data-add-sheet style={{display: 'grid', gridTemplateColumns: `repeat(${only ? (only.length === 3 ? 3 : 2) : 3}, minmax(0, 1fr))`, gap: 0, padding: 8}}>
-      <style>{`[data-add-sheet] button:is(:hover, :focus-visible){box-shadow:inset 0 0 0 2px ${NAVY}}`}</style>
-      {ids.map((id) => (
-        <button key={id} type="button" data-choose={id} onClick={() => onChoose(id)} style={{height: 84, minWidth: 0, padding: 0, background: '#fff', color: NAVY, border: 0, borderRadius: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, font: '400 15px "Gothic A1", sans-serif', cursor: 'pointer', touchAction: 'manipulation'}}>
-          <svg aria-hidden="true" viewBox="0 0 64 44" width="64" height="44" style={{display: 'block'}}>{DRAWN[id]}</svg>
-          {ADD_CHOICES.find((c) => c.id === id)!.label}
-        </button>
-      ))}
-    </div>
-  )
+  return <AddGrid cols={only ? (only.length === 3 ? 3 : 2) : 3} onChoose={onChoose} items={ids.map((id) => ({id, label: ADD_CHOICES.find((c) => c.id === id)!.label, art: DRAWN[id]}))} />
 }

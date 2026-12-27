@@ -59,6 +59,7 @@ site gets a better version of a thing while the others keep the old one.
 | Words of the site typed where they stand, outside a page (the Site tab) | `studio/tools/site/Words.tsx` (over `pages/TypeWords.tsx`) |
 | Typing on the page; Bold, Italic, Link | `TypeWords`, `WordTools` in `studio/tools/pages/TypeWords.tsx` |
 | A picked piece's buttons: on it, or at the bottom of a phone | `OnPiece`, `PhoneTools` in `studio/tools/pages/PhoneChrome.tsx` |
+| What a plus can add, as drawings with names | `studio/tools/AddGrid.tsx` (Pages' plus, Rooms' Add a block) |
 | Choosing or uploading a picture; its alt text | `Pictures`, `AltText` in `studio/tools/pages/Pictures.tsx` |
 | A link or video address under a piece | `BlockFields` in `studio/tools/pages/BlockFace.tsx` |
 | Fields in Rooms | `RoomsTextInput`, `RoomsTextArea`, `RoomsCheckbox` |
@@ -70,7 +71,7 @@ Improve the part; never make a second version beside it. If a place cannot use i
 | Part | Pages | Rooms |
 |---|---|---|
 | Text boxes | `pages/PageSettings.tsx` | `RoomsTextInput`, `RoomsTextArea` (Sanity's own on a computer) |
-| Adding a piece | `pages/Chooser.tsx`, `AddSheet.tsx` | `rooms/ElementChooser` |
+| The small chooser on the page itself | `pages/Chooser.tsx` | `rooms/ElementChooser` (icons only) |
 | Choosing a grid | `pages/Bar.tsx`, `PhoneChrome.tsx` | `rooms/LayoutBar` |
 | A picked piece's buttons on a phone | `pages/PhoneChrome.tsx` | `rooms/PhoneBlockBar`, `PhonePageBar` |
 | The panel of settings | `pages/PageSettings.tsx` | `rooms/Drawer` |

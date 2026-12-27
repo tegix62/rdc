@@ -10,6 +10,7 @@ import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
 import {REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {PopMenu} from './PopMenu'
 import {ADDABLE, BLOCK_NAME, moveBlock} from './blocksUi'
+import {blockItems} from './BlockArt'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
 import {TIGHT, useNarrow} from './narrow'
@@ -113,7 +114,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
         )
       })}
       <Flex>
-        <PopMenu text="Add a block" items={ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))).map((t) => ({text: BLOCK_NAME[t], onClick: () => onAdd(t)}))} />
+        <PopMenu text="Add a block" onChoose={(t) => onAdd(t as BlockType)} grid={blockItems(ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))))} />
       </Flex>
     </Stack>
   )

@@ -11,6 +11,8 @@ import type {CSSProperties, ReactNode} from 'react'
 import {useClient} from 'sanity'
 import {HOME_HEADLINE, HOME_ROW_MAX} from '../../../src/lib/homeBlocks'
 import {caretToTap} from './caret'
+import {composeParagraph} from '../../../src/lib/compose/paragraph'
+import {hyphenateSync} from 'hyphen/en-us'
 import {INK, NAVY} from '../look'
 
 const HEAD = '"Inter Tight Variable", "Inter Tight", sans-serif'
@@ -39,7 +41,7 @@ function useWork(): Piece[] {
 const idsOf = (item: any): string[] => (Array.isArray(item?.projects) ? item.projects : []).map((p: any) => p?._ref).filter(Boolean)
 
 /** One line of words, typed where it stands. Enter or a click elsewhere ends it; Escape puts it back. */
-function Line({name, value, say, on, style, onDone}: {name: string; value: string; say: string; on: boolean; style: CSSProperties; onDone: (text: string | null) => void}) {
+function Line({name, value, say, on, style, onDone, compose}: {/** set as the site sets it on a phone */ compose?: boolean; name: string; value: string; say: string; on: boolean; style: CSSProperties; onDone: (text: string | null) => void}) {
   const el = useRef<HTMLDivElement>(null)
   /* an empty line keeps the height of what it says until something is typed: shrunk under the finger, the end of the same tap fell on the page and ended the typing */
   const tall = useRef(0)
@@ -61,8 +63,19 @@ function Line({name, value, say, on, style, onDone}: {name: string; value: strin
     return () => { e.removeEventListener('blur', blur); e.removeEventListener('keydown', key); e.removeEventListener('paste', paste); end(true) } // the page left while typing keeps the words
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on])
+  const off = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const e = off.current
+    if (on || !compose || !e || !value) return
+    let live = true
+    const set = () => { if (live) composeParagraph(e, hyphenateSync, true) }
+    set()
+    void document.fonts?.ready.then(set)
+    return () => { live = false }
+  })
   if (on) return <div key="on" ref={el} data-line={name} data-line-on="" contentEditable suppressContentEditableWarning aria-label={say} onPointerDown={(e) => e.stopPropagation()} style={{...style, minHeight: value ? '1em' : tall.current || '1em', outline: 'none', cursor: 'text', userSelect: 'text', WebkitUserSelect: 'text', background: '#dfe7fa'}} />
-  return <div key="off" ref={(e) => { if (e) tall.current = e.offsetHeight }} data-line={name} style={{...style, cursor: 'text', ...(value ? {} : {color: '#8fa5e6'})}}>{value || say}</div>
+  /* its own element for each text and width: the composer changes what is in it, which React must not then reuse */
+  return <div key={compose ? `off ${value} ${style.maxWidth}` : 'off'} ref={(e) => { off.current = e; if (e) tall.current = e.offsetHeight }} data-line={name} style={{...style, cursor: 'text', ...(value ? {} : {color: '#8fa5e6'})}}>{value || say}</div>
 }
 
 const button = (words: string, line = false): ReactNode => (
@@ -91,7 +104,7 @@ export function HomeFace({item, phone, width, src, typing, onWords, onTall}: {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const line = (name: string, say: string, style: CSSProperties) => <Line name={name} value={String(item[name] ?? '')} say={say} on={typing === name} style={style} onDone={(t) => onWords(name, t)} />
+  const line = (name: string, say: string, style: CSSProperties) => <Line key={`${name} ${width}`} compose={phone && name === 'text'} name={name} value={String(item[name] ?? '')} say={say} on={typing === name} style={style} onDone={(t) => onWords(name, t)} />
   const face = src(item.image?.asset?._ref, 640)
   const img = (from: string | null, style: CSSProperties) => (from ? <img src={from} alt="" draggable={false} style={{display: 'block', ...style}} /> : null)
   const picked = idsOf(item)

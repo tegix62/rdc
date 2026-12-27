@@ -23,9 +23,19 @@ const {heading, text, image: face, contactUrl} = Astro.props;
 <section class:list={['wf-band', face && 'wf-band--face']}>
   {face && <Img class="wf-band__face" image={face} field="headFace (Your face by the headline)" alt="Chris Rumeau" width={640} sizes="(max-width: 40rem) 10rem, 16rem" loading="eager" />}
   <h1 class="wf-band__line">{heading}</h1>
-  {text && <p class="wf-band__who">{text}</p>}
+  {text && <p class="wf-band__who" data-compose="phone">{text}</p>}
   <div class="wf-band__go">
     <a class="button" href={contactUrl}>Let's Work</a>
     <a class="button button--outline" href="/portfolio?view=all">Portfolio</a>
   </div>
 </section>
+
+<script>
+  /* On a phone the words about him are set by the paragraph composer (src/lib/compose/), so no word ends up on a line of
+     its own. After the fonts are in, so every width is measured in the real face. */
+  import {startComposer} from '../../lib/compose/run';
+  import {hyphenateSync} from 'hyphen/en-us';
+
+  const start = () => startComposer('.wf-band__who', hyphenateSync);
+  (document.fonts?.ready ?? Promise.resolve()).then(start, start);
+</script>

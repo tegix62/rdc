@@ -32,10 +32,10 @@ import {Chooser} from './Chooser'
 import {useKeepTyping} from './useKeepTyping'
 import {edgeScroll} from './edgeScroll'
 import {useHold, type Press} from './hold'
-import {Plus} from './Plus'
+import {PlaceHere, Plus, PlusButton} from './Plus'
 import {cdnSrc, Pictures} from './Pictures'
 import {useDeleteKey} from './useDeleteKey'
-import {afterPress, BESIDE_W, KeyboardDown, OnPiece, PanelChoice, RemoveButton} from './PhoneChrome'
+import {BESIDE_W, KeyboardDown, OnPiece, PanelChoice, RemoveButton} from './PhoneChrome'
 import {Group, IconButton} from '../button'
 import type {Beside} from './PhoneChrome'
 import {caretToTap, tappedAt} from './caret'
@@ -803,8 +803,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
               </button>
             )))}
 
-          {live && !onPhone && shownHint && !drag && !asking && <div data-place-here aria-label="Place here" style={{position: 'absolute', left: shownHint.x, top: shownHint.y, width: shownHint.w, height: shownHint.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${gridBlue}`, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Plus color={tint?.mark} /></div>}
-          {live && !onPhone && asking && <div data-place-here style={{position: 'absolute', left: asking.x, top: asking.y, width: asking.w, height: asking.h, zIndex: 2, boxSizing: 'border-box', border: `2px dashed ${gridBlue}`, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Plus color={tint?.mark} /></div>}
+          {live && !onPhone && shownHint && !drag && !asking && <PlaceHere at={shownHint} color={gridBlue} plus={tint?.mark} label="Place here" />}
+          {live && !onPhone && asking && <PlaceHere at={asking} color={gridBlue} plus={tint?.mark} />}
 
 
           {/* the pick: navy outline, and its left strip to move a row; its controls stand over it, outside the scaled page */}
@@ -828,12 +828,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
         {/* a phone: the pluses at finger size, whatever the page's scale; the chooser opens under the one tapped */}
         {live && onPhone && (
           <div data-pluses style={{position: 'absolute', left: 0, top: 0, width: width * scale, height: pageH * scale, zIndex: 40, pointerEvents: 'none'}}>
-            {spots.map((sp) => (
-              <button key={sp.key} type="button" data-add-zone data-plus-spot={sp.kind} data-plus-open={(asking && sp.at === asking.at) || (rowAsk && sp.key === `row${rowAsk.rowKey}`) ? '' : undefined} aria-label={sp.aria} onPointerDown={(e) => e.stopPropagation()} {...afterPress(sp.go)}
-                style={{position: 'absolute', left: Math.round(sp.cx - sp.w / 2), top: Math.round(sp.cy - sp.h / 2), width: sp.w, height: sp.h, margin: 0, padding: 0, border: sp.bar ? `2px dashed ${GRID_BLUE}` : 0, borderRadius: 0, background: sp.bar ? '#fff' : 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'auto', cursor: 'pointer', touchAction: 'manipulation'}}>
-                <span style={{display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff', width: sp.bar ? 24 : 32, height: sp.bar ? 24 : sp.key.startsWith('row') ? 28 : 20}}><Plus /></span>
-              </button>
-            ))}
+            {spots.map((sp) => <PlusButton key={sp.key} kind={sp.kind} label={sp.aria} bar={sp.bar} open={(!!asking && sp.at === asking.at) || (!!rowAsk && sp.key === `row${rowAsk.rowKey}`)} onPress={sp.go}
+              style={{left: Math.round(sp.cx - sp.w / 2), top: Math.round(sp.cy - sp.h / 2), width: sp.w, height: sp.h, pointerEvents: 'auto'}} hole={{width: sp.bar ? 24 : 32, height: sp.bar ? 24 : sp.kind === 'row' ? 28 : 20}} />)}
             {asking && <div style={{pointerEvents: 'auto'}}><Chooser hasForm={hasForm} reveal x={8} y={Math.round((asking.y + asking.h / 2) * scale) + 28} onCancel={() => setAsking(null)} onChoose={choose} /></div>}
           </div>
         )}

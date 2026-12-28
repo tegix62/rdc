@@ -65,7 +65,8 @@ goldens throughout):
 
 - [x] M1 Posts remember picks by piece (P13).
 - [x] M2 Share the picture helpers (P15).
-- [ ] M3 Share the "+" button and add menu.
+- [x] M3 Share the "+" button and add menu (`pages/Plus.tsx`: `PlusButton`, `PlaceHere`; the menu, `Chooser`, was
+  already one).
 - [ ] M4 Share a picked piece's buttons, and placing the Button, Embed and video fields (compare at 1440 and 390).
 - [ ] M5 One Shuffle history, with P12 fixed (P14).
 - [ ] M6 One rule for click, tap, tap again and Shift, keeping the word differences (also `test-pages-typing.mjs`,

@@ -23,7 +23,7 @@ import {LATTICES} from '../../../src/lib/layout/lattices'
 import type {Layout} from '../../../src/lib/layout/types'
 import {boxOf} from '../../../src/lib/builder/shuffle'
 import {FEEL_CSS, give, lean, onLine, ruled, step, useArea} from './feel'
-import {TypeWords, WordTools, caretLine} from './TypeWords'
+import {TypeWords, caretLine} from './TypeWords'
 import {DrawnWords} from './DrawnWords'
 import {canType} from '../../../src/lib/builder/words'
 import type {Hold, Spot} from './feel'
@@ -35,19 +35,19 @@ import {useHold, type Press} from './hold'
 import {PlaceHere, Plus, PlusButton} from './Plus'
 import {cdnSrc, Pictures} from './Pictures'
 import {useDeleteKey} from './useDeleteKey'
-import {BESIDE_W, KeyboardDown, OnPiece, PanelChoice, RemoveButton} from './PhoneChrome'
+import {BESIDE_W, OnPiece, PanelChoice} from './PhoneChrome'
 import {Group, IconButton} from '../button'
 import type {Beside} from './PhoneChrome'
 import {caretToTap, tappedAt} from './caret'
 import {HEADING, newPicture, setBody} from '../../../src/lib/builder/edit'
 import {isLine} from '../../../src/lib/blocks'
 import {WorkFace} from './WorkFace'
-import {BlockFace, BlockFields, hasFields} from './BlockFace'
+import {BlockFace, hasFields} from './BlockFace'
+import {PickButtons, PieceFields, underPiece} from './PickedPiece'
 import {FormFace} from './FormFace'
 import {HomeFace} from './HomeFace'
 import {isOwnBlock, POST_LIST} from '../../../src/lib/homeBlocks'
 import {PostsFace} from './PostsFace'
-import {VideoSettings} from './VideoSettings'
 import {Clip, useClips} from './Clip'
 import {measureBaseline} from '../../../src/lib/layout/postBaseline'
 import {baselinePhase, BASELINE_STEP, columnLines, squaresPath} from './gridLines'
@@ -688,32 +688,28 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     else api!.onSetRow(r.key, r.edge ? 'edgeToEdge' : 'wide', r.edge ? false : to === 'wide')
   }
   const actions: ReactNode = !(live && !quiet && present.length) ? null : present.length > 1 ? (present.every((p) => isOwnBlock(secOf(p.rowKey)?._type)) ? null :
-    <RemoveButton onPress={() => { api!.onRemovePicks(present); setPicks([]) }} />
-  ) : pickedRow && pickedItem ? (
-    <>
-      {pickedRow.kind === 'pictures' && pickedItem.kind === 'video' ? (
-        <VideoSettings phone={onPhone} item={itemOf(secOf(pickedRow.key), pickedItem.key)} onSet={(f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v)} onPoster={() => askPicture(pickedRow.key, pickedItem.key, true)} onEdit={() => api!.onEditItem?.(pickedRow.key, pickedItem.key)} />
-      ) : pickedRow.kind === 'pictures' && !editing ? (
-        <>
-          {pickedItem.kind === 'image' && <>
-            <IconButton icon="picture" label="Change image" onPress={() => askPicture(pickedRow.key, pickedItem.key)} data-change-image="" />
-            <IconButton icon="edit" label="Edit" onPress={() => api!.onEditItem?.(pickedRow.key, pickedItem.key)} data-bar-edit="" />
-          </>}
-          <Group>
-            <IconButton icon="normal" label="Normal width" on={!pickedRow.edge && !(canWide && pickedRow.wide)} onPress={() => setWidth(pickedRow, 'normal')} data-bar-normal="" />
-            {canWide && <IconButton icon="wide" label="Full width" on={!!pickedRow.wide} onPress={() => setWidth(pickedRow, 'wide')} data-bar-wide="" />}
-            <IconButton icon="edge" label="Edge to edge" on={pickedRow.edge} onPress={() => setWidth(pickedRow, 'edge')} data-bar-edge="" />
-          </Group>
-          <PanelChoice value={pickedRow.panel} onSet={(v) => api!.onSetRow(pickedRow.key, 'panel', v)} />
-        </>
-      ) : pickedRow.kind === 'block' && hasEdit(pickedRow.type) ? <IconButton icon="edit" label="Edit" onPress={() => api!.onEditBlock(pickedRow.key)} data-bar-edit="" /> : null}
-      {words && !editing && <IconButton icon="edit" label="Edit" onPress={() => { const key = pickedRow.kind === 'text' ? null : pickedItem.key; const body = key ? itemOf(secOf(pickedRow.key), key)?.body : secOf(pickedRow.key)?.body; if (canType(body)) setEditing({rowKey: pickedRow.key, itemKey: pickedItem.key, para: String(body[body.length - 1]._key ?? body.length - 1)}); else api!.onEditWords(pickedRow.key, key, null) }} data-bar-edit="" />}
-      {words && editing && editing.para !== HEADING && <WordTools />}
-      {editing && onPhone && !beside && <KeyboardDown />}
-      {(pickedRow.type === 'homeTopSection' || pickedRow.type === 'homeEndSection') && <IconButton icon="picture" label="Change image" onPress={() => askPicture(pickedRow.key, pickedItem.key)} data-change-image="" />}
-      {!isOwnBlock(pickedRow.type) && <RemoveButton onPress={() => { setEditing(null); api!.onRemove(pickedRow.key, pickedRow.kind === 'pictures' ? pickedItem.key : null); setPicked(null) }} />}
-    </>
-  ) : null
+    <PickButtons onRemove={() => { api!.onRemovePicks(present); setPicks([]) }} />
+  ) : pickedRow && pickedItem ? (() => {
+    const video = pickedRow.kind === 'pictures' && pickedItem.kind === 'video'
+    const picture = pickedRow.kind === 'pictures' && !video && !editing
+    const home = pickedRow.type === 'homeTopSection' || pickedRow.type === 'homeEndSection'
+    return <PickButtons
+      video={video ? {phone: onPhone, item: itemOf(secOf(pickedRow.key), pickedItem.key), onSet: (f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v), onPoster: () => askPicture(pickedRow.key, pickedItem.key, true), onEdit: () => api!.onEditItem?.(pickedRow.key, pickedItem.key)} : undefined}
+      onPicture={(picture && pickedItem.kind === 'image') || home ? () => askPicture(pickedRow.key, pickedItem.key) : undefined}
+      onEdit={picture && pickedItem.kind === 'image' ? () => api!.onEditItem?.(pickedRow.key, pickedItem.key) : pickedRow.kind === 'block' && hasEdit(pickedRow.type) ? () => api!.onEditBlock(pickedRow.key) : undefined}
+      settings={picture && <>
+        <Group>
+          <IconButton icon="normal" label="Normal width" on={!pickedRow.edge && !(canWide && pickedRow.wide)} onPress={() => setWidth(pickedRow, 'normal')} data-bar-normal="" />
+          {canWide && <IconButton icon="wide" label="Full width" on={!!pickedRow.wide} onPress={() => setWidth(pickedRow, 'wide')} data-bar-wide="" />}
+          <IconButton icon="edge" label="Edge to edge" on={pickedRow.edge} onPress={() => setWidth(pickedRow, 'edge')} data-bar-edge="" />
+        </Group>
+        <PanelChoice value={pickedRow.panel} onSet={(v) => api!.onSetRow(pickedRow.key, 'panel', v)} />
+      </>}
+      onWords={words && !editing ? () => { const key = pickedRow.kind === 'text' ? null : pickedItem.key; const body = key ? itemOf(secOf(pickedRow.key), key)?.body : secOf(pickedRow.key)?.body; if (canType(body)) setEditing({rowKey: pickedRow.key, itemKey: pickedItem.key, para: String(body[body.length - 1]._key ?? body.length - 1)}); else api!.onEditWords(pickedRow.key, key, null) } : undefined}
+      words={words && editing && editing.para !== HEADING ? {} : undefined}
+      keyboard={!!editing && onPhone && !beside}
+      onRemove={!isOwnBlock(pickedRow.type) ? () => { setEditing(null); api!.onRemove(pickedRow.key, pickedRow.kind === 'pictures' ? pickedItem.key : null); setPicked(null) } : undefined} />
+  })() : null
   /* the keyboard must not cover the line being typed: scroll it into the part of the screen the keyboard leaves */
   const kbPad = useKeepTyping(onPhone && !beside && (!!editing || !!line || typingField), scroller, () => caretLine() ?? pageEl.current?.querySelector<HTMLElement>('[contenteditable]') ?? scroller.current?.querySelector<HTMLElement>('[data-block-fields] :focus') ?? null, [editing?.rowKey, editing?.itemKey, editing?.para])
 
@@ -835,12 +831,9 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
         )}
         {/* a picked Button or Embed: what it is made of, under it, at its own size whatever the page's scale */}
         {live && !quiet && !drag?.moved && picks.length === 1 && pickedRow && pickedItem && (hasFields(pickedRow.type) || pickedItem.kind === 'video') && api?.onSetBlock && (() => {
-          const sec = secOf(pickedRow.key), video = pickedItem.kind === 'video' ? itemOf(sec, pickedItem.key) : null, key = video ? pickedItem.key : pickedRow.key
-          const w = Math.min(360, width * scale - 16)
-          const under = (pickedRow.y + padOf(pickedRow) + (pickedItem.y ?? 0) + pickedItem.h) * scale + 8 + (!onPhone && !barAbove ? 48 : 0)
-          return <BlockFields key={key} item={video ?? sec} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} x={Math.max(8, Math.min(pickedItem.x * scale, width * scale - w - 8))} y={Math.round(under)} width={w} focus={fresh === key} onTyping={setTypingField} onChange={(next) => {
-            if (video) { api.onSetBlock!(pickedRow.key, {...sec, items: sec.items.map((i: any) => (i._key === next._key ? next : i))}); return }
-            if (next._type !== pickedRow.type) setPicks([]); api.onSetBlock!(pickedRow.key, next) }} />
+          const sec = secOf(pickedRow.key), video = pickedItem.kind === 'video' ? itemOf(sec, pickedItem.key) : undefined
+          const at = underPiece(pickedItem.x * scale, (pickedRow.y + padOf(pickedRow) + (pickedItem.y ?? 0) + pickedItem.h) * scale, width * scale, !onPhone && !barAbove)
+          return <PieceFields key={video ? pickedItem.key : pickedRow.key} piece={sec} video={video} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} {...at} focus={fresh === (video ? pickedItem.key : pickedRow.key)} onTyping={setTypingField} onPiece={(next) => { if (next._type !== pickedRow.type) setPicks([]); api.onSetBlock!(pickedRow.key, next) }} />
         })()}
         {onPhone && actions && slot && createPortal(actions, slot)}
         {zoomOut && !onPhone && api && <button type="button" data-zoom-back aria-label="Zoom back in here" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); api.onZoomIn((e.clientY - b.top + (b.top - (scroller.current?.querySelector('[data-case-top]')?.getBoundingClientRect().top ?? b.top))) / scale, scroller.current) }} style={{position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 90, margin: 0, padding: 0, border: 0, background: 'none', cursor: 'zoom-in'}} />}

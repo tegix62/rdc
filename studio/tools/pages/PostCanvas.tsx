@@ -38,17 +38,16 @@ import type {NewKind} from '../../../src/lib/layout/pageBody'
 import {Chooser} from './Chooser'
 import {createPortal, flushSync} from 'react-dom'
 import {useKeepTyping} from './useKeepTyping'
-import {afterPress, KeyboardDown, OnPiece, RemoveButton} from './PhoneChrome'
-import {IconButton} from '../button'
+import {afterPress, OnPiece} from './PhoneChrome'
 import type {Beside} from './PhoneChrome'
 import {tappedAt} from './caret'
 import {cdnSrc, Pictures} from './Pictures'
 import {edgeScroll} from './edgeScroll'
 import {useHold, type Press} from './hold'
 import {dashed, Plus, PlusButton} from './Plus'
-import {VideoSettings} from './VideoSettings'
 import {Clip, useClips} from './Clip'
-import {BlockFace, BlockFields, hasFields} from './BlockFace'
+import {BlockFace, hasFields} from './BlockFace'
+import {PickButtons, PieceFields, underPiece} from './PickedPiece'
 import {newPicture, setImage, setItemField} from '../../../src/lib/builder/edit'
 import {DealsStrip} from './DealsStrip'
 import {pageSize} from './PageCanvas'
@@ -58,7 +57,7 @@ import {FEEL_CSS, give, lean, step, useSlide, useArea} from './feel'
 import type {Hold, Spot} from './feel'
 import {makeRoom, moveLoose} from '../../../src/lib/builder/loose'
 import {keyOf, drawnAt, tied, topsOf} from '../../../src/lib/builder/postMove'
-import {TypeWords, WordTools, caretLine} from './TypeWords'
+import {TypeWords, caretLine} from './TypeWords'
 import {DrawnWords} from './DrawnWords'
 import {canType, isHead, putWords} from '../../../src/lib/builder/words'
 import {LATTICE_OF, columnLines} from './gridLines'
@@ -783,17 +782,18 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const newWords = editing !== null && !picked.length && !!model?.rest.some((p) => p.items.some((i) => i?._key === editing))
   const picks = newWords ? 1 : picked.length // a phone shows the tools of a pick for it
   useEffect(() => { onState({hasContent, picked: picks}) }, [hasContent, picks])
-  const actions = newWords && !quiet && !out ? <><WordTools onAdd={plusInWords} />{phone && !beside && <KeyboardDown />}</> : !(picked.length && !quiet && !out) ? null : (
-    <>
-      {picked.length === 1 && pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings phone={!!phone} item={pickedVideo} onSet={setVideo} onPoster={() => { askPicture(true) }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
-      {picked.length === 1 && pickedIsText && typeof pickedFirst?._key === 'string' && (editing
-        ? <><WordTools onAdd={plusInWords} />{phone && !beside && <KeyboardDown />}</>
-        : <IconButton icon="edit" label="Edit" onPress={() => { const items = pickedCell?.piece.items ?? []; if (canType(items)) setEditing(items[items.length - 1]._key); else onEdit(pickedFirst._key) }} data-bar-edit="" />)}
-      {picked.length === 1 && pickedPicture && <IconButton icon="picture" label="Change image" onPress={() => { askPicture() }} data-change-image="" />}
-      {/* the form at this picture: its caption and alt text are typed there, as a video's are */}
-      {picked.length === 1 && pickedPicture && pickedPicture.item !== NEW_ITEM && !pickedVideo && <IconButton icon="edit" label="Edit" onPress={() => onEdit(pickedPicture.key, pickedPicture.item)} data-bar-edit="" />}
-      <RemoveButton onPress={() => { setEditing(null); removePicked() }} />
-    </>
+  const one = picked.length === 1
+  const text = one && pickedIsText && typeof pickedFirst?._key === 'string'
+  const actions = newWords && !quiet && !out ? <PickButtons words={{onAdd: plusInWords}} keyboard={!!phone && !beside} /> : !(picked.length && !quiet && !out) ? null : (
+    <PickButtons
+      video={one && pickedVideo && typeof pickedFirst?._key === 'string' ? {phone: !!phone, item: pickedVideo, onSet: setVideo, onPoster: () => { askPicture(true) }, onEdit: () => onEdit(pickedFirst._key, pickedVideo._key)} : undefined}
+      onPicture={one && pickedPicture ? () => { askPicture() } : undefined}
+      /* the form at this picture: its caption and alt text are typed there, as a video's are */
+      onEdit={one && pickedPicture && pickedPicture.item !== NEW_ITEM && !pickedVideo ? () => onEdit(pickedPicture.key, pickedPicture.item) : undefined}
+      onWords={text && !editing ? () => { const items = pickedCell?.piece.items ?? []; if (canType(items)) setEditing(items[items.length - 1]._key); else onEdit(pickedFirst._key) } : undefined}
+      words={text && editing ? {onAdd: plusInWords} : undefined}
+      keyboard={text && !!editing && !!phone && !beside}
+      onRemove={() => { setEditing(null); removePicked() }} />
   )
   const kbPad = useKeepTyping(!!phone && !beside && (!!editing || typingField), scroller, () => caretLine() ?? scroller.current?.querySelector<HTMLElement>('[data-typing], [data-block-fields] :focus') ?? null, [editing, typingField])
   /* a picked Button or Embed shows what it is made of under it: where that is, measured on the page */
@@ -802,8 +802,8 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const wrap = scroller.current?.querySelector<HTMLElement>('[data-page-wrap]')
     if (!cell || !wrap) { if (fieldsAt) setFieldsAt(null); return }
     const c = cell.getBoundingClientRect(), w = wrap.getBoundingClientRect()
-    const width = Math.min(360, w.width - 16)
-    const next = {x: Math.round(Math.max(8, Math.min(c.left - w.left, w.width - width - 8))), y: Math.round(c.bottom - w.top + 8 + (barBelow && !phone ? 48 : 0)), width}
+    const at = underPiece(c.left - w.left, c.bottom - w.top, w.width, barBelow && !phone)
+    const next = {...at, x: Math.round(at.x)}
     if (JSON.stringify(next) !== JSON.stringify(fieldsAt)) setFieldsAt(next)
   })
   const src = (i: any) => cdnSrc(i?.asset?._ref, projectId, dataset)
@@ -885,7 +885,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
             </div>
           </div>
           {chooser && <Chooser reveal={!!phone} x={chooser.x} y={chooser.y} only={chooser.after ? ['image', 'button', 'embed'] : ['image', 'text', 'button', 'embed']} onCancel={() => setChooser(null)} onChoose={(k) => addBox(k as NewKind)} />}
-          {fieldsAt && pickedFields && pickedFirst && <BlockFields key={pickedVideo?._key ?? pickedFirst._key} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} item={pickedVideo ?? list.find((b) => b?._key === pickedFirst._key) ?? pickedFirst} {...fieldsAt} focus={fresh === pickedFirst._key} onChange={(next) => { const row = pickedVideo && list.find((b) => b?._key === pickedFirst._key); setBlock(row ? {...row, items: row.items.map((i: any) => (i._key === next._key ? next : i))} : next) }} onTyping={setTypingField} />}
+          {fieldsAt && pickedFields && pickedFirst && <PieceFields key={pickedVideo?._key ?? pickedFirst._key} piece={list.find((b) => b?._key === pickedFirst._key) ?? pickedFirst} video={pickedVideo} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} {...fieldsAt} focus={fresh === pickedFirst._key} onPiece={setBlock} onTyping={setTypingField} />}
         </div>
       </div>
       {phone && actions && slot && createPortal(actions, slot)}

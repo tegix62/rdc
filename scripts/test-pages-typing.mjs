@@ -18,6 +18,7 @@ const blk = (key, text, more = {}, marks = []) => ({_type: 'block', _key: key, s
 const docs = () => ({
   bp1: {_id: 'bp1', _type: 'blogPost', title: 'Post', slug: {current: 'post'}, publishedAt: '2024-01-01T00:00:00Z', body: [blk('a', 'First'), blk('b', 'Small one', {style: 'h3'}), blk('c', 'Under', {}, ['underline'])]},
   pg1: {_id: 'pg1', _type: 'page', title: 'About', slug: {current: 'about'}, sections: [{_type: 'textSection', _key: 'tx', body: [blk('a', 'First'), blk('b', 'Small one', {style: 'h3'}), blk('c', 'Under', {}, ['underline'])]}]},
+  pg2: {_id: 'pg2', _type: 'page', title: 'Beside', slug: {current: 'beside'}, sections: [{_type: 'mediaRowSection', _key: 'mr', items: [{_type: 'mediaTextItem', _key: 'mt', body: [blk('a', 'First'), blk('b', 'Old small', {style: 'h4'}), blk('c', 'Under')]}]}]},
   cs1: {_id: 'cs1', _type: 'caseStudy', pageType: 'Case Study', title: 'Chateau', slug: {current: 'chateau'}, sections: [], summary: [blk('a', 'Summary words')], creditsText: [blk('a', 'Credit words')]},
 })
 
@@ -169,6 +170,21 @@ for (const id of ['bp1', 'pg1']) {
   await p.keyboard.press('Enter'); await paste(p, '<span>more</span>'); await done(t)
   got = say(await bodyOf(p, id))
   check(`${name}: words pasted into an empty bullet stay a bullet`, got === 'h2:New / bullet:item / bullet:more', got)
+  await t.ctx.close()
+}
+
+/* words beside a picture: the same buttons, and what is there stays */
+for (const size of SIZES) {
+  const t = await open(size, 'pg2'), {p, name} = t
+  const body = () => p.evaluate(() => (window.__docs['drafts.pg2'] ?? window.__docs.pg2).sections[0].items[0].body)
+  const at = (key) => p.evaluate((key) => { const r = document.createRange(); r.selectNodeContents(document.querySelector(`[data-typing] [data-para="${key}"]`)); r.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(r) }, key)
+  await intoLast(t, 'pg2')
+  await at('b'); await p.keyboard.type(' words'); await at('a'); await t.tap('[data-heading]:visible'); await at('c'); await t.tap('[data-quote]:visible')
+  await done(t)
+  const got = say(await body())
+  check(`${name}: beside a picture, Heading and Quote are saved and an h4 typed in stays h4`, got === 'h2:First / h4:Old small words / quote:Under', got)
+  const drawn = await p.evaluate(() => [...document.querySelectorAll('[data-words-lines] p[data-para]')].map((e) => { const s = getComputedStyle(e); return `${s.fontWeight}/${s.fontStyle}/${s.borderLeftWidth}` }).join(' '))
+  check(`${name}: beside a picture, both headings are bold and the quote has its line`, drawn === '700/normal/0px 700/normal/0px 400/italic/3px', drawn)
   await t.ctx.close()
 }
 

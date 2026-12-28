@@ -765,6 +765,7 @@
 .media-row__text > * + * {
   margin-top: var(--space-2);
 }
+.media-row__text h2,
 .media-row__text h3,
 .media-row__text h4 {
   font-family: var(--font-heading);

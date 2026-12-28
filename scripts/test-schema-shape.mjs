@@ -445,7 +445,7 @@ check('no empty fieldset is left behind', !(csType?.fieldsets ?? []).some((f) =>
   const blk = body?.of?.find((m) => m.type === 'block')
   check(
     'text has headings, bold, italic, lists and links',
-    JSON.stringify((blk?.styles ?? []).map((x) => x.value)) === JSON.stringify(['normal', 'h3', 'h4']) &&
+    JSON.stringify((blk?.styles ?? []).map((x) => x.value)) === JSON.stringify(['normal', 'h2', 'h3', 'h4', 'blockquote']) &&
       ['strong', 'em'].every((v) => (blk?.marks?.decorators ?? []).some((d) => d.value === v)) &&
       (blk?.marks?.annotations ?? []).some((a) => a.name === 'link') &&
       (blk?.lists ?? []).length === 2,

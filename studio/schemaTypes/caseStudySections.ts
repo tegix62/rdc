@@ -340,8 +340,11 @@ export const mediaTextItem = defineType({
           type: 'block',
           styles: [
             {title: 'Normal', value: 'normal'},
-            {title: 'Heading', value: 'h3'},
+            // h2, h3 and a quote are what Pages' buttons write everywhere; h4 is what older text holds
+            {title: 'Heading', value: 'h2'},
+            {title: 'Smaller heading', value: 'h3'},
             {title: 'Small heading', value: 'h4'},
+            {title: 'Quote', value: 'blockquote'},
           ],
           lists: [
             {title: 'Bullets', value: 'bullet'},

@@ -40,6 +40,8 @@ check('untouched h3, quote and number come back the very same', W.fromTyped(rich
 const marked = [p('u', [sp('a', ['underline']), sp('b', ['strike-through']), sp('c', ['code'])])]
 { const h = W.toHtml(marked); check('underline, strike and code are drawn as themselves, not as links', h.includes('<u>a</u>') && h.includes('<s>b</s>') && h.includes('<code>c</code>') && !h.includes('data-link'), h) }
 { const t = [as(marked[0])]; t[0].runs = [...t[0].runs, {text: ' more', marks: []}]; const r = W.fromTyped(marked, t, key); check('and are kept when the words are typed in', r[0].children.map((c) => c.marks.join()).join('|') === 'underline|strike-through|code|', JSON.stringify(r)) }
+/* h4 is older text in a row beside a picture: the buttons do not write it, and typing in it must keep it */
+{ const old = [p('s', [sp('Old')], {style: 'h4'})], t = [{key: 's', runs: [{text: 'Old words', marks: []}], head: 'h4', quote: false, list: false}]; check('an h4 stays h4 when its words are typed in', W.toHtml(old).includes('data-h="4"') && W.fromTyped(old, t, key)[0].style === 'h4') }
 /* what is pasted */
 const {JSDOM} = await import('jsdom')
 const paste = (html) => W.fromPasted(new new JSDOM('').window.DOMParser().parseFromString(html, 'text/html').body)

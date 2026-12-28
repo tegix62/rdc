@@ -34,6 +34,8 @@ At 59a18bc, plus two of the Pages fixes: **105,875**. `src` 43,633, `scripts` (m
 After P12, P13 and M1 to M5: **106,234**. It went up: about 110 of that is the two fixes and their tests, and the
 shared parts of M3 to M5 (`PlusButton`, `PickedPiece.tsx`, `useDeals`) came out longer than the copies they replaced.
 
+After T1, T2, T4, T6, P17, P18, R14, R15 and the dead stage editor: **104,066** (105,311 before them).
+
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
 
 ## Pages

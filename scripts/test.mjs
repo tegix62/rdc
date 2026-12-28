@@ -50,7 +50,10 @@ const names = words.filter((w) => !KINDS.includes(w))
 const tests = readdirSync(path.join(root, 'scripts'))
   .filter((f) => /^test-.*\.mjs$/.test(f))
   .sort()
-  .map((file) => ({file, kind: kindOf(readFileSync(path.join(root, 'scripts', file), 'utf8'))}))
+  .map((file) => {
+    const source = readFileSync(path.join(root, 'scripts', file), 'utf8')
+    return {file, kind: kindOf(source), timed: source.includes('performance.now(')}
+  })
   .filter((t) => !names.length || names.some((n) => (AREAS[n] ? AREAS[n].test(t.file) : t.file.includes(n))))
   .filter((t) => (kinds.length ? kinds.includes(t.kind) : t.kind !== 'live' || names.includes(t.file)))
 
@@ -101,13 +104,14 @@ function report(r) {
 const extraFor = (t) => (t.kind === 'live' && process.env.SITE_URL ? [process.env.SITE_URL] : [])
 const skipped = []
 
-// Quick ones side by side.
-const queue = tests.filter((t) => t.kind === 'quick')
+// Quick ones side by side, except those that time themselves: crowded, they read as slow, so they follow one at a time.
+const queue = tests.filter((t) => t.kind === 'quick' && !t.timed)
 await Promise.all(
   Array.from({length: availableParallelism()}, async () => {
     for (let t; (t = queue.shift()); ) report(await run(t.file))
   }),
 )
+for (const t of tests.filter((t) => t.kind === 'quick' && t.timed)) report(await run(t.file))
 
 // The rest one at a time: browsers are heavy, and some build into the same folders.
 let rest = tests.filter((t) => t.kind !== 'quick')

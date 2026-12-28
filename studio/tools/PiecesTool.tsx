@@ -16,8 +16,8 @@ import {freeSlug, isSketch, isVideo, matchPieces, pairDrafts, pictureOf, project
 import {Group, RButton, R_CSS} from './button'
 import {ToolBar} from './ToolBar'
 import {useListSteps, useUndoKeys, type ListStep, type ListSteps} from './undo'
-import {cdnSrc} from './pages/PageCanvas'
-import {Pictures} from './pages/Pictures'
+import {cdnSrc, Pictures} from './pages/Pictures'
+import {newPicture} from '../../src/lib/builder/edit'
 import {PublishButton, useProblem} from './PublishButton'
 import {publishProblem} from './pages/newPage'
 import {say, saveNow, withWaiting} from './pages/saving'
@@ -342,8 +342,7 @@ function PiecesTool() {
         )}
         {choosing && <Pictures phone={phone} onClose={() => setChoosing(null)} onPick={(assetId) => edit(choosing.id, choosing.write, (d) => {
           const {field} = pictureOf(d)
-          const {asset: _a, hotspot: _h, crop: _c, ...rest} = d[field] ?? {}
-          return {[field]: {...rest, _type: 'image', asset: {_type: 'reference', _ref: assetId}}}
+          return {[field]: newPicture(assetId, d[field])}
         })} />}
       </div>
       <input ref={picker} data-add-files type="file" accept="image/*" multiple style={{display: 'none'}} onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; add(files) }} />

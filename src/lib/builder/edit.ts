@@ -111,13 +111,15 @@ export function setBody(sections: Sections, rowKey: string, itemKey: string | nu
   return sections.map((s) => (s?._key !== rowKey ? s : itemKey === null ? {...s, body} : {...s, items: (s.items ?? []).map((it: any) => (it?._key === itemKey ? {...it, body} : it))}))
 }
 
-/** A picture in an item of a row, by the id of its asset. */
-export function setImage(sections: Sections, rowKey: string, itemKey: string, assetId: string): Sections {
-  const i = indexOf(sections, rowKey)
-  if (i < 0 || !isRow(sections[i])) return sections
-  if (!(sections[i].items ?? []).some((it: any) => it?._key === itemKey)) return sections
-  const image = {_type: 'image', asset: {_type: 'reference', _ref: assetId}}
-  return sections.map((s, j) => (j === i ? {...s, items: s.items.map((it: any) => (it._key === itemKey ? {...it, image} : it)).map((it: any) => it)} : s))
+/** A field's picture, by the id of its asset. `was`: what the field held; all but the old picture's file and crop is kept. */
+export function newPicture(assetId: string, was?: any) {
+  const {asset: _a, hotspot: _h, crop: _c, ...rest} = was ?? {}
+  return {...rest, _type: 'image', asset: {_type: 'reference', _ref: assetId}}
+}
+
+/** A picture in an item of a row, by the id of its asset; `field`: a video's poster. */
+export function setImage(sections: Sections, rowKey: string, itemKey: string, assetId: string, field: 'image' | 'videoPoster' = 'image'): Sections {
+  return setItemField(sections, rowKey, itemKey, field, newPicture(assetId))
 }
 
 /** An item taken out of its row and made a row of its own at index `at` of what is left (the empty space of the page). */

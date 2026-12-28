@@ -33,13 +33,13 @@ import {useKeepTyping} from './useKeepTyping'
 import {edgeScroll} from './edgeScroll'
 import {useHold, type Press} from './hold'
 import {Plus} from './Plus'
-import {Pictures} from './Pictures'
+import {cdnSrc, Pictures} from './Pictures'
 import {useDeleteKey} from './useDeleteKey'
 import {afterPress, BESIDE_W, KeyboardDown, OnPiece, PanelChoice, RemoveButton} from './PhoneChrome'
 import {Group, IconButton} from '../button'
 import type {Beside} from './PhoneChrome'
 import {caretToTap, tappedAt} from './caret'
-import {HEADING, setBody} from '../../../src/lib/builder/edit'
+import {HEADING, newPicture, setBody} from '../../../src/lib/builder/edit'
 import {isLine} from '../../../src/lib/blocks'
 import {WorkFace} from './WorkFace'
 import {BlockFace, BlockFields, hasFields} from './BlockFace'
@@ -71,11 +71,6 @@ const FINGER = 44
 export function pageSize(areaWidth: number) {
   const width = Math.max(480, Math.min(MAX_PAGE, Math.floor(areaWidth - 2 * SIDE)))
   return {width, viewport: {width, height: Math.round((width * 900) / 1512)}}
-}
-
-export function cdnSrc(ref: unknown, projectId: string, dataset: string, w = 800): string | null {
-  const m = typeof ref === 'string' ? /^image-([A-Za-z0-9]+)-(\d+x\d+)-([a-z0-9]+)$/.exec(ref) : null
-  return m ? `https://cdn.sanity.io/images/${projectId}/${dataset}/${m[1]}-${m[2]}.${m[3]}?w=${w}&auto=format` : null
 }
 
 const BLOCK_NAMES: Record<string, string> = {
@@ -855,7 +850,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
         {zoomOut && !onPhone && api && <button type="button" data-zoom-back aria-label="Zoom back in here" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); api.onZoomIn((e.clientY - b.top + (b.top - (scroller.current?.querySelector('[data-case-top]')?.getBoundingClientRect().top ?? b.top))) / scale, scroller.current) }} style={{position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 90, margin: 0, padding: 0, border: 0, background: 'none', cursor: 'zoom-in'}} />}
       </div>
     </div>
-    {asked && api && <Pictures now={(() => { const sec = secOf(asked.rowKey), it = isOwnBlock(sec?._type) ? sec : itemOf(sec, asked.itemKey); return (asked.poster ? it?.videoPoster : it?.image)?.asset?._ref })()} phone={onPhone} onClose={closePictures} onPick={(id) => (asked.poster ? api.onPoster?.(asked.rowKey, asked.itemKey, id) : isOwnBlock(secOf(asked.rowKey)?._type) ? api.onSetHome?.(asked.rowKey, 'image', {_type: 'image', asset: {_type: 'reference', _ref: id}}) : api.onImage(asked.rowKey, asked.itemKey, id))} />}
+    {asked && api && <Pictures now={(() => { const sec = secOf(asked.rowKey), it = isOwnBlock(sec?._type) ? sec : itemOf(sec, asked.itemKey); return (asked.poster ? it?.videoPoster : it?.image)?.asset?._ref })()} phone={onPhone} onClose={closePictures} onPick={(id) => (asked.poster ? api.onPoster?.(asked.rowKey, asked.itemKey, id) : isOwnBlock(secOf(asked.rowKey)?._type) ? api.onSetHome?.(asked.rowKey, 'image', newPicture(id)) : api.onImage(asked.rowKey, asked.itemKey, id))} />}
     </>
   )
 }

@@ -42,16 +42,16 @@ import {afterPress, KeyboardDown, OnPiece, RemoveButton} from './PhoneChrome'
 import {IconButton} from '../button'
 import type {Beside} from './PhoneChrome'
 import {tappedAt} from './caret'
-import {Pictures} from './Pictures'
+import {cdnSrc, Pictures} from './Pictures'
 import {edgeScroll} from './edgeScroll'
 import {useHold, type Press} from './hold'
 import {Plus} from './Plus'
 import {VideoSettings} from './VideoSettings'
 import {Clip, useClips} from './Clip'
 import {BlockFace, BlockFields, hasFields} from './BlockFace'
-import {setImage, setItemField} from '../../../src/lib/builder/edit'
+import {newPicture, setImage, setItemField} from '../../../src/lib/builder/edit'
 import {DealsStrip} from './DealsStrip'
-import {cdnSrc, pageSize} from './PageCanvas'
+import {pageSize} from './PageCanvas'
 import {useDeleteKey} from './useDeleteKey'
 import type {GridId} from './gridLines'
 import {FEEL_CSS, give, lean, step, useSlide, useArea} from './feel'
@@ -78,13 +78,6 @@ const EditContext = createContext<EditApi | null>(null)
 /* The page's faces (src/styles/parts/01-base.css): Gothic A1 for reading, Inter Tight for headings; loaded in sanity.config.ts */
 const BODY_FACE = "'Gothic A1', sans-serif"
 const HEADING_FACE = "'Inter Tight Variable', 'Inter Tight', sans-serif"
-
-/* image-<id>-<W>x<H>-<ext> to a CDN address, by hand: no dependency, nothing stored. */
-export function imageSrc(item: any, projectId: string, dataset: string): string | null {
-  const ref = item?.asset?._ref
-  const m = typeof ref === 'string' ? /^image-([A-Za-z0-9]+)-(\d+x\d+)-([a-z0-9]+)$/.exec(ref) : null
-  return m ? `https://cdn.sanity.io/images/${projectId}/${dataset}/${m[1]}-${m[2]}.${m[3]}?w=800&auto=format` : null
-}
 
 const css = (s: string): CSSProperties =>
   Object.fromEntries(s.split(';').filter(Boolean).map((d) => {
@@ -501,16 +494,16 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     if (!picked.length) askEmpty(c)
     setPicked((p) => (p.includes(c.index) ? [] : [c.index])) // one at a time: another may be off the screen
   }
-  const changeImage = (assetId: string, key: string, itemKey?: string) => {
+  const changeImage = (assetId: string, key: string, itemKey?: string, field: 'image' | 'videoPoster' = 'image') => {
     /* on the post as it is when the picture is there: an upload takes a while, and words may have been typed meanwhile */
-    const ref = {_type: 'reference', _ref: assetId}
+    const image = newPicture(assetId)
     write((d: any) => {
-      if (key === 'header') return {mainImage: {...(d.mainImage ?? {_type: 'image'}), asset: ref}}
+      if (key === 'header') return {mainImage: {...(d.mainImage ?? {_type: 'image'}), asset: image.asset}}
       const all: any[] = Array.isArray(d.body) ? d.body : []
       if (!all.some((i) => i?._key === key)) return null
-      if (itemKey === NEW_ITEM) return {body: all.map((i) => (i?._key === key ? {...i, items: [{_type: 'mediaImage', _key: `${key}i`, image: {_type: 'image', asset: ref}}]} : i))}
-      if (itemKey) { const next = setImage(all, key, itemKey, assetId); return next === all ? null : {body: next} }
-      return {body: all.map((i) => (i?._key === key ? {...i, asset: ref} : i))}
+      if (itemKey === NEW_ITEM) return {body: all.map((i) => (i?._key === key ? {...i, items: [{_type: 'mediaImage', _key: `${key}i`, image}]} : i))}
+      if (itemKey) { const next = setImage(all, key, itemKey, assetId, field); return next === all ? null : {body: next} }
+      return {body: all.map((i) => (i?._key === key ? {...i, asset: image.asset} : i))}
     })
   }
   /* Typing: one patch when the typing stops. */
@@ -619,14 +612,6 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     if (typeof rowKey !== 'string' || !pickedVideo) return
     const next = setItemField(list, rowKey, pickedVideo._key, field, value)
     if (next !== list) write({body: next}, {body: list})
-  }
-  const changePoster = (assetId: string, rowKey: string, itemKey: string) => {
-    /* on the post as it is when the picture is there, as changeImage does */
-    write((d: any) => {
-      const all: any[] = Array.isArray(d.body) ? d.body : []
-      const next = setItemField(all, rowKey, itemKey, 'videoPoster', {_type: 'image', asset: {_type: 'reference', _ref: assetId}})
-      return next === all ? null : {body: next}
-    })
   }
   const pickedCell = selected !== null ? model?.cells.find((c) => c.index === selected) : undefined
   const pickedFirst = pickedCell?.piece.items[0]
@@ -821,7 +806,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const next = {x: Math.round(Math.max(8, Math.min(c.left - w.left, w.width - width - 8))), y: Math.round(c.bottom - w.top + 8 + (barBelow && !phone ? 48 : 0)), width}
     if (JSON.stringify(next) !== JSON.stringify(fieldsAt)) setFieldsAt(next)
   })
-  const src = (i: any) => imageSrc(i, projectId, dataset)
+  const src = (i: any) => cdnSrc(i?.asset?._ref, projectId, dataset)
   const thumbs = <DealsStrip bar={!!phone} readable={!!saved} rows={{sections: Array.isArray(body) ? body : [], layout: column}} rowsOn={!spec} onRows={() => { if (spec) { setPicked([]); save(undefined) } }} deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={!spec || current < 0 ? -1 : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true); onLaid?.() }} latticeId={layout?.latticeId ?? gridId} />
   const firstText = model?.cells.find((c) => c.piece.items.some((i: any) => i?._type === 'block'))
   const baseline = gridOn && moving // the text lines are there only while a box moves, as on every page
@@ -907,7 +892,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
         </div>
       </div>
       {phone && actions && slot && createPortal(actions, slot)}
-      {asked && <Pictures now={assetOf(asked.poster ? pickedVideo?.videoPoster?.asset : asked.key === 'header' ? doc.mainImage?.asset : asked.item ? list.find((b) => b?._key === asked.key)?.items?.find((i: any) => i._key === asked.item)?.image?.asset : pictureIn(list.find((b) => b?._key === asked.key))?.asset)} phone={!!phone} onClose={closePictures} onPick={(id) => (asked.poster ? changePoster(id, asked.key, asked.item!) : changeImage(id, asked.key, asked.item))} />}
+      {asked && <Pictures now={assetOf(asked.poster ? pickedVideo?.videoPoster?.asset : asked.key === 'header' ? doc.mainImage?.asset : asked.item ? list.find((b) => b?._key === asked.key)?.items?.find((i: any) => i._key === asked.item)?.image?.asset : pictureIn(list.find((b) => b?._key === asked.key))?.asset)} phone={!!phone} onClose={closePictures} onPick={(id) => changeImage(id, asked.key, asked.item, asked.poster ? 'videoPoster' : 'image')} />}
       {(hasContent || !!spec) && (phone === 'wide' ? thumbs : !phone && strip ? createPortal(thumbs, strip) : null)}
     </div>
     </EditContext.Provider>

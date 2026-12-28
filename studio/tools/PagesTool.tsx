@@ -15,7 +15,7 @@ import {useClient} from 'sanity'
 import {route, useRouter} from 'sanity/router'
 import {PostCanvas} from './pages/PostCanvas'
 import type {PostCtl, PostState} from './pages/PostCanvas'
-import {addToRow, setItemField, moveItem, moveItemToNewRow, moveRow, placeRow, removeItem, setImage, setRow, setBody, setHeading} from '../../src/lib/builder/edit'
+import {addToRow, setItemField, moveItem, moveItemToNewRow, moveRow, placeRow, removeItem, setImage, newPicture, setRow, setBody, setHeading} from '../../src/lib/builder/edit'
 import {parsePostLayout} from '../../src/lib/layout/postFlow'
 import type {Layout} from '../../src/lib/layout/types'
 import {serializeLayout} from '../../src/lib/layout/spec'
@@ -230,7 +230,7 @@ function PagesTool() {
       Promise.resolve((client as any).assets.upload('image', file, {filename: file.name})).then((asset: any) => later((all) => setImage(all, rowKey, itemKey, asset._id))).catch(() => say('The picture was not added. Try it again'))
     },
     onSetItem: (rowKey, itemKey, field, value) => apply(setItemField(now.current, rowKey, itemKey, field, value)),
-    onPoster: (rowKey, itemKey, assetId) => later((all) => setItemField(all, rowKey, itemKey, 'videoPoster', {_type: 'image', asset: {_type: 'reference', _ref: assetId}})),
+    onPoster: (rowKey, itemKey, assetId) => later((all) => setImage(all, rowKey, itemKey, assetId, 'videoPoster')),
     onEditItem: (rowKey, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc?._type, path: `sections[_key=="${rowKey}"].items[_key=="${itemKey}"]`}),
     onMoveRow: (rowKey, to) => apply(moveRow(now.current, rowKey, to)),
     onMoveItem: (from, itemKey, toRow, index) => apply(moveItem(now.current, from, itemKey, toRow, index)),

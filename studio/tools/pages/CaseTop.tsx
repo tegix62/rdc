@@ -21,6 +21,7 @@ import {Clip} from './Clip'
 import {KeyboardDown, OnPiece, RemoveButton} from './PhoneChrome'
 import {slugify} from './PageSettings'
 import {Pictures} from './Pictures'
+import {newPicture} from '../../../src/lib/builder/edit'
 import {say} from './saving'
 import {TypeWords, WordTools} from './TypeWords'
 import {DrawnWords, wordsCss} from './DrawnWords'
@@ -113,7 +114,7 @@ export function CaseTop({doc, write, src, width, scale, phoneView, onPhone, besi
   const whole = doc.heroFit === 'whole' && !isFilm
   const logo = doc.clientLogo?.asset?._ref
 
-  const setPicture = (field: 'mainImage' | 'clientLogo', id: string) => write((d) => { const {asset: _a, hotspot: _h, crop: _c, ...rest} = d[field] ?? {}; return {[field]: {...rest, _type: 'image', asset: {_type: 'reference', _ref: id}}} })
+  const setPicture = (field: 'mainImage' | 'clientLogo', id: string) => write((d) => ({[field]: newPicture(id, d[field])}))
   const dropped = (field: 'mainImage' | 'clientLogo') => ({
     onDragOver: (e: React.DragEvent) => e.preventDefault(),
     onDrop: (e: React.DragEvent) => {

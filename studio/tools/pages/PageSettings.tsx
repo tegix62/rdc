@@ -15,8 +15,8 @@ import {POST_CATEGORIES, WORK_CATEGORIES} from '../../lib/categories'
 import {pathFor} from '../../components/PagePreview'
 import type {Problem} from './newPage'
 import type {Change} from './usePageDoc'
-import {cdnSrc} from './PageCanvas'
-import {Pictures} from './Pictures'
+import {cdnSrc, Pictures} from './Pictures'
+import {newPicture} from '../../../src/lib/builder/edit'
 import {Plus} from './Plus'
 import {useKeyboard} from './PhoneChrome'
 import {ALERT, COLOR, INK, LABEL as NAME, NAVY} from '../look'
@@ -84,7 +84,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
   const [choosing, setChoosing] = useState(false)
   const pictureRef = doc?.[PICTURE]?.asset?._ref ?? doc?.mainImage?.asset?._ref
   const picture = cdnSrc(pictureRef, projectId as string, dataset as string, 720)
-  const setPicture = (id: string) => write((d) => { const {asset: _a, hotspot: _h, crop: _c, ...rest} = d[PICTURE] ?? {}; return {[PICTURE]: {...rest, _type: 'image', asset: {_type: 'reference', _ref: id}}} })
+  const setPicture = (id: string) => write((d) => ({[PICTURE]: newPicture(id, d[PICTURE])}))
   useEffect(() => { setDesc(doc?.[DESC] ?? '') }, [doc?.[DESC]])
 
   const boxes = {title: useRef<HTMLInputElement>(null), address: useRef<HTMLInputElement>(null)}

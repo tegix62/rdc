@@ -53,7 +53,8 @@ Second review, 2026-12-28, the skipped files (items tested in a stand-in Studio,
   Chris, 28 Dec: keep old thumbnails. `shuffle.ts` `redeal`.
 - [x] P13 Bug, fixed with M1: on a post, Undo moved the pick to another piece, and Delete removed that one.
 - [ ] P14 Shuffle's thumbnail history is written twice, with different rules (read). Fix P12 with it.
-- [ ] P15 Setting a picture and building its address are each written twice (read). Small.
+- [x] P15 Setting a picture and building its address were each written twice. Now `newPicture` and `setImage`
+  (`src/lib/builder/edit.ts`) and `cdnSrc` (`pages/Pictures.tsx`), for Pages, posts, Pieces and Site.
 - [ ] P16 Text boxes (40 and 44px), the site button and height watching are each drawn several times (read). Small;
   visible size shifts.
 - [ ] P17 Shuffle builds a `measure` it never uses (tested by search). `shuffle.ts`. Tiny.
@@ -63,7 +64,7 @@ Merging the two canvases, in order (`test-pages-tool.mjs` for each, `test-post-l
 goldens throughout):
 
 - [x] M1 Posts remember picks by piece (P13).
-- [ ] M2 Share the picture helpers (P15).
+- [x] M2 Share the picture helpers (P15).
 - [ ] M3 Share the "+" button and add menu.
 - [ ] M4 Share a picked piece's buttons, and placing the Button, Embed and video fields (compare at 1440 and 390).
 - [ ] M5 One Shuffle history, with P12 fixed (P14).

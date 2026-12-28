@@ -22,7 +22,7 @@ import {pageRows} from './rows'
 import {REFERENCE} from '../measure'
 import {hasLoose, isLooseId} from './place'
 import {putAbove} from './loose'
-import type {Box, Layout, Measure} from '../layout/types'
+import type {Box, Layout} from '../layout/types'
 
 export type Pick = {rowKey: string; itemKey?: string}
 
@@ -124,7 +124,7 @@ function split(sections: any[], picked: Pick[]): {sections: any[]; keys: string[
 }
 
 export function shufflePicked(
-  sections: any[], layout: Layout | null, picked: Pick[], latticeId: string, seed: number, measure: Measure,
+  sections: any[], layout: Layout | null, picked: Pick[], latticeId: string, seed: number,
 ): ShuffleResult {
   const lat = LATTICES[latticeId] ?? LATTICES.six
   const s = split(sections, picked)

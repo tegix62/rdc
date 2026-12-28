@@ -19,10 +19,8 @@ import {addToRow, setItemField, moveItem, moveItemToNewRow, moveRow, placeRow, r
 import {parsePostLayout} from '../../src/lib/layout/postFlow'
 import type {Layout} from '../../src/lib/layout/types'
 import {serializeLayout} from '../../src/lib/layout/spec'
-import {typeStyles} from '../../src/lib/layout/render'
 import {boxesInOrder, inSight, joinLoose, putAbove} from '../../src/lib/builder/loose'
 import {freshPage, pagesLayout, reconcile, redeal, shufflePicked} from '../../src/lib/builder/shuffle'
-import {measureFromDom} from '../lib/measureDom'
 import {GRID_IDS, LATTICE_OF, gridOf} from './pages/gridLines'
 import {DealsStrip, useDeals} from './pages/DealsStrip'
 import type {DealShot} from './pages/DealsStrip'
@@ -161,16 +159,13 @@ function PagesTool() {
     /* with nothing picked the whole page is laid out afresh on the lit grid; a few picked pieces stay on the grid the rest is on */
     const from = !live.length && prev?.latticeId !== LATTICE_OF[grid] ? null : prev
     const latticeId = from?.latticeId ?? LATTICE_OF[grid]
-    const m: any = measureFromDom(24, typeStyles('site'))
-    try {
-      const seed = Math.floor(Math.random() * 1e9)
-      const r = live.length ? shufflePicked(before, from, chosen, latticeId, seed, m) : freshPage(before, latticeId, seed, deals.map((d) => d.layout), prev)
-      if (!r) return // the only way this grid has for the page is the one on show
-      now.current = r.sections
-      void write({sections: r.sections, layoutSpec: serializeLayout(r.layout)}, {sections: before, layoutSpec: specNow.current})
-      setPicks(live.length ? (r.picked as Pick[]) : [])
-      addDeal({sections: r.sections, layout: r.layout}, prev ? {sections: before, layout: prev} : undefined)
-    } finally { m.dispose?.() }
+    const seed = Math.floor(Math.random() * 1e9)
+    const r = live.length ? shufflePicked(before, from, chosen, latticeId, seed) : freshPage(before, latticeId, seed, deals.map((d) => d.layout), prev)
+    if (!r) return // the only way this grid has for the page is the one on show
+    now.current = r.sections
+    void write({sections: r.sections, layoutSpec: serializeLayout(r.layout)}, {sections: before, layoutSpec: specNow.current})
+    setPicks(live.length ? (r.picked as Pick[]) : [])
+    addDeal({sections: r.sections, layout: r.layout}, prev ? {sections: before, layout: prev} : undefined)
   }
   /* the lit grid again hides the lines; any grid shows them (another one also becomes the grid) */
   const pickGrid = (g: GridId) => {

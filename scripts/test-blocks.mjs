@@ -67,7 +67,7 @@ for (const g of ['mobile', 'six', 'rail', 'times', 'tufte']) {
   const pic = (k) => ({_type: 'mediaRowSection', _key: k, items: [{_type: 'mediaImage', _key: `${k}i`}]})
   let narrow = 0
   for (let seed = 1; seed <= 40; seed++) {
-    const r = shufflePicked([pic('p'), pic('q'), withForm[1]], null, [{rowKey: 'f', itemKey: 'f'}], g, seed, {textRows: () => 8, headRows: () => 4, captionRows: () => 2})
+    const r = shufflePicked([pic('p'), pic('q'), withForm[1]], null, [{rowKey: 'f', itemKey: 'f'}], g, seed)
     const b = r.layout.boxes.find((x) => x.id === r.layout.pins.f)
     if (b.w < 14) narrow++
   }

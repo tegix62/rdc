@@ -60,8 +60,8 @@ Second review, 2026-12-28, the skipped files (items tested in a stand-in Studio,
   (`src/lib/builder/edit.ts`) and `cdnSrc` (`pages/Pictures.tsx`), for Pages, posts, Pieces and Site.
 - [ ] P16 Text boxes (40 and 44px), the site button and height watching are each drawn several times (read). Small;
   visible size shifts.
-- [ ] P17 Shuffle builds a `measure` it never uses (tested by search). `shuffle.ts`. Tiny.
-- [ ] P18 Two notes in `PageCanvas.tsx` describe old phone tapping (read). Tiny.
+- [x] P17 Shuffle no longer builds a `measure` it never used.
+- [x] P18 The notes in `PageCanvas.tsx` now say what a tap does, and that bold and italic are typed on the page.
 
 Merging the two canvases, in order (`test-pages-tool.mjs` for each, `test-post-layout-view.mjs` for post steps,
 goldens throughout):

@@ -483,15 +483,15 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     else api.onMoveItemToNewRow(d.rowKey, d.itemKey, (drop as any).at)
   }
   /*
-    A tap on a phone: it picks the piece, a second piece adds to the pick, and a picked piece taps off again (there is
-    no shift key). Words are typed in at once in Phone view; in Computer view, where they are small, two taps in a row do it.
+    A tap on a phone: it picks that piece and no other, and a picked piece taps off again (there is no shift key). Words
+    are typed in at once in Phone view; in Computer view, where they are small, two taps in a row do it.
   */
   const phoneTap = (e: React.PointerEvent, r: RowBox, it: RowItem) => {
     const key = `${r.key}:${it.key}`
     const now = Date.now()
     const before = lastTap.current
     lastTap.current = {key, t: now}
-    /* in Phone view one tap on words types there; bold, italic and links are Edit's, so those words are only picked */
+    /* in Phone view one tap on words types there; words that cannot be typed on the page are only picked */
     if (phoneView && it.kind === 'text') {
       const paras = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[data-para]')]
       const under = paras.find((p) => { const b = p.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom }) ?? paras.find((p) => p.dataset.plain === 'true')
@@ -504,8 +504,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     if (picks.some((p) => p.rowKey === r.key && p.itemKey === it.key)) setPicked(null)
     else pickItem(r, it)
   }
-  /* Double click on a box of words: typing, in the paragraph under the pointer (or the first that can be typed). Bold,
-     italic and links are not typed here: Structure opens at that paragraph, as on a post. */
+  /* Double click on a box of words: typing, in the paragraph under the pointer (or the first that can be typed). Words that
+     cannot be typed on the page open Structure at that paragraph, as on a post. */
   const typeAt = (e: React.MouseEvent, r: RowBox, it: RowItem) => {
     if (!live || it.kind !== 'text' || (e.target as HTMLElement).closest('[contenteditable]')) return
     const paras = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[data-para]')]

@@ -38,7 +38,7 @@ import type {NewKind} from '../../../src/lib/layout/pageBody'
 import {Chooser} from './Chooser'
 import {createPortal, flushSync} from 'react-dom'
 import {useKeepTyping} from './useKeepTyping'
-import {KeyboardDown, OnPiece, RemoveButton} from './PhoneChrome'
+import {afterPress, KeyboardDown, OnPiece, RemoveButton} from './PhoneChrome'
 import {IconButton} from '../button'
 import type {Beside} from './PhoneChrome'
 import {tappedAt} from './caret'
@@ -59,7 +59,7 @@ import type {Hold, Spot} from './feel'
 import {makeRoom, moveLoose} from '../../../src/lib/builder/loose'
 import {keyOf, drawnAt, tied, topsOf} from '../../../src/lib/builder/postMove'
 import {TypeWords, WordTools, caretLine, drawnRuns} from './TypeWords'
-import {canType, isHead, putWords, runsOf} from '../../../src/lib/builder/words'
+import {canType, isHead, putWords, runsOf, styleAttrs} from '../../../src/lib/builder/words'
 import {LATTICE_OF, columnLines} from './gridLines'
 import {insertInPost, layoutForOrder, moveInPost, removeFromPost} from '../../../src/lib/layout/postOrder'
 import {COLOR, NAVY} from '../look'
@@ -134,9 +134,14 @@ const TYPE_CSS = `
 [data-prose] [data-typing]>*{margin:0 0 calc(4*var(--b));min-height:calc(3*var(--b));hyphens:auto}
 [data-prose] [data-typing]>[data-h]{margin:calc(6*var(--b)) 0 0;font-family:${HEADING_FACE};font-weight:700;position:relative;top:calc(var(--bb) - var(--base-head,calc(1.5*var(--b) + 0.36em)))}
 [data-prose] [data-typing]>[data-h]:first-child{margin-top:0}
-[data-prose] [data-typing]>[data-list]{padding-left:1.25em}
-[data-prose] [data-typing]>[data-list]::before{content:'– '}
-[data-prose] [data-typing]>[data-list]:has(+[data-list]),[data-prose] [data-typing]>:last-child{margin-bottom:0}
+[data-prose]>[data-list],[data-prose] [data-typing]>[data-list]{position:relative;padding-left:1.25em}
+[data-prose]>[data-list=number],[data-prose] [data-typing]>[data-list=number]{padding-left:calc(40px * var(--s))}
+[data-prose]>[data-list]::before,[data-prose] [data-typing]>[data-list]::before{content:'\\2022';position:absolute;top:0;right:calc(100% - 1.25em);padding-right:.5em}
+[data-prose]>*,[data-prose] [data-typing]>*{counter-reset:item}
+[data-prose]>[data-list=number],[data-prose] [data-typing]>[data-list=number]{counter-reset:none;counter-increment:item}
+[data-prose]>[data-list=number]::before,[data-prose] [data-typing]>[data-list=number]::before{content:counter(item) '.';right:calc(100% - 40px * var(--s))}
+[data-prose]>[data-q],[data-prose] [data-typing]>[data-q]{border-left:calc(3px * var(--s)) solid ${NAVY};padding:0 calc(24px * var(--s));font-style:italic;color:#001c5e}
+[data-prose] [data-typing]>[data-list=""]:has(+[data-list=""]),[data-prose] [data-typing]>[data-list=number]:has(+[data-list=number]),[data-prose] [data-typing]>:last-child{margin-bottom:0}
 `
 
 const allWords = (items: any[]) => items.every((i) => i?._type === 'block')
@@ -144,7 +149,7 @@ function Words({items}: {items: any[]}) {
   const edit = useContext(EditContext)
   if (edit && edit.editing !== null && items.some((b) => b._key === edit.editing) && canType(items)) {
     const body = items.map(({typing: _t, ...b}) => b)
-    return <div data-prose style={PROSE}><TypeWords key={`typing ${items[0]._key}`} body={body} heads at={edit.editing} onStop={() => edit.setEditing(null)} onDone={(next) => edit.commit(body, next)} /></div>
+    return <div data-prose style={PROSE}><TypeWords key={`typing ${items[0]._key}`} body={body} at={edit.editing} onStop={() => edit.setEditing(null)} onDone={(next) => edit.commit(body, next)} /></div>
   }
   return (
     <div data-prose style={PROSE}>
@@ -152,10 +157,10 @@ function Words({items}: {items: any[]}) {
         const last = i === items.length - 1
         const style: CSSProperties = isHead(b)
           ? {...HEAD_LINE, margin: `${i > 0 ? 'calc(6 * var(--b))' : '0'} 0 0`, position: 'relative', top: 'calc(var(--bb) - var(--base-head, calc(1.5 * var(--b) + 0.36em)))', textWrap: 'balance'} as CSSProperties
-          : {margin: last || (b.listItem && items[i + 1]?.listItem) ? 0 : '0 0 calc(4 * var(--b))', paddingLeft: b.listItem ? '1.25em' : 0, hyphens: 'auto', textWrap: 'pretty'} as CSSProperties // as the page's .prose p
+          : {margin: last || (b.listItem && items[i + 1]?.listItem === b.listItem) ? 0 : '0 0 calc(4 * var(--b))', hyphens: 'auto', textWrap: 'pretty'} as CSSProperties // as the page's .prose p
         return (
-          <p key={b._key ?? i} data-key={b._key} style={style}>
-            {b.listItem ? '– ' : ''}{hasWords(b) ? drawnRuns(runsOf(b)) : edit && i === 0 && !items.some(hasWords) ? <span style={{borderBottom: `1px solid ${INK}`}}>Type here</span> : ''}
+          <p key={b._key ?? i} data-key={b._key} {...styleAttrs(b)} style={style}>
+            {hasWords(b) ? drawnRuns(runsOf(b)) : edit && i === 0 && !items.some(hasWords) ? <span style={{borderBottom: `1px solid ${INK}`}}>Type here</span> : ''}
           </p>
         )
       })}
@@ -785,11 +790,11 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const newWords = editing !== null && !picked.length && !!model?.rest.some((p) => p.items.some((i) => i?._key === editing))
   const picks = newWords ? 1 : picked.length // a phone shows the tools of a pick for it
   useEffect(() => { onState({hasContent, picked: picks}) }, [hasContent, picks])
-  const actions = newWords && !quiet && !out ? <><WordTools heads onAdd={plusInWords} />{phone && !beside && <KeyboardDown />}</> : !(picked.length && !quiet && !out) ? null : (
+  const actions = newWords && !quiet && !out ? <><WordTools onAdd={plusInWords} />{phone && !beside && <KeyboardDown />}</> : !(picked.length && !quiet && !out) ? null : (
     <>
       {picked.length === 1 && pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings phone={!!phone} item={pickedVideo} onSet={setVideo} onPoster={() => { askPicture(true) }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
       {picked.length === 1 && pickedIsText && typeof pickedFirst?._key === 'string' && (editing
-        ? <><WordTools heads onAdd={plusInWords} />{phone && !beside && <KeyboardDown />}</>
+        ? <><WordTools onAdd={plusInWords} />{phone && !beside && <KeyboardDown />}</>
         : <IconButton icon="edit" label="Edit" onPress={() => { const items = pickedCell?.piece.items ?? []; if (canType(items)) setEditing(items[items.length - 1]._key); else onEdit(pickedFirst._key) }} data-bar-edit="" />)}
       {picked.length === 1 && pickedPicture && <IconButton icon="picture" label="Change image" onPress={() => { askPicture() }} data-change-image="" />}
       <RemoveButton onPress={() => { setEditing(null); removePicked() }} />
@@ -841,7 +846,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                       {/* the plus between this piece and the one before it */}
                       {i > 0 && !lift && !editing && (!saved || inReadingOrder(saved)) && typeof c.piece.items[0]?._key === 'string' && list.some((b) => b?._key === c.piece.items[0]._key) && (
                         <button type="button" data-add-zone data-plus-spot="gap" data-plus-open={chooser?.before === c.piece.items[0]._key ? '' : undefined} aria-label="Place here" onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => { e.stopPropagation(); const r = scroller.current!.getBoundingClientRect(); setPicked([]); setChooser({x: 8, y: Math.max(8, e.currentTarget.getBoundingClientRect().bottom - r.top), before: c.piece.items[0]._key}) }}
+                          {...afterPress((e) => { e.stopPropagation(); const r = scroller.current!.getBoundingClientRect(); setPicked([]); setChooser({x: 8, y: Math.max(8, e.currentTarget.getBoundingClientRect().bottom - r.top), before: c.piece.items[0]._key}) })}
                           style={{position: 'absolute', left: 'calc(50% - 28px)', top: -34, width: 56, height: 44, zIndex: 5, margin: 0, padding: 0, border: 0, borderRadius: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation'}}>
                           <span style={{display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff', width: 32, height: 20}}><Plus /></span>
                         </button>
@@ -878,7 +883,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                 </div>
               )}
               {(saved || !spec) && !out && (
-                <div data-add-zone onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { const r = e.currentTarget.closest('[data-page-wrap]')!.getBoundingClientRect(); setPicked([]); setChooser({x: r.width / 2, y: Math.round(e.currentTarget.getBoundingClientRect().bottom - r.top) + 4}) }} style={{margin: phone === 'phone' ? '16px 16px 0' : '16px 0 0', height: 48, border: `2px dashed #8fa5e6`, color: NAVY, font: '700 13px "Inter Tight", sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: '#fff'}} aria-label="Place here"><Plus /></div>
+                <div data-add-zone onPointerDown={(e) => e.stopPropagation()} {...afterPress((e) => { const r = e.currentTarget.closest('[data-page-wrap]')!.getBoundingClientRect(); setPicked([]); setChooser({x: r.width / 2, y: Math.round(e.currentTarget.getBoundingClientRect().bottom - r.top) + 4}) })} style={{margin: phone === 'phone' ? '16px 16px 0' : '16px 0 0', height: 48, border: `2px dashed #8fa5e6`, color: NAVY, font: '700 13px "Inter Tight", sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: '#fff'}} aria-label="Place here"><Plus /></div>
               )}
               {model && model.rest.length > 0 && (
                 <div data-rest style={{marginTop: 24, borderTop: newWords ? undefined : `1px solid ${INK}`, padding: phone === 'phone' ? '12px 16px 0' : '12px 0 0', color: INK, fontFamily: BODY_FACE, fontSize: phone === 'phone' ? 16 : `calc(${LAYOUT_TEXT_PX}px * var(--s))`}}>

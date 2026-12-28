@@ -95,14 +95,18 @@ export function textHeight(text: string, width: number, gap = PARA_GAP, px = TEX
   return Math.max(1, lines) * lh + (text.split('\n').length - 1) * gap
 }
 
-/** The same for paragraphs as they are stored: the lines of a list stand under each other with no space between, 40px in. */
+/** The same for paragraphs as they are stored: the lines of one list stand under each other with no space between, 40px in; a
+    quote is in from its line; a heading is bold, so fewer of its letters take a line. */
 export function wordsHeight(body: unknown, width: number, gap = PARA_GAP): number {
   const all: any[] = Array.isArray(body) ? body : []
-  if (!all.some((b) => b?.listItem)) return textHeight(plainText(all), width, gap)
-  return all.reduce((h, b, i) => h + (i && !(b?.listItem && all[i - 1]?.listItem) ? gap : 0) + textHeight(plainText([b]), width - (b?.listItem ? LIST_IN : 0), gap), 0)
+  if (all.every((b) => !b?.listItem && (b?.style ?? 'normal') === 'normal')) return textHeight(plainText(all), width, gap)
+  const room = (b: any) => (b?.listItem ? width - LIST_IN : b?.style === 'blockquote' ? width - QUOTE_IN : /^h[1-6]$/.test(b?.style ?? '') ? width * 0.85 : width)
+  return all.reduce((h, b, i) => h + (i && !(b?.listItem && all[i - 1]?.listItem === b.listItem) ? gap : 0) + textHeight(plainText([b]), room(b), gap), 0)
 }
 /** How far in a list's lines stand (the browser's own, which the site keeps). */
 export const LIST_IN = 40
+/** And a quote's: its line and the space after it (06-case-study.css). */
+export const QUOTE_IN = 27
 
 export const setting = (v: unknown): string => (typeof v === 'string' ? v : (v as any)?.value ?? '')
 

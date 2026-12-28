@@ -30,6 +30,11 @@ const ICONS = {
   bold: <path strokeWidth="3" d="M7 5v14M7 5h6a3.4 3.4 0 010 7H7M7 12h7a3.5 3.5 0 010 7H7" />,
   italic: <path d="M10 5h8M6 19h8M14 5l-4 14" />,
   heading: <path strokeWidth="3" d="M6 5v14M18 5v14M6 12h12" />,
+  /* a smaller H than Heading's */
+  subheading: <path strokeWidth="3" d="M8 10v9M16 10v9M8 14.5h8" />,
+  bullets: <><path d="M9 6h11M9 12h11M9 18h11" /><path style={block} strokeWidth="0" d="M3 4.5h3v3H3zM3 10.5h3v3H3zM3 16.5h3v3H3z" /></>,
+  numbers: <><path d="M10 6h11M10 12h11M10 18h11" /><path strokeWidth="1.5" d="M3 4.5L4.8 3.5V9M3 9h3.5M3 15h3.5v2.5H3V20h3.5" /></>,
+  quote: <path strokeWidth="3" d="M5 7h4v5l-2 5M15 7h4v5l-2 5" />,
   link: <path d="M9 8H6a4 4 0 000 8h3M15 8h3a4 4 0 010 8h-3M8 12h8" />,
   'chevron-down': <path d="M5 9l7 7 7-7" />,
   'chevron-up': <path d="M5 16l7-7 7 7" />,

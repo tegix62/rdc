@@ -24,7 +24,7 @@ import type {Layout} from '../../../src/lib/layout/types'
 import {boxOf} from '../../../src/lib/builder/shuffle'
 import {FEEL_CSS, give, lean, onLine, ruled, step, useArea} from './feel'
 import {TypeWords, WordTools, caretLine, drawnRuns} from './TypeWords'
-import {canType, isHead, runsOf} from '../../../src/lib/builder/words'
+import {canType, runsOf, styleAttrs} from '../../../src/lib/builder/words'
 import type {Hold, Spot} from './feel'
 import type {Run} from '../../../src/lib/builder/words'
 import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
@@ -35,7 +35,7 @@ import {useHold, type Press} from './hold'
 import {Plus} from './Plus'
 import {Pictures} from './Pictures'
 import {useDeleteKey} from './useDeleteKey'
-import {BESIDE_W, KeyboardDown, OnPiece, PanelChoice, RemoveButton} from './PhoneChrome'
+import {afterPress, BESIDE_W, KeyboardDown, OnPiece, PanelChoice, RemoveButton} from './PhoneChrome'
 import {Group, IconButton} from '../button'
 import type {Beside} from './PhoneChrome'
 import {caretToTap, tappedAt} from './caret'
@@ -91,7 +91,7 @@ const hasEdit = (type: string) => !hasFields(type) && !isOwnBlock(type) && type 
 /* a text section's heading: typed in place like a paragraph */
 const HEAD_FONT = '700 28px/48px "Inter Tight", sans-serif'
 
-type Para = {key: string; text: string; plain: boolean; runs?: Run[]; list?: string; head?: boolean}
+type Para = {key: string; text: string; plain: boolean; runs?: Run[]; attrs?: ReturnType<typeof styleAttrs>}
 const paragraphs = (body: any): Para[] =>
   (Array.isArray(body) ? body : []).map((b: any, i: number) => {
     const kids: any[] = Array.isArray(b?.children) ? b.children : []
@@ -100,8 +100,7 @@ const paragraphs = (body: any): Para[] =>
       text: kids.map((c) => c?.text ?? '').join(''),
       plain: canType(body),
       runs: runsOf(b),
-      list: b?.listItem,
-      head: isHead(b),
+      attrs: styleAttrs(b),
     }
   })
 
@@ -581,7 +580,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
           {[...(r.kind === 'text' && sec.heading ? [{key: HEADING, text: String(sec.heading), plain: true} as Para] : []), ...(typesBody ? [] : paras)].map((p, i, all) => {
             const on = editing && editing.rowKey === r.key && editing.itemKey === it.key && editing.para === p.key
             return (
-              <p key={p.key} data-para={p.key} data-plain={p.plain} data-list={p.list ? (p.list === 'number' ? 'number' : '') : undefined} data-h={p.head ? '' : undefined} contentEditable={on || undefined} suppressContentEditableWarning
+              <p key={p.key} data-para={p.key} data-plain={p.plain} {...p.attrs} contentEditable={on || undefined} suppressContentEditableWarning
                 onPointerDown={on ? (e) => e.stopPropagation() : undefined}
                 ref={on ? (el) => { if (!el) return; if (document.activeElement !== el) { el.focus(); caretToTap(el) }
                   const save = (text: string) => api?.onType(r.key, r.kind === 'text' ? null : it.key, p.key, text)
@@ -820,7 +819,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
         {live && onPhone && (
           <div data-pluses style={{position: 'absolute', left: 0, top: 0, width: width * scale, height: pageH * scale, zIndex: 40, pointerEvents: 'none'}}>
             {spots.map((sp) => (
-              <button key={sp.key} type="button" data-add-zone data-plus-spot={sp.kind} data-plus-open={(asking && sp.at === asking.at) || (rowAsk && sp.key === `row${rowAsk.rowKey}`) ? '' : undefined} aria-label={sp.aria} onPointerDown={(e) => e.stopPropagation()} onClick={sp.go}
+              <button key={sp.key} type="button" data-add-zone data-plus-spot={sp.kind} data-plus-open={(asking && sp.at === asking.at) || (rowAsk && sp.key === `row${rowAsk.rowKey}`) ? '' : undefined} aria-label={sp.aria} onPointerDown={(e) => e.stopPropagation()} {...afterPress(sp.go)}
                 style={{position: 'absolute', left: Math.round(sp.cx - sp.w / 2), top: Math.round(sp.cy - sp.h / 2), width: sp.w, height: sp.h, margin: 0, padding: 0, border: sp.bar ? `2px dashed ${GRID_BLUE}` : 0, borderRadius: 0, background: sp.bar ? '#fff' : 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'auto', cursor: 'pointer', touchAction: 'manipulation'}}>
                 <span style={{display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff', width: sp.bar ? 24 : 32, height: sp.bar ? 24 : sp.key.startsWith('row') ? 28 : 20}}><Plus /></span>
               </button>

@@ -596,12 +596,9 @@ export default defineType({
         a name you could read and not a place you could go, while the same
         credit three fields down in Credits was a real link.
 
-        DELIBERATELY NOT THE FULL EDITOR. No headings, no lists, no images,
-        no block quotes. This is one paragraph in a coloured band: a heading
-        inside it would compete with the h1 directly above, and a list would
-        break a shape that is sized and coloured to be prose. Bold, italic
-        and a link are what a sentence needs; everything else here would be
-        a way to make the band look like something it is not.
+        NO IMAGES OR BLOCKS. It takes what the Pages tool types everywhere
+        (December 2026): bold, italic, a link, two headings, lists and a
+        quote. It was bold, italic and a link alone before that.
 
         The five summaries already written were converted first, in one
         transaction, with the site already rendering both shapes - see
@@ -611,8 +608,8 @@ export default defineType({
       of: [
         {
           type: 'block',
-          styles: [{title: 'Paragraph', value: 'normal'}],
-          lists: [],
+          styles: [{title: 'Paragraph', value: 'normal'}, {title: 'Heading', value: 'h2'}, {title: 'Smaller heading', value: 'h3'}, {title: 'Quote', value: 'blockquote'}],
+          lists: [{title: 'Bulleted', value: 'bullet'}, {title: 'Numbered', value: 'number'}],
           marks: {
             decorators: [
               {title: 'Bold', value: 'strong'},
@@ -867,7 +864,7 @@ export default defineType({
                                                 <- an empty line starts a group
         **Principal Type** - Forevs by OhNo Type Co
 
-      Bold and a link are the whole toolbar. The page still reads structure
+      The page reads structure
       out of it - bold is the role, a link is a person - because the
       collaborators go into the structured data as contributors and Principal
       Type feeds the derived search description. See src/lib/credits.ts.
@@ -897,8 +894,8 @@ export default defineType({
       of: [
         {
           type: 'block',
-          styles: [{title: 'Normal', value: 'normal'}],
-          lists: [],
+          styles: [{title: 'Normal', value: 'normal'}, {title: 'Heading', value: 'h2'}, {title: 'Smaller heading', value: 'h3'}, {title: 'Quote', value: 'blockquote'}],
+          lists: [{title: 'Bulleted', value: 'bullet'}, {title: 'Numbered', value: 'number'}],
           marks: {
             decorators: [
               {title: 'Bold', value: 'strong'},

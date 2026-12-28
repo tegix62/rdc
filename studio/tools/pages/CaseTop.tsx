@@ -11,7 +11,7 @@ import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import type {CSSProperties, ReactNode} from 'react'
 import {createPortal} from 'react-dom'
 import {useClient} from 'sanity'
-import {canType, plainBody, plainText, runsOf} from '../../../src/lib/builder/words'
+import {canType, listCss, plainBody, plainText, runsOf, styleAttrs} from '../../../src/lib/builder/words'
 import {Icon, type IconName} from '../icons'
 import {Group, IconButton} from '../button'
 import {INK, NAVY} from '../look'
@@ -151,7 +151,7 @@ export function CaseTop({doc, write, src, width, scale, phoneView, onPhone, besi
     : value)
   const rich = (name: 'summary' | 'credits', body: any[], gap: number, field: string): ReactNode => (on === name && (!body.length || canType(body))
     ? <TypeWords key={name} body={body.length ? body : blank()} at={at} gap={gap} onStop={stop} onDone={(b) => write({[field]: wordsIn(b) ? b : undefined})} />
-    : body.map((b, i) => <p key={b._key ?? i} data-para={b._key ?? i} style={{margin: 0, marginTop: i ? gap : 0, minHeight: 24, whiteSpace: 'pre-wrap'}}>{drawnRuns(runsOf(b))}</p>))
+    : body.map((b, i) => <p key={b._key ?? i} data-para={b._key ?? i} {...styleAttrs(b)} style={{margin: 0, marginTop: i ? gap : 0, minHeight: 24, whiteSpace: 'pre-wrap'}}>{drawnRuns(runsOf(b))}</p>))
 
   const summary = bodyOf(wordsIn(doc.summary) || typeof doc.summary === 'string' ? doc.summary : doc.oneLineSummary)
   const credits = wordsIn(doc.creditsText) ? doc.creditsText : []
@@ -227,7 +227,7 @@ export function CaseTop({doc, write, src, width, scale, phoneView, onPhone, besi
 
   return (
     <div ref={box} data-case-top style={{position: 'relative', zIndex: 2, width: width * scale, height: tall * scale, margin: onPhone ? '0 auto' : '24px auto 0'}}>
-      <style>{`[data-case-top] [data-typing]>*{margin:0;min-height:24px}[data-case-top] [data-typing]>*+*{margin-top:var(--gap)}[data-case-top] [data-headline] [data-typing]>*{min-height:28px}[data-case-top] [data-credits] b,[data-case-top] [data-credits] span[style*="700"]{color:${STRONG}}`}</style>
+      <style>{`${listCss('[data-case-top]')}[data-case-top] [data-h]{font-family:${HEAD};font-weight:700}[data-case-top] [data-credits] [data-list]{margin-left:0!important;list-style-position:inside!important}[data-case-top] [data-typing]>*{margin:0;min-height:24px}[data-case-top] [data-typing]>*+*{margin-top:var(--gap)}[data-case-top] [data-headline] [data-typing]>*{min-height:28px}[data-case-top] [data-credits] b,[data-case-top] [data-credits] span[style*="700"]{color:${STRONG}}`}</style>
       {/* the logo made light, as InkFilters.astro does on the site */}
       <svg aria-hidden="true" width="0" height="0" style={{position: 'absolute'}}><filter id="case-mark-light" x="-5%" y="-5%" width="110%" height="110%" colorInterpolationFilters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0 1 1" /><feFuncG type="table" tableValues="0 1 1" /><feFuncB type="table" tableValues="0 1 1" /></feComponentTransfer><feColorMatrix type="saturate" values="0" /></filter></svg>
       <div ref={inner} style={{position: 'absolute', left: 0, top: 0, width, transform: `scale(${scale})`, transformOrigin: '0 0', overflowWrap: 'break-word', userSelect: typing ? undefined : 'none', WebkitUserSelect: typing ? undefined : 'none'}}>

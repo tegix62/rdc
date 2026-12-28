@@ -20,7 +20,8 @@ export function useKeepTyping(on: boolean, scroller: RefObject<HTMLElement | nul
       const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight
       const covered = Math.max(0, Math.round((sc.closest('[data-pages-tool]') ?? sc).getBoundingClientRect().bottom - bottom))
       setPad(covered)
-      const low = Math.min(covered ? bottom - TOOLS_H : bottom, sc.getBoundingClientRect().bottom) - 24 // the tools stand on the keyboard
+      const tools = sc.closest('[data-pages-tool]')?.querySelector<HTMLElement>('[data-phone-tools]')?.offsetHeight || TOOLS_H // two rows while words are typed
+      const low = Math.min(covered ? bottom - tools : bottom, sc.getBoundingClientRect().bottom) - 24 // the tools stand on the keyboard
       const r = el.getBoundingClientRect()
       const top = sc.getBoundingClientRect().top
       if (r.bottom > low) sc.scrollTop += Math.min(r.bottom - low, Math.max(0, r.top - top - 8))

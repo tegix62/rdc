@@ -207,6 +207,28 @@
   margin-bottom: 0;
 }
 
+/* Headings, lists and quotes on the navy band: the column's own colour (the site's headings are navy), and the
+   space between paragraphs. */
+.work-identity :is(h2, h3, h4, li, blockquote) {
+  color: inherit;
+}
+.work-identity__summary :is(h2, h3, h4, ul, ol, blockquote) {
+  margin: 0 0 var(--space-2);
+}
+.work-identity__summary > :last-child {
+  margin-bottom: 0;
+}
+.work-identity__credits :is(h2, h3, h4, ul, ol, blockquote) {
+  margin: 0.15rem 0;
+  font-size: var(--t-base);
+  line-height: var(--lh-prose);
+  color: rgba(255, 255, 255, 0.65);
+}
+.work-identity__credits :is(ul, ol) {
+  padding: 0;
+  list-style-position: inside;
+}
+
 /* The one number a prospective client scans for, so it reads at heading
    weight rather than as another line of the summary. Sits on the same
    left edge as everything else in the column. */
@@ -1737,6 +1759,17 @@
 }
 
 /* `width`: a heading with no words under it is as wide as one with */
+/*
+  A QUOTE IN WORDS, wherever they are typed (the Pages tool draws the same): a line down its side, in the words' own
+  colour. No space above or below on a computer's page, where it stands on the lines. A post's own look is in 03-blog.css.
+*/
+:where(.prose, .work-section--text, .media-row__text, .work-section__words, .work-identity__summary, .work-identity__credits) blockquote {
+  margin: var(--space-2) 0;
+  padding: 0 0 0 var(--space-3);
+  border-left: 3px solid;
+  font-style: italic;
+}
+
 .work-section--text {
   width: 100%;
   max-width: min(42rem, 100%); /* never wider than the page, however long a word is */
@@ -1849,6 +1882,12 @@
   }
   :is(.page-sections, .work-band__inner) :is(.work-section--text > div, .media-row__text) li {
     margin-block: 0;
+  }
+  :is(.page-sections, .work-band__inner) .work-section--text blockquote {
+    margin-block: 0;
+  }
+  :is(.page-sections, .work-band__inner) :is(.work-section--text > div, .media-row__text) > * + blockquote {
+    margin-top: 1.5rem;
   }
 }
 

@@ -230,3 +230,21 @@ The dealer counts pieces and scatters boxes, so posts no longer use it. `src/lib
 
 Checks: `scripts/test-reading-layout.mjs`. `postDeal.ts`, `dealDefaults.ts` and `dealForPost.ts` are now used only by
 their own tests.
+
+## Typing has what the form had (2026-12-28)
+
+Chris: typing body text on the page should have the writing features of the form. Built into the same typing and bar
+(`pages/TypeWords.tsx`, `src/lib/builder/words.ts`), everywhere body text is typed: posts, Text blocks, a case study's
+summary and credits. Single lines (headlines, Rooms' and the site's words) are as before.
+
+- Two headings (h2, h3), bulleted and numbered lists, quotes. `# `, `## `, `- `, `1. ` at the start of a line. Enter in
+  an empty line of a list or a quote ends it.
+- A paste keeps bold, italic, links, headings, lists and quotes. It is read into paragraphs and written from those; the
+  pasted HTML never goes in. Links only to http, https, mailto or a path on the site. All else comes in as words.
+- Underline, strike and code are not offered; text that has them keeps them (typing used to drop them).
+- The summary and credits schemas now take these styles and lists. Before, they were bold, italic and a link only.
+- The site draws h2 and h3 alike (both `--t-base`, the two-size scale). Not changed.
+- On a phone the bar takes two rows.
+
+Checks: `scripts/test-pages-words.mjs` (the data and the paste), `scripts/test-pages-typing.mjs` (in a browser).
+**Not tried on a real phone**, or with a paste copied from Google Docs or Word themselves.

@@ -263,7 +263,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('one click on words picks them and puts the cursor there', (await typing()) === 1 && (await page.locator('[data-pick="words"]').count()) === 1 && await page.evaluate(() => document.activeElement?.hasAttribute('data-typing')))
   { const bb = await box(page.locator('[data-bar]')); const ib = await box(item); check('typing in a case study: the bar sits above the box, not over its first line', bb.y + bb.height <= ib.y + 1, `${bb.y + bb.height} vs ${ib.y}`) }
   check('while typing the box is the same filled one: as wide as the column, no white over it', await page.evaluate(() => { const i = document.querySelector('[data-row="tx"] [data-typed]'), a = getComputedStyle(i, '::after'); return a.backgroundColor === 'rgb(223, 231, 250)' && Math.abs(parseFloat(a.width) - i.offsetWidth) < 1 && [...i.children].every((c) => getComputedStyle(c).backgroundColor === 'rgba(0, 0, 0, 0)') }))
-  check('while typing it offers Bold, Italic, Link and Remove', (await labels('[data-bar]')) === 'Bold,Italic,Link,Remove', await labels('[data-bar]'))
+  check('while typing it offers the buttons of words and Remove', (await labels('[data-bar]')) === 'Bold,Italic,Heading,Smaller heading,Bulleted list,Numbered list,Quote,Link,Remove', await labels('[data-bar]'))
   const was = await words()
   await page.locator('[data-para="p1"]').click({clickCount: 3}); await page.keyboard.type('Typed words'); await settle()
   check('nothing is written while typing', (await tx()) === before)
@@ -293,9 +293,9 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('Enter makes a paragraph, with a key of its own, and Bold makes it bold', now.length === was.length + 1 && now[1].children.map((c) => c.text).join('') === 'A new on' && now[1].children.every((c) => c.marks.includes('strong')) && new Set(now.map((b) => b._key)).size === now.length && now[0].children[0].text === 'Typed words', JSON.stringify(now.slice(0, 2)))
   /* paste */
   await page.locator('[data-para="p1"]').click(); await settle(); await page.keyboard.press(END)
-  await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', ' one\n\ntwo'); d.setData('text/html', '<h1 style="color:red">one</h1>'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true})) }); await away()
+  await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', ' one\n\ntwo'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true})) }); await away()
   now = await words()
-  check('pasted words come in plain, a line a paragraph', now.length === was.length + 2 && now[0].children.map((c) => c.text).join('') === 'Typed wordsone' && now[1].children[0].text === 'two' && !JSON.stringify(now).includes('red'), JSON.stringify(now.slice(0, 2)))
+  check('words pasted with no HTML come in plain, a line a paragraph', now.length === was.length + 2 && now[0].children.map((c) => c.text).join('') === 'Typed wordsone' && now[1].children[0].text === 'two', JSON.stringify(now.slice(0, 2)))
   await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle(200)
   check('Undo takes the typing back a sitting at a time', (await words()).length === was.length && (await page.locator('[data-row="tx"] [data-para]').count()) === was.length)
   /* the pencil types; Escape stops typing and keeps the pick */
@@ -980,7 +980,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     await pEl.click(); await settle(100)
     check('post: one click on words puts the cursor there, in the same filled box', (await typing()) === 1 && (await tcell.evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(223, 231, 250)' && Math.abs((await box(tcell)).height - cw.height) < 1, JSON.stringify([cw, await box(tcell)]))
     check('post: nothing white over the edges of the box', await tcell.evaluate((e) => [...e.querySelectorAll('[data-handle]')].filter((h) => h.dataset.handle.length > 2).every((h) => getComputedStyle(h).backgroundColor === 'rgba(0, 0, 0, 0)')))
-    check('post: Bold, Italic, Link and Remove, as on a page', (await labels('[data-bar]')) === 'Bold,Italic,Heading,Link,Add here,Remove', await labels('[data-bar]'))
+    check('post: the buttons of words, a plus and Remove, as on a page', (await labels('[data-bar]')) === 'Bold,Italic,Heading,Smaller heading,Bulleted list,Numbered list,Quote,Link,Add here,Remove', await labels('[data-bar]'))
     { const bb = await box(page.locator('[data-bar]')); const cb = await box(tcell); check('typing in a post: the bar sits above the box, not over its first line', bb.y + bb.height <= cb.y + 1, `${bb.y + bb.height} vs ${cb.y}`) }
     await page.keyboard.press(END); await page.keyboard.type(' TYPED'); await settle(50)
     check('nothing is written while typing', (await tx()) === tt)
@@ -2230,7 +2230,7 @@ for (const size of SIZES) {
   const wordsAt = await phone.evaluate(() => { const els = [...document.querySelectorAll('[data-kind="text"][data-item] [data-para][data-plain="true"]')]; const r = els[0].getBoundingClientRect(); return [r.x + 20, r.y + 8] })
   await phone.touchscreen.tap(wordsAt[0] + 60, wordsAt[1]); await psettle(150)
   check('phone: the cursor is where the finger was', await phone.evaluate(() => { const s = getSelection(); return s.anchorOffset > 0 && s.anchorOffset < s.anchorNode.textContent.length }))
-  check('phone: typing has its buttons, keyboard away and Remove among them, in reach', (await labels('[data-picked-actions] button')) === 'Bold,Italic,Link,Close the keyboard,Remove' && (await reachable('[data-picked-actions] button')), await labels('[data-picked-actions] button'))
+  check('phone: typing has its buttons, keyboard away and Remove among them, in reach', (await labels('[data-picked-actions] button')) === 'Bold,Italic,Heading,Smaller heading,Bulleted list,Numbered list,Quote,Link,Close the keyboard,Remove' && (await reachable('[data-picked-actions] button')), await labels('[data-picked-actions] button'))
   check('phone: one tap on words types in them', (await phone.locator('[contenteditable="true"]').count()) === 1 && (await phone.evaluate(() => document.activeElement?.isContentEditable === true)))
   const cbox = await pbox(phone.locator('[contenteditable="true"]'))
   check('phone: the line being typed is on the screen', cbox.y >= 56 && cbox.y + cbox.height <= 844, JSON.stringify(cbox))

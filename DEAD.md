@@ -192,6 +192,13 @@ test, the old sketch path in `studio/tools/rooms/upload.ts`, and twelve wordings
 
 ---
 
+### One-time content conversions (28 December 2026)
+
+The stage 4 block conversions and the captions, credits and text-fix scripts, with their tests: each had run on the
+published content (see `docs/refactoring.md` T6).
+
+---
+
 ## Left on purpose
 
 - **"More like this"** (`LIKE_ON` in `LandsView.astro`): shelved, off

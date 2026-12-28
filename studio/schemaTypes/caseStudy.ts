@@ -869,9 +869,8 @@ export default defineType({
       collaborators go into the structured data as contributors and Principal
       Type feeds the derived search description. See src/lib/credits.ts.
 
-      The five panels that existed were moved into this field, and the three
-      old fields removed from those documents, in one transaction - see
-      scripts/migrate-credits-to-rich-text.mjs.
+      The panels that existed were moved into this field. The site still reads
+      the three old fields where this one is empty (src/lib/credits.ts).
     */
     defineField({
       name: 'creditsText',
@@ -934,7 +933,7 @@ export default defineType({
       type: 'array',
       group: 'details',
       // Hidden for good (stage 4): Webflow-import leftovers the site shows
-      // nowhere. Stored data left alone; see scripts/lib/stage4-convert.mjs.
+      // nowhere. Stored data left alone.
       hidden: true,
       of: [{type: 'block'}, imageSpec()],
     }),
@@ -944,7 +943,7 @@ export default defineType({
       type: 'array',
       group: 'details',
       // Hidden for good (stage 4): Webflow-import leftovers the site shows
-      // nowhere. Stored data left alone; see scripts/lib/stage4-convert.mjs.
+      // nowhere. Stored data left alone.
       hidden: true,
       of: [{type: 'block'}],
     }),
@@ -954,7 +953,7 @@ export default defineType({
       type: 'array',
       group: 'details',
       // Hidden for good (stage 4): Webflow-import leftovers the site shows
-      // nowhere. Stored data left alone; see scripts/lib/stage4-convert.mjs.
+      // nowhere. Stored data left alone.
       hidden: true,
       of: [imageSpec()],
     }),
@@ -964,7 +963,7 @@ export default defineType({
       type: 'array',
       group: 'details',
       // Hidden for good (stage 4): Webflow-import leftovers the site shows
-      // nowhere. Stored data left alone; see scripts/lib/stage4-convert.mjs.
+      // nowhere. Stored data left alone.
       hidden: true,
       of: [imageSpec()],
     }),
@@ -974,7 +973,7 @@ export default defineType({
       type: 'array',
       group: 'details',
       // Hidden for good (stage 4): Webflow-import leftovers the site shows
-      // nowhere. Stored data left alone; see scripts/lib/stage4-convert.mjs.
+      // nowhere. Stored data left alone.
       hidden: true,
       of: [imageSpec()],
     }),

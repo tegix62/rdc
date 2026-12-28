@@ -17,9 +17,8 @@ import {defineField} from 'sanity'
   email address to ask about licensing. The site refuses any other scheme
   when it renders, but the field should not offer what the page will drop.
 
-  CONVERTING EXISTING CAPTIONS. Five were plain strings. They were converted
-  in one transaction, with the site already rendering both shapes - see
-  scripts/migrate-captions-to-rich-text.mjs for why that order.
+  OLD CAPTIONS were plain strings. They were converted, and the site still
+  renders both shapes (src/lib/caption.ts).
 */
 export function captionField(
   description = 'Optional line under this item. Select any words and press the link ' +

@@ -162,30 +162,6 @@ eq('names and roles come out without markers', parseCreditLines(marked), [
 ])
 eq('a field of only marked blank lines is empty', hasCreditsText({creditsText: [markedGap, markedGap]}), false)
 
-// --- the round trip --------------------------------------------------------
-/*
-  The migration and the site's parser were written separately, and the SEO
-  depends on them agreeing: whatever the migration writes has to parse back
-  into the same collaborators and the same typeface the old fields held. So
-  the old fields go in one end and come out the other, and must match.
-*/
-const {toCreditsBlocks} = await import(path.join(root, 'scripts', 'migrate-credits-to-rich-text.mjs'))
-const old = {
-  credits: [
-    {name: 'Henry Heissenbuttel', role: 'Producer'},
-    {name: 'Adam Cichocki', role: 'Audio Engineer', url: 'https://adam.example'},
-    {name: 'Sam', url: 'https://sam.example'},
-  ],
-  principalType: 'Forevs by OhNo Type Co',
-  principalTypeUrl: 'https://ohno.example',
-}
-const moved = {creditsText: toCreditsBlocks(old)}
-// Key order is not meaning: sorted, so only names, roles and URLs are compared.
-const norm = (list) => list.map((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined).sort()))
-eq('round trip: the same collaborators come back', norm(contributorsOf(moved)), norm(contributorsOf(old)))
-eq('round trip: the same typeface comes back', principalTypeOf(moved), principalTypeOf(old))
-eq('round trip: and the gap is drawn once', (creditsHtml(moved.creditsText).match(/credits__gap/g) ?? []).length, 1)
-
 console.log('')
 if (failures) {
   console.log(`${failures} check(s) failed.`)

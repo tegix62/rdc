@@ -92,14 +92,6 @@ jobs:
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
 
-      # The self-checks of the two one-off text migrations (not test-*.mjs, so named here).
-      - run: node scripts/migrate-captions-to-rich-text.mjs --selftest
-        env:
-          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
-      - run: node scripts/migrate-credits-to-rich-text.mjs --selftest
-        env:
-          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
-
       - run: npm run build
 
       # What only the built site can show: heads, headers, redirects, stylesheets, the launch doc.

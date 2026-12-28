@@ -155,8 +155,13 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
   `test-rooms-deck.yml` by browser first.
 - [ ] T4 Rooms demo start-up and `check()` are copied across many tests instead of shared (read; about 400 to 600 lines).
 - [x] T5 The seven one-off `screenshot-pages-*.mjs` compare scripts are removed (923 lines; in git history).
-- [ ] T6 One-time content conversions and their tests: stage 4 (133 lines), captions and credits (548), text fix (228).
-  Confirm they ran on the real content first (suspected).
+- [x] T6 The one-time conversions and their tests are removed (stage 4, captions, credits, text fix; in git history).
+  Checked on the published content, 28 Dec, read only: no retired block types, no plain-string captions, no HTML
+  entities or em dashes in the fields the text fix covered. Drafts cannot be seen that way; the site still draws old
+  captions and old credits.
+- [ ] T10 Three case studies (`dumpstat`, `adelante-barbell-club`, `hug-a-mug`) have the new Credits filled and still
+  hold the old `credits` / `principalType` fields (checked). The site shows only the new one. Once no document holds
+  the old fields, the old-credits drawing in `credits.ts` and `work/[slug].astro` can go.
 - [ ] T7 `audit.yml` stays switched off (28 Dec: Chris unsure, so nothing changes; it costs nothing while off). It
   would run every six hours and on every code push; its picture weights would be wrong with blank pictures. If an audit
   is wanted, make it run only on request first. It names a script that is gone.

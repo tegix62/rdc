@@ -52,7 +52,8 @@ Second review, 2026-12-28, the skipped files (items tested in a stand-in Studio,
   the arrangement (which pictures share a row, where each box stands), as on posts; thumbnails are drawn that way too.
   Chris, 28 Dec: keep old thumbnails. `shuffle.ts` `redeal`.
 - [x] P13 Bug, fixed with M1: on a post, Undo moved the pick to another piece, and Delete removed that one.
-- [ ] P14 Shuffle's thumbnail history is written twice, with different rules (read). Fix P12 with it.
+- [x] P14 Shuffle's thumbnail history was written twice; now one (`useDeals` in `pages/DealsStrip.tsx`). The rules that
+  differ stay: a page keeps hand moves in the thumbnail taken last, a post's thumbnails stay as made.
 - [x] P15 Setting a picture and building its address were each written twice. Now `newPicture` and `setImage`
   (`src/lib/builder/edit.ts`) and `cdnSrc` (`pages/Pictures.tsx`), for Pages, posts, Pieces and Site.
 - [ ] P16 Text boxes (40 and 44px), the site button and height watching are each drawn several times (read). Small;
@@ -69,7 +70,7 @@ goldens throughout):
   already one).
 - [x] M4 Share a picked piece's buttons, and placing the Button, Embed and video fields (`pages/PickedPiece.tsx`;
   pictures at 1440 and 390 identical before and after).
-- [ ] M5 One Shuffle history, with P12 fixed (P14).
+- [x] M5 One Shuffle history, with P12 fixed (P14).
 - [ ] M6 One rule for click, tap, tap again and Shift, keeping the word differences (also `test-pages-typing.mjs`,
   `test-pages-words.mjs`).
 - [ ] M7 One drag, last and riskiest (also `test-pages-feel.mjs`, `test-post-move.mjs`, WebKit, `stress-pages.mjs`).

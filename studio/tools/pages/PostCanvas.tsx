@@ -49,7 +49,7 @@ import {Clip, useClips} from './Clip'
 import {BlockFace, hasFields} from './BlockFace'
 import {PickButtons, PieceFields, underPiece} from './PickedPiece'
 import {newPicture, setImage, setItemField} from '../../../src/lib/builder/edit'
-import {DealsStrip} from './DealsStrip'
+import {DealsStrip, useDeals} from './DealsStrip'
 import {pageSize} from './PageCanvas'
 import {useDeleteKey} from './useDeleteKey'
 import type {GridId} from './gridLines'
@@ -371,13 +371,13 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     setPickKeys(list.flatMap((i) => { const c = model?.cells.find((k) => k.index === i); return c ? [keysOf(c)] : [] }))
   }
   const selected: number | null = picked.length === 1 ? picked[0] : null
-  const [deals, setDeals] = useState<Layout[]>([])
   const [asked, setAsked] = useState<{key: string; item?: string; poster?: boolean} | null>(null) // the box the pictures are shown for
   const closePictures = useCallback(() => setAsked(null), [])
   const [chooser, setChooser] = useState<{x: number; y: number; before?: string; after?: string} | null>(null) // `before`: a plus between two pieces, in front of this block; `after`: the plus of the words, behind this paragraph
   const [lift, setLift] = useState<{index: number; dx: number; dy: number; at: string; scale: number; line: number | null} | null>(null) // Phone: the piece under the finger, and where it would land
   const docId = String(doc._id ?? '').replace(/^drafts\./, '')
-  useEffect(() => { setPicked([]); setDeals([]); setAsked(null) }, [docId])
+  const {list: deals, add: addDeal, keep: keepDeal} = useDeals<Layout>(docId)
+  useEffect(() => { setPicked([]); setAsked(null) }, [docId])
   /* the box that is typed in is the picked one, however the typing began (a new text's does by itself) */
   useEffect(() => {
     const at = editing === null || picked.length ? undefined : model?.cells.find((c) => c.piece.items.some((i) => i?._key === editing))
@@ -419,7 +419,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const current = deals.findIndex((d) => !!layout && d.latticeId === layout.latticeId && JSON.stringify(d.boxes) === JSON.stringify(layout.boxes))
   /* a new layout goes on the page and into the strip */
   const take = (next: Layout) => {
-    setDeals((d) => [...(d.length ? d : saved ? [saved] : []), next])
+    addDeal(next, saved ?? undefined, -1) // a post's thumbnails stay as they were made: one moved by hand since lights none
     save(next, true)
     onLaid?.()
   }
@@ -441,7 +441,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     setPicked([])
     const next = readingLayout(dealBody, LATTICES[LATTICE_OF[g]], Math.floor(Math.random() * 1e9), bakeView(saved))
     if (current < 0) { take(next); return }
-    setDeals((d) => d.map((l, i) => (i === current ? next : l))) // the same layout on another grid: its thumbnail stays where it is
+    keepDeal(current, next) // the same layout on another grid: its thumbnail stays where it is
     save(next, true)
     onLaid?.()
   }

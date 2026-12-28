@@ -31,6 +31,8 @@ Ticked work is on `claude/beautiful-brown-qbt1c0` until Chris merges it: check t
 Lines in tracked `.ts .tsx .js .mjs .astro .css` files, leaving out `public/`, `docs/` and `.min.` files.
 At 59a18bc, plus two of the Pages fixes: **105,875**. `src` 43,633, `scripts` (mostly tests) 40,490, `studio` 19,822,
 `functions` 852. Note the new total when a batch is done.
+After P12, P13 and M1 to M5: **106,234**. It went up: about 110 of that is the two fixes and their tests, and the
+shared parts of M3 to M5 (`PlusButton`, `PickedPiece.tsx`, `useDeals`) came out longer than the copies they replaced.
 
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
 

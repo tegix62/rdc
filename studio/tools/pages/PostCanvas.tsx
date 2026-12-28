@@ -237,7 +237,6 @@ function Block({item, src}: {item: any; src: (i: any) => string | null}) {
 
 
 /* The one picture a box holds (an image in the text, or a media row of one, which is what Place here makes), if it holds one. */
-const ANY = {} // no layout is this: what follows does not wait for a new one
 const NEW_ITEM = '+' // a row with nothing in it: the picture picked becomes its first
 /* a reference's id, or the id itself */
 const assetOf = (a: any): string | undefined => (typeof a === 'string' ? a : a?._ref ?? a?.asset?._ref)
@@ -367,10 +366,20 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   }, [model, dw, fontsIn])
 
   /* ---- picks, deals, saving ---- */
-  const [picked, setPicked] = useState<number[]>([])
+  /* a pick is of the piece, not of its place in the list (the keys of what it held): Undo, a deal or a move leaves it on it */
+  const [pickKeys, setPickKeys] = useState<string[][]>([])
+  const keysOf = (c: Cell) => c.piece.items.map((i: any) => String(i?._key))
+  const picked: number[] = []
+  for (const keys of pickKeys) {
+    const at = keys.reduce<Cell | undefined>((found, k) => found ?? model?.cells.find((c) => keysOf(c).includes(k)), undefined)
+    if (at && !picked.includes(at.index)) picked.push(at.index)
+  }
+  const setPicked = (next: number[] | ((was: number[]) => number[])) => {
+    const list = typeof next === 'function' ? next(picked) : next
+    setPickKeys(list.flatMap((i) => { const c = model?.cells.find((k) => k.index === i); return c ? [keysOf(c)] : [] }))
+  }
   const selected: number | null = picked.length === 1 ? picked[0] : null
   const [deals, setDeals] = useState<Layout[]>([])
-  const [follow, setFollow] = useState<{keys: string[]; from: unknown} | null>(null) // the pieces that were picked, found again in the next deal
   const [asked, setAsked] = useState<{key: string; item?: string; poster?: boolean} | null>(null) // the box the pictures are shown for
   const closePictures = useCallback(() => setAsked(null), [])
   const [chooser, setChooser] = useState<{x: number; y: number; before?: string; after?: string} | null>(null) // `before`: a plus between two pieces, in front of this block; `after`: the plus of the words, behind this paragraph
@@ -433,18 +442,8 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       next = readingLayout(dealBody, layoutLattice(layout), Math.floor(Math.random() * 1e9), ids.size ? base : null, ids)
       if (JSON.stringify(next.boxes) !== now) break
     }
-    if (picked.length) setFollow({keys: (model?.cells ?? []).filter((c) => picked.includes(c.index)).flatMap((c) => c.piece.items.map((i: any) => String(i?._key))), from: spec})
     take(next!)
   }
-  /* the picks stay on the same pieces after a deal, so Shuffle can be pressed again */
-  useEffect(() => {
-    if (!follow || !model || spec === follow.from) return
-    const keys = new Set(follow.keys)
-    const there = model.cells.filter((c) => c.piece.items.some((i: any) => keys.has(String(i?._key))))
-    if (!there.length) return // not drawn yet
-    setPicked(there.map((c) => c.index))
-    setFollow(null)
-  }, [model, follow, spec])
   const regrid = (g: GridId) => {
     if (!saved || !hasContent || saved.latticeId === LATTICE_OF[g]) return // before a layout is saved the grid only changes how the page is drawn
     setPicked([])
@@ -540,7 +539,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     return {...l, boxes, heightUnits: Math.max(...boxes.map((b) => b.y + b.h)) + 2}
   }
   /* a Button or an Embed just placed is picked as soon as it is drawn, with the cursor in its first field */
-  const showFields = (key: string) => { setFresh(key); setFollow({keys: [key], from: ANY}) }
+  const showFields = (key: string) => { setFresh(key); setPickKeys([[key]]) }
   /* The post in a new order, and its layout made again for it (the other boxes keep their columns), in one patch. */
   const reorder = (next: any[], moved: string[]) => {
     if (!saved) { write({body: next}, {body: list}); return }
@@ -555,7 +554,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const body = list.map((b) => (b === was ? next : b))
     if (next._type !== was._type) setPicked([])
     const shape = (b: any) => (b._type === 'embed' ? JSON.stringify([embedWidth(b.code), parseEmbed(b.code)?.height]) : b._type)
-    if (inReadingOrder(saved) && shape(next) !== shape(was)) { setFollow({keys: [next._key], from: spec}); reorder(body, [next._key]) }
+    if (inReadingOrder(saved) && shape(next) !== shape(was)) { setPickKeys([[next._key]]); reorder(body, [next._key]) }
     else write({body}, {body: list})
   }
   const askAdded = (added: {list: any[]; key: string}) => { const at = pictureIn(added.list[added.list.length - 1]); if (at) setAsked(at) }

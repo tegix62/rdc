@@ -1038,6 +1038,23 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     await page.locator('[data-undo]').click(); await settle(250); await page.locator('[data-undo]').click(); await settle(250)
     check('post: and Undo brings it back whole', JSON.stringify((await pdr()).body) === JSON.stringify(was))
   }
+  /* a pick is of the piece, not of its place in the list: Undo that puts an earlier piece back leaves it where it is */
+  {
+    const cell = (k) => page.locator(`[data-cell][data-piece="${k}"]`)
+    const chosen = () => page.locator('[data-cell][data-selected]').evaluateAll((els) => els.map((e) => e.dataset.piece).join())
+    const keysNow = async () => (await pdr()).body.map((b) => b._key)
+    const all = await keysNow()
+    await page.mouse.click(10, 500); await settle(100)
+    await cell('ia').click({modifiers: ['Shift']}); await settle(100)
+    await page.keyboard.press('Delete'); await settle(250)
+    await cell('ib').click({modifiers: ['Shift']}); await settle(100)
+    await page.locator('[data-undo]').click(); await settle(300)
+    check('post: after Undo the pick is still on the same picture', (await chosen()) === 'ib', await chosen())
+    await page.keyboard.press('Delete'); await settle(250)
+    check('post: and Delete removes that one', (await keysNow()).join() === all.filter((k) => k !== 'ib').join(), (await keysNow()).join())
+    await page.locator('[data-undo]').click(); await settle(300)
+    await page.mouse.click(10, 500); await settle(100)
+  }
   /* add a box: the layout and the post's new block in one patch; Undo takes both back; Redo gives them again */
   {
     const before = await pdr()

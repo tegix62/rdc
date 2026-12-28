@@ -50,8 +50,7 @@ Second review, 2026-12-28, the skipped files (items tested in a stand-in Studio,
 
 - [ ] P12 A Shuffle thumbnail on a page or case study brings back the words and pictures as they were when it was
   made (tested). `PagesTool.tsx` `takeDeal`. Chris to decide: drop old thumbnails after an edit, or keep them.
-- [ ] P13 On a post, Undo moves the pick to another piece, and Delete removes that one (tested). `PostCanvas.tsx`:
-  posts remember a pick by position, pages by piece. Small to medium.
+- [x] P13 Bug, fixed with M1: on a post, Undo moved the pick to another piece, and Delete removed that one.
 - [ ] P14 Shuffle's thumbnail history is written twice, with different rules (read). Fix P12 with it.
 - [ ] P15 Setting a picture and building its address are each written twice (read). Small.
 - [ ] P16 Text boxes (40 and 44px), the site button and height watching are each drawn several times (read). Small;
@@ -62,7 +61,7 @@ Second review, 2026-12-28, the skipped files (items tested in a stand-in Studio,
 Merging the two canvases, in order (`test-pages-tool.mjs` for each, `test-post-layout-view.mjs` for post steps,
 goldens throughout):
 
-- [ ] M1 Posts remember picks by piece (P13).
+- [x] M1 Posts remember picks by piece (P13).
 - [ ] M2 Share the picture helpers (P15).
 - [ ] M3 Share the "+" button and add menu.
 - [ ] M4 Share a picked piece's buttons, and placing the Button, Embed and video fields (compare at 1440 and 390).

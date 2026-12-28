@@ -127,7 +127,7 @@ Later:
 - [x] R14 Unused code removed: twelve wordings in `ui/copy.ts`, the sketch path in `upload.ts` (sketches go through
   the upload panel), the `disclaimer=""` two drop zones passed for nothing, `deck/boxes.ts` and its test.
 - [ ] R17 Video, quote, files and "next" are sized twice in `compose.ts` (read).
-- [ ] R15 Removing a stage a client once opened fails (tested). `store.ts`.
+- [x] R15 A stage a client once opened can be removed (bug): the record of who opened it goes with it. `store.ts`.
 - [x] R16 (c006bdf) A closed room shows no mood board (Chris, 28 Dec).
 
 ## Not reviewed

@@ -372,7 +372,11 @@ export async function removePhase(db: D1Like, phaseId: number): Promise<void> {
   if (await db.prepare('SELECT id FROM room_updates WHERE phase_id = ? LIMIT 1').bind(phaseId).first()) fail('A phase an update uses cannot be removed.');
   if (await db.prepare('SELECT id FROM room_items WHERE phase_id = ? LIMIT 1').bind(phaseId).first()) fail('A phase that holds items cannot be removed.');
   if (await db.prepare('SELECT id FROM room_notes WHERE phase_id = ? LIMIT 1').bind(phaseId).first()) fail('A phase that holds notes cannot be removed.');
-  await db.prepare('DELETE FROM room_phases WHERE id = ?').bind(phaseId).run();
+  // the record of who opened the stage goes with it: the database will not delete a stage something points at
+  await db.batch([
+    db.prepare('DELETE FROM room_phase_views WHERE phase_id = ?').bind(phaseId),
+    db.prepare('DELETE FROM room_phases WHERE id = ?').bind(phaseId),
+  ]);
   const rest = await listPhases(db, ph.room_id);
   await db.batch(rest.map((p, i) => db.prepare('UPDATE room_phases SET position = ? WHERE id = ?').bind(i, p.id)));
 }

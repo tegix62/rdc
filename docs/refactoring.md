@@ -142,5 +142,6 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
 - [ ] T5 Seven one-off `screenshot-pages-*.mjs` compare scripts have no callers (read; 923 lines).
 - [ ] T6 One-time content conversions and their tests: stage 4 (133 lines), captions and credits (548), text fix (228).
   Confirm they ran on the real content first (suspected).
-- [ ] T7 `audit.yml` is switched off in GitHub (checked), and names a script that is gone. Chris to decide: stop it
-  downloading pictures and switch it on, or retire it.
+- [ ] T7 `audit.yml` stays switched off (28 Dec: Chris unsure, so nothing changes; it costs nothing while off). It
+  would run every six hours and on every code push; its picture weights would be wrong with blank pictures. If an audit
+  is wanted, make it run only on request first. It names a script that is gone.

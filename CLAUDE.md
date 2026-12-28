@@ -6,6 +6,12 @@ Before changing anything a person sees or presses, read `docs/ui-rules.md`: how 
 use. It is the one copy; the lines on look below point to it. After changing a shared part run `node scripts/build-parts.mjs` and
 commit `public/parts/`.
 
+## Refactoring
+
+Chris is unifying and shrinking the code. Before refactoring, or fixing anything a review found, read `docs/refactoring.md`:
+the open list (Rooms items are logged there and waiting), how to work, and the size count. Tick or add items in the same
+commit as the work. While fixing something else in an area it lists, tell Chris if a logged item is in the same code.
+
 ## Rooms (client rooms and the Rooms admin tool)
 
 Before doing ANY work on Rooms (the client room pages under `/for/`, the Studio Rooms

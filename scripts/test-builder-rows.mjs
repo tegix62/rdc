@@ -13,10 +13,10 @@ const outdir = path.join(root, 'node_modules', '.cache', 'builder')
 await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'rows.mjs')
 await build({
-  stdin: {contents: `export {pageRows} from './src/lib/builder/rows.ts'; export * as M from './src/lib/measure.ts'; export {clipShapes} from './src/lib/video.ts';`, resolveDir: root, loader: 'ts'},
+  stdin: {contents: `export {pageRows, wordsHeight, ROW_TEXT_TOP, TEXT_MAX} from './src/lib/builder/rows.ts'; export * as M from './src/lib/measure.ts'; export {clipShapes} from './src/lib/video.ts';`, resolveDir: root, loader: 'ts'},
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
-const {pageRows, M, clipShapes} = await import(outfile)
+const {pageRows, wordsHeight, ROW_TEXT_TOP, TEXT_MAX, M, clipShapes} = await import(outfile)
 
 const VP = {width: 1512, height: 900}
 const img = (k, w, h) => ({_type: 'mediaImage', _key: k, image: {asset: {_ref: `image-${k}abc-${w}x${h}-jpg`}}})
@@ -107,6 +107,16 @@ for (const [name, sec, want] of cases) {
   const r = at(names.map((n) => clip(n)))
   check(`three clips on a panel fill it: ${r.items.map((i) => `${i.w}x${i.h}`).join(' ')} against the live 3 x 443x787`, r.items.every((i) => near(i.w, 443) && near(i.h, 787)) && near(r.items[0].x, 32))
   check('clips that wait to be pressed keep the picture limit', at(names.map((n) => clip(n, 'click'))).items[0].h < 600)
+}
+
+/* words beside a picture: headings, lists and quotes take the room they are drawn in, not that of one run of plain words */
+{
+  const long = 'These words are long enough to take several lines of a column, so that an estimate a line short would show. '.repeat(3).trim()
+  const b = (key, more) => ({_type: 'block', _key: key, style: 'normal', children: [{_type: 'span', _key: key + 's', text: long}], ...more})
+  const body = [b('h', {style: 'h2'}), b('q', {style: 'blockquote'}), b('l', {listItem: 'bullet'}), b('n', {listItem: 'number'})]
+  const r = pageRows([row('words', [P('w1'), {_type: 'mediaTextItem', _key: 't', body}])], VP.width, VP)[0]
+  const want = ROW_TEXT_TOP + wordsHeight(body, Math.min(TEXT_MAX, r.items[1].w))
+  check(`words beside a picture: the row holds them (${r.h} for ${want})`, r.h >= want)
 }
 
 done()

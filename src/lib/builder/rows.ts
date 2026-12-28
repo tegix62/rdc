@@ -165,7 +165,7 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
   let h = k
   if (onlyText(items)) h = 0 // words with no picture beside them are as tall as they are
   items.forEach((it, i) => {
-    if (it._type === TEXT_ITEM) h = Math.max(h, ROW_TEXT_TOP + textHeight(plainText(it.body), Math.min(TEXT_MAX, widths[i])))
+    if (it._type === TEXT_ITEM) h = Math.max(h, ROW_TEXT_TOP + wordsHeight(it.body, Math.min(TEXT_MAX, widths[i])))
   })
   if (n === 0) h = 160
   out.forEach((o) => { o.h = h })

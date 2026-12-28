@@ -87,7 +87,7 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
         <Box flex={1}><Typed label="Are.na channel link" value={channel} onCommit={(v) => onChannel(v.trim())} /></Box>
         <RButton small disabled={!channel} onClick={onRefresh}>Refresh from Are.na</RButton>
       </Flex>
-      <DropZone env={env} roomId={roomId} phaseId={phaseId} kind="image" disclaimer="" accept="image/*" attr={{'data-board-drop': ''}}
+      <DropZone env={env} roomId={roomId} phaseId={phaseId} kind="image" accept="image/*" attr={{'data-board-drop': ''}}
         button="Add pictures" idle="Drop pictures for this update’s mood board, or click to choose. They go on the board as you drop them."
         onDone={async (added) => {
           // whatever is dropped during an update is meant for it: pick it now, the × on a picked piece takes it off

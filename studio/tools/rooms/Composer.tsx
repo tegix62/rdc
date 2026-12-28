@@ -423,7 +423,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
       case 'files':
         return (
           <Stack gap={2}>
-            <DropZone env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} kind="file" disclaimer="" attr={{'data-files-drop': ''}}
+            <DropZone env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} kind="file" attr={{'data-files-drop': ''}}
               button="Add final files" idle="Drop final files here, or click to choose. The client downloads them as they are." before={published ? liveOk : undefined} onDone={reload} />
             {files.map((f) => (
               <Flex key={f.id} gap={2} align="center">

@@ -43,15 +43,14 @@ export function Thumb({env, path, label}: {env: Env; path: string; label: string
 }
 
 /** A dashed zone that takes dropped or chosen files and sends them up in order. */
-export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, accept, idle, button, onDone, before, attr, removed}: {
-  env: Env; roomId: number; phaseId: number; updateId?: number; kind: UploadKind; disclaimer: string; accept?: string; idle: string; /** on a phone, where nothing is dropped: a button with these words */ button?: string
+export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '', accept, idle, button, onDone, before, attr, removed}: {
+  env: Env; roomId: number; phaseId: number; updateId?: number; kind: UploadKind | 'sketch'; /** sketches: the words watermarked on the client copy */ disclaimer?: string; accept?: string; idle: string; /** on a phone, where nothing is dropped: a button with these words */ button?: string
   onDone: (added: {id: number; number: number}[]) => Promise<unknown>; before?: () => Promise<boolean>; attr: Record<string, string>; removed?: number
 }) {
   const input = useRef<HTMLInputElement>(null)
   const narrow = useNarrow()
   const [progress, setProgress] = useState('')
   const [failed, setFailed] = useState<{name: string; error: string}[]>([])
-  const [notSent, setNotSent] = useState<string[]>([])
   const [skipped, setSkipped] = useState<string[]>([])
   // sketches go through the two-phase panel (pre-flight, two bars, device queue); pictures and files keep the plain queue
   const [panel, setPanel] = useState<File[] | null>(null)
@@ -75,12 +74,10 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
     setSkipped(list.filter((f) => !files.includes(f)).map((f) => f.name))
     if (!files.length || progress || (before && !(await before()))) return
     setFailed([])
-    setNotSent([])
     try {
-      const r = await uploadQueue(files, {api: env.api, roomId, phaseId, kind, updateId, disclaimer, onProgress: (d, t, name) => setProgress(name ? `${d + 1} of ${t}: ${name}` : '')})
+      const r = await uploadQueue(files, {api: env.api, roomId, phaseId, kind, updateId, onProgress: (d, t, name) => setProgress(name ? `${d + 1} of ${t}: ${name}` : '')})
       added = r.added
       setFailed(r.failed)
-      setNotSent(r.notSent)
     } finally {
       setProgress('')
       await onDone(added)
@@ -117,10 +114,9 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
       {failed.length > 0 && (
         <Card data-upload-problem tone="critical" padding={2} border>
           <Stack gap={1}>
-            {notSent.length > 0 || failed.length === 1 ? (
+            {failed.length === 1 ? (
               <Text size={1} weight="medium">
-                {failed[0].name} didn’t go up: {failed[0].error}.
-                {notSent.length > 0 ? ` I stopped there so the numbers stay in order; ${notSent.length} more ${notSent.length === 1 ? 'was' : 'were'} not sent. Drop ${failed[0].name} and the ${notSent.length} after it again.` : ' Drop it again to retry.'}
+                {failed[0].name} didn’t go up: {failed[0].error}. Drop it again to retry.
               </Text>
             ) : (
               <>

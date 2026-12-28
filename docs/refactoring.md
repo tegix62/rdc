@@ -127,3 +127,20 @@ Later:
 - [ ] Site styles (`src/styles/parts/`).
 - [ ] Tests and build scripts (`scripts/`): a large share of the code, and slow to run.
 - [ ] Studio outside Pages and Rooms: Pieces, Site, `schemaTypes/`. The old form is to be removed, not tidied.
+
+## Tests and build scripts
+
+Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured and no test is known to fail.
+
+- [ ] T1 47 of 183 test files are run by nothing automatic, including `test-blocks`, `test-builder-*`, `test-pages-typing`,
+  `test-pages-words` (read; three checked). Run each once before switching it on.
+- [ ] T2 No single test command: `build-check.yml` lists tests by hand. One runner (quick ones side by side, pick by
+  area) keeping the blank-picture setting that protects Sanity bandwidth (read).
+- [ ] T3 Browser tests run one after another and pause for fixed times (read; time saved unmeasured). Split
+  `test-rooms-deck.yml` by browser first.
+- [ ] T4 Rooms demo start-up and `check()` are copied across many tests instead of shared (read; about 400 to 600 lines).
+- [ ] T5 Seven one-off `screenshot-pages-*.mjs` compare scripts have no callers (read; 923 lines).
+- [ ] T6 One-time content conversions and their tests: stage 4 (133 lines), captions and credits (548), text fix (228).
+  Confirm they ran on the real content first (suspected).
+- [ ] T7 `audit.yml` is switched off in GitHub (checked), and names a script that is gone. Chris to decide: stop it
+  downloading pictures and switch it on, or retire it.

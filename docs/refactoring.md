@@ -9,7 +9,11 @@ Read it before refactoring, and update it in the same commit as the work.
 2. Shrink the code.
 3. Fix what the reviews turn up.
 
-Chris is a designer: write findings in plain words. Order now: Pages first; Rooms can wait, but stays on this list.
+Chris is a designer: write findings in plain words. Stay organized, lose nothing, finish each item properly.
+
+Order: the Pages fixes, then R4, R5, R6, then the rest of Pages. The rest of Rooms waits but stays on this list.
+
+Ticked work is on `claude/beautiful-brown-qbt1c0` until Chris merges it: check there before redoing anything.
 
 ## How to work
 
@@ -36,9 +40,9 @@ Reviewed 2026-12-28, not every file. All seven were handed to a fix run the same
 
 - [x] P1 Text beside a picture: the form now takes the big heading and quote (5448673).
 - [x] P2 Lists and headings beside a picture measured on a computer too (7042bb2).
-- [ ] P5 A post's video poster upload can wipe words typed meanwhile (`PostCanvas.tsx` `changePoster`).
-- [ ] P3 Text block heading drawn bigger than on the site. Chris: shrink Pages to match the site.
-- [ ] P6 One shared piece for drawing typed words (pages, posts, case study top).
+- [x] P5 (15c545b) A post's video poster upload can wipe words typed meanwhile (`PostCanvas.tsx` `changePoster`).
+- [x] P3 (6b215c5) Text block heading drawn bigger than on the site. Chris: shrink Pages to match the site.
+- [x] P6 (cae4535) One shared piece for drawing typed words (pages, posts, case study top).
 - [ ] P4 Show captions and row headings; an Edit button on a picked picture.
 - [ ] P7 Remove the old single-paragraph typing left in `src/lib/builder/edit.ts`.
 

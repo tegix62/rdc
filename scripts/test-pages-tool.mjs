@@ -181,7 +181,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 {
   let before = await tx()
   await page.locator('[data-row="r3"] [data-item]').first().click(); await settle()
-  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await labels('[data-bar]')) === 'Change image,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove', await labels('[data-bar]'))
+  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await labels('[data-bar]')) === 'Change image,Edit,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove', await labels('[data-bar]'))
   check('the picture has no second Change image on it', (await page.locator('[data-change-image]').count()) === 1)
   { const b = await box(page.locator('[data-bar]')), p = await box(page.locator('[data-pick]')); check('the controls stand on its top edge', Math.abs(b.x - p.x) <= 1 && p.y - b.y - b.height >= 2 && p.y - b.y - b.height <= 6, JSON.stringify([b, p])) }
   check('picking writes nothing', (await tx()) === before)
@@ -2166,7 +2166,7 @@ for (const size of SIZES) {
   /* picking: a tap picks one, a tap on another picks that one instead, a tap on a picked one drops it, an empty tap drops it */
   await item('r1', 0).tap(); await psettle(80)
   check('phone: a tap picks', (await picksNow()) === 1)
-  const picture = 'Change image,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove'
+  const picture = 'Change image,Edit,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove'
   check('phone: a picked picture has its own bar: its image, its width, its panel, Remove', (await labels('[data-picked-actions] button')) === picture && !(await phone.locator('[data-tools-row]').isVisible()), await labels('[data-picked-actions] button'))
   check('phone: every one is whole, in reach and at least 44px, with nothing to swipe', (await reachable('[data-picked-actions] button')) && (await phone.locator('[data-picked-actions]').evaluate((e) => e.scrollWidth <= e.clientWidth)))
   await item('r1', 1).tap(); await psettle(80)

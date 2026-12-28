@@ -97,38 +97,13 @@ export function moveItem(sections: Sections, fromRow: string, itemKey: string, t
   return [...without.slice(0, at + 1), row, ...without.slice(at + 1)]
 }
 
-const plainBlock = (b: any): boolean =>
-  !!b && b._type === 'block' && Array.isArray(b.children) && b.children.length > 0 &&
-  b.children.every((c: any) => c?._type === 'span' && (!c.marks || c.marks.length === 0)) &&
-  (!b.markDefs || b.markDefs.length === 0)
-
-/**
- * The words of one paragraph, if it carries no marks (bold, italic, a link). One that does is left alone and the same
- * array comes back, so typing never flattens it. `itemKey` is the text item in a row, or null for a text section.
- */
 /** In place of a paragraph's key: the heading of a text section. */
 export const HEADING = 'heading'
 
-export function setText(sections: Sections, rowKey: string, itemKey: string | null, paragraphKey: string, text: string): Sections {
+/** A text section's heading as typed where it stands. Its words under it go through `setBody`. */
+export function setHeading(sections: Sections, rowKey: string, text: string): Sections {
   const i = indexOf(sections, rowKey)
-  if (i < 0) return sections
-  const retext = (body: any[] | undefined): any[] | null => {
-    if (!Array.isArray(body)) return null
-    const p = body.find((b) => b?._key === paragraphKey)
-    if (!plainBlock(p)) return null
-    return body.map((b) => (b === p ? {...b, children: [{...b.children[0], text}, ...b.children.slice(1).map((c: any) => ({...c, text: ''}))]} : b))
-  }
-  const sec = sections[i]
-  if (itemKey === null) {
-    if (paragraphKey === HEADING) return sections.map((s, j) => (j === i ? {...s, heading: text.trim()} : s))
-    const body = retext(sec.body)
-    return body ? sections.map((s, j) => (j === i ? {...s, body} : s)) : sections
-  }
-  if (!isRow(sec)) return sections
-  const item = (sec.items ?? []).find((it: any) => it?._key === itemKey)
-  const body = retext(item?.body)
-  if (!body) return sections
-  return sections.map((s, j) => (j === i ? {...s, items: s.items.map((it: any) => (it._key === itemKey ? {...it, body} : it))} : s))
+  return i < 0 ? sections : sections.map((s, j) => (j === i ? {...s, heading: text.trim()} : s))
 }
 
 /** All the words of a text: a section's (`itemKey` null) or a text in a row's. */

@@ -102,7 +102,8 @@ export interface CanvasApi {
   onRemove: (rowKey: string, itemKey: string | null) => void
   /** Delete or Backspace: every picked piece goes, in one change. */
   onRemovePicks: (picks: Pick[]) => void
-  onType: (rowKey: string, itemKey: string | null, paraKey: string, text: string) => void
+  /** A text section's heading, after typing in it. */
+  onHeading: (rowKey: string, text: string) => void
   /** All the words of a text, after typing in them. */
   onWords: (rowKey: string, itemKey: string | null, body: any[]) => void
   /** A picture picked for an item. */
@@ -583,7 +584,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
               <p data-para={HEADING} data-plain contentEditable={on || undefined} suppressContentEditableWarning
                 onPointerDown={on ? (e) => e.stopPropagation() : undefined}
                 ref={on ? (el) => { if (!el) return; if (document.activeElement !== el) { el.focus(); caretToTap(el) }
-                  const save = (next: string) => api?.onType(r.key, null, HEADING, next)
+                  const save = (next: string) => api?.onHeading(r.key, next)
                   headingOn.current = {end: () => { headingOn.current = null; const next = el.textContent ?? ''; if (next !== text) save(next) }} } : undefined}
                 onBlur={on ? () => { setEditing(null); headingOn.current?.end() } : undefined}
                 onKeyDown={on ? (e) => { if (e.key === 'Escape') (e.currentTarget as HTMLElement).blur() } : undefined}

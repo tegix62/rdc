@@ -15,7 +15,7 @@ import {useClient} from 'sanity'
 import {route, useRouter} from 'sanity/router'
 import {PostCanvas} from './pages/PostCanvas'
 import type {PostCtl, PostState} from './pages/PostCanvas'
-import {addToRow, setItemField, moveItem, moveItemToNewRow, moveRow, placeRow, removeItem, setImage, setRow, setBody, setText} from '../../src/lib/builder/edit'
+import {addToRow, setItemField, moveItem, moveItemToNewRow, moveRow, placeRow, removeItem, setImage, setRow, setBody, setHeading} from '../../src/lib/builder/edit'
 import {parsePostLayout} from '../../src/lib/layout/postFlow'
 import type {Layout} from '../../src/lib/layout/types'
 import {serializeLayout} from '../../src/lib/layout/spec'
@@ -219,7 +219,7 @@ function PagesTool() {
       const sec = all.find((s: any) => s._key === p.rowKey)
       return !sec || isOwnBlock(sec._type) ? all : removeItem(all, p.rowKey, sec._type === 'mediaRowSection' ? p.itemKey : undefined)
     }, now.current)),
-    onType: (rowKey, itemKey, paraKey, text) => apply(setText(now.current, rowKey, itemKey, paraKey, text)),
+    onHeading: (rowKey, text) => apply(setHeading(now.current, rowKey, text)),
     onWords: (rowKey, itemKey, body) => apply(setBody(now.current, rowKey, itemKey, body)),
     onImage: (rowKey, itemKey, assetId) => later((all) => setImage(all, rowKey, itemKey, assetId)),
     onFile: (rowKey, itemKey, file) => {

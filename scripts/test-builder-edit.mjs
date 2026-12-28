@@ -142,20 +142,12 @@ const keysOf = (s) => s.map((x) => x._key).join()
   check('moveItemToNewRow: a row it leaves empty goes, and the index counts what is left', keysOf(b).split(',').length === 2 && b[0]._key === 'b' && b[1].items[0]._key === 'ai0')
   check('moveItemToNewRow: unknown item changes nothing', E.moveItemToNewRow(s, 'r1', 'zzz', 0) === s)
 }
-// setText
+// setHeading
 {
   const s = base()
-  const a = E.setText(s, 'tx', null, 'p1', 'Changed')
-  check('setText: a plain paragraph takes the words', a[0].body[0].children[0].text === 'Changed' && s[0].body[0].children[0].text === 'First')
-  const b = E.setText(s, 'tx', null, 'p2', 'Flat')
-  check('setText: a paragraph with a mark is not typed in place (same array back)', b === s)
-  const withItem = frozen([{_type: 'mediaRowSection', _key: 'rt', items: [{_type: 'mediaTextItem', _key: 'ti', body: [blk('q1', 'Caption'), blk('q2', 'Em', ['em'])]}]}])
-  const c = E.setText(withItem, 'rt', 'ti', 'q1', 'New caption')
-  check('setText: a paragraph in a text item of a row', c[0].items[0].body[0].children[0].text === 'New caption'); clean('setText item', c)
-  check('setText: a marked paragraph in a text item is left alone', E.setText(withItem, 'rt', 'ti', 'q2', 'x') === withItem)
-  check('setText: unknown paragraph, nothing happens', E.setText(s, 'tx', null, 'nope', 'x') === s)
-  const link = frozen([{_type: 'textSection', _key: 'tl', body: [{_type: 'block', _key: 'l1', style: 'normal', markDefs: [{_key: 'm1', _type: 'link', href: 'https://x.y'}], children: [{_type: 'span', _key: 'l1s', text: 'a link', marks: ['m1']}]}]}])
-  check('setText: a link is never flattened', E.setText(link, 'tl', null, 'l1', 'x') === link)
+  const a = E.setHeading(s, 'tx', ' New name ')
+  check('setHeading: the heading alone, trimmed', a[0].heading === 'New name' && a[0].body === s[0].body); clean('setHeading', a)
+  check('setHeading: unknown row, nothing happens', E.setHeading(s, 'nope', 'x') === s)
 }
 // setImage
 {

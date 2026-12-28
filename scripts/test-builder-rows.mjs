@@ -13,10 +13,10 @@ const outdir = path.join(root, 'node_modules', '.cache', 'builder')
 await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'rows.mjs')
 await build({
-  stdin: {contents: `export {mainHeadingKey} from './src/lib/builder/fixedPage.ts'; export {pageRows, wordsHeight, ROW_TEXT_TOP, TEXT_MAX} from './src/lib/builder/rows.ts'; export * as M from './src/lib/measure.ts'; export {clipShapes} from './src/lib/video.ts';`, resolveDir: root, loader: 'ts'},
+  stdin: {contents: `export {mainHeadingKey} from './src/lib/builder/fixedPage.ts'; export {pageRowsPhone} from './src/lib/builder/phoneRows.ts'; export {pageRows, wordsHeight, ROW_TEXT_TOP, TEXT_MAX} from './src/lib/builder/rows.ts'; export * as M from './src/lib/measure.ts'; export {clipShapes} from './src/lib/video.ts';`, resolveDir: root, loader: 'ts'},
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
-const {mainHeadingKey, pageRows, wordsHeight, ROW_TEXT_TOP, TEXT_MAX, M, clipShapes} = await import(outfile)
+const {pageRowsPhone, mainHeadingKey, pageRows, wordsHeight, ROW_TEXT_TOP, TEXT_MAX, M, clipShapes} = await import(outfile)
 
 const VP = {width: 1512, height: 900}
 const img = (k, w, h) => ({_type: 'mediaImage', _key: k, image: {asset: {_ref: `image-${k}abc-${w}x${h}-jpg`}}})
@@ -126,6 +126,16 @@ for (const [name, sec, want] of cases) {
   check(`a heading over its words: ${plain} and ${main}`, plain === Math.ceil(19.2 + 16 + 24) && main === Math.ceil(33.6 + 16 + 24))
   const list = [{...sec, heading: ''}, sec]
   check('the main heading is the first one on a page with a file of its own, and on no other', mainHeadingKey({_type: 'page', slug: {current: 'about'}}, list) === 'th' && mainHeadingKey({_type: 'page', slug: {current: 'contact'}}, list) === 'th' && !mainHeadingKey({_type: 'page', slug: {current: 'studio'}}, list) && !mainHeadingKey({_type: 'caseStudy', slug: {current: 'about'}}, list))
+}
+
+/* a row's heading stands over its pictures and each caption under its own, on a computer and a phone */
+{
+  const bare = row('c0', [P('k1'), P('k2')]), said = row('c1', [{...P('k1'), caption: 'Short'}, P('k2')], {heading: 'Over the row'})
+  for (const [name, rows] of [['computer', (s) => pageRows([s], VP.width, VP)[0]], ['phone', (s) => pageRowsPhone([s], 390)[0]]]) {
+    const a = rows(bare), b = rows(said), more = 24 + 8 // one line of caption and the space over it
+    check(`${name}: the heading is ${b.head}, the caption ${b.items[0].cap}, the row ${b.h} for ${a.h}`, Math.abs(b.head - 43.2) < 0.01 && b.items[0].cap === more && !b.items[1].cap && b.items[0].h === a.items[0].h && b.h === Math.ceil(a.h + b.head + more))
+  }
+  check('on a case study the heading is 16px from its pictures', Math.abs(pageRows([{...said, inBand: true}], VP.width, VP)[0].head - 35.2) < 0.01)
 }
 
 done()

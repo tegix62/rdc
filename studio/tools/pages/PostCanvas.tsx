@@ -28,7 +28,7 @@ import {blankLayout, stackLayout} from '../../../src/lib/layout/pageBody'
 import {ADD_CHOICES} from '../../../src/lib/blocks'
 import {readingLayout} from '../../../src/lib/layout/readingLayout'
 import {embedWidth, parseEmbed} from '../../../src/lib/embed'
-import {itemAspect, itemKind, plainText} from '../../../src/lib/builder/rows'
+import {captionWords, itemAspect, itemKind, plainText} from '../../../src/lib/builder/rows'
 import {aspectNumber, cellAspect, hasSlots} from '../../../src/lib/slotShape'
 import {layoutLattice} from '../../lib/layoutsModel'
 import {measureFromDom} from '../../lib/measureDom'
@@ -195,18 +195,30 @@ function Block({item, src}: {item: any; src: (i: any) => string | null}) {
     const fileOf = (x: any) => src(itemKind(x) === 'video' ? x.videoPoster : x.image)
     if (parts.some((x) => fileOf(x) || itemKind(x) !== 'image')) {
       const slot = hasSlots(item) ? aspectNumber(cellAspect(item, parts)) : null
-      return (
-        <div data-block-pictures style={{display: 'flex', gap: 8}}>
+      /* as the site: the row's heading over it, each picture's caption under it */
+      const said: CSSProperties = {margin: 0, font: `400 calc(16px * var(--s))/1.5 'Gothic A1', sans-serif`, color: '#666666', overflowWrap: 'break-word'}
+      return (<>
+        {item.heading && <h2 data-row-heading style={{margin: '0 0 calc(24px * var(--s))', font: `700 calc(16px * var(--s))/1.2 ${HEADING_FACE}`, color: NAVY}}>{item.heading}</h2>}
+        <div data-block-pictures style={{display: 'flex', gap: 8, alignItems: 'flex-start'}}>
           {parts.map((x, i) => {
             const a = slot ?? itemAspect(x) ?? 1
             const file = fileOf(x)
             const shape: CSSProperties = {flex: `${a} 1 0`, minWidth: 0, aspectRatio: String(a), boxSizing: 'border-box'}
-            if (file) return <img key={x._key ?? i} src={file} alt="" style={{...shape, objectFit: item.rowLayout === 'fit' ? 'contain' : 'cover', display: 'block'}} />
-            if (itemKind(x) === 'text') return <div key={x._key ?? i} style={{...shape, aspectRatio: undefined}}>{plainText(x.body)}</div>
-            return <div key={x._key ?? i} style={{...shape, background: GREY_FILL, font: '12px/18px sans-serif', padding: x.videoSrc ? 0 : 8}}>{itemKind(x) === 'video' ? <Clip src={x.videoSrc}>Video</Clip> : ''}</div>
+            const under = itemKind(x) === 'text' ? '' : captionWords(x.caption)
+            const flat: CSSProperties = under ? {width: '100%', aspectRatio: String(a), boxSizing: 'border-box'} : shape
+            const face = file ? <img key={x._key ?? i} src={file} alt="" style={{...flat, objectFit: item.rowLayout === 'fit' ? 'contain' : 'cover', display: 'block'}} />
+              : itemKind(x) === 'text' ? <div key={x._key ?? i} style={{...shape, aspectRatio: undefined}}>{plainText(x.body)}</div>
+              : <div key={x._key ?? i} style={{...flat, background: GREY_FILL, font: '12px/18px sans-serif', padding: x.videoSrc ? 0 : 8}}>{itemKind(x) === 'video' ? <Clip src={x.videoSrc}>Video</Clip> : ''}</div>
+            if (!under) return face
+            return (
+              <figure key={x._key ?? i} style={{margin: 0, flex: `${a} 1 0`, minWidth: 0}}>
+                {face}
+                <figcaption data-caption={x._key} style={{marginTop: 'calc(8px * var(--s))'}}>{Array.isArray(x.caption) ? <DrawnWords body={x.caption.filter((b: any) => captionWords([b]))} look={() => said} /> : <p style={said}>{under}</p>}</figcaption>
+              </figure>
+            )
           })}
         </div>
-      )
+      </>)
     }
     return <div data-block-empty style={{...frame, alignItems: 'center', minHeight: 96}}><Plus /></div>
   }
@@ -794,6 +806,8 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
         ? <><WordTools onAdd={plusInWords} />{phone && !beside && <KeyboardDown />}</>
         : <IconButton icon="edit" label="Edit" onPress={() => { const items = pickedCell?.piece.items ?? []; if (canType(items)) setEditing(items[items.length - 1]._key); else onEdit(pickedFirst._key) }} data-bar-edit="" />)}
       {picked.length === 1 && pickedPicture && <IconButton icon="picture" label="Change image" onPress={() => { askPicture() }} data-change-image="" />}
+      {/* the form at this picture: its caption and alt text are typed there, as a video's are */}
+      {picked.length === 1 && pickedPicture && pickedPicture.item !== NEW_ITEM && !pickedVideo && <IconButton icon="edit" label="Edit" onPress={() => onEdit(pickedPicture.key, pickedPicture.item)} data-bar-edit="" />}
       <RemoveButton onPress={() => { setEditing(null); removePicked() }} />
     </>
   )

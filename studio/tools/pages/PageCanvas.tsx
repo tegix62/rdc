@@ -8,11 +8,11 @@
   70 the chooser and the bar. How a drag feels is in feel.ts. Nothing here writes: every change goes out through `api`.
 */
 import {FAINT} from '../buttonStyle'
-import {useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import {Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
 import type {CSSProperties, ReactNode} from 'react'
 import {roomAt} from '../../../src/lib/measure'
-import {headHeight, headType, HEAD_GAP, pageRows, plainText, PARA_GAP, PARA_GAP_PHONE, ROW_GAP, ROW_TEXT_TOP, TEXT_MAX, TOP} from '../../../src/lib/builder/rows'
+import {captionWords, CAPTION_GAP, headHeight, headType, HEAD_GAP, pageRows, plainText, PARA_GAP, PARA_GAP_PHONE, ROW_GAP, ROW_TEXT_TOP, TEXT_MAX, TOP} from '../../../src/lib/builder/rows'
 import {pageRowsPhone, PHONE_GAP, PHONE_MARGIN, PHONE_TOP} from '../../../src/lib/builder/phoneRows'
 import {placeRows} from '../../../src/lib/builder/place'
 import {SQUARE, lineAt, lineShifts, squareAt} from '../../../src/lib/layout/tops'
@@ -142,6 +142,8 @@ export interface CanvasProps {
   api?: CanvasApi
   /** The block whose heading is the page's main one, which the site draws large (fixedPage.ts). */
   mainHeading?: string
+  /** A case study, whose sections stand in the site's band: a row's heading sits closer to it there. */
+  band?: boolean
   /** The page's saved layout, when Shuffle has made one: every section sits in its box. */
   layout?: Layout | null
   /** Loose pieces go anywhere, not only on the columns. */
@@ -184,7 +186,7 @@ const WIDE_W = 1200
 const PHONE_H = 844
 const TAP_PX = 6
 
-export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, zoomOut, api, layout = null, free, picks: picksIn, onPicks, phone, zoomedIn, slot, beside, top, color, mainHeading}: CanvasProps) {
+export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, zoomOut, api, layout = null, free, picks: picksIn, onPicks, phone, zoomedIn, slot, beside, top, color, mainHeading, band}: CanvasProps) {
   const {scroller, area} = useArea()
   const pageEl = useRef<HTMLDivElement>(null)
   const [asked, setAsked] = useState<(Pick & {poster?: boolean}) | null>(null) // the box the pictures are shown for
@@ -249,7 +251,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   }, [])
   /* from a text section's top to its first line of body text; null for everything else, whose top edge is what lands on a line */
   /* marked for measuring only, never on what is written */
-  const marked = (list: any[]) => (mainHeading ? list.map((s: any) => (s._key === mainHeading ? {...s, pageHeading: true} : s)) : list)
+  const marked = (list: any[]) => (mainHeading || band ? list.map((s: any) => (s._key === mainHeading ? {...s, pageHeading: true} : band && s._type === 'mediaRowSection' ? {...s, inBand: true} : s)) : list)
   const headOf = (r: RowBox, all: any[] = sections) => (r.kind === 'text' ? headHeight(marked(all).find((s: any) => s._key === r.key), r.items[0].w) : 0)
   const wordsFirst = (r: RowBox, all: any[] = sections) => (r.kind === 'text' ? headOf(r, all) + Math.round(baseOff) : null)
   const standing = (r: RowBox, all: any[] = sections) => ({y: r.y, first: wordsFirst(r, all), under: isLine(r.type) && r.type !== 'contactFormSection' && r.type !== POST_LIST})
@@ -302,7 +304,9 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const pickedItem = pick && pickedRow ? pickedRow.items.find((i) => i.key === pick.itemKey)! : null
   /** the bar that moves a picked row of several together */
   const barOf = (r: (typeof rows)[number]) => !onPhone && !!pickedItem && pickedRow?.key === r.key && r.items.length > 1 && !(r as any).loose
-  const padOf = (r: RowBox) => (r.panel === 'none' ? 0 : 32)
+  /* from a row's top to its pictures: its heading, and a panel's padding */
+  const panelPad = (r: RowBox) => (r.panel === 'none' ? 0 : 32)
+  const padOf = (r: RowBox) => (r.head ?? 0) + panelPad(r)
   const present = picks.filter((p) => rowOf(p.rowKey)?.items.some((i) => i.key === p.itemKey))
   useDeleteKey(live && !quiet && !editing && !line && !drag && !asked && present.length ? () => { api!.onRemovePicks(present); setPicks([]) } : null)
   const left = Math.round((width - room) / 2)
@@ -628,8 +632,9 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   /* the controls stand above the piece (never over its words), below it where there is no room; in the page's drawn size, so they stay their own */
   const anchor = pickedItem && pickedRow ? {r: pickedRow, it: pickedItem} : present.length > 1 ? {r: rowOf(present[present.length - 1].rowKey)!, it: rowOf(present[present.length - 1].rowKey)!.items.find((i) => i.key === present[present.length - 1].itemKey)!} : null
   const pieceTop = anchor ? (anchor.r.y + padOf(anchor.r)) * scale : 0
-  const barAbove = pieceTop - FINGER - 4 >= 0
-  const barTop = anchor ? Math.round(barAbove ? pieceTop - FINGER - 4 : pieceTop + anchor.it.h * scale + 4) : 0
+  const rowTop = anchor?.r.head ? anchor.r.y * scale : pieceTop // above a row's heading, not on it
+  const barAbove = rowTop - FINGER - 4 >= 0
+  const barTop = anchor ? Math.round(barAbove ? rowTop - FINGER - 4 : pieceTop + (anchor.it.h + (anchor.it.cap ?? 0)) * scale + 4) : 0
   const dropRow = drag?.drop && drag.drop.kind === 'row' ? rowOf(drag.drop.rowKey) : null
 
   /* what the chooser's choice does: places it, and for Text puts the cursor in the new box at once */
@@ -694,7 +699,10 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
         <VideoSettings phone={onPhone} item={itemOf(secOf(pickedRow.key), pickedItem.key)} onSet={(f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v)} onPoster={() => askPicture(pickedRow.key, pickedItem.key, true)} onEdit={() => api!.onEditItem?.(pickedRow.key, pickedItem.key)} />
       ) : pickedRow.kind === 'pictures' && !editing ? (
         <>
-          {pickedItem.kind === 'image' && <IconButton icon="picture" label="Change image" onPress={() => askPicture(pickedRow.key, pickedItem.key)} data-change-image="" />}
+          {pickedItem.kind === 'image' && <>
+            <IconButton icon="picture" label="Change image" onPress={() => askPicture(pickedRow.key, pickedItem.key)} data-change-image="" />
+            <IconButton icon="edit" label="Edit" onPress={() => api!.onEditItem?.(pickedRow.key, pickedItem.key)} data-bar-edit="" />
+          </>}
           <Group>
             <IconButton icon="normal" label="Normal width" on={!pickedRow.edge && !(canWide && pickedRow.wide)} onPress={() => setWidth(pickedRow, 'normal')} data-bar-normal="" />
             {canWide && <IconButton icon="wide" label="Full width" on={!!pickedRow.wide} onPress={() => setWidth(pickedRow, 'wide')} data-bar-wide="" />}
@@ -740,7 +748,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
             const off = offOf(r)
             return (
               <div key={r.key} data-row={r.key} data-kind={r.kind} data-edge={r.edge || undefined} data-panel={r.panel} style={{position: 'absolute', left: 0, top: r.y, width, height: r.h, zIndex: moving && drag!.rowKey === r.key ? 60 : 1, transform: off && r.key !== drag!.rowKey ? `translate(${off.x}px, ${off.y}px)` : undefined, pointerEvents: 'none'}}>
-                {r.panel !== 'none' && <div data-panel-band style={{position: 'absolute', left: r.edge ? 0 : left, top: 0, width: r.edge ? width : room, height: r.h, background: r.panel === 'dark' ? INK : '#f4f4f4'}} />}
+                {r.panel !== 'none' && <div data-panel-band style={{position: 'absolute', left: r.edge ? 0 : left, top: r.head ?? 0, width: r.edge ? width : room, height: r.h - (r.head ?? 0), background: r.panel === 'dark' ? INK : '#f4f4f4'}} />}
+                {r.head && <h2 data-row-heading style={{position: 'absolute', left: !r.edge && layout && (r as any).box ? (r as any).box.x : left, top: 0, width: room, margin: 0, font: '700 16px/19.2px "Inter Tight Variable", "Inter Tight", sans-serif', letterSpacing: band ? '-0.02em' : undefined, color: tint?.words ?? NAVY, textWrap: 'balance', overflowWrap: 'break-word'}}>{sec.heading}</h2>}
                 {stripped(r, !!drag?.moved && drag.rowKey === r.key, r.items.map((it) => {
                   const isPicked = picks.some((p) => p.rowKey === r.key && p.itemKey === it.key)
                   const dragging = drag?.moved && drag.kind === 'item' && drag.itemKey === it.key
@@ -748,8 +757,10 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
                   const mine = off && r.key === drag!.rowKey ? off : null
                   const dx = mine ? mine.x : dragging || rowDrag ? drag!.dx : 0
                   const dy = mine ? mine.y : dragging || rowDrag ? drag!.dy : 0
+                  const caption = it.cap ? itemOf(sec, it.key)?.caption : null
                   return (
-                    <div key={it.key} data-item={it.key} data-kind={it.kind} data-picked={isPicked || undefined} data-words={onLines(r, it) && !typingIn(r, it) ? '' : undefined} data-typed={typingIn(r, it) ? '' : undefined}
+                    <Fragment key={it.key}>
+                    <div data-item={it.key} data-kind={it.kind} data-picked={isPicked || undefined} data-words={onLines(r, it) && !typingIn(r, it) ? '' : undefined} data-typed={typingIn(r, it) ? '' : undefined}
                       data-grab={live && !typingIn(r, it) && (!onPhone || isPicked) ? '' : undefined}
                       onPointerDown={(e) => {
                         if (!live) return
@@ -776,6 +787,11 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
                       {face(r, it, sec)}
                       {onPhone && isPicked && !editing && !(drag?.moved && !dragging && !rowDrag) && <span data-pick={onLines(r, it) ? 'words' : ''} style={{position: 'absolute', ...(onLines(r, it) ? {left: 0, right: 0, ...boxOfWords(r, it)} : {left: 0, right: 0, top: 0, bottom: 0}), boxSizing: 'border-box', border: `1.5px solid ${r.panel === 'dark' ? '#c3cde8' : markOf(r)}`, pointerEvents: 'none', zIndex: 3}} />}
                     </div>
+                    {/* under its picture, as the site draws it, and goes with it while it is dragged */}
+                    {caption && <div data-caption={it.key} style={{position: 'absolute', left: it.x, top: pad + (it.y ?? 0) + it.h + CAPTION_GAP, width: it.w, zIndex: dragging || rowDrag ? 60 : 2, transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, pointerEvents: 'none', font: '400 16px/24px "Gothic A1", sans-serif', color: r.panel === 'dark' ? `color-mix(in srgb, #fff 70%, ${INK})` : '#666666', background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : tint?.page ?? '#fff', overflowWrap: 'break-word'}}>
+                      {Array.isArray(caption) ? <DrawnWords body={caption.filter((b: any) => captionWords([b]))} /> : <p style={{margin: 0}}>{captionWords(caption)}</p>}
+                    </div>}
+                    </Fragment>
                   )
                 }))}
               </div>
@@ -786,7 +802,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
           {live && !drag && !onPhone && rows.filter((r) => r.kind === 'pictures' && !r.edge && r.items.length < 4 && r.items.some((i) => i.kind !== 'text')).flatMap((r) =>
             (['start', 'end'] as const).filter((end) => (end === 'end' || !barOf(r)) && nearest(r, end)).map((end) => (
               <button key={`${r.key}-${end}`} type="button" data-add-to-row={`${r.key}:${end}`} aria-label="Add to the row" data-plus-open={rowAsk?.rowKey === r.key && rowAsk.end === end ? '' : undefined} onClick={() => setRowAsk({rowKey: r.key, end, x: (end === 'start' ? 4 + STRIP / 2 : width - 4 - STRIP / 2) * scale, y: Math.round((r.y + r.h / 2) * scale) + 20})}
-                style={{position: 'absolute', left: end === 'start' ? 4 : width - 4 - STRIP, top: r.y + padOf(r), width: STRIP, height: r.h - 2 * padOf(r), zIndex: 20, margin: 0, padding: 0, border: 0, borderRadius: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', cursor: 'pointer'}}>
+                style={{position: 'absolute', left: end === 'start' ? 4 : width - 4 - STRIP, top: r.y + padOf(r), width: STRIP, height: r.h - padOf(r) - panelPad(r), zIndex: 20, margin: 0, padding: 0, border: 0, borderRadius: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', cursor: 'pointer'}}>
                 <Plus color={tint?.mark} />
               </button>
             )))}
@@ -802,7 +818,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
               {!moving && <div data-pick={onLines(pickedRow, pickedItem) ? 'words' : ''} style={{position: 'absolute', ...frame(pickedRow, pickedItem), boxSizing: 'border-box', border: `1.5px solid ${markOf(pickedRow)}`, zIndex: 6, pointerEvents: 'none'}} />}
               {/* several in a row: a bar beside them moves them together; anything else moves by itself, from anywhere on it */}
               {barOf(pickedRow) && <div data-row-handle title="Move" onPointerDown={(e) => startDrag(e, 'loose', pickedRow.key, pickedItem.key, false, true)} onPointerMove={(e) => { heard.current = e.nativeEvent; moveDrag(e) }} onPointerUp={(e) => { heard.current = e.nativeEvent; endDrag(e, pickedRow, pickedItem) }} onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
-                style={{position: 'absolute', left: Math.max(0, Math.min(...pickedRow.items.map((i) => i.x)) - HANDLE - 6), top: pickedRow.y + padOf(pickedRow), width: HANDLE, height: pickedRow.h - 2 * padOf(pickedRow), background: markOf(pickedRow), zIndex: 7, cursor: 'grab', touchAction: 'none'}} />}
+                style={{position: 'absolute', left: Math.max(0, Math.min(...pickedRow.items.map((i) => i.x)) - HANDLE - 6), top: pickedRow.y + padOf(pickedRow), width: HANDLE, height: pickedRow.h - padOf(pickedRow) - panelPad(pickedRow), background: markOf(pickedRow), zIndex: 7, cursor: 'grab', touchAction: 'none'}} />}
             </>
           )}
 

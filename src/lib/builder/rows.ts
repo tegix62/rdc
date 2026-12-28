@@ -20,13 +20,16 @@ import {workHeight} from '../workRow'
 import {videoShape} from '../video'
 
 /* `y` is the item's top inside its row's content when it is not the row's top (a pair stacked on a phone). */
-export interface RowItem {key: string; x: number; y?: number; w: number; h: number; kind: 'image' | 'video' | 'text'}
+/* `cap` is what a caption under it takes, the space above it included; `h` is the picture alone. */
+export interface RowItem {key: string; x: number; y?: number; w: number; h: number; cap?: number; kind: 'image' | 'video' | 'text'}
 export interface RowBox {
   key: string
   kind: 'pictures' | 'text' | 'block'
   type: string
   y: number
   h: number
+  /* A row of pictures with a heading: what the heading takes at its top. The panel and the pictures start under it. */
+  head?: number
   edge: boolean
   wide?: boolean
   panel: 'none' | 'light' | 'dark'
@@ -119,6 +122,23 @@ export function headHeight(sec: any, width: number): number {
   return Math.round(textHeight(String(sec.heading), width * 0.85, 0, px, lh) / lh) * lh + HEAD_GAP
 }
 
+/** A row's heading over its pictures (Sections.astro, .media-row__heading): 16px bold, 24px under it, 16 on a case study
+    (`inBand`, .work-band__inner). */
+export function rowHeadHeight(sec: any, width: number): number {
+  if (!sec?.heading) return 0
+  return Math.round(textHeight(String(sec.heading), width * 0.85, 0, 16, 19.2) / 19.2) * 19.2 + (sec.inBand ? 16 : 24)
+}
+/** A caption's words, a line for each paragraph; '' for none (as lib/caption.ts reads it). */
+export const captionWords = (caption: unknown): string =>
+  (typeof caption === 'string' ? caption : plainText(caption)).split('\n').map((l) => l.trim()).filter(Boolean).join('\n')
+/** Between a picture and its caption (08-media.css). */
+export const CAPTION_GAP = 8
+/** What a caption adds under a picture or a video this wide. */
+export function captionHeight(it: any, width: number): number {
+  const words = it?._type === TEXT_ITEM ? '' : captionWords(it?.caption)
+  return words ? textHeight(words, width, 0) + CAPTION_GAP : 0
+}
+
 export const setting = (v: unknown): string => (typeof v === 'string' ? v : (v as any)?.value ?? '')
 
 function mediaRow(sec: any, width: number, viewport: {width: number; height: number}, roomIn?: number, pageGap?: number): Omit<RowBox, 'y'> {
@@ -179,8 +199,11 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
     if (it._type === TEXT_ITEM) h = Math.max(h, ROW_TEXT_TOP + wordsHeight(it.body, Math.min(TEXT_MAX, widths[i])))
   })
   if (n === 0) h = 160
-  out.forEach((o) => { o.h = h })
-  return {key: String(sec._key), kind: 'pictures', type: sec._type, h: h + 2 * pad, edge, panel, wide: sec.wide === true, items: out.map((o) => ({...o, h: h}))}
+  /* a picture with a caption keeps its own height, and the caption stands under it */
+  const caps = items.map((it, i) => captionHeight(it, widths[i]))
+  const head = rowHeadHeight(sec, edge ? width : room)
+  const tall = Math.max(h, ...caps.map((c) => (c ? k + c : 0)))
+  return {key: String(sec._key), kind: 'pictures', type: sec._type, h: head + tall + 2 * pad, ...(head && {head}), edge, panel, wide: sec.wide === true, items: out.map((o, i) => (caps[i] ? {...o, h: k, cap: caps[i]} : {...o, h}))}
 }
 
 /** A Button's, an Embed's or the Contact form's size in a column this wide, as the site draws it (.button: 12px and 24px around a 24px line, its edges included). */

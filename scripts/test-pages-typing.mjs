@@ -22,6 +22,8 @@ const docs = () => ({
   ph1: {_id: 'ph1', _type: 'page', title: 'Studio', slug: {current: 'studio'}, sections: [{_type: 'textSection', _key: 'hx', heading: 'Second heading', body: [blk('a', 'Words under it')]}]},
   ph2: {_id: 'ph2', _type: 'page', title: 'Privacy', slug: {current: 'privacy-policy'}, sections: [{_type: 'textSection', _key: 'hy', heading: 'Main heading', body: [blk('a', 'Words under it')]}]},
   cs2: {_id: 'cs2', _type: 'caseStudy', pageType: 'Case Study', title: 'Forevs', slug: {current: 'forevs'}, sections: [], summary: [blk('a', 'A heading', {style: 'h2'}), blk('b', 'Words')]},
+  pf1: {_id: 'pf1', _type: 'page', title: 'Captions', slug: {current: 'captions'}, sections: [{_type: 'mediaRowSection', _key: 'fr', heading: 'A row heading', items: [{_type: 'mediaImage', _key: 'one', image: {asset: {_ref: 'image-oneabc-1200x800-jpg'}}, caption: 'A caption'}, {_type: 'mediaImage', _key: 'two', image: {asset: {_ref: 'image-twoabc-1200x800-jpg'}}, caption: [blk('cap', 'A rich caption')]}]}]},
+  bf1: {_id: 'bf1', _type: 'blogPost', title: 'Captions post', slug: {current: 'captions-post'}, publishedAt: '2024-01-01T00:00:00Z', body: [blk('a', 'Words'), {_type: 'mediaRowSection', _key: 'fr', heading: 'A row heading', items: [{_type: 'mediaImage', _key: 'one', image: {asset: {_ref: 'image-oneabc-1200x800-jpg'}}, caption: 'A caption'}]}]},
   cs1: {_id: 'cs1', _type: 'caseStudy', pageType: 'Case Study', title: 'Chateau', slug: {current: 'chateau'}, sections: [], summary: [blk('a', 'Summary words')], creditsText: [blk('a', 'Credit words')]},
 })
 
@@ -204,6 +206,26 @@ for (const size of SIZES) {
   const t = await open(size, 'cs2'), {p, name} = t
   const got = await p.evaluate(() => [...document.querySelectorAll('[data-top-part="summary"] p[data-para]')].map((e) => `${getComputedStyle(e).fontWeight}/${e.offsetHeight}`).join(' '))
   check(`${name}: the summary's heading is bold on a 19px line`, got === '700/19 400/24', got)
+  await t.ctx.close()
+}
+
+/* a row's heading and captions are drawn, and a picked picture opens its form */
+for (const size of SIZES) for (const id of ['pf1', 'bf1']) {
+  const t = await open(size, id), {p, name} = t
+  const got = await p.evaluate(() => [...document.querySelectorAll('[data-row-heading], [data-caption]')].map((e) => e.textContent.trim()).join(' | '))
+  check(`${name}: the row's heading and captions are on the page`, got === (id === 'pf1' ? 'A row heading | A caption | A rich caption' : 'A row heading | A caption'), got)
+  if (id === 'pf1') {
+    const under = await p.evaluate(() => { const i = document.querySelector('[data-item="one"]').getBoundingClientRect(), c = document.querySelector('[data-caption="one"]').getBoundingClientRect(), h = document.querySelector('[data-row-heading]').getBoundingClientRect(); return c.top >= i.bottom && h.bottom <= i.top })
+    check(`${name}: the heading is over the picture and the caption under it`, under)
+    await t.tap('[data-item="one"]')
+    if (!t.phone) check(`${name}: the buttons of the picked picture leave the row's heading clear`, await p.evaluate(() => document.querySelector('[data-bar]').getBoundingClientRect().bottom <= document.querySelector('[data-row-heading]').getBoundingClientRect().top))
+  } else await t.tap('[data-block-pictures] img')
+  const edit = p.locator('[data-bar-edit]:visible')
+  check(`${name}: a picked picture has Edit`, (await edit.count()) === 1)
+  if (await edit.count()) await edit.click()
+  await t.wait()
+  const path = await p.evaluate(() => window.__intents?.at(-1)?.[1].path)
+  check(`${name}: Edit opens the form at that picture`, path === `${id === 'pf1' ? 'sections' : 'body'}[_key=="fr"].items[_key=="one"]`, String(path))
   await t.ctx.close()
 }
 

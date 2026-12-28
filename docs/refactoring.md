@@ -46,16 +46,41 @@ Reviewed 2026-12-28, not every file. All seven were handed to a fix run the same
 - [x] P4 (e7dc4c7) Show captions and row headings; an Edit button on a picked picture.
 - [x] P7 (cf1a251) Remove the old single-paragraph typing left in `src/lib/builder/edit.ts`.
 
+Second review, 2026-12-28, the skipped files (items tested in a stand-in Studio, not a real phone):
+
+- [ ] P12 A Shuffle thumbnail on a page or case study brings back the words and pictures as they were when it was
+  made (tested). `PagesTool.tsx` `takeDeal`. Chris to decide: drop old thumbnails after an edit, or keep them.
+- [ ] P13 On a post, Undo moves the pick to another piece, and Delete removes that one (tested). `PostCanvas.tsx`:
+  posts remember a pick by position, pages by piece. Small to medium.
+- [ ] P14 Shuffle's thumbnail history is written twice, with different rules (read). Fix P12 with it.
+- [ ] P15 Setting a picture and building its address are each written twice (read). Small.
+- [ ] P16 Text boxes (40 and 44px), the site button and height watching are each drawn several times (read). Small;
+  visible size shifts.
+- [ ] P17 Shuffle builds a `measure` it never uses (tested by search). `shuffle.ts`. Tiny.
+- [ ] P18 Two notes in `PageCanvas.tsx` describe old phone tapping (read). Tiny.
+
+Merging the two canvases, in order (`test-pages-tool.mjs` for each, `test-post-layout-view.mjs` for post steps,
+goldens throughout):
+
+- [ ] M1 Posts remember picks by piece (P13).
+- [ ] M2 Share the picture helpers (P15).
+- [ ] M3 Share the "+" button and add menu.
+- [ ] M4 Share a picked piece's buttons, and placing the Button, Embed and video fields (compare at 1440 and 390).
+- [ ] M5 One Shuffle history, with P12 fixed (P14).
+- [ ] M6 One rule for click, tap, tap again and Shift, keeping the word differences (also `test-pages-typing.mjs`,
+  `test-pages-words.mjs`).
+- [ ] M7 One drag, last and riskiest (also `test-pages-feel.mjs`, `test-post-move.mjs`, WebKit, `stress-pages.mjs`).
+
+Stays separate on purpose: rows and boxes geometry, resizing, phone reordering, how each saves.
+
 Not in that run:
 
 - [ ] P8 On a light panel Pages draws headings black; the site draws them navy (read).
 - [ ] P9 In phone view, headings inside body text use a 24px line, not the site's 19px (read).
 - [ ] P10 On a post with a saved layout, a picture caption could run past its box (suspected).
 - [x] P11 Captions stay gray, as the site draws them (Chris, 28 Dec); noted in `docs/ui-rules.md`.
-- [ ] Merge the picking, dragging, tapping and adding of `PageCanvas.tsx` and `PostCanvas.tsx` (large).
 - [ ] A picture file dropped on a post seems not to work, as it does on pages (suspected; a missing feature).
-- [ ] Review the files skipped: Page settings, the page list, Shuffle and dealing (`src/lib/builder/`), the small
-  helpers.
+- [ ] Not yet reviewed in Pages: `rows.ts`, `words.ts`, `TypeWords.tsx`, `DrawnWords.tsx`.
 - Missing features before the old form can go: adding Stat callout, Achievements, Icon tray and Video hero; the
   case study closing image.
 - Chris to decide: h2 and h3 look the same on the site. Also the case study summary and credits now take headings,

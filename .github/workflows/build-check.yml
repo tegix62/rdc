@@ -299,6 +299,9 @@ jobs:
       - run: node scripts/test-rooms-blocks.mjs
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+      - run: node scripts/test-rooms-groups.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - run: node scripts/test-rooms-deck-blocks.mjs
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs

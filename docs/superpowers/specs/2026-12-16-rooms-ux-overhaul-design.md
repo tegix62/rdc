@@ -341,3 +341,16 @@ plain-HTML phone build.
 > Continue the Rooms UX overhaul. Read `docs/superpowers/specs/2026-12-16-rooms-ux-overhaul-design.md`
 > and `docs/superpowers/specs/rooms-ux-mockups/README.md` first. Nothing in the design is built
 > yet. Today I want to work on: <piece>. Ask me about anything in section 11 before deciding it.
+
+## 13. The plus, pictures and the mosaic (Chris, 28 Dec; built)
+
+- Add a block offers the plain things first (Text, Image, Video, Question, Files, New page), then From the room
+  (Their quote, Asked and agreed, Where we are, Review and referral). Saved rooms are unchanged.
+- Text is a text block (it can be made What happens next). Image adds a group of pictures with its own arrangement:
+  block type `pictures`, listing item ids (numbers move when sketches are reordered). Each group is pages of its own
+  where the running order puts it; its pictures leave the Sketches set; one or two take the screen. A group can
+  swap to the mood board while empty. Removing a group puts its pictures back with Sketches. A new update starts
+  without groups.
+- Mosaic is one more way for sketches to sit (the Pages mosaic; a sketch is never cropped). On a phone it reads as
+  gathered rows.
+- "Sketches shown large" is a tick on Sketches, shown when the sets are not 6 to a page.

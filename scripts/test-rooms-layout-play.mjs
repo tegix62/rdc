@@ -58,7 +58,7 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   await page.waitForTimeout(1000)
   check(`${name}: tapping Times saves it`, (await settingsOf(S)).lattice === 'rail', JSON.stringify(await settingsOf(S)))
   const sets = bar.getByRole('radiogroup', {name: 'Sets'})
-  check(`${name}: Sets are pictures too: dealt, grid, cluster, gather, two leads, 6 to a page, browse`, (await sets.getByRole('radio').count()) === 8)
+  check(`${name}: Sets are pictures too: dealt, grid, cluster, gather, two leads, 6 to a page, browse, mosaic`, (await sets.getByRole('radio').count()) === 9)
   await sets.getByRole('radio', {name: /cluster/i}).click()
   await page.waitForTimeout(1000)
   check(`${name}: tapping cluster saves it`, (await settingsOf(S)).inside === 'cluster')

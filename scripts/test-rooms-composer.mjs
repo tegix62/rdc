@@ -71,7 +71,7 @@ check('and the preview follows', (await textOf()) !== before)
 
 // add a note
 await page.getByRole('button', {name: 'Add a block'}).click()
-await page.getByRole('menuitem', {name: 'A note'}).click()
+await page.getByRole('menuitem', {name: 'Text', exact: true}).click()
 const note = page.locator('[data-block][data-type="note"]')
 await note.getByLabel('Heading').fill('About the colours')
 await note.getByLabel('Text').fill('These are first thoughts, not a palette.')
@@ -234,7 +234,7 @@ check('Use this layout for future updates saves the room’s order', JSON.parse(
 
 { // two blocks brought in and still empty both stay, and each row has its own Remove, which Undo takes back
   const has = (t) => page.locator(`[data-composer] [data-block][data-type="${t}"]`).count(), add = async (n) => { await page.getByRole('button', {name: 'Add a block'}).click(); const i = page.getByRole('menuitem', {name: n, exact: true}); if (await i.count()) await i.click(); else await page.keyboard.press('Escape'); await page.waitForTimeout(400) }
-  await add('Final files'); await add('Review and referral')
+  await add('Files'); await add('Review and referral')
   check('two empty blocks added one after the other both stay', (await has('files')) === 1 && (await has('ask')) === 1)
   const n = await page.locator('[data-composer] [data-block]').count(), row = page.locator('[data-composer] [data-block][data-type="words"]')
   await row.hover(); await row.locator('[data-remove-block]').click(); await page.waitForTimeout(400)
@@ -275,7 +275,7 @@ await page.getByLabel('Stage').selectOption({index: 0})
 check('a change that is live at once asks first', await page.getByRole('button', {name: 'Change it now'}).isVisible())
 await page.getByRole('button', {name: 'Cancel'}).click()
 await page.getByRole('button', {name: 'Add a block'}).click()
-check('the Add menu leaves out kinds already in the list', (await page.getByRole('menuitem', {name: 'Questions', exact: true}).count()) === 0 && (await page.getByRole('menuitem', {name: 'A note'}).count()) === 1)
+check('the Add menu leaves out kinds already in the list', (await page.getByRole('menuitem', {name: 'Question', exact: true}).count()) === 0 && (await page.getByRole('menuitem', {name: 'Text', exact: true}).count()) === 1)
 await page.keyboard.press('Escape')
 await page.getByRole('button', {name: 'Send changes'}).click()
 await page.waitForTimeout(500)

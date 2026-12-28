@@ -148,15 +148,18 @@ check('back in Edit the rows are there again', (await page.locator('[data-phone-
 
 // Add brings in a block that is in the order but hidden (empty) and opens it, as it does for a brand new one
 await page.getByRole('button', {name: 'Add a block'}).click()
-await page.getByRole('button', {name: 'What happens next'}).click()
+await page.getByRole('button', {name: 'Text', exact: true}).click()
 await page.waitForTimeout(600)
-check('Add on a hidden block type (What happens next) shows it and opens its row', (await order(page)).includes('next') && (await rowOf(page, 'next').getAttribute('data-row-open')) !== null, String(await order(page)))
+await page.locator('[data-as-next]').click()
+await page.waitForTimeout(600)
+if (!(await rowOf(page, 'next').getAttribute('data-row-open') !== null)) await rowOf(page, 'next').locator('[data-row-head]').click()
+check('a text block can be made What happens next, the block already in the order', (await order(page)).includes('next') && (await rowOf(page, 'next').getAttribute('data-row-open')) !== null, String(await order(page)))
 const openRows = await page.locator('[data-phone-blocks] [data-row-open]').count()
 check('and only that row is open', openRows === 1, `open=${openRows}`)
 
 // Remove: one tap, and Undo
 await page.getByRole('button', {name: 'Add a block'}).click()
-await page.getByRole('button', {name: 'A note'}).click()
+await page.getByRole('button', {name: 'Text', exact: true}).click()
 await page.waitForTimeout(500)
 check('a note block was added as a row', (await order(page)).includes('note'))
 check('a block brought in with Add opens at once', (await rowOf(page, 'note').getAttribute('data-row-open')) !== null)

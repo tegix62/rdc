@@ -9,6 +9,8 @@ import type {BlockSpec} from './blocks.ts';
 import type {Timeline} from '../timeline.ts';
 
 export type Tile = {
+  /** its place in a group of pictures */
+  at?: number;
   key: string; // "<update>:<label>"
   label: string; // "9" for an item, "M3" for a board block
   number: number;
@@ -32,7 +34,7 @@ export type DeckUpdate = {
   setSource: 'items' | 'board';
   settings: DeckSettings;
   layout: Layout | null;
-  items: {number: number; kind: string; caption: string | null; src: string | null; width: number | null; height: number | null}[];
+  items: {id?: number; number: number; kind: string; caption: string | null; src: string | null; width: number | null; height: number | null}[];
   questions: Question[];
   agreed: {id: number; body: string; confirmedBy: string | null; confirmedAt: string | null}[];
   asked: {id: number; body: string; scopeNote: string | null}[];
@@ -66,6 +68,8 @@ export type Fit = {
   take?: number;
   cap?: number;
   mode?: 'grid' | 'cluster' | 'gather';
+  /** a gather's spots that the mosaic laid */
+  mosaic?: boolean;
   /** a Browse page: the set alone, 24 tiles in a 6 by 4 grid */
   browse?: boolean;
   spots?: {i: number; x: number; y: number; w: number; h: number}[]; // gather: where each sketch goes, from the body's top left
@@ -84,7 +88,7 @@ export type Fit = {
 
 export type DecisionGroup = 'questions' | 'asked' | 'agreed';
 /** block: a note's id; groups: with a block list, which decisions groups a piece holds (para then counts within that group). */
-export type Placed = {kind: PieceKind; R: Region; fit: Fit; from?: number; para?: [number, number]; block?: string; groups?: DecisionGroup[]; /** a hand page's box whose content goes on onto the pages after it */ continues?: boolean};
+export type Placed = {kind: PieceKind; R: Region; fit: Fit; from?: number; para?: [number, number]; block?: string; groups?: DecisionGroup[]; /** a hand page's box whose content goes on onto the pages after it */ continues?: boolean; /** a hand page's box of a group of pictures: its own tiles, not the page's */ tiles?: Tile[]};
 
 export type Cover = {
   top: boolean; // title along the top rows (else the bottom)

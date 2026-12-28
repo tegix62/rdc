@@ -10,7 +10,11 @@
 */
 import {LABEL_MAX, checkHand, type HandPage, type LabelKey} from '../deckData.ts';
 
-export type BlockType = 'cover' | 'words' | 'note' | 'video' | 'set' | 'board' | 'quote' | 'media' | 'questions' | 'asked' | 'agreed' | 'progress' | 'next' | 'files' | 'ask' | 'newpage';
+export type BlockType = 'cover' | 'words' | 'note' | 'video' | 'set' | 'board' | 'quote' | 'media' | 'questions' | 'asked' | 'agreed' | 'progress' | 'next' | 'files' | 'ask' | 'newpage' | 'pictures';
+
+/** How a group of pictures is arranged; absent means large, six to a page. */
+export const GROUP_LOOKS = ['large', 'grid', 'cluster', 'gather', 'gatherL', 'gatherR', 'browse', 'mosaic'] as const;
+export type GroupLook = (typeof GROUP_LOOKS)[number];
 
 export type BlockSpec = {
   id: string;
@@ -22,6 +26,9 @@ export type BlockSpec = {
   /** a note's heading and text */
   heading?: string;
   text?: string;
+  /** a group of pictures: which of the update's sketches it holds (item ids), in order */
+  items?: number[];
+  look?: GroupLook;
 };
 
 /** The label keys a block of each type can reword. */
@@ -42,11 +49,14 @@ export const WORDING: Record<BlockType, LabelKey[]> = {
   files: ['files', 'downloadAll'],
   ask: ['review', 'refer'],
   newpage: [],
+  pictures: ['tapToEnlarge'],
 };
 
 const TYPES = Object.keys(WORDING) as BlockType[];
-/** Notes and new pages may repeat; every other kind shows one thing, so it appears once (a second would draw the same content twice). */
-export const REPEATABLE: BlockType[] = ['note', 'newpage'];
+/** Notes, new pages and groups of pictures may repeat; every other kind shows one thing, so it appears once (a second would draw the same content twice). */
+export const REPEATABLE: BlockType[] = ['note', 'newpage', 'pictures'];
+export const GROUP_MAX = 300;
+const idList = (v: unknown) => Array.isArray(v) && v.length <= GROUP_MAX && v.every((n) => Number.isInteger(n) && n > 0);
 export const MAX_BLOCKS = 60;
 export const NOTE_MAX = 2000;
 
@@ -113,6 +123,16 @@ export function validateBlocks(json: string): string {
         b[f] = v;
       }
     }
+    if (b.type === 'pictures') {
+      if (raw.items !== undefined) {
+        if (!idList(raw.items)) throw new Error(`A group of pictures holds at most ${GROUP_MAX}.`);
+        b.items = [...new Set(raw.items as number[])];
+      }
+      if (raw.look !== undefined) {
+        if (!GROUP_LOOKS.includes(raw.look as GroupLook)) throw new Error(`Unknown arrangement: ${String(raw.look)}`);
+        b.look = raw.look as GroupLook;
+      }
+    }
     out.push(b);
   }
   return JSON.stringify(out);
@@ -135,6 +155,10 @@ export function parseBlocks(json: string | null | undefined): BlockSpec[] | null
     if (b.type === 'note') {
       if (typeof raw.heading === 'string') b.heading = raw.heading.slice(0, NOTE_MAX);
       if (typeof raw.text === 'string') b.text = raw.text.slice(0, NOTE_MAX);
+    }
+    if (b.type === 'pictures') {
+      if (idList(raw.items)) b.items = raw.items as number[];
+      if (GROUP_LOOKS.includes(raw.look as GroupLook)) b.look = raw.look as GroupLook;
     }
     out.push(b);
   }
@@ -193,6 +217,7 @@ export function validateSetups(input: unknown): string {
 /** A setup is shared by every room made from the template, so it keeps where a note sits but not what it says. */
 export function stripNotes(blocks: BlockSpec[]): BlockSpec[] {
   return blocks.map((b) => {
+    if (b.type === 'pictures') { const {items: _i, ...rest} = b; return rest; }
     if (b.type !== 'note') return b;
     const {heading: _h, text: _t, ...rest} = b;
     return rest;

@@ -148,7 +148,7 @@ export function fillLabel(text: string, vars: Record<string, number | string>): 
 export type DeckSettings = {
   lattice: 'six' | 'rail' | 'gerstner' | 'room';
   type: 'display' | 'two' | 'one';
-  inside: 'dealt' | 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse' | 'large';
+  inside: 'dealt' | 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse' | 'large' | 'mosaic';
   media: 0 | 1 | 2 | 3 | 4 | -3;
 };
 
@@ -157,7 +157,7 @@ export const DEFAULT_DECK: Readonly<DeckSettings> = Object.freeze({lattice: 'six
 const DECK_VALUES: {[K in keyof DeckSettings]: readonly DeckSettings[K][]} = {
   lattice: ['six', 'rail', 'gerstner', 'room'],
   type: ['display', 'two', 'one'],
-  inside: ['dealt', 'grid', 'cluster', 'gather', 'gatherL', 'gatherR', 'browse', 'large'],
+  inside: ['dealt', 'grid', 'cluster', 'gather', 'gatherL', 'gatherR', 'browse', 'large', 'mosaic'],
   media: [0, 1, 2, 3, 4, -3],
 };
 const isDeckKey = (k: string): k is keyof DeckSettings => Object.prototype.hasOwnProperty.call(DECK_VALUES, k);

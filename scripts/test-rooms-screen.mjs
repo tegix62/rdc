@@ -39,7 +39,7 @@ await rail.locator('.fr').first().waitFor()
 const textOf = async () => (await rail.locator('.room').first().innerText()).replace(/\s+/g, ' ')
 const settle = (ms = 600) => page.waitForTimeout(ms)
 /** Brings a block into the form with Add a block, as Chris would, unless it is already there */
-const addBlockUi = async (type, label) => { if (await page.locator(`[data-composer] [data-block][data-type="${type}"]`).count()) return; await page.getByRole('button', {name: 'Add a block'}).click(); await page.getByRole('menuitem', {name: label, exact: true}).click(); await page.waitForTimeout(500) }
+const addBlockUi = async (type, label) => { if (await page.locator(`[data-composer] [data-block][data-type="${type}"]`).count()) return; await page.getByRole('button', {name: 'Add a block'}).click(); await page.getByRole('menuitem', {name: label, exact: true}).click(); await page.waitForTimeout(500); if (type === 'board') { await page.locator('[data-composer] [data-block][data-type="pictures"] [data-use-board]').click(); await page.waitForTimeout(500) } }
 /** New room is the plus in the rooms list, which the bar's back arrow opens */
 const newRoom = async () => { if (!(await page.locator('[data-room-list]').count())) await page.locator('[data-tool-bar] [data-back]').click(); await page.locator('[data-room-list] [data-new="room"]').click() }
 const manage = async () => { if (!(await page.locator('[data-drawer]').count())) await page.locator('[data-room-header]').getByRole('button', {name: 'Manage', exact: true}).click() }
@@ -204,7 +204,7 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
   }
 }
 // Mood board: two Are.na pieces and a dropped picture, in the order picked
-await addBlockUi('board', 'Mood board')
+await addBlockUi('board', 'Image')
 await dropPictures('[data-board-drop]', ['mood-a.png'])
 await page.waitForFunction(() => [...document.querySelectorAll('[data-pool] [data-piece-key]')].some((e) => e.getAttribute('data-piece-key').startsWith('i')), null, {timeout: 30000})
 // a file that is not a picture is named, not skipped without a word
@@ -240,7 +240,7 @@ for (let i = 0; i < 4; i++) { await larges.nth(i).click(); await settle(300) }
 check('a fourth Show large is refused with a message', JSON.parse((await upd()).board_json).filter((e) => e.big).length === 3 && await page.getByText(/three at most/i).first().isVisible())
 
 // For you: a question, then the answer Chris was texted
-await addBlockUi('questions', 'Questions')
+await addBlockUi('questions', 'Question')
 await page.getByLabel('New question').fill('Keep the half-moon inside the name?')
 await page.getByRole('button', {name: 'Add question'}).click()
 await settle(900)
@@ -262,9 +262,9 @@ check('a long summary stops short of the checkbox beside it', await rows.evaluat
   if (!box) return true
   const edge = box.getBoundingClientRect().left
   return [...row.querySelectorAll('[data-summary]')].every((t) => t.getBoundingClientRect().right <= edge)
-}) && els.some((row) => row.querySelector('[data-summary]'))))
+})))
 const media = await rows.evaluateAll((els) => els.filter((e) => e.getAttribute('data-type') === 'media').map((e) => e.textContent))
-check('the large-sketch row says what it shows, not a count of every sketch', media.every((t) => /large/i.test(t) && !/40 pictures/.test(t)), media.join(' | '))
+check('the few shown large are not a row of their own (a tick on Sketches instead)', media.length === 0, media.join(' | '))
 check('the footer offers Send to client', await page.getByRole('button', {name: 'Send to client'}).isVisible())
 // ---- the room screen: header, the updates in a strip, the drawer below ----
 await page.click('#bar [data-view="client"]')
@@ -457,7 +457,7 @@ await page.getByRole('button', {name: 'Cancel'}).click()
 }
 
 // a 300-image Are.na channel (the size Chris keeps): Refresh copies it all, saying how far it has got; thumbnails load as they scroll into view
-await addBlockUi('board', 'Mood board')
+await addBlockUi('board', 'Image')
 const chan = page.getByLabel('Are.na channel link')
 await chan.fill('https://www.are.na/rumeau/big-moodboard')
 await chan.blur()

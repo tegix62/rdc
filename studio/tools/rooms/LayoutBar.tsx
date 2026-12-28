@@ -17,13 +17,14 @@ const L = COPY.layout
 type Choice = {value: string; text: string; swatch?: Swatch; grid?: IconName}
 /* `rail` is Rooms' Times */
 const GRIDS: Choice[] = [{value: 'six', text: L.gridSix, grid: 'six'}, {value: 'rail', text: L.gridRail, grid: 'times'}, {value: 'gerstner', text: L.gridGerstner, grid: 'gerstner'}, {value: 'room', text: L.gridRoom, grid: 'room'}]
-const SETS: Choice[] = [
+export const SETS: Choice[] = [
   {value: 'dealt', text: L.setsDealt, swatch: 'dealt'}, {value: 'grid', text: L.setsGrid, swatch: 'grid'}, {value: 'cluster', text: L.setsCluster, swatch: 'cluster'},
   {value: 'gather', text: L.setsGather, swatch: 'gather'}, {value: 'gatherL', text: L.setsGatherL, swatch: 'gatherL'}, {value: 'gatherR', text: L.setsGatherR, swatch: 'gatherR'},
   {value: 'large', text: L.setsLarge, swatch: 'large'}, {value: 'browse', text: L.setsBrowse, swatch: 'browse'},
+  {value: 'mosaic', text: L.setsMosaic, swatch: 'mosaic'},
 ]
 
-function Group({label, choices, value, onChange}: {label: string; choices: Choice[]; value: string; onChange: (v: string) => void}) {
+export function Group({label, choices, value, onChange}: {label: string; choices: Choice[]; value: string; onChange: (v: string) => void}) {
   // one tab stop for the group; the arrow keys move the choice (the radio group pattern)
   const move = (e: React.KeyboardEvent, i: number) => {
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0

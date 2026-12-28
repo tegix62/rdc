@@ -6,7 +6,7 @@
 */
 import type {DeckSettings, Layout} from '../deckData.ts';
 import {rng, pick, seedFor} from './grid.ts';
-import {tilesFor} from './compose.ts';
+import {tilesFor, groupTiles} from './compose.ts';
 import {wordsOnCover} from './blocks.ts';
 import type {Block, DeckRoom, DeckUpdate} from './types.ts';
 
@@ -27,10 +27,13 @@ export function phoneOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings
   // The looks Chris chose replace the dealt ones AFTER the deal, so every other block keeps the look it was dealt.
   return out.map((b) => {
     // Sets: browse is an explicit choice that also draws the client's browse bar: a set look never overrides it
-    const v = b.kind === 'cover' ? looks.cover : b.kind === 'set' ? (b.ref === 'board' ? looks.board : settings.inside === 'browse' ? undefined : looks.set) : b.kind === 'next' ? looks.next : undefined;
+    const v = b.kind === 'cover' ? looks.cover : b.kind === 'set' ? (b.ref === 'board' ? looks.board : b.ref?.startsWith('g:') ? undefined : settings.inside === 'browse' ? undefined : looks.set) : b.kind === 'next' ? looks.next : undefined;
     return v === undefined ? b : {...b, variant: v};
   });
 }
+
+/** The phone's look for a way of arranging: rows gathered for a mosaic, as for a gather. */
+const lookVariant = (mode: string) => (mode === 'cluster' ? 1 : mode === 'gather' || mode === 'mosaic' ? 2 : mode === 'gatherL' || mode === 'gatherR' ? 3 : mode === 'browse' ? 4 : 0);
 
 function dealtOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout: Layout | null, opts: {last?: boolean} = {}): Block[] {
   const last = opts.last ?? true;
@@ -45,7 +48,7 @@ function dealtOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layou
   if (u.loom) { r(); out.push({kind: 'video', variant: 0}); }
   if (tiles.length) {
     const mode = settings.inside !== 'dealt' && settings.inside !== 'large' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
-    out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : mode === 'gatherL' || mode === 'gatherR' ? 3 : mode === 'browse' ? 4 : 0});
+    out.push({kind: 'set', variant: lookVariant(mode)});
   }
   if (u.quote) out.push({kind: 'quote', variant: 0});
   // no media row on the phone: the set above already shows every sketch, so the row only repeated the first ones
@@ -89,11 +92,14 @@ function listed(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, last: boo
       case 'set':
         if (ntiles) {
           const mode = settings.inside !== 'dealt' && settings.inside !== 'large' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
-          out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : mode === 'gatherL' || mode === 'gatherR' ? 3 : mode === 'browse' ? 4 : 0});
+          out.push({kind: 'set', variant: lookVariant(mode)});
         }
         break;
       case 'board':
         if (u.board?.length) out.push({kind: 'set', variant: settings.inside === 'grid' ? 0 : 1, ref: 'board'});
+        break;
+      case 'pictures':
+        if (groupTiles(u, b).length) out.push({kind: 'set', variant: lookVariant(b.look ?? 'large'), ref: `g:${b.id}`});
         break;
       case 'quote':
         if (u.quote) out.push({kind: 'quote', variant: 0});

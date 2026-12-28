@@ -7,9 +7,9 @@
 import {eatSecondPress} from '../secondPress'
 import {useState, type ReactNode} from 'react'
 import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
-import {REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
+import type {BlockSpec} from '../../../src/lib/rooms/deck/blocks'
 import {PopMenu} from './PopMenu'
-import {ADDABLE, BLOCK_NAME, moveBlock} from './blocksUi'
+import {addable, BLOCK_NAME, moveBlock, type AddId} from './blocksUi'
 import {blockItems} from './BlockArt'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
@@ -28,7 +28,7 @@ export type Props = {
   info: (b: BlockSpec) => {summary: string; empty: boolean}
   onChange: (next: BlockSpec[]) => void
   /** returns the id of the block that is now in the list (new, or one that was in the order but hidden) */
-  onAdd: (type: BlockType) => string | void
+  onAdd: (choice: AddId) => string | void
   onRemove: (b: BlockSpec) => void
   /** the block's own editor, always on show under its row (words, sketches, questions...) */
   inline?: (b: BlockSpec) => ReactNode
@@ -66,7 +66,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
         const isOpen = open === b.id
         const cover = b.type === 'cover'
         /* where it is tight it is inside the opened row: beside the buttons it lay over the block's name */
-        const newPage = !cover && b.type !== 'newpage' && (
+        const newPage = !cover && b.type !== 'newpage' && b.type !== 'pictures' && (
           <label data-row-controls style={{display: 'flex', flex: 'none', gap: 6, alignItems: 'center', cursor: 'pointer', padding: '14px 4px', margin: tight ? 0 : '-14px 0'}}>
             <input type="checkbox" aria-label="Starts a new page" checked={!!b.own} onChange={(e) => onChange(blocks.map((x) => (x.id === b.id ? {...x, own: e.currentTarget.checked || undefined} : x)))} />
             <Text size={0} muted>Starts a new page</Text>
@@ -114,7 +114,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
         )
       })}
       <Flex>
-        <PopMenu text="Add a block" onChoose={(t) => onAdd(t as BlockType)} grid={blockItems(ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))))} />
+        <PopMenu text="Add a block" onChoose={(t) => onAdd(t as AddId)} grid={blockItems(addable(blocks, hidden))} />
       </Flex>
     </Stack>
   )

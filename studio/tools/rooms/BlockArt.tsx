@@ -6,11 +6,11 @@ import type {ReactNode} from 'react'
 import type {BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {r, type AddItem} from '../AddGrid'
 import {NAVY} from '../look'
-import {BLOCK_NAME} from './blocksUi'
+import type {AddId} from './blocksUi'
 
 const line = (d: string, w = 1) => <path key={d} d={d} fill="none" stroke={NAVY} strokeWidth={w} />
 
-const ART: Record<BlockType, ReactNode> = {
+const ART: Partial<Record<BlockType, ReactNode>> = {
   cover: [r(0, 0, 64, 44), r(8, 28, 34, 6, true)],
   words: [r(2, 8, 60, 7, true), r(2, 20, 52, 7, true), r(2, 32, 34, 3, true)],
   note: [r(8, 0, 48, 44), r(14, 8, 24, 4, true), line('M14 18.5H50M14 25.5H50M14 32.5H38')],
@@ -26,7 +26,11 @@ const ART: Record<BlockType, ReactNode> = {
   next: [r(2, 8, 30, 4, true), line('M2 20.5H30M2 27.5H30M2 34.5H20'), line('M36 22H60M51 13l9 9-9 9', 2)],
   files: [line('M14 2h24l12 12v28H14zM38 2v12h12'), line('M32 19v15M25 27l7 7 7-7', 2)],
   ask: [line('M32 5l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z'), line('M2 41.5H14M50 41.5H62')],
+  pictures: [r(0, 0, 64, 44), line('M1 34l18-16 16 14 10-9 18 14')],
   newpage: [<rect key="dash" x="12" y="1" width="40" height="42" fill="#fff" stroke={NAVY} strokeWidth="2" strokeDasharray="5 3" />, line('M32 13v18M23 22h18', 2)],
 }
 
-export const blockItems = (types: BlockType[]): AddItem[] => types.map((t) => ({id: t, label: BLOCK_NAME[t], art: ART[t]}))
+/** Which drawing stands for each choice behind the plus. */
+const CHOICE_ART: Record<AddId, BlockType> = {text: 'note', image: 'pictures', video: 'video', question: 'questions', files: 'files', newpage: 'newpage', quote: 'quote', decided: 'agreed', progress: 'progress', ask: 'ask'}
+
+export const blockItems = (choices: {id: AddId; label: string; group?: string}[]): AddItem[] => choices.map((c) => ({...c, art: ART[CHOICE_ART[c.id]]}))

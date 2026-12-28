@@ -18,7 +18,7 @@ export function pageBoxes(page: Page, lattice: LatticeName = 'six'): Box[] {
     const x = l.R.x - FIELD.x;
     const spans = cols.filter((c) => c.s >= x && c.s + c.w <= x + l.R.w).length;
     const box: Box = {kind: kindOf(l), x, y: l.R.y - FIELD.y, w: l.R.w, h: l.R.h, layer: 0, cols: spans};
-    if (l.kind === 'set') box.tiles = l.fit.take ?? page.tiles.length;
+    if (l.kind === 'set') box.tiles = l.fit.take ?? (l.tiles ?? page.tiles).length;
     return box;
   });
 }

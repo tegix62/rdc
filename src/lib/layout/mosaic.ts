@@ -23,6 +23,8 @@ export type MosaicOptions = {
   phone: boolean
   /** gap between pictures, px */
   gap?: number
+  /** the smallest a picture may be, as a share of an even split of the screen (Rooms: a sketch must be seen) */
+  least?: number
   /** the clicked picture, or nothing at rest */
   open?: string | null
   /** which side the clicked picture takes */
@@ -35,7 +37,7 @@ const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n
 type Packed = {boxes: MosaicBox[]; cost: number}
 
 /* One region (x, y, w, h): the pieces, packed by the Lands engine to fill it exactly. */
-function pack(pieces: MosaicPiece[], x: number, y: number, w: number, h: number, phone: boolean, gap: number): Packed {
+function pack(pieces: MosaicPiece[], x: number, y: number, w: number, h: number, phone: boolean, gap: number, least = 0): Packed {
   if (!pieces.length || w < 8 || h < 8) return {boxes: [], cost: 0}
   if (pieces.length === 1) return {boxes: [{id: pieces[0].id, x, y, w, h}], cost: Math.abs(Math.log(w / h / pieces[0].aspect))}
   const input: WorldPiece[] = pieces.map((p) => ({id: p.id, w: Math.round(p.aspect * 100), h: 100, project: null, least: 1}))
@@ -43,9 +45,11 @@ function pack(pieces: MosaicPiece[], x: number, y: number, w: number, h: number,
   // Enough cells that a picture is never a sliver, few enough that each is a real size.
   const lo = phone ? 4 : 6
   const hi = phone ? 9 : Math.max(lo + 1, Math.min(20, Math.round(w / 90)))
-  for (let cols = lo; cols <= hi; cols++) {
+  const top = least ? Math.max(lo + 1, Math.min(hi, Math.ceil(Math.sqrt(pieces.length) * 2.5))) : hi
+  const seeds = least ? SEEDS * 3 : SEEDS
+  for (let cols = lo; cols <= top; cols++) {
     const maxSpan = Math.max(2, Math.round(cols * (phone ? 0.6 : 0.4)))
-    for (let k = 0; k < SEEDS; k++) {
+    for (let k = 0; k < seeds; k++) {
       const out = generateWorld(input, {cols, mode: 'lands', seed: 4187 + k * 7919, shuffled: false, maxSpan, rowsPerCell: 2, focus: null, focusRow: 0, card: null, tune: {simple: true}})
       if (out.placed.length !== pieces.length || !out.rows) continue
       const cell = w / cols
@@ -59,7 +63,9 @@ function pack(pieces: MosaicPiece[], x: number, y: number, w: number, h: number,
         stretch += Math.abs(Math.log(shape / pieces[q.i].aspect))
       }
       const holes = 1 - covered / (cols * out.rows)
-      const cost = holes * 5 + (stretch / pieces.length) * 2 + Math.abs(Math.log((out.rows * (cell / 2)) / h)) * 0.5
+      const even = (cols * out.rows) / pieces.length
+      const small = least ? out.placed.reduce((a, q) => a + Math.max(0, least - (q.cw * q.ch) / even), 0) * 20 : 0
+      const cost = small + holes * 5 + (stretch / pieces.length) * 2 + Math.abs(Math.log((out.rows * (cell / 2)) / h)) * 0.5
       if (cost < best.cost) {
         best.cost = cost
         best.boxes = out.placed.map((q) => ({
@@ -81,7 +87,7 @@ export function mosaicLayout(pieces: MosaicPiece[], o: MosaicOptions): MosaicBox
   const gap = o.gap ?? (phone ? 4 : 6)
   if (!pieces.length || width < 8 || height < 8) return []
   const open = o.open ? pieces.find((p) => p.id === o.open) : undefined
-  if (!open || pieces.length === 1) return pack(pieces, 0, 0, width, height, phone, gap).boxes
+  if (!open || pieces.length === 1) return pack(pieces, 0, 0, width, height, phone, gap, o.least).boxes
   const rest = pieces.filter((p) => p !== open)
   const side = o.side === 'right' ? 'right' : 'left'
   const g = gap / 2

@@ -20,7 +20,7 @@ const columnStarts = (lattice: LatticeName) => LATTICES[lattice].cols.map((c) =>
 
 const kindOf = (blocks: BlockSpec[], b: HandBox): Box['kind'] => {
   const t = blocks.find((x) => x.id === b.block)?.type;
-  return t === 'video' ? 'video' : t === 'set' ? 'sketches' : 'text';
+  return t === 'video' ? 'video' : t === 'set' || t === 'pictures' ? 'sketches' : 'text';
 };
 
 const overlap = (a: HandBox, b: HandBox) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -92,7 +92,7 @@ export function blockOf(l: Placed, blocks: BlockSpec[]): {block: string; part?: 
   const ofType = (t: string) => blocks.find((b) => b.type === t)?.id;
   if (l.kind === 'note') return l.block ? {block: l.block, ...(l.para ? {part: l.para} : {})} : null;
   if (l.kind === 'set') {
-    const id = ofType('set');
+    const id = l.block ?? ofType('set');
     return id ? {block: id, part: [l.from ?? 0, (l.from ?? 0) + (l.fit.take ?? 0)]} : null;
   }
   if (l.kind === 'words') {
@@ -135,7 +135,8 @@ export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, 
     if (!o) continue;
     let part = o.part;
     if (l.kind === 'set' && all) {
-      const idx = page.tiles.slice(l.from ?? 0, (l.from ?? 0) + (l.fit.take ?? 0)).map((t) => all.findIndex((a) => a.key === t.key));
+      // a group of pictures counts by its own places; the set by the update's sketches
+      const idx = (l.tiles ?? page.tiles).slice(l.from ?? 0, (l.from ?? 0) + (l.fit.take ?? 0)).map((t) => (l.block && t.at !== undefined ? t.at : all.findIndex((a) => a.key === t.key)));
       if (idx.some((v) => v < 0)) return null;
       /* a hand page may have taken a slice from the middle of the set, so what is left is not one run: one box a run, stacked in the piece's place */
       const runs: [number, number][] = [];

@@ -12,7 +12,7 @@ import {DEFAULT_DECK, MAX_PICK_NOTE, fillLabel, type DeckSettings, type LabelKey
 import {CHAR_EM, LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
 import {cluster} from './cluster.ts';
 import {phoneRows} from './gatherSet.ts';
-import {compose, coverWords, decisionItems, noteParts, tilesFor, wordParts} from './compose.ts';
+import {compose, coverWords, decisionItems, noteParts, tilesFor, groupTiles, wordParts} from './compose.ts';
 import {labelsFor, wordsOnCover, type BlockType} from './blocks.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
 import {BROWSE_PAGE} from './browse.ts';
@@ -243,7 +243,7 @@ function coverHtml(p: Page, ctx: Ctx, u: DeckUpdate | null) {
 
 function setHtml(l: Placed, p: Page, ctx: Ctx) {
   const {R, fit: f} = l;
-  const ts = p.tiles.slice(l.from!, l.from! + f.take!);
+  const ts = (l.tiles ?? p.tiles).slice(l.from!, l.from! + f.take!);
   if (!ts.length) return '';
   const ox = bodyX(R) - R.x;
   let h = '';
@@ -251,7 +251,7 @@ function setHtml(l: Placed, p: Page, ctx: Ctx) {
   const ownBoard = ts[0].source === 'board' && !!ctx.updates.find((x) => x.number === p.update)?.board?.length;
   if (!R.rail && l.from === 0 && ownBoard) h += `<h2 class="s bname">${L(ctx, 'boardTitle')}</h2>`;
   if (R.rail)
-    h += `<div class="s rail" style="${box(0, 0, 4)}"><span>${L(ctx, ownBoard ? 'boardTitle' : ts[0].source === 'board' ? 'moodboard' : 'sketch')}</span><span>${esc(ts[0].label)}–${esc(ts[ts.length - 1].label)}</span><span class="dim">/ ${p.tiles.length}</span></div>`;
+    h += `<div class="s rail" style="${box(0, 0, 4)}"><span>${L(ctx, ownBoard ? 'boardTitle' : ts[0].source === 'board' ? 'moodboard' : 'sketch')}</span><span>${esc(ts[0].label)}–${esc(ts[ts.length - 1].label)}</span><span class="dim">/ ${(l.tiles ?? p.tiles).length}</span></div>`;
   if (f.mode === 'gather') {
     for (const q of f.spots!) h += tileHtml(ts[q.i], ctx, 'pc', box(ox + q.x, q.y, q.w, q.h));
     return h;
@@ -444,7 +444,11 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
           : `<div class="c6"><div class="pvid">${videoHtml(u, ctx)}</div><p class="pl cap">${videoCaption(u, lx(ctx, u, 'video'))}</p></div>`;
         break;
       case 'set':
-        h += b.ref === 'board' ? phoneSet(u, tilesFor(u, ctx.room, 'board'), b.variant, lx(ctx, u, 'board')) : phoneSet(u, tiles, b.variant, lx(ctx, u, 'set'));
+        if (b.ref === 'board') h += phoneSet(u, tilesFor(u, ctx.room, 'board'), b.variant, lx(ctx, u, 'board'));
+        else if (b.ref?.startsWith('g:')) {
+          const g = u.blocks?.find((x) => x.id === b.ref!.slice(2));
+          if (g) h += phoneSet(u, groupTiles(u, g), b.variant, lx(ctx, u, 'pictures'));
+        } else h += phoneSet(u, tiles, b.variant, lx(ctx, u, 'set'));
         break;
       case 'quote':
         h += `<div class="c6"><p class="ph2">“${esc(u.quote!.body)}”</p><p class="pl">${esc(u.quote!.author)}</p></div>`;

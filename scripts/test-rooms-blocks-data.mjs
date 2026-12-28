@@ -93,4 +93,14 @@ check('a phase that holds items cannot be removed', await throws(() => S.removeP
   check('an update with no hand has no layout', !u5.layout_json || u5.layout_json === '{}')
   check('a bad hand is refused', await throws(() => S.createUpdate(db, r.id, {phaseId: ph[1].id, blocks: SB, hand: {zz: 1}}, now)))
 }
+// A group of pictures (28 Dec) belongs to its update: the next update starts without it, and a room's own order never carries picture ids
+const g = await S.createRoom(db, {slug: 'group-co', company: 'Group Co', templateName: 'Brand identity', status: 'active'}, now)
+const gp = await S.listPhases(db, g.id)
+const g1 = await S.createUpdate(db, g.id, {phaseId: gp[1].id, blocks: [{id: 'b1', type: 'cover'}, {id: 'b2', type: 'set'}, {id: 'b3', type: 'pictures', items: [7, 8], look: 'mosaic'}]}, now)
+check('a group of pictures is saved on its update', parseBlocks(g1.blocks_json)[2].items.join() === '7,8')
+const g2 = await S.createUpdate(db, g.id, {phaseId: gp[1].id}, now)
+check('the next update starts without it', !parseBlocks(g2.blocks_json).some((b) => b.type === 'pictures') && parseBlocks(g2.blocks_json).length > 0, g2.blocks_json)
+await S.updateRoom(db, g.id, {order_json: g1.blocks_json})
+const g3 = await S.createUpdate(db, g.id, {phaseId: gp[1].id}, now)
+check('nor when the room’s own order was saved from one with a group', parseBlocks(g3.blocks_json).map((b) => b.type).join() === 'cover,set', g3.blocks_json)
 done()

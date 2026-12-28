@@ -60,6 +60,7 @@ site gets a better version of a thing while the others keep the old one.
 | Typing on the page; Bold, Italic, Link | `TypeWords`, `WordTools` in `studio/tools/pages/TypeWords.tsx` |
 | A picked piece's buttons: on it, or at the bottom of a phone | `OnPiece`, `PhoneTools` in `studio/tools/pages/PhoneChrome.tsx` |
 | What a plus can add, as drawings with names | `studio/tools/AddGrid.tsx` (Pages' plus, Rooms' Add a block) |
+| Choosing how a set of sketches sits (mosaic included), as small pictures | `Group` and `SETS` in `studio/tools/rooms/LayoutBar.tsx`; the mosaic itself is `src/lib/layout/mosaic.ts`, as on pages |
 | Choosing or uploading a picture; its alt text | `Pictures`, `AltText` in `studio/tools/pages/Pictures.tsx` |
 | A link or video address under a piece | `BlockFields` in `studio/tools/pages/BlockFace.tsx` |
 | Fields in Rooms | `RoomsTextInput`, `RoomsTextArea`, `RoomsCheckbox` |

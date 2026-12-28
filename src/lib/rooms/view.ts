@@ -56,6 +56,7 @@ export function roomView(data: RoomData, status: RoomStatus, today: string = new
   const sent = data.updates.length > 0;
   const nameOf = (id: number | null) => (id == null ? 'Chris' : data.people.find((p) => p.id === id)?.name ?? 'Client');
   const itemOut = (i: Item) => ({
+    id: i.id,
     number: i.number,
     kind: i.kind,
     caption: i.caption ?? null,

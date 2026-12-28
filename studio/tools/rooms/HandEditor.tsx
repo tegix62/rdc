@@ -13,8 +13,8 @@ import {PopMenu, type PopItem} from './PopMenu'
 import {BLOCK_NAME} from './blocksUi'
 import {RButton} from '../button'
 
-const HAND_TYPES = ['words', 'note', 'video', 'set', 'quote', 'questions', 'asked', 'agreed', 'progress', 'next', 'files', 'ask']
-const PARTED = ['words', 'set']
+const HAND_TYPES = ['words', 'note', 'video', 'set', 'pictures', 'quote', 'questions', 'asked', 'agreed', 'progress', 'next', 'files', 'ask']
+const PARTED = ['words', 'set', 'pictures']
 
 export const blockLabel = (b: BlockSpec) => (b.type === 'note' && b.text?.trim() ? `Note: ${b.text.trim().slice(0, 28)}` : BLOCK_NAME[b.type])
 const partText = (part?: [number, number]) => (part ? ` (${part[0] + 1}${part[1] - part[0] > 1 ? `–${part[1]}` : ''})` : '')
@@ -36,7 +36,7 @@ export function HandEditor({hand, blocks, onChange, ask}: {hand: HandPage; block
     if (!onPage.has(b.id)) items.push({text: blockLabel(b), onClick: () => onChange(pullBlock(hand, blocks, b.id))})
     if (PARTED.includes(b.type)) {
       items.push({text: `${blockLabel(b)}, a part`, onClick: async () => {
-        const r = await ask(`Which ${b.type === 'set' ? 'sketches' : 'paragraphs'}? Count from 1, like 3 or 2-4.`)
+        const r = await ask(`Which ${b.type === 'set' ? 'sketches' : b.type === 'pictures' ? 'pictures' : 'paragraphs'}? Count from 1, like 3 or 2-4.`)
         const part = r ? parsePart(r) : null
         if (part) onChange(pullBlock(hand, blocks, b.id, part))
       }})

@@ -135,9 +135,11 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer, acce
   )
 }
 
-export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclaimer, onChanged, onAdded, confirmLive}: {
+export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclaimer, onChanged, onAdded, confirmLive, all, onOrder}: {
   env: Env; roomId: number; phaseId: number; updateId: number; sent: boolean; items: Item[]; disclaimer: string
-  onChanged: () => Promise<unknown>; /** after new sketches went up: the page must show them */ onAdded?: () => Promise<unknown>; confirmLive: () => Promise<boolean>
+  onChanged: () => Promise<unknown>; /** after new sketches went up: the page must show them */ onAdded?: (added: {id: number; number: number}[]) => Promise<unknown>; confirmLive: () => Promise<boolean>
+  /** every sketch of the update in number order, when this list is only some of them */ all?: Item[]
+  /** a group of pictures keeps its own order, so it is saved with the group and no number moves */ onOrder?: (ids: number[]) => Promise<unknown>
 }) {
   const narrow = useNarrow()
   const [dragging, setDragging] = useState<number | null>(null)
@@ -145,12 +147,19 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const [removed, setRemoved] = useState(0) // how often sketches were removed: the count of the last upload goes with them
   const [found, setFound] = useState<number | null>(null)
-  const list = [...items].sort((a, b) => a.number - b.number)
+  const list = onOrder ? items : [...items].sort((a, b) => a.number - b.number)
   const order = list.map((i) => i.id)
   const pickedIds = () => order.filter((id) => picked.has(id))
   const reorderTo = async (next: number[]) => {
     try {
-      await env.api(`/updates/${updateId}/items/order`, {method: 'POST', json: {itemIds: next}})
+      if (onOrder) await onOrder(next)
+      else {
+        // the order names every sketch of the update; the ones listed elsewhere keep their places
+        const mine = new Set(order)
+        let k = 0
+        const ids = all ? [...all].sort((a, b) => a.number - b.number).map((i) => (mine.has(i.id) ? next[k++] : i.id)) : next
+        await env.api(`/updates/${updateId}/items/order`, {method: 'POST', json: {itemIds: ids}})
+      }
       env.forgetPictures?.()
       setFound(null)
       await onChanged()
@@ -202,10 +211,10 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
   }
   return (
     <Stack gap={2}>
-      <DropZone env={env} roomId={roomId} phaseId={phaseId} updateId={updateId} kind="sketch" removed={removed} disclaimer={disclaimer} accept="image/*" attr={{'data-sketch-drop': ''}}
-        button={list.length ? 'Add more sketches' : 'Add sketches'}
-        idle={list.length ? 'Drop more sketches, or click to choose' : 'Drop sketches here, or click to choose. Numbered in filename order; the client gets a smaller, watermarked copy.'}
-        before={sent ? confirmLive : undefined} onDone={async (added) => { await onChanged(); if (added.length) await onAdded?.() }} />
+      <DropZone env={env} roomId={roomId} phaseId={phaseId} updateId={updateId} kind="sketch" removed={removed} disclaimer={disclaimer} accept="image/*" attr={onOrder ? {'data-group-drop': ''} : {'data-sketch-drop': ''}}
+        button={onOrder ? (list.length ? 'Add more pictures' : 'Add pictures') : list.length ? 'Add more sketches' : 'Add sketches'}
+        idle={onOrder ? (list.length ? 'Drop more pictures, or click to choose' : 'Drop pictures here, or click to choose. The client gets a smaller, watermarked copy.') : list.length ? 'Drop more sketches, or click to choose' : 'Drop sketches here, or click to choose. Numbered in filename order; the client gets a smaller, watermarked copy.'}
+        before={sent ? confirmLive : undefined} onDone={async (added) => { await onChanged(); if (added.length) await onAdded?.(added) }} />
       {list.length > 0 && (
         <>
           <div><RButton data-select-toggle aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setFound(null); if (selecting) setPicked(new Set()) }} style={{minHeight: 44}}>{selecting ? COPY.sketchTools.done : COPY.sketchTools.select}</RButton></div>
@@ -213,7 +222,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
             onMove={(to) => reorderTo(moveTo(order, pickedIds(), to))} onReverse={() => reorderTo(reverseSelected(order, pickedIds()))} onRemove={removeSelected} onJump={jumpTo} />}
           <div data-sketch-grid style={{display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${narrow ? 96 : 64}px, 1fr))`, gap: 6}}>
             {list.map((i) => (
-              <div key={i.id} data-sketch data-number={i.number} draggable={!sent && !selecting} title={sent ? `Sketch ${i.number}` : `Sketch ${i.number}: drag to reorder`} {...(picked.has(i.id) ? {'data-selected': ''} : {})} {...(found === i.number ? {'data-found': ''} : {})}
+              <div key={i.id} data-sketch data-number={i.number} draggable={(!sent || !!onOrder) && !selecting} title={sent && !onOrder ? `Sketch ${i.number}` : `Sketch ${i.number}: drag to reorder`} {...(picked.has(i.id) ? {'data-selected': ''} : {})} {...(found === i.number ? {'data-found': ''} : {})}
                 onClick={selecting ? () => setPicked((p) => { const n = new Set(p); if (n.has(i.id)) n.delete(i.id); else n.add(i.id); return n }) : undefined}
                 onDragStart={() => setDragging(i.id)} onDragEnd={() => setDragging(null)} onDragOver={(e) => { if (dragging != null) e.preventDefault() }}
                 onDrop={(e) => { e.preventDefault(); reorder(i.id); setDragging(null) }}
@@ -227,7 +236,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
               </div>
             ))}
           </div>
-          <Text size={0} muted>{sent ? 'Sent: the client has seen these numbers, so their order stays.' : selecting ? 'Tap sketches to select them.' : narrow ? 'To change the order, select sketches and move them. The numbers follow.' : 'Drag to change the order; the numbers follow.'}</Text>
+          <Text size={0} muted>{sent && !onOrder ? 'Sent: the client has seen these numbers, so their order stays.' : selecting ? 'Tap sketches to select them.' : narrow ? `To change the order, select sketches and move them.${onOrder ? '' : ' The numbers follow.'}` : onOrder ? 'Drag to change the order.' : 'Drag to change the order; the numbers follow.'}</Text>
         </>
       )}
     </Stack>

@@ -7,13 +7,13 @@
 import {useCallback, useEffect, useState} from 'react'
 import {Box, Flex, Select, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
-import {defaultOrder, parseBlocks, WORDING, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
+import {REPEATABLE, defaultOrder, parseBlocks, WORDING, type BlockSpec} from '../../../src/lib/rooms/deck/blocks'
 import {DEFAULT_LABELS, parseDeck, type DeckSettings, type LabelKey} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
 import {BlockWording, NoteFields} from './BlockWording'
 import {WordingField} from './WordingField'
 import {SUGGESTIONS, suggestionsFor} from '../../../src/lib/rooms/deck/suggestions'
-import {newBlock} from './blocksUi'
+import {choiceTypes, newBlock} from './blocksUi'
 import type {Env} from './Composer'
 import {RButton} from '../button'
 import {Icon} from '../icons'
@@ -95,7 +95,7 @@ export function WordsPanel({env, roomId, onChanged, noStages}: {env: Env; roomId
   /** The list, its add and remove, for any running order. */
   const listFor = (blocks: BlockSpec[], set: (b: BlockSpec[]) => void, open: string | null, setOpen: (id: string | null) => void) => (
     <BlockList blocks={blocks} open={open} onOpen={setOpen} info={() => ({summary: '', empty: false})} onChange={set}
-      onAdd={(type: BlockType) => { const b = newBlock(blocks, type); set([...blocks, b]); setOpen(b.id) }}
+      onAdd={(choice) => { const next = choiceTypes(choice, blocks).reduce((list, t) => (!REPEATABLE.includes(t) && list.some((x) => x.type === t) ? list : [...list, newBlock(list, t)]), blocks); set(next); if (next.length > blocks.length) setOpen(next[blocks.length].id) }}
       onRemove={async (b) => {
         if (b.type === 'note' && (b.heading || b.text) && !(await sure('Remove this note? Its words are deleted.', 'Remove'))) return
         set(blocks.filter((x) => x.id !== b.id))

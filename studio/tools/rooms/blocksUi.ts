@@ -3,17 +3,17 @@
   now (so an empty block can say "empty, not shown") and a one-line summary.
   Pure: no React, no network.
 */
-import type {BlockSpec, BlockType} from '../../../src/lib/rooms/deck/blocks'
+import {REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks.ts'
 import type {DeckRoom, DeckUpdate} from '../../../src/lib/rooms/deck/types'
 
 export const BLOCK_NAME: Record<BlockType, string> = {
   cover: 'Cover',
   words: 'Your words',
-  note: 'A note',
+  note: 'Text',
   video: 'Video',
   set: 'Sketches',
   board: 'Mood board',
-  quote: 'Client quote',
+  quote: 'Their quote',
   media: 'Sketches shown large',
   questions: 'Questions',
   asked: 'What they asked',
@@ -23,10 +23,37 @@ export const BLOCK_NAME: Record<BlockType, string> = {
   files: 'Final files',
   ask: 'Review and referral',
   newpage: 'New page',
+  pictures: 'Image',
 }
 
-/** What the "Add block" menu offers: everything but the cover, which every update has once, first. */
-export const ADDABLE: BlockType[] = ['words', 'note', 'video', 'set', 'board', 'quote', 'media', 'questions', 'asked', 'agreed', 'progress', 'next', 'files', 'ask', 'newpage']
+/*
+  What the plus offers (Chris, 28 Dec): the plain things first, then what comes from the room. One choice can stand for
+  more than one kind of block: Text is Your words when they are gone and a text block after that; Image is Sketches, then
+  one more group of pictures each time.
+*/
+export type AddId = 'text' | 'image' | 'video' | 'question' | 'files' | 'newpage' | 'quote' | 'decided' | 'progress' | 'ask'
+const FROM_ROOM = 'From the room'
+export const ADD_MENU: {id: AddId; label: string; group?: string}[] = [
+  {id: 'text', label: 'Text'}, {id: 'image', label: 'Image'}, {id: 'video', label: 'Video'},
+  {id: 'question', label: 'Question'}, {id: 'files', label: 'Files'}, {id: 'newpage', label: 'New page'},
+  {id: 'quote', label: 'Their quote', group: FROM_ROOM}, {id: 'decided', label: 'Asked and agreed', group: FROM_ROOM},
+  {id: 'progress', label: 'Where we are', group: FROM_ROOM}, {id: 'ask', label: 'Review and referral', group: FROM_ROOM},
+]
+
+/** The kinds of block a choice stands for, in this running order. */
+export function choiceTypes(id: AddId, blocks: BlockSpec[]): BlockType[] {
+  const has = (t: BlockType) => blocks.some((b) => b.type === t)
+  switch (id) {
+    case 'text': return [has('words') ? 'note' : 'words']
+    case 'image': return [has('set') ? 'pictures' : 'set']
+    case 'question': return ['questions']
+    case 'decided': return ['asked', 'agreed']
+    case 'video': case 'files': case 'newpage': case 'quote': case 'progress': case 'ask': return [id]
+  }
+}
+
+/** The choices that would add something: a kind that appears once and is already listed is left out. */
+export const addable = (blocks: BlockSpec[], hidden: Set<string>) => ADD_MENU.filter((c) => choiceTypes(c.id, blocks).some((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))))
 
 /** Blocks the form always shows, even before they hold anything: where an update starts. Every other block comes in with Add. */
 export const ALWAYS: BlockType[] = ['words', 'set']
@@ -36,6 +63,9 @@ const STRUCTURE: BlockType[] = ['cover', 'newpage', 'progress']
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
+/** The sketches that groups of pictures hold: the set leaves them out. */
+const grouped = (u: DeckUpdate) => new Set((u.blocks ?? []).flatMap((b) => (b.type === 'pictures' ? b.items ?? [] : [])))
+
 /** How much the block shows now: a count, or 0 when it would be left out of the room. */
 export function holds(b: BlockSpec, u: DeckUpdate, room: DeckRoom): number {
   switch (b.type) {
@@ -43,7 +73,8 @@ export function holds(b: BlockSpec, u: DeckUpdate, room: DeckRoom): number {
     case 'note': return b.text?.trim() ? 1 : 0
     case 'next': return u.next?.trim() ? 1 : 0
     case 'video': return u.loom ? 1 : 0
-    case 'set': return u.setSource === 'board' ? room.board.length : u.items.filter((i) => i.kind === 'sketch' || i.kind === 'image').length
+    case 'set': return u.setSource === 'board' ? room.board.length : u.items.filter((i) => (i.kind === 'sketch' || i.kind === 'image') && !grouped(u).has(i.id!)).length
+    case 'pictures': return u.items.filter((i) => b.items?.includes(i.id!)).length
     case 'board': return u.board?.length ?? 0
     case 'media': return u.items.length
     case 'quote': return u.quote ? 1 : 0
@@ -69,6 +100,7 @@ export function summary(b: BlockSpec, u: DeckUpdate, room: DeckRoom): string {
     case 'video': return u.loom?.caption ?? (u.loom ? 'a video' : '')
     case 'set': return u.setSource === 'board' ? plural(room.board.length, 'moodboard piece') : plural(holds(b, u, room), 'sketch', 'sketches')
     case 'board': return plural(holds(b, u, room), 'piece')
+    case 'pictures': return plural(holds(b, u, room), 'picture')
     case 'media': return u.settings.inside === 'large' ? 'off, every sketch is large already' : 'a few'
     case 'quote': return start(u.quote?.body)
     case 'questions': return plural(u.questions.length, 'question')

@@ -772,6 +772,8 @@ export async function createUpdate(db: D1Like, roomId: number, input: {phaseId?:
     const status = room?.status === 'closed' ? 'closed' : room?.status === 'pitch' ? 'pitch' : 'active';
     blocksJson = JSON.stringify(own ?? defaultOrder(status));
   }
+  // a group of pictures belongs to the update it was made in: an order carried into a new one comes without any
+  if (input.blocks === undefined) blocksJson = JSON.stringify((parseBlocks(blocksJson!) ?? []).filter((b) => b.type !== 'pictures'));
   let hand: ReturnType<typeof cleanHand>;
   if (input.hand !== undefined) {
     try {

@@ -49,7 +49,9 @@ import {Preview, type HandEdit} from './Preview'
 import type {WordsAt} from './previewWords'
 import {HandEditor, blockLabel} from './HandEditor'
 import {BlockWording, NoteFields, Typed} from './BlockWording'
-import {ALWAYS, BLOCK_NAME, isEmpty, newBlock, summary, withSketchesBlock} from './blocksUi'
+import {ALWAYS, BLOCK_NAME, choiceTypes, isEmpty, newBlock, summary, withSketchesBlock, type AddId} from './blocksUi'
+import {Group, SETS} from './LayoutBar'
+import {RoomsCheckbox} from './RoomsCheckbox'
 import {DEFAULT_DISCLAIMER} from '../../lib/roomsWatermark'
 import {LoomField, Section} from './UpdateForm'
 import {DropZone, SketchDrop} from './SketchDrop'
@@ -293,6 +295,8 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
     })
   }
 
+  const blocksNow = useRef<BlockSpec[]>([])
+
   const deckDraft = useMemo(() => {
     if (!d || !upd) return null
     return {
@@ -314,20 +318,49 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   if (!full || !upd || !d || !view || !ctx || !me) return <Box padding={4}><Text size={1} muted>Loading</Text></Box>
 
   const blocks = d.blocks
+  blocksNow.current = blocks // an upload ends long after the render that started it
   const setBlocks = (next: BlockSpec[]) => commit({blocks: next})
   const setBlock = (id: string, patch: Partial<BlockSpec>) => setBlocks(blocks.map((b) => (b.id === id ? {...b, ...patch} : b)))
   const published = upd.status === 'published'
   const phase = full.phases.find((p) => p.id === upd.phase_id)
   const info = (b: BlockSpec) => ({summary: summary(b, me, ctx.room), empty: isEmpty(b, me, ctx.room) && !(b.type === 'words' && typedNow?.at === 'words' && typedNow.value.trim())})
 
-  const addBlock = (type: BlockType): string => {
-    // a block already in the order but with nothing to show is brought into the list, not added twice
-    const there = blocks.find((x) => x.type === type && !REPEATABLE.includes(type))
-    if (there) { setFresh((f) => [...f, there.id]); return there.id }
-    const b = newBlock(blocks, type)
-    setBlocks([...blocks, b])
-    setFresh((f) => [...f, b.id])
-    return b.id
+  // one choice may bring in more than one block (Asked and agreed); a kind already in the order is shown, not added twice
+  const addChoice = (choice: AddId): string => {
+    let list = blocks
+    const brought: string[] = []
+    for (const type of choiceTypes(choice, blocks)) {
+      const there = list.find((x) => x.type === type && !REPEATABLE.includes(type))
+      if (there) { brought.push(there.id); continue }
+      const b = newBlock(list, type)
+      list = [...list, b]
+      brought.push(b.id)
+    }
+    if (list !== blocks) setBlocks(list)
+    setFresh((f) => [...f, ...brought])
+    return brought[0]
+  }
+  /** this block takes another's place: the same spot in the order, and hand pages stop naming the old one */
+  const swapBlock = async (old: BlockSpec, type: BlockType, patch: Partial<Fields> = {}) => {
+    const next = blocks.find((x) => x.type === type) ?? newBlock(blocks, type)
+    const r = withoutBlock(blocks.filter((x) => x.id !== next.id), layout, old.id)
+    const list = [...r.blocks]
+    list.splice(Math.max(1, blocks.indexOf(old)), 0, next)
+    setFresh((f) => [...f, next.id])
+    setOpen(null)
+    await commit({blocks: list, ...(r.layout === layout ? {} : {layout: r.layout}), ...patch})
+  }
+  /** new pictures join the group they were dropped on */
+  const addToGroup = async (id: string, added: {id: number}[]) => {
+    const join = (list: BlockSpec[]) => list.map((x) => (x.id === id ? {...x, items: [...new Set([...(x.items ?? []), ...added.map((a) => a.id)])]} : x))
+    // a sent update shows new pictures at once, so their group goes with them rather than waiting for Send changes
+    if (published) {
+      const sentList = parseBlocks(upd.blocks_json) ?? defaultOrder(full.room.status === 'closed' ? 'closed' : 'active')
+      const here = blocksNow.current.find((x) => x.id === id)
+      const list = sentList.some((x) => x.id === id) || !here ? sentList : [...sentList, here]
+      try { await api(`/updates/${upd.id}`, {method: 'PATCH', json: {blocks_json: JSON.stringify(join(list))}}) } catch (e) { onFail(e) }
+    }
+    await commit({blocks: join(blocksNow.current)})
   }
   // Sketches dropped in must show on the page with nothing more to do: bring in a Sketches block if the order has none,
   // and turn off "the mood board is this update's set" (it hides the sketches)
@@ -389,8 +422,23 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
         )
       case 'set':
         return (
-          <SketchDrop env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} sent={published} items={sketches} disclaimer={disclaimer}
+          <Stack gap={3}>
+          <SketchDrop env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} sent={published} items={sketches} all={allSketches} disclaimer={disclaimer}
             onChanged={reload} onAdded={sketchesOnPage} confirmLive={liveOk} />
+          {me.settings.inside !== 'large' && sketches.length > 0 && (
+            <label data-show-large style={{display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, cursor: 'pointer'}}>
+              <RoomsCheckbox aria-label="Also show a few large" checked={me.settings.media !== 0 && blocks.some((x) => x.type === 'media')}
+                onChange={(e) => {
+                  const on = e.currentTarget.checked
+                  const rest = blocks.filter((x) => x.type !== 'media')
+                  const at = rest.findIndex((x) => x.id === b.id)
+                  if (on) rest.splice(at + 1, 0, newBlock(blocks, 'media'))
+                  commit({blocks: rest, ...(on && !me.settings.media ? {settings: {...d.settings, media: 2}} : {})})
+                }} />
+              <Text size={1}>Also show a few large, on their own page</Text>
+            </label>
+          )}
+          </Stack>
         )
       case 'board':
         return (
@@ -434,7 +482,25 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
           </Stack>
         )
       case 'note':
-        return <NoteFields block={{...b, heading: shown(`note:${b.id}:heading`), text: shown(`note:${b.id}:text`)}} onChange={(patch) => setBlock(b.id, patch)} />
+        return (
+          <Stack gap={2}>
+            <NoteFields block={{...b, heading: shown(`note:${b.id}:heading`), text: shown(`note:${b.id}:text`)}} onChange={(patch) => setBlock(b.id, patch)} />
+            {(!b.heading?.trim() || Object.values(NEW_NOTE).includes(b.heading)) && !d.next.trim() && (
+              <div><RButton small data-as-next onClick={() => swapBlock(b, 'next', {next: b.text && !Object.values(NEW_NOTE).includes(b.text) ? b.text : ''})}>Make this What happens next</RButton></div>
+            )}
+          </Stack>
+        )
+      case 'pictures': {
+        const mine = (b.items ?? []).flatMap((id) => allSketches.filter((i) => i.id === id))
+        return (
+          <Stack gap={3}>
+            <SketchDrop env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} sent={published} items={mine} disclaimer={disclaimer}
+              onChanged={reload} onAdded={(added) => addToGroup(b.id, added)} onOrder={(ids) => Promise.resolve(setBlock(b.id, {items: ids}))} confirmLive={liveOk} />
+            {mine.length > 0 && <Group label="Arrangement" choices={SETS.filter((c) => c.value !== 'dealt')} value={b.look ?? 'large'} onChange={(v) => setBlock(b.id, {look: v as BlockSpec['look']})} />}
+            {mine.length === 0 && !blocks.some((x) => x.type === 'board' && !hidden.has(x.id)) && <div><RButton small data-use-board onClick={() => swapBlock(b, 'board')}>Use the mood board instead</RButton></div>}
+          </Stack>
+        )
+      }
       case 'quote':
         return (
           <Select aria-label="Quote from the client" value={String(upd.quote_note_id ?? '')} onChange={(e) => patchRow({quote_note_id: e.currentTarget.value ? Number(e.currentTarget.value) : null})}>
@@ -507,13 +573,16 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   }
 
   const live = full.items.filter((i) => !i.deleted)
-  const sketches = live.filter((i) => i.update_id === upd.id && i.kind === 'sketch')
+  const allSketches = live.filter((i) => i.update_id === upd.id && i.kind === 'sketch')
+  const grouped = new Set(blocks.flatMap((b) => (b.type === 'pictures' ? b.items ?? [] : [])))
+  const sketches = allSketches.filter((i) => !grouped.has(i.id))
   const files = live.filter((i) => i.update_id === upd.id && i.kind === 'file')
   const loom = upd.loom_item_id == null ? null : live.find((i) => i.id === upd.loom_item_id) ?? null
   const questions = full.notes.filter((n) => n.update_id === upd.id && n.kind === 'decision' && !!n.is_question && !n.supersededBy)
   let picksOf: Pick[] = []
   try { picksOf = JSON.parse(upd.board_json || '[]') } catch { /* unreadable: nothing picked */ }
-  const hidden = new Set(blocks.filter((b) => b.id !== open && !fresh.includes(b.id) && !ALWAYS.includes(b.type) && isEmpty(b, me, ctx.room)).map((b) => b.id))
+  // the few shown large are a setting on Sketches now, not a row; an empty group of pictures stays, to be filled or removed
+  const hidden = new Set(blocks.filter((b) => b.type === 'media' || (b.id !== open && !fresh.includes(b.id) && !ALWAYS.includes(b.type) && b.type !== 'pictures' && isEmpty(b, me, ctx.room))).map((b) => b.id))
   const liveOk = () => sure('This update is already with the client. This change shows to them at once. Go ahead?', 'Change it now')
 
   const layout = layoutOf({number: upd.number, layout: d.layout})
@@ -525,7 +594,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   const movePhone = (id: string, target: string, where: 'before' | 'after') => { const next = moveRelative(blocks, id, target, where); if (next !== blocks) commit({blocks: next}) }
   const selLookKind: LookKind | null = !selSpec ? null : selSpec.type === 'cover' ? 'cover' : selSpec.type === 'next' ? 'next' : selSpec.type === 'board' ? 'board' : selSpec.type === 'set' ? 'set' : null
   const looksKinds: LookKind[] = me
-    ? ([...new Set(phoneOrder(me as DeckUpdate, ctx!.room, me.settings, layout).map((b) => (b.kind === 'set' && b.ref === 'board' ? 'board' : b.kind)))].filter((k) => k === 'cover' || k === 'set' || k === 'board' || k === 'next') as LookKind[])
+    ? ([...new Set(phoneOrder(me as DeckUpdate, ctx!.room, me.settings, layout).map((b) => (b.kind === 'set' && b.ref === 'board' ? 'board' : b.kind === 'set' && b.ref?.startsWith('g:') ? 'group' : b.kind)))].filter((k) => k === 'cover' || k === 'set' || k === 'board' || k === 'next') as LookKind[])
     : ['cover']
   const steer = (l: Layout) => commit({layout: l})
   const lattice = me.settings.lattice
@@ -556,7 +625,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
     if (blockId) return focusBlock(blockId)
     const pg = pages.find((p) => p.key === key)
     const type = kind === 'cover-words' ? 'cover' : kind === 'decisions' ? 'questions' : kind
-    const id = (kind === 'note' && pg?.lay.find((l) => l.kind === 'note')?.block) || (kind === 'set' && pg?.type === 'page' && /^\d+:b\d+$/.test(pg.key) ? blocks.find((b) => b.type === 'board')?.id : null) || blocks.find((b) => b.type === type)?.id
+    const id = (kind === 'note' && pg?.lay.find((l) => l.kind === 'note')?.block) || (kind === 'set' && pg?.type === 'page' && pg.lay.find((l) => l.kind === 'set' && l.block)?.block) || (kind === 'set' && pg?.type === 'page' && /^\d+:b\d+$/.test(pg.key) ? blocks.find((b) => b.type === 'board')?.id : null) || blocks.find((b) => b.type === type)?.id
     if (id) focusBlock(id)
   }
   /** a thumbnail dragged on desktop, or Page earlier / later on a phone: pages[from] goes before pages[to] */
@@ -655,7 +724,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
           {/* a phone gets one tidy row per block, one open at a time; desktop keeps the full list */}
           {(() => {
             const List = narrow ? PhoneBlockList : BlockList
-            return <List {...(narrow ? {startOpen: wordsFor} : {})} blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={(t) => { const id = addBlock(t); if (!narrow) showBlock(id); return id }} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock}
+            return <List {...(narrow ? {startOpen: wordsFor} : {})} blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={(t) => { const id = addChoice(t); if (!narrow) showBlock(id); return id }} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock}
               body={(b) => <BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} />} />
           })()}
 

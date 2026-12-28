@@ -8,12 +8,13 @@
   (anti-goal: "a layout that changes under the client").
 */
 import type {DeckSettings, HandPage, Layout} from '../deckData.ts';
+import {mosaicLayout} from '../../layout/mosaic.ts';
 import {BROWSE_PAGE} from './browse.ts';
 import {M, FIELD, FORMAT, setFormat, stretchY, type FormatName, LATTICES, rect, bodyW, bodyX, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
 import {gatherFit, gatherLeadFit} from './gatherSet.ts';
 
 /** How a set is laid out: gatherL and gatherR are the gather with its first sketch large on that side (Fit.mode stays 'gather'). */
-type SetMode = 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse' | 'large';
+type SetMode = 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse' | 'large' | 'mosaic';
 const isGather = (m: SetMode) => m === 'gather' || m === 'gatherL' || m === 'gatherR';
 const gatherOf = (m: SetMode, t: Tile[], w: number, h: number, strict: boolean) => (m === 'gatherL' ? gatherLeadFit(t, w, h, 0.8, 'left', strict) : m === 'gatherR' ? gatherLeadFit(t, w, h, 0.8, 'right', strict) : gatherFit(t, w, h, 0.8, strict));
 import {wordsOnCover, type BlockSpec} from './blocks.ts';
@@ -41,16 +42,24 @@ export function tilesFor(u: DeckUpdate, room: DeckRoom, which: 'sketches' | 'boa
     const b = [...room.board.filter((x) => x.anchor), ...room.board.filter((x) => !x.anchor)];
     return b.map((x) => ({key: `${u.number}:M${x.number}`, label: `M${x.number}`, number: x.number, src: x.src, ratio: 1, source: 'board' as const}));
   }
-  return u.items
-    .filter((i) => IMAGE_KINDS.has(i.kind))
-    .map((i) => ({
-      key: `${u.number}:${i.number}`,
-      label: String(i.number),
-      number: i.number,
-      src: i.src,
-      ratio: i.width && i.height && i.width > 0 && i.height > 0 ? i.width / i.height : 1,
-      source: 'item' as const,
-    }));
+  // a sketch a group of pictures holds is shown there, not in the set
+  const grouped = new Set((u.blocks ?? []).flatMap((b) => (b.type === 'pictures' ? b.items ?? [] : [])));
+  return u.items.filter((i) => IMAGE_KINDS.has(i.kind) && !(i.id && grouped.has(i.id))).map((i) => itemTile(u, i));
+}
+
+const itemTile = (u: DeckUpdate, i: DeckUpdate['items'][number]): Tile => ({
+  key: `${u.number}:${i.number}`,
+  label: String(i.number),
+  number: i.number,
+  src: i.src,
+  ratio: i.width && i.height && i.width > 0 && i.height > 0 ? i.width / i.height : 1,
+  source: 'item' as const,
+});
+
+/** One group of pictures, in its own order; `at` is each one's place in it, which a hand page's parts count by. */
+export function groupTiles(u: DeckUpdate, b: BlockSpec): Tile[] {
+  const by = new Map(u.items.filter((i) => IMAGE_KINDS.has(i.kind)).map((i) => [i.id, i]));
+  return (b.items ?? []).flatMap((id) => (by.has(id) ? [by.get(id)!] : [])).map((i, at) => ({...itemTile(u, i), at}));
 }
 
 /*
@@ -197,10 +206,30 @@ function largeFit(R: Region, left: number, total: number): Fit {
   return {k: 1, tw, th, gap, cols: Array.from({length: best.per}, (_, i) => ({s: x0 + i * (tw + gap), w: tw})), per: best.per, cap, take: Math.min(left, cap), mode: 'grid'};
 }
 
+/** The Pages mosaic (src/lib/layout/mosaic.ts) laid in a region. The boxes keep their pictures whole. */
+const MOSAIC_PAGE = 24;
+const MOSAIC_PX = 24;
+function mosaicFit(R: Region, rest: Tile[]): Fit | null {
+  const ts = rest.slice(0, MOSAIC_PAGE);
+  if (!ts.length) return null;
+  const key = `mosaic:${ts.map((t) => t.key).join()}:${bodyW(R)}:${R.h}`;
+  if (!gcache.has(key)) {
+    const boxes = mosaicLayout(ts.map((t, i) => ({id: String(i), aspect: t.ratio})), {width: bodyW(R) * MOSAIC_PX, height: R.h * MOSAIC_PX, phone: false, gap: MOSAIC_PX, least: 0.45});
+    gcache.set(key, {take: ts.length, spots: boxes.map((b) => {
+      // a sketch is never cropped: the box is the picture's own shape, in the middle of the room the mosaic gave it
+      const i = Number(b.id), w = Math.min(b.w, b.h * ts[i].ratio), h = w / ts[i].ratio;
+      return {i, x: (b.x + (b.w - w) / 2) / MOSAIC_PX, y: (b.y + (b.h - h) / 2) / MOSAIC_PX, w: w / MOSAIC_PX, h: h / MOSAIC_PX};
+    })} as any);
+  }
+  const g = gcache.get(key)!;
+  return {cap: g.take, take: g.take, mode: 'gather', mosaic: true, spots: g.spots};
+}
+
 function setFit(R: Region, left: number, mode: SetMode, lattice: LatticeName, rest: Tile[] = [], strict = true, total = left): Fit | null {
   if (mode === 'browse') return browseFit(R, left);
   if (mode === 'large') return R.w < 58 || R.h < 28 ? null : largeFit(R, left, total);
   if (R.w < 8) return null;
+  if (mode === 'mosaic') return R.w < 58 || R.h < 28 ? null : mosaicFit(R, rest.slice(0, left));
   if (isGather(mode)) {
     // the dealer tries the same region sizes many times over: one answer per size and place in the set
     const key = `${mode}:${rest.length}:${left}:${bodyW(R)}:${R.h}:${strict}`;
@@ -292,7 +321,7 @@ function readHand(layout: Layout | null, blocks: BlockSpec[] | null, counts: (b:
     const use: HandUse = {key, page, boxes: []};
     for (const box of page.boxes) {
       const b = blocks.find((x) => x.id === box.block);
-      if (!b || !(HAND_WHOLE.has(b.type) || b.type === 'words' || b.type === 'note' || b.type === 'set')) continue;
+      if (!b || !(HAND_WHOLE.has(b.type) || b.type === 'words' || b.type === 'note' || b.type === 'set' || b.type === 'pictures')) continue;
       const n = counts(b);
       if (!n) continue;
       const whole = HAND_WHOLE.has(b.type);
@@ -331,6 +360,7 @@ const halfUp = (v: number) => Math.ceil(v * 2) / 2;
 function handSetFit(R: Region, tiles: Tile[], mode: SetMode, lattice: LatticeName): Fit {
   const left = tiles.length;
   if (mode === 'large') return largeFit(R, left, left);
+  if (mode === 'mosaic') return mosaicFit(R, tiles) ?? {take: 0, mode: 'grid'};
   if (mode === 'browse') mode = 'grid'; // a hand box is not a full page of 24: it shows as many as fit, as a grid
   if (isGather(mode)) {
     const g = gatherOf(mode, tiles, bodyW(R), R.h, false);
@@ -382,7 +412,7 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
   for (const b of blocks ?? []) if (b.type === 'note' && b.text?.trim()) notes.set(b.id, noteParts(b));
   const c: Ctx = {u, room, parts, settings, last, notes};
   const counts = (b: BlockSpec): number =>
-    b.type === 'words' ? parts.length : b.type === 'note' ? notes.get(b.id)?.length ?? 0 : b.type === 'set' ? tiles.length
+    b.type === 'words' ? parts.length : b.type === 'note' ? notes.get(b.id)?.length ?? 0 : b.type === 'set' ? tiles.length : b.type === 'pictures' ? groupTiles(u, b).length
     : b.type === 'video' ? (u.loom ? 1 : 0) : b.type === 'quote' ? (u.quote ? 1 : 0) : b.type === 'next' ? (u.next ? 1 : 0)
     : b.type === 'questions' ? (u.questions.length ? 1 : 0) : b.type === 'asked' ? (u.asked.length ? 1 : 0) : b.type === 'agreed' ? (u.agreed.length ? 1 : 0)
     : b.type === 'files' ? (last && room.files.length ? 1 : 0) : b.type === 'ask' ? (last && room.ask ? 1 : 0) : b.type === 'progress' ? (room.phases.length ? 1 : 0) : 0;
@@ -628,6 +658,23 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
     for (const pg of made) biOf.set(pg, bb);
     out.splice(at, 0, ...made);
   }
+  (blocks ?? []).forEach((b, gi) => {
+    if (b.type !== 'pictures') return;
+    const all = groupTiles(u, b).filter((t) => !hand?.taken.get(b.id)?.has(t.at!));
+    if (!all.length) return;
+    const solo: DeckUpdate = {...u, words: [], loom: null, quote: null, next: null, questions: [], asked: [], agreed: [], items: all.map((t) => u.items.find((i) => i.number === t.number)!), setSource: 'items', blocks: [{id: 'g', type: 'set'}], layout: null};
+    const made = composeIn(solo, {...room, files: [], ask: null}, {...settings, inside: b.look ?? 'large', media: 0}, null, {last: false})
+      .filter((p) => p.type === 'page')
+      .map((p, i) => {
+        const pg = p as Extract<Page, {type: 'page'}>;
+        const tiles = pg.tiles.map((t) => all.find((a) => a.number === t.number)!);
+        return {...pg, key: `${n}:g${b.id}-${i}`, tiles, lay: pg.lay.map((l) => ({...l, block: b.id}))} as Page;
+      });
+    let at = 1;
+    for (let i = 1; i < out.length; i++) if ((biOf.get(out[i]) ?? -1) < gi) at = i + 1;
+    for (const pg of made) biOf.set(pg, gi);
+    out.splice(at, 0, ...made);
+  });
   if (hand) {
     for (const use of hand.uses) {
       const A = use.page.after == null ? -1 : (blocks ?? []).findIndex((b) => b.id === use.page.after);
@@ -688,16 +735,20 @@ function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeNam
         spill.push([{kind: b.type, R: full, fit: {h: Math.min(full.h, head + colsH(ps.slice(at, z), bodyW(full), ncolFor(bodyW(full))) + 1), ncol: ncolFor(bodyW(full))}, para: [at, z], ...(b.type === 'note' ? {block: b.id} : {})}]);
         at = z;
       }
-    } else if (b.type === 'set') {
-      const f = handSetFit(R, tiles.slice(from, to), mode, lat);
+    } else if (b.type === 'set' || b.type === 'pictures') {
+      // a group keeps its own pictures and its own arrangement
+      const own = b.type === 'set' ? tiles : groupTiles(u, b);
+      const how: SetMode = b.type === 'set' ? mode : b.look ?? 'large';
+      const mine = b.type === 'set' ? {} : {block: b.id, tiles: own};
+      const f = handSetFit(R, own.slice(from, to), how, lat);
       const take = Math.min(f.take ?? 0, to - from);
-      lay.push({kind: 'set', R, fit: {...f, take}, from, ...(from + take < to ? {continues: true} : {})});
+      lay.push({kind: 'set', R, fit: {...f, take}, from, ...mine, ...(from + take < to ? {continues: true} : {})});
       let at = from + take;
       while (at < to) {
-        const rest = tiles.slice(at, to);
-        const g = setFit(full, rest.length, mode, lat, rest, false, to - from) || setFit(full, rest.length, 'cluster', lat) || {cap: rest.length, take: rest.length, mode: 'cluster' as const};
+        const rest = own.slice(at, to);
+        const g = setFit(full, rest.length, how, lat, rest, false, to - from) || setFit(full, rest.length, 'cluster', lat) || {cap: rest.length, take: rest.length, mode: 'cluster' as const};
         const t = Math.max(1, Math.min(g.take ?? rest.length, rest.length));
-        spill.push([{kind: 'set', R: full, fit: {...g, take: t}, from: at}]);
+        spill.push([{kind: 'set', R: full, fit: {...g, take: t}, from: at, ...mine}]);
         at += t;
       }
     } else if (b.type === 'questions' || b.type === 'asked' || b.type === 'agreed') {

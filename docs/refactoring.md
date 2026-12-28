@@ -48,8 +48,9 @@ Reviewed 2026-12-28, not every file. All seven were handed to a fix run the same
 
 Second review, 2026-12-28, the skipped files (items tested in a stand-in Studio, not a real phone):
 
-- [ ] P12 A Shuffle thumbnail on a page or case study brings back the words and pictures as they were when it was
-  made (tested). `PagesTool.tsx` `takeDeal`. Chris to decide: drop old thumbnails after an edit, or keep them.
+- [x] P12 Bug: a Shuffle thumbnail on a page or case study brought back the old words and pictures. Now it changes only
+  the arrangement (which pictures share a row, where each box stands), as on posts; thumbnails are drawn that way too.
+  Chris, 28 Dec: keep old thumbnails. `shuffle.ts` `redeal`.
 - [x] P13 Bug, fixed with M1: on a post, Undo moved the pick to another piece, and Delete removed that one.
 - [ ] P14 Shuffle's thumbnail history is written twice, with different rules (read). Fix P12 with it.
 - [ ] P15 Setting a picture and building its address are each written twice (read). Small.

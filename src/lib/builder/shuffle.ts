@@ -15,12 +15,13 @@
 import {mulberry32} from '../layout/rng'
 import {LATTICES, marginOf, spansOf} from '../layout/lattices'
 import {assertNoAssetRefs} from '../layout/spec'
-import {moveItemToNewRow} from './edit'
+import {MAX_ITEMS, moveItemToNewRow} from './edit'
 import {GROW, gridSpan, needUnits, rowsToLayout, unitPxAt} from './toLayout'
 import {isLine} from '../blocks'
 import {pageRows} from './rows'
 import {REFERENCE} from '../measure'
 import {hasLoose, isLooseId} from './place'
+import {putAbove} from './loose'
 import type {Box, Layout, Measure} from '../layout/types'
 
 export type Pick = {rowKey: string; itemKey?: string}
@@ -432,6 +433,12 @@ export function makeRoom(boxes: Box[], id: string): Box[] {
  * loose any more: the page is rows only again and keeps no layout.
  */
 export function reconcile(before: any[], after: any[], layout: Layout, latticeId: string): Layout | null {
+  const next = refit(before, after, layout, latticeId)
+  return hasLoose(next) ? next : null
+}
+
+/** reconcile's layout, loose pieces or not. */
+function refit(before: any[], after: any[], layout: Layout, latticeId: string): Layout {
   const changed = new Set<string>()
   for (const s of after) {
     const b = before.find((x) => x?._key === s._key)
@@ -457,5 +464,56 @@ export function reconcile(before: any[], after: any[], layout: Layout, latticeId
     if (grew && next.boxes.some((b) => b !== box && overlaps(b, box))) next.boxes = makeRoom(next.boxes, box.id!)
   })
   next.heightUnits = Math.max(next.heightUnits, ...next.boxes.map((b) => b.y + b.h + 2))
-  return hasLoose(next) ? next : null
+  return next
+}
+
+/**
+ * A thumbnail taken later is its arrangement only: which pictures share a row, and where each box stands. The words,
+ * pictures and row settings are today's, in today's order. A picture added since stays in its row (one with no room left
+ * there stays where it is now); what was removed since does not come back; a new section goes above the one after it.
+ */
+export function redeal(shot: {sections: any[]; layout: Layout}, today: any[]): {sections: any[]; layout: Layout} {
+  const isRow = (x: any) => x?._type === 'mediaRowSection'
+  const then = new Map<string, {row: any; at: number}>() // each item of the thumbnail's rows: its row there, and its place in it
+  for (const r of shot.sections) if (isRow(r)) (r.items ?? []).forEach((it: any, at: number) => then.set(it._key, {row: r, at}))
+  /* who stays in today's row: what is new, what was in it then, and all of a row whose own heading would be left with nothing */
+  const rows = new Map<string, {it: any; rank: number}[]>()
+  const movers: {it: any; from: any}[] = []
+  for (const r of today.filter(isRow)) {
+    const headed = !!r.heading && !(r.items ?? []).some((it: any) => then.get(it._key)?.row._key === r._key)
+    let rank = -1
+    for (const it of r.items ?? []) {
+      const was = then.get(it._key)
+      rank = was ? was.at : rank + 0.001
+      if (!was || headed || was.row._key === r._key) rows.set(r._key, [...(rows.get(r._key) ?? []), {it, rank}])
+      else movers.push({it, from: r})
+    }
+  }
+  for (const {it, from} of movers) {
+    const was = then.get(it._key)!
+    const to = (rows.get(was.row._key)?.length ?? 0) < MAX_ITEMS ? was.row._key : from._key
+    rows.set(to, [...(rows.get(to) ?? []), {it, rank: was.at}])
+  }
+  const itemsOf = (key: string) => rows.get(key)!.sort((a, b) => a.rank - b.rank).map((x) => x.it)
+  const here = new Set(today.map((x) => x._key))
+  const sections = today.flatMap((r) => {
+    if (!isRow(r) || !r.items?.length) return [r]
+    const items = rows.has(r._key) ? itemsOf(r._key) : []
+    const same = items.length === r.items.length && items.every((it, i) => it === r.items[i])
+    /* a row of the thumbnail's that is gone today (two were made one since) comes back right after where its first picture is */
+    const back = shot.sections.filter((o) => isRow(o) && !here.has(o._key) && rows.has(o._key) && r.items.includes(itemsOf(o._key)[0]))
+    return [...(same ? [r] : items.length ? [{...r, items}] : []), ...back.map(({heading: _gone, items: _old, ...o}) => ({...o, items: itemsOf(o._key)}))]
+  })
+  /* a box keeps the thumbnail's size unless its row holds other pictures or is set another way; words typed change nothing */
+  const shape = (x: any) => (isRow(x) ? JSON.stringify([x.items?.map((i: any) => i._key), x.edgeToEdge, x.wide, x.panel, x.rowLayout]) : x._type)
+  const now = new Map(sections.map((x) => [x._key, x]))
+  const boxed = (x: any) => shot.layout.pins?.[x._key] !== undefined
+  const before = shot.sections.map((x) => (now.has(x._key) && shape(now.get(x._key)) === shape(x) ? now.get(x._key) : x))
+  if (sections.length === shot.sections.length && sections.every((x) => boxed(x) && before.includes(x))) return {sections, layout: shot.layout}
+  let layout = refit(before, sections, shot.layout, shot.layout.latticeId)
+  sections.forEach((x, i) => {
+    const under = !boxed(x) && sections.slice(i + 1).find(boxed)
+    if (under) layout = putAbove(layout, x._key, under._key)
+  })
+  return {sections, layout}
 }

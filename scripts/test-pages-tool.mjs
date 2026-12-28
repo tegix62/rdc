@@ -2413,6 +2413,40 @@ for (const size of SIZES) {
     check('phone: the tap that opens the projects does not choose one', opened > 0 && JSON.stringify(await home()) === kept, String(opened)) }
   await ctx.close()
 }
+/* A Shuffle thumbnail is an arrangement only: taken later, it leaves today's words and pictures as they are */
+{
+  await page.evaluate((s) => { window.__docs.cs9 = {_id: 'cs9', _type: 'caseStudy', pageType: 'Case Study', title: 'Later', slug: {_type: 'slug', current: 'later'}, sections: s}; delete window.__docs['drafts.cs9']; window.__route = {docId: 'cs9'}; window.__rerender() },
+    [{_type: 'textSection', _key: 'tx', body: [blk('t1', 'First words')]}, {_type: 'mediaRowSection', _key: 'r1', items: pics('r1', 2)}, {_type: 'mediaRowSection', _key: 'r3', items: pics('r3', 3)}])
+  await settle(300)
+  const doc = () => page.evaluate(() => window.__docs['drafts.cs9'])
+  const rowsNow = async () => (await doc()).sections.map((x) => (x.items ? x.items.map((i) => i._key).join('+') : x._key))
+  const items = async () => (await doc()).sections.flatMap((x) => (x.items ? x.items.map((i) => i._key) : [x._key])).sort().join()
+  const words = async () => (await doc()).sections.find((x) => x._key === 'tx').body[0].children.map((c) => c.text).join('')
+  const boxed = async () => { const d = await doc(), l = JSON.parse(d.layoutSpec); return d.sections.every((x) => l.boxes.some((b) => b.id === l.pins[x._key])) && l.boxes.length === d.sections.length && l.boxes.every((a, i) => l.boxes.every((b, j) => i === j || !(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h))) }
+  await page.locator('[data-shuffle]').click(); await settle(250) // the first thumbnail: every row whole
+  await page.locator('[data-item="r3i0"]').click(); await settle()
+  await page.locator('[data-shuffle]').click(); await settle(250) // the second: a picture taken out of its row
+  const split = await rowsNow()
+  check('thumbnails: Shuffle took the picked picture into a row of its own', split.includes('r3i0') && split.includes('r3i1+r3i2'), split.join(' '))
+  await page.mouse.click(5, 4000); await settle()
+  await page.locator('[data-para="t1"]').click(); await settle(150)
+  await page.keyboard.press(END); await page.keyboard.type(' and new ones'); await settle(150)
+  await page.mouse.click(5, 4000); await settle(250)
+  await page.locator('[data-item="r3i1"]').click(); await settle(); await page.keyboard.press('Delete'); await settle(250)
+  await page.locator('[data-item="r1i0"]').click(); await settle(); await page.locator('[data-add-to-row="r1:end"]').click(); await settle(); await page.locator('[data-choose="image"]').click(); await settle(250)
+  await page.locator('[data-pictures-close]').click(); await page.mouse.click(5, 4000); await settle(150)
+  const had = await items(), typed = await words()
+  const added = (await doc()).sections.find((x) => x._key === 'r1').items[2]._key
+  check('thumbnails: since then words typed, a picture removed and one added', typed === 'First words and new ones' && !had.includes('r3i1') && had.includes(added))
+  const t = await tx()
+  await page.locator('[data-deal="0"]').click(); await settle(250)
+  check('the first thumbnail: the words typed since stay', (await words()) === typed, await words())
+  check('nothing added since is lost, nothing removed comes back', (await items()) === had, `${await items()} / ${had}`)
+  check('and its arrangement is back: the picture is in its row again', (await rowsNow()).join(' ') === `tx r1i0+r1i1+${added} r3i0+r3i2`, (await rowsNow()).join(' '))
+  check('every row has its box, nothing overlapping, in one change', (await boxed()) && (await tx()) === t + 1)
+  await page.locator('[data-deal="1"]').click(); await settle(250)
+  check('the second thumbnail splits it out again, with today\'s words and pictures', (await words()) === typed && (await items()) === had && (await rowsNow()).join(' ') === `tx r1i0+r1i1+${added} r3i2 r3i0` && (await boxed()), (await rowsNow()).join(' '))
+}
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 await browser.close()
 console.log(failures ? `\n${failures} failed` : '\nall passed')

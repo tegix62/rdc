@@ -21,7 +21,7 @@ import type {Layout} from '../../src/lib/layout/types'
 import {serializeLayout} from '../../src/lib/layout/spec'
 import {typeStyles} from '../../src/lib/layout/render'
 import {boxesInOrder, inSight, joinLoose, putAbove} from '../../src/lib/builder/loose'
-import {freshPage, pagesLayout, reconcile, shufflePicked} from '../../src/lib/builder/shuffle'
+import {freshPage, pagesLayout, reconcile, redeal, shufflePicked} from '../../src/lib/builder/shuffle'
 import {measureFromDom} from '../lib/measureDom'
 import {GRID_IDS, LATTICE_OF, gridOf} from './pages/gridLines'
 import {DealsStrip} from './pages/DealsStrip'
@@ -180,14 +180,18 @@ function PagesTool() {
     setGridOn(true)
     if (g !== grid) { setGrid(g); if (isPost) postCtl.current?.regrid(g) }
   }
+  const shotToday = (d: DealShot, all: any[]): DealShot => (d.layout ? redeal({sections: d.sections, layout: d.layout}, all) : d)
+  /* each thumbnail is drawn as a click on it would make the page */
+  const shots = deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : shotToday(d, sections)))
   const takeDeal = (i: number) => {
     if (!deals[i] || (i === curDeal && specNow.current)) return
     const before = now.current
     const list = deals.slice()
     if (i !== curDeal && layoutNow.current && list[curDeal]) list[curDeal] = {sections: before, layout: layoutNow.current}
     setDeals(list); setCurDeal(i)
-    now.current = list[i].sections
-    void write({sections: list[i].sections, layoutSpec: list[i].layout ? serializeLayout(list[i].layout!) : undefined}, {sections: before, layoutSpec: specNow.current})
+    const next = shotToday(list[i], before) // its arrangement, on today's words and pictures
+    now.current = next.sections
+    void write({sections: next.sections, layoutSpec: next.layout ? serializeLayout(next.layout) : undefined}, {sections: before, layoutSpec: specNow.current})
     setPicks([])
   }
 
@@ -293,7 +297,7 @@ function PagesTool() {
           {doc && view === 'computer' && <div style={{position: 'absolute', right: 8, bottom: isPost ? 72 : 8, zIndex: 50}}><IconButton icon={zoomIn ? 'zoomOut' : 'zoomIn'} label={zoomIn ? 'Zoom out' : 'Zoom in'} onPress={() => setZoomIn(!zoomIn)} data-zoom-in="" /></div>}
           {doc && <PageSettings {...whole} key={`settings-${doc._id.replace(/^drafts\./, '')}`} phone doc={doc} published={published} bad={bad} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={() => (router as any).navigateIntent('edit', {id: openId, type: doc._type})} />}
         </div>
-        {doc && !isPost && !home && view === 'computer' && (sections.length > 0 || !!doc.layoutSpec) && <DealsStrip bar readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
+        {doc && !isPost && !home && view === 'computer' && (sections.length > 0 || !!doc.layoutSpec) && <DealsStrip bar readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={shots} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
         <PhoneTools picked={picked} slotRef={setSlot}>
           {view === 'computer' && doc ? (
             <>
@@ -324,7 +328,7 @@ function PagesTool() {
       : <PageCanvas {...both} mainHeading={mainHeadingKey(doc, sections)} band={doc?._type === 'caseStudy'} top={top} color={color} free={free} key={`${on}-${id}`} sections={sections} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} beside={side} api={api} layout={layout} picks={picks} onPicks={setPicks} />
   }
   if (!openId) return <div data-pages-tool style={{isolation: 'isolate', display: 'flex', height: '100%', background: COLOR.white}}><PageList onOrder={order} title="Pages" history={listAny ? listHistory : undefined} openId={null} onOpen={open} onNew={create} /></div>
-  const thumbs = !isPost && !home && doc && (sections.length > 0 || !!doc.layoutSpec) ? <DealsStrip readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} /> : null
+  const thumbs = !isPost && !home && doc && (sections.length > 0 || !!doc.layoutSpec) ? <DealsStrip readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={shots} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} /> : null
   return ofProject(
     <div data-pages-tool style={{isolation: 'isolate', display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.white}}>
       <style>{R_CSS}</style>

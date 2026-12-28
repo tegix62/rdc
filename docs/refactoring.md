@@ -145,7 +145,7 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
 - [ ] T3 Browser tests run one after another and pause for fixed times (read; time saved unmeasured). Split
   `test-rooms-deck.yml` by browser first.
 - [ ] T4 Rooms demo start-up and `check()` are copied across many tests instead of shared (read; about 400 to 600 lines).
-- [ ] T5 Seven one-off `screenshot-pages-*.mjs` compare scripts have no callers (read; 923 lines).
+- [x] T5 The seven one-off `screenshot-pages-*.mjs` compare scripts are removed (923 lines; in git history).
 - [ ] T6 One-time content conversions and their tests: stage 4 (133 lines), captions and credits (548), text fix (228).
   Confirm they ran on the real content first (suspected).
 - [ ] T7 `audit.yml` stays switched off (28 Dec: Chris unsure, so nothing changes; it costs nothing while off). It

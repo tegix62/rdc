@@ -108,6 +108,17 @@ export const LIST_IN = 40
 /** And a quote's: its line and the space after it (06-case-study.css). */
 export const QUOTE_IN = 27
 
+/** A Text block's heading as the site draws it: 16px bold (.t-h3), or 28px where it is the page's main heading (`pageHeading`,
+    PageWhole.astro). Its type size, its line, and the space between it and the words under it. */
+export const headType = (sec: any): {px: number; lh: number} => (sec?.pageHeading ? {px: 28, lh: 33.6} : {px: 16, lh: 19.2})
+export const HEAD_GAP = 16
+/** How far down a Text block's words start: its heading's lines and the space under them; nothing without a heading. */
+export function headHeight(sec: any, width: number): number {
+  if (!sec?.heading) return 0
+  const {px, lh} = headType(sec)
+  return Math.round(textHeight(String(sec.heading), width * 0.85, 0, px, lh) / lh) * lh + HEAD_GAP
+}
+
 export const setting = (v: unknown): string => (typeof v === 'string' ? v : (v as any)?.value ?? '')
 
 function mediaRow(sec: any, width: number, viewport: {width: number; height: number}, roomIn?: number, pageGap?: number): Omit<RowBox, 'y'> {
@@ -193,8 +204,7 @@ function box(sec: any, width: number, viewport: {width: number; height: number},
   if (sec._type === 'mediaRowSection') return mediaRow(sec, width, viewport, roomIn, pageGap)
   if (sec._type === 'textSection') {
     const w = Math.min(TEXT_MAX, room)
-    const head = sec.heading ? 48 : 0
-    const h = head + wordsHeight(sec.body, w)
+    const h = headHeight(sec, w) + wordsHeight(sec.body, w)
     return {key, kind: 'text', type: sec._type, h, ...none, items: [{key, x: Math.round((width - w) / 2), w, h, kind: 'text'}]}
   }
   if (isLine(sec._type)) {

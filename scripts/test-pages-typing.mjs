@@ -19,6 +19,8 @@ const docs = () => ({
   bp1: {_id: 'bp1', _type: 'blogPost', title: 'Post', slug: {current: 'post'}, publishedAt: '2024-01-01T00:00:00Z', body: [blk('a', 'First'), blk('b', 'Small one', {style: 'h3'}), blk('c', 'Under', {}, ['underline'])]},
   pg1: {_id: 'pg1', _type: 'page', title: 'About', slug: {current: 'about'}, sections: [{_type: 'textSection', _key: 'tx', body: [blk('a', 'First'), blk('b', 'Small one', {style: 'h3'}), blk('c', 'Under', {}, ['underline'])]}]},
   pg2: {_id: 'pg2', _type: 'page', title: 'Beside', slug: {current: 'beside'}, sections: [{_type: 'mediaRowSection', _key: 'mr', items: [{_type: 'mediaTextItem', _key: 'mt', body: [blk('a', 'First'), blk('b', 'Old small', {style: 'h4'}), blk('c', 'Under')]}]}]},
+  ph1: {_id: 'ph1', _type: 'page', title: 'Studio', slug: {current: 'studio'}, sections: [{_type: 'textSection', _key: 'hx', heading: 'Second heading', body: [blk('a', 'Words under it')]}]},
+  ph2: {_id: 'ph2', _type: 'page', title: 'Privacy', slug: {current: 'privacy-policy'}, sections: [{_type: 'textSection', _key: 'hy', heading: 'Main heading', body: [blk('a', 'Words under it')]}]},
   cs1: {_id: 'cs1', _type: 'caseStudy', pageType: 'Case Study', title: 'Chateau', slug: {current: 'chateau'}, sections: [], summary: [blk('a', 'Summary words')], creditsText: [blk('a', 'Credit words')]},
 })
 
@@ -185,6 +187,14 @@ for (const size of SIZES) {
   check(`${name}: beside a picture, Heading and Quote are saved and an h4 typed in stays h4`, got === 'h2:First / h4:Old small words / quote:Under', got)
   const drawn = await p.evaluate(() => [...document.querySelectorAll('[data-words-lines] p[data-para]')].map((e) => { const s = getComputedStyle(e); return `${s.fontWeight}/${s.fontStyle}/${s.borderLeftWidth}` }).join(' '))
   check(`${name}: beside a picture, both headings are bold and the quote has its line`, drawn === '700/normal/0px 700/normal/0px 400/italic/3px', drawn)
+  await t.ctx.close()
+}
+
+/* a Text block's heading is drawn at the site's size: 16px, and 28px only as the page's main heading */
+for (const size of SIZES) for (const [id, font, under] of [['ph1', '16px/19.2px', 35.2], ['ph2', '28px/33.6px', 49.6]]) {
+  const t = await open(size, id), {p, name} = t
+  const got = await p.evaluate(() => { const [h, w] = document.querySelectorAll('[data-words-lines] p[data-para]'), s = getComputedStyle(h), lines = h.parentElement; return {font: `${s.fontSize}/${s.lineHeight}`, under: w.offsetTop - h.offsetTop, fits: lines.offsetHeight <= lines.parentElement.clientHeight} })
+  check(`${name}: the heading is ${font}, its words ${under}px under its top, all in the box`, got.font === font && Math.abs(got.under - under) <= 1 && got.fits, JSON.stringify(got))
   await t.ctx.close()
 }
 

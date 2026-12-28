@@ -13,10 +13,10 @@ const outdir = path.join(root, 'node_modules', '.cache', 'builder')
 await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'rows.mjs')
 await build({
-  stdin: {contents: `export {pageRows, wordsHeight, ROW_TEXT_TOP, TEXT_MAX} from './src/lib/builder/rows.ts'; export * as M from './src/lib/measure.ts'; export {clipShapes} from './src/lib/video.ts';`, resolveDir: root, loader: 'ts'},
+  stdin: {contents: `export {mainHeadingKey} from './src/lib/builder/fixedPage.ts'; export {pageRows, wordsHeight, ROW_TEXT_TOP, TEXT_MAX} from './src/lib/builder/rows.ts'; export * as M from './src/lib/measure.ts'; export {clipShapes} from './src/lib/video.ts';`, resolveDir: root, loader: 'ts'},
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
-const {pageRows, wordsHeight, ROW_TEXT_TOP, TEXT_MAX, M, clipShapes} = await import(outfile)
+const {mainHeadingKey, pageRows, wordsHeight, ROW_TEXT_TOP, TEXT_MAX, M, clipShapes} = await import(outfile)
 
 const VP = {width: 1512, height: 900}
 const img = (k, w, h) => ({_type: 'mediaImage', _key: k, image: {asset: {_ref: `image-${k}abc-${w}x${h}-jpg`}}})
@@ -117,6 +117,15 @@ for (const [name, sec, want] of cases) {
   const r = pageRows([row('words', [P('w1'), {_type: 'mediaTextItem', _key: 't', body}])], VP.width, VP)[0]
   const want = ROW_TEXT_TOP + wordsHeight(body, Math.min(TEXT_MAX, r.items[1].w))
   check(`words beside a picture: the row holds them (${r.h} for ${want})`, r.h >= want)
+}
+
+/* a Text block's heading takes what the site gives it: 16px bold and 16 under it; the page's main heading 28px */
+{
+  const sec = {_type: 'textSection', _key: 'th', heading: 'Second', body: [{_type: 'block', _key: 'b', children: [{_type: 'span', _key: 's', text: 'Words'}]}]}
+  const plain = pageRows([sec], VP.width, VP)[0].h, main = pageRows([{...sec, pageHeading: true}], VP.width, VP)[0].h
+  check(`a heading over its words: ${plain} and ${main}`, plain === Math.ceil(19.2 + 16 + 24) && main === Math.ceil(33.6 + 16 + 24))
+  const list = [{...sec, heading: ''}, sec]
+  check('the main heading is the first one on a page with a file of its own, and on no other', mainHeadingKey({_type: 'page', slug: {current: 'about'}}, list) === 'th' && mainHeadingKey({_type: 'page', slug: {current: 'contact'}}, list) === 'th' && !mainHeadingKey({_type: 'page', slug: {current: 'studio'}}, list) && !mainHeadingKey({_type: 'caseStudy', slug: {current: 'about'}}, list))
 }
 
 done()

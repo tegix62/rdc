@@ -26,7 +26,7 @@ import {textItemAspect, TEXT_ITEM} from '../rowText'
 import {isLine} from '../blocks'
 import {isOwnBlock} from '../homeBlocks'
 import {workHeight} from '../workRow'
-import {itemAspect, itemKind, setting, wordsHeight, lineSize, PARA_GAP_PHONE} from './rows'
+import {itemAspect, itemKind, setting, wordsHeight, headHeight, lineSize, PARA_GAP_PHONE} from './rows'
 import type {RowBox, RowItem} from './rows'
 
 export const PHONE_MARGIN = 16
@@ -100,8 +100,7 @@ function box(sec: any, width: number, height: number): Box {
   if (sec._type === 'mediaRowSection') return mediaRow(sec, width, height)
   if (sec._type === 'textSection') {
     const w = Math.min(TEXT_MAX, column)
-    const head = sec.heading ? 48 : 0
-    const h = head + wordsHeight(sec.body, w, PARA_GAP_PHONE)
+    const h = headHeight(sec, w) + wordsHeight(sec.body, w, PARA_GAP_PHONE)
     return {key, kind: 'text', type: sec._type, h, ...none, items: [{key, x: PHONE_MARGIN, w, h, kind: 'text'}]}
   }
   if (isLine(sec._type)) {

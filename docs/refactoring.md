@@ -48,6 +48,10 @@ Reviewed 2026-12-28, not every file. All seven were handed to a fix run the same
 
 Not in that run:
 
+- [ ] P8 On a light panel Pages draws headings black; the site draws them navy (read).
+- [ ] P9 In phone view, headings inside body text use a 24px line, not the site's 19px (read).
+- [ ] P10 On a post with a saved layout, a picture caption could run past its box (suspected).
+- [ ] P11 Captions are gray to match the site; `docs/ui-rules.md` says never gray text. Chris to decide.
 - [ ] Merge the picking, dragging, tapping and adding of `PageCanvas.tsx` and `PostCanvas.tsx` (large).
 - [ ] A picture file dropped on a post seems not to work, as it does on pages (suspected; a missing feature).
 - [ ] Review the files skipped: Page settings, the page list, Shuffle and dealing (`src/lib/builder/`), the small
@@ -69,10 +73,10 @@ First:
 - [ ] R2 Mood board picks vanish on a slow connection (tested). `MoodBoardPicker.tsx`, `Composer.tsx`. Small.
 - [ ] R3 Typed words lost: turning the phone while typing, "What they said" (tested); a failed draft save then a
   reload (read). `Composer.tsx`, `BlockWording.tsx`, `Drawer.tsx`. Small to medium.
-- [ ] R4 "Paid" carries over when the shared pay link changes (checked). `store.ts` `getPaid`, `setPaid`. Small.
-- [ ] R5 An unreadable save request can clear a contract link and signed date (checked). `adminRoutes.ts` `body`.
+- [x] R4 (27e6a8d) "Paid" carries over when the shared pay link changes (checked). `store.ts` `getPaid`, `setPaid`. Small.
+- [x] R5 (ecf439f) An unreadable save request can clear a contract link and signed date (checked). `adminRoutes.ts` `body`.
   The same pattern in mark signed, mark paid, settings, mood board anchors, moving a note off a draft (read). Small.
-- [ ] R6 A date typed without a year takes this year, so "Jan 5" typed in December is in the past (checked).
+- [x] R6 (2f0c5ed) A date typed without a year takes this year, so "Jan 5" typed in December is in the past (checked).
   `looseDate.ts`. Small.
 - [ ] R7 Paste scope: week ranges misread; some price lines kept as deliverables (tested). `scopePaste.ts`. Small.
 - [ ] R8 On a computer a long final-files list is cut off, and a long top note can disappear (tested on layout

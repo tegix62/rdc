@@ -19,12 +19,9 @@
 import {chromium} from 'playwright'
 import http from 'node:http'
 import {placeholderSize} from './lib/test-images-off.mjs'
+import {checker} from './lib/check.mjs'
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 
 // ---------------------------------------------------------------- the shapes
 const S = 'https://cdn.sanity.io/images/8337vjtf/production/abc-1000x800.jpg'
@@ -111,5 +108,4 @@ check('nothing really went out to Sanity', !outside.some((u) => u.startsWith('RE
 await browser.close()
 server.close()
 
-console.log(failures ? `\n${failures} check(s) failed.` : '\nall checks passed')
-process.exit(failures ? 1 : 0)
+done()

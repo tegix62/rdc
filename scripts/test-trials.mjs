@@ -19,17 +19,14 @@
 */
 import {chromium, devices} from 'playwright'
 import {mkdirSync} from 'node:fs'
+import {checker} from './lib/check.mjs'
 
 const BASE = (process.argv[2] ?? 'https://preview.rumeau-design-co.pages.dev').replace(/\/$/, '')
 const OUT = process.argv[3] ?? '/tmp/trial-shots'
 mkdirSync(OUT, {recursive: true})
 
 const browser = await chromium.launch()
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 
 const openPortfolio = async (opts) => {
   const page = await browser.newPage(opts)
@@ -270,5 +267,4 @@ for (const [label, opts] of [
 }
 
 await browser.close()
-console.log(failures ? `\n${failures} check(s) failed.` : '\nall checks passed')
-process.exit(failures ? 1 : 0)
+done()

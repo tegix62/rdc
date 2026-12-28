@@ -7,15 +7,12 @@
   Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-type-on-page.mjs
   (local check, like test-rooms-demo.mjs: build-check has no browser; test-rooms-deck.yml runs it.)
 */
-import path from 'node:path'
-import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
+import {DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const browser = await chromium.launch()
-const A = 'https://rumeaudesign.co/api/rooms-admin'
 const errors = []
 
 async function start(phone) {
@@ -23,14 +20,9 @@ async function start(phone) {
   const page = await ctx.newPage()
   page.setDefaultTimeout(8000)
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
-  const call = (p, method = 'GET', json) =>
-    page.evaluate(async ([u, m, j]) => { const r = await fetch(u, {method: m, ...(j ? {body: JSON.stringify(j), headers: {'Content-Type': 'application/json'}} : {})}); return r.json() }, [A + p, method, json])
-  let rooms = []
-  for (let i = 0; i < 240; i++) {
-    try { rooms = await call('/rooms'); if (rooms.some((r) => r.slug === 'gristmill-bakery')) break } catch {}
-    await page.waitForTimeout(500)
-  }
+  await page.goto(DEMO)
+  const call = roomsCall(page)
+  let rooms = await seededRooms(page, call)
   const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
   const full = await call(`/rooms/${hm.id}`)
   const p2 = full.phases.find((p) => p.name === 'Rough sketches')

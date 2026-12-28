@@ -8,13 +8,10 @@ import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
 import {createHash} from 'node:crypto'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 const outdir = path.join(root, 'node_modules', '.cache', 'post-deal')
 await mkdir(outdir, {recursive: true})
 const mods = ['lattices', 'deal', 'postFlow', 'spec', 'postInventory', 'dealForPost']
@@ -231,5 +228,4 @@ check('a text-only post deals no picture boxes', deal4([blk('p', words(200))]).e
   check('picked: a pin on a picked box is dropped', kept.every((c) => !c.layout.pins || !('a' in c.layout.pins)))
 }
 
-console.log(failures ? `\n${failures} failed` : '\nall passed')
-process.exit(failures ? 1 : 0)
+done()

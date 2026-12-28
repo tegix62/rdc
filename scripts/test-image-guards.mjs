@@ -32,17 +32,11 @@ import {readFile, readdir, mkdir} from 'node:fs/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, done} = checker()
 
 // --- 1. behaviour -----------------------------------------------------------
 /*
@@ -234,5 +228,4 @@ check(
   truthy.join(', ') || 'imageUrl does its own checking',
 )
 
-console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
-process.exit(failures ? 1 : 0)
+done()

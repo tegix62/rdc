@@ -15,15 +15,12 @@
   Usage: node scripts/test-world-page.mjs [base-url]
 */
 import {chromium} from 'playwright'
+import {checker} from './lib/check.mjs'
 
 const BASE = (process.argv[2] ?? 'https://preview.rumeau-design-co.pages.dev').replace(/\/$/, '')
 // The homepage's merch share is weighed by the preview's mosaic engine (LandsView, SEARCH), so that check stays on the preview.
 const PREVIEW_HOME = /preview\./.test(BASE)
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 
 const state = (page) =>
   page.evaluate(() => {
@@ -836,5 +833,4 @@ for (const [screen, viewport] of [['desktop', {width: 1366, height: 900}], ['pho
 }
 
 await browser.close()
-console.log(failures ? `\n${failures} check(s) failed.` : '\nall checks passed')
-process.exit(failures ? 1 : 0)
+done()

@@ -9,12 +9,9 @@
   Usage: node scripts/test-spiral-cluster.mjs
 */
 import {layoutSpiral} from '../src/lib/spiralCluster.ts'
+import {checker} from './lib/check.mjs'
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 
 const word = (size) => ({w: 3000, h: 900, size})
 const square = (size) => ({w: 1000, h: 1000, size})
@@ -73,5 +70,4 @@ for (const size of sizes) {
   check(`${size.name}: the same seed gives the same layout, another seed another`, JSON.stringify(a) === JSON.stringify(again) && JSON.stringify(a) !== JSON.stringify(other))
 }
 
-console.log(failures ? `\n${failures} check(s) failed.` : '\nall checks passed')
-process.exit(failures ? 1 : 0)
+done()

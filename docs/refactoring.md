@@ -153,7 +153,9 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
   runs them. Adding them to `test-rooms-deck.yml` makes every run longer.
 - [ ] T3 Browser tests run one after another and pause for fixed times (read; time saved unmeasured). Split
   `test-rooms-deck.yml` by browser first.
-- [ ] T4 Rooms demo start-up and `check()` are copied across many tests instead of shared (read; about 400 to 600 lines).
+- [x] T4 The Rooms demo start-up is one (`scripts/lib/rooms-demo.mjs`) and so is `check()` (`scripts/lib/check.mjs`).
+  Left: a few tests with their own shape of check (they compare two values, or end differently), and the start-ups
+  that wait for a closed room.
 - [x] T5 The seven one-off `screenshot-pages-*.mjs` compare scripts are removed (923 lines; in git history).
 - [x] T6 The one-time conversions and their tests are removed (stage 4, captions, credits, text fix; in git history).
   Checked on the published content, 28 Dec, read only: no retired block types, no plain-string captions, no HTML

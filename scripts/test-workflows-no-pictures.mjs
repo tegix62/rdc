@@ -22,12 +22,9 @@
   No network. Usage: node scripts/test-workflows-no-pictures.mjs
 */
 import {readdirSync, readFileSync} from 'node:fs'
+import {checker} from './lib/check.mjs'
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 
 /*
   Scheduled jobs that are allowed. audit.yml and warm-loupe.yml are here
@@ -78,5 +75,4 @@ check('the one test command switches them on and never lets real pictures back',
 const shots = readFileSync(`${dir}/screenshot-pages.yml`, 'utf8')
 check('screenshot-pages only uses real pictures when asked, by hand', /REAL_IMAGES: \$\{\{ inputs\.real_images && '1' \|\| '' \}\}/.test(shots) && !/^\s+schedule:/m.test(shots))
 
-console.log(failures ? `\n${failures} check(s) failed.` : '\nall checks passed')
-process.exit(failures ? 1 : 0)
+done()

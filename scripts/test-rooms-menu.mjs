@@ -4,22 +4,20 @@
   Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-menu.mjs [folder for pictures]
 */
 import path from 'node:path'
-import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
+import {A, DEMO} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const shots = process.argv[2]
 const browser = await chromium.launch()
-const A = 'https://rumeaudesign.co/api/rooms-admin'
 const errors = []
 await Promise.all([['computer', 1440, 900], ['laptop', 1280, 720], ['phone', 390, 844]].map(async ([size, width, height]) => {
   const page = await browser.newPage({viewport: {width, height}, deviceScaleFactor: shots ? 2 : 1})
   page.setDefaultTimeout(15000)
   page.on('pageerror', (e) => errors.push(e.message))
   const shot = async (name) => { if (shots) await page.screenshot({path: path.join(shots, `${size}-${name}.png`), style: '#demo-toast, #bar {visibility: hidden}'}) }
-  await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
+  await page.goto(DEMO)
   // the demo answers the admin API only once it has swapped in its fetch, and is ready when its last room is closed
   await page.waitForFunction(() => !String(window.fetch).includes('[native code]'), null, {polling: 250, timeout: 120000})
   await page.evaluate(async (a) => { for (let i = 0; i < 240; i++) { const rooms = await (await fetch(a + '/rooms')).json().catch(() => []); if (rooms.some?.((r) => r.slug === 'gristmill-bakery' && r.status === 'closed')) return; await new Promise((ok) => setTimeout(ok, 500)) } }, A)

@@ -9,13 +9,10 @@ import {readFile} from 'node:fs/promises'
 import {build} from 'esbuild'
 import * as playwright from 'playwright'
 import {buildPagesTool} from './lib/pages-tool.mjs'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 const outdir = path.join(root, 'node_modules', '.cache', 'pages-tool')
 const bundle = await buildPagesTool(root, 'pages-tool')
 
@@ -2449,5 +2446,4 @@ for (const size of SIZES) {
 }
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 await browser.close()
-console.log(failures ? `\n${failures} failed` : '\nall passed')
-process.exit(failures ? 1 : 0)
+done()

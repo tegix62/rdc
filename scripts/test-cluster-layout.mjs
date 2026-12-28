@@ -17,12 +17,9 @@
   Usage: node scripts/test-cluster-layout.mjs
 */
 import {layoutCluster, seedOf} from '../src/lib/cluster.ts'
+import {checker} from './lib/check.mjs'
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 
 const sq = {w: 1000, h: 1000}
 const tall = {w: 800, h: 1200}
@@ -144,5 +141,4 @@ for (const size of sizes) {
   }
 }
 
-console.log(failures ? `\n${failures} check(s) failed.` : '\nall checks passed')
-process.exit(failures ? 1 : 0)
+done()

@@ -28,16 +28,13 @@
 import {readdir, readFile, stat} from 'node:fs/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const dir = path.resolve(root, process.argv[2] ?? 'dist')
 const DOC = path.join(root, 'docs/launch.md')
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-  if (!ok) failures += 1
-}
+const {check, done} = checker()
 
 let doc
 try {
@@ -121,5 +118,4 @@ check(
   served.has('/robots.txt') ? 'both present' : 'no robots.txt in the build',
 )
 
-console.log(failures ? `\n${failures} check(s) FAILED` : '\nThe runbook points at real URLs.')
-process.exit(failures ? 1 : 0)
+done()

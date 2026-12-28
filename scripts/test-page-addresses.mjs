@@ -11,13 +11,10 @@ import {mkdir, readFile, readdir, writeFile} from 'node:fs/promises'
 import {execFileSync} from 'node:child_process'
 import {build} from 'esbuild'
 import {build as astroBuild} from 'astro'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 const dir = path.join(root, 'node_modules', '.cache', 'page-addresses')
 await mkdir(dir, {recursive: true})
 
@@ -72,5 +69,4 @@ const map = await read('sitemap.xml')
 check('the new pages are in the sitemap once, the skipped ones are not', map.split('/made-up-page<').length + map.split('/made-up-page/<').length === 3 && /\/bare-page\/?</.test(map) && !/ms-paint|\/a\/b/.test(map) && map.split(/\/portfolio\/?</).length === 2)
 const stray = (await readdir(out)).filter((n) => !TAKEN_ADDRESSES.has(n.replace(/\.html$/, '')) && !['made-up-page', 'bare-page'].includes(n))
 check('everything else at the top of the built site is a taken address', !stray.length, stray.join())
-console.log(failures ? `${failures} FAILED` : 'all passed')
-process.exit(failures ? 1 : 0)
+done()

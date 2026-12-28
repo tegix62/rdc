@@ -6,13 +6,13 @@
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const outfile = path.join(root, 'node_modules', '.cache', 'reading-layout.mjs')
 await build({stdin: {contents: "export * from './src/lib/layout/readingLayout'; export * from './src/lib/layout/postFlow'; export * from './src/lib/layout/postOrder'; export * from './src/lib/layout/spec'; export {LATTICES} from './src/lib/layout/lattices'", resolveDir: root, loader: 'ts'}, outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
 const {moveInPost, removeFromPost, insertInPost, layoutForOrder, readingLayout, readingPieces, postCells, inReadingOrder, headerInGrid, withHeader, serializeLayout, parseLayout, LATTICES} = await import(outfile)
-let failures = 0
-const check = (name, ok, detail = '') => { if (!ok) failures++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`) }
+const {check, done} = checker()
 
 const p = (k, n, style = 'normal') => ({_type: 'block', _key: k, style, children: [{_type: 'span', text: Array(n).fill('words').join(' ')}]})
 const pic = (k, w, h) => ({_type: 'image', _key: k, asset: {_ref: `image-${k}-${w}x${h}-jpg`}})
@@ -169,5 +169,4 @@ check('another grid moves each box only to its nearest columns', kept / total > 
   check('moved to where it is, or in front of nothing known: the same post', moveInPost(post, ['u'], 'c') === post && moveInPost(post, ['g'], null) === post && moveInPost(post, ['u'], 'zz') === post)
   check('a new block goes in front of the one named, or at the end', insertInPost(post, p('n', 3), 'u')[3]._key === 'n' && insertInPost(post, p('n', 3), null).at(-1)._key === 'n')
 }
-console.log(failures ? `${failures} FAILED` : 'all passed')
-process.exit(failures ? 1 : 0)
+done()

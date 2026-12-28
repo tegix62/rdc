@@ -7,13 +7,10 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 const outdir = path.join(root, 'node_modules', '.cache', 'builder-layout')
 await mkdir(outdir, {recursive: true})
 await build({
@@ -430,5 +427,4 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
     check(`shufflePage on ${id}: it varies, with and without pieces side by side`, seen.size >= ({six: 10, times: 6, tufte: 6}[id] ?? 20) /* each keeps to its own way: fewer of them */ && beside > 5 && (beside < 40 || id === 'times' || id === 'tufte'), `${seen.size} different, ${beside} side by side`)
   }
 }
-console.log(failures ? `\n${failures} failed` : '\nall passed')
-process.exit(failures ? 1 : 0)
+done()

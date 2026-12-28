@@ -5,17 +5,15 @@
 
   Usage: node scripts/build-rooms-demo.mjs && BROWSER=webkit node scripts/test-rooms-baseline.mjs
 */
-import path from 'node:path'
-import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
+import {DEMO} from './lib/rooms-demo.mjs'
 const pw = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const engine = process.env.BROWSER || 'chromium'
 const browser = await pw[engine].launch()
 const tag = (s) => `${s} [${engine}]`
-const url = 'file://' + path.join(root, 'dist-demo/rooms-demo.html')
+const url = DEMO
 
 async function open(viewport, slug) {
   const page = await browser.newPage({viewport})

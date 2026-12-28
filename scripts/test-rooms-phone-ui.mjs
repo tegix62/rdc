@@ -5,13 +5,11 @@
 
   Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-phone-ui.mjs
 */
-import path from 'node:path'
-import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
+import {DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const browser = await chromium.launch()
 const errors = []
 
@@ -19,15 +17,9 @@ async function boot(viewport, mobile) {
   const page = await browser.newPage({viewport, ...(mobile ? {isMobile: true, hasTouch: true} : {})})
   page.setDefaultTimeout(6000)
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
-  const A = 'https://rumeaudesign.co/api/rooms-admin'
-  const call = (p, method = 'GET', json) =>
-    page.evaluate(async ([u, m, j]) => { const r = await fetch(u, {method: m, ...(j ? {body: JSON.stringify(j), headers: {'Content-Type': 'application/json'}} : {})}); return r.json() }, [A + p, method, json])
-  let rooms = []
-  for (let i = 0; i < 240; i++) {
-    try { rooms = await call('/rooms'); if (rooms.some((r) => r.slug === 'gristmill-bakery')) break } catch { /* the demo is still starting */ }
-    await page.waitForTimeout(500)
-  }
+  await page.goto(DEMO)
+  const call = roomsCall(page)
+  let rooms = await seededRooms(page, call)
   return {page, call, rooms}
 }
 /** a fresh draft update of Halfmoon Coffee, opened in the composer */

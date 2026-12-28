@@ -10,17 +10,11 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, done} = checker()
 
 const outdir = path.join(root, 'node_modules', '.cache', 'form-funnel-validation-test')
 await mkdir(outdir, {recursive: true})
@@ -86,5 +80,4 @@ check('a request with no form field at all is rejected', validateFunnelPing({ste
 check('a request with no step field at all is rejected', validateFunnelPing({form: 'contact'}).ok === false)
 check('a completely empty request is rejected', validateFunnelPing({}).ok === false)
 
-console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
-process.exit(failures ? 1 : 0)
+done()

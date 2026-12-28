@@ -17,12 +17,9 @@
 */
 import {proxyImage, upstreamFor, ALLOWED, YEAR} from '../src/lib/imageProxy.ts'
 import {rewriteHtml} from './lib/proxy-images.mjs'
+import {checker} from './lib/check.mjs'
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 
 const ASSET = 'images/8337vjtf/production/abc123def456-1000x800.jpg'
 const req = (path, headers = {}) => new Request(`https://rumeaudesign.co/img/${path}`, {headers})
@@ -136,5 +133,4 @@ check('the og:image tag is left absolute, for other sites\' crawlers', html.incl
 check('so is the structured data', html.includes('"image":"https://cdn.sanity.io/images/8337vjtf/production/ld-10x10.jpg"'))
 check('a page with no pictures is unchanged', rewriteHtml('<p>hi</p>').html === '<p>hi</p>')
 
-console.log(failures ? `\n${failures} check(s) failed.` : '\nall checks passed')
-process.exit(failures ? 1 : 0)
+done()

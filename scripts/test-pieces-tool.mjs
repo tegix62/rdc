@@ -8,13 +8,10 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright'
 import {buildPagesTool} from './lib/pages-tool.mjs'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${!ok && detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 const bundle = await buildPagesTool(root, 'pieces-tool', {file: 'PiecesTool', tool: 'piecesTool'})
 const SIZES = [{name: 'computer', viewport: {width: 1440, height: 900}}, {name: 'phone', viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true}]
 
@@ -301,5 +298,4 @@ for (const size of SIZES) {
 
 check('no page errors', errors.length === 0, errors.slice(0, 5).join(' | '))
 await browser.close()
-console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
-process.exit(failures ? 1 : 0)
+done()

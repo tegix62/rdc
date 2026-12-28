@@ -26,19 +26,13 @@
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {loadSchemaTypes} from './lib/load-schema.mjs'
+import {checker} from './lib/check.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const types = await loadSchemaTypes(root)
 const byName = new Map(types.map((t) => [t.name, t]))
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, done} = checker()
 
 /*
   Walk every field of every type, including fields nested inside objects and
@@ -543,5 +537,4 @@ console.log(
     `${visibleOnStudy} on a Case Study (was 31 for both)`,
 )
 
-console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
-process.exit(failures ? 1 : 0)
+done()

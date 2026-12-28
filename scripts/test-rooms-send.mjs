@@ -5,12 +5,11 @@
   Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-send.mjs   (SHOTS=folder for pictures)
 */
 import path from 'node:path'
-import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
+import {DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const SITE = 'https://rumeaudesign.co', ADMIN = `${SITE}/api/rooms-admin`
 const browser = await chromium.launch()
 
@@ -19,9 +18,9 @@ for (const phone of [false, true]) {
   const page = await browser.newPage(phone ? {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true} : {viewport: {width: 1440, height: 900}})
   page.setDefaultTimeout(15000)
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
-  const call = (p, method = 'GET', json) => page.evaluate(async ([u, m, j]) => { const r = await fetch(u, {method: m, ...(j ? {body: JSON.stringify(j), headers: {'Content-Type': 'application/json'}} : {})}); return r.json() }, [ADMIN + p, method, json])
-  for (let i = 0; i < 120; i++) { try { if ((await call('/rooms')).some((x) => x.slug === 'gristmill-bakery')) break } catch { /* starting */ } await page.waitForTimeout(500) }
+  await page.goto(DEMO)
+  const call = roomsCall(page)
+  await seededRooms(page, call)
   await page.waitForTimeout(1200)
   await page.click('#bar [data-view="studio"]')
   /* a new room */

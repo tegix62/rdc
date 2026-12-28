@@ -12,17 +12,11 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, done} = checker()
 const eq = (name, actual, expected) =>
   check(name, JSON.stringify(actual) === JSON.stringify(expected), `${JSON.stringify(actual)} vs ${JSON.stringify(expected)}`)
 
@@ -93,5 +87,4 @@ eq('formatBudgetHigh below the ceiling has no plus', formatBudgetHigh(3000), '$3
 eq('formatBudgetHigh AT the ceiling gets a plus', formatBudgetHigh(6000), '$6,000+')
 eq('formatBudgetHigh never used below the actual max stays exact', formatBudgetHigh(5750), '$5,750')
 
-console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
-process.exit(failures ? 1 : 0)
+done()

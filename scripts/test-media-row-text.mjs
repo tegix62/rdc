@@ -17,6 +17,7 @@ import {chromium} from 'playwright'
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const args = process.argv.slice(2)
@@ -28,14 +29,7 @@ const IMAGE_ROWS = [
   'Three across, two of them animated',
 ]
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, done} = checker()
 
 const browser = await chromium.launch()
 const page = await browser.newPage({viewport: {width: 1512, height: 900}})
@@ -174,5 +168,4 @@ for (const {panel, fg, got} of boxed) {
 }
 
 await browser.close()
-console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
-process.exit(failures ? 1 : 0)
+done()

@@ -13,6 +13,7 @@ import {mkdirSync, readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
+import {A, DEMO} from './lib/rooms-demo.mjs'
 const pw = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
@@ -21,7 +22,7 @@ const shots = process.env.SHOTS
 if (shots) mkdirSync(shots, {recursive: true})
 let browser = null
 const tag = (s) => `${s} [${engine}]`
-const url = 'file://' + path.join(root, 'dist-demo/rooms-demo.html')
+const url = DEMO
 
 async function open(viewport, slug) {
   // A browser of its own for each part. In one WebKit kept for the whole run, the load after the long desktop part
@@ -201,7 +202,6 @@ for (const vp of [{width: 1280, height: 900}, {width: 390, height: 844}]) {
 // ---- desktop: a hand-made page among the dealt ones --------------------------------------------
 {
   const {page, errors} = await open({width: 1280, height: 900}, 'halfmoon-coffee')
-  const A = 'https://rumeaudesign.co/api/rooms-admin'
   const made = await page.evaluate(async (A) => {
     const rooms = await (await fetch(`${A}/rooms`)).json()
     const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')

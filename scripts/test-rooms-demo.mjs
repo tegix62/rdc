@@ -4,25 +4,18 @@
   Needs a browser: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-demo.mjs
   (local check, not in CI: build-check has no browser.)
 */
-import path from 'node:path'
-import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 const {chromium} = createRequire(import.meta.url)('playwright') // the installed one (NODE_PATH), as in CI's npm install --no-save
 import {checker} from './lib/fake-d1.mjs'
+import {A, DEMO, seededRooms} from './lib/rooms-demo.mjs'
 const {check, done} = checker()
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const browser = await chromium.launch()
 const page = await browser.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
-await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
-const A = 'https://rumeaudesign.co/api/rooms-admin'
+await page.goto(DEMO)
 const get = (p) => page.evaluate(async (u) => (await fetch(u)).json(), A + p)
-let rooms = []
-for (let i = 0; i < 120; i++) {
-  try { rooms = await get('/rooms'); if (rooms.some((r) => r.slug === 'gristmill-bakery')) break } catch {}
-  await page.waitForTimeout(500)
-}
+let rooms = await seededRooms(page, get)
 const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
 check('demo seeded Halfmoon Coffee', !!hm, errors.join(' | '))
 const ups = hm ? await get(`/rooms/${hm.id}/updates`) : []

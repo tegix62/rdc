@@ -20,17 +20,11 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, done} = checker()
 
 /*
   queries.ts imports the Sanity client, which reads import.meta.env, so it goes
@@ -216,5 +210,4 @@ check('displayedRef is null with neither', displayedRef({title: 'x'}) === null)
 // odd column count without this failing.
 check('filling rows at 4 also fills them at 2', PEEK_COLUMNS % 2 === 0)
 
-console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
-process.exit(failures ? 1 : 0)
+done()

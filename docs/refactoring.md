@@ -138,10 +138,16 @@ Later:
 
 Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured and no test is known to fail.
 
-- [ ] T1 47 of 183 test files are run by nothing automatic, including `test-blocks`, `test-builder-*`, `test-pages-typing`,
-  `test-pages-words` (read; three checked). Run each once before switching it on.
-- [ ] T2 No single test command: `build-check.yml` lists tests by hand. One runner (quick ones side by side, pick by
-  area) keeping the blank-picture setting that protects Sanity bandwidth (read).
+- [x] T1, T2 One test command: `npm test` (`scripts/test.mjs`) finds every `scripts/test-*.mjs`; `-- quick`, `-- rooms`,
+  `-- pages`, `-- layout`, `-- live`, or part of a name. Blank pictures on every run. `build-check.yml` now runs all the
+  quick and build tests through it, so a new one cannot be left out. Run once on 28 Dec: all 112 quick, 43 browser and 7
+  build tests pass.
+- [ ] T8 Five of the 21 live tests fail against the deployed preview site (28 Dec, tested; that site is not this
+  branch's code, so not fixed blind): `test-loupe` (its piece `magnesium-mildness` is gone, 404), `test-merch-view`
+  (3 layout checks), `test-page-deck` (/portfolio prefetches nothing), `test-trials` (live site shows an experiment),
+  `test-world-page` (2 first-screen checks on the homepage). Each needs a look: stale test or real fault.
+- [ ] T9 18 browser tests are in no workflow (read): `test-pages-typing` and 17 `test-rooms-*`. They pass; `npm test`
+  runs them. Adding them to `test-rooms-deck.yml` makes every run longer.
 - [ ] T3 Browser tests run one after another and pause for fixed times (read; time saved unmeasured). Split
   `test-rooms-deck.yml` by browser first.
 - [ ] T4 Rooms demo start-up and `check()` are copied across many tests instead of shared (read; about 400 to 600 lines).

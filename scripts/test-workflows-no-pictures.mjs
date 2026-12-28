@@ -12,6 +12,7 @@
     - every workflow that installs a browser switches the blank pictures on
       (the NODE_OPTIONS step), and does so after checkout, since the file
       does not exist before it
+    - `npm test` switches it on too, so a test run by hand is covered
     - only screenshot-pages may turn real pictures back on (REAL_IMAGES),
       and only when someone asks for it by hand
     - nothing runs on a schedule except the jobs listed in SCHEDULED, each
@@ -67,6 +68,12 @@ check('and switches them on after checkout, not before', early.length === 0, ear
 check('and never through $GITHUB_ENV, which GitHub refuses for NODE_OPTIONS (the guard would silently be off)', viaEnv.length === 0, viaEnv.join(', '))
 check('real pictures only in screenshot-pages', real.length === 0, real.join(', '))
 check('nothing new runs on a schedule', scheduled.length === 0, scheduled.length ? `${scheduled.join(', ')} - check it downloads no pictures, then add it to SCHEDULED` : '')
+
+// `npm test` (scripts/test.mjs) applies the setting itself, to every script it starts.
+const runner = readFileSync('scripts/test.mjs', 'utf8')
+check('the one test command switches them on and never lets real pictures back',
+  /NODE_OPTIONS:[^\n]*--import=[^\n]*scripts\/lib\/test-images-off\.mjs/.test(runner) && /delete env\.REAL_IMAGES/.test(runner) &&
+  /spawn\(process\.execPath, [^\n]*\benv\b/.test(runner))
 
 const shots = readFileSync(`${dir}/screenshot-pages.yml`, 'utf8')
 check('screenshot-pages only uses real pictures when asked, by hand', /REAL_IMAGES: \$\{\{ inputs\.real_images && '1' \|\| '' \}\}/.test(shots) && !/^\s+schedule:/m.test(shots))

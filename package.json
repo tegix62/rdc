@@ -7,6 +7,7 @@
     "dev": "astro dev",
     "build": "node scripts/fetch-fonts.mjs && astro build && node scripts/inline-critical-css.mjs && node scripts/contact-redirect.mjs && node scripts/proxy-images.mjs && node scripts/optical-margins.mjs && node scripts/hide-emails.mjs",
     "preview": "astro preview",
+    "test": "node scripts/test.mjs",
     "test:images": "node scripts/test-images.mjs",
     "audit:cms": "node scripts/audit-cms.mjs",
     "audit:pages": "node scripts/audit-pages.mjs",

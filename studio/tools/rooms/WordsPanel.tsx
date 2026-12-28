@@ -1,8 +1,8 @@
 /*
   THE WORDS PANEL (blocks spec §3, mockup C): everything about a room's words
   and order that is not one update. The room's running order (what each new
-  update starts from), the template's setups, the phases, the chrome words (the
-  Menu button and the rest, in one group), and the look.
+  update starts from), the template's setups, the chrome words (the Menu button
+  and the rest, in one group), and the look. Stages are in the header's menu.
 */
 import {useCallback, useEffect, useState} from 'react'
 import {Box, Flex, Select, Stack, Text} from '@sanity/ui'
@@ -16,10 +16,8 @@ import {SUGGESTIONS, suggestionsFor} from '../../../src/lib/rooms/deck/suggestio
 import {newBlock} from './blocksUi'
 import type {Env} from './Composer'
 import {RButton} from '../button'
-import {Icon} from '../icons'
 
 type Room = Record<string, any> & {id: number; status: string}
-type Phase = {id: number; name: string; status: string}
 type Setup = {id: string; name: string; blocks: BlockSpec[]; hand?: Record<string, unknown>}
 
 const BLOCK_KEYS = new Set(Object.values(WORDING).flat())
@@ -45,10 +43,9 @@ function Group({title, hint, children}: {title: string; hint?: string; children:
   )
 }
 
-export function WordsPanel({env, roomId, onChanged, noStages}: {env: Env; roomId: number; onChanged: () => void; noStages?: boolean}) {
+export function WordsPanel({env, roomId, onChanged}: {env: Env; roomId: number; onChanged: () => void}) {
   const {api, sure, ask, onFail} = env
   const [room, setRoom] = useState<Room | null>(null)
-  const [phases, setPhases] = useState<Phase[]>([])
   const [tpl, setTpl] = useState<string | null>(null)
   const [setups, setSetups] = useState<Setup[]>([])
   const [saved, setSaved] = useState<Record<string, string[]>>({})
@@ -58,10 +55,9 @@ export function WordsPanel({env, roomId, onChanged, noStages}: {env: Env; roomId
 
   const load = useCallback(async () => {
     try {
-      const [f, tpls] = await Promise.all([api<{room: Room; phases: Phase[]}>(`/rooms/${roomId}`), api<{id: number; name: string}[]>('/templates')])
+      const [f, tpls] = await Promise.all([api<{room: Room}>(`/rooms/${roomId}`), api<{id: number; name: string}[]>('/templates')])
       const name = tpls.find((t) => t.id === f.room.template_id)?.name ?? null
       setRoom(f.room)
-      setPhases(f.phases)
       setTpl(name)
       if (name) {
         const [su, sg] = await Promise.all([api<Setup[]>(`/templates/${encodeURIComponent(name)}/setups`), api<Record<string, string[]>>(`/templates/${encodeURIComponent(name)}/suggestions`)])
@@ -108,13 +104,6 @@ export function WordsPanel({env, roomId, onChanged, noStages}: {env: Env; roomId
       )} />
   )
 
-  const phaseMove = async (i: number, to: number) => {
-    const ids = phases.map((p) => p.id)
-    const [x] = ids.splice(i, 1)
-    ids.splice(to, 0, x)
-    try { setPhases(await api(`/rooms/${roomId}/phases/order`, {method: 'POST', json: {ids}})); onChanged() } catch (e) { onFail(e) }
-  }
-
   const labels: Record<string, string> = (() => { try { return JSON.parse(room.labels_json || '{}') } catch { return {} } })()
   const setLabel = (key: string, v: string) => {
     const next = {...labels}
@@ -156,32 +145,6 @@ export function WordsPanel({env, roomId, onChanged, noStages}: {env: Env; roomId
           }}>New setup</RButton></Flex>
         </Stack>
       </Group>
-
-      {!noStages && <Group title="Phases" hint="The steps of the job, in order. A phase with updates, sketches or notes in it stays; so does the current one.">
-        <Stack gap={1}>
-          {phases.map((p, i) => (
-            <Flex key={p.id} gap={2} align="center" data-phase={p.id}>
-              <Text size={1} weight={p.status === 'current' ? 'semibold' : 'regular'}>{p.name}</Text>
-              <Text size={0} muted>{p.status === 'current' ? 'current' : p.status === 'done' ? 'done' : ''}</Text>
-              <Box flex={1} />
-              <RButton small variant="quiet" aria-label={`Move ${p.name} up`} disabled={i === 0} onClick={() => phaseMove(i, i - 1)}><Icon name="up" size={18} /></RButton>
-              <RButton small variant="quiet" aria-label={`Move ${p.name} down`} disabled={i === phases.length - 1} onClick={() => phaseMove(i, i + 1)}><Icon name="down" size={18} /></RButton>
-              <RButton small variant="quiet" onClick={async () => {
-                const name = (await ask('Phase name', p.name))?.trim()
-                if (name && name !== p.name) try { await api(`/phases/${p.id}`, {method: 'PATCH', json: {name}}); await load(); onChanged() } catch (e) { onFail(e) }
-              }}>Rename</RButton>
-              <RButton small variant="quiet" takesAway onClick={async () => {
-                if (!(await sure(`Remove the phase “${p.name}”?`, 'Remove'))) return
-                try { await api(`/phases/${p.id}`, {method: 'DELETE'}); await load(); onChanged() } catch (e) { onFail(e) }
-              }}>Remove</RButton>
-            </Flex>
-          ))}
-          <Flex><RButton small onClick={async () => {
-            const name = (await ask('New phase name'))?.trim()
-            if (name) try { await api(`/rooms/${roomId}/phases`, {method: 'POST', json: {name}}); await load(); onChanged() } catch (e) { onFail(e) }
-          }}>Add phase</RButton></Flex>
-        </Stack>
-      </Group>}
 
       <Group title="Words around the pictures" hint="The Menu button and the rest of what the room says that no block owns. Leave one as it is to keep the default.">
         <RoomsTextInput fontSize={1} padding={2} placeholder="Find a word" aria-label="Find a word" value={filter} onChange={(e) => setFilter(e.currentTarget.value)} />

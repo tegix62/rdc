@@ -120,7 +120,9 @@ Later:
 - [ ] R11 The client's room and the preview are assembled by two near-copies (read). `clientRoutes.ts`. The
   differences about drafts, picks and contract links are on purpose.
 - [ ] R12 Two or more versions of: choosing the look (no Browse in "Words and look"), dragging (four), block list,
-  hand arranging, stage editor (one is dead) (read). Show Chris pictures before visible changes.
+  hand arranging, stage editor (read). Show Chris pictures before visible changes.
+  - [x] The dead stage editor in `WordsPanel.tsx` is removed (both places passed `noStages`; stages are edited from
+    the header). The rest of R12 is open.
 - [ ] R13 `Composer.tsx` does everything; split after R1 to R3 (read). Large.
 - [x] R14 Unused code removed: twelve wordings in `ui/copy.ts`, the sketch path in `upload.ts` (sketches go through
   the upload panel), the `disclaimer=""` two drop zones passed for nothing, `deck/boxes.ts` and its test.

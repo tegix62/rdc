@@ -31,7 +31,7 @@ export function PhoneSettings({env, full, reload, onChanged}: {env: Env; full: R
   return (
     <div data-phone-settings style={{display: 'flex', flexDirection: 'column', gap: 6}}>
       {row('details', COPY.manage.details, () => <Details env={env} full={full} reload={reload} onChanged={onChanged} />)}
-      {row('words', COPY.manage.words, () => <WordsPanel env={env} roomId={full.room.id} onChanged={reload} noStages />)}
+      {row('words', COPY.manage.words, () => <WordsPanel env={env} roomId={full.room.id} onChanged={reload} />)}
     </div>
   )
 }

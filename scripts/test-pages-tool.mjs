@@ -1160,6 +1160,15 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const bd = await bdoc()
   check('a post: one patch to the body, that item only', (await tx()) === tp + 1 && bd.body[1].items[0].videoPlayback === 'autoplay' && JSON.stringify(bd.body[0]) === JSON.stringify(blk('pb1', 'A few words before the clip')) && !('layoutSpec' in bd))
   void vcell
+  /* a poster takes a while to upload, and words may be typed meanwhile: they stay */
+  if (!(await page.locator('[data-video-poster]').count())) { await page.locator('[data-cell]').nth(cells - 1).click({position: {x: 20, y: 20}}); await settle(100) }
+  await page.locator('[data-video-poster]').click(); await page.evaluate(() => { window.__slow = true })
+  await page.setInputFiles('[data-file]', {name: 'late.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('xx')}); await settle(100)
+  const w = await box(page.locator('p[data-key="pb1"]')); await page.mouse.click(w.x + 20, w.y + 8); await settle(100)
+  await page.keyboard.press(END); await page.keyboard.type(' and more'); await page.evaluate(() => document.activeElement?.blur?.()); await settle(200)
+  await page.evaluate(() => { window.__slow = false }); await settle(300)
+  const late = await bdoc(), said = late.body[0].children.map((c) => c.text).join('')
+  check('a post: words typed while a poster uploads are not undone by it', said === 'A few words before the clip and more' && late.body[1].items[0].videoPoster?.asset?._ref === 'image-new123-800x1000-jpg', JSON.stringify([said, late.body[1].items[0].videoPoster]))
 }
 /*
   A new page, what stops Publish, and the pages that do not draw blocks: at 1440x900 with a pointer and at 390x844 with

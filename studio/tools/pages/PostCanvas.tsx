@@ -615,10 +615,13 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const next = setItemField(list, rowKey, pickedVideo._key, field, value)
     if (next !== list) write({body: next}, {body: list})
   }
-  const changePoster = (assetId: string, rowKey: string) => {
-    if (!pickedVideo) return
-    const next = setItemField(list, rowKey, pickedVideo._key, 'videoPoster', {_type: 'image', asset: {_type: 'reference', _ref: assetId}})
-    if (next !== list) write({body: next}, {body: list})
+  const changePoster = (assetId: string, rowKey: string, itemKey: string) => {
+    /* on the post as it is when the picture is there, as changeImage does */
+    write((d: any) => {
+      const all: any[] = Array.isArray(d.body) ? d.body : []
+      const next = setItemField(all, rowKey, itemKey, 'videoPoster', {_type: 'image', asset: {_type: 'reference', _ref: assetId}})
+      return next === all ? null : {body: next}
+    })
   }
   const pickedCell = selected !== null ? model?.cells.find((c) => c.index === selected) : undefined
   const pickedFirst = pickedCell?.piece.items[0]
@@ -627,7 +630,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   /* a video in a row: its settings go in the bar */
   const pickedVideo = pickedFirst?._type === 'mediaRowSection' ? (pickedFirst.items ?? []).find((i: any) => i?._type === 'mediaVideo') : undefined
   const pickedFields = picked.length === 1 && (hasFields(pickedFirst?._type) || !!pickedVideo)
-  const askPicture = (poster = false) => { const at = poster ? {key: pickedFirst?._key} : pickedPicture; if (typeof at?.key === 'string') setAsked({...(at as {key: string; item?: string}), poster}) }
+  const askPicture = (poster = false) => { const at = poster ? {key: pickedFirst?._key, item: pickedVideo?._key} : pickedPicture; if (typeof at?.key === 'string') setAsked({...(at as {key: string; item?: string}), poster}) }
   /* an empty picture shows the pictures at once */
   const askEmpty = (c: Cell) => { const at = pictureIn(c.piece.items[0]); if (at && !at.asset) setAsked(at) }
 
@@ -897,7 +900,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
         </div>
       </div>
       {phone && actions && slot && createPortal(actions, slot)}
-      {asked && <Pictures now={assetOf(asked.poster ? pickedVideo?.videoPoster?.asset : asked.key === 'header' ? doc.mainImage?.asset : asked.item ? list.find((b) => b?._key === asked.key)?.items?.find((i: any) => i._key === asked.item)?.image?.asset : pictureIn(list.find((b) => b?._key === asked.key))?.asset)} phone={!!phone} onClose={closePictures} onPick={(id) => (asked.poster ? changePoster(id, asked.key) : changeImage(id, asked.key, asked.item))} />}
+      {asked && <Pictures now={assetOf(asked.poster ? pickedVideo?.videoPoster?.asset : asked.key === 'header' ? doc.mainImage?.asset : asked.item ? list.find((b) => b?._key === asked.key)?.items?.find((i: any) => i._key === asked.item)?.image?.asset : pictureIn(list.find((b) => b?._key === asked.key))?.asset)} phone={!!phone} onClose={closePictures} onPick={(id) => (asked.poster ? changePoster(id, asked.key, asked.item!) : changeImage(id, asked.key, asked.item))} />}
       {(hasContent || !!spec) && (phone === 'wide' ? thumbs : !phone && strip ? createPortal(thumbs, strip) : null)}
     </div>
     </EditContext.Provider>

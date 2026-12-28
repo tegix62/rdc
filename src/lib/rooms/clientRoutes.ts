@@ -35,7 +35,7 @@ export function visibleItems(items: S.Item[], phases: S.Phase[], status: S.RoomS
   const started = new Set(phases.filter((p) => p.status === 'current' || p.status === 'done').map((p) => p.id));
   return items.filter((i) => {
     // A mood-board image belongs to no update: it shows only once a sent update picks it (spec 2026-12-09).
-    if (i.kind === 'image' && i.update_id == null) return boardItems.has(i.number);
+    if (i.kind === 'image' && i.update_id == null) return status !== 'closed' && boardItems.has(i.number);
     if (status === 'closed' && i.kind === 'loom') return false;
     // An update's own items follow its Send, whatever stage they were dropped under: a later update may sit at an
     // earlier stage, and a draft's stage may be lowered after its sketches went in (final review, 2026-12-09).

@@ -89,6 +89,12 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       return {};
     }
   };
+  /* For a change that can clear something: the field has to have arrived, so an empty or cut off save clears nothing. */
+  const sent = async (key: string): Promise<any> => {
+    const b: any = await body();
+    if (!b || !(key in b)) throw new Error('That save did not arrive whole. Try it again.');
+    return b[key];
+  };
   const roomOr404 = async (rid: number) => (Number.isNaN(rid) ? null : S.getRoom(db, rid));
 
   try {
@@ -142,7 +148,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       }
       if (sub === 'paid' && m === 'POST') {
         try {
-          await S.setPaid(db, room, !!(await body()).paid, now);
+          await S.setPaid(db, room, !!(await sent('paid')), now);
           return json(200, {ok: true});
         } catch (e) {
           return json(400, {error: e instanceof Error ? e.message : 'Could not change that.'});
@@ -232,7 +238,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
           return json(200, {result: r, left: stats.left ?? 0, board: await listBoard(db, room.id)});
         }
         if (p[3] === 'anchors') {
-          await setAnchors(db, room.id, (await body()).blockIds || []);
+          await setAnchors(db, room.id, (await sent('blockIds')) || []);
           return json(200, await listBoard(db, room.id));
         }
       }
@@ -277,12 +283,12 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       return json(200, {link: `${SITE}/for/${rm!.slug}?k=${r.token}`, stable: !!deps.env.ROOMS_LINK_SECRET});
     }
     if (p[0] === 'people' && p.length === 2 && m === 'PATCH') {
-      await S.setContractUrl(db, id(p[1]), (await body()).contractUrl ?? null);
+      await S.setContractUrl(db, id(p[1]), (await sent('contractUrl')) ?? null);
       return json(200, {ok: true});
     }
     if (p[0] === 'people' && p[2] === 'signed' && m === 'POST') {
       try {
-        await S.setContractSigned(db, id(p[1]), !!(await body()).signed, now);
+        await S.setContractSigned(db, id(p[1]), !!(await sent('signed')), now);
         return json(200, {ok: true});
       } catch (e) {
         return json(400, {error: e instanceof Error ? e.message : 'Could not change that.'});
@@ -360,11 +366,11 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       return json(200, {ok: true});
     }
     if (p[0] === 'notes' && p[2] === 'answer' && m === 'POST') {
-      await S.recordAnswer(db, id(p[1]), (await body()).answer ?? null, now);
+      await S.recordAnswer(db, id(p[1]), (await sent('answer')) ?? null, now);
       return json(200, {ok: true});
     }
     if (p[0] === 'items' && p[2] === 'update' && m === 'POST') {
-      await S.setItemUpdate(db, id(p[1]), (await body()).updateId ?? null);
+      await S.setItemUpdate(db, id(p[1]), (await sent('updateId')) ?? null);
       return json(200, {ok: true});
     }
     if (p[0] === 'notes' && p.length === 2 && m === 'DELETE') {
@@ -398,7 +404,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
     if (p[0] === 'templates' && p.length === 3) {
       const name = decodeURIComponent(p[1]);
       if (p[2] === 'order' && m === 'PUT') {
-        await S.putTemplateOrder(db, name, String((await body()).order_json ?? ''));
+        await S.putTemplateOrder(db, name, String((await sent('order_json')) ?? ''));
         return json(200, {ok: true});
       }
       if (p[2] === 'setups') {
@@ -442,7 +448,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
     if (p[0] === 'settings' && p.length === 2) {
       if (m === 'GET') return json(200, {key: p[1], value: await S.getSetting(db, p[1])});
       if (m === 'PUT') {
-        await S.putSetting(db, p[1], String((await body()).value ?? ''));
+        await S.putSetting(db, p[1], String((await sent('value')) ?? ''));
         return json(200, {ok: true});
       }
     }

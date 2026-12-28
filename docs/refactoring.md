@@ -51,7 +51,7 @@ Not in that run:
 - [ ] P8 On a light panel Pages draws headings black; the site draws them navy (read).
 - [ ] P9 In phone view, headings inside body text use a 24px line, not the site's 19px (read).
 - [ ] P10 On a post with a saved layout, a picture caption could run past its box (suspected).
-- [ ] P11 Captions are gray to match the site; `docs/ui-rules.md` says never gray text. Chris to decide.
+- [x] P11 Captions stay gray, as the site draws them (Chris, 28 Dec); noted in `docs/ui-rules.md`.
 - [ ] Merge the picking, dragging, tapping and adding of `PageCanvas.tsx` and `PostCanvas.tsx` (large).
 - [ ] A picture file dropped on a post seems not to work, as it does on pages (suspected; a missing feature).
 - [ ] Review the files skipped: Page settings, the page list, Shuffle and dealing (`src/lib/builder/`), the small
@@ -94,8 +94,7 @@ Later:
 - [ ] R14 Unused code: seven wordings in `ui/copy.ts`, old sketch handling in `upload.ts`, `deck/boxes.ts` (used
   only by its test); video, quote, files and "next" sized twice in `compose.ts` (read).
 - [ ] R15 Removing a stage a client once opened fails (tested). `store.ts`.
-- [ ] R16 After Close room, sent updates list Are.na mood board pictures that no longer load (tested). Chris to
-  decide: show them or leave them out.
+- [x] R16 (c006bdf) A closed room shows no mood board (Chris, 28 Dec).
 
 ## Not reviewed
 

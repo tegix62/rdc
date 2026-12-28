@@ -37,7 +37,7 @@ site gets a better version of a thing while the others keep the old one.
   an error, what is overdue, and taking something away. Light navy (#8fa5e6) is only for what does nothing now, and guide lines.
 - **Chosen:** bold, with a navy line under it. Never a box, never color alone. A filled button is never a choice.
 - **Filled navy:** the one main thing on a screen, once.
-- **Never:** gray text, transparency, shadows, round corners, middle dots or "..." in copy.
+- **Never:** gray text (picture captions are the one exception: they are drawn as the site draws them, Chris, 28 Dec), transparency, shadows, round corners, middle dots or "..." in copy.
 - **Icons:** thin lines, 24px square, square ends.
 - **Words:** short, plain, Chris's own. American spelling. Never "lattice" or "Rail".
 - **iPhone:** no Sanity UI text fields or checkboxes on a narrow screen. Typing is 16px, or the phone zooms in.

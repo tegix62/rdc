@@ -43,8 +43,8 @@ Reviewed 2026-12-28, not every file. All seven were handed to a fix run the same
 - [x] P5 (15c545b) A post's video poster upload can wipe words typed meanwhile (`PostCanvas.tsx` `changePoster`).
 - [x] P3 (6b215c5) Text block heading drawn bigger than on the site. Chris: shrink Pages to match the site.
 - [x] P6 (cae4535) One shared piece for drawing typed words (pages, posts, case study top).
-- [ ] P4 Show captions and row headings; an Edit button on a picked picture.
-- [ ] P7 Remove the old single-paragraph typing left in `src/lib/builder/edit.ts`.
+- [x] P4 (e7dc4c7) Show captions and row headings; an Edit button on a picked picture.
+- [x] P7 (cf1a251) Remove the old single-paragraph typing left in `src/lib/builder/edit.ts`.
 
 Not in that run:
 

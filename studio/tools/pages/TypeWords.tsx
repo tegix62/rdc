@@ -49,14 +49,6 @@ export function readTyped(root: HTMLElement): Typed[] {
 let made = 0
 const newKey = () => `w${Date.now().toString(36)}${(made++).toString(36)}`
 
-/** A paragraph's words as they look, when it is not being typed in. */
-export const drawnRuns = (runs: Run[]): ReactNode => runs.map((r, i) => {
-  if (!r.marks.length) return r.text
-  const has = (m: string) => r.marks.includes(m), link = r.marks.some((m) => !['strong', 'em', 'underline', 'strike-through', 'code'].includes(m))
-  const lines = [(link || has('underline')) && 'underline', has('strike-through') && 'line-through'].filter(Boolean).join(' ')
-  return <span key={i} style={{fontWeight: has('strong') ? 700 : undefined, fontStyle: has('em') ? 'italic' : undefined, textDecoration: lines || undefined, fontFamily: has('code') ? 'monospace' : undefined}}>{r.text}</span>
-})
-
 const lineOf = (n: Node | null | undefined) => (n?.nodeType === 1 ? (n as HTMLElement) : n?.parentElement)?.closest<HTMLElement>('[data-typing] [data-para]') ?? null
 /** The paragraph with the cursor in it: what the keyboard must not cover (a whole text can be taller than the screen). `doc`: the document typed in (a room's preview is its own). */
 export const caretLine = (doc: Document = document) => lineOf(doc.getSelection()?.anchorNode)

@@ -28,7 +28,8 @@ import {RoomsTextInput} from '../../studio/tools/rooms/RoomsTextInput'
 import {RoomsTextArea} from '../../studio/tools/rooms/RoomsTextArea'
 import {RoomsCheckbox} from '../../studio/tools/rooms/RoomsCheckbox'
 import {PageSettings} from '../../studio/tools/pages/PageSettings'
-import {TypeWords, WordTools, drawnRuns} from '../../studio/tools/pages/TypeWords'
+import {TypeWords, WordTools} from '../../studio/tools/pages/TypeWords'
+import {drawnRuns} from '../../studio/tools/pages/DrawnWords'
 
 const nothing = () => {}
 const theme = buildTheme()

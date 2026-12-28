@@ -12,7 +12,7 @@ import {useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useStat
 import {createPortal} from 'react-dom'
 import type {CSSProperties, ReactNode} from 'react'
 import {roomAt} from '../../../src/lib/measure'
-import {headHeight, headType, HEAD_GAP, pageRows, PARA_GAP, PARA_GAP_PHONE, ROW_GAP, ROW_TEXT_TOP, TEXT_MAX, TOP} from '../../../src/lib/builder/rows'
+import {headHeight, headType, HEAD_GAP, pageRows, plainText, PARA_GAP, PARA_GAP_PHONE, ROW_GAP, ROW_TEXT_TOP, TEXT_MAX, TOP} from '../../../src/lib/builder/rows'
 import {pageRowsPhone, PHONE_GAP, PHONE_MARGIN, PHONE_TOP} from '../../../src/lib/builder/phoneRows'
 import {placeRows} from '../../../src/lib/builder/place'
 import {SQUARE, lineAt, lineShifts, squareAt} from '../../../src/lib/layout/tops'
@@ -23,10 +23,10 @@ import {LATTICES} from '../../../src/lib/layout/lattices'
 import type {Layout} from '../../../src/lib/layout/types'
 import {boxOf} from '../../../src/lib/builder/shuffle'
 import {FEEL_CSS, give, lean, onLine, ruled, step, useArea} from './feel'
-import {TypeWords, WordTools, caretLine, drawnRuns} from './TypeWords'
-import {canType, runsOf, styleAttrs} from '../../../src/lib/builder/words'
+import {TypeWords, WordTools, caretLine} from './TypeWords'
+import {DrawnWords} from './DrawnWords'
+import {canType} from '../../../src/lib/builder/words'
 import type {Hold, Spot} from './feel'
-import type {Run} from '../../../src/lib/builder/words'
 import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
 import {Chooser} from './Chooser'
 import {useKeepTyping} from './useKeepTyping'
@@ -93,19 +93,6 @@ const headStyle = (sec: any): CSSProperties => {
   const {px, lh} = headType(sec)
   return {font: `700 ${px}px/${lh}px "Inter Tight", sans-serif`, minHeight: lh, marginBottom: HEAD_GAP, textWrap: 'balance'}
 }
-
-type Para = {key: string; text: string; plain: boolean; runs?: Run[]; attrs?: ReturnType<typeof styleAttrs>}
-const paragraphs = (body: any): Para[] =>
-  (Array.isArray(body) ? body : []).map((b: any, i: number) => {
-    const kids: any[] = Array.isArray(b?.children) ? b.children : []
-    return {
-      key: String(b?._key ?? i),
-      text: kids.map((c) => c?.text ?? '').join(''),
-      plain: canType(body),
-      runs: runsOf(b),
-      attrs: styleAttrs(b),
-    }
-  })
 
 export interface CanvasApi {
   /** Places it, and gives back the new section. */
@@ -578,27 +565,29 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     const item = itemOf(sec, it.key)
     if (it.kind === 'text') {
       const body = r.kind === 'text' ? sec.body : item?.body
-      const paras = paragraphs(body)
+      const words = Array.isArray(body) ? body : []
       const typesBody = typingIn(r, it) && editing!.para !== HEADING
       const inRow = r.kind === 'pictures'
       /* white on white: an empty text shows where it is while it is not being typed */
-      const noWords = live && !typingIn(r, it) && !(r.kind === 'text' && sec.heading) && !paras.some((p) => p.text.trim())
+      const noWords = live && !typingIn(r, it) && !(r.kind === 'text' && sec.heading) && !plainText(words).trim()
       return (
         <div data-no-words={noWords || undefined} style={{width: '100%', ...(noWords ? {outline: `2px dashed ${onTint(r)?.mark ?? FAINT}`, outlineOffset: -2} : {}), ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : tint?.page ?? '#fff', color: r.panel === 'dark' ? '#fff' : onTint(r)?.words ?? INK, font: '400 16px/24px "Gothic A1", sans-serif', boxSizing: 'border-box', paddingTop: inRow && !phoneView ? ROW_TEXT_TOP : undefined, paddingRight: inRow && !phoneView ? Math.max(0, it.w - TEXT_MAX) : undefined}}>
           <div data-words-lines style={{['--head' as any]: r.panel === 'dark' ? '#fff' : r.panel === 'light' ? undefined : onTint(r)?.words ?? NAVY}}>
-          {[...(r.kind === 'text' && sec.heading ? [{key: HEADING, text: String(sec.heading), plain: true} as Para] : []), ...(typesBody ? [] : paras)].map((p, i, all) => {
-            const on = editing && editing.rowKey === r.key && editing.itemKey === it.key && editing.para === p.key
+          {r.kind === 'text' && sec.heading && (() => {
+            const on = typingIn(r, it) && editing!.para === HEADING, text = String(sec.heading)
             return (
-              <p key={p.key} data-para={p.key} data-plain={p.plain} {...p.attrs} contentEditable={on || undefined} suppressContentEditableWarning
+              <p data-para={HEADING} data-plain contentEditable={on || undefined} suppressContentEditableWarning
                 onPointerDown={on ? (e) => e.stopPropagation() : undefined}
                 ref={on ? (el) => { if (!el) return; if (document.activeElement !== el) { el.focus(); caretToTap(el) }
-                  const save = (text: string) => api?.onType(r.key, r.kind === 'text' ? null : it.key, p.key, text)
-                  headingOn.current = {end: () => { headingOn.current = null; const text = el.textContent ?? ''; if (text !== p.text) save(text) }} } : undefined}
+                  const save = (next: string) => api?.onType(r.key, null, HEADING, next)
+                  headingOn.current = {end: () => { headingOn.current = null; const next = el.textContent ?? ''; if (next !== text) save(next) }} } : undefined}
                 onBlur={on ? () => { setEditing(null); headingOn.current?.end() } : undefined}
                 onKeyDown={on ? (e) => { if (e.key === 'Escape') (e.currentTarget as HTMLElement).blur() } : undefined}
-                style={{margin: 0, marginTop: i > 0 && all[i - 1].key !== HEADING ? (phoneView ? PARA_GAP_PHONE : PARA_GAP) : 0, minHeight: 24, ...(p.key === HEADING ? {...headStyle(marked([sec])[0]), color: onTint(r)?.words ?? NAVY} : {}), outline: 'none', cursor: on ? 'text' : undefined, whiteSpace: 'pre-wrap'}}>{on ? p.text : p.runs ? drawnRuns(p.runs) : p.text}</p>
+                style={{margin: 0, ...headStyle(marked([sec])[0]), color: onTint(r)?.words ?? NAVY, outline: 'none', cursor: on ? 'text' : undefined, whiteSpace: 'pre-wrap'}}>{text}</p>
             )
-          })}
+          })()}
+          {!typesBody && <DrawnWords body={words} attrs={{'data-plain': String(canType(body))}}
+            look={(_b, i) => ({margin: 0, marginTop: i > 0 ? (phoneView ? PARA_GAP_PHONE : PARA_GAP) : 0, minHeight: 24, outline: 'none', whiteSpace: 'pre-wrap'})} />}
           {typesBody && <TypeWords key={`${r.key}:${it.key}`} body={body} at={editing!.para} gap={phoneView ? PARA_GAP_PHONE : PARA_GAP} onType={(next) => setTypedBody({rowKey: r.key, itemKey: r.kind === 'text' ? null : it.key, body: next})} onStop={() => { setTypedBody(null); setEditing(null) }} onDone={(next) => api!.onWords(r.key, r.kind === 'text' ? null : it.key, next)} />}
           </div>
         </div>

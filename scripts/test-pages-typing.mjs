@@ -21,6 +21,7 @@ const docs = () => ({
   pg2: {_id: 'pg2', _type: 'page', title: 'Beside', slug: {current: 'beside'}, sections: [{_type: 'mediaRowSection', _key: 'mr', items: [{_type: 'mediaTextItem', _key: 'mt', body: [blk('a', 'First'), blk('b', 'Old small', {style: 'h4'}), blk('c', 'Under')]}]}]},
   ph1: {_id: 'ph1', _type: 'page', title: 'Studio', slug: {current: 'studio'}, sections: [{_type: 'textSection', _key: 'hx', heading: 'Second heading', body: [blk('a', 'Words under it')]}]},
   ph2: {_id: 'ph2', _type: 'page', title: 'Privacy', slug: {current: 'privacy-policy'}, sections: [{_type: 'textSection', _key: 'hy', heading: 'Main heading', body: [blk('a', 'Words under it')]}]},
+  cs2: {_id: 'cs2', _type: 'caseStudy', pageType: 'Case Study', title: 'Forevs', slug: {current: 'forevs'}, sections: [], summary: [blk('a', 'A heading', {style: 'h2'}), blk('b', 'Words')]},
   cs1: {_id: 'cs1', _type: 'caseStudy', pageType: 'Case Study', title: 'Chateau', slug: {current: 'chateau'}, sections: [], summary: [blk('a', 'Summary words')], creditsText: [blk('a', 'Credit words')]},
 })
 
@@ -195,6 +196,14 @@ for (const size of SIZES) for (const [id, font, under] of [['ph1', '16px/19.2px'
   const t = await open(size, id), {p, name} = t
   const got = await p.evaluate(() => { const [h, w] = document.querySelectorAll('[data-words-lines] p[data-para]'), s = getComputedStyle(h), lines = h.parentElement; return {font: `${s.fontSize}/${s.lineHeight}`, under: w.offsetTop - h.offsetTop, fits: lines.offsetHeight <= lines.parentElement.clientHeight} })
   check(`${name}: the heading is ${font}, its words ${under}px under its top, all in the box`, got.font === font && Math.abs(got.under - under) <= 1 && got.fits, JSON.stringify(got))
+  await t.ctx.close()
+}
+
+/* a heading in a case study's summary is drawn on the site's own line (h2, line height 1.2) */
+for (const size of SIZES) {
+  const t = await open(size, 'cs2'), {p, name} = t
+  const got = await p.evaluate(() => [...document.querySelectorAll('[data-top-part="summary"] p[data-para]')].map((e) => `${getComputedStyle(e).fontWeight}/${e.offsetHeight}`).join(' '))
+  check(`${name}: the summary's heading is bold on a 19px line`, got === '700/19 400/24', got)
   await t.ctx.close()
 }
 

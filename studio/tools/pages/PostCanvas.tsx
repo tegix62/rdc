@@ -58,8 +58,9 @@ import {FEEL_CSS, give, lean, step, useSlide, useArea} from './feel'
 import type {Hold, Spot} from './feel'
 import {makeRoom, moveLoose} from '../../../src/lib/builder/loose'
 import {keyOf, drawnAt, tied, topsOf} from '../../../src/lib/builder/postMove'
-import {TypeWords, WordTools, caretLine, drawnRuns} from './TypeWords'
-import {canType, isHead, putWords, runsOf, styleAttrs} from '../../../src/lib/builder/words'
+import {TypeWords, WordTools, caretLine} from './TypeWords'
+import {DrawnWords} from './DrawnWords'
+import {canType, isHead, putWords} from '../../../src/lib/builder/words'
 import {LATTICE_OF, columnLines} from './gridLines'
 import {insertInPost, layoutForOrder, moveInPost, removeFromPost} from '../../../src/lib/layout/postOrder'
 import {COLOR, NAVY} from '../look'
@@ -153,17 +154,10 @@ function Words({items}: {items: any[]}) {
   }
   return (
     <div data-prose style={PROSE}>
-      {items.map((b, i) => {
-        const last = i === items.length - 1
-        const style: CSSProperties = isHead(b)
-          ? {...HEAD_LINE, margin: `${i > 0 ? 'calc(6 * var(--b))' : '0'} 0 0`, position: 'relative', top: 'calc(var(--bb) - var(--base-head, calc(1.5 * var(--b) + 0.36em)))', textWrap: 'balance'} as CSSProperties
-          : {margin: last || (b.listItem && items[i + 1]?.listItem === b.listItem) ? 0 : '0 0 calc(4 * var(--b))', hyphens: 'auto', textWrap: 'pretty'} as CSSProperties // as the page's .prose p
-        return (
-          <p key={b._key ?? i} data-key={b._key} {...styleAttrs(b)} style={style}>
-            {hasWords(b) ? drawnRuns(runsOf(b)) : edit && i === 0 && !items.some(hasWords) ? <span style={{borderBottom: `1px solid ${INK}`}}>Type here</span> : ''}
-          </p>
-        )
-      })}
+      <DrawnWords body={items} keyed="key" look={(b, i) => (isHead(b)
+        ? {...HEAD_LINE, margin: `${i > 0 ? 'calc(6 * var(--b))' : '0'} 0 0`, position: 'relative', top: 'calc(var(--bb) - var(--base-head, calc(1.5 * var(--b) + 0.36em)))', textWrap: 'balance'} as CSSProperties
+        : {margin: i === items.length - 1 || (b.listItem && items[i + 1]?.listItem === b.listItem) ? 0 : '0 0 calc(4 * var(--b))', hyphens: 'auto', textWrap: 'pretty'} as CSSProperties /* as the page's .prose p */)}
+        empty={(_b, i) => (edit && i === 0 && !items.some(hasWords) ? <span style={{borderBottom: `1px solid ${INK}`}}>Type here</span> : '')} />
     </div>
   )
 }

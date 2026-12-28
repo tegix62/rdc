@@ -57,6 +57,7 @@ site gets a better version of a thing while the others keep the old one.
 | Title and the address that follows it | `useTitleAddress` in `studio/tools/pages/PageSettings.tsx` |
 | Things put in order by dragging, down or side by side | `studio/tools/useDrag.ts` |
 | Words of the site typed where they stand, outside a page (the Site tab) | `studio/tools/site/Words.tsx` (over `pages/TypeWords.tsx`) |
+| Words drawn on the page when not typed in (headings, lists, quotes, links) | `DrawnWords`, `wordsCss` in `studio/tools/pages/DrawnWords.tsx` |
 | Typing on the page; Bold, Italic, headings, lists, Quote, Link, and what a paste keeps | `TypeWords`, `WordTools` in `studio/tools/pages/TypeWords.tsx` |
 | A picked piece's buttons: on it, or at the bottom of a phone | `OnPiece`, `PhoneTools` in `studio/tools/pages/PhoneChrome.tsx` |
 | What a plus can add, as drawings with names | `studio/tools/AddGrid.tsx` (Pages' plus, Rooms' Add a block) |

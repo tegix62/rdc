@@ -1177,7 +1177,7 @@ export function scoreWorld(pieces: WorldPiece[], out: WorldResult, firstRows: nu
   inputs always give the same page (the seeds are fixed), so the build can
   do it once and ship the answer (LandsView, the precomputed layouts).
 */
-export function searchWorld(pieces: WorldPiece[], o: WorldOptions, s: {tries: number; firstRows: number; weights?: ScoreWeights; sticky?: number}): {out: WorldResult; seed: number; score: WorldScore} {
+export function searchWorld(pieces: WorldPiece[], o: WorldOptions, s: {tries: number; firstRows: number; weights?: ScoreWeights}): {out: WorldResult; seed: number; score: WorldScore} {
   const tried: {out: WorldResult; seed: number; score: WorldScore}[] = [];
   let baseArea = 0;
   for (let k = 0; k < Math.max(1, s.tries); k++) {
@@ -1187,14 +1187,9 @@ export function searchWorld(pieces: WorldPiece[], o: WorldOptions, s: {tries: nu
     if (k === 0) baseArea = out.placed.reduce((n, q) => n + q.cw * q.ch, 0) / Math.max(1, out.placed.length);
     tried.push({out, seed, score: scoreWorld(pieces, out, s.firstRows, s.weights, baseArea)});
   }
-  /*
-    STICKY: the earliest try that scores within a whisker of the best, not
-    the best itself - so a new piece, which nudges every score a little,
-    does not flip the page to a different layout over a hair's difference.
-  */
+  // The earliest of the best-scoring tries.
   const top = Math.min(...tried.map((t) => t.score.total));
-  const tol = s.sticky ?? 0;
-  return tried.find((t) => t.score.total <= top + tol * (Math.abs(top) + 0.05))!;
+  return tried.find((t) => t.score.total <= top)!;
 }
 
 // ---------------------------------------------------------------- the modes

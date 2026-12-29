@@ -198,7 +198,9 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
 - [ ] F4 `?mode=heights` and `?mode=biomes`, reachable only by typing the address. About 180 lines (read).
   **needs Chris:** still wanted?
 - [ ] F5 The opened-set-with-card path never runs from the page. About 35 lines; tests exercise it (read).
-- [ ] F6 Small unused options: `sticky` in `searchWorld`, `tune.varyWidth`, the `pf-pane` event (checked by search).
+- [x] F6 `sticky` in `searchWorld`, the unheard `pf-pane` event and stale comments removed; world output and built
+  layouts identical. `tune.varyWidth` stays: the finding was wrong, the page's phone layout passes it and it changes
+  the result.
 - [ ] F7 Written twice: the Lands grid sums (`landsGrid`), the video player (`LandsView.astro`, `gridVideo.ts`),
   `putBack()` done by hand, `touches`/`touching` in `world.ts`, "what kind is this tile". About 60 lines (read).
 - [ ] F8 Bug: arrow keys are taken on every portfolio view, so they cannot scroll All or Projects, and Alt+Left is

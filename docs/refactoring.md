@@ -105,7 +105,8 @@ First:
 
 - [x] R1 Sketch upload stops when its panel leaves the screen: another tab, block or update (tested).
   Fixed: the upload runs in `uploadJob.ts`, one per place; the panel only shows it (`test-rooms-upload-leave.mjs`).
-- [ ] R2 Mood board picks vanish on a slow connection (tested). `MoodBoardPicker.tsx`, `Composer.tsx`. Small.
+- [x] R2 Mood board picks vanish on a slow connection (tested). Fixed: picks show at once, each change is made to the
+  picks as they are by then, and saves go one after another (`test-rooms-board-picks.mjs`).
 - [ ] R3 Typed words lost: turning the phone while typing, "What they said" (tested); a failed draft save then a
   reload (read). `Composer.tsx`, `BlockWording.tsx`, `Drawer.tsx`. Small to medium.
 - [x] R4 (27e6a8d) "Paid" carries over when the shared pay link changes (checked). `store.ts` `getPaid`, `setPaid`. Small.

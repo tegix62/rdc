@@ -145,7 +145,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   const [dirty, setDirty] = useState(false)
   const [sel, setSel] = useState(0)
   // Undo and Redo: every change to this update, while it is open. What they cannot bring back asks first
-  const {steps, remember, undo, redo, canUndo, canRedo} = useSteps(() => (upd && dRef.current ? {...upd, ...dRef.current} : null), (step) => {
+  const {steps, remember, undo, redo, canUndo, canRedo} = useSteps(() => (upd && dRef.current ? {...upd, ...dRef.current, board_json: JSON.stringify(picksNow())} : null), (step) => {
     if (!upd) return
     if (Object.keys(step).some((k) => !(k in dRef.current!))) return void patchRow(step, false)
     void commit(step, false)
@@ -201,7 +201,8 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
     const mine = saving.current.then(async () => {
       const left = unsaved.get(updateId)
       if (!left) return
-      setUpd(await api<UpdateRow>(`/updates/${updateId}`, {method: 'PATCH', json: toRow(left)}))
+      const row = await api<UpdateRow>(`/updates/${updateId}`, {method: 'PATCH', json: toRow(left)})
+      setUpd((was) => (was ? {...row, board_json: was.board_json} : row)) // words never change the board; an older answer must not undo a pick
       const rest = Object.entries(unsaved.get(updateId) ?? {}).filter(([k, v]) => v !== left[k as keyof Fields])
       if (rest.length) unsaved.set(updateId, Object.fromEntries(rest))
       else unsaved.delete(updateId)
@@ -272,22 +273,67 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
     } catch (e) { onFail(e) } finally { setBusy('') }
   }, [onFail, remember, save, steps, upd])
 
-  const reload = useCallback(async () => {
-    await Promise.all([loadFull(), loadView(), api<UpdateRow[]>(`${roomUrl}/updates`).then((l) => setUpd(l.find((x) => x.id === updateId) ?? null))])
-  }, [api, loadFull, loadView, roomUrl, updateId])
+  /** Reads the room again. Where reads overlap, only the newest one is shown, and each waits for it. */
+  const reads = useRef<{n: number; last: Promise<void>}>({n: 0, last: Promise.resolve()})
+  const reload = useCallback((): Promise<void> => {
+    const n = ++reads.current.n
+    const mine: Promise<void> = Promise.all([api<Full>(roomUrl), api<View>(`${roomUrl}/preview?update=${updateId}`), api<UpdateRow[]>(`${roomUrl}/updates`)]).then(([f, v, l]) => {
+      if (n !== reads.current.n) return reads.current.last
+      setFull(f); setView(v); setUpd(l.find((x) => x.id === updateId) ?? null)
+    })
+    reads.current.last = mine
+    return mine
+  }, [api, roomUrl, updateId])
 
   /** A change to something outside the update's own fields (which sketches, which questions): it applies at once. */
+  const liveChange = useCallback(async (status = 'published') => status !== 'published' || sure('This update is already in the client’s room. This change shows to them at once. Go ahead?', 'Change it now'), [sure])
   const direct = useCallback(async (fn: () => Promise<unknown>) => {
-    if (upd?.status === 'published' && !(await sure('This update is already in the client’s room. This change shows to them at once. Go ahead?', 'Change it now'))) return
+    if (!(await liveChange(upd?.status))) return
     setBusy('Saving')
     try {
       await fn()
       await reload()
     } catch (e) { onFail(e) } finally { setBusy('') }
-  }, [onFail, reload, sure, upd])
+  }, [liveChange, onFail, reload, upd])
+
+  /*
+    Mood board picks. What is picked is shown at once and each change is made to the picks as they are by then, never to
+    what was on the screen when it began: saves go one after another, so quick taps and an upload finishing all count.
+  */
+  const board = useRef<{wanted: Pick[] | null; waiting: number; saving: Promise<unknown>; row: UpdateRow | null; gone: boolean}>({wanted: null, waiting: 0, saving: Promise.resolve(), row: null, gone: false})
+  board.current.row = upd
+  const [wanted, setWanted] = useState<Pick[] | null>(null)
+  useEffect(() => { board.current.gone = false; return () => { board.current.gone = true } }, [])
+  const savedPicks = (row: UpdateRow | null | undefined): Pick[] => { try { return JSON.parse(row?.board_json || '[]') } catch { return [] } } // unreadable: nothing picked
+  const picksNow = () => board.current.wanted ?? savedPicks(board.current.row)
+  const saveBoard = async (next: Pick[]) => {
+    const b = board.current
+    b.wanted = next; b.waiting++
+    setWanted(next)
+    setBusy('Saving')
+    const mine = b.saving.then(() => api(`/updates/${updateId}`, {method: 'PATCH', json: {board_json: JSON.stringify(next)}}))
+    b.saving = mine.catch(() => {})
+    try {
+      await mine
+      await reload()
+    } catch (e) { onFail(e) } finally {
+      if (!--b.waiting) { b.wanted = null; setWanted(null); setBusy('') }
+    }
+  }
+  const changePicks = async (change: (cur: Pick[]) => Pick[]) => {
+    if (board.current.row?.status === 'published' && !(await liveChange())) return
+    // pictures that finished after this update was left: go by what is saved now, not by what was on the screen then
+    if (board.current.gone) board.current.row = (await api<UpdateRow[]>(`${roomUrl}/updates`)).find((x) => x.id === updateId) ?? board.current.row
+    const before = picksNow()
+    const next = change(before)
+    if (board.current.row?.status === 'draft') remember({board_json: JSON.stringify(before)})
+    await saveBoard(next)
+  }
 
   /** the update's stage, video, quote and mood board. In a sent update these show to the client at once (it asks), so Undo does not reach them */
   const patchRow = (json: Record<string, unknown>, keep = true) => {
+    // Undo or Redo of a pick: in turn with the picks still being saved
+    if (typeof json.board_json === 'string') return liveChange(board.current.row?.status).then((ok) => (ok ? saveBoard(JSON.parse(json.board_json as string)) : undefined))
     const before = upd && Object.fromEntries(Object.keys(json).map((k) => [k, upd[k] ?? (k === 'board_json' ? '[]' : null)]))
     return direct(async () => {
       await api(`/updates/${updateId}`, {method: 'PATCH', json})
@@ -403,7 +449,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
         return (
           <MoodBoardPicker env={env} roomId={roomId} phaseId={upd.phase_id} channel={full.room.arena_channel ?? ''} arena={full.board ?? []}
             images={full.items.filter((i) => !i.deleted && i.kind === 'image')} picks={picksOf}
-            onPicks={(next) => patchRow({board_json: JSON.stringify(next)})}
+            onPicks={changePicks}
             onChannel={async (url) => { try { await api(roomUrl, {method: 'PATCH', json: {arena_channel: url || null}}); await reload() } catch (e) { onFail(e) } }}
             onRefresh={async () => {
               setBusy('Reading Are.na')
@@ -518,8 +564,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   const files = live.filter((i) => i.update_id === upd.id && i.kind === 'file')
   const loom = upd.loom_item_id == null ? null : live.find((i) => i.id === upd.loom_item_id) ?? null
   const questions = full.notes.filter((n) => n.update_id === upd.id && n.kind === 'decision' && !!n.is_question && !n.supersededBy)
-  let picksOf: Pick[] = []
-  try { picksOf = JSON.parse(upd.board_json || '[]') } catch { /* unreadable: nothing picked */ }
+  const picksOf = wanted ?? savedPicks(upd)
   const hidden = new Set(blocks.filter((b) => b.id !== open && !fresh.includes(b.id) && !ALWAYS.includes(b.type) && isEmpty(b, me, ctx.room)).map((b) => b.id))
   const liveOk = () => sure('This update is already with the client. This change shows to them at once. Go ahead?', 'Change it now')
 

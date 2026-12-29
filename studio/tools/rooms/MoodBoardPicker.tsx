@@ -28,7 +28,8 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
   arena: {number: number; title: string | null; retired?: number}[]
   images: {number: number; caption: string | null}[]
   picks: Pick[]
-  onPicks: (next: Pick[]) => Promise<unknown>
+  /** handed a change, not a new list: it is made to the picks as they are when it lands (an upload finishing, a quick second tap) */
+  onPicks: (change: (cur: Pick[]) => Pick[]) => Promise<unknown>
   onChannel: (url: string) => Promise<unknown>
   onRefresh: () => Promise<unknown>
   onChanged: () => Promise<unknown>
@@ -45,12 +46,14 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
   ]
   const byKey = new Map(pool.map((p) => [p.key, p]))
   const order = picks.map(keyOf)
+  const spec = (key: string): Pick => (key[0] === 'a' ? {a: Number(key.slice(1))} : {i: Number(key.slice(1))})
+  const without = (cur: Pick[], keys: string[]) => keys.filter((k) => !cur.some((p) => keyOf(p) === k)).map(spec)
+  const add = (keys: string[]) => onPicks((cur) => [...cur, ...without(cur, keys)])
   const toggle = (key: string) => {
     setMsg('')
-    if (order.includes(key)) return onPicks(picks.filter((p) => keyOf(p) !== key))
-    return onPicks([...picks, key[0] === 'a' ? {a: Number(key.slice(1))} : {i: Number(key.slice(1))}])
+    if (order.includes(key)) return onPicks((cur) => cur.filter((p) => keyOf(p) !== key))
+    return add([key])
   }
-  const spec = (key: string): Pick => (key[0] === 'a' ? {a: Number(key.slice(1))} : {i: Number(key.slice(1))})
   /** click picks or takes off one; shift-click takes everything between the last click and this one */
   const click = (key: string, shift: boolean) => {
     const from = last && shift ? pool.findIndex((p) => p.key === last) : -1
@@ -59,26 +62,31 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
     const to = pool.findIndex((p) => p.key === key)
     const span = pool.slice(Math.min(from, to), Math.max(from, to) + 1).map((p) => p.key).filter((k) => !order.includes(k))
     setMsg('')
-    return span.length ? onPicks([...picks, ...span.map(spec)]) : undefined
+    return span.length ? add(span) : undefined
   }
   const newest = (n: number) => {
-    const next = pool.filter((p) => p.key[0] === 'a' && !order.includes(p.key)).slice(0, n).reverse().map((p) => spec(p.key))
+    const next = pool.filter((p) => p.key[0] === 'a' && !order.includes(p.key)).slice(0, n).reverse().map((p) => p.key)
     setMsg('')
-    return next.length ? onPicks([...picks, ...next]) : undefined
+    return next.length ? add(next) : undefined
   }
   const large = (key: string) => {
-    const p = picks.find((x) => keyOf(x) === key)!
-    if (!p.big && picks.filter((x) => x.big).length >= MAX_BIG) return setMsg('Three at most can be shown large. Turn one off first.')
+    const big = !picks.find((x) => keyOf(x) === key)!.big
+    if (big && picks.filter((x) => x.big).length >= MAX_BIG) return setMsg('Three at most can be shown large. Turn one off first.')
     setMsg('')
-    return onPicks(picks.map((x) => (keyOf(x) === key ? (x.big ? {...(x.a != null ? {a: x.a} : {i: x.i})} : {...x, big: true as const}) : x)))
+    return onPicks((cur) => cur.map((x) => (keyOf(x) !== key ? x : big ? {...x, big: true as const} : {...(x.a != null ? {a: x.a} : {i: x.i})})))
   }
   const drop = (overKey: string) => {
     if (!dragging || dragging === overKey) return
-    const next = [...picks]
-    const from = order.indexOf(dragging)
-    const [p] = next.splice(from, 1)
-    next.splice(order.indexOf(overKey), 0, p)
-    onPicks(next)
+    const moved = dragging
+    const after = order.indexOf(moved) < order.indexOf(overKey)
+    onPicks((cur) => {
+      const p = cur.find((x) => keyOf(x) === moved)
+      const next = cur.filter((x) => x !== p)
+      const at = next.findIndex((x) => keyOf(x) === overKey)
+      if (!p || at < 0) return cur
+      next.splice(at + (after ? 1 : 0), 0, p)
+      return next
+    })
   }
 
   return (
@@ -91,7 +99,7 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
         button="Add pictures" idle="Drop pictures for this update’s mood board, or click to choose. They go on the board as you drop them."
         onDone={async (added) => {
           // whatever is dropped during an update is meant for it: pick it now, the × on a picked piece takes it off
-          if (added.length) await onPicks([...picks, ...added.map((a) => ({i: a.number}))])
+          if (added.length) await add(added.map((a) => `i${a.number}`))
           await onChanged()
         }} />
 

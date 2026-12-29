@@ -10,6 +10,8 @@ import {RoomsTextInput} from './RoomsTextInput'
 import {defaultOrder, parseBlocks, WORDING, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {DEFAULT_LABELS, parseDeck, type DeckSettings, type LabelKey} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
+import {PhoneBlockList} from './PhoneBlockList'
+import {useNarrow} from './narrow'
 import {GridAndSets} from './LayoutBar'
 import {BlockWording, NoteFields} from './BlockWording'
 import {WordingField} from './WordingField'
@@ -52,6 +54,7 @@ export function WordsPanel({env, roomId, onChanged}: {env: Env; roomId: number; 
   const [openSetup, setOpenSetup] = useState<string | null>(null)
   const [openBlock, setOpenBlock] = useState<string | null>(null)
   const [filter, setFilter] = useState('')
+  const List = useNarrow() ? PhoneBlockList : BlockList
 
   const load = useCallback(async () => {
     try {
@@ -90,8 +93,8 @@ export function WordsPanel({env, roomId, onChanged}: {env: Env; roomId: number; 
 
   /** The list, its add and remove, for any running order. */
   const listFor = (blocks: BlockSpec[], set: (b: BlockSpec[]) => void, open: string | null, setOpen: (id: string | null) => void) => (
-    <BlockList blocks={blocks} open={open} onOpen={setOpen} info={() => ({summary: '', empty: false})} onChange={set}
-      onAdd={(type: BlockType) => { const b = newBlock(blocks, type); set([...blocks, b]); setOpen(b.id) }}
+    <List blocks={blocks} open={open} onOpen={setOpen} info={() => ({summary: '', empty: false})} onChange={set}
+      onAdd={(type: BlockType) => { const b = newBlock(blocks, type); set([...blocks, b]); setOpen(b.id); return b.id }}
       onRemove={async (b) => {
         if (b.type === 'note' && (b.heading || b.text) && !(await sure('Remove this note? Its words are deleted.', 'Remove'))) return
         set(blocks.filter((x) => x.id !== b.id))

@@ -8,11 +8,11 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright'
 import {buildPagesTool} from './lib/pages-tool.mjs'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const bundle = await buildPagesTool(root, 'pages-typing')
-let failures = 0
-const check = (name, ok, detail = '') => { if (!ok) failures++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${ok ? '' : ` - ${detail}`}`) }
+const {check, done: finish} = checker({detailOnOk: false})
 
 const blk = (key, text, more = {}, marks = []) => ({_type: 'block', _key: key, style: 'normal', markDefs: [], children: [{_type: 'span', _key: key + 's', text, marks}], ...more})
 const docs = () => ({
@@ -246,5 +246,4 @@ for (const size of SIZES) for (const [part, field] of [['summary', 'summary'], [
 
 await browser.close()
 check('no errors in the page', !errors.length, errors.slice(0, 5).join(' | '))
-console.log(failures ? `\n${failures} failed` : '\nall passed')
-process.exit(failures ? 1 : 0)
+finish()

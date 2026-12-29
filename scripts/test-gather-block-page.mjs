@@ -12,13 +12,10 @@
   Usage: node scripts/test-gather-block-page.mjs [base-url]
 */
 import {chromium} from 'playwright'
+import {checker} from './lib/check.mjs'
 
 const BASE = (process.argv[2] ?? 'https://preview.rumeau-design-co.pages.dev').replace(/\/$/, '')
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, failures} = checker()
 
 const read = (page) =>
   page.evaluate(() => {
@@ -132,8 +129,8 @@ async function open(w, h) {
 
 await browser.close()
 console.log('')
-if (failures) {
-  console.log(`${failures} check(s) failed.`)
+if (failures()) {
+  console.log(`${failures()} check(s) failed.`)
   process.exit(1)
 }
 console.log('The Gather block behaves as asked.')

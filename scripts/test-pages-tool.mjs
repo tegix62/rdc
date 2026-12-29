@@ -6,14 +6,13 @@
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {readFile} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import * as playwright from 'playwright'
 import {buildPagesTool} from './lib/pages-tool.mjs'
 import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const {check, done} = checker()
-const outdir = path.join(root, 'node_modules', '.cache', 'pages-tool')
 const bundle = await buildPagesTool(root, 'pages-tool')
 
 const blk = (key, text, marks = [], markDefs = []) => ({_type: 'block', _key: key, style: 'normal', markDefs, children: [{_type: 'span', _key: key + 's', text, marks}]})
@@ -396,13 +395,14 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('a click zooms back in', (await page.locator('[data-zoom-back]').count()) === 0)
   check('zooming writes nothing', (await tx()) === before)
 }
+/* built where first needed, imported again further down */
+let latFile, specFile
 /* the grids: the site's own lattices, scaled to the measure; the baseline is the site's text line height */
 {
-  await build({
+  latFile = await buildTo('pages-tool', 'lat.mjs', {
     stdin: {contents: `export {LATTICES, layerEdges} from '${root}/src/lib/layout/lattices.ts'; export {roomAt} from '${root}/src/lib/measure.ts'; export {GRID_IDS, LATTICE_OF, gridOf} from '${root}/studio/tools/pages/gridLines.ts'`, resolveDir: root, loader: 'ts'},
-    outfile: path.join(outdir, 'lat.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
   })
-  const L = await import(path.join(outdir, 'lat.mjs'))
+  const L = await import(latFile)
   const pg = await box(page.locator('[data-page]'))
   const width = Math.round(pg.width)
   const room = L.roomAt(width)
@@ -806,7 +806,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const d1 = await pdr()
   const keysSet = await page.evaluate(() => window.__tx.at(-1).filter((o) => o[0] === 'set').map((o) => o[1].join()).join())
   check('Shuffle writes one patch holding only the layoutSpec', (await tx()) === t0 + 1 && keysSet === 'layoutSpec' && typeof d1.layoutSpec === 'string')
-  const P = await import(path.join(outdir, 'lat.mjs'))
+  const P = await import(latFile)
   void P
   check('it is in the strip and on the page', (await page.locator('[data-deal]').count()) === 1 && (await page.locator('[data-deal-current]').getAttribute('data-deal')) === '0')
   {
@@ -828,8 +828,8 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('with a layout, a new grid keeps the arrangement on its own columns, one patch', JSON.parse((await pdr()).layoutSpec).latticeId === 'tufte' && byKey(JSON.parse((await pdr()).layoutSpec).pins) === pinsWere && (await tx()) === t0 + 5, JSON.stringify([JSON.parse((await pdr()).layoutSpec).latticeId, pinsWere, JSON.parse((await pdr()).layoutSpec).pins, (await tx()) - t0]))
   await page.locator('[data-grid-choice="six"]').click(); await settle(400)
   /* the saved layout reads back and holds nothing private */
-  await build({stdin: {contents: `export {parseLayout, assertNoAssetRefs} from '${root}/src/lib/layout/spec.ts'`, resolveDir: root, loader: 'ts'}, outfile: path.join(outdir, 'spec.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
-  const S = await import(path.join(outdir, 'spec.mjs'))
+  specFile = await buildTo('pages-tool', 'spec.mjs', {stdin: {contents: `export {parseLayout, assertNoAssetRefs} from '${root}/src/lib/layout/spec.ts'`, resolveDir: root, loader: 'ts'}})
+  const S = await import(specFile)
   const lay = S.parseLayout((await pdr()).layoutSpec)
   let clean = true
   try { S.assertNoAssetRefs(lay) } catch { clean = false }
@@ -2301,7 +2301,7 @@ for (const size of SIZES) {
   check('phone: Remove on a post is one patch', (await ptx()) === pt0 + 1)
   /* a post on a phone: the order, the plus between, widths, and Shuffle turning to Computer */
   {
-  const S = await import(path.join(outdir, 'spec.mjs'))
+  const S = await import(specFile)
   await phone.evaluate((b) => { window.__docs.bp3 = {_id: 'bp3', _type: 'blogPost', title: 'Third', slug: {current: 'third'}, body: b}; window.__route = {docId: 'bp3'}; window.__rerender() }, postBody); await psettle(500)
   const post = () => phone.evaluate(() => window.__docs['drafts.bp3'] ?? window.__docs.bp3)
   const order = async () => (await post()).body.map((b) => b._key).join()

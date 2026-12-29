@@ -26,18 +26,12 @@
   Usage: node scripts/test-tile-upgrade.mjs [base-url] [match]
 */
 import {chromium} from 'playwright'
+import {checker} from './lib/check.mjs'
 
 const BASE = (process.argv[2] ?? 'https://preview.rumeau-design-co.pages.dev').replace(/\/$/, '')
 const WANTED = (process.argv[3] ?? 'Luna Tee').toLowerCase()
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, failures} = checker()
 
 /* The width asked for: ?w=600 on a Sanity address, or w_600 in the path of the site's own picture host
    (img.rumeaudesign.co/v2/w_600~q_90~auto_format/...). */
@@ -294,5 +288,5 @@ const browser = await chromium.launch()
 }
 
 await browser.close()
-console.log(failures === 0 ? '\nThe swap is seamless.' : `\n${failures} check(s) failed.`)
-process.exit(failures === 0 ? 0 : 1)
+console.log(failures() === 0 ? '\nThe swap is seamless.' : `\n${failures()} check(s) failed.`)
+process.exit(failures() === 0 ? 0 : 1)

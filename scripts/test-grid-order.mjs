@@ -20,31 +20,16 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, failures} = checker()
 
-const outdir = path.join(root, 'node_modules', '.cache', 'grid-order')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'gridOrder.mjs')
-await build({
+const outfile = await buildTo('grid-order', 'gridOrder.mjs', {
   entryPoints: [path.join(root, 'src/lib/gridOrder.ts')],
-  outfile,
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
   packages: 'external',
-  logLevel: 'error',
 })
 const {orderTiles, projectKey, isCaseStudy} = await import(outfile)
 
@@ -263,5 +248,5 @@ const worstRun = (arr) => {
   )
 }
 
-console.log(failures === 0 ? '\nAll grid order checks passed.' : `\n${failures} check(s) failed.`)
-process.exit(failures === 0 ? 0 : 1)
+console.log(failures() === 0 ? '\nAll grid order checks passed.' : `\n${failures()} check(s) failed.`)
+process.exit(failures() === 0 ? 0 : 1)

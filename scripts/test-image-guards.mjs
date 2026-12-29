@@ -28,10 +28,10 @@
 
   Usage: node scripts/test-image-guards.mjs
 */
-import {readFile, readdir, mkdir} from 'node:fs/promises'
+import {readFile, readdir} from 'node:fs/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
@@ -50,15 +50,8 @@ const {check, done} = checker()
   importing file - from /tmp there is no node_modules to find. node_modules/
   .cache is already gitignored.
 */
-const outdir = path.join(root, 'node_modules', '.cache', 'image-guard')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'image.mjs')
-await build({
+const outfile = await buildTo('image-guard', 'image.mjs', {
   entryPoints: [path.join(root, 'src/lib/image.ts')],
-  outfile,
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
   /*
     Dependencies stay external. Bundling them turned @sanity/client's internal
     `require('stream')` into an ESM call that Node refuses; left external, Node
@@ -72,7 +65,6 @@ await build({
     'import.meta.env.PUBLIC_IS_PREVIEW': '"false"',
     'import.meta.env.PUBLIC_SANITY_STUDIO_URL': '"https://example.sanity.studio"',
   },
-  logLevel: 'error',
 })
 const {imageUrl, hasAsset} = await import(outfile)
 

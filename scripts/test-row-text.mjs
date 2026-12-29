@@ -7,17 +7,13 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const {check, done} = checker()
 
-const outdir = path.join(root, 'node_modules', '.cache', 'row-text-test')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'rowText.mjs')
-await build({entryPoints: [path.join(root, 'src/lib/rowText.ts')], outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'warning'})
+const outfile = await buildTo('row-text-test', 'rowText.mjs', {entryPoints: [path.join(root, 'src/lib/rowText.ts')], logLevel: 'warning'})
 const {TEXT_ITEM, hasText, textItemAspect, NOTES_MAX} = await import(`${outfile}?t=${Date.now()}`)
 
 const words = (...texts) => texts.map((t, i) => ({_type: 'block', _key: `b${i}`, children: [{_type: 'span', text: t}]}))

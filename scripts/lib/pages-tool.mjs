@@ -6,12 +6,10 @@
   window.__stamp dates what is made, as Sanity does. Returns the script.
 */
 import path from 'node:path'
-import {mkdir, readFile} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {readFile} from 'node:fs/promises'
+import {buildTo} from './bundle.mjs'
 
 export async function buildPagesTool(root, name = 'pages-tool', entry = {file: 'PagesTool', tool: 'pagesTool'}) {
-const outdir = path.join(root, 'node_modules', '.cache', name)
-await mkdir(outdir, {recursive: true})
 
 const stub = {
   name: 'sanity-stub',
@@ -84,8 +82,7 @@ export const useDocumentOperation = (id, type) => ({patch: {disabled: false, exe
     }))
   },
 }
-const outfile = path.join(outdir, 'tool.js')
-await build({
+const outfile = await buildTo(name, 'tool.js', {
   stdin: {
     contents: `import {createRoot} from 'react-dom/client'; import {createElement} from 'react'; import {${entry.tool} as tool} from '${root}/studio/tools/${entry.file}.tsx'
 const root = createRoot(document.getElementById('app'))
@@ -93,7 +90,7 @@ window.__rerender = () => root.render(createElement(tool.component, {tool}))
 window.__rerender()`,
     resolveDir: root, loader: 'tsx',
   },
-  outfile, bundle: true, format: 'iife', platform: 'browser', logLevel: 'error', plugins: [stub],
+  format: 'iife', platform: 'browser', plugins: [stub],
   alias: {react: path.join(root, 'studio/node_modules/react'), 'react-dom': path.join(root, 'studio/node_modules/react-dom')}, define: {'process.env.NODE_ENV': '"development"'},
 })
 return readFile(outfile, 'utf8')

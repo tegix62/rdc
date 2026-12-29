@@ -1,9 +1,9 @@
 /* PAGES: moving a piece of a post, as data (src/lib/builder/postMove.ts). node scripts/test-post-move.mjs */
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 const out = await build({stdin: {contents: `export * from './src/lib/builder/postMove'; export {moveLoose} from './src/lib/builder/loose'; export {postCells} from './src/lib/layout/postFlow'; export {readingLayout} from './src/lib/layout/readingLayout'; export {LATTICES} from './src/lib/layout/lattices'; export {serializeLayout, parseLayout} from './src/lib/layout/spec'`, resolveDir: process.cwd(), loader: 'ts'}, bundle: true, format: 'esm', write: false})
 const M = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
-let bad = 0
-const check = (name, ok, more = '') => { if (!ok) bad++; console.log(ok ? 'ok   ' : 'FAIL ', name, ok ? '' : more) }
+const {check, done} = checker({detailOnOk: false})
 const words = (k, n) => ({_type: 'block', _key: k, style: 'normal', markDefs: [], children: [{_type: 'span', _key: 's', text: `${k} ` + 'word '.repeat(n), marks: []}]})
 const pic = (k) => ({_type: 'image', _key: k, asset: {_ref: `image-${k}-1200x800-jpg`}})
 const body = [words('a', 60), words('b', 30), pic('i'), words('c', 90), pic('j'), words('d', 40)]
@@ -39,4 +39,4 @@ check('one step of a drag is quick', ms < 40, `${ms.toFixed(1)} ms`)
   for (let y = 0; y < long; y++) { const n = M.moveLoose(on, 'e', {x: 30, y}, {top: (q) => after(q, 'b2')}); if (after(n, 'b2') !== y) off.push(y) }
   check('beside long words a piece can stand at every height', long > 20 && !off.length, `${long}: ${off}`)
 }
-console.log(bad ? `\n${bad} failed` : '\nall passed'); process.exit(bad ? 1 : 0)
+done()

@@ -24,24 +24,16 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
 const {check, done} = checker()
 
-const outdir = path.join(root, 'node_modules', '.cache', 'form-progress-function-test')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'form-progress.mjs')
-await build({
+const outfile = await buildTo('form-progress-function-test', 'form-progress.mjs', {
   entryPoints: [path.join(root, 'functions/api/form-progress.ts')],
-  outfile,
-  bundle: true,
-  format: 'esm',
   platform: 'neutral',
-  logLevel: 'error',
 })
 const {onRequestPost, onRequestGet} = await import(outfile)
 

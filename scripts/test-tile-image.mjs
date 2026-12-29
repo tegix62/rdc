@@ -28,36 +28,21 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, failures} = checker()
 
-const outdir = path.join(root, 'node_modules', '.cache', 'tile-image')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'image.mjs')
-await build({
+const outfile = await buildTo('tile-image', 'image.mjs', {
   entryPoints: [path.join(root, 'src/lib/image.ts')],
-  outfile,
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
   packages: 'external',
   define: {
     // Off, so the client reads published content only - see sanity.ts.
     'import.meta.env.PUBLIC_IS_PREVIEW': '"false"',
     'import.meta.env.PUBLIC_SANITY_STUDIO_URL': '"https://example.sanity.studio"',
   },
-  logLevel: 'error',
 })
 const {tileImage, hasAsset, archiveCard} = await import(outfile)
 
@@ -142,15 +127,9 @@ check('hasAsset is true for a file', hasAsset(file('x')) === true)
   the explicit one.
 */
 const tiles = await import(await (async () => {
-  const out = path.join(outdir, 'tiles.mjs')
-  await build({
+  const out = await buildTo('tile-image', 'tiles.mjs', {
     entryPoints: [path.join(root, 'src/lib/tiles.ts')],
-    outfile: out,
-    bundle: true,
-    format: 'esm',
-    platform: 'node',
     packages: 'external',
-    logLevel: 'error',
   })
   return out
 })())
@@ -187,5 +166,5 @@ check(
     tiles.treatmentOf({tileTreatment: 'nonsense', assetType: 'Apparel'}) === 'bleed',
 )
 
-console.log(failures === 0 ? '\nAll tile image checks passed.' : `\n${failures} check(s) failed.`)
-process.exit(failures === 0 ? 0 : 1)
+console.log(failures() === 0 ? '\nAll tile image checks passed.' : `\n${failures()} check(s) failed.`)
+process.exit(failures() === 0 ? 0 : 1)

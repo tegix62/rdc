@@ -10,19 +10,15 @@
 import path from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import {mkdir, writeFile} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {createHash} from 'node:crypto'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 export const GOLDEN_DIR = path.join(root, 'scripts', 'fixtures', 'goldens')
 
 async function load() {
-  const outdir = path.join(root, 'node_modules', '.cache', 'goldens')
-  await mkdir(outdir, {recursive: true})
-  const outfile = path.join(outdir, 'engines.mjs')
-  await build({
+  const outfile = await buildTo('goldens', 'engines.mjs', {
     stdin: {contents: `export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts';`, resolveDir: root, loader: 'ts'},
-    outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
   })
   const L = await import(pathToFileURL(outfile).href + `?t=${Date.now()}`)
   const C = await import('../src/lib/rooms/deck/compose.ts')

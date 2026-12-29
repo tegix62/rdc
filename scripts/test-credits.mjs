@@ -16,36 +16,21 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, failures} = checker()
 const eq = (name, actual, expected) => {
   const a = JSON.stringify(actual)
   const e = JSON.stringify(expected)
   check(name, a === e, a === e ? a : `got ${a}, wanted ${e}`)
 }
 
-const outdir = path.join(root, 'node_modules', '.cache', 'credits-test')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'credits.mjs')
-await build({
+const outfile = await buildTo('credits-test', 'credits.mjs', {
   entryPoints: [path.join(root, 'src/lib/credits.ts')],
-  outfile,
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
   packages: 'external',
-  logLevel: 'error',
 })
 const {parseCreditLines, contributorsOf, principalTypeOf, creditsHtml, hasCreditsText} = await import(outfile)
 
@@ -163,8 +148,8 @@ eq('names and roles come out without markers', parseCreditLines(marked), [
 eq('a field of only marked blank lines is empty', hasCreditsText({creditsText: [markedGap, markedGap]}), false)
 
 console.log('')
-if (failures) {
-  console.log(`${failures} check(s) failed.`)
+if (failures()) {
+  console.log(`${failures()} check(s) failed.`)
   process.exit(1)
 }
 console.log('All credits checks pass.')

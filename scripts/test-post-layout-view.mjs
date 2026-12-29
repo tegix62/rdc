@@ -8,25 +8,19 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir, readFile} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {readFile} from 'node:fs/promises'
+import {buildTo} from './lib/bundle.mjs'
 import {chromium} from 'playwright'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
-const outdir = path.join(root, 'node_modules', '.cache', 'post-layout-view')
-await mkdir(outdir, {recursive: true})
+const {check, failures} = checker()
 
 /* The page's own placement, in Node, for comparison */
-await build({
+const coreFile = await buildTo('post-layout-view', 'core.mjs', {
   stdin: {contents: `export * from '${root}/src/lib/layout/lattices.ts'; export * from '${root}/src/lib/layout/deal.ts'; export * from '${root}/src/lib/layout/postFlow.ts'; export * from '${root}/src/lib/layout/spec.ts'; export * from '${root}/src/lib/layout/edit.ts'; export * from '${root}/studio/lib/layoutsModel.ts'; export * from '${root}/studio/lib/postLayoutOps.ts'; export * from '${root}/src/lib/layout/postInventory.ts';`, resolveDir: root, loader: 'ts'},
-  outfile: path.join(outdir, 'core.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
-const L = await import(path.join(outdir, 'core.mjs'))
+const L = await import(coreFile)
 
 const layout = L.deal({
   lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
@@ -64,8 +58,7 @@ export const useDocumentOperation = (id, type) => { (window.__opFor ||= []).push
     }))
   },
 }
-const outfile = path.join(outdir, 'view.js')
-await build({
+const outfile = await buildTo('post-layout-view', 'view.js', {
   stdin: {
     contents: `import {createRoot} from 'react-dom/client'; import {createElement} from 'react'; import {PostCanvas} from '${root}/studio/tools/pages/PostCanvas.tsx'
 /* The Pages tool mounts PostCanvas with the open post and its write; this stands in for the tool: a write is a patch of ops, as the old view sent them */
@@ -80,8 +73,7 @@ const root = createRoot(document.getElementById('app'))
 window.__unmount = () => root.render(null)
 window.__render = (props) => root.render(createElement(View, props))`,
     resolveDir: root, loader: 'tsx',
-  },
-  outfile, bundle: true, format: 'iife', platform: 'browser', logLevel: 'error', plugins: [stub],
+  }, format: 'iife', platform: 'browser', plugins: [stub],
   alias: {react: path.join(root, 'studio/node_modules/react'), 'react-dom': path.join(root, 'studio/node_modules/react-dom')}, define: {'process.env.NODE_ENV': '"development"'},
 })
 const bundle = await readFile(outfile, 'utf8')
@@ -211,5 +203,5 @@ const cellSel = (c) => `[data-cell][data-index="${c.index}"]`
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 
 await browser.close()
-if (failures) { console.log(`${failures} failed`); process.exit(1) }
+if (failures()) { console.log(`${failures()} failed`); process.exit(1) }
 console.log('all passed')

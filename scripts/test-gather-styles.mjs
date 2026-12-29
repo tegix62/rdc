@@ -11,25 +11,17 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, failures} = checker()
 
-const outdir = path.join(root, 'node_modules', '.cache', 'gather-styles')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'styles.mjs')
-await build({
+const outfile = await buildTo('gather-styles', 'styles.mjs', {
   stdin: {
     contents: `export {styleFor} from './src/scripts/portfolio/styles/index.ts'; export {rowsStyle} from './src/scripts/portfolio/styles/rows.ts'; export {phoneStyle} from './src/scripts/portfolio/styles/phone.ts'; export * from './src/scripts/portfolio/score.ts';`,
     resolveDir: root, loader: 'ts',
   },
-  outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
 const {styleFor, rowsStyle, phoneStyle, measure, hardFailures} = await import(outfile)
 
@@ -161,7 +153,6 @@ check('phone: a lone own shot beside marks is not stretched', coverOk(loneShot),
 const twoShots = layPhone([pc(0.7, 'merch', 1, {zone: 'lead'}), pc(1.0, 'merch', 1, {zone: 'lead'}), pc(0.9, 'other', 2, {zone: 'work'}), pc(1.1, 'other', 2, {zone: 'work'})])
 check('phone: ordinary rows keep crops within about a fifth', coverOk(twoShots) && coverOk(dsPhone) && coverOk(adPhone), [twoShots, dsPhone, adPhone].map(worstBend).join(' '))
 
-
 // A tall, narrow side beside a big project still shows most of it (halving the hold count once returned nothing).
 const narrow = lay(dsAsp.map((a, i) => pc(a, i < 8 ? 'merch' : i < 18 ? 'mark' : 'other')), {space: {x: 0, y: 200, w: 380, foot: 900}})
 check('narrow side: most of a big project shown', narrow.out.placements.length >= 20, `${narrow.out.placements.length} of 28 shown`)
@@ -182,8 +173,8 @@ const again = rowsStyle(hug.input)
 check('the same input gives the same output', JSON.stringify(again) === JSON.stringify(hug.out))
 
 console.log('')
-if (failures) {
-  console.log(`${failures} check(s) failed.`)
+if (failures()) {
+  console.log(`${failures()} check(s) failed.`)
   process.exit(1)
 }
 console.log('The styles behave as specified.')

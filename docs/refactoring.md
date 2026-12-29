@@ -77,7 +77,7 @@ GitHub's checks on that commit pass. If anything fails, leave it on the branch a
 - Look at: the Portfolio page, and the results in the Site tool.
 - Needs you, first: S7, the video upload password is in the Studio's public code.
 - Needs you: F8 to F12, fix these portfolio bugs? F2 and F4, keep `?v=rules` and `?mode=`? C7 to C9, in the list.
-- Next: T11 (a check that fails now and then on GitHub), C4, C5, then the open Pages, Rooms and test items.
+- Next: C4, C5, then the open Pages, Rooms and test items.
 
 ## Pages
 
@@ -252,8 +252,15 @@ unused, are live (`portfolio/up-close.astro` builds them): keep their rules.
   lines (checked values, not on screen). Removed; computed styles identical on every built page at 390, 600 and 1440.
 - [x] C3 Unused "optional" video mode in `videoFields.ts` removed; the summary's and credits' rich text in
   `caseStudy.ts` written once (`richText`). The compiled schema is identical before and after.
-- [ ] C4 One "bundle a source file for a test" helper: some 60 copies. About 300 lines (read).
-- [ ] C5 39 tests still have their own `check()`; about 250 lines (read). T4 said only a few were left.
+- [x] C4 `buildTo` in `scripts/lib/bundle.mjs` now makes the cache folder and bundles, in 45 scripts and
+  `scripts/lib/pages-tool.mjs`; same esbuild settings and folders, same ok/FAIL counts before and after. About 250 lines.
+  Left, they differ: `test-row-drag`, `test-row-miniature`, `test-studio-logo` (write an entry file first),
+  `test-layout-section`, `test-page-addresses`, `test-images`, `test-studio-lib`, `lib/load-schema` (other folders or
+  settings), the ones that bundle in memory, the `build-*` scripts, and `audit-gather` (opens the preview site).
+- [x] C5 35 tests now use `scripts/lib/check.mjs`; same ok/FAIL counts and exit codes before and after, and each exits
+  non-zero with the helper forced to fail. Left, their `check()` compares two values and prints its own way:
+  `test-images.mjs`, `test-portfolio-filters.mjs`, `test-markdown-to-portable-text.mjs`, `test-optical-margins.mjs`,
+  `test-pixel-geofence.mjs`.
 - [x] C6 The Rooms browser start-up (`openDemo`, `openDraft`) is in `scripts/lib/rooms-demo.mjs`, used by 20 tests; same
   checks and results before and after. Left, they start differently: baseline, connection, demo, desktop-header, hand,
   menu, phone, picks-client, send, type-on-page, typed-kept.
@@ -283,6 +290,11 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
   branch's code, so not fixed blind): `test-loupe` (its piece `magnesium-mildness` is gone, 404), `test-merch-view`
   (3 layout checks), `test-page-deck` (/portfolio prefetches nothing), `test-trials` (live site shows an experiment),
   `test-world-page` (2 first-screen checks on the homepage). Each needs a look: stale test or real fault.
+  29 Dec, run 2, two causes seen: `test-gather-reopen` cannot click open `hug-a-mug` or `adelante-barbell-club`
+  (same 8 failures on a build from before the runs, so not from them; fault or stale test not looked into). And
+  `/portfolio` prefetches nothing because `PageDeck` does not count it as the menu's `/portfolio?view=all`, so
+  swiping between pages is off there (read). **needs Chris:** should it swipe? Both checks run on GitHub when those
+  files change, so `test-gather.mjs`, `test-gather-reopen.mjs` and `test-page-deck.mjs` keep their own `check()`.
 - [ ] T9 18 browser tests are in no workflow (read): `test-pages-typing` and 17 `test-rooms-*`. They pass; `npm test`
   runs them. Adding them to `test-rooms-deck.yml` makes every run longer.
 - [ ] T3 Browser tests run one after another and pause for fixed times (read; time saved unmeasured). Split
@@ -298,12 +310,13 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
 - [ ] T10 Three case studies (`dumpstat`, `adelante-barbell-club`, `hug-a-mug`) have the new Credits filled and still
   hold the old `credits` / `principalType` fields (checked). The site shows only the new one. Once no document holds
   the old fields, the old-credits drawing in `credits.ts` and `work/[slug].astro` can go.
-- [ ] T11 `test-rooms-deck.yml` failed now and then on GitHub, 29 Dec: "Try another layout either changes the page or
-  says there is only one way" (`test-rooms-hand.mjs`, twice) and a 120s wait in WebKit
-  (`test-rooms-deck-browser.mjs`, once). The same code passed on other runs, and 20 local Chromium runs of the first
-  were clean (tested). It failed again on `main` after #176 ("the hand page is drawn right after the cover"), so
-  `main` shows red for this workflow. That message and the timeouts also appear on 22 and 28 Dec, before the run; the
-  "Try another" one was not seen before it, so a real cause is not ruled out. Look at this first.
+- [ ] T11 `test-rooms-deck.yml` fails now and then on GitHub. `test-rooms-hand.mjs` part fixed 29 Dec: a test race, not a
+  product fault. The preview and the page rail are two frames that load on their own, and the test waited only for the
+  preview, so it could read an empty rail ("Try another" with 0 pages, "right after the cover" with no keys, "shows its
+  boxes - 0"). Known because the GitHub logs show the empty rail, delaying the rail by 1.5s reproduced the failure, and the
+  fixed test passes with that delay (Chromium, also 6 copies at once). Open: in `test-rooms-deck-browser.mjs` WebKit
+  sometimes times out while the demo starts (the 120s wait for its `fetch`, or the wait for a room button, 28 and 29 Dec);
+  cause not looked into.
 - [ ] T7 `audit.yml` stays switched off (28 Dec: Chris unsure, so nothing changes; it costs nothing while off). It
   would run every six hours and on every code push; its picture weights would be wrong with blank pictures. If an audit
   is wanted, make it run only on request first. It names a script that is gone.

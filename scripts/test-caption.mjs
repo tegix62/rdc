@@ -16,33 +16,18 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, failures} = checker()
 const eq = (name, actual, expected) =>
   check(name, actual === expected, actual === expected ? JSON.stringify(actual) : `got ${JSON.stringify(actual)}, wanted ${JSON.stringify(expected)}`)
 
-const outdir = path.join(root, 'node_modules', '.cache', 'caption-test')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'caption.mjs')
-await build({
+const outfile = await buildTo('caption-test', 'caption.mjs', {
   entryPoints: [path.join(root, 'src/lib/caption.ts')],
-  outfile,
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
   packages: 'external',
-  logLevel: 'error',
 })
 const {captionHtml, captionText} = await import(outfile)
 
@@ -125,8 +110,8 @@ eq(
 eq('plain text joins the lines with a space', captionText([block([span('One')]), block([span('Two')])]), 'One Two')
 
 console.log('')
-if (failures) {
-  console.log(`${failures} check(s) failed.`)
+if (failures()) {
+  console.log(`${failures()} check(s) failed.`)
   process.exit(1)
 }
 console.log('All caption checks pass.')

@@ -11,22 +11,14 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, failures} = checker()
 
-const outdir = path.join(root, 'node_modules', '.cache', 'gather-score')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'score.mjs')
-await build({
+const outfile = await buildTo('gather-score', 'score.mjs', {
   entryPoints: [path.join(root, 'src/scripts/portfolio/score.ts')],
-  outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
 const {measure, total, hardFailures} = await import(outfile)
 
@@ -81,8 +73,8 @@ check('floor: a wordmark row under 0.55 columns is below the floor', tiny.m.belo
 check('total: a full side scores better than a half-empty one', full.total < half.total, `${full.total} vs ${half.total}`)
 
 console.log('')
-if (failures) {
-  console.log(`${failures} check(s) failed.`)
+if (failures()) {
+  console.log(`${failures()} check(s) failed.`)
   process.exit(1)
 }
 console.log('The scorecard measures as intended.')

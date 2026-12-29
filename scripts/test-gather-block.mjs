@@ -11,20 +11,13 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, failures} = checker()
 
-const outdir = path.join(root, 'node_modules', '.cache', 'gather-block')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'gather.mjs')
-await build({entryPoints: [path.join(root, 'src/lib/gather.ts')], outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
+const outfile = await buildTo('gather-block', 'gather.mjs', {entryPoints: [path.join(root, 'src/lib/gather.ts')]})
 const {gatherLayout} = await import(outfile)
 
 let n = 0
@@ -158,8 +151,8 @@ const again = gatherLayout(set(), {width: 1200, phone: false, pad: 4, anchor: 'p
 check('the same input gives the same layout', JSON.stringify(again) === JSON.stringify(gatherLayout(set(), {width: 1200, phone: false, pad: 4, anchor: 'p0'})))
 
 console.log('')
-if (failures) {
-  console.log(`${failures} check(s) failed.`)
+if (failures()) {
+  console.log(`${failures()} check(s) failed.`)
   process.exit(1)
 }
 console.log('The Gather block lays out as specified.')

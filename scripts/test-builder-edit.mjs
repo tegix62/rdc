@@ -7,15 +7,11 @@
 import {checker} from './lib/fake-d1.mjs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {loadSchemaTypes} from './lib/load-schema.mjs'
 const {check, done} = checker()
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const outdir = path.join(root, 'node_modules', '.cache', 'builder')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'edit.mjs')
-await build({stdin: {contents: `export * from './src/lib/builder/edit.ts'; export {PAGE_BLOCK_TYPES, ADD_CHOICES} from './src/lib/blocks.ts'`, resolveDir: root, loader: 'ts'}, outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
+const outfile = await buildTo('builder', 'edit.mjs', {stdin: {contents: `export * from './src/lib/builder/edit.ts'; export {PAGE_BLOCK_TYPES, ADD_CHOICES} from './src/lib/blocks.ts'`, resolveDir: root, loader: 'ts'}})
 const E = await import(outfile)
 
 const types = await loadSchemaTypes(root)

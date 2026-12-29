@@ -16,24 +16,16 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
 const {check, done} = checker()
 
-const outdir = path.join(root, 'node_modules', '.cache', 'contact-function-test')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'contact.mjs')
-await build({
+const outfile = await buildTo('contact-function-test', 'contact.mjs', {
   entryPoints: [path.join(root, 'functions/api/contact.ts')],
-  outfile,
-  bundle: true,
-  format: 'esm',
   platform: 'neutral',
-  logLevel: 'error',
 })
 const {onRequestPost} = await import(outfile)
 

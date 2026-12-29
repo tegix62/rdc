@@ -28,10 +28,10 @@
   Usage: node scripts/test-toolbar-mobile.mjs [base-url]
 */
 import {chromium} from 'playwright'
+import {checker} from './lib/check.mjs'
 
 const BASE = (process.argv[2] ?? 'https://preview.rumeau-design-co.pages.dev').replace(/\/$/, '')
 
-let failures = 0
 /*
   Failed checks are also collected and reprinted at the end.
 
@@ -40,15 +40,7 @@ let failures = 0
   rounds of fetching progressively more of the same log to find out which
   check broke. The verdict belongs where it can always be seen.
 */
-const failed = []
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    failed.push(`${name}${detail ? ` - ${detail}` : ''}`)
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, failures, failed} = checker()
 
 const browser = await chromium.launch()
 const page = await browser.newPage({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true})
@@ -368,10 +360,10 @@ if (!bar) {
 }
 
 await browser.close()
-if (failures) {
+if (failures()) {
   console.log('')
   console.log('--- failed checks ---')
   for (const f of failed) console.log(`  FAIL  ${f}`)
 }
-console.log(failures === 0 ? '\nThe phone toolbar is one rhythm and leaves room for the work.' : `\n${failures} check(s) failed.`)
-process.exit(failures === 0 ? 0 : 1)
+console.log(failures() === 0 ? '\nThe phone toolbar is one rhythm and leaves room for the work.' : `\n${failures()} check(s) failed.`)
+process.exit(failures() === 0 ? 0 : 1)

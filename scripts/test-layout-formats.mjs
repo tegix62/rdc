@@ -4,18 +4,13 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {checker} from './lib/fake-d1.mjs'
 const {check, done} = checker()
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const outdir = path.join(root, 'node_modules', '.cache', 'layout-formats')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'formats.mjs')
-await build({
+const outfile = await buildTo('layout-formats', 'formats.mjs', {
   stdin: {contents: `export * from './src/lib/layout/formats.ts'; export * from './src/lib/layout/spec.ts'; export * from './src/lib/layout/lattices.ts';`, resolveDir: root, loader: 'ts'},
-  outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
 const F = await import(outfile)
 const G = await import('../src/lib/rooms/deck/grid.ts')

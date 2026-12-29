@@ -5,16 +5,11 @@
 import {checker} from './lib/fake-d1.mjs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 const {check, done} = checker()
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const outdir = path.join(root, 'node_modules', '.cache', 'builder')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'rows.mjs')
-await build({
+const outfile = await buildTo('builder', 'rows.mjs', {
   stdin: {contents: `export {mainHeadingKey} from './src/lib/builder/fixedPage.ts'; export {pageRowsPhone} from './src/lib/builder/phoneRows.ts'; export {pageRows, wordsHeight, ROW_TEXT_TOP, TEXT_MAX} from './src/lib/builder/rows.ts'; export * as M from './src/lib/measure.ts'; export {clipShapes} from './src/lib/video.ts';`, resolveDir: root, loader: 'ts'},
-  outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
 const {pageRowsPhone, mainHeadingKey, pageRows, wordsHeight, ROW_TEXT_TOP, TEXT_MAX, M, clipShapes} = await import(outfile)
 

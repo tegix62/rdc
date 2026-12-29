@@ -35,8 +35,7 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const PROJECT_ID = '8337vjtf'
@@ -58,19 +57,12 @@ const groq = async (query) => {
 }
 
 // Same esbuild hop test-meta.mjs uses: these are .ts and Node will not load them.
-const outdir = path.join(root, 'node_modules', '.cache', 'seo-audit')
-await mkdir(outdir, {recursive: true})
-await build({
+const metaFile = await buildTo('seo-audit', 'meta.mjs', {
   entryPoints: [path.join(root, 'src/lib/meta.ts')],
-  outfile: path.join(outdir, 'meta.mjs'),
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
   packages: 'external',
-  logLevel: 'error',
 })
 const {caseStudyDescription, proseOf, blogPostDescription, pageTitle} = await import(
-  path.join(outdir, 'meta.mjs')
+  metaFile
 )
 
 /*

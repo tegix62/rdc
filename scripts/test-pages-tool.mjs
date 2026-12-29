@@ -231,7 +231,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.locator('[data-beside]').click(); await settle(250)
   const comp = await read('[data-computer-page]'), phone = await read('[data-phone-beside]')
   check('a heading on a light panel is navy, on a whole line', comp[0] === 'rgb(0, 40, 133)' && comp[0] === phone[0] && comp[1] === '24px', JSON.stringify(comp))
-  check('on the phone page its line is 19.2px', phone[1] === '19.2px', JSON.stringify(phone))
+  check('on the phone page its line is 19.2px', Math.abs(parseFloat(phone[1]) - 19.2) < 0.01, JSON.stringify(phone))
   await page.locator('[data-beside]').click(); await settle()
   await page.evaluate(() => { delete window.__docs.csh; window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(250)
 }

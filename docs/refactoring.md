@@ -135,6 +135,8 @@ Later:
     the header). The rest of R12 is open.
   - [x] The three browser drags in Rooms (blocks, sketches, mood board picks) are one, `studio/tools/useNativeDrag.ts`;
     nothing looks or acts differently (`test-rooms-drag-order.mjs`).
+  - [x] Bug: "Room details", "Words and look" and "Close / turn off" were grey browser buttons on a computer; now the
+    shared button, like their neighbours (`test-rooms-desktop-header.mjs`).
   - Left, because a person would see it: putting those three lists on the shared `useDrag.ts` (the piece would follow
     the pointer and work by finger); the page thumbnails' and boxes' drags in the preview; choosing the look (Browse
     missing in "Words and look"); the block list in "Words and look" against the composer's; hand arranging on a phone

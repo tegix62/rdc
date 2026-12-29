@@ -104,7 +104,7 @@ export function Drawer({env, full, updateId, reload, onChanged, people, open: ma
       {open && (
         <Flex style={{borderBottom: '1px solid #1a1a1a'}}>
           {SETTINGS.map(([k, name]) => (
-            <button key={k} type="button" data-rfocus aria-expanded={tab === k} onClick={() => setTab(tab === k ? null : k)} style={trayBtn(tab === k)}>{name}</button>
+            <RButton key={k} data-rfocus aria-expanded={tab === k} onClick={() => pick(k)} style={trayBtn(tab === k)}>{name}</RButton>
           ))}
         </Flex>
       )}

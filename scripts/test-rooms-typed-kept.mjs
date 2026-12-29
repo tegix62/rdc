@@ -138,6 +138,26 @@ const wordsBlock = async (page) => { // an empty block is not listed: bring it i
   await page.close()
 }
 
+{ // left open here, edited on the other device, then come back to
+  const page = await fresh({width: 1440, height: 900})
+  const S = await boot(page, {words: 'Words as this screen first had them'})
+  await wordsBlock(page)
+  await S.call(`/updates/${S.draft.id}`, 'PATCH', {words: 'Written on the phone meanwhile'})
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await page.waitForTimeout(1500)
+  const box = page.getByLabel('Your words')
+  check('coming back to an open draft shows what the other device saved', (await box.inputValue()) === 'Written on the phone meanwhile', await box.inputValue())
+  await box.fill(`${await box.inputValue()}, then more here`)
+  await box.blur()
+  await page.waitForTimeout(800)
+  check('typing after that builds on it, nothing is overwritten', (await S.saved()).words === 'Written on the phone meanwhile, then more here', String((await S.saved()).words))
+  await page.keyboard.press('Control+z')
+  await page.keyboard.press('Control+z')
+  await page.waitForTimeout(800)
+  check('Undo never brings back what the other device replaced', (await S.saved()).words === 'Written on the phone meanwhile', String((await S.saved()).words))
+  await page.close()
+}
+
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 await browser.close()
 done()

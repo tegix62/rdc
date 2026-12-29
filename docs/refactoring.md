@@ -167,7 +167,9 @@ First:
 
 Later:
 
-- [ ] R9 A phone and a computer can overwrite each other's draft (server side tested). `store.ts`. Medium.
+- [x] R9 Bug, fixed: a phone and a computer could overwrite each other's draft. An open update now reads itself again
+  when you come back to that screen, and Undo starts afresh if something had changed (`test-rooms-typed-kept.mjs`).
+  Left: typing on both at the very same moment, the last save still wins.
 - [ ] R10 Every change of a client's Yes/No sends an email, with no limit (tested). `clientRoutes.ts`.
   **Chris, 29 Dec: one email per question per 10 minutes**; the room keeps showing the latest answer.
 - [x] R11 The client's room and the preview are assembled by two near-copies (read). Now one reading and one cut to

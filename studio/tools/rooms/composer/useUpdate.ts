@@ -8,7 +8,7 @@ import {useRetry} from '../retry'
 import {defaultOrder, parseBlocks} from '../../../../src/lib/rooms/deck/blocks'
 import type {View} from '../../../../src/lib/rooms/deck/fromView'
 import {COPY} from '../ui/copy'
-import {keptOver, toRow, unsaved, waiting, type Fields} from '../keptChanges'
+import {keptOver, movedOn, toRow, unsaved, waiting, type Fields} from '../keptChanges'
 import type {Pick} from '../MoodBoardPicker'
 import type {Env, Full, Setup, UpdateRow} from './types'
 
@@ -27,7 +27,7 @@ export function useUpdate({env, roomId, updateId, clientState}: {env: Env; roomI
   const [busy, setBusy] = useState('')
   const [dirty, setDirty] = useState(false)
   // Undo and Redo: every change to this update, while it is open. What they cannot bring back asks first
-  const {steps, remember, undo, redo, canUndo, canRedo} = useSteps(() => (upd && dRef.current ? {...upd, ...dRef.current, board_json: JSON.stringify(picksNow())} : null), (step) => {
+  const {steps, remember, clear, undo, redo, canUndo, canRedo} = useSteps(() => (upd && dRef.current ? {...upd, ...dRef.current, board_json: JSON.stringify(picksNow())} : null), (step) => {
     if (!upd) return
     if (Object.keys(step).some((k) => !(k in dRef.current!))) return void patchRow(step, false)
     void commit(step, false)
@@ -105,6 +105,37 @@ export function useUpdate({env, roomId, updateId, clientState}: {env: Env; roomI
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [updateId, tries])
+
+  /*
+    The same update may be open on the phone and the computer. Coming back to this screen reads it again, so typing
+    goes on from what is saved now and not over it. Undo starts afresh then: its steps would put the old values back.
+  */
+  const catchUp = useRef(async () => {})
+  catchUp.current = async () => {
+    if (!dRef.current || document.visibilityState !== 'visible') return
+    await saving.current
+    const before = dRef.current
+    const [f, ups] = await Promise.all([api<Full>(roomUrl), api<UpdateRow[]>(`${roomUrl}/updates`)])
+    const row = ups.find((x) => x.id === updateId)
+    // something changed here while reading: what is on the screen stands
+    if (!row || dRef.current !== before || !movedOn(row, board.current.row!)) return
+    const next = fields(row, f.room)
+    dRef.current = next
+    board.current.row = row
+    setFull(f); setUpd(row); setD(next)
+    clear()
+    const held = row.status === 'published' && waiting.has(row.id)
+    asSent.current = held ? -1 : 0
+    setDirty(held)
+    await loadView()
+    await save()
+  }
+  useEffect(() => {
+    const back = () => { catchUp.current().catch(() => {}) } // offline on return: the next return tries again
+    window.addEventListener('focus', back)
+    document.addEventListener('visibilitychange', back)
+    return () => { window.removeEventListener('focus', back); document.removeEventListener('visibilitychange', back) }
+  }, [])
 
   const shownState = useRef(clientState)
   useEffect(() => {

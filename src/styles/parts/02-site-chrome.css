@@ -1,4 +1,4 @@
-/* The header, navigation, page deck and page frame (Layout.astro, PageDeck.astro). Imported in order by ../global.css. */
+/* The header, navigation and page frame (Layout.astro). Imported in order by ../global.css. */
 
 /*
   The horizontal gutter, and ONLY the horizontal gutter.
@@ -189,10 +189,8 @@
     hamburger menu. And if you could see the spread of Portfolio, About,
     Video... that would help both desktop and mobile."
 
-    That is the right diagnosis of why swiping did not land. A swipe moves
-    you along a sequence, and the sequence was hidden behind a button - so
-    the gesture had no model to confirm. Three words across the top give it
-    one, and the marker under the current word says where in it you are.
+    Three words across the top, and the marker under the current word says
+    where you are.
 
     The hamburger goes with them. A toggle for a menu that is already open
     is a control with nothing to do.
@@ -201,7 +199,7 @@
     ONE ROW, LOGO INCLUDED.
 
     Chris: "I liked the idea of seeing each menu that you can swipe
-    between, but I think the logo mark of my site needs to go alongside
+    between [swiping is since removed], but I think the logo mark of my site needs to go alongside
     them somehow... all of that takes up half the page on a page load."
 
     The links had width:100%, which forced them onto their own line under
@@ -259,7 +257,7 @@
   THE CURRENT PAGE, AND THE ANIMATION THAT MOVES IT.
 
   A real element rather than a ::after, because it carries a
-  view-transition-name and pseudo-elements cannot hold one. With the deck's
+  view-transition-name and pseudo-elements cannot hold one. With Layout.astro's
   @view-transition opt-in, the browser matches this element by name across
   the outgoing and incoming documents and animates between its two
   positions - so the underline SLIDES from Portfolio to About instead of

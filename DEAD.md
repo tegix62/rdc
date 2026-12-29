@@ -210,6 +210,15 @@ Code only tests called since the Layouts tool was removed: the tool's state (`la
 `pinsKeepTaking` (`postLayoutOps.ts`), `postTextChars`, and `test-layout-browser.mjs`. Tests of live code that
 needed made layouts build them in `scripts/lib/layout-fixtures.mjs`.
 
+### Swiping between pages (29 December 2026)
+
+Chris: "Swiping was an old idea. I don't need any more of it." `PageDeck.astro` (the drag, the left and right arrow keys
+between pages, the neighbouring pages' prefetch, the sideways slide), `scripts/test-page-deck.mjs` and its workflow.
+Kept: swiping inside strips and viewers, the portfolio's keys, and the phone's cross-fade with the sliding menu underline
+on a link tap (now in `Layout.astro`).
+
+---
+
 ## Left on purpose
 
 - **"More like this"** (`LIKE_ON` in `LandsView.astro`): shelved, off

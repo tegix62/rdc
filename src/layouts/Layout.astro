@@ -8,7 +8,6 @@ import Img from '../components/Img.astro';
 import { hasAsset, imageUrl, socialCardDimensions, socialCardUrl } from '../lib/image';
 import MetaPixel from '../components/MetaPixel.astro';
 import SiteFooter from '../components/SiteFooter.astro';
-import PageDeck from '../components/PageDeck.astro';
 import Copier from '../components/Copier.astro';
 import { buildGraph, serialise, type SiteContext } from '../lib/structuredData';
 import { stripStega as clean } from '../lib/stega';
@@ -185,44 +184,12 @@ const CONTACT_URL = settings?.contactUrl || '/contact';
 // The header's links: Site Settings' own, in its order (src/lib/siteLinks.ts).
 const navLinks = linksOf(settings, 'headerLinks', CONTACT_URL);
 
-/*
-  THE SWIPEABLE DECK, in order. See components/PageDeck.astro.
-
-  Derived from navLinks rather than written out again, so the order you can
-  swipe through and the order in the menu cannot drift apart. Home is the
-  wordmark, which is a nav link in every sense except being in that array.
-
-  Contact is included ONLY when it is a path on this site. `contactUrl` in
-  Site Settings currently points at a Tally form, and an off-site URL has no
-  business in a deck: a swipe would leave the site, and a cross-document view
-  transition will not animate across origins anyway. Tested rather than
-  assumed, because that setting is a Studio field Chris can change at any
-  time and this must not break when he does.
-*/
-const PAGE_DECK = [
-  {label: 'Home', href: '/'},
-  ...navLinks.filter((l) => l.href.startsWith('/')),
-  ...(CONTACT_URL.startsWith('/') && !navLinks.some((l) => l.href === CONTACT_URL) ? [{label: 'Contact', href: CONTACT_URL}] : []),
-];
-
-/*
-  Shipped with the grid work, at Chris's "let's push what we got to
-  production". It went to preview as an experiment and has been through
-  his notes since - one stop of friction, an animation, the edge tabs
-  removed on desktop - so it is no longer unsigned-off.
-
-  A constant rather than the env flag for the same reason as the grid:
-  production unsets PUBLIC_IS_PREVIEW on purpose. The collage prototype
-  stays on the flag, which is the one thing here Chris has genuinely not
-  agreed to ship.
-
-  Worth being plain that this is the riskiest of the three. The grid
-  behaviours affect one page; a horizontal swipe changes pages
-  everywhere, so if anything in this batch wants pulling back it is this
-  line.
-*/
-const DECK_ON = true;
 const herePath = Astro.url.pathname;
+/*
+  On a phone or tablet, a link tap between the menu's own pages cross-fades and slides the underline (nav-here in
+  02-site-chrome.css); both pages have to opt in. Never on a desktop (Chris: it "just adds latency to the click").
+*/
+const FADES = ['/', ...navLinks.map((l) => l.href), CONTACT_URL].includes(herePath.replace(/(.)\/+$/, '$1'));
 
 /*
   Structured data. The live Webflow site emits a JSON-LD block and this one
@@ -384,6 +351,7 @@ const COPIER = true;
       costs and the consent question it does not answer.
     */}
     {!privatePage && <MetaPixel id={settings?.metaPixelId} />}
+    {FADES && <style is:inline>@media (hover: none) { @view-transition { navigation: auto; } }</style>}
     {/* Copied on an earlier page: copied before this one paints, not after. */}
     {COPIER && (
       <script is:inline>
@@ -425,7 +393,7 @@ const COPIER = true;
           <span></span><span></span><span></span>
         </button>
         {/*
-          THE DECK, VISIBLE. Chris: "if you could see the spread of
+          THE PAGES, VISIBLE. Chris: "if you could see the spread of
           Portfolio, About, Video... and some animation showing which page
           you're on, that would help both desktop and mobile."
 
@@ -462,7 +430,6 @@ const COPIER = true;
       browser scrolls to the target and leaves focus on the <body>, so the next
       Tab goes back to the nav - the link appears to work and does nothing.
     */}
-    {DECK_ON && <PageDeck pages={PAGE_DECK} here={herePath} />}
     <main class="wrap" id="main-content" tabindex="-1">
       <slot />
     </main>

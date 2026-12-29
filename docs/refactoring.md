@@ -292,13 +292,13 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
   build tests pass.
 - [ ] T8 Five of the 21 live tests fail against the deployed preview site (28 Dec, tested; that site is not this
   branch's code, so not fixed blind): `test-loupe` (its piece `magnesium-mildness` is gone, 404), `test-merch-view`
-  (3 layout checks), `test-page-deck` (/portfolio prefetches nothing), `test-trials` (live site shows an experiment),
+  (3 layout checks), `test-page-deck` (gone with swiping, below), `test-trials` (live site shows an experiment),
   `test-world-page` (2 first-screen checks on the homepage). Each needs a look: stale test or real fault.
   29 Dec, run 2, two causes seen: `test-gather-reopen` cannot click open `hug-a-mug` or `adelante-barbell-club`
-  (same 8 failures on a build from before the runs, so not from them; fault or stale test not looked into). And
-  `/portfolio` prefetches nothing because `PageDeck` does not count it as the menu's `/portfolio?view=all`, so
-  swiping between pages is off there (read). **needs Chris:** should it swipe? Both checks run on GitHub when those
-  files change, so `test-gather.mjs`, `test-gather-reopen.mjs` and `test-page-deck.mjs` keep their own `check()`.
+  (same 8 failures on a build from before the runs, so not from them; fault or stale test not looked into). It runs on
+  GitHub when those files change, so `test-gather.mjs` and `test-gather-reopen.mjs` keep their own `check()`.
+  The page-deck part is resolved by removal (29 Dec, Chris: "Swiping was an old idea. I don't need any more of it"):
+  swiping and the arrow keys between pages, `PageDeck.astro`, its test and workflow.
 - [ ] T9 18 browser tests are in no workflow (read): `test-pages-typing` and 17 `test-rooms-*`. They pass; `npm test`
   runs them. Adding them to `test-rooms-deck.yml` makes every run longer.
 - [ ] T3 Browser tests run one after another and pause for fixed times (read; time saved unmeasured). Split

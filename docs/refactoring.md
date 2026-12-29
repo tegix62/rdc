@@ -210,8 +210,11 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
 - [x] F6 `sticky` in `searchWorld`, the unheard `pf-pane` event and stale comments removed; world output and built
   layouts identical. `tune.varyWidth` stays: the finding was wrong, the page's phone layout passes it and it changes
   the result.
-- [ ] F7 Written twice: the Lands grid sums (`landsGrid`), the video player (`LandsView.astro`, `gridVideo.ts`),
-  `putBack()` done by hand, `touches`/`touching` in `world.ts`, "what kind is this tile". About 60 lines (read).
+- [x] F7 Written twice: the Lands grid sums (`landsGrid`), the video player (`videoPlayer` in `gridVideo.ts`),
+  `putBack()` done by hand, `touches`/`touching` in `world.ts`, "what kind is this tile" (`tileKind` in
+  `portfolio/constants.ts`). Computed styles and boxes on /portfolio and / identical at 390 and 1440, world output
+  identical (29 Dec). Left: the play button and its place-keeping in the two players (they differ), and the gathered
+  set's own reorder, which also places a card.
 - [ ] F8 **needs Chris** (visitors would see the fix): Bug: arrow keys are taken on every portfolio view, so they cannot scroll All or Projects, and Alt+Left is
   swallowed (checked). `portfolio/keys.ts`.
 - [ ] F9 **needs Chris** (visitors would see the fix): Bug: Enter on a picked piece can open a collaborator's site, not the project (checked). `keys.ts`.

@@ -595,12 +595,7 @@ export function keepLayout(pieces: WorldPiece[], kept: Record<string, KeptBox>, 
     const consider = (cost: number, box: KBox, push: Map<KBox, number>) => {
       if (!best || cost < best.cost) best = {cost, box, push};
     };
-    const touches = (q: KBox) =>
-      mates.some((m) => {
-        const sideX = (Math.abs(m.c + m.cw - q.c) < 0.5 || Math.abs(q.c + q.cw - m.c) < 0.5) && Math.min(m.r + m.ch, q.r + q.ch) - Math.max(m.r, q.r) > 0.01;
-        const sideY = (Math.abs(m.r + m.ch - q.r) < 0.5 || Math.abs(q.r + q.ch - m.r) < 0.5) && colsMeet(m, q);
-        return sideX || sideY;
-      });
+    const touches = (q: KBox) => mates.some((m) => touching(m, q));
     // A gap that fits it.
     sizes.forEach(([cw, ch], smaller) => {
       for (let r = 0; r <= bottom; r += 0.5)

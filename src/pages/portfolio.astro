@@ -347,7 +347,7 @@ if (emptyFilters.length > 0) {
 <script src="/vendor/isotope-3.0.6.min.js" is:inline></script>
 <script src="/vendor/imagesloaded-5.0.0.min.js" is:inline></script>
 <script>
-  import {MERCH_FILTER} from '../scripts/portfolio/constants';
+  import {MERCH_FILTER, tileKind} from '../scripts/portfolio/constants';
   import {createRows} from '../scripts/portfolio/rows';
   import {startLinks} from '../scripts/portfolio/links';
   import {startKeys} from '../scripts/portfolio/keys';
@@ -1104,9 +1104,7 @@ if (emptyFilters.length > 0) {
       const lo = Math.max(1, Math.floor(tiles.length * 0.25));
       const hi = Math.max(lo + 1, Math.floor(tiles.length * 0.75));
       const offset = lo + Math.floor(Math.random() * (hi - lo));
-      const frag = document.createDocumentFragment();
-      for (const el of [...tiles.slice(offset), ...tiles.slice(0, offset)]) frag.appendChild(el);
-      grid.appendChild(frag);
+      putBack([...tiles.slice(offset), ...tiles.slice(0, offset)]);
       /*
         arrange(), NOT layout(). This is the bug Chris reported twice.
 
@@ -1527,9 +1525,7 @@ if (emptyFilters.length > 0) {
 
     const restoreOrder = () => {
       if (!preGather) return;
-      const frag = document.createDocumentFragment();
-      for (const el of preGather) frag.appendChild(el);
-      grid.appendChild(frag);
+      putBack(preGather);
       preGather = null;
       // The deal is back, so the set's shelf has nothing left to hold
       // apart - leaving it would level the columns at an arbitrary tile.
@@ -1550,9 +1546,7 @@ if (emptyFilters.length > 0) {
         grid drifts further from the dealt arrangement with every click.
       */
       if (preGather) {
-        const back = document.createDocumentFragment();
-        for (const el of preGather) back.appendChild(el);
-        grid.appendChild(back);
+        putBack(preGather);
       } else {
         rememberOrder();
       }
@@ -1862,9 +1856,7 @@ if (emptyFilters.length > 0) {
         const REST_BY_KIND = true;
         // A wordmark or logo: marked as one in Studio, or simply twice as wide
         // as tall (data-wide) - most wordmarks are never marked by hand.
-        const kindOf = (el: HTMLElement) =>
-          el.matches(MERCH_FILTER) ? 0 : el.classList.contains('pf-item--mark') || el.dataset.wide !== undefined ? 1 : 2;
-        if (REST_BY_KIND) rest.sort((a, b) => kindOf(a) - kindOf(b));
+        if (REST_BY_KIND) rest.sort((a, b) => tileKind(a) - tileKind(b));
         for (const el of rest) el.classList.add('is-minor');
         /*
           A WORDMARK GETS TWO COLUMNS. Chris: "one of the wordmark tiles is
@@ -2098,7 +2090,7 @@ if (emptyFilters.length > 0) {
         for (const el of roles.rest) {
           (el as any).__pfRole = 'minor';
           // The wordmarks keep together - see WORDMARKS STACK in the layout.
-          if (!el.matches(MERCH_FILTER) && (el.classList.contains('pf-item--mark') || el.dataset.wide !== undefined)) {
+          if (tileKind(el) === 1) {
             (el as any).__pfKind = 'mark';
           }
         }

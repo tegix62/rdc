@@ -16,25 +16,21 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir, readFile} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {readFile} from 'node:fs/promises'
+import {buildTo} from './lib/bundle.mjs'
 import * as pw from 'playwright'
 import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const {check, failures} = checker()
-const outdir = path.join(root, 'node_modules', '.cache', 'post-baseline')
-await mkdir(outdir, {recursive: true})
-await build({
+const flowFile = await buildTo('post-baseline', 'flow.mjs', {
   stdin: {contents: `export * from '${root}/src/lib/layout/postFlow.ts'`, resolveDir: root, loader: 'ts'},
-  outfile: path.join(outdir, 'flow.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
-const F = await import(path.join(outdir, 'flow.mjs'))
-await build({
-  stdin: {contents: `import {fitPostPage} from '${root}/src/lib/layout/postBaseline.ts'; window.fitPostPage = fitPostPage`, resolveDir: root, loader: 'ts'},
-  outfile: path.join(outdir, 'fit.js'), bundle: true, format: 'iife', platform: 'browser', logLevel: 'error',
+const F = await import(flowFile)
+const fitFile = await buildTo('post-baseline', 'fit.js', {
+  stdin: {contents: `import {fitPostPage} from '${root}/src/lib/layout/postBaseline.ts'; window.fitPostPage = fitPostPage`, resolveDir: root, loader: 'ts'}, format: 'iife', platform: 'browser',
 })
-const fitJs = await readFile(path.join(outdir, 'fit.js'), 'utf8')
+const fitJs = await readFile(fitFile, 'utf8')
 
 /* the site's stylesheet, in global.css's order */
 const global = await readFile(path.join(root, 'src/styles/global.css'), 'utf8')

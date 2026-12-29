@@ -6,16 +6,12 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {fakeD1, memBucket, checker} from './lib/fake-d1.mjs'
 import * as S from '../src/lib/rooms/store.ts'
 const {check, done} = checker()
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const outdir = path.join(root, 'node_modules', '.cache', 'rooms-admin-test')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'admin.mjs')
-await build({entryPoints: [path.join(root, 'functions/api/rooms-admin/[[path]].ts')], outfile, bundle: true, format: 'esm', platform: 'neutral', logLevel: 'error'})
+const outfile = await buildTo('rooms-admin-test', 'admin.mjs', {entryPoints: [path.join(root, 'functions/api/rooms-admin/[[path]].ts')], platform: 'neutral'})
 const {onRequest} = await import(outfile)
 
 const alg = {name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256'}

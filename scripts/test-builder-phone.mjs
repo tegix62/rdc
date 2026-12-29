@@ -7,14 +7,10 @@
 import {checker} from './lib/fake-d1.mjs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 const {check, done} = checker()
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const outdir = path.join(root, 'node_modules', '.cache', 'builder')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'phone.mjs')
-await build({stdin: {contents: `export {pageRowsPhone} from './src/lib/builder/phoneRows.ts'; export {pageRows} from './src/lib/builder/rows.ts'`, resolveDir: root, loader: 'ts'}, outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
+const outfile = await buildTo('builder', 'phone.mjs', {stdin: {contents: `export {pageRowsPhone} from './src/lib/builder/phoneRows.ts'; export {pageRows} from './src/lib/builder/rows.ts'`, resolveDir: root, loader: 'ts'}})
 const {pageRowsPhone, pageRows} = await import(outfile)
 
 const img = (k, w, h) => ({_type: 'mediaImage', _key: k, image: {asset: {_ref: `image-${k}abc-${w}x${h}-jpg`}}})

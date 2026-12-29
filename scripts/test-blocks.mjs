@@ -6,16 +6,12 @@
 import {checker} from './lib/fake-d1.mjs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir, readFile} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {readFile} from 'node:fs/promises'
+import {buildTo} from './lib/bundle.mjs'
 const {check, done} = checker()
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const outdir = path.join(root, 'node_modules', '.cache', 'blocks')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'blocks.mjs')
-await build({
+const outfile = await buildTo('blocks', 'blocks.mjs', {
   stdin: {contents: `export * from './src/lib/blocks.ts'; export {newItem} from './src/lib/layout/pageBody.ts'; export * from './src/lib/button.ts'; export {embedWidth} from './src/lib/embed.ts'; export {pageRows} from './src/lib/builder/rows.ts'; export {rowsToLayout} from './src/lib/builder/toLayout.ts'; export {pageRowsPhone} from './src/lib/builder/phoneRows.ts'; export {aboutAsBlocks} from './src/lib/builder/fixedPage.ts'; export {setHeading} from './src/lib/builder/edit.ts'; export {workRow, workHeight} from './src/lib/workRow.ts'; export {reconcile} from './src/lib/builder/shuffle.ts'; export {parsePostLayout} from './src/lib/layout/postFlow.ts'; export {oneContactForm} from './src/lib/oneContactForm.ts'; export {shufflePicked} from './src/lib/builder/shuffle.ts'; export {LATTICES} from './src/lib/layout/lattices.ts';`, resolveDir: root, loader: 'ts'},
-  outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
 const {ADD_CHOICES, PAGE_BLOCK_TYPES, newBlock, newItem, buttonLink, buttonProblem, embedWidth, pageRows, rowsToLayout, pageRowsPhone, oneContactForm, shufflePicked, LATTICES, aboutAsBlocks, setHeading, workRow, workHeight, reconcile, parsePostLayout} = await import(outfile)
 const read = (f) => readFile(path.join(root, f), 'utf8')

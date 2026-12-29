@@ -6,19 +6,14 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const {eq, failures} = checker()
 
-const outdir = path.join(root, 'node_modules', '.cache', 'cluster-card-test')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'clusterCard.mjs')
-await build({
-  entryPoints: [path.join(root, 'src/lib/clusterCard.ts')],
-  outfile, bundle: true, format: 'esm', platform: 'node', packages: 'external', logLevel: 'error',
+const outfile = await buildTo('cluster-card-test', 'clusterCard.mjs', {
+  entryPoints: [path.join(root, 'src/lib/clusterCard.ts')], packages: 'external',
 })
 const {firstLine, clusterCard, LINE_MAX} = await import(outfile)
 

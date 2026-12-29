@@ -26,8 +26,7 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
@@ -39,18 +38,10 @@ const eq = (name, actual, expected) => {
   check(name, a === b, a === b ? a : `got ${a}, wanted ${b}`)
 }
 
-const outdir = path.join(root, 'node_modules', '.cache', 'site-index-test')
-await mkdir(outdir, {recursive: true})
 const bundleOf = async (entry, name) => {
-  const outfile = path.join(outdir, name)
-  await build({
+  const outfile = await buildTo('site-index-test', name, {
     entryPoints: [path.join(root, entry)],
-    outfile,
-    bundle: true,
-    format: 'esm',
-    platform: 'node',
     packages: 'external',
-    logLevel: 'error',
   })
   return import(outfile)
 }

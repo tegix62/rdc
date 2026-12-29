@@ -6,8 +6,7 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {dealWall, reroll, postBody} from './lib/layout-fixtures.mjs'
 import {checker} from './lib/check.mjs'
 
@@ -15,15 +14,11 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const {check, failures} = checker()
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
-const outdir = path.join(root, 'node_modules', '.cache', 'layout-core')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'core.mjs')
-await build({
+const outfile = await buildTo('layout-core', 'core.mjs', {
   stdin: {
     contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './src/lib/layout/postFlow.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts'; export * from './studio/lib/postLayoutOps.ts';`,
     resolveDir: root, loader: 'ts',
   },
-  outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
 const L = await import(outfile)
 
@@ -505,7 +500,6 @@ check('every site style leads in whole units', Object.values(sty).every((t) => N
   }
   check('a Room layout deals the room pieces, fits, and survives save and load', ok)
 }
-
 
 /* Blog posts: the Post lattice */
 {

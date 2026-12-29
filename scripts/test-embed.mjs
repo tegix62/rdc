@@ -9,19 +9,14 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const {check, done} = checker()
 
-const outdir = path.join(root, 'node_modules', '.cache', 'embed-test')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'embed.mjs')
-await build({
-  entryPoints: [path.join(root, 'src/lib/embed.ts')],
-  outfile, bundle: true, format: 'esm', platform: 'node', packages: 'external', logLevel: 'error',
+const outfile = await buildTo('embed-test', 'embed.mjs', {
+  entryPoints: [path.join(root, 'src/lib/embed.ts')], packages: 'external',
 })
 const {parseEmbed, embedProblem, embedHtml} = await import(outfile)
 
@@ -64,8 +59,7 @@ check('the real paste renders as one iframe and nothing else',
 
 /* every address Studio shows a still for plays on the page */
 {
-  const out = path.join(outdir, 'video.mjs')
-  await build({entryPoints: [path.join(root, 'src/lib/video.ts')], outfile: out, bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
+  const out = await buildTo('embed-test', 'video.mjs', {entryPoints: [path.join(root, 'src/lib/video.ts')]})
   const {embedUrl, linkShape, videoShape, clipShapes} = await import(out)
   const id = 'dQw4w9WgXcQ'
   const missed = [`https://www.youtube.com/watch?v=${id}`, `https://www.youtube.com/watch?v=${id}?si=x`, `https://m.youtube.com/watch?v=${id}`, `https://youtu.be/${id}?si=xyz`, `https://www.youtube.com/shorts/${id}?feature=share`, `https://www.youtube.com/live/${id}?feature=share`, `https://www.youtube.com/embed/${id}`, `https://www.youtube-nocookie.com/embed/${id}`, `youtube.com/watch?v=${id}`]

@@ -7,15 +7,10 @@ import {checker} from './lib/fake-d1.mjs'
 const {check, done} = checker()
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const outdir = path.join(root, 'node_modules', '.cache', 'page-body')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'page-body.mjs')
-await build({
+const outfile = await buildTo('page-body', 'page-body.mjs', {
   stdin: {contents: `export * from './src/lib/layout/pageBody.ts'; export * from './src/lib/layout/postFlow.ts'; export * from './src/lib/layout/postInventory.ts';`, resolveDir: root, loader: 'ts'},
-  outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
 const {sectionsToBody, postCells, postInventory, addContent, removeContent, keysOf, textPatch} = await import(outfile)
 

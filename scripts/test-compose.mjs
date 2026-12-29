@@ -9,21 +9,16 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
 import {existsSync} from 'node:fs'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const {check, done} = checker()
 
-const outdir = path.join(root, 'node_modules', '.cache', 'compose-test')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'compose.mjs')
-await build({
+const outfile = await buildTo('compose-test', 'compose.mjs', {
   // Each part as it exists, so the breaker is testable before the rules are written.
   stdin: {contents: ['breaks', 'hyphenRules'].map((f) => `export * from './src/lib/compose/${f}.ts';`).filter((l, i) => i === 0 || existsSync(path.join(root, 'src/lib/compose/hyphenRules.ts'))).join(' '), resolveDir: root, loader: 'ts'},
-  outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
 const C = await import(outfile)
 

@@ -18,8 +18,7 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
@@ -31,22 +30,14 @@ const {check, done} = checker()
   through esbuild like the other lib tests. Only the pure helpers are exercised;
   nothing here touches the network.
 */
-const outdir = path.join(root, 'node_modules', '.cache', 'peek-grid')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'queries.mjs')
-await build({
+const outfile = await buildTo('peek-grid', 'queries.mjs', {
   entryPoints: [path.join(root, 'src/lib/queries.ts')],
-  outfile,
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
   packages: 'external',
   define: {
     // Off, so the client reads published content only - see sanity.ts.
     'import.meta.env.PUBLIC_IS_PREVIEW': '"false"',
     'import.meta.env.PUBLIC_SANITY_STUDIO_URL': '"https://example.sanity.studio"',
   },
-  logLevel: 'error',
 })
 const {fitToRows, cellsUsedBy, PEEK_COLUMNS, displayedRef} = await import(outfile)
 

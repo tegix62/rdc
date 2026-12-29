@@ -4,8 +4,7 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import * as pw from 'playwright'
@@ -13,16 +12,12 @@ import {checker} from './lib/fake-d1.mjs'
 const {check, done} = checker()
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const outdir = path.join(root, 'node_modules', '.cache', 'post-sets')
-await mkdir(outdir, {recursive: true})
-await build({
+const flowFile = await buildTo('post-sets', 'flow.mjs', {
   stdin: {contents: `export * from '${root}/src/lib/layout/postFlow.ts'; export * from '${root}/src/lib/layout/lattices.ts'; export * as setspots from '${root}/src/lib/layout/postSet.ts'`, resolveDir: root, loader: 'ts'},
-  outfile: path.join(outdir, 'flow.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
-}).catch(async () => build({
+}).catch(() => buildTo('post-sets', 'flow.mjs', {
   stdin: {contents: `export * from '${root}/src/lib/layout/postFlow.ts'; export * from '${root}/src/lib/layout/lattices.ts'`, resolveDir: root, loader: 'ts'},
-  outfile: path.join(outdir, 'flow.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 }))
-const F = await import(path.join(outdir, 'flow.mjs'))
+const F = await import(flowFile)
 const lat = F.LATTICES.six
 const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex')
 

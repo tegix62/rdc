@@ -24,15 +24,10 @@ check('SET_MODES are the five modes in order', JSON.stringify(S.SET_MODES.map((m
 /* Task 2: a sketches box in a blog layout can be a set */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const outdir = path.join(root, 'node_modules', '.cache', 'layout-sets')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'sets.mjs')
-await build({
+const outfile = await buildTo('layout-sets', 'sets.mjs', {
   stdin: {contents: `export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/spec.ts';`, resolveDir: root, loader: 'ts'},
-  outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
 const L = await import(outfile)
 const lat = L.LATTICES.six

@@ -24,8 +24,8 @@
 
   Usage: node scripts/audit-animated.mjs [--json out.json]
 */
-import {build} from 'esbuild'
-import {writeFile, mkdir} from 'node:fs/promises'
+import {buildTo} from './lib/bundle.mjs'
+import {writeFile} from 'node:fs/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 
@@ -51,10 +51,7 @@ const DATASET = 'production'
     node_modules, because bare specifiers resolve relative to the importing
     file. From /tmp there is nothing to find.
 */
-const outdir = path.join(root, 'node_modules/.cache/audit')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'animated.mjs')
-await build({
+const outfile = await buildTo('audit', 'animated.mjs', {
   stdin: {
     contents: `
       export {isAnimatedSource} from './src/lib/animated.ts'
@@ -64,10 +61,6 @@ await build({
     sourcefile: 'entry.ts',
     loader: 'ts',
   },
-  outfile,
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
   packages: 'external',
   define: {
     // Off, so the client reads published content only - see sanity.ts.

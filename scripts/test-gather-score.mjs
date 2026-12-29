@@ -11,19 +11,14 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const {check, failures} = checker()
 
-const outdir = path.join(root, 'node_modules', '.cache', 'gather-score')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'score.mjs')
-await build({
+const outfile = await buildTo('gather-score', 'score.mjs', {
   entryPoints: [path.join(root, 'src/scripts/portfolio/score.ts')],
-  outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
 const {measure, total, hardFailures} = await import(outfile)
 

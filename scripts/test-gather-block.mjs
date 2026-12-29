@@ -11,17 +11,13 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const {check, failures} = checker()
 
-const outdir = path.join(root, 'node_modules', '.cache', 'gather-block')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'gather.mjs')
-await build({entryPoints: [path.join(root, 'src/lib/gather.ts')], outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error'})
+const outfile = await buildTo('gather-block', 'gather.mjs', {entryPoints: [path.join(root, 'src/lib/gather.ts')]})
 const {gatherLayout} = await import(outfile)
 
 let n = 0

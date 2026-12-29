@@ -252,7 +252,11 @@ unused, are live (`portfolio/up-close.astro` builds them): keep their rules.
   lines (checked values, not on screen). Removed; computed styles identical on every built page at 390, 600 and 1440.
 - [x] C3 Unused "optional" video mode in `videoFields.ts` removed; the summary's and credits' rich text in
   `caseStudy.ts` written once (`richText`). The compiled schema is identical before and after.
-- [ ] C4 One "bundle a source file for a test" helper: some 60 copies. About 300 lines (read).
+- [x] C4 `buildTo` in `scripts/lib/bundle.mjs` now makes the cache folder and bundles, in 45 scripts and
+  `scripts/lib/pages-tool.mjs`; same esbuild settings and folders, same ok/FAIL counts before and after. About 250 lines.
+  Left, they differ: `test-row-drag`, `test-row-miniature`, `test-studio-logo` (write an entry file first),
+  `test-layout-section`, `test-page-addresses`, `test-images`, `test-studio-lib`, `lib/load-schema` (other folders or
+  settings), the ones that bundle in memory, the `build-*` scripts, and `audit-gather` (opens the preview site).
 - [x] C5 35 tests now use `scripts/lib/check.mjs`; same ok/FAIL counts and exit codes before and after, and each exits
   non-zero with the helper forced to fail. Left, their `check()` compares two values and prints its own way:
   `test-images.mjs`, `test-portfolio-filters.mjs`, `test-markdown-to-portable-text.mjs`, `test-optical-margins.mjs`,

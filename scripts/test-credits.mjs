@@ -16,8 +16,7 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {buildTo} from './lib/bundle.mjs'
 import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
@@ -29,17 +28,9 @@ const eq = (name, actual, expected) => {
   check(name, a === e, a === e ? a : `got ${a}, wanted ${e}`)
 }
 
-const outdir = path.join(root, 'node_modules', '.cache', 'credits-test')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'credits.mjs')
-await build({
+const outfile = await buildTo('credits-test', 'credits.mjs', {
   entryPoints: [path.join(root, 'src/lib/credits.ts')],
-  outfile,
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
   packages: 'external',
-  logLevel: 'error',
 })
 const {parseCreditLines, contributorsOf, principalTypeOf, creditsHtml, hasCreditsText} = await import(outfile)
 

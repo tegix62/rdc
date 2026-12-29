@@ -8,16 +8,13 @@
 */
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {mkdir, readFile} from 'node:fs/promises'
-import {build} from 'esbuild'
+import {readFile} from 'node:fs/promises'
+import {buildTo} from './lib/bundle.mjs'
 import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const {check, failures} = checker()
 
-const outdir = path.join(root, 'node_modules', '.cache', 'layout-schema')
-await mkdir(outdir, {recursive: true})
-const outfile = path.join(outdir, 'schema.mjs')
 const stub = {
   name: 'sanity-stub',
   setup(b) {
@@ -28,9 +25,8 @@ const stub = {
     }))
   },
 }
-await build({
-  stdin: {contents: `export {default as layout} from './studio/schemaTypes/layout.ts'`, resolveDir: root, loader: 'ts'},
-  outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error', plugins: [stub],
+const outfile = await buildTo('layout-schema', 'schema.mjs', {
+  stdin: {contents: `export {default as layout} from './studio/schemaTypes/layout.ts'`, resolveDir: root, loader: 'ts'}, plugins: [stub],
 })
 const {layout} = await import(outfile)
 const index = await readFile(path.join(root, 'studio/schemaTypes/index.ts'), 'utf8')

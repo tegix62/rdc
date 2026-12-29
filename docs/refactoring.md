@@ -285,9 +285,8 @@ unused, are live (`portfolio/up-close.astro` builds them): keep their rules.
 - [x] C6 The Rooms browser start-up (`openDemo`, `openDraft`) is in `scripts/lib/rooms-demo.mjs`, used by 20 tests; same
   checks and results before and after. Left, they start differently: baseline, connection, demo, desktop-header, hand,
   menu, phone, picks-client, send, type-on-page, typed-kept.
-- [ ] C7 Seven hand-run live-test workflows that are copies; make one with a choice. About 240 lines (read).
-  **needs Chris:** workflows.
-  **Chris, 29 Dec: make one.**
+- [x] C7 Seven by-hand live checks were copies; now one, `test-live.yml` ("Run one check on the live preview"), with a
+  drop-down (Chris, 29 Dec). The loupe, trials and tile-upgrade ones stay: they push pictures or run on a push.
 - [x] C8 The one-time privacy policy loader, its converter, test, file and workflow removed (Chris, 29 Dec). The live
   page was newer than the file (1 Dec against 18 Aug).
 - [x] C9 `stress-rooms-sets.mjs` and `tune-home.mjs` removed (Chris, 29 Dec), with the data the second one was fed.

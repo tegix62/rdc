@@ -15,7 +15,7 @@ import {COPY} from './ui/copy'
 import {Icon} from '../icons'
 import {TIGHT, useNarrow} from './narrow'
 import {RButton} from '../button'
-import {useNativeDrag} from '../useNativeDrag'
+import {useDrag} from '../useDrag'
 
 /* The row's own controls (new page, up, down, Wording) show on the row under the pointer, the open row and the row with focus; a touch screen has no pointer, so there they always show. They stay in the page either way. */
 const ROW_CSS = `[data-block] [data-row-controls]{opacity:0}[data-block]:hover [data-row-controls],[data-block]:focus-within [data-row-controls],[data-block][data-row-open] [data-row-controls]{opacity:1}@media (hover:none){[data-block] [data-row-controls]{opacity:1}}`
@@ -43,17 +43,16 @@ export type Props = {
 
 export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove, inline, onSelect, body, hidden = new Set()}: Props) {
   const tight = useNarrow(TIGHT)
-  const drag = useNativeDrag<string>()
+  const drag = useDrag('cards')
 
   const move = (id: string, to: number) => {
     const next = moveBlock(blocks, id, to)
     if (next !== blocks) onChange(next)
   }
-  const drop = (dragging: string, overId: string) => {
-    if (dragging === overId) return
-    // moving up lands before the row it is dropped on, moving down lands after it: both are "to that row's place"
-    move(dragging, blocks.findIndex((b) => b.id === overId))
-  }
+  /* the rows that can be picked up, by their handles: the cover stays first and hidden blocks are not rows */
+  const rows = blocks.filter((b) => b.type !== 'cover' && !hidden.has(b.id)).map((b) => b.id)
+  /* the dragged one takes the place of the row that was where it lands */
+  const drop = (next: string[], moved: string) => move(moved, blocks.findIndex((b) => b.id === rows[next.indexOf(moved)]))
 
   return (
     <Stack gap={1}>
@@ -74,15 +73,15 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
           </label>
         )
         return (
-          <Card key={b.id} border data-block data-block-id={b.id} data-type={b.type} {...(isOpen ? {'data-row-open': ''} : {})} tone={drag.dragging === b.id ? 'primary' : 'default'}
-            {...drag.onto((moved) => drop(moved, b.id))}>
+          <Card key={b.id} border data-block data-block-id={b.id} data-type={b.type} {...(isOpen ? {'data-row-open': ''} : {})} style={drag.look(b.id)}
+            {...(!cover && rows.length > 1 ? drag.on(b.id, rows, drop, (at) => !!at.closest('[data-drag]')) : {})}>
             <Flex align="center" gap={2} paddingX={2} paddingY={1} data-bar style={{cursor: onSelect ? 'pointer' : undefined}}
               onClick={(e) => { if (onSelect && !(e.target as HTMLElement).closest('button, input, label, [data-drag]')) onSelect(b.id) }}>
               {cover ? (
                 <Box style={{width: 18}} />
               ) : (
-                <span data-drag draggable aria-label="Drag to move" title="Drag to move" style={{cursor: 'grab', width: 18, textAlign: 'center', color: '#1a1a1a', userSelect: 'none', display: 'flex', justifyContent: 'center'}}
-                  {...drag.from(b.id)} onDragStart={(e) => { drag.from(b.id).onDragStart(); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.id) }}><Icon name="grip" size={18} /></span>
+                /* a finger's room around the grip, taking none in the row */
+                <span data-drag aria-label="Drag to move" title="Drag to move" style={{cursor: 'grab', width: 44, height: 44, margin: '-13px', flex: 'none', alignItems: 'center', color: '#1a1a1a', userSelect: 'none', WebkitTouchCallout: 'none', display: 'flex', justifyContent: 'center'}}><Icon name="grip" size={18} /></span>
               )}
               <Box flex={1} style={{minWidth: 0}}>
                 <Flex gap={2} align="baseline">

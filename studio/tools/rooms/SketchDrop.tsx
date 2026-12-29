@@ -15,7 +15,7 @@ import {SketchSelectBar} from './SketchSelectBar'
 import {moveTo, parseNumbers, reverseSelected} from './rangeOps'
 import {RButton} from '../button'
 import {useNarrow} from './narrow'
-import {useNativeDrag} from '../useNativeDrag'
+import {useDrag} from '../useDrag'
 import {Icon} from '../icons'
 
 type Item = {id: number; number: number; kind: string; caption: string | null; originalSaved?: boolean}
@@ -128,12 +128,15 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '',
   )
 }
 
+/** a tile is picked up anywhere but on its buttons */
+export const notAButton = (at: Element) => !at.closest('button, input, label, a')
+
 export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclaimer, onChanged, confirmLive}: {
   env: Env; roomId: number; phaseId: number; updateId: number; sent: boolean; items: Item[]; disclaimer: string
   onChanged: () => Promise<unknown>; confirmLive: () => Promise<boolean>
 }) {
   const narrow = useNarrow()
-  const drag = useNativeDrag<number>()
+  const drag = useDrag('grid')
   const [selecting, setSelecting] = useState(false)
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const [removed, setRemoved] = useState(0) // how often sketches were removed: the count of the last upload goes with them
@@ -172,19 +175,6 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
     requestAnimationFrame(() => document.querySelector(`[data-sketch][data-number="${n}"]`)?.scrollIntoView({block: 'center'}))
     return true
   }
-  const reorder = async (dragging: number, overId: number) => {
-    if (dragging === overId) return
-    const ids = list.map((i) => i.id)
-    const from = ids.indexOf(dragging)
-    const to = ids.indexOf(overId)
-    ids.splice(from, 1)
-    ids.splice(to, 0, dragging)
-    try {
-      await env.api(`/updates/${updateId}/items/order`, {method: 'POST', json: {itemIds: ids}})
-      env.forgetPictures?.()
-      await onChanged()
-    } catch (e) { env.onFail(e) }
-  }
   const remove = async (i: Item) => {
     if (!(await env.sure(`Remove sketch ${i.number}? ${sent ? 'The client sees it at once. ' : ''}Its number is retired, never reused.`, 'Remove'))) return
     try {
@@ -206,10 +196,10 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
             onMove={(to) => reorderTo(moveTo(order, pickedIds(), to))} onReverse={() => reorderTo(reverseSelected(order, pickedIds()))} onRemove={removeSelected} onJump={jumpTo} />}
           <div data-sketch-grid style={{display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${narrow ? 96 : 64}px, 1fr))`, gap: 6}}>
             {list.map((i) => (
-              <div key={i.id} data-sketch data-number={i.number} draggable={!sent && !selecting} title={sent ? `Sketch ${i.number}` : `Sketch ${i.number}: drag to reorder`} {...(picked.has(i.id) ? {'data-selected': ''} : {})} {...(found === i.number ? {'data-found': ''} : {})}
+              <div key={i.id} data-sketch data-number={i.number} title={sent ? `Sketch ${i.number}` : `Sketch ${i.number}: drag to reorder`} {...(picked.has(i.id) ? {'data-selected': ''} : {})} {...(found === i.number ? {'data-found': ''} : {})}
                 onClick={selecting ? () => setPicked((p) => { const n = new Set(p); if (n.has(i.id)) n.delete(i.id); else n.add(i.id); return n }) : undefined}
-                {...drag.from(i.id)} {...drag.onto((moved) => reorder(moved, i.id))}
-                style={{position: 'relative', border: picked.has(i.id) ? '3px solid #002885' : found === i.number ? '3px solid #1a1a1a' : '1px solid #1a1a1a', cursor: selecting ? 'pointer' : sent ? 'default' : 'grab', opacity: drag.dragging === i.id ? 0.4 : 1}}>
+                {...(!sent && !selecting && order.length > 1 ? drag.on(String(i.id), order.map(String), (next) => reorderTo(next.map(Number)), notAButton) : {})}
+                style={{position: 'relative', border: picked.has(i.id) ? '3px solid #002885' : found === i.number ? '3px solid #1a1a1a' : '1px solid #1a1a1a', cursor: selecting ? 'pointer' : sent ? 'default' : 'grab', background: '#fff', userSelect: 'none', WebkitTouchCallout: 'none', ...drag.look(String(i.id))}}>
                 <Thumb env={env} path={`/files/${i.number}`} label={`Sketch ${i.number}`} />
                 {i.originalSaved === false && <span data-original-waiting style={{position: 'absolute', left: 0, top: 0, right: 0, background: '#fff', color: '#1a1a1a', border: '1px solid #1a1a1a', fontFamily: "'Inter Tight', system-ui, sans-serif", fontWeight: 600, fontSize: 11, lineHeight: 1.2, padding: '2px 4px'}}>{COPY.upload.waitingTag}</span>}
                 <Flex align="center" style={{position: 'absolute', left: 0, right: 0, bottom: 0, background: '#fff'}}>
@@ -219,7 +209,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
               </div>
             ))}
           </div>
-          <Text size={0} muted>{sent ? 'Sent: the client has seen these numbers, so their order stays.' : selecting ? 'Tap sketches to select them.' : narrow ? 'To change the order, select sketches and move them. The numbers follow.' : 'Drag to change the order; the numbers follow.'}</Text>
+          <Text size={0} muted>{sent ? 'Sent: the client has seen these numbers, so their order stays.' : selecting ? 'Tap sketches to select them.' : 'Drag to change the order; the numbers follow.'}</Text>
         </>
       )}
     </Stack>

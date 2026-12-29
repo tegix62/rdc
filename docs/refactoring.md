@@ -37,6 +37,9 @@ After P12, P13 and M1 to M5: **106,234**. It went up: about 110 of that is the t
 shared parts of M3 to M5 (`PlusButton`, `PickedPiece.tsx`, `useDeals`) came out longer than the copies they replaced.
 
 After T1, T2, T4, T6, P17, P18, R14, R15 and the dead stage editor: **104,066** (105,311 before them).
+After R1 to R3, R11, R13, R17 and part of R12: **105,108** (104,070 before them). It went up: about 510 of the 1,040 is new
+tests, and most of the rest is the three fixes (`uploadJob.ts`, `keptChanges.ts`) and the imports and typed props of the files
+`Composer.tsx` was split into.
 
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
 

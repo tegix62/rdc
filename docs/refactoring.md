@@ -234,8 +234,8 @@ unused, are live (`portfolio/up-close.astro` builds them): keep their rules.
 - [x] C1 Styles for retired block types and other classes nothing makes (`06-case-study.css`, `08-media.css`,
   `01-base.css`, `16-plain.css`, `05-portfolio-grid.css`). About 250 lines (checked for the main classes). Removed;
   computed styles of every element on every built page identical at 390, 600 and 1440.
-- [ ] C2 Phone styles overridden later in the same block (`05-portfolio-grid.css`, `02-site-chrome.css`). About 45
-  lines (checked values, not on screen).
+- [x] C2 Phone styles overridden later in the same block (`05-portfolio-grid.css`, `02-site-chrome.css`). About 45
+  lines (checked values, not on screen). Removed; computed styles identical on every built page at 390, 600 and 1440.
 - [ ] C3 Unused "optional" video mode in `videoFields.ts`, about 30 lines (checked); rich-text setup written twice in
   `caseStudy.ts`, about 12 lines (read).
 - [ ] C4 One "bundle a source file for a test" helper: some 60 copies. About 300 lines (read).

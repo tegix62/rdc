@@ -148,8 +148,6 @@
     /* Its own line, so the arrange and view groups stay together below it
        rather than being pulled up into a gap beside the last filter. */
     flex: 1 1 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
   }
 
   /*
@@ -220,10 +218,6 @@
     gap: var(--space-1);
   }
 
-  .pf-btn--span {
-    grid-column: 1 / -1;
-  }
-
   /*
     THE TOOLS SHARE ONE ROW INSTEAD OF TWO.
 
@@ -254,25 +248,18 @@
   */
   .pf-group--arrange {
     display: grid;
-    grid-template-columns: 1fr auto;
     gap: var(--space-1);
     align-items: stretch;
   }
 
   /*
-    Said here rather than left to the block above, which declares the same
-    thing at the same breakpoint and then loses to `.pf-group { display:
-    contents }` further down on source order alone. Two rules of equal
-    specificity disagreeing about one element, with the more explicit one
-    losing, is how the bug above survived a reading of the file.
+    The filters' two columns are said here, after `.pf-group { display:
+    contents }`: at equal specificity that rule would otherwise win on source
+    order alone.
   */
   .pf-group--filters {
     display: grid;
     grid-template-columns: 1fr 1fr;
-  }
-
-  .pf-btn--span {
-    grid-column: auto;
   }
 
   /*
@@ -284,8 +271,7 @@
     which is the orphaned-control problem this block was written to fix,
     arriving from the opposite direction.
 
-    Spanning keeps the internal `1fr auto`: Shuffle takes the room, the
-    zoom pair stays the width of two glyphs.
+    The two columns inside it are set just below.
   */
   .pf-group--arrange {
     grid-column: 1 / -1;

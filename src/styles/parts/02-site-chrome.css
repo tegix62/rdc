@@ -177,13 +177,6 @@
 }
 
 @media (max-width: 62rem) {
-  .site-nav__inner {
-    min-height: 4rem;
-    /* Horizontal padding stays var(--space-3), matching .wrap - only the
-       vertical padding changes here for the shorter collapsed bar. */
-    padding: 0.75rem var(--space-3);
-  }
-
   /* The links are visible now, so there is nothing for it to toggle. */
   .site-nav__toggle {
     display: none;

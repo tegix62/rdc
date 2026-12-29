@@ -40,7 +40,7 @@ After T1, T2, T4, T6, P17, P18, R14, R15 and the dead stage editor: **104,066** 
 After R1 to R3, R11, R13, R17 and part of R12: **105,106** (104,070 before them). It went up: about 510 of the 1,040 is new
 tests, and most of the rest is the three fixes (`uploadJob.ts`, `keptChanges.ts`) and the imports and typed props of the files
 `Composer.tsx` was split into.
-After overnight run 1 (29 Dec): **102,843**.
+After overnight run 1 (29 Dec): **102,843**. After run 2: **101,237**.
 After the visible half of R12: **105,286** (105,106 before it). Up by the new tests; the studio code itself is about even.
 
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
@@ -71,13 +71,13 @@ GitHub's checks on that commit pass. If anything fails, leave it on the branch a
 
 **Summary.** End by writing, under this line, at most ten lines: date, what changed, what to look at, what needs Chris.
 
-- 29 Dec, run 1. All unread areas read; findings are S, F and C below. All merged. 162 tests passed.
-- Code: 105,286 lines to 102,722. 20 Rooms tests share one start-up. Out: the unreachable Type view, the old Layouts tool's leftovers, unused styles.
-- Fixed: changing a result's number in the Site tool doubled the words after it. No published result was affected.
-- Look at: the Portfolio page, and the results in the Site tool.
-- Needs you, first: S7, the video upload password is in the Studio's public code.
-- Needs you: F8 to F12, fix these portfolio bugs? F2 and F4, keep `?v=rules` and `?mode=`? C7 to C9, in the list.
-- Next: C4, C5, then the open Pages, Rooms and test items.
+- 29 Dec, two runs. All unread areas read; findings are S, F and C. All merged; 162 tests passed.
+- Code: 105,286 lines to 101,237. Unused view, tools and styles out; test code shared.
+- Chris's call: swiping between pages (and arrow-key page flips) is removed; shows at the next publish.
+- Fixed: a result's number doubling words (Site tool); three clicks eating a paragraph break (Rooms preview).
+- Two failing tests were faults in the tests, not the site. One Safari-engine stall (T11) is still open.
+- Next job, agreed: replace the video upload password with a signed-in check (S7).
+- Needs Chris: F2, F4, F7 (rest), F8 to F12, C7 to C9. The other open items are still to do.
 
 ## Pages
 
@@ -242,7 +242,8 @@ shared tool parts, most of `studio/lib`. Schema types were only partly read; the
   site that already reads doubled.
 - [x] S6 Fixed (29 Dec): in the Rooms preview, three clicks swallowed the paragraph break. `TypeWords.tsx` now selects in the typed words' own document.
 - [ ] S7 Security, not refactoring: the video upload password is built into the public Studio's code, so anyone who
-  reads it could upload to the video store (read; the built code was not inspected). **needs Chris.**
+  reads it could upload to the video store (read; the built code was not inspected). Chris, 29 Dec: keeps uploading by dragging a file in; replace the password with a check
+  that the person is signed into the Studio.
 
 ## Styles, schema and scripts
 

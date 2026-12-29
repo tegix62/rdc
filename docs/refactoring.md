@@ -194,7 +194,7 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
   wiring removed. About 890 lines (checked).
 - [ ] F2 `lands()` in `world.ts`: tuning knobs no caller passes, and code off whenever `simple` is on. About 130
   lines; `?v=rules` still reaches it (read). **needs Chris:** drop the `?v=rules` comparison address?
-- [ ] F3 `world.ts` `heights2` and `caves` layouts, which no address allows. About 35 lines (checked).
+- [x] F3 `world.ts` `heights2` and `caves` layouts removed. World output and the built page's layouts identical.
 - [ ] F4 `?mode=heights` and `?mode=biomes`, reachable only by typing the address. About 180 lines (read).
   **needs Chris:** still wanted?
 - [ ] F5 The opened-set-with-card path never runs from the page. About 35 lines; tests exercise it (read).

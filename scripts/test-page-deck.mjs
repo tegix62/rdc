@@ -27,11 +27,11 @@
   Usage: node scripts/test-page-deck.mjs [preview-url] [prod-url]
 */
 import {chromium} from 'playwright'
-import {checker} from './lib/check.mjs'
 
 const BASE = (process.argv[2] ?? 'https://preview.rumeau-design-co.pages.dev').replace(/\/$/, '')
 const PROD = (process.argv[3] ?? 'https://rumeaudesign.co').replace(/\/$/, '')
 
+let failures = 0
 /*
   Failed checks are also collected and reprinted at the end.
 
@@ -40,7 +40,15 @@ const PROD = (process.argv[3] ?? 'https://rumeaudesign.co').replace(/\/$/, '')
   rounds of fetching progressively more of the same log to find out which
   check broke. The verdict belongs where it can always be seen.
 */
-const {check, failures, failed, miss} = checker()
+const failed = []
+const check = (name, ok, detail = '') => {
+  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
+  else {
+    failures += 1
+    failed.push(`${name}${detail ? ` - ${detail}` : ''}`)
+    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
+  }
+}
 
 /*
   Synthesised in the page, with a real target so the handler's walk up the
@@ -435,7 +443,7 @@ console.log('')
 
   if (!usable) {
     console.log('  (could not get a sideways scroller to swipe inside - this refusal went untested)')
-    miss()
+    failures += 1
   } else {
     const before = page.url()
     await page.evaluate(() => window.__swipe('[data-probe-strip]', -170, 0))
@@ -528,14 +536,14 @@ console.log('')
 }
 
 await browser.close()
-if (failures()) {
+if (failures) {
   console.log('')
   console.log('--- failed checks ---')
   for (const f of failed) console.log(`  FAIL  ${f}`)
 }
 console.log(
-  failures() === 0
+  failures === 0
     ? '\nThe deck moves on a deliberate swipe and refuses every gesture that was not one.'
-    : `\n${failures()} check(s) failed.`,
+    : `\n${failures} check(s) failed.`,
 )
-process.exit(failures() === 0 ? 0 : 1)
+process.exit(failures === 0 ? 0 : 1)

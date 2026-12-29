@@ -160,8 +160,10 @@ First:
   `looseDate.ts`. Small.
 - [x] R7 Bug (fixed, 29 Dec): pasted scope read "Weeks 2-3" as no week or week 2 alone, and kept prices with no
   currency sign ("Total: 1,200", "Deposit of 750", "50% due") as deliverables (`test-rooms-scope-paste.mjs`).
-- [ ] R8 On a computer a long final-files list is cut off, and a long top note can disappear (tested on layout
-  sizes, not in a browser). `deck/compose.ts`. Small to medium.
+- [x] R8 Bug, fixed: on the computer pages a long final-files list was cut off and a long top note vanished when the
+  update had no words of its own. The list now runs over as many boxes as it needs ("Download all" once, under the
+  last); the note follows the cover like an update's words. Measured in Chromium, both window shapes
+  (`test-rooms-deck-compose.mjs`).
 
 Later:
 

@@ -31,7 +31,7 @@ import {parse, evaluate} from '${root}/studio/node_modules/groq-js/dist/index.js
 const docs = () => (window.__docs ||= {})
 const clone = (o) => JSON.parse(JSON.stringify(o))
 const client = {
-  config: () => window.__config ?? {projectId: 'p', dataset: 'd'},
+  config: () => window.__config ?? {projectId: 'p', dataset: 'd', token: 'tool-token'},
   fetch: async (q, params) => {
     if (window.__groq) { if (window.__offline) throw new Error('no connection'); return clone(await (await evaluate(parse(q), {dataset: [...(window.__assets ?? []), ...Object.values(docs())], params})).get()) }
     /* the pictures query is run for real, so a Sketch's picture is left out by the query itself */
@@ -91,7 +91,7 @@ window.__rerender()`,
     resolveDir: root, loader: 'tsx',
   },
   format: 'iife', platform: 'browser', plugins: [stub],
-  alias: {react: path.join(root, 'studio/node_modules/react'), 'react-dom': path.join(root, 'studio/node_modules/react-dom')}, define: {'process.env.NODE_ENV': '"development"'},
+  alias: {react: path.join(root, 'studio/node_modules/react'), 'react-dom': path.join(root, 'studio/node_modules/react-dom')}, define: {'process.env.NODE_ENV': '"development"', 'import.meta.env': '{"SANITY_STUDIO_UPLOAD_URL":"https://upload.test/"}'},
 })
 return readFile(outfile, 'utf8')
 }

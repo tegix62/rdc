@@ -50,13 +50,24 @@ export function withCode(item: any, code: string): any {
 /* a YouTube or Vimeo address, or that of a video file */
 const videoAddress = (v: string) => { const t = v.trim(); return t && !/^https?:/i.test(t) ? `https://${t}` : t }
 const isFile = (v: string) => /^https:\/\/[^\s?#]+\.(mp4|webm|mov|m4v)([?#]\S*)?$/i.test(v)
-const videoProblem = (v: string) => { const a = videoAddress(v); return !a || embedUrl(a) || isFile(a) ? null : 'A YouTube or Vimeo link, or a link to a video file (.mp4)' }
+export const videoProblem = (v: string) => { const a = videoAddress(v); return !a || embedUrl(a) || isFile(a) ? null : 'A YouTube or Vimeo link, or a link to a video file (.mp4)' }
 /** The video with this address and no other: one video, so an upload it had gives way. An address that cannot play changes nothing. */
 export function withVideo(item: any, v: string): any {
   if (videoProblem(v)) return item
   const a = videoAddress(v), {url: _u, videoSrc: _s, videoFile, videoWebm, ...rest} = item
   if (!a) return {...rest, ...(videoFile && {videoFile}), ...(videoWebm && {videoWebm})}
   return {...rest, ...(embedUrl(a) ? {url: a} : {videoSrc: a})}
+}
+
+/** A media row's box (in a page's sections or a post's body) as the video at this address: its place and caption stay,
+    the picture goes. The same list back when there is no such box or the address cannot play. */
+export function videoInRow(list: any[], rowKey: string, itemKey: string, address: string): any[] {
+  const row = list.find((s) => s?._key === rowKey)
+  const was = row?.items?.find((i: any) => i?._key === itemKey)
+  if (!was || !address || videoProblem(address)) return list
+  const {image: _i, linkTo: _l, ...kept} = was
+  const next = withVideo({...kept, _type: 'mediaVideo'}, address)
+  return list.map((s) => (s === row ? {...s, items: s.items.map((i: any) => (i === was ? next : i))} : s))
 }
 
 /* 16px: any smaller and an iPhone zooms the page in when the field is tapped */

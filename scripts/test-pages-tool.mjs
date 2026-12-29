@@ -108,7 +108,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   await page.mouse.move(b.x + 100, b.y - 20); await settle()
   check('Place here shows over empty space between rows: a plus, no words, still labelled', (await page.locator('[data-place-here]').count()) === 1 && (await page.locator('[data-place-here]').innerText()).trim() === '' && (await page.locator('[data-place-here] [data-plus]').count()) === 1 && (await page.locator('[data-place-here]').getAttribute('aria-label')) === 'Place here')
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
-  check('a plus offers nine drawings, on the page, no heading, no Cancel', (await labels('[data-chooser]')) === 'Image,Text,Video,Button,Embed,Contact form,Mosaic,Gather,Work' && (await page.locator('[data-chooser] button svg').count()) === 9 && await (async () => { const c = await box(page.locator('[data-chooser]')), w = await box(page.locator('[data-page-wrap]')); return c.x >= w.x && c.x + c.width <= w.x + w.width })())
+  check('a plus offers eight drawings, on the page, no heading, no Cancel', (await labels('[data-chooser]')) === 'Media,Text,Button,Embed,Contact form,Mosaic,Gather,Work' && (await page.locator('[data-chooser] button svg').count()) === 8 && await (async () => { const c = await box(page.locator('[data-chooser]')), w = await box(page.locator('[data-page-wrap]')); return c.x >= w.x && c.x + c.width <= w.x + w.width })())
   await page.keyboard.press('Escape'); await settle()
   check('Escape closes the chooser and places nothing', (await page.locator('[data-chooser]').count()) === 0 && (await tx()) === 0)
   await page.mouse.click(b.x + 100, b.y - 20); await settle()
@@ -153,7 +153,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('the strips show a plus, not words, and keep their label', (await page.locator('[data-add-to-row="r1:end"]').innerText()).trim() === '' && (await page.locator('[data-add-to-row="r1:end"] [data-plus]').count()) === 1 && (await page.locator('[data-add-to-row="r1:end"]').getAttribute('aria-label')) === 'Add to the row' && await page.locator('[data-add-to-row="r1:end"] [data-plus]').evaluate((e) => { const b = e.getBoundingClientRect(); return b.width === 16 && b.height === 16 && [...e.children].every((c) => getComputedStyle(c).backgroundColor === 'rgb(0, 40, 133)') }))
   const before = await tx()
   await page.locator('[data-add-to-row="r1:end"]').click(); await settle()
-  check('the plus beside a row asks picture or words, and nothing is written yet', (await labels('[data-chooser]')) === 'Image,Text' && (await tx()) === before)
+  check('the plus beside a row asks picture or words, and nothing is written yet', (await labels('[data-chooser]')) === 'Media,Text' && (await tx()) === before)
   await page.locator('[data-choose="text"]').click(); await settle()
   { const it = (await draft()).sections.find((s) => s._key === 'r1').items; check('Text beside a picture: words in the row, one patch, the cursor in them', it.length === 3 && it[2]._type === 'mediaTextItem' && (await tx()) === before + 1 && (await page.locator('[data-typing]').count()) === 1, JSON.stringify(it[2])) }
   await page.keyboard.type('Beside'); await page.keyboard.press('Escape'); await settle()
@@ -549,10 +549,10 @@ let latFile, specFile
   check('the name in the bar opens Page settings', await shown())
   await page.locator('[data-settings-close]').click(); await settle(250)
 }
-/* each of the ten other blocks, chosen from a plus, adds that block (the Contact form's turn is with its own checks, below:
+/* each of the other blocks, chosen from a plus, adds that block (the Contact form's turn is with its own checks, below:
    one more placement here would change the chance the Shuffles after it are dealt with) */
 {
-  const kinds = [['button', 'buttonSection'], ['embed', 'embed'], ['video', 'mediaRowSection'], ['mosaic', 'gridSection'], ['gather', 'gatherSection'], ['work', 'workSection']]
+  const kinds = [['button', 'buttonSection'], ['embed', 'embed'], ['mosaic', 'gridSection'], ['gather', 'gatherSection'], ['work', 'workSection']]
   for (const [id, type] of kinds) {
     await page.evaluate((id) => { window.__docs[`add-${id}`] = {_id: `add-${id}`, _type: 'page', title: id, slug: {current: id}, sections: []}; window.__route = {docId: `add-${id}`}; window.__rerender() }, id)
     await settle(150)
@@ -562,7 +562,7 @@ let latFile, specFile
     const t0 = await tx()
     await page.locator(`[data-choose="${id}"]`).click(); await settle()
     const got = await page.evaluate((id) => window.__docs[`drafts.add-${id}`]?.sections, id)
-    check(`choosing ${id} adds that block, one patch`, (await tx()) === t0 + 1 && got?.length === 1 && got[0]._type === type && (id !== 'video' || got[0].items[0]._type === 'mediaVideo'), JSON.stringify(got))
+    check(`choosing ${id} adds that block, one patch`, (await tx()) === t0 + 1 && got?.length === 1 && got[0]._type === type, JSON.stringify(got))
   }
   await page.evaluate((ids) => { for (const [id] of ids) { delete window.__docs[`add-${id}`]; delete window.__docs[`drafts.add-${id}`] } }, kinds)
 }
@@ -1394,7 +1394,7 @@ for (const size of SIZES) {
   const inBody = async () => ((await t.newDraft([]))?.body ?? []).map((b) => (b._type === 'block' ? b.children.map((c) => c.text).join('') : b._type)).join('|')
   await p.keyboard.press('Enter'); await p.keyboard.type('Second words'); await p.keyboard.press('ArrowUp'); await t.wait()
   await t.tap('[data-add-here]:visible'); await t.wait(200)
-  check(`${name}: the plus of the words offers what is not words`, (await p.locator('[data-chooser] button').allInnerTexts()).map((x) => x.trim()).join() === 'Image,Button,Embed' && (await inBody()) === 'First words|Second words', await inBody())
+  check(`${name}: the plus of the words offers what is not words`, (await p.locator('[data-chooser] button').allInnerTexts()).map((x) => x.trim()).join() === 'Media,Button,Embed' && (await inBody()) === 'First words|Second words', await inBody())
   await t.tap('[data-chooser] [data-choose="image"]'); await t.wait(200)
   check(`${name}: a picture goes between the two paragraphs, and the pictures show at once`, (await inBody()) === 'First words|mediaRowSection|Second words' && (await p.locator('[data-pictures]').count()) === 1, await inBody())
   await t.tap('[data-pictures-close]'); await t.tap('[data-undo]:visible'); await t.wait(200)
@@ -2234,7 +2234,7 @@ for (const size of SIZES) {
   const chooserBox = await pbox(phone.locator('[data-chooser]'))
   const canvasBox = await pbox(phone.locator('[data-canvas]'))
   const spotBox = await pbox(phone.locator('[data-plus-open]'))
-  check('phone: it is nine drawings across the bottom of the screen, and the plus shows above it', (await labels('[data-chooser] button')) === 'Image,Text,Video,Button,Embed,Contact form,Mosaic,Gather,Work' && (await phone.locator('[data-chooser] button svg').count()) === 9 && (await reachable('[data-chooser] button')) && chooserBox.width === 390 && chooserBox.y >= canvasBox.y && spotBox.y + spotBox.height <= chooserBox.y, JSON.stringify({chooserBox, canvasBox, spotBox}))
+  check('phone: it is eight drawings across the bottom of the screen, and the plus shows above it', (await labels('[data-chooser] button')) === 'Media,Text,Button,Embed,Contact form,Mosaic,Gather,Work' && (await phone.locator('[data-chooser] button svg').count()) === 8 && (await reachable('[data-chooser] button')) && chooserBox.width === 390 && chooserBox.y >= canvasBox.y && spotBox.y + spotBox.height <= chooserBox.y, JSON.stringify({chooserBox, canvasBox, spotBox}))
   await phone.locator('[data-choose="image"]').tap(); await psettle(150)
   check('phone: choosing Image places a row, one patch', (await ptx()) === before + 1 && (await psecs()).split(',').length === 6)
   check('phone: and shows the pictures at once', (await phone.locator('[data-pictures]').count()) === 1)
@@ -2243,7 +2243,7 @@ for (const size of SIZES) {
   const countsBefore = await phone.evaluate(() => window.__docs['drafts.cs1'].sections.map((x) => (x.items ?? []).length).join())
   await phone.locator('[data-plus-spot="row"]').first().scrollIntoViewIfNeeded()
   await phone.locator('[data-plus-spot="row"]').first().tap(); await psettle(150)
-  check('phone: the plus beside a row asks picture or words', (await labels('[data-chooser] button')) === 'Image,Text')
+  check('phone: the plus beside a row asks picture or words', (await labels('[data-chooser] button')) === 'Media,Text')
   await phone.locator('[data-choose="image"]').tap(); await psettle(150); await phone.locator('[data-pictures-close]').tap(); await psettle(100)
   const countsAfter = await phone.evaluate(() => window.__docs['drafts.cs1'].sections.map((x) => (x.items ?? []).length).join())
   check('phone: Add to the row puts one more in a row with room, one patch', countsAfter !== countsBefore && (await ptx()) === before + 2, `${countsBefore} -> ${countsAfter}`)

@@ -7,10 +7,11 @@ import type {AddId} from '../../../src/lib/blocks'
 import {AddGrid, r} from '../AddGrid'
 import {NAVY} from '../look'
 
-const ORDER: AddId[] = ['image', 'text', 'video', 'button', 'embed', 'contact', 'mosaic', 'gather', 'work']
+/* `image` is Media: its box takes a picture or a video (Pictures.tsx), so there is no Video of its own here */
+const ORDER: AddId[] = ['image', 'text', 'button', 'embed', 'contact', 'mosaic', 'gather', 'work']
 
 const DRAWN: Record<AddId, React.ReactNode> = {
-  image: <>{r(0, 0, 64, 44)}<path d="M1 34l18-16 16 14 10-9 18 14" fill="none" stroke={NAVY} /></>,
+  image: <>{r(0, 0, 64, 44)}<path d="M1 34l18-16 16 14 10-9 18 14" fill="none" stroke={NAVY} /><path d="M44 7l12 7-12 7z" fill={NAVY} /></>,
   text: [r(2, 6, 60, 2, true), r(2, 14, 60, 2, true), r(2, 22, 60, 2, true), r(2, 30, 44, 2, true)],
   video: <>{r(0, 0, 64, 44)}<path d="M26 12l16 10-16 10z" fill={NAVY} /></>,
   button: <>{r(4, 12, 56, 20, true)}<path d="M20 22h24" stroke="#fff" strokeWidth="2" /></>,
@@ -23,5 +24,5 @@ const DRAWN: Record<AddId, React.ReactNode> = {
 
 export function AddSheet({only, hasForm, onChoose}: {only?: AddId[]; hasForm: boolean; onChoose: (kind: string) => void}) {
   const ids = ORDER.filter((id) => (only ? only.includes(id) : !(hasForm && id === 'contact')))
-  return <AddGrid cols={only ? (only.length === 3 ? 3 : 2) : 3} onChoose={onChoose} items={ids.map((id) => ({id, label: ADD_CHOICES.find((c) => c.id === id)!.label, art: DRAWN[id]}))} />
+  return <AddGrid cols={only ? (only.length === 3 ? 3 : 2) : 3} onChoose={onChoose} items={ids.map((id) => ({id, label: id === 'image' ? 'Media' : ADD_CHOICES.find((c) => c.id === id)!.label, art: DRAWN[id]}))} />
 }

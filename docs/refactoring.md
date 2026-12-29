@@ -77,7 +77,7 @@ GitHub's checks on that commit pass. If anything fails, leave it on the branch a
 - Look at: the Portfolio page, and the results in the Site tool.
 - Needs you, first: S7, the video upload password is in the Studio's public code.
 - Needs you: F8 to F12, fix these portfolio bugs? F2 and F4, keep `?v=rules` and `?mode=`? C7 to C9, in the list.
-- Next: T11 (a check that fails now and then on GitHub), C4, C5, then the open Pages, Rooms and test items.
+- Next: C4, C5, then the open Pages, Rooms and test items.
 
 ## Pages
 
@@ -298,12 +298,13 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
 - [ ] T10 Three case studies (`dumpstat`, `adelante-barbell-club`, `hug-a-mug`) have the new Credits filled and still
   hold the old `credits` / `principalType` fields (checked). The site shows only the new one. Once no document holds
   the old fields, the old-credits drawing in `credits.ts` and `work/[slug].astro` can go.
-- [ ] T11 `test-rooms-deck.yml` failed now and then on GitHub, 29 Dec: "Try another layout either changes the page or
-  says there is only one way" (`test-rooms-hand.mjs`, twice) and a 120s wait in WebKit
-  (`test-rooms-deck-browser.mjs`, once). The same code passed on other runs, and 20 local Chromium runs of the first
-  were clean (tested). It failed again on `main` after #176 ("the hand page is drawn right after the cover"), so
-  `main` shows red for this workflow. That message and the timeouts also appear on 22 and 28 Dec, before the run; the
-  "Try another" one was not seen before it, so a real cause is not ruled out. Look at this first.
+- [ ] T11 `test-rooms-deck.yml` fails now and then on GitHub. `test-rooms-hand.mjs` part fixed 29 Dec: a test race, not a
+  product fault. The preview and the page rail are two frames that load on their own, and the test waited only for the
+  preview, so it could read an empty rail ("Try another" with 0 pages, "right after the cover" with no keys, "shows its
+  boxes - 0"). Known because the GitHub logs show the empty rail, delaying the rail by 1.5s reproduced the failure, and the
+  fixed test passes with that delay (Chromium, also 6 copies at once). Open: in `test-rooms-deck-browser.mjs` WebKit
+  sometimes times out while the demo starts (the 120s wait for its `fetch`, or the wait for a room button, 28 and 29 Dec);
+  cause not looked into.
 - [ ] T7 `audit.yml` stays switched off (28 Dec: Chris unsure, so nothing changes; it costs nothing while off). It
   would run every six hours and on every code push; its picture weights would be wrong with blank pictures. If an audit
   is wanted, make it run only on request first. It names a script that is gone.

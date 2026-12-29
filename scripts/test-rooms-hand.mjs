@@ -42,12 +42,17 @@ const saved = async () => {
   const u = (await call(`/rooms/${hm.id}/updates`)).find((x) => x.id === draft.id)
   return u.layout_json && u.layout_json !== '{}' ? JSON.parse(u.layout_json) : {}
 }
+// The preview and the page rail are two frames that load on their own: wait until both have drawn this update's pages.
+// Read before that, the rail has no pages at all (T11).
+const drawn = async (n) => {
+  for (const f of ['preview', 'rail']) await page.frameLocator(`iframe[data-${f}]`).locator(`section.fr[data-key^="${n}:"]`).first().waitFor({state: 'attached'})
+}
 const open = async () => {
   await page.click('#bar [data-view="studio"]')
   await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
   await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
   await page.waitForSelector('[data-composer]')
-  await page.frameLocator('iframe[data-preview]').locator('.fr').first().waitFor()
+  await drawn(draft.number)
 }
 await open()
 const prev = page.frameLocator('iframe[data-preview]')
@@ -230,6 +235,7 @@ await page.setViewportSize({width: 1500, height: 1000})
   await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
   await page.getByRole('button', {name: `Open update ${bare.number}`}).click()
   await page.waitForSelector('[data-composer]')
+  await drawn(bare.number)
   await prev.locator('.fr:visible').first().waitFor() // whichever page is picked (the last update's pick can carry over)
   const sig = () => prev.locator('section.fr:visible').first().evaluate((el) => [...el.querySelectorAll('[data-piece]')].map((e) => `${e.dataset.piece}:${e.getAttribute('style')}`).join('|'))
   const keys = await rail.locator('section.fr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))

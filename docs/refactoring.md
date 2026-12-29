@@ -244,6 +244,10 @@ shared tool parts, most of `studio/lib`. Schema types were only partly read; the
 - [ ] S7 Security, not refactoring: the video upload password is built into the public Studio's code, so anyone who
   reads it could upload to the video store (read; the built code was not inspected). Chris, 29 Dec: keeps uploading by dragging a file in; replace the password with a check
   that the person is signed into the Studio.
+  Step 1 done and live (#181): the upload address takes a sign-in or the password (`test-upload-video.mjs`).
+  Step 2: the Studio signs in with a token (`auth.loginMethod: 'token'`) and sends it; drop the password from
+  `deploy-studio.yml`; Chris tries one upload. Step 3, after that: remove the password from the function and delete
+  it in GitHub and Cloudflare.
 
 ## Styles, schema and scripts
 

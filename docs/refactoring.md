@@ -133,7 +133,7 @@ Later:
 - [ ] R13 `Composer.tsx` does everything; split after R1 to R3 (read). Large.
 - [x] R14 Unused code removed: twelve wordings in `ui/copy.ts`, the sketch path in `upload.ts` (sketches go through
   the upload panel), the `disclaimer=""` two drop zones passed for nothing, `deck/boxes.ts` and its test.
-- [ ] R17 Video, quote, files and "next" are sized twice in `compose.ts` (read).
+- [x] R17 Video, quote, files and "next" are sized twice in `compose.ts` (read). Now once, for dealt and hand pages.
 - [x] R15 A stage a client once opened can be removed (bug): the record of who opened it goes with it. `store.ts`.
 - [x] R16 (c006bdf) A closed room shows no mood board (Chris, 28 Dec).
 

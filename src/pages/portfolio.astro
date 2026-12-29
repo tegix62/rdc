@@ -992,15 +992,7 @@ if (emptyFilters.length > 0) {
         // glitch. Collapse on any filter change - including the column hint,
         // which would otherwise pin the tile to a column that means something
         // different once the grid holds a different set of tiles.
-        grid.querySelectorAll<HTMLElement>('.pf-item.is-expanded').forEach((el) => {
-          el.classList.remove('is-expanded');
-          delete (el as any).__pfCol;
-        });
-        clearShelves();
-        // And the lit set, which would otherwise survive into a filtered view
-        // where most of its members are hidden - dimming a grid around tiles
-        // that are no longer on it.
-        clearFamily();
+        collapse();
         const allFilterBtns = document.querySelectorAll('.pf-btn[data-filter]');
         /*
           A VIEW IS EXCLUSIVE. Chris: "switching to merch would be singular,
@@ -1063,7 +1055,29 @@ if (emptyFilters.length > 0) {
       layout() is all it takes. Tiles hidden by a filter move with the rest
       and come back in the new order when the filter clears.
     */
+    /* An open piece shut at once, with its column hint and its lit set. */
+    const collapse = () => {
+      grid.querySelectorAll<HTMLElement>('.pf-item.is-expanded').forEach((el) => {
+        el.classList.remove('is-expanded');
+        delete (el as any).__pfCol;
+      });
+      clearShelves();
+      // And the lit set, which would otherwise survive into a filtered view
+      // where most of its members are hidden - dimming a grid around tiles
+      // that are no longer on it.
+      clearFamily();
+    };
+
     document.querySelector('#pf-shuffle')?.addEventListener('click', () => {
+      /*
+        An open piece is shut first, its old order put back, then that is
+        shuffled - left open, closing it put the old order back over the new
+        one (Chris, 29 Dec: close, then shuffle).
+      */
+      if (grid.querySelector('.pf-item.is-expanded')) {
+        ungatherSilently();
+        collapse();
+      }
       /*
         In the merch view a whole-grid rotation would carry camera angles into
         the front row, undoing the one thing the view promises. So the simple

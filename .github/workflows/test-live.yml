@@ -13,6 +13,7 @@ on:
         options:
           - merch-view
           - page-transition
+          - portfolio-open
           - shareable-links
           - shared-gather
           - shirt-set

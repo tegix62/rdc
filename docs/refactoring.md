@@ -241,11 +241,12 @@ shared tool parts, most of `studio/lib`. Schema types were only partly read; the
   Increase", tested). The number box now holds only the number (`test-site-tool.mjs`). Worth a look: any result on the
   site that already reads doubled.
 - [x] S6 Fixed (29 Dec): in the Rooms preview, three clicks swallowed the paragraph break. `TypeWords.tsx` now selects in the typed words' own document.
-- [ ] S7 Security, not refactoring: the video upload password is built into the public Studio's code, so anyone who
+- [x] S7 Security, not refactoring: the video upload password is built into the public Studio's code, so anyone who
   reads it could upload to the video store (read; the built code was not inspected). Chris, 29 Dec: keeps uploading by dragging a file in; replace the password with a check
   that the person is signed into the Studio.
   Step 1 (#181): the upload accepts a sign-in. Step 2 (29 Dec): the Studio sends it, and no longer holds the
-  password. Step 3, after Chris's upload works: take the password out of the function, GitHub and Cloudflare.
+  password. Step 3 (29 Dec): the function no
+  longer takes the password; live at the next site publish. Chris deletes the two stored secrets.
 
 ## Styles, schema and scripts
 

@@ -1,8 +1,8 @@
 /*
   CHRIS'S IDENTITY ON THE ADMIN ENDPOINTS, FROM CLOUDFLARE ACCESS.
 
-  Not a shared secret: the video upload's UPLOAD_TOKEN is bundled into the
-  public Studio JavaScript, so anyone can read it. Here Cloudflare Access
+  Not a shared secret: anything built into the public Studio JavaScript can be
+  read by anyone. Here Cloudflare Access
   sits in front of /api/rooms-admin/* and only lets Chris's login through;
   it attaches a signed JWT (Cf-Access-Jwt-Assertion) which this verifies
   against the team's public keys, so a request that somehow skipped Access

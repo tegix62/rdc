@@ -1,7 +1,7 @@
 /*
   Who may put a file in the video store (functions/api/upload-video.ts): a
-  person signed in to the Sanity project, or, until the Studio has switched,
-  the old upload password. Sanity is stood in for; nothing leaves this machine.
+  person signed in to the Sanity project, and nobody else: the old upload
+  password is refused. Sanity is stood in for; nothing leaves this machine.
 */
 import {pathToFileURL} from 'node:url'
 import {buildTo} from './lib/bundle.mjs'
@@ -43,18 +43,15 @@ const signedIn = (t) => ({Authorization: `Bearer ${t}`})
 let r = await send(signedIn('admin'))
 check('a signed-in member uploads, with no password', r.status === 200 && r.stored.length === 1 && r.body.url.startsWith('https://video.example/v/my-clip-'), JSON.stringify(r.body))
 check('the sign-in is checked with this project', asked.at(-1) === 'https://8337vjtf.api.sanity.io/v2021-06-07/users/me', asked.at(-1))
-r = await send({'X-Upload-Token': 'old-password'})
-check('the old password still uploads, until the Studio has switched', r.status === 200 && r.stored.length === 1)
 
 for (const [name, headers, env] of [
   ['nothing at all', {}],
-  ['a wrong password', {'X-Upload-Token': 'guess'}],
+  ['the old password, even where it is still set', {'X-Upload-Token': 'old-password'}],
   ['a made-up sign-in', signedIn('guess')],
   ['an expired sign-in', signedIn('expired')],
   ['someone who is not in the project', signedIn('stranger')],
   ['a viewer, who may not change anything', signedIn('viewer')],
   ['Sanity out of reach', signedIn('down')],
-  ['no password set and none sent', {}, {UPLOAD_TOKEN: undefined}],
 ]) {
   r = await send(headers, env)
   check(`refused, and nothing stored: ${name}`, r.status === 401 && !r.stored.length, `${r.status} ${r.stored}`)

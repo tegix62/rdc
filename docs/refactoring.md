@@ -225,13 +225,34 @@ shared tool parts, most of `studio/lib`. Schema types were only partly read; the
 - [ ] S7 Security, not refactoring: the video upload password is built into the public Studio's code, so anyone who
   reads it could upload to the video store (read; the built code was not inspected). **needs Chris.**
 
+## Styles, schema and scripts
+
+Reviewed 2026-12-29 (read only, styles and test bodies by script and sample). `uc-stop--d1`/`d2`, listed in DEAD.md as
+unused, are live (`portfolio/up-close.astro` builds them): keep their rules.
+
+- [ ] C1 Styles for retired block types and other classes nothing makes (`06-case-study.css`, `08-media.css`,
+  `01-base.css`, `16-plain.css`, `05-portfolio-grid.css`). About 250 lines (checked for the main classes). Verify with
+  before and after screenshots.
+- [ ] C2 Phone styles overridden later in the same block (`05-portfolio-grid.css`, `02-site-chrome.css`). About 45
+  lines (checked values, not on screen).
+- [ ] C3 Unused "optional" video mode in `videoFields.ts`, about 30 lines (checked); rich-text setup written twice in
+  `caseStudy.ts`, about 12 lines (read).
+- [ ] C4 One "bundle a source file for a test" helper: some 60 copies. About 300 lines (read).
+- [ ] C5 39 tests still have their own `check()`; about 250 lines (read). T4 said only a few were left.
+- [ ] C6 The same Rooms browser start-up in about 15 tests. About 150 lines (read).
+- [ ] C7 Seven hand-run live-test workflows that are copies; make one with a choice. About 240 lines (read).
+  **needs Chris:** workflows.
+- [ ] C8 The one-time privacy policy loader, its test and workflow, about 620 lines. **needs Chris:** will you load
+  that file into the site again?
+- [ ] C9 `stress-rooms-sets.mjs`, `tune-home.mjs`: run by hand only, about 90 lines. **needs Chris:** still used?
+
 ## Not reviewed
 
 - [x] Portfolio (`src/pages/portfolio.astro`, `src/scripts/portfolio/`, `src/lib/world.ts`).
-- [ ] Site styles (`src/styles/parts/`).
-- [ ] Tests and build scripts (`scripts/`): a large share of the code, and slow to run.
+- [x] Site styles (`src/styles/parts/`).
+- [x] Tests and build scripts (`scripts/`): a large share of the code, and slow to run.
 - [x] Studio outside Pages and Rooms: Pieces, Site. The old form is to be removed, not tidied.
-- [ ] `schemaTypes/`, only partly read.
+- [x] `schemaTypes/`, only partly read.
 
 ## Tests and build scripts
 

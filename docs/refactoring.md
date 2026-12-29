@@ -120,7 +120,7 @@ Not in that run:
 - [ ] P10 On a post with a saved layout, a picture caption could run past its box (suspected).
 - [x] P11 Captions stay gray, as the site draws them (Chris, 28 Dec); noted in `docs/ui-rules.md`.
 - [ ] A picture file dropped on a post seems not to work, as it does on pages (suspected; a missing feature).
-- [ ] Not yet reviewed in Pages: `rows.ts`, `words.ts`, `TypeWords.tsx`, `DrawnWords.tsx`.
+- [x] `rows.ts`, `words.ts`, `TypeWords.tsx`, `DrawnWords.tsx` reviewed (29 Dec); see below (S4, S6).
 - Missing features before the old form can go: adding Stat callout, Achievements, Icon tray and Video hero; the
   case study closing image.
 - Chris to decide: h2 and h3 look the same on the site. Also the case study summary and credits now take headings,
@@ -208,12 +208,30 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
 - [ ] F11 Bug: Shuffle while a piece is open is undone on closing (read).
 - [ ] F12 The smaller/larger button may do nothing while a piece is open on a wide grid (suspected).
 
+## Studio outside Pages and Rooms, and the last Pages files
+
+Reviewed 2026-12-29 (read only): `rows.ts`, `words.ts`, `TypeWords.tsx`, `DrawnWords.tsx`, the Pieces and Site tools,
+shared tool parts, most of `studio/lib`. Schema types were only partly read; the old form was left alone.
+
+- [ ] S1 Leftovers of the removed Layouts tool, used only by tests: most of `studio/lib/layoutsModel.ts`,
+  `renderLayout` in `layout/render.ts`, `baseline.ts`, `dealForPost.ts`, `postDeal.ts`, `exportCss.ts`, `toPost.ts`,
+  `dealDefaults.ts`, parts of `postLayoutOps.ts`. About 640 lines and several hundred of tests (searched). Keep the
+  `layout` and `latticeDef` schema types and `buildLattice`. Test fixtures for live code have to be rewritten.
+- [ ] S2 Site tool: "add one and type in it" written three times; case studies sorted by title twice. About 12 lines.
+- [ ] S3 A picture's size is read from its asset name in about ten places. About 8 lines; reaches site code (read).
+- [ ] S4 `newKey` written twice; `listCss` has one caller (checked).
+- [ ] S5 Bug: typing over a result's number in the Site tool can double the words after it (read). `site/Results.tsx`.
+- [ ] S6 Bug: in the Rooms preview, three clicks may swallow a paragraph break (suspected). `TypeWords.tsx`.
+- [ ] S7 Security, not refactoring: the video upload password is built into the public Studio's code, so anyone who
+  reads it could upload to the video store (read; the built code was not inspected). **needs Chris.**
+
 ## Not reviewed
 
 - [x] Portfolio (`src/pages/portfolio.astro`, `src/scripts/portfolio/`, `src/lib/world.ts`).
 - [ ] Site styles (`src/styles/parts/`).
 - [ ] Tests and build scripts (`scripts/`): a large share of the code, and slow to run.
-- [ ] Studio outside Pages and Rooms: Pieces, Site, `schemaTypes/`. The old form is to be removed, not tidied.
+- [x] Studio outside Pages and Rooms: Pieces, Site. The old form is to be removed, not tidied.
+- [ ] `schemaTypes/`, only partly read.
 
 ## Tests and build scripts
 

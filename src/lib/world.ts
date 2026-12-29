@@ -20,8 +20,7 @@
   one it hangs from. No gaps, no tint, no names.
 
   `sort: 'colour'` lays whole territories by `tone` instead: black and white
-  first, then round the colour wheel. `focus` names an opened piece: its set
-  is laid round it, with room for the project's card (`card`).
+  first, then round the colour wheel.
 
   The height map and the biomes it grew from were removed (git history).
 
@@ -42,8 +41,6 @@ export interface WorldPiece {
   detail?: number;
   /** Its colour as a sort key: below 1 black and white (by lightness), 1-2 round the hue wheel. */
   tone?: number;
-  /** A fixed height in cells, whatever its width (the project's card). */
-  rows?: number;
   /**
     How much ground it may take, 0-1 (1 if unset): less for a piece that
     supports another - a close-up, an alternate shot. Chris: "I feel like
@@ -79,10 +76,6 @@ export interface WorldOptions {
   seed: number;
   /** Widest a piece may be, in cells. */
   maxSpan?: number;
-  /** The opened piece. */
-  focus?: number | null;
-  /** The row it was on when opened, so its set opens about there. */
-  focusRow?: number;
   /**
    * Lands: a shuffled world - the projects' sets in the seed's order, case
    * studies and loose work mixed, instead of the curated order (case studies
@@ -95,8 +88,6 @@ export interface WorldOptions {
   rowsPerCell?: number;
   /** Lands: weights for how a set's pieces gather (for tuning; the defaults are the chosen ones). */
   tune?: {tallMarks?: boolean; settle?: boolean; stable?: boolean; varyWidth?: boolean; looseBelow?: number; art?: boolean};
-  /** Lands: room for the opened project's card, beside the opened piece. */
-  card?: {cw: number; ch: number} | null;
 }
 
 export interface WorldPlaced {
@@ -111,10 +102,6 @@ export interface WorldResult {
   placed: WorldPlaced[];
   cols: number;
   rows: number;
-  /** The opened piece's set, as piece indexes. */
-  family: number[];
-  /** Lands: where the opened project's card goes. */
-  card?: WorldPlaced;
 }
 
 // ---------------------------------------------------------------- noise
@@ -201,7 +188,7 @@ class Grid {
   `k` rows to a cell's width (lands: 2, so a box can follow a picture's
   shape twice as closely; elsewhere 1, square cells).
 */
-const boxAt = (p: WorldPiece, cw: number, k = 1) => ({cw, ch: p.rows ?? Math.max(1, Math.min(8 * k, Math.round((cw * k) / (p.w / p.h || 1))))});
+const boxAt = (p: WorldPiece, cw: number, k = 1) => ({cw, ch: Math.max(1, Math.min(8 * k, Math.round((cw * k) / (p.w / p.h || 1))))});
 
 /*
   How wide a piece wants to be where it lands, on the height map and the
@@ -243,8 +230,8 @@ export function setsOf(pieces: WorldPiece[]) {
 }
 
 /*
-  A set's pieces in the order they are laid: the lead (the opened piece,
-  else the project's own tile, else the root), then every piece followed
+  A set's pieces in the order they are laid: the lead (the project's own
+  tile, else the root), then every piece followed
   straight away by the pieces parented to it, so they land beside it.
 */
 /*
@@ -268,19 +255,16 @@ function artOrder(pieces: WorldPiece[], members: number[], on: boolean) {
   const words = members.filter((i) => i !== a && !head.includes(i) && isWordmark(pieces[i]));
   return [...head, a, ...words, ...members.filter((i) => i !== a && !head.includes(i) && !words.includes(i))];
 }
-function laidOrder(pieces: WorldPiece[], members: number[], lead: number | null) {
-  const inSet = new Set(members);
+function laidOrder(pieces: WorldPiece[], members: number[]) {
   const kids = new Map<string, number[]>();
   for (const i of members) {
     const up = pieces[i].parent;
     if (up) kids.set(up, [...(kids.get(up) ?? []), i]);
   }
   const first =
-    lead !== null && inSet.has(lead)
-      ? lead
-      : (members.find((i) => pieces[i].own) ??
-        members.find((i) => !pieces[i].parent || !members.some((j) => pieces[j].id === pieces[i].parent)) ??
-        members[0]);
+    members.find((i) => pieces[i].own) ??
+    members.find((i) => !pieces[i].parent || !members.some((j) => pieces[j].id === pieces[i].parent)) ??
+    members[0];
   const out: number[] = [];
   const seen = new Set<number>();
   const visit = (i: number) => {
@@ -297,60 +281,6 @@ function laidOrder(pieces: WorldPiece[], members: number[], lead: number | null)
   for (const i of members) visit(i);
   return out;
 }
-
-/*
-  One set as a compact block, in a grid as wide as makes it about square
-  (wider for the opened piece). The lead takes the top left; every other
-  piece takes the free spot nearest the piece it is parented to - the lead,
-  when it has no parent in the set - so a close-up lands against its
-  collage rather than wherever reading order next has room. Ties go to the
-  higher, then the further-left spot, which keeps the block compact.
-*/
-function block(pieces: WorldPiece[], list: number[], spanOf: (i: number) => number, width: number, k = 1) {
-  const g = new Grid(width, Math.max(8, list.length * 10));
-  const placed: WorldPlaced[] = [];
-  const where = new Map<string, WorldPlaced>();
-  for (const i of list) {
-    const want = Math.min(width, spanOf(i));
-    const anchor = (pieces[i].parent && where.get(pieces[i].parent!)) || placed[0] || null;
-    let best: WorldPlaced | null = null;
-    let bestScore = Infinity;
-    const limit = Math.min(g.maxRows, (g.rows || 0) + 12);
-    for (let cw = want; cw >= 1 && !best; cw--) {
-      const {ch} = boxAt(pieces[i], cw, k);
-      for (let r = 0; r < limit; r++)
-        for (let c = 0; c + cw <= width; c++) {
-          if (!g.fits(c, r, cw, ch)) continue;
-          const gapTo = anchor
-            ? Math.max(0, Math.max(c - (anchor.c + anchor.cw), anchor.c - (c + cw))) +
-              Math.max(0, Math.max(r - (anchor.r + anchor.ch), anchor.r - (r + ch)))
-            : 0;
-          const score = gapTo * 1000 + Math.max(0, r + ch - g.rows) * 40 + r * 2 + c * 0.1;
-          if (score < bestScore) {
-            bestScore = score;
-            best = {i, c, r, cw, ch};
-          }
-        }
-      // Settle for a smaller size only when the full one has no spot touching.
-      if (best && bestScore >= 1000 && cw > 1) best = null;
-    }
-    if (!best) {
-      // Never expected: the first free spot, at the smallest size.
-      const {ch} = boxAt(pieces[i], 1, k);
-      for (let r = 0; r < g.maxRows && !best; r++) for (let c = 0; c < width && !best; c++) if (g.fits(c, r, 1, ch)) best = {i, c, r, cw: 1, ch};
-    }
-    g.take(best!.c, best!.r, best!.cw, best!.ch);
-    placed.push(best!);
-    if (pieces[i].id) where.set(pieces[i].id!, best!);
-  }
-  return {placed, rows: g.rows, width};
-}
-
-const blockWidth = (pieces: WorldPiece[], list: number[], spanOf: (i: number) => number, cols: number, k = 1) => {
-  const cells = list.reduce((n, i) => n + (boxAt(pieces[i], spanOf(i), k).cw * boxAt(pieces[i], spanOf(i), k).ch) / k, 0);
-  const widest = Math.max(...list.map(spanOf));
-  return Math.min(cols, Math.max(widest, Math.ceil(Math.sqrt(cells * 1.25))));
-};
 
 /*
   THE LANDS' GRID AND FLOORS, shared by the page (LandsView's draw) and the
@@ -1141,11 +1071,9 @@ export function searchWorld(pieces: WorldPiece[], o: WorldOptions, s: {tries: nu
 export function generateWorld(pieces: WorldPiece[], o: WorldOptions): WorldResult {
   const maxSpan = o.maxSpan ?? Math.max(2, Math.round(o.cols / 4));
   const sets = setsOf(pieces);
-  const focus = o.focus ?? null;
-  const family = focus === null ? [] : pieces.map((_, i) => i).filter((i) => sets[i] === sets[focus]);
-  let out = lands(pieces, o, maxSpan, sets, focus, family);
-  if (o.tune?.art && focus === null) out = refine(pieces, out, sets);
-  return o.tune?.settle && focus === null ? settle(pieces, out, o.rowsPerCell ?? 1) : out;
+  let out = lands(pieces, o, maxSpan, sets);
+  if (o.tune?.art) out = refine(pieces, out, sets);
+  return o.tune?.settle ? settle(pieces, out, o.rowsPerCell ?? 1) : out;
 }
 
 /*
@@ -1161,7 +1089,7 @@ export function generateWorld(pieces: WorldPiece[], o: WorldOptions): WorldResul
   the project's card beside it, at about the row it was on; the rest flows
   round it as before.
 */
-function lands(pieces: WorldPiece[], o: WorldOptions, maxSpan: number, sets: string[], focus: number | null, family: number[]): WorldResult {
+function lands(pieces: WorldPiece[], o: WorldOptions, maxSpan: number, sets: string[]): WorldResult {
   const groups = new Map<string, number[]>();
   sets.forEach((k, i) => groups.set(k, [...(groups.get(k) ?? []), i]));
   const keys = [...groups.keys()];
@@ -1249,7 +1177,6 @@ function lands(pieces: WorldPiece[], o: WorldOptions, maxSpan: number, sets: str
   const area = pieces.reduce((n, p) => n + boxAt(p, 2, kr).cw * boxAt(p, 2, kr).ch, 0);
   const grid = new Grid(o.cols, Math.max(60, Math.ceil((area * 8) / o.cols) + 60));
   const placed: WorldPlaced[] = [];
-  let card: WorldPlaced | undefined;
 
   // The cells in patch order: square patches about a quarter of the page
   // wide, each read left to right, top to bottom; the patches along a row
@@ -1265,27 +1192,6 @@ function lands(pieces: WorldPiece[], o: WorldOptions, maxSpan: number, sets: str
         for (let c = pc * side; c < Math.min(o.cols, (pc + 1) * side); c++) cells.push(r * o.cols + c);
     }
 
-  // The opened set first, as a block with the card, at about the row it was on.
-  if (focus !== null) {
-    const CARD = pieces.length;
-    const all: WorldPiece[] = [...pieces];
-    if (o.card) all.push({w: o.card.cw, h: o.card.ch, rows: o.card.ch, project: pieces[focus].project, id: '#card', parent: pieces[focus].id ?? null});
-    const list = laidOrder(all, all.length > pieces.length ? [...family, CARD] : family, focus);
-    const opened = Math.min(o.cols, maxSpan + Math.ceil(maxSpan / 2));
-    const spanOf = (i: number) => (i === CARD ? Math.min(o.cols, all[CARD].w) : i === focus ? opened : Math.max(2, Math.round(maxSpan / 2)));
-    const b = block(all, list, spanOf, blockWidth(all, list, spanOf, o.cols, kr), kr);
-    const left = Math.max(0, Math.floor((o.cols - b.width) / 2));
-    for (let r = Math.max(0, o.focusRow ?? 0); r < grid.maxRows; r++) {
-      if (!b.placed.every((q) => grid.fits(left + q.c, r + q.r, q.cw, q.ch))) continue;
-      for (const q of b.placed) {
-        grid.take(left + q.c, r + q.r, q.cw, q.ch);
-        if (q.i === CARD) card = {...q, c: left + q.c, r: r + q.r};
-        else placed.push({...q, c: left + q.c, r: r + q.r});
-      }
-      break;
-    }
-  }
-
   /*
     Each piece takes, of the next few free cells in patch order, the first
     where it touches a piece of its own set (the piece it is parented to
@@ -1297,7 +1203,6 @@ function lands(pieces: WorldPiece[], o: WorldOptions, maxSpan: number, sets: str
     away, "all separated". And a case study never shrinks below its size
     to fit a hole: it waits for the room.
   */
-  const inFamily = new Set(family);
   const mine = new Map<string, WorldPlaced[]>();
   const whereId = new Map<string, WorldPlaced>();
   const setSize = new Map<string, number>();
@@ -1487,7 +1392,7 @@ function lands(pieces: WorldPiece[], o: WorldOptions, maxSpan: number, sets: str
       cursor = 0;
       while (cursor < seq.length && grid.used[seq[cursor]] !== -1) cursor++;
     }
-    const members = artOrder(pieces, laidOrder(pieces, groups.get(key)!, null).filter((i) => !inFamily.has(i)), !!o.tune?.art);
+    const members = artOrder(pieces, laidOrder(pieces, groups.get(key)!), !!o.tune?.art);
     if (!members.length) continue;
     let pickSkip = 0;
     if (members.length > 1) {
@@ -1513,5 +1418,5 @@ function lands(pieces: WorldPiece[], o: WorldOptions, maxSpan: number, sets: str
     }
     while (cursor < seq.length && grid.used[seq[cursor]] !== -1) cursor++;
   }
-  return {placed, cols: o.cols, rows: grid.rows, family, card};
+  return {placed, cols: o.cols, rows: grid.rows};
 }

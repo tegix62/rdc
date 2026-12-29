@@ -3,8 +3,7 @@
   pieces: projects of several sizes, a collage parented set with no
   project (a collage and its close-ups), and loose pieces.
 
-  At desktop and phone widths: every
-  piece placed, inside the columns, no two sharing a cell; the same seed
+  At desktop and phone widths: every piece placed, inside the columns, no two sharing a cell; the same seed
   giving the same world and another seed another; fast enough to draw.
   And for the layout itself - Chris: "projects are really
   grouped together very closely ... things that aren't a case study are
@@ -20,10 +19,6 @@
       detail: it "inflates logomarks and things that seem like they should
       be smaller"; "I really prefer Height Map's look")
     - sorted by colour, the black and white territories come first
-  And opening: the opened piece is the largest of its set, and
-  its whole set sits together round it.
-
-  Usage: node scripts/test-world.mjs
 */
 import {generateWorld, setsOf, keepLayout, layoutKeys} from '../src/lib/world.ts'
 import {checker} from './lib/check.mjs'
@@ -73,127 +68,102 @@ for (const [name, cols, maxSpan] of [
   ['desktop', 20, 6],
   ['phone', 8, 4],
 ]) {
-  {
-    for (const focus of [null, pieces.findIndex((p) => p.id === 'p1-3'), pieces.findIndex((p) => p.id === 'newform-close-1')]) {
-      const tag = `${name}, lands${focus === null ? '' : `, ${pieces[focus].id} opened`}`
-      const t0 = performance.now()
-      const out = generateWorld(pieces, {cols, seed: 42, maxSpan, focus, focusRow: 3})
-      const ms = performance.now() - t0
-      const p = out.placed
-      check(`${tag}: every piece placed`, p.length === pieces.length, `${p.length}/${pieces.length}`)
-      const owner = new Map()
-      let shared = 0
-      let outside = 0
-      for (const q of p) {
-        if (q.c < 0 || q.c + q.cw > cols) outside++
-        for (let r = q.r; r < q.r + q.ch; r++)
-          for (let c = q.c; c < q.c + q.cw; c++) {
-            const k = `${c},${r}`
-            if (owner.has(k)) shared++
-            owner.set(k, q.i)
-          }
+  const tag = `${name}, lands`
+  const t0 = performance.now()
+  const out = generateWorld(pieces, {cols, seed: 42, maxSpan})
+  const ms = performance.now() - t0
+  const p = out.placed
+  check(`${tag}: every piece placed`, p.length === pieces.length, `${p.length}/${pieces.length}`)
+  const owner = new Map()
+  let shared = 0
+  let outside = 0
+  for (const q of p) {
+    if (q.c < 0 || q.c + q.cw > cols) outside++
+    for (let r = q.r; r < q.r + q.ch; r++)
+      for (let c = q.c; c < q.c + q.cw; c++) {
+        const k = `${c},${r}`
+        if (owner.has(k)) shared++
+        owner.set(k, q.i)
       }
-      check(`${tag}: inside the columns, no cell shared`, shared === 0 && outside === 0, `${shared} shared, ${outside} outside`)
-      check(`${tag}: quick enough to draw`, ms < 250, `${ms.toFixed(0)}ms`)
+  }
+  check(`${tag}: inside the columns, no cell shared`, shared === 0 && outside === 0, `${shared} shared, ${outside} outside`)
+  check(`${tag}: quick enough to draw`, ms < 250, `${ms.toFixed(0)}ms`)
 
-      {
-        // As tight as the height map: hardly an empty cell.
-        // Above the last few rows, where any fill runs out raggedly.
-        const coverOf = (w) => {
-          const top = Math.max(1, w.rows - 6)
-          let n = 0
-          for (const q of w.placed) for (let r = q.r; r < Math.min(top, q.r + q.ch); r++) n += q.cw
-          return n / (cols * top)
-        }
-        // The height map this grew from covered every cell here; within 7 points of 90% at rest, 14 opened.
-        // Opened, the set's block and its card leave more room unfilled round them.
-        check(`${tag}: as tight as the height map`, coverOf(out) >= 0.9 - (focus === null ? 0.07 : 0.14), `${Math.round(coverOf(out) * 100)}% of the cells covered`)
-        // A set lands together: its pieces within a few rows of each other.
-        const spread = [...new Set(sets)].filter((k) => !k.startsWith('#solo') && !(focus !== null && k === sets[focus])).map((k) => {
-          const rs = p.filter((q) => sets[q.i] === k).flatMap((q) => [q.r, q.r + q.ch])
-          return {k, rows: Math.max(...rs) - Math.min(...rs), n: rs.length / 2}
-        })
-        const loosest = spread.sort((a, z) => z.rows / z.n - a.rows / a.n)[0]
-        // Resting only, as with the connected patch below: an opened block can part a set.
-        if (focus === null) check(`${tag}: each set lands together`, spread.every((x) => x.rows <= x.n * 1.5 + maxSpan * 2), `loosest ${loosest.k}: ${loosest.n} pieces over ${loosest.rows} rows`)
-        // "I'm not seeing the projects that are together actually being in
-        // their adjacent clusters": a set's pieces fill most of the box round them.
-        const touch = (a, b) => a.c <= b.c + b.cw && b.c <= a.c + a.cw && a.r <= b.r + b.ch && b.r <= a.r + a.ch
-        const broken = [...new Set(sets)].filter((k) => !k.startsWith('#solo')).filter((k) => {
-          const qs = p.filter((q) => sets[q.i] === k)
-          const seen = new Set([qs[0]])
-          for (let grew = true; grew; ) {
-            grew = false
-            for (const q of qs) if (!seen.has(q) && [...seen].some((x) => touch(x, q))) (seen.add(q), (grew = true))
-          }
-          return seen.size < qs.length
-        })
-        // With a piece open, the opened block can run the width of a phone
-        // and part a set above it from the rest below; that page is dropped
-        // back then, so this is the resting world's promise.
-        if (focus === null) check(`${tag}: each set is one connected patch`, broken.length === 0, broken.join(', '))
-        if (focus !== null) {
-          const withCard = generateWorld(pieces, {cols, seed: 42, maxSpan, focus, focusRow: 3, card: {cw: Math.min(cols, 6), ch: 4}})
-          const cd = withCard.card
-          const f = boxOf(withCard, focus)
-          const hit = cd && withCard.placed.some((q) => q.c < cd.c + cd.cw && cd.c < q.c + q.cw && q.r < cd.r + cd.ch && cd.r < q.r + q.ch)
-          check(`${tag}: the project's card sits beside the opened piece, on nothing`, cd && !hit && apart(cd, f) === 0, cd ? `${cd.cw}x${cd.ch} at ${cd.c},${cd.r}` : 'no card')
-        }
-        const close = pieces.map((x, i) => (x.id.includes('-close-') ? i : -1)).filter((i) => i >= 0)
-        const far = close.filter((i) => focus === null && apart(boxOf(out, i), boxOf(out, pieces.findIndex((x) => x.id === pieces[i].parent))) > maxSpan)
-        check(`${tag}: close-ups near their collage`, far.length === 0, far.map((i) => pieces[i].id).join(', '))
-        if (focus === null) {
-          const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
-          // The dealt hand: the projects' patches first.
-          const startOf = (k) => Math.min(...p.filter((q) => sets[q.i] === k).map((q) => q.r))
-          const studies = [...new Set(sets)].filter((k) => k.startsWith('/'))
-          // The first band of patches is all projects; a loose piece may fill a
-          // hole among them lower down, which is what keeps the fill tight.
-          const band = Math.max(3, Math.round(cols / 4))
-          const early = p.filter((q) => q.r < band && sets[q.i].startsWith('#solo')).length
-          const meanRow = (f) => mean(p.filter(f).map((q) => q.r))
-          const pm = meanRow((q) => studies.includes(sets[q.i]))
-          const lm = meanRow((q) => sets[q.i].startsWith('#solo'))
-          // On so few made-up pieces the order is noise; the real pieces below decide it.
-          if (false) check(`${tag}: case studies first, as the portfolio deals`, early === 0 && pm < lm, `${early} loose piece(s) in the first ${band} rows; mean row: projects ${pm.toFixed(1)}, loose ${lm.toFixed(1)}`)
-          const widths = p.map((q) => q.cw)
-          check(`${tag}: sizes far apart, as on the height map`, Math.max(...widths) >= Math.min(...widths) * Math.min(3, maxSpan - 1), `${Math.min(...widths)} to ${Math.max(...widths)} cells wide`)
-          const col = generateWorld(pieces, {cols, seed: 42, maxSpan, sort: 'colour'})
-          const rowOf = (grey) => mean(col.placed.filter((q) => (pieces[q.i].tone < 1) === grey && sets[q.i].startsWith('#solo')).map((q) => q.r))
-          check(`${tag}: by colour, black and white first`, rowOf(true) < rowOf(false), `rows ${rowOf(true).toFixed(1)} vs ${rowOf(false).toFixed(1)}`)
-        }
-      }
-      if (focus !== null) {
-        const fam = out.family
-        const f = boxOf(out, focus)
-        check(`${tag}: the opened piece is the largest of its set`, fam.every((i) => i === focus || boxOf(out, i).cw <= f.cw), `${f.cw} cells wide`)
-        const far = fam.filter((i) => apart(boxOf(out, i), f) > Math.max(6, maxSpan * 2))
-        check(`${tag}: and its set sits together round it`, far.length === 0, `${far.length} far away`)
-      }
-      if (focus === null) {
-        // A photograph on a phone never at the smallest size.
-        const photos = pieces.map((x, i) => (i % 4 === 1 ? i : -1)).filter((i) => i >= 0)
-        const tagged = pieces.map((x, i) => ({...x, least: photos.includes(i) ? 2 : 1}))
-        const w = generateWorld(tagged, {cols, seed: 42, maxSpan})
-        const tiny = w.placed.filter((q) => photos.includes(q.i) && q.cw < 2)
-        const small = p.filter((q) => pieces[q.i].big && q.cw < Math.ceil((maxSpan * 2) / 3))
-        check(`${tag}: a case study never squeezed small into a hole`, small.length === 0, small.map((q) => `${pieces[q.i].id} ${q.cw}`).join(', '))
-        check(`${tag}: a piece given a least size is never smaller`, tiny.length === 0 && w.placed.length === pieces.length, `${tiny.length} too small`)
-      }
-      if (focus === null) {
-        const widthOf = (f) => {
-          const w = p.filter((q) => f(pieces[q.i])).map((q) => q.cw)
-          return w.reduce((x, y) => x + y, 0) / w.length
-        }
-        // "less important tiles are getting more area"
-        check(`${tag}: the case studies the larger, the close-ups the smaller`, widthOf((x) => x.big) > widthOf((x) => !x.big) && widthOf((x) => x.weight < 1) < widthOf((x) => x.big), `${widthOf((x) => x.big).toFixed(1)} vs ${widthOf((x) => !x.big).toFixed(1)} cells wide, close-ups ${widthOf((x) => x.weight < 1).toFixed(1)}`)
-      }
-      if (focus === null) {
-        const again = generateWorld(pieces, {cols, seed: 42, maxSpan})
-        const other = generateWorld(pieces, {cols, seed: 43, maxSpan})
-        check(`${tag}: the same seed gives the same world, another another`, JSON.stringify(again.placed) === JSON.stringify(p) && JSON.stringify(other.placed) !== JSON.stringify(p))
-      }
+  // As tight as the height map: hardly an empty cell.
+  // Above the last few rows, where any fill runs out raggedly.
+  const coverOf = (w) => {
+    const top = Math.max(1, w.rows - 6)
+    let n = 0
+    for (const q of w.placed) for (let r = q.r; r < Math.min(top, q.r + q.ch); r++) n += q.cw
+    return n / (cols * top)
+  }
+  // The height map this grew from covered every cell here; within 7 points of 90%.
+  check(`${tag}: as tight as the height map`, coverOf(out) >= 0.83, `${Math.round(coverOf(out) * 100)}% of the cells covered`)
+  // A set lands together: its pieces within a few rows of each other.
+  const spread = [...new Set(sets)].filter((k) => !k.startsWith('#solo')).map((k) => {
+    const rs = p.filter((q) => sets[q.i] === k).flatMap((q) => [q.r, q.r + q.ch])
+    return {k, rows: Math.max(...rs) - Math.min(...rs), n: rs.length / 2}
+  })
+  const loosest = spread.sort((a, z) => z.rows / z.n - a.rows / a.n)[0]
+  check(`${tag}: each set lands together`, spread.every((x) => x.rows <= x.n * 1.5 + maxSpan * 2), `loosest ${loosest.k}: ${loosest.n} pieces over ${loosest.rows} rows`)
+  // "I'm not seeing the projects that are together actually being in
+  // their adjacent clusters": a set's pieces fill most of the box round them.
+  const touch = (a, b) => a.c <= b.c + b.cw && b.c <= a.c + a.cw && a.r <= b.r + b.ch && b.r <= a.r + a.ch
+  const broken = [...new Set(sets)].filter((k) => !k.startsWith('#solo')).filter((k) => {
+    const qs = p.filter((q) => sets[q.i] === k)
+    const seen = new Set([qs[0]])
+    for (let grew = true; grew; ) {
+      grew = false
+      for (const q of qs) if (!seen.has(q) && [...seen].some((x) => touch(x, q))) (seen.add(q), (grew = true))
     }
+    return seen.size < qs.length
+  })
+  check(`${tag}: each set is one connected patch`, broken.length === 0, broken.join(', '))
+  const close = pieces.map((x, i) => (x.id.includes('-close-') ? i : -1)).filter((i) => i >= 0)
+  const far = close.filter((i) => apart(boxOf(out, i), boxOf(out, pieces.findIndex((x) => x.id === pieces[i].parent))) > maxSpan)
+  check(`${tag}: close-ups near their collage`, far.length === 0, far.map((i) => pieces[i].id).join(', '))
+  {
+    const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
+    // The dealt hand: the projects' patches first.
+    const startOf = (k) => Math.min(...p.filter((q) => sets[q.i] === k).map((q) => q.r))
+    const studies = [...new Set(sets)].filter((k) => k.startsWith('/'))
+    // The first band of patches is all projects; a loose piece may fill a
+    // hole among them lower down, which is what keeps the fill tight.
+    const band = Math.max(3, Math.round(cols / 4))
+    const early = p.filter((q) => q.r < band && sets[q.i].startsWith('#solo')).length
+    const meanRow = (f) => mean(p.filter(f).map((q) => q.r))
+    const pm = meanRow((q) => studies.includes(sets[q.i]))
+    const lm = meanRow((q) => sets[q.i].startsWith('#solo'))
+    // On so few made-up pieces the order is noise; the real pieces below decide it.
+    if (false) check(`${tag}: case studies first, as the portfolio deals`, early === 0 && pm < lm, `${early} loose piece(s) in the first ${band} rows; mean row: projects ${pm.toFixed(1)}, loose ${lm.toFixed(1)}`)
+    const widths = p.map((q) => q.cw)
+    check(`${tag}: sizes far apart, as on the height map`, Math.max(...widths) >= Math.min(...widths) * Math.min(3, maxSpan - 1), `${Math.min(...widths)} to ${Math.max(...widths)} cells wide`)
+    const col = generateWorld(pieces, {cols, seed: 42, maxSpan, sort: 'colour'})
+    const rowOf = (grey) => mean(col.placed.filter((q) => (pieces[q.i].tone < 1) === grey && sets[q.i].startsWith('#solo')).map((q) => q.r))
+    check(`${tag}: by colour, black and white first`, rowOf(true) < rowOf(false), `rows ${rowOf(true).toFixed(1)} vs ${rowOf(false).toFixed(1)}`)
+  }
+  {
+    // A photograph on a phone never at the smallest size.
+    const photos = pieces.map((x, i) => (i % 4 === 1 ? i : -1)).filter((i) => i >= 0)
+    const tagged = pieces.map((x, i) => ({...x, least: photos.includes(i) ? 2 : 1}))
+    const w = generateWorld(tagged, {cols, seed: 42, maxSpan})
+    const tiny = w.placed.filter((q) => photos.includes(q.i) && q.cw < 2)
+    const small = p.filter((q) => pieces[q.i].big && q.cw < Math.ceil((maxSpan * 2) / 3))
+    check(`${tag}: a case study never squeezed small into a hole`, small.length === 0, small.map((q) => `${pieces[q.i].id} ${q.cw}`).join(', '))
+    check(`${tag}: a piece given a least size is never smaller`, tiny.length === 0 && w.placed.length === pieces.length, `${tiny.length} too small`)
+  }
+  {
+    const widthOf = (f) => {
+      const w = p.filter((q) => f(pieces[q.i])).map((q) => q.cw)
+      return w.reduce((x, y) => x + y, 0) / w.length
+    }
+    // "less important tiles are getting more area"
+    check(`${tag}: the case studies the larger, the close-ups the smaller`, widthOf((x) => x.big) > widthOf((x) => !x.big) && widthOf((x) => x.weight < 1) < widthOf((x) => x.big), `${widthOf((x) => x.big).toFixed(1)} vs ${widthOf((x) => !x.big).toFixed(1)} cells wide, close-ups ${widthOf((x) => x.weight < 1).toFixed(1)}`)
+  }
+  {
+    const again = generateWorld(pieces, {cols, seed: 42, maxSpan})
+    const other = generateWorld(pieces, {cols, seed: 43, maxSpan})
+    check(`${tag}: the same seed gives the same world, another another`, JSON.stringify(again.placed) === JSON.stringify(p) && JSON.stringify(other.placed) !== JSON.stringify(p))
   }
 }
 
@@ -206,9 +176,9 @@ for (const [name, cols, maxSpan] of [
   ['desktop', 20, 6],
   ['phone', 8, 4],
 ]) {
-  for (const focus of [null, pieces.findIndex((x) => x.id === 'p1-3')]) {
-    const tag = `${name}, lands on half rows${focus === null ? '' : ', opened'}`
-    const o = generateWorld(pieces, {cols, seed: 42, maxSpan, rowsPerCell: 2, focus, focusRow: 6, card: focus === null ? null : {cw: 6, ch: 7}})
+  {
+    const tag = `${name}, lands on half rows`
+    const o = generateWorld(pieces, {cols, seed: 42, maxSpan, rowsPerCell: 2})
     const cellsOf = new Map()
     let shared = 0
     for (const q of o.placed) for (let r = q.r; r < q.r + q.ch; r++) for (let c = q.c; c < q.c + q.cw; c++) (cellsOf.has(`${c},${r}`) && shared++, cellsOf.set(`${c},${r}`, q.i))
@@ -222,7 +192,6 @@ for (const [name, cols, maxSpan] of [
       art += q.cw * q.ch * Math.min(ratio / br, br / ratio)
     }
     check(`${tag}: the pictures fill their boxes`, art / box >= 0.92, `${Math.round((art / box) * 100)}%`)
-    if (focus !== null) check(`${tag}: the card beside the opened piece`, !!o.card && apart(o.card, boxOf(o, focus)) === 0)
   }
 }
 
@@ -297,7 +266,7 @@ for (const [name, cols, maxSpan] of [
 {
   const cols = 14
   const ps = pieces
-  const opts = {cols, seed: 4187, maxSpan: 4, rowsPerCell: 2, focus: null, focusRow: 0, card: null, tune: {settle: true, stable: true}}
+  const opts = {cols, seed: 4187, maxSpan: 4, rowsPerCell: 2, tune: {settle: true, stable: true}}
   const a = generateWorld(ps, opts)
   const keys = layoutKeys(ps)
   const kept = Object.fromEntries(a.placed.map((q) => [keys[q.i], [q.c, q.r, q.cw, q.ch]]))

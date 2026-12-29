@@ -480,8 +480,8 @@ const pre: Record<number, {placed: number[][]; rows: number; seed: number}> = {}
       over rows of half a cell, the cell an eighth of 382px).
     */
     const opts = phone
-      ? {cols, seed: 4187, shuffled: false, maxSpan, rowsPerCell: 2, focus: null, focusRow: 0, card: null, tune: {tallMarks: grow, looseBelow: Math.round(844 / (382 / cols / 2))}}
-      : {cols, seed: 4187, shuffled: false, maxSpan, rowsPerCell: 2, focus: null, focusRow: 0, card: null, tune: {tallMarks: grow, settle: true, stable: true, varyWidth: phone, looseBelow: phone ? 24 : 14, art: true}};
+      ? {cols, seed: 4187, shuffled: false, maxSpan, rowsPerCell: 2, tune: {tallMarks: grow, looseBelow: Math.round(844 / (382 / cols / 2))}}
+      : {cols, seed: 4187, shuffled: false, maxSpan, rowsPerCell: 2, tune: {tallMarks: grow, settle: true, stable: true, varyWidth: phone, looseBelow: phone ? 24 : 14, art: true}};
     /*
       The scorecard: no gaps, the merch's room on the homepage, heavy pieces
       apart, and - Chris: "predictable 'rivers' or samey spots" - long
@@ -713,7 +713,6 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
   likeBar.className = 'wd-likebar';
   likeBar.hidden = true;
   world.before(likeBar);
-  let focusRow = 0;
   let pushed = false;
   let last: {out: WorldResult; subset: number[]} | null = null;
   // The piece open at the last drawing: the one that opens or closes is the one that moves.
@@ -835,11 +834,11 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
     const found = seed === FIRST_SEED && zoom === 2 && like === null && !audience ? data.pre?.[cols] : undefined;
     // The search's settings on a wide screen only; a phone lays out as live (THE PHONE AS LIVE, in the build above).
     const wide = !phone;
-    const opts = {cols, seed, shuffled: !data.home && seed !== FIRST_SEED, maxSpan, rowsPerCell: kr, focus: null, focusRow: 0, card: null, tune: {tallMarks: data.grow, settle: wide, stable: wide, varyWidth: false, looseBelow: Math.round(innerHeight / rowH), art: wide}};
+    const opts = {cols, seed, shuffled: !data.home && seed !== FIRST_SEED, maxSpan, rowsPerCell: kr, tune: {tallMarks: data.grow, settle: wide, stable: wide, varyWidth: false, looseBelow: Math.round(innerHeight / rowH), art: wide}};
     // Another zoom of the first world: a quick search here, so every step is as well laid as the one the build found.
     const quick = !found && wide && (seed === FIRST_SEED || like !== null);
     let out: WorldResult = found
-      ? {placed: found.placed.map(([i, c, r, cw, ch]) => ({i, c, r, cw, ch})), cols, rows: found.rows, family: []}
+      ? {placed: found.placed.map(([i, c, r, cw, ch]) => ({i, c, r, cw, ch})), cols, rows: found.rows}
       : quick
         ? searchWorld(sub, opts, {tries: 12, firstRows: Math.round(innerHeight / rowH), weights: {heavy: 1, pacing: 0.5, flow: 0.3, facing: 0.8, ...(data.home ? {merch: 2} : {}), ...(phone ? {rivers: 3, samey: 1} : {rivers: 8, samey: 1.5})}}).out
         : generateWorld(sub, opts);
@@ -1192,8 +1191,6 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
       close();
       return;
     }
-    const at = last?.out.placed.find((x) => last!.subset[x.i] === i);
-    focusRow = at?.r ?? 0;
     if (push && focus === null) {
       history.pushState({wd: i}, '');
       pushed = true;

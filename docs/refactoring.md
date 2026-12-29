@@ -210,7 +210,8 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
 - [x] F6 `sticky` in `searchWorld`, the unheard `pf-pane` event and stale comments removed; world output and built
   layouts identical. `tune.varyWidth` stays: the finding was wrong, the page's phone layout passes it and it changes
   the result.
-- [x] F7 Written twice: the Lands grid sums (`landsGrid`), the video player (`videoPlayer` in `gridVideo.ts`),
+- [ ] F7 **needs Chris** (only the `portfolio.astro` part is left: `putBack()` done by hand and a second "what kind is
+  this tile"; done in 5bd3aa91 and taken back, because touching that file runs the gather check that already fails, T8). Written twice: the Lands grid sums (`landsGrid`), the video player (`videoPlayer` in `gridVideo.ts`),
   `putBack()` done by hand, `touches`/`touching` in `world.ts`, "what kind is this tile" (`tileKind` in
   `portfolio/constants.ts`). Computed styles and boxes on /portfolio and / identical at 390 and 1440, world output
   identical (29 Dec). Left: the play button and its place-keeping in the two players (they differ), and the gathered

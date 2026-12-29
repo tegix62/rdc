@@ -146,6 +146,24 @@ check('Bigger then Smaller leave the box inside the field', await (async () => {
 await sheet.getByRole('checkbox', {name: 'Snap to grid'}).uncheck()
 await page.waitForTimeout(1000)
 check('Snap to grid off is saved on the hand page', (await hand2())[handKeys[0]].free === true)
+// the blue grips are kept on a phone because a finger really does drag them (real touch events, not a mouse)
+const cdp = await page.context().newCDPSession(page)
+const fingerDrag = async (loc, dx, dy) => {
+  await loc.scrollIntoViewIfNeeded()
+  const b = await loc.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2
+  await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]})
+  for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: x + (dx * i) / 8, y: y + (dy * i) / 8}]}); await page.waitForTimeout(30) }
+  await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []})
+  await page.waitForTimeout(1200)
+}
+const chosen = page.frameLocator('[data-composer] iframe').first().locator('.hand-ov .hb.sel')
+const box0 = async () => (await hand2())[handKeys[0]].boxes[0]
+const was = await box0()
+await fingerDrag(chosen.locator('.hd[data-h=right]'), -40, 0)
+const narrower = await box0()
+check('a finger on a grip resizes the box', narrower.w < was.w, `${was.w} -> ${narrower.w}`)
+await fingerDrag(chosen, 40, 0)
+check('and a finger on the box moves it', (await box0()).x > narrower.x, `${narrower.x} -> ${(await box0()).x}`)
 check('the arrange panel has no sideways scroll and no dots', (await overflow(page)) <= 0 && !DOTS.test(await sheet.innerText()), await sheet.innerText())
 await page.setViewportSize({width: 1500, height: 1000})
 await page.waitForTimeout(1200)

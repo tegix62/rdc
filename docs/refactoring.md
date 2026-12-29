@@ -142,6 +142,9 @@ Later:
     `test-rooms-deck-browse.mjs`). Type and "Pictures on their own page" stay lists.
   - [x] On a phone the block lists in "Words and look" (running order and setups) are the composer's `PhoneBlockList`
     (`test-rooms-phone-room.mjs`).
+  - [x] Phone "Arrange this page": checked with real touch events (Chromium, not a real phone), the big blue grips do
+    resize and move the box, so they stay (`test-rooms-phone-layout.mjs`). They do cover much of the small page; Chris
+    to say if the buttons alone are wanted.
   - Left, because a person would see it: putting those three lists on the shared `useDrag.ts` (the piece would follow
     the pointer and work by finger); the page thumbnails' and boxes' drags in the preview; hand arranging on a phone
     against on a computer.

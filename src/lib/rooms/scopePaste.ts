@@ -18,7 +18,20 @@ export type ScopeDraft = {
   leftOutMoney: string[];
 };
 
-const MONEY = /[$€£]|\b(usd|eur|gbp)\b|\d\s*(usd|eur|gbp)\b|royalt|addendum|\bfees?\b|per hour|hourly|\/\s*(hour|hr)\b|\d\s*\/\s*(hour|hr)\b/i;
+const MONEY = new RegExp(
+  [
+    /[$€£]|\b(usd|eur|gbp)\b|\d\s*(usd|eur|gbp|dollars?|euros?)\b|royalt|addendum|\bfees?\b|per hour|hourly|\/\s*(hour|hr)\b|\d\s*\/\s*(hour|hr)\b/,
+    // Prices with no currency sign: "Total: 1,200", "Deposit of 750" (not a year), "50% due".
+    /\b(total|price|cost|quote)\s*[:\-–]\s*\d/,
+    /\b(deposit|balance|payment|invoice)\b\D{0,30}(?!(19|20)\d\d\b)\d{3,}/,
+    /\d\s*%\s*(deposit|down|up ?front|due|on signing)/,
+  ]
+    .map((r) => r.source)
+    .join('|'),
+  'i',
+);
+// "Week 2", and a range: "Weeks 2-3", "Week 2 to Week 3", "Weeks 2 & 3".
+const WEEKS = /\bweeks?\s*(\d+)(?:\s*(?:-|–|—|to|&|and)\s*(?:weeks?\s*)?(\d+)\b)?/i;
 const BULLET = /^\s*(?:[•\-–*]|\d+[.)])\s+/;
 const ROW = /^(phase|timeline|milestones)$/i;
 const quotes = (s: string) => (s.match(/"/g) || []).length;
@@ -87,18 +100,19 @@ export function splitScope(text: string): ScopeDraft {
     other.push(line);
   }
 
-  const weeks: (number | null)[] = [];
-  let at: number | null = null;
+  // A cell with no week of its own carries the one before it, as under a heading spanning both.
+  const weeks: [number, number][] = [];
+  let at: [number, number] | null = null;
   (rows.phase ?? []).forEach((c, j) => {
-    const m = /week\s*(\d+)/i.exec(c.join(' '));
-    if (m) at = Number(m[1]);
-    weeks[j] = at;
+    const m = WEEKS.exec(c.join(' '));
+    if (m) at = [Number(m[1]), Number(m[2] ?? m[1])];
+    if (at) weeks[j] = at;
   });
   (rows.timeline ?? []).forEach((names, j) => {
     const name = names.join(', ');
     if (!name) return;
-    const w = weeks[j] ?? null;
-    draft.stages.push({name, fromWeek: w, toWeek: w, note: (rows.milestones?.[j] ?? []).join(', ')});
+    const [fromWeek, toWeek] = weeks[j] ?? [null, null];
+    draft.stages.push({name, fromWeek, toWeek, note: (rows.milestones?.[j] ?? []).join(', ')});
   });
   draft.deliverables = deliverables.join('\n');
   draft.revisions = revisions.join('\n');

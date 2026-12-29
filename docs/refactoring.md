@@ -158,7 +158,8 @@ First:
   The same pattern in mark signed, mark paid, settings, mood board anchors, moving a note off a draft (read). Small.
 - [x] R6 (2f0c5ed) A date typed without a year takes this year, so "Jan 5" typed in December is in the past (checked).
   `looseDate.ts`. Small.
-- [ ] R7 Paste scope: week ranges misread; some price lines kept as deliverables (tested). `scopePaste.ts`. Small.
+- [x] R7 Bug (fixed, 29 Dec): pasted scope read "Weeks 2-3" as no week or week 2 alone, and kept prices with no
+  currency sign ("Total: 1,200", "Deposit of 750", "50% due") as deliverables (`test-rooms-scope-paste.mjs`).
 - [ ] R8 On a computer a long final-files list is cut off, and a long top note can disappear (tested on layout
   sizes, not in a browser). `deck/compose.ts`. Small to medium.
 

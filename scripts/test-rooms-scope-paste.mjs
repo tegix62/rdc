@@ -44,4 +44,19 @@ check('a stray quote does not swallow the rest', splitScope('He said "hello\nDes
   check('Invoice Fulfilled in a milestone stays', splitScope(table('Contract Signed, Invoice Fulfilled')).stages[0].note === 'Contract Signed, Invoice Fulfilled')
   check('a stage whose name is money is left out', splitScope('Phase\tWeek 1\nTimeline\tFee $200').stages.length === 0)
 }
+// R7: weeks written as a range, and prices with no currency sign
+{
+  const weeks = (cell) => splitScope(`Phase\t${cell}\t\nTimeline\tSketches\tRefine`).stages.map((s) => [s.fromWeek, s.toWeek])
+  for (const cell of ['Week 2-3', 'Weeks 2 - 3', 'Weeks 2–3', 'Week 2 to Week 3', 'Weeks 2 & 3', 'Weeks 2 and 3'])
+    check(`"${cell}" is weeks 2 to 3, and an empty cell after it too`, JSON.stringify(weeks(cell)) === '[[2,3],[2,3]]', JSON.stringify(weeks(cell)))
+  check('"Week 4" is still one week', JSON.stringify(weeks('Week 4')) === '[[4,4],[4,4]]', JSON.stringify(weeks('Week 4')))
+  check('a date after the week is not the end of a range', JSON.stringify(weeks('Week 2 - March 13')) === '[[2,2],[2,2]]', JSON.stringify(weeks('Week 2 - March 13')))
+  const under = (line) => splitScope(`Design Deliverables\n- ${line}`)
+  for (const line of ['Total: 1,200', 'Price: 400', 'Cost - 2500 flat', '500 dollars on delivery', '50% deposit due on signing', 'Deposit of 750', 'Balance due: 1500', 'Payment in two parts of 600']) {
+    const r = under(line)
+    check(`a price with no sign is left out: ${line}`, r.deliverables === '' && r.other === '' && r.leftOutMoney.length === 1, JSON.stringify([r.deliverables, r.other]))
+  }
+  for (const line of ['100% vector files', '2 rounds of sketches', 'A total of 12 designs', 'Payment page design', 'Invoice template, 3 layouts', 'Art for a 20th anniversary deposit box'])
+    check(`not a price: ${line}`, under(line).deliverables === line, JSON.stringify(under(line)))
+}
 done()

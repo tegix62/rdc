@@ -40,6 +40,7 @@ After T1, T2, T4, T6, P17, P18, R14, R15 and the dead stage editor: **104,066** 
 After R1 to R3, R11, R13, R17 and part of R12: **105,106** (104,070 before them). It went up: about 510 of the 1,040 is new
 tests, and most of the rest is the three fixes (`uploadJob.ts`, `keptChanges.ts`) and the imports and typed props of the files
 `Composer.tsx` was split into.
+After overnight run 1 (29 Dec): **102,843**.
 After the visible half of R12: **105,286** (105,106 before it). Up by the new tests; the studio code itself is about even.
 
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
@@ -69,6 +70,14 @@ schedules; new services or costs.
 GitHub's checks on that commit pass. If anything fails, leave it on the branch and say so.
 
 **Summary.** End by writing, under this line, at most ten lines: date, what changed, what to look at, what needs Chris.
+
+- 29 Dec, run 1. All unread areas read; findings are S, F and C below. Merged: #173, #174. 162 tests passed.
+- Code: 105,286 lines to 102,843. Out: the unreachable Type view, the old Layouts tool's leftovers, unused styles.
+- Fixed: changing a result's number in the Site tool doubled the words after it. No published result was affected.
+- Look at: the Portfolio page, and the results in the Site tool.
+- Needs you, first: S7, the video upload password is in the Studio's public code.
+- Needs you: F8 to F12, fix these portfolio bugs? F2 and F4, keep `?v=rules` and `?mode=`? C7 to C9, in the list.
+- Next: the test clean-ups (C4 to C6), then the open Pages, Rooms and test items.
 
 ## Pages
 
@@ -203,12 +212,12 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
   the result.
 - [ ] F7 Written twice: the Lands grid sums (`landsGrid`), the video player (`LandsView.astro`, `gridVideo.ts`),
   `putBack()` done by hand, `touches`/`touching` in `world.ts`, "what kind is this tile". About 60 lines (read).
-- [ ] F8 Bug: arrow keys are taken on every portfolio view, so they cannot scroll All or Projects, and Alt+Left is
+- [ ] F8 **needs Chris** (visitors would see the fix): Bug: arrow keys are taken on every portfolio view, so they cannot scroll All or Projects, and Alt+Left is
   swallowed (checked). `portfolio/keys.ts`.
-- [ ] F9 Bug: Enter on a picked piece can open a collaborator's site, not the project (checked). `keys.ts`.
-- [ ] F10 Bug: clicking a piece with no project while a project is open leaves pieces and order behind (read).
-- [ ] F11 Bug: Shuffle while a piece is open is undone on closing (read).
-- [ ] F12 The smaller/larger button may do nothing while a piece is open on a wide grid (suspected).
+- [ ] F9 **needs Chris** (visitors would see the fix): Bug: Enter on a picked piece can open a collaborator's site, not the project (checked). `keys.ts`.
+- [ ] F10 **needs Chris** (visitors would see the fix): Bug: clicking a piece with no project while a project is open leaves pieces and order behind (read).
+- [ ] F11 **needs Chris** (visitors would see the fix): Bug: Shuffle while a piece is open is undone on closing (read).
+- [ ] F12 **needs Chris** (visitors would see the fix): The smaller/larger button may do nothing while a piece is open on a wide grid (suspected).
 
 ## Studio outside Pages and Rooms, and the last Pages files
 

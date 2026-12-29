@@ -123,8 +123,9 @@ Later:
 
 - [ ] R9 A phone and a computer can overwrite each other's draft (server side tested). `store.ts`. Medium.
 - [ ] R10 Every change of a client's Yes/No sends an email, with no limit (tested). `clientRoutes.ts`.
-- [ ] R11 The client's room and the preview are assembled by two near-copies (read). `clientRoutes.ts`. The
-  differences about drafts, picks and contract links are on purpose.
+- [x] R11 The client's room and the preview are assembled by two near-copies (read). Now one reading and one cut to
+  the given updates (`readRoom`, `roomWith` in `clientRoutes.ts`); the differences about drafts, picks and contract
+  links are on purpose and pinned in `test-rooms-view.mjs`.
 - [ ] R12 Two or more versions of: choosing the look (no Browse in "Words and look"), dragging (four), block list,
   hand arranging, stage editor (read). Show Chris pictures before visible changes.
   - [x] The dead stage editor in `WordsPanel.tsx` is removed (both places passed `noStages`; stages are edited from

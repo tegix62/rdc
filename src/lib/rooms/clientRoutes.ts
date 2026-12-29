@@ -137,40 +137,55 @@ async function visibleFor(db: S.D1Like, room: S.Room, status: S.RoomStatus) {
   return visibleItems(await S.listItems(db, room.id), await S.listPhases(db, room.id), status, publishedIds(updates), boardItemNumbers(updates));
 }
 
-/** Everything roomView needs for one viewer. Exported for scripts/test-rooms-view.mjs. */
-export async function loadData(db: S.D1Like, room: S.Room, personId: number, status: S.RoomStatus) {
-  const [phases, items, notes, board, picks, people, updates, template, reviewDefault, payDefault, paidAt] = await Promise.all([
+/** What the client's room and the preview both read. `publishedOnly` leaves every draft update unread. */
+async function readRoom(db: S.D1Like, room: S.Room, publishedOnly: boolean) {
+  const [phases, items, notes, board, people, updates, template, reviewDefault, payDefault, paidAt] = await Promise.all([
     S.listPhases(db, room.id),
     S.listItems(db, room.id),
     S.listNotes(db, room.id),
     listBoard(db, room.id),
-    S.listPicks(db, personId),
     S.listPeople(db, room.id),
-    S.listUpdates(db, room.id, {publishedOnly: true}),
+    S.listUpdates(db, room.id, {publishedOnly}),
     room.template_id == null ? null : db.prepare('SELECT labels_json FROM room_templates WHERE id = ?').bind(room.template_id).first<{labels_json: string}>(),
     S.getSetting(db, 'review_url'),
     S.getSetting(db, 'pay_url'),
     S.getPaid(db, room),
   ]);
-  const published = publishedIds(updates);
-  const shown = visibleItems(items, phases, status, published, boardItemNumbers(updates));
-  const shownNums = new Set(shown.map((i) => i.number));
+  return {phases, items, notes, board, people, updates, template: template ?? null, reviewDefault, payDefault, paidAt};
+}
+
+/** The room cut down to the given updates: of anything belonging to an update, only theirs comes through. */
+function roomWith(room: S.Room, all: Awaited<ReturnType<typeof readRoom>>, updates: S.Update[], phases: S.Phase[], status: S.RoomStatus) {
+  const ids = publishedIds(updates);
+  const {template, reviewDefault, payDefault, paidAt} = all;
   return {
     room,
     phases,
-    items: shown,
+    items: visibleItems(all.items, phases, status, ids, boardItemNumbers(updates)),
     // A note on a draft update is Chris's alone until he publishes it.
-    notes: notes.filter((n) => n.update_id == null || published.has(n.update_id)),
-    board: visibleBoard(board, updates),
-    picks: picks.filter((n) => shownNums.has(n)),
-    people: people.map((p) => ({id: p.id, name: p.name})),
-    viewerContractUrl: people.find((p) => p.id === personId && p.name !== S.PREVIEW_PERSON)?.contract_url ?? null,
-    viewerContractSignedAt: people.find((p) => p.id === personId && p.name !== S.PREVIEW_PERSON)?.contract_signed_at ?? null,
+    notes: all.notes.filter((n) => n.update_id == null || ids.has(n.update_id)),
+    board: visibleBoard(all.board, updates),
+    people: all.people.map((p) => ({id: p.id, name: p.name})),
     updates,
-    template: template ?? null,
+    template,
     reviewDefault,
     payDefault,
     paidAt,
+  };
+}
+
+/** Everything roomView needs for one viewer: sent updates only. Exported for scripts/test-rooms-view.mjs. */
+export async function loadData(db: S.D1Like, room: S.Room, personId: number, status: S.RoomStatus) {
+  const [all, picks] = await Promise.all([readRoom(db, room, true), S.listPicks(db, personId)]);
+  const data = roomWith(room, all, all.updates, all.phases, status);
+  const shownNums = new Set(data.items.map((i) => i.number));
+  // A contract link is its own person's: it goes to nobody else.
+  const viewer = all.people.find((p) => p.id === personId && p.name !== S.PREVIEW_PERSON);
+  return {
+    ...data,
+    picks: picks.filter((n) => shownNums.has(n)),
+    viewerContractUrl: viewer?.contract_url ?? null,
+    viewerContractSignedAt: viewer?.contract_signed_at ?? null,
   };
 }
 
@@ -180,42 +195,20 @@ export async function loadData(db: S.D1Like, room: S.Room, personId: number, sta
  * viewer, so no picks. Admin only (adminRoutes.ts).
  */
 export async function previewData(db: S.D1Like, room: S.Room, updateId: number, status: S.RoomStatus) {
-  const [phases, items, notes, board, people, updates, template, reviewDefault, payDefault, paidAt] = await Promise.all([
-    S.listPhases(db, room.id),
-    S.listItems(db, room.id),
-    S.listNotes(db, room.id),
-    listBoard(db, room.id),
-    S.listPeople(db, room.id),
-    S.listUpdates(db, room.id, {publishedOnly: false}),
-    room.template_id == null ? null : db.prepare('SELECT labels_json FROM room_templates WHERE id = ?').bind(room.template_id).first<{labels_json: string}>(),
-    S.getSetting(db, 'review_url'),
-    S.getSetting(db, 'pay_url'),
-    S.getPaid(db, room),
-  ]);
+  const all = await readRoom(db, room, false);
   // Whose contract it shows: the one still to sign, else one that is signed. Only that there is one: a contract link is its
   // own person's, so the preview gets this room's address in its place and never the link.
-  const theirs = people.filter((p) => p.contract_url && !p.revoked && p.name !== S.PREVIEW_PERSON);
+  const theirs = all.people.filter((p) => p.contract_url && !p.revoked && p.name !== S.PREVIEW_PERSON);
   const contract = theirs.find((p) => !p.contract_signed_at) ?? theirs[0];
-  const draft = updates.find((u) => u.id === updateId);
-  const shownUpdates = updates.filter((u) => u.status === 'published' || u.id === updateId);
-  const published = new Set(shownUpdates.map((u) => u.id));
+  // never another draft
+  const shownUpdates = all.updates.filter((u) => u.status === 'published' || u.id === updateId);
   // The room as it will be once this update is sent: progress follows the latest sent update (store.syncProgress).
   const latest = [...shownUpdates].sort((a, b) => b.number - a.number)[0];
-  const at = latest ? phases.find((p) => p.id === latest.phase_id)?.position : undefined;
-  const started = at == null ? phases : phases.map((p) => ({...p, status: (p.position < at ? 'done' : p.position === at ? 'current' : 'upcoming') as S.Phase['status']}));
+  const at = latest ? all.phases.find((p) => p.id === latest.phase_id)?.position : undefined;
+  const started = at == null ? all.phases : all.phases.map((p) => ({...p, status: (p.position < at ? 'done' : p.position === at ? 'current' : 'upcoming') as S.Phase['status']}));
   return {
-    room,
-    phases: started,
-    items: visibleItems(items, started, status, published, boardItemNumbers(shownUpdates)),
-    notes: notes.filter((n) => n.update_id == null || published.has(n.update_id)),
-    board: visibleBoard(board, shownUpdates),
+    ...roomWith(room, all, shownUpdates, started, status),
     picks: [] as number[],
-    people: people.map((p) => ({id: p.id, name: p.name})),
-    updates: shownUpdates,
-    template: template ?? null,
-    reviewDefault,
-    payDefault,
-    paidAt,
     viewerContractUrl: contract ? `https://rumeaudesign.co/for/${room.slug}` : null,
     viewerContractSignedAt: contract?.contract_signed_at ?? null,
   };

@@ -221,9 +221,8 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
   /portfolio and / identical at 390 and 1440, world output identical; the page script re-checked on 29 Dec by running
   the new one on the old page (same results). Left: the play button and its place-keeping in the two players (they
   differ), and the gathered set's own reorder, which also places a card.
-- [ ] F8 Bug: arrow keys are taken on every portfolio view, so they cannot scroll All or Projects, and Alt+Left is
-  swallowed (checked). `portfolio/keys.ts`.
-  Confirmed on the live site, 29 Dec. **Chris: fix** (take arrows only where the tiles are showing).
+- [x] F8 Bug (fixed, Chris, 29 Dec): the arrow keys were taken on every view, and Alt+Left swallowed. Now only while the
+  tiles are showing and no modifier is held (`test-portfolio-keys.mjs`).
 - [ ] F9 Bug: Enter on a picked piece can open a collaborator's site, not the project (checked). `keys.ts`.
   Confirmed (13 tiles). **Chris: fix** (Enter does what a click on the tile does).
 - [x] F10 (not reproduced) Bug: clicking a piece with no project while a project is open leaves pieces and order behind (read).

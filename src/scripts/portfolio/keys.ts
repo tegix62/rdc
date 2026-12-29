@@ -18,6 +18,10 @@ export function startKeys(grid: HTMLElement, perRow: () => number) {
   }
   document.addEventListener('keydown', (e) => {
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) return;
+    // Alt+Left is Back, and the rest are the browser's too.
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // Another view of the portfolio is showing: the keys scroll the page.
+    if (!grid.getClientRects().length) return;
     const items = visibleItems();
     if (!items.length) return;
     // Tiles in a row as the visitor sees it: live, zoom included, and the

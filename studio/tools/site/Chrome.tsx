@@ -15,7 +15,7 @@ import {useDrag} from '../useDrag'
 import {Words} from './Words'
 import {Item} from './Item'
 import {SiteDraw} from './SiteDraw'
-import {listOf, newKey, setField, setItem, setList, type Ctl} from './ctl'
+import {addItem, caseStudies, listOf, setField, setItem, type Ctl} from './ctl'
 
 /** an address outside: the social links and the form elsewhere are kept as web addresses (the schema's url) */
 export const webAddress = (v: string): string | null => { const to = buttonLink(v); return to && /^https?:/i.test(to) ? to : null }
@@ -39,12 +39,7 @@ function Links({ctl, list, first, as}: {ctl: Ctl; list: 'headerLinks' | 'footerL
   const links = listOf(ctl.s, list, first)
   const set = (key: string, fields: {label?: string; link?: string}) => setItem(ctl, list, first.map((l) => ({...l, _type: 'siteLink'})), key, fields)
   const all = first.map((l) => ({...l, _type: 'siteLink'}))
-  const add = () => {
-    const _key = newKey()
-    setList(ctl, list, all, (now) => [...now, {_type: 'siteLink', _key, label: '', link: ''}])
-    ctl.pick({list, key: _key})
-    setFresh(_key)
-  }
+  const add = () => setFresh(addItem(ctl, list, all, {_type: 'siteLink', label: '', link: ''}))
   const plus = <IconButton icon="plus" label="Add a link" onPress={add} data-add={list} />
   return (
     <>
@@ -81,12 +76,7 @@ function Social({ctl}: {ctl: Ctl}) {
   const drag = useDrag('x')
   const [fresh, setFresh] = useState('')
   const links = listOf(ctl.s, 'socialLinks')
-  const add = () => {
-    const _key = newKey()
-    setList(ctl, 'socialLinks', [], (now) => [...now, {_key, platform: '', url: undefined}])
-    ctl.pick({list: 'socialLinks', key: _key})
-    setFresh(_key)
-  }
+  const add = () => setFresh(addItem(ctl, 'socialLinks', [], {platform: '', url: undefined}))
   return (
     <ul className="site-footer__social">
       {links.map((l: any) => (
@@ -104,7 +94,7 @@ function Social({ctl}: {ctl: Ctl}) {
 }
 
 export function Footer({ctl}: {ctl: Ctl}) {
-  const work = groupWorkByCategory(ctl.pages.filter((p) => p._type === 'caseStudy' && p.pageType === 'Case Study').sort((a, b) => (a.title ?? '').localeCompare(b.title ?? '')))
+  const work = groupWorkByCategory(caseStudies(ctl.pages))
   const [line, setLine] = useState(false)
   return (
     <SiteDraw data-section="footer">

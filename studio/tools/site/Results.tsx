@@ -9,19 +9,14 @@ import {useDrag} from '../useDrag'
 import {Words} from './Words'
 import {Item} from './Item'
 import {SiteDraw} from './SiteDraw'
-import {listOf, newKey, setItem, setList, type Ctl} from './ctl'
+import {addItem, caseStudies, listOf, setItem, type Ctl} from './ctl'
 
 export function Results({ctl}: {ctl: Ctl}) {
   const drag = useDrag()
   const [fresh, setFresh] = useState('')
   const list = listOf(ctl.s, 'proofStats')
-  const studies = ctl.pages.filter((p) => p._type === 'caseStudy' && p.pageType === 'Case Study').sort((a, b) => (a.title ?? '').localeCompare(b.title ?? ''))
-  const add = () => {
-    const _key = newKey()
-    setList(ctl, 'proofStats', [], (now) => [...now, {_key, stat: '', rest: '', name: '', org: '', href: ''}])
-    ctl.pick({list: 'proofStats', key: _key})
-    setFresh(_key)
-  }
+  const studies = caseStudies(ctl.pages)
+  const add = () => setFresh(addItem(ctl, 'proofStats', [], {stat: '', rest: '', name: '', org: '', href: ''}))
   return (
     <div style={{maxWidth: 560, margin: '0 auto', padding: '0 16px'}}>
       <div style={LABEL}>Results</div>

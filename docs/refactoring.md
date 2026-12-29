@@ -220,7 +220,8 @@ shared tool parts, most of `studio/lib`. Schema types were only partly read; the
   grey, site type styles and placeholder words in `layout/render.ts`, the `layout` and `latticeDef` schema types,
   `buildLattice`. Also left, not looked into: the `textChars` option of `measureDom.ts`, which nothing passes now, and
   `forPost` in the save format (saved layouts may hold it).
-- [ ] S2 Site tool: "add one and type in it" written three times; case studies sorted by title twice. About 12 lines.
+- [x] S2 Site tool: adding one and typing in it (`addItem`) and the case studies by title (`caseStudies`) written once,
+  in `site/ctl.ts`.
 - [ ] S3 A picture's size is read from its asset name in about ten places. About 8 lines; reaches site code (read).
 - [x] S4 `newKey` for blocks and pictures written once (`blocks.ts`); `listCss` folded into its one caller (same CSS).
 - [x] S5 Bug: changing a result's number in place in the Site tool doubled the words after it ("30% Increase+

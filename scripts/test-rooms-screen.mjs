@@ -10,17 +10,13 @@ import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
+import {openDemo} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const browser = await chromium.launch()
-const page = await browser.newPage({viewport: {width: 1500, height: 1000}})
 const errors = []
-page.on('pageerror', (e) => errors.push(e.message))
-await page.goto(DEMO)
-const call = roomsCall(page)
-let rooms = await seededRooms(page, call)
+const {page, call, rooms} = await openDemo(browser, errors, {viewport: {width: 1500, height: 1000}, settle: 0})
 const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
 const draft = await call(`/rooms/${hm.id}/updates`, 'POST', {})
 const upd = async () => (await call(`/rooms/${hm.id}/updates`)).find((u) => u.id === draft.id)

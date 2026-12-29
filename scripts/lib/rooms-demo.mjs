@@ -22,3 +22,31 @@ export async function seededRooms(page, call = roomsCall(page)) {
   }
   return rooms
 }
+
+/** A page with the demo open and its rooms seeded. Page errors go into `errors`. `settle` waits, then reads the rooms
+    again (the demo is still seeding when the list first has every room); 0 skips both. Other options go to newPage. */
+export async function openDemo(browser, errors, {mobile, timeout, settle = 1500, ...options}) {
+  const page = await browser.newPage({...options, ...(mobile ? {isMobile: true, hasTouch: true} : {})})
+  if (timeout) page.setDefaultTimeout(timeout)
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(DEMO)
+  const call = roomsCall(page)
+  let rooms = await seededRooms(page, call)
+  if (settle) {
+    await page.waitForTimeout(settle)
+    rooms = await call('/rooms')
+  }
+  return {page, call, rooms}
+}
+
+/** A fresh draft update of Halfmoon Coffee, opened in the composer. */
+export async function openDraft({page, call, rooms}) {
+  const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
+  const draft = await call(`/rooms/${hm.id}/updates`, 'POST', {})
+  await page.click('#bar [data-view="studio"]')
+  await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
+  await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
+  await page.waitForSelector('[data-composer]')
+  await page.waitForTimeout(1500)
+  return {hm, draft}
+}

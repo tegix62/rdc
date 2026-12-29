@@ -5,21 +5,14 @@
 */
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
+import {openDemo} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
 const errors = []
 
 async function boot(viewport, mobile) {
-  const page = await browser.newPage({viewport, ...(mobile ? {isMobile: true, hasTouch: true} : {})})
-  page.setDefaultTimeout(15000)
-  page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(DEMO)
-  const call = roomsCall(page)
-  let rooms = await seededRooms(page, call)
-  await page.waitForTimeout(1500)
-  rooms = await call('/rooms')
+  const {page, call, rooms} = await openDemo(browser, errors, {viewport, mobile, timeout: 15000})
   const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
   const other = await call(`/rooms/${hm.id}/updates`, 'POST', {})
   await call(`/updates/${other.id}/publish`, 'POST', {})

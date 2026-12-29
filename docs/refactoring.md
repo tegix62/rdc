@@ -71,13 +71,13 @@ GitHub's checks on that commit pass. If anything fails, leave it on the branch a
 
 **Summary.** End by writing, under this line, at most ten lines: date, what changed, what to look at, what needs Chris.
 
-- 29 Dec, run 1. All unread areas read; findings are S, F and C below. Merged: #173, #174. 162 tests passed.
-- Code: 105,286 lines to 102,843. Out: the unreachable Type view, the old Layouts tool's leftovers, unused styles.
+- 29 Dec, run 1. All unread areas read; findings are S, F and C below. All merged. 162 tests passed.
+- Code: 105,286 lines to 102,722. 20 Rooms tests share one start-up. Out: the unreachable Type view, the old Layouts tool's leftovers, unused styles.
 - Fixed: changing a result's number in the Site tool doubled the words after it. No published result was affected.
 - Look at: the Portfolio page, and the results in the Site tool.
 - Needs you, first: S7, the video upload password is in the Studio's public code.
 - Needs you: F8 to F12, fix these portfolio bugs? F2 and F4, keep `?v=rules` and `?mode=`? C7 to C9, in the list.
-- Next: the test clean-ups (C4 to C6), then the open Pages, Rooms and test items.
+- Next: T11 (a check that fails now and then on GitHub), C4, C5, then the open Pages, Rooms and test items.
 
 ## Pages
 
@@ -254,7 +254,9 @@ unused, are live (`portfolio/up-close.astro` builds them): keep their rules.
   `caseStudy.ts` written once (`richText`). The compiled schema is identical before and after.
 - [ ] C4 One "bundle a source file for a test" helper: some 60 copies. About 300 lines (read).
 - [ ] C5 39 tests still have their own `check()`; about 250 lines (read). T4 said only a few were left.
-- [ ] C6 The same Rooms browser start-up in about 15 tests. About 150 lines (read).
+- [x] C6 The Rooms browser start-up (`openDemo`, `openDraft`) is in `scripts/lib/rooms-demo.mjs`, used by 20 tests; same
+  checks and results before and after. Left, they start differently: baseline, connection, demo, desktop-header, hand,
+  menu, phone, picks-client, send, type-on-page, typed-kept.
 - [ ] C7 Seven hand-run live-test workflows that are copies; make one with a choice. About 240 lines (read).
   **needs Chris:** workflows.
 - [ ] C8 The one-time privacy policy loader, its test and workflow, about 620 lines. **needs Chris:** will you load
@@ -296,6 +298,10 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
 - [ ] T10 Three case studies (`dumpstat`, `adelante-barbell-club`, `hug-a-mug`) have the new Credits filled and still
   hold the old `credits` / `principalType` fields (checked). The site shows only the new one. Once no document holds
   the old fields, the old-credits drawing in `credits.ts` and `work/[slug].astro` can go.
+- [ ] T11 `test-rooms-deck.yml` failed now and then on GitHub, 29 Dec: "Try another layout either changes the page or
+  says there is only one way" (`test-rooms-hand.mjs`, twice) and a 120s wait in WebKit
+  (`test-rooms-deck-browser.mjs`, once). The same code passed on other runs, and 20 local Chromium runs of the first
+  were clean (tested).
 - [ ] T7 `audit.yml` stays switched off (28 Dec: Chris unsure, so nothing changes; it costs nothing while off). It
   would run every six hours and on every code push; its picture weights would be wrong with blank pictures. If an audit
   is wanted, make it run only on request first. It names a script that is gone.

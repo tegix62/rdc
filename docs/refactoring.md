@@ -229,8 +229,8 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
   Tried on the live site, 29 Dec: closing put all 147 tiles back exactly. Not reproduced.
 - [x] F11 Bug (fixed, Chris, 29 Dec): closing a piece put the old order back over a Shuffle. Shuffle now closes the
   piece first (`test-portfolio-open.mjs`, run against a build or the preview).
-- [ ] F12 The smaller/larger button may do nothing while a piece is open on a wide grid (suspected).
-  Confirmed: + works, − does nothing while a piece is open. **Chris: make − work, piece stays open.**
+- [x] F12 Bug (fixed, Chris, 29 Dec): with a piece open on a wide screen, the smaller button did nothing. The limit now
+  doubles with the columns (same test).
 
 ## Studio outside Pages and Rooms, and the last Pages files
 

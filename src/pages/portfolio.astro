@@ -1159,7 +1159,8 @@ if (emptyFilters.length > 0) {
       }
     });
     document.querySelector('#pf-minus')?.addEventListener('click', () => {
-      if (cols < 12) {
+      // An opened set doubles the columns (clusterScale), and the limit with them.
+      if (cols < 12 * clusterScale) {
         cols += unit();
         updateCols();
       }

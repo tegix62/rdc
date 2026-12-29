@@ -24,7 +24,7 @@ export function sending({env, u, blocks, hidden, who: {setWhoFor}, onChanged}: {
   const {api, sure, onFail} = env
   const {upd, roomUrl, saveFirst, sendDraft, setUpd, setFull, setDirty, steps, asSent} = u
   const published = upd.status === 'published'
-  const publish = async () => {
+  return async () => {
     try {
       if (!published) await saveFirst()
       // sketches whose full original has not arrived are complete for the client, but Chris should know before sending
@@ -59,8 +59,6 @@ export function sending({env, u, blocks, hidden, who: {setWhoFor}, onChanged}: {
       onChanged?.()
     } catch (e) { onFail(e) }
   }
-
-  return publish
 }
 
 export function WhoFor({env, u, who: {setWhoFor, added}, onChanged}: {env: Env; u: Update & {upd: NonNullable<Update['upd']>}; who: ReturnType<typeof useWhoFor>; onChanged?: () => void}) {
@@ -68,18 +66,18 @@ export function WhoFor({env, u, who: {setWhoFor, added}, onChanged}: {env: Env; 
   const {upd, roomUrl, sendDraft, setUpd, loadFull, steps, asSent} = u
   return (
     <LinkDialog title="Who is this for?" hint={`Update ${upd.number} goes to them, with their own link to the room.`} action="Add and send" onClose={() => { added.current = null; setWhoFor(false) }}
-        onSubmit={async (name, email) => {
-          try {
-            // added, then the send failed: trying again sends to the person already added, not a second one
-            const r = added.current?.name === name ? added.current : {...(await api<{link: string}>(`${roomUrl}/people`, {method: 'POST', json: {name, email: email || undefined}})), name}
-            added.current = r
-            setUpd(await sendDraft())
-            asSent.current = steps.current.undo.length
-            await loadFull()
-            onChanged?.()
-            return {name, link: r.link}
-          } catch (e) { onFail(e); return null }
-        }} />
+      onSubmit={async (name, email) => {
+        try {
+          // added, then the send failed: trying again sends to the person already added, not a second one
+          const r = added.current?.name === name ? added.current : {...(await api<{link: string}>(`${roomUrl}/people`, {method: 'POST', json: {name, email: email || undefined}})), name}
+          added.current = r
+          setUpd(await sendDraft())
+          asSent.current = steps.current.undo.length
+          await loadFull()
+          onChanged?.()
+          return {name, link: r.link}
+        } catch (e) { onFail(e); return null }
+      }} />
   )
 }
 
@@ -88,35 +86,35 @@ type Bar = {published: boolean; dirty: boolean; date: string | null; publish: ()
 /** The footer of the form on a computer: what sending does, always in view. */
 export function SendFooter({published, dirty, date, publish}: Bar) {
   return (
-        <Flex data-send align="center" gap={3} padding={3} style={{position: 'sticky', bottom: 0, flex: 'none', zIndex: 3, background: published && dirty ? COLOR.gray : '#fff', borderTop: '1px solid #1a1a1a'}}>
-          <Box flex={1}>
-            <Text size={1}>
-              {published ? (dirty ? 'Sent. Your changes show only here until you send them.' : `Sent ${date ?? ''}`.trim()) : 'A draft. The client can’t see it yet.'}
-            </Text>
-          </Box>
-          {(!published || dirty) && (
-            <RButton small variant="primary" onClick={publish}>{published ? 'Send changes' : 'Send to client'}</RButton>
-          )}
-        </Flex>
+    <Flex data-send align="center" gap={3} padding={3} style={{position: 'sticky', bottom: 0, flex: 'none', zIndex: 3, background: published && dirty ? COLOR.gray : '#fff', borderTop: '1px solid #1a1a1a'}}>
+      <Box flex={1}>
+        <Text size={1}>
+          {published ? (dirty ? 'Sent. Your changes show only here until you send them.' : `Sent ${date ?? ''}`.trim()) : 'A draft. The client can’t see it yet.'}
+        </Text>
+      </Box>
+      {(!published || dirty) && (
+        <RButton small variant="primary" onClick={publish}>{published ? 'Send changes' : 'Send to client'}</RButton>
+      )}
+    </Flex>
   )
 }
 
 /** On a phone the bar is at the foot of the screen in both panes: Edit | Preview, and Send. It is data-send too, as the desktop footer is. */
 export function PhoneSendBar({published, dirty, date, publish, pane, onPane}: Bar & {pane: 'form' | 'preview'; onPane: (p: 'form' | 'preview') => void}) {
   return (
-        <Flex data-phone-bar data-send align="center" gap={3} style={{position: 'sticky', bottom: 0, zIndex: 4, flex: 'none', marginTop: 'auto', background: '#fff', padding: '8px 16px 14px 4px'}}>
-          <Flex data-pane-tabs flex="none">
-            {(['form', 'preview'] as const).map((k) => (
-              <RButton key={k} aria-pressed={pane === k} onClick={() => onPane(k)} style={{height: 48}}>
-                {k === 'form' ? COPY.bar.edit : COPY.bar.preview}
-              </RButton>
-            ))}
-          </Flex>
-          {(!published || dirty) ? (
-            <RButton variant="primary" style={{flex: 1}} onClick={publish}>{published ? COPY.bar.sendChanges : COPY.bar.send}</RButton>
-          ) : (
-            <Box flex={1}><span style={{fontFamily: FONT.head, fontSize: 15, lineHeight: '20px', color: '#1a1a1a'}}>{`${COPY.bar.sent} ${date ?? ''}`.trim()}</span></Box>
-          )}
-        </Flex>
+    <Flex data-phone-bar data-send align="center" gap={3} style={{position: 'sticky', bottom: 0, zIndex: 4, flex: 'none', marginTop: 'auto', background: '#fff', padding: '8px 16px 14px 4px'}}>
+      <Flex data-pane-tabs flex="none">
+        {(['form', 'preview'] as const).map((k) => (
+          <RButton key={k} aria-pressed={pane === k} onClick={() => onPane(k)} style={{height: 48}}>
+            {k === 'form' ? COPY.bar.edit : COPY.bar.preview}
+          </RButton>
+        ))}
+      </Flex>
+      {(!published || dirty) ? (
+        <RButton variant="primary" style={{flex: 1}} onClick={publish}>{published ? COPY.bar.sendChanges : COPY.bar.send}</RButton>
+      ) : (
+        <Box flex={1}><span style={{fontFamily: FONT.head, fontSize: 15, lineHeight: '20px', color: '#1a1a1a'}}>{`${COPY.bar.sent} ${date ?? ''}`.trim()}</span></Box>
+      )}
+    </Flex>
   )
 }

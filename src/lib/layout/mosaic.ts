@@ -46,7 +46,7 @@ function pack(pieces: MosaicPiece[], x: number, y: number, w: number, h: number,
   for (let cols = lo; cols <= hi; cols++) {
     const maxSpan = Math.max(2, Math.round(cols * (phone ? 0.6 : 0.4)))
     for (let k = 0; k < SEEDS; k++) {
-      const out = generateWorld(input, {cols, mode: 'lands', seed: 4187 + k * 7919, shuffled: false, maxSpan, rowsPerCell: 2, focus: null, focusRow: 0, card: null, tune: {simple: true}})
+      const out = generateWorld(input, {cols, mode: 'lands', seed: 4187 + k * 7919, shuffled: false, maxSpan, rowsPerCell: 2, focus: null, focusRow: 0, card: null})
       if (out.placed.length !== pieces.length || !out.rows) continue
       const cell = w / cols
       const rowH = h / out.rows

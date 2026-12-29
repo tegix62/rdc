@@ -484,8 +484,8 @@ const pre: Record<number, {placed: number[][]; rows: number; seed: number}> = {}
       over rows of half a cell, the cell an eighth of 382px).
     */
     const opts = phone
-      ? {cols, mode: 'lands' as const, seed: 4187, shuffled: false, maxSpan, rowsPerCell: 2, focus: null, focusRow: 0, card: null, tune: {simple: true, tallMarks: grow, looseBelow: Math.round(844 / (382 / cols / 2))}}
-      : {cols, mode: 'lands' as const, seed: 4187, shuffled: false, maxSpan, rowsPerCell: 2, focus: null, focusRow: 0, card: null, tune: {simple: true, tallMarks: grow, settle: true, stable: true, varyWidth: phone, looseBelow: phone ? 24 : 14, art: true}};
+      ? {cols, mode: 'lands' as const, seed: 4187, shuffled: false, maxSpan, rowsPerCell: 2, focus: null, focusRow: 0, card: null, tune: {tallMarks: grow, looseBelow: Math.round(844 / (382 / cols / 2))}}
+      : {cols, mode: 'lands' as const, seed: 4187, shuffled: false, maxSpan, rowsPerCell: 2, focus: null, focusRow: 0, card: null, tune: {tallMarks: grow, settle: true, stable: true, varyWidth: phone, looseBelow: phone ? 24 : 14, art: true}};
     /*
       The scorecard: no gaps, the merch's room on the homepage, heavy pieces
       apart, and - Chris: "predictable 'rivers' or samey spots" - long
@@ -658,8 +658,6 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
   // The curated world's seed: the one the page opens on, and the homepage's.
   const FIRST_SEED = 4187;
   let seed = Number(q.get('seed')) || FIRST_SEED;
-  // Simple is the default; ?v=rules is the version with the stiffer rules, to compare (lib/world.ts, SIMPLE).
-  const simple = q.get('v') !== 'rules';
   // Shown, or kept out of sight while another view of the portfolio is (see
   // the pane controller in portfolio.astro): its address is only its own
   // while it is the one shown.
@@ -849,12 +847,12 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
     }
     // Any other seed is a shuffle: the projects' sets move, not only their pieces (lib/world.ts, SHUFFLED).
     // The build's best layout for this grid, when the page is as it opens (THE BEST LAYOUT, FOUND AT BUILD).
-    const found = mode === 'lands' && simple && seed === FIRST_SEED && zoom === 2 && like === null && !audience ? data.pre?.[cols] : undefined;
+    const found = mode === 'lands' && seed === FIRST_SEED && zoom === 2 && like === null && !audience ? data.pre?.[cols] : undefined;
     // The search's settings on a wide screen only; a phone lays out as live (THE PHONE AS LIVE, in the build above).
     const wide = !phone;
-    const opts = {cols, mode, seed, shuffled: !data.home && seed !== FIRST_SEED, maxSpan, rowsPerCell: kr, focus: focus === null || inPlace ? null : subset.indexOf(focus), focusRow, card, tune: {simple, tallMarks: data.grow, settle: wide, stable: wide, varyWidth: false, looseBelow: Math.round(innerHeight / rowH), art: wide}};
+    const opts = {cols, mode, seed, shuffled: !data.home && seed !== FIRST_SEED, maxSpan, rowsPerCell: kr, focus: focus === null || inPlace ? null : subset.indexOf(focus), focusRow, card, tune: {tallMarks: data.grow, settle: wide, stable: wide, varyWidth: false, looseBelow: Math.round(innerHeight / rowH), art: wide}};
     // Another zoom of the first world: a quick search here, so every step is as well laid as the one the build found.
-    const quick = !found && wide && mode === 'lands' && simple && (seed === FIRST_SEED || like !== null);
+    const quick = !found && wide && mode === 'lands' && (seed === FIRST_SEED || like !== null);
     let out: WorldResult = found
       ? {placed: found.placed.map(([i, c, r, cw, ch]) => ({i, c, r, cw, ch})), cols, rows: found.rows, labels: [], family: []}
       : quick
@@ -1169,7 +1167,6 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
     // The homepage's field is the one world it always is: no seed in its address.
     set('seed', data.home ? null : String(seed));
     set('mode', mode === 'lands' ? null : mode);
-    set('v', simple ? null : 'rules');
     if (url.href !== location.href) history.replaceState(history.state, '', url);
   };
 

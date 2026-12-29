@@ -317,25 +317,6 @@ for (const [name, cols, maxSpan] of [
     const byId = new Map(ps.map((x, i) => [x.id, i]))
     const strays = ps.map((x, i) => i).filter((i) => ps[i].parent && byId.has(ps[i].parent) && realSets[i] === realSets[byId.get(ps[i].parent)] && apart(at(i), at(byId.get(ps[i].parent))) > maxSpan * 2)
     check(`real pieces, ${name}: a piece hung off another lands near it`, strays.length === 0, strays.map((i) => ps[i].id).join(', '))
-    // Each project's own tile the high point of its patch, most of the time.
-    let tops = 0
-    let all = 0
-    for (const k of new Set(realSets)) {
-      const qs = o.placed.filter((q) => realSets[q.i] === k)
-      const own = qs.find((q) => ps[q.i].own)
-      if (!k.startsWith('/') || !own) continue
-      all++
-      if (own.r === Math.min(...qs.map((q) => q.r))) tops++
-    }
-    // Simple (the default) does not pin the lead to the top; the rules version does.
-    const rules = generateWorld(ps, {cols, mode: 'lands', seed: 4187, maxSpan, rowsPerCell: 2, tune: {simple: false}})
-    let rulesTop = 0
-    for (const k of new Set(realSets)) {
-      const qs = rules.placed.filter((q) => realSets[q.i] === k)
-      const own = qs.find((q) => ps[q.i].own)
-      if (k.startsWith('/') && own && own.r === Math.min(...qs.map((q) => q.r))) rulesTop++
-    }
-    check(`real pieces, ${name}, ?v=rules: each project's own tile at the top of its patch, mostly`, rulesTop >= Math.ceil(all * 0.6), `${rulesTop} of ${all} (simple: ${tops})`)
     // Nothing but a case study or a hero tile outsizes the smallest case study.
     const minBig = Math.min(...o.placed.filter((q) => ps[q.i].big).map((q) => q.cw))
     const over = o.placed.filter((q) => !ps[q.i].big && q.cw > minBig)
@@ -347,7 +328,7 @@ for (const [name, cols, maxSpan] of [
 {
   const cols = 14
   const ps = pieces
-  const opts = {cols, mode: 'lands', seed: 4187, maxSpan: 4, rowsPerCell: 2, focus: null, focusRow: 0, card: null, tune: {simple: true, settle: true, stable: true}}
+  const opts = {cols, mode: 'lands', seed: 4187, maxSpan: 4, rowsPerCell: 2, focus: null, focusRow: 0, card: null, tune: {settle: true, stable: true}}
   const a = generateWorld(ps, opts)
   const keys = layoutKeys(ps)
   const kept = Object.fromEntries(a.placed.map((q) => [keys[q.i], [q.c, q.r, q.cw, q.ch]]))

@@ -4,7 +4,7 @@
 
 **What.** The plus menu has **Media** in place of Image and Video, on pages, case studies and posts. It opens the picture
 panel (`pages/Pictures.tsx`), which for a box in a media row also:
-- takes a video file from the upload square, or one dropped on the box, sent to the video store with the Studio sign-in;
+- takes a video file from the upload square (or, on a page, one dropped on the box), sent with the Studio sign-in;
 - has a line for a YouTube or Vimeo link (or a video file's address).
 A photo goes in as before. A video turns that box's item into a video. Posts can now get video this way.
 

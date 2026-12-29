@@ -5,8 +5,6 @@
   docs/superpowers/specs/2026-12-07-post-layout-view-design.md.
 */
 import {LATTICES} from '../../src/lib/layout/lattices'
-import {pinTakes} from '../../src/lib/layout/postFlow'
-import {parseLayout} from '../../src/lib/layout/spec'
 import type {Layout, Measure} from '../../src/lib/layout/types'
 import {addPiece, removeBox} from './layoutsModel'
 
@@ -68,40 +66,4 @@ export function unpinItem(layout: Layout, key: string): Layout {
   const out: Layout = {...layout, pins: rest}
   if (!Object.keys(rest).length) delete out.pins
   return out
-}
-
-/**
- * What drags as one piece. A paragraph alone; a heading with the paragraph after it (a box never ends
- * on a heading); a whole list (a box never ends inside one). Returns the _key of the unit's first block,
- * which is the one to pin. A picture, or a key not in the body, is its own unit.
- */
-export function dragUnit(body: any[], key: string): string {
-  let i = body.findIndex((b) => b?._key === key)
-  if (i < 0 || body[i]?._type !== 'block') return key
-  while (i > 0 && body[i].listItem && body[i - 1]?._type === 'block' && body[i - 1].listItem) i--
-  while (i > 0 && body[i - 1]?._type === 'block' && /^h[1-6]$/.test(body[i - 1].style ?? '')) i--
-  return body[i]._key ?? key
-}
-
-/**
- * Use on post puts a kept layout on a post. Should it ask first? Yes when the post already has a
- * layout that was arranged in the Layout view: it holds pins, or its boxes are not the ones about to
- * be put there (kind and place, ids ignored). A post with none, or one this cannot read, is not asked about.
- */
-export function needsConfirm(existingSpec: string | undefined, next: Layout): boolean {
-  if (!existingSpec) return false
-  let had: Layout
-  try { had = parseLayout(existingSpec) } catch { return false }
-  if (had.pins && Object.keys(had.pins).length) return true
-  const shape = (l: Layout) => JSON.stringify(l.boxes.map((b) => [b.kind, b.x, b.y, b.w, b.h]))
-  return shape(had) !== shape(next)
-}
-
-/**
- * A drop is fine only if every pin that was taking before still takes after it. Pins are anchors in the
- * writing, so a new one can switch an older one off (the later-written of two in the wrong order is the one
- * dropped); saving that would quietly undo what was arranged.
- */
-export function pinsKeepTaking(before: Layout, after: Layout, body: unknown): boolean {
-  return Object.keys(before.pins ?? {}).every((key) => !pinTakes(before, body, key) || pinTakes(after, body, key))
 }

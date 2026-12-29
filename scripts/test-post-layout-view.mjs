@@ -23,7 +23,7 @@ await mkdir(outdir, {recursive: true})
 
 /* The page's own placement, in Node, for comparison */
 await build({
-  stdin: {contents: `export * from '${root}/src/lib/layout/lattices.ts'; export * from '${root}/src/lib/layout/deal.ts'; export * from '${root}/src/lib/layout/postFlow.ts'; export * from '${root}/src/lib/layout/spec.ts'; export * from '${root}/src/lib/layout/edit.ts'; export * from '${root}/studio/lib/layoutsModel.ts'; export * from '${root}/studio/lib/postLayoutOps.ts'; export * from '${root}/src/lib/layout/dealForPost.ts'; export * from '${root}/src/lib/layout/postInventory.ts'; export * from '${root}/studio/lib/postDeal.ts';`, resolveDir: root, loader: 'ts'},
+  stdin: {contents: `export * from '${root}/src/lib/layout/lattices.ts'; export * from '${root}/src/lib/layout/deal.ts'; export * from '${root}/src/lib/layout/postFlow.ts'; export * from '${root}/src/lib/layout/spec.ts'; export * from '${root}/src/lib/layout/edit.ts'; export * from '${root}/studio/lib/layoutsModel.ts'; export * from '${root}/studio/lib/postLayoutOps.ts'; export * from '${root}/src/lib/layout/postInventory.ts';`, resolveDir: root, loader: 'ts'},
   outfile: path.join(outdir, 'core.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
 const L = await import(path.join(outdir, 'core.mjs'))

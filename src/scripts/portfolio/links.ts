@@ -4,7 +4,7 @@
   src/pages/portfolio.astro; the page calls startLinks() once the grid is
   laid out.
 */
-import {MERCH_FILTER, TYPE_FILTER} from './constants';
+import {MERCH_FILTER} from './constants';
 
 export function startLinks(grid: HTMLElement, PROJECT: string | null) {
   /*
@@ -33,7 +33,6 @@ export function startLinks(grid: HTMLElement, PROJECT: string | null) {
   */
   const NAME_OF: Record<string, string> = {
     [MERCH_FILTER]: 'merch',
-    [TYPE_FILTER]: 'type',
     '.brand-identity': 'brand',
   };
   const filterNamed = (name: string) =>

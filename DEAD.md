@@ -53,6 +53,9 @@ side fully". The side is filled by bending the pieces' own boxes instead
   tiles. The Archive Mark field and archive *cards* (the related-work grids)
   are live and stay, as does `inkMode` on images, which those cards read.
 - The Type/Lettering rows (`TypeView.astro`) behind the Projects view.
+- The Type/Lettering cluster (`typeCluster.ts`, `spiralCluster.ts`, its test,
+  the grid's type view): no button reached it. The `type-lettering` tile class
+  and category stay.
 - The classic homepage at `/hello` (`ClassicHome.astro`). `/hello` now
   redirects to `/`.
 - The portfolio's rolled-back gather animations (wall, paste-up, glide).
@@ -199,6 +202,14 @@ published content (see `docs/refactoring.md` T6).
 
 ---
 
+### Layouts tool leftovers (29 December 2026, refactoring S1)
+
+Code only tests called since the Layouts tool was removed: the tool's state (`layoutsModel.ts` but for
+`layoutLattice`, `removeBox`, `addPiece`), the string renderer and own type styles (`layout/render.ts`), `baseline.ts`,
+`dealForPost.ts`, `postDeal.ts`, `dealDefaults.ts`, `exportCss.ts`, `toPost.ts`, `dragUnit`, `needsConfirm` and
+`pinsKeepTaking` (`postLayoutOps.ts`), `postTextChars`, and `test-layout-browser.mjs`. Tests of live code that
+needed made layouts build them in `scripts/lib/layout-fixtures.mjs`.
+
 ## Left on purpose
 
 - **"More like this"** (`LIKE_ON` in `LandsView.astro`): shelved, off
@@ -225,7 +236,6 @@ Each is reached from a live page.
 | File | Reached from |
 |---|---|
 | `src/lib/world.ts` | `LandsView` → the portfolio's All view, the homepage, `work/[slug]` |
-| `src/lib/typeCluster.ts`, `spiralCluster.ts` | the portfolio's type tab |
 | `src/lib/cluster.ts`, `clusterCard.ts`, `museumLabel.ts` | portfolio, up close |
 | `src/lib/collage.ts` | about, collage |
 | `src/components/Loupe.astro` | up close, about, collage |

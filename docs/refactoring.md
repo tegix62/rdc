@@ -120,7 +120,7 @@ Not in that run:
 - [ ] P10 On a post with a saved layout, a picture caption could run past its box (suspected).
 - [x] P11 Captions stay gray, as the site draws them (Chris, 28 Dec); noted in `docs/ui-rules.md`.
 - [ ] A picture file dropped on a post seems not to work, as it does on pages (suspected; a missing feature).
-- [ ] Not yet reviewed in Pages: `rows.ts`, `words.ts`, `TypeWords.tsx`, `DrawnWords.tsx`.
+- [x] `rows.ts`, `words.ts`, `TypeWords.tsx`, `DrawnWords.tsx` reviewed (29 Dec); see below (S4, S6).
 - Missing features before the old form can go: adding Stat callout, Achievements, Icon tray and Video hero; the
   case study closing image.
 - Chris to decide: h2 and h3 look the same on the site. Also the case study summary and credits now take headings,
@@ -185,12 +185,75 @@ Later:
 - [x] R15 A stage a client once opened can be removed (bug): the record of who opened it goes with it. `store.ts`.
 - [x] R16 (c006bdf) A closed room shows no mood board (Chris, 28 Dec).
 
+## Portfolio
+
+Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (they open the deployed preview), so
+`npm test` covers only world, gather and cluster logic: run the live ones against a local build before changing it.
+
+- [x] F1 The old Type/Lettering view could never open: `typeCluster.ts`, `spiralCluster.ts`, its test, styles and
+  wiring removed. About 890 lines (checked).
+- [ ] F2 `lands()` in `world.ts`: tuning knobs no caller passes, and code off whenever `simple` is on. About 130
+  lines; `?v=rules` still reaches it (read). **needs Chris:** drop the `?v=rules` comparison address?
+- [ ] F3 `world.ts` `heights2` and `caves` layouts, which no address allows. About 35 lines (checked).
+- [ ] F4 `?mode=heights` and `?mode=biomes`, reachable only by typing the address. About 180 lines (read).
+  **needs Chris:** still wanted?
+- [ ] F5 The opened-set-with-card path never runs from the page. About 35 lines; tests exercise it (read).
+- [ ] F6 Small unused options: `sticky` in `searchWorld`, `tune.varyWidth`, the `pf-pane` event (checked by search).
+- [ ] F7 Written twice: the Lands grid sums (`landsGrid`), the video player (`LandsView.astro`, `gridVideo.ts`),
+  `putBack()` done by hand, `touches`/`touching` in `world.ts`, "what kind is this tile". About 60 lines (read).
+- [ ] F8 Bug: arrow keys are taken on every portfolio view, so they cannot scroll All or Projects, and Alt+Left is
+  swallowed (checked). `portfolio/keys.ts`.
+- [ ] F9 Bug: Enter on a picked piece can open a collaborator's site, not the project (checked). `keys.ts`.
+- [ ] F10 Bug: clicking a piece with no project while a project is open leaves pieces and order behind (read).
+- [ ] F11 Bug: Shuffle while a piece is open is undone on closing (read).
+- [ ] F12 The smaller/larger button may do nothing while a piece is open on a wide grid (suspected).
+
+## Studio outside Pages and Rooms, and the last Pages files
+
+Reviewed 2026-12-29 (read only): `rows.ts`, `words.ts`, `TypeWords.tsx`, `DrawnWords.tsx`, the Pieces and Site tools,
+shared tool parts, most of `studio/lib`. Schema types were only partly read; the old form was left alone.
+
+- [x] S1 Leftovers of the removed Layouts tool, used only by tests, removed (see `DEAD.md`): 675 lines of code and
+  513 of tests. Stayed: `layoutLattice`, `removeBox`, `addPiece` (the Pages tool adds and takes out post boxes), ink,
+  grey, site type styles and placeholder words in `layout/render.ts`, the `layout` and `latticeDef` schema types,
+  `buildLattice`. Also left, not looked into: the `textChars` option of `measureDom.ts`, which nothing passes now, and
+  `forPost` in the save format (saved layouts may hold it).
+- [ ] S2 Site tool: "add one and type in it" written three times; case studies sorted by title twice. About 12 lines.
+- [ ] S3 A picture's size is read from its asset name in about ten places. About 8 lines; reaches site code (read).
+- [ ] S4 `newKey` written twice; `listCss` has one caller (checked).
+- [ ] S5 Bug: typing over a result's number in the Site tool can double the words after it (read). `site/Results.tsx`.
+- [ ] S6 Bug: in the Rooms preview, three clicks may swallow a paragraph break (suspected). `TypeWords.tsx`.
+- [ ] S7 Security, not refactoring: the video upload password is built into the public Studio's code, so anyone who
+  reads it could upload to the video store (read; the built code was not inspected). **needs Chris.**
+
+## Styles, schema and scripts
+
+Reviewed 2026-12-29 (read only, styles and test bodies by script and sample). `uc-stop--d1`/`d2`, listed in DEAD.md as
+unused, are live (`portfolio/up-close.astro` builds them): keep their rules.
+
+- [ ] C1 Styles for retired block types and other classes nothing makes (`06-case-study.css`, `08-media.css`,
+  `01-base.css`, `16-plain.css`, `05-portfolio-grid.css`). About 250 lines (checked for the main classes). Verify with
+  before and after screenshots.
+- [ ] C2 Phone styles overridden later in the same block (`05-portfolio-grid.css`, `02-site-chrome.css`). About 45
+  lines (checked values, not on screen).
+- [ ] C3 Unused "optional" video mode in `videoFields.ts`, about 30 lines (checked); rich-text setup written twice in
+  `caseStudy.ts`, about 12 lines (read).
+- [ ] C4 One "bundle a source file for a test" helper: some 60 copies. About 300 lines (read).
+- [ ] C5 39 tests still have their own `check()`; about 250 lines (read). T4 said only a few were left.
+- [ ] C6 The same Rooms browser start-up in about 15 tests. About 150 lines (read).
+- [ ] C7 Seven hand-run live-test workflows that are copies; make one with a choice. About 240 lines (read).
+  **needs Chris:** workflows.
+- [ ] C8 The one-time privacy policy loader, its test and workflow, about 620 lines. **needs Chris:** will you load
+  that file into the site again?
+- [ ] C9 `stress-rooms-sets.mjs`, `tune-home.mjs`: run by hand only, about 90 lines. **needs Chris:** still used?
+
 ## Not reviewed
 
-- [ ] Portfolio (`src/pages/portfolio.astro`, `src/scripts/portfolio/`, `src/lib/world.ts`).
-- [ ] Site styles (`src/styles/parts/`).
-- [ ] Tests and build scripts (`scripts/`): a large share of the code, and slow to run.
-- [ ] Studio outside Pages and Rooms: Pieces, Site, `schemaTypes/`. The old form is to be removed, not tidied.
+- [x] Portfolio (`src/pages/portfolio.astro`, `src/scripts/portfolio/`, `src/lib/world.ts`).
+- [x] Site styles (`src/styles/parts/`).
+- [x] Tests and build scripts (`scripts/`): a large share of the code, and slow to run.
+- [x] Studio outside Pages and Rooms: Pieces, Site. The old form is to be removed, not tidied.
+- [x] `schemaTypes/`, only partly read.
 
 ## Tests and build scripts
 

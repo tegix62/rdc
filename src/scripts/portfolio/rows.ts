@@ -126,7 +126,7 @@ export function createRows(iso: any, getView: () => string | null) {
       runs across under the piece too, instead of staying in the strip
       beside it and leaving a white L under the piece (the Adelante
       wordmark, its second row 11px lower than the free space under it).
-      The Merch and Type views keep the strict rule their tests hold them to.
+      The Merch view keeps the strict rule its tests hold it to.
     */
     // 40: the Adelante wordmark opened on the right left its second row
     // short of a band under the banner 28px higher; at 16 that band did
@@ -635,8 +635,7 @@ export function createRows(iso: any, getView: () => string | null) {
         as long as the whole set still fits the window. The Merch view
         keeps its rule (rows beside the shirt; its tests hold it to that).
       */
-      // The All view only (no view chosen): the Type view's columns are
-      // narrower and overshooting there put five pieces under the window.
+      // Outside the Merch view only (no view chosen).
       const shared = !getView();
       const scaleOf = (p: {rows: {h: number; items: {el: HTMLElement}[]}[]}) =>
         Math.min(

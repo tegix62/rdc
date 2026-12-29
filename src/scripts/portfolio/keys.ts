@@ -1,5 +1,5 @@
 /* Arrow-key navigation on the portfolio grid: a visible highlight moves
-   through the tiles, Enter opens one. */
+   through the tiles, Enter does what a click on the picked tile does. */
 export function startKeys(grid: HTMLElement, perRow: () => number) {
   // Arrow-key navigation: move a visible highlight through the grid.
   let cursor = -1;
@@ -22,6 +22,8 @@ export function startKeys(grid: HTMLElement, perRow: () => number) {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     // Another view of the portfolio is showing: the keys scroll the page.
     if (!grid.getClientRects().length) return;
+    // A focused button or link keeps its own Enter.
+    if (e.key === 'Enter' && (e.target as HTMLElement).closest('a, button')) return;
     const items = visibleItems();
     if (!items.length) return;
     // Tiles in a row as the visitor sees it: live, zoom included, and the
@@ -33,9 +35,10 @@ export function startKeys(grid: HTMLElement, perRow: () => number) {
     else if (e.key === 'ArrowUp') { e.preventDefault(); setCursor(cursor - c); }
     else if (e.key === 'Enter' && cursor >= 0 && cursor < items.length) {
       e.preventDefault();
-      const link = items[cursor].querySelector<HTMLAnchorElement>('a');
-      if (link) link.click();
-      else items[cursor].click();
+      const item = items[cursor];
+      // The end tile is a button: its link does the work. Any other tile opens,
+      // as on a click (never its first link, which may be a collaborator's).
+      ((item.classList.contains('pf-end') && item.querySelector('a')) || item).click();
     }
   });
 }

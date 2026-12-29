@@ -223,8 +223,8 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
   differ), and the gathered set's own reorder, which also places a card.
 - [x] F8 Bug (fixed, Chris, 29 Dec): the arrow keys were taken on every view, and Alt+Left swallowed. Now only while the
   tiles are showing and no modifier is held (`test-portfolio-keys.mjs`).
-- [ ] F9 Bug: Enter on a picked piece can open a collaborator's site, not the project (checked). `keys.ts`.
-  Confirmed (13 tiles). **Chris: fix** (Enter does what a click on the tile does).
+- [x] F9 Bug (fixed, Chris, 29 Dec): Enter followed the first link in the tile, on 13 tiles a collaborator's site. Now it
+  does what a click on the tile does; the end tile's button still follows its link.
 - [x] F10 (not reproduced) Bug: clicking a piece with no project while a project is open leaves pieces and order behind (read).
   Tried on the live site, 29 Dec: closing put all 147 tiles back exactly. Not reproduced.
 - [ ] F11 Bug: Shuffle while a piece is open is undone on closing (read).

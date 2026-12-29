@@ -1,7 +1,7 @@
 /*
   The portfolio's keyboard (src/scripts/portfolio/keys.ts), in a real browser on
   a few made-up tiles: the arrows move a highlight only while the tiles are
-  showing and no modifier is held.
+  showing and no modifier is held, and Enter does what a click on the tile does.
 */
 import {chromium} from 'playwright'
 import {readFileSync} from 'node:fs'
@@ -37,10 +37,24 @@ const taken = (key, mods = {}, on = 'body') => page.evaluate(([key, mods, on]) =
   return e.defaultPrevented
 }, [key, mods, on])
 const focused = () => page.evaluate(() => document.querySelector('.pf-item--focus')?.id ?? null)
+const state = () => page.evaluate(() => ({opened: opened.splice(0).join(), hash: location.hash}))
 
 check('tiles showing: an arrow moves the highlight', (await taken('ArrowRight')) && (await focused()) === 'credit')
 for (const mod of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey'])
   check(`with ${mod} held, an arrow is the browser's`, !(await taken('ArrowLeft', {[mod]: true})))
+
+await taken('Enter')
+let s = await state()
+check('Enter on a tile with a credit link opens the tile, not the link', s.opened === 'credit' && s.hash === '', JSON.stringify(s))
+await taken('ArrowRight')
+await taken('Enter')
+s = await state()
+check('Enter on a tile with a project bar opens the tile too', s.opened === 'bar' && s.hash === '', JSON.stringify(s))
+await taken('ArrowRight')
+await taken('Enter')
+s = await state()
+check('Enter on the end tile, which is a button, follows its link', s.hash === '#more', JSON.stringify(s))
+check('Enter on a button elsewhere on the page is that button\'s', !(await taken('Enter', {}, '#other')))
 
 await page.evaluate(() => (document.getElementById('grid').style.display = 'none'))
 for (const key of ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'])

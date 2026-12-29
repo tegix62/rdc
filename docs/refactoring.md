@@ -301,7 +301,9 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
 - [ ] T11 `test-rooms-deck.yml` failed now and then on GitHub, 29 Dec: "Try another layout either changes the page or
   says there is only one way" (`test-rooms-hand.mjs`, twice) and a 120s wait in WebKit
   (`test-rooms-deck-browser.mjs`, once). The same code passed on other runs, and 20 local Chromium runs of the first
-  were clean (tested).
+  were clean (tested). It failed again on `main` after #176 ("the hand page is drawn right after the cover"), so
+  `main` shows red for this workflow. That message and the timeouts also appear on 22 and 28 Dec, before the run; the
+  "Try another" one was not seen before it, so a real cause is not ruled out. Look at this first.
 - [ ] T7 `audit.yml` stays switched off (28 Dec: Chris unsure, so nothing changes; it costs nothing while off). It
   would run every six hours and on every code push; its picture weights would be wrong with blank pictures. If an audit
   is wanted, make it run only on request first. It names a script that is gone.

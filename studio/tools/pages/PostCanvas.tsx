@@ -46,7 +46,7 @@ import {edgeScroll} from './edgeScroll'
 import {useHold, type Press} from './hold'
 import {dashed, Plus, PlusButton} from './Plus'
 import {Clip, useClips} from './Clip'
-import {BlockFace, hasFields} from './BlockFace'
+import {BlockFace, hasFields, videoInRow} from './BlockFace'
 import {PickButtons, PieceFields, underPiece} from './PickedPiece'
 import {newPicture, setImage, setItemField} from '../../../src/lib/builder/edit'
 import {DealsStrip, useDeals} from './DealsStrip'
@@ -505,6 +505,13 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       return {body: all.map((i) => (i?._key === key ? {...i, asset: image.asset} : i))}
     })
   }
+  const changeToVideo = (address: string, key: string, itemKey: string) => write((d: any) => {
+    let all: any[] = Array.isArray(d.body) ? d.body : []
+    const at = itemKey === NEW_ITEM ? `${key}i` : itemKey
+    if (itemKey === NEW_ITEM) all = all.map((i) => (i?._key === key ? {...i, items: [{_type: 'mediaImage', _key: at}]} : i))
+    const next = videoInRow(all, key, at, address)
+    return next === all ? null : {body: next}
+  })
   /* Typing: one patch when the typing stops. */
   const typed = useRef<any[] | null>(null) // the words as the typing left them
   const edit: EditApi = {editing, setEditing, commit: (was, next) => { typed.current = next; write({body: putWords(list, was, next)}, {body: list}) }}
@@ -889,7 +896,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
         </div>
       </div>
       {phone && actions && slot && createPortal(actions, slot)}
-      {asked && <Pictures now={assetOf(asked.poster ? pickedVideo?.videoPoster?.asset : asked.key === 'header' ? doc.mainImage?.asset : asked.item ? list.find((b) => b?._key === asked.key)?.items?.find((i: any) => i._key === asked.item)?.image?.asset : pictureIn(list.find((b) => b?._key === asked.key))?.asset)} phone={!!phone} onClose={closePictures} onPick={(id) => changeImage(id, asked.key, asked.item, asked.poster ? 'videoPoster' : 'image')} />}
+      {asked && <Pictures now={assetOf(asked.poster ? pickedVideo?.videoPoster?.asset : asked.key === 'header' ? doc.mainImage?.asset : asked.item ? list.find((b) => b?._key === asked.key)?.items?.find((i: any) => i._key === asked.item)?.image?.asset : pictureIn(list.find((b) => b?._key === asked.key))?.asset)} phone={!!phone} onClose={closePictures} onVideo={!asked.poster && asked.item ? (address) => changeToVideo(address, asked.key, asked.item!) : undefined} onPick={(id) => changeImage(id, asked.key, asked.item, asked.poster ? 'videoPoster' : 'image')} />}
       {(hasContent || !!spec) && (phone === 'wide' ? thumbs : !phone && strip ? createPortal(thumbs, strip) : null)}
     </div>
     </EditContext.Provider>

@@ -1,7 +1,7 @@
 import {useCallback, useRef, useState} from 'react'
 import {set, unset, useClient, type StringInputProps} from 'sanity'
+import {UPLOAD_URL, uploadVideo} from '../lib/uploadVideo'
 
-const UPLOAD_URL = (import.meta as any).env?.SANITY_STUDIO_UPLOAD_URL ?? ''
 
 export function VideoUpload(props: StringInputProps) {
   const {onChange, value, readOnly} = props
@@ -18,53 +18,12 @@ export function VideoUpload(props: StringInputProps) {
 
   const upload = useCallback(
     (file: File) => {
-      if (!UPLOAD_URL) {
-        setError('Upload not configured — paste a URL instead, or set SANITY_STUDIO_UPLOAD_URL')
-        return
-      }
-      if (file.size > 95 * 1024 * 1024) {
-        setError('File is over 95 MB — upload it to R2 manually and paste the URL')
-        return
-      }
-      if (!token) {
-        setError('Sign out of the Studio and sign in again, then try the upload')
-        return
-      }
       setUploading(true)
       setProgress(0)
       setError(null)
-
-      const xhr = new XMLHttpRequest()
-      xhr.upload.addEventListener('progress', (e) => {
-        if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 100))
-      })
-      xhr.addEventListener('load', () => {
-        setUploading(false)
-        if (xhr.status === 200) {
-          try {
-            onChange(set(JSON.parse(xhr.responseText).url))
-          } catch {
-            setError('Bad response from upload server')
-          }
-        } else {
-          let msg = `Upload failed (${xhr.status})`
-          try {
-            const body = JSON.parse(xhr.responseText)
-            if (body.error) msg = body.error
-          } catch {}
-          setError(msg)
-        }
-      })
-      xhr.addEventListener('error', () => {
-        setUploading(false)
-        setError('Upload failed — check your connection')
-      })
-
-      const form = new FormData()
-      form.append('file', file)
-      xhr.open('POST', UPLOAD_URL)
-      xhr.setRequestHeader('Authorization', `Bearer ${token}`)
-      xhr.send(form)
+      uploadVideo(file, token, setProgress)
+        .then((url) => onChange(set(url)), (e: Error) => setError(e.message))
+        .finally(() => setUploading(false))
     },
     [onChange, token],
   )

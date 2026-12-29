@@ -61,7 +61,8 @@ site gets a better version of a thing while the others keep the old one.
 | Typing on the page; Bold, Italic, headings, lists, Quote, Link, and what a paste keeps | `TypeWords`, `WordTools` in `studio/tools/pages/TypeWords.tsx` |
 | A picked piece's buttons: on it, or at the bottom of a phone | `OnPiece`, `PhoneTools` in `studio/tools/pages/PhoneChrome.tsx` |
 | What a plus can add, as drawings with names | `studio/tools/AddGrid.tsx` (Pages' plus, Rooms' Add a block) |
-| Choosing or uploading a picture; its alt text | `Pictures`, `AltText` in `studio/tools/pages/Pictures.tsx` |
+| Choosing or uploading a picture, or a box's video (Media); alt text | `Pictures`, `AltText` in `studio/tools/pages/Pictures.tsx` |
+| Sending a video file to the video store | `studio/lib/uploadVideo.ts` |
 | A link or video address under a piece | `BlockFields` in `studio/tools/pages/BlockFace.tsx` |
 | Fields in Rooms | `RoomsTextInput`, `RoomsTextArea`, `RoomsCheckbox` |
 

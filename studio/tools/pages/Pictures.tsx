@@ -1,5 +1,6 @@
 /*
-  PAGES: a picture for a box, wherever one is asked for. The uploaded pictures, newest first, where Page settings is
+  PAGES: a picture for a box, wherever one is asked for. Where a video can go too (a box in a row: `onVideo`), the
+  upload square takes a video file and there is a line for a YouTube or Vimeo link. The uploaded pictures, newest first, where Page settings is
   (all of a phone's page area). The first square uploads a new one; the search box finds by file name and alt text.
   Changing a picture shows the one there now, with its alt text: written on the picture itself, so it is the same everywhere it is used.
   On a case study (`PicturesOf`) that project's pieces come first, with a line under them.
@@ -10,7 +11,9 @@
 import {RButton} from '../button'
 import {createContext, useContext, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {useClient} from 'sanity'
+import {Field, videoProblem} from './BlockFace'
 import {Plus} from './Plus'
+import {isVideoFile, uploadVideo} from '../../lib/uploadVideo'
 import {say} from './saving'
 import {INK, LABEL, NAVY} from '../look'
 
@@ -62,9 +65,16 @@ export function AltText({id}: {id: string}) {
 
 const SQUARE = {display: 'block', width: '100%', aspectRatio: '1 / 1', padding: 0, border: 0, borderRadius: 0, background: '#f4f4f4', cursor: 'pointer', overflow: 'hidden'} as const
 
-export function Pictures({onPick, onClose, phone = false, now}: {/** the picture there now */ now?: string; onPick: (assetId: string) => void; onClose: () => void; phone?: boolean}) {
+/** A video file to the video store, saying how far it is; `then` gets its address. */
+export function sendVideo(file: File, token: string | undefined, then: (address: string) => void) {
+  const far = (percent?: number) => say(percent === undefined ? 'Adding the video' : `Adding the video ${percent}%`)
+  far()
+  uploadVideo(file, token, far).then((url) => { say(''); then(url) }, (e: Error) => say(e.message))
+}
+
+export function Pictures({onPick, onVideo, onClose, phone = false, now}: {/** the picture there now */ now?: string; onPick: (assetId: string) => void; onVideo?: (address: string) => void; onClose: () => void; phone?: boolean}) {
   const client = useClient({apiVersion: '2024-01-01'})
-  const {projectId, dataset} = client.config()
+  const {projectId, dataset, token} = client.config()
   const [all, setAll] = useState<{_id: string; originalFilename?: string; altText?: string}[]>([])
   const of = useContext(PicturesOf)
   const [pieces, setPieces] = useState<{id: string; title?: string}[]>([])
@@ -84,6 +94,7 @@ export function Pictures({onPick, onClose, phone = false, now}: {/** the picture
   const take = (id: string) => { onClose(); onPick(id) }
   const upload = (f: File) => {
     onClose()
+    if (onVideo && isVideoFile(f)) return sendVideo(f, token, onVideo)
     Promise.resolve((client as any).assets.upload('image', f, {filename: f.name})).then((asset: any) => onPick(asset._id)).catch(() => say('The picture was not added. Try it again'))
   }
   const q = search.trim().toLowerCase()
@@ -104,6 +115,11 @@ export function Pictures({onPick, onClose, phone = false, now}: {/** the picture
         </label>
         <RButton data-pictures-close onClick={onClose}>Close</RButton>
       </div>
+      {onVideo && (
+        <div style={{margin: '0 16px 12px'}}>
+          <Field name="video" say="YouTube or Vimeo link" value="" paste problem={videoProblem} onFocus={() => {}} onDone={(v) => { if (v.trim() && !videoProblem(v)) { onClose(); onVideo(v) } }} />
+        </div>
+      )}
       {now && (
         <div data-picture-now style={{display: 'flex', gap: 16, margin: '0 16px 12px', paddingBottom: 12, borderBottom: `1px solid ${NAVY}`}}>
           <img src={cdnSrc(now, projectId as string, dataset as string, 240) ?? undefined} alt="" style={{flex: 'none', width: 107, height: 107, objectFit: 'contain', background: '#f4f4f4'}} />
@@ -118,7 +134,7 @@ export function Pictures({onPick, onClose, phone = false, now}: {/** the picture
           {rest.map(square)}
         </div>
       </div>
-      <input ref={file} data-file type="file" accept="image/*" style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) upload(f) }} />
+      <input ref={file} data-file type="file" accept={onVideo ? 'image/*,video/mp4,video/webm,video/quicktime,.mp4,.mov,.m4v,.webm' : 'image/*'} style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) upload(f) }} />
     </div>
   )
 }

@@ -36,7 +36,9 @@ import type {NewType} from './pages/newPage'
 import {PublishButton, useProblem} from './PublishButton'
 import {BESIDE_W, GridButton, PhoneTools} from './pages/PhoneChrome'
 import {IconButton, RButton, R_CSS} from './button'
-import {PicturesOf} from './pages/Pictures'
+import {PicturesOf, sendVideo} from './pages/Pictures'
+import {videoInRow} from './pages/BlockFace'
+import {isVideoFile} from '../lib/uploadVideo'
 import {copyPage, deletePage, heldBy, isFixed, orderWork, takeOff} from './pages/wholePage'
 import {ListOver} from './DocList'
 import {ToolBar} from './ToolBar'
@@ -218,7 +220,9 @@ function PagesTool() {
     onHeading: (rowKey, text) => apply(setHeading(now.current, rowKey, text)),
     onWords: (rowKey, itemKey, body) => apply(setBody(now.current, rowKey, itemKey, body)),
     onImage: (rowKey, itemKey, assetId) => later((all) => setImage(all, rowKey, itemKey, assetId)),
+    onVideo: (rowKey, itemKey, address) => later((all) => videoInRow(all, rowKey, itemKey, address)),
     onFile: (rowKey, itemKey, file) => {
+      if (isVideoFile(file)) return sendVideo(file, client.config().token, (address) => later((all) => videoInRow(all, rowKey, itemKey, address)))
       Promise.resolve((client as any).assets.upload('image', file, {filename: file.name})).then((asset: any) => later((all) => setImage(all, rowKey, itemKey, asset._id))).catch(() => say('The picture was not added. Try it again'))
     },
     onSetItem: (rowKey, itemKey, field, value) => apply(setItemField(now.current, rowKey, itemKey, field, value)),

@@ -252,7 +252,8 @@ shared tool parts, most of `studio/lib`. Schema types were only partly read; the
   `forPost` in the save format (saved layouts may hold it).
 - [x] S2 Site tool: adding one and typing in it (`addItem`) and the case studies by title (`caseStudies`) written once,
   in `site/ctl.ts`.
-- [ ] S3 A picture's size is read from its asset name in about ten places. About 8 lines; reaches site code (read).
+- [x] S3 A picture's size is read from its asset name by one helper (`src/lib/assetSize.ts`) in the nine places that
+  only want width and height. The places that rebuild the whole address (id and file type) keep their own reading.
 - [x] S4 `newKey` for blocks and pictures written once (`blocks.ts`); `listCss` folded into its one caller (same CSS).
 - [x] S5 Bug: changing a result's number in place in the Site tool doubled the words after it ("30% Increase+
   Increase", tested). The number box now holds only the number (`test-site-tool.mjs`). Worth a look: any result on the

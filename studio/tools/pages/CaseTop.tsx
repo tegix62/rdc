@@ -23,6 +23,7 @@ import {slugify} from './PageSettings'
 import {Pictures} from './Pictures'
 import {newPicture} from '../../../src/lib/builder/edit'
 import {say} from './saving'
+import {refShape} from '../../../src/lib/assetSize'
 import {TypeWords, WordTools} from './TypeWords'
 import {DrawnWords, wordsCss} from './DrawnWords'
 import {useDeleteKey} from './useDeleteKey'
@@ -33,8 +34,6 @@ const HEAD = '"Inter Tight Variable", "Inter Tight", sans-serif'
 const BODY = '"Gothic A1", sans-serif'
 /* the site's whites on navy, as solid colors */
 const SOFT = '#bfc9e0', FAINTER = '#a6b3d4', STRONG = '#e5e9f3'
-const SIZE = /-(\d+)x(\d+)-[a-z0-9]+$/
-const shapeOf = (ref: unknown): number | null => { const m = SIZE.exec(String(ref ?? '')); return m && +m[2] > 0 ? +m[1] / +m[2] : null }
 
 type Part = 'opening' | 'headline' | 'summary' | 'stat' | 'logo' | 'credits'
 const SAID: Record<Part, string> = {opening: 'Opening picture or video', headline: 'Headline', summary: 'Summary', stat: 'Result', logo: "Client's logo", credits: 'Credits'}
@@ -162,7 +161,7 @@ export function CaseTop({doc, write, src, width, scale, phoneView, onPhone, besi
 
   const high = phoneView ? 675 : 720 // the site stops the picture at 80% of the window: the same window as the page is drawn for
   const poster = src(picture ?? (isFilm ? doc.thumbnail?.asset?._ref : null), phoneView ? 1000 : 2400)
-  const ratio = shapeOf(picture)
+  const ratio = refShape(picture)
   const opening = (
     <div {...part('opening')} {...dropped('mainImage')}>
       {isFilm ? (
@@ -196,7 +195,7 @@ export function CaseTop({doc, write, src, width, scale, phoneView, onPhone, besi
     </div>
   )
   /* the site sizes a logo by its area: a wide one is set lower (markStyle in work/[slug].astro) */
-  const wide = shapeOf(logo) ?? 1
+  const wide = refShape(logo) ?? 1
   const markH = (phoneView ? 72 : 112) * (wide > 1 ? 1 / Math.sqrt(wide) : 1)
   const mark = (
     <div {...part('logo')} {...dropped('clientLogo')}>

@@ -1,4 +1,5 @@
 import {LAYOUT_PX, hasWords, inReadingOrder, textRows} from './postFlow'
+import {refSize} from '../assetSize'
 import {spansOf} from './lattices'
 import {mulberry32} from './rng'
 import {assertNoAssetRefs} from './spec'
@@ -47,8 +48,8 @@ function heightAt(item: any, w: number, unit: number): number {
   const px = w * unit
   const up = (n: number) => Math.max(2, Math.ceil(n / unit))
   if (item._type === 'image') {
-    const m = /-(\d+)x(\d+)-[a-z0-9]+$/.exec(item.asset?._ref ?? '')
-    return Math.max(2, Math.round(w * (m ? Number(m[2]) / Number(m[1]) : 3 / 4)))
+    const s = refSize(item.asset?._ref)
+    return Math.max(2, Math.round(w * (s ? s.height / s.width : 3 / 4)))
   }
   if (item._type === 'embed') return up(parseEmbed(item.code)?.height ?? 152)
   const row = pageRows([{...item, _key: item._key ?? 'row', edgeToEdge: false}], REFERENCE.width, REFERENCE, () => px, PICTURE_GAP)[0]
@@ -73,9 +74,9 @@ function natureOf(item: any): {bar: boolean; wide: boolean; many: boolean; besid
   const items: any[] = item._type === 'image' ? [item] : item._type === 'mediaRowSection' && item.edgeToEdge !== true ? item.items ?? [] : []
   if (items.length !== 1) return {...plain, many: items.length > 1}
   const ref = String((item._type === 'image' ? item : items[0].image)?.asset?._ref ?? '')
-  const size = /-(\d+)x(\d+)-[a-z0-9]+$/.exec(ref)
-  const shape = item._type === 'image' ? (size ? Number(size[1]) / Number(size[2]) : 4 / 3) : itemAspect(items[0]) ?? 1
-  return {...plain, wide: shape >= 1.3, beside: shape >= 1.3 ? 0.25 : shape < 0.9 ? 0.85 : 0.6, most: size ? Number(size[1]) : Infinity}
+  const size = refSize(ref)
+  const shape = item._type === 'image' ? (size ? size.width / size.height : 4 / 3) : itemAspect(items[0]) ?? 1
+  return {...plain, wide: shape >= 1.3, beside: shape >= 1.3 ? 0.25 : shape < 0.9 ? 0.85 : 0.6, most: size?.width ?? Infinity}
 }
 
 /**

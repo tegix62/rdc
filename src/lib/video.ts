@@ -18,6 +18,7 @@
  *
  * Nothing downstream can now receive something that isn't a usable URL.
  */
+import {refShape} from './assetSize';
 import {stripStegaKey} from './stega';
 
 export function embedUrl(url: unknown): string | null {
@@ -57,8 +58,7 @@ export const clipShapes = new Map<string, number>();
 
 /** width / height of a video in a row: its poster's, else its file's once read, else its link's. */
 export function videoShape(item: any): number {
-  const size = /-(\d+)x(\d+)-[a-z0-9]+$/i.exec(item?.videoPoster?.asset?._ref ?? '');
-  return size && +size[2] > 0 ? +size[1] / +size[2] : (clipShapes.get(item?.videoSrc) ?? linkShape(item?.url));
+  return refShape(item?.videoPoster?.asset?._ref) ?? clipShapes.get(item?.videoSrc) ?? linkShape(item?.url);
 }
 
 /*

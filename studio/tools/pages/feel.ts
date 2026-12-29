@@ -69,7 +69,7 @@ export const FEEL_CSS = `
 [data-typing]>*{margin:0;min-height:24px}
 [data-typing]>*+*{margin-top:var(--gap)}
 ${wordsCss('[data-words-lines]')}
-[data-words-lines] [data-para][data-h]{font-size:16px;line-height:24px;color:var(--head,inherit)}
+[data-words-lines] [data-para][data-h]{font-size:16px;line-height:var(--head-line,24px);min-height:var(--head-line,24px);color:var(--head,inherit)}
 [data-item][data-words],[data-item][data-typed]{overflow:visible!important}
 [data-item]{transition:left .12s ease-out,top .12s ease-out,width .12s ease-out,height .12s ease-out,transform .09s ease-out,translate .07s ease-out}
 [data-row]{transition:top .12s ease-out,transform .12s ease-out}

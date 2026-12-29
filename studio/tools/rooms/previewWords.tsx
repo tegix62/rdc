@@ -75,7 +75,12 @@ export function markPageWords(doc: Document, pages: Page[], ctx: Ctx): void {
       const piece = drawn[i]
       if (!piece) return
       const [from, to] = l.para ?? [0, 0]
-      if (l.kind === 'words') found.push({el: piece.querySelector<HTMLElement>(':scope > .t')!, at: 'words', parts: wordParts(u), from, to})
+      if (l.kind === 'words') {
+        const el = piece.querySelector<HTMLElement>(':scope > .t')!
+        // the top note standing in is typed over as it is on the cover; cut over two pages, it is left to the form
+        if (u.words.length) found.push({el, at: 'words', parts: wordParts(u), from, to})
+        else if (to - from === wordParts(u, ctx.room).length) found.push({el, at: 'words', standIn: ctx.room.intro!})
+      }
       if (l.kind === 'next') found.push({el: piece.querySelector<HTMLElement>('.panel > p')!, at: 'next', line: true})
       if (l.kind === 'note') {
         const b = u.blocks?.find((x) => x.id === l.block)

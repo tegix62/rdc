@@ -224,6 +224,17 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const intent = await page.evaluate(() => window.__intents?.[0])
   check('Edit opens the document in Structure at that block', intent && intent[0] === 'edit' && intent[1].id === 'cs1' && intent[1].path === 'sections[_key=="st"]', JSON.stringify(intent))
 }
+/* a heading in the words: navy on a light panel, and on the phone page a 19.2px line, both as the site draws them */
+{
+  await page.evaluate(() => { window.__docs.csh = {_id: 'csh', _type: 'caseStudy', pageType: 'Case Study', title: 'Panel', slug: {current: 'panel'}, orderRank: 'z', sections: [{_type: 'mediaRowSection', _key: 'mp', panel: 'light', items: [{_type: 'mediaTextItem', _key: 'mt', body: [{_type: 'block', _key: 'hh', style: 'h2', markDefs: [], children: [{_type: 'span', _key: 'hhs', text: 'A heading', marks: []}]}]}]}]}; window.__route = {docId: 'csh'}; window.__rerender() }); await settle(250)
+  const read = (at) => page.locator(`${at} [data-para="hh"]`).first().evaluate((e) => { const s = getComputedStyle(e); return [s.color, s.lineHeight] })
+  await page.locator('[data-beside]').click(); await settle(250)
+  const comp = await read('[data-computer-page]'), phone = await read('[data-phone-beside]')
+  check('a heading on a light panel is navy, on a whole line', comp[0] === 'rgb(0, 40, 133)' && comp[0] === phone[0] && comp[1] === '24px', JSON.stringify(comp))
+  check('on the phone page its line is 19.2px', phone[1] === '19.2px', JSON.stringify(phone))
+  await page.locator('[data-beside]').click(); await settle()
+  await page.evaluate(() => { delete window.__docs.csh; window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(250)
+}
 /* the phone's page beside the computer's: both live, one set of controls, on the page pressed last */
 {
   await page.evaluate(() => { window.__docs.csb = {_id: 'csb', _type: 'caseStudy', pageType: 'Case Study', title: 'Both', slug: {current: 'both'}, orderRank: 'z', sections: window.__docs.cs1.sections}; window.__route = {docId: 'csb'}; window.__rerender() }); await settle(250)

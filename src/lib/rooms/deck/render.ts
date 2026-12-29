@@ -110,10 +110,11 @@ function progressRows(u: DeckUpdate, ctx: Ctx) {
     .map((p, k) => `<div class="prow${k === at ? ' cur' : k > at ? ' up' : ''}"><span>${nn(k + 1)}</span><span>${esc(p.name)}</span><span>${k < at ? L(ctx, 'done') : k === at ? L(ctx, 'now') : ''}</span></div>`)
     .join('');
 }
-function filesHtml(ctx: Ctx, hc: string) {
-  const fs = ctx.room.files;
+function filesHtml(ctx: Ctx, hc: string, part?: [number, number]) {
+  const all = ctx.room.files;
+  const fs = part ? all.slice(...part) : all;
   return `<h3 class="${hc}">${L(ctx, 'files')}</h3><ul class="links">${fs.map((f) => `<li><a href="${esc(f.src)}" download>${esc(f.caption || String(f.number))}</a></li>`).join('')}${
-    fs.length > 1 ? `<li><a href="${esc(ctx.base)}/files.zip" download><b>${L(ctx, 'downloadAll')}</b></a></li>` : ''
+    all.length > 1 && (!part || part[1] === all.length) ? `<li><a href="${esc(ctx.base)}/files.zip" download><b>${L(ctx, 'downloadAll')}</b></a></li>` : ''
   }</ul>`;
 }
 function askHtml(ctx: Ctx) {
@@ -277,7 +278,7 @@ function pieceHtml(l: Placed, p: Page, ctx: Ctx, u: DeckUpdate) {
   let inner = '';
   switch (kind) {
     case 'words': {
-      const ps = wordParts(u).slice(l.para![0], l.para![1]);
+      const ps = wordParts(u, ctx.room).slice(l.para![0], l.para![1]);
       inner = `<h2 class="h">${esc(u.phase)}</h2><div class="t"${R.rail ? ` style="margin-left:${U(6)};column-count:${f.ncol}"` : ` style="column-count:${f.ncol}"`}>${paras(ps)}</div>`;
       break;
     }
@@ -313,7 +314,7 @@ function pieceHtml(l: Placed, p: Page, ctx: Ctx, u: DeckUpdate) {
       inner = setHtml(l, p, ctx);
       break;
     case 'files':
-      inner = `<div class="t"${hang}>${filesHtml(lx(ctx, u, 'files'), 'h')}</div>`;
+      inner = `<div class="t"${hang}>${filesHtml(lx(ctx, u, 'files'), 'h', l.para)}</div>`;
       break;
     case 'ask':
       inner = `<div class="t"${hang}>${askHtml(lx(ctx, u, 'ask'))}</div>`;

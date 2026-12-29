@@ -1,22 +1,33 @@
-name: Test video in-view autoplay
+name: Run one check on the live preview
 
-# Do autoplay clips start when scrolled to, including sideways inside a
-# media row? Tested by instrumenting play(), because Playwright's Chromium
-# has no H.264 decoder and "is it playing" would fail for reasons that have
-# nothing to do with the site. See scripts/test-video-inview.mjs.
+# The by-hand browser checks of the deployed site, one at a time. Pick the check;
+# each is scripts/test-<check>.mjs, which says what it looks at.
 
 on:
   workflow_dispatch:
     inputs:
+      check:
+        description: 'Which check'
+        type: choice
+        required: true
+        options:
+          - merch-view
+          - page-transition
+          - portfolio-open
+          - shareable-links
+          - shared-gather
+          - shirt-set
+          - video-inview
+          - world-page
       base_url:
         description: 'Site to test'
         default: 'https://preview.rumeau-design-co.pages.dev'
       paths:
-        description: 'Comma-separated pages to walk'
+        description: 'video-inview only: comma-separated pages to walk'
         default: '/video,/work/dumpstat,/work/two-point-oh,/work/adelante-barbell-club,/work/hug-a-mug'
 
 jobs:
-  inview:
+  test:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -31,18 +42,22 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: |
           set -o pipefail
-          node scripts/test-video-inview.mjs \
-            "${{ inputs.base_url || 'https://preview.rumeau-design-co.pages.dev' }}" \
-            "${{ inputs.paths || '/video,/work/dumpstat,/work/two-point-oh,/work/adelante-barbell-club,/work/hug-a-mug' }}" | tee /tmp/vid.txt
+          # The second argument is read only by video-inview.
+          node "scripts/test-$CHECK.mjs" "$BASE" "$PAGES" | tee /tmp/check.txt
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+          CHECK: ${{ inputs.check }}
+          BASE: ${{ inputs.base_url }}
+          PAGES: ${{ inputs.paths }}
       - name: Publish to the run summary
         if: always()
+        env:
+          CHECK: ${{ inputs.check }}
         run: |
           {
-            echo '## Autoplay in view'
+            echo "## $CHECK"
             echo ''
             echo '```'
-            cat /tmp/vid.txt 2>/dev/null || echo '(the test did not run)'
+            cat /tmp/check.txt 2>/dev/null || echo '(the test did not run)'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

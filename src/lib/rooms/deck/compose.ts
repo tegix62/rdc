@@ -59,8 +59,9 @@ export function tilesFor(u: DeckUpdate, room: DeckRoom, which: 'sketches' | 'boa
   piece can ever be taller than the page it lands on.
 */
 const PART_MAX = 1500;
-export function wordParts(u: DeckUpdate): string[] {
-  return chunkParas(u.words);
+export function wordParts(u: DeckUpdate, room?: DeckRoom): string[] {
+  // with no words in the update, the room's top note stands in for them
+  return chunkParas(room ? coverWords(u, room) : u.words);
 }
 
 function chunkParas(ps: string[]): string[] {
@@ -120,7 +121,22 @@ const videoFit = (R: Region): {w: number; h: number} => {
   return {w, h: (w * 9) / 16 + 3};
 };
 const quoteH = (u: DeckUpdate, w: number) => Math.ceil(u.quote!.body.length / Math.max(1, Math.floor(w / 1.12))) * 2.5 + 2.5;
-const filesH = (room: DeckRoom, bw: number) => 3 + room.files.reduce((a, f) => a + linesOf(f.caption || 'File 00', bw), 0) + (room.files.length > 1 ? 1 : 0);
+/** The final-files list, or the part of it from `para[0]` up to `para[1]`. */
+const filesH = (room: DeckRoom, bw: number, para?: [number, number]) =>
+  3 + (para ? room.files.slice(...para) : room.files).reduce((a, f) => a + linesOf(f.caption || 'File 00', bw), 0) + (room.files.length > 1 ? 1 : 0);
+/** The list cut where it fills a field; a list that fits has no `para`. */
+function fileRuns(room: DeckRoom, bw: number, maxH: number): {para?: [number, number]}[] {
+  if (filesH(room, bw) <= maxH) return [{}];
+  const out: {para: [number, number]}[] = [];
+  let from = 0;
+  for (let i = 1; i <= room.files.length; i++) {
+    if (i === room.files.length || filesH(room, bw, [from, i + 1]) > maxH) {
+      out.push({para: [from, i]});
+      from = i;
+    }
+  }
+  return out;
+}
 /** The least the "next" panel can be: its head and its words. It takes all the height it is given. */
 const nextMinH = (u: DeckUpdate, w: number) => 1 + headH(HEAD_ALLOW, w - 2) + 1 + linesOf(u.next!, w - 2) + 1;
 /** It sets large where the type is display and the region holds it; `page` picks its colors. */
@@ -167,7 +183,7 @@ function need(e: Entry, R: Region, c: Ctx): Fit | null {
     case 'next':
       return nextMinH(u, R.w) > R.h ? null : nextFit(u, R, c.settings, u.number);
     case 'files': {
-      const h = filesH(room, bw);
+      const h = filesH(room, bw, e.para);
       return h <= R.h ? {h} : null;
     }
     case 'ask': {
@@ -408,6 +424,9 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
   const ownWords = blocks && (!wordsOnCover(blocks) || wordsTaken) && u.words.length;
   const cover = coverOf({...u, words: ownWords ? [] : coverWords(u, room)}, room, settings, coverSeed);
   const out: Page[] = [{type: 'cover', update: n, key: coverKey, seed: coverSeed, lay: [], tiles, cover}];
+  // a top note too long for the cover follows it, as an update's own words do
+  const notedOnly = !u.words.length && !cover.words;
+  if (notedOnly) parts.push(...wordParts(u, room));
 
   // The order pieces are dealt in (spec 3; plan 2026-12-08 stage 2, Task 1), or the block list's (blocks spec, section 3).
   const closed = room.status === 'closed';
@@ -446,8 +465,11 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
   // sketches a hand page took are not dealt twice
   const takenTiles = blocks ? blocks.filter((b) => b.type === 'set').flatMap((b) => [...(hand?.taken.get(b.id) ?? [])]) : [];
   const dealtTiles = takenTiles.length ? tiles.filter((_, i) => !takenTiles.includes(i)) : tiles;
+  const addFiles = () => {
+    for (const run of fileRuns(room, bodyW(full), full.h)) add('files', run);
+  };
   if (!blocks) {
-    if (closed && last && room.files.length) add('files');
+    if (closed && last && room.files.length) addFiles();
     if (u.loom) add('video');
     if (!cover.words && parts.length) packParas(parts, headH(u.phase, full.w), 'words');
     setOrd = ord;
@@ -458,13 +480,15 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
     if (browseSet) grp++;
     if (u.quote) add('quote');
     packDecisions();
-    if (!closed && last && room.files.length) add('files');
+    if (!closed && last && room.files.length) addFiles();
     if (!closed && last && room.ask) add('ask');
     if (room.phases.length) add('progress');
     if (u.next) add('next');
     if (closed && last && room.ask) add('ask');
   } else {
     const CANON: DecisionGroup[] = ['questions', 'asked', 'agreed'];
+    // no words block to carry a long top note: it follows the cover
+    if (notedOnly && parts.length && !blocks.some((b) => b.type === 'words')) packParas(parts, headH(u.phase, full.w), 'words');
     for (let bi = 0; bi < blocks.length; bi++) {
       const b = blocks[bi];
       if (b.type === 'cover') continue;
@@ -515,7 +539,7 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
           break;
         }
         case 'files':
-          if (last && room.files.length) add('files');
+          if (last && room.files.length) addFiles();
           break;
         case 'ask':
           if (last && room.ask) add('ask');
@@ -742,7 +766,13 @@ function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeNam
       if (needH > R.h) {
         const grown = {x: box.x, y: box.y, w: box.w, h: halfUp(needH)};
         if (clearFor(box, grown.h)) R.h = grown.h;
-        else {
+        else if (kind === 'files') {
+          for (const run of fileRuns(c.room, bodyW(full), full.h)) {
+            const h = Math.min(full.h, filesH(c.room, bodyW(full), run.para));
+            spill.push([{kind, R: {...full, h}, fit: {h}, ...run}]);
+          }
+          continue;
+        } else {
           const alone = kind === 'next' ? {h: full.h, big: false, ink: rng(seedFor(u.layout, n, `${n}:nx`))() < 0.4} : {h: Math.min(full.h, needH)};
           spill.push([{kind, R: kind === 'next' ? full : {...full, h: alone.h}, fit: alone}]);
           continue;

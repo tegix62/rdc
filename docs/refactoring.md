@@ -28,7 +28,7 @@ merging. Merge finished work soon, so new chats start from it.
 - Before removing code, search its callers and tests. `DEAD.md` records earlier removals.
 - Shared parts: `docs/ui-rules.md` (and its "Still in two versions" table).
 - In a cloud session, before `npm test`: link the preinstalled Playwright and its core from `npm root -g` into
-  `node_modules/`, and run `node scripts/build-rooms-demo.mjs` (T12). The full run takes about 25 minutes.
+  `node_modules/`. The full run takes about 25 minutes.
 
 ## Size
 
@@ -44,6 +44,7 @@ tests, and most of the rest is the three fixes (`uploadJob.ts`, `keptChanges.ts`
 `Composer.tsx` was split into.
 After overnight run 1 (29 Dec): **102,843**. After run 2: **101,237**.
 After the visible half of R12: **105,286** (105,106 before it). Up by the new tests; the studio code itself is about even.
+After the 29 Dec session with Chris (C7 to C9, F2 to F12, R7 to R10, P8, P9, S3): **100,532** (101,503 before it).
 
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
 
@@ -73,14 +74,15 @@ GitHub's checks on that commit pass. If anything fails, leave it on the branch a
 
 **Summary.** End by writing, under this line, at most ten lines: date, what changed, what to look at, what needs Chris.
 
-- 29 Dec, two runs. All unread areas read; findings are S, F and C. All merged; 162 tests passed.
-- Code: 105,286 lines to 101,237. Unused view, tools and styles out; test code shared.
-- Chris's call: swiping between pages (and arrow-key page flips) is removed; shows at the next publish.
-- Fixed: a result's number doubling words (Site tool); three clicks eating a paragraph break (Rooms preview).
-- Two failing tests were faults in the tests, not the site. One Safari-engine stall (T11) is still open.
-- 29 Dec, later: S7 done (sign-in; the password is out). Pages has one Media choice for picture or video (a feature).
-- Next: ask Chris the "needs Chris" items a few at a time, then work the rest.
-- Needs Chris: F2, F4, F7 (rest), F8 to F12, C7 to C9. The other open items are still to do.
+- 29 Dec, two runs: all unread areas read, all merged. Code 105,286 to 101,237; test code shared; swiping between pages
+  removed (Chris); two Rooms and Site tool bugs fixed. Then S7 (the password is out) and Pages' one Media choice.
+- 29 Dec, with Chris: his answers recorded. Hidden portfolio layouts, the privacy tool and extra workflows out.
+- Fixed: portfolio arrow keys, Enter, Shuffle and size buttons; pasted prices and weeks; long file lists and top notes;
+  two devices on one draft; a Yes/No email on every change; Pages headings.
+- Code 101,503 to 100,532 lines.
+- Left: M6 and M7 (one tap rule and one drag across the two Pages canvases; riskiest, want a phone to hand), P16 and
+  the rest of R12 (visible changes), T11 (one Safari-engine stall), posts taking a dropped file (a feature).
+- Needs Chris: are the Merch layout rules still what he wants (T8)? Is About meant to show no collage (T8)?
 
 ## Pages
 
@@ -127,16 +129,18 @@ Stays separate on purpose: rows and boxes geometry, resizing, phone reordering, 
 
 Not in that run:
 
-- [ ] P8 On a light panel Pages draws headings black; the site draws them navy (read).
-- [ ] P9 In phone view, headings inside body text use a 24px line, not the site's 19px (read).
-- [ ] P10 On a post with a saved layout, a picture caption could run past its box (suspected).
+- [x] P8 Bug, fixed: on a light panel Pages drew headings black; they are navy, as on the site.
+- [x] P9 Bug, fixed: in phone view a heading inside body text took a 24px line, not the site's 19.2px
+  (both in `test-pages-tool.mjs`).
+- [x] P10 Not reproduced (29 Dec): the post grid's rows grow with their content; long captions added to the built
+  test post stayed in their boxes at 1440, 1100, 900 and 390.
 - [x] P11 Captions stay gray, as the site draws them (Chris, 28 Dec); noted in `docs/ui-rules.md`.
 - [ ] A picture or video file dropped on a post does not work, as it does on pages (read: `PostCanvas.tsx` takes no
   drop; a missing feature).
 - [x] `rows.ts`, `words.ts`, `TypeWords.tsx`, `DrawnWords.tsx` reviewed (29 Dec); see below (S4, S6).
 - Missing features before the old form can go: adding Stat callout, Achievements, Icon tray and Video hero; the
   case study closing image.
-- Chris to decide: h2 and h3 look the same on the site. Also the case study summary and credits now take headings,
+- h2 and h3 look the same on the site (Chris, 29 Dec: leave it). Also the case study summary and credits now take headings,
   lists and quotes (they were limited to bold, italic, link).
 
 ## Rooms (waiting)
@@ -158,14 +162,21 @@ First:
   The same pattern in mark signed, mark paid, settings, mood board anchors, moving a note off a draft (read). Small.
 - [x] R6 (2f0c5ed) A date typed without a year takes this year, so "Jan 5" typed in December is in the past (checked).
   `looseDate.ts`. Small.
-- [ ] R7 Paste scope: week ranges misread; some price lines kept as deliverables (tested). `scopePaste.ts`. Small.
-- [ ] R8 On a computer a long final-files list is cut off, and a long top note can disappear (tested on layout
-  sizes, not in a browser). `deck/compose.ts`. Small to medium.
+- [x] R7 Bug (fixed, 29 Dec): pasted scope read "Weeks 2-3" as no week or week 2 alone, and kept prices with no
+  currency sign ("Total: 1,200", "Deposit of 750", "50% due") as deliverables (`test-rooms-scope-paste.mjs`).
+- [x] R8 Bug, fixed: on the computer pages a long final-files list was cut off and a long top note vanished when the
+  update had no words of its own. The list now runs over as many boxes as it needs ("Download all" once, under the
+  last); the note follows the cover like an update's words. Measured in Chromium, both window shapes
+  (`test-rooms-deck-compose.mjs`).
 
 Later:
 
-- [ ] R9 A phone and a computer can overwrite each other's draft (server side tested). `store.ts`. Medium.
-- [ ] R10 Every change of a client's Yes/No sends an email, with no limit (tested). `clientRoutes.ts`.
+- [x] R9 Bug, fixed: a phone and a computer could overwrite each other's draft. An open update now reads itself again
+  when you come back to that screen, and Undo starts afresh if something had changed (`test-rooms-typed-kept.mjs`).
+  Left: typing on both at the very same moment, the last save still wins.
+- [x] R10 Bug, fixed (Chris, 29 Dec: one email per question per 10 minutes): every change of a client's Yes/No sent an
+  email. A change inside the 10 minutes is saved and sends nothing, so the last email can be behind the room
+  (`test-rooms-client.mjs`).
 - [x] R11 The client's room and the preview are assembled by two near-copies (read). Now one reading and one cut to
   the given updates (`readRoom`, `roomWith` in `clientRoutes.ts`); the differences about drafts, picks and contract
   links are on purpose and pinned in `test-rooms-view.mjs`.
@@ -186,7 +197,7 @@ Later:
     (`test-rooms-phone-room.mjs`).
   - [x] Phone "Arrange this page": checked with real touch events (Chromium, not a real phone), the big blue grips do
     resize and move the box, so they stay (`test-rooms-phone-layout.mjs`). They do cover much of the small page; Chris
-    to say if the buttons alone are wanted.
+    to say if the buttons alone are wanted. Chris, 29 Dec: keep the grips.
   - Left, because a person would see it: the page thumbnails' and boxes' drags in the preview; hand arranging on a phone
     against on a computer.
 - [x] R13 `Composer.tsx` does everything; split after R1 to R3 (read). Now `Composer.tsx` holds what is on the screen,
@@ -205,27 +216,31 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
 
 - [x] F1 The old Type/Lettering view could never open: `typeCluster.ts`, `spiralCluster.ts`, its test, styles and
   wiring removed. About 890 lines (checked).
-- [ ] F2 `lands()` in `world.ts`: tuning knobs no caller passes, and code off whenever `simple` is on. About 130
-  lines; `?v=rules` still reaches it (read). **needs Chris:** drop the `?v=rules` comparison address?
+- [x] F2 `?v=rules` and the tuning knobs no caller passed, removed from `lands()` (Chris, 29 Dec). 1,450 layouts
+  identical before and after.
 - [x] F3 `world.ts` `heights2` and `caves` layouts removed. World output and the built page's layouts identical.
-- [ ] F4 `?mode=heights` and `?mode=biomes`, reachable only by typing the address. About 180 lines (read).
-  **needs Chris:** still wanted?
-- [ ] F5 The opened-set-with-card path never runs from the page. About 35 lines; tests exercise it (read).
+- [x] F4 `?mode=heights` and `?mode=biomes` removed (Chris, 29 Dec). 1,450 layouts and the normal layout's checks
+  identical before and after.
+- [x] F5 The opened-set-with-card path, which the page never ran, removed with its own checks. The page's layouts are
+  identical before and after.
 - [x] F6 `sticky` in `searchWorld`, the unheard `pf-pane` event and stale comments removed; world output and built
   layouts identical. `tune.varyWidth` stays: the finding was wrong, the page's phone layout passes it and it changes
   the result.
-- [ ] F7 **needs Chris** (only the `portfolio.astro` part is left: `putBack()` done by hand and a second "what kind is
-  this tile"; done in 5bd3aa91 and taken back, because touching that file runs the gather check that already fails, T8). Written twice: the Lands grid sums (`landsGrid`), the video player (`videoPlayer` in `gridVideo.ts`),
-  `putBack()` done by hand, `touches`/`touching` in `world.ts`, "what kind is this tile" (`tileKind` in
-  `portfolio/constants.ts`). Computed styles and boxes on /portfolio and / identical at 390 and 1440, world output
-  identical (29 Dec). Left: the play button and its place-keeping in the two players (they differ), and the gathered
-  set's own reorder, which also places a card.
-- [ ] F8 **needs Chris** (visitors would see the fix): Bug: arrow keys are taken on every portfolio view, so they cannot scroll All or Projects, and Alt+Left is
-  swallowed (checked). `portfolio/keys.ts`.
-- [ ] F9 **needs Chris** (visitors would see the fix): Bug: Enter on a picked piece can open a collaborator's site, not the project (checked). `keys.ts`.
-- [ ] F10 **needs Chris** (visitors would see the fix): Bug: clicking a piece with no project while a project is open leaves pieces and order behind (read).
-- [ ] F11 **needs Chris** (visitors would see the fix): Bug: Shuffle while a piece is open is undone on closing (read).
-- [ ] F12 **needs Chris** (visitors would see the fix): The smaller/larger button may do nothing while a piece is open on a wide grid (suspected).
+- [x] F7 Written twice, now once: the Lands grid sums (`landsGrid`), the video player (`videoPlayer` in `gridVideo.ts`),
+  `putBack()`, `touches`/`touching` in `world.ts`, "what kind is this tile" (`tileKind`). Computed styles and boxes on
+  /portfolio and / identical at 390 and 1440, world output identical; the page script re-checked on 29 Dec by running
+  the new one on the old page (same results). Left: the play button and its place-keeping in the two players (they
+  differ), and the gathered set's own reorder, which also places a card.
+- [x] F8 Bug (fixed, Chris, 29 Dec): the arrow keys were taken on every view, and Alt+Left swallowed. Now only while the
+  tiles are showing and no modifier is held (`test-portfolio-keys.mjs`).
+- [x] F9 Bug (fixed, Chris, 29 Dec): Enter followed the first link in the tile, on 13 tiles a collaborator's site. Now it
+  does what a click on the tile does; the end tile's button still follows its link.
+- [x] F10 (not reproduced) Bug: clicking a piece with no project while a project is open leaves pieces and order behind (read).
+  Tried on the live site, 29 Dec: closing put all 147 tiles back exactly. Not reproduced.
+- [x] F11 Bug (fixed, Chris, 29 Dec): closing a piece put the old order back over a Shuffle. Shuffle now closes the
+  piece first (`test-portfolio-open.mjs`, run against a build or the preview).
+- [x] F12 Bug (fixed, Chris, 29 Dec): with a piece open on a wide screen, the smaller button did nothing. The limit now
+  doubles with the columns (same test).
 
 ## Studio outside Pages and Rooms, and the last Pages files
 
@@ -239,7 +254,8 @@ shared tool parts, most of `studio/lib`. Schema types were only partly read; the
   `forPost` in the save format (saved layouts may hold it).
 - [x] S2 Site tool: adding one and typing in it (`addItem`) and the case studies by title (`caseStudies`) written once,
   in `site/ctl.ts`.
-- [ ] S3 A picture's size is read from its asset name in about ten places. About 8 lines; reaches site code (read).
+- [x] S3 A picture's size is read from its asset name by one helper (`src/lib/assetSize.ts`) in the nine places that
+  only want width and height. The places that rebuild the whole address (id and file type) keep their own reading.
 - [x] S4 `newKey` for blocks and pictures written once (`blocks.ts`); `listCss` folded into its one caller (same CSS).
 - [x] S5 Bug: changing a result's number in place in the Site tool doubled the words after it ("30% Increase+
   Increase", tested). The number box now holds only the number (`test-site-tool.mjs`). Worth a look: any result on the
@@ -276,11 +292,11 @@ unused, are live (`portfolio/up-close.astro` builds them): keep their rules.
 - [x] C6 The Rooms browser start-up (`openDemo`, `openDraft`) is in `scripts/lib/rooms-demo.mjs`, used by 20 tests; same
   checks and results before and after. Left, they start differently: baseline, connection, demo, desktop-header, hand,
   menu, phone, picks-client, send, type-on-page, typed-kept.
-- [ ] C7 Seven hand-run live-test workflows that are copies; make one with a choice. About 240 lines (read).
-  **needs Chris:** workflows.
-- [ ] C8 The one-time privacy policy loader, its test and workflow, about 620 lines. **needs Chris:** will you load
-  that file into the site again?
-- [ ] C9 `stress-rooms-sets.mjs`, `tune-home.mjs`: run by hand only, about 90 lines. **needs Chris:** still used?
+- [x] C7 Seven by-hand live checks were copies; now one, `test-live.yml` ("Run one check on the live preview"), with a
+  drop-down (Chris, 29 Dec). The loupe, trials and tile-upgrade ones stay: they push pictures or run on a push.
+- [x] C8 The one-time privacy policy loader, its converter, test, file and workflow removed (Chris, 29 Dec). The live
+  page was newer than the file (1 Dec against 18 Aug).
+- [x] C9 `stress-rooms-sets.mjs` and `tune-home.mjs` removed (Chris, 29 Dec), with the data the second one was fed.
 
 ## Not reviewed
 
@@ -298,20 +314,19 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
   `-- pages`, `-- layout`, `-- live`, or part of a name. Blank pictures on every run. `build-check.yml` now runs all the
   quick and build tests through it, so a new one cannot be left out. Run once on 28 Dec: all 112 quick, 43 browser and 7
   build tests pass.
-- [ ] T8 Five of the 21 live tests fail against the deployed preview site (28 Dec, tested; that site is not this
-  branch's code, so not fixed blind): `test-loupe` (its piece `magnesium-mildness` is gone, 404), `test-merch-view`
-  (3 layout checks), `test-page-deck` (gone with swiping, below), `test-trials` (live site shows an experiment),
-  `test-world-page` (2 first-screen checks on the homepage). Each needs a look: stale test or real fault.
-  29 Dec: `test-gather-reopen` "could not be opened" was the test, not the site (both open by hand, Chris). It closed a
-  piece by clicking the picture's middle, where an open video piece has its play button. It now clicks near the corner and
-  fails if the piece stays open; passes on two local builds, one that failed before. It runs on GitHub when those files
-  change, so `test-gather.mjs` and `test-gather-reopen.mjs` keep their own `check()`.
-  The page-deck part is resolved by removal (29 Dec, Chris: "Swiping was an old idea. I don't need any more of it"):
-  swiping and the arrow keys between pages, `PageDeck.astro`, its test and workflow.
-- [ ] T9 18 browser tests are in no workflow (read): `test-pages-typing` and 17 `test-rooms-*`. They pass; `npm test`
-  runs them. Adding them to `test-rooms-deck.yml` makes every run longer.
-- [ ] T3 Browser tests run one after another and pause for fixed times (read; time saved unmeasured). Split
-  `test-rooms-deck.yml` by browser first.
+- [ ] T8 Live tests that failed against the preview site. Looked at again 29 Dec, run against a build of this code:
+  - Fixed: `test-gather-reopen` "could not be opened" was the test (it clicked a video piece's play button);
+    `test-trials` had a check from before the museum labels shipped; `test-page-deck` went with swiping.
+  - `test-world-page` passes on a local build: its two preview failures belong to that site's state.
+  - `test-merch-view` fails 6 layout checks (merch against wordmarks, rows beside a shirt, wordmarks together), and
+    how many moves with the order a build happens to deal the tiles in; so does one row check in `test-shared-gather`.
+    Compare two builds only with the same page. **needs Chris:** are these still the rules you want for Merch?
+  - `test-loupe` now looks at the magnifier on `/collage` (it opened preview pages the site no longer has) and passes
+    there, computer and phone. Its one failure: About shows no collage, live too. **needs Chris:** is that on purpose?
+- [x] T9 18 browser tests are in no workflow. **Not worth it:** they pass, `npm test` runs them before every merge, and
+  adding them makes every GitHub run longer.
+- [x] T3 Browser tests run one after another and pause for fixed times. **Not worth it for now:** running them side by
+  side risks the safety net turning flaky, and it saves only waiting.
 - [x] T4 The Rooms demo start-up is one (`scripts/lib/rooms-demo.mjs`) and so is `check()` (`scripts/lib/check.mjs`).
   Left: a few tests with their own shape of check (they compare two values, or end differently), and the start-ups
   that wait for a closed room.
@@ -323,8 +338,9 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
 - [ ] T10 Three case studies (`dumpstat`, `adelante-barbell-club`, `hug-a-mug`) have the new Credits filled and still
   hold the old `credits` / `principalType` fields (checked). The site shows only the new one. Once no document holds
   the old fields, the old-credits drawing in `credits.ts` and `work/[slug].astro` can go.
-- [ ] T12 On a fresh checkout nine Rooms tests fail until the demo page is built: `test.mjs` builds it only for
-  `test-rooms-demo.mjs` (tested 29 Dec). Small.
+  Chris, 29 Dec: leave for now.
+- [x] T12 On a fresh checkout nine Rooms tests failed until the demo page was built. `test.mjs` now builds it once, before
+  the first test that opens it.
 - [ ] T11 `test-rooms-deck.yml` fails now and then on GitHub. `test-rooms-hand.mjs` part fixed 29 Dec: a test race, not a
   product fault. The preview and the page rail are two frames that load on their own, and the test waited only for the
   preview, so it could read an empty rail ("Try another" with 0 pages, "right after the cover" with no keys, "shows its

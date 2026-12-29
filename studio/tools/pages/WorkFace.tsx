@@ -7,8 +7,8 @@ import {useClient} from 'sanity'
 import {treatmentOf} from '../../../src/lib/tiles'
 import {WORK_GAP, WORK_HEADING, workRow} from '../../../src/lib/workRow'
 import {NAVY} from '../look'
+import {refSize} from '../../../src/lib/assetSize'
 
-const SIZE = /-(\d+)x(\d+)-[a-z0-9]+$/
 
 export function WorkFace({item, columns, src}: {item: any; columns: number; src: (ref: unknown) => string | null}) {
   const client = useClient({apiVersion: '2024-01-01'})
@@ -25,8 +25,8 @@ export function WorkFace({item, columns, src}: {item: any; columns: number; src:
       <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: 16}}><span style={head}>{item.heading || WORK_HEADING}</span><span style={{...head, letterSpacing: '0.08em'}}>All work →</span></div>
       <div style={{display: 'grid', gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: WORK_GAP}}>
         {workRow(picks).map((p) => {
-          const m = SIZE.exec(p.ref)
-          const whole = !p.heroTile && (treatmentOf(p) === 'mark' || (!!m && +m[1] >= +m[2] * 2))
+          const m = refSize(p.ref)
+          const whole = !p.heroTile && (treatmentOf(p) === 'mark' || (!!m && m.width >= m.height * 2))
           return <img key={p._id} data-work-pick src={src(p.ref) ?? undefined} alt="" draggable={false} style={{display: 'block', width: '100%', boxSizing: 'border-box', aspectRatio: p.heroTile ? '3 / 2' : '1', gridColumn: p.heroTile ? 'span 2' : undefined, objectFit: whole ? 'contain' : 'cover', padding: whole ? '8%' : 0}} />
         })}
       </div>

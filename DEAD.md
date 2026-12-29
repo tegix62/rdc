@@ -217,6 +217,12 @@ between pages, the neighbouring pages' prefetch, the sideways slide), `scripts/t
 Kept: swiping inside strips and viewers, the portfolio's keys, and the phone's cross-fade with the sliding menu underline
 on a link tap (now in `Layout.astro`).
 
+### The privacy-policy loader and two hand-run scripts (29 December 2026, refactoring C8, C9)
+
+The one-time loader of `content/privacy-policy.md` into Sanity, with its converter, test and workflow (the live page
+had since been edited in the Studio, so running it would have put older words back), and `stress-rooms-sets.mjs` and
+`tune-home.mjs`, run by hand only.
+
 ---
 
 ## Left on purpose

@@ -214,4 +214,37 @@ check('chunks of 15', chunk15(Array(100).fill(0)).map((c) => c.length).join() ==
   check('phone shows the mood board as its own set', ph.includes('data-tile="2:M3"') && ph.includes('data-tile="2:40"'))
 }
 
+// R8: nothing on a computer page is cut off or lost when it is long
+{
+  const {defaultOrder} = await import('../src/lib/rooms/deck/blocks.ts')
+  const {deckRoom, deckCtx} = await import('./lib/deck-fixtures.mjs')
+  const {renderPages} = await import('../src/lib/rooms/deck/render.ts')
+  const files = Array.from({length: 90}, (_, i) => ({number: i + 1, caption: `Final file ${i + 1}.pdf`, src: `/f/${i + 1}`}))
+  const room = deckRoom({files})
+  const u = upd({items: sk(4)})
+  const ctx = deckCtx({room, updates: [u]})
+  const html = renderPages(compose(u, room, u.settings, null), ctx)
+  const listed = files.filter((f) => html.split(`>${f.caption}</a>`).length === 2)
+  check('a long final-files list shows every file once', listed.length === 90)
+  check('"Download all" is offered once', html.split('files.zip').length === 2)
+  const parts = compose(u, room, u.settings, null).flatMap((p) => p.lay).filter((l) => l.kind === 'files')
+  check('each part of the list fits its box', parts.length > 1 && parts.every((l) => l.fit.h <= l.R.h && 3 + (l.para[1] - l.para[0]) <= l.R.h))
+
+  // arranged by hand: a box too small for the list sends it on, whole, over as many pages as it takes
+  const hb = {...u, blocks: defaultOrder('active')}
+  const fid = hb.blocks.find((b) => b.type === 'files').id
+  const layout = {seed: 1, pages: {}, locks: [], phoneSeed: 1, hand: {h1: {boxes: [{block: fid, x: 0, y: 0, w: 20, h: 6}]}}}
+  const hp = compose(hb, room, hb.settings, layout).flatMap((p) => p.lay).filter((l) => l.kind === 'files')
+  check('a hand page sends a long list on in parts that fit', hp.length > 1 && hp.every((l) => l.fit.h <= l.R.h) && hp.reduce((a, l) => a + l.para[1] - l.para[0], 0) === 90)
+
+  const intro = Array.from({length: 120}, (_, i) => `Sentence number ${i + 1} of the top note.`).join(' ')
+  const noted = deckRoom({intro})
+  for (const blocks of [undefined, defaultOrder('active'), [{id: 'cover', type: 'cover'}, {id: 'set', type: 'set'}]]) {
+    const w = upd({items: sk(4), blocks})
+    const out = renderPages(compose(w, noted, w.settings, null), deckCtx({room: noted, updates: [w]}))
+    const n = out.split('Sentence number 120 of').length - 1
+    check(`a long top note is still shown (${blocks ? `${blocks.length} blocks` : 'no list'})`, n === 1)
+  }
+}
+
 done()

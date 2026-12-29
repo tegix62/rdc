@@ -638,8 +638,6 @@ for (const [name, w, h] of [
     if (face && w < 700) check(`${name}, work-first homepage: the face larger, the headline still four lines and clear of it`, face.width >= 108 && face.lines <= 4 && face.clear, JSON.stringify(face))
     check(`${name}, work-first homepage: one heading, the field starting in the first screen`, hp.h1.length === 1 && hp.fieldTop !== null && hp.fieldTop < h * 0.6, JSON.stringify({h1: hp.h1, fieldTop: hp.fieldTop}))
     check(`${name}, work-first homepage: a curated field with its results, and the foot`, hp.pieces > 20 && hp.results > 0 && hp.foot && !hp.wide, JSON.stringify(hp))
-    // The field's pieces, for tuning the layout offline (scripts/tune-home.mjs).
-    if (PREVIEW_HOME && w < 700) console.log('HOME-DATA ' + (await page.evaluate(() => document.getElementById('wd-data')?.textContent ?? '')))
     // By area, over a screen and a half: Chateau Seven leads with its marks until its garment shots are in.
     // A phone keeps the mosaic's own sizes (Chris: "the mosaic slash original look should work"); Size: Large in Studio is the way to push a garment up.
     if (PREVIEW_HOME) check(`${name}, work-first homepage: the apparel leads - merch a good share of the room early on`, hp.firstScreen.merchShare >= 0.2, JSON.stringify(hp.firstScreen))

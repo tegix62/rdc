@@ -5,25 +5,14 @@
   Under Layout "fit" or "fill" (Equal slots) every slot in a row takes one shape: the row's Slot shape when set, else the
   widest shape any item states, else a square.
 */
+import {imageDimensions} from './assetSize'
 import {onlyText} from './rowText'
 import {stripStegaKey} from './stega'
-
-/** Pixel size from an image asset reference (Sanity puts it in the id), or null. Same as imageDimensions in image.ts. */
-function dimensions(source: any): {width: number; height: number} | null {
-  const ref: string | undefined = source?.asset?._ref ?? source?._ref
-  if (typeof ref !== 'string') return null
-  const match = ref.match(/-(\d+)x(\d+)-[a-z0-9]+$/i)
-  if (!match) return null
-  const width = Number(match[1])
-  const height = Number(match[2])
-  if (!width || !height) return null
-  return {width, height}
-}
 
 /** The shape an item states (a picture's own, a video's poster), or null when nothing says. */
 export function knownAspect(item: any): number | null {
   const source = item?._type === 'mediaVideo' ? item.videoPoster : item?.image
-  const d = dimensions(source)
+  const d = imageDimensions(source)
   return d && d.height > 0 ? d.width / d.height : null
 }
 

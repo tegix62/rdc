@@ -14,6 +14,9 @@ export type Fields = {blocks: BlockSpec[]; words: string; next: string; dateLabe
 
 const COLUMN: Record<keyof Fields, string> = {blocks: 'blocks_json', words: 'words', next: 'next', dateLabel: 'date_label', layout: 'layout_json', setSource: 'set_source', settings: 'settings_json'}
 
+/** Whether a field Chris can change, or whether it is sent, differs between two readings of an update. */
+export const movedOn = (a: Row, b: Row) => ['status', ...Object.values(COLUMN)].some((c) => same(a[c]) !== same(b[c]))
+
 /** The changed fields as the server takes them. */
 export const toRow = (p: Partial<Fields>): Record<string, unknown> => {
   const o: Record<string, unknown> = {}

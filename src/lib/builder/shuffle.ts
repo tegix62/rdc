@@ -12,6 +12,7 @@
   Edge to edge and Full width rows are breaks: they are held whatever is picked, and nothing goes beside or across them. Each placed
   box is pinned to its section by key, so the site (LayoutPost, through SectionsOrLayout) puts the right piece in it.
 */
+import {refSize} from '../assetSize'
 import {mulberry32} from '../layout/rng'
 import {LATTICES, marginOf, spansOf} from '../layout/lattices'
 import {assertNoAssetRefs} from '../layout/spec'
@@ -282,7 +283,7 @@ export function shufflePage(sections: any[], latticeId: string, seed: number): S
   const main = (p: Part): Span[] => (margin ? [margin.words, {x: 0, w: W}] : []).filter((s) => (p.kind === 'words' ? s.w < W : suits(p, s.w)))
   const suits = (p: Part, w: number): boolean => {
     const items: any[] = secs.find((x: any) => x._key === p.keys[0])?.items ?? []
-    const file = Math.min(...items.map((it) => Number(/-(\d+)x\d+-[a-z0-9]+$/.exec(it?.image?.asset?._ref ?? '')?.[1] ?? Infinity)))
+    const file = Math.min(...items.map((it) => refSize(it?.image?.asset?._ref)?.width ?? Infinity))
     return heightOf(p, w) <= SCREEN_UNITS && (w * unit) / Math.max(1, items.length) <= file * GROW
   }
   const shots = (p: Part): number => secs.find((x: any) => x._key === p.keys[0])?.items?.length ?? 0

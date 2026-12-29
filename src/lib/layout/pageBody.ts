@@ -7,6 +7,7 @@
   layout's text boxes. A text section that carries anything else keeps whole, like every other block (a media row, a
   gather, the Mosaic block): it takes a box of its own and draws as it does on the page.
 */
+import {refShape} from '../assetSize'
 import type {Lattice, Layout} from './types'
 import {LATTICES} from './lattices'
 import {LAYOUT_PX, postPieces, textRows} from './postFlow'
@@ -111,12 +112,7 @@ export function blankLayout(latticeId: string): Layout {
   side by side with the row's gap, each at its real shape (its asset reference gives the size; with none, 3:2; a video
   is 16:9). Any other block (Mosaic, Gather, the stat callout) takes 3:2 of the width. No pins: reading order puts each piece in its own box.
 */
-const ASSET_SHAPE = /-(\d+)x(\d+)-[a-z0-9]+$/i
-const shapeOf = (source: any): number | null => {
-  const ref = source?.asset?._ref
-  const m = typeof ref === 'string' ? ASSET_SHAPE.exec(ref) : null
-  return m && Number(m[2]) > 0 ? Number(m[1]) / Number(m[2]) : null
-}
+const shapeOf = (source: any): number | null => refShape(source?.asset?._ref)
 function pictureShapes(item: any): number[] | null {
   if (item?._type === 'image') return [shapeOf(item) ?? 3 / 2]
   if (item?._type === 'embed') return [16 / 9]

@@ -20,6 +20,7 @@ import type {Cell, Piece} from '../../../src/lib/layout/postFlow'
 import {resizeBox, resizeCorner} from '../../../src/lib/layout/edit'
 import type {Corner, Edge} from '../../../src/lib/layout/edit'
 import {serializeLayout} from '../../../src/lib/layout/spec'
+import {refShape, refSize} from '../../../src/lib/assetSize'
 import type {Layout} from '../../../src/lib/layout/types'
 import {GREY, INK, typeStyles} from '../../../src/lib/layout/render'
 import {LATTICES} from '../../../src/lib/layout/lattices'
@@ -156,8 +157,8 @@ function Words({items}: {items: any[]}) {
 
 function Picture({item, src, inline = false}: {item: any; src: string | null; inline?: boolean}) {
   const whole = pictureFit(item) === 'whole'
-  const dims = typeof item?.asset?._ref === 'string' ? /-(\d+)x(\d+)-[a-z0-9]+$/.exec(item.asset._ref) : null
-  const wrap: CSSProperties = {position: 'relative', ...(inline ? {aspectRatio: dims ? `${dims[1]} / ${dims[2]}` : '4 / 3'} : {height: '100%'}), background: src ? undefined : GREY, border: whole ? `1px solid ${GREY}` : undefined, boxSizing: 'border-box'}
+  const dims = refSize(item?.asset?._ref)
+  const wrap: CSSProperties = {position: 'relative', ...(inline ? {aspectRatio: dims ? `${dims.width} / ${dims.height}` : '4 / 3'} : {height: '100%'}), background: src ? undefined : GREY, border: whole ? `1px solid ${GREY}` : undefined, boxSizing: 'border-box'}
   const fill: CSSProperties = {position: 'absolute', inset: whole ? 'calc(16px * var(--s))' : 0, width: '100%', height: '100%', objectFit: whole ? 'contain' : 'cover', display: 'block'}
   if (whole) { fill.width = 'calc(100% - 2 * 16px * var(--s))'; fill.height = 'calc(100% - 2 * 16px * var(--s))' }
   return <div style={wrap}>{src && <img src={src} alt="" style={fill} />}</div>
@@ -165,7 +166,7 @@ function Picture({item, src, inline = false}: {item: any; src: string | null; in
 
 /* A sketches box's pictures at their own shapes, as the page draws them (setSpots), or the plain grid. */
 function SetTiles({piece, set, src}: {piece: Piece; set: NonNullable<Cell['set']>; src: (i: any) => string | null}) {
-  const ratio = (i: any) => { const d = typeof i?.asset?._ref === 'string' ? /-(\d+)x(\d+)-[a-z0-9]+$/.exec(i.asset._ref) : null; return d ? Number(d[1]) / Number(d[2]) : 1 }
+  const ratio = (i: any) => refShape(i?.asset?._ref) ?? 1
   const spots = setSpots(set.mode, piece.items.map(ratio), set.w, set.h)
   const tile = (i: any, k: number, pos: CSSProperties) => (
     <div key={k} data-tile style={{background: GREY, boxSizing: 'border-box', ...pos}}>

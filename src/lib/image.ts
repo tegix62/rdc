@@ -1,4 +1,5 @@
 import { createImageUrlBuilder } from '@sanity/image-url';
+import { imageDimensions } from './assetSize';
 import { sanityClient } from './sanity';
 
 const builder = createImageUrlBuilder(sanityClient);
@@ -266,16 +267,7 @@ export function hotspotPosition(source: any): string | undefined {
   return `${(hotspot.x * 100).toFixed(2)}% ${(hotspot.y * 100).toFixed(2)}%`;
 }
 
-export function imageDimensions(source: any): {width: number; height: number} | null {
-  const ref: string | undefined = source?.asset?._ref ?? source?._ref;
-  if (typeof ref !== 'string') return null;
-  const match = ref.match(/-(\d+)x(\d+)-[a-z0-9]+$/i);
-  if (!match) return null;
-  const width = Number(match[1]);
-  const height = Number(match[2]);
-  if (!width || !height) return null;
-  return {width, height};
-}
+export {imageDimensions};
 
 /*
   The width to actually ask the CDN for, never larger than the file itself.

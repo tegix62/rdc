@@ -303,22 +303,18 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
   `-- pages`, `-- layout`, `-- live`, or part of a name. Blank pictures on every run. `build-check.yml` now runs all the
   quick and build tests through it, so a new one cannot be left out. Run once on 28 Dec: all 112 quick, 43 browser and 7
   build tests pass.
-- [ ] T8 Five of the 21 live tests fail against the deployed preview site (28 Dec, tested; that site is not this
-  branch's code, so not fixed blind): `test-loupe` (its piece `magnesium-mildness` is gone, 404), `test-merch-view`
-  (3 layout checks), `test-page-deck` (gone with swiping, below), `test-trials` (live site shows an experiment),
-  `test-world-page` (2 first-screen checks on the homepage). Each needs a look: stale test or real fault.
-  29 Dec: `test-gather-reopen` "could not be opened" was the test, not the site (both open by hand, Chris). It closed a
-  piece by clicking the picture's middle, where an open video piece has its play button. It now clicks near the corner and
-  fails if the piece stays open; passes on two local builds, one that failed before. It runs on GitHub when those files
-  change, so `test-gather.mjs` and `test-gather-reopen.mjs` keep their own `check()`.
-  The page-deck part is resolved by removal (29 Dec, Chris: "Swiping was an old idea. I don't need any more of it"):
-  swiping and the arrow keys between pages, `PageDeck.astro`, its test and workflow.
-  29 Dec, later: the merch-view and shared-gather results also move with the order a build happens to deal the tiles in
-  (same code, one build passes a row check and the next does not). Compare two builds only with the same page.
-- [ ] T9 18 browser tests are in no workflow (read): `test-pages-typing` and 17 `test-rooms-*`. They pass; `npm test`
-  runs them. Adding them to `test-rooms-deck.yml` makes every run longer.
-- [ ] T3 Browser tests run one after another and pause for fixed times (read; time saved unmeasured). Split
-  `test-rooms-deck.yml` by browser first.
+- [ ] T8 Live tests that failed against the preview site. Looked at again 29 Dec, run against a build of this code:
+  - Fixed: `test-gather-reopen` "could not be opened" was the test (it clicked a video piece's play button);
+    `test-trials` had a check from before the museum labels shipped; `test-page-deck` went with swiping.
+  - `test-world-page` passes on a local build: its two preview failures belong to that site's state.
+  - `test-merch-view` fails 6 layout checks (merch against wordmarks, rows beside a shirt, wordmarks together), and
+    how many moves with the order a build happens to deal the tiles in; so does one row check in `test-shared-gather`.
+    Compare two builds only with the same page. **needs Chris:** are these still the rules you want for Merch?
+  - `test-loupe` opens `/collage/study/<piece>`, pages the site no longer has. It needs rewriting against `/collage`.
+- [x] T9 18 browser tests are in no workflow. **Not worth it:** they pass, `npm test` runs them before every merge, and
+  adding them makes every GitHub run longer.
+- [x] T3 Browser tests run one after another and pause for fixed times. **Not worth it for now:** running them side by
+  side risks the safety net turning flaky, and it saves only waiting.
 - [x] T4 The Rooms demo start-up is one (`scripts/lib/rooms-demo.mjs`) and so is `check()` (`scripts/lib/check.mjs`).
   Left: a few tests with their own shape of check (they compare two values, or end differently), and the start-ups
   that wait for a closed room.

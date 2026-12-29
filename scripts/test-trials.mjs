@@ -258,10 +258,10 @@ for (const [label, opts] of [
   const res = await page.goto('https://rumeaudesign.co/portfolio', {waitUntil: 'domcontentloaded', timeout: 60_000}).catch(() => null)
   if (res) {
     const has = await page.evaluate(() => ({
-      labels: document.querySelectorAll('.pf-item__label').length,
-      trial: !!document.querySelector('#pf-grid.has-labels, #pf-grid.is-wall, #pf-grid.is-paste'),
+      // The museum labels shipped (MUSEUM_LABELS, portfolio.astro); the wall and the paste-up were rolled back.
+      trial: !!document.querySelector('#pf-grid.is-wall, #pf-grid.is-paste'),
     }))
-    check('production has none of the experiments', has.labels === 0 && !has.trial, JSON.stringify(has))
+    check('production has none of the rolled-back experiments', !has.trial, JSON.stringify(has))
   }
   await page.close()
 }

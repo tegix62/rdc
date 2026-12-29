@@ -44,6 +44,7 @@ import {moveRelative, visibleBlockIds} from './phoneEdit'
 import {phoneOrder} from '../../../src/lib/rooms/deck/phone'
 import {ArrangeSheet} from './ArrangeSheet'
 import {COPY} from './ui/copy'
+import {keptOver, toRow, unsaved, waiting, type Fields} from './keptChanges'
 import {RButton} from '../button'
 import {COLOR, FONT} from '../look'
 import {Preview, type HandEdit} from './Preview'
@@ -75,35 +76,6 @@ type NoteRow = {id: number; kind: string; body: string; phase_id: number | null;
 type Full = {room: Record<string, any>; people?: {id: number; name: string; revoked: number}[]; phases: {id: number; name: string; status: string}[]; items: Item[]; notes: NoteRow[]; board?: {number: number; title: string | null; retired?: number}[]}
 type UpdateRow = Record<string, any> & {id: number; number: number; phase_id: number; status: 'draft' | 'published'}
 type Setup = {id: string; name: string; blocks: BlockSpec[]; hand?: Layout['hand']}
-
-/** What Chris can change in an update. */
-type Fields = {blocks: BlockSpec[]; words: string; next: string; dateLabel: string; layout: Layout | null; setSource: 'items' | 'board'; /** this update's look where it differs from the room's: grid, inside a set */ settings: Partial<DeckSettings>}
-
-/** Changes to a published update, kept while Chris looks at another page of the tool. */
-const KEY = (id: number) => `rooms.waiting.${id}`
-const waiting = {
-  get: (id: number): Partial<Fields> | undefined => {
-    try { const v = localStorage.getItem(KEY(id)); return v ? JSON.parse(v) : undefined } catch { return undefined }
-  },
-  has: (id: number) => waiting.get(id) !== undefined,
-  set: (id: number, v: Partial<Fields>) => { try { localStorage.setItem(KEY(id), JSON.stringify(v)) } catch { /* no storage: held for this visit only */ } },
-  delete: (id: number) => { try { localStorage.removeItem(KEY(id)) } catch { /* nothing held */ } },
-}
-
-/** What was changed in a draft and is not saved yet, for this visit. A save that failed leaves it here, and the next one takes it along. */
-const unsaved = new Map<number, Partial<Fields>>()
-
-const toRow = (p: Partial<Fields>): Record<string, unknown> => {
-  const o: Record<string, unknown> = {}
-  if (p.blocks) o.blocks_json = JSON.stringify(p.blocks)
-  if ('words' in p) o.words = p.words
-  if ('next' in p) o.next = p.next
-  if ('dateLabel' in p) o.date_label = p.dateLabel
-  if ('layout' in p) o.layout_json = p.layout ? JSON.stringify(p.layout) : '{}'
-  if ('setSource' in p) o.set_source = p.setSource
-  if ('settings' in p) o.settings_json = JSON.stringify(p.settings ?? {})
-  return o
-}
 
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0]
 
@@ -190,7 +162,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
     try {
       base.layout = u.layout_json && u.layout_json !== '{}' ? JSON.parse(u.layout_json) : null
     } catch { /* an unreadable layout deals afresh */ }
-    return {...base, ...(waiting.get(u.id) ?? {}), ...(unsaved.get(u.id) ?? {})}
+    return {...base, ...keptOver(u)}
   }
 
   const loadView = useCallback(async () => setView(await api<View>(`${roomUrl}/preview?update=${updateId}`)), [api, roomUrl, updateId])
@@ -201,11 +173,11 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
     const mine = saving.current.then(async () => {
       const left = unsaved.get(updateId)
       if (!left) return
+      unsaved.sending(updateId, left)
       const row = await api<UpdateRow>(`/updates/${updateId}`, {method: 'PATCH', json: toRow(left)})
       setUpd((was) => (was ? {...row, board_json: was.board_json} : row)) // words never change the board; an older answer must not undo a pick
-      const rest = Object.entries(unsaved.get(updateId) ?? {}).filter(([k, v]) => v !== left[k as keyof Fields])
-      if (rest.length) unsaved.set(updateId, Object.fromEntries(rest))
-      else unsaved.delete(updateId)
+      board.current.row = row
+      unsaved.saved(updateId, left, row)
     })
     saving.current = mine.catch(() => {})
     return mine
@@ -262,11 +234,11 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
     dRef.current = next
     setD(next)
     if (upd.status === 'published') {
-      waiting.set(upd.id, {...(waiting.get(upd.id) ?? {}), ...patch})
+      waiting.add(upd.id, patch, board.current.row ?? upd)
       setDirty(true)
       return
     }
-    unsaved.set(upd.id, {...unsaved.get(upd.id), ...patch})
+    unsaved.add(upd.id, patch, board.current.row ?? upd)
     setBusy('Saving')
     try {
       await save()
@@ -468,7 +440,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
         )
       case 'questions':
         return (
-          <ForYou questions={questions} sent={published}
+          <ForYou updateId={upd.id} questions={questions} sent={published}
             onAdd={(body) => direct(() => api(`${roomUrl}/notes`, {method: 'POST', json: {kind: 'decision', source: 'call', body, phaseId: upd.phase_id, updateId: upd.id, isQuestion: true}}))}
             onAnswer={async (id, answer) => { try { await api(`/notes/${id}/answer`, {method: 'POST', json: {answer}}); await reload() } catch (e) { onFail(e) } }}
             onRemove={async (id) => { if (await sure('Remove this question?', 'Remove')) await direct(() => api(`/notes/${id}`, {method: 'DELETE'})) }} />
@@ -534,7 +506,9 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
       const waitingOriginals = nowItems.filter((i) => !i.deleted && i.update_id === upd.id && i.kind === 'sketch' && i.originalSaved === false).length
       if (waitingOriginals && !(await sure(waitingOriginals === 1 ? COPY.upload.sendWaitingOne : COPY.upload.sendWaiting.replace('{n}', String(waitingOriginals)), COPY.upload.sendAnyway))) return
       if (published) {
-        const w = waiting.get(upd.id) ?? {}
+        // what was saved elsewhere since these were made is newer: they do not go over it
+        const now = (await api<UpdateRow[]>(`${roomUrl}/updates`)).find((u) => u.id === upd.id)
+        const w = (now ? waiting.over(upd.id, now) : waiting.get(upd.id)) ?? {}
         if (Object.keys(w).length) await api(`/updates/${upd.id}`, {method: 'PATCH', json: toRow(w)})
         waiting.delete(upd.id)
         asSent.current = steps.current.undo.length

@@ -107,8 +107,9 @@ First:
   Fixed: the upload runs in `uploadJob.ts`, one per place; the panel only shows it (`test-rooms-upload-leave.mjs`).
 - [x] R2 Mood board picks vanish on a slow connection (tested). Fixed: picks show at once, each change is made to the
   picks as they are by then, and saves go one after another (`test-rooms-board-picks.mjs`).
-- [ ] R3 Typed words lost: turning the phone while typing, "What they said" (tested); a failed draft save then a
-  reload (read). `Composer.tsx`, `BlockWording.tsx`, `Drawer.tsx`. Small to medium.
+- [x] R3 Typed words lost: turning the phone while typing, "What they said" (tested); a failed draft save then a
+  reload (read). Fixed: a box taken away hands its words over; new things being typed and unsaved changes are kept on
+  the device (`keptChanges.ts`), and never go over newer saved ones (`test-rooms-typed-kept.mjs`).
 - [x] R4 (27e6a8d) "Paid" carries over when the shared pay link changes (checked). `store.ts` `getPaid`, `setPaid`. Small.
 - [x] R5 (ecf439f) An unreadable save request can clear a contract link and signed date (checked). `adminRoutes.ts` `body`.
   The same pattern in mark signed, mark paid, settings, mood board anchors, moving a note off a draft (read). Small.

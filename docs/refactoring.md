@@ -221,7 +221,9 @@ shared tool parts, most of `studio/lib`. Schema types were only partly read; the
 - [ ] S2 Site tool: "add one and type in it" written three times; case studies sorted by title twice. About 12 lines.
 - [ ] S3 A picture's size is read from its asset name in about ten places. About 8 lines; reaches site code (read).
 - [ ] S4 `newKey` written twice; `listCss` has one caller (checked).
-- [ ] S5 Bug: typing over a result's number in the Site tool can double the words after it (read). `site/Results.tsx`.
+- [x] S5 Bug: changing a result's number in place in the Site tool doubled the words after it ("30% Increase+
+  Increase", tested). The number box now holds only the number (`test-site-tool.mjs`). Worth a look: any result on the
+  site that already reads doubled.
 - [ ] S6 Bug: in the Rooms preview, three clicks may swallow a paragraph break (suspected). `TypeWords.tsx`.
 - [ ] S7 Security, not refactoring: the video upload password is built into the public Studio's code, so anyone who
   reads it could upload to the video store (read; the built code was not inspected). **needs Chris.**

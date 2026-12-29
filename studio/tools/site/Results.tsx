@@ -36,7 +36,7 @@ export function Results({ctl}: {ctl: Ctl}) {
             setItem(ctl, 'proofStats', [], r._key, {[field]: field === 'stat' ? [v, ...more].join(' ').trim() : gap + v})
           }
           const words = (field: string, label: string, shown?: string, extra?: object) => (
-            <Words label={label} value={r[field]} shown={shown} blocked={drag.ended} onSave={(v) => set(field, v)}
+            <Words label={label} value={field === 'stat' ? num : r[field]} shown={shown} blocked={drag.ended} onSave={(v) => set(field, v)}
               onTyping={(on) => { if (on) ctl.pick({list: 'proofStats', key: r._key}); else if (fresh === r._key) setFresh('') }} {...extra} />
           )
           const href = String(r.href ?? '')
@@ -47,7 +47,7 @@ export function Results({ctl}: {ctl: Ctl}) {
                   <div className="wd-frame" style={{height: 232}}>
                     <div className="wd-result" style={{height: '100%'}}>
                       <span className="wd-result__top">
-                        <span className="wd-result__stat">{words('stat', 'Number', num || undefined, {typing: fresh === r._key})}</span>
+                        <span className="wd-result__stat">{words('stat', 'Number', undefined, {typing: fresh === r._key})}</span>
                         <span className="wd-result__rest">{lower && <>{lower} </>}{words('rest', 'Sentence', undefined, {style: {display: 'inline'}})}</span>
                       </span>
                       <span className="wd-result__foot"><span className="wd-result__who">{words('name', 'Who said it')}, {words('org', 'Their company')}</span></span>

@@ -221,6 +221,10 @@ for (const [width, height, phone] of [[1440, 900, false], [390, 844, true]]) {
   await t.press(t.words('Sentence')); await t.type('in sales.')
   s = await t.s()
   check(at('the number and the sentence: the stat keeps its other words, the sentence its space'), s.proofStats[0].stat === '30% Increase' && s.proofStats[0].rest === ' in sales.', JSON.stringify(s.proofStats[0]))
+  /* changed where the cursor stands, not typed over: the other words are not said twice */
+  await t.press(t.words('Number')); await page.keyboard.press('End'); await page.keyboard.type('+'); await page.keyboard.press('Enter'); await t.wait()
+  s = await t.s()
+  check(at('the number changed in place keeps the other words once'), s.proofStats[0].stat === '30%+ Increase', s.proofStats[0].stat)
   await t.entry('proofStats', 'r1').locator('select').selectOption('/work/bar'); await t.wait()
   check(at('its case study is chosen from a list'), (await t.s()).proofStats[0].href === '/work/bar')
   await t.press(page.locator('[data-add="proofStats"]')); await t.type('5x')

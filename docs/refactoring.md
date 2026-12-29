@@ -136,7 +136,7 @@ Not in that run:
 - [x] `rows.ts`, `words.ts`, `TypeWords.tsx`, `DrawnWords.tsx` reviewed (29 Dec); see below (S4, S6).
 - Missing features before the old form can go: adding Stat callout, Achievements, Icon tray and Video hero; the
   case study closing image.
-- Chris to decide: h2 and h3 look the same on the site. Also the case study summary and credits now take headings,
+- h2 and h3 look the same on the site (Chris, 29 Dec: leave it). Also the case study summary and credits now take headings,
   lists and quotes (they were limited to bold, italic, link).
 
 ## Rooms (waiting)
@@ -166,6 +166,7 @@ Later:
 
 - [ ] R9 A phone and a computer can overwrite each other's draft (server side tested). `store.ts`. Medium.
 - [ ] R10 Every change of a client's Yes/No sends an email, with no limit (tested). `clientRoutes.ts`.
+  **Chris, 29 Dec: one email per question per 10 minutes**; the room keeps showing the latest answer.
 - [x] R11 The client's room and the preview are assembled by two near-copies (read). Now one reading and one cut to
   the given updates (`readRoom`, `roomWith` in `clientRoutes.ts`); the differences about drafts, picks and contract
   links are on purpose and pinned in `test-rooms-view.mjs`.
@@ -186,7 +187,7 @@ Later:
     (`test-rooms-phone-room.mjs`).
   - [x] Phone "Arrange this page": checked with real touch events (Chromium, not a real phone), the big blue grips do
     resize and move the box, so they stay (`test-rooms-phone-layout.mjs`). They do cover much of the small page; Chris
-    to say if the buttons alone are wanted.
+    to say if the buttons alone are wanted. Chris, 29 Dec: keep the grips.
   - Left, because a person would see it: the page thumbnails' and boxes' drags in the preview; hand arranging on a phone
     against on a computer.
 - [x] R13 `Composer.tsx` does everything; split after R1 to R3 (read). Now `Composer.tsx` holds what is on the screen,
@@ -207,9 +208,11 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
   wiring removed. About 890 lines (checked).
 - [ ] F2 `lands()` in `world.ts`: tuning knobs no caller passes, and code off whenever `simple` is on. About 130
   lines; `?v=rules` still reaches it (read). **needs Chris:** drop the `?v=rules` comparison address?
+  **Chris, 29 Dec: remove.**
 - [x] F3 `world.ts` `heights2` and `caves` layouts removed. World output and the built page's layouts identical.
 - [ ] F4 `?mode=heights` and `?mode=biomes`, reachable only by typing the address. About 180 lines (read).
   **needs Chris:** still wanted?
+  **Chris, 29 Dec: remove.**
 - [ ] F5 The opened-set-with-card path never runs from the page. About 35 lines; tests exercise it (read).
 - [x] F6 `sticky` in `searchWorld`, the unheard `pf-pane` event and stale comments removed; world output and built
   layouts identical. `tune.varyWidth` stays: the finding was wrong, the page's phone layout passes it and it changes
@@ -220,12 +223,18 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
   `portfolio/constants.ts`). Computed styles and boxes on /portfolio and / identical at 390 and 1440, world output
   identical (29 Dec). Left: the play button and its place-keeping in the two players (they differ), and the gathered
   set's own reorder, which also places a card.
-- [ ] F8 **needs Chris** (visitors would see the fix): Bug: arrow keys are taken on every portfolio view, so they cannot scroll All or Projects, and Alt+Left is
+  No question left: the gather check it tripped is fixed (T8), so do it.
+- [ ] F8 Bug: arrow keys are taken on every portfolio view, so they cannot scroll All or Projects, and Alt+Left is
   swallowed (checked). `portfolio/keys.ts`.
-- [ ] F9 **needs Chris** (visitors would see the fix): Bug: Enter on a picked piece can open a collaborator's site, not the project (checked). `keys.ts`.
-- [ ] F10 **needs Chris** (visitors would see the fix): Bug: clicking a piece with no project while a project is open leaves pieces and order behind (read).
-- [ ] F11 **needs Chris** (visitors would see the fix): Bug: Shuffle while a piece is open is undone on closing (read).
-- [ ] F12 **needs Chris** (visitors would see the fix): The smaller/larger button may do nothing while a piece is open on a wide grid (suspected).
+  Confirmed on the live site, 29 Dec. **Chris: fix** (take arrows only where the tiles are showing).
+- [ ] F9 Bug: Enter on a picked piece can open a collaborator's site, not the project (checked). `keys.ts`.
+  Confirmed (13 tiles). **Chris: fix** (Enter does what a click on the tile does).
+- [x] F10 (not reproduced) Bug: clicking a piece with no project while a project is open leaves pieces and order behind (read).
+  Tried on the live site, 29 Dec: closing put all 147 tiles back exactly. Not reproduced.
+- [ ] F11 Bug: Shuffle while a piece is open is undone on closing (read).
+  Confirmed. **Chris: Shuffle closes the open piece, then shuffles.**
+- [ ] F12 The smaller/larger button may do nothing while a piece is open on a wide grid (suspected).
+  Confirmed: + works, − does nothing while a piece is open. **Chris: make − work, piece stays open.**
 
 ## Studio outside Pages and Rooms, and the last Pages files
 
@@ -278,9 +287,12 @@ unused, are live (`portfolio/up-close.astro` builds them): keep their rules.
   menu, phone, picks-client, send, type-on-page, typed-kept.
 - [ ] C7 Seven hand-run live-test workflows that are copies; make one with a choice. About 240 lines (read).
   **needs Chris:** workflows.
+  **Chris, 29 Dec: make one.**
 - [ ] C8 The one-time privacy policy loader, its test and workflow, about 620 lines. **needs Chris:** will you load
   that file into the site again?
+  **Chris, 29 Dec: remove.** The live page is newer than the file (1 Dec against 18 Aug).
 - [ ] C9 `stress-rooms-sets.mjs`, `tune-home.mjs`: run by hand only, about 90 lines. **needs Chris:** still used?
+  **Chris, 29 Dec: remove both.**
 
 ## Not reviewed
 
@@ -323,6 +335,7 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
 - [ ] T10 Three case studies (`dumpstat`, `adelante-barbell-club`, `hug-a-mug`) have the new Credits filled and still
   hold the old `credits` / `principalType` fields (checked). The site shows only the new one. Once no document holds
   the old fields, the old-credits drawing in `credits.ts` and `work/[slug].astro` can go.
+  Chris, 29 Dec: leave for now.
 - [ ] T12 On a fresh checkout nine Rooms tests fail until the demo page is built: `test.mjs` builds it only for
   `test-rooms-demo.mjs` (tested 29 Dec). Small.
 - [ ] T11 `test-rooms-deck.yml` fails now and then on GitHub. `test-rooms-hand.mjs` part fixed 29 Dec: a test race, not a

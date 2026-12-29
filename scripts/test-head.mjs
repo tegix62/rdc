@@ -29,18 +29,12 @@
 import {readdir, readFile} from 'node:fs/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const dir = path.resolve(root, process.argv[2] ?? 'dist')
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, failures} = checker()
 
 // --- collect the built pages -------------------------------------------------
 const pages = []
@@ -593,5 +587,5 @@ if (sitemap) {
   }
 }
 
-console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
-process.exit(failures ? 1 : 0)
+console.log(failures() ? `\n${failures()} check(s) FAILED` : '\nAll checks passed.')
+process.exit(failures() ? 1 : 0)

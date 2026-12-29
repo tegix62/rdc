@@ -12,14 +12,11 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const eq = (name, got, want) => {
-  const ok = got === want
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${ok ? ` - ${JSON.stringify(got)}` : ` - got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`}`)
-}
+const {check, failures} = checker()
+const eq = (name, got, want) => check(name, got === want, got === want ? JSON.stringify(got) : `got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`)
 
 const outdir = path.join(root, 'node_modules', '.cache', 'merch-test')
 await mkdir(outdir, {recursive: true})
@@ -40,8 +37,8 @@ eq('a preview-marked override still reads', merchPlacement({tileOpaque: true, me
 eq('a nonsense override falls back to the picture', merchPlacement({tileOpaque: false, merchPlacement: 'sideways'}), 'lead')
 
 console.log('')
-if (failures) {
-  console.log(`${failures} check(s) failed.`)
+if (failures()) {
+  console.log(`${failures()} check(s) failed.`)
   process.exit(1)
 }
 console.log('All merch placement checks pass.')

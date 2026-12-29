@@ -16,15 +16,12 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dir = path.resolve(root, process.argv[2] ?? 'dist');
 
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`);
-  if (!ok) failures += 1;
-};
+const {check, failures} = checker()
 
 let text;
 try {
@@ -75,5 +72,5 @@ check(
   'a stray long max-age on the catch-all would silently override the no-cache intent',
 );
 
-console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.');
-process.exit(failures ? 1 : 0);
+console.log(failures() ? `\n${failures()} check(s) FAILED` : '\nAll checks passed.');
+process.exit(failures() ? 1 : 0);

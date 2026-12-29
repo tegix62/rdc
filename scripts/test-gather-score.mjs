@@ -13,13 +13,10 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, failures} = checker()
 
 const outdir = path.join(root, 'node_modules', '.cache', 'gather-score')
 await mkdir(outdir, {recursive: true})
@@ -81,8 +78,8 @@ check('floor: a wordmark row under 0.55 columns is below the floor', tiny.m.belo
 check('total: a full side scores better than a half-empty one', full.total < half.total, `${full.total} vs ${half.total}`)
 
 console.log('')
-if (failures) {
-  console.log(`${failures} check(s) failed.`)
+if (failures()) {
+  console.log(`${failures()} check(s) failed.`)
   process.exit(1)
 }
 console.log('The scorecard measures as intended.')

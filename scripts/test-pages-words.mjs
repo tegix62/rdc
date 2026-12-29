@@ -1,9 +1,10 @@
 /* PAGES: words typed on the page, as data (src/lib/builder/words.ts). node scripts/test-pages-words.mjs */
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 const out = await build({entryPoints: ['src/lib/builder/words.ts'], bundle: true, format: 'esm', write: false})
 const W = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
-let bad = 0, n = 0
-const check = (name, ok, more = '') => { if (!ok) bad++; console.log(ok ? 'ok   ' : 'FAIL ', name, ok ? '' : more) }
+let n = 0
+const {check, done} = checker({detailOnOk: false})
 const sp = (text, marks = [], k = `s${n++}`) => ({_type: 'span', _key: k, text, marks})
 const p = (key, children, more = {}) => ({_type: 'block', _key: key, style: 'normal', markDefs: [], children, ...more})
 const body = [p('a', [sp('One '), sp('bold', ['strong']), sp(' and a '), sp('link', ['l1']), sp('.')], {markDefs: [{_key: 'l1', _type: 'link', href: 'https://example.com'}]}), p('b', [sp('Two & <two>')], {listItem: 'bullet', level: 1})]
@@ -57,4 +58,4 @@ eq('paste: line breaks and source spacing', '<div>one\n   two<br>three<br></div>
 eq('paste: inline only', 'just <i>this</i>', 'p:just this[em]')
 eq('paste: Word lists', '<p class="MsoListParagraph" style="mso-list:l0 level1 lfo1"><span style="mso-list:Ignore">·<span>   </span></span>A</p><p style="mso-list:l1 level1 lfo2"><span style="mso-list:Ignore">1.<span> </span></span>B</p>', 'bullet:A / number:B')
 eq('paste: nothing there', '<meta charset="utf-8"><p> </p>', '')
-console.log(bad ? `\n${bad} failed` : '\nall passed'); process.exit(bad ? 1 : 0)
+done()

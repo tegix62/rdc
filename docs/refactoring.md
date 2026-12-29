@@ -253,7 +253,10 @@ unused, are live (`portfolio/up-close.astro` builds them): keep their rules.
 - [x] C3 Unused "optional" video mode in `videoFields.ts` removed; the summary's and credits' rich text in
   `caseStudy.ts` written once (`richText`). The compiled schema is identical before and after.
 - [ ] C4 One "bundle a source file for a test" helper: some 60 copies. About 300 lines (read).
-- [ ] C5 39 tests still have their own `check()`; about 250 lines (read). T4 said only a few were left.
+- [x] C5 35 tests now use `scripts/lib/check.mjs`; same ok/FAIL counts and exit codes before and after, and each exits
+  non-zero with the helper forced to fail. Left, their `check()` compares two values and prints its own way:
+  `test-images.mjs`, `test-portfolio-filters.mjs`, `test-markdown-to-portable-text.mjs`, `test-optical-margins.mjs`,
+  `test-pixel-geofence.mjs`.
 - [x] C6 The Rooms browser start-up (`openDemo`, `openDraft`) is in `scripts/lib/rooms-demo.mjs`, used by 20 tests; same
   checks and results before and after. Left, they start differently: baseline, connection, demo, desktop-header, hand,
   menu, phone, picks-client, send, type-on-page, typed-kept.

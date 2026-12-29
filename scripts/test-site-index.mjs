@@ -28,17 +28,11 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, failures} = checker()
 const eq = (name, actual, expected) => {
   const a = JSON.stringify(actual)
   const b = JSON.stringify(expected)
@@ -158,5 +152,5 @@ eq('no posts, no category pages', categoriesInUse([]), [])
 eq('only the categories a post uses, in their own order, each once', categoriesInUse(['Typography', 'Brand Identity', 'Typography', null, '']), ['Brand Identity', 'Typography'])
 eq('a category that is not on the list has no page', categoriesInUse(['Gossip']), [])
 
-console.log(`\n${failures ? `${failures} FAILED` : 'all passed'}`)
-process.exit(failures ? 1 : 0)
+console.log(`\n${failures() ? `${failures()} FAILED` : 'all passed'}`)
+process.exit(failures() ? 1 : 0)

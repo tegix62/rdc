@@ -27,19 +27,13 @@
   Usage: node scripts/test-video-inview.mjs [base-url] [path,path,...]
 */
 import {chromium} from 'playwright'
+import {checker} from './lib/check.mjs'
 
 const BASE = (process.argv[2] ?? 'https://preview.rumeau-design-co.pages.dev').replace(/\/$/, '')
 const PATHS = (process.argv[3] ??
   '/video,/work/dumpstat,/work/two-point-oh,/work/adelante-barbell-club,/work/hug-a-mug').split(',')
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, failures} = checker()
 
 const browser = await chromium.launch()
 
@@ -189,5 +183,5 @@ if (!tested) {
   console.log('\nNo page in the list had an autoplay clip; nothing was tested.')
   process.exit(1)
 }
-console.log(failures === 0 ? `\nAutoplay follows the viewport on ${tested} page(s).` : `\n${failures} check(s) failed.`)
-process.exit(failures === 0 ? 0 : 1)
+console.log(failures() === 0 ? `\nAutoplay follows the viewport on ${tested} page(s).` : `\n${failures()} check(s) failed.`)
+process.exit(failures() === 0 ? 0 : 1)

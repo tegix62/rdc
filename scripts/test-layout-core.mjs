@@ -9,13 +9,10 @@ import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
 import {dealWall, reroll, postBody} from './lib/layout-fixtures.mjs'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, failures} = checker()
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 const outdir = path.join(root, 'node_modules', '.cache', 'layout-core')
@@ -877,5 +874,5 @@ check('every site style leads in whole units', Object.values(sty).every((t) => N
 
 check('the squares lattice is called Gerstner', L.LATTICES.mobile.name === 'Gerstner' && L.LATTICES.mobile.id === 'mobile')
 
-if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
+if (failures()) { console.log(`\n${failures()} failed`); process.exit(1) }
 console.log('\nall passed')

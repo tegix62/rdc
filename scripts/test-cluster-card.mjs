@@ -8,14 +8,10 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const eq = (name, got, want) => {
-  const ok = JSON.stringify(got) === JSON.stringify(want)
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${ok ? '' : ` - got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`}`)
-}
+const {eq, failures} = checker()
 
 const outdir = path.join(root, 'node_modules', '.cache', 'cluster-card-test')
 await mkdir(outdir, {recursive: true})
@@ -45,8 +41,8 @@ eq('a result written on several lines reads as one', clusterCard({title: 'X', re
 eq('no title, no block', clusterCard({}), null)
 
 console.log('')
-if (failures) {
-  console.log(`${failures} check(s) failed.`)
+if (failures()) {
+  console.log(`${failures()} check(s) failed.`)
   process.exit(1)
 }
 console.log('All cluster card checks pass.')

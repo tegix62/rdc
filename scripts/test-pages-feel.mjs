@@ -1,9 +1,9 @@
 /* PAGES: how a drag feels (studio/tools/pages/feel.ts). node scripts/test-pages-feel.mjs */
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 const out = await build({entryPoints: ['studio/tools/pages/feel.ts'], bundle: true, format: 'esm', write: false})
 const F = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
-let bad = 0
-const check = (name, ok, more = '') => { if (!ok) bad++; console.log(ok ? 'ok   ' : 'FAIL ', name, ok ? '' : more) }
+const {check, done} = checker({detailOnOk: false})
 /* columns 100 apart; right of 200 stands box b, below 200 box c */
 const aim = (x, y) => { const X = Math.round(x / 100) * 100, Y = Math.round(y / 24) * 24; return {x: X, y: Y, w: 80, pushed: [...(X >= 200 ? ['b'] : []), ...(Y >= 200 ? ['c'] : [])]} }
 const start = aim(0, 0)
@@ -22,4 +22,4 @@ check('on a page drawn at half size the pull is the same under the hand', F.step
 check('words lean by whole lines only', [-40, -13, -3, 0, 9, 11, 30].every((y) => F.onLine(y) % 24 === 0) && Math.abs(F.onLine(11)) === 0 && F.onLine(30) === 24)
 const m = F.ruled(17, 96)
 check('the box of words: its top is the line above their first, its bottom the line their last stand on', m.top === -7 && m.height === 96)
-console.log(bad ? `\n${bad} failed` : '\nall passed'); process.exit(bad ? 1 : 0)
+done()

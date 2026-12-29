@@ -17,17 +17,10 @@
   Usage: node scripts/test-gather-reopen.mjs [base-url]
 */
 import {chromium} from 'playwright'
+import {checker} from './lib/check.mjs'
 
 const BASE = (process.argv[2] ?? 'https://preview.rumeau-design-co.pages.dev').replace(/\/$/, '')
-let failures = 0
-const failed = []
-const check = (name, ok, detail = '') => {
-  if (!ok) {
-    failures++
-    failed.push(`${name}${detail ? ` - ${detail}` : ''}`)
-  }
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, failures, failed} = checker()
 
 const browser = await chromium.launch()
 
@@ -129,8 +122,8 @@ for (const shuffle of [false, true]) {
 
 await browser.close()
 console.log('')
-if (failures) {
-  console.log(`${failures} check(s) failed:`)
+if (failures()) {
+  console.log(`${failures()} check(s) failed:`)
   for (const f of failed) console.log(`FAIL  ${f}`)
   process.exit(1)
 }

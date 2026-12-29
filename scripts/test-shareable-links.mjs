@@ -10,15 +10,12 @@
   Usage: node scripts/test-shareable-links.mjs [base-url]
 */
 import {chromium} from 'playwright'
+import {checker} from './lib/check.mjs'
 
 const BASE = (process.argv[2] ?? 'https://preview.rumeau-design-co.pages.dev').replace(/\/$/, '')
 const MERCH = '.merch-apparel'
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, failures} = checker()
 
 const browser = await chromium.launch()
 
@@ -225,8 +222,8 @@ if (sharedNested) {
 
 await browser.close()
 console.log('')
-if (failures) {
-  console.log(`${failures} check(s) failed.`)
+if (failures()) {
+  console.log(`${failures()} check(s) failed.`)
   process.exit(1)
 }
 console.log('Shareable links behave as asked.')

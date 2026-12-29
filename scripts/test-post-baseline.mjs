@@ -19,13 +19,10 @@ import {fileURLToPath} from 'node:url'
 import {mkdir, readFile} from 'node:fs/promises'
 import {build} from 'esbuild'
 import * as pw from 'playwright'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, failures} = checker()
 const outdir = path.join(root, 'node_modules', '.cache', 'post-baseline')
 await mkdir(outdir, {recursive: true})
 await build({
@@ -211,5 +208,5 @@ await tab.setContent(page(800))
 check('under 55rem the post is stacked, as on a phone', (await tab.evaluate(() => getComputedStyle(document.querySelector('.layout-post__grid')).display)) === 'block')
 
 await browser.close()
-if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
+if (failures()) { console.log(`\n${failures()} failed`); process.exit(1) }
 console.log('\nall passed')

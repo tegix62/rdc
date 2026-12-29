@@ -16,13 +16,10 @@
   Usage: node scripts/test-shared-gather.mjs [base-url]
 */
 import {chromium} from 'playwright'
+import {checker} from './lib/check.mjs'
 
 const BASE = (process.argv[2] ?? 'https://preview.rumeau-design-co.pages.dev').replace(/\/$/, '')
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, failures} = checker()
 
 const browser = await chromium.launch()
 async function open(w, h) {
@@ -280,8 +277,8 @@ for (const [w, h] of [[1440, 900], [1920, 1080]]) {
 
 await browser.close()
 console.log('')
-if (failures) {
-  console.log(`${failures} check(s) failed.`)
+if (failures()) {
+  console.log(`${failures()} check(s) failed.`)
   process.exit(1)
 }
 console.log('The shared gather behaves as asked.')

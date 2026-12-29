@@ -11,13 +11,10 @@ import {fileURLToPath} from 'node:url'
 import {mkdir, readFile} from 'node:fs/promises'
 import {build} from 'esbuild'
 import {chromium} from 'playwright'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, failures} = checker()
 const outdir = path.join(root, 'node_modules', '.cache', 'post-layout-view')
 await mkdir(outdir, {recursive: true})
 
@@ -211,5 +208,5 @@ const cellSel = (c) => `[data-cell][data-index="${c.index}"]`
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 
 await browser.close()
-if (failures) { console.log(`${failures} failed`); process.exit(1) }
+if (failures()) { console.log(`${failures()} failed`); process.exit(1) }
 console.log('all passed')

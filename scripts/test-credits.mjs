@@ -18,17 +18,11 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, failures} = checker()
 const eq = (name, actual, expected) => {
   const a = JSON.stringify(actual)
   const e = JSON.stringify(expected)
@@ -163,8 +157,8 @@ eq('names and roles come out without markers', parseCreditLines(marked), [
 eq('a field of only marked blank lines is empty', hasCreditsText({creditsText: [markedGap, markedGap]}), false)
 
 console.log('')
-if (failures) {
-  console.log(`${failures} check(s) failed.`)
+if (failures()) {
+  console.log(`${failures()} check(s) failed.`)
   process.exit(1)
 }
 console.log('All credits checks pass.')

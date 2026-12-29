@@ -1,7 +1,7 @@
 /* src/styles/fonts.css: every file it names exists, its ranges are the package's, and the letters the site uses are in it. */
 import {existsSync, readFileSync} from 'node:fs'
-let failed = 0
-const check = (name, ok, more = '') => { console.log(`${ok ? 'ok   ' : 'FAIL '} ${name}${ok || !more ? '' : ` - ${more}`}`); if (!ok) failed++ }
+import {checker} from './lib/check.mjs'
+const {check, done} = checker({detailOnOk: false})
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 const rules = (css) => [...css.matchAll(/files\/gothic-a1-([\w-]+)-(\d+)-normal\.woff2[\s\S]*?unicode-range:\s*([^;]+);/g)].map(([, set, weight, range]) => ({set, weight, range: range.replace(/\s/g, '')}))
 const has = (range, c) => range.replaceAll('U+', '').split(',').some((x) => { const [a, b = a] = x.split('-'); return parseInt(a, 16) <= c && c <= parseInt(b, 16) })
@@ -15,5 +15,4 @@ for (const w of ['400', '500', '700']) {
   check(`${w}: the letters and signs the site uses are in it`, !missing.length, missing.join(' '))
 }
 check('the layout does not load the package\'s own stylesheet', !/gothic-a1\/\d+\.css/.test(read('src/layouts/Layout.astro')))
-console.log(failed ? `\n${failed} failed` : '\nall passed')
-process.exit(failed ? 1 : 0)
+done()

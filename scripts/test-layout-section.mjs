@@ -9,10 +9,10 @@ import {fileURLToPath} from 'node:url'
 import {loadSchemaTypes} from './lib/load-schema.mjs'
 import {build} from 'esbuild'
 import {mkdir} from 'node:fs/promises'
+import {checker} from './lib/check.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-let failures = 0
-const check = (name, ok) => { if (!ok) failures += 1; console.log(`${ok ? 'ok   ' : 'FAIL '} ${name}`) }
+const {check, failures} = checker()
 
 const outdir = path.join(root, '.superpowers', 'tmp-layout-section')
 await mkdir(outdir, {recursive: true})
@@ -36,4 +36,4 @@ check('the add menu has a picture for it', (() => { try { return readFileSync(pa
 const spec = JSON.stringify({v: 1, latticeId: 'six', seed: 1, loose: 0, amount: 'some', inventory: {head: 0, text: 1, image: 0, video: 0, sketches: 0}, boxes: [{kind: 'text', x: 0, y: 10, w: 20, h: 20, layer: 0, cols: 1}], headerUnits: 8, heightUnits: 60, unplaced: {}})
 check('sectionLayout reads a followed layout', sectionLayout({layout: {spec}}) !== null)
 check('and returns null for none, or a broken spec', sectionLayout({}) === null && sectionLayout({layout: {spec: '{'}}) === null)
-process.exit(failures ? 1 : 0)
+process.exit(failures() ? 1 : 0)

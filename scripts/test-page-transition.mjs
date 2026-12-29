@@ -13,13 +13,10 @@
   Usage: node scripts/test-page-transition.mjs [base-url]
 */
 import {chromium, devices} from 'playwright'
+import {checker} from './lib/check.mjs'
 
 const BASE = (process.argv[2] ?? 'https://preview.rumeau-design-co.pages.dev').replace(/\/$/, '')
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, failures} = checker()
 
 const browser = await chromium.launch()
 for (const [label, options] of [
@@ -53,8 +50,8 @@ for (const [label, options] of [
 }
 await browser.close()
 console.log('')
-if (failures) {
-  console.log(`${failures} check(s) failed.`)
+if (failures()) {
+  console.log(`${failures()} check(s) failed.`)
   process.exit(1)
 }
 console.log('No page transition on desktop.')

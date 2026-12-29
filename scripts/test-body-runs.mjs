@@ -8,14 +8,10 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const eq = (name, got, want) => {
-  const ok = JSON.stringify(got) === JSON.stringify(want)
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${ok ? '' : ` - got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`}`)
-}
+const {eq, failures} = checker()
 
 const outdir = path.join(root, 'node_modules', '.cache', 'body-runs-test')
 await mkdir(outdir, {recursive: true})
@@ -59,5 +55,5 @@ eq('a layout\'s Next box line is dropped in one column',
   shape([p('a'), {_type: 'boxBreak', _key: 'x'}, p('b')]),
   ['prose:a,b'])
 
-console.log(failures ? `\n${failures} check(s) failed.` : '\nAll body run checks pass.')
-process.exit(failures ? 1 : 0)
+console.log(failures() ? `\n${failures()} check(s) failed.` : '\nAll body run checks pass.')
+process.exit(failures() ? 1 : 0)

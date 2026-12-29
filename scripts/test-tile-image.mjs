@@ -30,17 +30,11 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, failures} = checker()
 
 const outdir = path.join(root, 'node_modules', '.cache', 'tile-image')
 await mkdir(outdir, {recursive: true})
@@ -187,5 +181,5 @@ check(
     tiles.treatmentOf({tileTreatment: 'nonsense', assetType: 'Apparel'}) === 'bleed',
 )
 
-console.log(failures === 0 ? '\nAll tile image checks passed.' : `\n${failures} check(s) failed.`)
-process.exit(failures === 0 ? 0 : 1)
+console.log(failures() === 0 ? '\nAll tile image checks passed.' : `\n${failures()} check(s) failed.`)
+process.exit(failures() === 0 ? 0 : 1)

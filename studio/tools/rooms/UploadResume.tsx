@@ -5,6 +5,7 @@
 import {useEffect, useState} from 'react'
 import type {Env} from './Composer'
 import {safeStore, type QueueRecord, type QueueStore} from './deviceQueue'
+import {inHand} from './uploadJob'
 import {RButton} from '../button'
 import {COPY} from './ui/copy'
 import {COLOR, FONT} from '../look'
@@ -20,7 +21,7 @@ export function UploadResume({env, roomId, updateId, onResume}: {env: Env; roomI
     void (async () => {
       try {
         const {store} = await safeStore()
-        const mine = (await store.all()).filter((r) => r.roomId === roomId && (r.updateId == null || updateId == null || r.updateId === updateId))
+        const mine = (await store.all()).filter((r) => r.roomId === roomId && (r.updateId == null || updateId == null || r.updateId === updateId) && !inHand(r.id))
         if (!mine.length || !live) return
         const room = await env.api<{items: {uploadKey: string | null; originalSaved: boolean; deleted?: number}[]}>(`/rooms/${roomId}`)
         // the newest batch that still has something to save (an older one is not hidden behind a finished one)
@@ -35,7 +36,7 @@ export function UploadResume({env, roomId, updateId, onResume}: {env: Env; roomI
     })()
     return () => { live = false }
   }, [env, roomId, updateId])
-  if (!rec || hidden) return null
+  if (!rec || hidden || inHand(rec.r.id)) return null
   return (
     <div data-upload-return style={{background: COLOR.gray, color: COLOR.ink, padding: 12, display: 'flex', flexDirection: 'column', gap: 8, fontFamily: FONT.body}}>
       <b style={{fontFamily: FONT.head, fontSize: 16}}>{U.returnHead}</b>

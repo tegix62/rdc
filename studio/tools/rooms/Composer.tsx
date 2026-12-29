@@ -35,6 +35,7 @@ import {PhonePageBar} from './PhonePageBar'
 import {NEW_NOTE, addElement, addPageAfter, withoutBlock, type Added, type Rect} from '../../../src/lib/rooms/deck/elements'
 import {ElementChooser, type ElementKind} from './ElementChooser'
 import {UploadPanel} from './UploadPanel'
+import {ownUploads, startJob, useJobAt, type Added as Uploaded, type ImageMeta, type Job} from './uploadJob'
 import {FORMATS} from '../../../src/lib/rooms/deck/grid'
 import {PhoneLooks, type LookKind} from './PhoneLooks'
 import {LayoutBar} from './LayoutBar'
@@ -112,7 +113,8 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   const begin = useRef<{at: `note:${string}:heading` | null}>({at: null}) // the text just added, to type in
   const [addNote, setAddNote] = useState('') // why the last add did nothing
   const [chooser, setChooser] = useState<{at: {left: number; top: number}; rect?: Rect; cell?: boolean} | null>(null) // what to put in a drawn area, or from the plus
-  const [imageFiles, setImageFiles] = useState<{files: File[]; rect?: Rect; before: number} | null>(null) // pictures going up to become an image on the page
+  const imagePlace = {roomId, updateId, slot: 'image'} as const
+  const imageUp = useJobAt(imagePlace) // pictures going up to become an image on the page
   const imageInput = useRef<HTMLInputElement>(null)
   const imageRect = useRef<Rect | undefined>(undefined)
   const imageCell = useRef(false)
@@ -311,6 +313,11 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   const pages = useMemo(() => (ctx && upd ? composeRoom(ctx.room, ctx.updates, fmt).filter((p) => p.update === upd.number) : []), [ctx, upd, fmt])
   const me = ctx?.updates.find((u) => u.number === upd?.number) ?? null
 
+  // uploads run on when their panel is off the screen (uploadJob.ts); this update takes what they brought
+  const takeUpload = useRef<(job: Job, added: Uploaded) => unknown>(() => {})
+  const loaded = !!(full && upd && d && view && ctx && me)
+  useEffect(() => (loaded ? ownUploads(roomId, updateId, (job, added) => takeUpload.current(job, added)) : undefined), [loaded, roomId, updateId])
+
   if (!full || !upd || !d || !view || !ctx || !me) return <Box padding={4}><Text size={1} muted>Loading</Text></Box>
 
   const blocks = d.blocks
@@ -390,7 +397,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
       case 'set':
         return (
           <SketchDrop env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} sent={published} items={sketches} disclaimer={disclaimer}
-            onChanged={reload} onAdded={sketchesOnPage} confirmLive={liveOk} />
+            onChanged={reload} confirmLive={liveOk} />
         )
       case 'board':
         return (
@@ -574,9 +581,9 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   }
   const addPage = (i = at) => { const pg = pages[i]; if (pg) { const r = addPageAfter(pg, blocks, layout, rand); applyAdded(r); if (r) setSel(i + 1) } }
   const rowH = FORMATS[fmt].rh
-  const put = (kind: 'text' | 'sketches', rect?: Rect, part?: [number, number], cell?: boolean) => {
-    if (!cur) return
-    const r = addElement({kind, page: cur, pages, blocks, layout, lattice, rand, rowH, rect, sketchCount: sketches.length, part, cell})
+  const put = (kind: 'text' | 'sketches', rect?: Rect, part?: [number, number], cell?: boolean, on = cur) => {
+    if (!on) return
+    const r = addElement({kind, page: on, pages, blocks, layout, lattice, rand, rowH, rect, sketchCount: sketches.length, part, cell})
     // sketches put on the page must show: the mood board is not this update's set
     if (r && kind === 'sketches' && d.setSource === 'board') commit({blocks: r.blocks, layout: r.layout, setSource: 'items'}).then(() => focusBlock(r.noteId))
     else applyAdded(r, kind === 'text')
@@ -589,11 +596,16 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
     put(c === 'text' ? 'text' : 'sketches', rect, undefined, chooser?.cell)
   }
   // pictures chosen for an image: they go up like any sketches, then the new ones sit in the drawn area
-  const imagesUp = async (added: {id: number; number: number}[]) => {
-    const f = imageFiles
-    setImageFiles(null)
+  const imagesUp = async (job: Job, added: Uploaded) => {
+    const f = job.meta as ImageMeta
+    job.close()
     await reload()
-    if (f && added.length) put('sketches', f.rect, [f.before, f.before + added.length], imageCell.current)
+    if (added.length) put('sketches', f.rect, [f.before, f.before + added.length], f.cell, pages.find((p) => p.key === f.page) ?? cur)
+  }
+  takeUpload.current = async (job, added) => {
+    if (job.meta) return imagesUp(job, added)
+    await reload()
+    if (added.length) await sketchesOnPage()
   }
   const tryAnother = () => {
     if (!cur) return
@@ -722,7 +734,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
               onArrange={narrow && !arrangeOn && edit
                 ? async () => { setArmSel(0); setArmClosed(false) }
                 : undefined} />
-            {imageFiles && <UploadPanel env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} disclaimer={disclaimer} files={imageFiles.files} onDone={imagesUp} onClose={() => setImageFiles(null)} />}
+            {imageUp && <UploadPanel key={imageUp.id} job={imageUp} disclaimer={disclaimer} />}
           </Box>
         )}
         {chooser && <ElementChooser at={chooser.at} page={!chooser.rect} onChoose={choose} onClose={() => setChooser(null)} />}
@@ -730,8 +742,8 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
           onChange={async (e) => {
             const files = [...(e.currentTarget.files ?? [])].filter((f) => f.type.startsWith('image/'))
             e.currentTarget.value = ''
-            if (!files.length || (published && !(await liveOk()))) return
-            setImageFiles({files, rect: imageRect.current, before: sketches.length})
+            if (!files.length || (published && !(await liveOk())) || (imageUp && !imageUp.over() && imageUp.state().phase !== 'preflight')) return
+            startJob({...imagePlace, env, phaseId: upd.phase_id, disclaimer, files, meta: {page: cur?.key, rect: imageRect.current, cell: imageCell.current, before: sketches.length}})
           }} />
         <Box padding={2}>
         <Preview words={{source: stored, type: (at, value) => setTypedNow(value === null ? null : {at, value}), done: typedOnPage, begin: begin.current}} phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} lattice={lattice} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onAddAfter={(i) => addPage(i)} />

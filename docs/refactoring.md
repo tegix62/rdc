@@ -103,8 +103,8 @@ watermark is applied in the browser, and the server trusts it). Nothing was trie
 
 First:
 
-- [ ] R1 Sketch upload stops when its panel leaves the screen: another tab, block or update (tested).
-  `UploadPanel.tsx`, `SketchDrop.tsx`, `Composer.tsx`. Medium.
+- [x] R1 Sketch upload stops when its panel leaves the screen: another tab, block or update (tested).
+  Fixed: the upload runs in `uploadJob.ts`, one per place; the panel only shows it (`test-rooms-upload-leave.mjs`).
 - [ ] R2 Mood board picks vanish on a slow connection (tested). `MoodBoardPicker.tsx`, `Composer.tsx`. Small.
 - [ ] R3 Typed words lost: turning the phone while typing, "What they said" (tested); a failed draft save then a
   reload (read). `Composer.tsx`, `BlockWording.tsx`, `Drawer.tsx`. Small to medium.

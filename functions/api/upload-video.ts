@@ -3,6 +3,11 @@
   custom input component, stores it in the R2 bucket, and returns the
   public URL.
 
+  Who may upload: a person signed in to the Sanity project (the Studio sends
+  their sign-in as `Authorization: Bearer ...`), or, until the Studio has
+  switched to that, anyone with the upload password. The password is built into
+  the Studio's public code, so it goes once the sign-in is in use (S7).
+
   Requires three bindings in Cloudflare Pages → Settings → Bindings:
     VIDEO_BUCKET   R2 bucket binding
     UPLOAD_TOKEN   secret string — must match the Studio's env var
@@ -16,6 +21,23 @@ interface Env {
   VIDEO_PUBLIC_URL: string;
 }
 
+/* The project's own host, so the answer is this person's part in THIS project. It only reads. */
+const WHO_AM_I = 'https://8337vjtf.api.sanity.io/v2021-06-07/users/me';
+
+/** Is this the sign-in of someone in the project who may change things? Anything unclear is a no. */
+async function mayUpload(request: Request): Promise<boolean> {
+  const sent = request.headers.get('Authorization') ?? '';
+  if (!sent.startsWith('Bearer ')) return false;
+  try {
+    const res = await fetch(WHO_AM_I, { headers: { Authorization: sent } });
+    if (!res.ok) return false;
+    const me = (await res.json()) as { id?: string; roles?: { name?: string }[] };
+    return !!me.id && !!me.roles?.some((r) => r.name && r.name !== 'viewer');
+  } catch {
+    return false;
+  }
+}
+
 const ALLOWED_ORIGINS = [
   'https://rumeau-design-co.sanity.studio',
   'http://localhost:3333',
@@ -26,7 +48,7 @@ function corsHeaders(origin: string | null): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': allowed,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Upload-Token',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Upload-Token, Authorization',
     'Access-Control-Max-Age': '86400',
   };
 }
@@ -45,7 +67,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     );
   }
 
-  if (request.headers.get('X-Upload-Token') !== env.UPLOAD_TOKEN) {
+  const password = !!env.UPLOAD_TOKEN && request.headers.get('X-Upload-Token') === env.UPLOAD_TOKEN;
+  if (!password && !(await mayUpload(request))) {
     return Response.json({ error: 'Unauthorized' }, { status: 401, headers: cors });
   }
 

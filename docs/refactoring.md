@@ -44,6 +44,32 @@ After the visible half of R12: **105,286** (105,106 before it). Up by the new te
 
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
 
+## Overnight runs (Chris, 29 Dec: unattended, large internal changes allowed, he sees them later)
+
+**Finish line.** (1) Every area under "Not reviewed" has been read once. (2) Every item here is ticked, or marked
+**needs Chris** (with the question) or **not worth it** (with why). (3) `npm test` passes, all is merged, and the summary
+is written. If that is already so, say so and stop.
+
+**Order.** Review what has not been read first (read-only, add findings as items here with a rough count of lines saved),
+then the biggest safe cuts, then bugs.
+
+**How.** One finding per commit, pushed. One piece of work at a time. Sonnet agents may do the work (Chris asked for them
+on these runs). Start from the latest `main`. Each run stops starting new work after 4 hours and leaves nothing half done.
+A run never waits for an answer: mark the item **needs Chris** and go on. Never delete or weaken a test to pass it, and
+a line count is not a target.
+
+**Allowed:** large internal changes. Changing how the Studio behaves to make two versions of the same job one, with before
+and after pictures and a line in the summary.
+
+**Off limits** (mark **needs Chris**): what visitors or clients see; anything that could send a client an email or show
+them a draft or an unwatermarked sketch; writing to or deleting the Sanity content; switching on workflows or adding
+schedules; new services or costs.
+
+**Merging.** A run may merge its own work into `main` (a pull request, then merge) when the full `npm test` passes and
+GitHub's checks on that commit pass. If anything fails, leave it on the branch and say so.
+
+**Summary.** End by writing, under this line, at most ten lines: date, what changed, what to look at, what needs Chris.
+
 ## Pages
 
 Reviewed 2026-12-28, not every file. All seven were handed to a fix run the same day; check `git log` and tick them.

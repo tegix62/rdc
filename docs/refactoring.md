@@ -190,8 +190,8 @@ Later:
 Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (they open the deployed preview), so
 `npm test` covers only world, gather and cluster logic: run the live ones against a local build before changing it.
 
-- [ ] F1 The old Type/Lettering view can never open: `typeCluster.ts`, `spiralCluster.ts`, its test, styles and
-  wiring. About 850 lines (checked).
+- [x] F1 The old Type/Lettering view could never open: `typeCluster.ts`, `spiralCluster.ts`, its test, styles and
+  wiring removed. About 890 lines (checked).
 - [ ] F2 `lands()` in `world.ts`: tuning knobs no caller passes, and code off whenever `simple` is on. About 130
   lines; `?v=rules` still reaches it (read). **needs Chris:** drop the `?v=rules` comparison address?
 - [ ] F3 `world.ts` `heights2` and `caves` layouts, which no address allows. About 35 lines (checked).

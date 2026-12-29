@@ -618,14 +618,14 @@
 }
 
 /*
-  THE TWO VIEWS, WHICH CHANGE THE TILE RATHER THAN ONLY THE COUNT.
+  THE MERCH VIEW CHANGES THE TILE RATHER THAN ONLY THE COUNT.
 
-  Both set the picture square, on the image itself rather than the frame:
+  It sets the picture square, on the image itself rather than the frame:
   the project bar sits BELOW the image inside the frame, and squaring the
   frame would squash the picture to make room for it. Square pictures with
   the bar underneath keep every row level, which is the point.
 
-  Hero tiles stop spanning two columns in either view, because a spread among
+  Hero tiles stop spanning two columns in it, because a spread among
   uniform squares is the one tile that is not uniform. An expanded tile still
   doubles - that is the click, not the resting shape.
 
@@ -636,10 +636,6 @@
   photograph sits in a contact sheet. A logomark keeps its air, as it does
   everywhere: it is drawn to sit in space, not to be trimmed.
 */
-.pf-grid.is-type-view .pf-item--hero:not(.is-expanded) {
-  width: var(--pf-col-w);
-}
-
 /*
   THE SHARED GATHER'S GRID (preview trial). While a piece is open outside the
   merch view, the grid runs on columns half as wide (see THE SHARED GATHER in
@@ -653,10 +649,6 @@
 
 .pf-grid.is-cluster .pf-item--hero {
   width: calc(var(--pf-col-w) * 4);
-}
-
-.pf-grid.is-cluster.is-type-view .pf-item--hero:not(.is-expanded) {
-  width: calc(var(--pf-col-w) * 2);
 }
 
 /* A capped picture keeps its shape: the All grid's pictures have no fit of their own. */
@@ -1188,8 +1180,7 @@
   display: none;
 }
 
-.pf-grid.is-merch-view .pf-item__img,
-.pf-grid.is-type-view .pf-item__img {
+.pf-grid.is-merch-view .pf-item__img {
   aspect-ratio: 1 / 1;
   height: auto;
   object-fit: cover;
@@ -1198,31 +1189,6 @@
 .pf-grid.is-merch-view .pf-item[data-merch='lead'] .pf-item__img,
 .pf-grid.is-merch-view .pf-item--mark .pf-item__img,
 .pf-grid.is-merch-view .pf-item[data-cutout] .pf-item__img {
-  object-fit: contain;
-}
-
-/*
-  TYPE / LETTERING. Chris: margins "really, really, really thin" and "some
-  cropping going on". So 1px of padding a side - a 2px seam between pieces,
-  enough to say where one ends and the next begins and no more - and every
-  piece cropped to fill its square, the logomark air included: here the crop
-  IS the presentation, a close look at the letterforms rather than the whole
-  mark sitting politely in space.
-
-  The full piece comes back on click. An expanded tile shows its whole image
-  contained in the larger square, so cropping in the grid never hides
-  anything a visitor cannot get to in one tap.
-*/
-.pf-grid.is-type-view .pf-sizer,
-.pf-grid.is-type-view .pf-item {
-  padding: 1px;
-}
-
-.pf-grid.is-type-view .pf-item__img {
-  padding: 0;
-}
-
-.pf-grid.is-type-view .pf-item.is-expanded .pf-item__img {
   object-fit: contain;
 }
 

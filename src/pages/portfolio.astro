@@ -208,12 +208,6 @@ const MUSEUM_LABELS = true;
   block and its rows, no name cut off mid-word, one caption size and one
   body size, and gaps in whole 8px steps. See THE TIDY in global.css.
 */
-/*
-  THE TYPE TAB AS A NOISE CLUSTER. Chris: "Let's try Typography as the
-  noise cluster." See src/lib/typeCluster.ts. Live from October 2026
-  ("push the portfolio changes to live").
-*/
-const TYPE_CLUSTER = true;
 
 if (emptyFilters.length > 0) {
   console.warn(
@@ -269,7 +263,7 @@ if (emptyFilters.length > 0) {
         - a timeout removes it regardless, so if Isotope fails to load the
           tiles come back in float order instead of staying invisible.
     */}
-    <div class:list={['pf-grid', 'pf-pane', MUSEUM_LABELS && 'has-labels', 'is-tidy']} id="pf-grid" data-type-cluster={TYPE_CLUSTER ? '' : undefined}>
+    <div class:list={['pf-grid', 'pf-pane', MUSEUM_LABELS && 'has-labels', 'is-tidy']} id="pf-grid">
       {items.map((item: any) => (
         <PortfolioTile item={item} family={shirtFamily(item)} pieces={pieceCount.get(tileHref(item)) ?? 0} />
       ))}
@@ -353,15 +347,10 @@ if (emptyFilters.length > 0) {
 <script src="/vendor/isotope-3.0.6.min.js" is:inline></script>
 <script src="/vendor/imagesloaded-5.0.0.min.js" is:inline></script>
 <script>
-  import {startTypeCluster} from '../lib/typeCluster';
-  import {MERCH_FILTER, TYPE_FILTER} from '../scripts/portfolio/constants';
+  import {MERCH_FILTER} from '../scripts/portfolio/constants';
   import {createRows} from '../scripts/portfolio/rows';
   import {startLinks} from '../scripts/portfolio/links';
   import {startKeys} from '../scripts/portfolio/keys';
-  {
-    const g = document.getElementById('pf-grid');
-    if (g?.hasAttribute('data-type-cluster')) startTypeCluster(g);
-  }
   declare const Isotope: any;
   declare const imagesLoaded: any;
 
@@ -412,25 +401,16 @@ if (emptyFilters.length > 0) {
       screen are 90px thumbnails, and the default four is the thing this view
       exists to get away from.
 
-      TYPE/LETTERING IS THE SECOND VIEW. Chris: margins "really, really,
-      really thin", "some cropping going on", "two columns on mobile and I'm
-      not sure what on desktop". Four on desktop: it is the step between the
-      merch view's three (look at each one) and the main grid's six or seven
-      (scan everything). With 2px gutters and square crops, four across reads
-      as a specimen sheet - one field of letterforms - where three is a row of
-      separate pictures and six shrinks a wordmark below the size its detail
-      needs. One number below to change if he wants it otherwise.
-
       Declared above defaultCols(), which reads them: a `let` used before its
       declaration is a ReferenceError, and defaultCols() runs on the very
       next line.
     */
     /*
       `cols` is the grid's UNDERLYING column count; `unit` is how many of
-      them an ordinary tile spans. In the main grid and the type view a tile
-      is one column. In the merch view it is two, on a grid of ten (four on a
-      phone), so the visible count is five across (two on a phone) -
-      and a gather can step the sizes DOWN as well as up:
+      them an ordinary tile spans. In the main grid a tile is one column.
+      In the merch view it is two, on a grid of ten (four on a phone), so
+      the visible count is five across (two on a phone) - and a gather can
+      step the sizes DOWN as well as up:
 
         the shirt you opened   4 columns  (two tiles)
         its own shots          2 columns  (an ordinary tile)
@@ -459,11 +439,6 @@ if (emptyFilters.length > 0) {
         sizes: '(max-width: 48rem) 50vw, 20vw',
         openSizes: '(max-width: 48rem) 100vw, 40vw',
       },
-      [TYPE_FILTER]: {
-        cols: 4, mobileCols: 2, unit: 1, cls: 'is-type-view',
-        sizes: '(max-width: 48rem) 50vw, 25vw',
-        openSizes: '(max-width: 48rem) 100vw, 50vw',
-      },
     };
     /*
       THE SHARED GATHER (preview trial). Chris: "we've now developed merch
@@ -490,7 +465,7 @@ if (emptyFilters.length > 0) {
     const unit = () => (view ? VIEWS[view].unit : 1) * clusterScale;
     // The filter whose view is open, or null for the ordinary grid.
     let view: string | null = null;
-    // Kept as a name because the merch view has rules the type view does not
+    // Kept as a name because the merch view has rules of its own
     // (front/back order, gathering the whole case study).
     const inMerch = () => view === MERCH_FILTER;
     const defaultCols = () => {
@@ -1029,9 +1004,9 @@ if (emptyFilters.length > 0) {
         const allFilterBtns = document.querySelectorAll('.pf-btn[data-filter]');
         /*
           A VIEW IS EXCLUSIVE. Chris: "switching to merch would be singular,
-          can't multi select it and type/lettering". Merch and Type/Lettering
-          each change the columns and the tile shape, so combining either
-          with anything gives a grid that is neither. Pressing a view clears
+          can't multi select it and type/lettering". Merch changes the
+          columns and the tile shape, so combining it with anything gives a
+          grid that is neither. Pressing a view clears
           every other filter; pressing it again goes back to everything;
           pressing anything else leaves it. Brand Identity and Photography
           stay ordinary filters that combine with each other.
@@ -1367,9 +1342,8 @@ if (emptyFilters.length > 0) {
     */
     /*
       How wide an opened piece is, in underlying columns: the whole width on
-      a phone; on a desktop two tiles of the merch view's five and the type
-      view's four, three of the All grid's seven (two of seven would be a
-      smaller shirt than the merch view's for the same click).
+      a phone; on a desktop two tiles of the merch view's five, three of
+      the All grid's seven (two of seven would be a smaller shirt than the merch view's for the same click).
     */
     /*
       A WIDE PIECE OPENS WIDER. Chris's screenshot of Hug a Mug with the mug

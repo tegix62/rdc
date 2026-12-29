@@ -109,8 +109,6 @@
       "Bash(sanity deploy:*)",
       "Bash(sanity dataset delete:*)",
       "mcp__Webflow__data_sites_tool(publish_site)",
-      "mcp__github__merge_pull_request",
-      "mcp__github__create_pull_request",
       "mcp__github__delete_file"
     ]
   }

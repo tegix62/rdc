@@ -42,16 +42,10 @@ import {VideoPosterPicker} from '../components/VideoPosterPicker'
   answer: fieldsets, which are pure UI. No field is renamed and no data moves,
   so nothing in src/lib/queries.ts or the templates changes.
 
-  Two shapes, because the blocks are two different things:
-
-  PRIMARY (Video Embed, Video Hero, the Video item in a Media Row) - the block
-  IS a video, so the source stays in the open. What folds away is presentation
+  The block IS a video (Video Embed, Video Hero, the Video item in a Media
+  Row), so the source stays in the open. What folds away is presentation
   (poster, playback, mute) and the two slow Sanity uploads that are only ever a
   fallback. Three controls visible instead of nine.
-
-  OPTIONAL (Media + Text) - the block is an image that CAN be a video. All of
-  it folds into one panel, including the block's own `videoUrl`, which is why
-  that field takes `fieldset: VIDEO_FIELDSET` at the call site.
 
   DELIBERATELY NOT CONDITIONALLY HIDDEN. The obvious version of this hides the
   panel until a video is set. That is a trap: the fields that SET a video are
@@ -61,12 +55,10 @@ import {VideoPosterPicker} from '../components/VideoPosterPicker'
 */
 
 /** The one fieldset name every video field references. */
-export const VIDEO_FIELDSET = 'video'
+const VIDEO_FIELDSET = 'video'
 
-/** The fallback uploads, folded away separately in primary blocks. */
+/** The fallback uploads, folded away separately. */
 const UPLOAD_FIELDSET = 'videoUpload'
-
-export type VideoMode = 'primary' | 'optional'
 
 /*
   Declared here rather than at the call sites, for the same reason imageSpec()
@@ -75,40 +67,27 @@ export type VideoMode = 'primary' | 'optional'
   the fieldsets would compile and then fail to load. They can only ever arrive
   together.
 */
-export const videoFieldsets = (mode: VideoMode = 'primary') =>
-  mode === 'optional'
-    ? [
-        {
-          name: VIDEO_FIELDSET,
-          title: 'Video instead of the image',
-          options: {collapsible: true, collapsed: true},
-          description:
-            'Optional. Fill in any one of these and the video plays here in ' +
-            'place of the image above.',
-        },
-      ]
-    : [
-        {
-          name: VIDEO_FIELDSET,
-          title: 'Poster & playback',
-          options: {collapsible: true, collapsed: true},
-        },
-        {
-          name: UPLOAD_FIELDSET,
-          title: 'Upload through Sanity instead (slow)',
-          options: {collapsible: true, collapsed: true},
-        },
-      ]
+export const videoFieldsets = () => [
+  {
+    name: VIDEO_FIELDSET,
+    title: 'Poster & playback',
+    options: {collapsible: true, collapsed: true},
+  },
+  {
+    name: UPLOAD_FIELDSET,
+    title: 'Upload through Sanity instead (slow)',
+    options: {collapsible: true, collapsed: true},
+  },
+]
 
-export function videoBehaviourFields(mode: VideoMode = 'primary') {
+export function videoBehaviourFields() {
   /*
-    THE SOURCE IS NEVER HIDDEN, in either mode.
+    THE SOURCE IS NEVER HIDDEN.
 
     The first version of this folded everything video into one collapsed panel
-    on an image-first block, including the fields naming the video. That made
-    an image-only block beautifully clean and made a block that HAD a video
-    look exactly like one that did not - Chris went looking for a video he
-    could see on the page and found no video field anywhere in the form,
+    on a block, including the fields naming the video. A block that HAD a video
+    then looked exactly like one that did not - Chris went looking for a video
+    he could see on the page and found no video field anywhere in the form,
     because it was behind a shut panel with a title that reads like an offer
     rather than a statement.
 
@@ -116,13 +95,10 @@ export function videoBehaviourFields(mode: VideoMode = 'primary') {
     `collapsed` as a plain boolean, so it cannot depend on whether the block
     has a video. Only `hidden` is conditional.
 
-    So the rule is the same one the video-first blocks already follow, applied
-    here too: whatever names the video stays in the open, and only the
-    presentation options fold away. Two extra controls on an image-only block
-    is the price of never hiding content that is on the page.
+    So whatever names the video stays in the open, and only the presentation
+    options fold away.
   */
   const sourceFieldset = undefined
-  const uploadFieldset = mode === 'optional' ? VIDEO_FIELDSET : UPLOAD_FIELDSET
 
   return [
     defineField(
@@ -210,7 +186,7 @@ export function videoBehaviourFields(mode: VideoMode = 'primary') {
       name: 'videoFile',
       title: 'Or upload via Sanity (MP4) — slow for large files',
       type: 'file',
-      fieldset: uploadFieldset,
+      fieldset: UPLOAD_FIELDSET,
       options: {accept: '.mp4,.mov,.m4v,video/mp4,video/quicktime'},
       description:
         'Uploads through Sanity, which can stall on larger files. ' +
@@ -220,7 +196,7 @@ export function videoBehaviourFields(mode: VideoMode = 'primary') {
       name: 'videoWebm',
       title: 'Or upload via Sanity (WebM)',
       type: 'file',
-      fieldset: uploadFieldset,
+      fieldset: UPLOAD_FIELDSET,
       options: {accept: '.webm,video/webm'},
       description:
         'Same clip as WebM — usually smaller than MP4. Also uploads ' +

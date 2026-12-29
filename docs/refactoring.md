@@ -238,8 +238,8 @@ unused, are live (`portfolio/up-close.astro` builds them): keep their rules.
   computed styles of every element on every built page identical at 390, 600 and 1440.
 - [x] C2 Phone styles overridden later in the same block (`05-portfolio-grid.css`, `02-site-chrome.css`). About 45
   lines (checked values, not on screen). Removed; computed styles identical on every built page at 390, 600 and 1440.
-- [ ] C3 Unused "optional" video mode in `videoFields.ts`, about 30 lines (checked); rich-text setup written twice in
-  `caseStudy.ts`, about 12 lines (read).
+- [x] C3 Unused "optional" video mode in `videoFields.ts` removed; the summary's and credits' rich text in
+  `caseStudy.ts` written once (`richText`). The compiled schema is identical before and after.
 - [ ] C4 One "bundle a source file for a test" helper: some 60 copies. About 300 lines (read).
 - [ ] C5 39 tests still have their own `check()`; about 250 lines (read). T4 said only a few were left.
 - [ ] C6 The same Rooms browser start-up in about 15 tests. About 150 lines (read).

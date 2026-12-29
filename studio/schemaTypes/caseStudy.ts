@@ -10,6 +10,20 @@ import {imageSpec} from './imageFields'
 import {VideoUpload} from '../components/VideoUpload'
 import {SearchLengthInput} from '../components/CharacterCount'
 
+/** The summary's and the credits' words: they differ only in what plain text is called. */
+const richText = (plain: string) => ({
+  type: 'block',
+  styles: [{title: plain, value: 'normal'}, {title: 'Heading', value: 'h2'}, {title: 'Smaller heading', value: 'h3'}, {title: 'Quote', value: 'blockquote'}],
+  lists: [{title: 'Bulleted', value: 'bullet'}, {title: 'Numbered', value: 'number'}],
+  marks: {
+    decorators: [
+      {title: 'Bold', value: 'strong'},
+      {title: 'Italic', value: 'em'},
+    ],
+    annotations: [wordsLink],
+  },
+})
+
 /*
   ONE DOCUMENT TYPE, TWO JOBS
 
@@ -606,18 +620,7 @@ export default defineType({
       */
       type: 'array',
       of: [
-        {
-          type: 'block',
-          styles: [{title: 'Paragraph', value: 'normal'}, {title: 'Heading', value: 'h2'}, {title: 'Smaller heading', value: 'h3'}, {title: 'Quote', value: 'blockquote'}],
-          lists: [{title: 'Bulleted', value: 'bullet'}, {title: 'Numbered', value: 'number'}],
-          marks: {
-            decorators: [
-              {title: 'Bold', value: 'strong'},
-              {title: 'Italic', value: 'em'},
-            ],
-            annotations: [wordsLink],
-          },
-        },
+        richText('Paragraph'),
       ],
       group: 'page',
       fieldset: 'intro',
@@ -891,18 +894,7 @@ export default defineType({
         "from the collaborators. On a piece: its own credits, shown under it when it's opened; " +
         "leave empty to show the project's.",
       of: [
-        {
-          type: 'block',
-          styles: [{title: 'Normal', value: 'normal'}, {title: 'Heading', value: 'h2'}, {title: 'Smaller heading', value: 'h3'}, {title: 'Quote', value: 'blockquote'}],
-          lists: [{title: 'Bulleted', value: 'bullet'}, {title: 'Numbered', value: 'number'}],
-          marks: {
-            decorators: [
-              {title: 'Bold', value: 'strong'},
-              {title: 'Italic', value: 'em'},
-            ],
-            annotations: [wordsLink],
-          },
-        },
+        richText('Normal'),
       ],
     }),
     defineField({

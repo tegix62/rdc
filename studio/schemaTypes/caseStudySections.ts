@@ -1,7 +1,7 @@
 import {buttonProblem} from '../../src/lib/button'
 import {defineField, defineType} from 'sanity'
 import {imageSpec} from './imageFields'
-import {VIDEO_FIELDSET, videoBehaviourFields, videoFieldsets} from './videoFields'
+import {videoBehaviourFields, videoFieldsets} from './videoFields'
 import {wordsLink} from './wordsLink'
 import {captionField, captionPlain} from './captionField'
 import {NOTES_MAX} from '../../src/lib/rowText'
@@ -164,10 +164,10 @@ export const videoHeroSection = defineType({
       description: 'YouTube or Vimeo URL.',
     }),
     defineField({name: 'heading', type: 'string'}),
-    ...videoBehaviourFields('primary'),
+    ...videoBehaviourFields(),
     labelField(),
   ],
-  fieldsets: videoFieldsets('primary'),
+  fieldsets: videoFieldsets(),
   preview: {
     select: {label: 'label', heading: 'heading', url: 'url'},
     prepare: ({label, heading, url}) => describe('Video Hero', label || heading, url),
@@ -303,10 +303,10 @@ export const mediaVideo = defineType({
         'For long or sound-on videos only. Leave empty when uploading a file ' +
         'instead. An upload wins if both are filled in.',
     }),
-    ...videoBehaviourFields('primary'),
+    ...videoBehaviourFields(),
     captionField(),
   ],
-  fieldsets: videoFieldsets('primary'),
+  fieldsets: videoFieldsets(),
   // With a picture: poster, else a YouTube/Vimeo still, else the first frame.
   preview: {
     select: {title: 'caption', url: 'url', videoSrc: 'videoSrc', videoPoster: 'videoPoster'},

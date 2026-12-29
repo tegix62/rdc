@@ -4,7 +4,7 @@
   Typed words are TypeWords.tsx.
 */
 import type {CSSProperties, ReactNode} from 'react'
-import {listCss, runsOf, styleAttrs} from '../../../src/lib/builder/words'
+import {runsOf, styleAttrs} from '../../../src/lib/builder/words'
 import type {Run} from '../../../src/lib/builder/words'
 
 /** A paragraph's words with their marks. */
@@ -16,7 +16,12 @@ export const drawnRuns = (runs: Run[]): ReactNode => runs.map((r, i) => {
 })
 
 /** Lists, quotes and headings under `at`, where the words are drawn or typed: as the site draws them. A heading's size is the place's own. */
-export const wordsCss = (at: string): string => `${listCss(at)}
+export const wordsCss = (at: string): string => `
+${at} [data-para][data-list]{display:list-item;margin-left:40px!important;list-style:disc outside}
+${at} [data-para][data-list=number]{list-style-type:decimal}
+${at} :not([data-list=number])+[data-list=number],${at} [data-list=number]:first-child{counter-set:list-item 1}
+${at} [data-list=""]+[data-list=""],${at} [data-list=number]+[data-list=number]{margin-top:0!important}
+${at} [data-para][data-q]{border-left:3px solid;padding-left:24px;font-style:italic}
 ${at} [data-para][data-h]{font-family:"Inter Tight Variable","Inter Tight",sans-serif;font-weight:700}`
 
 interface Props {

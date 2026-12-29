@@ -30,7 +30,8 @@ export const PAGE_BLOCK_TYPES: string[] = [
 ]
 
 let counter = 0
-const newKey = (): string => `n${Date.now().toString(36)}${(counter++).toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`
+/** A new `_key` for a block or an item. */
+export const newKey = (): string => `n${Date.now().toString(36)}${(counter++).toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`
 
 /** A new empty block of that kind. A post's body holds paragraphs and the page builder's blocks; a page holds sections. */
 export function newBlock(id: AddId, isPost: boolean): {item: any; key: string} {

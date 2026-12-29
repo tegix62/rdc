@@ -222,7 +222,7 @@ shared tool parts, most of `studio/lib`. Schema types were only partly read; the
   `forPost` in the save format (saved layouts may hold it).
 - [ ] S2 Site tool: "add one and type in it" written three times; case studies sorted by title twice. About 12 lines.
 - [ ] S3 A picture's size is read from its asset name in about ten places. About 8 lines; reaches site code (read).
-- [ ] S4 `newKey` written twice; `listCss` has one caller (checked).
+- [x] S4 `newKey` for blocks and pictures written once (`blocks.ts`); `listCss` folded into its one caller (same CSS).
 - [x] S5 Bug: changing a result's number in place in the Site tool doubled the words after it ("30% Increase+
   Increase", tested). The number box now holds only the number (`test-site-tool.mjs`). Worth a look: any result on the
   site that already reads doubled.

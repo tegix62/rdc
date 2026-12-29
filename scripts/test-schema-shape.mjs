@@ -26,19 +26,13 @@
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {loadSchemaTypes} from './lib/load-schema.mjs'
+import {checker} from './lib/check.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const types = await loadSchemaTypes(root)
 const byName = new Map(types.map((t) => [t.name, t]))
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, done} = checker()
 
 /*
   Walk every field of every type, including fields nested inside objects and
@@ -222,13 +216,12 @@ check(
 )
 
 /*
-  CAPTIONS CAN HOLD A LINK, AND THE MIGRATION KNOWS WHICH TYPES.
+  CAPTIONS CAN HOLD A LINK, ON THESE TYPES.
 
-  scripts/migrate-captions-to-rich-text.mjs converts the caption on exactly
-  three block types. If one of them were switched back to a string, or a
-  fourth gained a rich caption the script does not know, the dataset and the
-  schema would disagree - which is the state a Studio marks invalid. So the
-  two lists are held together here.
+  The stored captions of these block types are rich text. If one of them were
+  switched back to a string, or another type gained a rich caption the site
+  does not draw, the dataset and the schema would disagree - which is the state
+  a Studio marks invalid. So the list is held here.
 */
 // videoSection went in stage 4 (converted to media rows).
 const CAPTION_TYPES = ['mediaImage', 'mediaVideo']
@@ -250,7 +243,7 @@ const strayRichCaptions = types
   .filter((t) => !CAPTION_TYPES.includes(t.name))
   .flatMap((t) => (t.fields ?? []).filter((f) => f.name === 'caption' && f.type === 'array').map(() => t.name))
 check(
-  'no other type has a rich caption the migration does not convert',
+  'no other type has a rich caption',
   strayRichCaptions.length === 0,
   strayRichCaptions.join(', ') || 'none',
 )
@@ -258,9 +251,7 @@ check(
 /*
   THE CREDITS PANEL IS ONE FIELD.
 
-  It replaced a collaborator list and two Principal Type fields, and
-  scripts/migrate-credits-to-rich-text.mjs removed those from every
-  document. If one came back in the schema, Studio would offer two places
+  It replaced a collaborator list and two Principal Type fields. If one came back in the schema, Studio would offer two places
   to write the same credit and the page would only ever show one of them.
 */
 const creditsText = csFields.get('creditsText')
@@ -445,7 +436,7 @@ check('no empty fieldset is left behind', !(csType?.fieldsets ?? []).some((f) =>
   const blk = body?.of?.find((m) => m.type === 'block')
   check(
     'text has headings, bold, italic, lists and links',
-    JSON.stringify((blk?.styles ?? []).map((x) => x.value)) === JSON.stringify(['normal', 'h3', 'h4']) &&
+    JSON.stringify((blk?.styles ?? []).map((x) => x.value)) === JSON.stringify(['normal', 'h2', 'h3', 'h4', 'blockquote']) &&
       ['strong', 'em'].every((v) => (blk?.marks?.decorators ?? []).some((d) => d.value === v)) &&
       (blk?.marks?.annotations ?? []).some((a) => a.name === 'link') &&
       (blk?.lists ?? []).length === 2,
@@ -546,5 +537,4 @@ console.log(
     `${visibleOnStudy} on a Case Study (was 31 for both)`,
 )
 
-console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
-process.exit(failures ? 1 : 0)
+done()

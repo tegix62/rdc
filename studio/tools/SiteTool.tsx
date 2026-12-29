@@ -16,8 +16,8 @@ import {useUndoKeys} from './undo'
 import {useNarrow} from './rooms/narrow'
 import {usePageDoc} from './pages/usePageDoc'
 import {PhoneTools} from './pages/PhoneChrome'
-import {cdnSrc} from './pages/PageCanvas'
-import {Pictures} from './pages/Pictures'
+import {cdnSrc, Pictures} from './pages/Pictures'
+import {newPicture} from '../../src/lib/builder/edit'
 import {ALERT, COLOR, NAVY} from './look'
 import {Footer, Header} from './site/Chrome'
 import {Contact} from './site/Contact'
@@ -85,7 +85,7 @@ function SiteTool() {
   }, [picked])
 
   const src = useCallback((ref: unknown, w: number) => cdnSrc(ref as string | undefined, projectId as string, dataset as string, w), [projectId, dataset])
-  const setPicture = (field: string, id: string) => change('s', (d) => { const {asset: _a, hotspot: _h, crop: _c, ...rest} = d[field] ?? {}; return {[field]: {...rest, _type: 'image', asset: {_type: 'reference', _ref: id}}} })
+  const setPicture = (field: string, id: string) => change('s', (d) => ({[field]: newPicture(id, d[field])}))
 
   const latest = useRef({s, f})
   latest.current = {s, f}

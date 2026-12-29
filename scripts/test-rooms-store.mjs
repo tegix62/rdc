@@ -124,4 +124,12 @@ check('updateRoom refuses unknown fields', await throws(() => S.updateRoom(db, r
   q = (await S.listPhases(db, R.id))[1]
   check('a pasted note alone updates the line and keeps the weeks', q.plan_from_week === 2 && q.plan_to_week === 3 && q.plan_note === 'New line')
 }
+{
+  // a stage a client once opened (the email to Chris records it) can still be removed
+  const extra = await S.addPhase(db, r.id, 'Opened once')
+  const {person: seen} = await S.addPerson(db, r.id, {name: 'Sam', email: 's@example.com'}, now)
+  await S.recordPhaseOpen(db, seen.id, extra.id, now)
+  const refused = await throws(() => S.removePhase(db, extra.id))
+  check('a stage a client once opened can be removed', !refused && !(await S.listPhases(db, r.id)).some((x) => x.id === extra.id))
+}
 done()

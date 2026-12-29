@@ -9,13 +9,10 @@ import {readFile} from 'node:fs/promises'
 import {build} from 'esbuild'
 import * as playwright from 'playwright'
 import {buildPagesTool} from './lib/pages-tool.mjs'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 const outdir = path.join(root, 'node_modules', '.cache', 'pages-tool')
 const bundle = await buildPagesTool(root, 'pages-tool')
 
@@ -181,7 +178,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 {
   let before = await tx()
   await page.locator('[data-row="r3"] [data-item]').first().click(); await settle()
-  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await labels('[data-bar]')) === 'Change image,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove', await labels('[data-bar]'))
+  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await labels('[data-bar]')) === 'Change image,Edit,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove', await labels('[data-bar]'))
   check('the picture has no second Change image on it', (await page.locator('[data-change-image]').count()) === 1)
   { const b = await box(page.locator('[data-bar]')), p = await box(page.locator('[data-pick]')); check('the controls stand on its top edge', Math.abs(b.x - p.x) <= 1 && p.y - b.y - b.height >= 2 && p.y - b.y - b.height <= 6, JSON.stringify([b, p])) }
   check('picking writes nothing', (await tx()) === before)
@@ -263,7 +260,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('one click on words picks them and puts the cursor there', (await typing()) === 1 && (await page.locator('[data-pick="words"]').count()) === 1 && await page.evaluate(() => document.activeElement?.hasAttribute('data-typing')))
   { const bb = await box(page.locator('[data-bar]')); const ib = await box(item); check('typing in a case study: the bar sits above the box, not over its first line', bb.y + bb.height <= ib.y + 1, `${bb.y + bb.height} vs ${ib.y}`) }
   check('while typing the box is the same filled one: as wide as the column, no white over it', await page.evaluate(() => { const i = document.querySelector('[data-row="tx"] [data-typed]'), a = getComputedStyle(i, '::after'); return a.backgroundColor === 'rgb(223, 231, 250)' && Math.abs(parseFloat(a.width) - i.offsetWidth) < 1 && [...i.children].every((c) => getComputedStyle(c).backgroundColor === 'rgba(0, 0, 0, 0)') }))
-  check('while typing it offers Bold, Italic, Link and Remove', (await labels('[data-bar]')) === 'Bold,Italic,Link,Remove', await labels('[data-bar]'))
+  check('while typing it offers the buttons of words and Remove', (await labels('[data-bar]')) === 'Bold,Italic,Heading,Smaller heading,Bulleted list,Numbered list,Quote,Link,Remove', await labels('[data-bar]'))
   const was = await words()
   await page.locator('[data-para="p1"]').click({clickCount: 3}); await page.keyboard.type('Typed words'); await settle()
   check('nothing is written while typing', (await tx()) === before)
@@ -293,9 +290,9 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   check('Enter makes a paragraph, with a key of its own, and Bold makes it bold', now.length === was.length + 1 && now[1].children.map((c) => c.text).join('') === 'A new on' && now[1].children.every((c) => c.marks.includes('strong')) && new Set(now.map((b) => b._key)).size === now.length && now[0].children[0].text === 'Typed words', JSON.stringify(now.slice(0, 2)))
   /* paste */
   await page.locator('[data-para="p1"]').click(); await settle(); await page.keyboard.press(END)
-  await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', ' one\n\ntwo'); d.setData('text/html', '<h1 style="color:red">one</h1>'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true})) }); await away()
+  await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', ' one\n\ntwo'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true})) }); await away()
   now = await words()
-  check('pasted words come in plain, a line a paragraph', now.length === was.length + 2 && now[0].children.map((c) => c.text).join('') === 'Typed wordsone' && now[1].children[0].text === 'two' && !JSON.stringify(now).includes('red'), JSON.stringify(now.slice(0, 2)))
+  check('words pasted with no HTML come in plain, a line a paragraph', now.length === was.length + 2 && now[0].children.map((c) => c.text).join('') === 'Typed wordsone' && now[1].children[0].text === 'two', JSON.stringify(now.slice(0, 2)))
   await page.locator('[data-undo]').click(); await page.locator('[data-undo]').click(); await settle(200)
   check('Undo takes the typing back a sitting at a time', (await words()).length === was.length && (await page.locator('[data-row="tx"] [data-para]').count()) === was.length)
   /* the pencil types; Escape stops typing and keeps the pick */
@@ -980,7 +977,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     await pEl.click(); await settle(100)
     check('post: one click on words puts the cursor there, in the same filled box', (await typing()) === 1 && (await tcell.evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(223, 231, 250)' && Math.abs((await box(tcell)).height - cw.height) < 1, JSON.stringify([cw, await box(tcell)]))
     check('post: nothing white over the edges of the box', await tcell.evaluate((e) => [...e.querySelectorAll('[data-handle]')].filter((h) => h.dataset.handle.length > 2).every((h) => getComputedStyle(h).backgroundColor === 'rgba(0, 0, 0, 0)')))
-    check('post: Bold, Italic, Link and Remove, as on a page', (await labels('[data-bar]')) === 'Bold,Italic,Heading,Link,Add here,Remove', await labels('[data-bar]'))
+    check('post: the buttons of words, a plus and Remove, as on a page', (await labels('[data-bar]')) === 'Bold,Italic,Heading,Smaller heading,Bulleted list,Numbered list,Quote,Link,Add here,Remove', await labels('[data-bar]'))
     { const bb = await box(page.locator('[data-bar]')); const cb = await box(tcell); check('typing in a post: the bar sits above the box, not over its first line', bb.y + bb.height <= cb.y + 1, `${bb.y + bb.height} vs ${cb.y}`) }
     await page.keyboard.press(END); await page.keyboard.type(' TYPED'); await settle(50)
     check('nothing is written while typing', (await tx()) === tt)
@@ -1037,6 +1034,23 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
     check('post: Shuffle does not bring it back', JSON.stringify((await pdr()).body) === JSON.stringify(left) && (await page.locator('[data-cell]').count()) <= held + 1)
     await page.locator('[data-undo]').click(); await settle(250); await page.locator('[data-undo]').click(); await settle(250)
     check('post: and Undo brings it back whole', JSON.stringify((await pdr()).body) === JSON.stringify(was))
+  }
+  /* a pick is of the piece, not of its place in the list: Undo that puts an earlier piece back leaves it where it is */
+  {
+    const cell = (k) => page.locator(`[data-cell][data-piece="${k}"]`)
+    const chosen = () => page.locator('[data-cell][data-selected]').evaluateAll((els) => els.map((e) => e.dataset.piece).join())
+    const keysNow = async () => (await pdr()).body.map((b) => b._key)
+    const all = await keysNow()
+    await page.mouse.click(10, 500); await settle(100)
+    await cell('ia').click({modifiers: ['Shift']}); await settle(100)
+    await page.keyboard.press('Delete'); await settle(250)
+    await cell('ib').click({modifiers: ['Shift']}); await settle(100)
+    await page.locator('[data-undo]').click(); await settle(300)
+    check('post: after Undo the pick is still on the same picture', (await chosen()) === 'ib', await chosen())
+    await page.keyboard.press('Delete'); await settle(250)
+    check('post: and Delete removes that one', (await keysNow()).join() === all.filter((k) => k !== 'ib').join(), (await keysNow()).join())
+    await page.locator('[data-undo]').click(); await settle(300)
+    await page.mouse.click(10, 500); await settle(100)
   }
   /* add a box: the layout and the post's new block in one patch; Undo takes both back; Redo gives them again */
   {
@@ -1160,6 +1174,15 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const bd = await bdoc()
   check('a post: one patch to the body, that item only', (await tx()) === tp + 1 && bd.body[1].items[0].videoPlayback === 'autoplay' && JSON.stringify(bd.body[0]) === JSON.stringify(blk('pb1', 'A few words before the clip')) && !('layoutSpec' in bd))
   void vcell
+  /* a poster takes a while to upload, and words may be typed meanwhile: they stay */
+  if (!(await page.locator('[data-video-poster]').count())) { await page.locator('[data-cell]').nth(cells - 1).click({position: {x: 20, y: 20}}); await settle(100) }
+  await page.locator('[data-video-poster]').click(); await page.evaluate(() => { window.__slow = true })
+  await page.setInputFiles('[data-file]', {name: 'late.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('xx')}); await settle(100)
+  const w = await box(page.locator('p[data-key="pb1"]')); await page.mouse.click(w.x + 20, w.y + 8); await settle(100)
+  await page.keyboard.press(END); await page.keyboard.type(' and more'); await page.evaluate(() => document.activeElement?.blur?.()); await settle(200)
+  await page.evaluate(() => { window.__slow = false }); await settle(300)
+  const late = await bdoc(), said = late.body[0].children.map((c) => c.text).join('')
+  check('a post: words typed while a poster uploads are not undone by it', said === 'A few words before the clip and more' && late.body[1].items[0].videoPoster?.asset?._ref === 'image-new123-800x1000-jpg', JSON.stringify([said, late.body[1].items[0].videoPoster]))
 }
 /*
   A new page, what stops Publish, and the pages that do not draw blocks: at 1440x900 with a pointer and at 390x844 with
@@ -2157,7 +2180,7 @@ for (const size of SIZES) {
   /* picking: a tap picks one, a tap on another picks that one instead, a tap on a picked one drops it, an empty tap drops it */
   await item('r1', 0).tap(); await psettle(80)
   check('phone: a tap picks', (await picksNow()) === 1)
-  const picture = 'Change image,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove'
+  const picture = 'Change image,Edit,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove'
   check('phone: a picked picture has its own bar: its image, its width, its panel, Remove', (await labels('[data-picked-actions] button')) === picture && !(await phone.locator('[data-tools-row]').isVisible()), await labels('[data-picked-actions] button'))
   check('phone: every one is whole, in reach and at least 44px, with nothing to swipe', (await reachable('[data-picked-actions] button')) && (await phone.locator('[data-picked-actions]').evaluate((e) => e.scrollWidth <= e.clientWidth)))
   await item('r1', 1).tap(); await psettle(80)
@@ -2230,7 +2253,7 @@ for (const size of SIZES) {
   const wordsAt = await phone.evaluate(() => { const els = [...document.querySelectorAll('[data-kind="text"][data-item] [data-para][data-plain="true"]')]; const r = els[0].getBoundingClientRect(); return [r.x + 20, r.y + 8] })
   await phone.touchscreen.tap(wordsAt[0] + 60, wordsAt[1]); await psettle(150)
   check('phone: the cursor is where the finger was', await phone.evaluate(() => { const s = getSelection(); return s.anchorOffset > 0 && s.anchorOffset < s.anchorNode.textContent.length }))
-  check('phone: typing has its buttons, keyboard away and Remove among them, in reach', (await labels('[data-picked-actions] button')) === 'Bold,Italic,Link,Close the keyboard,Remove' && (await reachable('[data-picked-actions] button')), await labels('[data-picked-actions] button'))
+  check('phone: typing has its buttons, keyboard away and Remove among them, in reach', (await labels('[data-picked-actions] button')) === 'Bold,Italic,Heading,Smaller heading,Bulleted list,Numbered list,Quote,Link,Close the keyboard,Remove' && (await reachable('[data-picked-actions] button')), await labels('[data-picked-actions] button'))
   check('phone: one tap on words types in them', (await phone.locator('[contenteditable="true"]').count()) === 1 && (await phone.evaluate(() => document.activeElement?.isContentEditable === true)))
   const cbox = await pbox(phone.locator('[contenteditable="true"]'))
   check('phone: the line being typed is on the screen', cbox.y >= 56 && cbox.y + cbox.height <= 844, JSON.stringify(cbox))
@@ -2387,7 +2410,40 @@ for (const size of SIZES) {
     check('phone: the tap that opens the projects does not choose one', opened > 0 && JSON.stringify(await home()) === kept, String(opened)) }
   await ctx.close()
 }
+/* A Shuffle thumbnail is an arrangement only: taken later, it leaves today's words and pictures as they are */
+{
+  await page.evaluate((s) => { window.__docs.cs9 = {_id: 'cs9', _type: 'caseStudy', pageType: 'Case Study', title: 'Later', slug: {_type: 'slug', current: 'later'}, sections: s}; delete window.__docs['drafts.cs9']; window.__route = {docId: 'cs9'}; window.__rerender() },
+    [{_type: 'textSection', _key: 'tx', body: [blk('t1', 'First words')]}, {_type: 'mediaRowSection', _key: 'r1', items: pics('r1', 2)}, {_type: 'mediaRowSection', _key: 'r3', items: pics('r3', 3)}])
+  await settle(300)
+  const doc = () => page.evaluate(() => window.__docs['drafts.cs9'])
+  const rowsNow = async () => (await doc()).sections.map((x) => (x.items ? x.items.map((i) => i._key).join('+') : x._key))
+  const items = async () => (await doc()).sections.flatMap((x) => (x.items ? x.items.map((i) => i._key) : [x._key])).sort().join()
+  const words = async () => (await doc()).sections.find((x) => x._key === 'tx').body[0].children.map((c) => c.text).join('')
+  const boxed = async () => { const d = await doc(), l = JSON.parse(d.layoutSpec); return d.sections.every((x) => l.boxes.some((b) => b.id === l.pins[x._key])) && l.boxes.length === d.sections.length && l.boxes.every((a, i) => l.boxes.every((b, j) => i === j || !(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h))) }
+  await page.locator('[data-shuffle]').click(); await settle(250) // the first thumbnail: every row whole
+  await page.locator('[data-item="r3i0"]').click(); await settle()
+  await page.locator('[data-shuffle]').click(); await settle(250) // the second: a picture taken out of its row
+  const split = await rowsNow()
+  check('thumbnails: Shuffle took the picked picture into a row of its own', split.includes('r3i0') && split.includes('r3i1+r3i2'), split.join(' '))
+  await page.mouse.click(5, 4000); await settle()
+  await page.locator('[data-para="t1"]').click(); await settle(150)
+  await page.keyboard.press(END); await page.keyboard.type(' and new ones'); await settle(150)
+  await page.mouse.click(5, 4000); await settle(250)
+  await page.locator('[data-item="r3i1"]').click(); await settle(); await page.keyboard.press('Delete'); await settle(250)
+  await page.locator('[data-item="r1i0"]').click(); await settle(); await page.locator('[data-add-to-row="r1:end"]').click(); await settle(); await page.locator('[data-choose="image"]').click(); await settle(250)
+  await page.locator('[data-pictures-close]').click(); await page.mouse.click(5, 4000); await settle(150)
+  const had = await items(), typed = await words()
+  const added = (await doc()).sections.find((x) => x._key === 'r1').items[2]._key
+  check('thumbnails: since then words typed, a picture removed and one added', typed === 'First words and new ones' && !had.includes('r3i1') && had.includes(added))
+  const t = await tx()
+  await page.locator('[data-deal="0"]').click(); await settle(250)
+  check('the first thumbnail: the words typed since stay', (await words()) === typed, await words())
+  check('nothing added since is lost, nothing removed comes back', (await items()) === had, `${await items()} / ${had}`)
+  check('and its arrangement is back: the picture is in its row again', (await rowsNow()).join(' ') === `tx r1i0+r1i1+${added} r3i0+r3i2`, (await rowsNow()).join(' '))
+  check('every row has its box, nothing overlapping, in one change', (await boxed()) && (await tx()) === t + 1)
+  await page.locator('[data-deal="1"]').click(); await settle(250)
+  check('the second thumbnail splits it out again, with today\'s words and pictures', (await words()) === typed && (await items()) === had && (await rowsNow()).join(' ') === `tx r1i0+r1i1+${added} r3i2 r3i0` && (await boxed()), (await rowsNow()).join(' '))
+}
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 await browser.close()
-console.log(failures ? `\n${failures} failed` : '\nall passed')
-process.exit(failures ? 1 : 0)
+done()

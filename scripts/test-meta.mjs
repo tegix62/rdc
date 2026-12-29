@@ -23,17 +23,11 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, done} = checker()
 const eq = (name, actual, expected) =>
   check(name, actual === expected, actual === expected ? JSON.stringify(actual) : `got ${JSON.stringify(actual)}, wanted ${JSON.stringify(expected)}`)
 
@@ -352,7 +346,7 @@ eq('stega markers never reach a page description', pageDescription({seoDescripti
 eq('a post uses its metaDescription', blogPostDescription({metaDescription: 'Written for search.', excerpt: 'x', title: 'T'}), 'Written for search.')
 eq('a post falls back to its excerpt', blogPostDescription({excerpt: 'The opening line. And more.', title: 'T'}), 'The opening line.')
 // Hyphen, not an em dash. Chris's house style, applied across the site's copy
-// - see scripts/fix-text-in-sanity.mjs for the Sanity-side pass. This assertion
+// (the Sanity text was changed to match). This assertion
 // held the old convention and is the reason a style change shows up as a test
 // failure rather than silently disagreeing with everything else.
 eq('a post with only a title still gets one', blogPostDescription({title: 'On Hand Lettering'}), 'On Hand Lettering - notes from Rumeau Design Co.')
@@ -407,5 +401,4 @@ eq('proseOf of nothing is undefined, so the audit can ?.trim() it', proseOf(unde
 eq('the prose stripper returns undefined for non-strings', stripStega(undefined), undefined)
 eq('the prose stripper returns undefined for whitespace', stripStega('   '), undefined)
 
-console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
-process.exit(failures ? 1 : 0)
+done()

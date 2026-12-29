@@ -67,6 +67,14 @@ export const CONTACT_PAGE = {_id: 'page-contact', _type: 'page', title: 'Contact
 /** The site draws the page from its pieces (and not from its old fields). */
 export const isPieces = (page: any): boolean => has(page?.sections) && !has(page?.body)
 
+/** The block whose heading the site draws as the page's main one (PageWhole.astro): on a page with a file of its own, the first
+    Text block that has a heading. */
+export function mainHeadingKey(doc: any, sections: any[]): string | undefined {
+  const slug = doc?.slug?.current
+  if (doc?._type !== 'page' || !(slug === 'about' || Object.hasOwn(NAMES, slug ?? ''))) return undefined
+  return sections.find((s: any) => s?._type === 'textSection' && s.heading)?._key
+}
+
 /** The fields a page with a file of its own has as blocks, or null for any page made of blocks already. `form` is the contact form's document. */
 export function pageAsBlocks(doc: any, form?: any): Record<string, any> | null {
   if (isFixedAbout(doc)) return aboutAsBlocks(doc)

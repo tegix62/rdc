@@ -28,7 +28,7 @@ import {blankLayout, stackLayout} from '../../../src/lib/layout/pageBody'
 import {ADD_CHOICES} from '../../../src/lib/blocks'
 import {readingLayout} from '../../../src/lib/layout/readingLayout'
 import {embedWidth, parseEmbed} from '../../../src/lib/embed'
-import {itemAspect, itemKind, plainText} from '../../../src/lib/builder/rows'
+import {captionWords, itemAspect, itemKind, plainText} from '../../../src/lib/builder/rows'
 import {aspectNumber, cellAspect, hasSlots} from '../../../src/lib/slotShape'
 import {layoutLattice} from '../../lib/layoutsModel'
 import {measureFromDom} from '../../lib/measureDom'
@@ -38,28 +38,28 @@ import type {NewKind} from '../../../src/lib/layout/pageBody'
 import {Chooser} from './Chooser'
 import {createPortal, flushSync} from 'react-dom'
 import {useKeepTyping} from './useKeepTyping'
-import {KeyboardDown, OnPiece, RemoveButton} from './PhoneChrome'
-import {IconButton} from '../button'
+import {afterPress, OnPiece} from './PhoneChrome'
 import type {Beside} from './PhoneChrome'
 import {tappedAt} from './caret'
-import {Pictures} from './Pictures'
+import {cdnSrc, Pictures} from './Pictures'
 import {edgeScroll} from './edgeScroll'
 import {useHold, type Press} from './hold'
-import {Plus} from './Plus'
-import {VideoSettings} from './VideoSettings'
+import {dashed, Plus, PlusButton} from './Plus'
 import {Clip, useClips} from './Clip'
-import {BlockFace, BlockFields, hasFields} from './BlockFace'
-import {setImage, setItemField} from '../../../src/lib/builder/edit'
-import {DealsStrip} from './DealsStrip'
-import {cdnSrc, pageSize} from './PageCanvas'
+import {BlockFace, hasFields} from './BlockFace'
+import {PickButtons, PieceFields, underPiece} from './PickedPiece'
+import {newPicture, setImage, setItemField} from '../../../src/lib/builder/edit'
+import {DealsStrip, useDeals} from './DealsStrip'
+import {pageSize} from './PageCanvas'
 import {useDeleteKey} from './useDeleteKey'
 import type {GridId} from './gridLines'
 import {FEEL_CSS, give, lean, step, useSlide, useArea} from './feel'
 import type {Hold, Spot} from './feel'
 import {makeRoom, moveLoose} from '../../../src/lib/builder/loose'
 import {keyOf, drawnAt, tied, topsOf} from '../../../src/lib/builder/postMove'
-import {TypeWords, WordTools, caretLine, drawnRuns} from './TypeWords'
-import {canType, isHead, putWords, runsOf} from '../../../src/lib/builder/words'
+import {TypeWords, caretLine} from './TypeWords'
+import {DrawnWords} from './DrawnWords'
+import {canType, isHead, putWords} from '../../../src/lib/builder/words'
 import {LATTICE_OF, columnLines} from './gridLines'
 import {insertInPost, layoutForOrder, moveInPost, removeFromPost} from '../../../src/lib/layout/postOrder'
 import {COLOR, NAVY} from '../look'
@@ -77,13 +77,6 @@ const EditContext = createContext<EditApi | null>(null)
 /* The page's faces (src/styles/parts/01-base.css): Gothic A1 for reading, Inter Tight for headings; loaded in sanity.config.ts */
 const BODY_FACE = "'Gothic A1', sans-serif"
 const HEADING_FACE = "'Inter Tight Variable', 'Inter Tight', sans-serif"
-
-/* image-<id>-<W>x<H>-<ext> to a CDN address, by hand: no dependency, nothing stored. */
-export function imageSrc(item: any, projectId: string, dataset: string): string | null {
-  const ref = item?.asset?._ref
-  const m = typeof ref === 'string' ? /^image-([A-Za-z0-9]+)-(\d+x\d+)-([a-z0-9]+)$/.exec(ref) : null
-  return m ? `https://cdn.sanity.io/images/${projectId}/${dataset}/${m[1]}-${m[2]}.${m[3]}?w=800&auto=format` : null
-}
 
 const css = (s: string): CSSProperties =>
   Object.fromEntries(s.split(';').filter(Boolean).map((d) => {
@@ -134,9 +127,14 @@ const TYPE_CSS = `
 [data-prose] [data-typing]>*{margin:0 0 calc(4*var(--b));min-height:calc(3*var(--b));hyphens:auto}
 [data-prose] [data-typing]>[data-h]{margin:calc(6*var(--b)) 0 0;font-family:${HEADING_FACE};font-weight:700;position:relative;top:calc(var(--bb) - var(--base-head,calc(1.5*var(--b) + 0.36em)))}
 [data-prose] [data-typing]>[data-h]:first-child{margin-top:0}
-[data-prose] [data-typing]>[data-list]{padding-left:1.25em}
-[data-prose] [data-typing]>[data-list]::before{content:'– '}
-[data-prose] [data-typing]>[data-list]:has(+[data-list]),[data-prose] [data-typing]>:last-child{margin-bottom:0}
+[data-prose]>[data-list],[data-prose] [data-typing]>[data-list]{position:relative;padding-left:1.25em}
+[data-prose]>[data-list=number],[data-prose] [data-typing]>[data-list=number]{padding-left:calc(40px * var(--s))}
+[data-prose]>[data-list]::before,[data-prose] [data-typing]>[data-list]::before{content:'\\2022';position:absolute;top:0;right:calc(100% - 1.25em);padding-right:.5em}
+[data-prose]>*,[data-prose] [data-typing]>*{counter-reset:item}
+[data-prose]>[data-list=number],[data-prose] [data-typing]>[data-list=number]{counter-reset:none;counter-increment:item}
+[data-prose]>[data-list=number]::before,[data-prose] [data-typing]>[data-list=number]::before{content:counter(item) '.';right:calc(100% - 40px * var(--s))}
+[data-prose]>[data-q],[data-prose] [data-typing]>[data-q]{border-left:calc(3px * var(--s)) solid ${NAVY};padding:0 calc(24px * var(--s));font-style:italic;color:#001c5e}
+[data-prose] [data-typing]>[data-list=""]:has(+[data-list=""]),[data-prose] [data-typing]>[data-list=number]:has(+[data-list=number]),[data-prose] [data-typing]>:last-child{margin-bottom:0}
 `
 
 const allWords = (items: any[]) => items.every((i) => i?._type === 'block')
@@ -144,21 +142,14 @@ function Words({items}: {items: any[]}) {
   const edit = useContext(EditContext)
   if (edit && edit.editing !== null && items.some((b) => b._key === edit.editing) && canType(items)) {
     const body = items.map(({typing: _t, ...b}) => b)
-    return <div data-prose style={PROSE}><TypeWords key={`typing ${items[0]._key}`} body={body} heads at={edit.editing} onStop={() => edit.setEditing(null)} onDone={(next) => edit.commit(body, next)} /></div>
+    return <div data-prose style={PROSE}><TypeWords key={`typing ${items[0]._key}`} body={body} at={edit.editing} onStop={() => edit.setEditing(null)} onDone={(next) => edit.commit(body, next)} /></div>
   }
   return (
     <div data-prose style={PROSE}>
-      {items.map((b, i) => {
-        const last = i === items.length - 1
-        const style: CSSProperties = isHead(b)
-          ? {...HEAD_LINE, margin: `${i > 0 ? 'calc(6 * var(--b))' : '0'} 0 0`, position: 'relative', top: 'calc(var(--bb) - var(--base-head, calc(1.5 * var(--b) + 0.36em)))', textWrap: 'balance'} as CSSProperties
-          : {margin: last || (b.listItem && items[i + 1]?.listItem) ? 0 : '0 0 calc(4 * var(--b))', paddingLeft: b.listItem ? '1.25em' : 0, hyphens: 'auto', textWrap: 'pretty'} as CSSProperties // as the page's .prose p
-        return (
-          <p key={b._key ?? i} data-key={b._key} style={style}>
-            {b.listItem ? '– ' : ''}{hasWords(b) ? drawnRuns(runsOf(b)) : edit && i === 0 && !items.some(hasWords) ? <span style={{borderBottom: `1px solid ${INK}`}}>Type here</span> : ''}
-          </p>
-        )
-      })}
+      <DrawnWords body={items} keyed="key" look={(b, i) => (isHead(b)
+        ? {...HEAD_LINE, margin: `${i > 0 ? 'calc(6 * var(--b))' : '0'} 0 0`, position: 'relative', top: 'calc(var(--bb) - var(--base-head, calc(1.5 * var(--b) + 0.36em)))', textWrap: 'balance'} as CSSProperties
+        : {margin: i === items.length - 1 || (b.listItem && items[i + 1]?.listItem === b.listItem) ? 0 : '0 0 calc(4 * var(--b))', hyphens: 'auto', textWrap: 'pretty'} as CSSProperties /* as the page's .prose p */)}
+        empty={(_b, i) => (edit && i === 0 && !items.some(hasWords) ? <span style={{borderBottom: `1px solid ${INK}`}}>Type here</span> : '')} />
     </div>
   )
 }
@@ -196,18 +187,30 @@ function Block({item, src}: {item: any; src: (i: any) => string | null}) {
     const fileOf = (x: any) => src(itemKind(x) === 'video' ? x.videoPoster : x.image)
     if (parts.some((x) => fileOf(x) || itemKind(x) !== 'image')) {
       const slot = hasSlots(item) ? aspectNumber(cellAspect(item, parts)) : null
-      return (
-        <div data-block-pictures style={{display: 'flex', gap: 8}}>
+      /* as the site: the row's heading over it, each picture's caption under it */
+      const said: CSSProperties = {margin: 0, font: `400 calc(16px * var(--s))/1.5 'Gothic A1', sans-serif`, color: '#666666', overflowWrap: 'break-word'}
+      return (<>
+        {item.heading && <h2 data-row-heading style={{margin: '0 0 calc(24px * var(--s))', font: `700 calc(16px * var(--s))/1.2 ${HEADING_FACE}`, color: NAVY}}>{item.heading}</h2>}
+        <div data-block-pictures style={{display: 'flex', gap: 8, alignItems: 'flex-start'}}>
           {parts.map((x, i) => {
             const a = slot ?? itemAspect(x) ?? 1
             const file = fileOf(x)
             const shape: CSSProperties = {flex: `${a} 1 0`, minWidth: 0, aspectRatio: String(a), boxSizing: 'border-box'}
-            if (file) return <img key={x._key ?? i} src={file} alt="" style={{...shape, objectFit: item.rowLayout === 'fit' ? 'contain' : 'cover', display: 'block'}} />
-            if (itemKind(x) === 'text') return <div key={x._key ?? i} style={{...shape, aspectRatio: undefined}}>{plainText(x.body)}</div>
-            return <div key={x._key ?? i} style={{...shape, background: GREY_FILL, font: '12px/18px sans-serif', padding: x.videoSrc ? 0 : 8}}>{itemKind(x) === 'video' ? <Clip src={x.videoSrc}>Video</Clip> : ''}</div>
+            const under = itemKind(x) === 'text' ? '' : captionWords(x.caption)
+            const flat: CSSProperties = under ? {width: '100%', aspectRatio: String(a), boxSizing: 'border-box'} : shape
+            const face = file ? <img key={x._key ?? i} src={file} alt="" style={{...flat, objectFit: item.rowLayout === 'fit' ? 'contain' : 'cover', display: 'block'}} />
+              : itemKind(x) === 'text' ? <div key={x._key ?? i} style={{...shape, aspectRatio: undefined}}>{plainText(x.body)}</div>
+              : <div key={x._key ?? i} style={{...flat, background: GREY_FILL, font: '12px/18px sans-serif', padding: x.videoSrc ? 0 : 8}}>{itemKind(x) === 'video' ? <Clip src={x.videoSrc}>Video</Clip> : ''}</div>
+            if (!under) return face
+            return (
+              <figure key={x._key ?? i} style={{margin: 0, flex: `${a} 1 0`, minWidth: 0}}>
+                {face}
+                <figcaption data-caption={x._key} style={{marginTop: 'calc(8px * var(--s))'}}>{Array.isArray(x.caption) ? <DrawnWords body={x.caption.filter((b: any) => captionWords([b]))} look={() => said} /> : <p style={said}>{under}</p>}</figcaption>
+              </figure>
+            )
           })}
         </div>
-      )
+      </>)
     }
     return <div data-block-empty style={{...frame, alignItems: 'center', minHeight: 96}}><Plus /></div>
   }
@@ -226,7 +229,6 @@ function Block({item, src}: {item: any; src: (i: any) => string | null}) {
 
 
 /* The one picture a box holds (an image in the text, or a media row of one, which is what Place here makes), if it holds one. */
-const ANY = {} // no layout is this: what follows does not wait for a new one
 const NEW_ITEM = '+' // a row with nothing in it: the picture picked becomes its first
 /* a reference's id, or the id itself */
 const assetOf = (a: any): string | undefined => (typeof a === 'string' ? a : a?._ref ?? a?.asset?._ref)
@@ -356,16 +358,26 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   }, [model, dw, fontsIn])
 
   /* ---- picks, deals, saving ---- */
-  const [picked, setPicked] = useState<number[]>([])
+  /* a pick is of the piece, not of its place in the list (the keys of what it held): Undo, a deal or a move leaves it on it */
+  const [pickKeys, setPickKeys] = useState<string[][]>([])
+  const keysOf = (c: Cell) => c.piece.items.map((i: any) => String(i?._key))
+  const picked: number[] = []
+  for (const keys of pickKeys) {
+    const at = keys.reduce<Cell | undefined>((found, k) => found ?? model?.cells.find((c) => keysOf(c).includes(k)), undefined)
+    if (at && !picked.includes(at.index)) picked.push(at.index)
+  }
+  const setPicked = (next: number[] | ((was: number[]) => number[])) => {
+    const list = typeof next === 'function' ? next(picked) : next
+    setPickKeys(list.flatMap((i) => { const c = model?.cells.find((k) => k.index === i); return c ? [keysOf(c)] : [] }))
+  }
   const selected: number | null = picked.length === 1 ? picked[0] : null
-  const [deals, setDeals] = useState<Layout[]>([])
-  const [follow, setFollow] = useState<{keys: string[]; from: unknown} | null>(null) // the pieces that were picked, found again in the next deal
   const [asked, setAsked] = useState<{key: string; item?: string; poster?: boolean} | null>(null) // the box the pictures are shown for
   const closePictures = useCallback(() => setAsked(null), [])
   const [chooser, setChooser] = useState<{x: number; y: number; before?: string; after?: string} | null>(null) // `before`: a plus between two pieces, in front of this block; `after`: the plus of the words, behind this paragraph
   const [lift, setLift] = useState<{index: number; dx: number; dy: number; at: string; scale: number; line: number | null} | null>(null) // Phone: the piece under the finger, and where it would land
   const docId = String(doc._id ?? '').replace(/^drafts\./, '')
-  useEffect(() => { setPicked([]); setDeals([]); setAsked(null) }, [docId])
+  const {list: deals, add: addDeal, keep: keepDeal} = useDeals<Layout>(docId)
+  useEffect(() => { setPicked([]); setAsked(null) }, [docId])
   /* the box that is typed in is the picked one, however the typing began (a new text's does by itself) */
   useEffect(() => {
     const at = editing === null || picked.length ? undefined : model?.cells.find((c) => c.piece.items.some((i) => i?._key === editing))
@@ -407,7 +419,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const current = deals.findIndex((d) => !!layout && d.latticeId === layout.latticeId && JSON.stringify(d.boxes) === JSON.stringify(layout.boxes))
   /* a new layout goes on the page and into the strip */
   const take = (next: Layout) => {
-    setDeals((d) => [...(d.length ? d : saved ? [saved] : []), next])
+    addDeal(next, saved ?? undefined, -1) // a post's thumbnails stay as they were made: one moved by hand since lights none
     save(next, true)
     onLaid?.()
   }
@@ -422,24 +434,14 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       next = readingLayout(dealBody, layoutLattice(layout), Math.floor(Math.random() * 1e9), ids.size ? base : null, ids)
       if (JSON.stringify(next.boxes) !== now) break
     }
-    if (picked.length) setFollow({keys: (model?.cells ?? []).filter((c) => picked.includes(c.index)).flatMap((c) => c.piece.items.map((i: any) => String(i?._key))), from: spec})
     take(next!)
   }
-  /* the picks stay on the same pieces after a deal, so Shuffle can be pressed again */
-  useEffect(() => {
-    if (!follow || !model || spec === follow.from) return
-    const keys = new Set(follow.keys)
-    const there = model.cells.filter((c) => c.piece.items.some((i: any) => keys.has(String(i?._key))))
-    if (!there.length) return // not drawn yet
-    setPicked(there.map((c) => c.index))
-    setFollow(null)
-  }, [model, follow, spec])
   const regrid = (g: GridId) => {
     if (!saved || !hasContent || saved.latticeId === LATTICE_OF[g]) return // before a layout is saved the grid only changes how the page is drawn
     setPicked([])
     const next = readingLayout(dealBody, LATTICES[LATTICE_OF[g]], Math.floor(Math.random() * 1e9), bakeView(saved))
     if (current < 0) { take(next); return }
-    setDeals((d) => d.map((l, i) => (i === current ? next : l))) // the same layout on another grid: its thumbnail stays where it is
+    keepDeal(current, next) // the same layout on another grid: its thumbnail stays where it is
     save(next, true)
     onLaid?.()
   }
@@ -491,16 +493,16 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     if (!picked.length) askEmpty(c)
     setPicked((p) => (p.includes(c.index) ? [] : [c.index])) // one at a time: another may be off the screen
   }
-  const changeImage = (assetId: string, key: string, itemKey?: string) => {
+  const changeImage = (assetId: string, key: string, itemKey?: string, field: 'image' | 'videoPoster' = 'image') => {
     /* on the post as it is when the picture is there: an upload takes a while, and words may have been typed meanwhile */
-    const ref = {_type: 'reference', _ref: assetId}
+    const image = newPicture(assetId)
     write((d: any) => {
-      if (key === 'header') return {mainImage: {...(d.mainImage ?? {_type: 'image'}), asset: ref}}
+      if (key === 'header') return {mainImage: {...(d.mainImage ?? {_type: 'image'}), asset: image.asset}}
       const all: any[] = Array.isArray(d.body) ? d.body : []
       if (!all.some((i) => i?._key === key)) return null
-      if (itemKey === NEW_ITEM) return {body: all.map((i) => (i?._key === key ? {...i, items: [{_type: 'mediaImage', _key: `${key}i`, image: {_type: 'image', asset: ref}}]} : i))}
-      if (itemKey) { const next = setImage(all, key, itemKey, assetId); return next === all ? null : {body: next} }
-      return {body: all.map((i) => (i?._key === key ? {...i, asset: ref} : i))}
+      if (itemKey === NEW_ITEM) return {body: all.map((i) => (i?._key === key ? {...i, items: [{_type: 'mediaImage', _key: `${key}i`, image}]} : i))}
+      if (itemKey) { const next = setImage(all, key, itemKey, assetId, field); return next === all ? null : {body: next} }
+      return {body: all.map((i) => (i?._key === key ? {...i, asset: image.asset} : i))}
     })
   }
   /* Typing: one patch when the typing stops. */
@@ -529,7 +531,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     return {...l, boxes, heightUnits: Math.max(...boxes.map((b) => b.y + b.h)) + 2}
   }
   /* a Button or an Embed just placed is picked as soon as it is drawn, with the cursor in its first field */
-  const showFields = (key: string) => { setFresh(key); setFollow({keys: [key], from: ANY}) }
+  const showFields = (key: string) => { setFresh(key); setPickKeys([[key]]) }
   /* The post in a new order, and its layout made again for it (the other boxes keep their columns), in one patch. */
   const reorder = (next: any[], moved: string[]) => {
     if (!saved) { write({body: next}, {body: list}); return }
@@ -544,7 +546,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const body = list.map((b) => (b === was ? next : b))
     if (next._type !== was._type) setPicked([])
     const shape = (b: any) => (b._type === 'embed' ? JSON.stringify([embedWidth(b.code), parseEmbed(b.code)?.height]) : b._type)
-    if (inReadingOrder(saved) && shape(next) !== shape(was)) { setFollow({keys: [next._key], from: spec}); reorder(body, [next._key]) }
+    if (inReadingOrder(saved) && shape(next) !== shape(was)) { setPickKeys([[next._key]]); reorder(body, [next._key]) }
     else write({body}, {body: list})
   }
   const askAdded = (added: {list: any[]; key: string}) => { const at = pictureIn(added.list[added.list.length - 1]); if (at) setAsked(at) }
@@ -610,11 +612,6 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const next = setItemField(list, rowKey, pickedVideo._key, field, value)
     if (next !== list) write({body: next}, {body: list})
   }
-  const changePoster = (assetId: string, rowKey: string) => {
-    if (!pickedVideo) return
-    const next = setItemField(list, rowKey, pickedVideo._key, 'videoPoster', {_type: 'image', asset: {_type: 'reference', _ref: assetId}})
-    if (next !== list) write({body: next}, {body: list})
-  }
   const pickedCell = selected !== null ? model?.cells.find((c) => c.index === selected) : undefined
   const pickedFirst = pickedCell?.piece.items[0]
   const pickedIsText = pickedFirst?._type === 'block'
@@ -622,7 +619,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   /* a video in a row: its settings go in the bar */
   const pickedVideo = pickedFirst?._type === 'mediaRowSection' ? (pickedFirst.items ?? []).find((i: any) => i?._type === 'mediaVideo') : undefined
   const pickedFields = picked.length === 1 && (hasFields(pickedFirst?._type) || !!pickedVideo)
-  const askPicture = (poster = false) => { const at = poster ? {key: pickedFirst?._key} : pickedPicture; if (typeof at?.key === 'string') setAsked({...(at as {key: string; item?: string}), poster}) }
+  const askPicture = (poster = false) => { const at = poster ? {key: pickedFirst?._key, item: pickedVideo?._key} : pickedPicture; if (typeof at?.key === 'string') setAsked({...(at as {key: string; item?: string}), poster}) }
   /* an empty picture shows the pictures at once */
   const askEmpty = (c: Cell) => { const at = pictureIn(c.piece.items[0]); if (at && !at.asset) setAsked(at) }
 
@@ -785,15 +782,18 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const newWords = editing !== null && !picked.length && !!model?.rest.some((p) => p.items.some((i) => i?._key === editing))
   const picks = newWords ? 1 : picked.length // a phone shows the tools of a pick for it
   useEffect(() => { onState({hasContent, picked: picks}) }, [hasContent, picks])
-  const actions = newWords && !quiet && !out ? <><WordTools heads onAdd={plusInWords} />{phone && !beside && <KeyboardDown />}</> : !(picked.length && !quiet && !out) ? null : (
-    <>
-      {picked.length === 1 && pickedVideo && typeof pickedFirst?._key === 'string' && <VideoSettings phone={!!phone} item={pickedVideo} onSet={setVideo} onPoster={() => { askPicture(true) }} onEdit={() => onEdit(pickedFirst._key, pickedVideo._key)} />}
-      {picked.length === 1 && pickedIsText && typeof pickedFirst?._key === 'string' && (editing
-        ? <><WordTools heads onAdd={plusInWords} />{phone && !beside && <KeyboardDown />}</>
-        : <IconButton icon="edit" label="Edit" onPress={() => { const items = pickedCell?.piece.items ?? []; if (canType(items)) setEditing(items[items.length - 1]._key); else onEdit(pickedFirst._key) }} data-bar-edit="" />)}
-      {picked.length === 1 && pickedPicture && <IconButton icon="picture" label="Change image" onPress={() => { askPicture() }} data-change-image="" />}
-      <RemoveButton onPress={() => { setEditing(null); removePicked() }} />
-    </>
+  const one = picked.length === 1
+  const text = one && pickedIsText && typeof pickedFirst?._key === 'string'
+  const actions = newWords && !quiet && !out ? <PickButtons words={{onAdd: plusInWords}} keyboard={!!phone && !beside} /> : !(picked.length && !quiet && !out) ? null : (
+    <PickButtons
+      video={one && pickedVideo && typeof pickedFirst?._key === 'string' ? {phone: !!phone, item: pickedVideo, onSet: setVideo, onPoster: () => { askPicture(true) }, onEdit: () => onEdit(pickedFirst._key, pickedVideo._key)} : undefined}
+      onPicture={one && pickedPicture ? () => { askPicture() } : undefined}
+      /* the form at this picture: its caption and alt text are typed there, as a video's are */
+      onEdit={one && pickedPicture && pickedPicture.item !== NEW_ITEM && !pickedVideo ? () => onEdit(pickedPicture.key, pickedPicture.item) : undefined}
+      onWords={text && !editing ? () => { const items = pickedCell?.piece.items ?? []; if (canType(items)) setEditing(items[items.length - 1]._key); else onEdit(pickedFirst._key) } : undefined}
+      words={text && editing ? {onAdd: plusInWords} : undefined}
+      keyboard={text && !!editing && !!phone && !beside}
+      onRemove={() => { setEditing(null); removePicked() }} />
   )
   const kbPad = useKeepTyping(!!phone && !beside && (!!editing || typingField), scroller, () => caretLine() ?? scroller.current?.querySelector<HTMLElement>('[data-typing], [data-block-fields] :focus') ?? null, [editing, typingField])
   /* a picked Button or Embed shows what it is made of under it: where that is, measured on the page */
@@ -802,11 +802,11 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const wrap = scroller.current?.querySelector<HTMLElement>('[data-page-wrap]')
     if (!cell || !wrap) { if (fieldsAt) setFieldsAt(null); return }
     const c = cell.getBoundingClientRect(), w = wrap.getBoundingClientRect()
-    const width = Math.min(360, w.width - 16)
-    const next = {x: Math.round(Math.max(8, Math.min(c.left - w.left, w.width - width - 8))), y: Math.round(c.bottom - w.top + 8 + (barBelow && !phone ? 48 : 0)), width}
+    const at = underPiece(c.left - w.left, c.bottom - w.top, w.width, barBelow && !phone)
+    const next = {...at, x: Math.round(at.x)}
     if (JSON.stringify(next) !== JSON.stringify(fieldsAt)) setFieldsAt(next)
   })
-  const src = (i: any) => imageSrc(i, projectId, dataset)
+  const src = (i: any) => cdnSrc(i?.asset?._ref, projectId, dataset)
   const thumbs = <DealsStrip bar={!!phone} readable={!!saved} rows={{sections: Array.isArray(body) ? body : [], layout: column}} rowsOn={!spec} onRows={() => { if (spec) { setPicked([]); save(undefined) } }} deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={!spec || current < 0 ? -1 : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true); onLaid?.() }} latticeId={layout?.latticeId ?? gridId} />
   const firstText = model?.cells.find((c) => c.piece.items.some((i: any) => i?._type === 'block'))
   const baseline = gridOn && moving // the text lines are there only while a box moves, as on every page
@@ -840,11 +840,8 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                       {picked.includes(c.index) && !editing && <span data-pick={allWords(c.piece.items) ? 'words' : ''} style={{position: 'absolute', inset: 0, border: `1.5px solid ${NAVY}`, boxSizing: 'border-box', pointerEvents: 'none'}} />}
                       {/* the plus between this piece and the one before it */}
                       {i > 0 && !lift && !editing && (!saved || inReadingOrder(saved)) && typeof c.piece.items[0]?._key === 'string' && list.some((b) => b?._key === c.piece.items[0]._key) && (
-                        <button type="button" data-add-zone data-plus-spot="gap" data-plus-open={chooser?.before === c.piece.items[0]._key ? '' : undefined} aria-label="Place here" onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => { e.stopPropagation(); const r = scroller.current!.getBoundingClientRect(); setPicked([]); setChooser({x: 8, y: Math.max(8, e.currentTarget.getBoundingClientRect().bottom - r.top), before: c.piece.items[0]._key}) }}
-                          style={{position: 'absolute', left: 'calc(50% - 28px)', top: -34, width: 56, height: 44, zIndex: 5, margin: 0, padding: 0, border: 0, borderRadius: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation'}}>
-                          <span style={{display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff', width: 32, height: 20}}><Plus /></span>
-                        </button>
+                        <PlusButton kind="gap" open={chooser?.before === c.piece.items[0]._key} onPress={(e) => { const r = scroller.current!.getBoundingClientRect(); setPicked([]); setChooser({x: 8, y: Math.max(8, e.currentTarget.getBoundingClientRect().bottom - r.top), before: c.piece.items[0]._key}) }}
+                          style={{left: 'calc(50% - 28px)', top: -34, width: 56, height: 44, zIndex: 5}} hole={{width: 32, height: 20}} />
                       )}
                     </div>
                   ))}
@@ -878,7 +875,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                 </div>
               )}
               {(saved || !spec) && !out && (
-                <div data-add-zone onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { const r = e.currentTarget.closest('[data-page-wrap]')!.getBoundingClientRect(); setPicked([]); setChooser({x: r.width / 2, y: Math.round(e.currentTarget.getBoundingClientRect().bottom - r.top) + 4}) }} style={{margin: phone === 'phone' ? '16px 16px 0' : '16px 0 0', height: 48, border: `2px dashed #8fa5e6`, color: NAVY, font: '700 13px "Inter Tight", sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: '#fff'}} aria-label="Place here"><Plus /></div>
+                <div data-add-zone onPointerDown={(e) => e.stopPropagation()} {...afterPress((e) => { const r = e.currentTarget.closest('[data-page-wrap]')!.getBoundingClientRect(); setPicked([]); setChooser({x: r.width / 2, y: Math.round(e.currentTarget.getBoundingClientRect().bottom - r.top) + 4}) })} style={{margin: phone === 'phone' ? '16px 16px 0' : '16px 0 0', height: 48, border: dashed(), color: NAVY, font: '700 13px "Inter Tight", sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: '#fff'}} aria-label="Place here"><Plus /></div>
               )}
               {model && model.rest.length > 0 && (
                 <div data-rest style={{marginTop: 24, borderTop: newWords ? undefined : `1px solid ${INK}`, padding: phone === 'phone' ? '12px 16px 0' : '12px 0 0', color: INK, fontFamily: BODY_FACE, fontSize: phone === 'phone' ? 16 : `calc(${LAYOUT_TEXT_PX}px * var(--s))`}}>
@@ -888,11 +885,11 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
             </div>
           </div>
           {chooser && <Chooser reveal={!!phone} x={chooser.x} y={chooser.y} only={chooser.after ? ['image', 'button', 'embed'] : ['image', 'text', 'button', 'embed']} onCancel={() => setChooser(null)} onChoose={(k) => addBox(k as NewKind)} />}
-          {fieldsAt && pickedFields && pickedFirst && <BlockFields key={pickedVideo?._key ?? pickedFirst._key} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} item={pickedVideo ?? list.find((b) => b?._key === pickedFirst._key) ?? pickedFirst} {...fieldsAt} focus={fresh === pickedFirst._key} onChange={(next) => { const row = pickedVideo && list.find((b) => b?._key === pickedFirst._key); setBlock(row ? {...row, items: row.items.map((i: any) => (i._key === next._key ? next : i))} : next) }} onTyping={setTypingField} />}
+          {fieldsAt && pickedFields && pickedFirst && <PieceFields key={pickedVideo?._key ?? pickedFirst._key} piece={list.find((b) => b?._key === pickedFirst._key) ?? pickedFirst} video={pickedVideo} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} {...fieldsAt} focus={fresh === pickedFirst._key} onPiece={setBlock} onTyping={setTypingField} />}
         </div>
       </div>
       {phone && actions && slot && createPortal(actions, slot)}
-      {asked && <Pictures now={assetOf(asked.poster ? pickedVideo?.videoPoster?.asset : asked.key === 'header' ? doc.mainImage?.asset : asked.item ? list.find((b) => b?._key === asked.key)?.items?.find((i: any) => i._key === asked.item)?.image?.asset : pictureIn(list.find((b) => b?._key === asked.key))?.asset)} phone={!!phone} onClose={closePictures} onPick={(id) => (asked.poster ? changePoster(id, asked.key) : changeImage(id, asked.key, asked.item))} />}
+      {asked && <Pictures now={assetOf(asked.poster ? pickedVideo?.videoPoster?.asset : asked.key === 'header' ? doc.mainImage?.asset : asked.item ? list.find((b) => b?._key === asked.key)?.items?.find((i: any) => i._key === asked.item)?.image?.asset : pictureIn(list.find((b) => b?._key === asked.key))?.asset)} phone={!!phone} onClose={closePictures} onPick={(id) => changeImage(id, asked.key, asked.item, asked.poster ? 'videoPoster' : 'image')} />}
       {(hasContent || !!spec) && (phone === 'wide' ? thumbs : !phone && strip ? createPortal(thumbs, strip) : null)}
     </div>
     </EditContext.Provider>

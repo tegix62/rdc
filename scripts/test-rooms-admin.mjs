@@ -73,6 +73,35 @@ check('401 names team keys it could not fetch', (await why({token: T}, {ACCESS_T
 const created = await call('/rooms', {token: T, method: 'POST', body: {slug: 'halfmoon-coffee', company: 'Halfmoon Coffee', templateName: 'Brand identity', status: 'active'}})
 const room = await created.json()
 check('create room', created.status === 200 && room.slug === 'halfmoon-coffee')
+/* A save that arrives empty or cut off changes nothing */
+{
+  const disclaimer = await S.getSetting(db, 'disclaimer')
+  await S.putSetting(db, 'disclaimer', 'Keep me')
+  const person = await S.addPerson(db, room.id, {name: 'Pat', email: 'pat@example.com'}, '2026-01-01T00:00:00Z')
+  const pid = person.person.id
+  await S.setContractUrl(db, pid, 'https://example.com/contract.pdf')
+  await S.setContractSigned(db, pid, true, '2026-01-01T00:00:00Z')
+  await S.putSetting(db, 'pay_url', 'https://pay.example.com/a')
+  await call(`/rooms/${room.id}/paid`, {token: T, method: 'POST', body: {paid: true}})
+  for (const [name, p, method] of [['contract link', `/people/${pid}`, 'PATCH'], ['signed', `/people/${pid}/signed`, 'POST'], ['paid', `/rooms/${room.id}/paid`, 'POST'], ['setting', '/settings/disclaimer', 'PUT']]) {
+    const r = await call(p, {token: T, method})
+    check(`an empty ${name} save is refused`, r.status === 400, r.status)
+  }
+  const kept = await db.prepare('SELECT contract_url, contract_signed_at FROM room_people WHERE id = ?').bind(pid).first()
+  check('the contract link and signed date are still there', kept.contract_url === 'https://example.com/contract.pdf' && !!kept.contract_signed_at, JSON.stringify(kept))
+  check('the setting and Paid are still there', (await S.getSetting(db, 'disclaimer')) === 'Keep me' && !!(await S.getPaid(db, await S.getRoom(db, room.id))))
+  const clear = await call(`/people/${pid}`, {token: T, method: 'PATCH', body: {contractUrl: null}})
+  check('clearing the contract link on purpose still works', clear.status === 200 && !(await db.prepare('SELECT contract_url FROM room_people WHERE id = ?').bind(pid).first()).contract_url)
+  /* a new shared link is a new payment */
+  await S.putSetting(db, 'pay_url', 'https://pay.example.com/b')
+  check('a new shared pay link takes the old Paid off', !(await S.getPaid(db, await S.getRoom(db, room.id))))
+  await S.putSetting(db, `paid:${room.id}`, JSON.stringify({at: '2026-01-01T00:00:00Z', url: null}))
+  check('a Paid marked before this, on the shared link, stands', !!(await S.getPaid(db, await S.getRoom(db, room.id))))
+  await S.putSetting(db, `paid:${room.id}`, '')
+  await db.prepare('DELETE FROM room_people WHERE id = ?').bind(pid).run()
+  await S.putSetting(db, 'pay_url', '')
+  await S.putSetting(db, 'disclaimer', disclaimer)
+}
 /* Chris opens any room as a client without adding himself: one hidden preview person, a fresh link each time */
 {
   const a = await (await call(`/rooms/${room.id}/preview-link`, {token: T, method: 'POST', body: {}})).json()

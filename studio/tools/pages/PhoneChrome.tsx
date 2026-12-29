@@ -5,7 +5,7 @@
 */
 import {eatSecondPress} from '../secondPress'
 import {useEffect, useRef, useState} from 'react'
-import type {CSSProperties, ReactNode, RefObject} from 'react'
+import type {CSSProperties, MouseEvent, ReactNode, RefObject} from 'react'
 import {Icon} from '../icons'
 import {Group, IconButton, RButton} from '../button'
 import {FINGER} from '../buttonStyle'
@@ -22,6 +22,12 @@ export function PanelChoice({value, onSet}: {value: string; onSet: (v: 'none' | 
 /* The press leaves the cursor where it is: a typing that ended on the press would redraw the bar and move the button from
    under it. What is typed goes in first, so Undo gives it back with the rest. */
 export const RemoveButton = ({onPress}: {onPress: () => void}) => <span style={{marginLeft: 'auto'}} onMouseDown={(e) => e.preventDefault()}><IconButton icon="remove" label="Remove" onPress={() => { eatSecondPress(); (document.activeElement as HTMLElement | null)?.blur?.(); onPress() }} data-bar-remove="" /></span>
+/* A plus pressed while words are typed: the typing ends after the press, not on it. Ending it takes the bar away, the page
+   moves, and a plus at the foot of the page would slide out from under the finger. */
+export const afterPress = (go: (e: MouseEvent<HTMLElement>) => void) => ({
+  onMouseDown: (e: MouseEvent) => e.preventDefault(),
+  onClick: (e: MouseEvent<HTMLElement>) => { const at = document.activeElement as HTMLElement | null; if (at?.isContentEditable) at.blur(); go(e) },
+})
 /* while words are typed: puts the keyboard away */
 export const KeyboardDown = () => <IconButton icon="chevron-down" label="Close the keyboard" onPress={() => (document.activeElement as HTMLElement | null)?.blur?.()} data-keyboard-down="" />
 

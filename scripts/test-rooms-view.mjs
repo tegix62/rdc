@@ -36,6 +36,10 @@ await S.editUpdate(db, u1.id, {words: 'Here are my first sketches.\n\nTap the on
 await S.publishUpdate(db, u1.id, '2026-12-04T15:00:00Z')
 await S.answerQuestion(db, q.id, jordan.id, 'yes', '2026-12-05T09:00:00Z')
 
+/* a mood board of its own: an Are.na piece and a dropped picture */
+const dropped = await S.addItem(db, r.id, {phaseId: ph[1].id, kind: 'image', originalKey: 'o3', clientKey: 'c3', width: 800, height: 600}, now)
+await db.prepare("INSERT INTO room_arena_blocks (room_id, block_id, number, image_key, first_seen_at) VALUES (?, 'b1', 1, 'arena/1.jpg', ?)").bind(r.id, now).run()
+await db.prepare('UPDATE room_updates SET board_json = ? WHERE id = ?').bind(JSON.stringify([{a: 1}, {i: dropped.number}]), u1.id).run()
 const data = await loadData(db, await S.getRoom(db, r.id), jordan.id, 'active')
 const v = roomView(data, 'active')
 const s = JSON.stringify(v)
@@ -63,6 +67,9 @@ await S.setNoteStatus(db, q.id, 'addressed')
 const v2 = roomView(await loadData(db, await S.getRoom(db, r.id), jordan.id, 'active'), 'active')
 check('addressed question shows locked', v2.updates[0].questions[0].locked === true)
 check('phases in job order with status', v.phases.length === 7 && v.phases[0].status === 'done' && v.phases[1].status === 'current' && v.phases[1].name === ph[1].name && v.phases.slice(2).every((x) => x.status === 'upcoming'))
+check('active: the update draws its mood board', u.board.length === 2, JSON.stringify(u.board))
+check('closed: no mood board in any update', closed.updates.every((x) => x.board.length === 0) && !JSON.stringify(closed).includes('/arena/'))
+check('closed: a dropped board picture is not served either', !(await loadData(db, await S.getRoom(db, r.id), jordan.id, 'closed')).items.some((i) => i.number === dropped.number))
 check('closed: no board to make a set from', closed.board === undefined && closed.phases.length === 7)
 /* One Google review link for every room, set once (Settings); a room's own link still wins */
 await S.updateRoom(db, r.id, {ask_visible: 1, review_url: null})

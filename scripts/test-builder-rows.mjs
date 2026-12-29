@@ -13,10 +13,10 @@ const outdir = path.join(root, 'node_modules', '.cache', 'builder')
 await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'rows.mjs')
 await build({
-  stdin: {contents: `export {pageRows} from './src/lib/builder/rows.ts'; export * as M from './src/lib/measure.ts'; export {clipShapes} from './src/lib/video.ts';`, resolveDir: root, loader: 'ts'},
+  stdin: {contents: `export {mainHeadingKey} from './src/lib/builder/fixedPage.ts'; export {pageRowsPhone} from './src/lib/builder/phoneRows.ts'; export {pageRows, wordsHeight, ROW_TEXT_TOP, TEXT_MAX} from './src/lib/builder/rows.ts'; export * as M from './src/lib/measure.ts'; export {clipShapes} from './src/lib/video.ts';`, resolveDir: root, loader: 'ts'},
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
-const {pageRows, M, clipShapes} = await import(outfile)
+const {pageRowsPhone, mainHeadingKey, pageRows, wordsHeight, ROW_TEXT_TOP, TEXT_MAX, M, clipShapes} = await import(outfile)
 
 const VP = {width: 1512, height: 900}
 const img = (k, w, h) => ({_type: 'mediaImage', _key: k, image: {asset: {_ref: `image-${k}abc-${w}x${h}-jpg`}}})
@@ -107,6 +107,35 @@ for (const [name, sec, want] of cases) {
   const r = at(names.map((n) => clip(n)))
   check(`three clips on a panel fill it: ${r.items.map((i) => `${i.w}x${i.h}`).join(' ')} against the live 3 x 443x787`, r.items.every((i) => near(i.w, 443) && near(i.h, 787)) && near(r.items[0].x, 32))
   check('clips that wait to be pressed keep the picture limit', at(names.map((n) => clip(n, 'click'))).items[0].h < 600)
+}
+
+/* words beside a picture: headings, lists and quotes take the room they are drawn in, not that of one run of plain words */
+{
+  const long = 'These words are long enough to take several lines of a column, so that an estimate a line short would show. '.repeat(3).trim()
+  const b = (key, more) => ({_type: 'block', _key: key, style: 'normal', children: [{_type: 'span', _key: key + 's', text: long}], ...more})
+  const body = [b('h', {style: 'h2'}), b('q', {style: 'blockquote'}), b('l', {listItem: 'bullet'}), b('n', {listItem: 'number'})]
+  const r = pageRows([row('words', [P('w1'), {_type: 'mediaTextItem', _key: 't', body}])], VP.width, VP)[0]
+  const want = ROW_TEXT_TOP + wordsHeight(body, Math.min(TEXT_MAX, r.items[1].w))
+  check(`words beside a picture: the row holds them (${r.h} for ${want})`, r.h >= want)
+}
+
+/* a Text block's heading takes what the site gives it: 16px bold and 16 under it; the page's main heading 28px */
+{
+  const sec = {_type: 'textSection', _key: 'th', heading: 'Second', body: [{_type: 'block', _key: 'b', children: [{_type: 'span', _key: 's', text: 'Words'}]}]}
+  const plain = pageRows([sec], VP.width, VP)[0].h, main = pageRows([{...sec, pageHeading: true}], VP.width, VP)[0].h
+  check(`a heading over its words: ${plain} and ${main}`, plain === Math.ceil(19.2 + 16 + 24) && main === Math.ceil(33.6 + 16 + 24))
+  const list = [{...sec, heading: ''}, sec]
+  check('the main heading is the first one on a page with a file of its own, and on no other', mainHeadingKey({_type: 'page', slug: {current: 'about'}}, list) === 'th' && mainHeadingKey({_type: 'page', slug: {current: 'contact'}}, list) === 'th' && !mainHeadingKey({_type: 'page', slug: {current: 'studio'}}, list) && !mainHeadingKey({_type: 'caseStudy', slug: {current: 'about'}}, list))
+}
+
+/* a row's heading stands over its pictures and each caption under its own, on a computer and a phone */
+{
+  const bare = row('c0', [P('k1'), P('k2')]), said = row('c1', [{...P('k1'), caption: 'Short'}, P('k2')], {heading: 'Over the row'})
+  for (const [name, rows] of [['computer', (s) => pageRows([s], VP.width, VP)[0]], ['phone', (s) => pageRowsPhone([s], 390)[0]]]) {
+    const a = rows(bare), b = rows(said), more = 24 + 8 // one line of caption and the space over it
+    check(`${name}: the heading is ${b.head}, the caption ${b.items[0].cap}, the row ${b.h} for ${a.h}`, Math.abs(b.head - 43.2) < 0.01 && b.items[0].cap === more && !b.items[1].cap && b.items[0].h === a.items[0].h && b.h === Math.ceil(a.h + b.head + more))
+  }
+  check('on a case study the heading is 16px from its pictures', Math.abs(pageRows([{...said, inBand: true}], VP.width, VP)[0].head - 35.2) < 0.01)
 }
 
 done()

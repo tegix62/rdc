@@ -2,13 +2,11 @@
   The desktop room header and Manage (plan 2026-12-17-rooms-desktop-header-slice-8).
   Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-desktop-header.mjs
 */
-import path from 'node:path'
-import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
+import {DEMO, seededRooms} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const browser = await chromium.launch()
 const errors = []
 const DOTS = /[\u00B7\u2022\u2026\u2192\u2190\u2191\u2193\u2713\u203A\u25B8\u25BE]|\.\.\./
@@ -17,9 +15,9 @@ async function open(viewport, mobile, room) {
   const page = await browser.newPage({viewport, ...(mobile ? {isMobile: true, hasTouch: true} : {})})
   page.setDefaultTimeout(15000)
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
+  await page.goto(DEMO)
   await page.waitForSelector('#bar [data-view="studio"]')
-  for (let i = 0; i < 240; i++) { try { const r = await page.evaluate(() => fetch('https://rumeaudesign.co/api/rooms-admin/rooms').then((x) => x.json())); if (r.some((x) => x.slug === 'gristmill-bakery')) break } catch { /* starting */ } await page.waitForTimeout(500) }
+  await seededRooms(page)
   await page.waitForTimeout(1500)
   await page.click('#bar [data-view="studio"]')
   await page.getByRole('button', {name: new RegExp(room)}).first().click()

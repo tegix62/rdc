@@ -11,13 +11,10 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${ok || !detail ? '' : ` - ${detail}`}`)
-}
+const {check, done} = checker()
 
 const outdir = path.join(root, 'node_modules', '.cache', 'embed-test')
 await mkdir(outdir, {recursive: true})
@@ -81,5 +78,4 @@ check('the real paste renders as one iframe and nothing else',
   check('a poster says the shape before the file does', videoShape({...file, ...poster}) === 0.8)
 }
 
-console.log(failures ? `\n${failures} check(s) failed.` : '\nAll embed checks pass.')
-process.exit(failures ? 1 : 0)
+done()

@@ -11,16 +11,10 @@ import {fileURLToPath} from 'node:url'
 import {mkdir, writeFile} from 'node:fs/promises'
 import {build} from 'esbuild'
 import {chromium} from 'playwright'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, done} = checker()
 
 const dir = path.join(root, 'node_modules', '.cache', 'row-drag-test')
 await mkdir(dir, {recursive: true})
@@ -100,5 +94,4 @@ const m = await page.evaluate(() => window.__moves)
 check('a real long press still drags', m.length === 1 && m[0][0] === 'a' && m[0][1] === 2, JSON.stringify(m))
 
 await browser.close()
-console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
-process.exit(failures ? 1 : 0)
+done()

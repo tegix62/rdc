@@ -28,7 +28,8 @@ import {RoomsTextInput} from '../../studio/tools/rooms/RoomsTextInput'
 import {RoomsTextArea} from '../../studio/tools/rooms/RoomsTextArea'
 import {RoomsCheckbox} from '../../studio/tools/rooms/RoomsCheckbox'
 import {PageSettings} from '../../studio/tools/pages/PageSettings'
-import {TypeWords, WordTools, drawnRuns} from '../../studio/tools/pages/TypeWords'
+import {TypeWords, WordTools} from '../../studio/tools/pages/TypeWords'
+import {drawnRuns} from '../../studio/tools/pages/DrawnWords'
 
 const nothing = () => {}
 const theme = buildTheme()
@@ -250,13 +251,13 @@ function Words() {
   const [typing, setTyping] = useState(false)
   const [body, setBody] = useState<any[]>([{_type: 'block', _key: 'a', style: 'normal', markDefs: [], children: [{_type: 'span', _key: 's', text: 'Press these words, choose some, then press a button below.', marks: []}]}])
   return (
-    <Part file="studio/tools/pages/TypeWords.tsx" note="Bold, Italic, Heading, Link and Add here, while words are typed. Pages and posts have it. Rooms type in the same way but without this bar.">
+    <Part file="studio/tools/pages/TypeWords.tsx" note="Bold, Italic, two headings, lists, Quote, Link and Add here, while words are typed. Pages and posts have it. Rooms type in the same way but without this bar.">
       <div className="box" style={{padding: 12, maxWidth: 480, marginBottom: 12}}>
         {typing
-          ? <TypeWords body={body} at="a" heads onDone={setBody} onStop={() => setTyping(false)} />
+          ? <TypeWords body={body} at="a" onDone={setBody} onStop={() => setTyping(false)} />
           : <div data-type-here onClick={() => setTyping(true)} style={{cursor: 'text', minHeight: 24}}>{body.map((p) => <p key={p._key} style={{fontWeight: p.style === 'normal' ? 400 : 700}}>{drawnRuns((p.children ?? []).map((c: any) => ({text: c.text, marks: c.marks ?? []})))}</p>)}</div>}
       </div>
-      <div data-word-bar style={{display: 'flex', alignItems: 'center', width: 'max-content', maxWidth: '100%', height: 44, margin: 2, boxShadow: `0 0 0 2px ${COLOR.navy}`}}><WordTools heads onAdd={nothing} /></div>
+      <div data-word-bar style={{display: 'flex', alignItems: 'center', flexWrap: 'wrap', width: 'max-content', maxWidth: '100%', minHeight: 44, margin: 2, boxShadow: `0 0 0 2px ${COLOR.navy}`}}><WordTools onAdd={nothing} /></div>
     </Part>
   )
 }

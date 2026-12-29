@@ -18,7 +18,9 @@
   Equal slots need nothing of their own here: the site takes the slot shape off on a phone, so a pair or strip of slots is
   drawn as any other (checked against the five case studies at 390x844).
 
-  Not matched, and said so: a caption's height under a picture is not counted. An Edge to edge pair or strip is drawn by the same rules as any pair or
+  A caption stands under its picture and takes its room, and a row's heading stands over the row.
+
+  Not matched, and said so: An Edge to edge pair or strip is drawn by the same rules as any pair or
   strip (no sample on the site to read it from).
 */
 import {gatherLayout} from '../gather'
@@ -26,7 +28,7 @@ import {textItemAspect, TEXT_ITEM} from '../rowText'
 import {isLine} from '../blocks'
 import {isOwnBlock} from '../homeBlocks'
 import {workHeight} from '../workRow'
-import {itemAspect, itemKind, plainText, setting, textHeight, wordsHeight, lineSize, PARA_GAP_PHONE} from './rows'
+import {itemAspect, itemKind, setting, wordsHeight, headHeight, rowHeadHeight, captionHeight, lineSize, PARA_GAP_PHONE} from './rows'
 import type {RowBox, RowItem} from './rows'
 
 export const PHONE_MARGIN = 16
@@ -54,10 +56,12 @@ function mediaRow(sec: any, width: number, height: number): Box {
   const avg = textItemAspect(known)
   const aspectOf = (it: any) => itemAspect(it) ?? avg
   const isText = (it: any) => it._type === TEXT_ITEM
-  const wordsH = (it: any, w: number) => textHeight(plainText(it.body), w, PARA_GAP_PHONE)
+  const wordsH = (it: any, w: number) => wordsHeight(it.body, w, PARA_GAP_PHONE)
   const base = {key: String(sec._key), kind: 'pictures' as const, type: sec._type, edge, panel, wide: sec.wide === true}
   const x0 = Math.round((width - inner) / 2)
-  if (n === 0) return {...base, h: 160, items: []}
+  const head = rowHeadHeight(sec, edge ? width : column)
+  const headed = head ? {head} : {}
+  if (n === 0) return {...base, ...headed, h: head + 160, items: []}
 
   /* three or more: a strip */
   if (n >= 3) {
@@ -69,12 +73,13 @@ function mediaRow(sec: any, width: number, height: number): Box {
       const ar = aspectOf(it)
       const h = text ? wordsH(it, Math.min(0.8 * width, 320)) : Math.round(Math.min(shelf, cap / ar))
       const w = text ? Math.floor(Math.min(0.8 * width, 320)) : Math.round(h * ar)
-      const box: RowItem = {key: String(it._key ?? i), x, w, h, kind: itemKind(it)}
+      const under = captionHeight(it, w)
+      const box: RowItem = {key: String(it._key ?? i), x, w, h, ...(under && {cap: under}), kind: itemKind(it)}
       x += w + STRIP_GAP
       return box
     })
-    const content = Math.max(...out.map((o) => o.h))
-    return {...base, h: content + 2 * pad + STRIP_RULE, items: out, strip: x - STRIP_GAP + PHONE_MARGIN}
+    const content = Math.max(...out.map((o) => o.h + (o.cap ?? 0)))
+    return {...base, ...headed, h: head + content + 2 * pad + STRIP_RULE, items: out, strip: x - STRIP_GAP + PHONE_MARGIN}
   }
 
   /* one: its own shape, the plate height its ceiling (a picture across the whole screen has none) */
@@ -85,12 +90,13 @@ function mediaRow(sec: any, width: number, height: number): Box {
     const ar = aspectOf(it)
     const w = text ? inner : n === 1 && !edge ? Math.min(inner, Math.floor(0.76 * height * ar)) : inner
     const h = text ? wordsH(it, w) : Math.round(w / ar)
-    const box: RowItem = {key: String(it._key ?? i), x: edge ? 0 : Math.round(x0 + (inner - w) / 2), y: y || undefined, w, h, kind: itemKind(it)}
-    y += h + PHONE_GAP
+    const cap = captionHeight(it, w)
+    const box: RowItem = {key: String(it._key ?? i), x: edge ? 0 : Math.round(x0 + (inner - w) / 2), y: y || undefined, w, h, ...(cap && {cap}), kind: itemKind(it)}
+    y += h + cap + PHONE_GAP
     return box
   })
   const total = y - PHONE_GAP
-  return {...base, h: total + 2 * pad, items: out}
+  return {...base, ...headed, h: head + total + 2 * pad, items: out}
 }
 
 function box(sec: any, width: number, height: number): Box {
@@ -100,8 +106,7 @@ function box(sec: any, width: number, height: number): Box {
   if (sec._type === 'mediaRowSection') return mediaRow(sec, width, height)
   if (sec._type === 'textSection') {
     const w = Math.min(TEXT_MAX, column)
-    const head = sec.heading ? 48 : 0
-    const h = head + wordsHeight(sec.body, w, PARA_GAP_PHONE)
+    const h = headHeight(sec, w) + wordsHeight(sec.body, w, PARA_GAP_PHONE)
     return {key, kind: 'text', type: sec._type, h, ...none, items: [{key, x: PHONE_MARGIN, w, h, kind: 'text'}]}
   }
   if (isLine(sec._type)) {

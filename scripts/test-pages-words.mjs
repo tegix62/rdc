@@ -27,4 +27,34 @@ const post = [p('h', [sp('Head')], {style: 'h2'}), p('q', [sp('Words')]), p('l',
 { const list = [post[0], {_type: 'image', _key: 'i'}, post[1], {_type: 'block', _key: 'blank', children: []}, post[2]], fresh = {...post[1], _key: 'new'}
   const r = W.putWords(list, post, [post[0], post[1], fresh, post[2]]).map((b) => b._key).join()
   check('words typed anew go back among the pictures and blanks where they were', r === 'h,i,q,new,blank,l' && W.putWords(list, post, [post[0]]).map((b) => b._key).join() === 'h,i,blank', r) }
+/* two sizes of heading, lists and quotes */
+const rich = [p('h3', [sp('Small')], {style: 'h3'}), p('n', [sp('Words')]), p('q', [sp('Said')], {style: 'blockquote'}), p('o', [sp('One')], {listItem: 'number', level: 1})]
+{ const h = W.toHtml(rich); check('a small heading, a quote and a number say so in the page', /data-para="h3" data-h="3"/.test(h) && /data-para="q" data-q=""/.test(h) && /data-para="o" data-list="number"/.test(h), h) }
+const as = (b, more) => ({key: b._key, runs: W.runsOf(b), head: false, quote: false, list: false, ...more})
+const same = () => [as(rich[0], {head: 'h3'}), as(rich[1]), as(rich[2], {quote: true}), as(rich[3], {list: 'number'})]
+check('untouched h3, quote and number come back the very same', W.fromTyped(rich, same(), key) === rich)
+{ const t = same(); t[0].runs = [{text: 'Small changed', marks: []}]; check('an h3 stays h3 when its words are typed in', W.fromTyped(rich, t, key)[0].style === 'h3') }
+{ const t = same(); t[0].head = 'h2'; t[1] = as(rich[1], {head: 'h3'}); t[2] = as(rich[2]); t[3] = as(rich[3], {list: 'bullet'}); const r = W.fromTyped(rich, t, key); check('each style can be changed to another', r[0].style === 'h2' && r[1].style === 'h3' && r[2].style === 'normal' && r[3].listItem === 'bullet' && r[3].level === 1, JSON.stringify(r)) }
+{ const t = same(); t[1] = as(rich[1], {list: 'number'}); t[2] = as(rich[2], {list: 'bullet'}); t[3] = as(rich[3], {quote: true}); const r = W.fromTyped(rich, t, key); check('words become a list, a quote a list, a list a quote', r[1].listItem === 'number' && r[1].level === 1 && r[2].listItem === 'bullet' && r[2].style === 'normal' && r[3].style === 'blockquote' && !('listItem' in r[3]) && !('level' in r[3]), JSON.stringify(r)) }
+/* underline, strike and code are never added here, but never lost either */
+const marked = [p('u', [sp('a', ['underline']), sp('b', ['strike-through']), sp('c', ['code'])])]
+{ const h = W.toHtml(marked); check('underline, strike and code are drawn as themselves, not as links', h.includes('<u>a</u>') && h.includes('<s>b</s>') && h.includes('<code>c</code>') && !h.includes('data-link'), h) }
+{ const t = [as(marked[0])]; t[0].runs = [...t[0].runs, {text: ' more', marks: []}]; const r = W.fromTyped(marked, t, key); check('and are kept when the words are typed in', r[0].children.map((c) => c.marks.join()).join('|') === 'underline|strike-through|code|', JSON.stringify(r)) }
+/* h4 is older text in a row beside a picture: the buttons do not write it, and typing in it must keep it */
+{ const old = [p('s', [sp('Old')], {style: 'h4'})], t = [{key: 's', runs: [{text: 'Old words', marks: []}], head: 'h4', quote: false, list: false}]; check('an h4 stays h4 when its words are typed in', W.toHtml(old).includes('data-h="4"') && W.fromTyped(old, t, key)[0].style === 'h4') }
+/* what is pasted */
+const {JSDOM} = await import('jsdom')
+const paste = (html) => W.fromPasted(new new JSDOM('').window.DOMParser().parseFromString(html, 'text/html').body)
+const tell = (ps) => ps.map((x) => `${x.head || (x.quote ? 'quote' : x.list || 'p')}:${x.runs.map((r) => r.text + (r.marks.length ? `[${r.marks.map((m) => x.links?.[m] ?? m)}]` : '')).join('')}`).join(' / ')
+const eq = (name, html, want) => { const got = tell(paste(html)); check(name, got === want, `${got}  want  ${want}`) }
+eq('paste: headings, lists, quotes', '<h1>A</h1><h2>B</h2><h4>C</h4><p>D</p><ul><li>E</li></ul><ol><li><p>F</p></li></ol><blockquote><p>G</p></blockquote>', 'h2:A / h2:B / h3:C / p:D / bullet:E / number:F / quote:G')
+eq('paste: bold, italic, links', '<p>a <strong>b</strong> <em>c</em> <a href="https://x.com/y">d</a> <a href="/about">e</a> <a href="mailto:a@b.co">f</a></p>', 'p:a b[strong] c[em] d[https://x.com/y] e[/about] f[mailto:a@b.co]')
+eq('paste: unsafe links are only words', '<p><a href="javascript:alert(1)">a</a> <a href="data:text/html,x">b</a> <a href="//evil.com">c</a> <a href=" JavaScript:x">d</a> <a href="/\\evil.com">e</a></p>', 'p:a b c d e')
+eq('paste: scripts, styles, pictures and handlers are dropped', '<style>p{}</style><script>bad()</script><p onclick="x()">ok<img src=x onerror=bad()><iframe>no</iframe></p>', 'p:ok')
+eq('paste: Google Docs wraps all in a b that is not bold', '<b style="font-weight:normal"><p><span style="font-weight:400">a </span><span style="font-weight:700">b</span><span style="font-style:italic">c</span></p><h2><span style="font-weight:700">D</span></h2></b>', 'p:a b[strong]c[em] / h2:D')
+eq('paste: underline, strike and code are not brought in', '<p><u>a</u> <s>b</s> <code>c</code></p>', 'p:a b c')
+eq('paste: line breaks and source spacing', '<div>one\n   two<br>three<br></div>\n<div><br></div>', 'p:one two / p:three')
+eq('paste: inline only', 'just <i>this</i>', 'p:just this[em]')
+eq('paste: Word lists', '<p class="MsoListParagraph" style="mso-list:l0 level1 lfo1"><span style="mso-list:Ignore">·<span>   </span></span>A</p><p style="mso-list:l1 level1 lfo2"><span style="mso-list:Ignore">1.<span> </span></span>B</p>', 'bullet:A / number:B')
+eq('paste: nothing there', '<meta charset="utf-8"><p> </p>', '')
 console.log(bad ? `\n${bad} failed` : '\nall passed'); process.exit(bad ? 1 : 0)

@@ -12,13 +12,10 @@ import {readFile} from 'node:fs/promises'
 import {build} from 'esbuild'
 import {chromium} from 'playwright'
 import {vercelStegaEncode} from '@vercel/stega'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 
 const bundle = (await build({
   stdin: {
@@ -209,5 +206,4 @@ await page.waitForTimeout(400)
 check('after the width settles it sets again', await page.evaluate(() => document.getElementById('r1').style.hyphens) === 'manual')
 
 await browser.close()
-console.log(failures ? `\n${failures} check(s) failed.` : '\nAll compose browser checks pass.')
-process.exit(failures ? 1 : 0)
+done()

@@ -102,7 +102,7 @@ exports, stylesheets) before cutting anything.
   a type declaration the compiler picks up by itself.
 - **Exports:** about 40 exported functions are used by nothing but tests
   (`layoutCluster`, `chooseBreaks`, `isOff`, `postPieces`, `tileGrid`,
-  `boxesLayout`, `getItemByNumber`, ...). Small wrappers, tens of lines in all.
+  `getItemByNumber`, ...). Small wrappers, tens of lines in all.
   Left, since each is a tested seam.
 - **Stylesheets:** 17 class names no source produces, from removed features:
   `pk-tray__send` (picks), `pf-btn--vote`, `ty-go`, `ty-view__closer`,
@@ -182,6 +182,20 @@ Measured first, with a count that downloads no pictures
   three-up, image + text, video, and media + text. Gone from the schema, from
   the project, page and blog insert menus, from `Sections.astro`, and from the
   style guide's examples. `/image` and `/video` now insert a media row of one.
+
+---
+
+### Unused Rooms code (28 December 2026)
+
+`src/lib/rooms/deck/boxes.ts` (a dealt page read as layout boxes, for hand pages; `deck/hand.ts` does not use it) and its
+test, the old sketch path in `studio/tools/rooms/upload.ts`, and twelve wordings in `ui/copy.ts`.
+
+---
+
+### One-time content conversions (28 December 2026)
+
+The stage 4 block conversions and the captions, credits and text-fix scripts, with their tests: each had run on the
+published content (see `docs/refactoring.md` T6).
 
 ---
 

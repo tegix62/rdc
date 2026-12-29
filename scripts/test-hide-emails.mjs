@@ -6,12 +6,9 @@
   Usage: node scripts/test-hide-emails.mjs
 */
 import {hideEmails, addressesIn, decode, encode, spelled, RESTORE} from './lib/hide-emails.mjs'
+import {checker} from './lib/check.mjs'
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 
 const A = 'chris@rumeaudesign.co'
 const page = `<!doctype html><html><head><title>Privacy - write to ${A}</title>
@@ -59,5 +56,4 @@ check('encode and decode are each other\'s inverse', decode(encode(A)) === A && 
   check('restored: the links are mailto: links again', links.includes(`mailto:${A}?subject=Privacy question`) && links.includes('mailto:licensing@example.org'), links.join(', '))
 }
 
-console.log(failures ? `\n${failures} check(s) failed.` : '\nall checks passed')
-process.exit(failures ? 1 : 0)
+done()

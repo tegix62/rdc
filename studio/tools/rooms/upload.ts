@@ -1,28 +1,22 @@
 /*
-  Files into a room, one at a time in filename order (numbers follow the order
-  of upload). A failed sketch stops the run: carrying on would give the files
-  after it earlier numbers than the one that failed, and a sent update's
-  numbers can't be reordered. The result names it and the files not sent, so
-  one more drop of those keeps filename order. Mood-board pictures and final
-  files carry on past a failure: their order is not a number anyone quotes.
-  sketch: downsized and watermarked with the disclaimer; image (a mood-board
-  picture): downsized only; file (final artwork): as it is.
+  Mood-board pictures and final files into a room, one at a time in filename
+  order. A failed one does not stop the run: their order is not a number anyone
+  quotes. image (a mood-board picture): downsized only; file (final artwork):
+  as it is. Sketches go up through UploadPanel (uploadBatch.ts).
 */
 import {makeClientVersion} from '../../lib/roomsWatermark'
 import type {Env} from './Composer'
 
-export type UploadKind = 'sketch' | 'image' | 'file'
+export type UploadKind = 'image' | 'file'
 
-export {byName} from './uploadBatch'
 import {byName} from './uploadBatch'
 
 export async function uploadQueue(
   files: File[],
-  opts: {api: Env['api']; roomId: number; phaseId: number; kind: UploadKind; updateId?: number; disclaimer: string; onProgress: (done: number, total: number, name: string) => void},
-): Promise<{failed: {name: string; error: string}[]; notSent: string[]; added: {id: number; number: number}[]}> {
+  opts: {api: Env['api']; roomId: number; phaseId: number; kind: UploadKind; updateId?: number; onProgress: (done: number, total: number, name: string) => void},
+): Promise<{failed: {name: string; error: string}[]; added: {id: number; number: number}[]}> {
   const list = byName(files)
   const failed: {name: string; error: string}[] = []
-  const notSent: string[] = []
   const added: {id: number; number: number}[] = []
   for (let i = 0; i < list.length; i++) {
     const f = list[i]
@@ -35,7 +29,7 @@ export async function uploadQueue(
       if (opts.updateId != null) form.set('updateId', String(opts.updateId))
       if (opts.kind === 'file') form.set('caption', f.name)
       else {
-        const c = await makeClientVersion(f, opts.kind === 'sketch' ? {disclaimer: opts.disclaimer} : {watermark: false})
+        const c = await makeClientVersion(f, {watermark: false})
         form.set('client', c.file)
         form.set('width', String(c.width))
         form.set('height', String(c.height))
@@ -44,9 +38,8 @@ export async function uploadQueue(
       added.push({id: it.id, number: it.number})
     } catch (e) {
       failed.push({name: f.name, error: e instanceof Error ? e.message : String(e)})
-      if (opts.kind === 'sketch') { notSent.push(...list.slice(i + 1).map((x) => x.name)); break }
     }
   }
   opts.onProgress(list.length, list.length, '')
-  return {failed, notSent, added}
+  return {failed, added}
 }

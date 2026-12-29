@@ -18,18 +18,12 @@
 import {readFileSync} from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {checker} from './lib/check.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const wf = (name) => readFileSync(path.join(root, '.github/workflows', name), 'utf8')
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`ok    ${name}${detail ? ` - ${detail}` : ''}`)
-  else {
-    failures += 1
-    console.log(`FAIL  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-}
+const {check, done} = checker()
 
 // The branches line directly under `push:` (comments and blank lines skipped).
 function pushBranches(text) {
@@ -79,5 +73,4 @@ for (const name of ['deploy-production.yml', 'deploy-pages.yml']) {
   check(`${name} installs with npm ci`, r.ci, `first install: ${r.install}`)
 }
 
-console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed.')
-process.exit(failures ? 1 : 0)
+done()

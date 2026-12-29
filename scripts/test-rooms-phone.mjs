@@ -5,18 +5,16 @@
   nothing pushes the page sideways.
   Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-phone.mjs
 */
-import path from 'node:path'
-import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
+import {DEMO} from './lib/rooms-demo.mjs'
 const {chromium, devices} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const browser = await chromium.launch()
 const page = await (await browser.newContext({...devices['iPhone 13']})).newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
-await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
+await page.goto(DEMO)
 for (let i = 0; i < 240; i++) { try { if (await page.locator('#bar [data-room]').count()) break } catch {} await page.waitForTimeout(500) }
 await page.waitForTimeout(3000)
 await page.click('#bar [data-view="client"]').catch(() => {})

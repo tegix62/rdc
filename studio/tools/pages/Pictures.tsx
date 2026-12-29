@@ -10,10 +10,15 @@
 import {RButton} from '../button'
 import {createContext, useContext, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {useClient} from 'sanity'
-import {cdnSrc} from './PageCanvas'
 import {Plus} from './Plus'
 import {say} from './saving'
 import {INK, LABEL, NAVY} from '../look'
+
+/* image-<id>-<W>x<H>-<ext> to a CDN address, by hand: no dependency, nothing stored. */
+export function cdnSrc(ref: unknown, projectId: string, dataset: string, w = 800): string | null {
+  const m = typeof ref === 'string' ? /^image-([A-Za-z0-9]+)-(\d+x\d+)-([a-z0-9]+)$/.exec(ref) : null
+  return m ? `https://cdn.sanity.io/images/${projectId}/${dataset}/${m[1]}-${m[2]}.${m[3]}?w=${w}&auto=format` : null
+}
 
 const QUERY = `*[_type == "sanity.imageAsset" && count(*[category == "Sketch" && references(^._id)]) == 0] | order(_createdAt desc){_id, originalFilename, altText}`
 /** the pictures of the pieces that belong to a case study, or to a piece of it */

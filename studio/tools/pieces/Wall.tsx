@@ -5,7 +5,7 @@
 import {useEffect, useRef, type ReactNode} from 'react'
 import {Icon} from '../icons'
 import {Plus} from '../pages/Plus'
-import {cdnSrc} from '../pages/PageCanvas'
+import {cdnSrc} from '../pages/Pictures'
 import {COLOR, NAVY} from '../look'
 
 export type Cell = {key: string; name: string; ref: string | null; video?: boolean; changed?: boolean; data: {[k: `data-${string}`]: string}}

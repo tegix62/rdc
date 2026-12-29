@@ -7,13 +7,10 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 const outdir = path.join(root, 'node_modules', '.cache', 'builder-layout')
 await mkdir(outdir, {recursive: true})
 await build({
@@ -27,7 +24,6 @@ export {roomAt} from '${root}/src/lib/measure.ts'; export {SQUARE, lineAt, lineS
 }).catch((e) => { console.log('FAIL  bundle - ' + String(e.message).split('\n')[0]); process.exit(1) })
 const L = await import(path.join(outdir, 'core.mjs'))
 
-const measure = {textRows: () => 8, headRows: () => 4, captionRows: () => 2}
 const blk = (key, text) => ({_type: 'block', _key: key, style: 'normal', markDefs: [], children: [{_type: 'span', _key: key + 's', text, marks: []}]})
 const asset = (n, w, h) => ({_type: 'image', asset: {_type: 'reference', _ref: `image-${n}abc-${w}x${h}-jpg`}})
 const pic = (k, w = 800, h = 1000) => ({_type: 'mediaImage', _key: k, image: asset(k, w, h)})
@@ -58,7 +54,7 @@ const fixture = () => [
     let off = 0, short = 0
     for (let seed = 1; seed <= 40; seed++) {
       const all = secs.flatMap((s) => (s.items ? s.items.map((i) => ({rowKey: s._key, itemKey: i._key})) : [{rowKey: s._key}]))
-      const r = L.shufflePicked(secs, null, seed % 2 ? all : [{rowKey: 'narrow', itemKey: 'n1'}, {rowKey: 'tx'}], id, seed, measure)
+      const r = L.shufflePicked(secs, null, seed % 2 ? all : [{rowKey: 'narrow', itemKey: 'n1'}, {rowKey: 'tx'}], id, seed)
       off += r.layout.boxes.filter((b) => !on(b)).length
       for (const width of [1104, 1440, 1900]) {
         const u = L.roomAt(width) / 58
@@ -112,7 +108,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
 {
   const secs = fixture()
   const before = L.rowsToLayout(secs, 'six')
-  const r = L.shufflePicked(secs, null, [{rowKey: 'narrow'}, {rowKey: 'tx'}], 'six', 7, measure)
+  const r = L.shufflePicked(secs, null, [{rowKey: 'narrow'}, {rowKey: 'tx'}], 'six', 7)
   const unit = (k) => keyOf(r.layout, k)
   check('Shuffle deals the picks and keeps the sections as they were', JSON.stringify(r.sections) === JSON.stringify(secs))
   const kept = secs.filter((s) => !['narrow', 'tx'].includes(s._key))
@@ -122,26 +118,26 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   const edge = unit('edge')
   check('nothing is dealt across an Edge to edge row (no shared rows of units)', ['narrow', 'tx'].every((k) => { const b = unit(k); return b.y >= edge.y + edge.h || b.y + b.h <= edge.y }))
   check('the layout reads back and every box is inside the grid', L.parseLayout(L.serializeLayout(r.layout)).boxes.length === 6 && r.layout.boxes.every((b) => b.x >= 0 && b.x + b.w <= 58 && b.y >= 0))
-  const r2 = L.shufflePicked(secs, null, [{rowKey: 'narrow'}, {rowKey: 'tx'}], 'six', 7, measure)
+  const r2 = L.shufflePicked(secs, null, [{rowKey: 'narrow'}, {rowKey: 'tx'}], 'six', 7)
   check('the same seed deals the same', JSON.stringify(r.layout) === JSON.stringify(r2.layout))
-  const r3 = L.shufflePicked(secs, r.layout, [{rowKey: 'narrow'}, {rowKey: 'tx'}], 'six', 99, measure)
+  const r3 = L.shufflePicked(secs, r.layout, [{rowKey: 'narrow'}, {rowKey: 'tx'}], 'six', 99)
   check('shuffling again with a new seed holds the unpicked and deals the picks again', secs.filter((s) => !['narrow', 'tx'].includes(s._key)).every((s) => sameRow(unit(s._key), keyOf(r3.layout, s._key))))
   const cells = L.postCells(r.layout, secs)
   check('the site puts each section in its own box (none left below)', cells.rest.length === 0 && cells.cells.length === 6)
-  const none = L.shufflePicked(secs, null, [{rowKey: 'edge'}], 'six', 3, measure)
+  const none = L.shufflePicked(secs, null, [{rowKey: 'edge'}], 'six', 3)
   check('an Edge to edge row picked is held, not dealt', none.dealt.length === 0 && sameBox(keyOf(none.layout, 'edge'), keyOf(before, 'edge')))
 }
 {
   /* a picture picked out of a row with two is split out: its own row, right after its old row */
   const secs = fixture()
-  const r = L.shufflePicked(secs, null, [{rowKey: 'pair', itemKey: 'a2'}], 'six', 5, measure)
+  const r = L.shufflePicked(secs, null, [{rowKey: 'pair', itemKey: 'a2'}], 'six', 5)
   const i = r.sections.findIndex((s) => s._key === 'pair')
   const out = r.sections[i + 1]
   check('the picture becomes a media row of one right after its row', out._type === 'mediaRowSection' && out.items.length === 1 && out.items[0]._key === 'a2' && r.sections[i].items.length === 1 && r.sections.length === 7)
   check('the pick follows the picture to its new row', r.picked.length === 1 && r.picked[0].rowKey === out._key && r.picked[0].itemKey === 'a2')
   check('the old row keeps its box and the split row is dealt', r.dealt.length === 1 && r.dealt[0] === out._key && r.layout.boxes.length === 7)
   /* a pick inside a row of one is the row itself */
-  const one = L.shufflePicked(secs, null, [{rowKey: 'narrow', itemKey: 'n1'}], 'six', 5, measure)
+  const one = L.shufflePicked(secs, null, [{rowKey: 'narrow', itemKey: 'n1'}], 'six', 5)
   check('a picture alone in its row deals the row (no split)', one.sections.length === 6 && one.dealt[0] === 'narrow')
 }
 {
@@ -149,7 +145,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   const secs = [row('a', [pic('a1')]), row('b', [pic('b1')]), row('c', [pic('c1')])]
   let beside = 0
   for (let seed = 1; seed <= 30; seed++) {
-    const r = L.shufflePicked(secs, null, [{rowKey: 'c'}], 'six', seed, measure)
+    const r = L.shufflePicked(secs, null, [{rowKey: 'c'}], 'six', seed)
     const c = keyOf(r.layout, 'c')
     const others = ['a', 'b'].map((k) => keyOf(r.layout, k))
     if (others.some((o) => c.y < o.y + o.h && o.y < c.y + c.h)) beside++
@@ -160,7 +156,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
 // ---- Task 3: loose pieces ----
 {
   const secs = [row('a', [pic('a1')]), row('b', [pic('b1')]), row('c', [pic('c1')]), row('z', [pic('z1', 1600, 900)], {edgeToEdge: true})]
-  const lay = L.shufflePicked(secs, null, [{rowKey: 'c'}], 'six', 4, measure).layout
+  const lay = L.shufflePicked(secs, null, [{rowKey: 'c'}], 'six', 4).layout
   const lat = L.LATTICES.six
   let ok = true, onCols = true, whole = true, clear = true
   for (let i = 0; i < 40; i++) {
@@ -188,7 +184,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
 {
   /* joining a row: Review Focus 3 - out and back leaves the sections exactly as they were */
   const secs = fixture()
-  const out = L.shufflePicked(secs, null, [{rowKey: 'pair', itemKey: 'a2'}], 'six', 9, measure)
+  const out = L.shufflePicked(secs, null, [{rowKey: 'pair', itemKey: 'a2'}], 'six', 9)
   check('(setup) one loose piece on the page', L.hasLoose(out.layout))
   const newKey = out.picked[0].rowKey
   check('a loose picture can join a row with room, not an Edge to edge row or a full one', L.canJoin(out.sections, newKey, 'pair') && !L.canJoin(out.sections, newKey, 'edge') && !L.canJoin(out.sections, newKey, newKey))
@@ -196,7 +192,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   check('joined back at its place: the sections are exactly as before (same keys, same order)', JSON.stringify(back.sections) === JSON.stringify(secs))
   check('when the last loose piece joins a row the layout is cleared', back.layout === null)
   /* a second loose piece keeps the layout */
-  const two = L.shufflePicked(secs, null, [{rowKey: 'pair', itemKey: 'a2'}, {rowKey: 'narrow'}], 'six', 9, measure)
+  const two = L.shufflePicked(secs, null, [{rowKey: 'pair', itemKey: 'a2'}, {rowKey: 'narrow'}], 'six', 9)
   const nk = two.picked[0].rowKey
   const half = L.joinLoose(two.sections, two.layout, nk, 'pair', 1)
   check('with another loose piece left, the layout stays and loses the box that joined', half.layout && half.layout.boxes.length === two.layout.boxes.length - 1 && half.layout.boxes.every((b) => half.layout.pins && Object.values(half.layout.pins).includes(b.id)))
@@ -204,7 +200,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   check('a row with four is full', !L.canJoin(full, 'g', 'f') && L.joinLoose(full, L.rowsToLayout(full, 'six'), 'g', 'f', 0) === null)
   /* words join as a text item */
   const tsecs = [row('p', [pic('p1')]), {_type: 'textSection', _key: 'tt', body: [blk('tb', 'Some words')]}]
-  const tl = L.shufflePicked(tsecs, null, [{rowKey: 'tt', itemKey: 'tt'}], 'six', 3, measure)
+  const tl = L.shufflePicked(tsecs, null, [{rowKey: 'tt', itemKey: 'tt'}], 'six', 3)
   const tj = L.joinLoose(tl.sections, tl.layout, 'tt', 'p', 1)
   check('words dropped on a row join it as a text item', tj.sections.length === 1 && tj.sections[0].items.length === 2 && tj.sections[0].items[1]._type === 'mediaTextItem' && tj.sections[0].items[1].body[0]._key === 'tb' && tj.layout === null)
   /* the tool draws each section in its box, spaced as the site spaces it */
@@ -225,7 +221,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     const secs = chateau()
     const before = L.rowsToLayout(secs, 'six')
-    const r = L.shufflePicked(secs, null, [{rowKey: 'r2'}, {rowKey: 'r3', itemKey: 'p4'}], 'six', seed, measure)
+    const r = L.shufflePicked(secs, null, [{rowKey: 'r2'}, {rowKey: 'r3', itemKey: 'p4'}], 'six', seed)
     const edge = L.boxOf(r.layout, 'r5')
     const rows = ['r1', 'r3', 'r4'].map((k) => L.boxOf(r.layout, k))
     for (const k of r.dealt) {
@@ -254,7 +250,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   const unit = L.unitPxAt(58)
   for (let seed = 1; seed <= 25; seed++) {
     const secs = fixture()
-    const r = L.shufflePicked(secs, null, [{rowKey: 'narrow'}, {rowKey: 'tx'}, {rowKey: 'st'}], 'six', seed, measure)
+    const r = L.shufflePicked(secs, null, [{rowKey: 'narrow'}, {rowKey: 'tx'}, {rowKey: 'st'}], 'six', seed)
     for (const k of r.dealt) {
       const b = L.boxOf(r.layout, k)
       const drawn = L.pageRows([secs.find((x) => x._key === k)], 1512, {width: 1512, height: 900}, () => Math.floor(b.w * unit))[0]
@@ -269,7 +265,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
     let within = true, free = true, n = 0
     for (const lat of ['six', 'times', 'tufte']) for (let seed = 1; seed <= 15; seed++) {
       const secs = fixture()
-      const r = L.shufflePage(secs, lat, seed, measure)
+      const r = L.shufflePage(secs, lat, seed)
       for (const row of r.sections.filter((x) => x._type === 'mediaRowSection' && x.items?.length > 1)) {
         const after = r.sections.flatMap((x) => (x._key === row._key ? [{...x, items: x.items.slice(1)}, {_type: 'mediaRowSection', _key: 'out', items: [x.items[0]]}] : [x]))
         const l = L.reconcile(r.sections, after, r.layout, lat)
@@ -284,7 +280,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
     check('and nothing is covered', free)
   }
   const secs = fixture()
-  const r = L.shufflePicked(secs, null, [{rowKey: 'narrow'}], 'six', 3, measure)
+  const r = L.shufflePicked(secs, null, [{rowKey: 'narrow'}], 'six', 3)
   const snapped = secs.map((x) => (x._key === 'pair' ? {...x, wide: true} : x))
   const next = L.reconcile(secs, snapped, r.layout, 'six')
   const b = L.boxOf(next, 'pair')
@@ -300,7 +296,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
     for (let seed = 1; seed <= 6; seed++) {
       let sections = secs, layout = null, picked = [{rowKey: 'tall'}]
       for (let n = 0; n < 15; n++) {
-        const r = L.shufflePicked(sections, layout, picked, id, seed * 100 + n, measure)
+        const r = L.shufflePicked(sections, layout, picked, id, seed * 100 + n)
         ;({sections, layout, picked} = r)
         const bs = [...layout.boxes].sort((a, b) => a.y - b.y)
         let end = bs[0].y
@@ -314,7 +310,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
 // ---- Part 3: Free ----
 {
   const secs = [row('a', [pic('a1')]), row('c', [pic('c1')])]
-  const lay = L.shufflePicked(secs, null, [{rowKey: 'c'}], 'six', 4, measure).layout
+  const lay = L.shufflePicked(secs, null, [{rowKey: 'c'}], 'six', 4).layout
   const lat = L.LATTICES.six
   const snapped = L.boxOf(L.moveLoose(lay, 'c', {x: 13.4, y: 5}), 'c')
   const free = L.boxOf(L.moveLoose(lay, 'c', {x: 13.4, y: 5}, {free: true}), 'c')
@@ -343,7 +339,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   const secs = [row('a', [pic('a1')]), row('c', [pic('c1')]), row('d', [pic('d1')]), row('e', [pic('e1')], {edgeToEdge: true})]
   let grew = 0, ok = true
   for (let seed = 1; seed <= 40; seed++) {
-    const r = L.shufflePicked(secs, null, [{rowKey: 'a'}], 'six', seed, measure)
+    const r = L.shufflePicked(secs, null, [{rowKey: 'a'}], 'six', seed)
     for (const wider of ['c', 'd']) {
       const after = r.sections.map((s) => (s._key === wider ? {...s, items: [...s.items, pic('x1'), pic('x2')]} : s))
       const l = L.reconcile(r.sections, after, r.layout, 'six')
@@ -379,7 +375,7 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
   check('Times: twelfths, 1-3-2-2-2-2', JSON.stringify([times.starts, times.ends]) === JSON.stringify([[0, 5, 20, 30, 40, 50], [3, 18, 28, 38, 48, 58]]))
   check('Tufte: 38 and 18, on the lines of Six', JSON.stringify([tufte.starts, tufte.ends]) === JSON.stringify([[0, 40], [38, 58]]) && [...tufte.starts].every((x) => six.starts.includes(x)) && [...tufte.ends].every((x) => six.ends.includes(x)))
   check('the first Times (rail) has not moved', JSON.stringify([rail.starts, rail.ends]) === JSON.stringify([[0, 6, 20, 30, 40, 50], [4, 18, 28, 38, 48, 58]]))
-  const saved = (id) => { const l = L.shufflePicked([row('a', [pic('a1')]), row('c', [pic('c1')])], null, [{rowKey: 'c'}], id, 3, measure).layout; return L.parseLayout(L.serializeLayout(l)).latticeId }
+  const saved = (id) => { const l = L.shufflePicked([row('a', [pic('a1')]), row('c', [pic('c1')])], null, [{rowKey: 'c'}], id, 3).layout; return L.parseLayout(L.serializeLayout(l)).latticeId }
   check('a layout on either saves and opens', saved('times') === 'times' && saved('tufte') === 'tufte')
   const text = {_type: 'textSection', _key: 't', body: [{_type: 'block', _key: 'tb', children: [{_type: 'span', text: 'Words about the work, enough of them to run to a few lines beside a picture. '.repeat(20)}]}]}
   const at = (secs, seed) => { const r = L.shufflePage(secs, 'tufte', seed * 7919); return (k) => L.boxOf(r.layout, k) }
@@ -431,5 +427,4 @@ const keyOf = (lay, key) => L.boxOf(lay, key)
     check(`shufflePage on ${id}: it varies, with and without pieces side by side`, seen.size >= ({six: 10, times: 6, tufte: 6}[id] ?? 20) /* each keeps to its own way: fewer of them */ && beside > 5 && (beside < 40 || id === 'times' || id === 'tufte'), `${seen.size} different, ${beside} side by side`)
   }
 }
-console.log(failures ? `\n${failures} failed` : '\nall passed')
-process.exit(failures ? 1 : 0)
+done()

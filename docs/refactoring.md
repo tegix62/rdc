@@ -13,7 +13,9 @@ Chris is a designer: write findings in plain words. Stay organized, lose nothing
 
 Order: the Pages fixes, then R4, R5, R6, then the rest of Pages. The rest of Rooms waits but stays on this list.
 
-Ticked work is on `claude/beautiful-brown-qbt1c0` until Chris merges it: check there before redoing anything.
+Why (Chris, 28 Dec): the site does what he wanted it to. This is tidying, to stop parts leapfrogging each other. He
+won't check each change by hand and will say when something is wrong, so `npm test` is the safety net: run it before
+merging. Merge finished work soon, so new chats start from it.
 
 ## How to work
 
@@ -31,6 +33,10 @@ Ticked work is on `claude/beautiful-brown-qbt1c0` until Chris merges it: check t
 Lines in tracked `.ts .tsx .js .mjs .astro .css` files, leaving out `public/`, `docs/` and `.min.` files.
 At 59a18bc, plus two of the Pages fixes: **105,875**. `src` 43,633, `scripts` (mostly tests) 40,490, `studio` 19,822,
 `functions` 852. Note the new total when a batch is done.
+After P12, P13 and M1 to M5: **106,234**. It went up: about 110 of that is the two fixes and their tests, and the
+shared parts of M3 to M5 (`PlusButton`, `PickedPiece.tsx`, `useDeals`) came out longer than the copies they replaced.
+
+After T1, T2, T4, T6, P17, P18, R14, R15 and the dead stage editor: **104,066** (105,311 before them).
 
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
 
@@ -43,15 +49,48 @@ Reviewed 2026-12-28, not every file. All seven were handed to a fix run the same
 - [x] P5 (15c545b) A post's video poster upload can wipe words typed meanwhile (`PostCanvas.tsx` `changePoster`).
 - [x] P3 (6b215c5) Text block heading drawn bigger than on the site. Chris: shrink Pages to match the site.
 - [x] P6 (cae4535) One shared piece for drawing typed words (pages, posts, case study top).
-- [ ] P4 Show captions and row headings; an Edit button on a picked picture.
-- [ ] P7 Remove the old single-paragraph typing left in `src/lib/builder/edit.ts`.
+- [x] P4 (e7dc4c7) Show captions and row headings; an Edit button on a picked picture.
+- [x] P7 (cf1a251) Remove the old single-paragraph typing left in `src/lib/builder/edit.ts`.
+
+Second review, 2026-12-28, the skipped files (items tested in a stand-in Studio, not a real phone):
+
+- [x] P12 Bug: a Shuffle thumbnail on a page or case study brought back the old words and pictures. Now it changes only
+  the arrangement (which pictures share a row, where each box stands), as on posts; thumbnails are drawn that way too.
+  Chris, 28 Dec: keep old thumbnails. `shuffle.ts` `redeal`.
+- [x] P13 Bug, fixed with M1: on a post, Undo moved the pick to another piece, and Delete removed that one.
+- [x] P14 Shuffle's thumbnail history was written twice; now one (`useDeals` in `pages/DealsStrip.tsx`). The rules that
+  differ stay: a page keeps hand moves in the thumbnail taken last, a post's thumbnails stay as made.
+- [x] P15 Setting a picture and building its address were each written twice. Now `newPicture` and `setImage`
+  (`src/lib/builder/edit.ts`) and `cdnSrc` (`pages/Pictures.tsx`), for Pages, posts, Pieces and Site.
+- [ ] P16 Text boxes (40 and 44px), the site button and height watching are each drawn several times (read). Small;
+  visible size shifts.
+- [x] P17 Shuffle no longer builds a `measure` it never used.
+- [x] P18 The notes in `PageCanvas.tsx` now say what a tap does, and that bold and italic are typed on the page.
+
+Merging the two canvases, in order (`test-pages-tool.mjs` for each, `test-post-layout-view.mjs` for post steps,
+goldens throughout):
+
+- [x] M1 Posts remember picks by piece (P13).
+- [x] M2 Share the picture helpers (P15).
+- [x] M3 Share the "+" button and add menu (`pages/Plus.tsx`: `PlusButton`, `PlaceHere`; the menu, `Chooser`, was
+  already one).
+- [x] M4 Share a picked piece's buttons, and placing the Button, Embed and video fields (`pages/PickedPiece.tsx`;
+  pictures at 1440 and 390 identical before and after).
+- [x] M5 One Shuffle history, with P12 fixed (P14).
+- [ ] M6 One rule for click, tap, tap again and Shift, keeping the word differences (also `test-pages-typing.mjs`,
+  `test-pages-words.mjs`).
+- [ ] M7 One drag, last and riskiest (also `test-pages-feel.mjs`, `test-post-move.mjs`, WebKit, `stress-pages.mjs`).
+
+Stays separate on purpose: rows and boxes geometry, resizing, phone reordering, how each saves.
 
 Not in that run:
 
-- [ ] Merge the picking, dragging, tapping and adding of `PageCanvas.tsx` and `PostCanvas.tsx` (large).
+- [ ] P8 On a light panel Pages draws headings black; the site draws them navy (read).
+- [ ] P9 In phone view, headings inside body text use a 24px line, not the site's 19px (read).
+- [ ] P10 On a post with a saved layout, a picture caption could run past its box (suspected).
+- [x] P11 Captions stay gray, as the site draws them (Chris, 28 Dec); noted in `docs/ui-rules.md`.
 - [ ] A picture file dropped on a post seems not to work, as it does on pages (suspected; a missing feature).
-- [ ] Review the files skipped: Page settings, the page list, Shuffle and dealing (`src/lib/builder/`), the small
-  helpers.
+- [ ] Not yet reviewed in Pages: `rows.ts`, `words.ts`, `TypeWords.tsx`, `DrawnWords.tsx`.
 - Missing features before the old form can go: adding Stat callout, Achievements, Icon tray and Video hero; the
   case study closing image.
 - Chris to decide: h2 and h3 look the same on the site. Also the case study summary and credits now take headings,
@@ -69,10 +108,10 @@ First:
 - [ ] R2 Mood board picks vanish on a slow connection (tested). `MoodBoardPicker.tsx`, `Composer.tsx`. Small.
 - [ ] R3 Typed words lost: turning the phone while typing, "What they said" (tested); a failed draft save then a
   reload (read). `Composer.tsx`, `BlockWording.tsx`, `Drawer.tsx`. Small to medium.
-- [ ] R4 "Paid" carries over when the shared pay link changes (checked). `store.ts` `getPaid`, `setPaid`. Small.
-- [ ] R5 An unreadable save request can clear a contract link and signed date (checked). `adminRoutes.ts` `body`.
+- [x] R4 (27e6a8d) "Paid" carries over when the shared pay link changes (checked). `store.ts` `getPaid`, `setPaid`. Small.
+- [x] R5 (ecf439f) An unreadable save request can clear a contract link and signed date (checked). `adminRoutes.ts` `body`.
   The same pattern in mark signed, mark paid, settings, mood board anchors, moving a note off a draft (read). Small.
-- [ ] R6 A date typed without a year takes this year, so "Jan 5" typed in December is in the past (checked).
+- [x] R6 (2f0c5ed) A date typed without a year takes this year, so "Jan 5" typed in December is in the past (checked).
   `looseDate.ts`. Small.
 - [ ] R7 Paste scope: week ranges misread; some price lines kept as deliverables (tested). `scopePaste.ts`. Small.
 - [ ] R8 On a computer a long final-files list is cut off, and a long top note can disappear (tested on layout
@@ -85,13 +124,15 @@ Later:
 - [ ] R11 The client's room and the preview are assembled by two near-copies (read). `clientRoutes.ts`. The
   differences about drafts, picks and contract links are on purpose.
 - [ ] R12 Two or more versions of: choosing the look (no Browse in "Words and look"), dragging (four), block list,
-  hand arranging, stage editor (one is dead) (read). Show Chris pictures before visible changes.
+  hand arranging, stage editor (read). Show Chris pictures before visible changes.
+  - [x] The dead stage editor in `WordsPanel.tsx` is removed (both places passed `noStages`; stages are edited from
+    the header). The rest of R12 is open.
 - [ ] R13 `Composer.tsx` does everything; split after R1 to R3 (read). Large.
-- [ ] R14 Unused code: seven wordings in `ui/copy.ts`, old sketch handling in `upload.ts`, `deck/boxes.ts` (used
-  only by its test); video, quote, files and "next" sized twice in `compose.ts` (read).
-- [ ] R15 Removing a stage a client once opened fails (tested). `store.ts`.
-- [ ] R16 After Close room, sent updates list Are.na mood board pictures that no longer load (tested). Chris to
-  decide: show them or leave them out.
+- [x] R14 Unused code removed: twelve wordings in `ui/copy.ts`, the sketch path in `upload.ts` (sketches go through
+  the upload panel), the `disclaimer=""` two drop zones passed for nothing, `deck/boxes.ts` and its test.
+- [ ] R17 Video, quote, files and "next" are sized twice in `compose.ts` (read).
+- [x] R15 A stage a client once opened can be removed (bug): the record of who opened it goes with it. `store.ts`.
+- [x] R16 (c006bdf) A closed room shows no mood board (Chris, 28 Dec).
 
 ## Not reviewed
 
@@ -99,3 +140,34 @@ Later:
 - [ ] Site styles (`src/styles/parts/`).
 - [ ] Tests and build scripts (`scripts/`): a large share of the code, and slow to run.
 - [ ] Studio outside Pages and Rooms: Pieces, Site, `schemaTypes/`. The old form is to be removed, not tidied.
+
+## Tests and build scripts
+
+Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured and no test is known to fail.
+
+- [x] T1, T2 One test command: `npm test` (`scripts/test.mjs`) finds every `scripts/test-*.mjs`; `-- quick`, `-- rooms`,
+  `-- pages`, `-- layout`, `-- live`, or part of a name. Blank pictures on every run. `build-check.yml` now runs all the
+  quick and build tests through it, so a new one cannot be left out. Run once on 28 Dec: all 112 quick, 43 browser and 7
+  build tests pass.
+- [ ] T8 Five of the 21 live tests fail against the deployed preview site (28 Dec, tested; that site is not this
+  branch's code, so not fixed blind): `test-loupe` (its piece `magnesium-mildness` is gone, 404), `test-merch-view`
+  (3 layout checks), `test-page-deck` (/portfolio prefetches nothing), `test-trials` (live site shows an experiment),
+  `test-world-page` (2 first-screen checks on the homepage). Each needs a look: stale test or real fault.
+- [ ] T9 18 browser tests are in no workflow (read): `test-pages-typing` and 17 `test-rooms-*`. They pass; `npm test`
+  runs them. Adding them to `test-rooms-deck.yml` makes every run longer.
+- [ ] T3 Browser tests run one after another and pause for fixed times (read; time saved unmeasured). Split
+  `test-rooms-deck.yml` by browser first.
+- [x] T4 The Rooms demo start-up is one (`scripts/lib/rooms-demo.mjs`) and so is `check()` (`scripts/lib/check.mjs`).
+  Left: a few tests with their own shape of check (they compare two values, or end differently), and the start-ups
+  that wait for a closed room.
+- [x] T5 The seven one-off `screenshot-pages-*.mjs` compare scripts are removed (923 lines; in git history).
+- [x] T6 The one-time conversions and their tests are removed (stage 4, captions, credits, text fix; in git history).
+  Checked on the published content, 28 Dec, read only: no retired block types, no plain-string captions, no HTML
+  entities or em dashes in the fields the text fix covered. Drafts cannot be seen that way; the site still draws old
+  captions and old credits.
+- [ ] T10 Three case studies (`dumpstat`, `adelante-barbell-club`, `hug-a-mug`) have the new Credits filled and still
+  hold the old `credits` / `principalType` fields (checked). The site shows only the new one. Once no document holds
+  the old fields, the old-credits drawing in `credits.ts` and `work/[slug].astro` can go.
+- [ ] T7 `audit.yml` stays switched off (28 Dec: Chris unsure, so nothing changes; it costs nothing while off). It
+  would run every six hours and on every code push; its picture weights would be wrong with blank pictures. If an audit
+  is wanted, make it run only on request first. It names a script that is gone.

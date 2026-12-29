@@ -11,15 +11,12 @@ import {createRequire} from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
+import {checker} from './lib/check.mjs'
 
 const {chromium} = createRequire(import.meta.url)('playwright')
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const at = (...p) => path.join(root, ...p)
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 
 const file = at('public/parts/index.html')
 const committed = readFileSync(file, 'utf8')
@@ -89,5 +86,4 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
   await page.close()
 }
 await browser.close()
-console.log(failures ? `${failures} failed` : 'all passed')
-process.exit(failures ? 1 : 0)
+done()

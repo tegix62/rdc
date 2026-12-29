@@ -14,10 +14,10 @@ const outdir = path.join(root, 'node_modules', '.cache', 'blocks')
 await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'blocks.mjs')
 await build({
-  stdin: {contents: `export * from './src/lib/blocks.ts'; export {newItem} from './src/lib/layout/pageBody.ts'; export * from './src/lib/button.ts'; export {embedWidth} from './src/lib/embed.ts'; export {pageRows} from './src/lib/builder/rows.ts'; export {rowsToLayout} from './src/lib/builder/toLayout.ts'; export {pageRowsPhone} from './src/lib/builder/phoneRows.ts'; export {aboutAsBlocks} from './src/lib/builder/fixedPage.ts'; export {setText} from './src/lib/builder/edit.ts'; export {workRow, workHeight} from './src/lib/workRow.ts'; export {reconcile} from './src/lib/builder/shuffle.ts'; export {parsePostLayout} from './src/lib/layout/postFlow.ts'; export {oneContactForm} from './src/lib/oneContactForm.ts'; export {shufflePicked} from './src/lib/builder/shuffle.ts'; export {LATTICES} from './src/lib/layout/lattices.ts';`, resolveDir: root, loader: 'ts'},
+  stdin: {contents: `export * from './src/lib/blocks.ts'; export {newItem} from './src/lib/layout/pageBody.ts'; export * from './src/lib/button.ts'; export {embedWidth} from './src/lib/embed.ts'; export {pageRows} from './src/lib/builder/rows.ts'; export {rowsToLayout} from './src/lib/builder/toLayout.ts'; export {pageRowsPhone} from './src/lib/builder/phoneRows.ts'; export {aboutAsBlocks} from './src/lib/builder/fixedPage.ts'; export {setHeading} from './src/lib/builder/edit.ts'; export {workRow, workHeight} from './src/lib/workRow.ts'; export {reconcile} from './src/lib/builder/shuffle.ts'; export {parsePostLayout} from './src/lib/layout/postFlow.ts'; export {oneContactForm} from './src/lib/oneContactForm.ts'; export {shufflePicked} from './src/lib/builder/shuffle.ts'; export {LATTICES} from './src/lib/layout/lattices.ts';`, resolveDir: root, loader: 'ts'},
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
-const {ADD_CHOICES, PAGE_BLOCK_TYPES, newBlock, newItem, buttonLink, buttonProblem, embedWidth, pageRows, rowsToLayout, pageRowsPhone, oneContactForm, shufflePicked, LATTICES, aboutAsBlocks, setText, workRow, workHeight, reconcile, parsePostLayout} = await import(outfile)
+const {ADD_CHOICES, PAGE_BLOCK_TYPES, newBlock, newItem, buttonLink, buttonProblem, embedWidth, pageRows, rowsToLayout, pageRowsPhone, oneContactForm, shufflePicked, LATTICES, aboutAsBlocks, setHeading, workRow, workHeight, reconcile, parsePostLayout} = await import(outfile)
 const read = (f) => readFile(path.join(root, f), 'utf8')
 const [page, caseStudy, sections] = await Promise.all([read('studio/schemaTypes/page.ts'), read('studio/schemaTypes/caseStudy.ts'), read('src/components/Sections.astro')])
 
@@ -67,7 +67,7 @@ for (const g of ['mobile', 'six', 'rail', 'times', 'tufte']) {
   const pic = (k) => ({_type: 'mediaRowSection', _key: k, items: [{_type: 'mediaImage', _key: `${k}i`}]})
   let narrow = 0
   for (let seed = 1; seed <= 40; seed++) {
-    const r = shufflePicked([pic('p'), pic('q'), withForm[1]], null, [{rowKey: 'f', itemKey: 'f'}], g, seed, {textRows: () => 8, headRows: () => 4, captionRows: () => 2})
+    const r = shufflePicked([pic('p'), pic('q'), withForm[1]], null, [{rowKey: 'f', itemKey: 'f'}], g, seed)
     const b = r.layout.boxes.find((x) => x.id === r.layout.pins.f)
     if (b.w < 14) narrow++
   }
@@ -91,7 +91,7 @@ const mine = aboutAsBlocks({...about, sections: [{_type: 'textSection', _key: 'm
 check('blocks already under the words stay, before the work', mine.sections.map((s) => s._key).indexOf('mine') === 2 && mine.layoutSpec === undefined)
 check('with no picture it is rows', aboutAsBlocks({...about, heroImage: undefined}).sections[0]._type === 'textSection')
 /* a heading is typed in place; a box keeps its size while its words change */
-const typed = setText(ab.sections, 'about-words', null, 'heading', ' New name ')
+const typed = setHeading(ab.sections, 'about-words', ' New name ')
 check('typing in a heading changes the heading alone', typed[1].heading === 'New name' && typed[1].body === about.body)
 const renamed = typed.map((s) => (s._key === 'about-contact' ? {...s, label: 'Write to me'} : s))
 check('words typed in and a button renamed keep their boxes', JSON.stringify(reconcile(ab.sections, renamed, al, 'six').boxes) === JSON.stringify(al.boxes))

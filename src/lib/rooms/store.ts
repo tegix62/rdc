@@ -229,20 +229,24 @@ export async function setContractSigned(db: D1Like, personId: number, signed: bo
 
 /*
   Mark paid (Chris, 2026-12-24), beside Mark signed: his word, nothing is checked. Payment belongs to the room, not to a
-  person. Kept in room_settings, with the room's own link it was marked for: a new link is a new payment (the final one
-  after a deposit), so an old Paid does not carry over.
+  person. Kept in room_settings, with the link it was marked for, the room's own or else the shared one: a new link is a
+  new payment (the final one after a deposit), so an old Paid does not carry over. Marks saved before the shared link was
+  kept have no address: they stand while the room has no link of its own.
 */
 export async function getPaid(db: D1Like, room: {id: number; pay_url?: string | null}): Promise<string | null> {
   try {
     const p = JSON.parse((await getSetting(db, `paid:${room.id}`)) || 'null') as {at: string; url: string | null} | null;
-    return p?.at && (p.url ?? null) === (room.pay_url || null) ? p.at : null;
+    if (!p?.at) return null;
+    if (p.url === null) return room.pay_url ? null : p.at;
+    return p.url === (room.pay_url || (await getSetting(db, 'pay_url')) || null) ? p.at : null;
   } catch {
     return null;
   }
 }
 export async function setPaid(db: D1Like, room: {id: number; pay_url?: string | null}, paid: boolean, now: string): Promise<void> {
-  if (paid && !room.pay_url && !(await getSetting(db, 'pay_url'))) fail('Add a payment link first.');
-  await putSetting(db, `paid:${room.id}`, paid ? JSON.stringify({at: now, url: room.pay_url || null}) : '');
+  const url = room.pay_url || (await getSetting(db, 'pay_url')) || null;
+  if (paid && !url) fail('Add a payment link first.');
+  await putSetting(db, `paid:${room.id}`, paid ? JSON.stringify({at: now, url}) : '');
 }
 
 /** The unrevoked person of this room with this email (any case), never Chris's preview person. */
@@ -368,7 +372,11 @@ export async function removePhase(db: D1Like, phaseId: number): Promise<void> {
   if (await db.prepare('SELECT id FROM room_updates WHERE phase_id = ? LIMIT 1').bind(phaseId).first()) fail('A phase an update uses cannot be removed.');
   if (await db.prepare('SELECT id FROM room_items WHERE phase_id = ? LIMIT 1').bind(phaseId).first()) fail('A phase that holds items cannot be removed.');
   if (await db.prepare('SELECT id FROM room_notes WHERE phase_id = ? LIMIT 1').bind(phaseId).first()) fail('A phase that holds notes cannot be removed.');
-  await db.prepare('DELETE FROM room_phases WHERE id = ?').bind(phaseId).run();
+  // the record of who opened the stage goes with it: the database will not delete a stage something points at
+  await db.batch([
+    db.prepare('DELETE FROM room_phase_views WHERE phase_id = ?').bind(phaseId),
+    db.prepare('DELETE FROM room_phases WHERE id = ?').bind(phaseId),
+  ]);
   const rest = await listPhases(db, ph.room_id);
   await db.batch(rest.map((p, i) => db.prepare('UPDATE room_phases SET position = ? WHERE id = ?').bind(i, p.id)));
 }

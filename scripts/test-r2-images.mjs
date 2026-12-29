@@ -6,12 +6,9 @@
 */
 import {keyFor, queryOfKey, findPictures, rewritePictures, findScans, markScans, HOST} from './lib/r2-images.mjs'
 import {tileR2Url, tileGrid} from '../src/lib/loupeGrid.mjs'
+import {checker} from './lib/check.mjs'
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  console.log(`${ok ? 'ok   ' : 'FAIL '} ${name}${detail ? ` - ${detail}` : ''}`)
-  if (!ok) failures++
-}
+const {check, done} = checker()
 
 const P = 'images/8337vjtf/production/abc123-1000x800.png'
 const k = keyFor(P, 'rect=0,0,1000,800&w=1600&fm=webp&q=82')
@@ -51,5 +48,4 @@ const all = markScans(loupe, new Set(scans[0].patches.map((p) => p.key)))
 check('marked data-r2 with its path once all are in, data-scan left alone', all.marked === 1 && all.html.includes(`data-r2="${P}" data-scan="/img/v2/${P}"`), all.html)
 check('and not marked twice', markScans(all.html, new Set(scans[0].patches.map((p) => p.key))).marked === 0)
 
-console.log(failures ? `\n${failures} check(s) failed.` : '\nall checks passed')
-process.exit(failures ? 1 : 0)
+done()

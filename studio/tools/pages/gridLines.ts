@@ -14,8 +14,6 @@ export const LATTICE_OF: Record<GridId, string> = {gerstner: 'mobile', six: 'six
 export const gridOf = (latticeId: unknown): GridId | undefined => (latticeId === 'rail' ? 'times' : GRID_IDS.find((k) => LATTICE_OF[k] === latticeId))
 /** Body text of a text section: 1rem on --lh-prose 1.5, at any width (global.css). */
 export const BASELINE_STEP = 24
-/** A text section's heading (t-h3 line) above its words, as rows.ts draws it. */
-export const TEXT_HEAD = 48
 
 /** x of every column line on a page `width` wide, whole pixels, each position once. */
 export function columnLines(grid: GridId, width: number, roomIn?: number): number[] {

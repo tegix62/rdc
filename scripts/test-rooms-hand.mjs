@@ -6,32 +6,24 @@
 
   Usage: node scripts/build-rooms-demo.mjs && BROWSER=chromium|firefox|webkit node scripts/test-rooms-hand.mjs
 */
-import path from 'node:path'
-import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
 import {defaultOrder} from '../src/lib/rooms/deck/blocks.ts'
+import {DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
 const pw = createRequire(import.meta.url)('playwright')
 const engine = process.env.BROWSER || 'chromium'
 const {check, done} = checker()
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const browser = await pw[engine].launch()
 const page = await browser.newPage({viewport: {width: 1500, height: 1000}})
 const errors = []
 // WebKit announces 'ResizeObserver loop completed with undelivered notifications' as a page error. It is a notice that a
 // frame's layout needed another pass, not a failure; every other page error still counts.
 page.on('pageerror', (e) => { if (!/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) errors.push(e.message) })
-await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
+await page.goto(DEMO)
 // the demo answers the admin API only once it has swapped in its fetch; asked earlier, the call reaches the real site, and Access's refusal shows as a page error in Firefox and WebKit
 await page.waitForFunction(() => !String(window.fetch).includes('[native code]'), null, {polling: 250, timeout: 120000})
-const A = 'https://rumeaudesign.co/api/rooms-admin'
-const call = (p, method = 'GET', json) =>
-  page.evaluate(async ([u, m, j]) => { const r = await fetch(u, {method: m, ...(j ? {body: JSON.stringify(j), headers: {'Content-Type': 'application/json'}} : {})}); return r.json() }, [A + p, method, json])
-let rooms = []
-for (let i = 0; i < 240; i++) {
-  try { rooms = await call('/rooms'); if (rooms.some((r) => r.slug === 'gristmill-bakery')) break } catch {}
-  await page.waitForTimeout(500)
-}
+const call = roomsCall(page)
+let rooms = await seededRooms(page, call)
 const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
 const full = await call(`/rooms/${hm.id}`)
 const p2 = full.phases.find((p) => p.name === 'Rough sketches')

@@ -12,13 +12,10 @@ import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {existsSync} from 'node:fs'
 import {build} from 'esbuild'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 
 const outdir = path.join(root, 'node_modules', '.cache', 'compose-test')
 await mkdir(outdir, {recursive: true})
@@ -165,5 +162,4 @@ if (C.hyphenPoints) {
   check('SHY and NBSP are the soft hyphen and no-break space', C.SHY === '\u00AD' && C.NBSP === '\u00A0')
 } else check('hyphenRules.ts exists', false)
 
-console.log(failures ? `\n${failures} check(s) failed.` : '\nAll compose checks pass.')
-process.exit(failures ? 1 : 0)
+done()

@@ -97,13 +97,4 @@ export function memBucket() {
   }
 }
 
-export function checker() {
-  let failures = 0
-  const check = (name, ok, detail = '') => {
-    if (!ok) failures++
-    console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-  }
-  const throws = async (fn) => { try { await fn(); return false } catch { return true } }
-  const done = () => { console.log(failures ? `\n${failures} failed` : '\nall passed'); process.exit(failures ? 1 : 0) }
-  return {check, throws, done}
-}
+export {checker} from './check.mjs'

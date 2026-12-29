@@ -8,13 +8,10 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import * as playwright from 'playwright'
 import {buildPagesTool} from './lib/pages-tool.mjs'
+import {checker} from './lib/check.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 const bundle = await buildPagesTool(root, 'site-tool', {file: 'SiteTool', tool: 'siteTool'})
 
 const img = (n) => ({_type: 'image', asset: {_type: 'reference', _ref: `image-${n}abc-800x600-png`}})
@@ -275,5 +272,4 @@ for (const [width, height, phone] of [[1440, 900, false], [390, 844, true]]) {
 
 check('no page errors', !errors.length, errors.slice(0, 4).join(' | '))
 await browser.close()
-console.log(failures ? `\n${failures} FAILED` : '\nall ok')
-process.exit(failures ? 1 : 0)
+done()

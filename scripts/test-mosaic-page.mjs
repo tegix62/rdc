@@ -12,13 +12,10 @@
   Usage: node scripts/test-mosaic-page.mjs [base-url]   (default http://localhost:4321)
 */
 import {chromium} from 'playwright'
+import {checker} from './lib/check.mjs'
 
 const BASE = (process.argv[2] ?? 'http://localhost:4321').replace(/\/$/, '')
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 const apart = (a, b) => a.x + a.w <= b.x + 1.5 || b.x + b.w <= a.x + 1.5 || a.y + a.h <= b.y + 1.5 || b.y + b.h <= a.y + 1.5
 
 const read = (page) =>
@@ -105,5 +102,4 @@ for (const [name, viewport] of [['desktop', {width: 1440, height: 820}], ['phone
   await ctx.close()
 }
 await browser.close()
-console.log(failures ? `\n${failures} failed` : '\nall passed')
-process.exit(failures ? 1 : 0)
+done()

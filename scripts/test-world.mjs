@@ -32,12 +32,9 @@
   Usage: node scripts/test-world.mjs
 */
 import {generateWorld, setsOf, keepLayout, layoutKeys} from '../src/lib/world.ts'
+import {checker} from './lib/check.mjs'
 
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 
 const shapes = [
   {w: 1000, h: 1000},
@@ -422,5 +419,4 @@ for (const [name, cols, maxSpan] of [
   check('keep a layout: a piece taken away leaves the rest', gone.placed.length === ps.length - 1)
 }
 
-console.log(failures ? `\n${failures} check(s) failed.` : '\nall checks passed')
-process.exit(failures ? 1 : 0)
+done()

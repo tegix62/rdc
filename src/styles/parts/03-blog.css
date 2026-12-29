@@ -771,6 +771,11 @@ main {
   margin-block: 0 calc(4 * var(--b));
 }
 
+/* and a quote has no space of its own above and below its words, which would take them off the baseline */
+.blog-article .layout-post__grid .prose blockquote {
+  padding-block: 0;
+}
+
 .blog-article .layout-post__grid .prose li {
   margin: 0;
   position: relative;

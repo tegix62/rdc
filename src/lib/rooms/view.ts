@@ -80,7 +80,9 @@ export function roomView(data: RoomData, status: RoomStatus, today: string = new
   */
   const live = (n: Note) => !n.supersededBy;
   // This update's own mood board, in Chris's order (spec 2026-12-09): Are.na pieces and dropped pictures.
+  // A closed room shows none (Chris, 28 Dec).
   const boardOut = (u: Update) => {
+    if (closed) return [];
     let picks: {a?: number; i?: number; big?: boolean}[] = [];
     try { picks = JSON.parse((u as any).board_json || '[]'); } catch { /* unreadable: no board */ }
     const out: {label: string; number: number; src: string; ratio: number; big: boolean}[] = [];

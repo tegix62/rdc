@@ -112,7 +112,7 @@ export function Drawer({env, full, updateId, reload, onChanged, people, open: ma
           {tab === 'people' && people}
           {tab === 'said' && <Said env={env} full={full} updateId={updateId} reload={reload} />}
           {tab === 'details' && <Details env={env} full={full} reload={reload} onChanged={onChanged} />}
-          {tab === 'words' && <WordsPanel env={env} roomId={full.room.id} onChanged={reload} noStages />}
+          {tab === 'words' && <WordsPanel env={env} roomId={full.room.id} onChanged={reload} />}
           {tab === 'close' && <CloseRoom env={env} full={full} reload={reload} onChanged={onChanged} />}
         </Box>
       )}

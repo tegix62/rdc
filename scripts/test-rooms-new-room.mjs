@@ -3,25 +3,22 @@
   contract link, the scope and their link each have their home in the room, and a room with no one in it cannot send.
   Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-new-room.mjs
 */
-import path from 'node:path'
-import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
+import {A, DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const browser = await chromium.launch()
 const errors = []
 const DOTS = /[\u00B7\u2022\u2026\u2192\u2190\u2191\u2193\u2713\u203A\u25B8\u25BE]|\.\.\./
-const A = 'https://rumeaudesign.co/api/rooms-admin'
 
 async function boot(viewport, mobile) {
   const page = await browser.newPage({viewport, ...(mobile ? {isMobile: true, hasTouch: true} : {})})
   page.setDefaultTimeout(15000)
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto('file://' + path.join(root, 'dist-demo/rooms-demo.html'))
-  const call = (p, method = 'GET', json) => page.evaluate(async ([u, m, j]) => { const r = await fetch(u, {method: m, ...(j ? {body: JSON.stringify(j), headers: {'Content-Type': 'application/json'}} : {})}); return r.json() }, [A + p, method, json])
-  for (let i = 0; i < 240; i++) { try { const r = await call('/rooms'); if (r.some((x) => x.slug === 'gristmill-bakery')) break } catch { /* starting */ } await page.waitForTimeout(500) }
+  await page.goto(DEMO)
+  const call = roomsCall(page)
+  await seededRooms(page, call)
   await page.waitForTimeout(1500)
   await page.click('#bar [data-view="studio"]')
   return {page, call}

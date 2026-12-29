@@ -9,21 +9,20 @@
   Opening writes nothing. Every change is one patch to the draft (usePageDoc), made by the pure functions in
   src/lib/builder/edit.ts.
 */
+import {mainHeadingKey} from '../../src/lib/builder/fixedPage'
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {useClient} from 'sanity'
 import {route, useRouter} from 'sanity/router'
 import {PostCanvas} from './pages/PostCanvas'
 import type {PostCtl, PostState} from './pages/PostCanvas'
-import {addToRow, setItemField, moveItem, moveItemToNewRow, moveRow, placeRow, removeItem, setImage, setRow, setBody, setText} from '../../src/lib/builder/edit'
+import {addToRow, setItemField, moveItem, moveItemToNewRow, moveRow, placeRow, removeItem, setImage, newPicture, setRow, setBody, setHeading} from '../../src/lib/builder/edit'
 import {parsePostLayout} from '../../src/lib/layout/postFlow'
 import type {Layout} from '../../src/lib/layout/types'
 import {serializeLayout} from '../../src/lib/layout/spec'
-import {typeStyles} from '../../src/lib/layout/render'
 import {boxesInOrder, inSight, joinLoose, putAbove} from '../../src/lib/builder/loose'
-import {freshPage, pagesLayout, reconcile, shufflePicked} from '../../src/lib/builder/shuffle'
-import {measureFromDom} from '../lib/measureDom'
+import {freshPage, pagesLayout, reconcile, redeal, shufflePicked} from '../../src/lib/builder/shuffle'
 import {GRID_IDS, LATTICE_OF, gridOf} from './pages/gridLines'
-import {DealsStrip} from './pages/DealsStrip'
+import {DealsStrip, useDeals} from './pages/DealsStrip'
 import type {DealShot} from './pages/DealsStrip'
 import {Bar} from './pages/Bar'
 import {PageCanvas} from './pages/PageCanvas'
@@ -114,8 +113,7 @@ function PagesTool() {
   const postCtl = useRef<PostCtl | null>(null)
   const [post, setPost] = useState<PostState>({hasContent: false, picked: 0})
   const [picks, setPicks] = useState<Pick[]>([])
-  const [deals, setDeals] = useState<DealShot[]>([])
-  const [curDeal, setCurDeal] = useState(0)
+  const {list: deals, at: curDeal, add: addDeal, keep: keepDeal} = useDeals<DealShot>(openId)
   const live = picks.filter((p) => sections.some((s) => s._key === p.rowKey))
   /* a case study's top stands over its pieces: one or the other is picked, never both */
   const [topPicked, setTopPicked] = useState(false)
@@ -161,16 +159,13 @@ function PagesTool() {
     /* with nothing picked the whole page is laid out afresh on the lit grid; a few picked pieces stay on the grid the rest is on */
     const from = !live.length && prev?.latticeId !== LATTICE_OF[grid] ? null : prev
     const latticeId = from?.latticeId ?? LATTICE_OF[grid]
-    const m: any = measureFromDom(24, typeStyles('site'))
-    try {
-      const seed = Math.floor(Math.random() * 1e9)
-      const r = live.length ? shufflePicked(before, from, chosen, latticeId, seed, m) : freshPage(before, latticeId, seed, deals.map((d) => d.layout), prev)
-      if (!r) return // the only way this grid has for the page is the one on show
-      now.current = r.sections
-      void write({sections: r.sections, layoutSpec: serializeLayout(r.layout)}, {sections: before, layoutSpec: specNow.current})
-      setPicks(live.length ? (r.picked as Pick[]) : [])
-      setDeals((d) => { const list = d.slice(); if (prev && (list[curDeal] || !list.length)) list[list.length ? curDeal : 0] = {sections: before, layout: prev}; list.push({sections: r.sections, layout: r.layout}); setCurDeal(list.length - 1); return list })
-    } finally { m.dispose?.() }
+    const seed = Math.floor(Math.random() * 1e9)
+    const r = live.length ? shufflePicked(before, from, chosen, latticeId, seed) : freshPage(before, latticeId, seed, deals.map((d) => d.layout), prev)
+    if (!r) return // the only way this grid has for the page is the one on show
+    now.current = r.sections
+    void write({sections: r.sections, layoutSpec: serializeLayout(r.layout)}, {sections: before, layoutSpec: specNow.current})
+    setPicks(live.length ? (r.picked as Pick[]) : [])
+    addDeal({sections: r.sections, layout: r.layout}, prev ? {sections: before, layout: prev} : undefined)
   }
   /* the lit grid again hides the lines; any grid shows them (another one also becomes the grid) */
   const pickGrid = (g: GridId) => {
@@ -179,14 +174,16 @@ function PagesTool() {
     setGridOn(true)
     if (g !== grid) { setGrid(g); if (isPost) postCtl.current?.regrid(g) }
   }
+  const shotToday = (d: DealShot, all: any[]): DealShot => (d.layout ? redeal({sections: d.sections, layout: d.layout}, all) : d)
+  /* each thumbnail is drawn as a click on it would make the page */
+  const shots = deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : shotToday(d, sections)))
   const takeDeal = (i: number) => {
     if (!deals[i] || (i === curDeal && specNow.current)) return
     const before = now.current
-    const list = deals.slice()
-    if (i !== curDeal && layoutNow.current && list[curDeal]) list[curDeal] = {sections: before, layout: layoutNow.current}
-    setDeals(list); setCurDeal(i)
-    now.current = list[i].sections
-    void write({sections: list[i].sections, layoutSpec: list[i].layout ? serializeLayout(list[i].layout!) : undefined}, {sections: before, layoutSpec: specNow.current})
+    keepDeal(curDeal, i !== curDeal && layoutNow.current ? {sections: before, layout: layoutNow.current} : undefined, i)
+    const next = shotToday(deals[i], before) // its arrangement, on today's words and pictures
+    now.current = next.sections
+    void write({sections: next.sections, layoutSpec: next.layout ? serializeLayout(next.layout) : undefined}, {sections: before, layoutSpec: specNow.current})
     setPicks([])
   }
 
@@ -194,7 +191,7 @@ function PagesTool() {
   /* the first thumbnail: the tidy rows. It takes the saved layout off the page, one Undo step. */
   const takeRows = () => {
     if (!specNow.current) return
-    if (layoutNow.current && deals[curDeal]) setDeals(deals.map((d, i) => (i === curDeal ? {sections: now.current, layout: layoutNow.current} : d)))
+    if (layoutNow.current) keepDeal(curDeal, {sections: now.current, layout: layoutNow.current})
     void write({layoutSpec: undefined}, {layoutSpec: specNow.current})
     setPicks([])
   }
@@ -218,14 +215,14 @@ function PagesTool() {
       const sec = all.find((s: any) => s._key === p.rowKey)
       return !sec || isOwnBlock(sec._type) ? all : removeItem(all, p.rowKey, sec._type === 'mediaRowSection' ? p.itemKey : undefined)
     }, now.current)),
-    onType: (rowKey, itemKey, paraKey, text) => apply(setText(now.current, rowKey, itemKey, paraKey, text)),
+    onHeading: (rowKey, text) => apply(setHeading(now.current, rowKey, text)),
     onWords: (rowKey, itemKey, body) => apply(setBody(now.current, rowKey, itemKey, body)),
     onImage: (rowKey, itemKey, assetId) => later((all) => setImage(all, rowKey, itemKey, assetId)),
     onFile: (rowKey, itemKey, file) => {
       Promise.resolve((client as any).assets.upload('image', file, {filename: file.name})).then((asset: any) => later((all) => setImage(all, rowKey, itemKey, asset._id))).catch(() => say('The picture was not added. Try it again'))
     },
     onSetItem: (rowKey, itemKey, field, value) => apply(setItemField(now.current, rowKey, itemKey, field, value)),
-    onPoster: (rowKey, itemKey, assetId) => later((all) => setItemField(all, rowKey, itemKey, 'videoPoster', {_type: 'image', asset: {_type: 'reference', _ref: assetId}})),
+    onPoster: (rowKey, itemKey, assetId) => later((all) => setImage(all, rowKey, itemKey, assetId, 'videoPoster')),
     onEditItem: (rowKey, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc?._type, path: `sections[_key=="${rowKey}"].items[_key=="${itemKey}"]`}),
     onMoveRow: (rowKey, to) => apply(moveRow(now.current, rowKey, to)),
     onMoveItem: (from, itemKey, toRow, index) => apply(moveItem(now.current, from, itemKey, toRow, index)),
@@ -267,12 +264,13 @@ function PagesTool() {
       await go(id)
     } catch { say(`Not ${done}: no connection`) }
   }
-  useEffect(() => { setZoom(false); setZoomIn(false); setFree(false); setTopPicked(false); setSettings(born.current === openId && !!openId); born.current = null; setBlocked(false); setListOpen(false); setPicks([]); setDeals([]); setCurDeal(0) }, [openId])
+  useEffect(() => { setZoom(false); setZoomIn(false); setFree(false); setTopPicked(false); setSettings(born.current === openId && !!openId); born.current = null; setBlocked(false); setListOpen(false); setPicks([]) }, [openId])
   const publishButton = doc ? <PublishButton id={openId!} type={doc._type} problem={problem} hasDraft={hasDraft} idle={idle} check={() => publishProblem(client, doc)} onBlocked={() => { setBlocked(true); setSettings(true) }} /> : null
 
   const name = pageName(doc)
   /* choosing a picture on a case study starts with that project's pieces */
   const ofProject = (tool: ReactNode) => <PicturesOf.Provider value={doc?._type === 'caseStudy' ? openId : null}>{tool}</PicturesOf.Provider>
+  const dealStrip = (bar?: boolean) => (!isPost && !home && doc && (sections.length > 0 || !!doc.layoutSpec) ? <DealsStrip bar={bar} readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={shots} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} /> : null)
   if (narrow && !openId) return <div data-pages-tool style={{isolation: 'isolate', height: '100%', background: COLOR.white}}><PageList onOrder={order} title="Pages" history={listAny ? listHistory : undefined} openId={null} onOpen={open} onNew={create} width="100%" /></div>
   const line = error ? <div data-not-saved role="alert" style={{flex: 'none', padding: '6px 16px', background: ALERT, color: '#fff', font: '700 14px/20px "Inter Tight", sans-serif'}}>{error}</div> : null
   if (narrow) {
@@ -288,11 +286,11 @@ function PagesTool() {
         {line}
         <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0, overflowX: 'clip' /* the settings wait beside the page: unclipped they made the whole tool wider than the phone */}}>
           {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={false} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} onLaid={() => setView('computer')} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onTitle={() => setSettings(true)} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
-          {doc && !isPost && <PageCanvas top={top} color={color} free={free} key={`canvas-${doc._id.replace(/^drafts\./, '')}`} sections={sections} grid={grid} gridOn={gridOn && !home} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}
+          {doc && !isPost && <PageCanvas mainHeading={mainHeadingKey(doc, sections)} band={doc?._type === 'caseStudy'} top={top} color={color} free={free} key={`canvas-${doc._id.replace(/^drafts\./, '')}`} sections={sections} grid={grid} gridOn={gridOn && !home} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}
           {doc && view === 'computer' && <div style={{position: 'absolute', right: 8, bottom: isPost ? 72 : 8, zIndex: 50}}><IconButton icon={zoomIn ? 'zoomOut' : 'zoomIn'} label={zoomIn ? 'Zoom out' : 'Zoom in'} onPress={() => setZoomIn(!zoomIn)} data-zoom-in="" /></div>}
           {doc && <PageSettings {...whole} key={`settings-${doc._id.replace(/^drafts\./, '')}`} phone doc={doc} published={published} bad={bad} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={() => (router as any).navigateIntent('edit', {id: openId, type: doc._type})} />}
         </div>
-        {doc && !isPost && !home && view === 'computer' && (sections.length > 0 || !!doc.layoutSpec) && <DealsStrip bar readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} />}
+        {view === 'computer' && dealStrip(true)}
         <PhoneTools picked={picked} slotRef={setSlot}>
           {view === 'computer' && doc ? (
             <>
@@ -320,15 +318,14 @@ function PagesTool() {
     const side = !beside ? undefined : hand === on ? 'hand' as const : 'other' as const
     return !doc ? null : isPost
       ? <PostCanvas {...both} onTitle={() => setSettings(true)} key={`${on}-${id}`} doc={doc} write={write} free={free} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} strip={phone ? null : strip} beside={side} ctlRef={phone ? phoneCtl : postCtl} onState={phone ? setPhonePost : setPost} onEdit={editPost} />
-      : <PageCanvas {...both} top={top} color={color} free={free} key={`${on}-${id}`} sections={sections} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} beside={side} api={api} layout={layout} picks={picks} onPicks={setPicks} />
+      : <PageCanvas {...both} mainHeading={mainHeadingKey(doc, sections)} band={doc?._type === 'caseStudy'} top={top} color={color} free={free} key={`${on}-${id}`} sections={sections} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} beside={side} api={api} layout={layout} picks={picks} onPicks={setPicks} />
   }
   if (!openId) return <div data-pages-tool style={{isolation: 'isolate', display: 'flex', height: '100%', background: COLOR.white}}><PageList onOrder={order} title="Pages" history={listAny ? listHistory : undefined} openId={null} onOpen={open} onNew={create} /></div>
-  const thumbs = !isPost && !home && doc && (sections.length > 0 || !!doc.layoutSpec) ? <DealsStrip readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={deals.map((d, i) => (i === curDeal && layout ? {sections, layout} : d))} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} /> : null
   return ofProject(
     <div data-pages-tool style={{isolation: 'isolate', display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.white}}>
       <style>{R_CSS}</style>
       <Bar title={name} onPages={() => setListOpen(!listOpen)} listOpen={listOpen} onTitle={() => setSettings(true)} onShuffle={home ? undefined : () => (isPost ? postCtl.current?.shuffle() : shuffle())}
-        deals={isPost ? <div ref={setStrip} style={{display: 'flex', flex: '0 1 auto', minWidth: 0}} /> : thumbs}
+        deals={isPost ? <div ref={setStrip} style={{display: 'flex', flex: '0 1 auto', minWidth: 0}} /> : dealStrip()}
         grid={grid} onGrid={home ? undefined : pickGrid} gridOn={gridOn} free={free} setFree={setFree} beside={beside} setBeside={(b) => { setBeside(b); setHand('computer') }} {...history} publish={publishButton} />
       {line}
       <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0, display: 'flex', overflow: 'hidden'}}>

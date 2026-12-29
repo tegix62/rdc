@@ -4,6 +4,7 @@
   has pulled PULL px further, giving a little meanwhile. All of it is thin lines and short moves: 120ms, none for those who
   ask for reduced motion. Nothing is drawn over a block to say where a piece will land: it is already there.
 */
+import {wordsCss} from './DrawnWords'
 import {useLayoutEffect, useRef, useState} from 'react'
 import type {RefObject} from 'react'
 import {NAVY} from '../look'
@@ -67,11 +68,8 @@ export const FEEL_CSS = `
 [data-pick]{border-width:calc(1.5*var(--px,1px))!important}
 [data-typing]>*{margin:0;min-height:24px}
 [data-typing]>*+*{margin-top:var(--gap)}
-[data-words-lines] [data-para][data-list]{display:list-item;margin-left:40px!important;list-style:disc outside}
-[data-words-lines] [data-para][data-list=number]{list-style-type:decimal}
-[data-words-lines] :not([data-list=number])+[data-list=number],[data-words-lines] [data-list=number]:first-child{counter-set:list-item 1}
-[data-words-lines] [data-list]+[data-list]{margin-top:0!important}
-[data-words-lines] [data-para][data-h]{font:700 16px/24px "Inter Tight Variable","Inter Tight",sans-serif;color:var(--head,inherit)}
+${wordsCss('[data-words-lines]')}
+[data-words-lines] [data-para][data-h]{font-size:16px;line-height:24px;color:var(--head,inherit)}
 [data-item][data-words],[data-item][data-typed]{overflow:visible!important}
 [data-item]{transition:left .12s ease-out,top .12s ease-out,width .12s ease-out,height .12s ease-out,transform .09s ease-out,translate .07s ease-out}
 [data-row]{transition:top .12s ease-out,transform .12s ease-out}

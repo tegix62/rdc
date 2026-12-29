@@ -15,13 +15,10 @@
   Usage: node scripts/test-shirt-set.mjs [base-url]
 */
 import {chromium} from 'playwright'
+import {checker} from './lib/check.mjs'
 
 const BASE = (process.argv[2] ?? 'https://preview.rumeau-design-co.pages.dev').replace(/\/$/, '')
-let failures = 0
-const check = (name, ok, detail = '') => {
-  if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? ` - ${detail}` : ''}`)
-}
+const {check, done} = checker()
 
 const browser = await chromium.launch()
 async function open(w, h, filter) {
@@ -156,5 +153,4 @@ await tryView('Merch view, desktop', 1440, 900, '.merch-apparel')
 }
 
 await browser.close()
-console.log(failures ? `\n${failures} check(s) failed.` : '\nall checks passed')
-process.exit(failures ? 1 : 0)
+done()

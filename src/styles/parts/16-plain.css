@@ -48,10 +48,10 @@
 }
 
 /* The solid navy bars: a darker navy foot, drawn inside so nothing shifts. */
-:root[data-plain] :is(.wd-jump, .pf-item__jump, .pf-card__go, .pf-end__go, .pk-tray__send, .ty-go) {
+:root[data-plain] :is(.wd-jump, .pf-item__jump, .pf-card__go, .pf-end__go) {
   box-shadow: inset 0 -4px 0 var(--color-navy-dark);
 }
-:root[data-plain] :is(.wd-jump, .pf-item__jump, .pf-card__go, .pf-end__go, .pk-tray__send, .ty-go):hover {
+:root[data-plain] :is(.wd-jump, .pf-item__jump, .pf-card__go, .pf-end__go):hover {
   box-shadow: none;
 }
 
@@ -100,10 +100,7 @@
   .wd-piece:is(.is-open, :not(.wd-piece--study), :not(.is-small)) .wd-jump__arrow,
   .pf-end__arrow,
   .pf-card__go [aria-hidden='true'],
-  .uc-jump > [aria-hidden='true']:last-child,
-  .ty-go [aria-hidden='true'],
-  .ty-view__closer [aria-hidden='true'],
-  .ty-view__project [aria-hidden='true']
+  .uc-jump > [aria-hidden='true']:last-child
 ) {
   display: none;
 }

@@ -306,9 +306,6 @@
     grid-template-columns: 1fr;
     gap: var(--space-1);
   }
-  .pf-tools:has(.pf-btn--vote) {
-    grid-template-columns: 1fr auto;
-  }
 
   /*
     2.5rem, not 2.75. The 44px floor was set for the tap targets on this

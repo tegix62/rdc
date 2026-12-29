@@ -534,9 +534,6 @@
   margin: 0;
 }
 
-/* Same treatment as .work-video-caption - a caption is a caption wherever it
-   lands, and these two drifting apart is how a page ends up with two sizes of
-   the same thing. */
 .media-row__item figcaption {
   margin-top: 0.5rem;
   font-size: var(--t-base);
@@ -558,14 +555,12 @@
   Underline offset and thickness are set because the default sits against
   the descenders at 12px and reads as a strikethrough-adjacent smear.
 */
-.work-video-caption a,
 .media-row__item figcaption a {
   color: inherit;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.18em;
 }
-.work-video-caption a:hover,
 .media-row__item figcaption a:hover {
   color: var(--color-ink);
 }

@@ -231,9 +231,9 @@ shared tool parts, most of `studio/lib`. Schema types were only partly read; the
 Reviewed 2026-12-29 (read only, styles and test bodies by script and sample). `uc-stop--d1`/`d2`, listed in DEAD.md as
 unused, are live (`portfolio/up-close.astro` builds them): keep their rules.
 
-- [ ] C1 Styles for retired block types and other classes nothing makes (`06-case-study.css`, `08-media.css`,
-  `01-base.css`, `16-plain.css`, `05-portfolio-grid.css`). About 250 lines (checked for the main classes). Verify with
-  before and after screenshots.
+- [x] C1 Styles for retired block types and other classes nothing makes (`06-case-study.css`, `08-media.css`,
+  `01-base.css`, `16-plain.css`, `05-portfolio-grid.css`). About 250 lines (checked for the main classes). Removed;
+  computed styles of every element on every built page identical at 390, 600 and 1440.
 - [ ] C2 Phone styles overridden later in the same block (`05-portfolio-grid.css`, `02-site-chrome.css`). About 45
   lines (checked values, not on screen).
 - [ ] C3 Unused "optional" video mode in `videoFields.ts`, about 30 lines (checked); rich-text setup written twice in

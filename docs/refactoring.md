@@ -127,9 +127,11 @@ Stays separate on purpose: rows and boxes geometry, resizing, phone reordering, 
 
 Not in that run:
 
-- [ ] P8 On a light panel Pages draws headings black; the site draws them navy (read).
-- [ ] P9 In phone view, headings inside body text use a 24px line, not the site's 19px (read).
-- [ ] P10 On a post with a saved layout, a picture caption could run past its box (suspected).
+- [x] P8 Bug, fixed: on a light panel Pages drew headings black; they are navy, as on the site.
+- [x] P9 Bug, fixed: in phone view a heading inside body text took a 24px line, not the site's 19.2px
+  (both in `test-pages-tool.mjs`).
+- [x] P10 Not reproduced (29 Dec): the post grid's rows grow with their content; long captions added to the built
+  test post stayed in their boxes at 1440, 1100, 900 and 390.
 - [x] P11 Captions stay gray, as the site draws them (Chris, 28 Dec); noted in `docs/ui-rules.md`.
 - [ ] A picture or video file dropped on a post does not work, as it does on pages (read: `PostCanvas.tsx` takes no
   drop; a missing feature).

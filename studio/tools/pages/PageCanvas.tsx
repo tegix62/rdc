@@ -574,7 +574,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       const noWords = live && !typingIn(r, it) && !(r.kind === 'text' && sec.heading) && !plainText(words).trim()
       return (
         <div data-no-words={noWords || undefined} style={{width: '100%', ...(noWords ? {outline: `2px dashed ${onTint(r)?.mark ?? FAINT}`, outlineOffset: -2} : {}), ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : tint?.page ?? '#fff', color: r.panel === 'dark' ? '#fff' : onTint(r)?.words ?? INK, font: '400 16px/24px "Gothic A1", sans-serif', boxSizing: 'border-box', paddingTop: inRow && !phoneView ? ROW_TEXT_TOP : undefined, paddingRight: inRow && !phoneView ? Math.max(0, it.w - TEXT_MAX) : undefined}}>
-          <div data-words-lines style={{['--head' as any]: r.panel === 'dark' ? '#fff' : r.panel === 'light' ? undefined : onTint(r)?.words ?? NAVY}}>
+          <div data-words-lines style={{['--head' as any]: r.panel === 'dark' ? '#fff' : r.panel === 'light' ? NAVY : onTint(r)?.words ?? NAVY, ['--head-line' as any]: phoneView ? '19.2px' : undefined}}>
           {r.kind === 'text' && sec.heading && (() => {
             const on = typingIn(r, it) && editing!.para === HEADING, text = String(sec.heading)
             return (

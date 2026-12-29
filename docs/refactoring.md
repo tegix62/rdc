@@ -313,6 +313,8 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
   change, so `test-gather.mjs` and `test-gather-reopen.mjs` keep their own `check()`.
   The page-deck part is resolved by removal (29 Dec, Chris: "Swiping was an old idea. I don't need any more of it"):
   swiping and the arrow keys between pages, `PageDeck.astro`, its test and workflow.
+  29 Dec, later: the merch-view and shared-gather results also move with the order a build happens to deal the tiles in
+  (same code, one build passes a row check and the next does not). Compare two builds only with the same page.
 - [ ] T9 18 browser tests are in no workflow (read): `test-pages-typing` and 17 `test-rooms-*`. They pass; `npm test`
   runs them. Adding them to `test-rooms-deck.yml` makes every run longer.
 - [ ] T3 Browser tests run one after another and pause for fixed times (read; time saved unmeasured). Split

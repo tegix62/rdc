@@ -130,6 +130,12 @@ Later:
   hand arranging, stage editor (read). Show Chris pictures before visible changes.
   - [x] The dead stage editor in `WordsPanel.tsx` is removed (both places passed `noStages`; stages are edited from
     the header). The rest of R12 is open.
+  - [x] The three browser drags in Rooms (blocks, sketches, mood board picks) are one, `studio/tools/useNativeDrag.ts`;
+    nothing looks or acts differently (`test-rooms-drag-order.mjs`).
+  - Left, because a person would see it: putting those three lists on the shared `useDrag.ts` (the piece would follow
+    the pointer and work by finger); the page thumbnails' and boxes' drags in the preview; choosing the look (Browse
+    missing in "Words and look"); the block list in "Words and look" against the composer's; hand arranging on a phone
+    against on a computer.
 - [ ] R13 `Composer.tsx` does everything; split after R1 to R3 (read). Large.
 - [x] R14 Unused code removed: twelve wordings in `ui/copy.ts`, the sketch path in `upload.ts` (sketches go through
   the upload panel), the `disclaimer=""` two drop zones passed for nothing, `deck/boxes.ts` and its test.

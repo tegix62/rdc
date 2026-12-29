@@ -5,7 +5,7 @@
   its wording. The cover stays first.
 */
 import {eatSecondPress} from '../secondPress'
-import {useState, type ReactNode} from 'react'
+import type {ReactNode} from 'react'
 import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
 import {REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {PopMenu} from './PopMenu'
@@ -15,6 +15,7 @@ import {COPY} from './ui/copy'
 import {Icon} from '../icons'
 import {TIGHT, useNarrow} from './narrow'
 import {RButton} from '../button'
+import {useNativeDrag} from '../useNativeDrag'
 
 /* The row's own controls (new page, up, down, Wording) show on the row under the pointer, the open row and the row with focus; a touch screen has no pointer, so there they always show. They stay in the page either way. */
 const ROW_CSS = `[data-block] [data-row-controls]{opacity:0}[data-block]:hover [data-row-controls],[data-block]:focus-within [data-row-controls],[data-block][data-row-open] [data-row-controls]{opacity:1}@media (hover:none){[data-block] [data-row-controls]{opacity:1}}`
@@ -42,14 +43,14 @@ export type Props = {
 
 export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove, inline, onSelect, body, hidden = new Set()}: Props) {
   const tight = useNarrow(TIGHT)
-  const [dragging, setDragging] = useState<string | null>(null)
+  const drag = useNativeDrag<string>()
 
   const move = (id: string, to: number) => {
     const next = moveBlock(blocks, id, to)
     if (next !== blocks) onChange(next)
   }
-  const drop = (overId: string) => {
-    if (!dragging || dragging === overId) return
+  const drop = (dragging: string, overId: string) => {
+    if (dragging === overId) return
     // moving up lands before the row it is dropped on, moving down lands after it: both are "to that row's place"
     move(dragging, blocks.findIndex((b) => b.id === overId))
   }
@@ -73,15 +74,15 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
           </label>
         )
         return (
-          <Card key={b.id} border data-block data-block-id={b.id} data-type={b.type} {...(isOpen ? {'data-row-open': ''} : {})} tone={dragging === b.id ? 'primary' : 'default'}
-            onDragOver={(e) => { if (dragging) e.preventDefault() }} onDrop={(e) => { e.preventDefault(); drop(b.id); setDragging(null) }}>
+          <Card key={b.id} border data-block data-block-id={b.id} data-type={b.type} {...(isOpen ? {'data-row-open': ''} : {})} tone={drag.dragging === b.id ? 'primary' : 'default'}
+            {...drag.onto((moved) => drop(moved, b.id))}>
             <Flex align="center" gap={2} paddingX={2} paddingY={1} data-bar style={{cursor: onSelect ? 'pointer' : undefined}}
               onClick={(e) => { if (onSelect && !(e.target as HTMLElement).closest('button, input, label, [data-drag]')) onSelect(b.id) }}>
               {cover ? (
                 <Box style={{width: 18}} />
               ) : (
                 <span data-drag draggable aria-label="Drag to move" title="Drag to move" style={{cursor: 'grab', width: 18, textAlign: 'center', color: '#1a1a1a', userSelect: 'none', display: 'flex', justifyContent: 'center'}}
-                  onDragStart={(e) => { setDragging(b.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.id) }} onDragEnd={() => setDragging(null)}><Icon name="grip" size={18} /></span>
+                  {...drag.from(b.id)} onDragStart={(e) => { drag.from(b.id).onDragStart(); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.id) }}><Icon name="grip" size={18} /></span>
               )}
               <Box flex={1} style={{minWidth: 0}}>
                 <Flex gap={2} align="baseline">

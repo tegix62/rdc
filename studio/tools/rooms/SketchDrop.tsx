@@ -15,6 +15,7 @@ import {SketchSelectBar} from './SketchSelectBar'
 import {moveTo, parseNumbers, reverseSelected} from './rangeOps'
 import {RButton} from '../button'
 import {useNarrow} from './narrow'
+import {useNativeDrag} from '../useNativeDrag'
 import {Icon} from '../icons'
 
 type Item = {id: number; number: number; kind: string; caption: string | null; originalSaved?: boolean}
@@ -132,7 +133,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
   onChanged: () => Promise<unknown>; confirmLive: () => Promise<boolean>
 }) {
   const narrow = useNarrow()
-  const [dragging, setDragging] = useState<number | null>(null)
+  const drag = useNativeDrag<number>()
   const [selecting, setSelecting] = useState(false)
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const [removed, setRemoved] = useState(0) // how often sketches were removed: the count of the last upload goes with them
@@ -171,8 +172,8 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
     requestAnimationFrame(() => document.querySelector(`[data-sketch][data-number="${n}"]`)?.scrollIntoView({block: 'center'}))
     return true
   }
-  const reorder = async (overId: number) => {
-    if (dragging == null || dragging === overId) return
+  const reorder = async (dragging: number, overId: number) => {
+    if (dragging === overId) return
     const ids = list.map((i) => i.id)
     const from = ids.indexOf(dragging)
     const to = ids.indexOf(overId)
@@ -207,9 +208,8 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
             {list.map((i) => (
               <div key={i.id} data-sketch data-number={i.number} draggable={!sent && !selecting} title={sent ? `Sketch ${i.number}` : `Sketch ${i.number}: drag to reorder`} {...(picked.has(i.id) ? {'data-selected': ''} : {})} {...(found === i.number ? {'data-found': ''} : {})}
                 onClick={selecting ? () => setPicked((p) => { const n = new Set(p); if (n.has(i.id)) n.delete(i.id); else n.add(i.id); return n }) : undefined}
-                onDragStart={() => setDragging(i.id)} onDragEnd={() => setDragging(null)} onDragOver={(e) => { if (dragging != null) e.preventDefault() }}
-                onDrop={(e) => { e.preventDefault(); reorder(i.id); setDragging(null) }}
-                style={{position: 'relative', border: picked.has(i.id) ? '3px solid #002885' : found === i.number ? '3px solid #1a1a1a' : '1px solid #1a1a1a', cursor: selecting ? 'pointer' : sent ? 'default' : 'grab', opacity: dragging === i.id ? 0.4 : 1}}>
+                {...drag.from(i.id)} {...drag.onto((moved) => reorder(moved, i.id))}
+                style={{position: 'relative', border: picked.has(i.id) ? '3px solid #002885' : found === i.number ? '3px solid #1a1a1a' : '1px solid #1a1a1a', cursor: selecting ? 'pointer' : sent ? 'default' : 'grab', opacity: drag.dragging === i.id ? 0.4 : 1}}>
                 <Thumb env={env} path={`/files/${i.number}`} label={`Sketch ${i.number}`} />
                 {i.originalSaved === false && <span data-original-waiting style={{position: 'absolute', left: 0, top: 0, right: 0, background: '#fff', color: '#1a1a1a', border: '1px solid #1a1a1a', fontFamily: "'Inter Tight', system-ui, sans-serif", fontWeight: 600, fontSize: 11, lineHeight: 1.2, padding: '2px 4px'}}>{COPY.upload.waitingTag}</span>}
                 <Flex align="center" style={{position: 'absolute', left: 0, right: 0, bottom: 0, background: '#fff'}}>

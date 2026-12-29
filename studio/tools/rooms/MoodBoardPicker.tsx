@@ -8,12 +8,12 @@ import {useState} from 'react'
 import {pictureLabel} from '../../../src/lib/rooms/numbers'
 import {Box, Flex, Stack, Text} from '@sanity/ui'
 import type {Env} from './Composer'
-import {DropZone, Thumb} from './SketchDrop'
+import {DropZone, notAButton, Thumb} from './SketchDrop'
 import {Typed} from './BlockWording'
 import {COLOR, FONT} from '../look'
 import {RButton} from '../button'
 import {Icon} from '../icons'
-import {useNativeDrag} from '../useNativeDrag'
+import {useDrag} from '../useDrag'
 
 export type Pick = {a?: number; i?: number; big?: true}
 type Piece = {key: string; label: string; path: string; title: string}
@@ -36,7 +36,7 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
   onChanged: () => Promise<unknown>
 }) {
   const [msg, setMsg] = useState('')
-  const drag = useNativeDrag<string>()
+  const drag = useDrag('grid')
   /** how many of the pool are on show: a channel can hold hundreds, and each one is a picture to fetch */
   const [shown, setShown] = useState(PAGE)
   const [last, setLast] = useState<string | null>(null)
@@ -111,8 +111,8 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
             const k = keyOf(p)
             const piece = byKey.get(k)
             return (
-              <div key={k} data-pick={k} draggable {...drag.from(k)} {...drag.onto((moved) => drop(moved, k))}
-                style={{border: p.big ? '3px solid #002885' : '1px solid #1a1a1a', cursor: 'grab', background: '#fff'}} title={piece?.title}>
+              <div key={k} data-pick={k} {...(order.length > 1 ? drag.on(k, order, (next, moved) => drop(moved, order[next.indexOf(moved)]), notAButton) : {})}
+                style={{border: p.big ? '3px solid #002885' : '1px solid #1a1a1a', cursor: 'grab', background: '#fff', userSelect: 'none', WebkitTouchCallout: 'none', ...drag.look(k)}} title={piece?.title}>
                 {piece ? <Thumb env={env} path={piece.path} label={piece.title} /> : <div style={{aspectRatio: '1', background: COLOR.gray}} />}
                 <Flex align="center" paddingLeft={1}>
                   <Text size={0} weight="semibold">{piece?.label ?? '?'}</Text>

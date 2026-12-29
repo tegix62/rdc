@@ -2,7 +2,7 @@
   The running order on a phone (board 3 of docs/superpowers/specs/rooms-ux-mockups): one tidy row per block, ONE open
   at a time. A closed row is its name and what it holds; the open row shows its own editor and its controls (Starts a
   new page, up, down, Wording, Remove). Undo brings a removed block back. Plain elements only (no Sanity UI text
-  fields), every word from ui/copy.ts. The desktop list is BlockList; Composer picks one by useNarrow().
+  fields), every word from ui/copy.ts. The desktop list is BlockList; Composer and "Words and look" pick one by useNarrow().
 */
 import {useEffect, useRef, useState} from 'react'
 import {REPEATABLE, type BlockType} from '../../../src/lib/rooms/deck/blocks'

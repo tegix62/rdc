@@ -2,6 +2,7 @@
   Contract signed state in the store (plan 2026-12-17-rooms-contract-level-1-slice-7, task 1).
   Usage: node --experimental-strip-types scripts/test-rooms-contract.mjs
 */
+import {parseDeck} from '../src/lib/rooms/deckData.ts'
 import {fakeD1, checker} from './lib/fake-d1.mjs'
 import * as S from '../src/lib/rooms/store.ts'
 const {check, done} = checker()
@@ -58,5 +59,8 @@ check('a missing person is refused', await throws(() => S.setContractSigned(db, 
   const q = await S.createRoom(db, {slug: 'grid-co', company: 'Grid Co', templateName: 'Brand identity'}, now)
   await S.updateRoom(db, q.id, {deck_json: '{"lattice":"six","type":"display","inside":"cluster","media":2}'})
   check('a room with its own way keeps it', (await inside(await S.createUpdate(db, q.id, {}, now))) === undefined)
+  await S.updateRoom(db, q.id, {deck_json: '{"lattice":"six","type":"display","inside":"browse","media":2}'})
+  const w = await S.createUpdate(db, q.id, {}, now)
+  check('a room whose default is browse: a new update takes it', (await inside(w)) === undefined && parseDeck((await S.getRoom(db, q.id)).deck_json, w.settings_json).inside === 'browse')
 }
 done()

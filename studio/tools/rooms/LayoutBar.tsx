@@ -49,6 +49,16 @@ function Group({label, choices, value, onChange}: {label: string; choices: Choic
   )
 }
 
+/** The grid and the way sets sit, as pictures: the composer's bar and "Words and look". A phone format has no grid. */
+export function GridAndSets({grid = true, lattice, onLattice, inside, onInside}: {grid?: boolean; lattice: string; onLattice: (v: string) => void; inside: string; onInside: (v: string) => void}) {
+  return (
+    <>
+      {grid && <Group label={L.grid} choices={GRIDS} value={lattice} onChange={onLattice} />}
+      <Group label={L.sets} choices={SETS} value={inside} onChange={onInside} />
+    </>
+  )
+}
+
 export function LayoutBar({phone, format, onFormat, lines, onLines, wide, onWide, lattice, onLattice, inside, onInside, onShuffle, hint, send, desktop, more}: {
   /** the Phone format: only what reaches the client's phone (the grid is for the desktop pages) */
   phone: boolean
@@ -92,8 +102,7 @@ export function LayoutBar({phone, format, onFormat, lines, onLines, wide, onWide
       {hint && <p style={{margin: 0, fontFamily: FONT.body, fontSize: 14}}>{hint}</p>}
       {showMore && (
         <div style={{display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-start'}}>
-          {!phone && <Group label={L.grid} choices={GRIDS} value={lattice} onChange={onLattice} />}
-          <Group label={L.sets} choices={SETS} value={inside} onChange={onInside} />
+          <GridAndSets grid={!phone} lattice={lattice} onLattice={onLattice} inside={inside} onInside={onInside} />
         </div>
       )}
       {!desktop && open && <div><RButton aria-pressed={lines} onClick={onLines}>{L.lines}</RButton></div>}

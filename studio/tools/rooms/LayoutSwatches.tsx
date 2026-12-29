@@ -35,7 +35,7 @@ export type Swatch = keyof typeof PICTURES
 
 export function SwatchPicture({name, scale = 1}: {name: Swatch; scale?: number}) {
   return (
-    <svg data-swatch={name} width={W * scale} height={H * scale} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" style={{display: 'block', flex: 'none', background: COLOR.white}}>
+    <svg data-swatch={name} width={W * scale} height={H * scale} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" style={{display: 'block', flex: 'none'}}>
       {rects(PICTURES[name])}
     </svg>
   )

@@ -10,6 +10,9 @@ import {RoomsTextInput} from './RoomsTextInput'
 import {defaultOrder, parseBlocks, WORDING, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {DEFAULT_LABELS, parseDeck, type DeckSettings, type LabelKey} from '../../../src/lib/rooms/deckData'
 import {BlockList} from './BlockList'
+import {PhoneBlockList} from './PhoneBlockList'
+import {useNarrow} from './narrow'
+import {GridAndSets} from './LayoutBar'
 import {BlockWording, NoteFields} from './BlockWording'
 import {WordingField} from './WordingField'
 import {SUGGESTIONS, suggestionsFor} from '../../../src/lib/rooms/deck/suggestions'
@@ -24,10 +27,9 @@ const BLOCK_KEYS = new Set(Object.values(WORDING).flat())
 /** The words the deck draws around the blocks: everything no block type rewords. */
 const CHROME = (Object.keys(DEFAULT_LABELS) as LabelKey[]).filter((k) => !BLOCK_KEYS.has(k))
 
-const LOOK: {key: keyof DeckSettings; name: string; options: [string, string][]}[] = [
-  {key: 'lattice', name: 'Grid', options: [['six', 'Six columns'], ['rail', 'Times'], ['gerstner', 'Gerstner'], ['room', 'Room']]},
+/** The look's lists; the grid and the way sets sit are pictures (LayoutBar). */
+const LOOK: {key: 'type' | 'media'; name: string; options: [string, string][]}[] = [
   {key: 'type', name: 'Type', options: [['display', 'Display'], ['two', 'Two sizes'], ['one', 'One size']]},
-  {key: 'inside', name: 'Inside a set', options: [['dealt', 'Dealt'], ['grid', 'Grid'], ['cluster', 'Cluster'], ['gather', 'Gather'], ['gatherL', 'Gather, lead left'], ['gatherR', 'Gather, lead right'], ['large', '6 to a page']]},
   {key: 'media', name: 'Pictures on their own page', options: [['0', 'None'], ['1', 'One'], ['2', 'Two'], ['3', 'Three'], ['4', 'Four'], ['-3', 'Three, side by side']]},
 ]
 
@@ -52,6 +54,7 @@ export function WordsPanel({env, roomId, onChanged}: {env: Env; roomId: number; 
   const [openSetup, setOpenSetup] = useState<string | null>(null)
   const [openBlock, setOpenBlock] = useState<string | null>(null)
   const [filter, setFilter] = useState('')
+  const List = useNarrow() ? PhoneBlockList : BlockList
 
   const load = useCallback(async () => {
     try {
@@ -90,8 +93,8 @@ export function WordsPanel({env, roomId, onChanged}: {env: Env; roomId: number; 
 
   /** The list, its add and remove, for any running order. */
   const listFor = (blocks: BlockSpec[], set: (b: BlockSpec[]) => void, open: string | null, setOpen: (id: string | null) => void) => (
-    <BlockList blocks={blocks} open={open} onOpen={setOpen} info={() => ({summary: '', empty: false})} onChange={set}
-      onAdd={(type: BlockType) => { const b = newBlock(blocks, type); set([...blocks, b]); setOpen(b.id) }}
+    <List blocks={blocks} open={open} onOpen={setOpen} info={() => ({summary: '', empty: false})} onChange={set}
+      onAdd={(type: BlockType) => { const b = newBlock(blocks, type); set([...blocks, b]); setOpen(b.id); return b.id }}
       onRemove={async (b) => {
         if (b.type === 'note' && (b.heading || b.text) && !(await sure('Remove this note? Its words are deleted.', 'Remove'))) return
         set(blocks.filter((x) => x.id !== b.id))
@@ -112,6 +115,7 @@ export function WordsPanel({env, roomId, onChanged}: {env: Env; roomId: number; 
     patchRoom({labels_json: JSON.stringify(next)})
   }
   const deck = parseDeck(room.deck_json)
+  const setLook = (key: keyof DeckSettings, v: string | number) => patchRoom({deck_json: JSON.stringify({...deck, [key]: v})})
   const q = filter.trim().toLowerCase()
 
   return (
@@ -157,11 +161,14 @@ export function WordsPanel({env, roomId, onChanged}: {env: Env; roomId: number; 
       </Group>
 
       <Group title="Look" hint="How the room is drawn by default. An update can differ.">
+        <div style={{display: 'flex', gap: 20, flexWrap: 'wrap'}}>
+          <GridAndSets lattice={deck.lattice} onLattice={(v) => setLook('lattice', v)} inside={deck.inside} onInside={(v) => setLook('inside', v)} />
+        </div>
         <Flex gap={3} wrap="wrap">
           {LOOK.map((l) => (
             <Stack key={l.key} gap={2} style={{minWidth: 170}}>
               <Text size={1} weight="medium">{l.name}</Text>
-              <Select aria-label={l.name} value={String(deck[l.key])} onChange={(e) => patchRoom({deck_json: JSON.stringify({...deck, [l.key]: l.key === 'media' ? Number(e.currentTarget.value) : e.currentTarget.value})})}>
+              <Select aria-label={l.name} value={String(deck[l.key])} onChange={(e) => setLook(l.key, l.key === 'media' ? Number(e.currentTarget.value) : e.currentTarget.value)}>
                 {l.options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
               </Select>
             </Stack>

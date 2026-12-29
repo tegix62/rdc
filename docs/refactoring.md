@@ -40,6 +40,7 @@ After T1, T2, T4, T6, P17, P18, R14, R15 and the dead stage editor: **104,066** 
 After R1 to R3, R11, R13, R17 and part of R12: **105,106** (104,070 before them). It went up: about 510 of the 1,040 is new
 tests, and most of the rest is the three fixes (`uploadJob.ts`, `keptChanges.ts`) and the imports and typed props of the files
 `Composer.tsx` was split into.
+After the visible half of R12: **105,286** (105,106 before it). Up by the new tests; the studio code itself is about even.
 
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
 
@@ -129,15 +130,25 @@ Later:
 - [x] R11 The client's room and the preview are assembled by two near-copies (read). Now one reading and one cut to
   the given updates (`readRoom`, `roomWith` in `clientRoutes.ts`); the differences about drafts, picks and contract
   links are on purpose and pinned in `test-rooms-view.mjs`.
-- [ ] R12 Two or more versions of: choosing the look (no Browse in "Words and look"), dragging (four), block list,
+- [ ] R12 Two or more versions of: dragging (the preview's),
   hand arranging, stage editor (read). Show Chris pictures before visible changes.
   - [x] The dead stage editor in `WordsPanel.tsx` is removed (both places passed `noStages`; stages are edited from
     the header). The rest of R12 is open.
-  - [x] The three browser drags in Rooms (blocks, sketches, mood board picks) are one, `studio/tools/useNativeDrag.ts`;
-    nothing looks or acts differently (`test-rooms-drag-order.mjs`).
-  - Left, because a person would see it: putting those three lists on the shared `useDrag.ts` (the piece would follow
-    the pointer and work by finger); the page thumbnails' and boxes' drags in the preview; choosing the look (Browse
-    missing in "Words and look"); the block list in "Words and look" against the composer's; hand arranging on a phone
+  - [x] The three browser drags in Rooms (blocks, sketches, mood board picks) are on the shared `studio/tools/useDrag.ts`
+    that Pages uses: the piece follows the pointer and works by finger (held still a moment; a swipe scrolls). Blocks are
+    picked up by the grip. `useDrag.ts` gained scrolling when held near an edge (every place), and, for the blocks' tall
+    cards, the one under the pointer giving up its place, as before (`test-rooms-drag-order.mjs`). `useNativeDrag.ts` is gone.
+  - [x] Bug: "Room details", "Words and look" and "Close / turn off" were grey browser buttons on a computer; now the
+    shared button, like their neighbours (`test-rooms-desktop-header.mjs`).
+  - [x] "Words and look" chooses the grid and the way sets sit with the composer's picture buttons (`GridAndSets` in
+    `LayoutBar.tsx`), so it has Browse too (`test-rooms-words.mjs`; a browse default: `test-rooms-contract.mjs`,
+    `test-rooms-deck-browse.mjs`). Type and "Pictures on their own page" stay lists.
+  - [x] On a phone the block lists in "Words and look" (running order and setups) are the composer's `PhoneBlockList`
+    (`test-rooms-phone-room.mjs`).
+  - [x] Phone "Arrange this page": checked with real touch events (Chromium, not a real phone), the big blue grips do
+    resize and move the box, so they stay (`test-rooms-phone-layout.mjs`). They do cover much of the small page; Chris
+    to say if the buttons alone are wanted.
+  - Left, because a person would see it: the page thumbnails' and boxes' drags in the preview; hand arranging on a phone
     against on a computer.
 - [x] R13 `Composer.tsx` does everything; split after R1 to R3 (read). Now `Composer.tsx` holds what is on the screen,
   and `rooms/composer/` the update read and written (`useUpdate`), the form (`FormPane`, `blockEditor`, `Setups`), the

@@ -9,12 +9,13 @@ import type {Env} from './Composer'
 import {uploadQueue, type UploadKind} from './upload'
 import {UploadPanel} from './UploadPanel'
 import {UploadResume} from './UploadResume'
-import type {QueueRecord} from './deviceQueue'
+import {startJob, useJobAt} from './uploadJob'
 import {COPY} from './ui/copy'
 import {SketchSelectBar} from './SketchSelectBar'
 import {moveTo, parseNumbers, reverseSelected} from './rangeOps'
 import {RButton} from '../button'
 import {useNarrow} from './narrow'
+import {useNativeDrag} from '../useNativeDrag'
 import {Icon} from '../icons'
 
 type Item = {id: number; number: number; kind: string; caption: string | null; originalSaved?: boolean}
@@ -45,7 +46,8 @@ export function Thumb({env, path, label}: {env: Env; path: string; label: string
 /** A dashed zone that takes dropped or chosen files and sends them up in order. */
 export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '', accept, idle, button, onDone, before, attr, removed}: {
   env: Env; roomId: number; phaseId: number; updateId?: number; kind: UploadKind | 'sketch'; /** sketches: the words watermarked on the client copy */ disclaimer?: string; accept?: string; idle: string; /** on a phone, where nothing is dropped: a button with these words */ button?: string
-  onDone: (added: {id: number; number: number}[]) => Promise<unknown>; before?: () => Promise<boolean>; attr: Record<string, string>; removed?: number
+  /** pictures and files; sketches report to the update's screen (ownUploads), which is there when this zone is not */
+  onDone?: (added: {id: number; number: number}[]) => Promise<unknown>; before?: () => Promise<boolean>; attr: Record<string, string>; removed?: number
 }) {
   const input = useRef<HTMLInputElement>(null)
   const narrow = useNarrow()
@@ -53,20 +55,15 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '',
   const [failed, setFailed] = useState<{name: string; error: string}[]>([])
   const [skipped, setSkipped] = useState<string[]>([])
   // sketches go through the two-phase panel (pre-flight, two bars, device queue); pictures and files keep the plain queue
-  const [panel, setPanel] = useState<File[] | null>(null)
-  const [batch, setBatch] = useState(0)
-  const over = useRef(false) // the panel only says what went up: more files start a new one
+  const place = {roomId, updateId, slot: 'sketches'} as const
+  const job = useJobAt(place) // still there after the panel has been off the screen
   const [busy, setBusy] = useState(false)
-  const [resumeRec, setResumeRec] = useState<QueueRecord | null>(null)
   const go = async (list: File[]) => {
     if (kind === 'sketch') {
-      if ((panel || resumeRec) && !over.current) { setBusy(true); return }
+      if (job && !job.over()) { setBusy(true); return }
       if (!list.length || (before && !(await before()))) return
       setBusy(false)
-      over.current = false
-      setResumeRec(null)
-      setBatch((n) => n + 1)
-      setPanel(list)
+      startJob({...place, env, phaseId, disclaimer, files: list})
       return
     }
     let added: {id: number; number: number}[] = []
@@ -80,7 +77,7 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '',
       setFailed(r.failed)
     } finally {
       setProgress('')
-      await onDone(added)
+      await onDone?.(added)
     }
   }
   // the whole block this zone sits in takes the drop, not just the dashed strip
@@ -102,9 +99,9 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '',
         >
         <Text size={1} muted align="center">{progress || idle}</Text>
       </Card>}
-      {busy && <div data-upload-problem style={{background: '#f4f4f4', color: '#1a1a1a', padding: 12, fontSize: 15}}>{COPY.upload.busy}</div>}
-      {kind === 'sketch' && !panel && !resumeRec && <UploadResume env={env} roomId={roomId} updateId={updateId} onResume={setResumeRec} />}
-      {(panel || resumeRec) && <UploadPanel key={batch} onOver={(v) => { over.current = v }} env={env} roomId={roomId} phaseId={resumeRec?.phaseId ?? phaseId} updateId={resumeRec ? resumeRec.updateId : updateId} disclaimer={disclaimer} files={panel ?? []} resume={resumeRec ?? undefined} removed={removed} onDone={onDone} onClose={() => { setPanel(null); setResumeRec(null); setBusy(false) }} />}
+      {busy && job && <div data-upload-problem style={{background: '#f4f4f4', color: '#1a1a1a', padding: 12, fontSize: 15}}>{COPY.upload.busy}</div>}
+      {kind === 'sketch' && !job && <UploadResume env={env} roomId={roomId} updateId={updateId} onResume={(rec) => { setBusy(false); startJob({...place, env, phaseId, disclaimer, files: [], resume: rec}) }} />}
+      {kind === 'sketch' && job && <UploadPanel key={job.id} job={job} disclaimer={disclaimer} removed={removed} onClose={() => setBusy(false)} />}
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => { go([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} />
       {skipped.length > 0 && (
         <Card data-upload-problem tone="caution" padding={2} border>
@@ -131,12 +128,12 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '',
   )
 }
 
-export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclaimer, onChanged, onAdded, confirmLive}: {
+export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclaimer, onChanged, confirmLive}: {
   env: Env; roomId: number; phaseId: number; updateId: number; sent: boolean; items: Item[]; disclaimer: string
-  onChanged: () => Promise<unknown>; /** after new sketches went up: the page must show them */ onAdded?: () => Promise<unknown>; confirmLive: () => Promise<boolean>
+  onChanged: () => Promise<unknown>; confirmLive: () => Promise<boolean>
 }) {
   const narrow = useNarrow()
-  const [dragging, setDragging] = useState<number | null>(null)
+  const drag = useNativeDrag<number>()
   const [selecting, setSelecting] = useState(false)
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const [removed, setRemoved] = useState(0) // how often sketches were removed: the count of the last upload goes with them
@@ -175,8 +172,8 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
     requestAnimationFrame(() => document.querySelector(`[data-sketch][data-number="${n}"]`)?.scrollIntoView({block: 'center'}))
     return true
   }
-  const reorder = async (overId: number) => {
-    if (dragging == null || dragging === overId) return
+  const reorder = async (dragging: number, overId: number) => {
+    if (dragging === overId) return
     const ids = list.map((i) => i.id)
     const from = ids.indexOf(dragging)
     const to = ids.indexOf(overId)
@@ -201,7 +198,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
       <DropZone env={env} roomId={roomId} phaseId={phaseId} updateId={updateId} kind="sketch" removed={removed} disclaimer={disclaimer} accept="image/*" attr={{'data-sketch-drop': ''}}
         button={list.length ? 'Add more sketches' : 'Add sketches'}
         idle={list.length ? 'Drop more sketches, or click to choose' : 'Drop sketches here, or click to choose. Numbered in filename order; the client gets a smaller, watermarked copy.'}
-        before={sent ? confirmLive : undefined} onDone={async (added) => { await onChanged(); if (added.length) await onAdded?.() }} />
+        before={sent ? confirmLive : undefined} />
       {list.length > 0 && (
         <>
           <div><RButton data-select-toggle aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setFound(null); if (selecting) setPicked(new Set()) }} style={{minHeight: 44}}>{selecting ? COPY.sketchTools.done : COPY.sketchTools.select}</RButton></div>
@@ -211,9 +208,8 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
             {list.map((i) => (
               <div key={i.id} data-sketch data-number={i.number} draggable={!sent && !selecting} title={sent ? `Sketch ${i.number}` : `Sketch ${i.number}: drag to reorder`} {...(picked.has(i.id) ? {'data-selected': ''} : {})} {...(found === i.number ? {'data-found': ''} : {})}
                 onClick={selecting ? () => setPicked((p) => { const n = new Set(p); if (n.has(i.id)) n.delete(i.id); else n.add(i.id); return n }) : undefined}
-                onDragStart={() => setDragging(i.id)} onDragEnd={() => setDragging(null)} onDragOver={(e) => { if (dragging != null) e.preventDefault() }}
-                onDrop={(e) => { e.preventDefault(); reorder(i.id); setDragging(null) }}
-                style={{position: 'relative', border: picked.has(i.id) ? '3px solid #002885' : found === i.number ? '3px solid #1a1a1a' : '1px solid #1a1a1a', cursor: selecting ? 'pointer' : sent ? 'default' : 'grab', opacity: dragging === i.id ? 0.4 : 1}}>
+                {...drag.from(i.id)} {...drag.onto((moved) => reorder(moved, i.id))}
+                style={{position: 'relative', border: picked.has(i.id) ? '3px solid #002885' : found === i.number ? '3px solid #1a1a1a' : '1px solid #1a1a1a', cursor: selecting ? 'pointer' : sent ? 'default' : 'grab', opacity: drag.dragging === i.id ? 0.4 : 1}}>
                 <Thumb env={env} path={`/files/${i.number}`} label={`Sketch ${i.number}`} />
                 {i.originalSaved === false && <span data-original-waiting style={{position: 'absolute', left: 0, top: 0, right: 0, background: '#fff', color: '#1a1a1a', border: '1px solid #1a1a1a', fontFamily: "'Inter Tight', system-ui, sans-serif", fontWeight: 600, fontSize: 11, lineHeight: 1.2, padding: '2px 4px'}}>{COPY.upload.waitingTag}</span>}
                 <Flex align="center" style={{position: 'absolute', left: 0, right: 0, bottom: 0, background: '#fff'}}>

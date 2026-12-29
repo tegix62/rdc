@@ -3,32 +3,32 @@
   the room; an answer that came by text, email or a call is logged here and
   the room shows the question answered.
 */
-import {useState} from 'react'
 import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {RButton} from '../button'
+import {useKeptDraft} from './keptDraft'
 
 export type Question = {id: number; body: string; answer?: 'yes' | 'no' | null; answered_by_person_id?: number | null}
 
-export function ForYou({questions, sent, onAdd, onAnswer, onRemove}: {
-  questions: Question[]; sent: boolean
+export function ForYou({updateId, questions, sent, onAdd, onAnswer, onRemove}: {
+  updateId: number; questions: Question[]; sent: boolean
   onAdd: (body: string) => Promise<unknown>
   onAnswer: (id: number, answer: 'yes' | 'no' | null) => Promise<unknown>
   onRemove: (id: number) => Promise<unknown>
 }) {
-  const [text, setText] = useState('')
+  const [{text}, set] = useKeptDraft(`rooms.question.${updateId}`, {text: ''})
   const add = async () => {
     const body = text.trim()
     if (!body) return
     await onAdd(body)
-    setText('')
+    set({text: ''})
   }
   return (
     <Stack gap={2} data-for-you>
       <Flex gap={2}>
         <Box flex={1}>
           <RoomsTextInput fontSize={1} padding={2} aria-label="New question" placeholder="A yes / no question, e.g. Keep the half-moon inside the name?" value={text}
-            onChange={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') add() }} />
+            onChange={(e) => set({text: e.currentTarget.value})} onKeyDown={(e) => { if (e.key === 'Enter') add() }} />
         </Box>
         <RButton small disabled={!text.trim()} onClick={add}>Add question</RButton>
       </Flex>

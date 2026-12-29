@@ -37,6 +37,9 @@ After P12, P13 and M1 to M5: **106,234**. It went up: about 110 of that is the t
 shared parts of M3 to M5 (`PlusButton`, `PickedPiece.tsx`, `useDeals`) came out longer than the copies they replaced.
 
 After T1, T2, T4, T6, P17, P18, R14, R15 and the dead stage editor: **104,066** (105,311 before them).
+After R1 to R3, R11, R13, R17 and part of R12: **105,106** (104,070 before them). It went up: about 510 of the 1,040 is new
+tests, and most of the rest is the three fixes (`uploadJob.ts`, `keptChanges.ts`) and the imports and typed props of the files
+`Composer.tsx` was split into.
 
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
 
@@ -103,11 +106,13 @@ watermark is applied in the browser, and the server trusts it). Nothing was trie
 
 First:
 
-- [ ] R1 Sketch upload stops when its panel leaves the screen: another tab, block or update (tested).
-  `UploadPanel.tsx`, `SketchDrop.tsx`, `Composer.tsx`. Medium.
-- [ ] R2 Mood board picks vanish on a slow connection (tested). `MoodBoardPicker.tsx`, `Composer.tsx`. Small.
-- [ ] R3 Typed words lost: turning the phone while typing, "What they said" (tested); a failed draft save then a
-  reload (read). `Composer.tsx`, `BlockWording.tsx`, `Drawer.tsx`. Small to medium.
+- [x] R1 Sketch upload stops when its panel leaves the screen: another tab, block or update (tested).
+  Fixed: the upload runs in `uploadJob.ts`, one per place; the panel only shows it (`test-rooms-upload-leave.mjs`).
+- [x] R2 Mood board picks vanish on a slow connection (tested). Fixed: picks show at once, each change is made to the
+  picks as they are by then, and saves go one after another (`test-rooms-board-picks.mjs`).
+- [x] R3 Typed words lost: turning the phone while typing, "What they said" (tested); a failed draft save then a
+  reload (read). Fixed: a box taken away hands its words over; new things being typed and unsaved changes are kept on
+  the device (`keptChanges.ts`), and never go over newer saved ones (`test-rooms-typed-kept.mjs`).
 - [x] R4 (27e6a8d) "Paid" carries over when the shared pay link changes (checked). `store.ts` `getPaid`, `setPaid`. Small.
 - [x] R5 (ecf439f) An unreadable save request can clear a contract link and signed date (checked). `adminRoutes.ts` `body`.
   The same pattern in mark signed, mark paid, settings, mood board anchors, moving a note off a draft (read). Small.
@@ -121,16 +126,25 @@ Later:
 
 - [ ] R9 A phone and a computer can overwrite each other's draft (server side tested). `store.ts`. Medium.
 - [ ] R10 Every change of a client's Yes/No sends an email, with no limit (tested). `clientRoutes.ts`.
-- [ ] R11 The client's room and the preview are assembled by two near-copies (read). `clientRoutes.ts`. The
-  differences about drafts, picks and contract links are on purpose.
+- [x] R11 The client's room and the preview are assembled by two near-copies (read). Now one reading and one cut to
+  the given updates (`readRoom`, `roomWith` in `clientRoutes.ts`); the differences about drafts, picks and contract
+  links are on purpose and pinned in `test-rooms-view.mjs`.
 - [ ] R12 Two or more versions of: choosing the look (no Browse in "Words and look"), dragging (four), block list,
   hand arranging, stage editor (read). Show Chris pictures before visible changes.
   - [x] The dead stage editor in `WordsPanel.tsx` is removed (both places passed `noStages`; stages are edited from
     the header). The rest of R12 is open.
-- [ ] R13 `Composer.tsx` does everything; split after R1 to R3 (read). Large.
+  - [x] The three browser drags in Rooms (blocks, sketches, mood board picks) are one, `studio/tools/useNativeDrag.ts`;
+    nothing looks or acts differently (`test-rooms-drag-order.mjs`).
+  - Left, because a person would see it: putting those three lists on the shared `useDrag.ts` (the piece would follow
+    the pointer and work by finger); the page thumbnails' and boxes' drags in the preview; choosing the look (Browse
+    missing in "Words and look"); the block list in "Words and look" against the composer's; hand arranging on a phone
+    against on a computer.
+- [x] R13 `Composer.tsx` does everything; split after R1 to R3 (read). Now `Composer.tsx` holds what is on the screen,
+  and `rooms/composer/` the update read and written (`useUpdate`), the form (`FormPane`, `blockEditor`, `Setups`), the
+  preview (`PreviewPane`, `pageEdits`) and sending (`send`). Code moved; behaviour unchanged.
 - [x] R14 Unused code removed: twelve wordings in `ui/copy.ts`, the sketch path in `upload.ts` (sketches go through
   the upload panel), the `disclaimer=""` two drop zones passed for nothing, `deck/boxes.ts` and its test.
-- [ ] R17 Video, quote, files and "next" are sized twice in `compose.ts` (read).
+- [x] R17 Video, quote, files and "next" are sized twice in `compose.ts` (read). Now once, for dealt and hand pages.
 - [x] R15 A stage a client once opened can be removed (bug): the record of who opened it goes with it. `store.ts`.
 - [x] R16 (c006bdf) A closed room shows no mood board (Chris, 28 Dec).
 

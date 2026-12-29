@@ -111,6 +111,25 @@ function decisionsH(u: DeckUpdate, bw: number, range: [number, number], only?: D
   return h;
 }
 
+/*
+  The pieces that are sized the same wherever they land, dealt or hand placed. A dealt region takes one only if it
+  fits and fills enough of it (need); a hand box grows to it where there is room (handPages).
+*/
+const videoFit = (R: Region): {w: number; h: number} => {
+  const w = Math.min(R.w, ((R.h - 3) * 16) / 9);
+  return {w, h: (w * 9) / 16 + 3};
+};
+const quoteH = (u: DeckUpdate, w: number) => Math.ceil(u.quote!.body.length / Math.max(1, Math.floor(w / 1.12))) * 2.5 + 2.5;
+const filesH = (room: DeckRoom, bw: number) => 3 + room.files.reduce((a, f) => a + linesOf(f.caption || 'File 00', bw), 0) + (room.files.length > 1 ? 1 : 0);
+/** The least the "next" panel can be: its head and its words. It takes all the height it is given. */
+const nextMinH = (u: DeckUpdate, w: number) => 1 + headH(HEAD_ALLOW, w - 2) + 1 + linesOf(u.next!, w - 2) + 1;
+/** It sets large where the type is display and the region holds it; `page` picks its colors. */
+function nextFit(u: DeckUpdate, R: Region, settings: DeckSettings, page: number): Fit {
+  const dl = Math.ceil((HEAD_ALLOW.length * 0.55 * 6.5) / Math.max(1, R.w - 2));
+  const big = settings.type === 'display' && R.h >= 18 && R.w >= 28 && 1 + dl * 6 + 1 + linesOf(u.next!, R.w - 2) + 1 <= R.h;
+  return {h: R.h, big, ink: rng(seedFor(u.layout, page, `${page}:nx`))() < 0.4};
+}
+
 /* What a piece needs of a region, in units; null when it does not fit or would leave the region sparse. */
 function need(e: Entry, R: Region, c: Ctx): Fit | null {
   const {u, room} = c;
@@ -124,11 +143,11 @@ function need(e: Entry, R: Region, c: Ctx): Fit | null {
     }
     case 'video': {
       if (R.h < 8) return null;
-      const w = Math.min(R.w, ((R.h - 3) * 16) / 9);
-      return w >= R.w * 0.55 ? {w, h: (w * 9) / 16 + 3} : null;
+      const fit = videoFit(R);
+      return fit.w >= R.w * 0.55 ? fit : null;
     }
     case 'quote': {
-      const h = Math.ceil(u.quote!.body.length / Math.max(1, Math.floor(R.w / 1.12))) * 2.5 + 2.5;
+      const h = quoteH(u, R.w);
       return h <= R.h && h >= R.h * 0.3 ? {h} : null;
     }
     case 'decisions': {
@@ -145,15 +164,10 @@ function need(e: Entry, R: Region, c: Ctx): Fit | null {
       const h = 3 + 2 * room.phases.length;
       return R.h >= h ? {h} : null;
     }
-    case 'next': {
-      const tl = linesOf(u.next!, R.w - 2);
-      if (1 + headH(HEAD_ALLOW, R.w - 2) + 1 + tl + 1 > R.h) return null;
-      const dl = Math.ceil((HEAD_ALLOW.length * 0.55 * 6.5) / (R.w - 2));
-      const big = c.settings.type === 'display' && R.h >= 18 && R.w >= 28 && 1 + dl * 6 + 1 + tl + 1 <= R.h;
-      return {h: R.h, big, ink: rng(seedFor(u.layout, u.number, `${u.number}:nx`))() < 0.4};
-    }
+    case 'next':
+      return nextMinH(u, R.w) > R.h ? null : nextFit(u, R, c.settings, u.number);
     case 'files': {
-      const h = 3 + room.files.reduce((a, f) => a + linesOf(f.caption || 'File 00', bw), 0) + (room.files.length > 1 ? 1 : 0);
+      const h = filesH(room, bw);
       return h <= R.h ? {h} : null;
     }
     case 'ask': {
@@ -720,10 +734,10 @@ function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeNam
       const kind = b.type as PieceKind;
       let fit: Fit;
       // these cannot split: a box too small for one grows if the room below is free, else the piece goes whole to a page after
-      const needH = kind === 'next' ? 1 + headH(HEAD_ALLOW, R.w - 2) + 1 + linesOf(u.next!, R.w - 2) + 1
-        : kind === 'quote' ? Math.ceil(u.quote!.body.length / Math.max(1, Math.floor(R.w / 1.12))) * 2.5 + 2.5
+      const needH = kind === 'next' ? nextMinH(u, R.w)
+        : kind === 'quote' ? quoteH(u, R.w)
         : kind === 'progress' ? 3 + 2 * c.room.phases.length
-        : kind === 'files' ? 3 + c.room.files.reduce((a, f) => a + linesOf(f.caption || 'File 00', bodyW(R)), 0) + (c.room.files.length > 1 ? 1 : 0)
+        : kind === 'files' ? filesH(c.room, bodyW(R))
         : kind === 'ask' ? 13 : 0;
       if (needH > R.h) {
         const grown = {x: box.x, y: box.y, w: box.w, h: halfUp(needH)};
@@ -734,16 +748,11 @@ function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeNam
           continue;
         }
       }
-      if (kind === 'video') {
-        const w = Math.min(R.w, ((R.h - 3) * 16) / 9);
-        fit = {w, h: (w * 9) / 16 + 3};
-      } else if (kind === 'quote') fit = {h: Math.min(R.h, Math.ceil(u.quote!.body.length / Math.max(1, Math.floor(R.w / 1.12))) * 2.5 + 2.5)};
+      if (kind === 'video') fit = videoFit(R);
+      else if (kind === 'quote') fit = {h: Math.min(R.h, quoteH(u, R.w))};
       else if (kind === 'progress') fit = {h: Math.min(R.h, 3 + 2 * c.room.phases.length)};
-      else if (kind === 'next') {
-        const tl = linesOf(u.next!, R.w - 2);
-        const dl = Math.ceil((HEAD_ALLOW.length * 0.55 * 6.5) / Math.max(1, R.w - 2));
-        fit = {h: R.h, big: settings.type === 'display' && R.h >= 18 && R.w >= 28 && 1 + dl * 6 + 1 + tl + 1 <= R.h, ink: rng(seedFor(u.layout, n, `${n}:nx`))() < 0.4};
-      } else if (kind === 'files') fit = {h: Math.min(R.h, 3 + c.room.files.reduce((a, f) => a + linesOf(f.caption || 'File 00', bodyW(R)), 0) + (c.room.files.length > 1 ? 1 : 0))};
+      else if (kind === 'next') fit = nextFit(u, R, settings, n);
+      else if (kind === 'files') fit = {h: Math.min(R.h, filesH(c.room, bodyW(R)))};
       else fit = {h: Math.min(R.h, 13)};
       lay.push({kind, R: kind === 'video' || kind === 'next' ? R : {...R, h: fit.h!}, fit});
     }

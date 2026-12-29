@@ -11,6 +11,8 @@ import {RoomsTextInput} from './RoomsTextInput'
 import {RoomsTextArea} from './RoomsTextArea'
 import {RoomsCheckbox} from './RoomsCheckbox'
 import type {Env} from './Composer'
+import {useTyping} from './BlockWording'
+import {useKeptDraft} from './keptDraft'
 import {WordsPanel} from './WordsPanel'
 import {PasteScope} from './PasteScope'
 import {parseLooseDate} from '../../../src/lib/rooms/looseDate'
@@ -56,15 +58,14 @@ export function DateField({label, value, onSave, placeholder}: {label: string; v
 }
 
 export function Field({label, value, onSave, multiline, rows = 3, placeholder}: {label: string; value: string; onSave: (v: string) => void; multiline?: boolean; rows?: number; placeholder?: string}) {
-  const [v, setV] = useState(value)
-  useEffect(() => setV(value), [value])
+  const t = useTyping(value, onSave)
   return (
     <Stack gap={2}>
       <Text size={1} weight="medium">{label}</Text>
       {multiline ? (
-        <RoomsTextArea fontSize={1} rows={rows} aria-label={label} value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onSave(v)} />
+        <RoomsTextArea fontSize={1} rows={rows} aria-label={label} value={t.value} placeholder={placeholder} onChange={(e) => t.set(e.currentTarget.value)} onBlur={() => t.hand()} />
       ) : (
-        <RoomsTextInput fontSize={1} aria-label={label} value={v} placeholder={placeholder} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => v !== value && onSave(v)} />
+        <RoomsTextInput fontSize={1} aria-label={label} value={t.value} placeholder={placeholder} onChange={(e) => t.set(e.currentTarget.value)} onBlur={() => t.hand()} />
       )}
     </Stack>
   )
@@ -122,35 +123,33 @@ export function Drawer({env, full, updateId, reload, onChanged, people, open: ma
 
 /** What a client said by text, email or on a call: one box, where it came from, Save. */
 export function Said({env, full, updateId, reload}: {env: Env; full: RoomFull; updateId: number | null; reload: () => Promise<unknown>}) {
-  const [body, setBody] = useState('')
-  const [source, setSource] = useState<'text' | 'email' | 'call'>('text')
-  const [decision, setDecision] = useState(false)
+  // kept on the device until saved: this box comes and goes with the screens (and a turned phone)
+  const [{body, source, decision}, set] = useKeptDraft(`rooms.said.${full.room.id}`, {body: '', source: 'text' as 'text' | 'email' | 'call', decision: false})
   const [busy, setBusy] = useState(false)
   const save = async () => {
     if (!body.trim()) return
     setBusy(true)
     try {
       await env.api(`/rooms/${full.room.id}/notes`, {method: 'POST', json: {kind: decision ? 'decision' : 'note', source, body: body.trim(), ...(updateId ? {updateId} : {})}})
-      setBody('')
-      setDecision(false)
+      set({body: '', decision: false})
       await reload()
     } catch (e) { env.onFail(e) } finally { setBusy(false) }
   }
   const list = full.notes.filter((n) => !n.is_question && !n.supersededBy).slice().reverse()
   return (
     <Stack gap={3}>
-      <RoomsTextArea fontSize={1} rows={3} aria-label="What they said" placeholder="What they said, in their words" value={body} onChange={(e) => setBody(e.currentTarget.value)} />
+      <RoomsTextArea fontSize={1} rows={3} aria-label="What they said" placeholder="What they said, in their words" value={body} onChange={(e) => set({body: e.currentTarget.value})} />
       <Flex gap={3} align="center" wrap="wrap">
         <Flex gap={2} role="radiogroup" aria-label="Where it came from">
           {SOURCES.map(([v, name]) => (
             <label key={v} style={{display: 'flex', gap: 4, alignItems: 'center', cursor: 'pointer'}}>
-              <input type="radio" name="said-source" aria-label={name} checked={source === v} onChange={() => setSource(v)} />
+              <input type="radio" name="said-source" aria-label={name} checked={source === v} onChange={() => set({source: v})} />
               <Text size={1}>{name}</Text>
             </label>
           ))}
         </Flex>
         <Flex as="label" gap={2} align="center">
-          <RoomsCheckbox checked={decision} onChange={(e) => setDecision(e.currentTarget.checked)} />
+          <RoomsCheckbox checked={decision} onChange={(e) => set({decision: e.currentTarget.checked})} />
           <Text size={1}>This is a decision</Text>
         </Flex>
         <Box flex={1} />

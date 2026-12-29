@@ -2,68 +2,32 @@
   A WORLD OF WORK - the portfolio laid out the way Minecraft generates its
   world. The portfolio's All view (components/portfolio/LandsView.astro).
 
-  Chris: "I'd love to see your Biomes, Caves, or Height map ideas played
-  out." Then, having seen them: "original Height Map and Biome were the
-  exceptional ones. Let's shelve Height Map v2 and Caves", and "if this
-  could operate like the main grid now, with full functionality of
-  expansion", "on Biome ... stuff that's parented to a grid item to hug
-  it, even though they don't have a case study ... the collages and their
-  corresponding closeup pieces", "get rid of all that massive distance and
-  only leave small noticeable gaps between Biomes".
+  Chris: "the height map and the biome idea should just be combined ...
+  projects are really grouped together very closely, and then things that
+  aren't a case study are still in their own territories, but everything's
+  still touching. And it has that radical size difference", "more complex
+  imagery takes up the larger spots"; then, of a first go with tinted
+  territories: "too clunky - think like how tight Height Map is, but we're
+  grouping things together". Then: "I'm not seeing the projects that are
+  together actually being in their adjacent clusters. It looks like
+  everything's scattered."
 
-  On a grid of square cells across the page:
+  On a grid of square cells across the page (LANDS, the one layout): a
+  smooth noise field over the page is the ground, and a piece is drawn as
+  large as the ground is high where it lands, shrinking as far as it must to
+  fit. Each set (a project with its pieces, or, with no project, a piece
+  with the pieces parented to it) is kept together, each piece beside the
+  one it hangs from. No gaps, no tint, no names.
 
-    HEIGHTS  A smooth noise field over the page is the terrain; a piece is
-             drawn as large as the ground is high where it lands (the
-             original version - small, frequent hills, a piece shrinking
-             as far as it must to fit).
-    BIOMES   One biome per set: a project with its pieces, or, with no
-             project, a piece with the pieces parented to it (a collage and
-             its close-ups). Each biome is laid out as its own compact
-             block - its lead first, every piece followed straight away by
-             the pieces parented to it, so they land beside it - and the
-             blocks are packed against each other, largest first, one cell
-             apart: a small, noticeable gap and no empty land.
-    LANDS    The two together (Chris: "the height map and the biome idea
-             should just be combined ... projects are really grouped
-             together very closely, and then things that aren't a case
-             study are still in their own territories, but everything's
-             still touching. And it has that radical size difference",
-             "more complex imagery takes up the larger spots"; then, of a
-             first go with tinted territories: "too clunky - think like how
-             tight Height Map is, but we're grouping things together").
-             Then: "I'm not seeing the projects that are together actually
-             being in their adjacent clusters. It looks like everything's
-             scattered." So each set with more than one piece is laid out
-             as one compact block (as in the biomes: every piece hugging
-             the one it is parented to), and the blocks and the loose
-             pieces flow down the page the way the height map does - a
-             block at the first spot it fits whole, a loose piece in the
-             first free cell, shrinking to fit, so the loose ones fill the
-             holes between blocks. No gaps, no tint, no names. A piece is
-             as large as it is detailed (`detail`, from the page), lifted
-             or lowered by the ground: a few huge, most small. Opened, the
-             set's block is rebuilt round the opened piece with room for
-             the project's card beside it (`card`).
+  `sort: 'colour'` lays whole territories by `tone` instead: black and white
+  first, then round the colour wheel. `focus` names an opened piece: its set
+  is laid round it, with room for the project's card (`card`).
 
-  COLOUR (heights and lands): `sort: 'colour'` lays pieces - in lands, whole
-  territories - by `tone` instead: black and white first, then round the
-  colour wheel.
-
-  OPENING (both modes), as on the main grid: `focus` names a piece. It is
-  drawn large, its set packed tight around it, at about where it was; the
-  rest of the world flows on as before.
-
-  The page offers LANDS alone now (Chris: "the height and biome settings
-  can go, given that this is the best of both worlds"); HEIGHTS and BIOMES
-  stay here, reachable by ?mode= for a look back, since lands is built on
-  the first and borrows the second's blocks.
+  The height map and the biomes it grew from were removed (git history).
 
   The seed decides everything: the same seed is the same world. Plain code,
   no DOM - checked by scripts/test-world.mjs.
 */
-
-export type WorldMode = 'heights' | 'biomes' | 'lands';
 
 export interface WorldPiece {
   w: number;
@@ -112,7 +76,6 @@ export interface WorldPiece {
 
 export interface WorldOptions {
   cols: number;
-  mode: WorldMode;
   seed: number;
   /** Widest a piece may be, in cells. */
   maxSpan?: number;
@@ -144,23 +107,10 @@ export interface WorldPlaced {
   ch: number;
 }
 
-export interface WorldLabel {
-  text: string;
-  /** The set's key: a project's address, or "#set-<id>" for a piece and its children. */
-  set: string;
-  c: number;
-  r: number;
-  cw: number;
-}
-
 export interface WorldResult {
   placed: WorldPlaced[];
   cols: number;
   rows: number;
-  /** Biomes: each cell's biome, an index into `regions`, or -1; row by row. */
-  biome?: Int16Array;
-  regions?: string[];
-  labels: WorldLabel[];
   /** The opened piece's set, as piece indexes. */
   family: number[];
   /** Lands: where the opened project's card goes. */
@@ -416,7 +366,7 @@ export function landsGrid(phone: boolean, zoom = 2) {
   const maxSpan = phone ? (cols > LANDS_STEPS.phone[2] ? Math.floor(cols / 2) : Math.ceil(cols / 2)) : Math.round(cols * 0.3);
   return {cols, maxSpan};
 }
-export function landsInput<T extends WorldPiece & {photo?: boolean; video?: unknown}>(pieces: T[], phone: boolean, maxSpan: number, mode: WorldMode = 'lands'): T[] {
+export function landsInput<T extends WorldPiece & {photo?: boolean; video?: unknown}>(pieces: T[], phone: boolean, maxSpan: number): T[] {
   return pieces.map((p) => ({
     ...p,
     /*
@@ -428,9 +378,9 @@ export function landsInput<T extends WorldPiece & {photo?: boolean; video?: unkn
     least:
       p.kind === 'result'
         ? phone ? Math.max(2, maxSpan - 1) : 2
-        : mode === 'lands' && (p.kind === 'video' || p.video)
+        : p.kind === 'video' || p.video
           ? 2
-          : phone && mode === 'lands' && p.photo ? 2 : 1,
+          : phone && p.photo ? 2 : 1,
   }));
 }
 
@@ -1187,201 +1137,15 @@ export function searchWorld(pieces: WorldPiece[], o: WorldOptions, s: {tries: nu
   return tried.find((t) => t.score.total <= top)!;
 }
 
-// ---------------------------------------------------------------- the modes
+// ---------------------------------------------------------------- the layout
 export function generateWorld(pieces: WorldPiece[], o: WorldOptions): WorldResult {
   const maxSpan = o.maxSpan ?? Math.max(2, Math.round(o.cols / 4));
   const sets = setsOf(pieces);
   const focus = o.focus ?? null;
   const family = focus === null ? [] : pieces.map((_, i) => i).filter((i) => sets[i] === sets[focus]);
-  if (o.mode === 'biomes') return biomes(pieces, o, maxSpan, sets, focus, family);
-  if (o.mode === 'lands') {
-    let out = lands(pieces, o, maxSpan, sets, focus, family);
-    if (o.tune?.art && focus === null) out = refine(pieces, out, sets);
-    return o.tune?.settle && focus === null ? settle(pieces, out, o.rowsPerCell ?? 1) : out;
-  }
-  return flow(pieces, o, maxSpan, sets, focus, family);
-}
-
-/*
-  The portfolio grid's dealt hand (lib/gridOrder.ts), Chris: "Make case
-  studies the first to appear, just like the 'dealt hand' system we have on
-  the portfolio grid". The case studies first, in the seed's order; then the
-  rest dealt a card at a time from each set in turn, so no set runs on.
-*/
-function dealt(pieces: WorldPiece[], sets: string[], seed: number) {
-  const ids = order(pieces.length, seed);
-  const lead = ids.filter((i) => pieces[i].own);
-  const hands = new Map<string, number[]>();
-  for (const i of ids) if (!pieces[i].own) hands.set(sets[i], [...(hands.get(sets[i]) ?? []), i]);
-  const out = [...lead];
-  for (let round = 0, more = true; more; round++) {
-    more = false;
-    for (const hand of hands.values())
-      if (round < hand.length) {
-        out.push(hand[round]);
-        more = true;
-      }
-  }
-  return out;
-}
-
-/* Heights: pieces flow in reading order. */
-function flow(pieces: WorldPiece[], o: WorldOptions, maxSpan: number, sets: string[], focus: number | null, family: number[]): WorldResult {
-  const area = pieces.reduce((n, p) => n + boxAt(p, 2).cw * boxAt(p, 2).ch, 0);
-  const grid = new Grid(o.cols, Math.max(60, Math.ceil((area * 8) / o.cols) + 60));
-  const placed: WorldPlaced[] = [];
-  const labels: WorldLabel[] = [];
-  // The opened piece's set first, as a block, at about the row it was on.
-  if (focus !== null) {
-    const list = laidOrder(pieces, family, focus);
-    const spanOf = (i: number) => (i === focus ? Math.min(o.cols, maxSpan + Math.ceil(maxSpan / 2)) : Math.max(2, Math.round(maxSpan / 2)));
-    const b = block(pieces, list, spanOf, blockWidth(pieces, list, spanOf, o.cols));
-    const at = Math.max(0, o.focusRow ?? 0);
-    const left = Math.max(0, Math.floor((o.cols - b.width) / 2));
-    for (let r = at; r < grid.maxRows; r++) {
-      if (b.placed.every((q) => grid.fits(left + q.c, r + q.r, q.cw, q.ch))) {
-        for (const q of b.placed) {
-          grid.take(left + q.c, r + q.r, q.cw, q.ch);
-          placed.push({...q, c: left + q.c, r: r + q.r});
-        }
-        break;
-      }
-    }
-  }
-
-  const inFamily = new Set(family);
-  let cursor = 0;
-  const laid = dealt(pieces, sets, o.seed);
-  if (o.sort === 'colour') laid.sort((a, b) => (pieces[a].tone ?? 1.5) - (pieces[b].tone ?? 1.5));
-  for (const i of laid) {
-    if (inFamily.has(i)) continue;
-    const p = pieces[i];
-    for (let at = cursor; at < grid.used.length; at++) {
-      const c = at % o.cols;
-      const r = Math.floor(at / o.cols);
-      if (grid.used[at] !== -1) continue;
-      const want = wantAt(p, o.seed, o.cols, maxSpan, c, r);
-      let done = false;
-      for (let cw = Math.min(want, o.cols - c); cw >= 1 && !done; cw--) {
-        const {ch} = boxAt(p, cw);
-        if (grid.fits(c, r, cw, ch)) {
-          grid.take(c, r, cw, ch);
-          placed.push({i, c, r, cw, ch});
-          done = true;
-        }
-      }
-      if (done) break;
-    }
-    while (cursor < grid.used.length && grid.used[cursor] !== -1) cursor++;
-  }
-  return {placed, cols: o.cols, rows: grid.rows, labels, family};
-}
-
-/* Biomes: each set a compact block, the blocks packed one cell apart. */
-function biomes(pieces: WorldPiece[], o: WorldOptions, maxSpan: number, sets: string[], focus: number | null, family: number[]): WorldResult {
-  const groups = new Map<string, number[]>();
-  sets.forEach((k, i) => groups.set(k, [...(groups.get(k) ?? []), i]));
-  const regions = [...groups.keys()];
-  const own = Math.min(maxSpan, Math.max(2, Math.round(maxSpan * 0.6)));
-  const rest = Math.max(2, Math.round(maxSpan * 0.4));
-  const opened = Math.min(o.cols, maxSpan + Math.ceil(maxSpan / 2));
-
-  /*
-    Each set laid out as a block - at a few widths, since which fits the
-    room left beside the blocks already placed is only known when placing -
-    with a row on top for its name, as wide as its pieces, when it has more
-    than one.
-  */
-  const blocks = regions.map((key, region) => {
-    const members = groups.get(key)!;
-    const isFocus = focus !== null && sets[focus] === key;
-    const list = laidOrder(pieces, members, isFocus ? focus : null);
-    const spanOf = (i: number) =>
-      isFocus ? (i === focus ? opened : rest) : i === list[0] && members.length > 1 ? own : rest;
-    const base = blockWidth(pieces, list, spanOf, o.cols);
-    const widest = Math.max(...list.map((i) => Math.min(o.cols, spanOf(i))));
-    const widths = [...new Set([base, base - 2, base + 2, base + 5, o.cols].map((w) => Math.min(o.cols, Math.max(widest, w))))];
-    const named = members.length > 1;
-    const shapes = widths.map((w) => {
-      const b = block(pieces, list, spanOf, w);
-      const used = Math.max(...b.placed.map((q) => q.c + q.cw));
-      const top = named ? 1 : 0;
-      const cells: [number, number][] = b.placed.flatMap((q) => {
-        const out: [number, number][] = [];
-        for (let y = q.r; y < q.r + q.ch; y++) for (let x = q.c; x < q.c + q.cw; x++) out.push([x, y + top]);
-        return out;
-      });
-      if (named) for (let x = 0; x < used; x++) cells.push([x, 0]);
-      return {b, cells, used, top, height: b.rows + top};
-    });
-    const cellCount = shapes[0].b.placed.reduce((n, q) => n + q.cw * q.ch, 0);
-    return {key, region, members, named, shapes, cells: cellCount};
-  });
-
-  // Largest first, so the small ones fill in round them; the seed shuffles
-  // sets of about the same size.
-  const shuffle = order(blocks.length, o.seed);
-  const rank = new Map(shuffle.map((k, n) => [k, n]));
-  const sized = [...blocks].sort((a, z) => {
-    const ba = Math.round(Math.log2(a.cells + 1));
-    const bz = Math.round(Math.log2(z.cells + 1));
-    return bz - ba || rank.get(a.region)! - rank.get(z.region)!;
-  });
-  // The opened set first of all, so it opens at the top.
-  if (focus !== null) sized.sort((a, z) => Number(z.key === sets[focus]) - Number(a.key === sets[focus]));
-
-  const total = blocks.reduce((n, b) => n + b.cells, 0);
-  const grid = new Grid(o.cols, Math.max(60, Math.ceil((total * 4) / o.cols) + 60));
-  const biome = new Int16Array(grid.used.length).fill(-1);
-  const placed: WorldPlaced[] = [];
-  const labels: WorldLabel[] = [];
-  // The first row with room, so each search starts there, not at the top.
-  let from = 0;
-
-  for (const s of sized) {
-    // A cell of this block, and every cell round it, may not belong to
-    // another set - that is the one-cell gap between biomes.
-    const clear = (cells: [number, number][], c: number, r: number) =>
-      cells.every(([x, y]) => {
-        const cx = c + x;
-        const cy = r + y;
-        if (cx < 0 || cx >= o.cols || cy >= grid.maxRows) return false;
-        if (grid.used[cy * o.cols + cx] !== -1) return false;
-        for (let dy = -1; dy <= 1; dy++)
-          for (let dx = -1; dx <= 1; dx++) {
-            const nx = cx + dx;
-            const ny = cy + dy;
-            if (nx < 0 || nx >= o.cols || ny < 0 || ny >= grid.maxRows) continue;
-            const owner = grid.used[ny * o.cols + nx];
-            if (owner !== -1 && owner !== s.region) return false;
-          }
-        return true;
-      });
-    // Each width's first spot; keep the one whose bottom is highest.
-    let best: {shape: (typeof s.shapes)[number]; c: number; r: number} | null = null;
-    for (const shape of s.shapes) {
-      for (let at = from * o.cols; at < grid.used.length; at++) {
-        const c = at % o.cols;
-        const r = Math.floor(at / o.cols);
-        if (best && r + shape.height >= best.r + best.shape.height) break;
-        if (c + shape.used > o.cols || grid.used[at] !== -1) continue;
-        if (!clear(shape.cells, c, r)) continue;
-        best = {shape, c, r};
-        break;
-      }
-    }
-    if (!best) continue;
-    const {shape, c, r} = best;
-    for (const [x, y] of shape.cells) {
-      grid.used[(r + y) * o.cols + c + x] = s.region;
-      biome[(r + y) * o.cols + c + x] = s.region;
-    }
-    grid.rows = Math.max(grid.rows, r + shape.height);
-    for (const q of shape.b.placed) placed.push({...q, c: c + q.c, r: r + shape.top + q.r});
-    if (s.named) labels.push({text: s.key, set: s.key, c, r, cw: shape.used});
-    while (from < grid.maxRows && [...grid.used.subarray(from * o.cols, (from + 1) * o.cols)].every((v) => v !== -1)) from++;
-  }
-  return {placed, cols: o.cols, rows: grid.rows, biome, regions, labels, family};
+  let out = lands(pieces, o, maxSpan, sets, focus, family);
+  if (o.tune?.art && focus === null) out = refine(pieces, out, sets);
+  return o.tune?.settle && focus === null ? settle(pieces, out, o.rowsPerCell ?? 1) : out;
 }
 
 /*
@@ -1749,5 +1513,5 @@ function lands(pieces: WorldPiece[], o: WorldOptions, maxSpan: number, sets: str
     }
     while (cursor < seq.length && grid.used[seq[cursor]] !== -1) cursor++;
   }
-  return {placed, cols: o.cols, rows: grid.rows, labels: [], family, card};
+  return {placed, cols: o.cols, rows: grid.rows, family, card};
 }

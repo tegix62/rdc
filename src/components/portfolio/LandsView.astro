@@ -35,10 +35,6 @@
   The Tab key and screen readers meet the pieces in the order they are seen
   (top to bottom, left to right), not the order the page lists them.
 
-  Shelved, reachable by ?mode=heights or ?mode=biomes for a look back (the
-  biomes without their tint): the height map and the biomes themselves;
-  and By colour ("feels like a gimmick right now").
-
   Once its own page (/portfolio/all, now a redirect). Chris: "I don't
   think the views need to be separate pages". Its Shuffle and +/- are in
   the portfolio's toolbar (data-roll, data-zoom). Most styles
@@ -484,8 +480,8 @@ const pre: Record<number, {placed: number[][]; rows: number; seed: number}> = {}
       over rows of half a cell, the cell an eighth of 382px).
     */
     const opts = phone
-      ? {cols, mode: 'lands' as const, seed: 4187, shuffled: false, maxSpan, rowsPerCell: 2, focus: null, focusRow: 0, card: null, tune: {tallMarks: grow, looseBelow: Math.round(844 / (382 / cols / 2))}}
-      : {cols, mode: 'lands' as const, seed: 4187, shuffled: false, maxSpan, rowsPerCell: 2, focus: null, focusRow: 0, card: null, tune: {tallMarks: grow, settle: true, stable: true, varyWidth: phone, looseBelow: phone ? 24 : 14, art: true}};
+      ? {cols, seed: 4187, shuffled: false, maxSpan, rowsPerCell: 2, focus: null, focusRow: 0, card: null, tune: {tallMarks: grow, looseBelow: Math.round(844 / (382 / cols / 2))}}
+      : {cols, seed: 4187, shuffled: false, maxSpan, rowsPerCell: 2, focus: null, focusRow: 0, card: null, tune: {tallMarks: grow, settle: true, stable: true, varyWidth: phone, looseBelow: phone ? 24 : 14, art: true}};
     /*
       The scorecard: no gaps, the merch's room on the homepage, heavy pieces
       apart, and - Chris: "predictable 'rivers' or samey spots" - long
@@ -616,7 +612,7 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
 </div>
 
 <script>
-  import {generateWorld, keepLayout, landsGrid, landsInput, LANDS_STEPS as STEPS, layoutKeys, searchWorld, setsOf, type WorldMode, type WorldPiece, type WorldResult} from '../../lib/world';
+  import {generateWorld, keepLayout, landsGrid, landsInput, LANDS_STEPS as STEPS, layoutKeys, searchWorld, setsOf, type WorldPiece, type WorldResult} from '../../lib/world';
   import {seedOf} from '../../lib/cluster';
   import {videoPlayer} from '../../lib/gridVideo';
 
@@ -654,7 +650,6 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
       tiles.push(el);
     }
   }
-  const mode = (['heights', 'biomes'].includes(q.get('mode') ?? '') ? q.get('mode') : 'lands') as WorldMode;
   // The curated world's seed: the one the page opens on, and the homepage's.
   const FIRST_SEED = 4187;
   let seed = Number(q.get('seed')) || FIRST_SEED;
@@ -756,18 +751,16 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
         world.parentElement!.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
     // The columns and the widest piece: lib/world.ts, landsGrid - the build uses the same.
     let {cols, maxSpan} = landsGrid(phone, zoom);
-    if (mode === 'biomes') [cols, maxSpan] = phone ? [15, 6] : [40, 12];
-    if (mode === 'heights' && phone) [cols, maxSpan] = [6, 3];
     const cell = width / cols;
     // Lands on half-height rows, so each box can follow its picture's shape.
-    const kr = mode === 'lands' ? 2 : 1;
+    const kr = 2;
     const rowH = cell / kr;
     const gap = phone ? 2 : 3;
 
     const subset = data.pieces.map((_, i) => i);
     if (focus !== null && !subset.includes(focus)) focus = null;
     // Each piece's floor in cells (lib/world.ts, landsInput - the build uses the same).
-    const plain = landsInput(subset.map((i) => data.pieces[i]), phone, maxSpan, mode);
+    const plain = landsInput(subset.map((i) => data.pieces[i]), phone, maxSpan);
     // More like this: its kin one set, first.
     const kin = like === null ? null : new Set(kinOf(like));
     let sub = kin ? plain.map((p, k) => (kin.has(subset[k]) ? {...p, project: `like:${keyOf(like!)}`, parent: null, order: -300, own: subset[k] === like} : p)) : plain;
@@ -799,10 +792,9 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
       little cluster work itself out." Its set is already together there, so
       nothing moves: the rest drops back, the piece wears its navy frame and
       bar, and the project's block of type floats in a card at the foot of
-      the screen. (The shelved modes still gather.)
+      the screen.
     */
-    const inPlace = mode === 'lands';
-    const grow = inPlace && data.grow;
+    const grow = data.grow;
     world.querySelectorAll('.wd-kin').forEach((el) => el.remove());
     // A video plays only while it is the one open: closing it, or opening another, stops it.
     world.querySelectorAll<HTMLElement>('.wd-player, .wd-go-play').forEach((el) => {
@@ -822,22 +814,15 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
       if (el.parentElement !== world) world.append(el);
     });
     const cardEl = focus !== null ? cards.get(data.pieces[focus].project ?? '') : undefined;
-    let card: {cw: number; ch: number} | null = null;
     if (cardEl && grow) {
       // Its block of type goes inside the piece, under the picture (growOpen).
       cardEl.removeAttribute('style');
       cardEl.hidden = false;
       tiles[focus!].querySelector('.wd-frame')!.insertBefore(cardEl, tiles[focus!].querySelector('.wd-jump'));
-    } else if (cardEl && inPlace) {
+    } else if (cardEl) {
       cardEl.removeAttribute('style');
       cardEl.classList.add('wd-card--float');
       cardEl.hidden = false;
-    } else if (cardEl) {
-      const cw = phone ? cols : Math.min(cols, Math.round(cols * 0.3));
-      Object.assign(cardEl.style, {left: '0', top: '0', width: `${cw * cell - gap}px`, height: '', visibility: 'hidden'});
-      cardEl.hidden = false;
-      card = {cw, ch: Math.max(1, Math.ceil((cardEl.offsetHeight + gap) / rowH))};
-      cardEl.style.visibility = '';
     }
     // Its people, under its words (THE NAMES, WITH THEIR PROJECT).
     const named = grow && focus !== null ? world.querySelector<HTMLElement>(`[data-credits="${CSS.escape(data.pieces[focus].project ?? '')}"]`) : null;
@@ -847,14 +832,14 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
     }
     // Any other seed is a shuffle: the projects' sets move, not only their pieces (lib/world.ts, SHUFFLED).
     // The build's best layout for this grid, when the page is as it opens (THE BEST LAYOUT, FOUND AT BUILD).
-    const found = mode === 'lands' && seed === FIRST_SEED && zoom === 2 && like === null && !audience ? data.pre?.[cols] : undefined;
+    const found = seed === FIRST_SEED && zoom === 2 && like === null && !audience ? data.pre?.[cols] : undefined;
     // The search's settings on a wide screen only; a phone lays out as live (THE PHONE AS LIVE, in the build above).
     const wide = !phone;
-    const opts = {cols, mode, seed, shuffled: !data.home && seed !== FIRST_SEED, maxSpan, rowsPerCell: kr, focus: focus === null || inPlace ? null : subset.indexOf(focus), focusRow, card, tune: {tallMarks: data.grow, settle: wide, stable: wide, varyWidth: false, looseBelow: Math.round(innerHeight / rowH), art: wide}};
+    const opts = {cols, seed, shuffled: !data.home && seed !== FIRST_SEED, maxSpan, rowsPerCell: kr, focus: null, focusRow: 0, card: null, tune: {tallMarks: data.grow, settle: wide, stable: wide, varyWidth: false, looseBelow: Math.round(innerHeight / rowH), art: wide}};
     // Another zoom of the first world: a quick search here, so every step is as well laid as the one the build found.
-    const quick = !found && wide && mode === 'lands' && (seed === FIRST_SEED || like !== null);
+    const quick = !found && wide && (seed === FIRST_SEED || like !== null);
     let out: WorldResult = found
-      ? {placed: found.placed.map(([i, c, r, cw, ch]) => ({i, c, r, cw, ch})), cols, rows: found.rows, labels: [], family: []}
+      ? {placed: found.placed.map(([i, c, r, cw, ch]) => ({i, c, r, cw, ch})), cols, rows: found.rows, family: []}
       : quick
         ? searchWorld(sub, opts, {tries: 12, firstRows: Math.round(innerHeight / rowH), weights: {heavy: 1, pacing: 0.5, flow: 0.3, facing: 0.8, ...(data.home ? {merch: 2} : {}), ...(phone ? {rivers: 3, samey: 1} : {rivers: 8, samey: 1.5})}}).out
         : generateWorld(sub, opts);
@@ -885,7 +870,7 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
       likeBar.append(say, back);
     }
     world.querySelectorAll('.wd-like').forEach((el) => el.remove());
-    if (LIKE_ON && mode === 'lands' && focus !== null && focus !== like && data.pieces[focus].kind !== 'result') {
+    if (LIKE_ON && focus !== null && focus !== like && data.pieces[focus].kind !== 'result') {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'wd-like';
@@ -901,20 +886,8 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
       const frame = tiles[focus].querySelector('.wd-frame')!;
       frame.insertBefore(b, frame.querySelector('.wd-jump'));
     }
-    const sets = inPlace ? setsOf(sub) : [];
-    const fam = new Set(
-      inPlace
-        ? focus === null
-          ? []
-          : sub.map((_, k) => k).filter((k) => sets[k] === sets[subset.indexOf(focus!)]).map((k) => subset[k])
-        : out.family.map((k) => subset[k]),
-    );
-    if (inPlace) {
-      // The card floats, or is inside the piece; nothing to place.
-    } else if (cardEl && out.card) {
-      Object.assign(cardEl.style, {left: `${out.card.c * cell + gap / 2}px`, top: `${out.card.r * rowH + gap / 2}px`, width: `${out.card.cw * cell - gap}px`, height: `${out.card.ch * rowH - gap}px`});
-    } else if (cardEl) cardEl.hidden = true;
-
+    const sets = setsOf(sub);
+    const fam = new Set(focus === null ? [] : sub.map((_, k) => k).filter((k) => sets[k] === sets[subset.indexOf(focus!)]).map((k) => subset[k]));
     world.classList.toggle('has-focus', focus !== null);
     world.classList.toggle('is-grow', grow);
     world.style.width = `${width}px`;
@@ -1036,7 +1009,6 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
     // The order they are seen in, for the Tab key and screen readers.
     const seen = [...out.placed].sort((a, z) => a.r - z.r || a.c - z.c);
     for (const p of seen) world.append(tiles[subset[p.i]]);
-    if (cardEl && out.card && !inPlace) world.append(cardEl);
 
     // The page's - and + (none on the homepage).
     const less = document.querySelector<HTMLButtonElement>('[data-zoom="-1"]');
@@ -1166,7 +1138,6 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
     set('for', audience ? forKey : null);
     // The homepage's field is the one world it always is: no seed in its address.
     set('seed', data.home ? null : String(seed));
-    set('mode', mode === 'lands' ? null : mode);
     if (url.href !== location.href) history.replaceState(history.state, '', url);
   };
 
@@ -1229,10 +1200,8 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
     }
     focus = i;
     draw();
-    // In place, it is already where it was picked; a gathering mode brings it into view.
-    if (mode !== 'lands') tiles[i].scrollIntoView({block: 'center'});
     // Grown, all of it in sight once it has finished growing.
-    else if (data.grow) {
+    if (data.grow) {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       setTimeout(() => {
         if (focus !== i || !want) return;

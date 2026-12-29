@@ -209,9 +209,8 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
 - [x] F2 `?v=rules` and the tuning knobs no caller passed, removed from `lands()` (Chris, 29 Dec). 1,450 layouts
   identical before and after.
 - [x] F3 `world.ts` `heights2` and `caves` layouts removed. World output and the built page's layouts identical.
-- [ ] F4 `?mode=heights` and `?mode=biomes`, reachable only by typing the address. About 180 lines (read).
-  **needs Chris:** still wanted?
-  **Chris, 29 Dec: remove.**
+- [x] F4 `?mode=heights` and `?mode=biomes` removed (Chris, 29 Dec). 1,450 layouts and the normal layout's checks
+  identical before and after.
 - [ ] F5 The opened-set-with-card path never runs from the page. About 35 lines; tests exercise it (read).
 - [x] F6 `sticky` in `searchWorld`, the unheard `pf-pane` event and stale comments removed; world output and built
   layouts identical. `tune.varyWidth` stays: the finding was wrong, the page's phone layout passes it and it changes

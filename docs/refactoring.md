@@ -240,7 +240,7 @@ shared tool parts, most of `studio/lib`. Schema types were only partly read; the
 - [x] S5 Bug: changing a result's number in place in the Site tool doubled the words after it ("30% Increase+
   Increase", tested). The number box now holds only the number (`test-site-tool.mjs`). Worth a look: any result on the
   site that already reads doubled.
-- [ ] S6 Bug: in the Rooms preview, three clicks may swallow a paragraph break (suspected). `TypeWords.tsx`.
+- [x] S6 Fixed (29 Dec): in the Rooms preview, three clicks swallowed the paragraph break. `TypeWords.tsx` now selects in the typed words' own document.
 - [ ] S7 Security, not refactoring: the video upload password is built into the public Studio's code, so anyone who
   reads it could upload to the video store (read; the built code was not inspected). **needs Chris.**
 

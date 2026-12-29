@@ -237,7 +237,7 @@ export function TypeWords({body, at, gap, plain, line, look, escapeDrops, onDone
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => { /* three clicks take the paragraph; the browser's own reach into the next one, which typing would then swallow */
         const p = e.detail === 3 && (e.target as HTMLElement).closest('[data-para]')
-        if (p) window.getSelection()?.selectAllChildren(p)
+        if (p) e.currentTarget.ownerDocument.getSelection()?.selectAllChildren(p)
       }}
       onInput={typed}
       onBlur={(e) => { if ((e.relatedTarget as HTMLElement | null)?.closest?.('[data-link-box]')) return; const box = e.currentTarget; onStop(); finish(box) }}

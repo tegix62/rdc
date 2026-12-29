@@ -1,6 +1,6 @@
 name: Test the collage magnifier
 
-# Hovers each collage under glass in a real browser, times how long the
+# Hovers a collage under glass in a real browser, times how long the
 # glass takes to go sharp, and pushes screenshots of it open to the
 # throwaway `shots` branch.
 
@@ -10,9 +10,6 @@ on:
       base_url:
         description: 'Site to test'
         default: 'https://preview.rumeau-design-co.pages.dev'
-      pieces:
-        description: 'Comma-separated pieces'
-        default: 'magnesium-mildness'
 
 permissions:
   contents: write
@@ -33,11 +30,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: |
           set -o pipefail
-          node scripts/test-loupe.mjs "$BASE" /tmp/loupe "$PIECES" | tee /tmp/loupe.txt
+          node scripts/test-loupe.mjs "$BASE" /tmp/loupe | tee /tmp/loupe.txt
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
           BASE: ${{ inputs.base_url || 'https://preview.rumeau-design-co.pages.dev' }}
-          PIECES: ${{ inputs.pieces || 'magnesium-mildness' }}
       - name: Push the pictures to the shots branch
         if: always()
         run: |

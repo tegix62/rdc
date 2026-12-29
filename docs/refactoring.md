@@ -319,7 +319,8 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
   - `test-merch-view` fails 6 layout checks (merch against wordmarks, rows beside a shirt, wordmarks together), and
     how many moves with the order a build happens to deal the tiles in; so does one row check in `test-shared-gather`.
     Compare two builds only with the same page. **needs Chris:** are these still the rules you want for Merch?
-  - `test-loupe` opens `/collage/study/<piece>`, pages the site no longer has. It needs rewriting against `/collage`.
+  - `test-loupe` now looks at the magnifier on `/collage` (it opened preview pages the site no longer has) and passes
+    there, computer and phone. Its one failure: About shows no collage, live too. **needs Chris:** is that on purpose?
 - [x] T9 18 browser tests are in no workflow. **Not worth it:** they pass, `npm test` runs them before every merge, and
   adding them makes every GitHub run longer.
 - [x] T3 Browser tests run one after another and pause for fixed times. **Not worth it for now:** running them side by

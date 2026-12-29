@@ -1,14 +1,11 @@
 /*
-  The collage magnifier, driven by a real mouse in a real browser.
+  The collage magnifier, driven by a real mouse and a real finger in a real browser, on the first piece under glass on
+  /collage: hover and check the glass opens, sits under the pointer and fills with sharp patches - and how long that
+  takes, which is the number the whole idea depends on. Then a click (closer), a move (new patches), leaving the
+  picture (glass gone), and on a phone press and hold. Then a quick pass over /collage and /about. Screenshots of the
+  glass open are kept for a look by eye.
 
-  For each collage page under /collage/study/: hover the middle of the
-  piece and check the glass opens, sits under the pointer, and fills with
-  sharp patches - and how long that takes, which is the number the whole
-  idea depends on. Then a click (closer), a move (new patches), and leaving
-  the picture (glass gone). Screenshots of the glass open are kept for a
-  look by eye.
-
-  Usage: node scripts/test-loupe.mjs [base-url] [out-dir] [piece,piece]
+  Usage: node scripts/test-loupe.mjs [base-url] [out-dir]
 */
 import {chromium} from 'playwright'
 import {mkdirSync} from 'node:fs'
@@ -16,20 +13,31 @@ import {checker} from './lib/check.mjs'
 
 const BASE = (process.argv[2] ?? 'https://preview.rumeau-design-co.pages.dev').replace(/\/$/, '')
 const OUT = process.argv[3] ?? 'loupe-shots'
-const PIECES = (process.argv[4] ?? 'magnesium-mildness').split(',')
 mkdirSync(OUT, {recursive: true})
 
 const {check, done} = checker()
 
+/* one magnifier on the page to look at: the other pieces are taken away, so every selector below means this one */
+async function openPiece(page) {
+  const res = await page.goto(`${BASE}/collage`, {waitUntil: 'load', timeout: 60_000})
+  check('the page exists', res?.status() === 200, `HTTP ${res?.status()}`)
+  await page.waitForSelector('[data-loupe] .loupe__img', {timeout: 15_000})
+  await page.evaluate(() => {
+    const keep = document.querySelector('[data-loupe]')
+    for (const el of document.querySelectorAll('.loupe-wrap')) if (!el.contains(keep)) el.remove()
+    keep.querySelector('.loupe__img').loading = 'eager'
+    keep.scrollIntoView({block: 'center'})
+  })
+  await page.waitForFunction(() => document.querySelector('.loupe__img')?.complete)
+  await page.waitForTimeout(400)
+}
+
 const browser = await chromium.launch()
-for (const piece of PIECES) {
+{
   for (const [label, w, h, dpr] of [['desktop', 1440, 900, 2], ['laptop', 1280, 800, 1]]) {
     const page = await browser.newPage({viewport: {width: w, height: h}, deviceScaleFactor: dpr})
-    const res = await page.goto(`${BASE}/collage/study/${piece}`, {waitUntil: 'load', timeout: 60_000})
-    console.log(`\n${piece} at ${w}x${h} @${dpr}x`)
-    check('the page exists', res?.status() === 200, `HTTP ${res?.status()}`)
-    await page.waitForSelector('.loupe__img', {timeout: 15_000})
-    await page.waitForFunction(() => document.querySelector('.loupe__img')?.complete)
+    console.log(`\n/collage at ${w}x${h} @${dpr}x`)
+    await openPiece(page)
 
     const box = await page.locator('.loupe__img').boundingBox()
     check('the whole square is in the window', box && box.y + box.height <= h + 1, `${Math.round(box.width)}px square, bottom at ${Math.round(box.y + box.height)}`)
@@ -98,7 +106,7 @@ for (const piece of PIECES) {
     const settle = () => page.waitForTimeout(400)
     await spot(0.5, 0.5, 'centre')
     await settle()
-    await page.screenshot({path: `${OUT}/${piece}-${label}-centre.png`})
+    await page.screenshot({path: `${OUT}/collage-${label}-centre.png`})
     /*
       The patches must form a grid: every patch in a row at the same height,
       every patch in a column at the same left, neighbours touching. This is
@@ -146,11 +154,11 @@ for (const piece of PIECES) {
     await page.waitForTimeout(150)
     await spot(0.5, 0.5, 'click: closer')
     await settle()
-    await page.screenshot({path: `${OUT}/${piece}-${label}-closer.png`})
+    await page.screenshot({path: `${OUT}/collage-${label}-closer.png`})
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5)
     await spot(0.22, 0.3, 'moved')
     await settle()
-    await page.screenshot({path: `${OUT}/${piece}-${label}-moved.png`})
+    await page.screenshot({path: `${OUT}/collage-${label}-moved.png`})
     await spot(0.8, 0.78, 'moved again')
 
     await page.mouse.move(box.x - 40, box.y + 20)
@@ -178,7 +186,7 @@ for (const piece of PIECES) {
   glass opens at and whether it sits above the finger and on the screen -
   the phone version had only ever been tested by Chris's own hand.
 */
-for (const piece of PIECES) {
+{
   const ctx = await browser.newContext({
     viewport: {width: 390, height: 844},
     deviceScaleFactor: 3,
@@ -188,16 +196,15 @@ for (const piece of PIECES) {
       'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
   })
   const page = await ctx.newPage()
-  await page.goto(`${BASE}/collage/study/${piece}`, {waitUntil: 'load', timeout: 60_000})
-  await page.waitForFunction(() => document.querySelector('.loupe__img')?.complete)
-  console.log(`\n${piece} on a phone (390x844 @3x, touch)`)
+  console.log('\n/collage on a phone (390x844 @3x, touch)')
+  await openPiece(page)
   const env = await page.evaluate(() => ({
     hoverNone: matchMedia('(hover: none)').matches,
     script: [...document.scripts].some((s) => /touchy \? 0\.2/.test(s.textContent ?? '')) ? 'inline, new' : 'bundled or old',
   }))
   console.log(`  (hover: none) = ${env.hoverNone}; magnifier script ${env.script}`)
   const box = await page.locator('.loupe__img').boundingBox()
-  await page.evaluate((y) => scrollTo(0, y), box.y - 200)
+  await page.evaluate((y) => scrollBy(0, y), box.y - 200)
   await page.waitForTimeout(300)
   const b = await page.locator('.loupe__img').boundingBox()
   const x = b.x + b.width * 0.5
@@ -233,7 +240,7 @@ for (const piece of PIECES) {
     )
     console.log(`  opens at ${mag}, ${Math.round(g.width)}x${Math.round(g.height)} at ${Math.round(g.x)},${Math.round(g.y)}`)
   }
-  await page.screenshot({path: `${OUT}/${piece}-phone-hold.png`})
+  await page.screenshot({path: `${OUT}/collage-phone-hold.png`})
   /*
     Near the top of the screen the glass used to flip below the finger. Now
     it stays above and clips. Hold near the top of the piece and check it
@@ -248,15 +255,14 @@ for (const piece of PIECES) {
     await page.waitForTimeout(300)
     const g2 = await page.locator('.loupe__glass').boundingBox().catch(() => null)
     check('phone: near the top the glass stays on the thumb and clips, no flip', Boolean(g2) && g2.y + g2.height > top && g2.y + g2.height < top + 44, g2 ? `bottom ${Math.round(g2.y + g2.height)}, thumb at ${Math.round(top)}, top edge ${Math.round(g2.y)}` : 'no glass')
-    await page.screenshot({path: `${OUT}/${piece}-phone-top.png`})
+    await page.screenshot({path: `${OUT}/collage-phone-top.png`})
   }
   await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []})
   await ctx.close()
 }
 
 /*
-  The real pages: the series at /collage and the one collage on About. The
-  piece's own page above is preview-only; these two are what visitors see.
+  Both pages with a piece under glass, the series at /collage and the one collage on About.
   A quick pass each: hover the first scanned piece, the glass opens and
   goes sharp; and on /collage every piece is a square and captioned.
 */
@@ -286,51 +292,6 @@ for (const path of ['/collage', '/about']) {
       .catch(() => false)
     check(`${path}: the glass opens and goes sharp`, sharp)
     await page.screenshot({path: `${OUT}/${path.replace(/\//g, '') || 'home'}-glass.png`})
-  }
-  await page.close()
-}
-
-/*
-  The picture as the lens (/collage/lens/<piece>, preview only): on hover
-  the glass is the picture's whole box, the view pans with the pointer,
-  and the spot under the pointer stays under the pointer - checked by
-  reading where the scan's pixel under the cursor is drawn.
-*/
-for (const piece of PIECES) {
-  const page = await browser.newPage({viewport: {width: 1440, height: 900}, deviceScaleFactor: 2})
-  const res = await page.goto(`${BASE}/collage/lens/${piece}`, {waitUntil: 'load', timeout: 60_000})
-  console.log(`\n${piece} as the lens, 1440x900`)
-  if (res?.status() !== 200) {
-    check('the lens page exists', false, `HTTP ${res?.status()}`)
-    await page.close()
-    continue
-  }
-  await page.waitForFunction(() => document.querySelector('.loupe__img')?.complete)
-  const b = await page.locator('.loupe__img').boundingBox()
-  for (const [fx, fy, name] of [[0.5, 0.5, 'centre'], [0.1, 0.1, 'top left'], [0.9, 0.9, 'bottom right']]) {
-    const x = b.x + b.width * fx
-    const y = b.y + b.height * fy
-    await page.mouse.move(x, y, {steps: 4})
-    await page.waitForTimeout(700)
-    const r = await page.evaluate(() => {
-      const fig = document.querySelector('[data-loupe]')
-      const img = fig.querySelector('.loupe__img').getBoundingClientRect()
-      const g = fig.querySelector('.loupe__glass')
-      const gb = g.getBoundingClientRect()
-      const W = Number(fig.dataset.w)
-      const s = parseFloat(g.style.backgroundSize) / W
-      const [ox, oy] = g.style.backgroundPosition.split(' ').map(parseFloat)
-      return {hidden: g.hidden, covers: Math.abs(gb.left - img.left) < 2 && Math.abs(gb.top - img.top) < 2 && Math.abs(gb.width - img.width) < 2 && Math.abs(gb.height - img.height) < 2, s, ox, oy, left: img.left, top: img.top, w: img.width}
-    })
-    // The scan pixel under the pointer: (px/k) in source px; drawn at ox + src*s.
-    const k = r.w / (await page.evaluate(() => Number(document.querySelector('[data-loupe]').dataset.w)))
-    const px = x - r.left
-    const py = y - r.top
-    const drawnX = r.ox + (px / k) * r.s
-    const drawnY = r.oy + (py / k) * r.s
-    check(`lens ${name}: the picture is the glass`, !r.hidden && r.covers)
-    check(`lens ${name}: the spot under the pointer stays under the pointer`, Math.abs(drawnX - px) < 2 && Math.abs(drawnY - py) < 2, `drawn at ${Math.round(drawnX)},${Math.round(drawnY)}; pointer at ${Math.round(px)},${Math.round(py)}; ${r.s.toFixed(2)} css px per scan px`)
-    if (name === 'centre') await page.screenshot({path: `${OUT}/${piece}-lens-centre.png`})
   }
   await page.close()
 }

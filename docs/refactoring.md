@@ -27,6 +27,8 @@ merging. Merge finished work soon, so new chats start from it.
   it), **read** (one reading), **suspected**.
 - Before removing code, search its callers and tests. `DEAD.md` records earlier removals.
 - Shared parts: `docs/ui-rules.md` (and its "Still in two versions" table).
+- In a cloud session, before `npm test`: link the preinstalled Playwright and its core from `npm root -g` into
+  `node_modules/`, and run `node scripts/build-rooms-demo.mjs` (T12). The full run takes about 25 minutes.
 
 ## Size
 
@@ -76,7 +78,8 @@ GitHub's checks on that commit pass. If anything fails, leave it on the branch a
 - Chris's call: swiping between pages (and arrow-key page flips) is removed; shows at the next publish.
 - Fixed: a result's number doubling words (Site tool); three clicks eating a paragraph break (Rooms preview).
 - Two failing tests were faults in the tests, not the site. One Safari-engine stall (T11) is still open.
-- Next job, agreed: replace the video upload password with a signed-in check (S7).
+- 29 Dec, later: S7 done (sign-in; the password is out). Pages has one Media choice for picture or video (a feature).
+- Next: ask Chris the "needs Chris" items a few at a time, then work the rest.
 - Needs Chris: F2, F4, F7 (rest), F8 to F12, C7 to C9. The other open items are still to do.
 
 ## Pages
@@ -128,7 +131,8 @@ Not in that run:
 - [ ] P9 In phone view, headings inside body text use a 24px line, not the site's 19px (read).
 - [ ] P10 On a post with a saved layout, a picture caption could run past its box (suspected).
 - [x] P11 Captions stay gray, as the site draws them (Chris, 28 Dec); noted in `docs/ui-rules.md`.
-- [ ] A picture file dropped on a post seems not to work, as it does on pages (suspected; a missing feature).
+- [ ] A picture or video file dropped on a post does not work, as it does on pages (read: `PostCanvas.tsx` takes no
+  drop; a missing feature).
 - [x] `rows.ts`, `words.ts`, `TypeWords.tsx`, `DrawnWords.tsx` reviewed (29 Dec); see below (S4, S6).
 - Missing features before the old form can go: adding Stat callout, Achievements, Icon tray and Video hero; the
   case study closing image.
@@ -319,6 +323,8 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
 - [ ] T10 Three case studies (`dumpstat`, `adelante-barbell-club`, `hug-a-mug`) have the new Credits filled and still
   hold the old `credits` / `principalType` fields (checked). The site shows only the new one. Once no document holds
   the old fields, the old-credits drawing in `credits.ts` and `work/[slug].astro` can go.
+- [ ] T12 On a fresh checkout nine Rooms tests fail until the demo page is built: `test.mjs` builds it only for
+  `test-rooms-demo.mjs` (tested 29 Dec). Small.
 - [ ] T11 `test-rooms-deck.yml` fails now and then on GitHub. `test-rooms-hand.mjs` part fixed 29 Dec: a test race, not a
   product fault. The preview and the page rail are two frames that load on their own, and the test waited only for the
   preview, so it could read an empty rail ("Try another" with 0 pages, "right after the cover" with no keys, "shows its

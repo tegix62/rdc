@@ -4,20 +4,16 @@
   public URL.
 
   Who may upload: a person signed in to the Sanity project (the Studio sends
-  their sign-in as `Authorization: Bearer ...`), or, until the Studio has
-  switched to that, anyone with the upload password. The password is built into
-  the Studio's public code, so it goes once the sign-in is in use (S7).
+  their sign-in as `Authorization: Bearer ...`).
 
-  Requires three bindings in Cloudflare Pages → Settings → Bindings:
+  Requires two bindings in Cloudflare Pages → Settings → Bindings:
     VIDEO_BUCKET   R2 bucket binding
-    UPLOAD_TOKEN   secret string — must match the Studio's env var
     VIDEO_PUBLIC_URL   the public URL base of the bucket
                        (e.g. https://video.rumeaudesign.co)
 */
 
 interface Env {
   VIDEO_BUCKET: R2Bucket;
-  UPLOAD_TOKEN: string;
   VIDEO_PUBLIC_URL: string;
 }
 
@@ -48,7 +44,7 @@ function corsHeaders(origin: string | null): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': allowed,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Upload-Token, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
   };
 }
@@ -67,8 +63,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     );
   }
 
-  const password = !!env.UPLOAD_TOKEN && request.headers.get('X-Upload-Token') === env.UPLOAD_TOKEN;
-  if (!password && !(await mayUpload(request))) {
+  if (!(await mayUpload(request))) {
     return Response.json({ error: 'Unauthorized' }, { status: 401, headers: cors });
   }
 

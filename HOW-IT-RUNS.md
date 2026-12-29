@@ -98,7 +98,7 @@ Values are never in the repo. Names, and where each is set:
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT` | Reading and writing the `rdc-images` bucket at build |
 | `SANITY_API_TOKEN` | Reading content, including drafts for the preview build |
 | `SANITY_DEPLOY_TOKEN` | Deploying Studio (needs the deployStudio permission) |
-| `SANITY_STUDIO_UPLOAD_TOKEN` | Studio's video upload |
+| `SANITY_STUDIO_UPLOAD_TOKEN` | No longer used (the Studio sends your sign-in); to be deleted (S7) |
 | Variables: `TURNSTILE_SITE_KEY`, `PREVIEW_SITE_URL`, `SANITY_STUDIO_UPLOAD_URL` | Non-secret settings |
 
 **Cloudflare Pages, Settings > Environment variables**

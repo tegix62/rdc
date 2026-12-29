@@ -23,6 +23,8 @@ export default defineConfig({
   // Navy accent, square corners, 1px selection (theme.ts, components/StudioLook.tsx).
   theme,
   icon: StudioLogo,
+  // Keeps your sign-in as a token the Studio can read, not a cookie, so the video upload can send it (S7).
+  auth: {loginMethod: 'token'},
 
   projectId: '8337vjtf',
   dataset: 'production',

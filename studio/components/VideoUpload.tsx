@@ -1,8 +1,7 @@
 import {useCallback, useRef, useState} from 'react'
-import {set, unset, type StringInputProps} from 'sanity'
+import {set, unset, useClient, type StringInputProps} from 'sanity'
 
 const UPLOAD_URL = (import.meta as any).env?.SANITY_STUDIO_UPLOAD_URL ?? ''
-const UPLOAD_TOKEN = (import.meta as any).env?.SANITY_STUDIO_UPLOAD_TOKEN ?? ''
 
 export function VideoUpload(props: StringInputProps) {
   const {onChange, value, readOnly} = props
@@ -13,6 +12,9 @@ export function VideoUpload(props: StringInputProps) {
   const [dragOver, setDragOver] = useState(false)
   const [showPaste, setShowPaste] = useState(!UPLOAD_URL)
   const [pasteUrl, setPasteUrl] = useState('')
+  // Your own sign-in, which the upload checks (functions/api/upload-video.ts).
+  // The Studio only has it to give with `auth.loginMethod: 'token'` (sanity.config.ts).
+  const {token} = useClient({apiVersion: '2024-01-01'}).config()
 
   const upload = useCallback(
     (file: File) => {
@@ -22,6 +24,10 @@ export function VideoUpload(props: StringInputProps) {
       }
       if (file.size > 95 * 1024 * 1024) {
         setError('File is over 95 MB — upload it to R2 manually and paste the URL')
+        return
+      }
+      if (!token) {
+        setError('Sign out of the Studio and sign in again, then try the upload')
         return
       }
       setUploading(true)
@@ -57,10 +63,10 @@ export function VideoUpload(props: StringInputProps) {
       const form = new FormData()
       form.append('file', file)
       xhr.open('POST', UPLOAD_URL)
-      if (UPLOAD_TOKEN) xhr.setRequestHeader('X-Upload-Token', UPLOAD_TOKEN)
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`)
       xhr.send(form)
     },
-    [onChange],
+    [onChange, token],
   )
 
   const commitPaste = useCallback(() => {

@@ -244,6 +244,8 @@ shared tool parts, most of `studio/lib`. Schema types were only partly read; the
 - [ ] S7 Security, not refactoring: the video upload password is built into the public Studio's code, so anyone who
   reads it could upload to the video store (read; the built code was not inspected). Chris, 29 Dec: keeps uploading by dragging a file in; replace the password with a check
   that the person is signed into the Studio.
+  Step 1 (#181): the upload accepts a sign-in. Step 2 (29 Dec): the Studio sends it, and no longer holds the
+  password. Step 3, after Chris's upload works: take the password out of the function, GitHub and Cloudflare.
 
 ## Styles, schema and scripts
 

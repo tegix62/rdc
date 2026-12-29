@@ -410,8 +410,8 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
     const r = await S.answerQuestion(db, body.noteId, person.id, body.answer, now);
     if (r === 'not-a-question') return json(404, {error: 'Nothing to answer.'});
     if (r !== 'ok') return json(409, {error: r === 'locked' ? 'This question is settled.' : 'This question has a newer version.'});
-    // Every answer and every change reaches Chris, a taken-back answer included (spec section 2).
-    notify({type: 'answered', body: n?.body, answer: body.answer ?? undefined});
+    // An answer and a taken-back answer both reach Chris (spec section 2), but not more than one email per question in 10 minutes.
+    if (await S.takeAnswerMailSlot(db, body.noteId, now)) notify({type: 'answered', body: n?.body, answer: body.answer ?? undefined});
     return json(200, {ok: true});
   }
   if (route === 'referral') {

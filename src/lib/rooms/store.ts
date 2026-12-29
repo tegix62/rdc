@@ -964,6 +964,18 @@ export const setItemUpdate = (db: D1Like, itemId: number, updateId: number | nul
 export const setNoteUpdate = (db: D1Like, noteId: number, updateId: number | null) => setOwner(db, 'room_notes', noteId, updateId);
 
 /**
+ * Whether a change to this question's Yes / No may email Chris: once in 10 minutes (Chris, 2026-12-29), so tapping back
+ * and forth does not fill his inbox. The room always shows the latest answer.
+ */
+export const ANSWER_MAIL_GAP_MS = 10 * 60 * 1000;
+export async function takeAnswerMailSlot(db: D1Like, noteId: number, now: string): Promise<boolean> {
+  const last = Number(await getSetting(db, `answer-mail:${noteId}`));
+  if (last && Date.parse(now) - last < ANSWER_MAIL_GAP_MS) return false;
+  await putSetting(db, `answer-mail:${noteId}`, String(Date.parse(now)));
+  return true;
+}
+
+/**
  * A client answers a question Yes / No, or clears it (null) to change their mind.
  * Any un-revoked person of the note's room may answer; once Chris marks the
  * note addressed or confirmed it is locked.

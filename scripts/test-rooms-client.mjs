@@ -133,6 +133,8 @@ const answer = (noteId, a) => call('/for/halfmoon-coffee/answer', {cookie, metho
 emails.length = 0
 check('answer yes -> 200 and emails Chris', (await answer(question.id, 'yes')).status === 200 && emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan answered yes'))
 emails.length = 0
+check('a change within 10 minutes is saved and sends no second email', (await answer(question.id, 'no')).status === 200 && emails.length === 0 && (await S.listNotes(db, A.id)).find((n) => n.id === question.id).answer === 'no')
+await S.putSetting(db, `answer-mail:${question.id}`, String(Date.now() - 11 * 60 * 1000)) // as if ten minutes had passed
 check('answer clear -> 200 and tells Chris', (await answer(question.id, null)).status === 200 && emails.some((e) => e.subject === 'Halfmoon Coffee: Jordan took back their answer'))
 check('answer "maybe" -> 400', (await answer(question.id, 'maybe')).status === 400)
 check('answer with no noteId -> 400', (await call('/for/halfmoon-coffee/answer', {cookie, method: 'POST', body: {answer: 'yes'}})).status === 400)

@@ -8,7 +8,7 @@
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
 import {defaultOrder} from '../src/lib/rooms/deck/blocks.ts'
-import {DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
+import {openDemo, openDraft} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
@@ -16,25 +16,8 @@ const errors = []
 const DOTS = /[\u00B7\u2022\u2026\u2192\u2190\u2191\u2193\u2713\u203A]|\.\.\./
 
 async function boot(viewport, mobile) {
-  const page = await browser.newPage({viewport, ...(mobile ? {isMobile: true, hasTouch: true} : {})})
-  page.setDefaultTimeout(8000)
-  page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(DEMO)
-  const call = roomsCall(page)
-  let rooms = await seededRooms(page, call)
-  await page.waitForTimeout(1500) // the demo is still seeding when the list first has every room
-  rooms = await call('/rooms')
+  const {page, call, rooms} = await openDemo(browser, errors, {viewport, mobile, timeout: 8000})
   return {page, call, rooms}
-}
-async function openDraft({page, call, rooms}) {
-  const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
-  const draft = await call(`/rooms/${hm.id}/updates`, 'POST', {})
-  await page.click('#bar [data-view="studio"]')
-  await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
-  await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
-  await page.waitForSelector('[data-composer]')
-  await page.waitForTimeout(1500)
-  return {hm, draft}
 }
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
 

@@ -254,7 +254,9 @@ unused, are live (`portfolio/up-close.astro` builds them): keep their rules.
   `caseStudy.ts` written once (`richText`). The compiled schema is identical before and after.
 - [ ] C4 One "bundle a source file for a test" helper: some 60 copies. About 300 lines (read).
 - [ ] C5 39 tests still have their own `check()`; about 250 lines (read). T4 said only a few were left.
-- [ ] C6 The same Rooms browser start-up in about 15 tests. About 150 lines (read).
+- [x] C6 The Rooms browser start-up (`openDemo`, `openDraft`) is in `scripts/lib/rooms-demo.mjs`, used by 20 tests; same
+  checks and results before and after. Left, they start differently: baseline, connection, demo, desktop-header, hand,
+  menu, phone, picks-client, send, type-on-page, typed-kept.
 - [ ] C7 Seven hand-run live-test workflows that are copies; make one with a choice. About 240 lines (read).
   **needs Chris:** workflows.
 - [ ] C8 The one-time privacy policy loader, its test and workflow, about 620 lines. **needs Chris:** will you load

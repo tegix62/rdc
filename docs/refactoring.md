@@ -13,7 +13,9 @@ Chris is a designer: write findings in plain words. Stay organized, lose nothing
 
 Order: the Pages fixes, then R4, R5, R6, then the rest of Pages. The rest of Rooms waits but stays on this list.
 
-Ticked work is on `claude/beautiful-brown-qbt1c0` until Chris merges it: check there before redoing anything.
+Why (Chris, 28 Dec): the site does what he wanted it to. This is tidying, to stop parts leapfrogging each other. He
+won't check each change by hand and will say when something is wrong, so `npm test` is the safety net: run it before
+merging. Merge finished work soon, so new chats start from it.
 
 ## How to work
 

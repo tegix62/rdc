@@ -4,7 +4,7 @@
   Usage: node --experimental-strip-types scripts/test-rooms-deck-browse.mjs
 */
 import {checker} from './lib/fake-d1.mjs'
-import {DEFAULT_DECK, validateDeck} from '../src/lib/rooms/deckData.ts'
+import {DEFAULT_DECK, parseDeck, validateDeck} from '../src/lib/rooms/deckData.ts'
 import {compose} from '../src/lib/rooms/deck/compose.ts'
 import {BROWSE_PAGE} from '../src/lib/rooms/deck/browse.ts'
 import {composeRoom} from '../src/lib/rooms/deck/compose.ts'
@@ -67,5 +67,8 @@ check('phone: 3 across, every sketch once', pb.every((x) => /repeat\(3,/.test(x)
 check('phone: a label before each page, "25 to 48" style', /<p class="pl pr">25 to 48<\/p>/.test(phone) && /<p class="pl pr">193 to 200<\/p>/.test(phone))
 check('no dot-like character in the browse labels', !DOTS.test(pb.join('') + secs.map((x) => attr(x, 'data-label') || '').join('')))
 const dealtDesk = renderPages(composeRoom(ctx.room, deckCtx({updates: [{...u200, settings: {...DEFAULT_DECK, inside: 'dealt'}}]}).updates), ctx)
+// a room whose default is browse ("Words and look"): it saves, and an update with no way of its own takes it
+const roomDefault = validateDeck(JSON.stringify({...DEFAULT_DECK, inside: 'browse'}), {partial: false})
+check('a room default of browse saves and reaches an update with no way of its own', parseDeck(roomDefault, '{}').inside === 'browse' && setPages(sk(50), parseDeck(roomDefault, null).inside).length === 3)
 check('Sets: dealt draws no browse markup at all', !/data-browse/.test(dealtDesk) && !/pset browse/.test(renderPhone(deckCtx({updates: [{...u200, settings: {...DEFAULT_DECK, inside: 'dealt'}}]}))))
 done()

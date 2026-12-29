@@ -129,7 +129,7 @@ Later:
 - [x] R11 The client's room and the preview are assembled by two near-copies (read). Now one reading and one cut to
   the given updates (`readRoom`, `roomWith` in `clientRoutes.ts`); the differences about drafts, picks and contract
   links are on purpose and pinned in `test-rooms-view.mjs`.
-- [ ] R12 Two or more versions of: choosing the look (no Browse in "Words and look"), dragging (four), block list,
+- [ ] R12 Two or more versions of: dragging (four), block list,
   hand arranging, stage editor (read). Show Chris pictures before visible changes.
   - [x] The dead stage editor in `WordsPanel.tsx` is removed (both places passed `noStages`; stages are edited from
     the header). The rest of R12 is open.
@@ -137,9 +137,11 @@ Later:
     nothing looks or acts differently (`test-rooms-drag-order.mjs`).
   - [x] Bug: "Room details", "Words and look" and "Close / turn off" were grey browser buttons on a computer; now the
     shared button, like their neighbours (`test-rooms-desktop-header.mjs`).
+  - [x] "Words and look" chooses the grid and the way sets sit with the composer's picture buttons (`GridAndSets` in
+    `LayoutBar.tsx`), so it has Browse too (`test-rooms-words.mjs`; a browse default: `test-rooms-contract.mjs`,
+    `test-rooms-deck-browse.mjs`). Type and "Pictures on their own page" stay lists.
   - Left, because a person would see it: putting those three lists on the shared `useDrag.ts` (the piece would follow
-    the pointer and work by finger); the page thumbnails' and boxes' drags in the preview; choosing the look (Browse
-    missing in "Words and look"); the block list in "Words and look" against the composer's; hand arranging on a phone
+    the pointer and work by finger); the page thumbnails' and boxes' drags in the preview; the block list in "Words and look" against the composer's; hand arranging on a phone
     against on a computer.
 - [x] R13 `Composer.tsx` does everything; split after R1 to R3 (read). Now `Composer.tsx` holds what is on the screen,
   and `rooms/composer/` the update read and written (`useUpdate`), the form (`FormPane`, `blockEditor`, `Setups`), the

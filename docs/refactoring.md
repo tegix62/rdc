@@ -185,9 +185,32 @@ Later:
 - [x] R15 A stage a client once opened can be removed (bug): the record of who opened it goes with it. `store.ts`.
 - [x] R16 (c006bdf) A closed room shows no mood board (Chris, 28 Dec).
 
+## Portfolio
+
+Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (they open the deployed preview), so
+`npm test` covers only world, gather and cluster logic: run the live ones against a local build before changing it.
+
+- [ ] F1 The old Type/Lettering view can never open: `typeCluster.ts`, `spiralCluster.ts`, its test, styles and
+  wiring. About 850 lines (checked).
+- [ ] F2 `lands()` in `world.ts`: tuning knobs no caller passes, and code off whenever `simple` is on. About 130
+  lines; `?v=rules` still reaches it (read). **needs Chris:** drop the `?v=rules` comparison address?
+- [ ] F3 `world.ts` `heights2` and `caves` layouts, which no address allows. About 35 lines (checked).
+- [ ] F4 `?mode=heights` and `?mode=biomes`, reachable only by typing the address. About 180 lines (read).
+  **needs Chris:** still wanted?
+- [ ] F5 The opened-set-with-card path never runs from the page. About 35 lines; tests exercise it (read).
+- [ ] F6 Small unused options: `sticky` in `searchWorld`, `tune.varyWidth`, the `pf-pane` event (checked by search).
+- [ ] F7 Written twice: the Lands grid sums (`landsGrid`), the video player (`LandsView.astro`, `gridVideo.ts`),
+  `putBack()` done by hand, `touches`/`touching` in `world.ts`, "what kind is this tile". About 60 lines (read).
+- [ ] F8 Bug: arrow keys are taken on every portfolio view, so they cannot scroll All or Projects, and Alt+Left is
+  swallowed (checked). `portfolio/keys.ts`.
+- [ ] F9 Bug: Enter on a picked piece can open a collaborator's site, not the project (checked). `keys.ts`.
+- [ ] F10 Bug: clicking a piece with no project while a project is open leaves pieces and order behind (read).
+- [ ] F11 Bug: Shuffle while a piece is open is undone on closing (read).
+- [ ] F12 The smaller/larger button may do nothing while a piece is open on a wide grid (suspected).
+
 ## Not reviewed
 
-- [ ] Portfolio (`src/pages/portfolio.astro`, `src/scripts/portfolio/`, `src/lib/world.ts`).
+- [x] Portfolio (`src/pages/portfolio.astro`, `src/scripts/portfolio/`, `src/lib/world.ts`).
 - [ ] Site styles (`src/styles/parts/`).
 - [ ] Tests and build scripts (`scripts/`): a large share of the code, and slow to run.
 - [ ] Studio outside Pages and Rooms: Pieces, Site, `schemaTypes/`. The old form is to be removed, not tidied.

@@ -202,6 +202,14 @@ published content (see `docs/refactoring.md` T6).
 
 ---
 
+### Layouts tool leftovers (29 December 2026, refactoring S1)
+
+Code only tests called since the Layouts tool was removed: the tool's state (`layoutsModel.ts` but for
+`layoutLattice`, `removeBox`, `addPiece`), the string renderer and own type styles (`layout/render.ts`), `baseline.ts`,
+`dealForPost.ts`, `postDeal.ts`, `dealDefaults.ts`, `exportCss.ts`, `toPost.ts`, `dragUnit`, `needsConfirm` and
+`pinsKeepTaking` (`postLayoutOps.ts`), `postTextChars`, and `test-layout-browser.mjs`. Tests of live code that
+needed made layouts build them in `scripts/lib/layout-fixtures.mjs`.
+
 ## Left on purpose
 
 - **"More like this"** (`LIKE_ON` in `LandsView.astro`): shelved, off

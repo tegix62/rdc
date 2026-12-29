@@ -26,37 +26,27 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
-import {createHash} from 'node:crypto'
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const outdir = path.join(root, 'node_modules', '.cache', 'layout-sets')
 await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'sets.mjs')
 await build({
-  stdin: {contents: `export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts';`, resolveDir: root, loader: 'ts'},
+  stdin: {contents: `export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/spec.ts';`, resolveDir: root, loader: 'ts'},
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
 })
 const L = await import(outfile)
 const lat = L.LATTICES.six
-const sty = L.typeStyles('site')
+const ratios = (n) => Array.from({length: n}, () => ({ratio: 4 / 3}))
 const mk = (box, extra = {}) => ({v: 1, latticeId: 'six', seed: 1, loose: 0, amount: 'some', inventory: {head: 0, text: 0, image: 0, video: 0, sketches: box.tiles ?? 0}, headerUnits: lat.headerUnits, heightUnits: 40, unplaced: {}, boxes: [{kind: 'sketches', x: 0, y: 4, layer: 0, cols: 3, ...box}], ...extra})
-const cells = (html) => (html.match(/box-sizing:border-box;border:1px solid/g) ?? []).length
-const render = (l) => L.renderLayout(l, lat, {types: sty})
-
-const legacy = mk({w: 30, h: 16, tiles: 7})
-const legacyHash = createHash('sha256').update(render(legacy)).digest('hex')
-check('a layout with no set renders as before', legacyHash === '8fbb254f8fe5af84e75fecbef51c8ccbadb60df67cd6c013bbf9a386ab6e8ab8', legacyHash)
 check('parseLayout accepts set gatherL', (() => { try { return L.parseLayout(JSON.stringify(mk({w: 30, h: 16, tiles: 7, set: 'gatherL'}))).boxes[0].set === 'gatherL' } catch { return false } })())
 check('parseLayout rejects set wall', (() => { try { L.parseLayout(JSON.stringify(mk({w: 30, h: 16, tiles: 7, set: 'wall'}))); return false } catch (e) { return /bad set/.test(e.message) } })())
-const cl = render(mk({w: 40, h: 24, tiles: 7, set: 'cluster'}))
-check('a cluster box draws 7 cells', cells(cl) === 7, String(cells(cl)))
-check('a cluster box is not the grid', cl !== render(mk({w: 40, h: 24, tiles: 7})))
-const lefts = [...cl.matchAll(/position:absolute;left:([-\d.e]+)px;top:([-\d.e]+)px;width:([-\d.e]+)px;height:([-\d.e]+)px;box-sizing:border-box;border:1px/g)].map((m) => m.slice(1).map(Number))
-check('cluster cells stay inside the 40 x 24 box', lefts.length === 7 && lefts.every(([x, y, w, h]) => x >= -1e-6 && y >= -1e-6 && x + w <= 40 * lat.unitPx + 1e-6 && y + h <= 24 * lat.unitPx + 1e-6), JSON.stringify(lefts))
-check('a set that cannot hold every tile draws the plain grid, losing none', cells(render(mk({w: 30, h: 6, tiles: 7, set: 'gather'}))) === 7 && render(mk({w: 30, h: 6, tiles: 7, set: 'gather'})) === render(mk({w: 30, h: 6, tiles: 7})))
+const cl = S.fillSet('cluster', ratios(7), 40, 24, 1, false)
+check('a cluster box places all 7 tiles', cl && cl.spots.length === 7, String(cl?.spots.length))
+check('cluster spots stay inside the 40 x 24 box', cl.spots.every((s) => inside(s, 40, 24)), JSON.stringify(cl.spots))
 for (const [n, w, h, set] of [[5, 18, 28, 'gather'], [7, 18, 38, 'gather'], [5, 38, 18, 'gatherL'], [9, 18, 48, 'gatherR']]) {
-  const html = render(mk({w, h, tiles: n, set}))
-  check(`a dealt-size box (${w}x${h}, ${n} tiles) really draws ${set}, not the grid`, cells(html) === n && html !== render(mk({w, h, tiles: n})))
+  /* a lead variant too wide for its box falls back to the plain gather, as for a post (postSet.ts) */
+  let got = S.fillSet(set, ratios(n), w, h, 1, false)
+  if ((!got || got.spots.length < n) && set !== 'gather') got = S.fillSet('gather', ratios(n), w, h, 1, false)
+  check(`a dealt-size box (${w}x${h}, ${n} tiles) holds every tile as ${set}`, !!got && got.spots.length === n, String(got?.spots.length))
 }
-check('a gather box with 0 tiles renders', (() => { try { return typeof render(mk({w: 30, h: 16, tiles: 0, set: 'gather'})) === 'string' } catch { return false } })())
-check('a box too narrow for the set draws the grid cells', cells(render(mk({w: 1, h: 16, tiles: 5, set: 'gather'}))) === 5)
 done()

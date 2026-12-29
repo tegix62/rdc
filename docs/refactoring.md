@@ -213,10 +213,11 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
 Reviewed 2026-12-29 (read only): `rows.ts`, `words.ts`, `TypeWords.tsx`, `DrawnWords.tsx`, the Pieces and Site tools,
 shared tool parts, most of `studio/lib`. Schema types were only partly read; the old form was left alone.
 
-- [ ] S1 Leftovers of the removed Layouts tool, used only by tests: most of `studio/lib/layoutsModel.ts`,
-  `renderLayout` in `layout/render.ts`, `baseline.ts`, `dealForPost.ts`, `postDeal.ts`, `exportCss.ts`, `toPost.ts`,
-  `dealDefaults.ts`, parts of `postLayoutOps.ts`. About 640 lines and several hundred of tests (searched). Keep the
-  `layout` and `latticeDef` schema types and `buildLattice`. Test fixtures for live code have to be rewritten.
+- [x] S1 Leftovers of the removed Layouts tool, used only by tests, removed (see `DEAD.md`): 675 lines of code and
+  513 of tests. Stayed: `layoutLattice`, `removeBox`, `addPiece` (the Pages tool adds and takes out post boxes), ink,
+  grey, site type styles and placeholder words in `layout/render.ts`, the `layout` and `latticeDef` schema types,
+  `buildLattice`. Also left, not looked into: the `textChars` option of `measureDom.ts`, which nothing passes now, and
+  `forPost` in the save format (saved layouts may hold it).
 - [ ] S2 Site tool: "add one and type in it" written three times; case studies sorted by title twice. About 12 lines.
 - [ ] S3 A picture's size is read from its asset name in about ten places. About 8 lines; reaches site code (read).
 - [ ] S4 `newKey` written twice; `listCss` has one caller (checked).

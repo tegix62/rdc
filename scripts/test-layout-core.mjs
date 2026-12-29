@@ -8,7 +8,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
-import {JSDOM} from 'jsdom'
+import {dealWall, reroll, postBody} from './lib/layout-fixtures.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 let failures = 0
@@ -23,7 +23,7 @@ await mkdir(outdir, {recursive: true})
 const outfile = path.join(outdir, 'core.mjs')
 await build({
   stdin: {
-    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './src/lib/layout/exportCss.ts'; export * from './src/lib/layout/toPost.ts'; export * from './src/lib/layout/postFlow.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts'; export * from './studio/lib/postLayoutOps.ts';`,
+    contents: `export * from './src/lib/layout/rng.ts'; export * from './src/lib/layout/lattices.ts'; export * from './src/lib/layout/deal.ts'; export * from './src/lib/layout/render.ts'; export * from './src/lib/layout/spec.ts'; export * from './src/lib/layout/postFlow.ts'; export * from './studio/lib/layoutsModel.ts'; export * from './src/lib/layout/edit.ts'; export * from './studio/lib/postLayoutOps.ts';`,
     resolveDir: root, loader: 'ts',
   },
   outfile, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
@@ -168,88 +168,18 @@ for (const [name, rows] of [['zero rows', () => 0], ['absurd rows', () => 1e9], 
   }
 }
 
-/* Task 5: the shared renderer and the type switch */
+/* Task 5: site type styles, placeholder words, the mirror and flip flags */
 const sty = L.typeStyles('site')
 check('site body leading is a whole number of units', Number.isInteger(sty.body.leadingUnits) && sty.body.leadingUnits >= 1)
 check('every site style leads in whole units', Object.values(sty).every((t) => Number.isInteger(t.leadingUnits)))
-check("typeStyles('own') without a list gives plain placeholders", Object.keys(L.typeStyles('own')).join() === 'display,headline,deck,body,caption')
-const ownSet = {...sty, body: {...sty.body, family: 'Own Face', sizePx: 13}}
-check("typeStyles('own', list) returns the list", L.typeStyles('own', ownSet).body.family === 'Own Face')
-
-const rl = dealOf('mobile', 11, 0)
-const mob = L.LATTICES.mobile
-const htmlOf = (o = {}, lay = rl, lat = mob) => L.renderLayout(lay, lat, {types: sty, ...o})
-const doc = (h) => new JSDOM(`<body>${h}</body>`).window.document
-const px = (el, k) => parseFloat(el.style[k])
 {
-  const d = doc(htmlOf({guides: false}))
-  const els = [...d.querySelectorAll('[data-box]')]
-  check('one element per box', els.length === rl.boxes.length, `${els.length}/${rl.boxes.length}`)
-  check('boxes sit at unit values times unitPx', els.every((el, i) => {
-    const b = rl.boxes[Number(el.dataset.box)]
-    return px(el, 'left') === b.x * 10 && px(el, 'top') === b.y * 10 && px(el, 'width') === b.w * 10 && px(el, 'height') === b.h * 10
-  }))
-  check('guides false emits no guide elements', d.querySelectorAll('[data-guide]').length === 0)
-}
-{
-  const d = doc(htmlOf({guides: true}))
-  const g = [...d.querySelectorAll('[data-guide]')]
-  check('one guide line per distinct position', g.length === L.guideLines(mob).length, `${g.length}`)
-  check('a start-and-end position renders one line at 100px', g.filter((e) => px(e, 'left') === 100).length === 1)
-  check('a right edge is drawn at 79px for unit 8', g.some((e) => px(e, 'left') === 79 && e.dataset.guide === 'end'))
-}
-for (const opts of [{}, {guides: true, baseline: true, vals: true}, {mirror: true, flip: true}]) {
-  const h = htmlOf(opts)
-  check(`no transparency in the markup (${Object.keys(opts).join('+') || 'default'})`, !/opacity|rgba|alpha|transparent|hsla/i.test(h))
-}
-{
-  const before = JSON.stringify(rl)
-  const plain = htmlOf({guides: true})
-  const flipped = htmlOf({guides: true, mirror: true, flip: true})
-  const strip = (h) => h.replace(/^<div[^>]*data-view[^>]*>/, '')
-  check('mirror and flip change only the wrapper', plain !== flipped && strip(plain) === strip(flipped) && /scale/.test(flipped.match(/^<div[^>]*>/)[0]))
-  check('rendering never changes the stored layout', JSON.stringify(rl) === before)
-}
-{
-  const vals = doc(htmlOf({vals: true}))
-  check('vals replaces text with flat bars', vals.querySelectorAll('[data-box] [data-fit]').length === 0 && vals.querySelectorAll('[data-bar]').length > 0)
-}
-{
-  const withCap = {...rl, boxes: rl.boxes.map((b, i) => (i === 1 ? {...b, caption: {rows: 3}} : b))}
-  const d = doc(htmlOf({}, withCap))
-  const el = d.querySelector('[data-box="1"]')
-  const cap = [...el.querySelectorAll('[data-fit]')].find((e) => /caption/i.test(e.textContent))
-  check('a caption starts a full unit below its picture and stays inside its rows', px(cap, 'top') >= withCap.boxes[1].h * 10 + 10 && px(cap, 'top') + px(cap, 'height') <= (withCap.boxes[1].h + 3) * 10)
-}
-{
-  const flags = {...rl, mirror: true, flip: true}
-  check('a layout carrying mirror and flip renders as the view options do', htmlOf({}, flags) === htmlOf({mirror: true, flip: true}) && JSON.stringify(rl).includes('mirror') === false)
+  const flags = {...dealOf('mobile', 11, 0), mirror: true, flip: true}
   const rt = L.parseLayout(L.serializeLayout(flags))
   check('mirror and flip survive saving', rt.mirror === true && rt.flip === true)
   check('parseLayout refuses non-boolean flags', (() => { try { L.parseLayout(JSON.stringify({...flags, mirror: 'yes'})); return false } catch { return true } })())
-}
-{
-  const d = doc(htmlOf({}))
-  const bad = [...d.querySelectorAll('[data-kind="text"] [data-fit]')].filter((e) => {
-    const b = rl.boxes[Number(e.closest('[data-box]').dataset.box)]
-    return px(e, 'height') !== Math.floor(b.h / sty.body.leadingUnits) * sty.body.leadingUnits * 10
-  })
-  check('text is cut at a whole line, so no line is cut in half', d.querySelectorAll('[data-kind="text"] [data-fit]').length > 0 && bad.length === 0, `${bad.length} wrong`)
-}
-{
-  const hs = {...rl, boxes: [{kind: 'head', x: 0, y: 0, w: 58, h: 12, layer: 0, cols: 2, rows: 6}]}
-  const hd = doc(htmlOf({}, hs)).querySelector('[data-kind="head"] [data-fit]')
-  check('a header is set at the size its box carries (0.78 of the leading)', !!hd && hd.style.cssText.includes('font-size: 47px') && hd.style.cssText.includes('line-height: 60px'), hd && hd.style.cssText.slice(0, 160))
   const a = L.placeholderText(5, 400), b2 = L.placeholderText(5, 400), c = L.placeholderText(6, 400)
   check('placeholder text is seeded: same seed same words, another seed other words', a === b2 && a !== c && a.length >= 400 && !/Placeholder/.test(a))
-  check('text boxes get different words', (() => { const t = [...doc(htmlOf()).querySelectorAll('[data-kind="text"] [data-fit]')].map((e) => e.textContent.slice(0, 40)); return t.length < 2 || new Set(t).size === t.length })())
 }
-{
-  const two = {...rl, boxes: [{kind: 'text', x: 0, y: 10, w: 28, h: 20, layer: 3, cols: 2, tcols: 2}]}
-  const e = doc(htmlOf({}, two)).querySelector('[data-kind="text"] [data-fit]')
-  check('a text box with 2 columns renders in 2 columns, gap 2 units, filled column by column', /column-count:\s*2/.test(e.style.cssText) && /column-gap:\s*20px/.test(e.style.cssText) && /column-fill:\s*auto/.test(e.style.cssText), e.style.cssText.slice(0, 200))
-}
-check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) => (i === 1 ? {...b, off: true} : b))})).querySelectorAll('[data-off]').length === 1)
 
 /* Task 6: save format and the privacy guard */
 {
@@ -269,41 +199,6 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('parseLayout refuses a bad column count', thrown(() => L.parseLayout(JSON.stringify({...lay, boxes: [{...lay.boxes[0], tcols: 'two'}]}))))
   check('parseLayout refuses a non-numeric caption or tiles', thrown(() => L.parseLayout(JSON.stringify({...lay, boxes: [{...lay.boxes[0], caption: {rows: '<b>'}}]}))) && thrown(() => L.parseLayout(JSON.stringify({...lay, boxes: [{...lay.boxes[0], tiles: 'x'}]}))))
   check('serializeLayout refuses an asset ref', thrown(() => L.serializeLayout(dirty('image-abc123-800x600-jpg'))))
-}
-
-/* Task 7: the Layouts tool's state */
-{
-  const s0 = L.initialState()
-  const step = (s, kind, delta) => L.reduce(s, {type: 'step', kind, delta})
-  check('stepping Header below 0 stays 0', step(step(s0, 'head', -1), 'head', -1).inventory.head === 0 && step(s0, 'head', -5).inventory.head === 0)
-  check('Sketches step by 4', step(L.reduce(s0, {type: 'step', kind: 'sketches', delta: 0}), 'sketches', 1).inventory.sketches === 4 &&
-    step(step(s0, 'sketches', 1), 'sketches', 1).inventory.sketches === 8 && step(step(s0, 'sketches', 1), 'sketches', -1).inventory.sketches === 0)
-  check('other kinds step by 1', step(s0, 'image', 1).inventory.image === s0.inventory.image + 1)
-  check('counts stop at 60', step({...s0, inventory: {...s0.inventory, image: 60}}, 'image', 1).inventory.image === 60)
-  const wall = L.dealWall({...s0, inventory: {head: 1, text: 2, image: 3, video: 0, sketches: 0}}, measure, 100, 6)
-  const s1 = L.reduce(s0, {type: 'deal', wall})
-  check('deal carries the new wall and selects the first', s1.wall.length === 6 && s1.selected === 0)
-  check('setLattice clears the wall', L.reduce(s1, {type: 'setLattice', id: 'six'}).wall.length === 0 && L.reduce(s1, {type: 'setLattice', id: 'six'}).lattice === 'six')
-  const s2 = L.reduce(s1, {type: 'select', index: 2})
-  const s3 = L.reduce(s2, {type: 'keep'})
-  const t3 = L.reduce(s3, {type: 'toggle', key: 'mirror'})
-  check('toggle mirror leaves wall, selected and kept alone', t3.view.mirror === true && t3.wall === s3.wall && t3.selected === s3.selected && t3.kept === s3.kept)
-  check('toggle flips the view key back', L.reduce(t3, {type: 'toggle', key: 'mirror'}).view.mirror === false)
-  check('keep appends a copy of the selected layout', s3.kept.length === 1 && same(s3.kept[0], s3.wall[2]) && s3.kept[0] !== s3.wall[2])
-  const sk = L.reduce(L.reduce(s1, {type: 'keep', id: 'doc1'}), {type: 'keep', id: 'doc2'})
-  check('keep records the saved document id', same(sk.keptIds, ['doc1', 'doc2']) && L.reduce(sk, {type: 'unkeep', index: 0}).keptIds.join() === 'doc2')
-  const lk = L.reduce(s0, {type: 'loadKept', layouts: [wall[0], wall[1]], ids: ['a', 'b']})
-  check('loadKept fills the kept strip with ids, replacing what was there', lk.kept.length === 2 && same(lk.keptIds, ['a', 'b']) && L.reduce(lk, {type: 'loadKept', layouts: [wall[2]], ids: ['c']}).kept.length === 1)
-  const mir = L.reduce(L.reduce(s1, {type: 'toggle', key: 'mirror'}), {type: 'keep'})
-  check('keeping a mirrored view keeps it mirrored; the wall layout stays as dealt', mir.kept[0].mirror === true && !mir.kept[0].flip && mir.wall[0].mirror === undefined)
-  const both = L.reduce(L.reduce(L.reduce(s1, {type: 'toggle', key: 'mirror'}), {type: 'toggle', key: 'flip'}), {type: 'keep'})
-  check('mirror and flip both ride along', both.kept[0].mirror === true && both.kept[0].flip === true)
-  check('withView adds only the flags that are on', same(L.withView(wall[0], {mirror: false, flip: false}), wall[0]) && L.withView(wall[0], {mirror: false, flip: true}).flip === true)
-  check('unkeep removes it', L.reduce(s3, {type: 'unkeep', index: 0}).kept.length === 0)
-  check('keep with an empty wall does nothing', L.reduce(s0, {type: 'keep'}).kept.length === 0)
-  const z = L.dealWall({...s0, inventory: {head: 0, text: 0, image: 0, video: 0, sketches: 0}}, measure, 5, 8)
-  check('the all-zero inventory deals a wall of empty layouts', z.length === 8 && z.every((l) => l.boxes.length === 0))
-  check('dealWall is deterministic and the layouts differ in seed', same(L.dealWall(s0, measure, 9, 4), L.dealWall(s0, measure, 9, 4)) && new Set(L.dealWall(s0, measure, 9, 4).map((l) => l.seed)).size === 4)
 }
 
 /* Plan 2, Task 1: hand-edit rules */
@@ -380,24 +275,11 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('the page grows when a box is dragged down, never below header + 58', down.heightUnits >= down.boxes[0].y + down.boxes[0].h && mv(p1, six, 0, 0, 0).heightUnits >= p1.headerUnits + 58)
 }
 
-/* Plan 2, Task 2: edits in the tool state */
+/* Plan 2, Task 2: a hand-edited layout is saved as it is */
 {
-  const s0 = L.initialState()
-  const wall = L.dealWall({...s0, inventory: {head: 1, text: 2, image: 3, video: 0, sketches: 0}}, measure, 300, 4)
-  const s1 = L.reduce(s0, {type: 'deal', wall})
+  const wall = dealWall(L, measure, 300, 4, {head: 1, text: 2, image: 3, video: 0, sketches: 0})
   const edited = {...wall[0], boxes: wall[0].boxes.map((b, i) => (i === 1 ? {...b, x: b.x + 1} : b))}
-  const s2 = L.reduce(s1, {type: 'setEdit', index: 0, layout: edited})
-  check('setEdit: currentLayout is the edit and the wall entry is unchanged', L.currentLayout(s2) === edited && s2.wall[0] === wall[0])
-  check('resetEdit restores the wall layout', L.currentLayout(L.reduce(s2, {type: 'resetEdit', index: 0})) === wall[0])
-  check('an edit only shows for its own index', L.currentLayout(L.reduce(s2, {type: 'select', index: 1})) === wall[1])
-  check('deal and setLattice clear edits', Object.keys(L.reduce(s2, {type: 'deal', wall}).edits).length === 0 && Object.keys(L.reduce(s2, {type: 'setLattice', id: 'six'}).edits).length === 0)
-  const k = L.reduce(s2, {type: 'keep'})
-  check('keep saves the edited layout, as a copy', same(k.kept[0], edited) && k.kept[0] !== edited)
-  const t = L.reduce(s2, {type: 'toggleFree'})
-  check('toggleFree flips free and touches nothing else', t.free === true && t.wall === s2.wall && t.edits === s2.edits && t.kept === s2.kept && L.reduce(t, {type: 'toggleFree'}).free === false)
-  check('toggling a view key leaves edits alone', L.reduce(s2, {type: 'toggle', key: 'mirror'}).edits === s2.edits)
-  const rt = L.parseLayout(L.serializeLayout(k.kept[0]))
-  check('a kept edited layout round-trips, off flags included', same(rt, k.kept[0]))
+  check('a kept edited layout round-trips, off flags included', same(L.parseLayout(L.serializeLayout(edited)), edited))
   const withOff = {...edited, boxes: edited.boxes.map((b, i) => (i === 1 ? {...b, off: true} : b))}
   check('off flags survive saving', L.parseLayout(L.serializeLayout(withOff)).boxes[1].off === true)
 }
@@ -473,24 +355,20 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('huge drags are quick and keep the page sane', Date.now() - t1 < 1500 && huge.heightUnits < 2000 && hugeR.heightUnits < 2000, `${Date.now() - t1}ms`)
 }
 
-/* Lock and reroll */
+/* The dealer holds locked boxes */
 {
-  const s0 = {...L.initialState(), inventory: {head: 1, text: 2, image: 4, video: 1, sketches: 0}}
-  const wall = L.dealWall(s0, measure, 700, 3)
-  let st = L.reduce(s0, {type: 'deal', wall})
-  const cur0 = L.currentLayout(st)
+  const inventory = {head: 1, text: 2, image: 4, video: 1, sketches: 0}
+  const cur0 = dealWall(L, measure, 700, 3, inventory)[0]
   const pick = [cur0.boxes.findIndex((b) => b.kind === 'image'), cur0.boxes.findIndex((b) => b.kind === 'text'), 0]
-  for (const i of pick) st = L.reduce(st, {type: 'toggleLock', box: i})
-  const locked = L.currentLayout(st)
-  check('toggleLock marks the box on an edit and leaves the dealt wall alone', pick.every((i) => locked.boxes[i].locked === true) && !st.wall[0].boxes.some((b) => b.locked))
-  check('toggleLock again releases it', L.currentLayout(L.reduce(st, {type: 'toggleLock', box: pick[0]})).boxes[pick[0]].locked === undefined)
+  const lock = (l, on) => ({...l, boxes: l.boxes.map((b, i) => (on.includes(i) ? {...b, locked: true} : b))})
+  const locked = lock(cur0, pick)
   let ok = true, exact = true, clean = true, moved = false
   for (let sd = 1; sd <= 30; sd++) {
-    const r = L.rerollLayout(st, measure, 9000 + sd)
+    const r = reroll(L, locked, measure, 9000 + sd)
     const held = locked.boxes.filter((b) => b.locked)
     for (const h of held) if (!r.boxes.some((b) => b.kind === h.kind && b.x === h.x && b.y === h.y && b.w === h.w && b.h === h.h && b.locked)) ok = false
     const count = (k) => r.boxes.filter((b) => b.kind === k).length
-    for (const k of ['head', 'text', 'image', 'video']) if (count(k) !== s0.inventory[k]) exact = false
+    for (const k of ['head', 'text', 'image', 'video']) if (count(k) !== inventory[k]) exact = false
     for (const a of r.boxes) for (const b of r.boxes) if (a !== b && (a.kind === 'text' || a.kind === 'head') && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) clean = false
     if (r.boxes.some((b, i) => !b.locked && (b.x !== locked.boxes[i]?.x || b.y !== locked.boxes[i]?.y))) moved = true
   }
@@ -498,16 +376,15 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('a reroll keeps the counts exact', exact)
   check('nothing dealt around locked boxes overlaps text or a header', clean)
   check('the unlocked boxes do change', moved)
-  const a = L.rerollLayout(st, measure, 5), b = L.rerollLayout(st, measure, 5)
+  const a = reroll(L, locked, measure, 5), b = reroll(L, locked, measure, 5)
   check('a reroll is seeded: the same seed gives the same layout', same(a, b))
-  const none = L.rerollLayout(L.reduce(st, {type: 'toggleLock', box: pick[0]}), measure, 5)
-  check('with nothing locked a reroll still deals the whole inventory', none.boxes.length === L.currentLayout(st).boxes.length)
+  const none = reroll(L, lock(cur0, pick.slice(1)), measure, 5)
+  check('with one box unlocked a reroll still deals the whole inventory', none.boxes.length === locked.boxes.length)
 }
 
 /* Add and remove boxes */
 {
-  const s0 = {...L.initialState(), inventory: {head: 1, text: 2, image: 4, video: 1, sketches: 0}}
-  const base = L.dealWall(s0, measure, 800, 1)[0]
+  const base = dealWall(L, measure, 800, 1, {head: 1, text: 2, image: 4, video: 1, sketches: 0})[0]
   const gone = L.removeBox(base, base.boxes.findIndex((b) => b.kind === 'image'))
   check('removeBox drops one box and the inventory count with it', gone.boxes.length === base.boxes.length - 1 && gone.inventory.image === base.inventory.image - 1 && base.boxes.length === L.removeBox(base, 99).boxes.length)
   let keeps = true, grew = true, clean = true
@@ -541,38 +418,6 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('a header that would grow the strip is refused', crowded === undefined || crowded.headerUnits <= base.headerUnits)
 }
 
-/* Reopening a kept layout */
-{
-  const s0 = L.initialState()
-  const wall = L.dealWall(s0, measure, 900, 3)
-  const m = {...wall[0], mirror: true}
-  let st = {...L.reduce(s0, {type: 'deal', wall}), kept: [m, wall[1]], keptIds: ['a', 'b']}
-  st = L.reduce(st, {type: 'openKept', index: 0})
-  check('openKept adds the kept layout to the wall and selects it', st.wall.length === 4 && st.selected === 3 && st.openedFrom[3] === 0)
-  check('its mirror becomes the view and leaves the layout, so Keep puts it back', st.view.mirror === true && st.wall[3].mirror === undefined && L.withView(L.currentLayout(st), st.view).mirror === true)
-  check('the kept original is untouched', st.kept[0] === m)
-  const ed = L.reduce(st, {type: 'setEdit', index: 3, layout: {...st.wall[3], heightUnits: 99}})
-  const rep = L.reduce(ed, {type: 'replaceKept', index: 0})
-  check('replaceKept overwrites that kept layout with the edited one, same slot and id', rep.kept[0].heightUnits === 99 && rep.kept.length === 2 && rep.keptIds[0] === 'a' && rep.kept[1] === wall[1])
-  check('removing an earlier kept layout re-points the opened one', L.reduce(rep, {type: 'unkeep', index: 0}).openedFrom[3] === undefined && L.reduce(rep, {type: 'unkeep', index: 1}).openedFrom[3] === 0)
-  check('dealing again forgets what was opened', Object.keys(L.reduce(st, {type: 'deal', wall}).openedFrom).length === 0)
-  const other = L.reduce({...st, lattice: 'six'}, {type: 'openKept', index: 0})
-  check('opening a kept layout from another lattice switches to it and starts a fresh wall', other.lattice === 'mobile' && other.wall.length === 1 && other.selected === 0)
-}
-
-/* Own type styles */
-{
-  const base = L.OWN_PLACEHOLDER.body
-  const c = L.cleanTypeStyle({family: "Foo\";}<script>", sizePx: 9999, leadingUnits: 2.6, weight: 5, caps: 'yes', trackingEm: -5}, base)
-  check('a style is clamped and its family cannot end the attribute or the rule', c.sizePx === 200 && c.leadingUnits === 3 && c.weight === 100 && c.caps === base.caps && c.trackingEm === -0.2 && !/[;{}<>"]/.test(c.family) && c.family.startsWith('Foo'))
-  check('a blank or missing field falls back to the base', L.cleanTypeStyle({family: '  ', sizePx: ''}, base).family === base.family && L.cleanTypeStyle(null, base).sizePx === base.sizePx && L.cleanTypeStyle({sizePx: 'abc'}, base).sizePx === base.sizePx)
-  const all = L.cleanOwnStyles({body: {sizePx: 11, family: 'Test Sans'}})
-  check('a partial saved list is made whole', all.body.sizePx === 11 && all.body.family === 'Test Sans' && all.display.sizePx === L.OWN_PLACEHOLDER.display.sizePx && all.caption.leadingUnits === 1)
-  check('junk saved values give the placeholder list', JSON.stringify(L.cleanOwnStyles('x')) === JSON.stringify(L.OWN_PLACEHOLDER) && JSON.stringify(L.cleanOwnStyles(null)) === JSON.stringify(L.OWN_PLACEHOLDER))
-  const html = L.renderLayout(L.dealWall(L.initialState(), measure, 5, 1)[0], L.LATTICES.mobile, {types: L.typeStyles('own', all)})
-  check('own styles reach the rendered page', /Test Sans/.test(html))
-}
-
 /* Lattices Chris builds */
 {
   const spec = {id: 'mine1', name: 'Five and three', unitPx: 10, widthUnits: 58, headerUnits: 10, layers: [{count: 5, colUnits: 10, gapUnits: 2}, {count: 3, colUnits: 18, gapUnits: 2}, {count: 4, colUnits: 0, gapUnits: 2, tracks: [8, 20, 12, 12]}]}
@@ -598,17 +443,8 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   const back = L.parseLayout(L.serializeLayout(lay))
   check('such a layout survives save and load', back.latticeDef.name === 'Five and three' && back.boxes.length === lay.boxes.length)
   check('a layout naming an unknown lattice without a copy is refused', !!bad(() => L.parseLayout(JSON.stringify({...lay, latticeDef: undefined}))) && !!bad(() => L.parseLayout(JSON.stringify({...lay, latticeId: 'other'}))))
-  check('built-in layouts need no copy', !bad(() => L.parseLayout(L.serializeLayout(L.dealWall(L.initialState(), measure, 1, 1)[0]))))
-  let st = L.reduce(L.initialState(), {type: 'setCustom', lattices: [lat]})
-  check('setCustom registers it and setLattice can pick it', L.latticeOf(st, 'mine1') === lat && L.reduce(st, {type: 'setLattice', id: 'mine1'}).lattice === 'mine1' && L.reduce(st, {type: 'setLattice', id: 'nope'}).lattice === 'mobile')
-  st = L.reduce(st, {type: 'setLattice', id: 'mine1'})
-  st = L.reduce(st, {type: 'deal', wall: L.dealWall(st, measure, 40, 3)})
-  check('deleting the lattice under the wall resets to Mobile with an empty wall', (() => { const r = L.reduce(st, {type: 'setCustom', lattices: []}); return r.lattice === 'mobile' && r.wall.length === 0 })())
-  const edited = L.buildLattice(L.cleanLatticeSpec({...spec, name: 'Renamed', layers: [{count: 2, colUnits: 28, gapUnits: 2}]}))
-  check('changing the lattice under the wall clears the wall', L.reduce(st, {type: 'setCustom', lattices: [edited]}).wall.length === 0 && L.reduce(st, {type: 'setCustom', lattices: [lat]}).wall.length === 3)
-  const fresh = L.reduce({...L.initialState(), kept: [lay], keptIds: ['k']}, {type: 'openKept', index: 0})
-  check('opening a kept layout on a lattice not loaded registers its copy', fresh.lattice === 'mine1' && !!fresh.custom.mine1 && fresh.wall.length === 1)
-  const rr = L.rerollLayout(fresh, measure, 7)
+  check('built-in layouts need no copy', !bad(() => L.parseLayout(L.serializeLayout(dealWall(L, measure, 1, 1)[0]))))
+  const rr = reroll(L, lay, measure, 7)
   check('reroll and add work on a custom lattice', rr.latticeId === 'mine1' && L.addPiece(rr, 'image', measure, 'some', 2).boxes.length === rr.boxes.length + 1)
 }
 
@@ -639,27 +475,14 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
 /* Frames */
 {
   const phone = L.buildLattice(L.cleanLatticeSpec({id: 'phone1', name: 'Phone', unitPx: 10, widthUnits: 26, headerUnits: 10, layers: [{count: 2, colUnits: 12, gapUnits: 2}]}))
-  const s0 = {...L.initialState(), inventory: {head: 1, text: 2, image: 4, video: 0, sketches: 0}}
-  let st = L.reduce(s0, {type: 'deal', wall: L.dealWall(s0, measure, 77, 2)})
-  const f = L.dealFrame(st, phone, measure, 5)
-  check('a frame is the same pieces dealt on the narrower lattice', f.latticeId === 'phone1' && ['head', 'text', 'image'].every((k) => f.boxes.filter((b) => b.kind === k).length === L.mainLayout(st).boxes.filter((b) => b.kind === k).length) && f.boxes.every((b) => b.x + b.w <= 26))
-  st = L.reduce(st, {type: 'addFrame', layout: f})
-  check('adding a frame selects it and the pane shows it', st.frame === 1 && L.currentLayout(st) === f && st.frames[0].length === 1)
+  const main = dealWall(L, measure, 77, 2)[0]
+  const f = L.deal({lattice: phone, inventory: main.inventory, seed: 5, loose: main.loose, amount: main.amount, measure})
+  check('a frame is the same pieces dealt on the narrower lattice', f.latticeId === 'phone1' && ['head', 'text', 'image'].every((k) => f.boxes.filter((b) => b.kind === k).length === main.boxes.filter((b) => b.kind === k).length) && f.boxes.every((b) => b.x + b.w <= 26))
   const edited = {...f, heightUnits: f.heightUnits + 5}
-  st = L.reduce(st, {type: 'setEdit', index: 0, layout: edited})
-  check('editing while a frame is open edits that frame, not the layout', L.currentLayout(st) === edited && st.edits[0] === undefined && st.frames[0][0] === edited)
-  const locked = L.reduce(st, {type: 'toggleLock', box: 1})
-  check('locking while a frame is open locks in the frame', locked.frames[0][0].boxes[1].locked === true && !L.mainLayout(locked).boxes[1].locked)
-  check('Keep saves the layout with its frames', (() => { const k = L.reduce(st, {type: 'keep', id: 'x'}).kept[0]; return k.frames.length === 1 && k.frames[0].heightUnits === edited.heightUnits && !k.frames[0].frames })())
-  check('a layout with frames survives save and load, frames and their lattices included', (() => { const k = L.reduce(st, {type: 'keep'}).kept[0]; const back = L.parseLayout(L.serializeLayout(k)); return back.frames.length === 1 && back.frames[0].latticeDef.name === 'Phone' })())
-  check('a frame that holds frames is refused', (() => { const k = L.reduce(st, {type: 'keep'}).kept[0]; k.frames[0].frames = [k.frames[0]]; try { L.parseLayout(JSON.stringify(k)); return false } catch { return true } })())
-  check('setFrame 0 returns to the layout; out of range does nothing', L.currentLayout(L.reduce(st, {type: 'setFrame', frame: 0})) === L.mainLayout(st) && L.reduce(st, {type: 'setFrame', frame: 3}).frame === 1)
-  check('selecting another layout returns to its frame 0', L.reduce(st, {type: 'select', index: 1}).frame === 0)
-  check('removeFrame drops it and returns to the layout', (() => { const r = L.reduce(st, {type: 'removeFrame'}); return r.frame === 0 && r.frames[0].length === 0 })())
-  check('dealing again forgets frames', Object.keys(L.reduce(st, {type: 'deal', wall: st.wall}).frames).length === 0)
-  const reopened = L.reduce({...L.initialState(), kept: [L.reduce(st, {type: 'keep'}).kept[0]], keptIds: ['k']}, {type: 'openKept', index: 0})
-  check('reopening a kept layout brings its frames back and registers their lattices', reopened.frames[0].length === 1 && !!reopened.custom.phone1 && reopened.wall[0].frames === undefined)
-  const rr = L.rerollLayout(st, measure, 3)
+  const withFrame = () => JSON.parse(JSON.stringify({...main, frames: [edited]}))
+  check('a layout with frames survives save and load, frames and their lattices included', (() => { const back = L.parseLayout(L.serializeLayout(withFrame())); return back.frames.length === 1 && back.frames[0].latticeDef.name === 'Phone' })())
+  check('a frame that holds frames is refused', (() => { const k = withFrame(); k.frames[0].frames = [k.frames[0]]; try { L.parseLayout(JSON.stringify(k)); return false } catch { return true } })())
+  const rr = reroll(L, edited, measure, 3)
   check('reroll in a frame stays on the frame lattice', rr.latticeId === 'phone1' && rr.boxes.every((b) => b.x + b.w <= 26))
 }
 
@@ -684,16 +507,6 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
     if (!L.parseLayout(L.serializeLayout(lay))) ok = false
   }
   check('a Room layout deals the room pieces, fits, and survives save and load', ok)
-  const lay = L.deal({lattice: room, inventory: {head: 1, text: 2, image: 3, video: 1, sketches: 0}, seed: 4, loose: 0, amount: 'some', measure})
-  const css = L.layoutToCss(lay, (l) => L.LATTICES[l.latticeId])
-  check('the CSS grid has one column per unit and a rule per box', /repeat\(58, minmax\(0, 1fr\)\)/.test(css) && (css.match(/grid-column:/g) || []).length === lay.boxes.length)
-  const b0 = lay.boxes[1]
-  check('a box is placed by whole units, one-based', css.includes(`.lay-b2 { grid-column: ${b0.x + 1} / ${b0.x + b0.w + 1}; grid-row: ${b0.y + 1} / ${b0.y + b0.h + 1}; }`))
-  const narrow = L.buildLattice(L.cleanLatticeSpec({id: 'ph', name: 'Phone', unitPx: 10, widthUnits: 26, headerUnits: 10, layers: [{count: 2, colUnits: 12, gapUnits: 2}]}))
-  const fr = L.deal({lattice: narrow, inventory: lay.inventory, seed: 2, loose: 0, amount: 'some', measure})
-  const css2 = L.layoutToCss({...lay, frames: [fr]}, (l) => (l.latticeDef ? L.buildLattice(l.latticeDef) : L.LATTICES[l.latticeId]))
-  check('a frame becomes a max-width media query below the wider width, with its own grid', /@media \(max-width: 579px\)/.test(css2) && /repeat\(26, minmax\(0, 1fr\)\)/.test(css2))
-  check('no transparency in the export', !/rgba|opacity|transparent/.test(css2))
 }
 
 
@@ -709,15 +522,6 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('a Post layout deals text and pictures inside the article width', ok)
 }
 
-/* Blog posts: a layout as a post body */
-{
-  const lay = L.deal({lattice: L.LATTICES.post, inventory: {head: 1, text: 4, image: 5, video: 0, sketches: 0}, seed: 3, loose: 0, amount: 'some', measure})
-  const body = L.layoutToPostBody(lay)
-  const keys = new Set(body.map((b) => b._key))
-  check('a layout becomes one post block per piece (head skipped), with unique keys', body.filter((b) => b._type !== 'boxBreak').length === lay.boxes.filter((b) => ['text', 'image', 'video'].includes(b.kind)).length && keys.size === body.length)
-  check('the post body holds placeholders only', !/image-|cdn\.sanity|blob:|asset/.test(JSON.stringify(body)))
-}
-
 /* Blog posts: a post placed on its layout */
 {
   const lay = L.deal({lattice: L.LATTICES.post, inventory: {head: 1, text: 4, image: 5, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some', measure})
@@ -727,7 +531,7 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('a run of text is one piece, each picture is one, a block is one', pieces.length === 5 && pieces[0].items.length === 3 && pieces[3].items[0]._key === 'd' && pieces[4].kind === 'blocks')
   const split = L.postPieces([blk('a'), {_type: 'boxBreak', _key: 'x'}, blk('b')])
   check('a Next box line splits two runs of text', split.length === 2 && split[1].items[0]._key === 'b')
-  const body = L.layoutToPostBody(lay)
+  const body = postBody(L, lay)
   const {cells, rest, units} = L.postCells(lay, body)
   const boxes = lay.boxes.filter((b) => b.kind !== 'head')
   check('a draft made from a layout fills every box, in reading order, with nothing left over', units === 52 && cells.length === boxes.length && rest.length === 0)
@@ -736,11 +540,11 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('text lands in text boxes and pictures in picture boxes', kindsMatch, JSON.stringify(sorted.map((b) => b.kind)))
   check('placement is a grid area per box', /^grid-column:\d+\/span \d+;grid-row:1\/span \d+$/.test(cells[0].style), cells[0].style)
   const mlay = {...lay, mirror: true, flip: true}
-  const mir = L.postCells(mlay, L.layoutToPostBody(mlay))
+  const mir = L.postCells(mlay, postBody(L, mlay))
   const mboxes = L.placedBoxes(mlay).boxes
   check('a mirrored and flipped layout places boxes as seen, text still in text boxes', mir.cells.length === cells.length && mir.cells.some((c, i) => c.style !== cells[i].style) && mboxes.every((b, i) => (b.kind === 'text') === (mir.cells[i].piece.items[0]._type === 'block')))
   const sk = L.deal({lattice: L.LATTICES.six, inventory: {head: 1, text: 2, image: 3, video: 1, sketches: 1}, seed: 2, loose: 0, amount: 'some', measure})
-  const skc = L.postCells(sk, L.layoutToPostBody(sk))
+  const skc = L.postCells(sk, postBody(L, sk))
   check('sketches and heads take no box in a post', skc.rest.length === 0 && skc.cells.length === sk.boxes.filter((b) => ['text', 'image', 'video'].includes(b.kind)).length)
   const extra = L.postCells(lay, [...body, {_type: 'boxBreak', _key: 'br'}, blk('more')])
   check('extra text is shared into the text boxes, not left below', extra.rest.length === 0 && extra.cells.flatMap((c) => c.piece.items.map((i) => i._key)).includes('more'))
@@ -824,7 +628,7 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('a picture past the last picture box flows below', moreMedia.rest.length === 1 && moreMedia.rest[0].items[0]._key === 'i5' && moreMedia.cells.length === 6)
   const fewer = L.postCells(lay, [blk('only'), img('i1')])
   check('missing pictures leave their boxes empty and nothing breaks', fewer.cells.length === 2 && fewer.rest.length === 0)
-  const made = L.layoutToPostBody(lay)
+  const made = postBody(L, lay)
   check('a draft made from a layout still fills every box', L.postCells(lay, made).cells.length === 6)
 }
 
@@ -969,15 +773,6 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('a box id that looks like an asset is refused', throws({...withIds, boxes: withIds.boxes.map((b, i) => (i === 0 ? {...b, id: 'image-abc123'} : b))}))
   check('too many pins are refused', throws({...withIds, pins: Object.fromEntries(Array.from({length: 201}, (_, i) => ['k' + i, ids[0]]))}))
 
-  const blk = (key, style = 'normal', extra = {}) => ({_type: 'block', _key: key, style, markDefs: [], children: [{_type: 'span', _key: key + 's', text: key, marks: []}], ...extra})
-  const li = (key) => blk(key, 'normal', {listItem: 'bullet', level: 1})
-  const body = [blk('a'), blk('h', 'h2'), blk('b'), {_type: 'image', _key: 'i1'}, li('l1'), li('l2'), li('l3'), blk('c')]
-  check('dragUnit: a paragraph is its own unit', L.dragUnit(body, 'a') === 'a' && L.dragUnit(body, 'c') === 'c')
-  check('dragUnit: a heading and the paragraph after it are one unit, the heading\'s', L.dragUnit(body, 'h') === 'h' && L.dragUnit(body, 'b') === 'h')
-  check('dragUnit: a list is one unit, its first item', L.dragUnit(body, 'l1') === 'l1' && L.dragUnit(body, 'l2') === 'l1' && L.dragUnit(body, 'l3') === 'l1')
-  check('dragUnit: a picture is its own unit', L.dragUnit(body, 'i1') === 'i1')
-  check('dragUnit: an unknown key is returned as it came', L.dragUnit(body, 'nope') === 'nope')
-  check('dragUnit: a paragraph after a list is not part of it', L.dragUnit(body, 'c') === 'c')
 }
 
 /* Posts on a layout: pinned content (the Layout view's content moves) */
@@ -1044,25 +839,7 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('pinTakes of an item with no pin is false', L.pinTakes(lay, body, 'p5') === false)
 }
 
-/* Use on post asks before it replaces a layout that has been arranged */
-{
-  const lay = L.deal({
-    lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
-    measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2},
-  })
-  const spec = (l) => L.serializeLayout(l)
-  check('no layout on the post: no need to ask', L.needsConfirm(undefined, lay) === false && L.needsConfirm('', lay) === false)
-  check('a layout that cannot be read: no need to ask', L.needsConfirm('not json', lay) === false)
-  check('the same boxes: no need to ask', L.needsConfirm(spec(lay), lay) === false)
-  check('the same boxes with ids given: no need to ask', L.needsConfirm(spec(L.ensureIds(lay)), lay) === false)
-  const ided = L.ensureIds(lay)
-  check('a pin: ask', L.needsConfirm(spec(L.pinItem(ided, 'p1', ided.boxes[0].id)), lay) === true)
-  check('a box moved: ask', L.needsConfirm(spec({...lay, boxes: lay.boxes.map((b, i) => (i === 0 ? {...b, x: b.x + 1} : b))}), lay) === true)
-  check('a box added: ask', L.needsConfirm(spec({...lay, boxes: [...lay.boxes, {...lay.boxes[0], y: lay.boxes[0].y + 50}]}), lay) === true)
-  check('a box deleted: ask', L.needsConfirm(spec({...lay, boxes: lay.boxes.slice(1)}), lay) === true)
-}
-
-/* Review fixes: pins survive, a drop keeps the pins that took, edits stay inside the lattice */
+/* Review fixes: pins survive, a later pin can switch an earlier one off, edits stay inside the lattice */
 {
   const template = L.deal({
     lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 2, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some',
@@ -1076,10 +853,8 @@ check('an off box is marked', doc(htmlOf({}, {...rl, boxes: rl.boxes.map((b, i) 
   check('the fixture: p6 pinned to the second of three boxes takes', L.pinTakes(have, body, 'p6') === true)
   const clash = L.pinItem(have, 'p3', 't3')
   check('an earlier paragraph dropped in a later box than a pin switches that pin off', L.pinTakes(clash, body, 'p6') === false)
-  check('pinsKeepTaking refuses that drop', L.pinsKeepTaking(have, clash, body) === false)
   const fine = L.pinItem(have, 'p7', 't3')
-  check('pinsKeepTaking allows a drop that leaves every pin taking', L.pinTakes(fine, body, 'p7') === true && L.pinsKeepTaking(have, fine, body) === true)
-  check('a pin that did not take before is not held against a drop', L.pinsKeepTaking({...three, pins: {p4: 't1'}}, L.pinItem({...three, pins: {p4: 't1'}}, 'p7', 't3'), body) === true)
+  check('a later pin in writing order leaves every pin taking', L.pinTakes(fine, body, 'p7') === true && L.pinTakes(fine, body, 'p6') === true)
 
   const measure = {textRows: () => 14, headRows: () => 4, captionRows: () => 2}
   const pinned = {...L.ensureIds(template), pins: {p1: 'b1'}, frames: []}

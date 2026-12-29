@@ -92,14 +92,6 @@ export function putWords(list: any[], was: any[], next: any[]): any[] {
   return list.flatMap((b) => (b?._type === 'block' && keys.has(b._key) ? groups.get(b._key) ?? [] : [b]))
 }
 
-/* How a list and a quote look where the words are drawn or typed on the page, under `at`: as the site draws them. */
-export const listCss = (at: string): string => `
-${at} [data-para][data-list]{display:list-item;margin-left:40px!important;list-style:disc outside}
-${at} [data-para][data-list=number]{list-style-type:decimal}
-${at} :not([data-list=number])+[data-list=number],${at} [data-list=number]:first-child{counter-set:list-item 1}
-${at} [data-list=""]+[data-list=""],${at} [data-list=number]+[data-list=number]{margin-top:0!important}
-${at} [data-para][data-q]{border-left:3px solid;padding-left:24px;font-style:italic}`
-
 /* WHAT IS PASTED. A page's own HTML is never put into ours: it is read into these paragraphs, which hold only what can be
    typed here, and the words are written from them. `body` comes from DOMParser, which runs and loads nothing. */
 export interface Pasted extends Typed {head: false | 'h2' | 'h3'; quote: boolean; list: false | 'bullet' | 'number'; links: Record<string, string>}

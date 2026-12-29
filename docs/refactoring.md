@@ -194,11 +194,13 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
   wiring removed. About 890 lines (checked).
 - [ ] F2 `lands()` in `world.ts`: tuning knobs no caller passes, and code off whenever `simple` is on. About 130
   lines; `?v=rules` still reaches it (read). **needs Chris:** drop the `?v=rules` comparison address?
-- [ ] F3 `world.ts` `heights2` and `caves` layouts, which no address allows. About 35 lines (checked).
+- [x] F3 `world.ts` `heights2` and `caves` layouts removed. World output and the built page's layouts identical.
 - [ ] F4 `?mode=heights` and `?mode=biomes`, reachable only by typing the address. About 180 lines (read).
   **needs Chris:** still wanted?
 - [ ] F5 The opened-set-with-card path never runs from the page. About 35 lines; tests exercise it (read).
-- [ ] F6 Small unused options: `sticky` in `searchWorld`, `tune.varyWidth`, the `pf-pane` event (checked by search).
+- [x] F6 `sticky` in `searchWorld`, the unheard `pf-pane` event and stale comments removed; world output and built
+  layouts identical. `tune.varyWidth` stays: the finding was wrong, the page's phone layout passes it and it changes
+  the result.
 - [ ] F7 Written twice: the Lands grid sums (`landsGrid`), the video player (`LandsView.astro`, `gridVideo.ts`),
   `putBack()` done by hand, `touches`/`touching` in `world.ts`, "what kind is this tile". About 60 lines (read).
 - [ ] F8 Bug: arrow keys are taken on every portfolio view, so they cannot scroll All or Projects, and Alt+Left is
@@ -218,10 +220,13 @@ shared tool parts, most of `studio/lib`. Schema types were only partly read; the
   grey, site type styles and placeholder words in `layout/render.ts`, the `layout` and `latticeDef` schema types,
   `buildLattice`. Also left, not looked into: the `textChars` option of `measureDom.ts`, which nothing passes now, and
   `forPost` in the save format (saved layouts may hold it).
-- [ ] S2 Site tool: "add one and type in it" written three times; case studies sorted by title twice. About 12 lines.
+- [x] S2 Site tool: adding one and typing in it (`addItem`) and the case studies by title (`caseStudies`) written once,
+  in `site/ctl.ts`.
 - [ ] S3 A picture's size is read from its asset name in about ten places. About 8 lines; reaches site code (read).
-- [ ] S4 `newKey` written twice; `listCss` has one caller (checked).
-- [ ] S5 Bug: typing over a result's number in the Site tool can double the words after it (read). `site/Results.tsx`.
+- [x] S4 `newKey` for blocks and pictures written once (`blocks.ts`); `listCss` folded into its one caller (same CSS).
+- [x] S5 Bug: changing a result's number in place in the Site tool doubled the words after it ("30% Increase+
+  Increase", tested). The number box now holds only the number (`test-site-tool.mjs`). Worth a look: any result on the
+  site that already reads doubled.
 - [ ] S6 Bug: in the Rooms preview, three clicks may swallow a paragraph break (suspected). `TypeWords.tsx`.
 - [ ] S7 Security, not refactoring: the video upload password is built into the public Studio's code, so anyone who
   reads it could upload to the video store (read; the built code was not inspected). **needs Chris.**
@@ -231,13 +236,13 @@ shared tool parts, most of `studio/lib`. Schema types were only partly read; the
 Reviewed 2026-12-29 (read only, styles and test bodies by script and sample). `uc-stop--d1`/`d2`, listed in DEAD.md as
 unused, are live (`portfolio/up-close.astro` builds them): keep their rules.
 
-- [ ] C1 Styles for retired block types and other classes nothing makes (`06-case-study.css`, `08-media.css`,
-  `01-base.css`, `16-plain.css`, `05-portfolio-grid.css`). About 250 lines (checked for the main classes). Verify with
-  before and after screenshots.
-- [ ] C2 Phone styles overridden later in the same block (`05-portfolio-grid.css`, `02-site-chrome.css`). About 45
-  lines (checked values, not on screen).
-- [ ] C3 Unused "optional" video mode in `videoFields.ts`, about 30 lines (checked); rich-text setup written twice in
-  `caseStudy.ts`, about 12 lines (read).
+- [x] C1 Styles for retired block types and other classes nothing makes (`06-case-study.css`, `08-media.css`,
+  `01-base.css`, `16-plain.css`, `05-portfolio-grid.css`). About 250 lines (checked for the main classes). Removed;
+  computed styles of every element on every built page identical at 390, 600 and 1440.
+- [x] C2 Phone styles overridden later in the same block (`05-portfolio-grid.css`, `02-site-chrome.css`). About 45
+  lines (checked values, not on screen). Removed; computed styles identical on every built page at 390, 600 and 1440.
+- [x] C3 Unused "optional" video mode in `videoFields.ts` removed; the summary's and credits' rich text in
+  `caseStudy.ts` written once (`richText`). The compiled schema is identical before and after.
 - [ ] C4 One "bundle a source file for a test" helper: some 60 copies. About 300 lines (read).
 - [ ] C5 39 tests still have their own `check()`; about 250 lines (read). T4 said only a few were left.
 - [ ] C6 The same Rooms browser start-up in about 15 tests. About 150 lines (read).

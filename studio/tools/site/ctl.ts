@@ -39,6 +39,18 @@ export const listOf = (doc: Doc, field: string, first: any[] = []): any[] => (Ar
 export const setList = (ctl: Ctl, field: string, first: any[], next: (list: any[]) => any[] | null) =>
   ctl.change('s', (d) => { const list = next(listOf(d, field, first)); return list ? {[field]: list} : null })
 
+/** Add one at the end of a list and pick it; gives its key, so it can be typed in. */
+export const addItem = (ctl: Ctl, field: string, first: any[], item: Fields): string => {
+  const _key = newKey()
+  setList(ctl, field, first, (now) => [...now, {_key, ...item}])
+  ctl.pick({list: field, key: _key})
+  return _key
+}
+
+/** The case studies, by title. */
+export const caseStudies = (pages: PageRow[]): PageRow[] =>
+  pages.filter((p) => p._type === 'caseStudy' && p.pageType === 'Case Study').sort((a, b) => (a.title ?? '').localeCompare(b.title ?? ''))
+
 export const setItem = (ctl: Ctl, field: string, first: any[], key: string, fields: Fields) =>
   setList(ctl, field, first, (list) => {
     const old = list.find((i) => i._key === key)

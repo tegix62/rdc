@@ -5,15 +5,13 @@
 
   A row never holds more than 4 items (MAX_ITEMS). A picture moved into a full row lands in a new row right below it.
 */
-import {ADD_CHOICES, newBlock} from '../blocks'
+import {ADD_CHOICES, newBlock, newKey} from '../blocks'
 import type {AddId} from '../blocks'
 import {TEXT_ITEM} from '../rowText'
 
 export const MAX_ITEMS = 4
 
 type Sections = any[]
-let counter = 0
-const newKey = (): string => `n${Date.now().toString(36)}${(counter++).toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`
 
 const isRow = (s: any): boolean => s?._type === 'mediaRowSection'
 const indexOf = (sections: Sections, key: string): number => sections.findIndex((s) => s?._key === key)

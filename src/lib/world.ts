@@ -59,16 +59,11 @@
   stay here, reachable by ?mode= for a look back, since lands is built on
   the first and borrows the second's blocks.
 
-  Shelved, kept for reference and not offered on the page: 'heights2'
-  (broad mountains, wide plains - "makes more sense", but the first was
-  "more visually pleasing") and 'caves' (spaghetti tunnels - "isn't making
-  sense yet").
-
   The seed decides everything: the same seed is the same world. Plain code,
   no DOM - checked by scripts/test-world.mjs.
 */
 
-export type WorldMode = 'heights' | 'biomes' | 'lands' | 'heights2' | 'caves';
+export type WorldMode = 'heights' | 'biomes' | 'lands';
 
 export interface WorldPiece {
   w: number;
@@ -162,8 +157,6 @@ export interface WorldResult {
   placed: WorldPlaced[];
   cols: number;
   rows: number;
-  /** Caves (shelved): 1 where a cell is carved out, row by row. */
-  cave?: Uint8Array;
   /** Biomes: each cell's biome, an index into `regions`, or -1; row by row. */
   biome?: Int16Array;
   regions?: string[];
@@ -227,13 +220,6 @@ export function groundAt(seed: number, cols: number, c: number, r: number) {
   return terrain(seed, c * f, r * f);
 }
 
-/* Shelved v2's ground: broad mountains, wide plains (a smooth step). */
-export function heightAt(seed: number, cols: number, c: number, r: number) {
-  const f = 1 / Math.max(6, cols * 0.6);
-  const t = Math.min(1, Math.max(0, (terrain(seed, c * f, r * f) - 0.35) / 0.4));
-  return t * t * (3 - 2 * t);
-}
-
 // ---------------------------------------------------------------- the grid
 class Grid {
   cols: number;
@@ -246,12 +232,11 @@ class Grid {
   get maxRows() {
     return this.used.length / this.cols;
   }
-  fits(c: number, r: number, cw: number, ch: number, ok?: (c: number, r: number) => boolean) {
+  fits(c: number, r: number, cw: number, ch: number) {
     if (c < 0 || c + cw > this.cols || r < 0 || r + ch > this.maxRows) return false;
     for (let y = r; y < r + ch; y++)
       for (let x = c; x < c + cw; x++) {
         if (this.used[y * this.cols + x] !== -1) return false;
-        if (ok && !ok(x, y)) return false;
       }
     return true;
   }
@@ -1192,7 +1177,7 @@ export function scoreWorld(pieces: WorldPiece[], out: WorldResult, firstRows: nu
   inputs always give the same page (the seeds are fixed), so the build can
   do it once and ship the answer (LandsView, the precomputed layouts).
 */
-export function searchWorld(pieces: WorldPiece[], o: WorldOptions, s: {tries: number; firstRows: number; weights?: ScoreWeights; sticky?: number}): {out: WorldResult; seed: number; score: WorldScore} {
+export function searchWorld(pieces: WorldPiece[], o: WorldOptions, s: {tries: number; firstRows: number; weights?: ScoreWeights}): {out: WorldResult; seed: number; score: WorldScore} {
   const tried: {out: WorldResult; seed: number; score: WorldScore}[] = [];
   let baseArea = 0;
   for (let k = 0; k < Math.max(1, s.tries); k++) {
@@ -1202,14 +1187,9 @@ export function searchWorld(pieces: WorldPiece[], o: WorldOptions, s: {tries: nu
     if (k === 0) baseArea = out.placed.reduce((n, q) => n + q.cw * q.ch, 0) / Math.max(1, out.placed.length);
     tried.push({out, seed, score: scoreWorld(pieces, out, s.firstRows, s.weights, baseArea)});
   }
-  /*
-    STICKY: the earliest try that scores within a whisker of the best, not
-    the best itself - so a new piece, which nudges every score a little,
-    does not flip the page to a different layout over a hair's difference.
-  */
+  // The earliest of the best-scoring tries.
   const top = Math.min(...tried.map((t) => t.score.total));
-  const tol = s.sticky ?? 0;
-  return tried.find((t) => t.score.total <= top + tol * (Math.abs(top) + 0.05))!;
+  return tried.find((t) => t.score.total <= top)!;
 }
 
 // ---------------------------------------------------------------- the modes
@@ -1250,27 +1230,12 @@ function dealt(pieces: WorldPiece[], sets: string[], seed: number) {
   return out;
 }
 
-/* Heights (and the shelved heights2 and caves): pieces flow in reading order. */
+/* Heights: pieces flow in reading order. */
 function flow(pieces: WorldPiece[], o: WorldOptions, maxSpan: number, sets: string[], focus: number | null, family: number[]): WorldResult {
   const area = pieces.reduce((n, p) => n + boxAt(p, 2).cw * boxAt(p, 2).ch, 0);
   const grid = new Grid(o.cols, Math.max(60, Math.ceil((area * 8) / o.cols) + 60));
   const placed: WorldPlaced[] = [];
   const labels: WorldLabel[] = [];
-  const freq = 1 / Math.max(5, o.cols / 3);
-
-  let cave: Uint8Array | undefined;
-  if (o.mode === 'caves') {
-    cave = new Uint8Array(grid.used.length);
-    for (let r = 0; r < grid.maxRows; r++)
-      for (let c = 0; c < o.cols; c++) {
-        const x = c * freq * 1.6 * 0.7;
-        const y = r * freq * 1.6 * 0.7;
-        const tunnel = Math.abs(noise2(o.seed + 11, x, y)) < 0.11 && Math.abs(noise2(o.seed + 23, x, y)) < 0.42;
-        if (r > 1 && tunnel) cave[r * o.cols + c] = 1;
-      }
-  }
-  const solid = cave ? (c: number, r: number) => !cave![r * o.cols + c] : undefined;
-
   // The opened piece's set first, as a block, at about the row it was on.
   if (focus !== null) {
     const list = laidOrder(pieces, family, focus);
@@ -1279,7 +1244,7 @@ function flow(pieces: WorldPiece[], o: WorldOptions, maxSpan: number, sets: stri
     const at = Math.max(0, o.focusRow ?? 0);
     const left = Math.max(0, Math.floor((o.cols - b.width) / 2));
     for (let r = at; r < grid.maxRows; r++) {
-      if (b.placed.every((q) => grid.fits(left + q.c, r + q.r, q.cw, q.ch, solid))) {
+      if (b.placed.every((q) => grid.fits(left + q.c, r + q.r, q.cw, q.ch))) {
         for (const q of b.placed) {
           grid.take(left + q.c, r + q.r, q.cw, q.ch);
           placed.push({...q, c: left + q.c, r: r + q.r});
@@ -1299,21 +1264,12 @@ function flow(pieces: WorldPiece[], o: WorldOptions, maxSpan: number, sets: stri
     for (let at = cursor; at < grid.used.length; at++) {
       const c = at % o.cols;
       const r = Math.floor(at / o.cols);
-      if (grid.used[at] !== -1 || (cave && cave[at])) continue;
-      let want: number;
-      let least = 1;
-      if (o.mode === 'heights2') {
-        want = 1 + Math.round(heightAt(o.seed, o.cols, c, r) * (maxSpan - 1));
-        least = Math.max(1, want - 1);
-      } else if (o.mode === 'heights') {
-        want = wantAt(p, o.seed, o.cols, maxSpan, c, r);
-      } else {
-        want = Math.max(1, Math.round(2 + (terrain(o.seed, c * freq, r * freq) - 0.5) * 2));
-      }
+      if (grid.used[at] !== -1) continue;
+      const want = wantAt(p, o.seed, o.cols, maxSpan, c, r);
       let done = false;
-      for (let cw = Math.min(want, o.cols - c); cw >= least && !done; cw--) {
+      for (let cw = Math.min(want, o.cols - c); cw >= 1 && !done; cw--) {
         const {ch} = boxAt(p, cw);
-        if (grid.fits(c, r, cw, ch, solid)) {
+        if (grid.fits(c, r, cw, ch)) {
           grid.take(c, r, cw, ch);
           placed.push({i, c, r, cw, ch});
           done = true;
@@ -1321,9 +1277,9 @@ function flow(pieces: WorldPiece[], o: WorldOptions, maxSpan: number, sets: stri
       }
       if (done) break;
     }
-    while (cursor < grid.used.length && (grid.used[cursor] !== -1 || (cave && cave[cursor]))) cursor++;
+    while (cursor < grid.used.length && grid.used[cursor] !== -1) cursor++;
   }
-  return {placed, cols: o.cols, rows: grid.rows, cave, labels, family};
+  return {placed, cols: o.cols, rows: grid.rows, labels, family};
 }
 
 /* Biomes: each set a compact block, the blocks packed one cell apart. */

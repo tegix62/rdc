@@ -1,15 +1,14 @@
 /*
   THE VIEWS, IN PLACE. Chris: "I don't think the views need to be separate
-  pages". All (Lands) and Type/Lettering are panes of this page beside the
+  pages". All (Lands) and Projects are panes of this page beside the
   grid (Brand Identity, Merch); the toolbar shows one and hides the
   others - display:none, so a hidden view's pictures wait unloaded - and
   the address names the one shown (?view=all, ?view=type; none for the
   grid, which writes its own). In place (replaceState): Back leaves the
   portfolio, as it always has.
 
-  Each view re-measures itself when shown: the grid's and Lands' resize
-  observers hear their width arrive, and Type/Lettering's row arrows
-  listen for 'pf-pane'.
+  The grid and Lands re-measure when shown: their resize observers hear
+  their width arrive.
 */
 const root = document.documentElement;
 const paneOf = () => root.dataset.pfPane ?? 'grid';
@@ -37,7 +36,6 @@ function showPane(pane: string) {
   if (was === 'all') ['seed', 'open', 'mode', 'v'].forEach((k) => url.searchParams.delete(k));
   if (was === 'grid') ['open', 'project'].forEach((k) => url.searchParams.delete(k));
   if (url.href !== location.href) history.replaceState(history.state, '', url);
-  dispatchEvent(new Event('pf-pane'));
 }
 
 document.querySelectorAll<HTMLElement>('.pf-btn[data-pane]').forEach((b) => b.addEventListener('click', () => showPane(b.dataset.pane!)));

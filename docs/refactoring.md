@@ -294,9 +294,10 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
   branch's code, so not fixed blind): `test-loupe` (its piece `magnesium-mildness` is gone, 404), `test-merch-view`
   (3 layout checks), `test-page-deck` (gone with swiping, below), `test-trials` (live site shows an experiment),
   `test-world-page` (2 first-screen checks on the homepage). Each needs a look: stale test or real fault.
-  29 Dec, run 2, two causes seen: `test-gather-reopen` cannot click open `hug-a-mug` or `adelante-barbell-club`
-  (same 8 failures on a build from before the runs, so not from them; fault or stale test not looked into). It runs on
-  GitHub when those files change, so `test-gather.mjs` and `test-gather-reopen.mjs` keep their own `check()`.
+  29 Dec: `test-gather-reopen` "could not be opened" was the test, not the site (both open by hand, Chris). It closed a
+  piece by clicking the picture's middle, where an open video piece has its play button. It now clicks near the corner and
+  fails if the piece stays open; passes on two local builds, one that failed before. It runs on GitHub when those files
+  change, so `test-gather.mjs` and `test-gather-reopen.mjs` keep their own `check()`.
   The page-deck part is resolved by removal (29 Dec, Chris: "Swiping was an old idea. I don't need any more of it"):
   swiping and the arrow keys between pages, `PageDeck.astro`, its test and workflow.
 - [ ] T9 18 browser tests are in no workflow (read): `test-pages-typing` and 17 `test-rooms-*`. They pass; `npm test`

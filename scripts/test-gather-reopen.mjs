@@ -58,9 +58,13 @@ const open = async (page, id) => {
   await tile.locator('.pf-item__img').click({timeout: 8000})
   await page.waitForTimeout(2500)
 }
+// Close as a visitor does: a click on the open picture. An open video piece has its play button on the middle of
+// the picture (the click there plays it), so the click is near the picture's corner, off the button. Which piece
+// comes first in a project changes from build to build, so a video only sometimes lands here.
 const close = async (page) => {
-  await page.locator('#pf-grid .pf-item.is-expanded .pf-item__img').click({timeout: 8000})
+  await page.locator('#pf-grid .pf-item.is-expanded .pf-item__img').click({timeout: 8000, position: {x: 12, y: 12}})
   await page.waitForTimeout(1500)
+  if (await page.locator('#pf-grid .pf-item.is-expanded').count()) throw new Error('an opened piece did not close')
 }
 const signature = (page) =>
   page.evaluate(() => {

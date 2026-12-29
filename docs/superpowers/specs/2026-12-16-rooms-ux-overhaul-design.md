@@ -226,7 +226,7 @@ Phone: full sheet, 3 columns, select a sketch then Earlier / Later / Remove.
 
 Scale (Chris has up to 200 sketches, usually bulk upload and number, sometimes reorders to a
 pattern, clients browse and pick a favorite; sections and groups never used):
-- Measured with `scripts/stress-rooms-sets.mjs`: compose time is a few ms; 36 and 100
+- Measured with `scripts/stress-rooms-sets.mjs` (since removed; in git history): compose time is a few ms; 36 and 100
   sketches both fit ONE desktop page (about 46px tiles at 1440px wide, an estimate), 200 fit
   two. That is the failure Chris saw in his stress test. Phone already chunks into runs of 15
   with range labels (`chunk15`) in 4 columns with lazy images: usable but a long scroll.

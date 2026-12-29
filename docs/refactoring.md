@@ -288,11 +288,9 @@ unused, are live (`portfolio/up-close.astro` builds them): keep their rules.
 - [ ] C7 Seven hand-run live-test workflows that are copies; make one with a choice. About 240 lines (read).
   **needs Chris:** workflows.
   **Chris, 29 Dec: make one.**
-- [ ] C8 The one-time privacy policy loader, its test and workflow, about 620 lines. **needs Chris:** will you load
-  that file into the site again?
-  **Chris, 29 Dec: remove.** The live page is newer than the file (1 Dec against 18 Aug).
-- [ ] C9 `stress-rooms-sets.mjs`, `tune-home.mjs`: run by hand only, about 90 lines. **needs Chris:** still used?
-  **Chris, 29 Dec: remove both.**
+- [x] C8 The one-time privacy policy loader, its converter, test, file and workflow removed (Chris, 29 Dec). The live
+  page was newer than the file (1 Dec against 18 Aug).
+- [x] C9 `stress-rooms-sets.mjs` and `tune-home.mjs` removed (Chris, 29 Dec), with the data the second one was fed.
 
 ## Not reviewed
 

@@ -44,6 +44,7 @@ tests, and most of the rest is the three fixes (`uploadJob.ts`, `keptChanges.ts`
 `Composer.tsx` was split into.
 After overnight run 1 (29 Dec): **102,843**. After run 2: **101,237**.
 After the visible half of R12: **105,286** (105,106 before it). Up by the new tests; the studio code itself is about even.
+After the 29 Dec session with Chris (C7 to C9, F2 to F12, R7 to R10, P8, P9, S3): **100,532** (101,503 before it).
 
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
 
@@ -73,14 +74,15 @@ GitHub's checks on that commit pass. If anything fails, leave it on the branch a
 
 **Summary.** End by writing, under this line, at most ten lines: date, what changed, what to look at, what needs Chris.
 
-- 29 Dec, two runs. All unread areas read; findings are S, F and C. All merged; 162 tests passed.
-- Code: 105,286 lines to 101,237. Unused view, tools and styles out; test code shared.
-- Chris's call: swiping between pages (and arrow-key page flips) is removed; shows at the next publish.
-- Fixed: a result's number doubling words (Site tool); three clicks eating a paragraph break (Rooms preview).
-- Two failing tests were faults in the tests, not the site. One Safari-engine stall (T11) is still open.
-- 29 Dec, later: S7 done (sign-in; the password is out). Pages has one Media choice for picture or video (a feature).
-- Next: ask Chris the "needs Chris" items a few at a time, then work the rest.
-- Needs Chris: F2, F4, F7 (rest), F8 to F12, C7 to C9. The other open items are still to do.
+- 29 Dec, two runs: all unread areas read, all merged. Code 105,286 to 101,237; test code shared; swiping between pages
+  removed (Chris); two Rooms and Site tool bugs fixed. Then S7 (the password is out) and Pages' one Media choice.
+- 29 Dec, with Chris: his answers recorded. Hidden portfolio layouts, the privacy tool and extra workflows out.
+- Fixed: portfolio arrow keys, Enter, Shuffle and size buttons; pasted prices and weeks; long file lists and top notes;
+  two devices on one draft; a Yes/No email on every change; Pages headings.
+- Code 101,503 to 100,532 lines.
+- Left: M6 and M7 (one tap rule and one drag across the two Pages canvases; riskiest, want a phone to hand), P16 and
+  the rest of R12 (visible changes), T11 (one Safari-engine stall), posts taking a dropped file (a feature).
+- Needs Chris: are the Merch layout rules still what he wants (T8)? Is About meant to show no collage (T8)?
 
 ## Pages
 

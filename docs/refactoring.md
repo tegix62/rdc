@@ -136,7 +136,9 @@ Later:
     the pointer and work by finger); the page thumbnails' and boxes' drags in the preview; choosing the look (Browse
     missing in "Words and look"); the block list in "Words and look" against the composer's; hand arranging on a phone
     against on a computer.
-- [ ] R13 `Composer.tsx` does everything; split after R1 to R3 (read). Large.
+- [x] R13 `Composer.tsx` does everything; split after R1 to R3 (read). Now `Composer.tsx` holds what is on the screen,
+  and `rooms/composer/` the update read and written (`useUpdate`), the form (`FormPane`, `blockEditor`, `Setups`), the
+  preview (`PreviewPane`, `pageEdits`) and sending (`send`). Code moved; behaviour unchanged.
 - [x] R14 Unused code removed: twelve wordings in `ui/copy.ts`, the sketch path in `upload.ts` (sketches go through
   the upload panel), the `disclaimer=""` two drop zones passed for nothing, `deck/boxes.ts` and its test.
 - [x] R17 Video, quote, files and "next" are sized twice in `compose.ts` (read). Now once, for dealt and hand pages.

@@ -32,8 +32,6 @@ const AREAS = {
   layout: /^test-(layout-|goldens|post-|mosaic|gather-block|gather-rows|reading-layout)/,
 }
 const KINDS = ['quick', 'browser', 'build', 'live']
-/** Built first, for the tests that open it. */
-const BEFORE = {'test-rooms-demo.mjs': 'build-rooms-demo.mjs'}
 
 function kindOf(source) {
   const browser = /(from |require\(|import\(|\)\()['"]playwright['"]/.test(source)
@@ -52,7 +50,8 @@ const tests = readdirSync(path.join(root, 'scripts'))
   .sort()
   .map((file) => {
     const source = readFileSync(path.join(root, 'scripts', file), 'utf8')
-    return {file, kind: kindOf(source), timed: source.includes('performance.now(')}
+    // The Rooms demo page, opened through scripts/lib/rooms-demo.mjs or by name, is built first.
+    return {file, kind: kindOf(source), timed: source.includes('performance.now('), demo: /rooms-demo(\.html|\.mjs['"])/.test(source)}
   })
   .filter((t) => !names.length || names.some((n) => (AREAS[n] ? AREAS[n].test(t.file) : t.file.includes(n))))
   .filter((t) => (kinds.length ? kinds.includes(t.kind) : t.kind !== 'live' || names.includes(t.file)))
@@ -127,12 +126,13 @@ if (rest.some((t) => t.kind !== 'build')) {
     rest = rest.filter((t) => t.kind === 'build')
   } else rest = rest.filter((t) => t.file !== GUARD_TEST)
 }
+let demo
 for (const t of rest) {
-  const before = BEFORE[t.file]
-  if (before) {
-    const b = await run(before)
-    if (!b.ok) {
-      report({...b, file: t.file})
+  if (t.demo) {
+    // Once a run: every test that opens it reads the same build.
+    demo ??= await run('build-rooms-demo.mjs')
+    if (!demo.ok) {
+      report({...demo, file: t.file})
       continue
     }
   }

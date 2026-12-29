@@ -72,7 +72,7 @@ GitHub's checks on that commit pass. If anything fails, leave it on the branch a
 
 ## Pages
 
-Reviewed 2026-12-28, not every file. All seven were handed to a fix run the same day; check `git log` and tick them.
+Reviewed 2026-12-28, not every file. All seven were handed to a fix run the same day and are done.
 
 - [x] P1 Text beside a picture: the form now takes the big heading and quote (5448673).
 - [x] P2 Lists and headings beside a picture measured on a computer too (7042bb2).

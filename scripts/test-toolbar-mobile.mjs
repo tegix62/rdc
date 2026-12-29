@@ -234,14 +234,13 @@ if (!bar) {
 }
 
 /*
-  THE NAV, which is the other half of why swiping did not land.
+  THE NAV.
 
   Chris: "part of the reason for mobile's lack of efficacy is it has a
   hamburger menu. And if you could see the spread of Portfolio, About,
   Video... and some animation showing which page you're on."
 
-  A swipe moves you along a sequence; the sequence was behind a button, so
-  the gesture had nothing to confirm it. These check that the sequence is
+  These check that the pages are
   visible without a tap, that exactly one page is marked as current, and
   that the marker carries the view-transition-name that makes it slide
   between pages rather than blink.

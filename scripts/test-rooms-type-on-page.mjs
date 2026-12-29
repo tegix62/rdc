@@ -87,6 +87,16 @@ async function start(phone) {
   await redo.click(); await wait()
   check('and Redo brings it back', (await stored()).words.endsWith('Then call me. Plain.'))
 
+  // three clicks, inside the preview's frame
+  await clickOn(words.locator('p').last())
+  const p0 = typing.locator('[data-para]').first()
+  await p0.click({clickCount: 3})
+  const took = await p0.evaluate((p) => { const s = p.ownerDocument.getSelection(); return {text: s.toString(), inside: p.contains(s.anchorNode) && p.contains(s.focusNode), end: [s.focusNode === p, s.focusNode.nodeName, s.focusOffset]} })
+  await page.keyboard.type('New first.')
+  await leave()
+  check('three clicks take one paragraph, and typing keeps the break after it', took.inside && (await stored()).words === 'New first.\n\nLook at the second one. Then call me. Plain.', JSON.stringify([took, (await stored()).words]))
+  await undo.click(); await wait()
+
   // a long paste: it goes in as plain words, the pages are dealt again when the typing stops
   const nPages = await rail.locator('section.fr').count()
   await clickOn(words.locator('p').last())

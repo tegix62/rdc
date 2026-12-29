@@ -210,8 +210,12 @@ Reviewed 2026-12-29 (read only). The browser tests of this page are all "live" (
 - [x] F6 `sticky` in `searchWorld`, the unheard `pf-pane` event and stale comments removed; world output and built
   layouts identical. `tune.varyWidth` stays: the finding was wrong, the page's phone layout passes it and it changes
   the result.
-- [ ] F7 Written twice: the Lands grid sums (`landsGrid`), the video player (`LandsView.astro`, `gridVideo.ts`),
-  `putBack()` done by hand, `touches`/`touching` in `world.ts`, "what kind is this tile". About 60 lines (read).
+- [ ] F7 **needs Chris** (only the `portfolio.astro` part is left: `putBack()` done by hand and a second "what kind is
+  this tile"; done in 5bd3aa91 and taken back, because touching that file runs the gather check that already fails, T8). Written twice: the Lands grid sums (`landsGrid`), the video player (`videoPlayer` in `gridVideo.ts`),
+  `putBack()` done by hand, `touches`/`touching` in `world.ts`, "what kind is this tile" (`tileKind` in
+  `portfolio/constants.ts`). Computed styles and boxes on /portfolio and / identical at 390 and 1440, world output
+  identical (29 Dec). Left: the play button and its place-keeping in the two players (they differ), and the gathered
+  set's own reorder, which also places a card.
 - [ ] F8 **needs Chris** (visitors would see the fix): Bug: arrow keys are taken on every portfolio view, so they cannot scroll All or Projects, and Alt+Left is
   swallowed (checked). `portfolio/keys.ts`.
 - [ ] F9 **needs Chris** (visitors would see the fix): Bug: Enter on a picked piece can open a collaborator's site, not the project (checked). `keys.ts`.
@@ -236,7 +240,7 @@ shared tool parts, most of `studio/lib`. Schema types were only partly read; the
 - [x] S5 Bug: changing a result's number in place in the Site tool doubled the words after it ("30% Increase+
   Increase", tested). The number box now holds only the number (`test-site-tool.mjs`). Worth a look: any result on the
   site that already reads doubled.
-- [ ] S6 Bug: in the Rooms preview, three clicks may swallow a paragraph break (suspected). `TypeWords.tsx`.
+- [x] S6 Fixed (29 Dec): in the Rooms preview, three clicks swallowed the paragraph break. `TypeWords.tsx` now selects in the typed words' own document.
 - [ ] S7 Security, not refactoring: the video upload password is built into the public Studio's code, so anyone who
   reads it could upload to the video store (read; the built code was not inspected). **needs Chris.**
 
@@ -288,13 +292,14 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
   build tests pass.
 - [ ] T8 Five of the 21 live tests fail against the deployed preview site (28 Dec, tested; that site is not this
   branch's code, so not fixed blind): `test-loupe` (its piece `magnesium-mildness` is gone, 404), `test-merch-view`
-  (3 layout checks), `test-page-deck` (/portfolio prefetches nothing), `test-trials` (live site shows an experiment),
+  (3 layout checks), `test-page-deck` (gone with swiping, below), `test-trials` (live site shows an experiment),
   `test-world-page` (2 first-screen checks on the homepage). Each needs a look: stale test or real fault.
-  29 Dec, run 2, two causes seen: `test-gather-reopen` cannot click open `hug-a-mug` or `adelante-barbell-club`
-  (same 8 failures on a build from before the runs, so not from them; fault or stale test not looked into). And
-  `/portfolio` prefetches nothing because `PageDeck` does not count it as the menu's `/portfolio?view=all`, so
-  swiping between pages is off there (read). **needs Chris:** should it swipe? Both checks run on GitHub when those
-  files change, so `test-gather.mjs`, `test-gather-reopen.mjs` and `test-page-deck.mjs` keep their own `check()`.
+  29 Dec: `test-gather-reopen` "could not be opened" was the test, not the site (both open by hand, Chris). It closed a
+  piece by clicking the picture's middle, where an open video piece has its play button. It now clicks near the corner and
+  fails if the piece stays open; passes on two local builds, one that failed before. It runs on GitHub when those files
+  change, so `test-gather.mjs` and `test-gather-reopen.mjs` keep their own `check()`.
+  The page-deck part is resolved by removal (29 Dec, Chris: "Swiping was an old idea. I don't need any more of it"):
+  swiping and the arrow keys between pages, `PageDeck.astro`, its test and workflow.
 - [ ] T9 18 browser tests are in no workflow (read): `test-pages-typing` and 17 `test-rooms-*`. They pass; `npm test`
   runs them. Adding them to `test-rooms-deck.yml` makes every run longer.
 - [ ] T3 Browser tests run one after another and pause for fixed times (read; time saved unmeasured). Split

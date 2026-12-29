@@ -618,8 +618,9 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
 </div>
 
 <script>
-  import {generateWorld, keepLayout, landsInput, layoutKeys, searchWorld, setsOf, type WorldMode, type WorldPiece, type WorldResult} from '../../lib/world';
+  import {generateWorld, keepLayout, landsGrid, landsInput, LANDS_STEPS as STEPS, layoutKeys, searchWorld, setsOf, type WorldMode, type WorldPiece, type WorldResult} from '../../lib/world';
   import {seedOf} from '../../lib/cluster';
+  import {videoPlayer} from '../../lib/gridVideo';
 
   type P = WorldPiece & {id: string; slug: string | null; title: string; cat: string; photo: boolean; type?: string; hue?: number; sat?: number};
   const data: {pieces: P[]; names: Record<string, string>; filters: {value: string; name: string}[]; grow: boolean; home: boolean; pre?: Record<number, {placed: number[][]; rows: number; seed?: number}>; } = JSON.parse(
@@ -738,7 +739,6 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
   */
   // A wide screen now 14 columns, not 20 - Chris: "too disparaging of a size
   // between tiles"; the smallest are larger and nothing takes over.
-  const STEPS = {desktop: [20, 17, 14, 12, 10], phone: [10, 9, 8, 7, 6]};
   let zoom = 2;
 
   const phoneNow = () => innerWidth < 768;
@@ -758,15 +758,8 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
       ? document.documentElement.clientWidth - EDGE * 2
       : // Full-bleed on a wide screen too, as the portfolio grid is (Chris: "on desktop, can we make the view full-bleed?").
         world.parentElement!.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
-    const steps = phone ? STEPS.phone : STEPS.desktop;
-    let cols = steps[zoom];
-    /*
-      A phone's widest piece: half the columns, rounded down from the default
-      up (finer grids) and up from it down (coarser ones), so - never allows
-      a wider piece than the step before it: 9 columns rounded 4.5 up to 5,
-      and - made the tiles larger on average than the 8 it came from.
-    */
-    let maxSpan = phone ? (cols > STEPS.phone[2] ? Math.floor(cols / 2) : Math.ceil(cols / 2)) : Math.round(cols * 0.3);
+    // The columns and the widest piece: lib/world.ts, landsGrid - the build uses the same.
+    let {cols, maxSpan} = landsGrid(phone, zoom);
     if (mode === 'biomes') [cols, maxSpan] = phone ? [15, 6] : [40, 12];
     if (mode === 'heights' && phone) [cols, maxSpan] = [6, 3];
     const cell = width / cols;
@@ -1053,7 +1046,7 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
     const less = document.querySelector<HTMLButtonElement>('[data-zoom="-1"]');
     const more = document.querySelector<HTMLButtonElement>('[data-zoom="1"]');
     if (less) less.disabled = zoom === 0;
-    if (more) more.disabled = zoom === steps.length - 1;
+    if (more) more.disabled = zoom === (phone ? STEPS.phone : STEPS.desktop).length - 1;
     writeLink();
   };
 
@@ -1222,25 +1215,7 @@ const data = {pieces, names, filters: FILTERS.map(({value, name}) => ({value, na
   const play = (t: HTMLElement, i: number) => {
     t.querySelector('.wd-go-play')?.remove();
     if (t.querySelector('.wd-player')) return;
-    const player = document.createElement('div');
-    player.className = 'wd-player';
-    if (t.dataset.videoKind === 'file') {
-      // A self-hosted (R2) file: the browser's own player, with sound.
-      const video = document.createElement('video');
-      video.src = t.dataset.video!;
-      video.controls = true;
-      video.autoplay = true;
-      video.playsInline = true;
-      video.setAttribute('aria-label', data.pieces[i].title);
-      player.append(video);
-    } else {
-      const frame = document.createElement('iframe');
-      frame.src = `${t.dataset.video}${t.dataset.video!.includes('?') ? '&' : '?'}autoplay=1&rel=0&playsinline=1`;
-      frame.title = data.pieces[i].title;
-      frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-      frame.allowFullscreen = true;
-      player.append(frame);
-    }
+    const player = videoPlayer('wd-player', t, data.pieces[i].title);
     t.querySelector('.wd-pic')!.after(player);
     t.classList.add('has-player');
   };

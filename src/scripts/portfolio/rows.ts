@@ -7,7 +7,7 @@
   state.justify  the tiles laid as justified rows beside an opened piece
   state.minCols  rows never go in a stretch narrower than this many columns
 */
-import {MERCH_FILTER} from './constants';
+import {tileKind} from './constants';
 import {hardFailures, measure, total} from './score';
 import {styleFor} from './styles/index';
 import {phoneStyle} from './styles/phone';
@@ -84,8 +84,6 @@ export function createRows(iso: any, getView: () => string | null) {
     runs merch, then wordmarks, then the rest, so the rows follow it.
   */
   const KIND_HEIGHT = [1.4, 0.75, 1];
-  const rowKind = (el: HTMLElement) =>
-    el.matches(MERCH_FILTER) ? 0 : el.classList.contains('pf-item--mark') || el.dataset.wide !== undefined ? 1 : 2;
   /*
     The narrowest stretch a row may go in, in underlying columns - two
     tiles, set per gather (see gather()). A one-tile strip beside a shirt
@@ -156,7 +154,7 @@ export function createRows(iso: any, getView: () => string | null) {
     type Run = {kind: number; items: {el: HTMLElement; a: number}[]};
     let runs: Run[] = [];
     for (const el of els) {
-      const kind = rowKind(el);
+      const kind = tileKind(el);
       const a = aspectOf(el);
       const last = runs[runs.length - 1];
       if (last && last.kind === kind) last.items.push({el, a});
@@ -338,7 +336,7 @@ export function createRows(iso: any, getView: () => string | null) {
     type Run = {kind: number; items: {el: HTMLElement; a: number}[]};
     const runs: Run[] = [];
     for (const el of els) {
-      const kind = rowKind(el);
+      const kind = tileKind(el);
       const last = runs[runs.length - 1];
       if (last && last.kind === kind) last.items.push({el, a: aspectOf(el)});
       else runs.push({kind, items: [{el, a: aspectOf(el)}]});
@@ -516,7 +514,7 @@ export function createRows(iso: any, getView: () => string | null) {
   */
   const pieceOf = (el: HTMLElement): Piece => {
     const img = el.querySelector('.pf-item__img');
-    const kind = (['merch', 'mark', 'other'] as const)[rowKind(el)];
+    const kind = (['merch', 'mark', 'other'] as const)[tileKind(el)];
     return {
       id: el.dataset.piece ?? '',
       aspect: Number(img?.getAttribute('width')) / Number(img?.getAttribute('height')),
@@ -639,7 +637,7 @@ export function createRows(iso: any, getView: () => string | null) {
       const shared = !getView();
       const scaleOf = (p: {rows: {h: number; items: {el: HTMLElement}[]}[]}) =>
         Math.min(
-          ...p.rows.map((r) => r.h / (colW * Math.max(...r.items.map((it) => KIND_HEIGHT[rowKind(it.el)])))),
+          ...p.rows.map((r) => r.h / (colW * Math.max(...r.items.map((it) => KIND_HEIGHT[tileKind(it.el)])))),
         );
       // The set starts level with the piece; it may run to the window's foot.
       const windowFoot = opened.y + window.innerHeight - 160;

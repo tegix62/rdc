@@ -7,8 +7,8 @@
   The browser reports, on the page it is revealing, whether a view
   transition is animating it in (the `pagereveal` event's viewTransition).
   This follows a nav link on a desktop and on a phone and records that.
-  Desktop must have none. The phone keeps the swipe deck's slide, which
-  Chris did not ask to lose.
+  Desktop must have none. The phone keeps its cross-fade and sliding menu
+  underline.
 
   Usage: node scripts/test-page-transition.mjs [base-url]
 */
@@ -45,7 +45,7 @@ for (const [label, options] of [
   await page.waitForTimeout(800)
   const vt = await page.evaluate(() => sessionStorage.getItem('__vt'))
   if (label === 'desktop') check('desktop: a link click changes page with no transition', vt === 'no', `view transition: ${vt}`)
-  else console.log(`info  phone: view transition on a link tap: ${vt} (the swipe deck's slide, kept)`)
+  else console.log(`info  phone: view transition on a link tap: ${vt} (the cross-fade, kept)`)
   await context.close()
 }
 await browser.close()

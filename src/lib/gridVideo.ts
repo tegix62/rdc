@@ -25,14 +25,13 @@ const over = (el: HTMLElement, img: HTMLElement, size: boolean) => {
   ro.observe(img);
 };
 
-const play = (item: HTMLElement, img: HTMLElement) => {
-  item.querySelector('.wd-go-play')?.remove();
-  if (item.querySelector('.pf-player')) return;
+/** The player for a tile's video (data-video, data-video-kind), for the grids and the All view: a self-hosted (R2) file in
+    the browser's own player, with sound; otherwise YouTube's or Vimeo's. */
+export const videoPlayer = (className: string, tile: HTMLElement, title: string) => {
   const player = document.createElement('div');
-  player.className = 'pf-player';
-  const title = img.getAttribute('alt') || 'Video';
-  const src = item.dataset.video!;
-  if (item.dataset.videoKind === 'file') {
+  player.className = className;
+  const src = tile.dataset.video!;
+  if (tile.dataset.videoKind === 'file') {
     const video = document.createElement('video');
     video.src = src;
     video.controls = true;
@@ -48,6 +47,13 @@ const play = (item: HTMLElement, img: HTMLElement) => {
     frame.allowFullscreen = true;
     player.append(frame);
   }
+  return player;
+};
+
+const play = (item: HTMLElement, img: HTMLElement) => {
+  item.querySelector('.wd-go-play')?.remove();
+  if (item.querySelector('.pf-player')) return;
+  const player = videoPlayer('pf-player', item, img.getAttribute('alt') || 'Video');
   item.append(player);
   over(player, img, true);
 };

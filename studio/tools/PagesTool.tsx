@@ -228,7 +228,6 @@ function PagesTool() {
     },
     onSetItem: (rowKey, itemKey, field, value) => apply(setItemField(now.current, rowKey, itemKey, field, value)),
     onPoster: (rowKey, itemKey, assetId) => later((all) => setImage(all, rowKey, itemKey, assetId, 'videoPoster')),
-    onEditItem: (rowKey, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc?._type, path: `sections[_key=="${rowKey}"].items[_key=="${itemKey}"]`}),
     onMoveRow: (rowKey, to) => apply(moveRow(now.current, rowKey, to)),
     onMoveItem: (from, itemKey, toRow, index) => apply(moveItem(now.current, from, itemKey, toRow, index)),
     onMoveItemToNewRow: (from, itemKey, at) => apply(moveItemToNewRow(now.current, from, itemKey, at)),

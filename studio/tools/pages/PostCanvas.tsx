@@ -385,7 +385,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     setPickKeys(list.flatMap((i) => { const c = model?.cells.find((k) => k.index === i); return c ? [keysOf(c)] : [] }))
   }
   const selected: number | null = picked.length === 1 ? picked[0] : null
-  const [asked, setAsked] = useState<{key: string; item?: string; poster?: boolean} | null>(null) // the box the pictures are shown for
+  const [asked, setAsked] = useState<{key: string; item?: string; poster?: boolean; video?: boolean} | null>(null) // the box the pictures are shown for
   const closePictures = useCallback(() => setAsked(null), [])
   const [chooser, setChooser] = useState<{x: number; y: number; before?: string; after?: string} | null>(null) // `before`: a plus between two pieces, in front of this block; `after`: the plus of the words, behind this paragraph
   const [lift, setLift] = useState<{index: number; dx: number; dy: number; at: string; scale: number; line: number | null} | null>(null) // Phone: the piece under the finger, and where it would land
@@ -843,7 +843,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     <PickButtons
       onCaption={forCaption && !captionWords(forCaption.caption) && (forCaption.image?.asset || forCaption._type === 'mediaVideo') ? () => typeRow(null, rowOfPick!._key, forCaption._key) : undefined}
       onHeading={media.length && !rowOfPick!.heading ? () => typeRow(null, rowOfPick!._key, null) : undefined}
-      video={one && pickedVideo && typeof pickedFirst?._key === 'string' ? {phone: !!phone, item: pickedVideo, onSet: setVideo, onPoster: () => { askPicture(true) }, onEdit: () => onEdit(pickedFirst._key, pickedVideo._key)} : undefined}
+      video={one && pickedVideo && typeof pickedFirst?._key === 'string' ? {phone: !!phone, item: pickedVideo, onSet: setVideo, onPoster: () => { askPicture(true) }, onChange: () => setAsked({key: pickedFirst._key, item: pickedVideo._key, video: true})} : undefined}
       onPicture={one && pickedPicture ? () => { askPicture() } : undefined}
       link={linked?._type === 'mediaImage' && linked.image?.asset ? {of: linked._key, value: linked.linkTo?._ref, self: doc._id, onSet: (v) => setRow(rowOfPick!._key, linked._key, v, 'linkTo')} : undefined}
       rowShape={media.length ? {of: rowOfPick!._key, layout: rowOfPick!.rowLayout, shape: rowOfPick!.cellShape, onSet: (f, v) => write((d: any) => { const all: any[] = Array.isArray(d.body) ? d.body : []; const next = setRowField(all, rowOfPick!._key, f, v); return next === all ? null : {body: next} })} : undefined}
@@ -948,7 +948,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
         </div>
       </div>
       {phone && actions && slot && createPortal(actions, slot)}
-      {asked && <Pictures now={assetOf(asked.poster ? pickedVideo?.videoPoster?.asset : asked.key === 'header' ? doc.mainImage?.asset : asked.item ? list.find((b) => b?._key === asked.key)?.items?.find((i: any) => i._key === asked.item)?.image?.asset : pictureIn(list.find((b) => b?._key === asked.key))?.asset)} phone={!!phone} onClose={closePictures} onVideo={!asked.poster && asked.item ? (address) => changeToVideo(address, asked.key, asked.item!) : undefined} onPick={(id) => changeImage(id, asked.key, asked.item, asked.poster ? 'videoPoster' : 'image')} />}
+      {asked && <Pictures now={assetOf(asked.poster ? pickedVideo?.videoPoster?.asset : asked.key === 'header' ? doc.mainImage?.asset : asked.item ? list.find((b) => b?._key === asked.key)?.items?.find((i: any) => i._key === asked.item)?.image?.asset : pictureIn(list.find((b) => b?._key === asked.key))?.asset)} phone={!!phone} videoOnly={asked.video} onClose={closePictures} onVideo={!asked.poster && asked.item ? (address) => changeToVideo(address, asked.key, asked.item!) : undefined} onPick={(id) => changeImage(id, asked.key, asked.item, asked.poster ? 'videoPoster' : 'image')} />}
       {(hasContent || !!spec) && (phone === 'wide' ? thumbs : !phone && strip ? createPortal(thumbs, strip) : null)}
     </div>
     </EditContext.Provider>

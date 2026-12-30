@@ -116,8 +116,6 @@ export interface CanvasApi {
   onPoster?: (rowKey: string, itemKey: string, assetId: string) => void
   /** One field of one item of a row (a video's settings). */
   onSetItem?: (rowKey: string, itemKey: string, field: string, value: unknown) => void
-  /** Edit opens the item's form in Structure. */
-  onEditItem?: (rowKey: string, itemKey: string) => void
   onMoveRow: (rowKey: string, to: number) => void
   onMoveItem: (fromRow: string, itemKey: string, toRow: string, index: number) => void
   onMoveItemToNewRow: (fromRow: string, itemKey: string, at: number) => void
@@ -191,7 +189,7 @@ const PHONE_H = 844
 export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, zoomOut, api, layout = null, free, picks: picksIn, onPicks, phone, zoomedIn, slot, beside, top, color, mainHeading, band}: CanvasProps) {
   const {scroller, area} = useArea()
   const pageEl = useRef<HTMLDivElement>(null)
-  const [asked, setAsked] = useState<(Pick & {poster?: boolean}) | null>(null) // the box the pictures are shown for
+  const [asked, setAsked] = useState<(Pick & {poster?: boolean; video?: boolean}) | null>(null) // the box the pictures are shown for
   const [fresh, setFresh] = useState<string | null>(null) // the Button or Embed just placed: its first field takes the cursor
   const [typingField, setTypingField] = useState(false)
   const closePictures = useCallback(() => setAsked(null), [])
@@ -546,7 +544,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   /* a heading being typed: however the typing ends (a click beside the page, another page), what was typed is kept */
   const headingOn = useRef<{end: () => void} | null>(null)
   useLayoutEffect(() => () => headingOn.current?.end(), [editing])
-  const askPicture = (rowKey: string, itemKey: string, poster = false) => setAsked({rowKey, itemKey, poster})
+  const askPicture = (rowKey: string, itemKey: string, poster = false, video = false) => setAsked({rowKey, itemKey, poster, video})
 
   /* words on the page's own white, shown by the lines they stand on; where the first of those is, from the top of the piece */
   const onLines = (r: RowBox, it: RowItem) => it.kind === 'text' && r.panel === 'none'
@@ -708,7 +706,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     return <PickButtons
       onCaption={own && (own.image?.asset || video) && !captionWords(own.caption) ? () => typeRow(null, pickedRow, pickedItem.key) : undefined}
       onHeading={media && !secOf(pickedRow.key).heading ? () => typeRow(null, pickedRow, null) : undefined}
-      video={video ? {phone: onPhone, item: itemOf(secOf(pickedRow.key), pickedItem.key), onSet: (f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v), onPoster: () => askPicture(pickedRow.key, pickedItem.key, true), onEdit: () => api!.onEditItem?.(pickedRow.key, pickedItem.key)} : undefined}
+      video={video ? {phone: onPhone, item: itemOf(secOf(pickedRow.key), pickedItem.key), onSet: (f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v), onPoster: () => askPicture(pickedRow.key, pickedItem.key, true), onChange: () => askPicture(pickedRow.key, pickedItem.key, false, true)} : undefined}
       onPicture={(picture && pickedItem.kind === 'image') || home ? () => askPicture(pickedRow.key, pickedItem.key) : undefined}
       link={own && picture && own._type === 'mediaImage' && own.image?.asset ? {of: pickedItem.key, value: own.linkTo?._ref, self: api!.self, onSet: (v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, 'linkTo', v)} : undefined}
       rowShape={media ? {of: pickedRow.key, layout: secOf(pickedRow.key).rowLayout, shape: secOf(pickedRow.key).cellShape, onSet: (f, v) => api!.onSetRow(pickedRow.key, f, v)} : undefined}
@@ -858,7 +856,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
         {zoomOut && !onPhone && api && <button type="button" data-zoom-back aria-label="Zoom back in here" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); api.onZoomIn((e.clientY - b.top + (b.top - (scroller.current?.querySelector('[data-case-top]')?.getBoundingClientRect().top ?? b.top))) / scale, scroller.current) }} style={{position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 90, margin: 0, padding: 0, border: 0, background: 'none', cursor: 'zoom-in'}} />}
       </div>
     </div>
-    {asked && api && <Pictures now={(() => { const sec = secOf(asked.rowKey), it = isOwnBlock(sec?._type) ? sec : itemOf(sec, asked.itemKey); return (asked.poster ? it?.videoPoster : it?.image)?.asset?._ref })()} phone={onPhone} onClose={closePictures} onVideo={!asked.poster && secOf(asked.rowKey)?._type === 'mediaRowSection' ? (address) => api.onVideo?.(asked.rowKey, asked.itemKey, address) : undefined} onPick={(id) => (asked.poster ? api.onPoster?.(asked.rowKey, asked.itemKey, id) : isOwnBlock(secOf(asked.rowKey)?._type) ? api.onSetHome?.(asked.rowKey, 'image', newPicture(id)) : api.onImage(asked.rowKey, asked.itemKey, id))} />}
+    {asked && api && <Pictures now={(() => { const sec = secOf(asked.rowKey), it = isOwnBlock(sec?._type) ? sec : itemOf(sec, asked.itemKey); return (asked.poster ? it?.videoPoster : it?.image)?.asset?._ref })()} phone={onPhone} videoOnly={asked.video} onClose={closePictures} onVideo={!asked.poster && secOf(asked.rowKey)?._type === 'mediaRowSection' ? (address) => api.onVideo?.(asked.rowKey, asked.itemKey, address) : undefined} onPick={(id) => (asked.poster ? api.onPoster?.(asked.rowKey, asked.itemKey, id) : isOwnBlock(secOf(asked.rowKey)?._type) ? api.onSetHome?.(asked.rowKey, 'image', newPicture(id)) : api.onImage(asked.rowKey, asked.itemKey, id))} />}
     </>
   )
 }

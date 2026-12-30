@@ -72,7 +72,7 @@ export function sendVideo(file: File, token: string | undefined, then: (address:
   uploadVideo(file, token, far).then((url) => { say(''); then(url) }, (e: Error) => say(e.message))
 }
 
-export function Pictures({onPick, onVideo, onClose, phone = false, now}: {/** the picture there now */ now?: string; onPick: (assetId: string) => void; onVideo?: (address: string) => void; onClose: () => void; phone?: boolean}) {
+export function Pictures({onPick, onVideo, onClose, phone = false, now, videoOnly = false}: {/** a video is being changed: no pictures */ videoOnly?: boolean; /** the picture there now */ now?: string; onPick: (assetId: string) => void; onVideo?: (address: string) => void; onClose: () => void; phone?: boolean}) {
   const client = useClient({apiVersion: '2024-01-01'})
   const {projectId, dataset, token} = client.config()
   const [all, setAll] = useState<{_id: string; originalFilename?: string; altText?: string}[]>([])
@@ -109,10 +109,10 @@ export function Pictures({onPick, onVideo, onClose, phone = false, now}: {/** th
 
   return (
     <div data-pictures onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', top: 0, right: 0, bottom: 0, width: phone ? '100%' : 360, zIndex: 90, display: 'flex', flexDirection: 'column', background: '#fff', borderLeft: phone ? 0 : `1px solid ${NAVY}`, boxSizing: 'border-box'}}>
-      <div style={{display: 'flex', alignItems: 'flex-end', gap: 8, padding: '8px 16px 12px'}}>
-        <label style={{flex: 1, minWidth: 0, font: '700 13px "Inter Tight", sans-serif', color: NAVY}}>Search
+      <div style={{display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 8, padding: '8px 16px 12px'}}>
+        {!videoOnly && <label style={{flex: 1, minWidth: 0, font: '700 13px "Inter Tight", sans-serif', color: NAVY}}>Search
           <input data-pictures-search value={search} onChange={(e) => setSearch(e.target.value)} style={{display: 'block', width: '100%', height: 44, marginTop: 6, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${INK}`, borderRadius: 0, background: '#fff', color: INK, font: '400 16px "Gothic A1", sans-serif'}} />
-        </label>
+        </label>}
         <RButton data-pictures-close onClick={onClose}>Close</RButton>
       </div>
       {onVideo && (
@@ -126,15 +126,15 @@ export function Pictures({onPick, onVideo, onClose, phone = false, now}: {/** th
           <div style={{flex: 1, minWidth: 0}}><AltText id={now} /></div>
         </div>
       )}
-      <div style={{flex: '1 1 0', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 16px 16px'}}>
+      {videoOnly ? <div style={{margin: '0 16px'}}><RButton data-video-upload onClick={() => file.current?.click()}>Upload a video</RButton></div> : <div style={{flex: '1 1 0', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 16px 16px'}}>
         <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4}}>
           <button type="button" data-picture-upload aria-label="Upload" onClick={() => file.current?.click()} style={{...SQUARE, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${NAVY}`, background: '#fff'}}><Plus /></button>
           {first.map(square)}
           {first.length > 0 && rest.length > 0 && <div data-pieces-end style={{gridColumn: '1 / -1', height: 1, margin: '8px 0', background: NAVY}} />}
           {rest.map(square)}
         </div>
-      </div>
-      <input ref={file} data-file type="file" accept={onVideo ? 'image/*,video/mp4,video/webm,video/quicktime,.mp4,.mov,.m4v,.webm' : 'image/*'} style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) upload(f) }} />
+      </div>}
+      <input ref={file} data-file type="file" accept={videoOnly ? 'video/mp4,video/webm,video/quicktime,.mp4,.mov,.m4v,.webm' : onVideo ? 'image/*,video/mp4,video/webm,video/quicktime,.mp4,.mov,.m4v,.webm' : 'image/*'} style={{display: 'none'}} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) upload(f) }} />
     </div>
   )
 }

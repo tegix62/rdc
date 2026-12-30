@@ -12,6 +12,7 @@ import {piecesTool} from './tools/PiecesTool'
 import {pagesTool} from './tools/PagesTool'
 import {roomsTool} from './tools/RoomsTool'
 import {siteTool} from './tools/SiteTool'
+import {newDocumentChoices} from './lib/navTools'
 import {NavToolMenu} from './components/NavToolMenu'
 import {StudioLook} from './components/StudioLook'
 import {StudioLogo} from './components/StudioLogo'
@@ -79,6 +80,7 @@ export default defineConfig({
     See documentActions.ts for what each one is for.
   */
   document: {
+    newDocumentOptions: newDocumentChoices,
     actions: (prev) => [...prev, openLiveAction],
     badges: (prev) => [...prev, passwordBadge],
   },

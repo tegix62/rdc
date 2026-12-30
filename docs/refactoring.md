@@ -27,6 +27,10 @@ merging. Merge finished work soon, so new chats start from it.
   it), **read** (one reading), **suspected**.
 - Before removing code, search its callers and tests. `DEAD.md` records earlier removals.
 - Shared parts: `docs/ui-rules.md` (and its "Still in two versions" table).
+- A push to a `claude/**` branch that touches `studio/` publishes the trial Studio
+  (rumeau-design-co-trial.sanity.studio). It writes to the real content, so do not publish there what the live site
+  cannot draw yet.
+- The build tests read `dist/`: make it with `npm run build`, not `astro build`, which skips the rewrite steps.
 - In a cloud session, before `npm test`: link the preinstalled Playwright and its core from `npm root -g` into
   `node_modules/`. The full run takes about 25 minutes.
 
@@ -90,19 +94,31 @@ GitHub's checks on that commit pass. If anything fails, leave it on the branch a
 ## Two ways to do one job (30 Dec, Chris asked)
 
 Old things still alive beside newer ones, as Chris would see them, most annoying first. Found by reading the code and the
-published content (drafts not seen). Nothing was clicked or tried in a browser, so treat each as **read**. Nothing changed.
+published content (drafts not seen). Nothing was clicked or tried in a browser, so treat each as **read**. D3 and D8 have been done since, with tests.
 Small: about one sitting. Medium: a few. Large: a project of its own.
+
+**Start here next** (30 Dec, merged up to D3 and D8):
+
+1. D1, the biggest relief. A picture's caption and a picture row's heading typed where they stand come first; the link
+   button and row shapes after. Show Chris pictures before building anything new (`docs/ui-rules.md`).
+2. Then D5 and D6 (the fields that still send him to the old form), then D2 (large).
+3. Small ones that fit anywhere: D7, D12, D13.
+
+Ask Chris before doing: D2 (which of the four other blocks to keep), D4 (Tally or the built-in contact form), D12
+(is Closing image coming back), D14 (is /merchfolio still sent to anyone), D15 (the three tap cases).
+Not yet checked by eye: that "+ Create" and search are gone in the real Studio. /video's words move to the middle
+column on a computer only when a change to /video is published.
 
 | # | What you run into | Which should win | What it still lacks before the old one can go | Size |
 |---|---|---|---|---|
 | D1 | **Edit in Pages throws you into the old form** for a picture's caption or link, a video's caption, and a picture row's heading and cell shapes. | Pages | Type the caption and row heading where they stand; a link button on a picture; row shape choices (or decide they go). | Medium |
 | D2 | **Mosaic and Gather are in the plus menu, but you fill them in the old form.** Same for Stat callout, Achievements, Icon tray and Video hero, which the plus cannot add at all. | Pages | Adding and ordering pictures on a Mosaic and a Gather; typing in the others, or retiring the ones you no longer want (only Achievements is on a published page, once). | Large |
-| D3 | **Video and Ms-paint words are invisible in Pages.** The site shows their old text block above the pieces; Pages draws only the pieces, so those words change only in the old form. (Ms-paint is not in the Pages list at all.) | Pages | Turn that text into a Text piece, as About, Blog and Contact already do. Visitors could see a small shift. | Small |
+| ~~D3~~ | **Done 30 Dec.** /video's words open in Pages as its first piece, as About, Blog and Contact do. Nothing on the site changes until a change to /video is published; then the words stand in the middle column on a computer. (Ms-paint was listed here by mistake: the site has no such page.) | | | |
 | D4 | **The contact form you edit is not the one visitors get.** /contact forwards to Tally, while Pages and Site let you word the built-in form. | Your call | If the built-in one: send a test through it first, then clear the Tally address in Site. If Tally: take the form and its words out. | Small (Tally wins: Medium) |
 | D5 | **A post's card picture, excerpt, date, author and audio are only in the old form.** Page settings shows just the header picture, category and description. | Page settings | Those five fields (or fewer, if you drop some). | Medium |
 | D6 | **A piece's Edit button opens the old form** for its video, magnifier scan and real width, hand-drawn alternate, pin to homepage and credits. | The Pieces panel | Those fields in the panel; video upload can reuse the Pages one. | Medium |
 | D7 | **A case study's search wording is written in three places:** Description in Page settings, plus "Search blurb" and the summary in the form. The blurb also shows on the page when there is no summary. | Page settings' Description, with the summary as the fallback | Copy blurbs into the summary where there is none, then drop the blurb. | Small |
-| D8 | **The Studio's own "+ Create" and search still open old forms**, beside the plus in Pages and Pieces (not seen on screen: confirm the buttons are there). | Pages and Pieces | Nothing; hide them. "Kept layouts" in the forms list (5 saved, their tool is gone) goes too. | Small |
+| ~~D8~~ | **Done 30 Dec** (not yet seen in the real Studio): "+ Create", search, and the plus in the forms lists are gone (`newDocumentChoices`, `StudioLook.tsx`). Left: the "Kept layouts" list in the forms. | | | |
 | D9 | **Some Pages entries do not look like the page.** Portfolio, Merchfolio and Collage draw their grids or series outside Pages, so what you see while editing is not the live page. | The live page | Draw those parts in Pages, at least as a still; headings typed on the page. | Medium |
 | D10 | **Rooms: words are typed on the page and also in the form beside it.** | Typing on the page | Cover title, button words, files, links and questions can't be done on the page yet. | Large |
 | D11 | **The same controls look and act differently in Pages and Rooms:** picking a grid, the small add chooser, a picked piece's buttons on a phone, the settings panel, text boxes, dragging, arranging by hand on a phone against a computer. | One part each (see `docs/ui-rules.md`, "Still in two versions") | Already R12 and P16. Show pictures first. | Large |

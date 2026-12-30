@@ -54,12 +54,12 @@ function aboutLayout(): Layout {
 }
 
 /*
-  THE OTHER PAGES WITH A FILE OF THEIR OWN. Blog, Contact, Privacy and Image License open the same way: as the words and
+  THE OTHER PAGES WITH A FILE OF THEIR OWN. Blog, Contact, Privacy, Image License and Video open the same way: as the words and
   the parts they show, writing nothing. The first change writes them, and words that were in `body` leave it in that change.
 */
 const para = (key: string, text: string) => ({_type: 'block', _key: key, style: 'normal', markDefs: [], children: [{_type: 'span', _key: `${key}s`, text, marks: []}]})
 export const BLOG_INTRO = 'Notes on heritage brand identity, hand lettering, merch design, and the process behind the work at Rumeau Design Co.'
-const NAMES: Record<string, string> = {blog: 'Blog', contact: CONTACT_HEADING, 'privacy-policy': 'Privacy Policy', 'image-license-info': 'Image License Info'}
+const NAMES: Record<string, string> = {blog: 'Blog', contact: CONTACT_HEADING, 'privacy-policy': 'Privacy Policy', 'image-license-info': 'Image License Info', video: 'Video'}
 
 /** Contact had no document of its own: this is what Pages opens until its first change makes it. */
 export const CONTACT_PAGE = {_id: 'page-contact', _type: 'page', title: 'Contact', slug: {_type: 'slug', current: 'contact'}}

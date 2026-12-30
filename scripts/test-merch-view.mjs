@@ -864,7 +864,13 @@ const press = async (page, filter) => {
         n: set.length,
       }
     })
-    check(`${w}px: clicked in the ${pick} third, the shirt opens ${pick}`, r.side === pick, `${r.side}, block ${r.blockSide}`)
+    // Chris, 30 Dec: a very big set (DumpStat) does not fit around a shirt in the middle, so it opens at a side.
+    const bigMiddle = pick === 'middle' && r.n > 20
+    check(
+      `${w}px: clicked in the ${pick} third, the shirt opens ${bigMiddle ? 'at a side, the set being big' : pick}`,
+      bigMiddle ? r.side !== 'middle' : r.side === pick,
+      `${r.side}, block ${r.blockSide}`,
+    )
     check(`  and none of its ${r.n} pieces falls out of the window`, r.out === 0, `${r.out} outside`)
     check('  and no two pictures overlap', r.overlaps === 0, r.overlaps ? `${r.overlaps}: ${r.pairs.join(', ')}` : '0')
     check('  and no cut-out is cropped like a photograph', r.croppedCutouts === 0, `${r.croppedCutouts} cropped`)

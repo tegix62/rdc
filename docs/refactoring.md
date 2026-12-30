@@ -82,7 +82,7 @@ GitHub's checks on that commit pass. If anything fails, leave it on the branch a
 - Code 101,503 to 100,532 lines.
 - Left: M6 and M7 (one tap rule and one drag across the two Pages canvases; riskiest, want a phone to hand), P16 and
   the rest of R12 (visible changes), T11 (one Safari-engine stall), posts taking a dropped file (a feature).
-- Needs Chris: should a very big set (DumpStat) open at a side instead of the middle on Merch (T8)? (About showing no collage is on purpose.)
+- Very big sets open at a side on Merch (T8, Chris 30 Dec). (About showing no collage is on purpose.)
 
 ## Pages
 
@@ -322,8 +322,8 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
     how many moves with the order a build happens to deal the tiles in; so does one row check in `test-shared-gather`.
     Compare two builds only with the same page. Chris: yes (30 Dec). Fixed 30 Dec (bug, seen on Merch):
     rows beside a shirt opened left or right now fill it, and on a phone two or more wordmarks keep their own
-    smaller row. **needs Chris:** DumpStat opened in the middle still runs past the shirt's foot - open a set that
-    big at the nearer side, or keep the middle?
+    smaller row. A set with more than 20 other pieces
+    (DumpStat) opens at the nearer side, not the middle (Chris, 30 Dec).
   - `test-loupe` now looks at the magnifier on `/collage` (it opened preview pages the site no longer has) and passes
     there, computer and phone. About shows no
     collage on purpose (Chris, 30 Dec), so the test no longer looks for one there.

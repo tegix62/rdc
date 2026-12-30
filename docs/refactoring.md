@@ -87,6 +87,33 @@ GitHub's checks on that commit pass. If anything fails, leave it on the branch a
   the rest of R12 (visible changes), T11 (one Safari-engine stall), posts taking a dropped file (a feature).
 - Very big sets open at a side on Merch (T8, Chris 30 Dec). (About showing no collage is on purpose.)
 
+## Two ways to do one job (30 Dec, Chris asked)
+
+Old things still alive beside newer ones, as Chris would see them, most annoying first. Found by reading the code and the
+published content (drafts not seen). Nothing was clicked or tried in a browser, so treat each as **read**. Nothing changed.
+Small: about one sitting. Medium: a few. Large: a project of its own.
+
+| # | What you run into | Which should win | What it still lacks before the old one can go | Size |
+|---|---|---|---|---|
+| D1 | **Edit in Pages throws you into the old form** for a picture's caption or link, a video's caption, and a picture row's heading and cell shapes. | Pages | Type the caption and row heading where they stand; a link button on a picture; row shape choices (or decide they go). | Medium |
+| D2 | **Mosaic and Gather are in the plus menu, but you fill them in the old form.** Same for Stat callout, Achievements, Icon tray and Video hero, which the plus cannot add at all. | Pages | Adding and ordering pictures on a Mosaic and a Gather; typing in the others, or retiring the ones you no longer want (only Achievements is on a published page, once). | Large |
+| D3 | **Video and Ms-paint words are invisible in Pages.** The site shows their old text block above the pieces; Pages draws only the pieces, so those words change only in the old form. (Ms-paint is not in the Pages list at all.) | Pages | Turn that text into a Text piece, as About, Blog and Contact already do. Visitors could see a small shift. | Small |
+| D4 | **The contact form you edit is not the one visitors get.** /contact forwards to Tally, while Pages and Site let you word the built-in form. | Your call | If the built-in one: send a test through it first, then clear the Tally address in Site. If Tally: take the form and its words out. | Small (Tally wins: Medium) |
+| D5 | **A post's card picture, excerpt, date, author and audio are only in the old form.** Page settings shows just the header picture, category and description. | Page settings | Those five fields (or fewer, if you drop some). | Medium |
+| D6 | **A piece's Edit button opens the old form** for its video, magnifier scan and real width, hand-drawn alternate, pin to homepage and credits. | The Pieces panel | Those fields in the panel; video upload can reuse the Pages one. | Medium |
+| D7 | **A case study's search wording is written in three places:** Description in Page settings, plus "Search blurb" and the summary in the form. The blurb also shows on the page when there is no summary. | Page settings' Description, with the summary as the fallback | Copy blurbs into the summary where there is none, then drop the blurb. | Small |
+| D8 | **The Studio's own "+ Create" and search still open old forms**, beside the plus in Pages and Pieces (not seen on screen: confirm the buttons are there). | Pages and Pieces | Nothing; hide them. "Kept layouts" in the forms list (5 saved, their tool is gone) goes too. | Small |
+| D9 | **Some Pages entries do not look like the page.** Portfolio, Merchfolio and Collage draw their grids or series outside Pages, so what you see while editing is not the live page. | The live page | Draw those parts in Pages, at least as a still; headings typed on the page. | Medium |
+| D10 | **Rooms: words are typed on the page and also in the form beside it.** | Typing on the page | Cover title, button words, files, links and questions can't be done on the page yet. | Large |
+| D11 | **The same controls look and act differently in Pages and Rooms:** picking a grid, the small add chooser, a picked piece's buttons on a phone, the settings panel, text boxes, dragging, arranging by hand on a phone against a computer. | One part each (see `docs/ui-rules.md`, "Still in two versions") | Already R12 and P16. Show pictures first. | Large |
+| D12 | **Fields that do nothing or duplicate a newer one, still in the forms:** Closing image (the site has it switched off); "Video further down the page" (the Video piece); "Upload through Sanity" MP4 and WebM (the video store); per-picture Alt text (the picture's own); "Hero Tile" (Size in Pieces). None of these is filled on any published page or piece. | The newer one | Delete the fields. For Closing image, say whether it is coming back. | Small |
+| D13 | **Two sets of credits** on three case studies (T10; two found published). | Credits | Clear the old fields, then remove the old drawing. | Small |
+| D14 | **Two merch pages for visitors:** /merchfolio (linked from nowhere) and Portfolio's merch view. | Your call; probably Portfolio | Whether you still send anyone the /merchfolio link. | Small |
+| D15 | **Pages and posts still answer a tap differently** in three rare cases (the questions under M6). Posts on the preview also set their paragraphs differently from the live site (a trial waiting on you). | Pages' way; you judge the trial | Your answer. | Small |
+
+Out of date above: the case study closing image is listed as a missing feature, but the site does not draw it (D12). Video
+upload is no longer a reason to open the form for a video on a page: the picture chooser takes a video file.
+
 ## Pages
 
 Reviewed 2026-12-28, not every file. All seven were handed to a fix run the same day and are done.

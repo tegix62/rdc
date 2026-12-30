@@ -1669,6 +1669,23 @@ for (const size of SIZES) {
   check(`${name}: and it can be published at its address`, (await p.evaluate(() => (window.__publishes ?? []).map((x) => x[0]).join())).includes('page-contact'), JSON.stringify(await p.evaluate(() => window.__publishes)))
   await t.ctx.close()
 }
+/* Video: its words stand above its pieces on the site, so Pages shows them as the first piece */
+for (const size of SIZES) {
+  const docs = someDocs()
+  docs.vid = {_id: 'vid', _type: 'page', title: 'Video | Rumeau Design Co', slug: {current: 'video'}, heading: 'I made a film.', body: [blk('v1', 'Seen at a show.'), blk('v2', 'Cool.')], sections: [{_type: 'mediaRowSection', _key: 'films', items: [{_type: 'mediaVideo', _key: 'f1', url: 'https://youtu.be/abc'}]}]}
+  const t = await mount(size, docs)
+  const {p, name} = t
+  await t.openPage('vid'); await t.wait(200)
+  const kinds = () => p.evaluate(() => [...document.querySelectorAll('[data-page] [data-row]')].map((e) => e.dataset.row).join())
+  check(`${name}: Video opens with its words above its pieces, and nothing written`, (await kinds()) === 'page-words,films' && (await p.locator('[data-page]').innerText()).includes('Seen at a show.') && (await p.locator('[data-page]').innerText()).includes('I made a film.') && (await t.tx()) === 0, `${await kinds()} ${await t.tx()}`)
+  const word = p.locator('[data-row="page-words"] [data-para="v1"]').first()
+  await word.scrollIntoViewIfNeeded(); await (t.phone ? word.tap() : word.click()); await t.wait(120)
+  if (!(await p.locator('[contenteditable="true"]').count())) { await (t.phone ? word.tap() : word.click()); await t.wait(120) }
+  await p.keyboard.press(END); await p.keyboard.type(' Twice.'); await p.keyboard.press('Escape'); await t.wait(200)
+  const d = await p.evaluate(() => window.__docs['drafts.vid'] ?? null)
+  check(`${name}: words typed on Video are saved in its piece, the old field emptied, one patch`, (await t.tx()) === 1 && !!d && !('body' in d) && JSON.stringify(d.sections[0].body).includes('Twice.') && d.sections[0].heading === 'I made a film.' && d.sections.map((x) => x._key).join() === 'page-words,films', JSON.stringify(d)?.slice(0, 300))
+  await t.ctx.close()
+}
 /* a picture already uploaded, wherever Pages asks for one */
 const ASSETS = [['old', 'red-kettle.jpg', '2024-01-01'], ['new', 'blue-poster.png', '2025-01-01'], ['mid', 'IMG_0042.jpg', '2024-06-01', 'A hand drawn pegasus'], ['sketch', 'sketch-one.jpg', '2025-02-01'], ['draftsketch', 'sketch-two.jpg', '2025-03-01']]
   .map(([n, originalFilename, at, altText]) => ({_id: `image-${n}-1200x800-jpg`, _type: 'sanity.imageAsset', _createdAt: `${at}T00:00:00Z`, originalFilename, ...(altText ? {altText} : {})}))

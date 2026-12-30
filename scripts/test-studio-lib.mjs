@@ -232,4 +232,13 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   }
 }
 
+// --- no old create buttons ----------------------------------------------------
+{
+  const {newDocumentChoices} = await loadStudioModule(root, 'studio/lib/navTools.ts')
+  const all = [{templateId: 'page'}, {templateId: 'caseStudy'}]
+  const left = (type) => newDocumentChoices(all, {creationContext: {type}}).length
+  check('the Studio offers nothing to create in the top bar or in the forms lists (the plus in Pages and Pieces makes things)', left('global') === 0 && left('structure') === 0)
+  check('a field inside a form can still make what it points at', left('document') === 2)
+}
+
 done()

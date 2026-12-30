@@ -20,3 +20,7 @@
   line-height: var(--lh-flush);
   letter-spacing: var(--track-tight);
 }
+/* Made of pieces (Pages): the first heading stands where the page's own stood. */
+.vp .page-sections--whole {
+  margin-top: 0;
+}

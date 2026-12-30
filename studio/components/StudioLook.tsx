@@ -67,6 +67,13 @@ const HouseStyle = createGlobalStyle`
     box-shadow: 0 0 0 1px var(--card-bg-color), 0 0 0 3px var(--card-focus-ring-color) !important;
   }
 
+  /* Sanity's "+ Create" and search open its plain forms; with nothing to create the button would only stand there grey.
+     Things are made and found in Pages and Pieces (lib/navTools.ts). */
+  [data-testid="new-document-button"],
+  [data-testid="studio-search"] {
+    display: none !important;
+  }
+
   /* The page builder on a touch screen: Sanity's grid, as one column, so it
      reads top to bottom (components/BlockMenu.tsx explains why). */
   @media (pointer: coarse) {

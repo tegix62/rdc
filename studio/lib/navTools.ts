@@ -22,3 +22,10 @@ export function arrangeTools<T extends {name: string; title: string}>(tools: T[]
     .sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i)
     .map(({t}) => t)
 }
+
+/*
+  NO OLD CREATE BUTTONS. "+ Create" and the forms lists' own plus made a document in Sanity's plain form; pages, posts,
+  case studies and pieces are made with the plus in Pages and Pieces. A field inside a form (`document`) is left as it was.
+*/
+export const newDocumentChoices = <T>(choices: T[], {creationContext}: {creationContext: {type: string}}): T[] =>
+  creationContext.type === 'document' ? choices : []

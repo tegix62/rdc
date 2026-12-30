@@ -6,11 +6,18 @@ Before changing anything a person sees or presses, read `docs/ui-rules.md`: how 
 use. It is the one copy; the lines on look below point to it. After changing a shared part run `node scripts/build-parts.mjs` and
 commit `public/parts/`.
 
-## Refactoring
+## One set of parts (every change, not only layout)
 
-Chris is unifying and shrinking the code. Before refactoring, or fixing anything a review found, read `docs/refactoring.md`:
-the open list (Rooms items are logged there and waiting), how to work, and the size count. Tick or add items in the same
-commit as the work. While fixing something else in an area it lists, tell Chris if a logged item is in the same code.
+The code was unified in December 2026 (`docs/refactoring.md`). Keep it that way:
+
+- Look for an existing part before building one (`docs/ui-rules.md` names the shared ones). Improve that one, so every
+  place gets it.
+- Remove what you replace, in the same piece of work.
+- Run `npm test` before merging, and add a test for any bug you fix (`npm test -- quick` while working).
+- If something cannot be shared yet, tell Chris and add it to `docs/refactoring.md`.
+
+`docs/refactoring.md` also holds what is still open. Read it before refactoring or fixing anything a review found, and
+tick or add items in the same commit as the work.
 
 ## Rooms (client rooms and the Rooms admin tool)
 

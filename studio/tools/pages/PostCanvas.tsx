@@ -29,6 +29,8 @@ import {blankLayout, stackLayout} from '../../../src/lib/layout/pageBody'
 import {ADD_CHOICES} from '../../../src/lib/blocks'
 import {readingLayout} from '../../../src/lib/layout/readingLayout'
 import {embedWidth, parseEmbed} from '../../../src/lib/embed'
+import {RowWordsTyping} from './RowWords'
+import type {RowTyping} from './RowWords'
 import {captionWords, itemAspect, itemKind, plainText} from '../../../src/lib/builder/rows'
 import {aspectNumber, cellAspect, hasSlots} from '../../../src/lib/slotShape'
 import {layoutLattice} from '../../lib/layoutsModel'
@@ -50,7 +52,7 @@ import {dashed, Plus, PlusButton} from './Plus'
 import {Clip, useClips} from './Clip'
 import {BlockFace, hasFields, videoInRow} from './BlockFace'
 import {PickButtons, PieceFields, underPiece} from './PickedPiece'
-import {newPicture, setImage, setItemField} from '../../../src/lib/builder/edit'
+import {newPicture, setHeading, setImage, setItemField} from '../../../src/lib/builder/edit'
 import {DealsStrip, useDeals} from './DealsStrip'
 import {pageSize} from './PageCanvas'
 import {useDeleteKey} from './useDeleteKey'
@@ -73,6 +75,11 @@ interface EditApi {
   editing: string | null             // a paragraph of the box being typed in: the one with the cursor
   setEditing: (key: string | null) => void
   commit: (was: any[], next: any[]) => void
+  /* a picture row's heading and its pictures' captions */
+  row: RowTyping | null
+  typeRow: ((e: React.MouseEvent | null, row: string, item: string | null) => void) | null
+  stopRow: () => void
+  setRow: (row: string, item: string | null, value: any) => void
 }
 const EditContext = createContext<EditApi | null>(null)
 
@@ -182,6 +189,8 @@ function SetTiles({piece, set, src}: {piece: Piece; set: NonNullable<Cell['set']
 /* A page-builder block drawn in its box: a media row's pictures, the Mosaic's pictures, or an empty one asking for its first. */
 function Block({item, src}: {item: any; src: (i: any) => string | null}) {
   useClips()
+  const edit = useContext(EditContext)
+  const typingHead = edit?.row?.row === item._key && edit!.row!.item === null
   const frame: CSSProperties = {position: 'relative', height: '100%', boxSizing: 'border-box', padding: 8, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', justifyContent: 'center', background: GREY_FILL}
   if (item._type === 'mediaRowSection') {
     /* the row's pictures at the shapes the site gives them (pageRows): their own, or the row's one shape in equal slots */
@@ -191,23 +200,25 @@ function Block({item, src}: {item: any; src: (i: any) => string | null}) {
       const slot = hasSlots(item) ? aspectNumber(cellAspect(item, parts)) : null
       /* as the site: the row's heading over it, each picture's caption under it */
       const said: CSSProperties = {margin: 0, font: `400 calc(16px * var(--s))/1.5 'Gothic A1', sans-serif`, color: '#666666', overflowWrap: 'break-word'}
+      const press = (x: string | null) => edit?.typeRow && {onClick: (e: React.MouseEvent) => { e.stopPropagation(); edit.typeRow!(e, item._key, x) }}
       return (<>
-        {item.heading && <h2 data-row-heading style={{margin: '0 0 calc(24px * var(--s))', font: `700 calc(16px * var(--s))/1.2 ${HEADING_FACE}`, color: NAVY}}>{item.heading}</h2>}
+        {(item.heading || typingHead) && <h2 data-row-heading {...(!typingHead && press(null))} style={{margin: '0 0 calc(24px * var(--s))', font: `700 calc(16px * var(--s))/1.2 ${HEADING_FACE}`, color: NAVY, cursor: edit?.typeRow ? 'text' : undefined}}>{typingHead ? <RowWordsTyping value={item.heading} onStop={edit!.stopRow} onDone={(next) => edit!.setRow(item._key, null, next)} /> : item.heading}</h2>}
         <div data-block-pictures style={{display: 'flex', gap: 8, alignItems: 'flex-start'}}>
           {parts.map((x, i) => {
             const a = slot ?? itemAspect(x) ?? 1
             const file = fileOf(x)
             const shape: CSSProperties = {flex: `${a} 1 0`, minWidth: 0, aspectRatio: String(a), boxSizing: 'border-box'}
-            const under = itemKind(x) === 'text' ? '' : captionWords(x.caption)
+            const typingCaption = edit?.row?.row === item._key && edit!.row!.item === x._key
+            const under = itemKind(x) === 'text' ? '' : captionWords(x.caption) || (typingCaption ? ' ' : '')
             const flat: CSSProperties = under ? {width: '100%', aspectRatio: String(a), boxSizing: 'border-box'} : shape
-            const face = file ? <img key={x._key ?? i} src={file} alt="" style={{...flat, objectFit: item.rowLayout === 'fit' ? 'contain' : 'cover', display: 'block'}} />
+            const face = file ? <img key={x._key ?? i} data-row-item={x._key} src={file} alt="" style={{...flat, objectFit: item.rowLayout === 'fit' ? 'contain' : 'cover', display: 'block'}} />
               : itemKind(x) === 'text' ? <div key={x._key ?? i} style={{...shape, aspectRatio: undefined}}>{plainText(x.body)}</div>
-              : <div key={x._key ?? i} style={{...flat, background: GREY_FILL, font: '12px/18px sans-serif', padding: x.videoSrc ? 0 : 8}}>{itemKind(x) === 'video' ? <Clip src={x.videoSrc}>Video</Clip> : ''}</div>
+              : <div key={x._key ?? i} data-row-item={x._key} style={{...flat, background: GREY_FILL, font: '12px/18px sans-serif', padding: x.videoSrc ? 0 : 8}}>{itemKind(x) === 'video' ? <Clip src={x.videoSrc}>Video</Clip> : ''}</div>
             if (!under) return face
             return (
               <figure key={x._key ?? i} style={{margin: 0, flex: `${a} 1 0`, minWidth: 0}}>
                 {face}
-                <figcaption data-caption={x._key} style={{marginTop: 'calc(8px * var(--s))'}}>{Array.isArray(x.caption) ? <DrawnWords body={x.caption.filter((b: any) => captionWords([b]))} look={() => said} /> : <p style={said}>{under}</p>}</figcaption>
+                <figcaption data-caption={x._key} {...(!typingCaption && press(x._key))} style={{marginTop: 'calc(8px * var(--s))', cursor: edit?.typeRow ? 'text' : undefined}}>{typingCaption ? <RowWordsTyping caption value={x.caption} look={said} onStop={edit!.stopRow} onDone={(next) => edit!.setRow(item._key, x._key, next)} /> : Array.isArray(x.caption) ? <DrawnWords body={x.caption.filter((b: any) => captionWords([b]))} look={() => said} /> : <p style={said}>{under}</p>}</figcaption>
               </figure>
             )
           })}
@@ -310,6 +321,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   }, [refKey, client])
 
   const [editing, setEditing] = useState<string | null>(null) // the paragraph being typed in
+  const [rowTyping, setRowTyping] = useState<RowTyping | null>(null) // a row's heading or a picture's caption
   const [fieldsAt, setFieldsAt] = useState<{x: number; y: number; width: number} | null>(null) // under a picked Button or Embed
   const [fresh, setFresh] = useState<string | null>(null) // the one just placed: its first field takes the cursor
   const [typingField, setTypingField] = useState(false)
@@ -474,7 +486,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   }
   const quiet = beside === 'other'
   useEffect(() => { if (quiet) setPicked([]) }, [quiet])
-  useDeleteKey(!zoomOut && !quiet && !editing && !asked && picked.length ? removePicked : null)
+  useDeleteKey(!zoomOut && !quiet && !editing && !rowTyping && !asked && picked.length ? removePicked : null)
   /* A click on words puts the cursor there (on a phone's Computer view, two taps); words with something else among them go to the form. */
   const typeAt = (e: React.MouseEvent, piece: Piece) => {
     if (out || (e.target as HTMLElement).closest('[contenteditable]') || !allWords(piece.items)) return
@@ -530,7 +542,23 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   })
   /* Typing: one patch when the typing stops. */
   const typed = useRef<any[] | null>(null) // the words as the typing left them
-  const edit: EditApi = {editing, setEditing, commit: (was, next) => { typed.current = next; write({body: putWords(list, was, next)}, {body: list}) }}
+  /* a row's heading or a picture's caption: the row is picked and the cursor goes in */
+  const typeRow = (e: React.MouseEvent | null, row: string, item: string | null) => {
+    if (justDragged.current) return
+    if (e) tappedAt(e.clientX, e.clientY)
+    const cell = model?.cells.find((c) => c.piece.items[0]?._key === row)
+    setEditing(null)
+    if (cell) setPicked([cell.index])
+    setRowTyping({row, item})
+  }
+  /* rubbed out, the field goes: on the post as it is now */
+  const setRow = (row: string, item: string | null, value: any) => write((d: any) => {
+    const all: any[] = Array.isArray(d.body) ? d.body : []
+    const next = item === null ? setHeading(all, row, value ?? '') : setItemField(all, row, item, 'caption', value)
+    return next === all ? null : {body: next}
+  })
+  const edit: EditApi = {editing, setEditing, commit: (was, next) => { typed.current = next; write({body: putWords(list, was, next)}, {body: list}) },
+    row: rowTyping, typeRow: out || quiet ? null : typeRow, stopRow: () => setRowTyping(null), setRow}
   /* the plus while words are typed: the typing ends, and what is chosen goes behind the paragraph the cursor was in */
   const plusInWords = () => {
     const box = scroller.current?.querySelector<HTMLElement>('[data-typing]')
@@ -774,14 +802,16 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     carried.current = carry(sc, e.pointerId, {move, up, cancel: gone})
   }
   const hold = useHold()
+  const pressed = useRef<string | null>(null) // the picture of a row last pressed: Caption is for it
   const cellDown = (e: React.PointerEvent, c: Cell) => {
     if (out || !e.isPrimary) return
     byTouch.current = e.pointerType === 'touch'
     /* a press that begins a drag never moves the cursor by itself: what is being typed is kept first */
-    if (editing !== null) (document.activeElement as HTMLElement | null)?.blur?.()
+    if (editing !== null || rowTyping) (document.activeElement as HTMLElement | null)?.blur?.()
+    pressed.current = (e.target as HTMLElement).closest<HTMLElement>('[data-row-item]')?.dataset.rowItem ?? null
     /* a phone: a swipe scrolls, a tap picks (tapCell), a finger held picks up */
     if (phone) {
-      if (editing !== null) return
+      if (editing !== null || rowTyping) return
       if (picked.includes(c.index)) e.stopPropagation()
       hold(e, (press) => {
         setPicked([c.index])
@@ -803,8 +833,14 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   useEffect(() => { onState({hasContent, picked: picks}) }, [hasContent, picks])
   const one = picked.length === 1
   const text = one && pickedIsText && typeof pickedFirst?._key === 'string'
-  const actions = newWords && !quiet && !out ? <PickButtons words={{onAdd: plusInWords}} keyboard={!!phone && !beside} /> : !(picked.length && !quiet && !out) ? null : (
+  /* a picture row: Caption for the picture pressed (or the first) if it has none, Heading if the row has none */
+  const rowOfPick = one && pickedFirst?._type === 'mediaRowSection' && typeof pickedFirst._key === 'string' ? pickedFirst : null
+  const media: any[] = (rowOfPick?.items ?? []).filter((i: any) => i?._type === 'mediaImage' || i?._type === 'mediaVideo')
+  const forCaption = media.find((i) => i._key === pressed.current) ?? media.find((i) => !captionWords(i.caption))
+  const actions = rowTyping?.item === null && !phone ? null : rowTyping && !quiet && !out ? <PickButtons words={rowTyping.item === null ? undefined : {linkOnly: true}} keyboard={!!phone && !beside} /> : newWords && !quiet && !out ? <PickButtons words={{onAdd: plusInWords}} keyboard={!!phone && !beside} /> : !(picked.length && !quiet && !out) ? null : (
     <PickButtons
+      onCaption={forCaption && !captionWords(forCaption.caption) && (forCaption.image?.asset || forCaption._type === 'mediaVideo') ? () => typeRow(null, rowOfPick!._key, forCaption._key) : undefined}
+      onHeading={media.length && !rowOfPick!.heading ? () => typeRow(null, rowOfPick!._key, null) : undefined}
       video={one && pickedVideo && typeof pickedFirst?._key === 'string' ? {phone: !!phone, item: pickedVideo, onSet: setVideo, onPoster: () => { askPicture(true) }, onEdit: () => onEdit(pickedFirst._key, pickedVideo._key)} : undefined}
       onPicture={one && pickedPicture ? () => { askPicture() } : undefined}
       /* the form at this picture: its caption and alt text are typed there, as a video's are */
@@ -814,7 +850,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       keyboard={text && !!editing && !!phone && !beside}
       onRemove={() => { setEditing(null); removePicked() }} />
   )
-  const kbPad = useKeepTyping(!!phone && !beside && (!!editing || typingField), scroller, () => caretLine() ?? scroller.current?.querySelector<HTMLElement>('[data-typing], [data-block-fields] :focus') ?? null, [editing, typingField])
+  const kbPad = useKeepTyping(!!phone && !beside && (!!editing || !!rowTyping || typingField), scroller, () => caretLine() ?? scroller.current?.querySelector<HTMLElement>('[data-typing], [data-block-fields] :focus') ?? null, [editing, rowTyping, typingField])
   /* a picked Button or Embed shows what it is made of under it: where that is, measured on the page */
   useLayoutEffect(() => {
     const cell = pickedFields && !out && !moving && !lift ? scroller.current?.querySelector<HTMLElement>(`[data-cell][data-index="${picked[0]}"]`) : null

@@ -60,6 +60,7 @@ site gets a better version of a thing while the others keep the old one.
 | Words of the site typed where they stand, outside a page (the Site tab) | `studio/tools/site/Words.tsx` (over `pages/TypeWords.tsx`) |
 | Words drawn on the page when not typed in (headings, lists, quotes, links) | `DrawnWords`, `wordsCss` in `studio/tools/pages/DrawnWords.tsx` |
 | Typing on the page; Bold, Italic, headings, lists, Quote, Link, and what a paste keeps | `TypeWords`, `WordTools` in `studio/tools/pages/TypeWords.tsx` |
+| A picture row's heading and a picture's caption, typed where they stand | `RowWordsTyping` in `studio/tools/pages/RowWords.tsx` |
 | A picked piece's buttons: on it, or at the bottom of a phone | `OnPiece`, `PhoneTools` in `studio/tools/pages/PhoneChrome.tsx` |
 | What a plus can add, as drawings with names | `studio/tools/AddGrid.tsx` (Pages' plus, Rooms' Add a block) |
 | Choosing or uploading a picture, or a box's video (Media); alt text | `Pictures`, `AltText` in `studio/tools/pages/Pictures.tsx` |

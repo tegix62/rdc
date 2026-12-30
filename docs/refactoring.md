@@ -99,8 +99,8 @@ Small: about one sitting. Medium: a few. Large: a project of its own.
 
 **Start here next** (30 Dec, merged up to D3 and D8):
 
-1. D1, the biggest relief. A picture's caption and a picture row's heading typed where they stand come first; the link
-   button and row shapes after. Show Chris pictures before building anything new (`docs/ui-rules.md`).
+1. The rest of D1: the link button on a picture, then row shapes. Show Chris pictures before building anything new
+   (`docs/ui-rules.md`).
 2. Then D5 and D6 (the fields that still send him to the old form), then D2 (large).
 3. Small ones that fit anywhere: D7, D12, D13.
 
@@ -111,7 +111,7 @@ column on a computer only when a change to /video is published.
 
 | # | What you run into | Which should win | What it still lacks before the old one can go | Size |
 |---|---|---|---|---|
-| D1 | **Edit in Pages throws you into the old form** for a picture's caption or link, a video's caption, and a picture row's heading and cell shapes. | Pages | Type the caption and row heading where they stand; a link button on a picture; row shape choices (or decide they go). | Medium |
+| D1 | **Edit in Pages still throws you into the old form** for a picture's link to a case study, and a picture row's cell shapes. Captions and row headings are typed where they stand (30 Dec, not yet seen in the real Studio). | Pages | A link button on a picture; row shape choices (or decide they go). Then the pencil on a picture and a video can go. | Small |
 | D2 | **Mosaic and Gather are in the plus menu, but you fill them in the old form.** Same for Stat callout, Achievements, Icon tray and Video hero, which the plus cannot add at all. | Pages | Adding and ordering pictures on a Mosaic and a Gather; typing in the others, or retiring the ones you no longer want (only Achievements is on a published page, once). | Large |
 | ~~D3~~ | **Done 30 Dec.** /video's words open in Pages as its first piece, as About, Blog and Contact do. Nothing on the site changes until a change to /video is published; then the words stand in the middle column on a computer. (Ms-paint was listed here by mistake: the site has no such page.) | | | |
 | D4 | **The contact form you edit is not the one visitors get.** /contact forwards to Tally, while Pages and Site let you word the built-in form. | Your call | If the built-in one: send a test through it first, then clear the Tally address in Site. If Tally: take the form and its words out. | Small (Tally wins: Medium) |

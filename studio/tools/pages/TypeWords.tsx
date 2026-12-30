@@ -112,7 +112,7 @@ const KINDS: [Exclude<Kind, null>, IconName, string][] = [['h2', 'heading', 'Hea
 /** Bold, Italic, the two headings, the two lists, Quote and Link, while words are typed. Pressed without taking the cursor
     out of the words. Link: the words chosen, or the one the cursor is in, and where they go, typed in the bar; empty takes
     the link away. The buttons stand in the bar itself, so where there is no room for all in a row (a phone), the bar takes two. */
-export function WordTools({onAdd}: {/** a plus: something between these paragraphs */ onAdd?: () => void}) {
+export function WordTools({onAdd, linkOnly}: {/** a plus: something between these paragraphs */ onAdd?: () => void; /** a caption: Link and nothing else */ linkOnly?: boolean}) {
   const [link, setLink] = useState<{key: string; fresh: boolean; href: string} | null>(null)
   const [bad, setBad] = useState(false)
   const [kind, setKindOn] = useState<Kind>(null)
@@ -178,9 +178,11 @@ export function WordTools({onAdd}: {/** a plus: something between these paragrap
   )
   return (
     <span data-word-tools style={{display: 'contents'}} onMouseDown={(e) => e.preventDefault()}>
-      <IconButton icon="bold" label="Bold" onPress={() => document.execCommand('bold')} data-bold="" />
-      <IconButton icon="italic" label="Italic" onPress={() => document.execCommand('italic')} data-italic="" />
-      {KINDS.map(([k, icon, label]) => <IconButton key={k} icon={icon} label={label} on={kind === k} onPress={() => toggle(k)} {...{[`data-${icon}`]: ''}} />)}
+      {!linkOnly && <>
+        <IconButton icon="bold" label="Bold" onPress={() => document.execCommand('bold')} data-bold="" />
+        <IconButton icon="italic" label="Italic" onPress={() => document.execCommand('italic')} data-italic="" />
+        {KINDS.map(([k, icon, label]) => <IconButton key={k} icon={icon} label={label} on={kind === k} onPress={() => toggle(k)} {...{[`data-${icon}`]: ''}} />)}
+      </>}
       <IconButton icon="link" label="Link" onPress={open} data-link="" />
       {onAdd && <IconButton icon="plus" label="Add here" onPress={onAdd} data-add-here="" />}
     </span>
@@ -188,9 +190,9 @@ export function WordTools({onAdd}: {/** a plus: something between these paragrap
 }
 
 /** `gap`: the space between paragraphs, px (none: the page's own styles say). `plain`: words stored as a string, so no
-    bold, italic or link. `line`: one line of them, which Enter ends. */
-interface Props {body: any[]; at: string; gap?: number; plain?: boolean; line?: boolean; look?: CSSProperties; /** Escape leaves the words as they were, instead of keeping what was typed */ escapeDrops?: boolean; onDone: (body: any[]) => void; onType?: (body: any[]) => void; onStop: () => void}
-export function TypeWords({body, at, gap, plain, line, look, escapeDrops, onDone, onType, onStop}: Props) {
+    bold, italic or link. `line`: one line of them, which Enter ends. `linkOnly`: a link and no other mark. */
+interface Props {body: any[]; at: string; gap?: number; plain?: boolean; line?: boolean; linkOnly?: boolean; look?: CSSProperties; /** Escape leaves the words as they were, instead of keeping what was typed */ escapeDrops?: boolean; onDone: (body: any[]) => void; onType?: (body: any[]) => void; onStop: () => void}
+export function TypeWords({body, at, gap, plain, line, linkOnly, look, escapeDrops, onDone, onType, onStop}: Props) {
   const el = useRef<HTMLDivElement>(null)
   const html = useRef({__html: toHtml(body)})
   const was = useRef(body)
@@ -205,7 +207,7 @@ export function TypeWords({body, at, gap, plain, line, look, escapeDrops, onDone
     const box = el.current!
     const doc = box.ownerDocument
     try { doc.execCommand('defaultParagraphSeparator', false, 'p'); doc.execCommand('styleWithCSS', false, 'false') } catch { /* the browser's own way */ }
-    const unmarked = (e: Event) => { const t = (e as InputEvent).inputType; if (plain ? t.startsWith('format') : t === 'formatUnderline' || t === 'formatStrikeThrough') e.preventDefault() }
+    const unmarked = (e: Event) => { const t = (e as InputEvent).inputType; if (plain || linkOnly ? t.startsWith('format') : t === 'formatUnderline' || t === 'formatStrikeThrough') e.preventDefault() }
     box.addEventListener('beforeinput', unmarked)
     doc.defaultView?.focus() // typed inside a frame (a room's preview): the frame takes the keys first
     box.focus({preventScroll: true})
@@ -252,7 +254,7 @@ export function TypeWords({body, at, gap, plain, line, look, escapeDrops, onDone
       onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
         if (e.key === 'Escape' && escapeDrops) over.current = true
         if (e.key === 'Escape' || (line && e.key === 'Enter')) { e.preventDefault(); e.currentTarget.blur(); return }
-        if ((e.metaKey || e.ctrlKey) && (plain ? /^[biu]$/i : /^u$/i).test(e.key)) { e.preventDefault(); return }
+        if ((e.metaKey || e.ctrlKey) && (plain || linkOnly ? /^[biu]$/i : /^u$/i).test(e.key)) { e.preventDefault(); return }
         /* Enter in an empty line of a list or a quote ends it */
         const p = e.key === 'Enter' ? caretLine(e.currentTarget.ownerDocument) : null
         if (p && ('list' in p.dataset || 'q' in p.dataset) && !p.textContent) { e.preventDefault(); setKind(p, null); e.currentTarget.dispatchEvent(new InputEvent('input', {bubbles: true})) }

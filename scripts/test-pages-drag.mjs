@@ -66,7 +66,8 @@ async function mount(view, id, height = view === 'computer' ? 2600 : 844) {
       if (type === 'touchStart') window.__finger = {el: document.elementFromPoint(x, y), x, y}
       const f = window.__finger
       if (x !== undefined) Object.assign(f, {x, y})
-      f.el.dispatchEvent(new PointerEvent(name, {bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: name === 'pointermove' ? -1 : 0, buttons: name === 'pointerup' || name === 'pointercancel' ? 0 : 1, clientX: f.x, clientY: f.y}))
+      /* one taken off the screen hears nothing: a real finger's events then go to the page */
+      ;(f.el.isConnected ? f.el : document.body).dispatchEvent(new PointerEvent(name, {bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: name === 'pointermove' ? -1 : 0, buttons: name === 'pointerup' || name === 'pointercancel' ? 0 : 1, clientX: f.x, clientY: f.y}))
     }, [type, x, y])
   }
   const hand = narrow ? {

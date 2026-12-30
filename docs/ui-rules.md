@@ -56,6 +56,7 @@ site gets a better version of a thing while the others keep the old one.
 | Undo and Redo; a list's own steps | `studio/tools/undo.ts` |
 | Title and the address that follows it | `useTitleAddress` in `studio/tools/pages/PageSettings.tsx` |
 | Things put in order by dragging: down, side by side, or tiles | `studio/tools/useDrag.ts` |
+| A piece of a page or post carried by mouse or finger | `studio/tools/pages/carry.ts` (held finger: `pages/hold.ts`) |
 | Words of the site typed where they stand, outside a page (the Site tab) | `studio/tools/site/Words.tsx` (over `pages/TypeWords.tsx`) |
 | Words drawn on the page when not typed in (headings, lists, quotes, links) | `DrawnWords`, `wordsCss` in `studio/tools/pages/DrawnWords.tsx` |
 | Typing on the page; Bold, Italic, headings, lists, Quote, Link, and what a paste keeps | `TypeWords`, `WordTools` in `studio/tools/pages/TypeWords.tsx` |

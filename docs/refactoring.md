@@ -45,6 +45,7 @@ tests, and most of the rest is the three fixes (`uploadJob.ts`, `keptChanges.ts`
 After overnight run 1 (29 Dec): **102,843**. After run 2: **101,237**.
 After the visible half of R12: **105,286** (105,106 before it). Up by the new tests; the studio code itself is about even.
 After the 29 Dec session with Chris (C7 to C9, F2 to F12, R7 to R10, P8, P9, S3): **100,532** (101,503 before it).
+After M7 (30 Dec, without M6): **100,836**. Up by its new test (about 270); the studio code is about even (+17).
 
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
 
@@ -123,7 +124,22 @@ goldens throughout):
 - [x] M5 One Shuffle history, with P12 fixed (P14).
 - [ ] M6 One rule for click, tap, tap again and Shift, keeping the word differences (also `test-pages-typing.mjs`,
   `test-pages-words.mjs`).
-- [ ] M7 One drag, last and riskiest (also `test-pages-feel.mjs`, `test-post-move.mjs`, WebKit, `stress-pages.mjs`).
+- [x] M7 One drag (30 Dec): `pages/carry.ts` follows the hand, scrolls at the screen's edges and puts the piece down,
+  for both canvases; `pages/edgeScroll.ts` is folded into it. Nothing a person sees changed. `test-pages-drag.mjs`
+  pins the gesture on both, mouse and finger. Picking up was already one (`hold.ts`). Geometry, resizing, phone
+  reordering and saving stay each canvas's own. Where pages and posts differ, all kept:
+  - On a phone, how far a held piece goes before it moves: a page 6px; a post 8px in Phone view, 4px in Computer view.
+    With a mouse both take 4px.
+  - A release the Studio never hears (the button turns out to be up): a page puts the piece down and saves; a post
+    gives the drag up; a post in Phone view goes on carrying it.
+  - Leaving for another page with a piece in the hand: a page gives the drag up; a post still saves the move when the
+    finger or button is let go.
+  - After a drop on a phone: a page keeps the piece picked; a post in Phone view lets go of the pick.
+  - A page scrolled under a still hand (mouse wheel) counts toward "moved"; a post counts the hand only (read).
+  Questions for Chris (not fixed): should these be the same on both, and which way?
+- [ ] Bugs found by M7, on both canvases, not fixed: a second finger's release puts the piece down where the first
+  one is (tested); Escape does not stop a drag, as it does in lists (tested); "finger" means the phone layout, so on a
+  touch screen as wide as a computer a swipe over a piece would carry it instead of scrolling (read, not tried).
 
 Stays separate on purpose: rows and boxes geometry, resizing, phone reordering, how each saves.
 

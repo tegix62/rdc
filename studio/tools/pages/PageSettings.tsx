@@ -18,6 +18,7 @@ import type {Change} from './usePageDoc'
 import {cdnSrc, Pictures} from './Pictures'
 import {newPicture} from '../../../src/lib/builder/edit'
 import {Plus} from './Plus'
+import {PostSettings} from './PostSettings'
 import {useKeyboard} from './PhoneChrome'
 import {ALERT, COLOR, INK, LABEL as NAME, NAVY} from '../look'
 
@@ -161,6 +162,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
           {[...new Set([...(doc._type === 'blogPost' ? POST_CATEGORIES : WORK_CATEGORIES), ...(doc.category ? [doc.category] : [])])].map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
       </>}
+      {doc?._type === 'blogPost' && <PostSettings doc={doc} write={write} enter={enter} phone={phone} />}
       {study && <>
         <label style={FIELD_LABEL} htmlFor="ps-client">Client</label>
         <input id="ps-client" data-field="client" style={FIELD} value={client} onChange={(e) => setClient(e.target.value)} onBlur={() => commitText('client', client)} onKeyDown={enter} />

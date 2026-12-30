@@ -99,7 +99,7 @@ Small: about one sitting. Medium: a few. Large: a project of its own.
 
 **Start here next** (30 Dec, merged up to D3 and D8):
 
-1. D5 and D6 (the fields that still send him to the old form), then D2 (large).
+1. D6 (the fields that still send him to the old form), then D2 (large).
 2. Small ones that fit anywhere: D7, D12, D13.
 
 Ask Chris before doing: D2 (which of the four other blocks to keep), D4 (Tally or the built-in contact form), D12
@@ -113,7 +113,7 @@ column on a computer only when a change to /video is published.
 | D2 | **Mosaic and Gather are in the plus menu, but you fill them in the old form.** Same for Stat callout, Achievements, Icon tray and Video hero, which the plus cannot add at all. | Pages | Adding and ordering pictures on a Mosaic and a Gather; typing in the others, or retiring the ones you no longer want (only Achievements is on a published page, once). | Large |
 | ~~D3~~ | **Done 30 Dec.** /video's words open in Pages as its first piece, as About, Blog and Contact do. Nothing on the site changes until a change to /video is published; then the words stand in the middle column on a computer. (Ms-paint was listed here by mistake: the site has no such page.) | | | |
 | D4 | **The contact form you edit is not the one visitors get.** /contact forwards to Tally, while Pages and Site let you word the built-in form. | Your call | If the built-in one: send a test through it first, then clear the Tally address in Site. If Tally: take the form and its words out. | Small (Tally wins: Medium) |
-| D5 | **A post's card picture, excerpt, date, author and audio are only in the old form.** Page settings shows just the header picture, category and description. | Page settings | Those five fields (or fewer, if you drop some). | Medium |
+| ~~D5~~ | **Done 30 Dec** (not yet seen in the real Studio): a post's card picture, excerpt, date, author and audio narration are in Page settings (`PostSettings.tsx`). | | | |
 | D6 | **A piece's Edit button opens the old form** for its video, magnifier scan and real width, hand-drawn alternate, pin to homepage and credits. | The Pieces panel | Those fields in the panel; video upload can reuse the Pages one. | Medium |
 | D7 | **A case study's search wording is written in three places:** Description in Page settings, plus "Search blurb" and the summary in the form. The blurb also shows on the page when there is no summary. | Page settings' Description, with the summary as the fallback | Copy blurbs into the summary where there is none, then drop the blurb. | Small |
 | ~~D8~~ | **Done 30 Dec** (not yet seen in the real Studio): "+ Create", search, and the plus in the forms lists are gone (`newDocumentChoices`, `StudioLook.tsx`). Left: the "Kept layouts" list in the forms. | | | |

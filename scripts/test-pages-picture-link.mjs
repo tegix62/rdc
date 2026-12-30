@@ -85,6 +85,34 @@ for (const size of SIZES) for (const id of ['here', 'bp1']) {
   await ctx.close()
 }
 
+/* many more case studies than fit: every one is there, and the list scrolls inside the screen */
+for (const size of SIZES) {
+  const ctx = await browser.newContext(size.opts)
+  const p = await ctx.newPage()
+  const name = `${size.name} with 30 case studies`
+  p.on('pageerror', (e) => errors.push(`${name}: ${e}`))
+  await p.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"/>'}))
+  await p.route(/video\.test/, (r) => r.fulfill({status: 204, body: ''}))
+  await p.route('https://tool.test/', (r) => r.fulfill({status: 200, contentType: 'text/html', body: `<meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><div id=app style="height:${size.opts.viewport.height}px"></div>`}))
+  await p.goto('https://tool.test/')
+  const many = docs()
+  for (let i = 10; i < 40; i++) many[`s${i}`] = study(`s${i}`, `Study ${i}`, {orderRank: `0|a${i}:`})
+  await p.evaluate((d) => { window.__docs = d; window.__route = {}; window.__groq = true }, many)
+  await p.addScriptTag({content: bundle})
+  const tap = async (sel) => { const l = p.locator(`${sel}:visible`).first(); await l.scrollIntoViewIfNeeded(); if (size.opts.hasTouch) await l.tap(); else await l.click(); await p.waitForTimeout(400) }
+  if (!(await p.locator('[data-page-entry]').count())) await tap('[data-back]')
+  await tap('[data-page-entry="here"]'); await p.waitForTimeout(600)
+  await tap('[data-item="one"]'); await tap('[data-bar-link]')
+  const seen = await p.locator('[data-case-list]').evaluate((e) => { const r = e.getBoundingClientRect(); return {n: e.querySelectorAll('[data-case-pick]').length, inside: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, scrolls: e.scrollHeight > e.clientHeight, tall: Math.round(r.height)} })
+  check(`${name}: all of them are listed`, seen.n === 32, JSON.stringify(seen))
+  check(`${name}: the list stays on the screen and scrolls`, seen.inside && seen.scrolls && seen.tall >= 200, JSON.stringify(seen))
+  await tap('[data-case-pick="s39"]')
+  const to = await p.evaluate(() => window.__docs['drafts.here'].sections[0].items[0].linkTo?._ref)
+  check(`${name}: the last one can be reached and picked`, to === 's39', String(to))
+  if (process.env.SHOTS) await p.screenshot({path: path.join(process.env.SHOTS, `many-${size.name}.png`)})
+  await ctx.close()
+}
+
 check('no errors in the browser', !errors.length, errors.join('\n'))
 await browser.close()
 finish()

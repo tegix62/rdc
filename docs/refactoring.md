@@ -82,7 +82,7 @@ GitHub's checks on that commit pass. If anything fails, leave it on the branch a
 - Code 101,503 to 100,532 lines.
 - Left: M6 and M7 (one tap rule and one drag across the two Pages canvases; riskiest, want a phone to hand), P16 and
   the rest of R12 (visible changes), T11 (one Safari-engine stall), posts taking a dropped file (a feature).
-- Needs Chris: are the Merch layout rules still what he wants (T8)? Is About meant to show no collage (T8)?
+- Very big sets open at a side on Merch (T8, Chris 30 Dec). (About showing no collage is on purpose.)
 
 ## Pages
 
@@ -320,9 +320,13 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
   - `test-world-page` passes on a local build: its two preview failures belong to that site's state.
   - `test-merch-view` fails 6 layout checks (merch against wordmarks, rows beside a shirt, wordmarks together), and
     how many moves with the order a build happens to deal the tiles in; so does one row check in `test-shared-gather`.
-    Compare two builds only with the same page. **needs Chris:** are these still the rules you want for Merch?
+    Compare two builds only with the same page. Chris: yes (30 Dec). Fixed 30 Dec (bug, seen on Merch):
+    rows beside a shirt opened left or right now fill it, and on a phone two or more wordmarks keep their own
+    smaller row. A set with more than 20 other pieces
+    (DumpStat) opens at the nearer side, not the middle (Chris, 30 Dec).
   - `test-loupe` now looks at the magnifier on `/collage` (it opened preview pages the site no longer has) and passes
-    there, computer and phone. Its one failure: About shows no collage, live too. **needs Chris:** is that on purpose?
+    there, computer and phone. About shows no
+    collage on purpose (Chris, 30 Dec), so the test no longer looks for one there.
 - [x] T9 18 browser tests are in no workflow. **Not worth it:** they pass, `npm test` runs them before every merge, and
   adding them makes every GitHub run longer.
 - [x] T3 Browser tests run one after another and pause for fixed times. **Not worth it for now:** running them side by

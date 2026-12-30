@@ -173,6 +173,13 @@ export function createRows(iso: any, getView: () => string | null) {
       const t = colW * KIND_HEIGHT[r.kind];
       return r.items.reduce((w, it) => w + (t - 2 * pad) * it.a + 2 * pad, 0);
     };
+    /*
+      On a phone two or more wordmarks have their own row, last. Folded into
+      the rows beside them they took that kind's height, came out larger than
+      the merch and landed apart.
+    */
+    const held = n <= 4 ? runs.filter((r) => r.kind === 1 && r.items.length > 1) : [];
+    runs = runs.filter((r) => !held.includes(r));
     for (let merged = true; merged && runs.length > 1; ) {
       merged = false;
       for (let i = 0; i < runs.length; i++) {
@@ -187,6 +194,8 @@ export function createRows(iso: any, getView: () => string | null) {
         break;
       }
     }
+
+    runs.push(...held);
 
     /*
       How many of the run's remaining pieces go in this row: the first row
@@ -285,7 +294,9 @@ export function createRows(iso: any, getView: () => string | null) {
         // stretch - unless that blows a short row up past ROW_MAX of its
         // height, and then it keeps that cap and sits left.
         const flush = (best.width - 2 * pad * items.length) / sumA + 2 * pad;
-        const h = flush <= t * ROW_MAX * ROW_GIVE ? flush : t * ROW_MAX;
+        let h = flush <= t * ROW_MAX * ROW_GIVE ? flush : t * ROW_MAX;
+        // A phone's held wordmarks stay under the merch's height, short of the far edge if need be.
+        if (held.includes(run)) for (const r of rows) if (r.items.some((it) => tileKind(it.el) === 0)) h = Math.min(h, r.h / 1.35);
         rows.push({items, x: best.a * colW, top: best.top, h, cols: [best.a, best.b]});
         lastOf[ri] = {a: best.a, b: best.b};
         for (let c = best.a; c <= best.b; c++) ys[c] = best.top + h;
@@ -315,7 +326,7 @@ export function createRows(iso: any, getView: () => string | null) {
     level; anything else - and a project too big to fit at the floor -
     goes on to the planner below, unchanged.
   */
-  const planBand = (els: HTMLElement[], m: any, pad: number) => {
+  const planBand = (els: HTMLElement[], m: any, pad: number, least = 1) => {
     const opened = m.__pfOpened as {col: number; span: number; y: number; h: number} | undefined;
     const colW: number = m.columnWidth;
     const n: number = m.cols;
@@ -350,7 +361,7 @@ export function createRows(iso: any, getView: () => string | null) {
         i--;
       }
     // Wordmarks read small; a shirt or a photograph needs more room to read at all.
-    const floorOf = (kind: number) => colW * (kind === 1 ? 0.55 : 0.9);
+    const floorOf = (kind: number) => colW * (kind === 1 ? 0.55 : 0.9) * least;
     const cap = Math.min(colW * 2.6, opened.h * 0.45);
     const flushH = (items: {a: number}[]) => (width - 2 * pad * items.length) / items.reduce((s, it) => s + it.a, 0) + 2 * pad;
     type Row = {items: {el: HTMLElement; a: number}[]; h: number; flush: number; kind: number};
@@ -607,7 +618,8 @@ export function createRows(iso: any, getView: () => string | null) {
       if (!hardFailures(measure(si.input, zones)).filter((f) => f !== 'pastWindow').length) return seat(m, els, si, zones);
     }
     // The tidy's planner, where it can fill the band (FILL THE BAND, KIND BY KIND) - laid below if it beats this one.
-    const band = tidy ? planBand(els, m, pad) : null;
+    // Merch: too many pieces for the floor left the rows ending at two thirds or past the foot; then let them read smaller.
+    const band = tidy || getView() ? (planBand(els, m, pad) ?? (getView() ? planBand(els, m, pad, 0.7) : null)) : null;
     const opened = m.__pfOpened as {span: number; y: number; h: number} | undefined;
     let plan = simulateRows(els, m.colYs, colW, n, pad, colW);
     if (opened && opened.span < n) {

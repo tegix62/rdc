@@ -2,7 +2,8 @@
   The collage magnifier, driven by a real mouse and a real finger in a real browser, on the first piece under glass on
   /collage: hover and check the glass opens, sits under the pointer and fills with sharp patches - and how long that
   takes, which is the number the whole idea depends on. Then a click (closer), a move (new patches), leaving the
-  picture (glass gone), and on a phone press and hold. Then a quick pass over /collage and /about. Screenshots of the
+  picture (glass gone), and on a phone press and hold. Then a quick pass over /collage.
+  About shows no collage (Chris, 30 Dec), so it is not looked at. Screenshots of the
   glass open are kept for a look by eye.
 
   Usage: node scripts/test-loupe.mjs [base-url] [out-dir]
@@ -261,12 +262,8 @@ const browser = await chromium.launch()
   await ctx.close()
 }
 
-/*
-  Both pages with a piece under glass, the series at /collage and the one collage on About.
-  A quick pass each: hover the first scanned piece, the glass opens and
-  goes sharp; and on /collage every piece is a square and captioned.
-*/
-for (const path of ['/collage', '/about']) {
+/* The series at /collage: every piece a square and captioned, and the first one under glass. */
+for (const path of ['/collage']) {
   const page = await browser.newPage({viewport: {width: 1440, height: 900}, deviceScaleFactor: 2})
   const res = await page.goto(`${BASE}${path}`, {waitUntil: 'load', timeout: 60_000})
   console.log(`\n${path} at 1440x900`)

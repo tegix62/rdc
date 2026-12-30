@@ -2040,7 +2040,12 @@ if (emptyFilters.length > 0) {
             rest of the project one piece to a row - measured, a third of
             all orphan rows. So it opens on whichever side it was nearer.
           */
-          if (zone === 'middle' && !inMerch()) zone = f < 0.5 ? 'left' : 'right';
+          /*
+            Nor the middle for a big set: it splits the free space into two
+            narrow sides, and DumpStat's 27 pieces ran past the shirt's foot
+            (Chris, 30 Dec: open a set that big at the nearer side).
+          */
+          if (zone === 'middle' && (!inMerch() || roles.rest.length > 20)) zone = f < 0.5 ? 'left' : 'right';
         }
         let shirtCol = Math.max(0, Math.floor((cols - S) / 2));
         let cardCol = shirtCol;

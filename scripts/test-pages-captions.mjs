@@ -109,6 +109,10 @@ for (const size of SIZES) for (const id of ['pg1', 'bp1']) {
   await t.tap('[data-bar-heading]')
   await p.keyboard.type('Second row'); await p.keyboard.press('Enter'); await t.wait(400)
   check(`${name}: the new heading is saved`, (await t.row('sr')).heading === 'Second row', JSON.stringify(await t.row('sr')))
+  await t.tap('[data-undo]'); await t.wait(500)
+  check(`${name}: Undo takes the new heading away, and only that`, !(await t.row('sr')).heading && t.said((await t.item('sr', 'bare')).caption) === 'New words', JSON.stringify(await t.row('sr')))
+  await t.tap('[data-redo]'); await t.wait(500)
+  check(`${name}: Redo brings it back`, (await t.row('sr')).heading === 'Second row', JSON.stringify(await t.row('sr')))
   if (process.env.SHOTS) await p.screenshot({path: path.join(process.env.SHOTS, `saved-${size.name}-${id}.png`)})
   await t.ctx.close()
 }

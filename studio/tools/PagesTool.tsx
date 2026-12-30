@@ -217,6 +217,7 @@ function PagesTool() {
       const sec = all.find((s: any) => s._key === p.rowKey)
       return !sec || isOwnBlock(sec._type) ? all : removeItem(all, p.rowKey, sec._type === 'mediaRowSection' ? p.itemKey : undefined)
     }, now.current)),
+    self: openId ?? undefined,
     onHeading: (rowKey, text) => apply(setHeading(now.current, rowKey, text)),
     onWords: (rowKey, itemKey, body) => apply(setBody(now.current, rowKey, itemKey, body)),
     onImage: (rowKey, itemKey, assetId) => later((all) => setImage(all, rowKey, itemKey, assetId)),

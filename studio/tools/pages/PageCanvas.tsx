@@ -102,6 +102,8 @@ export interface CanvasApi {
   onRemovePicks: (picks: Pick[]) => void
   /** A text section's heading, after typing in it. */
   onHeading: (rowKey: string, text: string) => void
+  /** The page being edited. */
+  self?: string
   /** All the words of a text, after typing in them. */
   onWords: (rowKey: string, itemKey: string | null, body: any[]) => void
   /** A picture picked for an item. */
@@ -708,7 +710,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       onHeading={media && !secOf(pickedRow.key).heading ? () => typeRow(null, pickedRow, null) : undefined}
       video={video ? {phone: onPhone, item: itemOf(secOf(pickedRow.key), pickedItem.key), onSet: (f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v), onPoster: () => askPicture(pickedRow.key, pickedItem.key, true), onEdit: () => api!.onEditItem?.(pickedRow.key, pickedItem.key)} : undefined}
       onPicture={(picture && pickedItem.kind === 'image') || home ? () => askPicture(pickedRow.key, pickedItem.key) : undefined}
-      onEdit={picture && pickedItem.kind === 'image' ? () => api!.onEditItem?.(pickedRow.key, pickedItem.key) : pickedRow.kind === 'block' && hasEdit(pickedRow.type) ? () => api!.onEditBlock(pickedRow.key) : undefined}
+      link={own && picture && own._type === 'mediaImage' && own.image?.asset ? {of: pickedItem.key, value: own.linkTo?._ref, self: api!.self, onSet: (v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, 'linkTo', v)} : undefined}
+      onEdit={pickedRow.kind === 'block' && hasEdit(pickedRow.type) ? () => api!.onEditBlock(pickedRow.key) : undefined}
       settings={picture && <>
         <Group>
           <IconButton icon="normal" label="Normal width" on={!pickedRow.edge && !(canWide && pickedRow.wide)} onPress={() => setWidth(pickedRow, 'normal')} data-bar-normal="" />

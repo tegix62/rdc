@@ -5,11 +5,13 @@
 import type {ComponentProps, ReactNode} from 'react'
 import {IconButton} from '../button'
 import {BlockFields} from './BlockFace'
+import {CaseLink} from './CaseLink'
+import type {CaseLinkProps} from './CaseLink'
 import {KeyboardDown, RemoveButton} from './PhoneChrome'
 import {WordTools} from './TypeWords'
 import {VideoSettings} from './VideoSettings'
 
-export function PickButtons({video, onPicture, onEdit, settings, onWords, words, keyboard, onCaption, onHeading, onRemove}: {
+export function PickButtons({video, onPicture, onEdit, settings, onWords, words, keyboard, onCaption, onHeading, link, onRemove}: {
   video?: ComponentProps<typeof VideoSettings>
   onPicture?: () => void
   /** Edit: a picture's or a block's form. */
@@ -23,6 +25,8 @@ export function PickButtons({video, onPicture, onEdit, settings, onWords, words,
   /** A picture with no caption yet, and its row with no heading: the cursor into a new one. */
   onCaption?: () => void
   onHeading?: () => void
+  /** A picture's link to a case study; `of`: which picture's, so another's list starts shut. */
+  link?: CaseLinkProps & {of: string}
   keyboard?: boolean
   onRemove?: () => void
 }) {
@@ -32,6 +36,7 @@ export function PickButtons({video, onPicture, onEdit, settings, onWords, words,
       {onPicture && <IconButton icon="picture" label="Change image" onPress={onPicture} data-change-image="" />}
       {onCaption && <IconButton icon="caption" label="Caption" onPress={onCaption} data-bar-caption="" />}
       {onHeading && <IconButton icon="heading" label="Heading" onPress={onHeading} data-bar-heading="" />}
+      {link && <CaseLink key={link.of} value={link.value} self={link.self} onSet={link.onSet} />}
       {onEdit && <IconButton icon="edit" label="Edit" onPress={onEdit} data-bar-edit="" />}
       {settings}
       {onWords && <IconButton icon="edit" label="Edit" onPress={onWords} data-bar-edit="" />}

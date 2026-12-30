@@ -552,9 +552,9 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     setRowTyping({row, item})
   }
   /* rubbed out, the field goes: on the post as it is now */
-  const setRow = (row: string, item: string | null, value: any) => write((d: any) => {
+  const setRow = (row: string, item: string | null, value: any, field = 'caption') => write((d: any) => {
     const all: any[] = Array.isArray(d.body) ? d.body : []
-    const next = item === null ? setHeading(all, row, value ?? '') : setItemField(all, row, item, 'caption', value)
+    const next = item === null ? setHeading(all, row, value ?? '') : setItemField(all, row, item, field, value)
     return next === all ? null : {body: next}
   })
   const edit: EditApi = {editing, setEditing, commit: (was, next) => { typed.current = next; write({body: putWords(list, was, next)}, {body: list}) },
@@ -837,14 +837,17 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const rowOfPick = one && pickedFirst?._type === 'mediaRowSection' && typeof pickedFirst._key === 'string' ? pickedFirst : null
   const media: any[] = (rowOfPick?.items ?? []).filter((i: any) => i?._type === 'mediaImage' || i?._type === 'mediaVideo')
   const forCaption = media.find((i) => i._key === pressed.current) ?? media.find((i) => !captionWords(i.caption))
+  /* the link is for the picture pressed, or the row's first */
+  const linked = media.find((i) => i._key === pressed.current) ?? media[0]
   const actions = rowTyping?.item === null && !phone ? null : rowTyping && !quiet && !out ? <PickButtons words={rowTyping.item === null ? undefined : {linkOnly: true}} keyboard={!!phone && !beside} /> : newWords && !quiet && !out ? <PickButtons words={{onAdd: plusInWords}} keyboard={!!phone && !beside} /> : !(picked.length && !quiet && !out) ? null : (
     <PickButtons
       onCaption={forCaption && !captionWords(forCaption.caption) && (forCaption.image?.asset || forCaption._type === 'mediaVideo') ? () => typeRow(null, rowOfPick!._key, forCaption._key) : undefined}
       onHeading={media.length && !rowOfPick!.heading ? () => typeRow(null, rowOfPick!._key, null) : undefined}
       video={one && pickedVideo && typeof pickedFirst?._key === 'string' ? {phone: !!phone, item: pickedVideo, onSet: setVideo, onPoster: () => { askPicture(true) }, onEdit: () => onEdit(pickedFirst._key, pickedVideo._key)} : undefined}
       onPicture={one && pickedPicture ? () => { askPicture() } : undefined}
-      /* the form at this picture: its caption and alt text are typed there, as a video's are */
-      onEdit={one && pickedPicture && pickedPicture.item !== NEW_ITEM && !pickedVideo ? () => onEdit(pickedPicture.key, pickedPicture.item) : undefined}
+      link={linked?._type === 'mediaImage' && linked.image?.asset ? {of: linked._key, value: linked.linkTo?._ref, self: doc._id, onSet: (v) => setRow(rowOfPick!._key, linked._key, v, 'linkTo')} : undefined}
+      /* a picture that is a piece of its own: its form */
+      onEdit={one && pickedPicture && !pickedPicture.item && !pickedVideo ? () => onEdit(pickedPicture.key, pickedPicture.item) : undefined}
       onWords={text && !editing ? () => { const items = pickedCell?.piece.items ?? []; if (canType(items)) setEditing(items[items.length - 1]._key); else onEdit(pickedFirst._key) } : undefined}
       words={text && editing ? {onAdd: plusInWords} : undefined}
       keyboard={text && !!editing && !!phone && !beside}

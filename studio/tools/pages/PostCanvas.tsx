@@ -52,7 +52,7 @@ import {dashed, Plus, PlusButton} from './Plus'
 import {Clip, useClips} from './Clip'
 import {BlockFace, hasFields, videoInRow} from './BlockFace'
 import {PickButtons, PieceFields, underPiece} from './PickedPiece'
-import {newPicture, setHeading, setImage, setItemField} from '../../../src/lib/builder/edit'
+import {newPicture, setHeading, setImage, setItemField, setRow as setRowField} from '../../../src/lib/builder/edit'
 import {DealsStrip, useDeals} from './DealsStrip'
 import {pageSize} from './PageCanvas'
 import {useDeleteKey} from './useDeleteKey'
@@ -846,6 +846,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       video={one && pickedVideo && typeof pickedFirst?._key === 'string' ? {phone: !!phone, item: pickedVideo, onSet: setVideo, onPoster: () => { askPicture(true) }, onEdit: () => onEdit(pickedFirst._key, pickedVideo._key)} : undefined}
       onPicture={one && pickedPicture ? () => { askPicture() } : undefined}
       link={linked?._type === 'mediaImage' && linked.image?.asset ? {of: linked._key, value: linked.linkTo?._ref, self: doc._id, onSet: (v) => setRow(rowOfPick!._key, linked._key, v, 'linkTo')} : undefined}
+      rowShape={media.length ? {of: rowOfPick!._key, layout: rowOfPick!.rowLayout, shape: rowOfPick!.cellShape, onSet: (f, v) => write((d: any) => { const all: any[] = Array.isArray(d.body) ? d.body : []; const next = setRowField(all, rowOfPick!._key, f, v); return next === all ? null : {body: next} })} : undefined}
       /* a picture that is a piece of its own: its form */
       onEdit={one && pickedPicture && !pickedPicture.item && !pickedVideo ? () => onEdit(pickedPicture.key, pickedPicture.item) : undefined}
       onWords={text && !editing ? () => { const items = pickedCell?.piece.items ?? []; if (canType(items)) setEditing(items[items.length - 1]._key); else onEdit(pickedFirst._key) } : undefined}

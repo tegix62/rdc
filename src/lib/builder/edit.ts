@@ -49,7 +49,7 @@ export function removeItem(sections: Sections, rowKey: string, itemKey?: string)
 }
 
 /** Edge to edge, Panel or Full width on a media row. */
-export function setRow(sections: Sections, rowKey: string, field: 'edgeToEdge' | 'panel' | 'wide', value: boolean | string): Sections {
+export function setRow(sections: Sections, rowKey: string, field: 'edgeToEdge' | 'panel' | 'wide' | 'rowLayout' | 'cellShape', value: boolean | string): Sections {
   const i = indexOf(sections, rowKey)
   if (i < 0 || !isRow(sections[i])) return sections
   return sections.map((s, j) => (j === i ? {...s, [field]: value} : s))

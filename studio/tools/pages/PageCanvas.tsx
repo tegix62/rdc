@@ -96,7 +96,7 @@ export interface CanvasApi {
   /** Places it, and gives back the new section. */
   onPlace: (at: number, kind: string) => any
   onAddToRow: (rowKey: string, end: 'start' | 'end', kind: 'image' | 'text') => any
-  onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel' | 'wide', value: boolean | string) => void
+  onSetRow: (rowKey: string, field: 'edgeToEdge' | 'panel' | 'wide' | 'rowLayout' | 'cellShape', value: boolean | string) => void
   onRemove: (rowKey: string, itemKey: string | null) => void
   /** Delete or Backspace: every picked piece goes, in one change. */
   onRemovePicks: (picks: Pick[]) => void
@@ -711,6 +711,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       video={video ? {phone: onPhone, item: itemOf(secOf(pickedRow.key), pickedItem.key), onSet: (f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v), onPoster: () => askPicture(pickedRow.key, pickedItem.key, true), onEdit: () => api!.onEditItem?.(pickedRow.key, pickedItem.key)} : undefined}
       onPicture={(picture && pickedItem.kind === 'image') || home ? () => askPicture(pickedRow.key, pickedItem.key) : undefined}
       link={own && picture && own._type === 'mediaImage' && own.image?.asset ? {of: pickedItem.key, value: own.linkTo?._ref, self: api!.self, onSet: (v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, 'linkTo', v)} : undefined}
+      rowShape={media ? {of: pickedRow.key, layout: secOf(pickedRow.key).rowLayout, shape: secOf(pickedRow.key).cellShape, onSet: (f, v) => api!.onSetRow(pickedRow.key, f, v)} : undefined}
       onEdit={pickedRow.kind === 'block' && hasEdit(pickedRow.type) ? () => api!.onEditBlock(pickedRow.key) : undefined}
       settings={picture && <>
         <Group>

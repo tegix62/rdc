@@ -6,12 +6,14 @@ import type {ComponentProps, ReactNode} from 'react'
 import {IconButton} from '../button'
 import {BlockFields} from './BlockFace'
 import {CaseLink} from './CaseLink'
+import {RowShape} from './RowShape'
+import type {RowShapeProps} from './RowShape'
 import type {CaseLinkProps} from './CaseLink'
 import {KeyboardDown, RemoveButton} from './PhoneChrome'
 import {WordTools} from './TypeWords'
 import {VideoSettings} from './VideoSettings'
 
-export function PickButtons({video, onPicture, onEdit, settings, onWords, words, keyboard, onCaption, onHeading, link, onRemove}: {
+export function PickButtons({video, onPicture, onEdit, settings, onWords, words, keyboard, onCaption, onHeading, link, rowShape, onRemove}: {
   video?: ComponentProps<typeof VideoSettings>
   onPicture?: () => void
   /** Edit: a picture's or a block's form. */
@@ -27,6 +29,8 @@ export function PickButtons({video, onPicture, onEdit, settings, onWords, words,
   onHeading?: () => void
   /** A picture's link to a case study; `of`: which picture's, so another's list starts shut. */
   link?: CaseLinkProps & {of: string}
+  /** A picture row's way of sharing its width; `of`: which row's. */
+  rowShape?: RowShapeProps & {of: string}
   keyboard?: boolean
   onRemove?: () => void
 }) {
@@ -37,6 +41,7 @@ export function PickButtons({video, onPicture, onEdit, settings, onWords, words,
       {onCaption && <IconButton icon="caption" label="Caption" onPress={onCaption} data-bar-caption="" />}
       {onHeading && <IconButton icon="heading" label="Heading" onPress={onHeading} data-bar-heading="" />}
       {link && <CaseLink key={link.of} value={link.value} self={link.self} onSet={link.onSet} />}
+      {rowShape && <RowShape key={rowShape.of} layout={rowShape.layout} shape={rowShape.shape} onSet={rowShape.onSet} />}
       {onEdit && <IconButton icon="edit" label="Edit" onPress={onEdit} data-bar-edit="" />}
       {settings}
       {onWords && <IconButton icon="edit" label="Edit" onPress={onWords} data-bar-edit="" />}

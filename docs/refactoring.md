@@ -46,6 +46,8 @@ After overnight run 1 (29 Dec): **102,843**. After run 2: **101,237**.
 After the visible half of R12: **105,286** (105,106 before it). Up by the new tests; the studio code itself is about even.
 After the 29 Dec session with Chris (C7 to C9, F2 to F12, R7 to R10, P8, P9, S3): **100,532** (101,503 before it).
 
+After M6 (30 Dec): **100,784**. Up by its new test (the two canvases came out even).
+
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
 
 ## Overnight runs (Chris, 29 Dec: unattended, large internal changes allowed, he sees them later)
@@ -121,8 +123,18 @@ goldens throughout):
 - [x] M4 Share a picked piece's buttons, and placing the Button, Embed and video fields (`pages/PickedPiece.tsx`;
   pictures at 1440 and 390 identical before and after).
 - [x] M5 One Shuffle history, with P12 fixed (P14).
-- [ ] M6 One rule for click, tap, tap again and Shift, keeping the word differences (also `test-pages-typing.mjs`,
-  `test-pages-words.mjs`).
+- [x] M6 One rule for click, tap, tap again and Shift (30 Dec): `pages/taps.ts`, used by both canvases; nothing a
+  person sees changed. `test-pages-taps.mjs` pins it on both, computer and phone (run it for M7 too).
+  For M7: presses and drags are as they were. A post on a computer picks on the press (`begin`), a page when the
+  press is let go (`endDrag`). A case study's top (`CaseTop.tsx`) has its own press rule and was left.
+  Where pages and posts differ, both kept:
+  - Words that cannot be typed where they stand: on a post one click (or one tap in Phone view) opens the form; on a
+    page it only picks them, and a double click (or two quick taps) opens the form.
+  - On a phone with something else picked, tapping an empty picture box: a post opens the pictures; a page only picks
+    the box (its Image button still opens them).
+  - Shift on a touch screen as wide as a computer (a tablet with a keyboard): a page adds to the pick; a post picks
+    only that box.
+  Questions for Chris (not fixed; bugs or on purpose?): should the three above be the same on both, and which way?
 - [ ] M7 One drag, last and riskiest (also `test-pages-feel.mjs`, `test-post-move.mjs`, WebKit, `stress-pages.mjs`).
 
 Stays separate on purpose: rows and boxes geometry, resizing, phone reordering, how each saves.

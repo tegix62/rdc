@@ -42,6 +42,7 @@ import {useKeepTyping} from './useKeepTyping'
 import {afterPress, OnPiece} from './PhoneChrome'
 import type {Beside} from './PhoneChrome'
 import {tappedAt} from './caret'
+import {addOrDrop, oneOrNone, tapDoes, tappedTwice, type LastTap} from './taps'
 import {cdnSrc, Pictures} from './Pictures'
 import {edgeScroll} from './edgeScroll'
 import {useHold, type Press} from './hold'
@@ -386,7 +387,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   }, [editing, model])
   const fingers = useMemo(coarse, [])
   const justDragged = useRef(false) // a drag just ended: the tap it ends with is not a pick
-  const lastTap = useRef<{index: number; t: number} | null>(null)
+  const lastTap = useRef<LastTap>(null)
   const titleDown = useRef(false) // the press began on the title while nothing was being typed
 
   /* one change, one patch: the layout as the draft's layoutSpec; Undo (the tool's) puts the earlier one back */
@@ -480,19 +481,28 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     if (canType(piece.items)) { tappedAt(e.clientX, e.clientY); setEditing(key) }
     else onEdit(key)
   }
-  /* A tap on a phone picks the box and no other, or lets go of it if it was picked. Two taps in a row on words type in them. */
+  /* A click or a tap on a box (taps.ts). On a computer the pick itself is made by the press (begin). */
   const tapCell = (e: React.MouseEvent, c: Cell) => {
     if (justDragged.current || (e.target as HTMLElement).closest('[contenteditable]')) return
     /* on the click, not the press: under a finger the click would land on the pictures */
-    if (!phone) { if (!e.shiftKey && !out) { if (allWords(c.piece.items)) typeAt(e, c.piece); else askEmpty(c) } return }
-    const now = Date.now()
-    const before = lastTap.current
-    lastTap.current = {index: c.index, t: now}
-    /* in Phone view one tap on words types there */
-    if (phone === 'phone' && allWords(c.piece.items)) { setPicked([c.index]); typeAt(e, c.piece); return }
-    if (before && before.index === c.index && now - before.t < 380 && allWords(c.piece.items)) { lastTap.current = null; setPicked([c.index]); typeAt(e, c.piece); return }
+    const words = allWords(c.piece.items)
+    if (!phone) {
+      const does = tapDoes('computer', {words, shift: e.shiftKey})
+      if (!out && does === 'type') typeAt(e, c.piece)
+      if (!out && does === 'only') askEmpty(c)
+      return
+    }
+    const key = String(c.index)
+    const does = tapDoes(phone, {words, shift: e.shiftKey, twice: tappedTwice(lastTap.current, key)})
+    lastTap.current = {key, t: Date.now()}
+    if (does === 'type') {
+      if (phone === 'wide') lastTap.current = null
+      setPicked([c.index])
+      typeAt(e, c.piece)
+      return
+    }
     if (!picked.length) askEmpty(c)
-    setPicked((p) => (p.includes(c.index) ? [] : [c.index])) // one at a time: another may be off the screen
+    setPicked((p) => oneOrNone(p, c.index, (i) => i === c.index))
   }
   const changeImage = (assetId: string, key: string, itemKey?: string, field: 'image' | 'videoPoster' = 'image') => {
     /* on the post as it is when the picture is there: an upload takes a while, and words may have been typed meanwhile */
@@ -637,7 +647,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const begin = (e: React.PointerEvent | Press, index: number, mode: Mode) => {
     if (!layout || !model) return
     if ('preventDefault' in e) { e.preventDefault(); e.stopPropagation() }
-    if ('shiftKey' in e && e.shiftKey && !fingers && mode === 'move') { setPicked((p) => (p.includes(index) ? p.filter((x) => x !== index) : [...p, index])); return }
+    if ('shiftKey' in e && e.shiftKey && !fingers && mode === 'move') { setPicked((p) => addOrDrop(p, index, (i) => i === index)); return }
     setPicked([index])
     const cell = model.cells.find((c) => c.index === index)
     const sc = scroller.current

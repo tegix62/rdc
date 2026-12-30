@@ -39,6 +39,7 @@ import {BESIDE_W, OnPiece, PanelChoice} from './PhoneChrome'
 import {Group, IconButton} from '../button'
 import type {Beside} from './PhoneChrome'
 import {caretToTap, tappedAt} from './caret'
+import {addOrDrop, oneOrNone, tapDoes, tappedTwice, type LastTap} from './taps'
 import {HEADING, newPicture, setBody} from '../../../src/lib/builder/edit'
 import {isLine} from '../../../src/lib/blocks'
 import {WorkFace} from './WorkFace'
@@ -215,7 +216,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const sized = useMemo(() => (sections.some((s: any) => isMeasured(s._type)) ? sections.map((s: any) => (isMeasured(s._type) ? {...s, tall: tall[s._key]} : s)) : sections), [sections, tall])
   const stripLeft = useRef<Record<string, number>>({}) // how far each strip is scrolled sideways
   const tap = useRef<{key: string; x: number; y: number; moved: boolean} | null>(null) // a finger down on a piece that is not picked
-  const lastTap = useRef<{key: string; t: number} | null>(null)
+  const lastTap = useRef<LastTap>(null)
   const emptyTapped = useRef<Pick | null>(null)
   const typed = useRef(false) // the press on empty page began while words were being typed
 
@@ -353,8 +354,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const pickItem = (r: RowBox, it: RowItem, more = false) => {
     setAsking(null)
     if (!more) { setPicked({rowKey: r.key, itemKey: it.key}); return }
-    const has = picks.some((p) => p.rowKey === r.key && p.itemKey === it.key)
-    setPicks(has ? picks.filter((p) => !(p.rowKey === r.key && p.itemKey === it.key)) : [...picks, {rowKey: r.key, itemKey: it.key}])
+    setPicks(addOrDrop(picks, {rowKey: r.key, itemKey: it.key}, (p) => p.rowKey === r.key && p.itemKey === it.key))
   }
   const dropFor = (d: Drag, p: {x: number; y: number}): Drop | null => {
     if (d.kind === 'loose') {
@@ -455,20 +455,20 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       const empty = r.kind === 'pictures' && it.kind === 'image' && !itemOf(secOf(r.key), it.key)?.image?.asset && !e.shiftKey
       /* opened by the click that follows, not here: under a finger that click would land on the pictures */
       emptyTapped.current = empty && !(onPhone && picks.length) ? {rowKey: r.key, itemKey: it.key} : null
-      /* one click on a line of Home's own words types there, as on any words */
-      const spot = isOwnBlock(r.type) && !e.shiftKey && (phone !== 'wide' || (lastTap.current?.key === `${r.key}:${it.key}` && Date.now() - lastTap.current.t < 380)) ? (e.target as HTMLElement).closest<HTMLElement>('[data-line]') : null
+      /* a line of Home's own words is typed in as any words are */
+      const spot = isOwnBlock(r.type) && !e.shiftKey && tapDoes(phone ?? 'computer', {words: true, twice: tappedTwice(lastTap.current, `${r.key}:${it.key}`)}) === 'type' ? (e.target as HTMLElement).closest<HTMLElement>('[data-line]') : null
       if (spot) { tappedAt(e.clientX, e.clientY); setAsking(null); setPicked({rowKey: r.key, itemKey: it.key}); setLine({rowKey: r.key, name: spot.dataset.line!}); return }
       if (onPhone) { phoneTap(e, r, it); return }
       const same = pick && pick.rowKey === r.key && pick.itemKey === it.key
       const paraEl = (e.target as HTMLElement).closest?.('[data-para]') as HTMLElement | null
-      /* a click on words puts the cursor there; shift picks them with others */
-      if (it.kind === 'text' && !e.shiftKey && paraEl && paraEl.dataset.plain === 'true') {
+      const does = tapDoes('computer', {words: it.kind === 'text' && paraEl?.dataset.plain === 'true', shift: e.shiftKey})
+      if (does === 'type') {
         tappedAt(e.clientX, e.clientY)
         if (!same) pickItem(r, it)
-        setEditing({rowKey: r.key, itemKey: it.key, para: paraEl.dataset.para!})
+        setEditing({rowKey: r.key, itemKey: it.key, para: paraEl!.dataset.para!})
         return
       }
-      pickItem(r, it, e.shiftKey)
+      pickItem(r, it, does === 'add')
       return
     }
     const drop = d.drop
@@ -484,27 +484,23 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     else if (drop!.kind === 'row') api.onMoveItem(d.rowKey, d.itemKey, (drop as any).rowKey, (drop as any).index)
     else api.onMoveItemToNewRow(d.rowKey, d.itemKey, (drop as any).at)
   }
-  /*
-    A tap on a phone: it picks that piece and no other, and a picked piece taps off again (there is no shift key). Words
-    are typed in at once in Phone view; in Computer view, where they are small, two taps in a row do it.
-  */
+  /* a tap on a phone (taps.ts) */
   const phoneTap = (e: React.PointerEvent, r: RowBox, it: RowItem) => {
     const key = `${r.key}:${it.key}`
-    const now = Date.now()
-    const before = lastTap.current
-    lastTap.current = {key, t: now}
-    /* in Phone view one tap on words types there; words that cannot be typed on the page are only picked */
-    if (phoneView && it.kind === 'text') {
+    const does = tapDoes(phone!, {words: it.kind === 'text', shift: e.shiftKey, twice: tappedTwice(lastTap.current, key)})
+    lastTap.current = {key, t: Date.now()}
+    /* in Phone view, words that cannot be typed on the page are only picked */
+    if (does === 'type' && phoneView) {
       const paras = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[data-para]')]
       const under = paras.find((p) => { const b = p.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom }) ?? paras.find((p) => p.dataset.plain === 'true')
       if (editing) (document.activeElement as HTMLElement | null)?.blur?.()
       if (under?.dataset.plain === 'true') { tappedAt(e.clientX, e.clientY); typeAt(e as unknown as React.MouseEvent, r, it) } else setPicked({rowKey: r.key, itemKey: it.key})
       return
     }
-    if (before && before.key === key && now - before.t < 380 && it.kind === 'text') { lastTap.current = null; typeAt(e as unknown as React.MouseEvent, r, it); return }
-    /* a tap picks this piece and no other: one picked before may be off the screen, and Remove would take it too */
-    if (picks.some((p) => p.rowKey === r.key && p.itemKey === it.key)) setPicked(null)
-    else pickItem(r, it)
+    if (does === 'type') { lastTap.current = null; typeAt(e as unknown as React.MouseEvent, r, it); return }
+    const next = oneOrNone(picks, {rowKey: r.key, itemKey: it.key}, (p) => p.rowKey === r.key && p.itemKey === it.key)
+    if (next.length) setAsking(null)
+    setPicks(next)
   }
   /* Double click on a box of words: typing, in the paragraph under the pointer (or the first that can be typed). Words that
      cannot be typed on the page open Structure at that paragraph, as on a post. */

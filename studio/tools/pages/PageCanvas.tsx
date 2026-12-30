@@ -30,7 +30,7 @@ import type {Hold, Spot} from './feel'
 import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
 import {Chooser} from './Chooser'
 import {useKeepTyping} from './useKeepTyping'
-import {edgeScroll} from './edgeScroll'
+import {carry} from './carry'
 import {useHold, type Press} from './hold'
 import {PlaceHere, Plus, PlusButton} from './Plus'
 import {cdnSrc, Pictures} from './Pictures'
@@ -415,12 +415,15 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     const el = e.currentTarget as HTMLElement, id = e.pointerId
     d.catch = () => { try { el.setPointerCapture?.(id) } catch { /* let go already */ } }
     dragRef.current = d
+    carried.current?.()
+    carried.current = carry(scroller.current!, {move: (e) => latest.current.hear(e), up: (e) => latest.current.put(e), cancel: () => latest.current.drop()})
   }
-  const handAt = useRef<{clientX: number; clientY: number} | null>(null)
+  /* stops following the hand (carry.ts) */
+  const carried = useRef<(() => void) | null>(null)
+  useEffect(() => () => carried.current?.(), [])
   const moveDrag = (e: {clientX: number; clientY: number}) => {
     const d = dragRef.current
     if (!d) return
-    handAt.current = {clientX: e.clientX, clientY: e.clientY}
     const dx = (e.clientX - d.sx) / scale
     const dy = (e.clientY - d.sy + (scroller.current?.scrollTop ?? 0) - (d.scroll ?? 0)) / scale // the page may have scrolled under it
     if (!d.moved && Math.hypot(dx * scale, dy * scale) < (onPhone ? TAP_PX : 4)) return
@@ -514,31 +517,24 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     setEditing({rowKey: r.key, itemKey: it.key, para: para.dataset.para!})
   }
   /* A quick hand is off the piece before the piece hears of it, and a piece that moves in the page can lose the hand: the
-     window follows what the piece did not hear, and a drag whose button is up is let go where it was. */
-  const heard = useRef<Event | null>(null)
-  const follow = useRef({move: moveDrag, end: endDrag, rowOf})
-  follow.current = {move: moveDrag, end: endDrag, rowOf}
-  const dragging = !!drag
-  useEffect(() => {
-    const sc = scroller.current
-    if (!dragging || !sc) return
-    return edgeScroll(sc, () => handAt.current && {x: handAt.current.clientX, y: handAt.current.clientY}, () => { if (handAt.current) follow.current.move(handAt.current) })
-  }, [dragging])
-  useEffect(() => {
-    const lost = (e: PointerEvent) => {
-      const d = dragRef.current
-      if (!d?.hand || heard.current === e) return
-      const ev = e as unknown as React.PointerEvent
-      if (e.type === 'pointermove' && e.buttons !== 0) { follow.current.move(ev); return }
-      if (e.type === 'pointercancel' || !d.moved) { dragRef.current = null; setDrag(null); return }
-      const row = follow.current.rowOf(d.rowKey), it = row?.items.find((i) => i.key === d.itemKey) ?? row?.items[0]
-      if (row && it) follow.current.end(ev, row, it)
-      else { dragRef.current = null; setDrag(null) }
-    }
-    const kinds = ['pointermove', 'pointerup', 'pointercancel'] as const
-    kinds.forEach((k) => window.addEventListener(k, lost))
-    return () => kinds.forEach((k) => window.removeEventListener(k, lost))
-  }, [])
+     whole screen is heard (carry.ts), and a drag whose button is up is let go where it was. A press that is not to be
+     carried (words being typed, a finger not yet held) is the piece's alone. */
+  const drop = () => { if (dragRef.current?.hand) { dragRef.current = null; setDrag(null) } }
+  const put = (e: PointerEvent) => {
+    const d = dragRef.current
+    if (!d?.hand) return
+    const row = d.moved ? rowOf(d.rowKey) : null, it = row?.items.find((i) => i.key === d.itemKey) ?? row?.items[0]
+    if (row && it) endDrag(e as unknown as React.PointerEvent, row, it)
+    else drop()
+  }
+  const hear = (e: PointerEvent) => {
+    if (!dragRef.current?.hand) return false
+    if (e.buttons === 0) { carried.current?.(); put(e); return false }
+    moveDrag(e)
+    return !!dragRef.current?.moved
+  }
+  const latest = useRef({hear, put, drop})
+  latest.current = {hear, put, drop}
   /* a heading being typed: however the typing ends (a click beside the page, another page), what was typed is kept */
   const headingOn = useRef<{end: () => void} | null>(null)
   useLayoutEffect(() => () => headingOn.current?.end(), [editing])
@@ -761,10 +757,9 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
                         else { dragRef.current = idle; hold(e, (press) => { if (!isPicked) { setAsking(null); setPicked({rowKey: r.key, itemKey: it.key}) } startDrag(press, kind, r.key, it.key, true) }) }
                       }}
                       onPointerMove={(e) => {
-                        if (onPhone && !dragRef.current?.hand) { const d = dragRef.current; if (d && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > TAP_PX) dragRef.current = null; return }
-                        if (dragRef.current?.hand && e.buttons !== 0) { heard.current = e.nativeEvent; moveDrag(e) }
+                        if (onPhone && !dragRef.current?.hand) { const d = dragRef.current; if (d && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > TAP_PX) dragRef.current = null }
                       }}
-                      onPointerUp={(e) => { heard.current = e.nativeEvent; if (live) endDrag(e, r, it) }}
+                      onPointerUp={(e) => { if (live) endDrag(e, r, it) }}
                       onClick={() => { const t = emptyTapped.current; emptyTapped.current = null; if (t) askPicture(t.rowKey, t.itemKey) }}
                       onDoubleClick={(e) => typeAt(e, r, it)}
                       onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
@@ -807,7 +802,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
             <>
               {!moving && <div data-pick={onLines(pickedRow, pickedItem) ? 'words' : ''} style={{position: 'absolute', ...frame(pickedRow, pickedItem), boxSizing: 'border-box', border: `1.5px solid ${markOf(pickedRow)}`, zIndex: 6, pointerEvents: 'none'}} />}
               {/* several in a row: a bar beside them moves them together; anything else moves by itself, from anywhere on it */}
-              {barOf(pickedRow) && <div data-row-handle title="Move" onPointerDown={(e) => startDrag(e, 'loose', pickedRow.key, pickedItem.key, false, true)} onPointerMove={(e) => { heard.current = e.nativeEvent; moveDrag(e) }} onPointerUp={(e) => { heard.current = e.nativeEvent; endDrag(e, pickedRow, pickedItem) }} onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
+              {barOf(pickedRow) && <div data-row-handle title="Move" onPointerDown={(e) => startDrag(e, 'loose', pickedRow.key, pickedItem.key, false, true)} onPointerUp={(e) => endDrag(e, pickedRow, pickedItem)} onPointerCancel={() => { dragRef.current = null; setDrag(null) }}
                 style={{position: 'absolute', left: Math.max(0, Math.min(...pickedRow.items.map((i) => i.x)) - HANDLE - 6), top: pickedRow.y + padOf(pickedRow), width: HANDLE, height: pickedRow.h - padOf(pickedRow) - panelPad(pickedRow), background: markOf(pickedRow), zIndex: 7, cursor: 'grab', touchAction: 'none'}} />}
             </>
           )}

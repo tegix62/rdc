@@ -44,7 +44,7 @@ import type {Beside} from './PhoneChrome'
 import {tappedAt} from './caret'
 import {addOrDrop, oneOrNone, tapDoes, tappedTwice, type LastTap} from './taps'
 import {cdnSrc, Pictures} from './Pictures'
-import {edgeScroll} from './edgeScroll'
+import {carry} from './carry'
 import {useHold, type Press} from './hold'
 import {dashed, Plus, PlusButton} from './Plus'
 import {Clip, useClips} from './Clip'
@@ -667,13 +667,13 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     let next = base
     let moved = false
     let now = {x: from.x, y: from.y}
-    let still = () => {} // stops the scrolling at the screen's edge
     const move = (ev: PointerEvent) => {
-      if (ev.buttons === 0) { finish(false); return }
-      if (!moved && Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < 4) return
+      if (ev.buttons === 0) { finish(false); return false }
+      if (!moved && Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < 4) return false
       now = {x: ev.clientX, y: ev.clientY}
-      if (!moved) { moved = true; still = edgeScroll(sc, () => now, place) }
+      moved = true
       place()
+      return true
     }
     const place = () => {
       const dx = now.x - from.x + sc.scrollLeft - from.left
@@ -693,11 +693,8 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       }
       setLive((l) => (l?.lay === next && !('dropped' in l) ? l : {lay: next}))
     }
-    const up = () => finish(true)
-    const cancel = () => finish(false)
     const finish = (commit: boolean) => {
-      still()
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel)
+      stop()
       setHand(null)
       if (moved) { justDragged.current = true; setTimeout(() => { justDragged.current = false }, 60) }
       /* let go where it began, it writes nothing */
@@ -705,7 +702,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       setLive({lay: next, dropped: spec})
       save(next)
     }
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel)
+    const stop = carry(sc, {move, up: () => finish(true), cancel: () => finish(false)})
   }
   /* how far a box is drawn off its place: the one in the hand leans to it, one that holds it back gives a little; words by whole lines */
   const offOf = (c: Cell): {x: number; y: number} | null => {
@@ -745,7 +742,6 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const scale = Math.min(1, 140 / box.height)
     let now = {x: from.x, y: from.y}
     let moved = false
-    let still = () => {}
     let spot: (typeof spots)[number] | null = null
     const draw = () => {
       const y = now.y - page.getBoundingClientRect().top
@@ -757,23 +753,22 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     }
     const move = (ev: PointerEvent) => {
       now = {x: ev.clientX, y: ev.clientY}
-      if (!moved && Math.hypot(now.x - from.x, now.y - from.y) < 8) return
-      if (!moved) { moved = true; still = edgeScroll(sc, () => now, draw) }
+      if (!moved && Math.hypot(now.x - from.x, now.y - from.y) < 8) return false
+      moved = true
       draw()
+      return true
     }
-    const stop = () => {
-      still()
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', stop)
+    const gone = () => {
       if (moved) { justDragged.current = true; setTimeout(() => { justDragged.current = false }, 60) }
       setLift(null)
     }
     const up = () => {
-      stop()
+      gone()
       if (!moved || !spot) return
       setPicked([]) // the tools come back, Undo with them
       reorder(spot.next, keys)
     }
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', stop)
+    carry(sc, {move, up, cancel: gone})
   }
   const hold = useHold()
   const cellDown = (e: React.PointerEvent, c: Cell) => {

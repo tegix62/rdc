@@ -45,7 +45,7 @@ import {tappedAt} from './caret'
 import {addOrDrop, oneOrNone, tapDoes, tappedTwice, type LastTap} from './taps'
 import {cdnSrc, Pictures} from './Pictures'
 import {carry} from './carry'
-import {useHold, type Press} from './hold'
+import {useHold, type Press, TAP_PX, touchScreen} from './hold'
 import {dashed, Plus, PlusButton} from './Plus'
 import {Clip, useClips} from './Clip'
 import {BlockFace, hasFields, videoInRow} from './BlockFace'
@@ -380,6 +380,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const docId = String(doc._id ?? '').replace(/^drafts\./, '')
   const {list: deals, add: addDeal, keep: keepDeal} = useDeals<Layout>(docId)
   useEffect(() => { setPicked([]); setAsked(null) }, [docId])
+  useEffect(() => () => carried.current?.(), [docId])
   /* the box that is typed in is the picked one, however the typing began (a new text's does by itself) */
   useEffect(() => {
     const at = editing === null || picked.length ? undefined : model?.cells.find((c) => c.piece.items.some((i) => i?._key === editing))
@@ -387,6 +388,9 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   }, [editing, model])
   const fingers = useMemo(coarse, [])
   const justDragged = useRef(false) // a drag just ended: the tap it ends with is not a pick
+  /* stops following the hand (carry.ts): a post left with a piece in the hand gives the drag up */
+  const carried = useRef<(() => void) | null>(null)
+  const byTouch = useRef(false) // the last press on a piece was a finger's
   const lastTap = useRef<LastTap>(null)
   const titleDown = useRef(false) // the press began on the title while nothing was being typed
 
@@ -487,6 +491,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     /* on the click, not the press: under a finger the click would land on the pictures */
     const words = allWords(c.piece.items)
     if (!phone) {
+      if (byTouch.current && !out) setPicked([c.index]) // a mouse picks on the press; a finger here only on the tap
       const does = tapDoes('computer', {words, shift: e.shiftKey})
       if (!out && does === 'type') typeAt(e, c.piece)
       if (!out && does === 'only') askEmpty(c)
@@ -668,8 +673,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     let moved = false
     let now = {x: from.x, y: from.y}
     const move = (ev: PointerEvent) => {
-      if (ev.buttons === 0) { finish(false); return false }
-      if (!moved && Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < 4) return false
+      if (!moved && Math.hypot(ev.clientX - from.x + sc.scrollLeft - from.left, ev.clientY - from.y + sc.scrollTop - from.top) < (phone ? TAP_PX : 4)) return false
       now = {x: ev.clientX, y: ev.clientY}
       moved = true
       place()
@@ -702,7 +706,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       setLive({lay: next, dropped: spec})
       save(next)
     }
-    const stop = carry(sc, {move, up: () => finish(true), cancel: () => finish(false)})
+    const stop = carried.current = carry(sc, e.pointerId, {move, up: () => finish(true), cancel: () => finish(false)})
   }
   /* how far a box is drawn off its place: the one in the hand leans to it, one that holds it back gives a little; words by whole lines */
   const offOf = (c: Cell): {x: number; y: number} | null => {
@@ -753,7 +757,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     }
     const move = (ev: PointerEvent) => {
       now = {x: ev.clientX, y: ev.clientY}
-      if (!moved && Math.hypot(now.x - from.x, now.y - from.y) < 8) return false
+      if (!moved && Math.hypot(now.x - from.x, now.y - from.y + sc.scrollTop - from.scroll) < TAP_PX) return false
       moved = true
       draw()
       return true
@@ -765,14 +769,14 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const up = () => {
       gone()
       if (!moved || !spot) return
-      setPicked([]) // the tools come back, Undo with them
       reorder(spot.next, keys)
     }
-    carry(sc, {move, up, cancel: gone})
+    carried.current = carry(sc, e.pointerId, {move, up, cancel: gone})
   }
   const hold = useHold()
   const cellDown = (e: React.PointerEvent, c: Cell) => {
-    if (out) return
+    if (out || !e.isPrimary) return
+    byTouch.current = e.pointerType === 'touch'
     /* a press that begins a drag never moves the cursor by itself: what is being typed is kept first */
     if (editing !== null) (document.activeElement as HTMLElement | null)?.blur?.()
     /* a phone: a swipe scrolls, a tap picks (tapCell), a finger held picks up */
@@ -787,6 +791,8 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       })
       return
     }
+    /* a finger on a wide screen: a swipe scrolls here too */
+    if (byTouch.current) { if (editing === null) hold(e, (press) => { justDragged.current = true; window.addEventListener('pointerup', () => { setTimeout(() => { justDragged.current = false }, 60) }, {once: true}); begin(press, c.index, 'move') }); return }
     begin(e, c.index, 'move')
   }
 
@@ -869,7 +875,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                     <div key={c.index} data-cell data-piece={keyOf(c)} data-grab={selected === c.index && editing !== null ? undefined : ''} data-index={c.index} data-style={c.style} data-selected={picked.includes(c.index) ? '' : undefined}
                       onPointerDown={(e) => cellDown(e, c)}
                       onClick={(e) => tapCell(e, c)}
-                                            style={{...css(c.style), position: 'relative', minWidth: 0, zIndex: hand?.index === c.index ? 60 : selected === c.index && editing !== null ? 1 : undefined, transform: off ? `translate(${off.x}px, ${off.y}px)` : undefined, transition: hand?.index === c.index ? 'none' : undefined, background: allWords(c.piece.items) ? '#fff' : undefined, cursor: 'grab', userSelect: 'none', pointerEvents: out ? 'none' : undefined, WebkitTouchCallout: 'none', touchAction: phone ? 'pan-x pan-y' : picked.includes(c.index) ? 'none' : undefined, ...(picked.includes(c.index) ? (allWords(c.piece.items) ? {boxShadow: `0 -1.5px 0 ${NAVY}, 0 1.5px 0 ${NAVY}`} : {outline: `1.5px solid ${NAVY}`}) : {})}}
+                                            style={{...css(c.style), position: 'relative', minWidth: 0, zIndex: hand?.index === c.index ? 60 : selected === c.index && editing !== null ? 1 : undefined, transform: off ? `translate(${off.x}px, ${off.y}px)` : undefined, transition: hand?.index === c.index ? 'none' : undefined, background: allWords(c.piece.items) ? '#fff' : undefined, cursor: 'grab', userSelect: 'none', pointerEvents: out ? 'none' : undefined, WebkitTouchCallout: 'none', touchAction: phone || touchScreen() ? 'pan-x pan-y' : picked.includes(c.index) ? 'none' : undefined, ...(picked.includes(c.index) ? (allWords(c.piece.items) ? {boxShadow: `0 -1.5px 0 ${NAVY}, 0 1.5px 0 ${NAVY}`} : {outline: `1.5px solid ${NAVY}`}) : {})}}
                       data-words={allWords(c.piece.items) ? '' : undefined}>
                       <Content piece={c.piece} opening={c === firstText} src={src} set={c.set} />
                       {/* while its words are typed in, a box moves by its edge, as on every page */}

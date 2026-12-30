@@ -140,18 +140,11 @@ goldens throughout):
   for both canvases; `pages/edgeScroll.ts` is folded into it. Nothing a person sees changed. `test-pages-drag.mjs`
   pins the gesture on both, mouse and finger. Picking up was already one (`hold.ts`). Geometry, resizing, phone
   reordering and saving stay each canvas's own. Where pages and posts differ, all kept:
-  - On a phone, how far a held piece goes before it moves: a page 6px; a post 8px in Phone view, 4px in Computer view.
-    With a mouse both take 4px.
-  - A release the Studio never hears (the button turns out to be up): a page puts the piece down and saves; a post
-    gives the drag up; a post in Phone view goes on carrying it.
-  - Leaving for another page with a piece in the hand: a page gives the drag up; a post still saves the move when the
-    finger or button is let go.
-  - After a drop on a phone: a page keeps the piece picked; a post in Phone view lets go of the pick.
-  - A page scrolled under a still hand (mouse wheel) counts toward "moved"; a post counts the hand only (read).
-  Questions for Chris (not fixed): should these be the same on both, and which way?
-- [ ] Bugs found by M7, on both canvases, not fixed: a second finger's release puts the piece down where the first
-  one is (tested); Escape does not stop a drag, as it does in lists (tested); "finger" means the phone layout, so on a
-  touch screen as wide as a computer a swipe over a piece would carry it instead of scrolling (read, not tried).
+  Those five were made the same, and the three bugs below fixed (Chris, 30 Dec): a finger moves 6px on both; a release
+  never heard, leaving the page and Escape give the drag up; a phone keeps the piece picked after a drop; scrolling
+  under a still hand counts as moving.
+- [x] Bugs found by M7, fixed 30 Dec: a second finger does nothing; Escape stops a drag; on a wide touch screen a swipe
+  scrolls and a held finger carries (in a stand-in Studio, not yet a real touch screen).
 
 Stays separate on purpose: rows and boxes geometry, resizing, phone reordering, how each saves.
 

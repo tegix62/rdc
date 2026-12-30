@@ -2,6 +2,8 @@
   Picking a piece up, carrying it and putting it down, on a page and on a post, with a mouse and with a finger (the
   phone's Phone and Computer views). The two canvases share the carrying (studio/tools/pages/carry.ts) and differ in
   some ways on purpose or by history: each line below says what happens now, so that neither changes unnoticed.
+  Chris, 30 Dec: pages and posts behave the same. Escape, a release never heard and leaving the page all give the drag
+  up, a second finger does nothing, and on a wide touch screen a swipe scrolls.
   The finger is a real one in Chromium; elsewhere the tool is told the same events.
   Usage: node scripts/test-pages-drag.mjs
 */
@@ -38,15 +40,16 @@ const errors = []
 const atRest = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)).then(() => requestAnimationFrame(r)))))
 
 /* view: computer (a mouse), phone and wide (a phone's Phone and Computer views) */
-async function mount(view, id, height = view === 'computer' ? 2600 : 844) {
-  const narrow = view !== 'computer'
+async function mount(view, id, height = view === 'computer' || view === 'touch' ? 2600 : 844) {
+  const narrow = view === 'phone' || view === 'wide', touch = narrow || view === 'touch'
   const viewport = {width: narrow ? 390 : 1440, height}
-  const ctx = await browser.newContext(narrow ? {viewport, hasTouch: true, isMobile: true} : {viewport})
+  const ctx = await browser.newContext(narrow ? {viewport, hasTouch: true, isMobile: true} : {viewport, hasTouch: touch})
   const p = await ctx.newPage()
   p.on('pageerror', (e) => errors.push(`${view}: ${e}`))
   p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`${view}: ${m.text()}`) })
   await p.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6"><rect width="8" height="6" fill="#8fa5e6"/></svg>'}))
   await p.route('https://tool.test/', (r) => r.fulfill({status: 200, contentType: 'text/html', body: `<meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><div id=app style="height:${viewport.height}px"></div>`}))
+  await p.addInitScript(() => window.addEventListener('pointerdown', (e) => { window.__press = e.pointerId }, true))
   await p.goto('https://tool.test/')
   await p.evaluate(([d, i]) => { window.__docs = d; window.__assets = []; window.__route = {docId: i} }, [docs(), id])
   await p.addScriptTag({content: bundle})
@@ -57,10 +60,10 @@ async function mount(view, id, height = view === 'computer' ? 2600 : 844) {
 
   /* a finger: real touches where the browser gives them */
   let finger
-  if (narrow && engine === 'chromium' && !process.env.TOLD) {
+  if (touch && engine === 'chromium' && !process.env.TOLD) {
     const cdp = await ctx.newCDPSession(p)
     finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{x, y}]})
-  } else if (narrow) {
+  } else if (touch) {
     finger = (type, x, y) => p.evaluate(([type, x, y]) => {
       const name = {touchStart: 'pointerdown', touchMove: 'pointermove', touchEnd: 'pointerup', touchCancel: 'pointercancel'}[type]
       if (type === 'touchStart') window.__finger = {el: document.elementFromPoint(x, y), x, y}
@@ -70,7 +73,7 @@ async function mount(view, id, height = view === 'computer' ? 2600 : 844) {
       ;(f.el.isConnected ? f.el : document.body).dispatchEvent(new PointerEvent(name, {bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: name === 'pointermove' ? -1 : 0, buttons: name === 'pointerup' || name === 'pointercancel' ? 0 : 1, clientX: f.x, clientY: f.y}))
     }, [type, x, y])
   }
-  const hand = narrow ? {
+  const hand = touch ? {
     /* held still a moment picks it up (`held`: how long) */
     down: async (x, y, held = 400) => { await finger('touchStart', x, y); if (held) await p.waitForTimeout(held) },
     to: async (x, y, from, steps = 6) => { for (let i = 1; i <= steps; i++) await finger('touchMove', from.x + ((x - from.x) * i) / steps, from.y + ((y - from.y) * i) / steps) },
@@ -84,7 +87,7 @@ async function mount(view, id, height = view === 'computer' ? 2600 : 844) {
     cancel: () => p.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointercancel', {bubbles: true, pointerId: 1, pointerType: 'mouse'}))),
   }
   /* a move or a release the tool hears from somewhere else on the screen */
-  const told = (type, more) => p.evaluate(([type, more]) => document.body.dispatchEvent(new PointerEvent(type, {bubbles: true, pointerId: 1, pointerType: 'mouse', ...more})), [type, more])
+  const told = (type, more) => p.evaluate(([type, more]) => document.body.dispatchEvent(new PointerEvent(type, {bubbles: true, pointerId: window.__press ?? 1, pointerType: 'mouse', ...more})), [type, more])
   const moving = () => p.evaluate(() => !!document.querySelector('[data-moving], [data-grid][data-baseline], [data-drop-line], [data-drop-row], [data-cell][style*="scale("]'))
   const tx = () => p.evaluate(() => (window.__tx ?? []).length)
   const saved = (doc = id) => p.evaluate((doc) => { const d = window.__docs[`drafts.${doc}`]; return d ? JSON.stringify([d.body ?? d.sections, d.layoutSpec ?? null]) : null }, doc)
@@ -111,8 +114,6 @@ async function after(t) {
   return `${n} saved, ${(await t.moving()) ? 'still moving' : 'at rest'}`
 }
 
-/* leaving a page mid-drag gives the drag up; a post's still saves (on the post) when it is let go */
-const left = Object.fromEntries(['computer', 'phone', 'wide'].flatMap((v) => [[`${v} cs1`, '0 saved, other page untouched'], [`${v} bp1`, '1 saved, other page untouched']]))
 const VIEWS = ['computer', 'phone', 'wide']
 for (const view of VIEWS) for (const id of ['cs1', 'bp1']) {
   const name = `${id === 'cs1' ? 'page' : 'post'}, ${view}`
@@ -139,19 +140,20 @@ for (const view of VIEWS) for (const id of ['cs1', 'bp1']) {
     check(`${name}: a drag the browser cancels writes nothing`, got === '0 saved, at rest', got)
     await t.ctx.close()
   }
-  /* Escape does not stop a drag on either canvas (it does in lists) */
+  /* Escape gives the drag up, as it does in lists */
   if (view === 'computer') {
     const t = await fresh()
     await carry(t)
     await t.p.keyboard.press('Escape'); await t.wait()
     const held = await t.moving()
     await t.hand.up()
-    check(`${name}: Escape leaves the piece in the hand, and letting go still saves`, held && (await after(t)) === '1 saved, at rest', `${held} ${await after(t)}`)
+    const got = await after(t)
+    check(`${name}: Escape gives the drag up, and letting go saves nothing`, !held && got === '0 saved, at rest', `${held} ${got}`)
     await t.ctx.close()
   }
   /* how far the hand goes before the piece counts as moved */
   {
-    const far = {computer: {cs1: 4, bp1: 4}, phone: {cs1: 6, bp1: 8}, wide: {cs1: 6, bp1: 4}}[view][id]
+    const far = view === 'computer' ? 4 : 6
     const t = await fresh()
     const from = await t.mid(PIECE[id])
     await t.hand.down(from.x, from.y)
@@ -163,23 +165,45 @@ for (const view of VIEWS) for (const id of ['cs1', 'bp1']) {
     check(`${name}: it moves once the hand has gone ${far}px, not before`, !short && enough, `${short} ${enough}`)
     await t.ctx.close()
   }
-  /* a button found to be up (its release was never heard): pages put the piece down, posts give it up or go on */
+  /* a button found to be up (its release was never heard) */
   {
     const t = await fresh()
     const {to} = await carry(t)
     await t.told('pointermove', {buttons: 0, clientX: to.x, clientY: to.y})
     const got = await after(t)
-    const want = id === 'cs1' ? '1 saved, at rest' : view === 'phone' ? '0 saved, still moving' : '0 saved, at rest'
-    check(`${name}: a move with the button up: ${want}`, got === want, got)
+    check(`${name}: a move with the button up gives the drag up`, got === '0 saved, at rest', got)
     await t.ctx.close()
   }
-  /* any pointer's release ends it */
+  /* only the hand that picked it up puts it down */
   {
     const t = await fresh()
     const {to} = await carry(t)
     await t.told('pointerup', {pointerId: 99, buttons: 0, clientX: to.x, clientY: to.y})
     const got = await after(t)
-    check(`${name}: another pointer's release puts it down`, got === '1 saved, at rest', got)
+    check(`${name}: another pointer's release does nothing`, got === '0 saved, still moving', got)
+    await t.hand.up()
+    check(`${name}: and its own still puts it down`, (await after(t)) === '1 saved, at rest', await after(t))
+    await t.ctx.close()
+  }
+  /* a phone: what was put down stays picked */
+  if (view !== 'computer') {
+    const t = await fresh()
+    await carry(t)
+    await t.hand.up(); await t.wait(350)
+    const pick = await t.picked(), tools = await t.p.locator('[data-picked-actions]').count()
+    check(`${name}: after the drop the piece stays picked`, pick !== '-' || tools === 1, `${pick} ${tools}`)
+    await t.ctx.close()
+  }
+  /* the page scrolled under a still hand (a wheel) counts as moving */
+  if (view === 'computer') {
+    const t = await fresh(700)
+    const from = await t.mid(PIECE[id])
+    await t.hand.down(from.x, from.y)
+    await t.p.locator('[data-canvas]').evaluate((e) => { e.scrollTop += 40 }); await t.wait()
+    await t.hand.to(from.x + 1, from.y, from, 1); await t.wait()
+    const moving = await t.moving()
+    await t.hand.up()
+    check(`${name}: scrolled under a still hand, the piece counts as moved`, moving, String(moving))
     await t.ctx.close()
   }
   /* held at the foot of the screen the page scrolls under it, and stops when it is put down or taken away */
@@ -203,7 +227,7 @@ for (const view of VIEWS) for (const id of ['cs1', 'bp1']) {
     await t.hand.up()
     await t.wait(350)
     const got = `${await t.tx()} saved, other page ${(await t.saved(other)) === null ? 'untouched' : 'written'}`
-    const want = left[`${view} ${id}`]
+    const want = '0 saved, other page untouched'
     check(`${name}: left for another page mid-drag: ${want}`, got === want, got)
     await t.ctx.close()
   }
@@ -243,6 +267,21 @@ for (const view of VIEWS) for (const id of ['cs1', 'bp1']) {
     /* a post in Phone view draws no mark on its picked box that a test can read the same way, so its tools are asked for */
     const tools = await t.p.locator('[data-picked-actions]').count()
     check(`${name}: a finger held and let go picks it, writes nothing and opens nothing`, got === '0 saved, at rest' && (pick !== '-' || tools === 1) && (await t.p.locator('[data-pictures]').count()) === 0, `${got} ${pick} ${tools}`)
+    await t.ctx.close()
+  }
+}
+/* a wide screen that is touched: a swipe scrolls, a finger held carries */
+for (const id of ['cs1', 'bp1']) {
+  const name = `${id === 'cs1' ? 'page' : 'post'}, wide touch screen`
+  for (const held of [0, 400]) {
+    const t = await mount('touch', id)
+    const from = await t.mid(PIECE[id])
+    await t.hand.down(from.x, from.y, held)
+    await t.hand.to(from.x - 200, from.y - 200, from); await t.wait()
+    const moving = await t.moving()
+    await t.hand.up()
+    const got = await after(t)
+    check(`${name}: ${held ? 'a finger held carries the piece, one save' : 'a swipe over a piece moves nothing'}`, moving === !!held && got === `${held ? 1 : 0} saved, at rest`, `${moving} ${got}`)
     await t.ctx.close()
   }
 }

@@ -5,6 +5,10 @@
 import {useEffect, useRef} from 'react'
 
 export const HOLD_MS = 250
+/** how far a finger goes, once it holds a piece, before the piece moves (pages and posts alike) */
+export const TAP_PX = 6
+/** a screen a finger can touch, whatever its width: there a swipe over a piece has to scroll */
+export const touchScreen = () => typeof window !== 'undefined' && !!window.matchMedia?.('(any-pointer: coarse)').matches
 const STILL = 8 // px a finger wanders while it is held
 
 /** What a press is remembered as: React's own event has let go of its element by the time the piece is lifted. */

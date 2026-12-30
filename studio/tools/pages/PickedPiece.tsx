@@ -9,7 +9,7 @@ import {KeyboardDown, RemoveButton} from './PhoneChrome'
 import {WordTools} from './TypeWords'
 import {VideoSettings} from './VideoSettings'
 
-export function PickButtons({video, onPicture, onEdit, settings, onWords, words, keyboard, onRemove}: {
+export function PickButtons({video, onPicture, onEdit, settings, onWords, words, keyboard, onCaption, onHeading, onRemove}: {
   video?: ComponentProps<typeof VideoSettings>
   onPicture?: () => void
   /** Edit: a picture's or a block's form. */
@@ -18,8 +18,11 @@ export function PickButtons({video, onPicture, onEdit, settings, onWords, words,
   settings?: ReactNode
   /** Edit: the cursor into the words. */
   onWords?: () => void
-  /** Words are typed in: Bold and the rest, and `onAdd`, the plus. */
-  words?: {onAdd?: () => void}
+  /** Words are typed in: Bold and the rest, and `onAdd`, the plus; a caption has `linkOnly`. */
+  words?: {onAdd?: () => void; linkOnly?: boolean}
+  /** A picture with no caption yet, and its row with no heading: the cursor into a new one. */
+  onCaption?: () => void
+  onHeading?: () => void
   keyboard?: boolean
   onRemove?: () => void
 }) {
@@ -27,6 +30,8 @@ export function PickButtons({video, onPicture, onEdit, settings, onWords, words,
     <>
       {video && <VideoSettings {...video} />}
       {onPicture && <IconButton icon="picture" label="Change image" onPress={onPicture} data-change-image="" />}
+      {onCaption && <IconButton icon="caption" label="Caption" onPress={onCaption} data-bar-caption="" />}
+      {onHeading && <IconButton icon="heading" label="Heading" onPress={onHeading} data-bar-heading="" />}
       {onEdit && <IconButton icon="edit" label="Edit" onPress={onEdit} data-bar-edit="" />}
       {settings}
       {onWords && <IconButton icon="edit" label="Edit" onPress={onWords} data-bar-edit="" />}

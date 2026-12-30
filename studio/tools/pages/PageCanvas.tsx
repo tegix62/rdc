@@ -10,8 +10,10 @@
 import {FAINT} from '../buttonStyle'
 import {Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
-import type {CSSProperties, ReactNode} from 'react'
+import type {CSSProperties, MouseEvent as ReactMouseEvent, ReactNode} from 'react'
 import {roomAt} from '../../../src/lib/measure'
+import {RowWordsTyping} from './RowWords'
+import type {RowTyping} from './RowWords'
 import {captionWords, CAPTION_GAP, headHeight, headType, HEAD_GAP, pageRows, plainText, PARA_GAP, PARA_GAP_PHONE, ROW_GAP, ROW_TEXT_TOP, TEXT_MAX, TOP} from '../../../src/lib/builder/rows'
 import {pageRowsPhone, PHONE_GAP, PHONE_MARGIN, PHONE_TOP} from '../../../src/lib/builder/phoneRows'
 import {placeRows} from '../../../src/lib/builder/place'
@@ -199,6 +201,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const [editing, setEditing] = useState<{rowKey: string; itemKey: string; para: string} | null>(null)
   /* what is being typed, not saved yet: the box grows with it and the page below moves down */
   const [typedBody, setTypedBody] = useState<{rowKey: string; itemKey: string | null; body: any[]} | null>(null)
+  /* a row's heading or a picture's caption being typed, and what it says so far: the row makes room as it grows */
+  const [rowTyping, setRowTyping] = useState<(RowTyping & {now?: string}) | null>(null)
   const [hover, setHover] = useState<Target | null>(null)
   const [asking, setAsking] = useState<Target | null>(null)
   const [rowAsk, setRowAsk] = useState<{rowKey: string; end: 'start' | 'end'; x: number; y: number} | null>(null) // the plus beside a row: a picture or words
@@ -212,7 +216,10 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   /* Home's own pieces: how tall each is drawn, and the line of one being typed */
   const [tall, setTall] = useState<Record<string, number>>({})
   const [line, setLine] = useState<{rowKey: string; name: string} | null>(null)
-  const sized = useMemo(() => (sections.some((s: any) => isMeasured(s._type)) ? sections.map((s: any) => (isMeasured(s._type) ? {...s, tall: tall[s._key]} : s)) : sections), [sections, tall])
+  const measured = useMemo(() => (sections.some((s: any) => isMeasured(s._type)) ? sections.map((s: any) => (isMeasured(s._type) ? {...s, tall: tall[s._key]} : s)) : sections), [sections, tall])
+  /* words being typed take the room they need; a new heading or caption takes a line at once */
+  const sized = useMemo(() => !rowTyping ? measured : measured.map((s: any) => (s._key !== rowTyping.row ? s : rowTyping.item === null ? {...s, heading: rowTyping.now || s.heading || 'x'}
+    : {...s, items: s.items.map((i: any) => (i._key === rowTyping.item ? {...i, caption: rowTyping.now || (captionWords(i.caption) ? i.caption : 'x')} : i))})), [measured, rowTyping])
   const stripLeft = useRef<Record<string, number>>({}) // how far each strip is scrolled sideways
   const tap = useRef<{key: string; x: number; y: number; moved: boolean} | null>(null) // a finger down on a piece that is not picked
   const lastTap = useRef<LastTap>(null)
@@ -306,7 +313,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const panelPad = (r: RowBox) => (r.panel === 'none' ? 0 : 32)
   const padOf = (r: RowBox) => (r.head ?? 0) + panelPad(r)
   const present = picks.filter((p) => rowOf(p.rowKey)?.items.some((i) => i.key === p.itemKey))
-  useDeleteKey(live && !quiet && !editing && !line && !drag && !asked && present.length ? () => { api!.onRemovePicks(present); setPicks([]) } : null)
+  useDeleteKey(live && !quiet && !editing && !rowTyping && !line && !drag && !asked && present.length ? () => { api!.onRemovePicks(present); setPicks([]) } : null)
   const left = Math.round((width - room) / 2)
 
   const toPage = (e: {clientX: number; clientY: number}) => {
@@ -637,6 +644,14 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     if (k === 'image' && made?.items?.[0]) { setPicked({rowKey: made._key, itemKey: made.items[0]._key}); askPicture(made._key, made.items[0]._key) }
     if (k === 'text' && made?.body?.[0]) { setPicked({rowKey: made._key, itemKey: made._key}); setEditing({rowKey: made._key, itemKey: made._key, para: made.body[0]._key}) }
   }
+  /* a press on a heading or a caption, or their buttons: the picture is picked and the cursor goes in */
+  const typeRow = (e: ReactMouseEvent | null, r: RowBox, item: string | null) => {
+    if (e) tappedAt(e.clientX, e.clientY)
+    const of = item ?? (pickedRow?.key === r.key ? pickedItem!.key : r.items[0].key)
+    setEditing(null)
+    setPicked({rowKey: r.key, itemKey: of})
+    setRowTyping({row: r.key, item})
+  }
   const chooseInRow = (k: string) => {
     if (!rowAsk) return
     const {rowKey, end} = rowAsk
@@ -680,13 +695,17 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     if (to === 'edge') { if (!r.edge) api!.onSetRow(r.key, 'edgeToEdge', true) }
     else api!.onSetRow(r.key, r.edge ? 'edgeToEdge' : 'wide', r.edge ? false : to === 'wide')
   }
-  const actions: ReactNode = !(live && !quiet && present.length) ? null : present.length > 1 ? (present.every((p) => isOwnBlock(secOf(p.rowKey)?._type)) ? null :
+  const actions: ReactNode = !(live && !quiet && present.length) || (rowTyping?.item === null && !onPhone) ? null : rowTyping ? <PickButtons words={rowTyping.item === null ? undefined : {linkOnly: true}} keyboard={onPhone && !beside} /> : present.length > 1 ? (present.every((p) => isOwnBlock(secOf(p.rowKey)?._type)) ? null :
     <PickButtons onRemove={() => { api!.onRemovePicks(present); setPicks([]) }} />
   ) : pickedRow && pickedItem ? (() => {
     const video = pickedRow.kind === 'pictures' && pickedItem.kind === 'video'
     const picture = pickedRow.kind === 'pictures' && !video && !editing
     const home = pickedRow.type === 'homeTopSection' || pickedRow.type === 'homeEndSection'
+    const media = pickedRow.type === 'mediaRowSection' && (picture || video)
+    const own = media ? itemOf(secOf(pickedRow.key), pickedItem.key) : null
     return <PickButtons
+      onCaption={own && (own.image?.asset || video) && !captionWords(own.caption) ? () => typeRow(null, pickedRow, pickedItem.key) : undefined}
+      onHeading={media && !secOf(pickedRow.key).heading ? () => typeRow(null, pickedRow, null) : undefined}
       video={video ? {phone: onPhone, item: itemOf(secOf(pickedRow.key), pickedItem.key), onSet: (f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v), onPoster: () => askPicture(pickedRow.key, pickedItem.key, true), onEdit: () => api!.onEditItem?.(pickedRow.key, pickedItem.key)} : undefined}
       onPicture={(picture && pickedItem.kind === 'image') || home ? () => askPicture(pickedRow.key, pickedItem.key) : undefined}
       onEdit={picture && pickedItem.kind === 'image' ? () => api!.onEditItem?.(pickedRow.key, pickedItem.key) : pickedRow.kind === 'block' && hasEdit(pickedRow.type) ? () => api!.onEditBlock(pickedRow.key) : undefined}
@@ -704,7 +723,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       onRemove={!isOwnBlock(pickedRow.type) ? () => { setEditing(null); api!.onRemove(pickedRow.key, pickedRow.kind === 'pictures' ? pickedItem.key : null); setPicked(null) } : undefined} />
   })() : null
   /* the keyboard must not cover the line being typed: scroll it into the part of the screen the keyboard leaves */
-  const kbPad = useKeepTyping(onPhone && !beside && (!!editing || !!line || typingField), scroller, () => caretLine() ?? pageEl.current?.querySelector<HTMLElement>('[contenteditable]') ?? scroller.current?.querySelector<HTMLElement>('[data-block-fields] :focus') ?? null, [editing?.rowKey, editing?.itemKey, editing?.para])
+  const kbPad = useKeepTyping(onPhone && !beside && (!!editing || !!rowTyping || !!line || typingField), scroller, () => caretLine() ?? pageEl.current?.querySelector<HTMLElement>('[contenteditable]') ?? scroller.current?.querySelector<HTMLElement>('[data-block-fields] :focus') ?? null, [editing?.rowKey, editing?.itemKey, editing?.para, rowTyping?.row, rowTyping?.item])
 
   return (
     <>
@@ -734,7 +753,9 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
             return (
               <div key={r.key} data-row={r.key} data-kind={r.kind} data-edge={r.edge || undefined} data-panel={r.panel} style={{position: 'absolute', left: 0, top: r.y, width, height: r.h, zIndex: moving && drag!.rowKey === r.key ? 60 : 1, transform: off && r.key !== drag!.rowKey ? `translate(${off.x}px, ${off.y}px)` : undefined, pointerEvents: 'none'}}>
                 {r.panel !== 'none' && <div data-panel-band style={{position: 'absolute', left: r.edge ? 0 : left, top: r.head ?? 0, width: r.edge ? width : room, height: r.h - (r.head ?? 0), background: r.panel === 'dark' ? INK : '#f4f4f4'}} />}
-                {r.head && <h2 data-row-heading style={{position: 'absolute', left: !r.edge && layout && (r as any).box ? (r as any).box.x : left, top: 0, width: room, margin: 0, font: '700 16px/19.2px "Inter Tight Variable", "Inter Tight", sans-serif', letterSpacing: band ? '-0.02em' : undefined, color: tint?.words ?? NAVY, textWrap: 'balance', overflowWrap: 'break-word'}}>{sec.heading}</h2>}
+                {r.head && <h2 data-row-heading {...(rowTyping?.row !== r.key && live && !quiet && {onClick: (e: ReactMouseEvent) => typeRow(e, r, null)})} onInput={(e) => { const now = e.currentTarget.textContent ?? ''; setRowTyping((t) => t && {...t, now}) }} style={{pointerEvents: live ? 'auto' : undefined, cursor: live && !quiet ? 'text' : undefined, position: 'absolute', left: !r.edge && layout && (r as any).box ? (r as any).box.x : left, top: 0, width: room, margin: 0, font: '700 16px/19.2px "Inter Tight Variable", "Inter Tight", sans-serif', letterSpacing: band ? '-0.02em' : undefined, color: tint?.words ?? NAVY, textWrap: 'balance', overflowWrap: 'break-word'}}>{rowTyping?.row === r.key && rowTyping.item === null
+                  ? <RowWordsTyping value={sec.heading} onStop={() => setRowTyping(null)} onDone={(next) => api!.onHeading(r.key, next ?? '')} />
+                  : sec.heading}</h2>}
                 {stripped(r, !!drag?.moved && drag.rowKey === r.key, r.items.map((it) => {
                   const isPicked = picks.some((p) => p.rowKey === r.key && p.itemKey === it.key)
                   const dragging = drag?.moved && drag.kind === 'item' && drag.itemKey === it.key
@@ -742,6 +763,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
                   const mine = off && r.key === drag!.rowKey ? off : null
                   const dx = mine ? mine.x : dragging || rowDrag ? drag!.dx : 0
                   const dy = mine ? mine.y : dragging || rowDrag ? drag!.dy : 0
+                  const typingCaption = rowTyping?.row === r.key && rowTyping.item === it.key
                   const caption = it.cap ? itemOf(sec, it.key)?.caption : null
                   return (
                     <Fragment key={it.key}>
@@ -772,8 +794,9 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
                       {onPhone && isPicked && !editing && !(drag?.moved && !dragging && !rowDrag) && <span data-pick={onLines(r, it) ? 'words' : ''} style={{position: 'absolute', ...(onLines(r, it) ? {left: 0, right: 0, ...boxOfWords(r, it)} : {left: 0, right: 0, top: 0, bottom: 0}), boxSizing: 'border-box', border: `1.5px solid ${r.panel === 'dark' ? '#c3cde8' : markOf(r)}`, pointerEvents: 'none', zIndex: 3}} />}
                     </div>
                     {/* under its picture, as the site draws it, and goes with it while it is dragged */}
-                    {caption && <div data-caption={it.key} style={{position: 'absolute', left: it.x, top: pad + (it.y ?? 0) + it.h + CAPTION_GAP, width: it.w, zIndex: dragging || rowDrag ? 60 : 2, transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, pointerEvents: 'none', font: '400 16px/24px "Gothic A1", sans-serif', color: r.panel === 'dark' ? `color-mix(in srgb, #fff 70%, ${INK})` : '#666666', background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : tint?.page ?? '#fff', overflowWrap: 'break-word'}}>
-                      {Array.isArray(caption) ? <DrawnWords body={caption.filter((b: any) => captionWords([b]))} /> : <p style={{margin: 0}}>{captionWords(caption)}</p>}
+                    {(caption || typingCaption) && <div data-caption={it.key} {...(!typingCaption && live && !quiet && {onClick: (e: ReactMouseEvent) => typeRow(e, r, it.key)})} onInput={(e) => { const now = e.currentTarget.textContent ?? ''; setRowTyping((t) => t && {...t, now}) }} style={{position: 'absolute', left: it.x, top: pad + (it.y ?? 0) + it.h + CAPTION_GAP, width: it.w, zIndex: dragging || rowDrag ? 60 : 2, transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, pointerEvents: live && !drag?.moved ? 'auto' : 'none', cursor: live && !quiet ? 'text' : undefined, font: '400 16px/24px "Gothic A1", sans-serif', color: r.panel === 'dark' ? `color-mix(in srgb, #fff 70%, ${INK})` : '#666666', background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : tint?.page ?? '#fff', overflowWrap: 'break-word'}}>
+                      {typingCaption ? <RowWordsTyping caption value={caption && itemOf(sec, it.key)?.caption} onStop={() => setRowTyping(null)} onDone={(next) => api!.onSetItem?.(r.key, it.key, 'caption', next)} />
+                        : Array.isArray(caption) ? <DrawnWords body={caption.filter((b: any) => captionWords([b]))} /> : <p style={{margin: 0}}>{captionWords(caption)}</p>}
                     </div>}
                     </Fragment>
                   )

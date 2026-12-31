@@ -102,7 +102,7 @@ Small: about one sitting. Medium: a few. Large: a project of its own.
 1. D10 and D11 are done (31 Dec).
 2. ~~A post laid out in boxes ignored the alt text written on the picture itself.~~ Fixed 31 Dec (`test-asset-alt.mjs`).
 
-Ask Chris before doing: D15 (the three tap cases).
+Every D item is done (31 Dec).
 Not yet checked by eye: that "+ Create" and search are gone in the real Studio. /video's words move to the middle
 column on a computer only when a change to /video is published.
 
@@ -122,7 +122,7 @@ column on a computer only when a change to /video is published.
 | ~~D12~~ | **Done 31 Dec:** "Video further down the page", "Upload through Sanity" (MP4 and WebM), the Alt text box on each use of a picture, and Hero Tile are gone, with the code that only they used. No published page or piece had any of them filled (drafts not seen). The site still reads an old per-use alt text where a picture has one (the style guide's do). | | | |
 | ~~D13~~ | **Done 31 Dec** with D7: the old second set of credits is cleared. | | | |
 | ~~D14~~ | **Done 31 Dec:** /merchfolio is gone; its address goes to Portfolio's merch view. | | | |
-| D15 | **Pages and posts still answer a tap differently** in three rare cases (the questions under M6). Posts on the preview also set their paragraphs differently from the live site (a trial waiting on you). | Pages' way; you judge the trial | Your answer. | Small |
+| ~~D15~~ | **Done 31 Dec** (Chris): posts answer the three taps as pages do, and the paragraph composer is on the live site. | | | |
 
 Out of date above: the case study closing image is listed as a missing feature, but the site does not draw it (D12). Video
 upload is no longer a reason to open the form for a video on a page: the picture chooser takes a video file.
@@ -168,14 +168,8 @@ goldens throughout):
   person sees changed. `test-pages-taps.mjs` pins it on both, computer and phone (run it for M7 too).
   For M7: presses and drags are as they were. A post on a computer picks on the press (`begin`), a page when the
   press is let go (`endDrag`). A case study's top (`CaseTop.tsx`) has its own press rule and was left.
-  Where pages and posts differ, both kept:
-  - Words that cannot be typed where they stand: on a post one click (or one tap in Phone view) opens the form; on a
-    page it only picks them, and a double click (or two quick taps) opens the form.
-  - On a phone with something else picked, tapping an empty picture box: a post opens the pictures; a page only picks
-    the box (its Image button still opens them).
-  - Shift on a touch screen as wide as a computer (a tablet with a keyboard): a page adds to the pick; a post picks
-    only that box.
-  Questions for Chris (not fixed; bugs or on purpose?): should the three above be the same on both, and which way?
+  Where pages and posts differed (words that cannot be typed, an empty picture with something else picked on a phone,
+  Shift on a wide touch screen), posts now do as pages do (31 Dec, D15).
 - [x] M7 One drag (30 Dec): `pages/carry.ts` follows the hand, scrolls at the screen's edges and puts the piece down,
   for both canvases; `pages/edgeScroll.ts` is folded into it. Nothing a person sees changed. `test-pages-drag.mjs`
   pins the gesture on both, mouse and finger. Picking up was already one (`hold.ts`). Geometry, resizing, phone

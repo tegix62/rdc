@@ -155,8 +155,8 @@ const [W, IA, IB, IE, Z] = [0, 1, 2, 3, 4].map(cell)
 const PW2 = `${W} p[data-key="w2"]`
 
 await story('post pictures', 'computer', 'bp1', [[IA, {}, '1'], [IA, {}, '1'], [IB, {}, '2'], [IA, shift, '1+2'], [IB, shift, '1'], [IA, shift, '-']])
-/* a computer's width under a finger: Shift does not add to the pick on a post */
-await story('post pictures, Shift', 'pad', 'bp1', [[IA, {}, '1'], [IB, shift, '2']])
+/* a computer's width under a finger: Shift adds to the pick on a post as on a page */
+await story('post pictures, Shift', 'pad', 'bp1', [[IA, {}, '1'], [IB, shift, '1+2']])
 await story('page pictures, Shift', 'pad', 'cs1', [[A, {}, 'a'], [B, shift, 'a+b']])
 for (const view of ['phone', 'wide']) {
   await story('post pictures', view, 'bp1', [[IA, {}, '1'], [IA, {}, '-'], [IA, {}, '1'], [IB, {}, '2'], [IA, shift, '1'], [IA, shift, '-']])
@@ -166,7 +166,7 @@ await story('post empty picture, Shift', 'computer', 'bp1', [[IA, {}, '1'], [IE,
 await story('post empty picture, another picked', 'computer', 'bp1', [[IA, {}, '1'], [IE, {}, '3, pictures']])
 for (const view of ['phone', 'wide']) {
   await story('post empty picture', view, 'bp1', [[IE, {}, '3, pictures']])
-  await story('post empty picture, another picked', view, 'bp1', [[IA, {}, '1'], [IE, {}, '3, pictures']])
+  await story('post empty picture, another picked', view, 'bp1', [[IA, {}, '1'], [IE, {}, '3']])
 }
 
 await story('post words', 'computer', 'bp1', [[PW2, {}, '0, typing words']])
@@ -180,8 +180,10 @@ await story('post words, two slow taps', 'wide', 'bp1', [[PW2, {twice: true, slo
 await story('post words, Shift', 'wide', 'bp1', [[PW2, shift, '0'], [PW2, shift, '0, typing words']])
 
 const FORM = 'form body[_key=="z1"]'
-await story('post odd words', 'computer', 'bp1', [[Z, {}, `4, ${FORM}`]])
-await story('post odd words', 'phone', 'bp1', [[Z, {}, `4, ${FORM}`], [Z, {}, `4, ${FORM}`]])
+await story('post odd words', 'computer', 'bp1', [[Z, {}, '4'], [Z, {}, '4']])
+await story('post odd words, double click', 'computer', 'bp1', [[Z, twice, `4, ${FORM}`]])
+await story('post odd words', 'phone', 'bp1', [[Z, {}, '4'], [Z, {later: true}, '4']])
+await story('post odd words, two quick taps', 'phone', 'bp1', [[Z, twice, `4, ${FORM}`]])
 await story('post odd words', 'wide', 'bp1', [[Z, {}, '4']])
 await story('post odd words, two taps', 'wide', 'bp1', [[Z, twice, `4, ${FORM}`]])
 

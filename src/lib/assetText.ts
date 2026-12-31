@@ -98,3 +98,8 @@ export async function assetAlt(image: any): Promise<string | null> {
   const map = await load();
   return map.get(ref) ?? null;
 }
+
+/** The alt text a picture goes out with: the words on this place, else the words on the picture itself, else `fallback`. */
+export async function altOf(image: any, fallback = ''): Promise<string> {
+  return image?.alt || (await assetAlt(image)) || fallback;
+}

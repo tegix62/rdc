@@ -100,7 +100,7 @@ Small: about one sitting. Medium: a few. Large: a project of its own.
 **Start here next** (30 Dec, merged up to D3 and D8):
 
 1. D11, then D10.
-2. Found 31 Dec: a post laid out in boxes (`LayoutPost.astro`) does not use the alt text written on the picture itself; its pictures go out with none.
+2. ~~A post laid out in boxes ignored the alt text written on the picture itself.~~ Fixed 31 Dec (`test-asset-alt.mjs`).
 
 Ask Chris before doing: D15 (the three tap cases).
 Not yet checked by eye: that "+ Create" and search are gone in the real Studio. /video's words move to the middle

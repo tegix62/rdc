@@ -172,13 +172,13 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
 // the grid and what happens inside a set are chosen for this update, right beside the preview
 {
   const bar = page.locator('[data-composer]')
-  await bar.getByRole('radio', {name: 'Grid: Times'}).click()
+  await bar.getByRole('radio', {name: 'Times'}).click()
   await bar.getByRole('radio', {name: 'Sets: cluster'}).click()
   await settle(1200)
   const saved = JSON.parse((await upd()).settings_json || '{}')
   check('Grid and Sets pictures save for this update', saved.lattice === 'rail' && saved.inside === 'cluster', JSON.stringify(saved))
-  check('and the pictures show them chosen', (await bar.getByRole('radio', {name: 'Grid: Times'}).getAttribute('aria-checked')) === 'true')
-  await bar.getByRole('radio', {name: 'Grid: six columns'}).click()
+  check('and the pictures show them chosen', (await bar.getByRole('radio', {name: 'Times'}).getAttribute('aria-checked')) === 'true')
+  await bar.getByRole('radio', {name: 'Six'}).click()
   await bar.getByRole('radio', {name: 'Sets: dealt'}).click()
   await settle(900)
 }

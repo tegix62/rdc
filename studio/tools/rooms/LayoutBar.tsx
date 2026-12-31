@@ -7,6 +7,7 @@ import type {ReactNode} from 'react'
 import {COPY} from './ui/copy'
 import {useState} from 'react'
 import {Icon, type IconName} from '../icons'
+import {GridButton} from '../GridButton'
 import {RButton} from '../button'
 import {SELECTED} from '../buttonStyle'
 import {COLOR, FONT, LABEL} from '../look'
@@ -14,9 +15,9 @@ import {SwatchPicture, type Swatch} from './LayoutSwatches'
 
 const L = COPY.layout
 
-type Choice = {value: string; text: string; swatch?: Swatch; grid?: IconName}
+type Choice = {value: string; text?: string; swatch?: Swatch; grid?: IconName}
 /* `rail` is Rooms' Times */
-const GRIDS: Choice[] = [{value: 'six', text: L.gridSix, grid: 'six'}, {value: 'rail', text: L.gridRail, grid: 'times'}, {value: 'gerstner', text: L.gridGerstner, grid: 'gerstner'}, {value: 'room', text: L.gridRoom, grid: 'room'}]
+const GRIDS: Choice[] = [{value: 'six', grid: 'six'}, {value: 'rail', grid: 'times'}, {value: 'gerstner', grid: 'gerstner'}, {value: 'room', grid: 'room'}]
 const SETS: Choice[] = [
   {value: 'dealt', text: L.setsDealt, swatch: 'dealt'}, {value: 'grid', text: L.setsGrid, swatch: 'grid'}, {value: 'cluster', text: L.setsCluster, swatch: 'cluster'},
   {value: 'gather', text: L.setsGather, swatch: 'gather'}, {value: 'gatherL', text: L.setsGatherL, swatch: 'gatherL'}, {value: 'gatherR', text: L.setsGatherR, swatch: 'gatherR'},
@@ -39,10 +40,12 @@ function Group({label, choices, value, onChange}: {label: string; choices: Choic
       <span style={LABEL}>{label}</span>
       <div role="radiogroup" aria-label={label} style={{display: 'flex', gap: 4, flexWrap: 'wrap', maxWidth: '100%'}}>
         {choices.map((c, i) => (
-          <button key={c.value} type="button" role="radio" aria-checked={value === c.value} aria-label={c.text} title={c.text} data-rfocus tabIndex={value === c.value ? 0 : -1} onClick={() => onChange(c.value)} onKeyDown={(e) => move(e, i)}
-            style={{all: 'unset', boxSizing: 'border-box', cursor: 'pointer', width: 48, height: 44, paddingBottom: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', color: COLOR.ink, ...(value === c.value ? SELECTED : {})}}>
-            {c.grid ? <Icon name={c.grid} /> : <SwatchPicture name={c.swatch!} scale={0.8} />}
-          </button>
+          c.grid
+            ? <GridButton key={c.value} grid={c.grid} on={value === c.value} onPress={() => onChange(c.value)} role="radio" data-rfocus="" tabIndex={value === c.value ? 0 : -1} onKeyDown={(e) => move(e, i)} style={{flex: 'none', width: 64}} />
+            : <button key={c.value} type="button" role="radio" aria-checked={value === c.value} aria-label={c.text} title={c.text} data-rfocus tabIndex={value === c.value ? 0 : -1} onClick={() => onChange(c.value)} onKeyDown={(e) => move(e, i)}
+              style={{all: 'unset', boxSizing: 'border-box', cursor: 'pointer', width: 48, height: 52, paddingBottom: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', color: COLOR.ink, ...(value === c.value ? SELECTED : {})}}>
+              <SwatchPicture name={c.swatch!} scale={0.8} />
+            </button>
         ))}
       </div>
     </div>

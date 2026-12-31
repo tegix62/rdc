@@ -51,7 +51,6 @@ const STATIC_PATHS: [path: string, pageSlug: string | null][] = [
   ['/about', 'about'],
   ['/video', 'video'],
   ['/collage', 'collage'],
-  ['/merchfolio', 'merchfolio'],
   ['/blog', 'blog'],
   ['/privacy-policy', 'privacy-policy'],
   ['/image-license-info', 'image-license-info'],

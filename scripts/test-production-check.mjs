@@ -37,7 +37,6 @@ const STATIC = [
   '/about',
   '/video',
   '/collage',
-  '/merchfolio',
   '/blog',
   '/privacy-policy',
 ]

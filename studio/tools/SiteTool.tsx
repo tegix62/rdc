@@ -29,7 +29,7 @@ import type {Ctl, Doc, PageRow, Picked, Which} from './site/ctl'
 
 const PAGES = `*[_type in ["page", "caseStudy", "blogPost"] && defined(slug.current) && !(_id in path("drafts.**")) && !(_id in path("versions.**"))]{_type, title, pageType, category, "slug": slug.current}`
 /* the pages with no document of their own to list */
-const ALWAYS = ['/portfolio', '/merchfolio', '/collage', '/video', '/blog', '/about', '/contact']
+const ALWAYS = ['/portfolio', '/collage', '/video', '/blog', '/about', '/contact']
 /* what a document not there yet starts as: written with its first change */
 const SETTINGS: Doc = {_id: 'siteSettings', _type: 'siteSettings'}
 const FORM: Doc = {_id: 'contactForm', _type: 'contactForm'}

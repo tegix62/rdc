@@ -6,7 +6,7 @@ import InkFilters from '../../components/InkFilters.astro';
 import SectionsOrLayout from '../../components/SectionsOrLayout.astro';
 import { sanityClient } from '../../lib/sanity';
 import { getCaseStudy, getGridItems, getOtherCaseStudies, getSiteSettings } from '../../lib/queries';
-import { socialCardUrl, fileUrl, imageDimensions, hasAsset } from '../../lib/image';
+import { socialCardUrl, fileUrl } from '../../lib/image';
 import { embedUrl } from '../../lib/video';
 import { renderPortableText } from '../../lib/portableText';
 import { stripStegaKey } from '../../lib/stega';
@@ -15,7 +15,7 @@ import { caseStudyNode } from '../../lib/structuredData';
 import { caseStudyDescription } from '../../lib/meta';
 import { readableOn } from '../../lib/color';
 import { creditsHtml, hasCreditsText } from '../../lib/credits';
-import { PLAIN, SEP } from '../../lib/plain';
+import { PLAIN } from '../../lib/plain';
 
 export async function getStaticPaths() {
   const slugs = await sanityClient.fetch(
@@ -39,37 +39,6 @@ const otherWork = await getOtherCaseStudies(caseStudy._id);
   button. Same contact link every button shares (see Layout.astro).
 */
 const CONTACT_URL = (await getSiteSettings())?.contactUrl || '/contact';
-
-/*
-  THE CLOSING PLATE: the strongest single picture, large and whole, as the
-  last thing before the ask. Chris's Closing Image when he has chosen one;
-  otherwise Main Project Image shown whole - which, when the hero cropped
-  it to a band, is the first time the whole picture appears on the page.
-  Nothing when the hero already showed it whole, because the same picture
-  twice is not an ending. --ar is what lets the plate cap its height
-  without squashing: the width is capped at (ceiling x ratio), the same
-  trick as the hero.
-*/
-/*
-  OFF for now - Chris (November 2026): "every case study shows like the
-  apparent best image at the end of the scroll. I don't want that right
-  now." The page ends on the ask and the More Work cards again. The code
-  stays, so turning this back to true brings the plate (and the line of
-  names in place of the cards) back.
-*/
-const CLOSING_PLATE = false as boolean;
-const heroIsVideo = Boolean(
-  caseStudy.heroVideo || caseStudy.heroVideoSrc || caseStudy.heroVideoFile || caseStudy.heroVideoWebm,
-);
-const heroShowedWhole = stripStegaKey(caseStudy.heroFit) === 'whole' && !heroIsVideo;
-const closing = hasAsset(caseStudy.closingImage)
-  ? {image: caseStudy.closingImage, field: 'closingImage (Closing image)'}
-  : hasAsset(caseStudy.mainImage) && !heroShowedWhole
-    ? {image: caseStudy.mainImage, field: 'mainImage (Main Project Image)'}
-    : null;
-const closingDims = closing ? imageDimensions(closing.image) : null;
-const closingStyle =
-  closingDims && closingDims.height > 0 ? `--ar:${(closingDims.width / closingDims.height).toFixed(4)}` : undefined;
 
 /*
   The sections band is painted with the project's own accent colour, so its
@@ -418,24 +387,9 @@ const markStyle =
     </article>
   )}
 
-  {CLOSING_PLATE && closing && !gated && (
-    <figure class="work-closing" style={closingStyle}>
-      <Img
-        image={closing.image}
-        field={closing.field}
-        alt={caseStudy.title}
-        width={2000}
-        sizes="(max-width: 48rem) 100vw, 90vw"
-        loading="lazy"
-      />
-    </figure>
-  )}
-
   {/*
-    The ask, then the other projects as a row of cards again - Chris (November
-    2026): "I want there to be more case studies or see more case studies type
-    of functionality like we originally had." While the closing plate was on,
-    they were a line of names under the buttons; that line returns with it.
+    The ask, then the other projects as a row of cards - Chris (November 2026): "I want there to be more case studies or
+    see more case studies type of functionality like we originally had."
   */}
   {!gated && (
     <div class="page-ask">
@@ -444,21 +398,10 @@ const markStyle =
         <a class="button" href={CONTACT_URL}>Let's Work</a>
         <a class="button button--outline" href="/portfolio">See Portfolio</a>
       </div>
-      {CLOSING_PLATE && otherWork.length > 0 && (
-        <p class="page-ask__more">
-          More work:{' '}
-          {otherWork.map((item: any, i: number) => (
-            <>
-              {i > 0 && <span aria-hidden="true">{SEP}</span>}
-              <a href={`/work/${item.slug.current}`}>{item.title}</a>
-            </>
-          ))}
-        </p>
-      )}
     </div>
   )}
 
-  {!CLOSING_PLATE && !gated && otherWork.length > 0 && (
+  {!gated && otherWork.length > 0 && (
     <section class="work-related">
       <p class="section-label">More Work</p>
       <WorkCards items={otherWork} sizes="(max-width: 40rem) 33vw, 25vw" clients />

@@ -87,22 +87,6 @@ export function getGridItems(caseStudyId: string) {
   );
 }
 
-/*
-  `parentType` is projected alongside `parentSlug` because tileHref refuses to
-  link to a parent that is not itself a Case Study - a Grid Item has no page at
-  /work/<slug>, so linking to one produces a 404. Without this field every merch
-  tile linked to /portfolio instead, including the ones that do have a project
-  page to go to.
-*/
-export function getMerchItems() {
-  return sanityClient.fetch(
-    `*[_type == "caseStudy" && category == "Merch & Apparel"]{
-      ...,
-      ${PROJECT_FIELDS}
-    } | order(title asc)`,
-  );
-}
-
 export function getBlogPosts() {
   return sanityClient.fetch(
     `*[_type == "blogPost" && defined(slug.current)] | order(publishedAt desc){

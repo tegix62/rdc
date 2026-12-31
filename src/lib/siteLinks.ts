@@ -10,7 +10,7 @@ export type SiteLink = {_key: string; label: string; link: string};
 const list = (rows: [string, string][]): SiteLink[] => rows.map(([label, link]) => ({_key: label.toLowerCase(), label, link}));
 export const HEADER_LINKS = list([['Portfolio', '/portfolio?view=all'], ['About', '/about'], ['Video', '/video']]);
 export const FOOTER_LINKS = list([
-  ['Portfolio', '/portfolio'], ['Merch', '/merchfolio'], ['Collage', '/collage'], ['Video', '/video'],
+  ['Portfolio', '/portfolio'], ['Collage', '/collage'], ['Video', '/video'],
   ['Blog', '/blog'], ['About', '/about'], ['Contact', '/contact'],
 ]);
 export const HEADER_BUTTON = 'Contact';

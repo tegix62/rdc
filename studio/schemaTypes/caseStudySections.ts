@@ -75,34 +75,6 @@ const describe = (
 
 
 
-export const statCalloutSection = defineType({
-  name: 'statCalloutSection',
-  title: 'Stat Callout',
-  type: 'object',
-  description: 'A short services/checklist list paired with one big stat, e.g. "+22% Increase in Yearly Revenue".',
-  fields: [
-    defineField({name: 'heading', type: 'string'}),
-    defineField({
-      name: 'checklist',
-      title: 'Checklist',
-      type: 'array',
-      of: [{type: 'string'}],
-    }),
-    defineField({name: 'statValue', title: 'Stat Value', type: 'string', description: 'e.g. "+22%"'}),
-    defineField({
-      name: 'statLabel',
-      title: 'Stat Label',
-      type: 'string',
-      description: 'e.g. "Increase in Yearly Revenue"',
-    }),
-    labelField(),
-  ],
-  preview: {
-    select: {label: 'label', heading: 'heading', stat: 'statValue'},
-    prepare: ({label, heading, stat}) => describe('Stat Callout', label || heading, stat),
-  },
-})
-
 export const textSection = defineType({
   name: 'textSection',
   title: 'Text',
@@ -121,125 +93,6 @@ export const textSection = defineType({
   preview: {
     select: {label: 'label', heading: 'heading'},
     prepare: ({label, heading}) => describe('Text', label || heading),
-  },
-})
-
-export const achievementsSection = defineType({
-  name: 'achievementsSection',
-  title: 'Achievements',
-  type: 'object',
-  description: 'Two images paired with a short bulleted list of results/achievements.',
-  fields: [
-    image('imageLeft', 'Left Image'),
-    image('imageRight', 'Right Image'),
-    defineField({
-      name: 'items',
-      title: 'Achievements',
-      type: 'array',
-      of: [{type: 'block'}],
-    }),
-    labelField(),
-  ],
-  preview: {
-    select: {label: 'label', assetAlt: 'imageLeft.asset.altText', media: 'imageLeft'},
-    prepare: ({label, assetAlt, media}) => ({
-      ...describe('Achievements', label || assetAlt),
-      media,
-    }),
-  },
-})
-
-export const videoHeroSection = defineType({
-  name: 'videoHeroSection',
-  title: 'Video Hero (full-bleed, can autoplay)',
-  type: 'object',
-  description:
-    'A full-bleed video opener for a case study, with the title along the bottom. ' +
-    'Leave the title blank to show the video on its own.',
-  fields: [
-    defineField({
-      name: 'url',
-      title: 'Video URL',
-      type: 'url',
-      description: 'YouTube or Vimeo URL.',
-    }),
-    defineField({name: 'heading', type: 'string'}),
-    ...videoBehaviourFields(),
-    labelField(),
-  ],
-  fieldsets: videoFieldsets(),
-  preview: {
-    select: {label: 'label', heading: 'heading', url: 'url'},
-    prepare: ({label, heading, url}) => describe('Video Hero', label || heading, url),
-  },
-})
-
-
-/*
-  Recovered from the abandoned "Home 2" draft on Webflow, where it existed as
-  Section-Trends: a heading beside a row of three "Trend Block" tiles labelled
-  Vintage / Minimalist / Collage. One tile had an empty image slot and the other
-  two had none, so the iconography was scaffolded and never filled in.
-
-  Rebuilt as a placeable block rather than pinned to one page, because its job -
-  showing range across several aesthetics - is useful on the homepage, an about
-  page or a services page, and the layout it belongs in is still being decided.
-
-  Two to six tiles rather than exactly three: the original was a triplet, but
-  the point is breadth and that shouldn't be capped by the draft.
-*/
-export const aestheticRangeSection = defineType({
-  name: 'aestheticRangeSection',
-  title: 'Aesthetic Range (icon tray)',
-  type: 'object',
-  fields: [
-    defineField({
-      name: 'heading',
-      type: 'string',
-      description: 'The original draft read "What styles are trending now?".',
-    }),
-    defineField({
-      name: 'intro',
-      title: 'Supporting line',
-      type: 'text',
-      rows: 2,
-      description: 'Optional. Sits under the heading.',
-    }),
-    defineField({
-      name: 'items',
-      title: 'Aesthetics',
-      type: 'array',
-      validation: (Rule) => Rule.min(2).max(6),
-      of: [
-        {
-          type: 'object',
-          fields: [
-            defineField({name: 'label', type: 'string', validation: (Rule) => Rule.required()}),
-            image('icon', 'Icon'),
-            defineField({
-              name: 'iconAlt',
-              title: 'Icon alt text',
-              type: 'string',
-              description:
-                'Leave empty if the icon only repeats the label - a screen reader ' +
-                'would otherwise read the same word twice.',
-            }),
-            defineField({
-              name: 'href',
-              title: 'Link (optional)',
-              type: 'string',
-              description: 'e.g. /portfolio or a case study path, if this aesthetic has work behind it.',
-            }),
-          ],
-          preview: {select: {title: 'label', media: 'icon'}},
-        },
-      ],
-    }),
-    labelField(),
-  ],
-  preview: {
-    select: {label: 'label', heading: 'heading'},
-    prepare: ({label, heading}) => describe('Aesthetic Range', label || heading, 'Icon tray'),
   },
 })
 
@@ -775,14 +628,10 @@ export const postListSection = defineType({
 export const caseStudySectionTypes = [
   ...homeSectionTypes,
   postListSection,
-  statCalloutSection,
   textSection,
   buttonSection,
   contactFormSection,
   workSection,
-  achievementsSection,
-  videoHeroSection,
-  aestheticRangeSection,
   // The two item types are registered too, because an array member type has to
   // exist in the schema even though nothing places it directly on a page.
   mediaImage,

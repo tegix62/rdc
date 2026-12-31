@@ -254,7 +254,7 @@ function box(sec: any, width: number, viewport: {width: number; height: number},
     return {key, kind: 'block', type: sec._type, h, ...none, items: [{key, x, w: room, h, kind: 'image'}]}
   }
   if (sec._type === 'workSection') return {key, kind: 'block', type: sec._type, h: workHeight(room), ...none, items: [{key, x, w: room, h: workHeight(room), kind: 'image'}]}
-  // Every other block (stat callout, achievements, icon tray, video hero): the site gives no height that does not
+  // Every other block: the site gives no height that does not
   // depend on its words, so it is drawn 3:2 of the measure.
   const h = Math.round(room / 1.5)
   return {key, kind: 'block', type: sec._type, h, ...none, items: [{key, x, w: room, h, kind: 'image'}]}

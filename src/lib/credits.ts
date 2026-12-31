@@ -25,13 +25,6 @@
   person with their URL, otherwise the rest of the line is the name. That is
   exactly how the text reads to a person, so nothing new has to be learned to
   keep the SEO.
-
-  BOTH SHAPES, FOR GOOD
-
-  Documents move to the new field one migration at a time, and the page must
-  be right before, during and after - the same rule captions and the summary
-  follow. Every function here takes the whole study and answers from
-  `creditsText` when it holds anything, the old fields otherwise.
 */
 import { toHTML } from '@portabletext/to-html';
 import { linkMark } from './linkMark';
@@ -131,27 +124,13 @@ const isTypeCredit = (c: Credit) => /^principal\s+type/i.test(c.role ?? '');
 
 /** Collaborators for the structured data: everyone except the typeface credit. */
 export function contributorsOf(study: Record<string, any> | null | undefined): Credit[] {
-  if (hasCreditsText(study ?? undefined)) {
-    return parseCreditLines(study!.creditsText).filter((c) => !isTypeCredit(c));
-  }
-  return (Array.isArray(study?.credits) ? study!.credits : [])
-    .filter((c: any) => typeof c?.name === 'string' && c.name.trim())
-    .map((c: any) => ({
-      name: c.name.trim(),
-      ...(typeof c.role === 'string' && c.role.trim() ? { role: c.role.trim() } : {}),
-      ...(typeof c.url === 'string' && c.url.trim() ? { url: c.url.trim() } : {}),
-    }));
+  return parseCreditLines(study?.creditsText).filter((c) => !isTypeCredit(c));
 }
 
 /** The typeface credit as plain text, for the derived meta description. */
 export function principalTypeOf(study: Record<string, any> | null | undefined): string | undefined {
-  if (hasCreditsText(study ?? undefined)) {
-    const names = parseCreditLines(study!.creditsText).filter(isTypeCredit).map((c) => c.name);
-    return names.length ? names.join(', ') : undefined;
-  }
-  return typeof study?.principalType === 'string' && study.principalType.trim()
-    ? study.principalType
-    : undefined;
+  const names = parseCreditLines(study?.creditsText).filter(isTypeCredit).map((c) => c.name);
+  return names.length ? names.join(', ') : undefined;
 }
 
 /**

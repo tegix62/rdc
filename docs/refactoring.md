@@ -99,7 +99,7 @@ Small: about one sitting. Medium: a few. Large: a project of its own.
 
 **Start here next** (30 Dec, merged up to D3 and D8):
 
-1. D10. (D11 done 31 Dec.)
+1. D10 and D11 are done (31 Dec).
 2. ~~A post laid out in boxes ignored the alt text written on the picture itself.~~ Fixed 31 Dec (`test-asset-alt.mjs`).
 
 Ask Chris before doing: D15 (the three tap cases).
@@ -117,7 +117,7 @@ column on a computer only when a change to /video is published.
 | D7 | **Waiting on a content change Chris skipped for now (31 Dec):** Adelante's Achievements block becomes a picture row and Text, Hug a Mug's blurb its summary, the Merch Portfolio page is deleted (by hand in Pages, or `studio/migration/retire-old-fields-dec-2026.mjs` with a token). Then re-apply the reverted commit (`git revert` the revert), which removes the four blocks, the blurb and the old credit drawing. | | | Small |
 | ~~D8~~ | **Done 30 Dec** (not yet seen in the real Studio): "+ Create", search, and the plus in the forms lists are gone (`newDocumentChoices`, `StudioLook.tsx`). Left: the "Kept layouts" list in the forms. | | | |
 | ~~D9~~ | **Done 31 Dec** (not yet seen in the real Studio): Collage and Portfolio show a still of the series and the grid above their pieces (`StillTop.tsx`), and the Collage heading is typed on the page. The still is not the grid's script: the shuffled order differs, video-only pieces and the All and Projects views are not drawn. | | | |
-| D10 | **Rooms: words are typed on the page and also in the form beside it.** | Typing on the page | Cover title, button words, files, links and questions can't be done on the page yet. | Large |
+| ~~D10~~ | **Done 31 Dec** (not yet seen in the real Studio or on a phone): cover title, button words and headings, the Review and Refer lines, unsent questions and final file names are typed on the page (`specs/2026-12-31-d10-typing-on-the-page-design.md`). Left to the form: wording with a number in it. | | | |
 | ~~D11~~ | **Done 31 Dec** (not yet seen in the real Studio or on a phone): grid button, add chooser, text boxes; then, to Chris's picks (`specs/2026-12-31-d11-rooms-controls-design.md`): a picked piece's row, Manage as a right-hand panel, arranging as two rows, held-finger and pointer dragging. What is still written twice: `docs/ui-rules.md`, "Still in two versions". | | | |
 | ~~D12~~ | **Done 31 Dec:** "Video further down the page", "Upload through Sanity" (MP4 and WebM), the Alt text box on each use of a picture, and Hero Tile are gone, with the code that only they used. No published page or piece had any of them filled (drafts not seen). The site still reads an old per-use alt text where a picture has one (the style guide's do). | | | |
 | D13 | **Old second set of credits:** goes with D7. | | | Small |

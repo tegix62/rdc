@@ -132,4 +132,25 @@ check('updateRoom refuses unknown fields', await throws(() => S.updateRoom(db, r
   const refused = await throws(() => S.removePhase(db, extra.id))
   check('a stage a client once opened can be removed', !refused && !(await S.listPhases(db, r.id)).some((x) => x.id === extra.id))
 }
+{
+  // words typed on the page (D10): a question's wording until the update is sent, a final file's name, a cover title
+  const R = await S.createRoom(db, {slug: 'typed-co', company: 'Typed Co', templateName: 'Brand identity', status: 'active'}, now)
+  const u = await S.createUpdate(db, R.id, {blocks: [{id: 'b1', type: 'cover', heading: 'Look at this'}, {id: 'b2', type: 'questions'}]}, now)
+  check('a new update starts with no cover title, whatever it was made from', !JSON.parse(u.blocks_json)[0].heading)
+  await S.editUpdate(db, u.id, {blocks_json: JSON.stringify([{id: 'b1', type: 'cover', heading: 'Look at this'}, {id: 'b2', type: 'questions'}])})
+  check('a cover keeps a title of its own', JSON.parse((await S.getUpdate(db, u.id)).blocks_json)[0].heading === 'Look at this')
+  const q = await S.addNote(db, R.id, {kind: 'decision', source: 'call', body: 'Old wording?', updateId: u.id, isQuestion: true}, now)
+  await S.rewordQuestion(db, q.id, '  New wording?  ')
+  check('a question on a draft can be reworded', (await S.listNotes(db, R.id)).find((n) => n.id === q.id).body === 'New wording?')
+  check('but not emptied', await throws(() => S.rewordQuestion(db, q.id, '  ')))
+  const fi = await S.addItem(db, R.id, {phaseId: u.phase_id, kind: 'file', originalKey: 'k', caption: 'Logo pack.zip', updateId: u.id}, now)
+  await S.renameFile(db, fi.id, 'Your logos')
+  check('a final file can be renamed, and keeps its ending', (await S.getItem(db, fi.id)).caption === 'Your logos.zip', (await S.getItem(db, fi.id)).caption)
+  await S.renameFile(db, fi.id, 'All of it.ZIP')
+  check('an ending typed is not doubled', (await S.getItem(db, fi.id)).caption === 'All of it.ZIP')
+  await S.publishUpdate(db, u.id, now)
+  check('a sent question keeps its words', await throws(() => S.rewordQuestion(db, q.id, 'Later?')))
+  const next = await S.createUpdate(db, R.id, {}, now)
+  check('the next update does not take the cover title', !JSON.parse(next.blocks_json)[0].heading, next.blocks_json)
+}
 done()

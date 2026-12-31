@@ -13,7 +13,7 @@ import {CHAR_EM, LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
 import {cluster} from './cluster.ts';
 import {phoneRows} from './gatherSet.ts';
 import {compose, coverWords, decisionItems, noteParts, tilesFor, wordParts} from './compose.ts';
-import {labelsFor, wordsOnCover, type BlockType} from './blocks.ts';
+import {coverTitle, labelsFor, wordsOnCover, type BlockType} from './blocks.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
 import {BROWSE_PAGE} from './browse.ts';
 import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
@@ -232,7 +232,7 @@ function strip(p: Page, ctx: Ctx, u: DeckUpdate | null, ofPages: [number, number
 
 function coverHtml(p: Page, ctx: Ctx, u: DeckUpdate | null) {
   const cv = p.cover!;
-  const title = u ? (cv.title === 'company' ? ctx.room.company : u.phase) : ctx.room.company;
+  const title = u ? (coverTitle(u.blocks) ?? (cv.title === 'company' ? ctx.room.company : u.phase)) : ctx.room.company;
   const words = u ? (cv.words ? coverWords(u, ctx.room) : []) : ctx.room.intro ? [ctx.room.intro] : [];
   const W = cv.W;
   const sub = u ? (cv.title === 'company' ? `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}` : `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}`) : '';
@@ -426,7 +426,7 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
     const mark = h.length;
     switch (b.kind) {
       case 'cover': {
-        const title = asPhase ? u.phase : ctx.room.company;
+        const title = coverTitle(u.blocks) ?? (asPhase ? u.phase : ctx.room.company);
         const sub = asPhase ? `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}` : `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}`;
         h += `<div class="c6 pcover${b.variant & 1 ? ' ink' : ''}"><div><p class="pl">${sub}</p><p class="pl">${esc(u.dateLabel ?? '')}</p></div><h2 class="pd">${esc(title)}</h2><div>${u.blocks && !wordsOnCover(u.blocks) && u.words.length ? '' : paras(coverWords(u, ctx.room))}</div></div>`;
         break;

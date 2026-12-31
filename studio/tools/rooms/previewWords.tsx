@@ -1,7 +1,8 @@
 /*
-  WORDS TYPED ON A ROOM'S PREVIEW, the way Pages does it (pages/TypeWords.tsx is the typing). Only what Chris wrote in
-  this update can be typed: Your words (on their page or on the cover), a note's heading and text, the next steps. The
-  client's words, labels, counts and dates give no sign of it. Everything here is done to the preview's own document in
+  WORDS TYPED ON A ROOM'S PREVIEW, the way Pages does it (pages/TypeWords.tsx is the typing). What Chris can change in
+  this update can be typed: Your words (on their page or on the cover), a note's heading and text, the next steps, the
+  cover title, the headings and button words of each block (WORD_PLACES), a question not yet sent and a final file's
+  name. The client's words, counts, dates and words with a number in them give no sign of it. Everything here is done to the preview's own document in
   the Studio; the client's drawing code (deck/render.ts) is not told anything. The words are stored as plain strings, and
   what is typed replaces only the paragraphs the piece shows.
 */
@@ -13,12 +14,14 @@ import {tappedAt} from '../pages/caret'
 import {useKeepTyping} from '../pages/useKeepTyping'
 import {plainBody, plainText} from '../../../src/lib/builder/words'
 import {noteParts, wordParts} from '../../../src/lib/rooms/deck/compose'
-import {wordsOnCover} from '../../../src/lib/rooms/deck/blocks'
+import {labelsFor, wordsOnCover, type BlockType} from '../../../src/lib/rooms/deck/blocks'
+import type {LabelKey} from '../../../src/lib/rooms/deckData'
 import type {Ctx} from '../../../src/lib/rooms/deck/render'
-import type {Page} from '../../../src/lib/rooms/deck/types'
+import type {DeckUpdate, Page} from '../../../src/lib/rooms/deck/types'
 import {isNarrow} from './narrow'
 
 export type WordsAt = 'words' | 'next' | `note:${string}:heading` | `note:${string}:text`
+  | `title:${string}` | `word:${string}:${LabelKey}` | `question:${number}` | `file:${number}`
 export type PreviewWords = {
   /** the string as it is stored */
   source: (at: WordsAt) => string
@@ -26,6 +29,8 @@ export type PreviewWords = {
   type: (at: WordsAt, value: string | null) => void
   /** the typing has stopped with other words: one change */
   done: (at: WordsAt, value: string) => void
+  /** false: it can no longer be changed (a question already sent or answered) */
+  editable?: (at: WordsAt) => boolean
   /** a text just put on the page: the cursor goes into it once it is drawn */
   begin?: {at: WordsAt | null}
 }
@@ -45,8 +50,47 @@ function holding(ps: HTMLElement[]): HTMLElement | null {
   return box
 }
 
-function marked(doc: Doc, targets: (Target | null | false)[]) {
-  doc.__words = targets.filter((t): t is Target => !!t && !!t.el)
+/** Where each block's own headings and button words are drawn, on the computer's pages and the phone's. */
+const WORD_PLACES: [BlockType, LabelKey, string][] = [
+  ['questions', 'questionsOne', 'h3'], ['questions', 'questionsMany', 'h3'], ['questions', 'yes', '[data-v="yes"]'], ['questions', 'no', '[data-v="no"]'],
+  ['asked', 'youAsked', 'h3'], ['agreed', 'agreed', 'h3'],
+  ['progress', 'whereWeAre', 'h2, h3'], ['progress', 'done', '.prow > span:last-child'], ['progress', 'now', '.prow > span:last-child'],
+  ['next', 'next', '.pnext > h3, .panel > h2'],
+  ['files', 'files', 'h3'], ['files', 'downloadAll', 'a[href$="/files.zip"] > b'],
+  ['ask', 'review', '.links a'], ['ask', 'refer', '[data-open="referral"]'],
+  ['set', 'tapToEnlarge', '.dim'], ['board', 'boardTitle', '.bname, h3.ph2'], ['board', 'tapToEnlarge', '.dim'],
+]
+
+/**
+ * The title, words, questions and file names within one part of the page: a computer's page, or a phone's block
+ * (`only`, its type). A place is a block's word only where it reads exactly what that block's wording says.
+ */
+function more(el: ParentNode, u: DeckUpdate, ctx: Ctx, only?: BlockType): Target[] {
+  const found: Target[] = []
+  const reads = (e: HTMLElement, at: WordsAt) => found.push({el: e, at, line: true, standIn: e.textContent ?? ''})
+  for (const [type, key, sel] of WORD_PLACES) {
+    const b = u.blocks?.find((x) => x.type === type)
+    if (!b || (only && only !== type)) continue
+    const says = labelsFor(ctx.labels, u.blocks, type)[key]
+    if (says.includes('{')) continue // a number goes in: the form's field has the chips for it
+    for (const e of all(el, sel)) if (e.textContent === says) reads(e, `word:${b.id}:${key}`)
+  }
+  const cover = u.blocks?.find((x) => x.type === 'cover')
+  const title = cover && el.querySelector<HTMLElement>(only ? '.pcover > h2' : ':scope > .cv-t > h2')
+  if (cover && title) reads(title, `title:${cover.id}`)
+  for (const q of all(el, '.q[id^="q"]')) {
+    const body = q.querySelector<HTMLElement>(':scope > .qb')
+    if (body) found.push({el: body, at: `question:${Number(q.id.slice(1))}`, line: true})
+  }
+  for (const a of all(el, '.links a[download]')) {
+    const file = ctx.room.files.find((f) => f.src === a.getAttribute('href'))
+    if (file) found.push({el: a, at: `file:${file.number}`, line: true})
+  }
+  return found
+}
+
+function marked(doc: Doc, targets: (Target | null | false)[], words?: PreviewWords) {
+  doc.__words = targets.filter((t): t is Target => !!t && !!t.el && words?.editable?.(t.at) !== false)
   for (const t of doc.__words) t.el.setAttribute('data-words-at', t.at)
   // a link or a button in the preview is for the client, not for pressing here
   if (!(doc as any).__held) {
@@ -57,7 +101,7 @@ function marked(doc: Doc, targets: (Target | null | false)[]) {
 }
 
 /** The computer's pages, as drawn: each piece is found by its place in the page's own list. */
-export function markPageWords(doc: Document, pages: Page[], ctx: Ctx): void {
+export function markPageWords(doc: Document, pages: Page[], ctx: Ctx, words?: PreviewWords): void {
   const found: (Target | null | false)[] = []
   for (const p of pages) {
     const sec = doc.querySelector<HTMLElement>(`section.fr[data-key="${CSS.escape(p.key)}"]`)
@@ -65,6 +109,7 @@ export function markPageWords(doc: Document, pages: Page[], ctx: Ctx): void {
     if (!sec || !u) continue
     // inert keeps a client's page from being pressed; here it would also keep the cursor out of the words
     sec.removeAttribute('inert')
+    found.push(...more(sec, u, ctx))
     if (p.type === 'cover') {
       const el = sec.querySelector<HTMLElement>(':scope > [data-piece="cover-words"]')
       if (el && p.cover!.words && (u.words.length || ctx.room.intro)) found.push({el, at: 'words', ...(u.words.length ? {} : {standIn: ctx.room.intro!})})
@@ -90,15 +135,16 @@ export function markPageWords(doc: Document, pages: Page[], ctx: Ctx): void {
       }
     })
   }
-  marked(doc as Doc, found)
+  marked(doc as Doc, found, words)
 }
 
 /** The phone page, whose blocks carry their ids in the Studio (Ctx.tagBlocks). */
-export function markPhoneWords(doc: Document, ctx: Ctx): void {
+export function markPhoneWords(doc: Document, ctx: Ctx, words?: PreviewWords): void {
   const u = ctx.updates[ctx.updates.length - 1]
   const found: (Target | null | false)[] = []
   for (const w of all(doc, '[data-bid]')) {
     const b = u?.blocks?.find((x) => x.id === w.dataset.bid)
+    if (u && b) found.push(...more(w, u, ctx, b.type))
     const at = (q: string, field: WordsAt, line?: boolean) => { const el = w.querySelector<HTMLElement>(q); if (el) found.push({el, at: field, line}) }
     const ps = (q: string, field: WordsAt, standIn?: string) => { const el = holding(all(w, q)); if (el) found.push({el, at: field, standIn}) }
     if (b?.type === 'words') ps(':scope > .c6 > p', 'words')
@@ -106,7 +152,7 @@ export function markPhoneWords(doc: Document, ctx: Ctx): void {
     if (b?.type === 'note') { at('.ph2', `note:${b.id}:heading`, true); ps(':scope > .c6 > p', `note:${b.id}:text`) }
     if (b?.type === 'cover' && wordsOnCover(u!.blocks!) && (u!.words.length || ctx.room.intro)) ps('.pcover > div:last-child > p', 'words', u!.words.length ? undefined : ctx.room.intro!)
   }
-  marked(doc as Doc, found)
+  marked(doc as Doc, found, words)
 }
 
 /** His words under this point of the preview, if any: what stands there yields to the typing. */
@@ -144,7 +190,7 @@ function scrollerOf(el: HTMLElement | null): HTMLElement {
 }
 
 export type Aim = {at: WordsAt; from?: number; dx: number; dy: number}
-type Typing = {at: WordsAt; line?: boolean; text: string; before: string; after: string; host: HTMLElement; ground: string; moved: string[]; n: number}
+type Typing = {at: WordsAt; line?: boolean; /** what stood there with nothing of his own stored: left as it was, nothing is stored */ drawn?: string; text: string; before: string; after: string; host: HTMLElement; ground: string; moved: string[]; n: number}
 
 /**
  * The typing in one preview frame. `hold` is true while words are typed: the frame must not be drawn again then, or the
@@ -176,6 +222,11 @@ export function useTypeOnPreview(words: PreviewWords | undefined, frame: {curren
     const ground = groundOf(t.el)
     t.el.textContent = ''
     t.el.append(host)
+    // inside a button, Safari takes the space bar as a press of the button: the space is put in by hand
+    if (t.el.closest('button')) {
+      host.addEventListener('keydown', (e) => { if (e.key === ' ') { e.preventDefault(); doc.execCommand('insertText', false, ' ') } })
+      host.addEventListener('keyup', (e) => { if (e.key === ' ') e.preventDefault() })
+    }
     // words that grow past the page are seen while they are typed; the pages are dealt again when the typing stops
     for (let up: HTMLElement | null = t.el; up && !up.matches('.room-deck, .room'); up = up.parentElement) up.style.overflow = 'visible'
     const overlay = doc.querySelector<HTMLElement>('[data-hand-ov]')
@@ -184,7 +235,7 @@ export function useTypeOnPreview(words: PreviewWords | undefined, frame: {curren
     tappedAt(x, y)
     scroller.current = scrollerOf(frame.current)
     // at once, inside the tap: a phone only brings its keyboard up for that
-    flushSync(() => setTyping({at: t.at, line: t.line, text: source.slice(...slice), before: source.slice(0, slice[0]), after: source.slice(slice[1]), host, ground, moved, n: ++n.current}))
+    flushSync(() => setTyping({at: t.at, line: t.line, drawn: own ? undefined : t.standIn, text: source.slice(...slice), before: source.slice(0, slice[0]), after: source.slice(slice[1]), host, ground, moved, n: ++n.current}))
     const typed = host.firstElementChild
     if (typed && (Object.values(NEW_NOTE).includes(source) || (!own && t.standIn))) doc.getSelection()?.selectAllChildren(typed) // what a new text says goes with the first letter
     all(host, '[data-para]').forEach((p, i) => { p.style.translate = moved[i] ?? moved[moved.length - 1] ?? '' })
@@ -249,7 +300,7 @@ export function useTypeOnPreview(words: PreviewWords | undefined, frame: {curren
         const box = typing.host.firstElementChild as HTMLElement | null
         if (box) grow(box)
       }}
-      onDone={(body) => api.current?.done(typing.at, putSlice(typing.before, typing.after, plainText(body)))}
+      onDone={(body) => { const v = putSlice(typing.before, typing.after, plainText(body)); api.current?.done(typing.at, v === typing.drawn ? '' : v) }}
       onStop={stop} />,
     typing.host)
 

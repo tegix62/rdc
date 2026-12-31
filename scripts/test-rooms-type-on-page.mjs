@@ -9,7 +9,7 @@
 */
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
+import {A as ADMIN, DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
@@ -170,13 +170,8 @@ async function start(phone) {
   await page.getByRole('button', {name: '16:9'}).click(); await wait()
 
   // what is not his
-  await pageWith('.pz-decisions')
-  const q = prev.locator('section.fr:visible .qb').first()
-  check('a question, its heading and the answer buttons give no sign of typing', (await prev.locator('section.fr:visible .pz-decisions [data-words-at]').count()) === 0 && (await q.evaluate((e) => getComputedStyle(e).cursor)) !== 'text')
-  await clickOn(q)
-  check('and a click on one types nothing', (await typing.count()) === 0)
   await rail.locator('section.fr').nth(0).click(); await wait()
-  check('the cover’s title, name and date are not for typing', (await prev.locator('section.fr:visible :is(.cv-t, .cv-m, .strip) [data-words-at], section.fr:visible :is(.cv-t, .cv-m, .strip)[data-words-at]').count()) === 0)
+  check('the cover’s name, date and the strip are not for typing', (await prev.locator('section.fr:visible :is(.cv-m, .strip) [data-words-at], section.fr:visible :is(.cv-m, .strip)[data-words-at]').count()) === 0)
 
   // dragging a box of words still moves it
   await pageWith('.pz-note')
@@ -246,10 +241,8 @@ async function start(phone) {
   await page.keyboard.press('Escape'); await wait(); await page.locator('[data-undo]').first().click(); await wait()
   await tap(prev.locator('[data-bid="b3"] .ph2'))
   // a tap elsewhere ends the typing and does nothing else
-  await tap(prev.locator('[data-bid="b4"] .qb'))
+  await tap(prev.locator('[data-bid="b1"] .pl').first())
   check('phone: a tap elsewhere keeps the words', (await note()).heading === 'About the colours!' && (await typing.count()) === 0, (await note()).heading)
-  await tap(prev.locator('[data-bid="b4"] .qb'))
-  check('phone: the client’s question cannot be typed in', (await typing.count()) === 0 && (await prev.locator('[data-bid="b4"] [data-words-at]').count()) === 0)
   await tap(prev.locator('[data-bid="b6"] .pnext > p'))
   await page.keyboard.press('Control+a'); await page.keyboard.press('Backspace'); await page.keyboard.press('Escape'); await wait()
   check('phone: emptying the next steps', !(await stored()).next && (await prev.locator('[data-bid="b6"]').count()) === 0)
@@ -278,5 +271,65 @@ for (const phone of [false, true]) {
 }
 
 check('no page errors', errors.length === 0, errors.join(' | '))
+// ---- headings, buttons, the cover title, a question and a file's name (D10) --------------
+for (const phone of [false, true]) {
+  const {page, ctx, call, hm, draft, stored, prev, wait} = await start(phone)
+  const on = phone ? 'phone' : 'computer'
+  const blocks = [{id: 'b1', type: 'cover'}, {id: 'b4', type: 'questions'}, {id: 'b7', type: 'files', own: true}, {id: 'b6', type: 'next'}]
+  const sent = await page.evaluate(async ([url, phase, update]) => {
+    const form = new FormData()
+    form.set('phaseId', String(phase)); form.set('updateId', String(update)); form.set('kind', 'file'); form.set('caption', 'Logo files.zip')
+    form.set('original', new File(['x'], 'Logo files.zip', {type: 'application/zip'}))
+    const r = await fetch(url, {method: 'POST', body: form}); return `${r.status} ${await r.text()}`
+  }, [`${ADMIN}/rooms/${hm.id}/items`, draft.phase_id, draft.id])
+  check(`${on}: a final file is in`, sent.startsWith('20'), sent)
+  await call(`/updates/${draft.id}`, 'PATCH', {blocks_json: JSON.stringify(blocks)})
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await wait(1500)
+  if (phone) { await page.locator('[data-pane-tabs] button:has-text("Layout")').click(); await wait(1500) }
+  const typing = prev.locator('[data-typing]')
+  const block = async (id) => JSON.parse((await stored()).blocks_json).find((b) => b.id === id)
+  const questions = async () => (await call(`/rooms/${hm.id}`)).notes.filter((n) => n.update_id === draft.id && n.is_question)
+  const show = async (sel) => {
+    if (phone) return
+    const rail = page.frameLocator('iframe[data-rail]')
+    const i = await rail.locator('body').evaluate((b, s) => [...b.querySelectorAll('section.fr')].findIndex((x) => x.querySelector(s)), sel)
+    await rail.locator('section.fr').nth(Math.max(0, i)).click(); await wait(400)
+  }
+  /** click or tap the words, type over them all, and leave */
+  const retype = async (at, sel, text) => {
+    await show(sel)
+    const el = prev.locator(`[data-words-at="${at}"]:visible`).first()
+    await el.evaluate((e) => e.scrollIntoView({block: 'center'})); await wait(200)
+    const r = await el.boundingBox()
+    if (phone) await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); else await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2)
+    await wait(300)
+    const open = (await typing.count()) === 1
+    await page.keyboard.press('Control+a')
+    if (text) await page.keyboard.type(text); else await page.keyboard.press('Backspace')
+    await page.keyboard.press('Enter'); await wait(900)
+    return open
+  }
+  const coverSel = phone ? '.pcover' : '.cv-t'
+  check(`${on}: the cover title is typed on the page`, (await retype('title:b1', coverSel, 'A new mark')) && (await block('b1')).heading === 'A new mark', JSON.stringify(await block('b1')))
+  check(`${on}: and drawn there`, (await prev.locator(`${coverSel} h2:visible`).first().innerText()).includes('A new mark'))
+  await retype('title:b1', coverSel, '')
+  if ((await typing.count()) === 1) { await page.keyboard.press('Escape'); await wait(900) }
+  check(`${on}: emptied, nothing of his own is stored`, !(await block('b1')).heading)
+  check(`${on}: a button’s words are typed on the button, spaces and all`, (await retype('word:b4:yes', '.q', 'Yes please do')) && (await block('b4')).words?.yes === 'Yes please do', JSON.stringify(await block('b4')))
+  check(`${on}: a heading too`, (await retype('word:b4:questionsOne', '.q', 'One thing to ask')) && (await block('b4')).words?.questionsOne === 'One thing to ask', JSON.stringify(await block('b4')))
+  const q = (await questions())[0]
+  check(`${on}: an unsent question’s words are typed on the page`, (await retype(`question:${q.id}`, '.q', 'Keep the moon?')) && (await questions())[0].body === 'Keep the moon?', (await questions())[0].body)
+  if (!phone) {
+    const file = async () => (await call(`/rooms/${hm.id}`)).items.find((i) => i.kind === 'file' && i.update_id === draft.id && !i.deleted)
+    const f0 = await file()
+    check('computer: a final file’s name is typed on the page, and keeps its ending', !!f0 && (await retype(`file:${f0.number}`, '.links', 'Your logos')) && (await file()).caption === 'Your logos.zip', JSON.stringify(await file()))
+    await call(`/updates/${draft.id}/publish`, 'POST', {})
+    await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await wait(2000)
+    await show('.q')
+    check('computer: once sent, the question gives no sign of typing', (await prev.locator('[data-words-at^="question:"]').count()) === 0)
+  }
+  await ctx.close()
+}
+
 await browser.close()
 done()

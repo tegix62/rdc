@@ -51,8 +51,6 @@ const runs = bodyRuns(post.body);
 const where = `/blog/${post.slug?.current ?? post.title}`;
 // Set by "Make post draft" in the Layouts tool; a missing or broken one is an ordinary post.
 const postLayout = parsePostLayout(post.layoutSpec);
-// The paragraph composer is a trial: preview build only (components/ParagraphComposer.astro).
-const IS_PREVIEW = import.meta.env.PUBLIC_IS_PREVIEW === 'true';
 ---
 
 <Layout
@@ -105,7 +103,7 @@ const IS_PREVIEW = import.meta.env.PUBLIC_IS_PREVIEW === 'true';
         </div>
       ),
     )}
-    {IS_PREVIEW && <ParagraphComposer />}
+    <ParagraphComposer />
   </article>
 
   {relatedWork.length > 0 && (

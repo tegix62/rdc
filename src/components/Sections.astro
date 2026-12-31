@@ -265,9 +265,6 @@ function ratioStyle(image: any): string | undefined {
   return `--ar:${aspect(image).toFixed(4)}`;
 }
 
-function plateStyle(image: any): string {
-  return `--ar:${aspect(image).toFixed(4)}`;
-}
 
 /*
   The same number for a Media Row item, which may be a video rather than an
@@ -434,28 +431,6 @@ function rowMaxFor(count: number): string {
 }
 
 /*
-  What the row as a whole needs, so it can bound its own height.
-
-  The common height k works out to (row width - gaps) / (sum of the ratios),
-  which is fine for wide plates and runaway for narrow ones: two portraits at
-  1:2 sum to 1.0, so a 1000px row would set them 1000px TALL. Nothing in the
-  flex algorithm stops that, because it is solving for width.
-
-  Since the sum is known here, the bound can be handed to CSS as a width:
-  holding the row to (sum x max height + gaps) holds k at max height exactly,
-  because k is linear in the width. A row of wide plates never reaches that
-  width, so the bound is inert where it isn't needed, and a row of tall ones
-  narrows and centres instead of towering. --row-n is the plate count, which
-  is what turns the gaps into a number.
-*/
-function rowStyle(images: any[]): string {
-  const present = images.filter(Boolean);
-  const sum = present.reduce((total, img) => total + aspect(img), 0);
-  return `--row-ar:${sum.toFixed(4)};--row-n:${present.length}`;
-}
-
-
-/*
   ARRANGEMENT (Chris, 18 Dec): a group of pictures fills its box as Grid,
   Cluster, Gather, Gather lead left or Gather lead right, the Rooms fills
   (src/lib/layout/sets.ts). The page's width is not known at build, so the fill
@@ -580,23 +555,6 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
         </div>
       );
     }
-    case 'statCalloutSection':
-      return (
-        <div class="work-section work-section--stat-callout">
-          {/* h2 - see the comment on imageTextSection's heading above. */}
-          {section.heading && <h2 class="t-h3">{section.heading}</h2>}
-          {section.checklist?.length > 0 && (
-            <ul class="work-stat-checklist">
-              {section.checklist.map((item: string) => <li>{item}</li>)}
-            </ul>
-          )}
-          {(section.statValue || section.statLabel) && (
-            <p class="work-stat">
-              {section.statValue && <strong>{section.statValue}</strong>} {section.statLabel}
-            </p>
-          )}
-        </div>
-      );
     case 'textSection':
       return (
         <div class:list={['work-section', 'work-section--text', lines && 'on-lines']} style={lineStyle(section)}>
@@ -629,53 +587,6 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
         <div class:list={['work-section', 'work-section--embed', lines && 'on-lines']} style={[made && `--made: ${made}px`, lineStyle(section)].filter(Boolean).join(';') || undefined} set:html={embedHtml(player)} />
       ) : null;
     }
-    case 'achievementsSection':
-      return (
-        <div class="work-section work-section--achievements">
-          {/* Two images side by side is a plate row, so it gets the plate row's
-              treatment rather than a third copy of the equal-width columns
-              that were wrong in twoUpSection and in Media Row. */}
-          <div
-            class="work-section--achievements__images is-pair"
-            style={rowStyle([section.imageLeft, section.imageRight])}
-          >
-            {[section.imageLeft, section.imageRight].map(
-              (img: any) =>
-                img && (
-                  <div class="work-section__plate" style={plateStyle(img)}>
-                    <Img image={img} field={`${section._type} → imageLeft/Right`} width={1200} sizes="(max-width: 40rem) 100vw, 50vw" />
-                  </div>
-                ),
-            )}
-          </div>
-          {section.items?.length > 0 && <div class:list={[lines && 'work-section__words on-lines']} style={lines ? lineOf(rowsToLayout([{_type: 'textSection', _key: 'words'}], 'six').boxes[0]) : undefined} set:html={renderPortableText(section.items)} />}
-        </div>
-      );
-    case 'videoHeroSection':
-      return (
-        <div class="work-section work-section--video-hero">
-          {(section.url || section.videoSrc) && (
-            <div class="work-video-hero__bg">
-              <Video
-                url={section.url}
-                videoSrc={section.videoSrc}
-                poster={section.videoPoster}
-                posterField={`${section._type} → videoPoster`}
-                playback={section.videoPlayback}
-                posterBackground={section.videoPosterBackground}
-                muted={section.videoMuted}
-                title={section.heading ?? 'Video'}
-                width={2000}
-              />
-            </div>
-          )}
-          {section.heading && (
-            <div class="work-video-hero__overlay">
-              <h2>{section.heading}</h2>
-            </div>
-          )}
-        </div>
-      );
     /*
       Media Row. Each item is independently an image or a video, so three
       animated GIFs across, two videos side by side, or a video beside a mockup
@@ -943,57 +854,6 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
             items_el
           )}
           {!fill && isStripRow(items) && <StripRule />}
-        </div>
-      );
-    }
-    /*
-      Media + Text. Image + Text with the media half able to be a video, using
-      the same "fill in the video and it replaces the image" rule as a case
-      study hero.
-    */
-    case 'aestheticRangeSection': {
-      const items = section.items ?? [];
-      if (items.length === 0) return null;
-      return (
-        <div class="work-section aesthetic-range">
-          {section.heading && <h2 class="aesthetic-range__heading">{section.heading}</h2>}
-          {section.intro && <p class="aesthetic-range__intro">{section.intro}</p>}
-          <ul class="aesthetic-range__tray" style={`--tray-count: ${items.length}`}>
-            {items.map((item: any) => {
-              const inner = (
-                <>
-                  <span class="aesthetic-range__icon">
-                    {item.icon ? (
-                      <Img
-                        image={item.icon}
-                        alt={item.iconAlt ?? ''}
-                        field="aestheticRangeSection → items[].icon"
-                        width={320}
-                        sizes="(max-width: 40rem) 40vw, 160px"
-                      />
-                    ) : (
-                      /* No icon yet: a marker keeps the tile's shape and rhythm
-                         so the tray reads as deliberate rather than broken
-                         while the artwork is still being drawn. */
-                      <span class="aesthetic-range__placeholder" aria-hidden="true"></span>
-                    )}
-                  </span>
-                  <span class="aesthetic-range__label">{item.label}</span>
-                </>
-              );
-              return (
-                <li class="aesthetic-range__item">
-                  {item.href ? (
-                    <a class="aesthetic-range__tile" href={item.href}>
-                      {inner}
-                    </a>
-                  ) : (
-                    <span class="aesthetic-range__tile">{inner}</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
         </div>
       );
     }

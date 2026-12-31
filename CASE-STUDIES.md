@@ -1,5 +1,8 @@
 # Finishing the case studies
 
+> 31 Dec 2026: the `achievements`, `videoHero`, `statCallout` and `aestheticRange` blocks were retired (Chris). Use a picture row,
+> Text, or a video in a row where this plan names them.
+
 You are not stuck on taste. You are stuck because you are making two decisions
 at once — *what shape is this page* and *which picture goes here* — on every
 project, from scratch, five times. That is five structural decisions and about

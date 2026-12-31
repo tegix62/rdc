@@ -51,26 +51,17 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 // --- blockMenu ---------------------------------------------------------------
 {
-  const {splitBlockTypes, ADDABLE_BLOCKS, RARELY_USED_BLOCKS, RETIRED_BLOCKS} = await loadStudioModule(
+  const {addableTypes, ADDABLE_BLOCKS, RETIRED_BLOCKS} = await loadStudioModule(
     root,
     'studio/lib/blockMenu.ts',
   )
   check('addable blocks', same(ADDABLE_BLOCKS, ['textSection', 'mediaRowSection', 'buttonSection', 'embed', 'contactFormSection', 'gridSection', 'gatherSection', 'workSection']))
-  check(
-    'rarely used blocks',
-    same(RARELY_USED_BLOCKS, ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']),
-  )
   check('the layout block is retired: still drawn, never offered', same(RETIRED_BLOCKS, ['layoutSection']))
-  const all = [...ADDABLE_BLOCKS, ...RARELY_USED_BLOCKS, ...RETIRED_BLOCKS]
-  check('the three lists do not overlap', new Set(all).size === all.length)
+  const all = [...ADDABLE_BLOCKS, ...RETIRED_BLOCKS]
+  check('the two lists do not overlap', new Set(all).size === all.length)
 
-  const of = ['videoHeroSection', 'fullImageSection', 'gridSection', 'mediaRowSection', 'mysterySection', 'statCalloutSection', 'textSection'].map(
-    (name) => ({name}),
-  )
-  const {addable, rare} = splitBlockTypes(of)
-  check('addable keeps input order', same(addable.map((t) => t.name), ['gridSection', 'mediaRowSection', 'textSection']))
-  check('rare keeps input order', same(rare.map((t) => t.name), ['videoHeroSection', 'statCalloutSection']))
-  check('retired and unlisted are in neither', ![...addable, ...rare].some((t) => ['fullImageSection', 'mysterySection'].includes(t.name)))
+  const of = ['fullImageSection', 'gridSection', 'mediaRowSection', 'mysterySection', 'textSection'].map((name) => ({name}))
+  check('the menu keeps input order and drops the retired and unlisted', same(addableTypes(of).map((t) => t.name), ['gridSection', 'mediaRowSection', 'textSection']))
 }
 
 // --- formGroups ----------------------------------------------------------------
@@ -103,10 +94,10 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 // --- stage 2: thumbnail add menu and /split -------------------------------------
 {
-  const {blockPreviewUrl, ADDABLE_BLOCKS, RARELY_USED_BLOCKS, RETIRED_BLOCKS} = await loadStudioModule(root, 'studio/lib/blockMenu.ts')
+  const {blockPreviewUrl, ADDABLE_BLOCKS, RETIRED_BLOCKS} = await loadStudioModule(root, 'studio/lib/blockMenu.ts')
   check(
     'every offered block has a thumbnail',
-    [...ADDABLE_BLOCKS, ...RARELY_USED_BLOCKS].every((n) => blockPreviewUrl(n) === `/static/blocks/${n}.svg`),
+    ADDABLE_BLOCKS.every((n) => blockPreviewUrl(n) === `/static/blocks/${n}.svg`),
   )
   check('retired blocks have none', RETIRED_BLOCKS.every((n) => blockPreviewUrl(n) === undefined))
   const {SLASH_COMMANDS, slashBlock} = await loadStudioModule(root, 'studio/components/slashCommands.ts')

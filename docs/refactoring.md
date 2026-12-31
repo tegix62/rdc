@@ -102,7 +102,7 @@ Small: about one sitting. Medium: a few. Large: a project of its own.
 1. D10 and D11 are done (31 Dec).
 2. ~~A post laid out in boxes ignored the alt text written on the picture itself.~~ Fixed 31 Dec (`test-asset-alt.mjs`).
 
-Ask Chris before doing: D15 (the three tap cases).
+Every D item is done (31 Dec).
 Not yet checked by eye: that "+ Create" and search are gone in the real Studio. /video's words move to the middle
 column on a computer only when a change to /video is published.
 
@@ -114,15 +114,15 @@ column on a computer only when a change to /video is published.
 | ~~D4~~ | **Not a problem** (31 Dec): Chris wants both, and Site already offers them: "This site's form" or "Another address". | | | |
 | ~~D5~~ | **Done 30 Dec** (not yet seen in the real Studio): a post's card picture, excerpt, date, author and audio narration are in Page settings (`PostSettings.tsx`). | | | |
 | ~~D6~~ | **Done 30 Dec** (not yet seen in the real Studio): video, homepage pin, magnifier scan and real width, black and white alternate and credits are in the Pieces panel (`PieceMore.tsx`). Edit stays, only because turning a piece into a case study (Page Type) is still in the form. | | | |
-| D7 | **Waiting on a content change Chris skipped for now (31 Dec):** Adelante's Achievements block becomes a picture row and Text, Hug a Mug's blurb its summary, the Merch Portfolio page is deleted (by hand in Pages, or `studio/migration/retire-old-fields-dec-2026.mjs` with a token). Then re-apply the reverted commit (`git revert` the revert), which removes the four blocks, the blurb and the old credit drawing. | | | Small |
+| ~~D7~~ | **Done 31 Dec:** the content was changed with `studio/migration/retire-old-fields-dec-2026.mjs` (Chris gave a temporary key), then the four blocks, the blurb and the old credit drawing were removed. | | | |
 | ~~D8~~ | **Done 30 Dec** (not yet seen in the real Studio): "+ Create", search, and the plus in the forms lists are gone (`newDocumentChoices`, `StudioLook.tsx`). Left: the "Kept layouts" list in the forms. | | | |
 | ~~D9~~ | **Done 31 Dec** (not yet seen in the real Studio): Collage and Portfolio show a still of the series and the grid above their pieces (`StillTop.tsx`), and the Collage heading is typed on the page. The still is not the grid's script: the shuffled order differs, video-only pieces and the All and Projects views are not drawn. | | | |
 | ~~D10~~ | **Done 31 Dec** (not yet seen in the real Studio or on a phone): cover title, button words and headings, the Review and Refer lines, unsent questions and final file names are typed on the page (`specs/2026-12-31-d10-typing-on-the-page-design.md`). Left to the form: wording with a number in it. | | | |
 | ~~D11~~ | **Done 31 Dec** (not yet seen in the real Studio or on a phone): grid button, add chooser, text boxes; then, to Chris's picks (`specs/2026-12-31-d11-rooms-controls-design.md`): a picked piece's row, Manage as a right-hand panel, arranging as two rows, held-finger and pointer dragging. What is still written twice: `docs/ui-rules.md`, "Still in two versions". | | | |
 | ~~D12~~ | **Done 31 Dec:** "Video further down the page", "Upload through Sanity" (MP4 and WebM), the Alt text box on each use of a picture, and Hero Tile are gone, with the code that only they used. No published page or piece had any of them filled (drafts not seen). The site still reads an old per-use alt text where a picture has one (the style guide's do). | | | |
-| D13 | **Old second set of credits:** goes with D7. | | | Small |
+| ~~D13~~ | **Done 31 Dec** with D7: the old second set of credits is cleared. | | | |
 | ~~D14~~ | **Done 31 Dec:** /merchfolio is gone; its address goes to Portfolio's merch view. | | | |
-| D15 | **Pages and posts still answer a tap differently** in three rare cases (the questions under M6). Posts on the preview also set their paragraphs differently from the live site (a trial waiting on you). | Pages' way; you judge the trial | Your answer. | Small |
+| ~~D15~~ | **Done 31 Dec** (Chris): posts answer the three taps as pages do, and the paragraph composer is on the live site. | | | |
 
 Out of date above: the case study closing image is listed as a missing feature, but the site does not draw it (D12). Video
 upload is no longer a reason to open the form for a video on a page: the picture chooser takes a video file.
@@ -168,14 +168,8 @@ goldens throughout):
   person sees changed. `test-pages-taps.mjs` pins it on both, computer and phone (run it for M7 too).
   For M7: presses and drags are as they were. A post on a computer picks on the press (`begin`), a page when the
   press is let go (`endDrag`). A case study's top (`CaseTop.tsx`) has its own press rule and was left.
-  Where pages and posts differ, both kept:
-  - Words that cannot be typed where they stand: on a post one click (or one tap in Phone view) opens the form; on a
-    page it only picks them, and a double click (or two quick taps) opens the form.
-  - On a phone with something else picked, tapping an empty picture box: a post opens the pictures; a page only picks
-    the box (its Image button still opens them).
-  - Shift on a touch screen as wide as a computer (a tablet with a keyboard): a page adds to the pick; a post picks
-    only that box.
-  Questions for Chris (not fixed; bugs or on purpose?): should the three above be the same on both, and which way?
+  Where pages and posts differed (words that cannot be typed, an empty picture with something else picked on a phone,
+  Shift on a wide touch screen), posts now do as pages do (31 Dec, D15).
 - [x] M7 One drag (30 Dec): `pages/carry.ts` follows the hand, scrolls at the screen's edges and puts the piece down,
   for both canvases; `pages/edgeScroll.ts` is folded into it. Nothing a person sees changed. `test-pages-drag.mjs`
   pins the gesture on both, mouse and finger. Picking up was already one (`hold.ts`). Geometry, resizing, phone

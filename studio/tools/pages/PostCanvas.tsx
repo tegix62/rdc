@@ -487,24 +487,27 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const quiet = beside === 'other'
   useEffect(() => { if (quiet) setPicked([]) }, [quiet])
   useDeleteKey(!zoomOut && !quiet && !editing && !rowTyping && !asked && picked.length ? removePicked : null)
-  /* A click on words puts the cursor there (on a phone's Computer view, two taps); words with something else among them go to the form. */
-  const typeAt = (e: React.MouseEvent, piece: Piece) => {
+  /* A click on words puts the cursor there (on a phone's Computer view, two taps). Words with something else among them are
+     only picked by it; a double click (or two quick taps) opens the form (`open`), as on a page. */
+  const typeAt = (e: React.MouseEvent, piece: Piece, open = false) => {
     if (out || (e.target as HTMLElement).closest('[contenteditable]') || !allWords(piece.items)) return
     const paras = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('p[data-key]')]
     const under = paras.find((p) => { const b = p.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom })
     const key = (under ?? paras[paras.length - 1])?.dataset.key
     if (!key) return
     if (canType(piece.items)) { tappedAt(e.clientX, e.clientY); setEditing(key) }
-    else onEdit(key)
+    else if (open) onEdit(key)
   }
+  const openOdd = (e: React.MouseEvent, c: Cell) => { if (allWords(c.piece.items) && !canType(c.piece.items)) typeAt(e, c.piece, true) }
+  const atPress = useRef<number[]>([]) // what was picked as the finger came down (the press itself may let it go)
   /* A click or a tap on a box (taps.ts). On a computer the pick itself is made by the press (begin). */
   const tapCell = (e: React.MouseEvent, c: Cell) => {
     if (justDragged.current || (e.target as HTMLElement).closest('[contenteditable]')) return
     /* on the click, not the press: under a finger the click would land on the pictures */
     const words = allWords(c.piece.items)
     if (!phone) {
-      if (byTouch.current && !out) setPicked([c.index]) // a mouse picks on the press; a finger here only on the tap
       const does = tapDoes('computer', {words, shift: e.shiftKey})
+      if (byTouch.current && !out) setPicked(does === 'add' ? addOrDrop(atPress.current, c.index, (i) => i === c.index) : [c.index]) // a mouse picks on the press; a finger here only on the tap
       if (!out && does === 'type') typeAt(e, c.piece)
       if (!out && does === 'only') askEmpty(c)
       return
@@ -518,7 +521,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       typeAt(e, c.piece)
       return
     }
-    if (!picked.length) askEmpty(c)
+    if (!picked.length && !atPress.current.length) askEmpty(c)
     setPicked((p) => oneOrNone(p, c.index, (i) => i === c.index))
   }
   const changeImage = (assetId: string, key: string, itemKey?: string, field: 'image' | 'videoPoster' = 'image') => {
@@ -808,6 +811,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     byTouch.current = e.pointerType === 'touch'
     /* a press that begins a drag never moves the cursor by itself: what is being typed is kept first */
     if (editing !== null || rowTyping) (document.activeElement as HTMLElement | null)?.blur?.()
+    atPress.current = picked
     pressed.current = (e.target as HTMLElement).closest<HTMLElement>('[data-row-item]')?.dataset.rowItem ?? null
     /* a phone: a swipe scrolls, a tap picks (tapCell), a finger held picks up */
     if (phone) {
@@ -893,7 +897,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                 <div data-phone-post style={{position: 'relative', display: 'grid', gap: 24, padding: '0 16px', fontSize: 16, color: INK, fontFamily: BODY_FACE}}>
                   {gridOn && <div data-columns aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>{columnLines(grid, area.w, area.w - 32).map((x) => <div key={x} style={{position: 'absolute', top: 0, bottom: 0, left: x, width: 1, background: '#8fa5e6'}} />)}</div>}
                   {model?.cells.map((c: Cell, i: number) => (
-                    <div key={c.index} data-cell data-index={c.index} data-selected={picked.includes(c.index) ? '' : undefined} data-words={allWords(c.piece.items) ? '' : undefined} onPointerDown={(e) => cellDown(e, c)} onClick={(e) => tapCell(e, c)}
+                    <div key={c.index} data-cell data-index={c.index} data-selected={picked.includes(c.index) ? '' : undefined} data-words={allWords(c.piece.items) ? '' : undefined} onPointerDown={(e) => cellDown(e, c)} onClick={(e) => tapCell(e, c)} onDoubleClick={(e) => openOdd(e, c)}
                       style={{position: 'relative', minWidth: 0, background: '#fff', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'pan-y', ...(lift?.index === c.index ? {zIndex: 60, transform: `translate(${lift.dx}px, ${lift.dy}px) scale(${lift.scale})`, transformOrigin: lift.at} : {}), ...(c.set ? {aspectRatio: `${c.set.w} / ${c.set.h}`} : {})}}>
                       <Content piece={c.piece} opening={false} src={src} set={c.set} inline={!c.set} />
                       {picked.includes(c.index) && !editing && <span data-pick={allWords(c.piece.items) ? 'words' : ''} style={{position: 'absolute', inset: 0, border: `1.5px solid ${NAVY}`, boxSizing: 'border-box', pointerEvents: 'none'}} />}
@@ -914,7 +918,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                     return (
                     <div key={c.index} data-cell data-piece={keyOf(c)} data-grab={selected === c.index && editing !== null ? undefined : ''} data-index={c.index} data-style={c.style} data-selected={picked.includes(c.index) ? '' : undefined}
                       onPointerDown={(e) => cellDown(e, c)}
-                      onClick={(e) => tapCell(e, c)}
+                      onClick={(e) => tapCell(e, c)} onDoubleClick={(e) => openOdd(e, c)}
                                             style={{...css(c.style), position: 'relative', minWidth: 0, zIndex: hand?.index === c.index ? 60 : selected === c.index && editing !== null ? 1 : undefined, transform: off ? `translate(${off.x}px, ${off.y}px)` : undefined, transition: hand?.index === c.index ? 'none' : undefined, background: allWords(c.piece.items) ? '#fff' : undefined, cursor: 'grab', userSelect: 'none', pointerEvents: out ? 'none' : undefined, WebkitTouchCallout: 'none', touchAction: phone || touchScreen() ? 'pan-x pan-y' : picked.includes(c.index) ? 'none' : undefined, ...(picked.includes(c.index) ? (allWords(c.piece.items) ? {boxShadow: `0 -1.5px 0 ${NAVY}, 0 1.5px 0 ${NAVY}`} : {outline: `1.5px solid ${NAVY}`}) : {})}}
                       data-words={allWords(c.piece.items) ? '' : undefined}>
                       <Content piece={c.piece} opening={c === firstText} src={src} set={c.set} />

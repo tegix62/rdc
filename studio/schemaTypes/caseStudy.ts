@@ -613,7 +613,7 @@ export default defineType({
         'What a visitor reads at the top of the page. Two or three sentences, ' +
         'around 250 characters - which is the length of the ones already ' +
         'written here, not a rule from anywhere else. Select any words and ' +
-        'press the link button to link them. The search blurb on the Search ' +
+        'press the link button to link them. The search description on the Search ' +
         'tab is a different job: this one is for someone already reading, ' +
         'that one is for a stranger deciding whether to.',
       /*
@@ -731,10 +731,6 @@ export default defineType({
         {type: 'buttonSection'},
         {type: 'embed'},
         {type: 'contactFormSection'},
-        {type: 'statCalloutSection'},
-        {type: 'achievementsSection'},
-        {type: 'videoHeroSection'},
-        {type: 'aestheticRangeSection'},
         {type: 'gridSection'},
         {type: 'gatherSection'},
         {type: 'workSection'},
@@ -755,44 +751,16 @@ export default defineType({
     }),
 
     // --- Search: written for a stranger, shown on no page ----------------
-    defineField({
-      name: 'oneLineSummary',
-      title: 'Search blurb (one line)',
-      type: 'string',
-      group: 'details',
-      components: {input: SearchLengthInput},
-      hidden: onlyOnCaseStudies,
-      /*
-        MOVED OFF THE PROJECT PAGE TAB, because it is not on the page.
-
-        Chris said he did not think this showed up anywhere, and the count
-        says he is right about every page as it stands: three case studies
-        have a blurb and all three also have a summary, which wins. So
-        today this field is purely the search and social description.
-
-        It is still a fallback, which is why it moved rather than went: the
-        page renders `summary ?? oneLineSummary`, so clearing a summary
-        would put this back on the page. The description says so, because a
-        field that is usually invisible and occasionally not is exactly the
-        kind that gets written carelessly.
-      */
-      description:
-        'Written for a stranger in a search result, not for someone already ' +
-        'reading the page. Sanity keeps it off the page as long as the ' +
-        'project summary is filled in - clear that and this becomes the ' +
-        'paragraph under the title.',
-    }),
     /*
       The search-result line, when it should differ from anything on the page.
 
-      Every other description on a project page is page copy doing double duty:
-      the short blurb and the full summary both APPEAR, so rewriting one to read
-      better in Google changes the design. This field appears nowhere. It exists
+      The summary is page copy doing double duty, so rewriting it to read better in
+      Google changes the design. This field appears nowhere. It exists
       for the case where the honest thing to show a visitor who already clicked
       and the honest thing to show a stranger deciding whether to are not the
       same sentence.
 
-      Left empty, the page falls back to the blurb, then the summary, then a
+      Left empty, the page falls back to the summary, then a
       line assembled from category and client - see caseStudyDescription in
       src/lib/meta.ts. So this is an override, never a requirement.
     */
@@ -805,7 +773,7 @@ export default defineType({
       components: {input: SearchLengthInput},
       hidden: onlyOnCaseStudies,
       description:
-        'Leave empty and the short blurb is used. Fill it in when the line ' +
+        'Leave empty and the summary is used. Fill it in when the line ' +
         'that should pull a stranger in differs from the line that belongs on ' +
         'the page. Around 150 characters is what Google shows; longer is ' +
         'trimmed at a word boundary.',

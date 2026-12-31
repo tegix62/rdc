@@ -543,7 +543,6 @@
   level because the arithmetic makes it level, which is why it survives
   resizing, wrapping text, and images that load late.
 */
-.work-section--achievements__images,
 .media-row__items {
   display: flex;
   align-items: flex-start;
@@ -613,7 +612,7 @@
   kind of block it is:
 
     72rem              text, and anything that is mostly text
-    --wide-room        pictures: plate rows, image + text, achievements
+    --wide-room        pictures: plate rows, image + text
     100vw              a single full-bleed plate
 
   100rem is the far end, so a very wide display gets bigger imagery rather
@@ -648,7 +647,6 @@
   }
 }
 
-.work-section__plate,
 .media-row__item {
   flex-basis: 0;
   /* --ar is written inline per plate: its aspect ratio. Read here rather than
@@ -910,7 +908,6 @@
   flex: 0 1 auto;
 }
 
-.work-section__plate img,
 .media-row__item img {
   width: 100%;
   height: auto;
@@ -1050,16 +1047,14 @@
     and grow is written inline per item where this stylesheet cannot reach
     it. Which also means no `gap`, so the space goes on as a margin.
   */
-  .media-row__items.is-pair,
-  .work-section--achievements__images {
+  .media-row__items.is-pair {
     display: block;
     width: auto;
     margin-left: 0;
     margin-right: 0;
   }
 
-  .media-row__items.is-pair > .media-row__item + .media-row__item,
-  .work-section--achievements__images > .work-section__plate + .work-section__plate {
+  .media-row__items.is-pair > .media-row__item + .media-row__item {
     margin-top: var(--space-3);
   }
 
@@ -1079,8 +1074,7 @@
   }
 
   .media-row__items.is-pair > .media-row__item > img,
-  .media-row__items.is-pair.has-slots > .media-row__item > img,
-  .work-section--achievements__images > .work-section__plate img {
+  .media-row__items.is-pair.has-slots > .media-row__item > img {
     width: 100%;
     height: auto;
     max-width: none;
@@ -1182,7 +1176,6 @@
     full-bleed plate is full-WIDTH, so the two are not competing for the
     same impression the way they do on a desktop.
   */
-  .is-strip > .work-section__plate,
   .is-strip > .media-row__item {
     --strip-h: min(84vh, 36rem);
     --strip-h: min(84svh, 36rem);
@@ -1212,7 +1205,6 @@
     with a portrait, the panorama is now shorter than its neighbours rather
     than wider than the screen. That is the better of the two.
   */
-  .is-strip > .work-section__plate img,
   .is-strip > .media-row__item img {
     width: auto;
     height: min(var(--strip-h), calc(88vw / var(--ar, 1)));
@@ -1488,43 +1480,13 @@
   border: none;
 }
 
-.work-section--stat-callout {
-  text-align: center;
-  max-width: 32rem;
-  margin: 0 auto;
-}
-
-.work-stat-checklist {
-  list-style: none;
-  padding: 0;
-  margin: var(--space-2) 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.work-stat-checklist li::before {
-  content: '✓ ';
-  color: var(--color-navy);
-  font-weight: 700;
-}
-
-.work-stat {
-  margin-top: var(--space-2);
-  font-size: var(--t-base);
-}
-
-.work-stat strong {
-  color: var(--color-navy);
-}
-
 /* `width`: a heading with no words under it is as wide as one with */
+
 /*
   A QUOTE IN WORDS, wherever they are typed (the Pages tool draws the same): a line down its side, in the words' own
   colour. No space above or below on a computer's page, where it stands on the lines. A post's own look is in 03-blog.css.
 */
-:where(.prose, .work-section--text, .media-row__text, .work-section__words, .work-identity__summary, .work-identity__credits) blockquote {
+:where(.prose, .work-section--text, .media-row__text, .work-identity__summary, .work-identity__credits) blockquote {
   margin: var(--space-2) 0;
   padding: 0 0 0 var(--space-3);
   border-left: 3px solid;
@@ -1592,8 +1554,7 @@
 */
 @media (min-width: 64rem) {
   /* the pictures of a row stand as far apart as the columns do, so equal ones end on lines too; also in a layout's box */
-  :is(.work-band__inner, .page-sections) .media-row:not(.media-row--bleed) .media-row__items:not(.media-row__panel *),
-  .work-section--achievements__images {
+  :is(.work-band__inner, .page-sections) .media-row:not(.media-row--bleed) .media-row__items:not(.media-row__panel *) {
     gap: var(--gutter);
   }
   .media-row__items.on-lines {
@@ -1612,7 +1573,6 @@
     max-height: none;
   }
   .work-section--text.on-lines,
-  .work-section__words.on-lines,
   .work-section--contact.on-lines,
   .work-section--button.on-lines,
   .work-section--posts.on-lines,
@@ -1653,78 +1613,6 @@
 }
 
 /*
-  Two images side by side, which is a plate row - so it shares the two-up
-  rule above rather than keeping the equal-width columns that were wrong
-  there and in Media Row. Only the height ceiling is its own.
-*/
-.work-section--achievements__images {
-  --row-max: min(68vh, 44rem);
-}
-
-.work-section--achievements ul {
-  margin-top: var(--space-3);
-  padding-left: 1.25rem;
-}
-
-/* Achievements renders its items as rich text outside .prose, so it missed the
-   measure cap and the audit measured its list at 138 characters a line - the
-   longest remaining anywhere, and on a real case study rather than a demo. */
-.work-section--achievements :is(li, p) {
-  max-width: 62ch;
-}
-
-/*
-  A 16:9 block at full width is 1080px tall on a 1920px screen - taller than
-  the viewport it sits in. The ratio is kept (so nothing crops and the page
-  reserves the right box before the video loads) and the whole block is capped
-  by HEIGHT instead, with max-width doing the arithmetic that keeps 16:9 at
-  that height. Centred, because a capped block in a full-width slot would
-  otherwise sit left.
-*/
-.work-section--video-hero {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  max-height: var(--video-fit);
-  max-width: min(100%, calc(var(--video-fit) * 16 / 9));
-  margin-inline: auto;
-  background: var(--color-black);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.work-video-hero__bg {
-  position: absolute;
-  inset: 0;
-}
-
-.work-video-hero__bg iframe {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: none;
-}
-
-/* Sits along the bottom rather than centred, and ignores the pointer, so the
-   embedded player's controls stay reachable underneath it. */
-.work-video-hero__overlay {
-  position: absolute;
-  z-index: 1;
-  inset: auto 0 0 0;
-  pointer-events: none;
-  padding: var(--space-4) var(--space-3) var(--space-3);
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.65), transparent);
-}
-
-.work-video-hero__overlay h2 {
-  margin: 0;
-  color: var(--color-white);
-  font-size: var(--t-base);
-}
-
-/*
   4rem above and below was 128px of nothing wrapped around a grid of small
   cards - set when this was a looser page. 2rem still reads as a separate
   section, which is all the padding was ever doing.
@@ -1753,147 +1641,8 @@
   }
 }
 
-/*
-  Aesthetic Range - the icon tray recovered from the abandoned "Home 2" draft
-  (Section-Trends: a heading beside Vintage / Minimalist / Collage).
-
-  The hover does three things at once, deliberately, so it reads as one gesture
-  rather than three effects: the icon lifts and grows slightly, its label
-  tightens toward it, and a rule draws itself under the tile from left to right.
-  Everything is transform and opacity only - no width, height, or margin
-  animation - so it runs on the compositor and cannot reflow the row.
-*/
-.aesthetic-range {
-  margin-top: var(--space-5);
-}
-
-.aesthetic-range__heading {
-  font-size: var(--t-base);
-  text-wrap: balance;
-  margin-bottom: var(--space-2);
-}
-
-.aesthetic-range__intro {
-  max-width: 44ch;
-  color: var(--color-gray);
-  margin-bottom: var(--space-4);
-}
-
-.aesthetic-range__tray {
-  display: grid;
-  /* Follows the real item count rather than assuming three, so 2 or 5 tiles
-     stay evenly distributed instead of leaving a gap where a third would be. */
-  grid-template-columns: repeat(var(--tray-count, 3), minmax(0, 1fr));
-  gap: var(--space-3);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-@media (max-width: 40rem) {
-  .aesthetic-range__tray {
-    /* Wraps to whatever fits instead of squeezing five tiles onto a phone. */
-    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-  }
-}
-
-.aesthetic-range__tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-2) var(--space-2);
-  text-decoration: none;
-  color: inherit;
-  position: relative;
-  isolation: isolate;
-}
-
-/* The rule that draws in on hover. A scaled pseudo-element rather than a
-   border-width change, which would shift the tile's height. */
-.aesthetic-range__tile::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: var(--color-navy);
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-.aesthetic-range__icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  transition:
-    transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
-    opacity 0.35s ease;
-}
-
-.aesthetic-range__icon img,
-.aesthetic-range__icon video {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-/* Vintage / Minimalist / Collage are words, not tags - so they are set as
-   words: a sentence in tracked capitals reads as a category label, and the
-   eye files it as chrome and skips it. */
-.aesthetic-range__label {
-  font-family: var(--font-heading);
-  font-size: var(--t-base);
-  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-/* Standing in for artwork that doesn't exist yet - a square of the border
-   colour, so an unfilled tile still occupies its place in the rhythm. */
-.aesthetic-range__placeholder {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  background: var(--color-gray-light);
-  border: 1px dashed var(--color-border);
-}
-
-.aesthetic-range__item:hover .aesthetic-range__icon,
-.aesthetic-range__tile:focus-visible .aesthetic-range__icon {
-  transform: translateY(-0.375rem) scale(1.06);
-}
-
-.aesthetic-range__item:hover .aesthetic-range__label,
-.aesthetic-range__tile:focus-visible .aesthetic-range__label {
-  transform: translateY(-0.125rem);
-}
-
-.aesthetic-range__item:hover .aesthetic-range__tile::after,
-.aesthetic-range__tile:focus-visible::after {
-  transform: scaleX(1);
-}
-
-.aesthetic-range__tile:focus-visible {
-  outline: 2px solid var(--color-navy);
-  outline-offset: 2px;
-}
-
 /* Movement is decoration here, and some people get motion sickness from it.
    The rule still draws so hover feedback survives - it just doesn't travel. */
-@media (prefers-reduced-motion: reduce) {
-  .aesthetic-range__icon,
-  .aesthetic-range__label,
-  .aesthetic-range__tile::after {
-    transition-duration: 0.01ms;
-  }
-
-  .aesthetic-range__item:hover .aesthetic-range__icon,
-  .aesthetic-range__item:hover .aesthetic-range__label {
-    transform: none;
-  }
-}
 
 /*
   ARRANGEMENT, EDGE TO EDGE AND LINKS ON A MEDIA ROW (Chris, 18 Dec).

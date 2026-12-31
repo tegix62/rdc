@@ -4,10 +4,10 @@
   scripts/audit-field-usage.mjs, which runs them, and
   scripts/test-field-usage.mjs, which holds that.
 */
-export const RETIRED_BLOCKS = ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']
+export const RETIRED_BLOCKS = ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection', 'fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']
 // Counted too: the old hand-placed Grid block (stage 5 replaces it) and the
 // rarely used specialty blocks.
-const OTHER_BLOCKS = ['gridSection', 'achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection', 'textSection', 'mediaRowSection']
+const OTHER_BLOCKS = ['gridSection', 'textSection', 'mediaRowSection']
 const BUILDERS = [
   ['caseStudy', 'sections'],
   ['page', 'sections'],

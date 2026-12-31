@@ -160,7 +160,7 @@ const noDesc = docs.filter((d) => !d.description?.trim())
 check('every page has a meta description', noDesc.length === 0, report(noDesc))
 
 /*
-  The one that was actually broken: `oneLineSummary` is empty on most projects,
+  The one that was actually broken: the old search blurb was empty on most projects,
   so every one of those pages shipped the layout's default and Google saw a site
   whose pages all describe themselves identically.
 

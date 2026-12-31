@@ -100,28 +100,27 @@ Small: about one sitting. Medium: a few. Large: a project of its own.
 **Start here next** (30 Dec, merged up to D3 and D8):
 
 1. D2 (large).
-2. Small ones that fit anywhere: D7, D12, D13.
+2. Small ones that fit anywhere: D12.
 
-Ask Chris before doing: D2 (which of the four other blocks to keep), D4 (Tally or the built-in contact form), D12
-(is Closing image coming back), D14 (is /merchfolio still sent to anyone), D15 (the three tap cases).
+Ask Chris before doing: D15 (the three tap cases).
 Not yet checked by eye: that "+ Create" and search are gone in the real Studio. /video's words move to the middle
 column on a computer only when a change to /video is published.
 
 | # | What you run into | Which should win | What it still lacks before the old one can go | Size |
 |---|---|---|---|---|
 | ~~D1~~ | **Done 30 Dec** (not yet seen in the real Studio): captions, row headings, a picture's case study link, row shapes and changing a video's file are done in Pages; neither a picture in a row nor a video has a pencil. | | | |
-| D2 | **Mosaic and Gather are in the plus menu, but you fill them in the old form.** Same for Stat callout, Achievements, Icon tray and Video hero, which the plus cannot add at all. | Pages | Adding and ordering pictures on a Mosaic and a Gather; typing in the others, or retiring the ones you no longer want (only Achievements is on a published page, once). | Large |
+| D2 | **Mosaic and Gather are in the plus menu, but you fill them in the old form.** (The four other blocks were retired 31 Dec.) | Pages | Adding and ordering pictures on a Mosaic and a Gather. | Large |
 | ~~D3~~ | **Done 30 Dec.** /video's words open in Pages as its first piece, as About, Blog and Contact do. Nothing on the site changes until a change to /video is published; then the words stand in the middle column on a computer. (Ms-paint was listed here by mistake: the site has no such page.) | | | |
 | ~~D4~~ | **Not a problem** (31 Dec): Chris wants both, and Site already offers them: "This site's form" or "Another address". | | | |
 | ~~D5~~ | **Done 30 Dec** (not yet seen in the real Studio): a post's card picture, excerpt, date, author and audio narration are in Page settings (`PostSettings.tsx`). | | | |
 | ~~D6~~ | **Done 30 Dec** (not yet seen in the real Studio): video, homepage pin, magnifier scan and real width, black and white alternate and credits are in the Pieces panel (`PieceMore.tsx`). Edit stays, only because turning a piece into a case study (Page Type) is still in the form. | | | |
-| D7 | **A case study's search wording is written in three places:** Description in Page settings, plus "Search blurb" and the summary in the form. The blurb also shows on the page when there is no summary. | Page settings' Description, with the summary as the fallback | Copy blurbs into the summary where there is none, then drop the blurb. | Small |
+| D7 | **Search blurb and old credits: code removed 31 Dec, content still to move.** Before that code is merged: Adelante's Achievements block becomes a picture row and Text, Hug a Mug's blurb becomes its summary, the Merch Portfolio page is deleted (by hand in Pages, or `studio/migration/retire-old-fields-dec-2026.mjs` with a token). | | | Small |
 | ~~D8~~ | **Done 30 Dec** (not yet seen in the real Studio): "+ Create", search, and the plus in the forms lists are gone (`newDocumentChoices`, `StudioLook.tsx`). Left: the "Kept layouts" list in the forms. | | | |
 | D9 | **Some Pages entries do not look like the page.** Portfolio, Merchfolio and Collage draw their grids or series outside Pages, so what you see while editing is not the live page. | The live page | Draw those parts in Pages, at least as a still; headings typed on the page. | Medium |
 | D10 | **Rooms: words are typed on the page and also in the form beside it.** | Typing on the page | Cover title, button words, files, links and questions can't be done on the page yet. | Large |
 | D11 | **The same controls look and act differently in Pages and Rooms:** picking a grid, the small add chooser, a picked piece's buttons on a phone, the settings panel, text boxes, dragging, arranging by hand on a phone against a computer. | One part each (see `docs/ui-rules.md`, "Still in two versions") | Already R12 and P16. Show pictures first. | Large |
 | D12 | **Fields that do nothing or duplicate a newer one, still in the forms:** "Video further down the page"; "Upload through Sanity" MP4 and WebM; per-picture Alt text; "Hero Tile". None is filled on any published page or piece. (Closing image went 31 Dec.) | The newer one | Delete the fields. | Small |
-| D13 | **Two sets of credits** on three case studies (T10; two found published). | Credits | Clear the old fields, then remove the old drawing. | Small |
+| D13 | **Old second set of credits:** no longer drawn (31 Dec). Clearing the stored copies is in the same script (see D7). | | | Small |
 | ~~D14~~ | **Done 31 Dec:** /merchfolio is gone; its address goes to Portfolio's merch view. | | | |
 | D15 | **Pages and posts still answer a tap differently** in three rare cases (the questions under M6). Posts on the preview also set their paragraphs differently from the live site (a trial waiting on you). | Pages' way; you judge the trial | Your answer. | Small |
 

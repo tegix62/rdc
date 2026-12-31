@@ -53,6 +53,13 @@ const ICONS = {
   check: <path d="M4.5 12.75l4.8 4.5L19.5 6.75" />,
   lock: <path d="M4.5 10.5h15v10.5H4.5zM7.5 10.5V7.5a4.5 4.5 0 0 1 9 0v3" />,
   plus: <path d="M12 4.5v15M4.5 12h15" />,
+  minus: <path d="M4.5 12h15" />,
+  /* boxes kept to the grid */
+  snap: <path d="M4 4h16v16H4zM12 4v16M4 12h16" />,
+  swap: <path d="M4 8h15M15.5 4.5L19 8l-3.5 3.5M20 16H5M8.5 12.5L5 16l3.5 3.5" />,
+  /* this page one place earlier, or later: a page with an arrow out of its side */
+  'page-earlier': <path d="M12 4h8v16h-8zM10 12H3M6 8.5L2.5 12 6 15.5" />,
+  'page-later': <path d="M4 4h8v16H4zM14 12h7M18 8.5l3.5 3.5-3.5 3.5" />,
   text: <path d="M4.5 6h15M12 6v13.5M9 19.5h6" />,
   grid: <path d="M3.75 3.75h6.75v6.75H3.75zM13.5 3.75h6.75v6.75H13.5zM3.75 13.5h6.75v6.75H3.75zM13.5 13.5h6.75v6.75H13.5z" />,
   page: <path d="M6 3.75h8.25L18.75 8.25v12H6zM14.25 3.75v4.5h4.5" />,

@@ -111,7 +111,7 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   let ready = false
   for (let i = 0; i < 8 && !ready; i++) {
     await page.waitForTimeout(700)
-    if ((await sheet.locator('[data-arrange-box]').count()) >= 2) { ready = true; break }
+    if ((await page.evaluate(() => document.querySelector('iframe')?.contentDocument?.querySelectorAll('.hand-ov .hb').length ?? 0)) >= 2) { ready = true; break }
     const next = page.locator('[data-phone-pagebar]').getByRole('button', {name: 'Next page'})
     if (!(await next.count()) || (await next.isDisabled())) break
     await next.click(); await page.waitForTimeout(600)
@@ -120,22 +120,22 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   if (ready) {
     const handOf = async () => { const r = (await S.call(`/rooms/${S.hm.id}/updates`)).find((u) => u.id === S.draft.id); const l = JSON.parse(r.layout_json || '{}'); return Object.values(l.hand || {})[0]?.boxes ?? [] }
     const rects = () => page.evaluate(() => { const d = document.querySelector('iframe')?.contentDocument; return [...(d?.querySelectorAll('.hand-ov .hb') ?? [])].map((e) => e.style.cssText) })
-    await sheet.locator('[data-arrange-box]').first().click()
+    const trade = async () => { await sheet.getByRole('button', {name: 'Trade places with'}).click(); await page.locator('[data-swap-with]').first().click() }
     const before = await rects()
-    await sheet.locator('[data-swap-with]').first().click()
+    await trade()
     await page.waitForTimeout(1200)
     const one = await handOf()
     const afterRects = await rects()
     const withBox = (r) => r.map((x) => x.split(';').slice(0, 4).join(';'))
     check('Trade places puts each box where the other was and saves the page by hand', one.length >= 2 && afterRects.length === before.length && withBox(afterRects)[0] !== withBox(before)[0], JSON.stringify([before.slice(0, 2), afterRects.slice(0, 2)]))
     const pos = (bs) => bs.map((b) => `${b.block}:${b.x},${b.y},${b.w},${b.h}`).join('|')
-    await sheet.locator('[data-arrange-box]').first().click()
-    await sheet.locator('[data-swap-with]').first().click()
+    await trade()
     await page.waitForTimeout(1200)
     const two = await handOf()
     const afterTwo = await rects()
     check('trading again puts every box back where it started', JSON.stringify(withBox(afterTwo)) === JSON.stringify(withBox(before)))
-    check('the swap buttons are 44px high and the panel has no dot-like character', await sheet.locator('[data-swap-with]').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)) && !DOTS.test(await sheet.locator('[data-swap]').innerText()))
+    await sheet.getByRole('button', {name: 'Trade places with'}).click()
+    check('the swap buttons are 44px high and the panel has no dot-like character', await page.locator('[data-swap-with]').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)) && !DOTS.test(await page.locator('[data-swap]').innerText()))
   }
   await page.close()
 }
@@ -150,7 +150,7 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   let ready = false
   for (let i = 0; i < 8 && !ready; i++) {
     await page.waitForTimeout(700)
-    if ((await sheet.locator('[data-arrange-box]').count()) >= 2) { ready = true; break }
+    if ((await page.evaluate(() => document.querySelector('iframe')?.contentDocument?.querySelectorAll('.hand-ov .hb').length ?? 0)) >= 2) { ready = true; break }
     const next = page.locator('[data-phone-pagebar]').getByRole('button', {name: 'Next page'})
     if (!(await next.count()) || (await next.isDisabled())) break
     await next.click(); await page.waitForTimeout(600)
@@ -166,11 +166,11 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
       }
       return false
     }, [type, idx, dx, dy])
-    const selectedChip = () => sheet.locator('[data-arrange-box][aria-pressed="true"]').evaluate((e, ) => [...e.parentElement.children].indexOf(e))
+    const selectedChip = () => page.evaluate(() => Number(document.querySelector('iframe').contentDocument.querySelector('.hand-ov .hb.sel')?.dataset.hbox))
     check('the first box starts selected', (await selectedChip()) === 0)
     await touch('pointerdown', 1); await touch('pointerup', 1)
     await page.waitForTimeout(600)
-    check('tapping the second box on the page selects it (its chip in Arrange follows)', (await selectedChip()) === 1)
+    check('tapping the second box on the page selects it (the rows now move that one)', (await selectedChip()) === 1)
     const css = await page.evaluate(() => { const d = document.querySelector('iframe')?.contentDocument; const sel = d?.querySelector('.hand-ov .hb.sel'); const other = d?.querySelector('.hand-ov .hb:not(.sel)'); return {sel: sel && getComputedStyle(sel).touchAction, other: other && getComputedStyle(other).touchAction, nm: sel && getComputedStyle(sel.querySelector('.nm')).opacity} })
     check('only the selected box blocks scrolling, and its name shows without hovering', css.sel === 'none' && css.other === 'auto' && css.nm === '1', JSON.stringify(css))
     const handOf = async () => { const r = (await S.call(`/rooms/${S.hm.id}/updates`)).find((u) => u.id === S.draft.id); const l = JSON.parse(r.layout_json || '{}'); return Object.values(l.hand || {})[0]?.boxes ?? [] }

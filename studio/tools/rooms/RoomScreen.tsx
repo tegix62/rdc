@@ -49,6 +49,13 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
   const [manageOpen, setManageOpen] = useState(false)
   // Manage is a panel over the room's right side: the room keeps its place
   const toggleManage = () => setManageOpen((o) => !o)
+  /* how tall the room is under its bar, for the form that stands in it (FormPane), whatever bars the window has above */
+  const roomSize = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    const seen = new ResizeObserver(() => el.style.setProperty('--room-h', `${el.clientHeight}px`))
+    seen.observe(el)
+    return () => seen.disconnect()
+  }, [])
   // a wide window has no phone screens: back to the room, so rotating back does not bring a screen back by itself
   useEffect(() => { if (!narrow) setScreen('room') }, [narrow])
 
@@ -226,7 +233,7 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
       {header}
       {whoDialog}
       <div style={narrow ? {display: 'flex', flexDirection: 'column', flex: '1 0 auto'} : {position: 'relative', display: 'flex', flexDirection: 'column', flex: '1 1 0', minHeight: 0}}>
-      <Flex direction="column" data-room-scroll style={narrow ? {flex: '1 0 auto'} : {flex: '1 1 0', minHeight: 0, overflow: 'auto'}}>
+      <Flex ref={narrow ? undefined : roomSize} direction="column" data-room-scroll style={narrow ? {flex: '1 0 auto'} : {flex: '1 1 0', minHeight: 0, overflow: 'auto'}}>
 
       {/* on a phone the composer fills what is left of the screen, so its bottom bar sits at the foot of the screen even when the form is short */}
       <Box flex={1} style={narrow ? {display: 'flex', flexDirection: 'column'} : undefined}>
